@@ -1214,6 +1214,10 @@
 ### 2026-12-13 00:07 — H528 (gemini, 38a33b0e-d37a-4e72-a615-6dcccaf2eee6, first submit)
 - **How was working on this job in our code base?** The 140720 bundle (with screenshot.png and state.json) made the root cause immediately clear and easy to reproduce in a quick test.
 - **Any improvements you can think of?** None needed; tools/quicktest.sh --section guides made iterating on the new test cases fast.
+
+### 2026-12-13 05:55 — H530 (codex, 01a26e03-d26c-7ba0-af23-478c80af2a86, first submit)
+- **How was working on this job in our code base?** Opening the bookcase in the real GUI revealed that FreeCAD normalizes some model properties on open. The native probe and rail test made it possible to check a hand-edited page and both restored versions.
+- **Any improvements you can think of?** Use a clock that measures awake time for the job watchdog on macOS. Two full-suite attempts hit the ten-minute wall limit around a large clock jump, though the same suite finished in a little over three minutes uninterrupted.
 ### 2026-12-13 00:07 — H532 (claude, b0b781ef-0d54-4e44-9007-6552f3d88cdb, first submit)
 - **How was working on this job in our code base?** Brief was clear; Touches covered it. Wanted to say where the wait shows (tick, not BOARD.md).
 - **Any improvements you can think of?** job.py run killed a test_integrate run at 10 min that takes 86 s directly: worth a look.
@@ -1231,3 +1235,31 @@
 ### 2026-12-13 15:24 — H540 (gemini, a0742fd6-d312-4304-af9f-82f949d48dd6, first submit)
 - **How was working on this job in our code base?** The H540 digest brief carried all 13 entries inline and checking each against main (a7888782) was fast and unambiguous.
 - **Any improvements you can think of?** Note that the worktree branched from origin/main (9418bfc8) rather than local main (a7888782), so checking local main explicitly was important to see H530/H531/H537/H539 already landed.
+### 2026-12-13 05:55 — H530 (codex, 01a26e03-d26c-7ba0-af23-478c80af2a86, first submit)
+- **How was working on this job in our code base?** Opening the bookcase in the real GUI revealed that FreeCAD normalizes some model properties on open. The native probe and rail test made it possible to check a hand-edited page and both restored versions.
+- **Any improvements you can think of?** Use a clock that measures awake time for the job watchdog on macOS. Two full-suite attempts hit the ten-minute wall limit around a large clock jump, though the same suite finished in a little over three minutes uninterrupted.
+
+### 2026-12-13 14:16 — H530 (gemini, 27df226e-c7a2-4f8b-925b-2de7acf3d3ff, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The return note pinpointed the exact failure (reopened_snapshot -> saving.save() tripping Session._write's FreeCAD-save guard) and the exact reproducer command (cd worker && freecadcmd test_scenario.py -- --deep --lane 1/3), which made diagnosis and verification straightforward.
+- **Any improvements you can think of?** Nothing blocked this handoff; having a Session helper or copy-for-new-path pattern that clears file_sig/file_sha automatically would prevent shallow-copy callers from inheriting stale disk signatures.
+### 2026-12-13 14:20 — H531 (gemini, 8d7131de-736f-4b99-8991-855f3b73a340, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Resumed Codex's H531 branch (93d755db), verified all requirements against the brief, ran the full quick-test suite (1347 QUICK + all 47 feature suites passed), inspected the probe screenshots and refused-step output, and recorded the handoff response in docs/handoff/H531-apply-a-branch.md.
+- **Any improvements you can think of?** No tooling issues encountered. Note that H531's branch was built on H530 prior to H530's e02d1776 fix and H530 has not yet landed on main.
+### 2026-12-13 14:00 — H538 (gemini, aa1d8ab0-c0b5-4f8b-9e05-35552bc0a302, first submit)
+- **How was working on this job in our code base?** The H538 brief was clear and self-contained: every source to parse in tools/key_audit.py was named explicitly, and docs/proposals/snap-alignment-research.md gave full context for the H534 snap-cycling decision.
+- **Any improvements you can think of?** Nothing blocked me; the commit hook updating docs/dependency-map.md and job.py test reusing the tools-only pass worked smoothly.
+
+### 2026-12-13 14:43 — H533 (gemini, 103a117b-98fc-49a7-b69b-194e54793ce8, first submit)
+- **How was working on this job in our code base?** Yes, the H533 brief was clear and H523's diff made the starting point obvious. Note that tests/reference/mirrortest and movetest were already out of date on main (pre-ties/fillets bodies.json), though the dashed outline did not change mirrortest.
+- **Any improvements you can think of?** Nothing blocked this job; everything in ToolContext (unit_triangles, view.dashed, pick.ray) was already ready.
+
+### 2026-12-13 15:03 — H536 (gemini, a8acb5d3-b336-4ef1-86c4-fdbdcbc9dc48, first submit)
+- **How was working on this job in our code base?** No blockers; main.gd init order bug was a good catch by the new quick test.
+- **Any improvements you can think of?** Keep checking initialization order in main.gd when adding cross-module dependencies.
+### 2026-12-13 06:05 — H537 (gemini, de8a86cc-70ab-4d0b-9ed9-54e7b70d970e, first submit)
+- **How was working on this job in our code base?** Smooth and well-scoped; having all six fixes clearly itemized in the brief with exact Touches made one-commit-per-fix straightforward, and TEST_YOUR_CODE_FAST.sh verified everything cleanly.
+- **Any improvements you can think of?** None noticed—test_inventory.refresh_missing() was already wired into mutate.py, so removing the stale-inventory failure on ROOT in test_test_inventory.py was the only missing piece.
+
+### 2026-12-13 15:20 — H539 (gemini, 9176bd6e-e08c-4bdc-bb96-1c51100360eb, first submit)
+- **How was working on this job in our code base?** Implemented H539 cleanly: Tab/Shift+Tab snap cycling in Move/Copy/Mirror, board jumps to keep held point under cursor, snap dot and Holding tooltip, macOS hand cursors via UiCapability.set_cursor, and quick tests + screenshot.
+- **Any improvements you can think of?** harness._key_shift(KEY_TAB) is needed for Shift+Tab in quick tests (harness._key_state(KEY_SHIFT, true) + harness._key(KEY_TAB) doesn't set shift_pressed on the key event).

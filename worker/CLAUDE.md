@@ -149,6 +149,7 @@ Notes under the table:
 - `freecadcmd` ignores `sitecustomize.py` on `PYTHONPATH`. Trace child processes with the `FREECAD` wrapper in `tools/line_trace.py`, which `worker/test_link.py` honours.
 - When a script raises, `freecadcmd` runs it a second time: a crashed test shows every check twice, and the second
   pass trips over the first one's files. Read the first error.
+- Plans in FreeCAD (I106) keeps native pages in the model. KeepUpdated is off in the worker, on around saveCopy without a recompute, and on when the startup macro opens the page. Rebuilds preserve native drawing property streams. A native outside save is stored in the file as a restorable history branch. Page-only edits also update the current drawing graph.
 - Removing a TechDraw page also removes its views and template (1.1.4); removing an already-deleted object then
   crashes FreeCAD with a bus error (the worker just dies). Remove by name, views first, and check
   `doc.getObject(name)` before each removal (`remove_drawing_pages`).
@@ -172,7 +173,8 @@ Notes under the table:
   lanes from `tests/dense_set.json` beside the viewport lanes (including `test_undo_untouched.py`, which checks that
   save, export, `_build_gui_document`, `write_views`, and `object_properties.inspect` leave FreeCAD's undo history and
   object state untouched). The dense worker set takes ~6 s on its own.
-  Changed files add covering tests from `tests/test_inventory.json` and `tests/test_coverage.json`. The full feature
+  Changed files add covering tests from `tests/test_inventory.json` and `tests/test_coverage.json` (`mutate.py` calls
+  `test_inventory.refresh_missing()` so new `worker/test_*.py` files are picked up automatically). The full feature
   suite runs before merging, with `--full`, or when a changed file has no coverage mapping.
 - Composites distill older files' checks under the same names (T194-T196). All eleven older files (`test_serve.py`,
   `test_outside_save.py`, `test_length_protocol.py` in H277, and `test_model_units.py`, `test_arrays.py`,

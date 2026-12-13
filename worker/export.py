@@ -8,6 +8,7 @@ import FreeCAD as App
 import Part
 import hashlib
 import json
+import math
 import os
 import re
 import struct
@@ -615,10 +616,22 @@ def drawing_sources(doc):
     return out
 
 
-def add_drawing_page(doc, objs):
+def add_drawing_page(doc, objs, *, plans_box=None):
     import TechDraw  # noqa: F401  (registers types)
     import glob
-    page = doc.addObject("TechDraw::DrawPage", "Drawing")
+    page = doc.addObject("TechDraw::DrawPage", "Plans" if plans_box else "Drawing")
+    scale = 1.0
+    if plans_box:
+        width, depth, height = [plans_box[i + 3] - plans_box[i] for i in range(3)]
+        # Four 210 x 148.5 mm cells, with gutters for the overall dimensions.
+        iso_width = (width + depth) / math.sqrt(2)
+        iso_height = (width + depth + 2 * height) / math.sqrt(6)
+        needed = max(width / 166, depth / 166, iso_width / 166,
+                     height / 104, depth / 104, iso_height / 104, 1)
+        decade = 10 ** math.floor(math.log10(needed))
+        scale = 1 / next(d * decade for d in (1, 2, 5, 10) if d * decade >= needed)
+        page.ProjectionType = "Third angle"
+        page.Scale = scale
     tpl = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
     cands = glob.glob(os.path.join(App.getResourceDir(), "Mod/TechDraw/Templates/**/A3_Landscape_blank.svg"),
                       recursive=True)
@@ -637,15 +650,64 @@ def add_drawing_page(doc, objs):
         v.Source = objs
         v.Direction = direction
         v.XDirection = xdir
-        v.Scale = 1.0
+        if plans_box:
+            v.ScaleType = "Page"
+            pos = (105 if name in ("Front", "Top") else 315, 222 if name in ("Top", "Iso") else 75)
+        else:
+            v.Scale = 1.0
         v.X, v.Y = pos
         views[name] = v
     doc.recompute()
+    if plans_box:
+        for label, view, axis, x, y in [
+            ("Width", views["Front"], 0, 0, -height * scale / 2 - 9),
+            ("Height", views["Front"], 1, -width * scale / 2 - 10, 0),
+            ("Depth", views["Top"], 1, -width * scale / 2 - 10, 0),
+        ]:
+            dim = doc.addObject("TechDraw::DrawViewDimExtent", label)
+            dim.Type = "DistanceY" if axis else "DistanceX"
+            dim.DirExtent = axis
+            dim.Source = [(view, "")]
+            dim.References2D = [(view, "")]
+            page.addView(dim)
+            dim.Label = label
+            dim.X, dim.Y = x, y
+        doc.recompute()
+        page.addProperty("App::PropertyLinkList", "NapkinViews", "Plans")
+        page.NapkinViews = list(views.values())
     return page, views
 
 
+def drawing_content(doc):
+    """Native property streams include template resources, annotations and links by internal name."""
+    return [(o.TypeId, o.Name, o.dumpContent()) for o in doc.Objects if o.TypeId.startswith("TechDraw::")]
+
+
+def restore_drawings(doc, content):
+    """Restore the complete drawing graph against the boards of a rebuilt document."""
+    remove_drawing_pages(doc)
+    for kind, name, _ in content:
+        if doc.getObject(name):
+            raise ValueError(f"Cannot restore drawing object {name}: its name is in use")
+        doc.addObject(kind, name)
+    for kind, name, data in sorted(content, key=lambda item: item[0] == "TechDraw::DrawPage"):
+        doc.getObject(name).restoreContent(data)
+    for page in doc.findObjects("TechDraw::DrawPage"):
+        page.KeepUpdated = False
+    refresh_plan_sources(doc)
+
+
+def refresh_plan_sources(doc):
+    for page in doc.findObjects("TechDraw::DrawPage"):
+        if "NapkinViews" in page.PropertiesList:
+            sources = drawing_sources(doc)
+            for view in page.NapkinViews:
+                if view and view.Source != sources:
+                    view.Source = sources
+
+
 def remove_drawing_pages(doc):
-    """Drawing pages are regenerated in the saved copy; the live document stays model-only."""
+    """Clear drawing objects before replacing the complete graph on a rebuild."""
     # Views first, then templates, then pages, by name, skipping any already gone: FreeCAD 1.1.4 deletes a page's
     # views and template along with it, and removing an object that's already deleted crashes FreeCAD (bus error).
     rank = lambda o: 2 if o.TypeId == "TechDraw::DrawPage" else 1 if "Template" in o.TypeId else 0
@@ -658,3 +720,53 @@ def remove_drawing_pages(doc):
         except Exception:
             pass
     return bool(doomed)
+
+
+def plans_macro(folder, model_path, page_name):
+    """FreeCAD runs this one-use macro. A receipt reports when the page window is actually open."""
+    import tempfile
+    from pathlib import Path
+    job = Path(tempfile.mkdtemp(prefix="open-plans-", dir=folder))
+    receipt = job / "result"
+    macro = job / "Plans.FCMacro"
+    macro.write_text(f"""import FreeCAD as App
+import FreeCADGui as Gui
+from pathlib import Path
+import sys, tempfile, zipfile
+import xml.etree.ElementTree as ET
+from PySide import QtCore, QtWidgets
+sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})
+from journal_file import model_digest
+receipt = Path({str(receipt)!r})
+try:
+    doc = App.openDocument({model_path!r})
+    page = doc.getObject({page_name!r})
+    page.KeepUpdated = True
+    for view in page.Views:
+        view.touch()
+    doc.recompute()
+    Gui.activateWorkbench("TechDrawWorkbench")
+    Gui.activeDocument().getObject(page.Name).show()
+    Gui.updateGui()
+    mdi = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    canvas = mdi.activeSubWindow().findChild(QtWidgets.QGraphicsView)
+    if canvas is None:
+        raise RuntimeError("FreeCAD could not show the Plans page")
+    def fit_page():
+        canvas.fitInView(canvas.scene().itemsBoundingRect(), QtCore.Qt.KeepAspectRatio)
+    fit_page()
+    QtCore.QTimer.singleShot(250, fit_page)
+    # The GUI normalizes some native properties on first open (e.g. sketch attachment engines).
+    # Compare later page edits with the exact native state this editor opened.
+    with tempfile.TemporaryDirectory() as folder:
+        baseline = str(Path(folder) / "opened.FCStd")
+        doc.saveCopy(baseline)
+        with zipfile.ZipFile(baseline) as archive:
+            meta = doc.Meta
+            meta["NapkinModelSha256"] = model_digest(archive, ET.fromstring(archive.read("Document.xml")))
+            doc.Meta = meta
+    receipt.write_text("ok")
+except Exception as exc:
+    receipt.write_text(str(exc))
+""", encoding="utf-8")
+    return str(macro), str(receipt)

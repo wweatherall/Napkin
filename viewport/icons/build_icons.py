@@ -31,6 +31,8 @@ def icons(p):
                    + dot(12, 12, 2.6, WOOD2))
     out["undo"] = f'<path d="M8.5 5L4.5 9L8.5 13M4.5 9H14.5A5 5 0 0 1 14.5 19H9" fill="none" {st}/>'
     out["redo"] = f'<path d="M15.5 5L19.5 9L15.5 13M19.5 9H9.5A5 5 0 0 0 9.5 19H15" fill="none" {st}/>'
+    out["plans"] = (f'<rect x="2" y="4" width="20" height="16" rx="1" fill="{pa}" {st}/>'
+                    f'<path d="M5 7h5v3H5z M5 13h5v4H5z M14 13h3v4h-3z M14 8l3-2 3 2-3 2z" {st} fill="none"/>')
     out["drawing"] = (f'<path d="M5 2.5H15L19 6.5V21.5H5Z" fill="{pa}" {st}/>'
                       f'<path d="M15 2.5V6.5H19" fill="none" {st}/>'
                       f'<path d="M8 9.5H16V13.5H8Z" fill="{WOOD1}" stroke="{i}" stroke-width="1.2" stroke-linejoin="round"/>'

@@ -83,7 +83,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   `tools/render.py` beside the window; a second render replaces the first. `menus.gd` greys the item without Blender.
 - `feedback.gd` (T302, H366): in-memory ring buffers for the last 60 s / 300 key presses and ~20 Hz mouse path + clicks/wheel,
   `m.feedback`; Help > Send feedback…, toolbar Feedback button, or `⌘⇧F` freezes the buffers, captures the screenshot before
-  opening the dialog, and Send writes the local bundle under `~/Documents/Napkin/Feedback/<YYYY-MM-DD HHMMSS>/`.
+  opening the dialog, and Send writes the local bundle under `~/Documents/Napkin/Feedback/<YYYY-MM-DD HHMMSS>/` (full journal, op statuses, branches, and selection); replay any bundle in FreeCAD with `python3 tools/replay_bundle.py "<bundle>"`.
 - `preferences.gd` (I63, T111): reads, checks and watches the preferences JSON (the default units and the feel
   tunables); standalone, the caller passes the path; tests make their own file. main.gd loads and watches it outside
   test mode (H103); code reads the live tunables (`TOOLBAR_ICON_PX` is redrawn by `ui.set_icon_px`, H327) (`Inference.snap_px`, `Tool.drag_px`, ...), never the constants,
@@ -112,6 +112,10 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   hasn't seen (A29). The last `STATE_CACHE_MAX` confirmed states are remembered (`_remember_state`), so undo shows at once (A28).
 - Model history (U01, U07, H438; a selection's own steps in Properties are its board history): `document.gd` keeps each action in `model_history_tree.gd`; the worker still receives the
   selected path as a linear op list. `model_history_panel.gd` formats the action labels for the panel and rail.
+  Right-click or Control-click a branch tick or row to replay the range from its split (U09). Board history shows
+  the selected board’s abandoned steps and offers the same branch range as the rail. Copies are ordinary ops with fresh IDs.
+  Their `history_apply` metadata gives the source node and batch. Both trees keep the source (`from`) and draw one
+  return stream per batch on the current path. Reapplying further down skips sources already on that path.
   Properties displays its own Board history labels from the worker's inspection. Undo goes to the parent, redo follows the preferred child and new edits can
   fork. Rejections and merged board history clicks delete their steps. The left rail (`model_history_rail.gd`) restores
   a step or enters a side branch through its spur. The worker records the tree from the syncs and saves it with the model (H431, `journal_file.record_sync`); this one mirrors it: it predicts by the same rules, sends what it took out for another reason as `oplog.removed` (`model_history_tree.erased`), and takes the worker's tree as is on open and reload (`reset(ops, floor, saved)`). `test_document.gd` compares the two at every step (P21). Trees from before a FreeCAD edit come back `archived`: one closed branch row, never restorable. Esc cancels the tool's

@@ -2,7 +2,7 @@
 """Start a worker session with its start-up brief already in its first message (T134), so it skips the start-up round
 and can't skip the brief.
 
-  python3 tools/launch.py <claude|codex|gemini> [--model M] [--name N] [--dry-run]
+  python3 tools/launch.py <claude|codex|gemini> [--model M] [--name N] [--job J] [--dry-run]
 
 Runs `tools/startup.py --role worker` in the main checkout, writes the brief and the worker's instruction ("check the
 board") to scratch/launch/<name>.txt, and opens a Terminal window running the agent with that file as its first
@@ -376,7 +376,7 @@ def close_terminal(window_id, dry_run=False, out=print):
 def parse(argv):
     if not argv or argv[0] not in TARGETS:
         raise SystemExit(__doc__)
-    opts = {"agent": argv[0], "model": None, "name": None, "wake": None, "dry": False, "william": False}
+    opts = {"agent": argv[0], "model": None, "name": None, "wake": None, "job": None, "dry": False, "william": False}
     i = 1
     while i < len(argv):
         a = argv[i]
@@ -384,7 +384,7 @@ def parse(argv):
             opts["dry"] = True
         elif a == "--william":
             opts["william"] = True
-        elif a in ("--model", "--name", "--wake") and i + 1 < len(argv):
+        elif a in ("--model", "--name", "--wake", "--job") and i + 1 < len(argv):
             opts[a[2:]] = argv[i + 1]; i += 1
         else:
             raise SystemExit(f"unknown argument {a}\n\n{__doc__}")
@@ -455,17 +455,20 @@ def launch_resume(agent, jid, resume_cmd, notes, branch, worktree, space=None, d
     return 0, win
 
 
-def pending_hopper_launch(agent, now=None, root=None):
+def pending_hopper_launch(agent, now=None, root=None, jid=None):
     """H529: the line to print, with nothing launched, when the hopper has launched a worker of this agent that hasn't
-    taken its job yet (a hand launch 18 s after the hopper's gave two workers one job), else None."""
+    taken its job yet (a hand launch 18 s after the hopper's gave two workers one job), else None. When `jid` is given,
+    match only that job."""
     import job
     now = now or __import__("time").time()
     try:
         with job.state_read(job.state_path(root or main_root()), readonly=True) as st:
-            for jid, info in (st.get("launched") or {}).items():
-                if info.get("agent") == agent and st["jobs"].get(jid, {}).get("state") not in job.TAKEN \
+            for launched_jid, info in (st.get("launched") or {}).items():
+                if jid and launched_jid != jid:
+                    continue
+                if info.get("agent") == agent and st["jobs"].get(launched_jid, {}).get("state") not in job.TAKEN \
                         and now - info.get("at", 0) < job.LAUNCH_TIMEOUT:
-                    return (f"not launched: the hopper already launched a {agent} worker for {jid} "
+                    return (f"not launched: the hopper already launched a {agent} worker for {launched_jid} "
                             f"({info.get('window', {}).get('name', 'its window')}); it takes the job")
     except Exception:
         return None
@@ -489,7 +492,7 @@ def main(argv=None):
         return 0
     o = parse(argv)
     if o["agent"] != "integrator" and not o["dry"]:
-        said = pending_hopper_launch(o["agent"])
+        said = pending_hopper_launch(o["agent"], jid=o["job"])
         if said:
             print(said)
             return 0

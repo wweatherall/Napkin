@@ -326,6 +326,55 @@ func _worker_tree(d: Document, c: FakeClient, failed: Array) -> Dictionary:
 	return value if value is Dictionary else {}
 
 
+func _test_apply_branch() -> void:
+	_mirror_steps.clear()
+	_mirror_syncs.clear()
+	var t := make()
+	var d: Document = t[0]
+	var c: FakeClient = t[1]
+	var root_step := d.add_op("rect", {"size": [100, 50]})
+	_answer(d, c)
+	var a := d.add_op("move", {"targets": ["b1"], "vector": [10, 0, 0]})
+	_answer(d, c)
+	var b := d.add_op("move", {"targets": ["b1"], "vector": [0, 5, 0]})
+	_answer(d, c)
+	var gone := d.add_op("move", {"targets": ["b2"], "vector": [0, 5, 0]})
+	_answer(d, c)
+	for i in 3:
+		d.undo()
+		_answer(d, c)
+	var cut := d.add_op("push_pull", {"target": {"face": {"body": "b1", "normal": [0, 0, 1], "point": [20, 10, 18]}}, "distance": -4})
+	_answer(d, c)
+	d.last_answer.boards = [{"id": "b1"}]
+	var name := func(key): return "Move " + str(key)
+	d.apply_branch(b.id, name)
+	var copies := d.model_history_tree.applied_sources()
+	check("two ordinary fresh moves land after the cut with the original reference and vectors",
+		d.ops.size() == 4 and d.ops[1] == cut and copies.get(a.id) == d.ops[2].id and copies.get(b.id) == d.ops[3].id
+		and d.ops[2].id != a.id and d.ops[3].id != b.id and d.ops[2].targets == a.targets and d.ops[3].vector == b.vector)
+	_answer(d, c)
+	var last: String = copies[b.id]
+	d.undo()
+	_answer(d, c)
+	check("undoing one copy retains the other and the original third step", d.model_history_tree.current == copies[a.id]
+		and d.model_history_tree.path_to(gone.id) == [root_step.id, a.id, b.id, gone.id])
+	d.last_answer.boards = [{"id": "b1"}]
+	d.apply_branch(gone.id, name)
+	var refused: String = d.ops.back().id
+	check("applying the rest sends one fresh move and skips the step naming the missing board",
+		d.ops.size() == 4 and refused != last and d.model_history_tree.merge_streams(d.model_history_tree.applied_sources()).size() == 2)
+	_answer(d, c, [refused])
+	check("the report names both the skipped board and the refused move",
+		d._last_branch_notice.contains("Applied 0 steps") and d._last_branch_notice.contains("Board 2 missing")
+		and d._last_branch_notice.contains(name.call(b.id)))
+	d.reject(refused, "refused", 1000)
+	d.remove_ops([refused])
+	_answer(d, c)
+	var comparison := _worker_tree(d, c, [refused])
+	check("worker and window agree on every branch source, including undo and refusal cleanup",
+		not comparison.is_empty() and comparison.diffs.is_empty() and comparison.worker["from"].get(copies[a.id]) == a.id)
+
+
 func _test_history_mirror() -> void:
 	# H431 (P21): the worker records the tree from the syncs it is sent; the window predicts it. After undo, a branch,
 	# a restore, a rejection, U06's merged Board history clicks and a typed Move correction, the two trees are the same.
@@ -564,6 +613,7 @@ func _init() -> void:
 
 	_test_history_tree()
 	_test_history_mirror()
+	_test_apply_branch()
 
 	# --- remove several: one resync ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
@@ -731,6 +781,21 @@ func _init() -> void:
 	d.on_saved({"cmd": "saved", "model": d.model_path, "rev": 5})
 	d.on_save_check({"ok": false, "cmd": "save_check", "model": d.model_path, "rev": 4, "differences": ["x"]})
 	check("the next save clears it, and an older save's check doesn't bring it back", d.save_error == "")
+
+	t = make(); d = t[0]; c = t[1]; seen = t[2]
+	var own_ops := [op("r1"), op("r2")]
+	d.on_opened({"ok": true, "rev": 2, "ops": own_ops}, true)
+	d.on_outside_save(outside_save(d, false, {"freecad": true}))
+	var branch_req: Dictionary = c.last_of("reload")
+	var native_step := {"id": "native", "type": "freecad_save", "snapshot": "abc"}
+	var saved_tree := {"path": ["r1", "r2"], "branches": [{"id": "native", "parent": "r1", "op": native_step}]}
+	d.on_reload_reply(reload_reply(branch_req, own_ops, {"tree": saved_tree, "undo_floor": 0,
+		"branched": true, "plans_merged": true}))
+	check("a FreeCAD page edit joins our line with a restorable branch off the opened step",
+		branch_req.get("branch") and d.ops == own_ops and seen.answered.back().plans_merged
+		and d.model_history_tree.nodes.native.parent == "r1")
+	check("the FreeCAD step selects its file and the Napkin step brings back its own actions",
+		d.restore("native") and d.ops == [own_ops[0], native_step] and d.restore("r2") and d.ops == own_ops)
 
 	# --- outside saves (A36, T64): FreeCAD saved the model ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]

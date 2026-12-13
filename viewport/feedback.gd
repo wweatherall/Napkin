@@ -12,7 +12,6 @@ const MAX_MOUSE := 2048
 const MAX_AGE_MS := 60000
 const MOUSE_SAMPLE_MS := 50
 const LOG_TAIL_LINES := 200
-const OPS_TAIL_COUNT := 40
 const MARKUP_COLOR := Color("#FF2D95")
 const MARKUP_WIDTH := 3.0
 const PREVIEW_MIN_WIDTH := 540.0
@@ -169,7 +168,9 @@ func open() -> void:
 		"image": img,
 		"state": _capture_state(),
 		"ops": _capture_ops(),
-		"total_ops": _doc.ops.size(),
+		"statuses": _capture_statuses(),
+		"branches": _capture_branches(),
+		"total_ops": _doc.ops.size() if _doc != null else 0,
 	}
 	_ensure_dialog()
 	_strokes.clear()
@@ -234,6 +235,8 @@ func send() -> String:
 	_write_json(bundle_dir.path_join("ops.json"), {
 		"total_ops": int(_snapshot.get("total_ops", 0)),
 		"ops": _snapshot.get("ops", []),
+		"statuses": _snapshot.get("statuses", []),
+		"branches": _snapshot.get("branches", []),
 	})
 	_write_text(bundle_dir.path_join("worker.log"), _tail_file(_worker.worker_log if _worker != null else ""))
 	_write_text(bundle_dir.path_join("godot.log"), _tail_file(_godot_log_path()))
@@ -352,7 +355,7 @@ func _ensure_dialog() -> void:
 	_info_label = Label.new()
 	_info_label.theme_type_variation = "Quiet"
 	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info_label.text = "Saves locally to ~/Documents/Napkin/Feedback/: your note, screenshot, recent keys and mouse, model state, last 40 ops, logs, and any rejections or mismatches. Nothing leaves this Mac."
+	_info_label.text = "Saves locally to ~/Documents/Napkin/Feedback/: your note, screenshot, recent keys and mouse, model state, the journal, logs, and any rejections or mismatches. Nothing leaves this Mac."
 	col.add_child(_info_label)
 
 	var actions := HBoxContainer.new()
@@ -541,6 +544,9 @@ func _capture_state() -> Dictionary:
 		"tool": str(m.tool),
 		"variant": variant,
 		"selection": _sel.selection.duplicate() if _sel != null else [],
+		"selected_edges": _serialize_edges(_sel.edges) if _sel != null else [],
+		"selected_faces": _serialize_faces(_sel.faces) if _sel != null else [],
+		"selected_groups": _expand_selected_groups(),
 		"context": str(_sel.context) if _sel != null else "",
 		"open_panel": open_panel,
 		"units": str(measure.units) if measure != null else "",
@@ -554,9 +560,73 @@ func _capture_state() -> Dictionary:
 
 func _capture_ops() -> Array:
 	if _doc == null: return []
-	var total: int = _doc.ops.size()
-	var start := maxi(0, total - OPS_TAIL_COUNT)
-	return _doc.ops.slice(start, total).duplicate(true)
+	return _doc.ops.duplicate(true)
+
+
+func _capture_statuses() -> Array:
+	if _doc == null: return []
+	var out: Array = []
+	for op in _doc.ops:
+		var oid := str(op.get("id", ""))
+		if _doc.op_statuses.has(oid):
+			out.append(_doc.op_statuses[oid].duplicate(true))
+		else:
+			out.append({
+				"id": oid,
+				"type": str(op.get("type", "")),
+				"status": "ok" if _doc.confirmed_ids.has(oid) else "pending",
+			})
+	return out
+
+
+func _capture_branches() -> Array:
+	if _doc == null or _doc.model_history_tree == null: return []
+	return _doc.model_history_tree.export().get("branches", []).duplicate(true)
+
+
+static func _vec3_arr(v) -> Array:
+	if v is Vector3: return [v.x, v.y, v.z]
+	if v is Array: return v.duplicate()
+	return []
+
+
+static func _serialize_edges(edges: Array) -> Array:
+	var out: Array = []
+	for e in edges:
+		out.append({
+			"body": str(e.get("body", "")),
+			"a": _vec3_arr(e.get("a")),
+			"b": _vec3_arr(e.get("b")),
+		})
+	return out
+
+
+static func _serialize_faces(faces: Array) -> Array:
+	var out: Array = []
+	for f in faces:
+		out.append({
+			"body": str(f.get("body", "")),
+			"normal": _vec3_arr(f.get("normal")),
+			"point": _vec3_arr(f.get("point")),
+		})
+	return out
+
+
+func _expand_selected_groups() -> Dictionary:
+	var groups := {}
+	if _sel == null: return groups
+	for id in _sel.selection:
+		var sid := str(id)
+		var members: Array = _sel.members_of(sid)
+		if not members.is_empty():
+			groups[sid] = members.duplicate()
+		else:
+			var aid: String = str(_sel.body_assembly.get(sid, ""))
+			if aid != "" and not groups.has(aid):
+				var amembers: Array = _sel.members_of(aid)
+				if not amembers.is_empty():
+					groups[aid] = amembers.duplicate()
+	return groups
 
 
 func _next_bundle_dir() -> String:

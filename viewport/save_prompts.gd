@@ -140,6 +140,7 @@ var outside_closed := 0            # tests: questions that automatically closed 
 func on_outside_waiting() -> void:
 	status.worker_message("FreeCAD saved %s - waiting for Napkin's last actions to land" % m.doc.model_path.get_file())
 	_outside_try += 1
+	if m.doc.outside.get("freecad", false): return
 	var try_then := _outside_try
 	get_tree().create_timer(OUTSIDE_SAVE_WAIT).timeout.connect(func() -> void:
 		if _outside_try == try_then and not m.doc.outside.is_empty() and m.doc.outside_seq < 0:
@@ -177,6 +178,7 @@ func on_outside_keep_failed(error: String) -> void:
 	status.sync_failed(error)
 	m.worker.log_worker("outside save of %s: %s" % [m.doc.model_path, error])
 	_outside_try += 1
+	if m.doc.outside.get("freecad", false): return
 	var try_then := _outside_try
 	# The macOS alert handles its choice on the same call stack. Reopen on the next turn.
 	var ask_again := func() -> void:
@@ -241,6 +243,9 @@ func outside_choice(choice: String) -> void:
 
 func on_reloaded(resp: Dictionary) -> void:
 	"""Report the outside save after its geometry is on screen."""
+	if resp.get("branched", false):
+		status.confirmed("Saved in FreeCAD · plans updated" if resp.get("plans_merged", false) else "Saved in FreeCAD · available in Model history")
+		return
 	var n: int = resp.get("changed", []).size()
 	var dropped: int = resp.get("dropped", []).size()
 	var text := "↻ took FreeCAD's save of %s: %d board%s changed%s" % [m.doc.model_path.get_file(), n, "" if n == 1 else "s",

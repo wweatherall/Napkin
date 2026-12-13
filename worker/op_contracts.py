@@ -222,8 +222,13 @@ def validate(op, contracts=None):
         required = spec.get("required", True) or (required_without and not dict.get(op, required_without))
         if required and not dict.__contains__(op, fname):
             return f"{op_type}: missing {fname}"
+    if dict.__contains__(op, "history_apply"):
+        origin = dict.get(op, "history_apply")
+        if not (isinstance(origin, dict) and set(origin) == {"from", "batch"}
+                and all(isinstance(v, str) and v for v in origin.values())):
+            return f"{op_type}: invalid branch source"
     for fname in dict.keys(op):
-        if fname not in ("id", "type") and fname not in fields:
+        if fname not in ("id", "type", "history_apply") and fname not in fields:
             return f"{op_type}: unknown field {fname}"
     for fname, spec in fields.items():
         if not dict.__contains__(op, fname):

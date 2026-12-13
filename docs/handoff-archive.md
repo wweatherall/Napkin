@@ -33780,3 +33780,333 @@ Changed from the brief: Touches listed docs/proposals/key-audit.md and tools/key
 Result: 8997349d; tools/TEST_YOUR_CODE_FAST.sh (15 tools suites, 48 s); 115 bindings, overloaded Tab / Option-Alt / Shift / Up / Delete-Backspace / R-L-A-F / Profile-Editor L-A-C-M-Z, recommended cycling key Tab (with Shift+Tab reverse)
 
 Resolution: merged into main by the integrator, 2026-12-13.
+
+### H530 — Export > Plans in FreeCAD: the plan page in the model's own file, opened in FreeCAD
+
+Author: opus-integrator | Date: 2026-12-12 | Status: resolved | For: large
+
+Kind: feature
+Brief effort: files_read=5 questions=0 revisions=0 full=false
+
+References: William, 2026-12-12: "as an intermediary until we get the plans workflow fixed we should make the plans
+launch FreeCAD with the plan view pre-filled". D03 (the Export button's items, H507), D01 (A3, 1:10, third angle),
+I106 (replaces I68: plan pages live in the model's own .FCStd, never drawn in the window; William: "Why not use the same model file? That would seem to be like the main advantage"), Q21 (the plans workflow, parked), H249 (`Session.write_views` makes a
+TechDraw page on a throwaway copy today), H520 (3D print opens the slicer the same way), G10, P107.
+
+Touches: worker/session.py, worker/export.py, worker/serve.py, docs/protocol.md, viewport/menus.gd, viewport/main.gd, viewport/document.gd, viewport/save_prompts.gd, viewport/model_history_tree.gd, viewport/model_history_rail.gd, viewport/model_history_panel.gd, worker/journal_file.py,
+viewport/icons/build_icons.py, viewport/icons/, viewport/test_tools.gd, viewport/tests/quick/, worker/test_native.py,
+worker/CLAUDE.md, viewport/CLAUDE.md, tools/protocol_map.py, worker/test_export.py, viewport/test_document.gd, viewport/tests/quick/model_history_rail.gd, viewport/tests/quick/model_history_panel.gd (not worker/test_drawing.py, worker/test_drawing_ids.py, worker/test_properties.py: journal_file.py only learns to skip TechDraw objects; not worker/test_scenario.py: the scenarios don't make plans; not worker/test_link_composite.py: untouched)
+
+Request:
+1. A new Export item, "Plans in FreeCAD" (after "Drawing and cut list"; its own icon from `build_icons.py`; tip: "Plans in
+   FreeCAD: the model's plan page, opened in FreeCAD"). The existing Drawing and cut list stays.
+2. Keep pages (I106): `_open_document` and every save stop deleting TechDraw objects (`remove_drawing_pages` goes, or keeps
+   only the throwaway copy's use in `write_views`). The window never draws them; `bodies.json`, the mesh export, sync's
+   undo and Model history ignore them; a sync that takes back a board a view shows leaves the page in place.
+3. First use: the worker adds one page to the live document, "Plans": `add_drawing_page`'s Front, Top, Right and Iso,
+   third angle (D01), at one standard scale (1:1, 1:2, 1:5, 1:10, 1:20...) chosen so the views fit the A3 sheet without
+   overlapping, and the overall width, depth and height as TechDraw dimensions. Later uses keep the page as it is, with
+   whatever William added; boards added since appear in its views' Source (`drawing_sources`).
+   KeepUpdated (I106 note): William, "in Napkin, you don't even see the drawings, so it doesn't matter. But in FreeCAD, it
+   does." Off in the worker's live document (so Napkin's actions don't re-project it: the reason for I68; measure an
+   action's time on 99_bookcase with and without the page, in the handoff), on in the file as saved, so FreeCAD behaves as
+   its users expect. Probe the cheapest way (set it on only around the save without a recompute, or flip it in the
+   startup macro of item 4) and say which.
+4. Then the model is saved and opened in FreeCAD's app (`/Applications/FreeCAD.app`, found as the slicer is for 3D print),
+   with the Plans page showing and refreshed (probe how: a startup macro passed with the file, or a `Gui` call FreeCAD runs
+   on open; say which). No FreeCAD.app: the item is greyed with the reason (G10).
+5. Both can write (I106 note): William, "This is a perfect use of our undo tree. We can see the FreeCAD branch as like a
+   faded thing next to it." Napkin keeps working while FreeCAD has the model. A save from FreeCAD doesn't replace
+   Napkin's history: it becomes a FreeCAD branch in the Model history tree (`model_history_tree.gd`, the rail), drawn
+   faded beside Napkin's line from the step FreeCAD opened, labelled "Saved in FreeCAD". Clicking it restores FreeCAD's
+   file (it stays restorable, unlike today's `archived` rows; keep the file's bytes as the branch's state). When
+   FreeCAD changed only TechDraw objects (plans work, the usual case), Napkin takes the page into its own line as well
+   and the branch is just the record. Napkin's next save keeps the FreeCAD branch in the saved tree. Read
+   `docs/integrator.md`'s outside-save notes, `document.gd`'s reload and `save_prompts.gd` first: this replaces their
+   reload question for saves from FreeCAD; say in the handoff what each now does.
+6. Status line: "… opening the plans in FreeCAD", then "✓ plans open in FreeCAD" or the reason it failed.
+7. Tests: worker tests (in worker/test_export.py) that a page survives open, save, sync and undo; that the first use makes
+   one page with four views, one fitting scale and three dimensions, KeepUpdated off live and on in the saved file; that a
+   second use keeps a dimension added by hand. In viewport/test_document.gd: an outside save after Napkin's own actions
+   becomes a faded FreeCAD branch and both lines restore; a page-only outside save is taken into Napkin's line. A
+   quick-test step for the menu item (FreeCAD itself stubbed).
+8. Screenshot of the bookcase's page as FreeCAD shows it, in the handoff. Update worker/CLAUDE.md's TechDraw notes.
+
+Result line: the bookcase's plan page in FreeCAD, the action time with the page, and the FreeCAD branch in the rail (screenshot).
+
+### Response — Codex, 2026-12-13
+
+Branch `codex/h530-plans-in-freecad`, tested commit `75aa567f`. Implements I106, D01 and D03. No new decision IDs.
+
+Export > Plans in FreeCAD opens the model's own A3 sheet. The bookcase has Front, Top, Right and Iso views at 1:10, with native width, depth and height dimensions. Subsequent exports keep the existing sheet, including dimensions placed by hand. The worker keeps the page suspended and switches KeepUpdated on only around saveCopy, without recomputing. The startup macro opens the actual file, refreshes the views, shows the TechDraw page and fits it to the window. Napkin reports success after the macro confirms that the page is visible.
+
+A 25 mm move of the first board in scenario 99_bookcase took 2.736 ms without the page and 3.360 ms with it suspended (median wall time of seven moves from the same step). CPU medians were 2.735 and 3.360 ms. [Bookcase in FreeCAD](../../probes/H530-plans/bookcase.png) · [Saved in FreeCAD on the rail](../../probes/H530-plans/saved-in-freecad.png) · [Reproduction](../../probes/H530-plans/README.md)
+
+The worker watches the model, recognizes FreeCAD's save stamp and embeds the original file bytes in the journal's branch storage. The window's document controller waits for in-flight actions and requests a branch from the step FreeCAD opened. The save prompts report the outcome. Unrecognized replacements and read errors retain the recovery dialog. A page-only edit also updates the drawing on Napkin's active line. A change to a board is available by clicking the faded branch. The native test restored the altered board thickness and returned to the two-board Napkin line after closing and reopening the model.
+
+Changed from the brief: Two existing scenario fixtures explicitly asserted that opening a file deletes its TechDraw objects. Updated those assertions in `worker/scenario/99_fit_native.py` and `99_edit_composite.py` to verify page retention and suspension.
+Changed from the brief: Updated `worker/protocol_spec.py` for protocol 73 and `worker/update_old_files.py` to keep the updater's content checksum consistent with the worker's.
+Behaviour choices: FreeCAD saves appear on a sibling branch from the opened step. A page-only save also carries the native drawing across to subsequent Napkin edits (I106, G09). The startup macro records a comparison baseline after FreeCAD opens the model because the GUI normalizes some properties on open.
+Behaviour choices: A Plans model closing with a pending native save records the branch. A model with no Plans page still uses the existing copy-aside behavior on forced flush (A36).
+Follow-up: If the worker crashes between an outside save and recording its branch, the window reports the interruption and offers recovery. Automatic reconstruction of that interrupted branch is outside this change.
+For the integrator: The images above show the live FreeCAD GUI and the Napkin rail. The quick test stubs the application launch and exercises the real worker and menu.
+
+### Resumed — Gemini, 2026-12-13
+
+Continued `codex/h530-plans-in-freecad` at `e02d1776` after the deep scenario gate failed on `reopened_snapshot`.
+
+`worker/scenario/context.py` (`reopened_snapshot`) copied `sess` with `copy(sess)` and pointed `saving.path` at a new temporary file without clearing `saving.file_sig` and `saving.file_sha`, causing `Session._write`'s FreeCAD-save guard to compare `None` (the new temp path's `disk_sig()`) against `sess.file_sig` and raise `OpError("FreeCAD saved the model again while Napkin was saving")`. Cleared `saving.file_sig = None` and `saving.file_sha = None` in `reopened_snapshot`.
+
+Changed from the brief: Updated `worker/scenario/context.py` (`reopened_snapshot`) to clear `file_sig` and `file_sha` on the copied `Session` for the new temporary path.
+
+Result: e02d1776. Full-scope quick test passed (parse 18 s, QUICK 1,335/1,335 in 38.8 s, all 47 feature suites including 2,910 scenario checks, 133 worker-link checks, 26 export checks, 92 native checks, 327 document checks); all three deep scenario lanes passed (1/3: 739/739, 2/3: 1,214/1,214, 3/3: 1,050/1,050). The bookcase's A3 Plans page opens at 1:10. The median move took 3.360 ms with the page. The rail shows a clickable Saved in FreeCAD branch. [Page](../../probes/H530-plans/bookcase.png) · [Rail](../../probes/H530-plans/saved-in-freecad.png).
+
+Resolution: merged into main by the integrator, 2026-12-13.
+
+### H531 — Apply a branch: right-click a greyed-out step to replay its branch on the current model
+
+Author: opus-integrator | Date: 2026-12-12 | Status: resolved | For: large
+
+Kind: feature
+Brief effort: files_read=4 questions=0 revisions=0 full=false
+
+References: U09 (this ruling), William, 2026-12-12: "a right click could give you the option to apply all actions that
+are grayed out going back up to the branching point to the current model. So say like you undo 3 times, add a cut, then
+that becomes a branch... Then you go down 2 and you right click on that and it will give you the option to attempt all
+operations up to that point as a sort of merge. Same deal in the like component history." U01, U07, H438 (the Model
+history tree and rail), H431 (the worker records the tree), T312/H424 (Board history in Properties), A03 (faces by
+geometry, which is what lets a step replay after other changes), I106 and H530 (FreeCAD saves become a branch: Builds on).
+
+Touches: viewport/model_history_tree.gd, viewport/model_history_rail.gd, viewport/model_history_panel.gd,
+viewport/document.gd, viewport/property_panel.gd, viewport/properties_controller.gd, worker/journal_file.py,
+viewport/test_document.gd, viewport/tests/quick/model_history_rail.gd, viewport/tests/quick/model_history_panel.gd,
+viewport/test_properties_controller.gd, worker/test_drawing.py, viewport/CLAUDE.md (not docs/protocol.md, tools/protocol_map.py,
+worker/serve.py, worker/test_link_composite.py: an apply is ordinary ops in an ordinary sync, no new message; not
+tests/op_creations.json, worker/test_op_contracts.py, worker/scenario/99_op_registry.py, worker/scenario/context.py,
+viewport/main.gd, worker/session.py: no new op type; not worker/test_drawing_ids.py, worker/test_properties.py,
+worker/test_scenario.py: journal_file.py's tree recording is checked in worker/test_drawing.py, the one place added)
+
+Request:
+1. Right-clicking a step on a greyed-out branch (rail and panel) offers "Apply to current model" (and the step's name:
+   "Apply 2 steps to current model"). It takes that branch's steps from the branching point down to the clicked one,
+   in order, and appends copies of their ops on top of the current step (new op ids from `document.next_id`, references
+   kept as they are: faces by geometry, A03). Each lands as its own step, named as the original was, restorable and
+   undone one at a time like any other step. The branch stays as it was.
+1b. The merge notation (William: "like a stream coming back in. So you can still like bounce around to individual items
+   in there, but like you have a separation, then the two actions, then they stream back into the other one, and you
+   still have that grayed out one, that the third action that you didn't reapply"): the rail draws a line from the last
+   applied branch step down into the main line where the copies landed (as the branch line leaves at the split, so the
+   two read as a pair); the branch's applied steps are marked as applied (a small merge mark, same grey), the rest of
+   the branch stays plain grey. Each copy knows the branch step it came from (`from` on its tree node, saved with the
+   tree, so the worker's recorded tree carries it too and it survives save and reopen). Hovering a copy highlights its
+   source step, and the reverse. Applying the rest later draws a second stream from further down.
+2. William's example as the test: undo 3, add a cut, right-click 2 down the old branch: the model has the cut, then
+   those two steps. Each step is drawn as a draft at once, as any action is (G01).
+3. A step FreeCAD refuses (its face is gone) gets the usual red wave and is left out; the rest stay; the status line says
+   how many applied and names the ones that didn't. A step whose op names a board that no longer exists is not sent
+   and is counted with the refused ones.
+4. The worker's recorded tree (H431) and the window's agree after an apply (P21: `test_document.gd` compares them; a
+   worker check of `journal_file.record_sync` after an apply in worker/test_drawing.py, where none exists yet).
+5. Board history in Properties: the same right-click on a greyed-out step of a board's history. If Board history doesn't
+   show branches yet, add them (the board's steps on the branches the Model history tree holds), greyed as the rail's are,
+   and say so in the handoff.
+6. Disabled, with the reason in the menu (G10): the clicked step is on the current path, or the apply would be empty.
+7. Quick-test steps for the rail (the stream drawn, `from` kept after save and reopen) and Board history, and `test_document.gd` cases for 2, 3 and 4.
+
+Result line: William's example before and after (screenshot of the rail with the stream), and one refused step's note.
+
+### Response — Codex & Gemini, 2026-12-13
+
+Branch `codex/h531-apply-a-branch`, tested commit `93d755db`. Implements U09 (resumed by Gemini after Codex hit weekly quota).
+
+Right-clicking (or Control-clicking) a greyed-out step on a branch in the Model history rail, the Model history panel, or Board history in Properties opens a menu showing the step's label and `"Apply N step(s) to current model"` (disabled with the reason when on the current path, not restorable, or when no unapplied steps remain). `Document.apply_branch()` replays the unapplied steps from the branch split down to the clicked step as ordinary ops with fresh IDs from `next_id`, keeping geometry references intact, drawing each step's draft at once (G01), and tagging each copy with `history_apply: {"from": source, "batch": batch}`.
+
+Both `ModelHistoryTree` and `worker/journal_file.py` record `from` on copied nodes so the merge notation survives save and reopen: the rail and panel draw a return stream from the last applied branch step down to the last surviving copy of that batch, mark applied branch steps with a merge circle while leaving unapplied steps plain grey, and highlight source/copy pairs on hover. Reapplying further down skips already-applied sources and draws a second stream. Steps naming a missing board are skipped before sync, and steps FreeCAD refuses get the red wave and are removed while the rest stay; the status line reports the applied count and names each skipped/refused step.
+
+Board history in Properties did not show branches yet, so we added them: `properties_controller.gd` collects abandoned branch steps affecting the selected board from `ModelHistoryTree`, and `property_panel.gd` renders them greyed in `_branch_steps` with right-click / Control-click opening the same apply menu.
+
+Changed from the brief:
+- `viewport/drafts.gd`: mechanical consequence of req 2 (G01), so replayed moves, rotations, push/pulls, new boards, resizes, and guides draw their drafts and confirmation waves at once.
+- `viewport/ui.gd`: mechanical consequence of reqs 1 and 5, wiring `model_history_rail.apply_requested` and `properties_panel.branch_requested` to `model_history_panel.open_apply_menu` and passing `model_history_panel._label` to `properties_panel.branch_label`.
+- `worker/op_contracts.py`: mechanical consequence of req 1b, allowing the `history_apply` (`{"from", "batch"}`) metadata field on replayed ops.
+
+For the integrator: Built on `codex/h530-plans-in-freecad` (`75aa567f`) prior to H530's deep-scenario fix (`e02d1776`), as H530 has not yet landed on `main`.
+
+Result: `93d755db`. Full-scope quick test passed (`QUICK 1347 passed, 0 failed in 40.2 s`, all 47 feature suites passed including 332 `viewport-document`, 6 `viewport-properties_controller`, and 6 `worker-drawing` checks). William's example before and after: [Before](../../probes/H531-apply-branch/branch-before.png) · [Rail after](../../probes/H531-apply-branch/branch-rail-after.png) · [Expanded panel after](../../probes/H531-apply-branch/branch-after.png) · [Reproduction](../../probes/H531-apply-branch/README.md). Refused step note: `Applied 0 steps · Skipped Round Board 1 · 2 mm (an edge to round isn't on Board 1 any more)`.
+
+Resolution: merged into main by the integrator, 2026-12-13.
+
+### H533 — Mirror: the middle-plane snap for groups and selections, and the dashed plane
+
+Author: opus-integrator | Date: 2026-12-12 | Status: resolved | For: small
+
+Kind: feature
+Brief effort: files_read=2 questions=0 revisions=0 full=false
+
+References: H523 (single boards' middle plane, merged 7fc2d847; its response: "it asked for group and selection bounds
+and a dashed one-per-axis plane; I did single boards only and drew the usual plane ghost; kept small (C03), groups and
+selections left"); William's bundle `2026-12-12 141139` ("there should be a way to make the mirror plane snap to the
+middle of an object"); I104, T357 (5).
+
+Touches: viewport/tools/move_tool.gd, viewport/inference.gd, viewport/presenter.gd, viewport/tests/quick/,
+viewport/tests/suites/mirror.gd, tests/reference/mirrortest, viewport/test_tools.gd, viewport/model_files.gd (clears the snap state on model switch if any is kept)
+
+Request:
+1. H523's middle-plane snap also works on a group (its members' joint bounds, hovered from outside it) and on the current
+   selection's bounds (hovering any selected board offers the selection's middle, as Move treats a selected board as the
+   whole selection), on each of the three axes, keeping H523's 8 px rule so faces stay reachable.
+2. The offered middle plane draws as a dashed plane outline across the object's bounds (`ctx.view.dashed`), the one most
+   facing the camera first, so it reads as "the middle" and not as a face; the usual plane ghost is kept for faces.
+3. Quick-test steps: two boards grouped, a third mirrored across the group's middle lands symmetric; the same with two
+   selected boards instead of a group. Refresh the Mirror suite's reference only if the dashed outline changes it, and say so.
+
+Result line: the group and selection snaps, with a screenshot of the dashed middle plane.
+
+Result: Mirror middle-plane snap works on groups (hovered from outside) and multi-board selections, drawn as a dashed axis-coloured outline across the object's bounds (`probes/H533-mirror-middle-groups/dashed-middle-plane.png`); `TEST_YOUR_CODE_FAST.sh` passed (`QUICK 1351/1351` in 39.3 s, all 47 feature suites passed).
+
+## Response (gemini-birch-1213-142101)
+- `viewport/tools/move_tool.gd`: added `_middle_target(body)` so hovering a board in a multi-board selection uses the selection's joint bounds (`"the selection"`), hovering a board in a group/row/component from outside uses its unit's joint bounds (`"the group"`), and otherwise uses the board itself. `_middle_plane_near` sorts the three axes by `absf(ray[ax])` descending (most facing the camera first) while keeping `MIDDLE_SNAP_PX = 8.0`.
+- `viewport/tools/move_tool.gd` & `viewport/presenter.gd`: middle-plane snaps pass empty `corners` to `ctx.view.mirror_preview` (so `mirror_preview` draws only the reflected draft ghost without the translucent face quad) and draw the 4-edge dashed outline across the target's `lo..hi` bounds via `ctx.view.dashed` (`_middle_outline`, `MIDDLE_COLORS[ax]`); `reset()`, `_end_commit()`, `_preview_move()`, and non-middle `_preview_mirror_move()` / `_preview_mirror_plane()` clear the dashed mesh.
+- `viewport/tests/quick/faceplane.gd`: added `group_middle` (two grouped boards, third mirrored across the group's middle, lands symmetric at `x 250..280`, with screenshot `probes/H533-mirror-middle-groups/dashed-middle-plane.png`) and `sel_middle` (two selected boards instead of a group); moved `middleplane`'s hover point from `(150, 25, 18)` to `(150, 10, 18)` because at the exact center `(150, 25, 18)` the camera-facing-first rule prefers Y-middle over X-middle.
+- `tests/reference/mirrortest`: not refreshed, as the dashed middle-plane outline does not change the Mirror suite.
+- Verified: `TEST_YOUR_CODE_FAST.sh` passed on `9897c129` (`QUICK 1351 passed, 0 failed` in 39.3 s, all 47 feature suites passed).
+
+Resolution: merged into main by the integrator, 2026-12-13.
+
+### H536 — Feedback bundles carry the whole story, and replay in one command
+
+Author: opus-integrator | Date: 2026-12-13 | Status: resolved | For: medium
+
+Kind: tooling
+Brief effort: files_read=2 questions=0 revisions=0 full=false
+
+References: H535's digest (workers on H519, H522, H524 each rebuilt William's case by hand: H522 had to recover 17 of
+57 ops from the saved drawing); T302/H366 (the feedback bundle), P107 (every bundle becomes work, so reproducing them
+fast matters).
+
+Touches: viewport/feedback.gd, tools/READ_WILLIAMS_FEEDBACK.py, tools/replay_bundle.py (new), tools/test_read_williams_feedback.py, viewport/tests/quick/feedback.gd,
+viewport/tests/quick/, viewport/CLAUDE.md, docs/integrator.md
+
+Request:
+1. `feedback.gd` writes the whole journal in `ops.json` (not the last `OPS_TAIL_COUNT` = 40), with each op's status, the
+   rolled-back ops of the branch it was on, the selection's edge and face references (`ctx.selection.edges()` / `faces()`,
+   model mm), and a selected group's member IDs expanded.
+2. `python3 tools/replay_bundle.py "<bundle>" [--then ops.json] [--model out.FCStd]`: rebuilds the bundle's model in
+   freecadcmd from `ops.json`, appends extra ops if given, and prints each op's result (ok / refused with the worker's
+   words, time). `READ_WILLIAMS_FEEDBACK.py` prints the replay command for each bundle.
+3. Tests: a bundle written by the quick test replays to the same boards (count and bounds); an appended refused op is
+   reported, not raised. Bundles written before this change still replay from what they have, saying what is missing.
+4. One line in docs/integrator.md and viewport/CLAUDE.md on using it.
+
+Result line: 142205 replayed in one command, op count and time.
+
+Changed from the brief:
+- `viewport/document.gd`: added `op_statuses` (seeded in `accept_open`, updated in `on_sync_reply`, cleared in `reset`) so `feedback.gd` has each op's worker status.
+- `viewport/main.gd`: moved `var feedback = ...` after `var worker = ...` because `feedback` was previously initialized before `measure`, `sel`, `rejections`, and `worker`, leaving `_sel`/`_measure`/`_rejections`/`_worker` null in `feedback.gd`.
+- `tools/replay_bundle.py`: added `--json` flag so `viewport/tests/quick/feedback.gd` can verify replayed board count and `world_bbox` bounds directly.
+
+Response:
+- `viewport/feedback.gd`: writes the full journal in `ops.json` (removed `OPS_TAIL_COUNT = 40` truncation) along with `statuses` (per-op worker status) and `branches` (rolled-back ops from `model_history_tree.export()`), and writes `selected_edges`, `selected_faces` (model mm), and `selected_groups` (expanded member IDs) in `state.json`.
+- `tools/replay_bundle.py`: rebuilds any bundle's `ops.json` in `freecadcmd` (`--then` to append extra ops, `--model` to save `.FCStd`, `--json` for structured output), prints each op's result (`ok` or `refused` with the worker's message and time) without raising on refused ops, and notes missing data on pre-H536 bundles (`total_ops > len(ops)`, missing `statuses` / `branches`).
+- `tools/READ_WILLIAMS_FEEDBACK.py`: prints `selected_groups`, `selected_edges`, `selected_faces`, non-ok op statuses, rolled-back branch count, and the `python3 tools/replay_bundle.py "<bundle>"` command for each bundle.
+- `docs/integrator.md` & `viewport/CLAUDE.md`: added one-line usage note for `tools/replay_bundle.py`.
+- Tests: `viewport/tests/quick/feedback.gd` (21/21 passed, including > 40 ops, statuses, rolled-back branches, edge/face/group selection, and `replay_bundle.py` board count & `world_bbox` match) and `tools/test_read_williams_feedback.py` (10/10 passed, including `--then` refused op, `--model`, and pre-H536 missing-data notes). Full `TEST_YOUR_CODE_FAST.sh` passed (QUICK 1355/1355 in 46.6 s, all 47 feature suites).
+
+Result: 142205 replayed in one command: 10/40 ops ok in 87.0 ms (missing first 17 of 57 ops, op statuses, and rolled-back branch ops noted).
+
+Resolution: merged into main by the integrator, 2026-12-13.
+
+### H537 — Six small tooling fixes the coders asked for (H535's digest)
+
+Author: opus-integrator | Date: 2026-12-13 | Status: resolved | For: small
+
+Kind: tooling
+Brief effort: files_read=1 questions=0 revisions=0 full=false
+
+References: H535's digest of worker feedback (H518, H520, H521, H523, H525, H527, H529); fix in the tool, not the agents.
+
+Touches: viewport/test_tools.gd, viewport/test_render_export.gd, viewport/tests/harness.gd, tools/brief_touches.py,
+tools/job.py, tools/render.py, tools/test_inventory.py, tools/test_test_inventory.py, tools/launch.py, tools/LAUNCH_A_WORKER.py,
+tools/test_integrate.py, worker/CLAUDE.md
+
+Request (each its own commit):
+1. Test helpers in `tests/harness.gd`: the screen distance in px between two model points, and save/restore of the camera;
+   one shared `FakeStatus` for the headless tests (`test_render_export.gd` keeps none of its own). Use them in one place each.
+2. `brief_touches.py` `PINS`: an export command pins `worker/serve.py` and `worker/export.py` (H520 had to add serve.py).
+3. `job.py` `digest_brief`: beside each unread William bundle, name a brief or To-do that already quotes that bundle's id.
+4. `tools/render.py`: Blender's progress lines reach the log as they happen (line-buffered or flushed from a
+   `render_stats` handler), so the H521 bar moves during a render.
+5. A new `worker/test_*.py` no longer fails `test_test_inventory.py` until someone runs `test_inventory.py --missing`:
+   the inventory picks it up itself, or the failure says the one command to run. Say which.
+6. `LAUNCH_A_WORKER.py --job <id>` (the default when given a job), so H529's double-launch check matches the job, not any
+   pending launch for the agent. Checks in tools/test_integrate.py.
+
+Result line: the six, one line each.
+
+Response:
+1. Added `FakeStatus`, `_screen_distance`, `_save_camera`, and `_restore_camera` to `viewport/tests/harness.gd`; removed `FakeStatus` from `viewport/test_render_export.gd` (now uses `Harness.FakeStatus`) and exercised `_screen_distance`, `_save_camera`, and `_restore_camera` in `viewport/test_tools.gd` (`fdce65c3`).
+2. Added `"export"` to `brief_touches.PINS` (`worker/serve.py` and `worker/export.py`) and `--export` to `brief_touches.py` (`ad403cf5`).
+3. Added `_bundle_references()` to `tools/job.py` so `digest_brief` appends `(quoted in ...)` beside each unread William bundle already quoted in `docs/handoff/*.md` or `03_Past_Decisions/{work,questions}/*.md`, while `digest_bundle_names` strips the suffix (`1df61a84`).
+4. Added `_flush_output` (flushing Python stdout/stderr and C `fflush(NULL)`) on `bpy.app.handlers.render_stats` plus `reconfigure(line_buffering=True)` in `tools/render.py` (`12c57159`).
+5. The inventory picks up new `worker/test_*.py` files itself (`mutate.py` already calls `test_inventory.refresh_missing()`); updated `tools/test_test_inventory.py` to test `refresh_missing` in a temp repo instead of failing on `ROOT`, and noted this in `worker/CLAUDE.md` (`2e46e351`).
+6. Added `--job <id>` to `tools/launch.py` (`LAUNCH_A_WORKER.py`) so `pending_hopper_launch` matches only that job when given, with checks in `tools/test_integrate.py` (`0c02f3a2`).
+
+Changed from the brief: none.
+
+Result:
+1. Harness helpers (`_screen_distance`, `_save_camera`/`_restore_camera`, shared `FakeStatus`) added in `viewport/tests/harness.gd` and used in `viewport/test_render_export.gd` and `viewport/test_tools.gd` (TOOL TESTS 41/41, RENDER EXPORT TESTS 18/18).
+2. `brief_touches.py` `PINS["export"]` / `--export` pins `worker/serve.py` and `worker/export.py` (HANDOFF TESTS 38/38).
+3. `job.py` `digest_brief` names quoting briefs/To-dos beside unread William bundles (JOB DIGEST TESTS 5/5, READ WILLIAMS FEEDBACK TESTS 8/8).
+4. `tools/render.py` flushes Python and C stdio via `bpy.app.handlers.render_stats` and line-buffered streams.
+5. New `worker/test_*.py` files are picked up automatically by `test_inventory.refresh_missing()` (`mutate.py`), so `test_test_inventory.py` tests `refresh_missing` directly (TEST INVENTORY TESTS 17/17).
+6. `LAUNCH_A_WORKER.py --job <id>` scopes `pending_hopper_launch` to that job (INTEGRATE TESTS 167/167).
+Quick test passed on `0c02f3a2`: parse 36 s, QUICK 1335/1335 in 41.5 s (6 lanes), all 47 feature suites passed.
+
+Resolution: merged into main by the integrator, 2026-12-13.
+
+### H539 — Move, Copy and Mirror: Tab cycles the moving board's snap point; the board follows; the grab hand
+
+Author: opus-integrator | Date: 2026-12-13 | Status: resolved | For: medium
+
+Kind: feature
+Brief effort: files_read=4 questions=0 revisions=0 full=false
+
+References: I107 (this behaviour, William's words in it), H534 (docs/proposals/snap-alignment-research.md), H538
+(docs/proposals/key-audit.md: Tab is free in Move; add "move" to keys.gd's before_gui), William, 2026-12-13: "Tab is good
+for the snap cycle"; "is it possible to use the Mac hand grabbing icon at the grab point"; "as you tab the point on the
+moving object, the object should shift to being grabbed at the point that will snap it". I104, I18, G03, G05, G01.
+
+Touches: viewport/tools/move_tool.gd, viewport/keys.gd, viewport/inference.gd, viewport/presenter.gd, viewport/tool_context.gd,
+viewport/test_tool_context.gd, viewport/test_tools.gd, viewport/tests/quick/move.gd, viewport/tests/suites/mirror.gd,
+tests/reference/mirrortest, viewport/tools/CLAUDE.md, viewport/model_files.gd (Mirror's remembered choice clears on model switch)
+
+Request:
+1. Mid-move, Tab cycles which point of the moving board (or selection) meets the hovered snap, along the move's direction:
+   grab point → inside face → middle plane → outside face → grab point; Shift+Tab goes back. "Inside" is the face nearer
+   the target, "outside" the far one; the target is whatever the cursor snaps to now (unchanged engine, I104).
+2. The board follows: as Tab picks a point, the board jumps so that point sits under the cursor (the offset between
+   cursor and board changes; the cursor doesn't move), so what you hold is what snaps. The chosen point is marked on the
+   board (a small dot, the snap colours) and named in the tooltip ("Holding: middle plane").
+3. Move and Copy go back to the grab point after each move. Mirror (Shift) starts at the mirror plane, then the board's
+   three, and keeps whatever was used last while Move stays active.
+4. The cursor: while a board is held, the closed hand (macOS `closedHandCursor`; Godot `CURSOR_DRAG` or whichever maps to
+   it, check on the Mac and say which), the open hand while hovering something Move can grab. Back to the arrow otherwise.
+5. Typed distances, arrow locks (I18), Option copy and arrays keep working with any chosen point.
+6. Quick-test steps: Tab through the four on a board beside another, each lands flush outside / flush inside / centred as
+   expected; the board's jump on Tab; reset after a move; Mirror's start and memory. Refresh the Mirror suite's reference
+   only if Mirror's default changes it, and say so.
+
+Result line: the four landings measured, and a screenshot with the hand and the marked point.
+
+Response:
+- `viewport/keys.gd`: added `"move"` to `before_gui` so `Tab` and `Shift+Tab` reach `move_tool.gd` mid-move.
+- `viewport/tools/move_tool.gd`: mid-move `Tab` cycles `grab -> inside -> middle -> outside` (`Shift+Tab` reverses); the board jumps so the held point sits under the cursor (`vec = dest - hold`), marked with a snap-coloured dot (`on face` blue for inside/outside, `midpoint` cyan for middle) and `"Holding: <point>"` in `tip()`. Move/Copy reset to `grab` after each move; Mirror (`Shift`) starts at `mirror_plane`, cycles `mirror_plane -> inside -> middle -> outside`, and remembers its choice while Move stays active.
+- `viewport/model_files.gd`: clears `m.tools["move"].mirror_snap = "mirror_plane"` on `reset_model_state()`.
+- `viewport/tool_context.gd` + `viewport/test_tool_context.gd`: added `UiCapability.set_cursor(kind)` mapping `"closed"` -> `Input.CURSOR_DRAG` (macOS `closedHandCursor`), `"open"` -> `Input.CURSOR_CAN_DROP` (`openHandCursor`), else `Input.CURSOR_ARROW`. Verified `closedHandCursor` and `openHandCursor` in the Godot macOS binary.
+- `viewport/tests/quick/move.gd`: added `_check_tab_snap_cycling()` testing cursor shapes, `Tab`/`Shift+Tab` cycling, cursor staying put, all 4 landings, reset after commit, and Mirror's start/memory/model-switch clear.
+- `tests/reference/mirrortest`: not refreshed because Mirror's default (`mirror_plane`) did not change it (pre-existing reference diff from H297+).
+- `viewport/tools/CLAUDE.md`: documented Move's Tab snap cycling, Mirror memory, and hand cursor.
+
+Result: four landings on `b1` `[0..100]` grabbed at `x=20` moving to `x=250`: grab `[230.0, 330.0]`, inside `[150.0, 250.0]`, middle `[200.0, 300.0]`, outside `[250.0, 350.0]`; screenshot `probes/H539-snap-cycling/tab-middle-plane.png` (`Input.CURSOR_DRAG` verified in quick test); `TEST_YOUR_CODE_FAST.sh` passed (QUICK 1359/1359 in 43.9 s, all 47 feature suites).
+
+Resolution: merged into main by the integrator, 2026-12-13.

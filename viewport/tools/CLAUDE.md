@@ -163,8 +163,11 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   The tool previews through `ctx.view.preview_guide` and appends one journal op with a guide prediction through `ctx.document`.
 - `move_tool.gd` (M), SketchUp style: grabbing a selected board transforms the whole selection (T34; move/copy/mirror
   are each one op); otherwise grab a point on a board (or a hole's wall: the hole), move, click or type a distance,
-  or press-and-drag (I43). Ctrl/Option toggles copy; Shift toggles mirror (I12c); arrows cycle axis lock → plane
-  lock → free.
+  or press-and-drag (I43). Tab cycles which point of the moving board meets the target (`grab → inside → middle → outside`,
+  `Shift+Tab` back; I107), shifting the board under the cursor; Move/Copy reset to grab after each move, Mirror starts at
+  the mirror plane and remembers its choice while Move stays active (cleared on model switch). Cursor shows open hand
+  over a grabbable object (`CURSOR_CAN_DROP`), closed hand while held (`CURSOR_DRAG`). Ctrl/Option toggles copy; Shift
+  toggles mirror (I12c); arrows cycle axis lock → plane lock → free.
   After a copy: `5x` / `*5` for an array, `/5` to spread copies; a plain number right after a move changes its
   distance (`_amend_last_move`). Mirroring can use any face's plane (T27).
 - `rotate_tool.gd` (Q, T297, H370), SketchUp's protractor: click the centre (Move's snaps; the protractor lies on the

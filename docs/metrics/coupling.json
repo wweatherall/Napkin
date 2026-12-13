@@ -1,30 +1,27 @@
 {
  "viewport/main.gd": {
   "changed_with": {
-   "docs/follow-ups.md": 1,
-   "docs/testing.md": 1,
-   "tools/QUEUE_A_JOB.py": 1,
-   "tools/README.md": 1,
-   "tools/check_guide_overlap.py": 1
+   "docs/protocol.md": 1,
+   "viewport/menus.gd": 1,
+   "viewport/render_export.gd": 1,
+   "viewport/status.gd": 1,
+   "viewport/test_render_export.gd": 1
   },
   "missed_in": [
-   "H517",
-   "H519",
    "H521",
-   "H526"
+   "H526",
+   "H536"
   ]
  },
  "worker/serve.py": {
   "changed_with": {
-   "docs/follow-ups.md": 1,
-   "docs/testing.md": 1,
-   "tools/QUEUE_A_JOB.py": 1,
-   "tools/README.md": 1,
-   "tools/check_guide_overlap.py": 1
+   "viewport/tests/quick/fillet.gd": 1,
+   "viewport/tools/fillet_tool.gd": 1,
+   "worker/export.py": 1,
+   "worker/fillet.py": 1,
+   "worker/test_export.py": 1
   },
   "missed_in": [
-   "H517",
-   "H519",
    "H520",
    "H522",
    "H523"

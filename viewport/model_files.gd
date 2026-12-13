@@ -126,7 +126,7 @@ func reset_model_state() -> void:
 	measure.reset_for_model()
 	m.pres.reset()
 	rejections.reject_note = ""
-	m.tools["move"].last_oid = ""; m.tools["move"].memo.clear()
+	m.tools["move"].last_oid = ""; m.tools["move"].memo.clear(); m.tools["move"].mirror_snap = "mirror_plane"
 	m.tools["arc"].last_corner_radius = 0.0
 	m.set_tool(m.tool)
 	m.marker.visible = false

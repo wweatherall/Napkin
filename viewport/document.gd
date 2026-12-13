@@ -63,6 +63,9 @@ var ops: Array = []
 var model_history_tree := ModelHistoryTree.new()
 var _history_size := 0
 var _amending := ""
+var _branch_reports := []
+var _last_branch_notice := ""
+var _accepted_ops := []
 var _scrub_ids: Array[String] = []
 var counters := {"a": 0, "b": 0}    # assembly and board IDs; op counters come from OP_PREFIXES
 # Reservations outlive undo, rejected actions and abandoned futures; only reset() changes documents.
@@ -81,6 +84,7 @@ var defer_sync_reply: Callable      # recording only: hold a reply until its ela
 var undo_floor := 0                 # ops before this came from a file FreeCAD has since edited
 var scrub_run_start := -1           # U06: where this visit's Board history clicks began in `ops` (-1: none since the last leave)
 var confirmed_ids := {}             # op ids FreeCAD has already confirmed
+var op_statuses := {}               # op id -> last status dict from the worker (H536)
 var board_labels := {}              # last seen display label per board ID, including boards on other paths
 var history_confirmed := ""         # last accepted history node
 var history_pending := false       # the selected path is on its way to FreeCAD
@@ -195,6 +199,7 @@ func on_sync_reply(resp: Dictionary) -> void:
 		var statuses: Array = res.ops
 		for i in statuses.size():
 			var o: Dictionary = statuses[i]
+			op_statuses[o.id] = o.duplicate(true)
 			if o.status == "ok":
 				ok_ids[o.id] = true
 				confirmed_ids[o.id] = true
@@ -208,6 +213,7 @@ func on_sync_reply(resp: Dictionary) -> void:
 			save_changed.emit()
 		last_sync_ms = Time.get_ticks_msec() - int(sent_at.get(seq, Time.get_ticks_msec()))
 		answered.emit(resp)
+		_finish_branch_reports(statuses)
 		history_changed.emit()
 	if dirty and not in_flight:
 		_send()
@@ -222,6 +228,7 @@ func on_sync_reply(resp: Dictionary) -> void:
 
 
 func _record_answer(boards: Array, accepted_ops: Array, dir: String) -> void:
+	_accepted_ops = accepted_ops.duplicate()
 	last_answer = {"boards": boards, "ops_key": ops_key(accepted_ops), "outdir": dir}
 	_read_board_labels(boards)
 
@@ -338,7 +345,7 @@ func on_outside_save(resp: Dictionary) -> void:
 	"""The worker says FreeCAD saved this model. Nothing on its way: reload now; else wait for it to land (main
 	gives it OUTSIDE_SAVE_WAIT, then asks)."""
 	if not opened or resp.get("model", "") != model_path.simplify_path(): return
-	var notice := {"rev": resp.get("rev"), "unsaved": bool(resp.get("unsaved", false))}
+	var notice := {"freecad": resp.get("freecad", false), "rev": resp.get("rev"), "unsaved": bool(resp.get("unsaved", false))}
 	if outside_seq >= 0:
 		_next_outside = notice
 		return
@@ -360,6 +367,7 @@ func send_reload() -> void:
 	in_flight = true                # syncs wait for the reload: sync() only marks dirty meanwhile
 	in_flight_seq = seq
 	var req := {"cmd": "reload", "model": model_path, "outdir": out_dir, "seq": seq}
+	if outside.get("freecad", false): req["branch"] = true
 	if confirmed_boards != null: req["previous_boards"] = confirmed_boards
 	client.send(req)
 
@@ -495,7 +503,9 @@ func on_opened(resp: Dictionary, adopt: bool) -> void:
 	_reset_history(resp.get("tree", {}))     # the worker's tree, as is: the paths you left come back (H431)
 	history_confirmed = model_history_tree.current
 	restore_counters()
-	for op in ops: confirmed_ids[op["id"]] = true     # already in the file: no wave
+	for op in ops:
+		confirmed_ids[op["id"]] = true     # already in the file: no wave
+		op_statuses[op["id"]] = {"id": op["id"], "type": op.get("type", ""), "status": "ok"}
 
 
 func reset() -> void:
@@ -510,7 +520,9 @@ func reset() -> void:
 	_ops_at_reload = -1
 	dropped = []
 	last_answer = {}
+	_accepted_ops.clear()
 	confirmed_ids.clear()
+	op_statuses.clear()
 	reserved_ids.clear()
 	_reserved_ops_count = 0
 	ops = []
@@ -534,6 +546,7 @@ func add_op(type: String, fields: Dictionary, sync_now := true, prediction := {}
 		push_error("Document.add_op: unknown op type \"%s\"" % type)
 		return {}
 	_ensure_history()
+	_last_branch_notice = ""
 	var op := fields.duplicate(true)
 	var id: String = op.get("id", "")
 	if id == "":
@@ -568,6 +581,116 @@ func add_op(type: String, fields: Dictionary, sync_now := true, prediction := {}
 	history_changed.emit()
 	if sync_now: sync()
 	return op
+
+
+func _board_references(op: Dictionary) -> Array:
+	# Some contracts carry a face or a list of geometric edge refs instead of a scalar ID.
+	var refs := _op_refs(op)
+	var named_bodies := {}
+	var pending := [op]
+	while not pending.is_empty():
+		var value = pending.pop_back()
+		if value is Dictionary:
+			for key in ["body", "target_body"]:
+				if value.get(key) is String: named_bodies[value[key]] = true
+			for child in value.values():
+				if child is Dictionary or child is Array: pending.append(child)
+		elif value is Array: pending.append_array(value)
+	var boards := {}
+	var created := _op_makes(op)
+	refs.append_array(named_bodies.keys())
+	for id in refs:
+		if id is String and not id.is_empty() and not created.has(id) and (named_bodies.has(id) or board_labels.has(id) or board_name(id) != id):
+			boards[id] = true
+	return boards.keys()
+
+
+func branch_affects(id: String, body: String) -> bool:
+	var node: Dictionary = model_history_tree.nodes[id]
+	return (node.get("changed_boards", []).has(body) or model_history_tree.labels.get(id, {}).has(body)
+		or _op_makes(node.op).has(body) or _board_references(node.op).has(body))
+
+
+func branch_steps(id: String, body := "") -> Array:
+	if id == ModelHistoryTree.ROOT: return []
+	if not body.is_empty() and (not model_history_tree.nodes.has(id) or not branch_affects(id, body)): return []
+	return model_history_tree.branch_range(id)
+
+
+func _update_live_boards(live: Dictionary, op: Dictionary, forward: bool) -> void:
+	if op.type == "delete":
+		for id in op.get("targets", []):
+			if forward: live.erase(id)
+			else: live[id] = true
+	for id in _op_makes(op):
+		if forward: live[id] = true
+		else: live.erase(id)
+
+
+func _live_boards() -> Dictionary:
+	var live := {}
+	for board in last_answer.get("boards", []): live[board.id] = true
+	var common := 0
+	while common < mini(ops.size(), _accepted_ops.size()) and ops[common] == _accepted_ops[common]:
+		common += 1
+	for i in range(_accepted_ops.size() - 1, common - 1, -1): _update_live_boards(live, _accepted_ops[i], false)
+	for i in range(common, ops.size()): _update_live_boards(live, ops[i], true)
+	return live
+
+
+func apply_branch(id: String, label: Callable, body := "") -> void:
+	if history_blocked():
+		history_notice.emit("FreeCAD’s saved version is loading")
+		return
+	var steps := branch_steps(id, body)
+	if steps.is_empty(): return
+	var live := _live_boards()
+	var report := {"names": {}, "skipped": [], "applied": 0}
+	var batch := ""
+	for source in steps:
+		var node: Dictionary = model_history_tree.nodes[source]
+		var fields: Dictionary = node.op.duplicate(true)
+		var title: String = label.call(source)
+		var missing := _board_references(fields).filter(func(board): return not live.has(board))
+		if not missing.is_empty():
+			var names := missing.map(func(board): return board_labels.get(board, board_name(board)))
+			report.skipped.append("%s (%s missing)" % [title, ", ".join(names)])
+			continue
+		if not OP_PREFIXES.has(fields.type):
+			report.skipped.append("%s (cannot replay this action)" % title)
+			continue
+		fields.id = next_id(OP_PREFIXES[fields.type])
+		if batch.is_empty(): batch = fields.id
+		fields["history_apply"] = {"from": source, "batch": batch}
+		var copy := add_op(fields.type, fields, false, node.get("prediction", {"branch_replay": true}))
+		if copy.is_empty(): continue
+		_update_live_boards(live, copy, true)
+		report.names[copy.id] = title
+	if report.names.is_empty():
+		_show_branch_report(report)
+		return
+	_branch_reports.append(report)
+	history_selected.emit(false)
+	sync()
+
+
+func _show_branch_report(report: Dictionary) -> void:
+	_last_branch_notice = "Applied %d %s" % [report.applied, "step" if report.applied == 1 else "steps"]
+	if not report.skipped.is_empty(): _last_branch_notice += " · Skipped " + ", ".join(report.skipped)
+	history_notice.emit(_last_branch_notice)
+
+
+func _finish_branch_reports(statuses: Array) -> void:
+	if _branch_reports.is_empty():
+		if not _last_branch_notice.is_empty(): history_notice.emit(_last_branch_notice)
+		return
+	for report in _branch_reports:
+		for item in statuses:
+			if not report.names.has(item.id): continue
+			if item.status == "ok": report.applied += 1
+			else: report.skipped.append("%s (%s)" % [report.names[item.id], readable_ids(item.get("message", "refused"))])
+		_show_branch_report(report)
+	_branch_reports.clear()
 
 
 const BOARD_HISTORY_OPS := ["set_board_tip", "board_apply_step"]   # a board's own history: one action a visit (U06)
@@ -660,6 +783,8 @@ func replace_ops(loaded: Array) -> void:
 
 
 func _reset_history(saved: Dictionary = {}, later_predictions: Dictionary = {}) -> void:
+	_branch_reports.clear()
+	_last_branch_notice = ""
 	model_history_tree.reset(ops, undo_floor, saved)
 	# Already drawn locally while an outside save was loading.
 	for id in later_predictions:
@@ -821,6 +946,7 @@ func begin_amend(id: String) -> bool:
 
 func _select_history(node: String) -> Array:
 	var path := model_history_tree.path_to(node)
+	_last_branch_notice = ""
 	var previous_path := model_history_tree.path_to(model_history_tree.current)
 	var common := 0
 	while common < mini(path.size(), previous_path.size()) and previous_path[common] == path[common]:

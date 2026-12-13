@@ -8,6 +8,8 @@ import hashlib
 import json
 import re
 import struct
+import subprocess
+from pathlib import Path
 import os
 import sys
 import tempfile
@@ -62,6 +64,89 @@ def read_glb(path):
 
 def digest(path):
     return hashlib.md5(open(path, "rb").read()).hexdigest() if os.path.exists(path) else None
+
+
+def native_plans():
+    import FreeCAD as App
+    import builtins
+    builtins.App = App
+    from journal_file import model_digest
+    from session import Session
+
+    path = Path(tmp, "plans.FCStd")
+    s = Session(str(path), fresh=True)
+    first = board_ops(300)
+    both = first + board_ops(120, "r2", "b2", origin=(0, 400, 0))
+    s.sync(first)
+    page = s.prepare_plans()
+    assert not page.KeepUpdated
+    assert [v.Label for v in page.NapkinViews] == ["Front", "Top", "Right", "Iso"]
+    assert [v.Label for v in page.Views if "DimExtent" in v.TypeId] == ["Width", "Height", "Depth"]
+    assert all(v.Scale == page.Scale for v in page.NapkinViews) and 300 * page.Scale < 200
+    manual = s.doc.copyObject(s.doc.Width, False)
+    manual.Label = "Carpenter's dimension"
+    page.addView(manual)
+    s.sync(both)
+    assert all(len(v.Source) == 2 for v in page.NapkinViews)
+    s.sync(first)
+    page = s.prepare_plans()
+    assert all(len(v.Source) == 1 for v in page.NapkinViews)
+    assert len(s.doc.findObjects("TechDraw::DrawPage")) == 1 and len(page.Views) == 8
+    s.save()
+    assert not page.KeepUpdated
+    s.close()
+    native = App.openDocument(str(path))
+    assert native.Plans.KeepUpdated and any(v.Label == "Carpenter's dimension" for v in native.Plans.Views)
+    # Emulate the state the native editor opened, including its property normalization.
+    edited = Path(tmp, "outside.FCStd")
+    native.saveCopy(str(edited))
+    with zipfile.ZipFile(edited) as archive:
+        meta = native.Meta
+        meta["NapkinModelSha256"] = model_digest(archive, ET.fromstring(archive.read("Document.xml")))
+        native.Meta = meta
+    native.Front.X = 111
+    native.saveCopy(str(edited))
+    native.Pad.Length = 27
+    native.recompute()
+    mixed = Path(tmp, "mixed.FCStd")
+    native.saveCopy(str(mixed))
+    App.closeDocument(native.Name)
+    s = Session(str(path))
+    assert not s.doc.Plans.KeepUpdated
+    s.sync(both)
+    s.save()
+    for file, page_only in [(edited, True), (mixed, False)]:
+        raw = file.read_bytes()
+        path.write_bytes(raw)
+        assert s.is_freecad_save()
+        result = s.record_freecad_save(tmp)
+        assert result["plans_merged"] == page_only
+        key = "freecad-" + hashlib.sha256(raw).hexdigest()
+        node = next(n for n in s.tree["branches"] if n["id"] == key)
+        assert node["parent"] == first[-1]["id"] and s.doc.Front.X.Value == 111
+        s.close()
+        s = Session(str(path))
+        assert s.branch_files[node["op"]["snapshot"]] == raw and len(s.model.bodies()) == 2
+        s.sync(first + [node["op"]])
+        assert len(s.model.bodies()) == 1 and s.doc.Front.X.Value == 111
+        assert abs(s.doc.Pad.Length.Value - (18 if page_only else 27)) < 0.001
+        s.sync(both)
+        assert len(s.model.bodies()) == 2 and abs(s.doc.Pad.Length.Value - 18) < 0.001
+        assert s.doc.Front.X.Value == 111 and len(s.doc.Plans.Views) == 8
+        s.save()
+    s.close()
+    print("Plans and both history lines restored")
+
+
+if "--native-plans" in sys.argv:
+    native_plans()
+    sys.exit(0)
+
+native = subprocess.run([sys.executable, os.path.join(HERE, "../tools/freecad_probe.py"), __file__, "--native-plans"],
+                        env={**os.environ, "TESTDIR": tmp}, capture_output=True, text=True)
+check("native Plans survive sync, undo and reopen, and both kinds of outside save restore",
+      native.returncode == 0 and "Plans and both history lines restored" in native.stdout,
+      (native.stdout + native.stderr)[-2400:])
 
 
 worker = start_worker(os.path.join(tmp, "worker"))

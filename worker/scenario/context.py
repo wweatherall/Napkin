@@ -246,6 +246,8 @@ def reopened_snapshot(sess, directory):
     with tempfile.TemporaryDirectory(prefix="invariants-", dir=directory) as folder:
         saving = copy(sess)
         saving.path = os.path.join(folder, "model.FCStd")
+        saving.file_sig = None
+        saving.file_sha = None
         saving.rev_ops = {}
         meta, label = sess.doc.Meta, sess.doc.Label
         try:

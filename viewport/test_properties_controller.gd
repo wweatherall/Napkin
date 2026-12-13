@@ -40,9 +40,16 @@ func _run() -> void:
 		_check("delayed reply for the earlier selection leaves the panel waiting",
 			not controller.has_current_snapshot() and panel.data.is_empty()
 			and panel.status.text == "Reading properties…")
+		var tree := document.model_history_tree
+		tree.append({"id": "pp1", "type": "push_pull", "target": {"face": {"body": "b1"}}})
+		tree.append({"id": "pp2", "type": "push_pull", "target": {"face": {"body": "b2"}}})
+		tree.select("")
+		tree.append({"id": "pp3", "type": "push_pull", "target": {"face": {"body": "b1"}}})
 		controller.on_reply(_reply(current, "Current snapshot"))
 		_check("current reply displays its snapshot and permits edits",
 			controller.has_current_snapshot() and panel.piece_title.text == "Current snapshot")
+		_check("Board history lists only abandoned steps for the selected board",
+			panel.data.get("branch_steps", []) == ["pp1"] and panel._branch_steps.get_child_count() == 1)
 		controller.on_reply(earlier.merged({"ok": false, "error": "Old inspection failed"}))
 		_check("a stale error leaves the current panel visible", not panel.status.visible and panel.piece_header.visible)
 

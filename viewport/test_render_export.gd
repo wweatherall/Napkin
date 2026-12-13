@@ -3,6 +3,7 @@ extends SceneTree
 ## size it is asked for, the picture opened when it's done, a second render replacing the first, failures said in words.
 const RenderExport := preload("res://render_export.gd")
 const Document := preload("res://document.gd")
+const Harness := preload("res://tests/harness.gd")
 var passed := 0
 var failed := 0
 
@@ -11,17 +12,6 @@ class FakeClient extends RefCounted:
 	var reply_handlers := {}
 	var sent := []
 	func send(msg: Dictionary) -> void: sent.append(msg)
-
-
-class FakeStatus extends RefCounted:
-	var said := []                      # working lines show as "… text", and a new one replaces the one before (H521)
-	var fractions := []                 # each working call's bar: 0..1, or -1 for the sliding bar
-	var _last_working := false
-	func export_working(text: String, fraction := -1.0) -> void:
-		if _last_working: said.pop_back()
-		said.append("… " + text); fractions.append(fraction); _last_working = true
-	func export_done(text: String) -> void: _last_working = false; said.append(text)
-	func export_failed(text: String) -> void: _last_working = false; said.append(text)
 
 
 func check(label: String, condition: bool, detail = "") -> void:
@@ -74,7 +64,7 @@ func _go() -> void:
 	root_add(camera)
 	camera.look_at_from_position(Vector3(1, 2, 3), Vector3.ZERO)
 	var client := FakeClient.new()
-	var status := FakeStatus.new()
+	var status := Harness.FakeStatus.new()
 	var render = RenderExport.new(doc, client, camera, status, "/tools/render.py")
 	var opened := []
 	render.open_file = func(path: String) -> bool:

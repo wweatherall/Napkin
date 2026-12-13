@@ -8,6 +8,7 @@ job.json: {"glb", "png", "log", "camera": {"position", "right", "up", "back" (ea
 the log says why. The wood is laid out as viewport/wood.gdshader does it: from world position along each board's
 grain (`grain_zup` / `across_zup`, the glb's extras), end grain where the grain runs into a face.
 """
+import ctypes
 import json
 import math
 import os
@@ -21,6 +22,16 @@ END_GRAIN_COS = 0.7             # wood.gdshader: a face this square to the grain
 GROUND_COLOR = (0.62, 0.60, 0.57)
 SKY_COLOR = (0.93, 0.95, 1.0)           # the light
 BACKDROP_COLOR = (0.77, 0.75, 0.71)     # what the camera sees past the ground: the lit ground's colour, so no hard horizon
+
+
+def _flush_output(*_args):
+    """Flush Python and C stdio so Cycles' Sample X/Y lines reach the log during a render (H521)."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    try:
+        ctypes.CDLL(None).fflush(None)
+    except Exception:
+        pass
 
 
 def to_blender(v):
@@ -206,7 +217,13 @@ def render(job):
     scene.render.image_settings.file_format = "PNG"
     part = job["png"][:-len(".png")] + ".part.png"
     scene.render.filepath = part
-    bpy.ops.render.render(write_still=True)
+    bpy.app.handlers.render_stats.append(_flush_output)
+    try:
+        bpy.ops.render.render(write_still=True)
+    finally:
+        if _flush_output in bpy.app.handlers.render_stats:
+            bpy.app.handlers.render_stats.remove(_flush_output)
+        _flush_output()
     os.replace(part, job["png"])
 
 
@@ -216,6 +233,9 @@ def main():
     log = os.open(job["log"], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)      # a pipe nobody reads would fill and stop Blender
     os.dup2(log, 1)
     os.dup2(log, 2)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(line_buffering=True)
     try:
         render(job)
     except Exception as exc:
