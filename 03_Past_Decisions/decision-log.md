@@ -473,9 +473,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T345 | Linked values the way a spreadsheet links cells (William's model: Apple Numbers): in a ... | Open |
 | T347 | A group's Properties (William 225834: 'it would be nice to have the clickable history l... | Open |
 | T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Open |
-| T349 | Mirror suite: press Escape twice after a typed value (T319 made one Escape clear the ke... | Open |
-| T351 | Row names in Properties read alike for every kind: today a linear row is 'Array of 4 Re... | Open |
-| T352 | Slicer list as a preference: add 'slicers' to preferences.gd DEFAULTS and validation, r... | Open |
 | T353 | Render: the status line says the first render on a Mac can take a few minutes (Blender ... | On the board (H547) |
 | T354 | Leaving a model: the status line says 'saving X before closing…' while a switch to anot... | On the board (H548) |
 | T355 | PolarPattern detach: the detached board links to a live single-board definition (today ... | Open |
