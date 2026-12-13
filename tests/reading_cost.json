@@ -42004,6 +42004,265 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 0
+    },
+    {
+      "job": "H547",
+      "merge_date": "2026-12-13",
+      "merge_commit": "85ee27a724e98f6dd1e48a49083287b34eccd4a8",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T353.md": 4,
+        "03_Past_Decisions/work/T354.md": 2,
+        "03_Past_Decisions/work/T359.md": 2,
+        "BOARD.md": 5,
+        "docs/handoff-archive.md": 41,
+        "docs/handoff/H547-render-stops-on-close.md": 27,
+        "docs/worker-feedback.md": 3,
+        "viewport/main.gd": 4,
+        "viewport/render_export.gd": 15,
+        "viewport/save_prompts.gd": 2,
+        "viewport/test_render_export.gd": 24
+      },
+      "changed_file_count": 12,
+      "lines_changed": 131,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "cf8e0c3b-74bf-4236-aeab-bf1add89f237",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797201025.350891,
+          "ended": 1797201490.000771
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "viewport/main.gd",
+        "viewport/render_export.gd",
+        "viewport/save_prompts.gd",
+        "viewport/status.gd",
+        "viewport/test_render_export.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 443,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 1,
+          "unique": 170,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 186,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 372196,
+      "tokens_total": 1294464,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 7,
+        "search": 8,
+        "edit": 5,
+        "other": 18
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H548",
+      "merge_date": "2026-12-13",
+      "merge_commit": "ed801b2ad10f6c7c1be50bf4f993a807b116e2d2",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T354.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 37,
+        "docs/handoff/H548-leave-status-wording.md": 28,
+        "docs/worker-feedback.md": 3,
+        "viewport/main.gd": 6,
+        "viewport/model_files.gd": 12,
+        "viewport/save_prompts.gd": 12,
+        "viewport/status.gd": 4,
+        "viewport/tests/quick/leave_model.gd": 4
+      },
+      "changed_file_count": 11,
+      "lines_changed": 113,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "26fad7fd-8816-4b94-ae39-bfbde7bea7d6",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797201501.085981,
+          "ended": 1797201866.416725
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "viewport/main.gd",
+        "viewport/model_files.gd",
+        "viewport/save_prompts.gd",
+        "viewport/status.gd",
+        "viewport/tests/quick/leave_model.gd",
+        "viewport/tests/quick/status_line.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 385,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 2,
+          "unique": 163,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 118,
+      "searches_with_unattributed_output": 2,
+      "tokens_before_first_edit": 235258,
+      "tokens_total": 746042,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 9,
+        "search": 6,
+        "edit": 6,
+        "other": 14
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H550",
+      "merge_date": "2026-12-13",
+      "merge_commit": "bb108c2a749090b05c0ae163c44e818dbfab6701",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T359.md": 4,
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 55,
+        "docs/handoff/H550-correction-causes.md": 46,
+        "docs/proposals/T359-correction-causes.md": 90,
+        "docs/worker-feedback.md": 3,
+        "probes/H550-correction-causes/README.md": 26,
+        "probes/H550-correction-causes/build_tables.py": 83,
+        "probes/H550-correction-causes/dossier.py": 31,
+        "probes/H550-correction-causes/pairs.csv": 151,
+        "probes/H550-correction-causes/pairs_selected.json": 2600,
+        "probes/H550-correction-causes/results.md": 73,
+        "probes/H550-correction-causes/verdicts_01.tsv": 15,
+        "probes/H550-correction-causes/verdicts_02.tsv": 15,
+        "probes/H550-correction-causes/verdicts_03.tsv": 15,
+        "probes/H550-correction-causes/verdicts_04.tsv": 15,
+        "probes/H550-correction-causes/verdicts_05.tsv": 15,
+        "probes/H550-correction-causes/verdicts_06.tsv": 15,
+        "probes/H550-correction-causes/verdicts_07.tsv": 15,
+        "probes/H550-correction-causes/verdicts_08.tsv": 15,
+        "probes/H550-correction-causes/verdicts_09.tsv": 15,
+        "probes/H550-correction-causes/verdicts_10.tsv": 15
+      },
+      "changed_file_count": 23,
+      "lines_changed": 3317,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "cd6df11f-d2e5-4e01-a7d1-93efe2be88ca",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797201371.938279,
+          "ended": 1797201986.448711
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/proposals/T359-correction-causes.md",
+        "probes/H542-job-quality/README.md",
+        "probes/H542-job-quality/extract_jobs.py",
+        "probes/README.md"
+      ],
+      "reads": {
+        "code": {
+          "files": 1,
+          "unique": 71,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 3,
+          "unique": 95,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 0,
+      "searches_with_unattributed_output": 6,
+      "tokens_before_first_edit": 390589,
+      "tokens_total": 6894270,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 19,
+        "search": 6,
+        "edit": 31,
+        "other": 76
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 10
     }
   ]
 }
