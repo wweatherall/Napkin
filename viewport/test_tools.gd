@@ -18,6 +18,10 @@ func check(label: String, condition: bool, detail = "") -> void:
 
 
 func _init() -> void:
+	_go.call_deferred()
+
+
+func _go() -> void:
 	var found := Registry.found()
 	var got: Array = found.map(func(t): return [t["id"], t["label"], t["tip"], t["key"], Registry.menu_label(t), t.get("show_links", false)])
 	var want := [
@@ -61,6 +65,7 @@ func _init() -> void:
 	check("Cmd+Shift+F is taken by before_gui so it works over open popup menus",
 		keys.before_gui(fb) and menu_hit["name"] == "feedback", menu_hit)
 	_check_export()
+	await _check_harness_helpers()
 	print("  %s holds %s; the registry lists %s" % [Registry.DIR, Array(DirAccess.get_files_at(Registry.DIR)).filter(
 			func(f): return not f.ends_with(".uid")), Array(ResourceLoader.list_directory(Registry.DIR))])
 	print("TOOL TESTS: %d passed, %d failed" % [passed, failed])
@@ -137,6 +142,34 @@ func _check_working_cue() -> void:
 		label.text == "✗ Render: no boards" and label.get_theme_color("font_color") == Palette.STATUS_ERROR and not bar.visible and not st.working)
 	bar.free()
 	label.free()
+
+
+func _check_harness_helpers() -> void:
+	var Harness := preload("res://tests/harness.gd")
+	var CameraRig := preload("res://camera_rig.gd")
+	var harness := Harness.new()
+	var cam := Camera3D.new()
+	cam.fov = 45.0
+	get_root().size = Vector2i(1280, 720)
+	get_root().add_child(cam)
+	var rig := CameraRig.new(null)
+	rig.camera = cam
+	rig.update_camera()
+	await process_frame
+	var saved: Dictionary = harness._save_camera(rig)
+	var px: float = harness._screen_distance(Vector3.ZERO, Vector3(100, 0, 0), cam)
+	check("harness._screen_distance returns positive px between distinct model points", px > 0.0, px)
+	rig.target = Vector3(1, 2, 3)
+	rig.yaw = 1.0
+	rig.pitch = -0.5
+	rig.dist = 5.0
+	rig.update_camera()
+	harness._restore_camera(saved, rig)
+	check("harness._save_camera and _restore_camera round-trip camera rig state",
+		rig.target == saved["target"] and rig.yaw == saved["yaw"] and rig.pitch == saved["pitch"] and rig.dist == saved["dist"],
+		[rig.target, rig.yaw, rig.pitch, rig.dist, saved])
+	cam.free()
+	harness.free()
 
 
 # An icon in light and dark: imported (the built app holds only imported resources) or a plain file (a checkout

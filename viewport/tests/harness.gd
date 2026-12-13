@@ -15,6 +15,17 @@ var _q_fresh_ms := 0
 var _test_slack := 1.0
 
 
+class FakeStatus extends RefCounted:
+	var said := []                      # working lines show as "… text", and a new one replaces the one before (H521)
+	var fractions := []                 # each working call's bar: 0..1, or -1 for the sliding bar
+	var _last_working := false
+	func export_working(text: String, fraction := -1.0) -> void:
+		if _last_working: said.pop_back()
+		said.append("… " + text); fractions.append(fraction); _last_working = true
+	func export_done(text: String) -> void: _last_working = false; said.append(text)
+	func export_failed(text: String) -> void: _last_working = false; said.append(text)
+
+
 func _ready() -> void:
 	Inference.pin_grid(Inference.GRID)   # the suites were written for a 10 mm snap at any zoom; snap_grid unpins (H439)
 	var inherited := OS.get_environment("TEST_SLACK").to_float()
@@ -188,6 +199,25 @@ func _gesture(ev: InputEvent) -> void:
 
 func _screen_of(p_model: Vector3, nudge := Vector2(3, 2)) -> Vector2:
 	return m.cam.unproject_position(Main.m2g(p_model)) + nudge
+
+
+func _screen_distance(a_m: Vector3, b_m: Vector3, cam: Camera3D = null) -> float:
+	var c := cam if cam != null else m.cam
+	return c.unproject_position(Main.m2g(a_m)).distance_to(c.unproject_position(Main.m2g(b_m)))
+
+
+func _save_camera(rig = null) -> Dictionary:
+	var r = rig if rig != null else m.camera_rig
+	return {"target": r.target, "yaw": r.yaw, "pitch": r.pitch, "dist": r.dist}
+
+
+func _restore_camera(saved: Dictionary, rig = null) -> void:
+	var r = rig if rig != null else m.camera_rig
+	r.target = saved["target"]
+	r.yaw = saved["yaw"]
+	r.pitch = saved["pitch"]
+	r.dist = saved["dist"]
+	r.update_camera()
 
 func _button(pressed: bool) -> void:
 	var ev := InputEventMouseButton.new()
