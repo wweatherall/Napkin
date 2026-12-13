@@ -89,7 +89,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H524 | medium | **Ready** | Two bugs from William's first printed project: a board won't cut a mirror; a board won't place | [H524](docs/handoff/H524-mirror-cut-and-place.md) |  |
+| H524 | medium | **Done**: for review (claude) | Two bugs from William's first printed project: a board won't cut a mirror; a board won't place | [H524](docs/handoff/H524-mirror-cut-and-place.md) |  |
 | H525 | medium | **Ready** | Guide lines feel like physical objects; a grid pick makes a guide line | [H525](docs/handoff/H525-guides-physical.md) |  |
 | H526 | medium | **Ready** | A faint grid on the surface under the cursor, showing the snap points there | [H526](docs/handoff/H526-surface-grid.md) |  |
 | H528 | medium | **Ready** | Guide: a parallel guide can leave the face it started on, along the axis you follow | [H528](docs/handoff/H528-axis-inference-foreshortened.md) |  |
@@ -97,6 +97,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H531 | large | **Ready** | Apply a branch: right-click a greyed-out step to replay its branch on the current model | [H531](docs/handoff/H531-apply-a-branch.md) |  |
 | H532 | small | **Ready** | The hopper resumes a job its worker left at a usage limit, once the quota is back | [H532](docs/handoff/H532-resume-after-quota.md) |  |
 | H533 | small | **Ready** | Mirror: the middle-plane snap for groups and selections, and the dashed plane | [H533](docs/handoff/H533-mirror-middle-groups.md) |  |
+| H534 | medium | **Ready** | Research: cycling through alignment snaps (outside to inside, middle to middle) in other CAD tools | [H534](docs/handoff/H534-snap-alignment-research.md) |  |
 
 <!-- end of job table -->
 
