@@ -1293,3 +1293,7 @@
 ### 2026-12-13 16:46 — H550 (claude, cd6df11f-d2e5-4e01-a7d1-93efe2be88ca, first submit)
 - **How was working on this job in our code base?** The brief was clear and the dossier-per-pair approach worked: 150 pairs read in 10 batches. What cost most was that briefs and diffs are long; a ready 'later diff on the blamed lines only' tool (extract_jobs already blames them) would have halved the reading. H542's classified_pairs.json etc. are untracked, so the probe needs a 50 s rerun first, and SUBMIT_JOB refuses while they sit there: I deleted them.
 - **Any improvements you can think of?** Have extract_jobs.py record, per pair, the blamed line ranges so a later reader gets the diff hunk on exactly those lines. Add a 'Fixes: H### (cause)' tag on bug briefs (H542's own idea) so causes need no reading next time. Have the probe write its generated JSON under scratch/ or gitignore it, so a rerun doesn't block SUBMIT_JOB.
+
+### 2026-12-13 17:07 — H551 (gemini, a73acc88-afba-4a4f-b49b-9209468d2753, first submit)
+- **How was working on this job in our code base?** Clean, fast digest job: all 10 entries (H540-H548, H550) were inline in the brief with exact keys in docs/worker-feedback.md, making verification against main straightforward.
+- **Any improvements you can think of?** Nothing blocked this job.
