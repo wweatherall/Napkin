@@ -1,0 +1,316 @@
+Best pooled+model proxy features: ['log1p_touches_total_files', 'h542_rubric']
+Train R^2=0.365, Holdout R^2=0.353, Holdout rho=0.594
+================================================================================
+
+#1 H142 [train] — T128: Make `tools/job.py take` collision-proof for parallel Gemini workers
+  model=neon size_for=pre-P89 kind=tooling
+  actual=39,925,027 pred=3,000,369 ratio=13.31x (|log10 err|=1.124)
+  turns=164 sessions=2 attempts=None returns=None questions=None
+  touches_code=1 touches_lines=616 brief_words=955 post_lines=156 post_files=3
+  touches=['GEMINI.md', 'tools/job.py', 'tools/test_job.py']
+  --- BRIEF (first 600 chars) ---
+### H142 — T128: Make `tools/job.py take` collision-proof for parallel Gemini workers
+
+Author: Gemini (integrator, gemini-cedar-1124-0100) | Date: 2026-11-24 | Status: resolved | For: either
+
+References: T128, P24, P37, T102, T117, T126.
+
+Touches: tools/job.py (`default_agent`, `default_session`, `_take`, `guard_checkout`), tools/test_job.py, GEMINI.md.
+
+Why: When two Gemini workers are launched in the same minute, both follow `GEMINI.md` and frequently invent the same manual `--session` name (e.g. `gemini-cedar-1124-0658`). The second worker then hits `refused: this session already holds H128
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#2 H317 [train] — Native rows: Draft link arrays of Bodies and components (step 2)
+  model=neon size_for=large kind=feature
+  actual=120,625,128 pred=9,510,006 ratio=12.68x (|log10 err|=1.103)
+  turns=454 sessions=2 attempts=2 returns=1 questions=1
+  touches_code=8 touches_lines=4507 brief_words=694 post_lines=2915 post_files=28
+  touches=['docs/protocol.md', 'viewport/main.gd', 'viewport/selection.gd', 'worker/CLAUDE.md', 'worker/assembly.py', 'worker/export.py', 'worker/mirror.py', 'worker/model.py', 'worker/move.py', 'worker/serve.py', 'worker/test_link_composite.py']
+  --- BRIEF (first 600 chars) ---
+### H317 — Native rows: Draft link arrays of Bodies and components (step 2)
+
+Author: Claude (integrator) | Date: 2026-12-06 | Status: resolved | For: large
+
+Item: T255 | Builds on: H316
+
+References: A54 (William, 2026-12-06, on H314's trial: each board is a PartDesign Body, rows are Draft link arrays; he
+prefers PartDesign as 'lower burden intellectually on the user'), A53 (a pulled shape is a Pad in the board's Body; ⌥
+makes a separate Body in a component), A52 (stacking: outside on the row, inside on the definition), I95 (solid
+tools), A03 (geometric references; every sketch placed by Placem
+  --- RESPONSE (first 600 chars) ---
+Response:
+Implemented A56 (and all return-note items) on `gemini/h317-pd-arrays` (merged `main` at `cad7744d`, implementation at `68544ed9`):
+
+- **Single-board rows (`PartDesign::LinearPattern`, A56):** A row of one board is a native `PartDesign::LinearPattern` inside the board's `PartDesign::Body` (`AllowCompound = True`, `TransformMode = "Whole shape"`, `Mode = Spacing` (1) for `Nx` and `Mode = Extent` (0) for `/N`, `Occurrences`, and per-gap `Spacings`), matching `04_Napkin_Drawings/Standard array.FCStd`. Diagonal rows use a hidden `PartDesign::Line` datum axis inside the Body.
+- **Along-ax
+--------------------------------------------------------------------------------
+
+#3 H245 [train] — T195: the editing tests folded into dense scenario models
+  model=hydrogen size_for=pre-P89 kind=feature
+  actual=15,968,557 pred=1,576,474 ratio=10.13x (|log10 err|=1.006)
+  turns=135 sessions=2 attempts=2 returns=1 questions=0
+  touches_code=0 touches_lines=117 brief_words=676 post_lines=934 post_files=1
+  touches=['worker/scenario/99_edit_composite.py']
+  --- BRIEF (first 600 chars) ---
+### H245 — T195: the editing tests folded into dense scenario models
+
+Author: Claude (integrator) | Date: 2026-11-30 | Status: resolved | For: either
+
+References: T195 (draft: docs/proposals/T195-composite-edits.md), T193's rules
+(docs/proposals/T193-score-a-composite.md), T188 (the dense set and lanes).
+
+Reading path: the drafts; worker/test_combos.py, test_arrays.py, test_generations.py, test_cut_ties.py,
+test_branch_ids.py; worker/scenario/context.py (read only: H240 changes it); tests/dense_set.json.
+
+Touches: worker/scenario/99_edit_composite.py (new). More new models are fine if they sta
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#4 H452 [train] — Window cleanup: measure Phase 1 (re-run the frame and sync probes, recount the job friction)
+  model=sonnet size_for=medium kind=investigation
+  actual=31,546,958 pred=3,361,274 ratio=9.39x (|log10 err|=0.972)
+  turns=200 sessions=2 attempts=1 returns=0 questions=0
+  touches_code=0 touches_lines=3467 brief_words=690 post_lines=200 post_files=1
+  touches=['docs/proposals/phase-1-measure.md', 'probes/H261-frame-probe/', 'probes/H262-sync-probe/', 'probes/H452-measure-phase-1/']
+  --- BRIEF (first 600 chars) ---
+### H452 — Window cleanup: measure Phase 1 (re-run the frame and sync probes, recount the job friction)
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: medium
+
+Kind: probe
+Brief effort: files_read=6 questions=0 revisions=0 full=true
+
+Completes: T329 (in part: the plan's measure after Phase 1)
+
+References: `docs/proposals/architecture-plan.md`; T329; William, 2026-12-11: *"1. Do it. Then once it comes back: 2. Batch out the tools as you see fit. 3. Do 3a 4. Do 3b"*. The plan: *"Re-run H261's frame probe and H262's sync probe after Phase 1 and Phase 2: they are th
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#5 H432 [train] — Worker feedback digest: 10 entries
+  model=sonnet size_for=small kind=investigation
+  actual=19,067,222 pred=2,446,425 ratio=7.79x (|log10 err|=0.892)
+  turns=154 sessions=2 attempts=1 returns=0 questions=0
+  touches_code=0 touches_lines=196 brief_words=2121 post_lines=11 post_files=2
+  touches=['docs/worker-feedback.md']
+  --- BRIEF (first 600 chars) ---
+### H432 — Worker feedback digest: 10 entries
+
+Author: hopper (generated by tools/job.py) | Date: 2026-12-10 | Status: resolved | For: small
+
+References: P93; G15 (workflow tools get no tests: use finds their bugs).
+
+Today: workers answer two questions when they submit; the answers are in docs/worker-feedback.md. Turn the 10
+entries listed below into recommendations, so the process improves for everyone with as little friction as possible.
+
+Reading path: the listed entries below carry their answers (cut to about 300 characters; the full
+entry is the `###` heading equal to its key in docs/worke
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#6 H270 [train] — T183: trial: a board's Placement is where it is (A46), and every placement FreeCAD keeps on a board
+  model=opus size_for=large kind=tooling
+  actual=19,614,599 pred=2,890,770 ratio=6.79x (|log10 err|=0.832)
+  turns=103 sessions=1 attempts=1 returns=0 questions=0
+  touches_code=0 touches_lines=137 brief_words=1234 post_lines=308 post_files=1
+  touches=['docs/proposals/T183-placements.md']
+  --- BRIEF (first 600 chars) ---
+### H270 — T183: trial: a board's Placement is where it is (A46), and every placement FreeCAD keeps on a board
+
+Author: Claude (integrator) | Date: 2026-11-30 | Status: resolved | For: large
+
+References: T183; A46 (read it: what William decided); docs/proposals/T183-offsets.md (the tangle, with his example
+file `04_Napkin_Drawings/Array example.FCStd`: open a copy only, never the original); I80 (drawings on a face stay on
+it); I82, I83 (arrays and copies leaving them); A22c (copies are links); G02 (the file is the model), G14.
+
+Today: a board's position is a sum of offsets nobody reads as one 
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#7 H201 [train] — A fit names its target face by geometry, follows flips and rotations, and detaches when the face is gone (T161, T163, I75-I77)
+  model=hydrogen size_for=pre-P89 kind=feature
+  actual=42,771,278 pred=6,533,070 ratio=6.55x (|log10 err|=0.816)
+  turns=None sessions=2 attempts=None returns=1 questions=None
+  touches_code=6 touches_lines=7000 brief_words=1104 post_lines=980 post_files=18
+  touches=['03_Past_Decisions/decision-log.md', 'docs/protocol.md', 'tests/op_contracts.json', 'viewport/main.gd', 'viewport/tools/push_tool.gd', 'worker/model.py', 'worker/plane_fit.py', 'worker/serve.py', 'worker/test_plane_fit.py', 'worker/test_properties.py', 'worker/test_update_old_files.py', 'worker/update_old_files.py']
+  --- BRIEF (first 600 chars) ---
+### H201 — A fit names its target face by geometry, follows flips and rotations, and detaches when the face is gone (T161, T163, I75-I77)
+
+Author: Claude (integrator, opus-integrator) | Date: 2026-11-27 | Status: resolved | For: codex | Item: T161
+
+References: I75 (a fit names its face by {normal, point}), I76 (it stays live when the target is flipped, mirrored or
+rotated; the 90-degree pause for rectangular targets; a rotation ending in the pause leaves it paused), I77 (when the
+face is cut away or deleted it detaches, keeping its length, without "Reference unavailable"), T163 (the flip bug),
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#8 H149 [train] — T144 step 2: the click that starts a Polygon clears digits not entered
+  model=sonnet size_for=pre-P89 kind=feature
+  actual=741,407 pred=4,617,338 ratio=0.16x (|log10 err|=0.794)
+  turns=10 sessions=1 attempts=None returns=None questions=None
+  touches_code=3 touches_lines=1583 brief_words=431 post_lines=21 post_files=6
+  touches=['docs/specs/T88-tool-interface.md', 'viewport/measure_box.gd', 'viewport/test_tool_context.gd', 'viewport/tests/quick/polygon.gd', 'viewport/tool_context.gd', 'viewport/tools/CLAUDE.md', 'viewport/tools/polygon_tool.gd']
+  --- BRIEF (first 600 chars) ---
+### H149 — T144 step 2: the click that starts a Polygon clears digits not entered
+
+Author: Claude (integrator, fretchup-75) | Date: 2026-11-26 | Status: resolved | For: either
+
+References: T144, I72, I64, H130 (follow-up), T88 (tool interface).
+
+Touches: viewport/tools/polygon_tool.gd (`click`), viewport/tool_context.gd (the `ui` capability: new `clear_typed`), viewport/test_tool_context.gd (the `ui` allowlist), viewport/measure_box.gd (only if a clear helper is needed), docs/specs/T88-tool-interface.md (the `ctx.ui` section), viewport/tools/CLAUDE.md (the interface list), viewport/tests/quick
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#9 H431 [train] — Model history, stage 3: the worker keeps the tree and saves it, so the paths you left survive closing and reopening (U01)
+  model=opus size_for=large kind=feature
+  actual=56,886,814 pred=9,686,648 ratio=5.87x (|log10 err|=0.769)
+  turns=234 sessions=2 attempts=1 returns=1 questions=0
+  touches_code=6 touches_lines=3059 brief_words=1857 post_lines=884 post_files=13
+  touches=['docs/protocol.md', 'viewport/document.gd', 'viewport/history_tree.gd', 'viewport/test_document.gd', 'worker/journal_file.py', 'worker/protocol_spec.py', 'worker/scenario/99_history_tree.py', 'worker/serve.py', 'worker/session.py', 'worker/test_link_composite.py']
+  --- BRIEF (first 600 chars) ---
+### H431 — Model history, stage 3: the worker keeps the tree and saves it, so the paths you left survive closing and reopening (U01)
+
+Author: comitatus-03 (integrator) | Date: 2026-12-11 | Status: resolved | For: large
+
+Kind: feature
+Brief effort: files_read=9 questions=0 revisions=1 full=true
+
+Completes: T72 (in part: the tree saved and reopened; checkpoints for old states stay T72's)
+
+References: U01 ("branches survive restarts"), `docs/specs/U01-history.md` (invariants; "do not introduce competing
+viewport and worker journal writers"), A44/A45 (the journal lives in the .FCStd's Meta), A23 (
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#10 H338 [train] — One protocol version; the worker guide's board kinds as a table
+  model=sonnet size_for=pre-P89 kind=refactor
+  actual=1,459,984 pred=7,646,724 ratio=0.19x (|log10 err|=0.719)
+  turns=16 sessions=1 attempts=1 returns=0 questions=0
+  touches_code=4 touches_lines=6829 brief_words=682 post_lines=4166 post_files=25
+  touches=['docs/protocol.md', 'tools/brief_touches.py', 'viewport/CLAUDE.md', 'viewport/main.gd', 'viewport/worker_process.gd', 'worker/CLAUDE.md', 'worker/serve.py', 'worker/test_link_composite.py']
+  --- BRIEF (first 600 chars) ---
+### H338 — One protocol version; the worker guide's board kinds as a table
+
+Author: Claude (integrator) | Date: 2026-12-07 | Status: resolved | For: claude
+
+Completes: T266
+
+References: W13 (window and worker share a worker only when they speak the same protocol), G02. William, 2026-12-07:
+"do all three".
+
+Today: the protocol version is written twice, `viewport/main.gd:820` (`const PROTOCOL_VERSION := 44`) and
+`worker/serve.py:31`, and `worker/test_link_composite.py` pins them equal; tools/brief_touches.py adds all three
+to every brief that adds an op. main.gd changed in 23 commits in the week
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#11 H271 [train] — T173: by day the GUI tests are one short burst; the full suites and mutation run at night
+  model=hydrogen size_for=pre-P89 kind=tooling
+  actual=15,457,212 pred=3,016,732 ratio=5.12x (|log10 err|=0.710)
+  turns=128 sessions=1 attempts=None returns=0 questions=1
+  touches_code=1 touches_lines=3177 brief_words=1154 post_lines=390 post_files=14
+  touches=['CLAUDE.md', 'docs/integrator.md', 'tools/README.md', 'tools/RUN_THE_NIGHT_TESTS.sh', 'tools/featuretest.sh', 'tools/fulltest.sh', 'tools/gate.sh', 'tools/night_tests.plist', 'tools/quicktest.sh', 'tools/startup.py', 'viewport/tests/', 'viewport/tests/quick_runner.gd']
+  --- BRIEF (first 600 chars) ---
+### H271 — T173: by day the GUI tests are one short burst; the full suites and mutation run at night
+
+Author: Claude (integrator) | Date: 2026-11-30 | Status: resolved | For: either
+
+Completes: T173
+
+References: P94 (William, 2026-11-30: "It's more the gui tests that are the issue. They take over the screen one
+after another. If they were just 10-20 seconds and done and gone it would be a lot better." Mutation and full tests
+run at night in batches; no test is dropped). P18 (the gate is quick then full; P94 replaces it once the night run
+works: the integrator marks P18 Superseded at merge). T1
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#12 H186 [train] — Napkin's top level: two old launchers go, the wave simulator moves to tools/
+  model=hydrogen size_for=pre-P89 kind=feature
+  actual=451,898 pred=2,307,344 ratio=0.20x (|log10 err|=0.708)
+  turns=16 sessions=1 attempts=None returns=None questions=None
+  touches_code=1 touches_lines=549 brief_words=429 post_lines=112 post_files=6
+  touches=['03_Past_Decisions/decision-log.md', 'sim/', 'sim/front_sim.py', 'tools/README.md', 'tools/front_sim.py']
+  --- BRIEF (first 600 chars) ---
+### H186 — Napkin's top level: two old launchers go, the wave simulator moves to tools/
+
+Author: Claude (integrator, opus-integrator) | Date: 2026-11-27 | Status: resolved | For: gemini
+
+References: T155 (William's answers, 2026-11-27, in its notes), T164 (the three reference docs wait for William:
+not this job), Q18 (decided: the chained-cut timing the speed launcher ran), W09 (the wave-front tunables the
+simulator tries), P73.
+
+Item: T155 | Completes: T155
+
+Touches: Check FreeCAD speed.command (deleted), Open holed panel example.command (deleted), sim/front_sim.py (moved;
+sim/ goes), tools/f
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#13 H063 [train] — T64: watch the model file and reload FreeCAD's saves, with a wave
+  model=opus size_for=pre-P89 kind=feature
+  actual=1,854,324 pred=9,371,778 ratio=0.20x (|log10 err|=0.704)
+  turns=9 sessions=1 attempts=None returns=None questions=None
+  touches_code=4 touches_lines=3475 brief_words=1770 post_lines=936 post_files=8
+  touches=['docs/decision-log.md', 'viewport/document.gd', 'viewport/main.gd', 'viewport/test_document.gd', 'viewport/tests/quick/outside_save.gd', 'worker/scenario/NN_outside_save.py', 'worker/serve.py', 'worker/session.py', 'worker/test_outside_save.py']
+  --- BRIEF (first 600 chars) ---
+### H063 — T64: watch the model file and reload FreeCAD's saves, with a wave
+
+Author: Claude (integrator, fretchup-73) | Date: 2026-11-22 | Status: resolved | For: Claude
+
+References: A36 (William's call, 2026-11-22: what happens when FreeCAD saves while actions are pending), Q19
+(decided: watch, reload, wave, undo stops at the FreeCAD change), A25 (journal adoption, undo floor; the worker
+already reloads a file replaced on disk: Session.disk_sig / file_sig), A32 and H062 (save generations: build on
+them), T65 (the re-apply offer: next, not this job), W01-W09 (the wave), CLOSE_WAIT_S (the same
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#14 H126 [train] — T61: face ties on linked copies (component definitions and instances)
+  model=neon size_for=pre-P89 kind=feature
+  actual=41,259,973 pred=8,262,799 ratio=4.99x (|log10 err|=0.698)
+  turns=171 sessions=2 attempts=None returns=None questions=None
+  touches_code=5 touches_lines=3023 brief_words=1658 post_lines=352 post_files=7
+  touches=['viewport/property_panel.gd', 'viewport/tests/quick/properties.gd', 'viewport/tools/push_tool.gd', 'worker/move.py', 'worker/plane_fit.py', 'worker/push.py', 'worker/test_properties.py']
+  --- BRIEF (first 600 chars) ---
+### H126 — T61: face ties on linked copies (component definitions and instances)
+
+Author: Gemini (integrator, gemini-cedar-1124-0100) | Date: 2026-11-24 | Status: resolved | For: either
+
+References: T61, T14, T60 (H125), I26b, I28, I40, I41, A22c.
+
+Touches: worker/plane_fit.py, worker/push.py (`op_push_pull` face-fit, `push_fitted_end`, and `resize_stock` branches), worker/move.py (`op_make_unique`), worker/test_properties.py, viewport/property_panel.gd (`pick_reference`, `_preview`), viewport/tools/push_tool.gd (`_edge_inference`, `_choose_face`), viewport/tests/quick/properties.gd. Not `view
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
+
+#15 H147 [train] — T131: Quiet-by-default tool tests (failures + summary; -v/--verbose for PASS lines)
+  model=hydrogen size_for=pre-P89 kind=tooling
+  actual=635,882 pred=3,095,249 ratio=0.21x (|log10 err|=0.687)
+  turns=19 sessions=1 attempts=None returns=None questions=None
+  touches_code=0 touches_lines=5612 brief_words=462 post_lines=55 post_files=13
+  touches=['tools/test_bookkeeping.py', 'tools/test_featuretest.py', 'tools/test_follow_ups.py', 'tools/test_handoff.py', 'tools/test_integrate.py', 'tools/test_integrator.py', 'tools/test_job.py', 'tools/test_log.py', 'tools/test_log_archive.py', 'tools/test_number_ids.py', 'tools/test_sort_decision_log.py', 'tools/test_start_worker.py', 'tools/test_startup.py']
+  --- BRIEF (first 600 chars) ---
+### H147 — T131: Quiet-by-default tool tests (failures + summary; -v/--verbose for PASS lines)
+
+Author: Gemini (integrator, gemini-cedar-1124-2201) | Date: 2026-11-24 | Status: resolved | For: either
+
+References: T131.
+
+Touches: tools/test_bookkeeping.py, tools/test_featuretest.py, tools/test_follow_ups.py, tools/test_handoff.py, tools/test_integrate.py, tools/test_integrator.py, tools/test_job.py, tools/test_log_archive.py, tools/test_log.py, tools/test_number_ids.py, tools/test_sort_decision_log.py, tools/test_start_worker.py, tools/test_startup.py.
+
+Reading path:
+1. `tools/test_job.py` (lin
+  --- RESPONSE (first 600 chars) ---
+
+--------------------------------------------------------------------------------
