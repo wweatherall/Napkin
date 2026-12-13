@@ -1210,3 +1210,7 @@
 ### 2026-12-12 22:52 — H526 (claude, 6735edaa-f32a-4cda-9cc7-c5a95dec8396, first submit)
 - **How was working on this job in our code base?** The brief was clear; the marker pick already carried body and normal, so one hook in show_marker covered every tool. Touches listed overlay.gdshader/inference.gd, which I didn't need.
 - **Any improvements you can think of?** Tests could use a helper for the cursor's snapped hit; I rebuilt pick.snap(pick.hit(...)) by hand.
+
+### 2026-12-13 00:13 — H534 (gemini, 85384216-2737-4395-b193-0f4e9f22b986, first submit)
+- **How was working on this job in our code base?** The H534 brief was crisp and well-scoped; viewport/inference.gd, viewport/tools/CLAUDE.md, and log.py show Snapping gave everything needed to ground the 3 Napkin candidates.
+- **Any improvements you can think of?** None for this research job — search_web plus resolving redirect headers made verifying official CAD doc links fast and reliable.
