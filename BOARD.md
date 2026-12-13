@@ -89,8 +89,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H552 | medium | In progress (gemini since 17:07) | Probe: trace where H550's inherited and nearby faults really came from (T360) | [H552](docs/handoff/H552-fault-origins.md) |  |
+| H552 | medium | **Done**: for review (gemini) | Probe: trace where H550's inherited and nearby faults really came from (T360) | [H552](docs/handoff/H552-fault-origins.md) |  |
 | H553 | large | Queued | Probe: which design changes came from work not thought through, per model (T361) | [H553](docs/handoff/H553-thought-through.md) | H552 |
+| H554 | large | **Ready** | Probe: each job's burn as a percent of quota, and what predicts it (T362) | [H554](docs/handoff/H554-quota-burn.md) |  |
 
 <!-- end of job table -->
 
