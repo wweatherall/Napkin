@@ -579,6 +579,13 @@ class UiCapability extends _Capability:
 	func show_status(text: String) -> void:
 		_call(_show_status, [text])
 
+	func set_cursor(kind: String) -> void:
+		"""Set the pointer cursor shape ('closed' = closed hand, 'open' = open hand, else arrow)."""
+		var shape := Input.CURSOR_ARROW
+		if kind == "closed": shape = Input.CURSOR_DRAG
+		elif kind == "open": shape = Input.CURSOR_CAN_DROP
+		Input.set_default_cursor_shape(shape)
+
 	func tool_active(id: String) -> bool:
 		return _call(_tool_active, [id]) == true
 

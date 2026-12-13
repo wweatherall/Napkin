@@ -28,7 +28,7 @@ func before_gui(e: InputEvent) -> bool:
 		m.tools["move"].observe_shift(e)
 	return e is InputEventKey and e.pressed and not e.echo and m.tools.has(m.tool) \
 			and ((e.keycode in [KEY_TAB, KEY_ALT] and m.tool in ["push", "fillet", "rotate"]) \
-			or (e.keycode == KEY_TAB and m.tool in ["rect", "circle", "polygon", "line"])) \
+			or (e.keycode == KEY_TAB and m.tool in ["rect", "circle", "polygon", "line", "move"])) \
 			and m.tools[m.tool].key(e)
 
 

@@ -25,6 +25,8 @@ var last_oid := ""      # the move/copy you can still adjust by typing
 var memo := {}          # move op id -> {"tris": geometry before the move, "ref": pick-up point}
 var _hover_key := []
 var _hover_tris := PackedVector3Array()
+var _snap_mode := "grab"        # "grab" | "inside" | "middle" | "outside"
+var mirror_snap := "mirror_plane"  # "mirror_plane" | "inside" | "middle" | "outside"
 
 
 func reset() -> void:
@@ -36,11 +38,15 @@ func reset() -> void:
 	_pickup_pending = false
 	_hover_key = []
 	_hover_tris = PackedVector3Array()
-	if ctx != null: ctx.view.clear_dashed()
+	_snap_mode = "grab"
+	mirror_snap = "mirror_plane"
+	if ctx != null:
+		ctx.view.clear_dashed()
+		ctx.ui.set_cursor("arrow")
 
 
 func hint() -> String:
-	return "Move: grab a point on a board, click or type a distance. Ctrl/Option = copy, Shift = mirror, %s. After a copy: 5x or /5" % AXIS_LOCK_HINT
+	return "Move: grab a point on a board, click or type a distance. Tab = cycle snap, Ctrl/Option = copy, Shift = mirror, %s. After a copy: 5x or /5" % AXIS_LOCK_HINT
 
 
 func variant() -> String:
@@ -133,6 +139,22 @@ func _refresh_mode() -> void:
 
 
 func key(e: InputEventKey) -> bool:
+	if e.keycode == KEY_TAB and state.get("active", false) and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed:
+		var dir := -1 if e.shift_pressed else 1
+		if mirror and state.get("cut", {}).is_empty():
+			var order := ["mirror_plane", "inside", "middle", "outside"]
+			var idx := order.find(mirror_snap)
+			if idx < 0: idx = 0
+			mirror_snap = order[(idx + dir + order.size()) % order.size()]
+		else:
+			var order := ["grab", "inside", "middle", "outside"]
+			var idx := order.find(_snap_mode)
+			if idx < 0: idx = 0
+			_snap_mode = order[(idx + dir + order.size()) % order.size()]
+		var cursor := ctx.pick.cursor()
+		_move_move(cursor)
+		ctx.ui.refresh_tip(cursor)
+		return true
 	if e.keycode in [KEY_CTRL, KEY_ALT]:
 		if _moving_drawings():
 			ctx.ui.show_status("Drawings can be moved. Copy and mirror require boards.")
@@ -214,16 +236,17 @@ func vcb_value() -> String:
 
 
 func tip() -> String:
+	var mirror_hold := ("\nHolding: " + _snap_label(mirror_snap)) if mirror_snap != "mirror_plane" else ""
 	if state.get("active", false) and mirror and state.get("mir_face", "") != "":
 		if state.get("mir_middle", false):
-			return "Mirror%s across the middle of %s\ntype a distance to stand the plane off it" % [
-				" + copy" if copy else "", state.get("mir_label", state["mir_face"])]
-		return "Mirror%s across %s's face\ntype a distance to stand the plane off it" % [" + copy" if copy else "", state["mir_face"]]
+			return "Mirror%s across the middle of %s\ntype a distance to stand the plane off it%s" % [
+				" + copy" if copy else "", state.get("mir_label", state["mir_face"]), mirror_hold]
+		return "Mirror%s across %s's face\ntype a distance to stand the plane off it%s" % [" + copy" if copy else "", state["mir_face"], mirror_hold]
 	if state.get("active", false) and mirror and state.has("mir_c"):
 		var g := _mirror_face_gap(state["mir_ax"], state["mir_c"])
 		var col: String = ["red", "green", "blue"][state["mir_ax"]]
-		return "Mirror%s (%s plane)\nface → plane  %s\nface → mirrored face  %s" % [" + copy" if copy else "", col,
-			ctx.ui.format_length(g), ctx.ui.format_length(2.0 * g)]
+		return "Mirror%s (%s plane)\nface → plane  %s\nface → mirrored face  %s%s" % [" + copy" if copy else "", col,
+			ctx.ui.format_length(g), ctx.ui.format_length(2.0 * g), mirror_hold]
 	if state.get("active", false):
 		var k: String = state.get("kind", "")
 		var prefix := "Move"
@@ -233,12 +256,86 @@ func tip() -> String:
 				prefix = ("Divide /%d" if state.get("divide", false) else "Copy ×%d") % cnt
 			else:
 				prefix = "Copy +"
-		return "%s  %s%s" % [prefix, ctx.ui.format_length(state["vec"].length()), ("\n" + k) if k != "" else ""]
+		var hold_line := ("\nHolding: " + _snap_label(_snap_mode)) if _snap_mode != "grab" else ""
+		return "%s  %s%s%s" % [prefix, ctx.ui.format_length(state["vec"].length()), ("\n" + k) if k != "" else "", hold_line]
 	if last_oid != "" and copy:
 		return "type 5x or /5 for more copies"
 	if copy or mirror:
 		return ("+ copy " if copy else "") + ("+ mirror" if mirror else "")
 	return ""
+
+
+func _snap_axis(dest: Vector3) -> int:
+	if state.get("lock_mode", "free") == "axis":
+		return state["lock"]
+	if state.get("inferred", -1) >= 0:
+		return state["inferred"]
+	var d := dest - (state["ref"] as Vector3)
+	if d.length_squared() >= 1e-6:
+		var ax := 0
+		if absf(d.y) > absf(d.x) and absf(d.y) >= absf(d.z): ax = 1
+		elif absf(d.z) > absf(d.x) and absf(d.z) > absf(d.y): ax = 2
+		return ax
+	return state.get("face_ax", 0)
+
+
+func _hold_point_on_axis(mode: String, ax: int, target_val: float) -> Vector3:
+	var ref: Vector3 = state["ref"]
+	if mode in ["grab", "mirror_plane"]:
+		return ref
+	var lo: Vector3 = state["lo"]
+	var hi: Vector3 = state["hi"]
+	var mid_c: float = (lo[ax] + hi[ax]) * 0.5
+	var hold := ref
+	if mode == "middle":
+		hold[ax] = mid_c
+	else:
+		var near_hi: bool = target_val >= mid_c if absf(target_val - mid_c) >= 1e-4 else (target_val >= ref[ax])
+		if mode == "inside":
+			hold[ax] = hi[ax] if near_hi else lo[ax]
+		else:
+			hold[ax] = lo[ax] if near_hi else hi[ax]
+	return hold
+
+
+func _hold_point_along_normal(mode: String, pp: Vector3, n: Vector3) -> Vector3:
+	var ref: Vector3 = state["ref"]
+	if mode in ["grab", "mirror_plane"]:
+		return ref
+	var dir := n.normalized()
+	if dir.length_squared() < 1e-12:
+		return ref
+	var lo: Vector3 = state["lo"]
+	var hi: Vector3 = state["hi"]
+	var mid := (lo + hi) * 0.5
+	var half := (hi - lo) * 0.5
+	var proj_half := absf(dir.x) * half.x + absf(dir.y) * half.y + absf(dir.z) * half.z
+	var mid_p := mid.dot(dir)
+	var pp_p := pp.dot(dir)
+	var ref_p := ref.dot(dir)
+	var delta := 0.0
+	if mode == "middle":
+		delta = mid_p - ref_p
+	else:
+		var near_pos: bool = pp_p >= mid_p if absf(pp_p - mid_p) >= 1e-4 else (pp_p >= ref_p)
+		var target_p := (mid_p + proj_half if near_pos else mid_p - proj_half) if mode == "inside" else (mid_p - proj_half if near_pos else mid_p + proj_half)
+		delta = target_p - ref_p
+	return ref + dir * delta
+
+
+static func _snap_label(mode: String) -> String:
+	match mode:
+		"inside": return "inside face"
+		"middle": return "middle plane"
+		"outside": return "outside face"
+		"mirror_plane": return "mirror plane"
+		_: return "grab point"
+
+
+static func _hold_marker_snap(mode: String, target_kind: String) -> String:
+	if mode == "middle": return "midpoint"
+	if mode in ["inside", "outside"]: return "on face"
+	return target_kind
 
 
 func _mirror_axis_and_plane() -> Array:
@@ -247,7 +344,10 @@ func _mirror_axis_and_plane() -> Array:
 	if ax < 0:
 		ax = state["face_ax"]           # parallel to the face you grabbed, unless an arrow key says otherwise
 	var ref: Vector3 = state["ref"]
-	return [ax, ref[ax] + vec[ax] * 0.5]        # perpendicular bisector: the grabbed point lands under the cursor
+	var dest_pt: Vector3 = state.get("dest", ref + vec)
+	var hold := _hold_point_on_axis(mirror_snap, ax, dest_pt[ax])
+	state["mir_hold"] = hold
+	return [ax, (hold[ax] + dest_pt[ax]) * 0.5]        # perpendicular bisector: the held point lands under the cursor
 
 
 func _mirror_face_gap(ax: int, c: float) -> float:
@@ -338,7 +438,16 @@ func _preview_mirror_move() -> void:
 	state["mir_middle"] = fp.get("middle", false)
 	state["mir_label"] = fp.get("label", state["mir_face"])
 	if not fp.is_empty():
-		_preview_mirror_plane(fp["p"], fp["n"], fp if fp.get("middle", false) else {})
+		var pp: Vector3 = fp["p"]
+		var n: Vector3 = fp["n"]
+		if mirror_snap == "mirror_plane":
+			state["mir_hold"] = state["ref"]
+			_preview_mirror_plane(pp, n, fp if fp.get("middle", false) else {})
+		else:
+			var hold := _hold_point_along_normal(mirror_snap, pp, n)
+			state["mir_hold"] = hold
+			var mid_p: Vector3 = pp - n * ((pp - hold).dot(n) * 0.5)
+			_preview_mirror_plane(mid_p, n, {}, hold, _hold_marker_snap(mirror_snap, ""))
 		return
 	ctx.view.clear_dashed()
 	var r := _mirror_axis_and_plane()
@@ -354,21 +463,22 @@ func _preview_mirror_move() -> void:
 		pt[ax] = c; pt[u] = uv[0]; pt[v] = uv[1]
 		corners.append(pt)
 	ctx.view.mirror_preview(ghost, corners, ax)
-	var landed: Vector3 = state["ref"]
+	var landed: Vector3 = state.get("mir_hold", state["ref"])
 	landed[ax] = 2.0 * c - landed[ax]
-	ctx.view.marker({"hit": true, "point": landed})
+	ctx.view.marker({"hit": true, "point": landed, "snap": _hold_marker_snap(mirror_snap, "")})
 	ctx.ui.refresh_measurements()
 
 
-func _preview_mirror_plane(pp: Vector3, n: Vector3, middle := {}) -> void:
+func _preview_mirror_plane(pp: Vector3, n: Vector3, middle := {}, hold_pt = null, marker_snap := "") -> void:
 	"""The ghost and plane for a plane at any angle (a snapped face), or a dashed outline across the object's bounds (middle)."""
 	state["mir_p"] = pp; state["mir_n"] = n
 	var ghost := Geo.reflect_tris(state["mirror_tris"], pp, n)
+	var dot_pt: Vector3 = hold_pt if hold_pt is Vector3 else state["ref"]
 	if not middle.is_empty():
 		var ax: int = middle["ax"]
 		ctx.view.mirror_preview(ghost, PackedVector3Array(), ax)
 		ctx.view.dashed(_middle_outline(ax, middle["lo"], middle["hi"]), MIDDLE_COLORS[ax])
-		ctx.view.marker({"hit": true, "point": Geo.reflect_point(state["ref"], pp, n)})
+		ctx.view.marker({"hit": true, "point": Geo.reflect_point(dot_pt, pp, n), "snap": marker_snap})
 		ctx.ui.refresh_measurements()
 		return
 	ctx.view.clear_dashed()
@@ -381,7 +491,7 @@ func _preview_mirror_plane(pp: Vector3, n: Vector3, middle := {}) -> void:
 	var u: Vector3 = bs[0] * r; var v: Vector3 = bs[1] * r
 	var corners := PackedVector3Array([c - u - v, c + u - v, c + u + v, c - u + v])
 	ctx.view.mirror_preview(ghost, corners)
-	ctx.view.marker({"hit": true, "point": Geo.reflect_point(state["ref"], pp, n)})
+	ctx.view.marker({"hit": true, "point": Geo.reflect_point(dot_pt, pp, n), "snap": marker_snap})
 	ctx.ui.refresh_measurements()
 
 
@@ -414,7 +524,7 @@ func commit_mirror(pp: Vector3, n: Vector3) -> void:
 		var ghost := Geo.reflect_tris(ctx.model.triangles(targets[i]), pp, n)
 		all.append_array(ghost)
 		pieces.append(_board_piece(ghost, made[i]))
-	var landed := Geo.reflect_point(state["ref"], pp, n)
+	var landed := Geo.reflect_point(state.get("mir_hold", state["ref"]), pp, n)
 	ctx.view.present_draft(op, pieces, {"origin": landed, "tris": all, "is_new": copy, "bodies": made, "attach": "drafts"})
 	last_oid = ""
 	_end_commit()
@@ -426,12 +536,26 @@ func _board_piece(tris: PackedVector3Array, id: String) -> Dictionary:
 
 func _end_commit() -> void:
 	state["active"] = false
+	_snap_mode = "grab"
 	ctx.view.clear_guides()
 	ctx.view.clear_dashed()
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
-	ctx.ui.refresh_tip(ctx.pick.cursor())
+	var cursor := ctx.pick.cursor()
+	ctx.ui.refresh_tip(cursor)
+	_update_hover_cursor(cursor)
 	ctx.document.sync()
+
+
+func _can_grab(screen: Vector2, hp: Dictionary) -> bool:
+	if hp.get("hit", false) and ctx.model.has_body(hp["body"]):
+		return true
+	return not ctx.pick.drawing_hit(screen, hp).is_empty()
+
+
+func _update_hover_cursor(screen: Vector2) -> void:
+	var hp := ctx.pick.hit(screen)
+	ctx.ui.set_cursor("open" if _can_grab(screen, hp) else "arrow")
 
 
 func _pick_up_selection(screen: Vector2) -> void:
@@ -539,13 +663,14 @@ func _begin_move(p: Dictionary) -> void:
 	var fax := 0
 	for i in 3:
 		if absf(n[i]) > absf(n[fax]): fax = i
-	state = {"active": true, "body": p["body"], "tris": tris, "ref": p["point"],
-				  "vec": Vector3.ZERO, "lock": -1, "lock_mode": "free", "inferred": -1, "kind": "",
+	state = {"active": true, "body": p["body"], "tris": tris, "ref": p["point"], "hold": p["point"],
+				  "dest": p["point"], "vec": Vector3.ZERO, "lock": -1, "lock_mode": "free", "inferred": -1, "kind": "",
 				  "count": 1, "divide": false, "lo": lo, "hi": hi,
 				  "face_ax": fax, "face_c": snappedf(p["point"][fax], 0.01), "face_sign": signf(n[fax]),
 				  "cut": cut_ref, "unit": unit, "drawing_ids": drawing_ids, "segments": segments,
 				  "mirror_targets": mirror_targets, "mirror_tris": ctx.model.unit_triangles({"bodies": mirror_targets}),
 				  "starts_mirror_group": starts_mirror_group}
+	ctx.ui.set_cursor("closed")
 
 
 func _finish() -> void:
@@ -561,6 +686,7 @@ func _finish() -> void:
 func _move_move(screen: Vector2) -> void:
 	if not state.get("active", false):
 		var hp := ctx.pick.hit(screen)
+		ctx.ui.set_cursor("open" if _can_grab(screen, hp) else "arrow")
 		if hp.get("hit", false) and ctx.model.has_body(hp["body"]):
 			var bid: String = hp["body"]
 			var hc := ctx.model.cut_at(bid, hp["point"])
@@ -637,14 +763,21 @@ func _move_move(screen: Vector2) -> void:
 					dest = ctx.pick.plane_dest(screen, ref, plane_n)
 					kind = axis_lock_label(state)
 	if dest == null: return
-	state["vec"] = dest - ref
+	var hold := ref
+	if not mirror or moving_cut:
+		var ax := _snap_axis(dest)
+		hold = _hold_point_on_axis(_snap_mode, ax, dest[ax])
+	state["hold"] = hold
+	state["dest"] = dest
+	state["vec"] = dest - hold
 	state["kind"] = kind
 	state["point_snap"] = point_snap
-	axis_lock_guides(ref, state, guide_axis)
+	ctx.ui.set_cursor("closed")
+	axis_lock_guides(hold, state, guide_axis)
 	if mirror and not moving_cut:
 		_preview_mirror_move()
 		return
-	ctx.view.marker({"hit": true, "point": dest, "snap": kind})
+	ctx.view.marker({"hit": true, "point": dest, "snap": _hold_marker_snap(_snap_mode, kind)})
 	_preview_move()
 
 
@@ -910,7 +1043,7 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 		all.append_array(f_moved)
 		pieces.append(_board_piece(f_moved, fid))
 		wave_bodies.append(fid)
-	var dest: Vector3 = state["ref"] + offsets.back()
+	var dest: Vector3 = state.get("hold", state["ref"]) + offsets.back()
 	var prediction := {}
 	if not pieces.is_empty():
 		prediction = {"pieces": pieces, "wave": {"origin": dest, "tris": all, "is_new": copy,
@@ -940,7 +1073,7 @@ func _commit_cut_move(vec: Vector3, count: int, divide: bool, reuse_oid: String)
 		for q in src: moved.append(q + off)
 		pieces.append({"tris": moved, "style": "cut" if cut["kind"] == "cut" else "draft",
 			"line_color": Color(0.35, 0.15, 0.6), "body_id": "", "replace": false})
-	var dest: Vector3 = state["ref"] + offsets.back()
+	var dest: Vector3 = state.get("hold", state["ref"]) + offsets.back()
 	var wave_tris := ctx.model.triangles(body) if ctx.model.has_body(body) else src
 	var wave := {"origin": dest, "tris": wave_tris, "is_new": false, "bodies": [body], "attach": "confirmed"}
 	var added := ctx.document.append(op, {"pieces": pieces, "wave": wave})
