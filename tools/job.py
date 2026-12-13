@@ -1104,19 +1104,19 @@ def run(cwd, cmd, limit=None, out=print):
         out(f"run: can't start {cmd[0]}: {e}")
         return 127
     try:
-        started = time.time()
+        started = time.monotonic()
         while True:
-            left = limit - (time.time() - started)
+            left = limit - (time.monotonic() - started)
             if left <= 0:
                 raise subprocess.TimeoutExpired(cmd, limit)
             try:
                 rc = p.wait(timeout=min(QUIET_NOTE, left))
                 break
             except subprocess.TimeoutExpired:
-                if time.time() - started >= limit:
+                if time.monotonic() - started >= limit:
                     raise
                 note = running_note({"worktree": toplevel(cwd)})
-                out(f"still running after {int(time.time() - started) // 60} min{note or ''}")
+                out(f"still running after {int(time.monotonic() - started) // 60} min{note or ''}")
     except subprocess.TimeoutExpired:
         for sig, grace in ((signal.SIGTERM, 5), (signal.SIGKILL, 5)):
             try:
