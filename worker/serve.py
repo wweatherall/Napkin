@@ -294,7 +294,7 @@ class Worker:
             with open(os.path.join(checking["folder"], "result.json")) as f:
                 res = json.load(f)
         except (OSError, ValueError) as e:
-            res = {"differences": [f"the check left no answer ({type(e).__name__})"]}
+            res = {"differences": [f"the check left no answer ({type(e).__name__}, exit {checking['proc'].returncode})"]}
         self.stop_check()
         if self.unchecked.get(path, {}).get("rev") == rev:
             self.unchecked.pop(path)
