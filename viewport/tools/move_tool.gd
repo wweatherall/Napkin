@@ -36,6 +36,7 @@ func reset() -> void:
 	_pickup_pending = false
 	_hover_key = []
 	_hover_tris = PackedVector3Array()
+	if ctx != null: ctx.view.clear_dashed()
 
 
 func hint() -> String:
@@ -215,7 +216,8 @@ func vcb_value() -> String:
 func tip() -> String:
 	if state.get("active", false) and mirror and state.get("mir_face", "") != "":
 		if state.get("mir_middle", false):
-			return "Mirror%s across the middle of %s\ntype a distance to stand the plane off it" % [" + copy" if copy else "", state["mir_face"]]
+			return "Mirror%s across the middle of %s\ntype a distance to stand the plane off it" % [
+				" + copy" if copy else "", state.get("mir_label", state["mir_face"])]
 		return "Mirror%s across %s's face\ntype a distance to stand the plane off it" % [" + copy" if copy else "", state["mir_face"]]
 	if state.get("active", false) and mirror and state.has("mir_c"):
 		var g := _mirror_face_gap(state["mir_ax"], state["mir_c"])
@@ -259,49 +261,86 @@ func _face_plane_under_cursor() -> Dictionary:
 	if state.get("lock_mode", "free") != "free": return {}
 	var p := ctx.pick.hit(ctx.pick.cursor())
 	var b: String = p.get("body", "")
-	if not p.get("hit", false) or b == "" or b == state["body"] or state.get("unit", {}).get("bodies", []).has(b): return {}
+	if not p.get("hit", false) or b == "" or b == state["body"] or state.get("unit", {}).get("bodies", []).has(b) \
+			or state.get("mirror_targets", []).has(b): return {}
 	var mid := _middle_plane_near(b, p)
 	if not mid.is_empty(): return mid
 	return {"p": p["point"], "n": Geo.clean_normal(p["normal"]), "body": b}
 
 
 const MIDDLE_SNAP_PX := 8.0
+const MIDDLE_COLORS := [Color(0.85, 0.15, 0.15), Color(0.15, 0.65, 0.2), Color(0.2, 0.35, 0.95)]
+
+
+func _middle_target(body: String) -> Dictionary:
+	"""What object's bounds the hovered board represents: the selection if selected, a group if outside it, else itself."""
+	var selected := ctx.selection.ids()
+	if selected.has(body) and selected.size() > 1:
+		var bodies := selected.filter(func(id): return ctx.model.has_body(id))
+		if bodies.size() > 1: return {"bodies": bodies, "label": "the selection"}
+	var unit := ctx.selection.unit_of(body, true)
+	var bodies: Array = unit.get("bodies", [body])
+	if bodies.size() > 1:
+		return {"bodies": bodies, "label": "the group"}
+	return {"bodies": [body], "label": body}
 
 
 func _middle_plane_near(body: String, p: Dictionary) -> Dictionary:
-	"""H523: the plane through the middle of a board, on x, y or z, when the cursor is within a few pixels of
-	where it crosses the face under the cursor (as I104 snaps lines to middles). Its normal faces the cursor's side."""
-	var tris: PackedVector3Array = ctx.model.triangles(body)
+	"""H523 / H533: the plane through the middle of a board, group or selection, on x, y or z, when the cursor
+	is within 8 px of where it crosses the face under the cursor (I104). Checks the plane most facing the
+	camera first."""
+	var target := _middle_target(body)
+	var tris: PackedVector3Array = ctx.model.unit_triangles({"bodies": target["bodies"]})
 	if tris.is_empty(): return {}
 	var lo := Vector3(INF, INF, INF); var hi := -lo
 	for q in tris: lo = lo.min(q); hi = hi.max(q)
 	var pt: Vector3 = p["point"]
 	var here: Dictionary = ctx.pick.project(pt)
+	if here.get("behind", true): return {}
+	var ray: Vector3 = ctx.pick.ray(ctx.pick.cursor()).direction
+	var axes := [0, 1, 2]
+	axes.sort_custom(func(a: int, b: int) -> bool: return absf(ray[a]) > absf(ray[b]))
 	var best := {}
 	var best_gap := MIDDLE_SNAP_PX
 	var fn: Vector3 = Geo.clean_normal(p["normal"])
-	for ax in 3:
+	for ax in axes:
 		if absf(fn[ax]) > 0.5: continue                       # the face's own thickness is reached from a side face
 		var c: float = (lo[ax] + hi[ax]) * 0.5
 		var on := pt
 		on[ax] = c
 		var there: Dictionary = ctx.pick.project(on)
-		if there.get("behind", true) or here.get("behind", true): continue
+		if there.get("behind", true): continue
 		var gap: float = (here["screen"] as Vector2).distance_to(there["screen"])
 		if gap >= best_gap: continue
 		best_gap = gap
 		var n := Geo.axis_vector(ax) * (1.0 if pt[ax] >= c else -1.0)
-		best = {"p": on, "n": n, "body": body, "middle": true}
+		best = {"p": on, "n": n, "body": body, "label": target["label"],
+			"middle": true, "ax": ax, "lo": lo, "hi": hi}
 	return best
+
+
+static func _middle_outline(ax: int, lo: Vector3, hi: Vector3) -> PackedVector3Array:
+	var c: float = (lo[ax] + hi[ax]) * 0.5
+	var u := (ax + 1) % 3
+	var v := (ax + 2) % 3
+	var corners := PackedVector3Array()
+	for uv in [[lo[u], lo[v]], [hi[u], lo[v]], [hi[u], hi[v]], [lo[u], hi[v]]]:
+		var pt := Vector3.ZERO
+		pt[ax] = c; pt[u] = uv[0]; pt[v] = uv[1]
+		corners.append(pt)
+	return PackedVector3Array([corners[0], corners[1], corners[1], corners[2],
+		corners[2], corners[3], corners[3], corners[0]])
 
 
 func _preview_mirror_move() -> void:
 	var fp := _face_plane_under_cursor()
 	state["mir_face"] = fp.get("body", "")
 	state["mir_middle"] = fp.get("middle", false)
+	state["mir_label"] = fp.get("label", state["mir_face"])
 	if not fp.is_empty():
-		_preview_mirror_plane(fp["p"], fp["n"])
+		_preview_mirror_plane(fp["p"], fp["n"], fp if fp.get("middle", false) else {})
 		return
+	ctx.view.clear_dashed()
 	var r := _mirror_axis_and_plane()
 	var ax: int = r[0]; var c: float = r[1]
 	state["mir_ax"] = ax; state["mir_c"] = c
@@ -321,10 +360,18 @@ func _preview_mirror_move() -> void:
 	ctx.ui.refresh_measurements()
 
 
-func _preview_mirror_plane(pp: Vector3, n: Vector3) -> void:
-	"""The ghost and plane for a plane at any angle (a snapped face)."""
+func _preview_mirror_plane(pp: Vector3, n: Vector3, middle := {}) -> void:
+	"""The ghost and plane for a plane at any angle (a snapped face), or a dashed outline across the object's bounds (middle)."""
 	state["mir_p"] = pp; state["mir_n"] = n
 	var ghost := Geo.reflect_tris(state["mirror_tris"], pp, n)
+	if not middle.is_empty():
+		var ax: int = middle["ax"]
+		ctx.view.mirror_preview(ghost, PackedVector3Array(), ax)
+		ctx.view.dashed(_middle_outline(ax, middle["lo"], middle["hi"]), MIDDLE_COLORS[ax])
+		ctx.view.marker({"hit": true, "point": Geo.reflect_point(state["ref"], pp, n)})
+		ctx.ui.refresh_measurements()
+		return
+	ctx.view.clear_dashed()
 	var lo: Vector3 = state["lo"]; var hi: Vector3 = state["hi"]
 	for q in ghost: lo = lo.min(q); hi = hi.max(q)
 	var bs := Geo.plane_basis(n)
@@ -380,6 +427,7 @@ func _board_piece(tris: PackedVector3Array, id: String) -> Dictionary:
 func _end_commit() -> void:
 	state["active"] = false
 	ctx.view.clear_guides()
+	ctx.view.clear_dashed()
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
@@ -731,6 +779,7 @@ static func _deform_fitted_tris(src: PackedVector3Array, board_vec: Vector3, boa
 
 
 func _preview_move() -> void:
+	ctx.view.clear_dashed()
 	var all := PackedVector3Array()
 	var src: PackedVector3Array = state["tris"]
 	var unit: Dictionary = state.get("unit", {"kind": "board", "bodies": [state.get("body", "")]})
