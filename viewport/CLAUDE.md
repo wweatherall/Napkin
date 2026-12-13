@@ -83,7 +83,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   `tools/render.py` beside the window; a second render replaces the first. `menus.gd` greys the item without Blender.
 - `feedback.gd` (T302, H366): in-memory ring buffers for the last 60 s / 300 key presses and ~20 Hz mouse path + clicks/wheel,
   `m.feedback`; Help > Send feedback…, toolbar Feedback button, or `⌘⇧F` freezes the buffers, captures the screenshot before
-  opening the dialog, and Send writes the local bundle under `~/Documents/Napkin/Feedback/<YYYY-MM-DD HHMMSS>/`.
+  opening the dialog, and Send writes the local bundle under `~/Documents/Napkin/Feedback/<YYYY-MM-DD HHMMSS>/` (full journal, op statuses, branches, and selection); replay any bundle in FreeCAD with `python3 tools/replay_bundle.py "<bundle>"`.
 - `preferences.gd` (I63, T111): reads, checks and watches the preferences JSON (the default units and the feel
   tunables); standalone, the caller passes the path; tests make their own file. main.gd loads and watches it outside
   test mode (H103); code reads the live tunables (`TOOLBAR_ICON_PX` is redrawn by `ui.set_icon_px`, H327) (`Inference.snap_px`, `Tool.drag_px`, ...), never the constants,

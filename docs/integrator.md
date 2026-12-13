@@ -52,7 +52,7 @@ answer from the code (P90).
   digest (`SHOW_THE_DIGEST.py add`); give it to William when he's back, then `--clear`.
 - To correct a coder mid-job (not waiting): `TELL_A_RUNNING_WORKER.py` (H333). Coders treat a `[from integrator ...]`
   line as your word.
-- When William says he sent feedback, read the newest bundle first: `READ_WILLIAMS_FEEDBACK.py --latest`.
+- When William says he sent feedback, read the newest bundle first: `READ_WILLIAMS_FEEDBACK.py --latest`, and replay its ops in FreeCAD with `python3 tools/replay_bundle.py "<bundle>"` (`--then` to append ops, `--model` to save `.FCStd`).
   Every bundle becomes work (P107): a fix, a brief, or, only if what he wants is unclear, a To-do naming the
   question. Never ask him whether to make jobs of it; answer his "why...?" questions yourself.
 - When unread coder feedback and prediction mismatches total 10, the hopper queues a `feedback-digest` job on main
