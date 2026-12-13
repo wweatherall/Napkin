@@ -94,7 +94,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H533 | small | **Ready** | Mirror: the middle-plane snap for groups and selections, and the dashed plane | [H533](docs/handoff/H533-mirror-middle-groups.md) |  |
 | H536 | medium | **Ready** | Feedback bundles carry the whole story, and replay in one command | [H536](docs/handoff/H536-feedback-bundle-replay.md) |  |
 | H537 | small | **Done**: for review (gemini) | Six small tooling fixes the coders asked for (H535's digest) | [H537](docs/handoff/H537-worker-tooling-fixes.md) |  |
-| H538 | small | **Ready** | Key audit: every key Napkin uses, by tool and state, and a free key for snap cycling | [H538](docs/handoff/H538-key-audit.md) |  |
+| H538 | small | In progress (gemini since 13:57) | Key audit: every key Napkin uses, by tool and state, and a free key for snap cycling | [H538](docs/handoff/H538-key-audit.md) |  |
 
 <!-- end of job table -->
 

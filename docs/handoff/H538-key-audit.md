@@ -5,7 +5,7 @@ Author: opus-integrator | Date: 2026-12-13 | Status: open | For: small
 Kind: research
 Brief effort: files_read=2 questions=0 revisions=0 full=false
 
-References: William, 2026-12-13, on H534's snap-cycling research: "I'm thinking the moving board should be the one that
+References: William, 2026-12-13, on H534's snap-cycling research (I107 records the behaviour): "I'm thinking the moving board should be the one that
 has its snap point tabbed through. I assume we can be accurate enough with the non-moving boards points. tab may be the
 wrong key or over loaded. Let's do a key audit. As far as the mirror we should tab through mirror plane, and then the three
 on the board." docs/proposals/snap-alignment-research.md (H534), G03 (SketchUp feel: its own keys where they mean the same).
@@ -23,5 +23,7 @@ Request (no app code):
 3. For H534's cycling (the moving board's grab point → inside face → middle plane → outside face; with Mirror: the mirror
    plane, then the board's three), list the candidate keys that are free in Move, Copy and Mirror mid-gesture, with
    what each already means elsewhere and what SketchUp/AutoCAD/SolidWorks/Blender use. Recommend one, with the reason.
+
+Next: the integrator briefs the build of I107 with the key William picks from this audit.
 
 Result line: how many bindings, the overloaded keys, and the recommended cycling key.
