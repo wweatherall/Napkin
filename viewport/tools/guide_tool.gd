@@ -1,5 +1,5 @@
 extends "res://tools/tool.gd"
-## I90: measure from a point, or offset a line parallel to a picked edge in its face plane.
+## I90: measure from a point, or offset a line parallel to a picked edge along either square axis.
 
 const TOOL := {"id": "guide", "label": "Guide", "tip": "Guide (T)", "key": KEY_T, "order": 45}
 const ALONG_EDGE_DEG := 15.0    # drag within this angle of the picked edge -> guide point along it
@@ -82,7 +82,7 @@ func click(screen: Vector2) -> void:
 		"edge_direction": edge_direction, "direction": edge_direction,
 		"grid_start": hit.get("snap", "") == "grid" and edge_direction == Vector3.ZERO,
 		"toward": Vector3.ZERO, "snapped": false,
-		"lock": -1, "lock_mode": "free", "inferred": -1, "kind": ""}
+		"lock": -1, "lock_mode": "free", "inferred": -1, "inferred_dir": -1, "kind": ""}
 	press_started(screen)
 
 
@@ -181,15 +181,60 @@ func _drag(screen: Vector2) -> void:
 		state.snapped = point_snap
 		state.kind = kind
 	else:
-		var ray := ctx.pick.ray(screen)
-		var den: float = ray.direction.dot(normal)
-		if absf(den) < 1e-6: return
-		var q: Vector3 = ray.origin + ray.direction * ((start - ray.origin).dot(normal) / den)
-		hit = ctx.pick.snap({"hit": true, "point": q, "normal": normal, "body": "", "rect": ""}, screen)
-		offset = (hit.point - start).slide(normal)
-		raw_offset = (q - start).slide(normal)
-		state.snapped = hit.get("snap", "") not in ["", "grid"]
-		state.kind = hit.get("snap", "")
+		if edge_direction != Vector3.ZERO:
+			var pt := ctx.pick.point(screen, "")
+			if not pt.is_empty():
+				var dest: Vector3 = pt["point"]
+				raw_offset = dest - start
+				offset = raw_offset
+				hit = {"hit": true, "point": dest, "snap": pt["kind"]}
+				state.snapped = true
+				state.kind = pt["kind"]
+				state["inferred"] = -1
+				state["inferred_dir"] = -1
+			else:
+				var ea := _edge_axis(edge_direction)
+				if ea >= 0:
+					state["inferred_dir"] = -1
+					var inf := ctx.pick.axis(screen, start, [(ea + 1) % 3, (ea + 2) % 3], state.get("inferred", -1))
+					state["inferred"] = inf
+					if inf >= 0:
+						var dest = ctx.pick.axis_dest(screen, start, inf, "")
+						if dest != null:
+							raw_offset = dest - start
+							offset = raw_offset
+							var kind: String = "on " + AXIS_LOCK_AXES[inf] + " axis"
+							guide_axis = inf
+							hit = {"hit": true, "point": dest, "snap": kind}
+							state.snapped = false
+							state.kind = kind
+				else:
+					state["inferred"] = -1
+					var dirs: Array[Vector3] = [normal.cross(edge_direction).normalized(), normal.normalized()]
+					var idx := _infer_direction(screen, start, dirs, state.get("inferred_dir", -1))
+					state["inferred_dir"] = idx
+					if idx >= 0:
+						var d_vec: Vector3 = dirs[idx]
+						var ax := _edge_axis(d_vec)
+						var dest = ctx.pick.axis_dest(screen, start, ax, "") if ax >= 0 else _dir_dest(screen, start, d_vec)
+						if dest != null:
+							raw_offset = dest - start
+							offset = raw_offset
+							var kind: String = ("on " + AXIS_LOCK_AXES[ax] + " axis") if ax >= 0 else ("square to edge" if idx == 0 else "normal to face")
+							if ax >= 0: guide_axis = ax
+							hit = {"hit": true, "point": dest, "snap": kind}
+							state.snapped = false
+							state.kind = kind
+		if hit.is_empty():
+			var ray := ctx.pick.ray(screen)
+			var den: float = ray.direction.dot(normal)
+			if absf(den) < 1e-6: return
+			var q: Vector3 = ray.origin + ray.direction * ((start - ray.origin).dot(normal) / den)
+			hit = ctx.pick.snap({"hit": true, "point": q, "normal": normal, "body": "", "rect": ""}, screen)
+			offset = (hit.point - start).slide(normal)
+			raw_offset = (q - start).slide(normal)
+			state.snapped = hit.get("snap", "") not in ["", "grid"]
+			state.kind = hit.get("snap", "")
 	if mode == "free" and state.get("grid_start", false):
 		edge_direction = _grid_line_direction(raw_offset, normal)
 	var along_edge := _is_along_edge(raw_offset, edge_direction)
@@ -221,6 +266,48 @@ static func _grid_line_direction(raw_offset: Vector3, normal: Vector3) -> Vector
 	for i in 3:
 		if i != k and i != best: return Geo.axis_vector(i)
 	return Vector3.ZERO
+
+
+static func _edge_axis(edge_direction: Vector3) -> int:
+	if edge_direction.length_squared() < 0.5:
+		return -1
+	var k := edge_direction.abs().max_axis_index()
+	return k if absf(edge_direction[k]) > 0.999 else -1
+
+
+func _infer_direction(screen: Vector2, anchor: Vector3, dirs: Array[Vector3], current: int) -> int:
+	var a_proj := ctx.pick.project(anchor)
+	if a_proj.get("behind", false): return -1
+	var a2: Vector2 = a_proj["screen"]
+	var dv := screen - a2
+	if dv.length() < 15.0: return -1
+	var best := -1
+	var best_ang := INF
+	for i in dirs.size():
+		if dirs[i].length_squared() < 0.5: continue
+		var b_proj := ctx.pick.project(anchor + dirs[i] * 100.0)
+		if b_proj.get("behind", false): continue
+		var dir2: Vector2 = b_proj["screen"] - a2
+		if dir2.length() < 3.0: continue
+		var ang := rad_to_deg(dv.angle_to(dir2))
+		ang = minf(absf(ang), 180.0 - absf(ang))
+		var limit: float = PreferenceDefaults["RELEASE_DEG"] if i == current else PreferenceDefaults["INFER_DEG"]
+		if ang < limit and ang < best_ang:
+			best_ang = ang
+			best = i
+	return best
+
+
+func _dir_dest(screen: Vector2, ref: Vector3, dir: Vector3) -> Variant:
+	var ray := ctx.pick.ray(screen)
+	var d: Vector3 = ray.direction
+	var bb := dir.dot(d)
+	var den := 1.0 - bb * bb
+	if den <= 0.06: return null
+	var w0: Vector3 = ref - ray.origin
+	var t := (bb * d.dot(w0) - dir.dot(w0)) / den
+	t = snappedf(t, ctx.pick.grid_step()) if ctx.pick.grid_enabled() else roundf(t)
+	return ref + dir * t
 
 
 static func _is_along_edge(raw_offset: Vector3, edge_direction: Vector3) -> bool:

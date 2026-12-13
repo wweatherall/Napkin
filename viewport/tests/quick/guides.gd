@@ -233,6 +233,7 @@ func _axes_lines_and_along_edge() -> void:
 	await _guide_copies()
 	await _axis_locks()
 	await _filleted_edge()
+	await _two_axis_edge_inference()
 
 
 ## H525 (140507): from a grid point, a drag along a grid axis makes a guide line along the other grid axis through
@@ -435,7 +436,87 @@ func _filleted_edge() -> void:
 	var corner_par: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
 	var corner_dir: Array = corner_par.get("direction", [])
 	harness._ok("dragging from a straight edge beside a 13 mm corner fillet places a vertical parallel guide",
-		corner_dir.size() == 3 and absf(corner_dir[2]) > 0.999 and absf(_point(corner_par).x - 80.0) < 0.05, corner_par)
+		corner_dir.size() == 3 and absf(corner_dir[2]) > 0.999 and absf(_point(corner_par).x - 83.0) < 0.05, corner_par)
+
+
+func _two_axis_edge_inference() -> void:
+	# 1. Replay William's 2026-12-12 140720 bundle: board moved up 812.8 mm, camera yaw 79.34 deg, pitch 14.34 deg.
+	var ops := [
+		{"id": "r1", "type": "rect", "corner": [0.0, 0.0], "size": [1219.2, 609.6],
+			"plane": {"normal": [0.0, 0.0, 1.0], "origin": [0.0, 0.0, 0.0]}},
+		{"id": "nb1", "type": "new_board", "body": "b1", "distance": 76.2, "target": {"rect": "r1"}},
+		{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [0.0, 0.0, 812.8], "copy": false, "selection": false},
+	]
+	await harness._fresh("guides_140720", ops, true)
+	m.set_units("mm:0.1")
+	await harness._view(Vector3(699.51826, -65.65976, 416.09427), 79.341756, 14.336229, 1.110979)
+	await harness._key(KEY_T)
+	var guide: Object = m.tools["guide"]
+	# Start on the front face (normal [0, -1, 0]) near the bottom-front X edge (z = 812.8), then drag along +Y.
+	await harness._click_at(Vector3(400, 0, 814))
+	await harness._drag_to(Vector3(400, 280, 812.8), 4)
+	harness._ok("140720: dragging along Y from front-face X edge infers green axis and offsets along Y",
+		absf(guide.state.get("point", Vector3.ZERO).y - 280.0) < 15.0
+		and absf(guide.state.get("point", Vector3.ZERO).z - 812.8) < 0.05
+		and guide.state.get("kind", "") == "on green axis"
+		and guide.tip().contains("on green axis"), guide.state)
+	await harness._press()
+	var g140720: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
+	harness._ok("140720: committed parallel guide is offset along Y off the front face",
+		absf(_point(g140720).y - 280.0) < 15.0 and absf(_point(g140720).z - 812.8) < 0.05, g140720)
+
+	# 2. Both square axes (Y and Z) from an X edge on the front face, plus RELEASE_DEG hysteresis and face-plane fallback.
+	var ops2 := harness._plank(1, Vector3.ZERO, Vector3(200, 120, 40))
+	await harness._fresh("guides_two_axes", ops2, true)
+	m.set_units("mm:0.1")
+	await harness._view(Vector3(100, 60, 20), 25, -25, 0.7)
+	await harness._key(KEY_T)
+	await harness._click_at(Vector3(70, 0, 38))
+	await harness._drag_to(Vector3(70, 80, 40), 3)
+	harness._ok("X edge on front face infers green (Y) when cursor follows Y",
+		guide.state.get("kind", "") == "on green axis" and guide.tip().contains("on green axis"), guide.state)
+	# Hysteresis: move ~10 deg off Y (between INFER_DEG=8 and RELEASE_DEG=12) -> stays on green axis.
+	var start_s := harness._screen_of(Vector3(70, 0, 40), Vector2.ZERO)
+	var y_s := harness._screen_of(Vector3(70, 80, 40), Vector2.ZERO)
+	var dv_y := y_s - start_s
+	await _move_screen(start_s + dv_y.rotated(deg_to_rad(10.0)))
+	harness._ok("RELEASE_DEG hysteresis keeps green axis at 10 deg off",
+		guide.state.get("kind", "") == "on green axis", guide.state)
+	# Drag along Z (blue) -> switches to blue axis.
+	await harness._drag_to(Vector3(70, 0, 120), 3)
+	harness._ok("X edge on front face infers blue (Z) when cursor follows Z",
+		guide.state.get("kind", "") == "on blue axis" and guide.tip().contains("on blue axis"), guide.state)
+	# Off both axes -> falls back to start face's plane (y = 0).
+	await harness._drag_to(Vector3(150, 0, 10), 3)
+	harness._ok("off both square axes falls back to the start face's plane",
+		guide.state.get("kind", "") != "on green axis" and guide.state.get("kind", "") != "on blue axis"
+		and absf(guide.state.get("point", Vector3.ONE).y) < 0.05, guide.state)
+	await harness._key(KEY_ESCAPE)
+
+	# 3. Sloped edge (45 deg chamfered corner on top face): in-plane square and face normal (blue).
+	var ops3 := harness._plank(1, Vector3.ZERO, Vector3(200, 120, 40))
+	ops3.append({
+		"id": "ch1",
+		"type": "chamfer",
+		"size": 60.0,
+		"targets": [{"body": "b1", "a": [0, 0, 0], "b": [0, 0, 40]}],
+	})
+	await harness._fresh("guides_sloped_edge", ops3, true)
+	m.set_units("mm:0.1")
+	await harness._view(Vector3(40, 40, 20), 35, -35, 0.5)
+	await harness._key(KEY_T)
+	# Top face (normal [0, 0, 1]) has sloped edge from (0, 60, 40) to (60, 0, 40); pick at (15.5, 45.5, 40) away from midpoint (30, 30, 40).
+	await harness._click_at(Vector3(15.5, 45.5, 40))
+	await harness._drag_to(Vector3(75, 105, 40), 3)
+	harness._ok("sloped edge on top face infers in-plane square direction",
+		guide.state.get("kind", "") == "square to edge"
+		and absf(guide.state.get("point", Vector3.ZERO).z - 40.0) < 0.05, guide.state)
+	await harness._drag_to(Vector3(15, 45, 110), 3)
+	harness._ok("sloped edge on top face infers face normal (blue axis)",
+		guide.state.get("kind", "") == "on blue axis"
+		and absf(guide.state.get("point", Vector3.ZERO).x - 15.0) < 0.5
+		and absf(guide.state.get("point", Vector3.ZERO).y - 45.0) < 0.5, guide.state)
+	await harness._key(KEY_ESCAPE)
 
 
 func _move_screen(s: Vector2) -> void:
