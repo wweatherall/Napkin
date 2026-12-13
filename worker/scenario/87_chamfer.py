@@ -7,6 +7,7 @@ and angle's second distance is distance x tan(angle); the four top edges (FreeCA
 some of them) all end up with the first distance on the top; 30 mm on an 18 mm board is refused, saying why, and
 leaves nothing behind."""
 import math
+from naming import step_of
 from scenario.context import ok, only
 
 requires = ()
@@ -94,10 +95,33 @@ def run(ctx):
     def refused(st, a, b):
         e = st[-1]
         return [("refused", e["status"] == "failed", e),
-                ("saying why", "chamfer" in e.get("message", "") and "18 mm across" in e.get("message", ""), e.get("message")),
+                ("saying why", "chamfer" in e.get("message", "") and "17.99 mm" in e.get("message", ""), e.get("message")),
                 ("nothing left behind", not _chamfers(ctx.S.model), _chamfers(ctx.S.model))]
-    ctx.step("chamfer: 30 mm on an 18 mm board is refused, saying why", FIX + PLANK + [
-        chamfer("chm_c", [edge(a, b) for a, b in TOP], 30)], refused)
+    top_edges = [edge(a, b) for a, b in TOP]
+    ctx.step("chamfer: 30 mm on an 18 mm board is refused with the largest verified cut", FIX + PLANK + [
+        chamfer("chm_c", top_edges, 30)], refused)
+    ctx.step("chamfer: the suggested 17.99 mm cut fits", FIX + PLANK + [chamfer("chm_c", top_edges, 17.99)],
+             lambda st, a, b: [ok(st, 3), ("native chamfer created", len(_chamfers(ctx.S.model)) == 1, lost(b))])
+
+    def point(st, a, b):
+        m = ctx.S.model
+        board = m.body("chm")
+        tip = m.definition(board).Tip
+        pocket = tip.TypeId == "PartDesign::Pocket"
+        ridge = ((X, Y, 0), (X + 600, Y, 0))
+        return [ok(st, 3), only(a, b, {"chm"}),
+                ("the triangle takes the full 18 mm", abs(lost(b) - 0.5 * 18**2 * 600) < 0.5, lost(b)),
+                ("the former corner is gone", not any(has_vertex(m, pt) for pt in FRONT), FRONT),
+                ("the bevel reaches the bottom ridge", all(has_vertex(m, pt) for pt in ridge), ridge),
+                ("named as a chamfer in Properties", step_of(tip, 1)["label"] == "Chamfer to a point", tip.Label),
+                ("one native editable triangular Pocket", pocket and tip.Profile[0].TypeId == "Sketcher::SketchObject"
+                 and tip.Profile[0].GeometryCount == 3 and abs(tip.Length.Value - 600) < 0.01, tip.TypeId)]
+
+    point_op = {"id": "chm_c", "type": "chamfer", "kind": "point", "targets": [edge(f0, f1)]}
+    ctx.step("chamfer: cut the top edge across the full front face to a point", FIX + PLANK + [point_op], point)
+    ctx.step("chamfer: a typed chamfer without a distance is refused",
+             FIX + PLANK + [{**point_op, "kind": "equal"}], lambda st, a, b: [
+                 ("refused", st[-1]["status"] == "failed" and "needs a distance" in st[-1].get("message", ""), st[-1])])
     ctx.step("chamfer: an angle of 90 degrees is refused", FIX + PLANK + [
         chamfer("chm_c", [edge(f0, f1)], 5, angle=90)], lambda st, a, b: [
         ("refused", st[-1]["status"] == "failed" and "between 0 and 90" in st[-1].get("message", ""), st[-1])])

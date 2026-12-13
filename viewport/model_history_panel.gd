@@ -352,7 +352,8 @@ func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
 		"circle", "polygon", "fillet":
 			if op.has("radius"): value = _length(op.radius)
 		"chamfer":
-			if op.has("size"): value = _length(op.size)
+			if op.get("kind") == "point": verb = "Chamfer to a point"
+			elif op.has("size"): value = _length(op.size)
 		"hole":
 			if op.has("diameter"): value = "⌀ " + _length(op.diameter)
 		"new_board", "push_pull", "resize_stock":

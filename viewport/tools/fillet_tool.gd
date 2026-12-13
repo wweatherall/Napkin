@@ -61,7 +61,7 @@ func hint() -> String:
 		return "%s (%s): click edges or faces to list them (double-click: the whole board), type a size (8) or width,depth (12,8) and Return. Rides the %s face; Tab for the %s. Pick the profile at the top right. Esc clears the list" % [
 			_title(), profile_names[profile].capitalize(), "other" if flip else "upper", "upper" if flip else "other"]
 	if chamfer:
-		return "Chamfer: click edges or faces to list them (double-click: the whole board), type a distance (6), two (6,10) or a distance and angle (6,30°) and Return. First distance on the %s face; Tab for the %s. Esc clears the list" % [
+		return "Chamfer: click edges or faces to list them (double-click: the whole board), type a distance (6), two (6,10) or a distance and angle (6,30°) and Return. For one edge, To a point uses the full face width. First distance on the %s face; Tab for the %s. Esc clears the list" % [
 			"lower" if flip else "upper", "upper" if flip else "lower"]
 	return "Fillet: click edges or faces to list them (double-click: the whole board), type a radius and Return. Esc clears the list"
 
@@ -255,8 +255,13 @@ func hover_row(i: int) -> void:
 
 
 func _show_strip() -> void:
-	"""The profile strip (top right) while a profile variant is the active tool; hidden otherwise."""
-	if not profiling() or not ctx.ui.tool_active("fillet"):
+	"""The active variant's strip at the top right."""
+	var active := ctx.ui.tool_active("fillet")
+	if active:
+		var options := [[{"key": "chamfer", "options": [
+			{"id": "point", "text": "To a point", "tip": "Chamfer one edge across the full width of its narrower face"}]}]]
+		ctx.ui.option_strip("Chamfer", options if chamfer else [], _to_point)
+	if not profiling() or not active:
 		ctx.ui.profile_strip([], "", Callable(), Callable(), false, Callable())
 		return
 	var items := []
@@ -487,12 +492,19 @@ func typed(txt: String) -> void:
 	var notes := []
 	for key in left_out:
 		var n: int = left_out[key]
-		notes.append("%s won't fit %d edge%s of %s: the face beside %s only %s across" % [ctx.ui.format_length(r), n,
-			"" if n == 1 else "s", ctx.model.board_name(key[0]), "it is" if n == 1 else "them is", ctx.ui.format_length(key[1])])
-	if fits.is_empty():
+		var target := "%s won't fit %d edge%s of %s" % [ctx.ui.format_length(r), n,
+			"" if n == 1 else "s", ctx.model.board_name(key[0])]
+		var room := ctx.ui.format_length(key[1])
+		if chamfer:
+			notes.append("%s. The setback here must be under %s" % [target, room])
+		else:
+			notes.append("%s: the face beside %s only %s across" % [target, "it is" if n == 1 else "them is", room])
+	if edges.is_empty() or (fits.is_empty() and not chamfer):
 		ctx.ui.show_rejection("%s: nothing %s. %s" % [name, "chamfered" if chamfer else "rounded", "; ".join(notes)])
 		return
-	var targets := fits.map(func(e): return {"body": e.body, "a": Geo.arr3(e.a), "b": Geo.arr3(e.b)})
+	# FreeCAD can verify the largest setback when none pass the draft's estimate.
+	var verify_only := fits.is_empty()
+	var targets := (edges if verify_only else fits).map(func(e): return {"body": e.body, "a": Geo.arr3(e.a), "b": Geo.arr3(e.b)})
 	var action: Dictionary
 	if chamfer:
 		action = {"type": "chamfer", "targets": targets, "size": r}
@@ -501,11 +513,53 @@ func typed(txt: String) -> void:
 		if flip: action["flip"] = true
 	else:
 		action = {"type": "fillet", "targets": targets, "radius": r}
-	if ctx.document.append(action, _edge_prediction(fits, spec)).is_empty(): return
+	if ctx.document.append(action, {} if verify_only else _edge_prediction(fits, spec)).is_empty(): return
 	reset()
-	if not notes.is_empty():
+	if not verify_only and not notes.is_empty():
 		ctx.ui.show_status("%s: left out what won't fit. %s" % [name, "; ".join(notes)])
 	ctx.document.sync()
+
+
+func _to_point(_key: String, _id: String) -> void:
+	_show_strip() # This is a one-shot action, so release the option button.
+	if rows.size() != 1 or rows[0].kind != "edge" or rows[0].edges.size() != 1:
+		ctx.ui.show_rejection("Pick one straight edge to chamfer to a point")
+		return
+	var edge: Dictionary = rows[0].edges[0]
+	var info := _edge_info(edge)
+	if edge.has("existing") or info.is_empty() or not _convex(info):
+		ctx.ui.show_rejection("A chamfer to a point needs a straight outside edge between two flat faces")
+		return
+	var width := minf(info.faces[0].width, info.faces[1].width)
+	var target := {"body": edge.body, "a": Geo.arr3(edge.a), "b": Geo.arr3(edge.b)}
+	var prediction := _point_prediction(edge, info, width)
+	if ctx.document.append({"type": "chamfer", "kind": "point", "targets": [target]}, prediction).is_empty():
+		return
+	reset()
+	ctx.document.sync()
+
+
+func _point_prediction(edge: Dictionary, info: Dictionary, width: float) -> Dictionary:
+	var a: Vector3 = edge.a
+	var along: Vector3 = info.along
+	var f0: Dictionary = info.faces[0]
+	var f1: Dictionary = info.faces[1]
+	var p: Vector3 = a + f0.into * width
+	var q: Vector3 = a + f1.into * width
+	var normal := along.cross(q - p).normalized()
+	if normal.dot(a - p) > 0.0: normal = -normal
+	var eps := 1e-4
+	var tris := _clip_out(ctx.model.triangles(edge.body), [
+		[normal, normal.dot(p)],
+		[f0.normal, Vector3(f0.normal).dot(a) + eps],
+		[f1.normal, Vector3(f1.normal).dot(a) + eps],
+		[-along, -along.dot(a) + eps],
+		[along, along.dot(a) + info.length + eps],
+	])
+	tris.append_array(_bevel({"a": a, "info": info, "s": width, "s1": width}, [{ "kind": "flat" }, { "kind": "flat" }]))
+	var wave := {"origin": (a + Vector3(edge.b)) * 0.5, "tris": tris,
+		"is_new": false, "bodies": [edge.body], "attach": "drafts"}
+	return {"pieces": [{"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": edge.body, "replace": true}], "wave": wave}
 
 
 func _unique_edges() -> Array:

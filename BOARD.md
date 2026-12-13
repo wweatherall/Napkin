@@ -89,8 +89,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H522 | medium | **Done**: for review (codex) | Chamfer: an edge to a sharp point, and a plain reason when a chamfer is too big | [H522](docs/handoff/H522-chamfer-edges.md) |  |
-| H523 | medium | **Ready** | Mirror: the mirror plane snaps to the middle of an object | [H523](docs/handoff/H523-mirror-plane-middle.md) |  |
+| H523 | medium | In progress (claude since 19:48) | Mirror: the mirror plane snaps to the middle of an object | [H523](docs/handoff/H523-mirror-plane-middle.md) |  |
 | H524 | medium | **Ready** | Two bugs from William's first printed project: a board won't cut a mirror; a board won't place | [H524](docs/handoff/H524-mirror-cut-and-place.md) |  |
 | H525 | medium | **Ready** | Guide lines feel like physical objects; a grid pick makes a guide line | [H525](docs/handoff/H525-guides-physical.md) |  |
 | H526 | medium | **Ready** | A faint grid on the surface under the cursor, showing the snap points there | [H526](docs/handoff/H526-surface-grid.md) |  |

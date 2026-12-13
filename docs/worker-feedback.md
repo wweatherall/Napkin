@@ -1176,6 +1176,10 @@
 ### 2026-12-12 19:16 — H519 (codex, 01a26c18-fd24-7720-93a1-be3a4f7e08b6, first submit)
 - **How was working on this job in our code base?** The two feedback bundles carried the same operations. The screenshot identified the whole mirror pair as the selected object, which made it possible to reproduce the failure through the actual panel.
 - **Any improvements you can think of?** For future Properties feedback, capturing the selection's member IDs and whether the group was entered alongside ops.json would let a regression test replay the exact selection directly.
+
+### 2026-12-12 19:38 — H522 (codex, 01a26cf9-42b5-71f1-b339-64be972f7e59, first submit)
+- **How was working on this job in our code base?** The brief gave me both feedback bundles and named an editable native fallback, which kept the replay and the implementation focused.
+- **Any improvements you can think of?** Include the selected edge coordinates and the full journal in geometry feedback. Here the failed op had been rolled back, so I recovered it from the old 5.38 mm estimate and reconstructed the first 17 steps from the drawing.
 ### 2026-12-12 16:00 — H520 (claude, claude-walnut-1212-155425, first submit)
 - **How was working on this job in our code base?** The brief was clear; Touches missed worker/serve.py, where the file name is built.
 - **Any improvements you can think of?** Touches pins could list the handler file for each export command.
