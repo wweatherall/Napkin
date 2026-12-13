@@ -75,7 +75,7 @@ def model_digest(archive, root):
 
 # ----- the history tree (H431) -----
 def empty_tree():
-    return {"path": [], "branches": [], "preferred": {}, "order": {}, "labels": {}, "archived": []}
+    return {"path": [], "branches": [], "preferred": {}, "order": {}, "labels": {}, "from": {}, "archived": []}
 
 
 def _labels(value):
@@ -120,6 +120,9 @@ def clean_tree(raw, path_len):
         t["path"] = list(path)
     known = {ROOT, *t["path"]}
     t["branches"] = _clean_nodes(raw.get("branches"), known)
+    sources = raw.get("from")
+    if isinstance(sources, dict):
+        t["from"] = {k: v for k, v in sources.items() if k in known and isinstance(v, str) and v in known}
     pref = raw.get("preferred")
     if isinstance(pref, dict):
         t["preferred"] = {p: c for p, c in pref.items() if isinstance(c, str) and p in known and c in known}
@@ -187,7 +190,10 @@ def _dump(nodes, path, preferred, labels, archived):
             order[key] = list(kids)
         if key != ROOT and key not in on_path:
             branches.append({"id": key, "parent": nodes[key]["parent"], "op": nodes[key]["op"]})
-    return {"path": list(path), "branches": branches,
+    sources = {k: n["op"]["history_apply"]["from"] for k, n in nodes.items()
+               if k and isinstance(n["op"].get("history_apply"), dict)
+               and isinstance(n["op"]["history_apply"].get("from"), str) and n["op"]["history_apply"]["from"] in nodes}
+    return {"path": list(path), "branches": branches, "from": sources,
             "preferred": {p: c for p, c in preferred.items() if p in nodes and c in nodes[p]["children"]},
             "order": order, "labels": {k: v for k, v in labels.items() if k in nodes}, "archived": archived}
 
@@ -318,7 +324,7 @@ def normalized(tree, ops):
     keys, nodes = _nodes(tree, ops)
     tip = keys[-1] if keys else ROOT
     on_path = {ROOT, *keys}
-    return {"path": keys,
+    return {"path": keys, "from": tree.get("from", {}),
             "nodes": {k: [n["parent"], _canon(n["op"])] for k, n in nodes.items() if k != ROOT},
             "order": {k: n["children"] for k, n in nodes.items() if len(n["children"]) > 1},
             "preferred": {p: c for p, c in tree.get("preferred", {}).items()

@@ -9,6 +9,7 @@ const ROW := 14.0
 const TOP := 5.0
 const SIZE_CONTROL := 20.0
 
+signal apply_requested(id: String, body: String, at: Vector2)
 signal size_requested
 
 var current_tick := ""
@@ -19,6 +20,11 @@ var _document: Document
 var _restore: Callable
 var _action_label: Callable
 var _path: Array = []
+var _slots := []
+var _slot_of := {}
+var _copies := {}
+var _streams := {}
+
 var _scroll := 0.0
 var _pointer := Vector2(-1, -1)
 var _clicked_node: Variant = null
@@ -70,6 +76,7 @@ func refresh() -> void:
 	var path := tree.rail_path()
 	var follow := path != _path or current_tick != tree.current
 	_path = path
+	_build_slots()
 	current_tick = tree.current
 	pending_tick = _document.history_pending
 	visible = collapsed
@@ -83,8 +90,37 @@ func refresh() -> void:
 	queue_redraw()
 
 
-func _row_y(index: int) -> float:
+func _build_slots() -> void:
+	var tree := _document.model_history_tree
+	_slots.clear()
+	_slot_of.clear()
+	_copies = tree.applied_sources()
+	_streams = tree.merge_streams(_copies)
+	for i in _path.size():
+		var id: String = _path[i]
+		_slot_of[id] = _slots.size()
+		_slots.append({"main": id})
+		var others: Array = tree.nodes[id].children.filter(tree.selectable)
+		if i + 1 < _path.size(): others.erase(_path[i + 1])
+		others.reverse()
+		var first := true
+		while not others.is_empty():
+			var side: String = others.pop_back()
+			if not first: _slots.append({})
+			_slots.back()["side"] = side
+			_slot_of[side] = _slots.size() - 1
+			first = false
+			var children: Array = tree.nodes[side].children.filter(tree.selectable)
+			children.reverse()
+			others.append_array(children)
+
+
+func _slot_y(index: int) -> float:
 	return TOP + ROW * (index + 0.5) - _scroll
+
+
+func _row_y(index: int) -> float:
+	return _slot_y(_slot_of[_path[index]])
 
 
 func _track_height() -> float:
@@ -92,7 +128,7 @@ func _track_height() -> float:
 
 
 func _limit_scroll() -> void:
-	_scroll = clampf(_scroll, 0, maxf(0, TOP * 2 + ROW * _path.size() - _track_height()))
+	_scroll = clampf(_scroll, 0, maxf(0, TOP * 2 + ROW * _slots.size() - _track_height()))
 
 
 func place(right: bool, ticks: bool) -> void:
@@ -118,25 +154,40 @@ func _fork(index: int) -> String:
 
 
 func _draw() -> void:
-	var tip_index := _path.find(current_tick)
+	var tip_slot := int(_slot_of.get(current_tick, 0))
 	var first := maxi(0, floori((_scroll - TOP) / ROW))
-	var last := mini(_path.size(), ceili((_track_height() + _scroll - TOP) / ROW))
+	var last := mini(_slots.size(), ceili((_track_height() + _scroll - TOP) / ROW))
+	var hover = _hit()
+	var grey := Color(_ink, 0.48)
+	for link in _streams.values():
+		if not _slot_of.has(link[0]) or not _slot_of.has(link[1]): continue
+		var start := _slot_y(_slot_of[link[0]])
+		var end := _slot_y(_slot_of[link[1]])
+		if end < 0 or start > _track_height(): continue
+		draw_line(Vector2(10, clampf(start, 0, _track_height())), Vector2(10, clampf(end - 4, 0, _track_height())), grey, 1)
+		if end >= 4 and end <= _track_height(): draw_line(Vector2(10, end - 4), Vector2(5, end), grey, 1.5, true)
 	for i in range(first, last):
-		var y := _row_y(i)
+		var slot: Dictionary = _slots[i]
+		var y := _slot_y(i)
 		if y < 2 or y > _track_height() - 2: continue
-		var color := Color(_ink, 0.28 if i > tip_index else 0.55)
-		var selected: bool = _path[i] == current_tick and (pending_tick or current_tick == _document.history_confirmed)
+		if slot.has("side"):
+			if slot.has("main"): draw_line(Vector2(5, y), Vector2(11, y + 3), grey, 1.25, true)
+			else: draw_line(Vector2(11, y - ROW + 3), Vector2(11, y), grey, 1, true)
+			draw_line(Vector2(9, y), Vector2(13, y), grey, 1.5, true)
+			if _copies.has(slot.side):
+				draw_circle(Vector2(11, y), 3 if hover in [slot.side, _copies[slot.side]] else 1.8, _ink, false, 1, true)
+		if not slot.has("main"): continue
+		var color := Color(_ink, 0.28 if i > tip_slot else 0.55)
+		var selected: bool = slot.main == current_tick and (pending_tick or current_tick == _document.history_confirmed)
 		if selected:
 			color = Color(_amber if pending_tick else Palette.SHOWN_STEP, 0.9)
-			draw_rect(Rect2(1, y - 2, 10, 4), color)
+			draw_rect(Rect2(1, y - 2, 8, 4), color)
 		elif i == 0:
 			draw_circle(Vector2(5, y), 1.5, color, true, -1, true)
 		else:
 			draw_line(Vector2(2, y), Vector2(8, y), color, 1.5, true)
-		var fork := _fork(i)
-		if fork != "":
-			var external: bool = _document.model_history_tree.nodes[fork].op.get("type") == "freecad_save"
-			draw_line(Vector2(8, y), Vector2(11.5, y + 3), Color(_ink, 0.35 if external else 0.65), 1.25, true)
+		if hover != null and _copies.get(hover) == slot.main:
+			draw_circle(Vector2(5, y), 4, _ink, false, 1, true)
 	var toward := -1.0 if dock_right else 1.0
 	var arrow := Vector2(6, _track_height() + SIZE_CONTROL / 2)
 	draw_polyline(PackedVector2Array([arrow + Vector2(-2 * toward, -4), arrow + Vector2(2 * toward, 0),
@@ -145,9 +196,9 @@ func _draw() -> void:
 
 func _hit() -> Variant:
 	var i := floori((_pointer.y + _scroll - TOP) / ROW)
-	if _pointer.y < 0 or _pointer.y >= _track_height() or i < 0 or i >= _path.size(): return null
-	var fork := _fork(i) if _pointer.x >= 9.0 else ""
-	return _path[i] if fork.is_empty() else fork
+	if _pointer.y < 0 or _pointer.y >= _track_height() or i < 0 or i >= _slots.size(): return null
+	var slot: Dictionary = _slots[i]
+	return slot.side if slot.has("side") and (_pointer.x >= 9 or not slot.has("main")) else slot.main
 
 
 func _resize_rows() -> void:
@@ -179,6 +230,7 @@ func _leave() -> void:
 	_pointer = Vector2(-1, -1)
 	_clicked_node = null
 	_set_width(WIDTH)
+	queue_redraw()
 	if _tip != null: _tip.hide()
 
 
@@ -188,9 +240,15 @@ func _gui_input(event: InputEvent) -> void:
 		_pointer = event.position
 		_set_width(HOVER_WIDTH)
 		_update_tip()
+		queue_redraw()
 	elif event is InputEventMouseButton:
 		_pointer = event.position
 		if event.pressed:
+			if event.button_index == MOUSE_BUTTON_RIGHT or (event.button_index == MOUSE_BUTTON_LEFT and event.ctrl_pressed):
+				var node = _hit()
+				if node != null: apply_requested.emit(node, "", get_global_transform() * event.position)
+				accept_event()
+				return
 			match event.button_index:
 				MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
 					var direction := -1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1

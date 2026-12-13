@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H531 | large | **Done**: for review (gemini) | Apply a branch: right-click a greyed-out step to replay its branch on the current model | [H531](docs/handoff/H531-apply-a-branch.md) |  |
 | H533 | small | **Done**: for review (gemini) | Mirror: the middle-plane snap for groups and selections, and the dashed plane | [H533](docs/handoff/H533-mirror-middle-groups.md) |  |
 | H536 | medium | **Done**: for review (gemini) | Feedback bundles carry the whole story, and replay in one command | [H536](docs/handoff/H536-feedback-bundle-replay.md) |  |
 | H537 | small | **Done**: for review (gemini) | Six small tooling fixes the coders asked for (H535's digest) | [H537](docs/handoff/H537-worker-tooling-fixes.md) |  |

@@ -56,6 +56,16 @@ func run() -> void:
 	harness._ok("branch disclosure shows both steps without restoring",
 		panel._indices.has(b.id) and panel._indices.has(c.id) and m.doc.model_history_tree.current == d.id and harness._bbox("b1") == d_bounds)
 	if panel._indices.has(c.id):
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_RIGHT
+		click.pressed = true
+		click.position = _row_point(panel.rows[panel._indices[c.id]]) - panel._canvas.global_position
+		panel._canvas_input(click)
+		harness._ok("the expanded branch row offers its two steps", panel.apply_menu.visible and panel.apply_menu.get_item_text(1) == "Apply 2 steps to current model")
+		panel.apply_menu.hide()
+		panel.open_apply_menu(d.id)
+		harness._ok("current-path menu explains why Apply is disabled", panel.apply_menu.is_item_disabled(1) and panel.apply_menu.get_item_text(1).contains("current path"))
+		panel.apply_menu.hide()
 		m.doc.test_delay_ms = 250
 		await _click(_row_point(panel.rows[panel._indices[c.id]]))
 		harness._ok("clicking a different path requests amber while the worker is catching up",

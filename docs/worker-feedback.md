@@ -1214,6 +1214,10 @@
 ### 2026-12-13 00:07 — H528 (gemini, 38a33b0e-d37a-4e72-a615-6dcccaf2eee6, first submit)
 - **How was working on this job in our code base?** The 140720 bundle (with screenshot.png and state.json) made the root cause immediately clear and easy to reproduce in a quick test.
 - **Any improvements you can think of?** None needed; tools/quicktest.sh --section guides made iterating on the new test cases fast.
+
+### 2026-12-13 05:55 — H530 (codex, 01a26e03-d26c-7ba0-af23-478c80af2a86, first submit)
+- **How was working on this job in our code base?** Opening the bookcase in the real GUI revealed that FreeCAD normalizes some model properties on open. The native probe and rail test made it possible to check a hand-edited page and both restored versions.
+- **Any improvements you can think of?** Use a clock that measures awake time for the job watchdog on macOS. Two full-suite attempts hit the ten-minute wall limit around a large clock jump, though the same suite finished in a little over three minutes uninterrupted.
 ### 2026-12-13 00:07 — H532 (claude, b0b781ef-0d54-4e44-9007-6552f3d88cdb, first submit)
 - **How was working on this job in our code base?** Brief was clear; Touches covered it. Wanted to say where the wait shows (tick, not BOARD.md).
 - **Any improvements you can think of?** job.py run killed a test_integrate run at 10 min that takes 86 s directly: worth a look.
@@ -1235,3 +1239,6 @@
 ### 2026-12-13 14:16 — H530 (gemini, 27df226e-c7a2-4f8b-925b-2de7acf3d3ff, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The return note pinpointed the exact failure (reopened_snapshot -> saving.save() tripping Session._write's FreeCAD-save guard) and the exact reproducer command (cd worker && freecadcmd test_scenario.py -- --deep --lane 1/3), which made diagnosis and verification straightforward.
 - **Any improvements you can think of?** Nothing blocked this handoff; having a Session helper or copy-for-new-path pattern that clears file_sig/file_sha automatically would prevent shallow-copy callers from inheriting stale disk signatures.
+### 2026-12-13 14:20 — H531 (gemini, 8d7131de-736f-4b99-8991-855f3b73a340, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Resumed Codex's H531 branch (93d755db), verified all requirements against the brief, ran the full quick-test suite (1347 QUICK + all 47 feature suites passed), inspected the probe screenshots and refused-step output, and recorded the handoff response in docs/handoff/H531-apply-a-branch.md.
+- **Any improvements you can think of?** No tooling issues encountered. Note that H531's branch was built on H530 prior to H530's e02d1776 fix and H530 has not yet landed on main.

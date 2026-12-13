@@ -25,6 +25,9 @@ extends PanelContainer
 signal affected_changed(bodies: Array)
 var affected_boards: Array = []
 
+signal branch_requested(id: String, body: String, at: Vector2)
+var branch_label: Callable
+var _branch_steps := HFlowContainer.new()
 signal refresh_requested
 signal edit_requested(change: Dictionary)
 signal select_requested(action: String, body: String)
@@ -264,6 +267,7 @@ func display(snapshot: Dictionary) -> void:
 	piece_title.text = str(sum.get("label", data.objects[0].label if not data.get("objects", []).is_empty() else ""))
 	piece_history.text = " → ".join(PackedStringArray(sum.get("history", [])))
 	_held_body = ""
+	_fill_branch_steps(snapshot.get("branch_steps", []))
 	_fill_history()
 	history_scroll.visible = not piece_history.text.is_empty() and not history_box.visible
 	history_scroll.scroll_horizontal = 0
@@ -310,6 +314,7 @@ func _make_history() -> void:
 	history_steps.draw.connect(_draw_step_line)    # the container draws before its buttons: the line runs behind them
 	history_steps.sort_children.connect(history_steps.queue_redraw)   # a resize rewraps the buttons: the line follows
 	steps_margin.add_child(history_steps)
+	history_box.add_child(_branch_steps)
 	history_notice = Label.new()
 	history_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	history_notice.add_theme_font_size_override("font_size", 11)
@@ -333,13 +338,39 @@ func history_feature(body: String, step: int) -> String:
 	return str(steps[step - 1].feature) if step >= 1 and step <= steps.size() else ""
 
 
+func _fill_branch_steps(ids: Array) -> void:
+	for child in _branch_steps.get_children():
+		_branch_steps.remove_child(child)
+		child.queue_free()
+	_branch_steps.visible = not ids.is_empty()
+	for id in ids:
+		var button := Button.new()
+		button.text = "⑂ " + (str(branch_label.call(id)) if branch_label.is_valid() else str(id))
+		button.tooltip_text = "On a branch · Right-click to apply"
+		button.set_meta("branch_step", id)
+		button.add_theme_font_size_override("font_size", 11)
+		button.add_theme_color_override("font_color", LATER)
+		button.gui_input.connect(_branch_input.bind(id, button))
+		_branch_steps.add_child(button)
+
+
+func _branch_input(event: InputEvent, id: String, button: Button) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_RIGHT or (event.button_index == MOUSE_BUTTON_LEFT and event.ctrl_pressed):
+			get_viewport().set_input_as_handled()
+			branch_requested.emit(id, data.body, button.get_global_transform() * event.position)
+
+
 func _fill_history() -> void:
 	"""Draw the Board history block for `shown_step`, from the worker's step list (or hide it: not a board, or no steps)."""
 	var steps := _steps()
-	history_box.visible = not steps.is_empty()
+	history_box.visible = not steps.is_empty() or _branch_steps.visible
+	history_steps.get_parent().visible = not steps.is_empty()
 	_history_hover = null
 	history_step_hovered.emit([])
 	if steps.is_empty():
+		history_title.text = history_name()
+		history_notice.hide()
 		history_steps_changed.emit("", [])
 		return
 	var step_keys := _step_keys()
@@ -396,8 +427,7 @@ func _fill_history() -> void:
 		b.set_meta("wave", step_wave.state if wave_here else "")
 		var step := i + 1
 		b.pressed.connect(func(): scrub_to(step))
-		if later and not st.get("ops", []).is_empty():
-			b.gui_input.connect(_step_button_input.bind(step))
+		b.gui_input.connect(_step_button_input.bind(step))
 		history_steps.add_child(b)
 		if wave_here: _attach_wave(b)
 
@@ -525,9 +555,13 @@ func _step_button_input(event: InputEvent, step: int) -> void:
 	if step_menu == null:
 		step_menu = PopupMenu.new()
 		step_menu.name = "StepMenu"
-		step_menu.add_item("Apply just this step", 0)
 		step_menu.id_pressed.connect(func(_id): apply_step(int(step_menu.get_meta("step"))))
 		add_child(step_menu)
+	step_menu.clear()
+	if step > shown_step and not _steps()[step - 1].get("ops", []).is_empty():
+		step_menu.add_item("Apply just this step", 0)
+	step_menu.add_item("Apply to current model · Already on the current path", 1)
+	step_menu.set_item_disabled(step_menu.item_count - 1, true)
 	step_menu.set_meta("step", step)
 	step_menu.reset_size()
 	step_menu.popup(Rect2i(Vector2i(get_global_mouse_position()), Vector2i.ZERO))

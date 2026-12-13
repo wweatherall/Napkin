@@ -82,6 +82,82 @@ func run() -> void:
 		[m.ui_sync.text, rail.current_tick, rail.pending_tick, a.id, harness._bbox("b1")])
 
 	await plans_branch()
+	await apply_branch()
+
+
+func apply_branch() -> void:
+	await harness._fresh("apply_branch", harness._plank(1, Vector3.ZERO, Vector3(160, 60, 18)), true)
+	await harness._view(Vector3(100, 40, 0), -30, -38, 0.5)
+	var document := m.doc
+	var rail: Rail = m.ui.model_history_rail
+	var panel = m.ui.model_history_panel
+	var first := _move(Vector3(30, 0, 0))
+	await harness._wait_confirm()
+	var second := _move(Vector3(0, 20, 0))
+	await harness._wait_confirm()
+	var third := document.add_op("fillet", {"targets": [{"body": "b1", "a": [30, 20, 18], "b": [190, 20, 18]}], "radius": 2})
+	await harness._wait_confirm()
+	for i in 3:
+		document.undo()
+		await harness._wait_confirm()
+	var cut := document.add_op("push_pull", {"target": {"face": {"body": "b1", "normal": [0, 0, 1], "point": [80, 30, 18]}}, "distance": -4})
+	await harness._wait_confirm()
+	var point := rail.global_position + Vector2(11, rail._slot_y(rail._slot_of[second.id]))
+	await _hover(point)
+	await _button(point, MOUSE_BUTTON_RIGHT)
+	harness._ok("right-click two down the grey branch offers both moves", panel.apply_menu.visible and panel.apply_menu.get_item_text(1) == "Apply 2 steps to current model")
+	if m.shots_dir != "": await harness._shot("branch-before")
+	panel.apply_menu.hide()
+	panel.apply_menu.id_pressed.emit(0)
+	var copies := document.model_history_tree.applied_sources()
+	harness._ok("both independent copies have drafts before the worker replies", copies.size() == 2 and copies.values().all(func(id): return m.pres.draft_layer.drafts.has(id)))
+	await harness._wait_confirm()
+	harness._ok("the cut and the two replayed moves survive in FreeCAD", harness._bbox("b1") == [30.0, 20.0, 0.0, 190.0, 80.0, 14.0] and document.ops[-3].id == cut.id, harness._bbox("b1"))
+	harness._ok("one stream returns from the second source and the third stays plain", document.model_history_tree.merge_streams(copies).values() == [[second.id, copies.get(second.id)]] and not copies.has(third.id))
+	panel.open_apply_menu(second.id)
+	harness._ok("the applied endpoint explains why replay is disabled", panel.apply_menu.is_item_disabled(1) and panel.apply_menu.get_item_text(1).contains("No remaining steps"))
+	panel.apply_menu.hide()
+	await harness.until(func(): return document.saved_rev >= document.pending_rev)
+	if m.shots_dir != "": await harness._shot("branch-rail-after")
+	var old_collapsed: bool = panel.pictures_collapsed
+	while panel.view_size != 2: panel.cycle_size()
+	panel._expanded[first.id] = true
+	panel.pictures_collapsed = true
+	panel.invalidate()
+	await harness._frames(4)
+	if m.shots_dir != "": await harness._shot("branch-after")
+	m.set_tool("select")
+	m.properties_panel.show()
+	m.sel.set_selection(["b1"])
+	await harness._wait_properties()
+	var buttons: Array = m.properties_panel._branch_steps.get_children()
+	var remaining: Array = buttons.filter(func(b): return b.get_meta("branch_step") == third.id)
+	harness._ok("Board history shows the unapplied fillet on the abandoned branch", remaining.size() == 1)
+	if remaining.size() == 1:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.ctrl_pressed = true
+		remaining[0].gui_input.emit(click)
+		harness._ok("Control-click in Board history offers just the remaining step", panel.apply_menu.visible and panel.apply_menu.get_item_text(1) == "Apply 1 step to current model")
+		panel.apply_menu.hide()
+		panel.apply_menu.id_pressed.emit(0)
+		await harness.until(func(): return document._last_branch_notice.contains("Skipped"))
+		print("BRANCH NOTE ", document._last_branch_notice)
+		harness._ok("FreeCAD names the refused fillet in the final count", document._last_branch_notice.begins_with("Applied 0 steps") and document._last_branch_notice.contains("Round Board 1"), document._last_branch_notice)
+		await harness.until(func(): return document.ops.back().id == copies.get(second.id))
+	await harness._wait_confirm()
+	await harness.until(func(): return document.saved_rev >= document.pending_rev)
+	var saved := document.model_path
+	panel.pictures_collapsed = old_collapsed
+	m.properties_panel.hide()
+	m.sel.set_selection([])
+	while panel.view_size != 0: panel.cycle_size()
+	await harness._fresh("apply_away", [], true)
+	m.files.switch_model(saved, false)
+	await harness._wait_model()
+	await harness._wait_confirm()
+	harness._ok("the saved file reopens with both sources, one stream and the unused fillet", document.model_history_tree.applied_sources() == copies and document.branch_steps(third.id) == [third.id] and harness._bbox("b1") == [30.0, 20.0, 0.0, 190.0, 80.0, 14.0])
 
 
 func plans_branch() -> void:

@@ -64,6 +64,9 @@ func reset(ops: Array, floor: int, saved: Dictionary = {}) -> void:
 	for parent in preferred:
 		if nodes.has(parent) and nodes[parent].children.has(preferred[parent]):
 			nodes[parent].preferred = preferred[parent]
+	for id in saved.get("from", {}):
+		if nodes.has(id) and nodes.has(saved["from"][id]):
+			nodes[id]["from"] = saved["from"][id]
 	current = path_end
 
 
@@ -77,6 +80,8 @@ func _attach(saved: Dictionary, fallback: String, prefix: String) -> String:
 		parent = prefix + saved.parent
 	if not nodes.has(parent): parent = fallback
 	nodes[id] = {"op": saved.op.duplicate(true), "parent": parent, "children": [], "preferred": ROOT}
+	if saved.op.get("history_apply") is Dictionary and saved.op.history_apply.get("from") is String:
+		nodes[id]["from"] = prefix + saved.op.history_apply["from"]
 	nodes[parent].children.append(id)
 	return id
 
@@ -87,6 +92,7 @@ func export() -> Dictionary:
 	var path := path_to(current)
 	var on_path := {}
 	for id in path: on_path[id] = true
+	var sources := {}
 	var branches := []
 	var preferred := {}
 	var order := {}
@@ -97,13 +103,14 @@ func export() -> Dictionary:
 		next += 1
 		var node: Dictionary = nodes[id]
 		if node.get("archived", false): continue
+		if node.has("from") and nodes.has(node["from"]): sources[id] = node["from"]
 		if id != ROOT and not on_path.has(id):
 			branches.append({"id": id, "parent": node.parent, "op": node.op})
 		var kids: Array = node.children.filter(func(k): return not nodes[k].get("archived", false))
 		if kids.size() > 1: order[id] = kids
 		if node.preferred != ROOT and kids.has(node.preferred): preferred[id] = node.preferred
 		scan.append_array(kids)
-	return {"path": path, "branches": branches, "preferred": preferred, "order": order}
+	return {"path": path, "branches": branches, "preferred": preferred, "order": order, "from": sources}
 
 
 func append(op: Dictionary, key := "") -> void:
@@ -113,6 +120,8 @@ func append(op: Dictionary, key := "") -> void:
 		id = "%s@%d" % [op.id, suffix]
 		suffix += 1
 	nodes[id] = {"op": op.duplicate(true), "parent": current, "children": [], "preferred": ROOT}
+	if op.get("history_apply") is Dictionary and op.history_apply.get("from") is String:
+		nodes[id]["from"] = op.history_apply["from"]
 	nodes[current].children.append(id)
 	current = id
 
@@ -165,6 +174,36 @@ func rail_path() -> Array:
 		path.append(child)
 		child = redo_child(child)
 	return path
+
+
+func applied_sources() -> Dictionary:
+	var copies := {}
+	for id in path_to(current):
+		var source: String = nodes[id].get("from", ROOT)
+		if source != ROOT and nodes.has(source): copies[source] = id
+	return copies
+
+
+func merge_streams(copies: Dictionary) -> Dictionary:
+	# Only the last surviving copy from each invocation closes its stream.
+	var ends := {}
+	for source in copies:
+		var copy: String = copies[source]
+		ends[nodes[copy].op.get("history_apply", {}).get("batch", copy)] = [source, copy]
+	return ends
+
+
+func branch_range(id: String) -> Array:
+	if not restorable(id): return []
+	var active := {ROOT: true}
+	for key in path_to(current): active[key] = true
+	var applied := applied_sources()
+	var steps := []
+	while not active.has(id):
+		if not applied.has(id): steps.append(id)
+		id = nodes[id].parent
+	steps.reverse()
+	return steps
 
 
 func restorable(id: String) -> bool:
@@ -256,14 +295,15 @@ func browse_rows(expanded: Dictionary) -> Array:
 			if on_path.has(child): continuation = child
 		if continuation == null and children.size() == 1 and selectable(children[0]):
 			continuation = children[0]
+		if continuation != null:
+			stack.append({"id": continuation, "depth": row.depth, "branch": false})
 		for i in range(children.size() - 1, -1, -1):
 			if children[i] != continuation:
 				stack.append({"id": children[i], "depth": row.depth + 1, "branch": true})
 		var refused: Array = refusals_by_parent.get(id, [])
 		for i in range(refused.size() - 1, -1, -1):
 			stack.append({"id": refused[i], "depth": row.depth + 1, "branch": false, "diagnostic": true})
-		if continuation != null:
-			stack.append({"id": continuation, "depth": row.depth, "branch": false})
+
 	return rows
 
 

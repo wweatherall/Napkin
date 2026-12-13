@@ -92,7 +92,14 @@ func on_reply(resp: Dictionary) -> void:
 	if resp.get("model") != _document.model_path: return
 	if _selection.selection.is_empty() or resp.properties.body != _selection.selection[0]: return
 	_snapshot_seq = _document.seq
-	_panel.display(resp.properties)
+	var body: String = resp.properties.body
+	var tree := _document.model_history_tree
+	var branches := []
+	for row in tree.browse_rows(tree.nodes):
+		if row.branch or row.get("diagnostic", false) or row.get("active", false): continue
+		if tree.selectable(row.id) and _document.branch_affects(row.id, body):
+			branches.append(row.id)
+	_panel.display(resp.properties.merged({"branch_steps": branches}) if not branches.is_empty() else resp.properties)
 
 
 func _edit(change: Dictionary) -> void:
