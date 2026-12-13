@@ -96,6 +96,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H530 | large | **Ready** | Export > Plans in FreeCAD: the plan page in the model's own file, opened in FreeCAD | [H530](docs/handoff/H530-plans-in-freecad.md) |  |
 | H531 | large | **Ready** | Apply a branch: right-click a greyed-out step to replay its branch on the current model | [H531](docs/handoff/H531-apply-a-branch.md) |  |
 | H532 | small | **Ready** | The hopper resumes a job its worker left at a usage limit, once the quota is back | [H532](docs/handoff/H532-resume-after-quota.md) |  |
+| H533 | small | **Ready** | Mirror: the middle-plane snap for groups and selections, and the dashed plane | [H533](docs/handoff/H533-mirror-middle-groups.md) |  |
 
 <!-- end of job table -->
 
