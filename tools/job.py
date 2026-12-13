@@ -1775,12 +1775,46 @@ def _bundle_references(root, bundle_names):
     return refs
 
 
+def _feedback_closed_commits(root, keys):
+    """For each feedback entry key, return merged commit shas on main/HEAD that name its job ID (not its own commits)."""
+    if not keys or not root:
+        return {}
+    ref = "main" if git(root, "rev-parse", "--verify", "main").returncode == 0 else "HEAD"
+    r = git(root, "log", ref, "-n", "200", "--format=%h%x09%s")
+    if r.returncode != 0:
+        return {}
+    commits = [line.split("\t", 1) for line in r.stdout.splitlines() if "\t" in line]
+    closed = {}
+    for key in keys:
+        m = re.search(r"\b(H\d+)\b", key)
+        if not m:
+            continue
+        hid = m.group(1)
+        pat = re.compile(rf"\b{re.escape(hid)}\b")
+        found = []
+        for sha, subj in commits:
+            if (subj.startswith("Merge ") or subj.startswith("Record job metrics:")
+                    or "worker feedback digest job" in subj
+                    or subj.startswith(f"{hid}:") or subj.startswith(f"{hid} ")):
+                continue
+            if pat.search(subj):
+                found.append(sha)
+        if found:
+            closed[key] = found
+    return closed
+
+
 def digest_brief(jid, keys, date, mismatch_groups=(), bundle_names=(), answers=None, root=None):
     """The handoff entry for a digest job over these feedback and mismatch entry keys (P93). `answers` maps a key to
     its entry's lines, written under the key so the worker needn't open the feedback file."""
     answers = answers or {}
     root = root or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    listed = "\n".join(FEEDBACK_KEY_PREFIX + k + _feedback_answers(k, answers) for k in keys)
+    closed = _feedback_closed_commits(root, keys)
+    listed = "\n".join(
+        FEEDBACK_KEY_PREFIX + k + (f" (closed in {', '.join(closed[k])})" if k in closed else "")
+        + _feedback_answers(k, answers)
+        for k in keys
+    )
     count = len(keys) + sum(len(rows) for _, rows in mismatch_groups)
     next_step = 6
     extra_requests = ""
@@ -1847,7 +1881,11 @@ Entries:
 
 
 def digest_keys(text):
-    return [l[len(FEEDBACK_KEY_PREFIX):].strip() for l in text.split("\n") if l.startswith(FEEDBACK_KEY_PREFIX)]
+    return [
+        l[len(FEEDBACK_KEY_PREFIX):].strip().partition(" (closed in ")[0]
+        for l in text.split("\n")
+        if l.startswith(FEEDBACK_KEY_PREFIX)
+    ]
 
 
 def digest_bundle_names(text):

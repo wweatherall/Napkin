@@ -3,7 +3,10 @@
 characters, and the read-back at merge still finds exactly the listed keys.
 Summary line: JOB DIGEST TESTS: N passed, M failed."""
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -44,6 +47,25 @@ check("a long answer is cut to about 300 characters", lines[i + 2].startswith(" 
 check("a resubmit's answers come too", "were the return notes clear" in brief and "None." in brief, brief)
 check("without answers, only the keys are listed (as before)",
       job.digest_brief("H999", keys, "2026-12-10").count("- **") == 0)
+
+repo = tempfile.mkdtemp(prefix="digest-closed-")
+try:
+    for cmd in (
+        ["git", "init", "-q", "-b", "main"],
+        ["git", "config", "user.email", "t@t"],
+        ["git", "config", "user.name", "t"],
+        ["git", "commit", "-q", "--allow-empty", "-m", "H900: own commit"],
+        ["git", "commit", "-q", "--allow-empty", "-m", "H902: fix H900's gripe"],
+    ):
+        subprocess.run(cmd, cwd=repo, check=True)
+    sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=repo, check=True,
+                         capture_output=True, text=True).stdout.strip()
+    closed_brief = job.digest_brief("H999", keys, "2026-12-10", answers=dict(entries), root=repo)
+    check("a merged commit closing a feedback item is named beside its key and stripped by digest_keys",
+          f"{keys[0]} (closed in {sha})" in closed_brief and job.digest_keys(closed_brief) == keys,
+          (sha, closed_brief))
+finally:
+    shutil.rmtree(repo, ignore_errors=True)
 
 passed = sum(RESULTS)
 print(f"JOB DIGEST TESTS: {passed} passed, {len(RESULTS) - passed} failed")
