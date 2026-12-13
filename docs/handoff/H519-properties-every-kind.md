@@ -1,6 +1,6 @@
 ### H519 — Properties: every kind of board is editable, with its own history (one general way)
 
-Author: opus-integrator | Date: 2026-12-12 | Status: open | For: large
+Author: opus-integrator | Date: 2026-12-12 | Status: answered | For: large
 
 Kind: bug
 Brief effort: files_read=4 questions=0 revisions=0 full=false
@@ -43,3 +43,27 @@ What can fail:
 - Plain boards behave exactly as before: their panel and edits are unchanged.
 
 Result line: each kind's panel, before and after; William's table leg edited from Properties.
+
+Response — Codex, 2026-12-12 (codex-larch-1212-151144):
+
+Branch `codex/h519-properties-every-kind`, code `81da557f`. I replayed William's table, selected the two legs together, typed 90 mm into Width, and verified that both went from 76.2 mm to 90 mm. Undo restored both. The worker also reopened the saved edit and verified the two selection modes for Position. Moving the whole pair 10 mm moved both legs together. Moving the reflected leg 10 mm along the mirror normal moved the original 10 mm in the opposite direction.
+
+| Board kind | Position | Dimensions | Step line |
+| --- | --- | --- | --- |
+| Plain body (`body`) | Moves the board. When the board drives a row or a mirror, its followers move with it. | Edits the board's own sketch or feature. | Selects the board's shape step. |
+| Linked copy (`link`) | Moves the selected instance. | Edits the shared definition and resizes its instances. | Selects the shared definition's step. |
+| Mirror (`mirror`) | Moves the original by reflection. Selecting the whole pair translates both together. | Edits the original and resizes both legs. | Selects the original's step for both legs. |
+| Linear station (`linear_station`) | Nudges the station as Move does inside the row. | Resizes the board repeated by the native pattern. | Selects the pattern's input step for every copy. |
+| Orthogonal station (`ortho_station`) | Nudges the selected station as Move does inside the row. | Resizes the board repeated by the Draft array. | Selects its definition's step for every copy. |
+| Point station (`point_station`) | Moves its station point. | Resizes the board at every station. | Selects its definition's step for every copy. |
+| Polar station (`polar_station`) | The tooltip explains that the row's Angle sets its position on the circle. | Resizes the board repeated by the native polar pattern. | Selects the pattern's input step for every copy. |
+| Linked polar station (`polar_link_station`) | The tooltip points to the linked row's Angle. | Resizes the shared board repeated by the Draft polar array. | Selects its definition's step for every copy. |
+
+Previously, loose bodies and links already supported shape history, but a native pattern blocked access to its input history. Mirrors and stations had no clickable shape history. William's pair showed only measured dimensions. Properties now names and highlights the boards affected by shared dimensions and history. The viewport regression clicks the first step on one station, verifies that the hole disappears from all four boards, then undoes the edit. The worker regression exercises all eight kinds, reopens saved edits and compares undo with each freshly built model.
+
+Changed from the brief: `worker/model.py` and `worker/naming.py` control the actual native pattern inputs and the reported history. `worker/export.py` uses the board's full world transform to keep each history ghost in place.
+Changed from the brief: `viewport/main.gd` connects the panel to the existing sibling highlight. `worker/serve.py` and `docs/protocol.md` version and document the new selection and preview data (A35, P90).
+Behaviour choices: Offer shared dimensions and history on the whole mirror pair as well as inside it. William's screenshot selects the pair; its Position follows the same group/inside distinction as Move (G04).
+Behaviour choices: Keep native polar stations on their circle and name the row Angle in the tooltip (G04, G10). Keep native pattern history on the single-board input so an earlier step preserves the pattern and later whole-row features. The separate “Apply just this step” command remains unavailable for native patterns (G02, G14).
+
+Result: 81da557f; clean full-scope quick gate passed with 1,298 viewport, 2,887 scenario, 206 board-kind and 133 Properties checks; all eight kinds expose editable driving dimensions and clickable history, including William's table leg pair resized to 90 mm in Properties.
