@@ -197,15 +197,18 @@ class RowAnswers:
       slot stays, empty).
     named_after: whose name the row's default label is made from: "host" (its host Body), "base" (the object it
       repeats), or None.
+    label_suffix: the suffix after that name in the row's default label ("row" or "polar row"), or None when its
+      default label is `<op> array`.
     panel: the `object_properties.PanelValues` method that lists its Number, spacing and position.
     typed: {property: Model method called with (row, value) once a person has typed that property in the panel}.
     unlocked: properties the panel edits even while FreeCAD marks them read-only."""
     __slots__ = ("native", "point_stations", "station", "on_host", "position_on_host", "count_property", "step",
-                 "ghosts", "off_axis", "piece_stacks", "nudges_along", "recount", "drop", "vacate", "named_after", "panel",
-                 "typed", "unlocked")
+                 "ghosts", "off_axis", "piece_stacks", "nudges_along", "recount", "drop", "vacate", "named_after",
+                 "label_suffix", "panel", "typed", "unlocked")
 
     def __init__(self, *, native, point_stations, station, on_host, position_on_host, count_property, step, ghosts,
-                 off_axis, piece_stacks, nudges_along, recount, drop, vacate, named_after, panel, typed, unlocked):
+                 off_axis, piece_stacks, nudges_along, recount, drop, vacate, named_after, label_suffix, panel, typed,
+                 unlocked):
         self.native = native
         self.point_stations = point_stations
         self.station = station
@@ -221,6 +224,7 @@ class RowAnswers:
         self.drop = drop
         self.vacate = vacate
         self.named_after = named_after
+        self.label_suffix = label_suffix
         self.panel = panel
         self.typed = typed
         self.unlocked = unlocked
@@ -237,43 +241,46 @@ class RowAnswers:
 STEPS = ("pattern", "interval", "spacing", "turn", "holder")
 GHOSTS = ("deleted", "empty_slots", "moved_or_deleted", "holder")
 NAMED_AFTER = ("host", "base", None)
+LABEL_SUFFIXES = ("row", "polar row", None)
 
 ROW_ANSWERS = {
     "linear": RowAnswers(native=True, point_stations=False, station="linear_station", on_host=True,
                          position_on_host=True, count_property="Occurrences", step="pattern", ghosts="deleted",
                          off_axis="convert_linear_to_point", piece_stacks=False, nudges_along=True,
                          recount="_recount_linear", drop="_drop_linear_member", vacate="_remove_linear_slot",
-                         named_after="host", panel="linear_array",
+                         named_after="host", label_suffix="row", panel="linear_array",
                          typed={"Offset": "respace_linear_row", "Length": "respace_linear_row"}, unlocked=()),
     "ortho": RowAnswers(native=True, point_stations=False, station="ortho_station", on_host=False,
                         position_on_host=False, count_property="NumberX", step="interval", ghosts="empty_slots",
                         off_axis="convert_ortho_to_point", piece_stacks=True, nudges_along=False,
                         recount="_recount_ortho", drop="_drop_draft_member", vacate=None, named_after="base",
-                        panel="draft_array", typed={}, unlocked=()),
+                        label_suffix="row", panel="draft_array", typed={}, unlocked=()),
     "point": RowAnswers(native=True, point_stations=True, station="point_station", on_host=False,
                         position_on_host=False, count_property=None, step="spacing", ghosts="moved_or_deleted",
                         off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_point",
-                        drop="_drop_draft_member", vacate=None, named_after="base", panel="draft_array", typed={},
-                        unlocked=()),
+                        drop="_drop_draft_member", vacate=None, named_after="base", label_suffix="row",
+                        panel="draft_array", typed={}, unlocked=()),
     "polar": RowAnswers(native=True, point_stations=False, station="polar_station", on_host=True,
                         position_on_host=False, count_property="Occurrences", step="turn", ghosts="moved_or_deleted",
                         off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_polar",
-                        drop="_drop_polar_member", vacate="_remove_polar_slot", named_after=None, panel="polar_array",
-                        typed={"Angle": "spread_polar_row"},
+                        drop="_drop_polar_member", vacate="_remove_polar_slot", named_after="host",
+                        label_suffix="polar row", panel="polar_array", typed={"Angle": "spread_polar_row"},
                         unlocked=("Angle",)),   # FreeCAD locks it in Spacing mode (a slot missing)
     "polar_link": RowAnswers(native=True, point_stations=False, station="polar_link_station", on_host=False,
                              position_on_host=False, count_property="NumberPolar", step="turn",
                              ghosts="moved_or_deleted", off_axis=None, piece_stacks=True, nudges_along=False,
                              recount="_recount_polar_link", drop="_drop_polar_member", vacate=None, named_after="base",
-                             panel="polar_array", typed={"Angle": "spread_polar_row"}, unlocked=()),
+                             label_suffix="polar row", panel="polar_array", typed={"Angle": "spread_polar_row"},
+                             unlocked=()),
     "legacy": RowAnswers(native=False, point_stations=False, station="point_station", on_host=False,
                          position_on_host=False, count_property="Count", step="holder", ghosts="holder",
                          off_axis=None, piece_stacks=True, nudges_along=False, recount=None, drop=None,
-                         vacate=None, named_after="base", panel="legacy_array", typed={}, unlocked=()),
+                         vacate=None, named_after=None, label_suffix=None, panel="legacy_array", typed={}, unlocked=()),
 }
 NOT_A_ROW = RowAnswers(native=False, point_stations=False, station=None, on_host=False, position_on_host=False,
                        count_property=None, step=None, ghosts=None, off_axis=None, piece_stacks=True, nudges_along=False,
-                       recount=None, drop=None, vacate=None, named_after=None, panel=None, typed={}, unlocked=())
+                       recount=None, drop=None, vacate=None, named_after=None, label_suffix=None, panel=None, typed={},
+                       unlocked=())
 
 
 def row_answers(obj):

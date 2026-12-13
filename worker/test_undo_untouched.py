@@ -145,4 +145,74 @@ try:
 finally:
     s.close()
 
+# T351: Every row kind's default label reads "Array of N <member name>" until renamed.
+def _row_panel_label(session, bid):
+    return object_properties.inspect(session.model, bid,
+                                     group={"source": bid, "kind": "row", "members": sorted(session.model.bodies())},
+                                     applied=session.applied)["summary"]["label"]
+
+
+base_board = [
+    {"id": "r_kind", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [200, 100]},
+    {"id": "b_kind_new", "type": "new_board", "target": {"rect": "r_kind"}, "distance": 20, "body": "b1"},
+]
+kind_cases = [
+    ("linear", base_board + [
+        {"id": "row_op", "type": "move", "targets": ["b1"], "vector": [300, 0, 0], "copy": True, "count": 2,
+         "divide": False, "new_ids": ["b2", "b3"]},
+    ], "Array of 3 Rectangular board"),
+    ("ortho", base_board + [
+        {"id": "asm_op", "type": "make_assembly", "targets": ["b1"], "new_id": "a1"},
+        {"id": "row_op", "type": "move", "targets": ["b1"], "vector": [300, 0, 0], "copy": True, "count": 2,
+         "divide": False, "new_ids": ["b2", "b3"]},
+    ], "Array of 3 Rectangular board"),
+    ("point", base_board + [
+        {"id": "row_op", "type": "move", "targets": ["b1"], "vector": [300, 0, 0], "copy": True, "count": 2,
+         "divide": False, "new_ids": ["b2", "b3"]},
+        {"id": "off_axis", "type": "move", "targets": ["b2"], "vector": [0, 80, 0]},
+    ], "Array of 3 Rectangular board"),
+    ("polar", base_board + [
+        {"id": "row_op", "type": "rotate", "targets": ["b1"], "angle": 60, "axis": [0, 0, 1],
+         "centre": [400, 0, 0], "copy": True, "count": 2, "divide": False, "new_ids": ["b2", "b3"]},
+    ], "Array of 3 Rectangular board"),
+    ("polar_link", base_board + [
+        {"id": "comp_op", "type": "make_component", "body": "b1"},
+        {"id": "row_op", "type": "rotate", "targets": ["b1"], "angle": 60, "axis": [0, 0, 1],
+         "centre": [400, 0, 0], "copy": True, "count": 2, "divide": False, "new_ids": ["b2", "b3"]},
+    ], "Array of 3 Rectangular board"),
+    ("component", base_board + [
+        {"id": "r_sep", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 50]}, "size": [40, 20]},
+        {"id": "sep_op", "type": "new_board", "target": {"rect": "r_sep"}, "distance": 15, "body": "piece"},
+        {"id": "c1", "type": "group", "targets": ["b1", "piece"]},
+        {"id": "row_op", "type": "move", "targets": ["b1", "piece"], "vector": [300, 0, 0], "copy": True,
+         "count": 2, "divide": False, "new_ids": ["b2", "p2", "b3", "p3"], "groups": {"b1": ["a2", "a3"]}},
+    ], "Array of 3 Rectangular board"),
+]
+for kind_name, ops, expected_default in kind_cases:
+    s = Session(None)
+    try:
+        s.sync(ops)
+        got_default = _row_panel_label(s, "b1")
+        check(f"{kind_name} row unrenamed reads {expected_default!r}", got_default == expected_default, got_default)
+        s.sync(ops + [{"id": "ren_row", "type": "rename", "kind": "row", "object_id": "b1", "label": "Given row"}])
+        got_renamed = _row_panel_label(s, "b1")
+        check(f"{kind_name} row renamed keeps given name", got_renamed == "Given row", got_renamed)
+    finally:
+        s.close()
+
+# Legacy row (App::Placement holder from older files).
+import FreeCAD as App
+s = Session(None)
+try:
+    s.sync(base_board)
+    s.model.new_array(s.model.body("b1"), App.Vector(300, 0, 0), 2, False, "legacy_op")
+    got_legacy = _row_panel_label(s, "b1")
+    check("legacy row unrenamed reads 'Array of 3 Rectangular board'",
+          got_legacy == "Array of 3 Rectangular board", got_legacy)
+    s.sync(base_board + [{"id": "ren_legacy", "type": "rename", "kind": "row", "object_id": "b1", "label": "Given legacy"}])
+    got_legacy_ren = _row_panel_label(s, "b1")
+    check("legacy row renamed keeps given name", got_legacy_ren == "Given legacy", got_legacy_ren)
+finally:
+    s.close()
+
 sys.exit(checks.done())

@@ -1278,3 +1278,6 @@
 ### 2026-12-13 16:20 — H544 (gemini, 76c53a18-d4b0-4243-9087-dc61f574b3b6, first submit)
 - **How was working on this job in our code base?** Brief was crystal clear and accurate: the three exact spots in mirror.gd (after M2, M3, and M5d) and the exact expected board positions made verification immediate.
 - **Any improvements you can think of?** Nothing blocked me; quicktest touched probes/H539-snap-cycling/tab-middle-plane.png as a dirty side effect during the run, so isolating probe screenshot outputs during quicktest would keep git status clean.
+### 2026-12-13 16:29 — H545 (gemini, 8cf828c2-67a0-4163-8dfa-46751c0f345a, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped: pointing directly to RowAnswers.named_after and naming.py row_name made the table-driven fix immediate, and noting the mechanical test_board_kinds.py update for the new RowAnswers field was straightforward.
+- **Any improvements you can think of?** Including the expected member name for a component row (when _row_member returns the source body vs an assembly with SSParentArray) in the brief would have saved one test iteration.

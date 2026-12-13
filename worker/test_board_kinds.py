@@ -7,7 +7,8 @@ from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_load  # noqa: F401
-from board_kinds import (ArrayMember, BoardRef, DELETE_PLANS, DETACH_PLANS, FEATURE_ANSWERS, GHOSTS, HOLDER_TYPES, NAMED_AFTER, NOT_A_ROW,
+from board_kinds import (ArrayMember, BoardRef, DELETE_PLANS, DETACH_PLANS, FEATURE_ANSWERS, GHOSTS, HOLDER_TYPES,
+                         LABEL_SUFFIXES, NAMED_AFTER, NOT_A_ROW,
                          OUTSIDE_PLACES, ROW_ANSWERS, SHOWN_ANSWERS, STEPS, UNIQUE_PLANS, FeatureAnswers, RowAnswers,
                          ShownAnswers, board_kind, is_native_row, is_row, row_answers, row_kind)
 from common import OpError
@@ -62,6 +63,7 @@ for kind in ("linear", "ortho", "point", "polar", "polar_link", "legacy"):
         check(f"row kind {kind}'s {column} is a Model method or none",
               method is None or callable(getattr(Model, method, None)), method)
     check(f"row kind {kind} names what its label comes from", answers.named_after in NAMED_AFTER, answers.named_after)
+    check(f"row kind {kind} names its default label suffix", answers.label_suffix in LABEL_SUFFIXES, answers.label_suffix)
     check(f"row kind {kind} has a panel section", callable(getattr(PanelValues, answers.panel, None)), answers.panel)
     check(f"row kind {kind}'s typed properties name Model methods",
           all(callable(getattr(Model, method, None)) for method in answers.typed.values()), answers.typed)

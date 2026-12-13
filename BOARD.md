@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H545 | small | **Done**: for review (gemini) | Row names in Properties read alike for every kind (T351) | [H545](docs/handoff/H545-row-names-alike.md) |  |
 | H546 | small | **Done**: for review (claude) | The slicer list as a preference (T352) | [H546](docs/handoff/H546-slicers-preference.md) |  |
 | H547 | small | In progress (gemini since 16:30) | Render: closing the window stops its Blender (T353) | [H547](docs/handoff/H547-render-stops-on-close.md) |  |
 | H548 | small | **Ready** | Leaving a model: "saving X before opening Y"; model_files gets the prompts handed in (T354) | [H548](docs/handoff/H548-leave-status-wording.md) |  |
