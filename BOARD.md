@@ -92,7 +92,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H530 | large | **Stale** (codex, no beat since 00:31) | Export > Plans in FreeCAD: the plan page in the model's own file, opened in FreeCAD | [H530](docs/handoff/H530-plans-in-freecad.md) |  |
 | H531 | large | **Ready** | Apply a branch: right-click a greyed-out step to replay its branch on the current model | [H531](docs/handoff/H531-apply-a-branch.md) |  |
 | H533 | small | **Ready** | Mirror: the middle-plane snap for groups and selections, and the dashed plane | [H533](docs/handoff/H533-mirror-middle-groups.md) |  |
-| H534 | medium | **Done**: for review (gemini) | Research: cycling through alignment snaps (outside to inside, middle to middle) in other CAD tools | [H534](docs/handoff/H534-snap-alignment-research.md) |  |
 | H535 | small | **Done**: for review (gemini) | Worker feedback digest: 10 entries | [H535](docs/handoff/H535-feedback-digest.md) |  |
 
 <!-- end of job table -->

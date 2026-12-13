@@ -1217,3 +1217,6 @@
 ### 2026-12-13 00:07 — H532 (claude, b0b781ef-0d54-4e44-9007-6552f3d88cdb, first submit)
 - **How was working on this job in our code base?** Brief was clear; Touches covered it. Wanted to say where the wait shows (tick, not BOARD.md).
 - **Any improvements you can think of?** job.py run killed a test_integrate run at 10 min that takes 86 s directly: worth a look.
+### 2026-12-13 00:13 — H534 (gemini, 85384216-2737-4395-b193-0f4e9f22b986, first submit)
+- **How was working on this job in our code base?** The H534 brief was crisp and well-scoped; viewport/inference.gd, viewport/tools/CLAUDE.md, and log.py show Snapping gave everything needed to ground the 3 Napkin candidates.
+- **Any improvements you can think of?** None for this research job — search_web plus resolving redirect headers made verifying official CAD doc links fast and reliable.

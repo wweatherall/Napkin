@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="560" viewBox="0 0 920 560" font-family="Helvetica, Arial, sans-serif">
+  <rect width="920" height="560" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="24" y="34" font-size="18" font-weight="bold" fill="#1c1c1e">Proposed: Tab-Cycling Alignment Anchors in Move &amp; Mirror (Candidate A)</text>
+  <text x="24" y="54" font-size="12" fill="#48484a">Grab anywhere, hover a target snap, and tap Tab to cycle which plane of the moving board meets the target.</text>
+
+  <!-- Panel 1: Flush Inside (Abut) -->
+  <g transform="translate(24, 78)">
+    <rect width="276" height="280" rx="8" fill="#f5f5f7" stroke="#d1d1d6" stroke-width="1"/>
+    <text x="16" y="26" font-size="14" font-weight="bold" fill="#1c1c1e">1. Inside → Target (Abut)</text>
+    <text x="16" y="44" font-size="11" fill="#48484a">Moving board’s near face meets target face</text>
+
+    <!-- Target board -->
+    <rect x="64" y="88" width="56" height="136" fill="#d8cfc2" stroke="#6b6b70" stroke-width="1.5"/>
+    <text x="92" y="160" font-size="11" fill="#48484a" text-anchor="middle">Target</text>
+
+    <!-- Moving board (abutting right face of target) -->
+    <rect x="120" y="88" width="56" height="136" fill="#f2b84d" fill-opacity="0.35" stroke="#1a73ff" stroke-width="2"/>
+    <text x="148" y="160" font-size="11" font-weight="bold" fill="#1c1c1e" text-anchor="middle">Moving</text>
+
+    <!-- Active anchor plane (shared inside face) -->
+    <line x1="120" y1="74" x2="120" y2="238" stroke="#1a73ff" stroke-width="3" stroke-dasharray="5,3"/>
+    <circle cx="120" cy="156" r="5" fill="#1a73ff" stroke="#ffffff" stroke-width="1.5"/>
+
+    <!-- Badge -->
+    <rect x="16" y="246" width="244" height="22" rx="4" fill="#1c1c1e"/>
+    <text x="138" y="261" font-size="11" fill="#ffffff" text-anchor="middle">Align: Inside face → Target face</text>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <g transform="translate(304, 206)">
+    <line x1="0" y1="0" x2="16" y2="0" stroke="#6b6b70" stroke-width="2"/>
+    <polygon points="14,-5 22,0 14,5" fill="#6b6b70"/>
+    <text x="11" y="-10" font-size="10" font-weight="bold" fill="#1a73ff" text-anchor="middle">Tab</text>
+  </g>
+
+  <!-- Panel 2: Centred (Middle to Middle) -->
+  <g transform="translate(328, 78)">
+    <rect width="276" height="280" rx="8" fill="#f5f5f7" stroke="#d1d1d6" stroke-width="1"/>
+    <text x="16" y="26" font-size="14" font-weight="bold" fill="#1c1c1e">2. Middle → Middle (Centred)</text>
+    <text x="16" y="44" font-size="11" fill="#48484a">Moving board’s centre plane meets target</text>
+
+    <!-- Target board -->
+    <rect x="90" y="88" width="96" height="60" fill="#d8cfc2" stroke="#6b6b70" stroke-width="1.5"/>
+    <text x="138" y="122" font-size="11" fill="#48484a" text-anchor="middle">Target</text>
+
+    <!-- Moving board (wider or narrower, centred on target) -->
+    <rect x="110" y="156" width="56" height="68" fill="#f2b84d" fill-opacity="0.35" stroke="#1a73ff" stroke-width="2"/>
+    <text x="138" y="194" font-size="11" font-weight="bold" fill="#1c1c1e" text-anchor="middle">Moving</text>
+
+    <!-- Centreline -->
+    <line x1="138" y1="74" x2="138" y2="238" stroke="#14958f" stroke-width="2.5" stroke-dasharray="6,3"/>
+    <circle cx="138" cy="118" r="5" fill="#14958f" stroke="#ffffff" stroke-width="1.5"/>
+    <circle cx="138" cy="190" r="4" fill="#14958f" stroke="#ffffff" stroke-width="1.5"/>
+
+    <!-- Badge -->
+    <rect x="16" y="246" width="244" height="22" rx="4" fill="#1c1c1e"/>
+    <text x="138" y="261" font-size="11" fill="#ffffff" text-anchor="middle">Align: Middle plane → Target centre</text>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <g transform="translate(608, 206)">
+    <line x1="0" y1="0" x2="16" y2="0" stroke="#6b6b70" stroke-width="2"/>
+    <polygon points="14,-5 22,0 14,5" fill="#6b6b70"/>
+    <text x="11" y="-10" font-size="10" font-weight="bold" fill="#1a73ff" text-anchor="middle">Tab</text>
+  </g>
+
+  <!-- Panel 3: Flush Outside -->
+  <g transform="translate(632, 78)">
+    <rect width="264" height="280" rx="8" fill="#f5f5f7" stroke="#d1d1d6" stroke-width="1"/>
+    <text x="16" y="26" font-size="14" font-weight="bold" fill="#1c1c1e">3. Outside → Target (Flush)</text>
+    <text x="16" y="44" font-size="11" fill="#48484a">Moving board’s far face aligns flush</text>
+
+    <!-- Target board -->
+    <rect x="64" y="88" width="112" height="60" fill="#d8cfc2" stroke="#6b6b70" stroke-width="1.5"/>
+    <text x="120" y="122" font-size="11" fill="#48484a" text-anchor="middle">Target</text>
+
+    <!-- Moving board (flush with right/outside face of target) -->
+    <rect x="120" y="156" width="56" height="68" fill="#f2b84d" fill-opacity="0.35" stroke="#1a73ff" stroke-width="2"/>
+    <text x="148" y="194" font-size="11" font-weight="bold" fill="#1c1c1e" text-anchor="middle">Moving</text>
+
+    <!-- Flush outside line -->
+    <line x1="176" y1="74" x2="176" y2="238" stroke="#1a73ff" stroke-width="3" stroke-dasharray="5,3"/>
+    <circle cx="176" cy="118" r="5" fill="#1a73ff" stroke="#ffffff" stroke-width="1.5"/>
+
+    <!-- Badge -->
+    <rect x="16" y="246" width="232" height="22" rx="4" fill="#1c1c1e"/>
+    <text x="132" y="261" font-size="11" fill="#ffffff" text-anchor="middle">Align: Outside face → Target face</text>
+  </g>
+
+  <!-- Bottom strip: Mirror & Keys summary -->
+  <g transform="translate(24, 382)">
+    <rect width="872" height="154" rx="8" fill="#ffffff" stroke="#d1d1d6" stroke-width="1.5"/>
+    <text x="20" y="28" font-size="14" font-weight="bold" fill="#1c1c1e">Same Tab cycle in Mirror (Shift) &amp; Copy (Option)</text>
+
+    <!-- Mirror mini-diagram -->
+    <g transform="translate(20, 46)">
+      <rect x="0" y="12" width="44" height="58" fill="#d8cfc2" stroke="#6b6b70" stroke-width="1.5"/>
+      <text x="22" y="45" font-size="10" fill="#48484a" text-anchor="middle">Source</text>
+
+      <!-- Mirror plane candidates -->
+      <line x1="76" y1="4" x2="76" y2="78" stroke="#804dd9" stroke-width="1.5" stroke-dasharray="3,3"/>
+      <line x1="100" y1="4" x2="100" y2="78" stroke="#14958f" stroke-width="2.5" stroke-dasharray="5,3"/>
+      <line x1="124" y1="4" x2="124" y2="78" stroke="#804dd9" stroke-width="1.5" stroke-dasharray="3,3"/>
+      <text x="100" y="94" font-size="10" fill="#48484a" text-anchor="middle">Near / Mid / Far</text>
+
+      <!-- Mirrored board -->
+      <rect x="156" y="12" width="44" height="58" fill="#f2b84d" fill-opacity="0.35" stroke="#1a73ff" stroke-width="2"/>
+      <text x="178" y="45" font-size="10" fill="#1c1c1e" text-anchor="middle">Mirror</text>
+    </g>
+
+    <!-- Key legend -->
+    <g transform="translate(260, 48)">
+      <text x="0" y="12" font-size="12" font-weight="bold" fill="#1c1c1e">Keys during Move / Mirror (no conflicts with existing bindings):</text>
+      <text x="0" y="34" font-size="12" fill="#48484a">• <tspan font-weight="bold" fill="#1c1c1e">Tab</tspan> — cycle moving anchor: Grab point → Inside → Middle → Outside (Shift+Tab reverses)</text>
+      <text x="0" y="54" font-size="12" fill="#48484a">• <tspan font-weight="bold" fill="#1c1c1e">Arrows</tspan> — lock move axis / plane (unchanged, shared tool.gd lock)</text>
+      <text x="0" y="74" font-size="12" fill="#48484a">• <tspan font-weight="bold" fill="#1c1c1e">Option / Shift</tspan> — toggle Copy / Mirror; <tspan font-weight="bold" fill="#1c1c1e">Numbers</tspan> — exact distance in Measurements box</text>
+    </g>
+  </g>
+</svg>
