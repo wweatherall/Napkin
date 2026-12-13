@@ -1287,3 +1287,6 @@
 ### 2026-12-13 16:38 — H547 (gemini, cf8e0c3b-74bf-4236-aeab-bf1add89f237, first submit)
 - **How was working on this job in our code base?** The brief's note on avoiding m.x.y reach-throughs was super helpful and pointed straight to handing render.stop to SavePrompts from main.gd; Touches listed viewport/test_tools.gd instead of viewport/test_render_export.gd, though the request wording ('where the render tests live today') made the right file unambiguous.
 - **Any improvements you can think of?** In tools/brief_touches.py or brief generation, render-export briefs could include viewport/test_render_export.gd and viewport/main.gd when wiring a new callback between two main-owned modules.
+### 2026-12-13 16:44 — H548 (gemini, 26fad7fd-8816-4b94-ae39-bfbde7bea7d6, first submit)
+- **How was working on this job in our code base?** Clear, well-scoped brief: the exact wording for closing vs switching vs new model, the note to check main.gd setup order for prompts before files, and the list of reach-throughs made every change unambiguous.
+- **Any improvements you can think of?** Nothing to improve on this brief.

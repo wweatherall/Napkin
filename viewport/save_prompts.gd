@@ -27,24 +27,26 @@ var close_done := false             # tests: close_now ran (the window would hav
 
 
 var _leave_then := Callable()       # what happens once the model is saved (or the person says leave anyway): close, or switch models
+var _leave_after := "closing"       # what follows the save, for the status line ("closing", "opening <file>")
 var leave_asked := 0                # tests: questions asked while leaving by switching models
 var on_close := Callable()          # main.gd: stop background work (a running render) before quitting
 
 
 func request_close() -> void:
-	request_leave(_close_window)
+	request_leave(_close_window, "closing")
 
 
 ## The one way out of a model (H513): send what's unsent, wait for the worker's save, ask on failure, and only then
 ## call `then` (close the window, or switch to another model). Quit, Close, New, Open and recent files all come here.
-func request_leave(then: Callable) -> void:
+func request_leave(then: Callable, after := "closing") -> void:
 	if _close_asking or m.doc.closing: return      # already waiting, or asking
 	_leave_then = then
+	_leave_after = after
 	m.measure.flush_units_if_dirty()
 	if m.doc.begin_close():
 		_leave_now()
 		return
-	status.closing_save(m.doc.model_path.get_file())
+	status.closing_save(m.doc.model_path.get_file(), after)
 	_close_try += 1
 	var try_then := _close_try
 	# Tests allow the most load slack (4x): on an overloaded machine FreeCAD's save outlasts 10 s, the question
@@ -63,6 +65,7 @@ func leaving() -> bool:
 func _leave_now() -> void:
 	var then := _leave_then
 	_leave_then = Callable()
+	_leave_after = "closing"
 	status.finish_closing_save()
 	if then.is_valid(): then.call()
 
@@ -103,7 +106,7 @@ func ask_close(reason: String) -> void:
 func close_choice(choice: String) -> void:
 	_close_asking = false
 	match choice:
-		"retry": request_leave(_leave_then)
+		"retry": request_leave(_leave_then, _leave_after)
 		"discard":
 			print("NAPKIN leaving without saving %s (rev %d not saved: %s)" % [m.doc.model_path, m.doc.pending_rev, m.doc.save_error])
 			m.doc.cancel_close()
@@ -111,6 +114,7 @@ func close_choice(choice: String) -> void:
 			_leave_now()
 		_:
 			_leave_then = Callable()
+			_leave_after = "closing"
 			m.doc.cancel_close()
 			m.ui.update_saved()
 			status.finish_closing_save()

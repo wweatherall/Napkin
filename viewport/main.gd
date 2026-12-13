@@ -32,7 +32,8 @@ const Document := preload("res://document.gd")
 var doc: Document = Document.new()
 var status := Status.new()
 var mismatch_log := preload("res://mismatch_log.gd").new()
-var files := ModelFiles.new(self, doc, status)
+var prompts = load("res://save_prompts.gd").new(self, status)
+var files := ModelFiles.new(self, doc, status, prompts)
 var appearance = load("res://appearance.gd").new(doc, _beside_project)
 var menus = load("res://menus.gd").new(self, doc, files.switch_model)
 var ui = load("res://ui.gd").new(self)
@@ -789,9 +790,6 @@ func _on_link_up(first: bool) -> void:
 
 func _exit_tree() -> void:
 	worker.shutdown_worker()
-
-
-var prompts = load("res://save_prompts.gd").new(self, status)
 
 
 func _notification(what: int) -> void:

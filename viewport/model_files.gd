@@ -10,20 +10,23 @@ const Status := preload("res://status.gd")
 const Document := preload("res://document.gd")
 const MeasureBox := preload("res://measure_box.gd")
 const Rejections := preload("res://rejections.gd")
+const SavePrompts := preload("res://save_prompts.gd")
 
-var m                               # main.gd: pres, sel, prompts, tools, marker, ...
+var m                               # main.gd: pres, sel, tools, marker, ...
 var status: Status
 var document: Document
 var measure: MeasureBox
 var rejections: Rejections
+var prompts: SavePrompts
 var out_root := ""                  # each model's outputs go in a folder of their own under here
 var _model_before := ""             # the model this window had before an Open (to go back if it's taken)
 
 
-func _init(main: Node, doc: Document, status_line: Status) -> void:
+func _init(main: Node, doc: Document, status_line: Status, save_prompts: SavePrompts) -> void:
 	m = main
 	document = doc
 	status = status_line
+	prompts = save_prompts
 
 
 # Napkin works on one FreeCAD file at a time. File > New / Open switch files without restarting; the last
@@ -69,7 +72,8 @@ func switch_model(path: String, fresh := false) -> void:
 	if path.get_extension().to_lower() != "fcstd": path += ".FCStd"
 	if path == document.model_path and not fresh: return
 	if document.opened:
-		m.prompts.request_leave(_enter_model.bind(path, fresh))
+		var next_name := "a new model" if fresh else path.get_file()
+		prompts.request_leave(_enter_model.bind(path, fresh), "opening %s" % next_name)
 	else:
 		_enter_model(path, fresh)
 
@@ -118,7 +122,7 @@ func _return_from_taken_model() -> void:
 
 
 func reset_model_state() -> void:
-	m.prompts.reset_outside_question()
+	prompts.reset_outside_question()
 	model_resetting.emit()
 	m.sel.set_selection([])
 	m.sel.reset_levels()
