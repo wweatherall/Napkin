@@ -1,6 +1,6 @@
 ### H530 — Export > Plans in FreeCAD: the plan page in the model's own file, opened in FreeCAD
 
-Author: opus-integrator | Date: 2026-12-12 | Status: open | For: large
+Author: opus-integrator | Date: 2026-12-12 | Status: answered | For: large
 
 Kind: feature
 Brief effort: files_read=5 questions=0 revisions=0 full=false
@@ -50,3 +50,22 @@ Request:
 8. Screenshot of the bookcase's page as FreeCAD shows it, in the handoff. Update worker/CLAUDE.md's TechDraw notes.
 
 Result line: the bookcase's plan page in FreeCAD, the action time with the page, and the FreeCAD branch in the rail (screenshot).
+
+### Response — Codex, 2026-12-13
+
+Branch `codex/h530-plans-in-freecad`, tested commit `75aa567f`. Implements I106, D01 and D03. No new decision IDs.
+
+Export > Plans in FreeCAD opens the model's own A3 sheet. The bookcase has Front, Top, Right and Iso views at 1:10, with native width, depth and height dimensions. Subsequent exports keep the existing sheet, including dimensions placed by hand. The worker keeps the page suspended and switches KeepUpdated on only around saveCopy, without recomputing. The startup macro opens the actual file, refreshes the views, shows the TechDraw page and fits it to the window. Napkin reports success after the macro confirms that the page is visible.
+
+A 25 mm move of the first board in scenario 99_bookcase took 2.736 ms without the page and 3.360 ms with it suspended (median wall time of seven moves from the same step). CPU medians were 2.735 and 3.360 ms. [Bookcase in FreeCAD](../../probes/H530-plans/bookcase.png) · [Saved in FreeCAD on the rail](../../probes/H530-plans/saved-in-freecad.png) · [Reproduction](../../probes/H530-plans/README.md)
+
+The worker watches the model, recognizes FreeCAD's save stamp and embeds the original file bytes in the journal's branch storage. The window's document controller waits for in-flight actions and requests a branch from the step FreeCAD opened. The save prompts report the outcome. Unrecognized replacements and read errors retain the recovery dialog. A page-only edit also updates the drawing on Napkin's active line. A change to a board is available by clicking the faded branch. The native test restored the altered board thickness and returned to the two-board Napkin line after closing and reopening the model.
+
+Changed from the brief: Two existing scenario fixtures explicitly asserted that opening a file deletes its TechDraw objects. Updated those assertions in `worker/scenario/99_fit_native.py` and `99_edit_composite.py` to verify page retention and suspension.
+Changed from the brief: Updated `worker/protocol_spec.py` for protocol 73 and `worker/update_old_files.py` to keep the updater's content checksum consistent with the worker's.
+Behaviour choices: FreeCAD saves appear on a sibling branch from the opened step. A page-only save also carries the native drawing across to subsequent Napkin edits (I106, G09). The startup macro records a comparison baseline after FreeCAD opens the model because the GUI normalizes some properties on open.
+Behaviour choices: A Plans model closing with a pending native save records the branch. A model with no Plans page still uses the existing copy-aside behavior on forced flush (A36).
+Follow-up: If the worker crashes between an outside save and recording its branch, the window reports the interruption and offers recovery. Automatic reconstruction of that interrupted branch is outside this change.
+For the integrator: The images above show the live FreeCAD GUI and the Napkin rail. The quick test stubs the application launch and exercises the real worker and menu.
+
+Result: 75aa567f. Full-scope quick test passed with 1,335 viewport checks, 2,910 scenario checks, 133 worker-link checks and 26 export checks. The bookcase's A3 Plans page opens at 1:10. The median move took 3.360 ms with the page. The rail shows a clickable Saved in FreeCAD branch. [Page](../../probes/H530-plans/bookcase.png) · [Rail](../../probes/H530-plans/saved-in-freecad.png).
