@@ -1,6 +1,6 @@
 ### H529 — Coder windows close themselves after bake-offs and hand launches
 
-Author: opus-integrator | Date: 2026-12-12 | Status: open | For: small
+Author: opus-integrator | Date: 2026-12-12 | Status: answered | For: small
 
 Kind: bug
 Brief effort: files_read=3 questions=0 revisions=0 full=false
@@ -33,4 +33,3 @@ Result line: each case closes its window, and the double launch is refused.
 
 Response: A build's `windows` now travel into `rec["built"]` and `_close_merged_windows` closes them CLOSE_AFTER_DONE after its submit (same tty check). `launch.py main` records a hand launch's window in `hand_launched`; a take moves it onto the job (matched by session name), and the hopper's poll moves any untaken one past LAUNCH_TIMEOUT into `abandoned_windows`. BOARD.md step 1 tells a worker with nothing Ready to say so and end. A hand launch is refused, launching nothing, while the hopper has a launched same-agent worker that hasn't taken its job (matched by agent, not by job: a hand launch doesn't know which job it would take). Checks added in test_integrate.py; quick green.
 Result: e58b75cd; each case closes its window, and the double launch is refused. Quick green.
-Status: answered
