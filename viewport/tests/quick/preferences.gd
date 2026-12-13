@@ -87,6 +87,12 @@ func run() -> void:
 		and is_equal_approx(m.tool_ctx.pick.snap_radius(), 22.0)
 		and m.measure.pref_default_units == "cm:0.1")
 
+	# H546: the slicers list reaches the menus live, and the defaults put it back.
+	m._apply_preferences({"slicers": ["OrcaSlicer"]})
+	var slicers_set: bool = m.menus.slicers == ["OrcaSlicer"]
+	m._apply_preferences({"slicers": Preferences.DEFAULTS["slicers"]})
+	harness._ok("_apply_preferences hands the slicers list to the menus", slicers_set and m.menus.slicers == Preferences.DEFAULTS["slicers"])
+
 	# Live trackpad_px and zoom_step drive input directly.
 	var y0: float = m.camera_rig.yaw
 	var pan := InputEventPanGesture.new()

@@ -10,6 +10,7 @@ extends RefCounted
 const Units := preload("res://units.gd")
 
 const DEFAULTS := {
+	"slicers": ["UltiMaker Cura", "PrusaSlicer", "OrcaSlicer", "Bambu Studio", "BambuStudio", "Creality Print"],  # [slicers; Preferences]: App names tried in this order to open a 3MF (D03: Cura first). (H546)
 	"units": {
 		"default": null,  # tunable [units.default; Preferences]: Default display units for new models. (I63)
 	},
@@ -109,7 +110,7 @@ func load_from(path: String) -> Dictionary:
 	var data: Dictionary = json.data
 	var problems: Array[String] = []
 	for k in data:
-		if k != "units" and k != "tuning":
+		if k != "units" and k != "tuning" and k != "slicers":
 			problems.append("preferences.json: unknown section %s" % str(k))
 
 	var prev_units: Dictionary = _values["units"]
@@ -174,14 +175,25 @@ func load_from(path: String) -> Dictionary:
 	else:
 		next_tuning = DEFAULTS["tuning"].duplicate(true)
 
+	var prev_slicers: Array = _values["slicers"]
+	var next_slicers: Array = prev_slicers.duplicate()
+	if not data.has("slicers"):
+		next_slicers = DEFAULTS["slicers"].duplicate()
+	elif _slicers_ok(data["slicers"]):
+		next_slicers = data["slicers"].duplicate()
+	else:
+		problems.append("preferences.json: slicers must be a list of app names (got %s)" % _fmt_value(data["slicers"]))
+
 	var changed: Array[String] = []
+	if next_slicers != prev_slicers:
+		changed.append("slicers")
 	if _units_default_differs(prev_units.get("default"), next_units.get("default")):
 		changed.append("units.default")
 	for k in DEFAULTS["tuning"]:
 		if _tuning_differs(k, prev_tuning[k], next_tuning[k]):
 			changed.append(k)
 
-	_values = {"units": next_units, "tuning": next_tuning}
+	_values = {"slicers": next_slicers, "units": next_units, "tuning": next_tuning}
 	return {
 		"values": _values.duplicate(true),
 		"problems": problems,
@@ -220,6 +232,7 @@ func write_defaults(path: String) -> Error:
 		ordered_tuning[k] = _values["tuning"][k]
 	var units_val := {"default": _values["units"].get("default", null)}
 	var payload := {
+		"slicers": _values["slicers"],
 		"units": units_val,
 		"tuning": ordered_tuning,
 	}
@@ -235,6 +248,15 @@ func write_defaults(path: String) -> Error:
 
 static func _unreadable_problem(msg: String, line: int) -> String:
 	return "preferences.json isn't readable (%s, line %d); keeping the last good settings" % [msg, line]
+
+
+static func _slicers_ok(raw: Variant) -> bool:
+	if typeof(raw) != TYPE_ARRAY:
+		return false
+	for s in raw:
+		if typeof(s) != TYPE_STRING or String(s).strip_edges().is_empty():
+			return false
+	return true
 
 
 static func _check_tuning(key: String, raw: Variant) -> Dictionary:

@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H546 | small | **Done**: for review (claude) | The slicer list as a preference (T352) | [H546](docs/handoff/H546-slicers-preference.md) |  |
 | H547 | small | In progress (gemini since 16:30) | Render: closing the window stops its Blender (T353) | [H547](docs/handoff/H547-render-stops-on-close.md) |  |
 | H548 | small | **Ready** | Leaving a model: "saving X before opening Y"; model_files gets the prompts handed in (T354) | [H548](docs/handoff/H548-leave-status-wording.md) |  |
 | H549 | large | Queued | Probe: a reliable proxy for token burn, per job size class (T358) | [H549](docs/handoff/H549-token-burn-proxy.md) | H550 |
