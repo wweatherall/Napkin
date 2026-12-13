@@ -1198,3 +1198,7 @@
 ### 2026-12-12 20:12 — H523 (claude, 5ed4f7bf-0f12-4d3d-8f77-beef6b44fa2b, first submit)
 - **How was working on this job in our code base?** Brief was clear; Touches fit. The quick test is slow when the machine is loaded.
 - **Any improvements you can think of?** A harness helper for the cursor's pixel distance to a point would save guessing snap radii in tests.
+
+### 2026-12-12 20:53 — H524 (claude, bb1d03ca-91bb-421a-aa5f-59aa5b78e2f5, first submit)
+- **How was working on this job in our code base?** Bundles' rejections list in session_notes.json named the cause at once; a probe printing each op's result would be a handy tool.
+- **Any improvements you can think of?** tools/job.py run wrapping the quick test worked well; a one-command bundle replay with extra ops appended would have saved my scratch scripts.
