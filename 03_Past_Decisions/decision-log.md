@@ -477,7 +477,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T355 | PolarPattern detach: the detached board links to a live single-board definition (today ... | Open |
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
-| T358 | Token-burn probe (William, 2026-12-13: 'find a reliable proxy for token burn on the dif... | Open |
 | T360 | Trace the true origin of H550's 28 inherited/nearby faults (William, 2026-12-13: 'did a... | On the board (H552) |
 | T361 | Design changes caused by unthought-through work (William, 2026-12-13: 'me changing the ... | On the board (H553) |
 
