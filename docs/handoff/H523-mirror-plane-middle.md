@@ -1,6 +1,6 @@
 ### H523 — Mirror: the mirror plane snaps to the middle of an object
 
-Author: opus-integrator | Date: 2026-12-12 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-12 | Status: answered | For: medium
 
 Kind: feature
 Brief effort: files_read=2 questions=0 revisions=0 full=false
