@@ -1,0 +1,15 @@
+91	feature	nothing visible	H519 adds board_shape_chain and an import to naming.py; new behaviour (steps for pattern rows)
+92	feature	nothing visible	docstring and import in object_properties.py rewritten by H519's all-kinds panel
+93	william	wrong feel (step line colour)	H505 quotes William's markup circling the line; H451 built the line as William's own idea 'let's try it and see'
+94	feature	nothing visible	H491 is a planned refactor (presenter becomes composition root); forwarders in main.gd re-pointed
+95	feature	nothing visible	properties_controller handles single components too; part of H519's new behaviour
+96	coder	a tool message named the runner, not the test	H476 digest item: running_note named the runner around the test; H474's brief said the hung test is 'named'
+97	inherited	a false reassurance on a failed save ('actions kept in its journal beside the file')	H511 brief: the journal is inside the .FCStd since A44; the text was stale before H479's refactor touched the line
+98	nearby	possible unsent edit when switching models	H513 reroutes close through request_leave; H479 only moved forwarders around that code
+99	brief	idle coder windows left open for 6 to 17 hours	H483 copied the job into rec['built'] as briefed; closing windows (H207's job) was not in its brief, and the copy omitted 'windows'
+100	inherited	no picture for a history step restored by undo or opened	H510: a guard in capture_history_confirmation that H485 moved verbatim out of presenter.gd
+101	william	wrong feel (grid pops in)	H505 quotes William; grid.gd shader replaced by seven-spacing fades
+102	feature	nothing visible	RowAnswers gains drop and vacate fields for polar rows; new behaviour, plus docstring
+103	feature	nothing visible	same RowAnswers fields (drop, vacate) added in H503
+104	inherited	wrong members removed on Make Unique of an ortho row	H516 brief: 'all were there before the migration'; H494 routed the existing paths
+105	feature	nothing visible	same RowAnswers additions in H503

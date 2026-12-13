@@ -1,0 +1,15 @@
+106	inherited	wrong shape on some pattern stations (fit/outside)	H516 brief: 'All were there before the migration'; H496 routed the old test through is_pattern_station
+107	feature	nothing visible	ShownAnswers gets a position field for H519's editable Position; new behaviour
+108	inherited	wrong members removed on Make Unique of an ortho row	H516 brief: 'All were there before the migration; its comparisons exposed them'; H503 touched only the polar paths
+109	feature	nothing visible	H523 built single boards only, its response says groups and selections were left (C03); H533 adds them: new behaviour
+110	feature	nothing visible	launch.py gains --job so a hand launch matches its job; extension of H529
+111	feature	nothing visible	keys.gd lets Tab through for Move (H539, new behaviour)
+112	feature	nothing visible	H453 is a planned refactor (drafts come from the action)
+113	feature	nothing visible	H308 adds rebind_outside_* helpers (new behaviour: outside stacks)
+114	inherited	false mismatch after every fillet (box 7 mm too big)	H331: OCCT's untessellated BoundBox is loose on curved faces; BoundBox use predates H317's tip read
+115	feature	nothing visible	Move picks up the selection (H231 new behaviour), toolbar hint
+116	feature	nothing visible	H479 retires main.gd forwarders: m.model_path -> m.doc.model_path
+117	feature	nothing visible	H491 planned refactor: pres.drafts -> pres.draft_layer.drafts
+118	feature	nothing visible	H361 adds Profile cut/add variants (new behaviour)
+119	feature	nothing visible	H459 planned refactor: property glue leaves main.gd
+120	feature	nothing visible	H517 tooling: serve.py tunables read from one table; William P106

@@ -1,0 +1,2600 @@
+[
+ {
+  "source_job": "H201",
+  "later_job": "H473",
+  "later_sha": "bd60cde89a40fd1f618097d58ca614ce9976aa76",
+  "later_ts": 1797021324,
+  "later_subject": "Merge claude/h473-unit-normals-unrounded: H473: record worker feedback",
+  "days_later": 13.29,
+  "lines_changed": 1,
+  "files": [
+   "viewport/tools/push_tool.gd"
+  ],
+  "category": "b",
+  "evidence": "H473 (1L): brief omitted 'sloped/tilted' case \u2014 Tools: unit directions go to FreeCAD unrounded, so drafts on tilted faces match ",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 1
+ },
+ {
+  "source_job": "H204",
+  "later_job": "small-fixes:47f0d97",
+  "later_sha": "47f0d97612a17acee14c5ca303e6701892c1d83c",
+  "later_ts": 1796074702,
+  "later_subject": "Merge small-fixes: Circle: on a sloped face, a radius snapped back to the grid stays in the face's plane, as Polygon's does (code probe, duplicates 1)",
+  "days_later": 2.68,
+  "lines_changed": 2,
+  "files": [
+   "viewport/main.gd",
+   "worker/replay.py"
+  ],
+  "category": "a",
+  "evidence": "small-fixes:47f0d97 (2L): small-fixes bug fix on viewport/main.gd \u2014 Merge small-fixes: Circle: on a sloped face, a radius snapped back to the grid stays in th",
+  "is_refactor_reshape": false,
+  "later_kind": "small-fixes",
+  "id": 2
+ },
+ {
+  "source_job": "H204",
+  "later_job": "direct:7c9aa11",
+  "later_sha": "7c9aa11b14b20a03f7a080393c83610ff972dcec",
+  "later_ts": 1796093445,
+  "later_subject": "P90: scrap ARCHITECTURE.md and its upkeep (William)",
+  "days_later": 2.9,
+  "lines_changed": 1,
+  "files": [
+   "tools/integrate.py"
+  ],
+  "category": "c",
+  "evidence": "direct:7c9aa11 (1L): William policy/design change \u2014 P90: scrap ARCHITECTURE.md and its upkeep (William)",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 3
+ },
+ {
+  "source_job": "H207",
+  "later_job": "direct:c98cbd8",
+  "later_sha": "c98cbd8f93783be2fab6dbbecb219529b8b8b094",
+  "later_ts": 1795886641,
+  "later_subject": "P79, P80 (William, 2026-11-28): the integrator relaunches a stalled job's session with full permissions and answers William's questions while he's away, both listed in a digest (RELAUNCH_A_STALLED_JOB.py, SHOW_THE_DIGEST.py); T176: go through the start-up briefs",
+  "days_later": 0.5,
+  "lines_changed": 7,
+  "files": [
+   "tools/launch.py"
+  ],
+  "category": "c",
+  "evidence": "direct:c98cbd8 (7L): William policy/design change \u2014 P79, P80 (William, 2026-11-28): the integrator relaunches a stalled job's session with ful",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 4
+ },
+ {
+  "source_job": "H207",
+  "later_job": "direct:955574a",
+  "later_sha": "955574adc549ebe5c55ce5786ccf4e50ce0c3b19",
+  "later_ts": 1795882935,
+  "later_subject": "P78 replaces P77 (William, 2026-11-28): the hopper routes by quota across Gemini, Codex and Claude (floors 10/10/25%); For: either goes Gemini Hydrogen, Codex Sol, Claude Sonnet; For: Codex goes Codex Sol, Claude Opus; a routed worker can take its launched job; QUOTA_FLOOR tunable",
+  "days_later": 0.46,
+  "lines_changed": 6,
+  "files": [
+   "tools/job.py"
+  ],
+  "category": "c",
+  "evidence": "direct:955574a (6L): William policy/design change \u2014 P78 replaces P77 (William, 2026-11-28): the hopper routes by quota across Gemini, Codex an",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 5
+ },
+ {
+  "source_job": "H207",
+  "later_job": "small-fixes:947f606",
+  "later_sha": "947f606af86a346c394dcfa0b12e07fc54cc0d73",
+  "later_ts": 1795843644,
+  "later_subject": "Merge small-fixes: The hopper closes a worker's window 2 min after it submits (not after the merge: idle windows cost memory, not tokens; a return resumes the session), and only if the window still has its recorded tty",
+  "days_later": 0.0,
+  "lines_changed": 4,
+  "files": [
+   "tools/job.py"
+  ],
+  "category": "a",
+  "evidence": "small-fixes:947f606 (4L): small-fixes bug fix on tools/job.py \u2014 Merge small-fixes: The hopper closes a worker's window 2 min after it submits (not after t",
+  "is_refactor_reshape": false,
+  "later_kind": "small-fixes",
+  "id": 6
+ },
+ {
+  "source_job": "H207",
+  "later_job": "direct:58b682b",
+  "later_sha": "58b682bca8a6a8985c88f257cbcfca71defad2ad",
+  "later_ts": 1796130420,
+  "later_subject": "P97: the hopper starts an integrator only when none is open; the watcher can start one on William's word",
+  "days_later": 3.32,
+  "lines_changed": 3,
+  "files": [
+   "tools/launch.py"
+  ],
+  "category": "c",
+  "evidence": "direct:58b682b (3L): William policy/design change \u2014 P97: the hopper starts an integrator only when none is open; the watcher can start one on ",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 7
+ },
+ {
+  "source_job": "H207",
+  "later_job": "H220",
+  "later_sha": "420d2eb003f3aa4dbdc989823c9200d66546211d",
+  "later_ts": 1795896915,
+  "later_subject": "Merge gemini/h220-worker-feedback-fixes: H220: record worker feedback",
+  "days_later": 0.62,
+  "lines_changed": 1,
+  "files": [
+   "tools/startup.py"
+  ],
+  "category": "a",
+  "evidence": "H220 (1L): follow-up fixing bug in H207 \u2014 Small tools fixes from worker feedback and the integrator's follow-ups",
+  "is_refactor_reshape": false,
+  "later_kind": "tooling",
+  "id": 8
+ },
+ {
+  "source_job": "H207",
+  "later_job": "H334",
+  "later_sha": "611ebb35a85375a9011bcc8f98093f40ea4c0330",
+  "later_ts": 1796620350,
+  "later_subject": "Merge claude/h334-merge-conflict-on-branch: H334: record worker feedback",
+  "days_later": 8.99,
+  "lines_changed": 1,
+  "files": [
+   "tools/launch.py"
+  ],
+  "category": "a",
+  "evidence": "H334 (1L): bug fix (fixes tools/launch.py) \u2014 Settle a merge conflict on the branch, not on main",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 9
+ },
+ {
+  "source_job": "H209",
+  "later_job": "H439",
+  "later_sha": "5dd2df9ca99f68633a7beae355ebe64d74b0db5f",
+  "later_ts": 1796974023,
+  "later_subject": "Merge claude/h439-imperial-grid-snap: H439: record worker feedback",
+  "days_later": 12.7,
+  "lines_changed": 1,
+  "files": [
+   "viewport/ui.gd"
+  ],
+  "category": "b",
+  "evidence": "H439 (1L): brief omitted 'units/imperial' case \u2014 Grid snap follows the minor grid lines you can see, in any units (T328)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 10
+ },
+ {
+  "source_job": "H211",
+  "later_job": "H233",
+  "later_sha": "0f33e516cce7b17c5de1940c9ea1c95188296f49",
+  "later_ts": 1795972989,
+  "later_subject": "Merge codex/h233-closed-profiles: H233: record worker feedback",
+  "days_later": 1.11,
+  "lines_changed": 13,
+  "files": [
+   "viewport/profiles.gd"
+  ],
+  "category": "a",
+  "evidence": "H233 (13L): bug fix (names H211) \u2014 Push/Pull only on closed shapes, and it says why when a loop is broken",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 11
+ },
+ {
+  "source_job": "H211",
+  "later_job": "H344",
+  "later_sha": "b0cad82973ba1700c961f5de6af3eb19e6e032bc",
+  "later_ts": 1796664053,
+  "later_subject": "Merge claude/h344-picking-near-face: H344: record worker feedback",
+  "days_later": 9.11,
+  "lines_changed": 1,
+  "files": [
+   "viewport/inference.gd"
+  ],
+  "category": "a",
+  "evidence": "H344 (1L): bug fix (fixes viewport/inference.gd) \u2014 A click picks the far face through the near one",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 12
+ },
+ {
+  "source_job": "H211",
+  "later_job": "H369",
+  "later_sha": "4c4ff116969de5ac822c5a3da1a2d25b1ebe8fdd",
+  "later_ts": 1796736641,
+  "later_subject": "Merge gemini/h369-move-fit-draft: H369: record worker feedback",
+  "days_later": 9.95,
+  "lines_changed": 1,
+  "files": [
+   "viewport/tools/move_tool.gd"
+  ],
+  "category": "a",
+  "evidence": "H369 (1L): bug fix (fixes viewport/tools/move_tool.gd) \u2014 Move's draft stretches a fitted board, as FreeCAD does (I101)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 13
+ },
+ {
+  "source_job": "H217",
+  "later_job": "direct:7ab66ce",
+  "later_sha": "7ab66ce8dac2f6261964a1b10f90eda24efc56da",
+  "later_ts": 1795974460,
+  "later_subject": "mutate: a refused cleanup of exited test processes no longer stops the run; print the traceback",
+  "days_later": 0.9,
+  "lines_changed": 2,
+  "files": [
+   "tools/mutate.py"
+  ],
+  "category": "a",
+  "evidence": "direct:7ab66ce (2L): direct fix on tools/mutate.py \u2014 mutate: a refused cleanup of exited test processes no longer stops the run; print the trac",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 14
+ },
+ {
+  "source_job": "H217",
+  "later_job": "small-fixes:58c58b5",
+  "later_sha": "58c58b53f27230a0acaf3f98cb8027b78bb101f8",
+  "later_ts": 1796025242,
+  "later_subject": "Merge small-fixes: mutate: a lane a test left changed is reset and noted on the mutant's row, instead of stopping the run",
+  "days_later": 1.49,
+  "lines_changed": 2,
+  "files": [
+   "tools/mutate.py"
+  ],
+  "category": "a",
+  "evidence": "small-fixes:58c58b5 (2L): small-fixes bug fix on tools/mutate.py \u2014 Merge small-fixes: mutate: a lane a test left changed is reset and noted on the mutant's r",
+  "is_refactor_reshape": false,
+  "later_kind": "small-fixes",
+  "id": 15
+ },
+ {
+  "source_job": "H222",
+  "later_job": "H225",
+  "later_sha": "ff96ff494349685ae224fb34e0e47ba8d6b4920b",
+  "later_ts": 1795915643,
+  "later_subject": "Merge gemini/h225-queue-fixes: H225: record worker feedback",
+  "days_later": 0.04,
+  "lines_changed": 2,
+  "files": [
+   "tools/job.py"
+  ],
+  "category": "a",
+  "evidence": "H225 (2L): follow-up fixing bug in H222 \u2014 Queue fixes: claiming past an archived job, a question that survives a beat, and",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 16
+ },
+ {
+  "source_job": "H222",
+  "later_job": "direct:7c9aa11",
+  "later_sha": "7c9aa11b14b20a03f7a080393c83610ff972dcec",
+  "later_ts": 1796093445,
+  "later_subject": "P90: scrap ARCHITECTURE.md and its upkeep (William)",
+  "days_later": 2.1,
+  "lines_changed": 1,
+  "files": [
+   "tools/integrate.py"
+  ],
+  "category": "c",
+  "evidence": "direct:7c9aa11 (1L): William policy/design change \u2014 P90: scrap ARCHITECTURE.md and its upkeep (William)",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 17
+ },
+ {
+  "source_job": "H224",
+  "later_job": "H237",
+  "later_sha": "8d2c2fe203c569ca42777a8e97ddc0e6cd6f3aaa",
+  "later_ts": 1796020869,
+  "later_subject": "Merge codex/h237-one-integrator-at-a-time: H237: record worker feedback",
+  "days_later": 1.28,
+  "lines_changed": 7,
+  "files": [
+   "tools/hopper_workshop.py"
+  ],
+  "category": "b",
+  "evidence": "H237 (7L): brief omitted 'conflict/worktree' case \u2014 T187: the hopper doesn't start a second integrator while one is working",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 18
+ },
+ {
+  "source_job": "H231",
+  "later_job": "H297",
+  "later_sha": "4334ea2e5658b7e3db6af4537d5f17bbe93d396e",
+  "later_ts": 1796400020,
+  "later_subject": "Merge codex/h297-piece-follows-board: H297: record worker feedback",
+  "days_later": 4.95,
+  "lines_changed": 1,
+  "files": [
+   "viewport/tools/move_tool.gd"
+  ],
+  "category": "a",
+  "evidence": "H297 (1L): bug fix (fixes viewport/tools/move_tool.gd) \u2014 Mirror, flip and move take a board's pulled piece with it (A51)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 19
+ },
+ {
+  "source_job": "H234",
+  "later_job": "direct:7c9aa11",
+  "later_sha": "7c9aa11b14b20a03f7a080393c83610ff972dcec",
+  "later_ts": 1796093445,
+  "later_subject": "P90: scrap ARCHITECTURE.md and its upkeep (William)",
+  "days_later": 0.92,
+  "lines_changed": 28,
+  "files": [
+   "tools/check_architecture.py"
+  ],
+  "category": "c",
+  "evidence": "direct:7c9aa11 (28L): William policy/design change \u2014 P90: scrap ARCHITECTURE.md and its upkeep (William)",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 20
+ },
+ {
+  "source_job": "H234",
+  "later_job": "H473",
+  "later_sha": "bd60cde89a40fd1f618097d58ca614ce9976aa76",
+  "later_ts": 1797021324,
+  "later_subject": "Merge claude/h473-unit-normals-unrounded: H473: record worker feedback",
+  "days_later": 11.66,
+  "lines_changed": 1,
+  "files": [
+   "viewport/tools/move_tool.gd"
+  ],
+  "category": "b",
+  "evidence": "H473 (1L): brief omitted 'sloped/tilted' case \u2014 Tools: unit directions go to FreeCAD unrounded, so drafts on tilted faces match ",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 21
+ },
+ {
+  "source_job": "H236",
+  "later_job": "direct:7c9aa11",
+  "later_sha": "7c9aa11b14b20a03f7a080393c83610ff972dcec",
+  "later_ts": 1796093445,
+  "later_subject": "P90: scrap ARCHITECTURE.md and its upkeep (William)",
+  "days_later": 0.91,
+  "lines_changed": 2,
+  "files": [
+   "tools/integrate.py"
+  ],
+  "category": "c",
+  "evidence": "direct:7c9aa11 (2L): William policy/design change \u2014 P90: scrap ARCHITECTURE.md and its upkeep (William)",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 22
+ },
+ {
+  "source_job": "H237",
+  "later_job": "direct:58b682b",
+  "later_sha": "58b682bca8a6a8985c88f257cbcfca71defad2ad",
+  "later_ts": 1796130420,
+  "later_subject": "P97: the hopper starts an integrator only when none is open; the watcher can start one on William's word",
+  "days_later": 1.27,
+  "lines_changed": 16,
+  "files": [
+   "tools/hopper_settings.py",
+   "tools/job.py"
+  ],
+  "category": "c",
+  "evidence": "direct:58b682b (16L): William policy/design change \u2014 P97: the hopper starts an integrator only when none is open; the watcher can start one on ",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 23
+ },
+ {
+  "source_job": "H249",
+  "later_job": "H530",
+  "later_sha": "8432fa5a1c9e545b2076356e1bece6289fdfdddd",
+  "later_ts": 1797196838,
+  "later_subject": "Merge codex/h530-plans-in-freecad: H530: record worker feedback",
+  "days_later": 12.93,
+  "lines_changed": 1,
+  "files": [
+   "worker/session.py"
+  ],
+  "category": "c",
+  "evidence": "H530 (1L): supersedes ruling from H249 \u2014 Export > Plans in FreeCAD: the plan page in the model's own file, opened in Free",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 24
+ },
+ {
+  "source_job": "H251",
+  "later_job": "H345",
+  "later_sha": "3d623171d503e8b7258f5cf455ffa0de528189cb",
+  "later_ts": 1796656803,
+  "later_subject": "Merge gemini/h345-updater-safety: H345: record worker feedback",
+  "days_later": 6.68,
+  "lines_changed": 1,
+  "files": [
+   "worker/update_old_files.py"
+  ],
+  "category": "a",
+  "evidence": "H345 (1L): bug fix (fixes worker/update_old_files.py) \u2014 The old-file updater never touches William's real files from a test",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 25
+ },
+ {
+  "source_job": "H255",
+  "later_job": "H289",
+  "later_sha": "2267722fd643e77ac1be6d6e68b8d943c4dfbee7",
+  "later_ts": 1796395704,
+  "later_subject": "Merge codex/h289-zero-floor-undo: H289: record worker feedback",
+  "days_later": 3.59,
+  "lines_changed": 1,
+  "files": [
+   "worker/session.py"
+  ],
+  "category": "a",
+  "evidence": "H289 (1L): bug fix (fixes worker/session.py) \u2014 Undo past a FreeCAD file adopted with no Napkin journal keeps FreeCAD's geometry",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 26
+ },
+ {
+  "source_job": "H266",
+  "later_job": "small-fixes:4df1989",
+  "later_sha": "4df1989cccc589f8bfcf9d4158a2350452163b1f",
+  "later_ts": 1796613305,
+  "later_subject": "Merge small-fixes: Fillet: a board rounded at a corner where three roundings meet exports again (is_line reads FreeCAD's unnamed corner curves as curved; William's draft stayed with 'undefined curve type')",
+  "days_later": 5.86,
+  "lines_changed": 1,
+  "files": [
+   "worker/export.py"
+  ],
+  "category": "a",
+  "evidence": "small-fixes:4df1989 (1L): small-fixes bug fix on worker/export.py \u2014 Merge small-fixes: Fillet: a board rounded at a corner where three roundings meet exports ",
+  "is_refactor_reshape": false,
+  "later_kind": "small-fixes",
+  "id": 27
+ },
+ {
+  "source_job": "H267",
+  "later_job": "H498",
+  "later_sha": "5e34660442a85d3206838f985ec7b2ef7f795d1c",
+  "later_ts": 1797034802,
+  "later_subject": "H498 Draft Point row grow, H499 tooling (gate test selection etc.); H493 after H498; a batch drop deletes only files from the job's branch",
+  "days_later": 10.74,
+  "lines_changed": 4,
+  "files": [
+   "tools/integrate.py"
+  ],
+  "category": "a",
+  "evidence": "H498 (4L): bug fix (fixes tools/integrate.py) \u2014 Growing a row of Draft Points: `p` is undefined, so it most likely fails",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 28
+ },
+ {
+  "source_job": "H267",
+  "later_job": "H334",
+  "later_sha": "611ebb35a85375a9011bcc8f98093f40ea4c0330",
+  "later_ts": 1796620350,
+  "later_subject": "Merge claude/h334-merge-conflict-on-branch: H334: record worker feedback",
+  "days_later": 5.95,
+  "lines_changed": 2,
+  "files": [
+   "tools/integrate.py"
+  ],
+  "category": "b",
+  "evidence": "H334 (2L): brief omitted 'conflict/worktree' case \u2014 Settle a merge conflict on the branch, not on main",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 29
+ },
+ {
+  "source_job": "H274",
+  "later_job": "H297",
+  "later_sha": "4334ea2e5658b7e3db6af4537d5f17bbe93d396e",
+  "later_ts": 1796400020,
+  "later_subject": "Merge codex/h297-piece-follows-board: H297: record worker feedback",
+  "days_later": 0.42,
+  "lines_changed": 7,
+  "files": [
+   "viewport/selection.gd",
+   "worker/assembly.py",
+   "worker/mirror.py"
+  ],
+  "category": "b",
+  "evidence": "H297 (7L): brief missed scope (recall=0.27) \u2014 Mirror, flip and move take a board's pulled piece with it (A51)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 30
+ },
+ {
+  "source_job": "H281",
+  "later_job": "direct:4e643e3",
+  "later_sha": "4e643e3a661212142f2d94842b01e5c45f1160c0",
+  "later_ts": 1796397397,
+  "later_subject": "Every mismatch log write goes through one lock (architecture review, point 3)",
+  "days_later": 0.24,
+  "lines_changed": 7,
+  "files": [
+   "viewport/document.gd"
+  ],
+  "category": "a",
+  "evidence": "direct:4e643e3 (7L): direct fix on viewport/document.gd \u2014 Every mismatch log write goes through one lock (architecture review, point 3)",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 31
+ },
+ {
+  "source_job": "H281",
+  "later_job": "H325",
+  "later_sha": "d924086dfaa9b78962a5328871652566d6fbc03e",
+  "later_ts": 1796599279,
+  "later_subject": "Merge gemini/h325-save-mismatch: H325: record worker feedback",
+  "days_later": 2.58,
+  "lines_changed": 1,
+  "files": [
+   "worker/save_check.py"
+  ],
+  "category": "a",
+  "evidence": "H325 (1L): bug fix (names H281) \u2014 Why a save's self-check saw a board move: \"Extrude001's bounding box moved\"",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 32
+ },
+ {
+  "source_job": "H281",
+  "later_job": "H527",
+  "later_sha": "9bec266f7fc859be2c91325196231a3c2cf5345b",
+  "later_ts": 1797125956,
+  "later_subject": "Merge claude/h527-orphan-freecad-crash: H527: record worker feedback",
+  "days_later": 8.67,
+  "lines_changed": 1,
+  "files": [
+   "worker/serve.py"
+  ],
+  "category": "a",
+  "evidence": "H527 (1L): bug fix (fixes worker/serve.py) \u2014 A FreeCAD left behind crashes in the background and shows a macOS crash report",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 33
+ },
+ {
+  "source_job": "H282",
+  "later_job": "direct:4e643e3",
+  "later_sha": "4e643e3a661212142f2d94842b01e5c45f1160c0",
+  "later_ts": 1796397397,
+  "later_subject": "Every mismatch log write goes through one lock (architecture review, point 3)",
+  "days_later": 0.21,
+  "lines_changed": 2,
+  "files": [
+   "viewport/worker_process.gd",
+   "worker/protocol_spec.py"
+  ],
+  "category": "a",
+  "evidence": "direct:4e643e3 (2L): direct fix on viewport/worker_process.gd \u2014 Every mismatch log write goes through one lock (architecture review, point 3)",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 34
+ },
+ {
+  "source_job": "H284",
+  "later_job": "H297",
+  "later_sha": "4334ea2e5658b7e3db6af4537d5f17bbe93d396e",
+  "later_ts": 1796400020,
+  "later_subject": "Merge codex/h297-piece-follows-board: H297: record worker feedback",
+  "days_later": 0.42,
+  "lines_changed": 2,
+  "files": [
+   "viewport/selection.gd"
+  ],
+  "category": "b",
+  "evidence": "H297 (2L): brief missed scope (recall=0.46) \u2014 Mirror, flip and move take a board's pulled piece with it (A51)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 35
+ },
+ {
+  "source_job": "H284",
+  "later_job": "H383",
+  "later_sha": "9dc84c4e3f7d25ed9838ef0432ef3bbba3fa4c4e",
+  "later_ts": 1796778286,
+  "later_subject": "Merge gemini/h383-window-test-failures: H383: record worker feedback",
+  "days_later": 4.8,
+  "lines_changed": 2,
+  "files": [
+   "viewport/selection.gd"
+  ],
+  "category": "b",
+  "evidence": "H383 (2L): brief missed scope (recall=0.46) \u2014 Fix the four window-test failures from today's merges (T309)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 36
+ },
+ {
+  "source_job": "H284",
+  "later_job": "H442",
+  "later_sha": "9f00a7ace998078d8fa62e8457de2077cb4be8af",
+  "later_ts": 1796974028,
+  "later_subject": "Merge claude/h442-apply-on-focus-out: H442: record worker feedback",
+  "days_later": 7.06,
+  "lines_changed": 1,
+  "files": [
+   "viewport/property_panel.gd"
+  ],
+  "category": "b",
+  "evidence": "H442 (1L): brief missed scope (recall=0.46) \u2014 Properties: clicking out of a field applies the edit (fix)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 37
+ },
+ {
+  "source_job": "H285",
+  "later_job": "H519",
+  "later_sha": "3afd929e1e985ba23032ceb91de47fd16ff2d1ab",
+  "later_ts": 1797125949,
+  "later_subject": "Merge codex/h519-properties-every-kind: H519: record worker feedback",
+  "days_later": 8.67,
+  "lines_changed": 12,
+  "files": [
+   "viewport/property_panel.gd",
+   "worker/object_properties.py"
+  ],
+  "category": "c",
+  "evidence": "H519 (12L): William design/behaviour specification \u2014 Properties: every kind of board is editable, with its own history (one general way)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 38
+ },
+ {
+  "source_job": "H285",
+  "later_job": "H441",
+  "later_sha": "5d6f4e30718ccfa5233168e0644d0f33fa968d9b",
+  "later_ts": 1796974026,
+  "later_subject": "Merge claude/h441-rotation-turns-whole-board: H441: record worker feedback",
+  "days_later": 6.92,
+  "lines_changed": 8,
+  "files": [
+   "worker/object_properties.py"
+  ],
+  "category": "a",
+  "evidence": "H441 (8L): bug fix (names H285) \u2014 Properties' Rotation turns the whole board with all its edits, and never steps the bo",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 39
+ },
+ {
+  "source_job": "H293",
+  "later_job": "H297",
+  "later_sha": "4334ea2e5658b7e3db6af4537d5f17bbe93d396e",
+  "later_ts": 1796400020,
+  "later_subject": "Merge codex/h297-piece-follows-board: H297: record worker feedback",
+  "days_later": 0.05,
+  "lines_changed": 10,
+  "files": [
+   "viewport/main.gd",
+   "viewport/selection.gd",
+   "worker/serve.py"
+  ],
+  "category": "a",
+  "evidence": "H297 (10L): bug fix (names H293) \u2014 Mirror, flip and move take a board's pulled piece with it (A51)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 40
+ },
+ {
+  "source_job": "H299",
+  "later_job": "H385",
+  "later_sha": "bdfc3d040b8e052a1722131a5df22e1e79a60078",
+  "later_ts": 1796789065,
+  "later_subject": "Merge gemini/h385-wall-mount-reopen-rejection: H385: record worker feedback",
+  "days_later": 3.4,
+  "lines_changed": 1,
+  "files": [
+   "worker/plane_fit.py"
+  ],
+  "category": "a",
+  "evidence": "H385 (1L): bug fix (fixes worker/plane_fit.py) \u2014 William's wall mount loses a board on reopen: new_board with a fit fails \"type must b",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 41
+ },
+ {
+  "source_job": "H301",
+  "later_job": "small-fixes:44ec6d0",
+  "later_sha": "44ec6d006156aaa3648c41f6e16f2ffff3d896ff",
+  "later_ts": 1796607419,
+  "later_subject": "Merge small-fixes: Construction guides and dashed previews (guide, arc corner, fillet) dashed on screen like the negative axes (William)",
+  "days_later": 0.8,
+  "lines_changed": 8,
+  "files": [
+   "viewport/presenter.gd"
+  ],
+  "category": "a",
+  "evidence": "small-fixes:44ec6d0 (8L): small-fixes bug fix on viewport/presenter.gd \u2014 Merge small-fixes: Construction guides and dashed previews (guide, arc corner, fillet) das",
+  "is_refactor_reshape": false,
+  "later_kind": "small-fixes",
+  "id": 42
+ },
+ {
+  "source_job": "H304",
+  "later_job": "H347",
+  "later_sha": "f95b7829727f60a90974b6da255d79422b67a3d8",
+  "later_ts": 1796656415,
+  "later_subject": "Merge gemini/h347-axis-snap-length: H347: record worker feedback",
+  "days_later": 0.85,
+  "lines_changed": 5,
+  "files": [
+   "viewport/inference.gd"
+  ],
+  "category": "a",
+  "evidence": "H347 (5L): bug fix (names H304) \u2014 Axis snapping follows the drawn axes, both directions",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 43
+ },
+ {
+  "source_job": "H305",
+  "later_job": "small-fixes:d43126f",
+  "later_sha": "d43126f0af6e22388c471bc2cb7c302a5ee4f1bd",
+  "later_ts": 1796606820,
+  "later_subject": "Merge small-fixes: Negative axes: dashes measured on screen (8 pt on, 12 pt off) in the line shader, so they read as dashed at any zoom (William)",
+  "days_later": 0.25,
+  "lines_changed": 2,
+  "files": [
+   "viewport/presenter.gd"
+  ],
+  "category": "c",
+  "evidence": "small-fixes:d43126f (2L): William feel/visual tweak \u2014 Merge small-fixes: Negative axes: dashes measured on screen (8 pt on, 12 pt off) in the li",
+  "is_refactor_reshape": false,
+  "later_kind": "small-fixes",
+  "id": 44
+ },
+ {
+  "source_job": "H305",
+  "later_job": "small-fixes:a564a68",
+  "later_sha": "a564a684aa944423e078736b71ed41e4479baeba",
+  "later_ts": 1796606531,
+  "later_subject": "Merge small-fixes: Negative axes: dashes twice as far apart (one per 40 mm) so a far axis still reads as dashed (William)",
+  "days_later": 0.25,
+  "lines_changed": 1,
+  "files": [
+   "viewport/presenter.gd"
+  ],
+  "category": "c",
+  "evidence": "small-fixes:a564a68 (1L): William feel/visual tweak \u2014 Merge small-fixes: Negative axes: dashes twice as far apart (one per 40 mm) so a far axis ",
+  "is_refactor_reshape": false,
+  "later_kind": "small-fixes",
+  "id": 45
+ },
+ {
+  "source_job": "H308",
+  "later_job": "H340",
+  "later_sha": "0eeb57794974f3c0b7129785f8505dc808a54f55",
+  "later_ts": 1796674714,
+  "later_subject": "Merge gemini/h340-board-kind-layer: H340: record worker feedback",
+  "days_later": 0.67,
+  "lines_changed": 85,
+  "files": [
+   "worker/assembly.py",
+   "worker/export.py",
+   "worker/model.py",
+   "worker/move.py",
+   "worker/plane_fit.py",
+   "worker/push.py",
+   "worker/visibility.py"
+  ],
+  "category": "a",
+  "evidence": "H340 (85L): refactor fixing H308's implementation \u2014 One board-kind layer in the worker",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 46
+ },
+ {
+  "source_job": "H308",
+  "later_job": "H506",
+  "later_sha": "5001c08843c08288159b5502285c3d3cee6966a0",
+  "later_ts": 1797091832,
+  "later_subject": "Merge codex/h506-pull-separate-default: H506: record worker feedback",
+  "days_later": 5.5,
+  "lines_changed": 3,
+  "files": [
+   "viewport/tools/push_tool.gd"
+  ],
+  "category": "c",
+  "evidence": "H506 (3L): supersedes ruling from H308 \u2014 A pull off a face makes a separate board by default, riding on the board it came",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 47
+ },
+ {
+  "source_job": "H308",
+  "later_job": "H330",
+  "later_sha": "f0bd4690f3b258366c4ab1d4fef2ef992e81d1b0",
+  "later_ts": 1796620590,
+  "later_subject": "Merge gemini/h330-row-copy-volume: H330: record worker feedback",
+  "days_later": 0.04,
+  "lines_changed": 1,
+  "files": [
+   "worker/model.py"
+  ],
+  "category": "a",
+  "evidence": "H330 (1L): bug fix (names H308) \u2014 Row copies report the whole row's volume",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 48
+ },
+ {
+  "source_job": "H310",
+  "later_job": "small-fixes:4df1989",
+  "later_sha": "4df1989cccc589f8bfcf9d4158a2350452163b1f",
+  "later_ts": 1796613305,
+  "later_subject": "Merge small-fixes: Fillet: a board rounded at a corner where three roundings meet exports again (is_line reads FreeCAD's unnamed corner curves as curved; William's draft stayed with 'undefined curve type')",
+  "days_later": 0.16,
+  "lines_changed": 2,
+  "files": [
+   "worker/fillet.py"
+  ],
+  "category": "a",
+  "evidence": "small-fixes:4df1989 (2L): small-fixes bug fix on worker/fillet.py \u2014 Merge small-fixes: Fillet: a board rounded at a corner where three roundings meet exports ",
+  "is_refactor_reshape": false,
+  "later_kind": "small-fixes",
+  "id": 49
+ },
+ {
+  "source_job": "H311",
+  "later_job": "H340",
+  "later_sha": "0eeb57794974f3c0b7129785f8505dc808a54f55",
+  "later_ts": 1796674714,
+  "later_subject": "Merge gemini/h340-board-kind-layer: H340: record worker feedback",
+  "days_later": 0.58,
+  "lines_changed": 24,
+  "files": [
+   "worker/solid_tools.py"
+  ],
+  "category": "a",
+  "evidence": "H340 (24L): refactor fixing H311's implementation \u2014 One board-kind layer in the worker",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 50
+ },
+ {
+  "source_job": "H316",
+  "later_job": "small-fixes:df68cf7",
+  "later_sha": "df68cf776b340425ce4276167fd92d399c00eab9",
+  "later_ts": 1796615590,
+  "later_subject": "Merge small-fixes: Curved-region cuts on inch boards: the window's single-precision outline is put on the face, and a sketch's straight sides snap onto its arcs' ends (William's corner cuts: 'region no longer matches the native curved face')",
+  "days_later": 0.25,
+  "lines_changed": 1,
+  "files": [
+   "worker/model.py"
+  ],
+  "category": "a",
+  "evidence": "small-fixes:df68cf7 (1L): small-fixes bug fix on worker/model.py \u2014 Merge small-fixes: Curved-region cuts on inch boards: the window's single-precision outlin",
+  "is_refactor_reshape": false,
+  "later_kind": "small-fixes",
+  "id": 51
+ },
+ {
+  "source_job": "H316",
+  "later_job": "H345",
+  "later_sha": "3d623171d503e8b7258f5cf455ffa0de528189cb",
+  "later_ts": 1796656803,
+  "later_subject": "Merge gemini/h345-updater-safety: H345: record worker feedback",
+  "days_later": 0.73,
+  "lines_changed": 1,
+  "files": [
+   "worker/update_old_files.py"
+  ],
+  "category": "a",
+  "evidence": "H345 (1L): bug fix (fixes worker/update_old_files.py) \u2014 The old-file updater never touches William's real files from a test",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 52
+ },
+ {
+  "source_job": "H317",
+  "later_job": "H330",
+  "later_sha": "f0bd4690f3b258366c4ab1d4fef2ef992e81d1b0",
+  "later_ts": 1796620590,
+  "later_subject": "Merge gemini/h330-row-copy-volume: H330: record worker feedback",
+  "days_later": 0.08,
+  "lines_changed": 3,
+  "files": [
+   "worker/session.py"
+  ],
+  "category": "a",
+  "evidence": "H330 (3L): bug fix (names H317) \u2014 Row copies report the whole row's volume",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 53
+ },
+ {
+  "source_job": "H317",
+  "later_job": "H506",
+  "later_sha": "5001c08843c08288159b5502285c3d3cee6966a0",
+  "later_ts": 1797091832,
+  "later_subject": "Merge codex/h506-pull-separate-default: H506: record worker feedback",
+  "days_later": 5.53,
+  "lines_changed": 1,
+  "files": [
+   "worker/push.py"
+  ],
+  "category": "c",
+  "evidence": "H506 (1L): supersedes ruling from H317 \u2014 A pull off a face makes a separate board by default, riding on the board it came",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 54
+ },
+ {
+  "source_job": "H317",
+  "later_job": "H516",
+  "later_sha": "c5475922fa94fc90af5842943a17e77ac6f45d8a",
+  "later_ts": 1797108175,
+  "later_subject": "Merge codex/h516-row-delete-unique-leftovers: H516: record worker feedback",
+  "days_later": 5.72,
+  "lines_changed": 1,
+  "files": [
+   "worker/model.py"
+  ],
+  "category": "b",
+  "evidence": "H516 (1L): brief missed scope (recall=0.38) \u2014 Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 55
+ },
+ {
+  "source_job": "H317",
+  "later_job": "H519",
+  "later_sha": "3afd929e1e985ba23032ceb91de47fd16ff2d1ab",
+  "later_ts": 1797125949,
+  "later_subject": "Merge codex/h519-properties-every-kind: H519: record worker feedback",
+  "days_later": 5.93,
+  "lines_changed": 1,
+  "files": [
+   "worker/object_properties.py"
+  ],
+  "category": "c",
+  "evidence": "H519 (1L): William design/behaviour specification \u2014 Properties: every kind of board is editable, with its own history (one general way)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 56
+ },
+ {
+  "source_job": "H326",
+  "later_job": "H527",
+  "later_sha": "9bec266f7fc859be2c91325196231a3c2cf5345b",
+  "later_ts": 1797125956,
+  "later_subject": "Merge claude/h527-orphan-freecad-crash: H527: record worker feedback",
+  "days_later": 6.08,
+  "lines_changed": 8,
+  "files": [
+   "tools/freecad_probe.py"
+  ],
+  "category": "a",
+  "evidence": "H527 (8L): bug fix (fixes tools/freecad_probe.py) \u2014 A FreeCAD left behind crashes in the background and shows a macOS crash report",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 57
+ },
+ {
+  "source_job": "H330",
+  "later_job": "H340",
+  "later_sha": "0eeb57794974f3c0b7129785f8505dc808a54f55",
+  "later_ts": 1796674714,
+  "later_subject": "Merge gemini/h340-board-kind-layer: H340: record worker feedback",
+  "days_later": 0.63,
+  "lines_changed": 26,
+  "files": [
+   "worker/model.py",
+   "worker/session.py"
+  ],
+  "category": "a",
+  "evidence": "H340 (26L): refactor fixing H330's implementation \u2014 One board-kind layer in the worker",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 58
+ },
+ {
+  "source_job": "H336",
+  "later_job": "H340",
+  "later_sha": "0eeb57794974f3c0b7129785f8505dc808a54f55",
+  "later_ts": 1796674714,
+  "later_subject": "Merge gemini/h340-board-kind-layer: H340: record worker feedback",
+  "days_later": 0.22,
+  "lines_changed": 8,
+  "files": [
+   "worker/assembly.py",
+   "worker/export.py",
+   "worker/model.py",
+   "worker/move.py",
+   "worker/plane_fit.py"
+  ],
+  "category": "a",
+  "evidence": "H340 (8L): refactor fixing H336's implementation \u2014 One board-kind layer in the worker",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 59
+ },
+ {
+  "source_job": "H336",
+  "later_job": "H441",
+  "later_sha": "5d6f4e30718ccfa5233168e0644d0f33fa968d9b",
+  "later_ts": 1796974026,
+  "later_subject": "Merge claude/h441-rotation-turns-whole-board: H441: record worker feedback",
+  "days_later": 3.69,
+  "lines_changed": 1,
+  "files": [
+   "worker/object_properties.py"
+  ],
+  "category": "a",
+  "evidence": "H441 (1L): bug fix (fixes worker/object_properties.py) \u2014 Properties' Rotation turns the whole board with all its edits, and never steps the bo",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 60
+ },
+ {
+  "source_job": "H337",
+  "later_job": "H340",
+  "later_sha": "0eeb57794974f3c0b7129785f8505dc808a54f55",
+  "later_ts": 1796674714,
+  "later_subject": "Merge gemini/h340-board-kind-layer: H340: record worker feedback",
+  "days_later": 0.12,
+  "lines_changed": 93,
+  "files": [
+   "worker/rows.py"
+  ],
+  "category": "a",
+  "evidence": "H340 (93L): refactor fixing H337's implementation \u2014 One board-kind layer in the worker",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 61
+ },
+ {
+  "source_job": "H337",
+  "later_job": "H503",
+  "later_sha": "a9802e0a6d1c3c188c730a3c014137cb4a2d7c4d",
+  "later_ts": 1797087540,
+  "later_subject": "Merge bakeoff/h503-A: H503: record worker feedback",
+  "days_later": 4.9,
+  "lines_changed": 43,
+  "files": [
+   "worker/rows.py"
+  ],
+  "category": "b",
+  "evidence": "H503 (43L): brief omitted 'every-kind' case \u2014 Polar rows: Delete and Make Unique work on every board of the row",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 62
+ },
+ {
+  "source_job": "H337",
+  "later_job": "H516",
+  "later_sha": "c5475922fa94fc90af5842943a17e77ac6f45d8a",
+  "later_ts": 1797108175,
+  "later_subject": "Merge codex/h516-row-delete-unique-leftovers: H516: record worker feedback",
+  "days_later": 5.14,
+  "lines_changed": 21,
+  "files": [
+   "worker/rows.py"
+  ],
+  "category": "b",
+  "evidence": "H516 (21L): brief omitted 'every-kind' case \u2014 Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 63
+ },
+ {
+  "source_job": "H340",
+  "later_job": "H516",
+  "later_sha": "c5475922fa94fc90af5842943a17e77ac6f45d8a",
+  "later_ts": 1797108175,
+  "later_subject": "Merge codex/h516-row-delete-unique-leftovers: H516: record worker feedback",
+  "days_later": 5.02,
+  "lines_changed": 7,
+  "files": [
+   "worker/board_kinds.py",
+   "worker/push.py"
+  ],
+  "category": "a",
+  "evidence": "H516 (7L): bug fix (fixes worker/board_kinds.py) \u2014 Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 64
+ },
+ {
+  "source_job": "H340",
+  "later_job": "H503",
+  "later_sha": "a9802e0a6d1c3c188c730a3c014137cb4a2d7c4d",
+  "later_ts": 1797087540,
+  "later_subject": "Merge bakeoff/h503-A: H503: record worker feedback",
+  "days_later": 4.78,
+  "lines_changed": 4,
+  "files": [
+   "worker/rows.py"
+  ],
+  "category": "a",
+  "evidence": "H503 (4L): bug fix (fixes worker/rows.py) \u2014 Polar rows: Delete and Make Unique work on every board of the row",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 65
+ },
+ {
+  "source_job": "H340",
+  "later_job": "H519",
+  "later_sha": "3afd929e1e985ba23032ceb91de47fd16ff2d1ab",
+  "later_ts": 1797125949,
+  "later_subject": "Merge codex/h519-properties-every-kind: H519: record worker feedback",
+  "days_later": 5.22,
+  "lines_changed": 1,
+  "files": [
+   "worker/object_properties.py"
+  ],
+  "category": "c",
+  "evidence": "H519 (1L): William design/behaviour specification \u2014 Properties: every kind of board is editable, with its own history (one general way)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 66
+ },
+ {
+  "source_job": "H354",
+  "later_job": "H506",
+  "later_sha": "5001c08843c08288159b5502285c3d3cee6966a0",
+  "later_ts": 1797091832,
+  "later_subject": "Merge codex/h506-pull-separate-default: H506: record worker feedback",
+  "days_later": 4.62,
+  "lines_changed": 5,
+  "files": [
+   "viewport/tools/push_tool.gd"
+  ],
+  "category": "c",
+  "evidence": "H506 (5L): supersedes ruling from H354 \u2014 A pull off a face makes a separate board by default, riding on the board it came",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 67
+ },
+ {
+  "source_job": "H366",
+  "later_job": "direct:b1a336e",
+  "later_sha": "b1a336efadbd089d5338c0cd2e7c31c80ee25b18",
+  "later_ts": 1797110349,
+  "later_subject": "P107: William's feedback always becomes work (a fix, a brief, or a To-do naming the question); the digest brief and integrator guide say so",
+  "days_later": 4.68,
+  "lines_changed": 2,
+  "files": [
+   "tools/job.py"
+  ],
+  "category": "c",
+  "evidence": "direct:b1a336e (2L): William policy/design change \u2014 P107: William's feedback always becomes work (a fix, a brief, or a To-do naming the questi",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 68
+ },
+ {
+  "source_job": "H370",
+  "later_job": "H469",
+  "later_sha": "45d19cd0b8d999f537b2f6c3f97c6668464b465f",
+  "later_ts": 1797016899,
+  "later_subject": "Merge claude/h469-rotate-axis-precision: H469: record worker feedback",
+  "days_later": 3.24,
+  "lines_changed": 2,
+  "files": [
+   "viewport/tools/rotate_tool.gd"
+  ],
+  "category": "a",
+  "evidence": "H469 (2L): bug fix (fixes viewport/tools/rotate_tool.gd) \u2014 Rotate: the turn FreeCAD makes is the turn the draft showed (axis sent unrounded)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 69
+ },
+ {
+  "source_job": "H371",
+  "later_job": "H503",
+  "later_sha": "a9802e0a6d1c3c188c730a3c014137cb4a2d7c4d",
+  "later_ts": 1797087540,
+  "later_subject": "Merge bakeoff/h503-A: H503: record worker feedback",
+  "days_later": 4.05,
+  "lines_changed": 12,
+  "files": [
+   "worker/model.py",
+   "worker/object_properties.py"
+  ],
+  "category": "b",
+  "evidence": "H503 (12L): brief missed scope (recall=0.36) \u2014 Polar rows: Delete and Make Unique work on every board of the row",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 70
+ },
+ {
+  "source_job": "H372",
+  "later_job": "H407",
+  "later_sha": "a8153758611af5ad062601ea80af011ca54476ad",
+  "later_ts": 1796847822,
+  "later_subject": "Merge gemini/h407-line-arc-plane-check: H407: record worker feedback",
+  "days_later": 1.25,
+  "lines_changed": 5,
+  "files": [
+   "viewport/tools/line_tool.gd"
+  ],
+  "category": "a",
+  "evidence": "H407 (5L): bug fix (fixes viewport/tools/line_tool.gd) \u2014 Line and Arc miss a face's plane by float32 rounding, as Push/Pull did (H389)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 71
+ },
+ {
+  "source_job": "H372",
+  "later_job": "H473",
+  "later_sha": "bd60cde89a40fd1f618097d58ca614ce9976aa76",
+  "later_ts": 1797021324,
+  "later_subject": "Merge claude/h473-unit-normals-unrounded: H473: record worker feedback",
+  "days_later": 3.25,
+  "lines_changed": 2,
+  "files": [
+   "viewport/tools/polygon_tool.gd",
+   "viewport/tools/rect_tool.gd"
+  ],
+  "category": "a",
+  "evidence": "H473 (2L): bug fix (fixes viewport/tools/polygon_tool.gd) \u2014 Tools: unit directions go to FreeCAD unrounded, so drafts on tilted faces match (afte",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 72
+ },
+ {
+  "source_job": "H373",
+  "later_job": "H473",
+  "later_sha": "bd60cde89a40fd1f618097d58ca614ce9976aa76",
+  "later_ts": 1797021324,
+  "later_subject": "Merge claude/h473-unit-normals-unrounded: H473: record worker feedback",
+  "days_later": 3.14,
+  "lines_changed": 1,
+  "files": [
+   "viewport/tools/push_tool.gd"
+  ],
+  "category": "a",
+  "evidence": "H473 (1L): bug fix (fixes viewport/tools/push_tool.gd) \u2014 Tools: unit directions go to FreeCAD unrounded, so drafts on tilted faces match (afte",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 73
+ },
+ {
+  "source_job": "H375",
+  "later_job": "H383",
+  "later_sha": "9dc84c4e3f7d25ed9838ef0432ef3bbba3fa4c4e",
+  "later_ts": 1796778286,
+  "later_subject": "Merge gemini/h383-window-test-failures: H383: record worker feedback",
+  "days_later": 0.3,
+  "lines_changed": 1,
+  "files": [
+   "viewport/tools/push_tool.gd"
+  ],
+  "category": "a",
+  "evidence": "H383 (1L): bug fix (names H375) \u2014 Fix the four window-test failures from today's merges (T309)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 74
+ },
+ {
+  "source_job": "H378",
+  "later_job": "H383",
+  "later_sha": "9dc84c4e3f7d25ed9838ef0432ef3bbba3fa4c4e",
+  "later_ts": 1796778286,
+  "later_subject": "Merge gemini/h383-window-test-failures: H383: record worker feedback",
+  "days_later": 0.33,
+  "lines_changed": 1,
+  "files": [
+   "viewport/level_trail.gd"
+  ],
+  "category": "a",
+  "evidence": "H383 (1L): bug fix (names H378) \u2014 Fix the four window-test failures from today's merges (T309)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 75
+ },
+ {
+  "source_job": "H389",
+  "later_job": "H407",
+  "later_sha": "a8153758611af5ad062601ea80af011ca54476ad",
+  "later_ts": 1796847822,
+  "later_subject": "Merge gemini/h407-line-arc-plane-check: H407: record worker feedback",
+  "days_later": 0.64,
+  "lines_changed": 28,
+  "files": [
+   "viewport/tools/push_tool.gd"
+  ],
+  "category": "a",
+  "evidence": "H407 (28L): bug fix (names H389) \u2014 Line and Arc miss a face's plane by float32 rounding, as Push/Pull did (H389)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 76
+ },
+ {
+  "source_job": "H393",
+  "later_job": "H401",
+  "later_sha": "47ea036bf63724b072961398c7cf4d450e9e766f",
+  "later_ts": 1796845271,
+  "later_subject": "Merge gemini/h401-leftover-bottom-line-short-edges: H401: record worker feedback",
+  "days_later": 0.13,
+  "lines_changed": 1,
+  "files": [
+   "viewport/tools/fillet_tool.gd"
+  ],
+  "category": "c",
+  "evidence": "H401 (1L): William design/behaviour specification \u2014 The old bottom line stays after pulling the bottom of a box; a short picked edge show",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 77
+ },
+ {
+  "source_job": "H394",
+  "later_job": "H516",
+  "later_sha": "c5475922fa94fc90af5842943a17e77ac6f45d8a",
+  "later_ts": 1797108175,
+  "later_subject": "Merge codex/h516-row-delete-unique-leftovers: H516: record worker feedback",
+  "days_later": 3.09,
+  "lines_changed": 1,
+  "files": [
+   "worker/push.py"
+  ],
+  "category": "b",
+  "evidence": "H516 (1L): brief omitted 'every-kind' case \u2014 Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 78
+ },
+ {
+  "source_job": "H396",
+  "later_job": "H528",
+  "later_sha": "d6bf70ee1d6731b460f73a363d4964e3ce1b5221",
+  "later_ts": 1797145345,
+  "later_subject": "Merge gemini/h528-axis-inference-foreshortened: H528: record worker feedback",
+  "days_later": 3.6,
+  "lines_changed": 10,
+  "files": [
+   "viewport/tools/guide_tool.gd"
+  ],
+  "category": "a",
+  "evidence": "H528 (10L): bug fix (fixes viewport/tools/guide_tool.gd) \u2014 Guide: a parallel guide can leave the face it started on, along the axis you follow",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 79
+ },
+ {
+  "source_job": "H396",
+  "later_job": "H397",
+  "later_sha": "ed8e416879ca5c03912f9dde038c02d67cf030f4",
+  "later_ts": 1796840392,
+  "later_subject": "Merge gemini/h397-guide-near-fillets: H397: record worker feedback",
+  "days_later": 0.08,
+  "lines_changed": 1,
+  "files": [
+   "viewport/tools/guide_tool.gd"
+  ],
+  "category": "a",
+  "evidence": "H397 (1L): bug fix (names H396) \u2014 Guide tool: a parallel guide from an edge next to a fillet (T313)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 80
+ },
+ {
+  "source_job": "H397",
+  "later_job": "H543",
+  "later_sha": "19d3f97878b0abda50f9c6c4813dd7e5589be062",
+  "later_ts": 1797200059,
+  "later_subject": "Merge gemini/h543-snap-fallback-curved-only: H543: record worker feedback",
+  "days_later": 4.16,
+  "lines_changed": 1,
+  "files": [
+   "viewport/inference.gd"
+  ],
+  "category": "a",
+  "evidence": "H543 (1L): bug fix (names H397) \u2014 Snap: the straight-edge fallback only on a curved face (T350)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 81
+ },
+ {
+  "source_job": "H398",
+  "later_job": "H505",
+  "later_sha": "fee5fd302cfe36694de1b61949f08d3970d7d0f3",
+  "later_ts": 1797051908,
+  "later_subject": "Merge codex/h505-grid-fade-and-step-line: H505: record worker feedback",
+  "days_later": 2.52,
+  "lines_changed": 6,
+  "files": [
+   "viewport/units.gd"
+  ],
+  "category": "c",
+  "evidence": "H505 (6L): William design/feel update \u2014 The grid comes in smoothly as you zoom; the Board history step line goes grey wi",
+  "is_refactor_reshape": false,
+  "later_kind": "tooling",
+  "id": 82
+ },
+ {
+  "source_job": "H398",
+  "later_job": "H439",
+  "later_sha": "5dd2df9ca99f68633a7beae355ebe64d74b0db5f",
+  "later_ts": 1796974023,
+  "later_subject": "Merge claude/h439-imperial-grid-snap: H439: record worker feedback",
+  "days_later": 1.62,
+  "lines_changed": 2,
+  "files": [
+   "viewport/units.gd"
+  ],
+  "category": "a",
+  "evidence": "H439 (2L): bug fix (fixes viewport/units.gd) \u2014 Grid snap follows the minor grid lines you can see, in any units (T328)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 83
+ },
+ {
+  "source_job": "H408",
+  "later_job": "H519",
+  "later_sha": "3afd929e1e985ba23032ceb91de47fd16ff2d1ab",
+  "later_ts": 1797125949,
+  "later_subject": "Merge codex/h519-properties-every-kind: H519: record worker feedback",
+  "days_later": 2.52,
+  "lines_changed": 11,
+  "files": [
+   "worker/export.py",
+   "worker/model.py",
+   "worker/naming.py"
+  ],
+  "category": "c",
+  "evidence": "H519 (11L): William design/behaviour specification \u2014 Properties: every kind of board is editable, with its own history (one general way)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 84
+ },
+ {
+  "source_job": "H412",
+  "later_job": "H417",
+  "later_sha": "501905b0fd049ae6bfef2b0ef2a1c02cfb49b15a",
+  "later_ts": 1796927533,
+  "later_subject": "Merge claude/h417-touches-fill-note: H417: record worker feedback",
+  "days_later": 0.14,
+  "lines_changed": 3,
+  "files": [
+   "tools/handoff.py"
+  ],
+  "category": "a",
+  "evidence": "H417 (3L): follow-up fixing bug in H412 \u2014 handoff.py: the Touches note it writes mustn't fail its own check; README names ",
+  "is_refactor_reshape": false,
+  "later_kind": "tooling",
+  "id": 85
+ },
+ {
+  "source_job": "H426",
+  "later_job": "H519",
+  "later_sha": "3afd929e1e985ba23032ceb91de47fd16ff2d1ab",
+  "later_ts": 1797125949,
+  "later_subject": "Merge codex/h519-properties-every-kind: H519: record worker feedback",
+  "days_later": 1.97,
+  "lines_changed": 4,
+  "files": [
+   "worker/object_properties.py"
+  ],
+  "category": "c",
+  "evidence": "H519 (4L): William design/behaviour specification \u2014 Properties: every kind of board is editable, with its own history (one general way)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 86
+ },
+ {
+  "source_job": "H426",
+  "later_job": "H441",
+  "later_sha": "5d6f4e30718ccfa5233168e0644d0f33fa968d9b",
+  "later_ts": 1796974026,
+  "later_subject": "Merge claude/h441-rotation-turns-whole-board: H441: record worker feedback",
+  "days_later": 0.22,
+  "lines_changed": 1,
+  "files": [
+   "worker/object_properties.py"
+  ],
+  "category": "a",
+  "evidence": "H441 (1L): bug fix (names H426) \u2014 Properties' Rotation turns the whole board with all its edits, and never steps the bo",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 87
+ },
+ {
+  "source_job": "H431",
+  "later_job": "H441",
+  "later_sha": "5d6f4e30718ccfa5233168e0644d0f33fa968d9b",
+  "later_ts": 1796974026,
+  "later_subject": "Merge claude/h441-rotation-turns-whole-board: H441: record worker feedback",
+  "days_later": 0.07,
+  "lines_changed": 1,
+  "files": [
+   "worker/serve.py"
+  ],
+  "category": "a",
+  "evidence": "H441 (1L): bug fix (fixes worker/serve.py) \u2014 Properties' Rotation turns the whole board with all its edits, and never steps the bo",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 88
+ },
+ {
+  "source_job": "H436",
+  "later_job": "H513",
+  "later_sha": "ef3f15e174abddbe621b167789038aae1a4b21f9",
+  "later_ts": 1797102469,
+  "later_subject": "Merge claude/h513-one-leave-model-path: H513: record worker feedback",
+  "days_later": 1.41,
+  "lines_changed": 1,
+  "files": [
+   "viewport/save_prompts.gd"
+  ],
+  "category": "a",
+  "evidence": "H513 (1L): bug fix (fixes viewport/save_prompts.gd) \u2014 Leaving a model is one path with one guarantee",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 89
+ },
+ {
+  "source_job": "H439",
+  "later_job": "H505",
+  "later_sha": "fee5fd302cfe36694de1b61949f08d3970d7d0f3",
+  "later_ts": 1797051908,
+  "later_subject": "Merge codex/h505-grid-fade-and-step-line: H505: record worker feedback",
+  "days_later": 0.9,
+  "lines_changed": 3,
+  "files": [
+   "viewport/units.gd"
+  ],
+  "category": "c",
+  "evidence": "H505 (3L): William design/feel update \u2014 The grid comes in smoothly as you zoom; the Board history step line goes grey wi",
+  "is_refactor_reshape": false,
+  "later_kind": "tooling",
+  "id": 90
+ },
+ {
+  "source_job": "H446",
+  "later_job": "H519",
+  "later_sha": "3afd929e1e985ba23032ceb91de47fd16ff2d1ab",
+  "later_ts": 1797125949,
+  "later_subject": "Merge codex/h519-properties-every-kind: H519: record worker feedback",
+  "days_later": 1.76,
+  "lines_changed": 1,
+  "files": [
+   "worker/naming.py"
+  ],
+  "category": "c",
+  "evidence": "H519 (1L): William design/behaviour specification \u2014 Properties: every kind of board is editable, with its own history (one general way)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 91
+ },
+ {
+  "source_job": "H449",
+  "later_job": "H519",
+  "later_sha": "3afd929e1e985ba23032ceb91de47fd16ff2d1ab",
+  "later_ts": 1797125949,
+  "later_subject": "Merge codex/h519-properties-every-kind: H519: record worker feedback",
+  "days_later": 1.45,
+  "lines_changed": 5,
+  "files": [
+   "worker/object_properties.py"
+  ],
+  "category": "c",
+  "evidence": "H519 (5L): William design/behaviour specification \u2014 Properties: every kind of board is editable, with its own history (one general way)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 92
+ },
+ {
+  "source_job": "H451",
+  "later_job": "H505",
+  "later_sha": "fee5fd302cfe36694de1b61949f08d3970d7d0f3",
+  "later_ts": 1797051908,
+  "later_subject": "Merge codex/h505-grid-fade-and-step-line: H505: record worker feedback",
+  "days_later": 0.6,
+  "lines_changed": 3,
+  "files": [
+   "viewport/property_panel.gd"
+  ],
+  "category": "c",
+  "evidence": "H505 (3L): William design/feel update \u2014 The grid comes in smoothly as you zoom; the Board history step line goes grey wi",
+  "is_refactor_reshape": false,
+  "later_kind": "tooling",
+  "id": 93
+ },
+ {
+  "source_job": "H457",
+  "later_job": "H491",
+  "later_sha": "b47f98c173aa9ddb2ca39bbaf21637ada3e3b255",
+  "later_ts": 1797049842,
+  "later_subject": "Merge codex/h491-presenter-p7-composition-root: H491: record worker feedback",
+  "days_later": 0.38,
+  "lines_changed": 7,
+  "files": [
+   "viewport/main.gd"
+  ],
+  "category": "b",
+  "evidence": "H491 (7L): refactor fixing brief gap in H457 \u2014 Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders ",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 94
+ },
+ {
+  "source_job": "H459",
+  "later_job": "H519",
+  "later_sha": "3afd929e1e985ba23032ceb91de47fd16ff2d1ab",
+  "later_ts": 1797125949,
+  "later_subject": "Merge codex/h519-properties-every-kind: H519: record worker feedback",
+  "days_later": 1.19,
+  "lines_changed": 2,
+  "files": [
+   "viewport/properties_controller.gd"
+  ],
+  "category": "c",
+  "evidence": "H519 (2L): William design/behaviour specification \u2014 Properties: every kind of board is editable, with its own history (one general way)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 95
+ },
+ {
+  "source_job": "H474",
+  "later_job": "H476",
+  "later_sha": "40f714161f83e8d624acfa79e0116dab6bf6cfa2",
+  "later_ts": 1797022878,
+  "later_subject": "Merge claude/h476-worker-tool-nits: H476: record worker feedback",
+  "days_later": 0.02,
+  "lines_changed": 2,
+  "files": [
+   "tools/job.py"
+  ],
+  "category": "a",
+  "evidence": "H476 (2L): follow-up fixing bug in H474 \u2014 Tooling: three small fixes from H472's digest",
+  "is_refactor_reshape": false,
+  "later_kind": "tooling",
+  "id": 96
+ },
+ {
+  "source_job": "H479",
+  "later_job": "H511",
+  "later_sha": "f10cf94d92a448cb358ea08b83be531086af440a",
+  "later_ts": 1797087594,
+  "later_subject": "Merge claude/h511-save-truth-glb-order: H511: record worker feedback",
+  "days_later": 0.62,
+  "lines_changed": 1,
+  "files": [
+   "viewport/save_prompts.gd"
+  ],
+  "category": "a",
+  "evidence": "H511 (1L): bug fix (fixes viewport/save_prompts.gd) \u2014 Saving tells the truth, and the render can't stop a save",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 97
+ },
+ {
+  "source_job": "H479",
+  "later_job": "H513",
+  "later_sha": "ef3f15e174abddbe621b167789038aae1a4b21f9",
+  "later_ts": 1797102469,
+  "later_subject": "Merge claude/h513-one-leave-model-path: H513: record worker feedback",
+  "days_later": 0.8,
+  "lines_changed": 1,
+  "files": [
+   "viewport/save_prompts.gd"
+  ],
+  "category": "a",
+  "evidence": "H513 (1L): bug fix (fixes viewport/save_prompts.gd) \u2014 Leaving a model is one path with one guarantee",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 98
+ },
+ {
+  "source_job": "H483",
+  "later_job": "H529",
+  "later_sha": "44d573833b86eaa00fa09757b7312f12a08aa464",
+  "later_ts": 1797125959,
+  "later_subject": "Merge claude/h529-leftover-windows: H529: record worker feedback",
+  "days_later": 1.1,
+  "lines_changed": 1,
+  "files": [
+   "tools/bakeoff.py"
+  ],
+  "category": "a",
+  "evidence": "H529 (1L): bug fix (fixes tools/bakeoff.py) \u2014 Coder windows close themselves after bake-offs and hand launches",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 99
+ },
+ {
+  "source_job": "H485",
+  "later_job": "H510",
+  "later_sha": "3dc373b10d7daf13668179a9584ca7bd61b4578f",
+  "later_ts": 1797095949,
+  "later_subject": "Merge claude/h510-feedback-bugs-1211-night: H510: record worker feedback",
+  "days_later": 0.71,
+  "lines_changed": 2,
+  "files": [
+   "viewport/history_pictures.gd"
+  ],
+  "category": "a",
+  "evidence": "H510 (2L): bug fix (names H485) \u2014 Four bugs from William's evening session: history pictures, Shift-pan, a board vanish",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 100
+ },
+ {
+  "source_job": "H487",
+  "later_job": "H505",
+  "later_sha": "fee5fd302cfe36694de1b61949f08d3970d7d0f3",
+  "later_ts": 1797051908,
+  "later_subject": "Merge codex/h505-grid-fade-and-step-line: H505: record worker feedback",
+  "days_later": 0.15,
+  "lines_changed": 21,
+  "files": [
+   "viewport/grid.gd"
+  ],
+  "category": "c",
+  "evidence": "H505 (21L): William design/feel update \u2014 The grid comes in smoothly as you zoom; the Board history step line goes grey wi",
+  "is_refactor_reshape": false,
+  "later_kind": "tooling",
+  "id": 101
+ },
+ {
+  "source_job": "H492",
+  "later_job": "H503",
+  "later_sha": "a9802e0a6d1c3c188c730a3c014137cb4a2d7c4d",
+  "later_ts": 1797087540,
+  "later_subject": "Merge bakeoff/h503-A: H503: record worker feedback",
+  "days_later": 0.62,
+  "lines_changed": 5,
+  "files": [
+   "worker/board_kinds.py",
+   "worker/model.py",
+   "worker/rows.py"
+  ],
+  "category": "a",
+  "evidence": "H503 (5L): bug fix (fixes worker/board_kinds.py) \u2014 Polar rows: Delete and Make Unique work on every board of the row",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 102
+ },
+ {
+  "source_job": "H494",
+  "later_job": "H503",
+  "later_sha": "a9802e0a6d1c3c188c730a3c014137cb4a2d7c4d",
+  "later_ts": 1797087540,
+  "later_subject": "Merge bakeoff/h503-A: H503: record worker feedback",
+  "days_later": 0.52,
+  "lines_changed": 9,
+  "files": [
+   "worker/board_kinds.py",
+   "worker/move.py"
+  ],
+  "category": "a",
+  "evidence": "H503 (9L): bug fix (names H494) \u2014 Polar rows: Delete and Make Unique work on every board of the row",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 103
+ },
+ {
+  "source_job": "H494",
+  "later_job": "H516",
+  "later_sha": "c5475922fa94fc90af5842943a17e77ac6f45d8a",
+  "later_ts": 1797108175,
+  "later_subject": "Merge codex/h516-row-delete-unique-leftovers: H516: record worker feedback",
+  "days_later": 0.76,
+  "lines_changed": 3,
+  "files": [
+   "worker/move.py"
+  ],
+  "category": "a",
+  "evidence": "H516 (3L): bug fix (fixes worker/move.py) \u2014 Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 104
+ },
+ {
+  "source_job": "H496",
+  "later_job": "H503",
+  "later_sha": "a9802e0a6d1c3c188c730a3c014137cb4a2d7c4d",
+  "later_ts": 1797087540,
+  "later_subject": "Merge bakeoff/h503-A: H503: record worker feedback",
+  "days_later": 0.47,
+  "lines_changed": 8,
+  "files": [
+   "worker/board_kinds.py"
+  ],
+  "category": "a",
+  "evidence": "H503 (8L): bug fix (fixes worker/board_kinds.py) \u2014 Polar rows: Delete and Make Unique work on every board of the row",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 105
+ },
+ {
+  "source_job": "H496",
+  "later_job": "H516",
+  "later_sha": "c5475922fa94fc90af5842943a17e77ac6f45d8a",
+  "later_ts": 1797108175,
+  "later_subject": "Merge codex/h516-row-delete-unique-leftovers: H516: record worker feedback",
+  "days_later": 0.71,
+  "lines_changed": 3,
+  "files": [
+   "worker/board_kinds.py",
+   "worker/plane_fit.py",
+   "worker/push.py"
+  ],
+  "category": "a",
+  "evidence": "H516 (3L): bug fix (names H496) \u2014 Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 106
+ },
+ {
+  "source_job": "H497",
+  "later_job": "H519",
+  "later_sha": "3afd929e1e985ba23032ceb91de47fd16ff2d1ab",
+  "later_ts": 1797125949,
+  "later_subject": "Merge codex/h519-properties-every-kind: H519: record worker feedback",
+  "days_later": 0.39,
+  "lines_changed": 16,
+  "files": [
+   "worker/board_kinds.py",
+   "worker/model.py",
+   "worker/naming.py",
+   "worker/object_properties.py"
+  ],
+  "category": "c",
+  "evidence": "H519 (16L): William design/behaviour specification \u2014 Properties: every kind of board is editable, with its own history (one general way)",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 107
+ },
+ {
+  "source_job": "H503",
+  "later_job": "H516",
+  "later_sha": "c5475922fa94fc90af5842943a17e77ac6f45d8a",
+  "later_ts": 1797108175,
+  "later_subject": "Merge codex/h516-row-delete-unique-leftovers: H516: record worker feedback",
+  "days_later": 0.24,
+  "lines_changed": 18,
+  "files": [
+   "worker/move.py",
+   "worker/rows.py"
+  ],
+  "category": "a",
+  "evidence": "H516 (18L): bug fix (names H503) \u2014 Rows: the Delete, Make Unique and fit bugs the worker-kinds comparisons found",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 108
+ },
+ {
+  "source_job": "H523",
+  "later_job": "H533",
+  "later_sha": "eb10e96d6f0557e53f19e98ce633da0513d5a0c8",
+  "later_ts": 1797196843,
+  "later_subject": "Merge gemini/h533-mirror-middle-groups: H533: record worker feedback",
+  "days_later": 0.8,
+  "lines_changed": 7,
+  "files": [
+   "viewport/tools/move_tool.gd"
+  ],
+  "category": "c",
+  "evidence": "H533 (7L): William design/feel update \u2014 Mirror: the middle-plane snap for groups and selections, and the dashed plane",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 109
+ },
+ {
+  "source_job": "H529",
+  "later_job": "H537",
+  "later_sha": "263d79b881b3115a8c8e30b416693413736a6beb",
+  "later_ts": 1797196848,
+  "later_subject": "Merge gemini/h537-worker-tooling-fixes: H537: record worker feedback",
+  "days_later": 0.82,
+  "lines_changed": 6,
+  "files": [
+   "tools/launch.py"
+  ],
+  "category": "a",
+  "evidence": "H537 (6L): follow-up fixing bug in H529 \u2014 Six small tooling fixes the coders asked for (H535's digest)",
+  "is_refactor_reshape": false,
+  "later_kind": "tooling",
+  "id": 110
+ },
+ {
+  "source_job": "H372",
+  "later_job": "H539",
+  "later_sha": "fd5d5a5743db832a530c766ee3295488d56b0fd7",
+  "later_ts": 1797196850,
+  "later_subject": "Merge gemini/h539-snap-cycling: H539: record worker feedback",
+  "days_later": 5.29,
+  "lines_changed": 1,
+  "files": [
+   "viewport/keys.gd"
+  ],
+  "category": "d",
+  "evidence": "H539 (1L, feature): normal follow-on work \u2014 Move, Copy and Mirror: Tab cycles the moving board's snap point; the board follo",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 111
+ },
+ {
+  "source_job": "H372",
+  "later_job": "H453",
+  "later_sha": "3fa254ab0e676b6b815d12f9830f485351e8dba5",
+  "later_ts": 1797000288,
+  "later_subject": "Merge codex/h453-drafts-profiles: H453: record worker feedback",
+  "days_later": 3.01,
+  "lines_changed": 5,
+  "files": [
+   "viewport/profiles.gd"
+  ],
+  "category": "d",
+  "evidence": "H453 (5L): planned/structural refactor \u2014 Window cleanup 2a: drafts come from the action for Rectangle, Circle and Polygon",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 112
+ },
+ {
+  "source_job": "H274",
+  "later_job": "H308",
+  "later_sha": "44b4fe00494364c4f0ac477a427857c5f42b63de",
+  "later_ts": 1796616941,
+  "later_subject": "Merge codex/h308-array-stacking: H308: record worker feedback",
+  "days_later": 2.93,
+  "lines_changed": 1,
+  "files": [
+   "worker/move.py"
+  ],
+  "category": "d",
+  "evidence": "H308 (1L, feature): normal follow-on work \u2014 Operations stack on an array from outside, on its component from inside",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 113
+ },
+ {
+  "source_job": "H317",
+  "later_job": "H331",
+  "later_sha": "874ba4c6ddc650449f62830cbaf95a01eefff639",
+  "later_ts": 1796620830,
+  "later_subject": "Merge gemini/h331-fillet-world-bbox: H331: record worker feedback",
+  "days_later": 0.08,
+  "lines_changed": 1,
+  "files": [
+   "worker/session.py"
+  ],
+  "category": "d",
+  "evidence": "H331 (1L): incidental touch in hub worker/session.py during unrelated bug 'A filleted board's box is about 7 mm too big'",
+  "is_refactor_reshape": false,
+  "later_kind": "bug",
+  "id": 114
+ },
+ {
+  "source_job": "H210",
+  "later_job": "H231",
+  "later_sha": "b1c4810eebff68a59bd52df8356e097eeae544f3",
+  "later_ts": 1795972410,
+  "later_subject": "Merge codex/h231-move-pickup: H231: record worker feedback",
+  "days_later": 1.11,
+  "lines_changed": 1,
+  "files": [
+   "viewport/tools/move_tool.gd"
+  ],
+  "category": "d",
+  "evidence": "H231 (1L, feature): normal follow-on work \u2014 Move: pick up the selection on M, and show the copy and mirror keys under the bu",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 115
+ },
+ {
+  "source_job": "H282",
+  "later_job": "H479",
+  "later_sha": "a665a779cbbf7aed93571b0acd4013a2ceea4895",
+  "later_ts": 1797033739,
+  "later_subject": "Merge codex/h479-retire-main-forwarders: H479: record worker feedback",
+  "days_later": 7.58,
+  "lines_changed": 1,
+  "files": [
+   "viewport/worker_process.gd"
+  ],
+  "category": "d",
+  "evidence": "H479 (1L): planned/structural refactor \u2014 Window cleanup 3c: main.gd's remaining forwarders retire to their owners",
+  "is_refactor_reshape": false,
+  "later_kind": "refactor",
+  "id": 116
+ },
+ {
+  "source_job": "H232",
+  "later_job": "H491",
+  "later_sha": "b47f98c173aa9ddb2ca39bbaf21637ada3e3b255",
+  "later_ts": 1797049842,
+  "later_subject": "Merge codex/h491-presenter-p7-composition-root: H491: record worker feedback",
+  "days_later": 12.46,
+  "lines_changed": 1,
+  "files": [
+   "viewport/profiles.gd"
+  ],
+  "category": "d",
+  "evidence": "H491 (1L): planned/structural refactor \u2014 Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders ",
+  "is_refactor_reshape": false,
+  "later_kind": "refactor",
+  "id": 117
+ },
+ {
+  "source_job": "H356",
+  "later_job": "H361",
+  "later_sha": "0a3d78f87a0d98a3a0409cc7a95c5aa4226ca726",
+  "later_ts": 1796707935,
+  "later_subject": "Merge claude/h361-profile-tool-variants: H361: record worker feedback",
+  "days_later": 0.12,
+  "lines_changed": 11,
+  "files": [
+   "viewport/tools/fillet_tool.gd"
+  ],
+  "category": "d",
+  "evidence": "H361 (11L, feature): normal follow-on work \u2014 Edge profiles in the Fillet tool: Profile cut and Profile add, presets, cues and",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 118
+ },
+ {
+  "source_job": "H446",
+  "later_job": "H459",
+  "later_sha": "4b4320955db5b5f572573ba4c1f4917a5cbfcd52",
+  "later_ts": 1797022874,
+  "later_subject": "Merge codex/h459-properties-controller: H459: record worker feedback",
+  "days_later": 0.57,
+  "lines_changed": 20,
+  "files": [
+   "viewport/main.gd"
+  ],
+  "category": "d",
+  "evidence": "H459 (20L): planned/structural refactor \u2014 Window cleanup 3b: the Properties panel gets a controller",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 119
+ },
+ {
+  "source_job": "H433",
+  "later_job": "H517",
+  "later_sha": "47ce4a33ce69924eaa13afc8d2e90f95fdd9ed03",
+  "later_ts": 1797108177,
+  "later_subject": "Merge codex/h517-one-place-per-value: H517: record worker feedback",
+  "days_later": 1.55,
+  "lines_changed": 6,
+  "files": [
+   "worker/serve.py"
+  ],
+  "category": "d",
+  "evidence": "H517 (6L, tooling): normal follow-on work \u2014 One place per value: the Tunables table and follow-ups keep themselves",
+  "is_refactor_reshape": false,
+  "later_kind": "tooling",
+  "id": 120
+ },
+ {
+  "source_job": "H234",
+  "later_job": "H284",
+  "later_sha": "180f6f22e566167650bc3b0764cd555ecf660b1e",
+  "later_ts": 1796363646,
+  "later_subject": "Merge codex/h284-trail-names-history: H284: record worker feedback",
+  "days_later": 4.04,
+  "lines_changed": 1,
+  "files": [
+   "viewport/document.gd"
+  ],
+  "category": "d",
+  "evidence": "H284 (1L, feature): normal follow-on work \u2014 Where you are, what it's called, how it was made: the level trail, described nam",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 121
+ },
+ {
+  "source_job": "H234",
+  "later_job": "H363",
+  "later_sha": "82a0f628547ff195a5cad204a51ce90f7297a252",
+  "later_ts": 1796705601,
+  "later_subject": "Merge claude/h363-curve-line-variant: H363: record worker feedback",
+  "days_later": 8.0,
+  "lines_changed": 1,
+  "files": [
+   "viewport/document.gd"
+  ],
+  "category": "d",
+  "evidence": "H363 (1L, feature): normal follow-on work \u2014 Curve: FreeCAD Sketcher's B-spline by control points, a variant of the Line tool",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 122
+ },
+ {
+  "source_job": "H204",
+  "later_job": "H340",
+  "later_sha": "0eeb57794974f3c0b7129785f8505dc808a54f55",
+  "later_ts": 1796674714,
+  "later_subject": "Merge gemini/h340-board-kind-layer: H340: record worker feedback",
+  "days_later": 9.63,
+  "lines_changed": 1,
+  "files": [
+   "worker/model.py"
+  ],
+  "category": "d",
+  "evidence": "H340 (1L): planned/structural refactor \u2014 One board-kind layer in the worker",
+  "is_refactor_reshape": false,
+  "later_kind": "refactor",
+  "id": 123
+ },
+ {
+  "source_job": "H408",
+  "later_job": "H497",
+  "later_sha": "223e8e1f99ff872078b682be48cea90144b09698",
+  "later_ts": 1797092267,
+  "later_subject": "Merge claude/h497-kinds-col5-naming: H497: record worker feedback",
+  "days_later": 2.13,
+  "lines_changed": 4,
+  "files": [
+   "worker/export.py",
+   "worker/model.py",
+   "worker/naming.py"
+  ],
+  "category": "d",
+  "evidence": "H497 (4L): planned/structural refactor \u2014 Worker kinds, column 5: naming, Properties, export and visibility ask how a boar",
+  "is_refactor_reshape": false,
+  "later_kind": "refactor",
+  "id": 124
+ },
+ {
+  "source_job": "H274",
+  "later_job": "H283",
+  "later_sha": "d34680979bfd83a7540944c1dc228d7c3a461cd8",
+  "later_ts": 1796363644,
+  "later_subject": "Merge codex/h283-save-and-reopen-checks: H283: record worker feedback",
+  "days_later": 0.0,
+  "lines_changed": 2,
+  "files": [
+   "viewport/main.gd",
+   "worker/serve.py"
+  ],
+  "category": "d",
+  "evidence": "H283 (2L, feature): normal follow-on work \u2014 Checks for saving, reopening and taking in FreeCAD's save that the mutation run ",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 125
+ },
+ {
+  "source_job": "H217",
+  "later_job": "H243",
+  "later_sha": "06cb5d5713da63264bec067aeb5362d702f0d456",
+  "later_ts": 1796052394,
+  "later_subject": "Merge gemini/h243-score-a-composite: H243: merge main (settle test_scenario.py: --deep from H240 beside --models)",
+  "days_later": 1.8,
+  "lines_changed": 4,
+  "files": [
+   "tools/mutate.py"
+  ],
+  "category": "d",
+  "evidence": "H243 (4L, feature): normal follow-on work \u2014 T193: mutate.py scores a candidate test against what a group of tests caught",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 126
+ },
+ {
+  "source_job": "H398",
+  "later_job": "H517",
+  "later_sha": "47ce4a33ce69924eaa13afc8d2e90f95fdd9ed03",
+  "later_ts": 1797108177,
+  "later_subject": "Merge codex/h517-one-place-per-value: H517: record worker feedback",
+  "days_later": 3.17,
+  "lines_changed": 2,
+  "files": [
+   "viewport/camera_rig.gd"
+  ],
+  "category": "d",
+  "evidence": "H517 (2L, tooling): normal follow-on work \u2014 One place per value: the Tunables table and follow-ups keep themselves",
+  "is_refactor_reshape": false,
+  "later_kind": "tooling",
+  "id": 127
+ },
+ {
+  "source_job": "H487",
+  "later_job": "H517",
+  "later_sha": "47ce4a33ce69924eaa13afc8d2e90f95fdd9ed03",
+  "later_ts": 1797108177,
+  "later_subject": "Merge codex/h517-one-place-per-value: H517: record worker feedback",
+  "days_later": 0.8,
+  "lines_changed": 3,
+  "files": [
+   "viewport/grid.gd"
+  ],
+  "category": "d",
+  "evidence": "H517 (3L, tooling): normal follow-on work \u2014 One place per value: the Tunables table and follow-ups keep themselves",
+  "is_refactor_reshape": false,
+  "later_kind": "tooling",
+  "id": 128
+ },
+ {
+  "source_job": "H437",
+  "later_job": "H491",
+  "later_sha": "b47f98c173aa9ddb2ca39bbaf21637ada3e3b255",
+  "later_ts": 1797049842,
+  "later_subject": "Merge codex/h491-presenter-p7-composition-root: H491: record worker feedback",
+  "days_later": 0.8,
+  "lines_changed": 2,
+  "files": [
+   "viewport/main.gd"
+  ],
+  "category": "d",
+  "evidence": "H491 (2L): planned/structural refactor \u2014 Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders ",
+  "is_refactor_reshape": false,
+  "later_kind": "refactor",
+  "id": 129
+ },
+ {
+  "source_job": "H200",
+  "later_job": "H308",
+  "later_sha": "44b4fe00494364c4f0ac477a427857c5f42b63de",
+  "later_ts": 1796616941,
+  "later_subject": "Merge codex/h308-array-stacking: H308: record worker feedback",
+  "days_later": 8.94,
+  "lines_changed": 1,
+  "files": [
+   "viewport/tools/push_tool.gd"
+  ],
+  "category": "d",
+  "evidence": "H308 (1L, feature): normal follow-on work \u2014 Operations stack on an array from outside, on its component from inside",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 130
+ },
+ {
+  "source_job": "H371",
+  "later_job": "H456",
+  "later_sha": "edd6a50355e00612b1c18f6f4c203404ea4e6ae9",
+  "later_ts": 1797005419,
+  "later_subject": "Merge codex/h456-drafts-rotate: Merge main into H456: Rotate drawing transforms beside H454's stroke and guide predictions",
+  "days_later": 3.1,
+  "lines_changed": 1,
+  "files": [
+   "viewport/tools/rotate_tool.gd"
+  ],
+  "category": "d",
+  "evidence": "H456 (1L): planned/structural refactor \u2014 Window cleanup 2a: drafts come from the action for Rotate",
+  "is_refactor_reshape": false,
+  "later_kind": "refactor",
+  "id": 131
+ },
+ {
+  "source_job": "H431",
+  "later_job": "H438",
+  "later_sha": "cc6cacf1d7e7f044b5bcf38b0c586f120eb7bada",
+  "later_ts": 1796974020,
+  "later_subject": "Merge claude/h438-history-names: H438: Result line with commit",
+  "days_later": 0.07,
+  "lines_changed": 7,
+  "files": [
+   "viewport/document.gd",
+   "worker/journal_file.py"
+  ],
+  "category": "d",
+  "evidence": "H438 (7L): planned/structural refactor \u2014 Name each history by what it is: model history, and board, array, component hist",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 132
+ },
+ {
+  "source_job": "H293",
+  "later_job": "H378",
+  "later_sha": "f442e0f0468c17cbe8d1a683412547f32eee886d",
+  "later_ts": 1796749979,
+  "later_subject": "Merge gemini/h378-group-button: H378: record worker feedback",
+  "days_later": 4.1,
+  "lines_changed": 9,
+  "files": [
+   "viewport/menus.gd",
+   "viewport/selection.gd"
+  ],
+  "category": "d",
+  "evidence": "H378 (9L, feature): normal follow-on work \u2014 The Group button and the words: Group, Ungroup, Make unique",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 133
+ },
+ {
+  "source_job": "H222",
+  "later_job": "direct:ab106ad",
+  "later_sha": "ab106adc0cfd9bbaec60e01006d3f3eb06146cb4",
+  "later_ts": 1796065251,
+  "later_subject": "Merge integrator/watcher-powers: Hopper watcher: send a job out now, and save a settings edit (P-new-1)",
+  "days_later": 1.78,
+  "lines_changed": 5,
+  "files": [
+   "tools/job.py"
+  ],
+  "category": "d",
+  "evidence": "direct:ab106ad (5L): routine direct commit \u2014 Merge integrator/watcher-powers: Hopper watcher: send a job out now, and save a settings e",
+  "is_refactor_reshape": false,
+  "later_kind": "direct",
+  "id": 134
+ },
+ {
+  "source_job": "H222",
+  "later_job": "H227",
+  "later_sha": "814ebc8e4dc2c5e39ab8d817b4b9dc2f771afd0c",
+  "later_ts": 1795920464,
+  "later_subject": "Merge codex/h227-attempt-record: H227: record worker feedback",
+  "days_later": 0.1,
+  "lines_changed": 1,
+  "files": [
+   "tools/job.py"
+  ],
+  "category": "d",
+  "evidence": "H227 (1L, feature): normal follow-on work \u2014 Record each job attempt: transcript ID, start and end",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 135
+ },
+ {
+  "source_job": "H371",
+  "later_job": "H497",
+  "later_sha": "223e8e1f99ff872078b682be48cea90144b09698",
+  "later_ts": 1797092267,
+  "later_subject": "Merge claude/h497-kinds-col5-naming: H497: record worker feedback",
+  "days_later": 4.1,
+  "lines_changed": 24,
+  "files": [
+   "worker/export.py",
+   "worker/object_properties.py",
+   "worker/visibility.py"
+  ],
+  "category": "d",
+  "evidence": "H497 (24L): planned/structural refactor \u2014 Worker kinds, column 5: naming, Properties, export and visibility ask how a boar",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 136
+ },
+ {
+  "source_job": "H450",
+  "later_job": "H487",
+  "later_sha": "306be5c7cb65bc39a21c06a041d3864bb2400601",
+  "later_ts": 1797039144,
+  "later_subject": "Merge claude/h487-presenter-p3-grid: H487: record worker feedback",
+  "days_later": 0.45,
+  "lines_changed": 19,
+  "files": [
+   "viewport/live_preferences.gd",
+   "viewport/presenter.gd"
+  ],
+  "category": "d",
+  "evidence": "H487 (19L): planned/structural refactor \u2014 Window cleanup 4, P3: the grid and axes leave presenter.gd",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 137
+ },
+ {
+  "source_job": "H308",
+  "later_job": "H311",
+  "later_sha": "27f4c085607590f52e7bf173c2832c2b7e8398a2",
+  "later_ts": 1796624809,
+  "later_subject": "Merge codex/h311-solid-tools: H311: record worker feedback",
+  "days_later": 0.09,
+  "lines_changed": 3,
+  "files": [
+   "viewport/main.gd",
+   "worker/move.py",
+   "worker/serve.py"
+  ],
+  "category": "d",
+  "evidence": "H311 (3L, feature): normal follow-on work \u2014 Solid tools: Union, Subtract, Intersect, Trim",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 138
+ },
+ {
+  "source_job": "H234",
+  "later_job": "H429",
+  "later_sha": "3c2814f5a6de3309404c3160ce513e0c2e94d46e",
+  "later_ts": 1796963793,
+  "later_subject": "Merge codex/h429-history-tree-and-rail: H429: record worker feedback",
+  "days_later": 10.99,
+  "lines_changed": 2,
+  "files": [
+   "viewport/document.gd"
+  ],
+  "category": "d",
+  "evidence": "H429 (2L, feature): normal follow-on work \u2014 Global history, stage 1: keep the paths you leave (in memory), and the rail at t",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 139
+ },
+ {
+  "source_job": "H279",
+  "later_job": "H458",
+  "later_sha": "8402ab5ca2eebd00e6518e0b23fbd13d5b1e0276",
+  "later_ts": 1797021318,
+  "later_subject": "Merge codex/h458-history-gd-goes: H458: record worker feedback",
+  "days_later": 7.58,
+  "lines_changed": 14,
+  "files": [
+   "viewport/main.gd"
+  ],
+  "category": "d",
+  "evidence": "H458 (14L): planned/structural refactor \u2014 Window cleanup 3a, part 2: replies go with their handlers, and history.gd goes",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 140
+ },
+ {
+  "source_job": "H292",
+  "later_job": "H293",
+  "later_sha": "0ccce4992028581976a376c543a0990770e795ad",
+  "later_ts": 1796395711,
+  "later_subject": "Merge claude/h293-leave-assembly: H293: record worker feedback",
+  "days_later": 0.0,
+  "lines_changed": 3,
+  "files": [
+   "viewport/document.gd",
+   "viewport/main.gd",
+   "worker/serve.py"
+  ],
+  "category": "d",
+  "evidence": "H293 (3L, feature): normal follow-on work \u2014 Ungroup: take a board out of an assembly",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 141
+ },
+ {
+  "source_job": "H204",
+  "later_job": "H338",
+  "later_sha": "b3dbadee6b747d72a31297737101d98fd866cd64",
+  "later_ts": 1796664050,
+  "later_subject": "Merge claude/h338-one-protocol-version: H338: record worker feedback",
+  "days_later": 9.5,
+  "lines_changed": 2,
+  "files": [
+   "viewport/worker_process.gd"
+  ],
+  "category": "d",
+  "evidence": "H338 (2L): planned/structural refactor \u2014 One protocol version; the worker guide's board kinds as a table",
+  "is_refactor_reshape": false,
+  "later_kind": "refactor",
+  "id": 142
+ },
+ {
+  "source_job": "H282",
+  "later_job": "H338",
+  "later_sha": "b3dbadee6b747d72a31297737101d98fd866cd64",
+  "later_ts": 1796664050,
+  "later_subject": "Merge claude/h338-one-protocol-version: H338: record worker feedback",
+  "days_later": 3.3,
+  "lines_changed": 3,
+  "files": [
+   "viewport/worker_process.gd"
+  ],
+  "category": "d",
+  "evidence": "H338 (3L): planned/structural refactor \u2014 One protocol version; the worker guide's board kinds as a table",
+  "is_refactor_reshape": false,
+  "later_kind": "refactor",
+  "id": 143
+ },
+ {
+  "source_job": "H354",
+  "later_job": "H372",
+  "later_sha": "52894b4378096237c5839cbbba9e3d2805772a83",
+  "later_ts": 1796740154,
+  "later_subject": "Merge gemini/h372-slanted-drawing-plane: H372: record worker feedback",
+  "days_later": 0.55,
+  "lines_changed": 1,
+  "files": [
+   "viewport/tools/rect_tool.gd"
+  ],
+  "category": "d",
+  "evidence": "H372 (1L, feature): normal follow-on work \u2014 Drawing on a slant: a Tab step in Rectangle, Circle, Polygon and Line",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 144
+ },
+ {
+  "source_job": "H356",
+  "later_job": "H522",
+  "later_sha": "232feb8a05e54176fbcd9397a3656f07453c476c",
+  "later_ts": 1797126882,
+  "later_subject": "Merge codex/h522-chamfer-edges: Merge main into H522: protocol 72 (H521 took 71)",
+  "days_later": 4.97,
+  "lines_changed": 33,
+  "files": [
+   "viewport/tools/fillet_tool.gd",
+   "worker/fillet.py"
+  ],
+  "category": "d",
+  "evidence": "H522 (33L, feature): normal follow-on work \u2014 Chamfer: an edge to a sharp point, and a plain reason when a chamfer is too big",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 145
+ },
+ {
+  "source_job": "H288",
+  "later_job": "H340",
+  "later_sha": "0eeb57794974f3c0b7129785f8505dc808a54f55",
+  "later_ts": 1796674714,
+  "later_subject": "Merge gemini/h340-board-kind-layer: H340: record worker feedback",
+  "days_later": 3.23,
+  "lines_changed": 3,
+  "files": [
+   "worker/move.py"
+  ],
+  "category": "d",
+  "evidence": "H340 (3L): planned/structural refactor \u2014 One board-kind layer in the worker",
+  "is_refactor_reshape": false,
+  "later_kind": "refactor",
+  "id": 146
+ },
+ {
+  "source_job": "H231",
+  "later_job": "H310",
+  "later_sha": "0848103492c8b8c5dee16af4cbcd08f20461e48b",
+  "later_ts": 1796599273,
+  "later_subject": "Merge claude/h310-fillet-tool: H310: record worker feedback",
+  "days_later": 7.26,
+  "lines_changed": 1,
+  "files": [
+   "viewport/ui.gd"
+  ],
+  "category": "d",
+  "evidence": "H310 (1L, feature): normal follow-on work \u2014 The Fillet tool",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 147
+ },
+ {
+  "source_job": "H208",
+  "later_job": "H479",
+  "later_sha": "a665a779cbbf7aed93571b0acd4013a2ceea4895",
+  "later_ts": 1797033739,
+  "later_subject": "Merge codex/h479-retire-main-forwarders: H479: record worker feedback",
+  "days_later": 13.39,
+  "lines_changed": 1,
+  "files": [
+   "viewport/worker_process.gd"
+  ],
+  "category": "d",
+  "evidence": "H479 (1L): planned/structural refactor \u2014 Window cleanup 3c: main.gd's remaining forwarders retire to their owners",
+  "is_refactor_reshape": false,
+  "later_kind": "refactor",
+  "id": 148
+ },
+ {
+  "source_job": "H288",
+  "later_job": "H317",
+  "later_sha": "0858b590eaa5866366918c8f6d8d5a9004349579",
+  "later_ts": 1796613676,
+  "later_subject": "Merge gemini/h317-pd-arrays: H317: record worker feedback",
+  "days_later": 2.52,
+  "lines_changed": 1,
+  "files": [
+   "worker/move.py"
+  ],
+  "category": "d",
+  "evidence": "H317 (1L, feature): normal follow-on work \u2014 Native rows: Draft link arrays of Bodies and components (step 2)",
+  "is_refactor_reshape": false,
+  "later_kind": "feature",
+  "id": 149
+ },
+ {
+  "source_job": "H398",
+  "later_job": "H491",
+  "later_sha": "b47f98c173aa9ddb2ca39bbaf21637ada3e3b255",
+  "later_ts": 1797049842,
+  "later_subject": "Merge codex/h491-presenter-p7-composition-root: H491: record worker feedback",
+  "days_later": 2.5,
+  "lines_changed": 5,
+  "files": [
+   "viewport/camera_rig.gd",
+   "viewport/main.gd",
+   "viewport/presenter.gd"
+  ],
+  "category": "d",
+  "evidence": "H491 (5L): planned/structural refactor \u2014 Window cleanup 4, P7: presenter.gd becomes the composition root, its forwarders ",
+  "is_refactor_reshape": true,
+  "later_kind": "refactor",
+  "id": 150
+ }
+]

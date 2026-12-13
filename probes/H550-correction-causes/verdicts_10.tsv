@@ -1,0 +1,15 @@
+136	feature	nothing visible	H497 planned refactor (column 5 of worker kinds): kind checks became BoardRef answers
+137	feature	nothing visible	H487 planned refactor: the grid moves out of presenter.gd into grid.gd
+138	feature	nothing visible	H311 new behaviour: solid tools; PROTOCOL bump
+139	feature	nothing visible	H429 new behaviour: docstring now says history tree
+140	feature	nothing visible	H458 planned refactor: history.gd goes
+141	feature	nothing visible	H293 new op ungroup: prefix and protocol bump
+142	feature	nothing visible	H338 planned: one protocol version
+143	feature	nothing visible	H338 planned: same doc comment
+144	feature	nothing visible	H372 new behaviour: Tab step (tilt plane) in Rectangle
+145	feature	nothing visible	H522 new behaviour: chamfer to a point, hint text
+146	feature	nothing visible	H340 planned consolidation
+147	feature	nothing visible	H310 new behaviour: Fillet tool's pick list in the toolbar UI
+148	feature	nothing visible	H479 planned refactor: m.out_dir -> m.doc.out_dir
+149	feature	nothing visible	H317 new behaviour: row_position for LinearPattern rows
+150	feature	nothing visible	H491 planned refactor: pres -> grid owner

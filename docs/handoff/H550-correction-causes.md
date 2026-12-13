@@ -1,6 +1,6 @@
 ### H550 — Probe: the real cause of each correction H542 counted (T359)
 
-Author: Claude (integrator) | Date: 2026-12-13 | Status: open | For: large, claude
+Author: Claude (integrator) | Date: 2026-12-13 | Status: answered | For: large, claude
 
 Item: T359
 Completes: T359
@@ -41,6 +41,12 @@ Read-only on `.git/`, `docs/metrics/` and William's feedback bundles.
 
 Checks: the probe reruns from its README; `tools/TEST_YOUR_CODE_FAST.sh`.
 
-Response —
+Response — Claude (sonnet-coder, claude-larch-1213-163603), 2026-12-13:
+Read all 150 pairs (H542's 110 in (a)/(b)/(c) and a random 40 of its (d)): each one's later diff, the brief it answered and the source job's brief and response. Cause and severity for each, with one line of evidence, are in `probes/H550-correction-causes/pairs.csv`; the write-up replaces the draft at `docs/proposals/T359-correction-causes.md`.
+- Of the 110: 13 coder, 6 brief, 27 william, 20 inherited, 8 nearby, 35 feature, 1 unclear. H542's (a) was 13 coder errors in 65 pairs; its (b) had 1 real brief gap in 15; its (c) held (20 of 30). In the random (d) sample 38 of 40 are features.
+- Survives: Neon's low rate. Does not: the model ranking (every model has 0 to 4 coder pairs) and Opus's 0% brief gaps / same-model blind spot (Opus has 1 of the 6 brief gaps).
+- 52 of the 150 pairs have an Opus or Sonnet source (my family); marked in `pairs.csv` (`same_family`), 15 of them and 15 others listed for William in `probes/H550-correction-causes/results.md`.
+Changed from the brief: none. The readings are judgements (coder against brief, inherited against nearby); `build_tables.py` joins them, it doesn't regenerate them. The 667 unread (d) pairs are treated as features (sample: 2 faults in 40).
+Result: `probes/H550-correction-causes/` (README, pairs_selected.json, dossier.py, verdicts_*.tsv, build_tables.py, pairs.csv, results.md); `python3 probes/H550-correction-causes/build_tables.py` reruns the tables; quick test green (tools-only scope: feature tests 56, 12, 5, 38, 168, 18, 6, 5, 56, 10, 43, 3, 6, 17, 93 passed, 0 failed).
 
-Resolution:
+Resolution: answered
