@@ -249,6 +249,8 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
                       cut_angle=82.0, preset="#8")
     elif op_type == "chamfer":
         bid = _make_board(m, "chamfered")
+        # Numeric chamfers still need a size; only the point mode derives it from the edge.
+        op.setdefault("size", 10.0)
         if include_optional:
             op["kind"] = "distances"
         op["targets"] = [{"body": bid, "a": [0.0, 0.0, 18.0], "b": [100.0, 0.0, 18.0]}]

@@ -500,7 +500,7 @@ func typed(txt: String) -> void:
 		else:
 			notes.append("%s: the face beside %s only %s across" % [target, "it is" if n == 1 else "them is", room])
 	if edges.is_empty() or (fits.is_empty() and not chamfer):
-		ctx.ui.show_rejection("%s: nothing rounded. %s" % [name, "; ".join(notes)])
+		ctx.ui.show_rejection("%s: nothing %s. %s" % [name, "chamfered" if chamfer else "rounded", "; ".join(notes)])
 		return
 	# FreeCAD can verify the largest setback when none pass the draft's estimate.
 	var verify_only := fits.is_empty()

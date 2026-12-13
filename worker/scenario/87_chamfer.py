@@ -119,6 +119,9 @@ def run(ctx):
 
     point_op = {"id": "chm_c", "type": "chamfer", "kind": "point", "targets": [edge(f0, f1)]}
     ctx.step("chamfer: cut the top edge across the full front face to a point", FIX + PLANK + [point_op], point)
+    ctx.step("chamfer: a typed chamfer without a distance is refused",
+             FIX + PLANK + [{**point_op, "kind": "equal"}], lambda st, a, b: [
+                 ("refused", st[-1]["status"] == "failed" and "needs a distance" in st[-1].get("message", ""), st[-1])])
     ctx.step("chamfer: an angle of 90 degrees is refused", FIX + PLANK + [
         chamfer("chm_c", [edge(f0, f1)], 5, angle=90)], lambda st, a, b: [
         ("refused", st[-1]["status"] == "failed" and "between 0 and 90" in st[-1].get("message", ""), st[-1])])
