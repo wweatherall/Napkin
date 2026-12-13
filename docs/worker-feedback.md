@@ -1220,3 +1220,6 @@
 ### 2026-12-13 00:13 — H534 (gemini, 85384216-2737-4395-b193-0f4e9f22b986, first submit)
 - **How was working on this job in our code base?** The H534 brief was crisp and well-scoped; viewport/inference.gd, viewport/tools/CLAUDE.md, and log.py show Snapping gave everything needed to ground the 3 Napkin candidates.
 - **Any improvements you can think of?** None for this research job — search_web plus resolving redirect headers made verifying official CAD doc links fast and reliable.
+### 2026-12-13 00:15 — H535 (gemini, 7f88433d-5481-4102-ab54-3b08ec5603e8, first submit)
+- **How was working on this job in our code base?** The brief carried all 10 entries inline with their answers, and checking each against main was fast and unambiguous.
+- **Any improvements you can think of?** Digest briefs could link or note the commit that closed any already-fixed item when pre-checking, though all 10 here were still live or only partially covered.

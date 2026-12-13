@@ -26,7 +26,8 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   and `focus` events), ownership (one window per model), delayed saves, idle exit (`SERVE_IDLE_EXIT`).
   `SERVE_PORT=0` binds a free port and writes it to `SERVE_PORT_FILE` (T47): tests start workers this way.
 - `protocol_spec.py` defines the top-level fields and types for the socket (H282). Update it with a wire change
-  and regenerate the table with `python3 tools/protocol_map.py`. Serve checks incoming and outgoing messages.
+  and regenerate the table with `python3 tools/protocol_map.py` (it only finds events sent from `Worker` methods or
+  `HANDLERS`, H521). Serve checks incoming and outgoing messages.
   With `SERVE_MESSAGE_TEST=1` a mismatch stops the worker. In the app it goes to the file named by
   `SERVE_MISMATCH_LOG` and the worker continues handling messages.
 - `length_input.py`: typed lengths through FreeCAD's expressions (T32, I35). `viewport/units.gd`
@@ -159,6 +160,7 @@ Notes under the table:
 - `doc.commitTransaction` / `abortTransaction` close App's active transaction only if the document recorded a
   change; a refused op leaves it open and the next undo lands in it. Close both (`Session._close_transaction`).
 - FreeCAD 1.1.4 is installed; don't work around bugs that 1.1.4 no longer has.
+- FreeCAD child processes must exit with their parent and leave with `os._exit` once done, so Qt/Coin teardown doesn't hang or crash (H527).
 
 ## Tests
 - `tools/TEST_WITHOUT_THE_APP.sh` finds every `worker/test_*.py` and runs it with freecadcmd, unless one of its first five
