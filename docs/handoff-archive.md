@@ -33087,3 +33087,152 @@ William's 22 bundles read. Recorded as one To-do (T357, Open): 3MF file name wit
 Result: 10 entries read, 0 already fixed, 10 recommendations.
 
 Resolution: merged into main by the integrator, 2026-12-12.
+
+### H519 — Properties: every kind of board is editable, with its own history (one general way)
+
+Author: opus-integrator | Date: 2026-12-12 | Status: resolved | For: large
+
+Kind: bug
+Brief effort: files_read=4 questions=0 revisions=0 full=false
+
+References: T357 (7); William's bundles `2026-12-12 141221` ("should have editable properties; is there a general
+solution to this?") and `2026-12-12 141243` ("no undo in here either", markup circling the step line and Position/
+Dimensions) in ~/Documents/Napkin/Feedback/; William, 2026-12-12: "7 especially is broken core functionality".
+T46, I36 (the panel); H408/T312 (a board's steps); H497 (`SHOWN_ANSWERS`, `RowAnswers.panel/typed/unlocked`); G04, G13, G10.
+
+Today: select one board of a mirror pair (his table leg, "Mirrored ... Assembly of 2", Rectangle → Pull → Mirror) and
+Properties shows Position and "Dimensions (read-only)"; nothing can be typed, and the step line can't be clicked to go
+back. `SHOWN_ANSWERS` says `turns=False, steps_back=False` for a mirror and every row station, and the panel falls
+back to the read-only summary (`property_panel.gd` `_build_summary`) whenever a board isn't a plain rectangular one.
+
+Reading path: the two bundles (screenshot, markup, ops.json) → `worker/board_kinds.py` (`SHOWN_ANSWERS`, `RowAnswers`)
+→ `worker/object_properties.py` (snapshot, `property_edit`) → `viewport/property_panel.gd` (`_build_summary`) and
+`viewport/properties_controller.gd`.
+
+Touches: worker/board_kinds.py, worker/object_properties.py, worker/mirror.py, worker/test_properties.py,
+worker/test_board_kinds.py, viewport/test_properties_controller.gd, viewport/property_panel.gd, viewport/properties_controller.gd, viewport/tests/quick/,
+worker/scenario
+
+Request:
+1. The general solution: each kind answers how an edit in Properties lands, the way H493–H497 made the other
+   questions answers in `board_kinds.py`. An edit to a board that follows another (a mirror, a linked copy, a row
+   station) changes what it follows, so the relationship stays live (G04): a mirror's size edits its source (both
+   change, as in SketchUp's mirrored components), its position moves the pair as Move does inside a mirror group; a
+   row station's size edits the row's definition, its position nudges it as Move does in an entered row. Where a
+   value truly can't be edited, the field says why on hover (G10), never a silent "read-only".
+2. Its history: the step line on such a board is clickable and steps back the board it follows, as for a plain
+   board (`steps_back`), with the same green step and undo.
+3. Show what an edit will change before it does (G13): when an edit will change other boards too (the mirror's
+   partner, every copy in a row), the panel says so ("changes both", "changes all 4 copies") and highlights them.
+4. Every kind of board in `SHOWN_ANSWERS` has an answer; `test_board_kinds.py` fails if a new kind leaves one out.
+5. In your response, list each kind and what its Position, Dimensions and step line now do.
+
+What can fail:
+- Undo after each edit gives back the model as it was (the history test against a freshly built model).
+- Save, reopen: edits survive (scenario's reopen check).
+- Plain boards behave exactly as before: their panel and edits are unchanged.
+
+Result line: each kind's panel, before and after; William's table leg edited from Properties.
+
+Response — Codex, 2026-12-12 (codex-larch-1212-151144):
+
+Branch `codex/h519-properties-every-kind`, code `81da557f`. I replayed William's table, selected the two legs together, typed 90 mm into Width, and verified that both went from 76.2 mm to 90 mm. Undo restored both. The worker also reopened the saved edit and verified the two selection modes for Position. Moving the whole pair 10 mm moved both legs together. Moving the reflected leg 10 mm along the mirror normal moved the original 10 mm in the opposite direction.
+
+| Board kind | Position | Dimensions | Step line |
+| --- | --- | --- | --- |
+| Plain body (`body`) | Moves the board. When the board drives a row or a mirror, its followers move with it. | Edits the board's own sketch or feature. | Selects the board's shape step. |
+| Linked copy (`link`) | Moves the selected instance. | Edits the shared definition and resizes its instances. | Selects the shared definition's step. |
+| Mirror (`mirror`) | Moves the original by reflection. Selecting the whole pair translates both together. | Edits the original and resizes both legs. | Selects the original's step for both legs. |
+| Linear station (`linear_station`) | Nudges the station as Move does inside the row. | Resizes the board repeated by the native pattern. | Selects the pattern's input step for every copy. |
+| Orthogonal station (`ortho_station`) | Nudges the selected station as Move does inside the row. | Resizes the board repeated by the Draft array. | Selects its definition's step for every copy. |
+| Point station (`point_station`) | Moves its station point. | Resizes the board at every station. | Selects its definition's step for every copy. |
+| Polar station (`polar_station`) | The tooltip explains that the row's Angle sets its position on the circle. | Resizes the board repeated by the native polar pattern. | Selects the pattern's input step for every copy. |
+| Linked polar station (`polar_link_station`) | The tooltip points to the linked row's Angle. | Resizes the shared board repeated by the Draft polar array. | Selects its definition's step for every copy. |
+
+Previously, loose bodies and links already supported shape history, but a native pattern blocked access to its input history. Mirrors and stations had no clickable shape history. William's pair showed only measured dimensions. Properties now names and highlights the boards affected by shared dimensions and history. The viewport regression clicks the first step on one station, verifies that the hole disappears from all four boards, then undoes the edit. The worker regression exercises all eight kinds, reopens saved edits and compares undo with each freshly built model.
+
+Changed from the brief: `worker/model.py` and `worker/naming.py` control the actual native pattern inputs and the reported history. `worker/export.py` uses the board's full world transform to keep each history ghost in place.
+Changed from the brief: `viewport/main.gd` connects the panel to the existing sibling highlight. `worker/serve.py` and `docs/protocol.md` version and document the new selection and preview data (A35, P90).
+Behaviour choices: Offer shared dimensions and history on the whole mirror pair as well as inside it. William's screenshot selects the pair; its Position follows the same group/inside distinction as Move (G04).
+Behaviour choices: Keep native polar stations on their circle and name the row Angle in the tooltip (G04, G10). Keep native pattern history on the single-board input so an earlier step preserves the pattern and later whole-row features. The separate “Apply just this step” command remains unavailable for native patterns (G02, G14).
+
+Result: 81da557f; clean full-scope quick gate passed with 1,298 viewport, 2,887 scenario, 206 board-kind and 133 Properties checks; all eight kinds expose editable driving dimensions and clickable history, including William's table leg pair resized to 90 mm in Properties.
+
+Resolution: merged into main by the integrator, 2026-12-12.
+
+### H520 — 3D print: a safe file name, and the model at the centre of the bed
+
+Author: opus-integrator | Date: 2026-12-12 | Status: resolved | For: small
+
+Kind: feature
+Brief effort: files_read=2 questions=0 revisions=0 full=false
+
+References: T357 (1, 2); H507 (export_3mf); William's bundles `2026-12-12 144325` ("put underscores in the file name
+when it sends it to cura, i think the printer or file format of my removeable drive couldn't handle the space") and
+`144438` ("8 characters or fewer is safer for 3d printing").
+
+Touches: worker/export.py, worker/test_export.py, viewport/menus.gd, viewport/test_tools.gd
+
+Request:
+1. The 3MF's file name: letters, digits and underscores only, spaces to underscores, at most 8 characters before
+   `.3mf` (an 8.3 name: what older printers and FAT drives read). Keep it recognisable: the model's name shortened,
+   e.g. "wall mount" → `wall_mou.3mf`. Two exports of different models with the same 8 characters don't overwrite
+   each other silently (add a digit). Say the full path in the status line as now.
+2. The model sits at the centre of the build plate: its footprint centred on the origin at X and Y, its lowest point
+   at Z = 0, boards' relative positions unchanged. Slicers place a 3MF's objects where the file puts them.
+3. A check in `worker/test_export.py` for each.
+
+Result line: the file name for "wall mount" and the model's bounds in the file.
+
+Response — claude-walnut-1212-155425, 2026-12-12: branch claude/h520-3mf-name-and-bed, commit 856962b7. `export.print_file_name` makes the 8.3 name (non-alphanumerics dropped, spaces to underscores, 8 characters); `.print_names.json` in the output folder remembers which model owns which name, so a different model with the same 8 characters gets a digit (wall_mo1) and the same model overwrites its own file. `write_3mf` translates every mesh so the union box is centred on X and Y with its lowest point at Z = 0 (the model and its saved file are untouched; the translation is on the scratch meshes). Three new checks in worker/test_export.py (centre, relative size, name and collision); the status line already shows the full path. Quick test green (EXPORT 22 passed, viewport 1286).
+Changed from the brief: Touches lacked worker/serve.py; I changed one line there (on_export_3mf calls print_file_name); the file name is built there; mechanical consequence (P73). menus.gd and test_tools.gd untouched, so no reach-through lines to change.
+Result: 856962b7; quick green, EXPORT 22 passed; "wall mount" -> wall_mou.3mf; bounds for the 300x100x18 / 120x100x18 test model: X -60..60, Y -50..50, Z 0..18 for b3 alone, whole-model footprint centred on 0,0 with min Z 0.
+
+Resolution: merged into main by the integrator, 2026-12-12.
+
+### H521 — Exports show they are working: amber, with a progress bar
+
+Author: opus-integrator | Date: 2026-12-12 | Status: resolved | For: medium
+
+Kind: feature
+Brief effort: files_read=2 questions=0 revisions=0 full=false
+
+References: T357 (3); William's bundles `2026-12-12 142348` ("actions in progress should be amber based on our
+previous convention; also a progress bar of somesort would be great") and `143715` ("browser just takes time to
+load; needs an indicator that it is working"); G20 and palette.gd (amber = waiting on FreeCAD, the wave's colour);
+H507, H508, H509, T353.
+
+Draft (C13), the status bar while an export runs; the Export button's face pulses amber too:
+
+    [Export ▾ (amber)]  ...                     Saving the browser model…  [■■■■■■□□□□] 60%   (amber text)
+
+Touches: viewport/menus.gd, viewport/render_export.gd, viewport/status.gd, viewport/ui.gd, viewport/palette.gd,
+worker/export.py, worker/serve.py, worker/protocol_spec.py, docs/protocol.md, viewport/test_tools.gd, viewport/test_render_export.gd, worker/test_export.py. Added when it went on the board: tools/protocol_map.py, worker/test_link_composite.py.
+
+Request:
+1. 3D print, Drawings, the browser model and Render each show, from the click until the result opens: the Export
+   button's face in amber, and in the status bar an amber line saying what is happening and a small progress bar.
+2. Real progress where it can be known: per board while meshing (3MF, browser model), Blender's own sample count for
+   Render (it prints it), the drawing's pages. Where it can't, the bar moves back and forth (indeterminate), never a
+   fake percentage.
+3. The browser model: the cue stays until the browser has been asked to open the page, and the page itself shows
+   "Loading…" until the model appears (it can take a while from file://).
+4. T353's first-render note goes in the same line ("first render on this Mac: a few minutes").
+5. Amber means only "working" here, as on the wave (G20); done is the usual status, a failure says why in red.
+
+Result line: each export's cue, and what its bar counts.
+
+## Response
+
+Done. While an export runs the status line is amber with a bar (Status.export_working), and the Export button's face pulses amber (ui.show_export_working, driven by Status.working_changed); sync confirmations wait until it ends, errors still show. Done is the green status (export_done), a failure red with its reason (export_failed). New worker event `export_progress` (protocol 70): boards meshed so far.
+
+Changed from the brief: render_export.gd's first-render marker is a file `user://rendered_before` (so the T353 note shows once per Mac); `Worker.export_progress` is a method because protocol_map.py only finds events sent from Worker methods or handlers. ui.make_ui takes the bar as an argument, and main connects `working_changed`, instead of reaching through `m.status`.
+
+Result: each export's cue and what its bar counts:
+- 3D print: "Making the 3MF: board n of N…", bar counts boards meshed.
+- Browser model: "Making the browser model: board n of N…", bar counts boards meshed; the page shows "Loading…" until the model appears; the cue ends after the browser is asked to open it.
+- Render: "Getting the model ready for Blender: board n of N…" (boards), then "Rendering in Blender: sample n of N…" read from Blender's log (the bar slides until Blender prints a count; Blender may buffer its log to a file, so it may slide for the whole render), with the first-render note on the first render on this Mac.
+- Drawings: "Making the drawing…", bar slides (no page count is known).
+Unseen in the real app: I didn't run the window by eye. Quick green (1286); test_export, test_render_export and test_tools cover the counts, the cue and the Loading… page.
+
+Resolution: merged into main by the integrator, 2026-12-12.

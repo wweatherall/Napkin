@@ -14,8 +14,14 @@ class FakeClient extends RefCounted:
 
 
 class FakeStatus extends RefCounted:
-	var said := []
-	func drawing(text: String) -> void: said.append(text)
+	var said := []                      # working lines show as "… text", and a new one replaces the one before (H521)
+	var fractions := []                 # each working call's bar: 0..1, or -1 for the sliding bar
+	var _last_working := false
+	func export_working(text: String, fraction := -1.0) -> void:
+		if _last_working: said.pop_back()
+		said.append("… " + text); fractions.append(fraction); _last_working = true
+	func export_done(text: String) -> void: _last_working = false; said.append(text)
+	func export_failed(text: String) -> void: _last_working = false; said.append(text)
 
 
 func check(label: String, condition: bool, detail = "") -> void:
@@ -73,15 +79,21 @@ func _go() -> void:
 	var opened := []
 	render.open_file = func(path: String) -> bool:
 		opened.append(path); return true
+	render.seen_file = root.path_join("rendered_before")
 	var png := root.path_join("My chair_render.png")
 	var ok := {"ok": true, "path": root.path_join("model.glb")}
 	var good := _blender(root.path_join("good/Blender.app"), "touch \"$(dirname \"$JOB\")/My chair_render.png\"\n")
 
+	check("the first render on this Mac says it takes a few minutes", render._first_note().contains("first render"), render._first_note())
 	render.start(good)
 	check("it asks the worker for a fresh glb in this model's output folder",
 		client.sent == [{"cmd": "export_glb", "model": "/x/My chair.FCStd", "outdir": root}], client.sent)
+	render.on_glb_progress(2, 4)
+	check("the glb step shows a bar that counts boards", status.said[-1].contains("board 2 of 4")
+		and status.fractions[-1] == 0.5, [status.said, status.fractions])
 	camera.position = Vector3(9, 9, 9)                 # moved after the click
 	client.reply_handlers["export_glb"].call(ok)
+
 	check("the picture is opened when Blender is done", await _until(func(): return opened == [png]), [opened, status.said])
 	check("the status line says it's rendering, then that it's done, with the file",
 		status.said.size() == 2 and status.said[0].begins_with("…") and status.said[1].begins_with("✓ rendered in") \
@@ -95,6 +107,17 @@ func _go() -> void:
 	var seen := camera.get_viewport().get_visible_rect().size
 	check("the picture has the window's shape, 1920 along its long side",
 		maxf(job["size"][0], job["size"][1]) == 1920.0 and absf(job["size"][0] / job["size"][1] - seen.x / seen.y) < 0.01, [job["size"], seen])
+
+	check("the next render doesn't say it again", not render._first_note().contains("first"), render._first_note())
+	check("Blender's sample count is read from its log",
+		RenderExport.samples_in("Fra:1 Mem:1M | Sample 3/64\nFra:1 | Sample 12/64\n") == Vector2i(12, 64)
+		and RenderExport.samples_in("nothing yet") == Vector2i.ZERO)
+	var counting := _blender(root.path_join("counting/Blender.app"), "echo 'Fra:1 | Sample 5/10' > \"$(dirname \"$JOB\")/My chair_render.log\"; sleep 1.5; touch \"$(dirname \"$JOB\")/My chair_render.png\"\n")
+	status.fractions.clear()
+	render.start(counting); client.reply_handlers["export_glb"].call(ok)
+	check("the bar follows the samples", await _until(func(): return status.fractions.has(0.5)) and status.said[-1].contains("sample 5 of 10") or status.said.any(func(s): return s.contains("sample 5 of 10")), [status.said, status.fractions])
+	await _until(func(): return not render.running())
+	check("an unknown count slides the bar, never a made-up percentage", status.fractions.any(func(f): return f < 0.0), status.fractions)
 
 	DirAccess.remove_absolute(root.path_join("started"))
 	opened.clear(); status.said.clear()

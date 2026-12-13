@@ -10,6 +10,7 @@ const PreferenceDefaults := preload("res://preferences.gd").DEFAULTS["tuning"]
 const Document := preload("res://document.gd")
 const ModelFiles := preload("res://model_files.gd")
 const Units := preload("res://units.gd")
+const Palette := preload("res://palette.gd")
 const ModelHistoryRail := preload("res://model_history_rail.gd")
 const ModelHistoryPanel := preload("res://model_history_panel.gd")
 const PropertyPanel := preload("res://property_panel.gd")
@@ -34,6 +35,7 @@ var group_button: Button      # the toolbar's Group button (H378): groups the se
 var group_arrow: Button       # its down arrow: Group, Ungroup, Make unique
 var _group_menu: PopupMenu
 var _export_menu: PopupMenu
+var _export_pulse: Tween
 var export_button: Button        # Export (H507): the last pick is its face; D still makes the drawing
 var export_arrow: Button
 const SOLID_TIPS := {
@@ -362,6 +364,18 @@ func _make_export_button(row: Control) -> void:
 func sync_export_face() -> void:
 	var item: Dictionary = m.menus.export_item(m.menus.export_last)
 	set_button_face(export_button, item["icon"], "Export: " + item["name"], item["tip"])
+
+
+func show_export_working(on: bool) -> void:
+	"""The Export button's face pulses amber from the click until the result opens (H521, G20: amber is "working")."""
+	if _export_pulse != null:
+		_export_pulse.kill()
+		_export_pulse = null
+	export_button.self_modulate = Color.WHITE
+	if not on: return
+	_export_pulse = export_button.create_tween().set_loops()
+	_export_pulse.tween_property(export_button, "self_modulate", Palette.STATUS_WAITING, 0.5)
+	_export_pulse.tween_property(export_button, "self_modulate", Palette.STATUS_WAITING.lerp(Color.WHITE, 0.55), 0.5)
 
 
 func open_export_menu() -> void:
@@ -741,7 +755,7 @@ func _make_toolbar_hint(parent: Control, bar_color: Color) -> void:
 
 
 func make_ui(document: Document, restore_history: Callable, measure: MeasureBox, amber: Color,
-		affected: Callable, picture: Callable, status_label: Label, make_outline: Callable) -> void:
+		affected: Callable, picture: Callable, status_label: Label, status_bar: Control, make_outline: Callable) -> void:
 	_document = document
 	dark = DisplayServer.is_dark_mode_supported() and DisplayServer.is_dark_mode()
 	for a in OS.get_cmdline_user_args():
@@ -852,7 +866,7 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	m.ui_hint = Label.new(); m.ui_hint.theme_type_variation = "Quiet"; m.ui_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.ui_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; m.ui_hint.clip_text = true
 	m.ui_saved = Label.new(); m.ui_saved.theme_type_variation = "Quiet"
-	srow.add_child(m.ui_hint); srow.add_child(status_label); srow.add_child(m.ui_saved)
+	srow.add_child(m.ui_hint); srow.add_child(status_label); srow.add_child(status_bar); srow.add_child(m.ui_saved)
 	measure.name = "MeasureBox"
 	measure.m = m
 	measure.ui = self

@@ -377,8 +377,11 @@ def board_mesh_file(bid, obj, model, outdir, *, ws=None, fp=None):
     return name
 
 
-def write_glb(model, path):
-    """Every shown board to a glb, whole or not at all. Returns how many boards are in it."""
+def write_glb(model, path, progress=None):
+    """Every shown board to a glb, whole or not at all. Returns how many boards are in it. `progress(done, total)` is
+    called after each board is meshed (H521)."""
+    total = sum(1 for o in model.bodies().values() if not getattr(o, "SSHidden", False))
+    done = 0
     bin_parts, accessors, views, meshes, nodes, mats = [], [], [], [], [], []
     mat_index = {}
     offset = 0
@@ -395,6 +398,9 @@ def write_glb(model, path):
         if getattr(obj, "SSHidden", False):
             continue                                  # hidden boards stay out of renders (T28, I37)
         mesh = mesh_of(bid, obj, model)
+        done += 1
+        if progress:
+            progress(done, total)
         if mesh is None:
             continue
         pdata, ndata, count, lo, hi = mesh
@@ -477,10 +483,35 @@ PRINT_LINEAR_MM = 0.01       # FreeCAD's mesher at a fine tolerance: a curve is 
 PRINT_ANGULAR_RAD = 0.1
 
 
-def write_3mf(model, path, targets=None):
+def print_file_name(model_path, outdir):
+    """The 3MF's path (H520): an 8.3 name (letters, digits, underscores; at most 8 before .3mf) that older printers and FAT
+    drives read: "wall mount" -> wall_mou.3mf. A different model that shortens to the same 8 characters gets a digit
+    (wall_mo1.3mf); outdir/.print_names.json remembers which model owns which name."""
+    stem = re.sub(r"[^A-Za-z0-9_]", "", os.path.splitext(os.path.basename(model_path))[0].replace(" ", "_")) or "model"
+    stem = stem[:8]
+    book_path = os.path.join(outdir, ".print_names.json")
+    try:
+        book = json.load(open(book_path))
+    except (OSError, ValueError):
+        book = {}
+    me = os.path.abspath(model_path)
+    name = stem
+    n = 0
+    while book.get(name, me) != me:
+        n += 1
+        name = stem[:8 - len(str(n))] + str(n)
+    book[name] = me
+    os.makedirs(outdir, exist_ok=True)
+    with open(book_path, "w") as f:
+        json.dump(book, f)
+    return os.path.join(outdir, name + ".3mf")
+
+
+def write_3mf(model, path, targets=None, progress=None):
     """The boards' world solids as a 3MF in millimetres, each board its own object (H507). `targets` are board IDs
     (None or empty: every board that isn't hidden). Meshes live in a throwaway document, so the model, its history
-    and its save state stay as they were. Returns [{"body", "volume_mm3" (the solid's), "mesh_mm3"}]."""
+    and its save state stay as they were. The model sits on the bed's centre: its footprint centred on the origin at X and Y,
+    its lowest point at Z = 0, the boards' relative positions unchanged (H520). `progress(done, total)` is called after each board (H521). Returns [{"body", "volume_mm3" (the solid's), "mesh_mm3"}]."""
     import Mesh
     import MeshPart
     wanted = list(targets or [])
@@ -491,7 +522,9 @@ def write_3mf(model, path, targets=None):
     made = []
     try:
         feats = []
-        for bid, obj in chosen:
+        for n, (bid, obj) in enumerate(chosen, 1):
+            if progress:
+                progress(n - 1, len(chosen))
             ws = model.world_shape(obj)
             if ws is None or ws.isNull() or not ws.Solids:
                 continue
@@ -503,6 +536,14 @@ def write_3mf(model, path, targets=None):
             made.append({"body": bid, "volume_mm3": ws.Volume, "mesh_mm3": mesh.Volume})
         if not feats:
             raise ValueError("no boards to print")
+        boxes = [f.Mesh.BoundBox for f in feats]
+        dx = -(min(b.XMin for b in boxes) + max(b.XMax for b in boxes)) / 2
+        dy = -(min(b.YMin for b in boxes) + max(b.YMax for b in boxes)) / 2
+        dz = -min(b.ZMin for b in boxes)
+        for f in feats:
+            mesh = f.Mesh.copy()
+            mesh.translate(dx, dy, dz)
+            f.Mesh = mesh
         tmp = os.path.join(os.path.dirname(path) or ".", "." + os.path.basename(path).replace(".3mf", "") + ".tmp.3mf")
         Mesh.export(feats, tmp)
         os.replace(tmp, path)
@@ -515,7 +556,7 @@ def write_3mf(model, path, targets=None):
 WEB_VIEWER = os.path.join(HERE, "web_viewer", "model-viewer.min.js")    # Google's <model-viewer> (Apache-2.0), kept in the repo
 
 
-def write_web_model(model, folder, title):
+def write_web_model(model, folder, title, progress=None):
     """A folder with model.glb (write_glb: the boards, their wood colours) and an index.html that shows it: orbit, zoom.
     Works offline from file://: Chrome refuses module scripts and fetches from file://, so index.html carries the viewer's
     script and the model inline; model.glb stays beside it for anything else. Returns the number of boards in the glb."""
@@ -523,7 +564,7 @@ def write_web_model(model, folder, title):
     import html
     os.makedirs(folder, exist_ok=True)
     glb = os.path.join(folder, "model.glb")
-    count = write_glb(model, glb)
+    count = write_glb(model, glb, progress)
     if not count:
         raise ValueError("no boards to show")
     data = open(glb, "rb").read()
@@ -544,14 +585,17 @@ _WEB_PAGE = """<!doctype html>
 <title>{title}</title>
 <style>html,body{margin:0;height:100%;background:#eceae4;font:14px -apple-system,sans-serif;color:#2d3037}
 model-viewer{width:100%;height:100%;--poster-color:transparent}
-p{position:fixed;left:12px;bottom:10px;margin:0;opacity:.7}</style></head><body>
+p{position:fixed;left:12px;bottom:10px;margin:0;opacity:.7}
+#wait{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;color:#b87300;pointer-events:none}</style></head><body>
 <model-viewer id="m" alt="{title}" camera-controls touch-action="pan-y" shadow-intensity="1" exposure="1"
   environment-image="neutral" interaction-prompt="none"></model-viewer>
+<div id="wait">Loading…</div>
 <p>{title}: {count}. Drag to orbit, scroll to zoom, shift-drag to pan.</p>
 <script type="module">{script}</script>
 <script type="module">
 const b = Uint8Array.from(atob("{glb}"), c => c.charCodeAt(0));
 document.getElementById("m").src = URL.createObjectURL(new Blob([b], {type: "model/gltf-binary"}));
+document.getElementById("m").addEventListener("load", () => document.getElementById("wait").remove());
 </script></body></html>
 """
 
