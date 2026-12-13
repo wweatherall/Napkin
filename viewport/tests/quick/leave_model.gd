@@ -28,6 +28,8 @@ func run() -> void:
 	m.doc.restore_counters()
 	m.doc.sync()                                      # not waited for: the edit is unconfirmed when we leave
 	m.files.switch_model(second, true)
+	harness._ok("switching to a new model names it while waiting for the save",
+		m.ui_sync.text == "saving quick_leave_a.FCStd before opening a new model…", m.ui_sync.text)
 	await _until(func(): return m.doc.model_path == second and m.doc.opened, 20000)
 	m.files.switch_model(first)
 	await _until(func(): return m.doc.model_path == first and m.doc.opened, 20000)
@@ -46,6 +48,8 @@ func run() -> void:
 	await _until(func(): return m.doc.save_error != "")
 	m.prompts.close_asked.clear()
 	m.files.switch_model(second)
+	harness._ok("switching to an existing file names it while waiting for the save",
+		m.ui_sync.text == "saving quick_leave_a.FCStd before opening quick_leave_b.FCStd…", m.ui_sync.text)
 	await _until(func(): return m.prompts.close_asked.size() == 1)
 	harness._ok("a failed save asks before switching, and the model stays open",
 		m.doc.model_path == first and m.doc.ops.size() >= 3 and m.prompts.close_asked.size() == 1, [m.doc.model_path, m.prompts.close_asked])

@@ -132,8 +132,8 @@ func sync_answer(ms: int, rebuilt: bool, rejected: String, action_note: String, 
 	return false
 
 
-func closing_save(filename: String) -> void:
-	_show(Document.readable_ids("saving %s before closing…" % filename), Tone.ERROR, Activity.CLOSING_SAVE)
+func closing_save(filename: String, after := "closing") -> void:
+	_show(Document.readable_ids("saving %s before %s…" % [filename, after]), Tone.ERROR, Activity.CLOSING_SAVE)
 
 
 func finish_closing_save() -> void:
