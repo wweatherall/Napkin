@@ -1,6 +1,6 @@
 ### H549 — Probe: a reliable proxy for token burn, per job size class (T358)
 
-Author: Claude (integrator) | Date: 2026-12-13 | Status: open | For: large
+Author: Claude (integrator) | Date: 2026-12-13 | Status: queued (after H550) | For: large
 
 Item: T358
 Completes: T358
@@ -30,7 +30,7 @@ Request:
    correlation and how much of the spread in log tokens each proxy, and the best two or three together, explain.
    Hold back the newest fifth of jobs to check the fit. A proxy is "reliable" only if it holds on that held-back part.
 4. **William's second question:** are bug fixes cheaper or safer than features once size is matched? Compare by kind,
-   at matched Touches size: tokens, and corrections within 14 days (H542's (a)/(b)/(c)), counting a later fix to the
+   at matched Touches size: tokens, and corrections within 14 days (use H550's re-read causes, `pairs.csv`, not H542's (a)/(b)/(c)), counting a later fix to the
    same lines as a correction of the fix. Say plainly if bug fixes are as costly or risky as the bugs they fix.
 5. **Hand check:** 15 jobs whose cost the best proxy got most wrong; one line each on why.
 6. `docs/proposals/T358-token-burn-proxy.md` (replace the draft): the proxy (or that none is reliable, and the best there is), a formula a
