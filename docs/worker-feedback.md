@@ -1238,3 +1238,7 @@
 ### 2026-12-13 14:43 — H533 (gemini, 103a117b-98fc-49a7-b69b-194e54793ce8, first submit)
 - **How was working on this job in our code base?** Yes, the H533 brief was clear and H523's diff made the starting point obvious. Note that tests/reference/mirrortest and movetest were already out of date on main (pre-ties/fillets bodies.json), though the dashed outline did not change mirrortest.
 - **Any improvements you can think of?** Nothing blocked this job; everything in ToolContext (unit_triangles, view.dashed, pick.ray) was already ready.
+
+### 2026-12-13 15:03 — H536 (gemini, a8acb5d3-b336-4ef1-86c4-fdbdcbc9dc48, first submit)
+- **How was working on this job in our code base?** No blockers; main.gd init order bug was a good catch by the new quick test.
+- **Any improvements you can think of?** Keep checking initialization order in main.gd when adding cross-module dependencies.
