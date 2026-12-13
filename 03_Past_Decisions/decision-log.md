@@ -225,7 +225,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I101 | Moving a board that has a live fit along its fit axis stretches it: the fitted end stay... | Active |
 | I102 | Rotate turns only Placements; a live fit follows a turn of its board or its target, and... | Active |
 | I103 | One kind of group, no separate Component or Assembly: (1) a cut reaches every board of ... | Active |
-| I107 | Snap cycling in Move, Copy and Mirror: a key (chosen after the H538 key audit) cycles w... | Active |
+| I107 | Snap cycling in Move, Copy and Mirror: Tab (Shift+Tab back; chosen after the H538 key audit) cycles w... | Active |
 
 ### Snapping
 
