@@ -438,6 +438,19 @@ func _filleted_edge() -> void:
 	harness._ok("dragging from a straight edge beside a 13 mm corner fillet places a vertical parallel guide",
 		corner_dir.size() == 3 and absf(corner_dir[2]) > 0.999 and absf(_point(corner_par).x - 83.0) < 0.05, corner_par)
 
+	# On a flat face, a pointer within edge_px of a neighbour board's edge but off its own snaps keeps the face point.
+	var ops3 := harness._plank(1, Vector3.ZERO, Vector3(200, 120, 20))
+	ops3.append_array(harness._plank(2, Vector3(0, 0, 40), Vector3(200, 30, 20)))
+	await harness._fresh("guides_flat_near_neighbour", ops3, true)
+	await harness._view(Vector3(100, 40, 20), 0, -45, 0.9)
+	var flat_near_other := harness._screen_of(Vector3(64, 30, 60), Vector2(0, -6))
+	var raw_pick: Dictionary = m.pick(flat_near_other)
+	var snapped_pt: Dictionary = m.snap(raw_pick.duplicate(), flat_near_other)
+	harness._ok("flat face near a neighbour board's edge keeps the face point instead of snapping to the neighbour",
+		raw_pick.get("body", "") == harness.id("b1") and absf(raw_pick.get("point", Vector3.ZERO).z - 20.0) < 0.05
+		and snapped_pt.get("snap", "") != "on edge" and absf(snapped_pt.get("point", Vector3.ZERO).z - 20.0) < 0.05,
+		[raw_pick, snapped_pt])
+
 
 func _two_axis_edge_inference() -> void:
 	# 1. Replay William's 2026-12-12 140720 bundle: board moved up 812.8 mm, camera yaw 79.34 deg, pitch 14.34 deg.

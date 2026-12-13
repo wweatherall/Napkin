@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H543 | medium | **Done**: for review (gemini) | Snap: the straight-edge fallback only on a curved face (T350) | [H543](docs/handoff/H543-snap-fallback-curved-only.md) |  |
 | H544 | small | In progress (gemini since 16:08) | Mirror suite: Escape twice after a typed value (T349) | [H544](docs/handoff/H544-mirror-suite-escape.md) |  |
 | H545 | small | **Ready** | Row names in Properties read alike for every kind (T351) | [H545](docs/handoff/H545-row-names-alike.md) |  |
 | H546 | small | **Ready** | The slicer list as a preference (T352) | [H546](docs/handoff/H546-slicers-preference.md) |  |

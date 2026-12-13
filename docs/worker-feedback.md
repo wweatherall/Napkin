@@ -1270,3 +1270,7 @@
 ### 2026-12-13 15:56 — H542 (gemini, 83d17ab9-88b4-4df8-a2f7-4b841e7aca05, first submit)
 - **How was working on this job in our code base?** Clear, well-scoped research brief with all data paths named up front; running git blame --first-parent across all 418 code-touching commits since H200 ran in ~30s and gave clean per-merge attribution. The only minor friction was that jobs.jsonl doesn't yet copy model/quota/app_lines_added from napkin-usage.jsonl, and H203-H207 were merged slightly before H200's timestamp.
 - **Any improvements you can think of?** 1) Copy model, thinking, brief_integrator, merge_integrator, complexity_score (0-5 from Touches:), app_lines_added, and quota_5h/weekly into jobs.jsonl at merge so routing audits need no cross-file join; 2) add an optional Fixes: H### (a|b|c) tag on bug briefs (5s for the integrator) for ground-truth attribution without blame noise; 3) run the 3 proposed bake-offs (Astra vs Sol vs Neon on 4-5pt features; Sonnet vs Sol vs Hydrogen on 2-3pt jobs; non-Opus integrator + Opus coder).
+
+### 2026-12-13 16:08 — H543 (gemini, 1adb6e00-4763-4074-8218-63253defeab0, first submit)
+- **How was working on this job in our code base?** none
+- **Any improvements you can think of?** none
