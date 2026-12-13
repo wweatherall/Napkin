@@ -54,6 +54,7 @@ MESSAGES = {
     "events": {
         "focus": dict(EVENT, model="text"),
         "outside_save": dict(EVENT, model="text", rev="number|null", unsaved="bool"),
+        "export_progress": dict(EVENT, what="text", done="number", total="number"),
         "saved": dict(EVENT, model="text", rev="number"),
         "save_failed": dict(EVENT, model="text", rev="number", error="text"),
         "save_check": dict(EVENT, model="text", rev="number", differences="list", ms="number|null"),

@@ -1179,3 +1179,7 @@
 ### 2026-12-12 16:00 — H520 (claude, claude-walnut-1212-155425, first submit)
 - **How was working on this job in our code base?** The brief was clear; Touches missed worker/serve.py, where the file name is built.
 - **Any improvements you can think of?** Touches pins could list the handler file for each export command.
+
+### 2026-12-12 17:03 — H521 (claude, 7ad92649-2f43-445e-8f3a-d08d4a9216eb, first submit)
+- **How was working on this job in our code base?** Brief was clear and the Touches list was right; the protocol_map hook only finds events sent from Worker methods or handlers, which cost one failed commit (a note in worker/CLAUDE.md would help). Blender may buffer its log, so the sample bar is unverified in the real app.
+- **Any improvements you can think of?** Let render.py flush its log or print progress itself so the sample bar is reliable; a test helper for a fake Status would save each test file redefining it.

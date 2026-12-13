@@ -211,7 +211,8 @@ func _ready() -> void:
 	pres.history_pictures.history_document = doc
 	pres.history_pictures.history_affected = _history_affected
 	ui.make_ui(doc, restore_history, measure, mat_draft.albedo_color,
-		_history_affected, pres.history_pictures.history_picture, status_label, pres.lines)
+		_history_affected, pres.history_pictures.history_picture, status_label, status.create_bar(), pres.lines)
+	status.working_changed.connect(ui.show_export_working)
 	var global_history = ui.model_history_panel
 	files.open_completed.connect(global_history.invalidate)
 	global_history.redo_chosen.connect(_redo_history_choice)
@@ -690,6 +691,7 @@ func _bind_worker_replies() -> void:
 		"outside_save": doc.on_outside_save,
 		"reload": doc.on_reload_reply,
 		"keep_mine": doc.on_keep_mine_reply,
+		"export_progress": menus.on_export_progress,
 	}
 	client.unhandled_error.connect(func(reason): status.worker_message("✗ worker error: %s" % reason))
 
@@ -830,6 +832,7 @@ var drawing_pending := false
 
 func export_drawing() -> void:
 	drawing_pending = true
+	status.export_working("Making the drawing…")
 	doc.request_drawing()
 
 
@@ -838,7 +841,7 @@ func _run_drawing_script() -> void:
 	has neither Qt nor CairoSVG). It takes ~1 s, so it runs beside the window (G01) and the status line says when
 	it's done."""
 	if drawing_script == "":
-		status.drawing("no drawing script to write the PDF (--drawing=<path to drawing.py>)")
+		status.export_failed("no drawing script to write the PDF (--drawing=<path to drawing.py>)")
 		return
 	var python := "python3"
 	if worker.freecad_path != "" and FileAccess.file_exists(worker.freecad_path.get_base_dir().path_join("python")):
@@ -847,9 +850,8 @@ func _run_drawing_script() -> void:
 	var outdir: String = doc.out_dir                   # this model's, even if the window switches model meanwhile
 	var proc := OS.execute_with_pipe(python, [drawing_script, outdir, doc.model_path], false)
 	if proc.is_empty():
-		status.drawing("✗ drawing failed: couldn't start %s" % python)
+		status.export_failed("✗ drawing failed: couldn't start %s" % python)
 		return
-	status.drawing("… making the drawing")
 	while OS.is_process_running(proc.pid):
 		await get_tree().create_timer(0.05).timeout
 	var code := OS.get_process_exit_code(proc.pid)
@@ -858,11 +860,11 @@ func _run_drawing_script() -> void:
 	var ms := Time.get_ticks_msec() - t0
 	if code != 0:
 		var lines := err.split("\n") if err != "" else said.split("\n")
-		status.drawing("✗ drawing failed: %s" % lines[lines.size() - 1])
+		status.export_failed("✗ drawing failed: %s" % lines[lines.size() - 1])
 	elif FileAccess.file_exists(outdir.path_join("drawing.pdf")):
-		status.drawing("✓ drawing written to %s/drawing.pdf (%d ms)" % [outdir, ms])
+		status.export_done("✓ drawing written to %s/drawing.pdf (%d ms)" % [outdir, ms])
 	else:
-		status.drawing("✓ %s (%d ms)" % [said.trim_prefix("DRAWING: "), ms])
+		status.export_done("✓ %s (%d ms)" % [said.trim_prefix("DRAWING: "), ms])
 
 
 # ---------------- input ----------------

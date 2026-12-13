@@ -4,11 +4,14 @@ extends RefCounted
 ## The worker writes a fresh model.glb, then Blender runs on its own beside the window (G01) and the status line says
 ## when the picture is done. One Blender at a time: a render asked for while one runs replaces it, so the picture is
 ## always of the newest view. Nothing in the model changes.
-## Entry points: start, running.
+## While it runs the status line is amber with a bar: the glb's boards meshed, then Blender's own sample count read from
+## its log (H521); the bar slides when no count is known. Entry points: start, running, on_glb_progress.
 
 const Document := preload("res://document.gd")
 const LONG_SIDE_PX := 1920
 const POLL_S := 0.1
+const LOG_EVERY_S := 0.5
+const FIRST_NOTE := " (the first render on this Mac takes a few minutes)"
 
 var open_file := func(path: String) -> bool: return OS.shell_open(path) == OK     # tests put their own here
 
@@ -18,6 +21,7 @@ var _camera: Camera3D
 var _status
 var _script: String
 var _pid := 0
+var seen_file := "user://rendered_before"      # exists once a render has finished on this Mac (T353); tests put their own
 var _turn := 0              # the newest render asked for: an older one that wakes up later stops there
 
 
@@ -40,7 +44,32 @@ func start(blender_app: String) -> void:
 	var job := {"png": stem + ".png", "log": stem + ".log", "camera": view_of(_camera), "size": picture_size(_camera)}
 	_client.reply_handlers["export_glb"] = _on_glb.bind(blender_app, stem + ".json", job)
 	_client.send({"cmd": "export_glb", "model": _document.model_path, "outdir": _document.out_dir})
-	_status.drawing("… rendering in Blender")
+	_status.export_working("Getting the model ready for Blender…", 0.0)
+
+
+func on_glb_progress(done: int, total: int) -> void:
+	_status.export_working("Getting the model ready for Blender: board %d of %d…" % [done, total], float(done) / maxi(total, 1))
+
+
+func _first_note() -> String:
+	return "" if FileAccess.file_exists(seen_file) else FIRST_NOTE
+
+
+static func samples_in(log_text: String) -> Vector2i:
+	"""Blender's newest "Sample 12/64" in its log as (done, total), or (0, 0) when it hasn't printed one."""
+	var found := Vector2i.ZERO
+	var re := RegEx.create_from_string("Sample (\\d+)/(\\d+)")
+	for hit in re.search_all(log_text):
+		found = Vector2i(int(hit.get_string(1)), int(hit.get_string(2)))
+	return found
+
+
+func _show_blender(log_path: String) -> void:
+	var seen := samples_in(FileAccess.get_file_as_string(log_path)) if FileAccess.file_exists(log_path) else Vector2i.ZERO
+	if seen.y > 0:
+		_status.export_working("Rendering in Blender: sample %d of %d…" % [seen.x, seen.y], float(seen.x) / seen.y)
+	else:
+		_status.export_working("Rendering in Blender…" + _first_note())
 
 
 static func view_of(camera: Camera3D) -> Dictionary:
@@ -59,7 +88,7 @@ static func picture_size(camera: Camera3D) -> Array:
 
 func _on_glb(resp: Dictionary, blender_app: String, job_path: String, job: Dictionary) -> void:
 	if not resp.get("ok", false):
-		_status.drawing("✗ Render: %s" % str(resp.get("error", "?")))
+		_status.export_failed("✗ Render: %s" % str(resp.get("error", "?")))
 		return
 	job["glb"] = resp["path"]
 	_run(blender_app, job_path, job)
@@ -74,7 +103,7 @@ func _run(blender_app: String, job_path: String, job: Dictionary) -> void:
 	DirAccess.remove_absolute(job["log"])          # so a failure never quotes the last render's log
 	var file := FileAccess.open(job_path, FileAccess.WRITE)
 	if file == null:
-		_status.drawing("✗ Render: couldn't write %s" % job_path)
+		_status.export_failed("✗ Render: couldn't write %s" % job_path)
 		return
 	file.store_string(JSON.stringify(job))
 	file.close()
@@ -82,18 +111,27 @@ func _run(blender_app: String, job_path: String, job: Dictionary) -> void:
 	var pid := OS.create_process(blender_app.path_join("Contents/MacOS/Blender"), ["--background", "--factory-startup",
 		"--python-exit-code", "1", "--python", _script, "--", job_path])
 	if pid <= 0:
-		_status.drawing("✗ Render: couldn't start Blender")
+		_status.export_failed("✗ Render: couldn't start Blender")
 		return
 	_pid = pid
-	while OS.is_process_running(pid): await _pause()
+	_show_blender(job["log"])
+	var since_log := 0.0
+	while OS.is_process_running(pid):
+		await _pause()
+		since_log += POLL_S
+		if since_log >= LOG_EVERY_S and turn == _turn:
+			since_log = 0.0
+			_show_blender(job["log"])
 	if turn != _turn: return                       # replaced: the newer render has the status line
 	_pid = 0
 	var code := OS.get_process_exit_code(pid)
 	if code != 0 or not FileAccess.file_exists(job["png"]):
-		_status.drawing("✗ Render: %s" % _reason(job["log"], code))
+		_status.export_failed("✗ Render: %s" % _reason(job["log"], code))
 		return
 	var shown: bool = open_file.call(job["png"])
-	_status.drawing("✓ rendered in %.0f s: %s%s" % [(Time.get_ticks_msec() - t0) / 1000.0, String(job["png"]).get_file(),
+	var mark := FileAccess.open(seen_file, FileAccess.WRITE)
+	if mark != null: mark.close()
+	_status.export_done("✓ rendered in %.0f s: %s%s" % [(Time.get_ticks_msec() - t0) / 1000.0, String(job["png"]).get_file(),
 		"" if shown else " (couldn't open it; it's in %s)" % String(job["png"]).get_base_dir()])
 
 
