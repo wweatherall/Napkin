@@ -92,6 +92,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H542 | large, Gemini | In progress (gemini since 15:42) | Probe: which jobs' work holds up, and why: a per-job quality record to route jobs by | [H542](docs/handoff/H542-job-quality-probe.md) |  |
 | H543 | medium | **Ready** | Snap: the straight-edge fallback only on a curved face (T350) | [H543](docs/handoff/H543-snap-fallback-curved-only.md) |  |
 | H544 | small | **Ready** | Mirror suite: Escape twice after a typed value (T349) | [H544](docs/handoff/H544-mirror-suite-escape.md) |  |
+| H545 | small | **Ready** | Row names in Properties read alike for every kind (T351) | [H545](docs/handoff/H545-row-names-alike.md) |  |
+| H546 | small | **Ready** | The slicer list as a preference (T352) | [H546](docs/handoff/H546-slicers-preference.md) |  |
 
 <!-- end of job table -->
 
