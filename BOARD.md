@@ -94,6 +94,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H544 | small | **Ready** | Mirror suite: Escape twice after a typed value (T349) | [H544](docs/handoff/H544-mirror-suite-escape.md) |  |
 | H545 | small | **Ready** | Row names in Properties read alike for every kind (T351) | [H545](docs/handoff/H545-row-names-alike.md) |  |
 | H546 | small | **Ready** | The slicer list as a preference (T352) | [H546](docs/handoff/H546-slicers-preference.md) |  |
+| H547 | small | **Ready** | Render: closing the window stops its Blender (T353) | [H547](docs/handoff/H547-render-stops-on-close.md) |  |
+| H548 | small | **Ready** | Leaving a model: "saving X before opening Y"; model_files gets the prompts handed in (T354) | [H548](docs/handoff/H548-leave-status-wording.md) |  |
 
 <!-- end of job table -->
 

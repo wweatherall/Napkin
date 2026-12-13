@@ -477,8 +477,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T350 | Snap: the straight-edge fallback H397 added to inference.gd snap() runs for any picked ... | On the board (H543) |
 | T351 | Row names in Properties read alike for every kind: today a linear row is 'Array of 4 Re... | On the board (H545) |
 | T352 | Slicer list as a preference: add 'slicers' to preferences.gd DEFAULTS and validation, r... | On the board (H546) |
-| T353 | Render: the status line says the first render on a Mac can take a few minutes (Blender ... | Open |
-| T354 | Leaving a model: the status line says 'saving X before closing…' while a switch to anot... | Open |
+| T353 | Render: the status line says the first render on a Mac can take a few minutes (Blender ... | On the board (H547) |
+| T354 | Leaving a model: the status line says 'saving X before closing…' while a switch to anot... | On the board (H548) |
 | T355 | PolarPattern detach: the detached board links to a live single-board definition (today ... | Open |
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
