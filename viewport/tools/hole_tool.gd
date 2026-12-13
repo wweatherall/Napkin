@@ -106,7 +106,7 @@ func reset() -> void:
 
 func _show_strip() -> void:
 	if not ctx.ui.tool_active("hole"):
-		ctx.ui.option_strip("", [], Callable())
+		if not ctx.ui.tool_active("fillet"): ctx.ui.option_strip("", [], Callable())
 		return
 	var sizes := []
 	for s in presets.get("screws", []):

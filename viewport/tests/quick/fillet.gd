@@ -218,15 +218,59 @@ func _chamfer_steps(tool, b1: String) -> void:
 	m.undo(); await harness._wait_wave()
 	# too big: nothing is made, saying why
 	await harness._click_at(Vector3(300, 200, 18))
-	var before_big: int = m.doc.ops.size()
+	var doc = m.doc
+	var before_big: int = doc.ops.size()
 	await harness._type("30\n")
-	harness._ok("30 mm on an 18 mm board makes no chamfer and says why",
-		m.doc.ops.size() == before_big and m.rejections.last_reject_note.contains("18") and m.rejections.last_reject_note.contains("won't fit"), m.rejections.last_reject_note)
+	await harness._wait_wave()
+	var status_text: String = m.status.label.text
+	harness._ok("30 mm on an 18 mm board makes no chamfer and reports the largest verified size",
+		doc.ops.size() == before_big and status_text.contains("17.99 mm"), status_text)
 	await harness._key(KEY_ESCAPE)
+	await _point_steps(b1)
 	# F again switches back
 	await harness._key(KEY_F)
 	harness._ok("F in Chamfer switches back to Fillet", not tool.chamfer and m.tool == "fillet" and m.ui.tool_buttons["fillet"].get_meta("icon_id") == "fillet", tool.variant())
 	m.set_tool("select")
+
+
+func _point_steps(board: String) -> void:
+	var doc = m.doc
+	var ui = m.ui
+	var presenter = m.pres
+	var rejections = m.rejections
+	var point_button: Button = ui.option_button("chamfer", "point")
+	harness._ok("Chamfer offers To a point in its strip", point_button != null)
+	if point_button == null: return
+	point_button.pressed.emit()
+	harness._ok("To a point asks for an edge first", rejections.last_reject_note.contains("Pick one straight edge"),
+		rejections.last_reject_note)
+	await harness._click_at(Vector3(300, 0, 18))
+	var before: int = doc.ops.size()
+	doc.test_delay_ms = 400
+	rejections.last_reject_note = ""
+	ui.option_button("chamfer", "point").pressed.emit()
+	var op: Dictionary = doc.ops.back() if doc.ops.size() > before else {}
+	harness._ok("To a point sends one edge and derives the width", op.get("type") == "chamfer"
+		and op.get("kind") == "point" and op.get("targets", []).size() == 1 and not op.has("size"), op)
+	if op.is_empty(): return
+	var draft: PackedVector3Array = presenter.body_tris[board]
+	harness._ok("the draft reaches the bottom ridge at once", presenter.draft_layer.drafts.has(op.id)
+		and _point_ridge(draft))
+	await harness._wait_wave()
+	harness._ok("FreeCAD confirms the full-width cut", rejections.last_reject_note == ""
+		and _point_ridge(presenter.body_tris[board]), rejections.last_reject_note)
+	await harness._shot("chamfer_to_a_point")
+	m.undo(); await harness._wait_wave()
+	await _check_replayed_draft("restoring To a point draws its draft on a cache miss", board, op, draft,
+		m.restore_history.bind(op.id))
+	m.undo(); await harness._wait_wave()
+
+
+static func _point_ridge(tris: PackedVector3Array) -> bool:
+	var points := Array(tris)
+	return points.any(func(p): return p.distance_to(Vector3(0, 18, 18)) < 0.01) \
+		and points.any(func(p): return p.distance_to(Vector3(600, 0, 0)) < 0.01) \
+		and not points.any(func(p): return p.distance_to(Vector3(0, 0, 18)) < 0.01)
 
 
 func _edit_afterwards_steps(tool, b1: String) -> void:

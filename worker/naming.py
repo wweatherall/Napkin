@@ -120,7 +120,9 @@ def step_of(feat, index):
     base = prof[0] if prof else None
     kind = _profile({}, base)[0] if base is not None else "Drawing"
     detail, mm = "", []
-    if t == "PartDesign::Pad":
+    if getattr(feat, "SSChamferToPoint", False):
+        label = "Chamfer to a point"
+    elif t == "PartDesign::Pad":
         mm = [_length(feat.Length)]
         if index == 0:
             label = f"{'Shape' if kind == 'Drawing' else kind} & Pull"
@@ -249,7 +251,8 @@ class ModelNames:
         if definition.Name in self._geometry:
             return self._geometry[definition.Name]
         extrusions = {o.SSOp: o for o in getattr(definition, "Group", [])
-                      if o.TypeId in ("Part::Extrusion", "PartDesign::Pad", "PartDesign::Pocket") and getattr(o, "SSOp", "")}
+                      if o.TypeId in ("Part::Extrusion", "PartDesign::Pad", "PartDesign::Pocket") and getattr(o, "SSOp", "")
+                      and not getattr(o, "SSChamferToPoint", False)}
         steps, features = {}, []
         base_name = "Board"
         for oid, ext in sorted(extrusions.items(), key=lambda pair: self.order.get(pair[0], -1)):
@@ -280,7 +283,7 @@ class ModelNames:
         for i, feat in enumerate(shape_chain(definition)):
             oid = getattr(feat, "SSOp", "")
             label = step_of(feat, i)["label"] if oid and oid not in steps else ""
-            if label in ("Round edges", "Chamfer edges", "Edge profile", "Loft", "Sweep"):
+            if label in ("Round edges", "Chamfer edges", "Chamfer to a point", "Edge profile", "Loft", "Sweep"):
                 steps[oid] = label
         description = base_name
         if features:

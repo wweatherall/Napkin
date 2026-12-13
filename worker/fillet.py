@@ -14,8 +14,13 @@ distance on the other face; "angle" reads `size2` as degrees from the reference 
 `fillet` because its fields differ (one radius against up to three numbers and a flip). The reference face (where
 `size` is measured) of an edge is the one whose outward normal has the larger (z, y, x), or the other with `flip`:
 the window and the worker both work that out from the geometry, never from FreeCAD's face order, which differs by
-edge (probe: probes/H356-chamfer); the worker sets each PartDesign::Chamfer's FlipDirection to match."""
+edge (probe: probes/H356-chamfer); the worker sets each PartDesign::Chamfer's FlipDirection to match.
+Kind "point" uses the full width of the narrower adjacent face, with an editable triangular Pocket when
+FreeCAD's Chamfer cannot consume that face exactly (H522)."""
 import math
+
+import FreeCAD as App
+import Sketcher
 
 from common import OpError, Part, TOL, add_props, board_label, is_line, vec
 from naming import rolled_back, shape_chain
@@ -35,9 +40,9 @@ CONTRACTS = [{
     "fields": {
         "targets": {"required": True, "kind": "[EdgeRef]",
                     "description": "Edges to chamfer, each {body, a, b}: two points on it in model mm."},
-        "size": {"required": True, "kind": "number", "min": 0.001,
-                 "description": "Distance on the reference face (the only distance for kind equal)."},
-        "kind": {"required": False, "kind": "string", "choices": ["equal", "distances", "angle"], "default": "equal"},
+        "size": {"required": False, "kind": "number", "min": 0.001,
+                 "description": "Distance on the reference face, required except for kind point."},
+        "kind": {"required": False, "kind": "string", "choices": ["equal", "distances", "angle", "point"], "default": "equal"},
         "size2": {"required": False, "kind": "number", "min": 0.001,
                   "description": "kind distances: the distance on the other face; kind angle: degrees from the reference face (under 90)."},
         "flip": {"required": False, "kind": "bool", "default": False,
@@ -406,7 +411,7 @@ class FilletActions:
                         angle = feat.Angle.Value if ctype == "Distance and Angle" else None
                         faces = self.chamfer_faces(bshape, bshape.getElement(kept_names[0]))
                         other = self.chamfer_second(size, size2, angle, faces) if faces else (size if size2 is None else size2)
-                        reason = self.chamfer_refusal(bshape, kept_names, size, other, label)
+                        reason = self.chamfer_refusal(bshape, kept_names, size, None if size2 is None and angle is None else other, label)
                     if fc_status and fc_status != "Valid" and fc_status.lower() not in reason.lower():
                         reason = f"{reason} ({fc_status})"
                     raise OpError(reason, about=[bid])
@@ -619,7 +624,7 @@ class FilletActions:
     @staticmethod
     def chamfer_faces(shape, edge):
         """The two planar faces beside a straight edge as [{normal (outward), into (in the face, away from the
-        edge), n (the face's wire neighbours' key)}], the reference face first (the larger outward (z, y, x));
+        edge), face (the native planar face)}], the reference face first (the larger outward (z, y, x));
         None for a curved edge or a curved face beside it."""
         if not is_line(edge):
             return None
@@ -640,7 +645,7 @@ class FilletActions:
             into.normalize()
             if (f.CenterOfMass - p0).dot(into) < 0:
                 into = into * -1
-            out.append({"normal": n, "into": into})
+            out.append({"normal": n, "into": into, "face": f})
         out.sort(key=lambda d: tuple(round(x, 6) for x in (d["normal"].z, d["normal"].y, d["normal"].x)), reverse=True)
         return out
 
@@ -677,33 +682,141 @@ class FilletActions:
             groups.setdefault(need, []).append(name)
         return groups
 
-    def chamfer_refusal(self, shape, names, size, size2, label):
-        """Why FreeCAD can't chamfer these edges at these distances, in words (like fillet_refusal)."""
-        alone = []
-        for name in names:
-            edge = shape.getElement(name)
-            try:
-                if not shape.makeChamfer(size, size2, [edge]).isValid():
-                    alone.append(edge)
-            except Exception:
-                alone.append(edge)
-        text = f"{_mm(size)} mm" if abs(size - size2) < 1e-9 else f"{_mm(size)} and {_mm(size2)} mm"
-        if not alone:
-            return (f"can't chamfer these {len(names)} edges of {label} together at {text}: "
-                    "their chamfers run into each other; try smaller distances")
-        rooms = [r for r in (self.fillet_room(shape, e) for e in alone) if r is not None]
-        many = len(alone) > 1
-        what = f"{len(alone)} edges" if many else "an edge"
-        why = (f": the face beside {'them' if many else 'it'} is only {_mm(min(rooms))} mm across" if rooms
-               else ": the faces beside it are too small")
-        return f"can't chamfer {what} of {label} at {text}{why}"
+    @staticmethod
+    def _chamfer_shape(shape, edges, size, other):
+        try:
+            cut = shape.makeChamfer(size, edges) if other is None else shape.makeChamfer(size, other, edges)
+            if not cut.isNull() and cut.isValid() and cut.Solids:
+                return cut
+        except Exception:
+            pass
+        return None
+
+    def chamfer_refusal(self, shape, names, size, other, label):
+        """Find a smaller cut FreeCAD will make, keeping the two distances in proportion."""
+        edges = [shape.getElement(name) for name in names]
+        text = f"{_mm(size)} mm" if other is None or abs(size - other) < 1e-9 else f"{_mm(size)} and {_mm(other)} mm"
+        curved = len(edges) == 1 and not is_line(edges[0])
+        what = ("this curved edge" if curved else "this edge") if len(edges) == 1 else f"these {len(edges)} edges together"
+        message = f"Can't chamfer {what} on {label} at {text}."
+        # Keep the search on the displayed 0.01-mm grid. Try several scales before giving
+        # up: a curved corner can fail at tiny distances as well as at the requested size.
+        def fits(distance):
+            second = distance * other / size if other is not None else None
+            return self._chamfer_shape(shape, edges, distance, second) is not None
+
+        high = math.ceil(size * 100)
+        low = next((n for n in (high // 2, high // 4, high // 8, high // 16, 1)
+                    if 0 < n < high and fits(n / 100)), 0)
+        if not low:
+            if size <= 0.001 or not fits(0.001):
+                return f"{message} FreeCAD found no size that fits, even down to 0.001 mm."
+            trial = "0.001 mm"
+            if other is not None and abs(size - other) >= 1e-9:
+                trial += f" and {0.001 * other / size:.4g} mm"
+            return f"{message} The largest size FreeCAD found that fits is {trial}."
+        while high - low > 1:
+            mid = (low + high) // 2
+            if fits(mid / 100):
+                low = mid
+            else:
+                high = mid
+        distance = low / 100
+        trial = f"{_mm(distance)} mm"
+        if other is not None and abs(size - other) >= 1e-9:
+            trial += f" and {distance * other / size:.4g} mm"
+        return f"{message} The largest size FreeCAD found that fits is {trial}."
+
+    @staticmethod
+    def _chamfer_full_width(face, start, along, length, into):
+        """Width of a face with a straight opposite boundary spanning the selected edge."""
+        width = max((v.Point - start).dot(into) for v in face.Vertexes)
+        for edge in face.OuterWire.Edges:
+            if not is_line(edge):
+                continue
+            points = [v.Point - start for v in edge.Vertexes]
+            if max(abs(p.dot(into) - width) for p in points) > EDGE_TOL:
+                continue
+            a, b = sorted(p.dot(along) for p in points)
+            if abs(a) <= EDGE_TOL and abs(b - length) <= EDGE_TOL:
+                return width
+        return 0.0
+
+    def _chamfer_to_point(self, op):
+        if len(op["targets"]) != 1:
+            raise OpError("Pick one straight edge to chamfer to a point")
+        ref = op["targets"][0]
+        bid = ref["body"]
+        board = self.body(bid)
+        body, frame = self.edit_frame(board)
+        base = body.Tip
+        if base is None or base.Shape.isNull():
+            raise OpError(f"{board_label(bid)} has no solid yet", about=[bid])
+        shape = base.Shape
+        name = self.fillet_edges(shape, [ref], frame)[0]
+        edge = shape.getElement(name)
+        faces = self.chamfer_faces(shape, edge)
+        if not faces or faces[0]["into"].dot(faces[1]["normal"]) >= -TOL:
+            raise OpError("A chamfer to a point needs a straight outside edge between two flat faces", about=[bid])
+        start, end = [v.Point for v in edge.Vertexes]
+        length = (end - start).Length
+        along = (end - start) / length
+        width = min(self._chamfer_full_width(f["face"], start, along, length, f["into"]) for f in faces)
+        if width <= EDGE_TOL:
+            raise OpError("A chamfer to a point needs flat faces with straight, parallel borders along the edge", about=[bid])
+
+        a, b = [f["into"] * width for f in faces]
+        volume = a.cross(b).Length * length * 0.5
+
+        def full_cut(cut):
+            return (cut is not None and not cut.isNull() and cut.isValid() and len(cut.Solids) == 1
+                    and math.isclose(shape.Volume - cut.Volume, volume, rel_tol=1e-6, abs_tol=1e-5))
+
+        label = "Chamfer to a point"
+        if full_cut(self._chamfer_shape(shape, [edge], width, None)):
+            feat = body.newObject("PartDesign::Chamfer", "Chamfer")
+            feat.Base = (base, [name])
+            feat.Size = width
+            feat.Label = label
+            add_props(feat, SSOp=op["id"], SSOps=op["id"], SSChamferToPoint=True)
+            self.set_tip(body, feat)
+            self.doc.recompute()
+            if not feat.isValid() or not full_cut(feat.Shape):
+                self.set_tip(body, base)
+                self.doc.removeObject(feat.Name)
+
+        if body.Tip == base:
+            sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+            sketch.Label = "Chamfer triangle"
+            rotation = App.Rotation(App.Vector(0, 0, 1), -along)
+            sketch.Placement = App.Placement(start, rotation)
+            inv = rotation.inverted()
+            points = [App.Vector(0, 0, 0)]
+            for setback in (a, b):
+                p = inv.multVec(setback)
+                points.append(App.Vector(p.x, p.y, 0))
+            sketch.addGeometry([Part.LineSegment(points[i], points[(i + 1) % 3]) for i in range(3)], False)
+            sketch.addConstraint([Sketcher.Constraint("Coincident", i, 2, (i + 1) % 3, 1) for i in range(3)])
+            feat = self.pd_pocket(body, sketch, length, label, oid=op["id"], after_pattern=True)
+            add_props(feat, SSChamferToPoint=True)
+            self.doc.recompute()
+        if not feat.isValid() or not full_cut(feat.Shape):
+            raise OpError(f"FreeCAD couldn't cut the full width along this edge of {board_label(bid)}", about=[bid])
+        if body is board:
+            return [bid]
+        import plane_fit
+        return [bid] + [b for b in plane_fit.family_bodies(self, board) if b != bid]
 
     def op_chamfer(self, op):
         """Chamfer the target edges (H356, I98): one PartDesign::Chamfer per board (two when the edges need
         opposite FlipDirection), edges found by geometry at every rebuild (A03); distances FreeCAD can't make
         reject the op, saying which and why."""
-        size = float(op["size"])
         kind = op.get("kind", "equal")
+        if kind == "point":
+            return self._chamfer_to_point(op)
+        if "size" not in op:
+            raise OpError("a chamfer needs a distance")
+        size = float(op["size"])
         second = op.get("size2")
         flip = bool(op.get("flip", False))
         if kind not in ("equal", "distances", "angle"):
@@ -740,11 +853,9 @@ class FilletActions:
                         first = bshape.getElement(bnames[0])
                         faces = self.chamfer_faces(bshape, first)
                         other = self.chamfer_second(size, size2, angle, faces) if faces else (size if size2 is None else size2)
-                        try:
-                            ok = bshape.makeChamfer(size, other, [bshape.getElement(n) for n in bnames]).isValid()
-                        except Exception:
-                            ok = False
-                        if not ok:
+                        if size2 is None and angle is None:
+                            other = None
+                        if self._chamfer_shape(bshape, [bshape.getElement(n) for n in bnames], size, other) is None:
                             raise OpError(self.chamfer_refusal(bshape, bnames, size, other, label), about=[bid])
                         if size2 is not None:
                             feat.ChamferType = "Two distances"
@@ -759,7 +870,7 @@ class FilletActions:
                         feat.Label = chamfer_label(size, size2, angle)
                         self.doc.recompute()
                         if not feat.isValid() or c.Tip is None or not c.Tip.isValid() or c.Tip.Shape.isNull() or not c.Tip.Shape.Solids:
-                            raise OpError(f"FreeCAD couldn't chamfer {label}'s edges at {chamfer_label(size, size2, angle)}", about=[bid])
+                            raise OpError(self.chamfer_refusal(bshape, bnames, size, other, label), about=[bid])
                         changed.append(bid)
                         if c is not board:
                             import plane_fit
@@ -774,11 +885,9 @@ class FilletActions:
             first = shape.getElement(names[0])
             faces = self.chamfer_faces(shape, first)
             other = self.chamfer_second(size, size2, angle, faces) if faces else (size if size2 is None else size2)
-            try:
-                ok = shape.makeChamfer(size, other, [shape.getElement(n) for n in names]).isValid()
-            except Exception:
-                ok = False
-            if not ok:
+            if size2 is None and angle is None:
+                other = None
+            if self._chamfer_shape(shape, [shape.getElement(n) for n in names], size, other) is None:
                 raise OpError(self.chamfer_refusal(shape, names, size, other, label), about=[bid])
             for need, group in sorted(groups.items()):
                 base = c.Tip
@@ -801,7 +910,7 @@ class FilletActions:
                 self.set_tip(c, f)
                 self.doc.recompute()
                 if not f.isValid() or f.Shape.isNull() or not f.Shape.Solids:
-                    raise OpError(f"FreeCAD couldn't chamfer {label}'s edges at {f.Label}", about=[bid])
+                    raise OpError(self.chamfer_refusal(shape, names, size, other, label), about=[bid])
             changed.append(bid)
             if c is not board:
                 import plane_fit
