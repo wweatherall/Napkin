@@ -1,6 +1,6 @@
 ### H534 — Research: cycling through alignment snaps (outside to inside, middle to middle) in other CAD tools
 
-Author: opus-integrator | Date: 2026-12-12 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-12 | Status: answered | For: medium
 
 Kind: research
 Brief effort: files_read=3 questions=0 revisions=0 full=false
@@ -40,3 +40,15 @@ Request (no app code):
 4. Name the questions William would have to answer to choose (P103), as a short list at the end.
 
 Result line: the recommendation in one sentence, and the three tools whose approach it borrows from.
+
+---
+
+## Response (gemini-walnut-1213-000813, 2026-12-13)
+
+Surveyed all 10 CAD/drafting ecosystems and Blender add-ons (with verified documentation/source links and explicit unverified markers where applicable) in [docs/proposals/snap-alignment-research.md](../proposals/snap-alignment-research.md), sketched the recommended cycle in [docs/proposals/snap-alignment-research.svg](../proposals/snap-alignment-research.svg), and compared 3 candidate designs for Napkin.
+
+**Deliverables:**
+- [docs/proposals/snap-alignment-research.md](../proposals/snap-alignment-research.md) — full survey, comparison table, 3 Napkin candidates, recommendation, and 4 P103 questions for William.
+- [docs/proposals/snap-alignment-research.svg](../proposals/snap-alignment-research.svg) — visual sketch of the `Tab` cycle (Inside → Middle → Outside) for Move, Copy, and Mirror.
+
+Result: Keep `inference.gd` as a single-target snap engine and let `Tab` inside Move, Copy, and Mirror cycle which plane of the moving board meets the target snap (`Grab point → Inside face → Middle plane → Outside face`), borrowing `Tab`-cycling from AutoCAD and SolidWorks SmartMates and on-the-fly base-point switching from Blender 4.0.
