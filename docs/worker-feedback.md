@@ -1284,3 +1284,6 @@
 ### 2026-12-13 16:34 — H546 (claude, cdeebd57-8089-4b10-915a-e929fee221f4, first submit)
 - **How was working on this job in our code base?** Brief was clear; the only snag was my quick step applying DEFAULTS and resetting trackpad/zoom for the next step.
 - **Any improvements you can think of?** A note in viewport/CLAUDE.md that quick steps should apply partial dicts to _apply_preferences, not DEFAULTS, would save the detour.
+### 2026-12-13 16:38 — H547 (gemini, cf8e0c3b-74bf-4236-aeab-bf1add89f237, first submit)
+- **How was working on this job in our code base?** The brief's note on avoiding m.x.y reach-throughs was super helpful and pointed straight to handing render.stop to SavePrompts from main.gd; Touches listed viewport/test_tools.gd instead of viewport/test_render_export.gd, though the request wording ('where the render tests live today') made the right file unambiguous.
+- **Any improvements you can think of?** In tools/brief_touches.py or brief generation, render-export briefs could include viewport/test_render_export.gd and viewport/main.gd when wiring a new callback between two main-owned modules.

@@ -473,7 +473,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T345 | Linked values the way a spreadsheet links cells (William's model: Apple Numbers): in a ... | Open |
 | T347 | A group's Properties (William 225834: 'it would be nice to have the clickable history l... | Open |
 | T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Open |
-| T353 | Render: the status line says the first render on a Mac can take a few minutes (Blender ... | On the board (H547) |
+| T353 | Render: the status line says the first render on a Mac can take a few minutes (Blender ... | Open |
 | T354 | Leaving a model: the status line says 'saving X before closing…' while a switch to anot... | On the board (H548) |
 | T355 | PolarPattern detach: the detached board links to a live single-board definition (today ... | Open |
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
