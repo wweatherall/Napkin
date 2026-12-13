@@ -1227,3 +1227,7 @@
 ### 2026-12-13 00:15 — H535 (gemini, 7f88433d-5481-4102-ab54-3b08ec5603e8, first submit)
 - **How was working on this job in our code base?** The brief carried all 10 entries inline with their answers, and checking each against main was fast and unambiguous.
 - **Any improvements you can think of?** Digest briefs could link or note the commit that closed any already-fixed item when pre-checking, though all 10 here were still live or only partially covered.
+
+### 2026-12-13 14:20 — H531 (gemini, 8d7131de-736f-4b99-8991-855f3b73a340, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Resumed Codex's H531 branch (93d755db), verified all requirements against the brief, ran the full quick-test suite (1347 QUICK + all 47 feature suites passed), inspected the probe screenshots and refused-step output, and recorded the handoff response in docs/handoff/H531-apply-a-branch.md.
+- **Any improvements you can think of?** No tooling issues encountered. Note that H531's branch was built on H530 prior to H530's e02d1776 fix and H530 has not yet landed on main.
