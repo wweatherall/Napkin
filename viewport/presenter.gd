@@ -76,25 +76,26 @@ var marker_snap := ""
 
 
 func mirror_preview(tris: PackedVector3Array, corners: PackedVector3Array, axis := -1) -> void:
-	var plane := m.mat_plane.duplicate() as StandardMaterial3D
 	var edge_color := Color(0.6, 0.2, 0.45)
-	plane.albedo_color = Color(0.85, 0.35, 0.6, 0.3)
 	if axis >= 0:
-		plane.albedo_color = AXIS_COLORS[axis]
 		edge_color = AXIS_COLORS[axis]
 		edge_color.a = 1.0
 		edge_color = edge_color.darkened(0.2)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in [0, 1, 2, 0, 2, 3]: st.add_vertex(Geo.m2g(corners[i]))
 	var mesh := tri_mesh(tris, m.mat_draft)
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
-	mesh.surface_set_material(1, plane)
+	if corners.size() >= 4:
+		var plane := m.mat_plane.duplicate() as StandardMaterial3D
+		plane.albedo_color = AXIS_COLORS[axis] if axis >= 0 else Color(0.85, 0.35, 0.6, 0.3)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in [0, 1, 2, 0, 2, 3]: st.add_vertex(Geo.m2g(corners[i]))
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+		mesh.surface_set_material(1, plane)
 	m.overlay.mesh = mesh
 	var segments := Geo.feature_edges(tris)
-	for i in 4:
-		segments.append(corners[i])
-		segments.append(corners[(i + 1) % 4])
+	if corners.size() >= 4:
+		for i in 4:
+			segments.append(corners[i])
+			segments.append(corners[(i + 1) % 4])
 	m.overlay_lines.mesh = line_mesh(segments, edge_color)
 
 

@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H533 | small | **Done**: for review (gemini) | Mirror: the middle-plane snap for groups and selections, and the dashed plane | [H533](docs/handoff/H533-mirror-middle-groups.md) |  |
 | H536 | medium | **Done**: for review (gemini) | Feedback bundles carry the whole story, and replay in one command | [H536](docs/handoff/H536-feedback-bundle-replay.md) |  |
 | H537 | small | **Done**: for review (gemini) | Six small tooling fixes the coders asked for (H535's digest) | [H537](docs/handoff/H537-worker-tooling-fixes.md) |  |
 | H539 | medium | **Done**: for review (gemini) | Move, Copy and Mirror: Tab cycles the moving board's snap point; the board follows; the grab hand | [H539](docs/handoff/H539-snap-cycling.md) |  |
