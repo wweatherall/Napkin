@@ -15,7 +15,7 @@ worktree (T102).
 1. `python3 tools/GET_A_JOB.py --as claude` (or `--as codex` / `--as gemini`, outside sandbox if `.git/` is sandboxed)
    makes your job's worktree and branch and prints the full handoff entry — keep it in context instead of re-reading
    the file later (a returned job comes first). Nothing Ready: run `python3 tools/GET_A_JOB.py --wait` in the
-   background; if it gives up (20 min), tell William.
+   background; if it gives up (20 min), tell William. Nothing Ready (or it gave up): say so and end your session (H529), so the hopper can close your window.
 2. Read the Notes at the bottom for anything addressed to you. Follow the brief's `Reading path:` and batch
    independent searches and file-slice reads in one turn; read `AGENTS.md` only for a rule `startup.py`, `BOARD.md`
    and your brief don't cover (Claude loads it by itself).
