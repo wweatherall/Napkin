@@ -1,16 +1,1 @@
-{
- "viewport/main.gd": {
-  "changed_with": {
-   "docs/protocol.md": 1,
-   "viewport/menus.gd": 1,
-   "viewport/render_export.gd": 1,
-   "viewport/status.gd": 1,
-   "viewport/test_render_export.gd": 1
-  },
-  "missed_in": [
-   "H521",
-   "H526",
-   "H536"
-  ]
- }
-}
+{}

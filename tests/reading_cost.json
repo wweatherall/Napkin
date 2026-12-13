@@ -41502,6 +41502,100 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H541",
+      "merge_date": "2026-12-13",
+      "merge_commit": "ae61bdfa43b2833511176fc8d519e8a27eb6ef5d",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 52,
+        "docs/handoff/H541-digest-fixes-2.md": 25,
+        "docs/worker-feedback.md": 4,
+        "tests/reference/mirrortest/bodies.json": 272,
+        "tests/reference/mirrortest/status.json": 185,
+        "tests/reference/movetest/bodies.json": 1718,
+        "tests/reference/movetest/status.json": 249,
+        "tools/job.py": 50,
+        "tools/test_integrate.py": 17,
+        "tools/test_job_digest.py": 22,
+        "viewport/CLAUDE.md": 1,
+        "viewport/tests/harness.gd": 10,
+        "viewport/tests/quick/move.gd": 4,
+        "viewport/tests/quick/surface_grid.gd": 4,
+        "worker/scenario/context.py": 15,
+        "worker/session.py": 15
+      },
+      "changed_file_count": 17,
+      "lines_changed": 2646,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "53cb9df2-bd05-4e86-88ce-de953b55238a",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797197395.3645508,
+          "ended": 1797198072.075543
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "tools/fulltest.sh",
+        "tools/job.py",
+        "tools/test_integrate.py",
+        "tools/test_job_digest.py",
+        "viewport/CLAUDE.md",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/move.gd",
+        "viewport/tests/quick/surface_grid.gd",
+        "worker/scenario/context.py",
+        "worker/session.py",
+        "worker/test_scenario.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 324,
+          "repeated": 23
+        },
+        "tests": {
+          "files": 7,
+          "unique": 377,
+          "repeated": 23
+        },
+        "docs": {
+          "files": 1,
+          "unique": 50,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 382,
+      "searches_with_unattributed_output": 3,
+      "tokens_before_first_edit": 1732636,
+      "tokens_total": 5124127,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 22,
+        "search": 22,
+        "edit": 13,
+        "other": 61
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
     }
   ]
 }
