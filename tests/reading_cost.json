@@ -39418,6 +39418,468 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H519",
+      "merge_date": "2026-12-12",
+      "merge_commit": "3afd929e1e985ba23032ceb91de47fd16ff2d1ab",
+      "agent": "codex",
+      "model": "gpt-6.2-astra",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 72,
+        "docs/handoff/H519-properties-every-kind.md": 45,
+        "docs/protocol.md": 10,
+        "docs/worker-feedback.md": 4,
+        "viewport/main.gd": 4,
+        "viewport/properties_controller.gd": 4,
+        "viewport/property_panel.gd": 49,
+        "viewport/tests/quick/mirrored_table_legs.json": 12,
+        "viewport/tests/quick/properties.gd": 38,
+        "worker/board_kinds.py": 24,
+        "worker/export.py": 2,
+        "worker/model.py": 23,
+        "worker/naming.py": 30,
+        "worker/object_properties.py": 93,
+        "worker/scenario/99_board_history.py": 84,
+        "worker/serve.py": 2,
+        "worker/test_board_kinds.py": 7,
+        "worker/test_properties.py": 49
+      },
+      "changed_file_count": 19,
+      "lines_changed": 555,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a26c18-fd24-7720-93a1-be3a4f7e08b6",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797109915.077346,
+          "ended": 1797124598.0716102
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/proposals/worker-kinds.md",
+        "docs/protocol.md",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/TEST_YOUR_CODE_FAST.sh",
+        "viewport/CLAUDE.md",
+        "viewport/main.gd",
+        "viewport/properties_controller.gd",
+        "viewport/property_panel.gd",
+        "viewport/selection.gd",
+        "viewport/selection_view.gd",
+        "viewport/test_properties_controller.gd",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/properties.gd",
+        "worker/CLAUDE.md",
+        "worker/assembly.py",
+        "worker/board_kinds.py",
+        "worker/board_steps.py",
+        "worker/common.py",
+        "worker/export.py",
+        "worker/mirror.py",
+        "worker/model.py",
+        "worker/move.py",
+        "worker/naming.py",
+        "worker/object_properties.py",
+        "worker/plane_fit.py",
+        "worker/push.py",
+        "worker/rows.py",
+        "worker/scenario/99_board_history.py",
+        "worker/scenario/99_panel_values.py",
+        "worker/scenario/99_polar_rows.py",
+        "worker/scenario/99_row_edits.py",
+        "worker/scenario/context.py",
+        "worker/test_board_kinds.py",
+        "worker/test_load.py",
+        "worker/test_properties.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 20,
+          "unique": 4886,
+          "repeated": 8596
+        },
+        "tests": {
+          "files": 11,
+          "unique": 1888,
+          "repeated": 1398
+        },
+        "docs": {
+          "files": 5,
+          "unique": 598,
+          "repeated": 172
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 2433,
+      "searches_with_unattributed_output": 143,
+      "tokens_before_first_edit": 8260991,
+      "tokens_total": 321105187,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 187,
+        "search": 197,
+        "edit": 16,
+        "other": 62
+      },
+      "models": [
+        "gpt-6.2-astra"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 3
+    },
+    {
+      "job": "H520",
+      "merge_date": "2026-12-12",
+      "merge_commit": "a106c87051b4378bea61fcfa7bca6b47776a1f30",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "worker op",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 30,
+        "docs/handoff/H520-3mf-name-and-bed.md": 23,
+        "docs/worker-feedback.md": 3,
+        "worker/export.py": 35,
+        "worker/serve.py": 4,
+        "worker/test_export.py": 34
+      },
+      "changed_file_count": 7,
+      "lines_changed": 130,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "6af3f1f8-accc-4777-a4f0-a3d123f8f3ba",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797112471.617981,
+          "ended": 1797112812.4805188
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "viewport/menus.gd",
+        "worker/export.py",
+        "worker/serve.py",
+        "worker/test_export.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 172,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 1,
+          "unique": 172,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 11,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 37,
+      "searches_with_unattributed_output": 7,
+      "tokens_before_first_edit": 374075,
+      "tokens_total": 1380459,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 8,
+        "search": 12,
+        "edit": 6,
+        "other": 17
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H521",
+      "merge_date": "2026-12-12",
+      "merge_commit": "8ed2374a35bf8d5cfcdb611285172c590db8663e",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/dependency-map.md": 8,
+        "docs/handoff-archive.md": 47,
+        "docs/handoff/H521-working-cue.md": 31,
+        "docs/protocol.md": 8,
+        "docs/worker-feedback.md": 4,
+        "viewport/CLAUDE.md": 2,
+        "viewport/main.gd": 16,
+        "viewport/menus.gd": 26,
+        "viewport/render_export.gd": 54,
+        "viewport/status.gd": 48,
+        "viewport/test_render_export.gd": 27,
+        "viewport/test_tools.gd": 29,
+        "viewport/ui.gd": 18,
+        "worker/export.py": 27,
+        "worker/protocol_spec.py": 1,
+        "worker/serve.py": 16,
+        "worker/test_export.py": 9
+      },
+      "changed_file_count": 18,
+      "lines_changed": 372,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "7ad92649-2f43-445e-8f3a-d08d4a9216eb",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797116091.596119,
+          "ended": 1797116627.9920268
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "CLAUDE.md",
+        "docs/proposals/T353-render-first-run-and-close.md",
+        "docs/protocol.md",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/protocol_map.py",
+        "tools/render.py",
+        "viewport/main.gd",
+        "viewport/menus.gd",
+        "viewport/render_export.gd",
+        "viewport/status.gd",
+        "viewport/test_render_export.gd",
+        "viewport/test_tools.gd",
+        "viewport/ui.gd",
+        "viewport/worker_client.gd",
+        "worker/export.py",
+        "worker/protocol_spec.py",
+        "worker/serve.py",
+        "worker/test_export.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 12,
+          "unique": 1168,
+          "repeated": 12
+        },
+        "tests": {
+          "files": 3,
+          "unique": 219,
+          "repeated": 1
+        },
+        "docs": {
+          "files": 3,
+          "unique": 18,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 130,
+      "searches_with_unattributed_output": 50,
+      "tokens_before_first_edit": 658358,
+      "tokens_total": 5930025,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 46,
+        "search": 56,
+        "edit": 25,
+        "other": 43
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H527",
+      "merge_date": "2026-12-12",
+      "merge_commit": "9bec266f7fc859be2c91325196231a3c2cf5345b",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 39,
+        "docs/handoff/H527-orphan-freecad-crash.md": 23,
+        "docs/worker-feedback.md": 4,
+        "tests/test_inventory.json": 107,
+        "tools/freecad_probe.py": 26,
+        "worker/save_check.py": 15,
+        "worker/serve.py": 2,
+        "worker/test_orphans.py": 52
+      },
+      "changed_file_count": 9,
+      "lines_changed": 269,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "86e28f72-26de-4296-80b7-8c5c6bf16334",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797119639.790786,
+          "ended": 1797120326.6624682
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "tools/freecad_probe.py",
+        "tools/quicktest.sh",
+        "worker/save_check.py",
+        "worker/serve.py",
+        "worker/test_link_composite.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 503,
+          "repeated": 1
+        },
+        "tests": {
+          "files": 1,
+          "unique": 30,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 68,
+      "searches_with_unattributed_output": 27,
+      "tokens_before_first_edit": 1315588,
+      "tokens_total": 3156140,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 13,
+        "search": 33,
+        "edit": 14,
+        "other": 84
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H529",
+      "merge_date": "2026-12-12",
+      "merge_commit": "44d573833b86eaa00fa09757b7312f12a08aa464",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 3,
+        "docs/dependency-map.md": 4,
+        "docs/handoff-archive.md": 38,
+        "docs/handoff/H529-leftover-windows.md": 32,
+        "docs/worker-feedback.md": 3,
+        "tools/bakeoff.py": 3,
+        "tools/job.py": 35,
+        "tools/launch.py": 36,
+        "tools/test_integrate.py": 34
+      },
+      "changed_file_count": 9,
+      "lines_changed": 188,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "28b887c7-9493-4c51-b381-690e4be5c15f",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797122899.296051,
+          "ended": 1797123190.807779
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "tools/LAUNCH_A_WORKER.py",
+        "tools/bakeoff.py",
+        "tools/job.py",
+        "tools/launch.py",
+        "tools/test_integrate.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 564,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 1,
+          "unique": 46,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 15,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 22,
+      "searches_with_unattributed_output": 20,
+      "tokens_before_first_edit": 518007,
+      "tokens_total": 1415834,
+      "first_edit_observed": true,
+      "calls": {
+        "read": 15,
+        "search": 21,
+        "edit": 8,
+        "other": 28
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
     }
   ]
 }
