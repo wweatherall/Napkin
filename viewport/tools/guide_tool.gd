@@ -80,6 +80,7 @@ func click(screen: Vector2) -> void:
 	edge_direction = edge_direction.slide(normal).normalized()
 	state = {"start": hit.point, "point": hit.point, "normal": normal,
 		"edge_direction": edge_direction, "direction": edge_direction,
+		"grid_start": hit.get("snap", "") == "grid" and edge_direction == Vector3.ZERO,
 		"toward": Vector3.ZERO, "snapped": false,
 		"lock": -1, "lock_mode": "free", "inferred": -1, "kind": ""}
 	press_started(screen)
@@ -189,6 +190,8 @@ func _drag(screen: Vector2) -> void:
 		raw_offset = (q - start).slide(normal)
 		state.snapped = hit.get("snap", "") not in ["", "grid"]
 		state.kind = hit.get("snap", "")
+	if mode == "free" and state.get("grid_start", false):
+		edge_direction = _grid_line_direction(raw_offset, normal)
 	var along_edge := _is_along_edge(raw_offset, edge_direction)
 	var direction := Vector3.ZERO if along_edge else edge_direction
 	state.direction = direction
@@ -203,6 +206,21 @@ func _drag(screen: Vector2) -> void:
 	ctx.view.preview_guide(start, state.point, direction)
 	ctx.ui.refresh_measurements()
 	ctx.ui.refresh_tip(screen)
+
+
+## H525 (140507): from a grid point the drag picks the grid line: dragged within ALONG_EDGE_DEG of a grid axis in the
+## face's plane, the guide is a line along the other in-plane axis through where you end (a line across the drag, as
+## from an edge); any other drag (or a sloped face) is zero: a guide point.
+static func _grid_line_direction(raw_offset: Vector3, normal: Vector3) -> Vector3:
+	var k := normal.abs().max_axis_index()
+	if absf(normal[k]) < 0.999 or raw_offset.length() < GEOMETRY_TOLERANCE_MM: return Vector3.ZERO
+	var best := -1
+	for i in 3:
+		if i != k and (best < 0 or absf(raw_offset[i]) > absf(raw_offset[best])): best = i
+	if absf(raw_offset[best]) < raw_offset.length() * cos(deg_to_rad(ALONG_EDGE_DEG)): return Vector3.ZERO
+	for i in 3:
+		if i != k and i != best: return Geo.axis_vector(i)
+	return Vector3.ZERO
 
 
 static func _is_along_edge(raw_offset: Vector3, edge_direction: Vector3) -> bool:

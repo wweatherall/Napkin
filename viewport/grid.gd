@@ -197,6 +197,7 @@ func update_zoom(dist: float, vp_h: float, fov_deg: float, unit_spec: String = "
 	_axis_gap_levels = levels
 	for mat in _axis_gap_mats: _set_axis_gaps(mat)
 	pres.set_dash_zoom(dist)
+	pres.set_guide_gaps(mm_per_px)
 
 
 func _set_grid_levels(ladder: Array, fades: PackedFloat32Array) -> void:

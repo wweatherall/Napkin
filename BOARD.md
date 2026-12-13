@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H525 | medium | **Ready** | Guide lines feel like physical objects; a grid pick makes a guide line | [H525](docs/handoff/H525-guides-physical.md) |  |
 | H526 | medium | **Ready** | A faint grid on the surface under the cursor, showing the snap points there | [H526](docs/handoff/H526-surface-grid.md) |  |
 | H528 | medium | **Ready** | Guide: a parallel guide can leave the face it started on, along the axis you follow | [H528](docs/handoff/H528-axis-inference-foreshortened.md) |  |
 | H530 | large | **Ready** | Export > Plans in FreeCAD: the plan page in the model's own file, opened in FreeCAD | [H530](docs/handoff/H530-plans-in-freecad.md) |  |

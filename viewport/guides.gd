@@ -45,12 +45,12 @@ func draw_dashed(segments: PackedVector3Array, color: Color) -> void:
 	_set_dashed_preview(segments, color)
 
 
-func _set_dashed_preview(segments: PackedVector3Array, color: Color) -> void:
+func _set_dashed_preview(segments: PackedVector3Array, color: Color, model_dashed := false) -> void:
 	if dashed_lines == null:
 		dashed_lines = MeshInstance3D.new()
 		dashed_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(dashed_lines)
-	dashed_lines.mesh = null if segments.is_empty() else pres.line_mesh(segments, color, pres.LINE_PX, -1.0, true)
+	dashed_lines.mesh = null if segments.is_empty() else pres.line_mesh(segments, color, pres.LINE_PX, -1.0, not model_dashed, model_dashed)
 
 
 static func _guide_dashes(point: Vector3, direction: Vector3) -> PackedVector3Array:
@@ -63,7 +63,7 @@ func preview_guide(start: Vector3, point: Vector3, direction: Vector3) -> void:
 	var segments := PackedVector3Array([start, point])
 	if direction != Vector3.ZERO:
 		segments.append_array(_guide_dashes(point, direction))
-	_set_dashed_preview(segments, pres.GUIDE_COLOR)
+	_set_dashed_preview(segments, pres.GUIDE_COLOR, true)
 
 
 func clear_dashed() -> void:
@@ -114,7 +114,7 @@ func _draw_guides() -> void:
 	var mesh: ArrayMesh = null
 	for part_segs in [segments, crosses]:
 		if part_segs.is_empty(): continue
-		var part: ArrayMesh = pres.line_mesh(part_segs, pres.GUIDE_COLOR, pres.LINE_PX, -1.0, part_segs == segments)
+		var part: ArrayMesh = pres.line_mesh(part_segs, pres.GUIDE_COLOR, pres.LINE_PX, -1.0, false, part_segs == segments)
 		if mesh == null:
 			mesh = part
 			continue

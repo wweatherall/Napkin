@@ -32,10 +32,15 @@ const SNAP_COLORS := {"endpoint": Color(0.1, 0.65, 0.1), "midpoint": Color(0.1, 
 	"on guide": GUIDE_COLOR, "guide crossing": Color(0.1, 0.65, 0.1), "centre": Color(0.1, 0.7, 0.8),
 					  "on face": Color(0.2, 0.35, 0.95), "back face": Color(0.2, 0.35, 0.95), "face behind": Color(0.2, 0.35, 0.95)}
 const AXIS_COLORS := [Color(0.85, 0.15, 0.15, 0.16), Color(0.15, 0.65, 0.2, 0.16), Color(0.2, 0.35, 0.95, 0.16)]
+const GUIDE_STEP_MM := 4.0    # H525: the finest guide dash period; each level doubles it
+const GUIDE_MIN_PX := 16.0    # a level's gaps show once its period is this wide on screen, fully by 2.5 times it
+const GUIDE_GAP_FRAC := 0.4   # gap width as a fraction of the level's period
 const DASH_PT := 8.0     # dashed lines (construction guides, dashed previews): dash and gap measured on
 const GAP_PT := 12.0     # screen, so they read as dashed at any zoom (William, 2026-12-06)
 
 var _dash_zoom := 0.0
+var _guide_steps := PackedFloat32Array()   # H525: the guide dashes' levels (model mm) and how far each has faded in
+var _guide_fades := PackedFloat32Array()
 var m                               # main.gd
 var sel                             # selection.gd: what to highlight, ghost and hide
 var appearance: Appearance
@@ -107,8 +112,8 @@ func clear_face_highlight() -> void:
 var _line_mats := {}          # [color, width, bias] -> ShaderMaterial, shared
 
 
-func _line_mat(color: Color, width_pt: float, bias: float, dashed := false) -> ShaderMaterial:
-	var key := [color, width_pt, bias, dashed]
+func _line_mat(color: Color, width_pt: float, bias: float, dashed := false, model_dashed := false) -> ShaderMaterial:
+	var key := [color, width_pt, bias, dashed, model_dashed]
 	if not _line_mats.has(key):
 		var material := ShaderMaterial.new()
 		material.shader = LINE_SHADER
@@ -119,6 +124,10 @@ func _line_mat(color: Color, width_pt: float, bias: float, dashed := false) -> S
 			material.set_shader_parameter("dash_px", DASH_PT * m.line_scale)
 			material.set_shader_parameter("gap_px", GAP_PT * m.line_scale)
 			material.set_shader_parameter("dash_zoom", _dash_zoom)
+		if model_dashed:
+			material.set_shader_parameter("gap_frac", GUIDE_GAP_FRAC)
+			material.set_shader_parameter("gap_use_fades", true)
+			_set_guide_gaps(material)
 		_line_mats[key] = material
 	return _line_mats[key]
 
@@ -133,7 +142,8 @@ func lines(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias :
 	mi.extra_cull_margin = 0.05      # the strip is a little wider than its segment on screen
 	return mi
 
-func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0, dashed := false) -> ArrayMesh:
+func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0, dashed := false,
+		model_dashed := false) -> ArrayMesh:
 	var n := segs_m.size() / 2
 	var verts := PackedVector3Array(); verts.resize(n * 4)
 	var other := PackedFloat32Array(); other.resize(n * 16)
@@ -158,7 +168,7 @@ func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bi
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {},
 		Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	mesh.surface_set_material(0, _line_mat(color, width_pt, m.overlay_bias if bias < 0.0 else bias, dashed))
+	mesh.surface_set_material(0, _line_mat(color, width_pt, m.overlay_bias if bias < 0.0 else bias, dashed, model_dashed))
 	return mesh
 
 
@@ -237,6 +247,29 @@ func set_dash_zoom(dist: float) -> void:
 		var dp: Variant = mat.get_shader_parameter("dash_px")
 		if dp != null and float(dp) > 0.0:
 			mat.set_shader_parameter("dash_zoom", _dash_zoom)
+
+
+## H525: guide dashes are marks on the line in model space: gaps at multiples of a step from the guide's point, the
+## step doubling per level. Levels whose period is at least GUIDE_MIN_PX on screen show, fading in over the grid's range
+## as you zoom in (Units.grid_levels' fade), so no dash slides and none pops.
+func set_guide_gaps(mm_per_px: float) -> void:
+	var first := 0
+	var px := GUIDE_STEP_MM / maxf(mm_per_px, 1e-6)
+	while first < 14 and px * pow(2.0, first) < GUIDE_MIN_PX: first += 1
+	_guide_steps = PackedFloat32Array(); _guide_steps.resize(8)
+	_guide_fades = PackedFloat32Array(); _guide_fades.resize(8)
+	for i in 8:
+		var step_mm := GUIDE_STEP_MM * pow(2.0, first + i)
+		_guide_steps[i] = step_mm
+		_guide_fades[i] = smoothstep(GUIDE_MIN_PX, GUIDE_MIN_PX * 2.5, step_mm / maxf(mm_per_px, 1e-6))
+	for key in _line_mats:
+		if key[4]: _set_guide_gaps(_line_mats[key])
+
+
+func _set_guide_gaps(material: ShaderMaterial) -> void:
+	if _guide_steps.is_empty(): set_guide_gaps(2.0)
+	material.set_shader_parameter("gap_steps_mm", _guide_steps)
+	material.set_shader_parameter("gap_fades", _guide_fades)
 
 
 func _process(_delta: float) -> void:

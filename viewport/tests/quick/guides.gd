@@ -228,9 +228,73 @@ func _axes_lines_and_along_edge() -> void:
 	harness._ok("starting on the origin makes a guide point",
 		not origin_guide.has("direction") and _point(origin_guide).distance_to(Vector3(100, 100, 0)) < 0.01, origin_guide)
 
+	await _grid_start()
+	await _fixed_dashes()
 	await _guide_copies()
 	await _axis_locks()
 	await _filleted_edge()
+
+
+## H525 (140507): from a grid point, a drag along a grid axis makes a guide line along the other grid axis through
+## where it ends; a drag at another angle still makes a guide point.
+func _grid_start() -> void:
+	var start := Vector3(-100, 120, 0)
+	harness._ok("the start is a grid pick", _snap(start).get("snap") == "grid", _snap(start))
+	var before := _guide_ops().size()
+	await harness._click_at(start)
+	await harness._drag_to(Vector3(100, 120, 0), 3)
+	await harness._press()
+	var across: Dictionary = _guide_ops().back() if _guide_ops().size() == before + 1 else {}
+	var dir: Array = across.get("direction", [])
+	harness._ok("140507: click-click from a grid point along x makes a guide line along y through the end",
+		dir.size() == 3 and absf(dir[1]) > 0.999 and absf(_point(across).x - 100) < 0.01, across)
+	await harness._click_at(start)
+	await harness._drag_to(Vector3(-100, 320, 0), 3)
+	await harness._press()
+	var up: Dictionary = _guide_ops().back() if _guide_ops().size() == before + 2 else {}
+	dir = up.get("direction", [])
+	harness._ok("a drag from a grid point along y makes a guide line along x through the end",
+		dir.size() == 3 and absf(dir[0]) > 0.999 and absf(_point(up).y - 320) < 0.01, up)
+	await harness._click_at(start)
+	await harness._drag_to(Vector3(60, 280, 0), 3)
+	await harness._press()
+	var diagonal: Dictionary = _guide_ops().back() if _guide_ops().size() == before + 3 else {}
+	harness._ok("a diagonal drag from a grid point still makes a guide point",
+		not diagonal.is_empty() and not diagonal.has("direction"), diagonal)
+	for i in 3: m.undo()
+	await harness._wait_confirm()
+
+
+## H525: a guide's dashes are marks on the line in model space. Their gaps sit at multiples of fixed steps from the
+## guide's point (shader uniforms), and the steps follow the zoom alone: an orbit or a pan leaves them as they were; a
+## zoom moves them by whole doublings, the new gaps fading in.
+func _fixed_dashes() -> void:
+	var pres_: Presenter = m.pres
+	await harness._view(Vector3(200, 100, 0), 0, -75, 0.8)
+	var steps0: PackedFloat32Array = pres_._guide_steps.duplicate()
+	var fades0: PackedFloat32Array = pres_._guide_fades.duplicate()
+	await harness._view(Vector3(260, 40, 0), 35, -50, 0.8)      # orbit and pan, same distance
+	harness._ok("an orbit and a pan leave the guide dash steps and fades as they were",
+		pres_._guide_steps == steps0 and pres_._guide_fades == fades0, [steps0, pres_._guide_steps])
+	var doubled := false
+	var popped := false
+	var d := 0.8
+	var last_steps := steps0
+	var last_fades := fades0
+	for i in 40:
+		d *= 0.93                                   # zoom in a little at a time
+		await harness._view(Vector3(260, 40, 0), 35, -50, d)
+		var steps: PackedFloat32Array = pres_._guide_steps
+		if steps != last_steps:
+			doubled = doubled or is_equal_approx(steps[0], last_steps[0] * 0.5) or is_equal_approx(steps[0], last_steps[0] * 2.0)
+			# the step that appears is already fully faded out at the change, so nothing pops
+			popped = popped or (steps[0] < last_steps[0] and pres_._guide_fades[0] > 0.05)
+		for k in 8: if absf(pres_._guide_fades[k] - last_fades[k]) > 0.5 and steps == last_steps: popped = true
+		last_steps = steps.duplicate()
+		last_fades = pres_._guide_fades.duplicate()
+	harness._ok("zooming moves the dash steps by whole doublings", doubled)
+	harness._ok("the finer gaps fade in rather than pop", not popped)
+	await harness._view(Vector3(280, 40, 0), 0, -75, 0.7)
 
 
 ## I105: 5x and /5 after a guide offset, like Move's array typing.
