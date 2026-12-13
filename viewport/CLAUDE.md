@@ -8,6 +8,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 ## Files
 - `main.gd` (~890 lines; split in T39 / T41 / T75 / T113 / H177 / H187): setup, materials (`_lines` still forwards to the presenter for callers that want a node),
   worker process and lifecycle, input dispatch (camera input to `camera_rig.gd`, menus in `menus.gd`, the interface built by `ui.gd`).
+  When one module starts depending on another, check `main.gd`'s set-up order so the dependency is wired before the caller initializes (H536).
 - `live_preferences.gd` (H177): loads, watches and applies `user://preferences.json` to live tunables and default units, `m.live_prefs`; main forwards its properties and entry points for menus and tests.
 - `model_files.gd` (H187, H457): settings, last model, output folders, window title, switching models and handling an open refusal, `m.files`; main forwards `SETTINGS` and `_beside_project`.
 - `rejections.gd` (H187, H458): rejection notes and cleanup, `m.rejections`. It marks refused actions and removes
