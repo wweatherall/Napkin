@@ -245,8 +245,11 @@ except TypeError:
 
 # How a board is shown: every kind answers, and Properties asks it.
 check("every board kind says how it is shown", set(SHOWN_ANSWERS) == set(KINDS))
-check("only a board with its own features turns by its angles and steps back",
-      [k for k, a in SHOWN_ANSWERS.items() if a.turns] == [k for k, a in SHOWN_ANSWERS.items() if a.steps_back] == ["body", "link"])
+check("a body or link has its own angles", [k for k, a in SHOWN_ANSWERS.items() if a.turns] == ["body", "link"])
+check("all board kinds show their shared shape steps", all(a.steps_back for a in SHOWN_ANSWERS.values()))
+check("each board kind names its position owner", {k: a.position for k, a in SHOWN_ANSWERS.items()} == {
+    "body": "placement", "link": "placement", "mirror": "mirror", "linear_station": "station",
+    "ortho_station": "station", "point_station": "station", "polar_station": "polar", "polar_link_station": "polar"})
 loose = NS(board=lambda o: BoardRef(None, o), row_slot=lambda o: None, arrays_of=lambda o: [])
 for ref in (plain, link, mirror, *(BoardRef(None, station(k)) for k in ROW_ANSWERS)):
     check(f"Properties {'turns' if ref.shown.turns else 'does not turn'} a {ref.kind}",

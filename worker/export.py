@@ -336,7 +336,7 @@ def ghost_mesh_file(bid, obj, model, outdir):
             _remove(folder, old[1])
         return ""
     last = later[-1]
-    sig = (last.Shape.hashCode(), str(obj.Placement))
+    sig = (last.Shape.hashCode(), str(ref.definition_frame()[1].steps))
     if old and old[0] == sig and os.path.exists(os.path.join(folder, old[1])):
         return old[1]
     name = _write_mesh(folder, f"{bid}-ghost", _mesh_bytes(to_world(model, obj, last.Shape), corners=False))

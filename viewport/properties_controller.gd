@@ -47,7 +47,7 @@ func has_current_snapshot() -> bool:
 func _on_selection_changed() -> void:
 	# When you leave a board, its Board history clicks become one Undo step (U06).
 	var picked := _selection.selection
-	_document.merge_board_scrubs(picked[0] if picked.size() == 1 else "")
+	_document.merge_board_scrubs(picked[0] if not _selection.inspection_unit().is_empty() else "")
 	request()
 
 
@@ -77,7 +77,7 @@ func request() -> void:
 	_panel.message("Reading properties…")
 	var req := {"cmd": "inspect_properties", "model": _document.model_path, "body": body,
 		"seq": _document.seq, "request_id": _request_id}
-	if unit.kind != "board":
+	if unit.kind != "board" and not (unit.kind == "component" and _selection.selection.size() == 1):
 		req["group"] = {"kind": unit.kind, "members": unit.bodies, "source": unit.id}
 	_send.call(req)
 

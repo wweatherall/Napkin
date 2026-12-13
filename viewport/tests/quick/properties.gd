@@ -293,6 +293,7 @@ func run() -> void:
 	await _compound_properties()
 	await _polygon_properties()
 	await _panel_values()
+	await _mirrored_properties()
 	await _board_history()
 
 	# T62: Properties "Pick face…" can tie a board to a circular board's planar face and updates when target moves.
@@ -583,6 +584,19 @@ func _panel_values() -> void:
 	await harness._shot("panel_values_prism")
 	m.sel.set_selection([harness.id("b2")])
 	await harness._wait_properties()
+	var radius := _input_of(panel, "shape.radius")
+	radius.mouse_entered.emit()
+	harness._ok("A station previews all four boards before a shared edit", panel.affected_boards.size() == 4
+		and m.pres.selection_view._sibling_overlay.mesh != null and "all 4 copies" in panel.shared_note.text)
+	radius.mouse_exited.emit()
+	harness._ok("Leaving the field clears the preview", panel.affected_boards.is_empty())
+	_step_button(1).pressed.emit()
+	await _settle()
+	harness._ok("Clicking a station's first step removes the cut from all four copies", _green_at() == [1]
+		and ["b1", "b2", "b3", "b4"].all(func(b): return is_equal_approx(float(harness._bodies()[b].volume_mm3), 48000.0 * sqrt(3.0))))
+	m.undo()
+	await _settle()
+	harness._ok("Undo restores the station's cut step", _green_at() == [2])
 	var y := _input_of(panel, "position.y")
 	harness._ok("H285 a copy's position is greyed: it comes from the row",
 		y != null and y.editable and y.get_node_or_null("dashed") != null
@@ -623,6 +637,30 @@ func _panel_values() -> void:
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	harness._ok("H292 undo takes the added copies back", harness._bodies().size() == 4, harness._bodies().keys())
+	panel.hide()
+
+
+func _mirrored_properties() -> void:
+	var scene: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/quick/mirrored_table_legs.json"))
+	await harness._fresh("mirrored_table_properties", scene)
+	m.set_tool("select")
+	var panel = m.properties_panel
+	panel.show()
+	m.sel.set_selection(["b2", "b3"])
+	await harness._wait_properties()
+	var width := _input_of(panel, "shape.width")
+	harness._ok("The table's selected leg pair shows width, position and shared history",
+		width != null and width.editable and _input_of(panel, "position.y") != null and _green_at() == [1]
+		and "both boards" in panel.shared_note.text, panel.data.get("summary", {}))
+	if width != null:
+		await harness._type_in_field(width, "90 mm")
+		await _settle()
+		harness._ok("Return in the pair's Width box widens both legs to 90 mm",
+			is_equal_approx(_width("b2"), 90.0) and is_equal_approx(_width("b3"), 90.0))
+		m.undo()
+		await _settle()
+		harness._ok("Undo restores the table leg widths", is_equal_approx(_width("b2"), 76.2)
+			and is_equal_approx(_width("b3"), 76.2))
 	panel.hide()
 
 

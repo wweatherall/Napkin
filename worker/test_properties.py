@@ -822,4 +822,53 @@ check('H441 one undo takes the old rotation back', abs(undone.common(before).Vol
       and (undone.BoundBox.Center - before.BoundBox.Center).Length < 1e-6)
 turn_s.close()
 
+# William's recorded table. His screenshot selects the pair from outside its group.
+table_ops = json.loads((HERE.parent / 'viewport/tests/quick/mirrored_table_legs.json').read_text())
+table = Session(os.path.join(folder, 'table.FCStd'), fresh=True)
+table.sync(table_ops)
+legs = ['b2', 'b3']
+pair = dict(kind='assembly', source='a1', members=legs)
+
+def leg_field(body, group, key):
+    summary = inspect(table.model, body, group)['summary']
+    return next(f for section in summary['values'] for f in section['fields'] if f['key'] == key)
+
+def leg_shapes():
+    return [table.model.world_shape(table.model.body(b)).copy() for b in legs]
+
+def leg_move(body, group):
+    edit = leg_field(body, group, 'position.y')['edit']
+    return dict(id='table_move', type='move', targets=edit['targets'], vector=[0, 10, 0])
+
+def leg_lengths():
+    return [shape.BoundBox.XLength for shape in leg_shapes()]
+
+baseline = leg_shapes()
+for body, group in [('b2', pair), ('b3', None)]:
+    summary = inspect(table.model, body, group)['summary']
+    check('H519 shared leg history and preview ' + body,
+          summary['step'] == 1 and summary['steps'][0]['label'] == 'Rectangle & Pull'
+          and set(summary['affected']) == set(legs))
+    target = leg_field(body, group, 'shape.width')['edit']
+    resize = dict(id='leg_length', type='property_edit', body=body, object=target['object'],
+                  property=target['property'], expected=target['expected'], value='90 mm', mode='value')
+    table.sync(table_ops + [resize])
+    check('H519 editing either selection resizes both legs ' + body,
+          table.status()[-1]['status'] == 'ok' and all(abs(x - 90) < 0.001 for x in leg_lengths()))
+    table.save()
+    table.close()
+    table = Session(os.path.join(folder, 'table.FCStd'))
+    check('H519 both leg dimensions survive reopen ' + body, all(abs(x - 90) < 0.001 for x in leg_lengths()))
+    table.sync(table_ops)
+    move = leg_move(body, group)
+    table.sync(table_ops + [move])
+    signs = [1, 1] if group else [-1, 1]
+    check('H519 moving the pair or its reflected leg follows Move ' + body,
+          table.status()[-1]['status'] == 'ok' and all(abs(after.BoundBox.Center.y - before.BoundBox.Center.y - sign * 10) < 0.001
+          for after, before, sign in zip(leg_shapes(), baseline, signs)))
+    table.sync(table_ops)
+    check('H519 undo restores both original leg shapes ' + body, all(abs(a.common(b).Volume - b.Volume) < 0.01
+          and abs(a.Volume - b.Volume) < 0.01 for a, b in zip(leg_shapes(), baseline)))
+table.close()
+
 print('PROPERTY TESTS: %d passed, 0 failed' % passed)

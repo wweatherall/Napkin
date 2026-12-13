@@ -238,6 +238,7 @@ func _ready() -> void:
 	properties = PropertiesController.new(doc, sel, client.send, ui.properties_panel)
 	properties.rotation_prediction = tools["rotate"].property_prediction
 	properties.rotation_drafted.connect(pres.show_selection)
+	ui.properties_panel.affected_changed.connect(pres.show_siblings)
 	files.model_resetting.connect(properties.invalidate)
 	global_history.row_hovered.connect(properties.outline_history_step)
 	doc.sync_started.connect(_on_sync_started)
@@ -579,6 +580,9 @@ func _on_selection_changed() -> void:
 
 func _show_siblings(bid: String) -> void:
 	sel.hover_body = bid
+	if not ui.properties_panel.affected_boards.is_empty():
+		pres.show_siblings(ui.properties_panel.affected_boards)
+		return
 	pres.show_siblings(sel.siblings_of(bid) if tool_info.get(tool, {}).get("show_links", false) else [])
 
 
