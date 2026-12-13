@@ -31,7 +31,7 @@ from protocol_spec import MESSAGES, MessageCheck
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 72
+PROTOCOL_VERSION = 73
 OP_CONTRACTS = contract_paths()
 
 
@@ -140,13 +140,14 @@ class Worker:
 
     def hold(self, path, sess):
         """FreeCAD saved this model: nothing saves over it until its window says what to do (A36)."""
-        self.held[path] = {"rev": file_rev(path), "since": time.monotonic()}
+        self.held[path] = {"rev": file_rev(path), "since": time.monotonic(), "freecad": sess.is_freecad_save()}
         self.settling.pop(path, None)
         print(f"WORKER outside save of {os.path.basename(path)} (rev {self.held[path]['rev']}): held, "
               f"{'with' if path in self.to_save else 'no'} unsaved actions", flush=True)
         if self.owned(path):
             self.send(self.owners[path], {"ok": True, "cmd": "outside_save", "model": path,
-                                          "rev": self.held[path]["rev"], "unsaved": path in self.to_save})
+                                          "rev": self.held[path]["rev"], "unsaved": path in self.to_save,
+                                          "freecad": self.held[path]["freecad"]})
 
     def outside(self, path, sess, settle=True):
         """Has FreeCAD saved this model? settle: only once the file has held still for one look (the timer);
@@ -203,12 +204,22 @@ class Worker:
             if not retry and path in self.failed:
                 continue
             aside = None
+            started = time.perf_counter()
             try:                                    # the outside check reads the file too: its failure is a save's
+                recorded_native = False
                 if self.outside(path, sess, settle=False):
                     if not retry:
                         continue
-                    aside = self.keep_both(path, sess)
-                save_ms = sess.save(od)
+                    notice = self.held[path]
+                    if notice.get("freecad") and sess.plans_page() is not None:
+                        if not notice.get("recorded") or sess.outside_sig():
+                            notice["recorded"] = sess.record_freecad_save(od)
+                        recorded_native = not sess.dirty
+                    else:
+                        aside = self.keep_both(path, sess)
+                if not recorded_native:
+                    sess.save(od)
+                save_ms = round((time.perf_counter() - started) * 1000, 1)
                 if path not in self.owners:
                     sess.clear_autosaves()
             except Exception as e:
@@ -331,6 +342,11 @@ class Worker:
         self.clock["alone"] = None
 
     def let_go(self, conn, paths):
+        for path in paths:
+            sess = self.sessions.get(path)
+            if (sess and sess.plans_page() is not None and self.outside(path, sess, settle=False)
+                    and self.held[path].get("freecad")):
+                self.to_save.setdefault(path, (sess, None))
         saves = self.save_pending(set(paths))       # whatever it changed is saved before anyone else can open it
         for p in paths:
             if p in self.sessions:
@@ -463,8 +479,19 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
     resumed = path not in w.sessions
     outdir = req.get("outdir") or os.path.dirname(path)
     s = w.session_for(path, outside_reload=True)
-    info = s.reload_outside(outdir, previous_boards=req.get("previous_boards") if resumed else None,
-                            write_boards=os.environ.get("SERVE_BOARDS_FILE") == "1")
+    write_boards = os.environ.get("SERVE_BOARDS_FILE") == "1"
+    if req.get("branch"):
+        if resumed:
+            raise ValueError("The worker restarted before it could record the two open versions")
+        recorded = w.held.get(path, {}).get("recorded")
+        if recorded and s.outside_sig() is None:
+            info = dict(recorded)
+            info["boards"], _ = s.export(outdir, write_boards=write_boards)
+        else:
+            info = s.record_freecad_save(outdir, write_boards)
+    else:
+        info = s.reload_outside(outdir, previous_boards=req.get("previous_boards") if resumed else None,
+                                write_boards=write_boards)
     w.held.pop(path, None)
     w.settling.pop(path, None)
     w.to_save.pop(path, None)               # what wasn't saved is in the journal's dropped list now
@@ -521,6 +548,26 @@ def on_inspect_properties(w, conn, req, t0):    # the Properties panel's snapsho
 def export_progress(w, conn, what):
     """A callback(done, total) that tells the window how far an export is (H521)."""
     return lambda done, total: w.export_progress(conn, what, done, total)
+
+
+@model_handler
+def on_export_plans(w, conn, req, t0):
+    path = os.path.abspath(req["model"])
+    w.claim_or_refuse(conn, path)
+    s = w.session_for(path)
+    if w.outside(path, s, settle=False):
+        raise ValueError("FreeCAD's last save is still being recorded")
+    page = s.prepare_plans()
+    folder = req["outdir"]
+    os.makedirs(folder, exist_ok=True)
+    w.to_save[path] = (s, folder)
+    saves = w.save_pending({path}, retry=False)
+    if not saves["saved"]:
+        raise ValueError(saves["failed"][0]["error"] if saves["failed"] else "The model has a pending save")
+    from export import plans_macro
+    macro, receipt = plans_macro(folder, path, page.Name)
+    return {"ok": True, "cmd": "export_plans", "seq": reply_seq(req), "model": path,
+            "macro": macro, "receipt": receipt}, None
 
 
 @model_handler
@@ -589,7 +636,7 @@ def unknown(w, conn, req, t0):
 HANDLERS = {"length": on_length, "hello": on_hello, "quit": on_quit, "bye": on_bye, "flush": on_flush,
             "open": on_open, "reload": on_reload, "keep_mine": on_keep_mine, "set_units": on_set_units,
             "inspect_properties": on_inspect_properties, "export_3mf": on_export_3mf, "export_web": on_export_web,
-            "export_glb": on_export_glb, "sync": on_sync}
+            "export_plans": on_export_plans, "export_glb": on_export_glb, "sync": on_sync}
 
 
 def serve(port):

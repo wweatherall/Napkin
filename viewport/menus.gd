@@ -18,6 +18,8 @@ const GROUP_ACTIONS := [
 const EXPORT_ITEMS := [
 	{"tag": "drawing", "name": "Drawing and cut list", "key": "D", "icon": "drawing",
 		"tip": "Drawing and cut list (D)", "reason": ""},
+	{"tag": "plans", "name": "Plans in FreeCAD", "key": "", "icon": "plans",
+		"tip": "Plans in FreeCAD: the model's plan page, opened in FreeCAD", "reason": ""},
 	{"tag": "print3d", "name": "3D print", "key": "", "icon": "print3d",
 		"tip": "3D print: a 3MF of the selected boards (the whole model if none), opened in your slicer", "reason": ""},
 	{"tag": "render", "name": "Render", "key": "", "icon": "render",
@@ -30,6 +32,7 @@ const SLICERS := ["UltiMaker Cura", "PrusaSlicer", "OrcaSlicer", "Bambu Studio",
 const BLENDER := ["Blender"]
 const APP_FOLDERS := ["/Applications", "~/Applications"]
 var export_last := "drawing"       # the Export button's face: the last item picked
+var launch_plans: Callable = _launch_plans
 var slicers: Array = SLICERS       # tests put their own list here
 var app_folders: Array = APP_FOLDERS
 var solid_last := "Union"          # the toolbar Solid button's operation: the last one picked
@@ -156,6 +159,8 @@ func export_menu_items() -> Array:
 
 func export_block_reason(tag: String) -> String:
 	"""Why an Export item is greyed, or "" when it can run (G10)."""
+	if tag == "plans" and find_app(["FreeCAD"], app_folders).is_empty():
+		return "Plans needs FreeCAD in your Applications folder"
 	if tag == "render" and find_app(BLENDER, app_folders).is_empty():
 		return "Render needs Blender in your Applications folder (free, from blender.org)"
 	return export_item(tag)["reason"]
@@ -170,6 +175,40 @@ func run_export(tag: String) -> void:
 	export_last = tag
 	if m.ui != null: m.ui.sync_export_face()
 	run(tag)
+
+
+func open_plans() -> void:
+	var model: String = _document.model_path
+	if model == "" or m.client == null: return
+	_status.export_working("… opening the plans in FreeCAD", 0)
+	if _document.busy(): await _document.idle
+	if model != _document.model_path: return
+	m.client.reply_handlers["export_plans"] = _on_plans_reply
+	m.client.send({"cmd": "export_plans", "model": model, "outdir": _document.out_dir})
+
+
+static func _launch_plans(app: String, macro: String) -> int:
+	return OS.create_process(app.path_join("Contents/MacOS/FreeCAD"), [macro])
+
+
+func _on_plans_reply(resp: Dictionary) -> void:
+	if not resp.get("ok", false):
+		_status.export_failed("✗ plans: %s" % resp.get("error", "save failed"))
+		return
+	var app := find_app(["FreeCAD"], app_folders)
+	var reason := "FreeCAD could not start"
+	if not app.is_empty() and int(launch_plans.call(app.path, resp.macro)) > 0:
+		reason = "FreeCAD did not confirm the page opened"
+		for attempt in 300:
+			if FileAccess.file_exists(resp.receipt):
+				reason = FileAccess.get_file_as_string(resp.receipt)
+				if not reason.is_empty(): break
+			await m.get_tree().create_timer(0.2).timeout
+	for file in [resp.receipt, resp.macro]:
+		if FileAccess.file_exists(file): DirAccess.remove_absolute(file)
+	DirAccess.remove_absolute(String(resp.macro).get_base_dir())
+	if reason == "ok": _status.export_done("✓ plans open in FreeCAD")
+	else: _status.export_failed("✗ plans: %s" % reason)
 
 
 func print_3d() -> void:
@@ -517,6 +556,7 @@ func run(tag) -> void:
 		"open": _file_dialog(false)
 		"reveal": OS.shell_show_in_file_manager(_document.model_path)
 		"drawing": m.export_drawing()
+		"plans": open_plans()
 		"print3d": print_3d()
 		"render": _render.start(find_app(BLENDER, app_folders)["path"])
 		"webmodel": web_model()

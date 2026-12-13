@@ -14,6 +14,7 @@ were called then (`labels`: `{node: {board ID: label}}`), and `archived`: whole 
 The worker is the tree's only writer (U01 spec; architecture review 2026-12-11 item 1): `record_sync` builds it from
 the syncs it is sent. The window mirrors it (viewport/model_history_tree.gd mirrors `record_sync`'s rules locally between
 replies and takes the worker's tree on open and reload); `replay` lets viewport/test_document.gd compare the two."""
+import hashlib
 import json
 import xml.etree.ElementTree as ET
 import zipfile
@@ -52,6 +53,24 @@ def read_journal(path):
     except (OSError, ValueError):
         return None
     return validate_journal(j, require_sha=True)
+
+
+def model_digest(archive, root):
+    """Compare native model objects across saves, excluding the TechDraw graph and document bookkeeping."""
+    kinds = {obj.get("name"): obj.get("type") for obj in root.findall("./Objects/Object")}
+    digest = hashlib.sha256()
+    for obj in sorted(root.findall("./ObjectData/Object"), key=lambda o: o.get("name")):
+        kind = kinds[obj.get("name")]
+        if kind.startswith("TechDraw::"):
+            continue
+        digest.update(kind.encode())
+        for item in obj.iter():
+            # References to native binary properties are local to this archive.
+            member = item.get("file")
+            if member and member in archive.NameToInfo:
+                item.set("file", hashlib.sha256(archive.read(member)).hexdigest())
+        digest.update(ET.canonicalize(ET.tostring(obj, encoding="unicode"), strip_text=True).encode())
+    return digest.hexdigest()
 
 
 # ----- the history tree (H431) -----

@@ -318,7 +318,7 @@ def _run_generations(ctx, root_dir):
                   not os.path.exists(views_path) and _fcbak_files(draw_dir) == [])
         s.close()
 
-        # Reopening a .FCStd containing a TechDraw page strips it
+        # Reopening a .FCStd containing a TechDraw page keeps it suspended
         d = App.openDocument(dp)
         S.add_drawing_page(d, [o for o in d.Objects if getattr(o, "SSRole", None) == "body"])
         d.save()
@@ -326,8 +326,8 @@ def _run_generations(ctx, root_dir):
         for n in _fcbak_files(draw_dir):
             os.remove(os.path.join(draw_dir, n))
         s = Session(dp)
-        ctx.check("reopening a .FCStd with a TechDraw page strips it",
-                  not [o for o in s.doc.Objects if o.TypeId.startswith("TechDraw")])
+        ctx.check("reopening a .FCStd with a TechDraw page keeps it suspended",
+                  len(s.doc.findObjects("TechDraw::DrawPage")) == 1 and not s.doc.Drawing.KeepUpdated)
         s.sync(dops + _board(2) + _board(3))
         s.save(out_dir)
         ctx.check("autosave after reopening a TechDraw file writes no views.json and no .FCBak files",

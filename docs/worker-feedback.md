@@ -1227,3 +1227,11 @@
 ### 2026-12-13 14:00 — H538 (gemini, aa1d8ab0-c0b5-4f8b-9e05-35552bc0a302, first submit)
 - **How was working on this job in our code base?** The H538 brief was clear and self-contained: every source to parse in tools/key_audit.py was named explicitly, and docs/proposals/snap-alignment-research.md gave full context for the H534 snap-cycling decision.
 - **Any improvements you can think of?** Nothing blocked me; the commit hook updating docs/dependency-map.md and job.py test reusing the tools-only pass worked smoothly.
+
+### 2026-12-13 05:55 — H530 (codex, 01a26e03-d26c-7ba0-af23-478c80af2a86, first submit)
+- **How was working on this job in our code base?** Opening the bookcase in the real GUI revealed that FreeCAD normalizes some model properties on open. The native probe and rail test made it possible to check a hand-edited page and both restored versions.
+- **Any improvements you can think of?** Use a clock that measures awake time for the job watchdog on macOS. Two full-suite attempts hit the ten-minute wall limit around a large clock jump, though the same suite finished in a little over three minutes uninterrupted.
+
+### 2026-12-13 14:16 — H530 (gemini, 27df226e-c7a2-4f8b-925b-2de7acf3d3ff, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The return note pinpointed the exact failure (reopened_snapshot -> saving.save() tripping Session._write's FreeCAD-save guard) and the exact reproducer command (cd worker && freecadcmd test_scenario.py -- --deep --lane 1/3), which made diagnosis and verification straightforward.
+- **Any improvements you can think of?** Nothing blocked this handoff; having a Session helper or copy-for-new-path pattern that clears file_sig/file_sha automatically would prevent shallow-copy callers from inheriting stale disk signatures.

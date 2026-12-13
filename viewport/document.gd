@@ -338,7 +338,7 @@ func on_outside_save(resp: Dictionary) -> void:
 	"""The worker says FreeCAD saved this model. Nothing on its way: reload now; else wait for it to land (main
 	gives it OUTSIDE_SAVE_WAIT, then asks)."""
 	if not opened or resp.get("model", "") != model_path.simplify_path(): return
-	var notice := {"rev": resp.get("rev"), "unsaved": bool(resp.get("unsaved", false))}
+	var notice := {"freecad": resp.get("freecad", false), "rev": resp.get("rev"), "unsaved": bool(resp.get("unsaved", false))}
 	if outside_seq >= 0:
 		_next_outside = notice
 		return
@@ -360,6 +360,7 @@ func send_reload() -> void:
 	in_flight = true                # syncs wait for the reload: sync() only marks dirty meanwhile
 	in_flight_seq = seq
 	var req := {"cmd": "reload", "model": model_path, "outdir": out_dir, "seq": seq}
+	if outside.get("freecad", false): req["branch"] = true
 	if confirmed_boards != null: req["previous_boards"] = confirmed_boards
 	client.send(req)
 

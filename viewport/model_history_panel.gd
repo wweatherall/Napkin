@@ -342,6 +342,7 @@ func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
 	if op.is_empty():
 		return {"text": "FreeCAD baseline" if _document.undo_floor > 0 else "Start of history", "value": ""}
 	var type: String = op.type
+	if type == "freecad_save": return {"text": "Saved in FreeCAD", "value": ""}
 	var verb: String = ACTIONS.get(type, type.capitalize())
 	var object := _action_object(node, _object_id(op), op.get("targets", []).size())
 	var value := ""
@@ -435,6 +436,8 @@ func _refusal_reason(node: Dictionary) -> String:
 
 
 func _branch_label(row: Dictionary) -> String:
+	if _document.model_history_tree.display_step(row.id).get("op", {}).get("type") == "freecad_save":
+		return "Saved in FreeCAD"
 	if _document.model_history_tree.display_step(row.id).get("failed", false):
 		return "Refused action" if row.count == 1 else "Refused path · %d steps" % row.count
 	if _document.model_history_tree.display_step(row.id).get("archived", false):

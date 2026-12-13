@@ -81,6 +81,68 @@ func run() -> void:
 		m.ui_sync.text.contains("rebuilt") and rail.current_tick == a.id and harness._bbox("b1") == [0.0, 0.0, 0.0, 160.0, 60.0, 18.0],
 		[m.ui_sync.text, rail.current_tick, rail.pending_tick, a.id, harness._bbox("b1")])
 
+	await plans_branch()
+
+
+func plans_branch() -> void:
+	await harness._fresh("plans_branch", harness._plank(1, Vector3.ZERO, Vector3(160, 60, 18)), true)
+	var model := m.doc.model_path
+	var apps := m.doc.out_dir.path_join("fixture-apps")
+	DirAccess.make_dir_recursive_absolute(apps.path_join("FreeCAD.app"))
+	var old_folders: Array = m.menus.app_folders
+	var old_launch: Callable = m.menus.launch_plans
+	var launched := [false]
+	m.menus.app_folders = [apps]
+	m.menus.launch_plans = func(app: String, macro: String) -> int:
+		launched[0] = app == apps.path_join("FreeCAD.app") and FileAccess.get_file_as_string(macro).contains(model)
+		var receipt := FileAccess.open(macro.get_base_dir().path_join("result"), FileAccess.WRITE)
+		receipt.store_string("ok")
+		receipt.close()
+		return 1
+	m.menus.run_export("plans")
+	var opened := await harness.until(func(): return launched[0])
+	m.menus.launch_plans = old_launch
+	m.menus.app_folders = old_folders
+	harness._ok("Plans in FreeCAD opens the saved model through its startup macro", opened)
+	if not opened: return
+	var outside := model + ".outside"
+	var source := ZIPReader.new()
+	var copy := ZIPPacker.new()
+	if source.open(model) != OK or copy.open(outside) != OK:
+		harness._ok("could read the exported Plans model", false)
+		return
+	var edited := false
+	for member in source.get_files():
+		var data := source.read_file(member)
+		if member == "Document.xml":
+			var xml := data.get_string_from_utf8()
+			edited = xml.contains('value="Width"')
+			data = xml.replace('value="Width"', 'value="Case width"').to_utf8_buffer()
+		copy.start_file(member)
+		copy.write_file(data)
+		copy.close_file()
+	copy.close()
+	source.close()
+	var parent := m.doc.model_history_tree.current
+	var move := _move(Vector3(120, 0, 0))
+	await harness._wait_confirm()
+	await harness.until(func(): return m.doc.saved_rev >= m.doc.pending_rev)
+	harness._ok("the native editor saved a page from the earlier step", edited and DirAccess.rename_absolute(outside, model) == OK)
+	var rail: Rail = m.ui.model_history_rail
+	var forked := await harness.until(func(): return rail._fork(rail._path.find(parent)).begins_with("freecad-"))
+	harness._ok("the native save branches at the step FreeCAD opened", forked)
+	if not forked: return
+	var point := rail.global_position + Vector2(11, rail._row_y(rail._path.find(parent)))
+	await _hover(point)
+	harness._ok("the faded spur names the native save", rail._action.text == "Saved in FreeCAD")
+	if m.shots_dir != "": await harness._shot("saved-in-freecad")
+	await _button(point, MOUSE_BUTTON_LEFT)
+	await harness._wait_confirm()
+	harness._ok("selecting the FreeCAD branch restores its board", harness._bbox("b1")[0] == 0)
+	m.doc.restore(move.id)
+	await harness._wait_confirm()
+	harness._ok("selecting the Napkin step restores the later move", harness._bbox("b1")[0] == 120)
+
 
 func _move(delta: Vector3, sync_now := true) -> Dictionary:
 	return m.doc.add_op("move", {"targets": ["b1"], "vector": [delta.x, delta.y, delta.z]}, sync_now)

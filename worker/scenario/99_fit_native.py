@@ -539,8 +539,8 @@ def run(ctx):
         App.closeDocument(qd.Name)
         check("the fixture file has a FreeCAD TechDraw page", "TechDraw" in zipfile.ZipFile(qp).read("Document.xml").decode(), qp)
         s = Session(qp)
-        check("it opens again (the page and its views are cleared from the live document)",
-              not [o for o in s.model.doc.Objects if o.TypeId.startswith("TechDraw")]
+        check("it opens again (the page is kept with live updates off)",
+              len(s.doc.findObjects("TechDraw::DrawPage")) == 1 and not s.doc.Drawing.KeepUpdated
               and "b1" in s.model.bodies(), qp)
         s.close()
 

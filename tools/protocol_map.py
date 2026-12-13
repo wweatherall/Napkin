@@ -467,10 +467,10 @@ def _known_spreads(root: Path, fn_map: dict[str, ast.AST], mod_fns: dict[str, tu
     if sess_py.is_file():
         stree = ast.parse(sess_py.read_text(encoding="utf-8"), filename=str(sess_py))
         sfns, _ = _collect_py_symbols(stree)
-        if "Session.reload_outside" in sfns:
-            rk, _ = _extract_fn_return_keys(sfns["Session.reload_outside"], sfns, {}, set())
-            if rk:
-                spreads["info"] = {k.rstrip("?") for k in rk}
+        for name in ("Session.reload_outside", "Session.record_freecad_save"):
+            if name in sfns:
+                keys, _ = _extract_fn_return_keys(sfns[name], sfns, {}, set())
+                spreads.setdefault("info", set()).update(k.rstrip("?") for k in keys)
     return spreads
 
 
