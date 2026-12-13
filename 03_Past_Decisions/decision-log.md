@@ -39,7 +39,7 @@ One subject per decision; the Decisions column is generated.
 |---|---|---|
 | Product | What Shop Sketch is for and the feel it aims at. | I01, P04, P51 |
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, W13 |
-| Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, A60, I38, I42, I54, I55, I78, U01, U02, U03, U04, U06, U07, U08 |
+| Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, A60, I38, I42, I54, I55, I78, U01, U02, U03, U04, U06, U07, U08, U09 |
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103 |
@@ -48,8 +48,8 @@ One subject per decision; the Decisions column is generated.
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
-| Output | Drawings, cut lists and renders. | A07, D01, D02, D03, I68, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106 |
+| Output | Drawings, cut lists and renders. | A07, D01, D02, D03, I106, P06 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107 |
 
 ## Principles
 
@@ -136,6 +136,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | U06 | Board history and cmd-Z: cmd-Z works as normal unless you have clicked through a board'... | Active |
 | U07 | Global history panel (U01's panel): docked left by default, and can be docked elsewhere. | Active |
 | U08 | A typed correction (Move, Rectangle or Rotate's after-the-fact value) changes its own m... | Active |
+| U09 | Apply a branch: right-click a step on a greyed-out history branch (Model history, and a... | Active |
 
 ### Drawing tools
 
@@ -302,7 +303,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | D01 | Shop drawing: A3, 1:10, third-angle projection, overall dimensions, cut list grouped by... | Active |
 | D02 | Cut-list sizes are each board's bounding box in its own frame. | Tentative |
 | D03 | The toolbar's Drawing button becomes Export, with a down arrow like Solid and Group (H3... | Active |
-| I68 | Automatically created TechDraw drawing pages are deleted after the PDF/SVG drawing is g... | Active |
+| I106 | Plan pages live in the model's own .FCStd: the worker keeps any TechDraw page it finds ... | Active |
 | P06 | Main output: a buildable design: plans, a render, and possibly a cut list. | Active |
 
 ### Process
@@ -381,6 +382,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P104 | Move from asking permission to asking forgiveness on scope: coders do more on their own. | Active |
 | P105 | The integrator may review a job's Changed from the brief: and Behaviour choices: lines ... | Active |
 | P106 | Any value William or the hopper watcher sets changes the programs' behaviour: a setting... | Active |
+| P107 | William's feedback from the app always becomes work: a job for the integrator or a code... | Active |
 
 ## Open questions
 
@@ -394,7 +396,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | Q24 | Idea to explore: separating solids or 'exploding' parts. | Parked |
 | Q32 | Delete / Backspace rules (I48): try them on real hardware and settle them. | Open |
 | Q33 | Choose a keyboard shortcut for the Polygon tool (built without a hotkey first, toolbar ... | Open |
-| Q34 | Revisit retaining automatically created TechDraw drawing pages inside .FCStd (I68 delet... | Open |
 | Q35 | Extruding off a drawing on a board's face (refines I04b): William leans toward making t... | Open |
 
 ## Work list
