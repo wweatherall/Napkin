@@ -92,6 +92,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H530 | large | **Stale** (codex, no beat since 00:31) | Export > Plans in FreeCAD: the plan page in the model's own file, opened in FreeCAD | [H530](docs/handoff/H530-plans-in-freecad.md) |  |
 | H531 | large | **Ready** | Apply a branch: right-click a greyed-out step to replay its branch on the current model | [H531](docs/handoff/H531-apply-a-branch.md) |  |
 | H533 | small | **Ready** | Mirror: the middle-plane snap for groups and selections, and the dashed plane | [H533](docs/handoff/H533-mirror-middle-groups.md) |  |
+| H536 | medium | **Ready** | Feedback bundles carry the whole story, and replay in one command | [H536](docs/handoff/H536-feedback-bundle-replay.md) |  |
+| H537 | small | **Ready** | Six small tooling fixes the coders asked for (H535's digest) | [H537](docs/handoff/H537-worker-tooling-fixes.md) |  |
 
 <!-- end of job table -->
 
