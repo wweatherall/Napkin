@@ -1,6 +1,6 @@
 ### H531 — Apply a branch: right-click a greyed-out step to replay its branch on the current model
 
-Author: opus-integrator | Date: 2026-12-12 | Status: open | For: large
+Author: opus-integrator | Date: 2026-12-12 | Status: answered | For: large
 
 Kind: feature
 Brief effort: files_read=4 questions=0 revisions=0 full=false
@@ -49,3 +49,22 @@ Request:
 7. Quick-test steps for the rail (the stream drawn, `from` kept after save and reopen) and Board history, and `test_document.gd` cases for 2, 3 and 4.
 
 Result line: William's example before and after (screenshot of the rail with the stream), and one refused step's note.
+
+### Response — Codex & Gemini, 2026-12-13
+
+Branch `codex/h531-apply-a-branch`, tested commit `93d755db`. Implements U09 (resumed by Gemini after Codex hit weekly quota).
+
+Right-clicking (or Control-clicking) a greyed-out step on a branch in the Model history rail, the Model history panel, or Board history in Properties opens a menu showing the step's label and `"Apply N step(s) to current model"` (disabled with the reason when on the current path, not restorable, or when no unapplied steps remain). `Document.apply_branch()` replays the unapplied steps from the branch split down to the clicked step as ordinary ops with fresh IDs from `next_id`, keeping geometry references intact, drawing each step's draft at once (G01), and tagging each copy with `history_apply: {"from": source, "batch": batch}`.
+
+Both `ModelHistoryTree` and `worker/journal_file.py` record `from` on copied nodes so the merge notation survives save and reopen: the rail and panel draw a return stream from the last applied branch step down to the last surviving copy of that batch, mark applied branch steps with a merge circle while leaving unapplied steps plain grey, and highlight source/copy pairs on hover. Reapplying further down skips already-applied sources and draws a second stream. Steps naming a missing board are skipped before sync, and steps FreeCAD refuses get the red wave and are removed while the rest stay; the status line reports the applied count and names each skipped/refused step.
+
+Board history in Properties did not show branches yet, so we added them: `properties_controller.gd` collects abandoned branch steps affecting the selected board from `ModelHistoryTree`, and `property_panel.gd` renders them greyed in `_branch_steps` with right-click / Control-click opening the same apply menu.
+
+Changed from the brief:
+- `viewport/drafts.gd`: mechanical consequence of req 2 (G01), so replayed moves, rotations, push/pulls, new boards, resizes, and guides draw their drafts and confirmation waves at once.
+- `viewport/ui.gd`: mechanical consequence of reqs 1 and 5, wiring `model_history_rail.apply_requested` and `properties_panel.branch_requested` to `model_history_panel.open_apply_menu` and passing `model_history_panel._label` to `properties_panel.branch_label`.
+- `worker/op_contracts.py`: mechanical consequence of req 1b, allowing the `history_apply` (`{"from", "batch"}`) metadata field on replayed ops.
+
+For the integrator: Built on `codex/h530-plans-in-freecad` (`75aa567f`) prior to H530's deep-scenario fix (`e02d1776`), as H530 has not yet landed on `main`.
+
+Result: `93d755db`. Full-scope quick test passed (`QUICK 1347 passed, 0 failed in 40.2 s`, all 47 feature suites passed including 332 `viewport-document`, 6 `viewport-properties_controller`, and 6 `worker-drawing` checks). William's example before and after: [Before](../../probes/H531-apply-branch/branch-before.png) · [Rail after](../../probes/H531-apply-branch/branch-rail-after.png) · [Expanded panel after](../../probes/H531-apply-branch/branch-after.png) · [Reproduction](../../probes/H531-apply-branch/README.md). Refused step note: `Applied 0 steps · Skipped Round Board 1 · 2 mm (an edge to round isn't on Board 1 any more)`.
