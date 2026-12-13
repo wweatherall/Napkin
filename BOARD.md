@@ -89,19 +89,20 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H519 | large | **Stale** (codex, no beat since 15:18) | Properties: every kind of board is editable, with its own history (one general way) | [H519](docs/handoff/H519-properties-every-kind.md) |  |
+| H519 | large | In progress (codex since 15:11) | Properties: every kind of board is editable, with its own history (one general way) | [H519](docs/handoff/H519-properties-every-kind.md) |  |
 | H520 | small | **Done**: for review (claude) | 3D print: a safe file name, and the model at the centre of the bed | [H520](docs/handoff/H520-3mf-name-and-bed.md) |  |
-| H521 | medium | **Ready** | Exports show they are working: amber, with a progress bar | [H521](docs/handoff/H521-working-cue.md) |  |
+| H521 | medium | **Done**: for review (claude) | Exports show they are working: amber, with a progress bar | [H521](docs/handoff/H521-working-cue.md) |  |
 | H522 | medium | **Ready** | Chamfer: an edge to a sharp point, and a plain reason when a chamfer is too big | [H522](docs/handoff/H522-chamfer-edges.md) |  |
 | H523 | medium | **Ready** | Mirror: the mirror plane snaps to the middle of an object | [H523](docs/handoff/H523-mirror-plane-middle.md) |  |
 | H524 | medium | **Ready** | Two bugs from William's first printed project: a board won't cut a mirror; a board won't place | [H524](docs/handoff/H524-mirror-cut-and-place.md) |  |
 | H525 | medium | **Ready** | Guide lines feel like physical objects; a grid pick makes a guide line | [H525](docs/handoff/H525-guides-physical.md) |  |
 | H526 | medium | **Ready** | A faint grid on the surface under the cursor, showing the snap points there | [H526](docs/handoff/H526-surface-grid.md) |  |
-| H527 | small | **Ready** | A FreeCAD left behind crashes in the background and shows a macOS crash report | [H527](docs/handoff/H527-orphan-freecad-crash.md) |  |
+| H527 | small | **Done**: for review (claude) | A FreeCAD left behind crashes in the background and shows a macOS crash report | [H527](docs/handoff/H527-orphan-freecad-crash.md) |  |
 | H528 | medium | **Ready** | Guide: a parallel guide can leave the face it started on, along the axis you follow | [H528](docs/handoff/H528-axis-inference-foreshortened.md) |  |
-| H529 | small | **Ready** | Coder windows close themselves after bake-offs and hand launches | [H529](docs/handoff/H529-leftover-windows.md) |  |
+| H529 | small | **Done**: for review (claude) | Coder windows close themselves after bake-offs and hand launches | [H529](docs/handoff/H529-leftover-windows.md) |  |
 | H530 | large | **Ready** | Export > Plans in FreeCAD: the plan page in the model's own file, opened in FreeCAD | [H530](docs/handoff/H530-plans-in-freecad.md) |  |
 | H531 | large | **Ready** | Apply a branch: right-click a greyed-out step to replay its branch on the current model | [H531](docs/handoff/H531-apply-a-branch.md) |  |
+| H532 | small | **Ready** | The hopper resumes a job its worker left at a usage limit, once the quota is back | [H532](docs/handoff/H532-resume-after-quota.md) |  |
 
 <!-- end of job table -->
 
