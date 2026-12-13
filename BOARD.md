@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H520 | small | **Done**: for review (claude) | 3D print: a safe file name, and the model at the centre of the bed | [H520](docs/handoff/H520-3mf-name-and-bed.md) |  |
 | H521 | medium | **Done**: for review (claude) | Exports show they are working: amber, with a progress bar | [H521](docs/handoff/H521-working-cue.md) |  |
 | H522 | medium | **Done**: for review (codex) | Chamfer: an edge to a sharp point, and a plain reason when a chamfer is too big | [H522](docs/handoff/H522-chamfer-edges.md) |  |
 | H523 | medium | **Ready** | Mirror: the mirror plane snaps to the middle of an object | [H523](docs/handoff/H523-mirror-plane-middle.md) |  |

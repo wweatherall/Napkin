@@ -522,8 +522,8 @@ def on_export_3mf(w, conn, req, t0):        # a 3MF of the boards for a slicer; 
     s = w.session_for(model)
     outdir = req["outdir"]
     os.makedirs(outdir, exist_ok=True)
-    path = os.path.join(outdir, os.path.splitext(os.path.basename(model))[0] + ".3mf")
-    from export import write_3mf
+    from export import print_file_name, write_3mf
+    path = print_file_name(model, outdir)
     made = write_3mf(s.model, path, req.get("targets"))
     return {"ok": True, "cmd": "export_3mf", "seq": reply_seq(req), "model": model, "path": path,
             "objects": len(made), "boards": made}, None
