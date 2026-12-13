@@ -1227,3 +1227,7 @@
 ### 2026-12-13 00:15 — H535 (gemini, 7f88433d-5481-4102-ab54-3b08ec5603e8, first submit)
 - **How was working on this job in our code base?** The brief carried all 10 entries inline with their answers, and checking each against main was fast and unambiguous.
 - **Any improvements you can think of?** Digest briefs could link or note the commit that closed any already-fixed item when pre-checking, though all 10 here were still live or only partially covered.
+
+### 2026-12-13 06:05 — H537 (gemini, de8a86cc-70ab-4d0b-9ed9-54e7b70d970e, first submit)
+- **How was working on this job in our code base?** Smooth and well-scoped; having all six fixes clearly itemized in the brief with exact Touches made one-commit-per-fix straightforward, and TEST_YOUR_CODE_FAST.sh verified everything cleanly.
+- **Any improvements you can think of?** None noticed—test_inventory.refresh_missing() was already wired into mutate.py, so removing the stale-inventory failure on ROOT in test_test_inventory.py was the only missing piece.
