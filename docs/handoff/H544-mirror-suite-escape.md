@@ -1,6 +1,6 @@
 ### H544 — Mirror suite: Escape twice after a typed value (T349)
 
-Author: Claude (integrator) | Date: 2026-12-13 | Status: open | For: small
+Author: Claude (integrator) | Date: 2026-12-13 | Status: answered | For: small
 
 Item: T349
 Completes: T349
@@ -25,5 +25,10 @@ Request:
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`; mirrortest matches its refreshed reference.
 
 Response —
+1. Kept T319's behaviour. In `viewport/tests/suites/mirror.gd`, added a preceding `KEY_ESCAPE` with `# clear the kept distance (T319)` before the group-leaving `KEY_ESCAPE` after `M2_edit_original`, `M3_edit_copy`, and `M5d_flipped_moved`.
+2. Ran `tools/fulltest.sh`: `mirrortest` recorded 10 ops and all 6 boards matched the reference positions (`b3` x 720, `b4` 690, `b5` -110, `b6` -80, `b1` -120, `b2` -150), `world_bbox`, `size`, `volume_mm3`, `stock_frame.origin`, and `stock_frame.sizes`. Refreshed `tests/reference/mirrortest/bodies.json` and `status.json`: the diff only adds `broken_ties`, `fillets`, `ghost`, `ties`, updates `stock_frame.extrusion` (`Extrude`→`Pad`, `Extrude001`→`Pad001`), and updates IDs/timings/`-0.0` normal signs—zero position or size changes. `compare_suites.py` reports `mirrortest same | 6 boards, 10 ops`.
+
+Result:
+`tools/TEST_YOUR_CODE_FAST.sh` passed (`QUICK 1359 passed, 0 failed in 41.4 s`, all 47 feature suites passed). `mirrortest` matches its refreshed reference (`6 boards, 10 ops`). Committed on `gemini/h544-mirror-suite-escape` (`95192b5c`).
 
 Resolution:
