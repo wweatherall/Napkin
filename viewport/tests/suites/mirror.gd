@@ -36,6 +36,7 @@ func run() -> void:
 	await harness._view(Vector3(0, 150, 250), -60, -15, 1.3)
 	await harness._push(Vector3(0, 150, 300), Vector3(-30, 150, 300), "10")
 	await harness._checkpoint("M2_edit_original")
+	await harness._key(KEY_ESCAPE)                         # clear the kept distance (T319)
 	await harness._key(KEY_ESCAPE)                         # up to the mirror group
 	# edit the COPY: pull its top up 20 (should flow back to the original)
 	await harness._view(Vector3(400, 150, 380), 35, -40, 2.2)
@@ -43,6 +44,7 @@ func run() -> void:
 	await harness._double_click_at(Vector3(635, 150, 400))
 	await harness._push(Vector3(635, 150, 400), Vector3(635, 150, 430), "20")
 	await harness._checkpoint("M3_edit_copy")
+	await harness._key(KEY_ESCAPE)                         # clear the kept distance (T319)
 	await harness._key(KEY_ESCAPE)                         # back to the mirror group to transform whole components
 	# arrow key: start parallel to the +x face, switch to the green (Y) axis with Left
 	await harness._view(Vector3(20, 450, 200), -25, -25, 2.8)
@@ -72,7 +74,8 @@ func run() -> void:
 	await harness._type("100\n")
 	await harness._checkpoint("M5d_flipped_moved")
 	print("MIRRORTEST inside ", m.sel.context)
-	await harness._key(KEY_ESCAPE)
+	await harness._key(KEY_ESCAPE)                         # clear the kept distance (T319)
+	await harness._key(KEY_ESCAPE)                         # leave the mirror group
 	await harness._view(Vector3(350, 450, 200), 30, -30, 3.0)
 	await harness._shot("M6_overview")
 	var f := FileAccess.open(m.shots_dir.path_join("draft_bboxes.json"), FileAccess.WRITE)
