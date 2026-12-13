@@ -80,6 +80,7 @@ func _make_presenter() -> void:
 	pres.appearance = appearance
 	pres.document = doc
 	pres.grid.current_units = current_units
+	pres.grid.snaps_to_grid = func() -> bool: return grid_snap
 	menus.bind_solids(sel, pres, doc.sync)
 	pres.mismatch_log = mismatch_log
 	if mismatch_log.enabled(test_mode): doc.mismatch_log = mismatch_log   # save checks (H281)

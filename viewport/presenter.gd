@@ -223,6 +223,10 @@ func add_collision(mi: MeshInstance3D, meta_key: String, meta_val: String) -> vo
 func show_marker(p: Dictionary) -> void:
 	marker_snap = p.get("snap", "")
 	m.marker.visible = p.get("hit", false)
+	if m.marker.visible and p.get("body", "") != "" and p.has("normal"):
+		grid.show_surface(p["point"], p["normal"], _Inference.grid)   # H526
+	else:
+		grid.hide_surface()
 	if m.marker.visible:
 		m.marker.position = Geo.m2g(p["point"])
 		if marker_snap == "centre":
@@ -277,6 +281,8 @@ func _process(_delta: float) -> void:
 		var marker: Variant = m.get("marker")
 		if is_instance_valid(marker) and marker.visible:
 			_update_marker_scale()
+		elif grid.surface_shown():
+			grid.hide_surface()   # whoever hid the marker hides the surface grid too (H526)
 
 
 func _update_marker_scale() -> void:

@@ -552,6 +552,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | SNAP_PX | `14.0` | Corner snap radius on screen, pixels. | viewport/preferences.gd | I03 | Preferences |
 | softness | `0.05` | Width of the blurred colour front, in metres. | viewport/waves.gd | W03 | Code |
 | STATE_CACHE_MAX | `40` | Confirmed model states the viewport remembers for instant undo. | viewport/board_view.gd | A28 | Code |
+| SURFACE_GRID_PX | `130.0` | how far from the cursor the surface grid reaches, in screen pixels | viewport/grid.gd | H526 | Code |
 | TAU | `0.12` | Seconds per smoothing stage while waiting. | viewport/waves.gd | W09 | Code |
 | TAU_UP | `0.20` | Seconds per smoothing stage when speeding back up after FreeCAD accepts. | viewport/waves.gd | W09 | Code |
 | TEST_LANES | `6` | Maximum heavy test processes at once. Zero disables the shared limit. | tools/lanes.py | P99 | `TEST_LANES` environment variable |

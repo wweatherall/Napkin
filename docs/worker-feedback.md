@@ -1206,3 +1206,7 @@
 ### 2026-12-12 21:58 — H525 (claude, 7e8697d3-d212-488e-b794-2143d53ff6c9, first submit)
 - **How was working on this job in our code base?** The brief was clear; the 140507 rule was ambiguous (along vs across the drag) so I picked across and said so in the Response. The existing H440 axis-gap path made the fixed dashes cheap.
 - **Any improvements you can think of?** A quick-test helper that restores the camera after a section moves it would have saved a confusing 9-failure detour (my zoom test left later steps in the wrong view).
+
+### 2026-12-12 22:52 — H526 (claude, 6735edaa-f32a-4cda-9cc7-c5a95dec8396, first submit)
+- **How was working on this job in our code base?** The brief was clear; the marker pick already carried body and normal, so one hook in show_marker covered every tool. Touches listed overlay.gdshader/inference.gd, which I didn't need.
+- **Any improvements you can think of?** Tests could use a helper for the cursor's snapped hit; I rebuilt pick.snap(pick.hit(...)) by hand.
