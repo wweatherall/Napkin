@@ -1214,3 +1214,7 @@
 ### 2026-12-13 00:07 — H528 (gemini, 38a33b0e-d37a-4e72-a615-6dcccaf2eee6, first submit)
 - **How was working on this job in our code base?** The 140720 bundle (with screenshot.png and state.json) made the root cause immediately clear and easy to reproduce in a quick test.
 - **Any improvements you can think of?** None needed; tools/quicktest.sh --section guides made iterating on the new test cases fast.
+
+### 2026-12-13 05:55 — H530 (codex, 01a26e03-d26c-7ba0-af23-478c80af2a86, first submit)
+- **How was working on this job in our code base?** Opening the bookcase in the real GUI revealed that FreeCAD normalizes some model properties on open. The native probe and rail test made it possible to check a hand-edited page and both restored versions.
+- **Any improvements you can think of?** Use a clock that measures awake time for the job watchdog on macOS. Two full-suite attempts hit the ten-minute wall limit around a large clock jump, though the same suite finished in a little over three minutes uninterrupted.
