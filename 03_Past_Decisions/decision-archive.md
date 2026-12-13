@@ -416,6 +416,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T354 | Leaving a model: the status line says 'saving X before closing…' while a switch to anot... | Done |
 | T358 | Token-burn probe (William, 2026-12-13: 'find a reliable proxy for token burn on the dif... | Done |
 | T359 | Re-attribute H542's corrections by reading each one (William, 2026-12-13: 'What I care ... | Done |
+| T360 | Trace the true origin of H550's 28 inherited/nearby faults (William, 2026-12-13: 'did a... | Done |
+| T362 | Quota-percent burn per job (William, 2026-12-13: 'Is it possible to get % burns in for ... | Done |
 
 ## Details
 
