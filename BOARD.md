@@ -90,6 +90,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H549 | large | **Ready** | Probe: a reliable proxy for token burn, per job size class (T358) | [H549](docs/handoff/H549-token-burn-proxy.md) |  |
+| H551 | small | **Ready** | Worker feedback digest: 10 entries | [H551](docs/handoff/H551-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
