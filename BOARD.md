@@ -89,12 +89,11 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H530 | large | Returned: **Ready** for Codex (resumes codex/h530-plans-in-freecad) | Export > Plans in FreeCAD: the plan page in the model's own file, opened in FreeCAD | [H530](docs/handoff/H530-plans-in-freecad.md) |  |
-| H531 | large | **Stale** (codex, no beat since 10:17) | Apply a branch: right-click a greyed-out step to replay its branch on the current model | [H531](docs/handoff/H531-apply-a-branch.md) |  |
+| H530 | large | In progress (gemini since 14:03) | Export > Plans in FreeCAD: the plan page in the model's own file, opened in FreeCAD | [H530](docs/handoff/H530-plans-in-freecad.md) |  |
+| H531 | large | Returned: **Ready** for Gemini (resumes codex/h531-apply-a-branch) | Apply a branch: right-click a greyed-out step to replay its branch on the current model | [H531](docs/handoff/H531-apply-a-branch.md) |  |
 | H533 | small | **Ready** | Mirror: the middle-plane snap for groups and selections, and the dashed plane | [H533](docs/handoff/H533-mirror-middle-groups.md) |  |
 | H536 | medium | **Ready** | Feedback bundles carry the whole story, and replay in one command | [H536](docs/handoff/H536-feedback-bundle-replay.md) |  |
 | H537 | small | **Done**: for review (gemini) | Six small tooling fixes the coders asked for (H535's digest) | [H537](docs/handoff/H537-worker-tooling-fixes.md) |  |
-| H538 | small | In progress (gemini since 13:57) | Key audit: every key Napkin uses, by tool and state, and a free key for snap cycling | [H538](docs/handoff/H538-key-audit.md) |  |
 
 <!-- end of job table -->
 
