@@ -180,7 +180,8 @@ def after_done(cwd, jid, now=None, out=print):
             return False
         build = {"label": c["label"], "spec": c["spec"], "agent": j.get("agent"), "session": j.get("session"),
                  "taken": j.get("taken"), "done": j.get("done") or now, "branch": new, "worktree": j.get("worktree"),
-                 "head": j.get("commit"), "test": j.get("test"), "handoff": j.get("handoff"), "space": j.get("space")}
+                 "head": j.get("commit"), "test": j.get("test"), "handoff": j.get("handoff"), "space": j.get("space"),
+                 "windows": list(j.get("windows") or [])}   # H529: the hopper closes them as a submitted job's
         rec["built"].append(build)
         st["jobs"].pop(jid)
         if len(rec["built"]) < len(rec["contenders"]):

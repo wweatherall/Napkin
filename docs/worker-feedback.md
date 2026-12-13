@@ -1187,3 +1187,6 @@
 ### 2026-12-12 18:05 — H527 (claude, 86e28f72-26de-4296-80b7-8c5c6bf16334, first submit)
 - **How was working on this job in our code base?** The brief's Touches (serve, drawing, render, menus) pointed away from the real source, tools/freecad_probe.py; a crash report's stack (GUI main window vs freecadcmd) tells the process at once and could go in briefs.
 - **Any improvements you can think of?** Mention in worker/CLAUDE.md that FreeCAD children must exit with their parent and leave with os._exit; the quick test's inventory check fails on any new test file until test_inventory.py --missing is run.
+### 2026-12-12 18:53 — H529 (claude, 28b887c7-9493-4c51-b381-690e4be5c15f, first submit)
+- **How was working on this job in our code base?** Brief was clear; item 4 left 'the job it would take' open, so I matched by agent.
+- **Any improvements you can think of?** A hand launch could name its job so the double-launch check could be exact.
