@@ -12,6 +12,8 @@
   python3 tools/integrator.py touch <name>         mark it still in use (merges, answers and returns do this)
   python3 tools/integrator.py release <name>       give it up
   python3 tools/integrator.py note "<line>"        append one line to the integrator's Log (personal space, T134)
+  python3 tools/integrator.py after-clear          for comitatus/.claude's SessionStart hook: if this agent process
+                                                   took the lock, say so, so a /clear doesn't lose the role
 
 A session takes the lock only when William has told it, in that session, that it is the integrator. Holding the
 lock is what lets tools/integrate.py merge; a session that isn't the holder is a worker."""
@@ -112,6 +114,42 @@ def _lock_update(path):
         yield
 
 
+AGENT_NAMES = ("claude", "codex", "gemini")   # the agent CLIs whose process holds a session across /clear
+
+
+def agent_process(pid=None, ps=None):
+    """The nearest ancestor agent CLI process as {"pid", "started"} (None if not run under one). /clear keeps the
+    process but starts a new session, so the process is how the integrator is recognised after one (William,
+    2026-12-13). `started` guards against a reused pid."""
+    ps = ps or (lambda p: subprocess.run(["ps", "-o", "ppid=,lstart=,comm=", "-p", str(p)],
+                                         capture_output=True, text=True).stdout.split())
+    pid = os.getppid() if pid is None else pid
+    for _ in range(12):
+        if pid <= 1:
+            return None
+        fields = ps(pid)
+        if len(fields) < 7:
+            return None
+        ppid, started, comm = int(fields[0]), " ".join(fields[1:6]), " ".join(fields[6:])
+        if os.path.basename(comm).lstrip("-") in AGENT_NAMES:
+            return {"pid": pid, "started": started}
+        pid = ppid
+    return None
+
+
+def after_clear(path, agent=None, out=print):
+    """SessionStart hook (source clear): remind a cleared session that it is still the integrator."""
+    held = read(path) or {}
+    agent = agent_process() if agent is None else agent
+    if not agent or not held.get("holder") or held.get("agent") != agent:
+        return False
+    name = held["holder"]
+    out(f"You are the integrator, {name}: this agent process took the integrator lock before William's /clear. "
+        f"Before anything else run `python3 IM_THE_INTEGRATOR.py {name}` in /Users/Will/Sites/comitatus outside "
+        f"the sandbox and follow it (it says what needs you; re-arm the hopper wait).")
+    return True
+
+
 def take(path, name, william=False, hopper=False, state_file=None, out=print, now=None):
     with _lock_update(path):
         return _take(path, name, william, hopper, state_file, out, now)
@@ -144,7 +182,8 @@ def _take(path, name, william, hopper, state_file, out, now):
     elif held and held.get("holder") != name:
         log.append(f"{stamp()} William handed it from {held['holder']} to {name}")
     write(path, {"holder": name, "since": stamp() if not held or held.get("holder") != name else held["since"],
-                 "seen": time.strftime(SEEN_FORMAT, time.localtime(now)), "log": log[-20:]})
+                 "seen": time.strftime(SEEN_FORMAT, time.localtime(now)), "log": log[-20:],
+                 "agent": agent_process()})
     out(f"{name} is the integrator")
     return True
 
@@ -241,6 +280,9 @@ def main(argv):
     path = lock_path()
     if not argv or argv[0] == "status":
         print(status_line(path))
+        return 0
+    if argv[0] == "after-clear":
+        after_clear(path)
         return 0
     if len(argv) < 2 or argv[0] not in ("take", "touch", "release", "note"):
         print(__doc__)

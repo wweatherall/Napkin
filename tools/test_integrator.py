@@ -100,5 +100,20 @@ check("take_and_archive takes the lock and archives+commits the note in one step
       ok and g.read(repo_lock)["holder"] == "me" and not os.path.exists(note_path)
       and head_msg == "Archive H134 — State" and any("committed " in l for l in lines))
 
+# After a /clear the agent process is the same, so the lock knows it (William, 2026-12-13).
+table = {50: "40 Sun Dec 13 18:00:00 2026 /bin/zsh", 40: "30 Sun Dec 13 09:00:00 2026 /opt/bin/claude",
+         30: "1 Sun Dec 13 08:00:00 2026 -zsh"}
+fake_ps = lambda p: table.get(p, "").split()
+me_agent = {"pid": 40, "started": "Sun Dec 13 09:00:00 2026"}
+check("agent_process finds the nearest agent CLI ancestor", g.agent_process(50, fake_ps) == me_agent)
+check("agent_process is None outside an agent", g.agent_process(30, fake_ps) is None)
+clear_lock = os.path.join(repo, "clear.lock")
+g.write(clear_lock, {"holder": "opus-integrator", "agent": me_agent})
+said = []
+check("after-clear reminds the same agent process it is the integrator",
+      g.after_clear(clear_lock, agent=me_agent, out=said.append) and "IM_THE_INTEGRATOR.py opus-integrator" in said[0])
+check("after-clear says nothing to another process (or a reused pid)",
+      not g.after_clear(clear_lock, agent={"pid": 40, "started": "later"}, out=said.append) and len(said) == 1)
+
 print(f"LOCK TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
