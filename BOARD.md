@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H561 | large · 0 | **Done**: for review (gemini) | Probe: cost per lasting job per model, and coder × integrator pairs (T368) | [H561](docs/handoff/H561-cost-per-lasting-job.md) |  |
 
 <!-- end of job table -->
 

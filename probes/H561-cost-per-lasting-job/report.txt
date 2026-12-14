@@ -1,0 +1,96 @@
+=== H561: Cost per Lasting Job & Coder x Integrator Matrix ===
+Cohort: H200..H560 (358 jobs); H542/H550 audited window H200..H540 (338 jobs);
+Primary single-provider H554-priced H542 cohort: 322 jobs (259 code jobs).
+Coder+brief events in H550/H552: 30 post-H200, 14 pre-H200 (excluded from H200+ jobs).
+
+--- 1. Per Model: Plain vs Cost per Lasting Job (Weekly Quota %, Primary Single-Provider H542 Cohort) ---
+Model         N   Plain%    Last%   +Corr%    Ovh%  CoderL%  MedPl%  MedLs%  Pl/100L  Ls/100L  Faults(c/b/u)
+------------------------------------------------------------------------------------------------------------
+sonnet      120    0.622    0.629    0.007    1.1%    0.625   0.472   0.472    0.568    0.575   2c/ 2b/ 0u
+hydrogen     81    0.748    0.884    0.135   18.1%    0.781   0.617   0.617    0.493    0.582   4c/ 3b/ 1u
+opus         32    1.580    1.610    0.030    1.9%    1.585   1.151   1.186    0.788    0.803   3c/ 1b/ 2u
+neon         20    4.196    4.305    0.109    2.6%    4.305   2.557   2.557    1.041    1.068   3c/ 0b/ 0u
+sol          67    2.921    2.960    0.039    1.3%    2.960   2.496   2.496    1.286    1.303   4c/ 1b/ 3u
+astra         2   13.966   13.966    0.000    0.0%   13.966  13.966  13.966   13.692   13.692   0c/ 0b/ 0u
+
+--- 1b. Sensitivity: Excluding H503 (7.94% Astra+Opus repair of H371 brief gap) ---
+  sonnet     n=120 plain=0.622%  lasting=0.629%  ovh=1.1%  Ls/100L=0.575%
+  hydrogen   n= 81 plain=0.748%  lasting=0.786%  ovh=5.0%  Ls/100L=0.517%
+  opus       n= 32 plain=1.580%  lasting=1.610%  ovh=1.9%  Ls/100L=0.803%
+  neon       n= 20 plain=4.196%  lasting=4.305%  ovh=2.6%  Ls/100L=1.068%
+  sol        n= 67 plain=2.921%  lasting=2.960%  ovh=1.3%  Ls/100L=1.303%
+  astra      n=  2 plain=13.966%  lasting=13.966%  ovh=0.0%  Ls/100L=13.692%
+
+--- 1c. Sensitivity: Imputing 0.35% weekly for each unpriced small-fix/direct commit ---
+  sonnet     n=120 plain=0.622%  lasting=0.629%  ovh=1.1%
+  hydrogen   n= 81 plain=0.748%  lasting=0.888%  ovh=18.7%
+  opus       n= 32 plain=1.580%  lasting=1.632%  ovh=3.3%
+  neon       n= 20 plain=4.196%  lasting=4.305%  ovh=2.6%
+  sol        n= 67 plain=2.921%  lasting=2.976%  ovh=1.9%
+  astra      n=  2 plain=13.966%  lasting=13.966%  ovh=0.0%
+
+--- 1d. Raw Tokens (M) and 5h % (own agent scale) ---
+  sonnet     n=120 5h: 4.72% -> 4.78%  |  tokens: 5.72M -> 5.78M
+  hydrogen   n= 81 5h: 2.99% -> 3.81%  |  tokens: 3.96M -> 4.30M
+  opus       n= 32 5h: 12.00% -> 12.13%  |  tokens: 11.95M -> 12.04M
+  neon       n= 20 5h: 16.78% -> 17.35%  |  tokens: 16.93M -> 17.32M
+  sol        n= 67 5h: 18.58% -> 18.79%  |  tokens: 9.93M -> 10.19M
+  astra      n=  2 5h: 91.55% -> 91.55%  |  tokens: 7.15M -> 7.15M
+
+--- 2. By Touches Score Tier x Model (Weekly Quota %, Plain -> Lasting) ---
+Tier 0-1 (small): n=164, plain=0.906% -> lasting=0.909% (ovh +0.4%)
+    sonnet     n= 74  plain= 0.511%  lasting= 0.520%  ovh=  1.6%  coder_only= 0.517%  faults=2c/1b
+    hydrogen   n= 50  plain= 0.621%  lasting= 0.621%  ovh=  0.0%  coder_only= 0.621%  faults=0c/1b
+    opus       n=  9  plain= 0.845%  lasting= 0.845%  ovh=  0.0%  coder_only= 0.845%  faults=0c/0b
+    neon       n=  5  plain= 1.385%  lasting= 1.385%  ovh=  0.0%  coder_only= 1.385%  faults=0c/0b
+    sol        n= 26  plain= 2.505%  lasting= 2.505%  ovh=  0.0%  coder_only= 2.505%  faults=1c/1b
+Tier 2-3 (medium): n=89, plain=1.355% -> lasting=1.399% (ovh +3.2%)
+    sonnet     n= 34  plain= 0.660%  lasting= 0.666%  ovh=  1.0%  coder_only= 0.660%  faults=0c/1b
+    hydrogen   n= 24  plain= 0.872%  lasting= 0.982%  ovh= 12.6%  coder_only= 0.982%  faults=4c/0b
+    opus       n= 10  plain= 1.266%  lasting= 1.266%  ovh=  0.0%  coder_only= 1.266%  faults=0c/0b
+    neon       n=  3  plain= 1.251%  lasting= 1.251%  ovh=  0.0%  coder_only= 1.251%  faults=0c/0b
+    sol        n= 17  plain= 2.897%  lasting= 2.957%  ovh=  2.1%  coder_only= 2.957%  faults=1c/0b
+    astra      n=  1  plain=11.581%  lasting=11.581%  ovh=  0.0%  coder_only=11.581%  faults=0c/0b
+Tier 4-5 (large): n=69, plain=3.250% -> lasting=3.439% (ovh +5.8%)
+    sonnet     n= 12  plain= 1.196%  lasting= 1.196%  ovh=  0.0%  coder_only= 1.196%  faults=0c/0b
+    hydrogen   n=  7  plain= 1.237%  lasting= 2.427%  ovh= 96.2%  coder_only= 1.237%  faults=0c/2b
+    opus       n= 13  plain= 2.330%  lasting= 2.404%  ovh=  3.2%  coder_only= 2.343%  faults=3c/1b
+    neon       n= 12  plain= 6.103%  lasting= 6.285%  ovh=  3.0%  coder_only= 6.285%  faults=3c/0b
+    sol        n= 24  plain= 3.389%  lasting= 3.456%  ovh=  2.0%  coder_only= 3.456%  faults=2c/0b
+    astra      n=  1  plain=16.352%  lasting=16.352%  ovh=  0.0%  coder_only=16.352%  faults=0c/0b
+
+--- 3. Integrator Attribution & Coder x Brief-Writer Matrix (H542 audited window, n=338) ---
+H200+ merge_integrator_model (recovered): {'claude-opus-5-5': 358}
+H200+ brief_integrator_model (raw H558):  {'claude-opus-5-5': 312, 'unknown': 17, 'hopper': 28, 'claude-sonnet-5-5': 1}
+H200+ brief_integrator_model (recovered): {'claude-opus-5-5': 326, 'hopper-template': 1, 'hopper': 28, 'claude-sonnet-5-5': 1, 'gemini-4-neon-medium': 2}
+Gemini integrator (integrator-gemini-1209-2130): model=gemini-4-neon-medium, merges=0, briefs=['H408', 'H409'], verified_from_local_brain=True
+
+Coder x Brief-Writer (recovered, H542 window):
+Coder      Brief Writer              N CodeN    AppL   C   B  C+B  CB/job  CB/1kL   C/1kL
+-----------------------------------------------------------------------------------------
+sonnet     claude-opus-5-5         115    95   13534   2   2    4   0.035    0.30    0.15
+sol        claude-opus-5-5          69    59   15625   4   1    5   0.072    0.32    0.26
+hydrogen   claude-opus-5-5          68    61   13218   4   3    7   0.103    0.53    0.30
+opus       claude-opus-5-5          31    24    6193   4   1    5   0.161    0.81    0.65
+neon       claude-opus-5-5          20    16    8059   3   0    3   0.150    0.37    0.37
+hydrogen   hopper                   14     3      33   0   0    0   0.000    0.00    0.00
+sonnet     hopper                   11     6      27   0   0    0   0.000    0.00    0.00
+astra      claude-opus-5-5           2     2     204   0   0    0   0.000    0.00    0.00
+codex-auto-review claude-opus-5-5           1     1     504   0   0    0   0.000    0.00    0.00
+hydrogen   hopper-template           1     0       0   0   0    0   0.000       —       —
+opus       gemini-4-neon-medium      1     1     476   0   0    0   0.000    0.00    0.00
+opus       hopper                    1     0       0   0   0    0   0.000       —       —
+sol        hopper                    1     1      20   0   0    0   0.000    0.00    0.00
+sonnet     claude-sonnet-5-5         1     1      98   0   0    0   0.000    0.00    0.00
+sonnet     gemini-4-neon-medium      1     0       0   0   0    0   0.000       —       —
+unknown    claude-opus-5-5           1     1     364   0   0    0   0.000    0.00    0.00
+
+Coder x Merge-Integrator (recovered, H542 window — 100% claude-opus-5-5):
+sonnet     claude-opus-5-5         128   102   13659   2   2    4   0.031    0.29    0.15
+hydrogen   claude-opus-5-5          83    64   13251   4   3    7   0.084    0.53    0.30
+sol        claude-opus-5-5          70    60   15645   4   1    5   0.071    0.32    0.26
+opus       claude-opus-5-5          33    25    6669   4   1    5   0.151    0.75    0.60
+neon       claude-opus-5-5          20    16    8059   3   0    3   0.150    0.37    0.37
+astra      claude-opus-5-5           2     2     204   0   0    0   0.000    0.00    0.00
+codex-auto-review claude-opus-5-5           1     1     504   0   0    0   0.000    0.00    0.00
+unknown    claude-opus-5-5           1     1     364   0   0    0   0.000    0.00    0.00

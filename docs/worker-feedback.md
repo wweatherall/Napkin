@@ -1334,3 +1334,6 @@
 ### 2026-12-13 19:33 — H559 (gemini, 8acd3b0e-5730-4c16-85a4-87ce762b34c6, first submit)
 - **How was working on this job in our code base?** Brief was clear and exact; all five requirements mapped directly to existing hooks in job.py, integrate.py, job_metrics.py, and BOARD.md.
 - **Any improvements you can think of?** None — scope and Touches matched cleanly.
+### 2026-12-13 19:42 — H561 (gemini, 63a84065-a3f0-4f2b-85fb-65c646930903, first submit)
+- **How was working on this job in our code base?** Smooth, crisp research job: having H550 pairs.csv, H554 jobs_quota.csv, and H558's backfilled jobs.jsonl already in the repo made the lasting-cost join and Gemini-integrator forensic check fast and airtight.
+- **Any improvements you can think of?** H558's brief_integrator_model backfill left 14 multi-brief Opus commits (e.g. H449-H459, H560) as 'unknown' because it didn't match multi-job commit subjects; matching Co-Authored-By on git log --diff-filter=A -- docs/handoff/<job>-*.md recovers all of them cleanly.
