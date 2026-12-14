@@ -46093,6 +46093,98 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H561",
+      "merge_date": "2026-12-13",
+      "merge_commit": "73f03da75139f106f18599cca84bdd76f18f70f7",
+      "agent": "gemini",
+      "model": "gemini-4-neon-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T368.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 53,
+        "docs/handoff/H561-cost-per-lasting-job.md": 38,
+        "docs/proposals/T368-cost-per-lasting-job.md": 168,
+        "docs/worker-feedback.md": 3,
+        "probes/H561-cost-per-lasting-job/README.md": 20,
+        "probes/H561-cost-per-lasting-job/analyze_lasting_cost.py": 723,
+        "probes/H561-cost-per-lasting-job/per_job_lasting_cost.csv": 359,
+        "probes/H561-cost-per-lasting-job/report.txt": 96,
+        "probes/H561-cost-per-lasting-job/summary.json": 2833
+      },
+      "changed_file_count": 12,
+      "lines_changed": 4300,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "63a84065-a3f0-4f2b-85fb-65c646930903",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797212009.5303822,
+          "ended": 1797212544.166992
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/proposals/T359-correction-causes.md",
+        "docs/proposals/T362-quota-burn.md",
+        "docs/proposals/T365-merge-attribution.md",
+        "docs/proposals/T368-cost-per-lasting-job.md",
+        "probes/H550-correction-causes/README.md",
+        "probes/H554-quota-burn/README.md",
+        "probes/README.md",
+        "tools/hopper_settings.toml"
+      ],
+      "reads": {
+        "code": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 7,
+          "unique": 486,
+          "repeated": 0
+        },
+        "other": {
+          "files": 1,
+          "unique": 37,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 83,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 1390477,
+      "tokens_total": 2893278,
+      "tokens_by_kind": {
+        "fresh_input": 148423,
+        "cache_write": 0,
+        "cache_read": 2693144,
+        "output": 51711
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 9,
+        "search": 3,
+        "edit": 6,
+        "other": 41
+      },
+      "models": [
+        "gemini-4-neon-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
