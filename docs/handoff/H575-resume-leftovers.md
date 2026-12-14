@@ -1,6 +1,6 @@
 ### H575 — Taking a job into a worktree with leftover changes says so (T372)
 
-Author: opus-integrator | Date: 2026-12-13 | Status: open | For: small
+Author: opus-integrator | Date: 2026-12-13 | Status: answered | For: small
 
 Item: T372
 Completes: T372
@@ -26,3 +26,15 @@ Request:
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
 
 Result line: what a coder now sees on taking a job with leftovers.
+
+Response — gemini, 2026-12-14:
+Added `worktree_leftovers()` and `print_worktree_leftovers()` in `tools/job.py` and wired them into `_take()` for resumed (`returned`) worktrees before copying any missing brief file and before printing the brief:
+- Runs `git status --porcelain` in the resumed worktree; if any files are uncommitted, prints before the brief:
+  `this worktree has uncommitted changes from an earlier session: <up to 20 files[, and N more]>. Read \`git diff\` before you start; keep what's right, discard the rest (\`git checkout -- <file>\`), and say which in your response.`
+- Runs `git log --oneline main..HEAD` and, if any commits are ahead of `main`, prints `commits already on this branch ahead of main:` followed by one indented line per commit.
+- Never resets or discards anything automatically (G09).
+- Added 3 checks in `tools/test_integrate.py` covering a dirty resumed worktree (edited + untracked file + ahead commit, verifying warning placement before the brief and G09 preservation), a clean resumed worktree (no warning), and the 20-file cap (`and N more`).
+
+Checks: `tools/TEST_YOUR_CODE_FAST.sh` — passed (16 tools suites, 593 passed, 0 failed; `INTEGRATE TESTS: 207 passed, 0 failed`).
+
+Result: 011b25ca; quick; before the brief, a coder taking a resumed worktree sees a warning listing up to 20 uncommitted files with `git diff` / `git checkout -- <file>` instructions and one-line summaries of any commits already ahead of main, with nothing reset automatically.
