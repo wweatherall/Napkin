@@ -1353,3 +1353,7 @@
 ### 2026-12-13 23:33 — H565 (gemini, e510a383-9e24-496f-a1d6-3310fd0d33f6, first submit)
 - **How was working on this job in our code base?** The brief was clear and the 222036/ops.json reproduction pointed directly at the chained Pad + PlaneFit bug.
 - **Any improvements you can think of?** Nothing blocked me; running freecadcmd tests via tools/job.py run worked cleanly.
+
+### 2026-12-13 23:50 — H566 (gemini, a669a3ef-9913-4288-8937-510814fcdaaf, first submit)
+- **How was working on this job in our code base?** Reproducing 221022 required calling session.export() after session.sync() since the crash happens in plane_fit.snapshot() rather than solid_tools.py itself.
+- **Any improvements you can think of?** Briefs for worker crashes in sync could mention that worker sync includes session.export() so the coder checks snapshot/export paths right away.
