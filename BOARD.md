@@ -92,6 +92,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H569 | medium · 1 | Queued | Redesign Model history panel layout (ask William for sketch first) | [H569](docs/handoff/H569-model-history-look.md) |  |
+| H576 | small · 0 | **Ready** | Worker feedback digest: 11 entries | [H576](docs/handoff/H576-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
