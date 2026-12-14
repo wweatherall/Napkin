@@ -15,6 +15,7 @@ every review_every merges appears in William's to-dos (cadence and margin in too
 import argparse
 from collections import Counter, defaultdict
 from contextlib import contextmanager
+import csv
 from datetime import datetime
 import fcntl
 import hashlib
@@ -38,6 +39,12 @@ FOLLOW_UPS = "docs/follow-ups.md"
 READING_COST = "tests/reading_cost.json"
 COUPLING = "docs/metrics/coupling.json"
 ARCHIVE = "docs/handoff-archive.md"
+H561_CSV = "probes/H561-cost-per-lasting-job/per_job_lasting_cost.csv"
+H562_CSV = "probes/H562-william-time/items_william_time.csv"
+WEEKS_PER_MONTH = 52.0 / 12.0
+TIERS = ("0-1", "2-3", "4-5")
+BUG_ORIGIN_CAUSES = ("coder", "brief")
+ORIGIN_NOTE = "Note: bugs found after a review are counted at the next one (origins arrive with later fix jobs)."
 JOB_ID = r"H\d+"
 HANDOFF_HEADING = re.compile(rf"(?m)^### ({JOB_ID})\b[^\n]*")
 MERGE_BRANCH = re.compile(rf"^Merge [^\s:]*?\b({JOB_ID})(?:[-:/\s]|$)", re.I)
@@ -832,6 +839,253 @@ def origin_faults_by_model(rows):
     return counts
 
 
+_MODEL_LABELS = (
+    ("sonnet", "Sonnet"),
+    ("opus", "Opus"),
+    ("haiku", "Haiku"),
+    ("hydrogen", "Hydrogen"),
+    ("neon", "Neon"),
+    ("sol", "Sol"),
+    ("astra", "Astra"),
+    ("luna", "Luna"),
+    ("terra", "Terra"),
+)
+
+
+def _short_model_name(model, agent=None):
+    raw = (model or "").strip()
+    low = raw.lower()
+    for needle, label in _MODEL_LABELS:
+        if needle in low:
+            return label
+    return raw or (agent or "unknown")
+
+
+def _score_tier(score):
+    if score is None:
+        return None
+    if 0 <= score <= 1:
+        return "0-1"
+    if 2 <= score <= 3:
+        return "2-3"
+    if 4 <= score <= 5:
+        return "4-5"
+    return None
+
+
+def _load_h561(root):
+    path = Path(root) / H561_CSV
+    if not path.is_file():
+        return {}
+    with path.open(encoding="utf-8", newline="") as stream:
+        return {row["job"]: row for row in csv.DictReader(stream) if row.get("job")}
+
+
+def _load_h562_bugs(root):
+    path = Path(root) / H562_CSV
+    if not path.is_file():
+        return Counter()
+    with path.open(encoding="utf-8", newline="") as stream:
+        return Counter(row["attr_job"] for row in csv.DictReader(stream) if row.get("attr_job"))
+
+
+def _bug_counts_by_job(root, all_rows):
+    counts = _load_h562_bugs(root)
+    for row in all_rows:
+        for orig in row.get("origins") or []:
+            if orig.get("cause") in BUG_ORIGIN_CAUSES and orig.get("job"):
+                counts[orig["job"]] += 1
+    return counts
+
+
+def _enrich_cost_rows(root, rows, *, all_rows=None):
+    h561 = _load_h561(root)
+    bugs = _bug_counts_by_job(root, all_rows if all_rows is not None else rows)
+    out = []
+    for row in rows:
+        jid = row.get("job")
+        if _job_num(jid) < 200:
+            continue
+        hist = h561.get(jid, {})
+        model = _short_model_name(row.get("model") or hist.get("model_raw") or hist.get("model"), row.get("agent"))
+        score = row.get("score")
+        if score is None and str(hist.get("score", "")).isdigit():
+            score = int(hist["score"])
+        qw = row.get("quota_weekly")
+        if qw is None and hist.get("usable_quota") == "True" and hist.get("own_weekly_pct"):
+            qw = float(hist["own_weekly_pct"]) / 100.0
+        out.append({
+            "job": jid,
+            "model": model,
+            "tier": _score_tier(score),
+            "quota_weekly": qw,
+            "bugs": bugs.get(jid, 0),
+            "routed": row.get("routed") or "rule",
+        })
+    return out
+
+
+def _cost_rates(settings):
+    m = settings or hopper_settings.load()["metrics"]
+    per_bug = m["william_minutes_per_bug"] * m["william_dollars_per_hour"] / 60.0
+    per_week = m["plan_dollars_per_month"] / WEEKS_PER_MONTH
+    return per_bug, per_week
+
+
+def _summarize_group(group_rows, per_bug, per_week):
+    n = len(group_rows)
+    qws = [r["quota_weekly"] for r in group_rows if r["quota_weekly"] is not None]
+    avg_qw = mean(qws) if qws else None
+    bugs = sum(r["bugs"] for r in group_rows)
+    w_cost = (bugs / n) * per_bug if n else 0.0
+    q_cost = avg_qw * per_week if avg_qw is not None else None
+    total = (q_cost + w_cost) if q_cost is not None else None
+    return {"n": n, "avg_qw": avg_qw, "bugs": bugs, "william_cost": w_cost, "quota_cost": q_cost, "total_cost": total}
+
+
+def _tier_rule_averages(all_cost_rows, per_bug, per_week):
+    by_tier = defaultdict(list)
+    for row in all_cost_rows:
+        if row["tier"] and row["routed"] != "random":
+            by_tier[row["tier"]].append(row)
+    return {tier: _summarize_group(rows, per_bug, per_week) for tier, rows in by_tier.items()}
+
+
+def _worth_a_look(all_cost_rows, tier_avgs, per_bug, per_week):
+    by_mt = defaultdict(list)
+    for row in all_cost_rows:
+        if row["routed"] == "random" and row["tier"]:
+            by_mt[(row["model"], row["tier"])].append(row)
+    lines = []
+    for (model, tier), rows in sorted(by_mt.items()):
+        if len(rows) < 3:
+            continue
+        stat = _summarize_group(rows, per_bug, per_week)
+        t_stat = tier_avgs.get(tier)
+        if (stat["total_cost"] is not None and t_stat and t_stat["total_cost"] is not None
+                and stat["total_cost"] < t_stat["total_cost"]):
+            lines.append(f"worth a look: {model} on {tier}, ${stat['total_cost']:.2f} vs ${t_stat['total_cost']:.2f}, n={len(rows)}")
+    return lines
+
+
+def _fmt_pct(val):
+    return f"{val * 100:.2f}%" if val is not None else "—"
+
+
+def _fmt_usd(val):
+    return f"${val:.2f}" if val is not None else "—"
+
+
+def _model_table_lines(cost_rows, per_bug, per_week, *, indent=""):
+    if not cost_rows:
+        return [f"{indent}(none)"]
+    overall = _summarize_group(cost_rows, per_bug, per_week)
+    all_avg_str = _fmt_pct(overall["avg_qw"])
+    by_model = defaultdict(list)
+    for row in cost_rows:
+        by_model[row["model"]].append(row)
+    lines = [
+        f"{indent}Model        n  Wk%/job (avg {all_avg_str})   Bugs  William $/job  Quota $/job  Total $/job"
+    ]
+    ordered_models = sorted(by_model.items(), key=lambda kv: (
+        _summarize_group(kv[1], per_bug, per_week)["total_cost"] is None,
+        _summarize_group(kv[1], per_bug, per_week)["total_cost"] or 0.0,
+        -len(kv[1]),
+        kv[0],
+    ))
+    for model, mrows in ordered_models:
+        s = _summarize_group(mrows, per_bug, per_week)
+        lines.append(
+            f"{indent}{model:<11} {s['n']:>2}  {_fmt_pct(s['avg_qw']):>7} (vs {all_avg_str:>6})  "
+            f"{s['bugs']:>4}  {_fmt_usd(s['william_cost']):>13}  {_fmt_usd(s['quota_cost']):>11}  {_fmt_usd(s['total_cost']):>11}"
+        )
+    return lines
+
+
+def _format_cost_section(title, cost_rows, per_bug, per_week):
+    lines = [f"{title} (n={len(cost_rows)})"]
+    lines.extend(_model_table_lines(cost_rows, per_bug, per_week, indent="  "))
+    for tier in TIERS:
+        trows = [r for r in cost_rows if r["tier"] == tier]
+        if trows:
+            lines.append(f"  Tier {tier} (n={len(trows)})")
+            lines.extend(_model_table_lines(trows, per_bug, per_week, indent="    "))
+    return lines
+
+
+def _format_random_section(window_rows, all_rows, per_bug, per_week):
+    tier_avgs = _tier_rule_averages(all_rows, per_bug, per_week)
+    lines = ["Randomly routed jobs"]
+    rand_win = [r for r in window_rows if r["routed"] == "random"]
+    lines.append("  Since last review:")
+    if not rand_win:
+        lines.append("    (none)")
+    else:
+        for r in rand_win:
+            t_stat = tier_avgs.get(r["tier"]) if r["tier"] else None
+            t_str = f"{_fmt_pct(t_stat['avg_qw'])} / {_fmt_usd(t_stat['total_cost'])}" if t_stat else "—"
+            lines.append(
+                f"    {r['job']} ({r['model']}, tier {r['tier'] or '—'}): wk {_fmt_pct(r['quota_weekly'])}, "
+                f"bugs {r['bugs']} (tier rule avg: {t_str})"
+            )
+    by_mt = defaultdict(list)
+    for r in all_rows:
+        if r["routed"] == "random":
+            by_mt[(r["model"], r["tier"] or "—")].append(r)
+    lines.append("  Running averages by model (all H200+):")
+    if not by_mt:
+        lines.append("    (none)")
+    else:
+        for (model, tier), mrows in sorted(by_mt.items()):
+            s = _summarize_group(mrows, per_bug, per_week)
+            t_stat = tier_avgs.get(tier)
+            t_str = f"{_fmt_pct(t_stat['avg_qw'])} / {_fmt_usd(t_stat['total_cost'])}" if t_stat else "—"
+            lines.append(
+                f"    {model} on {tier} (n={s['n']}): wk {_fmt_pct(s['avg_qw'])}, bugs {s['bugs']}, "
+                f"total {_fmt_usd(s['total_cost'])} (tier rule avg: {t_str})"
+            )
+    for line in _worth_a_look(all_rows, tier_avgs, per_bug, per_week):
+        lines.append("  " + line)
+    return lines
+
+
+def _compact_model_summary(cost_rows, per_bug, per_week):
+    by_model = defaultdict(list)
+    for r in cost_rows:
+        by_model[r["model"]].append(r)
+    parts = []
+    for model, mrows in sorted(by_model.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        s = _summarize_group(mrows, per_bug, per_week)
+        parts.append(f"{model} {_fmt_usd(s['total_cost'])} (n={s['n']})")
+    return ", ".join(parts)
+
+
+def _compact_table(label, cost_rows, per_bug, per_week):
+    if not cost_rows:
+        return f"{label}: (none)"
+    overall = _summarize_group(cost_rows, per_bug, per_week)
+    all_avg = _fmt_pct(overall["avg_qw"])
+    def row_str(sub_rows):
+        by_m = defaultdict(list)
+        for r in sub_rows:
+            by_m[r["model"]].append(r)
+        items = []
+        for model, mrows in sorted(by_m.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+            s = _summarize_group(mrows, per_bug, per_week)
+            items.append(
+                f"{model} n={s['n']} wk={_fmt_pct(s['avg_qw'])} (avg {all_avg}) "
+                f"bugs={s['bugs']} W={_fmt_usd(s['william_cost'])} Q={_fmt_usd(s['quota_cost'])} tot={_fmt_usd(s['total_cost'])}"
+            )
+        return "; ".join(items)
+    parts = [f"{label} (n={len(cost_rows)}, avg wk {all_avg}): {row_str(cost_rows)}"]
+    for tier in TIERS:
+        trows = [r for r in cost_rows if r["tier"] == tier]
+        if trows:
+            t_avg = _fmt_pct(_summarize_group(trows, per_bug, per_week)["avg_qw"])
+            parts.append(f"Tier {tier} (n={len(trows)}, avg wk {t_avg}): {row_str(trows)}")
+    return " | ".join(parts)
+
+
 def card(root, rows, *, out=print):
     rows = ordered(rows)
     current, prior = rows[-WINDOW:], rows[-2 * WINDOW:-WINDOW]
@@ -868,6 +1122,23 @@ def card(root, rows, *, out=print):
                 f"{k}: {v}" for k, v in sorted(c.items()) if k not in causes and v
             ]
             out(f"  {model}: {sum(c.values())} ({', '.join(parts)})")
+    settings = hopper_settings.load()["metrics"]
+    per_bug, per_week = _cost_rates(settings)
+    review_every = settings["review_every"]
+    all_cost = _enrich_cost_rows(root, rows, all_rows=rows)
+    live_rows = [r for r in rows if not r.get("backfilled")]
+    win_source = live_rows[-review_every:] if live_rows else rows[-review_every:]
+    win_cost = _enrich_cost_rows(root, win_source, all_rows=rows)
+    out("")
+    for line in _format_cost_section("Per-model cost (all H200+ jobs)", all_cost, per_bug, per_week):
+        out(line)
+    out("")
+    for line in _format_cost_section(f"Per-model cost (last {review_every} jobs)", win_cost, per_bug, per_week):
+        out(line)
+    out("")
+    for line in _format_random_section(win_cost, all_cost, per_bug, per_week):
+        out(line)
+    out("  " + ORIGIN_NOTE)
 
 
 def evidence_feedback(feedback, jids, path=None, *, summary=False):
@@ -979,20 +1250,38 @@ class FollowUps:
             sources = evidence_feedback(feedback, jids, path)
             self.add(key, " ".join(filter(None, (title, sources))), date)
 
-    def review(self, rows, before, feedback, date):
+    def review(self, rows, before, feedback, date, *, all_rows=None, settings=None):
         first, last = rows[0]["job"], rows[-1]["job"]
         jids = {row["job"] for row in rows}
         links = [f"[[follow-ups#^{key}|{key.split('-')[1]} finding]]"
                  for line in self.lines if (match := METRIC_LINE.match(line))
                  if not (key := match[1]).startswith("metrics-review-")
                  and jids.intersection(re.findall(rf"\b{JOB_ID}\b", line))]
-        text = f"Review of jobs {first} to {last}. " + ". ".join(trend_text(rows, before)) + "."
+        settings = settings if settings is not None else hopper_settings.load()["metrics"]
+        per_bug, per_week = _cost_rates(settings)
+        scope_all = all_rows if all_rows is not None else rows
+        cost_all = _enrich_cost_rows(self.root, scope_all, all_rows=scope_all)
+        cost_win = _enrich_cost_rows(self.root, rows, all_rows=scope_all)
+        tier_avgs = _tier_rule_averages(cost_all, per_bug, per_week)
+        worth = _worth_a_look(cost_all, tier_avgs, per_bug, per_week)
+        totals = _compact_model_summary(cost_win, per_bug, per_week)
+        headline = f"Review of jobs {first} to {last}"
+        if totals:
+            headline += f": {totals}"
+        if worth:
+            headline += "; " + "; ".join(worth)
+        body_parts = [". ".join(trend_text(rows, before)) + "."]
         if links:
-            text += " Findings: " + ", ".join(links) + "."
+            body_parts.append("Findings: " + ", ".join(links) + ".")
+        body_parts.append(_compact_table("All H200+", cost_all, per_bug, per_week) + ".")
+        body_parts.append(_compact_table(f"Last {len(rows)}", cost_win, per_bug, per_week) + ".")
+        rand_lines = [l.strip() for l in _format_random_section(cost_win, cost_all, per_bug, per_week)]
+        body_parts.append(" | ".join(rand_lines) + ".")
+        body_parts.append(ORIGIN_NOTE)
         sources = evidence_feedback(feedback, [row["job"] for row in rows], summary=True)
         if sources:
-            text += " Coder feedback: " + sources
-        self.add(f"metrics-review-{last}", text, date)
+            body_parts.append("Coder feedback: " + sources)
+        self.add(f"metrics-review-{last}", headline + ". " + " ".join(body_parts), date)
 
     def write(self):
         text = "\n".join(self.lines) + "\n"
@@ -1036,7 +1325,8 @@ def findings(root, rows, *, added=None, mutation=None, settings=None):
             follow.findings(findings_from_rows(rows[:last], margin), feedback, current["merged"][:10])
         if ordinal % review_every == 0:
             first = positions[live[ordinal - review_every]["job"]]
-            follow.review(rows[first:last], rows[max(0, first - review_every):first], feedback, current["merged"][:10])
+            follow.review(rows[first:last], rows[max(0, first - review_every):first], feedback, current["merged"][:10],
+                          all_rows=rows[:last], settings=settings)
     if mutation is not None:
         scores, before, run = mutation
         follow.findings(findings_from_mutation(rows, scores, before, run), feedback, today)

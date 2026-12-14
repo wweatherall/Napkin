@@ -84,3 +84,9 @@ review_every = 10
 # Relative worsening that triggers a scorecard finding. 0.20 means 20%.
 # tunable: Relative worsening that triggers a scorecard finding. Any increase from zero qualifies. (T186)
 finding_margin = 0.20
+# tunable: William's bug-hunting minutes per bug. (T369, T370)
+william_minutes_per_bug = 15
+# tunable: Dollar value of an hour of William's time. (T369, T370)
+william_dollars_per_hour = 50
+# tunable: Monthly subscription price in dollars for an agent plan. (T370)
+plan_dollars_per_month = 200

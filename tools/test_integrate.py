@@ -2315,5 +2315,111 @@ check("H559: job_metrics.card counts faults by cause per model of the origin job
 
 shutil.rmtree(_r559, ignore_errors=True)
 
+# H563: metrics settings, per-model cost tables, random routing comparison, and FollowUps.review
+_s563, _probs563 = _hs560.read(os.path.join(HERE, "hopper_settings.toml"))
+check("H563: hopper_settings.toml [metrics] reads william and plan cost settings cleanly",
+      not _probs563
+      and _s563["metrics"]["william_minutes_per_bug"] == 15
+      and _s563["metrics"]["william_dollars_per_hour"] == 50
+      and _s563["metrics"]["plan_dollars_per_month"] == 200,
+      (_probs563, _s563["metrics"]))
+
+_bad_m_dir = tempfile.mkdtemp(prefix="napkin-h563-cfg-")
+_bad_m_toml = os.path.join(_bad_m_dir, "bad.toml")
+with open(_bad_m_toml, "w", encoding="utf-8") as _f:
+    _f.write("[metrics]\nwilliam_minutes_per_bug = -1\nwilliam_dollars_per_hour = true\nplan_dollars_per_month = 0\n")
+_bs563, _bprobs563 = _hs560.read(_bad_m_toml)
+check("H563: hopper_settings.read rejects invalid [metrics] cost settings",
+      len(_bprobs563) == 3
+      and _bs563["metrics"]["william_minutes_per_bug"] == 15
+      and _bs563["metrics"]["william_dollars_per_hour"] == 50
+      and _bs563["metrics"]["plan_dollars_per_month"] == 200,
+      (_bprobs563, _bs563["metrics"]))
+shutil.rmtree(_bad_m_dir, ignore_errors=True)
+
+# Made-up rows: 4 rule Hydrogen jobs on 0-1 (1 bug -> $12.50/4 = $3.125/job William + 0.02 * 200/(52/12) = $0.923/job quota => ~$4.05/job),
+# 3 random Luna jobs on 0-1 (0 bugs, 0.01 * 200/(52/12) = $0.46/job => worth a look),
+# 2 random Terra jobs on 0-1 (n < 3, so NOT worth a look),
+# 1 rule Sol job on 4-5.
+_r563 = repo()
+_h563_settings = {
+    "review_every": 10,
+    "finding_margin": 0.20,
+    "william_minutes_per_bug": 15,
+    "william_dollars_per_hour": 50,
+    "plan_dollars_per_month": 200,
+}
+_h563_rows = [
+    {"job": "H201", "model": "gemini-4-hydrogen-medium", "agent": "gemini", "score": 0, "routed": "rule",
+     "quota_weekly": 0.02, "merged": "2026-12-10T01:00:00-06:00", "returns": 0, "departures": 0, "files": 1, "parts": ["tools"], "changed_files": []},
+    {"job": "H202", "model": "gemini-4-hydrogen-medium", "agent": "gemini", "score": 1, "routed": "rule",
+     "quota_weekly": 0.02, "merged": "2026-12-10T02:00:00-06:00", "returns": 0, "departures": 0, "files": 1, "parts": ["tools"], "changed_files": []},
+    {"job": "H203", "model": "gemini-4-hydrogen-medium", "agent": "gemini", "score": 1, "routed": "rule",
+     "quota_weekly": 0.02, "merged": "2026-12-10T03:00:00-06:00", "returns": 0, "departures": 0, "files": 1, "parts": ["tools"], "changed_files": []},
+    {"job": "H204", "model": "gemini-4-hydrogen-medium", "agent": "gemini", "score": 0, "routed": "rule",
+     "quota_weekly": 0.02, "merged": "2026-12-10T04:00:00-06:00", "returns": 0, "departures": 0, "files": 1, "parts": ["tools"], "changed_files": []},
+    {"job": "H205", "model": "gpt-6-luna", "agent": "codex", "score": 0, "routed": "random",
+     "quota_weekly": 0.01, "merged": "2026-12-10T05:00:00-06:00", "returns": 0, "departures": 0, "files": 1, "parts": ["tools"], "changed_files": []},
+    {"job": "H206", "model": "gpt-6-luna", "agent": "codex", "score": 1, "routed": "random",
+     "quota_weekly": 0.01, "merged": "2026-12-10T06:00:00-06:00", "returns": 0, "departures": 0, "files": 1, "parts": ["tools"], "changed_files": []},
+    {"job": "H207", "model": "gpt-6-luna", "agent": "codex", "score": 1, "routed": "random",
+     "quota_weekly": 0.01, "merged": "2026-12-10T07:00:00-06:00", "returns": 0, "departures": 0, "files": 1, "parts": ["tools"], "changed_files": []},
+    {"job": "H208", "model": "gpt-6.1-terra", "agent": "codex", "score": 0, "routed": "random",
+     "quota_weekly": 0.005, "merged": "2026-12-10T08:00:00-06:00", "returns": 0, "departures": 0, "files": 1, "parts": ["tools"], "changed_files": []},
+    {"job": "H209", "model": "gpt-6.1-terra", "agent": "codex", "score": 1, "routed": "random",
+     "quota_weekly": 0.005, "merged": "2026-12-10T09:00:00-06:00", "returns": 0, "departures": 0, "files": 1, "parts": ["tools"], "changed_files": []},
+    {"job": "H210", "model": "gpt-6.2-sol", "agent": "codex", "score": 5, "routed": "rule",
+     "quota_weekly": 0.04, "origins": [{"job": "H201", "cause": "coder"}, {"job": "H202", "cause": "design"}],
+     "merged": "2026-12-10T10:00:00-06:00", "returns": 0, "departures": 0, "files": 1, "parts": ["tools"], "changed_files": []},
+]
+_enriched_563 = integrate.job_metrics._enrich_cost_rows(integrate.job_metrics.Path(_r563), _h563_rows)
+_per_bug_563, _per_week_563 = integrate.job_metrics._cost_rates(_h563_settings)
+_tier_avg_563 = integrate.job_metrics._tier_rule_averages(_enriched_563, _per_bug_563, _per_week_563)
+_worth_563 = integrate.job_metrics._worth_a_look(_enriched_563, _tier_avg_563, _per_bug_563, _per_week_563)
+_hydro_563 = integrate.job_metrics._summarize_group([r for r in _enriched_563 if r["model"] == "Hydrogen"], _per_bug_563, _per_week_563)
+_luna_563 = integrate.job_metrics._summarize_group([r for r in _enriched_563 if r["model"] == "Luna"], _per_bug_563, _per_week_563)
+
+check("H563: dollar sums count coder/brief origins only and convert weekly quota at $200/mo",
+      _hydro_563["n"] == 4 and _hydro_563["bugs"] == 1
+      and abs(_hydro_563["william_cost"] - 3.125) < 1e-6
+      and abs(_hydro_563["quota_cost"] - (0.02 * 200.0 / (52.0 / 12.0))) < 1e-6
+      and abs(_hydro_563["total_cost"] - 4.0480769) < 1e-4
+      and abs(_luna_563["total_cost"] - (0.01 * 200.0 / (52.0 / 12.0))) < 1e-6,
+      (_hydro_563, _luna_563))
+
+check("H563: worth a look triggers for n >= 3 beating tier rule average, not for n < 3",
+      _worth_563 == ["worth a look: Luna on 0-1, $0.46 vs $4.05, n=3"],
+      _worth_563)
+
+_follow_563 = integrate.job_metrics.FollowUps(integrate.job_metrics.Path(_r563))
+_follow_563.review(_h563_rows, [], {k: [] for k in [r["job"] for r in _h563_rows]}, "2026-12-10",
+                   all_rows=_h563_rows, settings=_h563_settings)
+_rev_line_563 = next(l for l in _follow_563.lines if l.startswith("- metrics-review-H210 "))
+_rev_text_563 = _rev_line_563.split(": ", 1)[1]
+_rev_title_563, _, _rev_body_563 = _rev_text_563.partition(". ")
+check("H563: FollowUps.review keeps short to-do line with totals + worth a look, tables + note in body",
+      "worth a look: Luna on 0-1, $0.46 vs $4.05, n=3" in _rev_title_563
+      and "Hydrogen $4.05 (n=4)" in _rev_title_563
+      and "All H200+" in _rev_body_563
+      and "Tier 0-1" in _rev_body_563
+      and "Tier 4-5" in _rev_body_563
+      and "H205 (Luna, tier 0-1)" in _rev_body_563
+      and integrate.job_metrics.ORIGIN_NOTE in _rev_body_563,
+      (_rev_title_563, _rev_body_563))
+
+_card_563 = []
+with patch.object(integrate.job_metrics.hopper_settings, "load", lambda: {"metrics": _h563_settings}):
+    integrate.job_metrics.card(integrate.job_metrics.Path(_r563), _h563_rows, out=_card_563.append)
+_card_text_563 = "\n".join(_card_563)
+check("H563: card prints per-model table, tier splits, random comparison, and origin note",
+      "Per-model cost (all H200+ jobs)" in _card_text_563
+      and "Tier 0-1 (n=9)" in _card_text_563
+      and "Tier 4-5 (n=1)" in _card_text_563
+      and "worth a look: Luna on 0-1, $0.46 vs $4.05, n=3" in _card_text_563
+      and integrate.job_metrics.ORIGIN_NOTE in _card_text_563,
+      _card_text_563)
+
+shutil.rmtree(_r563, ignore_errors=True)
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

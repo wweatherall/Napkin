@@ -1,6 +1,6 @@
 ### H563 — The metrics review shows cost per job by model, and how the random jobs compare (T370)
 
-Author: opus-integrator | Date: 2026-12-13 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-13 | Status: answered | For: medium
 
 Item: T370
 Completes: T370
@@ -38,3 +38,10 @@ Request:
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`; `python3 tools/job_metrics.py card` prints the new table.
 
 Result line: the per-model totals the review prints today, and the first "worth a look" line if any.
+
+Response — gemini, 2026-12-13:
+Added the `[metrics]` cost settings (`william_minutes_per_bug = 15`, `william_dollars_per_hour = 50`, `plan_dollars_per_month = 200`) to `tools/hopper_settings.toml` and validation/printing to `tools/hopper_settings.py`. Updated `tools/job_metrics.py` (`card` and `FollowUps.review`) to merge `jobs.jsonl` with `probes/H561-cost-per-lasting-job/per_job_lasting_cost.csv` and `probes/H562-william-time/items_william_time.csv` for H200+ history, compute per-model and per-tier (`0-1`, `2-3`, `4-5`) weekly quota, bugs (`coder`/`brief` origins + H562 items), William's cost, quota cost in dollars, and total cost per job, report randomly routed jobs since the last review and running averages against their tier's rule-routed average (emitting `worth a look: ...` when `n >= 3`), keep the `metrics-review-` to-do headline short (totals per model + `worth a look`) with tables and the delayed-origins note in the body, and added made-up-row tests in `tools/test_integrate.py`.
+
+Changed from the brief: none.
+From FreeCAD: none (tools-only change).
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed all 16 tools suites (`INTEGRATE TESTS: 202 passed, 0 failed`), `python3 tools/job_metrics.py card` prints the new tables, and today's last-10 review totals are `Hydrogen $0.57 (n=7), Neon $0.87 (n=2), unknown — (n=1)` (no `worth a look` line yet).
