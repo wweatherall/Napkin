@@ -20,8 +20,10 @@ tools/hopper_settings.toml, tools/test_integrate.py, tools/test_integrator.py (i
 Request:
 1. Settings in `hopper_settings.toml`, under a new `[random_routing]`: `share = 0.10` (checked 0 to 1 by
    `hopper_settings.py`) and `pool`, William's range: `["claude:haiku", "claude:sonnet", "claude:opus",
-   "gemini:gemini-4-hydrogen-medium", "gemini:gemini-4-neon-medium", "codex:gpt-6.1-terra", "codex:gpt-6.2-sol"]`.
-   Terra is the lowest OpenAI model we know of (`[models]` comment); if launching it fails, say so in your response
+   "gemini:gemini-4-hydrogen-medium", "gemini:gemini-4-neon-medium", "codex:gpt-6.1-terra", "codex:gpt-6-luna",
+   "codex:gpt-6.2-sol"]` (William, 2026-12-13: "you can include Luna as well from open ai"; `gpt-6-luna` is the newest
+   Luna in `~/.codex/models_cache.json`).
+   Terra is the lowest OpenAI model we know of (`[models]` comment); if launching it or Luna fails, say so in your response
    and leave it in the pool for William to decide. Astra stays out (above Sol).
 2. With probability `share`, `route_for` picks uniformly from `pool`, whatever the job's Touches tier, skipping
    agents below their quota floor (if all are low, fall back to the normal route). Never for a job bound to a brand
