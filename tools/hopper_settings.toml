@@ -53,9 +53,9 @@ integrator_quiet_minutes = 20
 # hopper skips anyone at their quota floor; if everyone in a list is at their floor, the job waits. Each item is
 # "agent" (it uses the model in [models]), "agent:model", or "agent:model:thinking" (low, medium, high, xhigh, max;
 # Claude and Codex). Agents: "gemini", "codex", "claude".
-large = ["codex:gpt-6.2-astra", "gemini:gemini-4-neon-medium", "claude:opus"]   # William, 2026-12-04: Gemini (Neon Medium) before Claude for large jobs; William, 2026-12-11: "just use astra for heavy jobs going forward", then "astra 6.3 is out now and also only use it for large jobs" (6.3 refused on 2026-12-11: "not supported when using Codex with a ChatGPT account", so 6.2 until it is)
-medium = ["gemini", "codex", "claude:sonnet"]   # William, 2026-12-03: Codex got a reset, put it back second; 2026-12-11: astra only for large jobs
-small = ["gemini", "claude:sonnet"]
+large = ["codex:gpt-6.2-sol", "gemini:gemini-4-hydrogen-medium", "claude:sonnet"]   # William, 2026-12-13: "let's do 4-5 as Sol, Hydrogen, Sonnet in that order. Then 2 to 3 is Hydrogen, Sonnet, Sol. And then do Hydrogen, Haiku, Luna for 0-1 on a lark. Maybe we can get more out of our weekly quota." (routes picked by Touches score: large 4-5, medium 2-3, small 0-1, P109)
+medium = ["gemini:gemini-4-hydrogen-medium", "claude:sonnet", "codex:gpt-6.2-sol"]   # William, 2026-12-13: "let's do 4-5 as Sol, Hydrogen, Sonnet in that order. Then 2 to 3 is Hydrogen, Sonnet, Sol. And then do Hydrogen, Haiku, Luna for 0-1 on a lark. Maybe we can get more out of our weekly quota." (routes picked by Touches score: large 4-5, medium 2-3, small 0-1, P109)
+small = ["gemini:gemini-4-hydrogen-medium", "claude:haiku", "codex:gpt-6-luna"]   # William, 2026-12-13: "let's do 4-5 as Sol, Hydrogen, Sonnet in that order. Then 2 to 3 is Hydrogen, Sonnet, Sol. And then do Hydrogen, Haiku, Luna for 0-1 on a lark. Maybe we can get more out of our weekly quota." (routes picked by Touches score: large 4-5, medium 2-3, small 0-1, P109)
 
 
 [random_routing]

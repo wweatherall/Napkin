@@ -536,9 +536,9 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | random_routing.share | `0.10` | Fraction of non-brand jobs sent to a uniform pick from `pool`. | tools/hopper_settings.toml | T367 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | REJECT_DUR | `0.6` | Seconds for the red rejection wave. | viewport/waves.gd | W06 | Code |
 | RELEASE_DEG | `12.0` | Angle at which an inferred axis lets go (bigger than INFER_DEG so it doesn't flicker). | viewport/preferences.gd | I18 | Preferences |
-| routes.large | `["codex:gpt-6.2-astra", "gemini:gemini-4-neon-medium", "claude:opus"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| routes.medium | `["gemini", "codex", "claude:sonnet"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| routes.small | `["gemini", "claude:sonnet"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| routes.large | `["codex:gpt-6.2-sol", "gemini:gemini-4-hydrogen-medium", "claude:sonnet"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| routes.medium | `["gemini:gemini-4-hydrogen-medium", "claude:sonnet", "codex:gpt-6.2-sol"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| routes.small | `["gemini:gemini-4-hydrogen-medium", "claude:haiku", "codex:gpt-6-luna"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | save_check.BOX_TOLERANCE_MM | `1e-3` | a reopened object's bounding-box corner moving further than this counts as a change | worker/save_check.py | G09, T228 | Code |
 | save_check.VOLUME_TOLERANCE | `1e-6` | a reopened object's volume differing by more than this counts as a change | worker/save_check.py | G09, T228 | Code |
 | SAVE_CHECK_MAX_S | `600.0` | Maximum seconds a background save check can run. | worker/serve.py | T228, H281 | Code |
