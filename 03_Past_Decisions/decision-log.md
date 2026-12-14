@@ -479,6 +479,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T365 | Record who did each job at merge: coder model and thinking, the integrators who briefed... | Open |
 | T366 | Every bug or fix job traces its bug's origin: the hopper adds the request to the brief,... | Open |
+| T367 | Random routing: the hopper sends a share of jobs (10%) to a random agent among those it... | Open |
 
 ## Tunables
 
