@@ -89,6 +89,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H556 | large | **Ready** | PolarPattern detach: the detached board links to a live single-board definition (T355) | [H556](docs/handoff/H556-polar-detach.md) |  |
 
 <!-- end of job table -->
 
