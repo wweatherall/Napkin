@@ -47213,6 +47213,88 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H575",
+      "merge_date": "2026-12-14",
+      "merge_commit": "3a10abf9d02aa91ac3c3eb031b709ba32dcfc936",
+      "agent": "gemini",
+      "model": "gemini-4-neon-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T372.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 43,
+        "docs/handoff/H575-resume-leftovers.md": 28,
+        "docs/worker-feedback.md": 4,
+        "tools/job.py": 28,
+        "tools/test_integrate.py": 66
+      },
+      "changed_file_count": 8,
+      "lines_changed": 176,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "562d36a6-6a09-4b60-bc95-606fc3b3b9a7",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797231649.164843,
+          "ended": 1797231987.030999
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "tools/job.py",
+        "tools/test_integrate.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 1,
+          "unique": 212,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 1,
+          "unique": 361,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 60,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 250645,
+      "tokens_total": 1101972,
+      "tokens_by_kind": {
+        "fresh_input": 118730,
+        "cache_write": 0,
+        "cache_read": 971057,
+        "output": 12185
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 8,
+        "search": 2,
+        "edit": 4,
+        "other": 11
+      },
+      "models": [
+        "gemini-4-neon-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
