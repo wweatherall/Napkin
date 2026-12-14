@@ -48,6 +48,10 @@ def run_sync(session, req):
                                        ties=session._live_ties)
     if drawing:                             # drawing.py runs when the reply arrives: views.json first (H249)
         session.write_views(outdir)
+        try:                                # keep/embed native TechDraw Plans page in model.FCStd (I106, H574)
+            session.prepare_plans()
+        except OpError:
+            pass
     result = {"oplog": req.get("name", "live"), "total_ms": ms, "export_ms": export_ms, "how": how,
               "ops": session.status(), "rev": session.rev + (1 if session.dirty else 0), "model": session.path,
               "drawing_owners": session.model.drawing_owners()}

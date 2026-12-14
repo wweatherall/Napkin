@@ -678,6 +678,29 @@ def add_drawing_page(doc, objs, *, plans_box=None):
     return page, views
 
 
+def add_part_views(doc, page):
+    """One isometric TechDraw view per visible board on a throwaway page, keyed by short board ID."""
+    part_views = {}
+    for o in doc.Objects:
+        if not getattr(o, "Visibility", True) or not is_board(o):
+            continue
+        if getattr(o, "SSHidden", False) or BoardRef(None, o).outside_tip is not None:
+            continue
+        bid = re.sub(r"^([a-z]+[0-9]+)_[0-9a-f]{32}$", r"\1", getattr(o, "BodyId", "") or o.Name)
+        if not bid or bid in part_views:
+            continue
+        v = doc.addObject("TechDraw::DrawViewPart", f"Part_{bid}")
+        page.addView(v)
+        v.Source = [o]
+        v.Direction = V(1, -1, 1)
+        v.XDirection = V(1, 1, 0)
+        v.Scale = 1.0
+        part_views[bid] = v
+    if part_views:
+        doc.recompute()
+    return part_views
+
+
 def drawing_content(doc):
     """Native property streams include template resources, annotations and links by internal name."""
     return [(o.TypeId, o.Name, o.dumpContent()) for o in doc.Objects if o.TypeId.startswith("TechDraw::")]

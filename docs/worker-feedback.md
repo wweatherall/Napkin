@@ -1380,3 +1380,7 @@
 ### 2026-12-14 01:00 — H572 (gemini, a1001db3-c0ac-499b-8289-44e6af21a4f2, first submit)
 - **How was working on this job in our code base?** Nothing slowed down or felt awkward; checking the feedback bundle directly made both parts of the brief clear right away.
 - **Any improvements you can think of?** No changes needed; the brief, Touches list, and Origin note were all accurate.
+
+### 2026-12-14 00:52 — H574 (gemini, 9976cf45-1eaa-4bec-8285-ac4067e501e2, first submit)
+- **How was working on this job in our code base?** The brief clearly stated all three user pain points from bundle 2026-12-13 223945; noting worker/serve.py and worker/session.py in Touches alongside worker/export.py would have made the TechDraw-embedding and part_views.json scope explicit up front.
+- **Any improvements you can think of?** Changed from the brief (P73/P104): also touched worker/serve.py (call session.prepare_plans() on drawing=True sync), worker/session.py (write part_views.json in write_views so views.json keeps its 4-key contract for 99_bookcase.py), and worker/test_link_composite.py (update the drawing=True TechDraw assertion after flush).

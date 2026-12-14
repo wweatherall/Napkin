@@ -28,6 +28,7 @@ from common import OpError, unit
 from shared_facts import shared_fact
 from export import (
     add_drawing_page,
+    add_part_views,
     board_mesh_file,
     ghost_mesh_file,
     component_of,
@@ -1521,9 +1522,12 @@ class Session:
                 self.doc.saveCopy(tmp)
             d2 = App.openDocument(tmp)
             objs = drawing_sources(d2)
-            _, views = add_drawing_page(d2, objs)
+            page, views = add_drawing_page(d2, objs)
+            part_views = add_part_views(d2, page)
             atomic_json(os.path.join(outdir, "views.json"),
                         {name: TechDraw.viewPartAsSvg(v) for name, v in views.items()})
+            atomic_json(os.path.join(outdir, "part_views.json"),
+                        {bid: TechDraw.viewPartAsSvg(v) for bid, v in part_views.items()})
         finally:
             if d2 is not None:
                 App.closeDocument(d2.Name)

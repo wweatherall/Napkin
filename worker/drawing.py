@@ -1,14 +1,13 @@
 """Compose a shop drawing (A3, third-angle) from the worker's outputs and the model's journal.
 
-usage: python3 drawing.py OUTDIR MODEL.FCStd
-reads  OUTDIR/views.json, bodies.json; the ops, their statuses and the revision from MODEL.FCStd's journal (H249)
-writes OUTDIR/drawing.svg, drawing.pdf, drawing.png, cutlist.csv
-
-Uses a fixed A3 layout and scales (not arbitrary-page layout)."""
+usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR]
+reads  OUTDIR/views.json, bodies.json, [part_views.json]; the ops, their statuses and the revision from MODEL.FCStd's journal (H249)
+writes OUTDIR/drawing.svg, drawing.pdf, drawing.png, cutlist.csv (and <model>_drawing.pdf, <model>_cutlist.csv in DESTDIR when given)"""
 import csv
 import json
 import os
 import re
+import shutil
 import sys
 from collections import OrderedDict
 from textwrap import wrap
@@ -22,14 +21,17 @@ try:
 except ImportError:
     cairosvg = None
 
-if len(sys.argv) != 3:
-    sys.exit("usage: python3 drawing.py OUTDIR MODEL.FCStd")
+if len(sys.argv) not in (3, 4):
+    sys.exit("usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR]")
 out, model_path = sys.argv[1], sys.argv[2]
+dest = sys.argv[3] if len(sys.argv) == 4 and sys.argv[3] else ""
 journal = read_journal(model_path)
 if journal is None:
     sys.exit(f"no Napkin journal in {os.path.basename(model_path)}: save the model first")
 views = json.load(open(os.path.join(out, "views.json")))
 bodies = json.load(open(os.path.join(out, "bodies.json")))
+part_views_path = os.path.join(out, "part_views.json")
+part_views = json.load(open(part_views_path)) if os.path.exists(part_views_path) else {}
 ops = [dict(st, id=op.get("id", "?")) for op, st in zip(journal["ops"], journal["status"])]
 model_name = os.path.splitext(os.path.basename(model_path))[0]
 
@@ -47,6 +49,8 @@ LINE = 0.35              # visible-line weight on paper, mm
 def extents(svg):
     d = " ".join(re.findall(r'd="([^"]*)"', svg))
     nums = [float(x) for x in re.findall(r"-?\d+\.?\d*(?:e-?\d+)?", d)]
+    if len(nums) < 2:
+        return 0.0, 1.0, 0.0, 1.0
     xs, ys = nums[0::2], nums[1::2]
     return min(xs), max(xs), min(ys), max(ys)
 
@@ -95,10 +99,10 @@ X1, Y1, Z1 = max(b[3] for b in bx), max(b[4] for b in bx), max(b[5] for b in bx)
 L, D, Ht = X1 - X0, Y1 - Y0, Z1 - Z0
 
 # layout (third angle: top above front, right side to the right of front)
-front_c = (130, 175)
-top_c = (130, 175 - (Ht / 2 + D / 2) * SCALE - 22)
-right_c = (130 + (L / 2 + D / 2) * SCALE + 22, 175)
-iso_c = (335, 75)
+front_c = (110, 145)
+top_c = (110, 145 - (Ht / 2 + D / 2) * SCALE - 22)
+right_c = (110 + (L / 2 + D / 2) * SCALE + 22, 145)
+iso_c = (335, 70)
 
 g = []
 g.append(place(views["Front"], *front_c, SCALE))
@@ -145,22 +149,53 @@ with open(os.path.join(out, "cutlist.csv"), "w", newline="") as f:
     wtr = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
     wtr.writeheader(); wtr.writerows(rows)
 
-tx, ty = 262, 150
-cols = [("PART", 0), ("QTY", 34), ("T", 48), ("W", 62), ("L", 78), ("MATERIAL", 96)]
+tx, ty = 262, 140
+cols = [("#", 0), ("PART", 10), ("QTY", 44), ("T", 58), ("W", 72), ("L", 88), ("MATERIAL", 106)]
 g.append(f'<text x="{tx}" y="{ty - 6}" class="vl">CUT LIST (mm, finished size)</text>')
 for name, dx in cols:
     g.append(f'<text x="{tx + dx}" y="{ty}" class="th">{name}</text>')
 g.append(f'<line x1="{tx}" y1="{ty + 1.5}" x2="{tx + 148}" y2="{ty + 1.5}" class="thin"/>')
 y = ty + 6
-for r in rows:
-    vals = [r["part"], r["qty"], fmt(r["thickness"]), fmt(r["width"]), fmt(r["length"]), r["material"]]
+for idx, r in enumerate(rows, 1):
+    vals = [f"#{idx}", r["part"], r["qty"], fmt(r["thickness"]), fmt(r["width"]), fmt(r["length"]), r["material"]]
     for (_, dx), value in zip(cols, vals):
         g.append(f'<text x="{tx + dx}" y="{y}" class="td">{escape(str(value))}</text>')
     if r["part"] != r["ids"]:
         for ids in wrap(r["ids"], width=24, break_long_words=False, break_on_hyphens=False):
             y += 3
-            g.append(f'<text x="{tx}" y="{y}" class="td">{escape(ids)}</text>')
+            g.append(f'<text x="{tx + 10}" y="{y}" class="td">{escape(ids)}</text>')
     y += 5
+
+# per-part views matching the cut list
+part_cards = []
+for idx, r in enumerate(rows, 1):
+    first_id = r["ids"].split()[0] if r["ids"] else ""
+    if first_id in part_views:
+        part_cards.append((idx, r, part_views[first_id]))
+if part_cards:
+    py0 = max(210, fy1 + 28)
+    avail_h = max(24.0, 286 - py0)
+    shown = part_cards[:6]
+    cols_n = len(shown)
+    gap = 4.0
+    card_w = min(44.0, (236.0 - gap * (cols_n - 1)) / cols_n)
+    card_h = min(64.0, avail_h - 5)
+    g.append(f'<text x="16" y="{py0}" class="vl">PARTS (NTS)</text>')
+    for ci, (idx, r, psvg) in enumerate(shown):
+        cx0 = 16 + ci * (card_w + gap)
+        cy0 = py0 + 3
+        g.append(f'<rect x="{cx0:.2f}" y="{cy0:.2f}" width="{card_w:.2f}" height="{card_h:.2f}" class="part-box"/>')
+        g.append(f'<text x="{cx0 + 2:.2f}" y="{cy0 + 4.2:.2f}" class="th">#{idx}</text>')
+        px0, px1, py_0, py_1 = extents(psvg)
+        pw, ph = max(px1 - px0, 1.0), max(py_1 - py_0, 1.0)
+        vh = max(8.0, card_h - 14.0)
+        ps = min((card_w - 6.0) / pw, vh / ph, 0.25)
+        vcx = cx0 + card_w / 2.0 - (px0 + px1) / 2.0 * ps
+        vcy = cy0 + 5.0 + vh / 2.0 - (py_0 + py_1) / 2.0 * ps
+        g.append(place(psvg, vcx, vcy, ps))
+        dims = f'{fmt(r["thickness"])}x{fmt(r["width"])}x{fmt(r["length"])}'
+        g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 5.2:.2f}" class="td" text-anchor="middle">{escape(r["part"])} (x{r["qty"]})</text>')
+        g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 1.8:.2f}" class="td" text-anchor="middle">{escape(dims)}</text>')
 
 # ops box: what the model's journal says each op did
 ok = sum(1 for o in ops if o.get("status") == "ok")
@@ -194,6 +229,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{H}mm" v
   .dim {{ stroke:#000; stroke-width:0.18; fill:none }}
   .ext {{ stroke:#000; stroke-width:0.13; fill:none }}
   .thin {{ stroke:#000; stroke-width:0.25; fill:none }}
+  .part-box {{ stroke:#ccc; stroke-width:0.2; fill:none }}
   text {{ font-family: 'DejaVu Sans', Helvetica, sans-serif; fill:#000 }}
   .dt {{ font-size:2.6px }}
   .vl {{ font-size:3.2px; font-weight:bold; letter-spacing:0.3px }}
@@ -247,7 +283,14 @@ if cairosvg:
     made = True
 else:
     made = write_with_qt(svg_path, pdf_path, png_path)
-if made:
+if made and dest and os.path.abspath(dest) != os.path.abspath(out):
+    os.makedirs(dest, exist_ok=True)
+    dest_pdf = os.path.join(dest, f"{model_name}_drawing.pdf")
+    dest_csv = os.path.join(dest, f"{model_name}_cutlist.csv")
+    shutil.copy2(pdf_path, dest_pdf)
+    shutil.copy2(os.path.join(out, "cutlist.csv"), dest_csv)
+    print(f"DRAWING: wrote {dest_pdf} and {dest_csv}")
+elif made:
     print("DRAWING: wrote drawing.pdf, drawing.png, drawing.svg and cutlist.csv")
 else:
     print("DRAWING: wrote drawing.svg and cutlist.csv (no PDF: neither CairoSVG nor Qt is installed for this python)")

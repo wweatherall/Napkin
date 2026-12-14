@@ -849,7 +849,12 @@ func _run_drawing_script() -> void:
 		python = worker.freecad_path.get_base_dir().path_join("python")
 	var t0 := Time.get_ticks_msec()
 	var outdir: String = doc.out_dir                   # this model's, even if the window switches model meanwhile
-	var proc := OS.execute_with_pipe(python, [drawing_script, outdir, doc.model_path], false)
+	var model_path: String = doc.model_path
+	var dest_dir := outdir if test_mode else model_path.get_base_dir()
+	var args := [drawing_script, outdir, model_path]
+	if dest_dir != "" and dest_dir != outdir:
+		args.append(dest_dir)
+	var proc := OS.execute_with_pipe(python, args, false)
 	if proc.is_empty():
 		status.export_failed("✗ drawing failed: couldn't start %s" % python)
 		return
@@ -859,11 +864,13 @@ func _run_drawing_script() -> void:
 	var said: String = proc.stdio.get_as_text().strip_edges()
 	var err: String = proc.stderr.get_as_text().strip_edges()
 	var ms := Time.get_ticks_msec() - t0
+	var pdf_path := outdir.path_join("drawing.pdf") if dest_dir == outdir or dest_dir == "" else dest_dir.path_join(model_path.get_file().get_basename() + "_drawing.pdf")
 	if code != 0:
 		var lines := err.split("\n") if err != "" else said.split("\n")
 		status.export_failed("✗ drawing failed: %s" % lines[lines.size() - 1])
-	elif FileAccess.file_exists(outdir.path_join("drawing.pdf")):
-		status.export_done("✓ drawing written to %s/drawing.pdf (%d ms)" % [outdir, ms])
+	elif FileAccess.file_exists(pdf_path):
+		var shown := not test_mode and OS.shell_open(pdf_path) == OK
+		status.export_done("✓ drawing written to %s%s (%d ms)" % [pdf_path, " (opened)" if shown else "", ms])
 	else:
 		status.export_done("✓ %s (%d ms)" % [said.trim_prefix("DRAWING: "), ms])
 
