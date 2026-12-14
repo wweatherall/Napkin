@@ -91,6 +91,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H564 | small · 0 | **Ready** | Worker feedback digest: 15 entries | [H564](docs/handoff/H564-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
