@@ -1353,3 +1353,7 @@
 ### 2026-12-13 23:33 — H565 (gemini, e510a383-9e24-496f-a1d6-3310fd0d33f6, first submit)
 - **How was working on this job in our code base?** The brief was clear and the 222036/ops.json reproduction pointed directly at the chained Pad + PlaneFit bug.
 - **Any improvements you can think of?** Nothing blocked me; running freecadcmd tests via tools/job.py run worked cleanly.
+
+### 2026-12-14 00:07 — H567 (gemini, 24c23df1-d6cb-40cd-896e-27091b4b3500, first submit)
+- **How was working on this job in our code base?** The bundle references (221417, 223441) and markup.png made the root cause immediately obvious, and the integrator's scope reply on worker/object_properties.py kept the design clean.
+- **Any improvements you can think of?** Briefs that touch property_panel.gd for new group/compound fields should include worker/object_properties.py in Touches by default, since property_panel.gd is a pure view over inspect()'s snapshot.
