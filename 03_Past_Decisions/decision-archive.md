@@ -422,6 +422,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T362 | Quota-percent burn per job (William, 2026-12-13: 'Is it possible to get % burns in for ... | Done |
 | T363 | Token records count right (H549 found): reading_cost.py overcounts Codex about 50x by m... | Done |
 | T364 | Route by Touches (P109): the hopper scores each brief from its Touches line with H542's... | Done |
+| T365 | Record who did each job at merge: coder model and thinking, the integrators who briefed... | Done |
 
 ## Details
 
