@@ -165,7 +165,9 @@ def _underlying_extrusion(obj):
                 return cur
         if t.startswith('PartDesign::') and getattr(cur, 'BaseFeature', None) is not None:
             cur = cur.BaseFeature
-        elif hasattr(cur, 'Base'):
+        elif t == 'Part::Mirroring':
+            break
+        elif hasattr(cur, 'Base') and hasattr(cur.Base, 'Name'):
             cur = cur.Base
         elif t == 'Part::MultiFuse' and getattr(cur, 'Shapes', None):
             cur = cur.Shapes[0]

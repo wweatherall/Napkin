@@ -91,8 +91,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H566 | medium · 1 | Waiting on the integrator (scope) (gemini): Reproduced 221022: the AttributeError ('Base.Vector' object has no attribute 'Name') is in worker/plane_fit.py:156 (_underlying_extrusion walking Part::Mirroring.Base), not worker/solid_tools.py. Requesting scope to edit worker/plane_fit.py instead of worker/solid_tools.py (plus regression test in worker/scenario/89_solid_tools.py). | Fix solid_tools trim crash on Base.Vector.Name | [H566](docs/handoff/H566-trim-vector-name.md) |  |
-| H567 | medium · 0 | **Ready** | Editable parameters for Mirrored and Assembly selections in Properties | [H567](docs/handoff/H567-editable-assembly-properties.md) |  |
+| H567 | medium · 0 | Waiting on the integrator (scope) (gemini): Need worker/object_properties.py (and worker/test_properties.py) in scope: for Mirrored groups with mixed definitions (221417) and regular Assemblies (223441), inspect() returns no summary.values and no group.members, so property_panel.gd cannot know all member targets to emit a group move op. Adding values.move_position(..., group['members'], ...) in _inspect_group for assembly selections exposes editable Position X/Y/Z via the existing values pipeline. | Editable parameters for Mirrored and Assembly selections in Properties | [H567](docs/handoff/H567-editable-assembly-properties.md) |  |
 | H568 | medium · 2 | **Ready** | Apply all previous steps in branch in Model history | [H568](docs/handoff/H568-apply-branch-previous-steps.md) |  |
 | H569 | medium · 1 | Queued | Redesign Model history panel layout (ask William for sketch first) | [H569](docs/handoff/H569-model-history-look.md) |  |
 | H570 | medium · 2 | **Ready** | Perpendicular key (Down arrow) and Rotate arrow-key plane locking | [H570](docs/handoff/H570-perpendicular-and-rotate-arrows.md) |  |
