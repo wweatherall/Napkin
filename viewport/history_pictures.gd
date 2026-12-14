@@ -230,7 +230,7 @@ func _history_crop(job: Dictionary, dimensions: Vector2i) -> Rect2i:
 	var view := Rect2(Vector2.ZERO, Vector2(dimensions))
 	var focus := Rect2(lo, hi - lo)
 	if not view.grow(1.0).intersects(focus.grow(1.0)): return Rect2i()
-	var span := (focus.size * 1.34).max(Vector2(dimensions) * 0.25)
+	var span := (focus.size * 1.70).max(Vector2(dimensions) * 0.25)
 	var aspect := float(HISTORY_SMALL.x) / HISTORY_SMALL.y
 	span = Vector2(maxf(span.x, span.y * aspect), maxf(span.y, span.x / aspect)).min(Vector2(dimensions))
 	var origin := (focus.get_center() - span * 0.5).clamp(Vector2.ZERO, Vector2(dimensions) - span)
