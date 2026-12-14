@@ -1337,3 +1337,7 @@
 ### 2026-12-13 19:42 — H561 (gemini, 63a84065-a3f0-4f2b-85fb-65c646930903, first submit)
 - **How was working on this job in our code base?** Smooth, crisp research job: having H550 pairs.csv, H554 jobs_quota.csv, and H558's backfilled jobs.jsonl already in the repo made the lasting-cost join and Gemini-integrator forensic check fast and airtight.
 - **Any improvements you can think of?** H558's brief_integrator_model backfill left 14 multi-brief Opus commits (e.g. H449-H459, H560) as 'unknown' because it didn't match multi-job commit subjects; matching Co-Authored-By on git log --diff-filter=A -- docs/handoff/<job>-*.md recovers all of them cleanly.
+
+### 2026-12-13 19:54 — H562 (gemini, 5f72eb36-8bf6-4fb3-83d3-435ac7b36f03, first submit)
+- **How was working on this job in our code base?** Brief was super clear and well-scoped; pointing directly to H561, H550/H553 feedback_items.csv, and READ_WILLIAMS_FEEDBACK.py --no-mark made the data lineage unambiguous.
+- **Any improvements you can think of?** Recording prev_bundle_gap_s and active_input_s at bundle save and carrying William-minutes into briefs and merge_row (beside origins) will eliminate future probes.
