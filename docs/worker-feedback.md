@@ -1315,3 +1315,7 @@
 ### 2026-12-13 17:41 — H555 (gemini, 917df275-e8d5-42bf-a8a9-ad9cb0203cea, first submit)
 - **How was working on this job in our code base?** Clean brief with exact references to H549 and reading_cost.py; checking all 180 Codex rollouts confirmed event_msg/token_count is complete across old and new rollouts.
 - **Any improvements you can think of?** None — scope, tests, and snapshot regeneration all fit together cleanly.
+
+### 2026-12-13 18:43 — H557 (gemini, d09efb28-7ed3-491f-9ab9-c5cdc05e930f, first submit)
+- **How was working on this job in our code base?** Smooth and clear: the brief pointed straight to extract_features.py and job.py, and test_integrate.py caught the two BOARD.md format assertions immediately.
+- **Any improvements you can think of?** None for this job; having touches_score live in tools/job.py alongside route_for and may_take keeps routing and the board table in one place.
