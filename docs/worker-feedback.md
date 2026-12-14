@@ -1357,3 +1357,7 @@
 ### 2026-12-13 23:50 — H566 (gemini, a669a3ef-9913-4288-8937-510814fcdaaf, first submit)
 - **How was working on this job in our code base?** Reproducing 221022 required calling session.export() after session.sync() since the crash happens in plane_fit.snapshot() rather than solid_tools.py itself.
 - **Any improvements you can think of?** Briefs for worker crashes in sync could mention that worker sync includes session.export() so the coder checks snapshot/export paths right away.
+
+### 2026-12-14 00:14 — H568 (gemini, 64ab609b-0160-419e-b442-7685559d104c, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped; noting that apply_branch already replayed the full branch range made adding the single-step option straightforward.
+- **Any improvements you can think of?** Nothing blocked me; keeping existing menu item IDs and labels for the full branch preserved all existing rail and panel tests cleanly.
