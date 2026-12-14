@@ -41,6 +41,7 @@ func reset() -> void:
 	press_reset()
 	ctx.view.clear_face_highlight()
 	ctx.view.clear_guides()
+	ctx.view.clear_dashed()
 
 
 func hint() -> String:
@@ -531,7 +532,7 @@ func key(e: InputEventKey) -> bool:
 	"""Pushing into a face (I40, I41): Tab switches the face, ⌥ Option the end condition (it holds for this push).
 	Pulling a shape off a face (A61): ⌥ Option switches between joining and a separate piece for this pull.
 	Connect (H373): Tab toggles Smooth / Ruled."""
-	if to_point_mode and state.get("to_point", false) and axis_lock_key(e, state):
+	if to_point_mode and state.get("to_point", false) and (perp_lock_key(e, state, state.n) or axis_lock_key(e, state)):
 		_to_point_hover(ctx.pick.cursor())
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
@@ -1239,6 +1240,15 @@ func _to_point_hover(screen: Vector2) -> void:
 	if mode == "axis":
 		dest = ctx.pick.axis_dest(screen, center, lax, "")
 		kind = axis_lock_label(state)
+	elif mode == "perp":
+		var pd: Vector3 = state.get("perp_dir", n)
+		var pt := ctx.pick.point(screen, "", {}, true)
+		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"]:
+			dest = center + pd * (pt["point"] - center).dot(pd)
+			kind = pt["kind"]
+		else:
+			dest = dir_dest(screen, center, pd, "")
+			kind = axis_lock_label(state)
 	else:
 		var plane_n := axis_lock_plane_normal(state)
 		var pt := ctx.pick.point(screen, "", {}, true)
@@ -1289,7 +1299,7 @@ func _to_point_hover(screen: Vector2) -> void:
 	state["height"] = (dest - center).dot(n)
 	state["cut"] = state.on != "" and state["height"] < -GEOMETRY_TOLERANCE_MM
 	state["kind"] = kind
-	axis_lock_guides(center, state, guide_axis)
+	perp_lock_guides(center, state, guide_axis)
 	ctx.view.marker({"hit": true, "point": dest, "snap": kind})
 	_preview_to_point()
 	ctx.ui.refresh_measurements()

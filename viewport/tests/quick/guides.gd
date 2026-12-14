@@ -367,8 +367,23 @@ func _axis_locks() -> void:
 	await harness._type("25\n")
 	var z_par: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
 	var z_dir: Array = z_par.get("direction", [])
-	harness._ok("blue axis lock from an edge + typed 25 offsets a parallel guide in z",
+	harness._ok("blue axis lock + typed 25 offsets a parallel guide in z",
 		z_dir.size() == 3 and absf(z_dir[0]) > 0.999 and _point(z_par).distance_to(Vector3(200, -200, 25)) < 0.01, z_par)
+
+	# Down arrow locks perpendicular to the edge (or normal to face from a point), second press frees.
+	await harness._click_at(Vector3(200, -200, 0))
+	await harness._key(KEY_DOWN)
+	harness._ok("Down arrow locks perpendicular in Guide",
+		guide.state.get("lock_mode", "") == "perp" and guide.tip().contains("perpendicular (locked)"), guide.state)
+	await harness._key(KEY_DOWN)
+	harness._ok("Down arrow again frees Guide perpendicular lock",
+		guide.state.get("lock_mode", "") == "free", guide.state)
+	await harness._key(KEY_DOWN)
+	await harness._drag_to(Vector3(240, -150, 0), 3)
+	await harness._type("30\n")
+	var perp_g: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
+	harness._ok("Down arrow perpendicular lock + typed 30 offsets perpendicular to the edge",
+		_point(perp_g).distance_to(Vector3(200, -170, 0)) < 0.01, perp_g)
 
 
 func _filleted_edge() -> void:

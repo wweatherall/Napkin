@@ -146,6 +146,41 @@ func run() -> void:
 	m.set_tool("rotate")
 	m.tools["rotate"].axis_lock = -1
 
+	# Arrow keys (Right/Left/Up) lock the rotation plane before the first click, even inside a context.
+	await harness._fresh("rotate_arrows", plank)
+	await harness._view(Vector3(50, 50, 0), -30, -50, 1.4)
+	b1 = harness.id("b1")
+	m.set_tool("rotate")
+	await harness._frames(1)
+	await harness._key(KEY_RIGHT)
+	var axis_right: int = m.tools["rotate"].axis_lock
+	await harness._key(KEY_RIGHT)
+	var axis_right_again: int = m.tools["rotate"].axis_lock
+	await harness._key(KEY_LEFT)
+	var axis_left: int = m.tools["rotate"].axis_lock
+	await harness._key(KEY_UP)
+	var axis_up: int = m.tools["rotate"].axis_lock
+	m.sel.enter_context_of(b1)
+	await harness._key(KEY_UP)
+	var axis_up_off_in_ctx: int = m.tools["rotate"].axis_lock
+	await harness._key(KEY_UP)
+	var axis_up_on_in_ctx: int = m.tools["rotate"].axis_lock
+	var still_in_ctx: bool = m.sel.context != ""
+	m.sel.leave_context()
+	await harness._key(KEY_LEFT)
+	await harness._click_at(Vector3(0, 0, 18))
+	await harness._click_at(Vector3(200, 0, 18))
+	await harness._type("90\n")
+	await harness._wait_wave()
+	op = _last_rotate()
+	harness._ok("arrow keys lock rotation plane before first click and Up stays in Rotate inside a context",
+		axis_right == 0 and axis_right_again == -1 and axis_left == 1 and axis_up == 2
+		and axis_up_off_in_ctx == -1 and axis_up_on_in_ctx == 2 and still_in_ctx
+		and _close(op.get("axis", []), [0, 1, 0]),
+		[axis_right, axis_right_again, axis_left, axis_up, axis_up_off_in_ctx, axis_up_on_in_ctx, still_in_ctx, op])
+	m.set_tool("rotate")
+	m.tools["rotate"].axis_lock = -1
+
 	# Esc during the turn leaves nothing behind.
 	var count := m.doc.ops.size()
 	await _start(Vector3(0, 0, 18), Vector3(100, 0, 18))
