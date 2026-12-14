@@ -1,6 +1,6 @@
 ### H559 — Bug and fix jobs trace their bug's origin, automatically (T366)
 
-Author: opus-integrator | Date: 2026-12-13 | Status: queued (after H558) | For: medium
+Author: opus-integrator | Date: 2026-12-13 | Status: open | For: medium
 
 Item: T366
 Completes: T366

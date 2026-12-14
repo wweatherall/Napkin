@@ -1,6 +1,6 @@
 ### H561 — Probe: cost per lasting job per model, and coder × integrator pairs (T368)
 
-Author: opus-integrator | Date: 2026-12-13 | Status: queued (after H558) | For: large
+Author: opus-integrator | Date: 2026-12-13 | Status: open | For: large
 
 Item: T368
 Completes: T368
