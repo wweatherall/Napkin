@@ -91,11 +91,11 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H565 | medium · 3 | **Ready** | Fit following on Move and chained PlaneFit | [H565](docs/handoff/H565-fit-following-move.md) |  |
+| H565 | medium · 3 | In progress (gemini since 23:22) | Fit following on Move and chained PlaneFit | [H565](docs/handoff/H565-fit-following-move.md) |  |
 | H566 | medium · 1 | **Ready** | Fix solid_tools trim crash on Base.Vector.Name | [H566](docs/handoff/H566-trim-vector-name.md) |  |
 | H567 | medium · 0 | **Ready** | Editable parameters for Mirrored and Assembly selections in Properties | [H567](docs/handoff/H567-editable-assembly-properties.md) |  |
 | H568 | medium · 2 | **Ready** | Apply all previous steps in branch in Model history | [H568](docs/handoff/H568-apply-branch-previous-steps.md) |  |
-| H569 | medium · 1 | **Ready** | Redesign Model history panel layout (ask William for sketch first) | [H569](docs/handoff/H569-model-history-look.md) |  |
+| H569 | medium · 1 | Queued | Redesign Model history panel layout (ask William for sketch first) | [H569](docs/handoff/H569-model-history-look.md) |  |
 | H570 | medium · 2 | **Ready** | Perpendicular key (Down arrow) and Rotate arrow-key plane locking | [H570](docs/handoff/H570-perpendicular-and-rotate-arrows.md) |  |
 | H571 | medium · 1 | **Ready** | Allow feedback shortcut when a menu is open | [H571](docs/handoff/H571-feedback-over-open-menu.md) |  |
 | H572 | medium · 2 | **Ready** | Push/Pull into separate object icon and individual selection | [H572](docs/handoff/H572-push-separate-icon-and-select.md) |  |

@@ -1,6 +1,6 @@
 ### H569 — Redesign Model history panel layout (ask William for sketch first)
 
-Author: gemini | Date: 2026-12-13 | Status: open | For: either
+Author: gemini | Date: 2026-12-13 | Status: queued (waits for William's drawing, T371) | For: either
 Kind: feature
 References: William bundle 2026-12-13 222510.
 Touches: viewport/model_history_panel.gd, viewport/tests/quick/model_history_panel.gd
