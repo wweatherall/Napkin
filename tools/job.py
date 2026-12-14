@@ -94,6 +94,7 @@ import glob
 import hashlib
 import json
 import os
+import random
 import re
 import shlex
 import shutil
@@ -235,7 +236,7 @@ def record_attempt(queue_path, jid, job, ended, reason, out):
 
     path = os.path.join(os.path.dirname(queue_path), ATTEMPTS_FILE)
     row = dict(job=jid, attempt=number, agent=agent, session=session, transcript_id=transcript_id,
-               started=started, ended=ended, reason=reason)
+               started=started, ended=ended, reason=reason, routed=job.get("routed", "rule"))
     try:
         with open(path, "a+", encoding="utf-8") as log:
             # A retry can see an append made just before an interrupted queue save.
@@ -511,7 +512,7 @@ def _pacing_jobs(st):
     return [jid for jid, s in st["jobs"].items() if s.get("state") == "in progress"]
 
 
-def takeable(root, st, agent, jobs, order, claims=None, pace="all at once"):
+def takeable(root, st, agent, jobs, order, claims=None, pace="all at once", allow=None):
     """(the job to take or None, [reasons others were passed over]). Returned jobs for the agent come first."""
     if pace_limit(pace):
         pacing = _pacing_jobs(st)
@@ -523,6 +524,8 @@ def takeable(root, st, agent, jobs, order, claims=None, pace="all at once"):
     # P84: a job given to this agent (SEND_A_JOB) is its own past the routes, so a job sent out now (P88) to an agent
     # its size's route doesn't name can start; before, the check passed it over and only said "waiting".
     launched_for |= {jid for jid, ov in st.get("overrides", {}).items() if ov.get("agent") == agent}
+    if allow:
+        launched_for |= set(allow)
     mine = lambda j: j["id"] in launched_for or may_take(j, agent)   # P78, P95: routed to this agent
     back = [j for j in ordered(jobs, order) if st["jobs"].get(j["id"], {}).get("state") == "returned"
             and st["jobs"][j["id"]].get("agent") == agent]
@@ -929,6 +932,7 @@ def _take(cwd, agent, session, now=None, out=print):
         if base_ref != "main":
             entry["base"] = base_ref
         launched_info = st.get("launched", {}).pop(job["id"], None) or {}
+        entry["routed"] = launched_info.get("routed") or prev.get("routed") or "rule"
         if launched_info.get("window") and launched_info["window"] not in entry.get("windows", []):
             entry.setdefault("windows", []).append(launched_info["window"])
         for hw in list(st.get("hand_launched") or []):     # H529: a hand launch's window goes onto the job taken
@@ -2409,18 +2413,19 @@ def take_by_hand(cwd, jid, session, now=None, out=print, finder=None):
 def live_label(job, act, now):
     s = job.get("state")
     who = job.get("agent", "?")
+    tag = " (random)" if job.get("routed") == "random" else ""
     if s == "in progress":
         if stale(job, act, now):
-            return f"**Stale** ({who}, no beat since {hhmm(act)})"
+            return f"**Stale** ({who}, no beat since {hhmm(act)}){tag}"
         if has_pending_question(job):
-            return f"Waiting on {who_is_asked(job)} ({who}): {job.get('question', '')}"
-        return f"In progress ({who} since {hhmm(job.get('taken'))})" + withdrawn_note(job)
+            return f"Waiting on {who_is_asked(job)} ({who}): {job.get('question', '')}{tag}"
+        return f"In progress ({who} since {hhmm(job.get('taken'))}){tag}" + withdrawn_note(job)
     if s == "waiting":
-        return f"Waiting on {who_is_asked(job)} ({who}): {job.get('question', '')}"
+        return f"Waiting on {who_is_asked(job)} ({who}): {job.get('question', '')}{tag}"
     if s == "done":
-        return f"**Done**: for review ({who})"
+        return f"**Done**: for review ({who}){tag}"
     if s == "returned":
-        return f"Returned: **Ready** for {who.capitalize()} (resumes {job.get('branch')})"
+        return f"Returned: **Ready** for {who.capitalize()} (resumes {job.get('branch')}){tag}"
     if s == BY_HAND:
         return f"Integrator's, by hand ({job.get('session')} since {hhmm(job.get('taken'))})"
     return None
@@ -3618,16 +3623,31 @@ def route_size(job):
     return "large"
 
 
-def route_for(job, low):
-    """(agent, model) the hopper launches for a job given {agent: low}, or None when all are low (P89, P109). A job
-    bound to a brand (P95) takes only that brand's entries in its route, or the brand at its default model."""
-    route = _settings()["routes"].get(route_size(job), [])
+def _pick_route(job, low, rng=None):
+    """(agent, model, routed) the hopper launches for a job given {agent: low}, or None when all are low."""
+    s = _settings()
+    rr = s.get("random_routing") or {}
+    share = rr.get("share", 0.0)
+    pool = rr.get("pool") or ()
+    if not job.get("brand") and share > 0 and pool:
+        eligible = [(a, m) for a, m in pool if not low.get(a)]
+        if eligible and (rng or random).random() < share:
+            agent, model = (rng or random).choice(eligible)
+            return agent, model, "random"
+    route = s["routes"].get(route_size(job), [])
     if job.get("brand"):
         route = [(a, m) for a, m in route if a == job["brand"]] or [(job["brand"], None)]
     for agent, model in route:
         if not low.get(agent):
-            return agent, model
+            return agent, model, "rule"
     return None
+
+
+def route_for(job, low, rng=None):
+    """(agent, model) the hopper launches for a job given {agent: low}, or None when all are low (P89, P109). A job
+    bound to a brand (P95) takes only that brand's entries in its route, or the brand at its default model."""
+    picked = _pick_route(job, low, rng=rng)
+    return (picked[0], picked[1]) if picked else None
 
 
 def may_take(job, agent):
@@ -3638,9 +3658,9 @@ def may_take(job, agent):
     return any(a == agent for a, _ in _settings()["routes"].get(route_size(job), []))
 
 
-def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None):
-    """(job, agent, model): a returned job first, resumed by its own agent (H196); else the first entry in Order
-    that is takeable, launched for whoever route_for picks. (None, None, None) when nothing can launch.
+def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None, rng=None):
+    """(job, agent, model, routed): a returned job first, resumed by its own agent (H196); else the first entry in
+    Order that is takeable, launched for whoever _pick_route picks. (None, None, None, None) when nothing can launch.
     One job per agent at a time (William, 2026-12-04: so each job's share of that agent's budget can be measured):
     an agent with a job in progress, waiting, or launched and not yet taken is passed over as if at its floor."""
     busy = {s.get("agent") for s in st["jobs"].values() if s.get("state") in ("in progress", "waiting")}
@@ -3651,25 +3671,26 @@ def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None):
         if s.get("state") == "returned" and s.get("agent") not in busy:
             picked, _ = takeable(root, st, s.get("agent"), jobs, order, claims, pace=pace)
             if picked and picked["id"] == j["id"]:
-                return picked, s.get("agent"), None
+                return picked, s.get("agent"), None, s.get("routed", "rule")
     for j in ordered(jobs, order):
         if st["jobs"].get(j["id"], {}).get("state") == "returned":
             continue
         ov = st.get("overrides", {}).get(j["id"])
         if ov:
-            agent, model = ov["agent"], ov.get("model")
+            agent, model, routed = ov["agent"], ov.get("model"), "rule"
             if ov.get("bakeoff") and low.get(agent):     # H483: a contender at its quota floor waits; it isn't swapped
                 continue
         else:
-            route = route_for(j, low)
+            route = _pick_route(j, low, rng=rng)
             if route is None:
                 continue
-            agent, model = route
+            agent, model, routed = route
         owner = j.get("brand") or agent
-        picked, _ = takeable(root, st, owner, jobs, order, claims, pace=pace)
+        picked, _ = takeable(root, st, owner, jobs, order, claims, pace=pace,
+                               allow={j["id"]} if routed == "random" else None)
         if picked and picked["id"] == j["id"]:
-            return picked, agent, model
-    return None, None, None
+            return picked, agent, model, routed
+    return None, None, None, None
 
 
 def paused_line(done_ids, waiting_jobs):
@@ -3720,7 +3741,7 @@ def hopper_wake_conditions(root, st, jobs, order, now, claims=None, pace="all at
     pending = [jid for jid, info in launched.items()
                if st["jobs"].get(jid, {}).get("state") not in TAKEN and now - info.get("at", 0) < LAUNCH_TIMEOUT]
     if not running and not pending:
-        picked, _, _ = _next_hopper_candidate(root, st, jobs, order, claims, pace, low=quota_low(now))
+        picked, _, _, _ = _next_hopper_candidate(root, st, jobs, order, claims, pace, low=quota_low(now))
         if picked is None:
             done_ids = [jid for jid, s in st["jobs"].items() if s.get("state") == "done"]
             waiting_jobs = [(jid, s) for jid, s in st["jobs"].items() if s.get("state") == "waiting"]
@@ -3818,10 +3839,10 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                 if dry_run:
                     out(f"would launch {picked['id']} now ({target_agent}{' ' + model if model else ''}: {picked['item']})")
                     return "dry", 0, None, None
-                st.setdefault("launched", {})[picked["id"]] = dict({"at": now, "agent": target_agent, "now": True},
+                st.setdefault("launched", {})[picked["id"]] = dict({"at": now, "agent": target_agent, "now": True, "routed": "rule"},
                                                                    **({"model": model} if model else {}))
                 st.get("overrides", {}).pop(picked["id"], None)
-                launch_target = (picked, target_agent, None, model)
+                launch_target = (picked, target_agent, None, model, "rule")
         if int_launch is None and launch_target is None:
             pacing = _pacing_jobs(st)
             pending = list(st.get("launched", {}).items())
@@ -3833,8 +3854,8 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                     out(f"waiting: {why}")
                     return "dry", 0, None, None
                 return "wait", None, None, None
-            picked, target_agent, model = _next_hopper_candidate(root, st, jobs, order, claims, pace,
-                                                                 low=quota_low(now))
+            picked, target_agent, model, routed = _next_hopper_candidate(root, st, jobs, order, claims, pace,
+                                                                         low=quota_low(now))
             if picked is not None:
                 if picked["id"] in st.get("launched", {}):
                     return "wait", None, None, None
@@ -3842,13 +3863,13 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                 prev_resume = dict(prev) if prev.get("state") == "returned" and prev.get("resume_cmd") else None
                 if dry_run:
                     how = (f"resume {prev_resume['resume_cmd']}" if prev_resume
-                           else target_agent + (f" {model}" if model else ""))
+                           else target_agent + (f" {model}" if model else "") + (" (random)" if routed == "random" else ""))
                     out(f"would launch {picked['id']} ({how}: {picked['item']})")
                     return "dry", 0, None, None
-                st.setdefault("launched", {})[picked["id"]] = dict({"at": now, "agent": target_agent},
+                st.setdefault("launched", {})[picked["id"]] = dict({"at": now, "agent": target_agent, "routed": routed},
                                                                    **({"model": model} if model else {}))
                 st.get("overrides", {}).pop(picked["id"], None)
-                launch_target = (picked, target_agent, prev_resume, model)
+                launch_target = (picked, target_agent, prev_resume, model, routed)
             if launch_target is None:
                 if dry_run:
                     out("nothing Ready and nothing in progress")
@@ -3865,7 +3886,7 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
         out(f"{hhmm(now)} launched integrator ({int_session})")
         sys.stdout.flush()
         return "exit", 0, detail, key
-    picked, target_agent, prev_resume, model = launch_target
+    picked, target_agent, prev_resume, model, routed = launch_target
     if prev_resume is not None:
         if resume_launcher is not None:
             res = resume_launcher(target_agent, picked["id"], prev_resume)
@@ -3896,7 +3917,7 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                 if win_info:
                     j["session"] = win_info.get("name", j.get("session"))
     verb = "resumed" if prev_resume is not None else "launched"
-    out(f"{hhmm(now)} {verb} {target_agent}{' ' + model if model else ''} for {picked['id']} ({picked['item']})")
+    out(f"{hhmm(now)} {verb} {target_agent}{' ' + model if model else ''}{' (random)' if routed == 'random' else ''} for {picked['id']} ({picked['item']})")
     sys.stdout.flush()
     return "launched", None, picked["id"], None
 
@@ -3915,7 +3936,7 @@ def hopper_has_work(root, now=None):
             return True
         if st.get("launched"):
             return True
-        picked, _, _ = _next_hopper_candidate(root, st, jobs, order, branch_claims(root), pace, low=quota_low(now))
+        picked, _, _, _ = _next_hopper_candidate(root, st, jobs, order, branch_claims(root), pace, low=quota_low(now))
         return picked is not None
 
 

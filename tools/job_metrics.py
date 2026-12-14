@@ -267,6 +267,7 @@ def attempt_stats(jid, attempts, queue, merged_at):
         "returns": returns if rows or events or returns else None,
         "questions": questions,
         "agent": rows[-1]["agent"] if rows else state.get("agent"),
+        "routed": (rows[-1].get("routed") if rows else None) or state.get("routed") or "rule",
         "passed_over": kinds["passed_over"] or None,
     }
 
@@ -590,7 +591,6 @@ def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=F
         feedback=[feedback_link(title, jid) for title, _, _ in feedback],
         fail_cases_hit=fail_cases(original, names), brief_effort=brief_effort(original),
         score=job.touches_score(handoff.touches(original))[0],
-        routed="rule",
         app_lines_added=app_added,
         app_lines_deleted=app_deleted,
     )

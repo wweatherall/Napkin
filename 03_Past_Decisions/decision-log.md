@@ -478,7 +478,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T366 | Every bug or fix job traces its bug's origin: the hopper adds the request to the brief,... | On the board (H559) |
-| T367 | Random routing: the hopper sends a share of jobs (10%) to a random agent among those it... | On the board (H560) |
+| T367 | Random routing: the hopper sends a share of jobs (10%) to a random agent among those it... | Open |
 | T368 | Cost per lasting job: per model, the quota a job used plus the quota of the later jobs ... | On the board (H561) |
 
 ## Tunables
@@ -535,6 +535,8 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | quota_floor_weekly.claude | `0.30` | Remaining fraction of the weekly quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | quota_floor_weekly.codex | `0.03` | Remaining fraction of the weekly quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | quota_floor_weekly.gemini | `0.01` | Remaining fraction of the weekly quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| random_routing.pool | `["claude:haiku", "claude:sonnet", "claude:opus", "gemini:gemini-4-hydrogen-medium", "gemini:gemini-4-neon-medium", "codex:gpt-6.1-terra", "codex:gpt-6-luna", "codex:gpt-6.2-sol"]` | Pool of agent:model entries for randomised routing. | tools/hopper_settings.toml | T367 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| random_routing.share | `0.10` | Fraction of non-brand jobs sent to a uniform pick from `pool`. | tools/hopper_settings.toml | T367 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | REJECT_DUR | `0.6` | Seconds for the red rejection wave. | viewport/waves.gd | W06 | Code |
 | RELEASE_DEG | `12.0` | Angle at which an inferred axis lets go (bigger than INFER_DEG so it doesn't flicker). | viewport/preferences.gd | I18 | Preferences |
 | routes.large | `["codex:gpt-6.2-astra", "gemini:gemini-4-neon-medium", "claude:opus"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |

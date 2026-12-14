@@ -1326,3 +1326,7 @@
 ### 2026-12-13 19:17 — H558 (gemini, bc012719-864c-4abf-8c83-7fdfdf1c8263, first submit)
 - **How was working on this job in our code base?** The brief and existing helpers in tools/job.py (touches_score, _is_app_code) and tools/integrator.py (agent_process) made the design straightforward, and the transcript directories were consistent enough to place all 356 merges since H200.
 - **Any improvements you can think of?** Record the brief author's model explicitly (or in a brief metadata field) at queue/commit time too, so brief_integrator_model does not have to rely on matching uncommitted write_file calls when one session drafts a brief and another commits it (as happened with H408/H409).
+
+### 2026-12-13 19:25 — H560 (gemini, e9d8f860-c705-40a1-90d2-091f3d77187e, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped; noting that merge_row in tools/job_metrics.py still hardcoded routed='rule' made it easy to wire end-to-end.
+- **Any improvements you can think of?** none

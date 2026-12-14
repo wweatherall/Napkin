@@ -89,8 +89,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H559 | medium · 1 | **Ready** | Bug and fix jobs trace their bug's origin, automatically (T366) | [H559](docs/handoff/H559-bug-origins.md) |  |
-| H560 | small · 1 | **Done**: for review (gemini) | The hopper routes a tenth of jobs to a random model from a wide pool, and says so (T367) | [H560](docs/handoff/H560-random-routing.md) |  |
+| H559 | medium · 1 | In progress (gemini since 19:27) | Bug and fix jobs trace their bug's origin, automatically (T366) | [H559](docs/handoff/H559-bug-origins.md) |  |
 | H561 | large · 0 | **Ready** | Probe: cost per lasting job per model, and coder × integrator pairs (T368) | [H561](docs/handoff/H561-cost-per-lasting-job.md) |  |
 
 <!-- end of job table -->

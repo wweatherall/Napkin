@@ -30,6 +30,12 @@ DEFAULTS = {
     "routes": {"large": [("codex", None), ("claude", "opus")],
                "medium": [("gemini", None), ("codex", None), ("claude", "sonnet")],
                "small": [("gemini", None), ("claude", "sonnet")]},
+    "random_routing": {
+        "share": 0.10,
+        "pool": [("claude", "haiku"), ("claude", "sonnet"), ("claude", "opus"),
+                 ("gemini", "gemini-4-hydrogen-medium"), ("gemini", "gemini-4-neon-medium"),
+                 ("codex", "gpt-6.1-terra"), ("codex", "gpt-6-luna"), ("codex", "gpt-6.2-sol")],
+    },
     "models": {"gemini": "gemini-4-hydrogen-medium", "codex": "gpt-6.2-sol", "claude": "sonnet", "integrator": "opus",
                "watcher": "haiku", "watcher_effort": "low"},
 }
@@ -120,6 +126,23 @@ def read(path=None):
             s["routes"][name] = _route(items)
         except ValueError as e:
             problems.append(f"[routes] {name}: {e}")
+    rr = raw.get("random_routing", {})
+    if not isinstance(rr, dict):
+        problems.append("[random_routing]: should be a table")
+        rr = {}
+    share = rr.get("share", s["random_routing"]["share"])
+    if isinstance(share, bool) or not isinstance(share, (int, float)) or not 0 <= share <= 1:
+        problems.append(f"[random_routing] share = {share!r}: should be a bare number from 0 to 1, like 0.10")
+    else:
+        s["random_routing"]["share"] = float(share)
+    if "pool" in rr:
+        try:
+            s["random_routing"]["pool"] = _route(rr["pool"])
+        except ValueError as e:
+            problems.append(f"[random_routing] pool: {e}")
+    for key in rr:
+        if key not in ("share", "pool"):
+            problems.append(f"[random_routing] {key}: not a setting (use share, pool)")
     for name, model in raw.get("models", {}).items():
         if name not in DEFAULTS["models"]:
             problems.append(f"[models] {name}: not an agent")
@@ -158,6 +181,9 @@ def main():
           f"scorecard findings at {s['metrics']['finding_margin']:.0%} relative worsening")
     for name, route in s["routes"].items():
         print(f"For: {name}: " + " then ".join(a + (f" ({m})" if m else f" ({s['models'][a]})") for a, m in route))
+    rr = s["random_routing"]
+    print(f"random routing: {rr['share']:.0%} across " +
+          ", ".join(a + (f":{m}" if m else f":{s['models'][a]}") for a, m in rr["pool"]))
     print("models: " + ", ".join(f"{a} {m}" for a, m in s["models"].items()))
     return 1 if problems else 0
 
