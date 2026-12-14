@@ -142,6 +142,50 @@ def run(ctx):
         sync(ops + [dict(id='delete-target', type='delete', targets=['target'])])
         ctx.check('plane refit: deleted target detaches dependent fits', len(calls)==10 and
                   all(s.model.body('leg'+str(i)).Tip.SSTargetId=='' for i in range(10)), calls)
+
+        # H565: chained Pad + PlaneFit (FeaturePython) over an earlier PlaneFit extends when its target moves.
+        chained = Session(os.path.join(ctx.TESTDIR, 'plane-refit-chained-pad.FCStd'), fresh=True)
+        try:
+            c_ops = (
+                board('low', -50)
+                + board('high', 200)
+                + [dict(id='midr', type='rect', plane=dict(normal=[0, 0, 1], origin=[0, 0, 0]), size=[40, 20]),
+                   dict(id='midp', type='new_board', target=dict(rect='midr'), distance=100, body='mid'),
+                   dict(id='midfit1', type='fit', body='mid', target_body='low', axis=2,
+                        face=dict(normal=[0, 0, -1], point=[0, 0, -50]), fit_mode=0, reverse=True),
+                   dict(id='midpp', type='push_pull', distance=50,
+                        target=dict(face=dict(body='mid', normal=[0, 0, 1], point=[20, 10, 100])),
+                        reach=['mid']),
+                   dict(id='midfit2', type='fit', body='mid', target_body='high', axis=2,
+                        face=dict(normal=[0, 0, 1], point=[0, 0, 220]), fit_mode=0, reverse=False)]
+            )
+            chained.sync(c_ops)
+            ctx.check('plane refit: chained Pad + PlaneFit accepted',
+                      all(e['status'] == 'ok' for e in chained.status()), chained.status())
+            mid_bb = chained.model.world_shape(chained.model.body('mid')).BoundBox
+            ctx.check('plane refit: chained Pad + PlaneFit initial bounds',
+                      abs(mid_bb.ZMin - (-50)) < 0.01 and abs(mid_bb.ZMax - 220) < 0.01,
+                      (mid_bb.ZMin, mid_bb.ZMax))
+            with ctx.affects('mid'):
+                chained.sync(c_ops + [move('high', [0, 0, 300])])
+            mid_bb = chained.model.world_shape(chained.model.body('mid')).BoundBox
+            ctx.check('plane refit: chained Pad + PlaneFit extends when target moves past Pad length',
+                      abs(mid_bb.ZMin - (-50)) < 0.01 and abs(mid_bb.ZMax - 520) < 0.01
+                      and abs(chained.model.world_shape(chained.model.body('mid')).Volume - 40 * 20 * 570) < 0.01,
+                      (mid_bb.ZMin, mid_bb.ZMax))
+            with ctx.affects('mid'):
+                chained.sync(c_ops + [move('high', [0, 0, 300]), move('low', [0, 0, -40])])
+            mid_bb = chained.model.world_shape(chained.model.body('mid')).BoundBox
+            ctx.check('plane refit: chained PlaneFit also reflects earlier fit target move',
+                      abs(mid_bb.ZMin - (-90)) < 0.01 and abs(mid_bb.ZMax - 520) < 0.01
+                      and abs(chained.model.world_shape(chained.model.body('mid')).Volume - 40 * 20 * 610) < 0.01,
+                      (mid_bb.ZMin, mid_bb.ZMax))
+            fresh = Session(os.path.join(ctx.TESTDIR, 'plane-refit-chained-fresh.FCStd'), fresh=True)
+            fresh.sync(c_ops + [move('high', [0, 0, 300]), move('low', [0, 0, -40])])
+            ctx.check('plane refit: chained Pad + PlaneFit matches fresh build',
+                      signature(fresh) == signature(chained))
+        finally:
+            chained.close()
     finally:
         plane_fit.update = original
         s.close()

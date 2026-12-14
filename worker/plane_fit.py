@@ -150,7 +150,7 @@ def _is_straight_pad(pad):
 
 
 def _underlying_extrusion(obj):
-    """Walk down Base/Shapes/BaseFeature from a tip or boolean feature to its underlying Part::Extrusion or base PartDesign::Pad, or None."""
+    """Walk down Base/Shapes/BaseFeature from a tip or boolean feature to its underlying Part::Extrusion or straight PartDesign::Pad, or None."""
     seen = set()
     cur = obj
     while cur is not None and cur.Name not in seen:
@@ -158,8 +158,11 @@ def _underlying_extrusion(obj):
         t = getattr(cur, 'TypeId', '')
         if t == 'Part::Extrusion':
             return cur
-        if t == 'PartDesign::Pad' and getattr(cur, 'BaseFeature', None) is None:
-            return getattr(cur, 'SSStock', None) or cur
+        if t == 'PartDesign::Pad':
+            if hasattr(cur, 'SSStock'):
+                return cur.SSStock
+            if _is_straight_pad(cur) or getattr(cur, 'BaseFeature', None) is None:
+                return cur
         if t.startswith('PartDesign::') and getattr(cur, 'BaseFeature', None) is not None:
             cur = cur.BaseFeature
         elif hasattr(cur, 'Base'):
@@ -727,6 +730,22 @@ def _recompute_chain(target, recomputed):
         obj.recompute()
 
 
+def _recompute_base_chain(obj):
+    chain = []
+    seen = set()
+    cur = obj
+    while cur is not None and cur.Name not in seen:
+        seen.add(cur.Name)
+        chain.append(cur)
+        cur = getattr(cur, 'BaseFeature', None) if getattr(cur, 'TypeId', '').startswith('PartDesign::') else None
+    touched = False
+    for feature in reversed(chain):
+        if touched or 'Touched' in feature.State:
+            feature.recompute()
+            touched = True
+    return touched
+
+
 def refit_changed(model, before):
     """Update affected fits in topological order, rippling through chains (A <- B <- C) in one pass.
 
@@ -752,7 +771,7 @@ def refit_changed(model, before):
                 if target is not None:
                     _recompute_chain(target, recomputed)
             previous, reference = before.get(tip.Name, (None, None))
-            if tip.SSTargetId in affected or previous != _inputs(src, tip, bodies):
+            if tip.SSTargetId in affected or previous != _inputs(src, tip, bodies) or (tip.TypeId != 'PartDesign::Pad' and any(bid in affected for bid in fam)):
                 if previous is not None and previous[0] != _target_key(tip):
                     reference = None  # An explicit refit picked a new plane.
                 update(model, src, tip, reference)
@@ -986,38 +1005,43 @@ def update(model, board, tip, reference=None):
     is_rect = fit_stock(board, tip) is not None
     if native:
         _update_native_fit(model, board, target, tip, src, plane, corners, depths, local)
-    elif len(previous) != 8 or any((a - b).Length > 1e-8 for a, b in zip(previous, local)):
+    else:
+        corners_changed = len(previous) != 8 or any((a - b).Length > 1e-8 for a, b in zip(previous, local))
+        shape = None
         if is_rect:
-            def wire(points):
-                return Part.makePolygon(points + points[:1])
-            shape = Part.makeLoft([wire(local[:4]), wire(local[4:])], True, True)
+            if corners_changed:
+                def wire(points):
+                    return Part.makePolygon(points + points[:1])
+                shape = Part.makeLoft([wire(local[:4]), wire(local[4:])], True, True)
         else:
             base_tip = tip.SSStock
             ext = _underlying_extrusion(base_tip)
-            target_len = min(depths) if tip.SSMode == 0 else max(depths)
-            if ext.TypeId == 'PartDesign::Pad':
-                if getattr(tip, 'SSReverse', False):
-                    shift_world = src[2][2] * (src[3][2] - target_len)
-                    sk = ext.Profile[0]
-                    pose = sk.Placement
-                    pose.Base = pose.Base + board.Placement.Rotation.inverted().multVec(shift_world)
-                    sk.Placement = pose
-                ext.Length = target_len
-            else:
-                if getattr(tip, 'SSReverse', False):
-                    shift_world = src[2][2] * (src[3][2] - target_len)
-                    pose = ext.Placement
-                    pose.Base = pose.Base + board.Placement.Rotation.inverted().multVec(shift_world)
-                    ext.Placement = pose
-                ext.LengthFwd = target_len
-            ext.recompute()
-            if base_tip != ext:
-                base_tip.recompute()
-            shape = base_tip.Shape if tip.SSMode != 1 else _sliced_shape(board, base_tip.Shape, plane[0], plane[1], local[0])
-        if not shape.isValid() or len(shape.Solids) != 1:
-            raise ValueError('Could not make a solid for this fit')
-        tip.Shape = shape
-        tip.SSFitCorners = local
+            if corners_changed:
+                target_len = min(depths) if tip.SSMode == 0 else max(depths)
+                if ext.TypeId == 'PartDesign::Pad':
+                    if getattr(tip, 'SSReverse', False):
+                        shift_world = src[2][2] * (src[3][2] - target_len)
+                        sk = ext.Profile[0]
+                        pose = sk.Placement
+                        pose.Base = pose.Base + board.Placement.Rotation.inverted().multVec(shift_world)
+                        sk.Placement = pose
+                    ext.Length = target_len
+                else:
+                    if getattr(tip, 'SSReverse', False):
+                        shift_world = src[2][2] * (src[3][2] - target_len)
+                        pose = ext.Placement
+                        pose.Base = pose.Base + board.Placement.Rotation.inverted().multVec(shift_world)
+                        ext.Placement = pose
+                    ext.LengthFwd = target_len
+                if ext != base_tip and 'Touched' in ext.State:
+                    ext.recompute()
+            if _recompute_base_chain(base_tip) or corners_changed:
+                shape = base_tip.Shape if tip.SSMode != 1 else _sliced_shape(board, base_tip.Shape, plane[0], plane[1], local[0])
+        if shape is not None:
+            if not shape.isValid() or len(shape.Solids) != 1:
+                raise ValueError('Could not make a solid for this fit')
+            tip.Shape = shape
+            tip.SSFitCorners = local
     dimension = mm(min(depths)) if max(depths)-min(depths)<1e-6 else '%s–%s' % (mm(min(depths)), mm(max(depths)))
     # Face frame: outward Z, deterministic in-plane X, relative to stock drawing axes.
     outward = plane[1]
