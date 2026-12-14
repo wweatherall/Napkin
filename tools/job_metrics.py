@@ -561,7 +561,7 @@ def _integrator_fields(root, jid, merge, epoch, original, lock_data, transcript_
 
 def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=False,
               usage_by_job=None, lock_data=None, transcript_index=None):
-    from integrate import RESPONSE_HEADING, _response_body, changed_from_brief, response_values
+    from integrate import RESPONSE_HEADING, _response_body, changed_from_brief, origins, response_values
 
     when = git(root, "show", "-s", "--format=%ct %cI", merge).strip()
     epoch, stamp = when.split()
@@ -591,6 +591,7 @@ def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=F
         feedback=[feedback_link(title, jid) for title, _, _ in feedback],
         fail_cases_hit=fail_cases(original, names), brief_effort=brief_effort(original),
         score=job.touches_score(handoff.touches(original))[0],
+        origins=origins(brief),
         app_lines_added=app_added,
         app_lines_deleted=app_deleted,
     )
@@ -817,6 +818,20 @@ def ordered(rows):
     return sorted(rows, key=lambda row: datetime.fromisoformat(row["merged"]).timestamp())
 
 
+def origin_faults_by_model(rows):
+    """Count {model: Counter(cause: n)} from recorded origins, keyed by the origin job's model."""
+    by_job = {r["job"]: r for r in rows if r.get("job")}
+    counts = {}
+    for row in rows:
+        for orig in row.get("origins") or []:
+            ojid = orig.get("job")
+            cause = orig.get("cause") or "unknown"
+            orow = by_job.get(ojid) if ojid else None
+            model = (orow.get("model") or orow.get("agent") or "unknown") if orow else "unknown"
+            counts.setdefault(model, Counter())[cause] += 1
+    return counts
+
+
 def card(root, rows, *, out=print):
     rows = ordered(rows)
     current, prior = rows[-WINDOW:], rows[-2 * WINDOW:-WINDOW]
@@ -841,6 +856,18 @@ def card(root, rows, *, out=print):
                 out(f"  {feedback_link(title, row['job'])}")
                 for line in lines:
                     out("  " + line)
+    out("\nBug origins by origin job's model")
+    by_model = origin_faults_by_model(rows)
+    if not by_model:
+        out("  (none recorded yet)")
+    else:
+        causes = ("coder", "brief", "design", "older", "unknown")
+        for model in sorted(by_model, key=lambda m: (-sum(by_model[m].values()), m)):
+            c = by_model[model]
+            parts = [f"{k}: {c[k]}" for k in causes if c[k]] + [
+                f"{k}: {v}" for k, v in sorted(c.items()) if k not in causes and v
+            ]
+            out(f"  {model}: {sum(c.values())} ({', '.join(parts)})")
 
 
 def evidence_feedback(feedback, jids, path=None, *, summary=False):
