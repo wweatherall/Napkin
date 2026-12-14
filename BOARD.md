@@ -91,8 +91,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H565 | medium · 3 | In progress (gemini since 23:22) | Fit following on Move and chained PlaneFit | [H565](docs/handoff/H565-fit-following-move.md) |  |
-| H566 | medium · 1 | **Ready** | Fix solid_tools trim crash on Base.Vector.Name | [H566](docs/handoff/H566-trim-vector-name.md) |  |
+| H566 | medium · 1 | Waiting on the integrator (scope) (gemini): Reproduced 221022: the AttributeError ('Base.Vector' object has no attribute 'Name') is in worker/plane_fit.py:156 (_underlying_extrusion walking Part::Mirroring.Base), not worker/solid_tools.py. Requesting scope to edit worker/plane_fit.py instead of worker/solid_tools.py (plus regression test in worker/scenario/89_solid_tools.py). | Fix solid_tools trim crash on Base.Vector.Name | [H566](docs/handoff/H566-trim-vector-name.md) |  |
 | H567 | medium · 0 | **Ready** | Editable parameters for Mirrored and Assembly selections in Properties | [H567](docs/handoff/H567-editable-assembly-properties.md) |  |
 | H568 | medium · 2 | **Ready** | Apply all previous steps in branch in Model history | [H568](docs/handoff/H568-apply-branch-previous-steps.md) |  |
 | H569 | medium · 1 | Queued | Redesign Model history panel layout (ask William for sketch first) | [H569](docs/handoff/H569-model-history-look.md) |  |
