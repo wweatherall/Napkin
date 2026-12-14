@@ -87,9 +87,12 @@ func click(screen: Vector2) -> void:
 
 
 func key(e: InputEventKey) -> bool:
-	if _drawing() and axis_lock_key(e, state):
-		_drag(ctx.pick.cursor())
-		return true
+	if _drawing():
+		var perp_dir: Vector3 = state.normal.cross(state.edge_direction).normalized() \
+			if state.edge_direction != Vector3.ZERO else state.normal.normalized()
+		if perp_lock_key(e, state, perp_dir) or axis_lock_key(e, state):
+			_drag(ctx.pick.cursor())
+			return true
 	return false
 
 
@@ -118,6 +121,8 @@ func typed(txt: String) -> void:
 		else:
 			state.direction = state.edge_direction
 			along = along - state.direction * along.dot(state.direction)
+	elif along.length() < GEOMETRY_TOLERANCE_MM and state.get("lock_mode", "free") == "perp":
+		along = state.get("perp_dir", Vector3.ZERO)
 	var distance := float(txt)
 	if not is_finite(distance) or absf(distance) < GEOMETRY_TOLERANCE_MM or along.length() < GEOMETRY_TOLERANCE_MM:
 		return
@@ -146,6 +151,25 @@ func _drag(screen: Vector2) -> void:
 			point_snap = true
 		else:
 			dest = ctx.pick.axis_dest(screen, start, lax, "")
+			kind = axis_lock_label(state)
+		if dest == null: return
+		raw_offset = dest - start
+		offset = raw_offset
+		hit = {"hit": true, "point": dest, "snap": kind}
+		state.snapped = point_snap
+		state.kind = kind
+	elif mode == "perp":
+		var pd: Vector3 = state.get("perp_dir", Vector3.ZERO)
+		var pt := ctx.pick.point(screen, "")
+		var dest = null
+		var kind := ""
+		var point_snap := false
+		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"]:
+			dest = start + pd * (pt["point"] - start).dot(pd)
+			kind = pt["kind"]
+			point_snap = true
+		else:
+			dest = dir_dest(screen, start, pd, "")
 			kind = axis_lock_label(state)
 		if dest == null: return
 		raw_offset = dest - start
@@ -216,7 +240,7 @@ func _drag(screen: Vector2) -> void:
 					if idx >= 0:
 						var d_vec: Vector3 = dirs[idx]
 						var ax := _edge_axis(d_vec)
-						var dest = ctx.pick.axis_dest(screen, start, ax, "") if ax >= 0 else _dir_dest(screen, start, d_vec)
+						var dest = ctx.pick.axis_dest(screen, start, ax, "") if ax >= 0 else dir_dest(screen, start, d_vec, "")
 						if dest != null:
 							raw_offset = dest - start
 							offset = raw_offset
@@ -246,7 +270,7 @@ func _drag(screen: Vector2) -> void:
 	else:
 		state.toward = raw_offset - direction * raw_offset.dot(direction)
 		state.point = start + offset - direction * offset.dot(direction)
-	axis_lock_guides(start, state, guide_axis)
+	perp_lock_guides(start, state, guide_axis)
 	ctx.view.marker(hit)
 	ctx.view.preview_guide(start, state.point, direction)
 	ctx.ui.refresh_measurements()
@@ -296,18 +320,6 @@ func _infer_direction(screen: Vector2, anchor: Vector3, dirs: Array[Vector3], cu
 			best_ang = ang
 			best = i
 	return best
-
-
-func _dir_dest(screen: Vector2, ref: Vector3, dir: Vector3) -> Variant:
-	var ray := ctx.pick.ray(screen)
-	var d: Vector3 = ray.direction
-	var bb := dir.dot(d)
-	var den := 1.0 - bb * bb
-	if den <= 0.06: return null
-	var w0: Vector3 = ref - ray.origin
-	var t := (bb * d.dot(w0) - dir.dot(w0)) / den
-	t = snappedf(t, ctx.pick.grid_step()) if ctx.pick.grid_enabled() else roundf(t)
-	return ref + dir * t
 
 
 static func _is_along_edge(raw_offset: Vector3, edge_direction: Vector3) -> bool:

@@ -205,6 +205,13 @@ func run() -> void:
 	await harness._type("-30")
 	await harness._key(KEY_ENTER)
 	harness._ok("To a point refuses cut going through the board", m.doc.ops.size() == before_cut and push.busy(), m.doc.ops.size())
+	# Down arrow locks perpendicular to the face in To a point; Right arrow locks red axis.
+	await harness._key(KEY_DOWN)
+	harness._ok("Down arrow locks perpendicular in To a point",
+		push.state.get("lock_mode", "") == "perp", push.state)
+	await harness._key(KEY_DOWN)
+	harness._ok("Down arrow again frees To a point perpendicular lock",
+		push.state.get("lock_mode", "") == "free", push.state)
 	# Arrow key locks axis, then typed -12 makes dimple cut
 	await harness._key(KEY_RIGHT)
 	harness._ok("Right arrow locks red axis in To a point", push.state.get("lock", -1) == 0 and push.state.get("lock_mode", "") == "axis", push.state)

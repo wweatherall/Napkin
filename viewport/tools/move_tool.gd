@@ -162,7 +162,8 @@ func key(e: InputEventKey) -> bool:
 		copy = not copy                # SketchUp: tap Ctrl (Option on a Mac) to toggle copy
 		_refresh_mode()
 		return true
-	if state.get("active", false) and axis_lock_key(e, state):
+	if state.get("active", false) and ((not mirror or not state.get("cut", {}).is_empty()) \
+			and perp_lock_key(e, state, state.get("face_normal", Vector3.ZERO)) or axis_lock_key(e, state)):
 		_move_move(ctx.pick.cursor())
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
@@ -667,6 +668,7 @@ func _begin_move(p: Dictionary) -> void:
 				  "dest": p["point"], "vec": Vector3.ZERO, "lock": -1, "lock_mode": "free", "inferred": -1, "kind": "",
 				  "count": 1, "divide": false, "lo": lo, "hi": hi,
 				  "face_ax": fax, "face_c": snappedf(p["point"][fax], 0.01), "face_sign": signf(n[fax]),
+				  "face_normal": Geo.clean_normal(n) if n.length_squared() > 0.5 else Vector3.ZERO,
 				  "cut": cut_ref, "unit": unit, "drawing_ids": drawing_ids, "segments": segments,
 				  "mirror_targets": mirror_targets, "mirror_tris": ctx.model.unit_triangles({"bodies": mirror_targets}),
 				  "starts_mirror_group": starts_mirror_group}
@@ -728,6 +730,18 @@ func _move_move(screen: Vector2) -> void:
 		else:
 			dest = ctx.pick.axis_dest(screen, ref, lax, body)
 			kind = axis_lock_label(state)
+	elif mode == "perp":
+		var pd: Vector3 = state.get("perp_dir", Vector3.ZERO)
+		var pt := ctx.pick.point(screen, "" if moving_cut else body)
+		var moving: Array = state.get("unit", {}).get("bodies", [body])
+		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"] \
+				and (moving_cut or not moving.has(pt.get("body", ""))):
+			dest = ref + pd * (pt["point"] - ref).dot(pd)
+			kind = pt["kind"]
+			point_snap = true
+		else:
+			dest = dir_dest(screen, ref, pd, body)
+			kind = axis_lock_label(state)
 	else:
 		var plane_n := axis_lock_plane_normal(state)
 		var pt := ctx.pick.point(screen, "" if moving_cut else body)   # a hole can snap to its own board
@@ -773,7 +787,7 @@ func _move_move(screen: Vector2) -> void:
 	state["kind"] = kind
 	state["point_snap"] = point_snap
 	ctx.ui.set_cursor("closed")
-	axis_lock_guides(hold, state, guide_axis)
+	perp_lock_guides(hold, state, guide_axis)
 	if mirror and not moving_cut:
 		_preview_mirror_move()
 		return

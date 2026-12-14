@@ -769,3 +769,21 @@ func _check_tab_snap_cycling() -> void:
 		and mirror_remembered and mirror_cleared,
 		[mirror_start_ok, mirror_in_box, mirror_remembered, mirror_cleared])
 
+	# Down arrow locks Move perpendicular to the grabbed face.
+	await harness._fresh("move_perp", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)))
+	await harness._view(Vector3(50, 25, 0), -30, -50, 1.2)
+	b1 = harness.id("b1")
+	await harness._grab(Vector3(50, 25, 18))
+	await harness._key(KEY_DOWN)
+	var move_perp_on: bool = tool.state.get("lock_mode", "") == "perp"
+	await harness._key(KEY_DOWN)
+	var move_perp_off: bool = tool.state.get("lock_mode", "") == "free"
+	await harness._key(KEY_DOWN)
+	await harness._drag_to(Vector3(80, 60, 40), 4)
+	await harness._type("10\n")
+	await harness._wait_wave()
+	var moved_box := harness._bbox(b1)
+	harness._ok("Down arrow locks Move perpendicular to grabbed top face (Z)",
+		move_perp_on and move_perp_off and moved_box == [0.0, 0.0, 10.0, 100.0, 50.0, 28.0],
+		[move_perp_on, move_perp_off, moved_box])
+

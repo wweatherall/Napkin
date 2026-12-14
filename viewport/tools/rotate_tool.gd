@@ -44,11 +44,11 @@ func reset() -> void:
 
 func hint() -> String:
 	var axis: String = "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]
-	return "Rotate: click the centre, click the start, then click or type an angle. Tab = axis (%s), Option = copy, Shift = no 15° snap" % axis
+	return "Rotate: click the centre, click the start, then click or type an angle. Tab/arrows = axis (%s), Option = copy, Shift = no 15° snap" % axis
 
 
 func toolbar_hint() -> String:
-	return "Option = %s    Tab = axis (%s)" % ["[Copy]" if copy else "copy", "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]]
+	return "Option = %s    Tab/arrows = axis (%s)" % ["[Copy]" if copy else "copy", "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]]
 
 
 func busy() -> bool:
@@ -101,11 +101,18 @@ static func parse_angle(txt: String) -> Variant:
 
 func key(e: InputEventKey) -> bool:
 	if not e.pressed: return false
-	if e.keycode == KEY_TAB and stage == Stage.CENTRE:
-		axis_lock = axis_lock + 1 if axis_lock < 2 else -1
-		_hover(ctx.pick.cursor())
-		ctx.ui.refresh_hint()
-		return true
+	if stage == Stage.CENTRE:
+		var arrow_axis: int = {KEY_RIGHT: 0, KEY_LEFT: 1, KEY_UP: 2}.get(e.keycode, -1)
+		if arrow_axis >= 0:
+			axis_lock = -1 if axis_lock == arrow_axis else arrow_axis
+			_hover(ctx.pick.cursor())
+			ctx.ui.refresh_hint()
+			return true
+		if e.keycode == KEY_TAB:
+			axis_lock = axis_lock + 1 if axis_lock < 2 else -1
+			_hover(ctx.pick.cursor())
+			ctx.ui.refresh_hint()
+			return true
 	if e.keycode in [KEY_CTRL, KEY_ALT]:
 		if _turning_drawings():
 			ctx.ui.show_status("Drawings can be turned. Copy requires boards.")

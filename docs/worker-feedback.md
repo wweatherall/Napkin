@@ -1364,3 +1364,7 @@
 ### 2026-12-14 00:14 — H568 (gemini, 64ab609b-0160-419e-b442-7685559d104c, first submit)
 - **How was working on this job in our code base?** The brief was clear and well-scoped; noting that apply_branch already replayed the full branch range made adding the single-step option straightforward.
 - **Any improvements you can think of?** Nothing blocked me; keeping existing menu item IDs and labels for the full branch preserved all existing rail and panel tests cleanly.
+
+### 2026-12-14 00:24 — H570 (gemini, 7c33d5c7-cfc6-4ce8-b9b4-e5b82e65c843, first submit)
+- **How was working on this job in our code base?** Implemented KEY_DOWN perpendicular locking in tool.gd, inference.gd, line_tool.gd, guide_tool.gd, push_tool.gd (to_point), and move_tool.gd, plus Right/Left/Up rotation plane locking in rotate_tool.gd (and keys.gd KEY_UP guard). All 1372 viewport QUICK checks and 22 feature suites passed.
+- **Any improvements you can think of?** Putting dir_dest and perp_lock_key in tool.gd avoided adding new PickContext allowlist entries while removing guide_tool.gd's private _dir_dest duplicate. Nothing blocked.

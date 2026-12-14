@@ -225,9 +225,25 @@ static func axis_lock_key(e: InputEventKey, state: Dictionary) -> bool:
 	return true
 
 
+static func perp_lock_key(e: InputEventKey, state: Dictionary, perp_dir: Vector3) -> bool:
+	"""Toggle state['lock_mode'] == 'perp' along perp_dir on Down arrow; true = handled."""
+	if e.keycode != KEY_DOWN: return false
+	if state.get("lock_mode", "free") == "perp":
+		state["lock_mode"] = "free"
+		state.erase("perp_dir")
+		return true
+	if perp_dir.length_squared() < 0.5: return false
+	state["lock"] = -1
+	state["lock_mode"] = "perp"
+	state["perp_dir"] = perp_dir.normalized()
+	return true
+
+
 static func axis_lock_label(state: Dictionary) -> String:
-	"""Human-readable label for the current lock mode ('red axis (locked)', 'green/blue plane (locked)', or 'free')."""
+	"""Human-readable label for the current lock mode ('red axis (locked)', 'green/blue plane (locked)', 'perpendicular (locked)', or 'free')."""
 	var mode: String = state.get("lock_mode", "free")
+	if mode == "perp":
+		return "perpendicular (locked)"
 	var lax: int = state.get("lock", -1)
 	if mode == "axis" and lax >= 0 and lax < 3:
 		return AXIS_LOCK_AXES[lax] + " axis (locked)"
@@ -248,8 +264,51 @@ static func axis_lock_plane_normal(state: Dictionary) -> Vector3:
 	return Geo.axis_vector(state.get("lock", -1)) if state.get("lock_mode", "free") == "plane" else Vector3(0, 0, 1)
 
 
+static func _aligned_axis(dir: Vector3) -> int:
+	if dir.length_squared() < 0.5: return -1
+	var k := dir.abs().max_axis_index()
+	return k if absf(dir[k]) > 0.999 else -1
+
+
+func dir_dest(screen: Vector2, ref: Vector3, dir: Vector3, exclude := "") -> Variant:
+	"""Closest point on the line ref + dir * t to the cursor ray, snapped to grid when enabled."""
+	var dir_v := dir.normalized()
+	if dir_v.length_squared() < 0.5: return null
+	var ray := ctx.pick.ray(screen)
+	var d: Vector3 = ray.direction
+	var bb := dir_v.dot(d)
+	var den := 1.0 - bb * bb
+	var t := 0.0
+	if den > 0.06:
+		var w0: Vector3 = ref - ray.origin
+		t = (bb * d.dot(w0) - dir_v.dot(w0)) / den
+	else:
+		var under := ctx.pick.hit(screen)
+		if not under.get("hit", false) or (exclude != "" and under.get("body", "") == exclude): return null
+		t = (under["point"] - ref).dot(dir_v)
+	t = snappedf(t, ctx.pick.grid_step()) if ctx.pick.grid_enabled() else roundf(t)
+	return ref + dir_v * t
+
+
 func axis_lock_guides(ref: Vector3, state: Dictionary, inferred_axis: int = -1) -> void:
 	"""Draw the viewport axis/plane guide lines for the current lock state."""
 	var mode: String = state.get("lock_mode", "free")
 	var lax: int = state.get("lock", -1)
 	ctx.view.guides(ref, lax if mode == "axis" else inferred_axis, lax if mode == "plane" else -1)
+
+
+func perp_lock_guides(ref: Vector3, state: Dictionary, inferred_axis: int = -1) -> void:
+	"""Draw axis/plane guides, plus a magenta dashed line when locked perpendicular off-axis."""
+	if state.get("lock_mode", "free") == "perp":
+		var pd: Vector3 = state.get("perp_dir", Vector3.ZERO)
+		var ax := _aligned_axis(pd)
+		if ax >= 0:
+			ctx.view.guides(ref, ax, -1)
+			ctx.view.clear_dashed()
+			return
+		ctx.view.guides(ref, -1, -1)
+		if pd.length_squared() > 0.5:
+			ctx.view.dashed(PackedVector3Array([ref - pd * 5000.0, ref + pd * 5000.0]), Color(0.85, 0.25, 0.75))
+		return
+	ctx.view.clear_dashed()
+	axis_lock_guides(ref, state, inferred_axis)

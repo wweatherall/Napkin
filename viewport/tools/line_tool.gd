@@ -38,6 +38,13 @@ func tip() -> String: return tilt.tip("Curve" if curve else "")
 
 func key(event: InputEventKey) -> bool:
 	if tilt.key(event, state.is_empty()): return true
+	if not state.is_empty() and not curve and event.keycode == KEY_DOWN:
+		var cursor := ctx.pick.cursor()
+		if perp_lock_key(event, state, _perp_direction(cursor)):
+			_drag(cursor)
+			ctx.ui.refresh_tip(cursor)
+			return true
+		return false
 	if event.keycode != KEY_L or event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return false
 	if not ctx.ui.typed_text().is_empty(): return false
 	set_variant("line" if curve else "curve")
@@ -50,6 +57,7 @@ func reset() -> void:
 	if ctx != null:
 		ctx.view.clear_preview()
 		ctx.view.clear_dashed()
+		ctx.view.clear_guides()
 
 func busy() -> bool: return not state.is_empty() or tilt.is_tilting()
 func in_gesture() -> bool: return not state.is_empty() or tilt.is_active()
@@ -97,6 +105,7 @@ func click(screen: Vector2) -> void:
 			"start_snap": p.get("snap", "") in POINT_SNAPS, "end_snap": false, "tilted": tilted, "xdir": xdir}
 		return
 	state = {"a": p.point, "b": p.point, "n": p.normal, "on": on, "chain": [p.point], "plane_point": p.point,
+		"edge_direction": p.get("edge_direction", Vector3.ZERO),
 		"start_snap": p.get("snap", "") in ["endpoint", "midpoint", "on edge"], "tilted": tilted, "xdir": xdir}
 	press_started(screen)
 
@@ -105,7 +114,48 @@ func release(screen: Vector2) -> void:
 		_drag(screen)
 		_finish(true)
 
+func _perp_direction(screen: Vector2) -> Vector3:
+	var n: Vector3 = state.n
+	var chain: Array = state.get("chain", [])
+	if chain.size() >= 2:
+		var prev: Vector3 = (chain[chain.size() - 1] - chain[chain.size() - 2]).slide(n)
+		if prev.length_squared() > 1e-6:
+			return n.cross(prev.normalized()).normalized()
+	var edge_dir: Vector3 = state.get("edge_direction", Vector3.ZERO).slide(n)
+	if edge_dir.length_squared() > 1e-6:
+		return n.cross(edge_dir.normalized()).normalized()
+	var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
+	edge_dir = p.get("edge_direction", Vector3.ZERO).slide(n)
+	if edge_dir.length_squared() > 1e-6:
+		return n.cross(edge_dir.normalized()).normalized()
+	return Vector3.ZERO
+
+
 func _drag(screen: Vector2) -> void:
+	if state.get("lock_mode", "free") == "perp":
+		var pd: Vector3 = state.get("perp_dir", Vector3.ZERO)
+		var pt := ctx.pick.point(screen, "", {"n": state.n, "p": state.plane_point}, true)
+		var dest = null
+		var snap := ""
+		var snapped := false
+		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"]:
+			dest = state.a + pd * (pt["point"] - state.a).dot(pd)
+			snap = pt["kind"]
+			snapped = true
+		else:
+			dest = dir_dest(screen, state.a, pd, "")
+			snap = axis_lock_label(state)
+		if dest == null: return
+		dest -= state.n * (dest - state.plane_point).dot(state.n)
+		state.b = dest
+		state.snapped = snapped
+		perp_lock_guides(state.a, state)
+		ctx.view.marker({"hit": true, "point": dest, "snap": snap})
+		ctx.view.preview(PackedVector3Array(), "profile", PackedVector3Array([state.a, state.b]), Palette.DRAWING_LINE)
+		ctx.ui.refresh_measurements()
+		return
+	ctx.view.clear_dashed()
+	ctx.view.clear_guides()
 	var ray: Dictionary = ctx.pick.ray(screen)
 	var den: float = ray.direction.dot(state.n)
 	if absf(den) < 1e-8: return
@@ -150,7 +200,11 @@ func _commit(single: bool) -> void:
 		chain.append(b)
 		state.a = b
 		state.start_snap = state.get("snapped", false)
+		state["lock_mode"] = "free"
+		state.erase("perp_dir")
 		ctx.view.clear_preview()
+		ctx.view.clear_dashed()
+		ctx.view.clear_guides()
 	ctx.document.sync()
 
 

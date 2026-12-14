@@ -55,7 +55,7 @@ func press(e: InputEventKey) -> void:
 			else: m.set_tool(m.tool)
 			return
 		KEY_UP:
-			if m.sel.context != "" and box.vcb == "" and not m.tools[m.tool].in_gesture():
+			if m.tool != "rotate" and m.sel.context != "" and box.vcb == "" and not m.tools[m.tool].in_gesture():
 				m.sel.leave_context()
 				return
 		KEY_ENTER, KEY_KP_ENTER: box.apply(); return
