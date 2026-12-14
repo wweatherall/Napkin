@@ -1360,3 +1360,7 @@
 ### 2026-12-14 00:07 — H567 (gemini, 24c23df1-d6cb-40cd-896e-27091b4b3500, first submit)
 - **How was working on this job in our code base?** The bundle references (221417, 223441) and markup.png made the root cause immediately obvious, and the integrator's scope reply on worker/object_properties.py kept the design clean.
 - **Any improvements you can think of?** Briefs that touch property_panel.gd for new group/compound fields should include worker/object_properties.py in Touches by default, since property_panel.gd is a pure view over inspect()'s snapshot.
+
+### 2026-12-14 00:14 — H568 (gemini, 64ab609b-0160-419e-b442-7685559d104c, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped; noting that apply_branch already replayed the full branch range made adding the single-step option straightforward.
+- **Any improvements you can think of?** Nothing blocked me; keeping existing menu item IDs and labels for the full branch preserved all existing rail and panel tests cleanly.

@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H568 | medium · 2 | **Done**: for review (gemini) | Apply all previous steps in branch in Model history | [H568](docs/handoff/H568-apply-branch-previous-steps.md) |  |
 | H569 | medium · 1 | Queued | Redesign Model history panel layout (ask William for sketch first) | [H569](docs/handoff/H569-model-history-look.md) |  |
 | H570 | medium · 2 | **Done**: for review (gemini) | Perpendicular key (Down arrow) and Rotate arrow-key plane locking | [H570](docs/handoff/H570-perpendicular-and-rotate-arrows.md) |  |
 | H571 | medium · 1 | **Done**: for review (gemini) | Allow feedback shortcut when a menu is open | [H571](docs/handoff/H571-feedback-over-open-menu.md) |  |

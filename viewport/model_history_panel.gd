@@ -127,9 +127,9 @@ func configure(document: Document, restore: Callable, format_length: Callable, i
 	now_pin.hide()
 
 	get_parent().add_child(apply_menu)
-	apply_menu.id_pressed.connect(func(_choice):
+	apply_menu.id_pressed.connect(func(choice):
 		if _apply_epoch == _document.model_history_tree.epoch:
-			_document.apply_branch(_apply_id, _label, _apply_body))
+			_document.apply_branch(_apply_id, _label, _apply_body, choice == 1))
 	_chooser = PanelContainer.new()
 	_chooser.name = "ModelHistoryRedoChoices"
 	_chooser.z_index = 3
@@ -662,6 +662,8 @@ func open_apply_menu(id: String, body := "", at := Vector2.INF) -> void:
 	apply_menu.add_separator(_label(id))
 	apply_menu.add_item(title if reason.is_empty() else "Apply to current model · " + reason, 0)
 	apply_menu.set_item_disabled(1, not reason.is_empty())
+	if reason.is_empty() and steps.size() > 1 and steps.has(id):
+		apply_menu.add_item("Apply just this step to current model", 1)
 	apply_menu.reset_size()
 	apply_menu.popup(Rect2i(Vector2i(at if at.is_finite() else get_global_mouse_position()), Vector2i.ZERO))
 
