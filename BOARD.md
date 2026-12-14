@@ -89,6 +89,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H558 | medium · 1 | **Ready** | Record who did each job at merge, integrators and their models included (T365) | [H558](docs/handoff/H558-merge-attribution.md) |  |
+| H559 | medium · 1 | Queued | Bug and fix jobs trace their bug's origin, automatically (T366) | [H559](docs/handoff/H559-bug-origins.md) | H558 |
+| H560 | small · 1 | **Ready** | The hopper routes a tenth of jobs at random within their tier, and says so (T367) | [H560](docs/handoff/H560-random-routing.md) |  |
+| H561 | large · 0 | Queued | Probe: cost per lasting job per model, and coder × integrator pairs (T368) | [H561](docs/handoff/H561-cost-per-lasting-job.md) | H558 |
 
 <!-- end of job table -->
 
