@@ -78,7 +78,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
   10 archived (`docs/handoff-archive.md` has them whole). Read the entry you're picking up, preserve its wording, and
   append your dated, signed response at the end.
 - New entry template: save as `docs/handoff/H-new-N-short-slug.md` (numbered at merge by `tools/NUMBER_A_NEW_ID.py`)
-  with `### H-new-N — Short subject`, `Author: ... | Date: YYYY-MM-DD | Status: open | For: ...`, `References:`,
+  with `### H-new-N — Short subject`, `Author: ... | Date: YYYY-MM-DD | Status: open | For: ...`, `Kind: ...`
+  (`bug`, `fix`, `feature`, `refactor`, `tooling`, `research`, ...; `bug` and `fix` automatically ask the coder
+  for an `Origin:` response line), `References:`,
   `Touches:`, `Request:` (say what each rule is for, P44; `FreeCAD first:` if FreeCAD has it, G14; `What can fail:`
   with named checks when touching saving/reloading/worker link, P42), `Response — Author, YYYY-MM-DD:`, `Resolution:`.
   Cite an open follow-up as `[[follow-ups#^ANCHOR]]` in References to close it when committing the brief.
@@ -89,8 +91,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H559 | medium · 1 | In progress (gemini since 19:27) | Bug and fix jobs trace their bug's origin, automatically (T366) | [H559](docs/handoff/H559-bug-origins.md) |  |
-| H561 | large · 0 | **Ready** | Probe: cost per lasting job per model, and coder × integrator pairs (T368) | [H561](docs/handoff/H561-cost-per-lasting-job.md) |  |
+| H561 | large · 0 | **Done**: for review (gemini) | Probe: cost per lasting job per model, and coder × integrator pairs (T368) | [H561](docs/handoff/H561-cost-per-lasting-job.md) |  |
 
 <!-- end of job table -->
 

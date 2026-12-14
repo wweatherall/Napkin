@@ -2196,5 +2196,124 @@ with patch.object(job, "_settings", lambda: {"routes": _routes_557, "random_rout
 
 shutil.rmtree(_r560, ignore_errors=True)
 
+# H559: Origin prompt for bug/fix jobs, Origin parsing, review display, merge_row + card
+_bug_out, _fix_out, _feat_out = [], [], []
+job.print_origin_request("Kind: bug\nRequest: fix it\n", _bug_out.append)
+job.print_origin_request("Kind: fix\nRequest: fix it\n", _fix_out.append)
+job.print_origin_request("Kind: feature\nRequest: add it\n", _feat_out.append)
+check("H559: origin request appears for Kind: bug and Kind: fix, not Kind: feature",
+      any("Origin: H0NN <cause>" in l for l in _bug_out)
+      and any("Origin: H0NN <cause>" in l for l in _fix_out)
+      and _feat_out == [],
+      (_bug_out, _fix_out, _feat_out))
+
+# Take a Kind: bug job via job.take() and verify the brief file is unedited while output includes the request
+_r559_take = repo()
+_brief559_text = (
+    "### H931 — Fix snap bug\n\n"
+    "Author: x | Date: 2026-12-13 | Status: open | For: medium\n\n"
+    "Kind: bug\n\nTouches: tools/a.py\n\nRequest: fix it.\n"
+)
+write(_r559_take, "docs/handoff/H931-snap-bug.md", _brief559_text)
+write(_r559_take, "BOARD.md", "Order: H931\n")
+sh(_r559_take, "git", "add", "-A"); sh(_r559_take, "git", "commit", "-qm", "h559 take")
+_take_out = []
+with patch.object(job, "record_usage"):
+    _tid559 = job.take(_r559_take, "gemini", "s559-take", now=1000, out=_take_out.append)
+check("H559: job.take prints origin request for Kind: bug without editing the brief file",
+      _tid559 == "H931"
+      and any("Origin: H0NN <cause>" in l for l in _take_out)
+      and open(os.path.join(_r559_take, "docs/handoff/H931-snap-bug.md"), encoding="utf-8").read() == _brief559_text,
+      _take_out)
+shutil.rmtree(_r559_take, ignore_errors=True)
+
+# Origin parsing: one, several, unknown, and Resolution winning over Response
+_one_resp = "Response — gemini, 2026-12-13:\nOrigin: H310 coder — missed null check\n"
+_many_resp = (
+    "Response — gemini, 2026-12-13:\n"
+    "Origin: H310 coder — missed null check\n"
+    "Origin: H205 brief — spec omitted imperial\n"
+    "Origin: older — pre-H200 setup\n"
+)
+_unk_resp = "Response — gemini, 2026-12-13:\nOrigin: unknown — checked git log, only merge commits\n"
+_res_override = (
+    "Response — gemini, 2026-12-13:\n"
+    "Origin: H310 coder — missed null check\n\n"
+    "Resolution: merged into main by the integrator, 2026-12-13.\n"
+    "Origin: H310 brief — brief actually omitted it\n"
+)
+check("H559: Origin lines parse (one, several, unknown, Resolution override)",
+      integrate.origins(_one_resp) == [{"job": "H310", "cause": "coder"}]
+      and integrate.origins(_many_resp) == [
+          {"job": "H310", "cause": "coder"},
+          {"job": "H205", "cause": "brief"},
+          {"job": None, "cause": "older"},
+      ]
+      and integrate.origins(_unk_resp) == [{"job": None, "cause": "unknown"}]
+      and integrate.origins(_res_override) == [{"job": "H310", "cause": "brief"}],
+      (integrate.origins(_one_resp), integrate.origins(_many_resp),
+       integrate.origins(_unk_resp), integrate.origins(_res_override)))
+
+# Review lists Origin lines, flags missing Origin on Kind: bug, and merge records origins in merge_row + card
+_r559 = repo()
+write(_r559, "docs/handoff/H932-fix-a.md",
+      "### H932 — Fix A\n\nAuthor: x | Date: 2026-12-13 | Status: open | For: medium\n\nKind: fix\n\nTouches: a.py\n")
+write(_r559, "docs/handoff/H933-bug-missing.md",
+      "### H933 — Bug B\n\nAuthor: x | Date: 2026-12-13 | Status: open | For: medium\n\nKind: bug\n\nTouches: b.py\n")
+write(_r559, "BOARD.md", "Order: H932, H933\n")
+write(_r559, "a.py", "x = 1\n")
+write(_r559, "b.py", "y = 1\n")
+sh(_r559, "git", "add", "-A"); sh(_r559, "git", "commit", "-qm", "h559 base")
+
+sh(_r559, "git", "checkout", "-qb", "gemini/h932-fix-a")
+write(_r559, "a.py", "x = 2\n")
+write(_r559, "docs/handoff/H932-fix-a.md",
+      "### H932 — Fix A\n\nAuthor: x | Date: 2026-12-13 | Status: answered | For: medium\n\nKind: fix\n\nTouches: a.py\n\n"
+      "Response — gemini, 2026-12-13:\n"
+      "Fixed x.\n"
+      "Origin: H310 coder — wrong initial value\n"
+      "Result: abc1234; quick; fixed x\n")
+sh(_r559, "git", "add", "-A"); sh(_r559, "git", "commit", "-qm", "H932: fix a")
+sh(_r559, "git", "checkout", "-q", "main")
+
+sh(_r559, "git", "checkout", "-qb", "gemini/h933-bug-missing")
+write(_r559, "b.py", "y = 2\n")
+write(_r559, "docs/handoff/H933-bug-missing.md",
+      "### H933 — Bug B\n\nAuthor: x | Date: 2026-12-13 | Status: answered | For: medium\n\nKind: bug\n\nTouches: b.py\n\n"
+      "Response — gemini, 2026-12-13:\n"
+      "Fixed y.\n"
+      "Result: def5678; quick; fixed y\n")
+sh(_r559, "git", "add", "-A"); sh(_r559, "git", "commit", "-qm", "H933: fix b without origin")
+sh(_r559, "git", "checkout", "-q", "main")
+
+_rev_932, _rev_933 = [], []
+integrate.review(_r559, "H932", out=_rev_932.append)
+integrate.review(_r559, "H933", out=_rev_933.append)
+check("H559: review shows Origin line and flags missing Origin on Kind: bug",
+      any("origin: H310 coder — wrong initial value" in l for l in _rev_932)
+      and any("origin: missing" in l for l in _rev_933),
+      (_rev_932, _rev_933))
+
+# Merge H932 and verify merge_row records origins and card counts per origin job's model
+sh(_r559, "git", "merge", "--no-ff", "-qm", "Merge gemini/h932-fix-a: H932: fix a", "gemini/h932-fix-a")
+_m932 = sh(_r559, "git", "rev-parse", "HEAD").stdout.strip()
+_row932 = integrate.job_metrics.merge_row(integrate.job_metrics.Path(_r559), "H932", _m932, 0, [], {"jobs": {}}, set(), historical=True)
+check("H559: merge_row records origins list",
+      _row932["origins"] == [{"job": "H310", "cause": "coder"}],
+      _row932.get("origins"))
+
+_card_out = []
+_sample_rows = [
+    {"job": "H310", "model": "gemini-4-hydrogen-medium", "agent": "gemini", "merged": "2026-12-10T10:00:00-06:00",
+     "returns": 0, "departures": 0, "changed_files": []},
+    _row932,
+]
+integrate.job_metrics.card(integrate.job_metrics.Path(_r559), _sample_rows, out=_card_out.append)
+check("H559: job_metrics.card counts faults by cause per model of the origin job",
+      any("gemini-4-hydrogen-medium: 1 (coder: 1)" in l for l in _card_out),
+      _card_out)
+
+shutil.rmtree(_r559, ignore_errors=True)
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

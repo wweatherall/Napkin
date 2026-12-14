@@ -504,9 +504,10 @@ def branch_tip(root, branch):
 
 
 RESPONSE_FIELD = re.compile(
-    r"^[ \t]*[-*]?[ \t]*(Follow-up|For the integrator|Changed from the brief|Behaviour choices|From FreeCAD|Result):[ \t]*(.*)"
+    r"^[ \t]*[-*]?[ \t]*(Follow-up|For the integrator|Changed from the brief|Behaviour choices|From FreeCAD|Origin|Result):[ \t]*(.*)"
 )
 RESPONSE_HEADING = re.compile(r"(?m)^(?:#{1,6}[ \t]+Response\b|\*\*Response\b|Response (?:—|from\b))")
+RESOLUTION_HEADING = re.compile(r"(?m)^(?:(?:#{1,6}[ \t]+)?Resolution\b[ \t]*:?)")
 FOLLOW_UPS = follow_up_file.FILE
 FOLLOW_UPS_HEADER = follow_up_file.HEADER
 FOLLOW_UP_ROW = follow_up_file.ROW
@@ -577,6 +578,33 @@ def changed_from_brief(text):
 def behaviour_choices(text):
     """A response's "Behaviour choices: <what>" lines (P103), scoped to the response and outside code blocks."""
     return response_values(_response_body(text), "Behaviour choices")
+
+
+def origin_lines(text):
+    """Origin: lines from Resolution (which wins if present) or Response, outside fenced code blocks."""
+    cleaned = _strip_fenced_blocks(text)
+    m = RESOLUTION_HEADING.search(cleaned)
+    if m:
+        res_origins = response_values(cleaned[m.end():], "Origin")
+        if res_origins:
+            return res_origins
+    return response_values(_response_body(text), "Origin")
+
+
+def parse_origin(value):
+    """Parse an Origin response line's value into {'job': 'H0NN' or None, 'cause': str}."""
+    head = re.split(r"\s+(?:—|--|-)\s+|\s*—\s*", (value or "").strip(), maxsplit=1)[0]
+    m_job = re.search(r"\b(H\d+[a-z]*)\b", head, re.I)
+    m_cause = re.search(r"\b(coder|brief|design|older|unknown)\b", head, re.I)
+    return {
+        "job": m_job.group(1).upper() if m_job else None,
+        "cause": m_cause.group(1).lower() if m_cause else "unknown",
+    }
+
+
+def origins(text):
+    """Parsed {job, cause} dicts from Origin: lines (Resolution wins over Response)."""
+    return [parse_origin(v) for v in origin_lines(text)]
 
 
 def review_base(root, branch):
@@ -652,15 +680,20 @@ def review(root, jid, out=print):
         out("-- response --")
         out(text[m.start():].rstrip() if m else "(no Response section)")
         out("-- to read --")
+    orig_vals = origin_lines(text) if rel else []
     marks = [("changed", changed_from_brief(text)), ("behaviour", behaviour_choices(text)),
-             ("follow-up", follow_ups(text) if rel else []), ("for the integrator", for_integrator(text) if rel else [])]
+             ("follow-up", follow_ups(text) if rel else []), ("for the integrator", for_integrator(text) if rel else []),
+             ("origin", orig_vals)]
     for label, values in marks:
         for v in values:
             out(f"{label}: {v}")
+    missing_origin = bool(rel and job.is_bug_or_fix(text) and not orig_vals)
+    if missing_origin:
+        out("origin: missing (no Origin line for Kind: bug/fix)")
     extra = outside_touches(root, branch, base, changed=files)
     if extra:
         out("OUTSIDE ITS TOUCHES LIST: " + ", ".join(extra))
-    if not any(v for _, v in marks) and not extra:
+    if not any(v for _, v in marks) and not extra and not missing_origin:
         out("nothing flagged: no brief changes, behaviour choices, follow-ups or files outside Touches")
     return True
 

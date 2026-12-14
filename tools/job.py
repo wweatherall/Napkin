@@ -791,6 +791,24 @@ def jobs_taken(st, session):
     return list(st.get("sessions", {}).get(session, [])) if counted(session) else []
 
 
+def is_bug_or_fix(brief_text):
+    """True when a brief's Kind: line is bug or fix."""
+    return bool(re.search(r"(?im)^Kind:[ \t]*(?:bug|fix)\b", brief_text or ""))
+
+
+def print_origin_request(brief_text, out):
+    """H559: ask bug/fix jobs to trace the bug's origin and add an Origin: response line (without editing the brief)."""
+    if not is_bug_or_fix(brief_text):
+        return
+    out("note: this is a bug/fix job — trace the bug to where it came from with `git log`/`git blame` and "
+        "`docs/handoff-archive.md` (keep the trace short: a few minutes, not a probe), and answer with one "
+        "response line:")
+    out("  Origin: H0NN <cause> — <one line of evidence>")
+    out("  cause: `coder` (that job got it wrong against its brief), `brief` (its brief was wrong or left it out), "
+        "`design` (William later asked for something different; not a fault), `older` (before H200 or no job)")
+    out("  several origins: several `Origin:` lines; not found: `Origin: unknown — <what you tried>`")
+
+
 def take(cwd, agent, session, now=None, out=print):
     return _take(cwd, agent, session, now, out)[0]
 
@@ -980,6 +998,7 @@ def _take(cwd, agent, session, now=None, out=print):
         out(f"note: {h}, named in this brief, isn't merged yet ({state}): what it adds isn't on main"
             + (f"; your branch starts from {base_ref}" if base_ref != "main" else ""))
     print_reach_throughs(wt, job.get("touches") or {}, out)
+    print_origin_request(brief_text, out)
     if _is_digest(job["name"]):
         print_digest_mismatches(brief_text, out)
     print_answers(answers, out)
