@@ -638,11 +638,12 @@ func _live_boards() -> Dictionary:
 	return live
 
 
-func apply_branch(id: String, label: Callable, body := "") -> void:
+func apply_branch(id: String, label: Callable, body := "", just_step := false) -> void:
 	if history_blocked():
 		history_notice.emit("FreeCAD’s saved version is loading")
 		return
 	var steps := branch_steps(id, body)
+	if just_step: steps = [id] if steps.has(id) else []
 	if steps.is_empty(): return
 	var live := _live_boards()
 	var report := {"names": {}, "skipped": [], "applied": 0}

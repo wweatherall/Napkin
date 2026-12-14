@@ -61,8 +61,23 @@ func run() -> void:
 		click.pressed = true
 		click.position = _row_point(panel.rows[panel._indices[c.id]]) - panel._canvas.global_position
 		panel._canvas_input(click)
-		harness._ok("the expanded branch row offers its two steps", panel.apply_menu.visible and panel.apply_menu.get_item_text(1) == "Apply 2 steps to current model")
+		harness._ok("the expanded branch row offers both the branch and just this step",
+			panel.apply_menu.visible and panel.apply_menu.item_count == 3
+			and panel.apply_menu.get_item_text(1) == "Apply 2 steps to current model"
+			and panel.apply_menu.get_item_text(2) == "Apply just this step to current model")
 		panel.apply_menu.hide()
+		panel.apply_menu.id_pressed.emit(1)
+		await harness._wait_confirm()
+		var doc := panel._document
+		var applied := doc.model_history_tree.applied_sources()
+		harness._ok("applying just this step replays only the selected step",
+			applied.has(c.id) and not applied.has(b.id) and is_equal_approx(harness._bbox("b1")[0], d_bounds[0] + 11.0))
+		panel.open_apply_menu(c.id)
+		harness._ok("after applying just this step, the menu offers the remaining step",
+			panel.apply_menu.item_count == 2 and panel.apply_menu.get_item_text(1) == "Apply 1 step to current model")
+		panel.apply_menu.hide()
+		await harness._key_cmd(KEY_Z)
+		await harness._wait_confirm()
 		panel.open_apply_menu(d.id)
 		harness._ok("current-path menu explains why Apply is disabled", panel.apply_menu.is_item_disabled(1) and panel.apply_menu.get_item_text(1).contains("current path"))
 		panel.apply_menu.hide()
