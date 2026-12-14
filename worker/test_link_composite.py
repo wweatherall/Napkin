@@ -411,13 +411,14 @@ try:
                        "outdir": md_out, "drawing": True}, "sync")
         views_ro = os.path.exists(views_file)
         failed_ro = w.wait("save_failed", timeout=2, model=md)
+        has_td_ro = "TechDraw" in zipfile.ZipFile(md).read("Document.xml").decode()
     fl_draw_ok = w.ask({"cmd": "flush", "model": md}, "flush")
     has_td = "TechDraw" in zipfile.ZipFile(md).read("Document.xml").decode()
     baks = [n for n in os.listdir(md_dir) if ".FCBak" in n]
     check("a drawing sync writes views.json even when the model can't be saved, and the save is retried after",
           dr_ro and dr_ro["ok"] and views_ro and failed_ro is not None and fl_draw_ok and fl_draw_ok["ok"]
-          and not has_td and not baks,
-          (dr_ro, views_ro, failed_ro, fl_draw_ok, has_td, baks))
+          and not has_td_ro and has_td and not baks,
+          (dr_ro, views_ro, failed_ro, fl_draw_ok, has_td_ro, has_td, baks))
     os.remove(views_file)
     sync(w, md, board_ops(350))
     w.ask({"cmd": "flush", "model": md}, "flush")

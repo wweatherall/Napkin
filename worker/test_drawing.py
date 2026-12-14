@@ -9,6 +9,7 @@ import os
 import sys
 import tempfile
 import time
+import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -39,15 +40,22 @@ try:
     bad = {"id": "pp9", "type": "new_board", "target": {"rect": "r9"}, "distance": 18, "body": "b9"}
     ops = first + board_ops(400, "r2", "b2", origin=(0, 200, 0)) + [bad]
     views = os.path.join(out, "views.json")
+    part_views_file = os.path.join(out, "part_views.json")
     reply = w.ask({"cmd": "sync", "model": model, "outdir": out, "drawing": True,
                    "oplog": {"format": "oplog/0.1", "units": "mm", "ops": ops}}, "sync")
     views_at_reply = json.load(open(views)) if os.path.exists(views) else {}
+    part_views_at_reply = json.load(open(part_views_file)) if os.path.exists(part_views_file) else {}
     journal = read_journal(model)
+    doc_xml = zipfile.ZipFile(model).read("Document.xml").decode()
     statuses = [o["status"] for o in (reply or {}).get("result", {}).get("ops", [])]
-    check("File > Drawing: a sync with drawing:true writes views.json before its reply",
+    check("File > Drawing: a sync with drawing:true writes views.json and part_views.json before its reply",
           reply and reply["ok"] and set(views_at_reply) == {"Front", "Top", "Right", "Iso"}
-          and all("<path" in v or "<g" in v for v in views_at_reply.values()),
-          (reply, sorted(views_at_reply)))
+          and all("<path" in v or "<g" in v for v in views_at_reply.values())
+          and set(part_views_at_reply) == {"b1", "b2"}
+          and all("<path" in v or "<g" in v for v in part_views_at_reply.values()),
+          (reply, sorted(views_at_reply), sorted(part_views_at_reply)))
+    check("File > Drawing: a sync with drawing:true embeds a native TechDraw page in the .FCStd model",
+          "TechDraw::DrawPage" in doc_xml, len(doc_xml))
     check("File > Drawing: the sync saves the model before its reply, so the file's journal has the sync's ops",
           journal is not None and [o["id"] for o in journal["ops"]] == [o["id"] for o in ops]
           and journal["rev"] == reply["result"]["rev"] and statuses == ["ok", "ok", "ok", "ok", "failed"],
@@ -68,6 +76,21 @@ try:
           f"4/5 ops ok, revision {journal and journal['rev']}" in svg and "FAILED pp9:" in svg
           and ">drawing_chain</text>" in svg and "SOURCE: drawing_chain.FCStd" in svg,
           svg[-900:])
+    check("File > Drawing: the drawing includes per-part views and callouts matching the cut list",
+          "PARTS (NTS)" in svg and ">#1</text>" in svg and ">#2</text>" in svg
+          and "b1 (x1)" in svg and "b2 (x1)" in svg,
+          svg[-1200:])
+
+    dest = os.path.join(tmp, "user_dest")
+    r_dest = run_with_timeout([PYTHON, os.path.join(HERE, "drawing.py"), out, model, dest],
+                              capture_output=True, text=True, timeout=60)
+    dest_pdf = os.path.join(dest, "drawing_chain_drawing.pdf")
+    dest_csv = os.path.join(dest, "drawing_chain_cutlist.csv")
+    check("File > Drawing: drawing.py with DESTDIR writes <model>_drawing.pdf and <model>_cutlist.csv there",
+          r_dest.returncode == 0 and os.path.exists(dest_pdf) and open(dest_pdf, "rb").read(5) == b"%PDF-"
+          and os.path.exists(dest_csv)
+          and sorted(x["part"] for x in csv.DictReader(open(dest_csv))) == ["b1", "b2"],
+          (r_dest.returncode, r_dest.stdout[-300:], r_dest.stderr[-400:]))
 
     missing = os.path.join(tmp, "never_saved.FCStd")
     r = run_with_timeout([PYTHON, os.path.join(HERE, "drawing.py"), out, missing], capture_output=True, text=True, timeout=60)
