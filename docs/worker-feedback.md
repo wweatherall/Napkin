@@ -1357,3 +1357,7 @@
 ### 2026-12-13 23:50 — H566 (gemini, a669a3ef-9913-4288-8937-510814fcdaaf, first submit)
 - **How was working on this job in our code base?** Reproducing 221022 required calling session.export() after session.sync() since the crash happens in plane_fit.snapshot() rather than solid_tools.py itself.
 - **Any improvements you can think of?** Briefs for worker crashes in sync could mention that worker sync includes session.export() so the coder checks snapshot/export paths right away.
+
+### 2026-12-14 00:40 — H573 (claude, 57598437-6bd0-4949-9392-aa802610864f, first submit)
+- **How was working on this job in our code base?** Brief pointed at bundles I could only read (screenshot is a rotated copy with a loft), so the fix is from reading the geometry, not seeing it; a note saying which face was pulled would have helped.
+- **Any improvements you can think of?** A tool that renders the draft tris of a pull into an image headlessly would let a preview bug be checked by eye.
