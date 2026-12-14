@@ -893,8 +893,9 @@ func _format_vector(values: Array) -> String:
 	return ", ".join(lengths)
 
 
-func _show_location(location: Dictionary) -> void:
-	_location_row(location.label, _format_vector(location.value), location.has("slot"))
+func _show_location(location: Dictionary, with_position := true) -> void:
+	if with_position:
+		_location_row(location.label, _format_vector(location.value), location.has("slot"))
 	if location.has("gap"):
 		_location_row("Gap", _format_vector(location.gap))
 		_location_row("Count", str(int(location.count)))
@@ -911,7 +912,8 @@ func _build_summary() -> void:
 	var location: Dictionary = data.get("summary", {}).get("location", {})
 	var inline_position := _inline_position()
 	var has_values: bool = not data.get("summary", {}).get("values", []).is_empty()
-	if not inline_position and not location.is_empty() and not has_values: _show_location(location)
+	var has_position_value: bool = data.get("summary", {}).get("values", []).any(func(s): return s.get("key", "") == "position")
+	if not inline_position and not location.is_empty(): _show_location(location, not has_position_value)
 	if board.is_empty() or not board.get("rectangular", true):
 		var show_extents: bool = data.objects.is_empty() or _steps().is_empty() or not data.summary.get("values", []).any(
 			func(section): return section.get("main", false) and not section.fields.is_empty())

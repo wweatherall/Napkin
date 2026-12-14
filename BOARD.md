@@ -91,15 +91,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H567 | medium · 0 | Waiting on the integrator (scope) (gemini): Need worker/object_properties.py (and worker/test_properties.py) in scope: for Mirrored groups with mixed definitions (221417) and regular Assemblies (223441), inspect() returns no summary.values and no group.members, so property_panel.gd cannot know all member targets to emit a group move op. Adding values.move_position(..., group['members'], ...) in _inspect_group for assembly selections exposes editable Position X/Y/Z via the existing values pipeline. | Editable parameters for Mirrored and Assembly selections in Properties | [H567](docs/handoff/H567-editable-assembly-properties.md) |  |
-| H568 | medium · 2 | **Ready** | Apply all previous steps in branch in Model history | [H568](docs/handoff/H568-apply-branch-previous-steps.md) |  |
 | H569 | medium · 1 | Queued | Redesign Model history panel layout (ask William for sketch first) | [H569](docs/handoff/H569-model-history-look.md) |  |
-| H570 | medium · 2 | **Ready** | Perpendicular key (Down arrow) and Rotate arrow-key plane locking | [H570](docs/handoff/H570-perpendicular-and-rotate-arrows.md) |  |
-| H571 | medium · 1 | **Ready** | Allow feedback shortcut when a menu is open | [H571](docs/handoff/H571-feedback-over-open-menu.md) |  |
-| H572 | medium · 2 | **Ready** | Push/Pull into separate object icon and individual selection | [H572](docs/handoff/H572-push-separate-icon-and-select.md) |  |
-| H573 | medium · 2 | **Ready** | Fix pull preview on boards with roundovers | [H573](docs/handoff/H573-pull-preview-roundovers.md) |  |
-| H574 | medium · 3 | **Ready** | Drawing export path, FreeCAD visibility, and per-part views | [H574](docs/handoff/H574-drawing-path-freecad-parts.md) |  |
-| H575 | small · 0 | **Ready** | Taking a job into a worktree with leftover changes says so (T372) | [H575](docs/handoff/H575-resume-leftovers.md) |  |
+| H575 | small · 0 | **Done**: for review (gemini) (random) | Taking a job into a worktree with leftover changes says so (T372) | [H575](docs/handoff/H575-resume-leftovers.md) |  |
 
 <!-- end of job table -->
 

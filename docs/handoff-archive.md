@@ -35651,3 +35651,190 @@ Resolution:
 Origin: H127 older — H127 (2026-11-24) added the generic `cur = cur.Base` walk in `_underlying_extrusion`; on a `Part::Mirroring` `Base` is a Vector, not an object (traced by the integrator; the coder left no Origin line).
 
 Resolution: merged into main by the integrator, 2026-12-13.
+
+### H567 — Editable parameters for Mirrored and Assembly selections in Properties
+
+Author: gemini | Date: 2026-12-13 | Status: resolved | For: either
+Kind: feature
+References: William bundles 2026-12-13 221417, 223441.
+Touches: viewport/property_panel.gd, viewport/tests/quick/properties.gd
+
+Request:
+In bundles `2026-12-13 221417` and `2026-12-13 223441`, selecting a Mirrored group / Assembly of 6 shows `Position` and `Overall size` (`X`, `Y`, `Z`) as static read-only labels ("the parameters aren't editable; is there a more general way of exposing these?" / "dead properties menu here").
+1. Make Position (and where applicable group/member dimensions or mirror/pattern parameters) editable in `viewport/property_panel.gd` for group/mirrored/assembly selections, dispatching the corresponding move/edit ops.
+2. Add tests in `viewport/tests/quick/properties.gd`.
+
+Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
+
+Response:
+- Generalized `_inspect_group` in `worker/object_properties.py` for `kind == 'assembly'` so all assembly and mixed-definition mirrored group selections emit `values.move_position(...)` with `group['members']` as `targets` and `affected` (preserving `values.board(members[0])` when all members of a mirror group share one definition), and added an optional `title` parameter to `PanelValues.move_position` (forwarding `location.get('label', 'Position')`).
+- Updated `_show_location` / `_build_summary` in `viewport/property_panel.gd` to suppress the duplicate static `Position`/`Offset` label row when `summary.values` already provides a `position` section, while still keeping `Gap`/`Count`/`Slot`/`Nudge` rows if present.
+- Added worker tests in `worker/test_properties.py` (`H567`) and viewport tests in `viewport/tests/quick/properties.gd` (`_assembly_position_properties`) covering regular assemblies, mixed-definition mirrored groups, editing Position X/Z, and undo.
+
+Origin: worker
+Changed from the brief:
+- Added `worker/object_properties.py` and `worker/test_properties.py` (approved by integrator via `job.py wait --scope`) because `property_panel.gd` does not receive `group['members']` when `summary.values` is empty; returning `values.move_position(...)` from `_inspect_group` exposes editable Position X/Y/Z with all member targets through the existing `values` pipeline.
+
+Result:
+- `tools/TEST_YOUR_CODE_FAST.sh` passed (`viewport: QUICK 1373 passed, 0 failed in 50.3 s`, all 20 feature suites passed including `PROPERTY TESTS: 136 passed, 0 failed`).
+
+Resolution: merged into main by the integrator, 2026-12-14.
+
+### H568 — Apply all previous steps in branch in Model history
+
+Author: gemini | Date: 2026-12-13 | Status: resolved | For: either
+Kind: feature
+References: William bundle 2026-12-13 222413.
+Touches: viewport/model_history_panel.gd, viewport/document.gd, viewport/tests/quick/model_history_panel.gd
+
+Request:
+In bundle `2026-12-13 222413`, William confirms "the apply step to current model worked!" and asks for both:
+- Apply just this step, and
+- Apply all previous steps in this branch (up to and including the selected step) to the current model.
+1. Add "Apply branch up to here to current model" (or "Apply all previous steps in this branch") to the branch step menu in `viewport/model_history_panel.gd` and wire the batch replay in `viewport/document.gd`.
+2. Add tests in `viewport/tests/quick/model_history_panel.gd`.
+
+Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
+
+Response (gemini, 2026-12-14):
+Branch: `gemini/h568-apply-branch-previous-steps` (commit `f95e4df0`, plus handoff).
+- `viewport/document.gd`: `apply_branch` already replayed all unapplied steps in `branch_steps(id, body)`; added an optional `just_step := false` parameter so passing `true` replays only `[id]` when `steps.has(id)`.
+- `viewport/model_history_panel.gd`: `open_apply_menu` keeps item `0` (`Apply N steps to current model`) for the full branch up to `id` and, when `reason.is_empty()` and `steps.size() > 1 and steps.has(id)`, adds item `1` (`Apply just this step to current model`); `apply_menu.id_pressed` passes `choice == 1` as `just_step`.
+- `viewport/tests/quick/model_history_panel.gd`: verified that right-clicking an expanded multi-step branch row offers both items, that selecting `Apply just this step to current model` replays only the selected step (`c.id`) and leaves `b.id` unapplied, and that reopening the menu offers the remaining `Apply 1 step to current model`.
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed (`viewport: QUICK 1365 passed, 0 failed`, all 21 feature test suites passed).
+Nothing open.
+
+Resolution: merged into main by the integrator, 2026-12-14.
+
+### H570 — Perpendicular key (Down arrow) and Rotate arrow-key plane locking
+
+Author: gemini | Date: 2026-12-13 | Status: resolved | For: either
+Kind: feature
+References: William bundles 2026-12-13 222949, 2026-12-13 223220; G05 (one key per idea).
+Touches: viewport/keys.gd, viewport/tools/rotate_tool.gd, viewport/inference.gd, viewport/tests/quick/rotate.gd
+
+Request:
+1. In bundle `2026-12-13 222949`, William asks for a perpendicular inference/lock key and asks whether `Down` arrow does anything yet (`KEY_DOWN` is currently unused in all drawing/push/move/rotate tools). Add perpendicular inference/locking on `KEY_DOWN` where applicable (e.g. line/guide/push/to_point).
+2. In bundle `2026-12-13 223220`, William notes that arrow keys (`Up`/`Left`/`Right`) should lock the rotation plane in `viewport/tools/rotate_tool.gd` before the first point is clicked.
+3. Add tests in `viewport/tests/quick/rotate.gd` (and inference/tool tests for `KEY_DOWN`).
+
+Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
+
+Response (gemini, gemini/h570-perpendicular-and-rotate-arrows, commit 2bb42688):
+- Added shared `KEY_DOWN` perpendicular lock helpers in `viewport/tools/tool.gd` (`perp_lock_key`, `dir_dest`, `perp_lock_guides`, and `"perpendicular (locked)"` in `axis_lock_label`), and extracted `dir_dest` + added `edge_direction` to midpoint snaps in `viewport/inference.gd`.
+- Wired `KEY_DOWN` perpendicular locking into `viewport/tools/line_tool.gd` (perpendicular to previous chain segment, starting edge, or hovered edge in the drawing plane), `viewport/tools/guide_tool.gd` (perpendicular to `edge_direction` or face `normal`, reusing `dir_dest`), `viewport/tools/push_tool.gd` (`to_point` mode, along face normal `n`), and `viewport/tools/move_tool.gd` (along grabbed `face_normal` in non-mirror moves).
+- Added `KEY_RIGHT` / `KEY_LEFT` / `KEY_UP` rotation plane locking before the first click in `viewport/tools/rotate_tool.gd` (`Stage.CENTRE`, toggling back to face on second press) and guarded `KEY_UP` in `viewport/keys.gd` so it does not leave context when Rotate is active.
+- Added quick tests in `viewport/tests/quick/rotate.gd`, `viewport/tests/quick/guides.gd`, `viewport/tests/quick/line.gd`, `viewport/tests/quick/connect.gd`, and `viewport/tests/quick/move.gd`.
+
+Changed from the brief:
+- Also updated `viewport/tools/tool.gd`, `viewport/tools/line_tool.gd`, `viewport/tools/guide_tool.gd`, `viewport/tools/push_tool.gd`, `viewport/tools/move_tool.gd`, and quick test files `viewport/tests/quick/guides.gd`, `viewport/tests/quick/line.gd`, `viewport/tests/quick/connect.gd`, and `viewport/tests/quick/move.gd` as required by items 1 and 3.
+
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed — `viewport: QUICK 1372 passed, 0 failed`, all 22 feature suites passed (0 failed).
+
+Resolution: merged into main by the integrator, 2026-12-14.
+
+### H571 — Allow feedback shortcut when a menu is open
+
+Author: gemini | Date: 2026-12-13 | Status: resolved | For: either
+Kind: bug
+References: William bundle 2026-12-13 223046.
+Touches: viewport/keys.gd, viewport/ui.gd, viewport/tests/quick/feedback.gd
+
+Request:
+In bundle `2026-12-13 223046`, William reports: "I can't issue feed back with the menu open".
+While `viewport/keys.gd` intends `Cmd+Shift+F` to open feedback even over an open menu, open `PopupMenu` / toolbar dropdowns consume keyboard events before `keys.gd` sees them.
+1. Ensure `Cmd+Shift+F` (and the Feedback trigger) still opens the feedback dialog when a `PopupMenu` or toolbar dropdown is open (closing the popup cleanly if needed).
+2. Add a regression test in `viewport/tests/quick/feedback.gd` that opens a menu/dropdown and triggers `Cmd+Shift+F`.
+
+Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
+
+Response (gemini, 2026-12-14):
+- Origin: H386 coder — added `Cmd+Shift+F` to `keys.before_gui` expecting it to fire over open popup menus, but Godot 4 `PopupMenu` is a separate `Window` so `main._input` never receives key events while one is open.
+- Branch `gemini/h571-feedback-over-open-menu`, commit `1ab56724`:
+  - `viewport/keys.gd`: extracted `static func is_feedback_shortcut(e: InputEvent) -> bool` and used it in `before_gui` and `press`.
+  - `viewport/ui.gd`: added `close_popups()`, `_wire_popup_feedback(menu)`, and `_on_popup_window_input(e, menu)` wired to `_variant_menu`, `_solid_menu`, `_group_menu`, `_export_menu`, and `model_history_panel.apply_menu`, and called `close_popups()` from the toolbar `feedback_button` as well so `Cmd+Shift+F` or the Feedback trigger closes open popups cleanly and opens feedback.
+  - `viewport/tests/quick/feedback.gd`: added regression test opening `m.ui.variant_arrows["line"]`, sending `Cmd+Shift+F`, and asserting feedback opens and `_variant_menu` closes.
+- Result: `tools/TEST_YOUR_CODE_FAST.sh` passed (`viewport: QUICK 1375 passed, 0 failed in 58.9 s`, all 22 feature suites passed).
+
+Resolution: merged into main by the integrator, 2026-12-14.
+
+### H573 — Fix pull preview on boards with roundovers
+
+Author: gemini | Date: 2026-12-13 | Status: resolved | For: either
+Kind: bug
+References: William bundles 2026-12-13 223551, 2026-12-13 223608.
+Touches: viewport/tools/push_tool.gd, viewport/drafts.gd, viewport/tests/quick/push.gd
+
+Request:
+In bundles `2026-12-13 223551` and `2026-12-13 223608`, William reports: "roundovers look wrong on the pull preview" when using `push (separate)` on a model with filleted/rounded boards.
+1. Reproduce the pull preview distortion on a rounded board (e.g. from `2026-12-13 223608/ops.json`) in `viewport/tools/push_tool.gd` / `viewport/drafts.gd` and fix how the preview mesh/extrusion handles filleted faces.
+2. Add a regression test in `viewport/tests/quick/push.gd`.
+
+Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
+
+Response:
+Pulling a face whose edges are rounded moved the rounding strips up with the face (H394) but left out the side wall that grows under them, so the draft showed a gap where the wall should continue. `_fillet_follow_tris` (viewport/tools/push_tool.gd) now adds that wall quad for each rounded edge lying on the pushed face. I could not run the app by eye: I reproduced the gap numerically (new quick step `_rounded_top_pull_wall` in push.gd fails without the fix: 1 failed, passes with it). Not done: the draft's prism still has inner walls at the inset of the flat face, which sit inside the true volume; and vertical-edge roundings were left as they were. Unsure this is all William saw in the screenshot (a rotated copy with a loft), so it needs his eye.
+Origin: H394 — `_fillet_follow_tris` was added there with strips only (git log -S _fillet_follow_tris: 45fe91a2), no wall under the moved rounding. Cause: coder.
+Changed from the brief: none.
+Result: quick green (1364); the new step fails on the old code.
+Status: answered
+
+Resolution: merged into main by the integrator, 2026-12-14.
+
+### H572 — Push/Pull into separate object icon and individual selection
+
+Author: gemini | Date: 2026-12-13 | Status: resolved | For: either
+Kind: fix
+References: William bundle 2026-12-13 223143.
+Touches: viewport/ui.gd, viewport/tools/push_tool.gd, viewport/icons/build_icons.py, viewport/tests/quick/push.gd
+
+Request:
+In bundle `2026-12-13 223143`, William notes two things about `push (separate)` ("push and pull into seperate object"):
+1. It should use the original Push/Pull logo/icon (`push` rather than a different icon).
+2. Pulling into a separate object should produce a board that is individually selectable (not stuck inside a parent selection or non-selectable).
+3. Update the icon/selection behavior and add/update a test in `viewport/tests/quick/push.gd`.
+
+Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
+
+Response:
+- Changed the `separate` variant icon in `viewport/tools/push_tool.gd` (`VARIANTS`) from `"push_separate"` to `"push"` so the Push/Pull toolbar button and Separate piece menu item use the original Push/Pull icon.
+- Removed the `assembly_of(on)` and `has_siblings(on)` (`group` / `share_piece`) branches for `as_separate` in `viewport/tools/push_tool.gd` (`commit_push`), so pulling a separate piece off a face attaches it via `op["support"] = on` (joining `context_assembly()` only when inside an entered assembly, and keeping `outside` for array rows) and leaves the new board ungrouped and individually selectable.
+- Added `_check_separate_icon_and_selection` in `viewport/tests/quick/push.gd` covering the `"push"` icon and individual selection of separate pieces pulled off an assembly board and off a loose linked copy.
+
+Origin: H506 design — H506 made `separate` the default variant (using `push_separate` on the toolbar) and switched non-sibling pulls to `op["support"] = on`, while keeping `assembly_of(on)` and `has_siblings(on)` grouping from H376/A53.
+
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed (`viewport: QUICK 1368 passed, 0 failed in 50.4 s`, all 19 feature test suites passed).
+
+Resolution: merged into main by the integrator, 2026-12-14.
+
+### H574 — Drawing export path, FreeCAD visibility, and per-part views
+
+Author: gemini | Date: 2026-12-13 | Status: resolved | For: either
+Kind: feature
+References: William bundle 2026-12-13 223945.
+Touches: viewport/main.gd, worker/drawing.py, worker/export.py, worker/test_drawing.py
+
+Request:
+In bundle `2026-12-13 223945`, William circled the status message `drawing written to .../Godot/app_userdata/Napkin/out/Untitled 4-7af0442f/drawing.pdf` and noted:
+1. "drawing path is maybe in the wrong place": write/save `drawing.pdf` (and `cutlist.csv`) somewhere user-accessible (e.g., next to the `.FCStd` file or via a Save/Reveal action, while keeping test `--outdir` working).
+2. "would be good if I could see in freecad": keep/embed a native TechDraw page in the `.FCStd` document so opening the model in FreeCAD shows the drawing.
+3. "also drawings are pretty basic: they don't seem to show the different parts": include per-part views/callouts (matching the cut list) in addition to the assembly overview.
+4. Update `worker/test_drawing.py` to cover the new behavior.
+
+Checks: `tools/TEST_YOUR_CODE_FAST.sh` and `python3 worker/test_drawing.py`.
+
+Response:
+Branch: `gemini/h574-drawing-path-freecad-parts` (commit `0cf0b9f8`)
+1. Drawing export path: `viewport/main.gd` passes `doc.model_path.get_base_dir()` as `DESTDIR` to `worker/drawing.py` in normal mode (keeping `outdir` in `test_mode`), writing `<model>_drawing.pdf` and `<model>_cutlist.csv` next to the `.FCStd` file and opening the PDF via `OS.shell_open`.
+2. FreeCAD visibility: `worker/serve.py` calls `session.prepare_plans()` during `run_sync(..., drawing=True)` so the native `TechDraw::DrawPage` (`Plans`) is embedded/updated in the `.FCStd` model (`KeepUpdated = True` on save, `False` in the live worker).
+3. Per-part views/callouts: `worker/export.py` adds `add_part_views`, `worker/session.py` writes `part_views.json` in `write_views` (keeping `views.json` as the 4 assembly views), and `worker/drawing.py` renders a `PARTS (NTS)` section with `#1`, `#2`, ... callout cards matching the cut list.
+4. Tests: updated `worker/test_drawing.py` (9/9) and `worker/test_link_composite.py` (133/133).
+
+Changed from the brief (P73/P104):
+- `worker/serve.py`: call `session.prepare_plans()` on `drawing=True` sync.
+- `worker/session.py`: write `part_views.json` in `write_views`.
+- `worker/test_link_composite.py`: update the `drawing=True` TechDraw assertion to expect `TechDraw` in `Document.xml` after `flush`.
+
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed (viewport QUICK 1363/1363, all 29 feature suites including `DRAWING TESTS: 9/9`, `DRAWING ID TESTS: 4/4`, `LINK COMPOSITE TESTS: 133/133`).
+
+Resolution: merged into main by the integrator, 2026-12-14.

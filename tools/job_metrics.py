@@ -598,7 +598,7 @@ def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=F
         feedback=[feedback_link(title, jid) for title, _, _ in feedback],
         fail_cases_hit=fail_cases(original, names), brief_effort=brief_effort(original),
         score=job.touches_score(handoff.touches(original))[0],
-        origins=origins(brief),
+        origins=[o for o in origins(brief) if o["job"]] if (field(original, "Kind") or "").lower() in ("bug", "fix") else [],
         app_lines_added=app_added,
         app_lines_deleted=app_deleted,
     )

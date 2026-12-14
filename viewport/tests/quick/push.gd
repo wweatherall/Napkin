@@ -115,7 +115,9 @@ func run() -> void:
 	await _pocket_floor_tie()
 	await _hover_and_drag_cache()
 	await _filleted_strip()
+	await _rounded_top_pull_wall()
 	await _check_tilted_face()
+	await _check_separate_icon_and_selection()
 
 
 func _draft_vertices(id: String) -> PackedVector3Array:
@@ -312,6 +314,34 @@ func _aim_pocket(anchor: Vector3, distance: float) -> Vector2:
 	return finish
 
 
+func _rounded_top_pull_wall() -> void:
+	# H573: pulling the flat top of a board whose top edges are rounded carries the rounding up, and the side wall
+	# under it grows by the push too: the preview must have that wall (it used to leave a gap under the rounding).
+	var seed_ops := harness._plank(1, Vector3.ZERO, Vector3(100, 100, 20))
+	seed_ops.append({"id": "fl1", "type": "fillet", "radius": 5.0, "targets": [
+		{"body": "b1", "a": [0, 0, 20], "b": [100, 0, 20]}, {"body": "b1", "a": [100, 0, 20], "b": [100, 100, 20]},
+		{"body": "b1", "a": [100, 100, 20], "b": [0, 100, 20]}, {"body": "b1", "a": [0, 100, 20], "b": [0, 0, 20]}]})
+	await harness._fresh("push_rounded_top_wall", seed_ops)
+	await harness._view(Vector3(50, 50, 20), -120, -30, 0.5)
+	m.set_tool("push")
+	var push = m.tools["push"]
+	push.reset()
+	var start := harness._screen_of(Vector3(50, 50, 20), Vector2.ZERO)
+	push.mouse_moved(start)
+	push.click(start)
+	push.mouse_moved(harness._screen_of(Vector3(50, 50, 30), Vector2.ZERO))
+	var strips: PackedVector3Array = push._fillet_follow_tris(10.0)
+	var wall := false
+	for i in range(0, strips.size(), 3):
+		var t := [strips[i], strips[i + 1], strips[i + 2]]
+		if t.all(func(v): return absf(v.x) < 0.01):
+			var zs: Array = t.map(func(v): return v.z)
+			if zs.max() - zs.min() > 9.9: wall = true
+	harness._ok("a pulled rounded top draws the side wall under its moved rounding", wall, strips.size())
+	push.reset()
+	m.set_tool("select")
+
+
 func _filleted_strip() -> void:
 	var seed_ops := harness._plank(1, Vector3.ZERO, Vector3(85.5, 130.5, 27.325))
 	seed_ops.append({
@@ -402,4 +432,57 @@ func _check_tilted_face() -> void:
 	var got := Vector3(fn[0], fn[1], fn[2])
 	harness._ok("a pull on a tilted board's face carries its unrounded direction (1e-5)",
 		sec.has("op") and got.distance_to(want) < 0.00001, [op, want])
+
+
+func _check_separate_icon_and_selection() -> void:
+	"""H572: Push/Pull Separate piece uses the push icon and makes an individually selectable board."""
+	var grouped := (
+		harness._plank(1, Vector3.ZERO, Vector3(120, 80, 18))
+		+ harness._plank(2, Vector3(200, 0, 0), Vector3(80, 80, 18))
+		+ [{"id": "g1", "type": "make_assembly", "targets": ["b1", "b2"], "new_id": "a1"}]
+	)
+	await harness._fresh("push_separate_assembly", grouped)
+	await harness._view(Vector3(60, 40, 18), -25, -50, 1.2)
+	var ui = m.ui
+	var sel = m.sel
+	var doc = m.doc
+	var push_btn: Button = ui.tool_buttons["push"]
+	var sep_variant: Dictionary = m.tool_info["push"]["variants"][0]
+	harness._ok("Separate piece variant and toolbar button use the original push icon",
+		sep_variant.get("id") == "separate" and sep_variant.get("icon") == "push" and push_btn.get_meta("icon_id") == "push",
+		[sep_variant, push_btn.get_meta("icon_id")])
+
+	await harness._rect(Vector3(30, 20, 18), Vector3(70, 50, 18), "40,30")
+	await harness._push(Vector3(50, 35, 18), Vector3(50, 35, 35), "25")
+	await harness._wait_wave()
+	var op: Dictionary = doc.ops.back()
+	var piece: String = op.get("body", "")
+	var b1 := harness.id("b1")
+	harness._ok("pulling a separate piece off an assembly board stays ungrouped and attached to its support",
+		op.get("type") == "new_board" and op.get("support") == b1 and not op.has("assembly") and not op.has("group")
+		and sel.body_assembly.get(piece, "") == "" and sel.unit_of(piece).get("kind") == "board" and sel.unit_of(piece).get("bodies") == [piece],
+		[op, sel.body_assembly, sel.unit_of(piece)])
+
+	m.set_tool("select")
+	await harness._click_at(Vector3(50, 35, 43))
+	harness._ok("clicking the pulled separate piece selects only that board",
+		sel.selection == [piece], [piece, sel.selection])
+
+	# Also when pulling off a loose linked copy (has siblings, no assembly): stays an individual board.
+	var linked := (
+		harness._plank(1, Vector3.ZERO, Vector3(100, 60, 18))
+		+ [{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [160, 0, 0], "copy": true, "new_ids": ["b2"]}]
+	)
+	await harness._fresh("push_separate_linked", linked)
+	await harness._view(Vector3(50, 30, 18), -25, -50, 1.2)
+	await harness._rect(Vector3(25, 15, 18), Vector3(65, 45, 18), "40,30")
+	await harness._push(Vector3(45, 30, 18), Vector3(45, 30, 35), "20")
+	await harness._wait_wave()
+	var linked_op: Dictionary = doc.ops.back()
+	var linked_piece: String = linked_op.get("body", "")
+	harness._ok("pulling a separate piece off a loose linked copy stays an individual board",
+		linked_op.get("type") == "new_board" and linked_op.get("support") == harness.id("b1")
+		and not linked_op.has("group") and not linked_op.get("share_piece", false)
+		and sel.body_assembly.get(linked_piece, "") == "" and sel.unit_of(linked_piece).get("bodies") == [linked_piece],
+		[linked_op, sel.body_assembly, sel.unit_of(linked_piece)])
 

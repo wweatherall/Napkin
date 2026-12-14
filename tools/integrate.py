@@ -595,7 +595,8 @@ def parse_origin(value):
     """Parse an Origin response line's value into {'job': 'H0NN' or None, 'cause': str}."""
     head = re.split(r"\s+(?:—|--|-)\s+|\s*—\s*", (value or "").strip(), maxsplit=1)[0]
     m_job = re.search(r"\b(H\d+[a-z]*)\b", head, re.I)
-    m_cause = re.search(r"\b(coder|brief|design|older|unknown)\b", head, re.I)
+    m_cause = (re.search(r"\b(coder|brief|design|older|unknown)\b", head, re.I)
+               or re.search(r"\bcause:?\s*(coder|brief|design|older)\b", value or "", re.I))   # "H394 — ... Cause: coder." (H573)
     return {
         "job": m_job.group(1).upper() if m_job else None,
         "cause": m_cause.group(1).lower() if m_cause else "unknown",

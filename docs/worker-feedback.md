@@ -1361,3 +1361,30 @@
 ### 2026-12-14 01:06 — H575 (gemini, 562d36a6-6a09-4b60-bc95-606fc3b3b9a7, first submit)
 - **How was working on this job in our code base?** Smooth, well-scoped tooling job; only minor snag was a typo in my test cleanup (job.worktrees_dir instead of job.worktree_for).
 - **Any improvements you can think of?** None — the brief was crisp and exact.
+### 2026-12-14 00:07 — H567 (gemini, 24c23df1-d6cb-40cd-896e-27091b4b3500, first submit)
+- **How was working on this job in our code base?** The bundle references (221417, 223441) and markup.png made the root cause immediately obvious, and the integrator's scope reply on worker/object_properties.py kept the design clean.
+- **Any improvements you can think of?** Briefs that touch property_panel.gd for new group/compound fields should include worker/object_properties.py in Touches by default, since property_panel.gd is a pure view over inspect()'s snapshot.
+
+### 2026-12-14 00:14 — H568 (gemini, 64ab609b-0160-419e-b442-7685559d104c, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped; noting that apply_branch already replayed the full branch range made adding the single-step option straightforward.
+- **Any improvements you can think of?** Nothing blocked me; keeping existing menu item IDs and labels for the full branch preserved all existing rail and panel tests cleanly.
+
+### 2026-12-14 00:24 — H570 (gemini, 7c33d5c7-cfc6-4ce8-b9b4-e5b82e65c843, first submit)
+- **How was working on this job in our code base?** Implemented KEY_DOWN perpendicular locking in tool.gd, inference.gd, line_tool.gd, guide_tool.gd, push_tool.gd (to_point), and move_tool.gd, plus Right/Left/Up rotation plane locking in rotate_tool.gd (and keys.gd KEY_UP guard). All 1372 viewport QUICK checks and 22 feature suites passed.
+- **Any improvements you can think of?** Putting dir_dest and perp_lock_key in tool.gd avoided adding new PickContext allowlist entries while removing guide_tool.gd's private _dir_dest duplicate. Nothing blocked.
+
+### 2026-12-14 00:37 — H571 (gemini, f5ba4d48-cea0-412c-b4bf-7d6ddb0976b6, first submit)
+- **How was working on this job in our code base?** The H571 brief was clear and the bundle note pinned down the exact symptom.
+- **Any improvements you can think of?** No friction; quicktest.sh --section feedback made iterating on the PopupMenu window_input fix fast.
+
+### 2026-12-14 00:40 — H573 (claude, 57598437-6bd0-4949-9392-aa802610864f, first submit)
+- **How was working on this job in our code base?** Brief pointed at bundles I could only read (screenshot is a rotated copy with a loft), so the fix is from reading the geometry, not seeing it; a note saying which face was pulled would have helped.
+- **Any improvements you can think of?** A tool that renders the draft tris of a pull into an image headlessly would let a preview bug be checked by eye.
+
+### 2026-12-14 01:00 — H572 (gemini, a1001db3-c0ac-499b-8289-44e6af21a4f2, first submit)
+- **How was working on this job in our code base?** Nothing slowed down or felt awkward; checking the feedback bundle directly made both parts of the brief clear right away.
+- **Any improvements you can think of?** No changes needed; the brief, Touches list, and Origin note were all accurate.
+
+### 2026-12-14 00:52 — H574 (gemini, 9976cf45-1eaa-4bec-8285-ac4067e501e2, first submit)
+- **How was working on this job in our code base?** The brief clearly stated all three user pain points from bundle 2026-12-13 223945; noting worker/serve.py and worker/session.py in Touches alongside worker/export.py would have made the TechDraw-embedding and part_views.json scope explicit up front.
+- **Any improvements you can think of?** Changed from the brief (P73/P104): also touched worker/serve.py (call session.prepare_plans() on drawing=True sync), worker/session.py (write part_views.json in write_views so views.json keeps its 4-key contract for 99_bookcase.py), and worker/test_link_composite.py (update the drawing=True TechDraw assertion after flush).

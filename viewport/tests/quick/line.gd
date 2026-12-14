@@ -230,6 +230,35 @@ func run() -> void:
 	harness._ok("snap_to_face_plane snaps a 0.05 mm float32-offset hit onto the face",
 		absf(snapped.z - 1234.567) < 0.001, snapped)
 
+	# Down arrow locks perpendicular to the previous segment in Line tool.
+	await harness._fresh("line_perp")
+	await harness._view(Vector3(60, 60, 0), -30, -50, 1.2)
+	m.set_tool("select")
+	await harness._key(KEY_L)
+	await harness._click_at(Vector3.ZERO)
+	await harness._click_at(Vector3(60, 80, 0))
+	await harness._drag_to(Vector3(10, 120, 0), 4)
+	await harness._key(KEY_DOWN)
+	var line_tool = m.tools["line"]
+	var perp_locked: bool = line_tool.state.get("lock_mode", "") == "perp"
+	var perp_dir: Vector3 = line_tool.state.get("perp_dir", Vector3.ZERO)
+	await harness._type("50\n")
+	var perp_op: Dictionary = m.doc.ops.back()
+	var end_arr: Array = perp_op.get("end", [0, 0, 0])
+	var end_pt := Vector3(end_arr[0], end_arr[1], end_arr[2])
+	var seg2 := end_pt - Vector3(60, 80, 0)
+	harness._ok("Down arrow locks Line perpendicular to previous diagonal segment",
+		perp_locked and absf(perp_dir.dot(Vector3(60, 80, 0).normalized())) < 1e-4
+		and absf(seg2.length() - 50.0) < 0.05 and absf(seg2.dot(Vector3(60, 80, 0))) < 0.1,
+		[perp_locked, perp_dir, perp_op])
+	await harness._key(KEY_DOWN)
+	var perp_toggle_on: bool = line_tool.state.get("lock_mode", "") == "perp"
+	await harness._key(KEY_DOWN)
+	var perp_toggle_off: bool = line_tool.state.get("lock_mode", "") == "free"
+	harness._ok("Down arrow toggles perpendicular lock off on second press in Line",
+		perp_toggle_on and perp_toggle_off, [perp_toggle_on, perp_toggle_off])
+	await harness._key(KEY_ESCAPE)
+
 
 func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) -> void:
 	var z := 20.0 if on_face else 0.0

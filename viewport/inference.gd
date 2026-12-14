@@ -258,7 +258,10 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 		for i in range(0, segs.size(), 2):
 			if skip.has(i): continue
 			var mid := (segs[i] + segs[i + 1]) * 0.5
-			if keep.call(mid): cands.append([mid, bid])
+			if keep.call(mid):
+				var edge := segs[i + 1] - segs[i]
+				var dir := edge.normalized() if edge.length_squared() > 1e-10 else Vector3.ZERO
+				cands.append([mid, bid, mid, dir])
 	best = _nearest_visible(cands, screen, snap_px, "midpoint")
 	if not best.is_empty(): return best
 	var centre := _face_centre(screen, exclude, keep)
@@ -650,9 +653,10 @@ func axis(screen: Vector2, anchor: Vector3, axes: Array, current: int) -> int:
 	return best
 
 
-func axis_dest(screen: Vector2, ref: Vector3, ax: int, exclude := "") -> Variant:
-	var ax_v := Geo.axis_vector(ax)
-	var a := Geo.m2g(ref); var n := (Geo.m2g(ref + ax_v) - a).normalized()
+func dir_dest(screen: Vector2, ref: Vector3, dir: Vector3, exclude := "") -> Variant:
+	var dir_v := dir.normalized()
+	if dir_v.length_squared() < 0.5: return null
+	var a := Geo.m2g(ref); var n := (Geo.m2g(ref + dir_v) - a).normalized()
 	var o := cam.project_ray_origin(screen); var d := cam.project_ray_normal(screen)
 	var bb := n.dot(d); var den := 1.0 - bb * bb
 	var t := 0.0
@@ -660,11 +664,15 @@ func axis_dest(screen: Vector2, ref: Vector3, ax: int, exclude := "") -> Variant
 		var w0 := a - o
 		t = (bb * d.dot(w0) - n.dot(w0)) / den * 1000.0
 	else:
-		# looking almost straight down the axis: use the point under the cursor, projected onto it
+		# looking almost straight down the direction: use the point under the cursor, projected onto it
 		var under := pick(screen)
 		if not under.get("hit", false) or under["body"] == exclude: return null
-		t = (under["point"] - ref).dot(ax_v)
-	return ref + ax_v * (snappedf(t, grid) if grid_enabled.call() else roundf(t))
+		t = (under["point"] - ref).dot(dir_v)
+	return ref + dir_v * (snappedf(t, grid) if grid_enabled.call() else roundf(t))
+
+
+func axis_dest(screen: Vector2, ref: Vector3, ax: int, exclude := "") -> Variant:
+	return dir_dest(screen, ref, Geo.axis_vector(ax), exclude)
 
 
 func plane_dest(screen: Vector2, ref: Vector3, n: Vector3) -> Variant:

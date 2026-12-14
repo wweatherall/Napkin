@@ -19,9 +19,13 @@ func bind_menu(fn: Callable) -> void:
 	_run_menu = fn
 
 
+static func is_feedback_shortcut(e: InputEvent) -> bool:
+	return e is InputEventKey and e.pressed and not e.echo and (e.ctrl_pressed or e.meta_pressed) and e.shift_pressed and e.keycode == KEY_F
+
+
 func before_gui(e: InputEvent) -> bool:
 	"""Let Move see Shift chords and releases, Push/Pull take Tab or Option before the GUI, and Cmd+Shift+F open feedback even over an open menu."""
-	if e is InputEventKey and e.pressed and not e.echo and (e.ctrl_pressed or e.meta_pressed) and e.shift_pressed and e.keycode == KEY_F:
+	if is_feedback_shortcut(e):
 		if _run_menu.is_valid(): _run_menu.call("feedback")
 		return true
 	if e is InputEventKey and not e.echo and m.tool == "move" and m.tools.has("move"):
@@ -42,7 +46,7 @@ func press(e: InputEventKey) -> void:
 	if cmd and e.shift_pressed and e.keycode == KEY_G: m.menus.run("ungroup"); return    # Shift+Cmd+G
 	if cmd and e.keycode == KEY_G: m.menus.run("assemble"); return
 	if cmd and e.keycode == KEY_O: m.menus.run("open"); return
-	if cmd and e.shift_pressed and e.keycode == KEY_F:
+	if is_feedback_shortcut(e):
 		if _run_menu.is_valid(): _run_menu.call("feedback")
 		return
 	var box = m.measure
@@ -55,7 +59,7 @@ func press(e: InputEventKey) -> void:
 			else: m.set_tool(m.tool)
 			return
 		KEY_UP:
-			if m.sel.context != "" and box.vcb == "" and not m.tools[m.tool].in_gesture():
+			if m.tool != "rotate" and m.sel.context != "" and box.vcb == "" and not m.tools[m.tool].in_gesture():
 				m.sel.leave_context()
 				return
 		KEY_ENTER, KEY_KP_ENTER: box.apply(); return

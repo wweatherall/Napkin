@@ -2492,5 +2492,7 @@ check("H575: leftover file list caps at 20 files with 'and N more'",
 shutil.rmtree(os.path.dirname(job.worktree_for(_r575, "H935")), ignore_errors=True)
 shutil.rmtree(_r575, ignore_errors=True)
 
+check("an Origin line with its cause after the dash still parses (H573)",
+      integrate.parse_origin("H394 — added there with strips only. Cause: coder.") == {"job": "H394", "cause": "coder"})
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

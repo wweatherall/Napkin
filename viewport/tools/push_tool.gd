@@ -17,7 +17,7 @@ var state := {}
 const FIT_MODES := ["Butt to plane", "Slice at plane", "Fully reach plane"]   # I41: ⌥ Option cycles them
 const PULL_MODES := ["Join into one solid", "Separate piece"]
 const VARIANTS := [
-	{"id": "separate", "label": "Separate piece", "keys": "P", "icon": "push_separate"},
+	{"id": "separate", "label": "Separate piece", "keys": "P", "icon": "push"},
 	{"id": "join", "label": "Join into one solid", "keys": "⌥ on a pull off a face", "icon": "push"},
 	{"id": "connect", "label": "Connect", "keys": "Tab smooth / ruled", "icon": "connect"},
 	{"id": "sweep", "label": "Sweep along a path", "keys": "", "icon": "sweep"},
@@ -41,6 +41,7 @@ func reset() -> void:
 	press_reset()
 	ctx.view.clear_face_highlight()
 	ctx.view.clear_guides()
+	ctx.view.clear_dashed()
 
 
 func hint() -> String:
@@ -531,7 +532,7 @@ func key(e: InputEventKey) -> bool:
 	"""Pushing into a face (I40, I41): Tab switches the face, ⌥ Option the end condition (it holds for this push).
 	Pulling a shape off a face (A61): ⌥ Option switches between joining and a separate piece for this pull.
 	Connect (H373): Tab toggles Smooth / Ruled."""
-	if to_point_mode and state.get("to_point", false) and axis_lock_key(e, state):
+	if to_point_mode and state.get("to_point", false) and (perp_lock_key(e, state, state.n) or axis_lock_key(e, state)):
 		_to_point_hover(ctx.pick.cursor())
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
@@ -636,6 +637,16 @@ func _fillet_follow_tris(d: float) -> PackedVector3Array:
 			ring_a.append(seg_a + i0 * s0); ring_b.append(seg_b + i0 * s0)
 			ring_a.append(seg_a + i1 * s1); ring_b.append(seg_b + i1 * s1)
 		var out_n := (n0 + n1).normalized()
+		if seg_a == a + delta and ring_a.size() >= 2:
+			# The rounding rode the pushed face up, so the side wall under it grows by the push too (H573): the
+			# strip's far end moved by delta, and the wall from where it was to where it is must be drawn.
+			var far := 0 if n0.dot(n) < n1.dot(n) else ring_a.size() - 1
+			var wa := ring_a[far] - delta; var wb := ring_b[far] - delta
+			var wall_n := n0 if far == 0 else n1
+			if (wb - wa).cross(delta).dot(wall_n) >= 0.0:
+				out.append_array([wa, wb, ring_b[far], wa, ring_b[far], ring_a[far]])
+			else:
+				out.append_array([wa, ring_b[far], wb, wa, ring_a[far], ring_b[far]])
 		for k in ring_a.size() - 1:
 			var p00 := ring_a[k]; var p01 := ring_b[k]; var p10 := ring_a[k + 1]; var p11 := ring_b[k + 1]
 			if (p01 - p00).cross(p10 - p00).dot(out_n) >= 0.0:
@@ -742,14 +753,8 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 			elif not free_board or on == "":
 				if ctx.selection.context_assembly() != "":
 					op["assembly"] = ctx.selection.context_assembly()
-				elif as_separate and ctx.selection.assembly_of(on) != "":
-					op["assembly"] = ctx.selection.assembly_of(on)
 				if as_separate:
-					if ctx.selection.has_siblings(on):
-						if not op.has("assembly"): op["group"] = ctx.document.next_id("a")
-						op["share_piece"] = true
-					else:
-						op["support"] = on
+					op["support"] = on
 			if not edge_fit.is_empty(): op["fit"] = edge_fit.duplicate(true)
 		elif not outside and not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
 			op = {"type": "resize_stock", "target": target, "distance": d}
@@ -1239,6 +1244,15 @@ func _to_point_hover(screen: Vector2) -> void:
 	if mode == "axis":
 		dest = ctx.pick.axis_dest(screen, center, lax, "")
 		kind = axis_lock_label(state)
+	elif mode == "perp":
+		var pd: Vector3 = state.get("perp_dir", n)
+		var pt := ctx.pick.point(screen, "", {}, true)
+		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"]:
+			dest = center + pd * (pt["point"] - center).dot(pd)
+			kind = pt["kind"]
+		else:
+			dest = dir_dest(screen, center, pd, "")
+			kind = axis_lock_label(state)
 	else:
 		var plane_n := axis_lock_plane_normal(state)
 		var pt := ctx.pick.point(screen, "", {}, true)
@@ -1289,7 +1303,7 @@ func _to_point_hover(screen: Vector2) -> void:
 	state["height"] = (dest - center).dot(n)
 	state["cut"] = state.on != "" and state["height"] < -GEOMETRY_TOLERANCE_MM
 	state["kind"] = kind
-	axis_lock_guides(center, state, guide_axis)
+	perp_lock_guides(center, state, guide_axis)
 	ctx.view.marker({"hit": true, "point": dest, "snap": kind})
 	_preview_to_point()
 	ctx.ui.refresh_measurements()
