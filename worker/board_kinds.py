@@ -494,7 +494,7 @@ DETACH_PLANS = {
     "linear_station": "_detach_linear_station",
     "ortho_station": "detach_draft_member",
     "point_station": "detach_draft_member",
-    "polar_station": "detach_draft_member",
+    "polar_station": "_detach_polar_station",
     "polar_link_station": "detach_draft_member",
 }
 

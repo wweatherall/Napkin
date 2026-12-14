@@ -140,7 +140,7 @@ external = NS(TypeId="PartDesign::Body", SSRole="body", SSArray="LinearPattern")
 for obj, method in ((external, "_detach_row_expressions"), (link.obj, "_detach_row_expressions"),
                     (mirror.obj, "_detach_row_expressions"), (station("linear"), "_detach_linear_station"),
                     (station("ortho"), "detach_draft_member"), (station("point"), "detach_draft_member"),
-                    (station("polar"), "detach_draft_member"), (station("polar_link"), "detach_draft_member")):
+                    (station("polar"), "_detach_polar_station"), (station("polar_link"), "detach_draft_member")):
     calls = []
     model = NS(board=lambda member: BoardRef(None, member))
     setattr(model, method, calls.append)

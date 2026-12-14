@@ -1319,3 +1319,6 @@
 ### 2026-12-13 18:43 — H557 (gemini, d09efb28-7ed3-491f-9ab9-c5cdc05e930f, first submit)
 - **How was working on this job in our code base?** Smooth and clear: the brief pointed straight to extract_features.py and job.py, and test_integrate.py caught the two BOARD.md format assertions immediately.
 - **Any improvements you can think of?** None for this job; having touches_score live in tools/job.py alongside route_for and may_take keeps routing and the board table in one place.
+### 2026-12-13 18:38 — H556 (gemini, 42c0c191-a262-4032-afa7-87000f342f61, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The brief was clear and well-scoped; pointing to _detach_linear_station and convert_linear_to_point made the architecture obvious. Note that the resumed worktree had partial uncommitted edits from the prior false start, which caused a brief collision until cleaned up.
+- **Any improvements you can think of?** When handing back a worktree from an interrupted session, resetting or noting uncommitted changes in the handoff message would prevent duplicate-method collisions.

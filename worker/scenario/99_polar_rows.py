@@ -3,7 +3,7 @@ and a Draft polar Link array): every other board stays where it was, none appear
 reopened file agrees. Then a PolarPattern with a slot missing: Number, Angle and a whole-row move."""
 from pathlib import Path
 
-from scenario.context import diff, ok, reopened_snapshot, snap
+from scenario.context import diff, ok, on_rect, reopened_snapshot, snap
 from session import Session
 
 requires = ()
@@ -113,5 +113,69 @@ def run(ctx):
             last = s.status()[-1]
             check("a full circle refuses another copy and says why",
                   last["status"] != "ok" and "no room on the circle" in last.get("message", "") and "p5" not in s.model.bodies(), last)
+    finally:
+        s.close()
+
+    # H556 (T355): PolarPattern detach links to a live single-board definition, keeps world placement,
+    # outside edits and live source relationship across save/reopen, and undoes cleanly.
+    s = Session(str(Path(ctx.S.path).with_name("polar-rows-detach.FCStd")), fresh=True)
+    try:
+        with ctx.model("polar rows: PolarPattern detach (H556)"):
+            cases = [
+                ("90deg", ROWS["PolarPattern"][0], (("first copy", "p2"), ("middle", "p3"), ("last", "p4"))),
+                ("360deg", ROWS["PolarPattern round a circle"][0], (("middle", "p3"),)),
+            ]
+            for row_tag, base_row, slots in cases:
+                for where, bid in slots:
+                    for with_cut in (False, True):
+                        tag = f"{row_tag} detach {where} ({bid}, {'with outside cut' if with_cut else 'plain'})"
+                        s.sync(base_row)
+                        base_ops = list(base_row)
+                        if with_cut:
+                            bb = s.model.board(bid).world_shape().BoundBox
+                            cx, cy = (bb.XMin + bb.XMax) / 2, (bb.YMin + bb.YMax) / 2
+                            base_ops += [on_rect("det_r", bid, [0, 0, 1], [cx, cy, 12], [6, 6]),
+                                         dict(id="det_cut", type="push_pull", target=dict(rect="det_r"),
+                                              distance=-5, outside=True)]
+                            s.sync(base_ops)
+                        before = snap(s)
+                        pl_before = {b: s.model.body(b).Placement for b in IDS}
+
+                        s.sync(base_ops + [dict(id="det", type="detach", targets=[bid])])
+                        now = snap(s)
+                        pl_now = {b: s.model.body(b).Placement for b in IDS}
+                        det_ref = s.model.board(bid)
+                        check(f"{tag}: accepted", *ok(s.status(), 1)[1:])
+                        check(f"{tag}: links to live single-board definition",
+                              det_ref.is_link and det_ref.definition.SSRole == "definition"
+                              and not det_ref.definition.AllowCompound,
+                              (det_ref.kind, det_ref.definition.SSRole, det_ref.definition.AllowCompound))
+                        geom = lambda snap_d: {b: {k: v for k, v in d.items() if k != "shown"}
+                                               for b, d in snap_d["boards"].items()}
+                        check(f"{tag}: all placements and volumes unchanged, no new IDs",
+                              geom(now) == geom(before) and pl_now == pl_before, diff(before, now))
+                        reopened, _ = reopened_snapshot(s, ctx.TESTDIR)
+                        check(f"{tag}: reopened file agrees", reopened == now, diff(now, reopened))
+
+                        src_bid = "p2" if bid == "p1" else "p1"
+                        src_bb = s.model.board(src_bid).world_shape().BoundBox
+                        src_pt = [(src_bb.XMin + src_bb.XMax) / 2, (src_bb.YMin + src_bb.YMax) / 2, 12]
+                        src_edit = dict(id="src_pull", type="push_pull",
+                                        target=dict(face=dict(body=src_bid, normal=[0, 0, 1], point=src_pt)),
+                                        distance=4)
+                        with ctx.affects(*[b for b in IDS if b != src_bid]):
+                            s.sync(base_ops + [dict(id="det", type="detach", targets=[bid]), src_edit])
+                        after_src = snap(s)
+                        check(f"{tag}: source edit reaches detached board",
+                              abs((after_src["boards"][bid]["vol"] - now["boards"][bid]["vol"]) - 3200.0) < 1e-2,
+                              (now["boards"][bid]["vol"], after_src["boards"][bid]["vol"]))
+                        reopened_src, _ = reopened_snapshot(s, ctx.TESTDIR)
+                        check(f"{tag}: reopened file agrees after source edit",
+                              reopened_src == after_src, diff(after_src, reopened_src))
+
+                        with ctx.affects(*[b for b in IDS if b != src_bid]):
+                            how, _ = s.sync(base_ops)
+                        check(f"{tag}: undo gives the row back",
+                              snap(s) == before and how != "rebuilt", (how, diff(before, snap(s))))
     finally:
         s.close()
