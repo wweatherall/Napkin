@@ -4,7 +4,8 @@ Auto-discovered `RowActions`, split from move.py (H337): move, copy, detach and 
 and call into these. Behaviour unchanged."""
 import json
 import FreeCAD as App
-from board_kinds import is_row, linear_host_body, outside_dependents, row_answers, row_host, row_kind
+from board_kinds import (is_row, linear_host_body, outside_base, outside_dependents, outside_features,
+                         outside_member_shape, row_answers, row_host, row_kind)
 from common import OpError, TOL, V, add_props, board_label, unit
 from naming import set_label
 
@@ -1147,6 +1148,148 @@ class RowActions:
         self.convert_linear_to_point(member.arr)
         self.detach_draft_member(self.body(bid))
 
+    def _detach_polar_station(self, member):
+        """Convert a PartDesign::PolarPattern to a Draft PolarArray of a single-board definition and detach `member`
+        as a live App::Link to that definition, preserving its placement, outside edits and the remaining row."""
+        import Draft
+        pp = member.arr
+        bid = member.BodyId
+        body = row_host(pp)
+        row_placement = body.Placement
+        row_label = pp.Label
+        pp_name = pp.Name
+        pp_op = pp.SSOp
+        pp_source = pp.SSSource
+        pp_dist = bool(getattr(pp, "Distributed", False))
+        step_angle = self.polar_row_step(pp)
+        entries = self.draft_entries(pp)
+
+        det_stock = self.board(member).upstream_shape()
+        rem_stocks = [self.board(other).upstream_shape() for other in self.draft_row_members(pp) if other.BodyId != bid]
+        det_affected = set()
+        row_affected = set()
+        for feat in self.post_pattern_pushes(body, pp):
+            s_det = outside_member_shape(det_stock, feat)
+            if abs((0.0 if s_det.isNull() else s_det.Volume) - det_stock.Volume) > 1e-3:
+                det_affected.add(feat.SSOp)
+            for rs in rem_stocks:
+                s_rem = outside_member_shape(rs, feat)
+                if abs((0.0 if s_rem.isNull() else s_rem.Volume) - rs.Volume) > 1e-3:
+                    row_affected.add(feat.SSOp)
+                    break
+
+        det_placement = member.Placement
+        det_label = member.Label
+        det_hidden = member.SSHidden
+        det_pulled = member.SSPulledFrom
+
+        ax_obj = pp.Axis[0] if getattr(pp, "Axis", None) else None
+        local_centre = V(ax_obj.Placement.Base) if ax_obj is not None else V()
+        local_axis = ax_obj.Placement.Rotation.multVec(V(0, 0, 1)) if ax_obj is not None else V(0, 0, 1)
+        if getattr(pp, "Reversed", False):
+            local_axis = -local_axis
+
+        outside = outside_dependents(pp)
+        post_pattern = self.take_post_pattern_pushes(body, pp)
+        self.rebind_outside_through(outside, pp_name, body)
+
+        base_feat = pp.BaseFeature
+        body.Tip = base_feat
+        body.removeObject(pp)
+        self.doc.removeObject(pp_name)
+        if ax_obj is not None:
+            body.removeObject(ax_obj)
+            self.doc.removeObject(ax_obj.Name)
+        if base_feat is not None:
+            base_feat.Visibility = True
+        body.AllowCompound = False
+        body.SSRole = "definition"
+        body.Placement = App.Placement()
+        body.Visibility = False
+
+        by_idx = {int(e.get("index", i)): dict(e) for i, e in enumerate(entries)}
+        max_idx = max(by_idx) if by_idx else 0
+        n_total = max_idx + 1
+        full_circle = n_total > 1 and abs(abs(step_angle * n_total) - 360.0) < 1e-6
+        total_angle = step_angle * n_total if full_circle else step_angle * max(n_total - 1, 1)
+
+        new_entries = []
+        new_source = pp_source
+        for idx in range(n_total):
+            e = dict(by_idx.get(idx, {"id": f"{pp_source}_{idx + 1}", "index": idx,
+                                      "label": board_label(f"{pp_source}_{idx + 1}"),
+                                      "hidden": False, "external": False, "deleted": True}))
+            e.pop("nudge", None)
+            e["station"] = ""
+            if e.get("id") == bid:
+                e["deleted"] = True
+            new_entries.append(e)
+        if new_source == bid:
+            new_source = next((e["id"] for e in new_entries if not e.get("deleted") and not e.get("external")), pp_source)
+        body.ComponentName = new_source
+
+        App.setActiveDocument(self.doc.Name)
+        pa = Draft.make_polar_array(body, number=n_total, angle=total_angle, center=local_centre, use_link=True)
+        pa.Axis = local_axis
+        pa.Label = row_label
+        pa.Placement = row_placement
+        pa.AlwaysSyncPlacement = True
+        pa.ExpandArray = False
+        body.Visibility = False
+        add_props(pa, SSRole="array", SSArrayKind="polar_link", SSOp=pp_op, SSSource=new_source,
+                  Distributed=pp_dist, SSStepAngle=float(step_angle), SSSpanAngle=float(total_angle),
+                  SSMembers=json.dumps(new_entries, separators=(",", ":")))
+
+        asm = self.assembly_of(body)
+        if asm is not None:
+            asm.removeObject(body)
+            asm.addObject(pa)
+            self.bind_row_to_assembly(pa, asm)
+
+        for o in list(self.doc.Objects):
+            if getattr(o, "SSArray", "") == pp_name:
+                o.SSArray = pa.Name
+                self._bind_external_to_draft_row(o, pa, int(getattr(o, "SSArrayIndex", 0)))
+
+        link = self.new_link(body, bid, det_placement, array="", index=0)
+        set_label(link, det_label)
+        link.SSHidden = det_hidden
+        if det_pulled:
+            add_props(link, SSPulledFrom=det_pulled)
+        if asm is not None:
+            asm.addObject(link)
+            self.bind_assembly_member(link, asm)
+
+        row_pushes = [p for p in post_pattern if p["oid"] in row_affected]
+        det_pushes = [p for p in post_pattern if p["oid"] in det_affected]
+        for p in post_pattern:
+            if p["oid"] not in row_affected and p["oid"] not in det_affected:
+                self.doc.removeObject(p["sketch"].Name)
+
+        self.restore_post_pattern_pushes(pa, row_pushes, outside)
+        self.rebind_outside_row(outside, body, pa)
+
+        if det_pushes:
+            self.doc.recompute()
+            tools = {}
+            for p in det_pushes:
+                sketch = self.doc.copyObject(p["sketch"], False) if p["oid"] in row_affected else p["sketch"]
+                self._bind_outside_placement(sketch, link, p["pose"])
+                direction = p["pose"].Rotation.multVec(V(0, 0, -1 if p["reversed_dir"] else 1))
+                tool = self.extrusion(sketch, direction, p["depth"], "Outside tool")
+                tool.DirMode = "Normal"
+                tool.Reversed = p["reversed_dir"]
+                tool.LengthRev = p["reverse"]
+                if p["through"]:
+                    self._outside_through(tool, link, direction, p["depth"], p["reverse"])
+                elif (floor := tools.get(p["floor"])) is not None:
+                    offset = p["depth"] - floor.LengthFwd.Value
+                    tool.setExpression("LengthFwd", f"{floor.Name}.LengthFwd + ({offset!r}) * 1 mm")
+                tools[p["oid"]] = tool
+                self._stack_outside_tool(link, link, self._outside_input(link, link), tool, p["cut"], p["oid"])
+                self.doc.recompute()
+        return link
+
     def detach_draft_member(self, member):
         """Materialize standalone App::Link(s) for a native row member (or component station) and remove its slot."""
         arr = member.arr
@@ -1217,6 +1360,12 @@ class RowActions:
                     e["deleted"] = True
                     break
             self._set_draft_entries(arr, entries)
+        if getattr(arr, "SSSource", "") == member.BodyId:
+            heir = next((m.BodyId for m in self.draft_row_members(arr) if m.BodyId != member.BodyId), "")
+            if heir:
+                arr.SSSource = heir
+                if getattr(member.LinkedObject, "ComponentName", "") == member.BodyId:
+                    member.LinkedObject.ComponentName = heir
         return link
 
     def delete_draft_member(self, member, excluding):
