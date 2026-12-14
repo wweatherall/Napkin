@@ -294,6 +294,7 @@ func run() -> void:
 	await _polygon_properties()
 	await _panel_values()
 	await _mirrored_properties()
+	await _assembly_position_properties()
 	await _board_history()
 
 	# T62: Properties "Pick face…" can tie a board to a circular board's planar face and updates when target moves.
@@ -664,7 +665,57 @@ func _mirrored_properties() -> void:
 	panel.hide()
 
 
-# ---------------- T312 (H408): Board history in Properties ----------------
+func _assembly_position_properties() -> void:
+	"""H567: Assembly and mixed-definition Mirrored selections expose editable Position X/Y/Z."""
+	var scene := harness._plank(1, Vector3(0, 0, 0), Vector3(100, 40, 20))
+	scene.append_array(harness._plank(2, Vector3(120, 0, 0), Vector3(60, 30, 10)))
+	scene.append({"id": "a1op", "type": "make_assembly", "targets": ["b1", "b2"], "new_id": "a1", "name": "Mixed Frame"})
+	await harness._fresh("h567_assembly_position", scene)
+	m.set_tool("select")
+	var panel = m.properties_panel
+	panel.show()
+	m.sel.set_selection([harness.id("b1"), harness.id("b2")])
+	await harness._wait_properties()
+	var pos_x := _input_of(panel, "position.x")
+	harness._ok("H567 assembly selection exposes editable Position X", pos_x != null and pos_x.editable, panel.data.get("summary", {}))
+	if pos_x != null:
+		var b1_x: float = harness._bbox(harness.id("b1"))[0]
+		var b2_x: float = harness._bbox(harness.id("b2"))[0]
+		var cur_x: float = panel.data.summary.values[0].fields[0].value
+		await harness._type_in_field(pos_x, "%.2f mm" % (cur_x + 25.0))
+		await _settle()
+		harness._ok("H567 editing assembly Position X moves all members together",
+			is_equal_approx(float(harness._bbox(harness.id("b1"))[0]), b1_x + 25.0)
+			and is_equal_approx(float(harness._bbox(harness.id("b2"))[0]), b2_x + 25.0),
+			[harness._bbox(harness.id("b1"))[0], harness._bbox(harness.id("b2"))[0], b1_x, b2_x])
+		m.undo()
+		await _settle()
+		harness._ok("H567 undo restores assembly members",
+			is_equal_approx(float(harness._bbox(harness.id("b1"))[0]), b1_x)
+			and is_equal_approx(float(harness._bbox(harness.id("b2"))[0]), b2_x))
+	var mir_scene := harness._plank(1, Vector3(0, 0, 0), Vector3(100, 40, 20))
+	mir_scene.append_array(harness._plank(2, Vector3(120, 0, 0), Vector3(60, 30, 10)))
+	mir_scene.append({
+		"id": "m1op", "type": "mirror", "targets": ["b1", "b2"],
+		"plane": {"point": [0, 100, 0], "normal": [0, 1, 0]}, "new_ids": ["b3", "b4"], "group": "am",
+	})
+	await harness._fresh("h567_mixed_mirror_position", mir_scene)
+	m.set_tool("select")
+	panel.show()
+	m.sel.set_selection([harness.id("b1"), harness.id("b2"), harness.id("b3"), harness.id("b4")])
+	await harness._wait_properties()
+	var pos_z := _input_of(panel, "position.z")
+	harness._ok("H567 mixed-definition Mirrored group exposes editable Position Z", pos_z != null and pos_z.editable, panel.data.get("summary", {}))
+	if pos_z != null:
+		var z_before := [harness._bbox(harness.id("b1"))[2], harness._bbox(harness.id("b2"))[2], harness._bbox(harness.id("b3"))[2], harness._bbox(harness.id("b4"))[2]]
+		var cur_z: float = panel.data.summary.values[0].fields[2].value
+		await harness._type_in_field(pos_z, "%.2f mm" % (cur_z + 15.0))
+		await _settle()
+		var z_after := [harness._bbox(harness.id("b1"))[2], harness._bbox(harness.id("b2"))[2], harness._bbox(harness.id("b3"))[2], harness._bbox(harness.id("b4"))[2]]
+		harness._ok("H567 editing mixed Mirrored Position Z moves all 4 members",
+			range(4).all(func(i): return is_equal_approx(float(z_after[i]), float(z_before[i]) + 15.0)),
+			[z_before, z_after])
+	panel.hide()
 func _tips() -> Array:
 	return m.doc.ops.filter(func(op): return op.get("type", "") == "set_board_tip")
 

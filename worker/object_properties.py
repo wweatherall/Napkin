@@ -443,14 +443,20 @@ def _inspect_group(model, body, group, names):
     if (location := _group_location(model, group, arrays)) is not None:
         summary["location"] = location
     values = PanelValues(model)
-    if kind == 'assembly' and getattr(model.assemblies()[group['source']], 'SSKind', '') == 'mirror':
-        # William's table leg is selected as a pair from outside its group.
-        if all(model.definition(member) == model.definition(members[0]) for member in members):
+    if kind == 'assembly':
+        asm = model.assemblies()[group['source']]
+        is_mirror = getattr(asm, 'SSKind', '') == 'mirror'
+        location = summary.get('location') or dict(value=list(bounds.Center))
+        note = 'Moves the mirror group together.' if is_mirror else 'Moves the assembly together.'
+        pos = values.move_position(location['value'], group['members'], note, group['members'],
+                                  title=location.get('label', 'Position'))
+        if is_mirror and all(model.definition(member) == model.definition(members[0]) for member in members):
+            # William's table leg is selected as a pair from outside its group.
             summary.update(names.board_steps(members[0]))
             summary.update(_shared_shape(model, members[0]))
-            location = summary.get('location') or dict(value=list(bounds.Center))
-            summary['values'] = values.board(members[0]) + [values.move_position(
-                location['value'], group['members'], 'Moves the mirror group together.', group['members'])]
+            summary['values'] = values.board(members[0]) + [pos]
+        else:
+            summary['values'] = [pos]
     elif kind == 'row' and arrays:
         master = next((a for a in arrays if a.SSSource == source.BodyId), arrays[0])
         sections = values.array(master, model.body(master.SSSource))
@@ -628,11 +634,11 @@ class PanelValues:
         return [self.field(f'{key}.{c}', c.upper(), float(holder.Placement.Base[i]), holder, f'Placement.Base.{c}')
                 for i, c in enumerate('xyz')]
 
-    def move_position(self, at, targets, note, affected):
+    def move_position(self, at, targets, note, affected, title='Position'):
         fields = [self.field(f'position.{axis}', axis.upper(), float(at[i]),
                              edit=dict(type='move', body=targets[0], targets=targets, axis=i))
                   for i, axis in enumerate('xyz')]
-        return dict(key='position', title='Position', fields=fields, note=note, affected=affected)
+        return dict(key='position', title=title, fields=fields, note=note, affected=affected)
 
     def position(self, obj):
         """A board's position (A47): a copy's comes from its row, Board 1's is the row's, a free board holds its own."""

@@ -871,4 +871,43 @@ for body, group in [('b2', pair), ('b3', None)]:
           and abs(a.Volume - b.Volume) < 0.01 for a, b in zip(leg_shapes(), baseline)))
 table.close()
 
+# H567: Assembly and mixed-definition mirrored groups expose editable Position X/Y/Z.
+asm_ops = [
+    dict(id='r1', type='rect', plane=dict(origin=[0, 0, 0], normal=[0, 0, 1]), size=[100, 40]),
+    dict(id='b1op', type='new_board', target=dict(rect='r1'), distance=20, body='b1'),
+    dict(id='r2', type='rect', plane=dict(origin=[120, 0, 0], normal=[0, 0, 1]), size=[60, 30]),
+    dict(id='b2op', type='new_board', target=dict(rect='r2'), distance=10, body='b2'),
+    dict(id='a1op', type='make_assembly', targets=['b1', 'b2'], new_id='a1', name='Mixed Frame'),
+]
+asm_s = Session(os.path.join(folder, 'asm_pos.FCStd'), fresh=True)
+asm_s.sync(asm_ops)
+asm_group = dict(kind='assembly', source='a1', members=['b1', 'b2'])
+asm_summary = inspect(asm_s.model, 'b1', asm_group)['summary']
+asm_pos = {f['key']: f for s in asm_summary.get('values', []) for f in s['fields']}
+check('H567 assembly exposes editable Position X/Y/Z for all members',
+      all(k in asm_pos and asm_pos[k].get('edit', {}).get('type') == 'move'
+          and asm_pos[k]['edit'].get('targets') == ['b1', 'b2']
+          for k in ('position.x', 'position.y', 'position.z')))
+b1_before = asm_s.model.world_shape(asm_s.model.body('b1')).BoundBox.Center.x
+b2_before = asm_s.model.world_shape(asm_s.model.body('b2')).BoundBox.Center.x
+asm_s.sync(asm_ops + [dict(id='mv_asm', type='move', targets=asm_pos['position.x']['edit']['targets'], vector=[25, 0, 0])])
+check('H567 moving assembly from Position moves all members together',
+      abs(asm_s.model.world_shape(asm_s.model.body('b1')).BoundBox.Center.x - (b1_before + 25)) < 1e-3
+      and abs(asm_s.model.world_shape(asm_s.model.body('b2')).BoundBox.Center.x - (b2_before + 25)) < 1e-3)
+
+mir_ops = asm_ops[:-1] + [
+    dict(id='m1op', type='mirror', targets=['b1', 'b2'],
+         plane=dict(point=[0, 100, 0], normal=[0, 1, 0]), new_ids=['b3', 'b4'], group='am'),
+]
+asm_s.sync(mir_ops)
+mir_members = ['b1', 'b2', 'b3', 'b4']
+mir_group = dict(kind='assembly', source='am', members=mir_members)
+mir_summary = inspect(asm_s.model, 'b1', mir_group)['summary']
+mir_pos = {f['key']: f for s in mir_summary.get('values', []) for f in s['fields']}
+check('H567 mixed-definition mirror group exposes editable Position X/Y/Z for all members',
+      all(k in mir_pos and mir_pos[k].get('edit', {}).get('type') == 'move'
+          and mir_pos[k]['edit'].get('targets') == mir_members
+          for k in ('position.x', 'position.y', 'position.z')))
+asm_s.close()
+
 print('PROPERTY TESTS: %d passed, 0 failed' % passed)
