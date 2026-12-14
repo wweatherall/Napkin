@@ -2426,5 +2426,7 @@ check("a plain 'Response:' heading is a response: its Origin line is read (H565)
       == [{"job": "H316", "cause": "coder"}])
 check("'Response (gemini):' is a response heading too",
       integrate.origins("### H9 — x\n\nResponse (gemini):\nOrigin: H1 brief — left out\n") == [{"job": "H1", "cause": "brief"}])
+check("an Origin line with its cause after the dash still parses (H573)",
+      integrate.parse_origin("H394 — added there with strips only. Cause: coder.") == {"job": "H394", "cause": "coder"})
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
