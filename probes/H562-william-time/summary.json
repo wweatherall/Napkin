@@ -1,0 +1,944 @@
+{
+  "n_bundles_total": 80,
+  "median_within_session_gap_s": 74.0,
+  "median_within_session_dialog_s": 25.103,
+  "median_within_session_discovery_s": 41.0535,
+  "post_h559_origins_recorded": 0,
+  "n_attributed_items": 38,
+  "total_william_min_low": 38.18695,
+  "total_william_min_mid": 55.21406666666667,
+  "total_william_min_high": 102.01773333333334,
+  "h302_excluded_items": 5,
+  "h302_excluded_mid_min": 9.953333333333333,
+  "model_stats": {
+    "sonnet": {
+      "model": "sonnet",
+      "n": 120,
+      "app_lines": 13133,
+      "plain_wk_mean": 0.6219199999999999,
+      "lasting_wk_mean": 0.6289883333333334,
+      "lasting_wk_per_1k": 5.7472473920657885,
+      "w_items": 8,
+      "w_low_total": 8.625983333333334,
+      "w_mid_total": 10.393283333333333,
+      "w_high_total": 23.828783333333337,
+      "w_low_per_job": 0.07188319444444445,
+      "w_mid_per_job": 0.08661069444444444,
+      "w_high_per_job": 0.1985731944444445,
+      "w_mid_per_1k": 0.7913868372293713
+    },
+    "hydrogen": {
+      "model": "hydrogen",
+      "n": 81,
+      "app_lines": 12303,
+      "plain_wk_mean": 0.7483061728395062,
+      "lasting_wk_mean": 0.8836962962962962,
+      "lasting_wk_per_1k": 5.8180443794196535,
+      "w_items": 4,
+      "w_low_total": 3.4306166666666664,
+      "w_mid_total": 6.333333333333333,
+      "w_high_total": 9.84475,
+      "w_low_per_job": 0.04235329218106996,
+      "w_mid_per_job": 0.07818930041152262,
+      "w_high_per_job": 0.12154012345679012,
+      "w_mid_per_1k": 0.5147795930531849
+    },
+    "opus": {
+      "model": "opus",
+      "n": 32,
+      "app_lines": 6417,
+      "plain_wk_mean": 1.580225,
+      "lasting_wk_mean": 1.61013125,
+      "lasting_wk_per_1k": 8.0293283465794,
+      "w_items": 13,
+      "w_low_total": 15.008033333333332,
+      "w_mid_total": 20.900225,
+      "w_high_total": 36.3116,
+      "w_low_per_job": 0.4690010416666666,
+      "w_mid_per_job": 0.65313203125,
+      "w_high_per_job": 1.1347375,
+      "w_mid_per_1k": 3.257008726819386
+    },
+    "sol": {
+      "model": "sol",
+      "n": 68,
+      "app_lines": 15223,
+      "plain_wk_mean": 2.907433823529412,
+      "lasting_wk_mean": 2.946125,
+      "lasting_wk_per_1k": 13.160119555935099,
+      "w_items": 4,
+      "w_low_total": 3.4497333333333335,
+      "w_mid_total": 3.8838916666666665,
+      "w_high_total": 8.550166666666666,
+      "w_low_per_job": 0.05073137254901961,
+      "w_mid_per_job": 0.05711605392156863,
+      "w_high_per_job": 0.1257377450980392,
+      "w_mid_per_1k": 0.25513313188377235
+    },
+    "neon": {
+      "model": "neon",
+      "n": 20,
+      "app_lines": 8059,
+      "plain_wk_mean": 4.195765,
+      "lasting_wk_mean": 4.30494,
+      "lasting_wk_per_1k": 10.683558754187864,
+      "w_items": 4,
+      "w_low_total": 2.2286,
+      "w_mid_total": 3.75,
+      "w_high_total": 7.952816666666667,
+      "w_low_per_job": 0.11143,
+      "w_mid_per_job": 0.1875,
+      "w_high_per_job": 0.39764083333333333,
+      "w_mid_per_1k": 0.4653182777019481
+    },
+    "astra": {
+      "model": "astra",
+      "n": 2,
+      "app_lines": 204,
+      "plain_wk_mean": 13.9662,
+      "lasting_wk_mean": 13.9662,
+      "lasting_wk_per_1k": 136.92352941176472,
+      "w_items": 0,
+      "w_low_total": 0.0,
+      "w_mid_total": 0.0,
+      "w_high_total": 0.0,
+      "w_low_per_job": 0.0,
+      "w_mid_per_job": 0.0,
+      "w_high_per_job": 0.0,
+      "w_mid_per_1k": 0.0
+    }
+  },
+  "tier_rows": [
+    {
+      "tier": "0-1 (small)",
+      "model": "sonnet",
+      "n": 74,
+      "app_lines": 4559,
+      "lasting_wk_mean": 0.5198662162162162,
+      "w_items": 0,
+      "w_mid_total": 0.0,
+      "w_low_per_job": 0.0,
+      "w_mid_per_job": 0.0,
+      "w_high_per_job": 0.0,
+      "w_mid_per_1k": 0.0
+    },
+    {
+      "tier": "0-1 (small)",
+      "model": "hydrogen",
+      "n": 50,
+      "app_lines": 5671,
+      "lasting_wk_mean": 0.6204999999999999,
+      "w_items": 2,
+      "w_mid_total": 3.933333333333333,
+      "w_low_per_job": 0.026501999999999998,
+      "w_mid_per_job": 0.07866666666666666,
+      "w_high_per_job": 0.11389433333333333,
+      "w_mid_per_1k": 0.6935872568036208
+    },
+    {
+      "tier": "0-1 (small)",
+      "model": "opus",
+      "n": 9,
+      "app_lines": 22,
+      "lasting_wk_mean": 0.8453222222222222,
+      "w_items": 0,
+      "w_mid_total": 0.0,
+      "w_low_per_job": 0.0,
+      "w_mid_per_job": 0.0,
+      "w_high_per_job": 0.0,
+      "w_mid_per_1k": 0.0
+    },
+    {
+      "tier": "0-1 (small)",
+      "model": "sol",
+      "n": 27,
+      "app_lines": 3889,
+      "lasting_wk_mean": 2.486122222222222,
+      "w_items": 0,
+      "w_mid_total": 0.0,
+      "w_low_per_job": 0.0,
+      "w_mid_per_job": 0.0,
+      "w_high_per_job": 0.0,
+      "w_mid_per_1k": 0.0
+    },
+    {
+      "tier": "0-1 (small)",
+      "model": "neon",
+      "n": 5,
+      "app_lines": 512,
+      "lasting_wk_mean": 1.38482,
+      "w_items": 1,
+      "w_mid_total": 1.0,
+      "w_low_per_job": 0.1,
+      "w_mid_per_job": 0.2,
+      "w_high_per_job": 0.4,
+      "w_mid_per_1k": 1.953125
+    },
+    {
+      "tier": "2-3 (medium)",
+      "model": "sonnet",
+      "n": 34,
+      "app_lines": 6197,
+      "lasting_wk_mean": 0.666235294117647,
+      "w_items": 3,
+      "w_mid_total": 2.9281916666666667,
+      "w_low_per_job": 0.052858823529411764,
+      "w_mid_per_job": 0.0861232843137255,
+      "w_high_per_job": 0.2689671568627451,
+      "w_mid_per_1k": 0.4725176160507773
+    },
+    {
+      "tier": "2-3 (medium)",
+      "model": "hydrogen",
+      "n": 24,
+      "app_lines": 5214,
+      "lasting_wk_mean": 0.9819249999999999,
+      "w_items": 2,
+      "w_mid_total": 2.4,
+      "w_low_per_job": 0.0877298611111111,
+      "w_mid_per_job": 0.09999999999999999,
+      "w_high_per_job": 0.17291805555555553,
+      "w_mid_per_1k": 0.46029919447640966
+    },
+    {
+      "tier": "2-3 (medium)",
+      "model": "opus",
+      "n": 10,
+      "app_lines": 2111,
+      "lasting_wk_mean": 1.2664,
+      "w_items": 4,
+      "w_mid_total": 4.833333333333333,
+      "w_low_per_job": 0.3320183333333333,
+      "w_mid_per_job": 0.4833333333333333,
+      "w_high_per_job": 0.8315700000000001,
+      "w_mid_per_1k": 2.289594189167851
+    },
+    {
+      "tier": "2-3 (medium)",
+      "model": "sol",
+      "n": 17,
+      "app_lines": 4967,
+      "lasting_wk_mean": 2.957111764705882,
+      "w_items": 3,
+      "w_mid_total": 2.7338916666666666,
+      "w_low_per_job": 0.14372254901960785,
+      "w_mid_per_job": 0.1608171568627451,
+      "w_high_per_job": 0.4143362745098039,
+      "w_mid_per_1k": 0.5504110462385075
+    },
+    {
+      "tier": "2-3 (medium)",
+      "model": "neon",
+      "n": 3,
+      "app_lines": 138,
+      "lasting_wk_mean": 1.2510000000000001,
+      "w_items": 0,
+      "w_mid_total": 0.0,
+      "w_low_per_job": 0.0,
+      "w_mid_per_job": 0.0,
+      "w_high_per_job": 0.0,
+      "w_mid_per_1k": 0.0
+    },
+    {
+      "tier": "2-3 (medium)",
+      "model": "astra",
+      "n": 1,
+      "app_lines": 32,
+      "lasting_wk_mean": 11.5808,
+      "w_items": 0,
+      "w_mid_total": 0.0,
+      "w_low_per_job": 0.0,
+      "w_mid_per_job": 0.0,
+      "w_high_per_job": 0.0,
+      "w_mid_per_1k": 0.0
+    },
+    {
+      "tier": "4-5 (large)",
+      "model": "sonnet",
+      "n": 12,
+      "app_lines": 2377,
+      "lasting_wk_mean": 1.196375,
+      "w_items": 5,
+      "w_mid_total": 7.465091666666667,
+      "w_low_per_job": 0.5690652777777778,
+      "w_mid_per_job": 0.6220909722222222,
+      "w_high_per_job": 1.2236583333333335,
+      "w_mid_per_1k": 3.140551816014584
+    },
+    {
+      "tier": "4-5 (large)",
+      "model": "hydrogen",
+      "n": 7,
+      "app_lines": 1418,
+      "lasting_wk_mean": 2.426885714285714,
+      "w_items": 0,
+      "w_mid_total": 0.0,
+      "w_low_per_job": 0.0,
+      "w_mid_per_job": 0.0,
+      "w_high_per_job": 0.0,
+      "w_mid_per_1k": 0.0
+    },
+    {
+      "tier": "4-5 (large)",
+      "model": "opus",
+      "n": 13,
+      "app_lines": 4284,
+      "lasting_wk_mean": 2.404023076923077,
+      "w_items": 9,
+      "w_mid_total": 16.066891666666667,
+      "w_low_per_job": 0.8990653846153845,
+      "w_mid_per_job": 1.2359147435897435,
+      "w_high_per_job": 2.1535307692307692,
+      "w_mid_per_1k": 3.750441565515095
+    },
+    {
+      "tier": "4-5 (large)",
+      "model": "sol",
+      "n": 24,
+      "app_lines": 6367,
+      "lasting_wk_mean": 3.455845833333333,
+      "w_items": 1,
+      "w_mid_total": 1.15,
+      "w_low_per_job": 0.04193541666666667,
+      "w_mid_per_job": 0.04791666666666666,
+      "w_high_per_job": 0.06276875,
+      "w_mid_per_1k": 0.1806188157688079
+    },
+    {
+      "tier": "4-5 (large)",
+      "model": "neon",
+      "n": 12,
+      "app_lines": 7409,
+      "lasting_wk_mean": 6.285141666666667,
+      "w_items": 3,
+      "w_mid_total": 2.75,
+      "w_low_per_job": 0.14405,
+      "w_mid_per_job": 0.22916666666666666,
+      "w_high_per_job": 0.4960680555555556,
+      "w_mid_per_1k": 0.3711701984073424
+    },
+    {
+      "tier": "4-5 (large)",
+      "model": "astra",
+      "n": 1,
+      "app_lines": 172,
+      "lasting_wk_mean": 16.3516,
+      "w_items": 0,
+      "w_mid_total": 0.0,
+      "w_low_per_job": 0.0,
+      "w_mid_per_job": 0.0,
+      "w_high_per_job": 0.0,
+      "w_mid_per_1k": 0.0
+    }
+  ],
+  "pair_flips": [
+    {
+      "model_a": "sonnet",
+      "model_b": "hydrogen",
+      "q_a": 0.6289883333333334,
+      "q_b": 0.8836962962962962,
+      "min_a": 0.08661069444444444,
+      "min_b": 0.07818930041152262,
+      "r_star_pct_per_min": 30.245344412959557,
+      "relation": "hydrogen beats sonnet when r > 30.2453% wk/min"
+    },
+    {
+      "model_a": "sonnet",
+      "model_b": "opus",
+      "q_a": 0.6289883333333334,
+      "q_b": 1.61013125,
+      "min_a": 0.08661069444444444,
+      "min_b": 0.65313203125,
+      "r_star_pct_per_min": -1.731872840304724,
+      "relation": "sonnet dominates (lower quota AND <= minutes)"
+    },
+    {
+      "model_a": "sonnet",
+      "model_b": "sol",
+      "q_a": 0.6289883333333334,
+      "q_b": 2.946125,
+      "min_a": 0.08661069444444444,
+      "min_b": 0.05711605392156863,
+      "r_star_pct_per_min": 78.56127844207876,
+      "relation": "sol beats sonnet when r > 78.5613% wk/min"
+    },
+    {
+      "model_a": "sonnet",
+      "model_b": "neon",
+      "q_a": 0.6289883333333334,
+      "q_b": 4.30494,
+      "min_a": 0.08661069444444444,
+      "min_b": 0.1875,
+      "r_star_pct_per_min": -36.43549379614346,
+      "relation": "sonnet dominates (lower quota AND <= minutes)"
+    },
+    {
+      "model_a": "sonnet",
+      "model_b": "astra",
+      "q_a": 0.6289883333333334,
+      "q_b": 13.9662,
+      "min_a": 0.08661069444444444,
+      "min_b": 0.0,
+      "r_star_pct_per_min": 153.9903559510389,
+      "relation": "astra beats sonnet when r > 153.9904% wk/min"
+    },
+    {
+      "model_a": "hydrogen",
+      "model_b": "opus",
+      "q_a": 0.8836962962962962,
+      "q_b": 1.61013125,
+      "min_a": 0.07818930041152262,
+      "min_b": 0.65313203125,
+      "r_star_pct_per_min": -1.263490978735039,
+      "relation": "hydrogen dominates (lower quota AND <= minutes)"
+    },
+    {
+      "model_a": "hydrogen",
+      "model_b": "sol",
+      "q_a": 0.8836962962962962,
+      "q_b": 2.946125,
+      "min_a": 0.07818930041152262,
+      "min_b": 0.05711605392156863,
+      "r_star_pct_per_min": 97.86952877369424,
+      "relation": "sol beats hydrogen when r > 97.8695% wk/min"
+    },
+    {
+      "model_a": "hydrogen",
+      "model_b": "neon",
+      "q_a": 0.8836962962962962,
+      "q_b": 4.30494,
+      "min_a": 0.07818930041152262,
+      "min_b": 0.1875,
+      "r_star_pct_per_min": -31.2983424,
+      "relation": "hydrogen dominates (lower quota AND <= minutes)"
+    },
+    {
+      "model_a": "hydrogen",
+      "model_b": "astra",
+      "q_a": 0.8836962962962962,
+      "q_b": 13.9662,
+      "min_a": 0.07818930041152262,
+      "min_b": 0.0,
+      "r_star_pct_per_min": 167.31833684210528,
+      "relation": "astra beats hydrogen when r > 167.3183% wk/min"
+    },
+    {
+      "model_a": "opus",
+      "model_b": "sol",
+      "q_a": 1.61013125,
+      "q_b": 2.946125,
+      "min_a": 0.65313203125,
+      "min_b": 0.05711605392156863,
+      "r_star_pct_per_min": 2.2415401613702173,
+      "relation": "sol beats opus when r > 2.2415% wk/min"
+    },
+    {
+      "model_a": "opus",
+      "model_b": "neon",
+      "q_a": 1.61013125,
+      "q_b": 4.30494,
+      "min_a": 0.65313203125,
+      "min_b": 0.1875,
+      "r_star_pct_per_min": 5.787421330885944,
+      "relation": "neon beats opus when r > 5.7874% wk/min"
+    },
+    {
+      "model_a": "opus",
+      "model_b": "astra",
+      "q_a": 1.61013125,
+      "q_b": 13.9662,
+      "min_a": 0.65313203125,
+      "min_b": 0.0,
+      "r_star_pct_per_min": 18.91817911051197,
+      "relation": "astra beats opus when r > 18.9182% wk/min"
+    },
+    {
+      "model_a": "sol",
+      "model_b": "neon",
+      "q_a": 2.946125,
+      "q_b": 4.30494,
+      "min_a": 0.05711605392156863,
+      "min_b": 0.1875,
+      "r_star_pct_per_min": -10.421643468150723,
+      "relation": "sol dominates (lower quota AND <= minutes)"
+    },
+    {
+      "model_a": "sol",
+      "model_b": "astra",
+      "q_a": 2.946125,
+      "q_b": 13.9662,
+      "min_a": 0.05711605392156863,
+      "min_b": 0.0,
+      "r_star_pct_per_min": 192.9418130869596,
+      "relation": "astra beats sol when r > 192.9418% wk/min"
+    },
+    {
+      "model_a": "neon",
+      "model_b": "astra",
+      "q_a": 4.30494,
+      "q_b": 13.9662,
+      "min_a": 0.1875,
+      "min_b": 0.0,
+      "r_star_pct_per_min": 51.526720000000005,
+      "relation": "astra beats neon when r > 51.5267% wk/min"
+    }
+  ],
+  "large_flips": [
+    {
+      "model_a": "sonnet",
+      "model_b": "hydrogen",
+      "q_a": 1.196375,
+      "q_b": 2.426885714285714,
+      "min_a": 0.6220909722222222,
+      "min_b": 0.0,
+      "r_star_pct_per_min": 1.978023744485643,
+      "relation": "hydrogen beats sonnet when r > 1.9780% wk/min"
+    },
+    {
+      "model_a": "sonnet",
+      "model_b": "opus",
+      "q_a": 1.196375,
+      "q_b": 2.404023076923077,
+      "min_a": 0.6220909722222222,
+      "min_b": 1.2359147435897435,
+      "r_star_pct_per_min": -1.9674182285781967,
+      "relation": "sonnet dominates (lower quota AND <= minutes)"
+    },
+    {
+      "model_a": "sonnet",
+      "model_b": "sol",
+      "q_a": 1.196375,
+      "q_b": 3.455845833333333,
+      "min_a": 0.6220909722222222,
+      "min_b": 0.04791666666666666,
+      "r_star_pct_per_min": 3.9351653521784304,
+      "relation": "sol beats sonnet when r > 3.9352% wk/min"
+    },
+    {
+      "model_a": "sonnet",
+      "model_b": "neon",
+      "q_a": 1.196375,
+      "q_b": 6.285141666666667,
+      "min_a": 0.6220909722222222,
+      "min_b": 0.22916666666666666,
+      "r_star_pct_per_min": 12.951010142962934,
+      "relation": "neon beats sonnet when r > 12.9510% wk/min"
+    },
+    {
+      "model_a": "sonnet",
+      "model_b": "astra",
+      "q_a": 1.196375,
+      "q_b": 16.3516,
+      "min_a": 0.6220909722222222,
+      "min_b": 0.0,
+      "r_star_pct_per_min": 24.361750413870787,
+      "relation": "astra beats sonnet when r > 24.3618% wk/min"
+    },
+    {
+      "model_a": "hydrogen",
+      "model_b": "opus",
+      "q_a": 2.426885714285714,
+      "q_b": 2.404023076923077,
+      "min_a": 0.0,
+      "min_b": 1.2359147435897435,
+      "r_star_pct_per_min": 0.018498555407011494,
+      "relation": "hydrogen beats opus when r > 0.0185% wk/min"
+    },
+    {
+      "model_a": "hydrogen",
+      "model_b": "sol",
+      "q_a": 2.426885714285714,
+      "q_b": 3.455845833333333,
+      "min_a": 0.0,
+      "min_b": 0.04791666666666666,
+      "r_star_pct_per_min": -21.473950310559005,
+      "relation": "hydrogen dominates (lower quota AND <= minutes)"
+    },
+    {
+      "model_a": "hydrogen",
+      "model_b": "neon",
+      "q_a": 2.426885714285714,
+      "q_b": 6.285141666666667,
+      "min_a": 0.0,
+      "min_b": 0.22916666666666666,
+      "r_star_pct_per_min": -16.836025974025976,
+      "relation": "hydrogen dominates (lower quota AND <= minutes)"
+    },
+    {
+      "model_a": "hydrogen",
+      "model_b": "astra",
+      "q_a": 2.426885714285714,
+      "q_b": 16.3516,
+      "min_a": 0.0,
+      "min_b": 0.0,
+      "r_star_pct_per_min": null,
+      "relation": "hydrogen always cheaper (equal minutes)"
+    },
+    {
+      "model_a": "opus",
+      "model_b": "sol",
+      "q_a": 2.404023076923077,
+      "q_b": 3.455845833333333,
+      "min_a": 1.2359147435897435,
+      "min_b": 0.04791666666666666,
+      "r_star_pct_per_min": 0.8853741237818199,
+      "relation": "sol beats opus when r > 0.8854% wk/min"
+    },
+    {
+      "model_a": "opus",
+      "model_b": "neon",
+      "q_a": 2.404023076923077,
+      "q_b": 6.285141666666667,
+      "min_a": 1.2359147435897435,
+      "min_b": 0.22916666666666666,
+      "r_star_pct_per_min": 3.8551040510605685,
+      "relation": "neon beats opus when r > 3.8551% wk/min"
+    },
+    {
+      "model_a": "opus",
+      "model_b": "astra",
+      "q_a": 2.404023076923077,
+      "q_b": 16.3516,
+      "min_a": 1.2359147435897435,
+      "min_b": 0.0,
+      "r_star_pct_per_min": 11.285225777439841,
+      "relation": "astra beats opus when r > 11.2852% wk/min"
+    },
+    {
+      "model_a": "sol",
+      "model_b": "neon",
+      "q_a": 3.455845833333333,
+      "q_b": 6.285141666666667,
+      "min_a": 0.04791666666666666,
+      "min_b": 0.22916666666666666,
+      "r_star_pct_per_min": -15.609908045977015,
+      "relation": "sol dominates (lower quota AND <= minutes)"
+    },
+    {
+      "model_a": "sol",
+      "model_b": "astra",
+      "q_a": 3.455845833333333,
+      "q_b": 16.3516,
+      "min_a": 0.04791666666666666,
+      "min_b": 0.0,
+      "r_star_pct_per_min": 269.1287826086957,
+      "relation": "astra beats sol when r > 269.1288% wk/min"
+    },
+    {
+      "model_a": "neon",
+      "model_b": "astra",
+      "q_a": 6.285141666666667,
+      "q_b": 16.3516,
+      "min_a": 0.22916666666666666,
+      "min_b": 0.0,
+      "r_star_pct_per_min": 43.92636363636364,
+      "relation": "astra beats neon when r > 43.9264% wk/min"
+    }
+  ],
+  "rankings": {
+    "uniform_200": {
+      "$0/min": [
+        {
+          "rank": 1,
+          "model": "sonnet",
+          "total_wk_pct": 0.6289883333333334,
+          "quota_wk_pct": 0.6289883333333334,
+          "w_min": 0.08661069444444444,
+          "r_pct_per_min": 0.0
+        },
+        {
+          "rank": 2,
+          "model": "hydrogen",
+          "total_wk_pct": 0.8836962962962962,
+          "quota_wk_pct": 0.8836962962962962,
+          "w_min": 0.07818930041152262,
+          "r_pct_per_min": 0.0
+        },
+        {
+          "rank": 3,
+          "model": "opus",
+          "total_wk_pct": 1.61013125,
+          "quota_wk_pct": 1.61013125,
+          "w_min": 0.65313203125,
+          "r_pct_per_min": 0.0
+        },
+        {
+          "rank": 4,
+          "model": "sol",
+          "total_wk_pct": 2.946125,
+          "quota_wk_pct": 2.946125,
+          "w_min": 0.05711605392156863,
+          "r_pct_per_min": 0.0
+        },
+        {
+          "rank": 5,
+          "model": "neon",
+          "total_wk_pct": 4.30494,
+          "quota_wk_pct": 4.30494,
+          "w_min": 0.1875,
+          "r_pct_per_min": 0.0
+        },
+        {
+          "rank": 6,
+          "model": "astra",
+          "total_wk_pct": 13.9662,
+          "quota_wk_pct": 13.9662,
+          "w_min": 0.0,
+          "r_pct_per_min": 0.0
+        }
+      ],
+      "$1/min": [
+        {
+          "rank": 1,
+          "model": "sonnet",
+          "total_wk_pct": 0.8166448379629629,
+          "quota_wk_pct": 0.6289883333333334,
+          "w_min": 0.08661069444444444,
+          "r_pct_per_min": 2.1666666666666665
+        },
+        {
+          "rank": 2,
+          "model": "hydrogen",
+          "total_wk_pct": 1.0531064471879286,
+          "quota_wk_pct": 0.8836962962962962,
+          "w_min": 0.07818930041152262,
+          "r_pct_per_min": 2.1666666666666665
+        },
+        {
+          "rank": 3,
+          "model": "opus",
+          "total_wk_pct": 3.0252506510416666,
+          "quota_wk_pct": 1.61013125,
+          "w_min": 0.65313203125,
+          "r_pct_per_min": 2.1666666666666665
+        },
+        {
+          "rank": 4,
+          "model": "sol",
+          "total_wk_pct": 3.0698764501633984,
+          "quota_wk_pct": 2.946125,
+          "w_min": 0.05711605392156863,
+          "r_pct_per_min": 2.1666666666666665
+        },
+        {
+          "rank": 5,
+          "model": "neon",
+          "total_wk_pct": 4.71119,
+          "quota_wk_pct": 4.30494,
+          "w_min": 0.1875,
+          "r_pct_per_min": 2.1666666666666665
+        },
+        {
+          "rank": 6,
+          "model": "astra",
+          "total_wk_pct": 13.9662,
+          "quota_wk_pct": 13.9662,
+          "w_min": 0.0,
+          "r_pct_per_min": 2.1666666666666665
+        }
+      ],
+      "$2/min": [
+        {
+          "rank": 1,
+          "model": "sonnet",
+          "total_wk_pct": 1.0043013425925926,
+          "quota_wk_pct": 0.6289883333333334,
+          "w_min": 0.08661069444444444,
+          "r_pct_per_min": 4.333333333333333
+        },
+        {
+          "rank": 2,
+          "model": "hydrogen",
+          "total_wk_pct": 1.222516598079561,
+          "quota_wk_pct": 0.8836962962962962,
+          "w_min": 0.07818930041152262,
+          "r_pct_per_min": 4.333333333333333
+        },
+        {
+          "rank": 3,
+          "model": "sol",
+          "total_wk_pct": 3.1936279003267973,
+          "quota_wk_pct": 2.946125,
+          "w_min": 0.05711605392156863,
+          "r_pct_per_min": 4.333333333333333
+        },
+        {
+          "rank": 4,
+          "model": "opus",
+          "total_wk_pct": 4.440370052083333,
+          "quota_wk_pct": 1.61013125,
+          "w_min": 0.65313203125,
+          "r_pct_per_min": 4.333333333333333
+        },
+        {
+          "rank": 5,
+          "model": "neon",
+          "total_wk_pct": 5.11744,
+          "quota_wk_pct": 4.30494,
+          "w_min": 0.1875,
+          "r_pct_per_min": 4.333333333333333
+        },
+        {
+          "rank": 6,
+          "model": "astra",
+          "total_wk_pct": 13.9662,
+          "quota_wk_pct": 13.9662,
+          "w_min": 0.0,
+          "r_pct_per_min": 4.333333333333333
+        }
+      ]
+    },
+    "tiered_200_250": {
+      "$0/min": [
+        {
+          "rank": 1,
+          "model": "sonnet",
+          "total_wk_pct": 0.6289883333333334,
+          "quota_wk_pct": 0.6289883333333334,
+          "w_min": 0.08661069444444444,
+          "r_pct_per_min": 0.0
+        },
+        {
+          "rank": 2,
+          "model": "hydrogen",
+          "total_wk_pct": 0.8836962962962962,
+          "quota_wk_pct": 0.8836962962962962,
+          "w_min": 0.07818930041152262,
+          "r_pct_per_min": 0.0
+        },
+        {
+          "rank": 3,
+          "model": "opus",
+          "total_wk_pct": 1.61013125,
+          "quota_wk_pct": 1.61013125,
+          "w_min": 0.65313203125,
+          "r_pct_per_min": 0.0
+        },
+        {
+          "rank": 4,
+          "model": "sol",
+          "total_wk_pct": 2.946125,
+          "quota_wk_pct": 2.946125,
+          "w_min": 0.05711605392156863,
+          "r_pct_per_min": 0.0
+        },
+        {
+          "rank": 5,
+          "model": "neon",
+          "total_wk_pct": 4.30494,
+          "quota_wk_pct": 4.30494,
+          "w_min": 0.1875,
+          "r_pct_per_min": 0.0
+        },
+        {
+          "rank": 6,
+          "model": "astra",
+          "total_wk_pct": 13.9662,
+          "quota_wk_pct": 13.9662,
+          "w_min": 0.0,
+          "r_pct_per_min": 0.0
+        }
+      ],
+      "$1/min": [
+        {
+          "rank": 1,
+          "model": "sonnet",
+          "total_wk_pct": 0.8166448379629629,
+          "quota_wk_pct": 0.6289883333333334,
+          "w_min": 0.08661069444444444,
+          "r_pct_per_min": 2.1666666666666665
+        },
+        {
+          "rank": 2,
+          "model": "hydrogen",
+          "total_wk_pct": 1.019224417009602,
+          "quota_wk_pct": 0.8836962962962962,
+          "w_min": 0.07818930041152262,
+          "r_pct_per_min": 1.7333333333333334
+        },
+        {
+          "rank": 3,
+          "model": "opus",
+          "total_wk_pct": 3.0252506510416666,
+          "quota_wk_pct": 1.61013125,
+          "w_min": 0.65313203125,
+          "r_pct_per_min": 2.1666666666666665
+        },
+        {
+          "rank": 4,
+          "model": "sol",
+          "total_wk_pct": 3.0698764501633984,
+          "quota_wk_pct": 2.946125,
+          "w_min": 0.05711605392156863,
+          "r_pct_per_min": 2.1666666666666665
+        },
+        {
+          "rank": 5,
+          "model": "neon",
+          "total_wk_pct": 4.62994,
+          "quota_wk_pct": 4.30494,
+          "w_min": 0.1875,
+          "r_pct_per_min": 1.7333333333333334
+        },
+        {
+          "rank": 6,
+          "model": "astra",
+          "total_wk_pct": 13.9662,
+          "quota_wk_pct": 13.9662,
+          "w_min": 0.0,
+          "r_pct_per_min": 2.1666666666666665
+        }
+      ],
+      "$2/min": [
+        {
+          "rank": 1,
+          "model": "sonnet",
+          "total_wk_pct": 1.0043013425925926,
+          "quota_wk_pct": 0.6289883333333334,
+          "w_min": 0.08661069444444444,
+          "r_pct_per_min": 4.333333333333333
+        },
+        {
+          "rank": 2,
+          "model": "hydrogen",
+          "total_wk_pct": 1.154752537722908,
+          "quota_wk_pct": 0.8836962962962962,
+          "w_min": 0.07818930041152262,
+          "r_pct_per_min": 3.466666666666667
+        },
+        {
+          "rank": 3,
+          "model": "sol",
+          "total_wk_pct": 3.1936279003267973,
+          "quota_wk_pct": 2.946125,
+          "w_min": 0.05711605392156863,
+          "r_pct_per_min": 4.333333333333333
+        },
+        {
+          "rank": 4,
+          "model": "opus",
+          "total_wk_pct": 4.440370052083333,
+          "quota_wk_pct": 1.61013125,
+          "w_min": 0.65313203125,
+          "r_pct_per_min": 4.333333333333333
+        },
+        {
+          "rank": 5,
+          "model": "neon",
+          "total_wk_pct": 4.954940000000001,
+          "quota_wk_pct": 4.30494,
+          "w_min": 0.1875,
+          "r_pct_per_min": 3.466666666666667
+        },
+        {
+          "rank": 6,
+          "model": "astra",
+          "total_wk_pct": 13.9662,
+          "quota_wk_pct": 13.9662,
+          "w_min": 0.0,
+          "r_pct_per_min": 4.333333333333333
+        }
+      ]
+    }
+  }
+}
