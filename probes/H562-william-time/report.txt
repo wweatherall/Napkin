@@ -1,0 +1,52 @@
+H562 (T369): William's Bug-Hunting Time as Part of a Job's Cost
+======================================================================
+Feedback bundles scanned (read-only): 80
+  Within-session dialog median: 25.1s
+  Within-session discovery (gap - dialog) median: 41.1s
+  Within-session total gap median: 74.0s
+Post-H200 attributed items (coder + brief + not_thought_through): 38
+  Total William-minutes: 55.2 min [low 38.2, high 102.0]
+  Excluded H302 (codex unknown model, no H554 quota): 5 items, 9.95 min
+
+Per Model (Primary H561 Cohort, n=322):
+Model         n   Lines   Last% Items   Min/job      [Low-High]  Min/1kL
+sonnet      120   13133  0.629%     8     0.087 [0.072-0.199]     0.79
+hydrogen     81   12303  0.884%     4     0.078 [0.042-0.122]     0.51
+opus         32    6417  1.610%    13     0.653 [0.469-1.135]     3.26
+sol          68   15223  2.946%     4     0.057 [0.051-0.126]     0.26
+neon         20    8059  4.305%     4     0.188 [0.111-0.398]     0.47
+astra         2     204 13.966%     0     0.000 [0.000-0.000]     0.00
+
+Pairwise Crossover r* (weekly % per William-minute):
+  sonnet vs hydrogen: hydrogen beats sonnet when r > 30.2453% wk/min
+  sonnet vs opus: sonnet dominates (lower quota AND <= minutes)
+  sonnet vs sol: sol beats sonnet when r > 78.5613% wk/min
+  sonnet vs neon: sonnet dominates (lower quota AND <= minutes)
+  sonnet vs astra: astra beats sonnet when r > 153.9904% wk/min
+  hydrogen vs opus: hydrogen dominates (lower quota AND <= minutes)
+  hydrogen vs sol: sol beats hydrogen when r > 97.8695% wk/min
+  hydrogen vs neon: hydrogen dominates (lower quota AND <= minutes)
+  hydrogen vs astra: astra beats hydrogen when r > 167.3183% wk/min
+  opus vs sol: sol beats opus when r > 2.2415% wk/min
+  opus vs neon: neon beats opus when r > 5.7874% wk/min
+  opus vs astra: astra beats opus when r > 18.9182% wk/min
+  sol vs neon: sol dominates (lower quota AND <= minutes)
+  sol vs astra: astra beats sol when r > 192.9418% wk/min
+  neon vs astra: astra beats neon when r > 51.5267% wk/min
+
+Rankings at $0, $1, $2/min (uniform $200/mo -> 1% wk = $0.4615, $1/min = 2.167% wk/min):
+  $0/min: sonnet (0.63%) < hydrogen (0.88%) < opus (1.61%) < sol (2.95%) < neon (4.30%) < astra (13.97%)
+  $1/min: sonnet (0.82%) < hydrogen (1.05%) < opus (3.03%) < sol (3.07%) < neon (4.71%) < astra (13.97%)
+  $2/min: sonnet (1.00%) < hydrogen (1.22%) < sol (3.19%) < opus (4.44%) < neon (5.12%) < astra (13.97%)
+
+Tier 4-5 (large) Key Crossovers:
+  sonnet vs hydrogen: hydrogen beats sonnet when r > 1.9780% wk/min
+  sonnet vs sol: sol beats sonnet when r > 3.9352% wk/min
+  sonnet vs neon: neon beats sonnet when r > 12.9510% wk/min
+  sonnet vs astra: astra beats sonnet when r > 24.3618% wk/min
+  hydrogen vs opus: hydrogen beats opus when r > 0.0185% wk/min
+  opus vs sol: sol beats opus when r > 0.8854% wk/min
+  opus vs neon: neon beats opus when r > 3.8551% wk/min
+  opus vs astra: astra beats opus when r > 11.2852% wk/min
+  sol vs astra: astra beats sol when r > 269.1288% wk/min
+  neon vs astra: astra beats neon when r > 43.9264% wk/min
