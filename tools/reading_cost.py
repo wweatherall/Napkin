@@ -37,6 +37,7 @@ TOOL_ACTION = {
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = "tests/reading_cost.json"
 CATEGORIES = ("code", "tests", "docs", "other")
+TOKEN_KINDS = ("fresh_input", "cache_write", "cache_read", "output")
 KINDS = ("worker op", "viewport tool", "tools/process", "docs only", "mixed", "unknown")
 CLAIM = re.compile(r"(?m)^took (H\d+) \((?:new|resumed[^)]*)\): branch (\w+)/[^,]+, worktree ([^\r\n]+)")
 CLAIM_CMD = re.compile(r"(?:^|[\s/])(?:GET_A_JOB\.py\b|job\.py\s+take\b)")
@@ -144,6 +145,7 @@ class Turn:
     when: float
     tokens: int = None
     model: str = None
+    token_kinds: dict = None
 
 
 @dataclass
@@ -157,9 +159,17 @@ class Transcript:
         return [(i, event) for i, event in enumerate(self.events) if isinstance(event, Call) and event.match]
 
 
-def per_response_tokens(usage, cache_keys):
-    keys = ("input_tokens", "output_tokens", *cache_keys)
-    return sum(usage.get(k) or 0 for k in keys) if any(k in usage for k in keys) else None
+def per_response_tokens(usage, *, cache_read_key=None, cache_write_key=None):
+    keys = ("input_tokens", "output_tokens", *(k for k in (cache_read_key, cache_write_key) if k))
+    if not any(k in usage for k in keys):
+        return None, None
+    kinds = {
+        "fresh_input": usage.get("input_tokens") or 0,
+        "cache_write": (usage.get(cache_write_key) or 0) if cache_write_key else 0,
+        "cache_read": (usage.get(cache_read_key) or 0) if cache_read_key else 0,
+        "output": usage.get("output_tokens") or 0,
+    }
+    return sum(kinds.values()), kinds
 
 
 def read_claude(rows, sid):
@@ -175,14 +185,19 @@ def read_claude(rows, sid):
         sid = row.get("sessionId") or sid
         if row.get("type") == "assistant":
             model, usage = message.get("model"), message.get("usage") or {}
-            tokens = per_response_tokens(usage, ("cache_read_input_tokens", "cache_creation_input_tokens"))
+            tokens, kinds = per_response_tokens(
+                usage,
+                cache_read_key="cache_read_input_tokens",
+                cache_write_key="cache_creation_input_tokens",
+            )
             request = message.get("id") or row.get("requestId")
             turn = responses.get(request)
             if turn:
-                if tokens is not None:
-                    turn.tokens = max(turn.tokens or 0, tokens)
+                if tokens is not None and (turn.tokens is None or tokens >= turn.tokens):
+                    turn.tokens = tokens
+                    turn.token_kinds = kinds
             else:
-                turn = Turn(when, tokens, model)
+                turn = Turn(when, tokens, model, kinds)
                 events.append(turn)
                 if request:
                     responses[request] = turn
@@ -207,7 +222,8 @@ def read_gemini(rows, sid):
         kind = row.get("type")
         when = timestamp(row.get("created_at") or row.get("timestamp"))
         if kind == "PLANNER_RESPONSE":
-            events.append(Turn(when, per_response_tokens(row, ("cache_read_tokens",)), row.get("model")))
+            tokens, kinds = per_response_tokens(row, cache_read_key="cache_read_tokens")
+            events.append(Turn(when, tokens, row.get("model"), kinds))
             for tool in row.get("tool_calls") or ():
                 call = Call(tool.get("name", ""), arguments(tool.get("args")), when=when)
                 pending.append(call)
@@ -237,7 +253,7 @@ def codex_command(value):
 
 def read_codex(rows, sid):
     events, legacy, modern = [], {}, []
-    cwd, model, previous = "", None, 0
+    cwd, model, previous_total, previous_kinds = "", None, 0, (0, 0, 0, 0)
     for row in rows:
         kind, payload = row.get("type"), row.get("payload") or {}
         event = payload.get("type")
@@ -249,16 +265,28 @@ def read_codex(rows, sid):
         elif kind == "turn_context":
             cwd = payload.get("cwd", cwd)
             model = payload.get("model", model)
-        elif kind == "token_usage_record" or event == "token_count":
-            data = (payload.get("thread_token_usage") if kind == "token_usage_record" else
-                    (payload.get("info") or {}).get("total_token_usage"))
+        elif kind == "event_msg" and event == "token_count":
+            # Read only event_msg/token_count (not token_usage_record): mixing
+            # the two triggers false epoch resets when their totals differ.
+            data = (payload.get("info") or {}).get("total_token_usage")
             if data:
-                total = data.get("total_tokens", (data.get("input_tokens") or 0) + (data.get("output_tokens") or 0))
+                cache_read = data.get("cached_input_tokens") or 0
+                cache_write = data.get("cache_write_input_tokens") or 0
+                fresh_input = max(0, (data.get("input_tokens") or 0) - cache_read - cache_write)
+                output = data.get("output_tokens") or 0
+                cur_kinds = (fresh_input, cache_write, cache_read, output)
+                total = data.get("total_tokens", sum(cur_kinds))
                 # The modern log emits the same cumulative count twice. A new
                 # counter epoch can follow a resumed or compacted rollout.
-                if kind == "token_usage_record" or total != previous:
-                    events.append(Turn(when, total - previous if total >= previous else total, model))
-                    previous = total
+                if total != previous_total:
+                    if total >= previous_total:
+                        delta = total - previous_total
+                        delta_kinds = {k: max(0, c - p) for k, c, p in zip(TOKEN_KINDS, cur_kinds, previous_kinds)}
+                    else:
+                        delta = total
+                        delta_kinds = dict(zip(TOKEN_KINDS, cur_kinds))
+                    events.append(Turn(when, delta, model, delta_kinds))
+                    previous_total, previous_kinds = total, cur_kinds
         elif kind == "response_item" and event in ("function_call", "custom_tool_call"):
             raw = payload.get("arguments") or payload.get("input")
             call = Call(payload.get("name", ""), arguments(raw), cwd, when)
@@ -744,12 +772,16 @@ def measure(sources, repository, rev, cwd):
     calls = dict.fromkeys(("read", "search", "edit", "other"), 0)
     fallback_paths, unresolved = set(), set()
     total, before_edit, token_seen, first_edit, searches, missing_search = 0, None, False, False, 0, 0
+    by_kind = dict.fromkeys(TOKEN_KINDS, 0)
     models = {}
     for event in chronological(sources):
         if isinstance(event, Turn):
             if event.tokens is not None:
                 total += event.tokens
                 token_seen = True
+            if event.token_kinds:
+                for k in TOKEN_KINDS:
+                    by_kind[k] += event.token_kinds.get(k) or 0
             if event.model and event.model != "<synthetic>":
                 models[event.model] = None
             continue
@@ -792,6 +824,7 @@ def measure(sources, repository, rev, cwd):
     return dict(files_read=sorted(ranges), reads=counts, search_output_lines=searches,
                 searches_with_unattributed_output=missing_search,
                 tokens_before_first_edit=before_edit, tokens_total=total if token_seen else None,
+                tokens_by_kind=by_kind if token_seen else None,
                 first_edit_observed=first_edit, calls=calls, models=list(models),
                 current_file_fallbacks=sorted(fallback_paths), unresolved_read_paths=len(unresolved))
 

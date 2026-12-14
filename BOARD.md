@@ -89,7 +89,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H555 | small | **Done**: for review (gemini) | Token records count right: Codex's 50x overcount; tokens kept by kind (T363) | [H555](docs/handoff/H555-token-records.md) |  |
 
 <!-- end of job table -->
 
