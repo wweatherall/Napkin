@@ -117,6 +117,7 @@ func run() -> void:
 	await _filleted_strip()
 	await _rounded_top_pull_wall()
 	await _check_tilted_face()
+	await _check_separate_icon_and_selection()
 
 
 func _draft_vertices(id: String) -> PackedVector3Array:
@@ -431,4 +432,57 @@ func _check_tilted_face() -> void:
 	var got := Vector3(fn[0], fn[1], fn[2])
 	harness._ok("a pull on a tilted board's face carries its unrounded direction (1e-5)",
 		sec.has("op") and got.distance_to(want) < 0.00001, [op, want])
+
+
+func _check_separate_icon_and_selection() -> void:
+	"""H572: Push/Pull Separate piece uses the push icon and makes an individually selectable board."""
+	var grouped := (
+		harness._plank(1, Vector3.ZERO, Vector3(120, 80, 18))
+		+ harness._plank(2, Vector3(200, 0, 0), Vector3(80, 80, 18))
+		+ [{"id": "g1", "type": "make_assembly", "targets": ["b1", "b2"], "new_id": "a1"}]
+	)
+	await harness._fresh("push_separate_assembly", grouped)
+	await harness._view(Vector3(60, 40, 18), -25, -50, 1.2)
+	var ui = m.ui
+	var sel = m.sel
+	var doc = m.doc
+	var push_btn: Button = ui.tool_buttons["push"]
+	var sep_variant: Dictionary = m.tool_info["push"]["variants"][0]
+	harness._ok("Separate piece variant and toolbar button use the original push icon",
+		sep_variant.get("id") == "separate" and sep_variant.get("icon") == "push" and push_btn.get_meta("icon_id") == "push",
+		[sep_variant, push_btn.get_meta("icon_id")])
+
+	await harness._rect(Vector3(30, 20, 18), Vector3(70, 50, 18), "40,30")
+	await harness._push(Vector3(50, 35, 18), Vector3(50, 35, 35), "25")
+	await harness._wait_wave()
+	var op: Dictionary = doc.ops.back()
+	var piece: String = op.get("body", "")
+	var b1 := harness.id("b1")
+	harness._ok("pulling a separate piece off an assembly board stays ungrouped and attached to its support",
+		op.get("type") == "new_board" and op.get("support") == b1 and not op.has("assembly") and not op.has("group")
+		and sel.body_assembly.get(piece, "") == "" and sel.unit_of(piece).get("kind") == "board" and sel.unit_of(piece).get("bodies") == [piece],
+		[op, sel.body_assembly, sel.unit_of(piece)])
+
+	m.set_tool("select")
+	await harness._click_at(Vector3(50, 35, 43))
+	harness._ok("clicking the pulled separate piece selects only that board",
+		sel.selection == [piece], [piece, sel.selection])
+
+	# Also when pulling off a loose linked copy (has siblings, no assembly): stays an individual board.
+	var linked := (
+		harness._plank(1, Vector3.ZERO, Vector3(100, 60, 18))
+		+ [{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [160, 0, 0], "copy": true, "new_ids": ["b2"]}]
+	)
+	await harness._fresh("push_separate_linked", linked)
+	await harness._view(Vector3(50, 30, 18), -25, -50, 1.2)
+	await harness._rect(Vector3(25, 15, 18), Vector3(65, 45, 18), "40,30")
+	await harness._push(Vector3(45, 30, 18), Vector3(45, 30, 35), "20")
+	await harness._wait_wave()
+	var linked_op: Dictionary = doc.ops.back()
+	var linked_piece: String = linked_op.get("body", "")
+	harness._ok("pulling a separate piece off a loose linked copy stays an individual board",
+		linked_op.get("type") == "new_board" and linked_op.get("support") == harness.id("b1")
+		and not linked_op.has("group") and not linked_op.get("share_piece", false)
+		and sel.body_assembly.get(linked_piece, "") == "" and sel.unit_of(linked_piece).get("bodies") == [linked_piece],
+		[linked_op, sel.body_assembly, sel.unit_of(linked_piece)])
 
