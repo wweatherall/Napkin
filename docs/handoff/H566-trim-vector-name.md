@@ -25,3 +25,6 @@ Response:
 - Verified bundle `2026-12-13 221022` syncs and exports cleanly, and added a regression check in `worker/scenario/89_solid_tools.py` trimming a mirrored board.
 
 Result: `tools/TEST_YOUR_CODE_FAST.sh` passed (viewport QUICK 1363/1363, all 12 feature suites including SCENARIO TESTS 1210+1763); `tools/RUN_ONE_TEST.sh worker/scenario/89_solid_tools.py` passed (62/62).
+
+Resolution:
+Origin: H127 older — H127 (2026-11-24) added the generic `cur = cur.Base` walk in `_underlying_extrusion`; on a `Part::Mirroring` `Base` is a Vector, not an object (traced by the integrator; the coder left no Origin line).
