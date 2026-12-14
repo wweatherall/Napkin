@@ -1083,9 +1083,9 @@ check("integrate --push unblocks H127 to Status: open on main and origin/main",
       rc_ub == 0 and "| Status: open |" in h127_main and "| Status: open |" in h127_origin
       and "unblocked H127 (after H126)" in said_ub, (rc_ub, h127_main, said_ub))
 check("integrate --push rebuilds BOARD.md with H127 Ready on main and origin/main",
-      "| H127 | medium | **Ready** |" in board_main and "| H127 | medium | **Ready** |" in board_origin, board_main)
+      "| H127 | medium · 0 | **Ready** |" in board_main and "| H127 | medium · 0 | **Ready** |" in board_origin, board_main)
 check("partial dep resolution rewrites H129 to queued (after H128) and keeps it Queued",
-      "| Status: queued (after H128) |" in h129_main and "| H129 | medium | Queued |" in board_main,
+      "| Status: queued (after H128) |" in h129_main and "| H129 | medium · 0 | Queued |" in board_main,
       (h129_main, board_main))
 shutil.rmtree(ub_base)
 
@@ -1997,6 +1997,61 @@ with patch.object(job.time, "time", side_effect=_jump_wall), \
      patch.object(job, "wait_for_gate", lambda *a, **k: None):
     _run_rc = job.run(HERE, [sys.executable, "-c", "pass"], limit=5, out=_run_notes.append)
 check("job.run() ignores wall-clock jumps (uses time.monotonic)", _run_rc == 0 and not _run_notes, (_run_rc, _run_notes))
+
+# H557: touches_score matches H542 rubric on five past briefs; route_for, may_take and table() route by Touches (P109)
+import csv as _csv
+import handoff as _handoff
+_archive_path = os.path.join(HERE, "..", "docs", "handoff-archive.md")
+_dataset_path = os.path.join(HERE, "..", "probes", "H549-token-burn-proxy", "job_dataset.csv")
+_archive_text = open(_archive_path, encoding="utf-8").read()
+with open(_dataset_path, encoding="utf-8") as _f:
+    _rubric_csv = {r["job"]: int(r["h542_rubric"]) for r in _csv.DictReader(_f)}
+_five_briefs = [("H450", 1), ("H462", 2), ("H464", 3), ("H453", 4), ("H510", 5)]
+_scored = []
+for _jid, _exp in _five_briefs:
+    _m = re.search(rf"^### {_jid}\b.*?(?=^### H\d+|\Z)", _archive_text, re.M | re.S)
+    _touches = _handoff.touches_named(_m.group(0))
+    _got, _ = job.touches_score(_touches)
+    _scored.append((_jid, _got, _exp, _rubric_csv[_jid]))
+check("H557: touches_score matches H542's rubric on five past briefs",
+      all(g == e == c for _, g, e, c in _scored), _scored)
+
+_routes_557 = {
+    "small": [("gemini", None), ("claude", "sonnet")],
+    "medium": [("gemini", None), ("codex", None), ("claude", "sonnet")],
+    "large": [("codex", "gpt-6.2-astra"), ("gemini", "gemini-4-neon-medium"), ("claude", "opus")],
+}
+_j_s1 = {"for": "large", "brand": None, "touches": {"viewport/a.gd": None, "viewport/b.gd": None}}
+_j_s3 = {"for": "small", "brand": None, "touches": {f"worker/{c}.py": None for c in "abcd"}}
+_j_s5 = {"for": "small", "brand": None, "touches": {"viewport/a.gd": None, "viewport/b.gd": None, "viewport/c.gd": None, "worker/push.py": None}}
+_j_nocode = {"for": "large", "brand": None, "touches": {"probes/H452-measure-phase-1/": None, "docs/x.md": None, "viewport/tests/quick/a.gd": None}}
+_j_brand = {"for": "small", "brand": "claude", "touches": _j_s5["touches"]}
+with patch.object(job, "_settings", lambda: {"routes": _routes_557}):
+    check("H557: score 1 with For: large routes as small",
+          job.touches_score(_j_s1["touches"])[0] == 1 and job.route_for(_j_s1, {}) == ("gemini", None)
+          and not job.may_take(_j_s1, "codex") and job.may_take(_j_s1, "gemini"))
+    check("H557: score 3 with For: small routes as medium",
+          job.touches_score(_j_s3["touches"])[0] == 3 and job.route_for(_j_s3, {"gemini": True}) == ("codex", None)
+          and job.may_take(_j_s3, "codex"))
+    check("H557: score 5 with For: small routes as large",
+          job.touches_score(_j_s5["touches"])[0] == 5 and job.route_for(_j_s5, {}) == ("codex", "gpt-6.2-astra")
+          and job.may_take(_j_s5, "codex"))
+    check("H557: no-code brief falls back to For:",
+          job.touches_score(_j_nocode["touches"]) == (0, 0) and job.route_for(_j_nocode, {}) == ("codex", "gpt-6.2-astra")
+          and job.may_take(_j_nocode, "codex"))
+    check("H557: brand still binds when Touches overrides size",
+          job.route_for(_j_brand, {}) == ("claude", "opus")
+          and job.may_take(_j_brand, "claude") and not job.may_take(_j_brand, "codex"))
+
+_t557 = repo()
+write(_t557, "docs/handoff/H910-a.md", "### H910 — T1: a\n\nAuthor: x | Date: 2026-12-13 | Status: open | For: large\n\nTouches: viewport/a.gd, viewport/b.gd, viewport/c.gd, viewport/document.gd.\n")
+write(_t557, "docs/handoff/H911-b.md", "### H911 — T2: b\n\nAuthor: x | Date: 2026-12-13 | Status: open | For: medium, claude\n\nTouches: probes/H1-x/.\n")
+write(_t557, "BOARD.md", "Order: H910 H911\n")
+sh(_t557, "git", "add", "-A"); sh(_t557, "git", "commit", "-qm", "table")
+_tbl557 = job.table(_t557, job.read_state(job.state_path(_t557)), *job.main_view(_t557), _time.time())
+check("H557: board table shows score beside For:",
+      "| large · 3 |" in _tbl557 and "| medium, Claude · 0 |" in _tbl557, _tbl557)
+shutil.rmtree(_t557, ignore_errors=True)
 
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

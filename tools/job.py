@@ -2622,7 +2622,8 @@ def table(root, st, jobs, order, now):
             s = live_label(live, activity(root, live, now, procs=[]), now)
         elif j["id"] in claims and j["kind"] == "ready" and not live:
             s = f"Claimed: branch {claims[j['id']]}"
-        who = j["for"] + (f", {j['brand'].capitalize()}" if j.get("brand") else "")
+        score, _ = touches_score(j.get("touches") or ())
+        who = j["for"] + (f", {j['brand'].capitalize()}" if j.get("brand") else "") + f" · {score}"
         item = j["item"].replace("|", "/")
         rows.append(f"| {j['id']} | {who} | {s} | {item} | [{j['id']}]({handoff.FOLDER}/{j['name']}) | {j['waits']} |")
     return "\n".join(rows)
@@ -3564,10 +3565,63 @@ def _sent_now(root, st, jobs, order, claims):
     return None
 
 
+_GEOM_RE = re.compile(
+    r"(inference|plane_fit|fillet|push|loft|profiles|rotate|mirror|hole|move_tool|chamfer|arc|curve)",
+    re.I,
+)
+_UNDO_DOC_RE = re.compile(r"(document\.gd|history|replay|session\.py|undo)", re.I)
+
+
+def _is_app_code(path):
+    """Whether path is production app code under worker/, viewport/, or tools/ (same rule as H542/H549)."""
+    name = os.path.basename(path)
+    if name.startswith("test_"):
+        return False
+    if path.startswith("worker/") and path.endswith(".py"):
+        return not (path.startswith("worker/scenario/") or path.startswith("worker/tests/"))
+    if path.startswith("viewport/") and path.endswith(".gd"):
+        return not path.startswith("viewport/tests/")
+    if path.startswith("tools/") and path.endswith(".py"):
+        return True
+    return False
+
+
+def touches_score(touches):
+    """(score, app_code_count) from Touches paths using H542's 0-5 rubric (T364, P109)."""
+    paths = touches.keys() if isinstance(touches, dict) else touches
+    code_files = [p for p in paths if _is_app_code(p)]
+    n_code = len(code_files)
+    parts = {p.split("/", 1)[0] for p in code_files if p.startswith(("worker/", "viewport/", "tools/"))}
+    score = 0
+    if n_code >= 4:
+        score += 2
+    elif n_code >= 2:
+        score += 1
+    if len(parts) >= 2:
+        score += 1
+    if any(p.startswith("worker/") or _UNDO_DOC_RE.search(p) for p in code_files):
+        score += 1
+    if any(_GEOM_RE.search(p) for p in code_files):
+        score += 1
+    return score, n_code
+
+
+def route_size(job):
+    """Size key for [routes]: from touches_score (0-1 small, 2-3 medium, 4-5 large), else For: when no app code."""
+    score, n_code = touches_score(job.get("touches") or ())
+    if n_code == 0:
+        return job["for"]
+    if score <= 1:
+        return "small"
+    if score <= 3:
+        return "medium"
+    return "large"
+
+
 def route_for(job, low):
-    """(agent, model) the hopper launches for a job given {agent: low}, or None when all are low (P89). A job bound to
-    a brand (P95) takes only that brand's entries in its size's route, or the brand at its default model."""
-    route = _settings()["routes"].get(job["for"], [])
+    """(agent, model) the hopper launches for a job given {agent: low}, or None when all are low (P89, P109). A job
+    bound to a brand (P95) takes only that brand's entries in its route, or the brand at its default model."""
+    route = _settings()["routes"].get(route_size(job), [])
     if job.get("brand"):
         route = [(a, m) for a, m in route if a == job["brand"]] or [(job["brand"], None)]
     for agent, model in route:
@@ -3577,11 +3631,11 @@ def route_for(job, low):
 
 
 def may_take(job, agent):
-    """Whether an agent may take a job unlaunched (P95): its brand when it has one, else any agent its size's route
+    """Whether an agent may take a job unlaunched (P95, P109): its brand when it has one, else any agent its route
     names."""
     if job.get("brand"):
         return job["brand"] == agent
-    return any(a == agent for a, _ in _settings()["routes"].get(job["for"], []))
+    return any(a == agent for a, _ in _settings()["routes"].get(route_size(job), []))
 
 
 def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None):
