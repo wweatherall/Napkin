@@ -861,7 +861,26 @@ def who_lines(role, org):
         if body:
             out.append(title)
             out.extend("  " + l for l in body)
+    newest = milestone_line(org)
+    if newest:
+        out += ["Newest milestone (comitatus/10_Milestones/):", "  " + newest]
     return out
+
+
+def milestone_line(org):
+    """The newest entry of comitatus/10_Milestones/README.md as one line, link dropped (William, 2026-12-13: "please
+    send congratulations to everyone"), or None."""
+    raw = _read_text(os.path.join(org, "10_Milestones", "README.md")) or ""
+    entry = []
+    for line in raw.splitlines():
+        if line.startswith("- "):
+            if entry:
+                break
+            entry = [line[2:]]
+        elif entry and line.startswith("  "):
+            entry.append(line.strip())
+    text = re.sub(r"\s*\[[^\]]*\]\([^)]*\)", "", " ".join(entry)).replace("**", "").strip()
+    return text or None
 
 
 def _parse_ranking_items(text):
