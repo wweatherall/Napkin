@@ -17,7 +17,7 @@ var state := {}
 const FIT_MODES := ["Butt to plane", "Slice at plane", "Fully reach plane"]   # I41: ⌥ Option cycles them
 const PULL_MODES := ["Join into one solid", "Separate piece"]
 const VARIANTS := [
-	{"id": "separate", "label": "Separate piece", "keys": "P", "icon": "push_separate"},
+	{"id": "separate", "label": "Separate piece", "keys": "P", "icon": "push"},
 	{"id": "join", "label": "Join into one solid", "keys": "⌥ on a pull off a face", "icon": "push"},
 	{"id": "connect", "label": "Connect", "keys": "Tab smooth / ruled", "icon": "connect"},
 	{"id": "sweep", "label": "Sweep along a path", "keys": "", "icon": "sweep"},
@@ -753,14 +753,8 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 			elif not free_board or on == "":
 				if ctx.selection.context_assembly() != "":
 					op["assembly"] = ctx.selection.context_assembly()
-				elif as_separate and ctx.selection.assembly_of(on) != "":
-					op["assembly"] = ctx.selection.assembly_of(on)
 				if as_separate:
-					if ctx.selection.has_siblings(on):
-						if not op.has("assembly"): op["group"] = ctx.document.next_id("a")
-						op["share_piece"] = true
-					else:
-						op["support"] = on
+					op["support"] = on
 			if not edge_fit.is_empty(): op["fit"] = edge_fit.duplicate(true)
 		elif not outside and not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
 			op = {"type": "resize_stock", "target": target, "distance": d}
