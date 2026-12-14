@@ -181,6 +181,14 @@ def _row_scopes(ctx, a, b, c):
                   upstream is not None and upstream.TypeId == "Part::MultiFuse"
                   and result.getParentGeoFeatureGroup() == board.arr.Base, upstream)
 
+        mirrored = cube(a, 3000) + [
+            dict(id="solid_mirror", type="mirror", targets=[a],
+                 plane={"point": [3150, 0, 0], "normal": [1, 0, 0]}, new_ids=["solid_m"]),
+        ] + cube(c, 3250) + [solid("trim", c, "solid_m")]
+        s.sync(mirrored)
+        ctx.check("trimming a mirrored board exports cleanly without walking Mirroring.Base",
+                  volumes(snap(s)) == {a: 1_000_000, c: 1_000_000, "solid_m": 500_000}, s.status()[-1])
+
 
 def _time_ten_boards(ctx):
     boards = [f"solid_ten_{i}" for i in range(10)]
