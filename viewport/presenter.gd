@@ -33,7 +33,7 @@ const SNAP_COLORS := {"endpoint": Color(0.1, 0.65, 0.1), "midpoint": Color(0.1, 
 					  "on face": Color(0.2, 0.35, 0.95), "back face": Color(0.2, 0.35, 0.95), "face behind": Color(0.2, 0.35, 0.95)}
 const AXIS_COLORS := [Color(0.85, 0.15, 0.15, 0.16), Color(0.15, 0.65, 0.2, 0.16), Color(0.2, 0.35, 0.95, 0.16)]
 const GUIDE_STEP_MM := 4.0    # H525: the finest guide dash period; each level doubles it
-const GUIDE_MIN_PX := 16.0    # a level's gaps show once its period is this wide on screen, fully by 2.5 times it
+const GUIDE_MIN_PX := 8.0     # a level's gaps show once its period is this wide on screen, fully by 2.5 times it (William 2026-12-13 221459)
 const GUIDE_GAP_FRAC := 0.4   # gap width as a fraction of the level's period
 const DASH_PT := 8.0     # dashed lines (construction guides, dashed previews): dash and gap measured on
 const GAP_PT := 12.0     # screen, so they read as dashed at any zoom (William, 2026-12-06)
