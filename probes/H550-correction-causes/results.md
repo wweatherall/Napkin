@@ -50,7 +50,7 @@
 
 52 of the 150 pairs read have a source coded by Opus or Sonnet (same family as me); 14 of those are counted causes (coder, brief or william).
 
-### For William to spot-check
+### For William to spot-check (H550)
 
 Same-family source (Opus or Sonnet coded), 10 counted and 5 not, chosen at random (seed 550):
 
@@ -87,4 +87,77 @@ Other source models, 15 chosen at random:
 - pair 117: H232 -> H491 (`git show b47f98c173`): I read **feature**: H491 planned refactor: pres.drafts -> pres.draft_layer.drafts
 - pair 123: H204 -> H340 (`git show 0eeb577949`): I read **feature**: H340 planned consolidation moved ArrayMember into board_kinds
 - pair 131: H371 -> H456 (`git show edd6a50355`): I read **feature**: H456 planned refactor: Rotate drafts from the action
+
+## T361: Design changes from unthought-through work
+
+### T361 per model of the attributed job
+
+| | code jobs | added lines | H550+552 coder | H550+552 brief | T361 not_thought_through | T361 real_design | NTT / job | NTT / 1k L | Cost (coder+brief+NTT) / job | Cost / 1k L |
+|---|---|---|---|---|---|---|---|---|---|---|
+| opus | 25 | 6669 | 4 | 1 | 8 | 5 | 0.32 | 1.20 | 0.52 | 1.95 |
+| sonnet | 103 | 11949 | 2 | 2 | 5 | 3 | 0.05 | 0.42 | 0.09 | 0.75 |
+| sol | 59 | 14424 | 3 | 1 | 4 | 4 | 0.07 | 0.28 | 0.14 | 0.55 |
+| astra | 2 | 204 | 0 | 0 | 0 | 0 | 0.00 | 0.00 | 0.00 | 0.00 |
+| hydrogen | 68 | 11306 | 5 | 3 | 3 | 11 | 0.04 | 0.27 | 0.16 | 0.97 |
+| neon | 16 | 8059 | 4 | 0 | 1 | 0 | 0.06 | 0.12 | 0.31 | 0.62 |
+| unknown | 2 | 531 | 1 | 0 | 4 | 0 | 2.00 | 7.53 | 2.50 | 9.42 |
+| codex-auto-review | 1 | 504 | 0 | 0 | 0 | 1 | 0.00 | 0.00 | 0.00 | 0.00 |
+
+### T361 per `For:` size of the attributed job
+
+| | code jobs | added lines | H550+552 coder | H550+552 brief | T361 not_thought_through | T361 real_design | NTT / job | NTT / 1k L | Cost (coder+brief+NTT) / job | Cost / 1k L |
+|---|---|---|---|---|---|---|---|---|---|---|
+| small | 71 | 4651 | 1 | 0 | 2 | 3 | 0.03 | 0.43 | 0.04 | 0.65 |
+| medium | 83 | 12950 | 7 | 3 | 5 | 7 | 0.06 | 0.39 | 0.18 | 1.16 |
+| large | 51 | 20809 | 9 | 1 | 17 | 7 | 0.33 | 0.82 | 0.53 | 1.30 |
+| pre-P89 | 71 | 15236 | 2 | 3 | 1 | 7 | 0.01 | 0.07 | 0.08 | 0.39 |
+
+### T361: Kinds of `not_thought_through` missed per model
+
+| model | total NTT | edge_cases | feel_defaults | mac_conventions | tool_consistency |
+|---|---|---|---|---|---|
+| opus | 8 | 6 | 0 | 1 | 1 |
+| sonnet | 5 | 2 | 2 | 0 | 1 |
+| sol | 4 | 2 | 1 | 1 | 0 |
+| hydrogen | 3 | 1 | 1 | 0 | 1 |
+| neon | 1 | 1 | 0 | 0 | 0 |
+| unknown | 4 | 3 | 0 | 0 | 1 |
+
+### T361: For William to spot-check (Gemini family vs others)
+
+Gemini-family items (Hydrogen or Neon coded, 29 total judged; 15 chosen, seed 553):
+
+- fb_18 (feedback_bundle `2026-12-08 211055` -> H366): **not_thought_through** (tool_consistency) — same H366 menu-item feedback trigger bug as 211033
+- pair 3 (H204 -> direct:7c9aa11, `git show 7c9aa11b14`): **real_design_change** — H204 brief used ARCHITECTURE.md; P90 later scrapped it (William policy)
+- fb_17 (feedback_bundle `2026-12-08 211033` -> H366): **not_thought_through** (tool_consistency) — H366 brief specified Cmd+Shift+F and Help>Send feedback; menu/popup focus swallowed shortcut and menu trigger (H386)
+- pair 17 (H222 -> direct:7c9aa11, `git show 7c9aa11b14`): **real_design_change** — H222 brief predated P90 (William policy)
+- fb_72 (feedback_bundle `2026-12-12 141606` -> H376): **not_thought_through** (edge_cases) — H376 added outside_push_scope=true for any board with a family in a group, forgetting mirror groups have no row/instance so worker refused cuts (H524)
+- fb_73 (feedback_bundle `2026-12-12 141633` -> H376): **not_thought_through** (edge_cases) — same H376 outside_push_scope bug blocking new_board on a mirror (H524)
+- pair 130 (H200 -> H308, `git show 44b4fe0049`): **real_design_change** — H200 followed A49 (component default), later replaced by A53 (William 2026-12-06)
+- pair 83 (H398 -> H439, `git show 5dd2df9ca9`): **real_design_change** — H398 brief explicitly said 'Snapping is not part of this job (the grid snap stays as it is)'; H439 later added imperial snap
+- fb_26 (feedback_bundle `2026-12-10 223417` -> H398): **not_thought_through** (edge_cases) — H398 rewrote grid shader hiding grid along axis while +Y axis broke up when origin was behind camera (T326)
+- fb_28 (feedback_bundle `2026-12-10 223546` -> H398): **not_thought_through** (edge_cases) — same missing axis/grid line close-in as 223417
+- fb_66 (feedback_bundle `2026-12-12 140720` -> H396): **real_design_change** — question on I90/H396 face-plane rule; H528 later changed it (same as pair 79)
+- pair 42 (H301 -> small-fixes:44ec6d0, `git show 44ec6d0061`): **real_design_change** — H301 brief asked for dotted corner-arc guides before screen-space dashes existed; small-fixes:44ec6d0 matched negative axes later
+- fb_27 (feedback_bundle `2026-12-10 223452` -> H398): **real_design_change** — H398 brief explicitly said 'Snapping is not part of this job' (same as pair 83)
+- fb_29 (feedback_bundle `2026-12-10 223648` -> H398): **real_design_change** — H398 brief marked zoom dashes 'an attempt; William: easy enough to fix afterwards' (T327/H440)
+- pair 68 (H366 -> direct:b1a336e, `git show b1a336efad`): **real_design_change** — H366 predated P107 policy (William: his feedback always becomes work)
+
+Other-model / pre-H200 items (69 total judged; 15 chosen, seed 553):
+
+- pair 22 (H236 -> direct:7c9aa11, `git show 7c9aa11b14`): **real_design_change** — H236 predated P90 (William policy)
+- fb_77 (feedback_bundle `2026-12-12 143715` -> H508): **not_thought_through** (feel_defaults) — follow-up to 135935 confirming slow load without indicator (H521)
+- fb_13 (feedback_bundle `2026-12-08 210547` -> pre-H200): **not_thought_through** (edge_cases) — pre-H200 move_tool.gd recomputed Geo.feature_edges on all 6,762 fillet tris every frame (H400)
+- fb_70 (feedback_bundle `2026-12-12 141243` -> H285): **not_thought_through** (edge_cases) — same H285 read-only mirrored board Properties lacking Board history as 141221 (H519)
+- pair 24 (H249 -> H530, `git show 8432fa5a1c`): **real_design_change** — H249 brief fixed drawing.py on throwaway copy; I106 (William: 'why not use the same model file?') came later
+- fb_53 (feedback_bundle `2026-12-11 225530` -> pre-H200): **not_thought_through** (edge_cases) — same pre-H200 plane_fit.stock() slab-vanish bug as 225453 (H510)
+- pair 11 (H211 -> H233, `git show 0f33e516cc`): **real_design_change** — H211 brief asked for drawing selection/properties; I81 later settled Push/Pull closed-loop rule
+- fb_05 (feedback_bundle `2026-12-08 204957` -> H302): **not_thought_through** (edge_cases) — H302 brief cited I90/G03 Tape Measure; H302 set edge_direction only on planar faces, leaving curved/filleted edges zero (H397)
+- dl_07 (decision_log `T167b` -> pre-H200): **not_thought_through** (mac_conventions) — pre-H200 toolbar lacked shortcut hints in tooltips/labels (H209)
+- fb_79 (feedback_bundle `2026-12-12 144438` -> H507): **not_thought_through** (edge_cases) — same H507 3MF filename sanitization issue (H520)
+- fb_15 (feedback_bundle `2026-12-08 210807` -> pre-H200): **not_thought_through** (cleanup) — pre-H200 push/profiles kept old bottom line/region after pulling box bottom (T320/H401)
+- fb_56 (feedback_bundle `2026-12-11 230132` -> H429): **not_thought_through** (mac_conventions) — H429 put 'Model history ↑' button whose up arrow unexpectedly collapsed the whole tree (T348)
+- dl_09 (decision_log `T167d` -> pre-H200): **not_thought_through** (cleanup) — pre-H200 freecadcmd shared William's user.cfg without isolation (H155/H208)
+- fb_54 (feedback_bundle `2026-12-11 225834` -> H285): **not_thought_through** (edge_cases) — H285 left groups/cut/mirrored boards read-only with plain-text history instead of editable Properties (T347/H519, overlaps pair 38)
+- pair 90 (H439 -> H505, `git show fee5fd302c`): **real_design_change** — H439 coded snap_mm at half-fade as briefed; H505 tuned the fade curve
 

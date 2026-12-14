@@ -477,7 +477,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T355 | PolarPattern detach: the detached board links to a live single-board definition (today ... | Open |
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
-| T361 | Design changes caused by unthought-through work (William, 2026-12-13: 'me changing the ... | On the board (H553) |
+| T361 | Design changes caused by unthought-through work (William, 2026-12-13: 'me changing the ... | Open |
 | T363 | Token records count right (H549 found): reading_cost.py overcounts Codex about 50x by m... | On the board (H555) |
 
 ## Tunables
