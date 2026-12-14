@@ -478,7 +478,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T366 | Every bug or fix job traces its bug's origin: the hopper adds the request to the brief,... | On the board (H559) |
-| T367 | Random routing: the hopper sends a share of jobs (10%) to a random agent among those it... | Open |
 | T368 | Cost per lasting job: per model, the quota a job used plus the quota of the later jobs ... | On the board (H561) |
 
 ## Tunables

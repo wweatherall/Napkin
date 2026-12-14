@@ -423,6 +423,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T363 | Token records count right (H549 found): reading_cost.py overcounts Codex about 50x by m... | Done |
 | T364 | Route by Touches (P109): the hopper scores each brief from its Touches line with H542's... | Done |
 | T365 | Record who did each job at merge: coder model and thinking, the integrators who briefed... | Done |
+| T367 | Random routing: the hopper sends a share of jobs (10%) to a random agent among those it... | Done |
 
 ## Details
 
