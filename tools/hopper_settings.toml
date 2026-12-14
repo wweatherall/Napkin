@@ -58,6 +58,13 @@ medium = ["gemini", "codex", "claude:sonnet"]   # William, 2026-12-03: Codex got
 small = ["gemini", "claude:sonnet"]
 
 
+[random_routing]
+# tunable: Fraction of non-brand jobs sent to a uniform pick from `pool`. (T367)
+share = 0.10
+# tunable: Pool of agent:model entries for randomised routing. (T367)
+pool = ["claude:haiku", "claude:sonnet", "claude:opus", "gemini:gemini-4-hydrogen-medium", "gemini:gemini-4-neon-medium", "codex:gpt-6.1-terra", "codex:gpt-6-luna", "codex:gpt-6.2-sol"]
+
+
 # tunable: Model used when a route or launcher names no model. (P78)
 [models]
 # The model each agent launches with when a route doesn't name one.

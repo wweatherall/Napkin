@@ -2099,5 +2099,102 @@ check("H558: merge_row records model, thinking, integrators, score, routed, quot
       _row_558)
 shutil.rmtree(_m558, ignore_errors=True)
 
+# H560: random_routing settings, route_for, may_take, launch/attempt record, live_label, and merge_row
+import hopper_settings as _hs560
+_s560, _probs560 = _hs560.read(os.path.join(HERE, "hopper_settings.toml"))
+check("H560: hopper_settings.toml [random_routing] reads cleanly with 10% share and 8-model pool",
+      not _probs560 and _s560["random_routing"]["share"] == 0.10
+      and len(_s560["random_routing"]["pool"]) == 8
+      and ("codex", "gpt-6.1-terra") in _s560["random_routing"]["pool"]
+      and ("codex", "gpt-6-luna") in _s560["random_routing"]["pool"]
+      and ("codex", "gpt-6.2-sol") in _s560["random_routing"]["pool"]
+      and ("codex", "gpt-6.2-astra") not in _s560["random_routing"]["pool"],
+      (_probs560, _s560["random_routing"]))
+
+_bad_toml_dir = tempfile.mkdtemp(prefix="napkin-h560-cfg-")
+_bad_toml = os.path.join(_bad_toml_dir, "bad.toml")
+with open(_bad_toml, "w", encoding="utf-8") as _f:
+    _f.write('[random_routing]\nshare = 1.5\npool = []\n')
+_bs560, _bprobs560 = _hs560.read(_bad_toml)
+check("H560: hopper_settings.read rejects out-of-range share and empty pool",
+      len(_bprobs560) == 2 and _bs560["random_routing"]["share"] == 0.10
+      and len(_bs560["random_routing"]["pool"]) == 8,
+      (_bprobs560, _bs560["random_routing"]))
+shutil.rmtree(_bad_toml_dir, ignore_errors=True)
+
+_pool_560 = [("claude", "opus"), ("gemini", "gemini-4-neon-medium"), ("codex", "gpt-6.2-sol")]
+_j560_small = {"for": "small", "brand": None, "touches": {"viewport/a.gd": None}}
+_j560_brand = {"for": "small", "brand": "claude", "touches": {"viewport/a.gd": None}}
+
+with patch.object(job, "_settings", lambda: {"routes": _routes_557, "random_routing": {"share": 0.0, "pool": _pool_560}}):
+    _picks_0 = [job._pick_route(_j560_small, {}, rng=_random.Random(i)) for i in range(20)]
+    check("H560: share 0 never randomises",
+          all(p == ("gemini", None, "rule") for p in _picks_0), _picks_0[:5])
+
+with patch.object(job, "_settings", lambda: {"routes": _routes_557, "random_routing": {"share": 1.0, "pool": _pool_560}}):
+    _picks_1 = [job._pick_route(_j560_small, {}, rng=_random.Random(i)) for i in range(30)]
+    check("H560: share 1 picks only pool entries and can pick outside the job's tier",
+          all(p[2] == "random" and (p[0], p[1]) in _pool_560 for p in _picks_1)
+          and any(p[0] == "codex" for p in _picks_1), _picks_1[:5])
+    _picks_low = [job._pick_route(_j560_small, {"codex": True, "claude": True}, rng=_random.Random(i)) for i in range(10)]
+    check("H560: share 1 skips low agents in pool",
+          all(p == ("gemini", "gemini-4-neon-medium", "random") for p in _picks_low), _picks_low[:3])
+    _pick_all_low = job._pick_route(_j560_small, {"claude": True, "gemini": True, "codex": True}, rng=_random.Random(0))
+    check("H560: all pool agents low returns None", _pick_all_low is None, _pick_all_low)
+    _picks_brand = [job._pick_route(_j560_brand, {}, rng=_random.Random(i)) for i in range(20)]
+    check("H560: brand job is never randomised",
+          all(p == ("claude", "sonnet", "rule") for p in _picks_brand), _picks_brand[:5])
+    check("H560: may_take still follows routes for a free agent",
+          not job.may_take(_j560_small, "codex") and job.may_take(_j560_small, "gemini"))
+
+_r560 = repo()
+write(_r560, "docs/handoff/H930-a.md", "### H930 — T1: a\n\nAuthor: x | Date: 2026-12-13 | Status: open | For: small\n\nTouches: viewport/a.gd.\n")
+write(_r560, "BOARD.md", "Order: H930\n")
+sh(_r560, "git", "add", "-A"); sh(_r560, "git", "commit", "-qm", "h560")
+
+with patch.object(job, "_settings", lambda: {"routes": _routes_557, "random_routing": {"share": 1.0, "pool": [("codex", "gpt-6.2-sol")]}}):
+    _st560 = job.read_state(job.state_path(_r560))
+    _j560_all, _o560 = job.main_view(_r560)
+    _cand560 = job._next_hopper_candidate(_r560, _st560, _j560_all, _o560, {}, "all at once", low={})
+    check("H560: _next_hopper_candidate picks pool agent for small job when share=1",
+          _cand560[0]["id"] == "H930" and _cand560[1:] == ("codex", "gpt-6.2-sol", "random"), _cand560)
+    _st560.setdefault("overrides", {})["H930"] = {"agent": "gemini", "model": None}
+    _cand560_ov = job._next_hopper_candidate(_r560, _st560, _j560_all, _o560, {}, "all at once", low={})
+    check("H560: SEND_A_JOB override is never randomised",
+          _cand560_ov[0]["id"] == "H930" and _cand560_ov[1:] == ("gemini", None, "rule"), _cand560_ov)
+
+    # Simulate hopper launch -> take -> live_label -> record_attempt -> merge_row
+    _launched560 = []
+    with patch.object(job, "quota_low", lambda *_: {}):
+        job.hopper_step(_r560, now=1000, launcher=lambda *a: (_launched560.append(a), 0)[1], out=lambda *_: None)
+    _st560_launched = job.read_state(job.state_path(_r560))
+    check("H560: hopper_step launches pool agent and records routed='random'",
+          _launched560 == [("codex", "gpt-6.2-sol")]
+          and _st560_launched.get("launched", {}).get("H930", {}).get("routed") == "random",
+          (_launched560, _st560_launched.get("launched")))
+    _picked560, _ = job.takeable(_r560, _st560_launched, "codex", _j560_all, _o560, {}, pace="all at once")
+    _free_codex, _ = job.takeable(_r560, {"jobs": {}, "launched": {}}, "codex", _j560_all, _o560, {}, pace="all at once")
+    check("H560: pool agent can take when launched there, not as a free agent",
+          _picked560 is not None and _picked560["id"] == "H930" and _free_codex is None,
+          (_picked560 and _picked560["id"], _free_codex))
+
+    with job.locked(job.state_path(_r560)) as _lst:
+        _li = _lst["launched"].pop("H930")
+        _lst["jobs"]["H930"] = {"state": "in progress", "agent": "codex", "session": "s560", "taken": 1000,
+                                "beat": 1000, "attempt": 1, "routed": _li["routed"]}
+    _st_after = job.read_state(job.state_path(_r560))
+    _lbl560 = job.live_label(_st_after["jobs"]["H930"], 1000, 1000)
+    _tbl560 = job.table(_r560, _st_after, _j560_all, _o560, 1000)
+    check("H560: live_label and board table show (random)",
+          "(random)" in _lbl560 and "(random)" in _tbl560, (_lbl560, _tbl560))
+    job.record_attempt(job.state_path(_r560), "H930", _st_after["jobs"]["H930"], 1100, "done", lambda _: None)
+    _att560 = [json.loads(l) for l in open(os.path.join(_r560, ".git", job.ATTEMPTS_FILE), encoding="utf-8")]
+    _m560_stats = integrate.job_metrics.attempt_stats("H930", _att560, _st_after, 1200)
+    check("H560: attempt record and job_metrics.attempt_stats record routed='random'",
+          len(_att560) == 1 and _att560[0]["routed"] == "random" and _m560_stats["routed"] == "random",
+          (_att560, _m560_stats))
+
+shutil.rmtree(_r560, ignore_errors=True)
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

@@ -1,6 +1,6 @@
 ### H560 — The hopper routes a tenth of jobs to a random model from a wide pool, and says so (T367)
 
-Author: opus-integrator | Date: 2026-12-13 | Status: open | For: small
+Author: opus-integrator | Date: 2026-12-13 | Status: answered | For: small
 
 Item: T367
 Completes: T367
@@ -38,3 +38,11 @@ Request:
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`; `python3 tools/hopper_settings.py`.
 
 Result line: where the share and pool live and how a random launch is recorded.
+
+Response:
+Added `[random_routing]` (`share = 0.10`, 8-model `pool`) to `tools/hopper_settings.toml` with validation in `tools/hopper_settings.py`, implemented random routing in `tools/job.py` (`_pick_route`, `route_for`, `_next_hopper_candidate`, `takeable`, `hopper_step`, `take`, `record_attempt`, `live_label`), and updated `tools/job_metrics.py` (`attempt_stats` / `merge_row`) so `merge_row` reads `routed` instead of hardcoding `"rule"`. Added tests in `tools/test_integrate.py` (`INTEGRATE TESTS: 190 passed, 0 failed`), ran `python3 tools/hopper_settings.py` (clean), and ran `tools/TEST_YOUR_CODE_FAST.sh` (all 16 tools suites passed).
+
+Changed from the brief:
+- `tools/job_metrics.py`: updated `attempt_stats` and `merge_row` to read `routed` from the attempt record / queue state instead of hardcoding `"rule"` (P73 mechanical consequence of requirement 3).
+
+Result: `share` (0.10) and `pool` (8 models) live under `[random_routing]` in `tools/hopper_settings.toml` (checked by `tools/hopper_settings.py`); a random launch records `routed: "random"` on `st["launched"][jid]`, `st["jobs"][jid]` (and `"(random)"` in `live_label`), and `napkin-job-attempts.jsonl` via `record_attempt`, which `job_metrics.merge_row` reads.
