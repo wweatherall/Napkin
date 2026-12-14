@@ -2053,5 +2053,51 @@ check("H557: board table shows score beside For:",
       "| large · 3 |" in _tbl557 and "| medium, Claude · 0 |" in _tbl557, _tbl557)
 shutil.rmtree(_t557, ignore_errors=True)
 
+# H558: job_metrics.merge_row records attribution, score, routed, quota, and app line counts
+_m558 = repo()
+write(_m558, "worker/push.py", "def a():\n    return 1\n")
+write(_m558, "worker/test_push.py", "assert True\n")
+write(_m558, "docs/handoff/H920-push.md",
+      "### H920 — T999: push\n\nAuthor: int-brief | Date: 2026-12-13 | Status: open | For: small\n\n"
+      "Touches: worker/push.py, worker/test_push.py.\n")
+sh(_m558, "git", "add", "-A"); sh(_m558, "git", "commit", "-qm", "base")
+sh(_m558, "git", "checkout", "-qb", "gemini/h920-push")
+write(_m558, "worker/push.py", "def a():\n    x = 2\n    return x\n")
+write(_m558, "worker/test_push.py", "assert True\nassert 1 == 1\n")
+sh(_m558, "git", "add", "-A"); sh(_m558, "git", "commit", "-qm", "H920 work")
+sh(_m558, "git", "checkout", "-q", "main")
+sh(_m558, "git", "merge", "--no-ff", "-q", "gemini/h920-push", "-m",
+   "Merge branch 'gemini/h920-push'\n\nMerged by tools/integrate.py (int-merge)")
+_merge_sha_558 = sh(_m558, "git", "rev-parse", "HEAD").stdout.strip()
+_common_558 = os.path.join(_m558, ".git")
+with open(os.path.join(_common_558, "napkin-usage.jsonl"), "w", encoding="utf-8") as _uf:
+    _uf.write(json.dumps({"job": "H920", "event": "return", "model": "gemini-4-hydrogen-medium",
+                          "quota_deltas": {"gemini-5h": 0.01, "gemini-weekly": 0.002}}) + "\n")
+    _uf.write(json.dumps({"job": "H920", "event": "merge", "model": "gemini-4-hydrogen-medium",
+                          "quota_deltas": {"gemini-5h": 0.025, "gemini-weekly": 0.003}}) + "\n")
+integrate.integrator.write(os.path.join(_common_558, "napkin-integrator.lock"), {
+    "holder": "int-merge", "model": "gpt-6.2-sol",
+    "holders": [{"holder": "int-brief", "model": "claude-opus-5-5"},
+                {"holder": "int-merge", "model": "gpt-6.2-sol"}],
+})
+_row_558 = integrate.job_metrics.merge_row(
+    integrate.Path(_m558), "H920", _merge_sha_558, 0, [], {"jobs": {}, "events": []}, set(),
+)
+check("H558: merge_row records model, thinking, integrators, score, routed, quota, and app lines",
+      _row_558["model"] == "gemini-4-hydrogen-medium"
+      and _row_558["thinking"] == "medium"
+      and _row_558["brief_integrator"] == "int-brief"
+      and _row_558["brief_integrator_model"] == "claude-opus-5-5"
+      and _row_558["merge_integrator"] == "int-merge"
+      and _row_558["merge_integrator_model"] == "gpt-6.2-sol"
+      and _row_558["score"] == 2
+      and _row_558["routed"] == "rule"
+      and _row_558["quota_5h"] == 0.035
+      and _row_558["quota_weekly"] == 0.005
+      and _row_558["app_lines_added"] == 2
+      and _row_558["app_lines_deleted"] == 1,
+      _row_558)
+shutil.rmtree(_m558, ignore_errors=True)
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

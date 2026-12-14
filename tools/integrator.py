@@ -21,6 +21,7 @@ import contextlib
 import fcntl
 import json
 import os
+from pathlib import Path
 import subprocess
 import sys
 import time
@@ -137,6 +138,150 @@ def agent_process(pid=None, ps=None):
     return None
 
 
+def agent_kind(pid=None, ps=None, env=None):
+    """Return 'claude', 'codex', or 'gemini' for the nearest ancestor agent CLI process (or env), else None."""
+    ps = ps or (lambda p: subprocess.run(["ps", "-o", "ppid=,lstart=,comm=", "-p", str(p)],
+                                         capture_output=True, text=True).stdout.split())
+    cur = os.getppid() if pid is None else pid
+    for _ in range(12):
+        if cur <= 1:
+            break
+        fields = ps(cur)
+        if len(fields) < 7:
+            break
+        ppid, comm = int(fields[0]), " ".join(fields[6:])
+        name = os.path.basename(comm).lstrip("-")
+        if name in AGENT_NAMES:
+            return name
+        cur = ppid
+    environ = os.environ if env is None else env
+    if environ.get("CLAUDECODE") or environ.get("CLAUDE_CODE_SESSION_ID"):
+        return "claude"
+    if any(k.startswith("CODEX") for k in environ):
+        return "codex"
+    if environ.get("ANTIGRAVITY_AGENT") or environ.get("ANTIGRAVITY_CONVERSATION_ID"):
+        return "gemini"
+    return None
+
+
+def _latest_file(paths):
+    best, best_mtime = None, -1.0
+    for p in paths:
+        try:
+            mt = p.stat().st_mtime
+        except OSError:
+            continue
+        if mt > best_mtime:
+            best, best_mtime = p, mt
+    return best
+
+
+def _model_from_claude(path):
+    model = None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if "model" not in line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if row.get("type") == "assistant" and isinstance(row.get("message"), dict):
+                    m = row["message"].get("model")
+                    if isinstance(m, str) and m and m != "<synthetic>":
+                        model = m
+    except OSError:
+        return None
+    return model
+
+
+def _model_from_codex(path):
+    model = None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if "model" not in line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if row.get("type") in ("session_meta", "turn_context"):
+                    m = (row.get("payload") or {}).get("model")
+                    if isinstance(m, str) and m:
+                        model = m
+    except OSError:
+        return None
+    return model
+
+
+def _model_from_gemini(path):
+    model = None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if "PLANNER_RESPONSE" not in line:
+                    continue
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if row.get("type") == "PLANNER_RESPONSE":
+                    m = row.get("model")
+                    if isinstance(m, str) and m:
+                        model = m
+    except OSError:
+        return None
+    return model
+
+
+def lookup_model(agent, session=None, *, claude_dir=None, codex_dir=None, gemini_dir=None, env=None):
+    """Read the running session's model from the agent's transcript directory, or None if unavailable."""
+    environ = os.environ if env is None else env
+    if agent == "claude":
+        base = Path(claude_dir).expanduser() if claude_dir is not None else Path.home() / ".claude" / "projects"
+        if not base.is_dir():
+            return None
+        sid = session or environ.get("CLAUDE_CODE_SESSION_ID")
+        paths = list(base.glob(f"*/{sid}.jsonl")) if sid else list(base.glob("*/*.jsonl"))
+        target = _latest_file(paths)
+        return _model_from_claude(target) if target else None
+    if agent == "codex":
+        default_codex = environ.get("CODEX_SESSIONS_DIR") or str(Path.home() / ".codex" / "sessions")
+        base = Path(codex_dir if codex_dir is not None else default_codex).expanduser()
+        if not base.is_dir():
+            return None
+        sid = session or environ.get("CODEX_SESSION_ID") or environ.get("CODEX_THREAD_ID")
+        paths = list(base.rglob("rollout-*.jsonl"))
+        if sid:
+            matched = [p for p in paths if sid in p.name]
+            if not matched:
+                for p in paths:
+                    try:
+                        first = json.loads(p.open(encoding="utf-8", errors="replace").readline())
+                        if (first.get("payload") or {}).get("id") == sid:
+                            matched.append(p)
+                            break
+                    except (OSError, ValueError):
+                        continue
+            paths = matched
+        target = _latest_file(paths)
+        return _model_from_codex(target) if target else None
+    if agent == "gemini":
+        default_gemini = environ.get("AGY_BRAIN_DIR") or str(Path.home() / ".gemini" / "antigravity-cli" / "brain")
+        base = Path(gemini_dir if gemini_dir is not None else default_gemini).expanduser()
+        if not base.is_dir():
+            return None
+        sid = session or environ.get("ANTIGRAVITY_CONVERSATION_ID")
+        if sid:
+            target = base / sid / ".system_generated" / "logs" / "transcript.jsonl"
+            return _model_from_gemini(target) if target.is_file() else None
+        target = _latest_file(base.glob("*/.system_generated/logs/transcript.jsonl"))
+        return _model_from_gemini(target) if target else None
+    return None
+
+
 def after_clear(path, agent=None, out=print):
     """SessionStart hook (source clear): remind a cleared session that it is still the integrator."""
     held = read(path) or {}
@@ -181,9 +326,19 @@ def _take(path, name, william, hopper, state_file, out, now):
         log.append(f"{stamp()} {name} took lock by hopper (P74){prev}")
     elif held and held.get("holder") != name:
         log.append(f"{stamp()} William handed it from {held['holder']} to {name}")
-    write(path, {"holder": name, "since": stamp() if not held or held.get("holder") != name else held["since"],
+    since = stamp() if not held or held.get("holder") != name else held["since"]
+    now_stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(now))
+    holder_agent = agent_kind()
+    model = lookup_model(holder_agent) if holder_agent else None
+    holders = list((held or {}).get("holders") or [])
+    if not holders or holders[-1].get("holder") != name or holders[-1].get("model") != model:
+        if holders and holders[-1].get("until") is None:
+            holders[-1] = {**holders[-1], "until": now_stamp}
+        holders.append({"holder": name, "agent": holder_agent, "model": model, "since": since, "until": None})
+    write(path, {"holder": name, "since": since,
                  "seen": time.strftime(SEEN_FORMAT, time.localtime(now)), "log": log[-20:],
-                 "agent": agent_process()})
+                 "agent": agent_process(), "holder_agent": holder_agent, "model": model,
+                 "holders": holders[-20:]})
     out(f"{name} is the integrator")
     return True
 

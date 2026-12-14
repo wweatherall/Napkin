@@ -115,5 +115,43 @@ check("after-clear reminds the same agent process it is the integrator",
 check("after-clear says nothing to another process (or a reused pid)",
       not g.after_clear(clear_lock, agent={"pid": 40, "started": "later"}, out=said.append) and len(said) == 1)
 
+# H558: model lookup on fake transcript folders and holder history on take
+fake_tx = tempfile.mkdtemp(prefix="lock-tx-")
+c_proj = os.path.join(fake_tx, "claude", "-proj")
+os.makedirs(c_proj, exist_ok=True)
+with open(os.path.join(c_proj, "sess-1.jsonl"), "w", encoding="utf-8") as f:
+    f.write(json.dumps({"type": "assistant", "message": {"model": "<synthetic>"}}) + "\n")
+    f.write(json.dumps({"type": "assistant", "message": {"model": "claude-opus-5-5"}}) + "\n")
+x_sess = os.path.join(fake_tx, "codex", "2026", "12", "13")
+os.makedirs(x_sess, exist_ok=True)
+with open(os.path.join(x_sess, "rollout-2026-12-13-abc.jsonl"), "w", encoding="utf-8") as f:
+    f.write(json.dumps({"type": "session_meta", "payload": {"id": "abc", "model": "gpt-6.2-sol"}}) + "\n")
+g_sess = os.path.join(fake_tx, "gemini", "conv-1", ".system_generated", "logs")
+os.makedirs(g_sess, exist_ok=True)
+with open(os.path.join(g_sess, "transcript.jsonl"), "w", encoding="utf-8") as f:
+    f.write(json.dumps({"type": "PLANNER_RESPONSE", "model": "gemini-4-neon-medium"}) + "\n")
+
+check("H558: lookup_model reads Claude, Codex, and Gemini models from fake transcript folders",
+      g.lookup_model("claude", "sess-1", claude_dir=os.path.join(fake_tx, "claude")) == "claude-opus-5-5"
+      and g.lookup_model("codex", "abc", codex_dir=os.path.join(fake_tx, "codex")) == "gpt-6.2-sol"
+      and g.lookup_model("gemini", "conv-1", gemini_dir=os.path.join(fake_tx, "gemini")) == "gemini-4-neon-medium"
+      and g.lookup_model("claude", "missing", claude_dir=os.path.join(fake_tx, "claude")) is None)
+
+hist_lock = os.path.join(fake_tx, "hist.lock")
+with patch.object(g, "agent_kind", return_value="claude"), patch.object(g, "lookup_model", return_value="claude-opus-5-5"):
+    g.take(hist_lock, "int-1", out=quiet, now=1000)
+with patch.object(g, "agent_kind", return_value="gemini"), patch.object(g, "lookup_model", return_value="gemini-4-neon-medium"):
+    g.take(hist_lock, "int-2", william=True, out=quiet, now=2000)
+held_hist = g.read(hist_lock)
+check("H558: take records holder_agent, model, and holders history with hand-over until",
+      held_hist["holder_agent"] == "gemini"
+      and held_hist["model"] == "gemini-4-neon-medium"
+      and len(held_hist["holders"]) == 2
+      and held_hist["holders"][0]["holder"] == "int-1"
+      and held_hist["holders"][0]["model"] == "claude-opus-5-5"
+      and held_hist["holders"][0]["until"] is not None
+      and held_hist["holders"][1]["holder"] == "int-2"
+      and held_hist["holders"][1]["until"] is None)
+
 print(f"LOCK TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

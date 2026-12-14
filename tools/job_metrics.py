@@ -28,6 +28,7 @@ from tempfile import NamedTemporaryFile
 
 import handoff
 import hopper_settings
+import integrator
 import job
 from protocol_map import _load_op_contracts
 import sort_decision_log
@@ -219,12 +220,14 @@ def inventory(root):
     return json_file(root / "tests/test_inventory.json", {}).get("checks", [])
 
 
-def branch_diff(root, merge):
-    """Use the merge base of the two parents, so main-only commits and merge bookkeeping stay out."""
+def _diff_numstat(root, merge):
+    """Return (paths_total_dict, app_lines_added, app_lines_deleted) from the merge base of the two parents."""
     from integrate import IGNORED
 
     data = git(root, "diff", "--numstat", "-z", "--no-renames", f"{merge}^1...{merge}^2", "--")
     paths = {}
+    app_added = 0
+    app_deleted = 0
     for item in data.split("\0"):
         if not item:
             continue
@@ -232,8 +235,18 @@ def branch_diff(root, merge):
         if (path.startswith(IGNORED) or path in {job.FEEDBACK_FILE, JOBS, "docs/dependency-map.md"}
                 or path.endswith(".uid")):
             continue
-        paths[path] = int(added) + int(deleted) if added.isdecimal() and deleted.isdecimal() else 0
-    return paths
+        a = int(added) if added.isdecimal() else 0
+        d = int(deleted) if deleted.isdecimal() else 0
+        paths[path] = a + d
+        if job._is_app_code(path):
+            app_added += a
+            app_deleted += d
+    return paths, app_added, app_deleted
+
+
+def branch_diff(root, merge):
+    """Use the merge base of the two parents, so main-only commits and merge bookkeeping stay out."""
+    return _diff_numstat(root, merge)[0]
 
 
 def attempt_stats(jid, attempts, queue, merged_at):
@@ -258,7 +271,295 @@ def attempt_stats(jid, attempts, queue, merged_at):
     }
 
 
-def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=False):
+NEW_FIELDS = (
+    "model", "thinking", "brief_integrator", "brief_integrator_model",
+    "merge_integrator", "merge_integrator_model", "score", "routed",
+    "quota_5h", "quota_weekly", "app_lines_added", "app_lines_deleted",
+)
+
+
+def _thinking_for_model(model):
+    if not model:
+        return None
+    m = model.strip().lower()
+    if "high" in m:
+        return "high"
+    if "medium" in m:
+        return "medium"
+    if "low" in m:
+        return "low"
+    return "default"
+
+
+def _load_usage_by_job(root):
+    by_job = defaultdict(list)
+    path = Path(job.common_dir(root)) / "napkin-usage.jsonl"
+    for row in json_lines(path, tolerate_partial=True):
+        jid = row.get("job")
+        if jid:
+            by_job[jid].append(row)
+    return by_job
+
+
+def _usage_stats(usage_rows):
+    model = None
+    thinking = None
+    for row in reversed(usage_rows):
+        if model is None:
+            model = row.get("model") or (row.get("session_metrics") or {}).get("model")
+        if thinking is None and row.get("thinking"):
+            thinking = row.get("thinking")
+        if model is not None and thinking is not None:
+            break
+    if thinking is None:
+        thinking = _thinking_for_model(model)
+
+    final_row = next((r for r in reversed(usage_rows) if r.get("event") == "merge"), None)
+    if final_row is None:
+        final_row = next((r for r in reversed(usage_rows) if r.get("event") == "done"), None)
+    quota_rows = [r for r in usage_rows if r.get("event") == "return"]
+    if final_row is not None:
+        quota_rows.append(final_row)
+    if not quota_rows:
+        fallback = next((r for r in reversed(usage_rows) if r.get("quota_deltas")), None)
+        if fallback is not None:
+            quota_rows = [fallback]
+
+    q5_total, has_q5 = 0.0, False
+    qw_total, has_qw = 0.0, False
+    for row in quota_rows:
+        qd = row.get("quota_deltas") or {}
+        for k, v in qd.items():
+            if not isinstance(v, (int, float)):
+                continue
+            if k.endswith("-5h"):
+                q5_total += v
+                has_q5 = True
+            elif k.endswith("-weekly") or k.endswith("-7d"):
+                qw_total += v
+                has_qw = True
+    return {
+        "model": model,
+        "thinking": thinking,
+        "quota_5h": round(q5_total, 6) if has_q5 else None,
+        "quota_weekly": round(qw_total, 6) if has_qw else None,
+    }
+
+
+def _parse_iso_ts(raw):
+    if isinstance(raw, (int, float)):
+        return float(raw)
+    if not raw or not isinstance(raw, str):
+        return None
+    try:
+        return datetime.fromisoformat(raw.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def _build_transcript_index():
+    """Scan local Claude, Codex, and Gemini transcripts for merge and brief-authoring tool calls."""
+    merge_events = []
+    brief_events = []
+    home = Path.home()
+
+    def add_event(ts, agent, model, cmd, is_merge, is_brief):
+        if ts is None or not model:
+            return
+        if is_merge:
+            merge_events.append((ts, agent, model, cmd))
+        if is_brief:
+            brief_events.append((ts, agent, model, cmd))
+
+    for p in (home / ".claude" / "projects").glob("*/*.jsonl"):
+        try:
+            txt = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if ("MERGE_JOB" not in txt and "MERGE_THE_BATCH" not in txt and "integrate.py" not in txt
+                and "docs/handoff/" not in txt and "PICK_UP_A_TO_DO" not in txt):
+            continue
+        cur_model = None
+        for line in txt.splitlines():
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if row.get("type") == "assistant":
+                msg = row.get("message") or {}
+                m = msg.get("model") if isinstance(msg, dict) else None
+                if isinstance(m, str) and m and m != "<synthetic>":
+                    cur_model = m
+                ts = _parse_iso_ts(row.get("timestamp"))
+                content = msg.get("content") if isinstance(msg, dict) else None
+                for b in content if isinstance(content, list) else ():
+                    if not isinstance(b, dict) or b.get("type") != "tool_use":
+                        continue
+                    tname = b.get("name", "")
+                    inp = b.get("input") or {}
+                    cmd = str(inp.get("command") or inp.get("file_path") or inp.get("path") or "")
+                    is_m = tname in ("Bash", "bash") and any(k in cmd for k in ("MERGE_JOB", "MERGE_THE_BATCH", "integrate.py"))
+                    is_b = ((tname in ("Write", "Edit", "MultiEdit") and "docs/handoff/" in cmd)
+                            or (tname in ("Bash", "bash") and ("PICK_UP_A_TO_DO" in cmd or "docs/handoff/" in cmd)))
+                    add_event(ts, "claude", cur_model, cmd, is_m, is_b)
+
+    codex_dir = Path(integrator.os.environ.get("CODEX_SESSIONS_DIR", home / ".codex" / "sessions")).expanduser()
+    for p in codex_dir.rglob("rollout-*.jsonl") if codex_dir.is_dir() else ():
+        try:
+            txt = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if ("MERGE_JOB" not in txt and "MERGE_THE_BATCH" not in txt and "integrate.py" not in txt
+                and "docs/handoff/" not in txt and "PICK_UP_A_TO_DO" not in txt):
+            continue
+        cur_model = None
+        for line in txt.splitlines():
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if row.get("type") in ("session_meta", "turn_context"):
+                m = (row.get("payload") or {}).get("model")
+                if isinstance(m, str) and m:
+                    cur_model = m
+            elif row.get("type") == "response_item":
+                pl = row.get("payload") or {}
+                if pl.get("type") in ("function_call", "custom_tool_call"):
+                    cmd = str(pl.get("arguments") or pl.get("input") or "")
+                    ts = _parse_iso_ts(row.get("timestamp"))
+                    is_m = any(k in cmd for k in ("MERGE_JOB", "MERGE_THE_BATCH", "integrate.py"))
+                    is_b = "PICK_UP_A_TO_DO" in cmd or ("docs/handoff/" in cmd and ("apply_patch" in str(pl.get("name", "")) or "cat >" in cmd or "write" in cmd.lower()))
+                    add_event(ts, "codex", cur_model, cmd, is_m, is_b)
+
+    agy_dir = Path(integrator.os.environ.get("AGY_BRAIN_DIR", home / ".gemini" / "antigravity-cli" / "brain")).expanduser()
+    for p in agy_dir.glob("*/.system_generated/logs/transcript.jsonl") if agy_dir.is_dir() else ():
+        try:
+            txt = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if ("MERGE_JOB" not in txt and "MERGE_THE_BATCH" not in txt and "integrate.py" not in txt
+                and "docs/handoff/" not in txt and "PICK_UP_A_TO_DO" not in txt):
+            continue
+        for line in txt.splitlines():
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if row.get("type") == "PLANNER_RESPONSE":
+                m = row.get("model")
+                ts = _parse_iso_ts(row.get("created_at") or row.get("timestamp"))
+                for tc in row.get("tool_calls") or ():
+                    tname = tc.get("name", "")
+                    cmd = str(tc.get("args") or "")
+                    is_m = tname == "run_command" and any(k in cmd for k in ("MERGE_JOB", "MERGE_THE_BATCH", "integrate.py"))
+                    is_b = ((tname in ("write_file", "edit_file") and "docs/handoff/" in cmd)
+                            or (tname == "run_command" and "PICK_UP_A_TO_DO" in cmd))
+                    add_event(ts, "gemini", m, cmd, is_m, is_b)
+
+    merge_events.sort(key=lambda e: e[0])
+    brief_events.sort(key=lambda e: e[0])
+    return {"merge": merge_events, "brief": brief_events}
+
+
+def _match_merge_model(transcript_index, ts, jid, holder):
+    if not transcript_index or ts is None:
+        return None
+    cands = [e for e in transcript_index["merge"]
+             if ts - 900 <= e[0] <= ts + 30
+             and (holder in e[3] or jid in e[3] or jid.lower() in e[3]
+                  or "MERGE_THE_BATCH" in e[3] or "--batch" in e[3])]
+    if not cands:
+        return None
+    cands.sort(key=lambda e: (0 if holder in e[3] else 1, 0 if jid.lower() in e[3].lower() else 1, abs(ts - e[0])))
+    return cands[0][2]
+
+
+def _brief_creation_ts(root, jid):
+    res = job.git(root, "log", "--diff-filter=A", "-n", "1", "--format=%ct", "--", f"docs/handoff/{jid}-*.md")
+    out = res.stdout.strip()
+    if out.isdigit():
+        return int(out)
+    return None
+
+
+def _expected_agent(author):
+    low = (author or "").lower()
+    if any(k in low for k in ("claude", "comitatus-03", "opus-integrator", "integrator-opus")):
+        return "claude"
+    if "gemini" in low:
+        return "gemini"
+    if "codex" in low:
+        return "codex"
+    return None
+
+
+def _match_brief_model(root, transcript_index, jid, brief_author):
+    if not transcript_index:
+        return None
+    ts = _brief_creation_ts(root, jid)
+    want_agent = _expected_agent(brief_author)
+    pool = [e for e in transcript_index["brief"] if not want_agent or e[1] == want_agent]
+    if ts is not None:
+        cands = [e for e in pool if ts - 86400 <= e[0] <= ts + 60 and f"{jid}-" in e[3]]
+        if not cands:
+            cands = [e for e in pool if ts - 600 <= e[0] <= ts + 30]
+        if cands:
+            cands.sort(key=lambda e: (0 if f"{jid}-" in e[3] else 1, abs(ts - e[0])))
+            return cands[0][2]
+    else:
+        cands = [e for e in pool if f"{jid}-" in e[3]]
+        if cands:
+            return cands[-1][2]
+    return None
+
+
+def _model_from_lock(lock_data, holder):
+    if not lock_data or not holder or holder == "unknown":
+        return None
+    if lock_data.get("holder") == holder and lock_data.get("model"):
+        return lock_data["model"]
+    for entry in reversed(lock_data.get("holders") or ()):
+        if entry.get("holder") == holder and entry.get("model"):
+            return entry["model"]
+    return None
+
+
+def _integrator_fields(root, jid, merge, epoch, original, lock_data, transcript_index, *, historical=False):
+    brief_author = (field(original, "Author") or "").split("|", 1)[0].strip() or "unknown"
+    if brief_author.lower().startswith("hopper"):
+        brief_model = "hopper"
+    else:
+        brief_model = _model_from_lock(lock_data, brief_author)
+        if not brief_model and historical:
+            brief_model = _match_brief_model(root, transcript_index, jid, brief_author)
+        brief_model = brief_model or "unknown"
+
+    msg = git(root, "show", "-s", "--format=%B", merge)
+    m = re.search(r"Merged by tools/integrate\.py \(([^)]+)\)", msg)
+    merge_holder = m[1].strip() if m else ((lock_data or {}).get("holder") or "unknown")
+    merge_model = _model_from_lock(lock_data, merge_holder) if not historical else None
+    if not merge_model and historical:
+        merge_model = _match_merge_model(transcript_index, int(epoch), jid, merge_holder)
+    if not merge_model and not historical:
+        merge_model = _model_from_lock(lock_data, merge_holder)
+    merge_model = merge_model or "unknown"
+
+    return {
+        "brief_integrator": brief_author,
+        "brief_integrator_model": brief_model,
+        "merge_integrator": merge_holder,
+        "merge_integrator_model": merge_model,
+    }
+
+
+def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=False,
+              usage_by_job=None, lock_data=None, transcript_index=None):
     from integrate import RESPONSE_HEADING, _response_body, changed_from_brief, response_values
 
     when = git(root, "show", "-s", "--format=%ct %cI", merge).strip()
@@ -274,7 +575,11 @@ def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=F
     response = _response_body(brief)
     original = RESPONSE_HEADING.split(brief, maxsplit=1)[0]
     feedback = feedback_entries(at(root, merge, job.FEEDBACK_FILE))[jid]
-    paths = branch_diff(root, merge)
+    paths, app_added, app_deleted = _diff_numstat(root, merge)
+    if usage_by_job is None:
+        usage_by_job = _load_usage_by_job(root)
+    if lock_data is None:
+        lock_data = integrator.read(integrator.lock_path(root)) or {}
     row = attempt_stats(jid, attempts, queue, int(epoch))
     row.update(
         job=jid, merge=merge, merged=stamp, kind=field(original, "Kind"),
@@ -284,7 +589,13 @@ def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=F
         freecad=" ".join(response_values(response, "From FreeCAD")) if response else None,
         feedback=[feedback_link(title, jid) for title, _, _ in feedback],
         fail_cases_hit=fail_cases(original, names), brief_effort=brief_effort(original),
+        score=job.touches_score(handoff.touches(original))[0],
+        routed="rule",
+        app_lines_added=app_added,
+        app_lines_deleted=app_deleted,
     )
+    row.update(_usage_stats(usage_by_job.get(jid, ())))
+    row.update(_integrator_fields(root, jid, merge, epoch, original, lock_data, transcript_index, historical=historical))
     if feedback:
         row["agent"] = feedback[-1][1]
         resubmits = sum(title.endswith(", resubmit)") for title, _, _ in feedback)
@@ -314,18 +625,22 @@ def merge_jobs(root, ref="HEAD"):
             yield jid, merge
 
 
-def append_rows(root, merges, *, historical=False):
+def append_rows(root, merges, *, historical=False, transcript_index=None):
     path = root / JOBS
     rows = json_lines(path)
     have = {row["job"] for row in rows}
     attempts = json_lines(Path(job.common_dir(root)) / job.ATTEMPTS_FILE, tolerate_partial=True)
     queue = job.read_state(job.state_path(root))
     names = {check["name"] for check in inventory(root)}
+    usage_by_job = _load_usage_by_job(root)
+    lock_data = integrator.read(integrator.lock_path(root)) or {}
     added = []
     for jid, ref, regates in merges:
         if jid not in have:
             merge = git(root, "rev-parse", "--verify", ref + "^{commit}").strip()
-            added.append(merge_row(root, jid, merge, regates, attempts, queue, names, historical=historical))
+            added.append(merge_row(root, jid, merge, regates, attempts, queue, names,
+                                   historical=historical, usage_by_job=usage_by_job,
+                                   lock_data=lock_data, transcript_index=transcript_index))
             have.add(jid)
     if added:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -333,6 +648,47 @@ def append_rows(root, merges, *, historical=False):
             for row in added:
                 stream.write((json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n").encode())
     return added
+
+
+def _job_num(jid):
+    m = re.fullmatch(r"H(\d+)", jid or "")
+    return int(m[1]) if m else 0
+
+
+def backfill_fields(root, *, min_job=200, transcript_index=None):
+    """Populate NEW_FIELDS on existing H200+ rows in docs/metrics/jobs.jsonl."""
+    path = root / JOBS
+    rows = json_lines(path)
+    if not rows:
+        return 0
+    if transcript_index is None:
+        transcript_index = _build_transcript_index()
+    attempts = json_lines(Path(job.common_dir(root)) / job.ATTEMPTS_FILE, tolerate_partial=True)
+    queue = job.read_state(job.state_path(root))
+    names = {check["name"] for check in inventory(root)}
+    usage_by_job = _load_usage_by_job(root)
+    lock_data = integrator.read(integrator.lock_path(root)) or {}
+    updated = 0
+    for row in rows:
+        if _job_num(row.get("job")) < min_job:
+            continue
+        fresh = merge_row(root, row["job"], row["merge"], row.get("regates", 0), attempts, queue, names,
+                          historical=True, usage_by_job=usage_by_job, lock_data=lock_data,
+                          transcript_index=transcript_index)
+        changed = False
+        for key in NEW_FIELDS:
+            if key not in row or row.get(key) != fresh[key]:
+                row[key] = fresh[key]
+                changed = True
+        if changed:
+            updated += 1
+    if updated:
+        with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
+            for row in rows:
+                tmp.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
+            tmp_path = Path(tmp.name)
+        tmp_path.replace(path)
+    return updated
 
 
 def aggregate(rows, key, operation):
@@ -786,8 +1142,11 @@ def main(argv=None):
                     findings(root, json_lines(root / JOBS), added=rows)
                 print(f"{args.job}: {'recorded' if rows else 'already recorded'}")
             else:
-                rows = append_rows(root, [(jid, merge, None) for jid, merge in merge_jobs(root)], historical=True)
-                print(f"Backfilled {len(rows)} jobs")
+                transcript_index = _build_transcript_index()
+                rows = append_rows(root, [(jid, merge, None) for jid, merge in merge_jobs(root)],
+                                   historical=True, transcript_index=transcript_index)
+                updated = backfill_fields(root, transcript_index=transcript_index)
+                print(f"Backfilled {len(rows)} jobs, updated {updated} rows")
     except (KeyError, OSError, ValueError, RuntimeError) as exc:
         print(f"job metrics: {exc}", file=sys.stderr)
         return 1
