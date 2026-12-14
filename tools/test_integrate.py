@@ -2426,6 +2426,72 @@ check("a plain 'Response:' heading is a response: its Origin line is read (H565)
       == [{"job": "H316", "cause": "coder"}])
 check("'Response (gemini):' is a response heading too",
       integrate.origins("### H9 — x\n\nResponse (gemini):\nOrigin: H1 brief — left out\n") == [{"job": "H1", "cause": "brief"}])
+
+# H575: taking a returned job whose worktree already exists warns about uncommitted edits and commits ahead of main
+_r575 = repo()
+write(_r575, "docs/handoff/H935-leftovers.md",
+      "### H935 — Leftovers test\n\nAuthor: x | Date: 2026-12-13 | Status: open | For: small\n\n"
+      "Kind: tooling\n\nTouches: notes.md\n\nRequest: fix notes.\n")
+write(_r575, "docs/handoff/H936-clean.md",
+      "### H936 — Clean resume test\n\nAuthor: x | Date: 2026-12-13 | Status: open | For: small\n\n"
+      "Kind: tooling\n\nTouches: notes.md\n\nRequest: clean notes.\n")
+write(_r575, "BOARD.md", "Order: H935, H936\n")
+sh(_r575, "git", "add", "-A"); sh(_r575, "git", "commit", "-qm", "h575 base")
+
+with patch.object(job, "record_usage"):
+    _id575_a = job.take(_r575, "gemini", "s575-1", now=1000, out=lambda _: None)
+_wt575_a = job.read_state(job.state_path(_r575))["jobs"]["H935"]["worktree"]
+# Make a commit ahead of main, then an uncommitted edit and an untracked file, then return the job
+write(_wt575_a, "notes.md", "committed wip\n")
+sh(_wt575_a, "git", "add", "notes.md"); sh(_wt575_a, "git", "commit", "-qm", "H935: partial wip")
+write(_wt575_a, "notes.md", "uncommitted edit\n")
+write(_wt575_a, "extra.py", "# untracked\n")
+with job.locked(job.state_path(_r575)) as _st575:
+    _st575["jobs"]["H935"]["state"] = "returned"
+
+_out575_dirty = []
+with patch.object(job, "record_usage"):
+    _id575_a2 = job.take(_r575, "gemini", "s575-2", now=1100, out=_out575_dirty.append)
+_text575_dirty = "\n".join(_out575_dirty)
+_warn_idx = _text575_dirty.find("this worktree has uncommitted changes from an earlier session:")
+_brief_idx = _text575_dirty.find("### H935 — Leftovers test")
+check("H575: resuming a worktree with edited + untracked files and commits ahead of main warns before the brief without resetting",
+      _id575_a == "H935" and _id575_a2 == "H935"
+      and _warn_idx != -1 and _brief_idx != -1 and _warn_idx < _brief_idx
+      and "notes.md" in _text575_dirty[:_brief_idx]
+      and "extra.py" in _text575_dirty[:_brief_idx]
+      and "Read `git diff` before you start; keep what's right, discard the rest (`git checkout -- <file>`), and say which in your response." in _text575_dirty[:_brief_idx]
+      and "H935: partial wip" in _text575_dirty[:_brief_idx]
+      and open(os.path.join(_wt575_a, "notes.md"), encoding="utf-8").read() == "uncommitted edit\n"
+      and os.path.isfile(os.path.join(_wt575_a, "extra.py")),
+      _text575_dirty)
+
+# Mark H935 merged so H936 is next; take H936, return it clean, and retake it
+with job.locked(job.state_path(_r575)) as _st575:
+    _st575["jobs"]["H935"]["state"] = "merged"
+with patch.object(job, "record_usage"):
+    _id575_b = job.take(_r575, "gemini", "s575-3", now=1200, out=lambda _: None)
+with job.locked(job.state_path(_r575)) as _st575:
+    _st575["jobs"]["H936"]["state"] = "returned"
+_out575_clean = []
+with patch.object(job, "record_usage"):
+    _id575_b2 = job.take(_r575, "gemini", "s575-4", now=1300, out=_out575_clean.append)
+_text575_clean = "\n".join(_out575_clean)
+check("H575: resuming a clean worktree prints no leftover or commit warning",
+      _id575_b == "H936" and _id575_b2 == "H936"
+      and "this worktree has uncommitted changes" not in _text575_clean
+      and "commits already on this branch ahead of main" not in _text575_clean,
+      _text575_clean)
+
+_out575_cap = []
+job.print_worktree_leftovers([f"f{i}.py" for i in range(23)], [], out=_out575_cap.append)
+check("H575: leftover file list caps at 20 files with 'and N more'",
+      len(_out575_cap) == 1 and "f19.py and 3 more" in _out575_cap[0] and "f20.py" not in _out575_cap[0],
+      _out575_cap)
+
+shutil.rmtree(os.path.dirname(job.worktree_for(_r575, "H935")), ignore_errors=True)
+shutil.rmtree(_r575, ignore_errors=True)
+
 check("an Origin line with its cause after the dash still parses (H573)",
       integrate.parse_origin("H394 — added there with strips only. Cause: coder.") == {"job": "H394", "cause": "coder"})
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")

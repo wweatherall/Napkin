@@ -92,7 +92,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H569 | medium · 1 | Queued | Redesign Model history panel layout (ask William for sketch first) | [H569](docs/handoff/H569-model-history-look.md) |  |
-| H575 | small · 0 | **Done**: for review (gemini) (random) | Taking a job into a worktree with leftover changes says so (T372) | [H575](docs/handoff/H575-resume-leftovers.md) |  |
 
 <!-- end of job table -->
 

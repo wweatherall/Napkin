@@ -1357,6 +1357,10 @@
 ### 2026-12-13 23:50 — H566 (gemini, a669a3ef-9913-4288-8937-510814fcdaaf, first submit)
 - **How was working on this job in our code base?** Reproducing 221022 required calling session.export() after session.sync() since the crash happens in plane_fit.snapshot() rather than solid_tools.py itself.
 - **Any improvements you can think of?** Briefs for worker crashes in sync could mention that worker sync includes session.export() so the coder checks snapshot/export paths right away.
+
+### 2026-12-14 01:06 — H575 (gemini, 562d36a6-6a09-4b60-bc95-606fc3b3b9a7, first submit)
+- **How was working on this job in our code base?** Smooth, well-scoped tooling job; only minor snag was a typo in my test cleanup (job.worktrees_dir instead of job.worktree_for).
+- **Any improvements you can think of?** None — the brief was crisp and exact.
 ### 2026-12-14 00:07 — H567 (gemini, 24c23df1-d6cb-40cd-896e-27091b4b3500, first submit)
 - **How was working on this job in our code base?** The bundle references (221417, 223441) and markup.png made the root cause immediately obvious, and the integrator's scope reply on worker/object_properties.py kept the design clean.
 - **Any improvements you can think of?** Briefs that touch property_panel.gd for new group/compound fields should include worker/object_properties.py in Touches by default, since property_panel.gd is a pure view over inspect()'s snapshot.
