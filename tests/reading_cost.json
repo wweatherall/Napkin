@@ -46282,6 +46282,102 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H563",
+      "merge_date": "2026-12-13",
+      "merge_commit": "86c6a6a4af6f74311f34703ae9d3ba48ed51699e",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 5,
+        "03_Past_Decisions/work/T370.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 50,
+        "docs/handoff/H563-review-by-model.md": 40,
+        "docs/worker-feedback.md": 4,
+        "tools/hopper_settings.py": 18,
+        "tools/hopper_settings.toml": 6,
+        "tools/job_metrics.py": 302,
+        "tools/test_integrate.py": 106
+      },
+      "changed_file_count": 10,
+      "lines_changed": 536,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "f560d97d-6027-4525-9fb4-b866eae9073d",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797215188.1916978,
+          "ended": 1797215527.79183
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "03_Past_Decisions/work/T370.md",
+        "docs/follow-ups.md",
+        "docs/proposals/T368-cost-per-lasting-job.md",
+        "docs/proposals/T369-william-time.md",
+        "docs/proposals/T370-review-by-model.md",
+        "probes/H561-cost-per-lasting-job/README.md",
+        "probes/H561-cost-per-lasting-job/per_job_lasting_cost.csv",
+        "probes/H562-william-time/README.md",
+        "probes/H562-william-time/items_william_time.csv",
+        "tools/follow_ups.py",
+        "tools/hopper_settings.py",
+        "tools/hopper_settings.toml",
+        "tools/job_metrics.py",
+        "tools/test_integrate.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 1455,
+          "repeated": 159
+        },
+        "tests": {
+          "files": 1,
+          "unique": 251,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 7,
+          "unique": 237,
+          "repeated": 0
+        },
+        "other": {
+          "files": 3,
+          "unique": 136,
+          "repeated": 5
+        }
+      },
+      "search_output_lines": 204,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 1899469,
+      "tokens_total": 3705490,
+      "tokens_by_kind": {
+        "fresh_input": 279255,
+        "cache_write": 0,
+        "cache_read": 3392401,
+        "output": 33834
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 23,
+        "search": 9,
+        "edit": 5,
+        "other": 28
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
