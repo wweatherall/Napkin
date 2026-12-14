@@ -26,7 +26,8 @@ DEFAULTS = {
     "quota_floor_weekly": {"gemini": 0.05, "codex": 0.15, "claude": 0.25},
     "quota": {"gemini_fresh_minutes": 30},
     "integrator": {"integrator_quiet_minutes": 20},
-    "metrics": {"review_every": 10, "finding_margin": 0.20},
+    "metrics": {"review_every": 10, "finding_margin": 0.20,
+                "william_minutes_per_bug": 15, "william_dollars_per_hour": 50, "plan_dollars_per_month": 200},
     "routes": {"large": [("codex", None), ("claude", "opus")],
                "medium": [("gemini", None), ("codex", None), ("claude", "sonnet")],
                "small": [("gemini", None), ("claude", "sonnet")]},
@@ -115,6 +116,17 @@ def read(path=None):
         problems.append(f"[metrics] finding_margin = {margin!r}: should be a fraction above 0 and at most 1, like 0.20")
     else:
         s["metrics"]["finding_margin"] = margin
+    for key, allow_zero, label in (
+        ("william_minutes_per_bug", True, "a non-negative number of minutes, like 15"),
+        ("william_dollars_per_hour", True, "a non-negative dollar amount, like 50"),
+        ("plan_dollars_per_month", False, "a positive dollar amount, like 200"),
+    ):
+        val = metrics.get(key, s["metrics"][key])
+        lo = 0 <= val if allow_zero else 0 < val
+        if type(val) not in (int, float) or not (lo and val < float("inf")):
+            problems.append(f"[metrics] {key} = {val!r}: should be {label}")
+        else:
+            s["metrics"][key] = val
     for name, items in raw.get("routes", {}).items():
         if name in OLD_ROUTES:
             problems.append(f"[routes] {name}: now called {OLD_ROUTES[name]} (P89); read as that")
@@ -178,7 +190,9 @@ def main():
     print(f"a hopper-started integrator leaves the lock to a holder active in the last "
           f"{s['integrator']['integrator_quiet_minutes']} min")
     print(f"job metrics review every {s['metrics']['review_every']} merges, "
-          f"scorecard findings at {s['metrics']['finding_margin']:.0%} relative worsening")
+          f"scorecard findings at {s['metrics']['finding_margin']:.0%} relative worsening, "
+          f"William {s['metrics']['william_minutes_per_bug']} min/bug @ ${s['metrics']['william_dollars_per_hour']}/hr, "
+          f"plan ${s['metrics']['plan_dollars_per_month']}/mo")
     for name, route in s["routes"].items():
         print(f"For: {name}: " + " then ".join(a + (f" ({m})" if m else f" ({s['models'][a]})") for a, m in route))
     rr = s["random_routing"]

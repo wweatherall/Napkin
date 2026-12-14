@@ -477,7 +477,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Open |
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
-| T370 | The every-10-merges metrics review reports per model: weekly quota per job against the ... | On the board (H563) |
+| T370 | The every-10-merges metrics review reports per model: weekly quota per job against the ... | Open |
 
 ## Tunables
 
@@ -515,7 +515,10 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | LINE_PX | `1.5` | Width of board edges, outlines and previews, in points (doubled on a Retina screen). | viewport/presenter.gd | W12 | Code |
 | MAX_JOBS | `1` | Jobs one worker session takes before job.py refuses the next and it asks William for a /clear. | tools/job.py | P37 | Code |
 | metrics.finding_margin | `0.20` | Relative worsening that triggers a scorecard finding. Any increase from zero qualifies. | tools/hopper_settings.toml | T186 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| metrics.plan_dollars_per_month | `200` | Monthly subscription price in dollars for an agent plan. | tools/hopper_settings.toml | T370 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | metrics.review_every | `10` | Merged jobs between reviews for William. | tools/hopper_settings.toml | T186 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| metrics.william_dollars_per_hour | `50` | Dollar value of an hour of William's time. | tools/hopper_settings.toml | T369, T370 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| metrics.william_minutes_per_bug | `15` | William's bug-hunting minutes per bug. | tools/hopper_settings.toml | T369, T370 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | MISMATCH_TOLERANCE_MM | `0.01` | Maximum difference in each board bounding box coordinate or typed length before the viewport records a mismatch. | viewport/mismatch_log.gd | T227 | Code |
 | models.claude | `"sonnet"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | models.codex | `"gpt-6.2-sol"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |

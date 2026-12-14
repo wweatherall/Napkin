@@ -1341,3 +1341,7 @@
 ### 2026-12-13 19:54 — H562 (gemini, 5f72eb36-8bf6-4fb3-83d3-435ac7b36f03, first submit)
 - **How was working on this job in our code base?** Brief was super clear and well-scoped; pointing directly to H561, H550/H553 feedback_items.csv, and READ_WILLIAMS_FEEDBACK.py --no-mark made the data lineage unambiguous.
 - **Any improvements you can think of?** Recording prev_bundle_gap_s and active_input_s at bundle save and carrying William-minutes into briefs and merge_row (beside origins) will eliminate future probes.
+
+### 2026-12-13 20:32 — H563 (gemini, f560d97d-6027-4525-9fb4-b866eae9073d, first submit)
+- **How was working on this job in our code base?** Clear, well-scoped brief: T368/T369 probes and org_todos.py's METRICS_REVIEW split on '. ' made the data sources and to-do formatting fit together cleanly.
+- **Any improvements you can think of?** Nothing blocked this job; note that the brief's Touches line said 'two settings under [metrics]' while item 1 listed three (william_minutes_per_bug, william_dollars_per_hour, plan_dollars_per_month).

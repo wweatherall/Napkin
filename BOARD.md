@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H563 | medium · 1 | **Ready** | The metrics review shows cost per job by model, and how the random jobs compare (T370) | [H563](docs/handoff/H563-review-by-model.md) |  |
 
 <!-- end of job table -->
 
