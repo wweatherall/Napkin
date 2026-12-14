@@ -427,6 +427,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T367 | Random routing: the hopper sends a share of jobs (10%) to a random agent among those it... | Done |
 | T368 | Cost per lasting job: per model, the quota a job used plus the quota of the later jobs ... | Done |
 | T369 | William's time on bugs counts in a job's cost: estimate the minutes he spent finding an... | Done |
+| T370 | The every-10-merges metrics review reports per model: weekly quota per job against the ... | Done |
 
 ## Details
 
