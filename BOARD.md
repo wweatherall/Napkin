@@ -101,6 +101,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H572 | medium · 2 | **Ready** | Push/Pull into separate object icon and individual selection | [H572](docs/handoff/H572-push-separate-icon-and-select.md) |  |
 | H573 | medium · 2 | **Ready** | Fix pull preview on boards with roundovers | [H573](docs/handoff/H573-pull-preview-roundovers.md) |  |
 | H574 | medium · 3 | **Ready** | Drawing export path, FreeCAD visibility, and per-part views | [H574](docs/handoff/H574-drawing-path-freecad-parts.md) |  |
+| H575 | small · 0 | **Ready** | Taking a job into a worktree with leftover changes says so (T372) | [H575](docs/handoff/H575-resume-leftovers.md) |  |
 
 <!-- end of job table -->
 
