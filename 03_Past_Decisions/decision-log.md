@@ -478,7 +478,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T355 | PolarPattern detach: the detached board links to a live single-board definition (today ... | On the board (H556) |
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
-| T364 | Route by Touches (P109): the hopper scores each brief from its Touches line with H542's... | Open |
 
 ## Tunables
 
