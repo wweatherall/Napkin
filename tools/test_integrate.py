@@ -2421,5 +2421,10 @@ check("H563: card prints per-model table, tier splits, random comparison, and or
 
 shutil.rmtree(_r563, ignore_errors=True)
 
+check("a plain 'Response:' heading is a response: its Origin line is read (H565)",
+      integrate.origins("### H9 — x\n\nKind: bug\n\nResponse:\nfixed it\n\nOrigin: H316 coder — walked too far\n")
+      == [{"job": "H316", "cause": "coder"}])
+check("'Response (gemini):' is a response heading too",
+      integrate.origins("### H9 — x\n\nResponse (gemini):\nOrigin: H1 brief — left out\n") == [{"job": "H1", "cause": "brief"}])
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

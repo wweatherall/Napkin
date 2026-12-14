@@ -506,7 +506,7 @@ def branch_tip(root, branch):
 RESPONSE_FIELD = re.compile(
     r"^[ \t]*[-*]?[ \t]*(Follow-up|For the integrator|Changed from the brief|Behaviour choices|From FreeCAD|Origin|Result):[ \t]*(.*)"
 )
-RESPONSE_HEADING = re.compile(r"(?m)^(?:#{1,6}[ \t]+Response\b|\*\*Response\b|Response (?:—|from\b))")
+RESPONSE_HEADING = re.compile(r"(?m)^(?:#{1,6}[ \t]+Response\b|\*\*Response\b|Response (?:—|from\b)|Response[ \t]*(?:\([^)\n]*\))?[ \t]*:[ \t]*$)")
 RESOLUTION_HEADING = re.compile(r"(?m)^(?:(?:#{1,6}[ \t]+)?Resolution\b[ \t]*:?)")
 FOLLOW_UPS = follow_up_file.FILE
 FOLLOW_UPS_HEADER = follow_up_file.HEADER
