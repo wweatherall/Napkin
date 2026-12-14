@@ -1322,3 +1322,7 @@
 ### 2026-12-13 18:38 — H556 (gemini, 42c0c191-a262-4032-afa7-87000f342f61, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The brief was clear and well-scoped; pointing to _detach_linear_station and convert_linear_to_point made the architecture obvious. Note that the resumed worktree had partial uncommitted edits from the prior false start, which caused a brief collision until cleaned up.
 - **Any improvements you can think of?** When handing back a worktree from an interrupted session, resetting or noting uncommitted changes in the handoff message would prevent duplicate-method collisions.
+
+### 2026-12-13 19:17 — H558 (gemini, bc012719-864c-4abf-8c83-7fdfdf1c8263, first submit)
+- **How was working on this job in our code base?** The brief and existing helpers in tools/job.py (touches_score, _is_app_code) and tools/integrator.py (agent_process) made the design straightforward, and the transcript directories were consistent enough to place all 356 merges since H200.
+- **Any improvements you can think of?** Record the brief author's model explicitly (or in a brief metadata field) at queue/commit time too, so brief_integrator_model does not have to rely on matching uncommitted write_file calls when one session drafts a brief and another commits it (as happened with H408/H409).
