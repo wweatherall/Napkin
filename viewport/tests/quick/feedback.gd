@@ -38,6 +38,20 @@ func run() -> void:
 	await harness._frames(2)
 	harness._ok("Esc cancels and closes the feedback box", not m.feedback.is_open())
 
+	# Open via Cmd+Shift+F while a toolbar PopupMenu is open; popup closes and feedback opens.
+	m.ui.variant_arrows["line"].pressed.emit()
+	await harness._frames(2)
+	harness._ok("variant menu opens before Cmd+Shift+F", m.ui._variant_menu.visible)
+	Input.parse_input_event(open_ev)
+	Input.parse_input_event(open_up)
+	await harness._frames(2)
+	harness._ok("Cmd+Shift+F opens the feedback box over an open variant menu and closes the popup",
+		m.feedback.is_open() and not m.ui._variant_menu.visible,
+		[m.feedback.is_open(), m.ui._variant_menu.visible])
+	await harness._key(KEY_ESCAPE)
+	await harness._frames(2)
+	harness._ok("Esc closes feedback after popup-menu trigger", not m.feedback.is_open())
+
 	# Open via menu tag, type a multiline note, and Send.
 	await harness._menu("feedback")
 	await harness._frames(2)

@@ -1368,3 +1368,7 @@
 ### 2026-12-14 00:24 — H570 (gemini, 7c33d5c7-cfc6-4ce8-b9b4-e5b82e65c843, first submit)
 - **How was working on this job in our code base?** Implemented KEY_DOWN perpendicular locking in tool.gd, inference.gd, line_tool.gd, guide_tool.gd, push_tool.gd (to_point), and move_tool.gd, plus Right/Left/Up rotation plane locking in rotate_tool.gd (and keys.gd KEY_UP guard). All 1372 viewport QUICK checks and 22 feature suites passed.
 - **Any improvements you can think of?** Putting dir_dest and perp_lock_key in tool.gd avoided adding new PickContext allowlist entries while removing guide_tool.gd's private _dir_dest duplicate. Nothing blocked.
+
+### 2026-12-14 00:37 — H571 (gemini, f5ba4d48-cea0-412c-b4bf-7d6ddb0976b6, first submit)
+- **How was working on this job in our code base?** The H571 brief was clear and the bundle note pinned down the exact symptom.
+- **Any improvements you can think of?** No friction; quicktest.sh --section feedback made iterating on the PopupMenu window_input fix fast.

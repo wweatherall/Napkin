@@ -15,6 +15,7 @@ const ModelHistoryRail := preload("res://model_history_rail.gd")
 const ModelHistoryPanel := preload("res://model_history_panel.gd")
 const PropertyPanel := preload("res://property_panel.gd")
 const MeasureBox := preload("res://measure_box.gd")
+const Keys := preload("res://keys.gd")
 
 var m                                # main.gd: scene, tool registry and commands
 var _document: Document
@@ -376,6 +377,26 @@ func show_export_working(on: bool) -> void:
 	_export_pulse = export_button.create_tween().set_loops()
 	_export_pulse.tween_property(export_button, "self_modulate", Palette.STATUS_WAITING, 0.5)
 	_export_pulse.tween_property(export_button, "self_modulate", Palette.STATUS_WAITING.lerp(Color.WHITE, 0.55), 0.5)
+
+
+func close_popups() -> void:
+	for menu in [_variant_menu, _solid_menu, _group_menu, _export_menu,
+			model_history_panel.apply_menu if model_history_panel != null else null,
+			properties_panel.step_menu if properties_panel != null else null]:
+		if menu != null and menu.visible: menu.hide()
+
+
+func _wire_popup_feedback(menu: PopupMenu) -> void:
+	if menu == null or menu.has_meta("_feedback_wired"): return
+	menu.set_meta("_feedback_wired", true)
+	menu.window_input.connect(_on_popup_window_input.bind(menu))
+
+
+func _on_popup_window_input(e: InputEvent, menu: PopupMenu) -> void:
+	if not Keys.is_feedback_shortcut(e): return
+	menu.set_input_as_handled()
+	close_popups()
+	if run_menu.is_valid(): run_menu.call("feedback")
 
 
 func open_export_menu() -> void:
@@ -810,22 +831,27 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	set_button_face(feedback_button, "feedback", "Feedback", "Send feedback (⌘⇧F)")
 	feedback_button.focus_mode = Control.FOCUS_NONE
 	feedback_button.pressed.connect(func():
+		close_popups()
 		if run_menu.is_valid(): run_menu.call("feedback"))
 	row.add_child(feedback_button)
 	_variant_menu = PopupMenu.new()
 	_variant_menu.add_theme_constant_override("icon_max_width", 22)
 	_variant_menu.id_pressed.connect(_variant_picked)
+	_wire_popup_feedback(_variant_menu)
 	root.add_child(_variant_menu)
 	_solid_menu = PopupMenu.new()
 	_solid_menu.add_theme_constant_override("icon_max_width", 22)
 	_solid_menu.id_pressed.connect(pick_solid)
+	_wire_popup_feedback(_solid_menu)
 	root.add_child(_solid_menu)
 	_group_menu = PopupMenu.new()
 	_group_menu.id_pressed.connect(pick_group)
+	_wire_popup_feedback(_group_menu)
 	root.add_child(_group_menu)
 	_export_menu = PopupMenu.new()
 	_export_menu.add_theme_constant_override("icon_max_width", 22)
 	_export_menu.id_pressed.connect(pick_export)
+	_wire_popup_feedback(_export_menu)
 	root.add_child(_export_menu)
 	_make_toolbar_hint(root, bar_style.bg_color)
 	_make_pick_list(root)
@@ -891,6 +917,7 @@ func _make_history(document, restore: Callable, format_length: Callable, amber: 
 		affected: Callable, picture: Callable, tip: StyleBoxFlat) -> void:
 	model_history_rail = ModelHistoryRail.new()
 	model_history_panel = ModelHistoryPanel.new()
+	_wire_popup_feedback(model_history_panel.apply_menu)
 	root.add_child(model_history_rail)
 	model_history_rail.configure(document, restore, model_history_panel.action_label, Color(0.16, 0.17, 0.20), amber, tip)
 	root.add_child(model_history_panel)
