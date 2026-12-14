@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, I106, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107, P108 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107, P108, P109 |
 
 ## Principles
 
@@ -385,6 +385,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P106 | Any value William or the hopper watcher sets changes the programs' behaviour: a setting... | Active |
 | P107 | William's feedback from the app always becomes work: a job for the integrator or a code... | Active |
 | P108 | Worker feedback digests queue at 30 unread entries, not 10. | Active |
+| P109 | Touches decides routing; briefs keep For: for history. | Active |
 
 ## Open questions
 
@@ -477,6 +478,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T355 | PolarPattern detach: the detached board links to a live single-board definition (today ... | On the board (H556) |
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
+| T364 | Route by Touches (P109): the hopper scores each brief from its Touches line with H542's... | Open |
 
 ## Tunables
 
