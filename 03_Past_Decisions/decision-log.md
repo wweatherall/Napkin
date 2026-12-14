@@ -477,6 +477,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Open |
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
+| T369 | William's time on bugs counts in a job's cost: estimate the minutes he spent finding an... | Open |
 
 ## Tunables
 
