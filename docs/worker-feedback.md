@@ -1315,3 +1315,7 @@
 ### 2026-12-13 17:41 — H555 (gemini, 917df275-e8d5-42bf-a8a9-ad9cb0203cea, first submit)
 - **How was working on this job in our code base?** Clean brief with exact references to H549 and reading_cost.py; checking all 180 Codex rollouts confirmed event_msg/token_count is complete across old and new rollouts.
 - **Any improvements you can think of?** None — scope, tests, and snapshot regeneration all fit together cleanly.
+
+### 2026-12-13 18:38 — H556 (gemini, 42c0c191-a262-4032-afa7-87000f342f61, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The brief was clear and well-scoped; pointing to _detach_linear_station and convert_linear_to_point made the architecture obvious. Note that the resumed worktree had partial uncommitted edits from the prior false start, which caused a brief collision until cleaned up.
+- **Any improvements you can think of?** When handing back a worktree from an interrupted session, resetting or noting uncommitted changes in the handoff message would prevent duplicate-method collisions.
