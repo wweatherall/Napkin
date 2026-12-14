@@ -1357,3 +1357,7 @@
 ### 2026-12-13 23:50 — H566 (gemini, a669a3ef-9913-4288-8937-510814fcdaaf, first submit)
 - **How was working on this job in our code base?** Reproducing 221022 required calling session.export() after session.sync() since the crash happens in plane_fit.snapshot() rather than solid_tools.py itself.
 - **Any improvements you can think of?** Briefs for worker crashes in sync could mention that worker sync includes session.export() so the coder checks snapshot/export paths right away.
+
+### 2026-12-14 00:52 — H574 (gemini, 9976cf45-1eaa-4bec-8285-ac4067e501e2, first submit)
+- **How was working on this job in our code base?** The brief clearly stated all three user pain points from bundle 2026-12-13 223945; noting worker/serve.py and worker/session.py in Touches alongside worker/export.py would have made the TechDraw-embedding and part_views.json scope explicit up front.
+- **Any improvements you can think of?** Changed from the brief (P73/P104): also touched worker/serve.py (call session.prepare_plans() on drawing=True sync), worker/session.py (write part_views.json in write_views so views.json keeps its 4-key contract for 99_bookcase.py), and worker/test_link_composite.py (update the drawing=True TechDraw assertion after flush).
