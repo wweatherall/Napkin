@@ -1372,3 +1372,7 @@
 ### 2026-12-14 00:37 — H571 (gemini, f5ba4d48-cea0-412c-b4bf-7d6ddb0976b6, first submit)
 - **How was working on this job in our code base?** The H571 brief was clear and the bundle note pinned down the exact symptom.
 - **Any improvements you can think of?** No friction; quicktest.sh --section feedback made iterating on the PopupMenu window_input fix fast.
+
+### 2026-12-14 00:40 — H573 (claude, 57598437-6bd0-4949-9392-aa802610864f, first submit)
+- **How was working on this job in our code base?** Brief pointed at bundles I could only read (screenshot is a rotated copy with a loft), so the fix is from reading the geometry, not seeing it; a note saying which face was pulled would have helped.
+- **Any improvements you can think of?** A tool that renders the draft tris of a pull into an image headlessly would let a preview bug be checked by eye.

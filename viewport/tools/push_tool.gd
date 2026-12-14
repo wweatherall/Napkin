@@ -637,6 +637,16 @@ func _fillet_follow_tris(d: float) -> PackedVector3Array:
 			ring_a.append(seg_a + i0 * s0); ring_b.append(seg_b + i0 * s0)
 			ring_a.append(seg_a + i1 * s1); ring_b.append(seg_b + i1 * s1)
 		var out_n := (n0 + n1).normalized()
+		if seg_a == a + delta and ring_a.size() >= 2:
+			# The rounding rode the pushed face up, so the side wall under it grows by the push too (H573): the
+			# strip's far end moved by delta, and the wall from where it was to where it is must be drawn.
+			var far := 0 if n0.dot(n) < n1.dot(n) else ring_a.size() - 1
+			var wa := ring_a[far] - delta; var wb := ring_b[far] - delta
+			var wall_n := n0 if far == 0 else n1
+			if (wb - wa).cross(delta).dot(wall_n) >= 0.0:
+				out.append_array([wa, wb, ring_b[far], wa, ring_b[far], ring_a[far]])
+			else:
+				out.append_array([wa, ring_b[far], wb, wa, ring_a[far], ring_b[far]])
 		for k in ring_a.size() - 1:
 			var p00 := ring_a[k]; var p01 := ring_b[k]; var p10 := ring_a[k + 1]; var p11 := ring_b[k + 1]
 			if (p01 - p00).cross(p10 - p00).dot(out_n) >= 0.0:

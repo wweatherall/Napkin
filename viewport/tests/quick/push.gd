@@ -115,6 +115,7 @@ func run() -> void:
 	await _pocket_floor_tie()
 	await _hover_and_drag_cache()
 	await _filleted_strip()
+	await _rounded_top_pull_wall()
 	await _check_tilted_face()
 
 
@@ -310,6 +311,34 @@ func _aim_pocket(anchor: Vector3, distance: float) -> Vector2:
 	var finish := harness._screen_of(anchor + Vector3(0, 0, distance), Vector2.ZERO)
 	push.mouse_moved(finish)
 	return finish
+
+
+func _rounded_top_pull_wall() -> void:
+	# H573: pulling the flat top of a board whose top edges are rounded carries the rounding up, and the side wall
+	# under it grows by the push too: the preview must have that wall (it used to leave a gap under the rounding).
+	var seed_ops := harness._plank(1, Vector3.ZERO, Vector3(100, 100, 20))
+	seed_ops.append({"id": "fl1", "type": "fillet", "radius": 5.0, "targets": [
+		{"body": "b1", "a": [0, 0, 20], "b": [100, 0, 20]}, {"body": "b1", "a": [100, 0, 20], "b": [100, 100, 20]},
+		{"body": "b1", "a": [100, 100, 20], "b": [0, 100, 20]}, {"body": "b1", "a": [0, 100, 20], "b": [0, 0, 20]}]})
+	await harness._fresh("push_rounded_top_wall", seed_ops)
+	await harness._view(Vector3(50, 50, 20), -120, -30, 0.5)
+	m.set_tool("push")
+	var push = m.tools["push"]
+	push.reset()
+	var start := harness._screen_of(Vector3(50, 50, 20), Vector2.ZERO)
+	push.mouse_moved(start)
+	push.click(start)
+	push.mouse_moved(harness._screen_of(Vector3(50, 50, 30), Vector2.ZERO))
+	var strips: PackedVector3Array = push._fillet_follow_tris(10.0)
+	var wall := false
+	for i in range(0, strips.size(), 3):
+		var t := [strips[i], strips[i + 1], strips[i + 2]]
+		if t.all(func(v): return absf(v.x) < 0.01):
+			var zs: Array = t.map(func(v): return v.z)
+			if zs.max() - zs.min() > 9.9: wall = true
+	harness._ok("a pulled rounded top draws the side wall under its moved rounding", wall, strips.size())
+	push.reset()
+	m.set_tool("select")
 
 
 func _filleted_strip() -> void:
