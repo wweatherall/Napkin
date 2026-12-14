@@ -1345,3 +1345,7 @@
 ### 2026-12-13 20:32 — H563 (gemini, f560d97d-6027-4525-9fb4-b866eae9073d, first submit)
 - **How was working on this job in our code base?** Clear, well-scoped brief: T368/T369 probes and org_todos.py's METRICS_REVIEW split on '. ' made the data sources and to-do formatting fit together cleanly.
 - **Any improvements you can think of?** Nothing blocked this job; note that the brief's Touches line said 'two settings under [metrics]' while item 1 listed three (william_minutes_per_bug, william_dollars_per_hour, plan_dollars_per_month).
+
+### 2026-12-13 23:19 — H564 (gemini, a71a5ccd-84c9-42d9-b046-da0fc346e863, first submit)
+- **How was working on this job in our code base?** Clean, thorough digest job: having all 15 entries inline, READ_WILLIAMS_FEEDBACK.py, and freecadcmd made reproducing both the mv6 fit mismatch and the 221022 trim AttributeError fast and concrete.
+- **Any improvements you can think of?** None — all 15 entries and 24 William bundles processed cleanly.
