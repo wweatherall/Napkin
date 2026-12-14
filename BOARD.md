@@ -91,6 +91,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H562 | medium · 0 | **Ready** | Probe: William's bug-hunting time as part of a job's cost (T369) | [H562](docs/handoff/H562-william-time.md) |  |
 
 <!-- end of job table -->
 
