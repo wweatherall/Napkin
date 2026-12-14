@@ -480,6 +480,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T365 | Record who did each job at merge: coder model and thinking, the integrators who briefed... | Open |
 | T366 | Every bug or fix job traces its bug's origin: the hopper adds the request to the brief,... | Open |
 | T367 | Random routing: the hopper sends a share of jobs (10%) to a random agent among those it... | Open |
+| T368 | Cost per lasting job: per model, the quota a job used plus the quota of the later jobs ... | Open |
 
 ## Tunables
 
