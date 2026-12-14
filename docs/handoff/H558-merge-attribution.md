@@ -1,6 +1,6 @@
 ### H558 — Record who did each job at merge, integrators and their models included (T365)
 
-Author: opus-integrator | Date: 2026-12-13 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-13 | Status: answered | For: medium
 
 Item: T365
 Completes: T365
@@ -36,3 +36,16 @@ Request:
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`; `python3 tools/job_metrics.py card` still prints.
 
 Result line: merges per integrator model since H200 (and how many unknown), and the new fields' names.
+
+Response (gemini):
+- `tools/integrator.py`: added `agent_kind` and `lookup_model` (reading Claude `~/.claude/projects/*/<session>.jsonl` `message.model`, Codex `~/.codex/sessions/**/rollout-*.jsonl` `session_meta`/`turn_context`, and Gemini `~/.gemini/antigravity-cli/brain/<session>/.system_generated/logs/transcript.jsonl` `PLANNER_RESPONSE.model`). Updated `_take` to record `holder_agent`, `model`, and a bounded `holders` history (`[{holder, agent, model, since, until}]`).
+- `tools/job_metrics.py`: updated `merge_row` to record `model`, `thinking`, `brief_integrator`, `brief_integrator_model`, `merge_integrator`, `merge_integrator_model`, `score`, `routed`, `quota_5h`, `quota_weekly`, `app_lines_added`, and `app_lines_deleted`; updated `backfill` (`backfill_fields`) to populate these fields on all H200+ rows in `docs/metrics/jobs.jsonl` using transcript tool-call matching for historical merges and briefs (never guessing `opus` when unplaced).
+- Backfill since H200 (356 jobs):
+  - `merge_integrator_model`: `claude-opus-5-5`: 356, `unknown`: 0 (every merge commit since H200 matched a Claude transcript `MERGE_JOB`/`MERGE_THE_BATCH`/`integrate.py` tool call; none unplaced).
+  - `brief_integrator_model`: `claude-opus-5-5`: 312, `hopper`: 28, `claude-sonnet-5-5`: 1 (`H341`), `unknown`: 15 (`H272`, `H319`, `H408`, `H409`, `H449`–`H459`).
+- Tests: added fake-transcript `lookup_model` and `holders` history checks in `tools/test_integrator.py` (`LOCK TESTS: 24 passed, 0 failed`) and made-up merge `merge_row` checks in `tools/test_integrate.py` (`INTEGRATE TESTS: 176 passed, 0 failed`). `tools/TEST_YOUR_CODE_FAST.sh` passed all 16 tools suites; `python3 tools/job_metrics.py card` printed cleanly.
+
+Changed from the brief:
+- Backfilled `docs/metrics/jobs.jsonl` for H200+ as requested in Request 3 (not listed on `Touches:`, mechanical consequence of backfill).
+
+Result: 356/356 merges since H200 were `claude-opus-5-5` (0 `unknown`); new fields: `model`, `thinking`, `brief_integrator`, `brief_integrator_model`, `merge_integrator`, `merge_integrator_model`, `score`, `routed`, `quota_5h`, `quota_weekly`, `app_lines_added`, `app_lines_deleted`.
