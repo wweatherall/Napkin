@@ -20,7 +20,7 @@ Request:
    session: <files, up to 20>. Read `git diff` before you start; keep what's right, discard the rest
    (`git checkout -- <file>`), and say which in your response." Also the commits on the branch ahead of main, one line
    each, if any.
-2. Nothing is reset automatically (P09: never lose work).
+2. Nothing is reset automatically (G09: never lose work).
 3. Tests: a made-up worktree with an edited and an untracked file gets the note; a clean one doesn't.
 
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
