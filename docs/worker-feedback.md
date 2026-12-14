@@ -1357,3 +1357,7 @@
 ### 2026-12-13 23:50 — H566 (gemini, a669a3ef-9913-4288-8937-510814fcdaaf, first submit)
 - **How was working on this job in our code base?** Reproducing 221022 required calling session.export() after session.sync() since the crash happens in plane_fit.snapshot() rather than solid_tools.py itself.
 - **Any improvements you can think of?** Briefs for worker crashes in sync could mention that worker sync includes session.export() so the coder checks snapshot/export paths right away.
+
+### 2026-12-14 00:24 — H570 (gemini, 7c33d5c7-cfc6-4ce8-b9b4-e5b82e65c843, first submit)
+- **How was working on this job in our code base?** Implemented KEY_DOWN perpendicular locking in tool.gd, inference.gd, line_tool.gd, guide_tool.gd, push_tool.gd (to_point), and move_tool.gd, plus Right/Left/Up rotation plane locking in rotate_tool.gd (and keys.gd KEY_UP guard). All 1372 viewport QUICK checks and 22 feature suites passed.
+- **Any improvements you can think of?** Putting dir_dest and perp_lock_key in tool.gd avoided adding new PickContext allowlist entries while removing guide_tool.gd's private _dir_dest duplicate. Nothing blocked.
