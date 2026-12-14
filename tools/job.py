@@ -836,6 +836,32 @@ def sync_to_dependencies(root, wt, waits, out=print):
     out(f"on {head[:90]}")
 
 
+def worktree_leftovers(wt):
+    """Uncommitted file paths and commits ahead of main in a resumed worktree (H575)."""
+    files, commits = [], []
+    st = git(wt, "status", "--porcelain")
+    if st.returncode == 0:
+        files = [l[3:] for l in st.stdout.splitlines() if len(l) > 3]
+    lg = git(wt, "log", "--oneline", "main..HEAD")
+    if lg.returncode == 0:
+        commits = [l for l in lg.stdout.splitlines() if l.strip()]
+    return files, commits
+
+
+def print_worktree_leftovers(files, commits, out=print, limit=20):
+    """Warn a worker resuming a worktree about uncommitted edits and commits already ahead of main (H575)."""
+    if files:
+        more = f" and {len(files) - limit} more" if len(files) > limit else ""
+        shown = ", ".join(files[:limit]) + more
+        out(f"this worktree has uncommitted changes from an earlier session: {shown}. "
+            "Read `git diff` before you start; keep what's right, discard the rest "
+            "(`git checkout -- <file>`), and say which in your response.")
+    if commits:
+        out("commits already on this branch ahead of main:")
+        for c in commits:
+            out(f"  {c}")
+
+
 def _take(cwd, agent, session, now=None, out=print):
     """(job id, None) or (None, "refused" | "empty")."""
     now = now or time.time()
@@ -927,6 +953,7 @@ def _take(cwd, agent, session, now=None, out=print):
             raw = next((x for x in jobs if x["id"] == job["id"]), {})
             sync_to_dependencies(root, wt, raw.get("waits", ""), out)
         wt = os.path.realpath(wt)
+        leftover_files, ahead_commits = worktree_leftovers(wt) if prev.get("state") == "returned" else ([], [])
         os.makedirs(os.path.join(wt, "scratch"), exist_ok=True)     # where the job's logs go (P25); git ignores it
         brief = os.path.join(wt, handoff.FOLDER, job["name"])
         src_brief = os.path.join(root, handoff.FOLDER, job["name"])
@@ -978,6 +1005,7 @@ def _take(cwd, agent, session, now=None, out=print):
         f"`python3 tools/SUBMIT_JOB.py`\n")
     if counted(session):
         out(f"job {n} of {MAX_JOBS} for this session (P27)")
+    print_worktree_leftovers(leftover_files, ahead_commits, out)
     brief_text = open(brief, encoding="utf-8").read()
     out(brief_text)
     # Jobs the brief names that aren't on main yet, so nobody builds on a file that isn't there (H281's feedback).
