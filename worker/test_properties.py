@@ -910,4 +910,67 @@ check('H567 mixed-definition mirror group exposes editable Position X/Y/Z for al
           for k in ('position.x', 'position.y', 'position.z')))
 asm_s.close()
 
+# H577: Mirrored legs + double-fitted apron (trim fit on chained Pad extending past trimmed stock).
+h577_path = os.path.join(folder, 'h577_fit_extend.FCStd')
+h577_s = Session(h577_path, fresh=True)
+h577_base = [
+    dict(id='h577_r_leg', type='rect', plane=dict(origin=[76.2, 63.5, 0], normal=[0, 0, 1]), size=[76.2, 38.1]),
+    dict(id='h577_leg2', type='new_board', target=dict(rect='h577_r_leg'), distance=812.8, body='leg2'),
+    dict(id='h577_m_y', type='mirror', targets=['leg2'],
+         plane=dict(point=[0, 323.85, 0], normal=[0, 1, 0]), new_ids=['leg4']),
+    dict(id='h577_m_x', type='mirror', targets=['leg4', 'leg2'],
+         plane=dict(point=[609.6, 0, 0], normal=[1, 0, 0]), new_ids=['leg6', 'leg7']),
+    dict(id='h577_r_apr', type='rect', plane=dict(origin=[101.6, 150, 457.2], normal=[0, 1, 0]), size=[50.8, 25.4]),
+    dict(id='h577_apr', type='new_board', target=dict(rect='h577_r_apr'), distance=200, body='apron'),
+    dict(id='h577_ft1', type='fit', body='apron', target_body='leg2', axis=2,
+         face=dict(normal=[0, 1, 0], point=[100, 101.6, 400]), fit_mode=0, reverse=True),
+]
+h577_s.sync(h577_base)
+h577_apr_box = h577_s.model.world_shape(h577_s.model.body('apron')).BoundBox
+h577_ops = h577_base + [
+    dict(id='h577_pp', type='push_pull',
+         target=dict(face=dict(body='apron', normal=[0, 1, 0],
+                               point=[h577_apr_box.Center.x, h577_apr_box.YMax, h577_apr_box.Center.z])),
+         distance=272.3),
+    dict(id='h577_ft2', type='fit', body='apron', target_body='leg4', axis=2,
+         face=dict(normal=[0, -1, 0], point=[114.3, 546.1, 400]), fit_mode=0, reverse=True),
+]
+h577_s.sync(h577_ops)
+check('H577 initial double-fitted apron built', all(st['status'] == 'ok' for st in h577_s.status()))
+apr_box0 = h577_s.model.world_shape(h577_s.model.body('apron')).BoundBox
+check('H577 initial apron trimmed to leg4', abs(apr_box0.YMin - 101.6) < 0.01 and abs(apr_box0.YMax - 546.1) < 0.01)
+
+# Move leg2 in -Y -> leg4 mirrors in +Y past Pad003's original Y=622.3 end.
+mv_leg2 = dict(id='h577_mv2', type='move', targets=['leg2'], vector=[0, -188.394515991, 0])
+h577_s.sync(h577_ops + [mv_leg2])
+check('H577 moving leg2 past trimmed stock succeeds', h577_s.status()[-1]['status'] == 'ok')
+apr_box1 = h577_s.model.world_shape(h577_s.model.body('apron')).BoundBox
+leg4_box1 = h577_s.model.world_shape(h577_s.model.body('leg4')).BoundBox
+check('H577 apron extends to mirrored leg4 after leg2 move',
+      abs(apr_box1.YMin - (101.6 - 188.394515991)) < 0.01 and abs(apr_box1.YMax - leg4_box1.YMin) < 0.01)
+
+# Save and reopen after switching from trim to extend, then test leg7 move and genuine inversion.
+h577_s.save()
+h577_s.close()
+h577_s = Session(h577_path)
+apr_reopen = h577_s.model.world_shape(h577_s.model.body('apron')).BoundBox
+check('H577 save/reopen preserves extended apron geometry',
+      abs(apr_reopen.YMin - apr_box1.YMin) < 0.01 and abs(apr_reopen.YMax - apr_box1.YMax) < 0.01)
+
+mv_leg7 = dict(id='h577_mv7', type='move', targets=['leg7'], vector=[0, -609.599975586, 0])
+h577_s.sync(h577_ops + [mv_leg7])
+check('H577 moving mirrored leg7 past trimmed stock succeeds', h577_s.status()[-1]['status'] == 'ok')
+apr_box2 = h577_s.model.world_shape(h577_s.model.body('apron')).BoundBox
+leg4_box2 = h577_s.model.world_shape(h577_s.model.body('leg4')).BoundBox
+check('H577 apron extends to mirrored leg4 after leg7 move',
+      abs(apr_box2.YMax - leg4_box2.YMin) < 0.01)
+
+# Genuine inversion: moving leg2 in +Y pushes leg4 across the chained Pad's fixed sketch end (Y=350).
+mv_invert = dict(id='h577_mv_inv', type='move', targets=['leg2'], vector=[0, 250, 0])
+h577_s.sync(h577_ops + [mv_invert])
+check('H577 genuine inverted target still fails',
+      h577_s.status()[-1]['status'] == 'failed'
+      and 'The entire target plane must be ahead of the starting end' in h577_s.status()[-1].get('message', ''))
+h577_s.close()
+
 print('PROPERTY TESTS: %d passed, 0 failed' % passed)

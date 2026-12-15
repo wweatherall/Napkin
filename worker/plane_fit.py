@@ -997,14 +997,24 @@ def update(model, board, tip, reference=None):
         tip.SSTargetSign = 1 if along.dot(plane[1]) > 0 else -1
     tip.SSFace = face_idx
     dst = stock(target)
+    reverse = getattr(tip, "SSReverse", False)
+    is_rect = fit_stock(board, tip) is not None
+    if reverse and not is_rect:
+        ext = _underlying_extrusion(tip.SSStock)
+        if ext is not None and ext.TypeId == 'PartDesign::Pad' and getattr(ext, 'BaseFeature', None) is not None:
+            # A chained Pad (BaseFeature != None) is anchored at its sketch end; refit from
+            # the sketch so trimming and extending past the free end both stay attached.
+            reverse = False
+            tip.SSReverse = False
+            if getattr(tip, 'SSTargetSign', 0) != 0:
+                tip.SSTargetSign = 1 if src[2][tip.SSAxis].dot(plane[1]) > 0 else -1
     corners, ends, depths = geometry(src, dst, tip.SSAxis, tip.SSFace, tip.SSMode,
-                                     getattr(tip, "SSReverse", False), target_plane=plane, profile=profile)
+                                     reverse, target_plane=plane, profile=profile)
     _, placement = _def(board)
     native = tip.TypeId == 'PartDesign::Pad'
     inv = (placement if native else board.Placement).inverse()
     local = [inv.multVec(p) for p in corners + ends]
     previous = tip.SSFitCorners
-    is_rect = fit_stock(board, tip) is not None
     if native:
         _update_native_fit(model, board, target, tip, src, plane, corners, depths, local)
     else:

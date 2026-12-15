@@ -92,7 +92,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H569 | medium · 1 | Queued | Redesign Model history panel layout (ask William for sketch first) | [H569](docs/handoff/H569-model-history-look.md) |  |
-| H577 | medium · 2 | **Ready** | Allow moving mirrored legs when a fitted apron must extend past its trimmed stock | [H577](docs/handoff/H577-move-legs-past-fit-stock.md) |  |
 
 <!-- end of job table -->
 
