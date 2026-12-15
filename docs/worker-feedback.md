@@ -1396,3 +1396,7 @@
 ### 2026-12-14 20:31 — H577 (gemini, 4b98b66d-f391-480b-af51-8879ccbfd328, first submit)
 - **How was working on this job in our code base?** Clean brief and reading path; having Untitled 4.FCStd and ops.json in the bundle made reproducing the chained Pad003/PlaneFit001 geometry immediate.
 - **Any improvements you can think of?** None.
+
+### 2026-12-14 22:20 — H582 (gemini, 4d9f01d1-e549-4c7a-b52a-d8139213c131, first submit)
+- **How was working on this job in our code base?** Built and verified the parametric garage FreeCAD 1.1.4 reference model (build.py, garage-parametric.FCStd, preview.png, notes.md) matching garagepara.blend / garage.blend at 1 BU = 10 mm scale (4200x5400 mm), with all 227 objects valid, parametric sweep passing across BuildingWidth, PeakHeight, PurlinPos, and Overhang, reopen recompute clean, and TEST_YOUR_CODE_FAST.sh passing all 16 tools feature suites.
+- **Any improvements you can think of?** dump_source.py could print scene.unit_settings.scale_length alongside world bounds so Blender models with non-1.0 unit scale (like 0.001 here) are flagged immediately.
