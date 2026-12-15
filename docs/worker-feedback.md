@@ -1396,3 +1396,7 @@
 ### 2026-12-14 20:31 — H577 (gemini, 4b98b66d-f391-480b-af51-8879ccbfd328, first submit)
 - **How was working on this job in our code base?** Clean brief and reading path; having Untitled 4.FCStd and ops.json in the bundle made reproducing the chained Pad003/PlaneFit001 geometry immediate.
 - **Any improvements you can think of?** None.
+
+### 2026-12-14 22:34 — H584 (gemini, 4f7707e6-f9c8-422c-92c8-6696ce7c45df, first submit)
+- **How was working on this job in our code base?** Built and verified the parametric FreeCAD 1.1.4 reference model for Garage Japanese Insulation Under Rafters (probes/freecad-models/garage-japanese-insulation/build.py, garage-japanese-insulation.FCStd, preview.png, notes.md) on gemini/h584-freecad-ref-garage-japanese-insulation; 321 objects, 118 checked shapes, 0 invalid/errors, 76.6 ms recompute, parametricity + reopen verified, and TEST_YOUR_CODE_FAST.sh passed all 16 tools feature suites.
+- **Any improvements you can think of?** Note in freecad_probe.py or build scripts that Draft.make_ortho_array names objects Array/Array001 while setting Label, and FreeCAD saves .FCBak files next to .FCStd on re-save—cleaning .FCBak before git add keeps worktrees tidy.
