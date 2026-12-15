@@ -52,6 +52,7 @@ PINS = {
     "export": [
         ("worker/serve.py", None, "dispatches export command"),
         ("worker/export.py", None, "implements export command"),
+        ("worker/session.py", None, "writes views.json / part_views.json and prepares plans (H574)"),
     ],
 }
 

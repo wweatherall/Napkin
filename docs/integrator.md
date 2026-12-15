@@ -168,6 +168,10 @@ Token use: `../../09_Tools/MEASURE_TOKEN_USE.py` (outside the sandbox).
   merge-time measuring step is quick and never reads stdin (H339). A gitignored file like `models/model.FCStd` exists
   only in the main checkout (H336). Boolean and copy briefs name the one-copy, Draft-row and stacked-row cases beside
   the component fixture (H311, H318).
+- Worker sync crash briefs note that `session.export()` runs during sync so coders check snapshot/export paths right
+  away (H566). Preview-bug briefs on rotated or lofted geometry name which face was pulled when the screenshot is hard
+  to read (H573). Export/drawing briefs adding or splitting `views.json` / `part_views.json` outputs include
+  `worker/session.py` in Touches (H574).
 
 ## Traps seen at merge
 - A paused merge (`--continue`) accepts no changes since the gate (`--continue --regate` re-gates). Folder-guide
