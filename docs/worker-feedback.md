@@ -1412,3 +1412,6 @@
 ### 2026-12-14 22:20 — H582 (gemini, 4d9f01d1-e549-4c7a-b52a-d8139213c131, first submit)
 - **How was working on this job in our code base?** Built and verified the parametric garage FreeCAD 1.1.4 reference model (build.py, garage-parametric.FCStd, preview.png, notes.md) matching garagepara.blend / garage.blend at 1 BU = 10 mm scale (4200x5400 mm), with all 227 objects valid, parametric sweep passing across BuildingWidth, PeakHeight, PurlinPos, and Overhang, reopen recompute clean, and TEST_YOUR_CODE_FAST.sh passing all 16 tools feature suites.
 - **Any improvements you can think of?** dump_source.py could print scene.unit_settings.scale_length alongside world bounds so Blender models with non-1.0 unit scale (like 0.001 here) are flagged immediately.
+### 2026-12-14 22:28 — H583 (gemini, 43f7deae-0673-4264-b05a-bfee4538ec93, first submit)
+- **How was working on this job in our code base?** Built and verified the parametric FreeCAD 1.1.4 reference model of the Moravian Workbench (build.py, moravian-workbench.FCStd with 212 objects / 13 valid PartDesign solids, preview.png, notes.md) and passed TEST_YOUR_CODE_FAST.sh (all 16 tools feature suites).
+- **Any improvements you can think of?** No friction; freecad_probe.py --gui and SketchUpAPI vertex inspection made verifying the 15-deg splay and tusk-wedge seating fast and reliable.
