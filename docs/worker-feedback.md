@@ -1396,3 +1396,7 @@
 ### 2026-12-14 20:31 — H577 (gemini, 4b98b66d-f391-480b-af51-8879ccbfd328, first submit)
 - **How was working on this job in our code base?** Clean brief and reading path; having Untitled 4.FCStd and ops.json in the bundle made reproducing the chained Pad003/PlaneFit001 geometry immediate.
 - **Any improvements you can think of?** None.
+
+### 2026-12-14 21:58 — H578 (gemini, 5ef37182-8e97-4f69-bca0-ae2eb7dedaba, first submit)
+- **How was working on this job in our code base?** Built parametric FreeCAD 1.1.4 reference model for Coffee Desk with Lee Valley Legs (App::VarSet Parameters, MasterSkeleton, PartDesign::Body Tabletop with UseAllEdges Chamfer, PartDesign::AdditivePipe + Pocket-trimmed Leg_FL, and 3 Part::Mirroring corner legs); verified zero recompute errors, solid validity, DeskLength parametricity (+400 mm), rendered preview.png, and passed TEST_YOUR_CODE_FAST.sh (all 16 tools suites).
+- **Any improvements you can think of?** Setting freecad_probe.py --gui default camera to Orthographic + processEvents() before saveImage would avoid near/far clipping surprises on large 2m+ furniture models.
