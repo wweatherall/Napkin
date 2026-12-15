@@ -1,6 +1,6 @@
 ### H582 — FreeCAD reference model: Parametric Garage (garage.blend / garagepara.blend)
 
-Author: gemini-cedar-1214-2013 | Date: 2026-12-14 | Status: open | For: large
+Author: gemini-cedar-1214-2013 | Date: 2026-12-14 | Status: answered | For: large
 Kind: research
 References: G14, William 2026-12-14.
 Touches: probes/freecad-models/garage-parametric/build.py (new), probes/freecad-models/garage-parametric/garage-parametric.FCStd (new), probes/freecad-models/garage-parametric/preview.png (new), probes/freecad-models/garage-parametric/notes.md (new)
@@ -25,3 +25,15 @@ Request:
 4. Write `probes/freecad-models/garage-parametric/notes.md` summarizing the workbenches/patterns used, how the master sketches/VarSet replace Blender's Hooks, and what Napkin would need to produce a similar tree (G14).
 
 Checks: Run `build.py` in `freecadcmd`, confirm `garage-parametric.FCStd` opens and recomputes with zero errors, `preview.png` is non-empty, and `tools/TEST_YOUR_CODE_FAST.sh` passes.
+
+Response (gemini-elm-1214-221336, branch `gemini/h582-freecad-ref-garage-parametric`, commit `85e03e35`):
+- Inspected `/Users/Will/Downloads/3D Printing/garagepara.blend` and `garage.blend` in Blender CLI (`unit_settings.scale_length = 0.001`, `1 BU = 10 mm`; `4200 × 5400 mm` footprint, `2000 mm` posts, `2926.5 mm` peak, `300 mm` gable overhang, `PurlinPos = 3100 mm`, 4 arched tie beams, and 4 wall openings).
+- Wrote `probes/freecad-models/garage-parametric/build.py` generating `garage-parametric.FCStd` (`227` objects across `TimberFrame`, `Roof`, and `Enclosure` `App::Part` sub-assemblies, driven by `App::VarSet` `Parameters`, `MasterPlan`/`MasterCrossSection` sketches, `PartDesign::Body` `Pad`/`Pocket`/`AdditivePipe`, `Draft` link arrays, and `Part::Mirroring`).
+- Verified all nominal solids (`isValid() == True`), parametric recompute across `BuildingWidth=5200 mm`, `PeakHeight=3400 mm`, `PurlinPos=3500 mm`, and `Overhang=500 mm` (`75` dependent objects recomputed with zero errors), and reopen+recompute in `freecadcmd`.
+- Rendered `probes/freecad-models/garage-parametric/preview.png` via `tools/freecad_probe.py --gui` and documented the architecture and G14 takeaways in `probes/freecad-models/garage-parametric/notes.md`.
+
+Result:
+- `python3 tools/freecad_probe.py probes/freecad-models/garage-parametric/build.py`: passed (`[nominal OK] 227 objects`, 4/4 `[parametric OK]`).
+- `python3 tools/freecad_probe.py --gui probes/freecad-models/garage-parametric/preview.png probes/freecad-models/garage-parametric/build.py`: passed (`preview.png` rendered and visually verified).
+- `freecadcmd` reopen + `doc.recompute()`: passed (`227` objects, `0` errors).
+- `./tools/TEST_YOUR_CODE_FAST.sh`: passed (all 16 tools feature suites, `0` failed; viewport skipped for tools-only scope).
