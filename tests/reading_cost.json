@@ -47401,6 +47401,526 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H578",
+      "merge_date": "2026-12-14",
+      "merge_commit": "9998f5de105fb5932d1e4b279346ec1bbdd03c5d",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 13,
+        "docs/handoff-archive.md": 37,
+        "docs/handoff/H578-freecad-ref-coffee-desk.md": 26,
+        "docs/worker-feedback.md": 4,
+        "probes/freecad-models/coffee-desk/build.py": 433,
+        "probes/freecad-models/coffee-desk/coffee-desk.FCStd": null,
+        "probes/freecad-models/coffee-desk/notes.md": 39,
+        "probes/freecad-models/coffee-desk/preview.png": null
+      },
+      "changed_file_count": 8,
+      "lines_changed": 552,
+      "sessions": [],
+      "unmatched_recorded_attempts": [
+        1
+      ],
+      "unmatched_recorded_sessions": [],
+      "missing_transcript": "recorded session or transcript unavailable"
+    },
+    {
+      "job": "H579",
+      "merge_date": "2026-12-14",
+      "merge_commit": "08520e02e85f99c03dd5f5dee3867389fbd9fe7f",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 38,
+        "docs/handoff/H579-freecad-ref-door-plans.md": 26,
+        "docs/worker-feedback.md": 3,
+        "probes/freecad-models/door-plans/build.py": 422,
+        "probes/freecad-models/door-plans/door-plans.FCStd": null,
+        "probes/freecad-models/door-plans/notes.md": 40,
+        "probes/freecad-models/door-plans/preview.png": null
+      },
+      "changed_file_count": 8,
+      "lines_changed": 530,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "f61d73fc-6f0e-4104-8120-cea359008622",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797307121.347143,
+          "ended": 1797307393.499834
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "probes/freecad-models/dump_source.py",
+        "tools/freecad_probe.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 238,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 0,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 80078,
+      "tokens_total": 1213907,
+      "tokens_by_kind": {
+        "fresh_input": 130219,
+        "cache_write": 0,
+        "cache_read": 1063558,
+        "output": 20130
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 6,
+        "search": 0,
+        "edit": 7,
+        "other": 14
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
+    },
+    {
+      "job": "H580",
+      "merge_date": "2026-12-14",
+      "merge_commit": "8fe529088cef6f8bbac808ce93efe7b639674812",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 40,
+        "docs/handoff/H580-freecad-ref-edmunds-bed.md": 26,
+        "docs/worker-feedback.md": 3,
+        "probes/freecad-models/edmunds-bed/build.py": 511,
+        "probes/freecad-models/edmunds-bed/edmunds-bed.FCStd": null,
+        "probes/freecad-models/edmunds-bed/notes.md": 53,
+        "probes/freecad-models/edmunds-bed/preview.png": null
+      },
+      "changed_file_count": 8,
+      "lines_changed": 634,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "6f886756-78b1-405e-88ea-66da291c2a1f",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797307415.741793,
+          "ended": 1797307720.83126
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "probes/freecad-models/dump_skp.c",
+        "probes/freecad-models/dump_source.py",
+        "tools/freecad_probe.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 328,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 0,
+      "searches_with_unattributed_output": 4,
+      "tokens_before_first_edit": 239081,
+      "tokens_total": 1864670,
+      "tokens_by_kind": {
+        "fresh_input": 172735,
+        "cache_write": 0,
+        "cache_read": 1662076,
+        "output": 29859
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 5,
+        "search": 4,
+        "edit": 9,
+        "other": 31
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
+    },
+    {
+      "job": "H581",
+      "merge_date": "2026-12-14",
+      "merge_commit": "18bf9a89cdf019560820456af6e34362dfdd1005",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 37,
+        "docs/handoff/H581-freecad-ref-garage-japanese-style.md": 26,
+        "docs/worker-feedback.md": 3,
+        "probes/freecad-models/garage-japanese-style/build.py": 574,
+        "probes/freecad-models/garage-japanese-style/garage-japanese-style.FCStd": null,
+        "probes/freecad-models/garage-japanese-style/notes.md": 37,
+        "probes/freecad-models/garage-japanese-style/preview.png": null
+      },
+      "changed_file_count": 8,
+      "lines_changed": 678,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "ffa8bd1e-64f2-4059-acfd-a3701fd7e14f",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797307729.51075,
+          "ended": 1797308015.816791
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "probes/freecad-models/dump_skp.c",
+        "probes/freecad-models/dump_source.py",
+        "tools/freecad_probe.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 263,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 0,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 214539,
+      "tokens_total": 1302684,
+      "tokens_by_kind": {
+        "fresh_input": 151038,
+        "cache_write": 0,
+        "cache_read": 1122536,
+        "output": 29110
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 5,
+        "search": 0,
+        "edit": 6,
+        "other": 24
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
+    },
+    {
+      "job": "H582",
+      "merge_date": "2026-12-14",
+      "merge_commit": "4b7ee4a5e66421aeff64eb28bd98eec59bba22c2",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 42,
+        "docs/handoff/H582-freecad-ref-garage-parametric.md": 27,
+        "docs/worker-feedback.md": 3,
+        "probes/freecad-models/garage-parametric/build.py": 746,
+        "probes/freecad-models/garage-parametric/garage-parametric.FCStd": null,
+        "probes/freecad-models/garage-parametric/notes.md": 49,
+        "probes/freecad-models/garage-parametric/preview.png": null
+      },
+      "changed_file_count": 8,
+      "lines_changed": 868,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "4d9f01d1-e549-4c7a-b52a-d8139213c131",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797308024.3340569,
+          "ended": 1797308452.814036
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "probes/freecad-models/dump_source.py",
+        "tools/freecad_probe.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 208,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 0,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 253627,
+      "tokens_total": 3481890,
+      "tokens_by_kind": {
+        "fresh_input": 258445,
+        "cache_write": 0,
+        "cache_read": 3181257,
+        "output": 42188
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 8,
+        "search": 0,
+        "edit": 13,
+        "other": 35
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
+    },
+    {
+      "job": "H583",
+      "merge_date": "2026-12-14",
+      "merge_commit": "f2a82018978665fc252e2b5164b7f631df5f6be9",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 37,
+        "docs/handoff/H583-freecad-ref-moravian-workbench.md": 26,
+        "docs/worker-feedback.md": 3,
+        "probes/freecad-models/moravian-workbench/build.py": 718,
+        "probes/freecad-models/moravian-workbench/moravian-workbench.FCStd": null,
+        "probes/freecad-models/moravian-workbench/notes.md": 38,
+        "probes/freecad-models/moravian-workbench/preview.png": null
+      },
+      "changed_file_count": 8,
+      "lines_changed": 823,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "43f7deae-0673-4264-b05a-bfee4538ec93",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797308462.9682071,
+          "ended": 1797308885.20682
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "probes/freecad-models/dump_skp.c",
+        "probes/freecad-models/dump_source.py",
+        "tools/freecad_probe.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 320,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 40,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 188897,
+      "tokens_total": 4144987,
+      "tokens_by_kind": {
+        "fresh_input": 273739,
+        "cache_write": 0,
+        "cache_read": 3827379,
+        "output": 43869
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 11,
+        "search": 2,
+        "edit": 13,
+        "other": 41
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
+    },
+    {
+      "job": "H584",
+      "merge_date": "2026-12-14",
+      "merge_commit": "86a38ca895dd0a2cd6984e6223a6c667fc615aac",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 47,
+        "docs/handoff/H584-freecad-ref-garage-japanese-insulation.md": 26,
+        "docs/worker-feedback.md": 3,
+        "probes/freecad-models/garage-japanese-insulation/build.py": 985,
+        "probes/freecad-models/garage-japanese-insulation/garage-japanese-insulation.FCStd": null,
+        "probes/freecad-models/garage-japanese-insulation/notes.md": 42,
+        "probes/freecad-models/garage-japanese-insulation/preview.png": null
+      },
+      "changed_file_count": 8,
+      "lines_changed": 1104,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "4f7707e6-f9c8-422c-92c8-6696ce7c45df",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797308902.0263581,
+          "ended": 1797309276.0878458
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "tools/freecad_probe.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 1,
+          "unique": 160,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 0,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 47260,
+      "tokens_total": 2889209,
+      "tokens_by_kind": {
+        "fresh_input": 568753,
+        "cache_write": 0,
+        "cache_read": 2281854,
+        "output": 38602
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 6,
+        "search": 0,
+        "edit": 10,
+        "other": 31
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
     }
   ]
 }
