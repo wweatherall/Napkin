@@ -1,6 +1,6 @@
 ### H577 — Allow moving mirrored legs when a fitted apron must extend past its trimmed stock
 
-Author: gemini | Date: 2026-12-14 | Status: open | For: either
+Author: gemini | Date: 2026-12-14 | Status: answered | For: either
 Kind: bug
 References: William bundle `2026-12-14 075800`, P107.
 Touches: worker/plane_fit.py, worker/test_properties.py, worker/test_scenario.py, worker/scenario/98_fit_target_refresh.py
@@ -23,3 +23,10 @@ What can fail:
 - Genuine inverted fit targets must still raise `ValueError('The entire target plane must be ahead of the starting end')`.
 
 Checks: `tools/TEST_YOUR_CODE_FAST.sh` and `tools/RUN_ONE_TEST.sh worker/test_properties.py` and `tools/RUN_ONE_TEST.sh worker/test_scenario.py --models 98_fit_target_refresh.py`.
+
+Response:
+- Reproduced bundle `2026-12-14 075800` (`Untitled 4.FCStd` + `ops.json` + `mv9` / `mv10`), confirming `ft2` (`PlaneFit001`, `SSReverse=True`, `SSStock=Pad003` with `BaseFeature=PlaneFit`) raised `ValueError: The entire target plane must be ahead of the starting end` when `b4` mirrored past `Pad003`'s `Y=622.3` end.
+- Updated `update()` in `worker/plane_fit.py` so when a non-rectangular `PlaneFit` with `SSReverse=True` sits on a chained `PartDesign::Pad` (`ext.BaseFeature is not None`), it flips `SSReverse` to `False` (and updates `SSTargetSign` to match `src[2][SSAxis]`) before calling `geometry()`, refitting `Pad003` from its anchored sketch end so both trimming and extending past the free end stay attached while genuine inversions crossing the sketch end still raise `ValueError('The entire target plane must be ahead of the starting end')`.
+- Added regression tests in `worker/test_properties.py` covering mirrored legs + double-fitted apron, moving both `leg2` and mirrored `leg7` past the trimmed `Pad` end, `Session` save/reopen preserving the extended geometry, and genuine inversion still failing.
+Origin: H316 coder — `update()` shifted `ext.Profile[0]` when `SSReverse=True` on a non-rectangular `PartDesign::Pad` without checking `ext.BaseFeature is not None`, anchoring a chained Pad at its free end instead of its sketch.
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed (viewport QUICK 1392/1392, all 13 feature suites including PROPERTY TESTS 144/144 and SCENARIO TESTS 1210/1210 + 1763/1763); `tools/RUN_ONE_TEST.sh worker/test_properties.py` passed (144/144); `tools/RUN_ONE_TEST.sh worker/test_scenario.py --models 98_fit_target_refresh.py` passed (19/19).
