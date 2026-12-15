@@ -1396,3 +1396,7 @@
 ### 2026-12-14 20:31 — H577 (gemini, 4b98b66d-f391-480b-af51-8879ccbfd328, first submit)
 - **How was working on this job in our code base?** Clean brief and reading path; having Untitled 4.FCStd and ops.json in the bundle made reproducing the chained Pad003/PlaneFit001 geometry immediate.
 - **Any improvements you can think of?** None.
+
+### 2026-12-14 22:03 — H579 (gemini, f61d73fc-6f0e-4104-8120-cea359008622, first submit)
+- **How was working on this job in our code base?** Yes: dump_source.py gave exact SketchUp dimensions and freecad_probe.py --gui rendered preview.png cleanly in one shot.
+- **Any improvements you can think of?** Nothing needed: the source dumper and GUI probe wrapper worked smoothly.
