@@ -47921,6 +47921,91 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 2
+    },
+    {
+      "job": "H585",
+      "merge_date": "2026-12-15",
+      "merge_commit": "c187fc2fee841b137bb65c02aa4bb047a67a3de6",
+      "agent": "gemini",
+      "model": "gemini-4-neon-high",
+      "kind": "tools/process",
+      "files_changed": {
+        "04_Napkin_Drawings/moravian-workbench.FCStd": null,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 59,
+        "docs/handoff/H585-fix-moravian-workbench.md": 39,
+        "docs/worker-feedback.md": 4,
+        "probes/freecad-models/moravian-workbench/build.py": 1756,
+        "probes/freecad-models/moravian-workbench/notes.md": 78,
+        "probes/freecad-models/moravian-workbench/preview.png": null
+      },
+      "changed_file_count": 8,
+      "lines_changed": 1937,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "f87af06f-ff4c-4986-b0df-a393b5682f8b",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797345344.955538,
+          "ended": 1797346587.5336561
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "probes/freecad-models/dump_skp.c",
+        "probes/freecad-models/dump_source.py",
+        "probes/freecad-models/moravian-workbench/build.py",
+        "probes/freecad-models/moravian-workbench/notes.md",
+        "tools/freecad_probe.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 2314,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 56,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 0,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 142275,
+      "tokens_total": 11330862,
+      "tokens_by_kind": {
+        "fresh_input": 631020,
+        "cache_write": 0,
+        "cache_read": 10582643,
+        "output": 117199
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 24,
+        "search": 0,
+        "edit": 16,
+        "other": 45
+      },
+      "models": [
+        "gemini-4-neon-high"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
     }
   ]
 }
