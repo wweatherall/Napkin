@@ -1409,3 +1409,6 @@
 ### 2026-12-14 22:13 — H581 (gemini, ffa8bd1e-64f2-4059-acfd-a3701fd7e14f, first submit)
 - **How was working on this job in our code base?** Clean brief: dump_source.py and SketchUp C API inspection gave every exact dimension and joinery detail; tools/freecad_probe.py --gui rendered preview.png on the first try.
 - **Any improvements you can think of?** Note in build scripts that freecadcmd executes a positional script with __name__ == '<module_stem>' rather than '__main__', or document preferring tools/freecad_probe.py.
+### 2026-12-14 22:20 — H582 (gemini, 4d9f01d1-e549-4c7a-b52a-d8139213c131, first submit)
+- **How was working on this job in our code base?** Built and verified the parametric garage FreeCAD 1.1.4 reference model (build.py, garage-parametric.FCStd, preview.png, notes.md) matching garagepara.blend / garage.blend at 1 BU = 10 mm scale (4200x5400 mm), with all 227 objects valid, parametric sweep passing across BuildingWidth, PeakHeight, PurlinPos, and Overhang, reopen recompute clean, and TEST_YOUR_CODE_FAST.sh passing all 16 tools feature suites.
+- **Any improvements you can think of?** dump_source.py could print scene.unit_settings.scale_length alongside world bounds so Blender models with non-1.0 unit scale (like 0.001 here) are flagged immediately.
