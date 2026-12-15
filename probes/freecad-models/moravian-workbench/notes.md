@@ -21,7 +21,7 @@
   - **Leg Vise & Backer**:
     - `Backer`: `X = [315.346..537.596]` (`8.75"` wide), `Y = [0..69.85]` (`2.75"` thick), `Z = [285.969..825.5]`, angled top-left edge flush against `Leg_FL`'s inner `15°` face from `Z = 488.805` to `825.5`, top tenon (`18.57 mm` tall) into `Top`, split bottom tenons (`3/4"` tall) into `FrontStretcher`, `1" × 2"` parallel-guide slot, and `2.25"` (`57.15 mm`) screw through-bore at `(X = 423.296, Z = 685.8)`.
     - `Chop`: `8.0"` × `2.5"` × `730.031 mm` (`Z = [184.369..914.4]`), `1" × 6.5"` bottom side tapers, top front bevel (`1.25"` flat top edge) with symmetric triangular corner bevels, `2.25"` screw clearance bore, and `1" × 2" × 18"` (`457.2 mm`) parallel guide bar riding flush on `FrontStretcher` through `Backer`.
-    - `Screw`: `2.25"` (`57.15 mm`) × `18.5"` (`469.9 mm`) shaft, `3.75"` (`95.25 mm`) across-corners × `4.5"` (`114.3 mm`) hexagonal hub, and `30°` through-bore (`35.0 mm`) for the handle.
+    - `Screw`: `2.25"` (`57.15 mm`) × `18.5"` (`469.9 mm`) shaft with a smooth `2.5"` (`63.5 mm`) journal through `Chop` and parametric **2-TPI (`0.5"` / `12.7 mm` pitch) wooden V-threads** (`0.25"` radial depth, `1.75"` minor diameter, truncated flat crest/root) cut via `PartDesign::SubtractiveHelix`, `3.75"` (`95.25 mm`) across-corners × `4.5"` (`114.3 mm`) hexagonal hub, and `30°` through-bore (`35.0 mm`) for the handle.
     - `Handle`: `16.875"` (`428.625 mm`) regular octagonal bar (`1.375"` / `34.925 mm` across corners) passing through the hub at `30°`.
 
 ## FreeCAD 1.1.4 Architecture & Fixes (H585)
@@ -29,7 +29,7 @@
    - `Parameters` holds all driving woodworking dimensions and derived trig/wedge-intersection expressions.
    - `MasterSideSkeleton` (`XZ`) and `MasterEndSkeleton` (`YZ`) constrain the benchtop, `15°` splayed leg envelopes (`LegStockWidth` perpendicular to leg edges), and long-stretcher shoulder bounds, exposing named driven (reference) constraints (`LegFootX`, `LegSplayRun`, `LeftLegInnerTopX`, `LongShoulderBottomX0`, `LongShoulderBottomSpan`, `LongShoulderTopSpan`, `BenchDepth`, `TopWidth`, `TrayWidth`) that directly drive downstream `PartDesign::Body` sketches and placements in a clean DAG.
 2. **100% Fully Constrained Sketches & Leg-Aligned Local Planes**:
-   - Every `Sketcher::SketchObject` in the document (`42/42`) is `FullyConstrained == True` and `State == ['Up-to-date']`, with consumed sketches and construction planes hidden so the saved `.FCStd` opens cleanly.
+   - Every `Sketcher::SketchObject` in the document (`43/43`) is `FullyConstrained == True` and `State == ['Up-to-date']`, with consumed sketches and construction planes hidden so the saved `.FCStd` opens cleanly.
    - Rotating `XZ_Plane` by `-LegSplayAngle` around local Z maps sketch `(x, y)` directly to leg-aligned `(v, u)` for `TopBridleSlot`, `MidStretcherMortise`, `ShortTopStretcher_Body`, and `MidShortStretcher_Body`.
    - Rotating `YZ_Plane` by `+LegSplayAngle` around local X maps sketch `(x, y)` directly to `(Y, u)` on the outer splayed face so both the leg's `BottomDovetailSocket` and `ShortBottomStretcher_Body` (built at real `Y = [25.4..584.2]` with identity body placement so `App::Link` loses no offset) are single 2D sketches!
 3. **Proper Y-Mirroring & Assembly Instancing**:
@@ -40,13 +40,13 @@
    - `build.py` saves directly to `04_Napkin_Drawings/moravian-workbench.FCStd`.
 
 ## Verification Results
-- **Object & Constraint Check**: `13` valid single-solid `PartDesign::Body` parts, **`42/42` `Sketcher::SketchObject`s `FullyConstrained == True`**, `0` errors / `Invalid` / `Touched` states across `249` objects.
+- **Object & Constraint Check**: `13` valid single-solid `PartDesign::Body` parts, **`43/43` `Sketcher::SketchObject`s `FullyConstrained == True`**, `0` errors / `Invalid` / `Touched` states across `251` objects.
 - **Zero Collisions**: Pairwise B-Rep `common()` intersection check across all **`22` assembled solids (`231` pairs)** confirmed **`0` unintended solid-solid intersections** (`< 1.0 mm³`) at nominal dimensions AND at both deformed parametric states.
 - **SketchUp Accuracy**: Every one of the `22` assembled solids matches its SketchUp `Portable Moravian Bench` bounding box to `<= 0.02 mm`.
 - **Parametricity Checks**:
-  1. `BenchLength`: `2235.2 → 2535.2 mm` (`+300 mm`) & `BenchHeight`: `914.4 → 964.4 mm` (`+50 mm`) — all bodies, stretchers, assemblies, and wedges updated cleanly with `42/42` sketches `FullyConstrained` and `0` collisions.
-  2. `LegSplayAngle`: `15° → 12°` & `ViseChopW`: `203.2 → 228.6 mm` (`+1"`) — leg splay, all 3 short stretchers, angled long-stretcher shoulders, angled wedge mortises, 4 tusk wedges, backer angled edge, chop, guide bar, and mortises all updated cleanly with `42/42` sketches `FullyConstrained` and `0` collisions.
-- **Reopen Check**: Reopened `04_Napkin_Drawings/moravian-workbench.FCStd` in `freecadcmd` and confirmed `doc.recompute() == 0`, `0` errors/Touched states, and `42/42` sketches `FullyConstrained == True`.
+  1. `BenchLength`: `2235.2 → 2535.2 mm` (`+300 mm`) & `BenchHeight`: `914.4 → 964.4 mm` (`+50 mm`) — all bodies, stretchers, assemblies, and wedges updated cleanly with `43/43` sketches `FullyConstrained` and `0` collisions.
+  2. `LegSplayAngle`: `15° → 12°` & `ViseChopW`: `203.2 → 228.6 mm` (`+1"`) — leg splay, all 3 short stretchers, angled long-stretcher shoulders, angled wedge mortises, 4 tusk wedges, backer angled edge, chop, guide bar, threaded screw, and mortises all updated cleanly with `43/43` sketches `FullyConstrained` and `0` collisions.
+- **Reopen Check**: Reopened `04_Napkin_Drawings/moravian-workbench.FCStd` in `freecadcmd` and confirmed `doc.recompute() == 0`, `0` errors/Touched states, and `43/43` sketches `FullyConstrained == True`.
 - **Visual Inspection**: Rendered `preview.png` (plus front, front-left 3/4, front-right 3/4, and bottom inspection views) via `tools/freecad_probe.py --gui`, confirming crisp bridle/mortise/dovetail joinery, flush angled stretchers and wedges, and complete leg vise geometry with no protruding corners, gaps, or stray wireframes.
 
 ## What Napkin Needs to Produce a Similar Tree (G14)

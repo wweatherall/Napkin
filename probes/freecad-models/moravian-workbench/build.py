@@ -366,6 +366,10 @@ def build_model() -> App.Document:
     vs.setExpression("ViseScrewZ", "BenchHeight - ViseScrewDrop")
     add_var(vs, "Vise", "ViseScrewDia", "App::PropertyLength", 57.15, "2.25 in wooden vise screw shaft")
     add_var(vs, "Vise", "ViseScrewShaftLen", "App::PropertyLength", 469.9, "18.5 in shaft length")
+    add_var(vs, "Vise", "ViseScrewPitch", "App::PropertyLength", 12.7, "0.5 in (2 TPI) wooden vise thread pitch")
+    add_var(vs, "Vise", "ViseScrewThreadDepth", "App::PropertyLength", 6.35, "0.25 in radial thread depth (1.75 in minor dia)")
+    add_var(vs, "Vise", "ViseScrewRootFlat", "App::PropertyLength", 2.0, "Flat thread root width for wooden thread")
+    add_var(vs, "Vise", "ViseScrewGrooveOuterW", "App::PropertyLength", 10.2, "Groove width 1 mm outside major radius (< pitch)")
     add_var(vs, "Vise", "ViseHubAcrossCorners", "App::PropertyLength", 95.25, "3.75 in hex hub across corners")
     add_var(vs, "Vise", "ViseHubLen", "App::PropertyLength", 114.3, "4.5 in hex hub length")
     add_var(vs, "Vise", "ViseHandleLen", "App::PropertyLength", 428.625, "16.875 in octagonal handle bar")
@@ -1270,7 +1274,7 @@ def build_model() -> App.Document:
     add_pad(chop_body, "GuideBarPad", guide_sk, "Parameters.ViseGuideLen", reversed_pad=True)
     set_color(chop_body, (0.74, 0.58, 0.40))
 
-    # 10b. ViseScrew_Body (2.25" wooden screw shaft + 3.75" hexagonal hub + 30-deg handle bore)
+    # 10b. ViseScrew_Body (2.25" wooden screw shaft w/ 2-TPI threads + 3.75" hex hub + 30-deg handle bore)
     screw_body = doc.addObject("PartDesign::Body", "ViseScrew_Body")
     parts_grp.addObject(screw_body)
 
@@ -1280,6 +1284,28 @@ def build_model() -> App.Document:
     c_sr = sc_sk.addConstraint(Sketcher.Constraint("Radius", sc_c, 28.575))
     sc_sk.setExpression(f"Constraints[{c_sr}]", "Parameters.ViseScrewDia / 2")
     add_pad(screw_body, "ScrewShaftPad", sc_sk, "Parameters.ViseScrewShaftLen", reversed_pad=True)
+
+    # 2-TPI (~60-deg truncated wooden V-thread) cut via PartDesign::SubtractiveHelix starting
+    # behind the smooth Chop journal (Y = ViseChopThick) and running cleanly off the shaft tail.
+    th_sk = new_sketch(screw_body, "ScrewThreadProfile", "XY_Plane")
+    r_root_expr = "Parameters.ViseScrewDia / 2 - Parameters.ViseScrewThreadDepth"
+    r_out_expr = "Parameters.ViseScrewDia / 2 + 1 mm"
+    y_c_expr = "Parameters.ViseChopThick + Parameters.ViseScrewPitch / 2"
+    add_constrained_polygon(th_sk, [
+        (22.225, 68.85, r_root_expr, f"{y_c_expr} - Parameters.ViseScrewRootFlat / 2"),
+        (29.575, 64.75, r_out_expr, f"{y_c_expr} - Parameters.ViseScrewGrooveOuterW / 2"),
+        (29.575, 74.95, r_out_expr, f"{y_c_expr} + Parameters.ViseScrewGrooveOuterW / 2"),
+        (22.225, 70.85, r_root_expr, f"{y_c_expr} + Parameters.ViseScrewRootFlat / 2"),
+    ])
+    th_sk.Visibility = False
+    hlx = screw_body.newObject("PartDesign::SubtractiveHelix", "ScrewThreadCut")
+    hlx.Profile = th_sk
+    hlx.ReferenceAxis = (screw_body.Origin.OriginFeatures[1], [""])  # Y_Axis
+    hlx.Mode = 0  # Pitch-Height-Angle
+    hlx.LeftHanded = False
+    hlx.Reversed = False
+    hlx.setExpression("Pitch", "Parameters.ViseScrewPitch")
+    hlx.setExpression("Height", "Parameters.ViseScrewShaftLen - Parameters.ViseChopThick + Parameters.ViseScrewPitch")
 
     hub_sk = make_regular_polygon_sketch(
         screw_body, "ScrewHubProfile", "XZ_Plane",
@@ -1674,11 +1700,24 @@ def setup_gui_view(doc: App.Document) -> None:
             obj.ViewObject.Visibility = False
 
     view = Gui.activeDocument().activeView()
+    if hasattr(view, "setAnimationEnabled"):
+        view.setAnimationEnabled(False)
     view.setCameraType("Orthographic")
     view.viewIsometric()
     QtWidgets.QApplication.processEvents()
     view.fitAll()
     QtWidgets.QApplication.processEvents()
+    # Ensure orthographic camera sits well outside the model so the near plane never clips
+    cam = view.getCameraNode()
+    if cam is not None:
+        from pivy import coin
+        pos = cam.position.getValue()
+        ori = cam.orientation.getValue()
+        back = ori.multVec(coin.SbVec3f(0.0, 0.0, 1.0))
+        cam.position.setValue(pos[0] + back[0] * 4000.0, pos[1] + back[1] * 4000.0, pos[2] + back[2] * 4000.0)
+        cam.nearDistance.setValue(10.0)
+        cam.farDistance.setValue(20000.0)
+        QtWidgets.QApplication.processEvents()
 
 
 def main() -> None:
