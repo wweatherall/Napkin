@@ -92,7 +92,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H569 | medium · 1 | Queued | Redesign Model history panel layout (ask William for sketch first) | [H569](docs/handoff/H569-model-history-look.md) |  |
-| H581 | medium · 0 | **Done**: for review (gemini) | FreeCAD reference model: Garage Japanese Style (timber frame) | [H581](docs/handoff/H581-freecad-ref-garage-japanese-style.md) |  |
 | H582 | large · 0 | **Done**: for review (gemini) | FreeCAD reference model: Parametric Garage (garage.blend / garagepara.blend) | [H582](docs/handoff/H582-freecad-ref-garage-parametric.md) |  |
 | H583 | large · 0 | **Done**: for review (gemini) | FreeCAD reference model: Moravian Workbench | [H583](docs/handoff/H583-freecad-ref-moravian-workbench.md) |  |
 | H584 | large · 0 | **Done**: for review (gemini) | FreeCAD reference model: Garage Japanese Insulation Under Rafters | [H584](docs/handoff/H584-freecad-ref-garage-japanese-insulation.md) |  |

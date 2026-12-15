@@ -1406,3 +1406,6 @@
 ### 2026-12-14 22:08 — H580 (gemini, 6f886756-78b1-405e-88ea-66da291c2a1f, first submit)
 - **How was working on this job in our code base?** Smooth workflow: dump_source.py + a quick SketchUp C API edge/transform check gave exact coordinates for the eye profile, tilted headrest, and ceiling posts, and tools/freecad_probe.py made headless verification and GUI rendering straightforward.
 - **Any improvements you can think of?** none
+### 2026-12-14 22:13 — H581 (gemini, ffa8bd1e-64f2-4059-acfd-a3701fd7e14f, first submit)
+- **How was working on this job in our code base?** Clean brief: dump_source.py and SketchUp C API inspection gave every exact dimension and joinery detail; tools/freecad_probe.py --gui rendered preview.png on the first try.
+- **Any improvements you can think of?** Note in build scripts that freecadcmd executes a positional script with __name__ == '<module_stem>' rather than '__main__', or document preferring tools/freecad_probe.py.
