@@ -47318,6 +47318,89 @@
       ],
       "unmatched_recorded_sessions": [],
       "missing_transcript": "recorded session or transcript unavailable"
+    },
+    {
+      "job": "H577",
+      "merge_date": "2026-12-14",
+      "merge_commit": "8b298f611b096a9a200d999d9fbfc452fa1b518d",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "worker op",
+      "files_changed": {
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 35,
+        "docs/handoff/H577-move-legs-past-fit-stock.md": 25,
+        "docs/worker-feedback.md": 4,
+        "worker/plane_fit.py": 14,
+        "worker/test_properties.py": 63
+      },
+      "changed_file_count": 6,
+      "lines_changed": 142,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "4b98b66d-f391-480b-af51-8879ccbfd328",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797300981.592395,
+          "ended": 1797301880.345282
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "viewport/tools/push_tool.gd",
+        "worker/CLAUDE.md",
+        "worker/plane_fit.py",
+        "worker/scenario/98_fit_target_refresh.py",
+        "worker/test_properties.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 970,
+          "repeated": 40
+        },
+        "tests": {
+          "files": 2,
+          "unique": 145,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 120,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 182,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 2353965,
+      "tokens_total": 7967554,
+      "tokens_by_kind": {
+        "fresh_input": 258039,
+        "cache_write": 0,
+        "cache_read": 7619631,
+        "output": 89884
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 22,
+        "search": 8,
+        "edit": 6,
+        "other": 53
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
