@@ -1396,3 +1396,7 @@
 ### 2026-12-14 20:31 — H577 (gemini, 4b98b66d-f391-480b-af51-8879ccbfd328, first submit)
 - **How was working on this job in our code base?** Clean brief and reading path; having Untitled 4.FCStd and ops.json in the bundle made reproducing the chained Pad003/PlaneFit001 geometry immediate.
 - **Any improvements you can think of?** None.
+
+### 2026-12-14 22:08 — H580 (gemini, 6f886756-78b1-405e-88ea-66da291c2a1f, first submit)
+- **How was working on this job in our code base?** Smooth workflow: dump_source.py + a quick SketchUp C API edge/transform check gave exact coordinates for the eye profile, tilted headrest, and ceiling posts, and tools/freecad_probe.py made headless verification and GUI rendering straightforward.
+- **Any improvements you can think of?** none
