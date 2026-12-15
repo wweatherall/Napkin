@@ -1396,3 +1396,7 @@
 ### 2026-12-14 20:31 — H577 (gemini, 4b98b66d-f391-480b-af51-8879ccbfd328, first submit)
 - **How was working on this job in our code base?** Clean brief and reading path; having Untitled 4.FCStd and ops.json in the bundle made reproducing the chained Pad003/PlaneFit001 geometry immediate.
 - **Any improvements you can think of?** None.
+
+### 2026-12-14 22:28 — H583 (gemini, 43f7deae-0673-4264-b05a-bfee4538ec93, first submit)
+- **How was working on this job in our code base?** Built and verified the parametric FreeCAD 1.1.4 reference model of the Moravian Workbench (build.py, moravian-workbench.FCStd with 212 objects / 13 valid PartDesign solids, preview.png, notes.md) and passed TEST_YOUR_CODE_FAST.sh (all 16 tools feature suites).
+- **Any improvements you can think of?** No friction; freecad_probe.py --gui and SketchUpAPI vertex inspection made verifying the 15-deg splay and tusk-wedge seating fast and reliable.
