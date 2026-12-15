@@ -1403,3 +1403,6 @@
 ### 2026-12-14 22:03 — H579 (gemini, f61d73fc-6f0e-4104-8120-cea359008622, first submit)
 - **How was working on this job in our code base?** Yes: dump_source.py gave exact SketchUp dimensions and freecad_probe.py --gui rendered preview.png cleanly in one shot.
 - **Any improvements you can think of?** Nothing needed: the source dumper and GUI probe wrapper worked smoothly.
+### 2026-12-14 22:08 — H580 (gemini, 6f886756-78b1-405e-88ea-66da291c2a1f, first submit)
+- **How was working on this job in our code base?** Smooth workflow: dump_source.py + a quick SketchUp C API edge/transform check gave exact coordinates for the eye profile, tilted headrest, and ceiling posts, and tools/freecad_probe.py made headless verification and GUI rendering straightforward.
+- **Any improvements you can think of?** none
