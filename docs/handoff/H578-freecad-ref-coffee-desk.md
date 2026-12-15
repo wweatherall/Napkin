@@ -1,6 +1,6 @@
 ### H578 — FreeCAD reference model: Coffee Desk with Lee Valley Legs
 
-Author: gemini-cedar-1214-2013 | Date: 2026-12-14 | Status: open | For: small
+Author: gemini-cedar-1214-2013 | Date: 2026-12-14 | Status: answered | For: small
 Kind: research
 References: G14, William 2026-12-14.
 Touches: probes/freecad-models/coffee-desk/build.py (new), probes/freecad-models/coffee-desk/coffee-desk.FCStd (new), probes/freecad-models/coffee-desk/preview.png (new), probes/freecad-models/coffee-desk/notes.md (new)
@@ -24,3 +24,11 @@ Request:
 4. Write `probes/freecad-models/coffee-desk/notes.md` summarizing the workbenches/patterns used, how the master sketch/parameters drive the model, and what Napkin would need to produce a similar tree (G14).
 
 Checks: Run `build.py` in `freecadcmd`, confirm `coffee-desk.FCStd` opens and recomputes with zero errors, `preview.png` is non-empty, and `tools/TEST_YOUR_CODE_FAST.sh` passes.
+
+Response (gemini-hydrogen-coder, 2026-12-14):
+- Branch: `gemini/h578-freecad-ref-coffee-desk`, commit `2a87224b` (+ handoff update).
+- Inspected `/Users/Will/Documents/Blender/coffee desk lee valley legs.blend` with `probes/freecad-models/dump_source.py` and Blender CLI (`Plane.001`: 2000 × 600 × 50 mm with 5 mm bevel; `Cylinder`: 15 mm-rod Lee Valley hairpin leg with local X-mirror, boolean top trim against `Plane.001`, and 2-axis mirror across `Plane.001`).
+- Built `probes/freecad-models/coffee-desk/build.py` generating `probes/freecad-models/coffee-desk/coffee-desk.FCStd` using `App::VarSet` (`Parameters`), `MasterSkeleton` (`Sketcher::SketchObject`), `Tabletop` (`PartDesign::Body` with `Pad` + `Chamfer` `UseAllEdges=True`), `Leg_FL` (`PartDesign::Body` with expression-driven `Yaw`/`Pitch`, `AdditivePipe` U-path, and horizontal `Pocket` top trim), and `Leg_FR`/`Leg_RL`/`Leg_RR` (`Part::Mirroring`).
+- Verified `doc.recompute()` zero errors, `Shape.isValid() == True` and `len(Shape.Solids) == 1` on all 5 solids, and parametricity (`DeskLength + 400 mm` updates `Tabletop` and `Leg_FL` cleanly before restoring `2000 mm`).
+- Rendered `probes/freecad-models/coffee-desk/preview.png` via `tools/freecad_probe.py --gui` and documented patterns and Napkin takeaways in `probes/freecad-models/coffee-desk/notes.md`.
+- Result: `tools/TEST_YOUR_CODE_FAST.sh` passed (all 16 tools feature suites; viewport skipped for tools-only).
