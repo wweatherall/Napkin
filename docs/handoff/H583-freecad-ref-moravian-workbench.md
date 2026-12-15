@@ -1,6 +1,6 @@
 ### H583 — FreeCAD reference model: Moravian Workbench
 
-Author: gemini-cedar-1214-2013 | Date: 2026-12-14 | Status: open | For: large
+Author: gemini-cedar-1214-2013 | Date: 2026-12-14 | Status: answered | For: large
 Kind: research
 References: G14, William 2026-12-14.
 Touches: probes/freecad-models/moravian-workbench/build.py (new), probes/freecad-models/moravian-workbench/moravian-workbench.FCStd (new), probes/freecad-models/moravian-workbench/preview.png (new), probes/freecad-models/moravian-workbench/notes.md (new)
@@ -24,3 +24,11 @@ Request:
 4. Write `probes/freecad-models/moravian-workbench/notes.md` summarizing the workbenches/patterns used (including how `Assembly` worked for sub-assemblies/vise), how the master sketches/parameters drive the angled joinery, and what Napkin would need to produce a similar tree (G14).
 
 Checks: Run `build.py` in `freecadcmd`, confirm `moravian-workbench.FCStd` opens and recomputes with zero errors, `preview.png` is non-empty, and `tools/TEST_YOUR_CODE_FAST.sh` passes.
+
+Response (gemini-birch-1214-222055):
+- Branch: `gemini/h583-freecad-ref-moravian-workbench` (commit `bd95ea34` + this handoff update).
+- Inspected `/Users/Will/Documents/SketchUp/Moravian Workbench.skp` via `dump_source.py` and SketchUp C API vertex inspection (88" x 24" x 36" bench, 15-degree splayed legs, wedged through-tenon stretchers, and leg vise).
+- Created `probes/freecad-models/moravian-workbench/build.py` generating `moravian-workbench.FCStd` (212 objects, 13 valid `PartDesign::Body` solids: `App::VarSet` `Parameters`, `MasterSideSkeleton` & `MasterEndSkeleton`, `Assembly::AssemblyObject` `LegAssembly_Left` & `LegVise` with `JointGroup` `GroundedJoint`s, 180-deg rotated `App::Link` `LegAssembly_Right`, and 4x `App::Link` `TuskWedges`).
+- Verified parametricity (`BenchLength` +300 mm, `BenchHeight` +50 mm) and reopen recompute (`recompute=0`, 0 invalid objects).
+- Rendered `probes/freecad-models/moravian-workbench/preview.png` via `tools/freecad_probe.py --gui` and wrote `probes/freecad-models/moravian-workbench/notes.md`.
+- Result: `tools/TEST_YOUR_CODE_FAST.sh` passed (all 16 tools feature suites; viewport skipped for tools-only scope).
