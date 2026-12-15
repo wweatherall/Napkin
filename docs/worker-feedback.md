@@ -1396,3 +1396,7 @@
 ### 2026-12-14 20:31 — H577 (gemini, 4b98b66d-f391-480b-af51-8879ccbfd328, first submit)
 - **How was working on this job in our code base?** Clean brief and reading path; having Untitled 4.FCStd and ops.json in the bundle made reproducing the chained Pad003/PlaneFit001 geometry immediate.
 - **Any improvements you can think of?** None.
+
+### 2026-12-14 22:13 — H581 (gemini, ffa8bd1e-64f2-4059-acfd-a3701fd7e14f, first submit)
+- **How was working on this job in our code base?** Clean brief: dump_source.py and SketchUp C API inspection gave every exact dimension and joinery detail; tools/freecad_probe.py --gui rendered preview.png on the first try.
+- **Any improvements you can think of?** Note in build scripts that freecadcmd executes a positional script with __name__ == '<module_stem>' rather than '__main__', or document preferring tools/freecad_probe.py.
