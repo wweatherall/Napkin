@@ -92,7 +92,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H569 | medium · 1 | Queued | Redesign Model history panel layout (ask William for sketch first) | [H569](docs/handoff/H569-model-history-look.md) |  |
-| H584 | large · 0 | **Done**: for review (gemini) | FreeCAD reference model: Garage Japanese Insulation Under Rafters | [H584](docs/handoff/H584-freecad-ref-garage-japanese-insulation.md) |  |
 
 <!-- end of job table -->
 
