@@ -91,15 +91,18 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H592 | large (bug route), Gemini · 1 | In progress (gemini since 23:11) | Verify fresh shop drawings and exercise the actual PDF renderer (T274) | [H592](docs/handoff/H592-fresh-shop-drawings.md) |  |
-| H594 | large (bug route) · 2 | **Ready** | Check shape lifetime in export cache and journal-ahead reload (T277) | [H594](docs/handoff/H594-export-cache.md) |  |
+| H592 | large (bug route), Gemini · 1 | **Stale** (gemini, no beat since 07:28) | Verify fresh shop drawings and exercise the actual PDF renderer (T274) | [H592](docs/handoff/H592-fresh-shop-drawings.md) |  |
+| H594 | large (bug route) · 2 | **Done**: for review (codex) | Check shape lifetime in export cache and journal-ahead reload (T277) | [H594](docs/handoff/H594-export-cache.md) |  |
 | H595 | large (bug route) · 0 | Queued | Consolidate duplicate test setup and isolate Godot startup (T277) | [H595](docs/handoff/H595-test-fixtures.md) | H594 |
-| H597 | large (bug route) · 0 | **Ready** | Make test failures and long job limits visible (T279) | [H597](docs/handoff/H597-workflow-diagnostics.md) |  |
+| H597 | large (bug route) · 0 | **Done**: for review (codex) | Make test failures and long job limits visible (T279) | [H597](docs/handoff/H597-workflow-diagnostics.md) |  |
 | H598 | large (bug route) · 3 | Queued | Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279) | [H598](docs/handoff/H598-workflow-audit.md) | H597 |
-| H599 | large, Gemini · 3 | Bake-off: build 1 of 2 | Show shape position and loose drawing values in Properties (T281) | [H599](docs/handoff/H599-shape-properties.md) |  |
+| H599 | large, Gemini · 3 | Returned: **Ready** for Gemini (resumes codex/h599-shape-properties) | Show shape position and loose drawing values in Properties (T281) | [H599](docs/handoff/H599-shape-properties.md) |  |
 | H600 | large, Gemini · 4 | Paired job in progress | Keep a pull linked to the target face through later edits (T334) | [H600](docs/handoff/H600-linked-pull.md) |  |
 | H601 | large (bug route), Gemini · 4 | Paired job in progress | Drill screws along the local normal of a curved face (T336) | [H601](docs/handoff/H601-curved-screws.md) |  |
 | H602 | large (bug route), Gemini · 0 | Paired job in progress | Keep axis lines continuous when zoomed past the origin (T326) | [H602](docs/handoff/H602-axis-coverage.md) |  |
+| H604 | large (bug route) · 0 | **Ready** | Keep every toolbar icon and hit target in place (T377) | [H604](docs/handoff/H604-stable-toolbar.md) |  |
+| H605 | large · 3 | Queued | See and snap through occluding boards during Push/Pull (T378) | [H605](docs/handoff/H605-pull-occlusion.md) | H600, H602 |
+| H606 | large, Gemini · 0 | **Ready** | Build the Moravian workbench in Napkin (T379) | [H606](docs/handoff/H606-moravian-napkin.md) |  |
 
 <!-- end of job table -->
 
