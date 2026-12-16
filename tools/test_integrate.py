@@ -2035,9 +2035,7 @@ try:
     sh(_q603, "git", "add", ".")
     sh(_q603, "git", "commit", "-m", "H603 fixtures")
 
-    _T603 = job.datetime.datetime.fromtimestamp(_time.time() + 200000).replace(
-        hour=12, minute=0, second=0, microsecond=0
-    ).timestamp()
+    _T603 = _time.time() + 200000
     _R603 = _T603 + 3 * 3600
     _t603_1 = _T603 + job.DEADLINE + 60
     _q603_cfg = {
