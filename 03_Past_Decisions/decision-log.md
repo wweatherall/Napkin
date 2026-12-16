@@ -478,6 +478,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T371 | your call: draw how you picture the Model history panel; H569 waits for it. | Open |
+| T374 | Give the integrator a compact startup, three optional priorities and a shared handover ... | Open |
 
 ## Tunables
 
