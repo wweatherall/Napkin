@@ -198,6 +198,7 @@ func on_sync_reply(resp: Dictionary) -> void:
 		history_confirmed = ModelHistoryTree.ROOT
 		var path := model_history_tree.path_to(model_history_tree.current)
 		var statuses: Array = res.ops
+		_rejection_results.clear()
 		for i in statuses.size():
 			var o: Dictionary = statuses[i]
 			op_statuses[o.id] = o.duplicate(true)
@@ -207,6 +208,9 @@ func on_sync_reply(resp: Dictionary) -> void:
 				var step := i - undo_floor
 				if step >= 0 and step < path.size() and model_history_tree.nodes[path[step]].op.id == o.id:
 					history_confirmed = path[step]
+			else:
+				var rej := reject(o.id, str(o.get("message", "")), Time.get_ticks_msec(), Callable(), o.get("about", []))
+				if not rej.is_empty(): _rejection_results[o.id] = rej
 		_record_answer(res.get("boards", []), ops.filter(func(op): return ok_ids.has(op.id)), resp.get("outdir", out_dir))
 		history_pending = false
 		if res.get("how", "nothing") != "nothing":
@@ -214,6 +218,7 @@ func on_sync_reply(resp: Dictionary) -> void:
 			save_changed.emit()
 		last_sync_ms = Time.get_ticks_msec() - int(sent_at.get(seq, Time.get_ticks_msec()))
 		answered.emit(resp)
+		flush_rejections()
 		_finish_branch_reports(statuses)
 		history_changed.emit()
 	if dirty and not in_flight:
@@ -545,7 +550,7 @@ func reset() -> void:
 	board_labels.clear()
 	undo_floor = 0
 	_reset_history()
-	_rejected.clear()
+	_rejected.clear(); _rejection_results.clear(); _deferred_rejections.clear()
 	for k in counters: counters[k] = 0
 
 
@@ -1004,8 +1009,9 @@ func _replay_predictions(entered: Array) -> void:
 
 
 # ---------------- what the ops say ----------------
-const _OP_ID_SCALARS := ["id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id"]
-const _OP_ID_LISTS := ["targets", "new_ids"]
+const _OP_ID_SCALARS := ["id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id",
+	"target.rect", "target.face.body", "plane.on.body", "fit.target_body", "cut.body", "cut.op", "to_face.body"]
+const _OP_ID_LISTS := ["targets", "new_ids", "target.region.lines"]
 
 
 func _reserve_str(value) -> void:
@@ -1015,39 +1021,19 @@ func _reserve_str(value) -> void:
 
 func _reserve_op(raw: Dictionary) -> void:
 	var op: Dictionary = raw["op"] if raw.has("op") and raw["op"] is Dictionary else raw
-	for k in _OP_ID_SCALARS:
-		if op.has(k): _reserve_str(op[k])
+	for k in _OP_ID_SCALARS: _reserve_str(_read_dotted_path(op, k))
 	for k in _OP_ID_LISTS:
-		if op.has(k) and op[k] is Array:
-			for item in op[k]: _reserve_str(item)
-	if op.has("groups") and op["groups"] is Dictionary:
-		var groups: Dictionary = op["groups"]
-		for k in groups:
+		var v = _read_dotted_path(op, k)
+		if v is Array:
+			for item in v: _reserve_str(item)
+	if op.get("groups") is Dictionary:
+		for k in op["groups"]:
 			_reserve_str(k)
-			var v = groups[k]
+			var v = op["groups"][k]
 			if v is Array:
 				for item in v: _reserve_str(item)
 			else:
 				_reserve_str(v)
-	if op.has("target") and op["target"] is Dictionary:
-		var target: Dictionary = op["target"]
-		if target.has("rect"): _reserve_str(target["rect"])
-		if target.has("face") and target["face"] is Dictionary and target["face"].has("body"):
-			_reserve_str(target["face"]["body"])
-		if target.has("region") and target["region"] is Dictionary and target["region"].has("lines") and target["region"]["lines"] is Array:
-			for item in target["region"]["lines"]: _reserve_str(item)
-	if op.has("plane") and op["plane"] is Dictionary:
-		var pl: Dictionary = op["plane"]
-		if pl.has("on") and pl["on"] is Dictionary and pl["on"].has("body"):
-			_reserve_str(pl["on"]["body"])
-	if op.has("fit") and op["fit"] is Dictionary and op["fit"].has("target_body"):
-		_reserve_str(op["fit"]["target_body"])
-	if op.has("cut") and op["cut"] is Dictionary:
-		var cut: Dictionary = op["cut"]
-		if cut.has("body"): _reserve_str(cut["body"])
-		if cut.has("op"): _reserve_str(cut["op"])
-	if op.has("to_face") and op["to_face"] is Dictionary and op["to_face"].has("body"):
-		_reserve_str(op["to_face"]["body"])
 
 
 func _ensure_ops_reserved() -> void:
@@ -1145,6 +1131,8 @@ func consumed_rects() -> Dictionary:
 # go red with it and are removed together, with one message. Independent work stays.
 const REJECT_WINDOW_MS := 15000     # a rejection collects its dependents for this long
 var _rejected := {}                 # root op id -> {"ids", "bodies", "deps", "at", "note"}
+var _rejection_results := {}        # op id -> reject() result from the latest reply
+var _deferred_rejections := {}      # op ids waiting for a view's red wave to finish
 
 
 static func _read_dotted_path(d: Dictionary, dotted: String) -> Variant:
@@ -1192,62 +1180,78 @@ func _op_makes(op: Dictionary) -> Array:
 	return _read_contract_paths(op, "creates", fallback)
 
 
+func _rect_body(ref: String) -> Array:
+	var r := op_of(ref)
+	return [r["plane"]["on"]["body"]] if not r.is_empty() and r["plane"].has("on") else []
+
+
 func _op_touches(op: Dictionary) -> Array:
 	"""Boards an op changes in place (a face on them may exist only because of it)."""
 	var tg: Dictionary = op.get("target", {})
-	if op["type"] in ["push_pull", "resize_stock"]:
-		if tg.has("rect"):
-			var r := op_of(tg["rect"])
-			if not r.is_empty() and r["plane"].has("on"): return [r["plane"]["on"]["body"]]
-		if tg.has("face"): return [tg["face"]["body"]]
-	if op["type"] == "loft":
-		var secs: Array = op.get("sections", [])
-		if not secs.is_empty() and secs[0] is Dictionary:
-			if secs[0].has("face"):
-				return [secs[0]["face"]["body"]]
-			if secs[0].has("rect") and not op.has("body"):
-				var r := op_of(secs[0]["rect"])
-				if not r.is_empty() and r["plane"].has("on"): return [r["plane"]["on"]["body"]]
-	if op["type"] == "sweep":
-		var prof = op.get("profile", {})
-		if prof is Dictionary and prof.has("rect"):
-			var r := op_of(prof["rect"])
-			if not r.is_empty() and r["plane"].has("on"): return [r["plane"]["on"]["body"]]
-	if op["type"] == "hole": return [op["face"]["body"]]
-	if op["type"] == "solid": return op.get("targets", [])
-	if op["type"] in ["move", "rotate"]: return op.get("targets", []) + ([op["cut"]["body"]] if op.has("cut") else [])
+	match op["type"]:
+		"push_pull", "resize_stock":
+			if tg.has("rect"): return _rect_body(tg["rect"])
+			if tg.has("face"): return [tg["face"]["body"]]
+		"loft":
+			var secs: Array = op.get("sections", [])
+			if not secs.is_empty() and secs[0] is Dictionary:
+				if secs[0].has("face"): return [secs[0]["face"]["body"]]
+				if secs[0].has("rect") and not op.has("body"): return _rect_body(secs[0]["rect"])
+		"sweep":
+			var prof = op.get("profile", {})
+			if prof is Dictionary and prof.has("rect"): return _rect_body(prof["rect"])
+		"hole": return [op["face"]["body"]]
+		"solid": return op.get("targets", [])
+		"move", "rotate": return op.get("targets", []) + ([op["cut"]["body"]] if op.has("cut") else [])
 	return []
 
 
 func reject(oid: String, msg: String, now_ms: int, still_playing: Callable = Callable(), about: Array = []) -> Dictionary:
 	for r in _rejected.keys():
-		if now_ms - int(_rejected[r]["at"]) > REJECT_WINDOW_MS and not (still_playing.is_valid() and still_playing.call(r)):
+		if now_ms - int(_rejected[r]["at"]) > REJECT_WINDOW_MS and not _deferred_rejections.has(r) and not (still_playing.is_valid() and still_playing.call(r)):
 			_rejected.erase(r)
 	var op := op_of(oid)
 	if op.is_empty(): return {}
-	if model_history_tree.nodes.has(oid): model_history_tree.nodes[oid]["failed"] = true
+	if model_history_tree.nodes.has(oid):
+		var step: Dictionary = model_history_tree.nodes[oid]
+		step["failed"] = true
+		step["reason"] = readable_ids(msg if not msg.is_empty() else "FreeCAD refused this action")
 	var root := ""
 	for r in _rejected:
 		var e: Dictionary = _rejected[r]
-		for ref in _op_refs(op):
-			if e["ids"].has(ref): root = r
-		for b in about:
-			if e["bodies"].has(b): root = r
-		if root != "": break
-	if root == "":                                   # a rejection of its own
+		if _op_refs(op).any(func(ref): return e["ids"].has(ref)) or about.any(func(b): return e["bodies"].has(b)):
+			root = r
+			break
+	var joined := root != ""
+	if not joined:
 		root = oid
-		var e := {"ids": {}, "bodies": {}, "deps": [], "at": now_ms, "note": "%s: %s" % [oid, msg]}
-		for x in _op_makes(op): e["ids"][x] = true
-		for b in _op_touches(op): e["bodies"][b] = true
-		_rejected[root] = e
-		return {"root": root, "joined": false, "note": e["note"]}
-	var e: Dictionary = _rejected[root]              # built on an earlier rejection: goes with it
-	if not e["deps"].has(oid): e["deps"].append(oid)
+		_rejected[root] = {"ids": {}, "bodies": {}, "deps": [], "at": now_ms, "note": "%s: %s" % [oid, msg]}
+	var e: Dictionary = _rejected[root]
+	if joined and not e["deps"].has(oid): e["deps"].append(oid)
 	for x in _op_makes(op): e["ids"][x] = true
 	for b in _op_touches(op): e["bodies"][b] = true
 	var n: int = e["deps"].size()
-	var note := "%s (and %d action%s that built on it)" % [e["note"], n, "" if n == 1 else "s"]
-	return {"root": root, "joined": true, "note": note}
+	var note: String = e["note"] if not joined else "%s (and %d action%s that built on it)" % [e["note"], n, "" if n == 1 else "s"]
+	return {"root": root, "joined": joined, "note": note}
+
+
+func rejection_for(oid: String) -> Dictionary: return _rejection_results.get(oid, {})
+
+func defer_rejection(oid: String) -> void: _deferred_rejections[oid] = true
+
+func flush_rejections() -> void:
+	var drop := _rejection_results.keys().filter(func(id): return not _deferred_rejections.has(id))
+	for id in drop: _rejected.erase(id)
+	_rejection_results.clear()
+	if not drop.is_empty(): remove_ops(drop)
+
+func finish_rejection(oid: String) -> void:
+	if not _deferred_rejections.erase(oid): return
+	var ids := rejected_ids(oid)
+	if ids.is_empty(): return
+	_rejected.erase(oid)
+	for id in ids: _deferred_rejections.erase(id)
+	if ids.any(func(id): return not op_of(id).is_empty()): remove_ops(ids)
 
 
 func rejected_ids(oid: String) -> Array:
