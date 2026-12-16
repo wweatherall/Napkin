@@ -1,6 +1,8 @@
 ### H592 — Verify fresh shop drawings and exercise the actual PDF renderer (T274)
 
 Author: cedar | Date: 2026-12-15 | Status: answered | For: large, gemini
+Messages: 08:29 cedar: Review of 344aecdb: if PDF replacement fails and restoring the original CSV also raises OSError, finally currently deletes the only backup. Keep the backup and report its path on rollback failure. Add a fault-injection check for this double failure. Also avoid a reported export failure after replacing destination files if later scratch moves fail. Verify before resubmission.
+
 Kind: investigation
 Item: T274
 Completes: T274
@@ -49,3 +51,24 @@ Response — Gemini (gemini-maple-1215-231127), 2026-12-15:
   - Automated checks verify PDF/PNG structure, dimensions, and byte updates; visual inspection of the rendered `drawing.png` was done once during this investigation and is not pixel-diffed in CI.
 - IDs added: none. Open questions: none.
 Result: db1b7960; test_drawing 14/0, test_drawing_ids 6/0, 99_bookcase 54/0 (0 skips), job.py test full scope green (viewport QUICK 1392/0); aligned bookcase drawing renderer with FreeCAD PySide6/QtSvg, expanded live fresh/edit/stale-cleanup checks, and fixed drawing.py stale-output cleanup, QtSvg part-card font-size, and arc extents.
+
+Response — Gemini (gemini-alder-1216-082302), 2026-12-16:
+- Branch: `gemini/h592-fresh-shop-drawings` | Code commits: `344aecdb`, `fa1672d1` (after merging `main`)
+- **Return-note & mid-job review follow-up (cedar)**:
+  - Reproduced the blocking data loss on `db1b7960`: with saved `demo_drawing.pdf` and `demo_cutlist.csv` in `DESTDIR`, a separate scratch `OUTDIR`, and `demo.FCStd` containing only `<Document/>` in `Document.xml`, `worker/drawing.py OUTDIR demo.FCStd DESTDIR` exited `1` (`no Napkin journal in demo.FCStd`) while deleting both saved destination files via `clear_stale`.
+  - Fixed `worker/drawing.py` (`344aecdb`):
+    - Scoped `clear_stale` strictly to generated scratch artifacts in `OUTDIR` (`drawing.svg`, `cutlist.csv`, `drawing.pdf`, `drawing.png`); existing user exports in `DESTDIR` are never deleted on startup or failure.
+    - Staged all fresh renders inside a scratch `TemporaryDirectory` in `OUTDIR` and validated complete PDF (`%PDF-` + `%%EOF`), PNG (`\x89PNG\r\n\x1a\n`, valid `IHDR` with non-zero dimensions, and `IEND` trailer), SVG (non-empty), and cut-list CSV (header + data row), plus `QPainter.end()` return status in `write_with_qt`.
+    - When `DESTDIR` is requested and no PDF renderer is installed (`made == False`), `drawing.py` preserves existing `DESTDIR` files byte-for-byte, writes scratch `drawing.svg` and `cutlist.csv` with no scratch PDF/PNG, and exits non-zero so `viewport/main.gd` reports failure instead of opening a pre-existing destination PDF as success. (2-arg scratch mode still writes SVG/cutlist, clears stale scratch PDF/PNG, and exits `0`.)
+    - Added `publish_to_dest`: stages and `fsync`s validated temp copies inside `DESTDIR`, verifies byte sizes and signatures, backs up existing `<model>_cutlist.csv`, and atomically replaces `<model>_cutlist.csv` and `<model>_drawing.pdf` via `os.replace`, rolling back the CSV if PDF replacement fails.
+  - Followed integrator cedar's mid-job review of `344aecdb` (`fa1672d1`):
+    - On double failure (PDF replacement fails and restoring the original CSV from its backup also raises `OSError`), `publish_to_dest` now preserves the `.drawing-bak-*.tmp` backup instead of deleting it in `finally` and reports the exact backup path in the error message.
+    - Moved all scratch `os.replace` operations and `TemporaryDirectory` cleanup ahead of `publish_to_dest`, so destination files are replaced only as the final filesystem step and a scratch-move failure cannot turn an already-replaced destination export into a reported failure.
+  - Updated `worker/test_drawing.py` (21 checks total): verified byte-for-byte `DESTDIR` preservation and non-zero failure on missing journal (`demo.FCStd` zip repro), missing renderer with `DESTDIR`, failed renderer, truncated/incomplete PDF & PNG, destination publish rollback, double-failure rollback backup preservation & reported path, and scratch-move failure before touching `DESTDIR`, plus clean fresh replacement on subsequent success and 2-arg scratch missing-renderer/missing-journal cleanup.
+- **Verification on `fa1672d1`**:
+  - `python3 worker/test_drawing.py`: `DRAWING TESTS: 21 passed, 0 failed` (Qt PDF + PNG in 931 ms).
+  - `python3 worker/test_drawing_ids.py`: `DRAWING ID TESTS: 6 passed, 0 failed`.
+  - `bash tools/RUN_ONE_TEST.sh worker/test_scenario.py --models=99_bookcase.py`: `SCENARIO TESTS: 54 passed, 0 failed` (zero `SKIP`s).
+  - `python3 tools/job.py test`: full scope passed (`DRAWING ID TESTS: 6/0`, `DRAWING TESTS: 21/0`, `FIELD AUDIT TESTS: 30/0`, `LINK COMPOSITE TESTS: 147/0`, `OP CONTRACTS TESTS: 502/0`, `PROPERTY TESTS: 144/0`, `SCENARIO TESTS: 1291/0` and `1763/0`, `UNDO UNTOUCHED TESTS: 36/0`, `UPDATE OLD FILES TESTS: 25/0`, `FEATURETEST TESTS: 56/0`, `viewport QUICK: 1398/0`).
+- IDs added: none. Open questions: none.
+Result: fa1672d1; test_drawing 21/0, test_drawing_ids 6/0, 99_bookcase 54/0 (0 skips), job.py test full scope green (viewport QUICK 1398/0); fixed DESTDIR data loss by clearing only scratch artifacts, staging/validating complete outputs before atomic DESTDIR publish, finishing scratch moves before publish, preserving rollback backups on double failure, failing non-zero when DESTDIR has no PDF renderer, and adding failure-preservation and fault-injection tests.
