@@ -46,14 +46,8 @@ class FakeWorker:
 	func shutdown_worker() -> void: pass
 
 
-class FakeClient:
+class ConnectedClient extends "res://tests/fake_client.gd":
 	var connected := true
-	var sent: Array = []
-	func send(d: Dictionary) -> void: sent.append(d.duplicate(true))   # as sent: the real link writes it out at once
-	func syncs() -> Array: return sent.filter(func(d): return d.get("cmd", "") == "sync")
-	func last_sync() -> Dictionary:
-		var s := syncs()
-		return s.back() if not s.is_empty() else {}
 
 
 # Stand-ins for what the presenter calls while it applies an answer: each notes the call, then does the real thing (the
@@ -149,7 +143,7 @@ func _run() -> void:
 		push_error("RECONCILE TESTS: could not load worker facts")
 		quit(1)
 		return
-	link = FakeClient.new()
+	link = ConnectedClient.new()
 	document = m.doc
 	document.client = link
 	document.in_flight = false
@@ -190,7 +184,7 @@ func answer(rejected := {}, boards: Variant = null) -> void:
 	for i in 10:
 		if not document.in_flight: return
 		var ops := []
-		for op in link.last_sync().oplog.ops:
+		for op in link.last_of("sync").oplog.ops:
 			var oid: String = op.id
 			ops.append({"id": oid, "status": "error", "message": rejected[oid]} if rejected.has(oid) else {"id": oid, "type": op.type, "status": "ok"})
 		client.dispatch_reply({"cmd": "sync", "ok": true, "seq": document.in_flight_seq, "outdir": dir,
@@ -298,7 +292,7 @@ func _no_wave_rejections() -> void:
 		{"id": "r3", "status": "ok"}]}})
 	var surviving := ["r1", "pp1", "r3"]
 	check("one cleanup sync removes the rejected root and dependent and keeps the unrelated action",
-		link.syncs().size() == before + 1 and ids(link.last_sync().oplog.ops) == surviving and ids(document.ops) == surviving)
+		link.syncs().size() == before + 1 and ids(link.last_of("sync").oplog.ops) == surviving and ids(document.ops) == surviving)
 	check("the answer key describes the surviving actions", document.last_answer.ops_key == Document.ops_key(document.ops))
 	check("the root and dependent share one rejection reason",
 		m.ui_sync.text.begins_with("✗ rejected r2: bad") and m.ui_sync.text.contains("and 1 action that built on it"))
@@ -454,7 +448,7 @@ func _pending_drafts_through_a_reload() -> void:
 	check("a pending Move survives a reload on screen and in picking", not node("b1").visible and ymin("b1") == 250.0)
 	check("a pending new board keeps its picking data through a reload", presenter.body_tris.has("b9"))
 	check("reload sends the two pending edits on top in one sync",
-		link.syncs().size() == before + 1 and ids(link.last_sync().oplog.ops) == ids(base) + ["mv7", "nb1"])
+		link.syncs().size() == before + 1 and ids(link.last_of("sync").oplog.ops) == ids(base) + ["mv7", "nb1"])
 	doc.undo(); doc.undo()
 	var top := -INF
 	for p in presenter.body_tris.b1: top = maxf(top, p.z)
