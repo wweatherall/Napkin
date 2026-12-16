@@ -153,5 +153,67 @@ check("H558: take records holder_agent, model, and holders history with hand-ove
       and held_hist["holders"][1]["holder"] == "int-2"
       and held_hist["holders"][1]["until"] is None)
 
+# H586: personal_space.integrator_space / integrator_space_of and log_note routing
+import personal_space
+import startup
+
+check("H586: integrator_space_of maps draft, versioned Astra, other families, and missing metadata",
+      personal_space.integrator_space_of("codex", "gpt-6.3-astra") == "astra-integrator"
+      and personal_space.integrator_space_of("codex", "gpt-6.4-astra") == "astra-integrator"
+      and personal_space.integrator_space_of("codex", "gpt-7.0-astra:high") == "astra-integrator"
+      and personal_space.integrator_space_of("claude", "claude-opus-5-5") == "opus-integrator"
+      and personal_space.integrator_space_of("claude", "opus") == "opus-integrator"
+      and personal_space.integrator_space_of("gemini", "gemini-4-hydrogen-medium") == "gemini-hydrogen-integrator"
+      and personal_space.integrator_space_of("gemini", "gemini-4-neon-medium") == "gemini-neon-integrator"
+      and personal_space.integrator_space_of("claude", "claude-sonnet-4-6") == "sonnet-integrator"
+      and personal_space.integrator_space_of("codex", "gpt-6.2-sol") == "sol-integrator"
+      and personal_space.integrator_space_of("codex", None) == "codex-integrator"
+      and personal_space.integrator_space_of("gemini", None) == "gemini-integrator"
+      and personal_space.integrator_space_of(None, None) == "opus-integrator")
+
+org586 = tempfile.mkdtemp(prefix="org-h586-")
+os.makedirs(os.path.join(org586, "04_Personal_Space"), exist_ok=True)
+repo586 = os.path.join(org586, "08_Code_Bases", "Napkin")
+os.makedirs(repo586, exist_ok=True)
+subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo586, check=True)
+subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=repo586, check=True)
+subprocess.run(["git", "config", "user.name", "Test"], cwd=repo586, check=True)
+open(os.path.join(repo586, "README.md"), "w", encoding="utf-8").write("test\n")
+subprocess.run(["git", "add", "."], cwd=repo586, check=True)
+subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo586, check=True)
+lock586 = g.lock_path(repo586)
+
+check("H586: missing lock falls back to opus-integrator",
+      personal_space.integrator_space(repo586) == "opus-integrator")
+
+g.write(lock586, {"holder": "integrator-maple-1207-225145", "since": "2026-12-07 22:51", "seen": "2026-12-07 22:51:00"})
+check("H586: legacy lock without holder_agent/model never uses session name and falls back to opus-integrator",
+      personal_space.integrator_space(repo586) == "opus-integrator")
+
+g.write(lock586, {"holder": "cedar", "holder_agent": "codex", "model": "gpt-6.3-astra"})
+check("H586: Astra lock resolves to astra-integrator (never session name cedar) and log_note writes there",
+      personal_space.integrator_space(repo586) == "astra-integrator"
+      and g.log_note("merged H999 (test)", root=repo586, out=quiet)
+      and os.path.isfile(os.path.join(org586, "04_Personal_Space", "astra-integrator", "Log.md"))
+      and "merged H999 (test)" in open(os.path.join(org586, "04_Personal_Space", "astra-integrator", "Log.md"), encoding="utf-8").read()
+      and not os.path.exists(os.path.join(org586, "04_Personal_Space", "opus-integrator", "Log.md"))
+      and not os.path.exists(os.path.join(org586, "04_Personal_Space", "cedar")))
+
+g.write(lock586, {"holder": "maple", "holder_agent": "claude", "model": "claude-opus-5-5"})
+check("H586: Opus lock resolves to opus-integrator and log_note writes independently to opus-integrator",
+      personal_space.integrator_space(repo586) == "opus-integrator"
+      and g.log_note("merged H998 (test)", root=repo586, out=quiet)
+      and os.path.isfile(os.path.join(org586, "04_Personal_Space", "opus-integrator", "Log.md"))
+      and "merged H998 (test)" in open(os.path.join(org586, "04_Personal_Space", "opus-integrator", "Log.md"), encoding="utf-8").read()
+      and "merged H998 (test)" not in open(os.path.join(org586, "04_Personal_Space", "astra-integrator", "Log.md"), encoding="utf-8").read())
+
+g.write(lock586, {"holder": "alder", "holder_agent": "gemini", "model": "gemini-4-hydrogen-medium"})
+check("H586: Gemini Hydrogen lock resolves to gemini-hydrogen-integrator and skips Claude usage annotation",
+      personal_space.integrator_space(repo586) == "gemini-hydrogen-integrator"
+      and not startup.is_claude_integrator_space("astra-integrator")
+      and not startup.is_claude_integrator_space("gemini-hydrogen-integrator")
+      and startup.is_claude_integrator_space("opus-integrator", {"holder_agent": "claude"})
+      and startup.is_claude_integrator_space("opus-integrator", {"holder_agent": "codex"}, explicit=True))
+
 print(f"LOCK TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

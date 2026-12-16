@@ -66,6 +66,53 @@ FOLDERS = {
 TEMPLATE_DIR = "NEW_SPACE_TEMPLATE"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 LINE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2} ")
+DEFAULT_INTEGRATOR_SPACE = "opus-integrator"
+CLAUDE_FAMILIES = ("opus", "sonnet", "haiku", "fable")
+GEMINI_VARIANTS = ("hydrogen", "neon")
+CODEX_FAMILIES = ("astra", "sol", "luna", "terra")
+
+
+def integrator_space_of(agent=None, model=None):
+    """Map an integrator's agent and model to its personal space name (T156, T373)."""
+    a = (agent or "").strip().lower()
+    m = (model or "").strip().lower().partition(":")[0]
+    parts = [p for p in re.split(r"[^a-z0-9]+", m) if p] if m else []
+
+    if "astra" in parts:
+        return "astra-integrator"
+    for fam in CLAUDE_FAMILIES:
+        if fam in parts:
+            return f"{fam}-integrator"
+    if m.startswith("gemini-") or a == "gemini":
+        for var in GEMINI_VARIANTS:
+            if var in parts:
+                return f"gemini-{var}-integrator"
+        return "gemini-integrator"
+    for fam in CODEX_FAMILIES:
+        if fam in parts:
+            return f"{fam}-integrator"
+    if a == "codex" or m.startswith(("gpt-", "o1", "o3", "o4", "codex")):
+        return "codex-integrator"
+    if a == "claude" or m.startswith("claude"):
+        return DEFAULT_INTEGRATOR_SPACE
+    if a and NAME.match(f"{a}-integrator"):
+        return f"{a}-integrator"
+    return DEFAULT_INTEGRATOR_SPACE
+
+
+def integrator_space(root=None):
+    """Resolve the current integrator's personal space from the lock's holder_agent and model (T373)."""
+    try:
+        import integrator
+        target = os.path.realpath(root) if root else main_root()
+        if not os.path.isdir(target):
+            return DEFAULT_INTEGRATOR_SPACE
+        held = integrator.read(integrator.lock_path(target))
+    except Exception:
+        return DEFAULT_INTEGRATOR_SPACE
+    if not held:
+        return DEFAULT_INTEGRATOR_SPACE
+    return integrator_space_of(held.get("holder_agent"), held.get("model"))
 
 
 def main_root(cwd=None):

@@ -711,7 +711,19 @@ def collect_live_jobs(root):
         return []
 
 
-INTEGRATOR_SPACE = "opus-integrator"   # the integrator's personal space (T134), comitatus/04_Personal_Space/<name>
+INTEGRATOR_SPACE = "opus-integrator"   # legacy fallback for the integrator's personal space (T134, T373)
+CLAUDE_INTEGRATOR_SPACES = ("opus-integrator", "sonnet-integrator", "haiku-integrator", "fable-integrator")
+
+
+def is_claude_integrator_space(member, lock_info=None, explicit=False):
+    """True when the integrator log belongs to a Claude model (avoid Claude 5h tags on Astra/Gemini/Codex)."""
+    if member not in CLAUDE_INTEGRATOR_SPACES:
+        return False
+    if not explicit and isinstance(lock_info, dict):
+        ha = (lock_info.get("holder_agent") or "").strip().lower()
+        if ha and ha != "claude":
+            return False
+    return True
 
 
 def split_space(argv):
@@ -1230,9 +1242,11 @@ def main(argv):
         if night:
             print(night)
         if role == "integrator":
-            member = space or INTEGRATOR_SPACE
+            import personal_space
+            env_space = os.environ.get("NAPKIN_SPACE") or None
+            member = space or env_space or personal_space.integrator_space(main_repo or root)
             slines = space_lines(root, member)
-            if slines:
+            if slines and is_claude_integrator_space(member, lock_info, explicit=bool(space or env_space)):
                 slines = annotate_integrator_log_lines(slines, fetch_log_claude_5h(main_repo, member))
             jlines = [] if slines else journal_lines(root)
             for sl in slines:

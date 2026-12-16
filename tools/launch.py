@@ -68,7 +68,8 @@ def session_name(agent, now=None, folder=None):
 def space_of(agent, model=None):
     """The worker's personal space (T134, T156): <model>-coder, or <agent>-coder when model is missing or unknown."""
     if agent == "integrator":
-        return "opus-integrator"
+        import personal_space
+        return personal_space.integrator_space_of("claude" if not model else None, model)
     if model:
         m = model.lower().partition(":")[0]     # "opus:high": the thinking level isn't part of the name
         if agent == "claude":
@@ -399,12 +400,14 @@ def launch_agent(agent, model=None, name=None, wake=None, dry_run=False, out=pri
     name = name or session_name(agent, folder=folder)
     model = model or default_model(agent)
     role = "integrator" if agent == "integrator" else "worker"
-    startup_cmd = [sys.executable, os.path.join(TOOLS, "startup.py"), "--role", role, "--space",
-                   space_of(agent, model)]
+    space = space_of(agent, model)
+    startup_cmd = [sys.executable, os.path.join(TOOLS, "startup.py"), "--role", role, "--space", space]
+    env = None
     if agent == "integrator":   # the organization's one start-up for an integrator, without the lock (William, 2026-12-10)
         startup_cmd = [sys.executable, os.path.join(comitatus_of(root), "IM_THE_INTEGRATOR.py"), name, "--no-lock",
                        "--project", os.path.basename(root)]
-    r = subprocess.run(startup_cmd, cwd=root, capture_output=True, text=True)
+        env = {**os.environ, "NAPKIN_SPACE": space}
+    r = subprocess.run(startup_cmd, cwd=root, capture_output=True, text=True, env=env)
     if r.returncode != 0:
         out(r.stdout + r.stderr)
         return 1, None

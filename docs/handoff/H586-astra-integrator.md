@@ -1,6 +1,6 @@
 ### H586 — Give Astra a personal integrator space (T373)
 
-Author: cedar | Date: 2026-12-15 | Status: open | For: medium, gemini
+Author: cedar | Date: 2026-12-15 | Status: answered | For: medium, gemini
 Kind: tooling
 Item: T373
 Completes: T373
@@ -20,5 +20,15 @@ Request:
 Checks: Exercise temporary locks for the draft cases, independent reads/writes, missing metadata and launch before lock transfer without changing the live lock. Run tools/TEST_YOUR_CODE_FAST.sh.
 
 Response — Gemini, 2026-12-15:
+Implemented family-based integrator personal space resolution for Astra and other integrator models (T373):
+
+- `tools/personal_space.py`: added `integrator_space_of(agent=None, model=None)` and `integrator_space(root=None)`.
+  - Calling convention for cedar (`IM_THE_INTEGRATOR.py`): `personal_space.integrator_space(root)` takes `root` (the main checkout path, or `None` to resolve via `main_root()`), reads the lock's `holder_agent` and `model` (never `holder` session names), and returns the space name string (e.g. `astra-integrator` for any GPT Astra version, `opus-integrator` for Opus or missing/legacy records, `gemini-<variant>-integrator` for Gemini Hydrogen/Neon, and `<family>-integrator` / `<agent>-integrator` for other families). `integrator_space_of(agent=None, model=None)` is also available when resolving an intended model before the lock is taken.
+- `tools/integrator.py`: updated `log_note` (used by `integrator.py note` and `job.record_journal` for automatic merge/answer/return notes) to resolve the target space via `personal_space.integrator_space(main)`.
+- `tools/startup.py`: updated `role == "integrator"` to use `space or os.environ.get("NAPKIN_SPACE") or personal_space.integrator_space(main_repo or root)`, and added `is_claude_integrator_space()` so Claude 5h usage annotations (`fetch_log_claude_5h` / `annotate_integrator_log_lines`) are only shown for Claude integrator spaces.
+- `tools/launch.py`: updated `space_of("integrator", model)` to use `personal_space.integrator_space_of(...)`, and updated `launch_agent("integrator", ...)` to pass `NAPKIN_SPACE` in `env` to the `IM_THE_INTEGRATOR.py ... --no-lock` subprocess as well as the launched session command.
+- `tools/test_integrator.py` and `tools/test_integrate.py`: added tests covering temporary locks for all draft cases, versioned Astra models, other families, missing/legacy metadata, independent `log_note` reads/writes, skipping Claude 5h tags for non-Claude integrators, `--space` and `NAPKIN_SPACE` precedence, and `launch_agent("integrator", ...)` before lock transfer.
+
+Result: `tools/TEST_YOUR_CODE_FAST.sh` passed all 16 tools feature suites (`LOCK TESTS: 30 passed, 0 failed`, `INTEGRATE TESTS: 211 passed, 0 failed`; viewport skipped, tools-only).
 
 Resolution:
