@@ -134,6 +134,7 @@ func _close_window() -> void:
 # Keep Napkin's (FreeCAD's file copied aside first). The worker writes nothing over FreeCAD's save meanwhile.
 const OUTSIDE_SAVE_WAIT := 10.0  # tunable: Seconds pending actions have to land after a save in FreeCAD before Napkin asks which version to keep. (A36)
 const UNRECOVERABLE_KEEP_TEXT := "Napkin couldn’t recover its original model. FreeCAD’s file is unchanged. Your pending edits are still in this window."
+const UNCERTAIN_KEEP_TEXT := "Napkin lost the FreeCAD worker while saving your version and can’t confirm whether the file on disk was updated. Your pending edits are still in this window."
 var _outside_try := 0               # numbers each wait, so an old wait's timer can't ask
 var _outside_dialog: ConfirmationDialog
 var outside_question_model := ""  # the open Godot dialog, or the question simulated in test mode
@@ -211,18 +212,21 @@ func on_outside_keep_failed(error: String) -> void:
 
 
 func _show_unrecoverable_keep() -> void:
-	if outside_question_model == m.doc.model_path and _outside_question_reason == "unrecoverable": return
+	var uncertain: bool = bool(m.doc.outside.get("keep_uncertain", false))
+	var reason := "uncertain" if uncertain else "unrecoverable"
+	var lead := UNCERTAIN_KEEP_TEXT if uncertain else UNRECOVERABLE_KEEP_TEXT
+	if outside_question_model == m.doc.model_path and _outside_question_reason == reason: return
 	dismiss_outside_question()
-	_outside_question_text = UNRECOVERABLE_KEEP_TEXT
-	_outside_question_reason = "unrecoverable"
+	_outside_question_text = lead
+	_outside_question_reason = reason
 	if m.test_mode:
 		outside_question_model = m.doc.model_path
-		outside_asked.append(UNRECOVERABLE_KEEP_TEXT)
+		outside_asked.append(lead)
 		return
-	var title := "Couldn’t recover Napkin’s model"
-	var text := (UNRECOVERABLE_KEEP_TEXT
+	var title := "Couldn’t confirm Napkin’s save" if uncertain else "Couldn’t recover Napkin’s model"
+	var text := (lead
 		+ "\n\nUse FreeCAD's version: its file becomes the model.\n"
-		+ "Keep edits in window: leave FreeCAD's file untouched and keep your pending edits here.")
+		+ "Keep edits in window: leave the file on disk untouched and keep your pending edits here.")
 	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG):
 		DisplayServer.dialog_show(title, text, PackedStringArray(["Use FreeCAD's version", "Keep edits in window"]),
 			func(i: int) -> void:

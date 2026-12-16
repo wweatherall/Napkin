@@ -81,7 +81,7 @@ def open_reply(s, seq):
     """The open reply for a session."""
     resp = {"ok": True, "cmd": "open", "model": s.path, "rev": s.rev, "ops": [e["op"] for e in s.applied],
             "undo_floor": s.undo_floor, "external": s.external, "seq": seq,
-            "reserved_ids": sorted(s.ids.reserved), "tree": s.tree}
+            "reserved_ids": sorted(s.ids.reserved), "tree": s.tree, "session_id": s.session_id}
     if s.units is not None:
         resp["units"] = s.units
     return resp
@@ -197,11 +197,12 @@ class Worker:
         """Paths that have waited MAX_UNSAVED_S for a quiet moment (not failed ones: the timer doesn't retry those)."""
         return {p for p in self.to_save if p not in self.failed and now - self.unsaved_since.get(p, now) >= self.MAX_UNSAVED_S}
 
-    def save_pending(self, paths=None, retry=True):
+    def save_pending(self, paths=None, retry=True, keep_tokens=None):
         """Save what's pending (only `paths`, if given). retry=False (the timer) skips saves that last failed, and
         held models (A36); an explicit save (flush, bye, quit) of a held model keeps both (keep_both).
         Returns {"saved": [{model, rev, aside?}], "failed": [{model, rev, error}]}; a failure stays pending (T79)."""
         out = {"saved": [], "failed": []}
+        tokens = keep_tokens or {}
         for path, (sess, od) in list(self.to_save.items()):
             if paths is not None and path not in paths:
                 continue
@@ -222,7 +223,7 @@ class Worker:
                     else:
                         aside = self.keep_both(path, sess)
                 if not recorded_native:
-                    sess.save(od)
+                    sess.save(od, keep_token=tokens.get(path))
                 save_ms = round((time.perf_counter() - started) * 1000, 1)
                 if path not in self.owners:
                     sess.clear_autosaves()
@@ -512,42 +513,54 @@ UNRECOVERABLE_KEEP_MSG = (
     "Napkin couldn’t recover its original model. FreeCAD’s file is unchanged. "
     "Your pending edits are still in this window."
 )
+UNCERTAIN_KEEP_MSG = (
+    "Napkin lost the FreeCAD worker while saving your version and can’t confirm "
+    "whether the file on disk was updated. Your pending edits are still in this window."
+)
 
 
 @model_handler
 def on_keep_mine(w, conn, req, t0):         # keep Napkin's version over FreeCAD's save (A36)
     path = os.path.abspath(req["model"])
     w.claim_or_refuse(conn, path)
-    base_rev = req.get("base_rev")
-    if path not in w.sessions:
+    req_sid = req.get("session_id")
+    keep_token = req.get("keep_token")
+    is_retry = bool(req.get("retry", False))
+    s = w.sessions.get(path)
+    live_session = False
+    if s is not None:
+        if req_sid is not None:
+            live_session = s.session_id == req_sid
+        else:
+            live_session = path in w.held or w.outside(path, s, settle=False)
+    if not live_session:
         disk = inspect_disk_state(path)
-        if not disk["external"] and base_rev is not None and disk["rev"] > base_rev:
-            s = w.session_for(path)
-            return {"ok": True, "cmd": "keep_mine", "model": path, "aside": None, "rev": s.rev, "seq": reply_seq(req)}, None
+        if keep_token and not disk["external"] and disk.get("keep_token") == keep_token:
+            s = w.session_for(path, reload=True)
+            return {"ok": True, "cmd": "keep_mine", "model": path, "aside": None,
+                    "rev": s.rev, "session_id": s.session_id, "seq": reply_seq(req)}, None
+        if is_retry:
+            return {"ok": False, "cmd": "keep_mine", "error": UNCERTAIN_KEEP_MSG,
+                    "recoverable": False, "uncertain": True, "seq": reply_seq(req)}, None
         return {"ok": False, "cmd": "keep_mine", "error": UNRECOVERABLE_KEEP_MSG,
-                "recoverable": False, "seq": reply_seq(req)}, None
-    s = w.sessions[path]
-    no_new_outside = path not in w.held and not w.outside(path, s, settle=False)
-    if no_new_outside and s.external:
-        return {"ok": False, "cmd": "keep_mine", "error": UNRECOVERABLE_KEEP_MSG,
-                "recoverable": False, "seq": reply_seq(req)}, None
-    if no_new_outside and not s.external and base_rev is not None:
-        if s.rev < base_rev:
-            return {"ok": False, "cmd": "keep_mine", "error": UNRECOVERABLE_KEEP_MSG,
-                    "recoverable": False, "seq": reply_seq(req)}, None
-        if s.rev > base_rev:
-            return {"ok": True, "cmd": "keep_mine", "model": path, "aside": None, "rev": s.rev, "seq": reply_seq(req)}, None
+                "recoverable": False, "uncertain": False, "seq": reply_seq(req)}, None
+    if is_retry and keep_token and path not in w.held and not w.outside(path, s, settle=False):
+        disk = inspect_disk_state(path)
+        if not disk["external"] and disk.get("keep_token") == keep_token:
+            return {"ok": True, "cmd": "keep_mine", "model": path, "aside": None,
+                    "rev": s.rev, "session_id": s.session_id, "seq": reply_seq(req)}, None
     w.outside(path, s, settle=False)
     notice = w.held.get(path)
-    aside = w.keep_both(path, s)                                    # always: a new worker may not know
+    aside = w.keep_both(path, s)
     od = w.to_save.get(path, (s, req.get("outdir")))[1]
     w.to_save[path] = (s, od)               # ours goes over it now, even with nothing new to save
-    saves = w.save_pending({path})
+    saves = w.save_pending({path}, keep_tokens={path: keep_token} if keep_token else None)
     if saves["failed"]:
         if notice is not None:
             w.held[path] = notice
         raise OpError(saves["failed"][0]["error"])
-    return {"ok": True, "cmd": "keep_mine", "model": path, "aside": aside, "rev": s.rev, "seq": reply_seq(req)}, None
+    return {"ok": True, "cmd": "keep_mine", "model": path, "aside": aside,
+            "rev": s.rev, "session_id": s.session_id, "seq": reply_seq(req)}, None
 
 
 @model_handler

@@ -9,7 +9,7 @@ DELAYED = dict(REQUEST, delay_ms="?number")
 EVENT = {"cmd": "text", "ok": "bool"}
 REPLY = dict(EVENT, seq="number|null")
 OPEN = dict(REPLY, model="text", rev="number", ops="list", undo_floor="number",
-            external="bool", reserved_ids="list", tree="object", units="?text")
+            external="bool", reserved_ids="list", tree="object", units="?text", session_id="?text")
 SAVES = dict(REPLY, saved="list", failed="list")
 ERROR = dict(REPLY, cmd="text|null", error="text")
 REQUEST_ID = "number|text|null"
@@ -23,7 +23,7 @@ MESSAGES = {
         "length": dict(REQUEST, texts="list", request_id="?" + REQUEST_ID, default_unit="?text"),
         "inspect_properties": dict(DELAYED, model="text", body="text", request_id=REQUEST_ID, group="?object"),
         "reload": dict(DELAYED, model="text", outdir="?text", previous_boards="?list", branch="?bool"),
-        "keep_mine": dict(DELAYED, model="text", outdir="?text", base_rev="?number"),
+        "keep_mine": dict(DELAYED, model="text", outdir="?text", session_id="?text", keep_token="?text", retry="?bool"),
         "set_units": dict(DELAYED, model="text", units="text"),
         "export_3mf": dict(DELAYED, model="text", outdir="text", targets="?list"),
         "export_web": dict(DELAYED, model="text", outdir="text"),
@@ -43,7 +43,7 @@ MESSAGES = {
         "inspect_properties": dict(REPLY, model="text", request_id=REQUEST_ID, properties="object"),
         "reload": dict(OPEN, branched="?bool", plans_merged="?bool", outdir="text", level_paths="object", changed="list", removed="list",
                        dropped="list", boards="list"),
-        "keep_mine": dict(REPLY, model="text", aside="text|null", rev="number"),
+        "keep_mine": dict(REPLY, model="text", aside="text|null", rev="number", session_id="?text"),
         "set_units": dict(REPLY, model="text", units="text", rev="number"),
         "export_3mf": dict(REPLY, model="text", path="text", objects="number", boards="list"),
         "export_web": dict(REPLY, model="text", folder="text", page="text", objects="number"),
@@ -64,7 +64,7 @@ MESSAGES = {
     "failures": {
         "length": dict(EVENT, request_id=REQUEST_ID, error="text"),
         "inspect_properties": dict(ERROR, request_id=REQUEST_ID),
-        "keep_mine": dict(ERROR, recoverable="?bool"),
+        "keep_mine": dict(ERROR, recoverable="?bool", uncertain="?bool"),
         "flush": dict(SAVES, error="text"),
         "bye": dict(SAVES, error="text"),
         "quit": dict(SAVES, stopped="bool", error="text"),

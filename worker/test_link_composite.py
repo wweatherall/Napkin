@@ -1389,7 +1389,8 @@ try:
         m_cr2 = fresh_model("keep_crash")
         out_cr2 = m_cr2 + "-out"
         os.makedirs(out_cr2, exist_ok=True)
-        w_cr.ask({"cmd": "open", "model": m_cr2, "fresh": True}, "open")
+        o_cr0 = w_cr.ask({"cmd": "open", "model": m_cr2, "fresh": True}, "open")
+        old_cr_sid = o_cr0["session_id"]
         sync(w_cr, m_cr2, board_ops(300))
         w_cr.ask({"cmd": "flush", "model": m_cr2}, "flush")
         check("H590 crash case starts at 18 mm", thickness(out_cr2, "b1") == 18.0, thickness(out_cr2, "b1"))
@@ -1400,15 +1401,18 @@ try:
         w_cr.drop()
         kw = kw.restart()
         w_cr = Window(kw.port)
-        k_cr = w_cr.ask({"cmd": "keep_mine", "model": m_cr2, "outdir": out_cr2, "base_rev": 1}, "keep_mine")
+        k_cr = w_cr.ask({"cmd": "keep_mine", "model": m_cr2, "outdir": out_cr2,
+                         "session_id": old_cr_sid, "keep_token": "tok-crash-1", "retry": False}, "keep_mine")
         asides_cr = [n for n in os.listdir(os.path.dirname(m_cr2)) if n.startswith("keep_crash.freecad-")]
         check("H590 replacement worker refuses Keep Napkin's before writing and leaves FreeCAD's file intact",
-              k_cr and not k_cr["ok"] and k_cr.get("recoverable") is False
+              k_cr and not k_cr["ok"] and k_cr.get("recoverable") is False and k_cr.get("uncertain") is False
+              and "FreeCAD’s file is unchanged." in k_cr.get("error", "")
               and sha(m_cr2) == fc_cr_sha and asides_cr == [], (k_cr, asides_cr))
 
         # Replacement worker with path already opened from FreeCAD's file
         o_cr = w_cr.ask({"cmd": "open", "model": m_cr2}, "open")
-        k_opened = w_cr.ask({"cmd": "keep_mine", "model": m_cr2, "outdir": out_cr2, "base_rev": 1}, "keep_mine")
+        k_opened = w_cr.ask({"cmd": "keep_mine", "model": m_cr2, "outdir": out_cr2,
+                             "session_id": old_cr_sid, "keep_token": "tok-crash-2", "retry": False}, "keep_mine")
         asides_opened = [n for n in os.listdir(os.path.dirname(m_cr2)) if n.startswith("keep_crash.freecad-")]
         check("H590 replacement worker with path already opened from FreeCAD's file still refuses Keep Napkin's",
               o_cr and o_cr["ok"] and o_cr["external"] is True
@@ -1416,50 +1420,125 @@ try:
               and sha(m_cr2) == fc_cr_sha and asides_opened == [], (k_opened, asides_opened))
         w_cr.drop()
 
-        # Worker dies after keep_mine saved on disk, before reply: retry succeeds without bogus aside;
-        # a newer outside save on disk before retry is still refused.
+        # Real lost reply: send keep_mine with keep_token, kill worker after disk write without reading reply;
+        # retry with the same keep_token proves completion without overwriting or adding a second aside.
         w_done = Window(kw.port)
         m_done = fresh_model("keep_after_save")
         out_done = m_done + "-out"
         os.makedirs(out_done, exist_ok=True)
-        w_done.ask({"cmd": "open", "model": m_done, "fresh": True}, "open")
+        o_done = w_done.ask({"cmd": "open", "model": m_done, "fresh": True}, "open")
+        old_done_sid = o_done["session_id"]
         sync(w_done, m_done, board_ops(300))
         w_done.ask({"cmd": "flush", "model": m_done}, "flush")
         put(m_done, raw(m_cr2))
+        fc_done_sha = sha(m_done)
         wait_outside(w_done, m_done)
-        k_first = w_done.ask({"cmd": "keep_mine", "model": m_done, "outdir": out_done, "base_rev": 1}, "keep_mine")
+        w_done.send({"cmd": "keep_mine", "model": m_done, "outdir": out_done,
+                     "session_id": old_done_sid, "keep_token": "tok-lost-reply", "retry": False})
+        end_write = time.monotonic() + 10
+        while sha(m_done) == fc_done_sha and time.monotonic() < end_write:
+            time.sleep(0.02)
         saved_sha = sha(m_done)
-        kw.kill()
+        kw.kill()                                           # real lost reply: never read keep_mine's response
         w_done.drop()
         kw = kw.restart()
         w_done = Window(kw.port)
-        k_retry = w_done.ask({"cmd": "keep_mine", "model": m_done, "outdir": out_done, "base_rev": 1}, "keep_mine")
+        k_retry = w_done.ask({"cmd": "keep_mine", "model": m_done, "outdir": out_done,
+                              "session_id": old_done_sid, "keep_token": "tok-lost-reply", "retry": True}, "keep_mine")
         asides_done = [n for n in os.listdir(os.path.dirname(m_done)) if n.startswith("keep_after_save.freecad-")]
-        check("H590 retry after keep_mine already landed on disk succeeds without overwriting or adding a second aside",
-              k_first and k_first["ok"] and k_retry and k_retry["ok"] and k_retry["aside"] is None
-              and k_retry["rev"] == k_first["rev"] and sha(m_done) == saved_sha and len(asides_done) == 1,
-              (k_first, k_retry, asides_done))
+        check("H590 real lost reply retry proves exact keep_token on disk without overwriting or adding a second aside",
+              k_retry and k_retry["ok"] and k_retry["aside"] is None and k_retry["rev"] == 2
+              and sha(m_done) == saved_sha and len(asides_done) == 1,
+              (k_retry, asides_done))
 
-        # Now FreeCAD saves again, and a second replacement worker gets a retry with base_rev=1
+        # Now FreeCAD saves again, and a second replacement worker gets a retry with the old keep_token:
+        # must report uncertain (never claim unchanged) and not overwrite the newer outside save.
         put(m_done, raw(m_cr2))
         newer_fc_sha = sha(m_done)
         kw.kill()
         w_done.drop()
         kw = kw.restart()
         w_done = Window(kw.port)
-        k_newer = w_done.ask({"cmd": "keep_mine", "model": m_done, "outdir": out_done, "base_rev": 1}, "keep_mine")
-        check("H590 retry on replacement worker does not overwrite a newer outside save",
-              k_newer and not k_newer["ok"] and k_newer.get("recoverable") is False
-              and sha(m_done) == newer_fc_sha, k_newer)
+        k_newer = w_done.ask({"cmd": "keep_mine", "model": m_done, "outdir": out_done,
+                              "session_id": old_done_sid, "keep_token": "tok-lost-reply", "retry": True}, "keep_mine")
+        check("H590 uncertain retry on replacement worker does not overwrite a newer outside save or claim unchanged",
+              k_newer and not k_newer["ok"] and k_newer.get("recoverable") is False and k_newer.get("uncertain") is True
+              and "unchanged" not in k_newer.get("error", "") and sha(m_done) == newer_fc_sha, k_newer)
 
         # Missing/corrupt file on replacement worker does not claim FreeCAD's file is unchanged
         m_corrupt = m_done + ".corrupt.FCStd"
         with open(m_corrupt, "wb") as cf:
             cf.write(b"not a zip")
-        k_corrupt = w_done.ask({"cmd": "keep_mine", "model": m_corrupt, "base_rev": 1}, "keep_mine")
+        k_corrupt = w_done.ask({"cmd": "keep_mine", "model": m_corrupt, "keep_token": "tok-corrupt"}, "keep_mine")
         check("H590 corrupt disk file on replacement worker reports the read error instead of claiming unchanged",
               k_corrupt and not k_corrupt["ok"] and k_corrupt.get("recoverable") is not False
               and "unchanged" not in k_corrupt.get("error", ""), k_corrupt)
+
+        # Different valid Napkin document with rev > base_rev placed at the same path after crash:
+        # must be refused both with no session and after reopening.
+        m_foreign_hi = fresh_model("keep_foreign_hi")
+        w_done.ask({"cmd": "open", "model": m_foreign_hi, "fresh": True}, "open")
+        sync(w_done, m_foreign_hi, board_ops(555))
+        w_done.ask({"cmd": "flush", "model": m_foreign_hi}, "flush")
+        sync(w_done, m_foreign_hi, board_ops(556))
+        w_done.ask({"cmd": "flush", "model": m_foreign_hi}, "flush")
+        foreign_hi_bytes = raw(m_foreign_hi)
+
+        m_foreign_same = fresh_model("keep_foreign_same")
+        w_done.ask({"cmd": "open", "model": m_foreign_same, "fresh": True}, "open")
+        sync(w_done, m_foreign_same, board_ops(557))
+        w_done.ask({"cmd": "flush", "model": m_foreign_same}, "flush")
+        foreign_same_bytes = raw(m_foreign_same)
+
+        m_swap = fresh_model("keep_swap_hi")
+        o_swap0 = w_done.ask({"cmd": "open", "model": m_swap, "fresh": True}, "open")
+        old_swap_sid = o_swap0["session_id"]
+        sync(w_done, m_swap, board_ops(300))
+        w_done.ask({"cmd": "flush", "model": m_swap}, "flush")
+        kw.kill()
+        w_done.drop()
+        put(m_swap, foreign_hi_bytes)
+        swap_hi_sha = sha(m_swap)
+        kw = kw.restart()
+        w_done = Window(kw.port)
+        k_swap_nosess = w_done.ask({"cmd": "keep_mine", "model": m_swap,
+                                    "session_id": old_swap_sid, "keep_token": "tok-swap-hi", "retry": True}, "keep_mine")
+        asides_swap = [n for n in os.listdir(os.path.dirname(m_swap)) if n.startswith("keep_swap_hi.freecad-")]
+        check("H590 different valid Napkin doc with rev > base_rev (no session) is refused without writing",
+              k_swap_nosess and not k_swap_nosess["ok"] and k_swap_nosess.get("recoverable") is False
+              and k_swap_nosess.get("uncertain") is True and "unchanged" not in k_swap_nosess.get("error", "")
+              and sha(m_swap) == swap_hi_sha and asides_swap == [], (k_swap_nosess, asides_swap))
+
+        o_swap = w_done.ask({"cmd": "open", "model": m_swap}, "open")
+        k_swap_opened = w_done.ask({"cmd": "keep_mine", "model": m_swap,
+                                    "session_id": old_swap_sid, "keep_token": "tok-swap-hi", "retry": True}, "keep_mine")
+        asides_swap2 = [n for n in os.listdir(os.path.dirname(m_swap)) if n.startswith("keep_swap_hi.freecad-")]
+        check("H590 different valid Napkin doc with rev > base_rev (after reopen) is refused without writing",
+              o_swap and o_swap["ok"] and o_swap["rev"] == 2 and o_swap["external"] is False
+              and k_swap_opened and not k_swap_opened["ok"] and k_swap_opened.get("recoverable") is False
+              and k_swap_opened.get("uncertain") is True and "unchanged" not in k_swap_opened.get("error", "")
+              and sha(m_swap) == swap_hi_sha and asides_swap2 == [], (k_swap_opened, asides_swap2))
+
+        # Same-rev replacement after reopen on replacement worker
+        m_same = fresh_model("keep_swap_same")
+        o_same0 = w_done.ask({"cmd": "open", "model": m_same, "fresh": True}, "open")
+        old_same_sid = o_same0["session_id"]
+        sync(w_done, m_same, board_ops(300))
+        w_done.ask({"cmd": "flush", "model": m_same}, "flush")
+        kw.kill()
+        w_done.drop()
+        put(m_same, foreign_same_bytes)
+        swap_same_sha = sha(m_same)
+        kw = kw.restart()
+        w_done = Window(kw.port)
+        o_same = w_done.ask({"cmd": "open", "model": m_same}, "open")
+        k_same_opened = w_done.ask({"cmd": "keep_mine", "model": m_same,
+                                    "session_id": old_same_sid, "keep_token": "tok-swap-same", "retry": False}, "keep_mine")
+        asides_same = [n for n in os.listdir(os.path.dirname(m_same)) if n.startswith("keep_swap_same.freecad-")]
+        check("H590 same-rev replacement doc after reopen on replacement worker is refused without writing",
+              o_same and o_same["ok"] and o_same["rev"] == 1 and o_same["external"] is False
+              and k_same_opened and not k_same_opened["ok"] and k_same_opened.get("recoverable") is False
+              and sha(m_same) == swap_same_sha and asides_same == [], (k_same_opened, asides_same))
         w_done.drop()
     finally:
         if kw.proc.poll() is None:

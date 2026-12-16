@@ -17,6 +17,7 @@ import json
 import math
 import os
 import re
+import secrets
 import shutil
 import tempfile
 import zipfile
@@ -492,7 +493,7 @@ def inspect_disk_state(path):
     csha = meta.get("NapkinContentSha256")
     content_ok = bool(csha and csha == content_sha256(path))
     external = not (j and content_ok and int(j.get("rev", -1)) == rev)
-    return {"rev": rev, "external": external}
+    return {"rev": rev, "external": external, "keep_token": meta.get("NapkinKeepToken") or None}
 
 
 # Display units saved in doc.Meta["NapkinUnits"] (I57, I62): canonical "<format>:<rounding>" strings.
@@ -579,6 +580,7 @@ class Session:
 
     def __init__(self, model_path, fresh=False, outside_reload=False):
         self.path = os.path.abspath(model_path) if model_path else None
+        self.session_id = secrets.token_hex(16)
         self.applied = []
         self.ids = IdRegistry()
         self.undo_floor = 0
@@ -1394,7 +1396,7 @@ class Session:
             self.dirty = True
         return changed
 
-    def save(self, outdir=None, *, expected_sig=None):
+    def save(self, outdir=None, *, expected_sig=None, keep_token=None):
         """Atomic autosave: write a copy beside the file, then swap it in (A42). The drawing's views are not
         part of saving: write_views makes them when a sync asks for a drawing (H249)."""
         if not self.path:
@@ -1408,6 +1410,10 @@ class Session:
         meta["NapkinRev"] = str(self.rev)
         if self.units is not None:
             meta["NapkinUnits"] = self.units
+        if keep_token:
+            meta["NapkinKeepToken"] = str(keep_token)
+        else:
+            meta.pop("NapkinKeepToken", None)
         checkpoint = self._pick_checkpoint()
         meta["NapkinJournal"] = json.dumps(self._journal(self.rev, checkpoint), separators=(",", ":"))
         meta.pop("NapkinContentSha256", None)

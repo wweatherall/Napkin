@@ -93,6 +93,7 @@ var last_answer := {}
 var confirmed_boards: Variant:
 	get: return last_answer.get("boards")
 var opened := false                 # the worker has answered our "open"
+var session_id := ""                # the live worker Session identity from open / reload / keep_mine
 var start_fresh := false            # tests: the first open starts the file empty
 var _first_open := true
 var pending_rev := 0                # the model revision the last confirmed change will be saved as
@@ -324,7 +325,7 @@ func on_link_up() -> void:
 	elif not outside.is_empty():
 		if _outside_command == "keep_mine" and not outside.get("keep_unrecoverable", false):
 			dirty = true               # the lost worker may still have had unsaved actions
-			send_keep_mine()
+			send_keep_mine(true)
 		elif _outside_command == "reload":
 			send_reload()
 		else:
@@ -372,13 +373,19 @@ func send_reload() -> void:
 	client.send(req)
 
 
-func send_keep_mine() -> void:
+func send_keep_mine(retry := false) -> void:
 	"""Copy FreeCAD's file aside before saving ours. Wait for the save before sending more edits."""
 	seq += 1
 	outside_seq = seq
 	_outside_command = "keep_mine"
 	outside["hold_sync"] = true
-	client.send({"cmd": "keep_mine", "model": model_path, "outdir": out_dir, "seq": outside_seq, "base_rev": saved_rev})
+	if not retry or String(outside.get("keep_token", "")) == "":
+		outside["keep_token"] = _crypto.generate_random_bytes(16).hex_encode()
+	var req := {"cmd": "keep_mine", "model": model_path, "outdir": out_dir, "seq": outside_seq,
+		"keep_token": outside["keep_token"], "retry": retry}
+	if session_id != "":
+		req["session_id"] = session_id
+	client.send(req)
 
 
 func _finish_outside_request() -> void:
@@ -418,6 +425,8 @@ func on_reload_reply(resp: Dictionary) -> void:
 	_reserved_ops_count = 0
 	_ops_at_reload = ops.size() if newer_save else -1
 	ops.append_array(later)
+	if resp.has("session_id"):
+		session_id = String(resp["session_id"])
 	undo_floor = int(resp.get("undo_floor", 0))
 	saved_rev = int(resp.get("rev", 0)); pending_rev = saved_rev
 	save_error = ""
@@ -445,10 +454,13 @@ func on_keep_mine_reply(resp: Dictionary) -> void:
 		outside["hold_sync"] = true
 		if not resp.get("recoverable", true):
 			outside["keep_unrecoverable"] = true
+			outside["keep_uncertain"] = bool(resp.get("uncertain", false))
 		outside_keep_failed.emit(str(resp.get("error", "?")))
 		return
 	if not newer_save: outside = {}
 	_ops_at_reload = -1
+	if resp.has("session_id"):
+		session_id = String(resp["session_id"])
 	saved_rev = maxi(saved_rev, int(resp.get("rev", 0)))
 	save_error = ""
 	save_changed.emit()
@@ -494,6 +506,7 @@ func accept_open(resp: Dictionary) -> bool:
 func on_opened(resp: Dictionary, adopt: bool) -> void:
 	"""The worker opened the model. adopt: take its history as ours (tests start clean instead)."""
 	opened = true
+	session_id = String(resp.get("session_id", ""))
 	saved_rev = int(resp.get("rev", 0)); pending_rev = saved_rev
 	save_error = ""
 	save_changed.emit()
@@ -516,6 +529,7 @@ func reset() -> void:
 	dirty = false
 	_drawing_pending = false
 	save_error = ""
+	session_id = ""
 	outside = {}
 	_next_outside = {}
 	_finish_outside_request()

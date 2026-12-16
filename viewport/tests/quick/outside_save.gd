@@ -167,3 +167,20 @@ func run() -> void:
 	await _until(func(): return reloaded_after_unrec[0], 5000)
 	harness._ok("Use FreeCAD's version recovers from unrecoverable keep_mine",
 		reloaded_after_unrec[0] and m.doc.outside.is_empty(), [reloaded_after_unrec[0], m.doc.outside])
+
+	# Uncertain keep_mine retry must not claim FreeCAD's file is unchanged and must keep sync/close held
+	m.prompts.outside_asked.clear()
+	m.doc.dirty = true
+	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": true}
+	m.doc._outside_command = "keep_mine"
+	m.doc.outside_seq = m.doc.seq + 1
+	var uncertain_msg := "Napkin lost the FreeCAD worker while saving your version and can’t confirm whether the file on disk was updated. Your pending edits are still in this window."
+	m.client.dispatch_reply({"cmd": "keep_mine", "ok": false, "seq": m.doc.outside_seq, "error": uncertain_msg, "recoverable": false, "uncertain": true})
+	await _until(func(): return not m.prompts.outside_asked.is_empty(), 1000)
+	harness._ok("uncertain keep_mine retry reports uncertainty without claiming unchanged and keeps close held",
+		m.prompts.outside_asked == [uncertain_msg] and not String(m.prompts.outside_asked[0]).contains("unchanged")
+		and m.doc.outside.get("keep_uncertain", false) and not m.doc.begin_close(),
+		[m.prompts.outside_asked, m.doc.outside])
+	m.doc.cancel_close()
+	m.prompts.reset_outside_question()
+	m.doc.outside = {}
