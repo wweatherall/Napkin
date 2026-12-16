@@ -6,6 +6,7 @@
 #   tools/quicktest.sh            the lanes side by side
 #   tools/quicktest.sh --one      every section in one window, one after another (as before T49)
 #   tools/quicktest.sh --lane N   run only viewport lane N (1..6)
+#   tools/quicktest.sh --lane-of=<name>  run the lane containing a named section
 #   tools/quicktest.sh --section <name>  parse, then that one quick section in one window: no feature tests and no
 #                                        recorded quick pass (the plant-the-fault loop, H448)
 #                                        --section <name>:<func> runs just that argument-free function of the section
@@ -35,6 +36,8 @@ while [ $# -gt 0 ]; do
     --one) LANES=0 ;;
     --lane=*) LANE="${1#--lane=}" ;;
     --lane) shift; LANE="${1:-0}" ;;
+    --lane-of=?*) SECTION="@lane/${1#--lane-of=}" ;;
+    --lane-of*) echo "quicktest: use --lane-of=<section>"; exit 1 ;;
     --section=*) SECTION="${1#--section=}" ;;
     --section) shift; SECTION="${1:-}" ;;
     --appearance=*) APPEARANCE="${1#--appearance=}" ;;

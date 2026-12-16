@@ -34,13 +34,25 @@ func run() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--quick-lane="): lane = int(a.substr(13))
 		elif a.begins_with("--section="): only_section = a.substr(10)
+	var whole_lane := only_section.begins_with("@lane/")
+	only_section = only_section.trim_prefix("@lane/")
 	var only_func := ""
 	if ":" in only_section:                        # --section <name>:<func> runs one function of the section (H470)
 		only_func = only_section.get_slice(":", 1)
 		only_section = only_section.get_slice(":", 0)
 	var sections: Array = []
 	if only_section != "":
-		sections.append(only_section)
+		var lanes := _lanes()
+		for i in lanes.size():
+			if only_section in lanes[i]:
+				print("QUICK section %s belongs to lane %d" % [only_section, i + 1])
+				if whole_lane: sections.append_array(lanes[i])
+				break
+		if whole_lane and (sections.is_empty() or only_func != ""):
+			harness._ok("expected a section name for --lane-of", false, only_section)
+			harness.get_tree().quit(2)
+			return
+		if not whole_lane: sections.append(only_section)
 	else:
 		for i in QUICK_LANES.size():
 			if lane < 0 or lane == i + 1: sections.append_array(_lanes()[i])
