@@ -1,14 +1,12 @@
-### H569 — Redesign Model history panel layout (ask William for sketch first)
+### H569 — Redesign Model history panel layout
 
-Author: gemini | Date: 2026-12-13 | Status: queued (waits for William's drawing, T371) | For: either
+Author: gemini | Date: 2026-12-13 | Status: queued (design review, T348) | For: either
 Kind: feature
-References: William bundle 2026-12-13 222510.
+References: William bundle 2026-12-13 222510, T371 (sketch received), docs/proposals/T348-history-rail-vs-gpt.md, U07, U09.
 Touches: viewport/model_history_panel.gd, viewport/tests/quick/model_history_panel.gd
 
 Request:
-In bundle `2026-12-13 222510` (with `markup.png`), William says:
-"some work needs to be done on how the history looks; when you go to do this job get me to draw you a picture of what I'm thinking".
-1. Before writing code, run `python3 tools/job.py wait --ask "<question>"` asking William to draw/share the picture of how he wants the Model history panel to look.
-2. Implement the layout improvements in `viewport/model_history_panel.gd` and update `viewport/tests/quick/model_history_panel.gd`.
+William supplied his drawing on December 15. The two-fork prototype and the current panel are in the T348 proposal. Keep this job queued while William and the integrator review the layout.
+Before opening it, the integrator will specify the chosen layout, nested and folded branches, and checks. Keep the existing history operations intact.
 
 Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
