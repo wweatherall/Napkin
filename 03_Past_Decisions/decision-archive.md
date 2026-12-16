@@ -78,6 +78,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | P72 | The structural report (designs P31/P32): at merge, integrate.py works out the structura... | Superseded |
 | P76 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
 | P77 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
+| P81 | The hopper launches one hopper watcher when it starts: Claude Haiku 5.5 at low effort w... | Superseded |
 | P82 | Worker feedback is batched: SUBMIT_JOB.py still records it in docs/worker-feedback.md, ... | Superseded |
 | P83 | The hopper gives Codex and Gemini no new job unless more than 15% of both their 5-hour ... | Superseded |
 | P94 | During the day a merge runs only what is most useful, and its GUI tests are one short b... | Superseded |

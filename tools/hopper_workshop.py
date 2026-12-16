@@ -101,7 +101,7 @@ def watcher_sprite(frame=0, color=False):
     rows = tuple(s.ljust(9) for s in WATCHER_FRAMES[1 if blinking else 0])
     if not color:
         return rows
-    return tuple(_paint(s, 'claude', color=True) for s in rows)
+    return tuple(_paint(s, 'codex', color=True) for s in rows)
 
 
 def _clean(value):
@@ -430,14 +430,14 @@ def _watcher_rows(watcher, width, frame, compact=False, color=False):
         line = fit(f'{icon} WATCHER / {session}', width).rstrip()
         if color:
             if line.startswith(icon):
-                line = _paint(icon, 'claude', color=True) + line[len(icon):]
-            line = _paint_first(line, 'WATCHER', 'claude', color=True)
+                line = _paint(icon, 'codex', color=True) + line[len(icon):]
+            line = _paint_first(line, 'WATCHER', 'codex', color=True)
         return [line]
     art = watcher_sprite(frame, color=color)
     tw = width - 11
     name_lines = wrap(f'WATCHER / {session}', tw)
     if color:
-        name_lines = [_paint_first(l, 'WATCHER', 'claude', color=True) for l in name_lines]
+        name_lines = [_paint_first(l, 'WATCHER', 'codex', color=True) for l in name_lines]
     info = [*name_lines, *wrap('Waiting to be asked', tw)]
     n = max(len(art), len(info))
     return [(art[i] if i < len(art) else ' ' * 9) + '  ' +
@@ -579,7 +579,7 @@ def demo_snapshot():
         'launched': {'H213': {'agent': 'claude'}}}
     return make_snapshot(state, jobs, [jid for jid, _ in names],
                          integrator=IntegratorState(holder='claude-integrator', seen=now - 30, merging=False),
-                         watcher='claude-watcher')
+                         watcher='codex-watcher')
 
 
 def main():

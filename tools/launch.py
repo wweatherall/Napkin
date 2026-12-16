@@ -158,18 +158,17 @@ def agent_command(agent, root, prompt_file, name, model=None):
 
 
 def watcher_command(root, prompt_file, name):
-    """The hopper watcher (P81): Claude at the settings' watcher model and effort, in the Napkin checkout."""
+    """Keep the session marker at the start of the Codex prompt for job._watcher_pid (P110)."""
     models = hopper_settings.load()["models"]
-    return (f"cd {shlex.quote(root)} && claude --model {shlex.quote(models['watcher'])} --effort "
-            f"{shlex.quote(models['watcher_effort'])} --add-dir {shlex.quote(worktrees_dir(root))} "
-            f"--remote-control {shlex.quote(name)} \"$(cat {shlex.quote(prompt_file)})\"")
+    return (f"cd {shlex.quote(root)} && codex -m {shlex.quote(models['watcher'])} "
+            f"-c model_reasoning_effort={shlex.quote(models['watcher_effort'])} "
+            f'-- {shlex.quote(name)}" $(cat {shlex.quote(prompt_file)})"')
 
 
-def watcher_prompt(name, brief):
+def watcher_prompt(brief):
     """The watcher's first message: its whole brief."""
-    return (f"Your start-up brief is below: 02_Habits/REMEMBER_WHO_YOU_ARE.py --role watcher has already been run "
-            f"for you (session {name}), so don't run it again or any other start-up step. Say you're ready in one "
-            f"line, then wait for William.\n\n{brief.strip()}\n")
+    return (f"Your watcher startup is complete. Say you're ready in one line, then wait for William. "
+            f"Python watches the queue. Do not poll.\n\n{brief.strip()}\n")
 
 
 def launch_watcher(now=None, dry_run=False, out=print):
@@ -185,7 +184,7 @@ def launch_watcher(now=None, dry_run=False, out=print):
         return 1, None
     path = os.path.join(folder, name + ".txt")
     with open(path, "w", encoding="utf-8") as f:
-        f.write(watcher_prompt(name, r.stdout))
+        f.write(watcher_prompt(r.stdout))
     command = watcher_command(root, path, name)
     if dry_run:
         open_terminal(command, dry_run=True, out=out)

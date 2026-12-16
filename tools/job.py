@@ -63,7 +63,7 @@ Integrator:
                                 mark a job merged in the queue (for any merge finished outside integrate.py)
   python3 tools/job.py hopper [--forever | --window | --dry-run]
                                 launch workers in the board's order; a --forever hopper (--window opens one) also
-                                launches a hopper watcher unless the one it recorded is still running (P81)
+                                launches a hopper watcher unless the one it recorded is still running (P110)
   python3 tools/job.py hopper-stop <session> ["<reason>"]
                                 stop the running hopper: the lock holder or the live watcher only; the reason is kept
                                 and `status` shows it until a hopper starts again
@@ -3064,25 +3064,25 @@ def hopper_stop_path(cwd=None):
     return os.path.join(common_dir(cwd), "napkin-hopper.stop")
 
 
-# The hopper watcher (P81): a small Claude session that shows William the hopper. One at a time.
+# The hopper watcher (P110): a small Codex session that shows William the hopper. One at a time.
 def watcher_path(cwd=None):
     return os.path.join(common_dir(cwd), "napkin-watcher.json")
 
 
 def _watcher_pid(session):
-    """The pid of the claude process running --remote-control <session>, or None."""
+    """Find the exact session marker passed by launch.watcher_command, never a reused pid."""
     r = subprocess.run(["ps", "-axww", "-o", "pid=,command="], capture_output=True, text=True)
-    wanted = re.compile(r"--remote-control " + re.escape(session) + r"(\s|$)")
+    marker = f" -- {session} "
     for line in r.stdout.splitlines():
         parts = line.split(None, 2)
-        if len(parts) == 3 and os.path.basename(parts[1]) == "claude" and wanted.search(parts[2]):
+        if len(parts) == 3 and os.path.basename(parts[1]) == "codex" and marker in parts[2]:
             return int(parts[0])
     return None
 
 
 def live_watcher(cwd=None, finder=None):
     """The recorded watcher {session, pid, window, at} while its process runs, else None. It's found by its session
-    name: the pid read as the window opened may not have been claude yet, and a pid can be reused."""
+    name: the pid read as the window opened may not have been Codex yet, and a pid can be reused."""
     try:
         with open(watcher_path(cwd), encoding="utf-8") as f:
             rec = json.load(f)
@@ -3117,7 +3117,7 @@ def ensure_watcher(root, launcher, out=print, now=None, finder=None):
 
 
 def _authorized_controller(root, session, action, out=print, finder=None):
-    """True if session holds the integrator lock (P16, P19) or is the live recorded watcher (P81)."""
+    """True if session holds the integrator lock (P16, P19) or is the live recorded watcher (P110)."""
     import integrator
     lock = integrator.read(integrator.lock_path(root)) or {}
     if session and (lock.get("holder") == session
@@ -3151,7 +3151,7 @@ def start_integrator(cwd, session, argv=(), out=print, launcher=None, live=None)
 
 
 def hopper_stop(cwd, session, reason=None, out=print, now=None, finder=None):
-    """Ask the running hopper to stop. Only the integrator holding the lock (P16, P19) or the live watcher (P81) may.
+    """Ask the running hopper to stop. Only the integrator holding the lock (P16, P19) or the live watcher (P110) may.
     The reason is kept in the queue state, so `status` shows it until a hopper starts again."""
     root = main_root(cwd)
     if not _authorized_controller(root, session, "stop the hopper", out=out, finder=finder):
@@ -4031,7 +4031,7 @@ class KeepAwake:
 def hopper(cwd, dry_run=False, launcher=None, out=print, now=None, sleep=time.sleep, poll=None,
            forever=False, window=False, integrator_launcher=None, watcher_launcher=None):
     """Run the hopper (H185, H196, H197): launch one worker at a time, wake or start the integrator when all work pauses.
-    A --forever hopper first makes sure a hopper watcher is running (P81)."""
+    A --forever hopper first makes sure a hopper watcher is running (P110)."""
     if watcher_launcher is None and launcher is None:       # a caller faking the workers gets no real watcher window
         watcher_launcher = _default_launch_watcher
     root = main_root(cwd)
@@ -4665,8 +4665,8 @@ COMMANDS = {
                ["launch workers in the board's order, one at a time; --window opens a Terminal running --forever (closing the",
                 "previous hopper's idle window). Draws the animated workshop in a Terminal (plain picture when redirected). A",
                 "pid file in .git/ refuses a second hopper; the window survives a context clear. --forever also:",
-                "- launches a hopper watcher unless one runs (a small Claude session that shows you the hopper and stops or",
-                "  starts it on your word, P81);",
+                "- launches a hopper watcher unless one runs (a small Codex session that shows you the hopper and stops or",
+                "  starts it on your word, P110);",
                 "- keeps the Mac awake with caffeinate -i while any work is left (a job in progress, waiting, done or",
                 "  returned, a launch pending or one to launch);",
                 "- relaunches a launched worker that hasn't taken its job once its Terminal session has used no CPU for 5",

@@ -72,8 +72,8 @@ gemini = "gemini-4-hydrogen-medium"   # or "gemini-4-neon-medium"
 codex = "gpt-6.2-sol"                 # others: "gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.1-terra"
 claude = "sonnet"                     # or "opus", "haiku"
 integrator = "opus"
-watcher = "haiku"                     # the hopper watcher (P81): it shows you the hopper when you ask
-# tunable: Thinking level for the hopper watcher. (P81)
+watcher = "gpt-6-luna"                # Codex watcher (P110), independent of worker routes
+# tunable: Thinking level for the hopper watcher. (P110)
 watcher_effort = "low"                # "low", "medium", "high", "xhigh" or "max"
 
 

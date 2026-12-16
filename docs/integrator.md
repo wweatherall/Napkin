@@ -36,7 +36,7 @@ answer from the code (P90).
   (`read_comments`); record his words (`log.py note`, a decision ID after the `your call`), resolve the comment.
 - The hopper (P78, P74, P75) launches the jobs by quota (`Pace:` in `BOARD.md`) and wakes or brings in an integrator
   when all work pauses (William, 2026-12-01); what it does is in `RUN_THE_HOPPER.py --help`.
-- Kill switch: `STOP_THE_HOPPER.py <session> "<reason>"` (William, 2026-11-28; lock holder or watcher only, P81).
+- Kill switch: `STOP_THE_HOPPER.py <session> "<reason>"` (William, 2026-11-28; lock holder or watcher only, P110).
   Give the reason so nobody restarts a hopper stopped on purpose; restart with `RUN_THE_HOPPER.py --window`.
 - On William's word, the watcher or you open a new integrator with `START_AN_INTEGRATOR.py`. A hopper-started
   integrator that finds a recent holder of the lock stands down.

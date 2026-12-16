@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, I106, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P81, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107, P108, P109 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107, P108, P109, P110 |
 
 ## Principles
 
@@ -361,7 +361,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P78 | The hopper routes each job by quota: an agent at or under its floor of quota left (5-ho... | Active |
 | P79 | When a job stalls (the queue's deadline passes with no sign of life, most likely a perm... | Active |
 | P80 | When a worker asks William a question and he isn't there to answer, the integrator answ... | Active |
-| P81 | The hopper launches one hopper watcher when it starts: Claude Haiku 5.5 at low effort w... | Active |
 | P84 | On William's word, the hopper watcher (or the integrator) can send a chosen job to a ch... | Active |
 | P85 | The hopper has two quota floors per agent, one for the 5-hour window and one for the we... | Active |
 | P86 | The hopper's animated picture has a colour for each agent: Claude orange; Codex (ChatGP... | Active |
@@ -386,6 +385,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P107 | William's feedback from the app always becomes work: a job for the integrator or a code... | Active |
 | P108 | Worker feedback digests queue at 30 unread entries, not 10. | Active |
 | P109 | Touches decides routing; briefs keep For: for history. | Active |
+| P110 | The hopper starts one ChatGPT watcher through Codex. | Active |
 
 ## Open questions
 
@@ -524,8 +524,8 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | models.codex | `"gpt-6.2-sol"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | models.gemini | `"gemini-4-hydrogen-medium"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | models.integrator | `"opus"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| models.watcher | `"haiku"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| models.watcher_effort | `"low"` | Thinking level for the hopper watcher. | tools/hopper_settings.toml | P81 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| models.watcher | `"gpt-6-luna"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
+| models.watcher_effort | `"low"` | Thinking level for the hopper watcher. | tools/hopper_settings.toml | P110 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin asks which version to keep. | viewport/save_prompts.gd | A36 | Code |
 | OVERLAY_BIAS | `0.001` | How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). | viewport/main.gd | W11, W12 | Code |
 | pigment_strength | `0.4` | Darkness of the pigment cells. | viewport/waves.gd | W03 | Code |

@@ -26,10 +26,11 @@ ruling naming the old one (P01); ask William before countermanding an Active dec
 - The AppKit rebuild (T25) waits for a working prototype.
 
 ## Sessions
+- The hopper watcher (P110) starts with its own brief. It skips worker and integrator startup and never claims jobs.
 - Start: `python3 02_Habits/REMEMBER_WHO_YOU_ARE.py --role worker`; if William named you integrator,
   `python3 ../../IM_THE_INTEGRATOR.py <your session name>` instead.
 - The integrator is the one agent William named, holding the lock (P16, P19); only it merges and pushes, and its
-  work is in `docs/integrator.md`. Every other session is a coder: "check the board" means follow `BOARD.md` with
+  work is in `docs/integrator.md`. Every other session except the watcher is a coder: "check the board" means follow `BOARD.md` with
   `--as claude|codex|gemini`. Nothing Ready and you can't wait in the background: say so and stop.
 - Work only in your job's worktree; never switch branches in the main checkout. Merge main into an open job's
   branch at least daily.

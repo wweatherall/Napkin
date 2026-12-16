@@ -38,7 +38,7 @@ DEFAULTS = {
                  ("codex", "gpt-6.1-terra"), ("codex", "gpt-6-luna"), ("codex", "gpt-6.2-sol")],
     },
     "models": {"gemini": "gemini-4-hydrogen-medium", "codex": "gpt-6.2-sol", "claude": "sonnet", "integrator": "opus",
-               "watcher": "haiku", "watcher_effort": "low"},
+               "watcher": "gpt-6-luna", "watcher_effort": "low"},
 }
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 _reported = set()
