@@ -10,7 +10,6 @@ extends "res://tools/tool.gd"
 
 const TOOL := {"id": "rotate", "label": "Rotate", "tip": "Rotate (Q)", "key": KEY_Q, "order": 52, "show_links": true}   # tool_registry.gd
 
-const MoveTool := preload("res://tools/move_tool.gd")
 const Profiles := preload("res://profiles.gd")
 
 const SNAP_DEG := 15.0                # the angle's snap step; Shift frees it (William, 2026-12-07)
@@ -152,7 +151,7 @@ func typed(txt: String) -> void:
 	if stage == Stage.CENTRE:
 		_amend_last_turn(txt)
 		return
-	var parsed := MoveTool.parse_array_count(txt)
+	var parsed := Units.parse_array_count(txt)
 	if not parsed.is_empty():
 		if _turning_drawings():
 			ctx.ui.show_status("Drawings can be turned. Copy requires boards.")
@@ -492,7 +491,7 @@ func _amend_last_turn(txt: String) -> void:
 	var degrees: float = float(op.get("angle", 0.0))
 	var count: int = int(op.get("count", 1))
 	var divide: bool = bool(op.get("divide", false))
-	var parsed := MoveTool.parse_array_count(txt)
+	var parsed := Units.parse_array_count(txt)
 	if not parsed.is_empty():
 		if not was.copy: return
 		count = parsed["count"]

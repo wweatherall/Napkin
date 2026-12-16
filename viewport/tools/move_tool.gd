@@ -170,20 +170,6 @@ func key(e: InputEventKey) -> bool:
 	return false
 
 
-static func parse_array_count(txt: String) -> Dictionary:
-	"""The whole-number forms that Measurements passes through before evaluating a length."""
-	var t := txt.strip_edges().to_lower()
-	var divide := t.begins_with("/")
-	var digits := ""
-	if divide or t.begins_with("x") or t.begins_with("*"):
-		digits = t.substr(1)
-	elif t.ends_with("x") or t.ends_with("*"):
-		digits = t.left(-1)
-	if not digits.is_valid_int() or digits[0] not in "0123456789":
-		return {}
-	return {"count": maxi(1, int(digits)), "divide": divide}
-
-
 func typed(txt: String) -> void:
 	if not state.get("active", false):
 		_amend_last_move(txt)
@@ -204,7 +190,7 @@ func typed(txt: String) -> void:
 				c = state["hi"][ax] + d if side >= 0 else state["lo"][ax] - d
 			commit_mirror_move(ax, c)
 		return
-	var parsed := parse_array_count(txt)
+	var parsed := Units.parse_array_count(txt)
 	if not parsed.is_empty():
 		if not state.get("drawing_ids", []).is_empty():
 			ctx.ui.show_status("Copy counts require boards.")
@@ -1118,7 +1104,7 @@ func _amend_last_move(txt: String) -> bool:
 	var count: int = op.get("count", 1)
 	var divide: bool = op.get("divide", false)
 	var t := txt.strip_edges().to_lower()
-	var parsed := parse_array_count(txt)
+	var parsed := Units.parse_array_count(txt)
 	if not parsed.is_empty():
 		if not op["copy"]: return false
 		count = parsed["count"]; divide = parsed["divide"]

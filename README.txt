@@ -10,7 +10,7 @@ Setup and launch
   its worker log is worker.log. If macOS blocks the downloaded launcher, right-click > Open.
 - File > New / Open switches models; File > New Window opens another model.
   A compatible worker is shared between windows; the app starts/restarts it as needed.
-- Models autosave as .FCStd with an adjacent .napkin.json journal. Close Napkin
+- Models autosave as .FCStd with the Napkin journal embedded inside the file. Close Napkin
   before editing its model in FreeCAD; live merging of outside edits is planned work.
 - Drawing export produces SVG and a cut-list CSV; PDF/PNG also need CairoSVG in the
   Python environment used by the drawing script (python3 -m pip install cairosvg).

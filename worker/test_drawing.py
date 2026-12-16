@@ -28,12 +28,10 @@ check = checks.check
 
 def drawing_python():
     """main.gd runs drawing.py with the python beside freecadcmd when there is one, else python3."""
-    for fc in (FC, os.environ.get("NAPKIN_REAL_FREECAD", ""),
-               "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd"):
-        if fc:
-            cand = os.path.join(os.path.dirname(fc), "python")
-            if os.path.exists(cand):
-                return cand
+    for folder in (os.path.dirname(FC), os.path.dirname(os.environ.get("NAPKIN_REAL_FREECAD", "")),
+                   "/Applications/FreeCAD.app/Contents/Resources/bin"):
+        if folder and os.path.isfile(os.path.join(folder, "python")):
+            return os.path.join(folder, "python")
     return "python3"
 
 

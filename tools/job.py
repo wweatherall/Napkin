@@ -271,7 +271,11 @@ def read_state(path):
 
 @contextlib.contextmanager
 def locked(path):
-    """Read, change and write the state under a file lock; written atomically."""
+    """Read, change and write the state under a file lock; written atomically.
+
+    Returning early inside the context manager still writes back the queue file,
+    so refusal checks that must avoid touching it belong before entering locked().
+    """
     with open(path + ".lock", "w") as fd:
         fcntl.flock(fd, fcntl.LOCK_EX)
         st = read_state(path)

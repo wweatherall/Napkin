@@ -368,8 +368,12 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Done |
 | T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | Done |
 | T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Done |
+| T274 | Shop drawings end to end: verify the drawing command on a fresh model (it still passes ... | Done |
 | T275 | Geometry checks on sloped and oblique faces: check Circle's radius on a sloped face; a ... | Done |
 | T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | Done |
+| T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Done |
+| T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | Done |
+| T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Done |
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
 | T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | Done |
 | T287 | quicktest.sh --section=<name>: run the lane holding that quick section (and print which... | Done |
@@ -441,6 +445,11 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T372 | When a coder takes a job whose worktree already holds uncommitted changes (an interrupt... | Done |
 | T373 | Give Astra its own integrator space and select the right personal space from the model ... | Done |
 | T374 | Give the integrator a compact startup, three optional priorities and a shared handover ... | Done |
+| T377 | Keep toolbar icons and hit targets stationary when selection and tool state change | Done |
+| T379 | Build the Moravian workbench in Napkin for a later comparison with the original native ... | Done |
+| T380 | Let the document own rejection and removal of dependent actions | Done |
+| T381 | Remove tool-to-tool imports and share array count parsing | Done |
+| T382 | Share the radius gesture between Circle and Polygon | Done |
 
 ## Details
 

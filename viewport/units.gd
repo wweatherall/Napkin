@@ -1,6 +1,6 @@
 extends RefCounted
 ## Lengths are millimetres internally. Commas separate pairs, never decimals.
-## Array syntax (3x, /3) belongs to tools and is deliberately rejected here.
+## Array syntax (3x, /3) is parsed by parse_array_count and deliberately rejected by length evaluation.
 ## A minus between numbers always means subtraction (William, 2026-11-21: 1-1/2" is 1/2", 1'-6" is 6"); this
 ## parser does no arithmetic, so it rejects those forms. Mixed numbers take a space: 1 1/2", 1' 6 1/2".
 ##
@@ -160,6 +160,20 @@ static func parse_angle(text: String) -> Variant:
 	var value := float(found.get_string(1))
 	if found.get_string(2).begins_with("rad"): value = rad_to_deg(value)
 	return value if is_finite(value) else null
+
+
+static func parse_array_count(txt: String) -> Dictionary:
+	"""Whole-number array count forms (3x, x3, 3*, *3, /3) checked before length or angle evaluation."""
+	var t := txt.strip_edges().to_lower()
+	var divide := t.begins_with("/")
+	var digits := ""
+	if divide or t.begins_with("x") or t.begins_with("*"):
+		digits = t.substr(1)
+	elif t.ends_with("x") or t.ends_with("*"):
+		digits = t.left(-1)
+	if not digits.is_valid_int() or digits[0] not in "0123456789":
+		return {}
+	return {"count": maxi(1, int(digits)), "divide": divide}
 
 
 # ---------- the same answer FreeCAD gives, worked out here ----------

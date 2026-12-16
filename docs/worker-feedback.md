@@ -1475,9 +1475,27 @@
 - **How was working on this job in our code base?** The independent suite runner made it easy to compare every original check. Capturing requests at send time exposed a history test that had been editing its own evidence. The worker composites were harder to compare because the inventory misses generated labels.
 - **Any improvements you can think of?** For a worker test retirement, compare the full run's PASS labels with multiplicities and review the unmatched assertions. This caught five standalone camera checks in test_native.py.
 
+### 2026-12-16 11:40 — H608 (gemini, eb52f7b2-414b-4b61-9160-5c8fb7cd8d2c, first submit)
+- **How was working on this job in our code base?** Yes: the brief named the exact files, callers, and guard requirement clearly, and tool.gd already preloading Units made the refactor straightforward.
+- **Any improvements you can think of?** Nothing blocked me; the brief and reading path were crisp and well-scoped.
 ### 2026-12-16 09:16 — H598 (codex, 01a27f5e-acb8-7030-9774-a682f2a9c1f6, first submit)
 - **How was working on this job in our code base?** The prior handoffs made it easy to separate solved items from the remaining cases. Circle's override and the private lifecycle suite gave clear before and after evidence.
 - **Any improvements you can think of?** Keep one real caller and one false match in future dependency briefs. Mention the specific worker handler when using --contract, since each handler owns its declaration.
 ### 2026-12-16 09:03 — H599 (gemini, 86b0018c-d088-48f9-b9e3-c3d567dc88d1, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The resumed worktree edits were mostly on track, but two real gaps remained: step_back_to_edit() needed an early return for stand-alone drawings, and PropertyPanel._build_values() skipped main sections for rectangular boards so shape.position.* would not render in the UI.
 - **Any improvements you can think of?** When seeding loose drawings in quick tests via harness._fresh(), calling pres.profiles.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects()) keeps selection intact across set_boards().
+### 2026-12-16 09:19 — H604 (gemini, 36422b64-8fa1-4747-b8cf-887368d4fdaf, first submit)
+- **How was working on this job in our code base?** Clear, focused brief with an exact observed pixel shift (x849 -> x865) and tight reading path; the narrow-width and stationary-pointer checks also uncovered a hidden 1281 px 2-board overflow at 1280.
+- **Any improvements you can think of?** Nothing blocked the job; quicktest.sh --section registry made iterating on the before/after regression fast even under heavy machine load.
+### 2026-12-16 09:48 — H606 (gemini, 4932de80-554c-4a15-a3e9-000b6a9145c5, first submit)
+- **How was working on this job in our code base?** Checking worker/session.py early caught the A44 legacy-sidecar refusal on .napkin.json before saving; building the entire 22-part Moravian workbench purely through 109 contract-validated Napkin ops with live mirrors/links and zero collisions went smoothly, and the one 10-minute hang was my own capture_preview.gd passing --test (which sets start_fresh=true) plus calling non-existent doc.push.
+- **Any improvements you can think of?** Update README.txt so it stops mentioning adjacent .napkin.json sidecars (obsolete under A44 and refused by session.py), and add a short note in probes/README.md that opening an existing .FCStd in headless/scripted Godot needs --heavytest (or no --test) because --test sets start_fresh=true.
+### 2026-12-16 10:12 — H607 (gemini, 62e5ce08-16c9-4b02-a1e7-d4c818669c06, first submit)
+- **How was working on this job in our code base?** Yes, clear and well-scoped; the Touches list and note about existing reach-throughs made the boundaries unambiguous.
+- **Any improvements you can think of?** None needed; noting SpyRejections in test_reconcile.gd when Rejections.on_rejected is in scope is helpful context.
+### 2026-12-16 10:17 — H609 (gemini, 31273bb2-57bd-4066-9558-5b7c5967815c, first submit)
+- **How was working on this job in our code base?** Clean small refactor brief with clear Touches, What can fail, and reach-through notes.
+- **Any improvements you can think of?** None needed; the brief pointed directly to the duplicated _radius_drag functions and neutral helper.
+### 2026-12-16 11:46 — H612 (gemini, 91f61460-5fec-4c10-8828-eac85663ac09, first submit)
+- **How was working on this job in our code base?** Smooth digest job: reading all 31 entries (checking main:docs/worker-feedback.md for the 8 entries merged after the worktree branch point) made grouping and verifying every point against main fast and unambiguous.
+- **Any improvements you can think of?** None — the digest brief's structure (grouping, checking against main, P22 small fixes vs For the integrator: lines) worked cleanly.

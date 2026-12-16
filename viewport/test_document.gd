@@ -343,8 +343,7 @@ func _test_apply_branch() -> void:
 	check("the report names both the skipped board and the refused move",
 		d._last_branch_notice.contains("Applied 0 steps") and d._last_branch_notice.contains("Board 2 missing")
 		and d._last_branch_notice.contains(name.call(b.id)))
-	d.reject(refused, "refused", 1000)
-	d.remove_ops([refused])
+	check("the document resyncs without the refused branch copy", d.in_flight and d.op_of(refused).is_empty())
 	_answer(d, c)
 	var comparison := _worker_tree(d, c, [refused])
 	check("worker and window agree on every branch source, including undo and refusal cleanup",
@@ -372,8 +371,9 @@ func _test_history_mirror() -> void:
 	check("the refused move and the later rectangle travel in the same sync",
 		c.last_of("sync").oplog.ops.slice(-2) == [bad, later])
 	_answer(d, c, [bad.id])
-	d.reject(bad.id, "unknown board", 1000)
-	d.remove_ops([bad.id]); _answer(d, c)
+	check("the document resyncs the surviving rectangle after refusal",
+		d.in_flight and c.last_of("sync").oplog.ops.back().id == later.id and d.op_of(bad.id).is_empty())
+	_answer(d, c)
 	check("a rejection leaves no branch on the window's side", not d.model_history_tree.nodes.has(bad.id)
 		and d.model_history_tree.path_to(d.model_history_tree.current) == [a.id, b.id, mv.id, later.id])
 	for step in [2, 1, 2]:

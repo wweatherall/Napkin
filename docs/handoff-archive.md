@@ -37067,3 +37067,383 @@ Response (2026-12-16):
 - Result: complete.
 
 Resolution: merged into main by the integrator, 2026-12-16.
+
+### H604 — Keep every toolbar icon and hit target in place (T377)
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: large
+Kind: bug
+Origin: Live Napkin review with William, 2026-12-16, selecting and deselecting a rectangular board.
+Item: T377
+Completes: T377
+References: T377, H378, H507, P111
+Brief effort: files_read=3 questions=0 revisions=0 full=true
+
+Today (2026-12-16): At 1280 wide Undo moved from about x849 to x865 when a board was selected. Redo and Export moved too. It reversed on deselection.
+Reading path: viewport/ui.gd toolbar construction, set_button_face and group state, viewport/tests/quick/registry.gd. Trace changing minimum sizes and state-dependent controls.
+Touches: viewport/ui.gd, viewport/tests/quick/registry.gd
+
+Request:
+- Reproduce and identify the source of horizontal drift. Keep all persistent toolbar icons, arrows and click areas stationary at fixed window size across selection, grouping eligibility, tool variants, disabled states and undo/redo. Preserve clear state feedback, accessible tooltips and menus. Let genuine resizing adapt without clipping. Avoid hardcoded screen coordinates.
+- Add a focused regression that measures actual global button rectangles after layout settles across those transitions. Show it fails before the fix.
+
+What can fail:
+- A fixed icon can hide a moving or overlapping click target. Check both split-button regions and adjacent buttons at 1280 and a narrow supported width in viewport/tests/quick/registry.gd.
+
+Checks: Include before/after coordinate deltas and a repeatable manual sequence. Confirm Undo and Redo under a stationary pointer as selection changes.
+
+Response — Gemini (gemini-maple-1216-090400), 2026-12-16:
+- Branch: `gemini/h604-stable-toolbar` | Commit: `dcc1d8e1`
+- Root cause: `viewport/ui.gd` `_make_theme()` defined `normal`, `hover`, `pressed`, `hover_pressed`, and `focus` styleboxes for `Button` (`pad = Vector2(12, 3)`), `Segment` (`Vector2(6, 3)`), and `SegmentArrow` (`Vector2(1, 3)`), but omitted `disabled` styleboxes on all three. Disabled buttons fell back to Godot's default `Button/disabled` stylebox (`content_margin_left/right = 4`), making disabled push buttons 16 px narrower (`38` vs `54` px) and disabled `SegmentArrow` buttons 6 px wider (`21` vs `15` px). That also hid a 1 px overflow at 1280 wide (`1255` px at startup vs `1281` px once `Solid` and `Group` both enabled), and shrinking the window below the single-row width clipped the right-hand controls.
+- Fix (`viewport/ui.gd`):
+  - Added matching-padding `disabled` styleboxes (with muted disabled background/border plus `font_disabled_color` and `icon_disabled_color = Color(1, 1, 1, 0.38)`) for `Button`, `Segment`, and `SegmentArrow`, and added a `ToolbarButton` variation (`pad = Vector2(8, 3)` in every state, `46 × 40` px at 30 px icons) for all 7 toolbar icon push buttons so the entire single-row toolbar fits cleanly inside 1280 px (`1225 px` at 30 px icons, `969 px` at 20 px, `1490 px` at 40 px).
+  - Cleared `b.text` whenever an icon is applied in `set_button_face`, `set_icon_px`, and `sync_variant_faces`, and re-applied `icon_max_width` on variant face switches.
+  - Added adaptive two-row wrapping (`_toolbar_stack`, `_toolbar_row`, `_toolbar_overflow`, `toolbar_single_row_width()`, `_layout_toolbar()` connected to `root.resized` and `set_icon_px`) so narrow windows (e.g. `960 px` at 30 px icons) wrap the trailing controls onto a second row without clipping or hardcoded coordinates, and restore cleanly to one row when widened back.
+  - Removed `m.menus.run` reach-throughs on the modified toolbar button lines in favor of `ui.run_menu`, and used local module refs in `viewport/tests/quick/registry.gd`.
+- Regression (`viewport/tests/quick/registry.gd`): added `_toolbar_stability()` measuring settled global button rectangles across 0/1/2-board selection, grouping/entering/ungrouping, all 6 tools' variants, Solid/Export face changes, Grid/New board toggles, disabled styling/tooltips/menus, stationary-pointer Undo and Redo clicks as selection changes, and narrow-width (`~960 px`) wrap + restore to `1280 px`.
+- Before/after coordinate deltas (1280 wide, 30 px icons):
+  - Before (`quicktest.sh --section registry`, 5 failed in `toolbar_stability`):
+    - 0 -> 1 board selected: `Group (⌘G)` `dw=+16.0`; `Group actions` `x=799.0->815.0 (+16.0)`; `Undo (⌘Z)` `x=822.0->838.0 (+16.0, center 849.0->865.0)`; `Redo (⇧⌘Z)` `x=884.0->900.0 (+16.0)`; `Export` `x=946.0->962.0 (+16.0)`; `Export options` `x=1000.0->1016.0 (+16.0)`.
+    - 0 -> 2 boards selected: `Solid: Union` `dw=+16.0`; `Solid tools` `dx=+16.0, dw=-6.0`; `Group (⌘G)` `dx=+10.0, dw=+16.0`; `Group actions` `dx=+26.0`; `Undo (⌘Z)` `x=822.0->848.0 (+26.0)`; `Redo (⇧⌘Z)` `x=884.0->910.0 (+26.0)`; `Export` `dx=+26.0`; `Export options` `dx=+26.0`; right-hand controls (`Grid snap`, `New board`, `Properties`, `Feedback`) shifted `+1.0` from `1281 px` overflow.
+    - Group selected: `Solid` enabled / `Group` disabled shifted `Undo`/`Redo`/`Export` `+10.0 px`.
+    - Narrow `~960 px` window: `Export`, `Export options`, `Grid snap`, `New board`, `Properties`, and `Feedback` clipped past `x=960` (`x=946..1245`), plus the same `+16/+26 px` selection drift.
+  - After (`quicktest.sh --section registry`, 18 passed, 0 failed):
+    - All persistent toolbar buttons and split arrows: `dx=0.0, dy=0.0, dw=0.0, dh=0.0` across every transition at both `1280 px` and `~960 px`.
+    - Stationary pointer over Undo (`[P: (832.0, 7.0), S: (46.0, 40.0)]`, `delta=(0.0, 0.0)`) and Redo (`[P: (886.0, 7.0), S: (46.0, 40.0)]`, `delta=(0.0, 0.0)`): clicks hit Undo with 1 board selected and Redo with 2 boards selected without moving the pointer.
+    - Narrow `~960 px` window: zero clipping, zero overlap, aligned split buttons, zero drift, and single-row height restored at `1280 px`.
+- Repeatable manual sequence:
+  1. Open Napkin at `1280 × 800` with two separate boards.
+  2. Rest the pointer on the center of `Undo` (nothing selected).
+  3. Select one board, then shift-select the second board, then click `Group`, then deselect (`Esc`): confirm `Solid`, `Group`, `Undo`, `Redo`, `Export`, and all arrows stay stationary with clear disabled dimming and tooltips, and clicking under the stationary pointer still triggers `Undo` / `Redo`.
+  4. Switch tool variants (`R`, `A`, `M` copy/mirror, `F` chamfer/profile, `P` join/separate, `L` curve) and Solid/Export arrow picks: confirm zero horizontal movement.
+  5. Drag the window narrower to ~960 px and repeat selection changes: confirm trailing controls wrap cleanly to a second row with no clipping or drift, then widen back to 1280 px to confirm single-row layout returns.
+- Verified: `python3 tools/job.py test` on `dcc1d8e1` — viewport `QUICK 1405 passed, 0 failed`, all 21 headless feature test suites `0 failed` (also inspected `toolbar.png` screenshot).
+- IDs added: none. Open questions: none.
+
+Origin: H355 coder — disabled solid_button and solid_arrow without defining disabled styleboxes for Button or SegmentArrow in viewport/ui.gd _make_theme(), falling back to Godot's 4 px default disabled padding (+16 px on Button, -6 px on SegmentArrow)
+Origin: H378 coder — toggled group_button.disabled on selection changes following H355's pattern without adding a Button disabled stylebox, causing the 16 px Undo/Redo/Export shift on single-board selection
+Behaviour choices: Toolbar icon push buttons use a ToolbarButton variation with pad Vector2(8, 3) instead of Button's text-oriented Vector2(12, 3) so uniform enabled/disabled widths fit inside 1280 px at 30 px icons (1225 px vs 1281 px overflow); C03, G03, T377.
+Behaviour choices: When the window is narrower than toolbar_single_row_width(), the trailing toolbar controls wrap onto a second row instead of clipping off the right edge; G03, T377.
+Result: dcc1d8e1; job.py test passed (viewport QUICK 1405/0, 21 feature suites 0 failed); added matching disabled styleboxes for Button/ToolbarButton/Segment/SegmentArrow, adaptive two-row narrow toolbar wrap, and before/after regression in registry.gd
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H606 — Build the Moravian workbench in Napkin (T379)
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: large, gemini
+Kind: research
+Item: T379
+Completes: T379
+References: T379, G04, G14
+Brief effort: files_read=3 questions=0 revisions=0 full=true
+
+Today (2026-12-16): William requests Neon build the bench in Napkin. We will compare the result with the earlier native FreeCAD drawing separately.
+Reading path: 04_Napkin_Drawings/moravian-workbench.FCStd (read-only reference), probes/freecad-models/moravian-workbench/notes.md and preview.png, README.txt and the existing examples/stool_session workflow. Check actual Napkin model and journal conventions before saving.
+Touches: 04_Napkin_Drawings/moravian-workbench-napkin.FCStd (new), 04_Napkin_Drawings/moravian-workbench-napkin.napkin.json (new), probes/moravian-napkin/notes.md (new), probes/moravian-napkin/preview.png (new)
+
+Request:
+- Build a separate editable reproduction using Napkin tools or its own operation pipeline, with real Napkin history. Use the native file for measurements only. Do not copy/import the finished solids, invoke the native builder to construct the result or bypass Napkin with direct FreeCAD geometry. No app changes.
+- Match the documented 88 × 24 × 36 inch bench, slab and recessed tray, 15 degree splayed trestles, stretchers, joinery, vise and remaining components as faithfully as supported. Use meaningful part names and preserve placement and units for later comparison. Document every approximation, missing feature, workaround and concrete blocker with a reproducible step. Preserve a useful partial model if blocked.
+- Save the distinct model, its corresponding journal and any necessary portable companions in the worktree. Supply a Napkin view and concise construction notes with build revision, component inventory, dimensions and reproduction instructions. Leave the comparative evaluation for William and the integrator.
+
+What can fail:
+- A visually plausible file might be a static solid or depend on scratch paths. Check: reopen a clean copy in Napkin, inspect history, edit a representative part and undo. Verify bounds, component count and successful recomputation. Record evidence in probes/moravian-napkin/notes.md.
+- The reference might be overwritten. Check: compare its checksum before and after and ensure no changes to the original or its native probe.
+
+Checks: Confirm both outputs are tracked, reopen without relying on a prior session and report exact paths and scope achieved.
+
+Response — Gemini (gemini-elm-1216-091930), 2026-12-16:
+- Branch: `gemini/h606-moravian-napkin`, deliverable commit `6dad1f0e` (base `c0ef8d3d`). No app changes.
+- Exact paths tracked:
+  - `04_Napkin_Drawings/moravian-workbench-napkin.FCStd` (`410,620` bytes, standalone Napkin model with embedded `NapkinJournal` format `napkin-journal/0.2`, `NapkinUnits=in-frac:1/16`, `NapkinRev=1`)
+  - `probes/moravian-napkin/notes.md` (provenance, 22-part inventory, bounds, approximations/workarounds with reproducible steps, verification evidence, reproduction instructions)
+  - `probes/moravian-napkin/preview.png` (live Napkin Godot viewport 3/4 view)
+  - `probes/moravian-napkin/build.py` (reproducible 109-op Napkin builder via `Session.sync`)
+  - `probes/moravian-napkin/ops.json` (portable 109-op list)
+  - `probes/moravian-napkin/capture_preview.gd` (clean-copy Godot viewport reopen/edit/undo verifier & screenshot capture)
+- Scope achieved: Built all 22 visible solids of the 88 × 24 × 36 inch Moravian workbench (`2249.08 × 787.40 × 914.40 mm` full envelope, origin `(0,0,0)` matching reference) strictly through Napkin's 109-op pipeline (`rect`, `circle`, `polygon`, `new_board`, `push_pull`, `hole`, `fillet`, `chamfer`, `solid`, `move`, `rotate`, `mirror`, `make_assembly`, `rename`, `set_material`). All 4 splayed legs share one master `Leg FL` (`App::Link` + `Part::Mirroring`), right short stretchers link 180° to left masters, and all 4 filleted tusk wedges link to one master `Tusk Wedge FL`. 20/22 parts match reference volumes to `<= 0.1 mm³`, `Vise Chop` matches to `0.0001%` (`-12.4 mm³`, exact 3-point bevel normal), and `Vise Screw` omits only the 2-TPI helical wooden V-threads (unsupported in Napkin; documented in `notes.md`).
+- Verified:
+  - `build.py` (via `tools/freecad_probe.py`): `109/109` ops ok, `22/22` valid single solids, `0/231` pairwise solid intersections `> 1.0 mm³`; clean-copy `Session` reopen (`22` boards, `109` ops, `in-frac:1/16`), `+1"` `push_pull` on `Top` (`+802,966.1 mm³` exact) + undo, and `3/4"` through-hole in `Leg FL` propagating live to all 4 legs (`FL/BL/FR/BR`) + undo.
+  - FreeCAD 1.1.4 clean reopen (`-u`/`-s` isolated): `objects=338, recompute=0, errors=0, touched=0`.
+  - Real Napkin Godot 4.6.1 viewport + worker clean-copy reopen (`capture_preview.gd`): `boards=22 ops=109 units=in-frac:1/16 status=✓ FreeCAD confirmed (round trip 613 ms)`, live `push_pull` edit confirmed (`ops=110, reject=''`), `Cmd+Z` undo confirmed (`ops=109, reject=''`), and `preview.png` visually inspected.
+  - Reference integrity: `04_Napkin_Drawings/moravian-workbench.FCStd` SHA-256 unchanged (`47490bc8fff56ef384932ea84a85fb97d7c11fa94f2660882eab9de61280bf24`) and `probes/freecad-models/moravian-workbench/` untouched.
+  - `python3 tools/job.py test` on `6dad1f0e`: full-scope pass — viewport QUICK `1398/0`, 21 worker feature suites `0 failed` (including SCENARIO `3050/0`, OP CONTRACTS `502/0`), 16 tools suites `0 failed`, 11 viewport unit suites `0 failed`.
+- IDs added: none. Open questions: none.
+
+Changed from the brief: Touches listed `04_Napkin_Drawings/moravian-workbench-napkin.napkin.json (new)`; omitted the adjacent `.napkin.json` sidecar and kept the authoritative `napkin-journal/0.2` journal embedded inside `04_Napkin_Drawings/moravian-workbench-napkin.FCStd` with a portable op list at `probes/moravian-napkin/ops.json`; under A44 `worker/session.py:609-612` refuses to open any `.FCStd` with an adjacent `.napkin.json` legacy sidecar (P44).
+Changed from the brief: Touches listed only `notes.md` and `preview.png` under `probes/moravian-napkin/`; also added `probes/moravian-napkin/build.py`, `probes/moravian-napkin/ops.json`, and `probes/moravian-napkin/capture_preview.gd`; portable reproduction companions requested by the brief (P73/P104).
+Behaviour choices: Set model display units to `in-frac:1/16` while keeping internal coordinates in Z-up mm; G06 and documented imperial 88 × 24 × 36 inch bench dimensions.
+Behaviour choices: Shared repeated legs, short stretchers, and tusk wedges via live `App::Link` (`rotate`/`move` copy) and `Part::Mirroring` (`mirror`), grouped `Left Trestle`, `Right Trestle`, `Leg Vise`, and `Tusk Wedges`, and painted with `hard-maple`, `white-oak`, and `black-walnut`; G04, G14.
+Behaviour choices: Modeled `Vise Screw` as an unthreaded `2.25"` major-diameter shaft with exact hex hub and `30°` through-bore; Napkin has no helical thread-cutting op (`probes/H409-thread-preview`).
+Follow-up: Update `README.txt` to document A44 embedded journals instead of adjacent `.napkin.json` sidecars.
+Follow-up: Consider adding interior offset-plane / datum-plane sketching and helical thread cutting (H409) if Napkin should model enclosed oblique mortises, compound bevels, and wooden vise threads without `PartDesign::Boolean` workarounds or unthreaded shafts.
+Result: 6dad1f0e; job.py test full-scope pass (viewport QUICK 1398/0, 21 worker suites 0 failed, 16 tools suites 0 failed, 11 viewport unit suites 0 failed) plus clean-copy FreeCAD/Session/Godot reopen+edit+undo and 0/231 collision checks; built editable 22-part Moravian workbench natively via 109 Napkin ops in 04_Napkin_Drawings/moravian-workbench-napkin.FCStd with embedded journal and documented deliverables in probes/moravian-napkin/
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H607 — Let the document own rejection and removal of dependent actions (T380)
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: large
+Result: Document owns rejection state, history failure reasons, and dependent removal (with or without a view); production lines reduced 1570 -> 1565 (-5); TEST_YOUR_CODE_FAST.sh green (QUICK 1406/1406, all 21 feature suites green).
+Kind: refactor
+Item: T380
+Completes: T380
+References: T380, A31, T39, H264, G04
+
+Today (2026-12-16): BoardView.apply_sync removes actions. Rejections.on_wave_finished does too, and on_rejected writes directly into history. Trace these paths through Document.reject, rejected_ids, remove_ops and waves.gd.
+Reading path: Start with the named functions and their callers in viewport/. Read the referenced decisions and affected checks before changing behavior.
+Touches: viewport/document.gd, viewport/rejections.gd, viewport/board_view.gd, viewport/tests/quick/reject.gd
+
+Request:
+- Make the document the sole writer of rejected action state, failure reasons and dependent removal. Keep existing undo, branch and rejection grouping rules. A view may report that an animation finished, but it must not choose which operations to drop. Reuse the document’s existing rejection bookkeeping. Keep render objects and animation callbacks out of the state decisions. Preserve visible feedback and timing where needed. Make rejection work even without a view.
+- Reduce total production lines across all affected files, including additions and new helpers. Show before/after counts against the same main base, list tests and generated files separately, and name the duplicated logic or dependency removed. Keep useful comments, readable formatting and coverage. No code packing or moving complexity out of sight. If a smaller, clearer solution proves unsafe, report the concrete trade-off before expanding scope.
+
+What can fail:
+- An absent or late wave could leave a rejected edit in history or erase a later independent edit. Check: viewport/tests/quick/reject.gd drive a rejected parent, dependent and unrelated edit with and without animation. Check one removal and resync, correct history reason, undo and a late completion after changing models. Exercise the headless document path too.
+
+Checks: Preserve behavior. Include the focused evidence above and a short example showing how a future coder can trace the change with fewer steps.
+
+Response (gemini, branch `gemini/h607-document-rejections`, commit `60b04d1f`):
+- **Document owns rejection state, failure reasons, and dependent removal**:
+  - `Document.on_sync_reply` (`viewport/document.gd`) now calls `reject()` for every non-`"ok"` op in `result.ops`, writes `failed = true` and `reason` (via `readable_ids(...)`) into `model_history_tree.nodes`, records `_rejection_results[oid]`, and calls `flush_rejections()` after `answered` emits so headless `Document` (no view) removes rejected ops and their dependents in one `remove_ops` + resync.
+  - `Document` exposes `rejection_for(oid)`, `defer_rejection(oid)`, `flush_rejections()`, and `finish_rejection(oid)`, and clears `_rejected`, `_rejection_results`, and `_deferred_rejections` in `reset()`.
+  - `Rejections` (`viewport/rejections.gd`) no longer calls `document.reject`, `document.rejected_ids`, `document.remove_op(s)`, or `waves.waits_for_root`, and no longer writes to `model_history_tree`. `on_rejected` reads `document.rejection_for(id)`, updates status notes, starts red waves, and calls `document.defer_rejection(id)` when a root wave is playing; `on_wave_finished(oid)` simply reports `document.finish_rejection(oid)`.
+  - `BoardView.apply_sync` (`viewport/board_view.gd`) no longer builds `drop_now` or calls `remove_ops`; it calls `pres.document.flush_rejections()` after settling sync drafts and before `reconcile()`.
+- **Line counts vs `main` (`c0ef8d3d`)**:
+  - Production files:
+    - `viewport/document.gd`: 1256 -> 1260 (+4)
+    - `viewport/rejections.gd`: 40 -> 32 (-8)
+    - `viewport/board_view.gd`: 274 -> 273 (-1)
+    - Total production: **1570 -> 1565 (-5 lines)**
+  - Test files (listed separately): `viewport/tests/quick/reject.gd`: 31 -> 102 (+71)
+  - Generated files: none
+- **Duplicated logic / dependency removed**:
+  - Removed `Rejections`'s dependency on `Document.rejected_ids`, `Document.remove_op(s)`, `Document.model_history_tree` writes, and `Waves.waits_for_root`, and removed `BoardView.apply_sync`'s `drop_now` list and `remove_ops` call.
+  - In `viewport/document.gd`: extracted `_rect_body()` in `_op_touches`, unified root/dependent insertion in `reject()`, and reused `_read_dotted_path()` in `_reserve_op()`.
+- **Tracing example**:
+  - Before: `on_sync_reply` -> `answered` -> `BoardView.apply_sync` -> `Rejections.on_rejected` -> `Document.reject` + `model_history_tree` write + `drop_now` -> `BoardView` calls `remove_ops`; and `Waves.rejection_finished` -> `Rejections.on_wave_finished` -> `Document.rejected_ids` / `Waves.waits_for_root` -> `Document.remove_op(s)`.
+  - After: `Document.on_sync_reply` -> `Document.reject` (state, reason, grouping) -> `answered` (optional view defers waved roots via `Document.defer_rejection` and calls `Document.flush_rejections()` before `reconcile()`, or `on_sync_reply` calls `flush_rejections()` headless) -> later `Rejections.on_wave_finished` -> `Document.finish_rejection(oid)` -> `Document.remove_ops`.
+- **Checks**:
+  - `tools/TEST_YOUR_CODE_FAST.sh` (via `python3 tools/job.py run -- tools/TEST_YOUR_CODE_FAST.sh`): **QUICK 1406 passed, 0 failed** (including animated parent+dependent+unrelated rejection with 1 removal resync, history reason, undo, unanimated rejection, late wave completion after model switch, and headless `Document` path in `viewport/tests/quick/reject.gd`) and **all 21 feature test suites green** (including `DOCUMENT TESTS: 335 passed, 0 failed`, `RECONCILE TESTS: 31 passed, 0 failed`).
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H608 — Remove tool-to-tool imports and share array count parsing (T381)
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: small
+Kind: refactor
+Item: T381
+Completes: T381
+References: T381, T88, A40, I43
+
+Today (2026-12-16): Guide forwards parse_array_count to Move, Rotate imports Move and Measurements dynamically calls the active tool. Read these call sites and the existing tool source checks in test_tool_context.gd.
+Reading path: Start with the named functions and their callers in viewport/. Read the referenced decisions and affected checks before changing behavior.
+Touches: viewport/tools/move_tool.gd, viewport/tools/guide_tool.gd, viewport/tools/rotate_tool.gd, viewport/measure_box.gd, viewport/units.gd, viewport/test_tool_context.gd, (not viewport/model_files.gd: pure parsing adds no per-model state)
+
+Request:
+- Move the existing pure count parser to one neutral, already shared location. Remove both concrete imports and forwarding wrappers. Keep each tool’s interpretation of counts and the distinction between lengths and counts. Extend the existing tool source check minimally to catch a concrete tool importing a sibling without blocking tool.gd or neutral helpers. No new scanner or test runner.
+- Reduce total production lines across all affected files, including additions and new helpers. Show before/after counts against the same main base, list tests and generated files separately, and name the duplicated logic or dependency removed. Keep useful comments, readable formatting and coverage. No code packing or moving complexity out of sight. If a smaller, clearer solution proves unsafe, report the concrete trade-off before expanding scope.
+
+What can fail:
+- A parser change could swallow a length or an angle. Check: viewport/test_tool_context.gd and existing Move, Guide and Rotate scenarios. Verify prefix, suffix, divide, invalid input, ordinary lengths and post-commit amendments. Demonstrate the guard with a temporary sibling import.
+
+Checks: Preserve behavior. Include the focused evidence above and a short example showing how a future coder can trace the change with fewer steps.
+
+Response (gemini, 2026-12-16):
+- Moved `parse_array_count` unchanged to `viewport/units.gd` (`Units.parse_array_count`, already preloaded by `viewport/tools/tool.gd` and `viewport/measure_box.gd`).
+- Removed `const MoveTool := preload("res://tools/move_tool.gd")` from `viewport/tools/guide_tool.gd` and `viewport/tools/rotate_tool.gd`, removed `GuideTool.parse_array_count` forwarding wrapper and `MoveTool.parse_array_count`, and switched `MoveTool`, `GuideTool`, `RotateTool`, and `MeasureBox` to `Units.parse_array_count(txt)`.
+- Extended `viewport/test_tool_context.gd` to reject `(pre)load("res://tools/<other>.gd")` in concrete tools (`fname != "tool.gd"`) without blocking `tool.gd` or neutral helpers (`res://units.gd`, `res://tool_geometry.gd`, etc.). Demonstrated by temporarily adding `preload("res://tools/move_tool.gd")` to `guide_tool.gd`: `test_tool_context.gd` failed with `FAIL tools/guide_tool.gd imports no sibling tool ["move_tool.gd"]`, then passed `242 passed, 0 failed` after removal.
+- Line counts vs base `33fc73e8`:
+  - Production files: `move_tool.gd` 1138 -> 1124 (-14), `guide_tool.gd` 387 -> 381 (-6), `rotate_tool.gd` 511 -> 510 (-1), `measure_box.gd` 468 -> 468 (0), `units.gd` 521 -> 535 (+14). Total production: 3025 -> 3018 (-7 lines).
+  - Tests: `viewport/test_tool_context.gd` 1137 -> 1144 (+7).
+  - Generated: `docs/dependency-map.md` (updated by commit hook).
+- Trace example: to see how `5x`, `x5`, `5*`, `*5`, or `/5` is recognized in Measurements or any tool, a coder now goes straight to `Units.parse_array_count` in `viewport/units.gd` instead of jumping `measure_box.gd -> guide_tool.gd -> move_tool.gd`.
+- Result: branch `gemini/h608-shared-array-count` (`025bdb44`), `TEST_YOUR_CODE_FAST.sh` passed (`QUICK 1398/1398`, `TOOL CONTEXT 242/242`, `UNITS 186/186`, all 22 feature suites green).
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H609 — Share the radius gesture between Circle and Polygon (T382)
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: small
+Kind: refactor
+Item: T382
+Completes: T382
+References: T382, T88, A40, I43, I64, I73
+
+Today (2026-12-16): Compare the two _radius_drag functions and their repeated ray projection, plane snap and centre fallback. Check existing helpers in tool_geometry.gd, tilt_plane.gd and tools/tool.gd. Briefly compare axis constraints, numeric input and reset paths for other real repetition.
+Reading path: Start with the named functions and their callers in viewport/. Read the referenced decisions and affected checks before changing behavior.
+Touches: viewport/tools/circle_tool.gd, viewport/tools/polygon_tool.gd, viewport/tool_geometry.gd, viewport/tests/quick/circle.gd, viewport/tests/quick/polygon.gd
+
+Request:
+- Extract the common radius gesture calculation used by both tools. Keep tool-specific state local, including polygon orientation and side count. Use an existing neutral helper or a small pure function. Leave unrelated gestures alone. In the response name any other duplication worth tackling, with locations, only where the behavior really matches.
+- Reduce total production lines across all affected files, including additions and new helpers. Show before/after counts against the same main base, list tests and generated files separately, and name the duplicated logic or dependency removed. Keep useful comments, readable formatting and coverage. No code packing or moving complexity out of sight. If a smaller, clearer solution proves unsafe, report the concrete trade-off before expanding scope.
+
+What can fail:
+- Snapping the centre can collapse a draft or change polygon orientation. Check: viewport/tests/quick/circle.gd and viewport/tests/quick/polygon.gd compare tilted planes, near-parallel rays, centre snap fallback, typed radius, polygon side input, click/drag and Escape. Switching tools must not leak gesture state.
+
+Checks: Preserve behavior. Include the focused evidence above and a short example showing how a future coder can trace the change with fewer steps.
+
+Response (gemini, 2026-12-16):
+- Branch: `gemini/h609-shared-radius`, commit `d279723c`.
+- Extracted `Geo.radius_drag(ray, origin, normal, on, tol, snap, on_grid)` in `viewport/tool_geometry.gd`, removing the duplicated ray-plane projection, plane snap, in-plane vector projection, centre-snap grid fallback, `point_snap` classification, and radius computation from `_radius_drag()` in `viewport/tools/circle_tool.gd` and `viewport/tools/polygon_tool.gd`. Tool-specific state (`state["x"]` orientation, `sides`, and previews) stays local.
+- Line counts against `main` (`c0ef8d3d`):
+  - Production: `viewport/tool_geometry.gd` 148 -> 166 (+18), `viewport/tools/circle_tool.gd` 152 -> 139 (-13), `viewport/tools/polygon_tool.gd` 204 -> 191 (-13); total 504 -> 496 (-8 lines).
+  - Tests: `viewport/tests/quick/circle.gd` 191 -> 206 (+15), `viewport/tests/quick/polygon.gd` 231 -> 246 (+15).
+  - Generated files: none.
+- Other real duplication worth tackling:
+  - Op `plane` dictionary construction (`on` / `tilted` / `origin+normal`) is repeated in `viewport/tools/circle_tool.gd:127-134`, `viewport/tools/polygon_tool.gd:177-184`, and `viewport/tools/rect_tool.gd:330-336` (note `circle_tool.gd` still uses `Geo.arr3` for `on.normal` while `polygon_tool.gd` and `rect_tool.gd` use `Geo.dir3`).
+  - `TiltPlane` forwarding methods (`setup_context`, `reset`, `tip`, `toolbar_hint`, `busy`, `in_gesture`, `typed_raw`, `accepts`, `key`, `enter_pressed`) are repeated across `circle_tool.gd`, `polygon_tool.gd`, `rect_tool.gd`, and `line_tool.gd`.
+  - Axis locks are already shared in `viewport/tools/tool.gd`; `typed()` and `reset()` differ per tool's state and input grammar.
+- Tracing example: to see how a radius drag behaves on a tilted plane or near-parallel ray, read `Geo.radius_drag` in `viewport/tool_geometry.gd` once instead of diffing `circle_tool.gd` and `polygon_tool.gd`; each tool's `_radius_drag` only passes `ctx.pick` and applies the returned `radius` / `point_snap` (and `v.normalized()` for Polygon) to its own preview.
+- Tests: `tools/TEST_YOUR_CODE_FAST.sh` passed after the final edit (`QUICK 1403 passed, 0 failed in 44.0 s`; all 20 feature suites green).
+
+Result: Extracted `Geo.radius_drag` in `viewport/tool_geometry.gd` and switched `circle_tool.gd` and `polygon_tool.gd` to it (-8 production lines); added focused checks in `circle.gd` and `polygon.gd`; `TEST_YOUR_CODE_FAST.sh` passed.
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H612 — Worker feedback digest: 31 entries
+
+Author: hopper (generated by tools/job.py) | Date: 2026-12-16 | Status: resolved | For: small
+
+References: P93; G15 (workflow tools get no tests: use finds their bugs).
+
+Today: workers answer two questions when they submit; the answers are in docs/worker-feedback.md. Turn the 31
+entries listed below into recommendations, so the process improves for everyone with as little friction as possible.
+
+Reading path: the listed entries below carry their answers (cut to about 300 characters; the full
+entry is the `###` heading equal to its key in docs/worker-feedback.md), then only the files a recommendation names.
+
+Touches: docs/worker-feedback.md
+
+A small fix's own files are in scope without asking: name them under `Changed from the brief:` (P73).
+
+Request:
+1. Read the listed entries and group them by what they're about (briefs, tools, tests, the gate, the hopper, docs).
+2. Check each point against main as it is now: already fixed, still true, or no longer applies. Say which, with
+   the commit or file that shows it.
+3. In your response, write each live one as a line `For the integrator: <what to change>; <who it helps>;
+   <entries it comes from>`, most useful first.
+4. A change that is a P22 small fix (nothing William would notice, ~30 lines, no protocol or saving) you may make
+   on your branch and name in your response. Anything else stays a recommendation.
+5. Don't mark entries read: the hopper does when this job merges.
+
+Checks: none (G15).
+
+Result line: how many entries you read, how many were already fixed, and how many recommendations you made.
+
+Entries:
+- entry: 2026-12-14 08:32 — H576 (gemini, ed96b3f6-9774-4866-bdf4-ab7928b5e48c, first submit) (closed in 7cc841db)
+  - **How was working on this job in our code base?** Clean digest job: all 11 worker-feedback entries and bundle 2026-12-14 075800 reproduced cleanly in freecadcmd against Untitled 4.FCStd.
+  - **Any improvements you can think of?** None — READ_WILLIAMS_FEEDBACK.py and brief_touches.py made reproducing the fit failure and writing the follow-up brief straightforward.
+- entry: 2026-12-14 20:31 — H577 (gemini, 4b98b66d-f391-480b-af51-8879ccbfd328, first submit)
+  - **How was working on this job in our code base?** Clean brief and reading path; having Untitled 4.FCStd and ops.json in the bundle made reproducing the chained Pad003/PlaneFit001 geometry immediate.
+  - **Any improvements you can think of?** None.
+- entry: 2026-12-14 21:58 — H578 (gemini, 5ef37182-8e97-4f69-bca0-ae2eb7dedaba, first submit) (closed in 36691cb5, 6c41f7bc)
+  - **How was working on this job in our code base?** Built parametric FreeCAD 1.1.4 reference model for Coffee Desk with Lee Valley Legs (App::VarSet Parameters, MasterSkeleton, PartDesign::Body Tabletop with UseAllEdges Chamfer, PartDesign::AdditivePipe + Pocket-trimmed Leg_FL, and 3 Part::Mirroring…
+  - **Any improvements you can think of?** Setting freecad_probe.py --gui default camera to Orthographic + processEvents() before saveImage would avoid near/far clipping surprises on large 2m+ furniture models.
+- entry: 2026-12-14 22:03 — H579 (gemini, f61d73fc-6f0e-4104-8120-cea359008622, first submit)
+  - **How was working on this job in our code base?** Yes: dump_source.py gave exact SketchUp dimensions and freecad_probe.py --gui rendered preview.png cleanly in one shot.
+  - **Any improvements you can think of?** Nothing needed: the source dumper and GUI probe wrapper worked smoothly.
+- entry: 2026-12-14 22:08 — H580 (gemini, 6f886756-78b1-405e-88ea-66da291c2a1f, first submit)
+  - **How was working on this job in our code base?** Smooth workflow: dump_source.py + a quick SketchUp C API edge/transform check gave exact coordinates for the eye profile, tilted headrest, and ceiling posts, and tools/freecad_probe.py made headless verification and GUI rendering straightforward.
+  - **Any improvements you can think of?** none
+- entry: 2026-12-14 22:13 — H581 (gemini, ffa8bd1e-64f2-4059-acfd-a3701fd7e14f, first submit)
+  - **How was working on this job in our code base?** Clean brief: dump_source.py and SketchUp C API inspection gave every exact dimension and joinery detail; tools/freecad_probe.py --gui rendered preview.png on the first try.
+  - **Any improvements you can think of?** Note in build scripts that freecadcmd executes a positional script with __name__ == '<module_stem>' rather than '__main__', or document preferring tools/freecad_probe.py.
+- entry: 2026-12-14 22:20 — H582 (gemini, 4d9f01d1-e549-4c7a-b52a-d8139213c131, first submit)
+  - **How was working on this job in our code base?** Built and verified the parametric garage FreeCAD 1.1.4 reference model (build.py, garage-parametric.FCStd, preview.png, notes.md) matching garagepara.blend / garage.blend at 1 BU = 10 mm scale (4200x5400 mm), with all 227 objects valid, parametric…
+  - **Any improvements you can think of?** dump_source.py could print scene.unit_settings.scale_length alongside world bounds so Blender models with non-1.0 unit scale (like 0.001 here) are flagged immediately.
+- entry: 2026-12-14 22:28 — H583 (gemini, 43f7deae-0673-4264-b05a-bfee4538ec93, first submit)
+  - **How was working on this job in our code base?** Built and verified the parametric FreeCAD 1.1.4 reference model of the Moravian Workbench (build.py, moravian-workbench.FCStd with 212 objects / 13 valid PartDesign solids, preview.png, notes.md) and passed TEST_YOUR_CODE_FAST.sh (all 16 tools feat…
+  - **Any improvements you can think of?** No friction; freecad_probe.py --gui and SketchUpAPI vertex inspection made verifying the 15-deg splay and tusk-wedge seating fast and reliable.
+- entry: 2026-12-14 22:34 — H584 (gemini, 4f7707e6-f9c8-422c-92c8-6696ce7c45df, first submit) (closed in 36691cb5, 6c41f7bc)
+  - **How was working on this job in our code base?** Built and verified the parametric FreeCAD 1.1.4 reference model for Garage Japanese Insulation Under Rafters (probes/freecad-models/garage-japanese-insulation/build.py, garage-japanese-insulation.FCStd, preview.png, notes.md) on gemini/h584-freecad…
+  - **Any improvements you can think of?** Note in freecad_probe.py or build scripts that Draft.make_ortho_array names objects Array/Array001 while setting Label, and FreeCAD saves .FCBak files next to .FCStd on re-save—cleaning .FCBak before git add keeps worktrees tidy.
+- entry: 2026-12-15 08:56 — H585 (gemini, f87af06f-ff4c-4986-b0df-a393b5682f8b, first submit) (closed in 51322248)
+  - **How was working on this job in our code base?** Crystal-clear defect list with exact SketchUp targets and clean reading path; dumping the SKP faces via SketchUpAPI revealed every woodworking joint down to 0.001 mm.
+  - **Any improvements you can think of?** Adding a --faces flag to probes/freecad-models/dump_source.py (or dump_skp.c) to dump component face loops directly in bench-origin mm would save every future FreeCAD reference-model job from writing a one-off C inspector; also FreeCAD GUI --gui previews on c…
+- entry: 2026-12-15 19:20 — H586 (gemini, 7cb5c8af-b5ea-4006-8099-6438ba556e84, first submit) (closed in d41dc84c)
+  - **How was working on this job in our code base?** The brief was clear and accurate on all four touch points (personal_space.py, integrator.py, startup.py, launch.py) and the test scope.
+  - **Any improvements you can think of?** Nothing blocked this job; everything needed was in the brief and referenced files.
+- entry: 2026-12-15 19:27 — H587 (gemini, a78ce03e-7946-4b2a-beb8-6ebf00085d90, first submit) (closed in 826a0279)
+  - **How was working on this job in our code base?** Clear, well-scoped brief with exact reading paths and checks.
+  - **Any improvements you can think of?** none
+- entry: 2026-12-15 19:30 — H588 (gemini, 8cabf259-1a27-4a81-a7f6-46a90a75de80, first submit) (closed in 826a0279)
+  - **How was working on this job in our code base?** The brief was clear and well-scoped; pointing directly to T371, T271, T176, and startup.waiting_rows made the body-vs-result edge cases obvious right away.
+  - **Any improvements you can think of?** Nothing needed in the workflow; keeping priority_lines in org_todos.py alongside integrator_items and checking real repo items before writing the filter worked smoothly.
+- entry: 2026-12-15 19:34 — H589 (gemini, 8e57f394-bd56-4cfa-9501-d0c2aed69401, first submit) (closed in 826a0279)
+  - **How was working on this job in our code base?** Brief was clear and well-scoped; reading path pointed straight to lock_path, _lock_update, and startup.collect_live_jobs.
+  - **Any improvements you can think of?** None — keeping handover_lines and the explicit handover note in tools/integrator.py separate from personal Logs and the lock worked cleanly.
+- entry: 2026-12-15 23:22 — H592 (gemini, 104f39f9-4718-4a3f-868e-3999a6c35d25, first submit)
+  - **How was working on this job in our code base?** The brief was clear, well-scoped, and gave an exact reading path that let me reproduce the bookcase CairoSVG skip and verify the live sync path immediately. Naming both stale-output and edit-re-export failure modes in What can fail made the edge-ca…
+  - **Any improvements you can think of?** Note that passing --models=99_bookcase.py (with =) or running via tools/RUN_ONE_TEST.sh avoids freecadcmd treating a space-separated filename after --models as a second script path.
+- entry: 2026-12-15 20:20 — H590 (gemini, e294cedb-f896-4b75-bcbd-276d770c9ca9, first submit) (closed in 34da82a4, 9b9ec663)
+  - **How was working on this job in our code base?** Clear, thorough bug brief with exact reproduction steps and clear What can fail cases.
+  - **Any improvements you can think of?** Note in test_link_composite.py that calling freecad_save (_fc_proc) repeatedly after multiple worker kills can hang intermittently, whereas reusing a real FreeCAD-saved .FCStd via put() is fast and deterministic.
+- entry: 2026-12-15 23:11 — H590 (gemini, h590-resume-1215-230213, resubmit) (closed in 34da82a4, 9b9ec663)
+  - **How was the review round: were the return notes clear, and what would have avoided the return?** Sharp, concrete review catch: rev > base_rev was indeed insufficient proof against a swapped valid Napkin document, and same-rev reopen needed session_id proof.
+  - **Any improvements you can think of?** None — the return note gave the exact failure scenarios and expectations clearly.
+- entry: 2026-12-15 23:02 — H591 (gemini, 117b6bbf-6c0a-459e-bcf2-b823c647dd40, first submit) (closed in 34da82a4)
+  - **How was working on this job in our code base?** The brief was crisp and well-scoped: separating production controls from scenario.moved first made the exact root cause obvious in minutes, and naming the expected bounds made verification unambiguous.
+  - **Any improvements you can think of?** Note in worker/CLAUDE.md or moved.py docstring that scenario.moved.transform_ops only covers rigid orthogonal transforms and does not yet map EdgeRef/board_apply_step if future moved-model scenarios add dress-ups.
+- entry: 2026-12-16 00:34 — H593 (gemini, ef7dfbdb-306e-42f2-9bf9-18e65ac6be7d, first submit) (closed in 34da82a4)
+  - **How was working on this job in our code base?** Smooth and genuinely illuminating investigation: tools/quicktest.sh --viewport-only --section <name>:<func> made iterating on individual quick checks (like move_tab_snap) take 3 seconds instead of 45 seconds, and separating the harness races from t…
+  - **Any improvements you can think of?** Adding a tiny opt-in frame-delay hook (TEST_FRAME_DELAY_MS) directly in harness.gd made controlled frame-stall testing trivial without patching; a follow-up to make rect_tool/circle_tool/polygon_tool click(screen) update from screen like release(screen) and l…
+- entry: 2026-12-16 00:51 — H596 (gemini, e8568e29-0dae-4ad5-a18d-55fd1f33b5a9, first submit) (closed in 34da82a4)
+  - **How was working on this job in our code base?** Smooth, well-scoped investigation: the reading path pointed straight at every subtle gap (return_job clearing questions before notes, multi-branch stacking picking one done branch, cross-agent session env suffixing, and abandoned launch windows ski…
+  - **Any improvements you can think of?** Note in tools/job.py's locked() docstring that returning early inside the context manager still writes back the queue file, so refusal checks that must avoid touching the queue file belong before entering locked().
+- entry: 2026-12-16 01:38 — H603 (gemini, dfc2ebbf-6f7e-41ab-b378-9de73280c3be, first submit)
+  - **How was working on this job in our code base?** The brief's Today snapshot, exact reading path (naming every function in job.py plus startup.py and H532 fixtures), and three concrete 'What can fail' scenarios made the root cause and invariants immediately clear.
+  - **Any improvements you can think of?** None major; noting that handoff.touches_named requires a repo-relative path with a slash (e.g. tools/a.py) when building synthetic fixtures in test_integrate.py saves a quick surprise.
+- entry: 2026-12-16 07:48 — H594 (codex, 01a27f10-10c2-7731-99b4-c2c1ade65f37, first submit) (closed in be81a8c8, 8c9c5eda)
+  - **How was working on this job in our code base?** The native export probe and H590 restart fixtures made it easy to test real FreeCAD solids and the embedded journal. Forcing a handle collision made the before and after comparison reproducible.
+  - **Any improvements you can think of?** Give the test helper a bounded reply wait and report its latest output on timeout. Both ends were waiting for input when the initial run stalled, and the last passing assertion alone did not explain it.
+- entry: 2026-12-16 08:03 — H597 (codex, 01a27f1c-ddb1-7d12-946c-ab541f33e584, first submit) (closed in be81a8c8, 8c9c5eda)
+  - **How was working on this job in our code base?** The brief pointed to the right three functions. A disposable gate made it easy to check that the first script error stayed visible while a successful retry still passed.
+  - **Any improvements you can think of?** For future runner changes, include a redirected run in the manual checks. Watching the log during the run caught progress messages that were buffered until exit.
+- entry: 2026-12-16 08:36 — H592 (gemini, 67b8e635-06f1-4b4f-8118-69712db072cc, resubmit)
+  - **How was the review round: were the return notes clear, and what would have avoided the return?** The return note's exact repro recipe and cedar's mid-job review of 344aecdb were crisp and actionable, catching both the rollback double-failure backup deletion and the scratch-move ordering before r…
+  - **Any improvements you can think of?** Mid-job integrator Messages: edits dirty docs/handoff/ in the worker worktree, causing job.py test to label an otherwise clean commit as uncommitted changes; treating handoff-only changes as clean during job.py test would avoid spurious re-runs.
+- entry: 2026-12-16 09:00 — H595 (codex, 01a27f48-4d48-78d3-8292-a17d5b684c62, first submit) (closed in b3125bba, 8c9c5eda)
+  - **How was working on this job in our code base?** The independent suite runner made it easy to compare every original check. Capturing requests at send time exposed a history test that had been editing its own evidence. The worker composites were harder to compare because the inventory misses gene…
+  - **Any improvements you can think of?** For a worker test retirement, compare the full run's PASS labels with multiplicities and review the unmatched assertions. This caught five standalone camera checks in test_native.py.
+- entry: 2026-12-16 09:16 — H598 (codex, 01a27f5e-acb8-7030-9774-a682f2a9c1f6, first submit) (closed in b3125bba)
+  - **How was working on this job in our code base?** The prior handoffs made it easy to separate solved items from the remaining cases. Circle's override and the private lifecycle suite gave clear before and after evidence.
+  - **Any improvements you can think of?** Keep one real caller and one false match in future dependency briefs. Mention the specific worker handler when using --contract, since each handler owns its declaration.
+- entry: 2026-12-16 09:03 — H599 (gemini, 86b0018c-d088-48f9-b9e3-c3d567dc88d1, resubmit) (closed in b61885c3)
+  - **How was the review round: were the return notes clear, and what would have avoided the return?** The resumed worktree edits were mostly on track, but two real gaps remained: step_back_to_edit() needed an early return for stand-alone drawings, and PropertyPanel._build_values() skipped main sectio…
+  - **Any improvements you can think of?** When seeding loose drawings in quick tests via harness._fresh(), calling pres.profiles.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects()) keeps selection intact across set_boards().
+- entry: 2026-12-16 09:19 — H604 (gemini, 36422b64-8fa1-4747-b8cf-887368d4fdaf, first submit)
+  - **How was working on this job in our code base?** Clear, focused brief with an exact observed pixel shift (x849 -> x865) and tight reading path; the narrow-width and stationary-pointer checks also uncovered a hidden 1281 px 2-board overflow at 1280.
+  - **Any improvements you can think of?** Nothing blocked the job; quicktest.sh --section registry made iterating on the before/after regression fast even under heavy machine load.
+- entry: 2026-12-16 09:48 — H606 (gemini, 4932de80-554c-4a15-a3e9-000b6a9145c5, first submit)
+  - **How was working on this job in our code base?** Checking worker/session.py early caught the A44 legacy-sidecar refusal on .napkin.json before saving; building the entire 22-part Moravian workbench purely through 109 contract-validated Napkin ops with live mirrors/links and zero collisions went s…
+  - **Any improvements you can think of?** Update README.txt so it stops mentioning adjacent .napkin.json sidecars (obsolete under A44 and refused by session.py), and add a short note in probes/README.md that opening an existing .FCStd in headless/scripted Godot needs --heavytest (or no --test) becaus…
+- entry: 2026-12-16 10:12 — H607 (gemini, 62e5ce08-16c9-4b02-a1e7-d4c818669c06, first submit)
+  - **How was working on this job in our code base?** Yes, clear and well-scoped; the Touches list and note about existing reach-throughs made the boundaries unambiguous.
+  - **Any improvements you can think of?** None needed; noting SpyRejections in test_reconcile.gd when Rejections.on_rejected is in scope is helpful context.
+- entry: 2026-12-16 10:17 — H609 (gemini, 31273bb2-57bd-4066-9558-5b7c5967815c, first submit)
+  - **How was working on this job in our code base?** Clean small refactor brief with clear Touches, What can fail, and reach-through notes.
+  - **Any improvements you can think of?** None needed; the brief pointed directly to the duplicated _radius_drag functions and neutral helper.
+
+Response:
+Grouped all 31 entries (12 praise/no-action: H576, H577, H579, H580, H583, H586, H587, H588, H589, H590 resubmit, H604, H609; 19 with suggestions/notes across briefs, tools, tests, gate, and docs). Checked against main (a8e2ba93): 0 were already fixed; 5 P22 small fixes were applied on this branch, and 8 recommendations remain:
+
+For the integrator: Have tools/job.py test() and record_test() ignore uncommitted docs/handoff/ changes when computing clean, so mid-job integrator Messages: edits do not force spurious re-runs; workers and the gate; H592 (resubmit).
+For the integrator: Give _fc_call() in worker/test_link_composite.py (and worker/test_link.py if shared) a bounded select timeout that prints recent helper output on hang, and prefer reusing a real .FCStd via put() over repeated freecad_save() after worker kills; worker test authors; H590 (first submit), H594.
+For the integrator: In viewport/main.gd, filter stray host InputEventPanGesture/InputEventMagnifyGesture in fx_test mode, and align rect_tool/circle_tool/polygon_tool click(screen) with release(screen) so second-click updates from screen; viewport tool/test authors; H593.
+For the integrator: In tools/freecad_probe.py --gui, default to Orthographic camera, pull back the camera / disable view animation in setup_gui_view, and call processEvents() before saveImage; FreeCAD reference-model authors; H578, H585.
+For the integrator: Add a --faces flag to probes/freecad-models/dump_source.py (or dump_skp.c) to dump component face loops in bench-origin mm; FreeCAD reference-model authors; H585.
+For the integrator: Add brief/review conventions for dependency briefs (include 1 real caller + 1 false match, name worker handler with --contract), test retirement (compare PASS labels with multiplicities), and runner changes (include a redirected run in manual checks), plus note SpyRejections in test_reconcile.gd when Rejections.on_rejected is in scope; brief writers and reviewers; H595, H597, H598, H607.
+For the integrator: Note in viewport/tests/quick/ or harness docs that seeding loose drawings via harness._fresh() needs pres.profiles.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects()) before set_boards(), and in test_integrate.py that handoff.touches_named requires a slash in repo-relative paths; test authors; H599 (resubmit), H603.
+For the integrator: Document in probes/freecad-models/ or worker docs that freecadcmd runs positional scripts with __name__ != '__main__', expects --models=... with '=' (or tools/RUN_ONE_TEST.sh), Draft.make_ortho_array names objects Array/Array001 while setting Label, and .FCBak files should be cleaned before git add; FreeCAD probe/test authors; H581, H584, H592 (first submit).
+
+Changed from the brief:
+- README.txt: removed obsolete adjacent .napkin.json sidecar mention (H606).
+- probes/README.md: noted --heavytest (or no --test) when opening an existing .FCStd in headless/scripted Godot because --test sets start_fresh=true (H606).
+- tools/job.py: noted in locked() docstring that returning early inside the context manager still writes back the queue file (H596).
+- worker/scenario/moved.py: noted in transform_ops() docstring that it covers rigid orthogonal transforms only and does not yet map EdgeRef/board_apply_step (H591).
+- probes/freecad-models/dump_source.py: printed scene.unit_settings.system and scale_length in dump_blend() header (H582).
+
+Result: 31 entries read, 0 already fixed on main, 5 P22 small fixes applied on branch, 8 recommendations made.
+
+Resolution: merged into main by the integrator, 2026-12-16.

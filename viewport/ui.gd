@@ -24,6 +24,11 @@ var accent := Color(0.0, 0.48, 1.0)
 var tool_buttons := {}
 var _toggle_buttons := {}
 var _bar: PanelContainer
+var _toolbar_stack: VBoxContainer
+var _toolbar_row: HBoxContainer
+var _toolbar_overflow: HBoxContainer
+var _tools_track: Control
+var _toolbar_trailing: Array[Control] = []
 var _status: PanelContainer
 var _toolbar_note: PanelContainer
 var _toolbar_note_text: Label
@@ -109,11 +114,26 @@ func _make_theme() -> Theme:
 		t.set_color(st, "Button", text)
 	# push buttons
 	var edge := c(Color(0.77, 0.77, 0.79), Color(0.36, 0.36, 0.38))
-	t.set_stylebox("normal", "Button", box(c(Color(1, 1, 1), Color(0.36, 0.36, 0.38)), 6, edge, 1, Vector2(12, 3)))
-	t.set_stylebox("hover", "Button", box(c(Color(0.97, 0.97, 0.98), Color(0.4, 0.4, 0.42)), 6, edge, 1, Vector2(12, 3)))
-	t.set_stylebox("pressed", "Button", box(c(Color(0.86, 0.86, 0.88), Color(0.46, 0.46, 0.48)), 6, edge, 1, Vector2(12, 3)))
+	var dis_bg := c(Color(0.95, 0.95, 0.96), Color(0.26, 0.26, 0.28))
+	var dis_edge := c(Color(0.84, 0.84, 0.86), Color(0.28, 0.28, 0.30))
+	var button_pad := Vector2(12, 3)
+	t.set_color("font_disabled_color", "Button", c(Color(0.55, 0.55, 0.58), Color(0.52, 0.52, 0.55)))
+	t.set_color("icon_disabled_color", "Button", Color(1, 1, 1, 0.38))
+	t.set_stylebox("normal", "Button", box(c(Color(1, 1, 1), Color(0.36, 0.36, 0.38)), 6, edge, 1, button_pad))
+	t.set_stylebox("hover", "Button", box(c(Color(0.97, 0.97, 0.98), Color(0.4, 0.4, 0.42)), 6, edge, 1, button_pad))
+	t.set_stylebox("pressed", "Button", box(c(Color(0.86, 0.86, 0.88), Color(0.46, 0.46, 0.48)), 6, edge, 1, button_pad))
 	t.set_stylebox("hover_pressed", "Button", t.get_stylebox("pressed", "Button"))
+	t.set_stylebox("disabled", "Button", box(dis_bg, 6, dis_edge, 1, button_pad))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	# toolbar icon push buttons: identical padding in every state (including disabled) so icons never drift (T377)
+	t.set_type_variation("ToolbarButton", "Button")
+	var toolbar_pad := Vector2(8, 3)
+	t.set_stylebox("normal", "ToolbarButton", box(c(Color(1, 1, 1), Color(0.36, 0.36, 0.38)), 6, edge, 1, toolbar_pad))
+	t.set_stylebox("hover", "ToolbarButton", box(c(Color(0.97, 0.97, 0.98), Color(0.4, 0.4, 0.42)), 6, edge, 1, toolbar_pad))
+	t.set_stylebox("pressed", "ToolbarButton", box(c(Color(0.86, 0.86, 0.88), Color(0.46, 0.46, 0.48)), 6, edge, 1, toolbar_pad))
+	t.set_stylebox("hover_pressed", "ToolbarButton", t.get_stylebox("pressed", "ToolbarButton"))
+	t.set_stylebox("disabled", "ToolbarButton", box(dis_bg, 6, dis_edge, 1, toolbar_pad))
+	t.set_stylebox("focus", "ToolbarButton", StyleBoxEmpty.new())
 	# the toolbar's down-arrow menus (T290, T291) follow the theme like the bar, so light icons sit on a light menu
 	t.set_stylebox("panel", "PopupMenu", box(c(Color(0.98, 0.98, 0.99), Color(0.2, 0.2, 0.22)), 6, edge, 1, Vector2(4, 4)))
 	t.set_stylebox("hover", "PopupMenu", box(c(Color(0.1, 0.45, 1.0, 0.14), Color(0.2, 0.5, 1.0, 0.3)), 4))
@@ -131,11 +151,14 @@ func _make_theme() -> Theme:
 	t.set_stylebox("hover", "Segment", hov)
 	t.set_stylebox("pressed", "Segment", sel)
 	t.set_stylebox("hover_pressed", "Segment", sel)
+	t.set_stylebox("disabled", "Segment", flat)
 	t.set_stylebox("focus", "Segment", StyleBoxEmpty.new())
 	# the little down arrow beside a tool with variants (T290): a narrow flat segment
 	t.set_type_variation("SegmentArrow", "Button")
 	var arrow_pad := Vector2(1, 3)
-	t.set_stylebox("normal", "SegmentArrow", box(Color(0, 0, 0, 0), 5, Color(0, 0, 0, 0), 0, arrow_pad))
+	var arrow_flat := box(Color(0, 0, 0, 0), 5, Color(0, 0, 0, 0), 0, arrow_pad)
+	t.set_stylebox("normal", "SegmentArrow", arrow_flat)
+	t.set_stylebox("disabled", "SegmentArrow", arrow_flat)
 	for st in ["hover", "pressed", "hover_pressed"]:
 		t.set_stylebox(st, "SegmentArrow", box(c(Color(0, 0, 0, 0.08), Color(1, 1, 1, 0.1)), 5, Color(0, 0, 0, 0), 0, arrow_pad))
 	t.set_stylebox("focus", "SegmentArrow", StyleBoxEmpty.new())
@@ -173,6 +196,7 @@ func set_button_face(b: Button, id: String, label: String, tip: String) -> void:
 	if icon == null:
 		b.text = label
 		return
+	b.text = ""
 	b.icon = icon
 	b.add_theme_constant_override("icon_max_width", _icon_width(b))
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -190,8 +214,10 @@ func set_icon_px(px: int) -> void:
 	for b in _icon_buttons:
 		var icon := icon_for(b.get_meta("icon_id"))
 		if icon == null: continue
+		b.text = ""
 		b.icon = icon
 		b.add_theme_constant_override("icon_max_width", _icon_width(b))
+	_layout_toolbar()
 
 
 func _variant_arrow(tool_id: String) -> Button:
@@ -237,21 +263,25 @@ func sync_variant_faces() -> void:
 		if v.is_empty() or b.get_meta("icon_id") == v["icon"]: continue
 		b.set_meta("icon_id", v["icon"])
 		var icon := icon_for(v["icon"])
-		if icon != null: b.icon = icon
+		if icon != null:
+			b.text = ""
+			b.icon = icon
+			b.add_theme_constant_override("icon_max_width", _icon_width(b))
 
 
 func _solid_id(kind: String) -> String:
 	return "solid_" + kind.to_lower()
 
 
-func _make_solid_group(row: Control) -> void:
+func _make_solid_group(row: Control) -> Control:
 	"""The Solid button and its arrow (H355), after the tool segments: the button repeats the last operation on the
 	selection, the arrow's menu (the menu bar's SOLID_TOOLS list) runs one at once and becomes the button's face."""
 	var group := HBoxContainer.new()
 	group.add_theme_constant_override("separation", 0)
 	solid_button = Button.new()
+	solid_button.theme_type_variation = "ToolbarButton"
 	solid_button.focus_mode = Control.FOCUS_NONE
-	solid_button.pressed.connect(m.menus.run.bind("solid"))
+	solid_button.pressed.connect(run_menu.bind("solid"))
 	group.add_child(solid_button)
 	solid_arrow = Button.new()
 	solid_arrow.theme_type_variation = "SegmentArrow"
@@ -263,6 +293,7 @@ func _make_solid_group(row: Control) -> void:
 	row.add_child(group)
 	sync_solid_face()
 	update_solid_button(false)
+	return group
 
 
 func sync_solid_face() -> void:
@@ -296,15 +327,16 @@ func pick_solid(index: int) -> void:
 	m.menus.run_solid(m.menus.SOLID_TOOLS[index])
 
 
-func _make_group_button(row: Control) -> void:
+func _make_group_button(row: Control) -> Control:
 	"""The Group button and its arrow (H378), after Solid: click groups the selection (⌘G); the arrow lists
 	Group, Ungroup (⇧⌘G) and Make unique (U), each greyed with its reason in the tooltip when it can't apply."""
 	var group := HBoxContainer.new()
 	group.add_theme_constant_override("separation", 0)
 	group_button = Button.new()
+	group_button.theme_type_variation = "ToolbarButton"
 	group_button.focus_mode = Control.FOCUS_NONE
 	set_button_face(group_button, "group", "Group (⌘G)", "Group selected boards (⌘G)")
-	group_button.pressed.connect(m.menus.run.bind("assemble"))
+	group_button.pressed.connect(run_menu.bind("assemble"))
 	group.add_child(group_button)
 	group_arrow = Button.new()
 	group_arrow.theme_type_variation = "SegmentArrow"
@@ -315,6 +347,7 @@ func _make_group_button(row: Control) -> void:
 	group.add_child(group_arrow)
 	row.add_child(group)
 	update_group_button(m.menus.group_button_state())
+	return group
 
 
 func update_group_button(state: Dictionary) -> void:
@@ -342,14 +375,15 @@ func pick_group(index: int) -> void:
 		m.menus.run(items[index].tag)
 
 
-func _make_export_button(row: Control) -> void:
+func _make_export_button(row: Control) -> Control:
 	"""The Export button and its arrow (H507), after Redo: click repeats the last pick (the drawing at first, D); the
 	arrow lists the export items, one that can't run greyed with its reason (G10)."""
 	var group := HBoxContainer.new()
 	group.add_theme_constant_override("separation", 0)
 	export_button = Button.new()
+	export_button.theme_type_variation = "ToolbarButton"
 	export_button.focus_mode = Control.FOCUS_NONE
-	export_button.pressed.connect(m.menus.run.bind("export"))
+	export_button.pressed.connect(run_menu.bind("export"))
 	group.add_child(export_button)
 	export_arrow = Button.new()
 	export_arrow.theme_type_variation = "SegmentArrow"
@@ -360,6 +394,7 @@ func _make_export_button(row: Control) -> void:
 	group.add_child(export_arrow)
 	row.add_child(group)
 	sync_export_face()
+	return group
 
 
 func sync_export_face() -> void:
@@ -798,42 +833,65 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	bar_style.border_width_bottom = 1; bar_style.border_color = c(Color(0.8, 0.8, 0.82), Color(0.07, 0.07, 0.08))
 	_bar.add_theme_stylebox_override("panel", bar_style)
 	root.add_child(_bar)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	_toolbar_stack = VBoxContainer.new()
+	_toolbar_stack.add_theme_constant_override("separation", 6)
 	var toolbar_theme := Theme.new()
 	toolbar_theme.set_font_size("font_size", "Button", 12)
-	row.theme = toolbar_theme
-	_bar.add_child(row)
+	_toolbar_stack.theme = toolbar_theme
+	_bar.add_child(_toolbar_stack)
+	_toolbar_row = HBoxContainer.new()
+	_toolbar_row.add_theme_constant_override("separation", 8)
+	_toolbar_stack.add_child(_toolbar_row)
+	_toolbar_overflow = HBoxContainer.new()
+	_toolbar_overflow.add_theme_constant_override("separation", 8)
+	_toolbar_overflow.visible = false
+	_toolbar_stack.add_child(_toolbar_overflow)
+	var row := _toolbar_row
 	var registry := preload("res://tool_registry.gd")
-	row.add_child(_segments(m.tool_list.map(func(t): return [registry.menu_label(t), t["id"], t["tip"]]), false))
-	_make_solid_group(row)
-	_make_group_button(row)
+	_tools_track = _segments(m.tool_list.map(func(t): return [registry.menu_label(t), t["id"], t["tip"]]), false)
+	row.add_child(_tools_track)
+	_toolbar_trailing.clear()
+	_toolbar_trailing.append(_make_solid_group(row))
+	_toolbar_trailing.append(_make_group_button(row))
 	var command := func(label: String, tag: String, key: String, tip := "") -> Array:
 		var suffix := " (%s)" % key
 		return [label + suffix, tag, (label if tip.is_empty() else tip) + suffix]
 	for spec in [command.call("Undo", "undo", "⌘Z"), command.call("Redo", "redo", "⇧⌘Z")]:
-		var b := Button.new(); set_button_face(b, spec[1], spec[0], spec[2]); b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(m.menus.run.bind(spec[1]))
+		var b := Button.new()
+		b.theme_type_variation = "ToolbarButton"
+		set_button_face(b, spec[1], spec[0], spec[2])
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(run_menu.bind(spec[1]))
 		row.add_child(b)
-	_make_export_button(row)
+		_toolbar_trailing.append(b)
+	_toolbar_trailing.append(_make_export_button(row))
 	var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(gap)
-	row.add_child(_segments([command.call("Grid snap", "grid", "G", "Snap to the grid lines you can see"),
-			command.call("New board", "newboard", "B", "Pushing a profile drawn on a face makes a separate board")], true))
+	_toolbar_trailing.append(gap)
+	var toggles_track := _segments([command.call("Grid snap", "grid", "G", "Snap to the grid lines you can see"),
+			command.call("New board", "newboard", "B", "Pushing a profile drawn on a face makes a separate board")], true)
+	row.add_child(toggles_track)
+	_toolbar_trailing.append(toggles_track)
 	var properties_button := Button.new()
+	properties_button.theme_type_variation = "ToolbarButton"
 	set_button_face(properties_button, "properties", "Properties", "Properties")
 	properties_button.focus_mode = Control.FOCUS_NONE
 	properties_button.pressed.connect(func():
 		properties_panel.visible = not properties_panel.visible
 		if properties_panel.visible: properties_panel.refresh_requested.emit())
 	row.add_child(properties_button)
+	_toolbar_trailing.append(properties_button)
 	var feedback_button := Button.new()
+	feedback_button.theme_type_variation = "ToolbarButton"
 	set_button_face(feedback_button, "feedback", "Feedback", "Send feedback (⌘⇧F)")
 	feedback_button.focus_mode = Control.FOCUS_NONE
 	feedback_button.pressed.connect(func():
 		close_popups()
 		if run_menu.is_valid(): run_menu.call("feedback"))
 	row.add_child(feedback_button)
+	_toolbar_trailing.append(feedback_button)
+	root.resized.connect(_layout_toolbar)
+	_layout_toolbar()
 	_variant_menu = PopupMenu.new()
 	_variant_menu.add_theme_constant_override("icon_max_width", 22)
 	_variant_menu.id_pressed.connect(_variant_picked)
@@ -976,6 +1034,38 @@ func history_covers(screen: Vector2) -> bool:
 
 func offer_history_redo(choices: Array) -> void:
 	model_history_panel.open_chooser(choices, model_history_panel if model_history_panel.visible else model_history_rail)
+
+
+func toolbar_single_row_width() -> float:
+	"""The minimum horizontal width needed to lay out the entire toolbar on a single row."""
+	if _bar == null or _tools_track == null or _toolbar_row == null: return 0.0
+	var style: StyleBox = _bar.get_theme_stylebox("panel")
+	var pad_x: float = (style.content_margin_left + style.content_margin_right) if style != null else 0.0
+	var sep: int = _toolbar_row.get_theme_constant("separation")
+	var w := pad_x + _tools_track.get_combined_minimum_size().x + sep * _toolbar_trailing.size()
+	for item in _toolbar_trailing:
+		w += item.get_combined_minimum_size().x
+	return w
+
+
+func _layout_toolbar() -> void:
+	"""Keep the toolbar on one row when it fits; wrap the trailing controls onto a second row in narrow windows."""
+	if _bar == null or root == null or _toolbar_row == null or _toolbar_overflow == null: return
+	var avail := root.size.x
+	var wrap := avail > 0.0 and avail < toolbar_single_row_width()
+	var target: HBoxContainer = _toolbar_overflow if wrap else _toolbar_row
+	var moved := _toolbar_overflow.visible != wrap
+	for item in _toolbar_trailing:
+		if item.get_parent() != target:
+			item.get_parent().remove_child(item)
+			target.add_child(item)
+			moved = true
+	if not moved: return
+	_toolbar_overflow.visible = wrap
+	_bar.offset_left = 0.0
+	_bar.offset_right = 0.0
+	_bar.offset_top = 0.0
+	_bar.offset_bottom = 0.0
 
 
 func update_toggles() -> void:

@@ -146,3 +146,21 @@ static func mirror_triangles(tris: PackedVector3Array, ax: int, c: float) -> Pac
 		m[ax] = 2.0 * c - q[ax]
 		out.append(m)
 	return out
+
+
+static func radius_drag(ray: Dictionary, origin: Vector3, normal: Vector3, on: String, tol: float, snap: Callable, on_grid: Callable) -> Dictionary:
+	"""Project a screen ray onto the drawing plane, snap, and fall back to the grid if it snapped onto the centre."""
+	var d: Vector3 = ray["direction"]
+	var den := d.dot(normal)
+	if absf(den) < 1e-6: return {}
+	var o: Vector3 = ray["origin"]
+	var hit := {"hit": true, "point": o + d * ((origin - o).dot(normal) / den), "normal": normal, "body": on, "rect": ""}
+	var p: Dictionary = snap.call(hit)
+	var v: Vector3 = p["point"] - origin
+	v -= normal * v.dot(normal)
+	# A snap to the centre cannot make a shape; follow the grid/cursor, as Rectangle does for zero sides.
+	if p.get("snap", "grid") != "grid" and v.length() < tol:
+		p = on_grid.call(hit)
+		v = p["point"] - origin
+		v -= normal * v.dot(normal)     # the grid rounds in world axes: keep the radius in the plane
+	return {"pick": p, "v": v, "radius": v.length(), "point_snap": p.get("snap", "") in ["endpoint", "midpoint", "on edge"]}

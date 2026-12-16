@@ -2074,9 +2074,11 @@ try:
         _st_lines = []
         job.status(_q603, out=_st_lines.append, now=_t603_1, readonly=True)
         _st_txt = "\n".join(_st_lines)
-        _reset_hhmm = job.hhmm(_R603)
+        # The simulated reset can cross local midnight.
+        _same_day = _time.localtime(_R603)[:3] == _time.localtime(_t603_1)[:3]
+        _reset_label = _time.strftime("%H:%M" if _same_day else "%a %d %b %H:%M", _time.localtime(_R603))
         check("H603: status reports Waiting for Codex quota with local reset time and shows H602 next for Gemini",
-              f"H599: Waiting for Codex quota (resets {_reset_hhmm})" in _st_txt
+              f"H599: Waiting for Codex quota (resets {_reset_label})" in _st_txt
               and "**Stale**" not in _st_txt
               and "next for Gemini: H602" in _st_txt
               and "H605: overlaps H599 (tools/shared.py)" in _st_txt, _st_lines)
@@ -2101,7 +2103,7 @@ try:
         _h599_live = dict(_live603).get("H599") or {}
         check("H603: startup shared status reports quota_wait with provider+reset instead of stale",
               _h599_live.get("state") == "quota_wait"
-              and f"Waiting for Codex quota (resets {_reset_hhmm})" in _h599_live.get("label", "")
+              and f"Waiting for Codex quota (resets {_reset_label})" in _h599_live.get("label", "")
               and not any("Inspect stale job H599" in a for a in _acts603)
               and any("Waiting for Codex quota" in a for a in _acts603), (_h599_live, _acts603))
         _launched603 = []
