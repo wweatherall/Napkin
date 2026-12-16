@@ -1422,3 +1422,7 @@
 ### 2026-12-15 08:56 — H585 (gemini, f87af06f-ff4c-4986-b0df-a393b5682f8b, first submit)
 - **How was working on this job in our code base?** Crystal-clear defect list with exact SketchUp targets and clean reading path; dumping the SKP faces via SketchUpAPI revealed every woodworking joint down to 0.001 mm.
 - **Any improvements you can think of?** Adding a --faces flag to probes/freecad-models/dump_source.py (or dump_skp.c) to dump component face loops directly in bench-origin mm would save every future FreeCAD reference-model job from writing a one-off C inspector; also FreeCAD GUI --gui previews on complex B-Rep helices can clip the orthographic near plane unless setup_gui_view pulls the camera position back and disables view animation.
+
+### 2026-12-15 19:20 — H586 (gemini, 7cb5c8af-b5ea-4006-8099-6438ba556e84, first submit)
+- **How was working on this job in our code base?** The brief was clear and accurate on all four touch points (personal_space.py, integrator.py, startup.py, launch.py) and the test scope.
+- **Any improvements you can think of?** Nothing blocked this job; everything needed was in the brief and referenced files.
