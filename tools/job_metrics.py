@@ -256,6 +256,22 @@ def branch_diff(root, merge):
     return _diff_numstat(root, merge)[0]
 
 
+def _return_notes_for(state, events):
+    """Collect deduplicated return notes for one job from queue state and events (no unrelated jobs/transcripts)."""
+    notes = []
+    for text in state.get("return_notes") or ():
+        if isinstance(text, str) and text.strip():
+            notes.append(text)
+    for ev in events:
+        if ev.get("kind") in ("returned", "reassigned"):
+            text = ev.get("text")
+            if isinstance(text, str) and text.strip():
+                notes.append(text)
+    if not notes and isinstance(state.get("notes"), str) and state["notes"].strip():
+        notes.append(state["notes"])
+    return list(dict.fromkeys(notes))
+
+
 def attempt_stats(jid, attempts, queue, merged_at):
     entries = {(row.get("attempt") or row["started"]): row for row in attempts
                if row.get("job") == jid and row["started"] <= merged_at}
@@ -272,6 +288,7 @@ def attempt_stats(jid, attempts, queue, merged_at):
         "minutes_to_merge": round((merged_at - rows[0]["started"]) / 60) if rows else None,
         "attempts": len(rows) if rows else None,
         "returns": returns if rows or events or returns else None,
+        "return_notes": _return_notes_for(state, events),
         "questions": questions,
         "agent": rows[-1]["agent"] if rows else state.get("agent"),
         "routed": (rows[-1].get("routed") if rows else None) or state.get("routed") or "rule",

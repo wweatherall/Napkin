@@ -2631,5 +2631,301 @@ check("H586: startup --role integrator reads Astra lock without Claude usage tag
       (_s_astra.stdout, _s_explicit.stdout, _s_env.stdout))
 shutil.rmtree(_org586, ignore_errors=True)
 
+# H596 (T279): return ownership, unanswered-question preservation to return notes + local jobs.jsonl,
+# multi-branch stacking safety, per-worktree hooksPath, Codex session attribution, and abandoned launch closure.
+_r596 = repo()
+_wt596_other = tempfile.mkdtemp(prefix="h596-other-wt-")
+shutil.rmtree(_wt596_other)
+try:
+    os.makedirs(os.path.join(_r596, ".githooks"), exist_ok=True)
+    _hook596 = os.path.join(_r596, ".githooks", "pre-commit")
+    write(_r596, ".githooks/pre-commit", '#!/bin/sh\necho ran > "$(git rev-parse --show-toplevel)/.hook-ran"\n')
+    os.chmod(_hook596, 0o755)
+    write(_r596, "tools/a.py", "a = 1\n")
+    write(_r596, "tools/b.py", "b = 1\n")
+    write(_r596, "tools/sub/c.py", "c = 1\n")
+    write(_r596, "BOARD.md", "Order: H941, H951, H952, H953, H954, H955, H956\nPace: one at a time\n")
+    write(_r596, "docs/handoff/H941-ret.md",
+          "### H941 — Return safety\n\nAuthor: int-brief | Date: 2026-12-15 | Status: open | For: small, codex\n\n"
+          "Touches: tools/sub/c.py.\n")
+    write(_r596, "docs/handoff/H951-a.md",
+          "### H951 — A\n\nAuthor: x | Date: 2026-12-15 | Status: open | For: small, gemini\n\nTouches: tools/a.py.\n")
+    write(_r596, "docs/handoff/H952-b.md",
+          "### H952 — B\n\nAuthor: x | Date: 2026-12-15 | Status: open | For: small, gemini\n\nTouches: tools/b.py.\n")
+    write(_r596, "docs/handoff/H953-ab.md",
+          "### H953 — AB\n\nAuthor: x | Date: 2026-12-15 | Status: open | For: small, gemini\n\nTouches: tools/a.py, tools/b.py.\n")
+    write(_r596, "docs/handoff/H954-a2.md",
+          "### H954 — A2\n\nAuthor: x | Date: 2026-12-15 | Status: open | For: small, gemini\n\nTouches: tools/a.py, tools/a2.py.\n")
+    write(_r596, "docs/handoff/H955-a3.md",
+          "### H955 — A3\n\nAuthor: x | Date: 2026-12-15 | Status: open | For: small, gemini\n\nTouches: tools/a.py.\n")
+    write(_r596, "docs/handoff/H956-a4.md",
+          "### H956 — A4\n\nAuthor: x | Date: 2026-12-15 | Status: open | For: small, gemini\n\nTouches: tools/a2.py.\n")
+    sh(_r596, "git", "config", "--unset", "core.hooksPath")
+    sh(_r596, "git", "add", "-A"); sh(_r596, "git", "commit", "-qm", "h596 base")
+    sh(_r596, "git", "worktree", "add", "-q", _wt596_other, "-b", "unrelated/other", "main")
+    _global_hooks_before = sh(_r596, "git", "config", "--global", "--get", "core.hooksPath").stdout
+
+    with patch.object(job, "record_usage"), patch.object(job, "record_journal"):
+        # 1 + 4: Take H941 under CODEX_SESSION_ID; verify worktree-local hooksPath and isolated plain commits.
+        with patch.dict(os.environ, {"CODEX_SESSION_ID": "cx-s941", "CODEX_THREAD_ID": ""}, clear=False):
+            _env_clean = {k: v for k, v in os.environ.items()
+                          if k not in ("CLAUDE_CODE_SESSION_ID", "ANTIGRAVITY_CONVERSATION_ID", "NAPKIN_SESSION")}
+            _env_clean.update({"CODEX_SESSION_ID": "cx-s941", "CODEX_THREAD_ID": ""})
+            with patch.dict(os.environ, _env_clean, clear=True):
+                _j941 = job.take(_r596, "codex", job.default_session("codex"), now=1000, out=lambda *_: None)
+                _st941 = job.read_state(job.state_path(_r596))
+                _wt941 = _st941["jobs"][_j941]["worktree"]
+                _guard941_main = job.guard_checkout(_r596, out=lambda *_: None)
+                _guard941_wt = job.guard_checkout(_wt941, out=lambda *_: None)
+                _second941 = job.take(_r596, "codex", job.default_session("codex"), now=1005, out=lambda *_: None)
+
+        check("H596: worktree-local core.hooksPath runs repo hook on plain subdir commit without altering global, main, or unrelated worktree",
+              sh(_wt941, "git", "config", "--get", "core.hooksPath").stdout.strip() == ".githooks"
+              and sh(_r596, "git", "config", "--get", "core.hooksPath").stdout.strip() == ""
+              and sh(_wt596_other, "git", "config", "--get", "core.hooksPath").stdout.strip() == ""
+              and sh(_r596, "git", "config", "--global", "--get", "core.hooksPath").stdout == _global_hooks_before,
+              (sh(_wt941, "git", "config", "--get", "core.hooksPath").stdout,
+               sh(_r596, "git", "config", "--get", "core.hooksPath").stdout,
+               sh(_wt596_other, "git", "config", "--get", "core.hooksPath").stdout))
+        write(_wt941, "tools/sub/c.py", "c = 2\n")
+        sh(os.path.join(_wt941, "tools", "sub"), "git", "add", "c.py")
+        _rc_plain = sh(os.path.join(_wt941, "tools", "sub"), "git", "commit", "-q", "-m", "H941: plain commit")
+        write(_wt596_other, "tools/sub/c.py", "c = 9\n")
+        sh(_wt596_other, "git", "commit", "-qam", "unrelated commit")
+        check("H596: plain commit in job worktree runs .githooks/pre-commit while unrelated worktree does not",
+              _rc_plain.returncode == 0
+              and os.path.isfile(os.path.join(_wt941, ".hook-ran"))
+              and not os.path.exists(os.path.join(_wt596_other, ".hook-ran")))
+
+        # Record unanswered scope question on H941, then verify worker return refusals leave queue untouched.
+        with job.locked(job.state_path(_r596)) as _s:
+            _s["jobs"]["H941"].update(
+                state="waiting", question="Should H941 update tools/b.py too?",
+                question_kind="scope", question_pending=True, since=1050,
+            )
+            _s["jobs"]["H949"] = {
+                "state": "returned", "agent": "gemini", "branch": "gemini/h949-other",
+                "notes": "Unrelated H949 return note", "return_notes": ["Unrelated H949 return note"],
+                "returned": 1040, "return_count": 1,
+            }
+        _raw_before = open(job.state_path(_r596), "rb").read()
+        _wt_ret_out, _own_ret_out = [], []
+        with patch.dict(os.environ, {"CODEX_SESSION_ID": "cx-s941"}, clear=True):
+            _ok_wt_ret = job.return_job(_wt941, "H941", "worker from worktree", now=1060, out=_wt_ret_out.append)
+            _ok_own_ret = job.return_job(_r596, "H941", "worker from main", now=1061, out=_own_ret_out.append)
+        _raw_after_refusal = open(job.state_path(_r596), "rb").read()
+        check("H596: return_job refuses from worker worktree and from owning worker session before mutating queue",
+              not _ok_wt_ret and any("not a job worktree" in l for l in _wt_ret_out)
+              and not _ok_own_ret and any("holds H941" in l for l in _own_ret_out)
+              and _raw_before == _raw_after_refusal,
+              (_wt_ret_out, _own_ret_out))
+
+        # 2: Accept return from integrator in main checkout; preserve unanswered question ONCE in notes + return_notes + jobs.jsonl.
+        _int_ret_out = []
+        with patch.dict(os.environ, {}, clear=True):
+            _ok_int_ret = job.return_job(_r596, "H941", "Finish edge cases.", now=1100, out=_int_ret_out.append)
+        _st_ret = job.read_state(job.state_path(_r596))
+        _j_ret = _st_ret["jobs"]["H941"]
+        _q_str = "Should H941 update tools/b.py too?"
+        check("H596: return_job preserves unanswered question once in returned notes and clears live pending flag",
+              _ok_int_ret and _j_ret["state"] == "returned"
+              and not job.has_pending_question(_j_ret)
+              and _j_ret["notes"].count(_q_str) == 1
+              and "Unanswered question for the integrator (scope):" in _j_ret["notes"]
+              and _j_ret["return_notes"] == [_j_ret["notes"]],
+              (_int_ret_out, _j_ret))
+
+        # Returning again does not duplicate the cleared question; already-included question text isn't duplicated;
+        # answered questions are not flagged unanswered.
+        with patch.dict(os.environ, {}, clear=True):
+            job.return_job(_r596, "H941", "Second review note.", now=1110, out=lambda *_: None)
+        _j_ret2 = job.read_state(job.state_path(_r596))["jobs"]["H941"]
+        _dedup_note = job._with_unanswered_question(
+            f"Keep going ({_q_str})", {"state": "waiting", "question": _q_str, "question_kind": "scope", "question_pending": True}
+        )
+        _answered_note = job._with_unanswered_question(
+            "Rework tests.", {"state": "in progress", "question": _q_str, "question_kind": "scope"}
+        )
+        check("H596: second return does not repeat cleared question, existing/answered questions stay clean, and return_notes persists",
+              _q_str not in _j_ret2["notes"]
+              and len(_j_ret2["return_notes"]) == 2
+              and sum(_q_str in n for n in _j_ret2["return_notes"]) == 1
+              and _dedup_note.count(_q_str) == 1
+              and "Unanswered question" not in _answered_note,
+              (_j_ret2, _dedup_note, _answered_note))
+
+        # Resume H941 under CODEX_THREAD_ID (even with CLAUDE + AGY env vars present), verify attribution + notes survival.
+        _resume_out = []
+        with patch.dict(os.environ, {
+            "CLAUDE_CODE_SESSION_ID": "claude-other",
+            "ANTIGRAVITY_CONVERSATION_ID": "12345678-abcd-ef00",
+            "CODEX_THREAD_ID": "cx-t941",
+        }, clear=True):
+            _cx_ds = job.default_session("codex")
+            _j941_resumed = job.take(_r596, "codex", _cx_ds, now=1120, out=_resume_out.append)
+            _st_res = job.read_state(job.state_path(_r596))
+            _guard_thread_main = job.guard_checkout(_r596, out=lambda *_: None)
+            _second_thread = job.take(_r596, "codex", _cx_ds, now=1125, out=lambda *_: None)
+
+        # Fake Codex rollout lookup for both CODEX_SESSION_ID and CODEX_THREAD_ID in integrator.lookup_model
+        _cx_tx = tempfile.mkdtemp(prefix="h596-cx-")
+        try:
+            write(_cx_tx, "rollout-cx-s941.jsonl", json.dumps({"type": "session_meta", "payload": {"id": "cx-s941", "model": "gpt-6.3-astra"}}) + "\n")
+            write(_cx_tx, "rollout-cx-t941.jsonl", json.dumps({"type": "session_meta", "payload": {"id": "cx-t941", "model": "gpt-6.2-sol"}}) + "\n")
+            _m_cx_s = integrator.lookup_model("codex", codex_dir=_cx_tx, env={"CODEX_SESSION_ID": "cx-s941"})
+            _m_cx_t = integrator.lookup_model("codex", codex_dir=_cx_tx, env={"CODEX_THREAD_ID": "cx-t941"})
+        finally:
+            shutil.rmtree(_cx_tx, ignore_errors=True)
+
+        check("H596: Codex session attribution honors both CODEX_SESSION_ID and CODEX_THREAD_ID without cross-agent suffixing",
+              _j941 == "H941" and not _guard941_main and _guard941_wt and _second941 is None
+              and _cx_ds == "cx-t941" and _j941_resumed == "H941"
+              and _st_res["jobs"]["H941"]["session"] == "cx-t941"
+              and not _guard_thread_main and _second_thread is None
+              and _m_cx_s == "gpt-6.3-astra" and _m_cx_t == "gpt-6.2-sol",
+              (_cx_ds, _st_res["jobs"]["H941"].get("session"), _guard941_main, _guard_thread_main, _m_cx_s, _m_cx_t))
+
+        # Evict queue events past the 100-event cap, merge H941, write local docs/metrics/jobs.jsonl without transcript scan.
+        sh(_r596, "git", "merge", "--no-ff", "-q", _st_res["jobs"]["H941"]["branch"], "-m", "Merge codex/h941-ret: H941")
+        _m941 = sh(_r596, "git", "rev-parse", "HEAD").stdout.strip()
+        with job.locked(job.state_path(_r596)) as _s:
+            _s["jobs"]["H941"]["state"] = "merged"
+            for _i in range(110):
+                job.event(_s, "taken", "H949", f"noise {_i}", 1200 + _i)
+        with patch.object(integrate.job_metrics, "_build_transcript_index", side_effect=AssertionError("must not scan transcripts")):
+            _added596 = integrate.job_metrics.append_rows(integrate.job_metrics.Path(_r596), [("H941", _m941, 0)])
+        _jsonl596 = [json.loads(l) for l in open(os.path.join(_r596, "docs/metrics/jobs.jsonl"), encoding="utf-8")]
+        check("H596: local jobs.jsonl records deduplicated return_notes with unanswered question once, past event eviction, with no unrelated leak",
+              len(_added596) == 1 and len(_jsonl596) == 1
+              and _jsonl596[0]["job"] == "H941"
+              and sum(_q_str in n for n in _jsonl596[0]["return_notes"]) == 1
+              and any("Second review note." in n for n in _jsonl596[0]["return_notes"])
+              and not any("H949" in n for n in _jsonl596[0]["return_notes"]),
+              _jsonl596)
+        with patch.dict(os.environ, {}, clear=True):
+            _merged_ret = job.return_job(_r596, "H941", "cannot return merged", now=1350, out=lambda *_: None)
+        check("H596: returning an already merged job is refused", not _merged_ret)
+
+        # 3: Stacking safety — two independent done branches block unsafe stacking; linear stack succeeds; diverged/returned base blocks.
+        with patch.dict(os.environ, {}, clear=True):
+            _j51 = job.take(_r596, "gemini", "g-s51", now=1400, out=lambda *_: None)
+            _wt51 = job.read_state(job.state_path(_r596))["jobs"][_j51]["worktree"]
+            write(_wt51, "tools/a.py", "a = 2\n")
+            sh(_wt51, "git", "commit", "-qam", "H951 edit")
+            with job.locked(job.state_path(_r596)) as _s:
+                _s["jobs"][_j51].update(state="done", done=1410)
+
+            _j52 = job.take(_r596, "gemini", "g-s52", now=1420, out=lambda *_: None)
+            _wt52 = job.read_state(job.state_path(_r596))["jobs"][_j52]["worktree"]
+            write(_wt52, "tools/b.py", "b = 2\n")
+            sh(_wt52, "git", "commit", "-qam", "H952 edit")
+            with job.locked(job.state_path(_r596)) as _s:
+                _s["jobs"][_j52].update(state="done", done=1430)
+
+            # H953 overlaps independent done H951 + H952 -> must be passed over so H954 (tools/a.py only) is picked instead!
+            _out54 = []
+            _j54 = job.take(_r596, "gemini", "g-s54", now=1440, out=_out54.append)
+            _st54 = job.read_state(job.state_path(_r596))
+            _wt54 = _st54["jobs"][_j54]["worktree"]
+            check("H596: overlapping two independent done branches is passed over; linear single-branch stack proceeds",
+                  _j54 == "H954"
+                  and any("H953: overlaps multiple independent done branches" in l and "H951" in l and "H952" in l for l in _out54)
+                  and _st54["jobs"]["H954"].get("base") == _st54["jobs"]["H951"]["branch"]
+                  and open(os.path.join(_wt54, "tools/a.py"), encoding="utf-8").read().strip() == "a = 2",
+                  (_j54, _out54, _st54["jobs"].get("H954")))
+
+            # Commit H954 (stacked on H951) and mark done; now H955 overlaps linear chain H951 -> H954 and stacks on tip H954!
+            write(_wt54, "tools/a.py", "a = 3\n")
+            sh(_wt54, "git", "commit", "-qam", "H954 edit")
+            with job.locked(job.state_path(_r596)) as _s:
+                _s["jobs"]["H954"].update(state="done", done=1450)
+            _j55 = job.take(_r596, "gemini", "g-s55", now=1460, out=lambda *_: None)
+            _st55 = job.read_state(job.state_path(_r596))
+            _wt55 = _st55["jobs"][_j55]["worktree"]
+            check("H596: linear nested stack H951 -> H954 -> H955 stacks on tip H954 and is tracked by stacked_on(H951)",
+                  _j55 == "H955"
+                  and _st55["jobs"]["H955"].get("base") == _st55["jobs"]["H954"]["branch"]
+                  and open(os.path.join(_wt55, "tools/a.py"), encoding="utf-8").read().strip() == "a = 3"
+                  and set(job.stacked_on(_st55, _st55["jobs"]["H951"]["branch"])) == {"H954", "H955"},
+                  (_j55, _st55["jobs"].get("H955"), job.stacked_on(_st55, _st55["jobs"]["H951"]["branch"])))
+
+            # Move H951 ahead of H954 (diverged base) -> H956 must be refused/passed over!
+            with job.locked(job.state_path(_r596)) as _s:
+                _s["jobs"]["H955"].update(state="done", done=1470)
+            write(_wt51, "tools/a.py", "a = 20\n")
+            sh(_wt51, "git", "commit", "-qam", "H951 moved ahead")
+            _j56_div, _why56_div = job.takeable(_r596, job.read_state(job.state_path(_r596)), "gemini", *job.main_view(_r596), pace="one at a time")
+            check("H596: diverged base branch blocks stacking",
+                  _j56_div is None and any("H956:" in w and "moved ahead" in w for w in _why56_div),
+                  (_j56_div, _why56_div))
+
+            # Mark H951 returned (owned by codex so gemini doesn't resume it) while H954 is done (base=H951).
+            # H956 touches only tools/a2.py (doesn't directly overlap H951's tools/a.py), yet must still be blocked
+            # because H954's base H951 is returned!
+            with job.locked(job.state_path(_r596)) as _s:
+                _s["jobs"]["H951"].update(state="returned", agent="codex")
+            _j56_ret, _why56_ret = job.takeable(_r596, job.read_state(job.state_path(_r596)), "gemini", *job.main_view(_r596), pace="one at a time")
+            check("H596: done branch stacked on a returned base blocks transitive stacking",
+                  _j56_ret is None and any("H956:" in w and "stacked on H951 (returned)" in w for w in _why56_ret),
+                  (_j56_ret, _why56_ret))
+
+    # 6: Closure of never-claimed launch windows with dummy window IDs and fakes (no live Terminal).
+    _r596_win = repo()
+    try:
+        write(_r596_win, "BOARD.md", "Order: H961\nPace: one at a time\n")
+        write(_r596_win, "docs/handoff/H961-win.md",
+              "### H961 — Win\n\nAuthor: x | Date: 2026-12-15 | Status: open | For: small, gemini\n\nTouches: notes.md.\n")
+        sh(_r596_win, "git", "add", "-A"); sh(_r596_win, "git", "commit", "-qm", "win base")
+        _events596 = []
+        _closed596 = []
+        with job.locked(job.state_path(_r596_win)) as _s:
+            _s["launched"] = {"H961": {
+                "at": 1000, "agent": "gemini",
+                "window": {"id": 9101, "tty": "/dev/ttys9101", "pid": 99999991},
+                "pulse": {"fp": "0:01.00", "at": 1000},
+            }}
+        with patch.object(job, "quota_low", lambda *_: {}), \
+             patch.object(_launch, "window_tty", side_effect=lambda wid: None if wid in _closed596 else f"/dev/ttys{wid}"), \
+             patch.object(_launch, "tty_pids", return_value=[]), \
+             patch.object(job, "_pid_alive", return_value=False), \
+             patch.object(job.time, "sleep", lambda *_: None):
+            _act596, _, _, _ = job.hopper_step(
+                _r596_win, now=1000 + job.IDLE_LAUNCH,
+                launcher=lambda *a: (_events596.append(("launch", 9102)), (0, {"id": 9102, "tty": "/dev/ttys9102", "pid": 99999992}))[1],
+                window_closer=lambda wid: (_events596.append(("close", wid)), _closed596.append(wid), 0)[2],
+                idle_cpu_fn=lambda tty: "0:01.00",
+                out=lambda *_: None,
+            )
+        check("H596: idle relaunch closes never-claimed window 9101 before launching replacement 9102",
+              _act596 == "launched" and _events596 == [("close", 9101), ("launch", 9102)],
+              (_act596, _events596))
+
+        # Replacement window takes H961 as the same agent while old abandoned window 9101 is still queued -> 9101 still closes,
+        # whereas a true late take (H962 with no replacement window) is left open.
+        _closed596_b = []
+        with job.locked(job.state_path(_r596_win)) as _s:
+            _s["abandoned_windows"] = [
+                {"id": 9101, "tty": "/dev/ttys9101", "pid": 99999991, "job": "H961", "agent": "gemini"},
+                {"id": 9103, "tty": "/dev/ttys9103", "pid": 99999993, "job": "H962", "agent": "gemini"},
+            ]
+            _s["jobs"]["H961"] = {"state": "in progress", "agent": "gemini",
+                                  "windows": [{"id": 9102, "tty": "/dev/ttys9102", "pid": 99999992}]}
+            _s["jobs"]["H962"] = {"state": "in progress", "agent": "gemini", "windows": []}
+        job._close_merged_windows(
+            _r596_win, now=2000, out=lambda *_: None,
+            closer=lambda wid: _closed596_b.append(wid) or 0,
+            alive_fn=lambda p: False, tty_pids_fn=lambda t: [],
+            sleep=lambda *_: None,
+            window_tty_fn=lambda wid: None if wid in _closed596_b else f"/dev/ttys{wid}",
+        )
+        check("H596: abandoned window closes when a replacement window claimed the job, while a true late take stays open",
+              _closed596_b == [9101], _closed596_b)
+    finally:
+        shutil.rmtree(_r596_win, ignore_errors=True)
+finally:
+    shutil.rmtree(os.path.dirname(job.worktree_for(_r596, "H941")), ignore_errors=True)
+    shutil.rmtree(_wt596_other, ignore_errors=True)
+    shutil.rmtree(_r596, ignore_errors=True)
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
