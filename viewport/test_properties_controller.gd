@@ -16,8 +16,14 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+class _DummyClient extends RefCounted:
+	func send(_msg: Dictionary) -> void:
+		pass
+
+
 func _run() -> void:
 	var document := Document.new()
+	document.client = _DummyClient.new()
 	var selection := Selection.new()
 	var panel := PropertyPanel.new()
 	root.add_child(document)
@@ -52,6 +58,61 @@ func _run() -> void:
 			panel.data.get("branch_steps", []) == ["pp1"] and panel._branch_steps.get_child_count() == 1)
 		controller.on_reply(earlier.merged({"ok": false, "error": "Old inspection failed"}))
 		_check("a stale error leaves the current panel visible", not panel.status.visible and panel.piece_header.visible)
+
+	# H599: rectangular board shows read-only shape position, and loose drawing edits submit cleanly.
+	panel.visible = true
+	selection.set_selection(["b1"])
+	var rect_board_req: Dictionary = _sent.back()
+	controller.on_reply(rect_board_req.merged({"ok": true, "properties": {
+		"body": "b1",
+		"boards": {"b1": {"rectangular": true, "sizes": [100.0, 50.0, 20.0], "plane": "Sketch", "extrusion": "Pad",
+			"fitted": false, "linked_axis": -1, "result": ""}},
+		"objects": [{"name": "Board", "label": "Board", "type": "PartDesign::Body", "fields": []}],
+		"summary": {
+			"label": "Board 1",
+			"values": [{
+				"key": "shape", "title": "Rectangle", "main": true,
+				"fields": [
+					{"key": "shape.length", "label": "Length", "value": 100.0, "unit": "mm", "calculated": false, "source": "", "source_mm": [], "edit": {"object": "Sketch", "property": "Constraints.Length", "template": "{}", "expected": {"value": "100 mm", "expression": ""}}},
+					{"key": "shape.position.x", "label": "X", "value": 0.0, "unit": "mm", "calculated": true, "source": "Position on the board (local coordinates).", "source_mm": [], "edit": null},
+					{"key": "shape.position.y", "label": "Y", "value": 0.0, "unit": "mm", "calculated": true, "source": "Position on the board (local coordinates).", "source_mm": [], "edit": null},
+					{"key": "shape.position.z", "label": "Z", "value": 0.0, "unit": "mm", "calculated": true, "source": "Position on the board (local coordinates).", "source_mm": [], "edit": null},
+				],
+			}],
+		},
+	}}))
+	var pos_x: LineEdit = panel.values_box.find_child("value_shape_position_x", true, false).get_node("input")
+	var pos_len = panel.values_box.find_child("value_shape_length", true, false)
+	_check("rectangular board shows read-only shape position without duplicating main dimensions",
+		pos_x != null and not pos_x.editable and pos_x.get_node_or_null("dashed") != null and pos_len == null)
+
+	selection.set_selection(["loose_rect"])
+	var loose_req: Dictionary = _sent.back()
+	controller.on_reply(loose_req.merged({"ok": true, "properties": {
+		"body": "loose_rect", "boards": {}, "objects": [],
+		"summary": {
+			"label": "Rectangle 1", "context": "Rectangle",
+			"dimensions": [{"label": "Length", "value_mm": 60.0}, {"label": "Width", "value_mm": 40.0}],
+			"values": [{
+				"key": "shape", "title": "Rectangle", "main": true,
+				"fields": [
+					{"key": "shape.length", "label": "Length", "value": 60.0, "unit": "mm", "calculated": false, "source": "", "source_mm": [], "edit": {"object": "Rect", "property": "Length", "template": "{}", "expected": {"value": "60 mm", "expression": ""}}},
+					{"key": "shape.width", "label": "Width", "value": 40.0, "unit": "mm", "calculated": false, "source": "", "source_mm": [], "edit": {"object": "Rect", "property": "Width", "template": "{}", "expected": {"value": "40 mm", "expression": ""}}},
+				],
+			}],
+		},
+	}}))
+	var loose_len: LineEdit = panel.values_box.find_child("value_shape_length", true, false).get_node("input")
+	_check("loose rectangle displays editable length in values", loose_len != null and loose_len.editable)
+	panel.submit_value(panel.data.summary.values[0].fields[0], "90")
+	_check("submitting loose rectangle edit adds a property_edit op for that drawing",
+		not document.ops.is_empty() and document.ops.back().type == "property_edit"
+		and document.ops.back().body == "loose_rect" and document.ops.back().object == "Rect")
+	var ops_before_switch := document.ops.size()
+	selection.set_selection(["b1"])
+	panel.submit_value(panel.data.summary.values[0].fields[0], "120")
+	_check("switching selection invalidates stale loose edit until new reply arrives",
+		document.ops.size() == ops_before_switch)
 
 	print("PROPERTIES CONTROLLER TESTS: %d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed else 0)

@@ -296,6 +296,7 @@ func run() -> void:
 	await _mirrored_properties()
 	await _assembly_position_properties()
 	await _board_history()
+	await _h599_shape_and_loose_drawings()
 
 	# T62: Properties "Pick face…" can tie a board to a circular board's planar face and updates when target moves.
 	var cyl_scene := harness._plank(1, Vector3.ZERO, Vector3(40, 40, 20))
@@ -1404,3 +1405,75 @@ func _leave_applies() -> void:
 		m.undo()
 		await harness._wait_confirm()
 	else: harness._ok("leave: the board can be renamed here", false, panel.data.get("summary", {}).keys())
+
+
+func _h599_shape_and_loose_drawings() -> void:
+	"""H599: main shape local position stays read-only across board move/rotate; loose drawings edit, undo, redo and reopen."""
+	var scene := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 20))
+	scene.append({"id": "mv_b1", "type": "move", "targets": ["b1"], "vector": [75, 30, 10]})
+	scene.append({"id": "rot_b1", "type": "rotate", "targets": ["b1"], "centre": [75, 30, 10], "axis": [0, 0, 1], "angle": 35})
+	scene.append({"id": "loose_rect", "type": "rect", "plane": {"origin": [150, 0, 0], "normal": [0, 0, 1]}, "size": [60, 40]})
+	scene.append({"id": "loose_circle", "type": "circle", "plane": {"origin": [260, 0, 0], "normal": [0, 0, 1]}, "radius": 15.0})
+	await harness._fresh("h599_shape_and_loose", scene)
+	m.pres.profiles.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects())
+	var panel = m.properties_panel
+	panel.native_toggle.button_pressed = false
+	panel.show()
+
+	m.sel.set_selection([harness.id("b1")])
+	await harness._wait_properties()
+	var pos_x := _input_of(panel, "shape.position.x")
+	var pos_y := _input_of(panel, "shape.position.y")
+	var pos_z := _input_of(panel, "shape.position.z")
+	harness._ok("H599 moved/rotated board shows read-only local shape position",
+		pos_x != null and not pos_x.editable and pos_x.get_node_or_null("dashed") != null
+		and pos_x.text == panel._format_mm(0.0) and pos_y.text == panel._format_mm(0.0) and pos_z.text == panel._format_mm(0.0),
+		[pos_x.text if pos_x else "", pos_y.text if pos_y else "", pos_z.text if pos_z else ""])
+
+	m.sel.set_selection(["loose_rect"])
+	await harness._wait_properties()
+	var rect_len := _input_of(panel, "shape.length")
+	harness._ok("H599 loose rectangle shows editable length",
+		rect_len != null and rect_len.editable and rect_len.text == panel._format_mm(60.0),
+		rect_len.text if rect_len else "")
+	panel.submit_value(_value(panel, "shape/shape.length"), "90")
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("H599 editing loose rectangle updates its value",
+		_input_of(panel, "shape.length") != null and _input_of(panel, "shape.length").text == panel._format_mm(90.0),
+		_input_of(panel, "shape.length").text if _input_of(panel, "shape.length") else "")
+
+	m.undo()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("H599 undo restores loose rectangle length",
+		_input_of(panel, "shape.length") != null and _input_of(panel, "shape.length").text == panel._format_mm(60.0))
+
+	m.redo()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("H599 redo reapplies loose rectangle length",
+		_input_of(panel, "shape.length") != null and _input_of(panel, "shape.length").text == panel._format_mm(90.0))
+
+	m.sel.set_selection(["loose_circle"])
+	await harness._wait_properties()
+	var circle_r := _input_of(panel, "shape.radius")
+	harness._ok("H599 loose circle shows editable radius",
+		circle_r != null and circle_r.editable and circle_r.text == panel._format_mm(15.0))
+	panel.submit_value(_value(panel, "shape/shape.radius"), "25")
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("H599 editing loose circle updates its radius",
+		_input_of(panel, "shape.radius") != null and _input_of(panel, "shape.radius").text == panel._format_mm(25.0))
+
+	m.files.switch_model(m.doc.model_path)
+	await harness._wait_confirm()
+	m.sel.set_selection(["loose_rect"])
+	await harness._wait_properties()
+	harness._ok("H599 loose rectangle edit survives reopen",
+		_input_of(panel, "shape.length") != null and _input_of(panel, "shape.length").text == panel._format_mm(90.0))
+	m.sel.set_selection(["loose_circle"])
+	await harness._wait_properties()
+	harness._ok("H599 loose circle edit survives reopen",
+		_input_of(panel, "shape.radius") != null and _input_of(panel, "shape.radius").text == panel._format_mm(25.0))
+	panel.hide()
