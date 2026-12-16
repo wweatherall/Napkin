@@ -92,7 +92,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H569 | medium · 1 | Queued | Redesign Model history panel layout (ask William for sketch first) | [H569](docs/handoff/H569-model-history-look.md) |  |
-| H586 | medium, Gemini · 2 | **Ready** | Give Astra a personal integrator space (T373) | [H586](docs/handoff/H586-astra-integrator.md) |  |
 
 <!-- end of job table -->
 

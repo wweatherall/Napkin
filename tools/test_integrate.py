@@ -2494,5 +2494,96 @@ shutil.rmtree(_r575, ignore_errors=True)
 
 check("an Origin line with its cause after the dash still parses (H573)",
       integrate.parse_origin("H394 — added there with strips only. Cause: coder.") == {"job": "H394", "cause": "coder"})
+
+# H586: hopper launch passes NAPKIN_SPACE for intended model before lock transfer; startup uses lock/env/--space
+import launch as _launch586
+import startup as _startup586
+
+check("H586: launch.space_of resolves integrator models via family mapping and leaves worker spaces alone",
+      _launch586.space_of("integrator", "gpt-6.3-astra") == "astra-integrator"
+      and _launch586.space_of("integrator", "opus") == "opus-integrator"
+      and _launch586.space_of("integrator", "gemini-4-hydrogen-medium") == "gemini-hydrogen-integrator"
+      and _launch586.space_of("claude", "sonnet") == "sonnet-coder"
+      and _launch586.space_of("codex", "gpt-6.2-sol") == "codex-coder")
+
+_tmp586 = tempfile.mkdtemp(prefix="launch-h586-")
+_fake_root586 = os.path.join(_tmp586, "08_Code_Bases", "Napkin")
+os.makedirs(_fake_root586, exist_ok=True)
+_seen_sub586 = []
+_seen_dry586 = []
+def _fake_run586(cmd, cwd=None, capture_output=False, text=False, env=None, **_kw):
+    _seen_sub586.append((cmd, env))
+    class _R:
+        returncode = 0
+        stdout = "BRIEF\n"
+        stderr = ""
+    return _R()
+
+with patch.object(_launch586, "main_root", return_value=_fake_root586), \
+     patch.object(_launch586.subprocess, "run", side_effect=_fake_run586):
+    _rc586, _ = _launch586.launch_agent("integrator", model="gpt-6.3-astra", name="int-astra-1",
+                                        dry_run=True, out=_seen_dry586.append)
+check("H586: launch_agent('integrator') passes NAPKIN_SPACE=astra-integrator to --no-lock subprocess and session",
+      _rc586 == 0
+      and _seen_sub586
+      and "--no-lock" in _seen_sub586[0][0]
+      and (_seen_sub586[0][1] or {}).get("NAPKIN_SPACE") == "astra-integrator"
+      and any("NAPKIN_SPACE=astra-integrator" in line for line in _seen_dry586),
+      (_seen_sub586, _seen_dry586))
+shutil.rmtree(_tmp586, ignore_errors=True)
+
+# Startup brief integration test: Astra lock skips Claude 5h annotation; NAPKIN_SPACE overrides before lock transfer
+_org586 = tempfile.mkdtemp(prefix="startup-h586-")
+os.makedirs(os.path.join(_org586, "04_Personal_Space", "astra-integrator"), exist_ok=True)
+os.makedirs(os.path.join(_org586, "04_Personal_Space", "opus-integrator"), exist_ok=True)
+open(os.path.join(_org586, "04_Personal_Space", "astra-integrator", "Log.md"), "w", encoding="utf-8").write(
+    "# Log\n\n2026-12-15 19:00 astra entry\n"
+)
+open(os.path.join(_org586, "04_Personal_Space", "opus-integrator", "Log.md"), "w", encoding="utf-8").write(
+    "# Log\n\n2026-12-15 18:00 opus entry\n"
+)
+_repo586 = os.path.join(_org586, "08_Code_Bases", "Napkin")
+os.makedirs(os.path.join(_repo586, "docs", "handoff"), exist_ok=True)
+os.makedirs(os.path.join(_repo586, "03_Past_Decisions"), exist_ok=True)
+subprocess.run(["git", "init", "-q", "-b", "main"], cwd=_repo586, check=True)
+subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=_repo586, check=True)
+subprocess.run(["git", "config", "user.name", "Test"], cwd=_repo586, check=True)
+open(os.path.join(_repo586, "BOARD.md"), "w", encoding="utf-8").write("# Board\n")
+open(os.path.join(_repo586, "docs", "follow-ups.md"), "w", encoding="utf-8").write("# Follow-ups\n")
+open(os.path.join(_repo586, "03_Past_Decisions", "decision-log.md"), "w", encoding="utf-8").write("# Log\n")
+subprocess.run(["git", "add", "."], cwd=_repo586, check=True)
+subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=_repo586, check=True)
+integrator.write(integrator.lock_path(_repo586),
+                 {"holder": "cedar", "holder_agent": "codex", "model": "gpt-6.3-astra",
+                  "since": "2026-12-15 19:00", "seen": "2026-12-15 19:00:00"})
+
+def _run_startup586(args, extra_env=None):
+    env = {k: v for k, v in os.environ.items() if k != "NAPKIN_SPACE"}
+    if extra_env:
+        env.update(extra_env)
+    return subprocess.run([sys.executable, _startup586.__file__, *args],
+                          cwd=_repo586, capture_output=True, text=True, env=env)
+
+_s_astra = _run_startup586(["--role", "integrator"])
+_s_explicit = _run_startup586(["--role", "integrator", "--space", "opus-integrator"])
+integrator.write(integrator.lock_path(_repo586),
+                 {"holder": "maple", "holder_agent": "claude", "model": "claude-opus-5-5",
+                  "since": "2026-12-15 18:00", "seen": "2026-12-15 18:00:00"})
+_s_env = _run_startup586(["--role", "integrator"], extra_env={"NAPKIN_SPACE": "astra-integrator"})
+
+check("H586: startup --role integrator reads Astra lock without Claude usage tag, keeps --space, and honors NAPKIN_SPACE",
+      _s_astra.returncode == 0
+      and "Log (astra-integrator" in _s_astra.stdout
+      and "astra entry" in _s_astra.stdout
+      and "[claude 5h" not in _s_astra.stdout
+      and _s_explicit.returncode == 0
+      and "Log (opus-integrator" in _s_explicit.stdout
+      and "opus entry" in _s_explicit.stdout
+      and _s_env.returncode == 0
+      and "Log (astra-integrator" in _s_env.stdout
+      and "astra entry" in _s_env.stdout,
+      (_s_astra.stdout, _s_explicit.stdout, _s_env.stdout))
+shutil.rmtree(_org586, ignore_errors=True)
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

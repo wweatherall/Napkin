@@ -57,14 +57,14 @@ def note(path, text, limit=20, out=print):
 
 
 def log_note(text, root=None, out=print):
-    """A note goes to the integrator's Log in its personal space (T134), found from the checkout at `root` (a test
-    repo has none); without one, to the old journal file in that checkout's .git."""
+    """A note goes to the integrator's Log in its personal space (T134, T373), found from the checkout at `root`
+    (a test repo has none); without one, to the old journal file in that checkout's .git."""
     try:
         import personal_space
-        import startup
         main = personal_space.main_root(root or os.getcwd())
-        if personal_space.path_of(startup.INTEGRATOR_SPACE, "log", main) is not None:
-            return personal_space.add(startup.INTEGRATOR_SPACE, "log", text, root=main, out=out)
+        space = personal_space.integrator_space(main)
+        if personal_space.path_of(space, "log", main) is not None:
+            return personal_space.add(space, "log", text, root=main, out=out)
     except ImportError:
         pass
     return note(journal_path(root), text, out=out)
