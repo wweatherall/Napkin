@@ -1436,3 +1436,7 @@
 ### 2026-12-15 19:34 — H589 (gemini, 8e57f394-bd56-4cfa-9501-d0c2aed69401, first submit)
 - **How was working on this job in our code base?** Brief was clear and well-scoped; reading path pointed straight to lock_path, _lock_update, and startup.collect_live_jobs.
 - **Any improvements you can think of?** None — keeping handover_lines and the explicit handover note in tools/integrator.py separate from personal Logs and the lock worked cleanly.
+
+### 2026-12-16 00:51 — H596 (gemini, e8568e29-0dae-4ad5-a18d-55fd1f33b5a9, first submit)
+- **How was working on this job in our code base?** Smooth, well-scoped investigation: the reading path pointed straight at every subtle gap (return_job clearing questions before notes, multi-branch stacking picking one done branch, cross-agent session env suffixing, and abandoned launch windows skipped after same-agent replacement takes), and disposable repos + fakes made verifying all six areas fast and completely isolated.
+- **Any improvements you can think of?** Note in tools/job.py's locked() docstring that returning early inside the context manager still writes back the queue file, so refusal checks that must avoid touching the queue file belong before entering locked().
