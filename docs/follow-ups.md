@@ -56,3 +56,4 @@ doing the work. `python3 tools/startup.py` lists the open ones.
 - H594 (2026-12-16): None required. ^H594-f3a93815b9
 - H595 (2026-12-16): Compare worker/test_native.py:51–373,433–649 with worker/scenario/99_fit_native.py:39–570 (87 of 92 checks, 84 of 89 distinct labels overlap). Preserve the five standalone camera checks and helper at worker/test_native.py:374–431. ^H595-e4e377114f
 - H595 (2026-12-16): Compare worker/test_combos.py:43–168 with worker/scenario/99_edit_composite.py:79–119,593–835 (all 61 checks, 59 distinct labels overlap). Verify persistence, interleaving and both rejection paths before retiring the standalone runner. ^H595-9be86e27ed
+- H598 (2026-12-16): For cross-project reporting, use explicit --repo. Automatic selection from another checkout and exact token attribution remain outside Napkin. Review in comitatus if needed. ^H598-cc4cb0b4f6

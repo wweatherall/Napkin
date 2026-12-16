@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H598 | large (bug route) · 3 | **Done**: for review (codex) | Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279) | [H598](docs/handoff/H598-workflow-audit.md) |  |
 | H599 | large, Gemini · 3 | **Done**: for review (gemini) | Show shape position and loose drawing values in Properties (T281) | [H599](docs/handoff/H599-shape-properties.md) |  |
 | H600 | large, Gemini · 4 | Paired job in progress | Keep a pull linked to the target face through later edits (T334) | [H600](docs/handoff/H600-linked-pull.md) |  |
 | H601 | large (bug route), Gemini · 4 | Paired job in progress | Drill screws along the local normal of a curved face (T336) | [H601](docs/handoff/H601-curved-screws.md) |  |
@@ -103,7 +102,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H608 | small · 3 | **Done**: for review (gemini) | Remove tool-to-tool imports and share array count parsing (T381) | [H608](docs/handoff/H608-shared-array-count.md) |  |
 | H609 | small · 1 | **Done**: for review (gemini) | Share the radius gesture between Circle and Polygon (T382) | [H609](docs/handoff/H609-shared-radius.md) |  |
 | H610 | large · 4 | Queued | Submit tool operations without manual sync calls (T383) | [H610](docs/handoff/H610-tool-submission.md) | H607, H608, H609, H605, H601 |
-| H611 | large · 2 | Queued | Separate FreeCAD request scheduling from document state (T384) | [H611](docs/handoff/H611-sync-boundary.md) | H610, H598 |
+| H611 | large · 2 | Queued | Separate FreeCAD request scheduling from document state (T384) | [H611](docs/handoff/H611-sync-boundary.md) | H610 |
 | H613 | large (bug route) · 1 | **Ready** | Route Hopper wake-ups to the actual integrator and detect missed delivery (T385) | [H613](docs/handoff/H613-integrator-wake.md) |  |
 
 <!-- end of job table -->

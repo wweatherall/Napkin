@@ -168,7 +168,6 @@ func _read_args(args: PackedStringArray) -> int:
 			suite = a.trim_prefix("--").trim_suffix("test")
 			test_mode = true
 			fx_test = true
-			if suite == "lifecycle": worker.lifecycle_test = true
 	return port
 
 
@@ -686,7 +685,6 @@ func _bind_worker_replies() -> void:
 		"length": measure.on_length,
 		"set_units": measure.on_set_units_reply,
 		"sync": doc.on_sync_reply,
-		"replay": doc.on_sync_reply,
 		"saved": doc.on_saved,
 		"save_failed": doc.on_save_failed,
 		"save_check": doc.on_save_check,
