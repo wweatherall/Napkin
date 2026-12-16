@@ -365,7 +365,9 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T268 | Keep the reading cost data current: tests/reading_cost.json was last refreshed 2026-11-... | Done |
 | T269 | Picking: Godot's ray against a board's trimesh collider can return the bottom face thro... | Done |
 | T270 | Old-file updater safety: update_old_files.py DEFAULT_PATHS includes William's 04_Napkin... | Done |
+| T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Done |
 | T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | Done |
+| T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Done |
 | T275 | Geometry checks on sloped and oblique faces: check Circle's radius on a sloped face; a ... | Done |
 | T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | Done |
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
