@@ -188,8 +188,10 @@ def _fc_call(req):
         line = _fc_proc.stdout.readline()
         if not line:
             raise RuntimeError("freecad helper exited unexpectedly")
-        if line.startswith("HELPER_RESP:"):
-            return json.loads(line[len("HELPER_RESP:"):])
+        # FreeCAD can leave progress text on the same line as the helper's reply.
+        _, marker, reply = line.partition("HELPER_RESP:")
+        if marker:
+            return json.loads(reply)
 
 
 def freecad_save(model, add=12, label=None, **meta):
@@ -936,6 +938,14 @@ try:
     shutil.copy2(m_cr, rev1_cr)
     previous_boards = sync(w, m_cr, board_ops(300) + second(200))["result"]["boards"]
     w.ask({"cmd": "flush", "model": m_cr}, "flush")
+    # H594: the model still has rev 1's features and NapkinRev, but its embedded
+    # NapkinJournal holds rev 2. A restarted worker has no separate history of rev 1.
+    ahead = fresh_model("journal_ahead")
+    shutil.copy2(rev1_cr, ahead)
+    newer = journal(m_cr)
+    assert journal(ahead)["rev"] == 1 and newer["rev"] == 2
+    freecad_save(ahead, NapkinJournal=json.dumps(newer))
+    ahead_sha = sha(ahead)
     freecad_save(rev1_cr)
     os.replace(rev1_cr, m_cr)
     wait_outside(w, m_cr)
@@ -981,6 +991,26 @@ try:
           and r_cr["undo_floor"] == 2 and r_cr["dropped"] == []
           and r_cr["rev"] == 1 and r_cr["changed"] == ["b1"] and r_cr["removed"] == ["b2"]
           and thickness(out_cr, "b1") == 30.0 and thickness(out_cr, "b2") is None, r_cr)
+    w = cycle_win(w, worker.port)
+
+    out_ahead = ahead + "-out"
+    request = {"cmd": "reload", "model": ahead, "outdir": out_ahead}
+    refused = w.ask(dict(request, branch=True), "reload")
+    check("journal ahead of the file: a restarted worker refuses to branch and leaves the source intact",
+          refused and not refused["ok"] and "restarted" in refused["error"] and sha(ahead) == ahead_sha, refused)
+    recovered = w.ask(request, "reload")
+    # No matching revision to replay. Keep FreeCAD's solid, and offer all successful ops as dropped.
+    check("journal ahead of the file: reload keeps the newer revision and drops its ops without replay",
+          recovered and recovered["ok"] and recovered["rev"] == newer["rev"]
+          and recovered["ops"] == [] and recovered["undo_floor"] == 0 and recovered["dropped"] == newer["ops"]
+          and thickness(out_ahead, "b1") == 30.0 and thickness(out_ahead, "b2") is None
+          and sha(ahead) == ahead_sha, recovered)
+    w.ask({"cmd": "set_units", "model": ahead, "units": "mm:1"}, "set_units")
+    w.ask({"cmd": "flush", "model": ahead}, "flush")
+    saved = journal(ahead)
+    check("journal ahead of the file: the next save records each dropped op once against the file revision",
+          saved["rev"] == newer["rev"] + 1 and saved["ops"] == []
+          and [(d["op"], d["after_rev"]) for d in saved["dropped"]] == [(op, 1) for op in newer["ops"]], saved)
     w = cycle_win(w, worker.port)
 
     out_cold = m_cold + "-out"

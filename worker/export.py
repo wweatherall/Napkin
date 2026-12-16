@@ -12,6 +12,7 @@ import math
 import os
 import re
 import struct
+import weakref
 import materials as wood
 from board_kinds import BoardRef, is_board, is_outside_feature, is_row_host, row_answers
 from common import HERE, V, is_line
@@ -235,12 +236,19 @@ def shape_key(obj):
     return BoardRef(None, obj).shape_key()
 
 
+def export_key(model, signature):
+    """A recycled handle in a new Model must go through the B-Rep fingerprint check.
+    Session replaces Model on every document swap, including rebuild and staged reload. A weak
+    reference distinguishes even concurrent models without keeping a closed document alive."""
+    return weakref.ref(model), signature
+
+
 _ENTRY_CACHE = {}
 
 
 def mesh_of(bid, obj, model):
     """Tessellate a board only when its world shape changed since the last export."""
-    sig = shape_key(obj)
+    sig = export_key(model, shape_key(obj))
     hit = _MESH_CACHE.get(bid)
     if hit and hit[0] == sig:
         return hit[1]
@@ -268,7 +276,7 @@ def mesh_of(bid, obj, model):
 
 
 # ---------- per-board mesh files for the viewport (T3) ----------
-_MESH_FILES = {}    # (outdir, board id) -> (shape_key, the shape it was read from, the file's name, brep fingerprint)
+_MESH_FILES = {}    # (outdir, board id) -> (export_key, the shape it was read from, the file's name, brep fingerprint)
 
 
 def _pv3(points):
@@ -337,7 +345,7 @@ def ghost_mesh_file(bid, obj, model, outdir):
             _remove(folder, old[1])
         return ""
     last = later[-1]
-    sig = (last.Shape.hashCode(), str(ref.definition_frame()[1].steps))
+    sig = export_key(model, (last.Shape.hashCode(), str(ref.definition_frame()[1].steps)))
     if old and old[0] == sig and os.path.exists(os.path.join(folder, old[1])):
         return old[1]
     name = _write_mesh(folder, f"{bid}-ghost", _mesh_bytes(to_world(model, obj, last.Shape), corners=False))
@@ -352,11 +360,11 @@ def board_mesh_file(bid, obj, model, outdir, *, ws=None, fp=None):
     faces), then FreeCAD's own edges and corners for snapping.
 
     Named from its contents (H266), so a board keeps its name across a reopen or a rebuild and the viewport keeps it
-    on screen. `shape_key` is the fast path within one document; across a reopen/reload/rebuild, `shape_fingerprint`
+    on screen. `export_key` is the fast path within one document; across a reopen/reload/rebuild, `shape_fingerprint`
     recognises unchanged geometry without re-tessellating (H351). The shape is kept with the key so a freed handle
     can't come back as another shape's."""
     from plane_fit import _held_shape
-    sig = shape_key(obj)
+    sig = export_key(model, shape_key(obj))
     folder = os.path.join(outdir, "meshes")
     old = _MESH_FILES.get((outdir, bid))
     if old and old[0] == sig and os.path.exists(os.path.join(folder, old[2])):

@@ -41,6 +41,7 @@ from export import (
     drawing_content,
     refresh_plan_sources,
     restore_drawings,
+    export_key,
     shape_fingerprint,
     shape_key,
     write_glb,
@@ -632,6 +633,7 @@ class Session:
         self.doc.Label = self._doc_label()
         self.doc.UndoMode = 1
         self.model = Model(self.doc)
+        self.frame_cache = {}
         self.glb_dirty = True
 
     def _load_file(self, path=None):
@@ -964,6 +966,7 @@ class Session:
         try:
             staged = copy(self)
             staged.doc, staged.model = doc, model
+            staged.frame_cache = {}
             doc.FileName = self.path
             doc.Label = os.path.splitext(os.path.basename(self.path))[0]
             staged.glb_dirty = True
@@ -1321,7 +1324,7 @@ class Session:
             # The entry's key: its world shape and placement (shape_key), paint, component name, and what the grain
             # reads besides those (m.grain_key: the SSGrain a Turn Grain sets, through mirrors). grain_world itself
             # (a tip bound box per board, 15 ms on 200 boards) runs only on a miss (H464, H262 section 5).
-            key = (shape_key(obj), material_of(m, obj), component_of(m, obj), m.grain_key(obj))
+            key = (export_key(m, shape_key(obj)), material_of(m, obj), component_of(m, obj), m.grain_key(obj))
             hit = _ENTRY_CACHE.get(bid)
             ws = fp = None
             if not hit or hit[0] != key:
