@@ -48006,6 +48006,100 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 2
+    },
+    {
+      "job": "H586",
+      "merge_date": "2026-12-15",
+      "merge_commit": "e9701958d99fdccd7edb22b1160491c94826d10c",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T373.md": 4,
+        "BOARD.md": 1,
+        "docs/dependency-map.md": 8,
+        "docs/handoff-archive.md": 37,
+        "docs/handoff/H586-astra-integrator.md": 24,
+        "docs/worker-feedback.md": 4,
+        "tools/integrator.py": 10,
+        "tools/launch.py": 11,
+        "tools/personal_space.py": 47,
+        "tools/startup.py": 20,
+        "tools/test_integrate.py": 91,
+        "tools/test_integrator.py": 62
+      },
+      "changed_file_count": 13,
+      "lines_changed": 321,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "7cb5c8af-b5ea-4006-8099-6438ba556e84",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797383642.641262,
+          "ended": 1797384048.289215
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/proposals/T373-astra-integrator.md",
+        "tools/comitatus_commit.py",
+        "tools/integrator.py",
+        "tools/job.py",
+        "tools/launch.py",
+        "tools/personal_space.py",
+        "tools/startup.py",
+        "tools/test_integrate.py",
+        "tools/test_integrator.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 6,
+          "unique": 1405,
+          "repeated": 12
+        },
+        "tests": {
+          "files": 2,
+          "unique": 206,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 14,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 147,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 1156691,
+      "tokens_total": 2825810,
+      "tokens_by_kind": {
+        "fresh_input": 138074,
+        "cache_write": 0,
+        "cache_read": 2659646,
+        "output": 28090
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 17,
+        "search": 8,
+        "edit": 9,
+        "other": 21
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
