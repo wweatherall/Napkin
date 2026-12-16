@@ -314,6 +314,73 @@ try:
           and sorted(os.listdir(blocked_dest)) == ["drawing_chain_cutlist.csv", "drawing_chain_drawing.pdf"],
           (r_blocked.returncode, r_blocked.stderr[-300:], sorted(os.listdir(blocked_dest))))
 
+    # Double failure (PDF replace fails AND CSV rollback also raises OSError): keep the backup and report its path.
+    double_dest = os.path.join(tmp, "double_fail_dest")
+    os.makedirs(double_dest, exist_ok=True)
+    double_pdf = os.path.join(double_dest, "drawing_chain_drawing.pdf")
+    double_csv = os.path.join(double_dest, "drawing_chain_cutlist.csv")
+    with open(double_pdf, "wb") as f:
+        f.write(saved_pdf_bytes)
+    with open(double_csv, "wb") as f:
+        f.write(saved_csv_bytes)
+    double_fail_runner = (
+        "import os, runpy, sys\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "target_pdf, target_csv = sys.argv[2], sys.argv[3]\n"
+        "real_replace = os.replace\n"
+        "def faulty_replace(src, dst):\n"
+        "    if os.path.abspath(dst) == os.path.abspath(target_pdf):\n"
+        "        raise OSError('injected PDF replace failure')\n"
+        "    if '.drawing-bak-' in os.path.basename(src) and os.path.abspath(dst) == os.path.abspath(target_csv):\n"
+        "        raise OSError('injected CSV rollback failure')\n"
+        "    return real_replace(src, dst)\n"
+        "os.replace = faulty_replace\n"
+        "sys.argv = sys.argv[4:]\n"
+        "runpy.run_path(sys.argv[0], run_name='__main__')\n"
+    )
+    r_double = run_with_timeout([PYTHON, "-c", double_fail_runner, HERE, double_pdf, double_csv,
+                                 os.path.join(HERE, "drawing.py"), out, model, double_dest],
+                                capture_output=True, text=True, timeout=60)
+    marker = "original cutlist backup preserved at "
+    backup_path = ""
+    if marker in r_double.stderr:
+        backup_path = r_double.stderr.split(marker, 1)[1].splitlines()[0].strip()
+    double_entries = sorted(os.listdir(double_dest))
+    check("File > Drawing: rollback OSError preserves original CSV backup and reports its path",
+          r_double.returncode != 0
+          and "injected PDF replace failure" in r_double.stderr
+          and "injected CSV rollback failure" in r_double.stderr
+          and bool(backup_path) and os.path.isfile(backup_path)
+          and open(backup_path, "rb").read() == saved_csv_bytes
+          and open(double_pdf, "rb").read() == saved_pdf_bytes
+          and not any(n.startswith((".drawing-pdf-", ".drawing-csv-")) for n in double_entries),
+          (r_double.returncode, r_double.stderr[-400:], backup_path, double_entries))
+
+    # Scratch move failure happens before touching DESTDIR so destination exports are never replaced on reported failure.
+    scratch_fail_runner = (
+        "import os, runpy, sys\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "target_scratch = sys.argv[2]\n"
+        "real_replace = os.replace\n"
+        "def faulty_replace(src, dst):\n"
+        "    if os.path.abspath(dst) == os.path.abspath(target_scratch):\n"
+        "        raise OSError('injected scratch move failure')\n"
+        "    return real_replace(src, dst)\n"
+        "os.replace = faulty_replace\n"
+        "sys.argv = sys.argv[3:]\n"
+        "runpy.run_path(sys.argv[0], run_name='__main__')\n"
+    )
+    r_scratch = run_with_timeout([PYTHON, "-c", scratch_fail_runner, HERE, pdf,
+                                  os.path.join(HERE, "drawing.py"), out, model, dest],
+                                 capture_output=True, text=True, timeout=60)
+    check("File > Drawing: scratch move failure fails before touching DESTDIR and preserves DESTDIR bytes",
+          r_scratch.returncode != 0 and "injected scratch move failure" in r_scratch.stderr
+          and not any(os.path.exists(p) for p in (svg_file, cut, pdf, png))
+          and open(dest_pdf, "rb").read() == saved_pdf_bytes
+          and open(dest_csv, "rb").read() == saved_csv_bytes
+          and sorted(os.listdir(dest)) == ["drawing_chain_cutlist.csv", "drawing_chain_drawing.pdf"],
+          (r_scratch.returncode, r_scratch.stderr[-300:], sorted(os.listdir(dest))))
+
     # Fresh replacement on success after preserved failures: valid export replaces saved sentinel bytes cleanly.
     r_fresh = run_with_timeout([PYTHON, os.path.join(HERE, "drawing.py"), out, model, dest],
                                capture_output=True, text=True, timeout=60)

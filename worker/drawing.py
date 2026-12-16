@@ -100,7 +100,7 @@ def publish_to_dest(stage_pdf, stage_csv, dest, dest_pdf, dest_csv):
         replaced_csv = True
         os.replace(tmp_pdf, dest_pdf)
         tmp_pdf = None
-    except Exception:
+    except Exception as exc:
         if replaced_csv:
             try:
                 if backup_csv and os.path.exists(backup_csv):
@@ -108,8 +108,15 @@ def publish_to_dest(stage_pdf, stage_csv, dest, dest_pdf, dest_csv):
                     backup_csv = None
                 elif os.path.exists(dest_csv):
                     os.remove(dest_csv)
-            except OSError:
-                pass
+            except OSError as rb_exc:
+                if backup_csv and os.path.exists(backup_csv):
+                    kept_backup = backup_csv
+                    backup_csv = None
+                    raise RuntimeError(
+                        f"{exc}; rollback of {dest_csv} also failed ({rb_exc}); "
+                        f"original cutlist backup preserved at {kept_backup}"
+                    ) from exc
+                raise RuntimeError(f"{exc}; rollback of {dest_csv} also failed ({rb_exc})") from exc
         raise
     finally:
         clear_stale(tmp_pdf, tmp_csv, backup_csv)
@@ -457,31 +464,29 @@ with tempfile.TemporaryDirectory(prefix=".drawing-stage-", dir=out) as stage_dir
         if made and not (valid_pdf_file(stage_pdf) and valid_png_file(stage_png)
                          and valid_cutlist_file(stage_csv) and os.path.getsize(stage_svg) > 0):
             raise RuntimeError("renderer did not produce complete valid PDF and PNG outputs")
+        os.replace(stage_svg, svg_path)
+        os.replace(stage_csv, cutlist_path)
+        if made:
+            os.replace(stage_pdf, pdf_path)
+            os.replace(stage_png, png_path)
     except Exception as exc:
         clear_stale(svg_path, cutlist_path, pdf_path, png_path)
         sys.exit(f"drawing render failed: {exc}")
 
-    if not made:
-        os.replace(stage_svg, svg_path)
-        os.replace(stage_csv, cutlist_path)
-        if has_dest:
-            # Preserve existing user exports in DESTDIR, but fail so callers (e.g. main.gd) cannot
-            # treat a pre-existing destination PDF as a newly exported drawing.
-            sys.exit("drawing render failed: no PDF renderer installed (neither CairoSVG nor Qt); "
-                     "wrote drawing.svg and cutlist.csv in scratch outdir and left destination unchanged")
-        print("DRAWING: wrote drawing.svg and cutlist.csv (no PDF: neither CairoSVG nor Qt is installed for this python)")
+if not made:
+    if has_dest:
+        # Preserve existing user exports in DESTDIR, but fail so callers (e.g. main.gd) cannot
+        # treat a pre-existing destination PDF as a newly exported drawing.
+        sys.exit("drawing render failed: no PDF renderer installed (neither CairoSVG nor Qt); "
+                 "wrote drawing.svg and cutlist.csv in scratch outdir and left destination unchanged")
+    print("DRAWING: wrote drawing.svg and cutlist.csv (no PDF: neither CairoSVG nor Qt is installed for this python)")
+else:
+    if has_dest:
+        try:
+            publish_to_dest(pdf_path, cutlist_path, dest, dest_pdf, dest_csv)
+        except Exception as exc:
+            clear_stale(svg_path, cutlist_path, pdf_path, png_path)
+            sys.exit(f"drawing export failed: {exc}")
+        print(f"DRAWING: wrote {dest_pdf} and {dest_csv}")
     else:
-        if has_dest:
-            try:
-                publish_to_dest(stage_pdf, stage_csv, dest, dest_pdf, dest_csv)
-            except Exception as exc:
-                clear_stale(svg_path, cutlist_path, pdf_path, png_path)
-                sys.exit(f"drawing export failed: {exc}")
-        os.replace(stage_svg, svg_path)
-        os.replace(stage_csv, cutlist_path)
-        os.replace(stage_pdf, pdf_path)
-        os.replace(stage_png, png_path)
-        if has_dest:
-            print(f"DRAWING: wrote {dest_pdf} and {dest_csv}")
-        else:
-            print("DRAWING: wrote drawing.pdf, drawing.png, drawing.svg and cutlist.csv")
+        print("DRAWING: wrote drawing.pdf, drawing.png, drawing.svg and cutlist.csv")
