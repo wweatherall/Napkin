@@ -12,6 +12,7 @@ Reading path: viewport/tools/push_tool.gd _push_drag and _snap_to_face_behind, v
 Touches: viewport/tools/push_tool.gd, viewport/board_view.gd, viewport/presenter.gd, viewport/tool_context.gd, viewport/tests/quick/push.gd
 
 Request:
+- Put temporary fading and restoration behind the existing view capability. Push/Pull supplies the gesture geometry and exclusions and keeps its own snap policy. The implementation must work without importing Push/Pull or inspecting its private state. Reuse existing visibility helpers. Show how a second tool could call it without wiring up another consumer now. Report production line changes separately from tests and remove duplication wherever possible.
 - During active Push/Pull only, partially fade intervening objects that obscure plausible targets along the working direction. Leave enough outline/context to understand the assembly. Keep unrelated objects, working geometry and target legible. Update as pointer, view or direction changes. Make the revealed target selectable and clearly show the winning snap before commit. Preserve ordinary visible snaps, numeric distances and H600 link semantics.
 - Use temporary display state. Restore exact prior appearance on loss of occlusion, completion, cancellation, tool switch and model changes. Respect hidden objects and existing transparency. No extra model operations or undo steps.
 
