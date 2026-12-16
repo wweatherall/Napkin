@@ -92,6 +92,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H569 | medium · 1 | Queued | Redesign Model history panel layout | [H569](docs/handoff/H569-model-history-look.md) |  |
+| H590 | large, Gemini · 4 | **Ready** | Keep Napkin’s safely after losing the original worker (T271) | [H590](docs/handoff/H590-keep-after-crash.md) |  |
 
 <!-- end of job table -->
 
