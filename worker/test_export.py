@@ -66,6 +66,76 @@ def digest(path):
     return hashlib.md5(open(path, "rb").read()).hexdigest() if os.path.exists(path) else None
 
 
+def cache_lifetimes():
+    """A reused shape key must not turn the previous document's b1 into this one's."""
+    import shutil
+    from unittest.mock import patch
+    import weakref
+    import export
+    import session
+    from board_kinds import BoardRef
+
+    out = os.path.join(tmp, "cache-out")
+    path = os.path.join(tmp, "cache.FCStd")
+    plain = board_ops(300)
+    top = {"body": "b1", "normal": [0, 0, 1], "point": [150, 50, 18]}
+    cut = plain + [
+        {"id": "r2", "type": "rect", "plane": {"on": top}, "size": [40, 40]},
+        {"id": "cut1", "type": "push_pull", "target": {"rect": "r2"}, "distance": -6},
+    ]
+
+    def snapshot(s):
+        board, = s.export(out)[0]
+        glb = export.mesh_of("b1", s.model.body("b1"), s.model)
+        return board, Path(out, "meshes", board["mesh"]).read_bytes(), glb
+
+    def verify(s, width, pocket=False):
+        warm = snapshot(s)
+        # Force a cold comparison on the same native solid, including the viewport and GLB meshes.
+        for cache in (export._ENTRY_CACHE, export._MESH_CACHE, export._MESH_FILES, s.frame_cache):
+            cache.clear()
+        cold = snapshot(s)
+        board = cold[0]
+        assert board["world_bbox"] == [0, 0, 0, width, 100, 18]
+        assert board["volume_mm3"] == width * 100 * 18 - (40 * 40 * 6 if pocket else 0)
+        assert [c["op"] for c in board["cuts"]] == (["cut1"] if pocket else [])
+        assert warm == cold, (warm[0], board, warm[1] == cold[1], warm[2] == cold[2])
+        with patch.object(session, "shape_fingerprint", side_effect=AssertionError("entry miss")), \
+             patch.object(export, "shape_fingerprint", side_effect=AssertionError("mesh miss")):
+            assert snapshot(s) == cold
+
+    s = session.Session(path, fresh=True)
+    s.sync(plain)
+    verify(s, 300)
+    s.sync(cut)
+    verify(s, 300, True)
+    s.save()
+    # Simulate the allocator returning the same handle across close, reopen and undo-by-rebuild.
+    with patch.object(BoardRef, "shape_key", return_value=("B", "Body", 123)):
+        verify(s, 300, True)
+        old = weakref.ref(s.model)
+        s.close()
+        del s
+        assert old() is None
+        other = session.Session(os.path.join(tmp, "other.FCStd"), fresh=True)
+        other.sync(board_ops(120))
+        verify(other, 120)
+        s = session.Session(path)
+        verify(s, 300, True)
+        verify(other, 120)
+        other.save()
+        other.close()
+        verify(s, 300, True)
+        assert s.sync(plain)[0] == "rebuilt"
+        verify(s, 300)
+        shutil.copyfile(other.path, path)
+        loaded, = s.reload_outside(out)["boards"]
+        assert loaded["stock_frame"]["sizes"] == [120, 100, 18]
+        verify(s, 120)
+        s.close()
+    print("Export cache lifetimes verified")
+
+
 def native_plans():
     import FreeCAD as App
     import builtins
@@ -140,12 +210,15 @@ def native_plans():
 
 if "--native-plans" in sys.argv:
     native_plans()
+    cache_lifetimes()
     sys.exit(0)
 
 native = subprocess.run([sys.executable, os.path.join(HERE, "../tools/freecad_probe.py"), __file__, "--native-plans"],
                         env={**os.environ, "TESTDIR": tmp}, capture_output=True, text=True)
+check("export caches agree with cold output after edits, key collisions, swaps, reopen and rebuild",
+      native.returncode == 0 and "Export cache lifetimes verified" in native.stdout, (native.stdout + native.stderr)[-2400:])
 check("native Plans survive sync, undo and reopen, and both kinds of outside save restore",
-      native.returncode == 0 and "Plans and both history lines restored" in native.stdout,
+      "Plans and both history lines restored" in native.stdout,
       (native.stdout + native.stderr)[-2400:])
 
 
