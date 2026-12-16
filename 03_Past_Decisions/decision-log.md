@@ -472,6 +472,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T383 | Submit tool operations without manual sync calls | On the board (H610) |
 | T384 | Separate FreeCAD request scheduling from document state | On the board (H611) |
 | T385 | Deliver Hopper wake-ups to the current integrator and expose missed delivery | On the board (H613) |
+| T386 | Investigate worker Terminal windows left open after job and pair transitions | On the board (H614) |
+| T387 | Show recent Hopper and integrator actions at startup with more history on demand | On the board (H615) |
 
 ## Tunables
 
