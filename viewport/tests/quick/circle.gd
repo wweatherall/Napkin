@@ -19,13 +19,17 @@ func _circle(at: Vector3, toward: Vector3, radius: String) -> void:
 func run() -> void:
 	await harness._fresh("circle")
 	await harness._view(Vector3(200, 100, 0), -30, -50, 1.2)
+	var doc := m.doc
+	var circle_tool = m.tools["circle"]
 	await harness._key(KEY_C)
-	harness._ok("C selects Circle and labels the measurement Radius", m.tool == "circle" and m.tools.circle.vcb_label() == "Radius", m.tool)
+	harness._ok("C selects Circle and labels the measurement Radius", m.tool == "circle" and circle_tool.vcb_label() == "Radius", m.tool)
 	await harness._drag_to(Vector3.ZERO, 4)
 	await harness._button(true)
 	await harness._drag_to(Vector3(40, 0, 0), 6)
 	await harness._button(false)
-	harness._ok("press-drag-release makes a circle of radius 40", m.doc.ops.size() == 1 and m.doc.ops.back().type == "circle" and is_equal_approx(m.doc.ops.back().radius, 40.0), m.doc.ops)
+	var drag_done := await harness.until(func(): return not circle_tool.busy() and doc.ops.size() == 1, 2000)
+	harness._ok("press-drag-release makes a circle of radius 40",
+		drag_done and doc.ops.size() == 1 and doc.ops.back().type == "circle" and is_equal_approx(doc.ops.back().radius, 40.0), [circle_tool.state, doc.ops])
 	await _check_replay(harness.id("r1"))
 	await harness.get_tree().physics_frame
 	var center_pick := m.pick(m.cam.unproject_position(Main.m2g(Vector3.ZERO)))
@@ -44,13 +48,20 @@ func run() -> void:
 	await _circle(Vector3(180, 0, 0), Vector3(210, 0, 0), "3/4\"")
 	harness._ok("typed fractional inches become an unrounded radius", m.doc.ops.back().type == "circle" and absf(m.doc.ops.back().get("radius", 0.0) - 19.05) < 1e-9, m.doc.ops.back())
 	# A completed click starts the circle; only the second click ends it.
+	var count := doc.ops.size()
 	await harness._click_at(Vector3(320, 0, 0))
 	await harness._drag_to(Vector3(350, 0, 0), 4)
-	var count := m.doc.ops.size()
-	var preview: Dictionary = m.tools.circle.state.duplicate()
-	harness._ok("click and move leaves the circle active", m.tools.circle.busy(), preview)
+	var circle_ready := await harness.until(func(): return circle_tool.busy() and is_equal_approx(float(circle_tool.state.get("radius", 0.0)), 30.0), 2000)
+	var preview: Dictionary = circle_tool.state.duplicate()
+	harness._ok("click and move leaves the circle active",
+		circle_ready and circle_tool.busy() and doc.ops.size() == count, [preview, doc.ops.size() - count])
 	await harness._press()
-	harness._ok("second click finishes a radius 30 circle", m.doc.ops.size() == count + 1 and is_equal_approx(m.doc.ops.back().get("radius", 0.0), 30.0), [preview, m.doc.ops.back()])
+	var circle_done := await harness.until(func(): return not circle_tool.busy() and doc.ops.size() == count + 1, 2000)
+	harness._ok("second click finishes a radius 30 circle",
+		circle_done and doc.ops.size() == count + 1 and is_equal_approx(doc.ops.back().get("radius", 0.0), 30.0), [preview, doc.ops.back()])
+	await harness._double_click_at(Vector3(380, 0, 0))
+	harness._ok("a real double click on empty ground leaves Circle idle and creates nothing",
+		not circle_tool.busy() and doc.ops.size() == count + 1, [circle_tool.state, doc.ops.size() - count])
 	await _circle(Vector3(450, 0, 0), Vector3(470, 0, 0), "0.2")
 	harness._ok("a typed sub-millimetre radius bypasses the accidental-drag filter", is_equal_approx(m.doc.ops.back().get("radius", 0.0), 0.2), m.doc.ops.back())
 	await harness._key(KEY_C)

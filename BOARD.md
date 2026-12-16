@@ -92,9 +92,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H592 | large (bug route), Gemini · 1 | In progress (gemini since 23:11) | Verify fresh shop drawings and exercise the actual PDF renderer (T274) | [H592](docs/handoff/H592-fresh-shop-drawings.md) |  |
-| H593 | large (bug route), Gemini · 0 | **Done**: for review (gemini) | Make rectangle and circle second clicks deterministic under load (T277) | [H593](docs/handoff/H593-second-click.md) |  |
 | H594 | large (bug route) · 2 | **Ready** | Check shape lifetime in export cache and journal-ahead reload (T277) | [H594](docs/handoff/H594-export-cache.md) |  |
-| H595 | large (bug route) · 0 | Queued | Consolidate duplicate test setup and isolate Godot startup (T277) | [H595](docs/handoff/H595-test-fixtures.md) | H593, H594 |
+| H595 | large (bug route) · 0 | Queued | Consolidate duplicate test setup and isolate Godot startup (T277) | [H595](docs/handoff/H595-test-fixtures.md) | H594 |
 | H596 | large (bug route), Gemini · 1 | **Done**: for review (gemini) | Preserve worker questions and enforce job ownership on return (T279) | [H596](docs/handoff/H596-job-return-safety.md) |  |
 | H597 | large (bug route) · 0 | Queued | Make test failures and long job limits visible (T279) | [H597](docs/handoff/H597-workflow-diagnostics.md) | H596 |
 | H598 | large (bug route) · 3 | Queued | Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279) | [H598](docs/handoff/H598-workflow-audit.md) | H597 |
