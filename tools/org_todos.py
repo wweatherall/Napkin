@@ -152,11 +152,15 @@ def _is_blocked_work(ident, status, body, result, active_items):
     return bool(_BLOCKED_OR_QUEUED.search(f"{status}\n{body}\n{result}"))
 
 
-def _short_desc(text, limit=72):
+def _short_desc(text, limit=210):
     clean = " ".join((text or "").split())
     clean = re.sub(r"^(?:your call:\s*|from the [^:]+:\s*)", "", clean, flags=re.I)
     if len(clean) <= limit:
         return clean
+    # Keep a complete first sentence or clause when the rest is background.
+    clause = re.split(r"(?:; |(?<=[.!?]) )", clean, maxsplit=1)[0]
+    if 35 <= len(clause) <= limit:
+        return clause
     cut = clean[: limit - 3].rsplit(" ", 1)[0]
     return (cut if len(cut) >= limit // 2 else clean[: limit - 3]) + "..."
 
@@ -215,7 +219,8 @@ def priority_lines(root, limit=3):
             continue
         seen_ids.add(ident)
         seen_descs.add(norm)
-        out.append(f"{ident} • {desc} ({reason})")
+        action = "Resume" if reason == "picked up" else "Investigate" if _tier == 1 else "Review"
+        out.append(f"{action} {ident} ({reason}) • {desc}")
         if len(out) >= limit:
             break
     return out
