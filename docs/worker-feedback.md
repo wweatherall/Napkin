@@ -1464,3 +1464,7 @@
 ### 2026-12-16 08:03 — H597 (codex, 01a27f1c-ddb1-7d12-946c-ab541f33e584, first submit)
 - **How was working on this job in our code base?** The brief pointed to the right three functions. A disposable gate made it easy to check that the first script error stayed visible while a successful retry still passed.
 - **Any improvements you can think of?** For future runner changes, include a redirected run in the manual checks. Watching the log during the run caught progress messages that were buffered until exit.
+
+### 2026-12-16 09:48 — H606 (gemini, 4932de80-554c-4a15-a3e9-000b6a9145c5, first submit)
+- **How was working on this job in our code base?** Checking worker/session.py early caught the A44 legacy-sidecar refusal on .napkin.json before saving; building the entire 22-part Moravian workbench purely through 109 contract-validated Napkin ops with live mirrors/links and zero collisions went smoothly, and the one 10-minute hang was my own capture_preview.gd passing --test (which sets start_fresh=true) plus calling non-existent doc.push.
+- **Any improvements you can think of?** Update README.txt so it stops mentioning adjacent .napkin.json sidecars (obsolete under A44 and refused by session.py), and add a short note in probes/README.md that opening an existing .FCStd in headless/scripted Godot needs --heavytest (or no --test) because --test sets start_fresh=true.
