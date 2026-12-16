@@ -1444,3 +1444,6 @@
 ### 2026-12-15 23:11 — H590 (gemini, h590-resume-1215-230213, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** Sharp, concrete review catch: rev > base_rev was indeed insufficient proof against a swapped valid Napkin document, and same-rev reopen needed session_id proof.
 - **Any improvements you can think of?** None — the return note gave the exact failure scenarios and expectations clearly.
+### 2026-12-15 23:02 — H591 (gemini, 117b6bbf-6c0a-459e-bcf2-b823c647dd40, first submit)
+- **How was working on this job in our code base?** The brief was crisp and well-scoped: separating production controls from scenario.moved first made the exact root cause obvious in minutes, and naming the expected bounds made verification unambiguous.
+- **Any improvements you can think of?** Note in worker/CLAUDE.md or moved.py docstring that scenario.moved.transform_ops only covers rigid orthogonal transforms and does not yet map EdgeRef/board_apply_step if future moved-model scenarios add dress-ups.
