@@ -474,7 +474,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
 | T377 | Keep toolbar icons and hit targets stationary when selection and tool state change | Open |
 | T378 | Temporarily fade occluding objects during Push/Pull to expose usable snap targets | On the board (H605) |
-| T379 | Build the Moravian workbench in Napkin for a later comparison with the original native ... | On the board (H606) |
+| T379 | Build the Moravian workbench in Napkin for a later comparison with the original native ... | Open |
 | T380 | Let the document own rejection and removal of dependent actions | On the board (H607) |
 | T381 | Remove tool-to-tool imports and share array count parsing | On the board (H608) |
 | T382 | Share the radius gesture between Circle and Polygon | On the board (H609) |
