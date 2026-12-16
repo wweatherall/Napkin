@@ -1464,3 +1464,7 @@
 ### 2026-12-16 08:03 — H597 (codex, 01a27f1c-ddb1-7d12-946c-ab541f33e584, first submit)
 - **How was working on this job in our code base?** The brief pointed to the right three functions. A disposable gate made it easy to check that the first script error stayed visible while a successful retry still passed.
 - **Any improvements you can think of?** For future runner changes, include a redirected run in the manual checks. Watching the log during the run caught progress messages that were buffered until exit.
+
+### 2026-12-16 09:19 — H604 (gemini, 36422b64-8fa1-4747-b8cf-887368d4fdaf, first submit)
+- **How was working on this job in our code base?** Clear, focused brief with an exact observed pixel shift (x849 -> x865) and tight reading path; the narrow-width and stationary-pointer checks also uncovered a hidden 1281 px 2-board overflow at 1280.
+- **Any improvements you can think of?** Nothing blocked the job; quicktest.sh --section registry made iterating on the before/after regression fast even under heavy machine load.
