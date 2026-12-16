@@ -1464,3 +1464,7 @@
 ### 2026-12-16 08:03 — H597 (codex, 01a27f1c-ddb1-7d12-946c-ab541f33e584, first submit)
 - **How was working on this job in our code base?** The brief pointed to the right three functions. A disposable gate made it easy to check that the first script error stayed visible while a successful retry still passed.
 - **Any improvements you can think of?** For future runner changes, include a redirected run in the manual checks. Watching the log during the run caught progress messages that were buffered until exit.
+
+### 2026-12-16 10:12 — H607 (gemini, 62e5ce08-16c9-4b02-a1e7-d4c818669c06, first submit)
+- **How was working on this job in our code base?** Yes, clear and well-scoped; the Touches list and note about existing reach-throughs made the boundaries unambiguous.
+- **Any improvements you can think of?** None needed; noting SpyRejections in test_reconcile.gd when Rejections.on_rejected is in scope is helpful context.
