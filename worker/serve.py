@@ -25,13 +25,13 @@ from op_contracts import contract_paths
 from shared_facts import FACTS
 from hole import HOLE_PRESETS
 from profiles import PRESETS
-from session import Session, atomic_json, file_rev
+from session import Session, atomic_json, file_rev, inspect_disk_state
 import length_input
 from protocol_spec import MESSAGES, MessageCheck
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 73
+PROTOCOL_VERSION = 74
 OP_CONTRACTS = contract_paths()
 
 
@@ -508,11 +508,35 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
     return resp, None
 
 
+UNRECOVERABLE_KEEP_MSG = (
+    "Napkin couldn’t recover its original model. FreeCAD’s file is unchanged. "
+    "Your pending edits are still in this window."
+)
+
+
 @model_handler
 def on_keep_mine(w, conn, req, t0):         # keep Napkin's version over FreeCAD's save (A36)
     path = os.path.abspath(req["model"])
     w.claim_or_refuse(conn, path)
-    s = w.session_for(path)
+    base_rev = req.get("base_rev")
+    if path not in w.sessions:
+        disk = inspect_disk_state(path)
+        if not disk["external"] and base_rev is not None and disk["rev"] > base_rev:
+            s = w.session_for(path)
+            return {"ok": True, "cmd": "keep_mine", "model": path, "aside": None, "rev": s.rev, "seq": reply_seq(req)}, None
+        return {"ok": False, "cmd": "keep_mine", "error": UNRECOVERABLE_KEEP_MSG,
+                "recoverable": False, "seq": reply_seq(req)}, None
+    s = w.sessions[path]
+    no_new_outside = path not in w.held and not w.outside(path, s, settle=False)
+    if no_new_outside and s.external:
+        return {"ok": False, "cmd": "keep_mine", "error": UNRECOVERABLE_KEEP_MSG,
+                "recoverable": False, "seq": reply_seq(req)}, None
+    if no_new_outside and not s.external and base_rev is not None:
+        if s.rev < base_rev:
+            return {"ok": False, "cmd": "keep_mine", "error": UNRECOVERABLE_KEEP_MSG,
+                    "recoverable": False, "seq": reply_seq(req)}, None
+        if s.rev > base_rev:
+            return {"ok": True, "cmd": "keep_mine", "model": path, "aside": None, "rev": s.rev, "seq": reply_seq(req)}, None
     w.outside(path, s, settle=False)
     notice = w.held.get(path)
     aside = w.keep_both(path, s)                                    # always: a new worker may not know

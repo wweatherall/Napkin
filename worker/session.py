@@ -475,6 +475,26 @@ def file_rev(path):
     return int(m.group(1)) if m else None
 
 
+def inspect_disk_state(path):
+    """Read-only check of a .FCStd on disk: its NapkinRev and whether it is external (not a matching Napkin save)."""
+    with zipfile.ZipFile(path) as z:
+        root = ET.fromstring(z.read("Document.xml"))
+    meta = {item.get("key"): item.get("value")
+            for item in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
+    rev = int(meta.get("NapkinRev", "0") or 0)
+    j = None
+    raw_j = meta.get("NapkinJournal")
+    if raw_j:
+        try:
+            j = _validate_journal_dict(json.loads(raw_j), require_sha=False)
+        except ValueError:
+            j = None
+    csha = meta.get("NapkinContentSha256")
+    content_ok = bool(csha and csha == content_sha256(path))
+    external = not (j and content_ok and int(j.get("rev", -1)) == rev)
+    return {"rev": rev, "external": external}
+
+
 # Display units saved in doc.Meta["NapkinUnits"] (I57, I62): canonical "<format>:<rounding>" strings.
 # Unrecognized or absent values read as None so opening never fails (I62).
 UNIT_SPECS = {

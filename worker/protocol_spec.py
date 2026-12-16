@@ -23,7 +23,7 @@ MESSAGES = {
         "length": dict(REQUEST, texts="list", request_id="?" + REQUEST_ID, default_unit="?text"),
         "inspect_properties": dict(DELAYED, model="text", body="text", request_id=REQUEST_ID, group="?object"),
         "reload": dict(DELAYED, model="text", outdir="?text", previous_boards="?list", branch="?bool"),
-        "keep_mine": dict(DELAYED, model="text", outdir="?text"),
+        "keep_mine": dict(DELAYED, model="text", outdir="?text", base_rev="?number"),
         "set_units": dict(DELAYED, model="text", units="text"),
         "export_3mf": dict(DELAYED, model="text", outdir="text", targets="?list"),
         "export_web": dict(DELAYED, model="text", outdir="text"),
@@ -64,6 +64,7 @@ MESSAGES = {
     "failures": {
         "length": dict(EVENT, request_id=REQUEST_ID, error="text"),
         "inspect_properties": dict(ERROR, request_id=REQUEST_ID),
+        "keep_mine": dict(ERROR, recoverable="?bool"),
         "flush": dict(SAVES, error="text"),
         "bye": dict(SAVES, error="text"),
         "quit": dict(SAVES, stopped="bool", error="text"),

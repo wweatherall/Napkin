@@ -322,7 +322,7 @@ func on_link_up() -> void:
 	if not opened:
 		send_open()
 	elif not outside.is_empty():
-		if _outside_command == "keep_mine":
+		if _outside_command == "keep_mine" and not outside.get("keep_unrecoverable", false):
 			dirty = true               # the lost worker may still have had unsaved actions
 			send_keep_mine()
 		elif _outside_command == "reload":
@@ -378,7 +378,7 @@ func send_keep_mine() -> void:
 	outside_seq = seq
 	_outside_command = "keep_mine"
 	outside["hold_sync"] = true
-	client.send({"cmd": "keep_mine", "model": model_path, "outdir": out_dir, "seq": outside_seq})
+	client.send({"cmd": "keep_mine", "model": model_path, "outdir": out_dir, "seq": outside_seq, "base_rev": saved_rev})
 
 
 func _finish_outside_request() -> void:
@@ -443,6 +443,8 @@ func on_keep_mine_reply(resp: Dictionary) -> void:
 	_finish_outside_request()
 	if not resp.get("ok", false):
 		outside["hold_sync"] = true
+		if not resp.get("recoverable", true):
+			outside["keep_unrecoverable"] = true
 		outside_keep_failed.emit(str(resp.get("error", "?")))
 		return
 	if not newer_save: outside = {}

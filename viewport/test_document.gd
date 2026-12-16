@@ -1054,6 +1054,52 @@ func _init() -> void:
 	check(h098_checks[9],
 		not d.begin_close())
 
+	# --- H590: Keep Napkin's after losing the original worker (T271) ---
+	# 1. Unrecoverable keep_mine holds sync, retains pending ops, does not announce success, and stops retry loop on reconnect
+	t = make(); d = t[0]; c = t[1]; seen = t[2]
+	var h590_kept: Array = []
+	var h590_failed: Array = []
+	d.kept_mine.connect(func(r): h590_kept.append(r))
+	d.outside_keep_failed.connect(func(e): h590_failed.append(e))
+	d.on_opened({"ok": true, "rev": 1, "ops": [op("r1")]}, true)
+	d.ops.append(op("r2")); d.sync()
+	d.on_outside_save(outside_save(d, true))
+	d.send_keep_mine()
+	var km_first: Dictionary = c.last_of("keep_mine")
+	c.drain()
+	d.on_link_up()                                      # worker lost before reply -> retries keep_mine
+	var km_retry: Dictionary = c.last_of("keep_mine")
+	d.on_keep_mine_reply(keep_mine_reply(km_first, {"rev": 2}))   # late reply for old seq is ignored
+	check("H590 late keep_mine reply from lost worker seq is ignored",
+		h590_kept.is_empty() and d.saved_rev == 1 and d._outside_command == "keep_mine")
+	var unrec_reply := error_reply(km_retry, "Napkin couldn’t recover its original model. FreeCAD’s file is unchanged. Your pending edits are still in this window.")
+	unrec_reply["recoverable"] = false
+	d.on_keep_mine_reply(unrec_reply)
+	c.drain()
+	d.on_link_up()                                      # repeated reconnect does not retry keep_mine or sync
+	check("H590 unrecoverable keep_mine holds sync, keeps pending ops, and stops retry loop on reconnect",
+		km_first.get("base_rev", -1) == 1 and km_retry.get("base_rev", -1) == 1
+		and h590_kept.is_empty() and h590_failed.size() == 1
+		and d.outside.get("keep_unrecoverable", false) and d.outside.get("hold_sync", false)
+		and d.dirty and d.ops.size() == 2 and d.saved_rev == 1 and c.drain().is_empty() and not d.begin_close())
+
+	# 2. Retry succeeds when keep_mine had already landed on disk (aside: null, rev: 2): syncs pending ops without duplication
+	t = make(); d = t[0]; c = t[1]; seen = t[2]
+	var h590_kept2: Array = []
+	d.kept_mine.connect(func(r): h590_kept2.append(r))
+	d.on_opened({"ok": true, "rev": 1, "ops": [op("r1")]}, true)
+	d.ops.append(op("r2")); d.sync()
+	d.on_outside_save(outside_save(d, true))
+	d.send_keep_mine()
+	c.drain()
+	d.on_link_up()
+	var km_retry2: Dictionary = c.last_of("keep_mine")
+	d.on_keep_mine_reply(keep_mine_reply(km_retry2, {"aside": null, "rev": 2}))
+	var after_km: Dictionary = c.last()
+	check("H590 retry succeeding after prior save updates saved_rev and syncs pending ops once",
+		h590_kept2.size() == 1 and d.saved_rev == 2 and d.outside.is_empty()
+		and after_km.get("cmd", "") == "sync" and after_km["oplog"]["ops"].map(func(o): return o["id"]) == ["r1", "r2"])
+
 	# --- T110 helper checks: last_of/drain + reload_reply/error_reply + out-of-order sync replies ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	var h_errs: Array = []

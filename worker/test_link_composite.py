@@ -1359,6 +1359,112 @@ try:
         if ex.proc.poll() is None:
             ex.kill()
 
+    # H590: Keep Napkin's after losing the original worker (T271)
+    kw = start_worker(own_dir, SERVE_IDLE_SAVE_S="0.05", SERVE_WATCH_S="0.1", SERVE_BOARDS_FILE="1")
+    try:
+        # Control: same worker keeps 18 mm b1 and copies FreeCAD's 30 mm save aside
+        w_ctrl = Window(kw.port)
+        m_ctrl = fresh_model("keep_ctrl")
+        out_ctrl = m_ctrl + "-out"
+        os.makedirs(out_ctrl, exist_ok=True)
+        w_ctrl.ask({"cmd": "open", "model": m_ctrl, "fresh": True}, "open")
+        sync(w_ctrl, m_ctrl, board_ops(300))
+        w_ctrl.ask({"cmd": "flush", "model": m_ctrl}, "flush")
+        check("H590 control starts at 18 mm", thickness(out_ctrl, "b1") == 18.0, thickness(out_ctrl, "b1"))
+        freecad_save(m_ctrl, add=12)
+        fc_ctrl_sha = sha(m_ctrl)
+        ev_ctrl = wait_outside(w_ctrl, m_ctrl)
+        k_ctrl = w_ctrl.ask({"cmd": "keep_mine", "model": m_ctrl, "outdir": out_ctrl}, "keep_mine")
+        sync(w_ctrl, m_ctrl, board_ops(300) + second(200))
+        w_ctrl.ask({"cmd": "flush", "model": m_ctrl}, "flush")
+        aside_ctrl = (k_ctrl or {}).get("aside") or ""
+        check("H590 control Keep Napkin's stays 18 mm, keeps b2 and copies FreeCAD's save aside",
+              ev_ctrl and k_ctrl and k_ctrl["ok"] and aside_ctrl and sha(aside_ctrl) == fc_ctrl_sha
+              and thickness(out_ctrl, "b1") == 18.0 and thickness(out_ctrl, "b2") == 18.0,
+              (k_ctrl, thickness(out_ctrl, "b1"), thickness(out_ctrl, "b2")))
+        w_ctrl.drop()
+
+        # Crash case: worker killed during outside-save wait, replacement worker cannot recover original 18 mm base
+        w_cr = Window(kw.port)
+        m_cr2 = fresh_model("keep_crash")
+        out_cr2 = m_cr2 + "-out"
+        os.makedirs(out_cr2, exist_ok=True)
+        w_cr.ask({"cmd": "open", "model": m_cr2, "fresh": True}, "open")
+        sync(w_cr, m_cr2, board_ops(300))
+        w_cr.ask({"cmd": "flush", "model": m_cr2}, "flush")
+        check("H590 crash case starts at 18 mm", thickness(out_cr2, "b1") == 18.0, thickness(out_cr2, "b1"))
+        freecad_save(m_cr2, add=12)
+        fc_cr_sha = sha(m_cr2)
+        wait_outside(w_cr, m_cr2)
+        kw.kill()
+        w_cr.drop()
+        kw = kw.restart()
+        w_cr = Window(kw.port)
+        k_cr = w_cr.ask({"cmd": "keep_mine", "model": m_cr2, "outdir": out_cr2, "base_rev": 1}, "keep_mine")
+        asides_cr = [n for n in os.listdir(os.path.dirname(m_cr2)) if n.startswith("keep_crash.freecad-")]
+        check("H590 replacement worker refuses Keep Napkin's before writing and leaves FreeCAD's file intact",
+              k_cr and not k_cr["ok"] and k_cr.get("recoverable") is False
+              and sha(m_cr2) == fc_cr_sha and asides_cr == [], (k_cr, asides_cr))
+
+        # Replacement worker with path already opened from FreeCAD's file
+        o_cr = w_cr.ask({"cmd": "open", "model": m_cr2}, "open")
+        k_opened = w_cr.ask({"cmd": "keep_mine", "model": m_cr2, "outdir": out_cr2, "base_rev": 1}, "keep_mine")
+        asides_opened = [n for n in os.listdir(os.path.dirname(m_cr2)) if n.startswith("keep_crash.freecad-")]
+        check("H590 replacement worker with path already opened from FreeCAD's file still refuses Keep Napkin's",
+              o_cr and o_cr["ok"] and o_cr["external"] is True
+              and k_opened and not k_opened["ok"] and k_opened.get("recoverable") is False
+              and sha(m_cr2) == fc_cr_sha and asides_opened == [], (k_opened, asides_opened))
+        w_cr.drop()
+
+        # Worker dies after keep_mine saved on disk, before reply: retry succeeds without bogus aside;
+        # a newer outside save on disk before retry is still refused.
+        w_done = Window(kw.port)
+        m_done = fresh_model("keep_after_save")
+        out_done = m_done + "-out"
+        os.makedirs(out_done, exist_ok=True)
+        w_done.ask({"cmd": "open", "model": m_done, "fresh": True}, "open")
+        sync(w_done, m_done, board_ops(300))
+        w_done.ask({"cmd": "flush", "model": m_done}, "flush")
+        put(m_done, raw(m_cr2))
+        wait_outside(w_done, m_done)
+        k_first = w_done.ask({"cmd": "keep_mine", "model": m_done, "outdir": out_done, "base_rev": 1}, "keep_mine")
+        saved_sha = sha(m_done)
+        kw.kill()
+        w_done.drop()
+        kw = kw.restart()
+        w_done = Window(kw.port)
+        k_retry = w_done.ask({"cmd": "keep_mine", "model": m_done, "outdir": out_done, "base_rev": 1}, "keep_mine")
+        asides_done = [n for n in os.listdir(os.path.dirname(m_done)) if n.startswith("keep_after_save.freecad-")]
+        check("H590 retry after keep_mine already landed on disk succeeds without overwriting or adding a second aside",
+              k_first and k_first["ok"] and k_retry and k_retry["ok"] and k_retry["aside"] is None
+              and k_retry["rev"] == k_first["rev"] and sha(m_done) == saved_sha and len(asides_done) == 1,
+              (k_first, k_retry, asides_done))
+
+        # Now FreeCAD saves again, and a second replacement worker gets a retry with base_rev=1
+        put(m_done, raw(m_cr2))
+        newer_fc_sha = sha(m_done)
+        kw.kill()
+        w_done.drop()
+        kw = kw.restart()
+        w_done = Window(kw.port)
+        k_newer = w_done.ask({"cmd": "keep_mine", "model": m_done, "outdir": out_done, "base_rev": 1}, "keep_mine")
+        check("H590 retry on replacement worker does not overwrite a newer outside save",
+              k_newer and not k_newer["ok"] and k_newer.get("recoverable") is False
+              and sha(m_done) == newer_fc_sha, k_newer)
+
+        # Missing/corrupt file on replacement worker does not claim FreeCAD's file is unchanged
+        m_corrupt = m_done + ".corrupt.FCStd"
+        with open(m_corrupt, "wb") as cf:
+            cf.write(b"not a zip")
+        k_corrupt = w_done.ask({"cmd": "keep_mine", "model": m_corrupt, "base_rev": 1}, "keep_mine")
+        check("H590 corrupt disk file on replacement worker reports the read error instead of claiming unchanged",
+              k_corrupt and not k_corrupt["ok"] and k_corrupt.get("recoverable") is not False
+              and "unchanged" not in k_corrupt.get("error", ""), k_corrupt)
+        w_done.drop()
+    finally:
+        if kw.proc.poll() is None:
+            kw.kill()
+
     rp_out_txt, rp_err_txt = Deadline(60).retry(lambda remaining: rp_proc.communicate(timeout=remaining))
     from journal_file import read_journal
     rp_j = read_journal(os.path.join(rp_out, "model.FCStd"))
