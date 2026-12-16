@@ -113,6 +113,9 @@ QUIET_NOTE = 60             # `job.py run` says what is running each minute (H47
 HUNG_AFTER = 10 * 60  # tunable: job.py check flags a process from the job's worktree older than this as looking hung (and it no longer counts as a beat). (P24)
 IDLE_LAUNCH = 5 * 60       # seconds a launched, untaken worker's process may sit without using any CPU before it is relaunched (H321)
 LAUNCH_TIMEOUT = 10 * 60    # seconds a launched worker has to take its job before the hopper wakes (H185)
+QUOTA_RETRY_BACKOFF = 5 * 60     # initial backoff after a failed automatic quota resume (H603)
+UNKNOWN_RESET_RETRY = 15 * 60    # retry cooldown when a quota hold has an unknown reset and no sample (H603)
+QUOTA_RELAUNCH_ALERT_AFTER = 3   # wake the integrator after this many consecutive quota resume failures (H603)
 WATCH_POLL = 20  # tunable: How often job.py watch looks at the queue, and how often take --wait looks for a job. (P24, P27)
 MAX_JOBS = 1  # tunable: Jobs one worker session takes before job.py refuses the next and it asks William for a /clear. (P37)
 WORKER_WAIT = 20 * 60  # tunable: How long job.py take --wait looks for a Ready job before it stops (exit 1). (P27)
@@ -508,17 +511,55 @@ def resolve_dependencies(jobs, st=None):
     return out
 
 
-def _pacing_jobs(st):
-    """Jobs that hold the `one at a time` pace (P74): only `in progress` jobs; waiting workers idle."""
-    return [jid for jid, s in st["jobs"].items() if s.get("state") == "in progress"]
+def _pending_launches(st, now=None):
+    """Pending hopper launches whose job hasn't been taken yet (and haven't timed out when `now` is given)."""
+    out = {}
+    for jid, info in st.get("launched", {}).items():
+        if st["jobs"].get(jid, {}).get("state") in TAKEN:
+            continue
+        if now is not None and now - info.get("at", 0) >= LAUNCH_TIMEOUT:
+            continue
+        out[jid] = info
+    return out
 
 
-def takeable(root, st, agent, jobs, order, claims=None, pace="all at once", allow=None):
+def _pacing_jobs(st, root=None, now=None, procs=None):
+    """Jobs that hold an execution slot under the pace limit (P74, H603): active `in progress` jobs, excluding
+    waiting workers and jobs on a confirmed quota pause (unless a resume is already in flight)."""
+    out = []
+    t = time.time() if now is None else now
+    for jid, s in st["jobs"].items():
+        if s.get("state") != "in progress":
+            continue
+        if s.get("quota_wait"):
+            act = activity(root, s, t, (procs or {}).get(jid)) if root is not None else None
+            if _confirmed_quota_pause(s, act, now=now):
+                continue
+        out.append(jid)
+    return out
+
+
+def _hopper_free_slots(root, st, pace, now=None, procs=None):
+    """Free hopper execution slots under `pace`, accounting for active pacing jobs and pending launches."""
+    limit = pace_limit(pace) or 1
+    pacing = _pacing_jobs(st, root=root, now=now, procs=procs)
+    pending = _pending_launches(st, now=now)
+    return max(0, limit - len(pacing) - len(pending))
+
+
+def takeable(root, st, agent, jobs, order, claims=None, pace="all at once", allow=None, now=None):
     """(the job to take or None, [reasons others were passed over]). Returned jobs for the agent come first."""
     if pace_limit(pace):
-        pacing = _pacing_jobs(st)
-        if len(pacing) >= pace_limit(pace):
-            return None, [f"pace is {pace} ({', '.join(pacing)} active)"]
+        t = time.time() if now is None else now
+        pacing = _pacing_jobs(st, root=root, now=t)
+        due_held = [k for k, _ in _due_quota_waits(root, st, t, order=order)]
+        if len(pacing) + len(due_held) >= pace_limit(pace):
+            parts = []
+            if pacing:
+                parts.append(f"{', '.join(pacing)} active")
+            if due_held:
+                parts.append(f"{', '.join(due_held)} waiting to resume")
+            return None, [f"pace is {pace} ({'; '.join(parts)})"]
     jobs = resolve_dependencies(jobs, st)
     claims = branch_claims(root) if claims is None else claims
     launched_for = {jid for jid, info in st.get("launched", {}).items() if info.get("agent") == agent}
@@ -674,69 +715,237 @@ def stale(job, act, now):
     return job.get("state") == "in progress" and now - act > DEADLINE
 
 
+def _quota_state(agent, now):
+    """(low_bool, reset_epoch_or_None, has_sample_bool) for `agent` at `now`."""
+    if agent not in AGENTS:
+        return False, None, False
+    resets = {}
+    left = _quota_left(agent, now, resets)
+    if not left:
+        return False, None, False
+    low = [b for b, v in left.items() if v <= _floor(agent, b)]
+    if not low:
+        return False, None, True
+    ends = [resets[b] for b in low if b in resets]
+    return True, (max(ends) if ends else None), True
+
+
 def quota_wait_for(job, now):
     """H532: (True, reset epoch or None) when the job's agent is at or under a 5-hour or weekly floor, else (False, None).
     The reset is the latest of the low buckets' (the quota is back only when all are)."""
-    agent = job.get("agent")
-    if agent not in AGENTS:
-        return False, None
-    resets = {}
-    left = _quota_left(agent, now, resets)
-    low = [b for b, v in left.items() if v <= _floor(agent, b)]
-    if not low:
-        return False, None
-    ends = [resets[b] for b in low if b in resets]
-    return True, (max(ends) if ends else None)
+    low, reset, _ = _quota_state(job.get("agent"), now)
+    return low, reset
+
+
+def _quota_resuming(wait, now=None):
+    """True while an automatic quota resume is in flight (reserved under lock, within LAUNCH_TIMEOUT)."""
+    at = wait.get("resuming_at") if isinstance(wait, dict) else None
+    if at is None:
+        return False
+    return True if now is None else (now - at < LAUNCH_TIMEOUT)
+
+
+def _confirmed_quota_pause(job, act=None, now=None):
+    """True when an in-progress job has a confirmed quota_wait with no newer activity and no in-flight resume."""
+    if job.get("state") != "in progress":
+        return False
+    w = job.get("quota_wait")
+    if not isinstance(w, dict):
+        return False
+    if _quota_resuming(w, now=now):
+        return False
+    if act is None:
+        act = max(job.get("beat", 0), job.get("taken", 0), (job.get("test") or {}).get("at", 0))
+    return act <= w.get("since", 0)
 
 
 def quota_waiting(job, act, now):
-    """H532: the wait {agent, reset, since} of a job in progress that is marked as waiting for its quota, or that is
-    stale now with its agent under a floor (so it isn't the integrator's); else None."""
+    """H532/H603: the wait {agent, reset, since, ...} of an in-progress job on a quota hold (recorded with no newer
+    activity, or stale now with its agent under a floor), else None."""
     if job.get("state") != "in progress":
         return None
     w = job.get("quota_wait")
-    if w:
-        return w if act <= w["since"] else None
+    if isinstance(w, dict) and act <= w.get("since", 0):
+        low, reset, _ = _quota_state(w.get("agent") or job.get("agent"), now)
+        if low and reset and (not w.get("reset") or reset > w["reset"]):
+            return {**w, "reset": reset}
+        return w
     if not stale(job, act, now):
         return None
-    low, reset = quota_wait_for(job, now)
+    low, reset, _ = _quota_state(job.get("agent"), now)
     return {"agent": job.get("agent"), "reset": reset, "since": now} if low else None
 
 
-def quota_wait_line(jid, wait):
-    back = datetime.datetime.fromtimestamp(wait["reset"]).strftime("%H:%M") if wait.get("reset") else "unknown"
-    return f"{jid}: waiting for {str(wait['agent']).capitalize()}'s quota (back {back})"
+def quota_wait_ready(job, wait, now, ignore_backoff=False):
+    """H603: True when a quota-held job's provider is eligible to resume at `now`."""
+    if not isinstance(wait, dict):
+        return False
+    if not ignore_backoff:
+        if _quota_resuming(wait, now=now):
+            return False
+        retry_at = wait.get("retry_at")
+        if retry_at and now < retry_at:
+            return False
+    agent = wait.get("agent") or job.get("agent")
+    low, _, has_sample = _quota_state(agent, now)
+    if low:
+        return False
+    reset = wait.get("reset")
+    if reset:
+        return now >= reset
+    # Unknown reset: resume at once on a confirmed healthy sample; if samples vanish, back off UNKNOWN_RESET_RETRY
+    # so we neither spin on every poll nor silently drop the held job.
+    if has_sample:
+        return True
+    return now >= wait.get("since", 0) + UNKNOWN_RESET_RETRY
 
 
-def resume_quota_waits(root, now, out=print, procs=None, launcher=None, closer=None, finder=None):
-    """H532: mark stale jobs whose agent is under a floor as waiting for quota (so the integrator isn't told), and
-    resume a marked one at the first poll after its reset where the agent is above its floors again, as
-    RELAUNCH_A_STALLED_JOB.py does. Returns the ids resumed."""
+def quota_wait_label(wait, now=None, ready=False):
+    """H603: shared human-readable label for quota holds across status, live board, tick and startup."""
+    agent = str(wait.get("agent") or "?")
+    if ready:
+        retry_at = wait.get("retry_at")
+        if retry_at and now is not None and now < retry_at:
+            return f"Waiting for a worker slot ({agent}; retry {hhmm(retry_at)})"
+        return f"Waiting for a worker slot ({agent})"
+    provider = agent.capitalize()
+    reset = wait.get("reset")
+    if reset:
+        at = datetime.datetime.fromtimestamp(reset)
+        if now is not None and at.date() != datetime.datetime.fromtimestamp(now).date():
+            when = f"{at:%a %d %b %H:%M}"
+        else:
+            when = f"{at:%H:%M}"
+        return f"Waiting for {provider} quota (resets {when})"
+    return f"Waiting for {provider} quota"
+
+
+def quota_wait_line(jid, wait, now=None, ready=False):
+    return f"{jid}: {quota_wait_label(wait, now=now, ready=ready)}"
+
+
+def _quota_relaunch_alert(jid, j, wait):
+    """Return an integrator alert string when automatic quota resume failed permanently/repeatedly, else None."""
+    if not isinstance(wait, dict):
+        return None
+    err = wait.get("last_error")
+    failures = int(wait.get("failures") or 0)
+    if err == "no session to resume" or failures >= QUOTA_RELAUNCH_ALERT_AFTER:
+        return (f"quota resume failed: {jid} ({j.get('agent')}) {err or 'relaunch failed'} "
+                f"({failures or 1}x): check {j.get('branch')} in {j.get('worktree')}")
+    return None
+
+
+def _sync_quota_waits_locked(root, st, now, out=print, procs=None):
+    """Update quota_wait records inside a locked state dict: clear on state change or fresh activity, mark stale
+    low-quota jobs, and refresh reset times when a sample learns/extends them."""
+    changed = False
+    for k, j in st["jobs"].items():
+        if j.get("state") != "in progress":
+            if j.pop("quota_wait", None) is not None:
+                changed = True
+            continue
+        act = refresh(root, j, now, (procs or {}).get(k))
+        w = j.get("quota_wait")
+        if isinstance(w, dict) and act > w.get("since", 0):
+            j.pop("quota_wait", None)             # it worked again by itself
+            w = None
+            changed = True
+        if not w and stale(j, act, now):
+            low, reset, _ = _quota_state(j.get("agent"), now)
+            if low:
+                w = j["quota_wait"] = {"agent": j.get("agent"), "reset": reset, "since": now}
+                out(f"{hhmm(now)} {quota_wait_line(k, w, now=now)}")
+                changed = True
+        elif isinstance(w, dict):
+            low, reset, _ = _quota_state(w.get("agent") or j.get("agent"), now)
+            if low and reset and (not w.get("reset") or reset > w["reset"]):
+                w["reset"] = reset
+                changed = True
+    return changed
+
+
+def _due_quota_waits(root, st, now, order=None, procs=None):
+    """[(jid, job_dict)] of confirmed quota-held jobs eligible to resume at `now`, oldest hold first."""
+    order_pos = {jid: i for i, jid in enumerate(order or ())}
     due = []
+    for k, j in st["jobs"].items():
+        if j.get("state") != "in progress":
+            continue
+        w = j.get("quota_wait")
+        if not isinstance(w, dict):
+            continue
+        act = activity(root, j, now, (procs or {}).get(k)) if root is not None else max(
+            j.get("beat", 0), j.get("taken", 0), (j.get("test") or {}).get("at", 0))
+        if act > w.get("since", 0):
+            continue
+        if quota_wait_ready(j, w, now):
+            due.append((k, j, w))
+    due.sort(key=lambda item: (item[2].get("since", 0), order_pos.get(item[0], len(order_pos)), item[0]))
+    return [(k, dict(j)) for k, j, _ in due]
+
+
+def _resume_one_quota_wait(root, jid, now, pace=None, out=print, procs=None, launcher=None, closer=None, finder=None):
+    """Recheck eligibility and pace capacity under lock, reserve the slot, relaunch the same session, and finalize
+    or roll back with retry backoff on failure (H603). Returns 'resumed', 'skip', or 'failed'."""
+    if pace is None:
+        pace, _ = main_pace(root)
     with locked(state_path(root)) as st:
-        for k, j in st["jobs"].items():
-            if j.get("state") != "in progress":
-                j.pop("quota_wait", None)
-                continue
-            act = refresh(root, j, now, (procs or {}).get(k))
-            w = j.get("quota_wait")
-            if w and act > w["since"]:
-                j.pop("quota_wait", None)             # it worked again by itself
-                w = None
-            if not w and stale(j, act, now):
-                low, reset = quota_wait_for(j, now)
-                if low:
-                    w = j["quota_wait"] = {"agent": j.get("agent"), "reset": reset, "since": now}
-                    out(f"{hhmm(now)} {quota_wait_line(k, w)}")
-            if w:
-                low, _ = quota_wait_for(j, now)
-                if not low and (not w.get("reset") or now >= w["reset"]):
-                    due.append((k, dict(j)))
+        j = st["jobs"].get(jid)
+        if not j or j.get("state") != "in progress":
+            return "skip"
+        w = j.get("quota_wait")
+        if not isinstance(w, dict):
+            return "skip"
+        act = refresh(root, j, now, (procs or {}).get(jid))
+        if act > w.get("since", 0):
+            j.pop("quota_wait", None)
+            return "skip"
+        if not quota_wait_ready(j, w, now):
+            return "skip"
+        if _hopper_free_slots(root, st, pace, now=now, procs=procs) <= 0:
+            return "skip"
+        w["resuming_at"] = now
+        snap = dict(j)
+    rc = _relaunch_session(
+        root, jid, snap, now, out, launcher, closer, finder,
+        f"the hopper resumed {jid} after its quota came back",
+        f"{jid} ({snap.get('agent')}) stopped at a usage limit; the hopper resumed its session once the quota was back",
+        check_in_progress=True,
+    )
+    if rc == 0:
+        return "resumed"
+    err_reason = "no session to resume" if rc == 2 else "relaunch failed"
+    with locked(state_path(root)) as st:
+        cur = st["jobs"].get(jid)
+        if cur and cur.get("state") == "in progress" and isinstance(cur.get("quota_wait"), dict):
+            cw = cur["quota_wait"]
+            cw.pop("resuming_at", None)
+            failures = int(cw.get("failures") or 0) + 1
+            cw["failures"] = failures
+            cw["last_error"] = err_reason
+            backoff = min(DEADLINE, QUOTA_RETRY_BACKOFF * (2 ** min(failures - 1, 3)))
+            cw["retry_at"] = now + backoff
+            event(st, "relaunch_failed", jid, f"quota resume failed for {jid} ({cur.get('agent')}): {err_reason}", now)
+    return "failed"
+
+
+def resume_quota_waits(root, now, out=print, procs=None, launcher=None, closer=None, finder=None,
+                       pace=None, max_resumes=None):
+    """H532/H603: sync quota holds (clear on fresh activity, mark stale low-quota jobs), then resume eligible held
+    jobs within the pace limit (accounting for active jobs and pending launches). Returns the ids resumed."""
+    if pace is None:
+        pace, _ = main_pace(root)
+    _, order = main_view(root)
+    with locked(state_path(root)) as st:
+        _sync_quota_waits_locked(root, st, now, out=out, procs=procs)
+        due = _due_quota_waits(root, st, now, order=order, procs=procs)
     resumed = []
-    for k, j in due:
-        if _relaunch_session(root, k, j, now, out, launcher, closer, finder,
-                             f"the hopper resumed {k} after its quota came back",
-                             f"{k} ({j.get('agent')}) stopped at a usage limit; the hopper resumed its session once the quota was back") == 0:
+    for k, _ in due:
+        if max_resumes is not None and len(resumed) >= max_resumes:
+            break
+        if _resume_one_quota_wait(root, k, now, pace=pace, out=out, procs=procs,
+                                  launcher=launcher, closer=closer, finder=finder) == "resumed":
             resumed.append(k)
     return resumed
 
@@ -1029,7 +1238,7 @@ def _take(cwd, agent, session, now=None, out=print):
         if sent:
             job, _ = start_now_check(root, st, sent[0], agent, jobs, order)
         if not job:
-            job, why = takeable(root, st, agent, jobs, order, pace=pace)
+            job, why = takeable(root, st, agent, jobs, order, pace=pace, now=now)
         for w in why:
             out(f"passed over {w}")
             record_passed_over(st, w, now)
@@ -1248,6 +1457,7 @@ def beat(cwd, jid=None, now=None, out=print):
             j["state"] = "in progress"
             out(f"{k}: back from waiting")
         j["beat"] = now
+        j.pop("quota_wait", None)
         out(f"{k}: beat; deadline {hhmm(now + DEADLINE)}")
         return k
     return with_job(cwd, jid, out, go)
@@ -2692,10 +2902,13 @@ def live_label(job, act, now):
     who = job.get("agent", "?")
     tag = " (random)" if job.get("routed") == "random" else ""
     if s == "in progress":
-        if stale(job, act, now):
-            return f"**Stale** ({who}, no beat since {hhmm(act)}){tag}"
         if has_pending_question(job):
             return f"Waiting on {who_is_asked(job)} ({who}): {job.get('question', '')}{tag}"
+        w = quota_waiting(job, act, now)
+        if w:
+            return quota_wait_label(w, now=now, ready=quota_wait_ready(job, w, now, ignore_backoff=True)) + tag
+        if stale(job, act, now):
+            return f"**Stale** ({who}, no beat since {hhmm(act)}){tag}"
         return f"In progress ({who} since {hhmm(job.get('taken'))}){tag}" + withdrawn_note(job)
     if s == "waiting":
         return f"Waiting on {who_is_asked(job)} ({who}): {job.get('question', '')}{tag}"
@@ -2731,15 +2944,20 @@ def conditions(root, st, jobs, order, now, procs=None):
             act = refresh(root, j, now, (procs or {}).get(k))
             if has_pending_question(j):
                 out[("waiting", k, j.get("since"))] = waiting_line(k, j)
-            if j["state"] == "in progress" and stale(j, act, now) and not quota_waiting(j, act, now):
+            qw = quota_waiting(j, act, now)
+            if j["state"] == "in progress" and stale(j, act, now) and not qw:
                 out[("stale", k, act)] = (f"stale: {k} ({j.get('agent')}) no beat since {hhmm(act)}: check "
                                           f"{j.get('branch')} in {j.get('worktree')}{running_note(j, (procs or {}).get(k))}")
+            elif qw:
+                alert = _quota_relaunch_alert(k, j, qw)
+                if alert:
+                    out[("quota_relaunch_failed", k, qw.get("failures", 0))] = alert
     claims = branch_claims(root)
     waiting_agents = active_waiting(st, now)
     for agent in AGENTS:
         if agent not in waiting_agents:
             continue
-        job, _ = takeable(root, st, agent, jobs, order, claims)
+        job, _ = takeable(root, st, agent, jobs, order, claims, now=now)
         if not job:
             out[("empty", agent)] = (f"queue empty for {agent.capitalize()}: a worker is waiting with nothing Ready "
                                      "(check in with William)")
@@ -2809,7 +3027,7 @@ def tick(cwd, out=print, now=None, session="<your session>"):
         for k, j in st["jobs"].items():
             w = quota_waiting(j, refresh(root, j, now), now) if j.get("state") == "in progress" else None
             if w:
-                waits[k] = w
+                waits[k] = (j, w)
     todo = []
     for key, line in sorted(cur.items(), key=lambda kv: str(kv[0])):
         kind, jid = key[0], key[1] if len(key) > 1 else ""
@@ -2818,7 +3036,7 @@ def tick(cwd, out=print, now=None, session="<your session>"):
                                f"{jid_branch(st, jid)} --as {session}   (or MERGE_THE_BATCH.py)"))
         elif kind == "waiting":
             todo.append((line, f'python3 tools/ANSWER_A_WORKERS_QUESTION.py {jid} "<answer>"'))
-        elif kind == "stale":
+        elif kind in ("stale", "quota_relaunch_failed"):
             todo.append((line, f"python3 tools/RELAUNCH_A_STALLED_JOB.py {jid} {session}"))
         elif kind == "launch_timeout":
             todo.append((line, f"python3 tools/SEND_A_JOB.py {jid} <agent> {session}   (or let the hopper launch it again)"))
@@ -2833,8 +3051,9 @@ def tick(cwd, out=print, now=None, session="<your session>"):
     out("needs the integrator:" if todo else "needs the integrator: nothing")
     for line, cmd in todo:
         out(f"  {line}\n    -> {cmd}")
-    for k, w in sorted(waits.items()):
-        out(f"  {quota_wait_line(k, w)}")
+    for k, (j, w) in sorted(waits.items()):
+        ready = quota_wait_ready(j, w, now, ignore_backoff=True)
+        out(f"  {quota_wait_line(k, w, now=now, ready=ready)}")
     low = quota_low(now)
     giving = [a for a in AGENTS if not low[a]]
     out("quota: " + ("; ".join(f"{a.capitalize()} gets jobs" if not low[a] else f"{a.capitalize()} below a floor"
@@ -2908,7 +3127,9 @@ def status(cwd, out=print, now=None, readonly=False, show_all=False):
                 continue
             act = refresh(root, j, now)
             left = DEADLINE - (now - act)
-            extra = f"; deadline in {int(left // 60)} min" if j.get("state") == "in progress" and left > 0 else ""
+            qw = quota_waiting(j, act, now)
+            extra = (f"; deadline in {int(left // 60)} min"
+                     if j.get("state") == "in progress" and left > 0 and not qw else "")
             label = waiting_line(k, j) if has_pending_question(j) else f"{k}: {live_label(j, act, now)}"
             resume = f"; resume: {j['resume_cmd']}" if j.get("resume_cmd") else ""
             out(f"{label}; {j.get('branch')}; last sign of life {hhmm(act)}{extra}{resume}")
@@ -2918,7 +3139,7 @@ def status(cwd, out=print, now=None, readonly=False, show_all=False):
             target = ov["agent"] + (f":{ov['model']}" if ov.get("model") else "")
             out(f"override: {jid} -> {target}" + (" (now)" if ov.get("now") else ""))
         for agent in AGENTS:
-            job, why = takeable(root, st, agent, jobs, order, pace=pace)
+            job, why = takeable(root, st, agent, jobs, order, pace=pace, now=now)
             out(f"next for {agent.capitalize()}: " + (f"{job['id']} ({job['item']})" if job else "nothing Ready")
                 + (f" [passed over: {'; '.join(why)}]" if why else ""))
 
@@ -3283,29 +3504,35 @@ def relaunch_full(cwd, jid, session, now=None, out=print, launcher=None, closer=
     if j.get("state") not in ("in progress", "waiting"):
         out(f"refused: {jid} is {j.get('state') or 'not in the queue'}; only a job in progress or waiting can be relaunched")
         return 1
-    return _relaunch_session(root, jid, j, now, out, launcher, closer, finder, f"{session} relaunched {jid}",
-                             f"{jid} ({j.get('agent')}) stalled; relaunched its session with full permissions")
+    rc = _relaunch_session(root, jid, j, now, out, launcher, closer, finder, f"{session} relaunched {jid}",
+                           f"{jid} ({j.get('agent')}) stalled; relaunched its session with full permissions")
+    return 0 if rc == 0 else 1
 
 
-def _relaunch_session(root, jid, j, now, out, launcher, closer, finder, event_text, digest_text):
+def _relaunch_session(root, jid, j, now, out, launcher, closer, finder, event_text, digest_text,
+                      check_in_progress=False):
     """The relaunch itself, for the integrator (relaunch_full) and the hopper (H532): end and close the job's windows,
-    resume its session with the bypass flag, record the beat, an event and a digest line. Returns 0 or 1."""
+    resume its session with the bypass flag, record the beat, an event and a digest line.
+    Returns 0 on success, 2 when no session can be found to resume, or 1 on launch failure."""
     import launch
     agent = j.get("agent")
     finder = finder or find_resume_command
     resume_cmd = j.get("resume_cmd") or finder(agent, j.get("worktree"), taken=j.get("taken"), session=j.get("session"))
     if not resume_cmd:
         out(f"refused: no session to resume for {jid} ({agent}); relaunch it by hand")
-        return 1
+        return 2
     _close_merged_windows(root, now=now, out=out, closer=closer, only={jid})
     launcher = launcher or launch.launch_resume
-    rc, win = launcher(agent, jid, resume_cmd, "", j.get("branch", ""), j.get("worktree", ""), space=j.get("space"),
-                       full=True)
+    res = launcher(agent, jid, resume_cmd, "", j.get("branch", ""), j.get("worktree", ""), space=j.get("space"),
+                   full=True)
+    rc, win = res if isinstance(res, tuple) else (res, None)
     if rc != 0:
         out(f"relaunch failed for {jid} ({agent})")
         return 1
     with locked(state_path(root)) as st:
-        cur = st["jobs"].get(jid, {})
+        cur = st["jobs"].get(jid)
+        if cur is None or (check_in_progress and cur.get("state") != "in progress"):
+            return 0
         cur["resume_cmd"] = resume_cmd
         cur["beat"] = now
         cur.pop("quota_wait", None)
@@ -3767,17 +3994,24 @@ def quota(out=print, now=None):
     return 0
 
 
-def _override_wait_reason(root, st, j, jobs, order, claims, pace, owner):
+def _override_wait_reason(root, st, j, jobs, order, claims, pace, owner, now=None):
     """Why an overridden job isn't takeable yet, or None if it's next to launch (P84)."""
+    t = time.time() if now is None else now
     resolved = resolve_dependencies(jobs, st)
     rj = next((x for x in resolved if x["id"] == j["id"]), j)
     if rj["kind"] == "queued":
         return f"queued after {rj['waits']}" if rj.get("waits") else "queued"
     if pace_limit(pace):
-        pacing = _pacing_jobs(st)
-        if len(pacing) >= pace_limit(pace):
-            return f"pace is {pace} ({', '.join(pacing)} active)"
-    picked, why = takeable(root, st, owner, jobs, order, claims, pace=pace)
+        pacing = _pacing_jobs(st, root=root, now=t)
+        due_held = [k for k, _ in _due_quota_waits(root, st, t, order=order)]
+        if len(pacing) + len(due_held) >= pace_limit(pace):
+            parts = []
+            if pacing:
+                parts.append(f"{', '.join(pacing)} active")
+            if due_held:
+                parts.append(f"{', '.join(due_held)} waiting to resume")
+            return f"pace is {pace} ({'; '.join(parts)})"
+    picked, why = takeable(root, st, owner, jobs, order, claims, pace=pace, now=t)
     if picked and picked["id"] == j["id"]:
         return None
     own_why = [w for w in (why or []) if w.startswith(f"{j['id']}:")]
@@ -3839,7 +4073,7 @@ def send_job(cwd, jid, target, session, cancel=False, out=print, now=None, finde
         if start_now:
             wait_reason = start_now_check(root, st, jid, owner, jobs, order, claims)[1]
         else:
-            wait_reason = _override_wait_reason(root, st, j, jobs, order, claims, pace, owner)
+            wait_reason = _override_wait_reason(root, st, j, jobs, order, claims, pace, owner, now=now)
     eff_model = model or _settings()["models"][agent]
     out(f"override set: {jid} -> {agent}:{eff_model}" + ("" if model else " (from settings)"))
     out(_agent_quota_line(agent, now))
@@ -3984,7 +4218,7 @@ def may_take(job, agent):
     return any(a == agent for a, _ in _job_routes(job, _settings()))
 
 
-def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None, rng=None):
+def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None, rng=None, now=None):
     """(job, agent, model, routed): a returned job first, resumed by its own agent (H196); else the first entry in
     Order that is takeable, launched for whoever _pick_route picks. (None, None, None, None) when nothing can launch.
     One job per agent at a time (William, 2026-12-04: so each job's share of that agent's budget can be measured):
@@ -3995,7 +4229,7 @@ def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None, rng=No
     for j in ordered(jobs, order):
         s = st["jobs"].get(j["id"], {})
         if s.get("state") == "returned" and s.get("agent") not in busy:
-            picked, _ = takeable(root, st, s.get("agent"), jobs, order, claims, pace=pace)
+            picked, _ = takeable(root, st, s.get("agent"), jobs, order, claims, pace=pace, now=now)
             if picked and picked["id"] == j["id"]:
                 if picked.get("bug_route") and not s.get("resume_cmd"):
                     route = _pick_route(dict(picked, brand=s["agent"]), low)
@@ -4021,7 +4255,7 @@ def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None, rng=No
             agent, model, routed = route
         owner = agent if rec else j.get("brand") or agent
         picked, _ = takeable(root, st, owner, jobs, order, claims, pace=pace,
-                               allow={j["id"]} if rec or routed == "random" else None)
+                               allow={j["id"]} if rec or routed == "random" else None, now=now)
         if picked and picked["id"] == j["id"]:
             return picked, agent, model, routed
     return None, None, None, None
@@ -4063,10 +4297,15 @@ def hopper_wake_conditions(root, st, jobs, order, now, claims=None, pace="all at
     for k, j in st["jobs"].items():
         if j.get("state") in WORKING:
             act = refresh(root, j, now, (procs or {}).get(k))
-            if j["state"] == "in progress" and stale(j, act, now) and not quota_waiting(j, act, now):
+            qw = quota_waiting(j, act, now)
+            if j["state"] == "in progress" and stale(j, act, now) and not qw:
                 conds[("stale", k, act)] = (
                     f"stale: {k} ({j.get('agent')}) no beat since {hhmm(act)}: check {j.get('branch')} in {j.get('worktree')}{running_note(j, (procs or {}).get(k))}"
                 )
+            elif qw:
+                alert = _quota_relaunch_alert(k, j, qw)
+                if alert:
+                    conds[("quota_relaunch_failed", k, qw.get("failures", 0))] = alert
     launched = st.get("launched", {})
     for jid, info in list(launched.items()):
         if st["jobs"].get(jid, {}).get("state") in TAKEN:
@@ -4085,11 +4324,11 @@ def hopper_wake_conditions(root, st, jobs, order, now, claims=None, pace="all at
     for k, j in st["jobs"].items():     # William's question goes to the hopper watcher at once (William, 2026-12-07);
         if j.get("state") == "waiting" and j.get("question_kind") != "scope":   # the integrator's wait for the batch
             conds[("question", k, j.get("since"))] = f"question: {k} asks William: {j.get('question', '')}"
-    running = [jid for jid, s in st["jobs"].items() if s.get("state") == "in progress"]   # a waiting job is paused work
-    pending = [jid for jid, info in launched.items()
-               if st["jobs"].get(jid, {}).get("state") not in TAKEN and now - info.get("at", 0) < LAUNCH_TIMEOUT]
-    if not running and not pending:
-        picked, _, _, _ = _next_hopper_candidate(root, st, jobs, order, claims, pace, low=quota_low(now))
+    running = _pacing_jobs(st, root=root, now=now, procs=procs)     # waiting and quota-paused jobs don't occupy a slot
+    pending = list(_pending_launches(st, now=now))
+    due_resumes = _due_quota_waits(root, st, now, order=order, procs=procs)
+    if not running and not pending and not due_resumes:
+        picked, _, _, _ = _next_hopper_candidate(root, st, jobs, order, claims, pace, low=quota_low(now), now=now)
         if picked is None:
             done_ids = [jid for jid, s in st["jobs"].items() if s.get("state") == "done"]
             done_ids += [jid for jid, rec in st.get("bakeoffs", {}).items() if rec.get("phase") == "review"]
@@ -4132,7 +4371,7 @@ def relaunch_idle(st, now, out=print, cpu_fn=None):
 
 def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=None, procs=None,
                 launch_integrator=False, integrator_launcher=None, resume_launcher=None, window_closer=None,
-                idle_cpu_fn=None):
+                idle_cpu_fn=None, quota_launcher=None):
     """One poll of the hopper (H185, H197, H207). Returns (action, exit_code, detail, seen_key):
     action is 'exit', 'launched', 'dry', or 'wait'."""
     now = now or time.time()
@@ -4141,8 +4380,8 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
     if not dry_run:
         with locked(state_path(root)) as _st:
             expire_hand_launches(_st, now)
+            _sync_quota_waits_locked(root, _st, now, out=out, procs=procs)     # H532/H603: confirm/clear holds first
         _close_merged_windows(root, now=now, out=out, closer=window_closer)
-        resume_quota_waits(root, now, out=out, procs=procs, closer=window_closer)     # H532
         report_work_decisions(root, now, out)
         mark_digested_feedback(root, out=out)
         queue_feedback_digest(root, now=now, out=out)
@@ -4154,6 +4393,7 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
     pace, _ = main_pace(root)
     claims = branch_claims(root)
     launch_target = None
+    quota_resume_target = None
     int_launch = None
     exit_result = None
     abandoned_now = False
@@ -4200,8 +4440,26 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                 st.get("overrides", {}).pop(picked["id"], None)
                 launch_target = (picked, target_agent, None, model, "rule")
         if exit_result is None and int_launch is None and launch_target is None:
-            pacing = _pacing_jobs(st)
-            pending = list(st.get("launched", {}).items())
+            # H603: prefer eligible quota-held work ahead of fresh work, bounded by pace and pending launches.
+            due = _due_quota_waits(root, st, now, order=order, procs=procs)
+            if due:
+                if _hopper_free_slots(root, st, pace, now=now, procs=procs) > 0:
+                    resume_jid, resume_snap = due[0]
+                    if dry_run:
+                        out(f"would resume {resume_jid} ({resume_snap.get('agent')}: quota back)")
+                        return "dry", 0, None, None
+                    quota_resume_target = (resume_jid, resume_snap)
+                else:
+                    if dry_run:
+                        pacing = _pacing_jobs(st, root=root, now=now, procs=procs)
+                        pending = list(_pending_launches(st, now=now).items())
+                        why = f"{', '.join(pacing)} active" if pacing else f"{pending[0][0]} launched, awaiting take"
+                        out(f"waiting: {why}")
+                        return "dry", 0, None, None
+                    exit_result = ("wait", None, None, None)
+        if exit_result is None and int_launch is None and launch_target is None and quota_resume_target is None:
+            pacing = _pacing_jobs(st, root=root, now=now, procs=procs)
+            pending = list(_pending_launches(st, now=now).items())
             # Launches go one at a time (a pending launch must be taken first, so two never pick the same job);
             # under "two at a time" a second starts beside one in progress (William, 2026-12-04).
             if pending or len(pacing) >= (pace_limit(pace) or 1):
@@ -4212,7 +4470,7 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                 exit_result = ("wait", None, None, None)
             else:
                 picked, target_agent, model, routed = _next_hopper_candidate(root, st, jobs, order, claims, pace,
-                                                                             low=quota_low(now))
+                                                                             low=quota_low(now), now=now)
                 if picked is not None:
                     if picked["id"] in st.get("launched", {}):
                         exit_result = ("wait", None, None, None)
@@ -4248,6 +4506,24 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
         out(f"{hhmm(now)} launched integrator ({int_session})")
         sys.stdout.flush()
         return "exit", 0, detail, key
+    if quota_resume_target is not None:
+        resume_jid, resume_snap = quota_resume_target
+        q_launcher = quota_launcher
+        if q_launcher is None:
+            if resume_launcher is not None:
+                def q_launcher(agent, jid, resume_cmd, _notes, branch, worktree, space=None, full=True):
+                    return resume_launcher(agent, jid, {**resume_snap, "resume_cmd": resume_cmd})
+            elif custom_launcher:
+                def q_launcher(agent, jid, resume_cmd, _notes, branch, worktree, space=None, full=True):
+                    return launcher(agent)
+        outcome = _resume_one_quota_wait(
+            root, resume_jid, now, pace=pace, out=out, procs=procs,
+            launcher=q_launcher, closer=window_closer,
+        )
+        if outcome == "resumed":
+            sys.stdout.flush()
+            return "launched", None, resume_jid, None
+        return "wait", None, None, None
     picked, target_agent, prev_resume, model, routed = launch_target
     if prev_resume is not None:
         if resume_launcher is not None:
@@ -4298,7 +4574,7 @@ def hopper_has_work(root, now=None):
             return True
         if st.get("launched"):
             return True
-        picked, _, _, _ = _next_hopper_candidate(root, st, jobs, order, branch_claims(root), pace, low=quota_low(now))
+        picked, _, _, _ = _next_hopper_candidate(root, st, jobs, order, branch_claims(root), pace, low=quota_low(now), now=now)
         return picked is not None
 
 
@@ -4388,7 +4664,7 @@ def hopper(cwd, dry_run=False, launcher=None, out=print, now=None, sleep=time.sl
             for k, j in st["jobs"].items():
                 if j.get("state") == "in progress":
                     act = refresh(root, j, t0)
-                    if stale(j, act, t0):
+                    if stale(j, act, t0) and not quota_waiting(j, act, t0):
                         seen.add(("stale", k, act))
         import hopper_picture
         tty_draw = (forever and out is print and sys.stdout.isatty()

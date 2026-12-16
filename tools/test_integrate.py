@@ -1983,7 +1983,7 @@ with patch.object(job, "_quota_left", _fake_quota), patch.object(job, "_settings
         _w = st["jobs"]["H519"].get("quota_wait")
     check("stale with the quota under a floor: marked as waiting with the reset, not reported stale, not resumed",
           _w and _w["reset"] == _RESET and not any(k[0] == "stale" for k in _conds) and not _launched
-          and any("H519: waiting for Codex's quota (back" in x for x in _said), (_w, _said, _conds))
+          and any("H519: Waiting for Codex quota (resets " in x for x in _said), (_w, _said, _conds))
     job.resume_quota_waits(_q, _RESET - 60, out=_said.append, launcher=_fake_launch, closer=lambda w: 0)
     check("it keeps waiting until the reset", not _launched)
     job.resume_quota_waits(_q, _RESET + 60, out=_said.append, launcher=_fake_launch, closer=lambda w: 0)
@@ -2001,6 +2001,369 @@ with patch.object(job, "_quota_left", _fake_quota), patch.object(job, "_settings
     check("stale with quota left is reported to the integrator and never resumed",
           not _launched and any(k[0] == "stale" for k in _conds), (_launched, _conds))
 shutil.rmtree(_q, ignore_errors=True)
+
+# H603: quota-paused jobs release only the execution slot, keep exclusive files/deps/ownership/bakeoff role, report
+# provider+reset (and post-reset capacity wait) across status/board/tick/startup, and resume within pace limits.
+import startup as _startup603
+_q603 = repo()
+try:
+    write(_q603, "tools/shared.py", "shared = 1\n")
+    write(_q603, "tools/active.py", "active = 1\n")
+    write(_q603, "tools/indep.py", "indep = 1\n")
+    write(_q603, "tools/dep.py", "dep = 1\n")
+    write(_q603, "tools/extra.py", "extra = 1\n")
+    write(_q603, "tools/other.py", "other = 1\n")
+    write(_q603, "BOARD.md",
+          f"# Board\n\nOrder: H599, H598, H593, H605, H606, H602, H604, H607\nPace: two at a time\n\n"
+          f"{job.START}\n{job.END}\n")
+    write(_q603, "docs/handoff/H599-codex.md",
+          "### H599 — Codex job\n\nAuthor: x | Date: 2026-12-16 | Status: open | For: large, codex\n\nTouches: tools/shared.py.\n")
+    write(_q603, "docs/handoff/H598-claude.md",
+          "### H598 — Claude job\n\nAuthor: x | Date: 2026-12-16 | Status: open | For: large, claude\n\nTouches: tools/other.py.\n")
+    write(_q603, "docs/handoff/H593-active.md",
+          "### H593 — Active job\n\nAuthor: x | Date: 2026-12-16 | Status: open | For: large, claude\n\nTouches: tools/active.py.\n")
+    write(_q603, "docs/handoff/H605-overlap.md",
+          "### H605 — Overlapping Gemini\n\nAuthor: x | Date: 2026-12-16 | Status: open | For: large, gemini\n\nTouches: tools/shared.py.\n")
+    write(_q603, "docs/handoff/H606-dependent.md",
+          "### H606 — Dependent Gemini\n\nAuthor: x | Date: 2026-12-16 | Status: queued | For: large, gemini | Waits for: H599\n\nTouches: tools/dep.py.\n")
+    write(_q603, "docs/handoff/H602-gemini.md",
+          "### H602 — Independent Gemini\n\nAuthor: x | Date: 2026-12-16 | Status: open | For: large, gemini\n\nTouches: tools/indep.py.\n")
+    write(_q603, "docs/handoff/H604-fresh.md",
+          "### H604 — Fresh Gemini\n\nAuthor: x | Date: 2026-12-16 | Status: open | For: large, gemini\n\nTouches: tools/extra.py.\n")
+    write(_q603, "docs/handoff/H607-manual.md",
+          "### H607 — Manual now\n\nAuthor: x | Date: 2026-12-16 | Status: open | For: large, gemini\n\nTouches: tools/extra.py.\n")
+    sh(_q603, "git", "add", ".")
+    sh(_q603, "git", "commit", "-m", "H603 fixtures")
+
+    _T603 = _time.time() + 200000
+    _R603 = _T603 + 3 * 3600
+    _t603_1 = _T603 + job.DEADLINE + 60
+    _q603_cfg = {
+        "quota_floor_5h": {"claude": .2, "codex": .2, "gemini": .2},
+        "quota_floor_weekly": {"claude": .1, "codex": .1, "gemini": .1},
+        "routes": {"large": [("codex", None), ("gemini", None), ("claude", None)],
+                   "bug": [("codex", None), ("gemini", None), ("claude", None)]},
+        "models": {"claude": "opus", "codex": "gpt", "gemini": "neon"},
+    }
+    _q603_mode = {"codex": ("low", _R603), "claude": ("ok", None), "gemini": ("ok", None)}
+
+    def _q603_quota(agent, now, resets=None):
+        mode, r = _q603_mode.get(agent, ("ok", None))
+        if mode == "missing":
+            return {}
+        if r is not None and resets is not None:
+            resets[f"{agent}-5h"] = r
+        val = 0.0 if (mode == "low" and (r is None or now < r)) else 0.9
+        return {f"{agent}-5h": val, f"{agent}-weekly": 0.9}
+
+    # 1. H599 (Codex, quota_wait + paired role) and H593 (Claude, active) at pace two:
+    #    unrelated Gemini H602 launches and takes, while overlapping H605 and dependent H606 stay blocked.
+    with job.locked(job.state_path(_q603)) as _s:
+        _s["jobs"] = {
+            "H599": {"state": "in progress", "agent": "codex", "beat": _T603, "taken": _T603,
+                     "branch": "codex/h599-codex", "worktree": "/tmp/wt-h599",
+                     "resume_cmd": "codex resume s599", "session": "s599",
+                     "quota_wait": {"agent": "codex", "reset": _R603, "since": _t603_1}},
+            "H593": {"state": "in progress", "agent": "claude", "beat": _t603_1, "taken": _t603_1,
+                     "branch": "claude/h593-active", "worktree": "/tmp/wt-h593", "session": "s593"},
+        }
+        _s["bakeoffs"] = {"H599": {"contenders": [{"label": "A", "spec": "codex+claude", "agent": "codex", "model": None,
+                                                   "challenger": {"agent": "claude", "model": None}}],
+                                   "built": [], "phase": "building", "role": "coder"}}
+    with patch.object(job, "_quota_left", _q603_quota), patch.object(job, "_settings", lambda: _q603_cfg):
+        _st_lines = []
+        job.status(_q603, out=_st_lines.append, now=_t603_1, readonly=True)
+        _st_txt = "\n".join(_st_lines)
+        _reset_hhmm = job.hhmm(_R603)
+        check("H603: status reports Waiting for Codex quota with local reset time and shows H602 next for Gemini",
+              f"H599: Waiting for Codex quota (resets {_reset_hhmm})" in _st_txt
+              and "**Stale**" not in _st_txt
+              and "next for Gemini: H602" in _st_txt
+              and "H605: overlaps H599 (tools/shared.py)" in _st_txt, _st_lines)
+        with job.state_read(job.state_path(_q603), readonly=True) as _s:
+            _j603, _o603 = job.main_view(_q603)
+            _p_gem, _w_gem = job.takeable(_q603, _s, "gemini", _j603, _o603, pace="two at a time", now=_t603_1)
+            _ov_h605 = job._override_wait_reason(_q603, _s, next(x for x in _j603 if x["id"] == "H605"),
+                                                 _j603, _o603, {}, "two at a time", "gemini", now=_t603_1)
+            _ov_h602 = job._override_wait_reason(_q603, _s, next(x for x in _j603 if x["id"] == "H602"),
+                                                 _j603, _o603, {}, "two at a time", "gemini", now=_t603_1)
+            _sn_h605, _sn_why = job.start_now_check(_q603, _s, "H605", "gemini", _j603, _o603, {})
+            _sn_h607, _sn_why7 = job.start_now_check(_q603, _s, "H607", "gemini", _j603, _o603, {})
+        check("H603: paused job keeps exclusive files and deps while freeing execution slot for unrelated Gemini work",
+              _p_gem and _p_gem["id"] == "H602"
+              and any("H605: overlaps H599" in w for w in _w_gem)
+              and _ov_h602 is None and "overlaps H599" in (_ov_h605 or "")
+              and _sn_h605 is None and "overlaps H599" in (_sn_why or "")
+              and _sn_h607 and _sn_h607["id"] == "H607" and _sn_why7 is None,
+              (_p_gem and _p_gem["id"], _w_gem, _ov_h602, _ov_h605, _sn_why, _sn_h607 and _sn_h607["id"]))
+        _live603 = _startup603.collect_live_jobs(_q603, now=_t603_1)
+        _acts603 = _startup603.integrator_next_actions(None, [], None, _live603, 3)
+        _h599_live = dict(_live603).get("H599") or {}
+        check("H603: startup shared status reports quota_wait with provider+reset instead of stale",
+              _h599_live.get("state") == "quota_wait"
+              and f"Waiting for Codex quota (resets {_reset_hhmm})" in _h599_live.get("label", "")
+              and not any("Inspect stale job H599" in a for a in _acts603)
+              and any("Waiting for Codex quota" in a for a in _acts603), (_h599_live, _acts603))
+        _launched603 = []
+        _step_act = job.hopper_step(_q603, now=_t603_1,
+                                    launcher=lambda *a: (_launched603.append(a), 0)[1],
+                                    window_closer=lambda w: 0, out=lambda *_: None)
+        _took603 = job.take(_q603, "gemini", "gem-h603-session", now=_t603_1, out=lambda *_: None)
+        with job.state_read(job.state_path(_q603), readonly=True) as _s:
+            _h599_after = _s["jobs"]["H599"]
+            _bk_after = _s.get("bakeoffs", {}).get("H599")
+        check("H603: hopper launches and Gemini takes H602 while H599 keeps ownership, worktree, branch and paired role",
+              _step_act[:3] == ("launched", None, "H602") and _launched603 == [("gemini",)]
+              and _took603 == "H602"
+              and _h599_after["session"] == "s599" and _h599_after["worktree"] == "/tmp/wt-h599"
+              and _h599_after["branch"] == "codex/h599-codex"
+              and _bk_after and _bk_after.get("role") == "coder",
+              (_step_act, _launched603, _took603, _h599_after, _bk_after))
+        # Explicit --now dispatch still launches H607 beside H593 + H602 (capacity full at pace 2).
+        with job.locked(job.state_path(_q603)) as _s:
+            _s["overrides"] = {"H607": {"agent": "gemini", "now": True}}
+        _launched603.clear()
+        _now_act = job.hopper_step(_q603, now=_t603_1 + 10,
+                                   launcher=lambda *a: (_launched603.append(a), 0)[1],
+                                   window_closer=lambda w: 0, out=lambda *_: None)
+        check("H603: explicit --now manual dispatch still launches past pace when files are clear",
+              _now_act[:3] == ("launched", None, "H607") and _launched603 == [("gemini",)],
+              (_now_act, _launched603))
+
+    # 2. Two due quota resets race a pending launch at pace two: 0 free -> 1 free -> 2nd free; held ahead of fresh.
+    _q603_mode["codex"] = ("low", _R603)
+    _q603_mode["claude"] = ("low", _R603)
+    _q603_mode["gemini"] = ("ok", None)
+    _t603_post = _R603 + 60
+    with job.locked(job.state_path(_q603)) as _s:
+        _s["bakeoffs"] = {}
+        _s["overrides"] = {}
+        _s["jobs"] = {
+            "H599": {"state": "in progress", "agent": "codex", "beat": _T603, "taken": _T603,
+                     "branch": "HEAD", "resume_cmd": "codex resume s599", "session": "s599",
+                     "quota_wait": {"agent": "codex", "reset": _R603, "since": _t603_1}},
+            "H598": {"state": "in progress", "agent": "claude", "beat": _T603, "taken": _T603,
+                     "branch": "HEAD", "resume_cmd": "claude --resume s598", "session": "s598",
+                     "quota_wait": {"agent": "claude", "reset": _R603, "since": _t603_1 + 10}},
+            "H593": {"state": "in progress", "agent": "gemini", "beat": _t603_post, "taken": _t603_post,
+                     "branch": "HEAD", "session": "s593"},
+        }
+        _s["launched"] = {"H602": {"at": _t603_post - 10, "agent": "gemini", "routed": "rule"}}
+    _qresumed = []
+    _qfresh = []
+    _fake_qlaunch = lambda *a, **k: (_qresumed.append((a[0], a[1], a[2])), (0, None))[1]
+    _fake_fresh = lambda *a: (_qfresh.append(a), (0, None))[1]
+    with patch.object(job, "_quota_left", _q603_quota), patch.object(job, "_settings", lambda: _q603_cfg):
+        # Zero free slots (H593 active + H602 pending = 2): repeated polls do not resume or oversubscribe.
+        _p1 = job.hopper_step(_q603, now=_t603_post, launcher=_fake_fresh, quota_launcher=_fake_qlaunch,
+                              window_closer=lambda w: 0, out=lambda *_: None)
+        _p2 = job.hopper_step(_q603, now=_t603_post + 20, launcher=_fake_fresh, quota_launcher=_fake_qlaunch,
+                              window_closer=lambda w: 0, out=lambda *_: None)
+        _direct0 = job.resume_quota_waits(_q603, _t603_post + 25, out=lambda *_: None,
+                                          launcher=_fake_qlaunch, closer=lambda w: 0)
+        _slot_status, _slot_tick = [], []
+        job.status(_q603, out=_slot_status.append, now=_t603_post + 25, readonly=True)
+        with patch.object(job, "work_decisions", lambda *_: {}):
+            job.tick(_q603, out=_slot_tick.append, now=_t603_post + 25)
+        with job.state_read(job.state_path(_q603), readonly=True) as _s:
+            _slot_tbl = job.table(_q603, _s, *job.main_view(_q603), _t603_post + 25)
+        _slot_live = dict(_startup603.collect_live_jobs(_q603, now=_t603_post + 25))
+        check("H603: two due resets with zero free slots (active + pending launch) wait without oversubscribing",
+              _p1[0] == "wait" and _p2[0] == "wait" and not _direct0 and not _qresumed and not _qfresh
+              and any("H599: Waiting for a worker slot" in l for l in _slot_status)
+              and any("H598: Waiting for a worker slot" in l for l in _slot_status)
+              and any("H599: Waiting for a worker slot" in l for l in _slot_tick)
+              and not any("stale:" in l for l in _slot_tick)
+              and "Waiting for a worker slot" in _slot_tbl
+              and "Waiting for a worker slot" in _slot_live["H599"]["label"]
+              and _slot_live["H599"]["state"] == "quota_wait",
+              (_p1, _p2, _qresumed, _slot_status, _slot_tick, _slot_live["H599"]))
+
+        # One free slot opens (H593 finishes, H602 still pending launch): exactly one held job resumes ahead of fresh H604.
+        with job.locked(job.state_path(_q603)) as _s:
+            _s["jobs"]["H593"]["state"] = "done"
+        _p3 = job.hopper_step(_q603, now=_t603_post + 40, launcher=_fake_fresh, quota_launcher=_fake_qlaunch,
+                              window_closer=lambda w: 0, out=lambda *_: None)
+        _p4 = job.hopper_step(_q603, now=_t603_post + 50, launcher=_fake_fresh, quota_launcher=_fake_qlaunch,
+                              window_closer=lambda w: 0, out=lambda *_: None)
+        with job.state_read(job.state_path(_q603), readonly=True) as _s:
+            _h599_res = _s["jobs"]["H599"]
+            _h598_wait = _s["jobs"]["H598"]
+        check("H603: one free slot resumes exactly one held session ahead of fresh work and never duplicates",
+              _p3[:3] == ("launched", None, "H599") and _p4[0] == "wait"
+              and _qresumed == [("codex", "H599", "codex resume s599")] and not _qfresh
+              and not _h599_res.get("quota_wait") and _h599_res["session"] == "s599"
+              and _h599_res["beat"] == _t603_post + 40
+              and isinstance(_h598_wait.get("quota_wait"), dict),
+              (_p3, _p4, _qresumed, _qfresh, _h599_res, _h598_wait))
+
+        # Second slot opens (H602 finishes): H598 resumes its same session next, and repeated poll does nothing.
+        with job.locked(job.state_path(_q603)) as _s:
+            _s["launched"].pop("H602", None)
+        _p5 = job.hopper_step(_q603, now=_t603_post + 70, launcher=_fake_fresh, quota_launcher=_fake_qlaunch,
+                              window_closer=lambda w: 0, out=lambda *_: None)
+        _p6 = job.hopper_step(_q603, now=_t603_post + 80, launcher=_fake_fresh, quota_launcher=_fake_qlaunch,
+                              window_closer=lambda w: 0, out=lambda *_: None)
+        with job.state_read(job.state_path(_q603), readonly=True) as _s:
+            _h598_res = _s["jobs"]["H598"]
+        check("H603: second slot opening resumes the second held session once with no duplicate launches",
+              _p5[:3] == ("launched", None, "H598") and _p6[0] == "wait"
+              and _qresumed == [("codex", "H599", "codex resume s599"), ("claude", "H598", "claude --resume s598")]
+              and not _h598_res.get("quota_wait") and _h598_res["session"] == "s598",
+              (_p5, _p6, _qresumed, _h598_res))
+
+    # 3. Compare low quota, healthy quota, resumed activity, worker question, failed relaunch, and unknown reset.
+    with patch.object(job, "_quota_left", _q603_quota), patch.object(job, "_settings", lambda: _q603_cfg), \
+         patch.object(job, "work_decisions", lambda *_: {}):
+        # 3a: Genuine stale (healthy quota) vs low quota vs worker question across status, tick and startup.
+        _q603_mode["codex"] = ("low", _R603)
+        _q603_mode["claude"] = ("ok", None)
+        _q603_mode["gemini"] = ("ok", None)
+        with job.locked(job.state_path(_q603)) as _s:
+            _s["launched"] = {}
+            _s["jobs"] = {
+                "H599": {"state": "in progress", "agent": "codex", "beat": _T603, "taken": _T603,
+                         "branch": "HEAD", "resume_cmd": "codex resume s599", "session": "s599"},
+                "H598": {"state": "in progress", "agent": "claude", "beat": _T603, "taken": _T603,
+                         "branch": "HEAD", "resume_cmd": "claude --resume s598", "session": "s598"},
+                "H593": {"state": "waiting", "agent": "gemini", "beat": _T603, "taken": _T603,
+                         "since": _T603, "branch": "HEAD", "session": "s593",
+                         "question": "Pick option A or B?", "question_kind": "behaviour"},
+            }
+        _cmp_status, _cmp_tick = [], []
+        job.status(_q603, out=_cmp_status.append, now=_t603_1, readonly=True)
+        job.tick(_q603, out=_cmp_tick.append, now=_t603_1)
+        _cmp_live = dict(_startup603.collect_live_jobs(_q603, now=_t603_1))
+        check("H603: low quota waits while genuine stale (healthy quota) and worker questions stay visible",
+              any("H599: Waiting for Codex quota" in l for l in _cmp_status)
+              and any("H598: **Stale**" in l for l in _cmp_status)
+              and any("waiting: H593 asks William: Pick option A or B?" in l for l in _cmp_status)
+              and any("stale: H598" in l for l in _cmp_tick)
+              and not any("stale: H599" in l for l in _cmp_tick)
+              and any("H599: Waiting for Codex quota" in l for l in _cmp_tick)
+              and any("waiting: H593 asks William:" in l for l in _cmp_tick)
+              and _cmp_live["H599"]["state"] == "quota_wait"
+              and _cmp_live["H598"]["state"] == "stale"
+              and _cmp_live["H593"]["state"] == "waiting",
+              (_cmp_status, _cmp_tick, _cmp_live))
+
+        # 3b: Fresh activity clears quota_wait, restores active status and reclaims slot without spurious relaunch.
+        _qresumed.clear()
+        with job.locked(job.state_path(_q603)) as _s:
+            _s["jobs"] = {
+                "H599": {"state": "in progress", "agent": "codex", "beat": _t603_1 + 30, "taken": _T603,
+                         "branch": "HEAD", "resume_cmd": "codex resume s599", "session": "s599",
+                         "quota_wait": {"agent": "codex", "reset": _R603, "since": _t603_1}},
+            }
+        _act_status, _act_tick = [], []
+        job.status(_q603, out=_act_status.append, now=_t603_1 + 60, readonly=True)
+        job.tick(_q603, out=_act_tick.append, now=_t603_1 + 60)
+        job.resume_quota_waits(_q603, _t603_1 + 60, out=lambda *_: None, launcher=_fake_qlaunch, closer=lambda w: 0)
+        with job.state_read(job.state_path(_q603), readonly=True) as _s:
+            _h599_act = _s["jobs"]["H599"]
+            _pace_act = job._pacing_jobs(_s, root=_q603, now=_t603_1 + 60)
+        check("H603: fresh activity clears quota_wait, restores In progress, reclaims slot, and does not relaunch",
+              any("H599: In progress (codex" in l for l in _act_status)
+              and not any("Waiting for" in l or "stale:" in l for l in _act_tick)
+              and not _h599_act.get("quota_wait") and _pace_act == ["H599"] and not _qresumed,
+              (_act_status, _act_tick, _h599_act, _pace_act, _qresumed))
+
+        # 3c: Failed relaunch keeps quota_wait, backs off without spinning, retries after backoff, and alerts on missing session.
+        _q603_mode["codex"] = ("ok", None)
+        _fail_calls = []
+        _should_fail = {"v": True}
+        def _flaky_launch(*a, **k):
+            _fail_calls.append(a[:3])
+            return (1, None) if _should_fail["v"] else (0, None)
+        with job.locked(job.state_path(_q603)) as _s:
+            _s["jobs"] = {
+                "H599": {"state": "in progress", "agent": "codex", "beat": _T603, "taken": _T603,
+                         "branch": "HEAD", "resume_cmd": "codex resume s599", "session": "s599",
+                         "quota_wait": {"agent": "codex", "reset": _R603, "since": _t603_1}},
+            }
+        _r_fail1 = job.resume_quota_waits(_q603, _t603_post, out=lambda *_: None, launcher=_flaky_launch, closer=lambda w: 0)
+        _r_spin = job.resume_quota_waits(_q603, _t603_post + 30, out=lambda *_: None, launcher=_flaky_launch, closer=lambda w: 0)
+        with job.state_read(job.state_path(_q603), readonly=True) as _s:
+            _w_fail = dict(_s["jobs"]["H599"].get("quota_wait") or {})
+        _should_fail["v"] = False
+        _r_retry = job.resume_quota_waits(_q603, _t603_post + job.QUOTA_RETRY_BACKOFF + 10,
+                                          out=lambda *_: None, launcher=_flaky_launch, closer=lambda w: 0)
+        check("H603: failed relaunch keeps quota_wait, avoids spinning during backoff, and recovers on retry",
+              _r_fail1 == [] and _r_spin == [] and len(_fail_calls) == 2 and _r_retry == ["H599"]
+              and _w_fail.get("failures") == 1 and not _w_fail.get("resuming_at")
+              and _w_fail.get("retry_at") == _t603_post + job.QUOTA_RETRY_BACKOFF,
+              (_r_fail1, _r_spin, _r_retry, _fail_calls, _w_fail))
+
+        # Missing resume_cmd alerts the integrator without dropping the job or spinning.
+        with job.locked(job.state_path(_q603)) as _s:
+            _s["jobs"] = {
+                "H599": {"state": "in progress", "agent": "codex", "beat": _T603, "taken": _T603,
+                         "branch": "HEAD", "session": "s599",
+                         "quota_wait": {"agent": "codex", "reset": _R603, "since": _t603_1}},
+            }
+        job.resume_quota_waits(_q603, _t603_post, out=lambda *_: None, launcher=_fake_qlaunch,
+                               closer=lambda w: 0, finder=lambda *a, **k: None)
+        with job.state_read(job.state_path(_q603), readonly=True) as _s:
+            _conds_nosess = job.conditions(_q603, _s, *job.main_view(_q603), _t603_post + 10)
+            _w_nosess = _s["jobs"]["H599"].get("quota_wait")
+        check("H603: missing resume session preserves quota_wait and alerts the integrator",
+              _w_nosess and _w_nosess.get("last_error") == "no session to resume"
+              and any(k[0] == "quota_relaunch_failed" for k in _conds_nosess),
+              (_w_nosess, _conds_nosess))
+
+        # 3d: Unknown reset (reset=None): waits while low, avoids spinning when samples vanish, resumes after cooldown or healthy sample.
+        _qresumed.clear()
+        _q603_mode["codex"] = ("low", None)
+        with job.locked(job.state_path(_q603)) as _s:
+            _s["jobs"] = {
+                "H599": {"state": "in progress", "agent": "codex", "beat": _T603, "taken": _T603,
+                         "branch": "HEAD", "resume_cmd": "codex resume s599", "session": "s599"},
+            }
+        job.resume_quota_waits(_q603, _t603_1, out=lambda *_: None, launcher=_fake_qlaunch, closer=lambda w: 0)
+        _unk_status = []
+        job.status(_q603, out=_unk_status.append, now=_t603_1, readonly=True)
+        # Samples vanish shortly after: must not spin immediately, then resumes after UNKNOWN_RESET_RETRY.
+        _q603_mode["codex"] = ("missing", None)
+        _unk_early = job.resume_quota_waits(_q603, _t603_1 + 60, out=lambda *_: None, launcher=_fake_qlaunch, closer=lambda w: 0)
+        _unk_later = job.resume_quota_waits(_q603, _t603_1 + job.UNKNOWN_RESET_RETRY + 10,
+                                            out=lambda *_: None, launcher=_fake_qlaunch, closer=lambda w: 0)
+        # And when a confirmed healthy sample arrives early, it resumes immediately without waiting UNKNOWN_RESET_RETRY.
+        _qresumed.clear()
+        with job.locked(job.state_path(_q603)) as _s:
+            _s["jobs"] = {
+                "H599": {"state": "in progress", "agent": "codex", "beat": _T603, "taken": _T603,
+                         "branch": "HEAD", "resume_cmd": "codex resume s599", "session": "s599",
+                         "quota_wait": {"agent": "codex", "reset": None, "since": _t603_1}},
+            }
+        _q603_mode["codex"] = ("ok", None)
+        _unk_healthy = job.resume_quota_waits(_q603, _t603_1 + 60, out=lambda *_: None, launcher=_fake_qlaunch, closer=lambda w: 0)
+        check("H603: unknown reset reports provider without fake time, avoids spinning when samples vanish, and recovers",
+              any("H599: Waiting for Codex quota;" in l for l in _unk_status)
+              and _unk_early == [] and _unk_later == ["H599"] and _unk_healthy == ["H599"],
+              (_unk_status, _unk_early, _unk_later, _unk_healthy))
+
+        # 3e: In-flight resume reservation (resuming_at) blocks duplicate relaunch and counts toward pace.
+        _qresumed.clear()
+        with job.locked(job.state_path(_q603)) as _s:
+            _s["jobs"] = {
+                "H599": {"state": "in progress", "agent": "codex", "beat": _T603, "taken": _T603,
+                         "branch": "HEAD", "resume_cmd": "codex resume s599", "session": "s599",
+                         "quota_wait": {"agent": "codex", "reset": _R603, "since": _t603_1, "resuming_at": _t603_post}},
+                "H598": {"state": "in progress", "agent": "claude", "beat": _T603, "taken": _T603,
+                         "branch": "HEAD", "resume_cmd": "claude --resume s598", "session": "s598",
+                         "quota_wait": {"agent": "claude", "reset": _R603, "since": _t603_1 + 10}},
+                "H593": {"state": "in progress", "agent": "gemini", "beat": _t603_post, "taken": _t603_post,
+                         "branch": "HEAD", "session": "s593"},
+            }
+        _q603_mode["codex"] = ("ok", None)
+        _q603_mode["claude"] = ("ok", None)
+        _inflight = job.resume_quota_waits(_q603, _t603_post + 5, out=lambda *_: None,
+                                           launcher=_fake_qlaunch, closer=lambda w: 0)
+        check("H603: in-flight resume reservation prevents duplicate launch and reserves its pace slot",
+              _inflight == [] and not _qresumed, (_inflight, _qresumed))
+finally:
+    shutil.rmtree(os.path.dirname(job.worktree_for(_q603, "H602")), ignore_errors=True)
+    shutil.rmtree(_q603, ignore_errors=True)
 
 # job.run() uses time.monotonic(), so a wall-clock jump (Mac sleep) does not trip the watchdog.
 _wall = [1000.0]

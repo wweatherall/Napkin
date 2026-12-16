@@ -100,7 +100,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H600 | large, Gemini · 4 | Paired job in progress | Keep a pull linked to the target face through later edits (T334) | [H600](docs/handoff/H600-linked-pull.md) |  |
 | H601 | large (bug route), Gemini · 4 | Paired job in progress | Drill screws along the local normal of a curved face (T336) | [H601](docs/handoff/H601-curved-screws.md) |  |
 | H602 | large (bug route), Gemini · 0 | Paired job in progress | Keep axis lines continuous when zoomed past the origin (T326) | [H602](docs/handoff/H602-axis-coverage.md) |  |
-| H603 | large (bug route), Gemini · 1 | **Done**: for review (gemini) | Free worker slots during quota holds and resume within the pace limit | [H603](docs/handoff/H603-quota-slots.md) |  |
 
 <!-- end of job table -->
 

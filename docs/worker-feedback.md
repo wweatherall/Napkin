@@ -1453,3 +1453,7 @@
 ### 2026-12-16 00:51 — H596 (gemini, e8568e29-0dae-4ad5-a18d-55fd1f33b5a9, first submit)
 - **How was working on this job in our code base?** Smooth, well-scoped investigation: the reading path pointed straight at every subtle gap (return_job clearing questions before notes, multi-branch stacking picking one done branch, cross-agent session env suffixing, and abandoned launch windows skipped after same-agent replacement takes), and disposable repos + fakes made verifying all six areas fast and completely isolated.
 - **Any improvements you can think of?** Note in tools/job.py's locked() docstring that returning early inside the context manager still writes back the queue file, so refusal checks that must avoid touching the queue file belong before entering locked().
+
+### 2026-12-16 01:38 — H603 (gemini, dfc2ebbf-6f7e-41ab-b378-9de73280c3be, first submit)
+- **How was working on this job in our code base?** The brief's Today snapshot, exact reading path (naming every function in job.py plus startup.py and H532 fixtures), and three concrete 'What can fail' scenarios made the root cause and invariants immediately clear.
+- **Any improvements you can think of?** None major; noting that handoff.touches_named requires a repo-relative path with a slash (e.g. tools/a.py) when building synthetic fixtures in test_integrate.py saves a quick surprise.
