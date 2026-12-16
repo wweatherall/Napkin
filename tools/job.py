@@ -1505,9 +1505,15 @@ def wait_for_gate(cwd, cmd, out=print, sleep=time.sleep, limit=None):
 
 def run(cwd, cmd, limit=None, out=print):
     """Run cmd in its own process group; past limit (HUNG_AFTER) stop the group: the worker is woken either way."""
+    from load_slack import sample
+
     cmd = absolute_log_file(cwd, cmd)
     wait_for_gate(cwd, cmd, out)
     limit = limit or HUNG_AFTER
+    load, slack = sample()
+    if slack > 1:
+        print(f"run: busy machine (load_1m={load:.2f}, {os.cpu_count() or 1} cores). Timings may be slow. "
+              f"The {limit} s watchdog stays fixed.", file=sys.stderr)
     quiet = lambda s: None
     beat(cwd, None, out=quiet)
     try:
@@ -1528,7 +1534,10 @@ def run(cwd, cmd, limit=None, out=print):
                 if time.monotonic() - started >= limit:
                     raise
                 note = running_note({"worktree": toplevel(cwd)})
-                out(f"still running after {int(time.monotonic() - started) // 60} min{note or ''}")
+                elapsed = int(time.monotonic() - started)
+                load, _ = sample()
+                out(f"still running after {elapsed // 60} min{note or ''} (load_1m={load:.2f}, "
+                    f"{limit - elapsed} s until the {limit} s limit)")
     except subprocess.TimeoutExpired:
         for sig, grace in ((signal.SIGTERM, 5), (signal.SIGKILL, 5)):
             try:
@@ -1540,8 +1549,9 @@ def run(cwd, cmd, limit=None, out=print):
                 break
             except subprocess.TimeoutExpired:
                 continue
-        out(f"HUNG: `{' '.join(cmd)[:120]}` ran past {limit // 60} min {limit % 60} s; stopped it and every process "
-            "it started. Look at its output or log, fix it, run it again (job.py check lists anything left)")
+        load, _ = sample()
+        out(f"HUNG: `{' '.join(cmd)[:120]}` ran past {limit} s (load_1m={load:.2f}). Stopped the process group. "
+            "Check its log and job.py check. For a longer run use job.py run --limit SECONDS -- <command>.")
         rc = 124
     beat(cwd, None, out=quiet)
     return rc
@@ -4887,10 +4897,19 @@ def _cmd_hold(cwd, argv, opt):
 
 
 def _cmd_run(cwd, argv, opt):
-    if "--" in argv and argv.index("--") + 1 < len(argv):
-        lim = opt("--limit")
-        return run(cwd, argv[argv.index("--") + 1:], int(lim) if lim else None)
-    print("usage: job.py run [--limit S] -- <command ...>")
+    # Only options before the separator belong to the watchdog.
+    if "--" in argv:
+        split = argv.index("--")
+        args, cmd = argv[1:split], argv[split + 1:]
+        limit = HUNG_AFTER if not args else 0
+        if len(args) == 2 and args[0] == "--limit":
+            try:
+                limit = int(args[1])
+            except ValueError:
+                pass
+        if cmd and limit > 0:
+            return run(cwd, cmd, limit, out=lambda line: print(line, flush=True))
+    print("usage: job.py run [--limit S] -- <command ...> (S must be positive whole seconds)")
     return 2
 
 
@@ -5174,7 +5193,8 @@ COMMANDS = {
              ['"still working": pushes the deadline back (commits, quick tests and job.py commands beat too)'],
              lambda cwd, argv, opt: 0 if beat(cwd, opt("--job")) else 1),
     "run": (WORKER_GROUP, "run [--limit S] -- <command ...>",
-            ["run a long command so it can't hang unseen: stops it and its children past HUNG_AFTER or --limit S (exit 124)"],
+            [f"stop the command and its children after {HUNG_AFTER} s (exit 124), even under load",
+             "for longer jobs set --limit S before -- (positive whole seconds)"],
             _cmd_run),
     "check": (WORKER_GROUP, "check [--job <id>]",
               ["list processes started from your worktree with their age, flag any that look hung, and beat"],

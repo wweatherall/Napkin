@@ -5,6 +5,7 @@
 # A failed feature test runs once more by itself (tools/featuretest.sh): it passes only if it passes alone, and the
 # verdict says "passed on rerun: <test>". Each verdict and failing check is appended to
 # .git/napkin-gate-verdicts.jsonl, so flaky checks show up by count (T218).
+# The fresh gate directory also gets verdict.txt (final line plus the starting HEAD and clean flag).
 #   tools/gate.sh          exit 0 = GATE PASS
 # The other test entry points source these helpers before running their own checks.
 # in_lane: the machine's shared test lanes (tools/lanes.sh)
@@ -137,7 +138,8 @@ PY
 
 # finish_gate <exit status> <verdict>: name any rerun passes, log the verdict, print it last and exit.
 finish_gate() {
-  python3 - "$OUT" "$1" "$2" "$TEST_SCOPE" "$GATE_HEAD" "$GATE_CLEAN" "$((SECONDS - START))" <<'PY' || echo "$2"
+  local verdict
+  verdict=$(python3 - "$OUT" "$1" "$2" "$TEST_SCOPE" "$GATE_HEAD" "$GATE_CLEAN" "$((SECONDS - START))" <<'PY'
 import glob, json, os, re, subprocess, sys, time
 
 sys.path.insert(0, "tools")
@@ -220,9 +222,15 @@ try:        # a sandbox may leave .git read-only: the verdict still stands
               encoding="utf-8") as f:
         f.write(json.dumps(record) + "\n")
 except OSError as error:
-    print(f"gate: verdict not logged ({error})", flush=True)
+    print(f"gate: verdict not logged ({error})", file=sys.stderr)
 print(verdict)
 PY
+  ) || verdict=$2
+  # Publish only a complete line, even when the shared JSONL log is unavailable.
+  verdict=${verdict//$'\n'/ }
+  printf '%s head=%s clean=%s\n' "$verdict" "${GATE_HEAD:-unknown}" "$GATE_CLEAN" > "$OUT/verdict.tmp" &&
+    mv "$OUT/verdict.tmp" "$OUT/verdict.txt" || echo "gate: could not save $OUT/verdict.txt" >&2
+  printf '%s\n' "$verdict"
   exit "$1"
 }
 
@@ -254,7 +262,7 @@ trap 'rm -f "$GATE_MARK"' EXIT
 export GATE_RERUN=1
 resolve_test_scope "$@"
 echo "$TEST_SCOPE_DESC"
-GATE_HEAD=$(git rev-parse HEAD 2>/dev/null)
+GATE_HEAD=$(git rev-parse --verify HEAD 2>/dev/null)
 GATE_CLEAN=0
 [ -z "$(git status --porcelain 2>/dev/null)" ] && GATE_CLEAN=1
 resolve_gate_plan
