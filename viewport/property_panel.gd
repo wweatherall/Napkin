@@ -1087,7 +1087,13 @@ func _build_values() -> void:
 	var grid: bool = not board.is_empty() and board.get("rectangular", true)   # sizes already shown beside the fits
 	var one_board: bool = not data.get("objects", []).is_empty()
 	for section in data.get("summary", {}).get("values", []):
-		if grid and section.get("main", false): continue
+		if grid and section.get("main", false):
+			if section.get("key", "") == "shape":
+				var pos_fields: Array = section.get("fields", []).filter(
+					func(f): return str(f.get("key", "")).begins_with("shape.position."))
+				if not pos_fields.is_empty():
+					_add_section(section.merged({"fields": pos_fields}, true), one_board)
+			continue
 		if section.key == "position" and _inline_position(): continue
 		_add_section(section, one_board)
 	values_scroll.visible = values_box.get_child_count() > 0
