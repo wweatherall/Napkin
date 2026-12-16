@@ -1457,3 +1457,7 @@
 ### 2026-12-16 01:38 — H603 (gemini, dfc2ebbf-6f7e-41ab-b378-9de73280c3be, first submit)
 - **How was working on this job in our code base?** The brief's Today snapshot, exact reading path (naming every function in job.py plus startup.py and H532 fixtures), and three concrete 'What can fail' scenarios made the root cause and invariants immediately clear.
 - **Any improvements you can think of?** None major; noting that handoff.touches_named requires a repo-relative path with a slash (e.g. tools/a.py) when building synthetic fixtures in test_integrate.py saves a quick surprise.
+
+### 2026-12-16 07:48 — H594 (codex, 01a27f10-10c2-7731-99b4-c2c1ade65f37, first submit)
+- **How was working on this job in our code base?** The native export probe and H590 restart fixtures made it easy to test real FreeCAD solids and the embedded journal. Forcing a handle collision made the before and after comparison reproducible.
+- **Any improvements you can think of?** Give the test helper a bounded reply wait and report its latest output on timeout. Both ends were waiting for input when the initial run stalled, and the last passing assertion alone did not explain it.
