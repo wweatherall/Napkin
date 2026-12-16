@@ -107,7 +107,9 @@ float fractal_dash_coverage(float d, float dash_px, float gap_px, float dash_zoo
 		* dash_level_coverage(d, p2, duty2);
 }
 
-// coverage across the strip: 1 in the middle, soft over LINE_AA_PX at the edge
+// coverage across the strip: 1 in the middle, soft over LINE_AA_PX at the edge.
+// Pass a screen-linear side coordinate (vertex: side_w = UV.y * POSITION.w; fragment: side_w * FRAGCOORD.w)
+// so a long or near-clipped strip does not perspective-skew its centerline to the edge (T326).
 float line_coverage(float side, float half_px, float width_px) {
 	float d = abs(side) * half_px;
 	return clamp(width_px * 0.5 + 0.5 * LINE_AA_PX - d, 0.0, 1.0);

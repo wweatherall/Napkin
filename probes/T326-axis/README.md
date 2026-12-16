@@ -1,4 +1,6 @@
-# Axis disappearing at close range
+# Axis disappearing at close range (T326, H602)
+
+Measures axis and shared-line-shader coverage, stroke width, and dash gaps when a segment's origin lies behind the camera or near the near plane. Findings are recorded in H602's Result.
 
 Run from Napkin on a graphical desktop. The final argument is an existing output folder.
 
@@ -6,4 +8,12 @@ Run from Napkin on a graphical desktop. The final argument is an existing output
 /Applications/Godot.app/Contents/MacOS/Godot --path viewport --script ../probes/T326-axis/check.gd -- "$PWD/scratch"
 ```
 
-At 0.35 m the origin lies behind the camera. The positive Y axis crosses pixel (382,488) in the 1280 × 800 image. It became a few green specks in the stock shader at 49c7a4bd. On this Mac a scratch comparison giving the strip's side coordinate screen-linear interpolation restored a continuous green line. Use the same homogeneous correction as dash distance. Set side to UV.y * POSITION.w in the vertex stage and pass side * FRAGCOORD.w to line_coverage in the fragment stage. Keep the model-space gap distance perspective-correct. Before shipping, check oblique board edges, negative-axis dashes and guides around the near plane.
+What it checks:
+- Positive Y axis at 0.35 m (pitch -26°, origin behind camera), 0.70 m (crossing origin), 1.0 m (recorded pitch -30° hair-line case), and 2.0 m.
+- Positive X axis at 0.35 m with the origin behind the camera, and an oblique camera pose on +Y.
+- Negative Y axis model-space round-length dashes (`gap_frac > 0`) with the origin behind the camera (continuous dashes, clean gaps without grey grid fill).
+- Shared `line.gdshader` controls near the near plane: oblique board edges, model-dashed guide line (`gap_use_fades`), and screen-space dashed line (`dash_px > 0`).
+
+Root cause & fix:
+- `line.gdshader` previously passed `varying float side = UV.y` perspective-correctly. When one end of a long strip was clipped to `LINE_NEAR` (0.006 m) while the far end sat 10 m away, the ~1667× `w` ratio skewed `side` toward ±1 across the strip, driving `line_coverage()` to 0 except for specks.
+- Setting `side_w = UV.y * POSITION.w` in `vertex()` and evaluating `line_coverage(side_w * FRAGCOORD.w, half_px, width_px)` in `fragment()` restores screen-linear width across the strip while keeping `along_mm` perspective-correct for model-space gaps.

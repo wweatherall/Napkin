@@ -259,6 +259,41 @@ func run() -> void:
 		perp_toggle_on and perp_toggle_off, [perp_toggle_on, perp_toggle_off])
 	await harness._key(KEY_ESCAPE)
 
+	# T326 / H602: line strips stay continuous when one end is behind the camera or near-clipped.
+	await harness._fresh("line_near_axis")
+	await harness._view(Vector3(100, 950, 0), -38, -26, 0.35)
+	await RenderingServer.frame_post_draw
+	var behind_ok := m.cam.is_position_behind(Vector3.ZERO)
+	var hits_035 := _green_axis_hits(m.get_viewport().get_texture().get_image())
+	harness._ok("T326: +Y axis stays continuous at 0.35 m with origin behind camera",
+		behind_ok and hits_035.checked >= 10 and hits_035.hits == hits_035.checked, [behind_ok, hits_035])
+	await harness._view(Vector3(100, 950, 0), -38, -30, 1.0)
+	await RenderingServer.frame_post_draw
+	var hits_100 := _green_axis_hits(m.get_viewport().get_texture().get_image())
+	harness._ok("T326: +Y axis stays continuous at 1.0 m pitch -30",
+		hits_100.checked >= 10 and hits_100.hits == hits_100.checked, hits_100)
+
+
+func _green_axis_hits(img: Image) -> Dictionary:
+	var hits := 0
+	var checked := 0
+	var w := img.get_width()
+	var h := img.get_height()
+	var safe := Rect2(80, 60, w - 160, h - 120)
+	for i in 20:
+		var s := harness._screen_of(Vector3(0, 820.0 + float(i) * 20.0, 0), Vector2.ZERO).round()
+		if not safe.has_point(s):
+			continue
+		checked += 1
+		var best := -1.0
+		for dy in range(-2, 3):
+			for dx in range(-2, 3):
+				var c := img.get_pixel(int(s.x) + dx, int(s.y) + dy)
+				best = maxf(best, c.g - maxf(c.r, c.b))
+		if best > 0.15:
+			hits += 1
+	return {"hits": hits, "checked": checked}
+
 
 func _break_and_close_loop(label: String, on_face: bool, saved_outline: bool) -> void:
 	var z := 20.0 if on_face else 0.0

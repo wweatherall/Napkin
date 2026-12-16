@@ -22,7 +22,7 @@ uniform float gap_minor_fade = 1.0;
 uniform bool gap_use_fades = false;
 uniform float gap_fades[8];
 
-varying float side;
+varying float side_w;                  // UV.y * POSITION.w: multiply by FRAGCOORD.w in fragment for screen-linear width (T326)
 varying float half_px;
 varying float view_dist;
 varying float dash_dw;                 // screen distance times w, and w: their ratio is linear on screen
@@ -34,7 +34,7 @@ void vertex() {
 	POSITION = line_position(VERTEX, CUSTOM0.xyz, UV, MODELVIEW_MATRIX, PROJECTION_MATRIX, VIEWPORT_SIZE,
 			width_px, bias, hp);
 	half_px = hp;
-	side = UV.y;
+	side_w = UV.y * POSITION.w;
 	view_dist = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;
 	if (dash_px > 0.0) {
 		dash_w = POSITION.w;
@@ -45,7 +45,7 @@ void vertex() {
 }
 
 void fragment() {
-	float a = color.a * line_coverage(side, half_px, width_px);
+	float a = color.a * line_coverage(side_w * FRAGCOORD.w, half_px, width_px);
 	if (dash_px > 0.0) a *= fractal_dash_coverage(dash_dw / dash_w, dash_px, gap_px, dash_zoom);
 	if (gap_frac > 0.0) {
 		float mm_px = max(length(vec2(dFdx(along_mm), dFdy(along_mm))), 1e-6);
