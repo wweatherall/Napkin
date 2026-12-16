@@ -106,26 +106,13 @@ func vcb_value() -> String:
 
 
 func _radius_drag(screen: Vector2) -> void:
-	var ray := ctx.pick.ray(screen)
-	var o: Vector3 = ray["origin"]
-	var d: Vector3 = ray["direction"]
-	var n: Vector3 = state["n"]
-	var den := d.dot(n)
-	if absf(den) < 1e-6: return
-	var t: float = (state["origin"] - o).dot(n) / den
-	var q := o + d * t
-	var p := ctx.pick.snap({"hit": true, "point": q, "normal": n, "body": state["on"], "rect": ""}, screen)
-	var v: Vector3 = p["point"] - state["origin"]
-	v -= n * v.dot(n)
-	# A snap to the centre cannot make a circle; follow the grid/cursor, as Rectangle does for zero sides.
-	if p.get("snap", "grid") != "grid" and v.length() < GEOMETRY_TOLERANCE_MM:
-		p = ctx.pick.on_grid({"hit": true, "point": q, "normal": n, "body": state["on"], "rect": ""})
-		v = p["point"] - state["origin"]
-		v -= n * v.dot(n)     # the grid rounds in world axes: keep the radius in the plane, as Polygon does
-	ctx.view.marker(p)
-	state["point_snap"] = p.get("snap", "") in ["endpoint", "midpoint", "on edge"]
-	state["radius"] = v.length()
-	var shape := ctx.model.circle_geometry(state["origin"], n, state["radius"])
+	var res := Geo.radius_drag(ctx.pick.ray(screen), state["origin"], state["n"], state["on"], GEOMETRY_TOLERANCE_MM,
+		func(hit: Dictionary) -> Dictionary: return ctx.pick.snap(hit, screen), ctx.pick.on_grid)
+	if res.is_empty(): return
+	ctx.view.marker(res["pick"])
+	state["point_snap"] = res["point_snap"]
+	state["radius"] = res["radius"]
+	var shape := ctx.model.circle_geometry(state["origin"], state["n"], state["radius"])
 	ctx.view.preview(shape.tris, "profile", shape.lines, Palette.DRAWING_LINE)
 	ctx.ui.refresh_measurements()
 

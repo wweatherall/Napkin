@@ -1493,3 +1493,6 @@
 ### 2026-12-16 10:12 — H607 (gemini, 62e5ce08-16c9-4b02-a1e7-d4c818669c06, first submit)
 - **How was working on this job in our code base?** Yes, clear and well-scoped; the Touches list and note about existing reach-throughs made the boundaries unambiguous.
 - **Any improvements you can think of?** None needed; noting SpyRejections in test_reconcile.gd when Rejections.on_rejected is in scope is helpful context.
+### 2026-12-16 10:17 — H609 (gemini, 31273bb2-57bd-4066-9558-5b7c5967815c, first submit)
+- **How was working on this job in our code base?** Clean small refactor brief with clear Touches, What can fail, and reach-through notes.
+- **Any improvements you can think of?** None needed; the brief pointed directly to the duplicated _radius_drag functions and neutral helper.
