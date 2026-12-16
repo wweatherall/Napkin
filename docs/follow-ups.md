@@ -35,7 +35,6 @@ doing the work. `python3 tools/startup.py` lists the open ones.
 - H460 (2026-12-11): under a `one at a time` pace, `takeable`'s blocking states don't include `by hand`, so its Touches aren't held then (pace mode counts only workers); fine unless William wants otherwise. ^H460-024ae5d897
 - H464 (2026-12-11): `ModelNames` costs about 30 ms on every sync that changes the document (rebuilt in full for one changed board); an incremental index (only changed boards' paths) is the next worker saving on a changing sync. ^H464-c203dfa04b
 - H464 (2026-12-11): the stock frames (15 ms, all hits) and the uncounted export "rest" (22 ms) are the biggest parts of the 83 ms left. ^H464-ef4614999c
-- H465 (2026-12-11): Design how an eligible earlier save can survive reopening while preserving the atomic model save and the FreeCAD edit floor. The probe supplied saved bytes directly to the existing cache. ^H465-c34c6496f3
 - H461 (2026-12-11): `docs/dependency-map.md` is still flagged outside Touches on most jobs. If workers regenerate it as a matter of course, it could join IGNORED too. ^H461-cb9442d426
 - H466 (2026-12-11): the misses a graph can't see (behaviour tests, guides, protocol.md) want another source. One candidate: co-change history (files changed together in past merges, from jobs.jsonl), measured the same way. ^H466-9cc5a175eb
 - H463 (2026-12-11): the wake line still lists held jobs when another reason wakes it. ^H463-3d842b2fbe

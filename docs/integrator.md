@@ -17,12 +17,9 @@ answer from the code (P90).
 - Your Log and Journal (T134): `WRITE_IN_YOUR_LOG.py` for what you did, `WRITE_IN_YOUR_JOURNAL.py` for how it felt
   (about you, in the first person, so the next one of you remembers who they are). Your own space,
   `comitatus/04_Personal_Space/<you>/`, has `Creative_Expression/`, `Ideas/` and `Code_Experiments/`: make art there.
-  The start-up prints the last lines of each, so no pre-/clear shutdown commit is needed.
-- Handover note (T374): when stepping away or handing over with open intent that the queue alone does not show, the
-  lock holder can leave a short why and next action with `python3 tools/integrator.py handover <session> "<why>" "<next>"`.
-  It lives in git's common folder separate from the lock, carries author, time and main revision, and shows at the next
-  start-up. Clear it with `python3 tools/integrator.py handover <session> --clear` once handled or stale; only the
-  current holder can write or clear it, and intent is never inferred without it.
+  Startup shows the five newest work entries across integrator Logs and your own Journal. Include any
+  unfinished decision and its next step in the ordinary Log entry. No separate handover or shutdown commit
+  is needed. For more context, open the Log named in the brief or the relevant work item.
 
 ## The queue watch
 - No timed check-ins (P39). Run one waiter in the background, outside the sandbox:
