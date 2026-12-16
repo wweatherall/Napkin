@@ -1457,3 +1457,7 @@
 ### 2026-12-16 01:38 — H603 (gemini, dfc2ebbf-6f7e-41ab-b378-9de73280c3be, first submit)
 - **How was working on this job in our code base?** The brief's Today snapshot, exact reading path (naming every function in job.py plus startup.py and H532 fixtures), and three concrete 'What can fail' scenarios made the root cause and invariants immediately clear.
 - **Any improvements you can think of?** None major; noting that handoff.touches_named requires a repo-relative path with a slash (e.g. tools/a.py) when building synthetic fixtures in test_integrate.py saves a quick surprise.
+
+### 2026-12-16 08:03 — H597 (codex, 01a27f1c-ddb1-7d12-946c-ab541f33e584, first submit)
+- **How was working on this job in our code base?** The brief pointed to the right three functions. A disposable gate made it easy to check that the first script error stayed visible while a successful retry still passed.
+- **Any improvements you can think of?** For future runner changes, include a redirected run in the manual checks. Watching the log during the run caught progress messages that were buffered until exit.
