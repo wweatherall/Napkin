@@ -48100,6 +48100,267 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H587",
+      "merge_date": "2026-12-15",
+      "merge_commit": "daa1af46ccce8bf8b228c34931561ef32f7a0358",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T374.md": 4,
+        "BOARD.md": 3,
+        "docs/handoff-archive.md": 30,
+        "docs/handoff/H587-compact-start.md": 22,
+        "docs/worker-feedback.md": 4,
+        "tools/startup.py": 62
+      },
+      "changed_file_count": 7,
+      "lines_changed": 127,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "a78ce03e-7946-4b2a-beb8-6ebf00085d90",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797384160.214274,
+          "ended": 1797384424.291062
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "02_Habits/REMEMBER_WHO_YOU_ARE.py",
+        "docs/proposals/T374-integrator-start.md",
+        "tools/startup.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 2,
+          "unique": 603,
+          "repeated": 19
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 27,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 81,
+      "searches_with_unattributed_output": 5,
+      "tokens_before_first_edit": 694423,
+      "tokens_total": 1316247,
+      "tokens_by_kind": {
+        "fresh_input": 140805,
+        "cache_write": 0,
+        "cache_read": 1155603,
+        "output": 19839
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 13,
+        "search": 9,
+        "edit": 2,
+        "other": 26
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H588",
+      "merge_date": "2026-12-15",
+      "merge_commit": "8542213ae6cfb28c4f9c9d235054f9e7842509a4",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T374.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 35,
+        "docs/handoff/H588-integrator-priorities.md": 22,
+        "docs/worker-feedback.md": 3,
+        "tools/org_todos.py": 113
+      },
+      "changed_file_count": 7,
+      "lines_changed": 180,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "8cabf259-1a27-4a81-a7f6-46a90a75de80",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797384445.310313,
+          "ended": 1797384624.591796
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "03_Past_Decisions/work/T141.md",
+        "03_Past_Decisions/work/T176.md",
+        "03_Past_Decisions/work/T271.md",
+        "03_Past_Decisions/work/T284.md",
+        "03_Past_Decisions/work/T371.md",
+        "03_Past_Decisions/work/T374.md",
+        "BOARD.md",
+        "docs/proposals/T374-integrator-start.md",
+        "tools/follow_ups.py",
+        "tools/org_todos.py",
+        "tools/sort_decision_log.py",
+        "tools/startup.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 543,
+          "repeated": 52
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 8,
+          "unique": 131,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 28,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 864756,
+      "tokens_total": 1435374,
+      "tokens_by_kind": {
+        "fresh_input": 84897,
+        "cache_write": 0,
+        "cache_read": 1330187,
+        "output": 20290
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 16,
+        "search": 5,
+        "edit": 2,
+        "other": 18
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H589",
+      "merge_date": "2026-12-15",
+      "merge_commit": "75f986360d1bc7dd7dfe953c2a4e501558962f46",
+      "agent": "gemini",
+      "model": "gemini-4-hydrogen-medium",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T374.md": 4,
+        "BOARD.md": 1,
+        "docs/dependency-map.md": 4,
+        "docs/handoff-archive.md": 34,
+        "docs/handoff/H589-integrator-handover.md": 23,
+        "docs/integrator.md": 5,
+        "docs/worker-feedback.md": 3,
+        "tools/integrator.py": 131,
+        "tools/test_integrator.py": 73
+      },
+      "changed_file_count": 10,
+      "lines_changed": 280,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "8e57f394-bd56-4cfa-9501-d0c2aed69401",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797384630.913171,
+          "ended": 1797384872.624558
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/integrator.md",
+        "docs/proposals/T374-integrator-start.md",
+        "tools/integrator.py",
+        "tools/job.py",
+        "tools/startup.py",
+        "tools/test_integrator.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 618,
+          "repeated": 1
+        },
+        "tests": {
+          "files": 1,
+          "unique": 220,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 227,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 117,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 365834,
+      "tokens_total": 1117703,
+      "tokens_by_kind": {
+        "fresh_input": 75675,
+        "cache_write": 0,
+        "cache_read": 1025023,
+        "output": 17005
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 12,
+        "search": 3,
+        "edit": 4,
+        "other": 15
+      },
+      "models": [
+        "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
