@@ -6,6 +6,26 @@ A bake-off builds one new job twice, from the same main commit, by two contender
 whether a cheaper model will do. It is for new jobs, not replays of past ones. The commands are in `job.py --help`;
 the code is `tools/bakeoff.py`.
 
+## Paired jobs
+
+Join two explicit model specs with `+` for a coder and a challenger from different providers.
+Use the first command for a standalone pair or the second for a blind comparison on a fresh job.
+
+```sh
+python3 tools/job.py bakeoff HNNN codex:gpt-6-luna:low+gemini:gemini-4-hydrogen-medium
+python3 tools/job.py bakeoff HNNN codex:gpt-6-luna:low+gemini:gemini-4-hydrogen-medium gemini:gemini-4-neon-high
+```
+
+The coder submits normally. The challenger receives the original brief, checks the submitted commit with
+scratch probes and runs `python3 tools/job.py challenge clean|fail|blocked "evidence"` with one verdict.
+Submission requires the same branch, commit and clean worktree. A counterexample returns to the coder once.
+The next challenge or a blocked check goes to review. Only the integrator decides whether to merge.
+Both sides start at the same commit. Score the final results using the same criteria and independent probes.
+The reveal includes challenge evidence and counts every turn in the pair's total. Missing usage stays unknown.
+Quota percentages apply separately to each provider. Tokens and minutes measure usage, not monetary prices.
+
+## Blind comparison
+
 How it runs:
 1. `job.py bakeoff <id> <contender 1> <contender 2>` (main checkout) marks an open job. The hopper launches the first
    contender, then, once that build is submitted, the second: the quota readings never mix, and a contender at its

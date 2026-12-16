@@ -527,7 +527,11 @@ def takeable(root, st, agent, jobs, order, claims=None, pace="all at once", allo
     launched_for |= {jid for jid, ov in st.get("overrides", {}).items() if ov.get("agent") == agent}
     if allow:
         launched_for |= set(allow)
-    mine = lambda j: j["id"] in launched_for or may_take(j, agent)   # P78, P95: routed to this agent
+    def mine(j):
+        rec = _bakeoff().building(st, j["id"])
+        if rec:
+            return _bakeoff().assignment(rec)["agent"] == agent
+        return j["id"] in launched_for or may_take(j, agent)   # P78, P95: routed to this agent
     back = [j for j in ordered(jobs, order) if st["jobs"].get(j["id"], {}).get("state") == "returned"
             and st["jobs"][j["id"]].get("agent") == agent]
     if back:
@@ -900,7 +904,16 @@ def _take(cwd, agent, session, now=None, out=print):
         base_ref = "main"
         stacked_on = ""
         bk = _bakeoff().building(st, job["id"])       # H483: a bake-off build starts from the bake-off's own main commit
-        if prev.get("state") == "returned":
+        paired_turn = bk and bk.get("role") in ("challenge", "repair")
+        if paired_turn:
+            coder = bk["coder"]
+            branch, wt = coder["branch"], coder["worktree"]
+            if (not os.path.isdir(wt) or git(wt, "rev-parse", "HEAD").stdout.strip() != coder["commit"]
+                    or git(wt, "branch", "--show-current").stdout.strip() != branch
+                    or git(wt, "status", "--porcelain").stdout.strip()):
+                out("refused: paired checkout changed since submission")
+                return None, "refused"
+        elif prev.get("state") == "returned":
             branch, wt = prev["branch"], prev.get("worktree") or worktree_for(root, job["id"])
             if not os.path.isdir(wt):
                 os.makedirs(os.path.dirname(wt), exist_ok=True)
@@ -950,7 +963,7 @@ def _take(cwd, agent, session, now=None, out=print):
                     return None, "refused"
                 base_ref = "main"
                 out(f"note: {stacked_on} conflicts with main, so this job starts from main alone")
-        if prev.get("state") != "returned":
+        if not bk and prev.get("state") != "returned":
             raw = next((x for x in jobs if x["id"] == job["id"]), {})
             sync_to_dependencies(root, wt, raw.get("waits", ""), out)
         wt = os.path.realpath(wt)
@@ -1008,7 +1021,10 @@ def _take(cwd, agent, session, now=None, out=print):
         out(f"job {n} of {MAX_JOBS} for this session (P27)")
     print_worktree_leftovers(leftover_files, ahead_commits, out)
     brief_text = open(brief, encoding="utf-8").read()
-    out(brief_text)
+    if paired_turn and bk["role"] == "challenge":
+        out(git(wt, "show", f"{bk['base']}:{handoff.FOLDER}/{job['name']}").stdout)
+    else:
+        out(brief_text)
     # Jobs the brief names that aren't on main yet, so nobody builds on a file that isn't there (H281's feedback).
     with state_read(state_path(root), readonly=True) as now_st:
         named = sorted(set(re.findall(r"\bH\d{3}\b", brief_text)) - {job["id"]})
@@ -1031,6 +1047,8 @@ def _take(cwd, agent, session, now=None, out=print):
     if _is_digest(job["name"]):
         print_digest_mismatches(brief_text, out)
     print_answers(answers, out)
+    if paired_turn:
+        _bakeoff().instructions(bk, out)
     record_usage(root, "take", job["id"], agent=agent, session=session, quiet=True)
     return job["id"], None
 
@@ -2116,6 +2134,9 @@ def done(cwd, jid=None, now=None, out=print, feedback=None, improvements=None):
     if not j:
         out("no job of yours here")
         return False
+    if (_bakeoff().building(st, k) or {}).get("role") == "challenge":
+        out("refused: use job.py challenge clean|fail|blocked with evidence")
+        return False
     initial_state = j.get("state")
     if initial_state not in ACTIVE:
         out(f"refused: {k} is {initial_state}")
@@ -2593,6 +2614,12 @@ def tick(cwd, out=print, now=None, session="<your session>"):
             todo.append((line, f"python3 tools/RELAUNCH_A_STALLED_JOB.py {jid} {session}"))
         elif kind == "launch_timeout":
             todo.append((line, f"python3 tools/SEND_A_JOB.py {jid} <agent> {session}   (or let the hopper launch it again)"))
+    for jid, rec in st.get("bakeoffs", {}).items():
+        if rec.get("phase") == "review":
+            todo.append((f"{jid} ready for blind review", f"python3 tools/job.py bakeoff-review {jid}"))
+        elif rec.get("phase") == "complete" and st["jobs"].get(jid, {}).get("state") == "done":
+            for report in rec["reports"]:
+                todo.append((f"{jid} challenge {report['verdict']}", report["evidence"]))
     for tid, line in work_decisions(root).items():
         todo.append((line, f"python3 tools/log.py show {tid}   (verify, then mark Done or queue the next job)"))
     out("needs the integrator:" if todo else "needs the integrator: nothing")
@@ -3768,6 +3795,9 @@ def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None, rng=No
         if st["jobs"].get(j["id"], {}).get("state") == "returned":
             continue
         ov = st.get("overrides", {}).get(j["id"])
+        rec = _bakeoff().building(st, j["id"])
+        if rec:
+            ov = _bakeoff().override_for(_bakeoff().assignment(rec))
         if ov:
             agent, model, routed = ov["agent"], ov.get("model"), "rule"
             if ov.get("bakeoff") and low.get(agent):     # H483: a contender at its quota floor waits; it isn't swapped
@@ -3777,9 +3807,9 @@ def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None, rng=No
             if route is None:
                 continue
             agent, model, routed = route
-        owner = j.get("brand") or agent
+        owner = agent if rec else j.get("brand") or agent
         picked, _ = takeable(root, st, owner, jobs, order, claims, pace=pace,
-                               allow={j["id"]} if routed == "random" else None)
+                               allow={j["id"]} if rec or routed == "random" else None)
         if picked and picked["id"] == j["id"]:
             return picked, agent, model, routed
     return None, None, None, None
@@ -3836,6 +3866,7 @@ def hopper_wake_conditions(root, st, jobs, order, now, claims=None, pace="all at
         picked, _, _, _ = _next_hopper_candidate(root, st, jobs, order, claims, pace, low=quota_low(now))
         if picked is None:
             done_ids = [jid for jid, s in st["jobs"].items() if s.get("state") == "done"]
+            done_ids += [jid for jid, rec in st.get("bakeoffs", {}).items() if rec.get("phase") == "review"]
             waiting_jobs = [(jid, s) for jid, s in st["jobs"].items() if s.get("state") == "waiting"]
             if done_ids or waiting_jobs:
                 key = ("paused", tuple(sorted(done_ids)), tuple(sorted((k, s.get("since")) for k, s in waiting_jobs)))
@@ -4518,8 +4549,8 @@ def _cmd_bakeoff(cwd, argv, opt):
     args = [a for a in argv[1:] if not a.startswith("--")]
     if "--cancel" in argv and len(args) == 1:
         return 0 if _bakeoff().cancel(cwd, args[0]) else 1
-    if len(args) != 3:
-        print("usage: job.py bakeoff <id> <agent:model[:thinking]> <agent:model[:thinking]> | bakeoff <id> --cancel")
+    if len(args) not in (2, 3):
+        print("usage: job.py bakeoff <id> <coder[+challenger]> [opponent] | bakeoff <id> --cancel")
         return 2
     return 0 if _bakeoff().start(cwd, args[0], args[1:]) else 1
 
@@ -4742,8 +4773,11 @@ COMMANDS = {
               "--now launches it at the next poll beside running work, past the pace (P88), still waiting for its",
               "queued-after jobs and for running jobs sharing its files; lock holder or live watcher only"],
              _cmd_send),
-    "bakeoff": (INTEGRATOR_GROUP, "bakeoff <id> <agent:model[:thinking]> <agent:model[:thinking]> | bakeoff <id> --cancel",
-                ["a blind bake-off (H483): build one open job twice from the same main commit, once per contender, one",
+    "challenge": (WORKER_GROUP, 'challenge clean|fail|blocked "<evidence>"',
+                  ["report a read-only paired review from the assigned worktree"],
+                  lambda cwd, argv, opt: 0 if len(argv) == 3 and _bakeoff().challenge(cwd, argv[1], argv[2]) else 1),
+    "bakeoff": (INTEGRATOR_GROUP, "bakeoff <id> <coder[+challenger]> [opponent] | bakeoff <id> --cancel",
+                ["one pair or two blind contenders. Use agent:model[:thinking] for each participant. Run one",
                  "after the other, on bakeoff/<id>-A and -B (which is which stays hidden; a contender at its quota floor",
                  "waits). tools/bakeoff.py, docs/bakeoffs.md"],
                 _cmd_bakeoff),

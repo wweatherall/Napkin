@@ -59,8 +59,105 @@ def parse_spec(spec):
     return agent, (model or None)
 
 
+def contender(spec):
+    parts = spec.split("+")
+    if len(parts) > 2:
+        raise ValueError("use coder+challenger")
+    a, m = parse_spec(parts[0])
+    c = {"agent": a, "model": m, "spec": a + (f":{m}" if m else "")}
+    if len(parts) == 2:
+        b, n = parse_spec(parts[1])
+        if b == a or not m or not n:
+            raise ValueError("a pair needs explicit models from different providers")
+        c["challenger"] = {"agent": b, "model": n}
+        c["spec"] += f"+{b}:{n}"
+    return c
+
+
+def current(rec):
+    return rec["contenders"][len(rec["built"])]
+
+
+def assignment(rec):
+    c = current(rec)
+    return c["challenger"] if rec.get("role") == "challenge" else c
+
+
+def instructions(rec, out):
+    role = rec.get("role")
+    if role == "challenge":
+        out(f"CHALLENGER. Read the original brief first. Inspect the diff from {rec['base']}. "
+            "Try to disprove correctness with a focused executable check in scratch/. "
+            "Leave all tracked files and HEAD unchanged. Do not submit the job or edit its response. "
+            "Finish with python3 tools/job.py challenge clean|fail|blocked \"case, command, expected and actual result\". "
+            "Use fail only for a reproducible defect. Use blocked when unable to verify.")
+    elif role == "repair":
+        out("CODER. Check this counterexample, correct the defect and update your existing response. "
+            "Keep a focused regression where appropriate. Submit normally. Evidence: " + rec["reports"][-1]["evidence"])
+
+
+def hand_over(st, rec, jid, coder, role):
+    rec.update(role=role, coder=coder)
+    st["jobs"].pop(jid)
+    st.setdefault("overrides", {})[jid] = override_for(assignment(rec))
+
+
+def challenge(cwd, verdict, evidence, out=print):
+    """The challenger submits observations only. Reuse the coder's tested commit."""
+    job = _job()
+    if verdict not in ("clean", "fail", "blocked") or not evidence.strip():
+        out('usage: job.py challenge clean|fail|blocked "reproduction and observed result"')
+        return False
+    root = job.main_root(cwd)
+    path = job.state_path(root)
+    with job.locked(path) as st:
+        jid = job.find_job(st, cwd)
+        rec = building(st, jid)
+        j = st["jobs"].get(jid, {})
+        if not rec or rec.get("role") != "challenge" or j.get("state") != "in progress":
+            out("refused: no active challenge here")
+            return False
+        coder = rec["coder"]
+        if (job.git(cwd, "rev-parse", "HEAD").stdout.strip() != coder["commit"]
+                or job.git(cwd, "branch", "--show-current").stdout.strip() != coder["branch"]
+                or job.git(cwd, "status", "--porcelain").stdout.strip()):
+            out("refused: challenge must leave the original branch, commit and working tree unchanged")
+            return False
+        now = time.time()
+        job.record_usage(root, "done", jid, agent=j["agent"], session=j["session"], quiet=True)
+        j["done"] = now
+        rec["attempts"].append(j)
+        rec.setdefault("reports", []).append({"verdict": verdict, "evidence": evidence.strip()})
+        job.event(st, "challenge", jid, verdict, now)
+        if verdict == "fail" and len(rec["reports"]) < 2:
+            hand_over(st, rec, jid, coder, "repair")
+            out(f"{jid}: counterexample sent back to the coder")
+            return True
+        rec["role"] = "finished"
+        st["jobs"][jid] = coder
+    return after_done(root, jid, now=now, out=out)
+
+
+def combined_usage(root, build):
+    attempts = build.get("attempts")
+    if not attempts:
+        return usage_for(root, build)
+    costs = [usage_for(root, dict(a, jid=build["jid"])) for a in attempts]
+    totals = {}
+    for k in ("tokens_in", "tokens_out"):
+        totals[k] = sum(u[k] for u in costs) if all(u[k] is not None for u in costs) else None
+    times = [a["done"] - a["taken"] for a in attempts if a.get("taken") and a.get("done")]
+    totals["minutes"] = round(sum(times) / 60) if len(times) == len(attempts) else None
+    quota = {}
+    for u in costs:
+        for key, val in (u["quota"] or {}).items():
+            quota[key] = quota.get(key, 0) + val
+    totals["quota"] = quota if all(u["quota"] for u in costs) else None
+    return totals
+
+
 def spec_text(c):
-    return c["agent"] + (f":{c['model']}" if c.get("model") else "")
+    return c["spec"]
 
 
 def override_for(c):
@@ -85,8 +182,10 @@ def holds_job(st, jid):
 def board_label(st, jid):
     """What the board's Status column says for a job in a bake-off: no agent or model (blind), or None."""
     rec = (st.get("bakeoffs") or {}).get(jid)
-    if not rec or rec.get("phase") == "scored":
+    if not rec or rec.get("phase") in ("scored", "complete"):
         return None
+    if len(rec["contenders"]) == 1:
+        return "Paired job in progress"
     n = len(rec["built"])
     if rec["phase"] == "review":
         return f"Bake-off: both built, for blind review (job.py bakeoff-review {jid})"
@@ -104,11 +203,12 @@ def start(cwd, jid, specs, now=None, out=print, rng=None):
         return False
     jid = (jid or "").upper()
     try:
-        parsed = [parse_spec(s) for s in specs]
+        parsed = [contender(s) for s in specs]
     except ValueError as e:
         out(f"refused: {e}")
         return False
-    if len(parsed) != 2 or parsed[0] == parsed[1]:
+    standalone = len(parsed) == 1 and "challenger" in parsed[0]
+    if not standalone and (len(parsed) != 2 or parsed[0] == parsed[1]):
         out("refused: name two different contenders, each agent[:model[:thinking]]")
         return False
     jobs, _ = job.main_view(root)
@@ -130,12 +230,14 @@ def start(cwd, jid, specs, now=None, out=print, rng=None):
             return False
         labels = list(LABELS)
         (rng or random.SystemRandom()).shuffle(labels)
-        contenders = [{"agent": a, "model": m, "label": lab, "spec": a + (f":{m}" if m else "")}
-                      for (a, m), lab in zip(parsed, labels)]
+        contenders = [dict(c, label=lab) for c, lab in zip(parsed, labels)]
         st.setdefault("bakeoffs", {})[jid] = {"base": base, "contenders": contenders, "built": [], "phase": "building",
                                               "started": now, "gates": {}}
         st.setdefault("overrides", {})[jid] = override_for(contenders[0])
         job.event(st, "bakeoff", jid, f"{jid} bake-off started from {base[:8]}", now)
+    if len(contenders) == 1:
+        out(f"{jid}: paired job registered, with one repair and recheck if needed")
+        return True
     out(f"{jid} is a bake-off, from main {base[:8]}: built by {spec_text(contenders[0])}, then by "
         f"{spec_text(contenders[1])}, one after the other (the hopper launches each; a contender at its quota floor waits).")
     out(f"Which branch is A and which is B stays hidden until `job.py bakeoff-score {jid} ...`.")
@@ -148,7 +250,7 @@ def cancel(cwd, jid, out=print):
     jid = (jid or "").upper()
     with job.locked(job.state_path(root)) as st:
         rec = building(st, jid)
-        if not rec or rec["built"] or st["jobs"].get(jid, {}).get("state") in job.ACTIVE or jid in st.get("launched", {}):
+        if not rec or rec["built"] or rec.get("role") or st["jobs"].get(jid, {}).get("state") in job.ACTIVE or jid in st.get("launched", {}):
             out(f"refused: {jid} isn't a bake-off that hasn't started building")
             return False
         st["bakeoffs"].pop(jid)
@@ -171,7 +273,24 @@ def after_done(cwd, jid, now=None, out=print):
         j = st["jobs"].get(jid)
         if not rec or not j or j.get("state") != "done":
             return False
-        c = rec["contenders"][len(rec["built"])]
+        c = current(rec)
+        if "challenger" in c and rec.get("role") != "finished":
+            if rec.get("role") == "challenge":
+                return False
+            rec.setdefault("attempts", []).append(j)
+            hand_over(st, rec, jid, j, "challenge")
+            out(f"{jid}: queued independent challenge")
+            return True
+        reports = rec.get("reports", [])
+        attempts = rec.get("attempts", [])
+        if attempts:
+            j["windows"] = [w for a in attempts for w in a.get("windows", [])]
+        if len(rec["contenders"]) == 1:
+            j["challenge_reports"] = reports
+            rec["phase"] = "complete"
+            st.get("overrides", {}).pop(jid, None)
+            out(f"{jid}: ready for integrator review")
+            return True
         old = j["branch"]
         new = f"bakeoff/{jid.lower()}-{c['label']}"
         r = job.git(root, "branch", "-m", old, new)
@@ -182,6 +301,10 @@ def after_done(cwd, jid, now=None, out=print):
                  "taken": j.get("taken"), "done": j.get("done") or now, "branch": new, "worktree": j.get("worktree"),
                  "head": j.get("commit"), "test": j.get("test"), "handoff": j.get("handoff"), "space": j.get("space"),
                  "windows": list(j.get("windows") or [])}   # H529: the hopper closes them as a submitted job's
+        if attempts:
+            build.update(attempts=attempts, reports=reports)
+        for field in ("coder", "attempts", "reports", "role"):
+            rec.pop(field, None)
         rec["built"].append(build)
         st["jobs"].pop(jid)
         if len(rec["built"]) < len(rec["contenders"]):
@@ -204,8 +327,8 @@ def names_to_hide(rec, extra=()):
     personal-space names."""
     words = set(KNOWN_NAMES) | set(extra)
     for c in rec["contenders"]:
-        words |= {w for w in re.split(r"[:\s]+", c["spec"]) if w}
-    for b in rec["built"]:
+        words |= {w for w in re.split(r"[+:\s]+", c["spec"]) if w}
+    for b in rec["built"] + [a for build in rec["built"] for a in build.get("attempts", [])]:
         for k in ("agent", "session", "space"):
             if b.get(k):
                 words.add(str(b[k]))
@@ -279,8 +402,13 @@ def side_sheet(root, rec, build, gate_runner=None, run_gate=True):
     else:
         lines.append("merge gate: not run (--no-gate)")
     commits = job.git(root, "log", "--format=%h %s", f"{base}..{branch}").stdout.splitlines()
-    lines.append(f"commits: {len(commits)}")
-    lines += [f"  {TRAILER.sub('', c).rstrip()}" for c in commits]
+    paired = any("challenger" in c for c in rec["contenders"])
+    if not paired:
+        lines.append(f"commits: {len(commits)}")
+        lines += [f"  {TRAILER.sub('', c).rstrip()}" for c in commits]
+    elif build.get("reports") and build["reports"][-1]["verdict"] != "clean":
+        label = "Unresolved counterexample" if build["reports"][-1]["verdict"] == "fail" else "Verification blocked"
+        lines.append(label + ": " + build["reports"][-1]["evidence"])
     stat = job.git(root, "diff", "--stat=100", base, branch, "--", ".", ":(exclude)04_Personal_Space").stdout.rstrip()
     lines.append("diffstat (personal-space logs left out):")
     lines.append(stat or "(no files)")
@@ -367,7 +495,7 @@ def usage_for(root, build):
 
 def cost_text(u):
     q = ", ".join(f"{k} {v:.0%}" for k, v in sorted((u.get("quota") or {}).items())) if u.get("quota") else "quota ?"
-    t = (f"{u['tokens_in']:,} in / {u['tokens_out']:,} out" if u.get("tokens_in") is not None else "tokens ?")
+    t = (f"{u['tokens_in']:,} in / {u['tokens_out']:,} out" if u.get("tokens_in") is not None and u.get("tokens_out") is not None else "tokens ?")
     return f"{t}; {q}; {u['minutes'] if u.get('minutes') is not None else '?'} min"
 
 
@@ -396,7 +524,7 @@ def score(cwd, jid, scores, pick, why, now=None, out=print):
         picked, other = by[pick], by[next(l for l in LABELS if l != pick)]
         for b in rec["built"]:
             b["jid"] = jid
-        costs = {lab: usage_for(root, by[lab]) for lab in LABELS}
+        costs = {lab: combined_usage(root, by[lab]) for lab in LABELS}
         rec.update(phase="scored", scores=sc, pick=pick, why=why, scored=now,
                    delete_after=now + KEEP_DAYS * 86400, loser=other["label"])
         st["jobs"][jid] = {"state": "done", "agent": picked["agent"], "session": picked["session"],
@@ -410,6 +538,8 @@ def score(cwd, jid, scores, pick, why, now=None, out=print):
     totals = {lab: sum(sc[lab]) for lab in LABELS}
     out(f"== {jid} reveal (scores: A {totals['A']}, B {totals['B']}; you picked {pick}: {why})")
     for lab in LABELS:
+        for report in by[lab].get("reports", []):
+            out(f"  {lab} challenge {report['verdict']}: {report['evidence']}")
         out(f"  {lab}: {contenders[lab]['spec']}   {cost_text(costs[lab])}" + ("   <- picked" if lab == pick else ""))
     row = (f"| {datetime.date.fromtimestamp(now).isoformat()} | {jid} | {item.get('for', '?')} | "
            f"A={contenders['A']['spec']}, B={contenders['B']['spec']} | "
