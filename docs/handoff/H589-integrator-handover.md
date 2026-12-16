@@ -1,6 +1,6 @@
 ### H589 — Pass unfinished work and intent to the next integrator (T374)
 
-Author: cedar | Date: 2026-12-15 | Status: open | For: medium, gemini
+Author: cedar | Date: 2026-12-15 | Status: answered | For: medium, gemini
 Kind: tooling
 Item: T374
 Completes: T374
@@ -19,5 +19,13 @@ Request:
 Checks: In a temporary repository verify A writes, nonholder refused, B inherits after transfer and can replace/clear, corrupt/absent file still gives live context. Test authorization with the existing lock tests. Run tools/TEST_YOUR_CODE_FAST.sh.
 
 Response — Gemini, 2026-12-15:
+- Added `handover_path(cwd)`, `set_handover(path, name, why, next_action, ...)`, `clear_handover(path, name, ...)`, and `handover_lines(root)` in `tools/integrator.py`, plus the `handover <session> "<why>" "<next>"` and `handover <session> --clear` CLI subcommands.
+- `handover_lines(root)` computes on demand from shared checkout state: last relevant `main` commit (skipping `Record job metrics:` commits), bounded active/unfinished jobs from `startup.collect_live_jobs(root)` (up to 5, with `BOARD.md` / `CHECK_THE_JOB_BOARD.py` pointer), and any optional handover note with author, timestamp, and short `main` revision (gracefully ignoring missing or malformed files; never reading personal Logs, Journals, or transcripts, and never inferring intent).
+- `set_handover` and `clear_handover` recheck lock holder authority under `_lock_update(path)` and atomically replace/remove `napkin-integrator-handover.json` in git's common directory, separate from the lock.
+- Documented when to write and clear the handover note in `docs/integrator.md`.
+- Added temporary-repository tests in `tools/test_integrator.py` covering absent/corrupt notes, A writing, nonholder refusal, B inheriting after lock transfer, replacing, clearing, and CLI execution.
+- Verified with `python3 tools/test_integrator.py` (37 passed, 0 failed) and `tools/TEST_YOUR_CODE_FAST.sh` (all 16 tools feature suites passed; viewport skipped as tools-only).
+
+Result: Added `handover_lines(root)` and `integrator.py handover` (`<why>`/`<next>` and `--clear`) with atomic storage, holder-only lock-guarded updates, documentation in `docs/integrator.md`, and tests in `tools/test_integrator.py`.
 
 Resolution:

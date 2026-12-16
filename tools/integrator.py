@@ -12,6 +12,10 @@
   python3 tools/integrator.py touch <name>         mark it still in use (merges, answers and returns do this)
   python3 tools/integrator.py release <name>       give it up
   python3 tools/integrator.py note "<line>"        append one line to the integrator's Log (personal space, T134)
+  python3 tools/integrator.py handover <name> "<why>" "<next>"
+                                                   record a short handover why and next action (holder only)
+  python3 tools/integrator.py handover <name> --clear
+                                                   clear the handover note (current holder only)
   python3 tools/integrator.py after-clear          for comitatus/.claude's SessionStart hook: if this agent process
                                                    took the lock, say so, so a /clear doesn't lose the role
 
@@ -37,6 +41,10 @@ def lock_path(cwd=None):
 
 def journal_path(cwd=None):
     return os.path.join(os.path.dirname(lock_path(cwd)), "napkin-integrator-journal.log")
+
+
+def handover_path(cwd=None):
+    return os.path.join(os.path.dirname(lock_path(cwd)), "napkin-integrator-handover.json")
 
 
 def note(path, text, limit=20, out=print):
@@ -369,6 +377,118 @@ def release(path, name, out=print):
     return True
 
 
+def _short_main_rev(cwd=None):
+    for ref in ("main", "HEAD"):
+        r = subprocess.run(["git", "rev-parse", "--short", ref], cwd=cwd, capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+    return ""
+
+
+def _last_relevant_main_change(cwd=None):
+    for ref in ("main", "HEAD"):
+        r = subprocess.run(["git", "log", "-n", "10", "--format=%h%x00%s", ref], cwd=cwd, capture_output=True, text=True)
+        if r.returncode != 0 or not r.stdout.strip():
+            continue
+        rows = [line.split("\x00", 1) for line in r.stdout.splitlines() if "\x00" in line]
+        if not rows:
+            continue
+        chosen = next(((sha, subj) for sha, subj in rows if not subj.startswith("Record job metrics:")), rows[0])
+        sha, subj = chosen
+        subj = " ".join(subj.split())
+        if len(subj) > 80:
+            subj = subj[:77] + "..."
+        return f"{sha} {subj}"
+    return ""
+
+
+def set_handover(path, name, why, next_action, root=None, out=print, now=None):
+    """Record an explicit handover why and next action atomically in git's common dir (holder only)."""
+    why_clean = " ".join((why or "").split())
+    next_clean = " ".join((next_action or "").split())
+    if not why_clean or not next_clean:
+        out("handover requires non-empty why and next action")
+        return False
+    with _lock_update(path):
+        held = read(path)
+        holder = (held or {}).get("holder")
+        if not holder or holder != name:
+            out(f"refused: {name} doesn't hold the integrator lock ({holder + ' does' if holder else 'free'})")
+            return False
+        now = time.time() if now is None else now
+        note_file = os.path.join(os.path.dirname(path), "napkin-integrator-handover.json")
+        write(note_file, {
+            "author": name,
+            "why": why_clean,
+            "next": next_clean,
+            "time": time.strftime("%Y-%m-%d %H:%M", time.localtime(now)),
+            "rev": _short_main_rev(root or os.path.dirname(os.path.dirname(path))),
+        })
+    out(f"{name} recorded handover note")
+    return True
+
+
+def clear_handover(path, name, out=print):
+    """Clear the handover note (current holder only)."""
+    with _lock_update(path):
+        held = read(path)
+        holder = (held or {}).get("holder")
+        if not holder or holder != name:
+            out(f"refused: {name} doesn't hold the integrator lock ({holder + ' does' if holder else 'free'})")
+            return False
+        note_file = os.path.join(os.path.dirname(path), "napkin-integrator-handover.json")
+        try:
+            os.remove(note_file)
+        except FileNotFoundError:
+            pass
+    out(f"{name} cleared handover note")
+    return True
+
+
+def handover_lines(root=None):
+    """Short shared handover summary computed on demand from checkout state (no personal Logs/Journals)."""
+    root = root or os.getcwd()
+    lines = []
+    last = _last_relevant_main_change(root)
+    if last:
+        lines.append(f"Last change   {last}")
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    try:
+        import startup
+        live = startup.collect_live_jobs(root)
+    except Exception:
+        live = []
+    if live:
+        items = [
+            f"{jid} ({info.get('state', '?')}, {info['agent']})" if info.get("agent")
+            else f"{jid} ({info.get('state', '?')})"
+            for jid, info in live[:5]
+        ]
+        if len(live) > 5:
+            lines.append(f"Active jobs   {', '.join(items)} (+{len(live) - 5} more; python3 tools/CHECK_THE_JOB_BOARD.py)")
+        else:
+            lines.append(f"Active jobs   {', '.join(items)} (BOARD.md)")
+    else:
+        lines.append("Active jobs   none (BOARD.md)")
+    note_data = read(handover_path(root))
+    if isinstance(note_data, dict):
+        why = " ".join(str(note_data.get("why") or "").split()) if isinstance(note_data.get("why"), str) else ""
+        nxt = " ".join(str(note_data.get("next") or "").split()) if isinstance(note_data.get("next"), str) else ""
+        if why or nxt:
+            author = " ".join(str(note_data.get("author") or "?").split()) if isinstance(note_data.get("author"), str) else "?"
+            when = " ".join(str(note_data.get("time") or "").split()) if isinstance(note_data.get("time"), str) else ""
+            rev = " ".join(str(note_data.get("rev") or "").split()) if isinstance(note_data.get("rev"), str) else ""
+            meta = ", ".join(p for p in (when, rev) if p)
+            attr = f"{author} ({meta})" if meta else author
+            if why:
+                lines.append(f"From {attr}: {why}")
+            if nxt:
+                lines.append(f"Next          {nxt}")
+    return lines
+
+
 def status_line(path):
     held = read(path)
     if not held:
@@ -439,13 +559,22 @@ def main(argv):
     if argv[0] == "after-clear":
         after_clear(path)
         return 0
-    if len(argv) < 2 or argv[0] not in ("take", "touch", "release", "note"):
+    if len(argv) < 2 or argv[0] not in ("take", "touch", "release", "note", "handover"):
         print(__doc__)
         return 2
     cmd, name = argv[0], argv[1]
     try:
         if cmd == "note":
             ok = log_note(" ".join(argv[1:]))
+        elif cmd == "handover":
+            rest = argv[2:]
+            if rest == ["--clear"]:
+                ok = clear_handover(path, name)
+            elif len(rest) == 2 and not rest[0].startswith("--") and not rest[1].startswith("--"):
+                ok = set_handover(path, name, rest[0], rest[1])
+            else:
+                print(__doc__)
+                return 2
         elif cmd == "take":
             william, hopper, archives, commit, push, err = parse_take_args(argv[2:])
             if err:

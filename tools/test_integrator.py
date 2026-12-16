@@ -215,5 +215,78 @@ check("H586: Gemini Hydrogen lock resolves to gemini-hydrogen-integrator and ski
       and startup.is_claude_integrator_space("opus-integrator", {"holder_agent": "claude"})
       and startup.is_claude_integrator_space("opus-integrator", {"holder_agent": "codex"}, explicit=True))
 
+# H589: shared handover_lines and explicit handover note
+repo589 = tempfile.mkdtemp(prefix="handover-h589-")
+subprocess.run(["git", "init", "-q", "-b", "main"], cwd=repo589, check=True)
+subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=repo589, check=True)
+subprocess.run(["git", "config", "user.name", "Test"], cwd=repo589, check=True)
+open(os.path.join(repo589, "README.md"), "w", encoding="utf-8").write("init\n")
+subprocess.run(["git", "add", "."], cwd=repo589, check=True)
+subprocess.run(["git", "commit", "-q", "-m", "Preserve the export scale"], cwd=repo589, check=True)
+open(os.path.join(repo589, "README.md"), "w", encoding="utf-8").write("metrics\n")
+subprocess.run(["git", "add", "."], cwd=repo589, check=True)
+subprocess.run(["git", "commit", "-q", "-m", "Record job metrics: H588"], cwd=repo589, check=True)
+
+lock589 = g.lock_path(repo589)
+note589 = g.handover_path(repo589)
+state589 = os.path.join(os.path.dirname(lock589), "napkin-jobs.json")
+with open(state589, "w", encoding="utf-8") as f:
+    json.dump({"jobs": {
+        "H101": {"state": "in progress", "agent": "gemini", "started": 9999999999},
+        "H102": {"state": "done", "agent": "codex", "branch": "codex/h102"},
+        "H103": {"state": "waiting", "agent": "claude", "question": "q", "started": 9999999999},
+        "H104": {"state": "returned", "agent": "gemini"},
+        "H105": {"state": "in progress", "agent": "codex", "started": 9999999999},
+        "H106": {"state": "done", "agent": "gemini", "branch": "gemini/h106"},
+    }}, f)
+
+absent_lines = g.handover_lines(repo589)
+check("H589: absent handover note still gives last relevant main change and bounded active jobs",
+      any("Last change" in l and "Preserve the export scale" in l for l in absent_lines)
+      and not any("Record job metrics:" in l for l in absent_lines)
+      and any("Active jobs" in l and "H101 (in progress, gemini)" in l and "+1 more" in l and "CHECK_THE_JOB_BOARD.py" in l for l in absent_lines)
+      and not any(l.startswith("From ") or l.startswith("Next ") for l in absent_lines))
+
+g.take(lock589, "cedar", out=quiet)
+check("H589: holder A writes handover note with author, time, and rev",
+      g.set_handover(lock589, "cedar", "Keep the old default until printed.", "Review H102 when it lands.", root=repo589, out=quiet, now=1700000000)
+      and g.read(note589)["author"] == "cedar"
+      and bool(g.read(note589)["rev"])
+      and bool(g.read(note589)["time"]))
+
+said = []
+check("H589: nonholder B is refused on write and clear",
+      not g.set_handover(lock589, "ash", "overwrite", "nope", root=repo589, out=said.append)
+      and not g.clear_handover(lock589, "ash", out=said.append)
+      and all("refused" in s for s in said)
+      and g.read(note589)["author"] == "cedar")
+
+g.take(lock589, "ash", william=True, out=quiet)
+inherited = g.handover_lines(repo589)
+check("H589: B inherits A's note with attribution after lock transfer",
+      any(l.startswith("From cedar (") and "Keep the old default until printed." in l for l in inherited)
+      and any(l.startswith("Next") and "Review H102 when it lands." in l for l in inherited))
+
+check("H589: B can replace and then clear the handover note",
+      g.set_handover(lock589, "ash", "Checked print sample.", "Merge H102.", root=repo589, out=quiet, now=1700003600)
+      and any(l.startswith("From ash (") and "Checked print sample." in l for l in g.handover_lines(repo589))
+      and g.clear_handover(lock589, "ash", out=quiet)
+      and not os.path.exists(note589)
+      and not any(l.startswith("From ") or l.startswith("Next ") for l in g.handover_lines(repo589)))
+
+open(note589, "w", encoding="utf-8").write("{corrupt json")
+corrupt_lines = g.handover_lines(repo589)
+check("H589: corrupt handover note still gives live context without crashing",
+      any("Last change" in l and "Preserve the export scale" in l for l in corrupt_lines)
+      and any("Active jobs" in l and "H101" in l for l in corrupt_lines)
+      and not any(l.startswith("From ") or l.startswith("Next ") for l in corrupt_lines))
+
+cli_set = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "integrator.py"),
+                          "handover", "ash", "CLI why", "CLI next"], cwd=repo589, capture_output=True, text=True)
+cli_clr = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "integrator.py"),
+                          "handover", "ash", "--clear"], cwd=repo589, capture_output=True, text=True)
+check("H589: integrator.py handover CLI sets and clears note",
+      cli_set.returncode == 0 and cli_clr.returncode == 0 and not os.path.exists(note589))
+
 print(f"LOCK TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
