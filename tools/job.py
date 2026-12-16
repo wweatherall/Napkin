@@ -559,6 +559,11 @@ def takeable(root, st, agent, jobs, order, claims=None, pace="all at once", allo
         if clash:
             why.append(f"{j['id']}: overlaps " + "; ".join(f"{k} ({', '.join(v)})" for k, v in clash.items()))
             continue
+        if pace_limit(pace) and not _bakeoff().building(st, j["id"]):
+            base_ref, stack_why = _stacking_base(root, st, j, jobs)
+            if base_ref is None:
+                why.append(f"{j['id']}: {stack_why}")
+                continue
         return j, why
     return None, why
 
@@ -749,29 +754,67 @@ def default_agent():
 
 
 def default_session(agent):
-    return (os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("CODEX_SESSION_ID")
-            or os.environ.get("CODEX_THREAD_ID") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
-            or os.environ.get("NAPKIN_SESSION") or agent)
+    env = os.environ
+    if agent == "claude":
+        order = ("CLAUDE_CODE_SESSION_ID", "NAPKIN_SESSION")
+    elif agent == "codex":
+        order = ("CODEX_SESSION_ID", "CODEX_THREAD_ID", "NAPKIN_SESSION")
+    elif agent == "gemini":
+        order = ("ANTIGRAVITY_CONVERSATION_ID", "NAPKIN_SESSION")
+    else:
+        order = ("CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CODEX_THREAD_ID",
+                 "ANTIGRAVITY_CONVERSATION_ID", "NAPKIN_SESSION")
+    for key in order:
+        val = env.get(key)
+        if val:
+            return val
+    return agent
+
+
+def _caller_sessions():
+    """Real session IDs present in this environment (never agent-name fallbacks)."""
+    keys = ("CLAUDE_CODE_SESSION_ID", "CODEX_SESSION_ID", "CODEX_THREAD_ID",
+            "ANTIGRAVITY_CONVERSATION_ID", "NAPKIN_SESSION")
+    return [val for key in keys if (val := os.environ.get(key)) and counted(val)]
+
+
+def _session_matches_caller(held_session, sessions=None, conv_id=None):
+    if not isinstance(held_session, str) or not held_session:
+        return False
+    sessions = _caller_sessions() if sessions is None else sessions
+    if not sessions:
+        return False
+    if held_session in sessions:
+        return True
+    conv_id = os.environ.get("ANTIGRAVITY_CONVERSATION_ID") if conv_id is None else conv_id
+    suffix = f"-{conv_id[:8]}" if conv_id else None
+    return bool(suffix and held_session.endswith(suffix))
+
+
+def _held_working_job(st):
+    """(jid, job_dict) for the first WORKING job held by this environment's session, else (None, None)."""
+    sessions = _caller_sessions()
+    if not sessions:
+        return None, None
+    conv_id = os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+    for jid, held in st.get("jobs", {}).items():
+        if held.get("state") in WORKING and _session_matches_caller(held.get("session"), sessions, conv_id):
+            return jid, held
+    return None, None
 
 
 def guard_checkout(cwd, out=print):
     """Read-only, fail-open test guard: never lock the queue or use a shared fallback session."""
     try:
-        session = default_session(None)
-        if os.environ.get("NAPKIN_ANY_CHECKOUT") == "1" or not session:
+        if os.environ.get("NAPKIN_ANY_CHECKOUT") == "1" or not _caller_sessions():
             return True
         if toplevel(cwd) != main_root(cwd):
             return True
-        conv_id = os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
-        suffix = f"-{conv_id[:8]}" if conv_id and session == conv_id else None
-        for jid, held in read_state(state_path(cwd))["jobs"].items():
-            hs = held.get("session")
-            if held.get("state") in WORKING and (hs == session or (suffix and isinstance(hs, str) and hs.endswith(suffix))):
-                message = (f"you're in the main checkout; your job {jid} is in {held['worktree']}: "
-                           "cd there and run it again")
-                break
-        else:
+        jid, held = _held_working_job(read_state(state_path(cwd)))
+        if not jid:
             return True
+        message = (f"you're in the main checkout; your job {jid} is in {held['worktree']}: "
+                   "cd there and run it again")
     except Exception:                     # a broken/unreadable queue or git must never prevent testing
         return True
     out(message)
@@ -867,12 +910,105 @@ def print_worktree_leftovers(files, commits, out=print, limit=20):
             out(f"  {c}")
 
 
+def _branch_ancestors(st, branch):
+    """Set of branch names in `branch`'s queue `base` chain (excluding `branch` and `'main'`)."""
+    by_branch = {j.get("branch"): j for j in st.get("jobs", {}).values() if j.get("branch")}
+    seen = set()
+    cur = (by_branch.get(branch) or {}).get("base")
+    while cur and cur != "main" and cur not in seen:
+        seen.add(cur)
+        cur = (by_branch.get(cur) or {}).get("base")
+    return seen
+
+
+def _git_is_ancestor(root, older, newer):
+    """True/False if both git refs exist, else None (pure state-dict checks without branches)."""
+    if not older or not newer or older == newer:
+        return True
+    if (git(root, "rev-parse", "--verify", "-q", older).returncode != 0
+            or git(root, "rev-parse", "--verify", "-q", newer).returncode != 0):
+        return None
+    return git(root, "merge-base", "--is-ancestor", older, newer).returncode == 0
+
+
+def _stacking_base(root, st, job, jobs):
+    """Resolve a safe single base branch for `job` under a pace limit, or explain why stacking is unsafe (H596)."""
+    touches_by_id = {jb["id"]: jb["touches"] for jb in jobs}
+    by_branch = {entry.get("branch"): (k, entry) for k, entry in st.get("jobs", {}).items() if entry.get("branch")}
+    done_overlaps = []
+    for jid, s in st.get("jobs", {}).items():
+        if s.get("state") != "done" or not s.get("branch"):
+            continue
+        shared = overlap(job["touches"], touches_by_id.get(jid, {}))
+        if shared:
+            done_overlaps.append((jid, s, shared))
+    if not done_overlaps:
+        return "main", None
+
+    for jid, s, shared in done_overlaps:
+        cur_branch = s["branch"]
+        cur_base = s.get("base")
+        seen = {cur_branch}
+        while cur_base and cur_base != "main" and cur_base not in seen:
+            seen.add(cur_base)
+            parent = by_branch.get(cur_base)
+            if not parent:
+                break
+            pjid, pentry = parent
+            pstate = pentry.get("state")
+            if pstate not in ("done", "merged"):
+                return None, f"overlaps {jid} ({', '.join(shared)}), which is stacked on {pjid} ({pstate})"
+            if pstate == "done" and _git_is_ancestor(root, cur_base, cur_branch) is False:
+                return None, f"overlaps {jid} ({', '.join(shared)}), whose base {pjid} ({cur_base}) moved ahead of {cur_branch}"
+            cur_branch = cur_base
+            cur_base = pentry.get("base")
+
+    if len(done_overlaps) == 1:
+        return done_overlaps[0][1]["branch"], None
+
+    tip_candidates = []
+    for jid, s, _ in done_overlaps:
+        tip_branch = s["branch"]
+        ancestors = _branch_ancestors(st, tip_branch)
+        contains_all = True
+        for ojid, os_, _ in done_overlaps:
+            if ojid == jid:
+                continue
+            ob = os_["branch"]
+            if ob == tip_branch:
+                continue
+            if ob not in ancestors or _git_is_ancestor(root, ob, tip_branch) is False:
+                contains_all = False
+                break
+        if contains_all:
+            tip_candidates.append((jid, s))
+
+    if len(tip_candidates) == 1:
+        return tip_candidates[0][1]["branch"], None
+
+    desc = "; ".join(f"{jid} ({', '.join(shared)})" for jid, _, shared in sorted(done_overlaps))
+    return None, f"overlaps multiple independent done branches: {desc}"
+
+
+def configure_worktree_hooks(root, wt):
+    """Set worktree-local core.hooksPath=.githooks so ordinary commits in `wt` run repo hooks without altering global
+    or other checkouts' git config (T279, H596)."""
+    if not wt or os.path.realpath(wt) == os.path.realpath(root):
+        return False
+    if not os.path.isdir(os.path.join(wt, ".githooks")):
+        return False
+    if git(root, "config", "--bool", "--get", "extensions.worktreeConfig").stdout.strip() != "true":
+        if git(root, "config", "extensions.worktreeConfig", "true").returncode != 0:
+            return False
+    return git(wt, "config", "--worktree", "core.hooksPath", ".githooks").returncode == 0
+
+
 def _take(cwd, agent, session, now=None, out=print):
     """(job id, None) or (None, "refused" | "empty")."""
     now = now or time.time()
     raw_session = session
     conv_id = os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
-    if conv_id and counted(session) and session != conv_id and not session.endswith("-" + conv_id[:8]):
+    if agent == "gemini" and conv_id and counted(session) and session != conv_id and not session.endswith("-" + conv_id[:8]):
         session = f"{session}-{conv_id[:8]}"
     root = main_root(cwd)
     jobs, order = main_view(root)
@@ -923,16 +1059,11 @@ def _take(cwd, agent, session, now=None, out=print):
                     return None, "refused"
         else:
             if pace_limit(pace) and not bk:
-                touches_by_id = {jb["id"]: jb["touches"] for jb in jobs}
-                done_overlaps = [
-                    (jid, s) for jid, s in st["jobs"].items()
-                    if s.get("state") == "done" and s.get("branch")
-                    and overlap(job["touches"], touches_by_id.get(jid, {}))
-                ]
-                if done_overlaps:
-                    _, newest_s = max(done_overlaps, key=lambda pair: (pair[1].get("done") or 0, pair[1].get("taken") or 0))
-                    base_ref = newest_s["branch"]
-                    stacked_on = base_ref
+                base_ref, stack_why = _stacking_base(root, st, job, jobs)
+                if base_ref is None:
+                    out(f"refused: {job['id']}: {stack_why}")
+                    return None, "refused"
+                stacked_on = "" if base_ref == "main" else base_ref
             branch, wt = f"{agent}/{job['id'].lower()}-{job['slug']}", worktree_for(root, job["id"])
             if bk and bk["built"]:
                 wt = f"{wt}-build{len(bk['built']) + 1}"     # the first build's worktree is still there
@@ -967,6 +1098,7 @@ def _take(cwd, agent, session, now=None, out=print):
             raw = next((x for x in jobs if x["id"] == job["id"]), {})
             sync_to_dependencies(root, wt, raw.get("waits", ""), out)
         wt = os.path.realpath(wt)
+        configure_worktree_hooks(root, wt)
         leftover_files, ahead_commits = worktree_leftovers(wt) if prev.get("state") == "returned" else ([], [])
         os.makedirs(os.path.join(wt, "scratch"), exist_ok=True)     # where the job's logs go (P25); git ignores it
         brief = os.path.join(wt, handoff.FOLDER, job["name"])
@@ -981,7 +1113,7 @@ def _take(cwd, agent, session, now=None, out=print):
         except Exception:
             default_space = f"{agent}-coder"
         space = os.environ.get("NAPKIN_SPACE") or default_space
-        entry = {**{k: prev[k] for k in ("notes", "returned", "base", "windows", "resume_cmd",
+        entry = {**{k: prev[k] for k in ("notes", "return_notes", "returned", "base", "windows", "resume_cmd",
                    "return_count", "question_count") if k in prev},
                  "state": "in progress", "agent": agent, "session": session, "branch": branch,
                  "worktree": wt, "handoff": job["name"], "space": space, "taken": now, "beat": now,
@@ -2252,29 +2384,103 @@ def stacked_on(st, branch):
                 bases.add(st["jobs"][k]["branch"])
 
 
+RETURNABLE = ("done", "in progress", "waiting", "returned")
+
+
+def unanswered_question_note(job):
+    """One-line summary of an unanswered question on a job, or '' when none is open."""
+    if not has_pending_question(job):
+        return ""
+    question = " ".join(str(job.get("question") or "").split())
+    if not question:
+        return ""
+    return f"Unanswered question for {who_is_asked(job)}: {question}"
+
+
+def _with_unanswered_question(notes, job):
+    """Append any unanswered question to return/reassign notes once."""
+    q_note = unanswered_question_note(job)
+    if not q_note:
+        return notes
+    q_text = " ".join(str(job.get("question") or "").split())
+    norm_notes = " ".join((notes or "").split())
+    if q_note in (notes or "") or q_text in norm_notes:
+        return notes
+    if notes and notes.strip():
+        return f"{notes.rstrip()}\n{q_note}"
+    return q_note
+
+
+def _append_return_note(j, note):
+    """Maintain a durable deduplicated return_notes list on a job record across returns and event truncation."""
+    history = list(j.get("return_notes") or [])
+    if not history and j.get("notes") and j.get("returned"):
+        history.append(j["notes"])
+    if note and (not history or history[-1] != note):
+        history.append(note)
+    return history
+
+
+def _return_ownership_refusal(st, jid):
+    """Refusal message if this environment's session is a worker holding a job or owning `jid`, else None."""
+    held_id, _ = _held_working_job(st)
+    if held_id:
+        return f"refused: this worker session holds {held_id}; only the integrator may return a job"
+    target = st.get("jobs", {}).get(jid) or {}
+    if target.get("state") in ACTIVE and _session_matches_caller(target.get("session")):
+        return f"refused: this worker session owns {jid}; only the integrator may return a job"
+    return None
+
+
 def return_job(cwd, jid, notes, now=None, out=print):
     import integrator
+    root = main_root(cwd)
+    if toplevel(cwd) != root:
+        out("refused: run return in the main checkout, not a job worktree")
+        return False
+    queue_path = state_path(root)
+    pre_st = read_state(queue_path)
+    refusal = _return_ownership_refusal(pre_st, jid)
+    if refusal:
+        out(refusal)
+        return False
+    pre_j = pre_st["jobs"].get(jid)
+    if not pre_j:
+        out(f"{jid} isn't in the queue")
+        return False
+    if pre_j.get("state") not in RETURNABLE:
+        out(f"refused: {jid} is {pre_j.get('state')} (can return only done, in progress, waiting or returned jobs)")
+        return False
     now = time.time() if now is None else now
-    with locked(state_path(cwd)) as st:
+    with locked(queue_path) as st:
+        refusal = _return_ownership_refusal(st, jid)
+        if refusal:
+            out(refusal)
+            return False
         j = st["jobs"].get(jid)
         if not j:
             out(f"{jid} isn't in the queue")
             return False
+        if j.get("state") not in RETURNABLE:
+            out(f"refused: {jid} is {j.get('state')} (can return only done, in progress, waiting or returned jobs)")
+            return False
+        notes = _with_unanswered_question(notes, j)
         clear_question(j)
         notes += scratch_note(j.get("worktree"))
-        j.update(state="returned", notes=notes, returned=now, session=None)
+        history = _append_return_note(j, notes)
+        j.update(state="returned", notes=notes, return_notes=history, returned=now, session=None)
         st.get("launched", {}).pop(jid, None)
         bump_job_count(st, jid, "return_count", "returned")
         event(st, "returned", jid, notes, now)
         branch = j.get("branch")
         stacked = stacked_on(st, branch)
-        integrator.touch(integrator.lock_path(cwd), now=now)
+        integrator.touch(integrator.lock_path(root), now=now)
     out(f"{jid} returned: the next {j['agent']} worker to take a job resumes {j['branch']}")
     if stacked:
         out(f"warning: {', '.join(stacked)} {'was' if len(stacked) == 1 else 'were'} built on {branch} "
             "(return them too or leave them for a later batch)")
-    record_usage(main_root(cwd), "return", jid, quiet=True)
-    record_journal(main_root(cwd), f"returned {jid} ({j['agent']}): {notes[:100]}")
+    record_usage(root, "return", jid, quiet=True)
+    record_journal(root, f"returned {jid} ({j['agent']}): {notes[:100]}")
     return True
 
 
@@ -2347,6 +2553,7 @@ def reassign_job(cwd, jid, to_agent, notes=None, now=None, out=print):
             wt = target
         old_agent = j.get("agent")
         note = notes if notes else f"reassigned from {old_agent} by the integrator"
+        note = _with_unanswered_question(note, j)
         if j.get("notes") and j["notes"] not in note:
             note = f"{note}\n\nEarlier notes: {j['notes']}"     # a return's notes (the repro) survive a reassign
         if agent != old_agent:
@@ -2359,7 +2566,8 @@ def reassign_job(cwd, jid, to_agent, notes=None, now=None, out=print):
             record_attempt(queue_path, jid, j, now, "reassigned", out)
         clear_question(j)
         note += scratch_note(wt or j.get("worktree"))
-        j.update(state="returned", agent=agent, session=None, notes=note, returned=now, worktree=wt)
+        history = _append_return_note(j, note)
+        j.update(state="returned", agent=agent, session=None, notes=note, return_notes=history, returned=now, worktree=wt)
         event(st, "reassigned", jid, note, now)
         branch = j.get("branch")
     if beat_warn:
@@ -2969,8 +3177,12 @@ def _close_merged_windows(root, now=None, out=print, closer=None, alive_fn=None,
                             targets.append((("bake", bid, bi), idx, dict(w)))
         if only is None:                    # launches that timed out before their worker took the job
             for idx, w in enumerate(st.get("abandoned_windows") or []):
-                if st["jobs"].get(w.get("job"), {}).get("state") in TAKEN and \
-                        st["jobs"][w["job"]].get("agent") == w.get("agent", st["jobs"][w["job"]].get("agent")):
+                job_entry = st["jobs"].get(w.get("job")) or {}
+                same_agent = job_entry.get("agent") == w.get("agent", job_entry.get("agent"))
+                live_wins = [jw for jw in (job_entry.get("windows") or [])
+                             if isinstance(jw, dict) and jw.get("id") is not None and not jw.get("closed")]
+                claimed_by_other = any(jw.get("id") != w.get("id") for jw in live_wins)
+                if job_entry.get("state") in TAKEN and same_agent and not claimed_by_other:
                     continue                # a late take: that worker is at work in it now
                 if isinstance(w, dict) and w.get("id") is not None and not w.get("closed"):
                     targets.append((None, idx, dict(w)))
@@ -3827,6 +4039,21 @@ def paused_line(done_ids, waiting_jobs):
     return "paused: " + "; ".join(parts)
 
 
+def _abandon_launch_window(st, jid, info):
+    """Queue a never-claimed launch window for closure and detach it from any job record (H596)."""
+    win = info.get("window")
+    if not isinstance(win, dict):
+        return False
+    abandoned = st.setdefault("abandoned_windows", [])
+    wid = win.get("id")
+    if wid is None or not any(isinstance(w, dict) and w.get("id") == wid for w in abandoned):
+        abandoned.append(dict(win, job=jid, agent=info.get("agent")))
+    j = st.get("jobs", {}).get(jid)
+    if j and wid is not None and isinstance(j.get("windows"), list):
+        j["windows"] = [w for w in j["windows"] if not (isinstance(w, dict) and w.get("id") == wid)]
+    return True
+
+
 def hopper_wake_conditions(root, st, jobs, order, now, claims=None, pace="all at once", procs=None, mutate=False):
     """Active hopper wake conditions as {seen_key: detail} (H196, H197), shared by hopper_step and hopper_wait."""
     conds = {}
@@ -3850,8 +4077,7 @@ def hopper_wake_conditions(root, st, jobs, order, now, claims=None, pace="all at
                 launched.pop(jid, None)
                 # the worker never took its job (out of quota, stuck at a prompt): its window is closed with the
                 # merged ones', not left open (William, 2026-12-04: twelve idle Codex windows one night)
-                if isinstance(info.get("window"), dict):
-                    st.setdefault("abandoned_windows", []).append(dict(info["window"], job=jid, agent=info.get("agent")))
+                _abandon_launch_window(st, jid, info)
             mins = int((now - info.get("at", 0)) // 60)
             conds[("launch_timeout", jid, info.get("at"))] = (
                 f"launch timeout: {jid} ({info.get('agent')}) hasn't taken its job in {mins} min"
@@ -3898,7 +4124,7 @@ def relaunch_idle(st, now, out=print, cpu_fn=None):
         elif fp and now - pulse["at"] >= IDLE_LAUNCH:
             out(f"{hhmm(now)} idle: {jid} ({info.get('agent')}) hasn't taken its job and its session has been "
                 f"quiet for {int((now - pulse['at']) // 60)} min: launching it fresh")
-            st.setdefault("abandoned_windows", []).append(dict(win, job=jid, agent=info.get("agent")))
+            _abandon_launch_window(st, jid, info)
             st["launched"].pop(jid, None)
             dropped.append(jid)
     return dropped
@@ -3929,11 +4155,16 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
     claims = branch_claims(root)
     launch_target = None
     int_launch = None
+    exit_result = None
+    abandoned_now = False
     with state_read(state_path(root), readonly=dry_run) as st:
+        before_abandoned = len(st.get("abandoned_windows") or [])
         if not dry_run:
             relaunch_idle(st, now, out=out, cpu_fn=idle_cpu_fn)
         conds = hopper_wake_conditions(root, st, jobs, order, now, claims=claims, pace=pace,
                                        procs=procs, mutate=not dry_run)
+        if not dry_run:
+            abandoned_now = len(st.get("abandoned_windows") or []) > before_abandoned
         is_paused = any(k[0] == "paused" for k in conds)
         if not is_paused and not dry_run:
             st.pop("integrator_launched", None)
@@ -3955,8 +4186,9 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                         break
                     detail = f"{detail}; {reason}"
             if new_condition:
-                return "exit", 0, detail, key
-        if int_launch is None:
+                exit_result = ("exit", 0, detail, key)
+                break
+        if exit_result is None and int_launch is None:
             sent = _sent_now(root, st, jobs, order, claims)      # P88: sent out now, past the pace
             if sent is not None:
                 picked, target_agent, model = sent
@@ -3967,7 +4199,7 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                                                                    **({"model": model} if model else {}))
                 st.get("overrides", {}).pop(picked["id"], None)
                 launch_target = (picked, target_agent, None, model, "rule")
-        if int_launch is None and launch_target is None:
+        if exit_result is None and int_launch is None and launch_target is None:
             pacing = _pacing_jobs(st)
             pending = list(st.get("launched", {}).items())
             # Launches go one at a time (a pending launch must be taken first, so two never pick the same job);
@@ -3977,28 +4209,34 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                     why = f"{', '.join(pacing)} active" if pacing else f"{pending[0][0]} launched, awaiting take"
                     out(f"waiting: {why}")
                     return "dry", 0, None, None
-                return "wait", None, None, None
-            picked, target_agent, model, routed = _next_hopper_candidate(root, st, jobs, order, claims, pace,
-                                                                         low=quota_low(now))
-            if picked is not None:
-                if picked["id"] in st.get("launched", {}):
-                    return "wait", None, None, None
-                prev = st["jobs"].get(picked["id"], {})
-                prev_resume = dict(prev) if prev.get("state") == "returned" and prev.get("resume_cmd") else None
-                if dry_run:
-                    how = (f"resume {prev_resume['resume_cmd']}" if prev_resume
-                           else target_agent + (f" {model}" if model else "") + (" (random)" if routed == "random" else ""))
-                    out(f"would launch {picked['id']} ({how}: {picked['item']})")
-                    return "dry", 0, None, None
-                st.setdefault("launched", {})[picked["id"]] = dict({"at": now, "agent": target_agent, "routed": routed},
-                                                                   **({"model": model} if model else {}))
-                st.get("overrides", {}).pop(picked["id"], None)
-                launch_target = (picked, target_agent, prev_resume, model, routed)
-            if launch_target is None:
-                if dry_run:
-                    out("nothing Ready and nothing in progress")
-                    return "dry", 0, None, None
-                return "wait", None, None, None
+                exit_result = ("wait", None, None, None)
+            else:
+                picked, target_agent, model, routed = _next_hopper_candidate(root, st, jobs, order, claims, pace,
+                                                                             low=quota_low(now))
+                if picked is not None:
+                    if picked["id"] in st.get("launched", {}):
+                        exit_result = ("wait", None, None, None)
+                    else:
+                        prev = st["jobs"].get(picked["id"], {})
+                        prev_resume = dict(prev) if prev.get("state") == "returned" and prev.get("resume_cmd") else None
+                        if dry_run:
+                            how = (f"resume {prev_resume['resume_cmd']}" if prev_resume
+                                   else target_agent + (f" {model}" if model else "") + (" (random)" if routed == "random" else ""))
+                            out(f"would launch {picked['id']} ({how}: {picked['item']})")
+                            return "dry", 0, None, None
+                        st.setdefault("launched", {})[picked["id"]] = dict({"at": now, "agent": target_agent, "routed": routed},
+                                                                           **({"model": model} if model else {}))
+                        st.get("overrides", {}).pop(picked["id"], None)
+                        launch_target = (picked, target_agent, prev_resume, model, routed)
+                if exit_result is None and launch_target is None:
+                    if dry_run:
+                        out("nothing Ready and nothing in progress")
+                        return "dry", 0, None, None
+                    exit_result = ("wait", None, None, None)
+    if abandoned_now and not dry_run:
+        _close_merged_windows(root, now=now, out=out, closer=window_closer)
+    if exit_result is not None:
+        return exit_result
     if int_launch is not None:
         int_session, detail, key = int_launch
         rc = (integrator_launcher(int_session, detail) if integrator_launcher
@@ -4030,9 +4268,9 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
             if win_info and picked["id"] in st.get("launched", {}):
                 st["launched"][picked["id"]]["window"] = win_info
             j = st["jobs"].get(picked["id"])
-            if j is not None and win_info:
-                j.setdefault("windows", []).append(win_info)
             if j is not None and prev_resume is not None and j.get("state") == "returned":
+                if win_info:
+                    j.setdefault("windows", []).append(win_info)
                 # The resumed session already owns the job and never runs `take`: left "returned", the launch
                 # timeout closed its window mid-work and resumed it again (H361, 2026-12-07). The stale check
                 # watches it from here, as for any job in progress.

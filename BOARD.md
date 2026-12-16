@@ -94,8 +94,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H592 | large (bug route), Gemini · 1 | In progress (gemini since 23:11) | Verify fresh shop drawings and exercise the actual PDF renderer (T274) | [H592](docs/handoff/H592-fresh-shop-drawings.md) |  |
 | H594 | large (bug route) · 2 | **Ready** | Check shape lifetime in export cache and journal-ahead reload (T277) | [H594](docs/handoff/H594-export-cache.md) |  |
 | H595 | large (bug route) · 0 | Queued | Consolidate duplicate test setup and isolate Godot startup (T277) | [H595](docs/handoff/H595-test-fixtures.md) | H594 |
-| H596 | large (bug route), Gemini · 1 | **Done**: for review (gemini) | Preserve worker questions and enforce job ownership on return (T279) | [H596](docs/handoff/H596-job-return-safety.md) |  |
-| H597 | large (bug route) · 0 | Queued | Make test failures and long job limits visible (T279) | [H597](docs/handoff/H597-workflow-diagnostics.md) | H596 |
+| H597 | large (bug route) · 0 | **Ready** | Make test failures and long job limits visible (T279) | [H597](docs/handoff/H597-workflow-diagnostics.md) |  |
 | H598 | large (bug route) · 3 | Queued | Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279) | [H598](docs/handoff/H598-workflow-audit.md) | H597 |
 | H599 | large, Gemini · 3 | Bake-off: build 1 of 2 | Show shape position and loose drawing values in Properties (T281) | [H599](docs/handoff/H599-shape-properties.md) |  |
 | H600 | large, Gemini · 4 | Paired job in progress | Keep a pull linked to the target face through later edits (T334) | [H600](docs/handoff/H600-linked-pull.md) |  |
