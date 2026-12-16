@@ -458,12 +458,12 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
 | T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |
-| T326 | Axis lines break up close in: with the origin behind the camera, the +Y axis draws as a... | Open |
+| T326 | Axis lines break up close in: with the origin behind the camera, the +Y axis draws as a... | On the board (H602) |
 | T330 | Move the organization's tools (job queue, hopper, integrator, handoffs, decision log, t... | Open |
 | T331 | Try what merged on 2026-12-11 in the app (rebuild with tools/BUILD_THE_APP.sh): grid sn... | Open |
 | T332 | Worker board kinds (architecture review 2026-12-11, Part 1 item 3): keep each operation... | Open |
 | T334 | Pull end taken from another object's face should stay linked to it (William, feedback 2... | On the board (H600) |
-| T336 | Screw (hole tool) on curved faces: William asked 'do screws not work on curved surfaces... | Open |
+| T336 | Screw (hole tool) on curved faces: William asked 'do screws not work on curved surfaces... | On the board (H601) |
 | T340 | Saving tells the truth and can't be blocked by the render (G09; from an outside review,... | In progress |
 | T341 | One test selection for every runner (from an outside review, 2026-12-11). | In progress |
 | T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | In progress |
