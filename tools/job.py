@@ -2540,6 +2540,31 @@ def watch(cwd, once=False, out=print, now=None, until_new=False):
         time.sleep(WATCH_POLL)
 
 
+def work_decisions(root):
+    import sort_decision_log
+    return {tid: f"{tid} still open after {', '.join(ids)} merged"
+            for tid, ids in sort_decision_log.pending_decisions(root).items()}
+
+
+_last_work_scan = {}
+
+
+def report_work_decisions(root, now, out):
+    """Surface changes in the hopper without waking a second integrator or blocking launches."""
+    last, previous = _last_work_scan.get(root, (None, {}))
+    if last is not None and 0 <= now - last < 300:
+        return
+    try:
+        current = work_decisions(root)
+    except (OSError, ValueError) as exc:
+        out(f"work list scan unavailable: {exc}")
+        return
+    for tid, line in current.items():
+        if previous.get(tid) != line:
+            out(f"integrator review: {line} — verify completion or queue the next step")
+    _last_work_scan[root] = now, current
+
+
 def tick(cwd, out=print, now=None, session="<your session>"):
     """H321: the integrator's heartbeat on one screen: the jobs that need the integrator, each with the command to
     run; quota and whether anyone gets jobs (the earliest reset when nobody does); the hopper and a hopper-wait."""
@@ -2568,6 +2593,8 @@ def tick(cwd, out=print, now=None, session="<your session>"):
             todo.append((line, f"python3 tools/RELAUNCH_A_STALLED_JOB.py {jid} {session}"))
         elif kind == "launch_timeout":
             todo.append((line, f"python3 tools/SEND_A_JOB.py {jid} <agent> {session}   (or let the hopper launch it again)"))
+    for tid, line in work_decisions(root).items():
+        todo.append((line, f"python3 tools/log.py show {tid}   (verify, then mark Done or queue the next job)"))
     out("needs the integrator:" if todo else "needs the integrator: nothing")
     for line, cmd in todo:
         out(f"  {line}\n    -> {cmd}")
@@ -3859,6 +3886,7 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
             expire_hand_launches(_st, now)
         _close_merged_windows(root, now=now, out=out, closer=window_closer)
         resume_quota_waits(root, now, out=out, procs=procs, closer=window_closer)     # H532
+        report_work_decisions(root, now, out)
         mark_digested_feedback(root, out=out)
         queue_feedback_digest(root, now=now, out=out)
         try:

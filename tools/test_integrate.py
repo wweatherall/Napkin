@@ -1199,6 +1199,27 @@ check("a merged job without it leaves the item On the board while another job re
       and "Status: Open" in t3_final and "Result (3333ccc" in t3_final
       and "step merged (H093)" in t3_final,
       (t2_final, t3_final))
+messages = []
+integrate.draft_results(c_root, [], "tester", messages.append, completes=["T2"])
+check("a heading-only sibling blocks premature completion",
+      any("deferred completion of T2" in m for m in messages)
+      and "On the board" in open(os.path.join(c_wdir, "T2.md")).read(), messages)
+check("only the orphaned merged step reaches the integrator",
+      sort_decision_log.pending_decisions(c_root) == {"T3": ("H093",)}, t3_final)
+messages.clear()
+for now in (1, 2, 301):
+    integrate.job.report_work_decisions(c_root, now, messages.append)
+check("hopper reports once while tick keeps the decision visible",
+      len(messages) == 1 and "T3" in messages[0] and "T3" in integrate.job.work_decisions(c_root), messages)
+write(c_root, "docs/handoff/H094-next.md",
+      "### H094 — next\n\nAuthor: tester | Status: queued (after H092) | For: large | Item: T3\n")
+check("new queued work suppresses an outdated merged summary", not integrate.job.work_decisions(c_root))
+for tid, status, jobs in [("T4", "Parked", "H095 merged"), ("T5", "Open", "H096 dropped"),
+                          ("T6", "Open", "H097 merged · H098 for review"), ("T7", "Open", ""),
+                          ("T8", "Open", "H099 merged abc1234 · H100 merged")]:
+    sort_decision_log.write_entry(c_wdir, tid, sort_decision_log.format_work(tid, "Example", status, jobs=jobs))
+check("all merged only, skipping parked, dropped, unassigned and review",
+      sort_decision_log.pending_decisions(c_root) == {"T8": ("H099", "H100")})
 shutil.rmtree(c_root)
 
 # Merging a branch made before Process rulings moved to comitatus: keeps its edit to P16 and moves P-new-1 -> comitatus

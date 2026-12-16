@@ -1457,16 +1457,6 @@ def push_main(s):
     return s
 
 
-def _other_open_job(root, tid, hid):
-    """True if a brief still in docs/handoff (open or queued) other than hid names tid as its Item or Completes."""
-    import glob, re
-    pat = re.compile(rf"^(?:Item|Completes):.*\b{re.escape(tid)}\b", re.M)
-    for path in glob.glob(os.path.join(root, "docs", "handoff", "H*.md")):
-        if os.path.basename(path).split("-")[0] != hid and pat.search(open(path, encoding="utf-8").read()):
-            return True
-    return False
-
-
 def draft_results(root, results, name, say, completes=(), merge_ref="HEAD"):
     """Step 8: append each Result line to its Work list row, mark Completes: items Done, and commit it on its own;
     show a short summary. True if made."""
@@ -1474,11 +1464,16 @@ def draft_results(root, results, name, say, completes=(), merge_ref="HEAD"):
         return False
     merge = git("rev-parse", "--short", merge_ref, root=root).stdout.strip()
     changed, items, summaries = set(), [], []
+    active = sort_decision_log.active_item_jobs(root)
+    for tid in completes:
+        if tid in active:
+            say(f"deferred completion of {tid} while {', '.join(active[tid])} remains on the board")
+    completes = [tid for tid in completes if tid not in active]
     completes_set = set(completes)
     for hid, tid, commit, rest in results:
         step = f"step merged ({hid})" if tid not in completes_set else None
         rel, what = record_result(root, tid, commit, rest, merge, step=step)
-        if step and not _other_open_job(root, tid, hid):
+        if step and tid not in active:
             # No job left for the item: without this note it stays Open with nothing coming (2026-12-07: eleven did).
             say(f"for you: {tid} has no job left on the board after {hid}: mark it Done "
                 f"(python3 tools/log.py set {tid} --status Done) or write its next job")

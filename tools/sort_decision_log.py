@@ -1149,7 +1149,7 @@ def _archive_entry_state(text):
     return "dropped"
 
 
-def _handoff_item_jobs(root, queue_jobs=None):
+def _handoff_item_jobs(root, queue_jobs=None, *, active_only=False):
     """Map Work list ID -> {job ID: state} from docs/handoff/ and docs/handoff-archive.md."""
     out = {}
     qjobs = queue_jobs if queue_jobs is not None else _read_queue_jobs(root)
@@ -1171,6 +1171,8 @@ def _handoff_item_jobs(root, queue_jobs=None):
             active_jids.add(jid)
             for tid in _entry_items(text, head_m.group(0) if head_m else ""):
                 out.setdefault(tid, {})[jid] = state
+    if active_only:
+        return out
     arch_path = os.path.join(root, "docs", "handoff-archive.md")
     if os.path.isfile(arch_path):
         arch_text = open(arch_path, encoding="utf-8").read()
@@ -1195,6 +1197,27 @@ def _is_job_for(text):
     """Whether a handoff entry's For: line names a job: a size, a brand or an old tier (P89, P95)."""
     return bool(re.fullmatch(r"(?:large|medium|small|claude|codex|gemini|either)(?:[\s,]+(?:claude|codex|gemini))?",
                              text.strip().lower()))
+
+
+def active_item_jobs(root):
+    return _handoff_item_jobs(root, active_only=True)
+
+
+def pending_decisions(root):
+    """Read-only. The Jobs line survives missed wakes. Live briefs take precedence over stale summaries."""
+    folder = os.path.join(root, WORK_DIR)
+    if not os.path.isdir(folder):
+        return {}
+    pending = {}
+    active = active_item_jobs(root)
+    for tid, entry in read_entries(folder).items():
+        meta = entry["meta"]
+        if meta.get("Status") != "Open" or tid in active:
+            continue
+        jobs = meta.get("Jobs", "").split(" · ")
+        if all(re.fullmatch(r"H[0-9]+[a-z]* merged(?: [0-9a-f]+)?", j) for j in jobs):
+            pending[tid] = tuple(j.split()[0] for j in jobs)
+    return pending
 
 
 def board_statuses(root, queue_state=None):

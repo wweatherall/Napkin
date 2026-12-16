@@ -80,8 +80,8 @@ answer from the code (P90).
   committing: it ends with `handoff.py check`, which prints, for each brief not yet committed, the
   Touches errors (a path that doesn't exist and isn't marked "(new)"), what BUILD_THE_TOUCHES finds missing ("add or
   say why not": `(not <path>: why)` in Touches) and the open jobs it overlaps. Fix them, then commit (H462).
-- Results (T91, P17, P92): a response without a `Result:` line is yours to record; pass `--status T<n>=Done` when an
-  item is done and its brief had no `Completes: T<n>`. Clear a follow-up (P26) in the commit that does it. Flag
+- Results (T91, P17, P92): record missing `Result:` lines. Tick flags open items after all jobs merge. Verify before
+  marking Done or queue the next job. Clear a follow-up (P26) in the commit that does it. Flag
   `Behaviour choices:` lines (P103) in William's summary. A merge finished outside `integrate.py`: `job.py merged <ID>`.
 - Small fixes (P22): merge and push the standing `small-fixes` (and `codex/small-fixes`) branch when the gate passes,
   without asking; list the fixes for William at the end of the session.
