@@ -1499,3 +1499,7 @@
 ### 2026-12-16 11:46 — H612 (gemini, 91f61460-5fec-4c10-8828-eac85663ac09, first submit)
 - **How was working on this job in our code base?** Smooth digest job: reading all 31 entries (checking main:docs/worker-feedback.md for the 8 entries merged after the worktree branch point) made grouping and verifying every point against main fast and unambiguous.
 - **Any improvements you can think of?** None — the digest brief's structure (grouping, checking against main, P22 small fixes vs For the integrator: lines) worked cleanly.
+
+### 2026-12-16 14:11 — H613 (gemini, 83da1760-2ae6-40ff-a8b0-9982fd00b452, first submit)
+- **How was working on this job in our code base?** The H613 brief and reading path were super crisp — reproducing Cedar+Spruce took under two minutes, and discovering codex queue --thread --resume in codex-cli 0.178.0 made the Codex delivery path clean and native.
+- **Any improvements you can think of?** None needed on the workflow; merging main mid-job cleanly picked up Cedar's overnight quota-reset and drawing-test fixes so the tools gate passed 650/0 without extra workarounds.
