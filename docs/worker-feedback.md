@@ -1426,3 +1426,7 @@
 ### 2026-12-15 19:20 — H586 (gemini, 7cb5c8af-b5ea-4006-8099-6438ba556e84, first submit)
 - **How was working on this job in our code base?** The brief was clear and accurate on all four touch points (personal_space.py, integrator.py, startup.py, launch.py) and the test scope.
 - **Any improvements you can think of?** Nothing blocked this job; everything needed was in the brief and referenced files.
+
+### 2026-12-15 19:30 — H588 (gemini, 8cabf259-1a27-4a81-a7f6-46a90a75de80, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped; pointing directly to T371, T271, T176, and startup.waiting_rows made the body-vs-result edge cases obvious right away.
+- **Any improvements you can think of?** Nothing needed in the workflow; keeping priority_lines in org_todos.py alongside integrator_items and checking real repo items before writing the filter worked smoothly.
