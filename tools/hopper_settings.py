@@ -28,7 +28,8 @@ DEFAULTS = {
     "integrator": {"integrator_quiet_minutes": 20},
     "metrics": {"review_every": 10, "finding_margin": 0.20,
                 "william_minutes_per_bug": 15, "william_dollars_per_hour": 50, "plan_dollars_per_month": 200},
-    "routes": {"large": [("codex", None), ("claude", "opus")],
+    "routes": {"bug": [("codex", "gpt-6.3-astra:high"), ("gemini", "gemini-4-neon-high"), ("claude", "opus:high")],
+               "large": [("codex", None), ("claude", "opus")],
                "medium": [("gemini", None), ("codex", None), ("claude", "sonnet")],
                "small": [("gemini", None), ("claude", "sonnet")]},
     "random_routing": {
@@ -131,7 +132,7 @@ def read(path=None):
         if name in OLD_ROUTES:
             problems.append(f"[routes] {name}: now called {OLD_ROUTES[name]} (P89); read as that")
             name = OLD_ROUTES[name]
-        elif name not in SIZES:
+        elif name not in SIZES and name != "bug":
             problems.append(f"[routes] {name}: not a size (use {', '.join(SIZES)}; a brand goes on the brief's For: line, P95)")
             continue
         try:
@@ -194,7 +195,8 @@ def main():
           f"William {s['metrics']['william_minutes_per_bug']} min/bug @ ${s['metrics']['william_dollars_per_hour']}/hr, "
           f"plan ${s['metrics']['plan_dollars_per_month']}/mo")
     for name, route in s["routes"].items():
-        print(f"For: {name}: " + " then ".join(a + (f" ({m})" if m else f" ({s['models'][a]})") for a, m in route))
+        label = "Kind: bug/fix/investigation" if name == "bug" else f"For: {name}"
+        print(f"{label}: " + " then ".join(a + (f" ({m})" if m else f" ({s['models'][a]})") for a, m in route))
     rr = s["random_routing"]
     print(f"random routing: {rr['share']:.0%} across " +
           ", ".join(a + (f":{m}" if m else f":{s['models'][a]}") for a, m in rr["pool"]))

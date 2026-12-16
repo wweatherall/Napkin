@@ -57,7 +57,7 @@ answer from the code (P90).
 - When William says he sent feedback, read the newest bundle first: `READ_WILLIAMS_FEEDBACK.py --latest`, and replay its ops in FreeCAD with `python3 tools/replay_bundle.py "<bundle>"` (`--then` to append ops, `--model` to save `.FCStd`).
   Every bundle becomes work (P107): a fix, a brief, or, only if what he wants is unclear, a To-do naming the
   question. Never ask him whether to make jobs of it; answer his "why...?" questions yourself.
-- When unread coder feedback and prediction mismatches total 10, the hopper queues a `feedback-digest` job on main
+- When unread coder feedback and prediction mismatches total 30, the hopper queues a `feedback-digest` job on main
   (push it with the next merge); act on its `For the integrator:` lines and bring William only what changes what
   he'd notice (P93).
 - Spinning up a coder window: `LAUNCH_A_WORKER.py` (T134; a Claude one only when William asks); tell William.
@@ -105,14 +105,13 @@ Token use: `../../09_Tools/MEASURE_TOKEN_USE.py` (outside the sandbox).
 - **Build `Touches` from the tools**: `BUILD_THE_TOUCHES.py` (H268), then trim by judgment; fix a brief the board's
   "Touches may be missing" names. A trimmed file says why in Touches (`(not <path>: why)`), or the commit hook writes
   it back in. Touches name files, never folders: a folder overlaps every job in it (H369, H378).
-- Who builds it (P89, P95): a brief's `For:` is a size: `large` (several modules, a tricky reading path, FreeCAD
-  geometry, a protocol or saving change; also any job that's tricky, a bug hunt or an investigation, and any refactor
-  across several files: William, 2026-12-11, "maybe ones that seem tricky or bug hunting. Maybe you could include
-  tricky in the large group"; large goes to Codex on astra), `medium` or `small`; `tools/hopper_settings.toml` maps sizes to agents, and
-  quota is William's and the watcher's, not yours. Add a brand (`For: medium, codex`) only when the job needs that
-  family: it binds, and only the watcher, on William's word, sends it elsewhere (`SEND_A_JOB.py`). Old lines still
-  read: either = medium, Codex = large. A brief with no `For:` line is left off the board silently (H366): check
-  `grep H0NN BOARD.md` after committing it.
+- Bug fixes and investigations (P111) get `For: large` and a separate `Kind: bug`, `Kind: fix` or
+  `Kind: investigation` line. The Kind line selects Astra High, Neon High or Opus High in quota order even
+  for one file. These jobs skip random routing. Review every result before merging.
+- For ordinary work (P89, P95, P109), keep a size in the brief. Touches sets the route for application code
+  (0–1 small, 2–3 medium, 4–5 large). Otherwise the hopper uses the written size. A brand such as
+  `For: large, gemini` binds the job to that provider. Quota and overrides belong to William and the watcher.
+  A missing For line keeps a job off the board. Check `grep H0NN BOARD.md` after committing it.
 - Two Ready jobs whose Touches overlap don't run at once (tell William before starting one that does); a shared file
   named with backticked functions (`viewport/main.gd (`redo`)`) overlaps only where the names meet (P45). A job meant
   to share files with another says `| Builds on: H0NN` in its Author line.

@@ -48,6 +48,8 @@ integrator_quiet_minutes = 20
 
 # tunable: Worker routes in priority order for this job size. (P89, P95)
 [routes]
+# P111: bug fixes and investigations always use this route, outside random selection.
+bug = ["codex:gpt-6.3-astra:high", "gemini:gemini-4-neon-high", "claude:opus:high"]
 # Who takes each size of job, first choice first (P89). A brief's For: line names a size (large, medium, small) and,
 # optionally, a brand ("For: medium, codex"): then only that brand takes it, and the job waits for it (P95). The
 # hopper skips anyone at their quota floor; if everyone in a list is at their floor, the job waits. Each item is

@@ -413,6 +413,7 @@ def jobs_from(texts):
         jid = head.split()[0]
         waits = re.search(r"after ([^)]*)", raw)
         out.append({"id": jid, "name": name, "for": size, "brand": brand, "for_text": f.get("For", "").strip(), "kind": kind, "item": head.split("—", 1)[-1].strip(),
+                    "bug_route": is_bug_or_fix(text) or bool(re.search(r"(?im)^Kind:[ \t]*investigation\b", text)),
                     "waits": waits.group(1).strip() if waits else "", "touches": handoff.touches_named(text),
                     # Builds on: H0NN (a trial that merges that job's branch first, H098): its overlap is intended
                     "builds_on": re.findall(r"H\d+", f.get("Builds on", "")),
@@ -793,7 +794,7 @@ def jobs_taken(st, session):
 
 def is_bug_or_fix(brief_text):
     """True when a brief's Kind: line is bug or fix."""
-    return bool(re.search(r"(?im)^Kind:[ \t]*(?:bug|fix)\b", brief_text or ""))
+    return bool(re.search(r"(?im)^Kind:[ \t]*(?:bug(?:[ -]?fix)?|fix)\b", brief_text or ""))
 
 
 def print_origin_request(brief_text, out):
@@ -2675,7 +2676,8 @@ def table(root, st, jobs, order, now):
         elif j["id"] in claims and j["kind"] == "ready" and not live:
             s = f"Claimed: branch {claims[j['id']]}"
         score, _ = touches_score(j.get("touches") or ())
-        who = j["for"] + (f", {j['brand'].capitalize()}" if j.get("brand") else "") + f" · {score}"
+        size = "large (bug route)" if j.get("bug_route") else j["for"]
+        who = size + (f", {j['brand'].capitalize()}" if j.get("brand") else "") + f" · {score}"
         item = j["item"].replace("|", "/")
         rows.append(f"| {j['id']} | {who} | {s} | {item} | [{j['id']}]({handoff.FOLDER}/{j['name']}) | {j['waits']} |")
     return "\n".join(rows)
@@ -3659,7 +3661,9 @@ def touches_score(touches):
 
 
 def route_size(job):
-    """Size key for [routes]: from touches_score (0-1 small, 2-3 medium, 4-5 large), else For: when no app code."""
+    """Bug work is large. Otherwise use the Touches score, or For: without app code."""
+    if job.get("bug_route"):
+        return "large"
     score, n_code = touches_score(job.get("touches") or ())
     if n_code == 0:
         return job["for"]
@@ -3670,20 +3674,29 @@ def route_size(job):
     return "large"
 
 
+def _job_routes(job, settings):
+    """P111: a bug or investigation gets its own models even for a one-file change."""
+    if job.get("bug_route"):
+        return settings["routes"]["bug"]
+    return settings["routes"].get(route_size(job), [])
+
+
 def _pick_route(job, low, rng=None):
     """(agent, model, routed) the hopper launches for a job given {agent: low}, or None when all are low."""
     s = _settings()
     rr = s.get("random_routing") or {}
     share = rr.get("share", 0.0)
     pool = rr.get("pool") or ()
-    if not job.get("brand") and share > 0 and pool:
+    if not job.get("bug_route") and not job.get("brand") and share > 0 and pool:
         eligible = [(a, m) for a, m in pool if not low.get(a)]
         if eligible and (rng or random).random() < share:
             agent, model = (rng or random).choice(eligible)
             return agent, model, "random"
-    route = s["routes"].get(route_size(job), [])
+    route = _job_routes(job, s)
     if job.get("brand"):
-        route = [(a, m) for a, m in route if a == job["brand"]] or [(job["brand"], None)]
+        route = [(a, m) for a, m in route if a == job["brand"]]
+        if not route and not job.get("bug_route"):
+            route = [(job["brand"], None)]
     for agent, model in route:
         if not low.get(agent):
             return agent, model, "rule"
@@ -3702,7 +3715,7 @@ def may_take(job, agent):
     names."""
     if job.get("brand"):
         return job["brand"] == agent
-    return any(a == agent for a, _ in _settings()["routes"].get(route_size(job), []))
+    return any(a == agent for a, _ in _job_routes(job, _settings()))
 
 
 def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None, rng=None):
@@ -3718,6 +3731,11 @@ def _next_hopper_candidate(root, st, jobs, order, claims, pace, low=None, rng=No
         if s.get("state") == "returned" and s.get("agent") not in busy:
             picked, _ = takeable(root, st, s.get("agent"), jobs, order, claims, pace=pace)
             if picked and picked["id"] == j["id"]:
+                if picked.get("bug_route") and not s.get("resume_cmd"):
+                    route = _pick_route(dict(picked, brand=s["agent"]), low)
+                    if route is None:
+                        continue
+                    return picked, *route
                 return picked, s.get("agent"), None, s.get("routed", "rule")
     for j in ordered(jobs, order):
         if st["jobs"].get(j["id"], {}).get("state") == "returned":

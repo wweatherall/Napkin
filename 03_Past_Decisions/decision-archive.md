@@ -276,6 +276,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T173 | Reduce the merge gate: drop probes from the gate only where the kill matrix shows a den... | Done |
 | T174 | One quota reader: a 'quota left now' function in comitatus/09_Tools/MEASURE_TOKEN_USE.p... | Done |
 | T175 | Measure what agents read per job, from their saved transcripts (ChatGPT's review, 2026-... | Done |
+| T176 | Go through the start-up briefs (02_Habits/REMEMBER_WHO_YOU_ARE.py: the integrator's, th... | Done |
 | T181 | Seeing what you've selected: editable main values of the 2D shapes and pulls (also with... | Done |
 | T182 | Blue means too many things: selection, a new rectangle, and the original in an array | Done |
 | T183 | Sensible offsets: placement shows where the base sketch is from the origin, instead of ... | Done |

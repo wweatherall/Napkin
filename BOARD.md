@@ -79,8 +79,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
   append your dated, signed response at the end.
 - New entry template: save as `docs/handoff/H-new-N-short-slug.md` (numbered at merge by `tools/NUMBER_A_NEW_ID.py`)
   with `### H-new-N — Short subject`, `Author: ... | Date: YYYY-MM-DD | Status: open | For: ...`, `Kind: ...`
-  (`bug`, `fix`, `feature`, `refactor`, `tooling`, `research`, ...; `bug` and `fix` automatically ask the coder
-  for an `Origin:` response line), `References:`,
+  (P111 routes `bug`, `fix` and `investigation` to high-end models. Bugs and fixes also request an `Origin:` line.
+  Other kinds include `feature`, `refactor`, `tooling` and `research`), `References:`,
   `Touches:`, `Request:` (say what each rule is for, P44; `FreeCAD first:` if FreeCAD has it, G14; `What can fail:`
   with named checks when touching saving/reloading/worker link, P42), `Response — Author, YYYY-MM-DD:`, `Resolution:`.
   Cite an open follow-up as `[[follow-ups#^ANCHOR]]` in References to close it when committing the brief.
@@ -92,7 +92,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H569 | medium · 1 | Queued | Redesign Model history panel layout | [H569](docs/handoff/H569-model-history-look.md) |  |
-| H590 | large, Gemini · 4 | **Ready** | Keep Napkin’s safely after losing the original worker (T271) | [H590](docs/handoff/H590-keep-after-crash.md) |  |
+| H590 | large (bug route), Gemini · 4 | In progress (gemini since 19:46) | Keep Napkin’s safely after losing the original worker (T271) | [H590](docs/handoff/H590-keep-after-crash.md) |  |
 
 <!-- end of job table -->
 

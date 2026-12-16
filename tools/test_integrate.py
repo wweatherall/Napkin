@@ -2111,6 +2111,31 @@ check("H560: hopper_settings.toml [random_routing] reads cleanly with 10% share 
       and ("codex", "gpt-6.2-astra") not in _s560["random_routing"]["pool"],
       (_probs560, _s560["random_routing"]))
 
+# P111: even a one-file bug bypasses the Touches score and the random experiment.
+def _brief111(kind, brand=""):
+    text = (f"### H911 — Example\nAuthor: test | Status: open | For: small{brand}\n"
+            f"Kind: {kind}\nTouches: viewport/a.gd\n")
+    return job.jobs_from({"H911-test.md": text})[0]
+
+
+_exp111 = dict(_s560, random_routing={"share": 1.0, "pool": [("codex", "gpt-6-luna")]})
+with patch.object(job, "_settings", lambda: _exp111):
+    for _kind111 in ("bug", "fix", "bugfix", "bug (saving)", "investigation"):
+        _bug111 = _brief111(_kind111)
+        check(f"P111: {_kind111} always large and outside random routing",
+              job.route_size(_bug111) == "large"
+              and job._pick_route(_bug111, {}) == ("codex", "gpt-6.3-astra:high", "rule"))
+    check("P111: quota fallback uses Neon High, then Opus, then waits",
+          job.route_for(_bug111, {"codex": True}) == ("gemini", "gemini-4-neon-high")
+          and job.route_for(_bug111, {"codex": True, "gemini": True}) == ("claude", "opus:high")
+          and job.route_for(_bug111, dict.fromkeys(job.AGENTS, True)) is None)
+    _gem111 = _brief111("bug", ", gemini")
+    check("P111: bound bugs wait for their brand and ordinary features still participate",
+          job.route_for(_gem111, {}) == ("gemini", "gemini-4-neon-high")
+          and job.route_for(_gem111, {"gemini": True}) is None
+          and job._pick_route(_brief111("feature"), {}) == ("codex", "gpt-6-luna", "random"))
+
+
 _bad_toml_dir = tempfile.mkdtemp(prefix="napkin-h560-cfg-")
 _bad_toml = os.path.join(_bad_toml_dir, "bad.toml")
 with open(_bad_toml, "w", encoding="utf-8") as _f:
