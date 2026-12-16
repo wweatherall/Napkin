@@ -432,6 +432,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T371 | your call: draw how you picture the Model history panel; H569 waits for it. | Done |
 | T372 | When a coder takes a job whose worktree already holds uncommitted changes (an interrupt... | Done |
 | T373 | Give Astra its own integrator space and select the right personal space from the model ... | Done |
+| T374 | Give the integrator a compact startup, three optional priorities and a shared handover ... | Done |
 
 ## Details
 
