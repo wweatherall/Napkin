@@ -18,22 +18,51 @@ from materials import library
 
 try:
     import cairosvg
-except ImportError:
+except (ImportError, OSError):
     cairosvg = None
+
+PDF_MAGIC = b"%PDF-"
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def clear_stale(*paths):
+    for path in paths:
+        if path and os.path.exists(path):
+            os.remove(path)
+
+
+def valid_output(path, magic):
+    try:
+        with open(path, "rb") as f:
+            return f.read(len(magic)) == magic
+    except OSError:
+        return False
+
 
 if len(sys.argv) not in (3, 4):
     sys.exit("usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR]")
 out, model_path = sys.argv[1], sys.argv[2]
 dest = sys.argv[3] if len(sys.argv) == 4 and sys.argv[3] else ""
+model_name = os.path.splitext(os.path.basename(model_path))[0]
+svg_path = os.path.join(out, "drawing.svg")
+cutlist_path = os.path.join(out, "cutlist.csv")
+pdf_path, png_path = os.path.join(out, "drawing.pdf"), os.path.join(out, "drawing.png")
+has_dest = bool(dest) and os.path.abspath(dest) != os.path.abspath(out)
+dest_pdf = os.path.join(dest, f"{model_name}_drawing.pdf") if has_dest else ""
+dest_csv = os.path.join(dest, f"{model_name}_cutlist.csv") if has_dest else ""
+# Never leave an older drawing's outputs behind if this run fails or lacks a PDF renderer.
+clear_stale(svg_path, cutlist_path, pdf_path, png_path, dest_pdf, dest_csv)
+
 journal = read_journal(model_path)
 if journal is None:
     sys.exit(f"no Napkin journal in {os.path.basename(model_path)}: save the model first")
 views = json.load(open(os.path.join(out, "views.json")))
 bodies = json.load(open(os.path.join(out, "bodies.json")))
+if not bodies:
+    sys.exit("no boards to draw")
 part_views_path = os.path.join(out, "part_views.json")
 part_views = json.load(open(part_views_path)) if os.path.exists(part_views_path) else {}
 ops = [dict(st, id=op.get("id", "?")) for op, st in zip(journal["ops"], journal["status"])]
-model_name = os.path.splitext(os.path.basename(model_path))[0]
 
 def short_id(identity):
     """An ID as people read it: b3 for b3_<32 hex> (T67's random part is identity, never shown, H059)."""
@@ -47,11 +76,50 @@ LINE = 0.35              # visible-line weight on paper, mm
 
 
 def extents(svg):
-    d = " ".join(re.findall(r'd="([^"]*)"', svg))
-    nums = [float(x) for x in re.findall(r"-?\d+\.?\d*(?:e-?\d+)?", d)]
-    if len(nums) < 2:
+    """Bounding box of SVG path coordinates, skipping arc radii/flags/angles so X/Y stay aligned."""
+    xs, ys = [], []
+    token_re = re.compile(r"[MmLlHhVvCcSsQqTtAaZz]|-?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?")
+    arg_counts = {"M": 2, "L": 2, "T": 2, "H": 1, "V": 1, "C": 6, "S": 4, "Q": 4, "A": 7}
+    for d in re.findall(r'd="([^"]*)"', svg):
+        tokens = token_re.findall(d)
+        i, cmd = 0, ""
+        cx = cy = 0.0
+        while i < len(tokens):
+            tok = tokens[i]
+            if tok.isalpha():
+                cmd = tok
+                i += 1
+                if cmd in ("Z", "z"):
+                    continue
+            if not cmd:
+                break
+            up = cmd.upper()
+            rel = cmd.islower()
+            need = arg_counts.get(up, 0)
+            if need == 0 or i + need > len(tokens):
+                break
+            vals = [float(tokens[i + k]) for k in range(need)]
+            i += need
+            if up == "H":
+                cx = (cx + vals[0]) if rel else vals[0]
+                xs.append(cx); ys.append(cy)
+            elif up == "V":
+                cy = (cy + vals[0]) if rel else vals[0]
+                xs.append(cx); ys.append(cy)
+            elif up == "A":
+                cx = (cx + vals[5]) if rel else vals[5]
+                cy = (cy + vals[6]) if rel else vals[6]
+                xs.append(cx); ys.append(cy)
+            else:
+                for k in range(0, need, 2):
+                    px = (cx + vals[k]) if rel else vals[k]
+                    py = (cy + vals[k + 1]) if rel else vals[k + 1]
+                    xs.append(px); ys.append(py)
+                cx, cy = xs[-1], ys[-1]
+                if up == "M":
+                    cmd = "l" if rel else "L"
+    if not xs:
         return 0.0, 1.0, 0.0, 1.0
-    xs, ys = nums[0::2], nums[1::2]
     return min(xs), max(xs), min(ys), max(ys)
 
 
@@ -145,7 +213,7 @@ for (name, size, mat), ids in groups.items():
     t, w, ln = size
     rows.append({"part": name, "qty": len(ids), "thickness": t, "width": w, "length": ln,
                  "material": material_names.get(mat, mat or "-"), "ids": " ".join(ids)})
-with open(os.path.join(out, "cutlist.csv"), "w", newline="") as f:
+with open(cutlist_path, "w", newline="") as f:
     wtr = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
     wtr.writeheader(); wtr.writerows(rows)
 
@@ -169,9 +237,9 @@ for idx, r in enumerate(rows, 1):
 # per-part views matching the cut list
 part_cards = []
 for idx, r in enumerate(rows, 1):
-    first_id = r["ids"].split()[0] if r["ids"] else ""
-    if first_id in part_views:
-        part_cards.append((idx, r, part_views[first_id]))
+    vis_id = next((bid for bid in r["ids"].split() if bid in part_views), "")
+    if vis_id:
+        part_cards.append((idx, r, part_views[vis_id]))
 if part_cards:
     py0 = max(210, fy1 + 28)
     avail_h = max(24.0, 286 - py0)
@@ -194,8 +262,8 @@ if part_cards:
         vcy = cy0 + 5.0 + vh / 2.0 - (py_0 + py_1) / 2.0 * ps
         g.append(place(psvg, vcx, vcy, ps))
         dims = f'{fmt(r["thickness"])}x{fmt(r["width"])}x{fmt(r["length"])}'
-        g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 5.2:.2f}" class="td" text-anchor="middle">{escape(r["part"])} (x{r["qty"]})</text>')
-        g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 1.8:.2f}" class="td" text-anchor="middle">{escape(dims)}</text>')
+        g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 5.2:.2f}" class="td" font-size="2.6" text-anchor="middle">{escape(r["part"])} (x{r["qty"]})</text>')
+        g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 1.8:.2f}" class="td" font-size="2.6" text-anchor="middle">{escape(dims)}</text>')
 
 # ops box: what the model's journal says each op did
 ok = sum(1 for o in ops if o.get("status") == "ok")
@@ -247,48 +315,58 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{H}mm" v
 
 def write_with_qt(svg_path, pdf_path, png_path):
     """PDF and PNG through Qt's SVG renderer: FreeCAD's own python has it, so the app needs nothing installed
-    (H249). False when Qt isn't there."""
+    (H249). Returns False when Qt isn't installed; raises RuntimeError if Qt fails to render or save."""
     try:
         from PySide6 import QtCore, QtGui, QtSvg
     except ImportError:
         return False
     app = QtGui.QGuiApplication.instance() or QtGui.QGuiApplication(["drawing", "-platform", "offscreen"])
     renderer = QtSvg.QSvgRenderer(svg_path)
+    if not renderer.isValid():
+        raise RuntimeError(f"Qt SVG renderer could not load {os.path.basename(svg_path)}")
     pdf = QtGui.QPdfWriter(pdf_path)
     pdf.setPageSize(QtGui.QPageSize(QtCore.QSizeF(W, H), QtGui.QPageSize.Millimeter))
     pdf.setPageMargins(QtCore.QMarginsF(0, 0, 0, 0))
     pdf.setResolution(300)
-    painter = QtGui.QPainter(pdf)
-    renderer.render(painter)
-    painter.end()
+    painter = QtGui.QPainter()
+    if not painter.begin(pdf):
+        raise RuntimeError(f"Qt PDF writer could not open {os.path.basename(pdf_path)}")
+    try:
+        renderer.render(painter)
+    finally:
+        painter.end()
     image = QtGui.QImage(2400, round(2400 * H / W), QtGui.QImage.Format_RGB32)
     image.fill(QtGui.QColor("white"))
-    painter = QtGui.QPainter(image)
-    renderer.render(painter)
-    painter.end()
-    image.save(png_path)
+    painter = QtGui.QPainter()
+    if not painter.begin(image):
+        raise RuntimeError("Qt painter could not start PNG render")
+    try:
+        renderer.render(painter)
+    finally:
+        painter.end()
+    if not image.save(png_path):
+        raise RuntimeError(f"Qt could not save {os.path.basename(png_path)}")
     return True
 
 
-svg_path = os.path.join(out, "drawing.svg")
-pdf_path, png_path = os.path.join(out, "drawing.pdf"), os.path.join(out, "drawing.png")
 with open(svg_path, "w") as f:
     f.write(svg)
-for stale in (pdf_path, png_path):         # never leave an older drawing's PDF to be opened as this one
-    if os.path.exists(stale):
-        os.remove(stale)
-if cairosvg:
-    cairosvg.svg2pdf(bytestring=svg.encode(), write_to=pdf_path)
-    cairosvg.svg2png(bytestring=svg.encode(), write_to=png_path, output_width=2400)
-    made = True
-else:
-    made = write_with_qt(svg_path, pdf_path, png_path)
-if made and dest and os.path.abspath(dest) != os.path.abspath(out):
+try:
+    if cairosvg:
+        cairosvg.svg2pdf(bytestring=svg.encode(), write_to=pdf_path)
+        cairosvg.svg2png(bytestring=svg.encode(), write_to=png_path, output_width=2400)
+        made = True
+    else:
+        made = write_with_qt(svg_path, pdf_path, png_path)
+    if made and not (valid_output(pdf_path, PDF_MAGIC) and valid_output(png_path, PNG_MAGIC)):
+        raise RuntimeError("renderer did not produce valid PDF and PNG outputs")
+except Exception as exc:
+    clear_stale(pdf_path, png_path, dest_pdf, dest_csv)
+    sys.exit(f"drawing render failed: {exc}")
+if made and has_dest:
     os.makedirs(dest, exist_ok=True)
-    dest_pdf = os.path.join(dest, f"{model_name}_drawing.pdf")
-    dest_csv = os.path.join(dest, f"{model_name}_cutlist.csv")
     shutil.copy2(pdf_path, dest_pdf)
-    shutil.copy2(os.path.join(out, "cutlist.csv"), dest_csv)
+    shutil.copy2(cutlist_path, dest_csv)
     print(f"DRAWING: wrote {dest_pdf} and {dest_csv}")
 elif made:
     print("DRAWING: wrote drawing.pdf, drawing.png, drawing.svg and cutlist.csv")

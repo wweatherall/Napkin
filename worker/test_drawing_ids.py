@@ -17,7 +17,10 @@ def check(name, ok, detail=""):
 out = tempfile.mkdtemp(prefix="drawing-ids-", dir=os.environ.get("TESTDIR"))
 R = "0123456789abcdef0123456789abcdef"
 view = '<svg><path d="M 0 0 L 600 400"/></svg>'
+part_arc = '<svg><path d="M -100 -200 L 100 200"/><path d="M -10 10 A 3 1.7 120 0 0 -12 12"/></svg>'
+part_plain = '<svg><path d="M -100 -200 L 100 200"/></svg>'
 json.dump({k: view for k in ("Front", "Top", "Right", "Iso")}, open(os.path.join(out, "views.json"), "w"))
+json.dump({"b3": part_arc, "b4": part_plain}, open(os.path.join(out, "part_views.json"), "w"))
 board = lambda bid, comp: {"id": bid, "component": comp, "size": [19, 300, 600], "material": "oak",
                            "world_bbox": [0, 0, 0, 600, 300, 19]}
 json.dump([board(f"b3_{R}", None), board("b4", None), board(f"b5_{R}", "Shelf")],
@@ -40,5 +43,15 @@ check("the cut list names a board without a component b3, not its random ID; old
 check("the cut list's ids column has no random part", all(R not in x["ids"] for x in rows) and rows[2]["ids"] == "b5", rows)
 svg = open(os.path.join(out, "drawing.svg")).read() if r.returncode == 0 else ""
 check("a failed op on the drawing is named pp7", "FAILED pp7:" in svg and R not in svg, svg[-300:])
+root = ET.fromstring(svg) if svg else None
+ns = {"svg": "http://www.w3.org/2000/svg"}
+centered = root.findall(".//svg:text[@text-anchor='middle']", ns) if root is not None else []
+check("part card labels use short IDs and explicit font-size for QtSvg",
+      "b3 (x1)" in svg and R not in svg and bool(centered) and all(el.get("font-size") for el in centered),
+      [(el.text, el.get("font-size")) for el in centered if not el.get("font-size")])
+scales = [g.get("transform", "") for g in (root.findall(".//svg:g[@transform]", ns) if root is not None else [])
+          if "scale(" in g.get("transform", "")][-2:]
+check("arc parameters do not skew a part card's scale relative to an identical box",
+      len(scales) == 2 and scales[0].split("scale(")[1] == scales[1].split("scale(")[1], scales)
 print(f"DRAWING ID TESTS: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)
