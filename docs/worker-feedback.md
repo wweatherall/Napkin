@@ -1496,3 +1496,6 @@
 ### 2026-12-16 10:17 — H609 (gemini, 31273bb2-57bd-4066-9558-5b7c5967815c, first submit)
 - **How was working on this job in our code base?** Clean small refactor brief with clear Touches, What can fail, and reach-through notes.
 - **Any improvements you can think of?** None needed; the brief pointed directly to the duplicated _radius_drag functions and neutral helper.
+### 2026-12-16 11:46 — H612 (gemini, 91f61460-5fec-4c10-8828-eac85663ac09, first submit)
+- **How was working on this job in our code base?** Smooth digest job: reading all 31 entries (checking main:docs/worker-feedback.md for the 8 entries merged after the worktree branch point) made grouping and verifying every point against main fast and unambiguous.
+- **Any improvements you can think of?** None — the digest brief's structure (grouping, checking against main, P22 small fixes vs For the integrator: lines) worked cleanly.

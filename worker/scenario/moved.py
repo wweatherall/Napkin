@@ -101,6 +101,8 @@ def transform_ops(ops, T):
     the transform. Plane-local values travel with their frame; implicit plane
     axes are materialized into plane.xdir when needed, and reflections adjust
     local Y offsets and closed-loop winding to preserve right-handed frames.
+    Covers rigid orthogonal transforms only; does not yet map EdgeRef or
+    board_apply_step for dress-ups.
     """
     contracts = load_contracts()
     reflected = _is_reflection(T)
