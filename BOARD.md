@@ -91,19 +91,18 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H592 | large (bug route), Gemini · 1 | **Done**: for review (gemini) | Verify fresh shop drawings and exercise the actual PDF renderer (T274) | [H592](docs/handoff/H592-fresh-shop-drawings.md) |  |
-| H595 | large (bug route) · 0 | In progress (codex since 08:36) | Consolidate duplicate test setup and isolate Godot startup (T277) | [H595](docs/handoff/H595-test-fixtures.md) |  |
-| H598 | large (bug route) · 3 | **Ready** | Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279) | [H598](docs/handoff/H598-workflow-audit.md) |  |
-| H599 | large, Gemini · 3 | In progress (gemini since 08:37) | Show shape position and loose drawing values in Properties (T281) | [H599](docs/handoff/H599-shape-properties.md) |  |
+| H595 | large (bug route) · 0 | **Done**: for review (codex) | Consolidate duplicate test setup and isolate Godot startup (T277) | [H595](docs/handoff/H595-test-fixtures.md) |  |
+| H598 | large (bug route) · 3 | **Done**: for review (codex) | Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279) | [H598](docs/handoff/H598-workflow-audit.md) |  |
+| H599 | large, Gemini · 3 | **Done**: for review (gemini) | Show shape position and loose drawing values in Properties (T281) | [H599](docs/handoff/H599-shape-properties.md) |  |
 | H600 | large, Gemini · 4 | Paired job in progress | Keep a pull linked to the target face through later edits (T334) | [H600](docs/handoff/H600-linked-pull.md) |  |
 | H601 | large (bug route), Gemini · 4 | Paired job in progress | Drill screws along the local normal of a curved face (T336) | [H601](docs/handoff/H601-curved-screws.md) |  |
 | H602 | large (bug route), Gemini · 0 | Paired job in progress | Keep axis lines continuous when zoomed past the origin (T326) | [H602](docs/handoff/H602-axis-coverage.md) |  |
-| H604 | large (bug route) · 0 | **Ready** | Keep every toolbar icon and hit target in place (T377) | [H604](docs/handoff/H604-stable-toolbar.md) |  |
+| H604 | large (bug route) · 0 | **Done**: for review (gemini) | Keep every toolbar icon and hit target in place (T377) | [H604](docs/handoff/H604-stable-toolbar.md) |  |
 | H605 | large · 3 | Queued | See and snap through occluding boards during Push/Pull (T378) | [H605](docs/handoff/H605-pull-occlusion.md) | H600, H602 |
-| H606 | large, Gemini · 0 | **Ready** | Build the Moravian workbench in Napkin (T379) | [H606](docs/handoff/H606-moravian-napkin.md) |  |
-| H607 | large · 2 | **Ready** | Let the document own rejection and removal of dependent actions (T380) | [H607](docs/handoff/H607-document-rejections.md) |  |
+| H606 | large, Gemini · 0 | **Done**: for review (gemini) | Build the Moravian workbench in Napkin (T379) | [H606](docs/handoff/H606-moravian-napkin.md) |  |
+| H607 | large · 2 | **Done**: for review (gemini) | Let the document own rejection and removal of dependent actions (T380) | [H607](docs/handoff/H607-document-rejections.md) |  |
 | H608 | small · 3 | Queued | Remove tool-to-tool imports and share array count parsing (T381) | [H608](docs/handoff/H608-shared-array-count.md) | H595 |
-| H609 | small · 1 | **Ready** | Share the radius gesture between Circle and Polygon (T382) | [H609](docs/handoff/H609-shared-radius.md) |  |
+| H609 | small · 1 | **Done**: for review (gemini) | Share the radius gesture between Circle and Polygon (T382) | [H609](docs/handoff/H609-shared-radius.md) |  |
 | H610 | large · 4 | Queued | Submit tool operations without manual sync calls (T383) | [H610](docs/handoff/H610-tool-submission.md) | H607, H608, H609, H605, H601 |
 | H611 | large · 2 | Queued | Separate FreeCAD request scheduling from document state (T384) | [H611](docs/handoff/H611-sync-boundary.md) | H610, H598 |
 

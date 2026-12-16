@@ -36865,3 +36865,80 @@ Checks: bash -n on both scripts, git diff --check, tools/TEST_YOUR_CODE_FAST.sh 
 Result: 9f94e28a; clean full-scope job.py test passed including 56 feature-runner, 93 selection, 251 integration, 1,398 viewport and 3,050 scenario checks; saved each gate verdict with its commit, surfaced failed attempts and timeouts, and made load and fixed job limits visible.
 
 Resolution: merged into main by the integrator, 2026-12-16.
+
+### H592 — Verify fresh shop drawings and exercise the actual PDF renderer (T274)
+
+Author: cedar | Date: 2026-12-15 | Status: resolved | For: large, gemini
+Messages: 08:29 cedar: Review of 344aecdb: if PDF replacement fails and restoring the original CSV also raises OSError, finally currently deletes the only backup. Keep the backup and report its path on rollback failure. Add a fault-injection check for this double failure. Also avoid a reported export failure after replacing destination files if later scratch moves fail. Verify before resubmission.
+
+Kind: investigation
+Item: T274
+Completes: T274
+References: T274, G02, H249
+Brief effort: files_read=6 questions=0 revisions=0 full=true
+
+Today (2026-12-15): viewport/main.gd already passes model_path and prefers FreeCAD’s python. drawing.py reads the FCStd journal. The bookcase scenario uses python3 and skips PDF and PNG on this Mac because it probes CairoSVG.
+Reading path: viewport/main.gd export_drawing and _run_drawing_script, worker/serve.py drawing sync, worker/drawing.py, worker/test_drawing.py PYTHON and worker/scenario/99_bookcase.py compose_drawing and check_drawing.
+Touches: worker/scenario/99_bookcase.py, worker/test_drawing.py, worker/drawing.py, worker/test_drawing_ids.py (not worker/test_scenario.py: scenario-local changes only)
+
+Request:
+- Reproduce the skip first. Exercise File > Drawing on a fresh disposable model through live sync with no old status.json or generated outputs, then edit and export again. Verify dimensions and journal revision, cut list and destination names. Report any difference between UI and test paths.
+- Align the bookcase interpreter and checks with the real renderer. Require valid PDF and PNG from a clean directory on this supported Mac. Preserve SVG, cut-list, hidden board and missing journal checks. No false pass from stale files or unrelated Cairo availability. Fix confirmed drawing defects in scope.
+
+What can fail:
+- A sync reply arrives before current geometry and journal are on disk. Check: `worker/test_drawing.py` verify the edited revision and dimensions with no legacy inputs.
+- Missing or failed renderer leaves stale output. Check: `worker/scenario/99_bookcase.py` and the missing-journal negative case.
+Checks: Run python3 worker/test_drawing.py and the FreeCAD scenario worker/test_scenario.py --models 99_bookcase.py. Show actual PDF and PNG checks ran. Run python3 tools/job.py test. Report before/after evidence and remaining limits in the response.
+
+Response — Gemini (gemini-maple-1215-231127), 2026-12-15:
+- Branch: `gemini/h592-fresh-shop-drawings` | Code commit: `db1b7960`
+- **Before evidence (reproduction)**:
+  - System `python3` (`/opt/homebrew/opt/python@3.15/bin/python3.15`) has neither `cairosvg` nor `PySide6`; FreeCAD's python (`/Applications/FreeCAD.app/Contents/Resources/bin/python`, 3.11.14) has `PySide6` + `PySide6.QtSvg` (no `cairosvg`).
+  - Baseline `worker/test_scenario.py -- --models 99_bookcase.py` printed `SKIP bookcase: drawing: PDF and PNG checks (CairoSVG unavailable)` (50 passed, 0 failed) because `compose_drawing` invoked `python3` and `check_drawing` probed `python3 -c "import cairosvg"`.
+  - Baseline `python3 worker/test_drawing.py` passed 9/0 on a single export only (no edit-and-re-export, no PNG check, no SVG dimension check, no stale-output check, and no `NAPKIN_REAL_FREECAD` fallback under `line_trace.py`).
+  - Visually inspecting the bookcase `drawing.png` rendered through Qt (`PySide6.QtSvg`) revealed two real `worker/drawing.py` defects: (1) centered part-card `<text class="td" text-anchor="middle">` labels omitted explicit `font-size="2.6"`, causing QtSvg to render them at giant default font overlapping across cards; (2) `extents()` split raw path numbers `[0::2]` / `[1::2]`, so 7-parameter SVG `A` arc commands (from circular shelf-pin holes on `b1`) swapped X/Y and polluted the bounding box with the `120` arc rotation angle, skewing and shrinking part card `#1`.
+  - Auditing stale/failure paths in `worker/drawing.py` revealed three more defects: (3) `dest/<model>_drawing.pdf` and `dest/<model>_cutlist.csv` were never cleared when a renderer was missing or failed, allowing `viewport/main.gd` to open an older PDF from `dest`; (4) `write_with_qt()` did not check `renderer.isValid()`, `painter.begin(...)`, `image.save(png_path)`, or valid output headers, nor clean partial outputs on error; (5) a missing-journal failure or empty `bodies.json` left previous `drawing.*` files in `out`.
+- **Live File > Drawing verification & UI vs test path differences**:
+  - Exercised a fresh disposable model through live `serve.py` sync (`open` -> `sync` -> `sync(drawing=True)` -> edit -> `sync(drawing=True)`) with no `status.json` or pre-existing outputs, using FreeCAD's python and a separate destination folder (`fresh_bench_drawing.pdf`, `fresh_bench_cutlist.csv`). Both exports wrote `views.json`, `part_views.json`, `bodies.json`, and updated `.FCStd` journal (`rev 1` -> `rev 2`) before the sync reply, with no `status.json`; SVG dimensions updated `[600, 25, 300, 300]` -> `[900, 80, 400, 400]` (and `[400, 18, 300, 300]` -> `[600, 42, 500, 500]` in `worker/test_drawing.py`), cut list added the new board, and PDF/PNG bytes updated.
+  - **UI vs test path differences**:
+    - *Interpreter*: `viewport/main.gd:_run_drawing_script` uses `worker.freecad_path.get_base_dir().path_join("python")` when `worker.freecad_path != ""` (populated by `worker.pick_worker()` in normal app mode), falling back to `python3`. If the UI is launched with `--port=<N>` and without `--freecad=<path>`, `pick_worker()` is skipped so `worker.freecad_path` stays `""` and the UI falls back to `python3` (no PDF). `worker/test_drawing.py` and now `worker/scenario/99_bookcase.py` resolve FreeCAD's `python` beside `freecadcmd` / `App.getHomePath()` / `NAPKIN_REAL_FREECAD` before falling back to `python3`. `worker/test_drawing_ids.py` intentionally runs plain `sys.executable` on a hand-made fixture without FreeCAD/Qt.
+    - *Sync & destination*: Normal UI mode passes a 3rd `DESTDIR` argument (`model_path.get_base_dir()`, separate from `user://out/<name>-<hash>/`), embeds the native Plans page via `serve.py:run_sync` (`prepare_plans()`), and opens `<dest>/<model>_drawing.pdf` with `OS.shell_open`. UI `--test` mode skips defaulting `drawing_script`, sets `dest_dir = outdir` (2-arg call, no `DESTDIR`), and skips `OS.shell_open`. `worker/scenario/99_bookcase.py` drives `Session` directly inside `freecadcmd` (`export`, `write_views`, `save` in one temp dir, bypassing `serve.py` and `prepare_plans()`), whereas `worker/test_drawing.py` drives the full live `serve.py` socket path including both 2-arg and 3-arg (`DESTDIR`) invocations.
+- **Changes made (all within Touches)**:
+  - `worker/drawing.py`: clear stale `drawing.svg`, `cutlist.csv`, `drawing.pdf`, `drawing.png`, and separate `DESTDIR` `<model>_drawing.pdf` / `<model>_cutlist.csv` on start and on render failure; guard empty `bodies`; catch `(ImportError, OSError)` on `cairosvg`; validate `renderer.isValid()`, `painter.begin()`, `image.save()`, and `%PDF-` / PNG magic signatures (exiting non-zero on renderer failure); add explicit `font-size="2.6"` to centered part-card `<text>` labels (visually verified clean `drawing.png` after fix); parse SVG path commands properly in `extents()` so `A` arc parameters do not swap X/Y or skew part cards; pick the first visible board in a cut-list row for its part card.
+  - `worker/scenario/99_bookcase.py`: resolve FreeCAD's python via `drawing_python()` (matching `main.gd` and `test_drawing.py`) with 60 s timeout; remove the CairoSVG probe and `SKIP`; assert clean start with no stale outputs or `status.json`, require valid PDF (`%PDF-`, `%%EOF`, >1 KB) and PNG (`\x89PNG\r\n\x1a\n`, IHDR 2400x1697, >1 KB), verify centered SVG labels carry explicit `font-size`, preserve all SVG/cut-list/hidden-board/missing-journal checks, and assert the missing-journal failure removes stale outputs.
+  - `worker/test_drawing.py`: add `NAPKIN_REAL_FREECAD` / default FreeCAD fallback to `drawing_python()`; verify clean start with no `status.json` or prior outputs; check PNG dimensions, PDF validity, and exact SVG dimensions on initial export; add live edit + re-export verifying updated `part_views.json`, incremented journal rev before reply, updated dimensions, cut list, PDF/PNG bytes, and `DESTDIR` names; add deterministic (Cairo-independent) missing-renderer, failed-renderer, and missing-journal stale-output cleanup checks.
+  - `worker/test_drawing_ids.py`: add part-card fixture with an SVG arc path verifying short IDs, explicit `font-size`, and unskewed scale relative to an identical box without arcs.
+- **After evidence & verification**:
+  - `python3 worker/test_drawing.py`: `DRAWING TESTS: 14 passed, 0 failed` (real FreeCAD `python` Qt PDF + PNG in 882 ms).
+  - `python3 worker/test_drawing_ids.py`: `DRAWING ID TESTS: 6 passed, 0 failed`.
+  - `bash tools/RUN_ONE_TEST.sh worker/test_scenario.py --models=99_bookcase.py`: `SCENARIO TESTS: 54 passed, 0 failed` (zero `SKIP`s; `PASS bookcase: drawing: PDF and PNG are rendered with valid headers and dimensions`, `PASS bookcase: drawing: centered SVG labels specify explicit font-size for QtSvg`, `PASS bookcase: drawing: failed missing-journal run removes stale drawing outputs`).
+  - `python3 tools/job.py test` on `db1b7960`: full scope passed (`DRAWING ID TESTS: 6/0`, `DRAWING TESTS: 14/0`, `FIELD AUDIT TESTS: 30/0`, `LINK COMPOSITE TESTS: 133/0`, `OP CONTRACTS TESTS: 491/0`, `PROPERTY TESTS: 144/0`, `SCENARIO TESTS: 1214/0` and `1763/0`, `UNDO UNTOUCHED TESTS: 36/0`, `UPDATE OLD FILES TESTS: 25/0`, `FEATURETEST TESTS: 56/0`, `viewport QUICK: 1392/0`).
+- **Remaining limits**:
+  - `viewport/main.gd` itself was outside Touches: launching the Godot UI with `--port=<N>` and without `--freecad=<path>` still leaves `worker.freecad_path` empty so `_run_drawing_script()` falls back to `python3` (normal app launches call `pick_worker()` and are unaffected).
+  - `drawing.py` uses Qt's offscreen font database on macOS, which logs a ~0.5 s `qt.qpa.fonts: ... missing font family "Sans Serif"` warning to stderr (harmless, exit 0) and is only exercised on macOS here (Linux/Windows FreeCAD bundles without `PySide6.QtSvg` or `cairosvg` fall back to SVG + cutlist with stale PDF/PNG removed).
+  - Automated checks verify PDF/PNG structure, dimensions, and byte updates; visual inspection of the rendered `drawing.png` was done once during this investigation and is not pixel-diffed in CI.
+- IDs added: none. Open questions: none.
+Result: db1b7960; test_drawing 14/0, test_drawing_ids 6/0, 99_bookcase 54/0 (0 skips), job.py test full scope green (viewport QUICK 1392/0); aligned bookcase drawing renderer with FreeCAD PySide6/QtSvg, expanded live fresh/edit/stale-cleanup checks, and fixed drawing.py stale-output cleanup, QtSvg part-card font-size, and arc extents.
+
+Response — Gemini (gemini-alder-1216-082302), 2026-12-16:
+- Branch: `gemini/h592-fresh-shop-drawings` | Code commits: `344aecdb`, `fa1672d1` (after merging `main`)
+- **Return-note & mid-job review follow-up (cedar)**:
+  - Reproduced the blocking data loss on `db1b7960`: with saved `demo_drawing.pdf` and `demo_cutlist.csv` in `DESTDIR`, a separate scratch `OUTDIR`, and `demo.FCStd` containing only `<Document/>` in `Document.xml`, `worker/drawing.py OUTDIR demo.FCStd DESTDIR` exited `1` (`no Napkin journal in demo.FCStd`) while deleting both saved destination files via `clear_stale`.
+  - Fixed `worker/drawing.py` (`344aecdb`):
+    - Scoped `clear_stale` strictly to generated scratch artifacts in `OUTDIR` (`drawing.svg`, `cutlist.csv`, `drawing.pdf`, `drawing.png`); existing user exports in `DESTDIR` are never deleted on startup or failure.
+    - Staged all fresh renders inside a scratch `TemporaryDirectory` in `OUTDIR` and validated complete PDF (`%PDF-` + `%%EOF`), PNG (`\x89PNG\r\n\x1a\n`, valid `IHDR` with non-zero dimensions, and `IEND` trailer), SVG (non-empty), and cut-list CSV (header + data row), plus `QPainter.end()` return status in `write_with_qt`.
+    - When `DESTDIR` is requested and no PDF renderer is installed (`made == False`), `drawing.py` preserves existing `DESTDIR` files byte-for-byte, writes scratch `drawing.svg` and `cutlist.csv` with no scratch PDF/PNG, and exits non-zero so `viewport/main.gd` reports failure instead of opening a pre-existing destination PDF as success. (2-arg scratch mode still writes SVG/cutlist, clears stale scratch PDF/PNG, and exits `0`.)
+    - Added `publish_to_dest`: stages and `fsync`s validated temp copies inside `DESTDIR`, verifies byte sizes and signatures, backs up existing `<model>_cutlist.csv`, and atomically replaces `<model>_cutlist.csv` and `<model>_drawing.pdf` via `os.replace`, rolling back the CSV if PDF replacement fails.
+  - Followed integrator cedar's mid-job review of `344aecdb` (`fa1672d1`):
+    - On double failure (PDF replacement fails and restoring the original CSV from its backup also raises `OSError`), `publish_to_dest` now preserves the `.drawing-bak-*.tmp` backup instead of deleting it in `finally` and reports the exact backup path in the error message.
+    - Moved all scratch `os.replace` operations and `TemporaryDirectory` cleanup ahead of `publish_to_dest`, so destination files are replaced only as the final filesystem step and a scratch-move failure cannot turn an already-replaced destination export into a reported failure.
+  - Updated `worker/test_drawing.py` (21 checks total): verified byte-for-byte `DESTDIR` preservation and non-zero failure on missing journal (`demo.FCStd` zip repro), missing renderer with `DESTDIR`, failed renderer, truncated/incomplete PDF & PNG, destination publish rollback, double-failure rollback backup preservation & reported path, and scratch-move failure before touching `DESTDIR`, plus clean fresh replacement on subsequent success and 2-arg scratch missing-renderer/missing-journal cleanup.
+- **Verification on `fa1672d1`**:
+  - `python3 worker/test_drawing.py`: `DRAWING TESTS: 21 passed, 0 failed` (Qt PDF + PNG in 931 ms).
+  - `python3 worker/test_drawing_ids.py`: `DRAWING ID TESTS: 6 passed, 0 failed`.
+  - `bash tools/RUN_ONE_TEST.sh worker/test_scenario.py --models=99_bookcase.py`: `SCENARIO TESTS: 54 passed, 0 failed` (zero `SKIP`s).
+  - `python3 tools/job.py test`: full scope passed (`DRAWING ID TESTS: 6/0`, `DRAWING TESTS: 21/0`, `FIELD AUDIT TESTS: 30/0`, `LINK COMPOSITE TESTS: 147/0`, `OP CONTRACTS TESTS: 502/0`, `PROPERTY TESTS: 144/0`, `SCENARIO TESTS: 1291/0` and `1763/0`, `UNDO UNTOUCHED TESTS: 36/0`, `UPDATE OLD FILES TESTS: 25/0`, `FEATURETEST TESTS: 56/0`, `viewport QUICK: 1398/0`).
+- IDs added: none. Open questions: none.
+Result: fa1672d1; test_drawing 21/0, test_drawing_ids 6/0, 99_bookcase 54/0 (0 skips), job.py test full scope green (viewport QUICK 1398/0); fixed DESTDIR data loss by clearing only scratch artifacts, staging/validating complete outputs before atomic DESTDIR publish, finishing scratch moves before publish, preserving rollback backups on double failure, failing non-zero when DESTDIR has no PDF renderer, and adding failure-preservation and fault-injection tests.
+
+Resolution: merged into main by the integrator, 2026-12-16.
