@@ -93,8 +93,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H592 | large (bug route), Gemini · 1 | **Stale** (gemini, no beat since 07:28) | Verify fresh shop drawings and exercise the actual PDF renderer (T274) | [H592](docs/handoff/H592-fresh-shop-drawings.md) |  |
 | H595 | large (bug route) · 0 | **Ready** | Consolidate duplicate test setup and isolate Godot startup (T277) | [H595](docs/handoff/H595-test-fixtures.md) |  |
-| H597 | large (bug route) · 0 | **Done**: for review (codex) | Make test failures and long job limits visible (T279) | [H597](docs/handoff/H597-workflow-diagnostics.md) |  |
-| H598 | large (bug route) · 3 | Queued | Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279) | [H598](docs/handoff/H598-workflow-audit.md) | H597 |
+| H598 | large (bug route) · 3 | **Ready** | Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279) | [H598](docs/handoff/H598-workflow-audit.md) |  |
 | H599 | large, Gemini · 3 | Returned: **Ready** for Gemini (resumes codex/h599-shape-properties) | Show shape position and loose drawing values in Properties (T281) | [H599](docs/handoff/H599-shape-properties.md) |  |
 | H600 | large, Gemini · 4 | Paired job in progress | Keep a pull linked to the target face through later edits (T334) | [H600](docs/handoff/H600-linked-pull.md) |  |
 | H601 | large (bug route), Gemini · 4 | Paired job in progress | Drill screws along the local normal of a curved face (T336) | [H601](docs/handoff/H601-curved-screws.md) |  |

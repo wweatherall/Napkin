@@ -120,6 +120,30 @@ feature_passed() {   # a summary of 0 failed, exit status 0 and no Godot script 
     ! grep -q "SCRIPT ERROR" "$OUT/$1.log"
 }
 
+# The gate ignores first-run script errors only when every line carries the first-run prefix.
+report_feature_failure() {
+  local name=$1 phase=$2 log="$OUT/$1.log" rc
+  rc=$(cat "$OUT/$name.rc" 2>/dev/null || echo "?")
+  {
+    local has_fail=0 script_error=0
+    grep -E "^FAIL" "$log" && has_fail=1
+    grep -q "SCRIPT ERROR" "$log" && script_error=1
+    if [ "$has_fail" = 0 ]; then
+      if [ ! -s "$log" ]; then echo "FAIL (no output)"
+      elif [ "$script_error" = 1 ]; then echo "FAIL (script error)"
+      elif ! grep -qE "$TAG" "$log"; then echo "FAIL (missing test summary)"
+      else echo "FAIL (no FAIL line; exit $rc)"; fi
+    fi
+    if [ "$script_error" = 1 ]; then
+      grep -m3 -A1 "SCRIPT ERROR" "$log" | cut -c1-240
+    elif [ "$has_fail" = 0 ] || grep -q "^FAIL stopped" "$log"; then
+      # Skip the duplicate tail lanes.py appends after the idle timeout.
+      sed '/^FAIL stopped: no output/q' "$log" | grep -vE "^FAIL|$TAG|^[[:space:]]*$" | tail -3 | cut -c1-240
+    fi
+    [ "$rc" = 0 ] || echo "exited $rc"
+  } | sed "s/^/[$name] $phase/"
+}
+
 if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return 0; fi
 
 cd "$(dirname "$0")/.."
@@ -238,11 +262,7 @@ if [ "$RERUN" = 1 ]; then
   for t in "${TESTS[@]}"; do
     IFS='|' read -r name cmd <<< "$t"
     feature_passed "$name" && continue
-    if grep -qE "^FAIL" "$OUT/$name.log"; then
-      grep -E "^FAIL" "$OUT/$name.log" | sed "s/^/[$name] first run: /"
-    else
-      echo "[$name] first run: FAIL (no FAIL line; exit $(cat "$OUT/$name.rc" 2>/dev/null || echo "?"))"
-    fi
+    report_feature_failure "$name" "first run: "
     cp "$OUT/$name.log" "$OUT/$name.first.log"
     mkdir -p "$OUT/$name.rerun" || exit 1
     run_feature_test "$name" "$OUT/$name.rerun" $cmd
@@ -253,15 +273,11 @@ OK=1; LINE=""
 for t in "${TESTS[@]}"; do
   IFS='|' read -r name _ <<< "$t"
   cat "$OUT/$name.time"
-  grep -E "^FAIL" "$OUT/$name.log" | sed "s/^/[$name] /"
   s=$(grep -E "$TAG" "$OUT/$name.log" | head -1)
   LINE="$LINE${s:-$name did not finish} | "
-  echo "$s" | grep -q " 0 failed" || OK=0
-  rc=$(cat "$OUT/$name.rc" 2>/dev/null || echo "?")   # a summary of 0 failed still fails on a non-zero exit
-  [ "$rc" = 0 ] || { OK=0; echo "[$name] exited $rc"; }
-  # Godot exits 0 after a runtime script error that skipped checks, so its summary can read 0 failed (H436, H437)
-  if grep -q "SCRIPT ERROR" "$OUT/$name.log"; then
-    OK=0; echo "[$name] $(grep -c "SCRIPT ERROR" "$OUT/$name.log") script error(s):"; grep -m3 -A1 "SCRIPT ERROR" "$OUT/$name.log" | sed "s/^/[$name]   /"
+  if ! feature_passed "$name"; then
+    OK=0
+    report_feature_failure "$name" ""
   fi
 done
 echo "features: ${LINE% | }  (logs: $OUT)"

@@ -1461,3 +1461,6 @@
 ### 2026-12-16 07:48 — H594 (codex, 01a27f10-10c2-7731-99b4-c2c1ade65f37, first submit)
 - **How was working on this job in our code base?** The native export probe and H590 restart fixtures made it easy to test real FreeCAD solids and the embedded journal. Forcing a handle collision made the before and after comparison reproducible.
 - **Any improvements you can think of?** Give the test helper a bounded reply wait and report its latest output on timeout. Both ends were waiting for input when the initial run stalled, and the last passing assertion alone did not explain it.
+### 2026-12-16 08:03 — H597 (codex, 01a27f1c-ddb1-7d12-946c-ab541f33e584, first submit)
+- **How was working on this job in our code base?** The brief pointed to the right three functions. A disposable gate made it easy to check that the first script error stayed visible while a successful retry still passed.
+- **Any improvements you can think of?** For future runner changes, include a redirected run in the manual checks. Watching the log during the run caught progress messages that were buffered until exit.
