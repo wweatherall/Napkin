@@ -475,6 +475,11 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T377 | Keep toolbar icons and hit targets stationary when selection and tool state change | On the board (H604) |
 | T378 | Temporarily fade occluding objects during Push/Pull to expose usable snap targets | On the board (H605) |
 | T379 | Build the Moravian workbench in Napkin for a later comparison with the original native ... | On the board (H606) |
+| T380 | Let the document own rejection and removal of dependent actions | On the board (H607) |
+| T381 | Remove tool-to-tool imports and share array count parsing | On the board (H608) |
+| T382 | Share the radius gesture between Circle and Polygon | On the board (H609) |
+| T383 | Submit tool operations without manual sync calls | On the board (H610) |
+| T384 | Separate FreeCAD request scheduling from document state | On the board (H611) |
 
 ## Tunables
 
