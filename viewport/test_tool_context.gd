@@ -6,6 +6,7 @@ extends SceneTree
 ## camera's own answers on a tilted view, and that tools and their capability scripts never reach main.gd.
 ## Run: Godot --headless --path viewport --script res://test_tool_context.gd
 const Palette := preload("res://palette.gd")
+const FakeClient := preload("res://tests/fake_client.gd")
 const WorkerData := preload("res://tests/worker_data.gd")
 const ToolContext = preload("res://tool_context.gd")
 const Geo = preload("res://tool_geometry.gd")
@@ -93,11 +94,6 @@ class FakeProperties extends "res://property_panel.gd":
 	var events: Array
 	func message(text: String) -> void: events.append(text)
 	func display(snapshot: Dictionary) -> void: data = snapshot
-
-
-class FakeClient:
-	var sent: Array = []
-	func send(d: Dictionary) -> void: sent.append(d)
 
 
 func check(label: String, condition: bool, detail = "") -> void:
@@ -315,7 +311,7 @@ func _initialize() -> void:
 	check("document.op is a deep copy; {} for none", doc.ops[0]["plane"]["normal"][2] == 1 and ctx.document.op("r9").is_empty())
 	check("document.is_last matches only the latest op", ctx.document.is_last(id) and not ctx.document.is_last("r9") and not ctx.document.is_last(""))
 	ctx.document.sync()
-	check("document.sync sends once", doc.seq == seq0 + 1 and client.sent.filter(func(d): return d["cmd"] == "sync").size() == 1)
+	check("document.sync sends once", doc.seq == seq0 + 1 and client.syncs().size() == 1)
 	var seen := {"ops": [], "removed": 0}
 	doc.op_removed.connect(func(op): seen["ops"].append(op["id"]))
 	doc.removed.connect(func(): seen["removed"] += 1)

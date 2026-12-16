@@ -12,7 +12,8 @@ var failed := 0
 var made: Array = []
 
 
-class FakeClient:
+# Selection only needs a sink for syncs. It checks the resulting document directly.
+class NullClient:
 	func send(_request: Dictionary) -> void: pass
 
 
@@ -42,7 +43,7 @@ func make() -> Array:
 	made.append(s)
 	var d := Document.new()
 	made.append(d)
-	d.client = FakeClient.new()
+	d.client = NullClient.new()
 	s.doc = d
 	s.set_boards(BOARDS)
 	var seen := {"selection": 0, "context": 0, "hidden": [], "links": 0, "say": []}
