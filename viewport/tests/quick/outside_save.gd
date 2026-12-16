@@ -137,3 +137,50 @@ func run() -> void:
 		[m.prompts.outside_asked, m.ui_sync.text])
 	m.prompts.reset_outside_question()
 	m.doc.outside = {}              # the broken file stays unresolved; leaving a model waits on an open outside save (H513)
+
+	# H590: unrecoverable keep_mine shows exact recovery message, stops retry loop, holds sync/close, and allows reload
+	await harness._fresh("outside_save_unrecoverable", planks, true)
+	await _until(func(): return m.doc.pending_rev > 0 and m.doc.saved_rev >= m.doc.pending_rev)
+	m.prompts.outside_asked.clear()
+	m.doc.ops.append({"id": "del_u", "type": "delete", "targets": ["b2"]})
+	m.doc.restore_counters()
+	m.doc.dirty = true
+	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": true}
+	m.doc._outside_command = "keep_mine"
+	m.doc.outside_seq = m.doc.seq + 1
+	var unrec_msg := "Napkin couldn’t recover its original model. FreeCAD’s file is unchanged. Your pending edits are still in this window."
+	m.client.dispatch_reply({"cmd": "keep_mine", "ok": false, "seq": m.doc.outside_seq, "error": unrec_msg, "recoverable": false})
+	await _until(func(): return not m.prompts.outside_asked.is_empty(), 1000)
+	harness._ok("unrecoverable keep_mine shows the exact recovery message",
+		m.prompts.outside_asked == [unrec_msg] and m.doc.outside.get("keep_unrecoverable", false),
+		[m.prompts.outside_asked, m.doc.outside])
+	m.prompts.outside_choice("mine")
+	harness._ok("clicking Keep Napkin's after unrecoverable failure does not retry keep_mine, and close stays held",
+		m.doc.outside_seq < 0 and m.doc._outside_command == "" and not m.doc.begin_close()
+		and m.doc.ops.any(func(o): return o["id"] == "del_u"),
+		[m.doc.outside_seq, m.doc._outside_command, m.doc.ops.size()])
+	m.doc.cancel_close()
+	var reloaded_after_unrec := [false]
+	m.doc.answered.connect(func(resp: Dictionary):
+		if resp.get("cmd", "") == "reload": reloaded_after_unrec[0] = true)
+	m.prompts.outside_choice("freecad")
+	await _until(func(): return reloaded_after_unrec[0], 5000)
+	harness._ok("Use FreeCAD's version recovers from unrecoverable keep_mine",
+		reloaded_after_unrec[0] and m.doc.outside.is_empty(), [reloaded_after_unrec[0], m.doc.outside])
+
+	# Uncertain keep_mine retry must not claim FreeCAD's file is unchanged and must keep sync/close held
+	m.prompts.outside_asked.clear()
+	m.doc.dirty = true
+	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": true}
+	m.doc._outside_command = "keep_mine"
+	m.doc.outside_seq = m.doc.seq + 1
+	var uncertain_msg := "Napkin lost the FreeCAD worker while saving your version and can’t confirm whether the file on disk was updated. Your pending edits are still in this window."
+	m.client.dispatch_reply({"cmd": "keep_mine", "ok": false, "seq": m.doc.outside_seq, "error": uncertain_msg, "recoverable": false, "uncertain": true})
+	await _until(func(): return not m.prompts.outside_asked.is_empty(), 1000)
+	harness._ok("uncertain keep_mine retry reports uncertainty without claiming unchanged and keeps close held",
+		m.prompts.outside_asked == [uncertain_msg] and not String(m.prompts.outside_asked[0]).contains("unchanged")
+		and m.doc.outside.get("keep_uncertain", false) and not m.doc.begin_close(),
+		[m.prompts.outside_asked, m.doc.outside])
+	m.doc.cancel_close()
+	m.prompts.reset_outside_question()
+	m.doc.outside = {}
