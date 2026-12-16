@@ -1436,3 +1436,7 @@
 ### 2026-12-15 19:34 — H589 (gemini, 8e57f394-bd56-4cfa-9501-d0c2aed69401, first submit)
 - **How was working on this job in our code base?** Brief was clear and well-scoped; reading path pointed straight to lock_path, _lock_update, and startup.collect_live_jobs.
 - **Any improvements you can think of?** None — keeping handover_lines and the explicit handover note in tools/integrator.py separate from personal Logs and the lock worked cleanly.
+
+### 2026-12-16 00:34 — H593 (gemini, ef7dfbdb-306e-42f2-9bf9-18e65ac6be7d, first submit)
+- **How was working on this job in our code base?** Smooth and genuinely illuminating investigation: tools/quicktest.sh --viewport-only --section <name>:<func> made iterating on individual quick checks (like move_tab_snap) take 3 seconds instead of 45 seconds, and separating the harness races from the RectTool/CircleTool click-without-motion app boundary was super crisp.
+- **Any improvements you can think of?** Adding a tiny opt-in frame-delay hook (TEST_FRAME_DELAY_MS) directly in harness.gd made controlled frame-stall testing trivial without patching; a follow-up to make rect_tool/circle_tool/polygon_tool click(screen) update from screen like release(screen) and line_tool/arc_tool do, plus filtering stray host pan/magnify gestures in main.gd fx_test mode, would close the remaining two boundaries.
