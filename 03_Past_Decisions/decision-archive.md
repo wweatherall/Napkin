@@ -430,6 +430,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T369 | William's time on bugs counts in a job's cost: estimate the minutes he spent finding an... | Done |
 | T370 | The every-10-merges metrics review reports per model: weekly quota per job against the ... | Done |
 | T372 | When a coder takes a job whose worktree already holds uncommitted changes (an interrupt... | Done |
+| T373 | Give Astra its own integrator space and select the right personal space from the model ... | Done |
 
 ## Details
 
