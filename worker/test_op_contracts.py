@@ -11,7 +11,8 @@ from common import OpError
 from field_audit import AuditedDict
 from model import Model
 from plane_fit import MODES
-from scenario.moved import _transform
+from copy import deepcopy
+from scenario.moved import _transform, transform_ops
 import op_contracts
 from session import OLD_FILE_MSG, Session, creations
 from update_old_files import upgrade_op
@@ -544,6 +545,82 @@ def _check_rotation_kind():
 
 
 
+def _check_moved_plane_transforms():
+    turn_z = App.Placement(App.Vector(), App.Rotation(App.Vector(0, 0, 1), 90)).toMatrix()
+    mirror_x = App.Matrix()
+    mirror_x.scale(-1, 1, 1)
+
+    implicit_rect = {"id": "r_imp", "type": "rect", "size": [140, 90],
+                     "plane": {"origin": [13, 24, 31], "normal": [0, 0, 1]}}
+    rect_snap = deepcopy(implicit_rect)
+    turned_rect, = transform_ops([implicit_rect], turn_z)
+    check("T273 moved: implicit rect input unchanged on turn", implicit_rect == rect_snap)
+    check("T273 moved: implicit rect carries rotated xdir and validates",
+          op_contracts.validate(turned_rect) is None
+          and "xdir" in turned_rect["plane"]
+          and (App.Vector(*turned_rect["plane"]["xdir"]) - App.Vector(0, 1, 0)).Length < 1e-9,
+          turned_rect)
+    restored_rect, = transform_ops([turned_rect], turn_z.inverse())
+    check("T273 moved: implicit rect inverse restores frame",
+          op_contracts.validate(restored_rect) is None
+          and (App.Vector(*restored_rect["plane"]["origin"]) - App.Vector(13, 24, 31)).Length < 1e-9
+          and (App.Vector(*restored_rect["plane"]["xdir"]) - App.Vector(1, 0, 0)).Length < 1e-9,
+          restored_rect)
+
+    mirrored_rect, = transform_ops([implicit_rect], mirror_x)
+    check("T273 moved: implicit rect reflection adjusts corner for right-handed frame",
+          op_contracts.validate(mirrored_rect) is None
+          and mirrored_rect.get("corner") == [0, -90]
+          and (App.Vector(*mirrored_rect["plane"]["xdir"]) - App.Vector(-1, 0, 0)).Length < 1e-9,
+          mirrored_rect)
+    restored_mir_rect, = transform_ops([mirrored_rect], mirror_x.inverse())
+    check("T273 moved: implicit rect reflection inverse restores zero corner",
+          restored_mir_rect.get("corner") == [0, 0], restored_mir_rect)
+
+    offset_poly = {"id": "p_off", "type": "polygon", "center": [11, 13], "radius": 12, "sides": 5,
+                   "plane": {"origin": [43, 35, 80], "normal": [0, 0, 1], "xdir": [1, 0, 0]}}
+    poly_snap = deepcopy(offset_poly)
+    mirrored_poly, = transform_ops([offset_poly], mirror_x)
+    check("T273 moved: offset polygon input unchanged on reflection", offset_poly == poly_snap)
+    check("T273 moved: offset polygon flips local Y offset on reflection",
+          op_contracts.validate(mirrored_poly) is None
+          and mirrored_poly["center"] == [11, -13]
+          and (App.Vector(*mirrored_poly["plane"]["xdir"]) - App.Vector(-1, 0, 0)).Length < 1e-9,
+          mirrored_poly)
+    restored_poly, = transform_ops([mirrored_poly], mirror_x.inverse())
+    check("T273 moved: offset polygon inverse restores center and xdir",
+          restored_poly["center"] == [11, 13]
+          and (App.Vector(*restored_poly["plane"]["xdir"]) - App.Vector(1, 0, 0)).Length < 1e-9,
+          restored_poly)
+
+    offset_circle = {"id": "c_off", "type": "circle", "center": [9, 14], "radius": 10,
+                     "plane": {"origin": [20, 15, 50], "normal": [0, 0, 1]}}
+    mirrored_circle, = transform_ops([offset_circle], mirror_x)
+    check("T273 moved: offset circle carries xdir and flips local Y on reflection",
+          op_contracts.validate(mirrored_circle) is None
+          and mirrored_circle["center"] == [9, -14]
+          and (App.Vector(*mirrored_circle["plane"]["xdir"]) - App.Vector(-1, 0, 0)).Length < 1e-9,
+          mirrored_circle)
+
+    line_loop = {"id": "l_loop", "type": "line", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]},
+                 "end": [10, 0, 0], "outline": [[0, 0, 0], [10, 0, 0], [10, 5, 0], [0, 5, 0]]}
+    mirrored_line, = transform_ops([line_loop], mirror_x)
+    restored_line, = transform_ops([mirrored_line], mirror_x.inverse())
+    check("T273 moved: line outline reverses winding on reflection and restores on inverse",
+          op_contracts.validate(mirrored_line) is None
+          and mirrored_line["outline"] == [[0.0, 5.0, 0.0], [-10.0, 5.0, 0.0], [-10.0, 0.0, 0.0], [0.0, 0.0, 0.0]]
+          and restored_line["outline"] == [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 5.0, 0.0], [0.0, 5.0, 0.0]],
+          (mirrored_line["outline"], restored_line["outline"]))
+
+    rot_op = {"id": "rot_1", "type": "rotate", "targets": ["b1"], "centre": [3, 5, 7], "axis": [0, 0, 1], "angle": 45}
+    mirrored_rot, = transform_ops([rot_op], mirror_x)
+    restored_rot, = transform_ops([mirrored_rot], mirror_x.inverse())
+    check("T273 moved: rotate op flips angle on reflection and restores on inverse",
+          op_contracts.validate(mirrored_rot) is None
+          and mirrored_rot["angle"] == -45 and restored_rot["angle"] == 45,
+          (mirrored_rot, restored_rot))
+
+
 contracts = op_contracts.collect_contracts()
 check("op contracts: every handler in Model.HANDLERS has a contract",
       set(contracts) == Model.HANDLERS,
@@ -719,6 +796,7 @@ try:
 
     _check_new_contracts(m)
     _check_rotation_kind()
+    _check_moved_plane_transforms()
     _check_result_contracts()
 
     # H385: whole-number floats are accepted and coerced for integer-kind fields; non-whole floats are refused.
