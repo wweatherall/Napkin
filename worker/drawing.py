@@ -8,7 +8,9 @@ import json
 import os
 import re
 import shutil
+import struct
 import sys
+import tempfile
 from collections import OrderedDict
 from textwrap import wrap
 from xml.sax.saxutils import escape
@@ -22,7 +24,10 @@ except (ImportError, OSError):
     cairosvg = None
 
 PDF_MAGIC = b"%PDF-"
+PDF_EOF = b"%%EOF"
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+PNG_IEND = b"\x00\x00\x00\x00IEND\xaeB`\x82"
+CUTLIST_HEADER = "part,qty,thickness,width,length,material,ids"
 
 
 def clear_stale(*paths):
@@ -31,12 +36,83 @@ def clear_stale(*paths):
             os.remove(path)
 
 
-def valid_output(path, magic):
+def valid_pdf_file(path):
     try:
         with open(path, "rb") as f:
-            return f.read(len(magic)) == magic
+            data = f.read()
+        return data.startswith(PDF_MAGIC) and data.rstrip().endswith(PDF_EOF)
     except OSError:
         return False
+
+
+def valid_png_file(path):
+    try:
+        with open(path, "rb") as f:
+            data = f.read()
+        if len(data) < 33 or not data.startswith(PNG_MAGIC) or data[12:16] != b"IHDR":
+            return False
+        width, height = struct.unpack(">II", data[16:24])
+        return width > 0 and height > 0 and data.endswith(PNG_IEND)
+    except OSError:
+        return False
+
+
+def valid_cutlist_file(path):
+    try:
+        with open(path, "r", newline="") as f:
+            header = f.readline().strip()
+            body = f.readline().strip()
+        return header == CUTLIST_HEADER and bool(body)
+    except OSError:
+        return False
+
+
+def _stage_copy(src, dest_dir, prefix):
+    fd, tmp_path = tempfile.mkstemp(prefix=prefix, suffix=".tmp", dir=dest_dir)
+    try:
+        with os.fdopen(fd, "wb") as dst, open(src, "rb") as s:
+            shutil.copyfileobj(s, dst)
+            dst.flush()
+            os.fsync(dst.fileno())
+        shutil.copymode(src, tmp_path)
+        return tmp_path
+    except Exception:
+        clear_stale(tmp_path)
+        raise
+
+
+def publish_to_dest(stage_pdf, stage_csv, dest, dest_pdf, dest_csv):
+    """Stage and validate fresh outputs inside DESTDIR, then atomically replace the destination files."""
+    os.makedirs(dest, exist_ok=True)
+    tmp_pdf = tmp_csv = backup_csv = None
+    replaced_csv = False
+    try:
+        tmp_pdf = _stage_copy(stage_pdf, dest, ".drawing-pdf-")
+        tmp_csv = _stage_copy(stage_csv, dest, ".drawing-csv-")
+        if (os.path.getsize(tmp_pdf) != os.path.getsize(stage_pdf)
+                or os.path.getsize(tmp_csv) != os.path.getsize(stage_csv)
+                or not (valid_pdf_file(tmp_pdf) and valid_cutlist_file(tmp_csv))):
+            raise RuntimeError("staged destination outputs failed validation")
+        if os.path.isfile(dest_csv):
+            backup_csv = _stage_copy(dest_csv, dest, ".drawing-bak-")
+        os.replace(tmp_csv, dest_csv)
+        tmp_csv = None
+        replaced_csv = True
+        os.replace(tmp_pdf, dest_pdf)
+        tmp_pdf = None
+    except Exception:
+        if replaced_csv:
+            try:
+                if backup_csv and os.path.exists(backup_csv):
+                    os.replace(backup_csv, dest_csv)
+                    backup_csv = None
+                elif os.path.exists(dest_csv):
+                    os.remove(dest_csv)
+            except OSError:
+                pass
+        raise
+    finally:
+        clear_stale(tmp_pdf, tmp_csv, backup_csv)
 
 
 if len(sys.argv) not in (3, 4):
@@ -47,21 +123,27 @@ model_name = os.path.splitext(os.path.basename(model_path))[0]
 svg_path = os.path.join(out, "drawing.svg")
 cutlist_path = os.path.join(out, "cutlist.csv")
 pdf_path, png_path = os.path.join(out, "drawing.pdf"), os.path.join(out, "drawing.png")
-has_dest = bool(dest) and os.path.abspath(dest) != os.path.abspath(out)
+has_dest = bool(dest) and os.path.realpath(dest) != os.path.realpath(out)
 dest_pdf = os.path.join(dest, f"{model_name}_drawing.pdf") if has_dest else ""
 dest_csv = os.path.join(dest, f"{model_name}_cutlist.csv") if has_dest else ""
-# Never leave an older drawing's outputs behind if this run fails or lacks a PDF renderer.
-clear_stale(svg_path, cutlist_path, pdf_path, png_path, dest_pdf, dest_csv)
+# Clear only generated scratch artifacts in OUTDIR; never remove existing user exports in DESTDIR.
+clear_stale(svg_path, cutlist_path, pdf_path, png_path)
 
 journal = read_journal(model_path)
 if journal is None:
     sys.exit(f"no Napkin journal in {os.path.basename(model_path)}: save the model first")
-views = json.load(open(os.path.join(out, "views.json")))
-bodies = json.load(open(os.path.join(out, "bodies.json")))
+with open(os.path.join(out, "views.json")) as f:
+    views = json.load(f)
+with open(os.path.join(out, "bodies.json")) as f:
+    bodies = json.load(f)
 if not bodies:
     sys.exit("no boards to draw")
 part_views_path = os.path.join(out, "part_views.json")
-part_views = json.load(open(part_views_path)) if os.path.exists(part_views_path) else {}
+if os.path.exists(part_views_path):
+    with open(part_views_path) as f:
+        part_views = json.load(f)
+else:
+    part_views = {}
 ops = [dict(st, id=op.get("id", "?")) for op, st in zip(journal["ops"], journal["status"])]
 
 def short_id(identity):
@@ -213,9 +295,6 @@ for (name, size, mat), ids in groups.items():
     t, w, ln = size
     rows.append({"part": name, "qty": len(ids), "thickness": t, "width": w, "length": ln,
                  "material": material_names.get(mat, mat or "-"), "ids": " ".join(ids)})
-with open(cutlist_path, "w", newline="") as f:
-    wtr = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
-    wtr.writeheader(); wtr.writerows(rows)
 
 tx, ty = 262, 140
 cols = [("#", 0), ("PART", 10), ("QTY", 44), ("T", 58), ("W", 72), ("L", 88), ("MATERIAL", 106)]
@@ -333,8 +412,12 @@ def write_with_qt(svg_path, pdf_path, png_path):
         raise RuntimeError(f"Qt PDF writer could not open {os.path.basename(pdf_path)}")
     try:
         renderer.render(painter)
-    finally:
+        ended = painter.end()
+    except Exception:
         painter.end()
+        raise
+    if not ended:
+        raise RuntimeError(f"Qt PDF writer failed to finish {os.path.basename(pdf_path)}")
     image = QtGui.QImage(2400, round(2400 * H / W), QtGui.QImage.Format_RGB32)
     image.fill(QtGui.QColor("white"))
     painter = QtGui.QPainter()
@@ -342,33 +425,63 @@ def write_with_qt(svg_path, pdf_path, png_path):
         raise RuntimeError("Qt painter could not start PNG render")
     try:
         renderer.render(painter)
-    finally:
+        ended = painter.end()
+    except Exception:
         painter.end()
+        raise
+    if not ended:
+        raise RuntimeError("Qt painter failed to finish PNG render")
     if not image.save(png_path):
         raise RuntimeError(f"Qt could not save {os.path.basename(png_path)}")
     return True
 
 
-with open(svg_path, "w") as f:
-    f.write(svg)
-try:
-    if cairosvg:
-        cairosvg.svg2pdf(bytestring=svg.encode(), write_to=pdf_path)
-        cairosvg.svg2png(bytestring=svg.encode(), write_to=png_path, output_width=2400)
-        made = True
+with tempfile.TemporaryDirectory(prefix=".drawing-stage-", dir=out) as stage_dir:
+    stage_svg = os.path.join(stage_dir, "drawing.svg")
+    stage_csv = os.path.join(stage_dir, "cutlist.csv")
+    stage_pdf = os.path.join(stage_dir, "drawing.pdf")
+    stage_png = os.path.join(stage_dir, "drawing.png")
+    with open(stage_csv, "w", newline="") as f:
+        wtr = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        wtr.writeheader()
+        wtr.writerows(rows)
+    with open(stage_svg, "w") as f:
+        f.write(svg)
+    try:
+        if cairosvg:
+            cairosvg.svg2pdf(bytestring=svg.encode(), write_to=stage_pdf)
+            cairosvg.svg2png(bytestring=svg.encode(), write_to=stage_png, output_width=2400)
+            made = True
+        else:
+            made = write_with_qt(stage_svg, stage_pdf, stage_png)
+        if made and not (valid_pdf_file(stage_pdf) and valid_png_file(stage_png)
+                         and valid_cutlist_file(stage_csv) and os.path.getsize(stage_svg) > 0):
+            raise RuntimeError("renderer did not produce complete valid PDF and PNG outputs")
+    except Exception as exc:
+        clear_stale(svg_path, cutlist_path, pdf_path, png_path)
+        sys.exit(f"drawing render failed: {exc}")
+
+    if not made:
+        os.replace(stage_svg, svg_path)
+        os.replace(stage_csv, cutlist_path)
+        if has_dest:
+            # Preserve existing user exports in DESTDIR, but fail so callers (e.g. main.gd) cannot
+            # treat a pre-existing destination PDF as a newly exported drawing.
+            sys.exit("drawing render failed: no PDF renderer installed (neither CairoSVG nor Qt); "
+                     "wrote drawing.svg and cutlist.csv in scratch outdir and left destination unchanged")
+        print("DRAWING: wrote drawing.svg and cutlist.csv (no PDF: neither CairoSVG nor Qt is installed for this python)")
     else:
-        made = write_with_qt(svg_path, pdf_path, png_path)
-    if made and not (valid_output(pdf_path, PDF_MAGIC) and valid_output(png_path, PNG_MAGIC)):
-        raise RuntimeError("renderer did not produce valid PDF and PNG outputs")
-except Exception as exc:
-    clear_stale(pdf_path, png_path, dest_pdf, dest_csv)
-    sys.exit(f"drawing render failed: {exc}")
-if made and has_dest:
-    os.makedirs(dest, exist_ok=True)
-    shutil.copy2(pdf_path, dest_pdf)
-    shutil.copy2(cutlist_path, dest_csv)
-    print(f"DRAWING: wrote {dest_pdf} and {dest_csv}")
-elif made:
-    print("DRAWING: wrote drawing.pdf, drawing.png, drawing.svg and cutlist.csv")
-else:
-    print("DRAWING: wrote drawing.svg and cutlist.csv (no PDF: neither CairoSVG nor Qt is installed for this python)")
+        if has_dest:
+            try:
+                publish_to_dest(stage_pdf, stage_csv, dest, dest_pdf, dest_csv)
+            except Exception as exc:
+                clear_stale(svg_path, cutlist_path, pdf_path, png_path)
+                sys.exit(f"drawing export failed: {exc}")
+        os.replace(stage_svg, svg_path)
+        os.replace(stage_csv, cutlist_path)
+        os.replace(stage_pdf, pdf_path)
+        os.replace(stage_png, png_path)
+        if has_dest:
+            print(f"DRAWING: wrote {dest_pdf} and {dest_csv}")
+        else:
+            print("DRAWING: wrote drawing.pdf, drawing.png, drawing.svg and cutlist.csv")

@@ -173,7 +173,7 @@ try:
           and pdf2_bytes != pdf1_bytes and png2_bytes != png1_bytes,
           (r2.returncode, dims2, [x["part"] for x in dest_rows2], r2.stderr[-400:]))
 
-    # Missing renderer must remove stale PDF/PNG/DESTDIR outputs regardless of system Cairo availability.
+    # Missing renderer in 2-arg scratch mode writes SVG/cutlist and clears stale scratch PDF/PNG.
     no_renderer = (
         "import runpy, sys\n"
         "sys.path.insert(0, sys.argv[1])\n"
@@ -182,19 +182,42 @@ try:
         "sys.argv = sys.argv[2:]\n"
         "runpy.run_path(sys.argv[0], run_name='__main__')\n"
     )
+    r_norender_scratch = run_with_timeout([sys.executable, "-c", no_renderer, HERE,
+                                           os.path.join(HERE, "drawing.py"), out, model],
+                                          capture_output=True, text=True, timeout=60)
+    check("File > Drawing: missing renderer in scratch mode writes SVG/cutlist and clears stale scratch PDF and PNG",
+          r_norender_scratch.returncode == 0 and "no PDF:" in r_norender_scratch.stdout
+          and os.path.exists(svg_file) and os.path.exists(cut)
+          and not os.path.exists(pdf) and not os.path.exists(png),
+          (r_norender_scratch.returncode, r_norender_scratch.stdout[-300:], r_norender_scratch.stderr[-300:],
+           [os.path.exists(p) for p in (svg_file, cut, pdf, png)]))
+
+    # Plant distinct saved user export bytes in DESTDIR: every failure mode must preserve them byte-for-byte
+    # and exit non-zero so main.gd cannot present an old PDF as a fresh success.
+    saved_pdf_bytes = b"%PDF-1.4\n% saved user export bytes\n%%EOF\n"
+    saved_csv_bytes = b"part,qty,thickness,width,length,material,ids\nsaved_board,1,19,100,200,Oak,b0\n"
+    with open(dest_pdf, "wb") as f:
+        f.write(saved_pdf_bytes)
+    with open(dest_csv, "wb") as f:
+        f.write(saved_csv_bytes)
+    for p, content in ((pdf, b"%PDF-stale"), (png, b"\x89PNG-stale")):
+        with open(p, "wb") as f:
+            f.write(content)
     r_norender = run_with_timeout([sys.executable, "-c", no_renderer, HERE,
                                    os.path.join(HERE, "drawing.py"), out, model, dest],
                                   capture_output=True, text=True, timeout=60)
-    check("File > Drawing: missing renderer writes SVG/cutlist and removes stale PDF, PNG and DESTDIR outputs",
-          r_norender.returncode == 0 and "no PDF:" in r_norender.stdout
+    dest_names_nr = sorted(os.listdir(dest))
+    check("File > Drawing: missing renderer with DESTDIR fails non-zero, clears scratch PDF/PNG, and preserves DESTDIR bytes",
+          r_norender.returncode != 0 and "no PDF renderer" in r_norender.stderr
           and os.path.exists(svg_file) and os.path.exists(cut)
           and not os.path.exists(pdf) and not os.path.exists(png)
-          and not os.path.exists(dest_pdf) and not os.path.exists(dest_csv),
-          (r_norender.returncode, r_norender.stdout[-300:], r_norender.stderr[-300:],
-           [os.path.exists(p) for p in (pdf, png, dest_pdf, dest_csv)]))
+          and open(dest_pdf, "rb").read() == saved_pdf_bytes
+          and open(dest_csv, "rb").read() == saved_csv_bytes
+          and dest_names_nr == ["drawing_chain_cutlist.csv", "drawing_chain_drawing.pdf"],
+          (r_norender.returncode, r_norender.stderr[-300:], dest_names_nr))
 
-    # Failed renderer must fail cleanly and leave no stale or partial PDF/PNG/DESTDIR outputs behind.
-    for p, content in ((pdf, b"%PDF-stale"), (png, b"\x89PNG-stale"), (dest_pdf, b"%PDF-stale")):
+    # Failed renderer must exit non-zero, clear scratch outputs, and preserve existing DESTDIR exports byte-for-byte.
+    for p, content in ((pdf, b"%PDF-stale"), (png, b"\x89PNG-stale")):
         with open(p, "wb") as f:
             f.write(content)
     bad_renderer = (
@@ -212,20 +235,105 @@ try:
     r_failrender = run_with_timeout([sys.executable, "-c", bad_renderer, HERE,
                                      os.path.join(HERE, "drawing.py"), out, model, dest],
                                     capture_output=True, text=True, timeout=60)
-    check("File > Drawing: failed renderer exits non-zero and leaves no stale PDF, PNG or DESTDIR outputs",
+    out_stage_left = [n for n in os.listdir(out) if n.startswith(".drawing-")]
+    dest_names_fr = sorted(os.listdir(dest))
+    check("File > Drawing: failed renderer exits non-zero, clears scratch outputs, and preserves DESTDIR bytes",
           r_failrender.returncode != 0 and "drawing render failed:" in r_failrender.stderr
-          and not os.path.exists(pdf) and not os.path.exists(png)
-          and not os.path.exists(dest_pdf) and not os.path.exists(dest_csv),
-          (r_failrender.returncode, r_failrender.stderr[-300:],
-           [os.path.exists(p) for p in (pdf, png, dest_pdf, dest_csv)]))
+          and not any(os.path.exists(p) for p in (svg_file, cut, pdf, png))
+          and not out_stage_left
+          and open(dest_pdf, "rb").read() == saved_pdf_bytes
+          and open(dest_csv, "rb").read() == saved_csv_bytes
+          and dest_names_fr == ["drawing_chain_cutlist.csv", "drawing_chain_drawing.pdf"],
+          (r_failrender.returncode, r_failrender.stderr[-300:], out_stage_left, dest_names_fr))
 
-    # Re-plant stale outputs before missing-journal check to verify failure removes them too.
+    # Incomplete renderer output (truncated PDF lacking %%EOF / truncated PNG lacking IEND) must also fail
+    # before touching DESTDIR and preserve saved bytes.
+    for p, content in ((pdf, b"%PDF-stale"), (png, b"\x89PNG-stale")):
+        with open(p, "wb") as f:
+            f.write(content)
+    truncated_renderer = (
+        "import runpy, sys, types\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "cs = types.ModuleType('cairosvg')\n"
+        "cs.svg2pdf = lambda bytestring, write_to: open(write_to, 'wb').write(b'%PDF-1.4\\ntruncated')\n"
+        "cs.svg2png = lambda bytestring, write_to, output_width=2400: open(write_to, 'wb').write(b'\\x89PNG\\r\\n\\x1a\\ntruncated')\n"
+        "sys.modules['cairosvg'] = cs\n"
+        "sys.argv = sys.argv[2:]\n"
+        "runpy.run_path(sys.argv[0], run_name='__main__')\n"
+    )
+    r_trunc = run_with_timeout([sys.executable, "-c", truncated_renderer, HERE,
+                                os.path.join(HERE, "drawing.py"), out, model, dest],
+                               capture_output=True, text=True, timeout=60)
+    dest_names_tr = sorted(os.listdir(dest))
+    check("File > Drawing: incomplete/truncated PDF or PNG fails non-zero, clears scratch outputs, and preserves DESTDIR bytes",
+          r_trunc.returncode != 0 and "drawing render failed:" in r_trunc.stderr
+          and not any(os.path.exists(p) for p in (svg_file, cut, pdf, png))
+          and open(dest_pdf, "rb").read() == saved_pdf_bytes
+          and open(dest_csv, "rb").read() == saved_csv_bytes
+          and dest_names_tr == ["drawing_chain_cutlist.csv", "drawing_chain_drawing.pdf"],
+          (r_trunc.returncode, r_trunc.stderr[-300:], dest_names_tr))
+
+    # Missing journal in a zip .FCStd with separate scratch OUTDIR and saved DESTDIR files must exit non-zero,
+    # clear only scratch OUTDIR artifacts, and preserve existing DESTDIR files byte-for-byte.
+    demo_out = os.path.join(tmp, "demo_out")
+    demo_dest = os.path.join(tmp, "demo_dest")
+    os.makedirs(demo_out, exist_ok=True)
+    os.makedirs(demo_dest, exist_ok=True)
+    for name in ("drawing.svg", "drawing.pdf", "drawing.png", "cutlist.csv"):
+        with open(os.path.join(demo_out, name), "wb") as f:
+            f.write(b"stale-scratch")
+    demo_pdf = os.path.join(demo_dest, "demo_drawing.pdf")
+    demo_csv = os.path.join(demo_dest, "demo_cutlist.csv")
+    with open(demo_pdf, "wb") as f:
+        f.write(saved_pdf_bytes)
+    with open(demo_csv, "wb") as f:
+        f.write(saved_csv_bytes)
+    demo_model = os.path.join(tmp, "demo.FCStd")
+    with zipfile.ZipFile(demo_model, "w") as z:
+        z.writestr("Document.xml", "<Document/>")
+    r_demo = run_with_timeout([PYTHON, os.path.join(HERE, "drawing.py"), demo_out, demo_model, demo_dest],
+                              capture_output=True, text=True, timeout=60)
+    check("File > Drawing: missing journal with DESTDIR fails, clears only scratch OUTDIR, and preserves DESTDIR bytes",
+          r_demo.returncode != 0 and "no Napkin journal in demo.FCStd" in r_demo.stderr
+          and os.listdir(demo_out) == []
+          and open(demo_pdf, "rb").read() == saved_pdf_bytes
+          and open(demo_csv, "rb").read() == saved_csv_bytes,
+          (r_demo.returncode, r_demo.stderr[-300:], os.listdir(demo_out), os.listdir(demo_dest)))
+
+    # Destination publish failure (dest PDF path blocked by a directory) must roll back dest CSV and leave no temps.
+    blocked_dest = os.path.join(tmp, "blocked_dest")
+    os.makedirs(os.path.join(blocked_dest, "drawing_chain_drawing.pdf"), exist_ok=True)
+    blocked_csv = os.path.join(blocked_dest, "drawing_chain_cutlist.csv")
+    with open(blocked_csv, "wb") as f:
+        f.write(saved_csv_bytes)
+    r_blocked = run_with_timeout([PYTHON, os.path.join(HERE, "drawing.py"), out, model, blocked_dest],
+                                 capture_output=True, text=True, timeout=60)
+    check("File > Drawing: failed destination publish rolls back cutlist CSV and leaves no temp files",
+          r_blocked.returncode != 0 and "drawing export failed:" in r_blocked.stderr
+          and open(blocked_csv, "rb").read() == saved_csv_bytes
+          and sorted(os.listdir(blocked_dest)) == ["drawing_chain_cutlist.csv", "drawing_chain_drawing.pdf"],
+          (r_blocked.returncode, r_blocked.stderr[-300:], sorted(os.listdir(blocked_dest))))
+
+    # Fresh replacement on success after preserved failures: valid export replaces saved sentinel bytes cleanly.
+    r_fresh = run_with_timeout([PYTHON, os.path.join(HERE, "drawing.py"), out, model, dest],
+                               capture_output=True, text=True, timeout=60)
+    fresh_pdf_bytes = open(dest_pdf, "rb").read() if os.path.exists(dest_pdf) else b""
+    fresh_csv_bytes = open(dest_csv, "rb").read() if os.path.exists(dest_csv) else b""
+    fresh_rows = list(csv.DictReader(open(dest_csv))) if os.path.exists(dest_csv) else []
+    check("File > Drawing: successful export replaces preserved DESTDIR bytes with fresh validated outputs",
+          r_fresh.returncode == 0 and valid_pdf(dest_pdf) and valid_pdf(pdf) and png_dimensions(png) == EXPECTED_PNG
+          and fresh_pdf_bytes != saved_pdf_bytes and fresh_csv_bytes != saved_csv_bytes
+          and sorted(x["part"] for x in fresh_rows) == ["b1", "b2", "b3"]
+          and sorted(os.listdir(dest)) == ["drawing_chain_cutlist.csv", "drawing_chain_drawing.pdf"],
+          (r_fresh.returncode, r_fresh.stderr[-300:], [x["part"] for x in fresh_rows], sorted(os.listdir(dest))))
+
+    # Re-plant stale scratch outputs before 2-arg missing-journal check to verify scratch cleanup.
     for p, content in ((pdf, b"%PDF-stale"), (png, b"\x89PNG-stale")):
         with open(p, "wb") as f:
             f.write(content)
     missing = os.path.join(tmp, "never_saved.FCStd")
     r = run_with_timeout([PYTHON, os.path.join(HERE, "drawing.py"), out, missing], capture_output=True, text=True, timeout=60)
-    check("File > Drawing: drawing.py on a model with no journal says so, fails, and clears stale outputs",
+    check("File > Drawing: drawing.py on a model with no journal says so, fails, and clears stale scratch outputs",
           r.returncode != 0 and "no Napkin journal in never_saved.FCStd" in r.stderr
           and not os.path.exists(pdf) and not os.path.exists(png),
           (r.returncode, r.stderr[-300:], os.path.exists(pdf), os.path.exists(png)))
