@@ -480,6 +480,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T382 | Share the radius gesture between Circle and Polygon | On the board (H609) |
 | T383 | Submit tool operations without manual sync calls | On the board (H610) |
 | T384 | Separate FreeCAD request scheduling from document state | On the board (H611) |
+| T385 | Deliver Hopper wake-ups to the current integrator and expose missed delivery | On the board (H613) |
 
 ## Tunables
 
