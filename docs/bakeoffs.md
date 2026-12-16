@@ -8,6 +8,8 @@ the code is `tools/bakeoff.py`.
 
 ## Paired jobs
 
+If the H599 pair falls short, try `codex:gpt-6.1-terra:low` in Luna’s coder slot for the next comparison. Keep Hydrogen Medium as challenger and Neon High as the solo baseline so only one model changes.
+
 Join two explicit model specs with `+` for a coder and a challenger from different providers.
 Use the first command for a standalone pair or the second for a blind comparison on a fresh job.
 
