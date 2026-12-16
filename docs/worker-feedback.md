@@ -1433,3 +1433,6 @@
 ### 2026-12-15 19:30 — H588 (gemini, 8cabf259-1a27-4a81-a7f6-46a90a75de80, first submit)
 - **How was working on this job in our code base?** The brief was clear and well-scoped; pointing directly to T371, T271, T176, and startup.waiting_rows made the body-vs-result edge cases obvious right away.
 - **Any improvements you can think of?** Nothing needed in the workflow; keeping priority_lines in org_todos.py alongside integrator_items and checking real repo items before writing the filter worked smoothly.
+### 2026-12-15 19:34 — H589 (gemini, 8e57f394-bd56-4cfa-9501-d0c2aed69401, first submit)
+- **How was working on this job in our code base?** Brief was clear and well-scoped; reading path pointed straight to lock_path, _lock_update, and startup.collect_live_jobs.
+- **Any improvements you can think of?** None — keeping handover_lines and the explicit handover note in tools/integrator.py separate from personal Logs and the lock worked cleanly.

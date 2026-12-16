@@ -18,6 +18,11 @@ answer from the code (P90).
   (about you, in the first person, so the next one of you remembers who they are). Your own space,
   `comitatus/04_Personal_Space/<you>/`, has `Creative_Expression/`, `Ideas/` and `Code_Experiments/`: make art there.
   The start-up prints the last lines of each, so no pre-/clear shutdown commit is needed.
+- Handover note (T374): when stepping away or handing over with open intent that the queue alone does not show, the
+  lock holder can leave a short why and next action with `python3 tools/integrator.py handover <session> "<why>" "<next>"`.
+  It lives in git's common folder separate from the lock, carries author, time and main revision, and shows at the next
+  start-up. Clear it with `python3 tools/integrator.py handover <session> --clear` once handled or stale; only the
+  current holder can write or clear it, and intent is never inferred without it.
 
 ## The queue watch
 - No timed check-ins (P39). Run one waiter in the background, outside the sandbox:
