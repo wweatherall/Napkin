@@ -449,7 +449,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Open |
 | T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | On the board (H596, H597, H598) |
 | T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Open |
-| T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Open |
+| T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | On the board (H599) |
 | T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Open |
 | T284 | Hardware feel test (Q4) check: macOS menu accelerator for Cmd+, may not open preference... | Open |
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
