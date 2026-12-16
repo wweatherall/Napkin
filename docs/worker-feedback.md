@@ -1487,3 +1487,6 @@
 ### 2026-12-16 09:48 — H606 (gemini, 4932de80-554c-4a15-a3e9-000b6a9145c5, first submit)
 - **How was working on this job in our code base?** Checking worker/session.py early caught the A44 legacy-sidecar refusal on .napkin.json before saving; building the entire 22-part Moravian workbench purely through 109 contract-validated Napkin ops with live mirrors/links and zero collisions went smoothly, and the one 10-minute hang was my own capture_preview.gd passing --test (which sets start_fresh=true) plus calling non-existent doc.push.
 - **Any improvements you can think of?** Update README.txt so it stops mentioning adjacent .napkin.json sidecars (obsolete under A44 and refused by session.py), and add a short note in probes/README.md that opening an existing .FCStd in headless/scripted Godot needs --heavytest (or no --test) because --test sets start_fresh=true.
+### 2026-12-16 10:12 — H607 (gemini, 62e5ce08-16c9-4b02-a1e7-d4c818669c06, first submit)
+- **How was working on this job in our code base?** Yes, clear and well-scoped; the Touches list and note about existing reach-throughs made the boundaries unambiguous.
+- **Any improvements you can think of?** None needed; noting SpyRejections in test_reconcile.gd when Rejections.on_rejected is in scope is helpful context.

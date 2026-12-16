@@ -42,7 +42,6 @@ func check_confirmed_drafts(statuses: Array, data: Array) -> void:
 func apply_sync(result: Dictionary, rejections: Rejections, status: Status) -> String:
 	"""Set up waves, show the accepted export, then settle the remaining drafts."""
 	var answer: Dictionary = pres.document.last_answer
-	var drop_now := []
 	var ok_note := ""
 	for op_status in result.ops:
 		if op_status.status == "ok":
@@ -50,11 +49,11 @@ func apply_sync(result: Dictionary, rejections: Rejections, status: Status) -> S
 			var message := status.new_action_note(op_status.id, str(op_status.get("message", "")))
 			if not message.is_empty(): ok_note = message
 		else:
-			rejections.on_rejected(op_status, drop_now)
+			rejections.on_rejected(op_status, [])
 	check_confirmed_drafts(result.ops, answer.boards)
 	show_answer(answer)
 	pres.settle_sync_drafts(pres.document.ops, pres.document.consumed_rects(), result)
-	if not drop_now.is_empty(): pres.document.remove_ops(drop_now)   # H264: one resync for every rejection without a wave
+	pres.document.flush_rejections()                         # H264: one resync for every rejection without a wave
 	reconcile()                                                # restore boards hidden by the dropped drafts
 	return ok_note
 
