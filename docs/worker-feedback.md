@@ -1464,3 +1464,7 @@
 ### 2026-12-16 08:03 — H597 (codex, 01a27f1c-ddb1-7d12-946c-ab541f33e584, first submit)
 - **How was working on this job in our code base?** The brief pointed to the right three functions. A disposable gate made it easy to check that the first script error stayed visible while a successful retry still passed.
 - **Any improvements you can think of?** For future runner changes, include a redirected run in the manual checks. Watching the log during the run caught progress messages that were buffered until exit.
+
+### 2026-12-16 10:17 — H609 (gemini, 31273bb2-57bd-4066-9558-5b7c5967815c, first submit)
+- **How was working on this job in our code base?** Clean small refactor brief with clear Touches, What can fail, and reach-through notes.
+- **Any improvements you can think of?** None needed; the brief pointed directly to the duplicated _radius_drag functions and neutral helper.
