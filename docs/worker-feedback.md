@@ -1430,3 +1430,6 @@
 ### 2026-12-15 19:27 — H587 (gemini, a78ce03e-7946-4b2a-beb8-6ebf00085d90, first submit)
 - **How was working on this job in our code base?** Clear, well-scoped brief with exact reading paths and checks.
 - **Any improvements you can think of?** none
+### 2026-12-15 19:30 — H588 (gemini, 8cabf259-1a27-4a81-a7f6-46a90a75de80, first submit)
+- **How was working on this job in our code base?** The brief was clear and well-scoped; pointing directly to T371, T271, T176, and startup.waiting_rows made the body-vs-result edge cases obvious right away.
+- **Any improvements you can think of?** Nothing needed in the workflow; keeping priority_lines in org_todos.py alongside integrator_items and checking real repo items before writing the filter worked smoothly.
