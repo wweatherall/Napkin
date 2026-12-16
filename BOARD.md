@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H592 | large (bug route), Gemini · 1 | **Done**: for review (gemini) | Verify fresh shop drawings and exercise the actual PDF renderer (T274) | [H592](docs/handoff/H592-fresh-shop-drawings.md) |  |
 | H595 | large (bug route) · 0 | **Done**: for review (codex) | Consolidate duplicate test setup and isolate Godot startup (T277) | [H595](docs/handoff/H595-test-fixtures.md) |  |
 | H598 | large (bug route) · 3 | **Done**: for review (codex) | Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279) | [H598](docs/handoff/H598-workflow-audit.md) |  |
 | H599 | large, Gemini · 3 | **Done**: for review (gemini) | Show shape position and loose drawing values in Properties (T281) | [H599](docs/handoff/H599-shape-properties.md) |  |

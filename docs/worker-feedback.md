@@ -1437,6 +1437,9 @@
 - **How was working on this job in our code base?** Brief was clear and well-scoped; reading path pointed straight to lock_path, _lock_update, and startup.collect_live_jobs.
 - **Any improvements you can think of?** None — keeping handover_lines and the explicit handover note in tools/integrator.py separate from personal Logs and the lock worked cleanly.
 
+### 2026-12-15 23:22 — H592 (gemini, 104f39f9-4718-4a3f-868e-3999a6c35d25, first submit)
+- **How was working on this job in our code base?** The brief was clear, well-scoped, and gave an exact reading path that let me reproduce the bookcase CairoSVG skip and verify the live sync path immediately. Naming both stale-output and edit-re-export failure modes in What can fail made the edge-case checks straightforward.
+- **Any improvements you can think of?** Note that passing --models=99_bookcase.py (with =) or running via tools/RUN_ONE_TEST.sh avoids freecadcmd treating a space-separated filename after --models as a second script path.
 ### 2026-12-15 20:20 — H590 (gemini, e294cedb-f896-4b75-bcbd-276d770c9ca9, first submit)
 - **How was working on this job in our code base?** Clear, thorough bug brief with exact reproduction steps and clear What can fail cases.
 - **Any improvements you can think of?** Note in test_link_composite.py that calling freecad_save (_fc_proc) repeatedly after multiple worker kills can hang intermittently, whereas reusing a real FreeCAD-saved .FCStd via put() is fast and deterministic.
@@ -1464,3 +1467,7 @@
 ### 2026-12-16 08:03 — H597 (codex, 01a27f1c-ddb1-7d12-946c-ab541f33e584, first submit)
 - **How was working on this job in our code base?** The brief pointed to the right three functions. A disposable gate made it easy to check that the first script error stayed visible while a successful retry still passed.
 - **Any improvements you can think of?** For future runner changes, include a redirected run in the manual checks. Watching the log during the run caught progress messages that were buffered until exit.
+
+### 2026-12-16 08:36 — H592 (gemini, 67b8e635-06f1-4b4f-8118-69712db072cc, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The return note's exact repro recipe and cedar's mid-job review of 344aecdb were crisp and actionable, catching both the rollback double-failure backup deletion and the scratch-move ordering before resubmission.
+- **Any improvements you can think of?** Mid-job integrator Messages: edits dirty docs/handoff/ in the worker worktree, causing job.py test to label an otherwise clean commit as uncommitted changes; treating handoff-only changes as clean during job.py test would avoid spurious re-runs.

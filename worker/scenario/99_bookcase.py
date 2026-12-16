@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import sys
 import tempfile
 import time
 import traceback
@@ -19,7 +20,7 @@ import materials as wood
 from scenario.context import face
 from session import Session
 
-from test_link import run_with_timeout
+from test_link import FC, run_with_timeout
 
 
 WORKER = Path(__file__).resolve().parents[1]
@@ -114,13 +115,37 @@ def check_cutlist(check, output, boards, library):
           == {SHORT[BOTTOM]}, row_ids)
 
 
-def compose_drawing(output, model_path):
+def drawing_python():
+    """Prefer FreeCAD's own python (with PySide6/QtSvg), matching viewport/main.gd and test_drawing.py."""
+    candidates = [
+        Path(sys.executable).parent / "python",
+        Path(App.getHomePath()) / "bin" / "python",
+        Path(FC).parent / "python",
+    ]
+    real_fc = os.environ.get("NAPKIN_REAL_FREECAD", "")
+    if real_fc:
+        candidates.append(Path(real_fc).parent / "python")
+    candidates.append(Path("/Applications/FreeCAD.app/Contents/Resources/bin/python"))
+    for cand in candidates:
+        if cand.is_file():
+            return str(cand)
+    return "python3"
+
+
+def compose_drawing(output, model_path, python=None):
     try:
-        result = run_with_timeout(["python3", str(WORKER / "drawing.py"), str(output), str(model_path)],
-                                capture_output=True, text=True, timeout=15)
+        result = run_with_timeout([python or drawing_python(), str(WORKER / "drawing.py"),
+                                   str(output), str(model_path)],
+                                  capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as error:
         return False, getattr(error, "stderr", None) or str(error)
     return result.returncode == 0, result.stderr
+
+
+def png_dimensions(data):
+    if len(data) < 24 or not data.startswith(b"\x89PNG\r\n\x1a\n") or data[12:16] != b"IHDR":
+        return None
+    return struct.unpack(">II", data[16:24])
 
 
 def check_drawing(check, output, boards, box):
@@ -137,14 +162,20 @@ def check_drawing(check, output, boards, box):
     drawn_ids = set(re.findall(r"\bb\d+\b", labels))
     check("drawing: every board has a short ID, even the hidden one",
           drawn_ids == set(SHORT.values()) and all(bid not in labels for bid in boards), drawn_ids)
-    cairo = run_with_timeout(["python3", "-c", "import cairosvg"], capture_output=True, text=True, timeout=15)
-    if cairo.returncode == 0:
-        pdf, png = output / "drawing.pdf", output / "drawing.png"
-        check("drawing: PDF and PNG have the expected signatures",
-              pdf.is_file() and png.is_file() and pdf.read_bytes().startswith(b"%PDF-")
-              and png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
-    else:
-        print("SKIP bookcase: drawing: PDF and PNG checks (CairoSVG unavailable)", flush=True)
+    centered = svg.findall(".//svg:text[@text-anchor='middle']", NS)
+    check("drawing: centered SVG labels specify explicit font-size for QtSvg",
+          bool(centered) and all(el.get("font-size") for el in centered),
+          [(el.text, el.get("font-size")) for el in centered if not el.get("font-size")])
+    pdf, png = output / "drawing.pdf", output / "drawing.png"
+    pdf_bytes = pdf.read_bytes() if pdf.is_file() else b""
+    png_bytes = png.read_bytes() if png.is_file() else b""
+    png_size = png_dimensions(png_bytes)
+    expected_png = (2400, round(2400 * 297 / 420))
+    check("drawing: PDF and PNG are rendered with valid headers and dimensions",
+          pdf.is_file() and png.is_file()
+          and pdf_bytes.startswith(b"%PDF-") and b"%%EOF" in pdf_bytes and len(pdf_bytes) > 1000
+          and png_size == expected_png and len(png_bytes) > 1000,
+          (pdf.is_file(), len(pdf_bytes), pdf_bytes[:8], png.is_file(), len(png_bytes), png_size))
 
 
 def check_views(check, output, boards, box, library):
@@ -280,6 +311,10 @@ def check_bookcase(check, testdir, started):
             session.export(folder)
             session.write_views(folder)
             session.save(folder)
+            stale_before = [name for name in ("drawing.svg", "drawing.pdf", "drawing.png", "cutlist.csv", "status.json")
+                            if (output / name).exists()]
+            check("drawing: clean directory starts with no stale drawing outputs or status.json",
+                  not stale_before, stale_before)
             composed, error = compose_drawing(output, path)
             check("drawing: composer exits successfully", composed, error)
             if composed:
@@ -289,6 +324,10 @@ def check_bookcase(check, testdir, started):
             composed, error = compose_drawing(output, missing)
             check("drawing: subprocess failure returns its stderr",
                   not composed and missing.name in str(error), error)
+            leftovers = [name for name in ("drawing.svg", "drawing.pdf", "drawing.png", "cutlist.csv")
+                         if (output / name).exists()]
+            check("drawing: failed missing-journal run removes stale drawing outputs",
+                  not leftovers, leftovers)
             check_views(check, output, boards, box, library)
             write_glb(model, str(output / "bookcase.glb"))
             check_glb(check, output, boards, library)
