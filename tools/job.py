@@ -2692,6 +2692,8 @@ def return_job(cwd, jid, notes, now=None, out=print):
         clear_question(j)
         notes += scratch_note(j.get("worktree"))
         history = _append_return_note(j, notes)
+        if j.get("state") == "done" and j.get("done") is not None:
+            queue_window_closes(st, jid, j)
         j.update(state="returned", notes=notes, return_notes=history, returned=now, session=None)
         st.get("launched", {}).pop(jid, None)
         bump_job_count(st, jid, "return_count", "returned")
@@ -3385,9 +3387,14 @@ def _default_launch_integrator(session, wake_line):
 CLOSE_AFTER_DONE = 120   # seconds after SUBMIT_JOB before the hopper closes a worker's window (its last words printed)
 
 
-def _is_shell(pid):
-    r = subprocess.run(["ps", "-p", str(pid), "-o", "comm="], capture_output=True, text=True)
-    return os.path.basename(r.stdout.strip()) in {"login", "zsh", "-zsh", "bash", "-bash", "sh", "-sh"}
+def queue_window_closes(st, jid, j, *, after=None):
+    """Transfer ownership before a role change, return or relaunch replaces the worker (H614).
+    The next role can take hours. Each outgoing worker gets its own grace period."""
+    if after is None:
+        after = float(j["done"]) + CLOSE_AFTER_DONE
+    for w in j.pop("windows", []) or []:
+        if isinstance(w, dict) and not w.get("closed"):
+            st.setdefault("pending_window_closes", []).append(dict(w, job=jid, after=after))
 
 
 def expire_hand_launches(st, now):
@@ -3402,98 +3409,151 @@ def expire_hand_launches(st, now):
         st["hand_launched"] = keep
 
 
+def _window_key(w):
+    return w.get("id"), w.get("tty")
+
+
+def _same_launch(current, original):
+    """A P79 request belongs to the worker observed stalled, even if the job ID is reused."""
+    return (current and current.get("state") in WORKING
+            and all(current.get(k) == original.get(k) for k in ("agent", "session", "taken", "attempt", "relaunched"))
+            and [_window_key(w) for w in current.get("windows") or []] ==
+                [_window_key(w) for w in original.get("windows") or []])
+
+
+def _submitted(j, now):
+    return j.get("state") == "done" and j.get("done") is not None and now - float(j["done"]) >= CLOSE_AFTER_DONE
+
+
+def _window_targets(st, now, only):
+    """Group by Terminal identity, never by list position or attempt history. A live owner wins."""
+    targets, live_ids, live_ttys = {}, set(), set()
+
+    def consider(w, jid, due):
+        if not isinstance(w, dict) or w.get("closed"):
+            return
+        wid, tty = _window_key(w)
+        if not due:  # even a partial live record can veto cleanup
+            if type(wid) is int:
+                live_ids.add(wid)
+            if isinstance(tty, str):
+                live_ttys.add(tty)
+        elif type(wid) is int and wid > 0 and isinstance(tty, str) and tty.startswith("/dev/tty"):
+            targets.setdefault((wid, tty), []).append((jid, w))
+
+    for jid, j in st["jobs"].items():
+        due = j.get("state") == "merged" or _submitted(j, now)
+        if only is not None:
+            due = jid in only and _same_launch(j, only[jid])
+        for w in j.get("windows") or []:
+            consider(w, jid, due)
+    for jid, rec in (st.get("bakeoffs") or {}).items():
+        for b in rec.get("built") or []:
+            due = b.get("done") is not None and now - float(b["done"]) >= CLOSE_AFTER_DONE
+            for w in b.get("windows") or []:
+                consider(w, jid, only is None and due)
+    for w in st.get("pending_window_closes") or []:
+        consider(w, w["job"], only is None and now >= w["after"])
+    for w in st.get("abandoned_windows") or []:
+        jid = w.get("job", "?")
+        j = st["jobs"].get(jid, {})
+        # H596: a late take with no known replacement can still be using this launch.
+        late = (j.get("state") in TAKEN and not _submitted(j, now)
+                and j.get("agent") == w.get("agent", j.get("agent"))
+                and not any(isinstance(v, dict) and v.get("id") and not v.get("closed")
+                            and _window_key(v) != _window_key(w) for v in j.get("windows") or []))
+        consider(w, jid, only is None and not late)
+    for w in st.get("hand_launched") or []:
+        consider(w, None, False)
+    for info in (st.get("launched") or {}).values():
+        consider(info.get("window"), None, False)
+    return {key: refs for key, refs in targets.items() if key[0] not in live_ids and key[1] not in live_ttys}
+
+
 def _close_merged_windows(root, now=None, out=print, closer=None, alive_fn=None, kill_fn=None,
                           tty_pids_fn=None, sleep=time.sleep, window_tty_fn=None, only=None):
-    """End recorded agent processes and close recorded Terminal windows once a job is submitted (CLOSE_AFTER_DONE
-    later) or merged (H207, G09). A returned job resumes its session in a new window, so nothing is lost by closing at
-    submit (the integrator's call, William 2026-11-27: idle windows cost memory, not tokens). Before ending anything,
-    the window must still exist with its recorded tty: a window William closed, whose tty a new window took, is left alone."""
+    """Close finished workers (H207), or just the stalled worker being relaunched (P79).
+    Never hold the queue lock while waiting for Terminal or a process to exit."""
     import launch
     now = now or time.time()
-    closer = closer or launch.close_terminal
     alive_fn = alive_fn or _pid_alive
     kill_fn = kill_fn or os.kill
-    tty_pids_fn = tty_pids_fn or launch.tty_pids
     window_tty_fn = window_tty_fn or launch.window_tty
-    with state_read(state_path(root)) as st:
-        targets = []
-        for jid, j in st["jobs"].items():
-            submitted = (j.get("state") == "done" and j.get("done") is not None
-                         and now - float(j["done"]) >= CLOSE_AFTER_DONE)
-            if only is not None:
-                if jid not in only:      # P79: a stalled job's own windows, whatever its state
-                    continue
-            elif j.get("state") != "merged" and not submitted:
+    path = state_path(root)
+    targets = _window_targets(read_state(path), now, only)
+
+    def attempt(key, refs):
+        wid, tty = key
+        current = window_tty_fn(wid)
+        if current is None:
+            return "Terminal did not answer"
+        if current != tty:
+            return None  # already gone or reused
+        # A PID sampled at launch may now belong to another tty. Only signal worker
+        # processes still on this one. A different foreground command is left alone.
+        def still_owned():
+            return _window_targets(read_state(path), now, only).get(key) == refs
+
+        def scan():
+            return tty_pids_fn(tty) if tty_pids_fn else launch.tty_pids(tty, worker=refs[0][1])
+
+        processes = scan()
+        if processes is None:
+            return "could not inspect processes"
+        agents = {"codex", "claude", "agy", "gemini"}
+        for pid, comm in processes:
+            if pid <= 1 or pid == os.getpid() or comm not in agents or not alive_fn(pid):
                 continue
-            for idx, w in enumerate(j.get("windows") or []):
-                if isinstance(w, dict) and w.get("id") is not None and not w.get("closed"):
-                    targets.append((jid, idx, dict(w)))
-        if only is None:                    # H529: a bake-off build's windows close as a submitted job's do
-            for bid, rec in (st.get("bakeoffs") or {}).items():
-                for bi, b in enumerate(rec.get("built") or []):
-                    if b.get("done") is None or now - float(b["done"]) < CLOSE_AFTER_DONE:
-                        continue
-                    for idx, w in enumerate(b.get("windows") or []):
-                        if isinstance(w, dict) and w.get("id") is not None and not w.get("closed"):
-                            targets.append((("bake", bid, bi), idx, dict(w)))
-        if only is None:                    # launches that timed out before their worker took the job
-            for idx, w in enumerate(st.get("abandoned_windows") or []):
-                job_entry = st["jobs"].get(w.get("job")) or {}
-                same_agent = job_entry.get("agent") == w.get("agent", job_entry.get("agent"))
-                live_wins = [jw for jw in (job_entry.get("windows") or [])
-                             if isinstance(jw, dict) and jw.get("id") is not None and not jw.get("closed")]
-                claimed_by_other = any(jw.get("id") != w.get("id") for jw in live_wins)
-                if job_entry.get("state") in TAKEN and same_agent and not claimed_by_other:
-                    continue                # a late take: that worker is at work in it now
-                if isinstance(w, dict) and w.get("id") is not None and not w.get("closed"):
-                    targets.append((None, idx, dict(w)))
+            if window_tty_fn(wid) != tty or not still_owned() or (pid, comm) not in (scan() or []):
+                return "could not verify worker before signalling"
+            try:
+                kill_fn(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            except OSError as exc:
+                return f"could not stop worker: {exc}"
+        if processes:
+            for _ in range(5):
+                if not any(alive_fn(pid) for pid, _ in processes):
+                    break
+                sleep(0.2)
+            remaining = scan()
+            if remaining is None or any(alive_fn(pid) for pid, _ in remaining):
+                return "processes still on tty"
+        if window_tty_fn(wid) != tty or not still_owned():
+            return "could not verify owner before close"
+        rc = closer(wid) if closer else launch.close_terminal(wid, expected_tty=tty, out=lambda _: None)
+        if rc:
+            return f"Terminal close failed ({rc})"
+        sleep(0.5)
+        current = window_tty_fn(wid)
+        if current is None:
+            return "Terminal did not confirm close"
+        if current == tty:
+            return "Terminal kept window open"
+        out(f"{hhmm(now)} closed window {wid} for {refs[0][0]}")
+        return None
+
     if not targets:
         return
-    closed = []
-    for jid, idx, w in targets:
-        if w.get("tty"):
-            now_tty = window_tty_fn(w["id"])
-            if now_tty is None:
-                continue                   # Terminal didn't answer (a locked Mac): try again next pass
-            if now_tty != w["tty"]:
-                closed.append((jid, idx))  # gone, or its tty belongs to another window now: end nothing
-                continue
-        pids = []
-        if isinstance(w.get("pid"), int) and w["pid"] > 1 and w["pid"] != os.getpid() and not _is_shell(w["pid"]):
-            pids.append(w["pid"])   # a recorded pid that is the window's own shell now never ends on SIGTERM (H294)
-        for p, _ in tty_pids_fn(w.get("tty")):
-            if p > 1 and p != os.getpid() and p not in pids:
-                pids.append(p)
-        for p in pids:
-            if alive_fn(p):
-                try:
-                    kill_fn(p, signal.SIGTERM)
-                except OSError:
-                    pass
-        if any(alive_fn(p) for p in pids):
-            for _ in range(5):
-                sleep(0.2)
-                if not any(alive_fn(p) for p in pids):
-                    break
-        if any(alive_fn(p) for p in pids):
-            continue  # process hasn't ended yet; wait for next poll instead of closing with live work
-        if closer(w["id"]) == 0:
-            sleep(0.5)
-            if w.get("tty") and window_tty_fn(w["id"]) == w["tty"]:
-                continue     # Terminal took the close and kept the window (27 left open overnight, 2026-12-07): retry
-            label = f"{jid[1]} build {jid[2] + 1}" if isinstance(jid, tuple) else jid
-            out(f"{hhmm(now)} closed window {w['id']} for {label or w.get('job', '?') + ' (launch timed out)'}")
-            closed.append((jid, idx))
-    if closed:
-        with locked(state_path(root)) as st:
-            for jid, idx in closed:
-                if isinstance(jid, tuple):
-                    wins = st["bakeoffs"][jid[1]]["built"][jid[2]].get("windows") or []
+    results = {key: attempt(key, refs) for key, refs in targets.items()}
+    with locked(path) as st:
+        current = _window_targets(st, now, only)
+        for key, reason in results.items():
+            refs = current.get(key, [])
+            if refs != targets[key]:
+                continue  # a replacement must not inherit this close or its error
+            if reason and not any(w.get("close_error") for _, w in refs):
+                event(st, "window_close_failed", refs[0][0], f"window {key[0]} {key[1]}: {reason}; will retry", now)
+            for _, w in refs:
+                if reason:
+                    w["close_error"] = reason
                 else:
-                    wins = (st.get("abandoned_windows") or []) if jid is None else (st["jobs"].get(jid, {}).get("windows") or [])
-                if idx < len(wins) and isinstance(wins[idx], dict):
-                    wins[idx]["closed"] = now
-            st["abandoned_windows"] = [w for w in st.get("abandoned_windows") or [] if not w.get("closed")]
+                    w.pop("close_error", None)
+                    w["closed"] = now
+        for field in ("abandoned_windows", "pending_window_closes"):
+            if field in st:
+                st[field] = [w for w in st[field] if not w.get("closed")]
 
 
 def hopper_window_path(cwd=None):
@@ -3561,7 +3621,10 @@ def _relaunch_session(root, jid, j, now, out, launcher, closer, finder, event_te
     if not resume_cmd:
         out(f"refused: no session to resume for {jid} ({agent}); relaunch it by hand")
         return 2
-    _close_merged_windows(root, now=now, out=out, closer=closer, only={jid})
+    _close_merged_windows(root, now=now, out=out, closer=closer, only={jid: j})
+    if not _same_launch(read_state(state_path(root))["jobs"].get(jid), j):
+        out(f"skipped relaunch: {jid} changed hands or finished")
+        return 1
     launcher = launcher or launch.launch_resume
     res = launcher(agent, jid, resume_cmd, "", j.get("branch", ""), j.get("worktree", ""), space=j.get("space"),
                    full=True)
@@ -3571,13 +3634,16 @@ def _relaunch_session(root, jid, j, now, out, launcher, closer, finder, event_te
         return 1
     with locked(state_path(root)) as st:
         cur = st["jobs"].get(jid)
-        if cur is None or (check_in_progress and cur.get("state") != "in progress"):
+        if not _same_launch(cur, j) or (check_in_progress and cur.get("state") != "in progress"):
+            _abandon_launch_window(st, jid, {"window": win, "agent": agent})
             return 0
         cur["resume_cmd"] = resume_cmd
         cur["beat"] = now
         cur.pop("quota_wait", None)
         cur.setdefault("relaunched", []).append(now)
         if win:
+            # Keep retrying a failed close without targeting the replacement.
+            queue_window_closes(st, jid, cur, after=now)
             cur.setdefault("windows", []).append(win)
         event(st, "relaunched", jid, f"{event_text} ({agent}) with full permissions", now)
     add_to_digest(root, f"{digest_text} ({resume_cmd})", now)
@@ -4746,12 +4812,12 @@ def _abandon_launch_window(st, jid, info):
     if not isinstance(win, dict):
         return False
     abandoned = st.setdefault("abandoned_windows", [])
-    wid = win.get("id")
-    if wid is None or not any(isinstance(w, dict) and w.get("id") == wid for w in abandoned):
+    key = _window_key(win)
+    if not any(isinstance(w, dict) and _window_key(w) == key for w in abandoned):
         abandoned.append(dict(win, job=jid, agent=info.get("agent")))
     j = st.get("jobs", {}).get(jid)
-    if j and wid is not None and isinstance(j.get("windows"), list):
-        j["windows"] = [w for w in j["windows"] if not (isinstance(w, dict) and w.get("id") == wid)]
+    if j and j.get("state") not in TAKEN and all(key) and isinstance(j.get("windows"), list):
+        j["windows"] = [w for w in j["windows"] if not (isinstance(w, dict) and _window_key(w) == key)]
     return True
 
 
