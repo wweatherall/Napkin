@@ -1,6 +1,6 @@
 ### H594 — Check shape lifetime in export cache and journal-ahead reload (T277)
 
-Author: cedar | Date: 2026-12-15 | Status: queued (after H590) | For: large, gemini
+Author: cedar | Date: 2026-12-15 | Status: queued (after H590) | For: large
 Kind: investigation
 Item: T277
 References: T277, P98, P07, A36

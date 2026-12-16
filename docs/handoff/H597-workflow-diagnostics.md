@@ -1,6 +1,6 @@
 ### H597 — Make test failures and long job limits visible (T279)
 
-Author: cedar | Date: 2026-12-15 | Status: queued (after H596) | For: large, gemini
+Author: cedar | Date: 2026-12-15 | Status: queued (after H596) | For: large
 Kind: investigation
 Item: T279
 References: T279, G15, P24
