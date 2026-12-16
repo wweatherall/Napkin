@@ -443,7 +443,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
 | T274 | Shop drawings end to end: verify the drawing command on a fresh model (it still passes ... | Open |
-| T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | On the board (H595) |
+| T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Open |
 | T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Open |
 | T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | On the board (H598) |
 | T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Open |

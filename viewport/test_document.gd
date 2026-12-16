@@ -3,6 +3,7 @@ extends SceneTree
 ## records what it sends, and the tests answer for the worker. Checks the sequencing that keeps a stale reply
 ## from ever reaching the screen: rapid edits, delayed and out-of-date answers, reconnects, model switches, undo.
 ## Run: Godot --headless --path viewport --script res://test_document.gd
+const FakeClient := preload("res://tests/fake_client.gd")
 const WorkerData := preload("res://tests/worker_data.gd")
 const ModelFiles := preload("res://model_files.gd")
 const Document = preload("res://document.gd")
@@ -11,28 +12,6 @@ var passed := 0
 var failed := 0
 var made: Array = []
 var hello_contracts: Dictionary = {}
-
-
-# Stand-in client for document.gd tests (T110, P42):
-# - last_of(cmd) / drain(): inspect what Document sent without matching raw indices.
-# - Reply builders below match each request's seq; deliver replies in any order for P42
-#   late/out-of-order replies, error_reply() for failed open/reload/keep_mine/save,
-#   and d.on_link_up() for P42 worker gone.
-class FakeClient:
-	var sent: Array = []
-	var _drained := 0
-	func send(d: Dictionary) -> void: sent.append(d)
-	func last() -> Dictionary: return sent.back() if not sent.is_empty() else {}
-	func last_of(cmd: String) -> Dictionary:
-		for i in range(sent.size() - 1, -1, -1):
-			if sent[i].get("cmd", "") == cmd:
-				return sent[i]
-		return {}
-	func drain() -> Array:
-		var out := sent.slice(_drained)
-		_drained = sent.size()
-		return out
-	func syncs() -> Array: return sent.filter(func(d): return d["cmd"] == "sync")
 
 
 func check(label: String, condition: bool) -> void:
@@ -275,16 +254,14 @@ func _test_history_tree() -> void:
 
 
 var _mirror_steps := []    # the window's tree each time a sync went out: [{syncs, window, ops}]
-var _mirror_syncs := []    # each sync as it went out (oplog() hands out the live op list: copy it at once)
 
 
 func _answer(d: Document, c: FakeClient, failed: Array = []) -> void:
 	"""Answer the sync in flight as FreeCAD would: every op ok but `failed` (so the next state goes out). First note
 	the window's tree as it stands with that sync sent: the worker's after the same syncs must equal it."""
 	if not d.in_flight: return
-	var req: Dictionary = c.last_of("sync").duplicate(true)
-	_mirror_syncs.append(req)
-	_mirror_steps.append({"syncs": _mirror_syncs.size(), "window": d.model_history_tree.export(), "ops": d.ops.duplicate(true)})
+	var req: Dictionary = c.last_of("sync")
+	_mirror_steps.append({"syncs": c.syncs().size(), "window": d.model_history_tree.export(), "ops": d.ops.duplicate(true)})
 	var statuses := []
 	for o in req.oplog.ops:
 		statuses.append({"id": o.id, "type": o.type, "status": "failed" if failed.has(o.id) else "ok",
@@ -297,11 +274,11 @@ func _worker_tree(d: Document, c: FakeClient, failed: Array) -> Dictionary:
 	"""journal_file.replay (the worker's own tree code, plain python3) of every sync this window sent, normalized
 	beside the window's tree (P21)."""
 	var syncs := []
-	for req in _mirror_syncs:
+	for req in c.syncs():
 		var ops: Array = req.oplog.ops
 		var refused := failed.filter(func(id): return ops.any(func(o): return o.id == id))
 		syncs.append({"ops": ops, "removed": req.oplog.get("removed", []), "failed": refused})
-	_mirror_steps.append({"syncs": _mirror_syncs.size(), "window": d.model_history_tree.export(), "ops": d.ops.duplicate(true)})
+	_mirror_steps.append({"syncs": syncs.size(), "window": d.model_history_tree.export(), "ops": d.ops.duplicate(true)})
 	var data := {"syncs": syncs, "steps": _mirror_steps}
 	var path := ProjectSettings.globalize_path("user://h431-mirror-%d.json" % OS.get_process_id())
 	var f := FileAccess.open(path, FileAccess.WRITE)
@@ -328,7 +305,6 @@ func _worker_tree(d: Document, c: FakeClient, failed: Array) -> Dictionary:
 
 func _test_apply_branch() -> void:
 	_mirror_steps.clear()
-	_mirror_syncs.clear()
 	var t := make()
 	var d: Document = t[0]
 	var c: FakeClient = t[1]
@@ -379,7 +355,6 @@ func _test_history_mirror() -> void:
 	# H431 (P21): the worker records the tree from the syncs it is sent; the window predicts it. After undo, a branch,
 	# a restore, a rejection, U06's merged Board history clicks and a typed Move correction, the two trees are the same.
 	_mirror_steps.clear()
-	_mirror_syncs.clear()
 	var t := make()
 	var d: Document = t[0]
 	var c: FakeClient = t[1]
@@ -392,9 +367,10 @@ func _test_history_mirror() -> void:
 	var other: String = d.next_id("b")
 	var dd := d.add_op("new_board", {"body": other, "target": {"rect": a.id}, "distance": 32}); _answer(d, c)
 	d.restore(mv.id); _answer(d, c)
-	var bad := d.add_op("move", {"targets": ["b-missing"], "vector": [5, 0, 0]})
-	var later := d.add_op("rect", {"size": [10, 10]}, false)
-	_answer(d, c)
+	var bad := d.add_op("move", {"targets": ["b-missing"], "vector": [5, 0, 0]}, false)
+	var later := d.add_op("rect", {"size": [10, 10]})
+	check("the refused move and the later rectangle travel in the same sync",
+		c.last_of("sync").oplog.ops.slice(-2) == [bad, later])
 	_answer(d, c, [bad.id])
 	d.reject(bad.id, "unknown board", 1000)
 	d.remove_ops([bad.id]); _answer(d, c)
@@ -457,7 +433,21 @@ func _test_history_mirror() -> void:
 		and ec.last_of("sync").oplog.removed.is_empty())
 
 
+func _test_client_isolation() -> void:
+	var first := FakeClient.new()
+	var second := FakeClient.new()
+	var request := {"cmd": "sync", "oplog": {"ops": [op("r1")]}}
+	first.send(request)
+	request.oplog.ops.clear()
+	second.send(request)
+	check("each client keeps the ops it sent, even after the next edit",
+		first.last_of("sync").oplog.ops == [op("r1")] and second.last().oplog.ops.is_empty())
+	check("draining one client leaves the other unread",
+		first.drain().size() == 1 and second.drain() == [request] and first.drain().is_empty())
+
+
 func _init() -> void:
+	_test_client_isolation()
 	hello_contracts = WorkerData.hello().get("op_contracts", {})
 	_test_add_op()
 	_test_saved_during_recording_delay()
