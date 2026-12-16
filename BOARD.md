@@ -92,9 +92,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H569 | medium · 1 | Queued | Redesign Model history panel layout | [H569](docs/handoff/H569-model-history-look.md) |  |
-| H587 | medium, Gemini · 0 | **Done**: for review (gemini) | Shorten the integrator's default briefing (T374) | [H587](docs/handoff/H587-compact-start.md) |  |
 | H588 | medium, Gemini · 0 | **Done**: for review (gemini) | Suggest three things an idle integrator can do (T374) | [H588](docs/handoff/H588-integrator-priorities.md) |  |
-| H589 | medium, Gemini · 0 | In progress (gemini since 19:30) | Pass unfinished work and intent to the next integrator (T374) | [H589](docs/handoff/H589-integrator-handover.md) |  |
+| H589 | medium, Gemini · 0 | **Done**: for review (gemini) | Pass unfinished work and intent to the next integrator (T374) | [H589](docs/handoff/H589-integrator-handover.md) |  |
 
 <!-- end of job table -->
 

@@ -2,7 +2,8 @@
 """Session startup report (T56): run this instead of reading the big documents.
 
   python3 tools/startup.py                     full report plus a --role tip
-  python3 tools/startup.py --role integrator   full report plus open integrator notes and checklist
+  python3 tools/startup.py --role integrator [--compact]
+                                               full report (or compact summary) plus open integrator notes and checklist
   python3 tools/startup.py --role worker       lean worker report (checkout, recent main, board, queue, checklist)
   python3 tools/startup.py --role watcher      the hopper watcher's whole brief, nothing else (P110; --hopper <session>
                                                puts its session name in the stop command)
@@ -368,12 +369,27 @@ def william_notes(board):
             if re.match(r"-?\s*(for )?William\b", l.strip().removeprefix("- "), re.I)]
 
 
-def waiting_on_william(log, entries, board, lock_held, work_entries=None, live_jobs=None):
+def waiting_on_william(log, entries, board, lock_held, work_entries=None, live_jobs=None, compact=False):
     """The report's lines: one per thing that waits on William, with its ID and a short reason."""
-    lines = [f"  {i} (Work list): {why}" for i, why in waiting_rows(log, work_entries=work_entries)]
-    lines += [f"  {i} (principle, Tentative): {text}" for i, text in tentative_principles(log)]
-    lines += [f"  {i} (handoff): {why}" for i, why in waiting_handoffs(entries, live_jobs=live_jobs)]
-    lines += [f"  Board note: {shorten(n, 150)}" for n in william_notes(board)]
+    w_rows = waiting_rows(log, work_entries=work_entries)
+    t_prins = tentative_principles(log)
+    w_handoffs = waiting_handoffs(entries, live_jobs=live_jobs)
+    w_notes = william_notes(board)
+    if compact:
+        lines = []
+        if w_rows:
+            lines.append(f"  {len(w_rows)} Work list (03_Past_Decisions/decision-log.md)")
+        if t_prins:
+            lines.append(f"  {len(t_prins)} tentative principles (03_Past_Decisions/decision-log.md)")
+        if w_handoffs:
+            lines.append(f"  {len(w_handoffs)} handoffs (docs/handoff/)")
+        if w_notes:
+            lines.append(f"  {len(w_notes)} board notes (BOARD.md)")
+        return lines or ["  (nothing)"]
+    lines = [f"  {i} (Work list): {why}" for i, why in w_rows]
+    lines += [f"  {i} (principle, Tentative): {text}" for i, text in t_prins]
+    lines += [f"  {i} (handoff): {why}" for i, why in w_handoffs]
+    lines += [f"  Board note: {shorten(n, 150)}" for n in w_notes]
     if not lines:
         lines = ["  (nothing)"]
     if lock_held:
@@ -381,11 +397,13 @@ def waiting_on_william(log, entries, board, lock_held, work_entries=None, live_j
     return lines
 
 
-def follow_up_lines(text, limit=None):
+def follow_up_lines(text, limit=None, compact=False):
     """The report's lines for docs/follow-ups.md (P26, T97): one per open follow-up, or "(none)"."""
     rows = follow_ups.open_rows(text or "")
     if not rows:
         return ["  (none)"]
+    if compact:
+        return [f"  {len(rows)} open in docs/follow-ups.md"]
     if limit is not None and len(rows) > limit:
         older = len(rows) - limit
         return [f"  ... ({older} earlier in docs/follow-ups.md)"] + [
@@ -755,6 +773,11 @@ def split_hopper(argv):
     return hopper, rest
 
 
+def split_compact(argv):
+    """[--compact] -> (bool, the other arguments)."""
+    return "--compact" in argv, [a for a in argv if a != "--compact"]
+
+
 def space_lines(root, space, n=10, newest_first=False):
     """The last n lines of the member's Log and Journal (T134), or [] when there's no space."""
     try:
@@ -1043,8 +1066,10 @@ def _named_lists_section(heading, sources, keep=None):
     return out
 
 
-def habits_lines(org, main_repo):
+def habits_lines(org, main_repo, compact=False):
     """'Habits:' from comitatus/02_Habits/README.md and <code base>/02_Habits/README.md."""
+    if compact:
+        return ["Habits:", "  Omitted in compact mode (read comitatus/02_Habits/README.md and 02_Habits/README.md)."]
     sources = []
     if org:
         sources.append(("Comitatus (02_Habits/README.md)", os.path.join(org, "02_Habits", "README.md")))
@@ -1054,8 +1079,10 @@ def habits_lines(org, main_repo):
     return _named_lists_section("Habits:", sources)
 
 
-def tools_lines(org, main_repo, worker=False):
+def tools_lines(org, main_repo, worker=False, compact=False):
     """'Tools:' from comitatus/09_Tools/README.md and <code base>/tools/README.md (coder-only when worker=True)."""
+    if compact:
+        return ["Tools:", "  Omitted in compact mode (read comitatus/09_Tools/README.md and tools/README.md)."]
     sources = []
     if org and not worker:
         sources.append(("Comitatus (09_Tools/README.md)", os.path.join(org, "09_Tools", "README.md")))
@@ -1071,7 +1098,7 @@ def personal_time_lines(role):
     return ["Personal time:", "  " + line] if line else []
 
 
-def org_todos_lines(org):
+def org_todos_lines(org, compact=False):
     """'Organization to-dos (comitatus/06_To-dos/):' counts and waiting_on_William filenames (integrator only)."""
     if not org:
         return []
@@ -1090,7 +1117,8 @@ def org_todos_lines(org):
         "Organization to-dos (comitatus/06_To-dos/):",
         f"  waiting_on_William: {len(w_files)}",
     ]
-    out.extend("    " + f for f in w_files)
+    if not compact:
+        out.extend("    " + f for f in w_files)
     out.append(f"  waiting_on_integrator: {len(i_files)}")
     return out
 
@@ -1134,10 +1162,12 @@ def main(argv):
         return 0
     space, argv = split_space(argv)
     hopper_session, argv = split_hopper(argv)
+    compact, argv = split_compact(argv)
     role, ids, err = parse_args(argv)
     if err:
         print(err)
         return 1
+    compact_integrator = compact and role == "integrator"
     root = git("rev-parse", "--show-toplevel").strip()
     if not root:
         print("startup.py: not inside a git checkout")
@@ -1233,9 +1263,11 @@ def main(argv):
         work_entries = {n[:-3]: git("show", f"main:{s.WORK_DIR}/{n}", cwd=root) for n in work_names} if work_names else None
         live = collect_live_jobs(root)
         print("Waiting on William (from main):")
-        print("\n".join(waiting_on_william(log, texts, board, bool(lock_info), work_entries=work_entries, live_jobs=live)))
+        print("\n".join(waiting_on_william(log, texts, board, bool(lock_info), work_entries=work_entries,
+                                           live_jobs=live, compact=compact_integrator)))
         print("Follow-ups (docs/follow-ups.md, from main):")
-        print("\n".join(follow_up_lines(git("show", "main:docs/follow-ups.md", cwd=root), limit=5)))
+        print("\n".join(follow_up_lines(git("show", "main:docs/follow-ups.md", cwd=root), limit=5,
+                                        compact=compact_integrator)))
         inotes = integrator_notes(texts)
         state_note_ids = [h.split()[0] for h, p in inotes if is_state_note(os.path.basename(p), texts.get(os.path.basename(p), ""))]
         night = last_night_line(root)
@@ -1295,13 +1327,13 @@ def main(argv):
             print("\n".join(space_lines(root, space, n=5, newest_first=True)))
 
     if role == "integrator":
-        for line in org_todos_lines(org):
+        for line in org_todos_lines(org, compact=compact_integrator):
             print(line)
     if role == "worker":
         for line in tools_lines(org, main_repo, worker=True) + personal_time_lines(role):
             print(line)
     elif role in ROLES:
-        for line in habits_lines(org, main_repo) + tools_lines(org, main_repo) + personal_time_lines(role):
+        for line in habits_lines(org, main_repo, compact=compact_integrator) + tools_lines(org, main_repo, compact=compact_integrator) + personal_time_lines(role):
             print(line)
 
     if ids:
