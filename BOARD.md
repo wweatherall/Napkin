@@ -93,7 +93,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H600 | large, Gemini · 4 | Paired job in progress | Keep a pull linked to the target face through later edits (T334) | [H600](docs/handoff/H600-linked-pull.md) |  |
 | H601 | large (bug route), Gemini · 4 | Paired job in progress | Drill screws along the local normal of a curved face (T336) | [H601](docs/handoff/H601-curved-screws.md) |  |
-| H602 | large (bug route), Gemini · 0 | Paired job in progress | Keep axis lines continuous when zoomed past the origin (T326) | [H602](docs/handoff/H602-axis-coverage.md) |  |
+| H602 | large (bug route), Gemini · 0 | **Done**: for review (gemini) | Keep axis lines continuous when zoomed past the origin (T326) | [H602](docs/handoff/H602-axis-coverage.md) |  |
 | H605 | large · 3 | Queued | See and snap through occluding boards during Push/Pull (T378) | [H605](docs/handoff/H605-pull-occlusion.md) | H600, H602 |
 | H610 | large · 4 | Queued | Submit tool operations without manual sync calls (T383) | [H610](docs/handoff/H610-tool-submission.md) | H605, H601 |
 | H611 | large · 2 | Queued | Separate FreeCAD request scheduling from document state (T384) | [H611](docs/handoff/H611-sync-boundary.md) | H610 |
