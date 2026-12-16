@@ -443,7 +443,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
-| T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Open |
+| T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Picked up (integrator, 2026-12-15) |
 | T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Open |
 | T274 | Shop drawings end to end: verify the drawing command on a fresh model (it still passes ... | Open |
 | T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Open |
