@@ -4,8 +4,6 @@ extends "res://tools/tool.gd"
 const TOOL := {"id": "guide", "label": "Guide", "tip": "Guide (T)", "key": KEY_T, "order": 45}
 const ALONG_EDGE_DEG := 15.0    # drag within this angle of the picked edge -> guide point along it
 
-const MoveTool := preload("res://tools/move_tool.gd")
-
 var state := {}
 var last := {}     # the guide just placed, still adjustable by typing: {"ids", "start", "vector", "direction", "count", "divide"} (I105)
 var _hover := {}
@@ -43,10 +41,6 @@ func busy() -> bool:
 
 func accepts(ch: String) -> bool:
 	return super.accepts(ch) or ch.to_lower() == "x"
-
-
-func parse_array_count(txt: String) -> Dictionary:
-	return MoveTool.parse_array_count(txt)
 
 
 func _drawing() -> bool:
@@ -371,7 +365,7 @@ func _amend_last(txt: String) -> void:
 	var vector: Vector3 = last.vector
 	var count: int = last.count
 	var divide: bool = last.divide
-	var parsed := parse_array_count(txt)
+	var parsed := Units.parse_array_count(txt)
 	if not parsed.is_empty():
 		count = parsed["count"]; divide = parsed["divide"]
 	elif txt.strip_edges().is_valid_float():

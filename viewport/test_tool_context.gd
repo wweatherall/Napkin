@@ -674,9 +674,11 @@ func _initialize() -> void:
 
 	# --- H380: a tool's ctx.<capability>.<method>( calls are all in that capability's ALLOW ---
 	var call_re := RegEx.create_from_string("ctx\\.(\\w+)\\.(\\w+)\\(")
+	var sibling_re := RegEx.create_from_string("(?:pre)?load\\(\\s*[\"']res://tools/([^\"']+\\.gd)[\"']\\s*\\)")
 	for fname in dir.get_files():
 		if not fname.ends_with(".gd"): continue
-		var lines := code_only(FileAccess.get_file_as_string("res://tools/" + fname)).split("\n")
+		var code := code_only(FileAccess.get_file_as_string("res://tools/" + fname))
+		var lines := code.split("\n")
 		var bad_calls := []
 		for i in lines.size():
 			for found in call_re.search_all(lines[i]):
@@ -684,6 +686,11 @@ func _initialize() -> void:
 				if ALLOW.has(cap) and not ALLOW[cap].has(meth):
 					bad_calls.append("%s:%d ctx.%s.%s" % [fname, i + 1, cap, meth])
 		check("tools/%s calls only allowlisted ctx methods" % fname, bad_calls.is_empty(), bad_calls)
+		if fname != "tool.gd":
+			var bad_siblings := []
+			for found in sibling_re.search_all(code):
+				if found.get_string(1) != "tool.gd": bad_siblings.append(found.get_string(1))
+			check("tools/%s imports no sibling tool" % fname, bad_siblings.is_empty(), bad_siblings)
 
 	cam.queue_free()
 	for n in made: if is_instance_valid(n): n.free()
