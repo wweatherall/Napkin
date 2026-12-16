@@ -36,7 +36,6 @@ class FakeWorker:
 	var worker_script := ""
 	var worker_log := ""
 	var SHARED_PORT := 0
-	var lifecycle_test := false
 	func pick_worker() -> int: return 0
 	# This test injects replies and has no worker socket.
 	func new_message_check(): return null
@@ -331,6 +330,9 @@ func _cached_undo_and_stale_reply() -> void:
 	doc.sync()
 	client.dispatch_reply({"cmd": "flush", "ok": true, "seq": stale_seq, "saved": [], "failed": []})
 	check("a flush with the sync's sequence leaves that sync in flight",
+		doc.in_flight and doc.in_flight_seq == stale_seq and answers.is_empty())
+	client.dispatch_reply({"cmd": "replay", "ok": true, "seq": stale_seq})
+	check("an obsolete replay reply cannot consume the pending sync",
 		doc.in_flight and doc.in_flight_seq == stale_seq and answers.is_empty())
 	client.dispatch_reply({"cmd": "sync", "ok": true, "seq": stale_seq, "outdir": dir,
 		"result": {"ops": [{"id": "r1", "status": "ok"}, {"id": "pp1", "status": "ok"}], "boards": []}})

@@ -30,7 +30,6 @@ var worker_pid := -1                # -1: not ours (tests pass --port), or given
 var _port_file := ""                # tests: where our worker reports the port it bound (T47)
 var _worker_restarts: Array = []
 var _worker_check := 0.0
-var lifecycle_test := false
 var _worker_shut := false
 var _warned_freecad_seed := false
 const Status := preload("res://status.gd")

@@ -3,7 +3,7 @@
 
   python3 tools/dependency_map.py                           rebuild docs/dependency-map.md
   python3 tools/dependency_map.py --check                   exit 1 if docs/dependency-map.md is missing or stale
-  python3 tools/dependency_map.py callers <file>:<func>     list word-boundary call sites across code & tests
+  python3 tools/dependency_map.py callers <file>:<func>     list qualified call sites across code & tests
   python3 tools/dependency_map.py touches <file>:<func>...  print a ready Touches line (and Tests line)
 """
 import ast
@@ -627,6 +627,7 @@ def _build_gd_env(
         envs[rel] = {
             "aliases": aliases,
             "parent": parent,
+            "methods": set(re.findall(r"^(?:static\s+)?func\s+(\w+)\s*\(", text, re.M)),
             "inner_classes": inner_classes,
             "vars": {},  # var_name -> rel_file or (rel_file, inner_class)
             "cap_forwards": {},  # (inner_class, func_name) -> target_file
@@ -718,15 +719,15 @@ def _gd_lookup_var(envs: dict[str, dict], rel: str, name: str) -> str | tuple[st
     return None
 
 
-def _gd_extends(envs: dict[str, dict], rel: str, target_file: str) -> bool:
-    cur: str | None = rel
+def _gd_method_owner(envs: dict[str, dict], cur: str | None, name: str) -> str | None:
+    """A bare or self call stops at the first override. super starts one level up."""
     seen: set[str] = set()
     while cur and cur in envs and cur not in seen:
-        if cur == target_file:
-            return True
+        if name in envs[cur]["methods"]:
+            return cur
         seen.add(cur)
         cur = envs[cur]["parent"]
-    return False
+    return None
 
 
 def _gd_callers_in_file(
@@ -758,8 +759,10 @@ def _gd_callers_in_file(
                 break
 
             status: str | None = None  # "resolved", "unresolved", "ignore"
-            if receiver is None or receiver == "self":
-                status = "resolved" if _gd_extends(envs, rel_path, target_file) else "ignore"
+            if receiver in (None, "self", "super"):
+                start = envs[rel_path]["parent"] if receiver == "super" else rel_path
+                owner = _gd_method_owner(envs, start, func_name)
+                status = "resolved" if owner == target_file else "ignore"
             elif receiver.startswith("m.") and rel_path != "viewport/main.gd":
                 parts = receiver.split(".")
                 attr = parts[1]
