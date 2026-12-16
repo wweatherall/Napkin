@@ -472,7 +472,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
-| T377 | Keep toolbar icons and hit targets stationary when selection and tool state change | On the board (H604) |
+| T377 | Keep toolbar icons and hit targets stationary when selection and tool state change | Open |
 | T378 | Temporarily fade occluding objects during Push/Pull to expose usable snap targets | On the board (H605) |
 | T379 | Build the Moravian workbench in Napkin for a later comparison with the original native ... | On the board (H606) |
 | T380 | Let the document own rejection and removal of dependent actions | On the board (H607) |

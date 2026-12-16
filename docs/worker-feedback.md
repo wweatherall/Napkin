@@ -1481,3 +1481,6 @@
 ### 2026-12-16 09:03 — H599 (gemini, 86b0018c-d088-48f9-b9e3-c3d567dc88d1, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The resumed worktree edits were mostly on track, but two real gaps remained: step_back_to_edit() needed an early return for stand-alone drawings, and PropertyPanel._build_values() skipped main sections for rectangular boards so shape.position.* would not render in the UI.
 - **Any improvements you can think of?** When seeding loose drawings in quick tests via harness._fresh(), calling pres.profiles.rebuild_rect_drafts(m.doc.ops, m.doc.consumed_rects()) keeps selection intact across set_boards().
+### 2026-12-16 09:19 — H604 (gemini, 36422b64-8fa1-4747-b8cf-887368d4fdaf, first submit)
+- **How was working on this job in our code base?** Clear, focused brief with an exact observed pixel shift (x849 -> x865) and tight reading path; the narrow-width and stationary-pointer checks also uncovered a hidden 1281 px 2-board overflow at 1280.
+- **Any improvements you can think of?** Nothing blocked the job; quicktest.sh --section registry made iterating on the before/after regression fast even under heavy machine load.
