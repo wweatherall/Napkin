@@ -159,6 +159,10 @@ func _draw() -> void:
 	var last := mini(_slots.size(), ceili((_track_height() + _scroll - TOP) / ROW))
 	var hover = _hit()
 	var grey := Color(_ink, 0.48)
+	if tip_slot > 0:
+		var top := clampf(_slot_y(0), 0, _track_height())
+		var end_y := clampf(_slot_y(tip_slot), 0, _track_height())
+		if top < end_y: draw_line(Vector2(5, top), Vector2(5, end_y), grey, 1.2, true)
 	for link in _streams.values():
 		if not _slot_of.has(link[0]) or not _slot_of.has(link[1]): continue
 		var start := _slot_y(_slot_of[link[0]])
@@ -171,21 +175,24 @@ func _draw() -> void:
 		var y := _slot_y(i)
 		if y < 2 or y > _track_height() - 2: continue
 		if slot.has("side"):
-			if slot.has("main"): draw_line(Vector2(5, y), Vector2(11, y + 3), grey, 1.25, true)
-			else: draw_line(Vector2(11, y - ROW + 3), Vector2(11, y), grey, 1, true)
-			draw_line(Vector2(9, y), Vector2(13, y), grey, 1.5, true)
-			if _copies.has(slot.side):
-				draw_circle(Vector2(11, y), 3 if hover in [slot.side, _copies[slot.side]] else 1.8, _ink, false, 1, true)
+			if slot.has("main"):
+				draw_line(Vector2(5, y), Vector2(9, y), grey, 1.0, true)
+			else:
+				draw_dashed_line(Vector2(11, y - ROW + 2), Vector2(11, y - 2), grey, 1, 2.5)
+			var copied := _copies.has(slot.side)
+			var focused: bool = hover != null and hover in [slot.side, _copies.get(slot.side)]
+			draw_circle(Vector2(11, y), 2.5 if focused else 1.8, _ink if copied else grey, copied, -1.0 if copied else 1.0, true)
 		if not slot.has("main"): continue
 		var color := Color(_ink, 0.28 if i > tip_slot else 0.55)
 		var selected: bool = slot.main == current_tick and (pending_tick or current_tick == _document.history_confirmed)
 		if selected:
 			color = Color(_amber if pending_tick else Palette.SHOWN_STEP, 0.9)
-			draw_rect(Rect2(1, y - 2, 8, 4), color)
+			draw_circle(Vector2(5, y), 3.5, color, false, 1.5, true)
+			draw_circle(Vector2(5, y), 1.8, color, true, -1, true)
 		elif i == 0:
 			draw_circle(Vector2(5, y), 1.5, color, true, -1, true)
 		else:
-			draw_line(Vector2(2, y), Vector2(8, y), color, 1.5, true)
+			draw_circle(Vector2(5, y), 1.9, color, i <= tip_slot, -1.0 if i <= tip_slot else 1.0, true)
 		if hover != null and _copies.get(hover) == slot.main:
 			draw_circle(Vector2(5, y), 4, _ink, false, 1, true)
 	var toward := -1.0 if dock_right else 1.0

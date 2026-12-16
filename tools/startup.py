@@ -592,6 +592,8 @@ def integrator_next_actions(lock_holder, state_note_ids, merge_info, live_jobs, 
             actions.append(f"Answer waiting worker {jid}: {info.get('label', '')} -> python3 tools/ANSWER_A_WORKERS_QUESTION.py {jid} \"<answer>\"{res_note}")
         elif st == "done":
             actions.append(f"Review and integrate {jid} ({info.get('branch', '?')}): python3 tools/MERGE_JOB.py {info.get('branch', '?')} --as <session> --push --yes{res_note}")
+        elif st == "quota_wait":
+            actions.append(f"{jid}: {info.get('label', 'Waiting for quota')}{res_note}")
         elif st == "stale":
             actions.append(f"Inspect stale job {jid} ({info.get('branch', '?')} in {info.get('worktree', '?')}){res_note}")
         elif st == "returned":
@@ -705,11 +707,11 @@ def watcher_brief(session, root):
     ]
 
 
-def collect_live_jobs(root):
+def collect_live_jobs(root, now=None):
     """Read-only snapshot of active queue jobs for next-action synthesis -> [(jid, info)]."""
     try:
         import job
-        now = time.time()
+        now = time.time() if now is None else now
         st = job.read_state(job.state_path(root))
         out = []
         for k, j in sorted(st["jobs"].items()):
@@ -718,8 +720,19 @@ def collect_live_jobs(root):
                 continue
             jcopy = dict(j)
             act = job.refresh(root, jcopy, now)
-            state = "stale" if job.stale(jcopy, act, now) else jcopy.get("state")
-            label = job.waiting_line(k, jcopy) if state == "waiting" else job.live_label(jcopy, act, now)
+            qw = job.quota_waiting(jcopy, act, now)
+            if jcopy.get("state") == "waiting" or job.has_pending_question(jcopy):
+                state = "waiting"
+                label = job.waiting_line(k, jcopy)
+            elif qw:
+                state = "quota_wait"
+                label = job.live_label(jcopy, act, now)
+            elif job.stale(jcopy, act, now):
+                state = "stale"
+                label = job.live_label(jcopy, act, now)
+            else:
+                state = jcopy.get("state")
+                label = job.live_label(jcopy, act, now)
             out.append((k, {"state": state, "branch": jcopy.get("branch"), "worktree": jcopy.get("worktree"),
                             "agent": jcopy.get("agent"), "label": label, "resume_cmd": jcopy.get("resume_cmd"),
                             "question": jcopy.get("question", ""),

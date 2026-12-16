@@ -14,28 +14,43 @@ func run() -> void:
 	await harness._fresh("rect")
 	await harness._view(Vector3(300, 200, 0), -30, -50, 1.4)
 	m.set_tool("rect")
+	var doc := m.doc
+	var rect_tool = m.tools["rect"]
 	await harness._drag_to(Vector3(0, 0, 0), 4); await harness._button(true)
 	await harness._drag_to(Vector3(200, 100, 0), 9); await harness._button(false)
+	var drag_done := await harness.until(func(): return not rect_tool.in_gesture() and harness._last_rect()[0] == 1, 2000)
 	var r: Array = harness._last_rect()
-	harness._ok("press-drag-release draws a 200 x 100", r[0] == 1 and r[1] == [200.0, 100.0], r)
+	harness._ok("press-drag-release draws a 200 x 100", drag_done and r[0] == 1 and r[1] == [200.0, 100.0], [rect_tool.state, r])
 	await harness._drag_to(Vector3(300, 0, 0), 4); await harness._press()
 	await harness._drag_to(Vector3(400, 150, 0), 9)
-	harness._ok("after one click and a move, nothing is made yet", harness._last_rect()[0] == 1, harness._last_rect())
+	var rect_ready := await harness.until(func(): return rect_tool.in_gesture() and is_equal_approx(float(rect_tool.state.get("du", 0.0)), 100.0) and is_equal_approx(float(rect_tool.state.get("dv", 0.0)), 150.0), 2000)
+	harness._ok("after one click and a move, nothing is made yet",
+		rect_ready and harness._last_rect()[0] == 1, [rect_tool.state, harness._last_rect()])
 	await harness._press()
+	var click_done := await harness.until(func(): return not rect_tool.in_gesture() and harness._last_rect()[0] == 2, 2000)
 	r = harness._last_rect()
-	harness._ok("the second click finishes a 100 x 150", r[0] == 2 and r[1] == [100.0, 150.0], r)
+	harness._ok("the second click finishes a 100 x 150", click_done and r[0] == 2 and r[1] == [100.0, 150.0], [rect_tool.state, r])
+	await harness._double_click_at(Vector3(350, 50, 0))
+	harness._ok("a real double click on empty ground leaves Rectangle idle and creates nothing",
+		not rect_tool.in_gesture() and harness._last_rect()[0] == 2, [rect_tool.state, harness._last_rect()])
 
 	# 2. After-the-fact typed dimensions (I65, T122): amend once, retype a second time, tool switch, undo.
 	await harness._fresh("rect_amend")
 	await harness._view(Vector3(300, 200, 0), -30, -50, 1.4)
 	m.set_tool("rect")
 	await harness._drag_to(Vector3(300, 100, 0), 4); await harness._press()
-	await harness._drag_to(Vector3(200, 250, 0), 9); await harness._press()
+	await harness._drag_to(Vector3(200, 250, 0), 9)
+	var amend_ready := await harness.until(func(): return rect_tool.in_gesture() and is_equal_approx(float(rect_tool.state.get("du", 0.0)), -100.0) and is_equal_approx(float(rect_tool.state.get("dv", 0.0)), 150.0), 2000)
+	await harness._press()
+	var amend_done := await harness.until(func(): return not rect_tool.in_gesture() and doc.ops.size() == 1, 2000)
 	await harness._wait_confirm()
-	var orig: Dictionary = m.doc.ops.back().duplicate(true)
+	if not amend_ready or not amend_done or doc.ops.is_empty():
+		harness._ok("placed click-click rectangle in -X/+Y quadrant before amend", false, [amend_ready, amend_done, rect_tool.state, doc.ops])
+		return
+	var orig: Dictionary = doc.ops.back().duplicate(true)
 	var rid: String = orig["id"]
 	harness._ok("placed click-click rectangle in -X/+Y quadrant before amend",
-		m.doc.ops.size() == 1 and orig["size"] == [100.0, 150.0] and orig["corner"] == [-100.0, 0.0], orig)
+		doc.ops.size() == 1 and orig["size"] == [100.0, 150.0] and orig["corner"] == [-100.0, 0.0], orig)
 
 	await harness._type("200, 120\n")
 	await harness._wait_confirm()

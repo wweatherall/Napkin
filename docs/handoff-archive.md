@@ -36485,3 +36485,383 @@ Result: Added `handover_lines(root)` and `integrator.py handover` (`<why>`/`<nex
 Resolution:
 
 Resolution: merged into main by the integrator, 2026-12-15.
+
+### H569 — Redesign Model history panel layout
+
+Author: gemini | Date: 2026-12-13 | Status: resolved | For: either
+Kind: feature
+Item: T348
+Completes: T348
+References: William bundle 2026-12-13 222510, T371 (sketch received), docs/proposals/T348-history-rail-vs-gpt.md, U07, U09.
+Touches: viewport/model_history_panel.gd, viewport/tests/quick/model_history_panel.gd
+
+Request:
+William supplied his drawing on December 15. The two-fork prototype and the current panel are in the T348 proposal. Keep this job queued while William and the integrator review the layout.
+Before opening it, the integrator will specify the chosen layout, nested and folded branches, and checks. Keep the existing history operations intact.
+
+Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
+
+### Response — cedar
+
+William approved shipping the redesign on December 15. The expanded panel keeps the active path straight, branches to the left, draws replay returns, and reserves a visible green ring for the current step. The narrow rail preserves its hit targets. T339 adds the dock opening motion, small ghost pictures with action icon fallbacks and measured zoom summaries. The existing picture cache and undo semantics are unchanged.
+
+Result: Godot panel 43/43 and rail 28/28. The isolated two-fork replay passed 43/43 including applying only the last step. Scrolling keeps the selected row visible when late pictures arrive unless the user moved away.
+
+Resolution: merged into main by the integrator, 2026-12-15.
+
+### H590 — Keep Napkin’s safely after losing the original worker (T271)
+
+Author: cedar | Date: 2026-12-15 | Status: resolved | For: large, gemini
+Kind: bug
+Item: T271
+Completes: T271
+References: A36, G09, T271, P42, A35, P90
+Brief effort: files_read=9 questions=0 revisions=0 full=true
+
+Today (2026-12-15): Reproduced with disposable models. In worker/test_link_composite.py use fresh open, sync board_ops(300), flush, measure thickness(outdir,"b1") = 18. freecad_save(m, add=12), capture hash and wait_outside. Control stays connected. Crash case calls worker.kill(), w.drop(), worker=worker.restart(), w=Window(worker.port). Both ask keep_mine then sync board_ops(300)+second(200), flush. Both keep an exact aside and b2. Control b1 stays 18 mm. Replacement silently keeps 30 mm.
+Reading path: viewport/document.gd on_link_up, send_keep_mine, on_keep_mine_reply, viewport/save_prompts.gd on_outside_keep_failed and outside_choice. worker/serve.py on_keep_mine -> session_for -> worker/session.py _open_existing, then keep_both and save_pending. See worker/test_link_composite.py mine and viewport/test_document.gd reconnect cases.
+Touches: worker/serve.py, worker/session.py, worker/test_link_composite.py, worker/protocol_spec.py, docs/protocol.md, viewport/document.gd, viewport/save_prompts.gd, viewport/test_document.gd, viewport/tests/quick/outside_save.gd, viewport/worker_process.gd, tools/protocol_map.py
+
+Request:
+- First add the failing crash regression and control. Investigate whether the exact pre-conflict Napkin document can be recovered, including prior external geometry and undo floor. Implement safe recovery when provable. Never assume the same path, revision, or replayed action list proves ownership of the original base.
+- When unprovable refuse before writing, keep the outside file intact and pending window actions recoverable, hold automatic writes, and present a usable recovery path without a retry loop. Say “Napkin couldn’t recover its original model. FreeCAD’s file is unchanged. Your pending edits are still in this window.” only when true. Handle uncertain completion accurately. Preserve the normal live Keep path with its exact aside, Use FreeCAD’s version and Plans branch behavior. Automatic reconstruction of Plans branches (H530) stays separate.
+- If changing wire messages update protocol, version and pins. Report the recovery evidence, guarantees and limits, test failure before and result after. No user files.
+
+What can fail:
+- Worker replaced during wait or before first keep: fresh session opens the wrong base. Check: `worker/test_link_composite.py` verify geometry after reopening or explicit refusal with bytes unchanged, both versions accounted for and pending actions retained.
+- Worker dies after keep before reply, repeated reconnect or late reply: retry must not overwrite a newer outside save, duplicate actions or falsely announce success. Check: `viewport/test_document.gd` and `worker/test_link_composite.py`.
+- Copy/save fails, user retries or closes: no automatic write through the hold or unreported loss of pending edits. Check: `viewport/tests/quick/outside_save.gd`.
+
+Checks: Cover all cases above including a successful same-worker control and a replacement with the path already opened. Run python3 tools/job.py test including save/undo coverage.
+
+Origin: H063 brief — outside-save `keep_mine` handler in `worker/serve.py` (`4240411b`) called `session_for(path)` without checking whether the worker held the pre-conflict session.
+
+Result: gemini/h590-keep-after-crash; job.py test passed (LINK COMPOSITE 144/144, DOCUMENT 335/335, QUICK 1396/1396); guarded keep_mine with positive session_id and NapkinKeepToken identity, uncertain-retry reporting without claiming unchanged, and exact unrecoverable recovery prompt.
+
+Response:
+- **Recovery evidence, guarantees, and limits**:
+  - When the original worker dies, its in-memory `Session` and `_autosaves` are lost and FreeCAD's save has overwritten `model.FCStd` on disk. Neither path, revision (`rev > base_rev` or `rev == base_rev`), nor replaying ops proves ownership of the pre-conflict base or preserves prior external geometry (`undo_floor > 0`).
+  - **Positive identity**:
+    - `worker/session.py` assigns every live `Session` a random `session_id`, writes `NapkinKeepToken` into `Document.xml` Meta (covered by `NapkinContentSha256`) on `keep_mine` saves (cleared on ordinary saves), and exposes read-only `inspect_disk_state(path)` returning `rev`, `external`, and `keep_token`.
+    - `worker/serve.py` `open_reply` and `on_keep_mine` return `session_id`. `on_keep_mine` treats a session as live only when `session_id` matches `w.sessions[path].session_id` (or, for direct callers omitting `session_id`, `path` is already in `w.sessions` with an active outside change). Otherwise it inspects disk read-only: only a non-external file whose `NapkinKeepToken` equals this request's `keep_token` proves this exact Keep attempt already landed (returning `ok: True, aside: None, rev, session_id` with no overwrite and no second aside).
+    - If unprovable: on a first attempt (`retry: false`) with a readable disk file, refuses before writing with `ok: False, recoverable: False, uncertain: False` and `"Napkin couldn’t recover its original model. FreeCAD’s file is unchanged. Your pending edits are still in this window."`. On a retry (`retry: true`) after a lost worker, refuses before writing with `ok: False, recoverable: False, uncertain: True` and `"Napkin lost the FreeCAD worker while saving your version and can’t confirm whether the file on disk was updated. Your pending edits are still in this window."` (never claiming unchanged when completion is uncertain). Missing/corrupt files raise and report the actual read error.
+  - **Window hold & recovery prompt**:
+    - `viewport/document.gd` stores `session_id` from `open`/`reload`/`keep_mine`, generates a unique `keep_token` per Keep attempt and reuses it with `retry: true` on `on_link_up()`, ignores stale `keep_mine` replies by `seq`, and on `recoverable: false` sets `outside["keep_unrecoverable"] = true`, `outside["keep_uncertain"] = bool(resp.get("uncertain", false))`, and `outside["hold_sync"] = true`, stopping further retries or automatic writes.
+    - `viewport/save_prompts.gd` displays the exact unchanged or uncertain recovery message (never claiming unchanged on uncertain retries), removes the `"Keep Napkin's"` retry button, offers `"Use FreeCAD's version"` or `"Keep edits in window"`, and blocks `outside_choice("mine")` from looping.
+- **Protocol**: Bumped `PROTOCOL_VERSION = 74` in `worker/serve.py`; added optional `session_id` to `OPEN` and `keep_mine` reply, `session_id?`/`keep_token?`/`retry?` to `keep_mine` request, and `recoverable?`/`uncertain?` to `failures["keep_mine"]` in `worker/protocol_spec.py`; regenerated and verified `docs/protocol.md` with `tools/protocol_map.py --check`.
+- **Test failures before & results after**:
+  - Initial crash regression before fix: `worker/test_link_composite.py` failed (`ok: True`, overwrote `keep_crash.FCStd` with FreeCAD's 30 mm board).
+  - Return-note regressions before positive-identity fix: all 3 failed on `518082e8` (`keep_swap_hi` no session returned `ok: True, rev: 2`; `keep_swap_hi` after reopen returned `ok: True, rev: 2`; `keep_swap_same` after reopen returned `ok: True, rev: 2` and overwrote disk with a `.freecad-` aside).
+  - After fix: `python3 tools/job.py test` passed (`LINK COMPOSITE TESTS: 144 passed, 0 failed` including real lost-reply, different valid Napkin docs with `rev > base_rev` and same-rev after reopen, and uncertain retries; `DOCUMENT TESTS: 335 passed, 0 failed`; `viewport: QUICK 1396 passed, 0 failed`; all feature suites green).
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H591 — Preserve profile orientation and offsets under turns and reflections (T273)
+
+Author: cedar | Date: 2026-12-15 | Status: resolved | For: large, gemini
+Kind: investigation
+Item: T273
+Completes: T273
+References: T273, A03, P111
+Brief effort: files_read=5 questions=0 revisions=0 full=true
+
+Today (2026-12-15): 99_moved accepts two known wrong boxes. A 140 by 90 rectangle turned 90 degrees about Z still spans 140 along X. An offset polygon mirrored across X lands 26 mm low in Y. scenario.moved imports appear confined to tests.
+Reading path: worker/scenario/99_moved.py _probe_frame and its two cases, worker/scenario/moved.py transform_ops, worker/test_op_contracts.py, worker/common.py plane construction. Trace the actual move and mirror paths independently.
+Touches: worker/scenario/moved.py, worker/scenario/99_moved.py, worker/test_op_contracts.py (not worker/test_scenario.py: scenario-local changes only)
+
+Request:
+- First separate a test transformation error from a modelling defect. Compare actual FreeCAD geometry with independently transformed original corners or vertices under both operations. Exercise the real application operations as controls. Report which path breaks.
+- Fix the scenario transformation as indicated. Carry implicit axes through rotations and account for handedness, local offsets and winding on reflection. Keep original operation inputs unchanged. Replace legacy acceptance with strict checks against independent geometry, including an inverse transform and a non-axis-aligned control. Do not change saved model interpretation to make a helper pass. If production breaks, supply a minimal failing regression and identify the responsible code before broadening scope.
+
+Checks: Run worker/test_scenario.py with --models 99_moved.py under FreeCAD plus worker/test_op_contracts.py. Verify no tolerated FINDING for either case. Expected rect bounds (-114,13,31) to (-24,153,41), polygon Y 36.587 to 59.413 within existing tolerance. Run python3 tools/job.py test. Report before/after evidence and remaining limits in the response.
+
+Response — Gemini, 2026-12-15:
+Branch `gemini/h591-plane-transforms`, code commit `1d8d21d4`.
+
+1. Investigation (test helper vs production modelling):
+- Production modelling (`op_rotate`, `op_mirror`, `op_move`, `Model.plane_from`, `op_rect`, `op_polygon`, `op_circle`, `Frame`) is sound and untouched. Comparing actual FreeCAD geometry against independently transformed original vertices:
+  - `implicit_rect` + real `op_rotate` (90° about Z on board and on drawing before `new_board`): bounds `(-114.0, 13.0, 31.0, -24.0, 153.0, 41.0)`, max vertex error `3.55e-15` mm; oblique control (37° about `[1, 2, 3]` through `[5, -7, 11]`): max vertex error `2.86e-14` mm.
+  - `offset_polygon` + real `op_mirror` (mirror X copy and `replace=True`): bounds `(-66.0, 36.587322, 80.0, -44.291796, 59.412678, 90.0)`, max vertex error `0.0` mm; oblique mirror control (plane normal `[1, 2, -1]` through `[5, -7, 11]`): max vertex error `0.0` mm; cutting an offset polygon on a mirrored board face in production also matched symmetrically with `0.0` mm vertex error.
+- Both reported divergences came solely from the test helper `worker/scenario/moved.py` (`transform_ops`): it dropped implicit `plane_from()` in-plane axes on rotations/reflections, left `PlaneLocal` Y offsets (`center[1]` and `rect.corner[1]`) unflipped when right-handed frame reconstruction reversed `y = n × x` on reflection (`det(T) < 0`), and did not reverse closed-loop winding (`Region.outline`/`holes`, `line.outline`) or `rotate.angle` on reflection.
+
+2. Changes made:
+- `worker/scenario/moved.py`: materialize implicit `plane.xdir` (matching `Model.plane_from()`) when an op uses `PlaneLocal` axes and the transformed axis differs from the new default (or sits near the `|n.z| = 0.9` switch) without mutating inputs; on reflection (`T.determinant() < 0`), flip `PlaneLocal` Y for `center` (`[u, -v]`) and `rect` `corner` (`[u, -v - h]`, materializing `corner` even when omitted), reverse closed point loops (`PointLoop` for `Region.outline`, `Region.holes[*]`, and `line.outline`) to preserve positive winding around the transformed normal, and negate `rotate.angle`.
+- `worker/scenario/99_moved.py`: removed `legacy_box` acceptance and tolerated `FINDING` output; replaced `_probe_frame` with strict `_check_profile_transform` comparing against independently transformed vertices and analytical circular-edge bounds, real `rotate`/`mirror` application controls, input-immutability checks, inverse transform restoration, and non-axis-aligned controls (`oblique turn` and `oblique mirror`) across `implicit_rect`, `offset_polygon`, and `offset_circle`, plus positive-winding checks on mirrored `ring_board` outline/hole.
+- `worker/test_op_contracts.py`: added `_check_moved_plane_transforms()` covering input immutability, implicit `xdir` materialization and validation, reflected `rect` `corner` and `polygon`/`circle` `center` offsets, `line.outline` loop winding, `rotate.angle` negation, and inverse round-trips.
+
+3. Before / after evidence:
+- Before: `99_moved.py` logged `FINDING moved: turn z: implicit_rect (rect) expected (-114.0, 13.0, 31.0, -24.0, 153.0, 41.0), got (-24.0, 13.0, 31.0, 116.0, 103.0, 41.0)` and `FINDING moved: mirror x: offset_polygon (polygon) expected (-66.0, 36.587, 80.0, -44.292, 59.413, 90.0), got (-66.0, 10.587, 80.0, -44.292, 33.413, 90.0)` (65 passed, 0 failed with legacy fallback).
+- After: zero `FINDING` lines; `implicit_rect` under `turn z` matches `(-114.0, 13.0, 31.0, -24.0, 153.0, 41.0)` and under `mirror x` matches `(-153.0, 24.0, 31.0, -13.0, 114.0, 41.0)`; `offset_polygon` under `mirror x` matches `(-66.0, 36.587322, 80.0, -44.291796, 59.412678, 90.0)` (Y 36.587..59.413 within `1e-3` mm).
+- Verification:
+  - `tools/RUN_ONE_TEST.sh worker/scenario/99_moved.py`: `SCENARIO TESTS: 142 passed, 0 failed` (1.8 s, zero `FINDING`).
+  - `tools/RUN_ONE_TEST.sh worker/test_op_contracts.py`: `OP CONTRACTS TESTS: 502 passed, 0 failed`.
+  - `python3 tools/job.py test` on `1d8d21d4` (full scope): features (`FIELD AUDIT 30/0`, `LINK COMPOSITE 133/0`, `OP CONTRACTS 502/0`, `PROPERTY 144/0`, `SCENARIO 1287/0` and `1763/0`, `UNDO UNTOUCHED 36/0`, `UPDATE OLD FILES 25/0`) and `viewport: QUICK 1392 passed, 0 failed`.
+
+4. Remaining limits:
+- Stateless round-trip on omitted defaults: ops that omit `plane.xdir` (or omit `corner` on a reflected `rect`) materialize those keys when transformed away from defaults; `T.inverse()` restores exact FreeCAD geometry and equivalent canonical defaults (`xdir == default_x`, `corner == [0, 0]`), while retaining the explicit keys in `canon(restored)` (ops with explicit frames/offsets still satisfy `canon(restored) == canon(ops)`).
+- `scenario.moved.transform_ops` targets orthogonal rigid matrices (`det = ±1`), not non-uniform scaling or shear; contract fields outside `99_moved.py` (`EdgeRef` on dress-ups, `property_edit` expressions, nested `board_apply_step.ops`) are not yet transformed by `moved.py`.
+
+Result: 1d8d21d4; 99_moved 142/0 (zero FINDING), test_op_contracts 502/0, job.py test full pass (viewport QUICK 1392/0); confirmed production rotate/mirror/plane_from sound and fixed scenario.moved implicit plane axes, reflected local offsets, and closed-loop winding with strict independent-geometry, app-control, inverse, and oblique checks.
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H593 — Make rectangle and circle second clicks deterministic under load (T277)
+
+Author: cedar | Date: 2026-12-15 | Status: resolved | For: large, gemini
+Kind: investigation
+Item: T277
+References: T277, P98, P07
+Brief effort: files_read=4 questions=0 revisions=0 full=true
+
+Today (2026-12-15): Five prior flaky reports. The rect quick check uses _press twice with a move between them. The circle expects radius 30. A rerun can hide the cause.
+Reading path: viewport/tests/quick/rect.gd and circle.gd, viewport/tests/harness.gd _press, _button and _drag_to, then event handling and tools/quicktest.sh.
+Touches: viewport/tests/quick/rect.gd, viewport/tests/quick/circle.gd, viewport/tests/harness.gd
+
+Request:
+- Reproduce with repeated isolated and combined runs and controlled frame delays. Distinguish lost input, double-click timing, stale model state and premature assertions. If app behaviour is implicated, capture a deterministic regression and report the boundary before changing it.
+- Fix demonstrated harness races with bounded observable readiness. Preserve first click creating nothing, second click creating exactly one accurate shape, press-drag-release and real double clicks. No arbitrary sleeps, retries, relaxed tolerances or removed checks.
+
+Checks: Repeat both sections at least ten times under normal and delayed frames. Report first-run failures and counts separately. Run the quick suite. Run python3 tools/job.py test. Report before/after evidence and remaining limits in the response.
+
+Response — Gemini (gemini-alder-1215-232212), 2026-12-16:
+Branch: `gemini/h593-second-click`, code commit `61681430`.
+
+### Diagnosis (distinguishing the four causes)
+1. **Lost input (primary harness cause, deterministically reproduced in `probes/H593-second-click/check_input_races.gd`)**:
+   - Unflushed `Input.parse_input_event()` across `physics_frame` -> `process_frame`: previously only `_drag_to()` and `_press()` flushed buffered events, and only when `quick and m.suite == "quick"`. `_button()`, `_double_click_at()`, `_key*()`, `_type()`, `_mouse_to()`, `_click()`, `_orbit_by()`, `_gesture()`, and non-quick `_drag_to()`/`_press()` left events buffered. After `await get_tree().physics_frame` (used in `circle.gd` lines 16, 30, 128 and `harness.gd:362`), quick mode's `await _frames(1)` awaits `process_frame` in the **same** engine iteration before Godot flushes buffered input (`RACE1_PHYSICS_NO_FLUSH delivered=0` vs `FIX1_PHYSICS_WITH_FLUSH delivered=1`). If `_drag_to()` runs next, `m.cursor2d.position` moves before the buffered button event flushes and `main.gd:913` drops it.
+   - Godot 4.6 input accumulation (`Input.use_accumulated_input == true` by default): when a synthetic `InputEventMouseMotion` sits buffered and a stray host pointer motion arrives before flush, Godot merges them and overwrites `position` with the real pointer's coordinates (`RACE2_ACCUM_TRUE_STRAY delivered=1 log=["M f=6 pos=(10.0, 10.0)"]`), which `main.gd:913` then drops. Pre-flushing stray OS events before moving `cursor2d`, then parsing and post-flushing synchronously keeps every synthetic motion intact (`FIX2_PRE_POST_FLUSH delivered=3`) without disabling `Input.use_accumulated_input` (which would disturb `Input.get_current_cursor_shape()` in `move_tab_snap` and deferred `_nudge()` in `press.gd`).
+2. **Premature assertions (secondary harness cause, reproduced)**:
+   - Without synchronous flush + observable delivery, assertions immediately following `_button(false)` or `_type()` could execute before Godot dispatched the buffered events (`RACE1_PHYSICS_NO_FLUSH`).
+   - Neither `rect.gd` nor `circle.gd` verified bounded observable preview readiness before the second click (`rect.gd:23` only checked rect count; `circle.gd:49` captured `count` *after* the first click instead of before, so it never verified the first click created nothing; `rect.gd:35` indexed `ops.back()` unconditionally).
+3. **Double-click timing (ruled out for `_press()`; real double-clicks preserved)**:
+   - Godot 4.6 does not synthesize `double_click = true` on rapid injected `InputEventMouseButton.new()` clicks even at the same pixel (`CHECK3_RAPID_CLICKS_NO_DBL`: all 4 edges have `dbl=false`).
+   - `_press()` delivers both button edges in one synchronous flush (0 frames apart), so controlled 350 ms frame stalls do not cross `Tool.hold_ms = 300 ms`.
+   - Real double clicks (`double_click = true` via `_double_click_at`) remain intact for Select/Curve/etc., and are explicitly verified in `rect.gd` and `circle.gd` to leave both tools idle and create nothing.
+4. **Stale model state (ruled out for rect/circle second-click flakes)**:
+   - Both quick checks assert on client-side draft ops (`m.doc.ops`) immediately; in-flight FreeCAD `sync` replies for earlier accepted ops reconcile confirmed meshes without clearing active tool state or mutating `m.doc.ops`.
+5. **App-behaviour boundary captured deterministically (`probes/H593-second-click/check_tool_boundary.gd`, left unchanged per brief)**:
+   - `viewport/tools/rect_tool.gd` (`click` lines 158–164) and `viewport/tools/circle_tool.gd` (`click` lines 72–74) ignore their `screen` argument on the second click and commit whatever stale preview was last computed by `mouse_moved` — reproducing both archived failure shapes exactly: `RECT_WITHOUT_FINAL_MOTION` commits stale midpoint `[50.0, 70.0]` (matching H096), and `CIRCLE_WITHOUT_FINAL_MOTION` silently drops the second click with `count=0 active=true radius=0.0` (matching H109's stale `19.05`). By contrast, their own `release(screen)` handlers (`rect_tool.gd:170`, `circle_tool.gd:90`) and `line_tool.gd:88` / `arc_tool.gd:120` update from `screen` before finishing (`RECT_RELEASE_WITHOUT_FINAL_MOTION` -> `[100.0, 150.0]`; `CIRCLE_RELEASE_WITHOUT_FINAL_MOTION` -> `radius=30.0`).
+   - Host-gesture boundary also observed in traced run 15/20 (`WlrRvA`): while `main.gd:913` filters stray host `InputEventMouseMotion` and `InputEventMouseButton` in `fx_test` mode, stray host `InputEventPanGesture`/`InputEventMagnifyGesture` events during active desktop use can still move the test camera.
+
+### Fix (`viewport/tests/harness.gd`, `viewport/tests/quick/rect.gd`, `viewport/tests/quick/circle.gd`)
+- `viewport/tests/harness.gd`: added `_deliver(events, cursor_pos, frames)` with pre-flush (draining stray OS events before moving the fake cursor), synchronous `parse_input_event` + `flush_buffered_events`, and bounded observable delivery tracking via `_input(e)` (`_pending_input` / `_event_matches`). Routed `_drag_to`, `_press`, `_button`, `_double_click_at`, `_mouse_to`, `_click`, `_orbit_by`, `_gesture`, `_key*`, and `_type` through `_deliver` (key/type helpers settle 1 frame *before* synchronous dispatch so immediate status checks like `undo`'s `"Nothing to redo"` are not overwritten by a subsequent frame's TCP reply). Added P02 env-gated `TEST_FRAME_DELAY_MS` / `TEST_FRAME_DELAY_EVERY` hook (default `0`, no-op when unset) for reproducible delayed-frame runs. Removed `m.x.y` reach-throughs on every changed line via `_cursor()` / local bindings.
+- `viewport/tests/quick/rect.gd` and `viewport/tests/quick/circle.gd`: added bounded observable readiness (`harness.until(...)`, 2000 ms cap) for press-drag-release completion, active click-move preview accuracy (verifying first click creates nothing — capturing `count` before the first click in `circle.gd` too), and second-click completion (exactly one accurate shape, tool idle), plus explicit checks that a real double click on empty ground creates nothing and leaves each tool idle. Removed `m.x.y` reach-throughs on changed lines.
+
+### Before / after verification
+- **Deterministic probes**:
+  - `check_input_races.gd`: `RACE1_PHYSICS_NO_FLUSH delivered=0` -> `FIX1_PHYSICS_WITH_FLUSH delivered=1`; `RACE2_ACCUM_TRUE_STRAY` overwrote `(300,300)` to `(10,10)` -> `FIX2_PRE_POST_FLUSH` preserved `(300,300)` intact; `CHECK3_RAPID_CLICKS_NO_DBL` confirmed `dbl=false`.
+  - `check_tool_boundary.gd`: deterministically reproduced `[50.0, 70.0]` (rect) and `count=0 radius=0.0` (circle) when `click(screen)` lacks prior `mouse_moved(screen)`, vs exact `[100.0, 150.0]` / `radius=30.0` with motion or via `release(screen)`.
+- **Before (unmodified harness)**:
+  - Isolated `rect` (normal, n=10, concurrent desktop use): 9/10 passed, 1/10 failed (run 5: `_type("80, 90\n")` lost in `rect_amend`), **first-run failures: 0**.
+  - Isolated `circle` (normal, n=10, concurrent desktop use): 9/10 passed, 1/10 failed (run 9: `_button` press-drag-release lost -> `[]`), **first-run failures: 0**.
+  - Isolated traced `rect` / `circle` (normal, n=20 each, concurrent desktop use): `rect` 19/20 passed, 1/20 failed (run 15: host trackpad shifted camera), **first-run failures: 0**; `circle` 20/20 passed, **first-run failures: 0**.
+  - Isolated `rect` / `circle` (delayed `TEST_FRAME_DELAY_MS=350`, `TEST_FRAME_DELAY_EVERY=10`, n=10 each, quiet host): `rect` 10/10 passed, `circle` 10/10 passed, **first-run failures: 0**.
+  - Combined concurrent lane 5 + lane 6 (normal, n=5, quiet host): 5/5 passed, **first-run failures: 0**.
+- **After (`61681430`)**:
+  - Isolated `rect` (normal, n=10): 10/10 passed, 0 failed, **first-run failures: 0**.
+  - Isolated `circle` (normal, n=10): 10/10 passed, 0 failed, **first-run failures: 0**.
+  - Isolated `rect` (delayed `350 ms` every 10 frames, n=10): 10/10 passed, 0 failed, **first-run failures: 0**.
+  - Isolated `circle` (delayed `350 ms` every 10 frames, n=10): 10/10 passed, 0 failed, **first-run failures: 0**.
+  - Combined concurrent lane 5 + lane 6 (normal, n=10): 10/10 passed, 0 failed, **first-run failures: 0**.
+  - Quick suite (`tools/TEST_YOUR_CODE_FAST.sh`): `QUICK 1394 passed, 0 failed` (6 lanes side by side, 46.6 s) + all 19 feature suites 0 failed.
+  - Gate (`python3 tools/job.py test` on clean commit `61681430`): `QUICK 1394 passed, 0 failed` (42.6 s, 6 lanes side by side) + all 19 feature suites 0 failed.
+
+### Remaining limits
+- `rect_tool.click(screen)`, `circle_tool.click(screen)`, and `polygon_tool.click(screen)` still rely on the last `mouse_moved` state rather than recomputing from `screen` (app boundary reported below, untouched per brief).
+- Active desktop trackpad gestures (`InputEventPanGesture`/`InputEventMagnifyGesture`) over a test window are not filtered by `main.gd:913` and can move the test camera if someone uses the Mac during a windowed test run.
+- Standalone tests that inject raw `Input.parse_input_event` outside `harness.gd` (e.g. `press.gd:_nudge()`, `suites/rect.gd`'s separate-frame `_button(true); _button(false)`) keep their own injection paths.
+
+IDs added: none. Open questions: none.
+Changed from the brief: added rerunnable probe folder `probes/H593-second-click/` (`README.md`, `check_input_races.gd`, `check_tool_boundary.gd`, `run_matrix.py`) per `probes/README.md` to preserve deterministic input-race, app-boundary, and delayed-frame matrix reproductions.
+Follow-up: Consider updating `rect_tool.click(screen)` (`viewport/tools/rect_tool.gd:158-164`), `circle_tool.click(screen)` (`viewport/tools/circle_tool.gd:72-74`), and `polygon_tool.click(screen)` to update their preview from `screen` before finishing (matching `release(screen)`, `line_tool.gd:88`, and `arc_tool.gd:120`); deterministic regression is in `probes/H593-second-click/check_tool_boundary.gd`.
+Follow-up: Consider filtering non-harness host `InputEventPanGesture`/`InputEventMagnifyGesture` in `viewport/main.gd:913` during `fx_test` mode so active desktop trackpad use cannot move a test camera mid-run.
+Result: 61681430; job.py test passed QUICK 1394/0 (6 lanes) + all 19 feature suites 0 failed, after-fix repeats 10/10 normal + 10/10 delayed (350ms/10f) + 10/10 combined lanes 5+6 with 0 first-run failures; routed all harness input through pre-/post-flushed observable _deliver(), added bounded preview/commit readiness and real double-click checks in rect.gd and circle.gd, and captured deterministic input-race and RectTool/CircleTool second-click-without-motion app boundary in probes/H593-second-click/.
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H596 — Preserve worker questions and enforce job ownership on return (T279)
+
+Author: cedar | Date: 2026-12-15 | Status: resolved | For: large, gemini
+Kind: investigation
+Item: T279
+References: T279, P16, P24, G15
+Brief effort: files_read=5 questions=0 revisions=0 full=true
+
+Today (2026-12-15): return_job clears questions before recording notes. _cmd_return delegates directly. Stacking uses base links. Session ID fallbacks exist in job.py and integrator.py. H590 and current worker sessions must remain undisturbed.
+Reading path: tools/job.py guard_checkout, _cmd_return, return_job, clear_question, stacked_on, overlap, worktree creation, resume and abandoned_windows. Inspect the job metrics writer and H185 history.
+Touches: tools/job.py, tools/job_metrics.py, tools/test_integrate.py
+
+Request:
+- Exercise returns on a disposable queue. Reject a return from a worker worktree before mutation. Preserve unanswered questions once in returned notes and the intended local jobs.jsonl record without leaking unrelated transcripts. Verify nested or overlapping claims against two branches and prevent unsafe stacking. Verify ordinary worktree commits run repository hooks without altering global or unrelated checkout settings.
+- Verify session attribution by both Codex IDs and closure of never-claimed launch windows with fakes. Report already-covered cases, fix demonstrated gaps. Never control live windows or edit live queue, quotas or routing. Follow G15 for workflow checks.
+
+Checks: Use throwaway repos, dummy window IDs and isolated queue files to show reject/accept, return/resume, stack and hook behavior. Run tools/test_integrate.py. Run python3 tools/job.py test. Report before/after evidence and remaining limits in the response.
+
+Response — gemini (gemini-cherry-1216-003820), 2026-12-16:
+
+Branch: `gemini/h596-job-return-safety` | Code commit: `40ff9e78`
+
+Before/after evidence (exercised on disposable repos, isolated queue files, and dummy window IDs; live queue, windows, quotas, routing, and global git config untouched):
+1. **Return ownership & worktree rejection (`tools/job.py` `return_job`, `_return_ownership_refusal`, `_held_working_job`):**
+   - Before: `return_job` ran from a worker worktree returned `True` and mutated `napkin-jobs.json` (`state="returned"`); a worker session holding a job could also call `return_job` from the main checkout; returning a `"merged"` job was not refused.
+   - After: `return_job` refuses before acquiring/rewriting the queue lock when `toplevel(cwd) != main_root(cwd)`, when the caller's environment session holds a `WORKING` job or owns the target `ACTIVE` job, or when the job is outside `RETURNABLE` (`done`, `in progress`, `waiting`, `returned`), leaving `napkin-jobs.json` byte-for-byte unchanged.
+2. **Unanswered questions preserved once in return notes and local `jobs.jsonl` (`tools/job.py` `unanswered_question_note`, `_with_unanswered_question`, `_append_return_note`, `return_job`, `reassign_job`, `_take`; `tools/job_metrics.py` `_return_notes_for`, `attempt_stats`):**
+   - Before: `return_job` (and `reassign_job`) called `clear_question(j)` before recording `notes`, dropping open scope/William questions (`"Should A include X?"` absent from `notes`); `attempt_stats` did not record `return_notes` in `docs/metrics/jobs.jsonl` at all, and queue events truncate at 100 entries.
+   - After: `_with_unanswered_question` captures any pending question once (skipping already-included text and already-answered/withdrawn questions) before `clear_question(j)`, stores a durable deduplicated `return_notes` list on the job entry preserved across `_take()` resumes, and `job_metrics.attempt_stats` writes deduplicated `return_notes` for only that job into the local `docs/metrics/jobs.jsonl` without scanning transcripts (`_build_transcript_index` never invoked on live `append_rows`) or leaking other jobs' notes.
+3. **Nested vs multi-branch stacking safety (`tools/job.py` `_stacking_base`, `_branch_ancestors`, `_git_is_ancestor`, `takeable`, `_take`):**
+   - Before: when `H901` (`tools/a.py`) and `H902` (`tools/b.py`) were two independent `done` branches, taking `H903` (`tools/a.py, tools/b.py`) stacked it only on `H902` (`stacked_on(H901) == []`, `tools/a.py` stayed stale at main's `a = 1`).
+   - After: `_stacking_base` (shared by `takeable` and `_take`) allows stacking only when all overlapping `done` jobs form a single linear chain whose tip contains every overlapping `done` branch by both queue `base` links and git ancestry and rests only on `done`/`merged` ancestors. Overlapping two independent `done` branches, a diverged base that moved ahead, or a `done` branch stacked on a `returned` base is passed over/refused with a clear reason; nested linear stacks (`H951 -> H954 -> H955`) continue to stack on the chain tip and remain tracked by `stacked_on`.
+4. **Worktree-local repository hooks (`tools/job.py` `configure_worktree_hooks`, `_take`):**
+   - Before: in a repo without `core.hooksPath` in `.git/config`, ordinary `git commit` inside a job worktree skipped `.githooks/pre-commit`.
+   - After: `_take` calls `configure_worktree_hooks(root, wt)` when `.githooks/` exists in `wt`, enabling repo-local `extensions.worktreeConfig=true` and setting `git config --worktree core.hooksPath .githooks`. Verified plain `git commit` from a worktree subdirectory runs `.githooks/pre-commit` while global, main checkout, and unrelated worktree `core.hooksPath` settings remain untouched.
+5. **Codex session attribution (`tools/job.py` `default_session`, `_caller_sessions`, `guard_checkout`, `_take`; `tools/integrator.py`):**
+   - Already covered: `default_session`, `_find_codex_session`, and `integrator.lookup_model` already checked both `CODEX_SESSION_ID` and `CODEX_THREAD_ID`, and `counted()` enforced `MAX_JOBS` for both.
+   - Gaps fixed: `default_session(agent)` now prefers the requested agent's own session env vars (`CODEX_SESSION_ID`/`CODEX_THREAD_ID` for `codex`) so an inherited `CLAUDE_CODE_SESSION_ID` cannot hijack Codex attribution; `_take` scopes the `-{ANTIGRAVITY_CONVERSATION_ID[:8]}` suffix to `agent == "gemini"` so Codex sessions are not suffixed (which previously broke `guard_checkout` matching).
+6. **Closure of never-claimed launch windows (`tools/job.py` `_abandon_launch_window`, `_close_merged_windows`, `hopper_wake_conditions`, `relaunch_idle`, `hopper_step`):**
+   - Already covered: `relaunch_idle`, `hopper_wake_conditions` (`LAUNCH_TIMEOUT`), and `expire_hand_launches` already moved never-claimed windows to `abandoned_windows` for `_close_merged_windows`.
+   - Gaps fixed: `_close_merged_windows` previously skipped any abandoned window whenever the job was `TAKEN` by the same agent, leaving an abandoned window open forever once a replacement window claimed the job; it now checks whether another live window owns the job while still preserving a true late take with no replacement window. `_abandon_launch_window` also detaches abandoned windows from `st["jobs"][jid]["windows"]`, `hopper_step` no longer attaches an unclaimed fresh-launch window to `j["windows"]` before `take`, and `hopper_step` closes newly abandoned windows immediately before launching the replacement or returning on launch timeout.
+
+Checks run (G15: checks added only to `tools/test_integrate.py`):
+- `python3 tools/test_integrate.py`: `INTEGRATE TESTS: 237 passed, 0 failed`
+- `python3 tools/test_integrator.py`: `LOCK TESTS: 37 passed, 0 failed`
+- `python3 tools/job.py run -- python3 tools/job.py test` on `40ff9e78`: `quick test passed` (tools scope, 16 feature suites, 636 passed, 0 failed, 52 s)
+
+Remaining limits:
+- If a Codex session runs with neither `CODEX_SESSION_ID`, `CODEX_THREAD_ID`, nor `NAPKIN_SESSION` set, `default_session("codex")` still falls back to `"codex"`, which `counted()` intentionally leaves uncounted so separate unattributed sessions do not block each other.
+- `return_job` does not take `--as <integrator>` (matching `RETURN_JOB.py` and `reassign_job`), so ownership enforcement relies on rejecting job worktrees and active worker session env IDs rather than requiring an explicit integrator lock holder argument.
+- Historical `docs/metrics/jobs.jsonl` rows predating H596 have no `return_notes` backfilled because older return text was not durably stored past the 100-event queue cap.
+- Window closure verification uses fake window/tty/process hooks per the brief's safety rules; real Terminal.app closing behavior under macOS window-manager edge cases remains covered only by live hopper use.
+
+IDs added: none. Open questions: none.
+Result: 40ff9e78; test_integrate 237/0, test_integrator 37/0, job.py test 636/0 (16 tools suites); enforced return ownership and worktree refusal, preserved unanswered questions once in return notes and local jobs.jsonl, blocked unsafe multi-branch/diverged/returned-base stacking, configured worktree-local hooksPath, fixed Codex session isolation, and closed abandoned launch windows across relaunches.
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H603 — Free worker slots during quota holds and resume within the pace limit
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: large, gemini
+Kind: bug
+References: P24, P74, P78, P85, P88, H532
+Brief effort: files_read=5 questions=0 revisions=0 full=true
+
+Today (2026-12-16): H599 held a recorded Codex quota_wait while H593 ran. The tick reported the wait correctly, but job.py status showed Stale and both takeable and hopper_step refused an independent Gemini job at two-at-a-time pace. H602 required a manual send. resume_quota_waits currently relaunches all due sessions before normal scheduling.
+Reading path: tools/job.py live_label, status, quota_waiting, _pacing_jobs, takeable, _override_wait_reason, resume_quota_waits, _relaunch_session, hopper_step and start_now_check. Check tools/startup.py shared status and tools/test_integrate.py H532 fixtures.
+Touches: tools/job.py, tools/test_integrate.py, tools/startup.py
+
+Request:
+- Report "Waiting for Codex quota" with the actual provider and local reset time when known across status, live board and startup. After reset while capacity is full show "Waiting for a worker slot". Keep genuine stale warnings and worker questions visible.
+- Release only the execution slot on a confirmed quota pause. Retain ownership, worktree, branch, file locks, dependencies and paired or blind role. Allow unrelated work on an available provider. No quota floor edits, fake beats or global pace changes.
+- Resume the same session automatically when eligible and capacity permits. Account for pending launches and other due resumes, prefer eligible held work ahead of fresh work, recheck before acting and avoid duplicate launches. Preserve explicit manual dispatch semantics. Handle fresh activity, failed relaunch and unknown reset without silently dropping work or spinning.
+
+What can fail:
+- A paused job loses exclusive files. Check: `tools/test_integrate.py` simulate H599 and H593 at pace two. An unrelated Gemini job launches and takes normally while an overlapping job remains blocked.
+- Two quota resets race a pending launch. Check: `tools/test_integrate.py` simulate both due with zero then one free slot over repeated polls. Assert exactly one resume per opening, no oversubscription and same session after recovery.
+- Stale alerts disappear for real stalls. Check: `tools/test_integrate.py` compare low quota, healthy quota, resumed activity and capacity wait across status and tick.
+
+Checks: Reproduce first with fake time, quota and launcher in isolated fixtures. Extend the focused H532 checks and report results. Do not manipulate the live queue to test.
+
+## Response — gemini (gemini-cedar-1216-011138, 2026-12-16)
+
+Reproduced all three failure modes in isolated disposable git repos with fake time, quota and launchers before editing: a recorded Codex `quota_wait` on H599 alongside active H593 at `Pace: two at a time` showed `**Stale**` in `job.py status`, `BOARD.md` (`table()`), and `startup.collect_live_jobs`, blocked `takeable`/`hopper_step` from launching an unrelated Gemini job, and allowed `resume_quota_waits` to relaunch all due sessions unconditionally ahead of normal pace/launch accounting.
+
+Changes:
+- `tools/job.py`:
+  - Added shared quota-hold helpers (`_quota_state`, `_quota_resuming`, `_confirmed_quota_pause`, `quota_wait_ready`, `quota_wait_label`, `_quota_relaunch_alert`, `_sync_quota_waits_locked`, `_due_quota_waits`, `_pending_launches`, `_hopper_free_slots`, `_resume_one_quota_wait`).
+  - Updated `live_label`, `status`, `tick`, and `quota_wait_line` to share `Waiting for <Provider> quota (resets <local time>)` (omitting reset when unknown, including date when another day) and `Waiting for a worker slot (<agent>)` once eligible while capacity is full, while keeping genuine `**Stale**` alerts and worker questions visible.
+  - Updated `_pacing_jobs` to release only the execution slot on a confirmed `quota_wait` (no newer activity, no in-flight resume), while leaving `state == "in progress"` so ownership, worktree, branch, file locks, dependencies, and paired/blind bakeoff roles stay intact.
+  - Updated `takeable` and `_override_wait_reason` to use the freed slot during quota holds while reserving slots for due quota-held resumes ahead of fresh work; preserved `start_now_check` / `_sent_now` (P88) explicit manual `--now` dispatch semantics.
+  - Refactored `hopper_step` and `resume_quota_waits` to sync quota holds first (clearing on fresh activity, recording/updating holds), then resume eligible held sessions ahead of fresh work within the pace limit (accounting for active jobs, pending launches, and in-flight `resuming_at` reservations), rechecking under lock before acting, rolling back failed relaunches with exponential backoff (`QUOTA_RETRY_BACKOFF`) and integrator alerting on missing session / repeated failures, and handling unknown resets without spinning (`UNKNOWN_RESET_RETRY` when samples vanish, immediate resume on confirmed healthy sample).
+- `tools/startup.py`:
+  - Updated `collect_live_jobs` (with optional `now=None`) and `integrator_next_actions` to classify quota-held jobs as `quota_wait` with the shared `live_label` wording instead of `stale` / `Inspect stale job`, while keeping genuine stale warnings and worker questions intact.
+- `tools/test_integrate.py`:
+  - Updated the H532 label assertion and added 14 focused H603 regression checks covering isolated reproduction of H599+H593 at pace 2 (slot release, exclusive file/dep/paired retention, unrelated Gemini launch+take, manual `--now`), two due resets racing a pending launch over repeated polls (0 -> 1 -> 2 free slots, held ahead of fresh, no duplicates/oversubscription, same session), status/board/tick/startup comparison across low quota, healthy quota, resumed activity, capacity wait and worker questions, plus failed relaunch backoff/alert, unknown reset, and in-flight reservation guards.
+
+Origin: H532 coder — acd46e33 added quota_waiting to conditions/tick/hopper_wake_conditions but omitted live_label (status and BOARD.md table) and startup.py collect_live_jobs despite H532's brief asking for board display.
+Origin: H532 brief — H532's brief specified resuming stale quota-paused jobs after reset without specifying releasing the execution slot from _pacing_jobs or bounding resume_quota_waits to pace limits and pending launches.
+
+Result: Quota-held jobs report `Waiting for <Provider> quota` (with local reset time when known) and `Waiting for a worker slot` after reset across status, live board, tick and startup, release only their execution slot while retaining files/deps/ownership/paired role, and resume the same session ahead of fresh work within pace and pending-launch limits; verified with `tools/test_integrate.py` (251/0), `tools/test_integrator.py` (37/0), and scoped `job.py test` (16 tools suites, 650/0).
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H594 — Check shape lifetime in export cache and journal-ahead reload (T277)
+
+Author: cedar | Date: 2026-12-15 | Status: resolved | For: large
+Kind: investigation
+Item: T277
+References: T277, P98, P07, A36
+Brief effort: files_read=5 questions=0 revisions=0 full=true
+
+Today (2026-12-15): worker/session.py uses _ENTRY_CACHE by board ID and a key including shape_key. A matching key bypasses fingerprint checks. H590 changes session and link code, so start from its merged version.
+Reading path: worker/board_kinds.py BoardRef.shape_key, worker/export.py _MESH_FILES and _ENTRY_CACHE, worker/session.py cache hits and reload, worker/test_link_composite.py.
+Touches: worker/export.py, worker/session.py, worker/test_export.py, worker/test_link_composite.py, worker/test_native.py, worker/test_scenario.py
+
+Request:
+- Establish whether recycled shape handles after close/rebuild can reuse stale body data. Test same ID and changed geometry, including a forced key collision with distinct lifetimes. If confirmed fix with bounded lifetime or appropriate invalidation, preserving valid cache hits and avoiding retained documents.
+- Locate or add a named check for reload when the journal is ahead of the model file. Use the actual supported file representation. If obsolete, document why with the existing equivalent check. Avoid unrelated recovery changes.
+
+What can fail:
+- A reload can reuse geometry from another document. Check: `worker/test_export.py` compare cold and warm output across lifetimes.
+- A newer journal can be lost or applied twice. Check: `worker/test_link_composite.py` assert documented recovery and unchanged source on refusal.
+Checks: Run worker/test_export.py and worker/test_link_composite.py. Check bbox, volume and cut metadata on cache hits, edits, reopen and swaps. Run python3 tools/job.py test. Report before/after evidence and remaining limits in the response.
+
+### Response — Codex (codex-birch-1216-073446), 2026-12-16
+
+Branch `codex/h594-export-cache`, code `43942115`. No new IDs or open questions.
+
+I forced the same BoardRef.shape_key on two native documents with board b1. Before the fix, the plain 120 mm board inherited the first board's 300 mm bounding box, volume of 530,400 mm³ and cut1. Both the viewport and GLB meshes were stale. Now the warm export agrees with a cold export at 120 mm, 216,000 mm³ and no cuts. The test covers edits, simultaneous models, close and reopen, undo by rebuild and outside reload. It checks that a closed model can be collected and a repeated live export skips fingerprinting.
+
+A weak reference to the Model now scopes fast handle hits. A new model must pass the existing geometry and metadata checks to reuse a board entry. The fixture forces handle reuse across lifetimes. It does not measure how often FreeCAD recycles a handle or address arbitrary collisions within one live Model.
+
+The named journal-ahead checks put a real revision 2 NapkinJournal into a revision 1 FCStd file with its original NapkinRev and solid. After restart, branch refusal and ordinary reload both preserve the file hash. Reload keeps the file's one board, retains revision 2 and offers all four operations as dropped. The next save records each once against revision 1. No recovery policy changed.
+
+Both targeted suites, the corrected quick run, the thorough suite and clean full-scope `job.py test` passed. The clean run included 1,398 viewport, 3,050 scenario, 27 export and 147 worker-link checks.
+
+Changed from the brief: The brief highlighted board entries. I also scoped GLB and ghost mesh keys and reset stock frames on rebuild and staged reload because they also use native handles.
+Changed from the brief: The new helper call exposed a stalled test reader. I allowed FreeCAD progress output before the response marker so the reader can consume the reply.
+Behaviour choices: Keep fast hits for the same live model and verify cross-document reuse by geometry (G01, G09). Keep the embedded journal and existing outside-edit recovery rules (A44, A36).
+Follow-up: None required.
+For the integrator: Normal merge.
+Result: 43942115; job.py test and thorough suite passed, including 27 export and 147 worker-link checks; scoped export cache hits to the live model and verified journal-ahead reload and save.
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H597 — Make test failures and long job limits visible (T279)
+
+Author: cedar | Date: 2026-12-15 | Status: resolved | For: large
+Kind: investigation
+Item: T279
+References: T279, G15, P24
+Brief effort: files_read=5 questions=0 revisions=0 full=true
+
+Today (2026-12-15): featuretest.sh filters detail through ^FAIL. gate.sh prints a final verdict and appends JSONL. job.py run uses HUNG_AFTER. T278 is deferred.
+Reading path: tools/job.py run and _cmd_run, tools/featuretest.sh first run and final reporting, tools/gate.sh finish_gate, tools/test_featuretest.py.
+Touches: tools/job.py, tools/featuretest.sh, tools/gate.sh, tools/test_featuretest.py, tools/test_integrate.py
+
+Request:
+- Preserve the gate summary and exit semantics. Provide a reliable one-line verdict file in the run output, never a previous run’s result. Include concise actionable context when a failing feature emits no FAIL line, including script errors and timeouts. Keep successful output compact.
+- Check actual load warnings and watchdog behavior. Make timing contention and limits visible when relevant, using existing load mechanisms. Preserve bounded execution. No mutation scoring, coverage changes or T278 work. Avoid new startup text.
+
+Checks: Demonstrate pass, failure without FAIL, rerun and timeout in disposable output. Check shell syntax, feature selection and integration checks. Follow G15. Run python3 tools/job.py test. Report before/after evidence and remaining limits in the response.
+
+Response — Codex (codex-larch-1216-074845), 2026-12-16:
+
+Branch codex/h597-workflow-diagnostics, commit 9f94e28a. No new IDs or open questions.
+
+In a disposable checkout I ran the same four cases before and after. The gate exits stayed 0, 1, 0, 1. Previously none left a local verdict. Each now leaves one line in its own fresh gate directory, matching stdout and the JSONL line plus the starting HEAD and clean flag. Making the JSONL path unwritable still left the local verdict.
+
+- A clean pass kept the compact summary.
+- A crash that printed no FAIL line previously showed only the exit code. Both attempts now show RuntimeError and the missing fixture board.
+- A script error with exit 0 previously left a generic first-run marker. The log now shows draft.gd:21 and identifies the successful retry. A persistent script error still fails, even with a passing test summary.
+- The one-second idle stop used to say “last lines” and omit them. Now “waiting for mesh” appears once per attempt with exit 143. Empty output and an ordinary FAIL also failed by name.
+
+Previously job.py run had no load warning and accepted a child's --limit as its own. A 1.5 s child with --limit 1 now exits 0 instead of 124. A wrapper --limit 1 still stops sleep 5 with exit 124, and zero is rejected with exit 2. On eight cores I saw a load warning at 41.31 and a live progress line at 36.90 with 540 of 600 seconds left. The watchdog uses monotonic time, starts after the merge-gate wait and includes lane waits. Load is advisory, and longer jobs still need an explicit positive --limit in seconds before --.
+
+Changed from the brief: Touches listed the three tools and two test files. The commit hook also regenerated docs/dependency-map.md for job.py's new load_slack.py import (P73).
+Behaviour choices: Use load_slack.sample() to warn on stderr when one-minute load exceeds the CPU count. Keep P40's fixed deadline and include the remaining budget in the existing minute updates (P24).
+Behaviour choices: Publish verdict.txt by rename only on completion. An interrupted run can lack a verdict. Keep full logs and bound extra context to three tail lines or three script errors with locations, 240 characters per line (T279, C07).
+
+Checks: bash -n on both scripts, git diff --check, tools/TEST_YOUR_CODE_FAST.sh and clean python3 tools/job.py test via job.py run. Used disposable examples per G15. No changes to selection, coverage or scoring.
+
+Result: 9f94e28a; clean full-scope job.py test passed including 56 feature-runner, 93 selection, 251 integration, 1,398 viewport and 3,050 scenario checks; saved each gate verdict with its commit, surfaced failed attempts and timeouts, and made load and fixed job limits visible.
+
+Resolution: merged into main by the integrator, 2026-12-16.

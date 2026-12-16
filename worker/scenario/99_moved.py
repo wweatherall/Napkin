@@ -1,8 +1,10 @@
-"""T189: replay one model through five rigid transforms and compare FreeCAD's answers."""
+"""T189/T273: replay models through rigid transforms (turns and reflections) and compare FreeCAD's answers."""
+from copy import deepcopy
 from itertools import product
-from math import isclose
+from math import isclose, sqrt
 
 import FreeCAD as App
+import Part
 
 from export import material_of
 from scenario.context import face
@@ -68,6 +70,27 @@ def _transforms():
     return {"translation": shift, **turns, "mirror x": mirror}
 
 
+def _rotation_matrix(centre, axis, angle):
+    u = App.Vector(*axis)
+    u.normalize()
+    c = App.Vector(*centre)
+    rot = App.Rotation(u, angle)
+    return App.Placement(c - rot.multVec(c), rot).toMatrix()
+
+
+def _reflection_matrix(point, normal):
+    n = App.Vector(*normal)
+    n.normalize()
+    p = App.Vector(*point)
+    d = p.dot(n)
+    return App.Matrix(
+        1 - 2 * n.x * n.x, -2 * n.x * n.y, -2 * n.x * n.z, 2 * d * n.x,
+        -2 * n.y * n.x, 1 - 2 * n.y * n.y, -2 * n.y * n.z, 2 * d * n.y,
+        -2 * n.z * n.x, -2 * n.z * n.y, 1 - 2 * n.z * n.z, 2 * d * n.z,
+        0, 0, 0, 1,
+    )
+
+
 def _box(bb):
     return bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax
 
@@ -88,7 +111,10 @@ def _build(ctx, label, ops):
             shape = model.world_shape(obj)
             solids = shape.Solids
             center = solids[0].CenterOfMass if len(solids) == 1 else None
+            circles = [(App.Vector(e.Curve.Center), App.Vector(e.Curve.Axis), float(e.Curve.Radius))
+                       for e in shape.Edges if isinstance(e.Curve, Part.Circle)]
             boards[bid] = dict(volume=shape.Volume, box=_box(shape.BoundBox), center=center,
+                               vertices=[v.Point for v in shape.Vertexes], circles=circles,
                                grain=model.grain_world(obj), material=material_of(model, obj))
         groups = {gid: sorted(member.BodyId for member in model.assembly_members(group)) for gid, group in model.assemblies().items()}
         return boards, groups
@@ -101,13 +127,47 @@ def _transform_box(box, T):
     return tuple(f(values) for f in (min, max) for values in zip(*corners))
 
 
+def _independent_box(board, T):
+    """Exact tight AABB of board's independently transformed geometry (vertices and circular edges)."""
+    pts = [transform_point(T, p) for p in board["vertices"]]
+    lo = [min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)]
+    hi = [max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)]
+    for center, axis, radius in board["circles"]:
+        tc = transform_point(T, center)
+        ta = transform_direction(T, axis)
+        ta.normalize()
+        for i, comp in enumerate((ta.x, ta.y, ta.z)):
+            ext = radius * sqrt(max(0.0, 1.0 - comp * comp))
+            lo[i] = min(lo[i], tc[i] - ext)
+            hi[i] = max(hi[i], tc[i] + ext)
+    return tuple(lo + hi)
+
+
 def _same_box(expected, actual):
     return all(isclose(a, b, rel_tol=0, abs_tol=BOX_TOL) for a, b in zip(expected, actual))
+
+
+def _same_vertices(expected, actual):
+    if len(expected) != len(actual) or not expected:
+        return False
+    forward = max(min((p - q).Length for q in actual) for p in expected)
+    backward = max(min((q - p).Length for p in expected) for q in actual)
+    return max(forward, backward) <= BOX_TOL
 
 
 def _same_grain(expected, actual):
     # Wood grain describes an axis, so either sign represents the same grain.
     return min((expected - actual).Length, (expected + actual).Length) <= 1e-6
+
+
+def _signed_area(points, normal):
+    n = App.Vector(*normal)
+    n.normalize()
+    pts = [App.Vector(*p) for p in points]
+    total = App.Vector()
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        total += (a - pts[0]).cross(b - pts[0])
+    return 0.5 * total.dot(n)
 
 
 def _compare(ctx, label, T, before, after):
@@ -148,24 +208,52 @@ def _compare(ctx, label, T, before, after):
               and not move_mirror_differences, move_mirror_differences)
 
 
-def _probe_frame(ctx, op, label, T, legacy_box):
-    """Measure reported frame limitations separately from the strict model comparison."""
+def _check_profile_transform(ctx, op, label, T, *, control_op=None, control_body="frame_probe",
+                             expected_box=None, expect_canon_inverse=False):
+    """Verify a profile op under T against independently transformed vertices, real app control, and inverse."""
     body = "frame_probe"
     ops = [op, _board(body, op["id"], 10)]
-    before, _ = _build(ctx, op["id"] + " original", ops)
-    after, _ = _build(ctx, op["id"] + " " + label, transform_ops(ops, T))
+    original_snapshot = deepcopy(ops)
+    before, _ = _build(ctx, f"{op['id']} {label} original", ops)
+    moved_ops = transform_ops(ops, T)
+    ctx.check(f"moved: {label}: {op['id']} input ops unchanged", ops == original_snapshot)
+    after, _ = _build(ctx, f"{op['id']} {label}", moved_ops)
     if body not in before or body not in after:
         return  # The acceptance checks above already identify the failed op.
-    expected = _transform_box(before[body]["box"], T)
-    actual = after[body]["box"]
-    known = legacy_box(expected)
-    agrees = _same_box(expected, actual)
-    if not agrees:
-        print(f"FINDING moved: {label}: {op['id']} ({op['type']}) "
-              f"expected {tuple(round(v, 3) for v in expected)}, got {tuple(round(v, 3) for v in actual)}",
-              flush=True)
+
+    expected_verts = [transform_point(T, p) for p in before[body]["vertices"]]
+    indep_box = _independent_box(before[body], T)
+    actual_box = after[body]["box"]
+    expected_center = transform_point(T, before[body]["center"])
+    ctx.check(f"moved: {label}: {op['id']} vertices match independent transform",
+              _same_vertices(expected_verts, after[body]["vertices"]),
+              (indep_box, actual_box))
     ctx.check(f"moved: {label}: {op['id']} frame bounds",
-              agrees or _same_box(known, actual), (expected, known, actual))
+              _same_box(indep_box, actual_box)
+              and (expected_box is None or _same_box(expected_box, actual_box)),
+              (indep_box, expected_box, actual_box))
+    ctx.check(f"moved: {label}: {op['id']} volume and center transformed",
+              isclose(before[body]["volume"], after[body]["volume"], rel_tol=1e-9, abs_tol=1e-3)
+              and (expected_center - after[body]["center"]).Length <= BOX_TOL,
+              ((before[body]["volume"], expected_center), (after[body]["volume"], after[body]["center"])))
+
+    if control_op is not None:
+        controlled, _ = _build(ctx, f"{op['id']} {label} app control", ops + [control_op])
+        if control_body in controlled:
+            ctrl = controlled[control_body]
+            ctx.check(f"moved: {label}: {op['id']} real app op agrees with independent geometry",
+                      _same_vertices(expected_verts, ctrl["vertices"]) and _same_box(indep_box, ctrl["box"]),
+                      (indep_box, ctrl["box"]))
+
+    restored_ops = transform_ops(moved_ops, T.inverse())
+    restored, _ = _build(ctx, f"{op['id']} {label} inverse", restored_ops)
+    if body in restored:
+        ctx.check(f"moved: {label}: {op['id']} inverse restores geometry",
+                  _same_vertices(before[body]["vertices"], restored[body]["vertices"])
+                  and _same_box(before[body]["box"], restored[body]["box"]),
+                  (before[body]["box"], restored[body]["box"]))
+    if expect_canon_inverse:
+        ctx.check(f"moved: {label}: {op['id']} inverse restores ops", canon(restored_ops) == canon(ops))
 
 
 def _check_unit_normal(ctx, T):
@@ -197,16 +285,72 @@ def run(ctx):
         moved_ops = transform_ops(ops, transform)
         restored = transform_ops(moved_ops, transform.inverse())
         ctx.check(f"moved: {label}: inverse restores ops", canon(restored) == canon(ops))
+        if label == "mirror x":
+            ring_op = next(op for op in moved_ops if op["id"] == "ring_board")
+            reg = ring_op["target"]["region"]
+            ctx.check("moved: mirror x: region outline and hole keep positive winding",
+                      _signed_area(reg["outline"], reg["normal"]) > 0
+                      and _signed_area(reg["holes"][0], reg["normal"]) > 0,
+                      (_signed_area(reg["outline"], reg["normal"]), _signed_area(reg["holes"][0], reg["normal"])))
         _compare(ctx, label, transform, original, _build(ctx, label, moved_ops))
 
-    # Without an explicit x, a horizontal rectangle chooses world X again after the turn.
+    # T273: strict checks against independent geometry, real app ops, inverse transforms, and oblique controls.
     implicit_rect = dict(id="implicit_rect", type="rect", size=[140, 90],
                          plane={"origin": [13, 24, 31], "normal": [0, 0, 1]})
-    _probe_frame(ctx, implicit_rect, "turn z", transforms["turn z"],
-                 lambda _: (-24, 13, 31, 116, 103, 41))
-
-    # Reconstructing a right-handed frame flips the local y sign after a reflection.
     offset_polygon = dict(id="offset_polygon", type="polygon", center=[11, 13], radius=12, sides=5,
                           plane={"origin": [43, 35, 80], "normal": [0, 0, 1], "xdir": [1, 0, 0]})
-    _probe_frame(ctx, offset_polygon, "mirror x", transforms["mirror x"],
-                 lambda box: tuple(v - 26 if i in (1, 4) else v for i, v in enumerate(box)))
+    offset_circle = dict(id="offset_circle", type="circle", center=[9, 14], radius=10,
+                         plane={"origin": [20, 15, 50], "normal": [0, 0, 1]})
+
+    _check_profile_transform(
+        ctx, implicit_rect, "turn z", transforms["turn z"],
+        control_op=dict(id="rot_ctrl", type="rotate", targets=["frame_probe"],
+                        centre=[0, 0, 0], axis=[0, 0, 1], angle=90),
+        expected_box=(-114.0, 13.0, 31.0, -24.0, 153.0, 41.0),
+    )
+    _check_profile_transform(
+        ctx, implicit_rect, "mirror x", transforms["mirror x"],
+        control_op=dict(id="mir_ctrl", type="mirror", targets=["frame_probe"], new_ids=["frame_probe_m"],
+                        plane={"point": [0, 0, 0], "normal": [1, 0, 0]}),
+        control_body="frame_probe_m",
+        expected_box=(-153.0, 24.0, 31.0, -13.0, 114.0, 41.0),
+    )
+    _check_profile_transform(
+        ctx, offset_polygon, "mirror x", transforms["mirror x"],
+        control_op=dict(id="mir_ctrl", type="mirror", targets=["frame_probe"], new_ids=["frame_probe_m"],
+                        plane={"point": [0, 0, 0], "normal": [1, 0, 0]}),
+        control_body="frame_probe_m",
+        expected_box=(-66.0, 36.587322, 80.0, -44.291796, 59.412678, 90.0),
+        expect_canon_inverse=True,
+    )
+    _check_profile_transform(
+        ctx, offset_circle, "mirror x", transforms["mirror x"],
+        control_op=dict(id="mir_ctrl", type="mirror", targets=["frame_probe"], new_ids=["frame_probe_m"],
+                        plane={"point": [0, 0, 0], "normal": [1, 0, 0]}),
+        control_body="frame_probe_m",
+    )
+    _check_profile_transform(
+        ctx, offset_circle, "turn z", transforms["turn z"],
+        control_op=dict(id="rot_ctrl", type="rotate", targets=["frame_probe"],
+                        centre=[0, 0, 0], axis=[0, 0, 1], angle=90),
+    )
+
+    oblique_turn = _rotation_matrix([5, -7, 11], [1, 2, 3], 37.0)
+    oblique_mirror = _reflection_matrix([5, -7, 11], [1, 2, -1])
+    _check_profile_transform(
+        ctx, implicit_rect, "oblique turn", oblique_turn,
+        control_op=dict(id="rot_ob_ctrl", type="rotate", targets=["frame_probe"],
+                        centre=[5, -7, 11], axis=[1, 2, 3], angle=37.0),
+    )
+    _check_profile_transform(
+        ctx, offset_polygon, "oblique mirror", oblique_mirror,
+        control_op=dict(id="mir_ob_ctrl", type="mirror", targets=["frame_probe"], new_ids=["frame_probe_m"],
+                        plane={"point": [5, -7, 11], "normal": [1, 2, -1]}),
+        control_body="frame_probe_m",
+        expect_canon_inverse=True,
+    )
+    _check_profile_transform(
+        ctx, offset_circle, "oblique turn", oblique_turn,
+        control_op=dict(id="rot_ob_ctrl", type="rotate", targets=["frame_probe"],
+                        centre=[5, -7, 11], axis=[1, 2, 3], angle=37.0),
+    )

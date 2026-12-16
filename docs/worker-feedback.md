@@ -1440,3 +1440,30 @@
 ### 2026-12-15 23:22 — H592 (gemini, 104f39f9-4718-4a3f-868e-3999a6c35d25, first submit)
 - **How was working on this job in our code base?** The brief was clear, well-scoped, and gave an exact reading path that let me reproduce the bookcase CairoSVG skip and verify the live sync path immediately. Naming both stale-output and edit-re-export failure modes in What can fail made the edge-case checks straightforward.
 - **Any improvements you can think of?** Note that passing --models=99_bookcase.py (with =) or running via tools/RUN_ONE_TEST.sh avoids freecadcmd treating a space-separated filename after --models as a second script path.
+### 2026-12-15 20:20 — H590 (gemini, e294cedb-f896-4b75-bcbd-276d770c9ca9, first submit)
+- **How was working on this job in our code base?** Clear, thorough bug brief with exact reproduction steps and clear What can fail cases.
+- **Any improvements you can think of?** Note in test_link_composite.py that calling freecad_save (_fc_proc) repeatedly after multiple worker kills can hang intermittently, whereas reusing a real FreeCAD-saved .FCStd via put() is fast and deterministic.
+
+### 2026-12-15 23:11 — H590 (gemini, h590-resume-1215-230213, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Sharp, concrete review catch: rev > base_rev was indeed insufficient proof against a swapped valid Napkin document, and same-rev reopen needed session_id proof.
+- **Any improvements you can think of?** None — the return note gave the exact failure scenarios and expectations clearly.
+### 2026-12-15 23:02 — H591 (gemini, 117b6bbf-6c0a-459e-bcf2-b823c647dd40, first submit)
+- **How was working on this job in our code base?** The brief was crisp and well-scoped: separating production controls from scenario.moved first made the exact root cause obvious in minutes, and naming the expected bounds made verification unambiguous.
+- **Any improvements you can think of?** Note in worker/CLAUDE.md or moved.py docstring that scenario.moved.transform_ops only covers rigid orthogonal transforms and does not yet map EdgeRef/board_apply_step if future moved-model scenarios add dress-ups.
+### 2026-12-16 00:34 — H593 (gemini, ef7dfbdb-306e-42f2-9bf9-18e65ac6be7d, first submit)
+- **How was working on this job in our code base?** Smooth and genuinely illuminating investigation: tools/quicktest.sh --viewport-only --section <name>:<func> made iterating on individual quick checks (like move_tab_snap) take 3 seconds instead of 45 seconds, and separating the harness races from the RectTool/CircleTool click-without-motion app boundary was super crisp.
+- **Any improvements you can think of?** Adding a tiny opt-in frame-delay hook (TEST_FRAME_DELAY_MS) directly in harness.gd made controlled frame-stall testing trivial without patching; a follow-up to make rect_tool/circle_tool/polygon_tool click(screen) update from screen like release(screen) and line_tool/arc_tool do, plus filtering stray host pan/magnify gestures in main.gd fx_test mode, would close the remaining two boundaries.
+### 2026-12-16 00:51 — H596 (gemini, e8568e29-0dae-4ad5-a18d-55fd1f33b5a9, first submit)
+- **How was working on this job in our code base?** Smooth, well-scoped investigation: the reading path pointed straight at every subtle gap (return_job clearing questions before notes, multi-branch stacking picking one done branch, cross-agent session env suffixing, and abandoned launch windows skipped after same-agent replacement takes), and disposable repos + fakes made verifying all six areas fast and completely isolated.
+- **Any improvements you can think of?** Note in tools/job.py's locked() docstring that returning early inside the context manager still writes back the queue file, so refusal checks that must avoid touching the queue file belong before entering locked().
+
+### 2026-12-16 01:38 — H603 (gemini, dfc2ebbf-6f7e-41ab-b378-9de73280c3be, first submit)
+- **How was working on this job in our code base?** The brief's Today snapshot, exact reading path (naming every function in job.py plus startup.py and H532 fixtures), and three concrete 'What can fail' scenarios made the root cause and invariants immediately clear.
+- **Any improvements you can think of?** None major; noting that handoff.touches_named requires a repo-relative path with a slash (e.g. tools/a.py) when building synthetic fixtures in test_integrate.py saves a quick surprise.
+
+### 2026-12-16 07:48 — H594 (codex, 01a27f10-10c2-7731-99b4-c2c1ade65f37, first submit)
+- **How was working on this job in our code base?** The native export probe and H590 restart fixtures made it easy to test real FreeCAD solids and the embedded journal. Forcing a handle collision made the before and after comparison reproducible.
+- **Any improvements you can think of?** Give the test helper a bounded reply wait and report its latest output on timeout. Both ends were waiting for input when the initial run stalled, and the last passing assertion alone did not explain it.
+### 2026-12-16 08:03 — H597 (codex, 01a27f1c-ddb1-7d12-946c-ab541f33e584, first submit)
+- **How was working on this job in our code base?** The brief pointed to the right three functions. A disposable gate made it easy to check that the first script error stayed visible while a successful retry still passed.
+- **Any improvements you can think of?** For future runner changes, include a redirected run in the manual checks. Watching the log during the run caught progress messages that were buffered until exit.

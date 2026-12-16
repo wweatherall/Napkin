@@ -109,8 +109,8 @@ Token use: `../../09_Tools/MEASURE_TOKEN_USE.py` (outside the sandbox).
   `Kind: investigation` line. The Kind line selects Astra High, Neon High or Opus High in quota order even
   for one file. These jobs skip random routing. Review every result before merging.
 - For ordinary work (P89, P95, P109), keep a size in the brief. Touches sets the route for application code
-  (0–1 small, 2–3 medium, 4–5 large). Otherwise the hopper uses the written size. A brand such as
-  `For: large, gemini` binds the job to that provider. Quota and overrides belong to William and the watcher.
+  (0–1 small, 2–3 medium, 4–5 large). Otherwise the hopper uses the written size. Leave provider and model selection to Hopper
+  unless William explicitly requests a binding. Quota and overrides belong to William and the watcher.
   A missing For line keeps a job off the board. Check `grep H0NN BOARD.md` after committing it.
 - Two Ready jobs whose Touches overlap don't run at once (tell William before starting one that does); a shared file
   named with backticked functions (`viewport/main.gd (`redo`)`) overlaps only where the names meet (P45). A job meant

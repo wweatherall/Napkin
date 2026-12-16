@@ -442,12 +442,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
-| T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | On the board (H590) |
-| T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | On the board (H591) |
 | T274 | Shop drawings end to end: verify the drawing command on a fresh model (it still passes ... | On the board (H592) |
-| T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | On the board (H593, H594, H595) |
+| T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | On the board (H595) |
 | T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Open |
-| T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | On the board (H596, H597, H598) |
+| T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | On the board (H598) |
 | T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Open |
 | T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | On the board (H599) |
 | T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Open |
@@ -458,24 +456,25 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
 | T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |
-| T326 | Axis lines break up close in: with the origin behind the camera, the +Y axis draws as a... | Open |
+| T326 | Axis lines break up close in: with the origin behind the camera, the +Y axis draws as a... | On the board (H602) |
 | T330 | Move the organization's tools (job queue, hopper, integrator, handoffs, decision log, t... | Open |
 | T331 | Try what merged on 2026-12-11 in the app (rebuild with tools/BUILD_THE_APP.sh): grid sn... | Open |
 | T332 | Worker board kinds (architecture review 2026-12-11, Part 1 item 3): keep each operation... | Open |
-| T334 | Pull end taken from another object's face should stay linked to it (William, feedback 2... | Open |
-| T336 | Screw (hole tool) on curved faces: William asked 'do screws not work on curved surfaces... | Open |
-| T337 | Screw wave and failure: amber wave should run down the screw's shaft from the head, sho... | Open |
-| T339 | Model history: genie-out-of-the-bottle effect on open and a small ghost picture per ste... | Open |
+| T334 | Pull end taken from another object's face should stay linked to it (William, feedback 2... | On the board (H600) |
+| T336 | Screw (hole tool) on curved faces: William asked 'do screws not work on curved surfaces... | On the board (H601) |
 | T340 | Saving tells the truth and can't be blocked by the render (G09; from an outside review,... | In progress |
 | T341 | One test selection for every runner (from an outside review, 2026-12-11). | In progress |
 | T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | In progress |
 | T344 | Refresh the Mirror and Move recorded-suite references: H493, H494 and H495 each found b... | In progress |
 | T345 | Linked values the way a spreadsheet links cells (William's model: Apple Numbers): in a ... | Open |
 | T347 | A group's Properties (William 225834: 'it would be nice to have the clickable history l... | Open |
-| T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Open |
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |
+| T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
+| T377 | Keep toolbar icons and hit targets stationary when selection and tool state change | On the board (H604) |
+| T378 | Temporarily fade occluding objects during Push/Pull to expose usable snap targets | On the board (H605) |
+| T379 | Build the Moravian workbench in Napkin for a later comparison with the original native ... | On the board (H606) |
 
 ## Tunables
 

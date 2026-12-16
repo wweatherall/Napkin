@@ -365,7 +365,9 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T268 | Keep the reading cost data current: tests/reading_cost.json was last refreshed 2026-11-... | Done |
 | T269 | Picking: Godot's ray against a board's trimesh collider can return the bottom face thro... | Done |
 | T270 | Old-file updater safety: update_old_files.py DEFAULT_PATHS includes William's 04_Napkin... | Done |
+| T271 | Saving edge case: after a crash during an outside-save wait, Keep Napkin's on the new w... | Done |
 | T272 | A fit's stored target point (SSTargetPoint) is set only when the fit is made, not after... | Done |
+| T273 | Plane orientation through turns and reflections: define how a normal-only plane carries... | Done |
 | T275 | Geometry checks on sloped and oblique faces: check Circle's radius on a sloped face; a ... | Done |
 | T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | Done |
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
@@ -409,9 +411,12 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | Done |
 | T333 | After the window cleanup: what next, from H477's measure (docs/proposals/phase-3-measur... | Done |
 | T335 | Push/Pull default: woodworking pulls are mostly a separate piece, not Join (William 202... | Done |
+| T337 | Screw wave and failure: amber wave should run down the screw's shaft from the head, sho... | Done |
 | T338 | Two separate things (William 2026-12-11 feedback 174016 and 173410; corrected by Willia... | Done |
+| T339 | Model history: genie-out-of-the-bottle effect on open and a small ghost picture per ste... | Done |
 | T343 | Polar rows: Delete and Make Unique (found by H494 and H495; wrong before and after both). | Done |
 | T346 | Four bugs from William's feedback, 2026-12-11 22:54-23:02, all in ~/Documents/Napkin/Un... | Done |
+| T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Done |
 | T349 | Mirror suite: press Escape twice after a typed value (T319 made one Escape clear the ke... | Done |
 | T350 | Snap: the straight-edge fallback H397 added to inference.gd snap() runs for any picked ... | Done |
 | T351 | Row names in Properties read alike for every kind: today a linear row is 'Array of 4 Re... | Done |

@@ -17,6 +17,7 @@ import json
 import math
 import os
 import re
+import secrets
 import shutil
 import tempfile
 import zipfile
@@ -40,6 +41,7 @@ from export import (
     drawing_content,
     refresh_plan_sources,
     restore_drawings,
+    export_key,
     shape_fingerprint,
     shape_key,
     write_glb,
@@ -475,6 +477,26 @@ def file_rev(path):
     return int(m.group(1)) if m else None
 
 
+def inspect_disk_state(path):
+    """Read-only check of a .FCStd on disk: its NapkinRev and whether it is external (not a matching Napkin save)."""
+    with zipfile.ZipFile(path) as z:
+        root = ET.fromstring(z.read("Document.xml"))
+    meta = {item.get("key"): item.get("value")
+            for item in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
+    rev = int(meta.get("NapkinRev", "0") or 0)
+    j = None
+    raw_j = meta.get("NapkinJournal")
+    if raw_j:
+        try:
+            j = _validate_journal_dict(json.loads(raw_j), require_sha=False)
+        except ValueError:
+            j = None
+    csha = meta.get("NapkinContentSha256")
+    content_ok = bool(csha and csha == content_sha256(path))
+    external = not (j and content_ok and int(j.get("rev", -1)) == rev)
+    return {"rev": rev, "external": external, "keep_token": meta.get("NapkinKeepToken") or None}
+
+
 # Display units saved in doc.Meta["NapkinUnits"] (I57, I62): canonical "<format>:<rounding>" strings.
 # Unrecognized or absent values read as None so opening never fails (I62).
 UNIT_SPECS = {
@@ -559,6 +581,7 @@ class Session:
 
     def __init__(self, model_path, fresh=False, outside_reload=False):
         self.path = os.path.abspath(model_path) if model_path else None
+        self.session_id = secrets.token_hex(16)
         self.applied = []
         self.ids = IdRegistry()
         self.undo_floor = 0
@@ -610,6 +633,7 @@ class Session:
         self.doc.Label = self._doc_label()
         self.doc.UndoMode = 1
         self.model = Model(self.doc)
+        self.frame_cache = {}
         self.glb_dirty = True
 
     def _load_file(self, path=None):
@@ -942,6 +966,7 @@ class Session:
         try:
             staged = copy(self)
             staged.doc, staged.model = doc, model
+            staged.frame_cache = {}
             doc.FileName = self.path
             doc.Label = os.path.splitext(os.path.basename(self.path))[0]
             staged.glb_dirty = True
@@ -1299,7 +1324,7 @@ class Session:
             # The entry's key: its world shape and placement (shape_key), paint, component name, and what the grain
             # reads besides those (m.grain_key: the SSGrain a Turn Grain sets, through mirrors). grain_world itself
             # (a tip bound box per board, 15 ms on 200 boards) runs only on a miss (H464, H262 section 5).
-            key = (shape_key(obj), material_of(m, obj), component_of(m, obj), m.grain_key(obj))
+            key = (export_key(m, shape_key(obj)), material_of(m, obj), component_of(m, obj), m.grain_key(obj))
             hit = _ENTRY_CACHE.get(bid)
             ws = fp = None
             if not hit or hit[0] != key:
@@ -1374,7 +1399,7 @@ class Session:
             self.dirty = True
         return changed
 
-    def save(self, outdir=None, *, expected_sig=None):
+    def save(self, outdir=None, *, expected_sig=None, keep_token=None):
         """Atomic autosave: write a copy beside the file, then swap it in (A42). The drawing's views are not
         part of saving: write_views makes them when a sync asks for a drawing (H249)."""
         if not self.path:
@@ -1388,6 +1413,10 @@ class Session:
         meta["NapkinRev"] = str(self.rev)
         if self.units is not None:
             meta["NapkinUnits"] = self.units
+        if keep_token:
+            meta["NapkinKeepToken"] = str(keep_token)
+        else:
+            meta.pop("NapkinKeepToken", None)
         checkpoint = self._pick_checkpoint()
         meta["NapkinJournal"] = json.dumps(self._journal(self.rev, checkpoint), separators=(",", ":"))
         meta.pop("NapkinContentSha256", None)

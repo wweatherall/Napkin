@@ -133,6 +133,8 @@ func _close_window() -> void:
 # OUTSIDE_SAVE_WAIT, a dialog asks: Use FreeCAD's version (reload; the unfinished actions stay in the journal) or
 # Keep Napkin's (FreeCAD's file copied aside first). The worker writes nothing over FreeCAD's save meanwhile.
 const OUTSIDE_SAVE_WAIT := 10.0  # tunable: Seconds pending actions have to land after a save in FreeCAD before Napkin asks which version to keep. (A36)
+const UNRECOVERABLE_KEEP_TEXT := "Napkin couldn’t recover its original model. FreeCAD’s file is unchanged. Your pending edits are still in this window."
+const UNCERTAIN_KEEP_TEXT := "Napkin lost the FreeCAD worker while saving your version and can’t confirm whether the file on disk was updated. Your pending edits are still in this window."
 var _outside_try := 0               # numbers each wait, so an old wait's timer can't ask
 var _outside_dialog: ConfirmationDialog
 var outside_question_model := ""  # the open Godot dialog, or the question simulated in test mode
@@ -144,6 +146,7 @@ var outside_closed := 0            # tests: questions that automatically closed 
 
 
 func on_outside_waiting() -> void:
+	if m.doc.outside.get("keep_unrecoverable", false): return
 	status.worker_message("FreeCAD saved %s - waiting for Napkin's last actions to land" % m.doc.model_path.get_file())
 	_outside_try += 1
 	if m.doc.outside.get("freecad", false): return
@@ -154,6 +157,9 @@ func on_outside_waiting() -> void:
 
 
 func ask_outside() -> void:
+	if m.doc.outside.get("keep_unrecoverable", false):
+		_show_unrecoverable_keep()
+		return
 	if outside_question_model == m.doc.model_path: return
 	var reason := "they hadn't landed after %d s" % int(OUTSIDE_SAVE_WAIT)
 	if not m.client.connected or (m.worker.worker_pid > 0 and not OS.is_process_running(m.worker.worker_pid)):
@@ -184,6 +190,14 @@ func on_outside_keep_failed(error: String) -> void:
 	status.sync_failed(error)
 	m.worker.log_worker("outside save of %s: %s" % [m.doc.model_path, error])
 	_outside_try += 1
+	if m.doc.outside.get("keep_unrecoverable", false):
+		var try_then := _outside_try
+		var show_recovery := func() -> void:
+			if _outside_try != try_then or m.doc.outside.is_empty() or m.doc.outside_seq >= 0:
+				return
+			_show_unrecoverable_keep()
+		show_recovery.call_deferred()
+		return
 	if m.doc.outside.get("freecad", false): return
 	var try_then := _outside_try
 	# The macOS alert handles its choice on the same call stack. Reopen on the next turn.
@@ -195,6 +209,41 @@ func on_outside_keep_failed(error: String) -> void:
 		else:
 			_show_outside_question(_outside_question_text, _outside_question_reason)
 	ask_again.call_deferred()
+
+
+func _show_unrecoverable_keep() -> void:
+	var uncertain: bool = bool(m.doc.outside.get("keep_uncertain", false))
+	var reason := "uncertain" if uncertain else "unrecoverable"
+	var lead := UNCERTAIN_KEEP_TEXT if uncertain else UNRECOVERABLE_KEEP_TEXT
+	if outside_question_model == m.doc.model_path and _outside_question_reason == reason: return
+	dismiss_outside_question()
+	_outside_question_text = lead
+	_outside_question_reason = reason
+	if m.test_mode:
+		outside_question_model = m.doc.model_path
+		outside_asked.append(lead)
+		return
+	var title := "Couldn’t confirm Napkin’s save" if uncertain else "Couldn’t recover Napkin’s model"
+	var text := (lead
+		+ "\n\nUse FreeCAD's version: its file becomes the model.\n"
+		+ "Keep edits in window: leave the file on disk untouched and keep your pending edits here.")
+	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG):
+		DisplayServer.dialog_show(title, text, PackedStringArray(["Use FreeCAD's version", "Keep edits in window"]),
+			func(i: int) -> void:
+				if i == 0: outside_choice("freecad")
+				else: dismiss_outside_question())
+		return
+	var dlg := ConfirmationDialog.new()
+	_outside_dialog = dlg
+	outside_question_model = m.doc.model_path
+	dlg.title = title
+	dlg.dialog_text = text
+	dlg.ok_button_text = "Use FreeCAD's version"
+	dlg.cancel_button_text = "Keep edits in window"
+	dlg.confirmed.connect(func() -> void: outside_choice("freecad"))
+	dlg.canceled.connect(func() -> void: dismiss_outside_question())
+	add_child(dlg)
+	dlg.popup_centered()
 
 
 func _show_outside_question(text: String, reason: String) -> void:
@@ -240,6 +289,7 @@ func on_outside_actions_landed() -> void:
 
 func outside_choice(choice: String) -> void:
 	if m.doc.outside.is_empty() or m.doc.outside_seq >= 0: return
+	if choice == "mine" and m.doc.outside.get("keep_unrecoverable", false): return
 	dismiss_outside_question()
 	if choice == "mine":
 		m.measure.flush_units_if_dirty()

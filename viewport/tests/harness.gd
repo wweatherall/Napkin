@@ -14,6 +14,64 @@ var _q_mark := 0
 var _q_fresh_ms := 0
 var _test_slack := 1.0
 var _held_keys := {}
+var _frame_delay_ms := 0
+var _frame_delay_every := 1
+var _frame_delay_tick := 0
+var _pending_input := []
+var _cursor_node: Node2D
+
+
+func _process(_delta: float) -> void:
+	if _frame_delay_ms > 0:
+		_frame_delay_tick += 1
+		if _frame_delay_tick % _frame_delay_every == 0:
+			OS.delay_msec(_frame_delay_ms)
+
+
+func _input(e: InputEvent) -> void:
+	if _pending_input.is_empty(): return
+	for i in _pending_input.size():
+		if _event_matches(e, _pending_input[i]):
+			_pending_input.remove_at(i)
+			return
+
+
+static func _event_matches(e: InputEvent, want: InputEvent) -> bool:
+	if e.get_class() != want.get_class(): return false
+	if e is InputEventMouseMotion:
+		return e.position.distance_to(want.position) <= 0.5
+	if e is InputEventMouseButton:
+		return e.button_index == want.button_index and e.pressed == want.pressed \
+			and e.double_click == want.double_click and e.position.distance_to(want.position) <= 0.5
+	if e is InputEventKey:
+		return e.keycode == want.keycode and e.unicode == want.unicode and e.pressed == want.pressed \
+			and e.shift_pressed == want.shift_pressed and e.meta_pressed == want.meta_pressed \
+			and e.ctrl_pressed == want.ctrl_pressed and e.alt_pressed == want.alt_pressed
+	return true
+
+
+func _cursor() -> Node2D:
+	return _cursor_node if _cursor_node != null else m.cursor2d
+
+
+func _deliver(events: Array, cursor_pos = null, frames := 1) -> void:
+	# Flush any pre-existing stray OS events before moving the test cursor, then dispatch synchronously
+	# so stray pointer motion cannot accumulate with synthetic coordinates (H593).
+	Input.flush_buffered_events()
+	var cursor := _cursor()
+	if cursor_pos is Vector2 and cursor != null:
+		cursor.position = cursor_pos
+	_pending_input.clear()
+	for ev in events:
+		_pending_input.append(ev)
+	for ev in events:
+		Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	if not _pending_input.is_empty():
+		await until(func(): return _pending_input.is_empty(), 2000)
+		_pending_input.clear()
+	if frames > 0:
+		await _frames(frames)
 
 
 class FakeStatus extends RefCounted:
@@ -31,55 +89,54 @@ func _ready() -> void:
 	Inference.pin_grid(Inference.GRID)   # the suites were written for a 10 mm snap at any zoom; snap_grid unpins (H439)
 	var inherited := OS.get_environment("TEST_SLACK").to_float()
 	_test_slack = inherited if inherited >= 1.0 and inherited <= 4.0 else _load_sample().y
+	_frame_delay_ms = maxi(0, OS.get_environment("TEST_FRAME_DELAY_MS").to_int())
+	_frame_delay_every = maxi(1, OS.get_environment("TEST_FRAME_DELAY_EVERY").to_int())
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
 
 
 func _make_fake_cursor() -> void:
 	var layer := CanvasLayer.new(); layer.layer = 10; add_child(layer)
-	m.cursor2d = Node2D.new(); layer.add_child(m.cursor2d)
+	_cursor_node = Node2D.new(); layer.add_child(_cursor_node)
+	m.cursor2d = _cursor_node
 	var pts := PackedVector2Array([Vector2(0, 0), Vector2(0, 22), Vector2(6, 17), Vector2(10, 26), Vector2(14, 24), Vector2(10, 15), Vector2(17, 15)])
-	var poly := Polygon2D.new(); poly.polygon = pts; poly.color = Color.WHITE; m.cursor2d.add_child(poly)
+	var poly := Polygon2D.new(); poly.polygon = pts; poly.color = Color.WHITE; _cursor_node.add_child(poly)
 	var line := Line2D.new(); line.points = pts; line.add_point(Vector2(0, 0)); line.width = 1.5
-	line.default_color = Color.BLACK; m.cursor2d.add_child(line)
+	line.default_color = Color.BLACK; _cursor_node.add_child(line)
 
 func _drag_to(p_model: Vector3, frames: int) -> void:
 	if quick: frames = 2                         # quick test: start and end are what the tools act on (T48)
-	var a: Vector2 = m.cursor2d.position
-	var b := m.cam.unproject_position(Main.m2g(p_model))
+	var cursor := _cursor()
+	var cam: Camera3D = m.cam
+	var a: Vector2 = cursor.position
+	var b := cam.unproject_position(Main.m2g(p_model))
 	for i in range(1, frames + 1):
 		var s := a.lerp(b, ease(float(i) / frames, -2.0))
 		var ev := InputEventMouseMotion.new(); ev.position = s; ev.global_position = s
-		m.cursor2d.position = s
-		Input.parse_input_event(ev)
-		# Deliver each quick motion while the fake cursor still matches it. The next click uses the final preview.
-		if quick and m.suite == "quick": Input.flush_buffered_events()
-		await _frames(1)
+		await _deliver([ev], s, 1)
 
 func _press() -> void:
-	var s: Vector2 = m.cursor2d.position
+	var s: Vector2 = _cursor().position
+	var events := []
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pressed
 		ev.position = s; ev.global_position = s
-		Input.parse_input_event(ev)
-	# Both edges are one test click, with no rendered frame between them.
-	if quick and m.suite == "quick": Input.flush_buffered_events()
-	await _frames(1)
+		events.append(ev)
+	# Both edges are one test click, delivered together with no frame gap between them (H593).
+	await _deliver(events, null, 1)
 
 func _click_at(p_model: Vector3) -> void:
 	await _drag_to(p_model, 6); await _press()
 
 func _double_click_at(p_model: Vector3) -> void:
 	await _drag_to(p_model, 6)
-	var s: Vector2 = m.cursor2d.position
+	var s: Vector2 = _cursor().position
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true; ev.double_click = true
 	ev.position = s; ev.global_position = s
-	Input.parse_input_event(ev)
 	var up := ev.duplicate(); up.pressed = false; up.double_click = false
-	Input.parse_input_event(up)
-	await _frames(1)
+	await _deliver([ev, up], null, 1)
 
 ## menus.gd's run drops a repeat of the same command within 150 ms (the menu and its key both fired). A person's
 ## two presses are never that close, but a --fast run's can be (T85): wait the filter out before each press.
@@ -94,16 +151,15 @@ func _menu(tag: String) -> void:
 func _key_state(k: Key, down: bool) -> void:
 	_held_keys[k] = down
 	var ev := InputEventKey.new(); ev.keycode = k; ev.pressed = down
-	Input.parse_input_event(ev)
 	await _frames(1)
+	await _deliver([ev], null, 0)
 
 func _key_cmd(k: Key) -> void:
 	await _menu_settle()
 	var ev := InputEventKey.new(); ev.keycode = k; ev.pressed = true; ev.meta_pressed = true
-	Input.parse_input_event(ev)
 	var up := ev.duplicate(); up.pressed = false
-	Input.parse_input_event(up)
 	await _frames(1)
+	await _deliver([ev, up], null, 0)
 
 func _hold(frames: int) -> void:
 	await _frames(frames)
@@ -155,17 +211,18 @@ func _save_boards(tag: String) -> void:
 
 func _orbit_by(dyaw_deg: float, steps: int) -> void:
 	# real orbit input: right-button drag, so the tool sees exactly what a person's hand would send
+	var s: Vector2 = _cursor().position
 	var press := InputEventMouseButton.new(); press.button_index = MOUSE_BUTTON_RIGHT; press.pressed = true
-	press.position = m.cursor2d.position; Input.parse_input_event(press)
+	press.position = s; press.global_position = s
+	await _deliver([press], null, 0)
 	for i in steps:
 		var ev := InputEventMouseMotion.new()
 		ev.relative = Vector2(-dyaw_deg / steps / rad_to_deg(0.008), 0)
-		ev.position = m.cursor2d.position
-		Input.parse_input_event(ev)
-		await _frames(1)
+		ev.position = s; ev.global_position = s
+		await _deliver([ev], null, 1)
 	var rel := InputEventMouseButton.new(); rel.button_index = MOUSE_BUTTON_RIGHT; rel.pressed = false
-	rel.position = m.cursor2d.position; Input.parse_input_event(rel)
-	await _frames(2)
+	rel.position = s; rel.global_position = s
+	await _deliver([rel], null, 2)
 
 func _grab(p_model: Vector3) -> void:
 	# Exercise the manual grab path, including when the fixture has a selection.
@@ -196,8 +253,7 @@ func _shown_ids() -> Array:
 
 func _gesture(ev: InputEvent) -> void:
 	ev.position = Vector2(640, 420)
-	Input.parse_input_event(ev)
-	await _frames(2)
+	await _deliver([ev], null, 2)
 
 func _screen_of(p_model: Vector3, nudge := Vector2(3, 2)) -> Vector2:
 	return m.cam.unproject_position(Main.m2g(p_model)) + nudge
@@ -222,11 +278,11 @@ func _restore_camera(saved: Dictionary, rig = null) -> void:
 	r.update_camera()
 
 func _button(pressed: bool) -> void:
+	var s: Vector2 = _cursor().position
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pressed
-	ev.position = m.cursor2d.position; ev.global_position = m.cursor2d.position
-	Input.parse_input_event(ev)
-	await _frames(1)
+	ev.position = s; ev.global_position = s
+	await _deliver([ev], null, 1)
 
 func _last_rect() -> Array:
 	var rs := m.doc.ops.filter(func(o): return o["type"] == "rect")
@@ -388,34 +444,38 @@ func _shot(name: String) -> void:
 		print("SHOT ", name, "  | ", m.ui_sync.text)
 
 func _mouse_to(p_model: Vector3) -> Vector2:
-	var s := m.cam.unproject_position(Main.m2g(p_model))
+	var cam: Camera3D = m.cam
+	var s := cam.unproject_position(Main.m2g(p_model))
 	var ev := InputEventMouseMotion.new()
 	ev.position = s; ev.global_position = s
-	Input.parse_input_event(ev)
-	await _frames(1)
+	await _deliver([ev], s, 1)
 	return s
 
 func _click(p_model: Vector3) -> void:
 	var s: Vector2 = await _mouse_to(p_model)
+	var events := []
 	for pressed in [true, false]:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pressed
 		ev.position = s; ev.global_position = s
-		Input.parse_input_event(ev)
-	await _frames(1)
+		events.append(ev)
+	await _deliver(events, null, 1)
 
 func _type(txt: String) -> void:
+	var events := []
 	for ch in txt:
 		var ev := InputEventKey.new()
 		ev.pressed = true
 		if ch == "\n": ev.keycode = KEY_ENTER
 		else: ev.unicode = ch.unicode_at(0); ev.keycode = OS.find_keycode_from_string(ch.to_upper())
-		Input.parse_input_event(ev)
 		var up := ev.duplicate(); up.pressed = false
-		Input.parse_input_event(up)
+		events.append(ev)
+		events.append(up)
 	await _frames(1)
+	await _deliver(events, null, 0)
 
-	await _wait_until(func(): return m.measure.length_pending.is_empty(), 10000, "typed length reply arrives from FreeCAD", txt)
+	var measure = m.measure
+	await _wait_until(func(): return measure.length_pending.is_empty(), 10000, "typed length reply arrives from FreeCAD", txt)
 
 ## Types into a panel field as William does (H448): focus it, select what's there, real key events, then finish:
 ## "enter" applies, "esc" puts the last applied value back, "click" clicks the view at `away` (leaving the field
@@ -435,18 +495,16 @@ func _type_in_field(field: LineEdit, text: String, finish := "enter", away := Ve
 func _key_shift(k: Key) -> void:
 	await _menu_settle()
 	var ev := InputEventKey.new(); ev.keycode = k; ev.pressed = true; ev.shift_pressed = true
-	Input.parse_input_event(ev)
 	var up := ev.duplicate(); up.pressed = false
-	Input.parse_input_event(up)
 	await _frames(1)
+	await _deliver([ev, up], null, 0)
 
 func _key_cmd_shift(k: Key) -> void:
 	await _menu_settle()
 	var ev := InputEventKey.new(); ev.keycode = k; ev.pressed = true; ev.meta_pressed = true; ev.shift_pressed = true
-	Input.parse_input_event(ev)
 	var up := ev.duplicate(); up.pressed = false
-	Input.parse_input_event(up)
 	await _frames(1)
+	await _deliver([ev, up], null, 0)
 
 func _key(k: Key) -> void:
 	await _menu_settle()
@@ -455,10 +513,9 @@ func _key(k: Key) -> void:
 	ev.meta_pressed = _held_keys.get(KEY_META, false) or Input.is_key_pressed(KEY_META)
 	ev.ctrl_pressed = _held_keys.get(KEY_CTRL, false) or Input.is_key_pressed(KEY_CTRL)
 	ev.alt_pressed = _held_keys.get(KEY_ALT, false) or Input.is_key_pressed(KEY_ALT)
-	Input.parse_input_event(ev)
 	var up := ev.duplicate(); up.pressed = false
-	Input.parse_input_event(up)
 	await _frames(1)
+	await _deliver([ev, up], null, 0)
 
 
 func snapped_hit(screen: Vector2) -> Dictionary:

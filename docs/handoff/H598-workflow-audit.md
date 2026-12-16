@@ -1,6 +1,6 @@
 ### H598 — Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279)
 
-Author: cedar | Date: 2026-12-15 | Status: queued (after H597) | For: large, gemini
+Author: cedar | Date: 2026-12-15 | Status: queued (after H597) | For: large
 Kind: investigation
 Item: T279
 Completes: T279

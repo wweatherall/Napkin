@@ -916,7 +916,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	if properties.handle_reference_input(e, infer): return
 	if (e is InputEventPanGesture or e is InputEventMagnifyGesture) and _repeat_gesture(e):
 		return       # Godot 4.6 hands an injected gesture over twice in the same frame (seen in tests); act once
+	var distance_before: float = camera_rig.dist
 	if camera_rig.handle_input(e):
+		if camera_rig.dist != distance_before:
+			feedback.record_zoom(e, distance_before, camera_rig.dist)
 		return
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT and e.pressed and e.double_click:

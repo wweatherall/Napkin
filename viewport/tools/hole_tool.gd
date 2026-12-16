@@ -238,6 +238,8 @@ func commit(t: Dictionary) -> Dictionary:
 			pieces.append(copy)
 	var wave := {"origin": t.center, "tris": ctx.model.triangles(t.body), "is_new": false,
 		"bodies": [t.body], "attach": "confirmed"}
+	if not pieces.is_empty():
+		wave = {"origin": t.center, "tris": pieces[0].tris, "is_new": true, "bodies": [], "attach": "shaft"}
 	op = ctx.document.append(op, {"pieces": pieces, "wave": wave})
 	hover = {}
 	ctx.view.clear_preview()

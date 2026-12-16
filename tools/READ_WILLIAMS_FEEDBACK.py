@@ -86,6 +86,39 @@ def _focus_suffix(ev: dict) -> str:
     return " in a text box"
 
 
+def zoom_summary(input_data: dict) -> list[str]:
+    """Use measured camera motion only. Old bundles and panel scrolls have wheel input alone."""
+    opened = input_data.get("opened_ms", 0)
+    runs = []
+    previous = None
+    for ev in input_data.get("mouse", []):
+        t = ev.get("t_ms", 0)
+        if not opened - 20000 <= t <= opened:
+            continue
+        kind = ev.get("kind")
+        if kind not in ("wheel", "pinch"):
+            if kind != "move":
+                previous = None
+            continue
+        a, b = ev.get("distance_before_m"), ev.get("distance_after_m")
+        if not (a and b and a > 0 and b > 0 and a != b):
+            previous = None
+            continue
+        direction = "in" if a > b else "out"
+        if previous and t - previous["end"] <= 500 and previous["kind"] == kind and previous["direction"] == direction and math.isclose(a, previous["b"]):
+            previous.update(end=t, b=b)
+        else:
+            previous = dict(start=t, end=t, kind=kind, direction=direction, a=a, b=b)
+            runs.append(previous)
+    summaries = []
+    for run in runs:
+        seconds = (run["end"] - run["start"]) / 1000
+        duration = f" over {seconds:.1f} s" if seconds >= 0.1 else ""
+        summaries.append(f"[{run['start']/1000:+.1f}s] {run['kind']} zoom {run['direction']} · "
+                         f"{run['a']:.3g} → {run['b']:.3g} m{duration}")
+    return summaries
+
+
 def replay_last_20s(input_data: dict) -> list[str]:
     opened_ms = int(input_data.get("opened_ms", 0))
     cutoff_ms = opened_ms - 20000
@@ -374,6 +407,8 @@ def print_bundle(bundle: Path, mark_read: bool = True) -> None:
     input_path = bundle / "input.json"
     if input_path.exists():
         inp = json.loads(input_path.read_text(encoding="utf-8"))
+        for zoom in zoom_summary(inp):
+            print(f"  {zoom}")
         steps = replay_last_20s(inp)
         print("\nReplay (last 20 s):")
         if steps:

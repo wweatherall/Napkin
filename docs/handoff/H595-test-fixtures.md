@@ -1,6 +1,6 @@
 ### H595 — Consolidate duplicate test setup and isolate Godot startup (T277)
 
-Author: cedar | Date: 2026-12-15 | Status: queued (after H593, H594) | For: large, gemini
+Author: cedar | Date: 2026-12-15 | Status: queued (after H594) | For: large
 Kind: investigation
 Item: T277
 Completes: T277
