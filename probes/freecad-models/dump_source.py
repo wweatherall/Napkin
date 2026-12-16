@@ -37,7 +37,8 @@ def dump_blend(path: Path) -> None:
     expr = r"""
 import bpy, mathutils
 deps = bpy.context.evaluated_depsgraph_get()
-print('=== BLEND OBJECTS (world bounds in mm) ===')
+us = bpy.context.scene.unit_settings
+print(f'=== BLEND OBJECTS (world bounds in mm; unit_system={us.system} scale_length={us.scale_length}) ===')
 for o in sorted(bpy.data.objects, key=lambda x: x.name):
     if o.type in ('LIGHT', 'CAMERA'):
         continue
