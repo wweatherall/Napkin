@@ -1440,3 +1440,7 @@
 ### 2026-12-15 20:20 — H590 (gemini, e294cedb-f896-4b75-bcbd-276d770c9ca9, first submit)
 - **How was working on this job in our code base?** Clear, thorough bug brief with exact reproduction steps and clear What can fail cases.
 - **Any improvements you can think of?** Note in test_link_composite.py that calling freecad_save (_fc_proc) repeatedly after multiple worker kills can hang intermittently, whereas reusing a real FreeCAD-saved .FCStd via put() is fast and deterministic.
+
+### 2026-12-15 23:11 — H590 (gemini, h590-resume-1215-230213, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** Sharp, concrete review catch: rev > base_rev was indeed insufficient proof against a swapped valid Napkin document, and same-rev reopen needed session_id proof.
+- **Any improvements you can think of?** None — the return note gave the exact failure scenarios and expectations clearly.
