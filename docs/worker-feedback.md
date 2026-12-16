@@ -1474,3 +1474,7 @@
 ### 2026-12-16 09:00 — H595 (codex, 01a27f48-4d48-78d3-8292-a17d5b684c62, first submit)
 - **How was working on this job in our code base?** The independent suite runner made it easy to compare every original check. Capturing requests at send time exposed a history test that had been editing its own evidence. The worker composites were harder to compare because the inventory misses generated labels.
 - **Any improvements you can think of?** For a worker test retirement, compare the full run's PASS labels with multiplicities and review the unmatched assertions. This caught five standalone camera checks in test_native.py.
+
+### 2026-12-16 11:40 — H608 (gemini, eb52f7b2-414b-4b61-9160-5c8fb7cd8d2c, first submit)
+- **How was working on this job in our code base?** Yes: the brief named the exact files, callers, and guard requirement clearly, and tool.gd already preloading Units made the refactor straightforward.
+- **Any improvements you can think of?** Nothing blocked me; the brief and reading path were crisp and well-scoped.
