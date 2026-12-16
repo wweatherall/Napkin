@@ -48612,6 +48612,106 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H594",
+      "merge_date": "2026-12-16",
+      "merge_commit": "c27395a8193d320c4803e5bd1916e3705d71b0d0",
+      "agent": "codex",
+      "model": "gpt-6.3-astra",
+      "kind": "worker op",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T277.md": 4,
+        "BOARD.md": 3,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 42,
+        "docs/handoff/H594-export-cache.md": 20,
+        "docs/worker-feedback.md": 4,
+        "worker/export.py": 18,
+        "worker/session.py": 5,
+        "worker/test_export.py": 75,
+        "worker/test_link_composite.py": 34
+      },
+      "changed_file_count": 11,
+      "lines_changed": 208,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a27f10-10c2-7731-99b4-c2c1ade65f37",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797428098.759692,
+          "ended": 1797428923.812743
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/testing.md",
+        "probes/H262-sync-probe/tworker.py",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/SUBMIT_JOB.py",
+        "tools/TEST_YOUR_CODE_FAST.sh",
+        "tools/TEST_YOUR_CODE_THOROUGHLY.sh",
+        "tools/freecad_probe.py",
+        "tools/fulltest.sh",
+        "tools/job.py",
+        "worker/CLAUDE.md",
+        "worker/board_kinds.py",
+        "worker/export.py",
+        "worker/serve.py",
+        "worker/session.py",
+        "worker/test_export.py",
+        "worker/test_link_composite.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 12,
+          "unique": 1219,
+          "repeated": 162
+        },
+        "tests": {
+          "files": 2,
+          "unique": 848,
+          "repeated": 84
+        },
+        "docs": {
+          "files": 3,
+          "unique": 371,
+          "repeated": 2
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 106,
+      "searches_with_unattributed_output": 44,
+      "tokens_before_first_edit": 412768,
+      "tokens_total": 4583153,
+      "tokens_by_kind": {
+        "fresh_input": 110916,
+        "cache_write": 0,
+        "cache_read": 4461380,
+        "output": 10857
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 81,
+        "search": 44,
+        "edit": 14,
+        "other": 117
+      },
+      "models": [
+        "gpt-6.3-astra"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
+    },
+    {
       "job": "H596",
       "merge_date": "2026-12-16",
       "merge_commit": "b533a03da1784c5c4e7735e3599020e772a82492",
@@ -48704,6 +48804,104 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 0
+    },
+    {
+      "job": "H597",
+      "merge_date": "2026-12-16",
+      "merge_commit": "df708df62a598a909b7d0747d5c9f75f3de767c4",
+      "agent": "codex",
+      "model": "gpt-6.3-astra",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T279.md": 4,
+        "BOARD.md": 3,
+        "docs/dependency-map.md": 4,
+        "docs/handoff-archive.md": 41,
+        "docs/handoff/H597-workflow-diagnostics.md": 17,
+        "docs/worker-feedback.md": 3,
+        "tools/featuretest.sh": 40,
+        "tools/gate.sh": 14,
+        "tools/job.py": 36
+      },
+      "changed_file_count": 10,
+      "lines_changed": 164,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a27f1c-ddb1-7d12-946c-ab541f33e584",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797428936.3267672,
+          "ended": 1797429795.1509812
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/worker-feedback.md",
+        "probes/README.md",
+        "tools/SUBMIT_JOB.py",
+        "tools/TEST_YOUR_CODE_FAST.sh",
+        "tools/WRITE_IN_YOUR_JOURNAL.py",
+        "tools/WRITE_IN_YOUR_LOG.py",
+        "tools/featuretest.sh",
+        "tools/gate.sh",
+        "tools/job.py",
+        "tools/lanes.py",
+        "tools/lanes.sh",
+        "tools/load_slack.py",
+        "tools/quicktest.sh",
+        "tools/test_featuretest.py",
+        "tools/test_integrate.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 11,
+          "unique": 1347,
+          "repeated": 46
+        },
+        "tests": {
+          "files": 2,
+          "unique": 139,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 3,
+          "unique": 148,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 163,
+      "searches_with_unattributed_output": 44,
+      "tokens_before_first_edit": 700206,
+      "tokens_total": 4619633,
+      "tokens_by_kind": {
+        "fresh_input": 84252,
+        "cache_write": 0,
+        "cache_read": 4522587,
+        "output": 12794
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 40,
+        "search": 44,
+        "edit": 7,
+        "other": 138
+      },
+      "models": [
+        "gpt-6.3-astra"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
     },
     {
       "job": "H603",
