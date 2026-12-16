@@ -1467,3 +1467,7 @@
 ### 2026-12-16 08:03 — H597 (codex, 01a27f1c-ddb1-7d12-946c-ab541f33e584, first submit)
 - **How was working on this job in our code base?** The brief pointed to the right three functions. A disposable gate made it easy to check that the first script error stayed visible while a successful retry still passed.
 - **Any improvements you can think of?** For future runner changes, include a redirected run in the manual checks. Watching the log during the run caught progress messages that were buffered until exit.
+
+### 2026-12-16 08:36 — H592 (gemini, 67b8e635-06f1-4b4f-8118-69712db072cc, resubmit)
+- **How was the review round: were the return notes clear, and what would have avoided the return?** The return note's exact repro recipe and cedar's mid-job review of 344aecdb were crisp and actionable, catching both the rollback double-failure backup deletion and the scratch-move ordering before resubmission.
+- **Any improvements you can think of?** Mid-job integrator Messages: edits dirty docs/handoff/ in the worker worktree, causing job.py test to label an otherwise clean commit as uncommitted changes; treating handoff-only changes as clean during job.py test would avoid spurious re-runs.
