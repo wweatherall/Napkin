@@ -1471,3 +1471,6 @@
 ### 2026-12-16 08:36 — H592 (gemini, 67b8e635-06f1-4b4f-8118-69712db072cc, resubmit)
 - **How was the review round: were the return notes clear, and what would have avoided the return?** The return note's exact repro recipe and cedar's mid-job review of 344aecdb were crisp and actionable, catching both the rollback double-failure backup deletion and the scratch-move ordering before resubmission.
 - **Any improvements you can think of?** Mid-job integrator Messages: edits dirty docs/handoff/ in the worker worktree, causing job.py test to label an otherwise clean commit as uncommitted changes; treating handoff-only changes as clean during job.py test would avoid spurious re-runs.
+### 2026-12-16 09:00 — H595 (codex, 01a27f48-4d48-78d3-8292-a17d5b684c62, first submit)
+- **How was working on this job in our code base?** The independent suite runner made it easy to compare every original check. Capturing requests at send time exposed a history test that had been editing its own evidence. The worker composites were harder to compare because the inventory misses generated labels.
+- **Any improvements you can think of?** For a worker test retirement, compare the full run's PASS labels with multiplicities and review the unmatched assertions. This caught five standalone camera checks in test_native.py.

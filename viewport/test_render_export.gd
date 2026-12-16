@@ -10,10 +10,8 @@ var passed := 0
 var failed := 0
 
 
-class FakeClient extends RefCounted:
+class ExportClient extends "res://tests/fake_client.gd":
 	var reply_handlers := {}
-	var sent := []
-	func send(msg: Dictionary) -> void: sent.append(msg)
 
 
 class FakeWindow extends Node:
@@ -69,7 +67,7 @@ func _go() -> void:
 	camera.fov = 45
 	root_add(camera)
 	camera.look_at_from_position(Vector3(1, 2, 3), Vector3.ZERO)
-	var client := FakeClient.new()
+	var client := ExportClient.new()
 	var status := Harness.FakeStatus.new()
 	var render = RenderExport.new(doc, client, camera, status, "/tools/render.py")
 	var opened := []

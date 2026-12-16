@@ -13,6 +13,8 @@ START=$SECONDS
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
 GD=/Applications/Godot.app/Contents/MacOS/Godot
+# After --, Cocoa reads -ApplePersistenceIgnoreState for this launch only.
+# Skip the hidden restore-windows prompt after a killed test (T277).
 # Only the gate uses this mode, after quicktest has parsed scripts and run feature tests.
 GATE_UI_ONLY=0
 for a in "$@"; do [ "$a" = "--gate-ui-only" ] && GATE_UI_ONLY=1; done
@@ -50,7 +52,7 @@ lane() {   # lane <n> <suites...>: its own worker, then each suite in turn
     local suite_start=$SECONDS
     for try in 1 2; do
       in_lane -- timeout 300 "$GD" --path viewport --audio-driver Dummy --position 1000,600 --log-file "$OUT/$suite/engine-$try.log" \
-        -- --$suite $FAST --out="$OUT/$suite/out" --shots="$OUT/$suite/shots" --port=$port \
+        -- --$suite $FAST --out="$OUT/$suite/out" --shots="$OUT/$suite/shots" --port=$port -ApplePersistenceIgnoreState YES \
         > "$OUT/$suite/godot.log" 2>&1
       local rc=$?
       # T80: Godot sometimes crashes at startup (signal 11 in macOS open-file handling) before any of our scripts

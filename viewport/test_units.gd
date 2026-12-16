@@ -3,6 +3,7 @@ extends SceneTree
 ## link-drop / open-race / settings persistence checks (H052).
 ## Run: Godot --headless --path viewport --script res://test_units.gd
 const Units = preload("res://units.gd")
+const FakeClient := preload("res://tests/fake_client.gd")
 const WorkerData := preload("res://tests/worker_data.gd")
 const Tool = preload("res://tools/tool.gd")
 const Polygon = preload("res://tools/polygon_tool.gd")
@@ -12,12 +13,6 @@ const Document = preload("res://document.gd")
 var passed := 0
 var failed := 0
 var made: Array = []
-
-
-class FakeClient:
-	var sent: Array = []
-	func send(d: Dictionary) -> void: sent.append(d.duplicate(true))
-	func by_cmd(cmd: String) -> Array: return sent.filter(func(d): return d.get("cmd", "") == cmd)
 
 
 class FakeTool:

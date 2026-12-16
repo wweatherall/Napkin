@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H595 | large (bug route) · 0 | **Done**: for review (codex) | Consolidate duplicate test setup and isolate Godot startup (T277) | [H595](docs/handoff/H595-test-fixtures.md) |  |
 | H598 | large (bug route) · 3 | **Done**: for review (codex) | Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279) | [H598](docs/handoff/H598-workflow-audit.md) |  |
 | H599 | large, Gemini · 3 | **Done**: for review (gemini) | Show shape position and loose drawing values in Properties (T281) | [H599](docs/handoff/H599-shape-properties.md) |  |
 | H600 | large, Gemini · 4 | Paired job in progress | Keep a pull linked to the target face through later edits (T334) | [H600](docs/handoff/H600-linked-pull.md) |  |
@@ -101,7 +100,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H605 | large · 3 | Queued | See and snap through occluding boards during Push/Pull (T378) | [H605](docs/handoff/H605-pull-occlusion.md) | H600, H602 |
 | H606 | large, Gemini · 0 | **Done**: for review (gemini) | Build the Moravian workbench in Napkin (T379) | [H606](docs/handoff/H606-moravian-napkin.md) |  |
 | H607 | large · 2 | **Done**: for review (gemini) | Let the document own rejection and removal of dependent actions (T380) | [H607](docs/handoff/H607-document-rejections.md) |  |
-| H608 | small · 3 | **Done**: for review (gemini) | Remove tool-to-tool imports and share array count parsing (T381) | [H608](docs/handoff/H608-shared-array-count.md) | H595 |
+| H608 | small · 3 | **Done**: for review (gemini) | Remove tool-to-tool imports and share array count parsing (T381) | [H608](docs/handoff/H608-shared-array-count.md) |  |
 | H609 | small · 1 | **Done**: for review (gemini) | Share the radius gesture between Circle and Polygon (T382) | [H609](docs/handoff/H609-shared-radius.md) |  |
 | H610 | large · 4 | Queued | Submit tool operations without manual sync calls (T383) | [H610](docs/handoff/H610-tool-submission.md) | H607, H608, H609, H605, H601 |
 | H611 | large · 2 | Queued | Separate FreeCAD request scheduling from document state (T384) | [H611](docs/handoff/H611-sync-boundary.md) | H610, H598 |

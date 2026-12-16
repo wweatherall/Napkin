@@ -24,6 +24,8 @@ START=$SECONDS
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
 GD=/Applications/Godot.app/Contents/MacOS/Godot
+# After --, Cocoa reads -ApplePersistenceIgnoreState for this launch only.
+# Skip the hidden restore-windows prompt after a killed test (T277).
 LANES=6
 LANE=0
 SECTION=""
@@ -128,7 +130,7 @@ viewport_tests() {
     fi
     mkdir -p "$S_DIR"
     rm -f "$D/lane.started"
-    in_lane --started "$D/lane.started" -- "$GD" --path viewport --audio-driver Dummy --position 1000,600 --log-file "$D/engine.log" -- --quicktest ${RUNS[$i]} --out="$D/out" --shots="$S_DIR" --worker-log="$D/worker.log" "${EXTRA_GD_ARGS[@]}" \
+    in_lane --started "$D/lane.started" -- "$GD" --path viewport --audio-driver Dummy --position 1000,600 --log-file "$D/engine.log" -- --quicktest ${RUNS[$i]} --out="$D/out" --shots="$S_DIR" --worker-log="$D/worker.log" "${EXTRA_GD_ARGS[@]}" -ApplePersistenceIgnoreState YES \
       > "$D.log" 2>&1 &
     PIDS+=($!); WATCHED+=("$!=$D/lane.started")
   done
