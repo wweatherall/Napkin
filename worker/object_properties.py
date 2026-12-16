@@ -531,7 +531,11 @@ class PanelValues:
                     source_mm=list(source_mm), edit=edit)
 
     def shape(self, base, key):
-        """A 2D shape's own values: its sizes and its turn on its face."""
+        """A 2D shape's own values: its sizes and its turn on its face.
+
+        Supports Part::Plane rectangles (Length, Width), Sketcher rectangles (Constraints.Length,
+        Constraints.Width), and Sketcher circles/polygons (Constraints.Radius; polygon Sides is read-only).
+        Other 2D geometry (lines, arcs, curves) returns no editable fields."""
         if base is None:
             return 'Outline', [], '', []
         kind = _profile({}, base)[0]
@@ -572,6 +576,11 @@ class PanelValues:
         main = pd_features[0]
         base = main.Profile[0] if getattr(main, 'Profile', None) else None
         kind, fields, _, _ = self.shape(base, 'shape')
+        if base is not None:
+            at = base.Placement.Base
+            fields += [self.field(f'shape.position.{c}', c.upper(), float(at[i]), calculated=True,
+                                  source='Position on the board (local coordinates).')
+                       for i, c in enumerate('xyz')]
         sections = [dict(key='shape', title=kind, main=True, fields=fields),
                     dict(key='pull', title='Pull', main=True,
                          fields=[self.field('pull.length', 'Length', float(main.Length), main, 'Length')])]
@@ -837,16 +846,23 @@ def inspect(model, body, group=None, *, applied=()):
     if group is not None:
         return _inspect_group(model, body, group, names)
     if body not in names.bodies and (drawing := names.drawings.get(body)) is not None:
-        if drawing.TypeId == 'Part::Plane':
-            kind = 'Rectangle'
-        elif getattr(drawing, 'SSRole', '') == 'polygon-profile':
-            kind = 'Polygon'
-        else:
-            geometry = drawing.Geometry[0].TypeId if getattr(drawing, 'Geometry', []) else ''
-            kind = {'Part::GeomLineSegment': 'Line', 'Part::GeomArcOfCircle': 'Arc', 'Part::GeomBSplineCurve': 'Curve',
-                    'Part::GeomCircle': 'Circle'}.get(geometry, 'Drawing')
+        values = PanelValues(model)
+        if not model.editable_drawing(body):
+            raise ValueError('This drawing is not stand-alone')
+        kind = ('Rectangle' if drawing.TypeId == 'Part::Plane' else
+                'Polygon' if getattr(drawing, 'SSRole', '') == 'polygon-profile' else
+                {'Part::GeomLineSegment': 'Line', 'Part::GeomArcOfCircle': 'Arc',
+                 'Part::GeomBSplineCurve': 'Curve', 'Part::GeomCircle': 'Circle'}.get(
+                     drawing.Geometry[0].TypeId if getattr(drawing, 'Geometry', []) else '', 'Drawing'))
+        shape_kind, fields, summary_text, summary_mm = values.shape(drawing, 'shape')
+        fields += values.turn(drawing, 'shape', shape_kind)
+        drawing_section = dict(key='shape', title=kind, main=True, fields=fields)
         summary = dict(context=kind, parametric=False, dimensions=_overall_dimensions(model.world_shape(drawing).BoundBox),
+                       values=[drawing_section] if fields else [],
+                       coordinate_note='Shape position is in model-space millimetres; board profile position is local to the board.',
                        **names.drawing_details(body, drawing))
+        if summary_text and fields:
+            drawing_section.update(summary=summary_text, summary_mm=summary_mm)
         return dict(body=body, summary=summary, boards={}, objects=[], references=[])
     from plane_fit import snapshot
     boards = {key: info for key, obj in names.bodies.items() if (info := snapshot(obj))}
@@ -866,6 +882,8 @@ def step_back_to_edit(model, bid, obj):
     Tip moves there in the edit's own transaction, and the steps after it are later steps, each put back by clicking
     it (William: "it should just be rolled back to a working step"). A board at its last step keeps its later steps
     (an ordinary resize keeps the cuts), and so does an edit at or past the shown step. Says so in the op's note."""
+    if bid not in model.bodies():
+        return
     from naming import board_shape_chain
     root = model.body(bid)
     if obj.Name == root.Name:   # the board's own Placement (its Position, its Rotation) is no step (H441)
@@ -890,7 +908,11 @@ def step_back_to_edit(model, bid, obj):
 
 
 def apply(model, op):
-    candidates = {o.Name: o for o in related(model, op['body'])}
+    if op['body'] not in model.bodies():
+        drawing = model.editable_drawing(op['body'])
+        candidates = {drawing.Name: drawing}
+    else:
+        candidates = {o.Name: o for o in related(model, op['body'])}
     obj = candidates.get(op['object'])
     if obj is None:
         raise ValueError('The feature no longer belongs to this piece')
@@ -957,6 +979,8 @@ def apply(model, op):
         elif turn:
             turn_board(model, op['body'], obj, path, value)
         elif len(parts) == 1:
+            if obj.TypeId == 'Part::Plane' and path in ('Length', 'Width') and value < TOL:
+                raise ValueError('Enter a length above zero')
             if obj.TypeId == 'PartDesign::Fillet' and path == 'Radius' and value < TOL:
                 raise ValueError('Enter a radius above zero')
             if obj.TypeId == 'PartDesign::Chamfer' and path in ('Size', 'Size2') and value < TOL:
@@ -1004,4 +1028,4 @@ def apply(model, op):
             setattr(obj, parts[0], vector)
     else:
         raise ValueError('Choose value or expression')
-    return list(model.bodies())  # references may update other pieces too
+    return list(model.bodies()) + ([op['body']] if op['body'] not in model.bodies() else [])  # references may update other pieces too

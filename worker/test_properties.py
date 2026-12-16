@@ -34,6 +34,16 @@ root_name, plane_name, other_name = root.Name, plane.Name, plane2.Name
 snapshot = inspect(s.model,'b1')
 check('snapshot is JSON serializable', bool(json.dumps(snapshot)))
 check('board includes native rectangle feature', plane_name in [o['name'] for o in snapshot['objects']])
+# H599: board profile coordinates stay local when its board moves or turns.
+def shape_position():
+    section = next(v for v in inspect(s.model, 'b1')['summary']['values'] if v['key'] == 'shape')
+    return {f['key']: f for f in section['fields'] if f['key'].startswith('shape.position.')}
+local_before = shape_position()
+check('H599 main shape position is visible and read-only', set(local_before) == {'shape.position.x','shape.position.y','shape.position.z'} and all(f['edit'] is None and f['calculated'] for f in local_before.values()))
+s.sync(ops + [{'id':'h599_move', 'type':'move', 'targets':['b1'], 'vector':[75, 30, 10]},
+              {'id':'h599_rot', 'type':'rotate', 'targets':['b1'], 'centre':[75, 30, 10], 'axis':[0, 0, 1], 'angle':35}])
+check('H599 moving and rotating board leaves its local shape position unchanged',
+      s.status()[-1]['status']=='ok' and shape_position() == local_before)
 
 def row(obj, path):
     return next(f for o in inspect(s.model,'b1')['objects'] if o['name']==obj for f in o['fields'] if f['path']==path)
@@ -103,6 +113,55 @@ family_ops.append(dict(id='prop_family',type='property_edit',body='b3',object=pl
 s.sync(family_ops)
 check('instance dimension edit succeeds',s.status()[-1]['status']=='ok')
 check('shared dimension updates both copies', all(abs(s.model.world_shape(s.model.body(b)).Volume-210000)<1e-6 for b in ['b1','b3']))
+# H599: loose rectangle, circle, polygon, and unsupported line drawing behavior.
+loose = Session(os.path.join(folder, 'h599_loose.FCStd'), fresh=True)
+loose_ops = [
+    {'id':'loose_rect','type':'rect','plane':{'normal':[0,0,1],'origin':[10,20,30]},'size':[60,40]},
+    {'id':'loose_circle','type':'circle','plane':{'normal':[0,0,1],'origin':[110,20,30]},'radius':15},
+    {'id':'loose_poly','type':'polygon','plane':{'normal':[0,0,1],'origin':[210,20,30]},'radius':25,'sides':6},
+    {'id':'loose_line','type':'line','plane':{'normal':[0,0,1],'origin':[0,0,0]},'end':[40,0,0]},
+]
+loose.sync(loose_ops)
+rect_values = inspect(loose.model, 'loose_rect')['summary']
+circle_values = inspect(loose.model, 'loose_circle')['summary']
+poly_values = inspect(loose.model, 'loose_poly')['summary']
+line_values = inspect(loose.model, 'loose_line')['summary']
+check('H599 loose rectangle shows editable dimensions', rect_values['context']=='Rectangle' and any(f['label']=='Length' and f['edit'] for f in rect_values['values'][0]['fields']))
+check('H599 loose circle shows editable radius', circle_values['context']=='Circle' and any(f['label']=='Radius' and f['edit'] for f in circle_values['values'][0]['fields']))
+check('H599 loose polygon shows editable radius and read-only sides',
+      poly_values['context']=='Polygon'
+      and any(f['label']=='Radius' and f['edit'] for f in poly_values['values'][0]['fields'])
+      and any(f['label']=='Sides' and f['edit'] is None for f in poly_values['values'][0]['fields']))
+check('H599 loose line exposes no editable values safely', line_values['context']=='Line' and line_values['values']==[])
+rf = next(f for f in rect_values['values'][0]['fields'] if f['label']=='Length')
+editop = {'id':'loose_edit','type':'property_edit','body':'loose_rect','object':rf['edit']['object'],'property':rf['edit']['property'],'value':'90 mm','mode':'value','expected':rf['edit']['expected']}
+loose.sync(loose_ops + [editop])
+check('H599 loose rectangle dimension edits successfully', loose.status()[-1]['status']=='ok')
+loose.sync(loose_ops)
+check('H599 loose rectangle undo restores original length',
+      any(f['label']=='Length' and abs(float(f['value'])-60)<1e-8 for f in inspect(loose.model, 'loose_rect')['summary']['values'][0]['fields']))
+loose_ops.append(editop)
+loose.sync(loose_ops)
+check('H599 loose rectangle redo reapplies edited length',
+      any(f['label']=='Length' and abs(float(f['value'])-90)<1e-8 for f in inspect(loose.model, 'loose_rect')['summary']['values'][0]['fields']))
+loose.save(); loose_path=loose.path; App.closeDocument(loose.doc.Name); loose=Session(loose_path)
+reopened = inspect(loose.model, 'loose_rect')['summary']
+check('H599 loose edit survives save and reopen', any(f['label']=='Length' and abs(float(f['value'])-90)<1e-8 for f in reopened['values'][0]['fields']))
+stale = dict(editop, id='loose_stale', value='100 mm')
+loose.sync(loose_ops + [stale])
+check('H599 stale loose drawing edit is rejected', loose.status()[-1]['status']=='failed' and 'refresh' in loose.status()[-1]['message'])
+bad_unrelated = dict(editop, id='loose_wrong', body='loose_circle', object=rf['edit']['object'])
+loose.sync(loose_ops + [bad_unrelated])
+check('H599 unrelated drawing edit is rejected', loose.status()[-1]['status']=='failed' and 'no longer belongs' in loose.status()[-1]['message'])
+pf = next(f for f in poly_values['values'][0]['fields'] if f['label']=='Radius')
+bad_sides = {'id':'loose_sides','type':'property_edit','body':'loose_poly','object':pf['edit']['object'],'property':'Sides','value':'8','mode':'value'}
+loose.sync(loose_ops + [bad_sides])
+check('H599 calculated polygon sides edit is rejected', loose.status()[-1]['status']=='failed')
+loose.close()
+non_standalone = {'id':'non_standalone','type':'property_edit','body':'r1','object':plane_name,'property':'Length','value':'90 mm','mode':'value'}
+s.sync(ops + [non_standalone])
+check('H599 non-standalone drawing edit is rejected', s.status()[-1]['status']=='failed' and 'not a stand-alone drawing' in s.status()[-1]['message'])
+
 # Sketcher's InternalShape can be null even when the polygon board and its linked copy are valid.
 polygon_session = Session(os.path.join(folder, 'polygon_properties.FCStd'), fresh=True)
 polygon_session.sync([

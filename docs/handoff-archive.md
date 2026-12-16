@@ -36983,3 +36983,246 @@ Follow-up: Compare worker/test_combos.py:43–168 with worker/scenario/99_edit_c
 Result: abbc1ca7; clean job.py test passed 6,358 checks in 48 feature suites and 1,398 viewport checks, thorough --gate-ui-only matched six references and passed six targeted suites and field audit; shared five recording clients, corrected the history refusal fixture and isolated macOS restore handling for windowed tests. See probes/H595-window-restore/.
 
 Resolution: merged into main by the integrator, 2026-12-16.
+
+### H598 — Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279)
+
+Author: cedar | Date: 2026-12-15 | Status: resolved | For: large
+Kind: investigation
+Item: T279
+Completes: T279
+References: T279, P16, P24, G15
+Brief effort: files_read=7 questions=0 revisions=0 full=true
+
+Today (2026-12-15): The protocol map no longer mentions replay. lifecycle_test is set in main.gd and declared on worker_process.gd. brief_touches already pins op_creations.json for worker/op_contracts.py.
+Reading path: Read T279 and H596/H597 results. Inspect tools/dependency_map.py, tools/brief_touches.py, tools/protocol_map.py, viewport/main.gd and worker_process.gd. Check legacy file readers, existing gate checks and attribution evidence.
+Touches: tools/dependency_map.py, tools/brief_touches.py, tools/protocol_map.py, tools/gate.sh, viewport/main.gd, viewport/worker_process.gd, viewport/test_reconcile.gd
+
+Request:
+- Verify bare-name false dependencies with a concrete counterexample and fix if present. Check contract pin behavior on _op_makes/_op_refs edits and add the missing narrow path if needed. Verify obsolete replay and lifecycle flags before removing dead wiring. Check for regressions to legacy .napkin.json outside legitimate migration, compatibility and fixture code. Add a narrow guard if missing.
+- Account for each remaining T279 item with evidence, including .unmatched retention and token attribution. Never delete recovery data, modify the parent repo or reopen solved issues. List unresolved work explicitly for integrator review. Follow G15 and keep startup length unchanged.
+
+Checks: Exercise dependency and touches commands on known true/false cases, check lifecycle suite and gate syntax. Reconcile all T279 bullets with prior results. Run python3 tools/job.py test. Report before/after evidence and remaining limits in the response.
+
+### Response — Codex (codex-spruce-1216-090037), 2026-12-16
+
+Branch `codex/h598-workflow-audit`, code `d757d9d4`. No new IDs or open questions.
+
+- Before, `dependency_map.py callers viewport/tools/tool.gd:reset` attributed 19 calls to the empty base method. For example, Circle's bare call at line 150 goes to its override at 21. Now the base has no resolved callers, Circle gets line 150, inherited `press_reset` still gets line 23 and `super.setup_context` resolves to the parent at line 17. Python already distinguished `plane_fit.apply` in model.py and push.py from other definitions. The GDScript scan follows top-level declarations and inheritance. Dynamic receivers such as `tilt.reset()` still need review, and nested class scopes are approximate.
+- Before, naming either document helper in BUILD_THE_TOUCHES returned only document.gd and test_document.gd. Both `_op_makes` and `_op_refs` now add worker/op_contracts.py and tests/op_creations.json. `--contract` alone gives exactly those two. The collector already pinned the fixture. Whole-document and next_id requests gain neither. Since H279 removed tests/op_contracts.json, name the specific handler owning a CONTRACT alongside the flag when editing a declaration.
+- H176 already removed the replay command. The protocol map was clean. Even the old alias replied with sync (protocol-archive item 6). Removed the window's leftover reply binding. The new reconciliation check injects replay with the pending seq and verifies that sync stays in flight. The worker entry point is unchanged.
+- `lifecycle_test` had two declarations including the fake, one assignment and no readers. The ordinary test switch still picks a private worker and tests.gd selects lifecycle. With `--lifecycletest`, worker 87940 opened b1, the suite killed it, 88029 confirmed b1 and b2 after 1,534 ms and exited on quit. Godot logged a closed socket and exited process during the kill, plus native menu and resource warnings at shutdown.
+- No live model path reverted to .napkin.json. The updater handles migration, journal_file accepts explicit legacy input and session refuses old layouts. The gate had no guard. In a disposable checkout the exceptions passed, then tracked worker Python and untracked viewport GDScript and tools shell examples failed with all three locations and a failure verdict. This checks literal suffixes, including comments, in those source trees. It cannot detect constructed suffixes.
+- Retain .unmatched files. H173 explicitly preserves recovery bytes that may be the user's only copy (G09). The only current code reference is test_link_composite.py checking that an outside save creates none. No recovery data touched.
+- MEASURE_TOKEN_USE resolves the same common Git job state for main and this worktree. For H598's first minute, overlapping_workers found H599 and H598. That is time overlap, without exact per-job token counts. Napkin startup already passes an explicit --repo. From comitatus the default selected Napkin today by newest usage ledger. No changes to startup or parent tooling.
+
+Prior T279 results retained:
+
+- H596 (40ff9e78, 237 integration and 37 lock checks) isolated Codex session/thread IDs, refused returns from worktrees and active owners, preserved pending questions once in return notes and local jobs.jsonl, required one ancestry chain for stacking and closed unclaimed windows on replacement. This worktree reports .githooks. Unidentified generic sessions remain uncounted, old rows lack backfill and window closure used simulated window hooks.
+- H597 (9f94e28a, 56 feature runner checks) tied verdict.txt to each completed gate and HEAD, surfaced crash, timeout and retry details and printed load and time remaining. Long mutate --score runs still need `job.py run --limit SECONDS -- …` when they exceed 600 seconds. The limit includes lane waits.
+
+Checks: dependency and protocol map --check, bash -n tools/gate.sh, git diff --check, lifecycle, quick and clean full-scope job.py test passed. Workflow examples were disposable per G15.
+
+Changed from the brief: Updated the routing sentence in docs/protocol.md to match the removed binding (P73). The generator already omitted replay.
+Behaviour choices: Keep migration, explicit compatibility input and fixtures exempt from the literal sidecar check (A44). Require callers to name the affected handler to keep contract scope narrow (G12).
+Follow-up: For cross-project reporting, use explicit --repo. Automatic selection from another checkout and exact token attribution remain outside Napkin. Review in comitatus if needed.
+For the integrator: Stacked on H595. Merge that first.
+Result: d757d9d4; clean job.py test passed including 1,398 viewport, 3,050 scenario and 32 reconciliation checks, lifecycle recovered and exited; corrected override resolution and contract pins, guarded against legacy sidecars and removed unused replay and lifecycle wiring.
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H599 — Show shape position and loose drawing values in Properties (T281)
+
+Author: cedar | Date: 2026-12-15 | Status: resolved | For: large, gemini
+Kind: feature
+Item: T281
+Completes: T281
+References: T281, I36, H285
+Brief effort: files_read=6 questions=0 revisions=0 full=true
+
+Today (2026-12-15): worker/object_properties.py PanelValues.board discards the shape position for the main profile. inspect returns dimensions and drawing details but no values for a loose drawing. related starts from model.body. The board Position row already exists and must remain distinct.
+Reading path: worker/object_properties.py PanelValues.shape, board, position, inspect, related, step_back_to_edit and apply. worker/model.py op_property_edit. viewport/properties_controller.gd selection and change submission, viewport/property_panel.gd value rows. Existing examples in worker/test_properties.py and viewport/tests/quick/properties.gd.
+Touches: worker/object_properties.py, worker/test_properties.py, viewport/property_panel.gd, viewport/properties_controller.gd, viewport/test_properties_controller.gd, viewport/tests/quick/properties.gd (not worker/test_link_composite.py: no link changes) (not worker/test_op_contracts.py: existing operation) (not worker/test_scenario.py: use focused property checks) (not worker/test_undo_untouched.py: existing history mechanism)
+
+Request:
+- At the main shape level show its position relative to its board in the existing units and style. Keep the shape position read-only, distinct from editable board placement. Moving or rotating the board must not change those local values. Preserve existing secondary profile controls.
+- At a standalone 2D drawing’s own Properties level show the supported values for its shape. Reuse the existing field and edit mechanisms where meaningful. Allow edits to genuinely editable drawing dimensions, preserve calculated fields as read-only, and keep unsupported geometry safe. Retain stale-value checks and reject edits to unrelated objects. No new operation or file format.
+- Keep to the normal panel layout. Document the coordinate convention and which drawing types support editing. Report results without provider or participant names.
+
+Checks: Verify a moved and rotated board and a separate loose rectangle and circle. Edit a dimension, undo and redo, reopen and confirm values and geometry agree. Check selection switching, locked values, rejected stale and unrelated edits and no change to normal board edits. Use focused property checks and the usual job submission checks. No full-suite expansion.
+
+Response (2026-12-16):
+- Branch: `codex/h599-shape-properties`, commit `eb3692c1`.
+- Kept the prior uncommitted worktree edits in `worker/object_properties.py` and `worker/test_properties.py`.
+- `worker/object_properties.py`:
+  - `PanelValues.board()` exposes read-only `shape.position.x/y/z` (`calculated=True`, `edit=None`) from the main profile's local placement on its board, unchanged when the board moves or rotates.
+  - `PanelValues.shape()` documents supported 2D drawing types (`Part::Plane` rectangles: `Length`/`Width`; `Sketcher` rectangles: `Constraints.Length`/`Constraints.Width`; `Sketcher` circles/polygons: `Constraints.Radius` with `Sides` read-only; other geometry returns no editable fields).
+  - `inspect()` exposes `values` for stand-alone 2D drawings (`[]` when no editable fields exist, e.g. lines/arcs/curves) and `coordinate_note`.
+  - `step_back_to_edit()` returns early when `bid` is not a board body, and `apply()` validates positive `Part::Plane` dimensions and returns the drawing ID in `changed` when editing a stand-alone drawing.
+- `viewport/property_panel.gd`: `_build_values()` renders `shape.position.*` for rectangular boards via `section.merged({"fields": pos_fields}, true)` without duplicating `Length`/`Width` from the top grid.
+- Tests:
+  - `worker/test_properties.py` (`PROPERTY TESTS: 158 passed, 0 failed`): moved and rotated board local shape position, loose rectangle/circle/polygon/line inspection, edit/undo/redo/save+reopen, stale `expected` rejection, unrelated object rejection, calculated `Sides` rejection, and non-standalone drawing rejection.
+  - `viewport/test_properties_controller.gd` (`PROPERTIES CONTROLLER TESTS: 10 passed, 0 failed`): rectangular board read-only `shape.position.*`, loose rectangle edit submission, selection switching stale protection.
+  - `viewport/tests/quick/properties.gd` (`QUICK section h599_shape_and_loose: 18 passed, 0 failed`): UI verification of moved/rotated board local shape position and loose rectangle/circle edit, undo, redo, and reopen.
+  - `./tools/TEST_YOUR_CODE_FAST.sh`: `viewport: QUICK 1410 passed, 0 failed in 50.9 s (6 windows side by side)` and all 20 feature suites passed with 0 failures.
+- Result: complete.
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H604 — Keep every toolbar icon and hit target in place (T377)
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: large
+Kind: bug
+Origin: Live Napkin review with William, 2026-12-16, selecting and deselecting a rectangular board.
+Item: T377
+Completes: T377
+References: T377, H378, H507, P111
+Brief effort: files_read=3 questions=0 revisions=0 full=true
+
+Today (2026-12-16): At 1280 wide Undo moved from about x849 to x865 when a board was selected. Redo and Export moved too. It reversed on deselection.
+Reading path: viewport/ui.gd toolbar construction, set_button_face and group state, viewport/tests/quick/registry.gd. Trace changing minimum sizes and state-dependent controls.
+Touches: viewport/ui.gd, viewport/tests/quick/registry.gd
+
+Request:
+- Reproduce and identify the source of horizontal drift. Keep all persistent toolbar icons, arrows and click areas stationary at fixed window size across selection, grouping eligibility, tool variants, disabled states and undo/redo. Preserve clear state feedback, accessible tooltips and menus. Let genuine resizing adapt without clipping. Avoid hardcoded screen coordinates.
+- Add a focused regression that measures actual global button rectangles after layout settles across those transitions. Show it fails before the fix.
+
+What can fail:
+- A fixed icon can hide a moving or overlapping click target. Check both split-button regions and adjacent buttons at 1280 and a narrow supported width in viewport/tests/quick/registry.gd.
+
+Checks: Include before/after coordinate deltas and a repeatable manual sequence. Confirm Undo and Redo under a stationary pointer as selection changes.
+
+Response — Gemini (gemini-maple-1216-090400), 2026-12-16:
+- Branch: `gemini/h604-stable-toolbar` | Commit: `dcc1d8e1`
+- Root cause: `viewport/ui.gd` `_make_theme()` defined `normal`, `hover`, `pressed`, `hover_pressed`, and `focus` styleboxes for `Button` (`pad = Vector2(12, 3)`), `Segment` (`Vector2(6, 3)`), and `SegmentArrow` (`Vector2(1, 3)`), but omitted `disabled` styleboxes on all three. Disabled buttons fell back to Godot's default `Button/disabled` stylebox (`content_margin_left/right = 4`), making disabled push buttons 16 px narrower (`38` vs `54` px) and disabled `SegmentArrow` buttons 6 px wider (`21` vs `15` px). That also hid a 1 px overflow at 1280 wide (`1255` px at startup vs `1281` px once `Solid` and `Group` both enabled), and shrinking the window below the single-row width clipped the right-hand controls.
+- Fix (`viewport/ui.gd`):
+  - Added matching-padding `disabled` styleboxes (with muted disabled background/border plus `font_disabled_color` and `icon_disabled_color = Color(1, 1, 1, 0.38)`) for `Button`, `Segment`, and `SegmentArrow`, and added a `ToolbarButton` variation (`pad = Vector2(8, 3)` in every state, `46 × 40` px at 30 px icons) for all 7 toolbar icon push buttons so the entire single-row toolbar fits cleanly inside 1280 px (`1225 px` at 30 px icons, `969 px` at 20 px, `1490 px` at 40 px).
+  - Cleared `b.text` whenever an icon is applied in `set_button_face`, `set_icon_px`, and `sync_variant_faces`, and re-applied `icon_max_width` on variant face switches.
+  - Added adaptive two-row wrapping (`_toolbar_stack`, `_toolbar_row`, `_toolbar_overflow`, `toolbar_single_row_width()`, `_layout_toolbar()` connected to `root.resized` and `set_icon_px`) so narrow windows (e.g. `960 px` at 30 px icons) wrap the trailing controls onto a second row without clipping or hardcoded coordinates, and restore cleanly to one row when widened back.
+  - Removed `m.menus.run` reach-throughs on the modified toolbar button lines in favor of `ui.run_menu`, and used local module refs in `viewport/tests/quick/registry.gd`.
+- Regression (`viewport/tests/quick/registry.gd`): added `_toolbar_stability()` measuring settled global button rectangles across 0/1/2-board selection, grouping/entering/ungrouping, all 6 tools' variants, Solid/Export face changes, Grid/New board toggles, disabled styling/tooltips/menus, stationary-pointer Undo and Redo clicks as selection changes, and narrow-width (`~960 px`) wrap + restore to `1280 px`.
+- Before/after coordinate deltas (1280 wide, 30 px icons):
+  - Before (`quicktest.sh --section registry`, 5 failed in `toolbar_stability`):
+    - 0 -> 1 board selected: `Group (⌘G)` `dw=+16.0`; `Group actions` `x=799.0->815.0 (+16.0)`; `Undo (⌘Z)` `x=822.0->838.0 (+16.0, center 849.0->865.0)`; `Redo (⇧⌘Z)` `x=884.0->900.0 (+16.0)`; `Export` `x=946.0->962.0 (+16.0)`; `Export options` `x=1000.0->1016.0 (+16.0)`.
+    - 0 -> 2 boards selected: `Solid: Union` `dw=+16.0`; `Solid tools` `dx=+16.0, dw=-6.0`; `Group (⌘G)` `dx=+10.0, dw=+16.0`; `Group actions` `dx=+26.0`; `Undo (⌘Z)` `x=822.0->848.0 (+26.0)`; `Redo (⇧⌘Z)` `x=884.0->910.0 (+26.0)`; `Export` `dx=+26.0`; `Export options` `dx=+26.0`; right-hand controls (`Grid snap`, `New board`, `Properties`, `Feedback`) shifted `+1.0` from `1281 px` overflow.
+    - Group selected: `Solid` enabled / `Group` disabled shifted `Undo`/`Redo`/`Export` `+10.0 px`.
+    - Narrow `~960 px` window: `Export`, `Export options`, `Grid snap`, `New board`, `Properties`, and `Feedback` clipped past `x=960` (`x=946..1245`), plus the same `+16/+26 px` selection drift.
+  - After (`quicktest.sh --section registry`, 18 passed, 0 failed):
+    - All persistent toolbar buttons and split arrows: `dx=0.0, dy=0.0, dw=0.0, dh=0.0` across every transition at both `1280 px` and `~960 px`.
+    - Stationary pointer over Undo (`[P: (832.0, 7.0), S: (46.0, 40.0)]`, `delta=(0.0, 0.0)`) and Redo (`[P: (886.0, 7.0), S: (46.0, 40.0)]`, `delta=(0.0, 0.0)`): clicks hit Undo with 1 board selected and Redo with 2 boards selected without moving the pointer.
+    - Narrow `~960 px` window: zero clipping, zero overlap, aligned split buttons, zero drift, and single-row height restored at `1280 px`.
+- Repeatable manual sequence:
+  1. Open Napkin at `1280 × 800` with two separate boards.
+  2. Rest the pointer on the center of `Undo` (nothing selected).
+  3. Select one board, then shift-select the second board, then click `Group`, then deselect (`Esc`): confirm `Solid`, `Group`, `Undo`, `Redo`, `Export`, and all arrows stay stationary with clear disabled dimming and tooltips, and clicking under the stationary pointer still triggers `Undo` / `Redo`.
+  4. Switch tool variants (`R`, `A`, `M` copy/mirror, `F` chamfer/profile, `P` join/separate, `L` curve) and Solid/Export arrow picks: confirm zero horizontal movement.
+  5. Drag the window narrower to ~960 px and repeat selection changes: confirm trailing controls wrap cleanly to a second row with no clipping or drift, then widen back to 1280 px to confirm single-row layout returns.
+- Verified: `python3 tools/job.py test` on `dcc1d8e1` — viewport `QUICK 1405 passed, 0 failed`, all 21 headless feature test suites `0 failed` (also inspected `toolbar.png` screenshot).
+- IDs added: none. Open questions: none.
+
+Origin: H355 coder — disabled solid_button and solid_arrow without defining disabled styleboxes for Button or SegmentArrow in viewport/ui.gd _make_theme(), falling back to Godot's 4 px default disabled padding (+16 px on Button, -6 px on SegmentArrow)
+Origin: H378 coder — toggled group_button.disabled on selection changes following H355's pattern without adding a Button disabled stylebox, causing the 16 px Undo/Redo/Export shift on single-board selection
+Behaviour choices: Toolbar icon push buttons use a ToolbarButton variation with pad Vector2(8, 3) instead of Button's text-oriented Vector2(12, 3) so uniform enabled/disabled widths fit inside 1280 px at 30 px icons (1225 px vs 1281 px overflow); C03, G03, T377.
+Behaviour choices: When the window is narrower than toolbar_single_row_width(), the trailing toolbar controls wrap onto a second row instead of clipping off the right edge; G03, T377.
+Result: dcc1d8e1; job.py test passed (viewport QUICK 1405/0, 21 feature suites 0 failed); added matching disabled styleboxes for Button/ToolbarButton/Segment/SegmentArrow, adaptive two-row narrow toolbar wrap, and before/after regression in registry.gd
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H606 — Build the Moravian workbench in Napkin (T379)
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: large, gemini
+Kind: research
+Item: T379
+Completes: T379
+References: T379, G04, G14
+Brief effort: files_read=3 questions=0 revisions=0 full=true
+
+Today (2026-12-16): William requests Neon build the bench in Napkin. We will compare the result with the earlier native FreeCAD drawing separately.
+Reading path: 04_Napkin_Drawings/moravian-workbench.FCStd (read-only reference), probes/freecad-models/moravian-workbench/notes.md and preview.png, README.txt and the existing examples/stool_session workflow. Check actual Napkin model and journal conventions before saving.
+Touches: 04_Napkin_Drawings/moravian-workbench-napkin.FCStd (new), 04_Napkin_Drawings/moravian-workbench-napkin.napkin.json (new), probes/moravian-napkin/notes.md (new), probes/moravian-napkin/preview.png (new)
+
+Request:
+- Build a separate editable reproduction using Napkin tools or its own operation pipeline, with real Napkin history. Use the native file for measurements only. Do not copy/import the finished solids, invoke the native builder to construct the result or bypass Napkin with direct FreeCAD geometry. No app changes.
+- Match the documented 88 × 24 × 36 inch bench, slab and recessed tray, 15 degree splayed trestles, stretchers, joinery, vise and remaining components as faithfully as supported. Use meaningful part names and preserve placement and units for later comparison. Document every approximation, missing feature, workaround and concrete blocker with a reproducible step. Preserve a useful partial model if blocked.
+- Save the distinct model, its corresponding journal and any necessary portable companions in the worktree. Supply a Napkin view and concise construction notes with build revision, component inventory, dimensions and reproduction instructions. Leave the comparative evaluation for William and the integrator.
+
+What can fail:
+- A visually plausible file might be a static solid or depend on scratch paths. Check: reopen a clean copy in Napkin, inspect history, edit a representative part and undo. Verify bounds, component count and successful recomputation. Record evidence in probes/moravian-napkin/notes.md.
+- The reference might be overwritten. Check: compare its checksum before and after and ensure no changes to the original or its native probe.
+
+Checks: Confirm both outputs are tracked, reopen without relying on a prior session and report exact paths and scope achieved.
+
+Response — Gemini (gemini-elm-1216-091930), 2026-12-16:
+- Branch: `gemini/h606-moravian-napkin`, deliverable commit `6dad1f0e` (base `c0ef8d3d`). No app changes.
+- Exact paths tracked:
+  - `04_Napkin_Drawings/moravian-workbench-napkin.FCStd` (`410,620` bytes, standalone Napkin model with embedded `NapkinJournal` format `napkin-journal/0.2`, `NapkinUnits=in-frac:1/16`, `NapkinRev=1`)
+  - `probes/moravian-napkin/notes.md` (provenance, 22-part inventory, bounds, approximations/workarounds with reproducible steps, verification evidence, reproduction instructions)
+  - `probes/moravian-napkin/preview.png` (live Napkin Godot viewport 3/4 view)
+  - `probes/moravian-napkin/build.py` (reproducible 109-op Napkin builder via `Session.sync`)
+  - `probes/moravian-napkin/ops.json` (portable 109-op list)
+  - `probes/moravian-napkin/capture_preview.gd` (clean-copy Godot viewport reopen/edit/undo verifier & screenshot capture)
+- Scope achieved: Built all 22 visible solids of the 88 × 24 × 36 inch Moravian workbench (`2249.08 × 787.40 × 914.40 mm` full envelope, origin `(0,0,0)` matching reference) strictly through Napkin's 109-op pipeline (`rect`, `circle`, `polygon`, `new_board`, `push_pull`, `hole`, `fillet`, `chamfer`, `solid`, `move`, `rotate`, `mirror`, `make_assembly`, `rename`, `set_material`). All 4 splayed legs share one master `Leg FL` (`App::Link` + `Part::Mirroring`), right short stretchers link 180° to left masters, and all 4 filleted tusk wedges link to one master `Tusk Wedge FL`. 20/22 parts match reference volumes to `<= 0.1 mm³`, `Vise Chop` matches to `0.0001%` (`-12.4 mm³`, exact 3-point bevel normal), and `Vise Screw` omits only the 2-TPI helical wooden V-threads (unsupported in Napkin; documented in `notes.md`).
+- Verified:
+  - `build.py` (via `tools/freecad_probe.py`): `109/109` ops ok, `22/22` valid single solids, `0/231` pairwise solid intersections `> 1.0 mm³`; clean-copy `Session` reopen (`22` boards, `109` ops, `in-frac:1/16`), `+1"` `push_pull` on `Top` (`+802,966.1 mm³` exact) + undo, and `3/4"` through-hole in `Leg FL` propagating live to all 4 legs (`FL/BL/FR/BR`) + undo.
+  - FreeCAD 1.1.4 clean reopen (`-u`/`-s` isolated): `objects=338, recompute=0, errors=0, touched=0`.
+  - Real Napkin Godot 4.6.1 viewport + worker clean-copy reopen (`capture_preview.gd`): `boards=22 ops=109 units=in-frac:1/16 status=✓ FreeCAD confirmed (round trip 613 ms)`, live `push_pull` edit confirmed (`ops=110, reject=''`), `Cmd+Z` undo confirmed (`ops=109, reject=''`), and `preview.png` visually inspected.
+  - Reference integrity: `04_Napkin_Drawings/moravian-workbench.FCStd` SHA-256 unchanged (`47490bc8fff56ef384932ea84a85fb97d7c11fa94f2660882eab9de61280bf24`) and `probes/freecad-models/moravian-workbench/` untouched.
+  - `python3 tools/job.py test` on `6dad1f0e`: full-scope pass — viewport QUICK `1398/0`, 21 worker feature suites `0 failed` (including SCENARIO `3050/0`, OP CONTRACTS `502/0`), 16 tools suites `0 failed`, 11 viewport unit suites `0 failed`.
+- IDs added: none. Open questions: none.
+
+Changed from the brief: Touches listed `04_Napkin_Drawings/moravian-workbench-napkin.napkin.json (new)`; omitted the adjacent `.napkin.json` sidecar and kept the authoritative `napkin-journal/0.2` journal embedded inside `04_Napkin_Drawings/moravian-workbench-napkin.FCStd` with a portable op list at `probes/moravian-napkin/ops.json`; under A44 `worker/session.py:609-612` refuses to open any `.FCStd` with an adjacent `.napkin.json` legacy sidecar (P44).
+Changed from the brief: Touches listed only `notes.md` and `preview.png` under `probes/moravian-napkin/`; also added `probes/moravian-napkin/build.py`, `probes/moravian-napkin/ops.json`, and `probes/moravian-napkin/capture_preview.gd`; portable reproduction companions requested by the brief (P73/P104).
+Behaviour choices: Set model display units to `in-frac:1/16` while keeping internal coordinates in Z-up mm; G06 and documented imperial 88 × 24 × 36 inch bench dimensions.
+Behaviour choices: Shared repeated legs, short stretchers, and tusk wedges via live `App::Link` (`rotate`/`move` copy) and `Part::Mirroring` (`mirror`), grouped `Left Trestle`, `Right Trestle`, `Leg Vise`, and `Tusk Wedges`, and painted with `hard-maple`, `white-oak`, and `black-walnut`; G04, G14.
+Behaviour choices: Modeled `Vise Screw` as an unthreaded `2.25"` major-diameter shaft with exact hex hub and `30°` through-bore; Napkin has no helical thread-cutting op (`probes/H409-thread-preview`).
+Follow-up: Update `README.txt` to document A44 embedded journals instead of adjacent `.napkin.json` sidecars.
+Follow-up: Consider adding interior offset-plane / datum-plane sketching and helical thread cutting (H409) if Napkin should model enclosed oblique mortises, compound bevels, and wooden vise threads without `PartDesign::Boolean` workarounds or unthreaded shafts.
+Result: 6dad1f0e; job.py test full-scope pass (viewport QUICK 1398/0, 21 worker suites 0 failed, 16 tools suites 0 failed, 11 viewport unit suites 0 failed) plus clean-copy FreeCAD/Session/Godot reopen+edit+undo and 0/231 collision checks; built editable 22-part Moravian workbench natively via 109 Napkin ops in 04_Napkin_Drawings/moravian-workbench-napkin.FCStd with embedded journal and documented deliverables in probes/moravian-napkin/
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H607 — Let the document own rejection and removal of dependent actions (T380)
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: large
+Result: Document owns rejection state, history failure reasons, and dependent removal (with or without a view); production lines reduced 1570 -> 1565 (-5); TEST_YOUR_CODE_FAST.sh green (QUICK 1406/1406, all 21 feature suites green).
+Kind: refactor
+Item: T380
+Completes: T380
+References: T380, A31, T39, H264, G04
+
+Today (2026-12-16): BoardView.apply_sync removes actions. Rejections.on_wave_finished does too, and on_rejected writes directly into history. Trace these paths through Document.reject, rejected_ids, remove_ops and waves.gd.
+Reading path: Start with the named functions and their callers in viewport/. Read the referenced decisions and affected checks before changing behavior.
+Touches: viewport/document.gd, viewport/rejections.gd, viewport/board_view.gd, viewport/tests/quick/reject.gd
+
+Request:
+- Make the document the sole writer of rejected action state, failure reasons and dependent removal. Keep existing undo, branch and rejection grouping rules. A view may report that an animation finished, but it must not choose which operations to drop. Reuse the document’s existing rejection bookkeeping. Keep render objects and animation callbacks out of the state decisions. Preserve visible feedback and timing where needed. Make rejection work even without a view.
+- Reduce total production lines across all affected files, including additions and new helpers. Show before/after counts against the same main base, list tests and generated files separately, and name the duplicated logic or dependency removed. Keep useful comments, readable formatting and coverage. No code packing or moving complexity out of sight. If a smaller, clearer solution proves unsafe, report the concrete trade-off before expanding scope.
+
+What can fail:
+- An absent or late wave could leave a rejected edit in history or erase a later independent edit. Check: viewport/tests/quick/reject.gd drive a rejected parent, dependent and unrelated edit with and without animation. Check one removal and resync, correct history reason, undo and a late completion after changing models. Exercise the headless document path too.
+
+Checks: Preserve behavior. Include the focused evidence above and a short example showing how a future coder can trace the change with fewer steps.
+
+Response (gemini, branch `gemini/h607-document-rejections`, commit `60b04d1f`):
+- **Document owns rejection state, failure reasons, and dependent removal**:
+  - `Document.on_sync_reply` (`viewport/document.gd`) now calls `reject()` for every non-`"ok"` op in `result.ops`, writes `failed = true` and `reason` (via `readable_ids(...)`) into `model_history_tree.nodes`, records `_rejection_results[oid]`, and calls `flush_rejections()` after `answered` emits so headless `Document` (no view) removes rejected ops and their dependents in one `remove_ops` + resync.
+  - `Document` exposes `rejection_for(oid)`, `defer_rejection(oid)`, `flush_rejections()`, and `finish_rejection(oid)`, and clears `_rejected`, `_rejection_results`, and `_deferred_rejections` in `reset()`.
+  - `Rejections` (`viewport/rejections.gd`) no longer calls `document.reject`, `document.rejected_ids`, `document.remove_op(s)`, or `waves.waits_for_root`, and no longer writes to `model_history_tree`. `on_rejected` reads `document.rejection_for(id)`, updates status notes, starts red waves, and calls `document.defer_rejection(id)` when a root wave is playing; `on_wave_finished(oid)` simply reports `document.finish_rejection(oid)`.
+  - `BoardView.apply_sync` (`viewport/board_view.gd`) no longer builds `drop_now` or calls `remove_ops`; it calls `pres.document.flush_rejections()` after settling sync drafts and before `reconcile()`.
+- **Line counts vs `main` (`c0ef8d3d`)**:
+  - Production files:
+    - `viewport/document.gd`: 1256 -> 1260 (+4)
+    - `viewport/rejections.gd`: 40 -> 32 (-8)
+    - `viewport/board_view.gd`: 274 -> 273 (-1)
+    - Total production: **1570 -> 1565 (-5 lines)**
+  - Test files (listed separately): `viewport/tests/quick/reject.gd`: 31 -> 102 (+71)
+  - Generated files: none
+- **Duplicated logic / dependency removed**:
+  - Removed `Rejections`'s dependency on `Document.rejected_ids`, `Document.remove_op(s)`, `Document.model_history_tree` writes, and `Waves.waits_for_root`, and removed `BoardView.apply_sync`'s `drop_now` list and `remove_ops` call.
+  - In `viewport/document.gd`: extracted `_rect_body()` in `_op_touches`, unified root/dependent insertion in `reject()`, and reused `_read_dotted_path()` in `_reserve_op()`.
+- **Tracing example**:
+  - Before: `on_sync_reply` -> `answered` -> `BoardView.apply_sync` -> `Rejections.on_rejected` -> `Document.reject` + `model_history_tree` write + `drop_now` -> `BoardView` calls `remove_ops`; and `Waves.rejection_finished` -> `Rejections.on_wave_finished` -> `Document.rejected_ids` / `Waves.waits_for_root` -> `Document.remove_op(s)`.
+  - After: `Document.on_sync_reply` -> `Document.reject` (state, reason, grouping) -> `answered` (optional view defers waved roots via `Document.defer_rejection` and calls `Document.flush_rejections()` before `reconcile()`, or `on_sync_reply` calls `flush_rejections()` headless) -> later `Rejections.on_wave_finished` -> `Document.finish_rejection(oid)` -> `Document.remove_ops`.
+- **Checks**:
+  - `tools/TEST_YOUR_CODE_FAST.sh` (via `python3 tools/job.py run -- tools/TEST_YOUR_CODE_FAST.sh`): **QUICK 1406 passed, 0 failed** (including animated parent+dependent+unrelated rejection with 1 removal resync, history reason, undo, unanimated rejection, late wave completion after model switch, and headless `Document` path in `viewport/tests/quick/reject.gd`) and **all 21 feature test suites green** (including `DOCUMENT TESTS: 335 passed, 0 failed`, `RECONCILE TESTS: 31 passed, 0 failed`).
+
+Resolution: merged into main by the integrator, 2026-12-16.

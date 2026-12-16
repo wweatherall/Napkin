@@ -445,9 +445,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T274 | Shop drawings end to end: verify the drawing command on a fresh model (it still passes ... | Open |
 | T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Open |
 | T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Open |
-| T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | On the board (H598) |
+| T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | Open |
 | T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Open |
-| T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | On the board (H599) |
+| T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Open |
 | T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Open |
 | T284 | Hardware feel test (Q4) check: macOS menu accelerator for Cmd+, may not open preference... | Open |
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
@@ -472,10 +472,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
-| T377 | Keep toolbar icons and hit targets stationary when selection and tool state change | On the board (H604) |
+| T377 | Keep toolbar icons and hit targets stationary when selection and tool state change | Open |
 | T378 | Temporarily fade occluding objects during Push/Pull to expose usable snap targets | On the board (H605) |
-| T379 | Build the Moravian workbench in Napkin for a later comparison with the original native ... | On the board (H606) |
-| T380 | Let the document own rejection and removal of dependent actions | On the board (H607) |
+| T379 | Build the Moravian workbench in Napkin for a later comparison with the original native ... | Open |
+| T380 | Let the document own rejection and removal of dependent actions | Open |
 | T381 | Remove tool-to-tool imports and share array count parsing | On the board (H608) |
 | T382 | Share the radius gesture between Circle and Polygon | On the board (H609) |
 | T383 | Submit tool operations without manual sync calls | On the board (H610) |
