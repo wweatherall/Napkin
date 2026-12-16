@@ -136,6 +136,20 @@ PY
   fi
 }
 
+# A44: only migration, the compatibility reader and fixtures know the old sidecar suffix.
+check_legacy_sidecars() {
+  git grep --untracked --exclude-standard -nI -e '[.]napkin[.]json' -- \
+    'worker/*.py' 'viewport/*.gd' 'tools/*.py' 'tools/*.sh' \
+    ':!worker/update_old_files.py' ':!worker/journal_file.py' ':!worker/scenario/*' \
+    ':!viewport/tests/*' ':!*/test_*.py' ':!viewport/test_*.gd'
+  case $? in
+    1) return 0 ;;
+    0) echo "A44: read the journal from the model instead of a legacy sidecar" ;;
+    *) echo "Could not check for legacy sidecars" ;;
+  esac
+  return 1
+}
+
 # finish_gate <exit status> <verdict>: name any rerun passes, log the verdict, print it last and exit.
 finish_gate() {
   local verdict
@@ -265,6 +279,10 @@ echo "$TEST_SCOPE_DESC"
 GATE_HEAD=$(git rev-parse --verify HEAD 2>/dev/null)
 GATE_CLEAN=0
 [ -z "$(git status --porcelain 2>/dev/null)" ] && GATE_CLEAN=1
+check_legacy_sidecars > "$OUT/sidecars.log" 2>&1 || {
+  cat "$OUT/sidecars.log"
+  finish_gate 1 "GATE FAIL: legacy sidecar check (logs: $OUT)"
+}
 resolve_gate_plan
 QUICK_ARGS=()
 [ "${GATE_FULL:-0}" = "1" ] && QUICK_ARGS=(--full-features)

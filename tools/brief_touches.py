@@ -13,6 +13,10 @@ COVERAGE_PATH = "tests/test_coverage.json"
 GENERATED_MAPS = {"docs/dependency-map.md", "docs/protocol.md", "BOARD.md"}
 
 PINS = {
+    "contract": [
+        ("worker/op_contracts.py", None, "collects worker CONTRACT declarations"),
+        ("tests/op_creations.json", None, "op contract creations"),
+    ],
     "new_op": [
         ("tests/op_creations.json", None, "op contract creations"),
         ("viewport/document.gd", None, "op prefix counters entry"),
@@ -121,6 +125,7 @@ def build_touches(
     root: Path,
     specs: list[str],
     *,
+    contract: bool = False,
     new_op: bool = False,
     new_tool: bool = False,
     protocol: bool = False,
@@ -175,8 +180,10 @@ def build_touches(
         for test_file in _covering_tests(root, cov_files, target_file, func_name):
             add_entry(test_file, None, f"test covering {spec_label}")
 
-        if target_file == "worker/op_contracts.py":
-            add_entry("tests/op_creations.json", None, "op contract creations")
+        if target_file == "worker/op_contracts.py" or (
+            target_file == "viewport/document.gd" and func_name in ("_op_makes", "_op_refs")
+        ):
+            contract = True
         elif target_file == "tools/test_scope.py" and func_name in (
             None, "needs_deep_scenario", "is_tools_file", "changed_files"
         ):
@@ -187,7 +194,7 @@ def build_touches(
             if model_files.is_file() and f'm.tools["{tool_key}"]' in model_files.read_text(encoding="utf-8"):
                 add_entry("viewport/model_files.gd", None, "clears per-model tool state on model switch")
 
-    for flag, key in ((new_op, "new_op"), (new_tool, "new_tool"), (protocol, "protocol"), (preference, "preference"), (new_drawing, "new_drawing"), (export, "export")):
+    for flag, key in ((contract, "contract"), (new_op, "new_op"), (new_tool, "new_tool"), (protocol, "protocol"), (preference, "preference"), (new_drawing, "new_drawing"), (export, "export")):
         if not flag:
             continue
         for rel, qual, reason in PINS[key]:
@@ -354,6 +361,7 @@ def main(argv=None) -> int:
         description="Build a brief's Touches line from dependency_map, test_scope, test_coverage.json, and pin lists.",
     )
     parser.add_argument("specs", nargs="*", metavar="<file>[:<function>]", help="Files or file:function specs to include")
+    parser.add_argument("--contract", action="store_true", help="Include the op contract collector and creations fixture")
     parser.add_argument("--new-op", action="store_true", help="Include places that pin a new op")
     parser.add_argument("--new-tool", action="store_true", help="Include places that pin a new tool")
     parser.add_argument("--protocol", action="store_true", help="Include PROTOCOL_VERSION sites and worker/test_link_composite.py")
@@ -362,7 +370,7 @@ def main(argv=None) -> int:
     parser.add_argument("--export", action="store_true", help="Include worker/serve.py and worker/export.py for an export command")
     args = parser.parse_args(argv)
 
-    if not args.specs and not (args.new_op or args.new_tool or args.protocol or args.preference or args.new_drawing or args.export):
+    if not args.specs and not (args.contract or args.new_op or args.new_tool or args.protocol or args.preference or args.new_drawing or args.export):
         parser.print_usage(sys.stderr)
         return 2
 
@@ -371,6 +379,7 @@ def main(argv=None) -> int:
         result = build_touches(
             root,
             args.specs,
+            contract=args.contract,
             new_op=args.new_op,
             new_tool=args.new_tool,
             protocol=args.protocol,

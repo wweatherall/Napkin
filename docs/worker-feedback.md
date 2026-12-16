@@ -1474,3 +1474,7 @@
 ### 2026-12-16 09:00 — H595 (codex, 01a27f48-4d48-78d3-8292-a17d5b684c62, first submit)
 - **How was working on this job in our code base?** The independent suite runner made it easy to compare every original check. Capturing requests at send time exposed a history test that had been editing its own evidence. The worker composites were harder to compare because the inventory misses generated labels.
 - **Any improvements you can think of?** For a worker test retirement, compare the full run's PASS labels with multiplicities and review the unmatched assertions. This caught five standalone camera checks in test_native.py.
+
+### 2026-12-16 09:16 — H598 (codex, 01a27f5e-acb8-7030-9774-a682f2a9c1f6, first submit)
+- **How was working on this job in our code base?** The prior handoffs made it easy to separate solved items from the remaining cases. Circle's override and the private lifecycle suite gave clear before and after evidence.
+- **Any improvements you can think of?** Keep one real caller and one false match in future dependency briefs. Mention the specific worker handler when using --contract, since each handler owns its declaration.
