@@ -183,7 +183,10 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 	if op.type in ["push_pull", "new_board"] and not op.target.has("region"): pres.profiles.drop_draft(op.target.get("rect", ""))
 	var wave_bodies: Array = wave.bodies
 	pres.waves.begin_wave(op.id, wave.origin, wave.tris, wave.is_new, wave_bodies[0] if op.type in ["push_pull", "new_board", "resize_stock"] or op.has("cut") else wave_bodies)
-	if wave.attach == "drafts":
+	if wave.attach == "shaft":
+		for i in pieces.size():
+			pres.waves.attach_shaft(op.id, root.get_child(i), pieces[i].tris)
+	elif wave.attach == "drafts":
 		for surface in root.get_children():
 			pres.waves.attach_wave(op.id, surface, surface.get_child(0), pres.DEFAULT_BASE)
 	else:

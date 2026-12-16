@@ -464,15 +464,12 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T332 | Worker board kinds (architecture review 2026-12-11, Part 1 item 3): keep each operation... | Open |
 | T334 | Pull end taken from another object's face should stay linked to it (William, feedback 2... | On the board (H600) |
 | T336 | Screw (hole tool) on curved faces: William asked 'do screws not work on curved surfaces... | Open |
-| T337 | Screw wave and failure: amber wave should run down the screw's shaft from the head, sho... | Open |
-| T339 | Model history: genie-out-of-the-bottle effect on open and a small ghost picture per ste... | Open |
 | T340 | Saving tells the truth and can't be blocked by the render (G09; from an outside review,... | In progress |
 | T341 | One test selection for every runner (from an outside review, 2026-12-11). | In progress |
 | T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | In progress |
 | T344 | Refresh the Mirror and Move recorded-suite references: H493, H494 and H495 each found b... | In progress |
 | T345 | Linked values the way a spreadsheet links cells (William's model: Apple Numbers): in a ... | Open |
 | T347 | A group's Properties (William 225834: 'it would be nice to have the clickable history l... | Open |
-| T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Open |
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |

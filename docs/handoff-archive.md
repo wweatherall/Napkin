@@ -36485,3 +36485,26 @@ Result: Added `handover_lines(root)` and `integrator.py handover` (`<why>`/`<nex
 Resolution:
 
 Resolution: merged into main by the integrator, 2026-12-15.
+
+### H569 — Redesign Model history panel layout
+
+Author: gemini | Date: 2026-12-13 | Status: resolved | For: either
+Kind: feature
+Item: T348
+Completes: T348
+References: William bundle 2026-12-13 222510, T371 (sketch received), docs/proposals/T348-history-rail-vs-gpt.md, U07, U09.
+Touches: viewport/model_history_panel.gd, viewport/tests/quick/model_history_panel.gd
+
+Request:
+William supplied his drawing on December 15. The two-fork prototype and the current panel are in the T348 proposal. Keep this job queued while William and the integrator review the layout.
+Before opening it, the integrator will specify the chosen layout, nested and folded branches, and checks. Keep the existing history operations intact.
+
+Checks: `tools/TEST_YOUR_CODE_FAST.sh`.
+
+### Response — cedar
+
+William approved shipping the redesign on December 15. The expanded panel keeps the active path straight, branches to the left, draws replay returns, and reserves a visible green ring for the current step. The narrow rail preserves its hit targets. T339 adds the dock opening motion, small ghost pictures with action icon fallbacks and measured zoom summaries. The existing picture cache and undo semantics are unchanged.
+
+Result: Godot panel 43/43 and rail 28/28. The isolated two-fork replay passed 43/43 including applying only the last step. Scrolling keeps the selected row visible when late pictures arrive unless the user moved away.
+
+Resolution: merged into main by the integrator, 2026-12-15.

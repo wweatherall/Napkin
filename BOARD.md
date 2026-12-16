@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H569 | medium · 1 | Queued | Redesign Model history panel layout | [H569](docs/handoff/H569-model-history-look.md) |  |
 | H590 | large (bug route), Gemini · 4 | **Done**: for review (gemini) | Keep Napkin’s safely after losing the original worker (T271) | [H590](docs/handoff/H590-keep-after-crash.md) |  |
 | H591 | large (bug route), Gemini · 0 | **Done**: for review (gemini) | Preserve profile orientation and offsets under turns and reflections (T273) | [H591](docs/handoff/H591-plane-transforms.md) |  |
 | H592 | large (bug route), Gemini · 1 | In progress (gemini since 23:11) | Verify fresh shop drawings and exercise the actual PDF renderer (T274) | [H592](docs/handoff/H592-fresh-shop-drawings.md) |  |
@@ -102,7 +101,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H597 | large (bug route), Gemini · 0 | Queued | Make test failures and long job limits visible (T279) | [H597](docs/handoff/H597-workflow-diagnostics.md) | H596 |
 | H598 | large (bug route), Gemini · 3 | Queued | Finish workflow audit and fix obsolete dependency and lifecycle assumptions (T279) | [H598](docs/handoff/H598-workflow-audit.md) | H597 |
 | H599 | large, Gemini · 3 | Bake-off: build 1 of 2 | Show shape position and loose drawing values in Properties (T281) | [H599](docs/handoff/H599-shape-properties.md) |  |
-| H600 | large, Gemini · 4 | **Ready** | Keep a pull linked to the target face through later edits (T334) | [H600](docs/handoff/H600-linked-pull.md) |  |
+| H600 | large, Gemini · 4 | Paired job in progress | Keep a pull linked to the target face through later edits (T334) | [H600](docs/handoff/H600-linked-pull.md) |  |
 
 <!-- end of job table -->
 

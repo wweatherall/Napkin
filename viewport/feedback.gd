@@ -128,6 +128,20 @@ func record_input(e: InputEvent) -> void:
 			_push_mouse("press" if e.pressed else "release", e.position, _button_name(btn), 0.0, now)
 
 
+func record_zoom(e: InputEvent, before: float, after: float) -> void:
+	# Input sees UI scrolls too. Only the camera can confirm an actual zoom.
+	if _open: return
+	if e is InputEventMagnifyGesture:
+		_push_mouse("pinch", e.position, "", e.factor, Time.get_ticks_msec())
+	elif not (e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]):
+		return
+	if _mouse_count == 0: return
+	var event: Dictionary = _mouse[(_mouse_head + MAX_MOUSE - 1) % MAX_MOUSE]
+	if event.kind not in ["wheel", "pinch"]: return
+	event["distance_before_m"] = before
+	event["distance_after_m"] = after
+
+
 func _push_mouse(kind: String, pos: Vector2, button_name: String, factor: float, now_ms: int) -> void:
 	var board := ""
 	var face := []

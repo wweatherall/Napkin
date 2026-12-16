@@ -8,6 +8,7 @@ extends RefCounted
 signal rejection_finished(oid: String)
 
 const Geo := preload("res://tool_geometry.gd")
+const SHAFT := preload("res://hole_wave.gdshader")
 const WAVE := preload("res://confirm_wave.gdshader")
 const WAVE_OPAQUE := preload("res://confirm_wave_opaque.gdshader")
 const WAVE_LINES := preload("res://confirm_wave_lines.gdshader")
@@ -89,7 +90,35 @@ func attach_wave(oid: String, mi: MeshInstance3D, edges: MeshInstance3D, base: C
 	_push_params(w)
 
 
+func attach_shaft(oid: String, draft: MeshInstance3D, tris: PackedVector3Array) -> void:
+	# hole_solid emits the head and bottom cap centres first in each triangle pair.
+	# Read them per instance so mirrored and rotated siblings get their own direction.
+	if tris.size() < 6: return
+	var head := Geo.m2g(tris[0])
+	var shaft := Geo.m2g(tris[3]) - head
+	if shaft.length_squared() < 1e-14: return
+	var mat := ShaderMaterial.new()
+	mat.shader = SHAFT
+	mat.render_priority = 5
+	mat.set_shader_parameter("head", head)
+	mat.set_shader_parameter("axis_over_length", shaft / shaft.length_squared())
+	# Keep the overlay alive for the whole wave even when sync retires the prediction early.
+	var overlay := MeshInstance3D.new()
+	overlay.mesh = draft.mesh
+	overlay.material_override = mat
+	overlay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pres.drafts_root.add_child(overlay)
+	draft.hide()
+	var w: Dictionary = op_waves[oid]
+	if not w.has("shafts"): w.shafts = []
+	w.shafts.append(overlay)
+
+
 func _push_params(w: Dictionary) -> void:
+	for overlay in w.get("shafts", []):
+		if not is_instance_valid(overlay): continue
+		overlay.material_override.set_shader_parameter("progress", w.p)
+		overlay.material_override.set_shader_parameter("returning", -1.0 if w.rt < 0 else smoothstep(0.0, 1.0, w.rt / REJECT_DUR))
 	var keep := []
 	for l in w["links"]:
 		if not is_instance_valid(l[0]): continue
@@ -105,6 +134,8 @@ func _push_params(w: Dictionary) -> void:
 
 func end_wave(oid: String) -> void:
 	if not op_waves.has(oid): return
+	for overlay in op_waves[oid].get("shafts", []):
+		if is_instance_valid(overlay): overlay.queue_free()
 	for l in op_waves[oid]["links"]:
 		if is_instance_valid(l[0]): l[0].material_override = null
 		if is_instance_valid(l[1]): l[1].material_override = null

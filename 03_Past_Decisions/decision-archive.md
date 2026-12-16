@@ -409,9 +409,12 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | Done |
 | T333 | After the window cleanup: what next, from H477's measure (docs/proposals/phase-3-measur... | Done |
 | T335 | Push/Pull default: woodworking pulls are mostly a separate piece, not Join (William 202... | Done |
+| T337 | Screw wave and failure: amber wave should run down the screw's shaft from the head, sho... | Done |
 | T338 | Two separate things (William 2026-12-11 feedback 174016 and 173410; corrected by Willia... | Done |
+| T339 | Model history: genie-out-of-the-bottle effect on open and a small ghost picture per ste... | Done |
 | T343 | Polar rows: Delete and Make Unique (found by H494 and H495; wrong before and after both). | Done |
 | T346 | Four bugs from William's feedback, 2026-12-11 22:54-23:02, all in ~/Documents/Napkin/Un... | Done |
+| T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Done |
 | T349 | Mirror suite: press Escape twice after a typed value (T319 made one Escape clear the ke... | Done |
 | T350 | Snap: the straight-edge fallback H397 added to inference.gd snap() runs for any picked ... | Done |
 | T351 | Row names in Properties read alike for every kind: today a linear row is 'Array of 4 Re... | Done |

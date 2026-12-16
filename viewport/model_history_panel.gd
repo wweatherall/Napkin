@@ -20,6 +20,10 @@ const ICONS := {
 	"mirror": "move_mirror", "fit": "connect", "unfit": "connect", "loft": "sweep",
 }
 
+var _opening: Tween
+var _depth_step := 25.0
+var _returns: Array = []
+var _fold_returns := {}
 var view_size := ViewSize.TICKS
 var dock_right := false
 var transparent := false
@@ -179,16 +183,28 @@ func width() -> float:
 
 
 func cycle_size() -> void:
+	if _opening != null: _opening.kill()
+	scale = Vector2.ONE
+	modulate.a = 1.0
 	view_size = (view_size + 1) % ViewSize.size() as ViewSize
 	_pictures.visible = view_size == ViewSize.LARGE
 	_glass.visible = view_size == ViewSize.LARGE
-	_mode.text = "Model history ↑" if view_size == ViewSize.LARGE else "Model history ›"
+	_mode.text = "‹  Collapse" if view_size == ViewSize.LARGE else "History  ›"
 	visible = view_size != ViewSize.TICKS
 	close_chooser()
 	_follow = true
 	_leave_rows()
 	size_changed.emit()
 	invalidate()
+	if view_size == ViewSize.SMALL:
+		# Unfurl from the rail control, rising before opening to full width.
+		pivot_offset = Vector2(size.x - 6 if dock_right else 6, size.y - 10)
+		scale = Vector2(0.055, 0.025)
+		modulate.a = 0.25
+		_opening = create_tween().set_parallel()
+		_opening.tween_property(self, "scale:y", 1.0, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_opening.tween_property(self, "scale:x", 1.0, 0.21).set_delay(0.045).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_opening.tween_property(self, "modulate:a", 1.0, 0.14)
 
 
 func set_dock(right: bool) -> void:
@@ -199,7 +215,17 @@ func set_dock(right: bool) -> void:
 	size_changed.emit()
 
 
+func _keep_visible_step() -> void:
+	# Picture arrival can add height above the current action. Respect intentional scrolling away.
+	var id := _document.model_history_tree.current
+	if not _indices.has(id): return
+	var row: Dictionary = rows[_indices[id]]
+	if row.y >= _scroll.value - 0.5 and row.y + row.h <= _scroll.value + _canvas.size.y + 0.5:
+		_follow = true
+
+
 func _toggle_pictures() -> void:
+	_keep_visible_step()
 	pictures_collapsed = not pictures_collapsed
 	_pictures.text = "Show pictures" if pictures_collapsed else "Hide pictures"
 	_pictures.tooltip_text = _pictures.text + " in Model history"
@@ -232,13 +258,27 @@ func _refresh() -> void:
 	_indices.clear()
 	_headers.clear()
 	_rows_height = 0
+	var deepest := 1
 	for i in rows.size():
 		var row: Dictionary = rows[i]
+		deepest = maxi(deepest, row.depth)
 		row.y = _rows_height
 		row.h = _row_height(row)
 		_rows_height += row.h
 		if row.branch: _headers[row.id] = i
 		else: _indices[row.id] = i
+	_depth_step = minf(26.0, 37.0 / deepest)
+	# Resolve hidden sources once when folds change, never while scrolling.
+	_returns.clear()
+	_fold_returns.clear()
+	var tree := _document.model_history_tree
+	for link in _streams.values():
+		var source: String = link[0]
+		while source != "" and not _indices.has(source) and not _headers.has(source):
+			source = tree.nodes[source].parent
+		if source == "" or not _indices.has(link[1]): continue
+		if not _indices.has(source): _fold_returns[source] = true
+		_returns.append([_indices.get(source, _headers.get(source)), _indices[link[1]]])
 	_layout()
 	if _follow:
 		_follow = false
@@ -252,12 +292,13 @@ func _row_height(row: Dictionary) -> float:
 	if view_size == ViewSize.SMALL: return 48.0
 	var failed: bool = _document.model_history_tree.display_step(row.id).get("failed", false)
 	if failed: return 55.0
-	return 110.0 if not pictures_collapsed and _picture.call(row.id, true) != null else 40.0
+	return 72.0 if not pictures_collapsed and _picture.call(row.id, true) != null else 32.0
 
 
 func picture_changed(id: String, large: bool) -> void:
 	if not visible or not _indices.has(id): return
 	if large and view_size == ViewSize.LARGE and not pictures_collapsed:
+		_keep_visible_step()
 		invalidate()
 	else:
 		_draw_rows()
@@ -445,6 +486,12 @@ func _length(mm: float) -> String:
 func _label(id: String) -> String:
 	var node: Dictionary = _document.model_history_tree.display_step(id)
 	var label: Dictionary = action_label(node.get("op", {}), node)
+	var op: Dictionary = node.get("op", {})
+	if op.get("type") == "move" and op.get("vector", []).size() == 3 and not op.get("copy", false):
+		var v := Vector3(op.vector[0], op.vector[1], op.vector[2])
+		var axis := v.abs().max_axis_index()
+		if absf(v[axis]) > 0.0001 and absf(v[(axis + 1) % 3]) < 0.0001 and absf(v[(axis + 2) % 3]) < 0.0001:
+			label.value = "%s%s %s" % ["+" if v[axis] > 0 else "−", "XYZ"[axis], label.value]
 	return label.text if label.value == "" else "%s · %s" % [label.text, label.value]
 
 
@@ -463,24 +510,72 @@ func _branch_label(row: Dictionary) -> String:
 	return "Path you left · %d %s" % [row.count, "step" if row.count == 1 else "steps"]
 
 
+func _lane(depth: int) -> float:
+	return 43.0 - _depth_step * depth
+
+
+func _draw_fork(a: Vector2, b: Vector2, ink: Color) -> void:
+	var turn := Vector2(b.x, minf(b.y, a.y + 32))
+	var mid := (a.y + turn.y) * 0.5
+	var points := PackedVector2Array()
+	for i in 21:
+		points.append(a.bezier_interpolate(Vector2(a.x, mid), Vector2(turn.x, mid), turn, i / 20.0))
+	for i in range(0, 20, 4): _canvas.draw_polyline(points.slice(i, i + 3), ink, 1.5, true)
+	if turn.y < b.y: _canvas.draw_dashed_line(turn, b, ink, 1.5, 4.0)
+
+
+func _center(r: Dictionary) -> float:
+	return r.y + r.h * 0.5 - _scroll.value
+
+
 func _paint() -> void:
 	var before := Time.get_ticks_usec()
 	var tree := _document.model_history_tree
-	for link in _streams.values():
-		var source: String = link[0]
-		while source != "" and not _indices.has(source) and not _headers.has(source): source = tree.nodes[source].parent
-		if source == "" or not _indices.has(link[1]): continue
-		var start: Dictionary = rows[_indices.get(source, _headers.get(source))]
-		var end_row: Dictionary = rows[_indices[link[1]]]
-		var y1: float = start.y + start.h / 2 - _scroll.value
-		var y2: float = end_row.y + end_row.h / 2 - _scroll.value
-		var color := Color(_ink, 0.48)
-		_canvas.draw_polyline(PackedVector2Array([Vector2(8 + mini(start.depth, 5) * 7, y1),
-			Vector2(3, y1 + 6), Vector2(3, y2 - 5), Vector2(8, y2)]), color, 1.3, true)
+	var ink := _ink if view_size == ViewSize.LARGE else BENCH_INK
+	var grey := Color(ink, 0.53)
+	if _indices.has(tree.current) and rows.size():
+		var bottom := _center(rows[_indices[tree.current]])
+		var top := _center(rows[0])
+		if bottom > top:
+			_canvas.draw_line(Vector2(_lane(0), top), Vector2(_lane(0), bottom), ink, 1.75, true)
 	var i := _index_at(_scroll.value)
-	painted_rows = 0
 	var end := _scroll.value + _canvas.size.y
-	while i < rows.size() and rows[i].y < end:
+	var last := i
+	while last < rows.size() and rows[last].y < end:
+		var r: Dictionary = rows[last]
+		if not r.get("active", false):
+			var parent: String = tree.display_step(r.id).get("parent", "")
+			var above: int = _headers.get(r.id, -1) if not r.branch and _headers.has(r.id) else _indices.get(parent, -1)
+			if above >= 0:
+				var pr: Dictionary = rows[above]
+				var from := Vector2(_lane(pr.depth), _center(pr))
+				var to := Vector2(_lane(r.depth), _center(r))
+				if from.x == to.x: _canvas.draw_dashed_line(from, to, grey, 1.4, 4.0)
+				else: _draw_fork(from, to, grey)
+		last += 1
+	var channel := -1
+	for route in _returns:
+		channel += 1
+		var start: Dictionary = rows[route[0]]
+		var finish: Dictionary = rows[route[1]]
+		var y1 := _center(start)
+		var y2 := _center(finish)
+		if y2 < 0 or y1 > _canvas.size.y: continue
+		var highlighted: bool = _hover_id == start.id or _hover_id == finish.id
+		var color := Palette.SHOWN_STEP if highlighted else Color(ink, 0.85)
+		var x := _lane(start.depth)
+		var via := maxf(3.0, x - 6.0 - 4.0 * (channel % 3))
+		var span := minf(18.0, (y2 - y1) * 0.25)
+		var a := Vector2(x, y1)
+		var b := Vector2(via, y1 + span)
+		var c := Vector2(via, y2 - span)
+		var d := Vector2(_lane(finish.depth), y2)
+		var path := PackedVector2Array()
+		for j in 9: path.append(a.bezier_interpolate(a + Vector2(0, span * 0.6), b - Vector2(0, span * 0.4), b, j / 8.0))
+		for j in 13: path.append(c.bezier_interpolate(c + Vector2(0, span), d - Vector2(12, 0), d, j / 12.0))
+		_canvas.draw_polyline(path, color, 2.3 if highlighted else 1.65, true)
+	painted_rows = 0
+	while i < last:
 		_paint_row(rows[i])
 		painted_rows += 1
 		i += 1
@@ -489,21 +584,24 @@ func _paint() -> void:
 
 func _paint_row(row: Dictionary) -> void:
 	var y: float = row.y - _scroll.value
-	var lane := 8.0 + mini(row.depth, 5) * 7.0
+	var lane := _lane(row.depth)
 	var large := view_size == ViewSize.LARGE
 	var ink := _ink if large else BENCH_INK
 	var opacity := 1.0 if large else 0.76
 	var id: String = row.id
-	var row_center: float = y + row.h / 2.0
-	var line := Color(ink, 0.65 if row.get("active", false) else 0.27)
-	if row.get("active", false):
-		_canvas.draw_line(Vector2(lane, y), Vector2(lane, y + row.h), line, 1.5)
-	else:
-		for dash_y in range(int(y), int(y + row.h), 6):
-			_canvas.draw_line(Vector2(lane, dash_y), Vector2(lane, mini(dash_y + 3, int(y + row.h))), line, 1)
+	var row_center := _center(row)
+	var line := Color(ink, 0.62)
 	if row.branch:
-		_canvas.draw_line(Vector2(lane - 7, y + 6), Vector2(lane, y + 13), line)
-		_text(("⌄ " if _expanded.has(id) else "› ") + _branch_label(row), lane + 6, y + 18, 11, ink, _canvas.size.x - lane - 7)
+		var open := _expanded.has(id)
+		var label := _branch_label(row).replace("Path you left", "Other path")
+		if not large and label.begins_with("Other path"): label = "%d step%s" % [row.count, "" if row.count == 1 else "s"]
+		if not open and not _fold_returns.has(id):
+			_canvas.draw_circle(Vector2(lane, row_center), 3.5, _surface, true, -1, true)
+			_canvas.draw_circle(Vector2(lane, row_center), 3.5, line, false, 1.3, true)
+		if _fold_returns.has(id):
+			_canvas.draw_circle(Vector2(lane, row_center), 3.7, ink, true, -1, true)
+			label += " ↩"
+		_text(("⌄  " if open else "›  ") + label, 57, row_center + 4, 11, Color(ink, 0.73), _canvas.size.x - 58)
 		return
 	var node: Dictionary = _document.model_history_tree.display_step(id)
 	if node.is_empty(): return
@@ -511,44 +609,61 @@ func _paint_row(row: Dictionary) -> void:
 	var failed: bool = node.get("failed", false)
 	var current := id == _document.history_confirmed and id == _document.model_history_tree.current and not _document.history_pending
 	var pending := id == _document.model_history_tree.current and _document.history_pending
-	var card := Rect2(lane + 5, y + 2, _canvas.size.x - lane - 7, row.h - 4)
+	var card := Rect2(52, y + 2, _canvas.size.x - 54, row.h - 4)
 	var fill := Color(_surface if large else Color.WHITE, 0.54 if large else 0.39)
-	if current: fill = Color(Palette.SHOWN_STEP, 0.98 if large else 0.86)
+	if current: fill = _surface.lerp(Palette.SHOWN_STEP, 0.15)
 	elif pending: fill = Color(_amber, 0.90 if large else 0.74)
 	elif failed: fill = Color(RED, 0.16)
 	elif _hover_id == id or (_hover_id != null and (_copies.get(id) == _hover_id or _copies.get(_hover_id) == id)): fill = Color(_ink if large else BENCH_INK, 0.12)
 	_card_style.bg_color = fill
 	_canvas.draw_style_box(_card_style, card)
-	_canvas.draw_circle(Vector2(lane, row_center), 2.2, Color(Palette.SHOWN_STEP if current else _amber if pending else RED if failed else ink, opacity), true, -1, true)
-
-	var fore := Color.WHITE if current else BENCH_INK if pending else ink
-	if not row.get("active", false) and not failed: fore = Color(fore, 0.68)
-	if _copies.has(id): _canvas.draw_circle(Vector2(lane, row_center), 4.1, line, false, 1.25, true)
+	var pos := Vector2(lane, row_center)
+	var dot := Palette.SHOWN_STEP if current else _amber if pending else RED if failed else ink
+	if current:
+		_canvas.draw_circle(pos, 7, _surface, true, -1, true)
+		_canvas.draw_circle(pos, 7, dot, false, 1.8, true)
+	if row.get("active", false) or _copies.has(id):
+		_canvas.draw_circle(pos, 4, dot, true, -1, true)
+	else:
+		_canvas.draw_circle(pos, 4, _surface, true, -1, true)
+		_canvas.draw_circle(pos, 4, line, false, 1.5, true)
+	var fore := BENCH_INK if pending else ink
+	if not row.get("active", false) and not failed: fore = Color(fore, 0.71)
 	var badge := "Saved" if saved_node == id else ""
 	var x := card.position.x + 5
 	if id == "" or large:
 		var mark := "× " if failed else "◌ " if pending else ""
-		_text(mark + _label(id), x, y + 17, 12, fore, card.size.x - (48 if badge != "" else 10))
+		var label := _label(id)
+		if not str(node.get("from", "")).is_empty(): label = "Reapply · " + label
+		if _copies.has(id): label += "  ·  source"
+		var ghost: Texture2D = null
+		if not failed and not pictures_collapsed and row.h <= 32 and id != "":
+			ghost = _picture.call(id, false)
+			if ghost == null: ghost = _icon(op)
+		var margin := 48 if badge != "" else 10
+		if ghost != null:
+			_image(ghost, Rect2(card.end.x - margin - 17, y + 8, 16, 16), 0.50)
+			margin += 20
+		_text(mark + label, x, y + 20, 12, fore, card.size.x - margin)
 		if failed:
 			_text(_refusal_reason(node), x, y + 36, 11, fore, card.size.x - 10)
 	var texture: Texture2D = _picture.call(id, large) if id != "" and (not large or not pictures_collapsed) else null
-	if texture != null:
+	if texture != null and not failed:
 		if large:
 			var img := Rect2(x + 27, y + 22, card.size.x - 44, row.h - 27)
-			_image(texture, img, opacity)
+			_image(texture, img, opacity if current or _hover_id == id else 0.68)
 		else:
 			_image(texture, Rect2(x + 25, y + 3, card.size.x - 34, row.h - 6), opacity)
 	var icon := _icon(op)
 	if icon != null:
 		var icon_y: float = y + 25 if large and texture != null else y + (row.h - 20.0) / 2.0
-		if not large or texture != null:
+		if not large or (texture != null and not failed):
 			_image(icon, Rect2(x, icon_y, 20, 20), opacity)
 	if not large and id != "" and (pending or failed):
 		_text("×" if failed else "◌", x + 24, y + 28, 13, fore, 18)
-	if large and not failed and texture == null and icon != null:
-		_image(icon, Rect2(card.end.x - (63 if badge != "" else 23), y + 19, 15, 15), opacity)
+
 	if badge != "":
-		var tag := Rect2(card.end.x - 42, y + (3 if large or id == "" else 30), 39, 15)
+		var tag := Rect2(card.end.x - 42, y + (8 if large or id == "" else 30), 39, 15)
 		_canvas.draw_rect(tag, Color(fill.lerp(Color.BLACK if current else ink, 0.12), 0.86))
 		_text(badge, tag.position.x + 4, tag.position.y + 11, 10, fore, tag.size.x - 4)
 	if _changes_selection(id, op):
