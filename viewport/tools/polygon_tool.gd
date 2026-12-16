@@ -150,26 +150,13 @@ func vcb_value() -> String:
 
 
 func _radius_drag(screen: Vector2) -> void:
-	var ray := ctx.pick.ray(screen)
-	var o: Vector3 = ray["origin"]
-	var d: Vector3 = ray["direction"]
-	var n: Vector3 = state["n"]
-	var den := d.dot(n)
-	if absf(den) < 1e-6: return
-	var t: float = (state["origin"] - o).dot(n) / den
-	var q := o + d * t
-	var p := ctx.pick.snap({"hit": true, "point": q, "normal": n, "body": state["on"], "rect": ""}, screen)
-	var v: Vector3 = p["point"] - state["origin"]
-	v -= n * v.dot(n)
-	# A snap to the centre cannot make a polygon; follow the grid/cursor, as Circle does.
-	if p.get("snap", "grid") != "grid" and v.length() < GEOMETRY_TOLERANCE_MM:
-		p = ctx.pick.on_grid({"hit": true, "point": q, "normal": n, "body": state["on"], "rect": ""})
-		v = p["point"] - state["origin"]
-		v -= n * v.dot(n)
-	ctx.view.marker(p)
-	state["point_snap"] = p.get("snap", "") in ["endpoint", "midpoint", "on edge"]
-	state["radius"] = v.length()
-	if v.length() >= GEOMETRY_TOLERANCE_MM: state["x"] = v.normalized()
+	var res := Geo.radius_drag(ctx.pick.ray(screen), state["origin"], state["n"], state["on"], GEOMETRY_TOLERANCE_MM,
+		func(hit: Dictionary) -> Dictionary: return ctx.pick.snap(hit, screen), ctx.pick.on_grid)
+	if res.is_empty(): return
+	ctx.view.marker(res["pick"])
+	state["point_snap"] = res["point_snap"]
+	state["radius"] = res["radius"]
+	if res["radius"] >= GEOMETRY_TOLERANCE_MM: state["x"] = res["v"].normalized()
 	_preview()
 	ctx.ui.refresh_measurements()
 

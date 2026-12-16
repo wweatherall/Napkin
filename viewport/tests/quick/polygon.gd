@@ -80,6 +80,21 @@ func run() -> void:
 	await harness._click_at(Vector3(450, 100, 0))
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Escape cancels the polygon gesture", not tool.busy(), tool.state)
+	await harness._click_at(Vector3(450, 100, 0))
+	await harness._drag_to(Vector3(470, 100, 0), 4)
+	var saved_sides: int = tool.sides
+	m.set_tool("line")
+	m.set_tool("polygon")
+	harness._ok("switching tools mid-gesture clears polygon gesture state while keeping sides",
+		not tool.busy() and tool.state.is_empty() and tool.sides == saved_sides, [tool.state, tool.sides])
+	var tilt_n := Vector3(0.0, -0.5, sqrt(0.75)).normalized()
+	var parallel := Geo.radius_drag({"origin": Vector3(0, 0, 100), "direction": Vector3(1, 0, 0)}, Vector3.ZERO, tilt_n, "", 0.01,
+		func(h: Dictionary) -> Dictionary: return h, func(h: Dictionary) -> Dictionary: return h)
+	var fallback := Geo.radius_drag({"origin": Vector3(0, 0, 100), "direction": Vector3(0, 0, -1)}, Vector3.ZERO, tilt_n, "", 0.01,
+		func(_h: Dictionary) -> Dictionary: return {"point": Vector3.ZERO, "snap": "endpoint"},
+		func(_h: Dictionary) -> Dictionary: return {"point": Vector3(0, 0, 0), "snap": "grid"})
+	harness._ok("near-parallel ray is ignored and zero grid fallback preserves orientation guard",
+		parallel.is_empty() and is_equal_approx(fallback.get("radius", -1.0), 0.0), [parallel, fallback])
 
 	count = m.doc.ops.size()
 	await harness._type("5")

@@ -2,6 +2,7 @@ extends RefCounted
 ## T81: real Circle gestures, length syntax, exact Push/Pull, and profile undo/redo.
 const Profiles := preload("res://profiles.gd")
 const Main := preload("res://main.gd")
+const Geo := preload("res://tool_geometry.gd")
 const Harness := preload("res://tests/harness.gd")
 var harness: Harness
 var m: Main:
@@ -67,7 +68,21 @@ func run() -> void:
 	await harness._key(KEY_C)
 	await harness._click_at(Vector3(450, 100, 0))
 	await harness._key(KEY_ESCAPE)
-	harness._ok("Escape cancels the circle gesture", not m.tools.circle.busy(), m.tools.circle.state)
+	harness._ok("Escape cancels the circle gesture", not circle_tool.busy(), circle_tool.state)
+	await harness._click_at(Vector3(450, 100, 0))
+	await harness._drag_to(Vector3(470, 100, 0), 4)
+	await harness._key(KEY_R)
+	await harness._key(KEY_C)
+	harness._ok("switching tools mid-gesture does not leak circle state", not circle_tool.busy() and circle_tool.state.is_empty(), circle_tool.state)
+	var tilt_n := Vector3(0.0, -0.5, sqrt(0.75)).normalized()
+	var parallel := Geo.radius_drag({"origin": Vector3(0, 0, 100), "direction": Vector3(1, 0, 0)}, Vector3.ZERO, tilt_n, "", 0.01,
+		func(h: Dictionary) -> Dictionary: return h, func(h: Dictionary) -> Dictionary: return h)
+	harness._ok("near-parallel ray returns empty from radius_drag", parallel.is_empty(), parallel)
+	var fallback := Geo.radius_drag({"origin": Vector3(0, 0, 100), "direction": Vector3(0, 0, -1)}, Vector3.ZERO, tilt_n, "", 0.01,
+		func(_h: Dictionary) -> Dictionary: return {"point": Vector3.ZERO, "snap": "endpoint"},
+		func(_h: Dictionary) -> Dictionary: return {"point": Vector3(10, 0, 0) + tilt_n * 3.0, "snap": "grid"})
+	harness._ok("centre snap falls back to grid projected onto tilted plane",
+		not fallback.is_empty() and is_equal_approx(fallback.get("radius", 0.0), 10.0) and not fallback.get("point_snap", true), fallback)
 	# On-face profiles use the same join/cut/New board rules as rectangles.
 	await harness._fresh("circle_face", harness._plank(1, Vector3.ZERO, Vector3(300, 200, 18)))
 	await harness._view(Vector3(150, 100, 18), -30, -50, 1.0)
