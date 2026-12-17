@@ -117,7 +117,7 @@ def drill_frame(face, p, wanted):
     """Where a hole picked at `p` starts on `face` and its outward normal there -> (point, normal). A flat face:
     `p` put exactly on its plane (H350). A round one: `p` put on the surface, and the surface's normal at that point,
     so a facet's pick drills square to the real surface. The normal is the face's outward one (FreeCAD orients it by
-    the face), turned to `wanted` only if the two disagree."""
+    the face). A reversed curved pick must not drill into the opposite wall."""
     srf = face.Surface
     if srf.__class__.__name__ == "Plane":
         u0, u1, v0, v1 = face.ParameterRange
@@ -127,8 +127,6 @@ def drill_frame(face, p, wanted):
         return p - n * (p - srf.Position).dot(n), n
     u, v = srf.parameter(p)
     n = unit(face.normalAt(u, v))
-    if n.dot(wanted) < 0:
-        n = n * -1
     return srf.value(u, v), n
 
 
