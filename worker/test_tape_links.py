@@ -443,5 +443,34 @@ s.sync(rnd + [typed(s, 'D', 'Constraints.Radius', 'rv', '15 mm')])
 check("round board: a typed radius replaces a formula", not bad(s) and near(size(s, 'D', 0), 30), (bad(s), size(s, 'D', 0)))
 s.close()
 
+# ---------- 11. challenger round 5: a position link through rows and make unique, a sketch's own position ----------
+s = Session(os.path.join(tmp, 'tape-round5.FCStd'), fresh=True)
+s.sync(base)
+placed = base + [tape_edit(s, 'C', 'Placement.Base.x', 'v1', dict(point=[0, 0, 0]), gap[1], along=[1, 0, 0])]
+s.sync(placed)
+s.sync(placed + [dict(id='v2', type='move', targets=['C'], vector=[0, 150, 0], copy=True, count=2, new_ids=['R2', 'R3'])])
+check('a row of a position-linked board can be made', not bad(s), bad(s))
+copied = placed + [dict(id='v3', type='move', targets=['C'], vector=[0, 150, 0], copy=True, new_ids=['C2'])]
+s.sync(copied)
+s.sync(copied + [dict(id='v4', type='make_unique', targets=['C']), move('B', (30, 0, 0), 'v5')])
+check('make unique keeps a position link: C follows B', not bad(s) and near(xmin(s, 'C'), 330) and len(links(s)) == 1,
+      (bad(s), xmin(s, 'C'), links(s)))
+s.sync(base)
+name, f = native(s, 'C', 'Constraints.Length')
+sketch_x = base + [dict(id='v6', type='property_edit', body='C', object=name, property='Placement.Base.x', value='',
+                        mode='value', expected=dict(value=next(g['value'] for o in inspect(s.model, 'C', applied=s.applied)['objects']
+                                                               if o['name'] == name for g in o['fields']
+                                                               if g['path'] == 'Placement.Base.x'), expression=''),
+                        tape=dict(a=gap[0], b=gap[1], along=[1, 0, 0]))]
+s.sync(sketch_x)
+s.sync(sketch_x + [move('C', (0, 30, 0), 'v7')])
+check("a tape link on a sketch's own position stays on the sketch when its board moves", not bad(s)
+      and [(l.SSTarget, l.SSPath) for l in links(s)] == [(name, 'Placement.Base.x')], (bad(s), links(s)))
+for text, ok in (('10 ^ 2', True), ('50 % 7 + 40', True), ('3/4"', False)):
+    s.sync(base)
+    s.sync(base + [expression(s, 'C', 'Constraints.Width', 'v8', text)])
+    check(f'units: {"taken" if ok else "refused"} ({text})', not bad(s) if ok else ('(3/4) in' in str(bad(s))), bad(s))
+s.close()
+
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

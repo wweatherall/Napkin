@@ -1016,6 +1016,8 @@ def _check_units(obj, text, kind):
         raise ValueError(f"That works out to an area (mm²), not {what}")
     if unit == App.Units.Quantity('1 mm^3').Unit:
         raise ValueError(f"That works out to a volume (mm³), not {what}")
+    if kind == 'length' and unit == (App.Units.Quantity('1') / App.Units.Quantity('1 mm')).Unit:
+        raise ValueError('That works out to one over a length: for a fraction of an inch write (3/4) in or 0.75 in')
     raise ValueError(f"That works out to the wrong units for {what}")
 
 
@@ -1023,7 +1025,7 @@ def _bare_number(text):
     """True for arithmetic on plain numbers only (50, 2*25, 1e3): no units, no other values, no functions."""
     import re
     rest = re.sub(r'[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?', '', text)
-    return re.fullmatch(r'[\s+\-*/().]*', rest) is not None
+    return re.fullmatch(r'[\s+\-*/().^%]*', rest) is not None
 
 
 def _mask(text):

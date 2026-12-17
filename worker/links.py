@@ -523,7 +523,9 @@ class LinkActions:
             owner = bodies.get(link.SSOwner)
             if link.SSOwner not in named and obj.Name not in reach and (owner is None or owner.Name not in reach):
                 continue
-            held.append((link.Name, obj.Name, link.SSPath, _read_plain(obj, link.SSPath)))
+            # a board's own position (not a sketch's inside it) goes with whatever places the board after the op
+            placed = link.SSPath.startswith("Placement.") and owner is not None and owner.Name == obj.Name
+            held.append((link.Name, obj.Name, link.SSPath, _read_plain(obj, link.SSPath), placed))
             obj.setExpression(_expr_path(obj, link.SSPath), None)
         return held
 
@@ -552,9 +554,17 @@ class LinkActions:
     def settle_tape_links(self, held, restore_all=False):
         """After the tool's op: a value the tool changed itself keeps the tool's number and the link breaks, as typing a
         number does (the window crumbles it); every other link goes back on."""
-        for link_name, obj_name, path, before in held:
+        for link_name, obj_name, path, before, placed in held:
             link, obj = self.doc.getObject(link_name), self.doc.getObject(obj_name)
-            if link is None or obj is None:
+            if link is None:
+                continue
+            if not restore_all and placed:
+                # a copy makes the board a placed instance; make unique swaps the instance for a body of its own:
+                # the position link goes with whatever places the board now
+                board = self.bodies().get(link.SSOwner)
+                if board is not None and hasattr(board, "setExpression") and _read_plain(board, path) is not None:
+                    link.SSTarget, obj = board.Name, board
+            if obj is None:
                 continue
             if not restore_all:
                 obj = self._tape_reseat(link, obj)
@@ -590,12 +600,6 @@ class LinkActions:
         still uses the object hands the link to that copy. None when nothing fits (the link then stays off)."""
         import object_properties
         bodies = self.bodies()
-        board = bodies.get(link.SSOwner)
-        if link.SSPath.startswith("Placement.") and board is not None and board.Name != obj.Name \
-                and hasattr(board, "ExpressionEngine") and _read_plain(board, link.SSPath) is not None:
-            # a copy turns the board into a placed instance of a shared definition: its position is the instance's
-            link.SSTarget = board.Name
-            return board
         if link.SSOwner in bodies:
             objs = object_properties.related(self, link.SSOwner)
             if any(o.Name == obj.Name for o in objs):
