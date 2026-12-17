@@ -327,6 +327,13 @@ for text in ["(3 * 1 in) 2", "(3 * 1 in)(2)"]:
 for text, word in [("2' 6 + 1 mm * 1 mm", "2' 6 + 1 mm * 1 mm"), ("1 1/2\" + 1 mm * 1 mm", "1 1/2\" + 1 mm * 1 mm")]:
     ok, why = refused(lambda t=text: evaluate(t), word)
     check(f"a units error quotes what was typed: {text}", ok and "* 1 in" not in why and "* 1 ft" not in why, why)
+for text in ["1' 6\" (2)", "1in (6)", "1' (6)", "3 in (2)"]:
+    ok, why = refused(lambda t=text: evaluate(t), "before a bracket")
+    check(f"a bracket straight after feet or inches is refused (challenger round 3): {text}", ok, why)
+check("a bracket with its own unit after feet still adds", near("1ft (6in)", "mm", 457.2) and near("1'(6\")", "mm", 457.2))
+check("a spaced mixed fraction after feet is still inches", near("1' 6 1 / 2", "mm", 469.9))
+ok, why = refused(lambda: evaluate("1e10 mm"), "under 2147483648")
+check("a number FreeCAD would wrap round is refused", ok, why)
 ok, why = refused(lambda: evaluate("10 mm + 5 1/2"), "10 mm + 5 1/2")
 check("an error quotes what was typed, not the rewrite", ok and "* 1 mm" not in why, why)
 check("bare inside trig stays degrees", abs(evaluate("10 mm * sin(30) + 5", "mm") - 10) < 1e-9)

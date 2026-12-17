@@ -24,7 +24,7 @@ _UNIT_PATTERN = "|".join(re.escape(unit) for unit in sorted([*DEFAULT_UNITS, *UN
 # added to a length. After a foot mark it is inches (1' 6 is 1' 6"), as a woodworker writes it.
 _NUMBER = r"(?:\d+\.\d+|\d+|\.\d+)(?:[eE][+-]?\d+)?"
 _INCH_PART = rf"\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|{_NUMBER}"
-_TAIL_PART = rf"\d+\s+\d+/\d+|\d+/\d+|{_NUMBER}"   # a fraction after feet is written tight: 1' 1/4, while 1' 6 / 2 halves
+_TAIL_PART = rf"\d+\s+\d+\s*/\s*\d+|\d+/\d+|{_NUMBER}"   # a fraction after feet is written tight: 1' 1/4, while 1' 6 / 2 halves
 _AFTER_TAIL = r"(?=\s*(?:$|[-+*/^)]))"
 _MARKED = rf"(?!(?:{_INCH_PART})\s*(?:\"|in|ft|'|mm|cm|m)(?![A-Za-z_]))"   # 1' 1/4" already has its mark
 _FEET_TAIL = re.compile(rf"(\d\s*(?:'|ft)\s*){_MARKED}({_TAIL_PART}){_AFTER_TAIL}")
@@ -35,6 +35,16 @@ _INCH_TAIL = re.compile(rf"(?<=\d)\s*(?:\"|in)\s*{_MARKED}(?:{_TAIL_PART}){_AFTE
 _COMPOUND = re.compile(rf"(?<![\w.])(\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|{_NUMBER})\s*(?:'|ft)\s*({_INCH_PART})"
                        r"\s*(?:\"|in)(?![A-Za-z_])(\s*(?=[\d(.]))?")
 _UNIT_WORD = re.compile(rf"(?<![A-Za-z_])(?:{_UNIT_PATTERN}|deg|rad)(?![A-Za-z_])")
+
+
+def _bracket_at(s, i):
+    """What the bracket opening at s[i] holds."""
+    depth = 0
+    for j in range(i, len(s)):
+        depth += {"(": 1, ")": -1}.get(s[j], 0)
+        if depth == 0:
+            return s[i + 1:j]
+    return s[i + 1:]
 
 
 def _mixed(part):
@@ -116,6 +126,10 @@ def evaluate(text, default_unit="mm"):
     text = _FEET_TAIL.sub(r'\1\2"', text)
     if _INCH_TAIL.search(text):
         raise ValueError("Give the number after inches its own unit, like 1in + 6mm")
+    if any(_bare(_bracket_at(text, m.end() - 1)) for m in re.finditer(r"(?<=\d)\s*(?:'|\"|ft|in)\s*\(", text)):
+        raise ValueError("Put a + or another operator before a bracket after feet or inches, like 1' + (6 * 2)\"")
+    if any(float(n) >= 2 ** 31 for n in re.findall(_NUMBER, text)):   # FreeCAD wraps big whole numbers round
+        raise ValueError("Use a number under 2147483648, or a bigger unit")
     text = _COMPOUND.sub(_compound, text)   # bracketed, so a leading minus covers the whole measure
     # Mixed fractions and compound feet/inches become explicit arithmetic.
     text = re.sub(rf"(\d+) +(\d+\s*/\s*\d+)\s*({_UNIT_PATTERN})", r"(\1 + \2) * 1 \3", text)

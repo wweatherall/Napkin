@@ -212,11 +212,17 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	# The rewriting in length_input.py, in the same order.
 	var number := "(?:\\d+\\.\\d+|\\d+|\\.\\d+)(?:[eE][+-]?\\d+)?"
 	var inch_part := "\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|" + number
-	var tail_part := "\\d+\\s+\\d+/\\d+|\\d+/\\d+|" + number
+	var tail_part := "\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+/\\d+|" + number
 	var after_tail := "(?=\\s*(?:$|[-+*/^)]))"
 	var marked := "(?!(?:%s)\\s*(?:\"|in|ft|'|mm|cm|m)(?![A-Za-z_]))" % inch_part   # 1' 1/4" already has its mark
 	t = _rx("(\\d\\s*(?:'|ft)\\s*)%s(%s)%s" % [marked, tail_part, after_tail]).sub(t, "$1$2\"", true)   # 1' 6 is 1' 6" (William, 2026-12-17)
 	if _rx("(?<=\\d)\\s*(?:\"|in)\\s*%s(?:%s)%s" % [marked, tail_part, after_tail]).search(t) != null: return _declined()   # 1in 6: the worker says why
+	for m in _rx("(?<=\\d)\\s*(?:'|\"|ft|in)\\s*\\(").search_all(t):
+		if _bare(_bracket_at(t, m.get_end() - 1)): return _declined()   # 1' (6): the worker says why
+	for n in _rx(number).search_all(t):
+		if float(n.get_string()) >= 2147483648.0: return _declined()   # FreeCAD wraps these round; the worker refuses them
+	if _rx("\\^[\\s(+-]*(?:sqrt|abs|sin|cos|tan)").search(t) != null: return _declined()   # FreeCAD refuses a function as the power
+	if t.count("(") + t.count("-") > 100: return _declined()   # deeper than FreeCAD's parser reads
 	t = _compounds(t, inch_part, number)    # one value: 2 * 1' 6" is 36"
 	t = _rx("(\\d+) +(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "($1 + $2) * 1 $3", true)
 	t = _rx("(?<=\\d)\\s*(['\"])\\s*(?=[\\d(])").sub(t, "$1 + ", true)
@@ -228,11 +234,6 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 		if not w.get_string() in _WORDS: return _declined()
 	if _rx("[^0-9A-Za-z_ .+*/()^'\"-]").search(t) != null: return _declined()
 	t = bare_terms_in_unit(t, default_unit)
-	var depth := 0
-	for c in t:
-		if c == "(": depth += 1
-		elif c == ")": depth -= 1
-		if depth > 100: return _declined()   # FreeCAD's parser gives up long before this evaluator would
 	var tokens := _tokens(t)
 	if tokens.is_empty(): return _declined()
 	var at := [0]
@@ -276,6 +277,16 @@ static func _compounds(t: String, inch_part: String, number: String) -> String:
 		if m.get_start(3) != -1: out += " + "
 		at = m.get_end()
 	return out + t.substr(at)
+
+
+## What the bracket opening at s[i] holds, as _bracket_at in length_input.py.
+static func _bracket_at(s: String, i: int) -> String:
+	var depth := 0
+	for j in range(i, s.length()):
+		if s[j] == "(": depth += 1
+		elif s[j] == ")": depth -= 1
+		if depth == 0: return s.substr(i + 1, j - i - 1)
+	return s.substr(i + 1)
 
 
 static func _mixed(part: String) -> String:

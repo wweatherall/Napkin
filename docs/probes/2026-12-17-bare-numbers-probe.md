@@ -87,11 +87,15 @@ William accepted both suggestions (I-new-1):
 
 - **Properties length cells read a bare number in the model's units.** `property_edit` (value mode) and `unfit` ops now carry `default_unit`; old ops without it read mm, so replay is unchanged. Native rows still show FreeCAD's text, which keeps its unit (`60 mm`), so an edited prefill means what it says.
 - **A bare number after a unit-ed part, or added to a length, is in the model's units.** `1' 6` is 1′ 6″ (a number after a feet mark is always inches), and `10 mm + 5` in an inch model is 10 mm + 5″. This holds at each bracket level and in each function argument. Beside `*` or `/` a bare number stays a factor, and all-bare arithmetic takes the model's unit as before.
-- **Feet and inches are one value:** `2 * 1' 6` is 36″ and `2' 3 - 1' 6` is 9″, and a leading minus covers only the measure it is on. Feet can be a fraction or a mixed number (`1 1/2' 6`). A fraction written tight after feet is inches (`1' 1/4`); with spaces it divides (`1' 6 / 2` is 9″). After inches nothing smaller is understood, so `1in 6` and `1' 6" 2` are refused with "Give the number after inches its own unit". `1'-6` is 1′ minus 6 model units (I35: a minus subtracts).
+- **Feet and inches are one value:** `2 * 1' 6` is 36″ and `2' 3 - 1' 6` is 9″, and a leading minus covers only the measure it is on. Feet can be a fraction or a mixed number (`1 1/2' 6`). A fraction written tight after feet is inches (`1' 1/4`); with spaces it divides (`1' 6 / 2` is 9″). After inches nothing smaller is understood, so `1in 6`, `1' 6" 2` and a bare bracket like `1' (6)` are refused with "Give the number after inches its own unit". `1'-6` is 1′ minus 6 model units (I35: a minus subtracts).
 - **Kept:** a sole unit at the end covers the arithmetic before it (I35), so `5 + 10 mm` stays 15 mm. Changing it would change what `1-1/2"` means.
 - The worker and the window do the same rewrite; the window still answers at least 95% of FreeCAD's lengths at once.
 
 ## Known limits found on the way
+
+Measures written side by side add, but the sum isn't one value: `2 * 1' 6" 2"` is 2 × 1′ 6″ + 2″. Rare enough to leave.
+
+FreeCAD wraps whole numbers of 2³¹ and more round to a negative number, so a typed length now refuses them.
 
 FreeCAD binds a unit to the nearest number. So `pi/6 rad` is pi/(6 rad), and `sin(pi/6 rad)` fails. `sin(pi / 6 * 1 rad)` works. The typed-length check now says this in plain words (see the units probe).
 
