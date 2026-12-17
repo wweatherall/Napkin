@@ -53,7 +53,7 @@ installed here (its download host was refused), so the viewport half is not done
 - Tests (Linux, FreeCAD 1.1.3), every worker test file before (main 6b5caf3) and after: all equal except
   test_scenario, 2837 -> 2941 passed; the same 5 failures on both (99_arcs.py and 99_regions.py raise, and three
   failed-save checks: this machine runs as root, so the forced save failure doesn't fail). test_drawing.py and
-  test_link_composite.py didn't finish on either (no display here). Quick test not run: it needs Godot.
+  test_link_composite.py didn't finish on either, so they say nothing here. Quick test not run: it needs Godot.
 Changed from the brief: viewport/tools/hole_tool.gd and viewport/tests/quick/hole_tool.gd unchanged; Godot couldn't be installed in this session, so no viewport change could be parsed or tested. The worker now accepts the window's current picks on a round side (a facet point and normal), so a click there works end to end; the draft before FreeCAD answers is drawn along the facet's normal, up to a few degrees off, until the confirmed mesh replaces it.
 Changed from the brief: probes/T336-curved-hole/probe.py unchanged; it now prints the Napkin hole as ok, which is the evidence.
 Behaviour choices: round faces matched within 0.1 mm and 30 degrees of the pick (the window's mesh sag; a small dowel's coarse facets), drilled along the exact surface normal; G08, A03, H350.
