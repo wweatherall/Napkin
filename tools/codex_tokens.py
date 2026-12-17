@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A Codex job's steps, context growth and cost split (H482, promoted by H499). Usage: probes/H482-codex-onboarding/codex_tokens.py JOB [JOB...]
+"""A Codex job's steps, context growth and cost split (H482, promoted by H499). Usage: tools/codex_tokens.py JOB [JOB...]
 Reads ~/.codex/sessions/*/*/*/rollout-*.jsonl and the repo's .git/napkin-usage.jsonl. Read-only."""
 import glob, json, os, re, subprocess, sys, collections
 

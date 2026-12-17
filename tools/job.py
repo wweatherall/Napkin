@@ -734,6 +734,13 @@ def _quota_state(agent, now):
     return True, (max(ends) if ends else None), True
 
 
+def quota_wait_for(job, now):
+    """H532: (True, reset epoch or None) when the job's agent is at or under a 5-hour or weekly floor, else (False, None).
+    The reset is the latest of the low buckets' (the quota is back only when all are)."""
+    low, reset, _ = _quota_state(job.get("agent"), now)
+    return low, reset
+
+
 def _quota_resuming(wait, now=None):
     """True while an automatic quota resume is in flight (reserved under lock, within LAUNCH_TIMEOUT)."""
     at = wait.get("resuming_at") if isinstance(wait, dict) else None

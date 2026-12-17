@@ -251,6 +251,11 @@ def _diff_numstat(root, merge):
     return paths, app_added, app_deleted
 
 
+def branch_diff(root, merge):
+    """Use the merge base of the two parents, so main-only commits and merge bookkeeping stay out."""
+    return _diff_numstat(root, merge)[0]
+
+
 def _return_notes_for(state, events):
     """Collect deduplicated return notes for one job from queue state and events (no unrelated jobs/transcripts)."""
     notes = []
