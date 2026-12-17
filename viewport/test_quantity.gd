@@ -62,5 +62,13 @@ func _init() -> void:
 	check("evaluate_length still reads sqrt of an area as a length",
 		absf(Units.evaluate_length("sqrt(16mm*1mm)").mm - 4.0) < 1e-9)
 	check("evaluate_length keeps the sign rule", absf(Units.evaluate_length("-1' 6\"").mm + 457.2) < 1e-9)
+	# Challenger round 1
+	var entry = Q.length_entry("2", "in")
+	check("a bare number in a length entry is a length in the default unit", entry.kind() == "length"
+		and absf(entry.value - 50.8) < 1e-9, entry)
+	check("a typed area in a length entry is refused naming it",
+		Q.length_entry("10mm * 20mm").error == "That's an area (mm²), and a length entry needs a length (mm)")
+	check("equals compares values, not objects", Q.of(1, "length").equals(Q.of(1, "length"))
+		and not Q.of(1, "length").equals(Q.of(1, "area")))
 	print("QUANTITY TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

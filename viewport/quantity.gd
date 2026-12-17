@@ -49,11 +49,31 @@ static func refused(why: String) -> RefCounted:
 ## A typed value read the way FreeCAD would (units.gd evaluate_quantity), keeping its kind: "10mm*20mm" is an area,
 ## "300mm/3" a length, "2" a plain number (a bare number in a length entry is in the model's unit: evaluate_length).
 ## What the window's evaluator declines comes back refused with declined in the error; the worker answers those.
+## from_text(): what the text is. A bare number stays a plain number (default_unit only picks the unit names the
+## reader accepts); for a typed length entry, where a bare number means the default unit, use length_entry().
 static func from_text(text: String, default_unit := "mm") -> RefCounted:
 	var answer := Units.evaluate_quantity(text, default_unit)
 	if not answer.ok:
 		return refused("declined: FreeCAD reads '%s'" % text)
 	return load("res://quantity.gd").new(float(answer.value), Vector2i(int(answer.power), 0))
+
+
+## length_entry(): a typed Pull/Move/Properties length the way Units.evaluate_length reads it (a bare number in the
+## default unit), as a length; an area or volume comes back refused, naming its kind.
+static func length_entry(text: String, default_unit := "mm") -> RefCounted:
+	var q = from_text(text, default_unit)
+	if not q.is_ok(): return q
+	if q.dim == Vector2i(0, 0):
+		var mm := Units.evaluate_length(text, default_unit)
+		return of(mm.mm, "length") if mm.ok else refused("declined: FreeCAD reads '%s'" % text)
+	var need = q.require("length", "a length entry")
+	return of(need.value, "length") if need.ok else refused(need.error)
+
+
+## equals(): GDScript's == compares objects, not values, so compare quantities with this.
+func equals(other) -> bool:
+	return other is RefCounted and other.has_method("kind") and error == "" and other.error == "" \
+		and dim == other.dim and value == other.value
 
 
 static func describe_dim(d: Vector2i) -> String:

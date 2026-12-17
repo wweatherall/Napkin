@@ -51,6 +51,7 @@ from export import _ENTRY_CACHE
 from model import Model
 from naming import ModelNames
 from op_contracts import untag
+from quantity import UnitMismatch
 from guide import JOURNAL_ONLY_OPS
 
 # Ops that change no board's name or place in the tree (level_paths) and no tie (sync), H478: the diff between two op
@@ -1057,7 +1058,7 @@ class Session:
             if native:
                 self._close_transaction(abort=True)
                 self.doc.recompute()
-            msg = str(e) if isinstance(e, OpError) else f"{type(e).__name__}: {e}"
+            msg = str(e) if isinstance(e, (OpError, UnitMismatch)) else f"{type(e).__name__}: {e}"
             entry.update(status="failed", message=msg)
             if isinstance(e, OpError) and e.about:
                 entry["about"] = list(e.about)

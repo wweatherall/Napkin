@@ -28,6 +28,10 @@ class UnitMismatch(ValueError):
     """A value of one kind reached a place that needs another (a length where an area came, a share given in mm)."""
 
 
+class DivideByZero(ValueError, ZeroDivisionError):
+    """Dividing by 0: a ValueError like every other refusal here, and still a ZeroDivisionError."""
+
+
 def _dim(kind_or_dim):
     if isinstance(kind_or_dim, str):
         if kind_or_dim not in KINDS:
@@ -61,13 +65,23 @@ class Quantity:
     __slots__ = ("value", "dim")
 
     def __init__(self, value, dim=(0, 0)):
-        if not _plain(value) or not math.isfinite(value):
-            raise ValueError(f"a quantity needs a finite number, not {value!r}")
-        object.__setattr__(self, "value", float(value))
+        try:
+            value = float(value) if _plain(value) else None
+        except OverflowError:
+            value = None      # an int too big for a float (json reads 1e400 digits as one)
+        if value is None or not math.isfinite(value):
+            raise ValueError("a quantity needs a finite number")
+        object.__setattr__(self, "value", value)
         object.__setattr__(self, "dim", _dim(dim))
 
     def __setattr__(self, name, value):
         raise AttributeError("a Quantity can't be changed")
+
+    def __copy__(self):
+        return self
+
+    def __deepcopy__(self, memo):
+        return self
 
     @property
     def kind(self):
@@ -105,7 +119,11 @@ class Quantity:
         other = self._same(other, "add")
         return NotImplemented if other is None else Quantity(self.value + other.value, self.dim)
 
-    __radd__ = __add__
+    def __radd__(self, other):
+        # sum() starts from a bare 0; adding nothing is fine for any kind.
+        if _plain(other) and other == 0:
+            return self
+        return self.__add__(other)
 
     def __sub__(self, other):
         other = self._same(other, "subtract")
@@ -128,7 +146,7 @@ class Quantity:
         if other is None:
             return NotImplemented
         if other.value == 0:
-            raise ZeroDivisionError("Can't divide by 0")
+            raise DivideByZero("Can't divide by 0")
         return Quantity(self.value / other.value, (self.dim[0] - other.dim[0], self.dim[1] - other.dim[1]))
 
     def __rtruediv__(self, other):
@@ -138,7 +156,13 @@ class Quantity:
     def __pow__(self, power):
         if not (isinstance(power, int) and not isinstance(power, bool)):
             raise UnitMismatch("A measured value can only be raised to a whole power")
-        return Quantity(self.value ** power, (self.dim[0] * power, self.dim[1] * power))
+        if power < 0 and self.value == 0:
+            raise DivideByZero("Can't divide by 0")
+        try:
+            value = self.value ** power
+        except OverflowError:
+            raise ValueError("a quantity needs a finite number")
+        return Quantity(value, (self.dim[0] * power, self.dim[1] * power))
 
     def __neg__(self):
         return Quantity(-self.value, self.dim)
@@ -155,7 +179,8 @@ class Quantity:
         return NotImplemented if other is None else (self.dim == other.dim and self.value == other.value)
 
     def __hash__(self):
-        return hash((self.value, self.dim))
+        # A plain number equals the bare float, so it hashes like one.
+        return hash(self.value) if self.dim == (0, 0) else hash((self.value, self.dim))
 
     def _compare(self, other):
         return self._same(other, "compare")
@@ -194,9 +219,12 @@ def of(value, kind):
 
 def from_freecad(q):
     """A FreeCAD Base.Quantity (or a bare number, which FreeCAD returns for plain arithmetic) as a Quantity, in mm and
-    degrees. Refuses mass, time and the other dimensions Napkin never models."""
+    degrees. Refuses mass, time and the other dimensions Napkin never models. Anything that isn't a number (text, a
+    vector, a list, True) is a ValueError: it isn't a measured value at all."""
     if _plain(q):
         return Quantity(q)
+    if not hasattr(q, "Unit") or not hasattr(q, "Value"):
+        raise ValueError(f"That isn't a number ({type(q).__name__})")
     signature = tuple(q.Unit.Signature)
     others = [name for name, power in zip(_FREECAD_NAMES, signature) if power and name not in ("length", "angle")]
     if others:
@@ -209,5 +237,5 @@ def parse_tag(value):
     if not (isinstance(value, dict) and set(value) == {"q", "unit"}):
         return None
     if not _plain(value["q"]) or not isinstance(value["unit"], str) or value["unit"] not in KINDS:
-        raise ValueError("a tagged value is {q: number, unit: number|length|area|volume|angle}")
+        raise ValueError("must be tagged as {q: number, unit: number|length|area|volume|angle}")
     return Quantity(value["q"], value["unit"])

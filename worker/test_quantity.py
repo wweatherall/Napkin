@@ -105,6 +105,15 @@ ok, why = refused(lambda: object_properties.check_expression_kind(plate, {"name"
 check("a length is refused in an angle cell", ok, why)
 ok, why = refused(lambda: object_properties.check_expression_kind(plate, length_row, "Nope.Length"))
 check("an expression FreeCAD can't evaluate yet is left to FreeCAD", not ok, why)
+# Challenger round 1: an answer that isn't a number at all is FreeCAD's to judge, not a crash.
+sheet = doc.addObject("Spreadsheet::Sheet", "Sheet")
+sheet.set("A2", "hello")
+doc.recompute()
+for text in ("Sheet.A2", "B.Label", "1 < 2", "B.Placement.Base", "list(1, 2)"):
+    ok, why = refused(lambda: object_properties.check_expression_kind(plate, length_row, text))
+    check(f"an answer that isn't a number is left to FreeCAD: {text}", not ok, why)
+ok, why = refused(lambda: from_freecad("hello"), "isn't a number")
+check("from_freecad says a text isn't a number", ok, why)
 App.closeDocument(doc.Name)
 
 # ---------- op contracts ----------
@@ -136,7 +145,7 @@ check("a list of tagged lengths is untagged item by item", op_contracts.untag(ce
 problem = op_contracts.validate(dict(circle, center=[{"q": 1, "unit": "length"}, {"q": 2, "unit": "angle"}]))
 check("one wrong item in a list is refused", problem and "center is an angle" in problem, problem)
 problem = op_contracts.validate(dict(circle, radius={"q": 25, "unit": "furlong"}))
-check("an unknown kind in a tag is refused", problem and "tagged value" in problem, problem)
+check("an unknown kind in a tag is refused", problem == "circle: radius must be tagged as {q: number, unit: number|length|area|volume|angle}", problem)
 rotate = {"id": "r1", "type": "rotate", "targets": ["b1"], "axis": [0, 0, 1], "centre": [0, 0, 0],
           "angle": {"q": 150, "unit": "length"}}
 problem = op_contracts.validate(rotate)
@@ -153,5 +162,47 @@ check("... and refuses an area in it", problem and "vector is an area" in proble
 problem = op_contracts.validate(dict(rotate, angle=30, targets={"q": 1, "unit": "length"}))
 check("a tag on a field with no measured value is still refused", problem is not None, problem)
 
-print(f"QUANTITY TESTS: {R[0]} passed, {R[1]} failed")
+# ---------- challenger round 1 ----------
+odd = {"id": "ch", "type": "chamfer", "targets": [], "size": 1, "kind": ["angle"]}
+try:
+    untagged_odd, problem = op_contracts.untag(odd), op_contracts.validate(odd)
+    check("a malformed sibling of a unit_when field is a problem, not a crash", untagged_odd is odd and problem, problem)
+except Exception as exc:
+    check("a malformed sibling of a unit_when field is a problem, not a crash", False, repr(exc))
+huge = dict(circle, radius={"q": 10 ** 400, "unit": "length"})
+try:
+    problem = op_contracts.validate(huge)
+    check("a tagged int too big for a float is refused, not a crash", problem and "finite" in problem, problem)
+    check("... and untag leaves it for validate", op_contracts.untag(huge) is huge)
+except Exception as exc:
+    check("a tagged int too big for a float is refused, not a crash", False, repr(exc))
+rect = {"id": "r1", "type": "rect", "plane": plane, "size": [10, 10],
+        "x": [{"q": 1, "unit": "number"}, 0, 0]}
+try:
+    problem = op_contracts.validate(rect)
+    check("a rect's tagged x is checked as numbers", problem is None, problem)
+except Exception as exc:
+    check("a rect's tagged x is checked as numbers", False, repr(exc))
+step = {"id": "s1", "type": "board_apply_step", "body": "b1", "at": 1, "step": 2,
+        "ops": [dict(circle), {"id": "pp", "type": "push_pull", "target": {"rect": "r"}, "distance": {"q": 5, "unit": "length"}}]}
+bare = op_contracts.untag(step)
+check("a board step's ops are untagged before the journal sees them",
+      bare["ops"][0]["radius"] == 25 and bare["ops"][1]["distance"] == 5 and step["ops"][0]["radius"] == circle["radius"])
+edit = {"id": "e1", "type": "property_edit", "body": "b1", "object": "Pad", "property": "Length", "mode": "value",
+        "value": {"q": 150, "unit": "area"}}
+problem = op_contracts.validate(edit)
+check("a tag on a field that declares no unit is refused, not passed through", problem and "takes no unit" in problem, problem)
+check("sum() of lengths works", sum([of(1, "length"), of(2, "length")]) == of(3, "length"))
+check("a plain-number quantity hashes like its float", len({Quantity(5), 5}) == 1)
+import copy
+check("a quantity copies", copy.deepcopy(L) is L and copy.copy(L) is L)
+ok, why = refused(lambda: of(1e200, "length") ** 2, "finite")
+check("an overflowing power is refused as not finite", ok, why)
+try:
+    L / 0
+    check("dividing by 0 is a ValueError", False)
+except ValueError as exc:
+    check("dividing by 0 is a ValueError", str(exc) == "Can't divide by 0")
+
+print(f"QUANTITY TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

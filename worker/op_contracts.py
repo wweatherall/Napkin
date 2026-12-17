@@ -191,6 +191,8 @@ def _check_kind(val, kind, path):
 # Every numeric field names its kind of value with "unit" (quantity.KINDS). `unit_when` picks another kind from a
 # sibling field, e.g. a chamfer's size2 is an angle when its kind is "angle". Geometry kinds carry theirs: a Point,
 # Displacement, FaceRef point, Plane origin or EdgeRef is in mm, a Rotation's angle in degrees, a Direction a number.
+# For now only a field's own value, or the items of its list, may be tagged: points inside a Plane, FaceRef, EdgeRef,
+# Region or Target stay bare (a tag there is refused as bad geometry). Op fields of kind [op] are untagged op by op.
 NUMERIC_KINDS = ("number", "finite number", "integer", "int-convertible", "float-convertible",
                  "[number, number]", "[number, number, number]", "[[number, number, number]]")
 
@@ -199,7 +201,9 @@ def field_unit(op, spec):
     """The kind of value a field holds in this op, or None for a field that holds no measured number."""
     unit = spec.get("unit") or ("length" if spec.get("kind") in ("Point", "Displacement") else None)
     for sibling, choices in spec.get("unit_when", {}).items():
-        unit = choices.get(dict.get(op, sibling), unit) if isinstance(op, dict) else unit
+        chosen = dict.get(op, sibling) if isinstance(op, dict) else None
+        if isinstance(chosen, str):     # a malformed sibling (a list) is validate's to refuse, not a crash here
+            unit = choices.get(chosen, unit)
     return unit
 
 
@@ -216,7 +220,7 @@ def _untag(val, unit):
         return out, None
     try:
         q = parse_tag(val)
-    except ValueError as exc:
+    except (ValueError, TypeError, OverflowError) as exc:
         return val, str(exc)
     if q is None:
         return val, None
@@ -231,17 +235,26 @@ def untag(op, contracts=None):
     """`op` with every tagged value that matches its field's kind replaced by the bare number, so the journal, the
     sync prefix and the handlers only ever see bare numbers (saved files never change). A tag of the wrong kind is
     left in place for `validate` to refuse with the unit problem."""
-    if not isinstance(op, dict):
-        return op
+    if not isinstance(op, dict) or not isinstance(dict.get(op, "type"), str):
+        return op       # not an op this can read: validate refuses it, op by op, as before the probe
     contract = (contracts if contracts is not None else _get_contracts()).get(dict.get(op, "type"))
     if contract is None:
         return op
     out = op
     for fname, spec in contract.get("fields", {}).items():
-        unit = field_unit(op, spec)
-        if unit is None or not dict.__contains__(op, fname):
+        if not dict.__contains__(op, fname):
             continue
         val = dict.__getitem__(op, fname)
+        if spec.get("kind") == "[op]" and isinstance(val, list):
+            bare = [untag(sub, contracts) for sub in val]      # a board step's ops are journalled with it
+            if any(b is not s for b, s in zip(bare, val)):
+                if out is op:
+                    out = dict(op)
+                out[fname] = bare
+            continue
+        unit = field_unit(op, spec)
+        if unit is None:
+            continue
         bare, problem = _untag(val, unit)
         if problem is None and parse_tag_any(val):
             if out is op:
@@ -314,6 +327,10 @@ def validate(op, contracts=None):
             val, problem = _untag(val, unit)
             if problem:
                 return f"{op_type}: {fname} {problem}"
+        elif parse_tag_any(val):
+            # A field that declares no unit (a text, a profile, a Properties value whose kind only its row knows)
+            # takes no tag: refused, so a tag never slips into the handler or the journal unchecked.
+            return f"{op_type}: {fname} isn't a measured value here, so it takes no unit"
         kind = "Direction" if op_type == "rect" and fname == "x" else spec["kind"]
         problem = _check_kind(val, kind, fname)
         if problem:
@@ -329,7 +346,7 @@ def validate(op, contracts=None):
     if op_type == "move" and dict.get(op, "cut") and not any(_untag(dict.__getitem__(op, "vector"), "length")[0]):
         return "move: distance is zero"
     if op_type == "rect" and dict.__contains__(op, "x"):
-        problem = _check_rect_x(dict.__getitem__(op, "x"), dict.__getitem__(op, "plane"))
+        problem = _check_rect_x(_untag(dict.__getitem__(op, "x"), "number")[0], dict.__getitem__(op, "plane"))
         if problem:
             return f"{op_type}: {problem}"
     return None

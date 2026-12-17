@@ -929,8 +929,8 @@ def check_expression_kind(obj, row, text):
         _require_row_kind(from_freecad(answer), row)
     except UnitMismatch:
         raise
-    except ValueError:
-        return    # not finite: FreeCAD's own rules decide, as before
+    except (ValueError, TypeError, OverflowError):
+        return    # not finite, or not a number at all (text, a vector, True): FreeCAD's own rules decide, as before
 
 
 def apply(model, op):
@@ -971,11 +971,14 @@ def apply(model, op):
             from length_input import evaluate
             value = evaluate(text)
         else:
+            answer = obj.evalExpression(text)
             try:
-                value = _require_row_kind(from_freecad(obj.evalExpression(text)), row)
+                if isinstance(answer, bool) or not hasattr(answer, 'Unit'):
+                    answer = float(answer)      # True, or anything float() reads, as before the probe
+                value = _require_row_kind(from_freecad(answer), row)
             except UnitMismatch:
                 raise
-            except ValueError:
+            except (ValueError, TypeError, OverflowError):
                 raise ValueError('Enter a finite value')
             typ = obj.getTypeIdOfProperty(path.split('.')[0])
             if 'Integer' in typ:
