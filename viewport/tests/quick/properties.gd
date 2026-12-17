@@ -1083,12 +1083,14 @@ func _board_history_refused() -> void:
 	var before := m.doc.ops.size()
 	_step_button(2).pressed.emit()
 	var red := false
+	var waved := false
 	if await harness._wait_until(func(): return panel.wave_look().get("state", "") == "rejected", 20000, "FreeCAD refuses the click"):
 		red = true
+		waved = _step_button(2).get_node_or_null("wave") != null   # read now: on a slow machine the pulse ends during the frames
 		await harness._frames(4)
 		await harness._shot("history_refused")
 	harness._ok("going forward over the rounding is refused: the button goes red, the green goes back to 1 at once, the notice says why",
-		red and _green_at() == [1] and _step_button(2).get_node_or_null("wave") != null
+		red and _green_at() == [1] and waved
 		and "✗ Step 2" in panel.history_notice.text and "Round edges, no longer fits" in panel.history_notice.text,
 		[red, _green_at(), panel.history_notice.text])
 	await _wave_done()
