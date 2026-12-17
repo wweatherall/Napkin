@@ -3,7 +3,7 @@
 Add worker/scenario/NN_feature.py with run(ctx). Declare requires = ("NN_other.py",)
 when reading ctx.actions from an earlier feature; discovery validates every dependency
 before opening the fixture. Bare runs include every feature. FreeCAD script flags
-follow `--`: `-- --lane 1/3`, `-- --lane 1/2 --dense`, `-- --deep`, or `-- --update-cost`.
+follow `--`: `-- --lane 1/3`, `-- --lane 1/2 --dense`, `-- --deep`, or `-- --update-cost` (with `--deep` it records deep_seconds).
 """
 import argparse
 import hashlib
@@ -55,21 +55,42 @@ def source_hash(module):
     return hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
 
 
-def load_costs(modules, path=COST_FILE):
-    """Use seconds per model, or unit costs if an existing timing is unusable."""
+def load_costs(modules, path=COST_FILE, deep=False):
+    """Recorded seconds for each model whose source is unchanged (deep runs use deep_seconds where recorded).
+    A model with no usable timing gets the average in plan_lanes, so one edit keeps every other timing."""
     try:
         saved = json.loads(path.read_text())["models"]
-        if set(saved).difference(modules):
-            return {}
-        costs = {}
-        for name, entry in saved.items():
-            seconds = entry["seconds"]
-            if not math.isfinite(seconds) or seconds <= 0 or entry["sha256"] != source_hash(modules[name]):
-                return {}
-            costs[name] = seconds
-        return costs
+        entries = saved.items()
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return {}
+    costs = {}
+    for name, entry in entries:
+        try:
+            seconds = entry.get("deep_seconds", entry["seconds"]) if deep else entry["seconds"]
+            if (name in modules and math.isfinite(seconds) and seconds > 0
+                    and entry["sha256"] == source_hash(modules[name])):
+                costs[name] = seconds
+        except (OSError, TypeError, KeyError, AttributeError):
+            continue
+    return costs
+
+
+def save_costs(timings, modules, deep, path=COST_FILE):
+    """Record this run's seconds per model (deep_seconds after --deep), keeping the other kind for unchanged models."""
+    try:
+        old = dict(json.loads(path.read_text())["models"])
+    except (OSError, ValueError, TypeError, KeyError):
+        old = {}
+    key = "deep_seconds" if deep else "seconds"
+    data = {}
+    for name, seconds in timings.items():
+        sha = source_hash(modules[name])
+        prior = old.get(name)
+        entry = {k: v for k, v in prior.items() if k != "sha256"} if isinstance(prior, dict) and prior.get("sha256") == sha else {}
+        entry[key] = round(seconds, 6)
+        entry.setdefault("seconds", entry[key])   # a deep time stands in until a level-1 run records its own
+        data[name] = {**entry, "sha256": sha}
+    path.write_text(json.dumps({"models": data}, indent=2) + "\n")
 
 
 def plan_lanes(modules, count, costs):
@@ -109,8 +130,8 @@ def parse_args(argv):
         raise ValueError("--lane must be K/N with 1 <= K <= N")
     if args.dense and args.models:
         raise ValueError("--dense and --models cannot be used together")
-    if args.update_cost and (args.dense or args.deep or args.models or count != 1):
-        raise ValueError("--update-cost needs a level-1 unsharded run of all the models")
+    if args.update_cost and (args.dense or args.models or count != 1):
+        raise ValueError("--update-cost needs an unsharded run of all the models (level 1, or --deep)")
     return args, lane, count
 
 
@@ -142,7 +163,7 @@ def main(argv):
     try:
         args, lane, count = parse_args(argv)
         modules = discover(HERE / "scenario")
-        costs = load_costs(modules) if count > 1 else {}
+        costs = load_costs(modules, deep=args.deep) if count > 1 else {}
         if args.dense:
             modules = select_models(modules, json.loads((TESTS / "dense_set.json").read_text())["models"])
         elif args.models:
@@ -173,9 +194,7 @@ def main(argv):
         cheap, deep = (ms / 1000 for ms in ctx.invariant_ms)
         print(f"timing: invariants {cheap:.3f} s" + (f", deep {deep:.3f} s" if args.deep else ""))
         if args.update_cost and not ctx.R[1]:
-            data = {name: {"seconds": round(seconds, 6), "sha256": source_hash(modules[name])}
-                    for name, seconds in timings.items()}
-            COST_FILE.write_text(json.dumps({"models": data}, indent=2) + "\n")
+            save_costs(timings, modules, args.deep)
     except Exception:
         if ctx is None:
             print("FAIL scenario discovery/setup: " + traceback.format_exc(limit=4), flush=True)

@@ -1,132 +1,379 @@
 {
   "models": {
     "10_selection.py": {
-      "seconds": 0.14321,
-      "sha256": "40ac0eb5c450ba7e7a7343b8ec38b793836346931084dfee88995d4eb890f3b5"
+      "seconds": 1.377281,
+      "deep_seconds": 4.309857,
+      "sha256": "999f28988cad0b18ab1fa31eef74edbf45ae89c10f45ac9675ed826fa1f9fee9"
     },
     "20_push.py": {
-      "seconds": 0.083132,
-      "sha256": "0e8becb6967d7979a2114db60361eb6fa1a36eba66a838f42f6cc3025d649aca"
+      "seconds": 0.260294,
+      "deep_seconds": 1.424764,
+      "sha256": "834d72c9c044b105604eb1e4f0c162e60cc04f729483a85bad2c23d7b75d6a96"
     },
     "30_linked_edits.py": {
-      "seconds": 0.037225,
-      "sha256": "8dc656a013b8034c295e6e3421f9d057b79708ed7530d99e77c776fde6a8c16a"
+      "seconds": 0.154872,
+      "deep_seconds": 0.97614,
+      "sha256": "8095ce6974805937692804458105f85d4f4901e8ae99fcbcb8791268e012b851"
     },
     "40_mirror_move.py": {
-      "seconds": 0.030634,
-      "sha256": "d12ed405034a1faa2d80cc40b8056d00ef77f9640c0eaad11f3e3ce4fe41544b"
+      "seconds": 0.418622,
+      "deep_seconds": 1.175505,
+      "sha256": "ba9ee00990eee7ab7b3c69bca76bf673ede7b8a6f86211bfe9e716597ec6f038"
     },
     "50_pin_rows.py": {
-      "seconds": 0.316627,
-      "sha256": "2917d2b28860ce72c57f5603ac344c55f20e0068b8dce8dc64d9c4cbb4979847"
+      "seconds": 0.799285,
+      "deep_seconds": 2.17335,
+      "sha256": "e8d0a663d9931d75a66a5167b1fc47ec0a219c7516f23f84f525e548a7a42ba9"
     },
     "60_material_grain.py": {
-      "seconds": 0.017783,
-      "sha256": "66e133719d92a1d498045d2ccf86fb4812f47c91194a7b68ff9c165359ad342e"
+      "seconds": 0.177494,
+      "deep_seconds": 0.887357,
+      "sha256": "bd6e397062c66c1ea12a08484bfd9a3f526f82178a4aff11b84695cbdf95037d"
     },
     "70_assembly.py": {
-      "seconds": 0.018912,
+      "seconds": 0.213168,
+      "deep_seconds": 0.961613,
       "sha256": "47fe1e992a7751c917f7c91f59325b515a8368c5255157a2b37340ba3b7b2739"
     },
     "80_new_boards.py": {
-      "seconds": 0.023518,
+      "seconds": 0.250479,
+      "deep_seconds": 1.060067,
       "sha256": "6315116c4446fb00a01f65cbd09057b14b6616a8aefe7bd8a7e546c2eaffeb92"
     },
+    "85_board_pose.py": {
+      "seconds": 0.934585,
+      "deep_seconds": 5.502475,
+      "sha256": "505e8bb2c12393685ebd867eb13aff8d8c834d793376c83f91a89e13e4d71754"
+    },
+    "86_face_pull_component.py": {
+      "seconds": 0.668334,
+      "deep_seconds": 3.854216,
+      "sha256": "9afc289ffee62a559d679c1e76e830337131b2cece8e66876bb5c878523a6aae"
+    },
+    "87_chamfer.py": {
+      "seconds": 1.628306,
+      "deep_seconds": 6.905069,
+      "sha256": "7661a77c65a48a1e7381411ca06839dfce57a11ce801a38225cde6bac6b276c5"
+    },
+    "87_chamfer_opposite.py": {
+      "seconds": 2.176543,
+      "deep_seconds": 4.933184,
+      "sha256": "6f1d49a0ded43d02ed63e554b114afd66a5c9235bd101201f4ce4de09576b811"
+    },
+    "87_fillet.py": {
+      "seconds": 2.320353,
+      "deep_seconds": 7.420794,
+      "sha256": "9e7c787feaaceb17edf21f1d5172d2769064a1b309ebc6f46081507b2b24d1ae"
+    },
+    "87_hole_tool.py": {
+      "seconds": 4.289864,
+      "deep_seconds": 21.431452,
+      "sha256": "8059694b657a788c28e82c16e845ffe214e2ff2eabc741676e8dc73c7e921973"
+    },
+    "88_array_stacking.py": {
+      "seconds": 11.963742,
+      "deep_seconds": 25.042737,
+      "sha256": "561f0130cc2c1a5ee77d9c2597ea7791182c6882b96863a38ee1d79769a9892e"
+    },
+    "89_solid_tools.py": {
+      "seconds": 3.257409,
+      "deep_seconds": 9.500997,
+      "sha256": "4a9b79b17ea2738756303aa4df269efb9226949757d06e6d3fbd2daddc5b7930"
+    },
     "90_mirrored_hole.py": {
-      "seconds": 0.07589,
-      "sha256": "148472ef8ada09e83348a7b847ac411f1f4544c2796980be97a5253fd940b05b"
+      "seconds": 0.411905,
+      "deep_seconds": 1.365476,
+      "sha256": "e54fc434f4e0d3c22e01798504a5baab94024aeb1f99f8643c2f7c7c8829ccf0"
     },
     "91_undo.py": {
-      "seconds": 0.025208,
-      "sha256": "ed1325a0a9d88c9de5ca0cd0759b1a45fd0cb6412dfa799951415286d69f1e72"
+      "seconds": 2.926296,
+      "deep_seconds": 6.998324,
+      "sha256": "4e1f9f5046958b38a019040cfc5246a81003f7b5bd0419ea1680a2b5d8d324f2"
     },
     "92_visibility.py": {
-      "seconds": 0.038834,
+      "seconds": 0.241182,
+      "deep_seconds": 1.905782,
       "sha256": "6024da66d8276f2a1256e95f3cec5800eaa937a1aab0d82a64b0e3566253ab86"
     },
     "93_story.py": {
-      "seconds": 0.490789,
-      "sha256": "66facf59f21fcb761a8e737926eaad9a6f139ad6d4542e0959f2309fde790b34"
+      "seconds": 1.911635,
+      "deep_seconds": 3.598198,
+      "sha256": "b37a37c790f8b010901c8086449e0f2fdad67d78c45d89680530a3006c1d9722"
     },
     "94_legacy_visibility.py": {
-      "seconds": 0.139215,
-      "sha256": "76fdbe7f94a48956cc9a11d6c8048d149675d0d6ee91ec510cf5e72ff6ef6bc2"
+      "seconds": 0.511025,
+      "deep_seconds": 1.224247,
+      "sha256": "883bc89e81584ad633f910ff5d69314406dfec629fafb55b4292b80ef5954437"
     },
     "95_source_promotion.py": {
-      "seconds": 0.392967,
-      "sha256": "1add57067e65f91e27e09ff370f4005c00679daf30214b9e6f45f5cde5a9d9b8"
+      "seconds": 1.744204,
+      "deep_seconds": 5.528658,
+      "sha256": "aacd97216c8020bda4c6720db35f0ac66066b2d678491e3c3b973257bfd6a290"
     },
     "96_native_deletion.py": {
-      "seconds": 0.191948,
+      "seconds": 1.109185,
+      "deep_seconds": 5.088782,
       "sha256": "f6fe5634955c483e6f932f72dafc250b100e8ad92066017ee204e1f5c83dda43"
     },
     "97_plane_fit_refit.py": {
-      "seconds": 0.824604,
-      "sha256": "d4e409356650c7483e1d8826559de032714a5b59f7bb8ba6e47c5b2b4fbc44b3"
+      "seconds": 6.579191,
+      "deep_seconds": 49.794121,
+      "sha256": "9bbbb22d69302e8c01fcf4dd40775c1847cdc1e6797217dc7b8a13652777b87c"
+    },
+    "98_fit_target_refresh.py": {
+      "seconds": 0.402677,
+      "deep_seconds": 1.118612,
+      "sha256": "b55b34fd125b514d674f1fdce2ffe1cae8c20f7c389b8e0cdc2ba6f91b0c932a"
     },
     "98_plane_fit_identity.py": {
-      "seconds": 0.170722,
-      "sha256": "d86496ab733406d1e2e13400bb279997d434e23eed214a3896fb902e3ed2ccc5"
+      "seconds": 1.065265,
+      "deep_seconds": 4.395519,
+      "sha256": "907884dd3cfc52088d44918c73bc0708d3713f4a53a7b72f3c66730acbbe3cb4"
     },
     "98_small_distances.py": {
-      "seconds": 0.104679,
-      "sha256": "402dd01bdefac9e6f13a37c38877c34bbbe177663162510e24f8b3c498ea6631"
+      "seconds": 0.646474,
+      "deep_seconds": 3.707799,
+      "sha256": "a65792f90d288b7819d907c3ee115b1ed1741e9e699eab23bf1b51e21be1e1e4"
     },
     "99_arcs.py": {
-      "seconds": 0.519371,
-      "sha256": "deb623bcfda237880d92f59d26762edea52fd83d574b3e6f9703b69b80a98aa2"
+      "seconds": 0.002282,
+      "deep_seconds": 0.002746,
+      "sha256": "da36063d4e337d3e517ea980136b395b57c20bdb60980d99861e76797ebf71b7"
+    },
+    "99_array_number.py": {
+      "seconds": 3.382387,
+      "deep_seconds": 11.682336,
+      "sha256": "26778ddec512676761cd880a4f5cee6a5ce51e67e9db2e04a7e04b1105f4cb62"
     },
     "99_assembly_rows.py": {
-      "seconds": 1.884853,
-      "sha256": "eccde9ebaef21572a934d4a959fe083d9c175e6bcf1f8b5bf791672b2c51fbf9"
+      "seconds": 9.359462,
+      "deep_seconds": 25.454918,
+      "sha256": "68fc18cc02bf04e36a8d16e9b7d109d0650f5d94c0dc07f70979acf0ea04576a"
+    },
+    "99_board_history.py": {
+      "seconds": 14.122246,
+      "deep_seconds": 43.484134,
+      "sha256": "7700c4af15b6026bf271c4d5adb1f7e7a6f2c60bb59df8bd30ee627c8e5747b3"
+    },
+    "99_board_kinds.py": {
+      "seconds": 0.470404,
+      "deep_seconds": 1.073716,
+      "sha256": "84f51b91d95f9d3328c133b1e0c8065bb97adcc1349755d644af097c239190a1"
     },
     "99_bookcase.py": {
-      "seconds": 0.53052,
-      "sha256": "294089af83c8408b5495a0b1224a69dee3ef663582bf9982847c1f6af33bb8fe"
+      "seconds": 1.224713,
+      "deep_seconds": 2.574013,
+      "sha256": "dd616ecc1ee6feee83ebd26433af151afeee6e0bece69d08e42559970dcde262"
+    },
+    "99_bottom_pull_seam.py": {
+      "seconds": 0.179186,
+      "deep_seconds": 0.649842,
+      "sha256": "6fcb34df8d68cc5742b8b6b37b12f3b661909e86835e9146dcd1e92e5b0a9a81"
     },
     "99_branch_ids.py": {
-      "seconds": 0.419083,
+      "seconds": 1.160548,
+      "deep_seconds": 2.750788,
       "sha256": "7af549b336ce9be8ab0a6cd62f1c415141bc9881ffe5a2470165e9fc1df1db06"
     },
     "99_circle.py": {
-      "seconds": 0.559029,
-      "sha256": "9283d157ee565480bfd0145a53d843d27a2620d412edb1bce35a56b7285d7a95"
+      "seconds": 1.889062,
+      "deep_seconds": 9.498253,
+      "sha256": "c35da8257d12e7afafcfdf5f672544a683d7dd40ce0a65b7eb5470eb056e72fb"
+    },
+    "99_curves.py": {
+      "seconds": 1.292731,
+      "deep_seconds": 5.368994,
+      "sha256": "0fe0a84292984185ff74a065ab4d6986afa89531a7ca2fff2682c46feea6552a"
     },
     "99_cut_ties.py": {
-      "seconds": 0.658086,
-      "sha256": "368a7e749eb199e7da4846f763349119c63cf95b82e45bfb1fbfd2f3f2f065d1"
+      "seconds": 1.914291,
+      "deep_seconds": 9.211577,
+      "sha256": "12ef34806c344dc02159578722a1fe9a1f08fdf7a65f318ae34ea9ac59d776d0"
+    },
+    "99_edit_composite.py": {
+      "seconds": 13.497546,
+      "deep_seconds": 31.959838,
+      "sha256": "120939a19aa05e8a3a295cd8f46b247719476a5bb1b0f08b5207c482a5560e8f"
+    },
+    "99_face_attachment.py": {
+      "seconds": 1.740451,
+      "deep_seconds": 7.428814,
+      "sha256": "b5ef6bca1655d85170229bb75ecc697c5dfd88118f1b5dce784588e8306cab52"
+    },
+    "99_failed_op_undo.py": {
+      "seconds": 0.505516,
+      "deep_seconds": 2.060563,
+      "sha256": "9f2a8aa56a5d4df03eb7776927af2665cc7cc06aa9d04698070248b056347752"
+    },
+    "99_fillet_edit.py": {
+      "seconds": 2.238844,
+      "deep_seconds": 12.336311,
+      "sha256": "183c856eb9dceaaf06370f8d2d01e05bc9463ff17bdc6c6e68f3481197b4ed25"
+    },
+    "99_fillets_stay_last.py": {
+      "seconds": 1.496007,
+      "deep_seconds": 9.701875,
+      "sha256": "a2f62ff5e6c51fa9c457c6f12fb311ec8c067291e7a3c7d315189597d749965e"
+    },
+    "99_fit_composite.py": {
+      "seconds": 1.406298,
+      "deep_seconds": 1.331956,
+      "sha256": "22d63dbb129d8a23fa12d390b8b7b45433dce00c73fac356e71af3a1217f039f"
+    },
+    "99_fit_floor.py": {
+      "seconds": 5.59568,
+      "deep_seconds": 5.664239,
+      "sha256": "62279a26e63d1827ff4ad4e9664563aa52823cf01f8b36b94ae375650a4528f8"
+    },
+    "99_fit_native.py": {
+      "seconds": 8.431736,
+      "deep_seconds": 7.273842,
+      "sha256": "a36a2db6cabc17b86b16d823f5e724d579c433c456ac09ba4e681bf21487b917"
+    },
+    "99_groups.py": {
+      "seconds": 1.967719,
+      "deep_seconds": 6.787259,
+      "sha256": "55009512574a08d2efaac321106de2a664ca5f80a5526e9df2ce4f556f6164fa"
+    },
+    "99_guides.py": {
+      "seconds": 1.325526,
+      "deep_seconds": 4.025989,
+      "sha256": "389bf2593be0e0a5318dbd8f5870171d831d553847e6bfdb5ed3eca7045b504b"
+    },
+    "99_history_tree.py": {
+      "seconds": 3.381025,
+      "deep_seconds": 5.198721,
+      "sha256": "c63e33337ce914c307df0724242a52eb0768ddeee177d6b8d2838dbcc0b8820d"
+    },
+    "99_holder_placements.py": {
+      "seconds": 0.886252,
+      "deep_seconds": 2.453045,
+      "sha256": "c0a6756eacdfe7c11fe5259e8aed0a8aae0cc98818a41bf5611b68f3310d5391"
+    },
+    "99_level_trail.py": {
+      "seconds": 2.231334,
+      "deep_seconds": 3.91829,
+      "sha256": "93ec3cc6b427f23bca175bba2f34d77af59009933b8dab396f74af1bbcfb6d08"
     },
     "99_lines.py": {
-      "seconds": 0.614974,
-      "sha256": "2058d778e02845bb1e54430342791f6670d8cb616177cfef1aa3ba94478e08aa"
+      "seconds": 2.473994,
+      "deep_seconds": 7.399846,
+      "sha256": "ebf1bb089bc3115a417cda72cc7d7fcddb3b71995c2314a622ccb0942ec6fe6c"
+    },
+    "99_linked_piece.py": {
+      "seconds": 3.804287,
+      "deep_seconds": 10.539059,
+      "sha256": "a32b30e10dd8cb016823645a64fca9e930a383854b82dafcca94af9b011a59e6"
+    },
+    "99_loft.py": {
+      "seconds": 2.455497,
+      "deep_seconds": 13.780432,
+      "sha256": "3f9086af2beeae98a3478669ff437e86ad0a9666a66dca9bb1b307d9c1c33c6c"
     },
     "99_mixed_loops.py": {
-      "seconds": 1.16392,
+      "seconds": 3.232546,
+      "deep_seconds": 9.854165,
       "sha256": "242732561424f431759f16fa740268c1eb4f5b808b19b397497644f2baf75c8e"
     },
     "99_moved.py": {
-      "seconds": 0.175884,
-      "sha256": "9205768900eda7db66b195c1a1c21e6af61d6f2b3ef70afef4420e09dea36fe9"
+      "seconds": 2.723499,
+      "deep_seconds": 6.130623,
+      "sha256": "4f32cadf94f9dea90f19924b1af144b526085c638be685c8c5a053a36f4f5b4a"
     },
     "99_op_registry.py": {
-      "seconds": 0.1199,
-      "sha256": "00a810fc489fcfa90b7eb9dd66614b6c37d20ac0a44ee3c6620e33bd71a01b76"
+      "seconds": 1.131551,
+      "deep_seconds": 5.711127,
+      "sha256": "71cf581c8e0349bb88981b4a899584aae0ded1da14355942726f8e18e74aa0a2"
+    },
+    "99_panel_values.py": {
+      "seconds": 4.64185,
+      "deep_seconds": 14.01452,
+      "sha256": "da39b3b19aae4b7b3d4cbddf1f07b0767fe9f10f5d8682934b357943ab23e3bf"
+    },
+    "99_piece_follows.py": {
+      "seconds": 1.636642,
+      "deep_seconds": 5.382005,
+      "sha256": "0100ec00d27c3c628dbf8a7ae7350e5bf0466091c14dd0e6c410c24f93fd4ed6"
     },
     "99_plane_fit_flush.py": {
-      "seconds": 0.025065,
-      "sha256": "56cd3bd094e1ed2059398f6275f9a1a25734f0919aa67213eaf2ed634c13b26b"
+      "seconds": 0.128566,
+      "deep_seconds": 0.348231,
+      "sha256": "b90f2317f0bcb532e7433d7f18d15544b15320fad0c75f577e52b5ec9ce8e15e"
+    },
+    "99_polar_rows.py": {
+      "seconds": 14.669098,
+      "deep_seconds": 39.300163,
+      "sha256": "5d54af80c3023f37b7fb976a6bb1239c612ee1c93c8b295bb0a6c2784abf9918"
     },
     "99_polygon.py": {
-      "seconds": 0.512758,
+      "seconds": 2.403152,
+      "deep_seconds": 8.785787,
       "sha256": "cf851870b3cf186104f98b0321c61108fc8c1a7fcac81051128bb849eb0479b5"
     },
+    "99_profiles.py": {
+      "seconds": 2.412126,
+      "deep_seconds": 13.528356,
+      "sha256": "caca065aa65dc1855e44509b33447fef9450268701f90a3cd51ad762763545b4"
+    },
     "99_regions.py": {
-      "seconds": 1.031365,
-      "sha256": "6201916e648e46c961de007717566c99779d7d7d915cbe5a33eba07853995693"
+      "seconds": 0.001626,
+      "deep_seconds": 0.001306,
+      "sha256": "3cf55e368fc0359784ede1bb28e8cbb2884e83468465a9bb49fa3f0b352440d0"
+    },
+    "99_reload_save_checks.py": {
+      "seconds": 0.843821,
+      "deep_seconds": 1.136078,
+      "sha256": "964814a3472d145ff46936495bf744d5d4a4446bbd2917b121b5bcfe442a81f1"
+    },
+    "99_reopen_checks.py": {
+      "seconds": 1.770736,
+      "deep_seconds": 2.195578,
+      "sha256": "9caa7433365595c3ebc91980973a41f84348ab454a38b0779834200d3bd0b658"
+    },
+    "99_reopen_float_ints.py": {
+      "seconds": 0.255858,
+      "deep_seconds": 0.598333,
+      "sha256": "0ae86a1993e2f07722c316932e840afb3ff300814358d2c4e5c1980662fd07e3"
+    },
+    "99_rotate.py": {
+      "seconds": 4.071441,
+      "deep_seconds": 14.441523,
+      "sha256": "0ea902a8c1df0130ea96c24c653789b6049f8c94ca97a5e71cc6428db029f3cd"
+    },
+    "99_row_edits.py": {
+      "seconds": 9.354154,
+      "deep_seconds": 20.094964,
+      "sha256": "46ed7bb9cac95d2d7d33a3e061dc80a13080a6e14905861a669e7733006f445a"
+    },
+    "99_save_checks.py": {
+      "seconds": 2.020487,
+      "deep_seconds": 2.330417,
+      "sha256": "aeadbcc75196ccc346f9594f8064f402c3f7fb4e19fe9cf59940cd9bc95007d9"
+    },
+    "99_sloped_faces.py": {
+      "seconds": 0.748254,
+      "deep_seconds": 6.748277,
+      "sha256": "1bc529e45f8952444af37825d61a526bbb06e6430f3be2d68a8dbf925c8cd0bf"
     },
     "99_tangent_corner.py": {
-      "seconds": 0.066819,
-      "sha256": "e7feb885a8b198a90e1514a27e7f0a26f7f034dca3b01752ddeb687566255b22"
+      "seconds": 0.355219,
+      "deep_seconds": 1.425749,
+      "sha256": "c7e1a23e9d0a27954b58bbae0545d4b2616bd84c9bae6fe3c0c1f3ca91fa9e8d"
+    },
+    "99_ties.py": {
+      "seconds": 0.434834,
+      "deep_seconds": 1.697777,
+      "sha256": "fb0c4e991e09655c422ee588b5e6ea4876f33573a51383bab07a7411b1f766b6"
+    },
+    "99_ungroup.py": {
+      "seconds": 0.947765,
+      "deep_seconds": 5.637654,
+      "sha256": "f287fd2eea68864feb2388a7be310f7ff4753bb79bbc132e4925f4bb471eb7d8"
+    },
+    "99_unique_row.py": {
+      "seconds": 0.992409,
+      "deep_seconds": 2.631193,
+      "sha256": "00564a35fb7e57ad68b71a50dca341fee71f230ce090998f052399556ce879b3"
     }
   }
 }
