@@ -2,9 +2,7 @@ diff --git a/IM_THE_INTEGRATOR.py b/IM_THE_INTEGRATOR.py
 index 1f8ecab..ca45ba2 100644
 --- a/IM_THE_INTEGRATOR.py
 +++ b/IM_THE_INTEGRATOR.py
-@@ -181,8 +181,13 @@ def main(argv):
-         print(f"Full briefing from the code base: python3 ../../IM_THE_INTEGRATOR.py {name} --no-lock --full --project {project}")
- 
+@@ -183,6 +183,11 @@ def main(argv):
      space = os.path.join(ORG, "04_Personal_Space", member)
 -    print(f"\nRecent integrator work, newest first (your Log: {space}/Log.md):")
 -    print("\n".join(recent_activity(os.path.dirname(space), member)) or "  (empty)")
