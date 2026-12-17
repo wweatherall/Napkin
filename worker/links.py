@@ -327,12 +327,16 @@ class LinkActions:
         """(origin, axes, sizes) in world mm: the board's stock (its placement and its three side lengths) where it
         has one, else the bounding box of its own shape in its own frame. None when neither can be read."""
         import plane_fit
-        frame = plane_fit.stock(board)
+        frame, root = self._tape_stock(board)
         if frame is not None:
             _, origin, axes, sizes = frame
             return V(origin), [unit(V(a)) for a in axes], [float(s) for s in sizes]
         dfn, fr = self.board(board).definition_frame()
-        shape = getattr(dfn, "Shape", None)
+        # a board's first solid, not what later pulls or a row added: a piece pulled off a round board's top, or the
+        # row's other boards, aren't this board's sizes (challenger round 7)
+        shape = getattr(root, "Shape", None) if root is not None else getattr(dfn, "Shape", None)
+        if shape is None or shape.isNull():
+            shape = getattr(dfn, "Shape", None)
         if shape is None or shape.isNull():
             return None
         local = shape.copy()
@@ -343,6 +347,26 @@ class LinkActions:
         # _frame_to_world maps points through placements; a direction's world vector is point(d) - point(0)
         axes = [unit(plane_fit._frame_to_world(fr, d, V(1, 0, 0))[0] - zero) for d in (V(1, 0, 0), V(0, 1, 0), V(0, 0, 1))]
         return origin, axes, [box.XLength, box.YLength, box.ZLength]
+
+    @staticmethod
+    def _tape_stock(board):
+        """(plane_fit's stock frame or None, the board's first solid feature or None). The stock read at the tip, where
+        the tip is that first solid or a fitted stock; else the first solid's: a row's pattern or a pulled piece at
+        the tip would read as the board's sizes otherwise."""
+        import plane_fit
+        dfn, _ = plane_fit._def(board)
+        tip = getattr(dfn, "Tip", None) if dfn is not None else None
+        root = tip
+        while getattr(root, "BaseFeature", None) is not None:
+            root = root.BaseFeature
+        frame = plane_fit.stock(board)
+        if frame is not None and (tip is None or hasattr(tip, "SSStock") or frame[0] is root):
+            return frame, root
+        if root is not None and root is not tip:
+            frame = plane_fit.stock(board, feature=root)
+            if frame is not None:
+                return frame, root
+        return None, root
 
     def tape_anchor(self, point, body_id=""):
         """A tape end stored so it follows its board: per axis of the board's box, a share of the size (0 the near
@@ -671,7 +695,8 @@ class LinkActions:
                 a_end, b_end = self._tape_ends(link)
                 a, b = self.tape_point(a_end), self.tape_point(b_end)
                 owner = self.bodies().get(link.SSOwner)
-                if a is None or b is None:
+                gone = getattr(link, "SSAlongBody", "") and link.SSAlong.Length > 1e-9 and self._tape_along(link) is None
+                if a is None or b is None or gone:   # an end, or the board its direction turns with, is gone
                     self.unlink_tape(link)
                     if owner is not None:
                         changed.extend(plane_fit.family_bodies(self, owner))

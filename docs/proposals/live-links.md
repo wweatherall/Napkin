@@ -71,8 +71,9 @@ ends, the reading and the share; the cell's expression is `TapeLinkN.Distance * 
 T345 shares work on it, and only ÷0 is refused. Each end is stored per axis of its board's box: a share of the size
 (0, ½ or 1, within 0.01 mm) or else millimetres from the near side. A point on nothing is a world point. A reading
 from an edge (parallel), an axis lock or a face normal is measured along that direction, as the tape shows it now.
-After every op the readings are recomputed; when an end's board is deleted the cell keeps its last value and the
-window crumbles the tie. Typing a value while armed enters a plain number.
+A board's box is its first solid (its stock), so a row made from it or a piece pulled off it doesn't change where
+its ends are. After every op the readings are recomputed; when an end's board, or the board a reading's direction
+turns with, is deleted the cell keeps its last value and the window crumbles the tie. Typing a value while armed enters a plain number.
 
 A tool that changes a tape-linked value itself (a pull, a move, grouping a board whose position is linked) keeps the
 tool's number and breaks the link, as typing does; a tool that only moves the boards the tape reads keeps it. The

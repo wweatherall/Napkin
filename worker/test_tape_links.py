@@ -484,5 +484,53 @@ check('detaching a row member leaves the row where it was (no double offset)', n
       and all(near(xmin(s, b), 300) for b in ('C', 'R2', 'R3')), (bad(s), [xmin(s, b) for b in ('C', 'R2', 'R3')]))
 s.close()
 
+# ---------- 13. challenger round 7: row ends, a round board's own size, a lost direction board, typed ratios ----------
+s = Session(os.path.join(tmp, 'tape-round7.FCStd'), fresh=True)
+s.sync(base)
+far = base + [tape_edit(s, 'C', 'Constraints.Length', 'x1', dict(point=[200, 0, 18], body='A'), dict(point=[340, 0, 18], body='B'),
+                        along=[1, 0, 0])]
+s.sync(far)
+rowed = far + [dict(id='x2', type='move', targets=['B'], vector=[60, 0, 0], copy=True, count=2, new_ids=['B2', 'B3'])]
+s.sync(rowed)
+check("a row made from an end board reads that board's own far side, not the row's", not bad(s)
+      and near(size(s, 'C', 0), 140), (bad(s), size(s, 'C', 0)))
+s.sync(rowed + [move('B', (20, 0, 0), 'x3')])
+check('... and follows that board when the row moves', not bad(s) and near(size(s, 'C', 0), 160), (bad(s), size(s, 'C', 0)))
+polar = far + [dict(id='x4', type='rotate', targets=['B'], centre=[320, -300, 0], axis=[0, 0, 1], angle=10, copy=True, count=3,
+                    new_ids=['P2', 'P3', 'P4'])]
+s.sync(polar)
+check('a polar row made from an end board leaves the reading alone', not bad(s) and near(size(s, 'C', 0), 140),
+      (bad(s), size(s, 'C', 0)))
+# a round board's height: a piece pulled off its top isn't its size
+s.sync([])
+r = base + [dict(id='rc', type='circle', plane=dict(normal=[0, 0, 1], origin=[100, 500, 0]), radius=10),
+            dict(id='rb', type='new_board', target=dict(rect='rc'), distance=50, body='D'), move('D', (40, 0, 0), 'rm')]
+s.sync(r)
+r += [tape_edit(s, 'C', 'Constraints.Length', 'rt', dict(point=[140, 500, 0], body='D'), dict(point=[140, 500, 50], body='D'))]
+s.sync(r)
+check("a round board's height goes in", not bad(s) and near(size(s, 'C', 0), 50), (bad(s), size(s, 'C', 0)))
+s.sync(r + [dict(id='rr', type='rect', plane=dict(on=dict(body='D', normal=[0, 0, 1], point=[140, 500, 50])), size=[4, 4]),
+            dict(id='rp', type='push_pull', target=dict(rect='rr'), distance=10)])
+check("a piece pulled off the round board's top leaves its height reading", not bad(s) and near(size(s, 'C', 0), 50),
+      (bad(s), size(s, 'C', 0), s.model.tape_box(s.model.body('D'))))
+# the board a reading's direction turns with is deleted: the link breaks, never a silent slant
+s.sync([])
+k = base + box('K', (0, 600, 0), (40, 40), 18)
+s.sync(k)
+k += [tape_edit(s, 'C', 'Constraints.Width', 'k1', dict(point=[200, 10, 18], body='A'), dict(point=[300, 50, 18], body='B'),
+                along=[1, 0, 0], along_body='K')]
+s.sync(k)
+check('a reading along a third board', not bad(s) and near(size(s, 'C', 1), 100), (bad(s), size(s, 'C', 1)))
+s.sync(k + [dict(id='k2', type='delete', targets=['K'])])
+check('deleting the direction board breaks the link and keeps the number', not bad(s) and not links(s)
+      and near(size(s, 'C', 1), 100) and broken(s, 'C'), (bad(s), size(s, 'C', 1), len(links(s))))
+s.sync(base)
+lk = base + [tape_edit(s, 'C', 'Constraints.Length', 'v4', *gap)]
+s.sync(lk)
+s.sync(lk + [typed(s, 'C', 'Constraints.Length', 'v5', '÷2.')])
+check('a share that is not one plain number says so, and keeps the link', bad(s) and 'one plain number' in bad(s)[0].get('message', '')
+      and len(links(s)) == 1, (bad(s), len(links(s))))
+s.close()
+
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

@@ -1125,7 +1125,10 @@ def apply(model, op):
             model.set_tape_share(taped, share)
             return list(model.bodies())
         if op.get('mode') == 'value' and text[:1] in ('÷', '/'):
-            raise ValueError('A share is a plain number: ÷2, with no unit')
+            import re
+            if re.search(r'[A-Za-z\'"]', text):
+                raise ValueError('A share is a plain number: ÷2, with no unit')
+            raise ValueError('Type the share as one plain number, like ÷2 or ÷0.5')
         model.unlink_tape(taped)          # a number of its own: the link breaks, as William's rule says
         row = dict(row, expression='')
     if path == 'Length' and getattr(obj, 'SSTiedBoard', ''):
