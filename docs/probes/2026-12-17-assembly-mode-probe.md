@@ -173,6 +173,48 @@ Assembly mode opens plain FreeCAD files and can take in many at once as componen
 link that no longer fits, Napkin flags it rather than guessing. Taking in solids Napkin didn't make is Q17 (stage 3)
 for one file; assembly mode needs it for each component file.
 
+### First build (2026-12-17, job 1 and the first half of job 2)
+
+**What it does.** `tools/build_app.sh` now builds `dist/Napkin Assembly.app` beside `dist/Napkin.app`: the same
+pack and worker, its own icon (`tools/napkin_assembly_icon.svg`), name and bundle id. The viewport knows it's Napkin
+Assembly by its program's name (`--assembly` does the same from source), so no launcher script is needed. In it:
+
+- File > New names a project folder and File > Open takes the folder or its Assembly file. A project `P` is a
+  folder: the FreeCAD Assembly `P/P.FCStd`, each part in `P/parts/`, and Napkin's own model `P/.napkin/P.FCStd`.
+  New never starts over an existing project ("Desk 2"). The title is "P — Napkin Assembly"; the last project is
+  remembered apart from plain Napkin's last model.
+- Drawing, tools, Properties, the history panels and undo are Napkin's own, unchanged: `P/.napkin/P.FCStd` is a
+  normal Napkin model with its journal.
+- After each save the worker writes every independent part as its own FreeCAD file (A-new-3) and the Assembly
+  that places each with an App::Link and grounds it (`worker/project_files.py`). A board is a PartDesign Body at
+  zero (A47), placed by its link; copies of a component share one part file; a group made a component is one
+  file. Mirrored boards and kinds that aren't a Body are written as plain solids for now. Placement is checked
+  against the model's own solid before it's trusted. Unchanged parts aren't rewritten; moving a part rewrites
+  only the Assembly.
+- A file changed outside Napkin is moved to `P/.napkin/set aside/` before Napkin writes, never overwritten; the
+  window says so on opening and after the save.
+
+**Why this shape.** Napkin's history, undo (H569's tree), ties and links all live in one document. Writing the
+files from that document gives William the files on disk now, and the app feels exactly like Napkin because it is
+Napkin. Making the worker edit many documents at once (job 2's second half, job 3) is the large, risky step;
+this build doesn't need it, and doesn't block it: the folder layout and the part files are the same either way.
+
+**Not in this build** (each its own job):
+- Reading the part files back: edits made to them in FreeCAD are set aside, not taken in (A-new-2; Q17 for
+  solids Napkin didn't make). Scooping up plain FreeCAD files as components.
+- Face links across files as cross-file expressions (A-new-2): a part file keeps the value the link gave it.
+- The master sketch (A-new-1, A-new-7) and master values in Properties.
+- Nested components as sub-assemblies with their own master sketches (A-new-5).
+- A part file shared by two projects, with its flag on refocus and the unlinked-copy offer (A-new-6).
+- A part file opens in plain Napkin (A-new-4), but edits saved there are set aside at the project's next save.
+- Each part file keeping its own journal (the history split William chose): today the project's one journal is
+  in `.napkin/`.
+
+**Needs a check on a Mac**: the build script's second bundle and its icon (macOS tools only), the app opening
+its last project, and New/Open picking folders in macOS's own file panel. Tested here headless on Linux: the
+worker (`worker/test_project_files.py`, a socket check in `worker/test_link_composite.py`), the viewport
+(`viewport/tests/quick/assembly_app.gd`, `viewport/test_preferences.gd`) and the program-name switch.
+
 ### Suggested order of jobs
 
 1. The launcher, the icon, the flag, project folders for New and Open (small; nothing else changes yet).

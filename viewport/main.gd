@@ -160,6 +160,7 @@ func _read_args(args: PackedStringArray) -> int:
 		elif a.begins_with("--shared-port="): worker.SHARED_PORT = int(a.substr(14))
 		elif a.begins_with("--preload="): preload_path = a.substr(10)
 		elif a == "--test": test_mode = true
+		elif a == "--assembly": files.assembly = true        # Napkin Assembly (A-new-1); the app finds it by its own name
 		elif a == "--true-latency": true_latency = true
 		elif a == "--fast": fast_test = true
 		elif a == "--nobias": overlay_bias = 0.0
@@ -178,6 +179,7 @@ func _ready() -> void:
 	appearance.wood_selected.connect(menus.update_wood_checks)
 	appearance.wood_selected.connect(func(_key: String): set_tool("paint"))
 	_make_presenter()
+	files.assembly = OS.get_executable_path().get_file().begins_with(ModelFiles.APP_NAMES[true])
 	var port := _read_args(OS.get_cmdline_user_args())
 	# The app redraws only when something on screen changes (project.godot, William 2026-12-06: idle Napkin used half a
 	# core). Tests keep drawing every frame, as their timing and shots were tuned for.
@@ -185,6 +187,11 @@ func _ready() -> void:
 	files.out_root = doc.out_dir if doc.out_dir != "" else ProjectSettings.globalize_path("user://out")
 	if doc.model_path == "":
 		doc.model_path = (files.out_root + "/model.FCStd") if test_mode else files._last_model()
+	if files.assembly:            # every path names a project: its model lives in the project folder's .napkin/
+		var picked := doc.model_path
+		doc.model_path = ModelFiles.project_model(picked)
+		if doc.model_path == "": doc.model_path = files._last_model()
+		DirAccess.make_dir_recursive_absolute(doc.model_path.get_base_dir())
 	doc.out_dir = files.out_root if test_mode else files._out_for(doc.model_path)
 	DirAccess.make_dir_recursive_absolute(doc.out_dir)
 	if drawing_script == "" and not test_mode:
@@ -214,6 +221,7 @@ func _ready() -> void:
 	status.working_changed.connect(ui.show_export_working)
 	var global_history = ui.model_history_panel
 	files.open_completed.connect(global_history.invalidate)
+	doc.project_written.connect(files.on_project_written)
 	global_history.redo_chosen.connect(_redo_history_choice)
 	pres.history_pictures.history_picture_changed.connect(global_history.picture_changed)
 	feedback.bind_ui(ui.root)
@@ -734,9 +742,11 @@ func _on_answered(resp: Dictionary) -> void:
 		ui.model_history_panel.invalidate()
 	else:
 		var ok_note: String = pres.board_view.apply_sync(result, rejections, status)
+		var prefs_note: String = live_prefs._startup_prefs_problem
 		if status.sync_answer(doc.last_sync_ms, result.get("how", "") == "rebuilt",
-				rejections.reject_note, ok_note, live_prefs._startup_prefs_problem):
-			live_prefs._startup_prefs_problem = ""
+				rejections.reject_note, ok_note, prefs_note if prefs_note != "" else files.project_note):
+			if prefs_note != "": live_prefs._startup_prefs_problem = ""
+			else: files.project_note = ""
 		confirmed.emit(doc.seq)
 		if result.has("export_ms") and drawing_pending:
 			drawing_pending = false
@@ -816,12 +826,13 @@ func _open_preferences() -> void: live_prefs._open_preferences()
 
 func new_window() -> void:
 	"""Another window on a new Untitled model, sharing this window's FreeCAD worker (W13)."""
-	var docs := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join("Napkin")
+	var docs := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join(ModelFiles.APP_NAMES[files.assembly])
 	DirAccess.make_dir_recursive_absolute(docs)
 	var path := ""
 	for i in range(2, 1000):
 		path = docs.path_join("Untitled %d.FCStd" % i)
-		if not FileAccess.file_exists(path): break
+		if files.assembly: path = ModelFiles.project_model(path.get_basename())
+		if not FileAccess.file_exists(path) and not DirAccess.dir_exists_absolute(path.get_base_dir()): break
 	var args := OS.get_cmdline_args()             # the engine's own arguments (--path when run from source)
 	args.append("--")
 	for a in OS.get_cmdline_user_args():

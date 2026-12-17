@@ -1,0 +1,59 @@
+extends RefCounted
+## UI scenario; shared input, timing and assertions live in harness.gd.
+
+const Main := preload("res://main.gd")
+const Harness := preload("res://tests/harness.gd")
+var harness: Harness
+var m: Main:
+	get: return harness.m
+
+
+func _until(cond: Callable, ms := 20000) -> bool:
+	return await harness.until(cond, ms)
+
+
+func run() -> void:
+	# Napkin Assembly (A-new-1, A-new-3): the same window, picking projects. A project folder keeps its model in
+	# .napkin/; after each save every board is its own part file and the Assembly file places them.
+	harness._q_lap("assembly_app")
+	m.files.assembly = true
+	var base := m.doc.out_dir.path_join("assembly_app")
+	var desk := base.path_join("Desk")
+	m.files.switch_model(desk, true)
+	await harness._wait_model()
+	harness._ok("New in Napkin Assembly makes a project folder, its model kept in .napkin/",
+		m.doc.model_path == desk.path_join(".napkin/Desk.FCStd") and m.files.project_name(m.doc.model_path) == "Desk", m.doc.model_path)
+	m.doc.ops.append_array(harness._plank(1, Vector3.ZERO, Vector3(300, 100, 18)))
+	m.doc.ops.append_array(harness._plank(2, Vector3(0, 200, 0), Vector3(300, 100, 18)))
+	m.doc.restore_counters()
+	m.doc.sync()
+	await harness._wait_confirm()
+	var files := [desk.path_join("Desk.FCStd"), desk.path_join("parts/Board 1.FCStd"), desk.path_join("parts/Board 2.FCStd")]
+	await _until(func(): return files.all(FileAccess.file_exists))
+	harness._ok("after its save each board is its own part file, beside the Assembly file", files.all(FileAccess.file_exists),
+		DirAccess.get_files_at(desk.path_join("parts")) if DirAccess.dir_exists_absolute(desk.path_join("parts")) else [])
+
+	m.files.switch_model(desk, true)
+	await harness._wait_model()
+	harness._ok("New with a project's name starts a new one beside it, never over it",
+		m.doc.model_path == base.path_join("Desk 2/.napkin/Desk 2.FCStd") and m.doc.ops.is_empty(), m.doc.model_path)
+
+	var part := FileAccess.open(files[1], FileAccess.WRITE)        # an edit made outside Napkin
+	part.store_string("changed in FreeCAD")
+	part.close()
+	m.files.switch_model(files[0])
+	await harness._wait_model()
+	await harness._wait_confirm()
+	harness._ok("opening its Assembly file opens the project, with its history",
+		m.doc.model_path == desk.path_join(".napkin/Desk.FCStd") and m.doc.ops.size() == 4, [m.doc.model_path, m.doc.ops.size()])
+	harness._ok("a part file changed outside Napkin is noted, to be set aside rather than overwritten",
+		m.status.label.text.contains("changed outside Napkin"), m.status.label.text)
+
+	var plain := base.path_join("plain.FCStd")
+	FileAccess.open(plain, FileAccess.WRITE).close()
+	m.files.switch_model(plain)
+	await harness._frames(2)
+	harness._ok("a plain FreeCAD file isn't opened as a project (scooping those up comes later)",
+		m.doc.model_path == desk.path_join(".napkin/Desk.FCStd") and m.status.label.text.contains("isn't a Napkin Assembly project"),
+		m.status.label.text)
+	m.files.assembly = false

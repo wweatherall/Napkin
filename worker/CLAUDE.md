@@ -43,6 +43,7 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   (`taskpolicy -b`) after `SERVE_SAVE_CHECK_IDLE_S` with no message from any window and the 1-minute load
   below `SERVE_SAVE_CHECK_LOAD` of the cores. Any message stops it until the next pause; a newer save
   replaces it. A difference goes to the window as `save_check`. Tolerances: `VOLUME_TOLERANCE`, `BOX_TOLERANCE_MM`.
+- `project_files.py`: Napkin Assembly's files (protocol 78). A project folder `P` keeps its working model at `P/.napkin/P.FCStd` (a normal Napkin model: journal, history and undo unchanged); after each save serve.py has it write each part as its own file under `P/parts/` and the FreeCAD Assembly `P/P.FCStd` that places them with App::Links. Written from the model only, never read back: a file changed outside Napkin is moved to `P/.napkin/set aside/` first. See docs/probes/2026-12-17-assembly-mode-probe.md, First build.
 - `materials.py`: the wood library (T15, M03). `drawing.py`: shop drawings (not the worker: the app runs it with the python beside freecadcmd, for Qt's PDF). `journal_file.py`: reads a model's journal without FreeCAD (A44), for plain python3 and drawing.py.
 - `hello` reports `PROTOCOL_VERSION` (serve.py, the only copy; the window keeps `MIN_PROTOCOL` in worker_process.gd): bump it when a message or
   shared-file field changes (docs/protocol.md). The worker's hash (`hello`) is the MD5 of each worker .py except

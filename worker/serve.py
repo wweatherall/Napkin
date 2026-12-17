@@ -27,11 +27,12 @@ from hole import HOLE_PRESETS
 from profiles import PRESETS
 from session import Session, atomic_json, file_rev, inspect_disk_state
 import length_input
+import project_files
 from protocol_spec import MESSAGES, MessageCheck
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 77
+PROTOCOL_VERSION = 78
 OP_CONTRACTS = contract_paths()
 
 
@@ -77,6 +78,14 @@ def worker_identity():
     return h.hexdigest()
 
 
+def saved_fields(sess, project=None):
+    """The `saved` event's fields; a Napkin Assembly project's also says which of its files it wrote (project_files)."""
+    fields = {"model": sess.path, "rev": sess.rev}
+    if project is not None:
+        fields["project"] = project
+    return fields
+
+
 def open_reply(s, seq):
     """The open reply for a session."""
     resp = {"ok": True, "cmd": "open", "model": s.path, "rev": s.rev, "ops": [e["op"] for e in s.applied],
@@ -84,6 +93,9 @@ def open_reply(s, seq):
             "reserved_ids": sorted(s.ids.reserved), "tree": s.tree, "session_id": s.session_id}
     if s.units is not None:
         resp["units"] = s.units
+    folder = project_files.project_folder(s.path)
+    if folder is not None:                  # Napkin Assembly (A-new-1): its files changed outside Napkin
+        resp["project"] = {"folder": folder, "changed_outside": project_files.changed_outside(folder)}
     return resp
 
 
@@ -237,6 +249,14 @@ class Worker:
                     self.send(self.owners[path], dict(msg, ok=False, cmd="save_failed"))
                 continue
             print(f"WORKER saved rev {sess.rev} in {save_ms} ms", flush=True)
+            project = None
+            if not recorded_native and project_files.project_folder(path) is not None:
+                try:                            # the model is saved; its project files are written from it
+                    project = project_files.write_project(sess)
+                    print(f"WORKER project files: {project}", flush=True)
+                except Exception as e:          # the next save writes them again
+                    project = {"error": f"{type(e).__name__}: {e}"}
+                    print(f"WORKER project files not written: {project['error']}", flush=True)
             self.to_save.pop(path, None)
             self.unsaved_since.pop(path, None)
             self.failed.discard(path)
@@ -245,7 +265,7 @@ class Worker:
             self.unchecked[path] = {"rev": sess.rev, "sha256": sess.file_sha}
             out["saved"].append(dict({"model": sess.path, "rev": sess.rev}, **({"aside": aside} if aside else {})))
             if self.owned(path):
-                self.send(self.owners[path], {"ok": True, "cmd": "saved", "model": sess.path, "rev": sess.rev})
+                self.send(self.owners[path], {"ok": True, "cmd": "saved", **saved_fields(sess, project)})
         return out
 
     def stop_check(self, why=""):
@@ -334,6 +354,7 @@ class Worker:
         path = os.path.abspath(path)
         if path in self.sessions and (fresh or (reload and self.sessions[path].changed_on_disk())):
             self.sessions.pop(path).close()
+            project_files.forget(path)
             self.held.pop(path, None)               # opened afresh from the file on disk: nothing left to wait on
             self.settling.pop(path, None)
         if path not in self.sessions:
