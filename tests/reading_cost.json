@@ -49365,6 +49365,112 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H600",
+      "merge_date": "2026-12-17",
+      "merge_commit": null,
+      "agent": "codex",
+      "model": "gpt-6.2-sol",
+      "kind": "unknown",
+      "files_changed": null,
+      "changed_file_count": null,
+      "lines_changed": null,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a27f6d-7ce9-7190-9769-d8c7632b841a",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797434222.620646,
+          "ended": 1797436064.740745
+        }
+      ],
+      "unmatched_recorded_attempts": [
+        2
+      ],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/protocol.md",
+        "docs/testing.md",
+        "probes/README.md",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/TEST_YOUR_CODE_FAST.sh",
+        "tools/WRITE_IN_YOUR_JOURNAL.py",
+        "tools/WRITE_IN_YOUR_LOG.py",
+        "viewport/CLAUDE.md",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/properties.gd",
+        "viewport/tests/quick/push.gd",
+        "viewport/tests/quick/ties.gd",
+        "viewport/ties.gd",
+        "viewport/tool_context.gd",
+        "viewport/tools/CLAUDE.md",
+        "viewport/tools/push_tool.gd",
+        "viewport/tools/tool.gd",
+        "worker/CLAUDE.md",
+        "worker/common.py",
+        "worker/export.py",
+        "worker/model.py",
+        "worker/move.py",
+        "worker/naming.py",
+        "worker/op_contracts.py",
+        "worker/plane_fit.py",
+        "worker/push.py",
+        "worker/rotate.py",
+        "worker/scenario/97_plane_fit_refit.py",
+        "worker/scenario/context.py",
+        "worker/session.py",
+        "worker/test_op_contracts.py",
+        "worker/test_scenario.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 18,
+          "unique": 3848,
+          "repeated": 3999
+        },
+        "tests": {
+          "files": 8,
+          "unique": 1384,
+          "repeated": 658
+        },
+        "docs": {
+          "files": 7,
+          "unique": 838,
+          "repeated": 175
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 1247,
+      "searches_with_unattributed_output": 88,
+      "tokens_before_first_edit": 463291,
+      "tokens_total": 9453455,
+      "tokens_by_kind": {
+        "fresh_input": 322788,
+        "cache_write": 0,
+        "cache_read": 9086314,
+        "output": 44353
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 112,
+        "search": 107,
+        "edit": 14,
+        "other": 120
+      },
+      "models": [
+        "gpt-6.2-sol"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H601",
       "merge_date": "2026-12-16",
       "merge_commit": null,
@@ -49658,6 +49764,20 @@
       ],
       "unmatched_recorded_sessions": [],
       "missing_transcript": "recorded session or transcript unavailable"
+    },
+    {
+      "job": "H605",
+      "merge_date": "2026-12-17",
+      "merge_commit": null,
+      "agent": null,
+      "model": null,
+      "kind": "unknown",
+      "files_changed": null,
+      "changed_file_count": null,
+      "lines_changed": null,
+      "sessions": [],
+      "unmatched_recorded_sessions": [],
+      "missing_transcript": "no ledger entry, queue session or transcript claim"
     },
     {
       "job": "H606",
@@ -49981,6 +50101,20 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H610",
+      "merge_date": "2026-12-17",
+      "merge_commit": null,
+      "agent": null,
+      "model": null,
+      "kind": "unknown",
+      "files_changed": null,
+      "changed_file_count": null,
+      "lines_changed": null,
+      "sessions": [],
+      "unmatched_recorded_sessions": [],
+      "missing_transcript": "no ledger entry, queue session or transcript claim"
     },
     {
       "job": "H612",
