@@ -117,7 +117,8 @@ const ALLOW := {
 	"document": ["next_id", "op", "is_last", "append", "begin_amend", "remove", "sync"],
 	"view": ["preview", "mirror_preview", "clear_preview", "marker", "hide_marker", "guides", "clear_guides",
 			 "dashed", "clear_dashed", "preview_guide", "selection_box", "clear_selection_box", "face_highlight",
-			 "clear_face_highlight", "present_draft", "linked_push_geometry", "see_through", "clear_see_through"],
+			 "clear_face_highlight", "present_draft", "linked_push_geometry", "see_through", "clear_see_through",
+			 "reveal_behind", "clear_reveal"],
 	"ui": ["typed_text", "clear_typed", "format_length", "refresh_measurements", "refresh_tip", "clear_rejection", "show_rejection", "refresh_hint", "show_status", "set_cursor", "tool_active", "new_board", "pick_list", "profile_strip", "option_strip", "profile_editor"],
 	"paint": ["current_name", "apply"],
 }

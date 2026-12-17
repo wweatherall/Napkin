@@ -42,6 +42,7 @@ func reset() -> void:
 	ctx.view.clear_face_highlight()
 	ctx.view.clear_guides()
 	ctx.view.clear_dashed()
+	ctx.view.clear_reveal()
 
 
 func hint() -> String:
@@ -422,8 +423,30 @@ func _push_drag(screen: Vector2) -> void:
 	else:
 		_snap_to_face_behind(screen)
 	_edge_inference(pt, screen)
+	_reveal_targets(pt, screen)
 	_preview_push(state["dist"])
 	ctx.ui.refresh_measurements()
+
+
+const REVEAL_REACH_MM := 3000.0   # how far ahead of the moving end a face behind other boards is still revealed (T378)
+
+
+func _reveal_targets(pt: Dictionary, screen: Vector2) -> void:
+	"""T378: fade the boards in the way of where this push could end: in front of the moving end, and in front of the
+	nearest parallel face under the pointer or straight ahead of the moving end. Push/Pull only says where it works
+	and what it keeps (the board it works on, whatever its snap chose); the view finds what's in the way. The snap
+	rules don't change: picks pass through a faded board, so a corner or face behind it is found the ordinary way."""
+	var n: Vector3 = state["n"]
+	var ahead := n if state["dist"] >= 0.0 else -n
+	var end: Vector3 = state["anchor"] + n * state["dist"]
+	var ray := ctx.pick.ray(screen)
+	var lines := PackedVector3Array([ray.origin, ray.origin + ray.direction * REVEAL_REACH_MM * 30.0,
+		end, end + ahead * REVEAL_REACH_MM])
+	var keep := [state.get("body", "")]
+	if state.get("rect", "") != "": keep.append(ctx.model.profile(state.rect).get("on", ""))
+	if pt.get("body", "") != "": keep.append(pt.body)
+	if state.has("edge_fit"): keep.append(state.edge_fit.get("target_body", ""))
+	ctx.view.reveal_behind(PackedVector3Array([end]), lines, keep, n)
 
 
 static func _vec(a: Array) -> Vector3:

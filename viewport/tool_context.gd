@@ -483,6 +483,22 @@ class ViewCapability extends _Capability:
 		if _pres == null: return []
 		return _pres.selection_view.linked_push_geometry(body, tris)
 
+	func reveal_behind(points: PackedVector3Array, lines := PackedVector3Array(), keep: Array = [],
+			facing := Vector3.ZERO) -> Array:
+		"""T378: while a gesture is live, fade the boards in the way of where it could end, so a face behind them can
+		be seen and snapped to; picks pass through a faded board. points: model-space points to keep in sight (the
+		moving end). lines: pairs of endpoints, such as the pointer's ray and the line ahead of the moving end; the
+		nearest other board's surface on each (facing along `facing`, either way, unless it's zero) is a place it
+		could end. keep: board ids never faded (the one being worked on, whatever the tool's snap chose). Each call
+		replaces the last and follows the camera; the tool keeps its own snap rules and calls clear_reveal when the
+		gesture ends. Display only: nothing is sent to the worker. Push/Pull calls it; Move could pass its moving
+		corners, the pointer's ray and its axis line the same way. Returns the faded board ids."""
+		if _pres == null: return []
+		return _pres.reveal(points, lines, keep, facing)
+
+	func clear_reveal() -> void:
+		if _pres != null: _pres.clear_reveal()
+
 	var _see_through: MeshInstance3D
 
 	func see_through(segments: PackedVector3Array, color: Color) -> void:

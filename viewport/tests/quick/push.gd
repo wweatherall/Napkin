@@ -3,6 +3,7 @@ extends RefCounted
 
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
+const Presenter := preload("res://presenter.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
@@ -114,6 +115,7 @@ func run() -> void:
 
 	await _pocket_floor_tie()
 	await _linked_pull()
+	await _reveal_occluders()
 	await _hover_and_drag_cache()
 	await _filleted_strip()
 	await _rounded_top_pull_wall()
@@ -357,6 +359,77 @@ func _linked_pull() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("a cancelled linked preview leaves no op", m.doc.ops.back() == typed and not push.state.has("edge_fit"),
 		[m.doc.ops.back(), push.state])
+
+
+func _reveal_occluders() -> void:
+	"""H605 / T378: during a pull, the walls between the camera and a board's top fade so that top can be seen and
+	snapped to; a hidden board stays hidden, other boards and the shared materials are untouched, and every faded
+	board looks and picks as before once the pull ends (Escape, a commit, an orbit away)."""
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + harness._plank(2, Vector3(300, 0, 0), Vector3(40, 40, 60))
+	ops += harness._plank(3, Vector3(280, -150, 0), Vector3(80, 10, 200))      # two walls in front of b2
+	ops += harness._plank(4, Vector3(280, -250, 0), Vector3(80, 10, 200))
+	ops += harness._plank(5, Vector3(280, -350, 0), Vector3(80, 10, 200))      # a third, hidden
+	ops += harness._plank(6, Vector3(-300, 0, 0), Vector3(50, 50, 18))         # out of the way
+	await harness._fresh("reveal_occluders", ops)
+	m.sel.set_selection([harness.id("b5")])
+	await harness._key(KEY_H)
+	await harness._wait_wave()
+	await harness._view(Vector3(250, 0, 60), 0, -8, 1.6)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	var node := func(alias: String) -> MeshInstance3D: return m.bodies_root.get_node_or_null(harness.id(alias))
+	var layers := func(alias: String) -> Array:
+		return node.call(alias).get_children().filter(func(c): return c is StaticBody3D).map(func(c): return c.collision_layer)
+	var faded := func(alias: String) -> bool:
+		var mat = node.call(alias).material_override
+		return mat is StandardMaterial3D and is_equal_approx(mat.albedo_color.a, Presenter.REVEAL_ALPHA) \
+			and layers.call(alias).all(func(l): return l == Presenter.FADED_LAYER)
+	var plain := func(alias: String) -> bool:
+		return node.call(alias).material_override == null and layers.call(alias).all(func(l): return l == 1)
+	var own_material = node.call("b3").mesh.surface_get_material(0)
+	var corner := Vector3(300, 40, 60)                  # b2's top back corner, behind both walls
+	harness._ok("b2's top starts out hidden behind the walls", not m.infer._visible(corner + Vector3(5, -5, 0)),
+		m.infer._visible(corner + Vector3(5, -5, 0)))
+	var push = m.tools["push"]
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(62, 62, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(320, 20, 60), 10)    # over b2's top, seen through the walls
+	await harness._drag_to(corner, 10)
+	harness._ok("both walls in front of b2 fade while pulling", faded.call("b3") and faded.call("b4"),
+		[node.call("b3").material_override, layers.call("b3"), layers.call("b4")])
+	harness._ok("the hidden wall stays hidden and untouched", not node.call("b5").visible and m.sel.is_hidden(harness.id("b5"))
+		and node.call("b5").material_override == null, [node.call("b5").visible, node.call("b5").material_override])
+	harness._ok("b2, b1 and the board out of the way stay as they were", plain.call("b2") and plain.call("b1") and plain.call("b6"),
+		[layers.call("b2"), node.call("b6").material_override])
+	harness._ok("a wall's own material isn't changed (no shared material fades)",
+		node.call("b3").mesh.surface_get_material(0) == own_material and not (own_material is StandardMaterial3D
+		and own_material.albedo_color.a < 1.0), own_material)
+	harness._ok("the pull snaps to b2's corner through the walls and is linked to its top",
+		is_equal_approx(push.state.get("dist", 0.0), 42.0) and push.state.get("edge_fit", {}).get("target_body", "") == harness.id("b2")
+		and "linked" in push.tip(), [push.state.get("dist"), push.state.get("snap"), push.tip()])
+	await harness._view(Vector3(250, 0, 60), 0, -85, 1.6)  # orbit to look down: the walls no longer cover b2's top
+	await harness._frames(2)
+	harness._ok("orbiting so nothing covers b2 brings the walls back", plain.call("b3") and plain.call("b4"),
+		[node.call("b3").material_override, layers.call("b3")])
+	await harness._view(Vector3(250, 0, 60), 0, -8, 1.6)
+	await harness._frames(2)
+	await harness._drag_to(corner, 10)
+	harness._ok("orbiting back fades them again", faded.call("b3") and faded.call("b4"), layers.call("b3"))
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Escape puts every wall back as it was", plain.call("b3") and plain.call("b4") and m.pres.revealed().is_empty(),
+		[node.call("b3").material_override, layers.call("b3"), m.pres.revealed()])
+	var before: int = m.doc.ops.size()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(62, 62, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(320, 20, 60), 10)
+	await harness._drag_to(corner, 10)
+	await harness._press()
+	harness._ok("committing the pull adds one op and puts the walls back", m.doc.ops.size() == before + 1
+		and plain.call("b3") and plain.call("b4") and m.pres.revealed().is_empty(), [m.doc.ops.size() - before, layers.call("b3")])
+	var pulled: Dictionary = m.doc.ops.back()
+	harness._ok("the committed pull is linked to b2's top", is_equal_approx(pulled.get("distance", 0.0), 42.0)
+		and pulled.get("to_face", {}).get("body", "") == harness.id("b2"), pulled)
+	await harness._wait_wave()
 
 
 func _aim_pocket(anchor: Vector3, distance: float) -> Vector2:

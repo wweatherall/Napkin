@@ -74,6 +74,14 @@ var _face: MeshInstance3D
 
 var marker_snap := ""
 
+# T378: boards a gesture has faded to show what lies behind them. Display state only: no op, no undo step.
+const REVEAL_ALPHA := 0.22  # tunable: how much of a board stays seen while a gesture shows what's behind it (T378)
+const FADED_LAYER := 8      # a faded board's physics layer: picks (layers 1 and 2) pass through it, reveal still finds it
+const REVEAL_HITS := 8      # at most this many surfaces along one line or in front of one point
+var _revealed := {}         # mesh instance id -> {"node", "override", "faded", "bodies": {StaticBody3D: layer}}
+var _reveal_args := []      # [points, lines, keep, facing] of the live reveal, run again when the camera moves
+var _reveal_camera := Transform3D()
+
 
 func mirror_preview(tris: PackedVector3Array, corners: PackedVector3Array, axis := -1) -> void:
 	var edge_color := Color(0.6, 0.2, 0.45)
@@ -278,6 +286,10 @@ func _set_guide_gaps(material: ShaderMaterial) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _reveal_args.is_empty():
+		var cam := _camera()
+		if cam != null and not cam.global_transform.is_equal_approx(_reveal_camera):
+			reveal(_reveal_args[0], _reveal_args[1], _reveal_args[2], _reveal_args[3])   # orbiting mid-gesture: other boards may be in the way
 	if is_instance_valid(m):
 		var marker: Variant = m.get("marker")
 		if is_instance_valid(marker) and marker.visible:
@@ -297,6 +309,112 @@ func _update_marker_scale() -> void:
 	var world_h := 2.0 * dist * tan(deg_to_rad(cam.fov * 0.5))
 	var world_size := world_h * (SNAP_MARKER_PX / vp_h)
 	m.marker.scale = Vector3.ONE * (world_size / SNAP_MARKER_BASE_SIZE)
+
+
+func reveal(points: PackedVector3Array, lines: PackedVector3Array, keep: Array, facing := Vector3.ZERO) -> Array:
+	"""T378: fade every board that stands between the camera and a place a gesture could end, and let picks pass
+	through it. The places: the model-space points, and on each line (a pair of endpoints) the nearest surface of
+	another board, facing along `facing` (either way) when that isn't zero. A board already faded stays faded while
+	a line still runs through it, so moving the pointer from a hidden face to its corner doesn't bring the blocker
+	back. Boards in keep, hidden boards and ghosted ones (no collider on layer 1) are left alone; a board faded
+	before that isn't in the way now gets its look back. Returns the faded board ids."""
+	var cam := _camera()
+	if cam == null:
+		clear_reveal()
+		return []
+	_reveal_args = [points, lines, keep, facing]
+	_reveal_camera = cam.global_transform
+	var space := cam.get_world_3d().direct_space_state
+	var g_facing := Geo.m2g(facing).normalized()          # Vector3.ZERO stays zero
+	var targets := []                       # [point (Godot), the board it lies on]
+	for p in points: targets.append([Geo.m2g(p), ""])
+	var faded := {}                         # mesh instance id -> the board's mesh, kept or newly faded
+	var ids := []
+	var add := func(hit: Dictionary) -> void:
+		var node = hit.collider.get_parent()
+		if not node is MeshInstance3D or faded.has(node.get_instance_id()): return
+		faded[node.get_instance_id()] = node
+		if not ids.has(hit.body): ids.append(hit.body)
+	for i in range(0, lines.size() - 1, 2):
+		for hit in _surfaces(space, Geo.m2g(lines[i]), Geo.m2g(lines[i + 1]), keep, 0.0):
+			if g_facing == Vector3.ZERO or absf(hit.normal.dot(g_facing)) > 0.999:
+				targets.append([hit.position, hit.body])
+				break
+			if hit.collider.collision_layer == FADED_LAYER: add.call(hit)
+	for t in targets:
+		var tol: float = 0.001 + cam.global_position.distance_to(t[0]) * 0.003
+		for hit in _surfaces(space, cam.global_position, t[0], keep + [t[1]], tol): add.call(hit)
+	for key in _revealed.keys():
+		if faded.has(key): continue
+		_restore(_revealed[key])
+		_revealed.erase(key)
+	for key in faded:
+		if not _revealed.has(key): _revealed[key] = _fade(faded[key])
+	return ids
+
+
+func clear_reveal() -> void:
+	"""Every faded board's look and picking back exactly as they were (a gesture ended, was cancelled or the tool
+	changed)."""
+	for key in _revealed: _restore(_revealed[key])
+	_revealed.clear()
+	_reveal_args = []
+
+
+func revealed() -> Array:
+	"""The mesh instances faded now (tests)."""
+	var out := []
+	for key in _revealed:
+		if is_instance_valid(_revealed[key].node): out.append(_revealed[key].node)
+	return out
+
+
+func _camera() -> Camera3D:
+	var vp: Viewport = get_viewport() if is_inside_tree() else null
+	var cam: Camera3D = vp.get_camera_3d() if vp != null else null
+	return cam if is_instance_valid(cam) else null
+
+
+static func _surfaces(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, skip: Array, short: float) -> Array:
+	"""Boards' surfaces on the segment, nearest first, ending `short` before `to`: [{position, normal, body, collider}].
+	Faded boards count (layer FADED_LAYER); a board in skip is passed through."""
+	var out := []
+	var exclude: Array[RID] = []
+	var reach := from.distance_to(to) - short
+	for i in REVEAL_HITS:
+		var q := PhysicsRayQueryParameters3D.create(from, to, 1 | FADED_LAYER, exclude)
+		q.hit_back_faces = true
+		var r := space.intersect_ray(q)
+		if r.is_empty() or from.distance_to(r.position) >= reach: break
+		exclude.append(r.rid)
+		var body := String(r.collider.get_meta("body_id", ""))
+		if body == "" or skip.has(body): continue
+		out.append({"position": r.position, "normal": r.normal, "body": body, "collider": r.collider})
+	return out
+
+
+func _fade(node: MeshInstance3D) -> Dictionary:
+	var record := {"node": node, "override": node.material_override, "faded": null, "bodies": {}}
+	if node.material_override == null and node.mesh != null:   # a ghost, a wave or a tint keeps its own look
+		var faded := StandardMaterial3D.new()                  # its own material: other boards are untouched
+		var base := base_of(node)
+		faded.albedo_color = Color(base.r, base.g, base.b, REVEAL_ALPHA)
+		faded.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		record.faded = faded
+		node.material_override = faded
+	for child in node.get_children():
+		if child is StaticBody3D and child.collision_layer == 1:
+			record.bodies[child] = child.collision_layer
+			child.collision_layer = FADED_LAYER
+	return record
+
+
+func _restore(record: Dictionary) -> void:
+	var node = record.node
+	if not is_instance_valid(node): return
+	if record.faded != null and node.material_override == record.faded: node.material_override = record.override
+	for body in record.bodies:
+		if is_instance_valid(body) and body.collision_layer == FADED_LAYER: body.collision_layer = record.bodies[body]
 
 
 func unit_tris(unit: Dictionary) -> PackedVector3Array:
@@ -327,6 +445,7 @@ func clear_selection_box() -> void:
 
 func reset() -> void:
 	"""Another model: nothing of the old one stays on screen or in the caches."""
+	clear_reveal()
 	clear_face_highlight()
 	history_pictures.reset()
 	ties.reset()
@@ -370,6 +489,8 @@ func step_waves(delta: float) -> void:
 
 
 func apply_context() -> void:
+	var live := _reveal_args.duplicate()
+	clear_reveal()             # the context decides every board's look afresh, then a live gesture fades again
 	selection_view.apply_context()
 	for oid in draft_layer.bodies:
 		for bid in draft_layer.bodies[oid]:
@@ -377,6 +498,7 @@ func apply_context() -> void:
 			for old in m.bodies_root.find_children(bid, "MeshInstance3D", true, false):
 				for child in old.get_children():
 					if child is StaticBody3D: child.collision_layer = 0
+	if not live.is_empty(): reveal(live[0], live[1], live[2], live[3])
 
 
 func show_selection() -> void:
