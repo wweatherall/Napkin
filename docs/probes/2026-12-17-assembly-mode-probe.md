@@ -110,7 +110,7 @@ file. My take: **explicit files, implicit joints**.
 
 ## Choices for William
 
-1. **Component = file**: a separate kind, or a group you mark "own file"? (I103)
+1. ~~**Component = file**: a separate kind, or a group you mark "own file"? (I103)~~ Settled below (A-new-1): neither.
 2. **Where the master sketch lives**: one per project (the probe) or one per assembly level if assemblies nest?
 3. **Moving a tied part**: keeps the tie with the new offset (the probe), or breaks the tie?
 4. **The op log**: one log in the assembly (A) or a journal per file (B, my pick)?
@@ -118,3 +118,51 @@ file. My take: **explicit files, implicit joints**.
 6. **Edited in plain FreeCAD**: refuse at open (the probe) or try to repair?
 7. **Undo depth**: live with FreeCAD's 20 per file, or keep Napkin's own history (as the single-file worker does)?
 8. **The probe's checks**: keep them as a probe (now), or move them into worker tests that run at night?
+
+## William's answers, 2026-12-17 evening (A-new-1)
+
+By voice: assembly mode is **its own app with its own icon**, and it **feels exactly like Napkin**. The only
+difference is that every component you make is a new file, and the components go together in a FreeCAD Assembly.
+
+So choice 1 is settled without a per-group setting and without a new tool: in the assembly app, Make Component
+always makes a file. I103 still holds (one kind of group); the app decides where a component is stored. A44 holds
+for each file, and a project is a folder of them.
+
+**What's in main now isn't that app.** The integrator added `probes/assembly-mode/build_app.sh`, which builds
+`Assembly.app`: a small PySide window with number boxes over a three-piece bench. It shows the project files
+work on a Mac, but it isn't Napkin's interface. It can stay as the probe's demo until the real app replaces it.
+
+### What the separate app needs
+
+1. **Launch.** `tools/BUILD_THE_APP.sh` builds a second bundle, `Napkin Assembly.app`, from the same
+   `Napkin.pck`: its own icon (a variant of `tools/napkin_icon.svg`), its own bundle id, and a launcher that runs
+   the same Godot with `-- --assembly`. One build, two apps; nothing in the viewport is copied.
+2. **Viewport.** One `assembly` flag read in `main.gd` with the other arguments. With it: its own settings file
+   (last project), the window title "<Project> — Napkin Assembly", and File > New / Open take a project folder.
+   Tools, Properties, history and the measure box are unchanged.
+3. **Worker.** A second kind of session built on the probe's `Project`: the assembly document, the master and
+   each part document. `make_component` makes a part file and a Link to it; actions inside a component go to its
+   file; moving a component writes its Link's placement (A47 unchanged); a face link (T334) between two
+   components becomes a tie, the Fixed joint the probe makes.
+4. **History and undo.** The hard part. The single-file worker replays its own history (`sync(ops)`, H569's
+   undo tree); the probe uses FreeCAD's undo, 20 steps. The app needs Napkin's own history across files: one
+   journal per file (choice 4, option B) plus the assembly's own for placements and ties.
+5. **Saving.** The probe's all-or-nothing save across files, on A44's quarter-second pause.
+6. **Master sketch.** Master values show as Properties cells; a part's size links to one the way T345's linked
+   values do.
+
+### Suggested order of jobs
+
+1. The launcher, the icon, the flag, project folders for New and Open (small; nothing else changes yet).
+2. The worker session: make a component as a file, move it, save, reopen. Port the probe's checks into worker tests.
+3. Drawing and pulling inside a component's file, with history and undo across files.
+4. Ties from face links, and master values in Properties.
+
+### New choices this raises
+
+9. **Boards drawn outside any component**: stay in the assembly file until you make them a component (my pick,
+   since "when you make new components, they're new files"), or does every board become its own file at once?
+10. **A component inside a component**: its own file too (a sub-assembly), or kept inside its parent's file
+    (my pick for the first version)?
+11. **Opening a part file in plain Napkin**: allowed while the assembly app has its project closed (my pick), or
+    refused?
