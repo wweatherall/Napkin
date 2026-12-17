@@ -358,6 +358,8 @@ for text, unit in [("10 mm / 2 mm", "ft"), ("1' 6 / 2'", "mm")]:
     check(f"a ratio of lengths is not a length: {text}", ok, why)
 check("a spaced fraction with an inch mark after feet is inches", near("1' 6 / 2\"", "mm", 381) and near("1ft 6 / 2in", "mm", 381))
 check("a fraction with a unit after / divides by the whole measure", near("1 in * 1 in / 1/2 in", "mm", 50.8))
+check("bare trig takes the model unit: angles never cancel a length (challenger round 8)",
+      near("10 * sin(30 deg)", "in", 127) and near("cos(0 rad) * 10 + 5", "mm", 15) and near("sin(30 deg)", "mm", 0.5))
 ok, why = refused(lambda: evaluate("mm"), "can't read mm")
 check("a unit alone gets plain words", ok, why)
 ok, why = refused(lambda: evaluate("10 mm + 5 1/2"), "10 mm + 5 1/2")

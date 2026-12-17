@@ -37,6 +37,7 @@ _INCH_TAIL = re.compile(rf"{_VALUE_END}\s*(?:\"|in)\s*{_MARKED}(?:{_TAIL_PART}){
 _COMPOUND = re.compile(rf"(?<![\w.])(\d+\s+\d+/\d+|\d+/\d+|{_NUMBER}|pi|e)\s*(?:'|ft)\s*({_INCH_PART})"
                        r"\s*(?:\"|in)(?![A-Za-z_])(\s*(?=[\d(.]))?")
 _UNIT_WORD = re.compile(rf"(?<![A-Za-z_])(?:{_UNIT_PATTERN}|deg|rad)(?![A-Za-z_])")
+_LENGTH_WORD = re.compile(rf"(?<![A-Za-z_])(?:{_UNIT_PATTERN})(?![A-Za-z_])")   # angles never cancel a length
 
 
 def _plain_error(message, typed):
@@ -189,7 +190,7 @@ def evaluate(text, default_unit="mm"):
                                  " on every number there, like sin(30 deg + 5 deg) or sin(pi / 6 * 1 rad)") from None
             raise ValueError(_plain_error(str(exc), typed)) from None
         if q.kind == "number":                           # a bare number is in the default unit
-            if _UNIT_WORD.search(typed):                 # 10 mm / 2 mm: the units cancel, so it isn't a length
+            if _LENGTH_WORD.search(typed):               # 10 mm / 2 mm: the units cancel, so it isn't a length
                 raise ValueError(f"The units cancel out in {typed}, so it isn't a length")
             mm = q.value * App.Units.Quantity("1 " + default_unit).Value
             if not math.isfinite(mm):

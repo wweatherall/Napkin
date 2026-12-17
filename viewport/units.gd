@@ -198,7 +198,7 @@ static func evaluate_length(text: String, default_unit := "mm") -> Dictionary:
 	if not answer.ok: return _declined()
 	var mm: float
 	if answer.power == 0:
-		if _rx("(?<![A-Za-z_])(?:%s|deg|rad)(?![A-Za-z_])" % _unit_pattern).search(text) != null: return _declined()   # units cancel: the worker refuses
+		if _rx("(?<![A-Za-z_])(?:%s)(?![A-Za-z_])" % _unit_pattern).search(text) != null: return _declined()   # units cancel: the worker refuses
 		mm = answer.value * _UNITS[default_unit]   # a bare number is in the default unit
 	elif answer.power == 1: mm = answer.value
 	else: return _declined()   # an area or volume: FreeCAD refuses it, naming its kind (worker/quantity.py)
