@@ -1,6 +1,6 @@
 ### H600 — Keep a pull linked to the target face through later edits (T334)
 
-Author: cedar | Date: 2026-12-15 | Status: open | For: large, gemini
+Author: cedar | Date: 2026-12-15 | Status: answered | For: large, gemini
 Kind: feature
 Item: T334
 Completes: T334
@@ -22,3 +22,27 @@ What can fail:
 - A stale snap could link a numeric pull by accident. Check: `viewport/tests/quick/push.gd` drive actual input, then move the target. Include snap followed by typed distance and cancelled preview.
 
 Checks: Demonstrate a failing real-world sequence first, then verify the same sequence and controls. Run focused native and viewport checks plus normal job submission. Include reproducible steps and measured geometry so a second engineer can independently challenge the fix.
+
+Response (2026-12-17, Claude, branch `claude/napkin-h600-linked-pull-2ouhzl`, commit bd204e7): Done on the FreeCAD side and tested here; the viewport side is written but has not been run, because this machine could not download Godot. FreeCAD here is 26.3.0 from conda-forge, not 1.1.4.
+
+The gesture that lost the link: drawing a rectangle or profile on board A, then pulling it and snapping the end to a corner, edge, midpoint or face of board B. `_edge_inference` in push_tool.gd returned early for any shape drawn on a board, so the pull saved a plain distance; the worker had no tie for pads at all, and the pocket tie it had picked the first parallel face of the target (wrong once the target gained a second face with that normal) and could tie to a coplanar board the user never pointed at.
+
+Reference rule (William, 2026-12-17 04:47 in the Napkin channel, cmsg_01KecvUkQwxaZkj2jV9YfA1YVJx76C9TAqnupcKacX5ZTH: "it's basically subbing in for your pulling dimension ... it should be live. It should follow it around ... if you delete it, it shows the breaking link animation ... and then it becomes just a plain number"): the end of a pull or blind cut taken by the pointer from another board's corner, edge, midpoint or face is bound to that board's face plane (the most square face, Tab cycles; only faces parallel to the drawn shape). The op sends `to_face {body, normal, point}`. The worker stores it once on the native Pad or Pocket as SSTiedBoard plus a target-local SSTieNormal and SSTiePoint, never a face number or a world coordinate. The pull's Length is a native expression when the target is plain stock, and otherwise the worker sets it after each edit (the face nearest the stored point, among the target's parallel planar faces). A typed distance is a plain number. The named board must be the one the end lies on; it is never swapped for a coplanar board. Deleting the target keeps the last length and reports a broken `pad_face` / `pocket_face` tie, so the existing crumble animation plays. A tie that would make a cycle is refused and the model is untouched. Pushing the tied end again detaches it (I40). Old journals whose to_face has no body keep the old search, so they rebuild as before. All the writing goes through `Push._tie_to_face` and the reading through `Push.tie_plane`, so linked Move and T345 can reuse them.
+
+Verified here (worker/scenario/97_plane_fit_refit.py, `linked_pull`): plain pull stays a measurement; linked pull reaches 60, follows a resize (+20 → 80) and a move (+15 → 95), undo, fresh rebuild equals the incremental result, reopen keeps 95 and follows the next edit (−5 → 90); a target with a pocket cut into its top gains a lower parallel face and the pull keeps its own face (grow 10 → 70); a cut tied to a low board's top follows it (floor 10 → 14, measured at (160,60)); a mirrored target follows its source (+12 → 72); the live tie is reported as `('pad_face','src','tall',60.0)`; deleting the target reports `pad_face` in broken_ties and later edits keep 60; pushing the tied end again detaches it; a cycle is refused with "This tie would create a cycle" and the model survives; an unknown named body is never swapped for a coplanar one. Negative direction is the cut case.
+
+Changed from the brief: the brief listed only push_tool.gd for the viewport; I also changed viewport/drafts.gd (four lines) so the draft shows the new tie kind; it is mechanical.
+Changed from the brief: it listed no change to worker/scenario/99_cut_ties.py or 99_edit_composite.py; I updated both, because a positive to_face is now a pull instead of a refusal and the through-cut refusal reads "to_face is only for a pull or a blind cut".
+Changed from the brief: it asked for normal job submission; tools/job.py and SUBMIT_JOB.py expect William's Mac, so I ran the tests below by hand and William asked for a PR instead.
+Changed from the brief: it asked for focused viewport checks; I wrote `_linked_pull` in viewport/tests/quick/push.gd but could not run it (no Godot).
+Behaviour choices: the reference rule above; William's 04:47 message, I40, G04, G08, A03.
+Behaviour choices: a shape drawn on a board ties only to faces parallel to it, since its pull can only end on such a plane; I40.
+Behaviour choices: when the pull is tied, Alt keeps toggling join and separate instead of cycling the fit mode, since a tied pull has one fit; P103 best guess.
+Behaviour choices: a target that is not plain stock (pocketed, mirrored, pulled) still ties, with the worker setting the length after each edit instead of a native expression; G04, so the link is live wherever Napkin makes the edit.
+Follow-up: linked Move (William, 04:47, "this should work for move as well") reusing `_tie_to_face` and `tie_plane`.
+Follow-up: T345 linked values (÷2 to a face) and the A61/H506 face links overlap with this binding; build them on the same SSTie* properties.
+Follow-up: when the target is not plain stock the length is set by the worker, so an edit made in FreeCAD itself does not follow until Napkin's next edit.
+Follow-up: run viewport/tests/quick/push.gd `_linked_pull` and try the gesture in the app with Godot.
+Follow-up: this machine's full worker scenario run has 32 failures (solid tools, arcs, regions, failed saves, h522 chamfer, history fillet/chamfer while stepped back, h401 seam); main has the same 32 here, so they come from FreeCAD 26.3, not this job.
+For the integrator: protocol 74 → 75 (`to_face.body`, `pad_face` ties); docs/protocol.md's header said 73 although serve.py said 74, now both say 75.
+Result: bd204e7; 97_plane_fit_refit 65/0, 99_cut_ties 46/0, 99_ties 21/0, 99_edit_composite 185/1 (same failure on main), test_op_contracts 502/0, test_runs 13/0, test_undo_untouched 36/0, test_field_audit 30/0, test_update_old_files 25/0, test_native 92/0, test_combos 61/0, full scenario 2819/32 (main 2799/32, same failures), viewport untested; pulls and blind cuts that end on another board's face stay linked to it.
