@@ -545,7 +545,9 @@ class LinkActions:
         reach = set()
         for root in roots:
             reach.add(root.Name)
-            for real in (root, getattr(root, "arr", None)):    # a row's board is an adapter over its row object
+            arr = getattr(root, "arr", None)
+            # a row's board is an adapter over its row object; the row's first board places the whole row
+            for real in (root, arr, row_host(arr) if arr is not None else None):
                 if real is not None and hasattr(real, "OutListRecursive"):
                     reach.add(real.Name)
                     reach.update(o.Name for o in real.OutListRecursive)
@@ -565,6 +567,10 @@ class LinkActions:
                 if board is not None and hasattr(board, "setExpression") and _read_plain(board, path) is not None:
                     link.SSTarget, obj = board.Name, board
             if obj is None:
+                if not restore_all:
+                    # what it set is gone (a row made from a copy replaces the copy's instance): the link breaks,
+                    # and the window crumbles it
+                    self.doc.removeObject(link.Name)
                 continue
             if not restore_all:
                 obj = self._tape_reseat(link, obj)

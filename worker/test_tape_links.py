@@ -472,5 +472,17 @@ for text, ok in (('10 ^ 2', True), ('50 % 7 + 40', True), ('3/4"', False)):
     check(f'units: {"taken" if ok else "refused"} ({text})', not bad(s) if ok else ('(3/4) in' in str(bad(s))), bad(s))
 s.close()
 
+# ---------- 12. challenger round 6: detaching from a row whose first board is position-linked ----------
+s = Session(os.path.join(tmp, 'tape-round6.FCStd'), fresh=True)
+s.sync(base)
+placed = base + [tape_edit(s, 'C', 'Placement.Base.x', 'w1', dict(point=[0, 0, 0]), gap[1], along=[1, 0, 0])]
+s.sync(placed)
+rowed = placed + [dict(id='w2', type='move', targets=['C'], vector=[0, 100, 0], copy=True, count=2, new_ids=['R2', 'R3'])]
+s.sync(rowed)
+s.sync(rowed + [dict(id='w3', type='detach', targets=['R2'])])
+check('detaching a row member leaves the row where it was (no double offset)', not bad(s)
+      and all(near(xmin(s, b), 300) for b in ('C', 'R2', 'R3')), (bad(s), [xmin(s, b) for b in ('C', 'R2', 'R3')]))
+s.close()
+
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)
