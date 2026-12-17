@@ -15,11 +15,11 @@ func check(label: String, condition: bool, detail = "") -> void:
 		print("FAIL ", label, "  ", detail)
 
 
-# the names written out as --<name>test, and fulltest.sh's RECORDED / TARGETED lists (passed as --$suite)
+# the names written out as --<name>test, and fulltest.sh's RECORDED list (passed as --$suite)
 func script_flags() -> Array:
 	var found := {}
 	var literal := RegEx.create_from_string("--([a-z]+)test\\b")
-	var listed := RegEx.create_from_string("(?m)^(?:RECORDED|TARGETED)=\"([^\"]*)\"")
+	var listed := RegEx.create_from_string("(?m)^RECORDED=\"([^\"]*)\"")
 	for file in ["quicktest.sh", "fulltest.sh"]:
 		var text := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../tools").path_join(file))
 		for hit in literal.search_all(text): found["--%stest" % hit.get_string(1)] = true
@@ -30,8 +30,8 @@ func script_flags() -> Array:
 
 func _init() -> void:
 	var flags := script_flags()
-	check("the scripts' flags were found (the quick suite, recorded and targeted ones)",
-		["--quicktest", "--facetest", "--rejecttest"].all(func(f): return f in flags), flags)
+	check("the scripts' flags were found (the quick suite and the recorded ones)",
+		["--quicktest", "--facetest", "--holetest"].all(func(f): return f in flags), flags)
 	var main_script = load("res://main.gd")
 	var wrong: Array = []
 	for flag in flags:

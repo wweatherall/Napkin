@@ -8,7 +8,7 @@ covering tests at merge, the rest at night (P98). Which tests exist and what the
 - Feature tests check Napkin's answers against FreeCAD with no window: `tools/TEST_WITHOUT_THE_APP.sh` runs them all
   side by side; it finds every `worker/test_*.py`, `tools/test_*.py` and `viewport/test_*.gd` itself (T95; `--list`
   shows them). `tools/RUN_ONE_TEST.sh <file>` runs one the same way.
-- UI tests drive the viewport: the quick test's windows and the recorded and targeted suites.
+- UI tests drive the viewport: the quick test's windows and the recorded suites.
 - A new feature gets a numbered file in `worker/scenario/` first (run the feature tests while building it), then a
   quick-test step once its tool exists.
 - Our own workflow tools (queue, hopper, briefs, logs, metrics) get no tests: use finds their bugs (G15). Still
@@ -28,7 +28,7 @@ port. Its Godot run stops after 120 s.
 
 ## When the quick test fails: the thorough test
 `tools/TEST_YOUR_CODE_THOROUGHLY.sh` (~15 s): the six recorded suites compared with `tests/reference/`
-(`tools/COMPARE_TEST_SUITES.py`), the targeted suites and the feature tests; the suites run in four lanes side by
+(`tools/COMPARE_TEST_SUITES.py`) and the feature tests; the suites run in three lanes side by
 side, each with its own worker (T49), at the quick test's pace (`--fast`, same results; `--full-pace` as recorded).
 After an intended change in behaviour: `tools/TEST_YOUR_CODE_THOROUGHLY.sh --update-reference`.
 

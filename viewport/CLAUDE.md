@@ -184,8 +184,7 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
 - A keyboard step sends the physical modifier events too (`_key_state(KEY_SHIFT, true)` around Shift+8, not just the
   `*` character), and checks both while a gesture runs and right after it ends: they take different paths (H210).
 - Recorded suites (`--facetest --movetest --mirrortest --infertest --holetest --zfighttest`) are compared with
-  `tests/reference/` by the full test; targeted: `--undotest --snaptest --recttest --shelltest --jointest
-  --rejecttest`. Visual only: `--linetest`, `--zfighttest`; timing `--perftest`; `--heavytest --model=<file>`.
+  `tests/reference/` by the full test. Visual only: `--linetest`, `--zfighttest`; timing `--perftest`; `--heavytest --model=<file>`.
 - Headless tests: `tools/TEST_WITHOUT_THE_APP.sh` finds every `viewport/test_*.gd` and runs it with
   `Godot --headless --path viewport --script res://<file>`; each prints `<NAME> TESTS: N passed, M failed` and its
   first lines say what it covers (the document controller, selection, stale Properties replies, the tool registry, the tool interface, the
@@ -200,5 +199,5 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
   one; `--shared-port=N` tries sharing next to a running app.
 - Suites drive the UI with a simulated cursor; in test mode mouse events that aren't at it are ignored (the real
   pointer over a test window used to scramble runs). Run suites on their own port (not 7878: the app's worker may
-  hold it), one at a time per worker (the full test's four lanes each have their own), and don't name a results folder after a viewport copy. Test runs at
+  hold it), one at a time per worker (the full test's three lanes each have their own), and don't name a results folder after a viewport copy. Test runs at
   the same time each own their worker ports (T47).
