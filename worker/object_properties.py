@@ -878,6 +878,31 @@ def inspect(model, body, group=None, *, applied=()):
                 objects=[describe(o) for o in objs],
                 references=[dict(name=o.Name, label=o.Label) for o in model.doc.Objects if _shape_reference(o)])
 
+# ---------- units probe: a cell takes only its own kind of value (docs/probes/2026-12-17-units-probe.md) ----------
+def _require_row_kind(q, row):
+    """The value of Quantity `q` for a Properties row: a length row takes a length (or a bare number, in mm, as
+    FreeCAD does), an angle row an angle (or a bare number, in degrees), a number row a plain number."""
+    if q.kind == 'number':
+        return q.value
+    return q.require(row['kind'], f"{row['name']}")
+
+
+def check_expression_kind(obj, row, text):
+    """Refuse an expression whose answer is the wrong kind for its cell (an area in a length) before FreeCAD stores
+    it: FreeCAD 1.1 itself stores `B.Length * B.Width` in a Length as '100 mm^2' and a Placement x as 100 mm, with no
+    error. An expression FreeCAD can't evaluate yet is left for setExpression to judge, as before."""
+    try:
+        answer = obj.evalExpression(text)
+    except Exception:
+        return
+    try:
+        _require_row_kind(from_freecad(answer), row)
+    except UnitMismatch:
+        raise
+    except (ValueError, TypeError, OverflowError):
+        return    # not finite, or not a number at all (text, a vector, True): FreeCAD's own rules decide, as before
+
+
 def step_back_to_edit(model, bid, obj):
     """An edit to a shape step before the one a stepped-back board is shown at happens at that step (H426, T323):
     Tip moves there in the edit's own transaction, and the steps after it are later steps, each put back by clicking
@@ -908,31 +933,6 @@ def step_back_to_edit(model, bid, obj):
     model.add_status_note(f"{board_label(bid)} is at step {at + 1} now: click the later steps to put them back")
 
 
-# ---------- units probe: a cell takes only its own kind of value (docs/probes/2026-12-17-units-probe.md) ----------
-def _require_row_kind(q, row):
-    """The value of Quantity `q` for a Properties row: a length row takes a length (or a bare number, in mm, as
-    FreeCAD does), an angle row an angle (or a bare number, in degrees), a number row a plain number."""
-    if q.kind == 'number':
-        return q.value
-    return q.require(row['kind'], f"{row['name']}")
-
-
-def check_expression_kind(obj, row, text):
-    """Refuse an expression whose answer is the wrong kind for its cell (an area in a length) before FreeCAD stores
-    it: FreeCAD 1.1 itself stores `B.Length * B.Width` in a Length as '100 mm^2' and a Placement x as 100 mm, with no
-    error. An expression FreeCAD can't evaluate yet is left for setExpression to judge, as before."""
-    try:
-        answer = obj.evalExpression(text)
-    except Exception:
-        return
-    try:
-        _require_row_kind(from_freecad(answer), row)
-    except UnitMismatch:
-        raise
-    except (ValueError, TypeError, OverflowError):
-        return    # not finite, or not a number at all (text, a vector, True): FreeCAD's own rules decide, as before
-
-
 def apply(model, op):
     if op['body'] not in model.bodies():
         drawing = model.editable_drawing(op['body'])
@@ -947,6 +947,8 @@ def apply(model, op):
     row = turn_rotation_row(obj, path) if turn else next((f for f in describe(obj)['fields'] if f['path'] == path), None)
     if row is None or not row['editable']:
         raise ValueError('This property is read-only')
+    if op.get('mode') == 'expression' and not turn and row['kind'] in ('number', 'length', 'angle'):
+        check_expression_kind(obj, row, str(op['value']).strip())    # an area never lands in a length (units probe)
     # A stale form must not overwrite a changed value or silently remove a new expression.
     expected = op.get('expected')
     if expected is not None and expected != {'value': row['value'], 'expression': row['expression']}:
@@ -956,7 +958,6 @@ def apply(model, op):
     if op.get('mode') == 'expression':
         if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
             raise ValueError('Enter a numeric FreeCAD expression')
-        check_expression_kind(obj, row, text)
         obj.setExpression(path, text)
     elif op.get('mode') == 'value':
         if row['kind'] == 'text':
