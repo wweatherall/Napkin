@@ -169,7 +169,7 @@ static func parse_share(txt: String) -> Dictionary:
 	var t := txt.strip_edges()
 	if not (t.begins_with("/") or t.begins_with("÷")): return {}
 	var digits := t.substr(1).strip_edges()
-	if digits == "" or not RegEx.create_from_string("^[0-9]*\\.?[0-9]+$").search(digits): return {}
+	if digits == "" or not RegEx.create_from_string("^-?[0-9]*\\.?[0-9]+$").search(digits): return {}
 	var n := float(digits)
 	if not is_finite(n) or n < 1.0: return {"error": "Divide by 1 or more: the end stays between where it starts and the face"}
 	return {"divisor": n}

@@ -541,9 +541,9 @@ class PanelValues:
         import plane_fit
         _, normal = plane_fit._frame_to_world(plane_fit._target_frame(target), V(), feat.SSTieNormal)
         factor = float(getattr(feat, 'SSTieFactor', 1.0) or 1.0)
-        divisor = 1.0 / factor
+        divisor = round(1.0 / factor, 9)     # /3 is 3, not 3.0000000000000004; ÷1.0000001 still shows
         face = _face_word(normal) + ' face'
-        share = '' if factor == 1.0 else f' ÷ {divisor:.6g}'
+        share = '' if factor == 1.0 else f' ÷ {divisor:.10g}'
         row = self.row(feat, 'Length')
         expected = dict(value=row['value'], expression=row['expression']) if row is not None else None
         field = self.field(key, label, float(feat.Length), calculated=True,
@@ -934,7 +934,7 @@ def typed_share(text):
     """The divisor of a typed share of the way to a linked face (T345): ÷2 or /2 is 2, ÷1.5 is 1.5. None for anything
     else. 1 or more, so the end stays between its start and the face; the viewport's `Units.parse_share` agrees."""
     import re
-    m = re.fullmatch(r'\s*[÷/]\s*([0-9]*\.?[0-9]+)\s*', text)
+    m = re.fullmatch(r'\s*[÷/]\s*(-?[0-9]*\.?[0-9]+)\s*', text)
     if m is None:
         return None
     divisor = float(m.group(1))
@@ -963,14 +963,18 @@ def apply(model, op):
         raise ValueError('Property changed; refresh before editing it')
     text = str(op['value']).strip()
     step_back_to_edit(model, op['body'], obj)
-    if path == 'Length' and getattr(obj, 'SSTiedBoard', '') and op.get('mode') == 'value':
-        divisor = typed_share(text)
+    if path == 'Length' and getattr(obj, 'SSTiedBoard', ''):
+        divisor = typed_share(text) if op.get('mode') == 'value' else None
         if divisor is not None:            # ÷3 in a linked cell: the same link, another share of the way (T345)
             if not hasattr(obj, 'SSTieFactor'):
                 raise ValueError('Pull this end to the face again to give it a share')
+            way = obj.SSTieLength.Value / float(obj.SSTieFactor or 1.0)
+            if way / divisor <= TOL:
+                raise ValueError('That share is too small to make: the end would barely move')
             obj.SSTieFactor = 1.0 / divisor
             return list(model.bodies())
-        model.break_length_link(obj, obj.Length)    # a plain number: the link breaks, as William's rule says
+        # a plain number or an expression of its own: the link breaks, as William's rule says (T345)
+        model.break_length_link(obj, obj.Length)
     if op.get('mode') == 'expression':
         if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
             raise ValueError('Enter a numeric FreeCAD expression')

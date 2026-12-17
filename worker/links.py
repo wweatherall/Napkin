@@ -267,6 +267,8 @@ class LinkActions:
                     if depth <= TOL:
                         raise OpError("The entire target plane must be ahead of the starting end")
                     depth *= factor      # T345: a share of the way (÷2 halfway); 1 for an end on the face
+                    if depth <= TOL:
+                        raise OpError("That share of the way to the face is too small to make")
                     expression = plane_fit.parallel_length_expression(source, target, plane, start, direction)
                     if expression is None:
                         # Not plain stock: FreeCAD can't follow the plane itself, so Napkin moves the end (T334).

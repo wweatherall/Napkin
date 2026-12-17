@@ -116,6 +116,7 @@ func run() -> void:
 	await _pocket_floor_tie()
 	await _linked_pull()
 	await _linked_share()
+	await _share_edge_cases()
 	await _reveal_occluders()
 	await _hover_and_drag_cache()
 	await _filleted_strip()
@@ -699,3 +700,66 @@ func _check_separate_icon_and_selection() -> void:
 		and sel.body_assembly.get(linked_piece, "") == "" and sel.unit_of(linked_piece).get("bodies") == [linked_piece],
 		[linked_op, sel.body_assembly, sel.unit_of(linked_piece)])
 
+
+func _share_edge_cases() -> void:
+	"""T345 edge cases a challenger found: a share that equals a through depth, a whole-board fit, a moved-off pointer, ÷ in Move."""
+	# 1. b2's top lies 36 below b1's top, b1 is 18 thick: /2 is exactly b1's thickness, which the tool reads as through.
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + harness._plank(2, Vector3(300, 0, -40), Vector3(40, 40, 22))
+	await harness._fresh("share_edge_through", ops)
+	await harness._view(Vector3(200, 50, 0), -30, -40, 0.6)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	var push = m.tools["push"]
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(300, 0, -18), 10)
+	var st_before: Dictionary = push.state.duplicate()
+	harness._ok("setup: the end snapped to b2's top (cut, tie_only)", st_before.has("edge_fit") and st_before.get("tie_only", false)
+		and float(st_before.get("dist", 0.0)) < 0.0, [st_before.get("dist"), st_before.get("edge_fit"), push.tip()])
+	await harness._type("/2\n")
+	await harness._wait_wave()
+	var cut: Dictionary = m.doc.ops.back()
+	harness._ok("/2 whose depth equals the board's thickness stays linked (to_face with factor 0.5, not a bare through)",
+		cut.get("type", "") == "push_pull" and float(cut.get("to_face", {}).get("factor", 0.0)) == 0.5, cut)
+	# 2. A whole board's end fitted to a face: /2 is refused and nothing is sent.
+	var ops2 := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + harness._plank(2, Vector3(300, 0, 0), Vector3(40, 40, 60))
+	await harness._fresh("share_edge_fit", ops2)
+	await harness._view(Vector3(200, 50, 30), -30, -40, 0.6)
+	var before: Dictionary = m.doc.ops.back()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(100, 50, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(300, 0, 60), 10)
+	var fit_state: Dictionary = push.state.duplicate()
+	await harness._type("/2\n")
+	await harness._frames(4)
+	harness._ok("/2 on a whole-board fit sends nothing", m.doc.ops.back() == before,
+		[m.doc.ops.back(), fit_state.get("edge_fit"), fit_state.get("tie_only")])
+	await harness._key(KEY_ESCAPE)
+	# 3. Point at b2's corner, then move the pointer off it: /2 must not use the face no longer pointed at.
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	before = m.doc.ops.back()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(300, 0, 60), 10)
+	await harness._drag_to(Vector3(150, 80, 40), 10)
+	var off_state: Dictionary = push.state.duplicate()
+	await harness._type("/2\n")
+	await harness._frames(4)
+	harness._ok("/2 after the pointer left the face sends nothing", m.doc.ops.back() == before,
+		[m.doc.ops.back(), off_state.get("edge_fit"), off_state.get("dist")])
+	await harness._key(KEY_ESCAPE)
+	# 4. ÷2 typed in Move (no linked Move yet): nothing harmful, no op with a bad vector.
+	before = m.doc.ops.back()
+	m.set_tool("select")
+	m.sel.set_selection([harness.id("b1")])
+	await harness._frames(2)
+	await harness._key(KEY_M)
+	await harness._drag_to(Vector3(100, 50, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(120, 50, 18), 10)
+	await harness._type("÷2\n")
+	await harness._frames(6)
+	var after: Dictionary = m.doc.ops.back()
+	harness._ok("÷2 in Move sends nothing or a finite move", after == before or (after.get("type", "") == "move"
+		and Array(after.get("vector", [])).all(func(x): return is_finite(float(x)))), after)
+	await harness._key(KEY_ESCAPE)

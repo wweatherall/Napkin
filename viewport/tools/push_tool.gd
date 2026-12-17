@@ -159,6 +159,11 @@ func _typed_share(share: Dictionary) -> void:
 	if not state.has("edge_fit") or not state.get("tie_only", false) or not state.has("options"):
 		ctx.ui.show_rejection("Point at another board's face first, then type /2 to go halfway there")
 		return
+	var profile := ctx.model.profile(state.get("rect", ""))
+	var on: String = str(profile.get("on", state.get("body", ""))) if not profile.is_empty() else str(state.get("body", ""))
+	if ctx.selection.outside_push_scope(on):
+		ctx.ui.show_rejection("A share of the way works on a board itself, not from outside its row or component yet")
+		return
 	var divisor: float = share.divisor
 	var option: Dictionary = state.options[state.choice]
 	commit_push(float(option.distance) / divisor, state.edge_fit, false, 1.0 / divisor)
@@ -831,7 +836,8 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 				var reach := ctx.selection.cut_reach(on)
 				if not reach.is_empty(): op["reach"] = reach
 			var depths: Array = state.get("depths", [])
-			if d < 0 and not depths.is_empty() and absf(d - float(depths.back())) < 0.01:
+			# a share of the way (÷2) stays linked even when it happens to equal the board's thickness (T345)
+			if d < 0 and factor == 1.0 and not depths.is_empty() and absf(d - float(depths.back())) < 0.01:
 				op["through"] = true        # to the opposite face: FreeCAD keeps it through if the board changes (I24)
 			if snapped_to_floor and d < 0 and on != "" and (state.rect != "" or state.has("region")) \
 					and not op.has("through"):

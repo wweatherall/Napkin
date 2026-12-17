@@ -168,6 +168,19 @@ s.sync(linked + [dict(id='e5', type='property_edit', body='src', object=edit.get
                       value='÷0.5', mode='value')])
 last = s.status()[-1]
 check('cell: ÷ below 1 is refused', last['status'] == 'failed' and near(zmax(s, 'src'), 39), last)
+s.sync(linked + [dict(id='e6', type='property_edit', body='src', object=edit.get('object'), property='Length',
+                      value='÷100000', mode='value')])
+last = s.status()[-1]
+check('cell: a share too small to make is refused', last['status'] == 'failed' and near(zmax(s, 'src'), 39), last)
+s.sync(linked)
+s.sync(linked + [dict(id='e7', type='property_edit', body='src', object=edit.get('object'), property='Length',
+                      value='10 mm + 5 mm', mode='expression')])
+check('cell: an expression of its own unlinks too', not bad(s) and near(zmax(s, 'src'), 33)
+      and not s.model.pocket_ties(), (bad(s), zmax(s, 'src'), s.model.pocket_ties()))
+s.sync(linked + [dict(id='e7', type='property_edit', body='src', object=edit.get('object'), property='Length',
+                      value='10 mm + 5 mm', mode='expression'), grow('tall', (320, 20, 60), 18, 'g3')])
+check('cell: and stays at its own length when the face moves', not bad(s) and near(zmax(s, 'src'), 33),
+      (bad(s), zmax(s, 'src')))
 check('typed share: parses ÷2, /4 and ÷1.5', (typed_share('÷2'), typed_share(' / 4 '), typed_share('÷1.5'))
       == (2.0, 4.0, 1.5))
 check('typed share: a number is not a share', typed_share('25') is None and typed_share('2/3') is None)
@@ -204,6 +217,19 @@ for name, face in (('above 1', dict(half_tall, factor=1.5)), ('zero', dict(half_
     s.sync(base + shape + [pull('pp', 'pr', 21, face)])
     last = s.status()[-1]
     check(f'refused: a share {name}', last['status'] == 'failed' and near(zmax(s, 'src'), 18), last)
+other = box('other', (500, 0, 0), (40, 40), 60)
+for name, ops in (('an unknown board', base + shape + [pull('pp', 'pr', 21, dict(half_tall, body='nope'))]),
+                  ('a face not square to the pull', base + shape + [pull('pp', 'pr', 21, dict(half_tall, normal=[1, 0, 0],
+                                                                                              point=[340, 20, 30]))]),
+                  ('a distance that is not that share of the way', base + shape + [pull('pp', 'pr', 25, half_tall)]),
+                  ('a share of its own board', base + shape + [pull('pp', 'pr', -9, dict(normal=[0, 0, 1], point=[60, 60, 0],
+                                                                                          body='src', factor=0.5))]),
+                  ('a separate piece that misses the face', base + shape + [dict(id='sp', type='new_board',
+                   target=dict(rect='pr'), distance=25, body='sep', to_face=dict(half_tall))])):
+    s.sync(ops)
+    last = s.status()[-1]
+    check(f'refused, never a silent plain number: {name}', last['status'] == 'failed' and near(zmax(s, 'src'), 18),
+          last)
 s.sync(base + shape + [dict(id='sp', type='new_board', target=dict(rect='pr'), distance=21, body='sep',
                             to_face=dict(half_tall), fit=dict(target=dict(body='tall', normal=[0, 0, 1],
                                                                           point=[320, 20, 60])))])

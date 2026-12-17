@@ -1252,7 +1252,7 @@ func _link_row(entry: Dictionary, source: Label) -> Control:
 		var share := Label.new()
 		share.name = "share"
 		var divisor := float(link.divisor)
-		share.text = "÷ %s" % (str(int(divisor)) if is_equal_approx(divisor, roundf(divisor)) else String.num(divisor, 4))
+		share.text = "÷ %s" % (str(int(divisor)) if divisor == roundf(divisor) else String.num(divisor, 9))
 		share.add_theme_color_override("font_color", LINK_CHIP)
 		row.add_child(share)
 	box.add_child(row)

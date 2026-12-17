@@ -50,6 +50,9 @@ CONTRACTS = [
 ]
 
 
+SHARE_UNTIED = ("Couldn't keep this share linked: the end has to be square to the other board's face, that share of "
+                "the way there (T345)")
+
 class PushActions:
     """Part of Model (model.py): works through self on the FreeCAD document."""
 
@@ -456,6 +459,8 @@ class PushActions:
             # A separate piece tied like a joined pull (H600): its own Pad's end keeps its share of the way (T345)
             stop = self._parallel_face_stop(c, world_face, n * (1 if d > 0 else -1), abs(d) / self.tie_factor(to_face),
                                             to_face)
+            if stop is None and self.tie_factor(to_face) != 1.0:
+                raise OpError(SHARE_UNTIED)     # ÷2 means nothing without the face it is half of (T345)
             if stop is not None:
                 self.tie_to_face(pad, bid, stop, to_face, d)
         assembly = op.get("assembly")
@@ -596,7 +601,9 @@ class PushActions:
         to_face = op.get("to_face")
         if to_face is not None and op.get("through"):
             raise OpError("to_face is only for a pull or a blind cut")
-        self.tie_factor(to_face)       # refuse a share that can't be kept before anything is built (T345)
+        share = self.tie_factor(to_face) != 1.0    # refuse a share that can't be kept before anything is built (T345)
+        if share and op.get("outside"):
+            raise OpError("A share of the way to a face works on a board itself, not from outside its row or component")
         if not op.get("outside") and "face" in tgt and "region" not in tgt:
             import plane_fit
             board = self.body(tgt["face"]["body"])
@@ -625,7 +632,11 @@ class PushActions:
                         raise OpError("to_face is only for a cut into a board")
                     return plane_fit.family_bodies(self, board)
             self._detach_floor_cuts(board, vec(tgt["face"]["normal"]), vec(tgt["face"]["point"]))
-        return self._push_boolean(op)
+        self._share_untied = share
+        changed = self._push_boolean(op)
+        if self._share_untied:
+            raise OpError(SHARE_UNTIED)
+        return changed
 
     def _remove_loose_drawing(self, pl):
         for g in list(pl.InList):
@@ -776,6 +787,10 @@ class PushActions:
         tied_to = (getattr(floor_feat, "SSOp", "") or floor_feat.Name) if floor_feat is not None else ""
         if stop is not None:
             tied_to = stop[0].BodyId
+        elif factor != 1.0:
+            raise OpError(SHARE_UNTIED)     # ÷2 means nothing without the face it is half of (T345)
+        if factor != 1.0:
+            self._share_untied = False
         feat = None
         if not after_pattern:
             feat = self._try_join_pd_run(c, world_face, fr, pl, loose, geom, d, oid, through, tied_to, local_n, cut_dir)
