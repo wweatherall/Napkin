@@ -38,7 +38,7 @@ class MirrorActions:
             link.SSRole = "source"
             link.Visibility = False
             add_props(link, SSMirrorOf=src.BodyId)
-            self._bind_external_to_draft_row(link, src.arr, src.SSArrayIndex, src._entry.get("station", ""))
+            self.follow_row_slot(link, src.arr, src.SSArrayIndex, src._entry.get("station", ""))
             src = link
         parent = src.getParentGeoFeatureGroup()
         if parent != owner:

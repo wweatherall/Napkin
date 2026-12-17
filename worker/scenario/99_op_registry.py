@@ -11,7 +11,7 @@ TYPES = {"curve", "arc", "line", "circle", "polygon", "rect", "new_board", "push
          "board_apply_step"}
 MIXINS = {"CurveActions", "ArcActions", "LineActions", "CircleActions", "PolygonActions", "AssemblyActions", "DeleteActions", "MirrorActions", "MoveActions", "RowActions", "PaintActions", "PushActions",
           "VisibilityActions", "NamingActions", "GuideActions", "FilletActions", "SolidActions", "ProfileActions", "HoleActions", "RotateActions", "LoftActions",
-          "BoardStepsActions"}
+          "BoardStepsActions", "LinkActions"}
 
 
 def run(ctx):

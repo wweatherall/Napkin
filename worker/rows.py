@@ -239,7 +239,7 @@ class RowActions:
         if switched:
             for board in self.row_members(arr):
                 if getattr(board, "SSRole", "") == "body" and not self.board(board).is_station:
-                    self._bind_external_to_draft_row(board, arr, board.SSArrayIndex, nudge=board.SSArrayNudge)
+                    self.follow_row_slot(board, arr, board.SSArrayIndex, nudge=board.SSArrayNudge)
 
     def _rebase_straight_row(self, arr, placement):
         """Move the host to its new first copy and keep outside sketches and cutters in place."""
@@ -252,25 +252,13 @@ class RowActions:
         if row_answers(arr).on_host:
             self._rebase_pattern_sketches(host, arr, back)
         else:
-            for obj in self.doc.Objects:
-                if hasattr(obj, "SSLocalPlacement") and any(expr.startswith(host.Name + ".Placement")
-                                                            for _, expr in obj.ExpressionEngine):
-                    obj.SSLocalPlacement = back.multiply(obj.SSLocalPlacement)
+            for obj in self.frame_followers(host):
+                obj.SSLocalPlacement = back.multiply(obj.SSLocalPlacement)
 
     def _rebase_pattern_sketches(self, host, arr, back):
         for feature in self.post_pattern_pushes(host, arr):
             sketch = feature.Profile[0]
             sketch.Placement = back.multiply(sketch.Placement)
-
-    @staticmethod
-    def rebind_outside_through(dependents, pattern_name, body):
-        """Point row conversion leaves the stock and its outside through expressions live."""
-        prefix = f"{pattern_name}.BaseFeature."
-        for feature in dependents:
-            if feature.TypeId == "Part::Cut":
-                for prop, expression in feature.Tool.ExpressionEngine:
-                    if prefix in expression:
-                        feature.Tool.setExpression(prop, expression.replace(prefix, f"{body.Name}.Tip."))
 
     def rebind_outside_row(self, dependents, old_frame, row):
         """Keep the stack and its row coordinates when a native row changes representation."""
@@ -288,7 +276,7 @@ class RowActions:
                 if obj.Base == old_frame:
                     obj.Base = row
             if placed is not None:
-                placed.setExpression("Placement", f"{row.Name}.Placement * SSLocalPlacement")
+                self.refollow_frame(placed, row)
 
     def convert_linear_to_point(self, lp):
         """A56: convert a PartDesign::LinearPattern row to a Draft Point Link Array of the Body
@@ -307,7 +295,7 @@ class RowActions:
         lp_name = lp.Name
         outside = outside_dependents(lp)
         post_pattern = self.take_post_pattern_pushes(body, lp)
-        self.rebind_outside_through(outside, lp_name, body)
+        self.repoint_through(outside, lp_name, body)
         lp_op = lp.SSOp
         lp_source = lp.SSSource
         lp_dist = bool(getattr(lp, "Distributed", False))
@@ -360,7 +348,7 @@ class RowActions:
             pt = Draft.make_point(p.x, p.y, p.z)
             pt.Label = f"Station {idx + 1}"
             pt.Visibility = False
-            self._bind_station_to_spacing(pt, spacing, idx, nudge=nudge)
+            self.follow_spacing(pt, spacing, idx, nudge=nudge)
             e["station"] = pt.Name
             station_by_id[bid] = pt.Name
             if not e.get("external"):
@@ -389,7 +377,7 @@ class RowActions:
                 o.SSArray = pa.Name
                 key_id = getattr(o, "SSMirrorOf", "") or getattr(o, "BodyId", "")
                 st = station_by_id.get(key_id, "")
-                self._bind_external_to_draft_row(o, pa, int(getattr(o, "SSArrayIndex", 0)), st)
+                self.follow_row_slot(o, pa, int(getattr(o, "SSArrayIndex", 0)), st)
         self.restore_post_pattern_pushes(pa, post_pattern, outside)
         self.rebind_outside_row(outside, body, pa)
         return pa
@@ -462,12 +450,12 @@ class RowActions:
                 old_link.SSRole = "source"
                 old_link.BodyId = ""
                 old_link.Visibility = False
-                self._bind_external_to_draft_row(old_link, arr, 0)
+                self.follow_row_slot(old_link, arr, 0)
             else:
                 src_link = self.new_link(dfn, "", source_placement)
                 src_link.SSRole = "source"
                 src_link.Visibility = False
-                self._bind_external_to_draft_row(src_link, arr, 0)
+                self.follow_row_slot(src_link, arr, 0)
                 for m in mirrors:
                     m.Source = self.mirror_input(src_link, m.BodyId)
         elif old_link is not None:
@@ -679,12 +667,12 @@ class RowActions:
                 old_link.SSRole = "source"
                 old_link.BodyId = ""
                 old_link.Visibility = False
-                self._bind_external_to_draft_row(old_link, arr, 0)
+                self.follow_row_slot(old_link, arr, 0)
             else:
                 src_link = self.new_link(dfn, "", source_placement)
                 src_link.SSRole = "source"
                 src_link.Visibility = False
-                self._bind_external_to_draft_row(src_link, arr, 0)
+                self.follow_row_slot(src_link, arr, 0)
                 for m in mirrors:
                     m.Source = self.mirror_input(src_link, m.BodyId)
         elif old_link is not None:
@@ -762,62 +750,6 @@ class RowActions:
                   SSMembers=json.dumps(members, separators=(",", ":")))
         return arr, list(targets) + created
 
-    def _bind_external_to_draft_row(self, obj, arr, index, station_name="", extra_offset=None, nudge=0.0):
-        """Bind a standalone body (e.g. Made Unique copy) to follow a native row."""
-        host = row_host(arr)
-        step = row_answers(arr).step
-        rot_id = host.Placement.Rotation.isIdentity(1e-9)
-        extra = V(extra_offset) if extra_offset is not None else V()
-        if not hasattr(obj, "SSArrayNudge"):
-            add_props(obj, SSArrayNudge=0.0)
-        obj.SSArrayNudge = float(nudge)
-        if step == "pattern" and rot_id:
-            # H377: the unique piece keeps its slot's place in the row's math: holder position + the row's gap x its
-            # index + what's left over (a nudge), so a later change of spacing moves it with its slot.
-            u = self.linear_row_axis_local(arr)
-            gap_now = self.linear_row_default_gap(arr)
-            if str(getattr(arr, "Mode", "Spacing")) in ("Extent", "0"):
-                gap = f"({arr.Name}.Occurrences > 1 ? {arr.Name}.Length / ({arr.Name}.Occurrences - 1) : {arr.Name}.Length)"
-            else:
-                gap = f"{arr.Name}.Offset"
-            slot = V(u * (gap_now * index))
-            offset = obj.Placement.Base - host.Placement.Base - slot
-            for c in "xyz":
-                oc = getattr(offset, c)
-                uc = getattr(u, c)
-                along = f" + ({uc:.17g}) * {gap} * {int(index)}" if abs(uc) > 1e-12 and index else ""
-                obj.setExpression(f"Placement.Base.{c}", f"{host.Name}.Placement.Base.{c} + ({oc:.17g}) * 1 mm{along}")
-        elif step == "spacing" and station_name and rot_id:
-            for c, C in zip("xyz", "XYZ"):
-                ec = getattr(extra, c)
-                suffix = f" + ({ec:.17g}) * 1 mm" if abs(ec) > 1e-12 else ""
-                obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + {station_name}.{C}{suffix}")
-        elif step == "interval" and rot_id:
-            norm = "sqrt(" + " + ".join(f"({arr.Name}.IntervalX.{a} / 1 mm) ^ 2" for a in "xyz") + ")"
-            scale = f"{index} + SSArrayNudge / max({norm}; 1e-12)" if index or abs(nudge) > 1e-12 else "0"
-            for c in "xyz":
-                ec = getattr(extra, c)
-                suffix = f" + ({ec:.17g}) * 1 mm" if abs(ec) > 1e-12 else ""
-                obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + {arr.Name}.IntervalX.{c} * ({scale}){suffix}")
-        else:
-            offset = obj.Placement.Base - host.Placement.Base
-            for c in "xyz":
-                obj.setExpression(f"Placement.Base.{c}", f"{host.Name}.Placement.Base.{c} + ({getattr(offset, c):.17g}) * 1 mm")
-
-    @staticmethod
-    def _bind_station_to_spacing(vertex, spacing, index, nudge=0.0):
-        """Drive a Point Link Array station Draft Point from the row's upstream IntervalX VarSet."""
-        if abs(nudge) > 1e-12 or hasattr(vertex, "SSArrayNudge"):
-            if not hasattr(vertex, "SSArrayNudge"):
-                add_props(vertex, SSArrayNudge=0.0)
-            vertex.SSArrayNudge = float(nudge)
-            norm = "sqrt(" + " + ".join(f"({spacing.Name}.IntervalX.{a} / 1 mm) ^ 2" for a in "xyz") + ")"
-            scale = f"{index} + SSArrayNudge / max({norm}; 1e-12)"
-        else:
-            scale = str(index)
-        for c, C in zip("xyz", "XYZ"):
-            vertex.setExpression(C, f"{spacing.Name}.IntervalX.{c} * ({scale})")
-
     def convert_ortho_to_point(self, arr):
         """Convert a Draft Ortho Link Array (component or linked-board row) to a Draft Point Link Array."""
         import Draft
@@ -845,7 +777,7 @@ class RowActions:
             pt = Draft.make_point(p.x, p.y, p.z)
             pt.Label = f"Station {idx + 1}"
             pt.Visibility = False
-            self._bind_station_to_spacing(pt, spacing, idx, nudge=nudge)
+            self.follow_spacing(pt, spacing, idx, nudge=nudge)
             e["station"] = pt.Name
             station_by_id[e["id"]] = pt.Name
             for part in e.get("parts", ()):
@@ -877,7 +809,7 @@ class RowActions:
                 o.SSArray = pa.Name
                 key_id = getattr(o, "SSMirrorOf", "") or getattr(o, "BodyId", "")
                 st = station_by_id.get(key_id, "")
-                self._bind_external_to_draft_row(o, pa, int(getattr(o, "SSArrayIndex", 0)), st)
+                self.follow_row_slot(o, pa, int(getattr(o, "SSArrayIndex", 0)), st)
         self.rebind_outside_row(outside_dependents(arr), arr, pa)
         self.doc.removeObject(arr.Name)
         return pa
@@ -922,7 +854,7 @@ class RowActions:
         if is_axial and not target_entry.get("off_axis") and spacing is not None:
             new_nudge = float(target_entry.get("nudge", 0.0) or 0.0) + nudge
             target_entry["nudge"] = new_nudge
-            self._bind_station_to_spacing(v, spacing, int(target_entry.get("index", 0)), nudge=new_nudge)
+            self.follow_spacing(v, spacing, int(target_entry.get("index", 0)), nudge=new_nudge)
             self._set_draft_entries(arr, entries)
             return arr, st_name
         cur_pos = V(v.X.Value, v.Y.Value, v.Z.Value)
@@ -1127,13 +1059,13 @@ class RowActions:
                 if nid in existing:
                     raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
                 existing.add(nid)
-                p = step * idx   # the row's next station, as _bind_station_to_spacing places it
+                p = step * idx   # the row's next station, as follow_spacing places it
                 v = Draft.make_point(p.x, p.y, p.z)
                 v.Label = f"Station {idx + 1}"
                 v.Visibility = False
                 spacing = getattr(arr, "SSSpacing", None)
                 if spacing is not None:
-                    self._bind_station_to_spacing(v, spacing, idx, nudge=0.0)
+                    self.follow_spacing(v, spacing, idx, nudge=0.0)
                 links.append(v)
                 live.append({"id": nid, "index": idx, "label": board_label(nid),
                              "hidden": False, "station": v.Name, "external": False, "deleted": False})
@@ -1191,7 +1123,7 @@ class RowActions:
 
         outside = outside_dependents(pp)
         post_pattern = self.take_post_pattern_pushes(body, pp)
-        self.rebind_outside_through(outside, pp_name, body)
+        self.repoint_through(outside, pp_name, body)
 
         base_feat = pp.BaseFeature
         body.Tip = base_feat
@@ -1249,7 +1181,7 @@ class RowActions:
         for o in list(self.doc.Objects):
             if getattr(o, "SSArray", "") == pp_name:
                 o.SSArray = pa.Name
-                self._bind_external_to_draft_row(o, pa, int(getattr(o, "SSArrayIndex", 0)))
+                self.follow_row_slot(o, pa, int(getattr(o, "SSArrayIndex", 0)))
 
         link = self.new_link(body, bid, det_placement, array="", index=0)
         set_label(link, det_label)
@@ -1274,17 +1206,16 @@ class RowActions:
             tools = {}
             for p in det_pushes:
                 sketch = self.doc.copyObject(p["sketch"], False) if p["oid"] in row_affected else p["sketch"]
-                self._bind_outside_placement(sketch, link, p["pose"])
+                self.follow_frame(sketch, link, p["pose"])
                 direction = p["pose"].Rotation.multVec(V(0, 0, -1 if p["reversed_dir"] else 1))
                 tool = self.extrusion(sketch, direction, p["depth"], "Outside tool")
                 tool.DirMode = "Normal"
                 tool.Reversed = p["reversed_dir"]
                 tool.LengthRev = p["reverse"]
                 if p["through"]:
-                    self._outside_through(tool, link, direction, p["depth"], p["reverse"])
+                    self.follow_through(tool, link, direction, p["depth"], p["reverse"])
                 elif (floor := tools.get(p["floor"])) is not None:
-                    offset = p["depth"] - floor.LengthFwd.Value
-                    tool.setExpression("LengthFwd", f"{floor.Name}.LengthFwd + ({offset!r}) * 1 mm")
+                    self.follow_floor(tool, floor, p["depth"])
                 tools[p["oid"]] = tool
                 self._stack_outside_tool(link, link, self._outside_input(link, link), tool, p["cut"], p["oid"])
                 self.doc.recompute()
@@ -1417,7 +1348,7 @@ class RowActions:
             for o in list(self.doc.Objects):
                 if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name:
                     o.SSArrayIndex = max(int(o.SSArrayIndex) - heir_idx, 0)
-                    self._bind_external_to_draft_row(o, arr, o.SSArrayIndex, nudge=float(getattr(o, "SSArrayNudge", 0.0)) - heir_nudge)
+                    self.follow_row_slot(o, arr, o.SSArrayIndex, nudge=float(getattr(o, "SSArrayNudge", 0.0)) - heir_nudge)
             return [heir]
         self._remove_linear_slot(arr, member.slot_idx, bid, mark_key="deleted")
         return []
@@ -1558,7 +1489,7 @@ class RowActions:
                     if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name:
                         o.SSArrayIndex = max(int(o.SSArrayIndex) - shift_slots, 0)
                         new_nudge = float(getattr(o, "SSArrayNudge", 0.0) or 0.0) - heir_nudge
-                        self._bind_external_to_draft_row(o, arr, o.SSArrayIndex, nudge=new_nudge)
+                        self.follow_row_slot(o, arr, o.SSArrayIndex, nudge=new_nudge)
                 # If the promoted heir had a non-zero nudge, shift remaining unnudged ArrayMembers by -heir_nudge
                 # so every surviving board keeps its exact world position (A47).
                 if abs(heir_nudge) > 1e-9:
@@ -1653,8 +1584,7 @@ class RowActions:
 
         assembly = self.assembly_of(host)
         followers = [o for o in self.doc.Objects if self.follows_motion(o, host)]
-        framed = [o for o in self.doc.Objects if hasattr(o, "SSLocalPlacement")
-                  and any(e.startswith(host.Name + ".Placement") for _, e in o.ExpressionEngine)]   # outside features
+        framed = self.frame_followers(host)   # outside features
         turn = self.draft_slot_local_placement(arr, heir.slot_idx, heir._entry)
         back = turn.inverse()
         self.clear_motion(host, "Placement.Base", self.assembly_pose(assembly))
@@ -1668,7 +1598,7 @@ class RowActions:
             if getattr(o, "SSRole", "") == "assembly-placement":
                 self.follow_assembly(o, "Placement.Base", host)
             elif getattr(o, "SSRole", "") in ("body", "source"):
-                self._bind_external_to_draft_row(o, arr, int(getattr(o, "SSArrayIndex", 0)))
+                self.follow_row_slot(o, arr, int(getattr(o, "SSArrayIndex", 0)))
 
         arr.SSSource = heir.BodyId
         kept = [dict(e, index=int(e.get("index", at + i)) - first) for i, e in enumerate(entries[at:])]

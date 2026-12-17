@@ -1,7 +1,7 @@
 """Rectangles and Push/Pull: new boards, cuts and joins, through-cuts (I24), pocket-floor ties (T59).
 
 Auto-discovered `PushActions`: handles rect, rectangle/circle/polygon/line-profile/region pushes, through-cuts
-(`SSThrough`, `Type = ThroughAll`), pocket-floor ties (`_find_floor_cutter`, `tie_pd_pocket_to_floor`,
+(`SSThrough`, `Type = ThroughAll`), pocket-floor ties (`_find_floor_cutter`, `links.follow_pocket_floor`,
 `SSTiedTo`, `_detach_floor_cuts`), `edge_fit`, and `resize_stock` (returning sibling `BodyId`s via
 `plane_fit.family_bodies`)."""
 import json
@@ -63,16 +63,6 @@ class PushActions:
         return any(path.lstrip(".") == prop for path, _ in getattr(obj, "ExpressionEngine", []))
 
     # ---------- operations ----------
-    @staticmethod
-    def tie_pd_pocket_to_floor(pock, sk, floor_feat, direction):
-        """A PartDesign::Pocket made up to another pocket's floor (T59, I26b): its Length follows the floor pocket's depth."""
-        u = unit(direction)
-        fsk = floor_feat.Profile[0]
-        offsets = [f"({u[i]!r}) * ({fsk.Name}.Placement.Base.{axis} - {sk.Name}.Placement.Base.{axis})"
-                   for i, axis in enumerate("xyz") if abs(u[i]) > 1e-9]
-        expr = " + ".join([f"{floor_feat.Name}.Length", *offsets])
-        pock.setExpression("Length", expr)
-
     @staticmethod
     def _pd_pocket_dir(pock):
         prof = getattr(pock, "Profile", None)
@@ -146,12 +136,7 @@ class PushActions:
                 continue
             if (abs((p - sk.Placement.Base).dot(sd) - b.Length.Value) <= TOL
                     and self._pd_point_in_pocket_profile(sk, p)):
-                val = b.Length.Value
-                b.setExpression("Length", None)
-                b.Length = val
-                b.SSTiedTo = ""
-                if hasattr(b, "SSTiedBoard"):
-                    b.SSTiedBoard = ""
+                self.break_length_link(b, b.Length.Value)
 
     @staticmethod
     def _pd_pocket_floor_center(sk, sd, depth):
@@ -468,7 +453,7 @@ class PushActions:
         changed = [bid]
         if outside is not None:
             frame = self._outside_frame(outside)
-            self._bind_outside_placement(c, frame, pose)
+            self.follow_frame(c, frame, pose)
             self._tag_outside_scope(c, outside)
             if row_answers(outside).piece_stacks:
                 self._stack_outside_piece(c, outside, frame, oid)
@@ -500,7 +485,7 @@ class PushActions:
                         e.setdefault("extra_bodies", []).append(c.BodyId)
                         local_pl = self.draft_slot_local_placement(arr, asm.slot_idx, e)
                         station_pl = arr.Placement.multiply(local_pl)
-                        self._bind_external_to_draft_row(c, arr, asm.slot_idx, e.get("station", ""),
+                        self.follow_row_slot(c, arr, asm.slot_idx, e.get("station", ""),
                                                          extra_offset=c.Placement.Base - station_pl.Base)
                         break
                 self._set_draft_entries(arr, entries)
@@ -746,24 +731,6 @@ class PushActions:
         return board, expression
 
     @staticmethod
-    def _tie_to_face(feat, source_id, stop, to_face, d):
-        """Bind a new Pad's or Pocket's end to the face it was pulled to (T334, I40): the one place a tie is written.
-        Stored target-local (SSTieNormal, SSTiePoint) so it survives the target moving, resizing and recomputing;
-        where FreeCAD can follow the plane natively (plain stock) the Length is an expression; on any other target
-        (a pocketed, joined or mirrored board) Napkin sets the Length after each edit (`_refresh_pd_cut_stops`)."""
-        import plane_fit
-        board, expression = stop
-        local_point, local_normal = plane_fit._target_local_plane(board, vec(to_face["point"]), vec(to_face["normal"]))
-        add_props(feat, SSTieSource=source_id, SSTiedBoard=board.BodyId, SSTieNormal=local_normal,
-                  SSTiePoint=local_point)
-        if not hasattr(feat, "SSTiedTo"):
-            add_props(feat, SSTiedTo="")
-        feat.addProperty("App::PropertyLength", "SSTieLength", "Napkin")
-        feat.SSTieLength = abs(d)
-        if expression is not None:
-            feat.setExpression("Length", f"max(0.000001 mm; {expression})")
-
-    @staticmethod
     def _pd_end_dir(feat):
         """(profile sketch, body-local direction from the sketch to the end) of a native Pad or Pocket."""
         prof = getattr(feat, "Profile", None)
@@ -774,76 +741,6 @@ class PushActions:
         if feat.TypeId == "PartDesign::Pocket":
             return sk, (sz if feat.Reversed else sz * -1)
         return sk, (sz * -1 if feat.Reversed else sz)
-
-    @staticmethod
-    def tie_plane(target, feat, start, direction):
-        """The one face plane of `target` a tied Pad or Pocket ends on: the parallel planar face nearest the stored
-        target-local point (`SSTiePoint`), so another face with the same normal (a step, a pocket floor, faces that
-        swap order after a recompute) is never taken instead. Files from before H600 have no point: the face nearest
-        the end's last length is taken. None when no face of `target` faces that way any more."""
-        import plane_fit
-        frame = plane_fit._target_frame(target)
-        local_point = getattr(feat, "SSTiePoint", None)
-        if local_point is not None:
-            want_pt, wanted = plane_fit._frame_to_world(frame, local_point, feat.SSTieNormal)
-        else:
-            _, wanted = plane_fit._frame_to_world(frame, V(), feat.SSTieNormal)
-            want_pt = start + direction * feat.SSTieLength.Value
-        planes = [(pt, n) for pt, n in plane_fit.planar_faces(target) if n.dot(wanted) >= NORMAL_TOL]
-        if not planes:
-            return None
-        return min(planes, key=lambda plane: abs((plane[0] - want_pt).dot(plane[1])))
-
-    def _refresh_pd_cut_stops(self):
-        """Keep native length expressions on the same plane after a Napkin edit: tied cuts and, since H600, tied
-        pulls (T334). The tie lives on the feature: SSTiedBoard, SSTieNormal and SSTiePoint (target-local)."""
-        import plane_fit
-        changed = []
-        # Only a native Pocket or Pad carries a tie: FreeCAD finds them by type, cheaper than every object (H468).
-        tied = [o for kind in ("PartDesign::Pocket", "PartDesign::Pad") for o in self.doc.findObjects(Type=kind)
-                if getattr(o, "SSTiedBoard", "")]
-        if not tied:
-            return changed
-        bodies = self.bodies()
-        for pocket in tied:
-            target, source = bodies.get(pocket.SSTiedBoard), bodies.get(pocket.SSTieSource)
-            expression = None
-            _, source_placement = plane_fit._def(source)
-            if target is not None and source_placement is not None:
-                profile, local_dir = self._pd_end_dir(pocket)
-                direction = source_placement.Rotation.multVec(local_dir)
-                start = source_placement.multVec(profile.Placement.Base)
-                plane = self.tie_plane(target, pocket, start, direction)
-                if plane is not None:
-                    depth = (plane[0] - start).dot(direction)
-                    if depth <= TOL:
-                        raise OpError("The entire target plane must be ahead of the starting end")
-                    expression = plane_fit.parallel_length_expression(source, target, plane, start, direction)
-                    if expression is None:
-                        # Not plain stock: FreeCAD can't follow the plane itself, so Napkin moves the end (T334).
-                        if self._has_expr(pocket, "Length"):
-                            pocket.setExpression("Length", None)
-                        if abs(pocket.Length.Value - depth) <= 1e-8:
-                            continue
-                        pocket.Length = depth
-                        pocket.SSTieLength = depth
-                        if source is not None:
-                            changed.extend(plane_fit.family_bodies(self, source))
-                        continue
-            if expression is None:
-                pocket.setExpression("Length", None)
-                pocket.Length = pocket.SSTieLength
-                pocket.SSTiedBoard = ""
-                pocket.SSTiedTo = ""
-            else:
-                previous = pocket.ExpressionEngine
-                pocket.setExpression("Length", f"max(0.000001 mm; {expression})")
-                if abs(depth - pocket.SSTieLength.Value) <= 1e-8 and pocket.ExpressionEngine == previous:
-                    continue
-                pocket.SSTieLength = depth
-            if source is not None:
-                changed.extend(plane_fit.family_bodies(self, source))
-        return changed
 
     def _push_partdesign(self, op, target, c, fr, world_face, n, on, pl, loose, geom, *,
                          after_pattern=False, distance=None):
@@ -897,21 +794,16 @@ class PushActions:
                 feat = self.pd_pocket(c, sk, abs(d), "Cut", through=through and not after_pattern,
                                       reversed_dir=rev, oid=oid, tied_to=tied_to, after_pattern=after_pattern)
                 if through and after_pattern:
-                    add_props(feat, SSThrough=True)
-                    limits = self._outside_limits(target, n * -1, abs(d))
-                    if limits:
-                        feat.SideType = "Two sides"
-                        feat.setExpression("Length", limits[0])
-                        feat.setExpression("Length2", limits[1])
+                    self.follow_through_pocket(feat, target, n * -1, abs(d))
                 if floor_feat is not None:
-                    self.tie_pd_pocket_to_floor(feat, sk, floor_feat, cut_dir)
+                    self.follow_pocket_floor(feat, sk, floor_feat, cut_dir)
                 elif stop is not None:
-                    self._tie_to_face(feat, on, stop, to_face, d)
+                    self.tie_to_face(feat, on, stop, to_face, d)
             else:
                 rev = cut_dir.dot(sz) < 0
                 feat = self.pd_pad(c, sk, abs(d), "Push", reversed_dir=rev, oid=oid, after_pattern=after_pattern)
                 if stop is not None:
-                    self._tie_to_face(feat, on, stop, to_face, d)
+                    self.tie_to_face(feat, on, stop, to_face, d)
         if after_pattern:
             add_props(feat, SSOutsideTarget=on)
         self.doc.recompute()
@@ -937,19 +829,6 @@ class PushActions:
     def _tag_outside_scope(obj, scope):
         obj.addProperty("App::PropertyLink", "SSOutsideScope", "Napkin")
         obj.SSOutsideScope = scope
-
-    def _bind_outside_placement(self, obj, frame, world_pose):
-        owner = frame.getParentGeoFeatureGroup()
-        if owner is not None:
-            owner.addObject(obj)
-        frame_world = self._parent_placement(frame).multiply(frame.Placement)
-        expression = f"{frame.Name}.Placement"
-        if is_component(frame) and (pose := self.assembly_pose(frame)) is not None:
-            frame_world = frame_world.multiply(pose.Placement)
-            expression += f" * {pose.Name}.Placement"
-        obj.addProperty("App::PropertyPlacement", "SSLocalPlacement", "Napkin")
-        obj.SSLocalPlacement = frame_world.inverse().multiply(world_pose)
-        obj.setExpression("Placement", expression + " * SSLocalPlacement")
 
     def _outside_input(self, scope, frame):
         tip = outside_tip(scope)
@@ -983,39 +862,6 @@ class PushActions:
         base.Visibility = piece.Visibility = False
         result.Visibility = True
 
-    def _outside_limits(self, target, direction, depth, reverse=0):
-        """Grow the cutter with the picked board's upstream stock in its own axes."""
-        _, frame = self.edit_frame(target)
-        local = unit(frame.dir(direction))
-        axis = self._axis_of(local)
-        if axis is None:
-            return
-        ref = self.board(target)
-        if ref.is_pattern_station:
-            upstream = target.arr.BaseFeature
-            reference = f"{target.arr.Name}.BaseFeature"
-        else:
-            definition = ref.definition
-            upstream = definition.Tip
-            reference = f"{definition.Name}.Tip"
-        coordinate = "XYZ"[axis]
-        far, near = ("Max", "Min") if local[axis] > 0 else ("Min", "Max")
-        sign = 1 if local[axis] > 0 else -1
-        limits = []
-        for side, initial, sense in ((far, depth, sign), (near, reverse, -sign)):
-            edge = coordinate + side
-            offset = initial - sense * getattr(upstream.Shape.BoundBox, edge)
-            extent = f"{reference}.Shape.BoundBox.{edge}"
-            limits.append(f"max(0; {offset!r} + ({sense}) * {extent}) * 1 mm")
-        return limits
-
-    def _outside_through(self, tool, target, direction, depth, reverse=0):
-        limits = self._outside_limits(target, direction, depth, reverse)
-        if limits:
-            tool.setExpression("LengthFwd", limits[0])
-            tool.setExpression("LengthRev", limits[1])
-        add_props(tool, SSThrough=True)
-
     def _tie_outside_to_floor(self, tool, scope, direction, ref, depth):
         point = vec(ref["point"])
         if vec(ref["normal"]).dot(direction) > -NORMAL_TOL:
@@ -1031,8 +877,7 @@ class PushActions:
                 if face.Surface.__class__.__name__ != "Plane" or face.normalAt(0, 0).dot(direction) < NORMAL_TOL:
                     continue
                 if face.distToShape(Part.Vertex(point))[0] <= TOL:
-                    offset = depth - previous.LengthFwd.Value
-                    tool.setExpression("LengthFwd", f"{previous.Name}.LengthFwd + ({offset!r}) * 1 mm")
+                    self.follow_floor(tool, previous, depth)
                     return
 
     def _row_cut_depth(self, row, target, face, direction, depth, reach=None):
@@ -1075,11 +920,11 @@ class PushActions:
         set_label(sketch, "Row cut sketch" if distance < 0 else "Row pull sketch")
         sketch.Placement = pose
         self._add_face_wires_to_sketch(sketch, world_face)
-        self._bind_outside_placement(sketch, frame, pose)
+        self.follow_frame(sketch, frame, pose)
         tool = self.extrusion(sketch, direction, distance, "Row cut tool" if distance < 0 else "Row pull tool")
         tool.DirMode = "Normal"
         if op.get("through") and distance < 0:
-            self._outside_through(tool, target, direction, abs(distance))
+            self.follow_through(tool, target, direction, abs(distance))
         elif op.get("to_face") is not None:
             self._tie_outside_to_floor(tool, scope, direction, op["to_face"], abs(distance))
         result = self._stack_outside_tool(scope, frame, base, tool, distance < 0, op["id"])
@@ -1148,7 +993,7 @@ class PushActions:
                                          reversed_dir=not push["reversed_dir"], oid=push["oid"], tied_to=push["floor"])
                 if (floor := restored.get(push["floor"])) is not None:
                     direction = sketch.Placement.Rotation.multVec(V(0, 0, -1 if push["reversed_dir"] else 1))
-                    self.tie_pd_pocket_to_floor(feature, sketch, floor, direction)
+                    self.follow_pocket_floor(feature, sketch, floor, direction)
             else:
                 feature = self.pd_pad(body, sketch, push["depth"], "Outside pull",
                                       reversed_dir=push["reversed_dir"], oid=push["oid"])
@@ -1162,17 +1007,16 @@ class PushActions:
         tools = {}
         for push in pushes:
             sketch = push["sketch"]
-            self._bind_outside_placement(sketch, row, push["pose"])
+            self.follow_frame(sketch, row, push["pose"])
             direction = push["pose"].Rotation.multVec(V(0, 0, -1 if push["reversed_dir"] else 1))
             tool = self.extrusion(sketch, direction, push["depth"], "Outside tool")
             tool.DirMode = "Normal"
             tool.Reversed = push["reversed_dir"]
             tool.LengthRev = push["reverse"]
             if push["through"]:
-                self._outside_through(tool, self.body(row.SSSource), direction, push["depth"], push["reverse"])
+                self.follow_through(tool, self.body(row.SSSource), direction, push["depth"], push["reverse"])
             elif (floor := tools.get(push["floor"])) is not None:
-                offset = push["depth"] - floor.LengthFwd.Value
-                tool.setExpression("LengthFwd", f"{floor.Name}.LengthFwd + ({offset!r}) * 1 mm")
+                self.follow_floor(tool, floor, push["depth"])
             tools[push["oid"]] = tool
             self._stack_outside_tool(row, row, self._outside_input(row, row), tool, push["cut"], push["oid"])
             self.doc.recompute()
@@ -1274,7 +1118,7 @@ class PushActions:
             pocket = self.pd_pocket(body, binder, depth, "Cut", through=through,
                                     reversed_dir=cut_dir.dot(start_normal) > 0, oid=op["id"], tied_to=tied_to)
             if floor is not None:
-                self.tie_pd_pocket_to_floor(pocket, binder, floor, cut_dir)
+                self.follow_pocket_floor(pocket, binder, floor, cut_dir)
             pockets.append((pocket, before))
             if captured:
                 replays.append((body, target.BodyId, captured))
