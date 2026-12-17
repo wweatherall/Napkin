@@ -180,6 +180,12 @@ class Quantity:
 
     # ---------- comparison: only between values of the same kind ----------
     def __eq__(self, other):
+        if isinstance(other, int) and not isinstance(other, bool):
+            try:
+                if float(other) != other:
+                    return False    # an int a float can't hold exactly (2**53 + 1) equals no quantity: hashes agree
+            except OverflowError:
+                return False
         try:
             other = self._lift(other)
         except ValueError:

@@ -81,6 +81,7 @@ func _init() -> void:
 	check("equals reads a bare number as a plain number", Q.number(5).equals(5) and not Q.number(5).equals(INF))
 	check("plus(0) makes a new quantity", not is_same(five.plus(0), five))
 	check("refusals read as in quantity.py", Q.of(INF, "length").error == "a quantity needs a finite number"
-		and Q.of(5, "furlong").error == "unknown kind of value 'furlong'")
+		and Q.of(5, "furlong").error == "unknown kind of value 'furlong'"
+		and Q.of(INF, "furlong").error == "a quantity needs a finite number")
 	print("QUANTITY TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

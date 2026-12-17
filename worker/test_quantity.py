@@ -220,6 +220,9 @@ import math
 check("== with nan, inf or a huge int is False, not an error",
       not (L == math.nan) and not (L == math.inf) and not (Quantity(5) == 10 ** 400) and math.nan not in [Quantity(1)])
 
+check("an int a float can't hold exactly equals no quantity", not (of(2 ** 53, "number") == 2 ** 53 + 1)
+      and of(2 ** 53, "number") == 2 ** 53)
+
 # ---------- challenger round 3 ----------
 problem = op_contracts.validate(dict(edit, value={"v": {"q": 1, "unit": "area"}}))
 check("a tag deep inside a free-form field is refused too", problem and "takes no unit" in problem, problem)

@@ -34,6 +34,8 @@ func _init(v := 0.0, d := Vector2i.ZERO, why := "") -> void:
 
 static func of(v: float, kind_name: String) -> RefCounted:
 	var script: GDScript = load("res://quantity.gd")
+	if not is_finite(v):    # the number first, then the kind, as quantity.py checks them
+		return script.new(0.0, Vector2i.ZERO, "a quantity needs a finite number")
 	if not KINDS.has(kind_name):
 		return script.new(0.0, Vector2i.ZERO, "unknown kind of value '%s'" % kind_name)
 	return script.new(v, KINDS[kind_name])
