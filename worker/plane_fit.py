@@ -1230,7 +1230,7 @@ def replace(model, op):
     tip = getattr(dfn, 'Tip', None)
     if not hasattr(tip, 'SSStock') or op['axis'] != tip.SSAxis:
         raise ValueError('Fit changed. Refresh the properties.')
-    length = evaluate(str(op['value']))
+    length = evaluate(str(op['value']), op.get('default_unit') or 'mm')   # the model's units
     if length <= 1e-6:
         raise ValueError('Enter a positive dimension')
     _restore(model, board, length)

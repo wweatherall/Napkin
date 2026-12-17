@@ -3,7 +3,7 @@ import json
 import os, sys
 from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from length_input import ALLOWED_WORDS, DEFAULT_UNITS, UNIT_SYMBOLS, evaluate, handle
+from length_input import ALLOWED_WORDS, ANGLE_WORDS, DEFAULT_UNITS, UNIT_SYMBOLS, evaluate, handle
 from common import TOL
 from op_contracts import collect_contracts
 from polygon import CONTRACT, MAX_SIDES, MIN_SIDES
@@ -17,7 +17,7 @@ assert CONTRACT == collect_contracts()["polygon"]
 assert all(CONTRACT["fields"]["sides"][key] == value for key, value in limits.items())
 assert DEFAULT_UNITS == facts["length_units_mm"].keys()
 assert UNIT_SYMBOLS == facts["length_unit_symbols"]
-assert ALLOWED_WORDS == DEFAULT_UNITS | set(facts["length_functions"]) | set(facts["length_constants"])
+assert ALLOWED_WORDS == DEFAULT_UNITS | set(facts["length_functions"]) | set(facts["length_constants"]) | ANGLE_WORDS
 specs = {f"{info['id']}:{precision}" for info in facts["display_formats"] for precision in info["precisions"]}
 assert UNIT_SPECS == specs and all(parse_units(spec) == spec for spec in specs)
 worker_dir = Path(__file__).resolve().parent

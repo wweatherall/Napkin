@@ -30,7 +30,7 @@ CONTRACTS = [{
     "fields": {
         "targets": {"required": True, "kind": "[EdgeRef]",
                     "description": "Edges to round, each {body, a, b}: two points on it in model mm."},
-        "radius": {"required": True, "kind": "number", "min": 0.001},
+        "radius": {"required": True, "kind": "number", "unit": "length", "min": 0.001},
     },
     "refers_to": [],
     "creates": ["id"],
@@ -40,10 +40,10 @@ CONTRACTS = [{
     "fields": {
         "targets": {"required": True, "kind": "[EdgeRef]",
                     "description": "Edges to chamfer, each {body, a, b}: two points on it in model mm."},
-        "size": {"required": False, "kind": "number", "min": 0.001,
+        "size": {"required": False, "kind": "number", "unit": "length", "min": 0.001,
                  "description": "Distance on the reference face, required except for kind point."},
         "kind": {"required": False, "kind": "string", "choices": ["equal", "distances", "angle", "point"], "default": "equal"},
-        "size2": {"required": False, "kind": "number", "min": 0.001,
+        "size2": {"required": False, "kind": "number", "unit": "length", "unit_when": {"kind": {"angle": "angle"}}, "min": 0.001,
                   "description": "kind distances: the distance on the other face; kind angle: degrees from the reference face (under 90)."},
         "flip": {"required": False, "kind": "bool", "default": False,
                  "description": "Measure size on the other face."},

@@ -55,11 +55,11 @@ CONTRACTS = [{
                     "description": "{name, segments}: the open curve from (1,0) on the reference face to (0,1) on "
                                    "the side face, as lines and arcs in the unit square; no segments = the preset "
                                    "called name (cove, ogee, roman ogee, bead, roundover)."},
-        "size": {"required": False, "kind": "number", "min": 0.01,
+        "size": {"required": False, "kind": "number", "unit": "length", "min": 0.01,
                  "description": "Uniform scale of the profile, mm (width and depth both)."},
-        "width": {"required": False, "kind": "number", "min": 0.01,
+        "width": {"required": False, "kind": "number", "unit": "length", "min": 0.01,
                   "description": "Along the reference face, mm; with depth, instead of size."},
-        "depth": {"required": False, "kind": "number", "min": 0.01,
+        "depth": {"required": False, "kind": "number", "unit": "length", "min": 0.01,
                   "description": "Into the board (profile_cut) or out of it (profile_add), mm."},
         "flip": {"required": False, "kind": "bool", "default": False,
                  "description": "Ride the other face beside the edge."},
@@ -78,11 +78,11 @@ CONTRACTS = [{
                     "description": "{name, segments}: the open curve from (1,0) on the reference face to (0,1) on "
                                    "the side face, as lines and arcs in the unit square; no segments = the preset "
                                    "called name (cove, ogee, roman ogee, bead, roundover)."},
-        "size": {"required": False, "kind": "number", "min": 0.01,
+        "size": {"required": False, "kind": "number", "unit": "length", "min": 0.01,
                  "description": "Uniform scale of the profile, mm (width and depth both)."},
-        "width": {"required": False, "kind": "number", "min": 0.01,
+        "width": {"required": False, "kind": "number", "unit": "length", "min": 0.01,
                   "description": "Along the reference face, mm; with depth, instead of size."},
-        "depth": {"required": False, "kind": "number", "min": 0.01,
+        "depth": {"required": False, "kind": "number", "unit": "length", "min": 0.01,
                   "description": "Into the board (profile_cut) or out of it (profile_add), mm."},
         "flip": {"required": False, "kind": "bool", "default": False,
                  "description": "Ride the other face beside the edge."},

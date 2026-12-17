@@ -15,8 +15,8 @@ CONTRACT = {
     "type": "circle",
     "fields": {
         "plane": {"required": True, "kind": "Plane"},
-        "radius": {"required": True, "kind": "number", "min": 0.001},
-        "center": {"required": False, "kind": "[number, number]", "movement": "PlaneLocal", "default": [0, 0]},
+        "radius": {"required": True, "kind": "number", "unit": "length", "min": 0.001},
+        "center": {"required": False, "kind": "[number, number]", "unit": "length", "movement": "PlaneLocal", "default": [0, 0]},
     },
     "refers_to": ["plane.on.body"],
     "creates": ["id"],
