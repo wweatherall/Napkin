@@ -93,12 +93,11 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 |---|---|---|---|---|---|
 | H600 | large, Gemini · 4 | Paired job in progress | Keep a pull linked to the target face through later edits (T334) | [H600](docs/handoff/H600-linked-pull.md) |  |
 | H601 | large (bug route), Gemini · 4 | Paired job in progress | Drill screws along the local normal of a curved face (T336) | [H601](docs/handoff/H601-curved-screws.md) |  |
-| H602 | large (bug route), Gemini · 0 | **Done**: for review (gemini) | Keep axis lines continuous when zoomed past the origin (T326) | [H602](docs/handoff/H602-axis-coverage.md) |  |
-| H605 | large · 3 | Queued | See and snap through occluding boards during Push/Pull (T378) | [H605](docs/handoff/H605-pull-occlusion.md) | H600, H602 |
+| H605 | large · 3 | Queued | See and snap through occluding boards during Push/Pull (T378) | [H605](docs/handoff/H605-pull-occlusion.md) | H600 |
 | H610 | large · 4 | Queued | Submit tool operations without manual sync calls (T383) | [H610](docs/handoff/H610-tool-submission.md) | H605, H601 |
 | H611 | large · 2 | Queued | Separate FreeCAD request scheduling from document state (T384) | [H611](docs/handoff/H611-sync-boundary.md) | H610 |
 | H613 | large (bug route) · 1 | **Done**: for review (gemini) | Route Hopper wake-ups to the actual integrator and detect missed delivery (T385) | [H613](docs/handoff/H613-integrator-wake.md) |  |
-| H614 | large (bug route) · 1 | **Ready** | Investigate lingering worker Terminal windows across job and pair transitions (T386) | [H614](docs/handoff/H614-terminal-cleanup.md) |  |
+| H614 | large (bug route) · 1 | **Done**: for review (codex) | Investigate lingering worker Terminal windows across job and pair transitions (T386) | [H614](docs/handoff/H614-terminal-cleanup.md) |  |
 | H615 | medium · 3 | Queued | Show recent Hopper and integrator actions at startup with history on demand (T387) | [H615](docs/handoff/H615-activity-feed.md) | H613, H614 |
 
 <!-- end of job table -->

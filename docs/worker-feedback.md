@@ -1499,3 +1499,6 @@
 ### 2026-12-16 11:46 — H612 (gemini, 91f61460-5fec-4c10-8828-eac85663ac09, first submit)
 - **How was working on this job in our code base?** Smooth digest job: reading all 31 entries (checking main:docs/worker-feedback.md for the 8 entries merged after the worktree branch point) made grouping and verifying every point against main fast and unambiguous.
 - **Any improvements you can think of?** None — the digest brief's structure (grouping, checking against main, P22 small fixes vs For the integrator: lines) worked cleanly.
+### 2026-12-16 00:38 — H602 (gemini, 8b74b182-27e9-4817-9224-f8506535018b, first submit)
+- **How was working on this job in our code base?** The brief and probes/T326-axis/README.md were super clear and immediately reproducible; the exact camera poses and shared-consumer checklist caught every angle cleanly.
+- **Any improvements you can think of?** viewport/confirm_wave_lines.gdshader also passes perspective-interpolated side = UV.y to line_coverage(); worth a small follow-up if long near-clipped edges ever flicker during a confirmation wave.
