@@ -84,6 +84,7 @@ var shared_note: Label
 const Palette := preload("res://palette.gd")
 const Units := preload("res://units.gd")
 const CALCULATED := Color(0.55, 0.55, 0.6)
+const LINK_CHIP := Color(0.18, 0.5, 0.85)      # a cell's link to another board's face (T345): Numbers-style reference chip
 var result: Label
 var mode_picker: OptionButton
 var apply_fit: Button
@@ -1200,6 +1201,14 @@ func _add_value(entry: Dictionary, parent: VBoxContainer, affected: Array = []) 
 		source.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		source.add_theme_font_size_override("font_size", 11)
 		source.add_theme_color_override("font_color", CALCULATED)
+		if entry.has("link"):
+			parent.add_child(_link_row(entry, source))
+			input.tooltip_text = "Linked to %s's %s · type /3 for a third of the way, or a number to unlink" % [
+				entry.link.label, entry.link.face]
+			if change != null:
+				_apply_on_leave(input)
+				input.text_submitted.connect(func(text: String): submit_value(entry, text))
+			return
 		parent.add_child(source)
 		if change != null:
 			input.tooltip_text = "Calculated %s · type to change %s" % [source.text,
@@ -1207,6 +1216,49 @@ func _add_value(entry: Dictionary, parent: VBoxContainer, affected: Array = []) 
 	if change != null:
 		_apply_on_leave(input)
 		input.text_submitted.connect(func(text: String): submit_value(entry, text))
+
+
+func _link_row(entry: Dictionary, source: Label) -> Control:
+	"""T345: a linked cell's formula, `= [Board 2 · top face] ÷ 2`, with the reference as a coloured chip, the way
+	Numbers shows a cell reference; the plain `source` text stays under it for a reader without colour."""
+	var link: Dictionary = entry.link
+	var box := VBoxContainer.new()
+	box.name = "link_" + str(entry.key).replace(".", "_")
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	var eq := Label.new()
+	eq.text = "="
+	eq.add_theme_color_override("font_color", CALCULATED)
+	row.add_child(eq)
+	var chip := PanelContainer.new()
+	chip.name = "chip"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(LINK_CHIP, 0.22)
+	style.border_color = LINK_CHIP
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 5
+	style.content_margin_right = 5
+	chip.add_theme_stylebox_override("panel", style)
+	var ref := Label.new()
+	ref.name = "reference"
+	ref.text = "%s · %s" % [link.label, link.face]
+	ref.add_theme_font_size_override("font_size", 11)
+	ref.add_theme_color_override("font_color", LINK_CHIP)
+	chip.add_child(ref)
+	chip.tooltip_text = "%s to that face now" % _format_mm(float(link.get("distance_mm", 0.0)))
+	row.add_child(chip)
+	if float(link.get("factor", 1.0)) != 1.0:
+		var share := Label.new()
+		share.name = "share"
+		var divisor := float(link.divisor)
+		share.text = "÷ %s" % (str(int(divisor)) if divisor == roundf(divisor) else String.num(divisor, 9))
+		share.add_theme_color_override("font_color", LINK_CHIP)
+		row.add_child(share)
+	box.add_child(row)
+	source.visible = false      # kept for tests and readers of the snapshot text; the chip says the same
+	box.add_child(source)
+	return box
 
 
 func _input(event: InputEvent) -> void:
@@ -1274,6 +1326,8 @@ func submit_value(entry: Dictionary, text: String) -> void:
 		edit_requested.emit({"body": data.body, "object": change.object, "property": change.property,
 			"value": degrees, "mode": "value", "expected": change.expected, "rotation_draft": rotation_snapshot()})
 		return
+	if entry.has("link") and not Units.parse_share(typed).is_empty():
+		length = {}      # /3 in a linked cell keeps the link at a third of the way; the worker reads it (T345)
 	if length.get("ok", false): typed = String.num(float(length.mm), 9) + " mm"   # a bare number in the model's units (G06)
 	edit_requested.emit({"body": data.body, "object": change.object, "property": change.property,
 		"value": str(change.template).replace("{}", typed), "mode": "value", "expected": change.expected})

@@ -13,11 +13,13 @@ Kinds moved here so far:
   `follow_through_pocket`, `repoint_through`), so an outside cut stays through when the stock changes (I24).
 - floor: a cutter's length follows an earlier cutter's floor (`follow_floor`, `follow_pocket_floor`; T59, I26b).
 - face: a pull's or cut's end follows another board's face (`tie_to_face`, `tie_plane`, `refresh_face_ties`;
-  T334, I40, H600).
+  T334, I40, H600), or a share of the way to it (`SSTieFactor`, `tie_factor`: ÷2 is halfway, T345).
 
 One break rule (William, 2026-12-17): a link that can't be kept becomes a plain number at its last value
 (`break_length_link`). A face tie that breaks stops appearing in `pocket_ties`, so the session reports it as
 broken and the window plays the crumble (H343). Kinds still written elsewhere are listed in the design note."""
+import math
+
 from board_kinds import is_component, row_answers, row_host
 from common import NORMAL_TOL, OpError, TOL, V, add_props, unit, vec
 
@@ -182,22 +184,47 @@ class LinkActions:
 
     # ---------- face: a pull's or cut's end follows another board's face (T334) ----------
     @staticmethod
+    def tie_factor(to_face):
+        """The share of the way to the tied face a pull or cut goes (T345: typed ÷2 is 0.5). 1 when the op names none.
+        A share needs the board whose face it is (`to_face.body`): an end tied to its own board's floor (T59) has no
+        share. Any share but 0 works, as the arithmetic says (William, T345 PR #10): ÷0.5 (2) ends twice as far, past
+        the face; ÷-2 (-0.5) goes half the way the other way, so a pull toward the face becomes a cut away from it.
+        The feature itself (Pad or Pocket, its direction) carries which way; the tie keeps the signed share."""
+        if not to_face or to_face.get("factor") is None:
+            return 1.0
+        factor = float(to_face["factor"])
+        if not math.isfinite(factor) or factor == 0.0:
+            raise OpError("A share of the way to a face can't be divided by 0")
+        if factor != 1.0 and not to_face.get("body"):
+            raise OpError("A share of the way to a face needs the board whose face it is")
+        return factor
+
+    @staticmethod
+    def share_expression(expression, factor):
+        """A tied Length expression: the way to the face, times the share (T345), never below FreeCAD's minimum."""
+        if factor == 1.0:
+            return f"max(0.000001 mm; {expression})"
+        return f"max(0.000001 mm; ({expression}) * {abs(factor)!r})"   # the feature's own direction carries the sign
+
+    @staticmethod
     def tie_to_face(feat, source_id, stop, to_face, d):
         """Bind a new Pad's or Pocket's end to the face it was pulled to (T334, I40): the one place a tie is written.
         Stored target-local (SSTieNormal, SSTiePoint) so it survives the target moving, resizing and recomputing;
         where FreeCAD can follow the plane natively (plain stock) the Length is an expression; on any other target
-        (a pocketed, joined or mirrored board) Napkin sets the Length after each edit (`refresh_face_ties`)."""
+        (a pocketed, joined or mirrored board) Napkin sets the Length after each edit (`refresh_face_ties`).
+        `d` is the length already shared (T345): `SSTieFactor` of the way to the face, so ÷2 stays halfway."""
         import plane_fit
         board, expression = stop
+        factor = LinkActions.tie_factor(to_face)
         local_point, local_normal = plane_fit._target_local_plane(board, vec(to_face["point"]), vec(to_face["normal"]))
         add_props(feat, SSTieSource=source_id, SSTiedBoard=board.BodyId, SSTieNormal=local_normal,
-                  SSTiePoint=local_point)
+                  SSTiePoint=local_point, SSTieFactor=factor)
         if not hasattr(feat, "SSTiedTo"):
             add_props(feat, SSTiedTo="")
         feat.addProperty("App::PropertyLength", "SSTieLength", "Napkin")
         feat.SSTieLength = abs(d)
         if expression is not None:
-            feat.setExpression("Length", f"max(0.000001 mm; {expression})")
+            feat.setExpression("Length", LinkActions.share_expression(expression, factor))
 
     @staticmethod
     def tie_plane(target, feat, start, direction):
@@ -231,18 +258,23 @@ class LinkActions:
         bodies = self.bodies()
         for pocket in tied:
             target, source = bodies.get(pocket.SSTiedBoard), bodies.get(pocket.SSTieSource)
+            factor = float(getattr(pocket, "SSTieFactor", 1.0) or 1.0)
             expression = None
             _, source_placement = plane_fit._def(source)
             if target is not None and source_placement is not None:
                 profile, local_dir = self._pd_end_dir(pocket)
                 direction = source_placement.Rotation.multVec(local_dir)
+                toward = direction if factor > 0 else -direction   # ÷-2: the end goes away from the face (T345)
                 start = source_placement.multVec(profile.Placement.Base)
-                plane = self.tie_plane(target, pocket, start, direction)
+                plane = self.tie_plane(target, pocket, start, toward)
                 if plane is not None:
-                    depth = (plane[0] - start).dot(direction)
+                    depth = (plane[0] - start).dot(toward)
                     if depth <= TOL:
                         raise OpError("The entire target plane must be ahead of the starting end")
-                    expression = plane_fit.parallel_length_expression(source, target, plane, start, direction)
+                    depth *= abs(factor)      # T345: a share of the way (÷2 halfway); 1 for an end on the face
+                    if depth <= TOL:
+                        raise OpError("That share of the way to the face is too small to make")
+                    expression = plane_fit.parallel_length_expression(source, target, plane, start, toward)
                     if expression is None:
                         # Not plain stock: FreeCAD can't follow the plane itself, so Napkin moves the end (T334).
                         if self._has_expr(pocket, "Length"):
@@ -258,7 +290,7 @@ class LinkActions:
                 self.break_length_link(pocket, pocket.SSTieLength)
             else:
                 previous = pocket.ExpressionEngine
-                pocket.setExpression("Length", f"max(0.000001 mm; {expression})")
+                pocket.setExpression("Length", self.share_expression(expression, factor))
                 if abs(depth - pocket.SSTieLength.Value) <= 1e-8 and pocket.ExpressionEngine == previous:
                     continue
                 pocket.SSTieLength = depth
@@ -275,4 +307,6 @@ class LinkActions:
         feat.Length = value
         if hasattr(feat, "SSTiedBoard"):
             feat.SSTiedBoard = ""
+        if hasattr(feat, "SSTieFactor"):
+            feat.SSTieFactor = 1.0
         feat.SSTiedTo = ""

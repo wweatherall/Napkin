@@ -115,6 +115,9 @@ func run() -> void:
 
 	await _pocket_floor_tie()
 	await _linked_pull()
+	await _linked_share()
+	await _share_edge_cases()
+	await _share_past_and_back()
 	await _reveal_occluders()
 	await _hover_and_drag_cache()
 	await _filleted_strip()
@@ -359,6 +362,90 @@ func _linked_pull() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("a cancelled linked preview leaves no op", m.doc.ops.back() == typed and not push.state.has("edge_fit"),
 		[m.doc.ops.back(), push.state])
+
+
+func _linked_share() -> void:
+	"""T345: pointing at another board's face and typing /2 goes halfway there and stays linked; Properties shows the
+	cell as a chip with its share, and /3 there changes the share."""
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + harness._plank(2, Vector3(300, 0, 0), Vector3(40, 40, 60))
+	await harness._fresh("linked_share", ops)
+	await harness._view(Vector3(200, 50, 30), -30, -40, 0.6)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	var push = m.tools["push"]
+	var corner := Vector3(300, 0, 60)
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(corner, 10)
+	await harness._key(KEY_ALT)                         # join into the board it was drawn on
+	harness._ok("the linked tip offers /2", "/2 halfway" in push.tip(), push.tip())
+	await harness._type("/2\n")
+	await harness._wait_wave()
+	var halved: Dictionary = m.doc.ops.back()
+	var to_face: Dictionary = halved.get("to_face", {})
+	harness._ok("/2 sends half the way, linked to b2's top with factor 0.5", halved.type == "push_pull"
+		and is_equal_approx(halved.get("distance", 0.0), 21.0) and to_face.get("body", "") == harness.id("b2")
+		and is_equal_approx(float(to_face.get("factor", 0.0)), 0.5), halved)
+	var b1 := harness.id("b1")
+	var volume := func(): return float(harness._bodies().get(b1, {}).get("volume_mm3", 0.0))
+	harness._ok("it reaches halfway", absf(volume.call() - (200.0 * 100 * 18 + 50.0 * 50 * 21)) < 0.1, volume.call())
+	# Properties: the length is a linked cell with a chip naming b2's top and its share.
+	m.set_tool("select")
+	m.properties_panel.show()
+	m.sel.set_selection([b1])
+	await harness._wait_properties()
+	var panel = m.properties_panel
+	var rows: Array = panel.find_children("link_*", "", true, false)
+	var share_label = rows[0].find_child("share", true, false) if not rows.is_empty() else null
+	var ref_label = rows[0].find_child("reference", true, false) if not rows.is_empty() else null
+	harness._ok("Properties shows the linked cell as a chip with ÷ 2", rows.size() == 1 and share_label != null
+		and share_label.text == "÷ 2" and ref_label != null and "top face" in ref_label.text,
+		[rows.size(), share_label.text if share_label else null, ref_label.text if ref_label else null])
+	var entry := _find_link_entry(panel.data)
+	if not entry.is_empty():
+		panel.submit_value(entry, "/3")
+		await harness._wait_wave()
+		harness._ok("/3 in the cell sends the share and goes a third of the way",
+			str(m.doc.ops.back().get("value", "")) == "/3" and absf(volume.call() - (200.0 * 100 * 18 + 50.0 * 50 * 14)) < 0.1,
+			[m.doc.ops.back(), volume.call()])
+	else:
+		harness._ok("/3 in the cell sends the share and goes a third of the way", false, panel.data)
+	m.properties_panel.hide()
+	# A separate piece (no Option) at /2 is a new board tied the same way, not fitted.
+	await harness._fresh("linked_share_separate", ops)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(corner, 10)
+	await harness._type("/2\n")
+	await harness._wait_wave()
+	var sep: Dictionary = m.doc.ops.back()
+	harness._ok("a separate piece at /2 is a new board linked with factor 0.5", sep.type == "new_board"
+		and is_equal_approx(sep.get("distance", 0.0), 21.0) and not sep.has("fit")
+		and is_equal_approx(float(sep.get("to_face", {}).get("factor", 0.0)), 0.5), sep)
+	# With no face under the pointer, /2 is refused and nothing is sent.
+	var before: Dictionary = m.doc.ops.back()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(20, 20, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(20, 20, 40), 10)
+	await harness._type("/2\n")
+	await harness._frames(2)
+	harness._ok("/2 with no linked face sends nothing", m.doc.ops.back() == before, m.doc.ops.back())
+	await harness._key(KEY_ESCAPE)
+
+
+func _find_link_entry(x) -> Dictionary:
+	if x is Dictionary:
+		if x.get("link") is Dictionary: return x
+		for v in x.values():
+			var found := _find_link_entry(v)
+			if not found.is_empty(): return found
+	elif x is Array:
+		for v in x:
+			var found := _find_link_entry(v)
+			if not found.is_empty(): return found
+	return {}
 
 
 func _reveal_occluders() -> void:
@@ -614,3 +701,110 @@ func _check_separate_icon_and_selection() -> void:
 		and sel.body_assembly.get(linked_piece, "") == "" and sel.unit_of(linked_piece).get("bodies") == [linked_piece],
 		[linked_op, sel.body_assembly, sel.unit_of(linked_piece)])
 
+
+func _share_edge_cases() -> void:
+	"""T345 edge cases a challenger found: a share that equals a through depth, a whole-board fit, a moved-off pointer, ÷ in Move."""
+	# 1. b2's top lies 36 below b1's top, b1 is 18 thick: /2 is exactly b1's thickness, which the tool reads as through.
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + harness._plank(2, Vector3(300, 0, -40), Vector3(40, 40, 22))
+	await harness._fresh("share_edge_through", ops)
+	await harness._view(Vector3(200, 50, 0), -30, -40, 0.6)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	var push = m.tools["push"]
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(300, 0, -18), 10)
+	var st_before: Dictionary = push.state.duplicate()
+	harness._ok("setup: the end snapped to b2's top (cut, tie_only)", st_before.has("edge_fit") and st_before.get("tie_only", false)
+		and float(st_before.get("dist", 0.0)) < 0.0, [st_before.get("dist"), st_before.get("edge_fit"), push.tip()])
+	await harness._type("/2\n")
+	await harness._wait_wave()
+	var cut: Dictionary = m.doc.ops.back()
+	harness._ok("/2 whose depth equals the board's thickness stays linked (to_face with factor 0.5, not a bare through)",
+		cut.get("type", "") == "push_pull" and float(cut.get("to_face", {}).get("factor", 0.0)) == 0.5, cut)
+	# 2. A whole board's end fitted to a face: /2 is refused and nothing is sent.
+	var ops2 := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + harness._plank(2, Vector3(300, 0, 0), Vector3(40, 40, 60))
+	await harness._fresh("share_edge_fit", ops2)
+	await harness._view(Vector3(200, 50, 30), -30, -40, 0.6)
+	var before: Dictionary = m.doc.ops.back()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(100, 50, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(300, 0, 60), 10)
+	var fit_state: Dictionary = push.state.duplicate()
+	await harness._type("/2\n")
+	await harness._frames(4)
+	harness._ok("/2 on a whole-board fit sends nothing", m.doc.ops.back() == before,
+		[m.doc.ops.back(), fit_state.get("edge_fit"), fit_state.get("tie_only")])
+	await harness._key(KEY_ESCAPE)
+	# 3. Point at b2's corner, then move the pointer off it: /2 must not use the face no longer pointed at.
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	before = m.doc.ops.back()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(300, 0, 60), 10)
+	await harness._drag_to(Vector3(150, 80, 40), 10)
+	var off_state: Dictionary = push.state.duplicate()
+	await harness._type("/2\n")
+	await harness._frames(4)
+	harness._ok("/2 after the pointer left the face sends nothing", m.doc.ops.back() == before,
+		[m.doc.ops.back(), off_state.get("edge_fit"), off_state.get("dist")])
+	await harness._key(KEY_ESCAPE)
+	# 4. ÷2 typed in Move (no linked Move yet): nothing harmful, no op with a bad vector.
+	before = m.doc.ops.back()
+	m.set_tool("select")
+	m.sel.set_selection([harness.id("b1")])
+	await harness._frames(2)
+	await harness._key(KEY_M)
+	await harness._drag_to(Vector3(100, 50, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(120, 50, 18), 10)
+	await harness._type("÷2\n")
+	await harness._frames(6)
+	var after: Dictionary = m.doc.ops.back()
+	harness._ok("÷2 in Move sends nothing or a finite move", after == before or (after.get("type", "") == "move"
+		and Array(after.get("vector", [])).all(func(x): return is_finite(float(x)))), after)
+	await harness._key(KEY_ESCAPE)
+
+
+func _share_past_and_back() -> void:
+	"""T345, William on PR #10: any share but 0 does what the arithmetic says. /0.5 goes twice the way, past the face;
+	/-4 goes a quarter of the way the other way (a pull toward the face becomes a cut); /0 sends nothing."""
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + harness._plank(2, Vector3(300, 0, 0), Vector3(40, 40, 60))
+	await harness._fresh("share_past_and_back", ops)
+	await harness._view(Vector3(200, 50, 30), -30, -40, 0.6)
+	var push = m.tools["push"]
+	var b1 := harness.id("b1")
+	var volume := func(): return float(harness._bodies().get(b1, {}).get("volume_mm3", 0.0))
+	var plank := 200.0 * 100 * 18
+	var spots := {"/0": Vector2(0, 50), "/2 mm": Vector2(0, 0), "/0.5": Vector2(60, 50), "/-4": Vector2(130, 50)}  # one square each
+	for typed in ["/0", "/2 mm", "/0.5", "/-4"]:
+		var x0: float = spots[typed].x
+		var y0: float = spots[typed].y
+		await harness._rect(Vector3(x0, y0, 18), Vector3(x0 + 25, y0 + 25, 18), "50,50")
+		await harness._wait_confirm()
+		var before: Dictionary = m.doc.ops.back()
+		var start: float = volume.call()
+		await harness._key(KEY_P)
+		await harness._drag_to(Vector3(x0 + 25, y0 + 25, 18), 10); await harness._press()
+		await harness._drag_to(Vector3(300, 0, 60), 10)
+		await harness._key(KEY_ALT)                         # join into the board it was drawn on
+		await harness._type(typed + "\n")
+		if typed in ["/0", "/2 mm"]:
+			await harness._frames(4)
+			harness._ok(typed + " sends nothing", m.doc.ops.back() == before, m.doc.ops.back())
+			await harness._key(KEY_ESCAPE)
+			continue
+		await harness._wait_wave()
+		var op: Dictionary = m.doc.ops.back()
+		var factor := float(op.get("to_face", {}).get("factor", 0.0))
+		if typed == "/0.5":
+			harness._ok("/0.5 sends twice the way, past the face, linked with factor 2", op.get("type", "") == "push_pull"
+				and is_equal_approx(float(op.get("distance", 0.0)), 84.0) and is_equal_approx(factor, 2.0), op)
+			harness._ok("/0.5 reaches past the face", absf(volume.call() - (start + 50.0 * 50 * 84)) < 0.1,
+				[volume.call(), start])
+		else:
+			harness._ok("/-4 sends a cut a quarter of the way the other way, linked with factor -0.25",
+				op.get("type", "") == "push_pull" and is_equal_approx(float(op.get("distance", 0.0)), -10.5)
+				and is_equal_approx(factor, -0.25), op)
+			harness._ok("/-4 cuts into the board", absf(volume.call() - (start - 50.0 * 50 * 10.5)) < 0.1,
+				[volume.call(), start])

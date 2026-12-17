@@ -530,6 +530,30 @@ class PanelValues:
         return dict(key=key, label=label, value=value, unit=unit, calculated=calculated, source=source,
                     source_mm=list(source_mm), edit=edit)
 
+    def length(self, key, label, feat):
+        """A Pad's or Pocket's Length: a plain value, or a cell linked to another board's face (T345, T334). A linked
+        cell says what it comes from like a spreadsheet formula (`= Board 2 top face ÷ 2`) and carries `link` for the
+        panel's chip; typing a number there makes it a plain number (the link breaks, as William's rule says), typing
+        ÷3 keeps the link and changes its share (`apply`)."""
+        target = self.model.bodies().get(getattr(feat, 'SSTiedBoard', '') or '')
+        if target is None:
+            return self.field(key, label, float(feat.Length), feat, 'Length')
+        import plane_fit
+        _, normal = plane_fit._frame_to_world(plane_fit._target_frame(target), V(), feat.SSTieNormal)
+        factor = float(getattr(feat, 'SSTieFactor', 1.0) or 1.0)
+        divisor = round(1.0 / factor, 9)     # /3 is 3, not 3.0000000000000004; ÷1.0000001 still shows
+        face = _face_word(normal) + ' face'
+        share = '' if factor == 1.0 else f' ÷ {divisor:.10g}'
+        row = self.row(feat, 'Length')
+        expected = dict(value=row['value'], expression=row['expression']) if row is not None else None
+        field = self.field(key, label, float(feat.Length), calculated=True,
+                           source=f'= {target.Label} {face}{share}', source_mm=[float(feat.Length) / abs(factor)],
+                           edit=dict(object=feat.Name, property='Length', template='{}', expected=expected))
+        field['link'] = dict(board=target.BodyId, label=target.Label, face=face, factor=factor, divisor=divisor,
+                             distance_mm=float(feat.Length) / abs(factor),
+                             can_share=hasattr(feat, 'SSTieFactor'))
+        return field
+
     def shape(self, base, key):
         """A 2D shape's own values: its sizes and its turn on its face.
 
@@ -583,7 +607,7 @@ class PanelValues:
                        for i, c in enumerate('xyz')]
         sections = [dict(key='shape', title=kind, main=True, fields=fields),
                     dict(key='pull', title='Pull', main=True,
-                         fields=[self.field('pull.length', 'Length', float(main.Length), main, 'Length')])]
+                         fields=[self.length('pull.length', 'Length', main)])]
         for number, feat in enumerate(pd_features[1:], 1):
             key = f'feature{number}'
             base = feat.Profile[0] if getattr(feat, 'Profile', None) else None
@@ -603,8 +627,7 @@ class PanelValues:
                 fields.append(self.field(key + '.depth', 'Depth', float(feat.Length), calculated=True,
                                          source='through the board'))
             else:
-                fields.append(self.field(key + '.depth', 'Depth' if cut else 'Length', float(feat.Length),
-                                         feat, 'Length'))
+                fields.append(self.length(key + '.depth', 'Depth' if cut else 'Length', feat))
             sections.append(dict(key=key, title=f"{kind} and {'cut' if cut else 'pull'}",
                                  note=f'on the {_face_word(normal)} face', fold=True, summary=summary,
                                  summary_mm=summary_mm, fields=fields))
@@ -907,6 +930,44 @@ def step_back_to_edit(model, bid, obj):
     model.add_status_note(f"{board_label(bid)} is at step {at + 1} now: click the later steps to put them back")
 
 
+def _check_length_expression(obj, text):
+    """A length stays a length (William, PR #10): an expression for a Length has to come out in length units, or be
+    plain arithmetic on numbers (read as mm, like a typed 25). 10 mm * 10 mm is an area and 30 mm / 2 mm a ratio: both
+    would quietly become millimetres in FreeCAD, so they are refused."""
+    import re
+    try:
+        q = obj.evalExpression(text)
+    except Exception as e:
+        raise ValueError(f'Enter a numeric FreeCAD expression ({e})')
+    unit = getattr(q, 'Unit', None)
+    if unit is None or unit == App.Units.Quantity('1 mm').Unit:
+        return
+    if unit == App.Units.Quantity('1').Unit and re.fullmatch(r'[0-9 .+*/()^-]+', text):
+        return
+    if unit == App.Units.Quantity('1 mm^2').Unit:
+        raise ValueError('That comes out as an area, not a length: a length times a length is an area')
+    if unit == App.Units.Quantity('1').Unit:
+        raise ValueError('That comes out as a plain ratio, not a length: a length over a length has no unit')
+    raise ValueError(f'That comes out in {unit}, not a length')
+
+
+def typed_share(text):
+    """The divisor of a typed share of the way to a linked face (T345): ÷2 or /2 is 2, ÷1.5 is 1.5. None for anything
+    else. Any number but 0 (T345 PR #10): ÷0.5 ends twice as far, past the face, ÷-2 half the way the other way;
+    the viewport's `Units.parse_share` agrees."""
+    import re
+    m = re.fullmatch(r'\s*[÷/]\s*(-?[0-9]*\.?[0-9]+)\s*', text)
+    if m is None:
+        if re.match(r'\s*[÷/]', text):
+            # ÷2 mm would make a length into a ratio: a share divides by a plain number (William, PR #10)
+            raise ValueError('Divide by a plain number, like /2: dividing a length by a length leaves no length')
+        return None
+    divisor = float(m.group(1))
+    if not math.isfinite(divisor) or divisor == 0.0:
+        raise ValueError("Can't divide by 0")
+    return divisor
+
+
 def apply(model, op):
     if op['body'] not in model.bodies():
         drawing = model.editable_drawing(op['body'])
@@ -927,9 +988,27 @@ def apply(model, op):
         raise ValueError('Property changed; refresh before editing it')
     text = str(op['value']).strip()
     step_back_to_edit(model, op['body'], obj)
+    if path == 'Length' and getattr(obj, 'SSTiedBoard', ''):
+        divisor = typed_share(text) if op.get('mode') == 'value' else None
+        if divisor is not None:            # ÷3 in a linked cell: the same link, another share of the way (T345)
+            if not hasattr(obj, 'SSTieFactor'):
+                raise ValueError('Pull this end to the face again to give it a share')
+            factor = float(obj.SSTieFactor or 1.0)
+            if (divisor > 0) != (factor > 0):
+                # the end's feature runs one way; the other sign turns it round, a new pull (a question in PR #10)
+                raise ValueError('That sign turns the end the other way: pull it to the face again with that share')
+            way = obj.SSTieLength.Value / abs(factor)
+            if way / abs(divisor) <= TOL:
+                raise ValueError('That share is too small to make: the end would barely move')
+            obj.SSTieFactor = 1.0 / divisor
+            return list(model.bodies())
+        # a plain number or an expression of its own: the link breaks, as William's rule says (T345)
+        model.break_length_link(obj, obj.Length)
     if op.get('mode') == 'expression':
         if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
             raise ValueError('Enter a numeric FreeCAD expression')
+        if row['kind'] == 'length':
+            _check_length_expression(obj, text)
         obj.setExpression(path, text)
     elif op.get('mode') == 'value':
         if row['kind'] == 'text':
