@@ -199,9 +199,13 @@ Notes under the table:
   Declare `requires = ("NN_earlier.py",)` when consuming earlier ops; missing or out-of-order prerequisites fail
   before the fixture opens. The full scenario run discovers new files automatically. In FreeCAD, pass script
   flags after `--`: `--lane K/N` to run one lane, `--dense` to select the level-1 models and their requirements,
-  `--models LIST` to run comma-separated scenario model filenames, `--deep` to also save, reopen and rebuild after each step, and `--update-cost` on a full single level-1 run to
-  refresh `tests/scenario_cost.json`. The merge gate enables deep checks (`NAPKIN_SCENARIO_DEEP=1`) for the full feature
-  suite, when `worker/test_scenario.py` covers a changed file, and whenever a save/undo path file (`DEEP_SCENARIO_FILES`
+  `--models LIST` to run comma-separated scenario model filenames, `--deep` to also save, reopen and rebuild after each step, and `--update-cost` on a full single run to
+  refresh `tests/scenario_cost.json` (level 1 records `seconds`, `--deep` records `deep_seconds`; lanes are planned from
+  each unchanged model's timing). Whenever every model runs, `tools/featuretest.sh` splits the scenario into
+  `SCENARIO_FULL_LANES` lanes (default twice `FEATURE_JOBS`) and starts them first. A model deep-checks each kind of step
+  once (`op_shape`: op types, fields, flags and behaviour words; a step that only changes values gets the step
+  invariants only) and reuses its earlier fresh build and reload of an identical op list and state. The night run enables deep checks (`NAPKIN_SCENARIO_DEEP=1`) for every model; the merge gate, full
+  or not, enables them when `worker/test_scenario.py` covers a changed file, and whenever a save/undo path file (`DEEP_SCENARIO_FILES`
   in `tools/test_scope.py`) changes.
   Every `Session.sync` a model makes (in `step()` or directly, in any session) is a step, checked by
   `Scenario.model` in `scenario/context.py`: valid solids, positive finite volume, materials, unit grain, op status,

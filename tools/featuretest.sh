@@ -8,6 +8,9 @@
 #   tools/featuretest.sh [--tools-only] [outdir]  exit status 0 = all passed; prints one summary line
 #   tools/featuretest.sh [--tools-only] --list    what it found and how it runs each, without running them
 #   tools/featuretest.sh --dense [--list] [outdir]    dense set plus tests covering changed files
+# Every scenario model runs (full mode, or dense with test_scenario.py affected): the scenario is split into
+# SCENARIO_FULL_LANES processes (default twice FEATURE_JOBS) and they start first, the longest work (T-gate probe,
+# 2026-12-17: one deep scenario process was 707 s of a 736 s feature run; in lanes the run is about 290 s on 4 cores).
 FC=/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd
 GD=/Applications/Godot.app/Contents/MacOS/Godot
 TAG='^[A-Z][A-Z -]* TESTS: [0-9]+ passed, [0-9]+ failed'
@@ -163,6 +166,16 @@ for arg in "$@"; do
   esac
 done
 
+# The feature tests run FEATURE_JOBS at a time (default cores - 2); the whole scenario runs in twice that many lanes
+# so its lanes pack around the other tests.
+if [ -z "${FEATURE_JOBS:-}" ]; then
+  NCPUS=$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
+  FEATURE_JOBS=$((NCPUS > 2 ? NCPUS - 2 : 1))
+fi
+[ "$FEATURE_JOBS" -ge 1 ] 2>/dev/null || FEATURE_JOBS=1
+FULL_LANES=${SCENARIO_FULL_LANES:-$((FEATURE_JOBS * 2))}
+[ "$FULL_LANES" -ge 1 ] 2>/dev/null || FULL_LANES=1
+
 SCENARIO_LANES=0
 if [ "$DENSE" -eq 1 ] && [ "$TOOLS_ONLY" -eq 0 ]; then
   PLAN=$(dense_plan) || PLAN="full (could not read the dense test plan)"
@@ -176,8 +189,9 @@ if [ "$DENSE" -eq 1 ] && [ "$TOOLS_ONLY" -eq 0 ]; then
   fi
 fi
 
-# name | command, one per selected test file or scenario lane
+# name | command, one per selected test file or scenario lane; the scenario's lanes go first (SCENARIO_TESTS)
 TESTS=()
+SCENARIO_TESTS=()
 for f in worker/test_*.py tools/test_*.py viewport/test_*.gd; do
   [ -f "$f" ] || continue
   [ "$TOOLS_ONLY" -eq 1 ] && [[ "$f" != tools/* ]] && continue
@@ -185,19 +199,21 @@ for f in worker/test_*.py tools/test_*.py viewport/test_*.gd; do
      [[ "$SELECTED" != *$'\n'"$f"$'\n'* ]]; then continue; fi
   test_runner_for "$f"
   [ -z "$TEST_CMD" ] && continue
-  if [ "$SCENARIO_LANES" -gt 0 ] && [ "$f" = worker/test_scenario.py ]; then
-    SCENARIO_ARGS=--dense
-    if [[ "$SELECTED" == *$'\n'"$f"$'\n'* ]]; then
-      SCENARIO_ARGS=
-      echo "features mode: running all scenario models (affected)"
+  if [ "$f" = worker/test_scenario.py ]; then
+    count=$SCENARIO_LANES; SCENARIO_ARGS=" --dense"
+    if [ "$SCENARIO_LANES" -eq 0 ] || [[ "$SELECTED" == *$'\n'"$f"$'\n'* ]]; then
+      count=$FULL_LANES; SCENARIO_ARGS=""
+      [ "$SCENARIO_LANES" -gt 0 ] && echo "features mode: running all scenario models (affected)"
     fi
-    for ((lane=1; lane<=SCENARIO_LANES; lane++)); do
-      TESTS+=("$TEST_NAME-$lane|$TEST_CMD -- --lane $lane/$SCENARIO_LANES $SCENARIO_ARGS")
+    if [ "$count" -eq 1 ] && [ -z "$SCENARIO_ARGS" ]; then SCENARIO_TESTS+=("$TEST_NAME|$TEST_CMD"); continue; fi
+    for ((lane=1; lane<=count; lane++)); do
+      SCENARIO_TESTS+=("$TEST_NAME-$lane|$TEST_CMD -- --lane $lane/$count$SCENARIO_ARGS")
     done
     continue
   fi
   TESTS+=("$TEST_NAME|$TEST_CMD")
 done
+TESTS=("${SCENARIO_TESTS[@]}" "${TESTS[@]}")
 
 if [ "$LIST" -eq 1 ]; then
   for t in "${TESTS[@]}"; do
@@ -224,11 +240,6 @@ if [ "$OUT_PARENT" = "$TMP_REAL" ]; then
 else
   export GIT_CEILING_DIRECTORIES="$OUT_PARENT:$TMP_REAL"
 fi
-if [ -z "${FEATURE_JOBS:-}" ]; then
-  NCPUS=$(sysctl -n hw.ncpu 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
-  FEATURE_JOBS=$((NCPUS > 2 ? NCPUS - 2 : 1))
-fi
-[ "$FEATURE_JOBS" -ge 1 ] 2>/dev/null || FEATURE_JOBS=1
 renice +10 $$ >/dev/null 2>&1 || true
 
 PIDS=()

@@ -288,15 +288,6 @@ func _last_rect() -> Array:
 	var rs := m.doc.ops.filter(func(o): return o["type"] == "rect")
 	return [rs.size(), rs.back()["size"] if not rs.is_empty() else null]
 
-func _board_ops(w: float, h: float) -> Array:
-	return [{"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [w, 200]},
-		{"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "distance": h, "body": "b1"}]
-
-func _top() -> float:
-	for b in m.doc.confirmed_boards:
-		if b["id"] == "b1": return b["world_bbox"][5]
-	return -1.0
-
 func _ok(name: String, cond: bool, detail = "", slack := 0.0) -> void:
 	_q[0 if cond else 1] += 1
 	if not cond:

@@ -7,7 +7,7 @@ extends Node
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
 # the suites that run with 'New board' off, as the app starts
-const NEW_BOARD_OFF := ["quick", "join", "reject", "snap", "rect", "undo", "shell", "perf", "line", "gesture", "lifecycle"]
+const NEW_BOARD_OFF := ["quick", "perf", "line", "gesture", "lifecycle"]
 var m: Main
 var harness: Harness
 

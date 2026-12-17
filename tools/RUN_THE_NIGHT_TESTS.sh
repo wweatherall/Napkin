@@ -1,6 +1,6 @@
 #!/bin/bash
-# Night batch (T173, P94): on a fresh worktree of origin/main, run the full gate (GATE_FULL=1, recorded suites
-# included), then the worker and GDScript mutators for the rest of NIGHT_BUDGET_MINUTES (default 240).
+# Night batch (T173, P94): on a fresh worktree of origin/main, run the full gate (GATE_FULL=1 GATE_DEEP_ALL=1:
+# recorded suites and every deep save check included), then the worker and GDScript mutators for the rest of NIGHT_BUDGET_MINUTES (default 240).
 # Appends one JSON line per night to .git/napkin-night.jsonl.
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -62,7 +62,7 @@ if [ "$SCREEN_LOCKED" -eq 1 ]; then
   GATE_RC=${PIPESTATUS[0]}
 else
   (
-    cd "$WT" && GATE_FULL=1 NAPKIN_ANY_CHECKOUT=1 tools/gate.sh
+    cd "$WT" && GATE_FULL=1 GATE_DEEP_ALL=1 NAPKIN_ANY_CHECKOUT=1 tools/gate.sh
   ) 2>&1 | tee "$GATE_LOG"
   GATE_RC=${PIPESTATUS[0]}
 fi
