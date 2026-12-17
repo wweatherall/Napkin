@@ -4,7 +4,7 @@ Auto-discovered `RowActions`, split from move.py (H337): move, copy, detach and 
 and call into these. Behaviour unchanged."""
 import json
 import FreeCAD as App
-from board_kinds import (is_row, linear_host_body, outside_base, outside_dependents, outside_features,
+from board_kinds import (is_row, linear_host_body, outside_dependents,
                          outside_member_shape, row_answers, row_host, row_kind)
 from common import OpError, TOL, V, add_props, board_label, unit
 from naming import set_label
