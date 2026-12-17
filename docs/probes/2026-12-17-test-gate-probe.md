@@ -93,7 +93,6 @@ Godot is not installed here, so the Godot side below is untested and its saving 
 |---|---|---|
 | Deep checks repeated on a step that only changes numbers (another fit value, another move length) in kinds of ops the model already deep-checked | save/reload and fresh build equal live at that step | the first step of that kind in the same model gets the full deep check; every step still gets the step invariants. Kinds keep op types, fields, flags and behaviour words (`type`, `mode`, `kind`, `property`, `cut_type`, `depth_type`, `preset`): 161 of 860 distinct deep checks skipped |
 | Save/reload repeated on an op list already reloaded with the same live state and accepted ops (undo, redo, back to the fixture) | save/reload equals live | the earlier reload of the same state; recorded as a pass "same state as an earlier reload" |
-| `worker/test_partdesign_bodies.py` hole run: 48 holes → 6 | one hole run makes one Pocket with one circle per hole in one sketch; undoing the last hole restores the run without it; volume | the same checks on 6 holes (3 × 2, so both directions). The 48-hole run was the A22b speed test; its speed is a benchmark, not a gate check. 66 s → 10 s CPU |
 | `viewport/tests/suites/rect.gd` (`--recttest`) | click-click, press-drag and a wobbly click (I29) | `tests/quick/rect.gd` §1, which asserts the same three |
 | `suites/snap.gd` (`--snaptest`) | midpoint, edge, corner, grid, own face ignored, push snapping to another board's height (I03b, I23) | `tests/quick/snap.gd` §4 |
 | `suites/undo.gd` (`--undotest`) | 22 undos, rebuild at the 21st (A28) | `tests/quick/undo.gd` §6 |
@@ -119,3 +118,15 @@ of git fixtures is the largest). Options, each needing William's call:
 | Make `content_sha256` in the worker's save faster (`finalize_fcstd`; `ET.canonicalize` was 30 s of the 38 s of saves in four heavy models) | about 60–90 s | app code, also speeds every save for William; needs its own job |
 | Stack `test_integrate`'s git fixtures (one repo, many checks) | about 30–40 s | a large rewrite of a test file other jobs edit often |
 | Fold the six recorded suites into quick sections, keeping their reference comparisons | Godot launches, not measured here | medium; needs Godot to test |
+
+### Decided with William, 2026-12-17 14:00Z
+
+- **Deep save checks run at night.** The night run sets `GATE_DEEP_ALL=1` and deep-checks every model. A full gate
+  (`GATE_FULL=1`) runs them only when a change calls for them, as the day gate does (`tools/test_scope.py select`:
+  `worker/test_scenario.py` covers a changed file, or a save/undo file changed).
+- **The 48-hole run stays.** I had cut `worker/test_partdesign_bodies.py`'s hole run to 6 holes (66 s → 10 s); William
+  uses it as a benchmark, so it is back as on main.
+
+**Full gate feature stage now: 1016 s CPU on main → 481 s (−53%)**, wall 799 s → 206 s, same settings, 48-hole run
+included. Scenario 2941 passed (the deep save/reload checks are the 92 that moved to the night run) with the same 5
+environment-only failures; every other FreeCAD-side test file the same as main. Godot side still untested here.
