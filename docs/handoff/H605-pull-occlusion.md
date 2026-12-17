@@ -35,7 +35,7 @@ Changed from the brief: it didn't list viewport/test_tool_context.gd; I added re
 Changed from the brief: it asked for a cut as well as a pull; the new test only pulls (the face-behind snap for a cut is into the board being worked on, which is never faded).
 Changed from the brief: it asked for before/during/after views; I couldn't run Godot, so the test's checks stand in for them.
 Behaviour choices: a board is in the way only of a place on a face parallel to the pushed face (or of the moving end), so sweeping the pointer across a board's side doesn't fade it; T378 "obscure plausible targets along the working direction".
-Behaviour choices: faded boards keep their edge lines, at 22% of their colour (REVEAL_ALPHA, tunable), so the assembly stays readable; T378.
+Behaviour choices: faded boards keep their edge lines and their faces stay at 22% opacity (REVEAL_ALPHA, tunable), so the assembly stays readable; T378.
 Behaviour choices: a board with its own override (a running wave, a ghost, a sibling tint) keeps its look while faded and only lets picks through; T378 "respect existing transparency".
 Follow-up: a rectangle drawn on a faded board still catches the pointer (its collider is on layer 2 and isn't moved).
 Follow-up: run `_reveal_occluders` with Godot and look at it on screen; the walls' positions assume `_view(..., 0, -8, 1.6)` looks at them from the front, and the first check says so if it doesn't.
