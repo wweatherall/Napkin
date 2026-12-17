@@ -312,6 +312,21 @@ check("a constant or function added to a length is in the model units", near("10
 for text in ["1in 6", "1\" 6", "1in 6 * 2"]:
     ok, why = refused(lambda t=text: evaluate(t, "ft"), "after inches")
     check(f"a bare number after inches is refused, not guessed: {text}", ok, why)
+check("feet can be a fraction, a mixed number or have an exponent (challenger round 2)",
+      near("1/2' 6", "mm", 304.8) and near("3/4' 2\"", "mm", 279.4) and near("1 1/2' 6", "mm", 609.6)
+      and near("1e1' 6", "mm", 3200.4) and near("2e0' 6\"", "mm", 762))
+check("a tight fraction after feet is inches; with spaces it divides", near("1' 1/2", "mm", 317.5)
+      and near("1' 6 / 2", "mm", 228.6) and near("1' 6.5 / 2", "mm", 234.95))
+check("measures written side by side still add", near("5' 6\" 2 1/2\"", "mm", 1739.9))
+for text in ["1' 6\" 2", "1ft 6in 2", "1' 6\" .5", "1' 6\" 3/4"]:
+    ok, why = refused(lambda t=text: evaluate(t, "in"), "after inches")
+    check(f"a bare number after feet and inches is refused: {text}", ok, why)
+for text in ["(3 * 1 in) 2", "(3 * 1 in)(2)"]:
+    ok, why = refused(lambda t=text: evaluate(t))
+    check(f"typed brackets side by side are not added: {text}", ok, why)
+for text, word in [("2' 6 + 1 mm * 1 mm", "2' 6 + 1 mm * 1 mm"), ("1 1/2\" + 1 mm * 1 mm", "1 1/2\" + 1 mm * 1 mm")]:
+    ok, why = refused(lambda t=text: evaluate(t), word)
+    check(f"a units error quotes what was typed: {text}", ok and "* 1 in" not in why and "* 1 ft" not in why, why)
 ok, why = refused(lambda: evaluate("10 mm + 5 1/2"), "10 mm + 5 1/2")
 check("an error quotes what was typed, not the rewrite", ok and "* 1 mm" not in why, why)
 check("bare inside trig stays degrees", abs(evaluate("10 mm * sin(30) + 5", "mm") - 10) < 1e-9)

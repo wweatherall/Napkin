@@ -212,12 +212,12 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	# The rewriting in length_input.py, in the same order.
 	var number := "(?:\\d+\\.\\d+|\\d+|\\.\\d+)(?:[eE][+-]?\\d+)?"
 	var inch_part := "\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|" + number
+	var tail_part := "\\d+\\s+\\d+/\\d+|\\d+/\\d+|" + number
 	var after_tail := "(?=\\s*(?:$|[-+*/^)]))"
 	var marked := "(?!(?:%s)\\s*(?:\"|in|ft|'|mm|cm|m)(?![A-Za-z_]))" % inch_part   # 1' 1/4" already has its mark
-	t = _rx("(\\d\\s*(?:'|ft)\\s*)%s(%s)%s" % [marked, inch_part, after_tail]).sub(t, "$1$2\"", true)   # 1' 6 is 1' 6" (William, 2026-12-17)
-	t = _compounds(t, number)    # one value: 2 * 1' 6" is 36"
-	t = _rx("(\\* 1 in\\))\\s*(?=[\\d(.])").sub(t, "$1 + ", true)
-	if _rx("(?<=\\d)\\s*(?:\"|in)\\s*%s(?:%s)%s" % [marked, inch_part, after_tail]).search(t) != null: return _declined()   # 1in 6: the worker says why
+	t = _rx("(\\d\\s*(?:'|ft)\\s*)%s(%s)%s" % [marked, tail_part, after_tail]).sub(t, "$1$2\"", true)   # 1' 6 is 1' 6" (William, 2026-12-17)
+	if _rx("(?<=\\d)\\s*(?:\"|in)\\s*%s(?:%s)%s" % [marked, tail_part, after_tail]).search(t) != null: return _declined()   # 1in 6: the worker says why
+	t = _compounds(t, inch_part, number)    # one value: 2 * 1' 6" is 36"
 	t = _rx("(\\d+) +(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "($1 + $2) * 1 $3", true)
 	t = _rx("(?<=\\d)\\s*(['\"])\\s*(?=[\\d(])").sub(t, "$1 + ", true)
 	t = _rx("(ft|in)\\s+(?=[\\d(])").sub(t, "$1 + ", true)
@@ -228,6 +228,11 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 		if not w.get_string() in _WORDS: return _declined()
 	if _rx("[^0-9A-Za-z_ .+*/()^'\"-]").search(t) != null: return _declined()
 	t = bare_terms_in_unit(t, default_unit)
+	var depth := 0
+	for c in t:
+		if c == "(": depth += 1
+		elif c == ")": depth -= 1
+		if depth > 100: return _declined()   # FreeCAD's parser gives up long before this evaluator would
 	var tokens := _tokens(t)
 	if tokens.is_empty(): return _declined()
 	var at := [0]
@@ -262,15 +267,19 @@ static func _is_length(term: String) -> bool:
 
 
 ## A feet-and-inches measure in brackets, as _compound in length_input.py writes it.
-static func _compounds(t: String, number: String) -> String:
-	var rx := _rx("(?<![\\d.])(\\d+\\.\\d+|\\d+|\\.\\d+)\\s*(?:'|ft)\\s*(?:(\\d+)\\s+(\\d+\\s*/\\s*\\d+)|(%s|\\d+\\s*/\\s*\\d+))\\s*(?:\"|in)(?![A-Za-z_])" % number)
+static func _compounds(t: String, inch_part: String, number: String) -> String:
+	var rx := _rx("(?<![\\w.])(\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|%s)\\s*(?:'|ft)\\s*(%s)\\s*(?:\"|in)(?![A-Za-z_])(\\s*(?=[\\d(.]))?" % [number, inch_part])
 	var out := ""
 	var at := 0
 	for m in rx.search_all(t):
-		var inches := "(%s + %s)" % [m.get_string(2), m.get_string(3)] if m.get_string(2) != "" else "(%s)" % m.get_string(4)
-		out += t.substr(at, m.get_start() - at) + "(%s * 1 ft + %s * 1 in)" % [m.get_string(1), inches]
+		out += t.substr(at, m.get_start() - at) + "(%s * 1 ft + %s * 1 in)" % [_mixed(m.get_string(1)), _mixed(m.get_string(2))]
+		if m.get_start(3) != -1: out += " + "
 		at = m.get_end()
 	return out + t.substr(at)
+
+
+static func _mixed(part: String) -> String:
+	return "(" + _rx("(\\d+)\\s+(\\d+\\s*/\\s*\\d+)").sub(part, "$1 + $2", true) + ")"
 
 
 ## A plain number: digits or a constant, maybe in functions (sqrt(2), pi), with no unit anywhere.
