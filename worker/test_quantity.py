@@ -272,7 +272,7 @@ for text in ("deg", "rad", "1 in deg", "sin(30) deg", "1ft 6deg", "10 mm * sin(p
     ok, why = refused(lambda t=text: evaluate(t), "inside sin, cos or tan")
     check(f"{text!r} gets a plain refusal", ok, why)
 # challenger round 8: the deg/rad advice is only for angle mistakes; other errors keep their own words
-for text, word in (("10 mm * sin(30 deg", "parse"), ("1/0 + sin(30 deg)", "division")):
+for text, word in (("10 mm * sin(30 deg", "can't read"), ("1/0 + sin(30 deg)", "division")):
     ok, why = refused(lambda t=text: evaluate(t), word)
     check(f"{text!r} isn't blamed on deg", ok, why)
 check("pi rad and e rad still work", abs(evaluate("10 mm * cos(pi rad)") + 10) < 1e-9
@@ -344,8 +344,15 @@ check("pi ft 6 is one value too (challenger round 5)", near("2 * pi ft 6", "mm",
       and near("-pi ft 6", "mm", -(3.141592653589793 * 304.8 + 152.4)))
 ok, why = refused(lambda: evaluate("2^2 ft 6"))
 check("no function, no function message", ok and "function" not in why, why)
-ok, why = refused(lambda: evaluate("sqrt(4)^2 mm"))
-check("FreeCAD's two-line errors come out as one line about what was typed", ok and "\n" not in why and "sqrt(4)^2 mm" in why, why)
+check("a function as the base of a power, then a unit, reads under I35", near("sqrt(4)^2 mm", "in", 4))
+check("feet-and-inches divided by itself is a ratio (challenger round 6)", near("1' 6 * 1' 6 / 1' 6", "mm", 457.2)
+      and near("12 / 2' 6 * 1 mm", "mm", 12 / 762))
+check("a sole trailing unit covers constants and functions too (I35)", near("pi / 2 mm", "mm", 3.141592653589793 / 2)
+      and near("sqrt(2) / 2 in", "mm", 2 ** 0.5 / 2 * 25.4))
+for text in ["sin(1 mm)", "sqrt(4) ^ 2 mm + 1 mm", "2^(1 mm)", "2^(1 mm) + abs(1 mm)", "sqrt(2 mm)", "pi ^ 2 mm + 1 mm"]:
+    ok, why = refused(lambda t=text: evaluate(t))
+    check(f"one plain line, no FreeCAD wording: {text}", ok and "\n" not in why and "Quantity" not in why
+          and "function first" not in why and text in why, why)
 ok, why = refused(lambda: evaluate("10 mm + 5 1/2"), "10 mm + 5 1/2")
 check("an error quotes what was typed, not the rewrite", ok and "* 1 mm" not in why, why)
 check("bare inside trig stays degrees", abs(evaluate("10 mm * sin(30) + 5", "mm") - 10) < 1e-9)

@@ -26,16 +26,34 @@ _NUMBER = r"(?:\d+\.\d+|\d+|\.\d+)(?:[eE][+-]?\d+)?"
 _INCH_PART = rf"\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|{_NUMBER}"
 _TAIL_PART = rf"\d+\s+\d+\s*/\s*\d+|\d+/\d+|{_NUMBER}"   # a fraction after feet is written tight: 1' 1/4, while 1' 6 / 2 halves
 _AFTER_TAIL = r"(?=\s*(?:$|[-+*/^)]))"
-_MARKED = rf"(?!(?:{_INCH_PART})\s*(?:\"|in|ft|'|mm|cm|m)(?![A-Za-z_]))"   # 1' 1/4" already has its mark
+_MARKED = rf"(?!(?:{_TAIL_PART})\s*(?:\"|in|ft|'|mm|cm|m)(?![A-Za-z_]))"   # 1' 1/4" already has its mark
+_PLAIN_WORDS = "|".join(sorted([*shared_fact("length_functions"), *shared_fact("length_constants")], key=len, reverse=True))
 _VALUE_END = r"(?:\d|(?<![A-Za-z_])(?:pi|e))"   # what a unit mark follows: a digit or a constant (pi ft 6)
 _FEET_TAIL = re.compile(rf"({_VALUE_END}\s*(?:'|ft)\s*){_MARKED}({_TAIL_PART}){_AFTER_TAIL}")
 # After inches nothing smaller is understood, so a bare number there is refused rather than guessed (1in 6, 1' 6" 2).
 _INCH_TAIL = re.compile(rf"{_VALUE_END}\s*(?:\"|in)\s*{_MARKED}(?:{_TAIL_PART}){_AFTER_TAIL}")
 # A feet-and-inches measure is one value, so other operators can't split it: 2 * 1' 6" is 36", 2' 3" - 1' 6" is 9".
 # Feet can be a mixed number or a fraction (1 1/2' 6"); another measure written straight after it adds (5' 6" 2 1/2").
-_COMPOUND = re.compile(rf"(?<![\w.])(\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|{_NUMBER}|pi|e)\s*(?:'|ft)\s*({_INCH_PART})"
+_COMPOUND = re.compile(rf"(?<![\w.])(\d+\s+\d+/\d+|\d+/\d+|{_NUMBER}|pi|e)\s*(?:'|ft)\s*({_INCH_PART})"
                        r"\s*(?:\"|in)(?![A-Za-z_])(\s*(?=[\d(.]))?")
 _UNIT_WORD = re.compile(rf"(?<![A-Za-z_])(?:{_UNIT_PATTERN}|deg|rad)(?![A-Za-z_])")
+
+
+def _plain_error(message, typed):
+    """FreeCAD's parser and unit errors in one line of plain words about what was typed."""
+    first = message.split("\n")[0]
+    if "unit" in first.lower():
+        return f"The units don't match in {typed}"
+    if "First arg must be Quantity" in first:
+        for m in re.finditer(r"\^[\s+-]*", typed):
+            power = _bracket_at(typed, m.end()) if typed[m.end():m.end() + 1] == "(" else \
+                (re.match(r"[\w.]+", typed[m.end():]) or [""])[0]
+            if re.search(r"sqrt|abs|sin|cos|tan", power):
+                return f"Work out a power that uses a function first, in {typed}"
+        return f"Can't read {typed} as a length"
+    if "parse" in first.lower() or "'" in first:
+        return f"Can't read {typed} as a length"
+    return f"{first} in {typed}"
 
 
 def _bracket_at(s, i):
@@ -138,7 +156,7 @@ def evaluate(text, default_unit="mm"):
     text = re.sub(r"(ft|in)\s+(?=[\d(])", r"\1 + ", text)
     # A sole trailing unit applies to the scalar arithmetic before it:
     # 1-1/2" means (1-1/2) inches, never a mixed fraction.
-    scalar_unit = re.fullmatch(rf"([0-9 .+*/()^-]+)\s*({_UNIT_PATTERN})", text)
+    scalar_unit = re.fullmatch(rf"((?:[0-9 .+*/()^-]|{_PLAIN_WORDS})+)\s*({_UNIT_PATTERN})", text)
     if scalar_unit:
         text = "(" + scalar_unit[1] + ") * 1 " + scalar_unit[2]
     text = re.sub(rf"(\d+\s*/\s*\d+)\s*({_UNIT_PATTERN})", r"(\1) * 1 \2", text)
@@ -169,17 +187,7 @@ def evaluate(text, default_unit="mm"):
             if ANGLE_WORDS & set(re.findall(r"[A-Za-z_]+", text)) and "unit" in str(exc).lower():
                 raise ValueError("The units don't match here. If it's the angle: deg and rad go inside sin, cos or tan,"
                                  " on every number there, like sin(30 deg + 5 deg) or sin(pi / 6 * 1 rad)") from None
-            if "First arg must be Quantity" in str(exc) and re.search(r"\^.*(?:sqrt|abs|sin|cos|tan)", typed):
-                raise ValueError(f"Work out a power that uses a function first, in {typed}") from None
-            if text == typed and "\n" not in str(exc):
-                raise
-            if text in str(exc):                         # FreeCAD quotes the text: show what was typed
-                raise ValueError(str(exc).replace(text, typed)) from None
-            if "unit" in str(exc).lower():
-                raise ValueError(f"The units don't match in {typed}") from None
-            first = str(exc).split("\n")[0]                # FreeCAD's own words, without its copy of the text
-            raise ValueError(f"{first} in {typed}" if text == typed or text not in first
-                             else f"Can't read {typed} as a length") from None
+            raise ValueError(_plain_error(str(exc), typed)) from None
         if q.kind == "number":                           # a bare number is in the default unit
             mm = q.value * App.Units.Quantity("1 " + default_unit).Value
             if not math.isfinite(mm):

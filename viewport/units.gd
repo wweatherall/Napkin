@@ -214,7 +214,7 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	var inch_part := "\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|" + number
 	var tail_part := "\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+/\\d+|" + number
 	var after_tail := "(?=\\s*(?:$|[-+*/^)]))"
-	var marked := "(?!(?:%s)\\s*(?:\"|in|ft|'|mm|cm|m)(?![A-Za-z_]))" % inch_part   # 1' 1/4" already has its mark
+	var marked := "(?!(?:%s)\\s*(?:\"|in|ft|'|mm|cm|m)(?![A-Za-z_]))" % tail_part   # 1' 1/4" already has its mark
 	t = _rx("(\\d\\s*(?:'|ft)\\s*)%s(%s)%s" % [marked, tail_part, after_tail]).sub(t, "$1$2\"", true)   # 1' 6 is 1' 6" (William, 2026-12-17)
 	if _rx("(?<=\\d)\\s*(?:\"|in)\\s*%s(?:%s)%s" % [marked, tail_part, after_tail]).search(t) != null: return _declined()   # 1in 6: the worker says why
 	for m in _rx("(?<=\\d)\\s*(?:'|\"|ft|in)\\s*\\(").search_all(t):
@@ -227,7 +227,9 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	t = _rx("(\\d+) +(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "($1 + $2) * 1 $3", true)
 	t = _rx("(?<=\\d)\\s*(['\"])\\s*(?=[\\d(])").sub(t, "$1 + ", true)
 	t = _rx("(ft|in)\\s+(?=[\\d(])").sub(t, "$1 + ", true)
-	var scalar := _rx("^([0-9 .+*/()^-]+)\\s*(%s)$" % _unit_pattern).search(t)
+	var plain_words: Array = _FUNCS + _facts.get("length_constants", [])
+	plain_words.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
+	var scalar := _rx("^((?:[0-9 .+*/()^-]|%s)+)\\s*(%s)$" % ["|".join(plain_words), _unit_pattern]).search(t)
 	if scalar: t = "(" + scalar.get_string(1) + ") * 1 " + scalar.get_string(2)
 	t = _rx("(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "($1) * 1 $2", true)
 	for w in _rx("[A-Za-z_]+").search_all(t):
@@ -269,7 +271,7 @@ static func _is_length(term: String) -> bool:
 
 ## A feet-and-inches measure in brackets, as _compound in length_input.py writes it.
 static func _compounds(t: String, inch_part: String, number: String) -> String:
-	var rx := _rx("(?<![\\w.])(\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|%s|pi|e)\\s*(?:'|ft)\\s*(%s)\\s*(?:\"|in)(?![A-Za-z_])(\\s*(?=[\\d(.]))?" % [number, inch_part])
+	var rx := _rx("(?<![\\w.])(\\d+\\s+\\d+/\\d+|\\d+/\\d+|%s|pi|e)\\s*(?:'|ft)\\s*(%s)\\s*(?:\"|in)(?![A-Za-z_])(\\s*(?=[\\d(.]))?" % [number, inch_part])
 	var out := ""
 	var at := 0
 	for m in rx.search_all(t):
