@@ -12,6 +12,10 @@ draws it. A through hole is `ThroughAll`, so it stays through when the board get
 A linked copy's hole goes into its definition (every copy follows), a mirror's into its source, as Push/Pull's
 cuts do (`edit_frame`); the Hole goes in before trailing fillets and chamfers, which are put back on top (H394).
 A centre off the face, or a hole that removes nothing, is refused saying why (G10).
+Round sides (T336): a hole also goes into a FreeCAD Cylinder face (a dowel's side, a rounded edge), anywhere round
+it. The centre is put on the exact surface and the hole drills against the surface's own normal there, so it points
+at the axis whatever facet the window picked; FreeCAD's Hole takes it from a sketch on that tangent plane, as on a
+flat face (probes/T336-curved-hole). Any other curved surface is refused naming it.
 FreeCAD's custom countersink: the cone runs from `cut_diameter` at the face down to the hole's diameter at
 `cut_angle` (included); `HoleCutDepth` is FreeCAD's own and not set. A counterbore is a step `cut_diameter` wide
 and `cut_depth` deep (probes/H414-hole-cuts)."""
@@ -45,6 +49,12 @@ HOLE_PRESETS = {
 }
 
 CUT_TYPES = {"plain": "None", "countersink": "Countersink", "counterbore": "Counterbore"}
+
+DRILL_SURFACES = ("Cylinder",)    # round faces a hole goes into, besides flat ones (T336)
+MESH_SAG = 0.1                    # mm: the window's mesh is tessellated to 0.1 mm (export.py), so a pick on a round
+                                  # face can sit that far inside the surface
+CURVED_NORMAL_TOL = 0.866         # cosine (30 degrees): a facet's normal against the surface's, a small dowel's
+                                  # coarse facets too; a rim's flat face is 90 degrees away
 
 CONTRACTS = [{
     "type": "hole",
@@ -103,7 +113,54 @@ def hole_spec(op):
     return {"d": d, "blind": blind, "depth": depth, "cut": cut, "cut_d": cut_d, "cut_depth": cut_depth, "angle": angle}
 
 
+def drill_frame(face, p, wanted):
+    """Where a hole picked at `p` starts on `face` and its outward normal there -> (point, normal). A flat face:
+    `p` put exactly on its plane (H350). A round one: `p` put on the surface, and the surface's normal at that point,
+    so a facet's pick drills square to the real surface. The normal is the face's outward one (FreeCAD orients it by
+    the face), turned to `wanted` only if the two disagree."""
+    srf = face.Surface
+    if srf.__class__.__name__ == "Plane":
+        u0, u1, v0, v1 = face.ParameterRange
+        n = unit(face.normalAt((u0 + u1) / 2, (v0 + v1) / 2))
+        if n.dot(wanted) < 0:
+            n = n * -1
+        return p - n * (p - srf.Position).dot(n), n
+    u, v = srf.parameter(p)
+    n = unit(face.normalAt(u, v))
+    if n.dot(wanted) < 0:
+        n = n * -1
+    return srf.value(u, v), n
+
+
 class HoleActions:
+    def resolve_drill_face(self, ref):
+        """The face a hole goes into (T336): a flat face as `resolve_face` finds it, or a round side (DRILL_SURFACES).
+        The window picks on its mesh, so on a round face its point may sit MESH_SAG inside and its normal be a facet's:
+        those match loosely, and `drill_frame` then takes the surface's own point and normal. Another curved surface is
+        refused naming it (G10); a pick on two faces (a rim) stays ambiguous. -> (body, face, wanted normal)."""
+        try:
+            return self.resolve_face(ref)
+        except OpError as flat_miss:
+            obj = self.body(ref["body"])
+            n_want = unit(vec(ref["normal"]))
+            p = vec(ref["point"])
+            hits, other = [], []
+            for f in self.world_shape(obj).Faces:
+                kind = f.Surface.__class__.__name__
+                if kind == "Plane" or f.distToShape(Part.Vertex(p))[0] > MESH_SAG + PICK_TOL:
+                    continue
+                if drill_frame(f, p, n_want)[1].dot(n_want) < CURVED_NORMAL_TOL:
+                    continue
+                (hits if kind in DRILL_SURFACES else other).append(f)
+            if len(hits) > 1:
+                raise OpError(f"{len(hits)} faces of '{ref['body']}' match; reference is ambiguous", about=[ref["body"]])
+            if hits:
+                return obj, hits[0], n_want
+            if other:
+                raise OpError(f"a hole goes into a flat face or a round side; that face of {board_label(ref['body'])} "
+                              f"is curved another way ({other[0].Surface.__class__.__name__})", about=[ref["body"]])
+            raise flat_miss
+
     def op_hole(self, op):
         """One placed point sketch and one PartDesign::Hole in the face's board (T311): see the module docstring."""
         spec = hole_spec(op)
@@ -111,15 +168,12 @@ class HoleActions:
         board = self.body(ref["body"])
         bid = board.BodyId
         label = board_label(bid)
-        _, face, wanted = self.resolve_face(ref)
+        _, face, wanted = self.resolve_drill_face(ref)
         center = vec(op["center"])
-        if face.distToShape(Part.Vertex(center))[0] > PICK_TOL:
+        flat = face.Surface.__class__.__name__ == "Plane"
+        if face.distToShape(Part.Vertex(center))[0] > PICK_TOL + (0 if flat else MESH_SAG):
             raise OpError(f"the hole's centre isn't on that face of {label}", about=[bid])
-        u0, u1, v0, v1 = face.ParameterRange
-        n = unit(face.normalAt((u0 + u1) / 2, (v0 + v1) / 2))
-        if n.dot(wanted) < 0:
-            n = n * -1
-        center = center - n * (center - face.Surface.Position).dot(n)       # exactly on the face (H350)
+        center, n = drill_frame(face, center, wanted)
         c, fr = self.edit_frame(board)
         if c.Tip is None or c.Tip.Shape.isNull():
             raise OpError(f"{label} has no solid yet", about=[bid])
@@ -137,6 +191,8 @@ class HoleActions:
         local_c = fr.pt(center)
         local_n = unit(fr.dir(n))
         x = V(1, 0, 0) if abs(local_n.z) < 0.9 else V(0, 1, 0)
+        if abs(x.dot(local_n)) > 0.9:            # a side facing X (a dowel's side, T336): any other direction across it
+            x = V(0, 0, 1)
         x = unit(x - local_n * x.dot(local_n))
         sk = c.newObject("Sketcher::SketchObject", "Sketch")
         set_label(sk, f"{name} sketch")
