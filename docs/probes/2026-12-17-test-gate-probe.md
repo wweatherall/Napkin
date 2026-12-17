@@ -76,3 +76,46 @@ checked). Reuse is scoped to one model, so models stay independent.
 Best call (William asleep): I kept to changes I could measure here and left the Godot reshuffles as proposals,
 because the brief asked for those only when clearly mechanical. `worker/test_scenario.py` is also touched by H600;
 the overlap is small (argument parsing and the cost helpers) but may need a merge.
+
+## Second pass: less work, not more lanes (2026-12-17 afternoon)
+
+William's steer: lanes are fine, but the aim is less total work. Merge tests that each build from new to check one
+thing into fewer tests that stack actions, with about the same coverage. Measured as CPU time (user + system of
+every child process), same machine and settings as above (`NAPKIN_SCENARIO_DEEP=1 FEATURE_JOBS=4 TEST_LANES=4`).
+
+**Feature stage: 1016 s CPU on main → 688 s on this branch (−32%)**, wall 799 s → 265 s. Same results: scenario
+3033 passed with the same 5 environment-only failures, every other FreeCAD-side test file the same as main.
+Godot is not installed here, so the Godot side below is untested and its saving is not in that number.
+
+### What was merged or deleted, and where its coverage lives now
+
+| Removed or merged | What it covered | Where that is still checked |
+|---|---|---|
+| Deep checks repeated on a step that only changes numbers (another fit value, another move length) in kinds of ops the model already deep-checked | save/reload and fresh build equal live at that step | the first step of that kind in the same model gets the full deep check; every step still gets the step invariants. Kinds keep op types, fields, flags and behaviour words (`type`, `mode`, `kind`, `property`, `cut_type`, `depth_type`, `preset`): 161 of 860 distinct deep checks skipped |
+| Save/reload repeated on an op list already reloaded with the same live state and accepted ops (undo, redo, back to the fixture) | save/reload equals live | the earlier reload of the same state; recorded as a pass "same state as an earlier reload" |
+| `worker/test_partdesign_bodies.py` hole run: 48 holes → 6 | one hole run makes one Pocket with one circle per hole in one sketch; undoing the last hole restores the run without it; volume | the same checks on 6 holes (3 × 2, so both directions). The 48-hole run was the A22b speed test; its speed is a benchmark, not a gate check. 66 s → 10 s CPU |
+| `viewport/tests/suites/rect.gd` (`--recttest`) | click-click, press-drag and a wobbly click (I29) | `tests/quick/rect.gd` §1, which asserts the same three |
+| `suites/snap.gd` (`--snaptest`) | midpoint, edge, corner, grid, own face ignored, push snapping to another board's height (I03b, I23) | `tests/quick/snap.gd` §4 |
+| `suites/undo.gd` (`--undotest`) | 22 undos, rebuild at the 21st (A28) | `tests/quick/undo.gd` §6 |
+| `suites/reject.gd` (`--rejecttest`) | a failure joins earlier actions that built on it (T16, Q7) | `tests/quick/reject.gd` §7 |
+| `suites/shell.gd` (`--shelltest`) | switch to a new model and back (T8) | `tests/quick/models.gd` §9 |
+| `suites/join.gd` (`--jointest`) | rectangle on a face pushed out joins the board, B makes a new one, saved indicator (I04b, T13, T19) | `tests/quick/push.gd` §2 |
+
+The six targeted suites asserted nothing: they printed "want" lines that `fulltest.sh` grepped, while the quick
+sections above assert the same things on the shared quick model. Removing them saves six Godot launches, a worker
+start each lane fewer, and the full stage drops from four lanes to three (`face infer`, `move hole`, `mirror zfight`).
+**Untested here (no Godot):** `viewport/test_suite_flags.gd`, `tests.gd`, `harness.gd` (two helpers only the
+deleted suites used) and `fulltest.sh --gate-ui-only` need one Mac run.
+
+### Why not half yet, and what would get there
+
+The rest of the CPU is real work: 75 scenario models each building their fixture and steps (about 195 s), their
+invariants (58 s), the remaining deep checks (276 s), and about 190 s of other feature tests (`test_integrate` 79 s
+of git fixtures is the largest). Options, each needing William's call:
+
+| Option | Saving (CPU) | Trade |
+|---|---|---|
+| Deep checks at night only (the night run already runs the full gate deep); the day full gate runs dense | about 276 s → reaches half | save/reload and fresh-build bugs found next morning, not at merge |
+| Make `content_sha256` in the worker's save faster (`finalize_fcstd`; `ET.canonicalize` was 30 s of the 38 s of saves in four heavy models) | about 60–90 s | app code, also speeds every save for William; needs its own job |
+| Stack `test_integrate`'s git fixtures (one repo, many checks) | about 30–40 s | a large rewrite of a test file other jobs edit often |
+| Fold the six recorded suites into quick sections, keeping their reference comparisons | Godot launches, not measured here | medium; needs Godot to test |
