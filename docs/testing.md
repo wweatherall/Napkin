@@ -45,7 +45,10 @@ the change touches (or the full feature suite when an unmapped file changes) and
 `NAPKIN_SCENARIO_DEEP=1` only when `worker/test_scenario.py` covers a changed file. Failures listed in
 `tests/known_failures.txt` with their Work list item pass; nothing else does. When only tools, hooks, docs or
 top-level guides changed, the quick test and the gate skip viewport, worker and full tests and run parse plus the
-`tools-*` feature tests. `--full` or `GATE_FULL=1` forces everything, deep scenario and the recorded suites included.
+`tools-*` feature tests. `--full` or `GATE_FULL=1` forces everything, deep scenario and the recorded suites included. Whenever every scenario
+model runs, the scenario runs in `SCENARIO_FULL_LANES` processes (default twice `FEATURE_JOBS`), started before the
+other feature tests: one deep scenario process was 707 s of a 736 s feature run on 4 cores, and in 8 lanes the whole
+run took 257 s (2026-12-17, docs/probes/2026-12-17-test-gate-probe.md).
 
 ## At night
 At 01:30 (`tools/night_tests.plist`), `tools/RUN_THE_NIGHT_TESTS.sh` runs `GATE_FULL=1 tools/gate.sh` on a fresh

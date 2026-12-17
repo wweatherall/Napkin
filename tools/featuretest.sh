@@ -205,7 +205,7 @@ for f in worker/test_*.py tools/test_*.py viewport/test_*.gd; do
       count=$FULL_LANES; SCENARIO_ARGS=""
       [ "$SCENARIO_LANES" -gt 0 ] && echo "features mode: running all scenario models (affected)"
     fi
-    if [ "$count" -eq 1 ]; then SCENARIO_TESTS+=("$TEST_NAME|$TEST_CMD"); continue; fi
+    if [ "$count" -eq 1 ] && [ -z "$SCENARIO_ARGS" ]; then SCENARIO_TESTS+=("$TEST_NAME|$TEST_CMD"); continue; fi
     for ((lane=1; lane<=count; lane++)); do
       SCENARIO_TESTS+=("$TEST_NAME-$lane|$TEST_CMD -- --lane $lane/$count$SCENARIO_ARGS")
     done
