@@ -87,6 +87,7 @@ William accepted both suggestions (I-new-1):
 
 - **Properties length cells read a bare number in the model's units.** `property_edit` (value mode) and `unfit` ops now carry `default_unit`; old ops without it read mm, so replay is unchanged. Native rows still show FreeCAD's text, which keeps its unit (`60 mm`), so an edited prefill means what it says.
 - **A bare number after a unit-ed part, or added to a length, is in the model's units.** `1' 6` is 1′ 6″ (a number after a feet mark is always inches), and `10 mm + 5` in an inch model is 10 mm + 5″. This holds at each bracket level and in each function argument. Beside `*` or `/` a bare number stays a factor, and all-bare arithmetic takes the model's unit as before.
+- **Feet and inches are one value:** `2 * 1' 6` is 36″ and `2' 3 - 1' 6` is 9″, and a leading minus covers only the measure it is on. A fraction after feet is inches (`1' 1/4`, `1' 6 / 2` is 1′ 3″). After inches nothing smaller is understood, so `1in 6` is refused with "Give the number after inches its own unit". `1'-6` is 1′ minus 6 model units (I35: a minus subtracts).
 - **Kept:** a sole unit at the end covers the arithmetic before it (I35), so `5 + 10 mm` stays 15 mm. Changing it would change what `1-1/2"` means.
 - The worker and the window do the same rewrite; the window still answers at least 95% of FreeCAD's lengths at once.
 

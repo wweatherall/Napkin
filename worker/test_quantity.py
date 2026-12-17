@@ -299,6 +299,21 @@ check("a bare factor stays a factor", abs(evaluate("2 * 10 mm", "in") - 20) < 1e
       and abs(evaluate("(24in - 2*19mm)/3", "in") - 190.53333333333333) < 1e-9)
 check("all-bare arithmetic is in the model units as a whole", abs(evaluate("3 + 4", "in") - 177.8) < 1e-9)
 check("a plain ratio plus a bare number stays plain", abs(evaluate("4/4 - 9 4/8in / 9m / -6.18") - 1.0043383674937072) < 1e-9)
+def near(text, unit, want):
+    return abs(evaluate(text, unit) - want) < 1e-9
+check("feet and inches are one value, so operators don't split them (challenger round 1)",
+      near("1' 6 * 2", "ft", 914.4) and near("2 * 1' 6\"", "mm", 914.4) and near("2' 3 - 1' 6", "mm", 228.6)
+      and near("10 ft - 1' 6", "in", 2590.8) and near("1' 6e0", "mm", 457.2))
+check("a leading minus covers only the measure it is on", near("-2 + 1' 6", "mm", 455.2)
+      and near("-1' 6 - 2", "mm", -459.2) and near("-5 mm + 1' 6\"", "mm", 452.2) and near("abs(-1' 6)", "mm", 457.2))
+check("a fraction after feet is inches, with or without the mark", near("1' 1/4\"", "mm", 311.15) and near("1' 1/4", "m", 311.15))
+check("a constant or function added to a length is in the model units", near("10 mm + sqrt(4)", "in", 60.8)
+      and near("10 mm + pi", "mm", 10 + 3.141592653589793))
+for text in ["1in 6", "1\" 6", "1in 6 * 2"]:
+    ok, why = refused(lambda t=text: evaluate(t, "ft"), "after inches")
+    check(f"a bare number after inches is refused, not guessed: {text}", ok, why)
+ok, why = refused(lambda: evaluate("10 mm + 5 1/2"), "10 mm + 5 1/2")
+check("an error quotes what was typed, not the rewrite", ok and "* 1 mm" not in why, why)
 check("bare inside trig stays degrees", abs(evaluate("10 mm * sin(30) + 5", "mm") - 10) < 1e-9)
 
 print(f"QUANTITY TESTS: {R[0]} passed, {R[1]} failed", flush=True)

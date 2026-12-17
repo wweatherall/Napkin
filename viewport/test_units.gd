@@ -298,9 +298,12 @@ func _freecad_agreement() -> void:
 		Units.evaluate_pair("12, 6", "in").ok and is_equal_approx(Units.evaluate_pair("12, 6", "in").a_mm, 304.8)
 		and is_equal_approx(Units.evaluate_pair("12, 6", "in").b_mm, 152.4))
 	for case in [["1' 6", "mm", 457.2], ["1ft 6 1/2", "m", 469.9], ["-1' 6", "in", -457.2], ["10 mm + 5", "in", 137.0],
-			["10 mm - 2*3", "cm", -50.0], ["5 + 10 mm", "in", 15.0], ["2 * 10 mm", "in", 20.0], ["(10 mm + 5) * 2", "in", 274.0]]:
+			["10 mm - 2*3", "cm", -50.0], ["5 + 10 mm", "in", 15.0], ["2 * 10 mm", "in", 20.0], ["(10 mm + 5) * 2", "in", 274.0],
+			["1' 6 * 2", "ft", 914.4], ["2' 3 - 1' 6", "mm", 228.6], ["-2 + 1' 6", "mm", 455.2], ["-1' 6 - 2", "mm", -459.2],
+			["1' 1/4\"", "mm", 311.15], ["10 mm + sqrt(4)", "in", 60.8]]:
 		var got := Units.evaluate_length(case[0], case[1])
 		check("bare numbers (William, 2026-12-17): %s in %s is %s mm" % case, got.ok and is_equal_approx(got.mm, case[2]), got)
+	check("a bare number after inches is left to the worker, which refuses it", not Units.evaluate_length("1in 6", "ft").ok)
 	check("pair: 5in + 23mm, 3/4\"", Units.evaluate_pair("5in + 23mm, 3/4\"").ok and is_equal_approx(Units.evaluate_pair("5in + 23mm, 3/4\"").b_mm, 19.05))
 
 

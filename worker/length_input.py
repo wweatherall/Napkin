@@ -23,7 +23,21 @@ _UNIT_PATTERN = "|".join(re.escape(unit) for unit in sorted([*DEFAULT_UNITS, *UN
 # William, 2026-12-17 (bare-numbers probe): a bare number in a length reads in the model's units, also when it is
 # added to a length. After a foot mark it is inches (1' 6 is 1' 6"), as a woodworker writes it.
 _NUMBER = r"(?:\d+\.\d+|\d+|\.\d+)(?:[eE][+-]?\d+)?"
-_FEET_TAIL = re.compile(r"(\d\s*(?:'|ft)\s*)(\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|\d+(?:\.\d+)?|\.\d+)(?=\s*(?:$|[-+)]))")
+_INCH_PART = rf"\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|{_NUMBER}"
+_AFTER_TAIL = r"(?=\s*(?:$|[-+*/^)]))"
+_MARKED = rf"(?!(?:{_INCH_PART})\s*(?:\"|in|ft|'|mm|cm|m)(?![A-Za-z_]))"   # 1' 1/4" already has its mark
+_FEET_TAIL = re.compile(rf"(\d\s*(?:'|ft)\s*){_MARKED}({_INCH_PART}){_AFTER_TAIL}")
+# A feet-and-inches measure is one value, so other operators can't split it: 2 * 1' 6" is 36", 2' 3" - 1' 6" is 9".
+_COMPOUND = re.compile(rf"(?<![\d.])(\d+\.\d+|\d+|\.\d+)\s*(?:'|ft)\s*(?:(\d+)\s+(\d+\s*/\s*\d+)|({_NUMBER}|\d+\s*/\s*\d+))"
+                       r"\s*(?:\"|in)(?![A-Za-z_])")
+# After inches nothing smaller is understood, so a bare number there is refused rather than guessed (1in 6).
+_INCH_TAIL = re.compile(rf"(?<=\d)\s*(?:\"|in)\s*{_MARKED}(?:{_INCH_PART}){_AFTER_TAIL}")
+_UNIT_WORD = re.compile(rf"(?<![A-Za-z_])(?:{_UNIT_PATTERN}|deg|rad)(?![A-Za-z_])")
+
+
+def _compound(m):
+    inches = f"({m[2]} + {m[3]})" if m[2] else f"({m[4]})"
+    return f"({m[1]} * 1 ft + {inches} * 1 in)"
 
 
 def _split_top(s, seps):
@@ -64,8 +78,9 @@ def bare_terms_in_unit(s, unit, is_length):
 
 
 def _bare(term):
-    """Numbers, signs, operators and brackets only: no unit, function or constant."""
-    return bool(re.search(r"\d", term)) and re.fullmatch(r"[0-9.\s+\-*/^()]*", re.sub(_NUMBER, "0", term)) is not None
+    """A plain number: digits or a constant, maybe in functions (sqrt(2), pi), with no unit anywhere."""
+    has_value = re.search(r"\d", term) or set(re.findall(r"[A-Za-z_]+", term)) & set(shared_fact("length_constants"))
+    return bool(has_value) and not _UNIT_WORD.search(term)
 
 
 def _inner(term, unit, is_length):
@@ -92,11 +107,12 @@ def evaluate(text, default_unit="mm"):
         raise ValueError("Unknown default unit")
     if not text or len(text) > 512:
         raise ValueError("Enter a length (up to 512 characters)")
-    # A leading sign on a compound measurement applies to the whole measurement.
-    negative_compound = text.startswith("-") and bool(re.search(r"(?:ft|')\s*\d", text))
-    if negative_compound:
-        text = text[1:]
+    typed = text
     text = _FEET_TAIL.sub(r'\1\2"', text)
+    text = _COMPOUND.sub(_compound, text)   # bracketed, so a leading minus covers the whole measure
+    text = re.sub(r"(\* 1 in\))\s*(?=[\d(.])", r"\1 + ", text)   # 5' 6" 2 1/2" adds, as 1' 6" 2" did
+    if _INCH_TAIL.search(text):
+        raise ValueError("Give the number after inches its own unit, like 1in + 6mm")
     # Mixed fractions and compound feet/inches become explicit arithmetic.
     text = re.sub(rf"(\d+) +(\d+\s*/\s*\d+)\s*({_UNIT_PATTERN})", r"(\1 + \2) * 1 \3", text)
     text = re.sub(r"(?<=\d)\s*(['\"])\s*(?=[\d(])", r"\1 + ", text)
@@ -134,6 +150,8 @@ def evaluate(text, default_unit="mm"):
             if ANGLE_WORDS & set(re.findall(r"[A-Za-z_]+", text)) and "unit" in str(exc).lower():
                 raise ValueError("The units don't match here. If it's the angle: deg and rad go inside sin, cos or tan,"
                                  " on every number there, like sin(30 deg + 5 deg) or sin(pi / 6 * 1 rad)") from None
+            if text in str(exc):                         # FreeCAD quotes the text: show what was typed
+                raise ValueError(str(exc).replace(text, typed)) from None
             raise
         if q.kind == "number":                           # a bare number is in the default unit
             mm = q.value * App.Units.Quantity("1 " + default_unit).Value
@@ -141,7 +159,7 @@ def evaluate(text, default_unit="mm"):
                 raise ValueError("The result must be a finite length")
             q = Quantity(mm, "length")
         mm = q.require("length", "a length entry")
-        return -mm if negative_compound else mm
+        return mm
     finally:
         App.closeDocument(doc.Name)
         if previous is not None:

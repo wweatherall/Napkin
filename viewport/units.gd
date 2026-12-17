@@ -210,10 +210,14 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	if not _default_units.has(default_unit) or t.is_empty() or t.length() > 512:
 		return _declined()
 	# The rewriting in length_input.py, in the same order.
-	var negative := t.begins_with("-") and _rx("(?:ft|')\\s*\\d").search(t) != null
-	if negative: t = t.substr(1)
-	t = _rx("(\\d\\s*(?:'|ft)\\s*)(\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|\\d+(?:\\.\\d+)?|\\.\\d+)(?=\\s*(?:$|[-+)]))") \
-		.sub(t, "$1$2\"", true)   # 1' 6 is 1' 6" (William, 2026-12-17)
+	var number := "(?:\\d+\\.\\d+|\\d+|\\.\\d+)(?:[eE][+-]?\\d+)?"
+	var inch_part := "\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|" + number
+	var after_tail := "(?=\\s*(?:$|[-+*/^)]))"
+	var marked := "(?!(?:%s)\\s*(?:\"|in|ft|'|mm|cm|m)(?![A-Za-z_]))" % inch_part   # 1' 1/4" already has its mark
+	t = _rx("(\\d\\s*(?:'|ft)\\s*)%s(%s)%s" % [marked, inch_part, after_tail]).sub(t, "$1$2\"", true)   # 1' 6 is 1' 6" (William, 2026-12-17)
+	t = _compounds(t, number)    # one value: 2 * 1' 6" is 36"
+	t = _rx("(\\* 1 in\\))\\s*(?=[\\d(.])").sub(t, "$1 + ", true)
+	if _rx("(?<=\\d)\\s*(?:\"|in)\\s*%s(?:%s)%s" % [marked, inch_part, after_tail]).search(t) != null: return _declined()   # 1in 6: the worker says why
 	t = _rx("(\\d+) +(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "($1 + $2) * 1 $3", true)
 	t = _rx("(?<=\\d)\\s*(['\"])\\s*(?=[\\d(])").sub(t, "$1 + ", true)
 	t = _rx("(ft|in)\\s+(?=[\\d(])").sub(t, "$1 + ", true)
@@ -230,7 +234,7 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	var q := _expr(tokens, at)
 	if q.is_empty() or at[0] != tokens.size(): return _declined()
 	if not is_finite(q[0]): return _declined()
-	return {"ok": true, "value": -q[0] if negative else q[0], "power": q[1], "declined": false, "error": ""}
+	return {"ok": true, "value": q[0], "power": q[1], "declined": false, "error": ""}
 
 ## A bare number added to or taken from a length takes the model's unit (10 mm + 5); beside * or / it stays a factor.
 ## The twin of bare_terms_in_unit in worker/length_input.py; a term's kind comes from this file's own evaluator.
@@ -257,9 +261,24 @@ static func _is_length(term: String) -> bool:
 	return not q.is_empty() and at[0] == tokens.size() and q[1] == 1
 
 
+## A feet-and-inches measure in brackets, as _compound in length_input.py writes it.
+static func _compounds(t: String, number: String) -> String:
+	var rx := _rx("(?<![\\d.])(\\d+\\.\\d+|\\d+|\\.\\d+)\\s*(?:'|ft)\\s*(?:(\\d+)\\s+(\\d+\\s*/\\s*\\d+)|(%s|\\d+\\s*/\\s*\\d+))\\s*(?:\"|in)(?![A-Za-z_])" % number)
+	var out := ""
+	var at := 0
+	for m in rx.search_all(t):
+		var inches := "(%s + %s)" % [m.get_string(2), m.get_string(3)] if m.get_string(2) != "" else "(%s)" % m.get_string(4)
+		out += t.substr(at, m.get_start() - at) + "(%s * 1 ft + %s * 1 in)" % [m.get_string(1), inches]
+		at = m.get_end()
+	return out + t.substr(at)
+
+
+## A plain number: digits or a constant, maybe in functions (sqrt(2), pi), with no unit anywhere.
 static func _bare(term: String) -> bool:
-	var numbers := _rx("(?:\\d+\\.\\d+|\\d+|\\.\\d+)(?:[eE][+-]?\\d+)?").sub(term, "0", true)
-	return _rx("\\d").search(term) != null and _rx("^[0-9.\\s+\\-*/^()]*$").search(numbers) != null
+	var has_value := _rx("\\d").search(term) != null
+	for w in _rx("[A-Za-z_]+").search_all(term):
+		if w.get_string() in _facts.get("length_constants", []): has_value = true
+	return has_value and _rx("(?<![A-Za-z_])(?:%s|deg|rad)(?![A-Za-z_])" % _unit_pattern).search(term) == null
 
 
 static func _split_top(s: String, seps: String) -> Array:
