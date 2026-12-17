@@ -145,6 +145,12 @@ func evaluating_length() -> void:
 	_show("Evaluating length…", Tone.QUIET, Activity.LENGTH)
 
 
+func length_dropped() -> void:
+	"""The typed length's answer won't be typed (the model moved on, or the link carrying it dropped)."""
+	if _activity == Activity.LENGTH:
+		quiet("")
+
+
 func length_failed(reason: String) -> void:
 	if _activity == Activity.LENGTH:
 		error("Length: " + reason)

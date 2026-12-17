@@ -763,6 +763,7 @@ var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from h
 
 
 func _on_link_down() -> void:
+	doc.on_link_down()
 	if worker.worker_pid > 0 or doc.opened:
 		status.worker_message("● lost the FreeCAD worker - reconnecting")
 

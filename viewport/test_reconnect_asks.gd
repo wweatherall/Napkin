@@ -91,10 +91,11 @@ func _run() -> void:
 		print("FAIL facts"); quit(1); return
 
 	# A. The worker link drops with a length out (the reply is lost with the old connection); the link comes back.
-	#    A reconnect ends the ask (Document.on_link_up), and the measurements box stops waiting for it.
+	#    The dropped link ends the ask (Document.on_link_down), and the measurements box stops waiting for it.
 	var r := rig()
 	var req := type_declined(r)
-	r.doc.on_link_up()               # main._on_link_up -> doc.on_link_up (+ measure.on_link_up: units only)
+	r.doc.on_link_down()             # main._on_link_down -> doc.on_link_down: the old link carried the ask
+	r.doc.on_link_up()               # main._on_link_up -> doc.on_link_up, then measure.on_link_up
 	r.mb.on_link_up()
 	check("reconnect: the length ask lost with the old link is no longer waiting (requests.waiting's contract)",
 		not r.doc.requests.waiting("length"), r.doc.requests.asked)
@@ -105,6 +106,7 @@ func _run() -> void:
 	#    doc.on_link_up -> sync() moves seq before the answer comes. As before this change, an answer from before
 	#    the model's state moved is not typed (follow-up); but the box stops waiting, so the tool isn't stuck.
 	r = rig()
+	r.doc.on_link_down()
 	req = type_declined(r)           # queued in worker_client.pending (FakeClient records it)
 	r.doc.on_link_up()               # link_up fires after the queued lines drain: seq += 1
 	r.mb.on_link_up()
@@ -160,6 +162,7 @@ func _run() -> void:
 	panel.visible = true
 	controller.request()
 	var lost: Dictionary = client.last_of("inspect_properties")
+	document.on_link_down()
 	document.on_link_up()            # sync() -> sync_started -> "Waiting for FreeCAD…"
 	var sync_req: Dictionary = client.last_of("sync")
 	document.on_sync_reply({"cmd": "sync", "ok": true, "seq": float(sync_req.seq), "result": {"ops": [], "boards": [], "how": "nothing"}})

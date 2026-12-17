@@ -211,10 +211,12 @@ func on_set_units_reply(resp: Dictionary) -> void:
 func on_link_up() -> void:
 	"""Worker link came back: if a units change hasn't been acknowledged (or saved before a crash), send it again.
 	If the model isn't open yet, on_opened() sends it right after the open reply. A length the lost link carried
-	will never be answered: stop waiting for it, so the tool follows the pointer again."""
+	will never be answered (Document.on_link_down ended its ask): stop waiting for it, so the tool follows the
+	pointer again."""
 	if m != null and m.doc != null and not m.doc.requests.waiting("length") \
 			and not length_pending.is_empty() and not length_pending.get("waiting_for_facts", false):
 		length_pending = {}
+		if status != null: status.length_dropped()
 	if not _is_opened(): return
 	if not m.doc.outside.is_empty(): return
 	if units_dirty or units_pending_rev > m.doc.saved_rev:
@@ -454,7 +456,9 @@ func on_length(resp: Dictionary) -> void:
 	# the pointer again (the model changed, reloaded or switched while FreeCAD worked it out).
 	var pending := length_pending
 	length_pending = {}
-	if not counts: return
+	if not counts:
+		if status != null: status.length_dropped()
+		return
 	var tool: String = m.tool
 	if tool != pending.tool or m.tools[tool].state != pending.state: return
 	if not resp.get("ok", false):

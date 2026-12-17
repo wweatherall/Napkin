@@ -298,10 +298,15 @@ func on_flush_reply(resp: Dictionary) -> void:
 		close_blocked.emit(save_error if save_error != "" else short_reason(str(resp.get("error", "it isn't saved yet"))))
 
 
+func on_link_down() -> void:
+	"""The link to the worker dropped: no answer is coming to an ask it carried (one asked meanwhile waits in the
+	client's queue and goes on the new link)."""
+	requests.asked.clear()
+
+
 func on_link_up() -> void:
 	"""A new worker (or the same one back): whatever was in flight is gone, so send the model again."""
 	requests.awaiting.erase("sync")
-	requests.asked.clear()      # no answer is coming to an ask the old link carried
 	var reloading := requests.awaiting.erase("reload")
 	if not opened:
 		send_open()
