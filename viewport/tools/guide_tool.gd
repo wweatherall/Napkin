@@ -7,6 +7,12 @@ const ALONG_EDGE_DEG := 15.0    # drag within this angle of the picked edge -> g
 var state := {}
 var last := {}     # the guide just placed, still adjustable by typing: {"ids", "start", "vector", "direction", "count", "divide"} (I105)
 var _hover := {}
+## Tape links (William, 2026-12-17): after a click in a length cell in Properties, the tape's first measurement goes
+## into that cell instead of placing a guide. `tape_cell` is the cell's label while it waits ("" otherwise); main
+## sets it and `on_tape` hands the measurement to the panel: {a: {point, body?}, b: {point, body?}, along?} for a
+## live link, or {mm} for a typed distance.
+var tape_cell := ""
+var on_tape: Callable
 
 
 func reset() -> void:
@@ -20,6 +26,8 @@ func reset() -> void:
 
 
 func hint() -> String:
+	if tape_cell != "":
+		return "Tape: measure for %s in Properties, from an edge for a parallel distance or from a point · Esc cancels" % tape_cell
 	if not last.is_empty():
 		return "Guide: type a distance to move it, 5x to copy it 5 times, or /5 to divide it into 5"
 	return "Guide: drag from an edge for a parallel guide, or from a point for a guide point, %s; type a distance" % AXIS_LOCK_HINT
@@ -72,7 +80,8 @@ func click(screen: Vector2) -> void:
 	var edge_direction: Vector3 = hit.get("edge_direction", Vector3.ZERO)
 	var normal: Vector3 = hit.normal
 	edge_direction = edge_direction.slide(normal).normalized()
-	state = {"start": hit.point, "point": hit.point, "normal": normal,
+	state = {"start": hit.point, "point": hit.point, "normal": normal, "start_body": _body_of(hit, screen),
+		"end_body": "",
 		"edge_direction": edge_direction, "direction": edge_direction,
 		"grid_start": hit.get("snap", "") == "grid" and edge_direction == Vector3.ZERO,
 		"toward": Vector3.ZERO, "snapped": false,
@@ -120,7 +129,7 @@ func typed(txt: String) -> void:
 	var distance := float(txt)
 	if not is_finite(distance) or absf(distance) < GEOMETRY_TOLERANCE_MM or along.length() < GEOMETRY_TOLERANCE_MM:
 		return
-	_commit(state.start + along.normalized() * distance)
+	_commit(state.start + along.normalized() * distance, true)
 
 
 func _drag(screen: Vector2) -> void:
@@ -265,6 +274,7 @@ func _drag(screen: Vector2) -> void:
 		state.toward = raw_offset - direction * raw_offset.dot(direction)
 		state.point = start + offset - direction * offset.dot(direction)
 	perp_lock_guides(start, state, guide_axis)
+	if tape_cell != "": state.end_body = _body_at(screen)
 	ctx.view.marker(hit)
 	ctx.view.preview_guide(start, state.point, direction)
 	ctx.ui.refresh_measurements()
@@ -328,12 +338,53 @@ func _finish() -> void:
 		_commit(state.point)
 
 
-func _commit(point: Vector3) -> void:
+func _commit(point: Vector3, typed_distance := false) -> void:
 	var start: Vector3 = state.start
 	var direction: Vector3 = state.direction
+	if tape_cell != "":
+		var tape := _tape(start, point, typed_distance)
+		ctx.ui.clear_rejection()
+		reset()
+		if tape.is_empty(): return
+		tape_cell = ""
+		if on_tape.is_valid(): on_tape.call(tape)
+		return
 	ctx.ui.clear_rejection()
 	reset()
 	_place(start, point - start, direction, 1, false)
+
+
+## The measurement for a Properties cell: each end with the board it was picked on, and `along` when the tape gave a
+## parallel or locked distance rather than the straight one (an edge's parallel, an axis or square lock, an inferred
+## axis), so the worker keeps measuring the same way as the boards move. Empty when there's nothing to measure.
+func _tape(start: Vector3, point: Vector3, typed_distance: bool) -> Dictionary:
+	var span := point - start
+	if span.length() < GEOMETRY_TOLERANCE_MM: return {}
+	if typed_distance: return {"mm": span.length()}
+	var a := {"point": [start.x, start.y, start.z]}
+	var b := {"point": [point.x, point.y, point.z]}
+	if str(state.get("start_body", "")) != "": a["body"] = str(state.start_body)
+	if str(state.get("end_body", "")) != "": b["body"] = str(state.end_body)
+	var tape := {"a": a, "b": b}
+	var kind := str(state.get("kind", ""))
+	if state.direction != Vector3.ZERO or state.get("lock_mode", "free") != "free" or kind.begins_with("on ") \
+			or kind in ["square to edge", "normal to face"]:
+		var along := span.normalized()
+		tape["along"] = [along.x, along.y, along.z]
+	return tape
+
+
+## The board a picked point is on: its own `body`, else the board under the pointer.
+func _body_of(hit: Dictionary, screen: Vector2) -> String:
+	var body := str(hit.get("body", ""))
+	return body if body != "" else str(ctx.pick.hit(screen).get("body", ""))
+
+
+## The board the tape's far end is on: a snapped point's board, else the board under the pointer.
+func _body_at(screen: Vector2) -> String:
+	var pt := ctx.pick.point(screen, "")
+	if not pt.is_empty() and str(pt.get("body", "")) != "": return str(pt.body)
+	return str(ctx.pick.hit(screen).get("body", ""))
 
 
 ## Append the guide at start + vector and, for a count, its copies (each an ordinary guide op: the
