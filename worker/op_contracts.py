@@ -294,10 +294,12 @@ def unit_problem(op, contracts=None):
 
 
 def parse_tag_any(val):
-    """True when a value is, or holds, a tagged quantity."""
+    """True when a value is, or holds (in a list or a dict, at any depth), a tagged quantity."""
     if isinstance(val, list):
         return any(parse_tag_any(v) for v in val)
-    return isinstance(val, dict) and set(val) == {"q", "unit"}
+    if isinstance(val, dict):
+        return set(val) == {"q", "unit"} or any(parse_tag_any(v) for v in val.values())
+    return False
 
 
 def _normalized(vector):

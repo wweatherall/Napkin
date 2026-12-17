@@ -215,5 +215,9 @@ check("adding 0 works on either side", (L + 0) == L and (0 + L) == L and (L - 0)
 import pickle
 check("a quantity pickles", pickle.loads(pickle.dumps(of(2, "length"))) == of(2, "length"))
 
+# ---------- challenger round 3 ----------
+problem = op_contracts.validate(dict(edit, value={"v": {"q": 1, "unit": "area"}}))
+check("a tag deep inside a free-form field is refused too", problem and "takes no unit" in problem, problem)
+
 print(f"QUANTITY TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

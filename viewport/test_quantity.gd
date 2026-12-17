@@ -70,5 +70,12 @@ func _init() -> void:
 		Q.length_entry("10mm * 20mm").error == "That's an area (mm²), and a length entry needs a length (mm)")
 	check("equals compares values, not objects", Q.of(1, "length").equals(Q.of(1, "length"))
 		and not Q.of(1, "length").equals(Q.of(1, "area")))
+	# Challenger round 3: adding 0 agrees with quantity.py
+	var five = Q.of(5, "length")
+	check("adding or subtracting a bare 0 keeps the length", five.plus(0).equals(five) and five.plus(0.0).equals(five)
+		and five.minus(0).equals(five))
+	check("0 + length and 0 - length", Q.number(0).plus(five).equals(five)
+		and Q.number(0).minus(five).equals(Q.of(-5, "length")))
+	check("a nonzero plain number still can't be added to a length", not five.plus(1).is_ok())
 	print("QUANTITY TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

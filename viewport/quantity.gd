@@ -129,10 +129,18 @@ func _lift(other: Variant) -> RefCounted:
 	return refused("Not a measured value: %s" % str(other))
 
 
+## A bare 0 counts as any kind for plus and minus, either side, as in quantity.py (a running total starts at 0).
+## GDScript's left side is always a quantity, so a plain-number 0 on the left stands for the bare 0.
+func _is_zero_number() -> bool:
+	return error == "" and dim == Vector2i.ZERO and value == 0.0
+
+
 func plus(other: Variant) -> RefCounted:
 	var o := _lift(other)
 	if error != "": return self
 	if o.error != "": return o
+	if (other is float or other is int) and other == 0: return self
+	if _is_zero_number(): return o
 	if o.dim != dim: return refused("Can't add %s and %s" % [o.describe(), describe()])
 	return load("res://quantity.gd").new(value + o.value, dim)
 
@@ -141,6 +149,8 @@ func minus(other: Variant) -> RefCounted:
 	var o := _lift(other)
 	if error != "": return self
 	if o.error != "": return o
+	if (other is float or other is int) and other == 0: return self
+	if _is_zero_number(): return o.negated()
 	if o.dim != dim: return refused("Can't subtract %s and %s" % [o.describe(), describe()])
 	return load("res://quantity.gd").new(value - o.value, dim)
 
