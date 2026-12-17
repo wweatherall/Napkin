@@ -133,7 +133,7 @@ func in_gesture() -> bool:
 
 
 func accepts(ch: String) -> bool:
-	return ch in "0123456789.,-+*/()^" or (ctx.ui.typed_text() != "" and ch.to_lower() in " \"'abcdefghijklmnopqrstuvwxyz")
+	return ch in "0123456789.,-+*/()^÷" or (ctx.ui.typed_text() != "" and ch.to_lower() in " \"'abcdefghijklmnopqrstuvwxyz")
 
 
 ## a key the tool handles itself (modifiers, axis locks); true = handled

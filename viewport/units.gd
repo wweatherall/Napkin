@@ -162,6 +162,23 @@ static func parse_angle(text: String) -> Variant:
 	return value if is_finite(value) else null
 
 
+static func parse_share(txt: String) -> Dictionary:
+	"""A share of the way to a linked face (T345): ÷2 or /2 is halfway, ÷1.5 two thirds. {"divisor": N}, any number but 0
+	(÷0.5 ends twice as far, past the face; ÷-2 half the way the other way), {"error": ...} for ÷0 or a share with a unit
+	(/2 mm), {} for anything else.
+	`worker/object_properties.py:typed_share` reads the same forms in a linked Properties cell."""
+	var t := txt.strip_edges()
+	if not (t.begins_with("/") or t.begins_with("÷")): return {}
+	var digits := t.substr(1).strip_edges()
+	if digits == "": return {}
+	if not RegEx.create_from_string("^-?[0-9]*\\.?[0-9]+$").search(digits):
+		# /2 mm would make the length a ratio: a share divides by a plain number (William, PR #10)
+		return {"error": "Divide by a plain number, like /2: dividing a length by a length leaves no length"}
+	var n := float(digits)
+	if not is_finite(n) or n == 0.0: return {"error": "Can't divide by 0"}
+	return {"divisor": n}
+
+
 static func parse_array_count(txt: String) -> Dictionary:
 	"""Whole-number array count forms (3x, x3, 3*, *3, /3) checked before length or angle evaluation."""
 	var t := txt.strip_edges().to_lower()
@@ -194,32 +211,156 @@ static func _rx(pattern: String) -> RegEx:
 	return re
 
 static func evaluate_length(text: String, default_unit := "mm") -> Dictionary:
+	var answer := evaluate_quantity(text, default_unit)
+	if not answer.ok: return _declined()
+	var mm: float
+	if answer.power == 0:
+		if _rx("(?<![A-Za-z_])(?:%s)(?![A-Za-z_])" % _unit_pattern).search(text) != null: return _declined()   # units cancel: the worker refuses
+		mm = answer.value * _UNITS[default_unit]   # a bare number is in the default unit
+	elif answer.power == 1: mm = answer.value
+	else: return _declined()   # an area or volume: FreeCAD refuses it, naming its kind (worker/quantity.py)
+	if not is_finite(mm): return _declined()
+	return {"ok": true, "mm": mm, "declined": false, "error": ""}
+
+## evaluate_quantity(): the same reading, keeping the answer's kind for quantity.gd (units probe): {ok, value, power,
+## declined}, where power is the answer's length power (0 a plain number, unscaled; 1 mm; 2 mm²; 3 mm³).
+static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	var t := text.strip_edges()
 	if not _default_units.has(default_unit) or t.is_empty() or t.length() > 512:
 		return _declined()
 	# The rewriting in length_input.py, in the same order.
-	var negative := t.begins_with("-") and _rx("(?:ft|')\\s*\\d").search(t) != null
-	if negative: t = t.substr(1)
-	t = _rx("(\\d+) +(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "($1 + $2) * 1 $3", true)
+	var number := "(?:\\d+\\.\\d+|\\d+|\\.\\d+)(?:[eE][+-]?\\d+)?"
+	var inch_part := "\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|" + number
+	var tail_part := "\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+/\\d+|" + number
+	var after_tail := "(?=\\s*(?:$|[-+*/^)]))"
+	var marked := "(?!(?:%s)\\s*(?:\"|in)(?![A-Za-z_])|(?:%s)\\s*(?:ft|'|mm|cm|m)(?![A-Za-z_]))" % [inch_part, tail_part]   # 1' 1/4" already has its mark
+	t = _rx("(\\d\\s*(?:'|ft)\\s*)%s(%s)%s" % [marked, tail_part, after_tail]).sub(t, "$1$2\"", true)   # 1' 6 is 1' 6" (William, 2026-12-17)
+	if _rx("(?<=\\d)\\s*(?:\"|in)\\s*%s(?:%s)%s" % [marked, tail_part, after_tail]).search(t) != null: return _declined()   # 1in 6: the worker says why
+	for m in _rx("(?<=\\d)\\s*(?:'|\"|ft|in)\\s*\\(").search_all(t):
+		if _bare(_bracket_at(t, m.get_end() - 1)): return _declined()   # 1' (6): the worker says why
+	for n in _rx(number).search_all(t):
+		if float(n.get_string()) >= 2147483648.0: return _declined()   # FreeCAD wraps these round; the worker refuses them
+	if "^" in t and _rx("sqrt|abs|sin|cos|tan").search(t) != null: return _declined()   # FreeCAD refuses a function in a power
+	if t.count("(") + t.count("-") + t.count("+") > 100: return _declined()   # deeper than FreeCAD's parser reads
+	t = _compounds(t, inch_part, number)    # one value: 2 * 1' 6" is 36"
+	t = _rx("(\\d+) +(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "(($1 + $2) * 1 $3)", true)
 	t = _rx("(?<=\\d)\\s*(['\"])\\s*(?=[\\d(])").sub(t, "$1 + ", true)
 	t = _rx("(ft|in)\\s+(?=[\\d(])").sub(t, "$1 + ", true)
-	var scalar := _rx("^([0-9 .+*/()^-]+)\\s*(%s)$" % _unit_pattern).search(t)
+	var plain_words: Array = _FUNCS + _facts.get("length_constants", [])
+	plain_words.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
+	var scalar := _rx("^((?:[0-9 .+*/()^-]|%s)+)\\s*(%s)$" % ["|".join(plain_words), _unit_pattern]).search(t)
 	if scalar: t = "(" + scalar.get_string(1) + ") * 1 " + scalar.get_string(2)
-	t = _rx("(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "($1) * 1 $2", true)
+	t = _rx("(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "(($1) * 1 $2)", true)
 	for w in _rx("[A-Za-z_]+").search_all(t):
 		if not w.get_string() in _WORDS: return _declined()
 	if _rx("[^0-9A-Za-z_ .+*/()^'\"-]").search(t) != null: return _declined()
+	t = bare_terms_in_unit(t, default_unit)
 	var tokens := _tokens(t)
 	if tokens.is_empty(): return _declined()
 	var at := [0]
 	var q := _expr(tokens, at)
 	if q.is_empty() or at[0] != tokens.size(): return _declined()
-	var mm: float
-	if q[1] == 0: mm = q[0] * _UNITS[default_unit]          # a bare number is in the default unit
-	elif q[1] == 1: mm = q[0]
-	else: return _declined()
-	if not is_finite(mm): return _declined()
-	return {"ok": true, "mm": -mm if negative else mm, "declined": false, "error": ""}
+	if not is_finite(q[0]): return _declined()
+	return {"ok": true, "value": q[0], "power": q[1], "declined": false, "error": ""}
+
+## A bare number added to or taken from a length takes the model's unit (10 mm + 5); beside * or / it stays a factor.
+## The twin of bare_terms_in_unit in worker/length_input.py; a term's kind comes from this file's own evaluator.
+static func bare_terms_in_unit(s: String, unit: String) -> String:
+	var out := ""
+	for piece in _split_top(s, ","):
+		var terms := _split_top(piece[0], "+-")
+		var rewritten := []
+		for term in terms: rewritten.append([_inner(term[0], unit), term[1]])
+		if terms.size() > 1 and rewritten.any(func(x): return _bare(x[0])) \
+				and rewritten.any(func(x): return not _bare(x[0]) and _is_length(x[0])):
+			for x in rewritten:
+				if _bare(x[0]): x[0] = " (%s) * 1 %s " % [x[0].strip_edges(), unit]
+		for x in rewritten: out += x[0] + x[1]
+		out += piece[1]
+	return out
+
+
+static func _is_length(term: String) -> bool:
+	var tokens := _tokens(term)
+	if tokens.is_empty(): return false
+	var at := [0]
+	var q := _expr(tokens, at)
+	return not q.is_empty() and at[0] == tokens.size() and q[1] == 1
+
+
+## A feet-and-inches measure in brackets, as _compound in length_input.py writes it.
+static func _compounds(t: String, inch_part: String, number: String) -> String:
+	var rx := _rx("(?<![\\w.])(\\d+\\s+\\d+/\\d+|\\d+/\\d+|%s|pi|e)\\s*(?:'|ft)\\s*(%s)\\s*(?:\"|in)(?![A-Za-z_])(\\s*(?=[\\d(.]))?" % [number, inch_part])
+	var out := ""
+	var at := 0
+	for m in rx.search_all(t):
+		out += t.substr(at, m.get_start() - at) + "(%s * 1 ft + %s * 1 in)" % [_mixed(m.get_string(1)), _mixed(m.get_string(2))]
+		if m.get_start(3) != -1: out += " + "
+		at = m.get_end()
+	return out + t.substr(at)
+
+
+## What the bracket opening at s[i] holds, as _bracket_at in length_input.py.
+static func _bracket_at(s: String, i: int) -> String:
+	var depth := 0
+	for j in range(i, s.length()):
+		if s[j] == "(": depth += 1
+		elif s[j] == ")": depth -= 1
+		if depth == 0: return s.substr(i + 1, j - i - 1)
+	return s.substr(i + 1)
+
+
+static func _mixed(part: String) -> String:
+	return "(" + _rx("(\\d+)\\s+(\\d+\\s*/\\s*\\d+)").sub(part, "$1 + $2", true) + ")"
+
+
+## A plain number: digits or a constant, maybe in functions (sqrt(2), pi), with no unit anywhere.
+static func _bare(term: String) -> bool:
+	var has_value := _rx("\\d").search(term) != null
+	for w in _rx("[A-Za-z_]+").search_all(term):
+		if w.get_string() in _facts.get("length_constants", []): has_value = true
+	return has_value and _rx("(?<![A-Za-z_])(?:%s|deg|rad)(?![A-Za-z_])" % _unit_pattern).search(term) == null
+
+
+static func _split_top(s: String, seps: String) -> Array:
+	var parts := []
+	var depth := 0
+	var start := 0
+	for i in s.length():
+		var c := s[i]
+		if c == "(": depth += 1
+		elif c == ")": depth -= 1
+		elif depth == 0 and c in seps:
+			if c in "+-":
+				var before := s.substr(0, i).strip_edges(false, true)
+				if before.is_empty() or before[-1] in "+-*/^(,": continue   # a sign, not an operator
+				if before[-1] in "eE" and before.length() > 1 and (before[-2].is_valid_int() or before[-2] == ".") \
+						and before == s.substr(0, i): continue                  # 1e-3
+			parts.append([s.substr(start, i - start), c])
+			start = i + 1
+	parts.append([s.substr(start), ""])
+	return parts
+
+
+static func _inner(term: String, unit: String) -> String:
+	var out := ""
+	var depth := 0
+	var start := 0
+	for i in term.length():
+		var c := term[i]
+		if c == "(":
+			if depth == 0:
+				out += term.substr(start, i + 1 - start)
+				start = i + 1
+			depth += 1
+		elif c == ")":
+			depth -= 1
+			if depth == 0:
+				out += bare_terms_in_unit(term.substr(start, i - start), unit) + ")"
+				start = i + 1
+	out += term.substr(start)
+	return out
+
 
 static func evaluate_pair(text: String, default_unit := "mm") -> Dictionary:
 	var parts := text.split(",", true)

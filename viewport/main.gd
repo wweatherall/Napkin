@@ -237,10 +237,15 @@ func _ready() -> void:
 	doc.op_added.connect(global_history.capture_action_name)
 	doc.op_added.connect(pres.history_pictures.capture_history_action)
 	doc.op_added.connect(pres.profiles.region_pushed)
-	properties = PropertiesController.new(doc, sel, client.send, ui.properties_panel)
+	properties = PropertiesController.new(doc, sel, ui.properties_panel)
 	properties.rotation_prediction = tools["rotate"].property_prediction
 	properties.rotation_drafted.connect(pres.show_selection)
 	ui.properties_panel.affected_changed.connect(pres.show_siblings)
+	ui.properties_panel.tape_target_changed.connect(_arm_tape)      # tape links: a length cell, then the tape
+	ui.properties_panel.tape_requested.connect(func() -> void: set_tool("guide", true))
+	tools["guide"].on_tape = func(tape: Dictionary) -> void:
+		ui.properties_panel.submit_tape(tape)
+		_arm_tape()
 	files.model_resetting.connect(properties.invalidate)
 	global_history.row_hovered.connect(properties.outline_history_step)
 	doc.sync_started.connect(_on_sync_started)
@@ -488,6 +493,10 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	if ui_tip: ui_tip.visible = false
 	marker.visible = false
 	overlay.mesh = null; overlay_lines.mesh = null
+	if t == "guide": tools["guide"].tape_cell = ui.properties_panel.arm_tape()
+	else:
+		tools["guide"].tape_cell = ""
+		ui.properties_panel.forget_tape_target()
 	ui_hint.text = tools[t].hint()
 	# set_pressed_no_signal skips the button group, so set every tool's button: only this one stays lit
 	for k in ui.tool_buttons: ui.tool_buttons[k].set_pressed_no_signal(k == t)
@@ -496,6 +505,13 @@ func set_tool(t: String, from_shortcut := false) -> void:
 		tools[t].shortcut_started(screen, ui.is_over_view(screen))
 	ui.update_toolbar_hint(tools[t].toolbar_hint())
 	measure.update()
+
+
+func _arm_tape() -> void:
+	"""A length cell clicked (or let go) in Properties while the tape is out: its first measurement goes there."""
+	if tool != "guide": return
+	tools["guide"].tape_cell = ui.properties_panel.arm_tape(false)
+	ui_hint.text = tools["guide"].hint()
 
 
 func tool_move(screen: Vector2) -> void:
@@ -763,6 +779,7 @@ var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from h
 
 
 func _on_link_down() -> void:
+	doc.on_link_down()
 	if worker.worker_pid > 0 or doc.opened:
 		status.worker_message("● lost the FreeCAD worker - reconnecting")
 
@@ -912,6 +929,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			tools[tool].double_click(e.position)
 		elif e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 			measure.stop_typing()      # picking in the view again gives Delete back to the model (I48)
+			if tool != "guide" or tools["guide"].tape_cell == "":
+				ui.properties_panel.forget_tape_target()    # the tape fills a cell only straight after its click
 			tool_click(e.position)
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			tools[tool].release(e.position)

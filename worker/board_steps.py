@@ -22,10 +22,10 @@ CONTRACTS = [{
     "type": "board_apply_step",
     "fields": {
         "body": {"kind": "nonempty string", "description": "The board, as Properties shows it."},
-        "at": {"kind": "integer", "description": "The step the board shows when it is applied: it goes there first."},
-        "step": {"kind": "integer", "description": "The later (grey) step, counted from 1 as Properties lists them."},
+        "at": {"kind": "integer", "unit": "number", "description": "The step the board shows when it is applied: it goes there first."},
+        "step": {"kind": "integer", "unit": "number", "description": "The later (grey) step, counted from 1 as Properties lists them."},
         "ops": {"kind": "[op]", "description": "The ops that made that step, as they are in the op list (old IDs)."},
-        "prev_step": {"required": False, "kind": "integer", "viewport_only": True},
+        "prev_step": {"required": False, "kind": "integer", "unit": "number", "viewport_only": True},
     },
     "refers_to": ["body"],
     "creates": ["id"],

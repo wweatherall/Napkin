@@ -927,6 +927,7 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	properties_panel.hide()
 	properties_panel.format_length = measure.format_length
 	properties_panel.evaluate_length = func(text: String) -> Dictionary: return Units.evaluate_length(text, measure.default_unit())
+	properties_panel.default_unit = measure.default_unit
 	properties_panel.amber = Color(amber, 1.0)   # the waves' amber on a Board history click (H425)
 	var fit_outline := MeshInstance3D.new()          # the plane-fit preview (I40)
 	m.add_child(fit_outline)

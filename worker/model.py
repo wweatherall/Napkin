@@ -33,8 +33,8 @@ CONTRACTS = [
         "type": "set_board_tip",
         "fields": {
             "body": {"kind": "nonempty string"},
-            "step": {"kind": "integer"},
-            "prev_step": {"required": False, "kind": "integer", "viewport_only": True},
+            "step": {"kind": "integer", "unit": "number"},
+            "prev_step": {"required": False, "kind": "integer", "unit": "number", "viewport_only": True},
         },
         "refers_to": ["body"],
         "creates": ["id"],
@@ -46,9 +46,9 @@ CONTRACTS = [
         "fields": {
             "body": {"kind": "nonempty string"},
             "target_body": {"kind": "nonempty string"},
-            "axis": {"kind": "integer", "choices": [0, 1, 2]},
+            "axis": {"kind": "integer", "unit": "number", "choices": [0, 1, 2]},
             "face": {"kind": "FacePlane"},
-            "fit_mode": {"kind": "integer", "choices": [0, 1, 2]},
+            "fit_mode": {"kind": "integer", "unit": "number", "choices": [0, 1, 2]},
             "reverse": {"required": False, "kind": "bool", "default": False},
         },
         "refers_to": ["body", "target_body"],
@@ -64,8 +64,10 @@ CONTRACTS = [
             "value": {"kind": "any"},
             "mode": {"kind": "string", "choices": ["value", "expression"]},
             "expected": {"required": False, "kind": "PropertySnapshot", "nullable": True},
+            "tape": {"required": False, "kind": "TapeMeasure"},
+            "default_unit": {"required": False, "kind": "string", "choices": ["mm", "cm", "m", "in", "ft"]},
         },
-        "refers_to": ["body"],
+        "refers_to": ["body", "tape.a.body", "tape.b.body"],
         "creates": ["id"],
         "tool": "viewport/property_panel.gd",
     },
@@ -73,8 +75,9 @@ CONTRACTS = [
         "type": "unfit",
         "fields": {
             "body": {"required": True, "kind": "string"},
-            "axis": {"required": True, "kind": "integer"},
+            "axis": {"required": True, "kind": "integer", "unit": "number"},
             "value": {"required": True, "kind": "string"},
+            "default_unit": {"required": False, "kind": "string", "choices": ["mm", "cm", "m", "in", "ft"]},
         },
         "refers_to": ["body"],
         "creates": ["id"],
@@ -85,7 +88,7 @@ CONTRACTS = [
         "ensures": ["plane_fit.check_fitted_end"],
         "fields": {
             "target": {"required": True, "kind": "Target"},
-            "distance": {"required": True, "kind": "number"},
+            "distance": {"required": True, "kind": "number", "unit": "length"},
             "body": {"required": True, "kind": "string"},
             "assembly": {"required": False, "kind": "string"},
             "group": {"required": False, "kind": "string"},
@@ -93,8 +96,10 @@ CONTRACTS = [
             "support": {"required": False, "kind": "string"},
             "share_piece": {"required": False, "kind": "bool", "default": False},
             "fit": {"required": False, "kind": "FitSpec"},
+            "to_face": {"required": False, "kind": "TieFace", "nullable": True},
         },
-        "refers_to": ["target.rect", "target.face.body", "target.region.lines[]", "assembly", "support", "fit.target_body"],
+        "refers_to": ["target.rect", "target.face.body", "target.region.lines[]", "assembly", "support", "fit.target_body",
+                      "to_face.body"],
         "creates": ["id", "body", "group"],
         "tool": "viewport/tools/push_tool.gd",
     },
@@ -102,7 +107,7 @@ CONTRACTS = [
         "type": "resize_stock",
         "fields": {
             "target": {"required": True, "kind": "Target"},
-            "distance": {"required": True, "kind": "number"},
+            "distance": {"required": True, "kind": "number", "unit": "length"},
         },
         "refers_to": ["target.face.body"],
         "creates": ["id"],
@@ -1097,17 +1102,8 @@ class Model(*action_mixins()):
                      if o.Name in later and o.getParentGeoFeatureGroup() is not None}.values():
             body.recompute()
 
-    def apply(self, op):
-        if op["type"] not in self.HANDLERS:
-            raise OpError(f"unknown op type '{op['type']}'")
+    def _run_op(self, op):
         import op_contracts
-        import plane_fit
-        from guide import JOURNAL_ONLY_OPS
-        native = op["type"] not in JOURNAL_ONLY_OPS
-        fit_inputs = plane_fit.refit_inputs(self) if native else None
-        # A step inserted or removed before a stepped-back board's later dress-ups renumbers their edges: hold them
-        # by geometry around every native op, not in each op that can insert one (H415).
-        held = self.hold_rolled_back_dressups() if native else []
         audit_path = os.environ.get("SERVE_FIELD_AUDIT")
         if audit_path:
             from field_audit import AuditedDict, append_record
@@ -1128,6 +1124,30 @@ class Model(*action_mixins()):
             if problem:
                 raise OpError(problem, about=[op["id"]] if "id" in op else ())
             changed = getattr(self, "op_" + op["type"])(op_contracts.coerce_integers(op))
+        return changed
+
+    def apply(self, op):
+        if op["type"] not in self.HANDLERS:
+            raise OpError(f"unknown op type '{op['type']}'")
+        import op_contracts
+        import plane_fit
+        from guide import JOURNAL_ONLY_OPS
+        native = op["type"] not in JOURNAL_ONLY_OPS
+        fit_inputs = plane_fit.refit_inputs(self) if native else None
+        # A step inserted or removed before a stepped-back board's later dress-ups renumbers their edges: hold them
+        # by geometry around every native op, not in each op that can insert one (H415).
+        held = self.hold_rolled_back_dressups() if native else []
+        # A tool acting on a tape-linked value sets its own number and breaks the link; a Properties edit handles
+        # tape links itself (object_properties)
+        lifted = self.lift_tape_links(op) if native and op["type"] != "property_edit" else []
+        try:
+            changed = self._run_op(op)
+        except BaseException:
+            if lifted:
+                self.settle_tape_links(lifted, restore_all=True)
+            raise
+        if lifted:
+            self.settle_tape_links(lifted)
         if not native:
             return changed
         self.sync_draft_visibility()
@@ -1140,11 +1160,18 @@ class Model(*action_mixins()):
         fitted = plane_fit.refit_changed(self, fit_inputs)
         if fitted:
             self.doc.recompute()  # One recompute for the entire affected fit batch.
-        cut_stops = self.refresh_face_ties()
-        if cut_stops:
-            self.doc.recompute()
-        if fitted or cut_stops:
-            changed = list(dict.fromkeys(list(changed or []) + fitted + cut_stops))
+        cut_stops, taped = [], []
+        for _ in range(4):      # a face tie can read a board a tape link moves, and the other way round
+            stops = self.refresh_face_ties()
+            if stops:
+                self.doc.recompute()
+            tapes = self.refresh_tape_links()  # tape-measure links re-measure (links.py); it recomputes what it moves
+            cut_stops += stops
+            taped += tapes
+            if not tapes:
+                break
+        if fitted or cut_stops or taped:
+            changed = list(dict.fromkeys(list(changed or []) + fitted + cut_stops + taped))
         bad = [o for o in self.doc.Objects if "Invalid" in o.State or "Error" in o.State]
         if bad:
             later = self.past_tip()

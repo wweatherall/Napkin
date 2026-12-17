@@ -44,7 +44,7 @@ One subject per decision; the Decisions column is generated.
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104 |
-| Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70 |
+| Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108 |
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
@@ -247,6 +247,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I62 | A model with no units saved in it (made before T66, or its saved value unreadable) open... | Active |
 | I67 | A document with no units explicitly set yet (new model or pre-T66 model without saved S... | Active |
 | I70 | On a first-ever typed length with no unit suffix (no preferences.json units.default, no... | Active |
+| I108 | A bare number takes the model's units in Properties length cells too, and wherever it i... | Active |
 
 ### View and look
 

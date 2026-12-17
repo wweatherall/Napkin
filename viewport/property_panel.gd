@@ -45,6 +45,13 @@ var ready_to_edit := false
 var reference_picker: MenuButton
 var active_input: LineEdit
 signal preview_changed(lines: PackedVector3Array)
+## Tape links (William, 2026-12-17): click a length cell, pick the tape, and its first measurement goes into the cell,
+## live. `tape_target` is the length cell clicked last; `tape_armed` while the tape waits to fill it.
+signal tape_target_changed
+signal tape_requested        # T pressed in an unchanged length cell: pick the tape for it
+var tape_target := {}
+var tape_armed := false
+const TAPE_CELL := Color(0.95, 0.72, 0.3)      # the cell the tape will fill: the amber of a draft
 var direct_link := false
 var picking_axis := -1
 var pending := {}
@@ -78,12 +85,16 @@ var native_section: VBoxContainer
 var native_scroll: ScrollContainer
 var format_length: Callable = func(mm: float) -> String: return "%.2f mm" % mm
 var evaluate_length: Callable = func(text: String) -> Dictionary: return Units.evaluate_length(text)
+## The unit a bare typed number takes in this model (I59; William, 2026-12-17: Properties cells too). Sent with each
+## typed value so the worker reads 24 as 24" in an inch model, as the measurements box does.
+var default_unit: Callable = func() -> String: return "mm"
 var values_box: VBoxContainer
 var values_scroll: ScrollContainer
 var shared_note: Label
 const Palette := preload("res://palette.gd")
 const Units := preload("res://units.gd")
 const CALCULATED := Color(0.55, 0.55, 0.6)
+const LINK_CHIP := Color(0.18, 0.5, 0.85)      # a cell's link to another board's face (T345): Numbers-style reference chip
 var result: Label
 var mode_picker: OptionButton
 var apply_fit: Button
@@ -91,6 +102,7 @@ const FACE_NAMES := ["Left", "Right", "Front", "Back", "Bottom", "Top"]
 
 
 func _ready() -> void:
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 	visibility_changed.connect(func():
 		if not visible:
 			_show_affected([])
@@ -259,6 +271,7 @@ func display(snapshot: Dictionary) -> void:
 	_show_affected([])
 	_cancel_rename()
 	data = snapshot
+	if not tape_target.is_empty() and tape_target.body != str(data.get("body", "")): forget_tape_target()
 	reference_picker.get_popup().clear()
 	for ref in data.get("references", []): reference_picker.get_popup().add_item("%s (%s)" % [ref.label, ref.name])
 	ready_to_edit = not data.objects.is_empty()
@@ -284,6 +297,7 @@ func display(snapshot: Dictionary) -> void:
 	native_section.visible = ready_to_edit and native_toggle.button_pressed
 	_build_summary()
 	_build_values()
+	if tape_armed: _tape_note("Tape: measure for %s · Esc cancels" % tape_target.label)
 	object_picker.clear()
 	var selected := 0
 	for i in data.objects.size():
@@ -830,6 +844,7 @@ func _add_field(obj: Dictionary, entry: Dictionary, parent: VBoxContainer) -> vo
 	if entry.kind == "enum": input.tooltip_text += " · " + ", ".join(entry.choices)
 	box.add_child(input)
 	input.focus_entered.connect(func(): active_input = input)
+	if entry.kind == "length": _tape_cell(input, obj.name, entry.path, entry.name)
 	var controls := HBoxContainer.new()
 	box.add_child(controls)
 	var mode := OptionButton.new()
@@ -969,6 +984,7 @@ func _build_summary() -> void:
 	summary.add_child(title)
 	var sum_dims: Array = data.get("summary", {}).get("dimensions", [])
 	var linked_dim: Dictionary = {}
+	var tape_rows: Array = []      # each tape-linked size or position: its formula row, under the grid
 	for i in 3:
 		var row := HBoxContainer.new()
 		summary.add_child(row)
@@ -982,12 +998,21 @@ func _build_summary() -> void:
 			if i < sum_dims.size(): linked_dim = sum_dims[i]
 		field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		field.custom_minimum_size.x = 62
+		var native_name: String = board.extrusion if i == 2 else board.plane
+		# the board's sketch names its sides Constraints.Length / Constraints.Width and its Pad has Length (A54);
+		# Width / Length / LengthFwd are the retired Part::Plane and Part::Extrusion names (A59)
+		var props: Array = [["Constraints.Length", "Length"], ["Constraints.Width", "Width"], ["Length", "LengthFwd"]][i]
+		var size_path := _native_path(native_name, props)
+		var size_tape := _tape_link(native_name, size_path)
 		field.tooltip_text = "Current evaluated length · Enter a new length to remove the fit" if board.linked_axis == i else "Size along the stock axis · Enter to apply"
 		row.add_child(field)
+		if board.linked_axis != i and size_path != "": _tape_cell(field, native_name, size_path, "XYZ"[i] + " size")
+		if not size_tape.is_empty(): tape_rows.append(_tape_look(field, size_tape, "size_" + "xyz"[i]))
 		_preview_shared(field, data.get("summary", {}).get("affected", []))
 		if not board.fitted or board.linked_axis == i:
 			field.gui_input.connect(func(event):
 				if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+					if tape_armed: return      # the tape is waiting to fill a cell: a click here moves it, no fit pick
 					cancel_pick()
 					direct_link = true
 					picking_axis = i
@@ -1000,19 +1025,18 @@ func _build_summary() -> void:
 			position_input.text = _format_mm(_parse_mm(str(entry.value)))
 			position_input.custom_minimum_size.x = 60
 			position_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			position_input.editable = entry.editable and entry.expression == ""
+			var position_tape := _tape_link(root.name, path)
+			position_input.editable = entry.editable and (entry.expression == "" or not position_tape.is_empty())
 			position_input.tooltip_text = "Position in the model · Enter to apply"
 			if not position_input.editable:
 				position_input.tooltip_text = "Position follows " + str(entry.expression) if entry.expression != "" else "FreeCAD controls this placement."
 			row.add_child(position_input)
+			if position_input.editable: _tape_cell(position_input, root.name, path, "XYZ"[i] + " position")
+			if not position_tape.is_empty(): tape_rows.append(_tape_look(position_input, position_tape, "position_" + "xyz"[i]))
 			position_input.focus_entered.connect(cancel_pick)
 			position_input.text_submitted.connect(func(value):
 				edit_requested.emit({"body":data.body,"object":root.name,"property":entry.path,"value":value,"mode":"value","expected":{"value":entry.value,"expression":entry.expression}}))
 			_apply_on_leave(position_input)
-		var native_name: String = board.extrusion if i == 2 else board.plane
-		# the board's sketch names its sides Constraints.Length / Constraints.Width and its Pad has Length (A54);
-		# Width / Length / LengthFwd are the retired Part::Plane and Part::Extrusion names (A59)
-		var props: Array = [["Constraints.Length", "Length"], ["Constraints.Width", "Width"], ["Length", "LengthFwd"]][i]
 		field.text_submitted.connect(func(value):
 			if board.linked_axis == i:
 				edit_requested.emit({"type":"unfit","body":data.body,"axis":i,"value":value})
@@ -1021,8 +1045,8 @@ func _build_summary() -> void:
 				if obj.name != native_name: continue
 				for entry in obj.fields:
 					if entry.path not in props: continue
-					if entry.expression == "":
-						edit_requested.emit({"body":data.body,"object":native_name,"property":entry.path,"value":value,"mode":"value","expected":{"value":entry.value,"expression":""}})
+					if entry.expression == "" or not _tape_link(native_name, entry.path).is_empty():
+						edit_requested.emit({"body":data.body,"object":native_name,"property":entry.path,"value":value,"mode":"value","expected":{"value":entry.value,"expression":entry.expression}})
 					else: status.text = "Edit the existing expression in native properties."
 					return
 			status.text = "This size can't be set here; use native properties.")
@@ -1035,6 +1059,7 @@ func _build_summary() -> void:
 			picking_axis = i
 			result.text = "Click a face, edge or corner on another rectangular board · Esc cancels")
 		row.add_child(pick)
+	for tape_row in tape_rows: summary.add_child(tape_row)
 	if inline_position:   # translations are in the grid above; the board angles follow them
 		for section in data.get("summary", {}).get("values", []):
 			for entry in section.fields if section.key == "position" else []:
@@ -1174,6 +1199,8 @@ func _add_value(entry: Dictionary, parent: VBoxContainer, affected: Array = []) 
 	input.tooltip_text = "Enter to apply" if change != null else _fill(str(entry.get("source", "")), entry.get("source_mm", []))
 	if input.tooltip_text.is_empty(): input.tooltip_text = "FreeCAD calculates this value from its feature."
 	_preview_shared(input, affected)
+	if change != null and not change.has("type") and str(entry.get("unit", "mm")) == "mm":
+		_tape_cell(input, str(change.object), str(change.property), str(entry.label))
 	if entry.key.begins_with("position.") and entry.unit == "deg":
 		var axis: String = {"Yaw": "Z", "Pitch": "Y", "Roll": "X"}[entry.label]
 		input.tooltip_text = "%s about %s · degrees" % [entry.label, axis]
@@ -1200,6 +1227,16 @@ func _add_value(entry: Dictionary, parent: VBoxContainer, affected: Array = []) 
 		source.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		source.add_theme_font_size_override("font_size", 11)
 		source.add_theme_color_override("font_color", CALCULATED)
+		if entry.has("link"):
+			parent.add_child(_link_row(entry, source))
+			input.tooltip_text = "Linked to %s's %s · type /3 for a third of the way, or a number to unlink" % [
+				entry.link.label, entry.link.face]
+			if str(entry.link.get("kind", "")) == "tape":
+				input.tooltip_text = "Measured with the tape, %s · type /2 for half, or a number to unlink" % entry.link.label
+			if change != null:
+				_apply_on_leave(input)
+				input.text_submitted.connect(func(text: String): submit_value(entry, text))
+			return
 		parent.add_child(source)
 		if change != null:
 			input.tooltip_text = "Calculated %s · type to change %s" % [source.text,
@@ -1207,6 +1244,220 @@ func _add_value(entry: Dictionary, parent: VBoxContainer, affected: Array = []) 
 	if change != null:
 		_apply_on_leave(input)
 		input.text_submitted.connect(func(text: String): submit_value(entry, text))
+
+
+func _link_row(entry: Dictionary, source: Label) -> Control:
+	"""T345: a linked cell's formula, `= [Board 2 · top face] ÷ 2`, with the reference as a coloured chip, the way
+	Numbers shows a cell reference; the plain `source` text stays under it for a reader without colour."""
+	var link: Dictionary = entry.link
+	var box := VBoxContainer.new()
+	box.name = "link_" + str(entry.key).replace(".", "_")
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	var eq := Label.new()
+	eq.text = "="
+	eq.add_theme_color_override("font_color", CALCULATED)
+	row.add_child(eq)
+	var chip := PanelContainer.new()
+	chip.name = "chip"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(LINK_CHIP, 0.22)
+	style.border_color = LINK_CHIP
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 5
+	style.content_margin_right = 5
+	chip.add_theme_stylebox_override("panel", style)
+	var ref := Label.new()
+	ref.name = "reference"
+	ref.text = "%s · %s" % [link.label, link.face]
+	ref.add_theme_font_size_override("font_size", 11)
+	ref.add_theme_color_override("font_color", LINK_CHIP)
+	chip.add_child(ref)
+	chip.tooltip_text = "%s to that face now" % _format_mm(float(link.get("distance_mm", 0.0)))
+	if str(link.get("kind", "")) == "tape":
+		ref.text = "%s tape" % link.label
+		chip.tooltip_text = "The tape reads %s now" % _format_mm(float(link.get("distance_mm", 0.0)))
+	row.add_child(chip)
+	if float(link.get("factor", 1.0)) != 1.0:
+		var share := Label.new()
+		share.name = "share"
+		var divisor := float(link.divisor)
+		share.text = "÷ %s" % (str(int(divisor)) if divisor == roundf(divisor) else String.num(divisor, 9))
+		share.add_theme_color_override("font_color", LINK_CHIP)
+		row.add_child(share)
+	box.add_child(row)
+	source.visible = false      # kept for tests and readers of the snapshot text; the chip says the same
+	box.add_child(source)
+	return box
+
+
+# ---------------- tape links (William, 2026-12-17) ----------------
+func _native_path(object: String, paths: Array) -> String:
+	"""The first of `paths` that `object` has among the snapshot's native rows ("" if none)."""
+	for obj in data.get("objects", []):
+		if obj.name != object: continue
+		for entry in obj.fields:
+			if entry.path in paths: return str(entry.path)
+	return ""
+
+
+func _native_row(object: String, path: String) -> Dictionary:
+	for obj in data.get("objects", []):
+		if obj.name != object: continue
+		for entry in obj.fields:
+			if entry.path == path: return entry
+	return {}
+
+
+func _tape_link(object: String, path: String) -> Dictionary:
+	"""The tape link that sets `object`'s `path` (summary.tape_links), or {}."""
+	for link in data.get("summary", {}).get("tape_links", []):
+		if link.get("object", "") == object and link.get("property", "") == path: return link
+	return {}
+
+
+func _tape_cell(input: LineEdit, object: String, path: String, label: String) -> void:
+	"""Clicking a length cell remembers it for the tape: pick the tape next, and its first measurement goes in. The
+	cell the tape is waiting on stays outlined in amber while the panel rebuilds."""
+	input.set_meta("tape_key", object + "|" + path)
+	input.focus_entered.connect(func():
+		tape_target = {"body": str(data.get("body", "")), "object": object, "property": path, "label": label}
+		tape_armed = false
+		tape_target_changed.emit())
+	input.text_submitted.connect(func(_text: String):     # a value typed in: the click was for that, not the tape
+		if tape_target.get("object", "") == object and tape_target.get("property", "") == path:
+			forget_tape_target())
+	input.gui_input.connect(func(event: InputEvent):
+		if not (event is InputEventKey and event.pressed and not event.echo): return
+		if tape_target.get("object", "") != object or tape_target.get("property", "") != path: return
+		if event.keycode == KEY_ESCAPE and tape_armed:
+			forget_tape_target()              # Esc in the waiting cell: the tape stops waiting for it
+		elif event.keycode == KEY_T and not (event.ctrl_pressed or event.meta_pressed or event.alt_pressed \
+				or event.shift_pressed) and input.text == str(input.get_meta("applied", input.text)):
+			input.accept_event()              # T in a cell left as it was picks the tape, not the letter
+			tape_requested.emit())
+	if tape_armed and tape_target.get("object", "") == object and tape_target.get("property", "") == path:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(TAPE_CELL, 0.12)
+		style.border_color = TAPE_CELL
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(3)
+		style.content_margin_left = 4
+		style.content_margin_right = 4
+		input.add_theme_stylebox_override("normal", style)
+		input.add_theme_stylebox_override("focus", style)
+		input.set_meta("tape_armed", true)
+
+
+func _tape_look(input: LineEdit, link: Dictionary, key: String) -> Control:
+	"""A size or position set by a tape link: greyed like a calculated value, with its formula row (the chip) to go
+	under the grid. ÷2 there halves the share; a number of its own breaks the link."""
+	input.add_theme_color_override("font_color", CALCULATED)
+	input.tooltip_text = "Measured with the tape, %s · type /2 for half, or a number to unlink" % link.get("label", "")
+	var source := Label.new()
+	source.name = "source_" + key
+	var divisor := float(link.get("divisor", 1.0))
+	source.text = "= %s tape%s" % [link.get("label", ""), "" if float(link.get("factor", 1.0)) == 1.0 else " ÷ %s" % (
+		str(int(divisor)) if divisor == roundf(divisor) else String.num(divisor, 9))]
+	return _link_row({"key": key, "link": link}, source)
+
+
+func arm_tape(take_keys := true) -> String:
+	"""The tape tool asks for the cell it fills: its label, or "" when nothing waits (no cell clicked, another board on
+	show, a value that isn't a length or follows a fit or expression of its own). Picking the tape (`take_keys`) takes
+	the keys from the cell, putting back anything typed there unsent; a cell clicked while the tape is out keeps them,
+	so its own typing still works (and a focus change from inside the cell's own focus signal would loop)."""
+	tape_armed = false
+	if tape_target.is_empty() or not visible or tape_target.body != str(data.get("body", "")): return ""
+	var row := _native_row(tape_target.object, tape_target.property)
+	if row.is_empty() or str(row.get("kind", "")) != "length" or not row.get("editable", false): return ""
+	if str(row.get("expression", "")) != "" and _tape_link(tape_target.object, tape_target.property).is_empty() \
+			and not _face_linked(tape_target.object, tape_target.property):
+		_tape_note("%s follows an expression: type a number in it first, then measure" % tape_target.label)
+		return ""
+	cancel_pick()        # a size field's click also starts picking a face to fit to; the tape takes over
+	tape_armed = true
+	var focused := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
+	if take_keys and focused is LineEdit and is_ancestor_of(focused):
+		if focused.has_meta("applied"): focused.text = str(focused.get_meta("applied"))
+		focused.release_focus()      # keys go to the tape now: Esc cancels it, digits type its distance
+	_tape_note("Tape: measure for %s · Esc cancels" % tape_target.label)
+	_mark_armed_cell()
+	return str(tape_target.label)
+
+
+func _face_linked(object: String, path: String) -> bool:
+	"""A Length linked to another board's face (T345): a tape reading replaces that link, as a typed number does."""
+	for section in data.get("summary", {}).get("values", []):
+		for entry in section.get("fields", []):
+			var change = entry.get("edit")
+			if entry.has("link") and change is Dictionary and change.get("object", "") == object \
+					and change.get("property", "") == path: return true
+	return false
+
+
+func _mark_armed_cell() -> void:
+	for input in find_children("*", "LineEdit", true, false):
+		if str(input.get_meta("tape_key", "")) == tape_target.object + "|" + tape_target.property:
+			var style := StyleBoxFlat.new()
+			style.bg_color = Color(TAPE_CELL, 0.12)
+			style.border_color = TAPE_CELL
+			style.set_border_width_all(2)
+			style.set_corner_radius_all(3)
+			style.content_margin_left = 4
+			style.content_margin_right = 4
+			input.add_theme_stylebox_override("normal", style)
+			input.add_theme_stylebox_override("focus", style)
+			input.set_meta("tape_armed", true)
+
+
+func _tape_note(text: String) -> void:
+	status.text = text
+	status.visible = true
+
+
+func _on_focus_changed(control: Control) -> void:
+	"""Another field of the panel clicked while the tape waits on a cell (one it can't fill, like an angle): the tape
+	stops waiting, so its next measurement can't land in a cell the person has left."""
+	if tape_target.is_empty() or control == null or not is_ancestor_of(control): return
+	if control is LineEdit and control.has_meta("tape_key"): return
+	forget_tape_target()
+
+
+func forget_tape_target() -> void:
+	"""Nothing waits for the tape: a click elsewhere, Esc, another tool or another board."""
+	var was := tape_armed
+	tape_target = {}
+	tape_armed = false
+	for input in find_children("*", "LineEdit", true, false):
+		if input.get_meta("tape_armed", false):
+			input.remove_theme_stylebox_override("normal")
+			input.remove_theme_stylebox_override("focus")
+			input.set_meta("tape_armed", false)
+	if was:
+		status.visible = false
+		tape_target_changed.emit()
+
+
+func submit_tape(tape: Dictionary) -> void:
+	"""The tape's first measurement goes into the cell it was waiting on: `tape` is {a, b, along?} (a live link the
+	worker keeps measuring), or {mm} when a distance was typed instead (a plain value, no link)."""
+	if not tape_armed or tape_target.is_empty(): return
+	var target := tape_target
+	forget_tape_target()
+	var row := _native_row(target.object, target.property)
+	if row.is_empty() or target.body != str(data.get("body", "")):
+		_tape_note("That value is no longer on show; click it again, then measure")
+		return
+	var change := {"body": data.body, "object": target.object, "property": target.property, "mode": "value",
+		"expected": {"value": row.value, "expression": row.expression}}
+	if tape.has("mm"):
+		change["value"] = String.num(float(tape.mm), 9) + " mm"
+	else:
+		change["value"] = ""
+		change["tape"] = tape
+	edit_requested.emit(change)
 
 
 func _input(event: InputEvent) -> void:
@@ -1274,6 +1525,8 @@ func submit_value(entry: Dictionary, text: String) -> void:
 		edit_requested.emit({"body": data.body, "object": change.object, "property": change.property,
 			"value": degrees, "mode": "value", "expected": change.expected, "rotation_draft": rotation_snapshot()})
 		return
+	if entry.has("link") and not Units.parse_share(typed).is_empty():
+		length = {}      # /3 in a linked cell keeps the link at a third of the way; the worker reads it (T345)
 	if length.get("ok", false): typed = String.num(float(length.mm), 9) + " mm"   # a bare number in the model's units (G06)
 	edit_requested.emit({"body": data.body, "object": change.object, "property": change.property,
 		"value": str(change.template).replace("{}", typed), "mode": "value", "expected": change.expected})

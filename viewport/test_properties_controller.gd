@@ -1,6 +1,6 @@
 extends SceneTree
-## Properties requests are numbered independently of the document, which can stay on the same
-## sequence while the selection changes. The real panel should only show the current reply.
+## Properties requests are the document's asks, numbered by request_id apart from its sequence, which can stay the
+## same while the selection changes. The real panel should only show the current reply.
 
 const Document := preload("res://document.gd")
 const Selection := preload("res://selection.gd")
@@ -17,13 +17,16 @@ func _initialize() -> void:
 
 
 class _DummyClient extends RefCounted:
-	func send(_msg: Dictionary) -> void:
-		pass
+	var on_send: Callable
+	func send(msg: Dictionary) -> void:
+		if msg.get("cmd") == "inspect_properties": on_send.call(msg)
 
 
 func _run() -> void:
 	var document := Document.new()
-	document.client = _DummyClient.new()
+	var client := _DummyClient.new()
+	client.on_send = _send
+	document.client = client
 	var selection := Selection.new()
 	var panel := PropertyPanel.new()
 	root.add_child(document)
@@ -31,7 +34,7 @@ func _run() -> void:
 	root.add_child(panel)
 	document.model_path = "/test/model.FCStd"
 	document.opened = true
-	var controller := PropertiesController.new(document, selection, _send, panel)
+	var controller := PropertiesController.new(document, selection, panel)
 
 	selection.set_selection(["b1"])
 	selection.set_selection(["b2"])
@@ -108,6 +111,8 @@ func _run() -> void:
 	_check("submitting loose rectangle edit adds a property_edit op for that drawing",
 		not document.ops.is_empty() and document.ops.back().type == "property_edit"
 		and document.ops.back().body == "loose_rect" and document.ops.back().object == "Rect")
+	_check("a Properties edit carries the model's units, so a bare 90 is in them (William, 2026-12-17)",
+		document.ops.back().get("default_unit") == "mm")   # ui.gd hands the panel the measure box's unit
 	var ops_before_switch := document.ops.size()
 	selection.set_selection(["b1"])
 	panel.submit_value(panel.data.summary.values[0].fields[0], "120")

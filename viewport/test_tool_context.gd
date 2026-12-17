@@ -748,7 +748,7 @@ func _test_add_actions() -> void:
 		selection.selection = ["b1"]
 		var events := []
 		panel.events = events
-		var properties := PropertiesController.new(doc, selection, client.send, panel)
+		var properties := PropertiesController.new(doc, selection, panel)
 		panel.refresh_requested.emit()
 		var request: Dictionary = client.sent.pop_back()
 		properties.on_reply(request.merged({"ok": true, "properties": {

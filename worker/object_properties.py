@@ -5,6 +5,7 @@ group. apply() checks dependency chain, writability, and expected snapshot befor
 Entry points: related, describe, inspect, apply."""
 import math
 import FreeCAD as App
+from quantity import UnitMismatch, from_freecad
 from board_kinds import BoardRef, is_assembly, is_row, row_answers, row_host, single_board_tip
 from common import OpError, TOL, V, rotation_from, unit
 from naming import ModelNames, _profile
@@ -261,7 +262,7 @@ def napkin_fields(obj, exprs=None):
         rows.append(field('Length', 'Constraints.Length', '%.12g mm' % obj.Constraints[li].Value, 'length', True, e_len))
         rows.append(field('Width', 'Constraints.Width', '%.12g mm' % obj.Constraints[wi].Value, 'length', True, e_wid))
     if (index := _radius_constraint(obj)) is not None:
-        e_rad = {'Constraints.Radius': _constraint_expr(exprs, index)}
+        e_rad = {'Constraints.Radius': _constraint_expr(exprs, index, obj.Constraints[index].Name)}
         rows.append(field('Radius', 'Constraints.Radius', '%.12g mm' % obj.Constraints[index].Value, 'length', True, e_rad))
     if _is_profile(obj):
         rows.append(field('Rotation on its face', 'Placement.Spin', '%.12g °' % spin_of(obj), 'angle', True, {}))
@@ -521,6 +522,8 @@ class PanelValues:
 
     def field(self, key, label, value, obj=None, path=None, *, unit='mm', calculated=False, source='',
               source_mm=(), edit=None):
+        if obj is not None and (link := self.model.tape_link(obj, path)) is not None:
+            return self.taped(key, label, value, obj, path, link)
         if obj is not None and edit is None:
             row = self.row(obj, path)
             if row is not None and row['expression'] and not calculated:
@@ -529,6 +532,43 @@ class PanelValues:
                 edit = self.edit(obj, path)
         return dict(key=key, label=label, value=value, unit=unit, calculated=calculated, source=source,
                     source_mm=list(source_mm), edit=edit)
+
+    def taped(self, key, label, value, obj, path, link):
+        """A value tied to a tape measurement: a linked cell like T345's, its formula `= Board 2 to Board 3 tape ÷ 2`;
+        ÷3 there changes the share, a number breaks the link."""
+        cell = self.model.tape_cell(link)
+        row = self.row(obj, path)
+        expected = dict(value=row['value'], expression=row['expression']) if row is not None else None
+        share = '' if cell['factor'] == 1.0 else f" ÷ {cell['divisor']:.10g}"
+        field = self.field(key, label, value, calculated=True, source=f"= {cell['label']} tape{share}",
+                           source_mm=[cell['distance_mm']],
+                           edit=dict(object=obj.Name, property=path, template='{}', expected=expected))
+        field['link'] = cell
+        return field
+
+    def length(self, key, label, feat):
+        """A Pad's or Pocket's Length: a plain value, or a cell linked to another board's face (T345, T334). A linked
+        cell says what it comes from like a spreadsheet formula (`= Board 2 top face ÷ 2`) and carries `link` for the
+        panel's chip; typing a number there makes it a plain number (the link breaks, as William's rule says), typing
+        ÷3 keeps the link and changes its share (`apply`)."""
+        target = self.model.bodies().get(getattr(feat, 'SSTiedBoard', '') or '')
+        if target is None:
+            return self.field(key, label, float(feat.Length), feat, 'Length')
+        import plane_fit
+        _, normal = plane_fit._frame_to_world(plane_fit._target_frame(target), V(), feat.SSTieNormal)
+        factor = float(getattr(feat, 'SSTieFactor', 1.0) or 1.0)
+        divisor = round(1.0 / factor, 9)     # /3 is 3, not 3.0000000000000004; ÷1.0000001 still shows
+        face = _face_word(normal) + ' face'
+        share = '' if factor == 1.0 else f' ÷ {divisor:.10g}'
+        row = self.row(feat, 'Length')
+        expected = dict(value=row['value'], expression=row['expression']) if row is not None else None
+        field = self.field(key, label, float(feat.Length), calculated=True,
+                           source=f'= {target.Label} {face}{share}', source_mm=[float(feat.Length) / abs(factor)],
+                           edit=dict(object=feat.Name, property='Length', template='{}', expected=expected))
+        field['link'] = dict(board=target.BodyId, label=target.Label, face=face, factor=factor, divisor=divisor,
+                             distance_mm=float(feat.Length) / abs(factor),
+                             can_share=hasattr(feat, 'SSTieFactor'))
+        return field
 
     def shape(self, base, key):
         """A 2D shape's own values: its sizes and its turn on its face.
@@ -583,7 +623,7 @@ class PanelValues:
                        for i, c in enumerate('xyz')]
         sections = [dict(key='shape', title=kind, main=True, fields=fields),
                     dict(key='pull', title='Pull', main=True,
-                         fields=[self.field('pull.length', 'Length', float(main.Length), main, 'Length')])]
+                         fields=[self.length('pull.length', 'Length', main)])]
         for number, feat in enumerate(pd_features[1:], 1):
             key = f'feature{number}'
             base = feat.Profile[0] if getattr(feat, 'Profile', None) else None
@@ -603,8 +643,7 @@ class PanelValues:
                 fields.append(self.field(key + '.depth', 'Depth', float(feat.Length), calculated=True,
                                          source='through the board'))
             else:
-                fields.append(self.field(key + '.depth', 'Depth' if cut else 'Length', float(feat.Length),
-                                         feat, 'Length'))
+                fields.append(self.length(key + '.depth', 'Depth' if cut else 'Length', feat))
             sections.append(dict(key=key, title=f"{kind} and {'cut' if cut else 'pull'}",
                                  note=f'on the {_face_word(normal)} face', fold=True, summary=summary,
                                  summary_mm=summary_mm, fields=fields))
@@ -872,10 +911,36 @@ def inspect(model, body, group=None, *, applied=()):
     root = model.body(body)
     values = PanelValues(model)
     summary['values'] = values.board(root) + values.position(root)
+    summary['tape_links'] = model.tape_summary(objs)     # cells the panel draws itself (sizes, position)
     summary.update(_shared_shape(model, root))
     return dict(body=body, boards=boards, summary=summary,
                 objects=[describe(o) for o in objs],
                 references=[dict(name=o.Name, label=o.Label) for o in model.doc.Objects if _shape_reference(o)])
+
+# ---------- units probe: a cell takes only its own kind of value (docs/probes/2026-12-17-units-probe.md) ----------
+def _require_row_kind(q, row):
+    """The value of Quantity `q` for a Properties row: a length row takes a length (or a bare number, in mm, as
+    FreeCAD does), an angle row an angle (or a bare number, in degrees), a number row a plain number."""
+    if q.kind == 'number':
+        return q.value
+    return q.require(row['kind'], f"{row['name']}")
+
+
+def check_expression_kind(obj, row, text):
+    """Refuse an expression whose answer is the wrong kind for its cell (an area in a length) before FreeCAD stores
+    it: FreeCAD 1.1 itself stores `B.Length * B.Width` in a Length as '100 mm^2' and a Placement x as 100 mm, with no
+    error. An expression FreeCAD can't evaluate yet is left for setExpression to judge, as before."""
+    try:
+        answer = obj.evalExpression(text)
+    except Exception:
+        return
+    try:
+        _require_row_kind(from_freecad(answer), row)
+    except UnitMismatch:
+        raise
+    except (ValueError, TypeError, OverflowError):
+        return    # not finite, or not a number at all (text, a vector, True): FreeCAD's own rules decide, as before
+
 
 def step_back_to_edit(model, bid, obj):
     """An edit to a shape step before the one a stepped-back board is shown at happens at that step (H426, T323):
@@ -907,6 +972,152 @@ def step_back_to_edit(model, bid, obj):
     model.add_status_note(f"{board_label(bid)} is at step {at + 1} now: click the later steps to put them back")
 
 
+def typed_share(text):
+    """The divisor of a typed share of the way to a linked face (T345): ÷2 or /2 is 2, ÷1.5 is 1.5. None for anything
+    else. Any number but 0 (T345 PR #10): ÷0.5 ends twice as far, past the face, ÷-2 half the way the other way;
+    the viewport's `Units.parse_share` agrees."""
+    import re
+    m = re.fullmatch(r'\s*[÷/]\s*(-?[0-9]*\.?[0-9]+)\s*', text)
+    if m is None:
+        if re.match(r'\s*[÷/]', text):
+            # ÷2 mm would make a length into a ratio: a share divides by a plain number (William, PR #10)
+            raise ValueError('Divide by a plain number, like /2: dividing a length by a length leaves no length')
+        return None
+    divisor = float(m.group(1))
+    if not math.isfinite(divisor) or divisor == 0.0:
+        raise ValueError("Can't divide by 0")
+    return divisor
+
+
+
+def _check_expression_units(obj, text, kind, model=None):
+    """A length stays a length (William, 2026-12-17: no cell ends up an area by the arithmetic): an expression for a
+    length must work out to a length, an angle to an angle, a number to a plain number. FreeCAD itself would take
+    100 mm^2 into a length and drop the unit. A bare number (50) is read as mm; a plain number that comes out of
+    other values (a length over a length) is refused, since it isn't a length either. A condition (a ? b : c) has
+    both of its answers checked, so a later change can't switch the cell to an area."""
+    _check_units(obj, text, kind)
+    import re
+    if model is not None:   # another cell reading a tape link would dangle or read the wrong link once it breaks
+        for link in model.tape_links():
+            if re.search(rf'(?<![A-Za-z0-9_]){re.escape(link.Name)}(?![A-Za-z0-9_])', text) \
+                    or f'<<{link.Label}>>' in text:
+                raise ValueError('A tape link fills only the cell it was measured into: use the tape for this cell')
+
+
+def _check_units(obj, text, kind):
+    text = _strip_brackets(text)
+    branches = _condition_answers(text)
+    if branches is not None:
+        for branch in branches:
+            try:
+                obj.evalExpression(branch)
+            except Exception:
+                raise ValueError("One answer of that condition can't be worked out, so its units can't be checked")
+            _check_units(obj, branch, kind)
+        return
+    masked = _mask(text)
+    if '?' in masked:
+        raise ValueError("Put the condition (?:) around the whole formula, so both of its answers can be checked")
+    if kind in ('length', 'angle') and _variable_power(masked):
+        raise ValueError("A power whose exponent can change can't be checked for units: write it out (x * x)")
+    try:
+        q = obj.evalExpression(text)
+    except Exception:
+        return                    # FreeCAD's own error comes when it is set
+    plain = App.Units.Quantity('1').Unit
+    unit = getattr(q, 'Unit', None)
+    if unit is None:
+        if isinstance(q, (int, float)):
+            unit = plain          # pi * 10, max(50; 60): FreeCAD hands back a bare Python number
+        else:
+            return
+    want = {'length': App.Units.Quantity('1 mm').Unit, 'angle': App.Units.Quantity('1 deg').Unit}.get(kind, plain)
+    what = {'length': 'a length', 'angle': 'an angle'}.get(kind, 'this value')
+    if unit == want:
+        return
+    if unit == plain:
+        if kind == 'number' or _bare_number(text):
+            return
+        raise ValueError(f"That works out to a plain number, not {what}: give it a unit (mm)"
+                         if kind == 'length' else f"That works out to a plain number, not {what}: give it a unit (°)")
+    if unit == App.Units.Quantity('1 mm^2').Unit:
+        raise ValueError(f"That works out to an area (mm²), not {what}")
+    if unit == App.Units.Quantity('1 mm^3').Unit:
+        raise ValueError(f"That works out to a volume (mm³), not {what}")
+    if kind == 'length' and unit == (App.Units.Quantity('1') / App.Units.Quantity('1 mm')).Unit:
+        raise ValueError('That works out to one over a length: for a fraction of an inch write (3/4) in or 0.75 in')
+    raise ValueError(f"That works out to the wrong units for {what}")
+
+
+def _bare_number(text):
+    """True for arithmetic on plain numbers only (50, 2*25, 1e3): no units, no other values, no functions."""
+    import re
+    rest = re.sub(r'[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?', '', text)
+    return re.fullmatch(r'[\s+\-*/().^%]*', rest) is not None
+
+
+def _mask(text):
+    """The text with labels and strings (<<...>>) blanked out, same length: their : and ? aren't the formula's."""
+    out, i = [], 0
+    while i < len(text):
+        if text.startswith('<<', i):
+            j = text.find('>>', i + 2)
+            j = len(text) if j < 0 else j + 2
+            out.append('_' * (j - i)); i = j
+        else:
+            out.append(text[i]); i += 1
+    return ''.join(out)
+
+
+def _strip_brackets(text):
+    """`(a ? b : c)` -> `a ? b : c`: brackets around the whole formula."""
+    text = text.strip()
+    while text.startswith('(') and text.endswith(')'):
+        masked, depth = _mask(text), 0
+        for i, ch in enumerate(masked):
+            depth += ch == '('
+            depth -= ch == ')'
+            if depth == 0 and i < len(text) - 1:
+                return text
+        text = text[1:-1].strip()
+    return text
+
+
+def _variable_power(masked):
+    """True when the formula raises something to a power that isn't a plain number (pow, or ^ with a formula)."""
+    import re
+    if re.search(r'(?<![A-Za-z0-9_])pow\s*\(', masked):
+        return True
+    for m in re.finditer(r'\^', masked):
+        num = r'-?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?'
+        if not re.match(rf'\s*(?:\(\s*{num}\s*\)|{num})(?!\s*[A-Za-z0-9_.(])', masked[m.end():]):
+            return True
+    return False
+
+
+def _condition_answers(text):
+    """The two answers of a top-level condition `c ? a : b` (nested conditions count inside an answer), or None."""
+    masked = _mask(text)
+    depth, q, nest = 0, None, 0
+    for i, ch in enumerate(masked):
+        if ch in '([{':
+            depth += 1
+        elif ch in ')]}':
+            depth -= 1
+        elif depth == 0 and ch == '?':
+            if q is None:
+                q = i
+            else:
+                nest += 1
+        elif depth == 0 and ch == ':' and q is not None:
+            if nest:
+                nest -= 1
+            else:
+                return [text[q + 1:i], text[i + 1:]]
+    return None
+
+
 def apply(model, op):
     if op['body'] not in model.bodies():
         drawing = model.editable_drawing(op['body'])
@@ -926,12 +1137,54 @@ def apply(model, op):
     if expected is not None and expected != {'value': row['value'], 'expression': row['expression']}:
         raise ValueError('Property changed; refresh before editing it')
     text = str(op['value']).strip()
-    step_back_to_edit(model, op['body'], obj)
     if op.get('mode') == 'expression':
         if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
             raise ValueError('Enter a numeric FreeCAD expression')
-        obj.setExpression(path, text)
+        # Check both branches and give specific formula advice before the general dimension check.
+        _check_expression_units(obj, text, row['kind'], model)
+        check_expression_kind(obj, row, text)
+    step_back_to_edit(model, op['body'], obj)
+    tape = op.get('tape')
+    taped = model.tape_link(obj, path)
+    if tape is not None:
+        # The tape measure's first reading after a click in this cell (William, 2026-12-17): written as a typed
+        # value, then tied live (links.py `link_tape`).
+        if op.get('mode') != 'value' or turn or row['kind'] != 'length':
+            raise ValueError("The tape measure gives a length, and this value isn't one")
+        text = f"{model.tape_value(tape)!r} mm"
+    elif taped is not None:
+        share = model.tape_share(text) if op.get('mode') == 'value' else None
+        if share is not None:             # ÷3 in a tape-linked cell: the same link, another share
+            model.set_tape_share(taped, share)
+            return list(model.bodies())
+        if op.get('mode') == 'value' and text[:1] in ('÷', '/'):
+            import re
+            if re.search(r'[A-Za-z\'"]', text):
+                raise ValueError('A share is a plain number: ÷2, with no unit')
+            raise ValueError('Type the share as one plain number, like ÷2 or ÷0.5')
+        model.unlink_tape(taped)          # a number of its own: the link breaks, as William's rule says
+        row = dict(row, expression='')
+    if path == 'Length' and getattr(obj, 'SSTiedBoard', ''):
+        divisor = typed_share(text) if op.get('mode') == 'value' else None
+        if divisor is not None:            # ÷3 in a linked cell: the same link, another share of the way (T345)
+            if not hasattr(obj, 'SSTieFactor'):
+                raise ValueError('Pull this end to the face again to give it a share')
+            factor = float(obj.SSTieFactor or 1.0)
+            if (divisor > 0) != (factor > 0):
+                # the end's feature runs one way; the other sign turns it round, a new pull (a question in PR #10)
+                raise ValueError('That sign turns the end the other way: pull it to the face again with that share')
+            way = obj.SSTieLength.Value / abs(factor)
+            if way / abs(divisor) <= TOL:
+                raise ValueError('That share is too small to make: the end would barely move')
+            obj.SSTieFactor = 1.0 / divisor
+            return list(model.bodies())
+        # a plain number or an expression of its own: the link breaks, as William's rule says (T345)
+        model.break_length_link(obj, obj.Length)
+    if op.get('mode') == 'expression':
+        from links import _expr_path
+        obj.setExpression(_expr_path(obj, path), text)
     elif op.get('mode') == 'value':
+        unit = op.get('default_unit') or 'mm'    # a bare number is in the model's units (bare-numbers probe)
         if row['kind'] == 'text':
             value = str(op['value'])
         elif row['kind'] == 'bool':
@@ -942,17 +1195,17 @@ def apply(model, op):
             value = text
         elif row['kind'] == 'length':
             from length_input import evaluate
-            value = evaluate(text)
+            value = evaluate(text, unit)
         else:
-            q = obj.evalExpression(text)
-            if hasattr(q, 'Unit'):
-                unit = App.Units.Quantity('1 deg').Unit if row['kind'] == 'angle' else App.Units.Quantity('1').Unit
-                if q.Unit not in (unit, App.Units.Quantity('1').Unit):
-                    raise ValueError('The result has the wrong units')
-                value = q.Value
-            else:
-                value = float(q)
-            if not math.isfinite(value): raise ValueError('Enter a finite value')
+            answer = obj.evalExpression(text)
+            try:
+                if isinstance(answer, bool) or not hasattr(answer, 'Unit'):
+                    answer = float(answer)      # True, or anything float() reads, as before the probe
+                value = _require_row_kind(from_freecad(answer), row)
+            except UnitMismatch:
+                raise
+            except (ValueError, TypeError, OverflowError):
+                raise ValueError('Enter a finite value')
             typ = obj.getTypeIdOfProperty(path.split('.')[0])
             if 'Integer' in typ:
                 if value != int(value): raise ValueError('Enter a whole number')
@@ -961,7 +1214,9 @@ def apply(model, op):
             if path in ('Constraints.Length', 'Constraints.Width', 'Constraints.Radius'):
                 idx = (_radius_constraint(obj) if path == 'Constraints.Radius'
                        else _named_constraint(obj, path.split('.', 1)[1]))
-                obj.setExpression(path, None)
+                from links import _expr_path
+                if _expr_path(obj, path) == path:
+                    obj.setExpression(path, None)
                 if idx is not None:
                     obj.setExpression(f'Constraints[{idx}]', None)
             else:
@@ -1028,4 +1283,6 @@ def apply(model, op):
             setattr(obj, parts[0], vector)
     else:
         raise ValueError('Choose value or expression')
+    if tape is not None:
+        model.link_tape(obj, path, op['body'], tape)
     return list(model.bodies()) + ([op['body']] if op['body'] not in model.bodies() else [])  # references may update other pieces too
