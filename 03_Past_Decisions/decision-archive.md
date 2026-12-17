@@ -415,6 +415,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T328 | Grid snap in an imperial model snaps to imperial steps, not 10 mm (William 2026-12-10 2... | Done |
 | T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | Done |
 | T333 | After the window cleanup: what next, from H477's measure (docs/proposals/phase-3-measur... | Done |
+| T334 | Pull end taken from another object's face should stay linked to it (William, feedback 2... | Done |
 | T335 | Push/Pull default: woodworking pulls are mostly a separate piece, not Join (William 202... | Done |
 | T336 | Screw (hole tool) on curved faces: William asked 'do screws not work on curved surfaces... | Done |
 | T337 | Screw wave and failure: amber wave should run down the screw's shaft from the head, sho... | Done |
@@ -448,10 +449,12 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T373 | Give Astra its own integrator space and select the right personal space from the model ... | Done |
 | T374 | Give the integrator a compact startup, three optional priorities and a shared handover ... | Done |
 | T377 | Keep toolbar icons and hit targets stationary when selection and tool state change | Done |
+| T378 | Temporarily fade occluding objects during Push/Pull to expose usable snap targets | Done |
 | T379 | Build the Moravian workbench in Napkin for a later comparison with the original native ... | Done |
 | T380 | Let the document own rejection and removal of dependent actions | Done |
 | T381 | Remove tool-to-tool imports and share array count parsing | Done |
 | T382 | Share the radius gesture between Circle and Polygon | Done |
+| T383 | Submit tool operations without manual sync calls | Done |
 | T385 | Deliver Hopper wake-ups to the current integrator and expose missed delivery | Done |
 | T386 | Investigate worker Terminal windows left open after job and pair transitions | Done |
 | T387 | Show recent Hopper and integrator actions at startup with more history on demand | Done |
