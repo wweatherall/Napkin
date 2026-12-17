@@ -1314,32 +1314,12 @@ class RowActions:
                     shift_slots = heir.slot_idx
                     self._rebase_straight_row(arr, arr.Placement.multiply(self.draft_slot_local_placement(arr, shift_slots, heir._entry)))
                     arr.SSSource = heir.BodyId
-                    remaining = []
-                    for i, e in enumerate(entries):
-                        if i < shift_slots:
-                            continue
-                        ne = dict(e)
-                        ne["index"] = int(ne.get("index", i)) - shift_slots
-                        remaining.append(ne)
-                    self._set_draft_entries(arr, remaining)
-                    new_n = max(int(arr.NumberX) - shift_slots, 1)
-                    if getattr(arr, "Distributed", False):
-                        step = V(arr.IntervalX)
-                        if new_n > 1:
-                            arr.Span = step * (new_n - 1)
-                        else:
-                            for c in "xyz":
-                                arr.setExpression(f"IntervalX.{c}", None)
-                            arr.IntervalX = step
-                    arr.NumberX = new_n
+                    self._set_draft_entries(arr, self._shifted_entries(entries, shift_slots))
+                    self._shorten_straight_row(arr, shift_slots)
                 else:
-                    stations = arr.PointObject
                     drop_st = member._entry.get("station", "")
                     kept = [e for e in entries if e.get("station") != drop_st]
-                    if drop_st:
-                        stations.Links = [v for v in stations.Links if v.Name != drop_st]
-                        if self.doc.getObject(drop_st) is not None:
-                            self.doc.removeObject(drop_st)
+                    self._drop_station(arr, drop_st)
                     arr.SSSource = heir.BodyId
                     self._set_draft_entries(arr, kept)
                 return [heir]
@@ -1352,18 +1332,10 @@ class RowActions:
                                 e["deleted"] = True
                             break
             if rk == "point":
-                stations = arr.PointObject
-                kept = []
                 for e in entries:
                     if e.get("deleted"):
-                        st_name = e.get("station", "")
-                        if st_name:
-                            stations.Links = [v for v in stations.Links if v.Name != st_name]
-                            if self.doc.getObject(st_name) is not None:
-                                self.doc.removeObject(st_name)
-                    else:
-                        kept.append(e)
-                entries = kept
+                        self._drop_station(arr, e.get("station", ""))
+                entries = [e for e in entries if not e.get("deleted")]
             self._set_draft_entries(arr, entries)
             return []
         if is_source:
@@ -1394,28 +1366,12 @@ class RowActions:
                     heir.BodyId = ""
                     heir.SSRole = "promoted-into-array"
                     self.doc.removeObject(heir.Name)
-                remaining = []
-                for i, e in enumerate(entries):
-                    if i < shift_slots:
-                        continue
-                    ne = dict(e)
-                    ne["index"] = int(ne.get("index", i)) - shift_slots
+                remaining = self._shifted_entries(entries, shift_slots)
+                for ne in remaining:
                     if ne["id"] == heir_bid:
-                        ne["external"] = False
-                        ne["nudged"] = False
-                        ne["nudge"] = 0.0
-                    remaining.append(ne)
+                        ne.update(external=False, nudged=False, nudge=0.0)
                 self._set_draft_entries(arr, remaining)
-                new_n = max(int(arr.NumberX) - shift_slots, 1)
-                if getattr(arr, "Distributed", False):
-                    step = V(arr.IntervalX)
-                    if new_n > 1:
-                        arr.Span = step * (new_n - 1)
-                    else:
-                        for c in "xyz":
-                            arr.setExpression(f"IntervalX.{c}", None)
-                        arr.IntervalX = step
-                arr.NumberX = new_n
+                self._shorten_straight_row(arr, shift_slots)
                 for o in list(self.doc.Objects):
                     if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name:
                         o.SSArrayIndex = max(int(o.SSArrayIndex) - shift_slots, 0)
@@ -1428,35 +1384,19 @@ class RowActions:
                         if m.BodyId != heir_bid:
                             self.nudge_draft_ortho_member(m, -heir_nudge)
             else:
-                stations = arr.PointObject
-                drop_st = ""
-                kept = []
+                kept = [e for e in entries if e.get("id") != bid]
                 for e in entries:
                     if e.get("id") == bid:
-                        drop_st = e.get("station", "")
-                    else:
-                        kept.append(e)
-                if drop_st:
-                    stations.Links = [v for v in stations.Links if v.Name != drop_st]
-                    if self.doc.getObject(drop_st) is not None:
-                        self.doc.removeObject(drop_st)
+                        self._drop_station(arr, e.get("station", ""))
                 arr.SSSource = heir.BodyId
                 self._set_draft_entries(arr, kept)
             return [heir]
         # Deleting a non-source member
         if rk == "point":
-            stations = arr.PointObject
-            drop_st = ""
-            kept = []
+            kept = [e for e in entries if e.get("id") != bid]
             for e in entries:
                 if e.get("id") == bid:
-                    drop_st = e.get("station", "")
-                else:
-                    kept.append(e)
-            if drop_st:
-                stations.Links = [v for v in stations.Links if v.Name != drop_st]
-                if self.doc.getObject(drop_st) is not None:
-                    self.doc.removeObject(drop_st)
+                    self._drop_station(arr, e.get("station", ""))
             self._set_draft_entries(arr, kept)
         else:
             for e in entries:
@@ -1465,6 +1405,39 @@ class RowActions:
                     break
             self._set_draft_entries(arr, entries)
         return []
+
+    @staticmethod
+    def _shifted_entries(entries, shift):
+        """A straight row's member records after its first `shift` slots go: the rest, renumbered from 0."""
+        out = []
+        for i, e in enumerate(entries[shift:], shift):
+            ne = dict(e)
+            ne["index"] = int(ne.get("index", i)) - shift
+            out.append(ne)
+        return out
+
+    @staticmethod
+    def _shorten_straight_row(arr, shift):
+        """Take `shift` slots off a straight Draft row, keeping the step between copies."""
+        new_n = max(int(arr.NumberX) - shift, 1)
+        if getattr(arr, "Distributed", False):
+            step = V(arr.IntervalX)
+            if new_n > 1:
+                arr.Span = step * (new_n - 1)
+            else:
+                for c in "xyz":
+                    arr.setExpression(f"IntervalX.{c}", None)
+                arr.IntervalX = step
+        arr.NumberX = new_n
+
+    def _drop_station(self, arr, name):
+        """Take the station `name` out of a point row's stations and the document ('' does nothing)."""
+        if not name:
+            return
+        stations = arr.PointObject
+        stations.Links = [v for v in stations.Links if v.Name != name]
+        if self.doc.getObject(name) is not None:
+            self.doc.removeObject(name)
 
     def _drop_polar_member(self, member, excluding):
         """Either polar row. The first board hands the row to the next copy. Any other copy leaves its slot: taken out of
