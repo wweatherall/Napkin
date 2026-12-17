@@ -52,7 +52,10 @@ func press(e: InputEventKey) -> void:
 	var box = m.measure
 	match e.keycode:
 		KEY_ESCAPE:                        # cancel active input first, then go up from the current level
-			if m.tools[m.tool].in_gesture() or box.vcb != "" or box.last_value != "": m.set_tool(m.tool)
+			if m.tool == "guide" and m.tools["guide"].tape_cell != "" and m.tools["guide"].state.is_empty():
+				m.ui.properties_panel.forget_tape_target()       # the tape stops waiting for a Properties cell
+				m.set_tool(m.tool)
+			elif m.tools[m.tool].in_gesture() or box.vcb != "" or box.last_value != "": m.set_tool(m.tool)
 			elif not m.sel.edges.is_empty() or not m.sel.faces.is_empty(): m.sel.set_selection([])
 			elif m.sel.context != "": m.sel.leave_context()
 			elif not m.sel.selection.is_empty(): m.sel.set_selection([])

@@ -27,6 +27,7 @@ idea was written separately in several of them.
 | **face** | A pull's or cut's end follows another board's face (T334, I40, H600) | `push._tie_to_face`, `push.tie_plane`, `push._refresh_pd_cut_stops`; break written twice | Becomes a plain number; the window plays the crumble |
 | fit | A fitted board's end follows a face (plane fits, I95-era fits) | `plane_fit._fit_length`, `_update_native_fit` datum offsets, `freeze_native_fit`, `_restore` | `freeze_native_fit` keeps the last stop |
 | user value | An expression typed in Properties | `object_properties.apply` | Typing a plain value clears it |
+| **tape** | A Properties length follows a tape reading between two points, each its board's placement plus offsets from its sizes (William, 2026-12-17) | `links.tape_link`, `refresh_tape_links`; written by `object_properties.apply` | Becomes a plain number; the window plays the crumble |
 | attachment | A pulled piece is attached to the face it came off (A61, H506) | FreeCAD `AttachmentSupport`, not an expression | FreeCAD's own |
 
 Kinds in **bold** moved in the first move.
@@ -61,6 +62,27 @@ the window plays the existing breaking-link animation. Today every break site al
 session: it lists live ties before and after each sync (`Session._collect_ties`, from `plane_fit.live_ties` and
 `pocket_ties`) and reports the ones that disappeared, so the window crumbles them (H343). A link kind only gets the
 animation if it appears in that list.
+
+## Tape links
+
+Click a length cell in Properties, pick the tape (T), measure: the first reading goes into that cell as a live value
+(`property_edit` with `tape`). The worker keeps one `App::VarSet` per link (`SSRole` = tape-link) holding the two
+ends, the reading and the share; the cell's expression is `TapeLinkN.Distance * TapeLinkN.Share`, so ÷2 and the other
+T345 shares work on it, and only ÷0 is refused. Each end is stored per axis of its board's box: a share of the size
+(0, ½ or 1, within 0.01 mm) or else millimetres from the near side. A point on nothing is a world point. A reading
+from an edge (parallel), an axis lock or a face normal is measured along that direction, as the tape shows it now.
+A board's box is its own shape now, along its first solid's axes: a pull, a resize or a fit that grows it is
+followed, and a row made from it is read board by board, never as the row's box. An op that rebuilds a board on
+other axes (a Solid Tools trim of a turned or wall-drawn board) breaks its links, because the stored shares would
+name other points. After every op the readings are recomputed; when an end's board, or the board a reading's direction
+turns with, is deleted the cell keeps its last value and the window crumbles the tie. Typing a value while armed enters a plain number.
+
+A tool that changes a tape-linked value itself (a pull, a move, grouping a board whose position is linked) keeps the
+tool's number and breaks the link, as typing does; a tool that only moves the boards the tape reads keeps it. The
+worker takes the expressions off around every op that reaches the linked object (the board, its linked copies, its
+group) and settles them after. A value stays a length: an expression in a length cell must work out to a length
+(both answers of a condition are checked), so an area, a volume or a length over a length is refused, and a share is
+a plain number. Only the cell the tape filled reads its link; another cell's formula can't name it.
 
 ## Next jobs, in the order I'd do them
 
