@@ -953,6 +953,9 @@ def typed_share(text):
     import re
     m = re.fullmatch(r'\s*[÷/]\s*(-?[0-9]*\.?[0-9]+)\s*', text)
     if m is None:
+        if re.match(r'\s*[÷/]', text):
+            # ÷2 mm would make a length into a ratio: a share divides by a plain number (William, PR #10)
+            raise ValueError('Divide by a plain number, like /2: dividing a length by a length leaves no length')
         return None
     divisor = float(m.group(1))
     if not math.isfinite(divisor) or divisor == 0.0:

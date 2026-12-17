@@ -203,6 +203,27 @@ check('typed share: parses ÷2, /4, ÷1.5, ÷0.5 and ÷-2',
       == (2.0, 4.0, 1.5, 0.5, -2.0))
 check('typed share: a number is not a share', typed_share('25') is None and typed_share('2/3') is None)
 
+# ---------- 2a. units: a linked length stays a length (William, PR #10) ----------
+for name, value, mode in (('÷ a length (/2 mm)', '÷2 mm', 'value'), ('/ a length (/ 2mm)', '/ 2mm', 'value'),
+                          ('÷ an area', '÷2 mm^2', 'value'), ('÷ a length in an expression', '÷ (2 mm)', 'value'),
+                          ('a length times a length', '10 mm * 10 mm', 'value'),
+                          ('an area as an expression', '10 mm * 10 mm', 'expression'),
+                          ('a length over a length as an expression', '30 mm / 2 mm', 'expression')):
+    s.sync(linked + [dict(id='u1', type='property_edit', body='src', object=edit.get('object'), property='Length',
+                          value=value, mode=mode)])
+    last = s.status()[-1]
+    check(f'units: refused, {name}', last['status'] == 'failed' and near(zmax(s, 'src'), 39)
+          and s.model.pocket_ties(), (last, zmax(s, 'src')))
+s.sync(linked + [dict(id='u2', type='property_edit', body='src', object=edit.get('object'), property='Length',
+                      value='10 * 2', mode='expression')])
+check('units: plain arithmetic is millimetres, like a typed 25 (it unlinks)', not bad(s) and near(zmax(s, 'src'), 38),
+      (bad(s), zmax(s, 'src')))
+s.sync(linked + [dict(id='u3', type='property_edit', body='src', object=edit.get('object'), property='Length',
+                      value='40 mm / 2', mode='expression')])
+check('units: a length over a plain number is a length (it unlinks)', not bad(s) and near(zmax(s, 'src'), 38),
+      (bad(s), zmax(s, 'src')))
+s.sync(linked)
+
 # ---------- 2b. a share beside a plain pull of the same length stays its own linked pull (challenger, round 2) ----------
 beside = base + shape + [on_top('pr2', 'src', (120, 50, 18), (20, 20)), pull('pq', 'pr2', 21)]
 s.sync(beside + [pull('pp', 'pr', 21, half_tall), grow('tall', (320, 20, 60), 20, 'g1')])

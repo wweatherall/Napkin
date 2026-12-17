@@ -776,21 +776,22 @@ func _share_past_and_back() -> void:
 	var b1 := harness.id("b1")
 	var volume := func(): return float(harness._bodies().get(b1, {}).get("volume_mm3", 0.0))
 	var plank := 200.0 * 100 * 18
-	var spots := {"/0": 0.0, "/0.5": 60.0, "/-4": 130.0}      # one square each, side by side on b1's top
-	for typed in ["/0", "/0.5", "/-4"]:
-		var x0: float = spots[typed]
-		await harness._rect(Vector3(x0, 50, 18), Vector3(x0 + 25, 75, 18), "50,50")
+	var spots := {"/0": Vector2(0, 50), "/2 mm": Vector2(0, 0), "/0.5": Vector2(60, 50), "/-4": Vector2(130, 50)}  # one square each
+	for typed in ["/0", "/2 mm", "/0.5", "/-4"]:
+		var x0: float = spots[typed].x
+		var y0: float = spots[typed].y
+		await harness._rect(Vector3(x0, y0, 18), Vector3(x0 + 25, y0 + 25, 18), "50,50")
 		await harness._wait_confirm()
 		var before: Dictionary = m.doc.ops.back()
 		var start: float = volume.call()
 		await harness._key(KEY_P)
-		await harness._drag_to(Vector3(x0 + 25, 75, 18), 10); await harness._press()
+		await harness._drag_to(Vector3(x0 + 25, y0 + 25, 18), 10); await harness._press()
 		await harness._drag_to(Vector3(300, 0, 60), 10)
 		await harness._key(KEY_ALT)                         # join into the board it was drawn on
 		await harness._type(typed + "\n")
-		if typed == "/0":
+		if typed in ["/0", "/2 mm"]:
 			await harness._frames(4)
-			harness._ok("/0 sends nothing", m.doc.ops.back() == before, m.doc.ops.back())
+			harness._ok(typed + " sends nothing", m.doc.ops.back() == before, m.doc.ops.back())
 			await harness._key(KEY_ESCAPE)
 			continue
 		await harness._wait_wave()
