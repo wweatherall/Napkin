@@ -404,5 +404,44 @@ check('round board: a typed radius breaks the link', not bad(s) and near(size(s,
       (bad(s), size(s, 'D', 0), links(s)))
 s.close()
 
+# ---------- 10. challenger round 4: powers, labels, copies of a placed board, rows, a round board's formula ----------
+s = Session(os.path.join(tmp, 'tape-round4.FCStd'), fresh=True)
+s.sync(base)
+for text, word in (('pow(10 mm; Sketch.Constraints.Length / 200 mm)', 'power'), ('(10 mm) ^ (1 + 0 * 1 mm / 1 mm)', 'power'),
+                   ('180 ° / 2 °', 'plain number'), ('pi * 10', 'plain number'),
+                   ('1 > 0 ? <<a: b>> : 7 mm * 1 mm', 'condition')):
+    s.sync(base)
+    s.sync(base + [expression(s, 'C', 'Constraints.Width', 'p1', text)])
+    check(f'units: refused ({text})', bad(s) and near(size(s, 'C', 1), 80), (bad(s), size(s, 'C', 1)))
+for text in ('(1 > 0 ? 50 mm : 60 mm)', '1 > 0 ? (2 > 1 ? 50 mm : 1 mm) : 60 mm', '(10 mm) ^ 1'):
+    s.sync(base)
+    s.sync(base + [expression(s, 'C', 'Constraints.Width', 'p2', text)])
+    check(f'units: taken ({text})', not bad(s), bad(s))
+s.sync(base)
+placed = base + [tape_edit(s, 'C', 'Placement.Base.x', 'p3', dict(point=[0, 0, 0]), gap[1], along=[1, 0, 0])]
+s.sync(placed)
+copied = placed + [dict(id='p4', type='move', targets=['C'], vector=[0, 150, 0], copy=True, new_ids=['Cc'])]
+s.sync(copied)
+s.sync(copied + [move('B', (30, 0, 0), 'p5')])
+check('a copy of a position-linked board keeps the link: C follows B', not bad(s) and near(xmin(s, 'C'), 330)
+      and len(links(s)) == 1, (bad(s), xmin(s, 'C'), links(s)))
+s.sync(base)
+other = base + [tape_edit(s, 'B', 'Constraints.Width', 'p6', dict(point=[0, 0, 18], body='A'),
+                          dict(point=[0, 100, 18], body='A'), along=[0, 1, 0])]
+rowed = other + [dict(id='p7', type='move', targets=['C'], vector=[0, 150, 0], copy=True, count=2, new_ids=['C2', 'C3'])]
+s.sync(rowed)
+s.sync(rowed + [move('C2', (10, 0, 0), 'p8'), dict(id='p9', type='delete', targets=['C3'])])
+check('row ops work with a tape link elsewhere in the model', not bad(s), bad(s))
+s.close()
+s = Session(os.path.join(tmp, 'tape-round4b.FCStd'), fresh=True)
+rnd = [dict(id='cr', type='circle', plane=dict(normal=[0, 0, 1], origin=[0, 500, 0]), radius=10),
+       dict(id='cb', type='new_board', target=dict(rect='cr'), distance=50, body='D')]
+s.sync(rnd)
+rnd += [expression(s, 'D', 'Constraints.Radius', 'rf', '20 mm')]
+s.sync(rnd)
+s.sync(rnd + [typed(s, 'D', 'Constraints.Radius', 'rv', '15 mm')])
+check("round board: a typed radius replaces a formula", not bad(s) and near(size(s, 'D', 0), 30), (bad(s), size(s, 'D', 0)))
+s.close()
+
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

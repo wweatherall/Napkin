@@ -543,7 +543,10 @@ class LinkActions:
         reach = set()
         for root in roots:
             reach.add(root.Name)
-            reach.update(o.Name for o in root.OutListRecursive)
+            for real in (root, getattr(root, "arr", None)):    # a row's board is an adapter over its row object
+                if real is not None and hasattr(real, "OutListRecursive"):
+                    reach.add(real.Name)
+                    reach.update(o.Name for o in real.OutListRecursive)
         return named, reach
 
     def settle_tape_links(self, held, restore_all=False):
@@ -587,6 +590,12 @@ class LinkActions:
         still uses the object hands the link to that copy. None when nothing fits (the link then stays off)."""
         import object_properties
         bodies = self.bodies()
+        board = bodies.get(link.SSOwner)
+        if link.SSPath.startswith("Placement.") and board is not None and board.Name != obj.Name \
+                and hasattr(board, "ExpressionEngine") and _read_plain(board, link.SSPath) is not None:
+            # a copy turns the board into a placed instance of a shared definition: its position is the instance's
+            link.SSTarget = board.Name
+            return board
         if link.SSOwner in bodies:
             objs = object_properties.related(self, link.SSOwner)
             if any(o.Name == obj.Name for o in objs):

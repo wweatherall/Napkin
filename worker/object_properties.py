@@ -977,21 +977,32 @@ def _check_expression_units(obj, text, kind, model=None):
 
 
 def _check_units(obj, text, kind):
+    text = _strip_brackets(text)
     branches = _condition_answers(text)
     if branches is not None:
         for branch in branches:
+            try:
+                obj.evalExpression(branch)
+            except Exception:
+                raise ValueError("One answer of that condition can't be worked out, so its units can't be checked")
             _check_units(obj, branch, kind)
         return
-    if '?' in text:
+    masked = _mask(text)
+    if '?' in masked:
         raise ValueError("Put the condition (?:) around the whole formula, so both of its answers can be checked")
+    if kind in ('length', 'angle') and _variable_power(masked):
+        raise ValueError("A power whose exponent can change can't be checked for units: write it out (x * x)")
     try:
         q = obj.evalExpression(text)
     except Exception:
         return                    # FreeCAD's own error comes when it is set
+    plain = App.Units.Quantity('1').Unit
     unit = getattr(q, 'Unit', None)
     if unit is None:
-        return
-    plain = App.Units.Quantity('1').Unit
+        if isinstance(q, (int, float)):
+            unit = plain          # pi * 10, max(50; 60): FreeCAD hands back a bare Python number
+        else:
+            return
     want = {'length': App.Units.Quantity('1 mm').Unit, 'angle': App.Units.Quantity('1 deg').Unit}.get(kind, plain)
     what = {'length': 'a length', 'angle': 'an angle'}.get(kind, 'this value')
     if unit == want:
@@ -1009,16 +1020,56 @@ def _check_units(obj, text, kind):
 
 
 def _bare_number(text):
-    """True for arithmetic on plain numbers only (50, 2*25, 1e3): no units, no other values."""
+    """True for arithmetic on plain numbers only (50, 2*25, 1e3): no units, no other values, no functions."""
     import re
-    rest = re.sub(r'(?<![A-Za-z_])[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?', '', text)
-    return re.search(r'[A-Za-z_<>"\'#]', rest) is None
+    rest = re.sub(r'[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?', '', text)
+    return re.fullmatch(r'[\s+\-*/().]*', rest) is not None
+
+
+def _mask(text):
+    """The text with labels and strings (<<...>>) blanked out, same length: their : and ? aren't the formula's."""
+    out, i = [], 0
+    while i < len(text):
+        if text.startswith('<<', i):
+            j = text.find('>>', i + 2)
+            j = len(text) if j < 0 else j + 2
+            out.append('_' * (j - i)); i = j
+        else:
+            out.append(text[i]); i += 1
+    return ''.join(out)
+
+
+def _strip_brackets(text):
+    """`(a ? b : c)` -> `a ? b : c`: brackets around the whole formula."""
+    text = text.strip()
+    while text.startswith('(') and text.endswith(')'):
+        masked, depth = _mask(text), 0
+        for i, ch in enumerate(masked):
+            depth += ch == '('
+            depth -= ch == ')'
+            if depth == 0 and i < len(text) - 1:
+                return text
+        text = text[1:-1].strip()
+    return text
+
+
+def _variable_power(masked):
+    """True when the formula raises something to a power that isn't a plain number (pow, or ^ with a formula)."""
+    import re
+    if re.search(r'(?<![A-Za-z0-9_])pow\s*\(', masked):
+        return True
+    for m in re.finditer(r'\^', masked):
+        num = r'-?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?'
+        if not re.match(rf'\s*(?:\(\s*{num}\s*\)|{num})(?!\s*[A-Za-z0-9_.(])', masked[m.end():]):
+            return True
+    return False
 
 
 def _condition_answers(text):
     """The two answers of a top-level condition `c ? a : b` (nested conditions count inside an answer), or None."""
+    masked = _mask(text)
     depth, q, nest = 0, None, 0
-    for i, ch in enumerate(text):
+    for i, ch in enumerate(masked):
         if ch in '([{':
             depth += 1
         elif ch in ')]}':
@@ -1127,7 +1178,9 @@ def apply(model, op):
             if path in ('Constraints.Length', 'Constraints.Width', 'Constraints.Radius'):
                 idx = (_radius_constraint(obj) if path == 'Constraints.Radius'
                        else _named_constraint(obj, path.split('.', 1)[1]))
-                obj.setExpression(path, None)
+                from links import _expr_path
+                if _expr_path(obj, path) == path:
+                    obj.setExpression(path, None)
                 if idx is not None:
                     obj.setExpression(f'Constraints[{idx}]', None)
             else:
