@@ -17,7 +17,7 @@ CONTRACT = {
     "type": "curve",
     "fields": {
         "plane": {"required": True, "kind": "Plane"},
-        "poles": {"required": True, "kind": "[[number, number, number]]", "movement": "[Point]"},
+        "poles": {"required": True, "kind": "[[number, number, number]]", "unit": "length", "movement": "[Point]"},
         "snap_start": {"required": False, "kind": "bool", "default": False, "viewport_only": True},
         "snap_end": {"required": False, "kind": "bool", "default": False, "viewport_only": True},
     },

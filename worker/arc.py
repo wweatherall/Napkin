@@ -16,8 +16,8 @@ CONTRACT = {
     "type": "arc",
     "fields": {
         "plane": {"required": True, "kind": "Plane"},
-        "mid": {"required": True, "kind": "[number, number, number]", "movement": "Point"},
-        "end": {"required": True, "kind": "[number, number, number]", "movement": "Point"},
+        "mid": {"required": True, "kind": "[number, number, number]", "unit": "length", "movement": "Point"},
+        "end": {"required": True, "kind": "[number, number, number]", "unit": "length", "movement": "Point"},
         "snap_start": {"required": False, "kind": "bool", "default": False, "viewport_only": True},
         "snap_end": {"required": False, "kind": "bool", "default": False, "viewport_only": True},
     },

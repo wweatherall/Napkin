@@ -5,6 +5,7 @@ group. apply() checks dependency chain, writability, and expected snapshot befor
 Entry points: related, describe, inspect, apply."""
 import math
 import FreeCAD as App
+from quantity import UnitMismatch, from_freecad
 from board_kinds import BoardRef, is_assembly, is_row, row_answers, row_host, single_board_tip
 from common import OpError, TOL, V, rotation_from, unit
 from naming import ModelNames, _profile
@@ -907,6 +908,31 @@ def step_back_to_edit(model, bid, obj):
     model.add_status_note(f"{board_label(bid)} is at step {at + 1} now: click the later steps to put them back")
 
 
+# ---------- units probe: a cell takes only its own kind of value (docs/probes/2026-12-17-units-probe.md) ----------
+def _require_row_kind(q, row):
+    """The value of Quantity `q` for a Properties row: a length row takes a length (or a bare number, in mm, as
+    FreeCAD does), an angle row an angle (or a bare number, in degrees), a number row a plain number."""
+    if q.kind == 'number':
+        return q.value
+    return q.require(row['kind'], f"{row['name']}")
+
+
+def check_expression_kind(obj, row, text):
+    """Refuse an expression whose answer is the wrong kind for its cell (an area in a length) before FreeCAD stores
+    it: FreeCAD 1.1 itself stores `B.Length * B.Width` in a Length as '100 mm^2' and a Placement x as 100 mm, with no
+    error. An expression FreeCAD can't evaluate yet is left for setExpression to judge, as before."""
+    try:
+        answer = obj.evalExpression(text)
+    except Exception:
+        return
+    try:
+        _require_row_kind(from_freecad(answer), row)
+    except UnitMismatch:
+        raise
+    except ValueError:
+        return    # not finite: FreeCAD's own rules decide, as before
+
+
 def apply(model, op):
     if op['body'] not in model.bodies():
         drawing = model.editable_drawing(op['body'])
@@ -930,6 +956,7 @@ def apply(model, op):
     if op.get('mode') == 'expression':
         if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
             raise ValueError('Enter a numeric FreeCAD expression')
+        check_expression_kind(obj, row, text)
         obj.setExpression(path, text)
     elif op.get('mode') == 'value':
         if row['kind'] == 'text':
@@ -944,15 +971,12 @@ def apply(model, op):
             from length_input import evaluate
             value = evaluate(text)
         else:
-            q = obj.evalExpression(text)
-            if hasattr(q, 'Unit'):
-                unit = App.Units.Quantity('1 deg').Unit if row['kind'] == 'angle' else App.Units.Quantity('1').Unit
-                if q.Unit not in (unit, App.Units.Quantity('1').Unit):
-                    raise ValueError('The result has the wrong units')
-                value = q.Value
-            else:
-                value = float(q)
-            if not math.isfinite(value): raise ValueError('Enter a finite value')
+            try:
+                value = _require_row_kind(from_freecad(obj.evalExpression(text)), row)
+            except UnitMismatch:
+                raise
+            except ValueError:
+                raise ValueError('Enter a finite value')
             typ = obj.getTypeIdOfProperty(path.split('.')[0])
             if 'Integer' in typ:
                 if value != int(value): raise ValueError('Enter a whole number')

@@ -1,0 +1,213 @@
+"""One quantity type for every measured value (units probe, docs/probes/2026-12-17-units-probe.md).
+
+A Quantity is a number with its dimension: how many times length and angle are multiplied into it. A plain number is
+(0, 0), a length (1, 0), an area (2, 0), a volume (3, 0), an angle (0, 1). Arithmetic keeps the dimension honest:
+length x length is an area, length / length is a plain number, and adding a length to an area is refused. A place that
+needs one kind of value calls `require(kind)` and gets a clear refusal for any other.
+
+It mirrors FreeCAD's own Base.Unit (whose signature holds the same length and angle exponents, plus mass, time and the
+rest, which Napkin never uses), and `viewport/quantity.gd` is the same type for the window. Values are in Napkin's
+model units: millimetres and degrees.
+
+Op contracts name each numeric field's kind with `"unit"` (`op_contracts.py`); a field may arrive as a bare number
+(every saved journal, every op today), read as its declared kind, or tagged as `{"q": value, "unit": kind}`, which is
+refused when the kind differs and unwrapped to the bare number before the handler and the journal see it.
+Entry points: Quantity, of, from_freecad, parse_tag, UnitMismatch, KINDS."""
+import math
+
+KINDS = {"number": (0, 0), "length": (1, 0), "area": (2, 0), "volume": (3, 0), "angle": (0, 1)}
+_NAMES = {dim: name for name, dim in KINDS.items()}
+_WORDS = {"number": "a plain number", "length": "a length (mm)", "area": "an area (mm²)",
+          "volume": "a volume (mm³)", "angle": "an angle (°)"}
+_SUPERSCRIPT = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
+# FreeCAD's Base.Unit.Signature: length, mass, time, current, temperature, amount, luminous intensity, angle.
+_FREECAD_NAMES = ("length", "mass", "time", "current", "temperature", "amount", "light", "angle")
+
+
+class UnitMismatch(ValueError):
+    """A value of one kind reached a place that needs another (a length where an area came, a share given in mm)."""
+
+
+def _dim(kind_or_dim):
+    if isinstance(kind_or_dim, str):
+        if kind_or_dim not in KINDS:
+            raise ValueError(f"unknown kind of value {kind_or_dim!r}")
+        return KINDS[kind_or_dim]
+    if (isinstance(kind_or_dim, tuple) and len(kind_or_dim) == 2
+            and all(isinstance(x, int) and not isinstance(x, bool) for x in kind_or_dim)):
+        return kind_or_dim
+    raise ValueError(f"a dimension is a kind name or (length, angle) powers, not {kind_or_dim!r}")
+
+
+def _plain(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def describe(dim):
+    """How a dimension reads to William: 'a length (mm)', 'an area (mm²)', or the units for anything stranger."""
+    dim = _dim(dim)
+    if dim in _NAMES:
+        return _WORDS[_NAMES[dim]]
+    parts = []
+    if dim[0]:
+        parts.append("mm" + (str(dim[0]).translate(_SUPERSCRIPT) if dim[0] != 1 else ""))
+    if dim[1]:
+        parts.append("°" + (str(dim[1]).translate(_SUPERSCRIPT) if dim[1] != 1 else ""))
+    return "a value in " + "·".join(parts)
+
+
+class Quantity:
+    """An immutable number with its dimension. Plain ints and floats mix in as plain numbers."""
+    __slots__ = ("value", "dim")
+
+    def __init__(self, value, dim=(0, 0)):
+        if not _plain(value) or not math.isfinite(value):
+            raise ValueError(f"a quantity needs a finite number, not {value!r}")
+        object.__setattr__(self, "value", float(value))
+        object.__setattr__(self, "dim", _dim(dim))
+
+    def __setattr__(self, name, value):
+        raise AttributeError("a Quantity can't be changed")
+
+    @property
+    def kind(self):
+        """'number', 'length', 'area', 'volume', 'angle', or None for any other dimension (mm⁴, mm·°)."""
+        return _NAMES.get(self.dim)
+
+    def describe(self):
+        return describe(self.dim)
+
+    def require(self, kind, what="this"):
+        """The value in model units if this is `kind`, else UnitMismatch saying what came and what was needed."""
+        need = _dim(kind)
+        if self.dim != need:
+            raise UnitMismatch(f"That's {self.describe()}, and {what} needs {describe(need)}")
+        return self.value
+
+    # ---------- arithmetic: + and - need the same kind; * and / combine the powers ----------
+    @staticmethod
+    def _lift(other):
+        if isinstance(other, Quantity):
+            return other
+        if _plain(other):
+            return Quantity(other)
+        return None
+
+    def _same(self, other, verb):
+        other = self._lift(other)
+        if other is None:
+            return None
+        if other.dim != self.dim:
+            raise UnitMismatch(f"Can't {verb} {describe(other.dim)} and {self.describe()}")
+        return other
+
+    def __add__(self, other):
+        other = self._same(other, "add")
+        return NotImplemented if other is None else Quantity(self.value + other.value, self.dim)
+
+    __radd__ = __add__
+
+    def __sub__(self, other):
+        other = self._same(other, "subtract")
+        return NotImplemented if other is None else Quantity(self.value - other.value, self.dim)
+
+    def __rsub__(self, other):
+        other = self._same(other, "subtract")
+        return NotImplemented if other is None else Quantity(other.value - self.value, self.dim)
+
+    def __mul__(self, other):
+        other = self._lift(other)
+        if other is None:
+            return NotImplemented
+        return Quantity(self.value * other.value, (self.dim[0] + other.dim[0], self.dim[1] + other.dim[1]))
+
+    __rmul__ = __mul__
+
+    def __truediv__(self, other):
+        other = self._lift(other)
+        if other is None:
+            return NotImplemented
+        if other.value == 0:
+            raise ZeroDivisionError("Can't divide by 0")
+        return Quantity(self.value / other.value, (self.dim[0] - other.dim[0], self.dim[1] - other.dim[1]))
+
+    def __rtruediv__(self, other):
+        other = self._lift(other)
+        return NotImplemented if other is None else other / self
+
+    def __pow__(self, power):
+        if not (isinstance(power, int) and not isinstance(power, bool)):
+            raise UnitMismatch("A measured value can only be raised to a whole power")
+        return Quantity(self.value ** power, (self.dim[0] * power, self.dim[1] * power))
+
+    def __neg__(self):
+        return Quantity(-self.value, self.dim)
+
+    def __pos__(self):
+        return self
+
+    def __abs__(self):
+        return Quantity(abs(self.value), self.dim)
+
+    # ---------- comparison: only between values of the same kind ----------
+    def __eq__(self, other):
+        other = self._lift(other)
+        return NotImplemented if other is None else (self.dim == other.dim and self.value == other.value)
+
+    def __hash__(self):
+        return hash((self.value, self.dim))
+
+    def _compare(self, other):
+        return self._same(other, "compare")
+
+    def __lt__(self, other):
+        o = self._compare(other)
+        return NotImplemented if o is None else self.value < o.value
+
+    def __le__(self, other):
+        o = self._compare(other)
+        return NotImplemented if o is None else self.value <= o.value
+
+    def __gt__(self, other):
+        o = self._compare(other)
+        return NotImplemented if o is None else self.value > o.value
+
+    def __ge__(self, other):
+        o = self._compare(other)
+        return NotImplemented if o is None else self.value >= o.value
+
+    def __float__(self):
+        # Only a plain number turns into a bare float on its own; a length must say it is one (require).
+        return self.require("number", "a bare number")
+
+    def __bool__(self):
+        return self.value != 0
+
+    def __repr__(self):
+        return f"Quantity({self.value!r}, {self.kind or self.dim!r})"
+
+
+def of(value, kind):
+    """A Quantity of `kind` ('length', ...) from a bare number in model units."""
+    return Quantity(value, kind)
+
+
+def from_freecad(q):
+    """A FreeCAD Base.Quantity (or a bare number, which FreeCAD returns for plain arithmetic) as a Quantity, in mm and
+    degrees. Refuses mass, time and the other dimensions Napkin never models."""
+    if _plain(q):
+        return Quantity(q)
+    signature = tuple(q.Unit.Signature)
+    others = [name for name, power in zip(_FREECAD_NAMES, signature) if power and name not in ("length", "angle")]
+    if others:
+        raise UnitMismatch(f"That has units Napkin doesn't use ({', '.join(others)})")
+    return Quantity(float(q.Value), (signature[0], signature[7] if len(signature) > 7 else 0))
+
+
+def parse_tag(value):
+    """A tagged wire value {"q": number, "unit": kind} as a Quantity; None for anything else (bare numbers included)."""
+    if not (isinstance(value, dict) and set(value) == {"q", "unit"}):
+        return None
+    if not _plain(value["q"]) or not isinstance(value["unit"], str) or value["unit"] not in KINDS:
+        raise ValueError("a tagged value is {q: number, unit: number|length|area|volume|angle}")
+    return Quantity(value["q"], value["unit"])

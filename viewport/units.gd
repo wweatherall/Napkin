@@ -194,6 +194,18 @@ static func _rx(pattern: String) -> RegEx:
 	return re
 
 static func evaluate_length(text: String, default_unit := "mm") -> Dictionary:
+	var answer := evaluate_quantity(text, default_unit)
+	if not answer.ok: return _declined()
+	var mm: float
+	if answer.power == 0: mm = answer.value * _UNITS[default_unit]   # a bare number is in the default unit
+	elif answer.power == 1: mm = answer.value
+	else: return _declined()   # an area or volume: FreeCAD refuses it, naming its kind (worker/quantity.py)
+	if not is_finite(mm): return _declined()
+	return {"ok": true, "mm": mm, "declined": false, "error": ""}
+
+## evaluate_quantity(): the same reading, keeping the answer's kind for quantity.gd (units probe): {ok, value, power,
+## declined}, where power is the answer's length power (0 a plain number, unscaled; 1 mm; 2 mm²; 3 mm³).
+static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	var t := text.strip_edges()
 	if not _default_units.has(default_unit) or t.is_empty() or t.length() > 512:
 		return _declined()
@@ -214,12 +226,8 @@ static func evaluate_length(text: String, default_unit := "mm") -> Dictionary:
 	var at := [0]
 	var q := _expr(tokens, at)
 	if q.is_empty() or at[0] != tokens.size(): return _declined()
-	var mm: float
-	if q[1] == 0: mm = q[0] * _UNITS[default_unit]          # a bare number is in the default unit
-	elif q[1] == 1: mm = q[0]
-	else: return _declined()
-	if not is_finite(mm): return _declined()
-	return {"ok": true, "mm": -mm if negative else mm, "declined": false, "error": ""}
+	if not is_finite(q[0]): return _declined()
+	return {"ok": true, "value": -q[0] if negative else q[0], "power": q[1], "declined": false, "error": ""}
 
 static func evaluate_pair(text: String, default_unit := "mm") -> Dictionary:
 	var parts := text.split(",", true)

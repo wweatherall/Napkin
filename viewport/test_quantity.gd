@@ -1,0 +1,66 @@
+extends SceneTree
+## Units probe: quantity.gd (the window's twin of worker/quantity.py): kinds from arithmetic, refusals that name what
+## came and what was needed, typed text read with its kind (units.gd evaluate_quantity), evaluate_length unchanged,
+## and the tagged wire form that worker/op_contracts.py checks against each op's contract units.
+## Run: Godot --headless --path viewport --script res://test_quantity.gd
+const Q = preload("res://quantity.gd")
+const Units = preload("res://units.gd")
+const WorkerData := preload("res://tests/worker_data.gd")
+var passed := 0
+var failed := 0
+
+
+func check(name: String, ok: bool, detail: Variant = null) -> void:
+	if ok: passed += 1
+	else: failed += 1
+	print(("PASS " if ok else "FAIL ") + name + ("" if ok or detail == null else " (%s)" % str(detail)))
+
+
+func _init() -> void:
+	var length = Q.of(150, "length")
+	var area = Q.of(10, "length").times(Q.of(20, "length"))
+	check("length x length is an area", area.kind() == "area" and area.value == 200.0, area)
+	check("area x length is a volume", area.times(Q.of(3, "length")).kind() == "volume")
+	check("length / length is a plain number", length.over(Q.of(50, "length")).kind() == "number")
+	check("length / 2 stays a length (a T345 share)", length.over(2).kind() == "length" and length.over(2).value == 75.0)
+	check("a negative share flips a length and keeps it a length", length.over(-4).value == -37.5 and length.over(-4).kind() == "length")
+	check("scaled() keeps the kind", length.scaled(0.5).require("length").value == 75.0)
+	var sum = length.plus(area)
+	check("adding an area to a length is refused", not sum.is_ok() and sum.error.contains("Can't add"), sum)
+	check("a refusal stays refused through later steps", not sum.times(2).plus(1).is_ok() and sum.times(2).error == sum.error)
+	var need = area.require("length", "a pull")
+	check("require names what came and what was needed",
+		not need.ok and need.error == "That's an area (mm²), and a pull needs a length (mm)", need)
+	check("require returns the value for the right kind", length.require("length").ok and length.require("length").value == 150.0)
+	check("dividing by zero is refused", not length.over(0).is_ok() and length.over(0).error == "Can't divide by 0")
+	check("an unnamed dimension describes itself", Q.describe_dim(Vector2i(4, 0)) == "a value in mm⁴"
+		and Q.describe_dim(Vector2i(-1, 0)) == "a value in mm⁻¹")
+	check("angle is its own kind", Q.of(30, "angle").describe() == "an angle (°)"
+		and not Q.of(30, "angle").require("length").ok)
+	check("an unknown kind is refused", not Q.of(1, "furlong").is_ok())
+	check("a non-finite value is refused", not Q.of(INF, "length").is_ok())
+	check("tag writes the wire form for its own kind", length.tag("length") == {"q": 150.0, "unit": "length"})
+	check("tag gives null for another kind", area.tag("length") == null)
+
+	if not WorkerData.load_facts():
+		check("the viewport receives facts from the worker's hello", false)
+		quit(1)
+		return
+	var typed = Q.from_text("10mm * 20mm")
+	check("a typed area reads as an area", typed.kind() == "area" and typed.value == 200.0, typed)
+	check("... and is refused as a pull's length", not typed.require("length", "a pull").ok)
+	check("a typed volume reads as a volume", Q.from_text("2mm * 3mm * 4mm").kind() == "volume")
+	check("a typed length reads as a length", Q.from_text("1' 6\"").kind() == "length"
+		and absf(Q.from_text("1' 6\"").value - 457.2) < 1e-9)
+	check("length / length reads as a plain number", Q.from_text("600mm / 3mm").kind() == "number")
+	check("a bare number reads as a plain number", Q.from_text("3").kind() == "number")
+	check("what the window can't read is left for FreeCAD", not Q.from_text("2mm^2").is_ok()
+		and Q.from_text("2mm^2").error.begins_with("declined"))
+	check("evaluate_length still reads lengths", absf(Units.evaluate_length("1' 6 1/2\"").mm - 469.9) < 1e-9)
+	check("evaluate_length still scales a bare number", absf(Units.evaluate_length("2", "in").mm - 50.8) < 1e-9)
+	check("evaluate_length still hands an area to FreeCAD", Units.evaluate_length("10mm * 20mm").declined)
+	check("evaluate_length still reads sqrt of an area as a length",
+		absf(Units.evaluate_length("sqrt(16mm*1mm)").mm - 4.0) < 1e-9)
+	check("evaluate_length keeps the sign rule", absf(Units.evaluate_length("-1' 6\"").mm + 457.2) < 1e-9)
+	print("QUANTITY TESTS: %d passed, %d failed" % [passed, failed])
+	quit(1 if failed else 0)

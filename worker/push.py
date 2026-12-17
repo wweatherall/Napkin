@@ -20,7 +20,7 @@ CONTRACTS = [
         "type": "push_pull",
         "fields": {
             "target": {"kind": "Target"},
-            "distance": {"kind": "float-convertible", "min_abs": 0.001},
+            "distance": {"kind": "float-convertible", "unit": "length", "min_abs": 0.001},
             "outside": {"required": False, "kind": "bool", "default": False},
             "through": {"required": False, "kind": "bool", "default": False},
             "to_face": {"required": False, "kind": "TieFace", "nullable": True},
@@ -39,9 +39,9 @@ CONTRACTS = [
         "type": "rect",
         "fields": {
             "plane": {"required": True, "kind": "Plane"},
-            "size": {"required": True, "kind": "[number, number]", "movement": "PlaneLocal"},
-            "corner": {"required": False, "kind": "[number, number]", "movement": "PlaneLocal", "default": [0, 0]},
-            "x": {"required": False, "kind": "[number, number, number]", "movement": "Direction"},
+            "size": {"required": True, "kind": "[number, number]", "unit": "length", "movement": "PlaneLocal"},
+            "corner": {"required": False, "kind": "[number, number]", "unit": "length", "movement": "PlaneLocal", "default": [0, 0]},
+            "x": {"required": False, "kind": "[number, number, number]", "unit": "number", "movement": "Direction"},
         },
         "refers_to": ["plane.on.body"],
         "creates": ["id"],

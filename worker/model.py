@@ -33,8 +33,8 @@ CONTRACTS = [
         "type": "set_board_tip",
         "fields": {
             "body": {"kind": "nonempty string"},
-            "step": {"kind": "integer"},
-            "prev_step": {"required": False, "kind": "integer", "viewport_only": True},
+            "step": {"kind": "integer", "unit": "number"},
+            "prev_step": {"required": False, "kind": "integer", "unit": "number", "viewport_only": True},
         },
         "refers_to": ["body"],
         "creates": ["id"],
@@ -46,9 +46,9 @@ CONTRACTS = [
         "fields": {
             "body": {"kind": "nonempty string"},
             "target_body": {"kind": "nonempty string"},
-            "axis": {"kind": "integer", "choices": [0, 1, 2]},
+            "axis": {"kind": "integer", "unit": "number", "choices": [0, 1, 2]},
             "face": {"kind": "FacePlane"},
-            "fit_mode": {"kind": "integer", "choices": [0, 1, 2]},
+            "fit_mode": {"kind": "integer", "unit": "number", "choices": [0, 1, 2]},
             "reverse": {"required": False, "kind": "bool", "default": False},
         },
         "refers_to": ["body", "target_body"],
@@ -73,7 +73,7 @@ CONTRACTS = [
         "type": "unfit",
         "fields": {
             "body": {"required": True, "kind": "string"},
-            "axis": {"required": True, "kind": "integer"},
+            "axis": {"required": True, "kind": "integer", "unit": "number"},
             "value": {"required": True, "kind": "string"},
         },
         "refers_to": ["body"],
@@ -85,7 +85,7 @@ CONTRACTS = [
         "ensures": ["plane_fit.check_fitted_end"],
         "fields": {
             "target": {"required": True, "kind": "Target"},
-            "distance": {"required": True, "kind": "number"},
+            "distance": {"required": True, "kind": "number", "unit": "length"},
             "body": {"required": True, "kind": "string"},
             "assembly": {"required": False, "kind": "string"},
             "group": {"required": False, "kind": "string"},
@@ -102,7 +102,7 @@ CONTRACTS = [
         "type": "resize_stock",
         "fields": {
             "target": {"required": True, "kind": "Target"},
-            "distance": {"required": True, "kind": "number"},
+            "distance": {"required": True, "kind": "number", "unit": "length"},
         },
         "refers_to": ["target.face.body"],
         "creates": ["id"],

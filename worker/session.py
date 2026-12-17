@@ -50,6 +50,7 @@ from common import _MATERIALS
 from export import _ENTRY_CACHE
 from model import Model
 from naming import ModelNames
+from op_contracts import untag
 from guide import JOURNAL_ONLY_OPS
 
 # Ops that change no board's name or place in the tree (level_paths) and no tie (sync), H478: the diff between two op
@@ -1135,6 +1136,9 @@ class Session:
         stays as a branch, except the node IDs in `removed` (the window took them out for another reason: a
         rejection, merged History clicks, a tidy-up), which go."""
         t0 = time.perf_counter()
+        # Units probe: a value the window tagged with its kind ({"q": 150, "unit": "length"}) is checked against its
+        # field and kept as the bare number, so the journal and the common prefix never see a tag (old files unchanged).
+        ops = [untag(o) for o in ops]
         before_ties = self._collect_ties() if self._live_ties is None else self._live_ties
         old_reserved = len(self.ids.reserved)
         self.ids.accept(ops, reserved_ids)

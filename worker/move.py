@@ -18,7 +18,7 @@ CONTRACTS = [
             "vector": {"kind": "Displacement"},
             "cut": {"required": False, "kind": "CutRef"},
             "copy": {"required": False, "kind": "bool", "default": False},
-            "count": {"required": False, "kind": "int-convertible", "default": 1},
+            "count": {"required": False, "kind": "int-convertible", "unit": "number", "default": 1},
             "divide": {"required": False, "kind": "bool", "default": False},
             "new_ids": {"required": False, "kind": "[string]"},
             "selection": {"required": False, "kind": "bool", "default": False},
@@ -36,7 +36,7 @@ CONTRACTS = [
         "fields": {
             "body": {"required": True, "kind": "string", "description": "The row's first board (its source)."},
             "row": {"required": True, "kind": "string", "description": "The id of the move that made the row."},
-            "number": {"required": True, "kind": "int-convertible", "description": "Boards in the row, at least 1."},
+            "number": {"required": True, "kind": "int-convertible", "unit": "number", "description": "Boards in the row, at least 1."},
             "new_ids": {"required": False, "kind": "[string]"},
         },
         "refers_to": ["body", "row"],

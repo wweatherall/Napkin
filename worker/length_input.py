@@ -8,6 +8,7 @@ import math
 import re
 import FreeCAD as App
 from shared_facts import shared_fact
+from quantity import Quantity, UnitMismatch, from_freecad
 
 DEFAULT_UNITS = shared_fact("length_units_mm").keys()
 UNIT_SYMBOLS = shared_fact("length_unit_symbols")
@@ -42,12 +43,19 @@ def evaluate(text, default_unit="mm"):
     doc = App.newDocument("LengthInput")
     try:
         obj = doc.addObject("App::FeaturePython", "Evaluator")
-        q = obj.evalExpression(text)
-        if isinstance(q, (int, float)) or q.Unit == App.Units.Quantity("1").Unit:
-            q = App.Units.Quantity((float(q) if isinstance(q, (int, float)) else q.Value), App.Units.Quantity("1 " + default_unit).Unit) * App.Units.Quantity("1 " + default_unit).Value
-        if q.Unit != App.Units.Length or not math.isfinite(q.Value):
+        try:
+            q = from_freecad(obj.evalExpression(text))   # units probe: the answer's kind, from FreeCAD's own units
+        except UnitMismatch:
+            raise
+        except ValueError:                               # not finite (FreeCAD's 1/0 is inf)
             raise ValueError("The result must be a finite length")
-        return -q.Value if negative_compound else q.Value
+        if q.kind == "number":                           # a bare number is in the default unit
+            mm = q.value * App.Units.Quantity("1 " + default_unit).Value
+            if not math.isfinite(mm):
+                raise ValueError("The result must be a finite length")
+            q = Quantity(mm, "length")
+        mm = q.require("length", "a length entry")
+        return -mm if negative_compound else mm
     finally:
         App.closeDocument(doc.Name)
         if previous is not None:

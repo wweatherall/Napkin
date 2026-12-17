@@ -1,0 +1,154 @@
+extends RefCounted
+## One quantity type for every measured value (units probe, docs/probes/2026-12-17-units-probe.md): the window's
+## twin of worker/quantity.py, which says the same thing in Python. A value carries its dimension, how many times
+## length and angle are multiplied into it: a plain number is (0, 0), a length (1, 0), an area (2, 0), a volume (3, 0),
+## an angle (0, 1). Length x length is an area, length / length a plain number, and a length plus an area is refused.
+## Values are in model units (mm, degrees).
+##
+## GDScript has no exceptions, so a refused step gives a quantity that carries the refusal in `error` (like NaN, it
+## stays refused through later steps), and `require(kind)` answers {ok, value, error}. `tag()` writes the wire form
+## {"q": value, "unit": kind} that worker/op_contracts.py checks against the op's contract and unwraps.
+## Entry points: of, number, from_text, times, over, plus, minus, scaled, require, tag, kind, describe.
+
+const Units = preload("res://units.gd")
+const KINDS := {"number": Vector2i(0, 0), "length": Vector2i(1, 0), "area": Vector2i(2, 0),
+	"volume": Vector2i(3, 0), "angle": Vector2i(0, 1)}
+const WORDS := {"number": "a plain number", "length": "a length (mm)", "area": "an area (mm²)",
+	"volume": "a volume (mm³)", "angle": "an angle (°)"}
+const SUPERSCRIPT := {"-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷",
+	"8": "⁸", "9": "⁹"}
+
+var value := 0.0
+var dim := Vector2i.ZERO
+var error := ""
+
+
+func _init(v := 0.0, d := Vector2i.ZERO, why := "") -> void:
+	value = v
+	dim = d
+	error = why
+	if error == "" and not is_finite(v):
+		error = "A measured value must be a finite number"
+
+
+static func of(v: float, kind_name: String) -> RefCounted:
+	var script: GDScript = load("res://quantity.gd")
+	if not KINDS.has(kind_name):
+		return script.new(0.0, Vector2i.ZERO, "Unknown kind of value '%s'" % kind_name)
+	return script.new(v, KINDS[kind_name])
+
+
+static func number(v: float) -> RefCounted:
+	return of(v, "number")
+
+
+static func refused(why: String) -> RefCounted:
+	return load("res://quantity.gd").new(0.0, Vector2i.ZERO, why)
+
+
+## A typed value read the way FreeCAD would (units.gd evaluate_quantity), keeping its kind: "10mm*20mm" is an area,
+## "300mm/3" a length, "2" a plain number (a bare number in a length entry is in the model's unit: evaluate_length).
+## What the window's evaluator declines comes back refused with declined in the error; the worker answers those.
+static func from_text(text: String, default_unit := "mm") -> RefCounted:
+	var answer := Units.evaluate_quantity(text, default_unit)
+	if not answer.ok:
+		return refused("declined: FreeCAD reads '%s'" % text)
+	return load("res://quantity.gd").new(float(answer.value), Vector2i(int(answer.power), 0))
+
+
+static func describe_dim(d: Vector2i) -> String:
+	for k in KINDS:
+		if KINDS[k] == d: return WORDS[k]
+	var parts := []
+	if d.x != 0: parts.append("mm" + ("" if d.x == 1 else _superscript(d.x)))
+	if d.y != 0: parts.append("°" + ("" if d.y == 1 else _superscript(d.y)))
+	return "a value in " + "·".join(parts)
+
+
+static func _superscript(n: int) -> String:
+	var out := ""
+	for c in str(n): out += SUPERSCRIPT[c]
+	return out
+
+
+func kind() -> String:
+	"""'number', 'length', 'area', 'volume', 'angle', or '' for any other dimension (or a refused value)."""
+	if error != "": return ""
+	for k in KINDS:
+		if KINDS[k] == dim: return k
+	return ""
+
+
+func describe() -> String:
+	return describe_dim(dim)
+
+
+func is_ok() -> bool:
+	return error == ""
+
+
+func require(kind_name: String, what := "this") -> Dictionary:
+	"""{ok: true, value} when this is `kind_name`, else {ok: false, error} saying what came and what was needed."""
+	if error != "": return {"ok": false, "value": 0.0, "error": error}
+	if not KINDS.has(kind_name): return {"ok": false, "value": 0.0, "error": "Unknown kind of value '%s'" % kind_name}
+	if dim != KINDS[kind_name]:
+		return {"ok": false, "value": 0.0,
+			"error": "That's %s, and %s needs %s" % [describe(), what, WORDS[kind_name]]}
+	return {"ok": true, "value": value, "error": ""}
+
+
+func tag(kind_name: String) -> Variant:
+	"""The wire form {"q": value, "unit": kind} for an op field of `kind_name`, or null if this isn't that kind."""
+	return {"q": value, "unit": kind_name} if require(kind_name).ok else null
+
+
+# ---------- arithmetic: plus and minus need the same kind; times and over combine the powers ----------
+func _lift(other: Variant) -> RefCounted:
+	if other is RefCounted and other.get_script() == get_script(): return other
+	if other is float or other is int: return load("res://quantity.gd").new(float(other), Vector2i.ZERO)
+	return refused("Not a measured value: %s" % str(other))
+
+
+func plus(other: Variant) -> RefCounted:
+	var o := _lift(other)
+	if error != "": return self
+	if o.error != "": return o
+	if o.dim != dim: return refused("Can't add %s and %s" % [o.describe(), describe()])
+	return load("res://quantity.gd").new(value + o.value, dim)
+
+
+func minus(other: Variant) -> RefCounted:
+	var o := _lift(other)
+	if error != "": return self
+	if o.error != "": return o
+	if o.dim != dim: return refused("Can't subtract %s and %s" % [o.describe(), describe()])
+	return load("res://quantity.gd").new(value - o.value, dim)
+
+
+func times(other: Variant) -> RefCounted:
+	var o := _lift(other)
+	if error != "": return self
+	if o.error != "": return o
+	return load("res://quantity.gd").new(value * o.value, dim + o.dim)
+
+
+func over(other: Variant) -> RefCounted:
+	var o := _lift(other)
+	if error != "": return self
+	if o.error != "": return o
+	if o.value == 0.0: return refused("Can't divide by 0")
+	return load("res://quantity.gd").new(value / o.value, dim - o.dim)
+
+
+func scaled(share: float) -> RefCounted:
+	"""This value times a plain number (a T345 share's inverse: ÷2 is scaled(0.5)): the kind is kept."""
+	return times(share)
+
+
+func negated() -> RefCounted:
+	return self if error != "" else load("res://quantity.gd").new(-value, dim)
+
+
+func _to_string() -> String:
+	if error != "": return "Quantity(refused: %s)" % error
+	return "Quantity(%s, %s)" % [value, kind() if kind() != "" else str(dim)]

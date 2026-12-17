@@ -1,0 +1,157 @@
+"""Units probe: the Quantity type (worker/quantity.py), op contract units (every numeric field names its kind; a tagged
+value of the wrong kind is refused, the right kind unwrapped), typed length entry, and Properties cells refusing an
+expression of the wrong kind (FreeCAD 1.1 alone stores an area in a Length with no error)."""
+import os
+import sys
+
+import FreeCAD as App
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import op_contracts
+import object_properties
+from length_input import evaluate
+from quantity import KINDS, Quantity, UnitMismatch, describe, from_freecad, of, parse_tag
+
+R = [0, 0]
+
+
+def check(name, condition, detail=""):
+    R[0 if condition else 1] += 1
+    print(("PASS " if condition else "FAIL ") + name + ("" if condition or not detail else f" ({detail})"), flush=True)
+
+
+def refused(fn, words=""):
+    try:
+        fn()
+    except Exception as exc:
+        return words.lower() in str(exc).lower(), str(exc)
+    return False, "not refused"
+
+
+# ---------- the type ----------
+L, A = of(150, "length"), of(10, "length") * of(20, "length")
+check("length x length is an area", A.kind == "area" and A.value == 200)
+check("area x length is a volume", (A * of(3, "length")).kind == "volume")
+check("length / length is a plain number", (L / of(50, "length")).kind == "number")
+check("length / 2 stays a length", (L / 2).kind == "length" and (L / 2).value == 75)
+check("2 * length and length * 0.5 stay lengths", (2 * L).kind == "length" and (L * 0.5).kind == "length")
+check("a negative share flips a length", (L / -4).value == -37.5 and (L / -4).kind == "length")
+ok, why = refused(lambda: L + A, "can't add")
+check("adding an area to a length is refused", ok, why)
+ok, why = refused(lambda: L - 5, "subtract")
+check("subtracting a bare number from a length is refused", ok, why)
+ok, why = refused(lambda: A.require("length", "a pull"), "that's an area (mm²), and a pull needs a length (mm)")
+check("require names what came and what was needed", ok, why)
+check("require returns the value for the right kind", L.require("length") == 150)
+ok, why = refused(lambda: L / of(0, "length"), "divide by 0")
+check("dividing by zero is refused", ok, why)
+check("whole powers: length^2 is an area, ^-1 is 1/mm", (L ** 2).kind == "area" and (L ** -1).dim == (-1, 0))
+ok, why = refused(lambda: L ** 0.5, "whole power")
+check("a fractional power of a measured value is refused", ok, why)
+check("unnamed dimensions still describe themselves", describe((4, 0)) == "a value in mm⁴" and describe((1, 1)) == "a value in mm·°")
+ok, why = refused(lambda: L < A, "compare")
+check("comparing a length with an area is refused", ok, why)
+check("comparing lengths works", of(1, "length") < L and L == of(150, "length") and L != 150)
+ok, why = refused(lambda: float(L), "needs a plain number")
+check("a length never turns into a bare float by accident", ok, why)
+check("a plain number does", float(Quantity(3)) == 3.0)
+ok, why = refused(lambda: Quantity(float("inf"), "length"), "finite")
+check("a quantity must be finite", ok, why)
+ok, why = refused(lambda: Quantity(True, "length"), "finite number")
+check("a bool is not a number", ok, why)
+ok, why = refused(lambda: setattr(L, "value", 1), "can't be changed")
+check("a quantity can't be changed in place", ok, why)
+check("angle is its own kind", of(30, "angle").describe() == "an angle (°)" and (of(30, "angle") / of(10, "angle")).kind == "number")
+
+# ---------- FreeCAD's units ----------
+doc = App.newDocument("QuantityProbe")
+box = doc.addObject("Part::Box", "B")
+doc.recompute()
+check("FreeCAD's area comes in as an area", from_freecad(box.evalExpression("B.Length * B.Width")).kind == "area")
+check("FreeCAD's volume comes in as a volume", from_freecad(box.evalExpression("B.Length * B.Width * B.Height")).kind == "volume")
+check("FreeCAD's degrees come in as an angle", from_freecad(App.Units.Quantity("30 deg")).kind == "angle")
+check("a bare FreeCAD number is a plain number", from_freecad(box.evalExpression("2 * 3")).kind == "number")
+ok, why = refused(lambda: from_freecad(App.Units.Quantity("3 kg")), "mass")
+check("mass and other dimensions Napkin doesn't use are refused", ok, why)
+check("inches come in as millimetres", abs(from_freecad(App.Units.Quantity("1 in")).value - 25.4) < 1e-9)
+
+# ---------- typed length entry ----------
+check("a typed length still reads", evaluate("1' 6 1/2\"") == 469.9 or abs(evaluate("1' 6 1/2\"") - 469.9) < 1e-9)
+check("a bare number is in the default unit", abs(evaluate("2", "in") - 50.8) < 1e-9)
+ok, why = refused(lambda: evaluate("10mm * 20mm"), "an area (mm²)")
+check("a typed area is refused as an area", ok, why)
+ok, why = refused(lambda: evaluate("2 * 3 mm * 4 mm * 5 mm"), "a volume")
+check("a typed volume is refused as a volume", ok, why)
+ok, why = refused(lambda: evaluate("30 deg"))
+check("a typed angle is refused where a length goes", ok, why)
+check("length / length * length is a length again", abs(evaluate("600mm / 3mm * 2mm") - 400) < 1e-9)
+
+# ---------- Properties cells ----------
+plate = doc.addObject("Part::Box", "C")
+doc.recompute()
+length_row = {"name": "Length", "kind": "length"}
+ok, why = refused(lambda: object_properties.check_expression_kind(plate, length_row, "B.Length * B.Width"), "area")
+check("an area expression is refused in a length cell", ok, why)
+ok, why = refused(lambda: object_properties.check_expression_kind(plate, {"name": "Placement X", "kind": "length"},
+                                                                    "B.Length * B.Width"), "area")
+check("an area expression is refused in a position cell (FreeCAD would store 100 mm)", ok, why)
+ok, why = refused(lambda: object_properties.check_expression_kind(plate, length_row, "30 deg"), "angle")
+check("an angle expression is refused in a length cell", ok, why)
+for text in ("B.Length / 2", "B.Length * B.Width / B.Height", "2 * B.Length", "40"):
+    ok, why = refused(lambda: object_properties.check_expression_kind(plate, length_row, text))
+    check(f"a length expression passes: {text}", not ok, why)
+ok, why = refused(lambda: object_properties.check_expression_kind(plate, {"name": "Angle", "kind": "angle"},
+                                                                    "B.Length"), "a length")
+check("a length is refused in an angle cell", ok, why)
+ok, why = refused(lambda: object_properties.check_expression_kind(plate, length_row, "Nope.Length"))
+check("an expression FreeCAD can't evaluate yet is left to FreeCAD", not ok, why)
+App.closeDocument(doc.Name)
+
+# ---------- op contracts ----------
+contracts = op_contracts.collect_contracts()
+missing = [f"{t}.{f}" for t, c in contracts.items() for f, s in c["fields"].items()
+           if s["kind"] in op_contracts.NUMERIC_KINDS and s.get("unit") not in KINDS]
+check("every numeric contract field names its kind of value", not missing, ", ".join(missing))
+bad_when = [f"{t}.{f}" for t, c in contracts.items() for f, s in c["fields"].items()
+            for choices in s.get("unit_when", {}).values() for u in choices.values() if u not in KINDS]
+check("every unit_when names a known kind", not bad_when, ", ".join(bad_when))
+check("a hole's countersink angle is an angle", contracts["hole"]["fields"]["cut_angle"]["unit"] == "angle")
+check("a rotation's angle is an angle", contracts["rotate"]["fields"]["angle"]["unit"] == "angle")
+
+plane = {"origin": [0, 0, 0], "normal": [0, 0, 1]}
+circle = {"id": "c1", "type": "circle", "plane": plane, "radius": {"q": 25, "unit": "length"}}
+check("a tagged length passes a length field", op_contracts.validate(circle) is None, op_contracts.validate(circle))
+bad = dict(circle, radius={"q": 625, "unit": "area"})
+problem = op_contracts.validate(bad)
+check("a tagged area is refused in a length field", problem == "circle: radius is an area (mm²), and it needs a length (mm)", problem)
+check("the min still applies to a tagged value", "at least" in (op_contracts.validate(dict(circle, radius={"q": 0, "unit": "length"})) or ""))
+check("untag keeps the bare number", op_contracts.untag(circle)["radius"] == 25 and circle["radius"] == {"q": 25, "unit": "length"})
+check("untag leaves a wrong tag for validate", op_contracts.untag(bad)["radius"] == {"q": 625, "unit": "area"})
+check("coerce_integers hands handlers bare numbers", op_contracts.coerce_integers(circle)["radius"] == 25)
+check("a bare number is read as the field's kind", op_contracts.validate(dict(circle, radius=25)) is None)
+untagged = {"id": "c1", "type": "circle", "plane": plane, "radius": 25}
+check("untag of an op with no tags is the same op", op_contracts.untag(untagged) is untagged)
+centred = dict(circle, center=[{"q": 1, "unit": "length"}, {"q": 2, "unit": "length"}])
+check("a list of tagged lengths is untagged item by item", op_contracts.untag(centred)["center"] == [1, 2])
+problem = op_contracts.validate(dict(circle, center=[{"q": 1, "unit": "length"}, {"q": 2, "unit": "angle"}]))
+check("one wrong item in a list is refused", problem and "center is an angle" in problem, problem)
+problem = op_contracts.validate(dict(circle, radius={"q": 25, "unit": "furlong"}))
+check("an unknown kind in a tag is refused", problem and "tagged value" in problem, problem)
+rotate = {"id": "r1", "type": "rotate", "targets": ["b1"], "axis": [0, 0, 1], "centre": [0, 0, 0],
+          "angle": {"q": 150, "unit": "length"}}
+problem = op_contracts.validate(rotate)
+check("a length is refused as a rotation's angle", problem and "angle is a length" in problem, problem)
+chamfer = {"id": "ch", "type": "chamfer", "targets": [{"body": "b1", "a": [0, 0, 0], "b": [1, 0, 0]}],
+           "size": 3, "kind": "angle", "size2": {"q": 30, "unit": "angle"}}
+check("a chamfer's size2 is an angle when its kind is angle", op_contracts.validate(chamfer) is None, op_contracts.validate(chamfer))
+problem = op_contracts.validate(dict(chamfer, kind="distances"))
+check("... and a length otherwise", problem and "size2 is an angle" in problem, problem)
+move = {"id": "m1", "type": "move", "targets": ["b1"], "vector": [{"q": 10, "unit": "length"}, 0, 0]}
+check("a move's vector takes tagged lengths", op_contracts.untag(move)["vector"] == [10, 0, 0])
+problem = op_contracts.validate(dict(move, vector=[{"q": 10, "unit": "area"}, 0, 0]))
+check("... and refuses an area in it", problem and "vector is an area" in problem, problem)
+problem = op_contracts.validate(dict(rotate, angle=30, targets={"q": 1, "unit": "length"}))
+check("a tag on a field with no measured value is still refused", problem is not None, problem)
+
+print(f"QUANTITY TESTS: {R[0]} passed, {R[1]} failed")
+sys.exit(1 if R[1] else 0)
