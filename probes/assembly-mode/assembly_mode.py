@@ -248,7 +248,7 @@ class Project:
     """One assembly-mode project: an assembly file, a master file and a file per component."""
 
     def __init__(self, folder, name=None, *, create=False):
-        self.folder = os.path.abspath(folder)
+        self.folder = os.path.realpath(folder)
         self.name = _file_stem(name or os.path.basename(self.folder))
         self.path = os.path.join(self.folder, self.name + ".FCStd")
         self.master_path = os.path.join(self.folder, self.name + " master.FCStd")
