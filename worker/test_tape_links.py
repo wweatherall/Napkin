@@ -511,7 +511,7 @@ s.sync(r)
 check("a round board's height goes in", not bad(s) and near(size(s, 'C', 0), 50), (bad(s), size(s, 'C', 0)))
 s.sync(r + [dict(id='rr', type='rect', plane=dict(on=dict(body='D', normal=[0, 0, 1], point=[140, 500, 50])), size=[4, 4]),
             dict(id='rp', type='push_pull', target=dict(rect='rr'), distance=10)])
-check("a piece pulled off the round board's top leaves its height reading", not bad(s) and near(size(s, 'C', 0), 50),
+check("a piece pulled off the round board's top: the reading goes to the board's new top", not bad(s) and near(size(s, 'C', 0), 60),
       (bad(s), size(s, 'C', 0), s.model.tape_box(s.model.body('D'))))
 # the board a reading's direction turns with is deleted: the link breaks, never a silent slant
 s.sync([])
@@ -530,6 +530,37 @@ s.sync(lk)
 s.sync(lk + [typed(s, 'C', 'Constraints.Length', 'v5', '÷2.')])
 check('a share that is not one plain number says so, and keeps the link', bad(s) and 'one plain number' in bad(s)[0].get('message', '')
       and len(links(s)) == 1, (bad(s), len(links(s))))
+s.close()
+
+# ---------- 14. challenger round 8: a board's box is what the board is now (pulls, fits, a row's own piece) ----------
+s = Session(os.path.join(tmp, 'tape-round8.FCStd'), fresh=True)
+s.sync(base)
+lk = base + [tape_edit(s, 'C', 'Constraints.Length', 'y1', *gap)]
+s.sync(lk)
+s.sync(lk + [dict(id='y2', type='push_pull', distance=20,
+                  target=dict(face=dict(body='B', normal=[-1, 0, 0], point=[300, 50, 9])))])
+check('a push_pull that grows B toward A is followed', not bad(s) and near(size(s, 'C', 0), 80), (bad(s), size(s, 'C', 0)))
+s.sync(lk + [dict(id='y3', type='hole', face=dict(body='A', normal=[0, 0, 1], point=[100, 50, 18]), center=[100, 50, 18],
+                  diameter=8), grow_x('A', 200, 50, 9, 20, 'y4')])
+check('a holed board grown on the tape side is followed', not bad(s) and near(size(s, 'C', 0), 80), (bad(s), size(s, 'C', 0)))
+s.sync(lk + [dict(id='y5', type='rotate', targets=['B'], centre=[320, -300, 0], axis=[0, 0, 1], angle=10, copy=True, count=3,
+                  new_ids=['Q2', 'Q3']),
+             dict(id='y6', type='resize_stock', distance=20,
+                  target=dict(face=dict(body='B', normal=[-1, 0, 0], point=[300, 50, 9])))])
+gap_now = xmin(s, 'B') - 200
+check("a polar row's first board, grown: the reading is that board's gap", not bad(s) and near(size(s, 'C', 0), gap_now),
+      (bad(s), size(s, 'C', 0), gap_now))
+s.sync([])
+fitted = base + box('D', (0, 400, 0), (50, 50), 18) + [dict(id='y7', type='fit', body='D', axis=0, target_body='B',
+                                                             face=dict(normal=[-1, 0, 0], point=[300, 50, 9]), fit_mode=0)]
+s.sync(fitted)
+fitted += [tape_edit(s, 'C', 'Constraints.Length', 'y8', dict(point=[0, 400, 18], body='D'), dict(point=[300, 400, 18], body='D'),
+                     along=[1, 0, 0])]
+s.sync(fitted)
+check('a board fitted to B gives its fitted length', not bad(s) and near(size(s, 'C', 0), 300), (bad(s), size(s, 'C', 0)))
+s.sync(fitted + [move('B', (40, 0, 0), 'y9')])
+check('... and follows when the fit follows B', not bad(s) and near(size(s, 'C', 0), size(s, 'D', 0)) and near(size(s, 'C', 0), 340),
+      (bad(s), size(s, 'C', 0), size(s, 'D', 0)))
 s.close()
 
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
