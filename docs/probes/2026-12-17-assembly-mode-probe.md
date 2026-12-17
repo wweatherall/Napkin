@@ -114,7 +114,7 @@ file. My take: **explicit files, implicit joints**.
 2. **Where the master sketch lives**: one per project (the probe) or one per assembly level if assemblies nest?
 3. ~~**Moving a tied part**: keeps the tie with the new offset (the probe), or breaks the tie?~~ Settled below (A-new-2).
 4. ~~**The op log**: one log in the assembly (A) or a journal per file (B, my pick)?~~ Settled below: the history works as it does today.
-5. **A part file used by two projects**: allowed (each project links it), or copied into each?
+5. ~~**A part file used by two projects**: allowed (each project links it), or copied into each?~~ Settled (A-new-6): shared; when it changed since you last saw it, Napkin flags it and offers an unlinked, unique copy for this project.
 6. ~~**Edited in plain FreeCAD**: refuse at open (the probe) or try to repair?~~ Settled below (A-new-2): neither; open them.
 7. **Undo depth**: live with FreeCAD's 20 per file, or keep Napkin's own history (as the single-file worker does)?
 8. **The probe's checks**: keep them as a probe (now), or move them into worker tests that run at night?
