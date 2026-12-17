@@ -176,15 +176,17 @@ for one file; assembly mode needs it for each component file.
 ### Suggested order of jobs
 
 1. The launcher, the icon, the flag, project folders for New and Open (small; nothing else changes yet).
-2. The worker session: make a component as a file, move it, save, reopen. Port the probe's checks into worker tests.
+2. The worker session: a new board or component is a new file at once (A-new-3); move it, save, reopen. Port the probe's checks into worker tests.
 3. Drawing and pulling inside a component's file, with history and undo across files.
 4. Face links across files (A-new-2), and master values in Properties.
 5. Taking in plain FreeCAD files as components (Q17), flagging links that no longer fit.
 
 ### New choices this raises
 
-9. **Boards drawn outside any component**: stay in the assembly file until you make them a component (my pick,
-   since "when you make new components, they're new files"), or does every board become its own file at once?
+9. ~~**Boards drawn outside any component**: stay in the assembly file until you make them a component, or does
+   every board become its own file at once?~~ Settled (A-new-3): every independent part is its own file at once; a
+   complex object built as one component stays one file. The assembly file holds only links, placements and
+   the master.
 10. **A component inside a component**: its own file too (a sub-assembly), or kept inside its parent's file
     (my pick for the first version)?
 11. **Opening a part file in plain Napkin**: allowed while the assembly app has its project closed (my pick), or
