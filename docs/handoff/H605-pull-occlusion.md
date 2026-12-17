@@ -1,6 +1,6 @@
 ### H605 — See and snap through occluding boards during Push/Pull (T378)
 
-Author: cedar | Date: 2026-12-16 | Status: queued (after H600, H602) | For: large
+Author: cedar | Date: 2026-12-16 | Status: queued (after H600) | For: large
 Kind: feature
 Item: T378
 Completes: T378

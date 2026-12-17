@@ -1,6 +1,6 @@
 ### H615 — Show recent Hopper and integrator actions at startup with history on demand (T387)
 
-Author: cedar | Date: 2026-12-16 | Status: queued (after H613, H614) | For: medium
+Author: cedar | Date: 2026-12-16 | Status: open | For: medium
 Kind: tooling
 Item: T387
 Completes: T387
