@@ -50168,6 +50168,34 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H615",
+      "merge_date": "2026-12-16",
+      "merge_commit": "89833d6825bdff9b81926a995f3b9fbfa8a20e1c",
+      "agent": "claude",
+      "model": null,
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T334.md": 2,
+        "03_Past_Decisions/work/T387.md": 4,
+        "BOARD.md": 3,
+        "docs/follow-ups.md": 2,
+        "docs/handoff-archive.md": 80,
+        "docs/handoff/H615-activity-feed.md": 22,
+        "docs/proposals/H615-IM_THE_INTEGRATOR.diff": 20,
+        "probes/H615-history/probe.py": 223,
+        "tools/HISTORY.py": 312,
+        "tools/README.md": 1,
+        "tools/integrate.py": 28,
+        "tools/job.py": 36
+      },
+      "changed_file_count": 13,
+      "lines_changed": 735,
+      "sessions": [],
+      "unmatched_recorded_sessions": [],
+      "missing_transcript": "no ledger entry, queue session or transcript claim"
     }
   ]
 }
