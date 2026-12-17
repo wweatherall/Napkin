@@ -347,5 +347,62 @@ check('face tie after a tape: the tied end follows in the same op', not bad(s) a
       and near(top('src'), 100), (bad(s), top('tall'), top('src')))
 s.close()
 
+# ---------- 9. challenger round 3: units through formulas, copies, groups, round boards ----------
+s = Session(os.path.join(tmp, 'tape-round3.FCStd'), fresh=True)
+s.sync(base)
+linked = base + [tape_edit(s, 'C', 'Constraints.Length', 'r1', *gap)]
+s.sync(linked)
+link_name = links(s)[0].Name
+for text, word in ((f'{link_name}.Distance < 120 mm ? {link_name}.Distance / 2 : {link_name}.Distance * {link_name}.Distance',
+                    'area'),
+                   ('(C_len < 1 ? 5 mm : 6 mm) * 2', 'condition'),
+                   ('2 mm / 1 mm', 'plain number'), ('1 in / 1 mm', 'plain number')):
+    s.sync(linked)
+    s.sync(linked + [expression(s, 'C', 'Constraints.Width', 'r2', text)])
+    check(f'units: refused, both answers of a condition or a length over a length ({text})',
+          bad(s) and word in str(bad(s)) and near(size(s, 'C', 1), 80), (bad(s), size(s, 'C', 1)))
+for text in ('50', '2 * 25', '2 in', '5 cm + 1 mm'):
+    s.sync(linked)
+    s.sync(linked + [expression(s, 'C', 'Constraints.Width', 'r3', text)])
+    check(f'units: a length or a bare number (read as mm) is taken ({text})', not bad(s), bad(s))
+s.sync(linked)
+s.sync(linked + [expression(s, 'C', 'Constraints.Width', 'r4', f'{link_name}.Distance * 0.5')])
+check('another cell reading a tape link is refused (it would dangle when the link breaks)',
+      bad(s) and 'tape' in str(bad(s)) and near(size(s, 'C', 1), 80), bad(s))
+s.sync(linked)
+s.sync(linked + [typed(s, 'C', 'Constraints.Length', 'r5', '/2in')])
+check('a share with a unit says a share is a plain number', bad(s) and 'plain number' in str(bad(s))
+      and len(links(s)) == 1, bad(s))
+# a pull on a linked copy reaches the shared sketch: it resizes and breaks the link, as on C itself
+s.sync(linked)
+copy = linked + [dict(id='cp', type='move', targets=['C'], vector=[0, 150, 0], copy=True, new_ids=['C2'])]
+s.sync(copy + [grow_x('C2', 100, 390, 9, 25, 'gc')])
+check('a pull on a linked copy resizes both and breaks the link (no piece added)', not bad(s)
+      and near(size(s, 'C', 0), 125) and near(size(s, 'C2', 0), 125) and not links(s)
+      and len(s.model.body('C2').Group) == len(s.model.body('C').Group), (bad(s), size(s, 'C', 0), links(s)))
+# a position link on a board that is then grouped: the board follows its group, the link breaks
+s.sync(base + box('D', (0, 400, 0), (50, 50), 18))
+placed = base + box('D', (0, 400, 0), (50, 50), 18) + [
+    tape_edit(s, 'C', 'Placement.Base.x', 'r6', dict(point=[0, 0, 0]), gap[1], along=[1, 0, 0])]
+s.sync(placed)
+grouped = placed + [dict(id='as', type='make_assembly', targets=['C', 'D'], new_id='G', name='Pair')]
+s.sync(grouped + [dict(id='mg', type='move', targets=['G'], vector=[40, 0, 0])])
+check('grouped: the position link breaks and C moves with its group', not bad(s) and not links(s)
+      and near(xmin(s, 'C') - xmin(s, 'D'), 300), (bad(s), xmin(s, 'C'), xmin(s, 'D'), links(s)))
+s.close()
+s = Session(os.path.join(tmp, 'tape-round.FCStd'), fresh=True)
+rnd = base + [dict(id='cr', type='circle', plane=dict(normal=[0, 0, 1], origin=[0, 500, 0]), radius=10),
+              dict(id='cb', type='new_board', target=dict(rect='cr'), distance=50, body='D')]
+s.sync(rnd)
+rnd += [tape_edit(s, 'D', 'Constraints.Radius', 'rr', dict(point=[200, 0, 18], body='A'),
+                  dict(point=[230, 0, 18], body='A'), along=[1, 0, 0], factor=0.5)]
+s.sync(rnd)
+check("round board: a hole's width ÷2 into the radius", not bad(s) and near(size(s, 'D', 0), 30) and len(links(s)) == 1,
+      (bad(s), size(s, 'D', 0)))
+s.sync(rnd + [typed(s, 'D', 'Constraints.Radius', 'rt', '12 mm')])
+check('round board: a typed radius breaks the link', not bad(s) and near(size(s, 'D', 0), 24) and not links(s),
+      (bad(s), size(s, 'D', 0), links(s)))
+s.close()
+
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

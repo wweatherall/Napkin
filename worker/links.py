@@ -456,11 +456,15 @@ class LinkActions:
         checks and writes it as a typed value); this stores the ends and sets the expression that keeps it live."""
         import json
         ends = [self.tape_anchor(tape[k]["point"], tape[k].get("body", "")) for k in ("a", "b")]
+        if path.startswith("Placement.") and _follows_placement(obj):
+            raise OpError("This board's position follows its group: move the group, or measure into another value")
         if self._tape_loops(owner, ends):
             raise OpError("This tape link would loop back: it measures the board it sets, or one that follows it")
         old = self.tape_link(obj, path)
         if old is not None:
             self.doc.removeObject(old.Name)
+        if path == "Constraints.Radius" and _expr_path(obj, path) != path:
+            obj.renameConstraint(_radius_index(obj), "Radius")    # a round board's radius gets the name its cell uses
         a, b = (self.tape_point(e) for e in ends)
         distance = self.tape_measure(a, b, tape.get("along"))
         along, along_body = self._tape_along_spec(tape.get("along"), tape.get("along_body", ""))
@@ -471,7 +475,7 @@ class LinkActions:
                   Share=float(tape.get("factor", 1.0)))
         link.addProperty("App::PropertyLength", "Distance", "Napkin")
         link.Distance = distance
-        obj.setExpression(path, f"{link.Name}.Distance * {link.Name}.Share")
+        obj.setExpression(_expr_path(obj, path), f"{link.Name}.Distance * {link.Name}.Share")
         return link
 
     def _tape_along_spec(self, along, body_id):
@@ -509,15 +513,38 @@ class LinkActions:
         links = self.tape_links()
         if not links:
             return []
-        named = _op_strings(op)
+        named, reach = self._op_reach(op)
+        bodies = self.bodies()
         held = []
         for link in links:
             obj = self.doc.getObject(link.SSTarget)
-            if obj is None or link.SSOwner not in named:
+            if obj is None:
+                continue
+            owner = bodies.get(link.SSOwner)
+            if link.SSOwner not in named and obj.Name not in reach and (owner is None or owner.Name not in reach):
                 continue
             held.append((link.Name, obj.Name, link.SSPath, _read_plain(obj, link.SSPath)))
-            obj.setExpression(link.SSPath, None)
+            obj.setExpression(_expr_path(obj, link.SSPath), None)
         return held
+
+    def _op_reach(self, op):
+        """The ids an op names, and the names of every object those reach: a board's own sketches (shared by its
+        linked copies, so pulling a copy reaches the sketch a link sets), an assembly's members, a row's boards."""
+        named = _op_strings(op)
+        roots = []
+        bodies, assemblies = self.bodies(), self.assemblies()
+        for s in named:
+            if s in bodies:
+                roots.append(bodies[s])
+            if s in assemblies:
+                roots.append(assemblies[s])
+                roots.extend(self.assembly_members(assemblies[s]))
+        roots.extend(o for o in self.doc.Objects if getattr(o, "SSSource", None) in named)
+        reach = set()
+        for root in roots:
+            reach.add(root.Name)
+            reach.update(o.Name for o in root.OutListRecursive)
+        return named, reach
 
     def settle_tape_links(self, held, restore_all=False):
         """After the tool's op: a value the tool changed itself keeps the tool's number and the link breaks, as typing a
@@ -529,12 +556,20 @@ class LinkActions:
             if not restore_all:
                 obj = self._tape_reseat(link, obj)
                 if obj is None:
+                    # no single object fits (a copy with two sketches like it): break the link rather than leave it
+                    # pointing at a cell it no longer sets; the window crumbles it
+                    self.doc.removeObject(link.Name)
                     continue
+            if not restore_all and _has_expression(obj, _expr_path(obj, path)):
+                # the tool gave the value a formula of its own (grouping makes a position follow the group): the
+                # tool's formula stays and the link breaks
+                self.doc.removeObject(link.Name)
+                continue
             now = _read_plain(obj, path)
             if restore_all or now is None or before is None or abs(now - before) <= 1e-7 \
                     or abs(now - self._tape_reading(link) * float(link.Share)) <= 1e-6:
                 # left alone, or moved together with the boards it measures (a whole carcass moved): still true
-                obj.setExpression(path, f"{link.Name}.Distance * {link.Name}.Share")
+                obj.setExpression(_expr_path(obj, path), f"{link.Name}.Distance * {link.Name}.Share")
             else:
                 self.doc.removeObject(link.Name)
 
@@ -557,6 +592,8 @@ class LinkActions:
             if any(o.Name == obj.Name for o in objs):
                 return obj
             fits = [o for o in objs if o.TypeId == obj.TypeId and _read_plain(o, link.SSPath) is not None]
+            if len(fits) > 1:   # make unique copies each sketch: keep the one in the old one's place in its body
+                fits = [o for o in fits if _stem(o.Label) == _stem(obj.Label)] or fits
             if len(fits) != 1:
                 return None
             link.SSTarget = fits[0].Name
@@ -572,7 +609,7 @@ class LinkActions:
         obj = self.doc.getObject(link.SSTarget)
         if obj is not None:
             value = self.tape_link_value(link)
-            obj.setExpression(link.SSPath, None)
+            obj.setExpression(_expr_path(obj, link.SSPath), None)
             _write_plain(obj, link.SSPath, value)
         self.doc.removeObject(link.Name)
 
@@ -681,10 +718,41 @@ def _op_strings(op):
         if isinstance(item, str):
             out.add(item)
         elif isinstance(item, dict):
-            todo.extend(item.values())
+            todo.extend(dict.values(item))   # a scan for ids, not a read of the op's fields (field_audit)
         elif isinstance(item, (list, tuple)):
             todo.extend(item)
     return out
+
+
+def _follows_placement(obj):
+    """True when the object's position follows something else (a board in a group follows the group's pose)."""
+    return any(p.lstrip(".").startswith("Placement") and ("SSAssemblyOffset" in e or p.lstrip(".") == "Placement")
+               for p, e in getattr(obj, "ExpressionEngine", []) or [])
+
+
+def _has_expression(obj, path):
+    return any(p.lstrip(".") == path for p, _ in getattr(obj, "ExpressionEngine", []) or [])
+
+
+def _stem(label):
+    """A label without the number FreeCAD adds to a copy's (Sketch001 -> Sketch)."""
+    import re
+    return re.sub(r"\d+$", "", str(label))
+
+
+def _radius_index(obj):
+    return next((i for i, c in enumerate(getattr(obj, "Constraints", []) or []) if c.Type == "Radius"), None)
+
+
+def _expr_path(obj, path):
+    """The path FreeCAD's expressions use for a Properties path: a round board's radius has no constraint name, so
+    it goes by its index."""
+    if path == "Constraints.Radius" and getattr(obj, "TypeId", "") == "Sketcher::SketchObject":
+        if not any(c.Name == "Radius" for c in obj.Constraints):
+            index = _radius_index(obj)
+            if index is not None:
+                return f"Constraints[{index}]"
+    return path
 
 
 def _read_plain(obj, path):
@@ -692,6 +760,9 @@ def _read_plain(obj, path):
     parts = path.split(".")
     try:
         if parts[0] == "Constraints" and len(parts) == 2:
+            named = _expr_path(obj, path)
+            if named != path:
+                return float(obj.Constraints[int(named[len("Constraints["):-1])].Value)
             return float(obj.getDatum(parts[1]).Value)
         value = obj
         for part in parts:
@@ -708,6 +779,8 @@ def _write_plain(obj, path, value):
     parts = path.split(".")
     if parts[0] == "Constraints" and len(parts) == 2:
         index = next((i for i, c in enumerate(obj.Constraints) if c.Name == parts[1]), None)
+        if index is None and parts[1] == "Radius":
+            index = _radius_index(obj)
         if index is not None:
             obj.setDatum(index, App.Units.Quantity(f"{value} mm"))
         return

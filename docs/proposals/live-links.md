@@ -74,6 +74,13 @@ from an edge (parallel), an axis lock or a face normal is measured along that di
 After every op the readings are recomputed; when an end's board is deleted the cell keeps its last value and the
 window crumbles the tie. Typing a value while armed enters a plain number.
 
+A tool that changes a tape-linked value itself (a pull, a move, grouping a board whose position is linked) keeps the
+tool's number and breaks the link, as typing does; a tool that only moves the boards the tape reads keeps it. The
+worker takes the expressions off around every op that reaches the linked object (the board, its linked copies, its
+group) and settles them after. A value stays a length: an expression in a length cell must work out to a length
+(both answers of a condition are checked), so an area, a volume or a length over a length is refused, and a share is
+a plain number. Only the cell the tape filled reads its link; another cell's formula can't name it.
+
 ## Next jobs, in the order I'd do them
 
 1. **One list of live links.** Move `pocket_ties` and `plane_fit.live_ties` behind one `live_links()` in links.py,

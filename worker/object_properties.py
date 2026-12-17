@@ -261,7 +261,7 @@ def napkin_fields(obj, exprs=None):
         rows.append(field('Length', 'Constraints.Length', '%.12g mm' % obj.Constraints[li].Value, 'length', True, e_len))
         rows.append(field('Width', 'Constraints.Width', '%.12g mm' % obj.Constraints[wi].Value, 'length', True, e_wid))
     if (index := _radius_constraint(obj)) is not None:
-        e_rad = {'Constraints.Radius': _constraint_expr(exprs, index)}
+        e_rad = {'Constraints.Radius': _constraint_expr(exprs, index, obj.Constraints[index].Name)}
         rows.append(field('Radius', 'Constraints.Radius', '%.12g mm' % obj.Constraints[index].Value, 'length', True, e_rad))
     if _is_profile(obj):
         rows.append(field('Rotation on its face', 'Placement.Spin', '%.12g °' % spin_of(obj), 'angle', True, {}))
@@ -961,10 +961,29 @@ def typed_share(text):
 
 
 
-def _check_expression_units(obj, text, kind):
+def _check_expression_units(obj, text, kind, model=None):
     """A length stays a length (William, 2026-12-17: no cell ends up an area by the arithmetic): an expression for a
-    length must work out to a length (or a bare number, which FreeCAD reads as mm), an angle to an angle, a number to
-    a plain number. FreeCAD itself would take 100 mm^2 into a length and drop the unit."""
+    length must work out to a length, an angle to an angle, a number to a plain number. FreeCAD itself would take
+    100 mm^2 into a length and drop the unit. A bare number (50) is read as mm; a plain number that comes out of
+    other values (a length over a length) is refused, since it isn't a length either. A condition (a ? b : c) has
+    both of its answers checked, so a later change can't switch the cell to an area."""
+    _check_units(obj, text, kind)
+    import re
+    if model is not None:   # another cell reading a tape link would dangle or read the wrong link once it breaks
+        for link in model.tape_links():
+            if re.search(rf'(?<![A-Za-z0-9_]){re.escape(link.Name)}(?![A-Za-z0-9_])', text) \
+                    or f'<<{link.Label}>>' in text:
+                raise ValueError('A tape link fills only the cell it was measured into: use the tape for this cell')
+
+
+def _check_units(obj, text, kind):
+    branches = _condition_answers(text)
+    if branches is not None:
+        for branch in branches:
+            _check_units(obj, branch, kind)
+        return
+    if '?' in text:
+        raise ValueError("Put the condition (?:) around the whole formula, so both of its answers can be checked")
     try:
         q = obj.evalExpression(text)
     except Exception:
@@ -974,13 +993,47 @@ def _check_expression_units(obj, text, kind):
         return
     plain = App.Units.Quantity('1').Unit
     want = {'length': App.Units.Quantity('1 mm').Unit, 'angle': App.Units.Quantity('1 deg').Unit}.get(kind, plain)
-    if unit in (want, plain):
+    what = {'length': 'a length', 'angle': 'an angle'}.get(kind, 'this value')
+    if unit == want:
         return
+    if unit == plain:
+        if kind == 'number' or _bare_number(text):
+            return
+        raise ValueError(f"That works out to a plain number, not {what}: give it a unit (mm)"
+                         if kind == 'length' else f"That works out to a plain number, not {what}: give it a unit (°)")
     if unit == App.Units.Quantity('1 mm^2').Unit:
-        raise ValueError(f"That works out to an area (mm²), not {'a length' if kind == 'length' else 'this value'}")
+        raise ValueError(f"That works out to an area (mm²), not {what}")
     if unit == App.Units.Quantity('1 mm^3').Unit:
-        raise ValueError(f"That works out to a volume (mm³), not {'a length' if kind == 'length' else 'this value'}")
-    raise ValueError(f"That works out to the wrong units for {'a length' if kind == 'length' else 'this value'}")
+        raise ValueError(f"That works out to a volume (mm³), not {what}")
+    raise ValueError(f"That works out to the wrong units for {what}")
+
+
+def _bare_number(text):
+    """True for arithmetic on plain numbers only (50, 2*25, 1e3): no units, no other values."""
+    import re
+    rest = re.sub(r'(?<![A-Za-z_])[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?', '', text)
+    return re.search(r'[A-Za-z_<>"\'#]', rest) is None
+
+
+def _condition_answers(text):
+    """The two answers of a top-level condition `c ? a : b` (nested conditions count inside an answer), or None."""
+    depth, q, nest = 0, None, 0
+    for i, ch in enumerate(text):
+        if ch in '([{':
+            depth += 1
+        elif ch in ')]}':
+            depth -= 1
+        elif depth == 0 and ch == '?':
+            if q is None:
+                q = i
+            else:
+                nest += 1
+        elif depth == 0 and ch == ':' and q is not None:
+            if nest:
+                nest -= 1
+            else:
+                return [text[q + 1:i], text[i + 1:]]
+    return None
 
 
 def apply(model, op):
@@ -1004,7 +1057,7 @@ def apply(model, op):
     text = str(op['value']).strip()
     step_back_to_edit(model, op['body'], obj)
     if op.get('mode') == 'expression' and text and row['kind'] in ('number', 'length', 'angle') and not turn:
-        _check_expression_units(obj, text, row['kind'])    # before any link breaks: a refused edit changes nothing
+        _check_expression_units(obj, text, row['kind'], model)  # before any link breaks: a refused edit changes nothing
     tape = op.get('tape')
     taped = model.tape_link(obj, path)
     if tape is not None:
@@ -1018,6 +1071,8 @@ def apply(model, op):
         if share is not None:             # ÷3 in a tape-linked cell: the same link, another share
             model.set_tape_share(taped, share)
             return list(model.bodies())
+        if op.get('mode') == 'value' and text[:1] in ('÷', '/'):
+            raise ValueError('A share is a plain number: ÷2, with no unit')
         model.unlink_tape(taped)          # a number of its own: the link breaks, as William's rule says
         row = dict(row, expression='')
     if path == 'Length' and getattr(obj, 'SSTiedBoard', ''):
@@ -1039,8 +1094,9 @@ def apply(model, op):
     if op.get('mode') == 'expression':
         if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
             raise ValueError('Enter a numeric FreeCAD expression')
-        _check_expression_units(obj, text, row['kind'])
-        obj.setExpression(path, text)
+        _check_expression_units(obj, text, row['kind'], model)
+        from links import _expr_path
+        obj.setExpression(_expr_path(obj, path), text)
     elif op.get('mode') == 'value':
         if row['kind'] == 'text':
             value = str(op['value'])
