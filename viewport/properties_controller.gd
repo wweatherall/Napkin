@@ -71,7 +71,7 @@ func request() -> void:
 	if unit.is_empty():
 		_panel.message("Select a piece or a compound to inspect its properties.")
 		return
-	if _document.in_flight or _document.dirty or not _document.opened:
+	if _document.busy() or not _document.opened:
 		_panel.message("Waiting for FreeCAD…")
 		return
 	_panel.message("Reading properties…")
@@ -84,7 +84,7 @@ func request() -> void:
 
 func on_reply(resp: Dictionary) -> void:
 	if not _panel.visible: return
-	if int(resp.get("seq", -1)) != _document.seq or _document.in_flight or _document.dirty: return
+	if int(resp.get("seq", -1)) != _document.seq or _document.busy(): return
 	if int(resp.get("request_id", -1)) != _request_id: return
 	if not resp.get("ok", false):
 		_panel.message(str(resp.get("error", "Could not read properties")))
@@ -103,7 +103,7 @@ func on_reply(resp: Dictionary) -> void:
 
 
 func _edit(change: Dictionary) -> void:
-	if not has_current_snapshot() or _document.dirty or _document.in_flight:
+	if not has_current_snapshot() or _document.busy():
 		request()
 		return
 	if _selection.selection.is_empty(): return

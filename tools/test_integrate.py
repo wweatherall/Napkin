@@ -21,6 +21,10 @@ from load_slack import Deadline
 import integrator
 import scratch_repo
 
+# Hopper fixtures must never read the user's feedback inbox, even when run directly.
+_feedback_dir = tempfile.TemporaryDirectory(prefix="napkin-integrate-feedback-")
+os.environ["NAPKIN_FEEDBACK_DIR"] = _feedback_dir.name
+
 RESULTS = []
 VERBOSE = "-v" in sys.argv[1:] or "--verbose" in sys.argv[1:]
 
@@ -202,7 +206,7 @@ try:
     sh(p98_main, "git", "add", "-A")
     sh(p98_main, "git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "base")
 
-    def run_p98_gate(branch, gate_full=None):
+    def run_p98_gate(branch, gate_full=None, deep_all=None):
         for p in (os.path.join(p98_wt, "ran.log"), os.path.join(p98_wt, "full-args")):
             if os.path.exists(p):
                 os.unlink(p)
@@ -212,6 +216,9 @@ try:
             env.pop("GATE_FULL", None)
         else:
             env["GATE_FULL"] = gate_full
+        env.pop("GATE_DEEP_ALL", None)
+        if deep_all is not None:
+            env["GATE_DEEP_ALL"] = deep_all
         r = subprocess.run(["bash", "tools/gate.sh"], cwd=p98_wt, env=env, capture_output=True, text=True)
         ran = open(os.path.join(p98_wt, "ran.log")).read().splitlines() if os.path.exists(os.path.join(p98_wt, "ran.log")) else []
         full_args = open(os.path.join(p98_wt, "full-args")).read() if os.path.exists(os.path.join(p98_wt, "full-args")) else None
@@ -249,13 +256,24 @@ try:
           and full3 is None,
           (rc3, out3, ran3, full3))
 
+    sh(p98_wt, "git", "checkout", "-q", "agent/mapped")
     rc4, out4, ran4, full4 = run_p98_gate("agent/mapped", gate_full="1")
-    check("GATE_FULL=1 runs everything including deep scenario and fulltest",
+    check("GATE_FULL=1 runs everything and fulltest, deep scenario only for a save/undo change (night runs it)",
           rc4 == 0 and "GATE PASS: full test passes" in out4
           and {"dense", "mapped", "other"}.issubset(set(ran4))
-          and any(l.startswith("scenario:1:") and "--dense" not in l for l in ran4)
+          and any(l.startswith("scenario:0:") and "--dense" not in l for l in ran4)
           and full4 == "--gate-ui-only",
           (rc4, out4, ran4, full4))
+    sh(p98_wt, "git", "checkout", "-q", "agent/deep")
+    rc5, out5, ran5, full5 = run_p98_gate("agent/deep", gate_full="1")
+    sh(p98_wt, "git", "checkout", "-q", "agent/mapped")
+    check("GATE_FULL=1 on a deep-covered file runs the deep scenario",
+          rc5 == 0 and any(l.startswith("scenario:1:") and "--dense" not in l for l in ran5) and full5 == "--gate-ui-only",
+          (rc5, out5, ran5, full5))
+    rc6, out6, ran6, full6 = run_p98_gate("agent/mapped", gate_full="1", deep_all="1")
+    check("GATE_FULL=1 GATE_DEEP_ALL=1 (the night run) runs the deep scenario whatever changed",
+          rc6 == 0 and any(l.startswith("scenario:1:") and "--dense" not in l for l in ran6) and full6 == "--gate-ui-only",
+          (rc6, out6, ran6, full6))
 finally:
     shutil.rmtree(p98_base, ignore_errors=True)
 

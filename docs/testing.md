@@ -8,7 +8,7 @@ covering tests at merge, the rest at night (P98). Which tests exist and what the
 - Feature tests check Napkin's answers against FreeCAD with no window: `tools/TEST_WITHOUT_THE_APP.sh` runs them all
   side by side; it finds every `worker/test_*.py`, `tools/test_*.py` and `viewport/test_*.gd` itself (T95; `--list`
   shows them). `tools/RUN_ONE_TEST.sh <file>` runs one the same way.
-- UI tests drive the viewport: the quick test's windows and the recorded and targeted suites.
+- UI tests drive the viewport: the quick test's windows and the recorded suites.
 - A new feature gets a numbered file in `worker/scenario/` first (run the feature tests while building it), then a
   quick-test step once its tool exists.
 - Our own workflow tools (queue, hopper, briefs, logs, metrics) get no tests: use finds their bugs (G15). Still
@@ -28,7 +28,7 @@ port. Its Godot run stops after 120 s.
 
 ## When the quick test fails: the thorough test
 `tools/TEST_YOUR_CODE_THOROUGHLY.sh` (~15 s): the six recorded suites compared with `tests/reference/`
-(`tools/COMPARE_TEST_SUITES.py`), the targeted suites and the feature tests; the suites run in four lanes side by
+(`tools/COMPARE_TEST_SUITES.py`) and the feature tests; the suites run in three lanes side by
 side, each with its own worker (T49), at the quick test's pace (`--fast`, same results; `--full-pace` as recorded).
 After an intended change in behaviour: `tools/TEST_YOUR_CODE_THOROUGHLY.sh --update-reference`.
 
@@ -45,10 +45,14 @@ the change touches (or the full feature suite when an unmapped file changes) and
 `NAPKIN_SCENARIO_DEEP=1` only when `worker/test_scenario.py` covers a changed file. Failures listed in
 `tests/known_failures.txt` with their Work list item pass; nothing else does. When only tools, hooks, docs or
 top-level guides changed, the quick test and the gate skip viewport, worker and full tests and run parse plus the
-`tools-*` feature tests. `--full` or `GATE_FULL=1` forces everything, deep scenario and the recorded suites included.
+`tools-*` feature tests. `--full` or `GATE_FULL=1` forces every test and the recorded suites; the deep scenario runs there only when a changed
+file calls for it, as by day, and every night (`GATE_DEEP_ALL=1`, William 2026-12-17). Whenever every scenario
+model runs, the scenario runs in `SCENARIO_FULL_LANES` processes (default twice `FEATURE_JOBS`), started before the
+other feature tests: one deep scenario process was 707 s of a 736 s feature run on 4 cores, and in 8 lanes the whole
+run took 257 s (2026-12-17, docs/probes/2026-12-17-test-gate-probe.md).
 
 ## At night
-At 01:30 (`tools/night_tests.plist`), `tools/RUN_THE_NIGHT_TESTS.sh` runs `GATE_FULL=1 tools/gate.sh` on a fresh
+At 01:30 (`tools/night_tests.plist`), `tools/RUN_THE_NIGHT_TESTS.sh` runs `GATE_FULL=1 GATE_DEEP_ALL=1 tools/gate.sh` (every deep save check) on a fresh
 worktree of `origin/main`, then `mutate.py` and `mutate.py --gd` for the rest of `NIGHT_BUDGET_MINUTES` (default
 240), appending one JSON line to `.git/napkin-night.jsonl`. A night failure becomes the morning's first job. With the
 screen locked it runs parse plus all feature tests with `NAPKIN_SCENARIO_DEEP=1` instead and records "pass (windowed

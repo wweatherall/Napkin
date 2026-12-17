@@ -23,8 +23,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `measure_box.gd` (T75): the measurements box, `m.measure`: typed text (`vcb`), `typing`, the box itself, typed
   values (`apply`) and `length` requests FreeCAD works out. tests and tools read `m.measure.vcb`, `.typing`, `.length_pending`; main keeps `m.apply_vcb()`,
   `m._update_vcb()`, ...).
-- `document.gd` (T39, A31, T113): the document controller, `m.doc`. Owns the op list, `add_op`, ID reservations and `next_id` (the only ID allocator, T67), `seq` / `in_flight` /
-  `dirty`, which reply counts, confirmed ids, undo floor, redo stack, open / reset, save revisions, and rejection
+- `document.gd` (T39, A31, T113): the document controller, `m.doc`. Owns the op list, `add_op`, ID reservations and `next_id` (the only ID allocator, T67),
+  what each answer changes and what follows it (`_after_answer`), confirmed ids, undo floor, redo stack, open / reset, save revisions, and rejection
   bookkeeping (`reject`, `rejected_ids`, `REJECT_WINDOW_MS`, cleared on `reset`); reports by signals and knows
   nothing of meshes. callers read `m.doc.ops`, `m.doc.seq`, `m.doc.model_path`, ... (main no longer forwards them, nor `can_redo`,
   `remove_ops`, `remove_op`, `_restore_counters`, `_consumed_rects` or `_op_of`: callers use `m.doc.*`). Undo, redo
@@ -95,8 +95,13 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   port of `worker/length_input.py`; what it declines goes to FreeCAD); `format_length` for showing lengths.
   Keeps the formats, typed-length vocabulary, polygon limits and geometry tolerance from the worker's `hello` reply
   in memory. Submitted lengths wait in the measurements box during startup and use the opened model's units.
+- `requests.gd` (T384), `m.doc.requests`: the only place that numbers (`seq`), sends and matches the document's requests
+  (sync, open, flush, reload, keep_mine): `want_sync` / `send`, `in_flight` / `dirty` (one sync out; edits meanwhile go
+  together once it returns), `awaiting` (cmd -> the seq whose answer counts), `current(cmd, resp)`, `ours(resp)` (the
+  model), `forget` (switching models), `waited_ms`. Document builds the fields and takes the answers; callers ask
+  `m.doc.busy()` and read `m.doc.seq`.
 - `worker_client.gd`: TCP framing, reconnect, protocol checks at the socket (H282), and reply dispatch by `cmd`
-  (H458). Main binds each reply to its handler when wiring the window. `message_check.gd`
+  (H458). Main binds the window's replies and adds the document's own (`doc.reply_handlers()`). `message_check.gd`
   uses the in-memory spec from `hello` and checks the pipelined startup requests when it arrives. A mismatch
   fails a test and goes to `user://mismatches.jsonl` in the app, where the message still goes through.
 - `tests.gd`: small test-mode dispatcher (main.gd's `_read_args` turns
@@ -184,8 +189,7 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
 - A keyboard step sends the physical modifier events too (`_key_state(KEY_SHIFT, true)` around Shift+8, not just the
   `*` character), and checks both while a gesture runs and right after it ends: they take different paths (H210).
 - Recorded suites (`--facetest --movetest --mirrortest --infertest --holetest --zfighttest`) are compared with
-  `tests/reference/` by the full test; targeted: `--undotest --snaptest --recttest --shelltest --jointest
-  --rejecttest`. Visual only: `--linetest`, `--zfighttest`; timing `--perftest`; `--heavytest --model=<file>`.
+  `tests/reference/` by the full test. Visual only: `--linetest`, `--zfighttest`; timing `--perftest`; `--heavytest --model=<file>`.
 - Headless tests: `tools/TEST_WITHOUT_THE_APP.sh` finds every `viewport/test_*.gd` and runs it with
   `Godot --headless --path viewport --script res://<file>`; each prints `<NAME> TESTS: N passed, M failed` and its
   first lines say what it covers (the document controller, selection, stale Properties replies, the tool registry, the tool interface, the
@@ -200,5 +204,5 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
   one; `--shared-port=N` tries sharing next to a running app.
 - Suites drive the UI with a simulated cursor; in test mode mouse events that aren't at it are ignored (the real
   pointer over a test window used to scramble runs). Run suites on their own port (not 7878: the app's worker may
-  hold it), one at a time per worker (the full test's four lanes each have their own), and don't name a results folder after a viewport copy. Test runs at
+  hold it), one at a time per worker (the full test's three lanes each have their own), and don't name a results folder after a viewport copy. Test runs at
   the same time each own their worker ports (T47).

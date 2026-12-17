@@ -81,7 +81,7 @@ func _check_headless() -> void:
 	var r1 := hdoc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [10, 10]}, false)
 	var pp1 := hdoc.add_op("push_pull", {"target": {"rect": r1.id}, "distance": 18, "body": "b1"}, false)
 	var r2 := hdoc.add_op("rect", {"plane": {"normal": [0, 0, 1], "origin": [200, 0, 0]}, "size": [10, 10]})
-	hdoc.on_sync_reply({"cmd": "sync", "ok": true, "seq": hdoc.in_flight_seq, "outdir": "", "result": {
+	hdoc.on_sync_reply({"cmd": "sync", "ok": true, "seq": hdoc.requests.awaiting.get("sync", -1), "outdir": "", "result": {
 		"how": "applied", "rev": 1, "boards": [],
 		"ops": [{"id": r1.id, "status": "error", "message": "bad"}, {"id": pp1.id, "status": "error", "message": "gone"}, {"id": r2.id, "status": "ok"}]}})
 	var r1_node: Dictionary = hdoc.model_history_tree.display_step(r1.id)

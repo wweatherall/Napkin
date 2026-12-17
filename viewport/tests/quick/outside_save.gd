@@ -66,8 +66,7 @@ func run() -> void:
 
 	# Inject the error reply a failed reload would send and verify the prompt in the window.
 	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": false}
-	m.doc._outside_command = "reload"
-	m.doc.outside_seq = m.doc.seq
+	m.doc.requests.awaiting["reload"] = m.doc.seq
 	m.client.dispatch_reply({"cmd": "reload", "ok": false, "seq": m.doc.seq, "error": "Invalid project file"})
 	harness._ok("a failed reload immediately asks with the worker's exact error",
 		m.prompts.outside_asked == ["couldn't open FreeCAD's save: Invalid project file"], m.prompts.outside_asked)
@@ -78,9 +77,9 @@ func run() -> void:
 	# Set up an in-flight sync and the question on the same frame. Check the stale click before the reload reply.
 	var dismissed := [false]
 	m.doc.outside_actions_landed.connect(func():
-		var reload_seq := m.doc.outside_seq
+		var reload_seq: int = m.doc.requests.awaiting.get("reload", -1)
 		m.prompts.outside_choice("mine")
-		dismissed[0] = m.prompts.outside_closed == 1 and reload_seq >= 0 and m.doc.outside_seq == reload_seq \
+		dismissed[0] = m.prompts.outside_closed == 1 and reload_seq >= 0 and m.doc.requests.awaiting.get("reload", -1) == reload_seq \
 			and not m.doc.outside.is_empty())
 	m.doc.sync()
 	m.doc.on_outside_save({"model": model, "rev": m.doc.saved_rev, "unsaved": true})
@@ -144,21 +143,20 @@ func run() -> void:
 	m.prompts.outside_asked.clear()
 	m.doc.ops.append({"id": "del_u", "type": "delete", "targets": ["b2"]})
 	m.doc.restore_counters()
-	m.doc.dirty = true
+	m.doc.requests.dirty = true
 	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": true}
-	m.doc._outside_command = "keep_mine"
-	m.doc.outside_seq = m.doc.seq + 1
+	m.doc.requests.awaiting["keep_mine"] = m.doc.seq + 1
 	var unrec_msg := "Napkin couldn’t recover its original model. FreeCAD’s file is unchanged. Your pending edits are still in this window."
-	m.client.dispatch_reply({"cmd": "keep_mine", "ok": false, "seq": m.doc.outside_seq, "error": unrec_msg, "recoverable": false})
+	m.client.dispatch_reply({"cmd": "keep_mine", "ok": false, "seq": m.doc.seq + 1, "error": unrec_msg, "recoverable": false})
 	await _until(func(): return not m.prompts.outside_asked.is_empty(), 1000)
 	harness._ok("unrecoverable keep_mine shows the exact recovery message",
 		m.prompts.outside_asked == [unrec_msg] and m.doc.outside.get("keep_unrecoverable", false),
 		[m.prompts.outside_asked, m.doc.outside])
 	m.prompts.outside_choice("mine")
 	harness._ok("clicking Keep Napkin's after unrecoverable failure does not retry keep_mine, and close stays held",
-		m.doc.outside_seq < 0 and m.doc._outside_command == "" and not m.doc.begin_close()
+		not m.doc.resolving() and not m.doc.begin_close()
 		and m.doc.ops.any(func(o): return o["id"] == "del_u"),
-		[m.doc.outside_seq, m.doc._outside_command, m.doc.ops.size()])
+		[m.doc.requests.awaiting, m.doc.ops.size()])
 	m.doc.cancel_close()
 	var reloaded_after_unrec := [false]
 	m.doc.answered.connect(func(resp: Dictionary):
@@ -170,12 +168,11 @@ func run() -> void:
 
 	# Uncertain keep_mine retry must not claim FreeCAD's file is unchanged and must keep sync/close held
 	m.prompts.outside_asked.clear()
-	m.doc.dirty = true
+	m.doc.requests.dirty = true
 	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": true}
-	m.doc._outside_command = "keep_mine"
-	m.doc.outside_seq = m.doc.seq + 1
+	m.doc.requests.awaiting["keep_mine"] = m.doc.seq + 1
 	var uncertain_msg := "Napkin lost the FreeCAD worker while saving your version and can’t confirm whether the file on disk was updated. Your pending edits are still in this window."
-	m.client.dispatch_reply({"cmd": "keep_mine", "ok": false, "seq": m.doc.outside_seq, "error": uncertain_msg, "recoverable": false, "uncertain": true})
+	m.client.dispatch_reply({"cmd": "keep_mine", "ok": false, "seq": m.doc.seq + 1, "error": uncertain_msg, "recoverable": false, "uncertain": true})
 	await _until(func(): return not m.prompts.outside_asked.is_empty(), 1000)
 	harness._ok("uncertain keep_mine retry reports uncertainty without claiming unchanged and keeps close held",
 		m.prompts.outside_asked == [uncertain_msg] and not String(m.prompts.outside_asked[0]).contains("unchanged")

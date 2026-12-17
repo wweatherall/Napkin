@@ -29,8 +29,9 @@ def check(name, ok, detail=""):
         print(("PASS " if ok else "FAIL ") + name + ("" if ok else f": {detail}"))
 
 
-def run(cwd_script, *args):
-    p = run_with_timeout(["bash", cwd_script, *args], capture_output=True, text=True, timeout=60)
+def run(cwd_script, *args, env_extra=None):
+    env = {**os.environ, **env_extra} if env_extra else None
+    p = run_with_timeout(["bash", cwd_script, *args], capture_output=True, text=True, timeout=60, env=env)
     return p.returncode, p.stdout + p.stderr
 
 
@@ -51,7 +52,8 @@ for f, runner in BEFORE.items():
     folder = f.split("/", 1)[0]
     expected_name = f"{folder}-{os.path.splitext(os.path.basename(f))[0].removeprefix('test_')}"
     hit = [l for l in lines if l.endswith(" " + key) or (" " + key + " ") in l or l.endswith(key)]
-    check(f"--list runs {f} with {runner}", rc == 0 and hit and hit[0].split()[0] == expected_name and runner in hit[0], out)
+    names = (expected_name, expected_name + "-1") if f == "worker/test_scenario.py" else (expected_name,)  # in lanes
+    check(f"--list runs {f} with {runner}", rc == 0 and hit and hit[0].split()[0] in names and runner in hit[0], out)
 for helper in ("worker/test_load.py", "worker/test_native_common.py"):
     check(f"--list leaves out {helper} (runner: none)", not any(l.endswith(helper) for l in lines), out)
 found = set()
@@ -227,6 +229,17 @@ with tempfile.TemporaryDirectory(prefix="dense-featuretest-", dir=os.environ.get
         "10_sample.py": {"seconds": 3.0, "sha256": source_hash(sample_model)},
     }}))
     check("scenario lanes: load recorded model seconds", load_costs(sample_models, cost_path) == {"10_sample.py": 3.0})
+    other_model = SimpleNamespace(__file__=str(base / "worker/scenario/20_other.py"))
+    Path(other_model.__file__).write_text("# other")
+    two_models = {"10_sample.py": sample_model, "20_other.py": other_model}
+    cost_path.write_text(json.dumps({"models": {
+        "10_sample.py": {"seconds": 3.0, "deep_seconds": 9.0, "sha256": source_hash(sample_model)},
+        "20_other.py": {"seconds": 1.0, "sha256": "stale"},
+    }}))
+    check("scenario lanes: a deep run plans with deep seconds; one stale model keeps the others' timings",
+          load_costs(two_models, cost_path, deep=True) == {"10_sample.py": 9.0}
+          and load_costs(two_models, cost_path) == {"10_sample.py": 3.0})
+    Path(other_model.__file__).unlink()
     Path(sample_model.__file__).write_text("# changed")
     check("scenario lanes: stale or missing timing uses counts",
           not load_costs(sample_models, cost_path) and not load_costs(sample_models, base / "missing.json"))
@@ -259,10 +272,17 @@ with tempfile.TemporaryDirectory(prefix="dense-featuretest-", dir=os.environ.get
     check("quick test: a workflow file changed beside app code needs no mapping and adds no test (G15)",
           rc == 0 and "features mode: dense" in out and "worker-drawing_ids " in out, out)
     (base / "worker/unknown.py").touch()
-    rc, out = run(script, "--dense", "--list")
+    rc, out = run(script, "--dense", "--list", env_extra={"FEATURE_JOBS": "2"})
     check("quick test: an unmapped new file reports and runs the full feature suite",
           rc == 0 and "features mode: full (no coverage mapping for worker/unknown.py)" in out
-          and "worker-drawing_ids " in out and "worker-scenario " in out and "--lane" not in out, out)
+          and "worker-drawing_ids " in out and "worker-scenario-1 " in out and "--dense" not in out, out)
+    listed = [line.split()[0] for line in out.splitlines() if line.startswith("worker-")]
+    check("full feature suite: the whole scenario runs in twice FEATURE_JOBS lanes, started first",
+          listed[:4] == [f"worker-scenario-{n}" for n in range(1, 5)] and "--lane 4/4" in out
+          and "worker-scenario-5 " not in out, out)
+    rc, out = run(script, "--dense", "--list", env_extra={"SCENARIO_FULL_LANES": "1"})
+    check("full feature suite: SCENARIO_FULL_LANES=1 keeps one scenario process",
+          rc == 0 and "worker-scenario " in out and "--lane" not in out, out)
     (base / "worker/unknown.py").unlink()
     (base / "worker/fresh.py").touch()
     (base / "worker/test_fresh.py").write_text('# runner: python3\nprint("FRESH TESTS: 1 passed, 0 failed")\n')

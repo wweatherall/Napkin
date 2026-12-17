@@ -1,20 +1,17 @@
 extends Node
 ## The document controller (A31, T39) owns the op list and records new actions through add_op (T184).
-## It owns the model path, the ops, ID reservations and friendly counters, request numbering, which ops FreeCAD has confirmed, the undo floor,
+## It owns the model path, the ops, ID reservations and friendly counters, which ops FreeCAD has confirmed, the undo floor,
 ## the history tree and the save revisions. Tools add ops, draw, and call sync(); FreeCAD's replies come in here and
 ## go out as signals. It knows nothing of meshes, shaders or the camera: main.gd draws what the signals say.
-## Undo and branching history (U01, T36) go through here.
+## `requests` (requests.gd, T384) numbers and sends the requests this builds and says which reply counts; this takes
+## the answer and decides what follows (`_after_answer`). Undo and branching history (U01, T36) go through here.
 ##
 ## `next_id(prefix)` is the only ID allocator (`<prefix><friendly serial>_<32 hex>`, checked against `reserved_ids`,
 ## which outlive undo, rejection, reload and reopen and are cleared only by `reset`). `board_name`/`readable_ids` strip
 ## the random hex. Owns rejection bookkeeping (REJECT_WINDOW_MS, _rejected cleared in reset, _op_refs, _op_makes,
-## _op_touches) and outside-save state (outside, outside_seq, dropped, _ops_at_reload; sync stays held after failed
-## reload, sync or keep_mine). `on_sync_reply` only passes on a reply for the current seq with nothing newer waiting;
-## only the reply to the request in flight clears `in_flight`. `is_current_open` gates open replies by seq and model.
-## worker_client.gd routes replies by cmd: lifecycle replies (flush, hello, bye, quit) and length replies never touch sync
-## state. New asynchronous work must keep this discipline. A sync's confirmation is never proof of durability; only
-## `saved` is. After an outside save, only a sync that succeeds triggers A39.
-## `save_error` holds failed-save reasons until `saved`.
+## _op_touches) and outside-save state (outside, dropped, _ops_at_reload; sync stays held after failed reload, sync
+## or keep_mine). `on_sync_reply` shows a reply only for the latest state with nothing newer waiting. After an outside
+## save, only a sync that succeeds triggers A39. `save_error` holds failed-save reasons until `saved`.
 ## Entry points: sync, on_sync_reply, accept_open, on_saved, on_save_check, on_outside_save, on_link_up, reset, open, remove_op(s),
 ## undo, redo, restore, add_op, scrub_board, merge_board_scrubs, next_id, reserve_values, restore_counters, reject, rejected_ids.
 
@@ -25,7 +22,6 @@ signal history_notice(message: String)
 signal undo_floor_reached
 signal redone
 signal sync_started                 # a new desired state is on its way to FreeCAD (sync())
-signal sent(seq_no: int)            # a sync request left, with this seq
 signal answered(resp: Dictionary)   # accepted sync or reload; last_answer is ready to display
 signal sync_failed(error: String)   # the worker couldn't run the sync
 signal save_changed                 # pending_rev, saved_rev or save_error moved
@@ -43,7 +39,8 @@ signal outside_keep_failed(error: String) # Napkin's version could not be saved
 signal outside_actions_landed       # the pending actions landed and the automatic reload was sent (A39)
 signal kept_mine(resp: Dictionary)  # Napkin's version went over FreeCAD's save (copied aside first)
 
-var client                          # anything with send(Dictionary) (worker_client.gd; a stand-in in tests)
+var client                          # anything with send(Dictionary) (worker_client.gd; a stand-in in tests): `requests` sends
+var requests := Requests.new(self)
 var model_path := ""                # the FreeCAD file: the model itself (A21)
 var out_dir := ""                   # where the worker writes this model's meshes and exports
 
@@ -58,6 +55,7 @@ const OP_PREFIXES := {
 }
 
 const ModelHistoryTree := preload("res://model_history_tree.gd")
+const Requests := preload("res://requests.gd")
 
 var ops: Array = []
 var model_history_tree := ModelHistoryTree.new()
@@ -72,15 +70,10 @@ var counters := {"a": 0, "b": 0}    # assembly and board IDs; op counters come f
 var reserved_ids := {}
 var _reserved_ops_count := 0
 var _crypto := Crypto.new()
-var seq := 0                        # numbers each desired state; a reply counts only for the latest
-var in_flight := false
-var in_flight_seq := -1             # the seq of the sync in flight: only its answer clears in_flight (T70)
-var open_seq := -1                  # the seq of the latest open: an older open's answer is ignored (T70)
-var dirty := false                  # changed since the request in flight: send again when it returns
-var _drawing_pending := false       # include drawing=true in the next sync sent for this model
-var sent_at := {}                   # seq -> msec
+var seq: int:                       # the latest desired state's number (requests.gd numbers it)
+	get: return requests.seq
 var last_sync_ms := 0
-var defer_sync_reply: Callable      # recording only: hold a reply until its elapsed time is visible on film
+var defer_sync_reply: Callable      # recording only: hold a reply until its elapsed time is visible on film (main.gd)
 var undo_floor := 0                 # ops before this came from a file FreeCAD has since edited
 var scrub_run_start := -1           # U06: where this visit's Board history clicks began in `ops` (-1: none since the last leave)
 var confirmed_ids := {}             # op ids FreeCAD has already confirmed
@@ -102,25 +95,16 @@ var save_error := ""                # why the last save failed ("" once a save l
 var mismatch_log = null            # MismatchLog (Main's): a save that didn't reopen the same is logged there (H281)
 var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
 var closing := false                # begin_close(): waiting for the latest revision to be saved (I55)
-var close_seq := -1                 # the seq of closing's flush: only its answer counts
 var test_delay_ms := 0              # test hook (P02): ask the worker to sit on its next answer
 # Outside saves (A36, T64): FreeCAD saved this model. Once nothing is on its way the worker reloads it; while a
 # reload is out, syncs wait (they'd build on the old file) and actions drawn meanwhile go on top of the reloaded one.
 var outside := {}                   # {"rev", "unsaved", optional "hold_sync"}: a save awaiting resolution
-var outside_seq := -1               # the seq of the reload / keep_mine out: only its answer counts
-var _outside_command := ""          # the resolution request in flight
 var _next_outside := {}            # newer notice received while a choice is in flight
 var _ops_at_reload := -1             # ops past this were drawn after the reload left
 var dropped: Array = []             # the ops the last reload took out (FreeCAD's save didn't have them; T65)
 
 func _init() -> void:
 	for prefix in OP_PREFIXES.values(): counters[prefix] = 0
-
-
-static func seq_of(resp: Dictionary) -> int:
-	"""A reply's seq, or -1 when it has none (null or missing: it answers no request of ours)."""
-	var s = resp.get("seq")
-	return int(s) if typeof(s) in [TYPE_INT, TYPE_FLOAT] else -1
 
 
 static func ops_key(list: Array) -> String:
@@ -134,65 +118,58 @@ func oplog() -> Dictionary:
 
 
 # ---------------- sync ----------------
+func reply_handlers() -> Dictionary:
+	"""The worker's replies and events this document takes; main.gd adds them to worker_client.gd's routing by cmd."""
+	return {"sync": on_sync_reply, "saved": on_saved, "save_failed": on_save_failed, "save_check": on_save_check,
+		"flush": on_flush_reply, "outside_save": on_outside_save, "reload": on_reload_reply, "keep_mine": on_keep_mine_reply}
+
+
 func sync() -> void:
 	_ensure_history()
 	history_pending = true
-	seq += 1
-	dirty = true
+	requests.want_sync()
 	sync_started.emit()
-	if not in_flight:
+	if not requests.in_flight:
 		_send()
 
 
 func request_drawing() -> void:
 	"""Ask for the drawing page with the next sync (export_drawing)."""
-	seq += 1
-	_drawing_pending = true
-	if not in_flight:
+	requests.drawing = true
+	requests.want_sync()
+	if not requests.in_flight:
 		_send()
-	else:
-		dirty = true
 
 
 func _send() -> void:
 	if outside.get("hold_sync", false):
-		dirty = true
+		requests.dirty = true
 		return
-	var drawing := _drawing_pending
-	_drawing_pending = false
-	in_flight = true
-	in_flight_seq = seq
-	dirty = false
-	sent_at[seq] = Time.get_ticks_msec()
 	model_history_tree.note_sent(seq, undo_floor)
-	sent.emit(seq)
-	client.send({"cmd": "sync", "model": model_path, "oplog": oplog(), "outdir": out_dir, "seq": seq,
-		"drawing": drawing, "delay_ms": test_delay_ms})
+	requests.send("sync", {"oplog": oplog(), "outdir": out_dir, "delay_ms": test_delay_ms})
 	model_history_tree.erased.clear()        # the worker has them now (H431: it takes those nodes out of its tree too)
 	test_delay_ms = 0
 
 
 func on_sync_reply(resp: Dictionary) -> void:
-	"""The worker's answer to a sync. Only the answer for the latest state, with nothing newer waiting, counts.
-	An answer to a request that isn't the one in flight (sent before a reconnect, T70) changes nothing."""
-	var reply_seq := seq_of(resp)
+	"""The worker's answer to a sync. Only the answer to the sync in flight is taken (not one sent before a reconnect,
+	T70), and it is shown only if it is for the latest state with nothing newer waiting."""
+	if not requests.current("sync", resp): return
 	var ok: bool = resp.get("ok", false)
 	# Track the revision even when a newer desired state is waiting or the recording delays presenting this reply.
-	if ok and in_flight and reply_seq == in_flight_seq:
-		model_history_tree.note_reply(in_flight_seq, resp.result)
+	if ok: model_history_tree.note_reply(Requests.seq_of(resp), resp.result)
 	if defer_sync_reply.is_valid() and defer_sync_reply.call(resp): return
-	if not in_flight or _outside_command == "reload" or reply_seq != in_flight_seq: return
-	in_flight = false
+	requests.awaiting.erase("sync")
 	if not ok:
-		if not dirty and seq_of(resp) == seq:
+		if not requests.dirty and Requests.seq_of(resp) == seq:
 			history_pending = false
 			history_changed.emit()
 			sync_failed.emit(str(resp.get("error", "?")))
 		if not outside.is_empty():
-			dirty = true
+			requests.dirty = true
 			outside["hold_sync"] = true
 			return
-	elif not dirty and (seq_of(resp) == seq or _outside_command == "keep_mine"):
+	elif not requests.dirty and (Requests.seq_of(resp) == seq or requests.awaiting.has("keep_mine")):
 		var res: Dictionary = resp["result"]
 		var ok_ids := {}
 		history_confirmed = ModelHistoryTree.ROOT
@@ -216,19 +193,25 @@ func on_sync_reply(resp: Dictionary) -> void:
 		if res.get("how", "nothing") != "nothing":
 			pending_rev = maxi(pending_rev, int(res.get("rev", 0)))
 			save_changed.emit()
-		last_sync_ms = Time.get_ticks_msec() - int(sent_at.get(seq, Time.get_ticks_msec()))
+		last_sync_ms = requests.waited_ms()
 		answered.emit(resp)
 		flush_rejections()
 		_finish_branch_reports(statuses)
 		history_changed.emit()
-	if dirty and not in_flight:
+	_after_answer(ok)
+
+
+func _after_answer(landed := false) -> void:
+	"""What follows a taken answer, once nothing is in flight: send the latest state if one waits; with an outside
+	save pending, reload it when a sync landed (A36); else say idle, and flush if closing."""
+	if requests.in_flight: return
+	if requests.dirty:
 		_send()
-	elif not in_flight:
-		if not outside.is_empty():
-			if ok and outside_seq < 0 and not outside.get("hold_sync", false):
-				send_reload()           # everything landed: now FreeCAD's save can be the model (A36)
-				outside_actions_landed.emit()
-			return
+	elif not outside.is_empty():
+		if landed and not resolving() and not outside.get("hold_sync", false):
+			send_reload()           # everything landed: now FreeCAD's save can be the model (A36)
+			outside_actions_landed.emit()
+	else:
 		idle.emit()
 		_flush_when_closing()
 
@@ -240,7 +223,7 @@ func _record_answer(boards: Array, accepted_ops: Array, dir: String) -> void:
 
 
 func on_saved(resp: Dictionary) -> void:
-	if resp.get("model", "") == model_path.simplify_path():
+	if requests.ours(resp):
 		var revision := int(resp.get("rev", 0))
 		model_history_tree.note_saved(revision)
 		saved_rev = maxi(saved_rev, revision)
@@ -250,7 +233,7 @@ func on_saved(resp: Dictionary) -> void:
 
 func on_save_failed(resp: Dictionary) -> void:
 	"""The worker couldn't save this model (T79): it keeps the save and tries again on the next change or flush."""
-	if resp.get("model", "") != model_path.simplify_path(): return
+	if not requests.ours(resp): return
 	save_error = short_reason(str(resp.get("error", "?")))
 	save_changed.emit()
 
@@ -258,7 +241,7 @@ func on_save_failed(resp: Dictionary) -> void:
 func on_save_check(resp: Dictionary) -> void:
 	"""The worker reopened a save in the background (H281). A pass shows nothing; a difference is shown like a failed
 	save (G09: losing work must be seen) until the next save lands, and logged with the prediction mismatches."""
-	if resp.get("ok", true) or resp.get("model", "") != model_path.simplify_path(): return
+	if resp.get("ok", true) or not requests.ours(resp): return
 	if int(resp.get("rev", 0)) < saved_rev: return      # a newer save is on disk: it gets its own check
 	var diffs: Array = resp.get("differences", [])
 	save_error = "the saved file didn't reopen the same (%s)" % (str(diffs[0]) if diffs else "?")
@@ -284,8 +267,8 @@ func begin_close() -> bool:
 	model, and answer with close_ready or close_blocked. Calling it again (Retry) asks again."""
 	if not unsaved() and not busy() and outside.is_empty(): return true
 	closing = true
-	close_seq = -1
-	if dirty and not in_flight and outside.is_empty():
+	requests.awaiting.erase("flush")
+	if requests.dirty and not requests.in_flight and outside.is_empty():
 		_send()
 	_flush_when_closing()
 	return false
@@ -293,49 +276,43 @@ func begin_close() -> bool:
 
 func cancel_close() -> void:
 	closing = false
-	close_seq = -1
+	requests.awaiting.erase("flush")
 
 
 func _flush_when_closing() -> void:
-	if closing and close_seq < 0 and not busy() and outside.is_empty():
-		_send_close_flush()
-
-
-func _send_close_flush() -> void:
-	close_seq = seq                 # numbers the flush without making the latest sync's answer out of date
-	client.send({"cmd": "flush", "model": model_path, "seq": close_seq})
+	if closing and not requests.awaiting.has("flush") and not busy() and outside.is_empty():
+		requests.send("flush")      # numbered like the latest sync, without making its answer out of date
 
 
 func on_flush_reply(resp: Dictionary) -> void:
 	"""flush's answer: saved and failed lists (T79). While closing, it decides whether the window may go."""
 	for f in resp.get("failed", []):
 		on_save_failed(f)
-	if not closing or seq_of(resp) != close_seq: return
-	close_seq = -1
+	if not closing or not requests.current("flush", resp): return
+	requests.awaiting.erase("flush")
 	if busy() or not outside.is_empty(): return
+	closing = false                 # when asking, Retry calls begin_close again
 	if resp.get("ok", false) and pending_rev <= saved_rev:
-		closing = false
 		close_ready.emit()
 	else:
-		closing = false             # asking now: Retry calls begin_close again
 		close_blocked.emit(save_error if save_error != "" else short_reason(str(resp.get("error", "it isn't saved yet"))))
 
 
 func on_link_up() -> void:
 	"""A new worker (or the same one back): whatever was in flight is gone, so send the model again."""
-	in_flight = false
-	in_flight_seq = -1
+	requests.awaiting.erase("sync")
+	var reloading := requests.awaiting.erase("reload")
 	if not opened:
 		send_open()
 	elif not outside.is_empty():
-		if _outside_command == "keep_mine" and not outside.get("keep_unrecoverable", false):
-			dirty = true               # the lost worker may still have had unsaved actions
+		if requests.awaiting.has("keep_mine") and not outside.get("keep_unrecoverable", false):
+			requests.dirty = true      # the lost worker may still have had unsaved actions
 			send_keep_mine(true)
-		elif _outside_command == "reload":
+		elif reloading:
 			send_reload()
 		else:
 			outside["hold_sync"] = true
-			dirty = true               # a sync would build on FreeCAD's file before the choice (A36)
+			requests.dirty = true      # a sync would build on FreeCAD's file before the choice (A36)
 			outside_waiting.emit()
 	else:
 		sync()
@@ -344,15 +321,20 @@ func on_link_up() -> void:
 # ---------------- outside saves (A36, T64) ----------------
 func busy() -> bool:
 	"""Actions on their way to FreeCAD (or waiting to be sent)."""
-	return in_flight or dirty
+	return requests.in_flight or requests.dirty
+
+
+func resolving() -> bool:
+	"""A reload or keep_mine is out: the outside save's resolution is on its way."""
+	return requests.awaiting.has("reload") or requests.awaiting.has("keep_mine")
 
 
 func on_outside_save(resp: Dictionary) -> void:
 	"""The worker says FreeCAD saved this model. Nothing on its way: reload now; else wait for it to land (main
 	gives it OUTSIDE_SAVE_WAIT, then asks)."""
-	if not opened or resp.get("model", "") != model_path.simplify_path(): return
+	if not opened or not requests.ours(resp): return
 	var notice := {"freecad": resp.get("freecad", false), "rev": resp.get("rev"), "unsaved": bool(resp.get("unsaved", false))}
-	if outside_seq >= 0:
+	if resolving():
 		_next_outside = notice
 		return
 	notice["hold_sync"] = outside.get("hold_sync", false)
@@ -364,49 +346,41 @@ func on_outside_save(resp: Dictionary) -> void:
 
 
 func send_reload() -> void:
-	"""Take FreeCAD's save as the model (also 'Use FreeCAD's version'): a sync still out is answered too late to count."""
+	"""Take FreeCAD's save as the model (also 'Use FreeCAD's version'): syncs wait for it, and one still out is
+	answered too late to count."""
 	if _ops_at_reload < 0:
 		_ops_at_reload = ops.size()  # retry from the original boundary, including after an error
-	seq += 1
-	outside_seq = seq
-	_outside_command = "reload"
-	in_flight = true                # syncs wait for the reload: sync() only marks dirty meanwhile
-	in_flight_seq = seq
-	var req := {"cmd": "reload", "model": model_path, "outdir": out_dir, "seq": seq}
-	if outside.get("freecad", false): req["branch"] = true
-	if confirmed_boards != null: req["previous_boards"] = confirmed_boards
-	client.send(req)
+	var fields := {"outdir": out_dir}
+	if outside.get("freecad", false): fields["branch"] = true
+	if confirmed_boards != null: fields["previous_boards"] = confirmed_boards
+	requests.send("reload", fields)
 
 
 func send_keep_mine(retry := false) -> void:
 	"""Copy FreeCAD's file aside before saving ours. Wait for the save before sending more edits."""
-	seq += 1
-	outside_seq = seq
-	_outside_command = "keep_mine"
 	outside["hold_sync"] = true
 	if not retry or String(outside.get("keep_token", "")) == "":
 		outside["keep_token"] = _crypto.generate_random_bytes(16).hex_encode()
-	var req := {"cmd": "keep_mine", "model": model_path, "outdir": out_dir, "seq": outside_seq,
-		"keep_token": outside["keep_token"], "retry": retry}
+	var fields := {"outdir": out_dir, "keep_token": outside["keep_token"], "retry": retry}
 	if session_id != "":
-		req["session_id"] = session_id
-	client.send(req)
+		fields["session_id"] = session_id
+	requests.send("keep_mine", fields)
 
 
-func _finish_outside_request() -> void:
-	outside_seq = -1
-	_outside_command = ""
-	if not _next_outside.is_empty():
+func _finish_outside_request(cmd: String) -> bool:
+	"""Take the reload or keep_mine answer; a newer outside save noticed meanwhile becomes the one to resolve."""
+	requests.awaiting.erase(cmd)
+	var newer_save := not _next_outside.is_empty()
+	if newer_save:
 		outside = _next_outside
 	_next_outside = {}
+	return newer_save
 
 
 func on_reload_reply(resp: Dictionary) -> void:
 	"""FreeCAD's save is the model: its ops become ours (undo stops at them), actions drawn since go on top."""
-	if _outside_command != "reload" or seq_of(resp) != outside_seq: return
-	var newer_save := not _next_outside.is_empty()
-	_finish_outside_request()
-	in_flight = false
+	if not requests.current("reload", resp): return
+	var newer_save := _finish_outside_request("reload")
 	if not resp.get("ok", false):
 		outside["hold_sync"] = true
 		outside_failed.emit(str(resp.get("error", "?")))
@@ -444,17 +418,15 @@ func on_reload_reply(resp: Dictionary) -> void:
 	answered.emit(resp)
 	if newer_save:
 		send_reload()
-	elif not later.is_empty() or dirty:
+	elif not later.is_empty() or requests.dirty:
 		sync()
 	else:
-		idle.emit()
-		_flush_when_closing()
+		_after_answer()
 
 
 func on_keep_mine_reply(resp: Dictionary) -> void:
-	if _outside_command != "keep_mine" or seq_of(resp) != outside_seq: return
-	var newer_save := not _next_outside.is_empty()
-	_finish_outside_request()
+	if not requests.current("keep_mine", resp): return
+	var newer_save := _finish_outside_request("keep_mine")
 	if not resp.get("ok", false):
 		outside["hold_sync"] = true
 		if not resp.get("recoverable", true):
@@ -470,31 +442,22 @@ func on_keep_mine_reply(resp: Dictionary) -> void:
 	save_error = ""
 	save_changed.emit()
 	kept_mine.emit(resp)
-	if newer_save:
-		if not busy():
-			send_reload()
-			return
-		outside_waiting.emit()
-	if not in_flight:
-		if dirty:
-			_send()
-		else:
-			idle.emit()
-			_flush_when_closing()
+	if newer_save and not busy():
+		send_reload()
+		return
+	if newer_save: outside_waiting.emit()
+	_after_answer()
 
 
 # ---------------- opening and switching models ----------------
 func send_open(fresh := start_fresh and not opened) -> void:
-	seq += 1                        # a sync answer still on its way is now out of date too
-	open_seq = seq
-	client.send({"cmd": "open", "model": model_path, "fresh": fresh, "seq": seq})
+	requests.send("open", {"fresh": fresh})   # a sync answer still on its way is now out of date too
 
 
 func is_current_open(resp: Dictionary) -> bool:
 	"""An open reply answers the latest open, for the model this window has now (T70). A refusal or error for an
 	older open (a quick A -> B switch) is ignored as well, so it can't send the window back."""
-	if seq_of(resp) != open_seq: return false
-	return not resp.has("model") or String(resp["model"]) == model_path.simplify_path()
+	return requests.current("open", resp) and (not resp.has("model") or requests.ours(resp))
 
 
 func accept_open(resp: Dictionary) -> bool:
@@ -530,14 +493,11 @@ func on_opened(resp: Dictionary, adopt: bool) -> void:
 
 func reset() -> void:
 	"""Forget this model's actions (switching models). A reply still on its way is for the old one: ignored."""
-	seq += 1
-	dirty = false
-	_drawing_pending = false
+	requests.forget()
 	save_error = ""
 	session_id = ""
 	outside = {}
 	_next_outside = {}
-	_finish_outside_request()
 	_ops_at_reload = -1
 	dropped = []
 	last_answer = {}

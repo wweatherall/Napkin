@@ -166,7 +166,7 @@ func _hold(frames: int) -> void:
 
 func _wait_wave() -> void:
 	if not await _wait_confirm(): return
-	if not await _wait_until(func(): return m.pres.waves.op_waves.is_empty() and not m.doc.dirty and not m.doc.in_flight,
+	if not await _wait_until(func(): return m.pres.waves.op_waves.is_empty() and not m.doc.busy(),
 			90000, "confirmation wave finishes"): return
 	await _frames(2 if quick else 12)            # quick test: the checks read state, not pixels (T48)
 
@@ -287,15 +287,6 @@ func _button(pressed: bool) -> void:
 func _last_rect() -> Array:
 	var rs := m.doc.ops.filter(func(o): return o["type"] == "rect")
 	return [rs.size(), rs.back()["size"] if not rs.is_empty() else null]
-
-func _board_ops(w: float, h: float) -> Array:
-	return [{"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [w, 200]},
-		{"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "distance": h, "body": "b1"}]
-
-func _top() -> float:
-	for b in m.doc.confirmed_boards:
-		if b["id"] == "b1": return b["world_bbox"][5]
-	return -1.0
 
 func _ok(name: String, cond: bool, detail = "", slack := 0.0) -> void:
 	_q[0 if cond else 1] += 1
@@ -533,7 +524,7 @@ func commit_and_wait(commit: Callable) -> Dictionary:
 	return sent
 
 func _wait_confirm() -> bool:
-	if not await _wait_until(func(): return not m.doc.dirty and not m.doc.in_flight, 90000, "worker confirms changes"):
+	if not await _wait_until(func(): return not m.doc.busy(), 90000, "worker confirms changes"):
 		return false
 	await _frames(3)
 	return true

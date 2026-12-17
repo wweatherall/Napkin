@@ -24,7 +24,6 @@ import math
 import FreeCAD as App
 import Part
 
-from board_kinds import row_kind
 from common import OpError, PICK_TOL, TOL, V, add_props, board_label, rotation_from, unit, vec
 from naming import set_label
 
@@ -174,18 +173,14 @@ class HoleActions:
         center, n = drill_frame(face, center, wanted)
         if not flat and n.dot(wanted) < CURVED_NORMAL_TOL:
             raise OpError(f"the hole's centre isn't on that side of {label}", about=[bid])
-        c, fr = self.edit_frame(board)
-        if c.Tip is None or c.Tip.Shape.isNull():
-            raise OpError(f"{label} has no solid yet", about=[bid])
+        c, fr = self.edit_solid(board, label)
         pre_tip, dressups = self.trailing_dressups(c)
         captured = None
         if dressups and pre_tip is not None:
             captured = self.capture_dressup_stack(dressups)
             c.Tip = pre_tip
             self.doc.recompute()
-        lp = c.Tip if row_kind(getattr(c, "Tip", None)) == "linear" else None
-        if lp is not None:                       # a row's host: the hole goes in before the pattern, so every copy has it
-            c.Tip = lp.BaseFeature
+        lp = self.under_row(c)                   # a row's host: the hole goes in before the pattern
         before = c.Tip.Shape.copy()
         name = hole_label(op)
         local_c = fr.pt(center)
@@ -225,15 +220,7 @@ class HoleActions:
             h.HoleCutDepth = spec["cut_depth"]
         h.Refine = True
         add_props(h, SSOp=op["id"], SSOps=op["id"])
-        if lp is not None:
-            if lp.BaseFeature is not None:
-                lp.BaseFeature.Visibility = False
-            lp.BaseFeature = h
-            h.Visibility = False
-            c.Tip = lp
-            lp.Visibility = True
-        else:
-            self.set_tip(c, h)
+        self.seat_feature(c, h, lp)
         self.doc.recompute()
         if not h.isValid() or h.Shape.isNull() or not h.Shape.Solids:
             status = getattr(h, "getStatusString", lambda: "")()
@@ -243,10 +230,8 @@ class HoleActions:
             raise OpError(f"{name} misses {label}: it would remove nothing", about=[bid])
         if captured:
             self.replay_dressup_stack(c, bid, captured, face_shift=None)
-        changed = [bid]
-        if c is not board:
-            import plane_fit
-            changed.extend(b for b in plane_fit.family_bodies(self, board) if b not in changed)
+        changed = []
+        self.add_edited(changed, bid, c, board)
         return changed
 
     def reseat_through_holes(self):

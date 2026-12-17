@@ -412,12 +412,12 @@ func _drawing_face_moves() -> void:
 	_commit_drawing_move(line, Vector3(15, 85, 18), Vector3(0, 5, 0))
 	var profiles = m.pres.profiles
 	harness._ok("A line crossing face triangles stays attached in the draft",
-		m.doc.in_flight and profiles.loose_lines[line].on == board, profiles.loose_lines[line])
+		m.doc.requests.in_flight and profiles.loose_lines[line].on == board, profiles.loose_lines[line])
 	await harness._wait_wave()
 	var moved := Vector3(70, 45, 18)
 	_commit_drawing_move(rid, Vector3(30, 30, 18), Vector3(40, 15, 0))
 	harness._ok("The moved profile draft stays attached before FreeCAD replies",
-		m.doc.in_flight and m.pres.profiles.rects[rid].on == board and m.pres.profiles.rects[rid].pts[0].is_equal_approx(moved), m.pres.profiles.rects[rid])
+		m.doc.requests.in_flight and m.pres.profiles.rects[rid].on == board and m.pres.profiles.rects[rid].pts[0].is_equal_approx(moved), m.pres.profiles.rects[rid])
 	await harness._wait_wave()
 	await harness._push(moved + Vector3(10, 7, 0), moved + Vector3(10, 7, -3), "-5")
 	await harness._wait_wave()
@@ -431,7 +431,7 @@ func _drawing_face_moves() -> void:
 
 	var overhang := Vector3(150, 45, 18)
 	_commit_drawing_move(rid, moved, overhang - moved)
-	harness._ok("A partly overhanging profile detaches in the draft", m.doc.in_flight and m.pres.profiles.rects[rid].on == "", m.pres.profiles.rects[rid])
+	harness._ok("A partly overhanging profile detaches in the draft", m.doc.requests.in_flight and m.pres.profiles.rects[rid].on == "", m.pres.profiles.rects[rid])
 	await harness._wait_wave()
 	_commit_drawing_move(rid, overhang, moved - overhang)
 	harness._ok("Returning a detached draft to the face keeps it detached", m.pres.profiles.rects[rid].on == "", m.pres.profiles.rects[rid])

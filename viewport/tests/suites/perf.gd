@@ -35,7 +35,7 @@ func run() -> void:
 		m.doc.sync()
 		var w := 0
 		var t := Time.get_ticks_usec()
-		while m.doc.dirty or m.doc.in_flight:
+		while m.doc.busy():
 			await harness.get_tree().process_frame
 			var now := Time.get_ticks_usec(); w = maxi(w, now - t); t = now
 		for f in 5:

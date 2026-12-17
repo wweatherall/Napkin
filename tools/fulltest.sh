@@ -1,7 +1,7 @@
 #!/bin/bash
 # Full check (~20 s): when tools/quicktest.sh fails, or before a merge. The six recorded viewport suites, each in
-# its own session, compared with tests/reference (python3 tools/compare_suites.py); every targeted test; the
-# feature tests (tools/featuretest.sh) beside them. The suites run in four lanes side by side (T49), each lane with
+# its own session, compared with tests/reference (python3 tools/compare_suites.py); the
+# feature tests (tools/featuretest.sh) beside them. The suites run in three lanes side by side (T49), each lane with
 # its own worker on a port it picked itself, its suites one after another; Godot windows open and close as they go:
 # don't use the mouse over them. Suites run at the quick test's pace (--fast, T48: same results); --full-pace runs
 # them as recorded. After an intended change in behaviour, refresh the references:
@@ -27,10 +27,11 @@ OUT=$(make_test_output full) || exit 1
 FAST=--fast
 for a in "$@"; do [ "$a" = "--full-pace" ] && FAST=""; done
 RECORDED="facetest movetest mirrortest infertest holetest zfighttest"
-TARGETED="undotest snaptest recttest shelltest jointest rejecttest"
-# lanes balanced by time (seconds at --fast pace, 2026-11-21: undo 7, face/move/mirror/zfight 5, infer/hole 4,
-# reject 3, the rest 2)
-LANES=("undotest snaptest recttest" "facetest movetest shelltest" "mirrortest infertest jointest" "holetest zfighttest rejecttest")
+# The six targeted suites (undo, snap, rect, shell, join, reject) were deleted on 2026-12-17: they asserted nothing
+# (their "want" lines were only printed) and quick sections check the same gestures (rect 1, snap 4, undo 6,
+# reject 7, models 9, push 2). docs/probes/2026-12-17-test-gate-probe.md.
+# lanes balanced by time (seconds at --fast pace, 2026-11-21: face/move/mirror/zfight 5, infer/hole 4)
+LANES=("facetest infertest" "movetest holetest" "mirrortest zfighttest")
 FEATURES=""
 if [ $GATE_UI_ONLY -eq 0 ]; then
   run_stage "full: feature tests" run_features "$OUT" &
@@ -103,7 +104,6 @@ if [ -f worker/field_audit.py ]; then
     FAIL=1
   fi
 fi
-for t in $TARGETED; do grep -E "TEST|SCRIPT ERROR" "$OUT/$t/godot.log" | grep -v " done$"; done
 if [ -n "$FEATURES" ]; then
   wait $FEATURES || FAIL=1
   cat "$OUT/feature.log"

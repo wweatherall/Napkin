@@ -465,7 +465,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
-| T384 | Separate FreeCAD request scheduling from document state | On the board (H611) |
+| T384 | Separate FreeCAD request scheduling from document state | Open |
 
 ## Tunables
 

@@ -567,10 +567,8 @@ class FilletActions:
         for bid, refs in by_body.items():
             board = self.body(bid)
             label = board_label(bid)
-            c, fr = self.edit_frame(board)
+            c, fr = self.edit_solid(board, label)
             tip = c.Tip
-            if tip is None or tip.Shape.isNull():
-                raise OpError(f"{label} has no solid yet", about=[bid])
             hits, fresh = self._find_existing_dressups(c, refs, fr)
             if not fresh and len(hits) == 1:
                 feat, pairs = next(iter(hits.items()))
@@ -588,10 +586,7 @@ class FilletActions:
                     self.doc.recompute()
                     if not feat.isValid() or c.Tip is None or not c.Tip.isValid() or c.Tip.Shape.isNull() or not c.Tip.Shape.Solids:
                         raise OpError(f"FreeCAD couldn't round {label}'s edges at {_mm(radius)} mm", about=[bid])
-                    changed.append(bid)
-                    if c is not board:
-                        import plane_fit
-                        changed.extend(b for b in plane_fit.family_bodies(self, board) if b not in changed)
+                    self.add_edited(changed, bid, c, board)
                     continue
             if hits:
                 self._release_existing_edges(c, hits, label, bid)
@@ -613,10 +608,7 @@ class FilletActions:
             self.doc.recompute()
             if not f.isValid() or f.Shape.isNull() or not f.Shape.Solids:
                 raise OpError(f"FreeCAD couldn't round {label}'s edges at {_mm(radius)} mm", about=[bid])
-            changed.append(bid)
-            if c is not board:
-                import plane_fit
-                changed.extend(b for b in plane_fit.family_bodies(self, board) if b not in changed)
+            self.add_edited(changed, bid, c, board)
         return changed
 
     # ---------------- chamfer (H356, I98) ----------------
@@ -807,6 +799,28 @@ class FilletActions:
         import plane_fit
         return [bid] + [b for b in plane_fit.family_bodies(self, board) if b != bid]
 
+    @staticmethod
+    def _set_chamfer(feat, size, size2, angle, flip):
+        """Set a PartDesign::Chamfer's kind, distances, side and label."""
+        if size2 is not None:
+            feat.ChamferType = "Two distances"
+            feat.Size, feat.Size2 = size, size2
+        elif angle is not None:
+            feat.ChamferType = "Distance and Angle"
+            feat.Size, feat.Angle = size, angle
+        else:
+            feat.ChamferType = "Equal distance"
+            feat.Size = size
+        feat.FlipDirection = flip
+        feat.Label = chamfer_label(size, size2, angle)
+
+    def _chamfer_other(self, shape, names, size, size2, angle):
+        """The chamfer's second distance along the first edge's other face; None for an equal chamfer."""
+        if size2 is None and angle is None:
+            return None
+        faces = self.chamfer_faces(shape, shape.getElement(names[0]))
+        return self.chamfer_second(size, size2, angle, faces) if faces else (size if size2 is None else size2)
+
     def op_chamfer(self, op):
         """Chamfer the target edges (H356, I98): one PartDesign::Chamfer per board (two when the edges need
         opposite FlipDirection), edges found by geometry at every rebuild (A03); distances FreeCAD can't make
@@ -837,10 +851,8 @@ class FilletActions:
         for bid, refs in by_body.items():
             board = self.body(bid)
             label = board_label(bid)
-            c, fr = self.edit_frame(board)
+            c, fr = self.edit_solid(board, label)
             tip = c.Tip
-            if tip is None or tip.Shape.isNull():
-                raise OpError(f"{label} has no solid yet", about=[bid])
             hits, fresh = self._find_existing_dressups(c, refs, fr)
             if not fresh and len(hits) == 1:
                 feat, pairs = next(iter(hits.items()))
@@ -850,31 +862,14 @@ class FilletActions:
                     groups = self.chamfer_groups(bshape, bnames, flip) if (size2 is not None or angle is not None) else {False: bnames}
                     if len(groups) == 1:
                         need = next(iter(groups))
-                        first = bshape.getElement(bnames[0])
-                        faces = self.chamfer_faces(bshape, first)
-                        other = self.chamfer_second(size, size2, angle, faces) if faces else (size if size2 is None else size2)
-                        if size2 is None and angle is None:
-                            other = None
+                        other = self._chamfer_other(bshape, bnames, size, size2, angle)
                         if self._chamfer_shape(bshape, [bshape.getElement(n) for n in bnames], size, other) is None:
                             raise OpError(self.chamfer_refusal(bshape, bnames, size, other, label), about=[bid])
-                        if size2 is not None:
-                            feat.ChamferType = "Two distances"
-                            feat.Size, feat.Size2 = size, size2
-                        elif angle is not None:
-                            feat.ChamferType = "Distance and Angle"
-                            feat.Size, feat.Angle = size, angle
-                        else:
-                            feat.ChamferType = "Equal distance"
-                            feat.Size = size
-                        feat.FlipDirection = need
-                        feat.Label = chamfer_label(size, size2, angle)
+                        self._set_chamfer(feat, size, size2, angle, need)
                         self.doc.recompute()
                         if not feat.isValid() or c.Tip is None or not c.Tip.isValid() or c.Tip.Shape.isNull() or not c.Tip.Shape.Solids:
                             raise OpError(self.chamfer_refusal(bshape, bnames, size, other, label), about=[bid])
-                        changed.append(bid)
-                        if c is not board:
-                            import plane_fit
-                            changed.extend(b for b in plane_fit.family_bodies(self, board) if b not in changed)
+                        self.add_edited(changed, bid, c, board)
                         continue
             if hits:
                 self._release_existing_edges(c, hits, label, bid)
@@ -882,11 +877,7 @@ class FilletActions:
             shape = tip.Shape
             names = self.fillet_edges(shape, refs, fr, allow_middle=bool(hits))
             groups = self.chamfer_groups(shape, names, flip) if (size2 is not None or angle is not None) else {False: names}
-            first = shape.getElement(names[0])
-            faces = self.chamfer_faces(shape, first)
-            other = self.chamfer_second(size, size2, angle, faces) if faces else (size if size2 is None else size2)
-            if size2 is None and angle is None:
-                other = None
+            other = self._chamfer_other(shape, names, size, size2, angle)
             if self._chamfer_shape(shape, [shape.getElement(n) for n in names], size, other) is None:
                 raise OpError(self.chamfer_refusal(shape, names, size, other, label), about=[bid])
             for need, group in sorted(groups.items()):
@@ -895,26 +886,13 @@ class FilletActions:
                     group = self.chamfer_by_middle(base.Shape, [r for r in refs if self.fillet_edges(shape, [r], fr, allow_middle=bool(hits))[0] in group], fr)
                 f = c.newObject("PartDesign::Chamfer", "Chamfer")
                 f.Base = (base, group)
-                if size2 is not None:
-                    f.ChamferType = "Two distances"
-                    f.Size, f.Size2 = size, size2
-                elif angle is not None:
-                    f.ChamferType = "Distance and Angle"
-                    f.Size, f.Angle = size, angle
-                else:
-                    f.ChamferType = "Equal distance"
-                    f.Size = size
-                f.FlipDirection = need
-                f.Label = chamfer_label(size, size2, angle)
+                self._set_chamfer(f, size, size2, angle, need)
                 add_props(f, SSOp=op["id"], SSOps=op["id"])
                 self.set_tip(c, f)
                 self.doc.recompute()
                 if not f.isValid() or f.Shape.isNull() or not f.Shape.Solids:
                     raise OpError(self.chamfer_refusal(shape, names, size, other, label), about=[bid])
-            changed.append(bid)
-            if c is not board:
-                import plane_fit
-                changed.extend(b for b in plane_fit.family_bodies(self, board) if b not in changed)
+            self.add_edited(changed, bid, c, board)
         return changed
 
     @staticmethod

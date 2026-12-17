@@ -240,6 +240,22 @@ def invariants(sess, ops, status, before, after, facts, allowed, validity):
         yield f"{bid}: cached stock frame and row equal fresh ones", cached.get(bid) == fresh, (cached.get(bid), fresh)
 
 
+SHAPE_WORDS = {"type", "mode", "kind", "property", "cut_type", "depth_type", "preset"}   # words that choose behaviour
+
+
+def op_shape(value):
+    """What an op list does with its numbers and names taken out: op types, which fields each op has, true/false
+    flags and the words that choose behaviour. Two lists with the same shape differ only in values (a length, a
+    point, a reference)."""
+    if isinstance(value, dict):
+        return {k: v if k in SHAPE_WORDS else op_shape(v) for k, v in value.items() if k != "id"}
+    if isinstance(value, list):
+        return [op_shape(v) for v in value]
+    if isinstance(value, bool) or value is None:
+        return value
+    return type(value).__name__ if not isinstance(value, str) else "str"
+
+
 def reopened_snapshot(sess, directory):
     """Save through Session while preserving the live session's path, journal and undo state."""
     with tempfile.TemporaryDirectory(prefix="invariants-", dir=directory) as folder:
@@ -300,6 +316,9 @@ class Scenario:
         self.deep = deep
         self.validity = SolidValidity(deep)
         self.invariant_ms = [0.0, 0.0]
+        self.fresh_builds = {}
+        self.reloads = {}
+        self.deep_kinds = set()
         self.unchecked = False
         self.affected = set()
         self.step_name = None
@@ -321,6 +340,9 @@ class Scenario:
         self.model_steps = 0
         self.model_checks = [0, 0]
         self.model_failed = [False, False]
+        self.fresh_builds = {}   # op list -> (snapshot, outcomes) of its fresh build, within this model
+        self.reloads = {}        # op list -> (live snapshot, accepted keys) of a save/reload that matched
+        self.deep_kinds = set()  # op_shape of every op list deep-checked in this model
         sync = Session.sync
         apply = Session._apply
         assertions = []
@@ -366,7 +388,7 @@ class Scenario:
         for level, prefix in enumerate(("invariants", "invariants deep")):
             if (level and not self.deep) or not self.model_steps or self.model_failed[level]:
                 continue
-            message = ("reload and fresh build equal live at every step" if level
+            message = ("reload and fresh build equal live at every new kind of step" if level
                        else f"{self.model_steps} steps kept every invariant")
             self.check(f"{prefix}: {name}: {message} ({self.model_checks[level]} checks)", True)
 
@@ -417,23 +439,42 @@ class Scenario:
 
     def check_deep(self, sess, name, ops, status, live):
         accepted = [e["key"] for e in sess.applied if e["status"] == "ok"]
+        # A model often syncs back to a list it has already checked (undo, redo, back to the fixture): 509 of 1369
+        # deep checks, 2026-12-17. A fresh build depends only on the op list, so it is reused; a save/reload of
+        # the same op list with the same live state and accepted ops would write the same file, so it is reused
+        # too. The live side is still compared every time.
+        key = json.dumps(ops, sort_keys=True, default=str)
+        # A step that only changes numbers in the same kinds of ops a model has already deep-checked (another fit
+        # value, another move length) gets the step invariants but not a second save, reopen and fresh build:
+        # 161 of 860 distinct deep checks, 2026-12-17 (docs/probes/2026-12-17-test-gate-probe.md).
+        kind = json.dumps(op_shape(ops), sort_keys=True)
+        if key not in self.fresh_builds and kind in self.deep_kinds:
+            return
+        self.deep_kinds.add(kind)
         try:
-            reopened, reopened_ops = reopened_snapshot(sess, self.TESTDIR)
-            detail = snapshot_difference(live, reopened) if live != reopened else (accepted, reopened_ops)
-            self.record_invariant(name, ("save/reload equals live", reopened == live and accepted == reopened_ops, detail), 1)
+            if self.reloads.get(key) != (live, accepted):
+                reopened, reopened_ops = reopened_snapshot(sess, self.TESTDIR)
+                detail = snapshot_difference(live, reopened) if live != reopened else (accepted, reopened_ops)
+                passed = reopened == live and accepted == reopened_ops
+                self.record_invariant(name, ("save/reload equals live", passed, detail), 1)
+                if passed:
+                    self.reloads[key] = (live, accepted)
+            else:
+                self.record_invariant(name, ("save/reload equals live", True, "same state as an earlier reload"), 1)
         except Exception:
             self.record_invariant(name, ("save/reload equals live", False, traceback.format_exc(limit=3)), 1)
         try:
-            fresh = Session(None)
-            try:
-                fresh.sync(ops)
-                rebuilt = snap(fresh)
-                live_outcomes = [(e["id"], e["status"], e.get("message")) for e in status]
-                fresh_outcomes = [(e["id"], e["status"], e.get("message")) for e in fresh.status()]
-                detail = snapshot_difference(live, rebuilt) if live != rebuilt else (live_outcomes, fresh_outcomes)
-                self.record_invariant(name, ("fresh build equals live", rebuilt == live and fresh_outcomes == live_outcomes, detail), 1)
-            finally:
-                fresh.close()
+            if key not in self.fresh_builds:
+                fresh = Session(None)
+                try:
+                    fresh.sync(ops)
+                    self.fresh_builds[key] = (snap(fresh), [(e["id"], e["status"], e.get("message")) for e in fresh.status()])
+                finally:
+                    fresh.close()
+            rebuilt, fresh_outcomes = self.fresh_builds[key]
+            live_outcomes = [(e["id"], e["status"], e.get("message")) for e in status]
+            detail = snapshot_difference(live, rebuilt) if live != rebuilt else (live_outcomes, fresh_outcomes)
+            self.record_invariant(name, ("fresh build equals live", rebuilt == live and fresh_outcomes == live_outcomes, detail), 1)
         except Exception:
             self.record_invariant(name, ("fresh build equals live", False, traceback.format_exc(limit=3)), 1)
         finally:

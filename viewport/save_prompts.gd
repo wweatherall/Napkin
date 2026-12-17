@@ -152,7 +152,7 @@ func on_outside_waiting() -> void:
 	if m.doc.outside.get("freecad", false): return
 	var try_then := _outside_try
 	get_tree().create_timer(OUTSIDE_SAVE_WAIT).timeout.connect(func() -> void:
-		if _outside_try == try_then and not m.doc.outside.is_empty() and m.doc.outside_seq < 0:
+		if _outside_try == try_then and not m.doc.outside.is_empty() and not m.doc.resolving():
 			ask_outside())
 
 
@@ -164,7 +164,7 @@ func ask_outside() -> void:
 	var reason := "they hadn't landed after %d s" % int(OUTSIDE_SAVE_WAIT)
 	if not m.client.connected or (m.worker.worker_pid > 0 and not OS.is_process_running(m.worker.worker_pid)):
 		reason = "the FreeCAD worker stopped"
-	elif m.doc.in_flight:
+	elif m.doc.requests.in_flight:
 		reason = "the FreeCAD worker hasn't answered for %d s (it may be stuck)" % int(OUTSIDE_SAVE_WAIT)
 	m.worker.log_worker("outside save of %s with actions pending: %s; asking" % [m.doc.model_path, reason])
 	var text := ("%s was saved in FreeCAD while Napkin still had actions on their way: %s.\n\n"
@@ -193,7 +193,7 @@ func on_outside_keep_failed(error: String) -> void:
 	if m.doc.outside.get("keep_unrecoverable", false):
 		var try_then := _outside_try
 		var show_recovery := func() -> void:
-			if _outside_try != try_then or m.doc.outside.is_empty() or m.doc.outside_seq >= 0:
+			if _outside_try != try_then or m.doc.outside.is_empty() or m.doc.resolving():
 				return
 			_show_unrecoverable_keep()
 		show_recovery.call_deferred()
@@ -202,7 +202,7 @@ func on_outside_keep_failed(error: String) -> void:
 	var try_then := _outside_try
 	# The macOS alert handles its choice on the same call stack. Reopen on the next turn.
 	var ask_again := func() -> void:
-		if _outside_try != try_then or m.doc.outside.is_empty() or m.doc.outside_seq >= 0:
+		if _outside_try != try_then or m.doc.outside.is_empty() or m.doc.resolving():
 			return
 		if _outside_question_text.is_empty():
 			ask_outside()
@@ -288,7 +288,7 @@ func on_outside_actions_landed() -> void:
 
 
 func outside_choice(choice: String) -> void:
-	if m.doc.outside.is_empty() or m.doc.outside_seq >= 0: return
+	if m.doc.outside.is_empty() or m.doc.resolving(): return
 	if choice == "mine" and m.doc.outside.get("keep_unrecoverable", false): return
 	dismiss_outside_question()
 	if choice == "mine":

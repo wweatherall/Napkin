@@ -20,6 +20,10 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   to `Model`, and the hash and app bundle take every non-test .py, so no other file changes. A method name two
   mixins both define stops the worker at import. Add its scenario step (`scenario/NN_feature.py`).
 - Face references (`{body, normal, point}`) match within `PICK_TOL` (0.01 mm): the window's point comes from its mesh and sits micrometres off a sloped face's exact plane. `plane_from` takes the face's own normal and puts the origin exactly on it (H350).
+- `links.py` (`LinkActions`): live links, "this follows that" (docs/proposals/live-links.md). Write a placement
+  or length that follows another object through its public methods (`follow_frame`, `follow_row_slot`,
+  `follow_through`, `follow_floor`, `tie_to_face`, ...), and break one with `break_length_link` (it becomes a plain
+  number at its last value). Kinds not moved yet are listed in the note.
 - `export.py`: bodies.json entries, per-board mesh files and their caches, model.glb, the TechDraw page.
 - `session.py`: `Session`, one live document per .FCStd: `sync`, undo, rebuild, journal, saves.
 - `serve.py`: the connection loop (`hello`, `open`, `sync`, `length`, `inspect_properties`, `bye`, `quit`; `saved`
@@ -195,9 +199,13 @@ Notes under the table:
   Declare `requires = ("NN_earlier.py",)` when consuming earlier ops; missing or out-of-order prerequisites fail
   before the fixture opens. The full scenario run discovers new files automatically. In FreeCAD, pass script
   flags after `--`: `--lane K/N` to run one lane, `--dense` to select the level-1 models and their requirements,
-  `--models LIST` to run comma-separated scenario model filenames, `--deep` to also save, reopen and rebuild after each step, and `--update-cost` on a full single level-1 run to
-  refresh `tests/scenario_cost.json`. The merge gate enables deep checks (`NAPKIN_SCENARIO_DEEP=1`) for the full feature
-  suite, when `worker/test_scenario.py` covers a changed file, and whenever a save/undo path file (`DEEP_SCENARIO_FILES`
+  `--models LIST` to run comma-separated scenario model filenames, `--deep` to also save, reopen and rebuild after each step, and `--update-cost` on a full single run to
+  refresh `tests/scenario_cost.json` (level 1 records `seconds`, `--deep` records `deep_seconds`; lanes are planned from
+  each unchanged model's timing). Whenever every model runs, `tools/featuretest.sh` splits the scenario into
+  `SCENARIO_FULL_LANES` lanes (default twice `FEATURE_JOBS`) and starts them first. A model deep-checks each kind of step
+  once (`op_shape`: op types, fields, flags and behaviour words; a step that only changes values gets the step
+  invariants only) and reuses its earlier fresh build and reload of an identical op list and state. The night run enables deep checks (`NAPKIN_SCENARIO_DEEP=1`) for every model; the merge gate, full
+  or not, enables them when `worker/test_scenario.py` covers a changed file, and whenever a save/undo path file (`DEEP_SCENARIO_FILES`
   in `tools/test_scope.py`) changes.
   Every `Session.sync` a model makes (in `step()` or directly, in any session) is a step, checked by
   `Scenario.model` in `scenario/context.py`: valid solids, positive finite volume, materials, unit grain, op status,
