@@ -70,6 +70,20 @@
    "H610"
   ]
  },
+ "worker/push.py": {
+  "changed_with": {
+   "viewport/presenter.gd": 1,
+   "viewport/test_tool_context.gd": 1,
+   "viewport/tests/quick/push.gd": 1,
+   "viewport/tool_context.gd": 2,
+   "viewport/tools/push_tool.gd": 2
+  },
+  "missed_in": [
+   "H605",
+   "H610",
+   "H611"
+  ]
+ },
  "worker/serve.py": {
   "changed_with": {
    "viewport/tests/quick/push.gd": 2,
