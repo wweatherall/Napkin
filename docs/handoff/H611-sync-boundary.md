@@ -1,6 +1,6 @@
 ### H611 — Separate FreeCAD request scheduling from document state (T384)
 
-Author: cedar | Date: 2026-12-16 | Status: open | For: large
+Author: cedar | Date: 2026-12-16 | Status: answered | For: large
 Kind: refactor
 Item: T384
 Completes: T384
@@ -24,3 +24,18 @@ Design notes from PR #3 (implementation still pending)
 - Document keeps the oplog, history, accepted state and save revisions, builds each request's fields, and replaces its five `client.send` calls with calls on that object. It registers its own reply handlers there instead of main.gd listing them.
 - `on_sync_reply` splits into "is this the answer that counts" (the requests object) and "take the answer" (Document); the follow-up decisions (send again, reload, flush for close, idle) stay in Document as one function called after a reply is taken.
 - Done in that order, each step is checked by the existing tests before the next: test_document.gd for reordered and duplicate replies, rapid edits, undo while pending, model switch and reconnect; test_reconcile.gd for external reload and the order inside apply_sync; the close cases (save failure, close waiting for disk) in test_document.gd.
+
+Response (2026-12-17, Claude, branch `claude/project-thread-upkrd9` from main 8b6fba7b, commit 3e35f9b8): Done, smaller than the design notes above, and tested here in Godot 4.6 (Linux, headless and on a virtual screen) with FreeCAD 1.1.4.
+
+What changed: every request Document sends (sync, open, flush, reload, keep_mine) now leaves through one function, `_request(cmd, fields)`, which stamps `cmd`, `model` and `seq`, so the seq a reply is matched by is set in one place. Document lists the replies it takes in `reply_handlers()`, and main.gd merges that into the client's table instead of naming eight Document handlers itself. What follows a reply (send what changed meanwhile, or emit `idle` and save for a close) is one function, `_send_or_idle()`, used by the sync, reload and keep_mine replies; before, the same five-line branch was written three times, slightly differently. `request_drawing` marks the document dirty in both branches instead of only one. The protocol and file formats are unchanged.
+
+Line counts against main 8b6fba7b: production document.gd +39 −31, main.gd +1 −8: +40 −39, net −1. Tests: none changed. No generated files. Duplication removed: the after-reply branch (three copies), five hand-built request dictionaries, and main.gd's list of Document's replies.
+
+Evidence: the request trace of test_document.gd and test_reconcile.gd (every request the fake client was sent, with random tokens masked) is identical before and after: 165 requests (114 sync, 22 reload, 13 open, 11 keep_mine, 3 flush, 2 length). test_document.gd 340 passed, 0 failed; test_reconcile.gd 30 passed, 2 failed, the same 2 on main (both call `/usr/bin/lockf`, which only a Mac has); test_tool_context.gd 243/0; test_units.gd 186/0; every script parses. The full quick test fails the same sections on main and on this branch here: save_failure, leave_model and two worker-link save checks (this machine runs as root, so a read-only file still saves) and one picking check.
+
+Tracing a change now: to see what Document asks FreeCAD, search `_request(` in document.gd (five calls); to see what it does with an answer, read `reply_handlers()`, then `_send_or_idle()` for what comes next. Before, the requests were five `client.send({...})` dictionaries, the reply list was in main.gd, and the follow-up was three separate branches.
+
+Changed from the brief: it asked that Document not issue transport calls and that scheduling (seq, in_flight, dirty, sent_at) move to a Requests object or WorkerClient. I didn't do that part. 19 files read `in_flight`, `dirty`, `seq` or the `*_seq` fields straight off Document (main.gd, properties_controller.gd, save_prompts.gd, measure_box.gd, viewport/CLAUDE.md and the tests), so moving them means either forwarding properties on Document, which the brief rules out, or changing all those readers, which adds lines instead of removing them. What's here is the safe part: one way out, one list in, one follow-up step.
+Changed from the brief: worker_client.gd, test_document.gd and test_reconcile.gd are unchanged; the trace comparison above is the evidence instead of new checks.
+Changed from the brief: one file outside Touches, viewport/tests/quick/properties.gd, in a separate commit (8817d583): the Board history check that a refused step's button turns red looked for the red pulse after four frames and a screenshot; on a loaded machine the pulse had already ended. It failed on main here too (1 of 6 runs), and on this branch until fixed (passes 3 of 3 after).
+Follow-up: if the Requests object is still wanted, it is a separate job that changes the readers of `in_flight`, `dirty` and the `*_seq` fields at the same time.
