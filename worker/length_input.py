@@ -12,7 +12,11 @@ from quantity import Quantity, UnitMismatch, from_freecad
 
 DEFAULT_UNITS = shared_fact("length_units_mm").keys()
 UNIT_SYMBOLS = shared_fact("length_unit_symbols")
-ALLOWED_WORDS = DEFAULT_UNITS | set(shared_fact("length_functions")) | set(shared_fact("length_constants"))
+# Angle units are allowed inside a length entry so trig reads naturally (10 mm * sin(30 deg)); an answer that is an
+# angle is still refused, naming its kind (units probe). The window can't read them and hands them to FreeCAD.
+ANGLE_WORDS = {"deg", "rad"}
+ALLOWED_WORDS = (DEFAULT_UNITS | set(shared_fact("length_functions")) | set(shared_fact("length_constants"))
+                 | ANGLE_WORDS)
 _UNIT_PATTERN = "|".join(re.escape(unit) for unit in sorted([*DEFAULT_UNITS, *UNIT_SYMBOLS], key=len, reverse=True))
 
 

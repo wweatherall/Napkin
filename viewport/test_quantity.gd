@@ -83,5 +83,17 @@ func _init() -> void:
 	check("refusals read as in quantity.py", Q.of(INF, "length").error == "a quantity needs a finite number"
 		and Q.of(5, "furlong").error == "unknown kind of value 'furlong'"
 		and Q.of(INF, "furlong").error == "a quantity needs a finite number")
+	# Trig (William: angle is its own kind; trig moves between kinds)
+	var thirty = Q.of(30, "angle")
+	var side = Q.of(10, "length").times(Q.sine(thirty))
+	check("a length times sin(angle) stays a length", side.kind() == "length" and absf(side.value - 5.0) < 1e-9, side)
+	check("sin of a length is refused", Q.sine(Q.of(10, "length")).error == "That's a length (mm), and sin needs an angle (°)")
+	check("sin of a bare number is refused (no unit, no guess)", not Q.sine(30).is_ok())
+	check("atan2 of two lengths is an angle", absf(Q.arctan2(Q.of(1, "length"), Q.of(1, "length")).require("angle").value - 45.0) < 1e-9)
+	check("atan2 of a length and an area is refused", not Q.arctan2(Q.of(1, "length"), Q.of(1, "area")).is_ok())
+	check("asin gives an angle", absf(Q.arcsin(0.5).require("angle").value - 30.0) < 1e-9 and not Q.arcsin(2).is_ok())
+	check("tan of 90° is refused", not Q.tangent(Q.of(90, "angle")).is_ok() and not Q.tangent(Q.of(-270, "angle")).is_ok())
+	check("degrees and radians convert", absf(Q.of(180, "angle").radians().value - PI) < 1e-12
+		and absf(Q.from_radians(PI / 2).value - 90.0) < 1e-9 and not Q.of(1, "length").radians().ok)
 	print("QUANTITY TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

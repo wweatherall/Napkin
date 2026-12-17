@@ -12,7 +12,8 @@ model units: millimetres and degrees.
 Op contracts name each numeric field's kind with `"unit"` (`op_contracts.py`); a field may arrive as a bare number
 (every saved journal, every op today), read as its declared kind, or tagged as `{"q": value, "unit": kind}`, which is
 refused when the kind differs and unwrapped to the bare number before the handler and the journal see it.
-Entry points: Quantity, of, from_freecad, parse_tag, UnitMismatch, KINDS."""
+Entry points: Quantity, of, from_freecad, parse_tag, UnitMismatch, KINDS, and trig (sin, cos, tan, asin, acos,
+atan, atan2, radians, from_radians: an angle in, a plain number out, or back)."""
 import math
 
 KINDS = {"number": (0, 0), "length": (1, 0), "area": (2, 0), "volume": (3, 0), "angle": (0, 1)}
@@ -253,3 +254,73 @@ def parse_tag(value):
     if not _plain(value["q"]) or not isinstance(value["unit"], str) or value["unit"] not in KINDS:
         raise ValueError("must be tagged as {q: number, unit: number|length|area|volume|angle}")
     return Quantity(value["q"], value["unit"])
+
+
+# ---------- trig: angles in, plain numbers out, and back (William, 2026-12-17: angle is its own kind) ----------
+# Angles are kept in degrees. sin, cos and tan take an angle and give a plain number, so a length times sin(angle)
+# stays a length; asin, acos, atan and atan2 give an angle back. Radians are the one conversion factor.
+def _angle(q, what):
+    if not isinstance(q, Quantity):
+        raise UnitMismatch(f"{what} needs an angle (°); give it a unit, like 30 deg")
+    return q.require("angle", what)
+
+
+def sin(q):
+    return Quantity(math.sin(math.radians(_angle(q, "sin"))))
+
+
+def cos(q):
+    return Quantity(math.cos(math.radians(_angle(q, "cos"))))
+
+
+def tan(q):
+    degrees = _angle(q, "tan")
+    if math.isclose(math.fmod(abs(degrees) - 90, 180), 0, abs_tol=1e-9):
+        raise ValueError("tan of 90° has no value")
+    return Quantity(math.tan(math.radians(degrees)))
+
+
+def _ratio(x, what):
+    if isinstance(x, Quantity):
+        return x.require("number", what)
+    if _plain(x):
+        return float(x)
+    raise ValueError(f"{what} needs a plain number")
+
+
+def asin(x):
+    value = _ratio(x, "asin")
+    if not -1 <= value <= 1:
+        raise ValueError("asin needs a number from -1 to 1")
+    return Quantity(math.degrees(math.asin(value)), "angle")
+
+
+def acos(x):
+    value = _ratio(x, "acos")
+    if not -1 <= value <= 1:
+        raise ValueError("acos needs a number from -1 to 1")
+    return Quantity(math.degrees(math.acos(value)), "angle")
+
+
+def atan(x):
+    return Quantity(math.degrees(math.atan(_ratio(x, "atan"))), "angle")
+
+
+def atan2(y, x):
+    """The angle of (x, y): both the same kind (two lengths, say), as FreeCAD's atan2 takes them."""
+    y, x = Quantity._lift(y), Quantity._lift(x)
+    if y is None or x is None:
+        raise ValueError("atan2 needs two values of the same kind")
+    if y.dim != x.dim:
+        raise UnitMismatch(f"atan2 needs two values of the same kind, not {y.describe()} and {x.describe()}")
+    return Quantity(math.degrees(math.atan2(y.value, x.value)), "angle")
+
+
+def radians(q):
+    """An angle as a bare number of radians, for maths that wants them."""
+    return math.radians(_angle(q, "radians"))
+
+
+def from_radians(r):
+    """An angle from a bare number of radians."""
+    return Quantity(math.degrees(_ratio(r, "from_radians")), "angle")

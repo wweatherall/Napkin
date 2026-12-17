@@ -179,3 +179,78 @@ func negated() -> RefCounted:
 func _to_string() -> String:
 	if error != "": return "Quantity(refused: %s)" % error
 	return "Quantity(%s, %s)" % [value, kind() if kind() != "" else str(dim)]
+
+
+# ---------- trig: angles in, plain numbers out, and back (quantity.py's sin, cos, ... under these names) ----------
+## Angles are kept in degrees. sine/cosine/tangent take an angle quantity and give a plain number, so a length times
+## sine(angle) stays a length; arcsin/arccos/arctan/arctan2 give an angle. Radians are the one conversion factor.
+static func _angle_of(a: Variant, what: String) -> Dictionary:
+	if not (a is RefCounted and a.has_method("kind")):
+		return {"ok": false, "value": 0.0, "error": "%s needs an angle (°); give it a unit, like 30 deg" % what}
+	return a.require("angle", what)
+
+
+static func sine(a: Variant) -> RefCounted:
+	var d := _angle_of(a, "sin")
+	return number(sin(deg_to_rad(d.value))) if d.ok else refused(d.error)
+
+
+static func cosine(a: Variant) -> RefCounted:
+	var d := _angle_of(a, "cos")
+	return number(cos(deg_to_rad(d.value))) if d.ok else refused(d.error)
+
+
+static func tangent(a: Variant) -> RefCounted:
+	var d := _angle_of(a, "tan")
+	if not d.ok: return refused(d.error)
+	if absf(fmod(absf(d.value) - 90.0, 180.0)) < 1e-9: return refused("tan of 90° has no value")
+	return number(tan(deg_to_rad(d.value)))
+
+
+static func _ratio_of(x: Variant, what: String) -> Dictionary:
+	if x is float or x is int: return {"ok": true, "value": float(x), "error": ""}
+	if x is RefCounted and x.has_method("kind"): return x.require("number", what)
+	return {"ok": false, "value": 0.0, "error": "%s needs a plain number" % what}
+
+
+static func arcsin(x: Variant) -> RefCounted:
+	var r := _ratio_of(x, "asin")
+	if not r.ok: return refused(r.error)
+	if r.value < -1.0 or r.value > 1.0: return refused("asin needs a number from -1 to 1")
+	return of(rad_to_deg(asin(r.value)), "angle")
+
+
+static func arccos(x: Variant) -> RefCounted:
+	var r := _ratio_of(x, "acos")
+	if not r.ok: return refused(r.error)
+	if r.value < -1.0 or r.value > 1.0: return refused("acos needs a number from -1 to 1")
+	return of(rad_to_deg(acos(r.value)), "angle")
+
+
+static func arctan(x: Variant) -> RefCounted:
+	var r := _ratio_of(x, "atan")
+	return of(rad_to_deg(atan(r.value)), "angle") if r.ok else refused(r.error)
+
+
+## arctan2(): the angle of (x, y); both the same kind (two lengths, say), as FreeCAD's atan2 takes them.
+static func arctan2(y: Variant, x: Variant) -> RefCounted:
+	var Script: GDScript = load("res://quantity.gd")
+	var yq: RefCounted = y if y is RefCounted and y.has_method("kind") else Script.new(float(y), Vector2i.ZERO) \
+		if (y is float or y is int) else refused("atan2 needs two values of the same kind")
+	var xq: RefCounted = x if x is RefCounted and x.has_method("kind") else Script.new(float(x), Vector2i.ZERO) \
+		if (x is float or x is int) else refused("atan2 needs two values of the same kind")
+	if yq.error != "": return yq
+	if xq.error != "": return xq
+	if yq.dim != xq.dim:
+		return refused("atan2 needs two values of the same kind, not %s and %s" % [yq.describe(), xq.describe()])
+	return of(rad_to_deg(atan2(yq.value, xq.value)), "angle")
+
+
+## radians(): this angle as a bare number of radians; {ok, value, error} like require().
+func radians() -> Dictionary:
+	var d := require("angle", "radians")
+	return {"ok": true, "value": deg_to_rad(d.value), "error": ""} if d.ok else d
+
+
+static func from_radians(r: float) -> RefCounted:
+	return of(rad_to_deg(r), "angle")

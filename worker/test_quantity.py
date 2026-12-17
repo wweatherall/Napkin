@@ -84,6 +84,10 @@ ok, why = refused(lambda: evaluate("2 * 3 mm * 4 mm * 5 mm"), "a volume")
 check("a typed volume is refused as a volume", ok, why)
 ok, why = refused(lambda: evaluate("30 deg"))
 check("a typed angle is refused where a length goes", ok, why)
+check("a typed length can use trig with degrees", abs(evaluate("10 mm * sin(30 deg)") - 5) < 1e-9)
+check("... or radians", abs(evaluate("10 mm * cos(0 rad)") - 10) < 1e-9)
+ok, why = refused(lambda: evaluate("30 deg"), "an angle")
+check("a typed angle is refused by name in a length entry", ok, why)
 check("length / length * length is a length again", abs(evaluate("600mm / 3mm * 2mm") - 400) < 1e-9)
 
 # ---------- Properties cells ----------
@@ -112,6 +116,16 @@ doc.recompute()
 for text in ("Sheet.A2", "B.Label", "1 < 2", "B.Placement.Base", "list(1, 2)"):
     ok, why = refused(lambda: object_properties.check_expression_kind(plate, length_row, text))
     check(f"an answer that isn't a number is left to FreeCAD: {text}", not ok, why)
+# Trig across kinds (William, 2026-12-17): sin of an angle is a plain number, so a length times it stays a length.
+for text, row in (("B.Length * sin(30 deg)", length_row), ("10 mm * cos(60 deg)", length_row),
+                  ("atan(B.Height / B.Length)", {"name": "Angle", "kind": "angle"}),
+                  ("atan2(B.Height, B.Length)", {"name": "Angle", "kind": "angle"}),
+                  ("1 rad", {"name": "Angle", "kind": "angle"}), ("sin(30 deg)", {"name": "Count", "kind": "number"})):
+    ok, why = refused(lambda: object_properties.check_expression_kind(plate, row, text))
+    check(f"trig across kinds passes: {text} in a {row['kind']} cell", not ok, why)
+ok, why = refused(lambda: object_properties.check_expression_kind(plate, length_row, "atan(B.Height / B.Length)"), "angle")
+check("an angle from atan is refused in a length cell", ok, why)
+check("1 rad comes in as 57.3°", abs(from_freecad(App.Units.Quantity("1 rad")).require("angle") - 57.29577951308232) < 1e-9)
 ok, why = refused(lambda: from_freecad("hello"), "isn't a number")
 check("from_freecad says a text isn't a number", ok, why)
 App.closeDocument(doc.Name)
@@ -222,6 +236,24 @@ check("== with nan, inf or a huge int is False, not an error",
 
 check("an int a float can't hold exactly equals no quantity", not (of(2 ** 53, "number") == 2 ** 53 + 1)
       and of(2 ** 53, "number") == 2 ** 53)
+
+# ---------- trig in code ----------
+import quantity as QM
+check("length x sin(angle) is a length", (of(10, "length") * QM.sin(of(30, "angle"))).kind == "length")
+ok, why = refused(lambda: QM.sin(of(10, "length")), "needs an angle")
+check("sin of a length is refused", ok, why)
+ok, why = refused(lambda: QM.sin(30), "give it a unit")
+check("sin of a bare number is refused (no unit, no guess)", ok, why)
+check("asin and atan give angles", QM.asin(0.5).kind == "angle" and QM.atan(of(1, "number")).kind == "angle")
+check("atan2 of two lengths is an angle", abs(QM.atan2(of(1, "length"), of(1, "length")).require("angle") - 45) < 1e-9)
+ok, why = refused(lambda: QM.atan2(of(1, "length"), of(1, "area")), "same kind")
+check("atan2 of a length and an area is refused", ok, why)
+ok, why = refused(lambda: QM.tan(of(270, "angle")), "no value")
+check("tan of 270° is refused", ok, why)
+check("degrees and radians convert", abs(QM.radians(of(180, "angle")) - math.pi) < 1e-12
+      and abs(QM.from_radians(math.pi / 2).require("angle") - 90) < 1e-9)
+ok, why = refused(lambda: QM.asin(2), "-1 to 1")
+check("asin outside -1..1 is refused", ok, why)
 
 # ---------- challenger round 3 ----------
 problem = op_contracts.validate(dict(edit, value={"v": {"q": 1, "unit": "area"}}))
