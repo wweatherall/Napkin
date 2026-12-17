@@ -111,7 +111,7 @@ file. My take: **explicit files, implicit joints**.
 ## Choices for William
 
 1. ~~**Component = file**: a separate kind, or a group you mark "own file"? (I103)~~ Settled below (A-new-1): neither.
-2. **Where the master sketch lives**: one per project (the probe) or one per assembly level if assemblies nest?
+2. ~~**Where the master sketch lives**: one per project (the probe) or one per assembly level if assemblies nest?~~ Settled (A-new-7): one per assembly level; each sub-assembly has its own.
 3. ~~**Moving a tied part**: keeps the tie with the new offset (the probe), or breaks the tie?~~ Settled below (A-new-2).
 4. ~~**The op log**: one log in the assembly (A) or a journal per file (B, my pick)?~~ Settled below: the history works as it does today.
 5. ~~**A part file used by two projects**: allowed (each project links it), or copied into each?~~ Settled (A-new-6): shared; when it changed since you last saw it, Napkin flags it and offers an unlinked, unique copy for this project.
@@ -192,7 +192,7 @@ for one file; assembly mode needs it for each component file.
     the project's assembly beside the other components. FreeCAD 1.1.3 does this headless: an
     `Assembly::AssemblyLink` in the main assembly links an Assembly in another file (rigid by default, so it moves
     as one; `Rigid = False` lets its parts move inside the parent). Reopening the main file loads every level with
-    the right placement. Napkin still places parts itself, as the probe does. This leaves choice 2 (one master
-    sketch per project, or one per assembly level) to settle when nesting is built.
+    the right placement. Napkin still places parts itself, as the probe does. Each level has its own master sketch
+    (A-new-7).
 11. ~~**Opening a part file in plain Napkin**: allowed while the assembly app has its project closed, or
     refused?~~ Settled (A-new-4): allowed.
