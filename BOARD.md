@@ -96,8 +96,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | H605 | large · 3 | Queued | See and snap through occluding boards during Push/Pull (T378) | [H605](docs/handoff/H605-pull-occlusion.md) | H600 |
 | H610 | large · 4 | Queued | Submit tool operations without manual sync calls (T383) | [H610](docs/handoff/H610-tool-submission.md) | H605, H601 |
 | H611 | large · 2 | Queued | Separate FreeCAD request scheduling from document state (T384) | [H611](docs/handoff/H611-sync-boundary.md) | H610 |
-| H614 | large (bug route) · 1 | **Done**: for review (codex) | Investigate lingering worker Terminal windows across job and pair transitions (T386) | [H614](docs/handoff/H614-terminal-cleanup.md) |  |
-| H615 | medium · 3 | Queued | Show recent Hopper and integrator actions at startup with history on demand (T387) | [H615](docs/handoff/H615-activity-feed.md) | H614 |
+| H615 | medium · 3 | **Ready** | Show recent Hopper and integrator actions at startup with history on demand (T387) | [H615](docs/handoff/H615-activity-feed.md) |  |
 
 <!-- end of job table -->
 

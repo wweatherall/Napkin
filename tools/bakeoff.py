@@ -126,6 +126,7 @@ def challenge(cwd, verdict, evidence, out=print):
         now = time.time()
         job.record_usage(root, "done", jid, agent=j["agent"], session=j["session"], quiet=True)
         j["done"] = now
+        job.queue_window_closes(st, jid, j)
         rec["attempts"].append(j)
         rec.setdefault("reports", []).append({"verdict": verdict, "evidence": evidence.strip()})
         job.event(st, "challenge", jid, verdict, now)
@@ -277,14 +278,13 @@ def after_done(cwd, jid, now=None, out=print):
         if "challenger" in c and rec.get("role") != "finished":
             if rec.get("role") == "challenge":
                 return False
+            job.queue_window_closes(st, jid, j)
             rec.setdefault("attempts", []).append(j)
             hand_over(st, rec, jid, j, "challenge")
             out(f"{jid}: queued independent challenge")
             return True
         reports = rec.get("reports", [])
         attempts = rec.get("attempts", [])
-        if attempts:
-            j["windows"] = [w for a in attempts for w in a.get("windows", [])]
         if len(rec["contenders"]) == 1:
             j["challenge_reports"] = reports
             rec["phase"] = "complete"

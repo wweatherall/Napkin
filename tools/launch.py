@@ -294,32 +294,45 @@ def _open_terminal_script(command):
     )
 
 
-def tty_pids(tty):
-    """[(pid, comm)] for non-shell processes running on `tty`."""
+def tty_pids(tty, *, worker=None):
+    """Non-shell (pid, comm) pairs. For cleanup, identify the worker by its launch
+    prompt. Leave other processes visible but unnamed, and return None if ps failed."""
     if not tty:
         return []
     short = tty.removeprefix("/dev/")
-    r = subprocess.run(["ps", "-t", short, "-o", "pid=,comm="], capture_output=True, text=True)
+    columns = "pid=,comm=" if worker is None else "pid=,comm=,args="
+    r = subprocess.run(["ps", "-ww", "-t", short, "-o", columns], capture_output=True, text=True)
     if r.returncode != 0:
-        return []
+        return None if worker is not None else []
     shells = {"login", "zsh", "-zsh", "bash", "-bash", "sh", "-sh", "ps"}
     out = []
     for line in r.stdout.splitlines():
-        parts = line.split(None, 1)
-        if len(parts) == 2 and parts[0].isdigit():
-            comm = os.path.basename(parts[1].strip())
-            if comm not in shells:
-                out.append((int(parts[0]), comm))
+        parts = line.split(None, 2 if worker is not None else 1)
+        if len(parts) < 2 or not parts[0].isdigit():
+            continue
+        comm = os.path.basename(parts[1].strip())
+        if comm in shells:
+            continue
+        if worker is not None:
+            # The agent may run under node or a versioned executable. A PID
+            # sampled at launch alone is not evidence of who owns the tty now.
+            args = parts[2] if len(parts) > 2 else ""
+            marker = worker.get("prompt_marker") or f'worker in Napkin (session {worker.get("name")})'
+            comm = worker.get("agent") if marker in args else None
+        out.append((int(parts[0]), comm))
     return out
 
 
 def window_tty(window_id):
     """The tty of a Terminal window's selected tab; "" if that window no longer exists; None if Terminal didn't answer
-    (H207's close check: a locked Mac's Terminal can fail here and ignore a close, 2026-12-07)."""
+    or has multiple tabs (H207's close check: a locked Mac's Terminal can fail here and ignore a close, 2026-12-07)."""
     if window_id is None:
         return None
     script = ('tell application "Terminal"\n'
-              f'    if exists (window id {int(window_id)}) then return tty of selected tab of window id {int(window_id)}\n'
+              f'    if exists (window id {int(window_id)}) then\n'
+              f'        if (count of tabs of window id {int(window_id)}) is not 1 then error "multiple tabs"\n'
+              f'        return tty of selected tab of window id {int(window_id)}\n'
+              '    end if\n'
               '    return ""\n'
               'end tell')
     r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
@@ -352,13 +365,19 @@ def open_terminal(command, dry_run=False, out=print):
     return open_terminal_window(command, dry_run=dry_run, out=out)[0]
 
 
-def close_terminal(window_id, dry_run=False, out=print):
+def close_terminal(window_id, dry_run=False, out=print, expected_tty=None):
     """Close a recorded Terminal window by its integer id (H207). Never touches unrecorded windows."""
     if window_id is None:
         return 1
+    guard = ""
+    if expected_tty is not None:
+        guard = (f'        if (count of tabs of window id {int(window_id)}) is not 1 then error "multiple tabs"\n'
+                 f'        if tty of selected tab of window id {int(window_id)} is not {json.dumps(expected_tty)} '
+                 'then error "tty changed"\n')
     script = (
         'tell application "Terminal"\n'
         f'    if exists (window id {int(window_id)}) then\n'
+        f'{guard}'
         f'        close window id {int(window_id)}\n'
         '    end if\n'
         'end tell'
@@ -453,6 +472,7 @@ def launch_resume(agent, jid, resume_cmd, notes, branch, worktree, space=None, d
     if win is not None:
         win["name"] = name
         win["agent"] = agent
+        win["prompt_marker"] = f"Job {jid} stalled (no sign of life" if full else f"Job {jid} was returned by the integrator."
     out(f"resumed {jid} ({agent}) via {resume_cmd}")
     return 0, win
 
