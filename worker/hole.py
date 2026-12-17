@@ -173,9 +173,7 @@ class HoleActions:
         center, n = drill_frame(face, center, wanted)
         if not flat and n.dot(wanted) < CURVED_NORMAL_TOL:
             raise OpError(f"the hole's centre isn't on that side of {label}", about=[bid])
-        c, fr = self.edit_frame(board)
-        if c.Tip is None or c.Tip.Shape.isNull():
-            raise OpError(f"{label} has no solid yet", about=[bid])
+        c, fr = self.edit_solid(board, label)
         pre_tip, dressups = self.trailing_dressups(c)
         captured = None
         if dressups and pre_tip is not None:
@@ -232,10 +230,8 @@ class HoleActions:
             raise OpError(f"{name} misses {label}: it would remove nothing", about=[bid])
         if captured:
             self.replay_dressup_stack(c, bid, captured, face_shift=None)
-        changed = [bid]
-        if c is not board:
-            import plane_fit
-            changed.extend(b for b in plane_fit.family_bodies(self, board) if b not in changed)
+        changed = []
+        self.add_edited(changed, bid, c, board)
         return changed
 
     def reseat_through_holes(self):

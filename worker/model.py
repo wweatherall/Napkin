@@ -658,6 +658,20 @@ class Model(*action_mixins()):
     def edit_frame(self, obj):
         return self.board(obj).edit_frame()
 
+    def edit_solid(self, board, label):
+        """edit_frame for an op that changes the board's solid: refuses a board with no solid yet."""
+        c, fr = self.edit_frame(board)
+        if c.Tip is None or c.Tip.Shape.isNull():
+            raise OpError(f"{label} has no solid yet", about=[board.BodyId])
+        return c, fr
+
+    def add_edited(self, changed, bid, c, board):
+        """Record board `bid` as changed; an edit inside a shared definition (c is not the board) changes its family."""
+        changed.append(bid)
+        if c is not board:
+            import plane_fit
+            changed.extend(b for b in plane_fit.family_bodies(self, board) if b not in changed)
+
     def group(self, name, label):
         g = self.doc.getObject(name)
         if g is None:
