@@ -255,7 +255,7 @@ if __name__ == "__main__":
         root.mkdir(parents=True, exist_ok=True)
         lock = QLockFile(str(root / "Bench.lock"))
         lock.setStaleLockTime(0)
-        if not lock.tryLock():
+        if not lock.tryLock(0):
             QMessageBox.information(None, "Assembly", "The bench is already open in Assembly.")
             sys.exit(0)
         try:
