@@ -187,7 +187,12 @@ for one file; assembly mode needs it for each component file.
    every board become its own file at once?~~ Settled (A-new-3): every independent part is its own file at once; a
    complex object built as one component stays one file. The assembly file holds only links, placements and
    the master.
-10. **A component inside a component**: its own file too (a sub-assembly), or kept inside its parent's file
-    (my pick for the first version)?
+10. ~~**A component inside a component**: its own file too (a sub-assembly), or kept inside its parent's file?~~
+    Settled (A-new-5): the outer component gets its own assembly file, holding its parts as files, and sits in
+    the project's assembly beside the other components. FreeCAD 1.1.3 does this headless: an
+    `Assembly::AssemblyLink` in the main assembly links an Assembly in another file (rigid by default, so it moves
+    as one; `Rigid = False` lets its parts move inside the parent). Reopening the main file loads every level with
+    the right placement. Napkin still places parts itself, as the probe does. This leaves choice 2 (one master
+    sketch per project, or one per assembly level) to settle when nesting is built.
 11. ~~**Opening a part file in plain Napkin**: allowed while the assembly app has its project closed, or
     refused?~~ Settled (A-new-4): allowed.
