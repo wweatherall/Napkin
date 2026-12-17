@@ -1,6 +1,6 @@
 ### H611 — Separate FreeCAD request scheduling from document state (T384)
 
-Author: cedar | Date: 2026-12-16 | Status: queued (after H610) | For: large
+Author: cedar | Date: 2026-12-16 | Status: open | For: large
 Kind: refactor
 Item: T384
 Completes: T384
