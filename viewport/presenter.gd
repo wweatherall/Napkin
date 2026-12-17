@@ -340,7 +340,6 @@ func reveal(points: PackedVector3Array, lines: PackedVector3Array, keep: Array, 
 			if g_facing == Vector3.ZERO or absf(hit.normal.dot(g_facing)) > 0.999:
 				targets.append([hit.position, hit.body])
 				break
-			if hit.collider.collision_layer == FADED_LAYER: add.call(hit)
 	for t in targets:
 		var tol: float = 0.001 + cam.global_position.distance_to(t[0]) * 0.003
 		for hit in _surfaces(space, cam.global_position, t[0], keep + [t[1]], tol): add.call(hit)
@@ -388,7 +387,7 @@ static func _surfaces(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vecto
 		if r.is_empty() or from.distance_to(r.position) >= reach: break
 		exclude.append(r.rid)
 		var body := String(r.collider.get_meta("body_id", ""))
-		if body == "" or skip.has(body): continue
+		if body == "" or skip.has(body) or not r.collider.is_visible_in_tree(): continue
 		out.append({"position": r.position, "normal": r.normal, "body": body, "collider": r.collider})
 	return out
 

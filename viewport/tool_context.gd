@@ -385,7 +385,8 @@ class DocumentCapability extends _Capability:
 				prediction = prediction.merged({"visual_op": o})
 		var added: Dictionary = _doc.add_op(o["type"], fields, false, prediction)
 		if added.is_empty(): return {}
-		_queue_sync()
+		if _sync_seq < 0: _send_queued.call_deferred()  # fallback for edits outside input dispatch
+		_sync_seq = _doc.seq
 		return o.merged({"id": added["id"]}, true)
 
 	func begin_amend(id: String) -> bool:
@@ -398,15 +399,8 @@ class DocumentCapability extends _Capability:
 
 	var _sync_seq := -1     # the document's seq when this action's sync was queued; -1: none waiting
 
-	func _queue_sync() -> void:
-		"""One user action, one request (T383): every op a tool appends while handling one input goes to FreeCAD in
-		one sync, sent once the handler has returned and the tool has cleaned up. A sync made in between (an undo, a
-		remove with resync) already carried these ops, so the queued one is dropped."""
-		if _sync_seq >= 0: return
-		_sync_seq = _doc.seq
-		_send_queued.call_deferred()
-
 	func _send_queued() -> void:
+		# Undo or removal may already have sent these ops.
 		var queued := _sync_seq
 		_sync_seq = -1
 		if is_instance_valid(_doc) and queued >= 0 and _doc.seq == queued: _doc.sync()

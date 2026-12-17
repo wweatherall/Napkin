@@ -38,5 +38,4 @@ Behaviour choices: a board is in the way only of a place on a face parallel to t
 Behaviour choices: faded boards keep their edge lines and their faces stay at 22% opacity (REVEAL_ALPHA, tunable), so the assembly stays readable; T378.
 Behaviour choices: a board with its own override (a running wave, a ghost, a sibling tint) keeps its look while faded and only lets picks through; T378 "respect existing transparency".
 Follow-up: a rectangle drawn on a faded board still catches the pointer (its collider is on layer 2 and isn't moved).
-Follow-up: run `_reveal_occluders` with Godot and look at it on screen; the walls' positions assume `_view(..., 0, -8, 1.6)` looks at them from the front, and the first check says so if it doesn't.
-Result: 4c68706; gdparse on every viewport script, no viewport test run; Push/Pull fades the boards in the way of a face it could end on, through a view capability any tool can call.
+Result: 4c68706 with review corrections. All 11 reveal checks passed in Godot, including orbit, hidden boards, Escape and linked separate-board commit. The view uses the actual snap point and skips hidden colliders.

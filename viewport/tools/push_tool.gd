@@ -446,7 +446,9 @@ func _reveal_targets(pt: Dictionary, screen: Vector2) -> void:
 	if state.get("rect", "") != "": keep.append(ctx.model.profile(state.rect).get("on", ""))
 	if pt.get("body", "") != "": keep.append(pt.body)
 	if state.has("edge_fit"): keep.append(state.edge_fit.get("target_body", ""))
-	ctx.view.reveal_behind(PackedVector3Array([end]), lines, keep, n)
+	var points := PackedVector3Array([end])
+	if pt.has("point"): points.append(pt.point)  # the snap may be well away from the moving end
+	ctx.view.reveal_behind(points, lines, keep, n)
 
 
 static func _vec(a: Array) -> Vector3:

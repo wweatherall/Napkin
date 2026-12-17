@@ -891,7 +891,7 @@ func _test_push() -> void:
 	pres.settle_sync_drafts(doc.ops, {}, {})
 	check("the rejected draft survives confirmation until rollback", pres.draft_layer.drafts.has(rejected.id) and not doomed.is_queued_for_deletion())
 	t.doc.op_removed.connect(func(removed): pres.forget_op(removed, t.doc.ops, {}))
-	ctx.document.remove(rejected.id)
+	ctx.document.remove([rejected.id])
 	check("rollback removes the op, wave, draft root and all three prediction caches", ctx.document.op(rejected.id).is_empty()
 		and doomed.is_queued_for_deletion() and not pres.draft_layer.drafts.has(rejected.id) and not pres.waves.op_waves.has(rejected.id)
 		and not ctx.model.has_body(rejected.body) and not pres.body_edges.has(rejected.body) and not pres.body_verts.has(rejected.body))

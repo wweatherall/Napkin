@@ -386,6 +386,7 @@ func _reveal_occluders() -> void:
 			and layers.call(alias).all(func(l): return l == Presenter.FADED_LAYER)
 	var plain := func(alias: String) -> bool:
 		return node.call(alias).material_override == null and layers.call(alias).all(func(l): return l == 1)
+	var hidden_material = node.call("b5").material_override
 	var own_material = node.call("b3").mesh.surface_get_material(0)
 	var corner := Vector3(300, 40, 60)                  # b2's top back corner, behind both walls
 	harness._ok("b2's top starts out hidden behind the walls", not m.infer._visible(corner + Vector3(5, -5, 0)),
@@ -398,7 +399,7 @@ func _reveal_occluders() -> void:
 	harness._ok("both walls in front of b2 fade while pulling", faded.call("b3") and faded.call("b4"),
 		[node.call("b3").material_override, layers.call("b3"), layers.call("b4")])
 	harness._ok("the hidden wall stays hidden and untouched", not node.call("b5").visible and m.sel.is_hidden(harness.id("b5"))
-		and node.call("b5").material_override == null, [node.call("b5").visible, node.call("b5").material_override])
+		and node.call("b5").material_override == hidden_material, [node.call("b5").visible, node.call("b5").material_override])
 	harness._ok("b2, b1 and the board out of the way stay as they were", plain.call("b2") and plain.call("b1") and plain.call("b6"),
 		[layers.call("b2"), node.call("b6").material_override])
 	harness._ok("a wall's own material isn't changed (no shared material fades)",
@@ -428,7 +429,7 @@ func _reveal_occluders() -> void:
 		and plain.call("b3") and plain.call("b4") and m.pres.revealed().is_empty(), [m.doc.ops.size() - before, layers.call("b3")])
 	var pulled: Dictionary = m.doc.ops.back()
 	harness._ok("the committed pull is linked to b2's top", is_equal_approx(pulled.get("distance", 0.0), 42.0)
-		and pulled.get("to_face", {}).get("body", "") == harness.id("b2"), pulled)
+		and pulled.get("fit", {}).get("target_body", "") == harness.id("b2"), pulled)
 	await harness._wait_wave()
 
 

@@ -42,7 +42,6 @@ Behaviour choices: a target that is not plain stock (pocketed, mirrored, pulled)
 Follow-up: linked Move (William, 04:47, "this should work for move as well") reusing `_tie_to_face` and `tie_plane`.
 Follow-up: T345 linked values (÷2 to a face) and the A61/H506 face links overlap with this binding; build them on the same SSTie* properties.
 Follow-up: when the target is not plain stock the length is set by the worker, so an edit made in FreeCAD itself does not follow until Napkin's next edit.
-Follow-up: run viewport/tests/quick/push.gd `_linked_pull` and try the gesture in the app with Godot.
-Follow-up: this machine's full worker scenario run has 32 failures (solid tools, arcs, regions, failed saves, h522 chamfer, history fillet/chamfer while stepped back, h401 seam); main has the same 32 here, so they come from FreeCAD 26.3, not this job.
 For the integrator: protocol 74 → 75 (`to_face.body`, `pad_face` ties); docs/protocol.md's header said 73 although serve.py said 74, now both say 75.
+Integrator review: the mirrored chain followed resizing, undo, redo, reopening and a further edit on macOS.
 Result: bd204e7; 97_plane_fit_refit 65/0, 99_cut_ties 46/0, 99_ties 21/0, 99_edit_composite 185/1 (same failure on main), test_op_contracts 502/0, test_runs 13/0, test_undo_untouched 36/0, test_field_audit 30/0, test_update_old_files 25/0, test_native 92/0, test_combos 61/0, full scenario 2819/32 (main 2799/32, same failures), viewport untested; pulls and blind cuts that end on another board's face stay linked to it.
