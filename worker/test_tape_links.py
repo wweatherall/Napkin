@@ -600,5 +600,21 @@ check("a piece pulled off a loft's side is taken and leaves its height reading",
       (bad(s), size(s, 'C', 0)))
 s.close()
 
+# ---------- 16. challenger round 11: a board rebuilt on other axes (a Solid Tools trim) breaks the link ----------
+s = Session(os.path.join(tmp, 'tape-round11.FCStd'), fresh=True)
+wall = base + [dict(id='w1r', type='rect', plane=dict(normal=[0, -1, 0], origin=[0, 400, 0]), corner=[0, 0], size=[120, 40]),
+               dict(id='w1p', type='new_board', target=dict(rect='w1r'), distance=18, body='D')] + box('E', (50, 370, 10), (20, 40), 10)
+s.sync(wall)
+wall += [tape_edit(s, 'C', 'Constraints.Length', 'w2', dict(point=[0, 382, 0], body='D'), dict(point=[120, 400, 0], body='D'))]
+s.sync(wall)
+before = size(s, 'C', 0)
+s.sync(wall + [dict(id='w3', type='solid', kind='trim', targets=['E', 'D'])])
+check('a trim that rebuilds a wall-drawn board on other axes breaks the link and keeps the number', not bad(s)
+      and not links(s) and near(size(s, 'C', 0), before) and broken(s, 'C'), (bad(s), len(links(s)), size(s, 'C', 0), before))
+s.sync(wall + [dict(id='w4', type='rotate', targets=['D'], centre=[0, 400, 0], axis=[0, 0, 1], angle=30), move('D', (5, 0, 0), 'w5')])
+check('turning and moving that board keeps the link', not bad(s) and len(links(s)) == 1 and near(size(s, 'C', 0), before),
+      (bad(s), len(links(s)), size(s, 'C', 0)))
+s.close()
+
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

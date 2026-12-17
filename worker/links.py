@@ -391,21 +391,53 @@ class LinkActions:
             t = (p - origin).dot(axis)
             share = next((f for f in (0.0, 0.5, 1.0) if size > TOL and abs(t - f * size) <= self.TAPE_SNAP_MM), None)
             spec.append(["share", share] if share is not None else ["mm", t])
-        return {"body": body_id, "axes": spec}
+        return dict({"body": body_id, "axes": spec}, **self._tape_stamp(board, axes))
+
+    def _tape_stamp(self, board, axes):
+        """What a stored end's shares were read along: the board's definition, the box's axes in its own frame (the
+        same after a move or a turn) and in the world. An op that rebuilds the board (a Solid Tools trim makes a new
+        body) may give other axes, where the stored shares would mean other points (challenger round 11)."""
+        dfn, fr = self.board(board).definition_frame()
+        r = lambda v: [round(float(c), 9) for c in v]
+        return {"def": getattr(dfn, "Name", ""), "frame": [r(fr.dir(a)) for a in axes], "wax": [r(a) for a in axes]}
+
+    @staticmethod
+    def _same_axes(was, now):
+        return was is not None and len(was) == len(now) and all(V(*a).dot(V(*b)) >= 1 - 1e-6 for a, b in zip(was, now))
 
     def tape_point(self, anchor):
-        """The world point of a stored tape end now, or None when its board is gone."""
+        """The world point of a stored tape end now, or None when its board is gone or was rebuilt on other axes."""
+        return self._tape_read(anchor)[0]
+
+    def _tape_read(self, anchor):
+        """(the end's world point now or None, its stamp now or None)."""
         if "world" in anchor:
-            return vec(anchor["world"])
+            return vec(anchor["world"]), None
         board = self.bodies().get(anchor.get("body", ""))
         box = self.tape_box(board) if board is not None else None
         if box is None:
-            return None
+            return None, None
         origin, axes, sizes = box
+        stamp = None
+        if "frame" in anchor:
+            stamp = self._tape_stamp(board, axes)
+            same = (self._same_axes(anchor["frame"], stamp["frame"]) if anchor.get("def") == stamp["def"]
+                    else self._same_axes(anchor.get("wax"), stamp["wax"]))   # rebuilt: it mustn't turn in place
+            if not same:
+                return None, None  # the board was rebuilt on other axes: the end can't be found again, the link breaks
         p = V(origin)
         for axis, size, (kind, x) in zip(axes, sizes, anchor["axes"]):
             p = p + axis * (float(x) * size if kind == "share" else float(x))
-        return p
+        return p, stamp
+
+    @staticmethod
+    def _tape_restamp(link, *reads):
+        """Keep each end's stamp current after an op (a turn changes its world axes, a rebuild its definition), so the
+        next rebuild is checked against where the board is now."""
+        import json
+        for prop, (end, stamp) in zip(("SSEndA", "SSEndB"), reads):
+            if stamp is not None and any(end.get(k) != v for k, v in stamp.items()):
+                setattr(link, prop, json.dumps(dict(end, **stamp)))
 
     @staticmethod
     def tape_measure(a, b, along):
@@ -699,7 +731,7 @@ class LinkActions:
                     self.doc.removeObject(link.Name)
                     continue
                 a_end, b_end = self._tape_ends(link)
-                a, b = self.tape_point(a_end), self.tape_point(b_end)
+                (a, stamp_a), (b, stamp_b) = self._tape_read(a_end), self._tape_read(b_end)
                 owner = self.bodies().get(link.SSOwner)
                 gone = getattr(link, "SSAlongBody", "") and link.SSAlong.Length > 1e-9 and self._tape_along(link) is None
                 if a is None or b is None or gone:   # an end, or the board its direction turns with, is gone
@@ -707,6 +739,7 @@ class LinkActions:
                     if owner is not None:
                         changed.extend(plane_fit.family_bodies(self, owner))
                     continue
+                self._tape_restamp(link, (a_end, stamp_a), (b_end, stamp_b))
                 distance = self.tape_measure(a, b, self._tape_along(link))
                 if abs(distance - link.Distance.Value) <= 1e-7:
                     continue
