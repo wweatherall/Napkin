@@ -37603,3 +37603,148 @@ For the integrator: The running hopper needs to load the merged code on its next
 Result: d597b2cc; 650 tools checks passed plus disposable before/after probes; retained pair windows through individual grace periods, retried unconfirmed closes and protected replacement workers.
 
 Resolution: merged into main by the integrator, 2026-12-16.
+
+### H615 — Show recent Hopper and integrator actions at startup with history on demand (T387)
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: medium
+Kind: tooling
+Item: T387
+Completes: T387
+References: T387, T385, H613, P74, G15
+
+Today (2026-12-16): job.py keeps 100 events. integrate.py records individual merges through record_journal. One ten-job batch filled all five recent startup lines. The parent comitatus IM_THE_INTEGRATOR.py calls the tick and recent_activity across integrator logs.
+Reading path: tools/job.py event, record_journal, tick and wake handling, tools/integrate.py both merge paths, tools/startup.py journal_lines, tools/integrator.py log_note. Read the parent IM_THE_INTEGRATOR.py outside Napkin.
+Touches: tools/job.py, tools/integrate.py, tools/startup.py, tools/HISTORY.py (new), (not tools/test_integrate.py: preserve merge semantics and use disposable history probes)
+
+Request:
+- Give the incoming integrator a compact current Hopper summary and three recent meaningful actions across sessions. Reuse the tick for live counts and waiter status. Replace the five recent work lines within their existing space. Preserve access to human notes and personal journal. No manual steps, extra startup prose, daemon or new tracked runtime files.
+- Reuse existing events and logs. Fill only real gaps such as failed merge or rollback, relaunch, wake delivery or acknowledgement, and failed window cleanup. Collapse a batch into one outcome. Keep questions, returns and failures visible. Never claim an unpushed merge was pushed. Omit heartbeat noise, secrets and raw prompts.
+- Provide a read-only text command, default 20 newest actions, with limit and job filter. Keep history bounded and best effort. Supply the exact minimal parent IM_THE_INTEGRATOR.py change for cedar to apply at integration, with a fallback for older projects. Do not edit the parent checkout from the worker.
+
+What can fail:
+- Partial or absent records block startup or duplicate actions. Check empty, old, mixed and truncated inputs, ordering and a ten-job batch.
+- Stale events contradict current state. Check a failed gate, rollback, successful retry, missed wake and later acknowledgement against live counts.
+
+Checks: Supply disposable before/after startup excerpts and line counts, filtered history and evidence the read path has no side effects. Use normal affected checks and G15.
+
+Response — Claude (claude-opus, cloud session for William), 2026-12-17:
+Branch `claude/napkin-h615-activity-feed`, commit f40ebc6. Taken outside the hopper, at William's request: no queue
+claim, no `job.py` gate. Done on Linux; no Godot (tools-only job, so nothing in the viewport to run).
+- `tools/HISTORY.py` (new, read-only): reads the queue's events from `napkin-jobs.json` (plain read, no lock, no
+  write), every `*-integrator/Log.md` under 04_Personal_Space (Journals and coders' Logs stay out) and the old
+  `napkin-integrator-journal.log` for a checkout without spaces. The same action in a Log and the queue shows once
+  (the Log's, which names who). One-job merge lines by one session within a minute are one batch line; the same wake
+  line within 30 min shows once with a count. Questions, returns, stopped merges, failed gates, failed pushes, failed
+  window cleanup and relaunches always show; `passed_over` and `taken` don't. A merge says "(pushed)" only when its
+  recorded commit is an ancestor of `origin/main`, "(not pushed)" when not, nothing when the record has no commit. A
+  failure whose jobs have all merged since gets "; since merged". Answers, questions and messages to coders are cut to
+  60 characters, every line to 160, and token-like strings are masked.
+  `python3 tools/HISTORY.py [--limit N] [--job H0NN]`, default 20, listed in tools/README.md.
+- `HISTORY.startup_lines(root, member)`: five lines in place of the parent's five Log lines: "Hopper now" (working,
+  asking, done from the queue; hopper and waiter state and any unacknowledged wake from job.py's own read-only helpers,
+  the same ones the tick prints from), the three newest actions (skipping messages to coders and wake
+  acknowledgements), then how to see more.
+- Gaps filled: integrate.py logs a batch as one line with its merge commit (was one line per job, no commit), a
+  single merge's line now carries its commit, a merge that began and then stopped ("merge of <branch> stopped: <why>"),
+  a failed batch gate and a failed batch commit (both "nothing pushed") and a failed push. The hopper records wake
+  delivery (first attempt, a change of status, the last attempt) and acknowledgement as `wake` queue events, through a
+  `record=` callback, since it already holds the queue lock there; the tick's acknowledgement goes in the Log. Merge
+  semantics are unchanged: each addition is a fail-open `record_journal` call after the step's own work.
+- Parent change for cedar: `docs/proposals/H615-IM_THE_INTEGRATOR.diff` (`git apply` in comitatus; checked with
+  `git apply --check` against comitatus 4f45b69). It calls `HISTORY.startup_lines` and falls back to
+  `recent_activity` when the code base has no HISTORY.py. The parent checkout was read, not edited.
+- Before (the parent's `recent_activity`, 5 lines) and after (`startup_lines`, 5 lines) on the probe's history:
+    [astra-integrator] 2026-12-17 03:39 merge of codex/h404 stopped: gate failed: test_integrate.py
+    [astra-integrator] 2026-12-17 03:38 returned H403 (claude): the test it adds never runs
+    2026-12-17 03:34 merged H402 (gemini/h402) at 8269441
+    2026-12-17 03:33 merged H400, H401 as a batch at 69df700
+    2026-12-17 03:28 batch gate failed for H400, H401: reset main to 8269441 (nothing pushed)
+  ->
+    Hopper now: 1 working, 1 asking, 1 done; hopper not running, waiter absent
+    12-17 03:42 [queue] relaunched H406 (codex) with full permissions
+    12-17 03:42 [queue] window cleanup failed: window claude H402: no tab; will retry
+    12-17 03:39 [astra-integrator] merge of codex/h404 stopped: gate failed: test_integrate.py
+    More: python3 tools/HISTORY.py [--limit N] [--job H0NN]
+- Checks: `probes/H615-history/probe.py [--show]` builds a throwaway comitatus layout with a bare origin and checks
+  empty, old (journal only), mixed and truncated records, ordering across sources, a ten-job batch in the old per-job
+  form and the new one-line form, a failed gate then its merge, a pushed and an unpushed merge, a missed wake and its
+  acknowledgement, failed window cleanup, a relaunch, masking, the job filter and limit, and that reading leaves every
+  file's mtime and contents as they were: 26 passed, 0 failed (three runs).
+- Tests: tools/test_integrate.py 251 passed (before and after the change), test_integrator 37, test_job_digest 6,
+  test_readme_help 44 (HISTORY.py's `--help`). test_sweep: 4 passed, 2 failed, the same 2 on main here (process
+  cleanup on this Linux machine). Quick test not run: it needs Godot.
+Changed from the brief: tools/startup.py unchanged; its journal_lines only serves a checkout without personal spaces, and HISTORY.py reads that same file.
+Changed from the brief: one new committed probe, probes/H615-history/probe.py, as the repeatable evidence; tools/test_integrate.py untouched.
+Behaviour choices: start-up shows the three newest actions other than messages to coders and wake acknowledgements, which stay in HISTORY.py; G15, P74.
+Behaviour choices: "pushed" only from origin/main's ancestry of a recorded commit, never from the record's words; older records without a commit say nothing; G15.
+Behaviour choices: a batch is one-job merges by one session within 60 s (old records) or one "as a batch" line (new ones); the same wake line within 30 min shows once with a count.
+Follow-up: cedar applies docs/proposals/H615-IM_THE_INTEGRATOR.diff in comitatus at integration.
+Follow-up: on William's Mac, run python3 tools/HISTORY.py once against the real queue and Logs and look at the start-up block after the parent change.
+Result: f40ebc6; probe 26/26, tools tests as on main; recent Hopper and integrator actions in five start-up lines and python3 tools/HISTORY.py, with batches, pushes, stopped merges and wakes recorded
+
+Resolution: merged into main by the integrator, 2026-12-16.
+
+### H601 — Drill screws along the local normal of a curved face (T336)
+
+Author: cedar | Date: 2026-12-15 | Status: resolved | For: large, gemini
+Kind: fix
+Item: T336
+Completes: T336
+References: T336, G10, A03, G08, P42, H350, H569
+Brief effort: files_read=6 questions=0 revisions=0 full=true
+
+Today (2026-12-15): FreeCAD accepts native plain and countersunk radial holes that persist across reopen. Napkin rejects the side point [18,24,40] mm on the same 60 mm cylinder. The resolver filters to planes, the worker uses a midpoint normal and plane projection, and the hover snap projects to a tangent plane.
+Reading path: probes/T336-curved-hole/probe.py, viewport/tools/hole_tool.gd _target and mouse_moved through commit, worker/model.py resolve_face, worker/hole.py op_hole and edit_frame, worker/scenario/87_hole_tool.py and 90_mirrored_hole.py.
+Touches: viewport/tests/quick/hole.gd, (not viewport/test_tools.gd: use existing hole quick fixtures), viewport/tools/hole_tool.gd, viewport/tests/quick/hole_tool.gd, worker/hole.py, worker/model.py, worker/scenario/87_hole_tool.py, worker/scenario/90_mirrored_hole.py, (not worker/test_combos.py: existing native hole scenarios cover placement), (not worker/test_native.py: existing native hole scenarios cover placement), (not worker/test_op_contracts.py: existing native hole scenarios cover placement), (not worker/test_properties.py: existing native hole scenarios cover placement), (not worker/test_runs.py: existing native hole scenarios cover placement), (not worker/test_scenario.py: existing native hole scenarios cover placement), (not worker/test_undo_untouched.py: existing native hole scenarios cover placement), probes/T336-curved-hole/probe.py
+
+Request:
+- Implement curved screw placement end to end. Support cylindrical sides including off-axis picks. Resolve the exact picked surface and its oriented local normal for holes only. Preserve planar snaps, old operations and plane requirements of other tools. Keep native editable holes. Match hover, click, screw head, drilling direction and wave feedback.
+- Keep the intended body and placement through transforms and replay. Reject ambiguous or unsupported surfaces safely with a specific G10 reason. Explain the supported surface set and any limits.
+
+What can fail:
+- A faceted pick drills at the wrong angle or through the wrong wall. Check: `worker/scenario/87_hole_tool.py` verify actual native geometry at two distinct azimuths, including the probe point, plain and countersunk, blind and through. Compare after undo, redo and reopening.
+- Mirroring reverses the drill. Check: `worker/scenario/90_mirrored_hole.py` exercise transformed placement and verify inward cut and unchanged planar control.
+- A snap jumps off the side or an invalid hit damages the model. Check: `viewport/tests/quick/hole_tool.gd` drive real hover and click, compare preview and resulting hole, check refusal leaves prior work intact.
+
+Checks: Reproduce with the native probe first. Run focused FreeCAD and viewport checks and normal submission. Challenger should independently try a seam, a rim and a transformed body. Supply measured geometry and steps for any failure.
+
+Response — Claude (claude-opus, cloud session for William), 2026-12-17:
+Branch `claude/napkin-open-jobs-pa4ot1`, commit a5f600c. Taken outside the hopper, at William's request (nothing was
+running): no queue claim, no `job.py` gate. Done on Linux with FreeCAD 1.1.3 (conda-forge); Godot could not be
+installed here (its download host was refused), so the viewport half is not done.
+- Reproduced first: `probes/T336-curved-hole/probe.py` on main gave native holes OK (plain 912.2754 mm^3, countersunk
+  944.1365 mm^3, both survive reopen) and Napkin's `failed: no face of 'b1' faces [0.6, 0.8, 0] through [18, 24, 40]`.
+  After: Napkin's hole at that point is OK and removes 912.2754 mm^3, the native figure to the digit.
+- worker/hole.py: `resolve_drill_face` tries `resolve_face` (planes, unchanged) and only on a miss looks at round
+  faces: a Cylinder face within MESH_SAG (0.1 mm, the window's tessellation) of the pick whose local normal is within
+  30 degrees of the pick's. `drill_frame` puts the centre on the exact surface (`Surface.parameter`/`value`) and takes
+  `face.normalAt(u, v)` there, so a facet pick drills square to the real surface. Other tools' `resolve_face` is
+  untouched, so their plane requirements stand.
+- Found on the way: a hole into any face looking along X (a board's end, a dowel's side at 0 or 180 degrees) failed
+  on main with `zero-length vector`: the sketch's x direction was the normal itself. Fixed by picking Z there; the old
+  choice is kept everywhere else, so existing files rebuild the same sketches.
+- Supported surface set: Plane and Cylinder (dowels, round sides, rounded edges). A cone, a loft's tapered side, a
+  torus or a spline is refused: "a hole goes into a flat face or a round side; that face of <board> is curved another
+  way (<FreeCAD surface type>)". A pick between two faces (a rim, normal halfway) is refused as no face. Limit: a
+  countersink on a round side starts on the tangent plane at the pick (FreeCAD's own behaviour), so its rim is a
+  little smaller across the curve than along it.
+- Checks (worker/scenario/87_hole_tool.py, 90_mirrored_hole.py): a 60 mm dowel at the probe's azimuth (53 degrees)
+  and at 200 degrees, each plain through, countersunk through, blind 15 and countersunk blind 20; 0 and 180 degrees
+  (the surface's seam is at 0); a facet pick 0.05 mm inside with its normal 5 degrees off; a dowel rotated 90 degrees
+  about X; a mirrored dowel (the hole goes into the source, inward on both, wall square at the pick, reflected on the
+  source); refusals leave no sketch or Hole; undo, redo, save, reopen and a rebuild from the journal give the same
+  holes and volume. Each hole's wall axis passes within 1e-4 mm of the pick along the surface normal, and the volume
+  removed matches the same drill cut from an exact cylinder to 0.1% (two round faces meet along curves OCC
+  approximates, so two exact-looking booleans differ by up to 0.07%; the axis check is the sharp one).
+- Tests (Linux, FreeCAD 1.1.3), every worker test file before (main 6b5caf3) and after: all equal except
+  test_scenario, 2837 -> 2941 passed; the same 5 failures on both (99_arcs.py and 99_regions.py raise, and three
+  failed-save checks: this machine runs as root, so the forced save failure doesn't fail). test_drawing.py and
+  test_link_composite.py didn't finish on either, so they say nothing here. Quick test not run: it needs Godot.
+Integrator review of PR #1 on macOS: The real hover snapped to 30.664 mm on a 30 mm radius dowel. FreeCAD removed nothing. The integration fix uses adjacent mesh facets separated by a tessellation edge to estimate the radial pick and skips planar snapping there. FreeCAD checks the oriented normal and resolves the exact surface. Real polygon creases stay flat. Adapted the earlier local H601 viewport tests, added the polygon regression, and verified all 20 checks in Godot. Native seam, rim and tilted near-rim probes passed.
+Changed from the brief: probes/T336-curved-hole/probe.py unchanged; it now prints the Napkin hole as ok, which is the evidence.
+Behaviour choices: round faces matched within 0.1 mm and 30 degrees of the pick (the window's mesh sag; a small dowel's coarse facets), drilled along the exact surface normal; G08, A03, H350.
+Behaviour choices: only Cylinder among curved surfaces; anything else refused naming its FreeCAD surface type; G10.
+Follow-up: in the app, try a seam, a rim and a turned or mirrored dowel by hand (the challenger's list).
+Result: a5f600c; native cylindrical drilling and X-facing planar holes, with a local viewport correction for radial picks. All 20 focused Godot checks and native seam, rim and tilted near-rim probes passed on macOS.
+
+Resolution: merged into main by the integrator, 2026-12-16.

@@ -144,6 +144,88 @@ func run() -> void:
 	harness._ok("restoring the countersink branch draws its Hole draft at once",
 		m.doc.ops.back() == drilled_op and not gesture.is_empty() and _draft_vertices(drilled_id) == gesture)
 	await harness._wait_wave()
+
+	# Curved (cylindrical) face (T336, H601): real hover & click, preview matches resulting hole, refusal leaves prior work intact.
+	var cyl := [
+		{"id": "c1", "type": "circle", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "radius": 30},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "c1"}, "distance": 80, "body": "b1"},
+	]
+	await harness._fresh("hole_tool_curved", cyl)
+	var doc = m.doc
+	var pres = m.pres
+	var ov = m.overlay
+	var cb1 := harness.id("b1")
+	var cyl_whole := _volume(pres.body_tris[cb1])
+	tool.size = ""
+	tool.cut = "countersink"
+	tool.depth_mode = "through"
+	m.set_tool("hole")
+	await harness._frames(2)
+	var side_pt := Vector3(18, 24, 40)
+	await harness._view(Vector3(0, 0, 40), 37, -10, 0.28)
+	await harness._drag_to(side_pt, 2)
+	await harness._frames(2)
+	var hc: Vector3 = tool.hover.get("center", Vector3.ZERO)
+	var hn: Vector3 = tool.hover.get("n", Vector3.ZERO)
+	var radial_r := Vector2(hc.x, hc.y).length()
+	var want_n := Vector3(hc.x, hc.y, 0.0).normalized() if radial_r > 1.0 else Vector3.ZERO
+	var hdepth: float = tool.hover.get("depth", 0.0)
+	harness._ok("curved hover stays on cylinder side with smooth local normal and full through depth",
+		ov.mesh != null and tool.hover.get("body", "") == cb1
+		and absf(radial_r - 30.0) < 0.25 and hn.dot(want_n) > 0.998 and absf(hdepth - 60.0) < 1.5,
+		[tool.hover, radial_r, hn.dot(want_n)])
+	await harness._click_at(side_pt)
+	var cur_holes: Array = doc.ops.filter(func(o): return o.type == "hole")
+	var cop: Dictionary = cur_holes.back() if not cur_holes.is_empty() else {}
+	var cop_n := Vector3(cop.face.normal[0], cop.face.normal[1], cop.face.normal[2]) if cop.has("face") else Vector3.ZERO
+	harness._ok("curved click sends hole op matching hover normal and body",
+		cur_holes.size() == 1 and cop.get("face", {}).get("body") == cb1 and cop_n.dot(hn) > 0.999, cop)
+	await harness._wait_wave()
+	await harness._wait_confirm()
+	var cyl_after := _volume(pres.body_tris[cb1])
+	var cyl_drilled := cyl_whole - cyl_after
+	var cyl_pred: float = tool.hole_volume(tool.spec(), 60.0)
+	harness._ok("FreeCAD drills curved #8 countersunk through hole matching draft prediction",
+		cyl_pred > 0.0 and absf(cyl_drilled - cyl_pred) <= 0.05 * cyl_pred, [cyl_drilled, cyl_pred])
+
+	# An invalid curved hit (inverted normal) is refused and leaves the prior curved hole intact (G10).
+	var rej = m.rejections
+	rej.reject_note = ""
+	rej.last_reject_note = ""
+	var ops_before: int = doc.ops.size()
+	tool.commit({"body": cb1, "n": Vector3(0.6, 0.8, 0.0), "center": Vector3(-18.0, -24.0, 20.0), "depth": 0.0})
+	await harness.until(func(): return rej.reject_note != "" and doc.ops.size() == ops_before, 5000)
+	await harness._wait_wave()
+	var cyl_after_refusal := _volume(pres.body_tris[cb1])
+	harness._ok("refused curved hole explains why and leaves prior hole and cylinder volume intact",
+		doc.ops.size() == ops_before and rej.reject_note.contains("no face of")
+		and absf(cyl_after_refusal - cyl_after) < 0.1,
+		[doc.ops.size(), ops_before, rej.reject_note, cyl_after_refusal, cyl_after])
+	rej.last_reject_note = ""
+	rej.reject_note = ""
+
+	# A many-sided prism has actual creases, even if its facets look smooth.
+	await harness._fresh("hole_tool_polygon", [
+		{"id": "poly", "type": "polygon", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "radius": 60, "sides": 18},
+		{"id": "pad", "type": "new_board", "target": {"rect": "poly"}, "distance": 80, "body": "b1"},
+	])
+	var facet := Vector3(59.36677, 3.59121, 40)
+	var outward := Vector3(cos(deg_to_rad(10)), sin(deg_to_rad(10)), 0)
+	harness._ok("the 18-sided prism keeps its flat drill plane",
+		tool._round_pick(harness.id("b1"), facet, outward).is_empty())
+	var polygon_id := harness.id("b1")
+	var whole_prism := _volume(pres.body_tris[polygon_id])
+	tool.size = "Custom"
+	tool.custom_d = 4.4
+	tool.cut = "plain"
+	tool.depth_mode = "blind"
+	tool.blind_depth = 15.0
+	tool.commit({"body": polygon_id, "n": outward, "center": facet, "depth": 15.0})
+	await harness._wait_wave()
+	await harness._wait_confirm()
+	var removed := whole_prism - _volume(pres.body_tris[polygon_id])
+	harness._ok("blind hole on the polygon side follows its real plane",
+		absf(removed - PI * 2.2 * 2.2 * 15) < 4.0, removed)
 	# leave the strip as it was for other sections
 	tool.size = ""
 	tool.cut = "countersink"

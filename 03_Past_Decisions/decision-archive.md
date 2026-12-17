@@ -416,6 +416,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | Done |
 | T333 | After the window cleanup: what next, from H477's measure (docs/proposals/phase-3-measur... | Done |
 | T335 | Push/Pull default: woodworking pulls are mostly a separate piece, not Join (William 202... | Done |
+| T336 | Screw (hole tool) on curved faces: William asked 'do screws not work on curved surfaces... | Done |
 | T337 | Screw wave and failure: amber wave should run down the screw's shaft from the head, sho... | Done |
 | T338 | Two separate things (William 2026-12-11 feedback 174016 and 173410; corrected by Willia... | Done |
 | T339 | Model history: genie-out-of-the-bottle effect on open and a small ghost picture per ste... | Done |
@@ -453,6 +454,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T382 | Share the radius gesture between Circle and Polygon | Done |
 | T385 | Deliver Hopper wake-ups to the current integrator and expose missed delivery | Done |
 | T386 | Investigate worker Terminal windows left open after job and pair transitions | Done |
+| T387 | Show recent Hopper and integrator actions at startup with more history on demand | Done |
 
 ## Details
 

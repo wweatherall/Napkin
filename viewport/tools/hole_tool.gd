@@ -161,14 +161,89 @@ func typed(txt: String) -> void:
 
 # ---------------- hover and click ----------------
 
+# Cache the picked mesh's planar patches. A real edge between two flat
+# polygon sides must never be smoothed into a cylinder.
+var _mesh := PackedVector3Array()
+var _edges := PackedVector3Array()
+var _patches: ToolContext.SelectionView.FaceRegions
+var _features := {}
+
+
+func _round_pick(body: String, point: Vector3, n: Vector3) -> Dictionary:
+	var tris := ctx.model.triangles(body)
+	var edges := ctx.model.edges(body)
+	if _patches == null or tris != _mesh or edges != _edges:
+		_mesh = tris
+		_edges = edges
+		_patches = ToolContext.SelectionView.FaceRegions.new(tris, edges)
+		_features.clear()
+		for i in range(0, edges.size(), 2):
+			_features[Geo.edge_key(edges[i], edges[i + 1])] = true
+	# Physics picks can lie slightly outside the display mesh. Find the
+	# nearest patch under the pick, within FreeCAD's 0.1 mm mesh tolerance.
+	var index := -1
+	var best := 0.101
+	for i in _patches.faces.size():
+		var patch := _patches.faces[i]
+		if n.dot(patch.normal) < 0.866: continue
+		var dist := absf((point - patch.point).dot(patch.normal))
+		if dist >= best: continue
+		var vertices: PackedVector3Array = patch.tris
+		for j in range(0, vertices.size(), 3):
+			if Geometry3D.ray_intersects_triangle(point + n, -n, vertices[j], vertices[j + 1], vertices[j + 2]) != null:
+				index = i
+				best = dist
+				break
+	if index < 0: return {}
+	var face := _patches.faces[index]
+	for key in face.edges:
+		if _features.has(key): continue
+		for other in _patches.by_edge[key]:
+			if other == index: continue
+			var neighbor := _patches.faces[other]
+			var dot: float = face.normal.dot(neighbor.normal)
+			if dot < 0.85 or dot > 0.999999: continue
+			# Adjacent cylinder facets share a generator. In the section
+			# perpendicular to it their two chords determine the circle.
+			var edge: Array = _patches.segments[key]
+			var a: Vector3 = edge[0]
+			var axis: Vector3 = (edge[1] - a).normalized()
+			var u := _chord(face.tris, a, axis)
+			var v := _chord(neighbor.tris, a, axis)
+			var cross := u.cross(v)
+			if cross.length_squared() < 1e-10: continue
+			var center := (v.cross(cross) * u.length_squared() + cross.cross(u) * v.length_squared()) / (2.0 * cross.length_squared())
+			var radial := (point - a).slide(axis) - center
+			var normal := radial.normalized()
+			if normal.dot(n) < 0: normal = -normal
+			var correction := center.length() - radial.length()
+			if absf(correction) <= 0.101 and normal.dot(n) > 0.866:
+				return {"point": point + correction * radial.normalized(), "normal": normal}
+	return {}
+
+
+static func _chord(tris: PackedVector3Array, a: Vector3, axis: Vector3) -> Vector3:
+	var longest := Vector3.ZERO
+	for vertex in tris:
+		var chord := (vertex - a).slide(axis)
+		if chord.length_squared() > longest.length_squared(): longest = chord
+	return longest
+
+
 func _target(screen: Vector2) -> Dictionary:
-	"""The board face under the cursor and the centre Circle would snap to there, on that face's plane."""
+	"""Use the radial pick on a round side and Circle's planar snaps on a flat face."""
 	var hit := ctx.pick.hit(screen)
 	if not hit.get("hit", false): return {}
 	var body: String = hit.get("body", "")
 	if hit.get("rect", "") != "": body = ctx.model.profile(hit.rect).get("on", "")
 	if body == "" or not ctx.model.has_body(body): return {}
 	var n := Geo.clean_normal(Vector3(hit.normal))
+	if hit.get("rect", "") == "":
+		var radial := _round_pick(body, hit.point, n)
+		if not radial.is_empty():
+			var snap := {"hit": true, "body": body, "rect": "", "snap": "on face",
+				"point": radial.point, "normal": radial.normal}
+			return {"body": body, "n": radial.normal, "center": radial.point, "snap": snap}
 	var p := ctx.pick.snap(hit, screen)
 	var c: Vector3 = p.get("point", hit.point)
 	c -= n * (c - Vector3(hit.point)).dot(n)        # a snap off this face's plane comes onto it

@@ -13,6 +13,7 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 ## Jobs (integrator)
 - `CHECK_THE_JOB_BOARD.py` — the live job queue (`job.py status [--all]`). (`--help`)
 - `INTEGRATOR_TICK.py` — the integrator's heartbeat on one screen: what needs you, quota, hopper (`job.py tick --as <session>`). (`--help`)
+- `HISTORY.py` — recent Hopper and integrator actions across sessions, newest first, read-only (`--limit N`, `--job H0NN`). (`--help`)
 - `WAIT_FOR_THE_NEXT_JOB.py` — wait for the next coder or queue event (`job.py watch --next`). (`--help`)
 - `ANSWER_A_WORKERS_QUESTION.py` — `H0NN "<answer>" [--from integrator|william]` answers a waiting coder (`job.py answer`). (`--help`)
 - `TELL_A_RUNNING_WORKER.py` — `H0NN "<message>" --as <session>` types a message into a running coder's tab (`job.py tell`). (`--help`)

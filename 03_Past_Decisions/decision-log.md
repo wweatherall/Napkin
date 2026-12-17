@@ -456,7 +456,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T331 | Try what merged on 2026-12-11 in the app (rebuild with tools/BUILD_THE_APP.sh): grid sn... | Open |
 | T332 | Worker board kinds (architecture review 2026-12-11, Part 1 item 3): keep each operation... | Open |
 | T334 | Pull end taken from another object's face should stay linked to it (William, feedback 2... | On the board (H600) |
-| T336 | Screw (hole tool) on curved faces: William asked 'do screws not work on curved surfaces... | On the board (H601) |
 | T340 | Saving tells the truth and can't be blocked by the render (G09; from an outside review,... | In progress |
 | T341 | One test selection for every runner (from an outside review, 2026-12-11). | In progress |
 | T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | In progress |
@@ -470,7 +469,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T378 | Temporarily fade occluding objects during Push/Pull to expose usable snap targets | On the board (H605) |
 | T383 | Submit tool operations without manual sync calls | On the board (H610) |
 | T384 | Separate FreeCAD request scheduling from document state | On the board (H611) |
-| T387 | Show recent Hopper and integrator actions at startup with more history on demand | On the board (H615) |
 
 ## Tunables
 

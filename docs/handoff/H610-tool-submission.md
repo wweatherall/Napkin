@@ -1,6 +1,6 @@
 ### H610 — Submit tool operations without manual sync calls (T383)
 
-Author: cedar | Date: 2026-12-16 | Status: queued (after H605, H601) | For: large
+Author: cedar | Date: 2026-12-16 | Status: queued (after H605) | For: large
 Kind: refactor
 Item: T383
 Completes: T383
