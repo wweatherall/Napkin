@@ -213,8 +213,13 @@ func tip() -> String:
 		var face_idx: int = state.get("edge_face_idx", 0)
 		var names := ["Left","Right","Front","Back","Bottom","Top"]
 		var face: String = names[face_idx] if face_idx < names.size() else "Face %d" % (face_idx + 1)  # cut targets have more planar faces (worker: "Face N")
-		return "%s → %s face · %s · ⌥ end%s" % [state.edge_label, face, FIT_MODES[state.get("fit_mode", 0)],
-				" · Tab face" if state.options.size() > 1 else ""]
+		var tab := " · Tab face" if state.options.size() > 1 else ""
+		if state.get("tie_only", false):      # a drawn shape's end linked to that face (T334)
+			var pull := ""
+			if _pulling_off_face():
+				pull = " · " + PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
+			return "%s → %s face · linked%s%s" % [state.edge_label, face, pull, tab]
+		return "%s → %s face · %s · ⌥ end%s" % [state.edge_label, face, FIT_MODES[state.get("fit_mode", 0)], tab]
 	var snap: String = "to " + state["snap"] if state.get("active", false) and state.get("snap", "") != "" else ""
 	if not _pulling_off_face(): return snap
 	var mode: String = PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
@@ -441,9 +446,12 @@ static func _target_face_plane(target: Dictionary, face: int) -> Dictionary:
 
 
 func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
-	if state.has("region"): return     # a region push must not resize an entire stock face
+	"""The other board's face a push ends on (I40). A whole stock face pushed there becomes a `fit`; a shape drawn on
+	a board, pulled out of it or cut into it, ends on a parallel face and is tied to it (T334, H600: `to_face`
+	with its body). A region push never resizes a whole stock face."""
 	var previous: Dictionary = state.get("edge_fit", {})
 	state.erase("edge_fit")
+	state.erase("tie_only")
 	ctx.view.clear_face_highlight()
 	var body: String = pt.get("body","")
 	if pt.get("kind","") not in ["on edge","midpoint","endpoint"]:
@@ -455,10 +463,14 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 	var target := ctx.model.stock_frame(body)
 	if body == state.body or target.is_empty(): return
 	var source_size := 0.0
-	if state.rect != "":
+	var on_board := ""      # the board a drawn shape is pulled off or cut into: its end is tied, not fitted
+	if state.has("region"):
+		on_board = state.get("body", "")
+		if on_board == "": return
+	elif state.rect != "":
 		var profile := ctx.model.profile(state.rect)
 		if profile.get("kind", "rect") not in ["rect", "circle", "polygon"]: return
-		if profile.on != "" and not (ctx.ui.new_board() and state.dist > 0): return
+		if profile.on != "" and not (ctx.ui.new_board() and state.dist > 0): on_board = profile.on
 	else:
 		var src := ctx.model.stock_frame(state.body)
 		if src.is_empty() or src.fitted or not src.has("axes"): return
@@ -468,8 +480,9 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 			if absf(_vec(src.axes[i]).dot(state.n)) > 0.9999: source_size = src.sizes[i]
 		if source_size <= 0: return
 	var edge_point: Vector3 = pt.get("edge_point",pt.point)
+	if body == on_board: return
 	var push: Vector3 = state.n
-	if state.rect != "" and state.dist < 0: push = -push
+	if (state.rect != "" or on_board != "") and state.dist < 0: push = -push
 	var options := []
 	var face_count: int = 6 if target.get("rectangular", true) else target.get("planar_faces", []).size()
 	for face in face_count:
@@ -479,6 +492,7 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 		var plane_point: Vector3 = plane.point
 		var denom := outward.dot(push)
 		if absf(denom) < 0.00001: continue
+		if on_board != "" and absf(denom) < 0.9999: continue      # a tied end stays square to its pull: parallel faces only
 		if pt.has("normal"):
 			if outward.dot(pt.normal) < 0.999: continue
 		elif absf(outward.dot(edge_point - plane_point)) > 0.002: continue
@@ -506,6 +520,7 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 			if options[i].face == prev_idx: choice = i
 	state["edge_faces"] = faces
 	state["options"] = options
+	if on_board != "": state["tie_only"] = true
 	state["edge_body"] = body
 	state["edge_label"] = target.label
 	state["edge_point"] = edge_point
@@ -516,7 +531,7 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 func _choose_face(index: int) -> void:
 	var option: Dictionary = state.options[index]
 	state["choice"] = index
-	var mode: int = state.get("fit_mode", 0)
+	var mode: int = 0 if state.get("tie_only", false) else state.get("fit_mode", 0)
 	state["dist"] = option.far if mode == 2 else option.distance      # Fully reach: square at the last contact
 	state["edge_face_idx"] = option.face
 	state["edge_fit"] = {
@@ -541,7 +556,7 @@ func key(e: InputEventKey) -> bool:
 		if state.get("connect", false): _preview_connect()
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
-	if e.keycode == KEY_ALT and not state.has("edge_fit") and _pulling_off_face():
+	if e.keycode == KEY_ALT and (not state.has("edge_fit") or state.get("tie_only", false)) and _pulling_off_face():
 		state["flip_separate"] = not state.get("flip_separate", false)
 		state.erase("_preview_key")
 		_preview_push(state.dist)
@@ -549,6 +564,7 @@ func key(e: InputEventKey) -> bool:
 		return true
 	if e.keycode not in [KEY_TAB, KEY_ALT] or not state.has("edge_fit"): return false
 	if e.keycode == KEY_ALT:
+		if state.get("tie_only", false): return false      # a tied end is always square to its face
 		state["fit_mode"] = (state.get("fit_mode", 0) + 1) % FIT_MODES.size()
 		_choose_face(state.choice)
 	else:
@@ -770,6 +786,9 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 			if snapped_to_floor and d < 0 and on != "" and (state.rect != "" or state.has("region")) \
 					and not op.has("through"):
 				op["to_face"] = {"normal": Geo.dir3(state.n), "point": Geo.arr3(state.anchor + state.n * d)}
+			if not edge_fit.is_empty() and on != "" and not op.has("through"):
+				# the end is tied to that board's face, never to whatever else lies on its plane (T334, H600)
+				op["to_face"] = {"normal": edge_fit.face.normal, "point": edge_fit.face.point, "body": edge_fit.target_body}
 	var pr := _push_shape(d)
 	var piece := {"tris": pr, "style": "cut" if d < 0 else "draft", "line_color": Color(0.6, 0.35, 0),
 		"body_id": new_id, "replace": false}

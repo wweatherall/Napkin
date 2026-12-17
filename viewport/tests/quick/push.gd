@@ -113,6 +113,7 @@ func run() -> void:
 	m.doc.test_delay_ms = 0
 
 	await _pocket_floor_tie()
+	await _linked_pull()
 	await _hover_and_drag_cache()
 	await _filleted_strip()
 	await _rounded_top_pull_wall()
@@ -303,6 +304,59 @@ func _pocket_floor_tie() -> void:
 	volume = harness._bodies().get(body, {}).get("volume_mm3", 0)
 	harness._ok("after redo, pocket B follows A's depth again", m.doc.ops.back() == edit
 		and absf(volume - deep_volume) < 0.1, [m.doc.ops.back(), volume])
+
+
+func _linked_pull() -> void:
+	"""H600 / T334: a shape pulled to another board's corner stays on that board's face; a typed distance doesn't."""
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + harness._plank(2, Vector3(300, 0, 0), Vector3(40, 40, 60))
+	await harness._fresh("linked_pull", ops)
+	await harness._view(Vector3(200, 50, 30), -30, -40, 0.6)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	var push = m.tools["push"]
+	var corner := Vector3(300, 0, 60)                   # b2's top corner: an explicit snap on another board
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(corner, 10)
+	var linked_tip: String = push.tip()
+	await harness._key(KEY_ALT)                         # join into the board it was drawn on
+	var joined_tip: String = push.tip()
+	harness._ok("the tip names the linked face", "Top face · linked" in linked_tip and "Top face · linked" in joined_tip,
+		[linked_tip, joined_tip])
+	await harness._press()
+	await harness._wait_wave()
+	var tied: Dictionary = m.doc.ops.back()
+	var to_face: Dictionary = tied.get("to_face", {})
+	harness._ok("a joined pull to b2's corner is tied to b2's top", tied.type == "push_pull"
+		and is_equal_approx(tied.get("distance", 0.0), 42.0) and to_face.get("body", "") == harness.id("b2")
+		and to_face.get("normal") == [0.0, 0.0, 1.0] and is_equal_approx(float(to_face.get("point", [0, 0, 0])[2]), 60.0), tied)
+	var b1 := harness.id("b1")
+	var volume := func(): return harness._bodies().get(b1, {}).get("volume_mm3", 0.0)
+	harness._ok("it reaches b2's top", absf(volume.call() - (200.0 * 100 * 18 + 50.0 * 50 * 42)) < 0.1, volume.call())
+	await harness._fresh("linked_pull_moved", m.doc.ops + [{"id": "mv2", "type": "move", "targets": [harness.id("b2")],
+		"vector": [0, 0, 15]}])
+	await harness._wait_confirm()
+	harness._ok("moving b2 up carries the pull's end", absf(volume.call() - (200.0 * 100 * 18 + 50.0 * 50 * 57)) < 0.1,
+		volume.call())
+	# Controls: the same snap followed by a typed distance, and a cancelled preview, link nothing.
+	await harness._fresh("linked_pull_typed", ops)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(corner, 10)
+	await harness._key(KEY_ALT)
+	await harness._type("30\n")
+	await harness._wait_wave()
+	var typed: Dictionary = m.doc.ops.back()
+	harness._ok("a typed distance after the snap is a measurement", typed.type == "push_pull"
+		and is_equal_approx(typed.get("distance", 0.0), 30.0) and not typed.has("to_face"), typed)
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(60, 60, 48), 10); await harness._press()
+	await harness._drag_to(corner, 10)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("a cancelled linked preview leaves no op", m.doc.ops.back() == typed and not push.state.has("edge_fit"),
+		[m.doc.ops.back(), push.state])
 
 
 func _aim_pocket(anchor: Vector3, distance: float) -> Vector2:

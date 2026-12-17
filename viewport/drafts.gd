@@ -240,10 +240,14 @@ func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
 		var wb: Array = wave.get("bodies", [])
 		var board := String(wb[0]) if not wb.is_empty() else ""
 		var to_face: Dictionary = op["to_face"]
-		pres.ties.add_draft_tie(oid, {
+		var other := String(to_face.get("body", ""))
+		var linked := other != "" and other != board      # a pull or cut ended on another board's face (T334, H600)
+		var draft := {
 			"id": "pocket:%s:%s" % [board, oid],
-			"kind": "pocket_floor",
+			"kind": ("pad_face" if float(op.get("distance", 0.0)) > 0.0 else "pocket_face") if linked else "pocket_floor",
 			"board": board,
-			"target_board": board,
+			"target_board": other if linked else board,
 			"point": to_face.get("point", Geo.arr3(wave.get("origin", Vector3.ZERO))),
-		})
+		}
+		if linked: draft["target_face"] = {"point": to_face.get("point"), "normal": to_face.get("normal")}
+		pres.ties.add_draft_tie(oid, draft)
