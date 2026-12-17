@@ -49365,6 +49365,101 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H602",
+      "merge_date": "2026-12-16",
+      "merge_commit": "de50b0a94a85f499933fa770cc883ca0b131d604",
+      "agent": "gemini",
+      "model": "gemini-4-neon-medium",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T326.md": 4,
+        "03_Past_Decisions/work/T386.md": 2,
+        "BOARD.md": 5,
+        "docs/handoff-archive.md": 53,
+        "docs/handoff/H602-axis-coverage.md": 21,
+        "docs/worker-feedback.md": 3,
+        "probes/T326-axis/README.md": 14,
+        "probes/T326-axis/check.gd": 249,
+        "viewport/line.gdshader": 6,
+        "viewport/line.gdshaderinc": 4,
+        "viewport/tests/quick/line.gd": 35
+      },
+      "changed_file_count": 12,
+      "lines_changed": 398,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "8b74b182-27e9-4817-9224-f8506535018b",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797401843.4094489,
+          "ended": 1797403092.3645298
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "probes/README.md",
+        "probes/T326-axis/README.md",
+        "probes/T326-axis/check.gd",
+        "viewport/CLAUDE.md",
+        "viewport/confirm_wave_lines.gdshader",
+        "viewport/grid.gd",
+        "viewport/line.gdshader",
+        "viewport/line.gdshaderinc",
+        "viewport/presenter.gd",
+        "viewport/tests/quick/axes.gd",
+        "viewport/tests/quick/line.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 660,
+          "repeated": 16
+        },
+        "tests": {
+          "files": 2,
+          "unique": 433,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 3,
+          "unique": 270,
+          "repeated": 0
+        },
+        "other": {
+          "files": 3,
+          "unique": 227,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 120,
+      "searches_with_unattributed_output": 0,
+      "tokens_before_first_edit": 335647,
+      "tokens_total": 3436021,
+      "tokens_by_kind": {
+        "fresh_input": 270754,
+        "cache_write": 0,
+        "cache_read": 3124043,
+        "output": 41224
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 25,
+        "search": 3,
+        "edit": 14,
+        "other": 28
+      },
+      "models": [
+        "gemini-4-neon-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 3
+    },
+    {
       "job": "H603",
       "merge_date": "2026-12-16",
       "merge_commit": "afe9ed14e793851feeef5dbfe1aaa0fe7e8302a1",
@@ -49884,6 +49979,192 @@
       },
       "models": [
         "gemini-4-hydrogen-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H613",
+      "merge_date": "2026-12-16",
+      "merge_commit": "75da2bfb0a8546df2b372e370e81a63e850ca719",
+      "agent": "gemini",
+      "model": "gemini-4-neon-high",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T385.md": 4,
+        "BOARD.md": 3,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 58,
+        "docs/handoff/H613-integrator-wake.md": 23,
+        "docs/worker-feedback.md": 4,
+        "tools/integrator.py": 80,
+        "tools/job.py": 713
+      },
+      "changed_file_count": 9,
+      "lines_changed": 888,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "83da1760-2ae6-40ff-a8b0-9982fd00b452",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797450731.5836642,
+          "ended": 1797451903.709125
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py",
+        "tools/INTEGRATOR_TICK.py",
+        "tools/TELL_A_RUNNING_WORKER.py",
+        "tools/WAIT_FOR_THE_HOPPER.py",
+        "tools/hopper_picture.py",
+        "tools/hopper_settings.toml",
+        "tools/hopper_workshop.py",
+        "tools/integrator.py",
+        "tools/job.py",
+        "tools/launch.py",
+        "tools/test_integrate.py",
+        "tools/test_integrator.py",
+        "worker/test_drawing.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 9,
+          "unique": 7352,
+          "repeated": 2123
+        },
+        "tests": {
+          "files": 3,
+          "unique": 590,
+          "repeated": 7
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 1,
+          "unique": 94,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 152,
+      "searches_with_unattributed_output": 16,
+      "tokens_before_first_edit": 2512558,
+      "tokens_total": 10888290,
+      "tokens_by_kind": {
+        "fresh_input": 433371,
+        "cache_write": 0,
+        "cache_read": 10337511,
+        "output": 117408
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 39,
+        "search": 21,
+        "edit": 13,
+        "other": 136
+      },
+      "models": [
+        "gemini-4-neon-high"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
+      "job": "H614",
+      "merge_date": "2026-12-16",
+      "merge_commit": "ba42557260c4e43cfe9b5103120aabbc49ddd293",
+      "agent": "codex",
+      "model": "gpt-6.3-astra",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T386.md": 4,
+        "BOARD.md": 3,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 45,
+        "docs/handoff/H614-terminal-cleanup.md": 23,
+        "docs/worker-feedback.md": 4,
+        "tools/bakeoff.py": 4,
+        "tools/job.py": 246,
+        "tools/launch.py": 44
+      },
+      "changed_file_count": 10,
+      "lines_changed": 376,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a28091-939d-7533-aa9c-eb51b66a779c",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797453364.4474711,
+          "ended": 1797453977.673836
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/handoff-archive.md",
+        "probes/README.md",
+        "tools/SUBMIT_JOB.py",
+        "tools/TEST_YOUR_CODE_FAST.sh",
+        "tools/bakeoff.py",
+        "tools/job.py",
+        "tools/launch.py",
+        "tools/quicktest.sh",
+        "tools/test_integrate.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 6,
+          "unique": 1882,
+          "repeated": 558
+        },
+        "tests": {
+          "files": 1,
+          "unique": 118,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 3,
+          "unique": 211,
+          "repeated": 27
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 32,
+      "searches_with_unattributed_output": 40,
+      "tokens_before_first_edit": 385212,
+      "tokens_total": 3654871,
+      "tokens_by_kind": {
+        "fresh_input": 106899,
+        "cache_write": 0,
+        "cache_read": 3531737,
+        "output": 16235
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 57,
+        "search": 40,
+        "edit": 24,
+        "other": 77
+      },
+      "models": [
+        "gpt-6.3-astra"
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
