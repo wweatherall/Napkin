@@ -3942,7 +3942,7 @@ def _verified_holder_tty(held, pid_alive=None, proc_info=None):
         return None
     info_fn = proc_info or _pid_info
     cur_started, cur_tty, _ = info_fn(pid)
-    if started and cur_started and cur_started != started:
+    if not started or cur_started != started:
         return None
     if cur_tty != tty:
         return None
@@ -3970,8 +3970,9 @@ def _match_holder_terminals(held, live, pid_alive=None, proc_info=None):
     compat = [i for i in live if i.get("tty") and compatible(i)]
     matched = [i for i in compat if i.get("name") == holder]
     if not matched and held_tty:
-        matched = [i for i in compat if i.get("tty") == held_tty and (not i.get("named") or i.get("name") == holder)]
-    if not matched and held_tty:
+        # A title on a reused tty does not establish ownership.
+        if any(i.get("tty") == held_tty and i.get("named") and i.get("name") != holder for i in live):
+            return [], [i.get("name", "?") for i in live]
         v_tty = _verified_holder_tty(held, pid_alive=pid_alive, proc_info=proc_info)
         if v_tty:
             matched = [{"name": holder, "tty": v_tty, "agent": holder_agent}]
@@ -3988,7 +3989,7 @@ def _active_reasons_from_conds(conds, holds=()):
         if kind == "paused":
             by_kind.setdefault("paused", set()).update(pause_reasons(key, holds))
         elif kind in ("stale", "launch_timeout", "quota_relaunch_failed"):
-            by_kind.setdefault(kind, set()).add(f"{kind} {key[1]} {key[2]}")
+            by_kind.setdefault("urgent", set()).add(f"{kind} {key[1]} {key[2]}")
     return by_kind
 
 
@@ -4016,7 +4017,7 @@ def _pending_resolution(pending, held, active_by_kind=None):
 
 
 def acknowledge_integrator_wake(root, holder, now=None, out=None):
-    """Explicitly mark a pending wake acknowledged by `holder` and record its paused reasons for H463 deduplication."""
+    """Explicitly mark a pending wake acknowledged by `holder` and record its reasons for H463 deduplication."""
     if not holder:
         return False
     with _seen_lock(root):
@@ -4024,7 +4025,7 @@ def acknowledge_integrator_wake(root, holder, now=None, out=None):
         pending = rec.get("pending")
         if not isinstance(pending, dict) or (pending.get("holder") and pending.get("holder") != holder):
             return False
-        if pending.get("kind") == "paused" and pending.get("reasons"):
+        if pending.get("reasons"):
             acked = set(rec.get("woke", {}).get(holder, [])) | set(pending["reasons"])
             rec.setdefault("woke", {})[holder] = sorted(acked)
         rec.pop("pending", None)
@@ -4035,7 +4036,7 @@ def acknowledge_integrator_wake(root, holder, now=None, out=None):
 
 
 def reconcile_integrator_wake(root, conds, now, out=print):
-    """Clear a pending wake once acknowledged, handed over, or resolved; promote acknowledged paused reasons (H613)."""
+    """Clear a pending wake once acknowledged, handed over, or resolved; promote acknowledged reasons (H613)."""
     import integrator
     held = integrator.read(integrator.lock_path(root)) or {}
     with _seen_lock(root):
@@ -4047,7 +4048,7 @@ def reconcile_integrator_wake(root, conds, now, out=print):
         res = _pending_resolution(pending, held, active_by_kind)
         if res is not None:
             kind, _ = res
-            if kind == "acknowledged" and pending.get("kind") == "paused" and pending.get("holder"):
+            if kind == "acknowledged" and pending.get("holder"):
                 acked = set(rec.get("woke", {}).get(pending["holder"], [])) | set(pending.get("reasons") or [])
                 rec.setdefault("woke", {})[pending["holder"]] = sorted(acked)
                 out(f"{hhmm(now)} wake acknowledged by {pending['holder']}")
@@ -4128,7 +4129,7 @@ def wake_open_integrator(root, live, detail, now, out=print, typer=None, codex_q
             res = _pending_resolution(existing, held)
             if res is not None:
                 res_kind, _ = res
-                if res_kind == "acknowledged" and existing.get("kind") == "paused" and existing.get("holder"):
+                if res_kind == "acknowledged" and existing.get("holder"):
                     acked = set(rec.get("woke", {}).get(existing["holder"], [])) | set(existing.get("reasons") or [])
                     rec.setdefault("woke", {})[existing["holder"]] = sorted(acked)
                     out(f"{hhmm(now)} wake acknowledged by {existing['holder']}")
@@ -4137,8 +4138,8 @@ def wake_open_integrator(root, live, detail, now, out=print, typer=None, codex_q
                 _write_json_file(hopper_seen_path(root), rec)
 
         reason_list = sorted(set(reasons)) if reasons is not None else [detail]
-        acked = set(rec.get("woke", {}).get(holder, [])) if (holder and kind == "paused") else set()
-        if kind == "paused":
+        acked = set(rec.get("woke", {}).get(holder, [])) if holder else set()
+        if kind == "paused" or urgent:
             if reasons is not None and not reason_list:
                 return False
             if holder and not (set(reason_list) - acked):
@@ -4878,6 +4879,9 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
             st.pop("integrator_launched", None)
         if launch_integrator and not dry_run:
             reconcile_integrator_wake(root, conds, now, out=out)
+        # One pending wake covers all urgent jobs. Separate sends would reset
+        # each other's retry budget on every poll.
+        urgent_reasons = _active_reasons_from_conds(conds).get("urgent")
         for key, detail in conds.items():
             new_condition = seen is None or key not in seen
             if key[0] == "question" and not dry_run:
@@ -4906,15 +4910,17 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                             break
                         detail = f"{detail}; {reason}"
             elif key[0] in ("stale", "launch_timeout", "quota_relaunch_failed"):
-                if launch_integrator and not dry_run:
+                if urgent_reasons and launch_integrator and not dry_run:
                     waiter = hopper_waiter_status(root, now=now, pid_alive=pid_alive, proc_info=proc_info)
                     if waiter["state"] != "running":
                         live = (finder or live_integrators)()
                         wake_open_integrator(
-                            root, live, detail, now, out=out, typer=typer, codex_queuer=codex_queuer,
-                            reasons={f"{key[0]} {key[1]} {key[2]}"}, kind=key[0], urgent=True,
+                            root, live, "; ".join(v for k, v in conds.items() if k[0] not in ("question", "paused")),
+                            now, out=out, typer=typer, codex_queuer=codex_queuer,
+                            reasons=urgent_reasons, kind="urgent", urgent=True,
                             pid_alive=pid_alive, proc_info=proc_info,
                         )
+                    urgent_reasons = None
             if new_condition:
                 exit_result = ("exit", 0, detail, key)
                 break
@@ -5303,8 +5309,8 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None, clock=Non
         if (isinstance(prev_pending, dict) and prev_pending.get("channel") == "hopper_wait"
                 and holder0 and prev_pending.get("holder") == holder0
                 and (prev_pending.get("dispatched_at") or 0) < t0):
-            # Re-arming hopper-wait after a prior hopper-wait wake acknowledges those paused reasons (H463).
-            if prev_pending.get("kind") == "paused" and prev_pending.get("reasons"):
+            # Re-arming hopper-wait after a prior hopper-wait wake acknowledges those reasons (H463).
+            if prev_pending.get("reasons"):
                 acked = set(rec.get("woke", {}).get(holder0, [])) | set(prev_pending["reasons"])
                 rec.setdefault("woke", {})[holder0] = sorted(acked)
             rec.pop("pending", None)
@@ -5319,17 +5325,7 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None, clock=Non
     in_main_thread = threading.current_thread() is threading.main_thread()
 
     def _on_signal(signum, _frame):
-        try:
-            with _seen_lock(root):
-                r = _read_json_file(hopper_seen_path(root))
-                w = r.get("waiter") if isinstance(r.get("waiter"), dict) else {}
-                if w.get("pid") == my_pid:
-                    w["state"] = "dead"
-                    w["reason"] = f"waiter pid {my_pid} terminated by signal {signum}"
-                    r["waiter"] = w
-                    _write_json_file(hopper_seen_path(root), r)
-        except OSError:
-            pass
+        # Let finally record the exit after unwinding any held flock.
         raise SystemExit(128 + signum)
 
     if in_main_thread:
@@ -5357,6 +5353,8 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None, clock=Non
         if ignoring:
             out(f"ignoring as already seen: {'; '.join(ignoring)}")
         while True:
+            if _wait_holder(root) != holder0 or _read_pid_file(wait_pid) != my_pid:
+                return 0  # a successor owns the next wake
             t = get_now()
             jobs, order = main_view(root)
             pace, _ = main_pace(root)
@@ -5378,10 +5376,10 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None, clock=Non
                                 continue        # nothing new since the last acknowledged wake (H463)
                             reason_list = sorted(reasons)
                         else:
-                            reason_list = [f"{key[0]} {key[1]} {key[2]}"]
+                            reason_list = sorted(_active_reasons_from_conds(conds)["urgent"])
                         # Record unverified dispatch (not acknowledgement) and do NOT forge lock activity (H613).
                         rec["pending"] = _make_pending(
-                            holder, key[0], reason_list, detail, t, seen_ts, "exited", my_pid,
+                            holder, "paused" if key[0] == "paused" else "urgent", reason_list, detail, t, seen_ts, "exited", my_pid,
                             status="dispatched", channel="hopper_wait", target=holder,
                             reason=f"one-shot hopper-wait exited at {hhmm(t)}, awaiting acknowledgement",
                             dispatched_at=t, last_attempt_at=t, next_retry_at=t + quiet_secs, attempts=1,
