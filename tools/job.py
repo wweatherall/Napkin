@@ -3026,7 +3026,7 @@ def report_work_decisions(root, now, out):
     _last_work_scan[root] = now, current
 
 
-def tick(cwd, out=print, now=None, session="<your session>"):
+def tick(cwd, out=print, now=None, session="<your session>", pid_alive=None, proc_info=None):
     """H321: the integrator's heartbeat on one screen: the jobs that need the integrator, each with the command to
     run; quota and whether anyone gets jobs (the earliest reset when nobody does); the hopper and a hopper-wait."""
     now = now or time.time()
@@ -3034,8 +3034,8 @@ def tick(cwd, out=print, now=None, session="<your session>"):
     jobs, order = main_view(root)
     with state_read(state_path(cwd), readonly=True) as st:
         cur = conditions(root, st, jobs, order, now)
-        cur.update({k: v for k, v in hopper_wake_conditions(root, st, jobs, order, now).items()
-                    if k[0] == "launch_timeout"})
+        wake_conds = hopper_wake_conditions(root, st, jobs, order, now)
+        cur.update({k: v for k, v in wake_conds.items() if k[0] == "launch_timeout"})
         stopped = st.get("hopper_stopped")
         waits = {}
         for k, j in st["jobs"].items():
@@ -3086,9 +3086,35 @@ def tick(cwd, out=print, now=None, session="<your session>"):
     except Exception as e:
         out(f"sweep: unavailable ({e})")
     hp = _running_pid(hopper_pid_path(root))
-    hw = _running_pid(hopper_wait_pid_path(root))
+    waiter = hopper_waiter_status(root, now=now, pid_alive=pid_alive, proc_info=proc_info)
+    pending = pending_integrator_wake(root, now=now, conds=wake_conds)
+    if waiter["state"] == "running":
+        hw_text = "running"
+    elif waiter["state"] == "dead":
+        hw_text = (f"DEAD (pid {waiter['pid']} died; re-arm: "
+                   f"python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py)")
+    elif waiter["state"] == "wrong_holder":
+        hw_text = (f"wrong holder (pid {waiter['pid']} for {waiter['holder']}, "
+                   f"lock is {waiter['current_holder']})")
+    elif waiter["state"] == "exited" and pending:
+        hw_text = "not running (last one-shot exited after wake)"
+    else:
+        hw_text = "not running"
     out("hopper: " + (f"stopped by {stopped}" if stopped else "running" if hp else "NOT running")
-        + "; hopper-wait: " + ("running" if hw else "not running"))
+        + "; hopper-wait: " + hw_text)
+    import integrator
+    held = integrator.read(integrator.lock_path(root)) or {}
+    is_holder = bool(session and held.get("holder") and session == held.get("holder"))
+    if pending:
+        suffix = f" [acknowledged by {session}]" if is_holder and (not pending.get("holder") or pending.get("holder") == session) else ""
+        out(format_pending_wake(pending, now=now) + suffix)
+    if is_holder:
+        try:
+            if pending:
+                acknowledge_integrator_wake(root, session, now=now)
+            integrator.touch(integrator.lock_path(root), session, out=lambda *_: None, now=now)
+        except OSError:
+            pass
     try:                                         # William's phone page (tools/william_page.py, 2026-12-11)
         import william_page
         out(william_page.status())
@@ -3692,12 +3718,15 @@ def _stop_requested(root):
     return line or "integrator"
 
 
+MAX_WAKE_ATTEMPTS = 3
+
+
 def hopper_wait_pid_path(cwd=None):
     return os.path.join(common_dir(cwd), "napkin-hopper-wait.pid")
 
 
 def hopper_woke_path(cwd=None):
-    """When WAIT_FOR_THE_HOPPER last woke its integrator for paused work."""
+    """When WAIT_FOR_THE_HOPPER or Hopper last dispatched a wake to the integrator."""
     return os.path.join(common_dir(cwd), "napkin-hopper-wait.woke")
 
 
@@ -3713,8 +3742,17 @@ def _woke_at(root):
 
 
 def hopper_seen_path(cwd=None):
-    """What the waiter last woke the integrator for (H463): {holder: [reason, ...]} and the holds."""
+    """Wake/waiter state (H463, H613): {woke: {holder: [reason, ...]}, holds: {...}, pending: {...}, waiter: {...}}."""
     return os.path.join(common_dir(cwd), "napkin-hopper-wait.seen.json")
+
+
+@contextlib.contextmanager
+def _seen_lock(root):
+    """Serialize read-modify-write on napkin-hopper-wait.seen.json across hopper, hopper_wait, tick and hold."""
+    lock_file = hopper_seen_path(root) + ".lock"
+    with open(lock_file, "w", encoding="utf-8") as guard:
+        fcntl.flock(guard, fcntl.LOCK_EX)
+        yield
 
 
 def _read_json_file(path):
@@ -3744,16 +3782,78 @@ def hold_job(cwd, jid, why, session, out=print):
     root = main_root(cwd)
     if not _authorized_controller(root, session, "hold a job", out=out):
         return False
-    rec = _read_json_file(hopper_seen_path(root))
-    holds = rec.setdefault("holds", {})
-    if why is None:
-        holds.pop(jid, None)
-        out(f"released {jid}")
-    else:
-        holds[jid] = why
-        out(f"holding {jid}: {why} (waiter ignores it until: job.py hold {jid} --release --as {session})")
-    _write_json_file(hopper_seen_path(root), rec)
+    with _seen_lock(root):
+        rec = _read_json_file(hopper_seen_path(root))
+        holds = rec.setdefault("holds", {})
+        if why is None:
+            holds.pop(jid, None)
+            out(f"released {jid}")
+        else:
+            holds[jid] = why
+            out(f"holding {jid}: {why} (waiter ignores it until: job.py hold {jid} --release --as {session})")
+        _write_json_file(hopper_seen_path(root), rec)
     return True
+
+
+def _pid_info(pid):
+    """Return (lstart, tty_or_None, args) for `pid`, or (None, None, '') if not found."""
+    try:
+        r = subprocess.run(["ps", "-o", "lstart=,tty=,args=", "-p", str(pid)], capture_output=True, text=True)
+    except OSError:
+        return None, None, ""
+    fields = r.stdout.strip().split()
+    if len(fields) < 7:
+        return None, None, ""
+    lstart = " ".join(fields[:5])
+    raw_tty = fields[5]
+    tty = "/dev/" + raw_tty if raw_tty not in ("", "?", "??") else None
+    args = " ".join(fields[6:])
+    return lstart, tty, args
+
+
+def _read_pid_file(path):
+    try:
+        return int(open(path, encoding="utf-8").read().strip())
+    except (OSError, ValueError):
+        return None
+
+
+def hopper_waiter_status(root, now=None, pid_alive=None, proc_info=None):
+    """Inspect the one-shot hopper-wait process (H613) -> {state, pid, holder, reason, ...}.
+    States: 'running', 'wrong_holder', 'dead', 'exited', 'absent'."""
+    pid = _read_pid_file(hopper_wait_pid_path(root))
+    rec = _read_json_file(hopper_seen_path(root))
+    waiter = rec.get("waiter") if isinstance(rec.get("waiter"), dict) else {}
+    current_holder = _wait_holder(root)
+    alive_fn = pid_alive or _pid_alive
+    if pid is not None:
+        is_alive = pid != os.getpid() and bool(alive_fn(pid))
+        if is_alive and waiter.get("pid") == pid and waiter.get("started"):
+            # Guard against PID reuse when start-time metadata is recorded.
+            info_fn = proc_info or (_pid_info if pid_alive is None else None)
+            if info_fn is not None:
+                cur_started, _, _ = info_fn(pid)
+                if cur_started and cur_started != waiter["started"]:
+                    is_alive = False
+        if is_alive:
+            w_holder = waiter.get("holder") if waiter.get("pid") == pid else ""
+            if w_holder and current_holder and w_holder != current_holder:
+                return {"state": "wrong_holder", "pid": pid, "holder": w_holder, "current_holder": current_holder,
+                        "reason": f"waiter pid {pid} belongs to previous holder {w_holder}, not {current_holder}"}
+            return {"state": "running", "pid": pid, "holder": w_holder or current_holder,
+                    "started_at": waiter.get("started_at") if waiter.get("pid") == pid else None,
+                    "reason": f"waiter pid {pid} running"}
+        w_holder = waiter.get("holder") if waiter.get("pid") == pid else ""
+        return {"state": "dead", "pid": pid, "holder": w_holder,
+                "reason": f"waiter pid {pid} died unexpectedly (stale pid file)"}
+    if waiter.get("state") == "dead":
+        return {"state": "dead", "pid": waiter.get("pid"), "holder": waiter.get("holder", ""),
+                "reason": waiter.get("reason") or f"waiter pid {waiter.get('pid')} died unexpectedly"}
+    if waiter.get("state") == "exited":
+        return {"state": "exited", "pid": waiter.get("pid"), "holder": waiter.get("holder", ""),
+                "exited_at": waiter.get("exited_at"),
+                "reason": waiter.get("reason") or "one-shot waiter exited after wake"}
+    return {"state": "absent", "pid": None, "holder": "", "reason": "no hopper-wait running"}
 
 
 _INTEGRATOR_ARG = re.compile(r"--remote-control (integrator-\S+)")
@@ -3762,8 +3862,8 @@ _CLAUDE_TITLE = re.compile(r"^[\u2733\u2802-\u28ff*\u00b7]\s")   # Claude's titl
 
 def live_integrators(ps_text=None, windows=None):
     """The integrator sessions open now (William, 2026-12-01: look for integrator windows before launching one) ->
-    [{"name", "tty"}]: a claude process run with --remote-control integrator-<...> (every launched integrator, and
-    any William named so), and any Terminal window whose Claude title names an integrator (William's own sessions)."""
+    [{"name", "tty", "agent", "named"}]: a claude process run with --remote-control integrator-<...> (every launched
+    integrator, and any William named so), and any Terminal window whose Claude title names an integrator."""
     if ps_text is None:
         ps_text = subprocess.run(["ps", "-axww", "-o", "pid=,tty=,command="], capture_output=True, text=True).stdout
     found, ttys = [], set()
@@ -3773,7 +3873,7 @@ def live_integrators(ps_text=None, windows=None):
             m = _INTEGRATOR_ARG.search(parts[3])
             if m and m.group(1) not in [f["name"] for f in found]:
                 tty = "/dev/" + parts[1] if parts[1] not in ("?", "??") else None
-                found.append({"name": m.group(1), "tty": tty})
+                found.append({"name": m.group(1), "tty": tty, "agent": "claude", "named": True})
                 ttys.add(tty)
     if windows is None:
         script = ('tell application "Terminal"\n set out to ""\n repeat with w in windows\n'
@@ -3787,7 +3887,7 @@ def live_integrators(ps_text=None, windows=None):
         for seg in title.split(" \u2014 "):
             seg = seg.strip()
             if _CLAUDE_TITLE.match(seg) and re.search(r"\bintegrator\b", seg, re.I):
-                found.append({"name": "window: " + seg[:60], "tty": tty})
+                found.append({"name": "window: " + seg[:60], "tty": tty, "agent": "claude", "named": False})
                 break
     return found
 
@@ -3804,34 +3904,358 @@ def type_into_terminal(tty, line):
     return subprocess.run(["osascript", "-e", script], capture_output=True, text=True).stdout.strip() == "ok"
 
 
-def wake_open_integrator(root, live, detail, now, out=print, typer=None):
-    """Wake an open integrator that isn't running WAIT_FOR_THE_HOPPER.py (P97): type a wake line into its Terminal
-    window (the line, then an empty write as Enter: Claude's prompt takes the first as a paste), once per quiet interval, unless the lock's holder was active within it. Prefers the lock holder's window;
-    with several and none the holder, wakes each (a non-holder is told to ignore it). -> True if it typed."""
+def _queue_codex_thread(thread_id, line, runner=None):
+    """Queue a wake line for an exact Codex conversation via `codex queue --thread <id> --resume` (H613).
+    Returns (status, detail) where status is 'dispatched', 'queued_unresumed', or 'failed'.
+    Even 'dispatched' means queued/resumed on the local daemon, NOT verified acknowledgement."""
+    if not thread_id or not isinstance(thread_id, str):
+        return "failed", "missing Codex conversation id"
+    cmd = ["codex", "queue", "--thread", thread_id, "--message", line, "--resume"]
+    try:
+        r = (runner or subprocess.run)(cmd, capture_output=True, text=True, timeout=15)
+    except FileNotFoundError:
+        return "failed", "codex CLI not found in PATH"
+    except subprocess.TimeoutExpired:
+        return "failed", "codex queue timed out after 15s"
+    except OSError as exc:
+        return "failed", f"codex queue failed to start: {exc}"
+    combined = " ".join((r.stdout + "\n" + r.stderr).split())
+    if r.returncode != 0:
+        return "failed", combined or f"codex queue exited {r.returncode}"
+    low = combined.lower()
+    if "could not resume" in low or "warning:" in low:
+        return "queued_unresumed", combined
+    return "dispatched", combined or f"queued for thread {thread_id}"
+
+
+def _verified_holder_tty(held, pid_alive=None, proc_info=None):
+    """Return the lock holder's recorded Terminal tty only when its non-daemon process is still alive on that tty."""
+    sess = held.get("session") if isinstance(held.get("session"), dict) else {}
+    tty = sess.get("tty")
+    if not tty or sess.get("shared_daemon"):
+        return None
+    proc = held.get("agent") if isinstance(held.get("agent"), dict) else {}
+    pid, started = proc.get("pid"), proc.get("started")
+    if not pid:
+        return None
+    if not (pid_alive or _pid_alive)(pid):
+        return None
+    info_fn = proc_info or _pid_info
+    cur_started, cur_tty, _ = info_fn(pid)
+    if not started or cur_started != started:
+        return None
+    if cur_tty != tty:
+        return None
+    return tty
+
+
+def _match_holder_terminals(held, live, pid_alive=None, proc_info=None):
+    """Match ONLY Terminal windows belonging to the lock holder (H613). Never falls back to unrelated windows
+    when a holder is known. Returns (matched_targets, skipped_window_names)."""
+    holder = (held or {}).get("holder") or ""
+    holder_agent = (held or {}).get("holder_agent")
+    sess = (held or {}).get("session") if isinstance((held or {}).get("session"), dict) else {}
+    held_tty = None if sess.get("shared_daemon") else sess.get("tty")
+    if not holder:
+        return [i for i in live if i.get("tty")], []
+
+    def compatible(entry):
+        e_agent = entry.get("agent")
+        if holder_agent and e_agent and e_agent != holder_agent:
+            return False
+        if holder_agent in ("codex", "gemini") and str(entry.get("name", "")).startswith("window: "):
+            return False
+        return True
+
+    compat = [i for i in live if i.get("tty") and compatible(i)]
+    matched = [i for i in compat if i.get("name") == holder]
+    if not matched and held_tty:
+        # A title on a reused tty does not establish ownership.
+        if any(i.get("tty") == held_tty and i.get("named") and i.get("name") != holder for i in live):
+            return [], [i.get("name", "?") for i in live]
+        v_tty = _verified_holder_tty(held, pid_alive=pid_alive, proc_info=proc_info)
+        if v_tty:
+            matched = [{"name": holder, "tty": v_tty, "agent": holder_agent}]
+    matched_ids = {id(i) for i in matched}
+    skipped = [i.get("name", "?") for i in live if id(i) not in matched_ids]
+    return matched, skipped
+
+
+def _active_reasons_from_conds(conds, holds=()):
+    """Extract active wake reason strings grouped by kind from hopper_wake_conditions output."""
+    by_kind = {}
+    for key in conds or ():
+        kind = key[0]
+        if kind == "paused":
+            by_kind.setdefault("paused", set()).update(pause_reasons(key, holds))
+        elif kind in ("stale", "launch_timeout", "quota_relaunch_failed"):
+            by_kind.setdefault("urgent", set()).add(f"{kind} {key[1]} {key[2]}")
+    return by_kind
+
+
+def _pending_resolution(pending, held, active_by_kind=None):
+    """Return ('handover'|'acknowledged'|'resolved', why) if pending wake is no longer active, else None."""
+    if not isinstance(pending, dict) or not pending.get("kind"):
+        return None
+    import integrator
+    holder = (held or {}).get("holder") or ""
+    p_holder = pending.get("holder") or ""
+    if p_holder and holder != p_holder:
+        return "handover", f"lock moved from {p_holder} to {holder or 'nobody'}"
+    if holder and p_holder == holder:
+        seen_ts = integrator.seen_timestamp(held)
+        base_seen = pending.get("lock_seen_at_create")
+        created_at = pending.get("created_at") or 0
+        if seen_ts is not None and seen_ts >= int(created_at):
+            if (base_seen is not None and seen_ts > base_seen) or (base_seen is None and seen_ts >= int(created_at)):
+                return "acknowledged", f"{holder} active on lock at {hhmm(seen_ts)}"
+    if active_by_kind is not None:
+        p_reasons = set(pending.get("reasons") or [])
+        if p_reasons and not (p_reasons & active_by_kind.get(pending["kind"], set())):
+            return "resolved", "pending work resolved"
+    return None
+
+
+def acknowledge_integrator_wake(root, holder, now=None, out=None):
+    """Explicitly mark a pending wake acknowledged by `holder` and record its reasons for H463 deduplication."""
+    if not holder:
+        return False
+    with _seen_lock(root):
+        rec = _read_json_file(hopper_seen_path(root))
+        pending = rec.get("pending")
+        if not isinstance(pending, dict) or (pending.get("holder") and pending.get("holder") != holder):
+            return False
+        if pending.get("reasons"):
+            acked = set(rec.get("woke", {}).get(holder, [])) | set(pending["reasons"])
+            rec.setdefault("woke", {})[holder] = sorted(acked)
+        rec.pop("pending", None)
+        _write_json_file(hopper_seen_path(root), rec)
+    if out:
+        out(f"{hhmm(now or time.time())} wake acknowledged by {holder}")
+    return True
+
+
+def reconcile_integrator_wake(root, conds, now, out=print):
+    """Clear a pending wake once acknowledged, handed over, or resolved; promote acknowledged reasons (H613)."""
+    import integrator
+    held = integrator.read(integrator.lock_path(root)) or {}
+    with _seen_lock(root):
+        rec = _read_json_file(hopper_seen_path(root))
+        pending = rec.get("pending")
+        if not isinstance(pending, dict):
+            return None
+        active_by_kind = _active_reasons_from_conds(conds, rec.get("holds", {}))
+        res = _pending_resolution(pending, held, active_by_kind)
+        if res is not None:
+            kind, _ = res
+            if kind == "acknowledged" and pending.get("holder"):
+                acked = set(rec.get("woke", {}).get(pending["holder"], [])) | set(pending.get("reasons") or [])
+                rec.setdefault("woke", {})[pending["holder"]] = sorted(acked)
+                out(f"{hhmm(now)} wake acknowledged by {pending['holder']}")
+            rec.pop("pending", None)
+            _write_json_file(hopper_seen_path(root), rec)
+            return kind
+        if pending.get("reasons"):
+            still = sorted(set(pending["reasons"]) & active_by_kind.get(pending["kind"], set()))
+            if still and still != pending["reasons"]:
+                pending["reasons"] = still
+                _write_json_file(hopper_seen_path(root), rec)
+    return None
+
+
+def pending_integrator_wake(root, now=None, conds=None):
+    """Read-only view of any unresolved, unacknowledged pending integrator wake, or None."""
+    import integrator
+    rec = _read_json_file(hopper_seen_path(root))
+    pending = rec.get("pending")
+    if not isinstance(pending, dict):
+        return None
+    held = integrator.read(integrator.lock_path(root)) or {}
+    active_by_kind = _active_reasons_from_conds(conds, rec.get("holds", {})) if conds is not None else None
+    if _pending_resolution(pending, held, active_by_kind) is not None:
+        return None
+    return dict(pending)
+
+
+def _make_pending(holder, kind, reasons, detail, now, seen_ts, waiter_state, waiter_pid, *,
+                  status="pending", channel="none", target="", reason="", dispatched_at=None,
+                  last_attempt_at=None, next_retry_at=None, attempts=0):
+    return {
+        "holder": holder, "kind": kind, "reasons": list(reasons), "detail": detail,
+        "status": status, "verified": False, "channel": channel, "target": target, "reason": reason,
+        "created_at": now, "lock_seen_at_create": seen_ts, "dispatched_at": dispatched_at,
+        "last_attempt_at": last_attempt_at, "next_retry_at": now if next_retry_at is None else next_retry_at,
+        "attempts": attempts, "max_attempts": MAX_WAKE_ATTEMPTS,
+        "waiter_state": waiter_state, "waiter_pid": waiter_pid,
+    }
+
+
+def format_pending_wake(pending, now=None):
+    """One-line summary of an unverified/undelivered pending integrator wake for Hopper and tick."""
+    who = pending.get("holder") or "integrator"
+    detail = pending.get("detail") or ", ".join(pending.get("reasons") or ())
+    reason = pending.get("reason") or pending.get("status") or "unverified"
+    attempts = int(pending.get("attempts") or 0)
+    max_attempts = int(pending.get("max_attempts") or MAX_WAKE_ATTEMPTS)
+    if attempts >= max_attempts:
+        retry_note = f"retries exhausted {attempts}/{max_attempts}; awaiting acknowledgement or resolution"
+    elif pending.get("next_retry_at"):
+        retry_note = f"attempt {attempts}/{max_attempts}, next retry {hhmm(pending['next_retry_at'])}"
+    else:
+        retry_note = f"attempt {attempts}/{max_attempts}"
+    return f"pending wake for {who}: {detail} — {reason} ({retry_note})"
+
+
+def wake_open_integrator(root, live, detail, now, out=print, typer=None, codex_queuer=None,
+                         reasons=None, kind="paused", urgent=False, pid_alive=None, proc_info=None):
+    """Route a wake to the ACTUAL integrator (P97, H613) without ever sending a holder's alert to a different session.
+    Distinguishes attempted dispatch from acknowledgement, tracks a pending wake with bounded retries, and supports
+    exact Terminal delivery plus `codex queue --thread <id> --resume` for Codex conversations. -> True iff dispatched."""
     import integrator
     quiet = _settings()["integrator"]["integrator_quiet_minutes"]
+    quiet_secs = quiet * 60
     held = integrator.read(integrator.lock_path(root)) or {}
-    if integrator.recent_age(now, integrator.seen_timestamp(held) if held.get("holder") else None, quiet) is not None:
-        return False
-    if integrator.recent_age(now, _woke_at(root), quiet) is not None:
-        return False
-    targets = [i for i in live if i["name"] == held.get("holder")] or live
-    targets = [i for i in targets if i.get("tty")]
-    if not targets:
-        return False
-    line = (f"[hopper] Work has paused: {detail}. If you hold the integrator lock: review, answer and merge, then run "
-            f"python3 tools/WAIT_FOR_THE_HOPPER.py in the background. If you don't, ignore this.")
+    holder = held.get("holder") or ""
+    holder_agent = held.get("holder_agent")
+    seen_ts = integrator.seen_timestamp(held) if holder else None
+    waiter = hopper_waiter_status(root, now=now, pid_alive=pid_alive, proc_info=proc_info)
+    sess = held.get("session") if isinstance(held.get("session"), dict) else {}
+    codex_tid = sess.get("session_id") if holder_agent == "codex" else None
+
+    with _seen_lock(root):
+        rec = _read_json_file(hopper_seen_path(root))
+        existing = rec.get("pending")
+        if isinstance(existing, dict):
+            res = _pending_resolution(existing, held)
+            if res is not None:
+                res_kind, _ = res
+                if res_kind == "acknowledged" and existing.get("holder"):
+                    acked = set(rec.get("woke", {}).get(existing["holder"], [])) | set(existing.get("reasons") or [])
+                    rec.setdefault("woke", {})[existing["holder"]] = sorted(acked)
+                    out(f"{hhmm(now)} wake acknowledged by {existing['holder']}")
+                rec.pop("pending", None)
+                existing = None
+                _write_json_file(hopper_seen_path(root), rec)
+
+        reason_list = sorted(set(reasons)) if reasons is not None else [detail]
+        acked = set(rec.get("woke", {}).get(holder, [])) if holder else set()
+        if kind == "paused" or urgent:
+            if reasons is not None and not reason_list:
+                return False
+            if holder and not (set(reason_list) - acked):
+                return False
+
+        if isinstance(existing, dict) and existing.get("holder") == holder and existing.get("kind") == kind:
+            prev_reasons = set(existing.get("reasons") or [])
+            new_items = (set(reason_list) - prev_reasons) - acked
+            gained_channel = bool(existing.get("status") == "undeliverable" and codex_tid and codex_tid != existing.get("target"))
+            if new_items or gained_channel:
+                existing["reasons"] = reason_list
+                existing["detail"] = detail
+                existing["attempts"] = 0
+                existing["next_retry_at"] = now
+                existing["max_attempts"] = MAX_WAKE_ATTEMPTS
+                existing["lock_seen_at_create"] = seen_ts
+            else:
+                if existing.get("attempts", 0) >= existing.get("max_attempts", MAX_WAKE_ATTEMPTS):
+                    return False
+                if now < (existing.get("next_retry_at") or 0):
+                    return False
+            pending = existing
+        elif isinstance(existing, dict) and existing.get("holder") == holder and not urgent and existing.get("kind") != "paused":
+            # Keep an active urgent wake (stale / launch_timeout / quota_relaunch_failed) visible until handled.
+            return False
+        else:
+            if not urgent and holder and integrator.recent_age(now, seen_ts, quiet) is not None:
+                return False
+            if not urgent and not holder and integrator.recent_age(now, _woke_at(root), quiet) is not None:
+                return False
+            pending = _make_pending(holder, kind, reason_list, detail, now, seen_ts, waiter["state"], waiter.get("pid"))
+
+    if holder:
+        line = (f"[hopper] {detail}. Integrator {holder}: run python3 tools/INTEGRATOR_TICK.py --as {holder}, "
+                f"handle the queue, then run python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py in the background.")
+    else:
+        line = (f"[hopper] Work has paused: {detail}. If you hold the integrator lock: review, answer and merge, then run "
+                f"python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py in the background. If you don't, ignore this.")
     line = " ".join(line.split()).replace("\\", "/").replace('"', "'")
-    typed = False
-    for t in targets:
-        ok = typer(t, line) if typer else type_into_terminal(t["tty"], line)
-        if ok:
-            typed = True
-            out(f"{hhmm(now)} woke the open integrator {t['name']}")
-    if typed:
+
+    targets, skipped = _match_holder_terminals(held, live, pid_alive=pid_alive, proc_info=proc_info)
+    dispatched = False
+    status, channel, target, reason = "undeliverable", "none", "", ""
+
+    if targets:
+        typed_names = []
+        for t in targets:
+            ok = typer(t, line) if typer else type_into_terminal(t["tty"], line)
+            if ok:
+                typed_names.append(t["name"])
+        if typed_names:
+            dispatched = True
+            status, channel = "dispatched", "terminal"
+            target = ", ".join(typed_names)
+            reason = f"typed into {target}, awaiting acknowledgement"
+        else:
+            status, channel = "failed", "terminal"
+            target = ", ".join(t["name"] for t in targets)
+            reason = f"terminal typing failed for {target}"
+    elif holder and holder_agent == "codex" and codex_tid:
+        channel, target = "codex_queue", codex_tid
+        res = (codex_queuer or _queue_codex_thread)(codex_tid, line)
+        if isinstance(res, tuple):
+            q_status, q_msg = res
+        else:
+            q_status, q_msg = ("dispatched" if res else "failed"), ("queued" if res else "codex queue returned False")
+        if q_status == "dispatched":
+            dispatched = True
+            status = "dispatched"
+            reason = f"queued via codex queue --resume for {codex_tid}, awaiting acknowledgement"
+        elif q_status == "queued_unresumed":
+            status = "queued_unresumed"
+            reason = q_msg
+        else:
+            status = "failed"
+            reason = q_msg
+    else:
+        if holder and holder_agent == "codex":
+            base = f"codex holder {holder} has no recorded conversation id (shared daemon pid cannot identify a conversation)"
+        elif holder and holder_agent == "gemini":
+            base = f"no supported direct wake channel for gemini holder {holder}"
+        elif holder:
+            base = f"no matching terminal for holder {holder}"
+        else:
+            base = "no open integrator terminal with a tty"
+        if skipped:
+            base += f"; skipped unrelated windows: {', '.join(skipped)}"
+        reason = base
+
+    if waiter["state"] == "dead":
+        reason += f"; waiter pid {waiter['pid']} died"
+
+    with _seen_lock(root):
+        rec = _read_json_file(hopper_seen_path(root))
+        pending["attempts"] = int(pending.get("attempts") or 0) + 1
+        pending["last_attempt_at"] = now
+        pending["next_retry_at"] = now + quiet_secs
+        pending["status"] = status
+        pending["channel"] = channel
+        pending["target"] = target
+        pending["reason"] = reason
+        pending["verified"] = False
+        pending["waiter_state"] = waiter["state"]
+        pending["waiter_pid"] = waiter.get("pid")
+        if dispatched:
+            pending["dispatched_at"] = now
+        rec["pending"] = pending
+        _write_json_file(hopper_seen_path(root), rec)
+    if dispatched:
         with open(hopper_woke_path(root), "w", encoding="utf-8") as f:
             f.write(str(now))
-    return typed
+        out(f"{hhmm(now)} wake dispatched to {holder or target} via {channel} "
+            f"(unverified, attempt {pending['attempts']}/{pending['max_attempts']}): {detail}")
+    else:
+        out(f"{hhmm(now)} {format_pending_wake(pending, now=now)}")
+    return dispatched
 
 
 def watcher_told_path(cwd=None):
@@ -3882,20 +4306,50 @@ def _active_lock_holder(root, now):
     return held.get("holder") if now - seen < HOLDER_ACTIVE_MIN * 60 else None
 
 
-def _integrator_pause_wait(root, launched, now, finder=None, detail="", out=print):
-    """Why the hopper isn't launching an integrator, or None when it can: an integrator window is open (it is woken
-    in its window instead, P97), or one was launched in the last few minutes and its window isn't up yet. Replaces
-    the quiet-minutes launch (P74), which started a second integrator while William's was open but idle."""
-    held = _active_lock_holder(root, now)
-    if held:
-        # A holder working in a plain window (no integrator title) is invisible to live_integrators: the lock's
-        # last-active time is the sign it's there (2026-12-06: a second integrator launched beside an active one).
-        return f"integrator {held} active on the lock in the last {HOLDER_ACTIVE_MIN} min; not launching another"
+def _integrator_pause_wait(root, launched, now, finder=None, detail="", out=print, typer=None,
+                           codex_queuer=None, reasons=None, kind="paused", urgent=False,
+                           pid_alive=None, proc_info=None):
+    """Why the hopper isn't launching an integrator, or None when it can (P74, P97, H613):
+    respects active lock quiet period, wakes the actual holder (never a different session), surfaces pending wakes
+    when delivery cannot be verified, and preserves one integrator."""
+    import integrator
+    quiet = _settings()["integrator"]["integrator_quiet_minutes"]
+    held = integrator.read(integrator.lock_path(root)) or {}
+    holder = held.get("holder") or ""
+    holder_agent = held.get("holder_agent")
+    seen_ts = integrator.seen_timestamp(held) if holder else None
+    if holder and not urgent and integrator.recent_age(now, seen_ts, quiet) is not None:
+        return f"integrator {holder} active on the lock in the last {quiet} min; not launching another"
     live = (finder or live_integrators)()
+    if holder or live:
+        woke = wake_open_integrator(root, live, detail, now, out=out, typer=typer, codex_queuer=codex_queuer,
+                                    reasons=reasons, kind=kind, urgent=urgent, pid_alive=pid_alive, proc_info=proc_info)
+    else:
+        woke = False
+    pending = pending_integrator_wake(root, now=now)
+    if woke:
+        who = holder or ", ".join(i["name"] for i in live)
+        return f"wake dispatched to {who} (unverified); not launching another"
+    active_holder = _active_lock_holder(root, now)
+    if active_holder:
+        extra = f"; {format_pending_wake(pending, now=now)}" if pending else ""
+        return f"integrator {active_holder} active on the lock in the last {HOLDER_ACTIVE_MIN} min{extra}; not launching another"
     if live:
-        woke = wake_open_integrator(root, live, detail, now, out=out)
         names = ", ".join(i["name"] for i in live)
-        return f"integrator open ({names}){'; woken in its window' if woke else ''}; not launching another"
+        extra = f"; {format_pending_wake(pending, now=now)}" if pending else ""
+        return f"integrator open ({names}){extra}; not launching another"
+    if holder:
+        agent_pid = (held.get("agent") or {}).get("pid") if isinstance(held.get("agent"), dict) else None
+        holder_alive = bool(agent_pid and (pid_alive or _pid_alive)(agent_pid))
+        if holder_agent in ("codex", "gemini") or holder_alive:
+            extra = f": {format_pending_wake(pending, now=now)}" if pending else ""
+            return f"integrator lock held by {holder}{extra}; not launching another"
+        if kind == "paused" and reasons is not None:
+            rec = _read_json_file(hopper_seen_path(root))
+            if not (set(reasons) - set(rec.get("woke", {}).get(holder, []))):
+                return f"integrator {holder} already acknowledged this pause; not launching another"
+        if pending:
+            return f"{format_pending_wake(pending, now=now)}; not launching another"
     at = launched.get("at")
     if at and now - at < 300:
         return f"integrator launched {int((now - at) // 60)} min ago"
@@ -4385,7 +4839,8 @@ def relaunch_idle(st, now, out=print, cpu_fn=None):
 
 def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=None, procs=None,
                 launch_integrator=False, integrator_launcher=None, resume_launcher=None, window_closer=None,
-                idle_cpu_fn=None, quota_launcher=None):
+                idle_cpu_fn=None, quota_launcher=None, finder=None, typer=None, codex_queuer=None,
+                pid_alive=None, proc_info=None):
     """One poll of the hopper (H185, H197, H207). Returns (action, exit_code, detail, seen_key):
     action is 'exit', 'launched', 'dry', or 'wait'."""
     now = now or time.time()
@@ -4422,23 +4877,50 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
         is_paused = any(k[0] == "paused" for k in conds)
         if not is_paused and not dry_run:
             st.pop("integrator_launched", None)
+        if launch_integrator and not dry_run:
+            reconcile_integrator_wake(root, conds, now, out=out)
+        # One pending wake covers all urgent jobs. Separate sends would reset
+        # each other's retry budget on every poll.
+        urgent_reasons = _active_reasons_from_conds(conds).get("urgent")
         for key, detail in conds.items():
             new_condition = seen is None or key not in seen
             if key[0] == "question" and not dry_run:
                 tell_watcher_question(root, key, st["jobs"].get(key[1], {}), now, out=out)
             if key[0] == "paused":
+                rec_now = _read_json_file(hopper_seen_path(root))
+                p_reasons = pause_reasons(key, rec_now.get("holds", {}))
+                if not p_reasons:
+                    continue
                 if dry_run and new_condition:
                     out(detail)
                     return "dry", 0, None, None
-                if launch_integrator and not dry_run and _running_pid(hopper_wait_pid_path(root)) is None:
-                    # Recheck even after reporting this pause so a quiet holder can be replaced without a queue event.
-                    reason = _integrator_pause_wait(root, st.get("integrator_launched", {}), now, detail=detail, out=out)
-                    if reason is None:
-                        int_session = _integrator_session_name(root)
-                        st["integrator_launched"] = {"session": int_session, "at": now}
-                        int_launch = (int_session, detail, key)
-                        break
-                    detail = f"{detail}; {reason}"
+                if launch_integrator and not dry_run:
+                    waiter = hopper_waiter_status(root, now=now, pid_alive=pid_alive, proc_info=proc_info)
+                    if waiter["state"] != "running":
+                        # Recheck even after reporting this pause so pending wakes retry and dead waiters escalate.
+                        reason = _integrator_pause_wait(
+                            root, st.get("integrator_launched", {}), now, finder=finder, detail=detail, out=out,
+                            typer=typer, codex_queuer=codex_queuer, reasons=p_reasons, kind="paused", urgent=False,
+                            pid_alive=pid_alive, proc_info=proc_info,
+                        )
+                        if reason is None:
+                            int_session = _integrator_session_name(root)
+                            st["integrator_launched"] = {"session": int_session, "at": now}
+                            int_launch = (int_session, detail, key)
+                            break
+                        detail = f"{detail}; {reason}"
+            elif key[0] in ("stale", "launch_timeout", "quota_relaunch_failed"):
+                if urgent_reasons and launch_integrator and not dry_run:
+                    waiter = hopper_waiter_status(root, now=now, pid_alive=pid_alive, proc_info=proc_info)
+                    if waiter["state"] != "running":
+                        live = (finder or live_integrators)()
+                        wake_open_integrator(
+                            root, live, "; ".join(v for k, v in conds.items() if k[0] not in ("question", "paused")),
+                            now, out=out, typer=typer, codex_queuer=codex_queuer,
+                            reasons=urgent_reasons, kind="urgent", urgent=True,
+                            pid_alive=pid_alive, proc_info=proc_info,
+                        )
+                    urgent_reasons = None
             if new_condition:
                 exit_result = ("exit", 0, detail, key)
                 break
@@ -4807,16 +5289,53 @@ def _wait_holder(root):
     return (integrator.read(integrator.lock_path(root)) or {}).get("holder") or ""
 
 
-def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
-    """Wait for the first new hopper wake condition without launching anything (H196, H197).
-    Ignores conditions already true at start, except paused (reported immediately)."""
+def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None, clock=None, pid_alive=None, proc_info=None):
+    """Wait for the first new hopper wake condition without launching anything (H196, H197, H613).
+    One-shot by design (exits 0 on the first new condition so background-command clients wake). Tracks waiter
+    liveness/signals to detect dead waiters, and records an unverified pending wake until acknowledged."""
     root = main_root(cwd)
     poll = WATCH_POLL if poll is None else poll
     wait_pid = hopper_wait_pid_path(root)
+    get_now = clock if clock is not None else (lambda: now if now is not None else time.time())
+    t0 = get_now()
+    my_pid = os.getpid()
+    holder0 = _wait_holder(root)
+    prior = hopper_waiter_status(root, now=t0, pid_alive=pid_alive, proc_info=proc_info)
+    if prior["state"] == "dead":
+        out(f"previous hopper-wait (pid {prior['pid']}) died unexpectedly; replacing it")
+    with _seen_lock(root):
+        rec = _read_json_file(hopper_seen_path(root))
+        prev_pending = rec.get("pending")
+        if (isinstance(prev_pending, dict) and prev_pending.get("channel") == "hopper_wait"
+                and holder0 and prev_pending.get("holder") == holder0
+                and (prev_pending.get("dispatched_at") or 0) < t0):
+            # Re-arming hopper-wait after a prior hopper-wait wake acknowledges those reasons (H463).
+            if prev_pending.get("reasons"):
+                acked = set(rec.get("woke", {}).get(holder0, [])) | set(prev_pending["reasons"])
+                rec.setdefault("woke", {})[holder0] = sorted(acked)
+            rec.pop("pending", None)
+        my_started, _, _ = (proc_info or _pid_info)(my_pid)
+        rec["waiter"] = {"pid": my_pid, "holder": holder0, "started_at": t0, "started": my_started, "state": "running"}
+        _write_json_file(hopper_seen_path(root), rec)
     with open(wait_pid, "w", encoding="utf-8") as f:
-        f.write(f"{os.getpid()}\n")
+        f.write(f"{my_pid}\n")
+
+    exited_cleanly = False
+    old_handlers = {}
+    in_main_thread = threading.current_thread() is threading.main_thread()
+
+    def _on_signal(signum, _frame):
+        # Let finally record the exit after unwinding any held flock.
+        raise SystemExit(128 + signum)
+
+    if in_main_thread:
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            try:
+                old_handlers[sig] = signal.getsignal(sig)
+                signal.signal(sig, _on_signal)
+            except (OSError, ValueError):
+                pass
     try:
-        t0 = now or time.time()
         jobs, order = main_view(root)
         pace, _ = main_pace(root)
         claims = branch_claims(root)
@@ -4834,7 +5353,9 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
         if ignoring:
             out(f"ignoring as already seen: {'; '.join(ignoring)}")
         while True:
-            t = now or time.time()
+            if _wait_holder(root) != holder0 or _read_pid_file(wait_pid) != my_pid:
+                return 0  # a successor owns the next wake
+            t = get_now()
             jobs, order = main_view(root)
             pace, _ = main_pace(root)
             claims = branch_claims(root)
@@ -4842,28 +5363,58 @@ def hopper_wait(cwd, out=print, now=None, sleep=time.sleep, poll=None):
                 conds = hopper_wake_conditions(root, st, jobs, order, t, claims=claims, pace=pace, mutate=False)
             for key, detail in conds.items():
                 if key not in seen and key[0] != "question":     # William's questions go to the watcher
-                    if key[0] == "paused":
+                    import integrator
+                    held = integrator.read(integrator.lock_path(root)) or {}
+                    holder = held.get("holder") or ""
+                    seen_ts = integrator.seen_timestamp(held) if holder else None
+                    quiet_secs = _settings()["integrator"]["integrator_quiet_minutes"] * 60
+                    with _seen_lock(root):
                         rec = _read_json_file(hopper_seen_path(root))
-                        reasons = pause_reasons(key, rec.get("holds", {}))
-                        holder = _wait_holder(root)
-                        if not reasons - set(rec.get("woke", {}).get(holder, [])):
-                            continue        # nothing new since the last wake (H463)
-                        rec.setdefault("woke", {})[holder] = sorted(reasons)
+                        if key[0] == "paused":
+                            reasons = pause_reasons(key, rec.get("holds", {}))
+                            if not reasons - set(rec.get("woke", {}).get(holder, [])):
+                                continue        # nothing new since the last acknowledged wake (H463)
+                            reason_list = sorted(reasons)
+                        else:
+                            reason_list = sorted(_active_reasons_from_conds(conds)["urgent"])
+                        # Record unverified dispatch (not acknowledgement) and do NOT forge lock activity (H613).
+                        rec["pending"] = _make_pending(
+                            holder, "paused" if key[0] == "paused" else "urgent", reason_list, detail, t, seen_ts, "exited", my_pid,
+                            status="dispatched", channel="hopper_wait", target=holder,
+                            reason=f"one-shot hopper-wait exited at {hhmm(t)}, awaiting acknowledgement",
+                            dispatched_at=t, last_attempt_at=t, next_retry_at=t + quiet_secs, attempts=1,
+                        )
+                        rec["waiter"] = {"pid": my_pid, "holder": holder, "started_at": t0, "started": my_started,
+                                         "state": "exited", "exited_at": t,
+                                         "reason": f"one-shot waiter exited after {key[0]} wake"}
                         _write_json_file(hopper_seen_path(root), rec)
-                        # the integrator is told: the hopper mustn't start another for it
+                    if key[0] == "paused":
                         with open(hopper_woke_path(root), "w", encoding="utf-8") as f:
                             f.write(f"{t}\n")
-                        try:    # the holder is being woken: mark it active, or the hopper's next pass sees a lock
-                            import integrator   # quiet since the wait began and launches another (2026-12-07)
-                            integrator.touch(integrator.lock_path(root), out=lambda *_: None)
-                        except (OSError, ImportError):
-                            pass
+                    exited_cleanly = True
                     out(f"{hhmm(t)} {detail}")
                     sys.stdout.flush()
                     return 0
             seen = set(conds)
             sleep(poll)
     finally:
+        for sig, prev in old_handlers.items():
+            try:
+                signal.signal(sig, prev)
+            except (OSError, ValueError):
+                pass
+        if not exited_cleanly:
+            try:
+                with _seen_lock(root):
+                    r = _read_json_file(hopper_seen_path(root))
+                    w = r.get("waiter") if isinstance(r.get("waiter"), dict) else {}
+                    if w.get("pid") == my_pid and w.get("state") == "running":
+                        w["state"] = "dead"
+                        w["reason"] = f"waiter pid {my_pid} exited unexpectedly"
+                        r["waiter"] = w
+                        _write_json_file(hopper_seen_path(root), r)
+            except OSError:
+                pass
         _release_pid(wait_pid)
 
 

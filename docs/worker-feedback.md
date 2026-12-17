@@ -1502,3 +1502,7 @@
 ### 2026-12-16 00:38 — H602 (gemini, 8b74b182-27e9-4817-9224-f8506535018b, first submit)
 - **How was working on this job in our code base?** The brief and probes/T326-axis/README.md were super clear and immediately reproducible; the exact camera poses and shared-consumer checklist caught every angle cleanly.
 - **Any improvements you can think of?** viewport/confirm_wave_lines.gdshader also passes perspective-interpolated side = UV.y to line_coverage(); worth a small follow-up if long near-clipped edges ever flicker during a confirmation wave.
+
+### 2026-12-16 14:11 — H613 (gemini, 83da1760-2ae6-40ff-a8b0-9982fd00b452, first submit)
+- **How was working on this job in our code base?** The H613 brief and reading path were super crisp — reproducing Cedar+Spruce took under two minutes, and discovering codex queue --thread --resume in codex-cli 0.178.0 made the Codex delivery path clean and native.
+- **Any improvements you can think of?** None needed on the workflow; merging main mid-job cleanly picked up Cedar's overnight quota-reset and drawing-test fixes so the tools gate passed 650/0 without extra workarounds.

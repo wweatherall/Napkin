@@ -37500,3 +37500,61 @@ Tests:
 Result: Fixed T326 in `viewport/line.gdshader` using screen-linear `side_w = UV.y * POSITION.w` / `side_w * FRAGCOORD.w` (keeping model-space gaps perspective-correct and grid suppression intact), upgraded `probes/T326-axis/` into a repeatable 10-case regression check (9/10 fail before -> 10/10 pass after), and added live-window coverage in `viewport/tests/quick/line.gd`; full `TEST_YOUR_CODE_FAST.sh` green (QUICK 1394/0).
 
 Resolution: merged into main by the integrator, 2026-12-16.
+
+### H613 — Route Hopper wake-ups to the actual integrator and detect missed delivery (T385)
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: large
+Kind: bug
+Origin: William found eight jobs waiting on an idle desk. The Codex holder never received a wake.
+Item: T385
+Completes: T385
+References: P74, P97, H463, H196, T385
+
+Today (2026-12-16): Cedar held the lock with holder_agent codex backed by an app server. The waiter PID was dead and the seen file still listed H590. The fallback timestamp advanced at 11:18. live_integrators() saw only the non-holder Claude terminal Spruce. With an old Codex holder and only a simulated Spruce terminal, wake_open_integrator chose Spruce, returned True and wrote the wake stamp.
+Reading path: tools/job.py hopper_wait, hopper_wake_conditions, _integrator_pause_wait, live_integrators, wake_open_integrator. Check tools/integrator.py session identity, tools/INTEGRATOR_TICK.py and 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py.
+Touches: tools/job.py, tools/integrator.py, tools/INTEGRATOR_TICK.py, 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py, (not tools/test_integrate.py or tools/test_integrator.py: G15 disposable probes only)
+
+Request:
+- Reproduce with an injected clock, finder and typer. If a holder is known, never send its alert to a different session or credit the wrong session with delivery. Preserve correct Terminal delivery. Investigate the one-shot waiter lifetime and detect a dead waiter. Use a supported way to wake the actual Codex conversation if available. A shared daemon PID is insufficient to identify a conversation. Distinguish attempted dispatch from acknowledgement.
+- If delivery cannot be verified, show a pending wake and its reason on the Hopper and tick, with bounded retries until acknowledged or resolved. Preserve per-holder deduplication, normal pause batching, immediate stale handling, quiet periods, holds and one integrator. Keep the change small. No scheduled model calls, new permissions or startup prose.
+- Use disposable fixtures only. Do not send live prompts, stop the live Hopper or alter the real lock. Report client limitations, evidence for actual delivery and any necessary restart for the integrator.
+
+What can fail:
+- An unrelated window swallows the alert. Check: disposable G15 probe with Cedar plus Spruce only, correct terminal, no terminal, dead waiter and a handover.
+- Repeated polls flood the session or suppress new work. Check: simulated acknowledgement, unchanged desk, new work, restart and active lock.
+
+Checks: Demonstrate the original false success and corrected outcome. Show pending work stays recoverable when the client cannot wake.
+
+Response — Gemini (gemini-juniper-1216-135202), 2026-12-16:
+- Branch: `gemini/h613-integrator-wake` (code commit `4fbfac9`, merged `main` `be44754b`; touches only `tools/integrator.py` and `tools/job.py`).
+- Original bug reproduction (before-fix disposable probe with injected clock, finder, and typer): with `cedar` (`holder_agent=codex`, shared app-server PID 53515, dead waiter PID 999999) and only simulated Claude Terminal `integrator-spruce-1215-205104`, `wake_open_integrator` typed Cedar's alert into Spruce, wrote `napkin-hopper-wait.woke`, and returned `True`.
+- What changed:
+  - `tools/integrator.py`: added `session_id_for()` and `session_identity()` capturing `{session_id, tty, shared_daemon}` (from `CODEX_THREAD_ID`/`CODEX_SESSION_ID`, `CLAUDE_CODE_SESSION_ID`, `ANTIGRAVITY_CONVERSATION_ID`, plus ancestor TTY/daemon detection for `app-server` / `--managed-daemon`). Recorded on `take()` and backfilled on holder-named `touch(path, name)` when agent kind matches. Updated `after_clear()` so a shared daemon PID alone never matches without a matching `session_id`.
+  - `tools/job.py`:
+    - Strict holder routing (`_match_holder_terminals`, `wake_open_integrator`): when a lock holder is known, never falls back to `or live` or unrelated windows; preserves exact named Claude Terminal and recorded-TTY Terminal delivery, adds supported Codex conversation dispatch via `_queue_codex_thread()` (`codex queue --thread <session_id> --message <line> --resume`), and explicitly distinguishes `"dispatched"`, `"queued_unresumed"` (warning on stderr despite exit 0), `"failed"`, and `"undeliverable"`.
+    - Waiter lifetime & dead-waiter detection (`hopper_waiter_status`, `hopper_wait`): keeps `hopper_wait` one-shot (required for background-exit wakeup) while recording PID, start-time (`lstart`), holder, and state (`running`/`wrong_holder`/`dead`/`exited`/`absent`) under an `fcntl.flock` lock (`_seen_lock`). Handles `SIGTERM`/`SIGHUP` and stale/reused PID files (e.g. `SIGKILL`) as `dead`; removes the fake `integrator.touch()` call on `hopper_wait` exit so a dropped background notification cannot masquerade as holder activity.
+    - Pending wake, bounded retries & acknowledgement (`_make_pending`, `reconcile_integrator_wake`, `acknowledge_integrator_wake`, `pending_integrator_wake`, `format_pending_wake`, `_integrator_pause_wait`, `hopper_step`, `tick`): distinguishes attempted dispatch (`verified: false`) from acknowledgement (lock `seen` advancing past wake creation, `INTEGRATOR_TICK.py --as <holder>`, or re-arming `hopper_wait` after a `hopper_wait` wake). Bounded retries (`MAX_WAKE_ATTEMPTS = 3`, spaced by `integrator_quiet_minutes`), persisted across Hopper restarts, reset when new work or a new conversation ID arrives; preserves H463 per-holder deduplication, `job.py hold`, normal pause batching, immediate stale/launch_timeout/quota_relaunch_failed handling, quiet periods, and one integrator (P74/P97). Surfaces dead/wrong-holder waiters and pending wakes with their reason on both Hopper logs and `tick`.
+- Client limitations & delivery evidence:
+  - Verified on local `codex-cli 0.178.0` (`codex app-server daemon version` running at `/Users/Will/.codex/app-server-control/app-server-control.sock`): `codex queue --help` provides `--thread <THREAD> --message <TEXT> --resume`, and probing a nonexistent zero UUID returned `thread/queue/add failed: ... no rollout found for thread id 00000000-... (code -32603)`, confirming live daemon support without touching any live session.
+  - Limitation 1: `codex queue --resume` documents that a failed resume prints a warning on stderr and still exits 0; `_queue_codex_thread` catches that warning as `queued_unresumed`, and even clean `dispatched` only proves queueing on the daemon, not that the conversation ran a turn (hence `verified: false` until acknowledgement).
+  - Limitation 2: Gemini CLI/desktop has no supported direct wake CLI command, and a Codex holder without a recorded `session_id` (e.g. pre-upgrade lock or stripped env) cannot be identified from the shared `codex app-server` daemon PID; both stay visibly pending and recoverable on Hopper and `tick` without launching a second integrator or alerting another session.
+  - Limitation 3: `hopper_wait` is one-shot by design; if a client reaps background tasks (`SIGTERM`/`SIGKILL`) or drops background completion, the waiter ends — now detected as `dead` or unacknowledged `exited` and escalated by Hopper.
+- Necessary restart / refresh for the integrator:
+  - Live `--forever` Hopper auto-restarts on `tools/*.py` changes after merge (no manual Hopper restart needed).
+  - No full integrator session restart is required for Cedar; after merge, run one holder-named command (`python3 tools/INTEGRATOR_TICK.py --as cedar` or `python3 tools/integrator.py touch cedar`, or re-run `HOLD_THE_INTEGRATOR_LOCK.py cedar --william`) so `session.session_id` (`CODEX_THREAD_ID`) backfills onto `napkin-integrator.lock`, and re-arm `python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py` so the running waiter records its holder/start metadata and signal handlers.
+- Verified:
+  - Disposable before-fix repro probe confirmed original false success on Cedar + Spruce.
+  - Disposable G15 probe suite (`23 passed, 0 failed`): Cedar+Spruce only, Cedar+Spruce with `codex_queuer` (ok / resume warning / failure), `_queue_codex_thread` runner outcomes, named & TTY-matched Claude terminals, no terminal, one-shot `hopper_wait` (no fake touch, escalation on unacked exit, H463 re-arm dedup), real subprocess `SIGTERM` and `SIGKILL` dead-waiter detection, handover (`wrong_holder` waiter + cleared Cedar pending + Maple wake), bounded retries (3/3) + Hopper restart persistence + new-work reset + simulated acknowledgement (`tick --as` and `integrator.touch`) + unchanged desk + active lock quiet period, holds, immediate stale handling, free-lock integrator launch, and shared-daemon `after_clear` rejection.
+  - `python3 tools/job.py test` on `4fbfac9`: `650 passed, 0 failed` across all 16 tools suites (`INTEGRATE 251/0`, `LOCK 37/0`, `README HELP 43/0`, `FREECAD CONFIG 12/0`, etc.; viewport skipped, tools-only scope).
+- Origin: e774fff3 older — no job (P97 direct commit 2026-12-01): `wake_open_integrator` fell back to `or live` when the lock holder was absent from `live_integrators()` and stamped `napkin-hopper-wait.woke` as success without acknowledgement
+- Origin: H196 older — before H200 (839f80c7): one-shot `hopper_wait` used a bare PID file without dead-waiter detection or delivery acknowledgement
+- Origin: 774f5e91 older — no job (2026-12-13, with H558 design): lock recorded ancestor agent PID (shared daemon PID under `codex app-server`) without conversation/thread ID or TTY
+- Behaviour choices: `MAX_WAKE_ATTEMPTS = 3` bounded retries spaced by `integrator_quiet_minutes`, reset on new work or newly available conversation ID; C03, P97
+- Behaviour choices: `hopper_wait` records an unverified `pending` wake instead of calling `integrator.touch()` on exit so dropped background exits cannot mask missed delivery while `_integrator_pause_wait` preserves one integrator via `pending`; P74, P97
+- Behaviour choices: `INTEGRATOR_TICK.py --as <holder>` acknowledges pending wakes and refreshes lock activity/session identity while non-holder `tick` calls remain read-only; G12, P19
+- Changed from the brief: Touches listed `tools/INTEGRATOR_TICK.py` and `02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py`; left both unchanged because they are thin wrappers delegating straight to `job.tick` and `job.hopper_wait`; C06 (one spot per idea)
+- Follow-up: optionally surface `pending_integrator_wake()` as a dedicated status line inside `tools/hopper_workshop.py`'s integrator panel in addition to the Hopper log strip
+- For the integrator: after merging, run `python3 tools/INTEGRATOR_TICK.py --as <session>` (or `integrator.py touch <session>`) to populate `session.session_id` on the existing lock, and re-arm `python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py`; no full integrator restart needed and Hopper auto-restarts on `main`
+- Result: 4fbfac9; tools quick test 650/0 across 16 suites and G15 disposable probe 23/0; added conversation session identity in tools/integrator.py and holder-targeted wake routing (exact Terminal + codex queue --resume), dead-waiter detection, and bounded unverified pending-wake tracking on Hopper and tick in tools/job.py
+
+Resolution: merged into main by the integrator, 2026-12-16.

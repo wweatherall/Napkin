@@ -172,6 +172,58 @@ def agent_kind(pid=None, ps=None, env=None):
     return None
 
 
+def _process_tty_and_cmd(pid):
+    """Return (tty_path_or_None, command_args) for pid, or (None, '') if unavailable."""
+    try:
+        r = subprocess.run(["ps", "-o", "tty=,args=", "-p", str(pid)], capture_output=True, text=True)
+    except OSError:
+        return None, ""
+    line = r.stdout.strip()
+    if not line:
+        return None, ""
+    parts = line.split(None, 1)
+    raw_tty = parts[0]
+    cmd = parts[1] if len(parts) > 1 else ""
+    tty = "/dev/" + raw_tty if raw_tty not in ("", "?", "??") else None
+    return tty, cmd
+
+
+def _is_shared_daemon_cmd(cmd):
+    """True for shared agent daemons (like `codex app-server --managed-daemon`) whose PID serves many conversations."""
+    low = (cmd or "").lower()
+    return "app-server" in low or "--managed-daemon" in low
+
+
+def session_id_for(agent, env=None):
+    """Return the conversation/thread identifier from environment for `agent`, or None."""
+    environ = os.environ if env is None else env
+    if agent == "codex":
+        val = environ.get("CODEX_THREAD_ID") or environ.get("CODEX_SESSION_ID")
+    elif agent == "claude":
+        val = environ.get("CLAUDE_CODE_SESSION_ID")
+    elif agent == "gemini":
+        val = environ.get("ANTIGRAVITY_CONVERSATION_ID")
+    else:
+        return None
+    val = val.strip() if isinstance(val, str) else ""
+    return val or None
+
+
+def session_identity(agent=None, proc=None, env=None, proc_info=None):
+    """Capture conversation-level identity for the integrator lock (H613):
+    {session_id, tty, shared_daemon}. A shared daemon PID alone never identifies a conversation."""
+    agent = agent_kind(env=env) if agent is None else agent
+    proc = agent_process() if proc is None else proc
+    sid = session_id_for(agent, env=env)
+    tty, cmd = (None, "")
+    if isinstance(proc, dict) and proc.get("pid"):
+        tty, cmd = (proc_info or _process_tty_and_cmd)(proc["pid"])
+    shared_daemon = _is_shared_daemon_cmd(cmd)
+    if shared_daemon:
+        tty = None
+    return {"session_id": sid, "tty": tty, "shared_daemon": shared_daemon}
+
+
 def _latest_file(paths):
     best, best_mtime = None, -1.0
     for p in paths:
@@ -290,12 +342,18 @@ def lookup_model(agent, session=None, *, claude_dir=None, codex_dir=None, gemini
     return None
 
 
-def after_clear(path, agent=None, out=print):
+def after_clear(path, agent=None, out=print, env=None):
     """SessionStart hook (source clear): remind a cleared session that it is still the integrator."""
     held = read(path) or {}
     agent = agent_process() if agent is None else agent
     if not agent or not held.get("holder") or held.get("agent") != agent:
         return False
+    sess = held.get("session") if isinstance(held.get("session"), dict) else {}
+    if sess.get("shared_daemon"):
+        # A shared daemon PID serves many conversations: require matching conversation id.
+        sid = sess.get("session_id")
+        if not sid or session_id_for(held.get("holder_agent"), env=env) != sid:
+            return False
     name = held["holder"]
     out(f"You are the integrator, {name}: this agent process took the integrator lock before William's /clear. "
         f"Before anything else run `python3 IM_THE_INTEGRATOR.py {name}` in /Users/Will/Sites/comitatus outside "
@@ -337,6 +395,8 @@ def _take(path, name, william, hopper, state_file, out, now):
     since = stamp() if not held or held.get("holder") != name else held["since"]
     now_stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(now))
     holder_agent = agent_kind()
+    proc = agent_process()
+    sess = session_identity(holder_agent, proc)
     model = lookup_model(holder_agent) if holder_agent else None
     holders = list((held or {}).get("holders") or [])
     if not holders or holders[-1].get("holder") != name or holders[-1].get("model") != model:
@@ -345,7 +405,7 @@ def _take(path, name, william, hopper, state_file, out, now):
         holders.append({"holder": name, "agent": holder_agent, "model": model, "since": since, "until": None})
     write(path, {"holder": name, "since": since,
                  "seen": time.strftime(SEEN_FORMAT, time.localtime(now)), "log": log[-20:],
-                 "agent": agent_process(), "holder_agent": holder_agent, "model": model,
+                 "agent": proc, "holder_agent": holder_agent, "model": model, "session": sess,
                  "holders": holders[-20:]})
     out(f"{name} is the integrator")
     return True
@@ -362,6 +422,22 @@ def touch(path, name=None, out=print, now=None):
             return False
         now = time.time() if now is None else now
         held["seen"] = time.strftime(SEEN_FORMAT, time.localtime(now))
+        if name is not None and name == holder:
+            cur_agent = agent_kind()
+            if cur_agent and (not held.get("holder_agent") or held.get("holder_agent") == cur_agent):
+                cur_proc = agent_process()
+                cur_sess = session_identity(cur_agent, cur_proc)
+                prev = held.get("session") if isinstance(held.get("session"), dict) else {}
+                merged = {
+                    "session_id": cur_sess.get("session_id") or prev.get("session_id"),
+                    "tty": cur_sess.get("tty") if cur_sess.get("tty") else (None if cur_sess.get("shared_daemon") else prev.get("tty")),
+                    "shared_daemon": bool(cur_sess.get("shared_daemon")) if cur_proc else bool(prev.get("shared_daemon")),
+                }
+                if not held.get("holder_agent"):
+                    held["holder_agent"] = cur_agent
+                if cur_proc and not held.get("agent"):
+                    held["agent"] = cur_proc
+                held["session"] = merged
         write(path, held)
         return True
 
