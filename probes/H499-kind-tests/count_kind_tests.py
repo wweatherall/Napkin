@@ -2,7 +2,7 @@
 # runner: none
 """Kind tests per worker file (H499; the grep is docs/proposals/worker-kinds.md's, H492).
 
-    tools/count_kind_tests.py [<commit>]
+    probes/H499-kind-tests/count_kind_tests.py [<commit>]
 
 Counts, over the non-test worker/*.py files, the lines that settle "which kind is this?" themselves: `SSRole ==`,
 `getattr(.., "SSRole")`, `.TypeId`, `row_kind(`, `is_native_row(`, `SSArrayKind`, `SSKind`; comment-only lines are left out.

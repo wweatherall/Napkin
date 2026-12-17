@@ -54,7 +54,6 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 - `check_guide_overlap.py` — report repeated guide sentences and literal values written beside a tunable’s name. Advice only. (`--help`)
 
 ## Tests
-- `front_sim.py` — protocol and latency simulator for replay diagnostics (P03, P05).
 - `TEST_YOUR_CODE_FAST.sh` — run the quick test (`quicktest.sh`; no-focus windows in the corner).
 - `TEST_YOUR_CODE_THOROUGHLY.sh` — run the full test (`fulltest.sh`; recorded suites + feature tests, run at night or when quick fails).
 - `TEST_WITHOUT_THE_APP.sh` — run the headless feature tests (`featuretest.sh`; background priority via `nice -n 10`, up to `FEATURE_JOBS` at once).
@@ -83,4 +82,3 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 - `BUILD_THE_APP.sh` — build `dist/Napkin.app` (`build_app.sh`).
 - `BUILD_THE_LAUNCHER.sh` — make `Napkin.app`: click it to build Napkin when main has moved, then open it.
 - `UPDATE_OLD_FILES.py` — one-time updater rewriting pre-H199 ops in `.FCStd` and `.json` files (`worker/update_old_files.py`).
-- `front_sim.py` — simulate the wave-front controller to try W09's values without Godot.

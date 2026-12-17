@@ -2,8 +2,8 @@
 """Audit every key binding in Napkin directly from the GDScript sources.
 
 Usage:
-    python3 tools/key_audit.py          # print Markdown table to stdout
-    python3 tools/key_audit.py --count  # print row count summary to stderr
+    python3 probes/H538-key-audit/key_audit.py          # print Markdown table to stdout
+    python3 probes/H538-key-audit/key_audit.py --count  # print row count summary to stderr
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 import sys
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 VIEWPORT = ROOT / "viewport"
 
 KEY_NAMES = {

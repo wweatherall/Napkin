@@ -276,12 +276,6 @@ def claude_session_cwd(sid, claude_dir=None):
     return None
 
 
-def applescript(command):
-    """`tell application "Terminal" to do script "<command>"`, the command escaped for an AppleScript string."""
-    escaped = command.replace("\\", "\\\\").replace('"', '\\"')
-    return f'tell application "Terminal" to do script "{escaped}"'
-
-
 def _open_terminal_script(command):
     escaped = command.replace("\\", "\\\\").replace('"', '\\"')
     return (

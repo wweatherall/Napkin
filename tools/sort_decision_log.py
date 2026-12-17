@@ -859,11 +859,6 @@ def _ruling_rows_in(text):
     return _legacy_rows_in(text, RULING_SECTIONS)
 
 
-def _qt_rows_in(text, sections=QT_SECTIONS):
-    """[(line_idx, section, group, row_str, ident)] for full Q/T rows (>= 4 columns) in Q/T sections."""
-    return _legacy_rows_in(text, sections)
-
-
 def _atomize_section_rows(texts, sections, target_dir, row_converter, dry_run):
     """Move legacy table rows in `sections` + their ### Details into `target_dir/<ID>.md`."""
     extra = {}

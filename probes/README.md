@@ -20,6 +20,7 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 
 | Folder | What it measures | Findings |
 |---|---|---|
+| H186-wave-front | the wave-front controller's smoothness, simulated before the GDScript port (P03, P05); was tools/front_sim.py | its README |
 | H254-snapshot-probe | what a model snapshot costs at 1, 10 and 40 fixture units; builds N-board models | docs/proposals/snapshot-probe.md |
 | H261-frame-probe | the viewport's longest frame per stage (first Push/Pull, reload); timing patch for viewport/ | docs/proposals/big-answer-frame-time.md |
 | H262-sync-probe | where sync time goes, through the real serve loop (instrumented worker and client) | docs/proposals/sync-time-breakdown.md |
@@ -40,8 +41,10 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H431-journal-size | the journal's size and open time for 500 actions with 3 paths left behind, with the history tree and without | its README, H431's Result |
 | H444-hole-after-pull | William's bundle replayed: a pull put in before a through hole; where each Hole's sketch sits and what's left on its axis | H444's Result, worker/hole.py `reseat_through_holes` |
 | H477-measure-after-phase-3 | H452's frame, sync and job-friction measures after Phases 2a, 3a, 3b (timing patch for the new answer path, results) | docs/proposals/phase-3-measure.md |
-| H482-codex-onboarding | where a Codex worker's tokens go: steps, context per step, first-edit share, cost by kind of output, what a context cap keeps | docs/proposals/codex-onboarding.md |
+| H482-codex-onboarding | where a Codex worker's tokens go: steps, context per step, first-edit share, cost by kind of output, what a context cap keeps; `codex_tokens.py` (was in tools/) | docs/proposals/codex-onboarding.md |
 | H495-compare-commits | whether two commits leave the same FreeCAD document: every object property after every call of the methods you name; delete cases for every kind of row, feature cases for every kind of board (H496), and how each kind is named, listed and shown (H497) | its README, H495's Result |
+| H499-kind-tests | lines per worker file that settle "which kind is this?" themselves; was tools/count_kind_tests.py | docs/proposals/worker-kinds.md |
 | H503-polar-rows | where every board stands after Delete and Make Unique, for every kind of row, after undo and reopening; what moves a PolarPattern's copies in FreeCAD | its README |
 | H510-fit-vanish | a bundle's ops replayed op by op with every board's volume and box (a fit that dropped a board's slab) | H510's Result, worker/plane_fit.py `fit_stock` |
 | H509-render | how long Export > Render takes in Blender by samples, how the bookcase looks beside the window's own view, the window's frames meanwhile | its README |
+| H538-key-audit | every key binding, read from the GDScript sources; was tools/key_audit.py | docs/proposals/key-audit.md |
