@@ -575,6 +575,18 @@ s.sync(o + [dict(id='z2', type='rect', plane=dict(on=dict(body='D', normal=[0, 0
             dict(id='z3', type='push_pull', target=dict(rect='z2'), distance=10)])
 check("a turned square pulled off a round board's top leaves its diameter reading", not bad(s) and near(size(s, 'C', 0), 20),
       (bad(s), size(s, 'C', 0)))
+s.sync([])
+fit = o[:-1] + box('T', (-50, 450, 100), (100, 100), 18) + [
+    dict(id='y2r', type='rect', plane=dict(on=dict(body='D', normal=[0, 0, 1], point=[0, 500, 50])), size=[4, 4], x=[1, 1, 0]),
+    dict(id='y3p', type='push_pull', target=dict(rect='y2r'), distance=10)]
+s.sync(fit)
+fit += [tape_edit(s, 'C', 'Constraints.Length', 'y4t', dict(point=[-10, 500, 0], body='D'), dict(point=[10, 500, 0], body='D'),
+                  along=[1, 0, 0])]
+s.sync(fit)
+s.sync(fit + [dict(id='y5f', type='fit', body='D', axis=2, target_body='T', face=dict(normal=[0, 0, -1], point=[0, 500, 100]),
+                   fit_mode=0)])
+check("fitting a round board with a turned piece on it leaves its diameter reading", not bad(s) and near(size(s, 'C', 0), 20),
+      (bad(s), size(s, 'C', 0)))
 lf = [dict(id='z4', type='rect', plane=dict(origin=[0, 900, 0], normal=[0, 0, 1]), size=[60, 40]),
       dict(id='z5', type='rect', plane=dict(origin=[0, 900, 100], normal=[0, 0, 1]), size=[60, 40]),
       dict(id='z6', type='loft', sections=[dict(rect='z4'), dict(rect='z5')], body='E')]

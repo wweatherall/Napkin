@@ -360,20 +360,19 @@ class LinkActions:
 
     @staticmethod
     def _tape_stock(board):
-        """plane_fit's stock frame for the board's axes: its first solid's where that is a stock, else a fitted stock's.
-        None for a board with no straight stock (a round board, a loft): its definition's own frame is used."""
+        """plane_fit's stock frame for the board's axes: its first solid's, where that is a stock. None for a board with
+        no straight stock (a round board, a loft): its definition's own frame is used."""
         import plane_fit
         dfn, _ = plane_fit._def(board)
         root = getattr(dfn, "Tip", None) if dfn is not None else None
         while getattr(root, "BaseFeature", None) is not None:
             root = root.BaseFeature
-        frame = plane_fit.stock(board, feature=root) if root is not None else None
-        if frame is not None:
-            return frame
-        tip = getattr(dfn, "Tip", None) if dfn is not None else None
-        # only a fitted stock replaces the whole board; a piece pulled off a round board or a loft is no frame for it
-        # (its sketch's axes would turn the stored ends: challenger round 9)
-        return plane_fit.stock(board) if hasattr(tip, "SSStock") else None
+        if root is None:
+            return plane_fit.stock(board)    # a board that isn't a PartDesign body (a plane extruded)
+        frame = plane_fit.stock(board, feature=root)
+        # a fit keeps the first solid as its stock; a piece pulled off a round board or a loft, fitted or not, is no
+        # frame for the board (its sketch's axes would turn the stored ends: challenger rounds 9, 10)
+        return frame
 
     def tape_anchor(self, point, body_id=""):
         """A tape end stored so it follows its board: per axis of the board's box, a share of the size (0 the near
