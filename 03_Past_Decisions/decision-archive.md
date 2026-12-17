@@ -455,6 +455,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T381 | Remove tool-to-tool imports and share array count parsing | Done |
 | T382 | Share the radius gesture between Circle and Polygon | Done |
 | T383 | Submit tool operations without manual sync calls | Done |
+| T384 | Separate FreeCAD request scheduling from document state | Done |
 | T385 | Deliver Hopper wake-ups to the current integrator and expose missed delivery | Done |
 | T386 | Investigate worker Terminal windows left open after job and pair transitions | Done |
 | T387 | Show recent Hopper and integrator actions at startup with more history on demand | Done |
