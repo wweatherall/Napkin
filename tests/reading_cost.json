@@ -49365,6 +49365,94 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H601",
+      "merge_date": "2026-12-16",
+      "merge_commit": null,
+      "agent": "gemini",
+      "model": "gemini-4-neon-medium",
+      "kind": "unknown",
+      "files_changed": null,
+      "changed_file_count": null,
+      "lines_changed": null,
+      "sessions": [
+        {
+          "agent": "gemini",
+          "session": "e085c2aa-da18-40f6-af86-0f43c7903098",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797403919.937696,
+          "ended": 1797405090.37341
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/handoff-archive.md",
+        "probes/T336-curved-hole/probe.py",
+        "tools/quicktest.sh",
+        "viewport/drafts.gd",
+        "viewport/inference.gd",
+        "viewport/main.gd",
+        "viewport/rejections.gd",
+        "viewport/tests/quick/hole.gd",
+        "viewport/tests/quick/hole_tool.gd",
+        "viewport/tool_context.gd",
+        "viewport/tools/hole_tool.gd",
+        "worker/common.py",
+        "worker/hole.py",
+        "worker/model.py",
+        "worker/scenario/87_hole_tool.py",
+        "worker/scenario/90_mirrored_hole.py",
+        "worker/scenario/99_rotate.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 11,
+          "unique": 2014,
+          "repeated": 12
+        },
+        "tests": {
+          "files": 5,
+          "unique": 750,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 36,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 143,
+      "searches_with_unattributed_output": 1,
+      "tokens_before_first_edit": 1359902,
+      "tokens_total": 9049685,
+      "tokens_by_kind": {
+        "fresh_input": 398493,
+        "cache_write": 0,
+        "cache_read": 8578440,
+        "output": 72752
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 25,
+        "search": 15,
+        "edit": 15,
+        "other": 50
+      },
+      "models": [
+        "gemini-4-neon-medium"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H602",
       "merge_date": "2026-12-16",
       "merge_commit": "de50b0a94a85f499933fa770cc883ca0b131d604",
