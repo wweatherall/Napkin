@@ -253,14 +253,44 @@ def untag(op, contracts=None):
                 out[fname] = bare
             continue
         unit = field_unit(op, spec)
-        if unit is None:
+        if unit is None or not parse_tag_any(val):      # no tag: nothing to copy (the usual case, kept cheap)
             continue
         bare, problem = _untag(val, unit)
-        if problem is None and parse_tag_any(val):
+        if problem is None:
             if out is op:
                 out = dict(op)
             out[fname] = bare
     return out
+
+
+def unit_problem(op, contracts=None):
+    """The first unit problem among op's tagged values (wrong kind, bad tag, a tag where no unit goes), or None.
+    Only units: the rest of the contract is validate's."""
+    if not isinstance(op, dict) or not isinstance(dict.get(op, "type"), str):
+        return None
+    contracts = contracts if contracts is not None else _get_contracts()
+    contract = contracts.get(dict.get(op, "type"))
+    if contract is None:
+        return None
+    for fname, spec in contract.get("fields", {}).items():
+        if not dict.__contains__(op, fname):
+            continue
+        val = dict.__getitem__(op, fname)
+        if spec.get("kind") == "[op]" and isinstance(val, list):
+            for sub in val:
+                problem = unit_problem(sub, contracts)
+                if problem:
+                    return problem
+            continue
+        unit = field_unit(op, spec)
+        if unit is None:
+            if parse_tag_any(val):
+                return f"{op['type']}: {fname} isn't a measured value here, so it takes no unit"
+            continue
+        problem = _untag(val, unit)[1]
+        if problem:
+            return f"{op['type']}: {fname} {problem}"
+    return None
 
 
 def parse_tag_any(val):
@@ -327,6 +357,12 @@ def validate(op, contracts=None):
             val, problem = _untag(val, unit)
             if problem:
                 return f"{op_type}: {fname} {problem}"
+        elif spec.get("kind") == "[op]" and isinstance(val, list):
+            # A board step's ops run later, inside its handler: their tags are checked now, with the outer op.
+            for sub in val:
+                problem = unit_problem(sub, contracts)
+                if problem:
+                    return f"{op_type}: {fname}: {problem}"
         elif parse_tag_any(val):
             # A field that declares no unit (a text, a profile, a Properties value whose kind only its row knows)
             # takes no tag: refused, so a tag never slips into the handler or the journal unchecked.

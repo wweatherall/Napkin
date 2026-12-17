@@ -204,5 +204,16 @@ try:
 except ValueError as exc:
     check("dividing by 0 is a ValueError", str(exc) == "Can't divide by 0")
 
+# ---------- challenger round 2 ----------
+bad_step = dict(step, ops=[dict(circle, radius={"q": 625, "unit": "area"})])
+problem = op_contracts.validate(bad_step)
+check("a wrong tag inside a board step's ops is refused with the outer op",
+      problem == "board_apply_step: ops: circle: radius is an area (mm²), and it needs a length (mm)", problem)
+problem = op_contracts.validate(dict(step, ops=[dict(circle, plane={"q": 1, "unit": "number"})]))
+check("... and so is a tag where a sub-op takes no unit", problem and "takes no unit" in problem, problem)
+check("adding 0 works on either side", (L + 0) == L and (0 + L) == L and (L - 0) == L and (0 - L) == -L)
+import pickle
+check("a quantity pickles", pickle.loads(pickle.dumps(of(2, "length"))) == of(2, "length"))
+
 print(f"QUANTITY TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

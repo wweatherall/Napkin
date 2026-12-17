@@ -83,6 +83,9 @@ class Quantity:
     def __deepcopy__(self, memo):
         return self
 
+    def __reduce__(self):
+        return (Quantity, (self.value, self.dim))
+
     @property
     def kind(self):
         """'number', 'length', 'area', 'volume', 'angle', or None for any other dimension (mm⁴, mm·°)."""
@@ -116,20 +119,22 @@ class Quantity:
         return other
 
     def __add__(self, other):
+        if _plain(other) and other == 0:     # adding nothing is fine for any kind, either side (sum() starts at 0)
+            return self
         other = self._same(other, "add")
         return NotImplemented if other is None else Quantity(self.value + other.value, self.dim)
 
-    def __radd__(self, other):
-        # sum() starts from a bare 0; adding nothing is fine for any kind.
-        if _plain(other) and other == 0:
-            return self
-        return self.__add__(other)
+    __radd__ = __add__
 
     def __sub__(self, other):
+        if _plain(other) and other == 0:
+            return self
         other = self._same(other, "subtract")
         return NotImplemented if other is None else Quantity(self.value - other.value, self.dim)
 
     def __rsub__(self, other):
+        if _plain(other) and other == 0:
+            return -self
         other = self._same(other, "subtract")
         return NotImplemented if other is None else Quantity(other.value - self.value, self.dim)
 
