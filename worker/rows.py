@@ -115,18 +115,8 @@ class RowActions:
         rot_inv = body.Placement.Rotation.inverted()
         local_step = rot_inv.multVec(step_world)
         local_span = rot_inv.multVec(vecv if divide else vecv * count)
-        existing_ids = set(self.bodies().keys())
-        members = [{"id": bid, "index": 0, "label": source_label, "hidden": hidden,
-                    "nudge": 0.0, "external": False, "deleted": False,
-                    **({"pulled_from": pulled_from} if pulled_from else {})}]
-        created = []
-        for i in range(1, count + 1):
-            nid = new_ids.pop(0) if new_ids else f"{bid}_{i + 1}"
-            if nid in existing_ids or nid in created:
-                raise OpError(f"body id '{nid}' already exists", about=[nid])
-            created.append(nid)
-            members.append({"id": nid, "index": i, "label": board_label(nid), "hidden": False,
-                            "nudge": 0.0, "external": False, "deleted": False})
+        members, created = self._row_members(bid, source_label, hidden, pulled_from, count + 1, new_ids,
+                                             {"nudge": 0.0})
         body.AllowCompound = True
         body.SSRole = "pattern-host"
         lp = body.newObject("PartDesign::LinearPattern", "LinearPattern")
@@ -394,9 +384,92 @@ class RowActions:
         self.rebind_outside_row(outside, body, pa)
         return pa
 
+    def _row_ids(self, sources, n_total, new_ids):
+        """Each source's station ids: its own, then n_total - 1 fresh ones (from new_ids, else <source>_<n>), and the
+        list of fresh ones. An id already in use is refused."""
+        existing_ids = set(self.bodies().keys())
+        ids, created = {s: [s] for s in sources}, []
+        for s in sources:
+            for i in range(1, n_total):
+                nid = new_ids.pop(0) if new_ids else f"{s}_{i + 1}"
+                if nid in existing_ids or nid in created:
+                    raise OpError(f"body id '{nid}' already exists", about=[nid])
+                ids[s].append(nid)
+                created.append(nid)
+        return ids, created
+
+    def _row_members(self, bid, label, hidden, pulled_from, n_total, new_ids, slot):
+        """SSMembers of a one-board row, and the ids it creates. slot is each station's own field: a nudge on a
+        PartDesign pattern row, a station name on a Draft row."""
+        ids, created = self._row_ids([bid], n_total, new_ids)
+        members = [{"id": bid, "index": 0, "label": label, "hidden": hidden, **slot, "external": False,
+                    "deleted": False, **({"pulled_from": pulled_from} if pulled_from else {})}]
+        members += [{"id": nid, "index": i, "label": board_label(nid), "hidden": False, **slot,
+                     "external": False, "deleted": False} for i, nid in enumerate(ids[bid][1:], 1)]
+        return members, created
+
+    @staticmethod
+    def _ortho_build(vecv, count, divide):
+        """(stations, label, build) for a Draft Ortho Link Array along vecv: Nx steps of vecv, or /N of it.
+        build(source, placement) makes the array of source and returns it with its kind and own properties."""
+        def build(source, placement):
+            import Draft
+            rot_inv = placement.Rotation.inverted()
+            local_step = rot_inv.multVec(vecv * (1.0 / count) if divide else vecv)
+            local_span = rot_inv.multVec(vecv if divide else vecv * count)
+            arr = Draft.make_ortho_array(source, v_x=local_step, v_y=V(0, 1, 0), v_z=V(0, 0, 1),
+                                         n_x=count + 1, n_y=1, n_z=1, use_link=True)
+            return arr, "ortho", {"Distributed": bool(divide), "Span": local_span, "SSStep": local_step}
+        return count + 1, "row", build
+
+    def _polar_build(self, centre, axis, angle, count, divide):
+        """(stations, label, build) for a Draft PolarArray about axis through centre; see _ortho_build."""
+        n_total, total_angle, step_angle = self._polar_counts(angle, count, divide)
+
+        def build(source, placement):
+            import Draft
+            arr = Draft.make_polar_array(source, number=n_total, angle=total_angle,
+                                         center=placement.inverse().multVec(centre), use_link=True)
+            arr.Axis = placement.Rotation.inverted().multVec(axis)
+            return arr, "polar_link", {"Distributed": bool(divide), "SSStepAngle": float(step_angle),
+                                       "SSSpanAngle": float(total_angle)}
+        return n_total, "polar row", build
+
+    def _finish_draft_row(self, arr, source, label, placement, oid, sid, kind, props, members):
+        """What every Draft row shares once built: its label and placement, the source hidden, its properties."""
+        arr.Label = label
+        arr.Placement = placement
+        arr.AlwaysSyncPlacement = True
+        arr.ExpandArray = False
+        source.Visibility = False
+        add_props(arr, SSRole="array", SSArrayKind=kind, SSOp=oid, SSSource=sid, **props,
+                  SSMembers=json.dumps(members, separators=(",", ":")))
+        if kind == "ortho" and props["Distributed"]:
+            for c in "xyz":
+                arr.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
+
     def _make_draft_ortho_row(self, obj, vecv, count, divide, oid, new_ids):
-        """Create a native Draft Ortho Link Array for a Move-copy row of a Body or component link (H317)."""
-        import Draft
+        """A native Draft Ortho Link Array for a Move-copy row of a Body or component link (H317)."""
+        return self._make_draft_row(obj, oid, new_ids, *self._ortho_build(vecv, count, divide))
+
+    def _make_draft_polar_row(self, obj, centre, axis, angle, count, divide, oid, new_ids):
+        """A native Draft PolarArray (use_link=True) of a single board or App::Link."""
+        return self._make_draft_row(obj, oid, new_ids, *self._polar_build(centre, axis, angle, count, divide))
+
+    def _make_draft_component_row(self, comp, targets, vecv, count, divide, oid, new_ids, group_ids):
+        """A native Draft Ortho Link Array of a multi-Body App::Part component (H317)."""
+        return self._make_component_row(comp, targets, oid, new_ids, group_ids,
+                                        *self._ortho_build(vecv, count, divide))
+
+    def _make_draft_component_polar_row(self, comp, targets, centre, axis, angle, count, divide, oid, new_ids,
+                                        group_ids):
+        """A native Draft PolarArray (use_link=True) of a multi-Body App::Part component."""
+        return self._make_component_row(comp, targets, oid, new_ids, group_ids,
+                                        *self._polar_build(centre, axis, angle, count, divide))
+
+    def _make_draft_row(self, obj, oid, new_ids, n_total, suffix, build):
+        """A Draft link array of one board or App::Link: the board becomes the row's hidden definition, and a mirror
+        of the original keeps a hidden placed source link."""
         App.setActiveDocument(self.doc.Name)
         bid = obj.BodyId
         source_placement = obj.Placement
@@ -424,35 +497,11 @@ class RowActions:
             set_label(dfn, source_label)
             dfn.Placement = App.Placement()
             dfn.Visibility = False
-        step_world = vecv * (1.0 / count) if divide else vecv
-        rot_inv = source_placement.Rotation.inverted()
-        local_step = rot_inv.multVec(step_world)
-        local_span = rot_inv.multVec(vecv if divide else vecv * count)
-        existing_ids = set(self.bodies().keys())
-        members = [{"id": bid, "index": 0, "label": source_label, "hidden": hidden,
-                    "station": "", "external": False, "deleted": False,
-                    **({"pulled_from": pulled_from} if pulled_from else {})}]
-        created = []
-        for i in range(1, count + 1):
-            nid = new_ids.pop(0) if new_ids else f"{bid}_{i + 1}"
-            if nid in existing_ids or nid in created:
-                raise OpError(f"body id '{nid}' already exists", about=[nid])
-            created.append(nid)
-            members.append({"id": nid, "index": i, "label": board_label(nid), "hidden": False,
-                            "station": "", "external": False, "deleted": False})
-        arr = Draft.make_ortho_array(dfn, v_x=local_step, v_y=V(0, 1, 0), v_z=V(0, 0, 1),
-                                     n_x=count + 1, n_y=1, n_z=1, use_link=True)
-        arr.Label = f"{source_label} row"
-        arr.Placement = source_placement
-        arr.AlwaysSyncPlacement = True
-        arr.ExpandArray = False
-        dfn.Visibility = False
-        add_props(arr, SSRole="array", SSArrayKind="ortho", SSOp=oid, SSSource=bid,
-                  Distributed=bool(divide), Span=local_span, SSStep=local_step,
-                  SSMembers=json.dumps(members, separators=(",", ":")))
-        if divide and count >= 1:
-            for c in "xyz":
-                arr.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
+        members, created = self._row_members(bid, source_label, hidden, pulled_from, n_total, new_ids,
+                                             {"station": ""})
+        arr, kind, props = build(dfn, source_placement)
+        self._finish_draft_row(arr, dfn, f"{source_label} {suffix}", source_placement, oid, bid, kind, props,
+                               members)
         if asm is not None:
             asm.addObject(arr)
             self.bind_row_to_assembly(arr, asm)
@@ -476,9 +525,9 @@ class RowActions:
             self.doc.removeObject(old_link.Name)
         return arr, [bid] + created
 
-    def _make_draft_component_row(self, comp, targets, vecv, count, divide, oid, new_ids, group_ids):
-        """Create a native Draft Ortho Link Array of a multi-Body App::Part component (H317)."""
-        import Draft
+    def _make_component_row(self, comp, targets, oid, new_ids, group_ids, n_total, suffix, build):
+        """A Draft link array of a multi-Body App::Part component: the component becomes the hidden definition and
+        each station gets one fresh id per board, in target order, and its own assembly id."""
         App.setActiveDocument(self.doc.Name)
         comp_aid = comp.AssemblyId
         comp_label = comp.Label
@@ -497,26 +546,11 @@ class RowActions:
         comp.Placement = App.Placement()
         for b in sub_bodies:
             b.SSRole = "component-part"
-        step_world = vecv * (1.0 / count) if divide else vecv
-        rot_inv = comp_placement.Rotation.inverted()
-        local_step = rot_inv.multVec(step_world)
-        local_span = rot_inv.multVec(vecv if divide else vecv * count)
-        existing_ids = set(self.bodies().keys())
-        # Station 0 uses the original BodyIds; stations 1..count consume new_ids per target in target order.
-        per_target_ids = {t: [t] for t in targets}
-        created = []
-        for t in targets:
-            for i in range(1, count + 1):
-                nid = new_ids.pop(0) if new_ids else f"{t}_{i + 1}"
-                if nid in existing_ids or nid in created:
-                    raise OpError(f"body id '{nid}' already exists", about=[nid])
-                per_target_ids[t].append(nid)
-                created.append(nid)
+        per_target_ids, created = self._row_ids(targets, n_total, new_ids)
         members = []
-        for i in range(count + 1):
-            aid = comp_aid if i == 0 else group_ids[i - 1]
-            parts = []
+        for i in range(n_total):
             id_map = {t: per_target_ids[t][i] for t in targets}
+            parts = []
             for b, t in zip(sub_bodies, targets):
                 pf = getattr(b, "SSPulledFrom", "")
                 parts.append({
@@ -526,29 +560,13 @@ class RowActions:
                     "hidden": bool(getattr(b, "SSHidden", False)) if i == 0 else False,
                     "pulled_from": id_map.get(pf, "") if pf else "",
                 })
-            members.append({
-                "id": parts[0]["id"],
-                "index": i,
-                "assembly_id": aid,
-                "assembly_label": comp_label if i == 0 else aid,
-                "station": "",
-                "external": False,
-                "deleted": False,
-                "parts": parts,
-            })
-        arr = Draft.make_ortho_array(comp, v_x=local_step, v_y=V(0, 1, 0), v_z=V(0, 0, 1),
-                                     n_x=count + 1, n_y=1, n_z=1, use_link=True)
-        arr.Label = f"{comp_label} row"
-        arr.Placement = comp_placement
-        arr.AlwaysSyncPlacement = True
-        arr.ExpandArray = False
-        comp.Visibility = False
-        add_props(arr, SSRole="array", SSArrayKind="ortho", SSOp=oid, SSSource=targets[0],
-                  Distributed=bool(divide), Span=local_span, SSStep=local_step,
-                  SSMembers=json.dumps(members, separators=(",", ":")))
-        if divide and count >= 1:
-            for c in "xyz":
-                arr.setExpression(f"IntervalX.{c}", f"Span.{c} * 1 mm / (NumberX - 1)")
+            aid = comp_aid if i == 0 else group_ids[i - 1]
+            members.append({"id": parts[0]["id"], "index": i, "assembly_id": aid,
+                            "assembly_label": comp_label if i == 0 else aid, "station": "", "external": False,
+                            "deleted": False, "parts": parts})
+        arr, kind, props = build(comp, comp_placement)
+        self._finish_draft_row(arr, comp, f"{comp_label} {suffix}", comp_placement, oid, targets[0], kind, props,
+                               members)
         return arr, list(targets) + created
 
     @staticmethod
@@ -599,168 +617,12 @@ class RowActions:
             body.SSRole = orig_role
             self.doc.recompute()
             return None, []
-        existing_ids = set(self.bodies().keys())
-        members = [{"id": bid, "index": 0, "label": source_label, "hidden": hidden,
-                    "nudge": 0.0, "external": False, "deleted": False,
-                    **({"pulled_from": pulled_from} if pulled_from else {})}]
-        created = []
-        for i in range(1, n_total):
-            nid = new_ids.pop(0) if new_ids else f"{bid}_{i + 1}"
-            if nid in existing_ids or nid in created:
-                raise OpError(f"body id '{nid}' already exists", about=[nid])
-            created.append(nid)
-            members.append({"id": nid, "index": i, "label": board_label(nid), "hidden": False,
-                            "nudge": 0.0, "external": False, "deleted": False})
+        members, created = self._row_members(bid, source_label, hidden, pulled_from, n_total, new_ids,
+                                             {"nudge": 0.0})
         add_props(pp, SSRole="array", SSArrayKind="polar", SSOp=oid, SSSource=bid,
                   Distributed=bool(divide), SSStepAngle=float(step_angle), SSSpanAngle=float(total_angle),
                   SSMembers=json.dumps(members, separators=(",", ":")))
         return pp, [bid] + created
-
-    def _make_draft_polar_row(self, obj, centre, axis, angle, count, divide, oid, new_ids):
-        """Create a native Draft PolarArray (use_link=True) of a single board or App::Link."""
-        import Draft
-        App.setActiveDocument(self.doc.Name)
-        bid = obj.BodyId
-        source_label = obj.Label
-        source_placement = obj.Placement
-        hidden = bool(getattr(obj, "SSHidden", False))
-        pulled_from = getattr(obj, "SSPulledFrom", "")
-        asm = self.assembly_of(obj)
-        if self.board(obj).is_link:
-            dfn = obj.LinkedObject
-            old_link = obj
-            if asm is not None:
-                asm.removeObject(obj)
-            mirrors = [o for o in obj.InList if self.board(o).is_mirror and o.Source == obj]
-            wrappers = [w for w in obj.InList if getattr(w, "SSRole", "") == "mirror-input"]
-        else:
-            dfn = obj
-            old_link = None
-            mirrors = [o for o in dfn.InList if self.board(o).is_mirror and o.Source == dfn]
-            wrappers = []
-            if asm is not None:
-                asm.removeObject(dfn)
-            self.clear_motion(dfn, "Placement.Base", self.assembly_pose(asm))
-            dfn.SSRole = "definition"
-            dfn.ComponentName = bid
-            set_label(dfn, source_label)
-            dfn.Placement = App.Placement()
-            dfn.Visibility = False
-        n_total, total_angle, step_angle = self._polar_counts(angle, count, divide)
-        local_centre = source_placement.inverse().multVec(centre)
-        local_axis = source_placement.Rotation.inverted().multVec(axis)
-        existing_ids = set(self.bodies().keys())
-        members = [{"id": bid, "index": 0, "label": source_label, "hidden": hidden,
-                    "station": "", "external": False, "deleted": False,
-                    **({"pulled_from": pulled_from} if pulled_from else {})}]
-        created = []
-        for i in range(1, n_total):
-            nid = new_ids.pop(0) if new_ids else f"{bid}_{i + 1}"
-            if nid in existing_ids or nid in created:
-                raise OpError(f"body id '{nid}' already exists", about=[nid])
-            created.append(nid)
-            members.append({"id": nid, "index": i, "label": board_label(nid), "hidden": False,
-                            "station": "", "external": False, "deleted": False})
-        arr = Draft.make_polar_array(dfn, number=n_total, angle=total_angle, center=local_centre, use_link=True)
-        arr.Axis = local_axis
-        arr.Label = f"{source_label} polar row"
-        arr.Placement = source_placement
-        arr.AlwaysSyncPlacement = True
-        arr.ExpandArray = False
-        dfn.Visibility = False
-        add_props(arr, SSRole="array", SSArrayKind="polar_link", SSOp=oid, SSSource=bid,
-                  Distributed=bool(divide), SSStepAngle=float(step_angle), SSSpanAngle=float(total_angle),
-                  SSMembers=json.dumps(members, separators=(",", ":")))
-        if asm is not None:
-            asm.addObject(arr)
-            self.bind_row_to_assembly(arr, asm)
-        if mirrors or wrappers:
-            if old_link is not None:
-                old_link.SSRole = "source"
-                old_link.BodyId = ""
-                old_link.Visibility = False
-                self._bind_external_to_draft_row(old_link, arr, 0)
-            else:
-                src_link = self.new_link(dfn, "", source_placement)
-                src_link.SSRole = "source"
-                src_link.Visibility = False
-                self._bind_external_to_draft_row(src_link, arr, 0)
-                for m in mirrors:
-                    m.Source = self.mirror_input(src_link, m.BodyId)
-        elif old_link is not None:
-            old_link.BodyId = ""
-            old_link.SSRole = "replaced-by-array"
-            self.doc.removeObject(old_link.Name)
-        return arr, [bid] + created
-
-    def _make_draft_component_polar_row(self, comp, targets, centre, axis, angle, count, divide, oid, new_ids, group_ids):
-        """Create a native Draft PolarArray (use_link=True) of a multi-Body App::Part component."""
-        import Draft
-        App.setActiveDocument(self.doc.Name)
-        comp_aid = comp.AssemblyId
-        comp_label = comp.Label
-        comp_placement = comp.Placement
-        pose = self.assembly_pose(comp)
-        sub_bodies = [self.body(t) for t in targets]
-        for b in sub_bodies:
-            if pose is not None:
-                self.clear_motion(b, "Placement.Base", pose)
-        if pose is not None:
-            comp.SSPose = None
-            self.doc.removeObject(pose.Name)
-        comp.SSRole = "component-definition"
-        comp.Visibility = False
-        comp.Placement = App.Placement()
-        for b in sub_bodies:
-            b.SSRole = "component-part"
-        n_total, total_angle, step_angle = self._polar_counts(angle, count, divide)
-        local_centre = comp_placement.inverse().multVec(centre)
-        local_axis = comp_placement.Rotation.inverted().multVec(axis)
-        existing_ids = set(self.bodies().keys())
-        per_target_ids = {t: [t] for t in targets}
-        created = []
-        for t in targets:
-            for i in range(1, n_total):
-                nid = new_ids.pop(0) if new_ids else f"{t}_{i + 1}"
-                if nid in existing_ids or nid in created:
-                    raise OpError(f"body id '{nid}' already exists", about=[nid])
-                per_target_ids[t].append(nid)
-                created.append(nid)
-        members = []
-        for i in range(n_total):
-            aid = comp_aid if i == 0 else group_ids[i - 1]
-            parts = []
-            id_map = {t: per_target_ids[t][i] for t in targets}
-            for b, t in zip(sub_bodies, targets):
-                pf = getattr(b, "SSPulledFrom", "")
-                parts.append({
-                    "id": id_map[t],
-                    "body_name": b.Name,
-                    "label": b.Label if i == 0 else board_label(id_map[t]),
-                    "hidden": bool(getattr(b, "SSHidden", False)) if i == 0 else False,
-                    "pulled_from": id_map.get(pf, "") if pf else "",
-                })
-            members.append({
-                "id": parts[0]["id"],
-                "index": i,
-                "assembly_id": aid,
-                "assembly_label": comp_label if i == 0 else aid,
-                "station": "",
-                "external": False,
-                "deleted": False,
-                "parts": parts,
-            })
-        arr = Draft.make_polar_array(comp, number=n_total, angle=total_angle, center=local_centre, use_link=True)
-        arr.Axis = local_axis
-        arr.Label = f"{comp_label} polar row"
-        arr.Placement = comp_placement
-        arr.AlwaysSyncPlacement = True
-        arr.ExpandArray = False
-        comp.Visibility = False
-        add_props(arr, SSRole="array", SSArrayKind="polar_link", SSOp=oid, SSSource=targets[0],
-                  Distributed=bool(divide), SSStepAngle=float(step_angle), SSSpanAngle=float(total_angle),
-                  SSMembers=json.dumps(members, separators=(",", ":")))
-        return arr, list(targets) + created
 
     def _bind_external_to_draft_row(self, obj, arr, index, station_name="", extra_offset=None, nudge=0.0):
         """Bind a standalone body (e.g. Made Unique copy) to follow a native row."""
