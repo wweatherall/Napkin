@@ -275,6 +275,10 @@ for text in ("deg", "rad", "1 in deg", "sin(30) deg", "1ft 6deg", "10 mm * sin(p
 for text, word in (("10 mm * sin(30 deg", "parse"), ("1/0 + sin(30 deg)", "division")):
     ok, why = refused(lambda t=text: evaluate(t), word)
     check(f"{text!r} isn't blamed on deg", ok, why)
+check("pi rad and e rad still work", abs(evaluate("10 mm * cos(pi rad)") + 10) < 1e-9
+      and abs(evaluate("10 mm * sin(e rad)") - 4.107812905) < 1e-6)
+ok, why = refused(lambda: evaluate("10 mm*sqrt(4 deg)"), "units don't match")
+check("sqrt of an angle gets plain words", ok, why)
 check("pi / 6 * 1 rad works inside sin", abs(evaluate("10 mm * sin(pi / 6 * 1 rad)") - 5) < 1e-9)
 check("sin, cos and tan agree on a huge angle",
       abs(QM.sin(of(1e16, "angle")).value / QM.cos(of(1e16, "angle")).value - QM.tan(of(1e16, "angle")).value) < 1e-9)
