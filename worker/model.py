@@ -886,10 +886,28 @@ class Model(*action_mixins()):
         sk.Visibility = False
         return sk
 
-    def pd_pad(self, body, profile, length, label, *, reversed_dir=False, oid="", after_pattern=False):
+    def under_row(self, body, after_pattern=False):
+        """A row's host takes a new feature before its linear pattern, so every copy has it: step the Tip back
+        to the pattern's base and return the pattern (None when the body isn't a row's host)."""
         lp = body.Tip if (not after_pattern and row_kind(getattr(body, "Tip", None)) == "linear") else None
         if lp is not None:
             body.Tip = lp.BaseFeature
+        return lp
+
+    def seat_feature(self, body, feat, lp):
+        """Make `feat` the body's result: as the base of the row pattern `lp` (from under_row), else as the Tip."""
+        if lp is None:
+            self.set_tip(body, feat)
+            return
+        if lp.BaseFeature is not None:
+            lp.BaseFeature.Visibility = False
+        lp.BaseFeature = feat
+        feat.Visibility = False
+        body.Tip = lp
+        lp.Visibility = True
+
+    def pd_pad(self, body, profile, length, label, *, reversed_dir=False, oid="", after_pattern=False):
+        lp = self.under_row(body, after_pattern)
         pad = body.newObject("PartDesign::Pad", "Pad")
         set_label(pad, label)
         pad.Profile = profile
@@ -899,21 +917,11 @@ class Model(*action_mixins()):
         profile.Visibility = False
         if oid:
             add_props(pad, SSOp=oid, SSOps=oid)
-        if lp is not None:
-            if lp.BaseFeature is not None:
-                lp.BaseFeature.Visibility = False
-            lp.BaseFeature = pad
-            pad.Visibility = False
-            body.Tip = lp
-            lp.Visibility = True
-        else:
-            self.set_tip(body, pad)
+        self.seat_feature(body, pad, lp)
         return pad
 
     def pd_pocket(self, body, profile, length, label, *, through=False, reversed_dir=False, oid="", tied_to="", after_pattern=False):
-        lp = body.Tip if (not after_pattern and row_kind(getattr(body, "Tip", None)) == "linear") else None
-        if lp is not None:
-            body.Tip = lp.BaseFeature
+        lp = self.under_row(body, after_pattern)
         pock = body.newObject("PartDesign::Pocket", "Pocket")
         set_label(pock, label)
         pock.Profile = profile
@@ -930,15 +938,7 @@ class Model(*action_mixins()):
         pock.Refine = True
         profile.Visibility = False
         add_props(pock, SSOp=oid, SSOps=oid, SSTiedTo=tied_to, **({"SSThrough": True} if through else {}))
-        if lp is not None:
-            if lp.BaseFeature is not None:
-                lp.BaseFeature.Visibility = False
-            lp.BaseFeature = pock
-            pock.Visibility = False
-            body.Tip = lp
-            lp.Visibility = True
-        else:
-            self.set_tip(body, pock)
+        self.seat_feature(body, pock, lp)
         return pock
 
     def put_in(self, container, *objs):
