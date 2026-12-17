@@ -279,6 +279,8 @@ check("pi rad and e rad still work", abs(evaluate("10 mm * cos(pi rad)") + 10) <
       and abs(evaluate("10 mm * sin(e rad)") - 4.107812905) < 1e-6)
 ok, why = refused(lambda: evaluate("10 mm*sqrt(4 deg)"), "units don't match")
 check("sqrt of an angle gets plain words", ok, why)
+ok, why = refused(lambda: evaluate("10 mm * sin(2 pi rad)"), "straight after")
+check("2 pi rad gets the plain words, not FreeCAD's parser text", ok, why)
 check("pi / 6 * 1 rad works inside sin", abs(evaluate("10 mm * sin(pi / 6 * 1 rad)") - 5) < 1e-9)
 check("sin, cos and tan agree on a huge angle",
       abs(QM.sin(of(1e16, "angle")).value / QM.cos(of(1e16, "angle")).value - QM.tan(of(1e16, "angle")).value) < 1e-9)

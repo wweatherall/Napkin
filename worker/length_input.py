@@ -44,7 +44,7 @@ def evaluate(text, default_unit="mm"):
     if any(word not in ALLOWED_WORDS for word in re.findall(r"[A-Za-z_]+", text)) or re.search(r"[^0-9A-Za-z_ .+*/()^'\"-]", text):
         raise ValueError("Use a numeric length expression with mm, cm, m, in or ft")
     # deg and rad belong straight after a number or pi (30 deg, pi rad); anywhere else FreeCAD's parser gives raw text.
-    if any(not re.search(r"(?:[0-9]|\bpi|\be)\s*$", text[:m.start()]) for m in re.finditer(r"\b(?:deg|rad)\b", text)):
+    if any(not re.search(r"(?:[0-9]|(?:^|[-+*/(^])\s*(?:pi|e))\s*$", text[:m.start()]) for m in re.finditer(r"\b(?:deg|rad)\b", text)):
         raise ValueError("Put deg or rad straight after a number, inside sin, cos or tan, like 10 mm * sin(30 deg)")
     previous = App.ActiveDocument
     doc = App.newDocument("LengthInput")
@@ -58,8 +58,8 @@ def evaluate(text, default_unit="mm"):
             raise ValueError("The result must be a finite length")
         except Exception as exc:                         # FreeCAD's unit errors, said plainly when angles are in play
             if ANGLE_WORDS & set(re.findall(r"[A-Za-z_]+", text)) and "unit" in str(exc).lower():
-                raise ValueError("The units don't match. deg and rad go inside sin, cos or tan, on every number there,"
-                                 " like sin(30 deg + 5 deg) or sin(pi / 6 * 1 rad)") from None
+                raise ValueError("The units don't match here. If it's the angle: deg and rad go inside sin, cos or tan,"
+                                 " on every number there, like sin(30 deg + 5 deg) or sin(pi / 6 * 1 rad)") from None
             raise
         if q.kind == "number":                           # a bare number is in the default unit
             mm = q.value * App.Units.Quantity("1 " + default_unit).Value
