@@ -410,6 +410,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T322 | Push/pull on a filleted edge / keeping fillets last in FreeCAD's order: decide how push... | Done |
 | T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | Done |
 | T325 | Fast thread preview and performant thread modelling for screw holes (William, 2026-12-0... | Done |
+| T326 | Axis lines break up close in: with the origin behind the camera, the +Y axis draws as a... | Done |
 | T327 | Dashed negative axes: dashes of a definite size and place along the axis (not screen-me... | Done |
 | T328 | Grid snap in an imperial model snaps to imperial steps, not 10 mm (William 2026-12-10 2... | Done |
 | T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | Done |
@@ -450,6 +451,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T380 | Let the document own rejection and removal of dependent actions | Done |
 | T381 | Remove tool-to-tool imports and share array count parsing | Done |
 | T382 | Share the radius gesture between Circle and Polygon | Done |
+| T385 | Deliver Hopper wake-ups to the current integrator and expose missed delivery | Done |
+| T386 | Investigate worker Terminal windows left open after job and pair transitions | Done |
 
 ## Details
 
