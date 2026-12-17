@@ -18,6 +18,8 @@ Kinds moved here so far:
 One break rule (William, 2026-12-17): a link that can't be kept becomes a plain number at its last value
 (`break_length_link`). A face tie that breaks stops appearing in `pocket_ties`, so the session reports it as
 broken and the window plays the crumble (H343). Kinds still written elsewhere are listed in the design note."""
+import math
+
 from board_kinds import is_component, row_answers, row_host
 from common import NORMAL_TOL, OpError, TOL, V, add_props, unit, vec
 
@@ -185,12 +187,14 @@ class LinkActions:
     def tie_factor(to_face):
         """The share of the way to the tied face a pull or cut goes (T345: typed ÷2 is 0.5). 1 when the op names none.
         A share needs the board whose face it is (`to_face.body`): an end tied to its own board's floor (T59) has no
-        share. Above 1 would end past the face: not offered yet (a question for William in the T345 PR)."""
+        share. Any share but 0 works, as the arithmetic says (William, T345 PR #10): ÷0.5 (2) ends twice as far, past
+        the face; ÷-2 (-0.5) goes half the way the other way, so a pull toward the face becomes a cut away from it.
+        The feature itself (Pad or Pocket, its direction) carries which way; the tie keeps the signed share."""
         if not to_face or to_face.get("factor") is None:
             return 1.0
         factor = float(to_face["factor"])
-        if not 0.0 < factor <= 1.0:
-            raise OpError("A share of the way to a face is above 0 and at most 1 (÷1 or more)")
+        if not math.isfinite(factor) or factor == 0.0:
+            raise OpError("A share of the way to a face can't be divided by 0")
         if factor != 1.0 and not to_face.get("body"):
             raise OpError("A share of the way to a face needs the board whose face it is")
         return factor
@@ -200,7 +204,7 @@ class LinkActions:
         """A tied Length expression: the way to the face, times the share (T345), never below FreeCAD's minimum."""
         if factor == 1.0:
             return f"max(0.000001 mm; {expression})"
-        return f"max(0.000001 mm; ({expression}) * {factor!r})"
+        return f"max(0.000001 mm; ({expression}) * {abs(factor)!r})"   # the feature's own direction carries the sign
 
     @staticmethod
     def tie_to_face(feat, source_id, stop, to_face, d):
@@ -260,16 +264,17 @@ class LinkActions:
             if target is not None and source_placement is not None:
                 profile, local_dir = self._pd_end_dir(pocket)
                 direction = source_placement.Rotation.multVec(local_dir)
+                toward = direction if factor > 0 else -direction   # ÷-2: the end goes away from the face (T345)
                 start = source_placement.multVec(profile.Placement.Base)
-                plane = self.tie_plane(target, pocket, start, direction)
+                plane = self.tie_plane(target, pocket, start, toward)
                 if plane is not None:
-                    depth = (plane[0] - start).dot(direction)
+                    depth = (plane[0] - start).dot(toward)
                     if depth <= TOL:
                         raise OpError("The entire target plane must be ahead of the starting end")
-                    depth *= factor      # T345: a share of the way (÷2 halfway); 1 for an end on the face
+                    depth *= abs(factor)      # T345: a share of the way (÷2 halfway); 1 for an end on the face
                     if depth <= TOL:
                         raise OpError("That share of the way to the face is too small to make")
-                    expression = plane_fit.parallel_length_expression(source, target, plane, start, direction)
+                    expression = plane_fit.parallel_length_expression(source, target, plane, start, toward)
                     if expression is None:
                         # Not plain stock: FreeCAD can't follow the plane itself, so Napkin moves the end (T334).
                         if self._has_expr(pocket, "Length"):

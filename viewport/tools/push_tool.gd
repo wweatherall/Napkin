@@ -822,7 +822,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 					op["assembly"] = ctx.selection.context_assembly()
 				if as_separate:
 					op["support"] = on
-			if not edge_fit.is_empty() and factor < 1.0:
+			if not edge_fit.is_empty() and factor != 1.0:
 				# a separate piece a share of the way: tied like a joined pull, not fitted (T345)
 				op["to_face"] = {"normal": edge_fit.face.normal, "point": edge_fit.face.point,
 					"body": edge_fit.target_body, "factor": factor}
@@ -845,7 +845,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 			if not edge_fit.is_empty() and on != "" and not op.has("through"):
 				# the end is tied to that board's face, never to whatever else lies on its plane (T334, H600)
 				op["to_face"] = {"normal": edge_fit.face.normal, "point": edge_fit.face.point, "body": edge_fit.target_body}
-				if factor < 1.0: op["to_face"]["factor"] = factor      # ÷2: halfway, still linked (T345)
+				if factor != 1.0: op["to_face"]["factor"] = factor      # ÷2: halfway, still linked (T345)
 	var pr := _push_shape(d)
 	var piece := {"tris": pr, "style": "cut" if d < 0 else "draft", "line_color": Color(0.6, 0.35, 0),
 		"body_id": new_id, "replace": false}

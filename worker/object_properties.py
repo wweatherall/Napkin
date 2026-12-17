@@ -547,10 +547,10 @@ class PanelValues:
         row = self.row(feat, 'Length')
         expected = dict(value=row['value'], expression=row['expression']) if row is not None else None
         field = self.field(key, label, float(feat.Length), calculated=True,
-                           source=f'= {target.Label} {face}{share}', source_mm=[float(feat.Length) / factor],
+                           source=f'= {target.Label} {face}{share}', source_mm=[float(feat.Length) / abs(factor)],
                            edit=dict(object=feat.Name, property='Length', template='{}', expected=expected))
         field['link'] = dict(board=target.BodyId, label=target.Label, face=face, factor=factor, divisor=divisor,
-                             distance_mm=float(feat.Length) / factor,
+                             distance_mm=float(feat.Length) / abs(factor),
                              can_share=hasattr(feat, 'SSTieFactor'))
         return field
 
@@ -932,14 +932,15 @@ def step_back_to_edit(model, bid, obj):
 
 def typed_share(text):
     """The divisor of a typed share of the way to a linked face (T345): ÷2 or /2 is 2, ÷1.5 is 1.5. None for anything
-    else. 1 or more, so the end stays between its start and the face; the viewport's `Units.parse_share` agrees."""
+    else. Any number but 0 (T345 PR #10): ÷0.5 ends twice as far, past the face, ÷-2 half the way the other way;
+    the viewport's `Units.parse_share` agrees."""
     import re
     m = re.fullmatch(r'\s*[÷/]\s*(-?[0-9]*\.?[0-9]+)\s*', text)
     if m is None:
         return None
     divisor = float(m.group(1))
-    if not math.isfinite(divisor) or divisor < 1.0:
-        raise ValueError('Divide by 1 or more: the end stays between where it starts and the face')
+    if not math.isfinite(divisor) or divisor == 0.0:
+        raise ValueError("Can't divide by 0")
     return divisor
 
 
@@ -968,8 +969,12 @@ def apply(model, op):
         if divisor is not None:            # ÷3 in a linked cell: the same link, another share of the way (T345)
             if not hasattr(obj, 'SSTieFactor'):
                 raise ValueError('Pull this end to the face again to give it a share')
-            way = obj.SSTieLength.Value / float(obj.SSTieFactor or 1.0)
-            if way / divisor <= TOL:
+            factor = float(obj.SSTieFactor or 1.0)
+            if (divisor > 0) != (factor > 0):
+                # the end's feature runs one way; the other sign turns it round, a new pull (a question in PR #10)
+                raise ValueError('That sign turns the end the other way: pull it to the face again with that share')
+            way = obj.SSTieLength.Value / abs(factor)
+            if way / abs(divisor) <= TOL:
                 raise ValueError('That share is too small to make: the end would barely move')
             obj.SSTieFactor = 1.0 / divisor
             return list(model.bodies())

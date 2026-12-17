@@ -457,8 +457,9 @@ class PushActions:
         pad = self.pd_pad(c, base, abs(d), "Push", reversed_dir=(d < 0), oid=oid)
         if to_face is not None:
             # A separate piece tied like a joined pull (H600): its own Pad's end keeps its share of the way (T345)
-            stop = self._parallel_face_stop(c, world_face, n * (1 if d > 0 else -1), abs(d) / self.tie_factor(to_face),
-                                            to_face)
+            factor = self.tie_factor(to_face)
+            toward = (1 if d > 0 else -1) * (1 if factor > 0 else -1)   # ÷-2 ends away from the face
+            stop = self._parallel_face_stop(c, world_face, n * toward, abs(d) / abs(factor), to_face)
             if stop is None and self.tie_factor(to_face) != 1.0:
                 raise OpError(SHARE_UNTIED)     # ÷2 means nothing without the face it is half of (T345)
             if stop is not None:
@@ -785,7 +786,8 @@ class PushActions:
                 c, cut_dir, fr.dir(vec(to_face["normal"])), fr.pt(vec(to_face["point"])), include_outside=after_pattern)
         stop = None
         if floor_feat is None:
-            stop = self._parallel_face_stop(target, world_face, n * (1 if d > 0 else -1), abs(d) / factor, to_face)
+            toward = (1 if d > 0 else -1) * (1 if factor > 0 else -1)   # ÷-2 ends away from the face (T345)
+            stop = self._parallel_face_stop(target, world_face, n * toward, abs(d) / abs(factor), to_face)
         tied_to = (getattr(floor_feat, "SSOp", "") or floor_feat.Name) if floor_feat is not None else ""
         if stop is not None:
             tied_to = stop[0].BodyId
