@@ -300,6 +300,7 @@ class Scenario:
         self.deep = deep
         self.validity = SolidValidity(deep)
         self.invariant_ms = [0.0, 0.0]
+        self.fresh_builds = {}
         self.unchecked = False
         self.affected = set()
         self.step_name = None
@@ -321,6 +322,7 @@ class Scenario:
         self.model_steps = 0
         self.model_checks = [0, 0]
         self.model_failed = [False, False]
+        self.fresh_builds = {}   # op list -> (snapshot, outcomes) of its fresh build, within this model
         sync = Session.sync
         apply = Session._apply
         assertions = []
@@ -424,16 +426,21 @@ class Scenario:
         except Exception:
             self.record_invariant(name, ("save/reload equals live", False, traceback.format_exc(limit=3)), 1)
         try:
-            fresh = Session(None)
-            try:
-                fresh.sync(ops)
-                rebuilt = snap(fresh)
-                live_outcomes = [(e["id"], e["status"], e.get("message")) for e in status]
-                fresh_outcomes = [(e["id"], e["status"], e.get("message")) for e in fresh.status()]
-                detail = snapshot_difference(live, rebuilt) if live != rebuilt else (live_outcomes, fresh_outcomes)
-                self.record_invariant(name, ("fresh build equals live", rebuilt == live and fresh_outcomes == live_outcomes, detail), 1)
-            finally:
-                fresh.close()
+            # A fresh build depends only on the op list. A model often syncs back to a list it has already
+            # checked (undo, redo, back to the fixture): 509 of 1369 deep checks, 2026-12-17. The live side is still
+            # checked against it every time; only the identical rebuild is reused.
+            key = json.dumps(ops, sort_keys=True, default=str)
+            if key not in self.fresh_builds:
+                fresh = Session(None)
+                try:
+                    fresh.sync(ops)
+                    self.fresh_builds[key] = (snap(fresh), [(e["id"], e["status"], e.get("message")) for e in fresh.status()])
+                finally:
+                    fresh.close()
+            rebuilt, fresh_outcomes = self.fresh_builds[key]
+            live_outcomes = [(e["id"], e["status"], e.get("message")) for e in status]
+            detail = snapshot_difference(live, rebuilt) if live != rebuilt else (live_outcomes, fresh_outcomes)
+            self.record_invariant(name, ("fresh build equals live", rebuilt == live and fresh_outcomes == live_outcomes, detail), 1)
         except Exception:
             self.record_invariant(name, ("fresh build equals live", False, traceback.format_exc(limit=3)), 1)
         finally:
