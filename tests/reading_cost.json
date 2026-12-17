@@ -50504,6 +50504,20 @@
       "sessions": [],
       "unmatched_recorded_sessions": [],
       "missing_transcript": "no ledger entry, queue session or transcript claim"
+    },
+    {
+      "job": "H616",
+      "merge_date": "2026-12-17",
+      "merge_commit": null,
+      "agent": null,
+      "model": null,
+      "kind": "unknown",
+      "files_changed": null,
+      "changed_file_count": null,
+      "lines_changed": null,
+      "sessions": [],
+      "unmatched_recorded_sessions": [],
+      "missing_transcript": "no ledger entry, queue session or transcript claim"
     }
   ]
 }

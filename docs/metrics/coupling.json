@@ -15,16 +15,17 @@
  },
  "viewport/drafts.gd": {
   "changed_with": {
+   "viewport/test_tool_context.gd": 2,
    "viewport/tests/quick/push.gd": 2,
    "viewport/tool_context.gd": 2,
    "viewport/tools/push_tool.gd": 3,
-   "worker/push.py": 1,
-   "worker/scenario/97_plane_fit_refit.py": 1
+   "worker/push.py": 1
   },
   "missed_in": [
    "H600",
    "H605",
-   "H610"
+   "H610",
+   "H616"
   ]
  },
  "viewport/main.gd": {
@@ -56,46 +57,63 @@
    "H610"
   ]
  },
- "worker/op_contracts.py": {
+ "viewport/tools/guide_tool.gd": {
   "changed_with": {
+   "viewport/presenter.gd": 1,
    "viewport/tests/quick/push.gd": 2,
-   "viewport/tool_context.gd": 2,
-   "viewport/tools/push_tool.gd": 3,
+   "viewport/tools/push_tool.gd": 2,
    "worker/push.py": 1,
    "worker/scenario/97_plane_fit_refit.py": 1
   },
   "missed_in": [
    "H600",
    "H605",
-   "H610"
+   "H616"
+  ]
+ },
+ "worker/op_contracts.py": {
+  "changed_with": {
+   "viewport/test_tool_context.gd": 2,
+   "viewport/tests/quick/push.gd": 2,
+   "viewport/tool_context.gd": 2,
+   "viewport/tools/push_tool.gd": 3,
+   "worker/push.py": 1
+  },
+  "missed_in": [
+   "H600",
+   "H605",
+   "H610",
+   "H616"
   ]
  },
  "worker/push.py": {
   "changed_with": {
-   "viewport/presenter.gd": 1,
-   "viewport/test_tool_context.gd": 1,
-   "viewport/tests/quick/push.gd": 1,
+   "viewport/document.gd": 2,
+   "viewport/main.gd": 2,
+   "viewport/test_tool_context.gd": 2,
    "viewport/tool_context.gd": 2,
    "viewport/tools/push_tool.gd": 2
   },
   "missed_in": [
    "H605",
    "H610",
-   "H611"
+   "H611",
+   "H616"
   ]
  },
  "worker/serve.py": {
   "changed_with": {
+   "viewport/test_tool_context.gd": 2,
    "viewport/tests/quick/push.gd": 2,
    "viewport/tool_context.gd": 2,
    "viewport/tools/push_tool.gd": 3,
-   "worker/push.py": 1,
-   "worker/scenario/97_plane_fit_refit.py": 1
+   "worker/push.py": 1
   },
   "missed_in": [
    "H600",
    "H605",
-   "H610"
+   "H610",
+   "H616"
   ]
  }
 }
