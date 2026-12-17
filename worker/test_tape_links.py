@@ -49,11 +49,13 @@ def native(sess, bid, path):
     raise AssertionError(f'{bid} has no {path}')
 
 
-def tape_edit(sess, bid, path, oid, a, b, along=None, factor=None):
+def tape_edit(sess, bid, path, oid, a, b, along=None, factor=None, along_body=None):
     name, f = native(sess, bid, path)
     tape = dict(a=a, b=b)
     if along is not None:
         tape['along'] = along
+    if along_body is not None:
+        tape['along_body'] = along_body
     if factor is not None:
         tape['factor'] = factor
     return dict(id=oid, type='property_edit', body=bid, object=name, property=path, value='', mode='value',
@@ -222,7 +224,7 @@ s.close()
 s = Session(os.path.join(tmp, 'tape-round1.FCStd'), fresh=True)
 s.sync(base)
 along_a = base + [tape_edit(s, 'C', 'Constraints.Length', 'r0', dict(point=[0, 0, 18], body='A'),
-                            dict(point=[200, 0, 18], body='A'), along=[1, 0, 0])]
+                            dict(point=[200, 0, 18], body='A'), along=[1, 0, 0], along_body='A')]
 s.sync(along_a)
 for angle in (90, 30):
     s.sync(along_a + [dict(id=f'rot{angle}', type='rotate', targets=['A'], centre=[0, 0, 0], axis=[0, 0, 1],
@@ -304,6 +306,45 @@ if angle_op is not None:
     check('units: the tape into an angle is refused', bad(s) and 'length' in str(bad(s)), bad(s))
 s.sync(linked + [dict(tape_edit(s, 'C', 'Constraints.Width', 'n5', *gap), mode='expression')])
 check('units: the tape into an expression is refused (it gives a length, not a formula)', bad(s), bad(s))
+s.close()
+
+# ---------- 8. challenger round 2: split boards, carried boards, axis locks, face ties after tapes ----------
+s = Session(os.path.join(tmp, 'tape-round2.FCStd'), fresh=True)
+s.sync(base)
+linked = base + [tape_edit(s, 'C', 'Constraints.Length', 'q1', *gap)]
+s.sync(linked)
+unique = linked + [dict(id='cp', type='move', targets=['C'], vector=[0, 150, 0], copy=True, new_ids=['C2']),
+                   dict(id='u1', type='make_unique', targets=['C'])]
+s.sync(unique + [move('B', (30, 0, 0), 'qb')])
+check('make unique: the link stays with C, its copy keeps its number', not bad(s) and near(size(s, 'C', 0), 130)
+      and near(size(s, 'C2', 0), 100), (bad(s), size(s, 'C', 0), size(s, 'C2', 0)))
+check('make unique: Properties shows it on C only',
+      len(inspect(s.model, 'C', applied=s.applied)['summary'].get('tape_links', [])) == 1
+      and not inspect(s.model, 'C2', applied=s.applied)['summary'].get('tape_links', []), links(s))
+s.sync(base)
+placed = base + [tape_edit(s, 'C', 'Placement.Base.x', 'q2', dict(point=[0, 0, 0]), gap[1], along=[1, 0, 0])]
+s.sync(placed)
+s.sync(placed + [dict(id='q3', type='move', targets=['B', 'C'], vector=[50, 0, 0])])
+check('carried: moving C with the board it measures keeps the link', not bad(s) and near(xmin(s, 'C'), 350)
+      and len(links(s)) == 1, (bad(s), xmin(s, 'C'), links(s)))
+s.sync(placed + [dict(id='q4', type='rotate', targets=['B'], centre=[300, 0, 0], axis=[0, 0, 1], angle=90)])
+check('axis lock: a world-x reading stays world x when B turns about its corner', not bad(s)
+      and near(xmin(s, 'C'), 300), (bad(s), xmin(s, 'C')))
+s.close()
+s = Session(os.path.join(tmp, 'tape-tie.FCStd'), fresh=True)
+tied = box('src', (0, 0, 0), (200, 100), 18) + box('tall', (300, 0, 0), (40, 40), 60) + box('D', (0, 600, 0), (80, 50), 18) \
+    + [dict(id='pr', type='rect', plane=dict(on=dict(body='src', normal=[0, 0, 1], point=[50, 50, 18])), size=[40, 40]),
+       dict(id='pp', type='push_pull', target=dict(rect='pr'), distance=42,
+            to_face=dict(normal=[0, 0, 1], point=[320, 20, 60], body='tall')),
+       dict(id='h1', type='hole', face=dict(body='tall', normal=[0, 0, 1], point=[320, 20, 60]), center=[320, 20, 60],
+            diameter=8)]
+s.sync(tied)
+tied += [tape_edit(s, 'tall', 'Length', 'tl', dict(point=[0, 600, 18], body='D'), dict(point=[80, 600, 18], body='D'),
+                   along=[1, 0, 0])]
+s.sync(tied + [grow_x('D', 80, 625, 9, 20, 'gD')])
+top = lambda b: s.model.world_shape(s.model.body(b)).BoundBox.ZMax
+check('face tie after a tape: the tied end follows in the same op', not bad(s) and near(top('tall'), 100)
+      and near(top('src'), 100), (bad(s), top('tall'), top('src')))
 s.close()
 
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)

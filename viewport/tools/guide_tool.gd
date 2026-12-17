@@ -371,6 +371,9 @@ func _tape(start: Vector3, point: Vector3, typed_distance: bool) -> Dictionary:
 			or kind in ["square to edge", "normal to face"]:
 		var along := span.normalized()
 		tape["along"] = [along.x, along.y, along.z]
+		# an edge's parallel or a face's normal turns with the board it was taken on; an axis lock stays the world's
+		var world_axis: bool = state.get("lock_mode", "free") in ["axis", "plane"] or kind.begins_with("on ")
+		if not world_axis and a.has("body"): tape["along_body"] = a.body
 	return tape
 
 

@@ -99,6 +99,7 @@ const FACE_NAMES := ["Left", "Right", "Front", "Back", "Bottom", "Top"]
 
 
 func _ready() -> void:
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
 	visibility_changed.connect(func():
 		if not visible:
 			_show_affected([])
@@ -1411,6 +1412,14 @@ func _mark_armed_cell() -> void:
 func _tape_note(text: String) -> void:
 	status.text = text
 	status.visible = true
+
+
+func _on_focus_changed(control: Control) -> void:
+	"""Another field of the panel clicked while the tape waits on a cell (one it can't fill, like an angle): the tape
+	stops waiting, so its next measurement can't land in a cell the person has left."""
+	if tape_target.is_empty() or control == null or not is_ancestor_of(control): return
+	if control is LineEdit and control.has_meta("tape_key"): return
+	forget_tape_target()
 
 
 func forget_tape_target() -> void:

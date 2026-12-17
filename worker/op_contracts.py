@@ -134,7 +134,7 @@ def _check_kind(val, kind, path):
         return _check_object(val, path, {"point": "Point"}, {"body": "string"})
     if kind == "TapeMeasure":   # a value tied to a tape-measure reading between two ends (tape links, links.py)
         return _check_object(val, path, {"a": "TapeEnd", "b": "TapeEnd"},
-                             {"along": "Direction", "factor": "finite number"})
+                             {"along": "Direction", "along_body": "string", "factor": "finite number"})
     if kind == "FitSpec":
         if not isinstance(val, dict):
             return f"{path} must be an object"

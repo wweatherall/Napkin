@@ -463,7 +463,7 @@ class LinkActions:
             self.doc.removeObject(old.Name)
         a, b = (self.tape_point(e) for e in ends)
         distance = self.tape_measure(a, b, tape.get("along"))
-        along, along_body = self._tape_along_spec(tape.get("along"), ends)
+        along, along_body = self._tape_along_spec(tape.get("along"), tape.get("along_body", ""))
         link = self.doc.addObject("App::VarSet", "TapeLink")
         link.Label = f"Tape link: {obj.Label} {path}"
         add_props(link, SSRole=self.TAPE_ROLE, SSTarget=obj.Name, SSPath=path, SSOwner=owner,
@@ -474,19 +474,19 @@ class LinkActions:
         obj.setExpression(path, f"{link.Name}.Distance * {link.Name}.Share")
         return link
 
-    def _tape_along_spec(self, along, ends):
-        """An edge's parallel, an axis lock or a face normal turns with the board it was taken on: stored as its
-        components on the start board's axes (the end board's when the tape starts on nothing), else as a fixed world
-        direction."""
+    def _tape_along_spec(self, along, body_id):
+        """An edge's parallel or a face's normal turns with the board it was taken on (`along_body`): stored as its
+        components on that board's axes. An axis lock, or a direction with no board, stays a fixed world direction."""
         if not along or V(*along).Length <= 1e-9:
             return V(), ""
         d = unit(vec(along))
-        for end in ends:
-            board = self.bodies().get(end.get("body", "")) if end.get("body") else None
-            box = self.tape_box(board) if board is not None else None
-            if box is not None:
-                return V(*(d.dot(axis) for axis in box[1])), end["body"]
-        return d, ""
+        board = self.bodies().get(body_id) if body_id else None
+        if body_id and board is None:
+            raise OpError(f"The tape's direction is on a board that isn't in the model ({body_id})")
+        box = self.tape_box(board) if board is not None else None
+        if box is None:
+            return d, ""
+        return V(*(d.dot(axis) for axis in box[1])), body_id
 
     def _tape_along(self, link):
         """The direction a link reads along now, or None for a straight reading."""
@@ -502,14 +502,18 @@ class LinkActions:
         c = link.SSAlong
         return box[1][0] * c.x + box[1][1] * c.y + box[1][2] * c.z
 
-    def lift_tape_links(self):
-        """Before a tool's op (anything but a Properties edit): take the tape expressions off, so the tool sees plain
-        values (a pull resizes the board instead of adding a piece on the end, a move isn't undone by the expression).
-        `settle_tape_links` puts back the ones the tool left alone."""
+    def lift_tape_links(self, op):
+        """Before a tool's op (anything but a Properties edit) on a board that sets a tape-linked value: take those
+        tape expressions off, so the tool sees plain values (a pull resizes the board instead of adding a piece on the
+        end, a move isn't undone by the expression). `settle_tape_links` puts back the ones the tool left alone."""
+        links = self.tape_links()
+        if not links:
+            return []
+        named = _op_strings(op)
         held = []
-        for link in self.tape_links():
+        for link in links:
             obj = self.doc.getObject(link.SSTarget)
-            if obj is None:
+            if obj is None or link.SSOwner not in named:
                 continue
             held.append((link.Name, obj.Name, link.SSPath, _read_plain(obj, link.SSPath)))
             obj.setExpression(link.SSPath, None)
@@ -522,11 +526,46 @@ class LinkActions:
             link, obj = self.doc.getObject(link_name), self.doc.getObject(obj_name)
             if link is None or obj is None:
                 continue
+            if not restore_all:
+                obj = self._tape_reseat(link, obj)
+                if obj is None:
+                    continue
             now = _read_plain(obj, path)
-            if restore_all or now is None or before is None or abs(now - before) <= 1e-7:
+            if restore_all or now is None or before is None or abs(now - before) <= 1e-7 \
+                    or abs(now - self._tape_reading(link) * float(link.Share)) <= 1e-6:
+                # left alone, or moved together with the boards it measures (a whole carcass moved): still true
                 obj.setExpression(path, f"{link.Name}.Distance * {link.Name}.Share")
             else:
                 self.doc.removeObject(link.Name)
+
+    def _tape_reading(self, link):
+        """What a link reads with its ends where they are now (nan when an end is gone)."""
+        a_end, b_end = self._tape_ends(link)
+        a, b = self.tape_point(a_end), self.tape_point(b_end)
+        if a is None or b is None:
+            return float("nan")
+        return self.tape_measure(a, b, self._tape_along(link))
+
+    def _tape_reseat(self, link, obj):
+        """The object a link sets, after an op that may have split boards apart. Make unique gives the board its own
+        copies of what it shared: the link goes with the board, onto its own copy. Deleting the board while a copy
+        still uses the object hands the link to that copy. None when nothing fits (the link then stays off)."""
+        import object_properties
+        bodies = self.bodies()
+        if link.SSOwner in bodies:
+            objs = object_properties.related(self, link.SSOwner)
+            if any(o.Name == obj.Name for o in objs):
+                return obj
+            fits = [o for o in objs if o.TypeId == obj.TypeId and _read_plain(o, link.SSPath) is not None]
+            if len(fits) != 1:
+                return None
+            link.SSTarget = fits[0].Name
+            return fits[0]
+        for bid in bodies:
+            if any(o.Name == obj.Name for o in object_properties.related(self, bid)):
+                link.SSOwner = bid
+                return obj
+        return obj
 
     def unlink_tape(self, link):
         """The break rule for a tape link: the value stays at what it is now as a plain number, the link goes."""
@@ -632,6 +671,20 @@ class LinkActions:
         return dict(kind="tape", object=link.SSTarget, property=link.SSPath, label=" to ".join(labels), face="tape",
                     factor=factor, divisor=round(1.0 / factor, 9), distance_mm=float(link.Distance.Value),
                     can_share=True)
+
+
+def _op_strings(op):
+    """Every string in an op (its board ids among them): which boards an op may change."""
+    out, todo = set(), [op]
+    while todo:
+        item = todo.pop()
+        if isinstance(item, str):
+            out.add(item)
+        elif isinstance(item, dict):
+            todo.extend(item.values())
+        elif isinstance(item, (list, tuple)):
+            todo.extend(item)
+    return out
 
 
 def _read_plain(obj, path):

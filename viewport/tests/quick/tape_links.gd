@@ -17,6 +17,7 @@ func run() -> void:
 	await _typed_then_tape()
 	await _rearm_other_cell()
 	await _rearm_click()
+	await _other_field()
 
 
 func _boards() -> Array:
@@ -254,3 +255,23 @@ func _rearm_click() -> void:
 	await harness._frames(2)
 	harness._ok("tape: clicking a cell with the tape out makes it wait on that cell", m.tools["guide"].tape_cell == "Y size",
 		m.tools["guide"].tape_cell)
+
+
+func _other_field() -> void:
+	"""With the tape waiting on X size, clicking a field it can't fill (an angle, a name) stops it waiting."""
+	await harness._fresh("tape_other_field", _boards())
+	await harness._view(Vector3(150, 100, 0), -30, -50, 0.9)
+	var cell := await _start("b3", 0, 1)
+	if cell == null: return
+	var other: LineEdit = null
+	for input in m.properties_panel.find_children("*", "LineEdit", true, false):
+		if not input.has_meta("tape_key") and input.is_visible_in_tree() and input.focus_mode != Control.FOCUS_NONE:
+			other = input
+			break
+	harness._ok("tape: the panel has a field the tape can't fill", other != null)
+	if other == null: return
+	other.grab_focus()
+	await harness._frames(2)
+	harness._ok("tape: clicking it stops the tape waiting on X size", m.tools["guide"].tape_cell == ""
+		and not m.properties_panel.tape_armed, [m.tools["guide"].tape_cell, other.name])
+	other.release_focus()

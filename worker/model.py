@@ -1137,7 +1137,7 @@ class Model(*action_mixins()):
         held = self.hold_rolled_back_dressups() if native else []
         # A tool acting on a tape-linked value sets its own number and breaks the link; a Properties edit handles
         # tape links itself (object_properties)
-        lifted = self.lift_tape_links() if native and op["type"] != "property_edit" else []
+        lifted = self.lift_tape_links(op) if native and op["type"] != "property_edit" else []
         try:
             changed = self._run_op(op)
         except BaseException:
@@ -1158,10 +1158,16 @@ class Model(*action_mixins()):
         fitted = plane_fit.refit_changed(self, fit_inputs)
         if fitted:
             self.doc.recompute()  # One recompute for the entire affected fit batch.
-        cut_stops = self.refresh_face_ties()
-        if cut_stops:
-            self.doc.recompute()
-        taped = self.refresh_tape_links()      # tape-measure links re-measure (links.py); it recomputes what it moves
+        cut_stops, taped = [], []
+        for _ in range(4):      # a face tie can read a board a tape link moves, and the other way round
+            stops = self.refresh_face_ties()
+            if stops:
+                self.doc.recompute()
+            tapes = self.refresh_tape_links()  # tape-measure links re-measure (links.py); it recomputes what it moves
+            cut_stops += stops
+            taped += tapes
+            if not tapes:
+                break
         if fitted or cut_stops or taped:
             changed = list(dict.fromkeys(list(changed or []) + fitted + cut_stops + taped))
         bad = [o for o in self.doc.Objects if "Invalid" in o.State or "Error" in o.State]
