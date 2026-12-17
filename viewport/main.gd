@@ -237,7 +237,7 @@ func _ready() -> void:
 	doc.op_added.connect(global_history.capture_action_name)
 	doc.op_added.connect(pres.history_pictures.capture_history_action)
 	doc.op_added.connect(pres.profiles.region_pushed)
-	properties = PropertiesController.new(doc, sel, client.send, ui.properties_panel)
+	properties = PropertiesController.new(doc, sel, ui.properties_panel)
 	properties.rotation_prediction = tools["rotate"].property_prediction
 	properties.rotation_drafted.connect(pres.show_selection)
 	ui.properties_panel.affected_changed.connect(pres.show_siblings)
@@ -779,6 +779,7 @@ var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from h
 
 
 func _on_link_down() -> void:
+	doc.on_link_down()
 	if worker.worker_pid > 0 or doc.opened:
 		status.worker_message("● lost the FreeCAD worker - reconnecting")
 

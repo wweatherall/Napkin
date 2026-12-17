@@ -1,12 +1,13 @@
 extends Node
 ## The measurements box (VCB, T75): the typed value at the bottom right, what it's labelled, and where the typed
 ## text goes. `m.measure`; tools and tests read `m.measure.vcb`, `.typing`, `.length_pending`, `.ui_box`; main keeps `apply_vcb()` and `_update_vcb()`.
-## A worker length reply reaches `typed()` only if the tool, model, sequence and tool state it was asked for still
-## hold: a keypress, click or tool change cancels the pending input.
+## A worker length reply reaches `typed()` only if the document's requests say it answers the latest length ask
+## while the model and its state are unchanged (requests.gd `answer`), and the tool and tool state it was asked for
+## still hold: a keypress, click or tool change cancels the pending input.
 ##
 ## Routes count syntax and anything a tool's `typed_raw()` claims (Centre Arc degrees) to tools; strips/restores
 ## Arc's `r` radius suffix around length evaluation; evaluates lengths locally (`units.gd`), sends what it declines
-## as `length` (with `default_unit`), and drops stale replies. Owns display units (`default_units`: preferences ->
+## as `length` (with `default_unit`, through the document's requests), and drops stale replies. Owns display units (`default_units`: preferences ->
 ## `user://settings.cfg` `[units] last` outside test mode -> `fallback_spec`; preference changes never alter the open
 ## model's units) and resends `set_units` after open/reconnect if unanswered.
 ## Entry points: build, update, apply, on_length, type_char, backspace, stop_typing.
@@ -29,8 +30,9 @@ var last_value := ""                # last committed/dragged value kept in the b
 var _live_value := ""               # live vcb_value seen during a gesture, promoted to last_value on commit
 var _last_seq := 0                  # last doc.seq seen, to detect committed actions vs undo/cancel
 var typing := false                 # the measurements box has Delete/Backspace: since a click on it or a typed key, until a click in the view (I48)
-var length_id := 0
-var length_pending := {}            # a length waiting for startup facts or a FreeCAD reply
+var length_id: int:                 # the latest length ask's request_id (requests.gd numbers it)
+	get: return int(m.doc.requests.ask_ids.get("length", 0)) if m != null and m.doc != null else 0
+var length_pending := {}            # a length waiting for startup facts or a FreeCAD reply: the tool, its state, the text
 var waiting_for_startup_units := false
 
 # Display units (I57, I59, I62): shown immediately, saved in the model's .FCStd Meta via set_units.
@@ -208,7 +210,13 @@ func on_set_units_reply(resp: Dictionary) -> void:
 
 func on_link_up() -> void:
 	"""Worker link came back: if a units change hasn't been acknowledged (or saved before a crash), send it again.
-	If the model isn't open yet, on_opened() sends it right after the open reply."""
+	If the model isn't open yet, on_opened() sends it right after the open reply. A length the lost link carried
+	will never be answered (Document.on_link_down ended its ask): stop waiting for it, so the tool follows the
+	pointer again."""
+	if m != null and m.doc != null and not m.doc.requests.waiting("length") \
+			and not length_pending.is_empty() and not length_pending.get("waiting_for_facts", false):
+		length_pending = {}
+		if status != null: status.length_dropped()
 	if not _is_opened(): return
 	if not m.doc.outside.is_empty(): return
 	if units_dirty or units_pending_rev > m.doc.saved_rev:
@@ -417,10 +425,8 @@ func apply() -> void:
 				if status != null:
 					status.quiet("Enter two lengths separated by a comma")
 			else:
-				length_id += 1
-				length_pending = {"request_id": length_id, "tool": tool, "model": m.doc.model_path, "seq": m.doc.seq,
-					"state": active.state.duplicate(true), "suffix": suffix, "raw_txt": txt}
-				m.client.send({"cmd": "length", "request_id": length_id, "texts": Array(texts), "default_unit": du})
+				length_pending = {"tool": tool, "state": active.state.duplicate(true), "suffix": suffix, "raw_txt": txt}
+				m.doc.requests.ask("length", {"texts": Array(texts), "default_unit": du})
 				if status != null:
 					status.evaluating_length()
 		if typed_display != "":
@@ -445,12 +451,18 @@ func apply_waiting_for_facts() -> void:
 
 func on_length(resp: Dictionary) -> void:
 	if mismatch_log != null and mismatch_log.on_length(resp): return
-	if not length_pending.has("request_id") or resp.get("request_id") != length_pending.request_id: return
+	var counts: bool = m.doc.requests.answer("length", resp)
+	if m.doc.requests.waiting("length"): return             # an older ask's reply: the latest is still out
+	if length_pending.is_empty() or length_pending.get("waiting_for_facts", false): return   # cancelled meanwhile
+	# Nothing more is coming for this length: stop waiting even when its answer is out of date, so the tool follows
+	# the pointer again (the model changed, reloaded or switched while FreeCAD worked it out).
 	var pending := length_pending
 	length_pending = {}
+	if not counts:
+		if status != null: status.length_dropped()
+		return
 	var tool: String = m.tool
-	if tool != pending.tool or m.doc.model_path != pending.model or m.doc.seq != pending.seq: return
-	if m.tools[tool].state != pending.state: return
+	if tool != pending.tool or m.tools[tool].state != pending.state: return
 	if not resp.get("ok", false):
 		if status != null:
 			status.length_failed(str(resp.get("error", "Invalid input")))
