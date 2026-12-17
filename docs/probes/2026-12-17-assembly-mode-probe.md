@@ -189,5 +189,5 @@ for one file; assembly mode needs it for each component file.
    the master.
 10. **A component inside a component**: its own file too (a sub-assembly), or kept inside its parent's file
     (my pick for the first version)?
-11. **Opening a part file in plain Napkin**: allowed while the assembly app has its project closed (my pick), or
-    refused?
+11. ~~**Opening a part file in plain Napkin**: allowed while the assembly app has its project closed, or
+    refused?~~ Settled (A-new-4): allowed.
