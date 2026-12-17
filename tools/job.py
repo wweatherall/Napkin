@@ -3112,8 +3112,8 @@ def tick(cwd, out=print, now=None, session="<your session>", pid_alive=None, pro
         out(format_pending_wake(pending, now=now) + suffix)
     if is_holder:
         try:
-            if pending:
-                acknowledge_integrator_wake(root, session, now=now)
+            if pending and acknowledge_integrator_wake(root, session, now=now):
+                record_journal(root, f"acknowledged the hopper's wake ({pending.get('status') or 'pending'})")
             integrator.touch(integrator.lock_path(root), session, out=lambda *_: None, now=now)
         except OSError:
             pass
@@ -4101,7 +4101,16 @@ def acknowledge_integrator_wake(root, holder, now=None, out=None):
     return True
 
 
-def reconcile_integrator_wake(root, conds, now, out=print):
+def _record_wake(record, text):
+    """Hand a wake's delivery or acknowledgement to the caller's recorder (a queue event in hopper_step, H615)."""
+    if record:
+        try:
+            record(text)
+        except Exception:
+            pass
+
+
+def reconcile_integrator_wake(root, conds, now, out=print, record=None):
     """Clear a pending wake once acknowledged, handed over, or resolved; promote acknowledged reasons (H613)."""
     import integrator
     held = integrator.read(integrator.lock_path(root)) or {}
@@ -4118,6 +4127,7 @@ def reconcile_integrator_wake(root, conds, now, out=print):
                 acked = set(rec.get("woke", {}).get(pending["holder"], [])) | set(pending.get("reasons") or [])
                 rec.setdefault("woke", {})[pending["holder"]] = sorted(acked)
                 out(f"{hhmm(now)} wake acknowledged by {pending['holder']}")
+                _record_wake(record, f"wake acknowledged by {pending['holder']}")
             rec.pop("pending", None)
             _write_json_file(hopper_seen_path(root), rec)
             return kind
@@ -4173,7 +4183,7 @@ def format_pending_wake(pending, now=None):
 
 
 def wake_open_integrator(root, live, detail, now, out=print, typer=None, codex_queuer=None,
-                         reasons=None, kind="paused", urgent=False, pid_alive=None, proc_info=None):
+                         reasons=None, kind="paused", urgent=False, pid_alive=None, proc_info=None, record=None):
     """Route a wake to the ACTUAL integrator (P97, H613) without ever sending a holder's alert to a different session.
     Distinguishes attempted dispatch from acknowledgement, tracks a pending wake with bounded retries, and supports
     exact Terminal delivery plus `codex queue --thread <id> --resume` for Codex conversations. -> True iff dispatched."""
@@ -4199,6 +4209,7 @@ def wake_open_integrator(root, live, detail, now, out=print, typer=None, codex_q
                     acked = set(rec.get("woke", {}).get(existing["holder"], [])) | set(existing.get("reasons") or [])
                     rec.setdefault("woke", {})[existing["holder"]] = sorted(acked)
                     out(f"{hhmm(now)} wake acknowledged by {existing['holder']}")
+                    _record_wake(record, f"wake acknowledged by {existing['holder']}")
                 rec.pop("pending", None)
                 existing = None
                 _write_json_file(hopper_seen_path(root), rec)
@@ -4298,6 +4309,7 @@ def wake_open_integrator(root, live, detail, now, out=print, typer=None, codex_q
     if waiter["state"] == "dead":
         reason += f"; waiter pid {waiter['pid']} died"
 
+    was = pending.get("status")
     with _seen_lock(root):
         rec = _read_json_file(hopper_seen_path(root))
         pending["attempts"] = int(pending.get("attempts") or 0) + 1
@@ -4314,6 +4326,10 @@ def wake_open_integrator(root, live, detail, now, out=print, typer=None, codex_q
             pending["dispatched_at"] = now
         rec["pending"] = pending
         _write_json_file(hopper_seen_path(root), rec)
+    if pending["attempts"] == 1 or status != was or pending["attempts"] >= pending.get("max_attempts", MAX_WAKE_ATTEMPTS):
+        _record_wake(record, f"wake {status} to {holder or target or 'nobody'} via {channel} "
+                             f"(attempt {pending['attempts']}/{pending.get('max_attempts', MAX_WAKE_ATTEMPTS)}): "
+                             f"{detail[:100]}")
     if dispatched:
         with open(hopper_woke_path(root), "w", encoding="utf-8") as f:
             f.write(str(now))
@@ -4374,7 +4390,7 @@ def _active_lock_holder(root, now):
 
 def _integrator_pause_wait(root, launched, now, finder=None, detail="", out=print, typer=None,
                            codex_queuer=None, reasons=None, kind="paused", urgent=False,
-                           pid_alive=None, proc_info=None):
+                           pid_alive=None, proc_info=None, record=None):
     """Why the hopper isn't launching an integrator, or None when it can (P74, P97, H613):
     respects active lock quiet period, wakes the actual holder (never a different session), surfaces pending wakes
     when delivery cannot be verified, and preserves one integrator."""
@@ -4389,7 +4405,8 @@ def _integrator_pause_wait(root, launched, now, finder=None, detail="", out=prin
     live = (finder or live_integrators)()
     if holder or live:
         woke = wake_open_integrator(root, live, detail, now, out=out, typer=typer, codex_queuer=codex_queuer,
-                                    reasons=reasons, kind=kind, urgent=urgent, pid_alive=pid_alive, proc_info=proc_info)
+                                    reasons=reasons, kind=kind, urgent=urgent, pid_alive=pid_alive, proc_info=proc_info,
+                                    record=record)
     else:
         woke = False
     pending = pending_integrator_wake(root, now=now)
@@ -4943,8 +4960,9 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
         is_paused = any(k[0] == "paused" for k in conds)
         if not is_paused and not dry_run:
             st.pop("integrator_launched", None)
+        note_wake = lambda text: event(st, "wake", "", text, now)     # H615: the history keeps wakes
         if launch_integrator and not dry_run:
-            reconcile_integrator_wake(root, conds, now, out=out)
+            reconcile_integrator_wake(root, conds, now, out=out, record=note_wake)
         # One pending wake covers all urgent jobs. Separate sends would reset
         # each other's retry budget on every poll.
         urgent_reasons = _active_reasons_from_conds(conds).get("urgent")
@@ -4967,7 +4985,7 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                         reason = _integrator_pause_wait(
                             root, st.get("integrator_launched", {}), now, finder=finder, detail=detail, out=out,
                             typer=typer, codex_queuer=codex_queuer, reasons=p_reasons, kind="paused", urgent=False,
-                            pid_alive=pid_alive, proc_info=proc_info,
+                            pid_alive=pid_alive, proc_info=proc_info, record=note_wake,
                         )
                         if reason is None:
                             int_session = _integrator_session_name(root)
@@ -4984,7 +5002,7 @@ def hopper_step(root, now=None, dry_run=False, launcher=None, out=print, seen=No
                             root, live, "; ".join(v for k, v in conds.items() if k[0] not in ("question", "paused")),
                             now, out=out, typer=typer, codex_queuer=codex_queuer,
                             reasons=urgent_reasons, kind="urgent", urgent=True,
-                            pid_alive=pid_alive, proc_info=proc_info,
+                            pid_alive=pid_alive, proc_info=proc_info, record=note_wake,
                         )
                     urgent_reasons = None
             if new_condition:

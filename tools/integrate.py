@@ -871,7 +871,8 @@ def main(argv):
     branch, name = argv[0], argv[argv.index("--as") + 1]
     jid = argv[argv.index("--job") + 1] if "--job" in argv and argv.index("--job") + 1 < len(argv) else None
     root = git("rev-parse", "--show-toplevel").stdout.strip()
-    return run_steps(Integration(argv, root, name, branch, jid), MERGE_STEPS + FINISH_STEPS)
+    s = Integration(argv, root, name, branch, jid)
+    return record_stop(s, run_steps(s, MERGE_STEPS + FINISH_STEPS))
 
 
 DRAWINGS = "04_Napkin_Drawings"
@@ -1281,7 +1282,17 @@ def resume(argv):
         return 2
     name = argv[argv.index("--as") + 1]
     root = git("rev-parse", "--show-toplevel").stdout.strip()
-    return run_steps(Integration(argv, root, name), (load_continuation,) + FINISH_STEPS)
+    s = Integration(argv, root, name)
+    return record_stop(s, run_steps(s, (load_continuation,) + FINISH_STEPS))
+
+
+def record_stop(s, rc):
+    """A merge that started and then stopped short goes in the integrator's Log, so the next integrator sees it
+    (H615). A stop before the merge began (no lock, wrong checkout) isn't an action."""
+    branch = s.branch or s.payload.get("branch", "")
+    if rc and branch and (s.base or s.payload):
+        job.record_journal(s.root, f"merge of {branch} stopped: {s.last_said[:120]}")
+    return rc
 
 
 def load_continuation(s):
@@ -1356,7 +1367,7 @@ def clean_up_job(s):
     state["metrics_jobs"] = list(dict.fromkeys([*state.get("metrics_jobs", []), *jids]))
     for merged_id in jids:
         job.record_usage(root, "merge", merged_id, quiet=False)
-        job.record_journal(root, f"merged {merged_id} ({branch})")
+        job.record_journal(root, f"merged {merged_id} ({branch}) at {state.get('merge', '')[:7]}")
     return s
 
 
@@ -1453,6 +1464,7 @@ def push_main(s):
         p = git("push", "-q", "origin", "main", root=root)
         say("pushed main" if p.returncode == 0 else "push failed: " + p.stderr.strip())
         if p.returncode:
+            job.record_journal(root, "push failed: " + " ".join(p.stderr.split())[:120])
             return s.stop(1)
     return s
 
@@ -1635,6 +1647,8 @@ def _run_batch_gate(root, pre_batch, jobs, name, argv, say, skipped=()):
             os.remove(state_file(root))
         print(output[-2000:], flush=True)
         say(f"gate failed — reset main to {pre_batch[:7]} (nothing pushed). Merge one by one:")
+        job.record_journal(root, f"batch gate failed for {', '.join(i['jid'] for i in jobs)}: "
+                                 f"reset main to {pre_batch[:7]} (nothing pushed)")
         for item in jobs:
             print(f"  python3 tools/MERGE_JOB.py {item['branch']} --as {name}")
         _list_skipped(skipped, name, say)
@@ -1670,11 +1684,15 @@ def _untracked(root):
 
 def _finish_batch(root, state, name, argv, say):
     state["merge"] = git("rev-parse", "HEAD", root=root).stdout.strip()
+    batch = []
     for item in state["jobs"]:
         jid = job.merged(root, item["branch"], out=say)
         if jid:
             job.record_usage(root, "merge", jid, quiet=False)
-            job.record_journal(root, f"merged {jid} ({item['branch']})")
+            batch.append(jid)
+    if batch:                                    # one outcome for the batch (H615)
+        job.record_journal(root, f"merged {', '.join(batch)}{' as a batch' if len(batch) > 1 else ''} "
+                                 f"at {state['merge'][:7]}")
     known = [item for item in state["jobs"] if "merge" in item]
     job_metrics.record_committed(root, [(item["jid"], item["merge"], 0) for item in known], out=say)
     s = Integration(argv, root, name, None)
@@ -1787,6 +1805,8 @@ def batch_main(argv):
         if r.returncode != 0:
             git("reset", "--hard", pre_batch, root=root)
             say(f"commit failed for {jid}; reset main to {pre_batch[:7]}: {(r.stdout + r.stderr).strip()}")
+            job.record_journal(root, f"batch stopped: commit failed for {jid}; reset main to {pre_batch[:7]} "
+                                     f"(nothing pushed)")
             return 1
         batch_jobs.append({"jid": jid, "branch": branch,
                            "merge": git("rev-parse", "HEAD", check=True, root=root).stdout.strip()})

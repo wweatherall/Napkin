@@ -470,7 +470,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T378 | Temporarily fade occluding objects during Push/Pull to expose usable snap targets | On the board (H605) |
 | T383 | Submit tool operations without manual sync calls | On the board (H610) |
 | T384 | Separate FreeCAD request scheduling from document state | On the board (H611) |
-| T387 | Show recent Hopper and integrator actions at startup with more history on demand | On the board (H615) |
+| T387 | Show recent Hopper and integrator actions at startup with more history on demand | Open |
 
 ## Tunables
 
