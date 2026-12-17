@@ -1,0 +1,222 @@
+"""Tape links (William, 2026-12-17): click a cell in Properties, click the tape measure, measure; the reading goes into
+the cell as a live value. Each end is its board's placement plus offsets from the board's sizes, so the value follows
+when either board moves or resizes; ÷2 halves it; a plain number or a deleted end board breaks it (William's rule).
+
+  freecadcmd worker/test_tape_links.py        (TESTDIR=<folder> for its files)"""
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_native_common import R, check
+from session import Session
+from object_properties import inspect
+from op_contracts import validate
+
+tmp = os.environ.get("TESTDIR")
+if tmp is None:
+    scratch = Path(__file__).resolve().parents[1] / "scratch"
+    scratch.mkdir(exist_ok=True)
+    tmp = tempfile.mkdtemp(prefix="napkin-tape-links-", dir=scratch)
+    (Path(tmp) / ".metadata_never_index").touch()
+os.makedirs(tmp, exist_ok=True)
+
+
+def box(bid, origin, size, height):
+    return [dict(id=bid + 'r', type='rect', plane=dict(normal=[0, 0, 1], origin=list(origin)), corner=[0, 0],
+                 size=list(size)),
+            dict(id=bid + 'p', type='new_board', target=dict(rect=bid + 'r'), distance=height, body=bid)]
+
+
+def grow_x(bid, x, y, z, d, oid):
+    return dict(id=oid, type='resize_stock', distance=d,
+                target=dict(face=dict(body=bid, normal=[1, 0, 0], point=[x, y, z])))
+
+
+def move(bid, delta, oid):
+    return dict(id=oid, type='move', targets=[bid], vector=list(delta))
+
+
+def native(sess, bid, path):
+    """(object name, field) of the board's native property `path` as Properties lists it."""
+    props = inspect(sess.model, bid, applied=sess.applied)
+    for obj in props['objects']:
+        for f in obj['fields']:
+            if f['path'] == path:
+                return obj['name'], f
+    raise AssertionError(f'{bid} has no {path}')
+
+
+def tape_edit(sess, bid, path, oid, a, b, along=None, factor=None):
+    name, f = native(sess, bid, path)
+    tape = dict(a=a, b=b)
+    if along is not None:
+        tape['along'] = along
+    if factor is not None:
+        tape['factor'] = factor
+    return dict(id=oid, type='property_edit', body=bid, object=name, property=path, value='', mode='value',
+                expected=dict(value=f['value'], expression=f['expression']), tape=tape)
+
+
+def typed(sess, bid, path, oid, text):
+    name, f = native(sess, bid, path)
+    return dict(id=oid, type='property_edit', body=bid, object=name, property=path, value=text, mode='value',
+                expected=dict(value=f['value'], expression=f['expression']))
+
+
+def size(sess, bid, axis):
+    box_ = sess.model.world_shape(sess.model.body(bid)).BoundBox
+    return (box_.XLength, box_.YLength, box_.ZLength)[axis]
+
+
+def xmin(sess, bid):
+    return sess.model.world_shape(sess.model.body(bid)).BoundBox.XMin
+
+
+def bad(sess):
+    return [e for e in sess.status() if e['status'] != 'ok']
+
+
+def near(a, b):
+    return a is not None and abs(a - b) < 0.01
+
+
+def links(sess):
+    return sess.model.tape_links()
+
+
+def broken(sess, bid):
+    return [t for t in sess._broken_ties.get(bid, []) if t.get('kind') == 'tape']
+
+
+# A and B are two sides with a 100 mm gap between them (x 200..300); C is a shelf to fit the gap.
+base = box('A', (0, 0, 0), (200, 100), 18) + box('B', (300, 0, 0), (40, 100), 18) + box('C', (0, 200, 0), (60, 80), 18)
+gap = (dict(point=[200, 0, 18], body='A'), dict(point=[300, 0, 18], body='B'))   # A's far corner to B's near corner
+
+# ---------- 1. a size cell takes the tape's reading, live ----------
+s = Session(os.path.join(tmp, 'tape.FCStd'), fresh=True)
+s.sync(base)
+check('contract: a tape property_edit is a valid op', validate(tape_edit(s, 'C', 'Constraints.Length', 't0', *gap)) is None,
+      validate(tape_edit(s, 'C', 'Constraints.Length', 't0', *gap)))
+check('contract: a tape end needs a point', validate(dict(tape_edit(s, 'C', 'Constraints.Length', 't0', *gap),
+                                                          tape=dict(a=dict(body='A'), b=gap[1]))) is not None)
+ops = base + [tape_edit(s, 'C', 'Constraints.Length', 't1', *gap)]
+s.sync(ops)
+check('tape: the shelf takes the 100 mm gap', not bad(s) and near(size(s, 'C', 0), 100), (bad(s), size(s, 'C', 0)))
+check('tape: one link, an expression on the cell', len(links(s)) == 1
+      and 'TapeLink' in native(s, 'C', 'Constraints.Length')[1]['expression'], native(s, 'C', 'Constraints.Length'))
+ties = s.model.tape_ties()
+check('tape: reported as a live tie on the shelf', [(t['kind'], t['board']) for t in ties] == [('tape', 'C')], ties)
+ops_moved = ops + [move('B', (30, 0, 0), 'm1')]
+s.sync(ops_moved)
+check('tape: follows B moving away', not bad(s) and near(size(s, 'C', 0), 130), (bad(s), size(s, 'C', 0)))
+ops_grown = ops_moved + [grow_x('A', 200, 50, 9, 20, 'g1')]
+s.sync(ops_grown)
+check('tape: follows A growing toward B (its corner stays its far corner)', not bad(s) and near(size(s, 'C', 0), 110),
+      (bad(s), size(s, 'C', 0)))
+how, _ = s.sync(ops)
+check('tape: undo takes it back to 100', how.startswith('undid') and near(size(s, 'C', 0), 100), (how, size(s, 'C', 0)))
+s.sync(ops_grown)
+check('tape: redo follows again', near(size(s, 'C', 0), 110), size(s, 'C', 0))
+expected = round(size(s, 'C', 0), 4)
+f = Session(os.path.join(tmp, 'tape-fresh.FCStd'), fresh=True)
+f.sync(ops_grown)
+check('tape: incremental result equals a fresh build', round(size(f, 'C', 0), 4) == expected, (size(f, 'C', 0), expected))
+f.close()
+
+# ---------- 2. the cell in Properties: a linked cell, ÷2, a plain number ----------
+field = next(fl for sec in inspect(s.model, 'C', applied=s.applied)['summary']['values'] for fl in sec['fields']
+             if fl.get('link'))
+check('panel: the size is a linked tape cell', field['link']['kind'] == 'tape' and field['calculated']
+      and field['source'].startswith('= A to B'), field)
+summary = inspect(s.model, 'C', applied=s.applied)['summary']
+check('panel: summary lists the tape link for the size fields',
+      [(t['property'], t['label']) for t in summary.get('tape_links', [])] == [('Constraints.Length', 'A to B')],
+      summary.get('tape_links'))
+halved = ops_grown + [typed(s, 'C', 'Constraints.Length', 'h1', '÷2')]
+s.sync(halved)
+check('share: ÷2 makes it half the gap', not bad(s) and near(size(s, 'C', 0), 55), (bad(s), size(s, 'C', 0)))
+moved_again = halved + [move('B', (-10, 0, 0), 'm2')]
+s.sync(moved_again)
+check('share: half follows the gap', near(size(s, 'C', 0), 50), size(s, 'C', 0))
+twice = moved_again + [typed(s, 'C', 'Constraints.Length', 'h2', '/0.5')]
+s.sync(twice)
+check('share: /0.5 is twice the gap', not bad(s) and near(size(s, 'C', 0), 200), (bad(s), size(s, 'C', 0)))
+s.sync(twice + [typed(s, 'C', 'Constraints.Length', 'h3', '/0')])
+check('share: /0 is refused', bad(s) and near(size(s, 'C', 0), 200), (bad(s), size(s, 'C', 0)))
+s.sync(twice + [typed(s, 'C', 'Constraints.Length', 'h4', '/-2')])
+check('share: a negative share of a size is refused, the size stays', bad(s) and near(size(s, 'C', 0), 200),
+      (bad(s), size(s, 'C', 0)))
+s.sync(twice)
+plain = twice + [typed(s, 'C', 'Constraints.Length', 'p1', '75 mm')]
+s.sync(plain)
+check('break: a plain number unlinks it', not bad(s) and near(size(s, 'C', 0), 75) and not links(s)
+      and native(s, 'C', 'Constraints.Length')[1]['expression'] == '', (bad(s), size(s, 'C', 0), links(s)))
+check('break: the window is told to crumble it', len(broken(s, 'C')) == 1, s._broken_ties)
+s.sync(plain + [move('B', (50, 0, 0), 'm3')])
+check('break: no longer follows', near(size(s, 'C', 0), 75), size(s, 'C', 0))
+
+# ---------- 3. deleting an end board breaks the link, keeping the number ----------
+s.sync(ops_grown)
+deleted = ops_grown + [dict(id='d1', type='delete', targets=['B'])]
+s.sync(deleted)
+check('delete: the size keeps its last value', not bad(s) and near(size(s, 'C', 0), 110) and not links(s),
+      (bad(s), size(s, 'C', 0), links(s)))
+check('delete: the window is told to crumble it', len(broken(s, 'C')) == 1, s._broken_ties)
+s.sync(ops_grown)
+check('delete: undo brings the link back', len(links(s)) == 1 and near(size(s, 'C', 0), 110), links(s))
+
+# ---------- 4. saved and reopened, it still follows ----------
+s.save()
+path = s.path
+s.close()
+s = Session(path)
+s.sync(ops_grown + [move('B', (5, 0, 0), 'm4')])
+check('reopen: still linked and following', not bad(s) and near(size(s, 'C', 0), 115), (bad(s), size(s, 'C', 0)))
+s.close()
+
+# ---------- 5. loops, a position, an edge's parallel distance, a point between ----------
+s = Session(os.path.join(tmp, 'tape-more.FCStd'), fresh=True)
+s.sync(base)
+own = dict(point=[0, 200, 18], body='C'), dict(point=[60, 200, 18], body='C')
+s.sync(base + [tape_edit(s, 'C', 'Constraints.Length', 'l1', *own)])
+check('loop: measuring the board it sets is refused', bad(s) and 'loop' in str(bad(s)), bad(s))
+s.sync(base)
+first = base + [tape_edit(s, 'C', 'Constraints.Length', 'l2', *gap)]
+s.sync(first)
+back = dict(point=[0, 200, 0], body='C'), dict(point=[60, 200, 0], body='C')
+s.sync(first + [tape_edit(s, 'A', 'Constraints.Width', 'l3', *back)])
+check('loop: a link that reads a board which follows it is refused', bad(s) and 'loop' in str(bad(s)), bad(s))
+s.sync(base)
+pos = base + [tape_edit(s, 'C', 'Placement.Base.x', 'x1', dict(point=[0, 0, 0]), *gap[1:], along=[1, 0, 0])]
+s.sync(pos)
+check('position: C goes to B\'s near side', not bad(s) and near(xmin(s, 'C'), 300), (bad(s), xmin(s, 'C')))
+s.sync(pos + [move('B', (25, 0, 0), 'm5')])
+check('position: and follows B', near(xmin(s, 'C'), 325), xmin(s, 'C'))
+s.sync(base)
+# an edge: the parallel distance across x from A's far edge, to a point on B sitting 40 mm further along y
+edge = base + [tape_edit(s, 'C', 'Constraints.Length', 'e1', dict(point=[200, 10, 18], body='A'),
+                         dict(point=[300, 50, 18], body='B'), along=[1, 0, 0])]
+s.sync(edge)
+check('edge: the parallel distance, not the slant', not bad(s) and near(size(s, 'C', 0), 100), (bad(s), size(s, 'C', 0)))
+s.sync(edge + [move('B', (0, 70, 0), 'm6')])
+check('edge: sliding B along the edge changes nothing', near(size(s, 'C', 0), 100), size(s, 'C', 0))
+s.sync(base)
+mid = base + [tape_edit(s, 'C', 'Constraints.Width', 'w1', dict(point=[100, 0, 18], body='A'),
+                        dict(point=[137, 0, 18], body='A'), along=[1, 0, 0])]
+s.sync(mid)
+check('ends: A\'s middle to a point 37 mm on', not bad(s) and near(size(s, 'C', 1), 37), (bad(s), size(s, 'C', 1)))
+s.sync(mid + [grow_x('A', 200, 50, 9, 100, 'g2')])
+check('ends: the middle moves with A\'s size, the point off a side keeps its mm', near(size(s, 'C', 1), 13),
+      size(s, 'C', 1))
+s.sync(base)
+zero = base + [tape_edit(s, 'C', 'Constraints.Length', 'z1', dict(point=[200, 0, 18], body='A'),
+                         dict(point=[200, 0, 0], body='A'), along=[1, 0, 0])]
+s.sync(zero)
+check('zero: a reading of 0 for a size is refused', bad(s), bad(s))
+s.close()
+
+print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
+sys.exit(1 if R[1] else 0)

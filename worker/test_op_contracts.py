@@ -71,6 +71,10 @@ def _sample_value(spec, fname=""):
         return {"body": "sample_body", "normal": [0.0, 0.0, 1.0], "point": [50.0, 50.0, 18.0]}
     if kind in ("FacePlane", "TieFace"):
         return {"point": [0, 200, 0], "normal": [0, 2, 0]}
+    if kind == "TapeEnd":
+        return {"point": [0, 0, 0], "body": "sample_body"}
+    if kind == "TapeMeasure":
+        return {"a": {"point": [0, 0, 0], "body": "sample_body"}, "b": {"point": [100, 0, 0]}}
     if kind == "PropertySnapshot":
         return {"value": "sample", "expression": ""}
     if kind in ("any", "CutRef", "AssemblyCopyIds", "[EdgeRef]", "[op]"):
@@ -190,7 +194,14 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         obj = m.body(bid)
         op.update(body=bid, object=obj.Name, property="Label", value=42, mode="value")
         if include_optional:
-            op["expected"] = {"value": obj.Label, "expression": ""}
+            # a tape reading for the board's x position: from the origin to another board's near side
+            other = _make_board(m, "property_tape", origin_x=250.0)
+            op.update(property="Placement.Base.x", value="")
+            op["tape"] = {"a": {"point": [0, 0, 0]}, "b": {"point": [250, 0, 0], "body": other},
+                          "along": [1, 0, 0], "factor": 0.5}
+            from object_properties import describe
+            row = next(f for f in describe(obj)["fields"] if f["path"] == "Placement.Base.x")
+            op["expected"] = {"value": row["value"], "expression": row["expression"]}
     elif op_type == "push_pull":
         bid = _make_board(m, "pushed")
         op.update(target={"face": {"body": bid, "normal": [0, 0, 1], "point": [50, 25, 18]}},

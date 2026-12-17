@@ -305,3 +305,293 @@ class LinkActions:
         if hasattr(feat, "SSTieFactor"):
             feat.SSTieFactor = 1.0
         feat.SSTiedTo = ""
+
+    # ---------- tape: a value follows a tape-measure distance between two points ----------
+    # William, 2026-12-17: click a cell in Properties, click the tape measure (the Guide tool, I90, I91), measure; the
+    # first measurement goes into that cell as a live link. Each end is its board's placement plus offsets from the
+    # board's sizes, so the value follows when either board moves or resizes; an edge gives the parallel distance, as
+    # the tape always does. The link is an `App::VarSet` (SSRole "tape-link") holding the measured `Distance` and the
+    # typed `Share` (÷2 is 0.5), and the cell's native property gets the expression `Distance * Share`, so the file
+    # shows in FreeCAD what the value follows. Napkin re-measures after each edit (`refresh_tape_links`); a link whose
+    # end board is gone becomes a plain number and the window plays the crumble (the break rule above).
+
+    TAPE_ROLE = "tape-link"
+    TAPE_SNAP_MM = 0.01      # an end this close to a side, the middle or the far side keeps that share of the size
+
+    def tape_box(self, board):
+        """(origin, axes, sizes) in world mm: the board's stock (its placement and its three side lengths) where it
+        has one, else the bounding box of its own shape in its own frame. None when neither can be read."""
+        import plane_fit
+        frame = plane_fit.stock(board)
+        if frame is not None:
+            _, origin, axes, sizes = frame
+            return V(origin), [unit(V(a)) for a in axes], [float(s) for s in sizes]
+        dfn, fr = self.board(board).definition_frame()
+        shape = getattr(dfn, "Shape", None)
+        if shape is None or shape.isNull():
+            return None
+        local = shape.copy()
+        local.Placement = local.Placement.__class__()     # the definition's own frame (fr maps world -> it)
+        box = local.BoundBox
+        origin, _ = plane_fit._frame_to_world(fr, V(box.XMin, box.YMin, box.ZMin), V(1, 0, 0))
+        zero, _ = plane_fit._frame_to_world(fr, V(), V(1, 0, 0))
+        # _frame_to_world maps points through placements; a direction's world vector is point(d) - point(0)
+        axes = [unit(plane_fit._frame_to_world(fr, d, V(1, 0, 0))[0] - zero) for d in (V(1, 0, 0), V(0, 1, 0), V(0, 0, 1))]
+        return origin, axes, [box.XLength, box.YLength, box.ZLength]
+
+    def tape_anchor(self, point, body_id=""):
+        """A tape end stored so it follows its board: per axis of the board's box, a share of the size (0 the near
+        side, 0.5 the middle, 1 the far side) when the point is on one of those, else a fixed offset in mm from the
+        near side (a hole's centre, a point along a long edge). A point on no board stays where it is in the world."""
+        p = vec(point)
+        board = self.bodies().get(body_id) if body_id else None
+        box = self.tape_box(board) if board is not None else None
+        if box is None:
+            return {"world": [p.x, p.y, p.z]}
+        origin, axes, sizes = box
+        spec = []
+        for axis, size in zip(axes, sizes):
+            t = (p - origin).dot(axis)
+            share = next((f for f in (0.0, 0.5, 1.0) if size > TOL and abs(t - f * size) <= self.TAPE_SNAP_MM), None)
+            spec.append(["share", share] if share is not None else ["mm", t])
+        return {"body": body_id, "axes": spec}
+
+    def tape_point(self, anchor):
+        """The world point of a stored tape end now, or None when its board is gone."""
+        if "world" in anchor:
+            return vec(anchor["world"])
+        board = self.bodies().get(anchor.get("body", ""))
+        box = self.tape_box(board) if board is not None else None
+        if box is None:
+            return None
+        origin, axes, sizes = box
+        p = V(origin)
+        for axis, size, (kind, x) in zip(axes, sizes, anchor["axes"]):
+            p = p + axis * (float(x) * size if kind == "share" else float(x))
+        return p
+
+    @staticmethod
+    def tape_measure(a, b, along):
+        """The tape's reading between two world points: straight across, or along a fixed direction (an edge's
+        parallel distance, an axis lock), always zero or more, as the tape shows it."""
+        if along is not None and V(along).Length > 1e-9:
+            return abs((b - a).dot(unit(V(along))))
+        return (b - a).Length
+
+    @staticmethod
+    def tape_share(text):
+        """The share a typed ÷N or /N gives a tape link: 1/N. Any N but 0 (÷0.5 is twice, ÷-2 half the other way);
+        None for anything else."""
+        import math
+        import re
+        m = re.fullmatch(r"\s*[÷/]\s*(-?[0-9]*\.?[0-9]+)\s*", str(text))
+        if m is None:
+            return None
+        divisor = float(m.group(1))
+        if not math.isfinite(divisor) or divisor == 0.0:
+            raise OpError("Divide by any number but 0")
+        return 1.0 / divisor
+
+    def tape_links(self):
+        return [o for o in self.doc.findObjects(Type="App::VarSet") if getattr(o, "SSRole", "") == self.TAPE_ROLE]
+
+    def tape_link(self, obj, path):
+        return next((link for link in self.tape_links()
+                     if link.SSTarget == obj.Name and link.SSPath == path), None)
+
+    @staticmethod
+    def _tape_ends(link):
+        import json
+        return json.loads(link.SSEndA), json.loads(link.SSEndB)
+
+    def _tape_reads(self):
+        """BodyId -> the boards its tape links and face ties read: what a new link must not loop back through."""
+        reads = {}
+        for link in self.tape_links():
+            for end in self._tape_ends(link):
+                if end.get("body"):
+                    reads.setdefault(link.SSOwner, set()).add(end["body"])
+        for kind in ("PartDesign::Pocket", "PartDesign::Pad"):
+            for feat in self.doc.findObjects(Type=kind):
+                if getattr(feat, "SSTiedBoard", "") and getattr(feat, "SSTieSource", ""):
+                    reads.setdefault(feat.SSTieSource, set()).add(feat.SSTiedBoard)
+        return reads
+
+    def _tape_loops(self, owner, ends):
+        """True when an end reads the board whose value it would set, directly or through other links."""
+        import plane_fit
+        board = self.bodies().get(owner)
+        family = set(plane_fit.family_bodies(self, board)) if board is not None else {owner}
+        family.add(owner)
+        reads = self._tape_reads()
+        seen, todo = set(), [e["body"] for e in ends if e.get("body")]
+        while todo:
+            bid = todo.pop()
+            if bid in family:
+                return True
+            if bid in seen:
+                continue
+            seen.add(bid)
+            todo.extend(reads.get(bid, ()))
+        return False
+
+    def tape_value(self, tape):
+        """What a tape link sets now: the reading between its two ends times its share. The ends come straight from
+        the op (world points at the moment of measuring)."""
+        factor = float(tape.get("factor", 1.0))
+        if factor == 0.0:
+            raise OpError("Divide by any number but 0")
+        a, b = vec(tape["a"]["point"]), vec(tape["b"]["point"])
+        return self.tape_measure(a, b, tape.get("along")) * factor
+
+    def link_tape(self, obj, path, owner, tape):
+        """Tie `obj.path` to a tape measurement (William, 2026-12-17). The value is already written (object_properties
+        checks and writes it as a typed value); this stores the ends and sets the expression that keeps it live."""
+        import json
+        ends = [self.tape_anchor(tape[k]["point"], tape[k].get("body", "")) for k in ("a", "b")]
+        if self._tape_loops(owner, ends):
+            raise OpError("This tape link would loop back: it measures the board it sets, or one that follows it")
+        old = self.tape_link(obj, path)
+        if old is not None:
+            self.doc.removeObject(old.Name)
+        a, b = (self.tape_point(e) for e in ends)
+        distance = self.tape_measure(a, b, tape.get("along"))
+        link = self.doc.addObject("App::VarSet", "TapeLink")
+        link.Label = f"Tape link: {obj.Label} {path}"
+        along = vec(tape["along"]) if tape.get("along") else V()
+        add_props(link, SSRole=self.TAPE_ROLE, SSTarget=obj.Name, SSPath=path, SSOwner=owner,
+                  SSEndA=json.dumps(ends[0]), SSEndB=json.dumps(ends[1]), SSAlong=along,
+                  Share=float(tape.get("factor", 1.0)))
+        link.addProperty("App::PropertyLength", "Distance", "Napkin")
+        link.Distance = distance
+        obj.setExpression(path, f"{link.Name}.Distance * {link.Name}.Share")
+        return link
+
+    def unlink_tape(self, link):
+        """The break rule for a tape link: the value stays at what it is now as a plain number, the link goes."""
+        obj = self.doc.getObject(link.SSTarget)
+        if obj is not None:
+            value = self.tape_link_value(link)
+            obj.setExpression(link.SSPath, None)
+            _write_plain(obj, link.SSPath, value)
+        self.doc.removeObject(link.Name)
+
+    @staticmethod
+    def tape_link_value(link):
+        return float(link.Distance.Value) * float(link.Share)
+
+    def _check_tape_value(self, link, value):
+        if not link.SSPath.startswith("Placement") and value <= TOL:
+            obj = self.doc.getObject(link.SSTarget)
+            what = f"{obj.Label} {link.SSPath}" if obj is not None else link.SSPath
+            raise OpError(f"The tape link would make {what} zero or less: a size has to stay above 0")
+
+    def set_tape_share(self, link, factor):
+        value = float(link.Distance.Value) * factor
+        old = link.Share
+        link.Share = factor
+        try:
+            self._check_tape_value(link, value)
+        except OpError:
+            link.Share = old
+            raise
+
+    def refresh_tape_links(self):
+        """Re-measure every tape link after an edit: its ends follow their boards, so the value follows when either
+        board moves or resizes. A link whose end board is gone becomes a plain number (the break rule); one whose
+        cell is gone goes with it. Returns the boards whose values changed."""
+        import plane_fit
+        changed = []
+        links = self.tape_links()
+        if not links:
+            return changed
+        for _ in range(4):              # a link may read a board another link just changed
+            moved = False
+            for link in self.tape_links():
+                obj = self.doc.getObject(link.SSTarget)
+                if obj is None:
+                    self.doc.removeObject(link.Name)
+                    continue
+                a_end, b_end = self._tape_ends(link)
+                a, b = self.tape_point(a_end), self.tape_point(b_end)
+                owner = self.bodies().get(link.SSOwner)
+                if a is None or b is None:
+                    self.unlink_tape(link)
+                    if owner is not None:
+                        changed.extend(plane_fit.family_bodies(self, owner))
+                    continue
+                distance = self.tape_measure(a, b, link.SSAlong if link.SSAlong.Length > 1e-9 else None)
+                if abs(distance - link.Distance.Value) <= 1e-7:
+                    continue
+                self._check_tape_value(link, distance * float(link.Share))
+                link.Distance = distance
+                moved = True
+                if owner is not None:
+                    changed.extend(plane_fit.family_bodies(self, owner))
+            if not moved:
+                break
+            self.doc.recompute()
+        else:
+            raise OpError("These tape links keep changing each other: one of them measures what another sets")
+        return list(dict.fromkeys(changed))
+
+    def tape_ties(self):
+        """Live tape links as ties (H343): the window draws the chain where the tape was and crumbles it on a break."""
+        out = []
+        r3 = lambda v: [round(float(v.x), 6) + 0.0, round(float(v.y), 6) + 0.0, round(float(v.z), 6) + 0.0]
+        bodies = self.bodies()
+        for link in self.tape_links():
+            if link.SSOwner not in bodies:
+                continue
+            a_end, b_end = self._tape_ends(link)
+            a, b = self.tape_point(a_end), self.tape_point(b_end)
+            if a is None or b is None:
+                continue
+            span = b - a
+            normal = unit(span) if span.Length > 1e-9 else V(0, 0, 1)
+            out.append({"id": f"tape:{link.SSOwner}:{link.Name}", "kind": "tape", "board": link.SSOwner,
+                        "point": r3((a + b) * 0.5), "normal": r3(normal),
+                        "target_board": b_end.get("body", "") or a_end.get("body", ""),
+                        "target_face": {"point": r3(b), "normal": r3(normal)}})
+        return out
+
+    def tape_summary(self, objects):
+        """What Properties shows for each tape-linked value of `objects` (the cells it draws itself, like a
+        rectangular board's sizes and position, read this; the values sections get `link` on the field)."""
+        names = {o.Name for o in objects}
+        return [self.tape_cell(link) for link in self.tape_links() if link.SSTarget in names]
+
+    def tape_cell(self, link):
+        bodies = self.bodies()
+        labels = []
+        for end in self._tape_ends(link):
+            board = bodies.get(end.get("body", ""))
+            labels.append(board.Label if board is not None else "a point")
+        factor = float(link.Share)
+        return dict(kind="tape", object=link.SSTarget, property=link.SSPath, label=" to ".join(labels), face="tape",
+                    factor=factor, divisor=round(1.0 / factor, 9), distance_mm=float(link.Distance.Value),
+                    can_share=True)
+
+
+def _write_plain(obj, path, value):
+    """Write a plain number to a native property path the way Properties does (a constraint's datum, a placement's
+    coordinate, a length)."""
+    import FreeCAD as App
+    parts = path.split(".")
+    if parts[0] == "Constraints" and len(parts) == 2:
+        index = next((i for i, c in enumerate(obj.Constraints) if c.Name == parts[1]), None)
+        if index is not None:
+            obj.setDatum(index, App.Units.Quantity(f"{value} mm"))
+        return
+    if len(parts) == 1:
+        setattr(obj, path, value)
+    elif len(parts) == 3:
+        place = getattr(obj, parts[0])
+        base = place.Base
+        setattr(base, parts[2], value)
+        place.Base = base
+        setattr(obj, parts[0], place)
+    else:
+        holder = getattr(obj, parts[0])
+        setattr(holder, parts[1], value)
+        setattr(obj, parts[0], holder)

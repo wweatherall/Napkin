@@ -64,8 +64,9 @@ CONTRACTS = [
             "value": {"kind": "any"},
             "mode": {"kind": "string", "choices": ["value", "expression"]},
             "expected": {"required": False, "kind": "PropertySnapshot", "nullable": True},
+            "tape": {"required": False, "kind": "TapeMeasure"},
         },
-        "refers_to": ["body"],
+        "refers_to": ["body", "tape.a.body", "tape.b.body"],
         "creates": ["id"],
         "tool": "viewport/property_panel.gd",
     },
@@ -1145,8 +1146,9 @@ class Model(*action_mixins()):
         cut_stops = self.refresh_face_ties()
         if cut_stops:
             self.doc.recompute()
-        if fitted or cut_stops:
-            changed = list(dict.fromkeys(list(changed or []) + fitted + cut_stops))
+        taped = self.refresh_tape_links()      # tape-measure links re-measure (links.py); it recomputes what it moves
+        if fitted or cut_stops or taped:
+            changed = list(dict.fromkeys(list(changed or []) + fitted + cut_stops + taped))
         bad = [o for o in self.doc.Objects if "Invalid" in o.State or "Error" in o.State]
         if bad:
             later = self.past_tip()

@@ -521,6 +521,8 @@ class PanelValues:
 
     def field(self, key, label, value, obj=None, path=None, *, unit='mm', calculated=False, source='',
               source_mm=(), edit=None):
+        if obj is not None and (link := self.model.tape_link(obj, path)) is not None:
+            return self.taped(key, label, value, obj, path, link)
         if obj is not None and edit is None:
             row = self.row(obj, path)
             if row is not None and row['expression'] and not calculated:
@@ -529,6 +531,19 @@ class PanelValues:
                 edit = self.edit(obj, path)
         return dict(key=key, label=label, value=value, unit=unit, calculated=calculated, source=source,
                     source_mm=list(source_mm), edit=edit)
+
+    def taped(self, key, label, value, obj, path, link):
+        """A value tied to a tape measurement: a linked cell like T345's, its formula `= Board 2 to Board 3 tape ÷ 2`;
+        ÷3 there changes the share, a number breaks the link."""
+        cell = self.model.tape_cell(link)
+        row = self.row(obj, path)
+        expected = dict(value=row['value'], expression=row['expression']) if row is not None else None
+        share = '' if cell['factor'] == 1.0 else f" ÷ {cell['divisor']:.10g}"
+        field = self.field(key, label, value, calculated=True, source=f"= {cell['label']} tape{share}",
+                           source_mm=[cell['distance_mm']],
+                           edit=dict(object=obj.Name, property=path, template='{}', expected=expected))
+        field['link'] = cell
+        return field
 
     def length(self, key, label, feat):
         """A Pad's or Pocket's Length: a plain value, or a cell linked to another board's face (T345, T334). A linked
@@ -895,6 +910,7 @@ def inspect(model, body, group=None, *, applied=()):
     root = model.body(body)
     values = PanelValues(model)
     summary['values'] = values.board(root) + values.position(root)
+    summary['tape_links'] = model.tape_summary(objs)     # cells the panel draws itself (sizes, position)
     summary.update(_shared_shape(model, root))
     return dict(body=body, boards=boards, summary=summary,
                 objects=[describe(o) for o in objs],
@@ -963,6 +979,21 @@ def apply(model, op):
         raise ValueError('Property changed; refresh before editing it')
     text = str(op['value']).strip()
     step_back_to_edit(model, op['body'], obj)
+    tape = op.get('tape')
+    taped = model.tape_link(obj, path)
+    if tape is not None:
+        # The tape measure's first reading after a click in this cell (William, 2026-12-17): written as a typed
+        # value, then tied live (links.py `link_tape`).
+        if op.get('mode') != 'value' or turn or row['kind'] != 'length':
+            raise ValueError("The tape measure gives a length, and this value isn't one")
+        text = f"{model.tape_value(tape)!r} mm"
+    elif taped is not None:
+        share = model.tape_share(text) if op.get('mode') == 'value' else None
+        if share is not None:             # ÷3 in a tape-linked cell: the same link, another share
+            model.set_tape_share(taped, share)
+            return list(model.bodies())
+        model.unlink_tape(taped)          # a number of its own: the link breaks, as William's rule says
+        row = dict(row, expression='')
     if path == 'Length' and getattr(obj, 'SSTiedBoard', ''):
         divisor = typed_share(text) if op.get('mode') == 'value' else None
         if divisor is not None:            # ÷3 in a linked cell: the same link, another share of the way (T345)
@@ -1076,4 +1107,6 @@ def apply(model, op):
             setattr(obj, parts[0], vector)
     else:
         raise ValueError('Choose value or expression')
+    if tape is not None:
+        model.link_tape(obj, path, op['body'], tape)
     return list(model.bodies()) + ([op['body']] if op['body'] not in model.bodies() else [])  # references may update other pieces too

@@ -130,6 +130,11 @@ def _check_kind(val, kind, path):
     if kind == "TieFace":  # a pull's or cut's end on a named board's face (T334, I40)
         return _check_object(val, path, {"normal": "Direction", "point": "Point"},
                              {"body": "string", "factor": "finite number"})   # factor: ÷2 is 0.5 (T345)
+    if kind == "TapeEnd":   # one end of a tape measurement: where it was, and the board it was on (if any)
+        return _check_object(val, path, {"point": "Point"}, {"body": "string"})
+    if kind == "TapeMeasure":   # a value tied to a tape-measure reading between two ends (tape links, links.py)
+        return _check_object(val, path, {"a": "TapeEnd", "b": "TapeEnd"},
+                             {"along": "Direction", "factor": "finite number"})
     if kind == "FitSpec":
         if not isinstance(val, dict):
             return f"{path} must be an object"
