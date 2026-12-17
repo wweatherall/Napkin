@@ -309,7 +309,8 @@ func _freecad_agreement() -> void:
 	check("brackets deeper than FreeCAD reads are left to the worker", not Units.evaluate_length("(".repeat(200) + "1" + ")".repeat(200)).ok
 		and not Units.evaluate_length("-".repeat(199) + "1 mm").ok)
 	check("what FreeCAD reads wrongly or refuses is left to the worker", not Units.evaluate_length("1e10 mm").ok
-		and not Units.evaluate_length("2^abs(-2) mm").ok and not Units.evaluate_length("1' 6\" (2)").ok)
+		and not Units.evaluate_length("2^abs(-2) mm").ok and not Units.evaluate_length("2^(1+abs(1)) mm").ok
+		and not Units.evaluate_length("+".repeat(198) + "1").ok and not Units.evaluate_length("1' 6\" (2)").ok)
 	check("pair: 5in + 23mm, 3/4\"", Units.evaluate_pair("5in + 23mm, 3/4\"").ok and is_equal_approx(Units.evaluate_pair("5in + 23mm, 3/4\"").b_mm, 19.05))
 
 

@@ -221,8 +221,8 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 		if _bare(_bracket_at(t, m.get_end() - 1)): return _declined()   # 1' (6): the worker says why
 	for n in _rx(number).search_all(t):
 		if float(n.get_string()) >= 2147483648.0: return _declined()   # FreeCAD wraps these round; the worker refuses them
-	if _rx("\\^[\\s(+-]*(?:sqrt|abs|sin|cos|tan)").search(t) != null: return _declined()   # FreeCAD refuses a function as the power
-	if t.count("(") + t.count("-") > 100: return _declined()   # deeper than FreeCAD's parser reads
+	if "^" in t and _rx("sqrt|abs|sin|cos|tan").search(t) != null: return _declined()   # FreeCAD refuses a function in a power
+	if t.count("(") + t.count("-") + t.count("+") > 100: return _declined()   # deeper than FreeCAD's parser reads
 	t = _compounds(t, inch_part, number)    # one value: 2 * 1' 6" is 36"
 	t = _rx("(\\d+) +(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "($1 + $2) * 1 $3", true)
 	t = _rx("(?<=\\d)\\s*(['\"])\\s*(?=[\\d(])").sub(t, "$1 + ", true)

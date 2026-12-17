@@ -334,6 +334,12 @@ check("a bracket with its own unit after feet still adds", near("1ft (6in)", "mm
 check("a spaced mixed fraction after feet is still inches", near("1' 6 1 / 2", "mm", 469.9))
 ok, why = refused(lambda: evaluate("1e10 mm"), "under 2147483648")
 check("a number FreeCAD would wrap round is refused", ok, why)
+for text in ["pi ft (6)", "pi in 6", "e in 2"]:
+    ok, why = refused(lambda t=text: evaluate(t))
+    check(f"a constant before a unit mark follows the same rules (challenger round 4): {text}", ok, why)
+check("a bare number after pi ft is inches", near("pi ft 6", "mm", 3.141592653589793 * 304.8 + 152.4))
+ok, why = refused(lambda: evaluate("1 mm * 2^(1+abs(1))"), "power that uses a function")
+check("a function in a power is refused in plain words", ok and "\n" not in why, why)
 ok, why = refused(lambda: evaluate("10 mm + 5 1/2"), "10 mm + 5 1/2")
 check("an error quotes what was typed, not the rewrite", ok and "* 1 mm" not in why, why)
 check("bare inside trig stays degrees", abs(evaluate("10 mm * sin(30) + 5", "mm") - 10) < 1e-9)

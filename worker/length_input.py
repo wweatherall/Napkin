@@ -27,9 +27,10 @@ _INCH_PART = rf"\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|{_NUMBER}"
 _TAIL_PART = rf"\d+\s+\d+\s*/\s*\d+|\d+/\d+|{_NUMBER}"   # a fraction after feet is written tight: 1' 1/4, while 1' 6 / 2 halves
 _AFTER_TAIL = r"(?=\s*(?:$|[-+*/^)]))"
 _MARKED = rf"(?!(?:{_INCH_PART})\s*(?:\"|in|ft|'|mm|cm|m)(?![A-Za-z_]))"   # 1' 1/4" already has its mark
-_FEET_TAIL = re.compile(rf"(\d\s*(?:'|ft)\s*){_MARKED}({_TAIL_PART}){_AFTER_TAIL}")
+_VALUE_END = r"(?:\d|(?<![A-Za-z_])(?:pi|e))"   # what a unit mark follows: a digit or a constant (pi ft 6)
+_FEET_TAIL = re.compile(rf"({_VALUE_END}\s*(?:'|ft)\s*){_MARKED}({_TAIL_PART}){_AFTER_TAIL}")
 # After inches nothing smaller is understood, so a bare number there is refused rather than guessed (1in 6, 1' 6" 2).
-_INCH_TAIL = re.compile(rf"(?<=\d)\s*(?:\"|in)\s*{_MARKED}(?:{_TAIL_PART}){_AFTER_TAIL}")
+_INCH_TAIL = re.compile(rf"{_VALUE_END}\s*(?:\"|in)\s*{_MARKED}(?:{_TAIL_PART}){_AFTER_TAIL}")
 # A feet-and-inches measure is one value, so other operators can't split it: 2 * 1' 6" is 36", 2' 3" - 1' 6" is 9".
 # Feet can be a mixed number or a fraction (1 1/2' 6"); another measure written straight after it adds (5' 6" 2 1/2").
 _COMPOUND = re.compile(rf"(?<![\w.])(\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|{_NUMBER})\s*(?:'|ft)\s*({_INCH_PART})"
@@ -126,7 +127,7 @@ def evaluate(text, default_unit="mm"):
     text = _FEET_TAIL.sub(r'\1\2"', text)
     if _INCH_TAIL.search(text):
         raise ValueError("Give the number after inches its own unit, like 1in + 6mm")
-    if any(_bare(_bracket_at(text, m.end() - 1)) for m in re.finditer(r"(?<=\d)\s*(?:'|\"|ft|in)\s*\(", text)):
+    if any(_bare(_bracket_at(text, m.end() - 1)) for m in re.finditer(rf"{_VALUE_END}\s*(?:'|\"|ft|in)\s*\(", text)):
         raise ValueError("Put a + or another operator before a bracket after feet or inches, like 1' + (6 * 2)\"")
     if any(float(n) >= 2 ** 31 for n in re.findall(_NUMBER, text)):   # FreeCAD wraps big whole numbers round
         raise ValueError("Use a number under 2147483648, or a bigger unit")
@@ -168,6 +169,8 @@ def evaluate(text, default_unit="mm"):
             if ANGLE_WORDS & set(re.findall(r"[A-Za-z_]+", text)) and "unit" in str(exc).lower():
                 raise ValueError("The units don't match here. If it's the angle: deg and rad go inside sin, cos or tan,"
                                  " on every number there, like sin(30 deg + 5 deg) or sin(pi / 6 * 1 rad)") from None
+            if "First arg must be Quantity" in str(exc):   # FreeCAD can't take a function in a power
+                raise ValueError(f"Work out a power that uses a function first, in {typed}") from None
             if text == typed:
                 raise
             if text in str(exc):                         # FreeCAD quotes the text: show what was typed
