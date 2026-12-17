@@ -8,7 +8,13 @@ custom cut values. A through hole drilled up from the bottom stays through when 
 (ThroughAll); a linked copy's hole goes into the shared definition (both copies lose it); on a wedge's 30 degree top
 the hole's axis follows the face's normal; a fillet made first stays the Tip (H394). A centre off the face, an
 unknown board and a counterbore narrower than its hole are refused, saying why, leaving no sketch or Hole. Saved,
-reopened and rebuilt from the journal, the hole has the same volume and native properties; undone, nothing stays."""
+reopened and rebuilt from the journal, the hole has the same volume and native properties; undone, nothing stays.
+Round sides (T336, probes/T336-curved-hole): a 60 mm dowel takes holes at two azimuths, plain and countersunk,
+blind and through, each square to the surface (its wall's axis through the picked point along the surface normal)
+and removing what the same drill cut from the exact cylinder removes, to 0.1%; a pick on a mesh facet (0.05 mm
+inside, its normal 5 degrees off) drills the same hole; a turned dowel drills square too; a tapered (lofted) side is
+refused naming it, a pick between top and side refused, leaving nothing; undone, redone, saved, reopened and rebuilt
+from the journal, the same."""
 import math
 import os
 from contextlib import closing
@@ -113,6 +119,10 @@ def run(ctx):
     ctx.step("hole: blind 15 mm, countersunk", FIX + PLANK + [
         hole("hl_h", c0, 4.4, depth_type="blind", depth=15, cut="countersink", cut_d=8.1, angle=82, preset="#8")],
         drilled(removed(4.4, 15, "countersink", 8.1, angle=82), "Screw hole #8", "Countersink"))
+
+    end = (X + 600, Y + 200, T / 2)            # a face looking along X: its sketch needs another x direction (T336)
+    ctx.step("hole: into the end of the plank, along X", FIX + PLANK + [
+        hole("hl_h", end, 6, on=face("hl", [1, 0, 0], end))], drilled(removed(6, 600), "Hole 6 mm"))
 
     # Drilled up from the bottom, through; then the board grows 12 mm thicker at the top: still through.
     bottom = face("hl", [0, 0, -1], [X + 100, Y + 100, 0])
@@ -254,6 +264,155 @@ def run(ctx):
               (live, reopened))
     ctx.check("hole: rebuilt from the journal, the same hole", rebuilt == live and abs(vol3 - vol) < 1e-6,
               (rebuilt, vol3))
+    round_sides(ctx)
+
+
+DX, DY, DR, DH = X + 1200.0, Y + 200.0, 30.0, 80.0          # the dowel: radius 30, 80 tall, standing at (DX, DY, 0)
+DOWEL = [{"id": "hl_dc", "type": "circle", "plane": {"origin": [DX, DY, 0], "normal": [0, 0, 1]}, "radius": DR},
+         {"id": "hl_dp", "type": "new_board", "target": {"rect": "hl_dc"}, "distance": DH, "body": "hl_dowel"}]
+
+
+def _round_pick(deg, z):
+    """A point on the dowel's side at azimuth `deg`, height z, and the surface's outward normal there."""
+    a = math.radians(deg)
+    n = (math.cos(a), math.sin(a), 0.0)
+    return (DX + DR * n[0], DY + DR * n[1], z), n
+
+
+def _drill(p, n, d, length, cut="plain", cut_d=0.0, angle=82.0):
+    """The hole as a plain solid from `p` along -n: the independent answer FreeCAD's Hole is held to."""
+    import FreeCAD as App
+    import Part
+    P, N = App.Vector(*p), App.Vector(*n)
+    back = P + N * 1.0                                   # starts outside the face, so nothing is left at the mouth
+    solid = Part.makeCylinder(d / 2, length + 1.0, back, N * -1)
+    if cut == "countersink":
+        k = (cut_d - d) / 2 / math.tan(math.radians(angle) / 2)
+        cone = Part.makeCone(cut_d / 2, d / 2, k, P, N * -1)
+        solid = solid.fuse([cone, Part.makeCylinder(cut_d / 2, 1.0, back, N * -1)])
+    return solid
+
+
+def round_sides(ctx):
+    """T336: holes into a dowel's round side, see the module docstring."""
+    import FreeCAD as App
+    import Part
+    FIX = ctx.FIX
+    full = math.pi * DR * DR * DH
+
+    def square(p, n, d, cut="plain", cut_d=0.0, angle=82.0, length=None, dowel=None, bid="hl_dowel", n_ops=3):
+        dowel = dowel or Part.makeCylinder(DR, DH, App.Vector(DX, DY, 0))
+        want = dowel.common(_drill(p, n, d, length or 4 * DR, cut, cut_d, angle)).Volume
+
+        def check(st, a, b):
+            shape = ctx.S.model.world_shape(ctx.S.model.body(bid))
+            lost = dowel.Volume - shape.Volume
+            walls = [f.Surface for f in shape.Faces
+                     if type(f.Surface).__name__ == "Cylinder" and abs(f.Surface.Radius - d / 2) < 1e-6]
+            P, N = App.Vector(*p), App.Vector(*n)
+            on_axis = [w for w in walls if abs(abs(w.Axis.dot(N)) - 1) < 1e-6
+                       and ((P - w.Center) - w.Axis * (P - w.Center).dot(w.Axis)).Length < 1e-4]
+            return [ok(st, n_ops), only(a, b, {bid}),
+                    ("one hole wall, its axis through the pick along the surface normal",
+                     len(walls) == 1 and len(on_axis) == 1, [(w.Center, w.Axis) for w in walls]),
+                    # Two round faces meet along curves OCC approximates, so two exact-looking booleans differ by up to
+                    # 0.07% here (the native probe's 912.2754 mm^3 is Napkin's to the digit); a hole 5 degrees off
+                    # still fails the axis check above.
+                    ("removes what the same drill takes from the exact cylinder, within 0.1%",
+                     abs(lost - want) < 1e-3 * want, (round(lost, 4), round(want, 4))),
+                    ("one PartDesign::Hole", len(_holes(ctx.S.model, bid)) == 1, _holes(ctx.S.model, bid))]
+        return check
+
+    p1, n1 = _round_pick(math.degrees(math.atan2(0.8, 0.6)), 40.0)      # the probe's point, (18, 24, 40) from the axis
+    p2, n2 = _round_pick(200.0, 25.0)
+    for (p, n) in ((p1, n1), (p2, n2)):
+        at = f"{round(math.degrees(math.atan2(n[1], n[0])))} degrees"
+        side = face("hl_dowel", n, p)
+        ctx.step(f"hole: round side at {at}, #8 plain through", FIX + DOWEL + [
+            hole("hl_h", p, 4.4, on=side, preset="#8")], square(p, n, 4.4))
+        ctx.step(f"hole: round side at {at}, #8 countersunk through", FIX + DOWEL + [
+            hole("hl_h", p, 4.4, on=side, cut="countersink", cut_d=8.1, angle=82, preset="#8")],
+            square(p, n, 4.4, "countersink", 8.1))
+        ctx.step(f"hole: round side at {at}, blind 15 mm", FIX + DOWEL + [
+            hole("hl_h", p, 6, on=side, depth_type="blind", depth=15)], square(p, n, 6, length=15))
+        ctx.step(f"hole: round side at {at}, #8 countersunk blind 20 mm", FIX + DOWEL + [
+            hole("hl_h", p, 4.4, on=side, depth_type="blind", depth=20, cut="countersink", cut_d=8.1, angle=82,
+                 preset="#8")], square(p, n, 4.4, "countersink", 8.1, length=20))
+
+    for deg in (0.0, 180.0):        # one of these is the surface's seam, where its parameter wraps round
+        p, n = _round_pick(deg, 60.0)
+        ctx.step(f"hole: round side at {int(deg)} degrees (the seam side), #8 plain through", FIX + DOWEL + [
+            hole("hl_h", p, 4.4, on=face("hl_dowel", n, p), preset="#8")], square(p, n, 4.4))
+
+    # The window picks on its mesh: a point a little inside the surface, a facet's normal a few degrees off.
+    a5 = math.radians(5)
+    facet_n = (n1[0] * math.cos(a5) - n1[1] * math.sin(a5), n1[0] * math.sin(a5) + n1[1] * math.cos(a5), 0.0)
+    inside = tuple(c - 0.05 * k for c, k in zip(p1, n1))
+    ctx.step("hole: a facet's pick on the round side drills square to the real surface", FIX + DOWEL + [
+        hole("hl_h", inside, 4.4, on=face("hl_dowel", facet_n, inside), preset="#8")], square(p1, n1, 4.4))
+
+    # A turned dowel (lying along -Y): the hole still goes in square, through the body's placement.
+    turned = DOWEL + [{"id": "hl_dt", "type": "rotate", "targets": ["hl_dowel"], "centre": [DX, DY, 0],
+                       "axis": [1, 0, 0], "angle": 90}]
+    tp, tn = (DX + DR * 0.6, DY - 40.0, DR * 0.8), (0.6, 0.0, 0.8)
+    ctx.step("hole: a turned dowel's round side, square to it", FIX + turned + [
+        hole("hl_h", tp, 4.4, on=face("hl_dowel", tn, tp), cut="countersink", cut_d=8.1, angle=82, preset="#8")],
+        square(tp, tn, 4.4, "countersink", 8.1, dowel=Part.makeCylinder(DR, DH, App.Vector(DX, DY, 0),
+                                                                       App.Vector(0, -1, 0)), n_ops=4))
+
+    def refused(words, n_ops):
+        def check(st, a, b):
+            e = st[-1]
+            return [ok(st[:-1], n_ops), ("refused", e["status"] == "failed", e),
+                    (f"saying why ({words})", words in e.get("message", ""), e.get("message")),
+                    ("the dowel undrilled", not _holes(ctx.S.model, "hl_dowel"), _holes(ctx.S.model, "hl_dowel")),
+                    ("no sketch or Hole left behind", not _leftovers(ctx.S.doc, "hl_h"), _leftovers(ctx.S.doc, "hl_h"))]
+        return check
+
+    ctx.step("hole: a pick between the top and the round side is refused", FIX + DOWEL + [
+        hole("hl_h", (DX + DR, DY, DH), 4.4, on=face("hl_dowel", (0.7071, 0, 0.7071), (DX + DR, DY, DH)))],
+        refused("no face of 'hl_dowel'", len(DOWEL)))
+    # A loft from a 30 mm circle up to a 15 mm one: a tapered side, not a cylinder.
+    LX = DX + 200.0
+    taper = [{"id": "hl_t1", "type": "circle", "plane": {"origin": [LX, DY, 0], "normal": [0, 0, 1]}, "radius": 30},
+             {"id": "hl_t2", "type": "circle", "plane": {"origin": [LX, DY, 80], "normal": [0, 0, 1]}, "radius": 15},
+             {"id": "hl_tl", "type": "loft", "sections": [{"rect": "hl_t1"}, {"rect": "hl_t2"}], "body": "hl_dowel"}]
+    k = math.hypot(80, 15)
+    tp_ = (LX + 22.5, DY, 40.0)
+    ctx.step("hole: a tapered side (not a cylinder) is refused, naming its surface", FIX + taper + [
+        hole("hl_h", tp_, 4.4, on=face("hl_dowel", (80 / k, 0, 15 / k), tp_))],
+        refused("curved another way", len(taper)))
+
+    # Undone, redone, saved, reopened and rebuilt from the journal: the same hole (P42).
+    ops = DOWEL + [hole("hl_h", p1, 4.4, on=face("hl_dowel", n1, p1), cut="countersink", cut_d=8.1, angle=82,
+                        preset="#8"),
+                   hole("hl_h2", p2, 6, on=face("hl_dowel", n2, p2), depth_type="blind", depth=12)]
+    props = ("Diameter", "DepthType", "Depth", "HoleCutType", "HoleCutDiameter", "HoleCutCountersinkAngle", "Label")
+
+    def state(s):
+        holes = {h.SSOp: ({p: str(getattr(h, p)) for p in props}, tuple(round(x, 6) for x in h.Profile[0].Placement.Base))
+                 for h in _holes(s.model, "hl_dowel")}
+        return holes, round(s.model.world_shape(s.model.body("hl_dowel")).Volume, 6)
+
+    path = os.path.join(ctx.TESTDIR, "round-hole-reopen.FCStd")
+    with closing(Session(path, fresh=True)) as s:
+        s.sync(ops)
+        live = state(s)
+        s.sync(DOWEL)
+        undone = round(s.model.world_shape(s.model.body("hl_dowel")).Volume, 6)
+        s.sync(ops)
+        redone = state(s)
+        s.save()
+    with closing(Session(path)) as s:
+        reopened = state(s)
+        journal = [e["op"] for e in s.applied] if s.applied and "op" in s.applied[0] else ops
+    with closing(Session("")) as s:
+        s.sync(journal)
+        rebuilt = state(s)
+    ctx.check("hole: round side, undone, the dowel is whole again", abs(undone - full) < 0.01, (undone, full))
+    ctx.check("hole: round side, redone, saved, reopened and rebuilt from the journal, the same holes",
+              len(live[0]) == 2 and live[1] < full and redone == live and reopened == live and rebuilt == live,
+              (live, redone, reopened, rebuilt))
 
 
 def ctx_vec(t):
