@@ -218,6 +218,7 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op["fit"] = {"target_body": tb, "face": {"normal": [0.0, 0.0, -1.0], "point": [0.0, 0.0, 200.0]}, "fit_mode": 0}
         op.pop("group", None)             # The legacy group has its own sample below.
         op.pop("support", None)           # This drawing is on the ground.
+        op.pop("to_face", None)           # A share of the way to a face can't go with a fit: own sample below (T345).
         if include_optional:
             op["outside"] = False         # Assembly and fit are exercised on the ordinary new-board path.
     elif op_type == "solid":
@@ -690,6 +691,22 @@ try:
                 grouped_err = repr(e)
             check("new_board: full op with group succeeds and reads it",
                   not grouped_err and "group" in grouped.read_keys(), grouped_err)
+            # T345: a separate piece half the way up to another board's underside, its own sample
+            above = _make_board(m, "nb_above", origin_x=300.0, origin_z=200.0)
+            rid = _next_tag("nb_half")
+            m.apply({"id": rid, "type": "rect", "plane": {"origin": [310.0, 10.0, 0.0], "normal": [0, 0, 1]},
+                     "size": [20.0, 20.0]})
+            shared_op = AuditedDict({"id": _next_tag("nb_share"), "type": "new_board", "target": {"rect": rid},
+                                     "distance": 100.0, "body": _next_tag("nb_share_b"),
+                                     "to_face": {"body": above, "normal": [0, 0, -1], "point": [350.0, 50.0, 200.0],
+                                                 "factor": 0.5}})
+            try:
+                m.apply(shared_op)
+                shared_err = ""
+            except Exception as e:
+                shared_err = repr(e)
+            check("new_board: op with to_face succeeds and reads it",
+                  not shared_err and "to_face" in shared_op.read_keys(), shared_err)
 
         # 3. Missing each required field is rejected
         for req_name in sorted(required):
