@@ -319,7 +319,6 @@ func commit(t: Dictionary) -> Dictionary:
 	hover = {}
 	ctx.view.clear_preview()
 	ctx.view.clear_see_through()
-	ctx.document.sync()
 	return op
 
 

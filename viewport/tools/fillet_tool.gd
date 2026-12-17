@@ -517,7 +517,6 @@ func typed(txt: String) -> void:
 	reset()
 	if not verify_only and not notes.is_empty():
 		ctx.ui.show_status("%s: left out what won't fit. %s" % [name, "; ".join(notes)])
-	ctx.document.sync()
 
 
 func _to_point(_key: String, _id: String) -> void:
@@ -536,7 +535,6 @@ func _to_point(_key: String, _id: String) -> void:
 	if ctx.document.append({"type": "chamfer", "kind": "point", "targets": [target]}, prediction).is_empty():
 		return
 	reset()
-	ctx.document.sync()
 
 
 func _point_prediction(edge: Dictionary, info: Dictionary, width: float) -> Dictionary:
@@ -814,7 +812,6 @@ func _typed_profile(spec: Dictionary) -> void:
 	reset()
 	if not plan.notes.is_empty():
 		ctx.ui.show_status("%s: left out what doesn't take it. %s" % [name, "; ".join(plan.notes)])
-	ctx.document.sync()
 
 
 func _profile_items(edges: Array, spec: Dictionary) -> Array:

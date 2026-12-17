@@ -830,7 +830,6 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
-	ctx.document.sync()
 
 
 # ---------------- Connect (Loft) variant (H373, T295) ----------------
@@ -958,7 +957,6 @@ func commit_connect() -> void:
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
-	ctx.document.sync()
 
 
 static func _loop_center(pts: PackedVector3Array) -> Vector3:
@@ -1229,7 +1227,6 @@ func commit_sweep() -> void:
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
-	ctx.document.sync()
 
 
 static func _sweep_mesh(prof_pts: PackedVector3Array, prof_n: Vector3, prof_tris: PackedVector3Array,
@@ -1438,7 +1435,6 @@ func commit_to_point() -> void:
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
-	ctx.document.sync()
 
 
 static func _to_point_mesh(pts: PackedVector3Array, tris: PackedVector3Array,

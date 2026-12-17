@@ -28,7 +28,7 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
 - `setup_context(ctx)` gives every tool `ctx` (`../tool_context.gd`, T88; the spec is
   `docs/specs/T88-tool-interface.md`): `ctx.pick` (inference: hit, snap, on_grid, point, axis, axis_dest,
   plane_dest, ray, project, cursor, grid), `ctx.model` (boards' triangles, feature edges, faces' triangles and edges, names, profiles, saved lines, drawn regions, stock frames, cuts),
-  `ctx.selection` (ids, context, unit_of, set_ids, enter, ...), `ctx.document` (next_id, op, append, remove, sync),
+  `ctx.selection` (ids, context, unit_of, set_ids, enter, ...), `ctx.document` (next_id, op, append, remove),
   `ctx.view` (preview, marker, guides, mirror_preview, selection box, face highlight, see-through lines, present_draft: a committed draft's pieces and its wave), `ctx.ui` (typed text and clearing it,
   measurements, tooltip, rejection note, New board, the pick list at the top of the view) and `ctx.paint` (`current_name`, `apply`; owned by `../appearance.gd`). Answers are copies; no adapter gives out
   Main, a node, a material or a cache map. Pure geometry is `Geo` (`../tool_geometry.gd`), preloaded in tool.gd.
@@ -64,16 +64,16 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
    `drawing_transform` for selected drawings. The presenter draws these predictions at once, and the document keeps
    them with the action for redo and Model history restore. Reopen and outside-save reload reconstruct drawings and
    guides from the journal. Other tools can draw by passing the op returned by `ctx.document.append(op)` to
-   `ctx.view.present_draft(op, pieces, wave)`. Clear the tool's state and overlays, then call
-   `ctx.document.sync()`. FreeCAD confirms the action later.
+   `ctx.view.present_draft(op, pieces, wave)`. Clear the tool's state and overlays; don't sync. Every op appended
+   while handling one input goes to FreeCAD in one sync once the handler returns (T383). FreeCAD confirms it later.
 3. The worker needs a matching `op_<type>` (worker/CLAUDE.md); the window needs the op's ID prefix in
    `../document.gd` `OP_PREFIXES`, and a tool taking typed lengths its id in `../measure_box.gd` `apply`'s list. Add a quick-test step in `tests/quick/<section>.gd` (a new section file is picked up by itself; list it in `tests/quick_runner.gd` QUICK_LANES only to pin its lane).
-Tools talk to the worker only through `ctx.document` (`append`, `sync`).
+Tools talk to the worker only through `ctx.document` (`append`, `remove`).
 
 ## Tests of the interface
 `../test_tool_context.gd` (headless, `Godot --headless --path viewport --script res://test_tool_context.gd`):
 each capability's public members against an allowlist (the spec's surface, `view.mirror_preview` included), answers are snapshots, id sequences, append
-without a sync, remove's signals, ray/project against the camera's own answers on a tilted view, the moved
+sending one deferred sync, remove's signals, ray/project against the camera's own answers on a tilted view, the moved
 geometry and Main's wrappers agreeing, and no main.gd reference in the context, geometry or inference code.
 `../test_tools.gd` checks the registry and makes every tool with a ToolContext.
 

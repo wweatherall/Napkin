@@ -351,5 +351,4 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	stage = Stage.IDLE
 	tilt.reset()
 	ctx.view.clear_preview()
-	ctx.document.sync()
 	ctx.ui.refresh_measurements()

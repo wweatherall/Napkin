@@ -374,7 +374,8 @@ class DocumentCapability extends _Capability:
 		return id != "" and not _doc.ops.is_empty() and _doc.ops.back().get("id", "") == id
 
 	func append(o: Dictionary, prediction := {}) -> Dictionary:
-		"""Record the op, draw its optional prediction and return the action with its ID."""
+		"""Record the op, draw its optional prediction and return the action with its ID. The sync is sent for you once
+		the tool's input handler returns (one per action, however many ops it appended)."""
 		var fields := o
 		if _push_filter.is_valid() and o["type"] in ["push_pull", "new_board", "resize_stock"]:
 			# Forced rejection changes only what FreeCAD receives.
@@ -384,18 +385,31 @@ class DocumentCapability extends _Capability:
 				prediction = prediction.merged({"visual_op": o})
 		var added: Dictionary = _doc.add_op(o["type"], fields, false, prediction)
 		if added.is_empty(): return {}
+		_queue_sync()
 		return o.merged({"id": added["id"]}, true)
 
 	func begin_amend(id: String) -> bool:
 		"""Redraw the latest action with the same ID and history node."""
 		return _doc.begin_amend(id)
 
-	func remove(id: String, resync := true) -> void:
-		"""Take an op out (document.gd remove_op): op_removed fires; with resync, removed and a sync follow."""
-		_doc.remove_op(id, resync)
+	func remove(ids: Array) -> void:
+		"""Take ops out together (document.gd remove_ops): op_removed for each, then removed and one sync."""
+		_doc.remove_ops(ids)
 
-	func sync() -> void:
-		_doc.sync()
+	var _sync_seq := -1     # the document's seq when this action's sync was queued; -1: none waiting
+
+	func _queue_sync() -> void:
+		"""One user action, one request (T383): every op a tool appends while handling one input goes to FreeCAD in
+		one sync, sent once the handler has returned and the tool has cleaned up. A sync made in between (an undo, a
+		remove with resync) already carried these ops, so the queued one is dropped."""
+		if _sync_seq >= 0: return
+		_sync_seq = _doc.seq
+		_send_queued.call_deferred()
+
+	func _send_queued() -> void:
+		var queued := _sync_seq
+		_sync_seq = -1
+		if is_instance_valid(_doc) and queued >= 0 and _doc.seq == queued: _doc.sync()
 
 
 # ---------------------------------------------------------------- what's drawn (presenter / main.gd)

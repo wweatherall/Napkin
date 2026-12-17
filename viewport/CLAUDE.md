@@ -106,7 +106,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   `line.gdshaderinc` (lines), `wood.gdshader` (painted boards).
 
 ## How it works
-- The viewport draws each draft and starts its wave before calling `sync()` (see Making an action in
+- The viewport draws each draft and starts its wave before the action's sync goes out (see Making an action in
   [the tool guide](tools/CLAUDE.md)). FreeCAD catches up and the real mesh replaces the draft (W01–W09).
 - Confirmed boards: the worker writes `bodies.json` plus `meshes/<board>-<key>.bin` (triangles, normals, FreeCAD's
   exact edges and corners, as PackedVector3Array bytes); `board_view.gd` `show_answer` builds only files it

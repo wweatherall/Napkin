@@ -531,7 +531,6 @@ func _end_commit() -> void:
 	var cursor := ctx.pick.cursor()
 	ctx.ui.refresh_tip(cursor)
 	_update_hover_cursor(cursor)
-	ctx.document.sync()
 
 
 func _can_grab(screen: Vector2, hp: Dictionary) -> bool:

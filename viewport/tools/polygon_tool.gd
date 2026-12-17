@@ -188,4 +188,3 @@ func commit_polygon(radius: float) -> void:
 	ctx.document.append(op, {"profile": Profiles.polygon_profile(op)})
 	reset()
 	ctx.view.clear_preview()
-	ctx.document.sync()

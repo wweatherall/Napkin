@@ -205,7 +205,6 @@ func _commit(single: bool) -> void:
 		ctx.view.clear_preview()
 		ctx.view.clear_dashed()
 		ctx.view.clear_guides()
-	ctx.document.sync()
 
 
 # ---------------- Curve (H363) ----------------
@@ -276,4 +275,3 @@ func _curve_commit() -> void:
 	ctx.ui.clear_rejection()
 	ctx.document.append(op, Profiles.curve_prediction(op))
 	reset()
-	ctx.document.sync()

@@ -114,7 +114,7 @@ const ALLOW := {
 			  "cut_triangles", "circle_geometry", "polygon_geometry", "lines_on", "drawn_region", "board_name", "edges", "fillets", "face_triangles", "face_edges", "active_fits"],
 	"selection": ["ids", "edges", "faces", "set_parts", "entered_board", "context", "assembly_of", "members_of", "has_siblings", "attached_descendants", "unit_of", "in_context", "is_hidden",
 				  "context_assembly", "outside_push_scope", "cut_reach", "edit_blocked", "set_ids", "enter", "leave"],
-	"document": ["next_id", "op", "is_last", "append", "begin_amend", "remove", "sync"],
+	"document": ["next_id", "op", "is_last", "append", "begin_amend", "remove"],
 	"view": ["preview", "mirror_preview", "clear_preview", "marker", "hide_marker", "guides", "clear_guides",
 			 "dashed", "clear_dashed", "preview_guide", "selection_box", "clear_selection_box", "face_highlight",
 			 "clear_face_highlight", "present_draft", "linked_push_geometry", "see_through", "clear_see_through",
@@ -306,25 +306,30 @@ func _initialize() -> void:
 	o["size"][0] = 999; added["id"] = "changed"
 	check("document.append allocates the shared profile ID and records a copy",
 		id.begins_with("r3_") and doc.ops == [ctx.document.op(id)] and doc.ops[0]["size"][0] == 10)
-	check("document.append doesn't sync", doc.seq == seq0 and client.sent.is_empty())
+	check("document.append doesn't sync while the tool is still handling its input", doc.seq == seq0 and client.sent.is_empty())
 	var snap: Dictionary = ctx.document.op(id)
 	snap["plane"]["normal"][2] = -1
 	check("document.op is a deep copy; {} for none", doc.ops[0]["plane"]["normal"][2] == 1 and ctx.document.op("r9").is_empty())
 	check("document.is_last matches only the latest op", ctx.document.is_last(id) and not ctx.document.is_last("r9") and not ctx.document.is_last(""))
-	ctx.document.sync()
-	check("document.sync sends once", doc.seq == seq0 + 1 and client.syncs().size() == 1)
+	ctx.document.append({"type": "rect"})              # a second op in the same action: still one request
+	await process_frame
+	check("the action's ops go in one sync once the input is handled", doc.seq == seq0 + 1 and client.syncs().size() == 1
+		and client.syncs()[0].oplog.ops.size() == 2, client.syncs().size())
+	await process_frame
+	check("and only one", client.syncs().size() == 1)
 	var seen := {"ops": [], "removed": 0}
 	doc.op_removed.connect(func(op): seen["ops"].append(op["id"]))
 	doc.removed.connect(func(): seen["removed"] += 1)
 	var id4: String = ctx.document.append({"type": "rect"}).id
 	var id5: String = ctx.document.append({"type": "rect"}).id
 	var seq1: int = doc.seq
-	ctx.document.remove(id4, false)
-	check("document.remove without resync: op_removed only, no sync", seen["ops"] == [id4] and seen["removed"] == 0 and doc.seq == seq1)
-	ctx.document.remove(id5)
-	check("document.remove: op_removed, removed, then a sync", seen["ops"] == [id4, id5] and seen["removed"] == 1 and doc.seq == seq1 + 1)
-	ctx.document.remove("r9")
-	check("document.remove of a missing op does nothing", seen["ops"].size() == 2 and seen["removed"] == 1)
+	ctx.document.remove([id4, id5])
+	check("document.remove: op_removed for each, removed, then one sync", seen["ops"] == [id4, id5] and seen["removed"] == 1
+		and doc.seq == seq1 + 1)
+	await process_frame
+	check("the remove's sync already carried the appends: the queued sync is dropped", doc.seq == seq1 + 1)
+	ctx.document.remove(["r9"])
+	check("document.remove of a missing op only resyncs", seen["ops"].size() == 2 and seen["removed"] == 2)
 
 	# --- picking: the grid, and snap / on_grid leave the tool's dictionary alone ---
 	var infer = t["infer"]
@@ -547,6 +552,7 @@ func _initialize() -> void:
 		and calls.any(func(c): return c == ["tri", 62 * 3, mats["profile"]]) and calls.any(func(c): return c == ["lines", 128, Palette.DRAWING_LINE]))
 	var c_count: int = doc.ops.size(); var c_seq: int = doc.seq
 	circle.click(Vector2(50, 0))
+	await process_frame                 # the action's sync goes out once the input has been handled (T383)
 	var cop: Dictionary = doc.ops.back()
 	check("Circle commits one circle op through the document: next id, the exact radius, the plane",
 		doc.ops.size() == c_count + 1 and cop["type"] == "circle" and String(cop["id"]).begins_with("r")
@@ -599,6 +605,7 @@ func _initialize() -> void:
 		and calls.any(func(c): return c == ["lines", 8, Palette.DRAWING_LINE]))
 	var r_seq: int = doc.seq
 	rect.click(Vector2(50, 50))
+	await process_frame
 	var rop: Dictionary = doc.ops.back()
 	check("Rectangle commits one op with exact unrounded dimensions and a document id",
 		doc.ops.size() == r_count + 1 and rop["type"] == "rect" and String(rop["id"]).begins_with("r")
@@ -816,6 +823,7 @@ func _test_push() -> void:
 	infer.hit = {"hit": true, "point": Vector3(4, 4, 0), "normal": normal, "rect": "profile", "body": ""}
 	push.click(Vector2.ZERO)
 	push.typed("6.25")
+	ctx.document._send_queued()         # what the next frame does (T383)
 	var op: Dictionary = doc.ops.back()
 	var sent: Dictionary = client.sent.back().oplog
 	check("a stored draft prediction stays out of the worker op",
@@ -946,6 +954,7 @@ func _test_move() -> void:
 	infer.hit = {"hit": true, "body": "board", "normal": Vector3.BACK, "point": Vector3.ZERO}
 	move.click(Vector2.ZERO)
 	move.commit_move(Vector3.RIGHT * 10)
+	ctx.document._send_queued()
 	var op: Dictionary = t.doc.ops.back()
 	check("context-only Move replaces the board at its destination",
 		op.targets == ["board"] and not confirmed.visible and pres.body_tris.board[0] == Vector3.RIGHT * 10
@@ -954,6 +963,7 @@ func _test_move() -> void:
 	move.copy = true
 	move.click(Vector2.ZERO)
 	move.commit_move(Vector3.UP * 20, 2)
+	ctx.document._send_queued()
 	op = t.doc.ops.back()
 	var wave: Dictionary = pres.waves.op_waves[op.id]
 	check("context-only copy array gives each copy a draft and ends the wave at the last offset",
@@ -962,6 +972,7 @@ func _test_move() -> void:
 
 	move.click(Vector2.ZERO)
 	move.commit_mirror(Vector3.ZERO, Vector3.RIGHT)
+	ctx.document._send_queued()
 	op = t.doc.ops.back()
 	check("context-only mirror copy reflects the board into its reserved body",
 		op.type == "mirror" and op.has("group") and op.targets == ["board"]
@@ -971,6 +982,7 @@ func _test_move() -> void:
 	pres.cuts.body_cuts.board = [{"kind": "cut", "op": "hole", "lo": Vector3.ZERO, "hi": Vector3.ONE}]
 	move.click(Vector2.ZERO)
 	move.commit_move(Vector3.RIGHT * 5, 2)
+	ctx.document._send_queued()
 	op = t.doc.ops.back()
 	wave = pres.waves.op_waves[op.id]
 	var patch: MeshInstance3D = pres.draft_layer.drafts[op.id].get_child(0)
