@@ -70,7 +70,7 @@ no error. This was the one real hole the map found, and the prototype closes it.
 
 ## Tests
 
-`worker/test_quantity.py` (88 checks, under freecadcmd) and `viewport/test_quantity.gd` (38 checks): the type,
+`worker/test_quantity.py` (127 checks, under freecadcmd) and `viewport/test_quantity.gd` (51 checks): the type,
 FreeCAD conversions, typed entry, Properties expressions, contract coverage, tags, and every challenger finding.
 Existing suites unchanged: op contracts 502, properties 158, length input 27 (all 2521 table cases), units 186.
 
@@ -85,6 +85,28 @@ tags inside nested geometry (a Plane's origin) are refused as bad geometry; Free
 `Shape.Volume` as bare floats, so an expression using them passes as mm; a conditional expression is checked on
 today's answer only.
 
+## Trig across kinds (added after William's answers)
+
+Angle stays its own kind. Trig is how you move between kinds: `sin`, `cos` and `tan` take an angle and give a plain
+number, so a length × sin(angle) stays a length; `asin`, `acos`, `atan` and `atan2` give an angle back (`atan2` takes
+two values of the same kind, such as two lengths). Degrees ↔ radians is the one conversion factor (`radians()`,
+`from_radians()`). Both twins have them (`worker/quantity.py`, `viewport/quantity.gd`), with the same values and
+messages.
+
+- `sin`/`cos`/`tan` refuse a bare number ("give it a unit, like 30 deg"). In code, an angle must be an angle.
+- `tan` refuses 90° + k·180° on both sides; angles are reduced exactly (fmod) so huge angles agree across all three.
+- `asin`/`acos` refuse anything outside −1..1 (NaN included).
+- A typed length now takes `deg` and `rad`: `10 mm * sin(30 deg)` = 5 mm, `1' 6" * cos(0 deg)` = 1′ 6″,
+  `10 mm * cos(pi rad)` = −10 mm. `30 deg` alone is refused as an angle. Misplaced `deg`/`rad` and angle unit
+  mistakes get plain words instead of FreeCAD's parser text. A bare number inside trig stays degrees, as in FreeCAD
+  and Onshape (`10 mm * sin(30)` = 5 mm).
+- Properties rows already took trig through FreeCAD (`B.Length * sin(30 deg)` lands in a length row;
+  `atan(B.Height / B.Length)` is refused in a length row as an angle).
+
+Five challenger rounds on this change: two real fixes (tan near 270° wasn't refused; `pi rad` was refused for a
+round), then error wording. Known and left: FreeCAD binds a unit to the nearest number, so `sin(pi/6 rad)` is
+sin(pi/(6 rad)) and fails (`sin(pi / 6 * 1 rad)` works); `10 mm * tan(90)` gives a huge length, as before.
+
 ## Migration (nothing breaks)
 
 1. Now: worker accepts tags; nothing sends them. Saved files hold bare numbers and are read as before.
@@ -96,7 +118,8 @@ today's answer only.
 
 ## Open questions for William
 
-- Angle as its own kind: the prototype says yes (an angle in a length cell is refused). FreeCAD agrees.
-- Number and count rows now refuse answers with units: `Pad.Length` or `5 mm` in a pattern's Occurrences row used to
-  be stored as a count, and now it's refused as a length. `Pad.Length / 1 mm` still works. Keep that?
-- A bare number in a length entry stays in the default unit (2 → 2 in when inches are chosen). Keep.
+William answered on 2026-12-17:
+
+- Angle is its own kind, with trig to move between kinds. Done above.
+- Count rows refuse answers with units (`5 mm` in Occurrences). Keep.
+- Bare numbers: probed in `2026-12-17-bare-numbers-probe.md`, which has the choices left for him.
