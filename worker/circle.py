@@ -7,6 +7,7 @@ import math
 import FreeCAD as App
 import Part
 import Sketcher
+from board_kinds import parent_placement
 from common import OpError, TOL, V, add_props, rotation_from, unit
 
 
@@ -35,11 +36,7 @@ class CircleActions:
         return sketch
 
     def circle_world(self, sketch):
-        gp = sketch.Placement
-        group = sketch.getParentGeoFeatureGroup()
-        while group is not None:
-            gp = group.Placement.multiply(gp)
-            group = group.getParentGeoFeatureGroup()
+        gp = parent_placement(sketch).multiply(sketch.Placement)
         x = gp.Rotation.multVec(V(1, 0, 0))
         y = gp.Rotation.multVec(V(0, 1, 0))
         return gp.Base, x, y, unit(x.cross(y)), sketch.Geometry[0].Radius

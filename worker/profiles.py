@@ -287,10 +287,8 @@ class ProfileActions:
         bid = face_ref["body"]
         board = self.body(bid)
         label = board_label(bid)
-        c, fr = self.edit_frame(board)
+        c, fr = self.edit_solid(board, label)
         tip = c.Tip
-        if tip is None or tip.Shape.isNull():
-            raise OpError(f"{label} has no solid yet", about=[bid])
         shape = tip.Shape
         ref_face = self.profile_ref_face(shape, face_ref, fr, label)
         names, edges, ref_face = self.profile_spine(shape, refs, face_ref, ref_face, fr, label, flip)
@@ -362,10 +360,8 @@ class ProfileActions:
             more = f" and {len(edges) - 3} more" if len(edges) > 3 else ""
             raise OpError(f"FreeCAD couldn't run the {title} profile ({tail}) along the edge{'s' if len(edges) > 1 else ''} "
                           f"{where}{more} of {label}: " + ("the result isn't one sound solid" if not ok else "it changes nothing"), about=[bid])
-        changed = [bid]
-        if c is not board:
-            import plane_fit
-            changed.extend(b for b in plane_fit.family_bodies(self, board) if b not in changed)
+        changed = []
+        self.add_edited(changed, bid, c, board)
         return changed
 
     def op_profile_cut(self, op):
