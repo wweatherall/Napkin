@@ -215,6 +215,11 @@ check("adding 0 works on either side", (L + 0) == L and (0 + L) == L and (L - 0)
 import pickle
 check("a quantity pickles", pickle.loads(pickle.dumps(of(2, "length"))) == of(2, "length"))
 
+# ---------- challenger round 5 ----------
+import math
+check("== with nan, inf or a huge int is False, not an error",
+      not (L == math.nan) and not (L == math.inf) and not (Quantity(5) == 10 ** 400) and math.nan not in [Quantity(1)])
+
 # ---------- challenger round 3 ----------
 problem = op_contracts.validate(dict(edit, value={"v": {"q": 1, "unit": "area"}}))
 check("a tag deep inside a free-form field is refused too", problem and "takes no unit" in problem, problem)

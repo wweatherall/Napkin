@@ -180,7 +180,10 @@ class Quantity:
 
     # ---------- comparison: only between values of the same kind ----------
     def __eq__(self, other):
-        other = self._lift(other)
+        try:
+            other = self._lift(other)
+        except ValueError:
+            return False        # nan, inf, a huge int: never equal, never an error (as 5.0 == nan is False)
         return NotImplemented if other is None else (self.dim == other.dim and self.value == other.value)
 
     def __hash__(self):

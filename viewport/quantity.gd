@@ -18,6 +18,7 @@ const WORDS := {"number": "a plain number", "length": "a length (mm)", "area": "
 const SUPERSCRIPT := {"-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷",
 	"8": "⁸", "9": "⁹"}
 
+# Treat these as read-only: every operation makes a new quantity (quantity.py's Quantity can't be changed at all).
 var value := 0.0
 var dim := Vector2i.ZERO
 var error := ""
@@ -28,13 +29,13 @@ func _init(v := 0.0, d := Vector2i.ZERO, why := "") -> void:
 	dim = d
 	error = why
 	if error == "" and not is_finite(v):
-		error = "A measured value must be a finite number"
+		error = "a quantity needs a finite number"
 
 
 static func of(v: float, kind_name: String) -> RefCounted:
 	var script: GDScript = load("res://quantity.gd")
 	if not KINDS.has(kind_name):
-		return script.new(0.0, Vector2i.ZERO, "Unknown kind of value '%s'" % kind_name)
+		return script.new(0.0, Vector2i.ZERO, "unknown kind of value '%s'" % kind_name)
 	return script.new(v, KINDS[kind_name])
 
 
@@ -72,8 +73,8 @@ static func length_entry(text: String, default_unit := "mm") -> RefCounted:
 
 ## equals(): GDScript's == compares objects, not values, so compare quantities with this.
 func equals(other) -> bool:
-	return other is RefCounted and other.has_method("kind") and error == "" and other.error == "" \
-		and dim == other.dim and value == other.value
+	var o := _lift(other)      # a bare number is a plain number, as Python's == reads it
+	return error == "" and o.error == "" and dim == o.dim and value == o.value
 
 
 static func describe_dim(d: Vector2i) -> String:
@@ -110,7 +111,7 @@ func is_ok() -> bool:
 func require(kind_name: String, what := "this") -> Dictionary:
 	"""{ok: true, value} when this is `kind_name`, else {ok: false, error} saying what came and what was needed."""
 	if error != "": return {"ok": false, "value": 0.0, "error": error}
-	if not KINDS.has(kind_name): return {"ok": false, "value": 0.0, "error": "Unknown kind of value '%s'" % kind_name}
+	if not KINDS.has(kind_name): return {"ok": false, "value": 0.0, "error": "unknown kind of value '%s'" % kind_name}
 	if dim != KINDS[kind_name]:
 		return {"ok": false, "value": 0.0,
 			"error": "That's %s, and %s needs %s" % [describe(), what, WORDS[kind_name]]}
@@ -135,7 +136,7 @@ func plus(other: Variant) -> RefCounted:
 	var o := _lift(other)
 	if error != "": return self
 	if o.error != "": return o
-	if (other is float or other is int) and other == 0: return self
+	if (other is float or other is int) and other == 0: return load("res://quantity.gd").new(value, dim)
 	if o.dim != dim: return refused("Can't add %s and %s" % [o.describe(), describe()])
 	return load("res://quantity.gd").new(value + o.value, dim)
 
@@ -144,7 +145,7 @@ func minus(other: Variant) -> RefCounted:
 	var o := _lift(other)
 	if error != "": return self
 	if o.error != "": return o
-	if (other is float or other is int) and other == 0: return self
+	if (other is float or other is int) and other == 0: return load("res://quantity.gd").new(value, dim)
 	if o.dim != dim: return refused("Can't subtract %s and %s" % [o.describe(), describe()])
 	return load("res://quantity.gd").new(value - o.value, dim)
 

@@ -77,5 +77,10 @@ func _init() -> void:
 	check("a computed plain-number 0 is still a plain number", not Q.number(0).plus(five).is_ok()
 		and not five.plus(Q.number(0)).is_ok() and not five.over(five).minus(1).plus(Q.of(25, "area")).is_ok())
 	check("a nonzero plain number still can't be added to a length", not five.plus(1).is_ok())
+	# Challenger round 5: parity with quantity.py
+	check("equals reads a bare number as a plain number", Q.number(5).equals(5) and not Q.number(5).equals(INF))
+	check("plus(0) makes a new quantity", not is_same(five.plus(0), five))
+	check("refusals read as in quantity.py", Q.of(INF, "length").error == "a quantity needs a finite number"
+		and Q.of(5, "furlong").error == "unknown kind of value 'furlong'")
 	print("QUANTITY TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
