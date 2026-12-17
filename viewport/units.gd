@@ -269,7 +269,7 @@ static func _is_length(term: String) -> bool:
 
 ## A feet-and-inches measure in brackets, as _compound in length_input.py writes it.
 static func _compounds(t: String, inch_part: String, number: String) -> String:
-	var rx := _rx("(?<![\\w.])(\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|%s)\\s*(?:'|ft)\\s*(%s)\\s*(?:\"|in)(?![A-Za-z_])(\\s*(?=[\\d(.]))?" % [number, inch_part])
+	var rx := _rx("(?<![\\w.])(\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|%s|pi|e)\\s*(?:'|ft)\\s*(%s)\\s*(?:\"|in)(?![A-Za-z_])(\\s*(?=[\\d(.]))?" % [number, inch_part])
 	var out := ""
 	var at := 0
 	for m in rx.search_all(t):
