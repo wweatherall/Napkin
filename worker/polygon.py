@@ -7,6 +7,7 @@ import math
 import FreeCAD as App
 from ProfileLib.RegularPolygon import makeRegularPolygon
 import Sketcher
+from board_kinds import parent_placement
 from common import OpError, TOL, V, add_props, rotation_from, unit, vec
 
 from shared_facts import shared_fact
@@ -47,11 +48,7 @@ class PolygonActions:
 
     def polygon_world(self, sketch):
         """(centre, x, y, normal, radius, sides) in world coordinates."""
-        gp = sketch.Placement
-        group = sketch.getParentGeoFeatureGroup()
-        while group is not None:
-            gp = group.Placement.multiply(gp)
-            group = group.getParentGeoFeatureGroup()
+        gp = parent_placement(sketch).multiply(sketch.Placement)
         x = gp.Rotation.multVec(V(1, 0, 0))
         y = gp.Rotation.multVec(V(0, 1, 0))
         sides = len(sketch.Geometry) - 1

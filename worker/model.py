@@ -993,11 +993,7 @@ class Model(*action_mixins()):
         return ex
 
     def rect_world(self, pl):
-        gp = pl.Placement
-        grp = pl.getParentGeoFeatureGroup()
-        while grp is not None:
-            gp = grp.Placement.multiply(gp)
-            grp = grp.getParentGeoFeatureGroup()
+        gp = _bk_parent_placement(pl).multiply(pl.Placement)
         r = gp.Rotation
         p0 = gp.Base
         dims = self._sketch_rect_dims(pl)
