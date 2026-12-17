@@ -563,5 +563,30 @@ check('... and follows when the fit follows B', not bad(s) and near(size(s, 'C',
       (bad(s), size(s, 'C', 0), size(s, 'D', 0)))
 s.close()
 
+# ---------- 15. challenger round 9: a piece pulled off a board with no stock keeps the frame its ends are in ----------
+s = Session(os.path.join(tmp, 'tape-round9.FCStd'), fresh=True)
+o = base + [dict(id='zc', type='circle', plane=dict(normal=[0, 0, 1], origin=[0, 500, 0]), radius=10),
+            dict(id='zb', type='new_board', target=dict(rect='zc'), distance=50, body='D')]
+s.sync(o)
+o += [tape_edit(s, 'C', 'Constraints.Length', 'z1', dict(point=[-10, 500, 50], body='D'), dict(point=[10, 500, 50], body='D'),
+                along=[1, 0, 0])]
+s.sync(o)
+s.sync(o + [dict(id='z2', type='rect', plane=dict(on=dict(body='D', normal=[0, 0, 1], point=[0, 500, 50])), size=[4, 4], x=[1, 1, 0]),
+            dict(id='z3', type='push_pull', target=dict(rect='z2'), distance=10)])
+check("a turned square pulled off a round board's top leaves its diameter reading", not bad(s) and near(size(s, 'C', 0), 20),
+      (bad(s), size(s, 'C', 0)))
+lf = [dict(id='z4', type='rect', plane=dict(origin=[0, 900, 0], normal=[0, 0, 1]), size=[60, 40]),
+      dict(id='z5', type='rect', plane=dict(origin=[0, 900, 100], normal=[0, 0, 1]), size=[60, 40]),
+      dict(id='z6', type='loft', sections=[dict(rect='z4'), dict(rect='z5')], body='E')]
+s.sync(base + lf)
+lofted = base + lf + [tape_edit(s, 'C', 'Constraints.Length', 'z7', dict(point=[0, 900, 0], body='E'),
+                                dict(point=[0, 900, 100], body='E'), along=[0, 0, 1])]
+s.sync(lofted)
+s.sync(lofted + [dict(id='z8', type='rect', plane=dict(on=dict(body='E', normal=[1, 0, 0], point=[60, 920, 50])), size=[10, 10]),
+                 dict(id='z9', type='push_pull', target=dict(rect='z8'), distance=15)])
+check("a piece pulled off a loft's side is taken and leaves its height reading", not bad(s) and near(size(s, 'C', 0), 100),
+      (bad(s), size(s, 'C', 0)))
+s.close()
+
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)
