@@ -150,7 +150,8 @@ be checked from here. Praise is what other forum members wrote in the thread.
 ### Reused components
 - [Pantograph assembly in FreeCAD 1.1](https://forum.freecad.org/t/84382) (Assembly category,
   ~28k views): five members posted their versions of the same linkage with the built-in Assembly
-  workbench; repeated bars are App::Links to one Body. FCuser2019's version is the cleanest
+  workbench (a linkage of repeated bars; I could not open the files to confirm how they are reused).
+  FCuser2019's version reads as the cleanest
   (a distance joint at 0 plus cylindrical and revolute joints with angle limits).
 - [Recycled Oak Bench](https://forum.freecad.org/t/97759) (woodbutcher, Oct 2026): a real reclaimed-oak
   bench modelled to fit the timber on hand; the posted files are split into slats and frame.
