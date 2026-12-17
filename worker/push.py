@@ -634,8 +634,8 @@ class PushActions:
             self._detach_floor_cuts(board, vec(tgt["face"]["normal"]), vec(tgt["face"]["point"]))
         self._share_untied = share
         changed = self._push_boolean(op)
-        if self._share_untied:
-            raise OpError(SHARE_UNTIED)
+        if self._share_untied:      # built by a path that keeps no tie (a cut reaching other boards, a Part board)
+            raise OpError("Couldn't keep this share linked here: a share works on a pull or a cut into one board")
         return changed
 
     def _remove_loose_drawing(self, pl):
@@ -679,7 +679,9 @@ class PushActions:
         else:
             if tip.Reversed != (cut_dir.dot(sk_z) < 0):
                 return None
-            if abs(tip.Length.Value - abs(d)) > TOL or self._has_expr(tip, "Length"):
+            # a pull tied to a face (H600, T345) is its own Pad: merging would lose its link or lend it to the other
+            if (abs(tip.Length.Value - abs(d)) > TOL or self._has_expr(tip, "Length") or tied_to
+                    or getattr(tip, "SSTiedBoard", "") or getattr(tip, "SSTiedTo", "")):
                 return None
         # Check that the new profile does not overlap existing profiles in run_sk (both in body-local coords).
         local_face = fr.shape(world_face)

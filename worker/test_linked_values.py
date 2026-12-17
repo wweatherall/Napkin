@@ -63,6 +63,15 @@ def zmin_at(sess, bid, x, y):
     return max(v.Point.z for v in cut.Vertexes) if cut.Vertexes else None
 
 
+def ztop_at(sess, bid, x, y):
+    """Highest solid z straight down a line through (x, y)."""
+    import Part
+    import FreeCAD as App
+    line = Part.makeLine(App.Vector(x, y, 500), App.Vector(x, y, -500))
+    cut = sess.model.world_shape(sess.model.body(bid)).common(line)
+    return cut.BoundBox.ZMax if cut.Vertexes else None
+
+
 def bad(sess):
     return [e for e in sess.status() if e['status'] != 'ok']
 
@@ -184,6 +193,13 @@ check('cell: and stays at its own length when the face moves', not bad(s) and ne
 check('typed share: parses ÷2, /4 and ÷1.5', (typed_share('÷2'), typed_share(' / 4 '), typed_share('÷1.5'))
       == (2.0, 4.0, 1.5))
 check('typed share: a number is not a share', typed_share('25') is None and typed_share('2/3') is None)
+
+# ---------- 2b. a share beside a plain pull of the same length stays its own linked pull (challenger, round 2) ----------
+beside = base + shape + [on_top('pr2', 'src', (120, 50, 18), (20, 20)), pull('pq', 'pr2', 21)]
+s.sync(beside + [pull('pp', 'pr', 21, half_tall), grow('tall', (320, 20, 60), 20, 'g1')])
+check('beside: a share next to a plain pull of the same length keeps its link, and the plain one stays',
+      not bad(s) and near(ztop_at(s, 'src', 70, 70), 49) and near(ztop_at(s, 'src', 130, 60), 39),
+      (bad(s), ztop_at(s, 'src', 70, 70), ztop_at(s, 'src', 130, 60)))
 
 # ---------- 3. a cut ÷2 to a lower board's top ----------
 low = box('low', (300, 200, 0), (40, 40), 10)
