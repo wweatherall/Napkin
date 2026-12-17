@@ -26,7 +26,7 @@ _NUMBER = r"(?:\d+\.\d+|\d+|\.\d+)(?:[eE][+-]?\d+)?"
 _INCH_PART = rf"\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|{_NUMBER}"
 _TAIL_PART = rf"\d+\s+\d+\s*/\s*\d+|\d+/\d+|{_NUMBER}"   # a fraction after feet is written tight: 1' 1/4, while 1' 6 / 2 halves
 _AFTER_TAIL = r"(?=\s*(?:$|[-+*/^)]))"
-_MARKED = rf"(?!(?:{_TAIL_PART})\s*(?:\"|in|ft|'|mm|cm|m)(?![A-Za-z_]))"   # 1' 1/4" already has its mark
+_MARKED = rf"(?!(?:{_INCH_PART})\s*(?:\"|in)(?![A-Za-z_])|(?:{_TAIL_PART})\s*(?:ft|'|mm|cm|m)(?![A-Za-z_]))"   # 1' 1/4" already has its mark
 _PLAIN_WORDS = "|".join(sorted([*shared_fact("length_functions"), *shared_fact("length_constants")], key=len, reverse=True))
 _VALUE_END = r"(?:\d|(?<![A-Za-z_])(?:pi|e))"   # what a unit mark follows: a digit or a constant (pi ft 6)
 _FEET_TAIL = re.compile(rf"({_VALUE_END}\s*(?:'|ft)\s*){_MARKED}({_TAIL_PART}){_AFTER_TAIL}")
@@ -51,9 +51,9 @@ def _plain_error(message, typed):
             if re.search(r"sqrt|abs|sin|cos|tan", power):
                 return f"Work out a power that uses a function first, in {typed}"
         return f"Can't read {typed} as a length"
-    if "parse" in first.lower() or "'" in first:
-        return f"Can't read {typed} as a length"
-    return f"{first} in {typed}"
+    if "zero" in first.lower() or "division" in first.lower():
+        return f"{first} in {typed}"
+    return f"Can't read {typed} as a length"
 
 
 def _bracket_at(s, i):
@@ -151,7 +151,7 @@ def evaluate(text, default_unit="mm"):
         raise ValueError("Use a number under 2147483648, or a bigger unit")
     text = _COMPOUND.sub(_compound, text)   # bracketed, so a leading minus covers the whole measure
     # Mixed fractions and compound feet/inches become explicit arithmetic.
-    text = re.sub(rf"(\d+) +(\d+\s*/\s*\d+)\s*({_UNIT_PATTERN})", r"(\1 + \2) * 1 \3", text)
+    text = re.sub(rf"(\d+) +(\d+\s*/\s*\d+)\s*({_UNIT_PATTERN})", r"((\1 + \2) * 1 \3)", text)
     text = re.sub(r"(?<=\d)\s*(['\"])\s*(?=[\d(])", r"\1 + ", text)
     text = re.sub(r"(ft|in)\s+(?=[\d(])", r"\1 + ", text)
     # A sole trailing unit applies to the scalar arithmetic before it:
@@ -159,7 +159,7 @@ def evaluate(text, default_unit="mm"):
     scalar_unit = re.fullmatch(rf"((?:[0-9 .+*/()^-]|{_PLAIN_WORDS})+)\s*({_UNIT_PATTERN})", text)
     if scalar_unit:
         text = "(" + scalar_unit[1] + ") * 1 " + scalar_unit[2]
-    text = re.sub(rf"(\d+\s*/\s*\d+)\s*({_UNIT_PATTERN})", r"(\1) * 1 \2", text)
+    text = re.sub(rf"(\d+\s*/\s*\d+)\s*({_UNIT_PATTERN})", r"((\1) * 1 \2)", text)
     # Permit numeric expressions and a fixed set of functions/units only.
     if any(word not in ALLOWED_WORDS for word in re.findall(r"[A-Za-z_]+", text)) or re.search(r"[^0-9A-Za-z_ .+*/()^'\"-]", text):
         raise ValueError("Use a numeric length expression with mm, cm, m, in or ft")
@@ -189,6 +189,8 @@ def evaluate(text, default_unit="mm"):
                                  " on every number there, like sin(30 deg + 5 deg) or sin(pi / 6 * 1 rad)") from None
             raise ValueError(_plain_error(str(exc), typed)) from None
         if q.kind == "number":                           # a bare number is in the default unit
+            if _UNIT_WORD.search(typed):                 # 10 mm / 2 mm: the units cancel, so it isn't a length
+                raise ValueError(f"The units cancel out in {typed}, so it isn't a length")
             mm = q.value * App.Units.Quantity("1 " + default_unit).Value
             if not math.isfinite(mm):
                 raise ValueError("The result must be a finite length")

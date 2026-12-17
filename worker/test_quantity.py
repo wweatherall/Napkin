@@ -298,7 +298,6 @@ check("a sole trailing unit still covers the arithmetic before it (1-1/2\" rule)
 check("a bare factor stays a factor", abs(evaluate("2 * 10 mm", "in") - 20) < 1e-9
       and abs(evaluate("(24in - 2*19mm)/3", "in") - 190.53333333333333) < 1e-9)
 check("all-bare arithmetic is in the model units as a whole", abs(evaluate("3 + 4", "in") - 177.8) < 1e-9)
-check("a plain ratio plus a bare number stays plain", abs(evaluate("4/4 - 9 4/8in / 9m / -6.18") - 1.0043383674937072) < 1e-9)
 def near(text, unit, want):
     return abs(evaluate(text, unit) - want) < 1e-9
 check("feet and inches are one value, so operators don't split them (challenger round 1)",
@@ -345,14 +344,22 @@ check("pi ft 6 is one value too (challenger round 5)", near("2 * pi ft 6", "mm",
 ok, why = refused(lambda: evaluate("2^2 ft 6"))
 check("no function, no function message", ok and "function" not in why, why)
 check("a function as the base of a power, then a unit, reads under I35", near("sqrt(4)^2 mm", "in", 4))
-check("feet-and-inches divided by itself is a ratio (challenger round 6)", near("1' 6 * 1' 6 / 1' 6", "mm", 457.2)
-      and near("12 / 2' 6 * 1 mm", "mm", 12 / 762))
+check("feet-and-inches divided by itself is a ratio (challenger round 6)", near("1' 6 * 1' 6 / 1' 6", "mm", 457.2))
 check("a sole trailing unit covers constants and functions too (I35)", near("pi / 2 mm", "mm", 3.141592653589793 / 2)
       and near("sqrt(2) / 2 in", "mm", 2 ** 0.5 / 2 * 25.4))
 for text in ["sin(1 mm)", "sqrt(4) ^ 2 mm + 1 mm", "2^(1 mm)", "2^(1 mm) + abs(1 mm)", "sqrt(2 mm)", "pi ^ 2 mm + 1 mm"]:
     ok, why = refused(lambda t=text: evaluate(t))
     check(f"one plain line, no FreeCAD wording: {text}", ok and "\n" not in why and "Quantity" not in why
           and "function first" not in why and text in why, why)
+ok, why = refused(lambda: evaluate("4/4 - 9 4/8in / 9m / -6.18"), "units cancel")
+check("a ratio of lengths plus a bare number is refused, not read as a length (challenger round 7)", ok, why)
+for text, unit in [("10 mm / 2 mm", "ft"), ("1' 6 / 2'", "mm")]:
+    ok, why = refused(lambda t=text, u=unit: evaluate(t, u), "units cancel")
+    check(f"a ratio of lengths is not a length: {text}", ok, why)
+check("a spaced fraction with an inch mark after feet is inches", near("1' 6 / 2\"", "mm", 381) and near("1ft 6 / 2in", "mm", 381))
+check("a fraction with a unit after / divides by the whole measure", near("1 in * 1 in / 1/2 in", "mm", 50.8))
+ok, why = refused(lambda: evaluate("mm"), "can't read mm")
+check("a unit alone gets plain words", ok, why)
 ok, why = refused(lambda: evaluate("10 mm + 5 1/2"), "10 mm + 5 1/2")
 check("an error quotes what was typed, not the rewrite", ok and "* 1 mm" not in why, why)
 check("bare inside trig stays degrees", abs(evaluate("10 mm * sin(30) + 5", "mm") - 10) < 1e-9)
