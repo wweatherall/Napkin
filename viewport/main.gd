@@ -684,16 +684,9 @@ func _bind_worker_replies() -> void:
 		"inspect_properties": properties.on_reply,
 		"length": measure.on_length,
 		"set_units": measure.on_set_units_reply,
-		"sync": doc.on_sync_reply,
-		"saved": doc.on_saved,
-		"save_failed": doc.on_save_failed,
-		"save_check": doc.on_save_check,
-		"flush": doc.on_flush_reply,
-		"outside_save": doc.on_outside_save,
-		"reload": doc.on_reload_reply,
-		"keep_mine": doc.on_keep_mine_reply,
 		"export_progress": menus.on_export_progress,
 	}
+	client.reply_handlers.merge(doc.reply_handlers())
 	client.unhandled_error.connect(func(reason): status.worker_message("✗ worker error: %s" % reason))
 
 
