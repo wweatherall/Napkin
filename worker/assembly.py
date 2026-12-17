@@ -465,7 +465,7 @@ class AssemblyActions:
                 lp_op, lp_source = lp.SSOp, lp.SSSource
                 outside = outside_dependents(lp)
                 post_pattern = self.take_post_pattern_pushes(body, lp)
-                self.rebind_outside_through(outside, lp.Name, body)
+                self.repoint_through(outside, lp.Name, body)
                 lp_dist, lp_span = bool(getattr(lp, "Distributed", False)), V(getattr(lp, "Span", V()))
                 base_feat = lp.BaseFeature
                 row_axis = lp.Direction[0] if (lp.Direction and lp.Direction[0] is not None

@@ -1130,7 +1130,7 @@ class Model(*action_mixins()):
         fitted = plane_fit.refit_changed(self, fit_inputs)
         if fitted:
             self.doc.recompute()  # One recompute for the entire affected fit batch.
-        cut_stops = self._refresh_pd_cut_stops()
+        cut_stops = self.refresh_face_ties()
         if cut_stops:
             self.doc.recompute()
         if fitted or cut_stops:

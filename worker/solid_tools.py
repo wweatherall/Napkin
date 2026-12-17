@@ -213,7 +213,7 @@ class SolidActions:
         stencil.Placement = member.Placement
         local = self.draft_slot_local_placement(row, member.slot_idx, member._entry)
         offset = member.Placement.Base - host.Placement.multiply(local).Base
-        self._bind_external_to_draft_row(stencil, row, member.SSArrayIndex, member._entry.get("station", ""),
+        self.follow_row_slot(stencil, row, member.SSArrayIndex, member._entry.get("station", ""),
                                          extra_offset=offset, nudge=member.SSArrayNudge)
         add_props(stencil, SSRole="solid-support")
         stencil.Visibility = False
@@ -374,7 +374,7 @@ class SolidActions:
         placed_tool.LinkedObject = tool
         self.doc.recompute()
         pose = self._parent_placement(tool).multiply(tool.Placement)
-        self._bind_outside_placement(placed_tool, frame, pose)
+        self.follow_frame(placed_tool, frame, pose)
         add_props(placed_tool, SSRole="solid-support")
         placed_tool.Visibility = False
         result = self._solid_native(op, [placed_tool, base], owner)

@@ -20,6 +20,10 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   to `Model`, and the hash and app bundle take every non-test .py, so no other file changes. A method name two
   mixins both define stops the worker at import. Add its scenario step (`scenario/NN_feature.py`).
 - Face references (`{body, normal, point}`) match within `PICK_TOL` (0.01 mm): the window's point comes from its mesh and sits micrometres off a sloped face's exact plane. `plane_from` takes the face's own normal and puts the origin exactly on it (H350).
+- `links.py` (`LinkActions`): live links, "this follows that" (docs/proposals/live-links.md). Write a placement
+  or length that follows another object through its public methods (`follow_frame`, `follow_row_slot`,
+  `follow_through`, `follow_floor`, `tie_to_face`, ...), and break one with `break_length_link` (it becomes a plain
+  number at its last value). Kinds not moved yet are listed in the note.
 - `export.py`: bodies.json entries, per-board mesh files and their caches, model.glb, the TechDraw page.
 - `session.py`: `Session`, one live document per .FCStd: `sync`, undo, rebuild, journal, saves.
 - `serve.py`: the connection loop (`hello`, `open`, `sync`, `length`, `inspect_properties`, `bye`, `quit`; `saved`

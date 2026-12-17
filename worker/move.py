@@ -594,7 +594,7 @@ class MoveActions:
             station = self._mark_external(entries, "id", t)
             self._set_draft_entries(arr, entries)
             self._drop_station_point(arr, station)
-            self._bind_external_to_draft_row(copy, arr, index, station)
+            self.follow_row_slot(copy, arr, index, station)
         elif assembly is not None and not is_array_assembly(assembly):
             self.bind_assembly_member(copy, assembly)
         self._hand_over_definition(dfn, t, heirs, siblings)
@@ -639,7 +639,7 @@ class MoveActions:
             if p.get("pulled_from"):
                 self._set_or_add(piece, SSPulledFrom=p["pulled_from"])
             if not is_source:
-                self._bind_external_to_draft_row(piece, arr, index, station, extra_offset=sub.Placement.Base)
+                self.follow_row_slot(piece, arr, index, station, extra_offset=sub.Placement.Base)
             made.append(piece)
         if not is_source:
             entries = self.draft_entries(arr)
@@ -686,7 +686,7 @@ class MoveActions:
         self._set_or_add(copy, SSArray="" if is_source else arr.Name, SSArrayIndex=0 if is_source else index,
                          SSArrayNudge=0.0 if is_source else nudge, SSHidden=hidden)
         if not is_source:
-            self._bind_external_to_draft_row(copy, arr, index, nudge=nudge)
+            self.follow_row_slot(copy, arr, index, nudge=nudge)
         elif assembly is not None and not is_array_assembly(assembly):
             self.bind_assembly_member(copy, assembly)
         successor = next(iter(heirs or siblings), None)
@@ -718,7 +718,7 @@ class MoveActions:
                 entries = self.draft_entries(arr)
                 station = self._mark_external(entries, "id", t, nudged=False)
                 self._set_draft_entries(arr, entries)
-                self._bind_external_to_draft_row(copy, arr, index, station, nudge=nudge)
+                self.follow_row_slot(copy, arr, index, station, nudge=nudge)
             else:
                 self.array_follow(copy, arr, index, nudge=nudge)
         else:
