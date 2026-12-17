@@ -266,11 +266,11 @@ def _angle(q, what):
 
 
 def sin(q):
-    return Quantity(math.sin(math.radians(_angle(q, "sin"))))
+    return Quantity(math.sin(math.radians(math.fmod(_angle(q, "sin"), 360))))   # fmod is exact: big angles agree
 
 
 def cos(q):
-    return Quantity(math.cos(math.radians(_angle(q, "cos"))))
+    return Quantity(math.cos(math.radians(math.fmod(_angle(q, "cos"), 360))))
 
 
 def tan(q):
@@ -285,7 +285,10 @@ def _ratio(x, what):
     if isinstance(x, Quantity):
         return x.require("number", what)
     if _plain(x):
-        return float(x)
+        try:
+            return float(x)
+        except OverflowError:
+            raise ValueError("a quantity needs a finite number") from None
     raise ValueError(f"{what} needs a plain number")
 
 

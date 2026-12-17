@@ -192,12 +192,12 @@ static func _angle_of(a: Variant, what: String) -> Dictionary:
 
 static func sine(a: Variant) -> RefCounted:
 	var d := _angle_of(a, "sin")
-	return number(sin(deg_to_rad(d.value))) if d.ok else refused(d.error)
+	return number(sin(deg_to_rad(fmod(d.value, 360.0)))) if d.ok else refused(d.error)
 
 
 static func cosine(a: Variant) -> RefCounted:
 	var d := _angle_of(a, "cos")
-	return number(cos(deg_to_rad(d.value))) if d.ok else refused(d.error)
+	return number(cos(deg_to_rad(fmod(d.value, 360.0)))) if d.ok else refused(d.error)
 
 
 static func tangent(a: Variant) -> RefCounted:

@@ -268,9 +268,18 @@ ok, why = refused(lambda: QM.asin(float("nan")), "-1 to 1")
 check("asin of nan says the range", ok, why)
 ok, why = refused(lambda: QM.from_radians(of(1, "angle")), "plain number")
 check("from_radians refuses an angle", ok, why)
-for text in ("deg", "rad", "1 in deg", "sin(30) deg", "1ft 6deg"):
+for text in ("deg", "rad", "1 in deg", "sin(30) deg", "1ft 6deg", "10 mm * sin(pi/6 rad)", "10 mm * sin(30 deg + 5)"):
     ok, why = refused(lambda t=text: evaluate(t), "inside sin, cos or tan")
     check(f"{text!r} gets a plain refusal", ok, why)
+# challenger round 8: the deg/rad advice is only for angle mistakes; other errors keep their own words
+for text, word in (("10 mm * sin(30 deg", "parse"), ("1/0 + sin(30 deg)", "division")):
+    ok, why = refused(lambda t=text: evaluate(t), word)
+    check(f"{text!r} isn't blamed on deg", ok, why)
+check("pi / 6 * 1 rad works inside sin", abs(evaluate("10 mm * sin(pi / 6 * 1 rad)") - 5) < 1e-9)
+check("sin, cos and tan agree on a huge angle",
+      abs(QM.sin(of(1e16, "angle")).value / QM.cos(of(1e16, "angle")).value - QM.tan(of(1e16, "angle")).value) < 1e-9)
+ok, why = refused(lambda: QM.atan(10 ** 400), "finite")
+check("atan of a huge int is a plain refusal", ok, why)
 
 print(f"QUANTITY TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

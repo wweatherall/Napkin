@@ -107,5 +107,8 @@ func _init() -> void:
 		absf(Q.from_radians(Q.number(1.0)).value - 57.29577951308232) < 1e-9
 		and Q.from_radians(Q.of(1, "angle")).error == "That's an angle (°), and from_radians needs a plain number"
 		and Q.from_radians(true).error == "from_radians needs a plain number")
+	var big := Q.of(1e16, "angle")
+	check("sin, cos and tan agree on a huge angle",
+		absf(Q.sine(big).value / Q.cosine(big).value - Q.tangent(big).value) < 1e-9)
 	print("QUANTITY TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
