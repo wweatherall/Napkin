@@ -236,7 +236,7 @@ func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
 			"normal": face.get("normal", [0.0, 0.0, 1.0]),
 			"target_face": face,
 		})
-	elif otype == "push_pull" and typeof(op.get("to_face")) == TYPE_DICTIONARY:
+	elif otype in ["push_pull", "new_board"] and typeof(op.get("to_face")) == TYPE_DICTIONARY:      # new_board: T345 share
 		var wb: Array = wave.get("bodies", [])
 		var board := String(wb[0]) if not wb.is_empty() else ""
 		var to_face: Dictionary = op["to_face"]

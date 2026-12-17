@@ -128,7 +128,8 @@ def _check_kind(val, kind, path):
     if kind == "FacePlane":
         return _check_object(val, path, {"normal": "Direction", "point": "Point"})
     if kind == "TieFace":  # a pull's or cut's end on a named board's face (T334, I40)
-        return _check_object(val, path, {"normal": "Direction", "point": "Point"}, {"body": "string"})
+        return _check_object(val, path, {"normal": "Direction", "point": "Point"},
+                             {"body": "string", "factor": "finite number"})   # factor: ÷2 is 0.5 (T345)
     if kind == "FitSpec":
         if not isinstance(val, dict):
             return f"{path} must be an object"

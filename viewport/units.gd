@@ -162,6 +162,19 @@ static func parse_angle(text: String) -> Variant:
 	return value if is_finite(value) else null
 
 
+static func parse_share(txt: String) -> Dictionary:
+	"""A share of the way to a linked face (T345): ÷2 or /2 is halfway, ÷1.5 two thirds. {"divisor": N} with N 1 or
+	more (the end stays between its start and the face), {"error": ...} for ÷0 or ÷0.5, {} for anything else.
+	`worker/object_properties.py:typed_share` reads the same forms in a linked Properties cell."""
+	var t := txt.strip_edges()
+	if not (t.begins_with("/") or t.begins_with("÷")): return {}
+	var digits := t.substr(1).strip_edges()
+	if digits == "" or not RegEx.create_from_string("^[0-9]*\\.?[0-9]+$").search(digits): return {}
+	var n := float(digits)
+	if not is_finite(n) or n < 1.0: return {"error": "Divide by 1 or more: the end stays between where it starts and the face"}
+	return {"divisor": n}
+
+
 static func parse_array_count(txt: String) -> Dictionary:
 	"""Whole-number array count forms (3x, x3, 3*, *3, /3) checked before length or angle evaluation."""
 	var t := txt.strip_edges().to_lower()

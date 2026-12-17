@@ -115,6 +115,7 @@ func run() -> void:
 
 	await _pocket_floor_tie()
 	await _linked_pull()
+	await _linked_share()
 	await _reveal_occluders()
 	await _hover_and_drag_cache()
 	await _filleted_strip()
@@ -359,6 +360,90 @@ func _linked_pull() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("a cancelled linked preview leaves no op", m.doc.ops.back() == typed and not push.state.has("edge_fit"),
 		[m.doc.ops.back(), push.state])
+
+
+func _linked_share() -> void:
+	"""T345: pointing at another board's face and typing /2 goes halfway there and stays linked; Properties shows the
+	cell as a chip with its share, and /3 there changes the share."""
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + harness._plank(2, Vector3(300, 0, 0), Vector3(40, 40, 60))
+	await harness._fresh("linked_share", ops)
+	await harness._view(Vector3(200, 50, 30), -30, -40, 0.6)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	var push = m.tools["push"]
+	var corner := Vector3(300, 0, 60)
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(corner, 10)
+	await harness._key(KEY_ALT)                         # join into the board it was drawn on
+	harness._ok("the linked tip offers /2", "/2 halfway" in push.tip(), push.tip())
+	await harness._type("/2\n")
+	await harness._wait_wave()
+	var halved: Dictionary = m.doc.ops.back()
+	var to_face: Dictionary = halved.get("to_face", {})
+	harness._ok("/2 sends half the way, linked to b2's top with factor 0.5", halved.type == "push_pull"
+		and is_equal_approx(halved.get("distance", 0.0), 21.0) and to_face.get("body", "") == harness.id("b2")
+		and is_equal_approx(float(to_face.get("factor", 0.0)), 0.5), halved)
+	var b1 := harness.id("b1")
+	var volume := func(): return float(harness._bodies().get(b1, {}).get("volume_mm3", 0.0))
+	harness._ok("it reaches halfway", absf(volume.call() - (200.0 * 100 * 18 + 50.0 * 50 * 21)) < 0.1, volume.call())
+	# Properties: the length is a linked cell with a chip naming b2's top and its share.
+	m.set_tool("select")
+	m.properties_panel.show()
+	m.sel.set_selection([b1])
+	await harness._wait_properties()
+	var panel = m.properties_panel
+	var rows: Array = panel.find_children("link_*", "", true, false)
+	var share_label = rows[0].find_child("share", true, false) if not rows.is_empty() else null
+	var ref_label = rows[0].find_child("reference", true, false) if not rows.is_empty() else null
+	harness._ok("Properties shows the linked cell as a chip with ÷ 2", rows.size() == 1 and share_label != null
+		and share_label.text == "÷ 2" and ref_label != null and "top face" in ref_label.text,
+		[rows.size(), share_label.text if share_label else null, ref_label.text if ref_label else null])
+	var entry := _find_link_entry(panel.data)
+	if not entry.is_empty():
+		panel.submit_value(entry, "/3")
+		await harness._wait_wave()
+		harness._ok("/3 in the cell sends the share and goes a third of the way",
+			str(m.doc.ops.back().get("value", "")) == "/3" and absf(volume.call() - (200.0 * 100 * 18 + 50.0 * 50 * 14)) < 0.1,
+			[m.doc.ops.back(), volume.call()])
+	else:
+		harness._ok("/3 in the cell sends the share and goes a third of the way", false, panel.data)
+	m.properties_panel.hide()
+	# A separate piece (no Option) at /2 is a new board tied the same way, not fitted.
+	await harness._fresh("linked_share_separate", ops)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(corner, 10)
+	await harness._type("/2\n")
+	await harness._wait_wave()
+	var sep: Dictionary = m.doc.ops.back()
+	harness._ok("a separate piece at /2 is a new board linked with factor 0.5", sep.type == "new_board"
+		and is_equal_approx(sep.get("distance", 0.0), 21.0) and not sep.has("fit")
+		and is_equal_approx(float(sep.get("to_face", {}).get("factor", 0.0)), 0.5), sep)
+	# With no face under the pointer, /2 is refused and nothing is sent.
+	var before: Dictionary = m.doc.ops.back()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(20, 20, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(20, 20, 40), 10)
+	await harness._type("/2\n")
+	await harness._frames(2)
+	harness._ok("/2 with no linked face sends nothing", m.doc.ops.back() == before, m.doc.ops.back())
+	await harness._key(KEY_ESCAPE)
+
+
+func _find_link_entry(x) -> Dictionary:
+	if x is Dictionary:
+		if x.get("link") is Dictionary: return x
+		for v in x.values():
+			var found := _find_link_entry(v)
+			if not found.is_empty(): return found
+	elif x is Array:
+		for v in x:
+			var found := _find_link_entry(v)
+			if not found.is_empty(): return found
+	return {}
 
 
 func _reveal_occluders() -> void:

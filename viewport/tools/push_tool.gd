@@ -140,8 +140,28 @@ func typed(txt: String) -> void:
 			state["kind"] = "normal"
 			commit_to_point()
 		return
+	var share := Units.parse_share(txt)
+	if not share.is_empty():
+		_typed_share(share)
+		return
 	if state.get("active", false):
 		commit_push(float(txt))
+
+
+func _typed_share(share: Dictionary) -> void:
+	"""T345: ÷N while the end is on another board's face goes 1/N of the way there and stays linked to that face
+	(the worker keeps `to_face.factor`; Properties shows it as a cell). Only a shape drawn on a board, pulled off
+	it or cut into it, links this way (`tie_only`); a whole board's end fitted to a face has no share yet."""
+	if not state.get("active", false): return
+	if share.has("error"):
+		ctx.ui.show_rejection(share.error)
+		return
+	if not state.has("edge_fit") or not state.get("tie_only", false) or not state.has("options"):
+		ctx.ui.show_rejection("Point at another board's face first, then type /2 to go halfway there")
+		return
+	var divisor: float = share.divisor
+	var option: Dictionary = state.options[state.choice]
+	commit_push(float(option.distance) / divisor, state.edge_fit, false, 1.0 / divisor)
 
 
 func vcb_value() -> String:
@@ -219,7 +239,7 @@ func tip() -> String:
 			var pull := ""
 			if _pulling_off_face():
 				pull = " · " + PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
-			return "%s → %s face · linked%s%s" % [state.edge_label, face, pull, tab]
+			return "%s → %s face · linked · /2 halfway%s%s" % [state.edge_label, face, pull, tab]
 		return "%s → %s face · %s · ⌥ end%s" % [state.edge_label, face, FIT_MODES[state.get("fit_mode", 0)], tab]
 	var snap: String = "to " + state["snap"] if state.get("active", false) and state.get("snap", "") != "" else ""
 	if not _pulling_off_face(): return snap
@@ -726,7 +746,8 @@ func _finish_push() -> void:
 	commit_push(state["dist"], state.get("edge_fit", {}), snap == "face behind")
 
 
-func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
+func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 1.0) -> void:
+	"""`factor` below 1: the end goes that share of the way to `edge_fit`'s face and stays linked to it (T345, ÷2)."""
 	if absf(d) < GEOMETRY_TOLERANCE_MM: return
 	var profile := ctx.model.profile(state["rect"])
 	if (state.get("line_profile", false) and profile.is_empty()) or _changed_drawn_region(profile):
@@ -796,7 +817,11 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 					op["assembly"] = ctx.selection.context_assembly()
 				if as_separate:
 					op["support"] = on
-			if not edge_fit.is_empty(): op["fit"] = edge_fit.duplicate(true)
+			if not edge_fit.is_empty() and factor < 1.0:
+				# a separate piece a share of the way: tied like a joined pull, not fitted (T345)
+				op["to_face"] = {"normal": edge_fit.face.normal, "point": edge_fit.face.point,
+					"body": edge_fit.target_body, "factor": factor}
+			elif not edge_fit.is_empty(): op["fit"] = edge_fit.duplicate(true)
 		elif not outside and not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
 			op = {"type": "resize_stock", "target": target, "distance": d}
 		else:
@@ -814,6 +839,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false) -> void:
 			if not edge_fit.is_empty() and on != "" and not op.has("through"):
 				# the end is tied to that board's face, never to whatever else lies on its plane (T334, H600)
 				op["to_face"] = {"normal": edge_fit.face.normal, "point": edge_fit.face.point, "body": edge_fit.target_body}
+				if factor < 1.0: op["to_face"]["factor"] = factor      # ÷2: halfway, still linked (T345)
 	var pr := _push_shape(d)
 	var piece := {"tris": pr, "style": "cut" if d < 0 else "draft", "line_color": Color(0.6, 0.35, 0),
 		"body_id": new_id, "replace": false}

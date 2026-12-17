@@ -400,6 +400,12 @@ class PushActions:
         if not bid:
             raise OpError("new_board needs a body id")
         fit = op.get("fit")
+        to_face = op.get("to_face")      # T345: a separate piece a share of the way to another board's face
+        if to_face is not None and (fit or op.get("outside") or op.get("group") or op.get("share_piece")):
+            raise OpError("to_face on a new board is only for a plain or separate piece; use fit for an end on the face")
+        if to_face is not None and not to_face.get("body"):
+            raise OpError("to_face on a new board needs the board whose face it is")
+        self.tie_factor(to_face)
         world_face, n, on, pl, loose, geom = self._resolve_push_target(tgt)
         group = op.get("group", "")
         outside = self._push_outside_scope(on) if op.get("outside") else None
@@ -445,7 +451,13 @@ class PushActions:
             where, local.Placement = local.Placement, App.Placement()   # a face read off a board carries its place
             local.transformShape(pose.inverse().multiply(where).toMatrix(), True)   # baked in: the face sits at zero
             base = self.pd_profile_sketch(c, local, sk_label, pose=App.Placement())
-        self.pd_pad(c, base, abs(d), "Push", reversed_dir=(d < 0), oid=oid)
+        pad = self.pd_pad(c, base, abs(d), "Push", reversed_dir=(d < 0), oid=oid)
+        if to_face is not None:
+            # A separate piece tied like a joined pull (H600): its own Pad's end keeps its share of the way (T345)
+            stop = self._parallel_face_stop(c, world_face, n * (1 if d > 0 else -1), abs(d) / self.tie_factor(to_face),
+                                            to_face)
+            if stop is not None:
+                self.tie_to_face(pad, bid, stop, to_face, d)
         assembly = op.get("assembly")
         share_piece = op.get("share_piece", False)
         source = self.body(on) if share_piece and on and (group or assembly) else None
@@ -584,6 +596,7 @@ class PushActions:
         to_face = op.get("to_face")
         if to_face is not None and op.get("through"):
             raise OpError("to_face is only for a pull or a blind cut")
+        self.tie_factor(to_face)       # refuse a share that can't be kept before anything is built (T345)
         if not op.get("outside") and "face" in tgt and "region" not in tgt:
             import plane_fit
             board = self.body(tgt["face"]["body"])
@@ -752,13 +765,14 @@ class PushActions:
         before = c.Tip.Shape.copy()
         local_n = unit(fr.dir(n))
         cut_dir = unit(fr.dir(n * d))
+        factor = self.tie_factor(to_face)     # T345: ÷2 goes half the way to the tied face
         floor_feat = None
-        if to_face is not None:
+        if to_face is not None and factor == 1.0:    # a share is of another board's face, never a floor (T59)
             floor_feat = self._find_floor_cutter(
                 c, cut_dir, fr.dir(vec(to_face["normal"])), fr.pt(vec(to_face["point"])), include_outside=after_pattern)
         stop = None
         if floor_feat is None:
-            stop = self._parallel_face_stop(target, world_face, n * (1 if d > 0 else -1), abs(d), to_face)
+            stop = self._parallel_face_stop(target, world_face, n * (1 if d > 0 else -1), abs(d) / factor, to_face)
         tied_to = (getattr(floor_feat, "SSOp", "") or floor_feat.Name) if floor_feat is not None else ""
         if stop is not None:
             tied_to = stop[0].BodyId
