@@ -6,7 +6,7 @@ extends RefCounted
 ## Asks (inspect_properties, length) are questions, not states: `ask` numbers each by `request_id` (one count per
 ## command), and `answer` says whether a reply is the answer to the latest one and still counts, so Properties and the
 ## measurements box match no replies of their own (H611 follow-up).
-## Entry points: want_sync, send, ask, answer, drop, current, ours, forget, waited_ms.
+## Entry points: want_sync, send, ask, answer, waiting, drop, current, ours, forget, waited_ms.
 
 var _doc                            # the Document: its `client` (worker_client.gd; a stand-in in tests) and `model_path`
 var seq := 0                        # numbers each desired state; a sync's answer is shown only for the latest
@@ -83,6 +83,11 @@ func answer(cmd: String, resp: Dictionary) -> bool:
 	if ABOUT_THE_MODEL[cmd] and (seq_of(resp) != latest.seq or in_flight or dirty): return false
 	if resp.has("model") and not ours(resp): return false
 	return true
+
+
+func waiting(cmd: String) -> bool:
+	"""Whether the latest `cmd` ask is still out: its reply hasn't come, nor a reconnect or model switch ended it."""
+	return asked.has(cmd)
 
 
 func drop(cmd: String) -> void:

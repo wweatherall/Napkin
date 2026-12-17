@@ -443,10 +443,14 @@ func apply_waiting_for_facts() -> void:
 
 func on_length(resp: Dictionary) -> void:
 	if mismatch_log != null and mismatch_log.on_length(resp): return
-	if not m.doc.requests.answer("length", resp): return
+	var counts: bool = m.doc.requests.answer("length", resp)
+	if m.doc.requests.waiting("length"): return             # an older ask's reply: the latest is still out
 	if length_pending.is_empty() or length_pending.get("waiting_for_facts", false): return   # cancelled meanwhile
+	# Nothing more is coming for this length: stop waiting even when its answer is out of date, so the tool follows
+	# the pointer again (the model changed, reloaded or switched while FreeCAD worked it out).
 	var pending := length_pending
 	length_pending = {}
+	if not counts: return
 	var tool: String = m.tool
 	if tool != pending.tool or m.tools[tool].state != pending.state: return
 	if not resp.get("ok", false):
