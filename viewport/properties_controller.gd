@@ -1,5 +1,6 @@
 extends RefCounted
 ## Coordinates Properties inspections, edits and Board history with the document, selection and worker.
+## Inspections are the document's asks (requests.gd `ask`, `answer`): it numbers them and says which reply counts.
 
 const Document := preload("res://document.gd")
 const Selection := preload("res://selection.gd")
@@ -11,18 +12,15 @@ signal rotation_drafted
 var rotation_prediction: Callable
 var _document: Document
 var _selection: Selection
-var _send: Callable
 var _panel: PropertyPanel
-var _request_id := 0
 var _snapshot_seq := -1
 var _scrub_op := {}     # the latest Board history click's op, whose answer ends the wave on its button (H425)
 var _finish_reference_click := false
 
 
-func _init(document: Document, selection: Selection, send_request: Callable, panel: PropertyPanel) -> void:
+func _init(document: Document, selection: Selection, panel: PropertyPanel) -> void:
 	_document = document
 	_selection = selection
-	_send = send_request
 	_panel = panel
 	_panel.refresh_requested.connect(request)
 	_panel.edit_requested.connect(_edit)
@@ -37,7 +35,7 @@ func _init(document: Document, selection: Selection, send_request: Callable, pan
 
 func invalidate() -> void:
 	_snapshot_seq = -1
-	_request_id += 1
+	_document.requests.drop("inspect_properties")
 
 
 func has_current_snapshot() -> bool:
@@ -62,7 +60,7 @@ func _on_op_added(op: Dictionary) -> void:
 
 func request() -> void:
 	if not _panel.visible: return
-	_request_id += 1
+	_document.requests.drop("inspect_properties")
 	_snapshot_seq = -1
 	var unit := _selection.inspection_unit()
 	var body := str(_selection.selection.front()) if not unit.is_empty() else ""
@@ -75,21 +73,17 @@ func request() -> void:
 		_panel.message("Waiting for FreeCAD…")
 		return
 	_panel.message("Reading properties…")
-	var req := {"cmd": "inspect_properties", "model": _document.model_path, "body": body,
-		"seq": _document.seq, "request_id": _request_id}
+	var fields := {"body": body}
 	if unit.kind != "board" and not (unit.kind == "component" and _selection.selection.size() == 1):
-		req["group"] = {"kind": unit.kind, "members": unit.bodies, "source": unit.id}
-	_send.call(req)
+		fields["group"] = {"kind": unit.kind, "members": unit.bodies, "source": unit.id}
+	_document.requests.ask("inspect_properties", fields)
 
 
 func on_reply(resp: Dictionary) -> void:
-	if not _panel.visible: return
-	if int(resp.get("seq", -1)) != _document.seq or _document.busy(): return
-	if int(resp.get("request_id", -1)) != _request_id: return
+	if not _panel.visible or not _document.requests.answer("inspect_properties", resp): return
 	if not resp.get("ok", false):
 		_panel.message(str(resp.get("error", "Could not read properties")))
 		return
-	if resp.get("model") != _document.model_path: return
 	if _selection.selection.is_empty() or resp.properties.body != _selection.selection[0]: return
 	_snapshot_seq = _document.seq
 	var body: String = resp.properties.body

@@ -63,7 +63,7 @@ func _init() -> void:
 	var fm := FakeMain.new()
 	var ft := FakeTool.new()
 	fm.doc = doc
-	fm.client = client
+	fm.client = client; doc.client = client
 	fm.tools = {"push": ft}
 	var mb := MeasureBox.new(); made.append(mb)
 	mb.m = fm
@@ -468,7 +468,7 @@ func _measure_box_units_lifecycle() -> void:
 	ft.last_typed = ""
 	mb.on_length({"cmd": "length", "request_id": stale_id, "ok": true, "values": [999.0]})
 	check("stale length reply with older request_id is dropped",
-		ft.last_typed == "" and not mb.length_pending.is_empty() and mb.length_pending.request_id == current_id,
+		ft.last_typed == "" and not mb.length_pending.is_empty() and mb.m.doc.requests.asked.length.request_id == current_id,
 		[ft.last_typed, mb.length_pending])
 	mb.on_length({"cmd": "length", "request_id": current_id, "ok": true, "values": [76.2]})
 	check("matching length request_id reply is applied",
