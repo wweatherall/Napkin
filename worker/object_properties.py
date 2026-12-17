@@ -930,6 +930,27 @@ def step_back_to_edit(model, bid, obj):
     model.add_status_note(f"{board_label(bid)} is at step {at + 1} now: click the later steps to put them back")
 
 
+def _check_length_expression(obj, text):
+    """A length stays a length (William, PR #10): an expression for a Length has to come out in length units, or be
+    plain arithmetic on numbers (read as mm, like a typed 25). 10 mm * 10 mm is an area and 30 mm / 2 mm a ratio: both
+    would quietly become millimetres in FreeCAD, so they are refused."""
+    import re
+    try:
+        q = obj.evalExpression(text)
+    except Exception as e:
+        raise ValueError(f'Enter a numeric FreeCAD expression ({e})')
+    unit = getattr(q, 'Unit', None)
+    if unit is None or unit == App.Units.Quantity('1 mm').Unit:
+        return
+    if unit == App.Units.Quantity('1').Unit and re.fullmatch(r'[0-9 .+*/()^-]+', text):
+        return
+    if unit == App.Units.Quantity('1 mm^2').Unit:
+        raise ValueError('That comes out as an area, not a length: a length times a length is an area')
+    if unit == App.Units.Quantity('1').Unit:
+        raise ValueError('That comes out as a plain ratio, not a length: a length over a length has no unit')
+    raise ValueError(f'That comes out in {unit}, not a length')
+
+
 def typed_share(text):
     """The divisor of a typed share of the way to a linked face (T345): ÷2 or /2 is 2, ÷1.5 is 1.5. None for anything
     else. Any number but 0 (T345 PR #10): ÷0.5 ends twice as far, past the face, ÷-2 half the way the other way;
@@ -937,6 +958,9 @@ def typed_share(text):
     import re
     m = re.fullmatch(r'\s*[÷/]\s*(-?[0-9]*\.?[0-9]+)\s*', text)
     if m is None:
+        if re.match(r'\s*[÷/]', text):
+            # ÷2 mm would make a length into a ratio: a share divides by a plain number (William, PR #10)
+            raise ValueError('Divide by a plain number, like /2: dividing a length by a length leaves no length')
         return None
     divisor = float(m.group(1))
     if not math.isfinite(divisor) or divisor == 0.0:
@@ -983,6 +1007,8 @@ def apply(model, op):
     if op.get('mode') == 'expression':
         if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
             raise ValueError('Enter a numeric FreeCAD expression')
+        if row['kind'] == 'length':
+            _check_length_expression(obj, text)
         obj.setExpression(path, text)
     elif op.get('mode') == 'value':
         if row['kind'] == 'text':

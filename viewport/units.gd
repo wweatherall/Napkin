@@ -164,12 +164,16 @@ static func parse_angle(text: String) -> Variant:
 
 static func parse_share(txt: String) -> Dictionary:
 	"""A share of the way to a linked face (T345): ÷2 or /2 is halfway, ÷1.5 two thirds. {"divisor": N}, any number but 0
-	(÷0.5 ends twice as far, past the face; ÷-2 half the way the other way), {"error": ...} for ÷0, {} for anything else.
+	(÷0.5 ends twice as far, past the face; ÷-2 half the way the other way), {"error": ...} for ÷0 or a share with a unit
+	(/2 mm), {} for anything else.
 	`worker/object_properties.py:typed_share` reads the same forms in a linked Properties cell."""
 	var t := txt.strip_edges()
 	if not (t.begins_with("/") or t.begins_with("÷")): return {}
 	var digits := t.substr(1).strip_edges()
-	if digits == "" or not RegEx.create_from_string("^-?[0-9]*\\.?[0-9]+$").search(digits): return {}
+	if digits == "": return {}
+	if not RegEx.create_from_string("^-?[0-9]*\\.?[0-9]+$").search(digits):
+		# /2 mm would make the length a ratio: a share divides by a plain number (William, PR #10)
+		return {"error": "Divide by a plain number, like /2: dividing a length by a length leaves no length"}
 	var n := float(digits)
 	if not is_finite(n) or n == 0.0: return {"error": "Can't divide by 0"}
 	return {"divisor": n}
