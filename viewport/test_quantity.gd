@@ -95,5 +95,17 @@ func _init() -> void:
 	check("tan of 90° is refused", not Q.tangent(Q.of(90, "angle")).is_ok() and not Q.tangent(Q.of(-270, "angle")).is_ok())
 	check("degrees and radians convert", absf(Q.of(180, "angle").radians().value - PI) < 1e-12
 		and absf(Q.from_radians(PI / 2).value - 90.0) < 1e-9 and not Q.of(1, "length").radians().ok)
+	# challenger round 7 (trig)
+	var all_refused := true
+	for d in [90.0, -90.0, 269.9999999999, 270.0000000001, 449.9999999999, 89.9999999999]:
+		all_refused = all_refused and Q.tangent(Q.of(d, "angle")).error == "tan of 90° has no value"
+	check("tan is refused on both sides of every 90° step", all_refused)
+	check("tan of a huge angle has a value", Q.tangent(Q.of(1e300, "angle")).is_ok())
+	check("asin of nan says the range", Q.arcsin(NAN).error == "asin needs a number from -1 to 1"
+		and Q.arccos(NAN).error == "acos needs a number from -1 to 1")
+	check("from_radians takes a plain number and refuses an angle",
+		absf(Q.from_radians(Q.number(1.0)).value - 57.29577951308232) < 1e-9
+		and Q.from_radians(Q.of(1, "angle")).error == "That's an angle (°), and from_radians needs a plain number"
+		and Q.from_radians(true).error == "from_radians needs a plain number")
 	print("QUANTITY TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

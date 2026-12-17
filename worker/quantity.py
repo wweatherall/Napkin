@@ -275,9 +275,10 @@ def cos(q):
 
 def tan(q):
     degrees = _angle(q, "tan")
-    if math.isclose(math.fmod(abs(degrees) - 90, 180), 0, abs_tol=1e-9):
+    turn = math.fmod(degrees, 180)                   # exact, so 270° and 1e300° land where they should
+    if abs(abs(turn) - 90) < 1e-9:
         raise ValueError("tan of 90° has no value")
-    return Quantity(math.tan(math.radians(degrees)))
+    return Quantity(math.tan(math.radians(turn)))
 
 
 def _ratio(x, what):

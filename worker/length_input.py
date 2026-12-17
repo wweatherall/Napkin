@@ -53,6 +53,10 @@ def evaluate(text, default_unit="mm"):
             raise
         except ValueError:                               # not finite (FreeCAD's 1/0 is inf)
             raise ValueError("The result must be a finite length")
+        except Exception:
+            if ANGLE_WORDS & set(re.findall(r"[A-Za-z_]+", text)):    # not FreeCAD's raw parser text
+                raise ValueError("Use deg or rad only inside sin, cos or tan, like 10 mm * sin(30 deg)")
+            raise
         if q.kind == "number":                           # a bare number is in the default unit
             mm = q.value * App.Units.Quantity("1 " + default_unit).Value
             if not math.isfinite(mm):

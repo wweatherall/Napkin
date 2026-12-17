@@ -259,5 +259,18 @@ check("asin outside -1..1 is refused", ok, why)
 problem = op_contracts.validate(dict(edit, value={"v": {"q": 1, "unit": "area"}}))
 check("a tag deep inside a free-form field is refused too", problem and "takes no unit" in problem, problem)
 
+# ---------- challenger round 7 (trig) ----------
+check("tan is refused on both sides of every 90° step",
+      all(refused(lambda d=d: QM.tan(of(d, "angle")), "no value")[0]
+          for d in (90, -90, 269.9999999999, 270.0000000001, 449.9999999999, 89.9999999999)))
+check("tan of a huge angle has a value", math.isfinite(QM.tan(of(1e300, "angle")).value))
+ok, why = refused(lambda: QM.asin(float("nan")), "-1 to 1")
+check("asin of nan says the range", ok, why)
+ok, why = refused(lambda: QM.from_radians(of(1, "angle")), "plain number")
+check("from_radians refuses an angle", ok, why)
+for text in ("deg", "rad", "1 in deg", "sin(30) deg", "1ft 6deg"):
+    ok, why = refused(lambda t=text: evaluate(t), "inside sin, cos or tan")
+    check(f"{text!r} gets a plain refusal", ok, why)
+
 print(f"QUANTITY TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

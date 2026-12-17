@@ -203,8 +203,9 @@ static func cosine(a: Variant) -> RefCounted:
 static func tangent(a: Variant) -> RefCounted:
 	var d := _angle_of(a, "tan")
 	if not d.ok: return refused(d.error)
-	if absf(fmod(absf(d.value) - 90.0, 180.0)) < 1e-9: return refused("tan of 90° has no value")
-	return number(tan(deg_to_rad(d.value)))
+	var turn := fmod(d.value, 180.0)  # exact, so 270° and 1e300° land where they should
+	if absf(absf(turn) - 90.0) < 1e-9: return refused("tan of 90° has no value")
+	return number(tan(deg_to_rad(turn)))
 
 
 static func _ratio_of(x: Variant, what: String) -> Dictionary:
@@ -216,14 +217,14 @@ static func _ratio_of(x: Variant, what: String) -> Dictionary:
 static func arcsin(x: Variant) -> RefCounted:
 	var r := _ratio_of(x, "asin")
 	if not r.ok: return refused(r.error)
-	if r.value < -1.0 or r.value > 1.0: return refused("asin needs a number from -1 to 1")
+	if not (r.value >= -1.0 and r.value <= 1.0): return refused("asin needs a number from -1 to 1")
 	return of(rad_to_deg(asin(r.value)), "angle")
 
 
 static func arccos(x: Variant) -> RefCounted:
 	var r := _ratio_of(x, "acos")
 	if not r.ok: return refused(r.error)
-	if r.value < -1.0 or r.value > 1.0: return refused("acos needs a number from -1 to 1")
+	if not (r.value >= -1.0 and r.value <= 1.0): return refused("acos needs a number from -1 to 1")
 	return of(rad_to_deg(acos(r.value)), "angle")
 
 
@@ -252,5 +253,6 @@ func radians() -> Dictionary:
 	return {"ok": true, "value": deg_to_rad(d.value), "error": ""} if d.ok else d
 
 
-static func from_radians(r: float) -> RefCounted:
-	return of(rad_to_deg(r), "angle")
+static func from_radians(r: Variant) -> RefCounted:
+	var x := _ratio_of(r, "from_radians")
+	return of(rad_to_deg(x.value), "angle") if x.ok else refused(x.error)
