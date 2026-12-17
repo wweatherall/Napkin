@@ -99,7 +99,11 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   (sync, open, flush, reload, keep_mine): `want_sync` / `send`, `in_flight` / `dirty` (one sync out; edits meanwhile go
   together once it returns), `awaiting` (cmd -> the seq whose answer counts), `current(cmd, resp)`, `ours(resp)` (the
   model), `forget` (switching models), `waited_ms`. Document builds the fields and takes the answers; callers ask
-  `m.doc.busy()` and read `m.doc.seq`.
+  `m.doc.busy()` and read `m.doc.seq`. It also carries the window's asks, inspect_properties (Properties) and length
+  (the measurements box): `ask(cmd, fields)` numbers each by `request_id`, `answer(cmd, resp)` says whether a reply is
+  the latest ask's and still counts (seq and model unchanged; for a model question, nothing on its way to FreeCAD),
+  `waiting(cmd)`, `drop(cmd)`; a dropped link (`Document.on_link_down`) and `forget` end them. Neither caller matches
+  replies itself.
 - `worker_client.gd`: TCP framing, reconnect, protocol checks at the socket (H282), and reply dispatch by `cmd`
   (H458). Main binds the window's replies and adds the document's own (`doc.reply_handlers()`). `message_check.gd`
   uses the in-memory spec from `hello` and checks the pipelined startup requests when it arrives. A mismatch
