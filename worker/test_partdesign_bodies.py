@@ -1,4 +1,4 @@
-"""H316: PartDesign Bodies, placed sketches, Pads/Pockets, 48-hole run, A53 pull modes, property editing, and old-file converter."""
+"""H316: PartDesign Bodies, placed sketches, Pads/Pockets, hole run, A53 pull modes, property editing, and old-file converter."""
 import hashlib
 import math
 import os
@@ -258,7 +258,7 @@ def main():
         native_angled_fit(tmp)
         native_component_mirror(tmp)
         native_component_cut(tmp)
-        # 1. New board, pushed pocket, default pull (two Pads in one Body), and 48-hole run (one Pocket)
+        # 1. New board, pushed pocket, default pull (two Pads in one Body), and a 6-hole run (one Pocket)
         p1 = os.path.join(tmp, "pd_basics.FCStd")
         s = Session(p1, fresh=True)
         ops = [
@@ -273,15 +273,17 @@ def main():
              "size": [40, 40]},
             {"id": "p3", "type": "push_pull", "target": {"rect": "r3"}, "distance": 12},
         ]
-        # 48-hole run (8 x 6 grid of Ø24 mm through-holes)
-        coords = [(70 + 140 * i, 65 + 92 * j) for j in range(6) for i in range(8)]
+        # 6-hole run (3 x 2 grid of Ø24 mm through-holes). It was 48 holes until 2026-12-17: 55 of this file's 66 s,
+        # with each added hole recomputing the whole run; six still make one run Pocket with one circle each.
+        HOLES = 6
+        coords = [(70 + 140 * i, 65 + 92 * j) for j in range(2) for i in range(3)]
         for idx, (x, y) in enumerate(coords):
             ops.append({"id": f"c_{idx}", "type": "circle",
                         "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [x, y, 18]}}, "radius": 12})
             ops.append({"id": f"h_{idx}", "type": "push_pull", "target": {"rect": f"c_{idx}"},
                         "distance": -18, "through": True})
         s.sync(ops)
-        check("all basic + 48-hole ops accepted", all(st["status"] == "ok" for st in s.status()),
+        check("all basic + hole-run ops accepted", all(st["status"] == "ok" for st in s.status()),
               [st for st in s.status() if st["status"] != "ok"][:3])
         b1 = s.model.body("b1")
         check("board is PartDesign::Body with AllowCompound=False",
@@ -292,21 +294,21 @@ def main():
         sketches = [o for o in b1.Group if o.TypeId == "Sketcher::SketchObject"]
         check("two Pads in one Body (stock + default pull)",
               len(pads) == 2 and all(p.Label == "Push" for p in pads), [(p.Name, p.Label) for p in pads])
-        check("two Pockets total: blind Cut + one 48-hole Hole run",
+        check("two Pockets total: blind Cut + one Hole run",
               len(pockets) == 2 and pockets[0].Label == "Cut" and pockets[1].Label == "Hole run",
               [(p.Name, p.Label) for p in pockets])
         check("base sketch has readable label 'Board 1 sketch'",
               any(sk.Label == "Board 1 sketch" for sk in sketches), [sk.Label for sk in sketches])
-        check("48-hole run has 48 circles in one sketch",
-              len(pockets[1].Profile[0].Geometry) == 48, len(pockets[1].Profile[0].Geometry))
-        expected_vol = 1200 * 600 * 18 - 40 * 40 * 6 + 40 * 40 * 12 - 48 * math.pi * (12 ** 2) * 18
+        check("the hole run has one circle per hole in one sketch",
+              len(pockets[1].Profile[0].Geometry) == HOLES, len(pockets[1].Profile[0].Geometry))
+        expected_vol = 1200 * 600 * 18 - 40 * 40 * 6 + 40 * 40 * 12 - HOLES * math.pi * (12 ** 2) * 18
         actual_vol = s.model.world_shape(b1).Volume
         check("volume matches exact geometry", abs(actual_vol - expected_vol) < 0.5, (actual_vol, expected_vol))
 
-        # Undo 48th hole -> 47 holes
+        # Undo the last hole -> one fewer
         s.sync(ops[:-2])
         vol_47 = s.model.world_shape(s.model.body("b1")).Volume
-        check("undo 48th hole restores 47 holes",
+        check("undo the last hole restores the run without it",
               abs(vol_47 - (expected_vol + math.pi * (12 ** 2) * 18)) < 0.5, vol_47)
         s.sync(ops)
         s.save()
