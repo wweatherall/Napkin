@@ -45,3 +45,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H503-polar-rows | where every board stands after Delete and Make Unique, for every kind of row, after undo and reopening; what moves a PolarPattern's copies in FreeCAD | its README |
 | H510-fit-vanish | a bundle's ops replayed op by op with every board's volume and box (a fit that dropped a board's slab) | H510's Result, worker/plane_fit.py `fit_stock` |
 | H509-render | how long Export > Render takes in Blender by samples, how the bookcase looks beside the window's own view, the window's frames meanwhile | its README |
+| H611-request-traces | every request document.gd sends and the state it accepts through stale, duplicate and reordered replies, reconnects, switches, outside saves and closing; main against a branch (`compare.sh`) | its README, H611's Result |

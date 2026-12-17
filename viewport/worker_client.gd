@@ -3,7 +3,7 @@ extends Node
 ## Reconnects on its own; queues lines until connected. Tells the app when the link goes down and comes back,
 ## so a request lost with a stopped worker can be sent again.
 ##
-## Entry points: send, _process, read_replies, dispatch_reply.
+## Entry points: send, _process, read_replies, dispatch_reply (to the handler for its cmd; requests.gd says which counts).
 
 const MessageCheck := preload("res://message_check.gd")
 const Units := preload("res://units.gd")
@@ -62,12 +62,24 @@ func _process(delta: float) -> void:
 
 
 func read_replies(dispatch := true, wait_for := "") -> bool:
+	"""Read what arrived and route each whole line (dispatch_reply); true if a `wait_for` reply was among them."""
 	var count := peer.get_available_bytes()
 	if count > 0:
 		var data := peer.get_partial_data(count)
 		if data[0] == OK:
 			buf.append_array(data[1])
-	return _drain(dispatch, wait_for)
+	var found := false
+	var i := buf.find(10)  # '\n'
+	while i >= 0:
+		var parsed = JSON.parse_string(buf.slice(0, i).get_string_from_utf8())
+		buf = buf.slice(i + 1)
+		if message_check != null and not message_check.reply(parsed):
+			return found
+		if parsed is Dictionary:
+			if dispatch: dispatch_reply(parsed)
+			if wait_for != "" and parsed.get("cmd") == wait_for: found = true
+		i = buf.find(10)
+	return found
 
 
 func dispatch_reply(resp: Dictionary) -> void:
@@ -78,20 +90,3 @@ func dispatch_reply(resp: Dictionary) -> void:
 		handler.call(resp)
 	elif not resp.get("ok", false):
 		unhandled_error.emit(str(resp.get("error", "?")))
-
-
-func _drain(dispatch := true, wait_for := "") -> bool:
-	var found := false
-	while true:
-		var i := buf.find(10)  # '\n'
-		if i < 0:
-			return found
-		var line := buf.slice(0, i).get_string_from_utf8()
-		buf = buf.slice(i + 1)
-		var parsed = JSON.parse_string(line)
-		if message_check != null and not message_check.reply(parsed):
-			return found
-		if parsed is Dictionary:
-			if dispatch: dispatch_reply(parsed)
-			if wait_for != "" and parsed.get("cmd") == wait_for: found = true
-	return found

@@ -167,10 +167,10 @@ func run() -> void:
 	for i in 40:
 		doc.add_op("guide", {"point": [float(i), 0.0, 0.0], "direction": [0, 1, 0]}, false)
 	doc.sync()
-	await harness._wait_until(func(): return not doc.in_flight and not doc.dirty, 10000, "feedback sync")
+	await harness._wait_until(func(): return not doc.busy(), 10000, "feedback sync")
 	doc.undo()
 	doc.sync()
-	await harness._wait_until(func(): return not doc.in_flight and not doc.dirty, 10000, "feedback undo sync")
+	await harness._wait_until(func(): return not doc.busy(), 10000, "feedback undo sync")
 
 	sel.set_parts(
 		[{"body": "b1", "a": Vector3(0, 0, 20), "b": Vector3(100, 0, 20)}],

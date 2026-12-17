@@ -166,7 +166,7 @@ func _hold(frames: int) -> void:
 
 func _wait_wave() -> void:
 	if not await _wait_confirm(): return
-	if not await _wait_until(func(): return m.pres.waves.op_waves.is_empty() and not m.doc.dirty and not m.doc.in_flight,
+	if not await _wait_until(func(): return m.pres.waves.op_waves.is_empty() and not m.doc.busy(),
 			90000, "confirmation wave finishes"): return
 	await _frames(2 if quick else 12)            # quick test: the checks read state, not pixels (T48)
 
@@ -533,7 +533,7 @@ func commit_and_wait(commit: Callable) -> Dictionary:
 	return sent
 
 func _wait_confirm() -> bool:
-	if not await _wait_until(func(): return not m.doc.dirty and not m.doc.in_flight, 90000, "worker confirms changes"):
+	if not await _wait_until(func(): return not m.doc.busy(), 90000, "worker confirms changes"):
 		return false
 	await _frames(3)
 	return true

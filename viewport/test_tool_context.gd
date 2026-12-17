@@ -448,7 +448,7 @@ func _initialize() -> void:
 	check("empty targets and an invalid wood append nothing, send nothing and say nothing",
 		doc.ops.size() == count and doc.seq == before_seq and client.sent.size() == before_sent and statuses.is_empty())
 	appearance.select_wood("black-walnut")
-	doc.in_flight = false
+	doc.requests.awaiting.erase("sync")
 	var boards := ["b1", "b2"]
 	paint_ctx.paint.apply(boards)
 	boards.append("b3")

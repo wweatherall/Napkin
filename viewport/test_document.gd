@@ -101,11 +101,11 @@ func _test_saved_during_recording_delay() -> void:
 	d.on_sync_reply(response)
 	d.on_saved({"cmd": "saved", "model": d.model_path, "rev": 2})
 	check("a save can mark the history step while the recording holds its sync reply",
-		d.model_history_tree.saved_node() == step.id and d.saved_rev == 2 and d.in_flight and seen.answered.is_empty())
+		d.model_history_tree.saved_node() == step.id and d.saved_rev == 2 and d.requests.in_flight and seen.answered.is_empty())
 	response["_released"] = true
 	d.on_sync_reply(response)
 	check("releasing the recorded reply presents the step once",
-		d.model_history_tree.saved_node() == step.id and seen.answered.size() == 1 and not d.in_flight)
+		d.model_history_tree.saved_node() == step.id and seen.answered.size() == 1 and not d.requests.in_flight)
 
 
 func _test_add_op() -> void:
@@ -123,10 +123,10 @@ func _test_add_op() -> void:
 	var first_seq := d.seq
 	var second := d.add_op("circle", {"radius": 10})
 	check("add_op during a sync marks dirty without a second send",
-		second.id.begins_with("r2_") and d.dirty and added == [[first, 1, 0], [second, 2, 1]] and c.syncs().size() == 1)
+		second.id.begins_with("r2_") and d.requests.dirty and added == [[first, 1, 0], [second, 2, 1]] and c.syncs().size() == 1)
 	d.on_sync_reply(reply(d, [first.id], first_seq))
 	check("add_op queued while busy sends the latest list once after the original reply",
-		c.syncs().size() == 2 and c.last().oplog.ops == [first, second] and not d.dirty)
+		c.syncs().size() == 2 and c.last().oplog.ops == [first, second] and not d.requests.dirty)
 	d.on_sync_reply(reply(d, [first.id], first_seq))
 	d.on_sync_reply(reply(d, [first.id, second.id], d.seq))
 	check("replies neither resend the queued add nor re-emit op_added", c.syncs().size() == 2 and added.size() == 2)
@@ -139,7 +139,7 @@ func _test_add_op() -> void:
 		draft.id.begins_with("r3_") and added.size() == 3 and d.seq == before_cancel and not d.can_redo())
 	d.remove_op(draft.id, false)
 	check("cancelling an unsynced add restores the redo key without sending",
-		d.seq == before_cancel and d.can_redo() and d.ops == [first] and not d.dirty)
+		d.seq == before_cancel and d.can_redo() and d.ops == [first] and not d.requests.dirty)
 	check("redo restores the original ID and doesn't emit op_added", d.redo() == second and added.size() == 3)
 	var after_redo := d.seq
 	var next := d.add_op("line", {}, false)
@@ -248,8 +248,8 @@ func _test_history_tree() -> void:
 	d.undo()
 	check("undo and redo identify each legacy step despite its repeated op ID",
 		d.ops == [older] and d.redo() == newer and d.ops == [older, newer])
-	d.on_sync_reply(reply(d, ["pp1"], d.in_flight_seq))
-	d.on_sync_reply(reply(d, ["pp1", "pp1"], d.in_flight_seq))
+	d.on_sync_reply(reply(d, ["pp1"], d.requests.awaiting.get("sync", -1)))
+	d.on_sync_reply(reply(d, ["pp1", "pp1"], d.requests.awaiting.get("sync", -1)))
 	check("confirmation identifies the later legacy node by position", d.history_confirmed == nodes[1])
 
 
@@ -259,7 +259,7 @@ var _mirror_steps := []    # the window's tree each time a sync went out: [{sync
 func _answer(d: Document, c: FakeClient, failed: Array = []) -> void:
 	"""Answer the sync in flight as FreeCAD would: every op ok but `failed` (so the next state goes out). First note
 	the window's tree as it stands with that sync sent: the worker's after the same syncs must equal it."""
-	if not d.in_flight: return
+	if not d.requests.in_flight: return
 	var req: Dictionary = c.last_of("sync")
 	_mirror_steps.append({"syncs": c.syncs().size(), "window": d.model_history_tree.export(), "ops": d.ops.duplicate(true)})
 	var statuses := []
@@ -343,7 +343,7 @@ func _test_apply_branch() -> void:
 	check("the report names both the skipped board and the refused move",
 		d._last_branch_notice.contains("Applied 0 steps") and d._last_branch_notice.contains("Board 2 missing")
 		and d._last_branch_notice.contains(name.call(b.id)))
-	check("the document resyncs without the refused branch copy", d.in_flight and d.op_of(refused).is_empty())
+	check("the document resyncs without the refused branch copy", d.requests.in_flight and d.op_of(refused).is_empty())
 	_answer(d, c)
 	var comparison := _worker_tree(d, c, [refused])
 	check("worker and window agree on every branch source, including undo and refusal cleanup",
@@ -372,7 +372,7 @@ func _test_history_mirror() -> void:
 		c.last_of("sync").oplog.ops.slice(-2) == [bad, later])
 	_answer(d, c, [bad.id])
 	check("the document resyncs the surviving rectangle after refusal",
-		d.in_flight and c.last_of("sync").oplog.ops.back().id == later.id and d.op_of(bad.id).is_empty())
+		d.requests.in_flight and c.last_of("sync").oplog.ops.back().id == later.id and d.op_of(bad.id).is_empty())
 	_answer(d, c)
 	check("a rejection leaves no branch on the window's side", not d.model_history_tree.nodes.has(bad.id)
 		and d.model_history_tree.path_to(d.model_history_tree.current) == [a.id, b.id, mv.id, later.id])
@@ -489,9 +489,9 @@ func _init() -> void:
 	var t := make(); var d = t[0]; var c = t[1]; var seen = t[2]
 	d.ops.append(op("r1")); d.sync()
 	check("sync sends the whole op list with its seq", c.syncs().size() == 1 and c.last()["seq"] == 1
-		and c.last()["oplog"]["ops"].size() == 1 and c.last()["model"] == d.model_path and d.in_flight)
+		and c.last()["oplog"]["ops"].size() == 1 and c.last()["model"] == d.model_path and d.requests.in_flight)
 	d.on_sync_reply(reply(d, ["r1"], 1))
-	check("the answer for the current state is passed on", seen["answered"].size() == 1 and not d.in_flight)
+	check("the answer for the current state is passed on", seen["answered"].size() == 1 and not d.requests.in_flight)
 	check("its ops count as confirmed", d.confirmed_ids.has("r1"))
 	check("a change will be saved as the reply's revision", d.pending_rev == 1 and seen["saves"] == 1)
 	check("settled: idle", seen["idle"] == 1)
@@ -501,11 +501,11 @@ func _init() -> void:
 	d.ops.append(op("r1")); d.sync()
 	d.ops.append(op("r2")); d.sync()
 	d.ops.append(op("r3")); d.sync()
-	check("edits while one is in flight wait (one request)", c.syncs().size() == 1 and d.dirty and d.seq == 3)
+	check("edits while one is in flight wait (one request)", c.syncs().size() == 1 and d.requests.dirty and d.seq == 3)
 	d.on_sync_reply(reply(d, ["r1"], 1))
 	check("the out-of-date answer is not shown", seen["answered"].is_empty() and not d.confirmed_ids.has("r1"))
 	check("then the latest list goes, once", c.syncs().size() == 2 and c.last()["seq"] == 3
-		and c.last()["oplog"]["ops"].size() == 3 and not d.dirty and d.in_flight)
+		and c.last()["oplog"]["ops"].size() == 3 and not d.requests.dirty and d.requests.in_flight)
 	check("not idle while catching up", seen["idle"] == 0)
 	d.on_sync_reply(reply(d, ["r1", "r2", "r3"], 3))
 	check("the current answer is shown", seen["answered"].size() == 1 and d.confirmed_ids.size() == 3)
@@ -522,7 +522,7 @@ func _init() -> void:
 	d.ops.append(op("r1")); d.sync()
 	d.on_sync_reply({"ok": false, "error": "boom", "seq": 1})
 	check("a worker error is reported, nothing confirmed", seen["failed"] == ["boom"] and seen["answered"].is_empty()
-		and not d.in_flight and d.confirmed_ids.is_empty())
+		and not d.requests.in_flight and d.confirmed_ids.is_empty())
 
 	# --- no change: nothing new to save ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
@@ -546,7 +546,7 @@ func _init() -> void:
 	var before: int = c.syncs().size()
 	d.on_link_up()
 	check("link back with a request lost in flight: send the model again", c.syncs().size() == before + 1
-		and c.last()["seq"] == d.seq and d.in_flight)
+		and c.last()["seq"] == d.seq and d.requests.in_flight)
 
 	# --- opening ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
@@ -625,6 +625,21 @@ func _init() -> void:
 	d.on_sync_reply(reply(d, ["r1"], old_seq))
 	check("the old model's answer, still on its way, is ignored", seen["answered"].is_empty() and d.confirmed_ids.is_empty())
 
+	# H611: a switch while FreeCAD's save is loading used to leave the reload in the sync's place for the next model.
+	t = make(); d = t[0]; c = t[1]; seen = t[2]
+	d.on_opened({"ok": true, "rev": 1, "ops": []}, true)
+	d.on_outside_save(outside_save(d))
+	var loading: Dictionary = c.last_of("reload")
+	d.reset(); d.open("/tmp/doc-b.FCStd", false)
+	d.accept_open(open_reply(c.last_of("open"), []))
+	check("a switch while a reload is out: the new model's first sync goes", c.last()["cmd"] == "sync"
+		and c.last()["model"] == "/tmp/doc-b.FCStd" and c.last()["oplog"]["ops"].is_empty())
+	d.on_reload_reply(reload_reply(loading, [op("r1")]))
+	d.on_sync_reply(reply(d, [], c.last()["seq"]))
+	d.ops.append(op("r2")); d.sync()
+	check("the old reload's answer is ignored and the new model's edits go",
+		d.ops == [op("r2")] and c.last()["oplog"]["ops"] == [op("r2")] and seen["answered"].size() == 1)
+
 	# --- late replies (T70): an open for a model since left, a reply from before a reconnect, lifecycle replies ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	d.open("/tmp/doc-a.FCStd", false)
@@ -646,7 +661,7 @@ func _init() -> void:
 	d.ops.append(op("r1")); d.sync()
 	d.on_sync_reply({"ok": true, "cmd": "flush", "seq": null})
 	d.on_sync_reply({"ok": true, "cmd": "bye"})
-	check("a lifecycle reply doesn't touch sync state", d.in_flight and seen["answered"].is_empty() and seen["idle"] == 0
+	check("a lifecycle reply doesn't touch sync state", d.requests.in_flight and seen["answered"].is_empty() and seen["idle"] == 0
 		and seen["failed"].is_empty())
 
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
@@ -657,13 +672,13 @@ func _init() -> void:
 	d.ops.append(op("r2")); d.sync()                    # an edit while that resend is in flight
 	var syncs_before: int = c.syncs().size()
 	d.on_sync_reply(reply(d, ["r1"], lost_seq))         # an answer from before the restart
-	check("a reply from before a reconnect doesn't clear in_flight", d.in_flight and d.dirty
+	check("a reply from before a reconnect doesn't clear in_flight", d.requests.in_flight and d.requests.dirty
 		and c.syncs().size() == syncs_before and seen["answered"].is_empty())
 	d.on_sync_reply(reply(d, ["r1"], c.syncs().back()["seq"]))
 	check("the resend's answer sends the next state", c.syncs().size() == syncs_before + 1
-		and c.last()["oplog"]["ops"].size() == 2 and d.in_flight)
+		and c.last()["oplog"]["ops"].size() == 2 and d.requests.in_flight)
 	d.on_sync_reply(reply(d, ["r1", "r2"], d.seq))
-	check("and that one is shown", seen["answered"].size() == 1 and not d.in_flight)
+	check("and that one is shown", seen["answered"].size() == 1 and not d.requests.in_flight)
 
 	# --- drawing requests are consumed by the next send, idle or busy ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
@@ -676,13 +691,13 @@ func _init() -> void:
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	d.sync()
 	d.request_drawing()
-	check("drawing request during sync waits", c.syncs().size() == 1 and d.dirty and not c.last()["drawing"])
+	check("drawing request during sync waits", c.syncs().size() == 1 and d.requests.dirty and not c.last()["drawing"])
 	d.ops.append(op("r1")); d.sync()
 	d.request_drawing()
 	d.on_sync_reply(reply(d, [], 1))
 	check("busy drawing requests coalesce with latest edits into the follow-up", c.syncs().size() == 2
 		and c.last()["drawing"] == true and c.last()["seq"] == d.seq
-		and c.last()["oplog"]["ops"].size() == 1 and not d.dirty and d.in_flight)
+		and c.last()["oplog"]["ops"].size() == 1 and not d.requests.dirty and d.requests.in_flight)
 	d.on_sync_reply(reply(d, ["r1"], d.seq))
 	check("drawing reply settles without an extra request", c.syncs().size() == 2 and seen["idle"] == 1)
 	d.sync()
@@ -727,16 +742,16 @@ func _init() -> void:
 	d.on_sync_reply(reply(d, ["r1", "r2"], d.seq, {"rev": 4}))
 	var fl: Dictionary = c.last()
 	check("then it asks the worker to save this model", fl["cmd"] == "flush" and fl["model"] == d.model_path
-		and fl["seq"] == d.close_seq)
+		and fl["seq"] == d.requests.awaiting.get("flush", -1))
 	d.on_flush_reply({"ok": false, "cmd": "flush", "seq": fl["seq"], "saved": [],
 		"failed": [{"model": d.model_path, "rev": 4, "error": "PermissionError: the folder x is read-only"}],
 		"error": "couldn't save doc-test.FCStd: PermissionError: the folder x is read-only"})
 	check("a flush that couldn't save blocks closing, with the reason", closes["ready"] == 0 and not d.closing
 		and closes["blocked"] == ["the folder x is read-only"])
-	check("Retry asks again", not d.begin_close() and c.last()["cmd"] == "flush" and c.last()["seq"] == d.close_seq)
-	d.on_flush_reply({"ok": false, "cmd": "flush", "seq": d.close_seq - 1, "saved": [], "failed": []})
+	check("Retry asks again", not d.begin_close() and c.last()["cmd"] == "flush" and c.last()["seq"] == d.requests.awaiting.get("flush", -1))
+	d.on_flush_reply({"ok": false, "cmd": "flush", "seq": d.requests.awaiting.get("flush", -1) - 1, "saved": [], "failed": []})
 	check("an answer to an older flush doesn't decide", closes["blocked"].size() == 1 and closes["ready"] == 0)
-	var retry_seq: int = d.close_seq
+	var retry_seq: int = d.requests.awaiting.get("flush", -1)
 	d.on_saved({"cmd": "saved", "model": d.model_path, "rev": 4})
 	check("a save landing clears the failure", d.save_error == "" and not d.unsaved())
 	d.on_flush_reply({"ok": true, "cmd": "flush", "seq": retry_seq, "saved": [{"model": d.model_path, "rev": 4}], "failed": []})
@@ -803,7 +818,7 @@ func _init() -> void:
 	check("an action drawn while the reload is out waits for it (no sync on the old file)", c.syncs().is_empty())
 	d.on_sync_reply(reply(d, ["r1", "r2", "r3"], rl["seq"]))
 	check("a sync answer can't pass for the reload's",
-		d.outside_seq == rl["seq"] and d.in_flight and seen.answered.is_empty() and d.last_answer.is_empty())
+		d.requests.awaiting.get("reload", -1) == rl["seq"] and d.requests.in_flight and seen.answered.is_empty() and d.last_answer.is_empty())
 	d.on_reload_reply(reload_reply(rl, [op("r1")], {"rev": 2, "changed": ["b1"], "removed": ["b2"], "dropped": [op("r2")]}))
 	check("the reload's ops are the list, with the action drawn meanwhile on top",
 		d.ops.map(func(o): return o["id"]) == ["r1", "r3"] and seen.answered.size() == 1 and seen.answered[0].cmd == "reload")
@@ -826,18 +841,18 @@ func _init() -> void:
 	d.on_link_up()
 	var retry: Dictionary = c.last_of("reload")
 	check("reconnecting with a reload out sends another reload with a fresh sequence",
-		retry["cmd"] == "reload" and retry["seq"] > original_reload["seq"] and d.in_flight)
+		retry["cmd"] == "reload" and retry["seq"] > original_reload["seq"] and d.requests.in_flight)
 	check("a reload retry after reconnect carries the last accepted board snapshot",
 		retry.get("previous_boards") == visible_boards and original_reload.get("previous_boards") == visible_boards)
 	d.on_reload_reply(error_reply(original_reload, "stale reply"))
-	check("the lost reload's reply leaves the retry in flight", errors.is_empty() and d.outside_seq == retry["seq"])
+	check("the lost reload's reply leaves the retry in flight", errors.is_empty() and d.requests.awaiting.get("reload", -1) == retry["seq"])
 	c.drain()
 	d.on_reload_reply(error_reply(retry, "Invalid project file"))
 	check("a failed reload keeps the save pending and emits its error without sending anything",
-		d.outside.get("rev") == 2 and d.outside_seq == -1 and not d.in_flight
+		d.outside.get("rev") == 2 and not d.resolving() and not d.requests.in_flight
 		and errors == ["Invalid project file"] and c.drain().is_empty())
 	d.ops.append(op("r3")); d.sync()
-	check("further actions wait for the choice after a failed reload", d.dirty and c.drain().is_empty())
+	check("further actions wait for the choice after a failed reload", d.requests.dirty and c.drain().is_empty())
 
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	d.on_opened({"ok": true, "rev": 2, "ops": [op("r1")]}, true)
@@ -882,7 +897,7 @@ func _init() -> void:
 	var forced: Dictionary = c.last_of("reload")
 	check("'Use FreeCAD's version' reloads even with a sync out", forced["cmd"] == "reload")
 	d.on_sync_reply(reply(d, ["r1", "r2"], forced["seq"] - 1))
-	check("the stuck sync's late answer then counts for nothing", seen["answered"].is_empty() and d.outside_seq == forced["seq"])
+	check("the stuck sync's late answer then counts for nothing", seen["answered"].is_empty() and d.requests.awaiting.get("reload", -1) == forced["seq"])
 
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	d.kept_mine.connect(func(r): kept.append(r))
@@ -908,7 +923,7 @@ func _init() -> void:
 	c.drain()
 	d.on_link_up()
 	check("reconnecting while waiting for actions starts a new wait without sending a sync",
-		c.drain().is_empty() and d.dirty and waits[0] == 2)
+		c.drain().is_empty() and d.requests.dirty and waits[0] == 2)
 	d.send_keep_mine()
 	var kept_request: Dictionary = c.last_of("keep_mine")
 	d.on_keep_mine_reply(keep_mine_reply(kept_request))
@@ -958,8 +973,8 @@ func _init() -> void:
 	d.on_outside_save(outside_save(d, true))
 	d.on_sync_reply(error_reply(c.last_of("sync"), "OpError: boom"))
 	check(h098_checks[2],
-		landed[0] == 0 and c.last().get("cmd", "") != "reload" and d.outside_seq == -1
-		and d.dirty and d.outside.get("hold_sync", false))
+		landed[0] == 0 and c.last().get("cmd", "") != "reload" and not d.resolving()
+		and d.requests.dirty and d.outside.get("hold_sync", false))
 
 	# 4. failed keep_mine keeps the outside save pending and sync held
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
@@ -1061,7 +1076,7 @@ func _init() -> void:
 	var km_retry: Dictionary = c.last_of("keep_mine")
 	d.on_keep_mine_reply(keep_mine_reply(km_first, {"rev": 2}))   # late reply for old seq is ignored
 	check("H590 late keep_mine reply from lost worker seq is ignored",
-		h590_kept.is_empty() and d.saved_rev == 1 and d._outside_command == "keep_mine")
+		h590_kept.is_empty() and d.saved_rev == 1 and d.requests.awaiting.has("keep_mine"))
 	var unrec_reply := error_reply(km_retry, "Napkin lost the FreeCAD worker while saving your version and can’t confirm whether the file on disk was updated. Your pending edits are still in this window.")
 	unrec_reply["recoverable"] = false
 	unrec_reply["uncertain"] = true
@@ -1075,7 +1090,7 @@ func _init() -> void:
 		and h590_kept.is_empty() and h590_failed.size() == 1
 		and d.outside.get("keep_unrecoverable", false) and d.outside.get("keep_uncertain", false)
 		and d.outside.get("hold_sync", false)
-		and d.dirty and d.ops.size() == 2 and d.saved_rev == 1 and c.drain().is_empty() and not d.begin_close())
+		and d.requests.dirty and d.ops.size() == 2 and d.saved_rev == 1 and c.drain().is_empty() and not d.begin_close())
 
 	# 2. Retry succeeds when exact keep_token landed on disk (aside: null, rev: 2, new session_id): syncs pending ops once
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
@@ -1121,7 +1136,7 @@ func _init() -> void:
 	d.on_sync_reply(reply(d, ["r1"], sync_old["seq"], {"rev": 1}))
 	check("delivering two sync replies in the wrong order: the older one changes nothing",
 		sync_new["seq"] > sync_old["seq"] and answered_after_new == 1 and seen["answered"].size() == 1
-		and seen["saves"] == saves_after_new and d.pending_rev == 2 and not d.in_flight)
+		and seen["saves"] == saves_after_new and d.pending_rev == 2 and not d.requests.in_flight)
 
 	# --- rejections take what built on them (T16, Q7, H109) ---
 	t = make(); d = t[0]

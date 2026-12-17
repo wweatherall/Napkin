@@ -26,7 +26,7 @@ func run() -> void:
 	var t0 := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 8000:
 		if m.ui_sync.text.begins_with("✗"): notes[m.ui_sync.text] = true
-		if not notes.is_empty() and not m.doc.dirty and not m.doc.in_flight: break    # rejected and settled (T48)
+		if not notes.is_empty() and not m.doc.busy(): break    # rejected and settled (T48)
 		await harness._frames(1)
 	await harness._wait_wave()
 	var left := []

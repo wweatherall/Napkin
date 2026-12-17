@@ -93,7 +93,6 @@ var fx_test := false
 var suite := ""           # --<name>test: the test suite tests.gd runs ("quick", "face", ...)
 var true_latency := false   # recording: hold each FreeCAD reply until the video clock has run FreeCAD's real time
 var movie_clock := 0.0
-var sent_clock := {}
 var held_resp: Dictionary = {}
 var fast_test := false    # --fast: any suite at the quick test's pace (T48; not for recordings)
 const OVERLAY_BIAS := 0.001  # tunable: How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). (W11, W12)
@@ -248,7 +247,7 @@ func _ready() -> void:
 	doc.sync_started.connect(func(): pres.guide_layer.rebuild_guides(doc.ops))
 	doc.sync_started.connect(func(): pres.profiles.apply_drawing_edits(doc.ops, doc.consumed_rects()))
 	if true_latency:
-		doc.sent.connect(func(n: int): sent_clock[n] = movie_clock)
+		doc.requests.clock = func() -> int: return int(movie_clock * 1000.0)
 		doc.defer_sync_reply = _hold_recorded_reply
 	doc.answered.connect(_on_answered)
 	doc.prediction_ready.connect(pres.draft_layer.draw_prediction)
@@ -684,16 +683,8 @@ func _bind_worker_replies() -> void:
 		"inspect_properties": properties.on_reply,
 		"length": measure.on_length,
 		"set_units": measure.on_set_units_reply,
-		"sync": doc.on_sync_reply,
-		"saved": doc.on_saved,
-		"save_failed": doc.on_save_failed,
-		"save_check": doc.on_save_check,
-		"flush": doc.on_flush_reply,
-		"outside_save": doc.on_outside_save,
-		"reload": doc.on_reload_reply,
-		"keep_mine": doc.on_keep_mine_reply,
 		"export_progress": menus.on_export_progress,
-	}
+	}.merged(doc.reply_handlers())
 	client.unhandled_error.connect(func(reason): status.worker_message("✗ worker error: %s" % reason))
 
 
@@ -727,8 +718,6 @@ func _on_answered(resp: Dictionary) -> void:
 		ui.model_history_panel.invalidate()
 	else:
 		var ok_note: String = pres.board_view.apply_sync(result, rejections, status)
-		if true_latency:
-			doc.last_sync_ms = int((movie_clock - float(sent_clock.get(doc.seq, movie_clock))) * 1000.0)
 		if status.sync_answer(doc.last_sync_ms, result.get("how", "") == "rebuilt",
 				rejections.reject_note, ok_note, live_prefs._startup_prefs_problem):
 			live_prefs._startup_prefs_problem = ""
@@ -750,8 +739,7 @@ func _process(delta: float) -> void:
 	movie_clock += delta
 	worker.watch_worker(delta)
 	if not held_resp.is_empty():
-		var waited: float = movie_clock - float(sent_clock.get(int(held_resp["seq"]), movie_clock))
-		if waited * 1000.0 >= float(held_resp["wall_ms"]):
+		if doc.requests.waited_ms(int(held_resp["seq"])) >= int(held_resp["wall_ms"]):
 			var r := held_resp
 			held_resp = {}
 			r["_released"] = true

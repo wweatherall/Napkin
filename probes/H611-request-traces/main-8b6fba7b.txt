@@ -1,0 +1,269 @@
+
+
+== rapid_edits
+- three edits in a row: one request, two wait
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=1
+  state seq=3 in_flight=true busy=true ops=["r1", "r2", "r3"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- a reply with a made-up seq counts for nothing
+  state seq=3 in_flight=true busy=true ops=["r1", "r2", "r3"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- the first answer arrives: the latest state goes once, not shown
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1", "r2", "r3"], outdir=/tmp/trace, seq=3
+  state seq=3 in_flight=true busy=true ops=["r1", "r2", "r3"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- the same answer again (duplicate)
+  state seq=3 in_flight=true busy=true ops=["r1", "r2", "r3"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- the latest answer is shown
+  event answered sync
+  event idle
+  state seq=3 in_flight=false busy=false ops=["r1", "r2", "r3"] confirmed=["r1", "r2", "r3"] answer=ef57932e rev=2/1 save_error='' closing=false outside=[]
+- and again (duplicate)
+  state seq=3 in_flight=false busy=false ops=["r1", "r2", "r3"] confirmed=["r1", "r2", "r3"] answer=ef57932e rev=2/1 save_error='' closing=false outside=[]
+- a failed sync for the latest state
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1", "r2", "r3", "r4"], outdir=/tmp/trace, seq=4
+  state seq=4 in_flight=true busy=true ops=["r1", "r2", "r3", "r4"] confirmed=["r1", "r2", "r3"] answer=ef57932e rev=2/1 save_error='' closing=false outside=[]
+- its error
+  event sync_failed OpError: boom
+  event idle
+  state seq=4 in_flight=false busy=false ops=["r1", "r2", "r3", "r4"] confirmed=["r1", "r2", "r3"] answer=ef57932e rev=2/1 save_error='' closing=false outside=[]
+
+== undo_while_pending
+- two edits
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=1
+  state seq=2 in_flight=true busy=true ops=["r1", "r2"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- undo while the first is out
+  event op_removed r2
+  state seq=3 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- the first answer
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=3
+  state seq=3 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- the undone state's answer
+  event answered sync
+  event idle
+  state seq=3 in_flight=false busy=false ops=["r1"] confirmed=["r1"] answer=3468be9c rev=2/1 save_error='' closing=false outside=[]
+- redo
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1", "r2"], outdir=/tmp/trace, seq=4
+  state seq=4 in_flight=true busy=true ops=["r1", "r2"] confirmed=["r1"] answer=3468be9c rev=2/1 save_error='' closing=false outside=[]
+- its answer
+  event answered sync
+  event idle
+  state seq=4 in_flight=false busy=false ops=["r1", "r2"] confirmed=["r1", "r2"] answer=88fd72dd rev=2/1 save_error='' closing=false outside=[]
+
+== model_switch
+- an edit
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=1
+  state seq=1 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- switch to model b while it is out
+  sent cmd=open, fresh=false, model=/tmp/trace-b.FCStd, seq=3
+  state seq=3 in_flight=true busy=true ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- the old model's answer
+  event idle
+  state seq=3 in_flight=false busy=false ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- a quick switch to c
+  sent cmd=open, fresh=false, model=/tmp/trace-c.FCStd, seq=5
+  state seq=5 in_flight=false busy=false ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- b's open answer is not current
+  event current=false
+  state seq=5 in_flight=false busy=false ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- c's open answer is current and adopted
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-c.FCStd, oplog=["r9"], outdir=/tmp/trace, seq=6
+  event current=true
+  state seq=6 in_flight=true busy=true ops=["r9"] confirmed=["r9"] answer= rev=3/3 save_error='' closing=false outside=[]
+- its sync answer
+  event answered sync
+  event idle
+  state seq=6 in_flight=false busy=false ops=["r9"] confirmed=["r9"] answer=352ec409 rev=3/3 save_error='' closing=false outside=[]
+- a save event for another model is not ours
+  state seq=6 in_flight=false busy=false ops=["r9"] confirmed=["r9"] answer=352ec409 rev=3/3 save_error='' closing=false outside=[]
+- one for this model is
+  state seq=6 in_flight=false busy=false ops=["r9"] confirmed=["r9"] answer=352ec409 rev=3/3 save_error='' closing=false outside=[]
+
+== reconnect
+- an edit
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=1
+  state seq=1 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- a second edit waits
+  state seq=2 in_flight=true busy=true ops=["r1", "r2"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- the link comes back: the model goes again
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1", "r2"], outdir=/tmp/trace, seq=3
+  state seq=3 in_flight=true busy=true ops=["r1", "r2"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- the lost request's answer counts for nothing
+  state seq=3 in_flight=true busy=true ops=["r1", "r2"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- the new answer is shown
+  event answered sync
+  event idle
+  state seq=3 in_flight=false busy=false ops=["r1", "r2"] confirmed=["r1", "r2"] answer=88fd72dd rev=2/1 save_error='' closing=false outside=[]
+- not opened yet: the link coming back sends open
+  sent cmd=open, fresh=false, model=/tmp/trace-a.FCStd, seq=4
+  state seq=4 in_flight=false busy=false ops=["r1", "r2"] confirmed=["r1", "r2"] answer=88fd72dd rev=2/1 save_error='' closing=false outside=[]
+
+== outside_reload
+- an edit
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=1
+  state seq=1 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- FreeCAD saves while it is out: wait
+  event outside_waiting
+  state seq=1 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- an edit while waiting
+  state seq=2 in_flight=true busy=true ops=["r1", "r2"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- the first lands: the latest goes
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1", "r2"], outdir=/tmp/trace, seq=2
+  state seq=2 in_flight=true busy=true ops=["r1", "r2"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- it lands: reload
+  sent cmd=reload, model=/tmp/trace-a.FCStd, outdir=/tmp/trace, previous_boards=..., seq=3
+  event answered sync
+  event outside_actions_landed
+  state seq=3 in_flight=true busy=true ops=["r1", "r2"] confirmed=["r1", "r2"] answer=88fd72dd rev=2/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- an edit during the reload waits
+  state seq=4 in_flight=true busy=true ops=["r1", "r2", "r3"] confirmed=["r1", "r2"] answer=88fd72dd rev=2/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- a sync answer during the reload counts for nothing
+  state seq=4 in_flight=true busy=true ops=["r1", "r2", "r3"] confirmed=["r1", "r2"] answer=88fd72dd rev=2/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- the reload answer: r3 goes on top
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1", "r3"], outdir=/tmp/trace, seq=5
+  event op_removed r2
+  event answered reload
+  state seq=5 in_flight=true busy=true ops=["r1", "r3"] confirmed=["r1"] answer=7ba716bd rev=4/4 save_error='' closing=false outside=[]
+- its sync answer
+  event answered sync
+  event idle
+  state seq=5 in_flight=false busy=false ops=["r1", "r3"] confirmed=["r1", "r3"] answer=82a05d1e rev=4/4 save_error='' closing=false outside=[]
+
+== newer_outside_save
+- FreeCAD saves with nothing out: reload at once
+  sent cmd=reload, model=/tmp/trace-a.FCStd, outdir=/tmp/trace, seq=1
+  state seq=1 in_flight=true busy=true ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- FreeCAD saves again while it loads
+  state seq=1 in_flight=true busy=true ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- the first reload's answer: reload again
+  sent cmd=reload, model=/tmp/trace-a.FCStd, outdir=/tmp/trace, previous_boards=..., seq=2
+  event answered reload
+  state seq=2 in_flight=true busy=true ops=[] confirmed=[] answer=4f53cda1 rev=2/2 save_error='' closing=false outside=["freecad", "rev", "unsaved"]
+- the second answer: idle
+  event answered reload
+  event idle
+  state seq=2 in_flight=false busy=false ops=[] confirmed=[] answer=4f53cda1 rev=3/3 save_error='' closing=false outside=[]
+
+== failed_reload_then_keep_mine
+- FreeCAD saves: reload
+  sent cmd=reload, model=/tmp/trace-a.FCStd, outdir=/tmp/trace, seq=1
+  state seq=1 in_flight=true busy=true ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- the reload fails: held
+  event outside_failed bad file
+  state seq=1 in_flight=false busy=false ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- an edit is held
+  state seq=2 in_flight=false busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- keep mine
+  sent cmd=keep_mine, keep_token=<token>, model=/tmp/trace-a.FCStd, outdir=/tmp/trace, retry=false, seq=3
+  state seq=3 in_flight=false busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync", "keep_token"]
+- a stale keep_mine answer
+  state seq=3 in_flight=false busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync", "keep_token"]
+- the keep_mine answer: the held edit goes
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=3
+  event kept_mine
+  state seq=3 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/5 save_error='' closing=false outside=[]
+- its answer
+  event answered sync
+  event idle
+  state seq=3 in_flight=false busy=false ops=["r1"] confirmed=["r1"] answer=3468be9c rev=2/5 save_error='' closing=false outside=[]
+- FreeCAD saves again: reload
+  sent cmd=reload, model=/tmp/trace-a.FCStd, outdir=/tmp/trace, previous_boards=..., seq=4
+  state seq=4 in_flight=true busy=true ops=["r1"] confirmed=["r1"] answer=3468be9c rev=2/5 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- keep mine after a failed reload, then unrecoverable
+  sent cmd=keep_mine, keep_token=<token>, model=/tmp/trace-a.FCStd, outdir=/tmp/trace, retry=false, seq=5
+  event outside_failed bad
+  state seq=5 in_flight=false busy=false ops=["r1"] confirmed=["r1"] answer=3468be9c rev=2/5 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync", "keep_token", "keep_unrecoverable", "keep_uncertain"]
+- the link comes back: no retry, held
+  event outside_waiting
+  state seq=5 in_flight=false busy=true ops=["r1"] confirmed=["r1"] answer=3468be9c rev=2/5 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync", "keep_token", "keep_unrecoverable", "keep_uncertain"]
+
+== reconnect_during_outside
+- FreeCAD saves: reload
+  sent cmd=reload, model=/tmp/trace-a.FCStd, outdir=/tmp/trace, seq=1
+  state seq=1 in_flight=true busy=true ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- the link comes back: the reload goes again
+  sent cmd=reload, model=/tmp/trace-a.FCStd, outdir=/tmp/trace, seq=2
+  state seq=2 in_flight=true busy=true ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- its answer
+  event answered reload
+  event idle
+  state seq=2 in_flight=false busy=false ops=[] confirmed=[] answer=4f53cda1 rev=2/2 save_error='' closing=false outside=[]
+- an edit
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=3
+  state seq=3 in_flight=true busy=true ops=["r1"] confirmed=[] answer=4f53cda1 rev=2/2 save_error='' closing=false outside=[]
+- FreeCAD saves while it is out
+  event outside_waiting
+  state seq=3 in_flight=true busy=true ops=["r1"] confirmed=[] answer=4f53cda1 rev=2/2 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- the link comes back before the choice: held, asks
+  event outside_waiting
+  state seq=3 in_flight=false busy=true ops=["r1"] confirmed=[] answer=4f53cda1 rev=2/2 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- keep mine
+  sent cmd=keep_mine, keep_token=<token>, model=/tmp/trace-a.FCStd, outdir=/tmp/trace, retry=false, seq=4
+  state seq=4 in_flight=false busy=true ops=["r1"] confirmed=[] answer=4f53cda1 rev=2/2 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync", "keep_token"]
+- the link comes back during keep_mine: retried with the same token
+  sent cmd=keep_mine, keep_token=<token>, model=/tmp/trace-a.FCStd, outdir=/tmp/trace, retry=true, seq=5
+  state seq=5 in_flight=false busy=true ops=["r1"] confirmed=[] answer=4f53cda1 rev=2/2 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync", "keep_token"]
+- its answer: the edit goes
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=5
+  event kept_mine
+  state seq=5 in_flight=true busy=true ops=["r1"] confirmed=[] answer=4f53cda1 rev=2/4 save_error='' closing=false outside=[]
+
+== close_waits_for_disk
+- an edit
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=1
+  state seq=1 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- close while it is out: wait
+  event can close now=false
+  state seq=1 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=true outside=[]
+- its answer: flush
+  sent cmd=flush, model=/tmp/trace-a.FCStd, seq=1
+  event answered sync
+  event idle
+  state seq=1 in_flight=false busy=false ops=["r1"] confirmed=["r1"] answer=3468be9c rev=2/1 save_error='' closing=true outside=[]
+- a flush answer with another seq doesn't decide
+  state seq=1 in_flight=false busy=false ops=["r1"] confirmed=["r1"] answer=3468be9c rev=2/1 save_error='' closing=true outside=[]
+- the save fails: blocked with the reason
+  event close_blocked read-only
+  state seq=1 in_flight=false busy=false ops=["r1"] confirmed=["r1"] answer=3468be9c rev=2/1 save_error='read-only' closing=false outside=[]
+- retry
+  sent cmd=flush, model=/tmp/trace-a.FCStd, seq=1
+  event can close now=false
+  state seq=1 in_flight=false busy=false ops=["r1"] confirmed=["r1"] answer=3468be9c rev=2/1 save_error='read-only' closing=true outside=[]
+- the save lands
+  state seq=1 in_flight=false busy=false ops=["r1"] confirmed=["r1"] answer=3468be9c rev=2/2 save_error='' closing=true outside=[]
+- the retried flush answers: close
+  event close_ready
+  state seq=1 in_flight=false busy=false ops=["r1"] confirmed=["r1"] answer=3468be9c rev=2/2 save_error='' closing=false outside=[]
+- an edit, then close and cancel
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1", "r2"], outdir=/tmp/trace, seq=2
+  state seq=2 in_flight=true busy=true ops=["r1", "r2"] confirmed=["r1"] answer=3468be9c rev=2/2 save_error='' closing=false outside=[]
+- its answer: idle, no flush
+  event answered sync
+  event idle
+  state seq=2 in_flight=false busy=false ops=["r1", "r2"] confirmed=["r1", "r2"] answer=88fd72dd rev=3/2 save_error='' closing=false outside=[]
+
+== drawing_while_pending
+- an edit
+  sent cmd=sync, delay_ms=0, drawing=false, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=1
+  state seq=1 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- ask for the drawing while it is out
+  state seq=2 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- the answer: the drawing goes with the next sync
+  sent cmd=sync, delay_ms=0, drawing=true, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=2
+  state seq=2 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- ask with nothing out
+  sent cmd=sync, delay_ms=0, drawing=true, model=/tmp/trace-a.FCStd, oplog=["r1"], outdir=/tmp/trace, seq=3
+  event answered sync
+  event idle
+  state seq=3 in_flight=true busy=true ops=["r1"] confirmed=["r1"] answer=3468be9c rev=2/1 save_error='' closing=false outside=[]
+
+== switch_during_reload
+- FreeCAD saves: reload
+  sent cmd=reload, model=/tmp/trace-a.FCStd, outdir=/tmp/trace, seq=1
+  state seq=1 in_flight=true busy=true ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=["freecad", "rev", "unsaved", "hold_sync"]
+- switch to b while it loads
+  sent cmd=open, fresh=false, model=/tmp/trace-b.FCStd, seq=3
+  state seq=3 in_flight=true busy=true ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- b opens
+  state seq=4 in_flight=true busy=true ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- a's reload answer
+  state seq=4 in_flight=true busy=true ops=[] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]
+- an edit on b
+  state seq=5 in_flight=true busy=true ops=["r1"] confirmed=[] answer= rev=1/1 save_error='' closing=false outside=[]

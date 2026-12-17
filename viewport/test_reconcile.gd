@@ -145,7 +145,7 @@ func _run() -> void:
 	link = ConnectedClient.new()
 	document = m.doc
 	document.client = link
-	document.in_flight = false
+	document.requests.awaiting.erase("sync")
 	_base()
 	_undo_of_an_unanswered_move()
 	_rejected_move()
@@ -181,12 +181,12 @@ func _boards() -> Array:
 func answer(rejected := {}, boards: Variant = null) -> void:
 	"""Answer whatever is in flight (and what that sends next) the way FreeCAD would: every op ok but `rejected`."""
 	for i in 10:
-		if not document.in_flight: return
+		if not document.requests.in_flight: return
 		var ops := []
 		for op in link.last_of("sync").oplog.ops:
 			var oid: String = op.id
 			ops.append({"id": oid, "status": "error", "message": rejected[oid]} if rejected.has(oid) else {"id": oid, "type": op.type, "status": "ok"})
-		client.dispatch_reply({"cmd": "sync", "ok": true, "seq": document.in_flight_seq, "outdir": dir,
+		client.dispatch_reply({"cmd": "sync", "ok": true, "seq": document.requests.awaiting.get("sync", -1), "outdir": dir,
 			"result": {"ops": ops, "how": "applied", "rev": 1, "boards": _boards() if boards == null else boards}})
 
 
@@ -285,7 +285,7 @@ func _no_wave_rejections() -> void:
 		"size": [10, 10]})
 	document.sync()
 	var before: int = link.syncs().size()
-	client.dispatch_reply({"cmd": "sync", "ok": true, "seq": document.in_flight_seq, "outdir": dir, "result": {"how": "applied", "rev": 1,
+	client.dispatch_reply({"cmd": "sync", "ok": true, "seq": document.requests.awaiting.get("sync", -1), "outdir": dir, "result": {"how": "applied", "rev": 1,
 		"boards": _boards(), "ops": [{"id": "r1", "status": "ok"}, {"id": "pp1", "status": "ok"},
 		{"id": "r2", "status": "error", "message": "bad"}, {"id": "pp2", "status": "error", "message": "missing profile"},
 		{"id": "r3", "status": "ok"}]}})
@@ -326,14 +326,14 @@ func _cached_undo_and_stale_reply() -> void:
 		presenter.board_view.shown_key == base_key and node("b1") == base_node and ymin("b1") == 0.0
 		and presenter.cuts.body_cuts.b1.is_empty() and selection.shown_boards == _boards()
 		and doc.last_answer == last and answers.is_empty())
-	var stale_seq := doc.in_flight_seq
+	var stale_seq: int = doc.requests.awaiting.get("sync", -1)
 	doc.sync()
 	client.dispatch_reply({"cmd": "flush", "ok": true, "seq": stale_seq, "saved": [], "failed": []})
 	check("a flush with the sync's sequence leaves that sync in flight",
-		doc.in_flight and doc.in_flight_seq == stale_seq and answers.is_empty())
+		doc.requests.in_flight and doc.requests.awaiting.get("sync", -1) == stale_seq and answers.is_empty())
 	client.dispatch_reply({"cmd": "replay", "ok": true, "seq": stale_seq})
 	check("an obsolete replay reply cannot consume the pending sync",
-		doc.in_flight and doc.in_flight_seq == stale_seq and answers.is_empty())
+		doc.requests.in_flight and doc.requests.awaiting.get("sync", -1) == stale_seq and answers.is_empty())
 	client.dispatch_reply({"cmd": "sync", "ok": true, "seq": stale_seq, "outdir": dir,
 		"result": {"ops": [{"id": "r1", "status": "ok"}, {"id": "pp1", "status": "ok"}], "boards": []}})
 	check("a stale reply changes neither the accepted answer nor the screen",
@@ -397,7 +397,7 @@ func _answer_order() -> void:
 	moved[0].merge({"mesh": "b1-order.bin", "world_bbox": [0, 250, 0, 100, 300, 18]}, true)
 	document.ops.append({"id": "r4", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [900, 0, 0]}, "size": [10, 10]})
 	move("mv-order", 250, 0)
-	var reply := {"cmd": "sync", "ok": true, "seq": document.in_flight_seq, "outdir": dir, "result": {"how": "applied",
+	var reply := {"cmd": "sync", "ok": true, "seq": document.requests.awaiting.get("sync", -1), "outdir": dir, "result": {"how": "applied",
 		"rev": 1, "boards": moved, "ops": [{"id": "r1", "status": "ok"}, {"id": "pp1", "status": "ok"},
 		{"id": "r4", "status": "error", "message": "bad"}, {"id": "mv-order", "status": "ok"}]}}
 	_check_order("an answer is applied in one order: waves, drafts compared, boards shown, drafts settled, rejections out, reconciled",
@@ -415,7 +415,7 @@ func _answer_order() -> void:
 	var saved := _boards()
 	saved[0].merge({"mesh": "b1-saved.bin", "world_bbox": [0, 250, 0, 100, 300, 20]}, true)
 	document.send_reload()
-	var reload := {"cmd": "reload", "ok": true, "seq": document.outside_seq, "outdir": dir, "ops": document.ops.duplicate(true),
+	var reload := {"cmd": "reload", "ok": true, "seq": document.requests.awaiting.get("reload", -1), "outdir": dir, "ops": document.ops.duplicate(true),
 		"undo_floor": 0, "boards": saved, "changed": ["b1"]}
 	_check_order("a reload stages its waves, shows the save, then redraws guides and drawings",
 		_order_of(func(): client.dispatch_reply(reload)),
@@ -431,7 +431,7 @@ func _pending_drafts_through_a_reload() -> void:
 	var base := doc.ops.duplicate(true)
 	var old_node := node("b1")
 	doc.send_reload()
-	var reload_seq := doc.outside_seq
+	var reload_seq: int = doc.requests.awaiting.get("reload", -1)
 	move("mv7", 250, 0)
 	var made := {"id": "nb1", "type": "new_board", "body": "b9", "target": {"region": {}}}
 	m.doc.ops.append(made)

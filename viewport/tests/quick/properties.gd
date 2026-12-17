@@ -822,8 +822,8 @@ func _board_history() -> void:
 	var look: Dictionary = panel.wave_look()
 	harness._ok("the click starts the wave on that button at once: amber front, green behind, FreeCAD not yet answered (H425)",
 		look.get("state") == "pending" and look.get("front") == panel.amber and look.get("fill") == Palette.SHOWN_STEP
-		and _step_button(3).get_node_or_null("wave") != null and _step_button(3).get_meta("wave") == "pending" and m.doc.in_flight
-		and (_step_button(3).get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a == 0.0, [look, m.doc.in_flight])
+		and _step_button(3).get_node_or_null("wave") != null and _step_button(3).get_meta("wave") == "pending" and m.doc.requests.in_flight
+		and (_step_button(3).get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a == 0.0, [look, m.doc.requests.in_flight])
 	await harness._frames(6)
 	await harness._shot("history_wave_mid")
 	var held: float = panel.wave_look().get("at", 0.0)
@@ -1282,9 +1282,9 @@ func _board_angles() -> void:
 	var pending: Dictionary = presenter.waves.op_waves.get(oid, {})
 	var drawn := _displayed_bounds(presenter.body_tris.get(bid, PackedVector3Array()))
 	harness._ok("Yaw draws its turned board and starts the amber wave before FreeCAD answers",
-		m.doc.in_flight and m.doc.ops.size() == count + 1 and pending.get("state") == "pending"
+		m.doc.requests.in_flight and m.doc.ops.size() == count + 1 and pending.get("state") == "pending"
 		and presenter.draft_layer.drafts.has(oid) and _same_bounds(drawn, turned) and _same_bounds(harness._bbox(bid), before),
-		[drawn, pending.get("state"), m.doc.in_flight, m.doc.ops.size() - count])
+		[drawn, pending.get("state"), m.doc.requests.in_flight, m.doc.ops.size() - count])
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	harness._ok("FreeCAD confirms the same turned bounds and Yaw reads 90°",
@@ -1298,7 +1298,7 @@ func _board_angles() -> void:
 	oid = m.doc.ops.back().id
 	var pitched: Array = _displayed_bounds(presenter.body_tris.get(bid, PackedVector3Array()))
 	harness._ok("Leaving Pitch applies a second turned draft without undoing Yaw",
-		m.doc.in_flight and m.doc.ops.size() == count + 2 and presenter.draft_layer.drafts.has(oid) and not _same_bounds(pitched, turned))
+		m.doc.requests.in_flight and m.doc.ops.size() == count + 2 and presenter.draft_layer.drafts.has(oid) and not _same_bounds(pitched, turned))
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	var placement: Dictionary = panel.rotation_snapshot()

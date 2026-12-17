@@ -241,7 +241,7 @@ func _check_sibling_drafts(label: String, distance: float) -> void:
 			var bounds: AABB = piece.mesh.get_aabb()
 			placed.append(snappedf(bounds.position.x * 1000.0, 0.01))
 	placed.sort()
-	harness._ok(label, m.doc.in_flight and op.get("distance") == distance and placed.size() == 6
+	harness._ok(label, m.doc.requests.in_flight and op.get("distance") == distance and placed.size() == 6
 		and range(1, 6).all(func(i): return is_equal_approx(placed[i] - placed[i - 1], 150.0)), [op, placed])
 
 
