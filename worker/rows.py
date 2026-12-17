@@ -280,6 +280,31 @@ class RowActions:
             if placed is not None:
                 placed.setExpression("Placement", f"{row.Name}.Placement * SSLocalPlacement")
 
+    def _strip_pattern(self, body, pattern, datum=None, component=None):
+        """Take a row's pattern feature (and its axis datum) out of its Body, leaving the Body a clean, hidden
+        single-board definition (named `component` when given), for a Draft array to use."""
+        base_feat = pattern.BaseFeature
+        body.Tip = base_feat
+        body.removeObject(pattern)
+        self.doc.removeObject(pattern.Name)
+        if datum is not None:
+            body.removeObject(datum)
+            self.doc.removeObject(datum.Name)
+        if base_feat is not None:
+            base_feat.Visibility = True
+        body.AllowCompound = False
+        body.SSRole = "definition"
+        if component is not None:
+            body.ComponentName = component
+        body.Placement = App.Placement()
+        body.Visibility = False
+
+    def _strip_linear_pattern(self, body, lp, component):
+        """_strip_pattern for a LinearPattern row, with its RowAxis datum line if it has one."""
+        axis = lp.Direction[0] if (lp.Direction and lp.Direction[0] is not None
+                                   and lp.Direction[0].TypeId == "PartDesign::Line") else None
+        self._strip_pattern(body, lp, axis, component)
+
     def convert_linear_to_point(self, lp):
         """A56: convert a PartDesign::LinearPattern row to a Draft Point Link Array of the Body
         (Body hidden, Base=Body, Draft Points in Stations compound, X/Y/Z driven by upstream VarSet IntervalX)."""
@@ -303,23 +328,7 @@ class RowActions:
         lp_dist = bool(getattr(lp, "Distributed", False))
         lp_span = V(getattr(lp, "Span", V()))
 
-        # Strip LinearPattern (and any RowAxis datum line) from Body so Body is a clean single-board definition.
-        base_feat = lp.BaseFeature
-        row_axis = lp.Direction[0] if (lp.Direction and lp.Direction[0] is not None
-                                       and lp.Direction[0].TypeId == "PartDesign::Line") else None
-        body.Tip = base_feat
-        body.removeObject(lp)
-        self.doc.removeObject(lp.Name)
-        if row_axis is not None:
-            body.removeObject(row_axis)
-            self.doc.removeObject(row_axis.Name)
-        if base_feat is not None:
-            base_feat.Visibility = True
-        body.AllowCompound = False
-        body.SSRole = "definition"
-        body.ComponentName = lp_source
-        body.Placement = App.Placement()
-        body.Visibility = False
+        self._strip_linear_pattern(body, lp, lp_source)
 
         # Upstream VarSet holds editable IntervalX for regular/nudged Draft Points.
         spacing = self.doc.addObject("App::VarSet", "RowSpacing")
@@ -1055,19 +1064,7 @@ class RowActions:
         post_pattern = self.take_post_pattern_pushes(body, pp)
         self.rebind_outside_through(outside, pp_name, body)
 
-        base_feat = pp.BaseFeature
-        body.Tip = base_feat
-        body.removeObject(pp)
-        self.doc.removeObject(pp_name)
-        if ax_obj is not None:
-            body.removeObject(ax_obj)
-            self.doc.removeObject(ax_obj.Name)
-        if base_feat is not None:
-            base_feat.Visibility = True
-        body.AllowCompound = False
-        body.SSRole = "definition"
-        body.Placement = App.Placement()
-        body.Visibility = False
+        self._strip_pattern(body, pp, ax_obj)
 
         by_idx = {int(e.get("index", i)): dict(e) for i, e in enumerate(entries)}
         max_idx = max(by_idx) if by_idx else 0

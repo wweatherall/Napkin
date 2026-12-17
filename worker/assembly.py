@@ -467,22 +467,7 @@ class AssemblyActions:
                 post_pattern = self.take_post_pattern_pushes(body, lp)
                 self.rebind_outside_through(outside, lp.Name, body)
                 lp_dist, lp_span = bool(getattr(lp, "Distributed", False)), V(getattr(lp, "Span", V()))
-                base_feat = lp.BaseFeature
-                row_axis = lp.Direction[0] if (lp.Direction and lp.Direction[0] is not None
-                                               and lp.Direction[0].TypeId == "PartDesign::Line") else None
-                body.Tip = base_feat
-                body.removeObject(lp)
-                self.doc.removeObject(lp.Name)
-                if row_axis is not None:
-                    body.removeObject(row_axis)
-                    self.doc.removeObject(row_axis.Name)
-                if base_feat is not None:
-                    base_feat.Visibility = True
-                body.AllowCompound = False
-                body.SSRole = "definition"
-                body.ComponentName = lp_source
-                body.Placement = App.Placement()
-                body.Visibility = False
+                self._strip_linear_pattern(body, lp, lp_source)
                 import Draft
                 App.setActiveDocument(self.doc.Name)
                 arr_o = Draft.make_ortho_array(body, v_x=local_step, v_y=V(0, 1, 0), v_z=V(0, 0, 1),
