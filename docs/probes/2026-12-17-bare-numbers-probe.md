@@ -96,6 +96,10 @@ William accepted both suggestions (I-new-1):
 
 Measures written side by side add, but the sum isn't one value: `2 * 1' 6" 2"` is 2 × 1′ 6″ + 2″. Rare enough to leave.
 
+After feet, only a whole-number fraction counts as inches: `1' 6 / 2"` is 1′ 3″, but `1' 2.5 / 2"` is refused. It is refused, never misread.
+
+`10 * sin(30 deg) + 5 mm` is refused as a unit mismatch (it was before too), while `10 * sin(30) + 5 mm` is 10 mm.
+
 FreeCAD wraps whole numbers of 2³¹ and more round to a negative number, so a typed length now refuses them.
 
 FreeCAD binds a unit to the nearest number. So `pi/6 rad` is pi/(6 rad), and `sin(pi/6 rad)` fails. `sin(pi / 6 * 1 rad)` works. The typed-length check now says this in plain words (see the units probe).
