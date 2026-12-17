@@ -29,6 +29,7 @@ class FakeMenus:
 
 
 class FakeMain:
+	var tool_ctx
 	var doc
 	var client
 	var model_path := "/tmp/units-test.FCStd"

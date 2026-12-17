@@ -240,6 +240,11 @@ func build(row: Container) -> void:
 	row.add_child(ui_label); row.add_child(ui_box)
 
 
+func _submit_typed(active, text: String) -> void:
+	active.typed(text)
+	if m.tool_ctx != null: m.tool_ctx.document._send_queued()  # seq identifies the committed measurement
+
+
 func _doc_seq() -> int:
 	return m.doc.seq if (m != null and m.doc != null) else 0
 
@@ -353,7 +358,7 @@ func apply() -> void:
 		vcb = ""
 		if raw or side_count or count:
 			length_pending = {}
-			active.typed(txt)
+			_submit_typed(active, txt)
 			if _doc_seq() != seq_before and not _tool_in_gesture(active):
 				if raw:
 					typed_display = txt if txt.ends_with("°") else ("%s°" % txt)
@@ -390,7 +395,7 @@ func apply() -> void:
 				if _adopt_typed_units(txt):
 					var checking: bool = mismatch_log != null and mismatch_log.enabled(m.test_mode)
 					var previous = m.doc.ops.back() if checking and not m.doc.ops.is_empty() else null
-					active.typed("%.12f,%.12f" % [here.a_mm, here.b_mm] if pair_input else ("%.12f" % here.mm) + suffix)
+					_submit_typed(active, "%.12f,%.12f" % [here.a_mm, here.b_mm] if pair_input else ("%.12f" % here.mm) + suffix)
 					if _doc_seq() != seq_before and not _tool_in_gesture(active):
 						if pair_input:
 							typed_display = "%s, %s" % [format_length(here.a_mm), format_length(here.b_mm)]
@@ -455,7 +460,7 @@ func on_length(resp: Dictionary) -> void:
 	for value in resp.values: values.append("%.12f" % float(value))
 	var seq_before := _doc_seq()
 	var sfx: String = pending.get("suffix", "")
-	m.tools[tool].typed(",".join(values) + sfx)
+	_submit_typed(m.tools[tool], ",".join(values) + sfx)
 	if _doc_seq() != seq_before and not _tool_in_gesture(m.tools[tool]):
 		var formatted := PackedStringArray()
 		for value in resp.values: formatted.append(format_length(float(value)))

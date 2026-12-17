@@ -91,10 +91,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H600 | large, Gemini · 4 | **Done**: for review (codex) | Keep a pull linked to the target face through later edits (T334) | [H600](docs/handoff/H600-linked-pull.md) |  |
-| H605 | large · 3 | Queued | See and snap through occluding boards during Push/Pull (T378) | [H605](docs/handoff/H605-pull-occlusion.md) | H600 |
-| H610 | large · 4 | Queued | Submit tool operations without manual sync calls (T383) | [H610](docs/handoff/H610-tool-submission.md) | H605 |
-| H611 | large · 2 | Queued | Separate FreeCAD request scheduling from document state (T384) | [H611](docs/handoff/H611-sync-boundary.md) | H610 |
+| H611 | large · 2 | **Ready** | Separate FreeCAD request scheduling from document state (T384) | [H611](docs/handoff/H611-sync-boundary.md) |  |
 
 <!-- end of job table -->
 

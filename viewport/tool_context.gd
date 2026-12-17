@@ -374,7 +374,8 @@ class DocumentCapability extends _Capability:
 		return id != "" and not _doc.ops.is_empty() and _doc.ops.back().get("id", "") == id
 
 	func append(o: Dictionary, prediction := {}) -> Dictionary:
-		"""Record the op, draw its optional prediction and return the action with its ID."""
+		"""Record the op, draw its optional prediction and return the action with its ID. The sync is sent for you once
+		the tool's input handler returns (one per action, however many ops it appended)."""
 		var fields := o
 		if _push_filter.is_valid() and o["type"] in ["push_pull", "new_board", "resize_stock"]:
 			# Forced rejection changes only what FreeCAD receives.
@@ -384,18 +385,25 @@ class DocumentCapability extends _Capability:
 				prediction = prediction.merged({"visual_op": o})
 		var added: Dictionary = _doc.add_op(o["type"], fields, false, prediction)
 		if added.is_empty(): return {}
+		if _sync_seq < 0: _send_queued.call_deferred()  # fallback for edits outside input dispatch
+		_sync_seq = _doc.seq
 		return o.merged({"id": added["id"]}, true)
 
 	func begin_amend(id: String) -> bool:
 		"""Redraw the latest action with the same ID and history node."""
 		return _doc.begin_amend(id)
 
-	func remove(id: String, resync := true) -> void:
-		"""Take an op out (document.gd remove_op): op_removed fires; with resync, removed and a sync follow."""
-		_doc.remove_op(id, resync)
+	func remove(ids: Array) -> void:
+		"""Take ops out together (document.gd remove_ops): op_removed for each, then removed and one sync."""
+		_doc.remove_ops(ids)
 
-	func sync() -> void:
-		_doc.sync()
+	var _sync_seq := -1     # the document's seq when this action's sync was queued; -1: none waiting
+
+	func _send_queued() -> void:
+		# Undo or removal may already have sent these ops.
+		var queued := _sync_seq
+		_sync_seq = -1
+		if is_instance_valid(_doc) and queued >= 0 and _doc.seq == queued: _doc.sync()
 
 
 # ---------------------------------------------------------------- what's drawn (presenter / main.gd)
@@ -482,6 +490,22 @@ class ViewCapability extends _Capability:
 	func linked_push_geometry(body: String, tris: PackedVector3Array) -> Array[PackedVector3Array]:
 		if _pres == null: return []
 		return _pres.selection_view.linked_push_geometry(body, tris)
+
+	func reveal_behind(points: PackedVector3Array, lines := PackedVector3Array(), keep: Array = [],
+			facing := Vector3.ZERO) -> Array:
+		"""T378: while a gesture is live, fade the boards in the way of where it could end, so a face behind them can
+		be seen and snapped to; picks pass through a faded board. points: model-space points to keep in sight (the
+		moving end). lines: pairs of endpoints, such as the pointer's ray and the line ahead of the moving end; the
+		nearest other board's surface on each (facing along `facing`, either way, unless it's zero) is a place it
+		could end. keep: board ids never faded (the one being worked on, whatever the tool's snap chose). Each call
+		replaces the last and follows the camera; the tool keeps its own snap rules and calls clear_reveal when the
+		gesture ends. Display only: nothing is sent to the worker. Push/Pull calls it; Move could pass its moving
+		corners, the pointer's ray and its axis line the same way. Returns the faded board ids."""
+		if _pres == null: return []
+		return _pres.reveal(points, lines, keep, facing)
+
+	func clear_reveal() -> void:
+		if _pres != null: _pres.clear_reveal()
 
 	var _see_through: MeshInstance3D
 

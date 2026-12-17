@@ -455,7 +455,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T330 | Move the organization's tools (job queue, hopper, integrator, handoffs, decision log, t... | Open |
 | T331 | Try what merged on 2026-12-11 in the app (rebuild with tools/BUILD_THE_APP.sh): grid sn... | Open |
 | T332 | Worker board kinds (architecture review 2026-12-11, Part 1 item 3): keep each operation... | Open |
-| T334 | Pull end taken from another object's face should stay linked to it (William, feedback 2... | On the board (H600) |
+| T334 | Pull end taken from another object's face should stay linked to it (William, feedback 2... | Open |
 | T340 | Saving tells the truth and can't be blocked by the render (G09; from an outside review,... | In progress |
 | T341 | One test selection for every runner (from an outside review, 2026-12-11). | In progress |
 | T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | In progress |
@@ -466,8 +466,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
-| T378 | Temporarily fade occluding objects during Push/Pull to expose usable snap targets | On the board (H605) |
-| T383 | Submit tool operations without manual sync calls | On the board (H610) |
+| T378 | Temporarily fade occluding objects during Push/Pull to expose usable snap targets | Open |
+| T383 | Submit tool operations without manual sync calls | Open |
 | T384 | Separate FreeCAD request scheduling from document state | On the board (H611) |
 
 ## Tunables
@@ -531,6 +531,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | random_routing.share | `0.10` | Fraction of non-brand jobs sent to a uniform pick from `pool`. | tools/hopper_settings.toml | T367 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | REJECT_DUR | `0.6` | Seconds for the red rejection wave. | viewport/waves.gd | W06 | Code |
 | RELEASE_DEG | `12.0` | Angle at which an inferred axis lets go (bigger than INFER_DEG so it doesn't flicker). | viewport/preferences.gd | I18 | Preferences |
+| REVEAL_ALPHA | `0.22` | how much of a board stays seen while a gesture shows what's behind it | viewport/presenter.gd | T378 | Code |
 | routes.bug | `["codex:gpt-6.3-astra:high", "gemini:gemini-4-neon-high", "claude:opus:high"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | routes.large | `["codex:gpt-6.2-sol", "gemini:gemini-4-hydrogen-medium", "claude:sonnet"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | routes.medium | `["gemini:gemini-4-hydrogen-medium", "claude:sonnet", "codex:gpt-6.2-sol"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |

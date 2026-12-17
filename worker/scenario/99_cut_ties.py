@@ -153,14 +153,13 @@ def run(ctx):
 
     ctx.step("to_face on open point makes plain untied cut", ctx.FIX + open_cut, check_open)
 
-    # 5. Rejections: positive distance and through=True
-    bad_pos = [on_rect("r_tie_bad1", "bottom", [0, 0, 1], [380, 280, 18], [40, 40]),
-               {"id": "p_tie_bad1", "type": "push_pull", "target": {"rect": "r_tie_bad1"}, "distance": 6,
-                "to_face": {"normal": [0, 0, 1], "point": [400, 300, 12]}}]
-    ctx.step("reject to_face with positive distance", ctx.FIX + bad_pos, lambda st, a, b: [
-        ("rejected with exact message",
-         st[-1]["status"] == "failed" and st[-1].get("message") == "to_face is only for a cut into a board", st[-1]),
-        ("fixture unchanged", a == b, ""),
+    # 5. A pull may end on a face since H600 (T334): with no board on that plane it stays a plain pull.
+    #    through=True is still refused.
+    pos = [on_rect("r_tie_bad1", "bottom", [0, 0, 1], [380, 280, 18], [40, 40]),
+           {"id": "p_tie_bad1", "type": "push_pull", "target": {"rect": "r_tie_bad1"}, "distance": 6,
+            "to_face": {"normal": [0, 0, 1], "point": [400, 300, 24]}}]
+    ctx.step("to_face on a pull with nothing there is a plain pull", ctx.FIX + pos, lambda st, a, b: [
+        ok(st, 2), only(a, b, {"bottom"}),
     ])
 
     bad_thr = [on_rect("r_tie_bad2", "bottom", [0, 0, 1], [380, 280, 18], [40, 40]),
@@ -168,6 +167,6 @@ def run(ctx):
                 "through": True, "to_face": {"normal": [0, 0, 1], "point": [400, 300, 12]}}]
     ctx.step("reject to_face with through", ctx.FIX + bad_thr, lambda st, a, b: [
         ("rejected with exact message",
-         st[-1]["status"] == "failed" and st[-1].get("message") == "to_face is only for a cut into a board", st[-1]),
+         st[-1]["status"] == "failed" and st[-1].get("message") == "to_face is only for a pull or a blind cut", st[-1]),
         ("fixture unchanged", a == b, ""),
     ])

@@ -450,6 +450,7 @@ func _commit_drawing_move(id: String, point: Vector3, delta: Vector3) -> void:
 	var tool = m.tools["move"]
 	tool._begin_move({"body": id, "point": point, "normal": Vector3(0, 0, 1)})
 	tool.commit_move(delta)
+	m.tool_ctx.document._send_queued()  # this helper bypasses input dispatch
 
 
 func _shortcut_entered_copy() -> void:

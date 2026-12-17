@@ -37748,3 +37748,139 @@ Follow-up: in the app, try a seam, a rim and a turned or mirrored dowel by hand 
 Result: a5f600c; native cylindrical drilling and X-facing planar holes, with a local viewport correction for radial picks. All 20 focused Godot checks and native seam, rim and tilted near-rim probes passed on macOS.
 
 Resolution: merged into main by the integrator, 2026-12-16.
+
+### H600 — Keep a pull linked to the target face through later edits (T334)
+
+Author: cedar | Date: 2026-12-15 | Status: resolved | For: large, gemini
+Kind: feature
+Item: T334
+Completes: T334
+References: G04, T334, I74, A03, G10, P42, H565
+Brief effort: files_read=7 questions=0 revisions=0 full=true
+
+Today (2026-12-15): A dragging endpoint can come from another body's face. commit_push emits a fit for some edge_fit cases. The separate face-behind, profile and numeric paths need tracing. H565 covered chained pad/fit refits. Do not assume a coincident endpoint means an intended link.
+Reading path: viewport/tools/push_tool.gd _snap_to_face_behind, _push_drag, _preview_push, _finish_push and commit_push. Trace the actual snap state through worker/push.py op_push_pull and new boards, worker/plane_fit.py refit_inputs, refit_changed and native fit, worker/scenario/97_plane_fit_refit.py. Inspect existing fit and push tests and applicable design decisions before editing.
+Touches: viewport/tools/push_tool.gd, viewport/test_tools.gd, viewport/tests/quick/push.gd, worker/push.py, worker/plane_fit.py, worker/scenario/97_plane_fit_refit.py, worker/test_scenario.py, worker/test_native.py, (not worker/test_op_contracts.py: focused gesture and fit scenarios cover the change), (not worker/test_properties.py: focused gesture and fit scenarios cover the change), (not worker/test_link_composite.py: focused gesture and fit scenarios cover the change), worker/test_combos.py, worker/test_undo_untouched.py, (not worker/test_drawing.py: focused gesture and fit scenarios cover the change), worker/test_field_audit.py, worker/test_runs.py, worker/test_update_old_files.py
+
+Request:
+- Start with the actual gesture that loses the relationship. Trace which explicit snap supplies the terminating face. Document the durable reference, invalidation and migration strategy in your response. Implement the relationship from gesture through native recompute. Prefer existing geometric fit machinery and stable identities. No transient face index, cached world coordinate, or one-off distance patch.
+- A pull explicitly ending on another object's supported face must follow that face after edits. Preserve offsets, direction, existing joins and dependent features. Show the linked target in the existing preview/feedback language. Typed distances, through cuts, independent pulls and old numeric models must retain their meaning. Detect cycles, ambiguity, invalid/deleted targets and unsupported faces without silently retargeting or corrupting work. If scope is blocked explain precisely which gesture and why.
+- Exercise a moved and resized target, a target whose interior face changes order, a linked or mirrored target, negative direction, a chained dependent and independent controls. Keep one gesture one undo. Compare incremental results to fresh reconstruction and repeat after reopening. Report what follows and what does not.
+
+What can fail:
+- A target's generated face number changes after recompute. Check: `worker/scenario/97_plane_fit_refit.py` verify actual end coordinates and the intended target through move, resize, undo, redo, reopen and another move.
+- A deleted target or cycle could save an invalid graph. Check: `worker/scenario/97_plane_fit_refit.py` targeted native scenario showing refusal and survival of the prior model and unrelated edits.
+- A stale snap could link a numeric pull by accident. Check: `viewport/tests/quick/push.gd` drive actual input, then move the target. Include snap followed by typed distance and cancelled preview.
+
+Checks: Demonstrate a failing real-world sequence first, then verify the same sequence and controls. Run focused native and viewport checks plus normal job submission. Include reproducible steps and measured geometry so a second engineer can independently challenge the fix.
+
+Response (2026-12-17, Claude, branch `claude/napkin-h600-linked-pull-2ouhzl`, commit bd204e7): Done on the FreeCAD side and tested here; the viewport side is written but has not been run, because this machine could not download Godot. FreeCAD here is 26.3.0 from conda-forge, not 1.1.4.
+
+The gesture that lost the link: drawing a rectangle or profile on board A, then pulling it and snapping the end to a corner, edge, midpoint or face of board B. `_edge_inference` in push_tool.gd returned early for any shape drawn on a board, so the pull saved a plain distance; the worker had no tie for pads at all, and the pocket tie it had picked the first parallel face of the target (wrong once the target gained a second face with that normal) and could tie to a coplanar board the user never pointed at.
+
+Reference rule (William, 2026-12-17 04:47 in the Napkin channel, cmsg_01KecvUkQwxaZkj2jV9YfA1YVJx76C9TAqnupcKacX5ZTH: "it's basically subbing in for your pulling dimension ... it should be live. It should follow it around ... if you delete it, it shows the breaking link animation ... and then it becomes just a plain number"): the end of a pull or blind cut taken by the pointer from another board's corner, edge, midpoint or face is bound to that board's face plane (the most square face, Tab cycles; only faces parallel to the drawn shape). The op sends `to_face {body, normal, point}`. The worker stores it once on the native Pad or Pocket as SSTiedBoard plus a target-local SSTieNormal and SSTiePoint, never a face number or a world coordinate. The pull's Length is a native expression when the target is plain stock, and otherwise the worker sets it after each edit (the face nearest the stored point, among the target's parallel planar faces). A typed distance is a plain number. The named board must be the one the end lies on; it is never swapped for a coplanar board. Deleting the target keeps the last length and reports a broken `pad_face` / `pocket_face` tie, so the existing crumble animation plays. A tie that would make a cycle is refused and the model is untouched. Pushing the tied end again detaches it (I40). Old journals whose to_face has no body keep the old search, so they rebuild as before. All the writing goes through `Push._tie_to_face` and the reading through `Push.tie_plane`, so linked Move and T345 can reuse them.
+
+Verified here (worker/scenario/97_plane_fit_refit.py, `linked_pull`): plain pull stays a measurement; linked pull reaches 60, follows a resize (+20 → 80) and a move (+15 → 95), undo, fresh rebuild equals the incremental result, reopen keeps 95 and follows the next edit (−5 → 90); a target with a pocket cut into its top gains a lower parallel face and the pull keeps its own face (grow 10 → 70); a cut tied to a low board's top follows it (floor 10 → 14, measured at (160,60)); a mirrored target follows its source (+12 → 72); the live tie is reported as `('pad_face','src','tall',60.0)`; deleting the target reports `pad_face` in broken_ties and later edits keep 60; pushing the tied end again detaches it; a cycle is refused with "This tie would create a cycle" and the model survives; an unknown named body is never swapped for a coplanar one. Negative direction is the cut case.
+
+Changed from the brief: the brief listed only push_tool.gd for the viewport; I also changed viewport/drafts.gd (four lines) so the draft shows the new tie kind; it is mechanical.
+Changed from the brief: it listed no change to worker/scenario/99_cut_ties.py or 99_edit_composite.py; I updated both, because a positive to_face is now a pull instead of a refusal and the through-cut refusal reads "to_face is only for a pull or a blind cut".
+Changed from the brief: it asked for normal job submission; tools/job.py and SUBMIT_JOB.py expect William's Mac, so I ran the tests below by hand and William asked for a PR instead.
+Changed from the brief: it asked for focused viewport checks; I wrote `_linked_pull` in viewport/tests/quick/push.gd but could not run it (no Godot).
+Behaviour choices: the reference rule above; William's 04:47 message, I40, G04, G08, A03.
+Behaviour choices: a shape drawn on a board ties only to faces parallel to it, since its pull can only end on such a plane; I40.
+Behaviour choices: when the pull is tied, Alt keeps toggling join and separate instead of cycling the fit mode, since a tied pull has one fit; P103 best guess.
+Behaviour choices: a target that is not plain stock (pocketed, mirrored, pulled) still ties, with the worker setting the length after each edit instead of a native expression; G04, so the link is live wherever Napkin makes the edit.
+Follow-up: linked Move (William, 04:47, "this should work for move as well") reusing `_tie_to_face` and `tie_plane`.
+Follow-up: T345 linked values (÷2 to a face) and the A61/H506 face links overlap with this binding; build them on the same SSTie* properties.
+Follow-up: when the target is not plain stock the length is set by the worker, so an edit made in FreeCAD itself does not follow until Napkin's next edit.
+For the integrator: protocol 74 → 75 (`to_face.body`, `pad_face` ties); docs/protocol.md's header said 73 although serve.py said 74, now both say 75.
+Integrator review: the mirrored chain followed resizing, undo, redo, reopening and a further edit on macOS.
+Result: bd204e7; 97_plane_fit_refit 65/0, 99_cut_ties 46/0, 99_ties 21/0, 99_edit_composite 185/1 (same failure on main), test_op_contracts 502/0, test_runs 13/0, test_undo_untouched 36/0, test_field_audit 30/0, test_update_old_files 25/0, test_native 92/0, test_combos 61/0, full scenario 2819/32 (main 2799/32, same failures), viewport untested; pulls and blind cuts that end on another board's face stay linked to it.
+
+Resolution: merged into main by the integrator, 2026-12-17.
+
+### H605 — See and snap through occluding boards during Push/Pull (T378)
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: large
+Kind: feature
+Item: T378
+Completes: T378
+References: T378, H600, H602, G04
+Brief effort: files_read=4 questions=0 revisions=0 full=true
+
+Today (2026-12-16): William wants partly transparent blockers so hidden snap targets become discoverable and usable while pushing and pulling.
+Reading path: viewport/tools/push_tool.gd _push_drag and _snap_to_face_behind, viewport/board_view.gd, viewport/presenter.gd and viewport/tool_context.gd. Trace candidate picking and preview cleanup after H600.
+Touches: viewport/tools/push_tool.gd, viewport/board_view.gd, viewport/presenter.gd, viewport/tool_context.gd, viewport/tests/quick/push.gd
+
+Request:
+- Put temporary fading and restoration behind the existing view capability. Push/Pull supplies the gesture geometry and exclusions and keeps its own snap policy. The implementation must work without importing Push/Pull or inspecting its private state. Reuse existing visibility helpers. Show how a second tool could call it without wiring up another consumer now. Report production line changes separately from tests and remove duplication wherever possible.
+- During active Push/Pull only, partially fade intervening objects that obscure plausible targets along the working direction. Leave enough outline/context to understand the assembly. Keep unrelated objects, working geometry and target legible. Update as pointer, view or direction changes. Make the revealed target selectable and clearly show the winning snap before commit. Preserve ordinary visible snaps, numeric distances and H600 link semantics.
+- Use temporary display state. Restore exact prior appearance on loss of occlusion, completion, cancellation, tool switch and model changes. Respect hidden objects and existing transparency. No extra model operations or undo steps.
+
+What can fail:
+- A blocker still wins picking, or a hidden board attracts a snap. Check: viewport/tests/quick/push.gd use staggered boards, multiple blockers and a hidden control. Demonstrate the chosen target and final depth for push and pull.
+- Shared materials leak fading to other instances. Check: viewport/tests/quick/push.gd verify unaffected siblings and restoration after Escape and commit.
+
+Checks: Provide repeatable before/during/after views or a short reproduction with measured snap results. Exercise a clear sightline and an orbit during the gesture.
+
+Response (2026-12-17, Claude, branch `claude/napkin-h600-linked-pull-2ouhzl` after H600, commit 4c68706): Written and syntax-checked, not run: Godot can't be downloaded on this machine, so none of the viewport checks below have been run. Every viewport script parses with gdtoolkit's gdparse (syntax only, no types).
+
+How it works: `ToolContext.view.reveal_behind(points, lines, keep, facing)` and `clear_reveal()` are the whole interface; presenter.gd does the work and knows nothing about Push/Pull. The places a gesture could end are the given points, and on each line the nearest surface of another board facing along `facing`. Every board between the camera and one of those places is faded: its own new transparent material (so no shared material changes) and its colliders moved to layer 8, which the picks and `_visible` (layers 1 and 2) pass through, so the snap engine finds what's behind it the ordinary way. A faded board stays faded while a line still runs through it, so moving from a hidden face to its corner doesn't bring the wall back. Boards in keep, hidden boards and ghosted ones (no layer-1 collider) are never touched; a board with a wave, ghost or tint material keeps its look and only lets picks through. The reveal follows the camera (presenter `_process` runs it again when the camera moves) and survives a model change (apply_context restores, recomputes, then fades again). Push/Pull passes the moving end, the pointer's ray and the line ahead of the moving end, facing its push direction, and keeps the board it works on plus whatever its snap chose (`pt.body`, the linked face's board); its snap rules are unchanged. It clears the reveal in `reset()`, which runs on commit, Escape and tool change. A second tool, say Move, would call `ctx.view.reveal_behind(corners, [pointer ray, axis line], [moved boards], Vector3.ZERO)` while dragging and `ctx.view.clear_reveal()` in its reset.
+
+Lines changed: production 161 (presenter.gd 122, tool_context.gd 16, push_tool.gd 23); tests 76 (tests/quick/push.gd 73, test_tool_context.gd 3).
+
+What viewport/tests/quick/push.gd `_reveal_occluders` checks, once it can run: b2's top corner starts hidden behind two walls; during the pull both walls fade (StandardMaterial3D at REVEAL_ALPHA, colliders on layer 8); the hidden third wall stays hidden and untouched; b1, b2 and an unrelated board stay plain; a wall's own mesh material is unchanged; the pull snaps to b2's corner through the walls (dist 42, linked to b2's top); orbiting to look down brings the walls back and orbiting back fades them again; Escape restores everything; a commit adds exactly one op, linked to b2's top, and restores everything.
+
+Changed from the brief: it listed viewport/board_view.gd; I didn't need to change it, because presenter.apply_context, which board_view calls after every model change, is where the reveal is put back and redone.
+Changed from the brief: it didn't list viewport/test_tool_context.gd; I added reveal_behind and clear_reveal to its view allowlist, which that test checks.
+Changed from the brief: it asked for a cut as well as a pull; the new test only pulls (the face-behind snap for a cut is into the board being worked on, which is never faded).
+Changed from the brief: it asked for before/during/after views; I couldn't run Godot, so the test's checks stand in for them.
+Behaviour choices: a board is in the way only of a place on a face parallel to the pushed face (or of the moving end), so sweeping the pointer across a board's side doesn't fade it; T378 "obscure plausible targets along the working direction".
+Behaviour choices: faded boards keep their edge lines and their faces stay at 22% opacity (REVEAL_ALPHA, tunable), so the assembly stays readable; T378.
+Behaviour choices: a board with its own override (a running wave, a ghost, a sibling tint) keeps its look while faded and only lets picks through; T378 "respect existing transparency".
+Follow-up: a rectangle drawn on a faded board still catches the pointer (its collider is on layer 2 and isn't moved).
+Result: 4c68706 with review corrections. All 11 reveal checks passed in Godot, including orbit, hidden boards, Escape and linked separate-board commit. The view uses the actual snap point and skips hidden colliders.
+
+Resolution: merged into main by the integrator, 2026-12-17.
+
+### H610 — Submit tool operations without manual sync calls (T383)
+
+Author: cedar | Date: 2026-12-16 | Status: resolved | For: large
+Kind: refactor
+Item: T383
+Completes: T383
+References: T383, T380, T381, T382, A31, A40, T88
+
+Today (2026-12-16): ToolContext.DocumentCapability exposes append and sync separately. Compare Document.add_op(sync_now), Circle, Rectangle, Move amendments, multi-guide submission and Push/Pull. Re-scan all tool callers after dependencies merge.
+Reading path: Start with the named functions and their callers in viewport/. Read the referenced decisions and affected checks before changing behavior.
+Touches: viewport/document.gd, viewport/tool_context.gd, viewport/tools/CLAUDE.md, viewport/tools/arc_tool.gd, viewport/tools/circle_tool.gd, viewport/tools/fillet_tool.gd, viewport/tools/guide_tool.gd, viewport/tools/hole_tool.gd, viewport/tools/line_tool.gd, viewport/tools/move_tool.gd, viewport/tools/polygon_tool.gd, viewport/tools/push_tool.gd, viewport/tools/rect_tool.gd, viewport/tools/rotate_tool.gd, viewport/test_tool_context.gd, viewport/test_document.gd, (not viewport/model_files.gd: retain current model reset and keep no pending state on tools)
+
+Request:
+- Make one completed user action responsible for one submission through the existing document capability. Remove routine manual sync calls from tools. Keep immediate predictions, return IDs, cancellation and required cleanup ordering. Preserve atomic batches, amendments and one undo per existing user action. Avoid synchronising each item of a compound edit or every mouse move. Replace obsolete instructions in place. No new message bus.
+- Reduce total production lines across all affected files, including additions and new helpers. Show before/after counts against the same main base, list tests and generated files separately, and name the duplicated logic or dependency removed. Keep useful comments, readable formatting and coverage. No code packing or moving complexity out of sight. If a smaller, clearer solution proves unsafe, report the concrete trade-off before expanding scope.
+
+What can fail:
+- A synchronous callback can run before preview cleanup, or requests can multiply while a reply is pending. Check: viewport/test_tool_context.gd and viewport/test_document.gd count requests, predictions and history steps for a simple edit, multi-guide edit, amendment, rejected input, cancel and two rapid edits with a delayed reply. Verify final state after undo and redo.
+
+Checks: Preserve behavior. Include the focused evidence above and a short example showing how a future coder can trace the change with fewer steps.
+
+Response (2026-12-17, Claude, branch `claude/napkin-h600-linked-pull-2ouhzl` after H605, commit e7acf0e; main merged in first at a344fce, which brings H601): Written and syntax-checked, not run: Godot can't be downloaded on this machine, so test_tool_context.gd and the quick tests haven't run. Every viewport script parses with gdtoolkit's gdparse (syntax only).
+
+What changed: `ctx.document.append` records the op and draws its prediction at once, as before, and queues the action's sync with `call_deferred`, so it goes out once the tool's input handler has returned, after the tool's own cleanup. Every op appended while handling one input (Guide's copies, a fillet's several bodies) goes in that one request. If something syncs first (an undo, a remove), that sync already carried the ops and the queued one is dropped: it remembers the document's seq when queued and sends only if the seq hasn't moved, so a rapid second edit with a reply pending still coalesces in `Document.sync` as before (in_flight / dirty). Tools no longer call sync at all, and the capability's `sync()` is gone. `ctx.document.remove(ids)` now takes a list and uses `Document.remove_ops` (one resync), which removes Guide's "resync on the last index" arithmetic. Amendments are unchanged: `begin_amend` then `append`, one history node, one queued sync.
+
+Tracing a change now: a tool calls `ctx.document.append(op, prediction)` and stops; `DocumentCapability.append` / `_send_queued` in tool_context.gd is the one place that decides when FreeCAD hears about it. Before, each of 11 tools placed its own `ctx.document.sync()` after its cleanup.
+
+Line counts against a344fce (main merged into this branch): production code 21 added, 25 removed, net −4 (tool_context.gd +20 −6, guide_tool.gd +1 −3, and one to four `ctx.document.sync()` lines removed from each of arc, circle, fillet, hole, line, move, polygon, push, rect and rotate). Instructions: tools/CLAUDE.md 5 lines reworded, viewport/CLAUDE.md 1. Tests: test_tool_context.gd +22 −10. No generated files. Duplication removed: the 17 per-tool sync calls and the rule each tool had to follow about calling it last.
+
+What test_tool_context.gd now checks, once it can run: append doesn't sync while the tool is still handling its input; two appends in one action go out as one sync carrying both ops, and only one; a remove of two ops fires op_removed for each, removed once and one sync, and drops the queued sync because it already carried the appends; Circle, Rectangle, Push and Move still sync once per action (the unit tests run the frame's send with `_send_queued()` where the test function isn't a coroutine).
+
+Changed from the brief: it listed test_document.gd for request counts; the queueing lives in the document capability, not Document, so the checks went in test_tool_context.gd and test_document.gd is unchanged.
+Changed from the brief: it didn't list viewport/CLAUDE.md; one sentence there said tools call `sync()` and is reworded.
+Changed from the brief: it asked for undo/redo final-state checks with a delayed reply; I couldn't run Godot, and Document's own coalescing (which those cases exercise) is untouched, so the existing test_document.gd checks still cover it.
+Behaviour choices: input dispatch flushes after cleanup, with a deferred fallback for callers outside dispatch, so cleanup always comes first and a compound edit is one request; T383, A31.
+Behaviour choices: a Move refused before it records anything (its fit plan's rejection) used to send a sync of the unchanged ops; it now sends none, since nothing was added; T383.
+Follow-up: selection.gd and properties_controller.gd still call `Document.add_op(..., false)` then `sync()` themselves; they could use the same queue if they move behind a capability.
+Integrator review: typed values need the new sequence before measuring. Flush after typed input, after ordinary input, and before Paint reports status. Keep the latest pending sequence across intervening syncs. Against a344fced, excluding H605 adjustments, production +26 −28. Added coverage in test_units and the direct drawing move harness for the new boundary.
+Result: e7acf0e with review corrections. Tool context 243 passed, units and measurements 34 passed, drawing moves 7 passed. One submission per completed tool action.
+
+Resolution: merged into main by the integrator, 2026-12-17.

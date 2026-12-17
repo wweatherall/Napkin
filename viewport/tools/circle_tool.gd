@@ -136,4 +136,3 @@ func commit_circle(radius: float) -> void:
 	ctx.document.append(op, {"profile": Profiles.circle_profile(op)})
 	reset()
 	ctx.view.clear_preview()
-	ctx.document.sync()

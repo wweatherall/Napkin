@@ -464,7 +464,6 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
-	ctx.document.sync()
 
 
 func _whole_assemblies(boards: Array, n_copies := 1) -> Dictionary:

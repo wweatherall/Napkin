@@ -932,6 +932,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		tool_move(e.position)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		keys.press(e)
+	tool_ctx.document._send_queued()
 
 
 var _last_gesture := ""

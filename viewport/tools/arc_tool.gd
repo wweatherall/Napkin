@@ -460,7 +460,6 @@ func _commit(a: Vector3, mid: Vector3, b: Vector3, snap_start: bool, snap_end: b
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 	ctx.ui.refresh_measurements()
 	if not centre: _update_corner_guides_at(ctx.pick.cursor())
-	ctx.document.sync()
 	return true
 
 

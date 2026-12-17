@@ -988,13 +988,12 @@ def _run_cut_ties(ctx):
                   all(e["status"] == "ok" for e in s.status()) and eovl.SSTiedTo == "pa1" and bool(_expr_of(eovl)))
 
         tf = {"normal": [0, 0, 1], "point": [50, 50, 14]}
-        for label, extra in (
-            ("positive distance", [_f_rect("rp", "b1", [10, 10, 20], [40, 40]), _push("pp", "rp", 10, to_face=tf)]),
-            ("with through=True", [_f_rect("rt", "b1", [10, 10, 20], [40, 40]), _push("pt", "rt", -20, through=True, to_face=tf)]),
-        ):
-            s.sync(ops + extra)
-            last = s.status()[-1]
-            ctx.check(f"reject to_face ({label})", last["status"] == "failed" and last.get("message") == "to_face is only for a cut into a board")
+        # A pull may end on a face since H600 (T334); with nothing on that plane it is a plain measurement.
+        s.sync(ops + [_f_rect("rp", "b1", [10, 10, 20], [40, 40]), _push("pp", "rp", 10, to_face=tf)])
+        ctx.check("to_face on a pull with no face there is a plain pull", s.status()[-1]["status"] == "ok", s.status()[-1])
+        s.sync(ops + [_f_rect("rt", "b1", [10, 10, 20], [40, 40]), _push("pt", "rt", -20, through=True, to_face=tf)])
+        last = s.status()[-1]
+        ctx.check("reject to_face (with through=True)", last["status"] == "failed" and last.get("message") == "to_face is only for a pull or a blind cut")
         s.sync(ops + [{"id": "prs", "type": "resize_stock",
                        "target": {"face": face("b1", [1, 0, 0], [400, 50, 10])}, "distance": -10, "to_face": tf}])
         last = s.status()[-1]

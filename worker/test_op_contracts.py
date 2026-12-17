@@ -69,7 +69,7 @@ def _sample_value(spec, fname=""):
         return [200, 0, 0]
     if kind == "FaceRef":
         return {"body": "sample_body", "normal": [0.0, 0.0, 1.0], "point": [50.0, 50.0, 18.0]}
-    if kind == "FacePlane":
+    if kind in ("FacePlane", "TieFace"):
         return {"point": [0, 200, 0], "normal": [0, 2, 0]}
     if kind == "PropertySnapshot":
         return {"value": "sample", "expression": ""}

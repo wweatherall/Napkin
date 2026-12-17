@@ -352,7 +352,6 @@ func _place(start: Vector3, vector: Vector3, direction: Vector3, count: int, div
 		if not added.is_empty(): ids.append(added["id"])
 	last = {"ids": ids, "start": start, "vector": vector, "direction": direction, "count": count, "divide": divide}
 	ctx.ui.clear_typed()
-	ctx.document.sync()
 
 
 ## After the guide is placed: a new distance replaces it (and its copies); 5x or /5 sets the copies.
@@ -376,6 +375,5 @@ func _amend_last(txt: String) -> void:
 		return
 	var start: Vector3 = last.start
 	var direction: Vector3 = last.direction
-	for i in ids.size():
-		if not ctx.document.op(ids[i]).is_empty(): ctx.document.remove(ids[i], i == ids.size() - 1)
+	ctx.document.remove(ids.filter(func(id): return not ctx.document.op(id).is_empty()))
 	_place(start, vector, direction, count, divide)
