@@ -1132,16 +1132,18 @@ def apply(model, op):
     row = turn_rotation_row(obj, path) if turn else next((f for f in describe(obj)['fields'] if f['path'] == path), None)
     if row is None or not row['editable']:
         raise ValueError('This property is read-only')
-    if op.get('mode') == 'expression' and not turn and row['kind'] in ('number', 'length', 'angle'):
-        check_expression_kind(obj, row, str(op['value']).strip())    # an area never lands in a length (units probe)
     # A stale form must not overwrite a changed value or silently remove a new expression.
     expected = op.get('expected')
     if expected is not None and expected != {'value': row['value'], 'expression': row['expression']}:
         raise ValueError('Property changed; refresh before editing it')
     text = str(op['value']).strip()
+    if op.get('mode') == 'expression':
+        if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
+            raise ValueError('Enter a numeric FreeCAD expression')
+        # Check both branches and give specific formula advice before the general dimension check.
+        _check_expression_units(obj, text, row['kind'], model)
+        check_expression_kind(obj, row, text)
     step_back_to_edit(model, op['body'], obj)
-    if op.get('mode') == 'expression' and text and row['kind'] in ('number', 'length', 'angle') and not turn:
-        _check_expression_units(obj, text, row['kind'], model)  # before any link breaks: a refused edit changes nothing
     tape = op.get('tape')
     taped = model.tape_link(obj, path)
     if tape is not None:
@@ -1179,9 +1181,6 @@ def apply(model, op):
         # a plain number or an expression of its own: the link breaks, as William's rule says (T345)
         model.break_length_link(obj, obj.Length)
     if op.get('mode') == 'expression':
-        if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
-            raise ValueError('Enter a numeric FreeCAD expression')
-        _check_expression_units(obj, text, row['kind'], model)
         from links import _expr_path
         obj.setExpression(_expr_path(obj, path), text)
     elif op.get('mode') == 'value':
