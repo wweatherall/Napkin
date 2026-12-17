@@ -21,6 +21,10 @@ from load_slack import Deadline
 import integrator
 import scratch_repo
 
+# Hopper fixtures must never read the user's feedback inbox, even when run directly.
+_feedback_dir = tempfile.TemporaryDirectory(prefix="napkin-integrate-feedback-")
+os.environ["NAPKIN_FEEDBACK_DIR"] = _feedback_dir.name
+
 RESULTS = []
 VERBOSE = "-v" in sys.argv[1:] or "--verbose" in sys.argv[1:]
 
