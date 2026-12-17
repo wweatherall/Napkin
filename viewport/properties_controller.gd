@@ -80,7 +80,7 @@ func request() -> void:
 
 
 func on_reply(resp: Dictionary) -> void:
-	if not _panel.visible or not _document.requests.answer("inspect_properties", resp): return
+	if not _document.requests.answer("inspect_properties", resp) or not _panel.visible: return
 	if not resp.get("ok", false):
 		_panel.message(str(resp.get("error", "Could not read properties")))
 		return

@@ -301,6 +301,7 @@ func on_flush_reply(resp: Dictionary) -> void:
 func on_link_up() -> void:
 	"""A new worker (or the same one back): whatever was in flight is gone, so send the model again."""
 	requests.awaiting.erase("sync")
+	requests.asked.clear()      # no answer is coming to an ask the old link carried
 	var reloading := requests.awaiting.erase("reload")
 	if not opened:
 		send_open()
