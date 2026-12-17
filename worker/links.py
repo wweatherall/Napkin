@@ -394,12 +394,12 @@ class LinkActions:
         return dict({"body": body_id, "axes": spec}, **self._tape_stamp(board, axes))
 
     def _tape_stamp(self, board, axes):
-        """What a stored end's shares were read along: the board's definition, the box's axes in its own frame (the
-        same after a move or a turn) and in the world. An op that rebuilds the board (a Solid Tools trim makes a new
-        body) may give other axes, where the stored shares would mean other points (challenger round 11)."""
-        dfn, fr = self.board(board).definition_frame()
+        """What a stored end's shares were read along: the board's definition and the box's axes in the world. An op
+        that rebuilds the board (a Solid Tools trim makes a new body) may give other axes, where the stored shares
+        would mean other points (challenger round 11); a turn, a spin or a move keeps the definition (round 12)."""
+        dfn, _ = self.board(board).definition_frame()
         r = lambda v: [round(float(c), 9) for c in v]
-        return {"def": getattr(dfn, "Name", ""), "frame": [r(fr.dir(a)) for a in axes], "wax": [r(a) for a in axes]}
+        return {"def": getattr(dfn, "Name", ""), "wax": [r(a) for a in axes]}
 
     @staticmethod
     def _same_axes(was, now):
@@ -419,11 +419,10 @@ class LinkActions:
             return None, None
         origin, axes, sizes = box
         stamp = None
-        if "frame" in anchor:
+        if "def" in anchor:
             stamp = self._tape_stamp(board, axes)
-            same = (self._same_axes(anchor["frame"], stamp["frame"]) if anchor.get("def") == stamp["def"]
-                    else self._same_axes(anchor.get("wax"), stamp["wax"]))   # rebuilt: it mustn't turn in place
-            if not same:
+            # rebuilt as another object: only taken where its axes are where they were (it mustn't turn in place)
+            if anchor["def"] != stamp["def"] and not self._same_axes(anchor.get("wax"), stamp["wax"]):
                 return None, None  # the board was rebuilt on other axes: the end can't be found again, the link breaks
         p = V(origin)
         for axis, size, (kind, x) in zip(axes, sizes, anchor["axes"]):

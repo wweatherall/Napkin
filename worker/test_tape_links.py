@@ -614,6 +614,11 @@ check('a trim that rebuilds a wall-drawn board on other axes breaks the link and
 s.sync(wall + [dict(id='w4', type='rotate', targets=['D'], centre=[0, 400, 0], axis=[0, 0, 1], angle=30), move('D', (5, 0, 0), 'w5')])
 check('turning and moving that board keeps the link', not bad(s) and len(links(s)) == 1 and near(size(s, 'C', 0), before),
       (bad(s), len(links(s)), size(s, 'C', 0)))
+name, f = native(s, 'D', 'Placement.Spin')
+s.sync(wall + [dict(id='w6', type='property_edit', body='D', object=name, property='Placement.Spin', value='30', mode='value',
+                    expected=dict(value=f['value'], expression=f['expression']))])
+check("spinning the board's profile in Properties keeps the link (a turn, not a rebuild)", not bad(s) and len(links(s)) == 1
+      and near(size(s, 'C', 0), before), (bad(s), len(links(s)), size(s, 'C', 0)))
 s.close()
 
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
