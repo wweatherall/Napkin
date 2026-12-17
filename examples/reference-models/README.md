@@ -112,3 +112,46 @@ From `worker/CLAUDE.md`, `worker/move.py` and `worker/assembly.py`:
   many Links, but built with the Assembly3 add-on, so they don't load in stock FreeCAD.
 - **Kitchen_cabinet_base.FCStd** (FreeCAD 1.0): 191 objects with generated names and many outside any group.
 - **EngineBlock.FCStd** (FreeCAD examples): Part workbench booleans of primitives, not PartDesign.
+
+## Community examples from the FreeCAD forum (links only)
+
+Checked 2026-12-17 on forum.freecad.org. None of these files is in this folder: forum attachments
+state no licence, and the one GitHub-hosted pick (GPL-3.0) is not a model to copy. Reddit could not
+be checked from here. Praise is what other forum members wrote in the thread.
+
+### Printed parts
+- [Challenges? (modeling, milling, 3d printing etc)](https://forum.freecad.org/t/62477): a long-running
+  thread (1,200+ posts) where members model the same exercise part and post their files.
+  Best-practice point from the replies: attach sketches straight to the part's own geometry or origin,
+  not to a pattern feature, and one polar pattern beats several. Same rule as Napkin's (A03).
+- [PUMA 3D Printed Microscope](https://forum.freecad.org/t/54758) (source:
+  https://github.com/TadPath/PUMA, GPL-3.0): one of the most praised showcase projects, but built with
+  Part-workbench primitives and booleans (boxes, cylinders, cuts, fillets), most of it in FreeCAD 0.19/0.20.
+  Its own README says not to recompute it in FreeCAD 1.x. Opened here in 1.1.3: `XY_Stabiliser.FCStd`
+  is ~50 loose CSG objects and needs the Fasteners add-on. Useful as a counter-example: a Part Design
+  Body with named features (example 1 above) is what Napkin writes.
+- Also checked and rejected: [STEMFIE construction toy](https://forum.freecad.org/t/45723)
+  (https://github.com/enginy3D/STEMFIE_project, GPL-3.0): Part-workbench CSG in App::Parts,
+  6 features fail to recompute in 1.1.3.
+
+### Complex multi-part
+- [Atkinson Differential Engine](https://forum.freecad.org/t/69271) (ppemawm, 2023): PartDesign bodies
+  assembled bottom-up from sub-assemblies with the Assembly4 add-on. Advice from the author: give each
+  body an LCS attached to an origin plane as its connector, insert existing bodies as links instead of
+  copying them, drive motion with variables and expressions. Files on request only.
+- [Top Down Assembly Design Using Assembly4](https://forum.freecad.org/t/43133) (ppemawm, 11 models):
+  everything in one file, each body built from carbon copies of a master sketch. Its workflow list is
+  the most-cited best-practice summary on the forum: attach to the master sketch, never to body edges;
+  change dimensions, not geometry count, in the master; keep nesting to assembly / sub-assembly / body.
+- Both use Assembly4 (an add-on). FreeCAD 1.x's own Assembly workbench is example 2 above;
+  [Integrated assembly: workflow testing](https://forum.freecad.org/t/81447) has small test files for it
+  and notes that a fillet added after a joint can break the joint until the Body's Tip is reset.
+
+### Reused components
+- [Pantograph assembly in FreeCAD 1.1](https://forum.freecad.org/t/84382) (Assembly category,
+  ~28k views): five members posted their versions of the same linkage with the built-in Assembly
+  workbench; repeated bars are App::Links to one Body. FCuser2019's version is the cleanest
+  (a distance joint at 0 plus cylindrical and revolute joints with angle limits).
+- [Recycled Oak Bench](https://forum.freecad.org/t/97759) (woodbutcher, Oct 2026): a real reclaimed-oak
+  bench modelled to fit the timber on hand; the posted files are split into slats and frame.
+  Closest in spirit to Napkin's woodworking use. Praised in replies, no licence stated.
