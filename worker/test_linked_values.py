@@ -173,10 +173,18 @@ check('cell: unlinking reports the broken link (the window crumbles it)', [t['ki
 s.sync(plain + [grow('tall', (320, 20, 60), 18, 'g3')])
 check('cell: an unlinked length stays put', not bad(s) and near(zmax(s, 'src'), 43), (bad(s), zmax(s, 'src')))
 check('cell: no linked cell once unlinked', not all_link_fields(inspect(s.model, 'src', applied=s.applied)))
-s.sync(linked + [dict(id='e5', type='property_edit', body='src', object=edit.get('object'), property='Length',
-                      value='÷0.5', mode='value')])
-last = s.status()[-1]
-check('cell: ÷ below 1 is refused', last['status'] == 'failed' and near(zmax(s, 'src'), 39), last)
+past = linked + [dict(id='e5', type='property_edit', body='src', object=edit.get('object'), property='Length',
+                     value='÷0.5', mode='value')]
+s.sync(past)
+check('cell: ÷0.5 goes twice the way, past the face (William, PR #10)', not bad(s) and near(zmax(s, 'src'), 102)
+      and s.model.pocket_ties(), (bad(s), zmax(s, 'src')))
+s.sync(past + [grow('tall', (320, 20, 60), 10, 'g5')])
+check('cell: past the face still follows it', not bad(s) and near(zmax(s, 'src'), 122), (bad(s), zmax(s, 'src')))
+for name, value in (('÷0', '÷0'), ('a sign that turns the end round', '÷-2')):
+    s.sync(linked + [dict(id='e5', type='property_edit', body='src', object=edit.get('object'), property='Length',
+                          value=value, mode='value')])
+    last = s.status()[-1]
+    check(f'cell: refused, {name}', last['status'] == 'failed' and near(zmax(s, 'src'), 39), last)
 s.sync(linked + [dict(id='e6', type='property_edit', body='src', object=edit.get('object'), property='Length',
                       value='÷100000', mode='value')])
 last = s.status()[-1]
@@ -190,8 +198,9 @@ s.sync(linked + [dict(id='e7', type='property_edit', body='src', object=edit.get
                       value='10 mm + 5 mm', mode='expression'), grow('tall', (320, 20, 60), 18, 'g3')])
 check('cell: and stays at its own length when the face moves', not bad(s) and near(zmax(s, 'src'), 33),
       (bad(s), zmax(s, 'src')))
-check('typed share: parses ÷2, /4 and ÷1.5', (typed_share('÷2'), typed_share(' / 4 '), typed_share('÷1.5'))
-      == (2.0, 4.0, 1.5))
+check('typed share: parses ÷2, /4, ÷1.5, ÷0.5 and ÷-2',
+      (typed_share('÷2'), typed_share(' / 4 '), typed_share('÷1.5'), typed_share('÷0.5'), typed_share('÷-2'))
+      == (2.0, 4.0, 1.5, 0.5, -2.0))
 check('typed share: a number is not a share', typed_share('25') is None and typed_share('2/3') is None)
 
 # ---------- 2b. a share beside a plain pull of the same length stays its own linked pull (challenger, round 2) ----------
@@ -228,7 +237,26 @@ check('separate: deleting the target breaks the link and keeps the length',
       not bad(s) and near(zmax(s, 'sep'), 39) and [t['kind'] for t in broken] == ['pad_face'], (bad(s), broken))
 
 # ---------- 5. what's refused ----------
-for name, face in (('above 1', dict(half_tall, factor=1.5)), ('zero', dict(half_tall, factor=0)),
+# ---------- 4b. past the face and the other way, as the arithmetic says (William, PR #10) ----------
+twice = base + shape + [pull('pp', 'pr', 84, dict(half_tall, factor=2.0))]
+s.sync(twice)
+check('past: ÷0.5 pull ends twice the way, past the face', not bad(s) and near(zmax(s, 'src'), 102)
+      and s.model.pocket_ties(), (bad(s), zmax(s, 'src')))
+s.sync(twice + [grow('tall', (320, 20, 60), 10, 'g6')])
+check('past: follows the face', not bad(s) and near(zmax(s, 'src'), 122), (bad(s), zmax(s, 'src')))
+away = base + shape + [pull('pp', 'pr', -10.5, dict(half_tall, factor=-0.25))]
+s.sync(away)
+check('other way: ÷-4 toward the face is a cut a quarter of the way down, linked',
+      not bad(s) and near(ztop_at(s, 'src', 70, 70), 7.5) and near(zmax(s, 'src'), 18) and s.model.pocket_ties(),
+      (bad(s), ztop_at(s, 'src', 70, 70), s.model.pocket_ties()))
+s.sync(away + [grow('tall', (320, 20, 60), -10, 'g7')])
+check('other way: follows the face (the face comes 10 nearer, the cut 2.5 shallower)',
+      not bad(s) and near(ztop_at(s, 'src', 70, 70), 10), (bad(s), ztop_at(s, 'src', 70, 70)))
+cell = (all_link_fields(inspect(s.model, 'src', applied=s.applied)) or [{}])[0].get('link', {})
+check('other way: the cell shows ÷ -4 and the whole way to the face', cell.get('divisor') == -4
+      and near(cell.get('distance_mm'), 32), cell)
+
+for name, face in (('zero', dict(half_tall, factor=0)),
                    ('no board', dict(normal=[0, 0, 1], point=[320, 20, 60], factor=0.5))):
     s.sync(base + shape + [pull('pp', 'pr', 21, face)])
     last = s.status()[-1]

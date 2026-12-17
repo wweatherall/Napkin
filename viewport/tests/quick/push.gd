@@ -117,6 +117,7 @@ func run() -> void:
 	await _linked_pull()
 	await _linked_share()
 	await _share_edge_cases()
+	await _share_past_and_back()
 	await _reveal_occluders()
 	await _hover_and_drag_cache()
 	await _filleted_strip()
@@ -763,3 +764,46 @@ func _share_edge_cases() -> void:
 	harness._ok("÷2 in Move sends nothing or a finite move", after == before or (after.get("type", "") == "move"
 		and Array(after.get("vector", [])).all(func(x): return is_finite(float(x)))), after)
 	await harness._key(KEY_ESCAPE)
+
+
+func _share_past_and_back() -> void:
+	"""T345, William on PR #10: any share but 0 does what the arithmetic says. /0.5 goes twice the way, past the face;
+	/-4 goes a quarter of the way the other way (a pull toward the face becomes a cut); /0 sends nothing."""
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + harness._plank(2, Vector3(300, 0, 0), Vector3(40, 40, 60))
+	await harness._fresh("share_past_and_back", ops)
+	await harness._view(Vector3(200, 50, 30), -30, -40, 0.6)
+	var push = m.tools["push"]
+	var b1 := harness.id("b1")
+	var volume := func(): return float(harness._bodies().get(b1, {}).get("volume_mm3", 0.0))
+	var plank := 200.0 * 100 * 18
+	var spots := {"/0": 0.0, "/0.5": 60.0, "/-4": 130.0}      # one square each, side by side on b1's top
+	for typed in ["/0", "/0.5", "/-4"]:
+		var x0: float = spots[typed]
+		await harness._rect(Vector3(x0, 50, 18), Vector3(x0 + 25, 75, 18), "50,50")
+		await harness._wait_confirm()
+		var before: Dictionary = m.doc.ops.back()
+		var start: float = volume.call()
+		await harness._key(KEY_P)
+		await harness._drag_to(Vector3(x0 + 25, 75, 18), 10); await harness._press()
+		await harness._drag_to(Vector3(300, 0, 60), 10)
+		await harness._key(KEY_ALT)                         # join into the board it was drawn on
+		await harness._type(typed + "\n")
+		if typed == "/0":
+			await harness._frames(4)
+			harness._ok("/0 sends nothing", m.doc.ops.back() == before, m.doc.ops.back())
+			await harness._key(KEY_ESCAPE)
+			continue
+		await harness._wait_wave()
+		var op: Dictionary = m.doc.ops.back()
+		var factor := float(op.get("to_face", {}).get("factor", 0.0))
+		if typed == "/0.5":
+			harness._ok("/0.5 sends twice the way, past the face, linked with factor 2", op.get("type", "") == "push_pull"
+				and is_equal_approx(float(op.get("distance", 0.0)), 84.0) and is_equal_approx(factor, 2.0), op)
+			harness._ok("/0.5 reaches past the face", absf(volume.call() - (start + 50.0 * 50 * 84)) < 0.1,
+				[volume.call(), start])
+		else:
+			harness._ok("/-4 sends a cut a quarter of the way the other way, linked with factor -0.25",
+				op.get("type", "") == "push_pull" and is_equal_approx(float(op.get("distance", 0.0)), -10.5)
+				and is_equal_approx(factor, -0.25), op)
+			harness._ok("/-4 cuts into the board", absf(volume.call() - (start - 50.0 * 50 * 10.5)) < 0.1,
+				[volume.call(), start])
