@@ -1,98 +1,82 @@
-# Deletion probe, 2026-12-17: where Napkin's code can shrink
+# Deletion probe, 2026-12-17: making the app's own code easier to work on
 
-William asked (Dec 17, overnight): find simplifications, conceptual clarity and decoupling, not code golf. The test
-gate is a separate job (its own write-up). This probe made three small cuts on branch
-`claude/napkin-deletion-probe-cev3jr` and ranks the bigger ones it did not make.
+William asked (Dec 17): simplifications, conceptual clarity and decoupled tools in the app itself, the FreeCAD worker
+and the Godot viewport. Dormant side code (the old-file converter, workflow and measuring tools) is out of scope:
+it sits unused and doesn't slow app work. An earlier tools cut on this branch was reverted for that reason.
 
-Measured as lines of `.py`, `.gd` and `.sh` files tracked by git.
+Branch `claude/napkin-deletion-probe-cev3jr`, one commit per cut so any can be taken alone.
 
-| Folder | main (1daffcd) | this branch |
+| | main (1daffcd) | this branch |
 |---|---:|---:|
-| tools/ | 36,004 | 34,891 |
-| worker/ | 42,055 | 41,917 |
-| viewport/ | 44,662 | 44,662 (untouched: no Godot tonight) |
-| probes/ | 23,793 | 24,765 (four one-off tools moved in) |
+| worker/ (all .py) | 42,055 | 41,779 (−276; 9 files, +350 / −626) |
+| viewport/ | 44,662 | 44,662 (untouched: Godot can't run here) |
 
-Whole branch: 16 files, +126 / −399.
+## Done (worker, each tested with FreeCAD)
 
-## Done on this branch (one commit each, so any can be cherry-picked alone)
+The cuts name one idea once instead of repeating it, which matters more than the line count: a fix to that idea now
+lands in one place.
 
-1. **worker/rows.py: one Draft row builder** (−138 net, 1,821 → 1,683). The ortho row, polar row and their
-   component versions were four copies of the same build: pick fresh ids, prepare a link or body source, make the
-   Draft array, set label/placement/props, record members, hide the source. Now one `_make_draft_row` and one
-   `_make_component_row` take a small `build` callable from `_ortho_build` or `_polar_build`; the four old methods
-   stay as two-line wrappers, so `move.py` and `rotate.py` are unchanged. Member records share `_row_members`, which
-   the two PartDesign pattern rows use too. Risk: medium (rows are in many scenarios). Tested: see below.
-2. **tools: dead helpers out, one-off measures moved to probes/** (−153 / +18 in tools). Removed functions nothing
-   calls: `job.py quota_wait_for`, `job_metrics.py branch_diff`, `launch.py applescript`,
-   `sort_decision_log.py _qt_rows_in`, and `org_todos.py priority_lines` with the ten helpers only it used.
-   Moved `key_audit.py` (H538), `codex_tokens.py` (H482), `count_kind_tests.py` (H499) and `front_sim.py` (H186) to
-   their job's `probes/` folder, keeping William's rule that probes stay (2026-11-30); each runs from there. If he'd
-   rather delete them, that is another −1,000 lines. Risk: low. Tested: tools suite, and each moved script run once.
-3. **worker/rows.py: two unused imports.**
+1. **rows.py: one Draft row builder** (−138). Straight rows, round rows and their component versions were four
+   copies of one build (fresh ids, prepare the source, make the array, set its props, record members, hide the
+   source). Now `_make_draft_row` / `_make_component_row` take a small build function from `_ortho_build` or
+   `_polar_build`; the old four names stay as two-line wrappers, so `move.py` and `rotate.py` didn't change.
+2. **loft.py: one place picks the board and builds the loft** (−56). The apex loft, the section loft and the sweep
+   each chose the board (a face's body or a new board) and built and checked the loft in their own copy. Now
+   `_on_board`, `_on_new_board`, `_loft_first_section`, `_make_loft`.
+3. **"A new feature goes in under the row's pattern"** (−11). Pad, pocket and hole each stepped a row host's Tip
+   back past its pattern and re-seated the feature under it. Now `Model.under_row` and `Model.seat_feature`.
+4. **Fillet, chamfer, hole and profile share their board checks** (−16). `Model.edit_solid` ("no solid yet") and
+   `Model.add_edited` (the board plus its family when the edit is inside a shared definition) replace six copies;
+   `_set_chamfer` and `_chamfer_other` replace two copies inside `op_chamfer`.
+5. **rows.py: shortening a row and dropping a station** (−27). Deleting a row member repeated renumbering the
+   records, shortening a straight row and removing a point row's station (four copies). Now `_shifted_entries`,
+   `_shorten_straight_row`, `_drop_station`.
+6. **One helper takes a row's pattern out of its board** (−18). Turning a linear row into a point row, a component
+   row into an assembly, and a polar row into a Draft row each stripped the pattern and its axis by hand. Now
+   `_strip_pattern`.
+7. **World poses of circle, polygon and rect sketches use `parent_placement`** (−10) instead of three hand loops.
 
-`tools/dependency_map.py --check` and `tools/protocol_map.py --check` pass.
+Risk: medium for 1 and 6 (rows are in many scenarios), low for the rest. No behaviour or message changes.
 
-## Ranked: not done, worth doing
+## Proposed, not done
 
-Ranked by (lines saved × clarity gained) ÷ risk. "Tools" means agent workflow; "app" means what William uses.
+### Viewport (needs Godot to test; Godot couldn't run here)
 
-### App code
+1. **circle_tool.gd and polygon_tool.gd share about 60 identical lines** (centre pick, radius drag, typed radius,
+   draft). One shared helper or base. Both files change in PR #3 (H610), so do this after it merges.
+2. **ui.gd builds its toolbar groups and floating strips by hand** (three 10–17 line copies for button groups at
+   276/339/386, three for floating panels at 546/645/731). A `_tool_button()` and `_floating_panel()` pair would
+   take ~80 lines and make adding a tool a one-liner.
+3. **push_tool.gd repeats an 8-line block three times** (912/1183/1392) and shares 12 lines with
+   property_panel.gd (429 vs 1293). After PR #3.
+4. **property_panel.gd's fit controls are built twice** (946 and 1042, 17 identical lines). Fold in when T345
+   (linked values in Properties) rewrites those fields.
+5. **measure_box.gd 170/185, save_prompts.gd 235/261, guide_tool.gd 138/157**: small pairs, 9–11 lines each.
 
-1. **Retire `worker/update_old_files.py` (≈1,236 lines + its test file).** It rewrites files saved in older layouts
-   (T201). Once William's own models have been opened and saved once, it does nothing. Needs his word that no old
-   file is left (a decision, not a code question), and `session.py` imports its tables, so those move first. Its test
-   file is fenced by H600 tonight. Risk: low once confirmed; a model older than the cut would fail to open.
-2. **circle_tool.gd and polygon_tool.gd share ≈60 identical lines** (centre pick, radius drag, typed value, draft).
-   A shared base or helper after H610 lands (both files are fenced by it). Then `ui.gd`: ≈87 lines of repeated
-   toolbar and floating-strip boilerplate could be one button/strip builder. Needs Godot to test. Risk: medium.
-3. **Op contracts repeat field lists** (`profiles.py` profile_cut/profile_add share 22 lines; model/move/paint
-   repeat `ensures`). The cause is that `op_contracts._extract_contracts` reads contracts with `ast.literal_eval`,
-   so contracts can't name a shared field set. Allowing a named set (like `shared_fact()`) removes the copies and
-   the drift risk. Risk: low, `test_op_contracts` (502 checks) covers it.
-4. **worker/loft.py**: the apex path and the multi-section path each decide "base board or new board" and each build
-   and validate the loft (≈45 lines). `fillet.py` has two such pairs (≈40). The rest of `rows.py` has three smaller
-   repeats (≈50). Risk: low to medium, covered by test_scenario.
-5. **property_panel.gd** has a 17-line repeat (946/1042); fold it in when T345 (linked values in Properties)
-   rewrites those fields.
+### Worker
 
-### Tools and workflow
+1. **Op contracts repeat field lists** (`profiles.py` profile_cut/profile_add, 21 lines; the `ensures` lists in
+   model/move/paint). The cause: `op_contracts._extract_contracts` reads contracts with `ast.literal_eval`, so a
+   contract can't name a shared field set. Allowing a named set, like `shared_fact()`, removes the copies. Waits on
+   PR #3, which changes `op_contracts.py`.
+2. **push.py 445/815** (14 lines) and **rows.py recounts 878/955** (11 lines). push.py is in PR #3.
+3. **Unused imports** in `model.py` (Frame), `move.py` (row_host), `rotate.py` (row_kind), `session.py` (Part,
+   unit) and an unused local in `drawing.py`. Left alone: harmless, and some FreeCAD imports register types.
 
-1. **Split `tools/job.py` (6,004 lines) by role and drop subcommands nobody runs.** It holds the hopper, the
-   worker flow, timing, metrics hooks and windows. Splitting by role (coder, integrator, watcher) means an agent
-   reads one part, which is William's real cost. Which subcommands to drop should come from
-   `.git/napkin-usage.jsonl` on his Mac (not readable here). Risk: medium; `test_integrate` and the lock tests cover
-   the parts G15 says need tests.
-2. **The measurement stack (≈6,000 lines)**: `job_metrics.py` 1,486, `reading_cost.py` 1,132 (H216, perhaps
-   replaced by `quota_5h` in jobs.jsonl), `mutate.py` 1,369, `line_trace.py` 512, `bakeoff.py` 591. Keep what
-   William still reads; move the rest to probes/. Needs his answer on which numbers he looks at.
-3. **Hopper pictures** (`hopper_workshop.py` 613 + `hopper_picture.py` 320) are decoration drawn in the hopper
-   window. Cut if he doesn't look at them.
-4. **`sort_decision_log.py` legacy table code (≈300 lines)**: `row_to_*`, `_atomize_section_rows`,
-   `_legacy_rows_in` turn hand-added table rows into entry files. If rows are only ever added with
-   `RECORD_A_DECISION.py` now, this can go, but `integrate.py` uses `tables()` for merges, so cut carefully.
-5. **probes/ is 24,800 lines.** The agent-cost probes (H542, H549, H550, H554, H561, H562) are finished analyses.
-   They cost nothing at run time, only search noise; leave them unless William relaxes the keep-probes rule.
+### Bigger idea worth a decision
 
-### Small leftovers
-
-Unused imports found by pyflakes in `drawing.py`, `session.py`, `move.py`, `rotate.py`, `model.py`,
-`update_old_files.py`, `mutate.py`, `freecad_probe.py`. Some may be imported for side effects (FreeCAD modules
-register types on import), so check each before removing. Several are in files fenced tonight.
-
-## Fenced tonight (H600, H605, H610, H611 in flight)
-
-Not touched: `worker/push.py`, `plane_fit.py`, the scenario and native/combos/undo/field-audit/runs/update tests,
-`viewport/tools/*_tool.gd` for arc, circle, fillet, guide, hole, line, move, polygon, push, rect, rotate, and the
-document/presenter/main/worker_client scripts. Items 2 and 5 under App code wait for those jobs.
+The worker's `Model` is one class built from 22 `*Actions` mixins that all reach each other through `self`
+(rows, assembly, move and rotate call each other's private helpers). That's why helpers like `_strip_pattern` can
+live anywhere and still be found, and also why it's hard to see what a file depends on. A rule like "a mixin calls
+only `Model`'s public helpers and its own" would make each tool file readable alone. Not something to change
+overnight.
 
 ## How it was tested
 
-No Godot here (the release host was blocked), so viewport/ was left alone. FreeCAD 1.1.3 from conda-forge (the repo
-expects 1.1.4). Every `worker/test_*.py` and `tools/test_*.py` was run with `tools/RUN_ONE_TEST.sh` on main and on
-this branch and the summaries compared.
+FreeCAD 1.1.3 from conda-forge (the repo expects 1.1.4); no Godot. Each cut ran the scenarios and tests for the code
+it touched (listed in its commit). The whole worker suite ran on main and on this branch and the summaries were
+compared.
 
-Result: identical on both. Worker: every suite passes except `test_scenario` (2,941 passed, the same 5 failures on
-main: `99_arcs.py`, `99_regions.py` and three failed-save checks, which likely need FreeCAD 1.1.4 and a non-root
-user) and `test_drawing` / `test_link_composite`, which don't finish here on either. Tools: the same results on
-both, including `test_godot_logging` (needs Godot) and two `test_sweep` failures already on main.
+Result: the same as main for every worker test file. `test_scenario` gives 2,941 passed and the 5 failures main
+has here (`99_arcs`, `99_regions` and three failed-save checks, which likely need FreeCAD 1.1.4 and a non-root user);
+`test_drawing` and `test_link_composite` don't finish here on either.
