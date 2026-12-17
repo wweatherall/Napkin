@@ -20,6 +20,72 @@ ALLOWED_WORDS = (DEFAULT_UNITS | set(shared_fact("length_functions")) | set(shar
 _UNIT_PATTERN = "|".join(re.escape(unit) for unit in sorted([*DEFAULT_UNITS, *UNIT_SYMBOLS], key=len, reverse=True))
 
 
+# William, 2026-12-17 (bare-numbers probe): a bare number in a length reads in the model's units, also when it is
+# added to a length. After a foot mark it is inches (1' 6 is 1' 6"), as a woodworker writes it.
+_NUMBER = r"(?:\d+\.\d+|\d+|\.\d+)(?:[eE][+-]?\d+)?"
+_FEET_TAIL = re.compile(r"(\d\s*(?:'|ft)\s*)(\d+\s+\d+\s*/\s*\d+|\d+\s*/\s*\d+|\d+(?:\.\d+)?|\.\d+)(?=\s*(?:$|[-+)]))")
+
+
+def _split_top(s, seps):
+    """Split s at the characters in seps that sit outside brackets; + and - only where they are binary."""
+    parts, depth, start = [], 0, 0
+    for i, c in enumerate(s):
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+        elif depth == 0 and c in seps:
+            if c in "+-":
+                before = s[:i].rstrip()
+                if not before or before[-1] in "+-*/^(,":
+                    continue                                    # a sign, not an operator
+                if before[-1] in "eE" and len(before) > 1 and (before[-2].isdigit() or before[-2] == ".") \
+                        and before == s[:i]:
+                    continue                                    # 1e-3
+            parts.append((s[start:i], c))
+            start = i + 1
+    parts.append((s[start:], ""))
+    return parts
+
+
+def bare_terms_in_unit(s, unit, is_length):
+    """Give the model's unit to each bare number that is added to or taken from a length: 5 + 10 mm, 10 mm - 2.
+    A bare number beside * or / stays a factor; inside brackets and function arguments the same rule applies.
+    is_length(text) says whether a term is a length (FreeCAD here, the window's own evaluator in units.gd)."""
+    out = []
+    for arg, comma in _split_top(s, ","):
+        terms = _split_top(arg, "+-")
+        rewritten = [(_inner(t, unit, is_length), op) for t, op in terms]
+        if len(terms) > 1 and any(_bare(t) for t, _ in rewritten) \
+                and any(not _bare(t) and is_length(t) for t, _ in rewritten):
+            rewritten = [(f" ({t.strip()}) * 1 {unit} " if _bare(t) else t, op) for t, op in rewritten]
+        out.append("".join(t + op for t, op in rewritten) + comma)
+    return "".join(out)
+
+
+def _bare(term):
+    """Numbers, signs, operators and brackets only: no unit, function or constant."""
+    return bool(re.search(r"\d", term)) and re.fullmatch(r"[0-9.\s+\-*/^()]*", re.sub(_NUMBER, "0", term)) is not None
+
+
+def _inner(term, unit, is_length):
+    """Apply bare_terms_in_unit inside each bracket of a term."""
+    out, depth, start = [], 0, 0
+    for i, c in enumerate(term):
+        if c == "(":
+            if depth == 0:
+                out.append(term[start:i + 1])
+                start = i + 1
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                out.append(bare_terms_in_unit(term[start:i], unit, is_length) + ")")
+                start = i + 1
+    out.append(term[start:])
+    return "".join(out)
+
+
 def evaluate(text, default_unit="mm"):
     text = text.strip()
     if default_unit not in DEFAULT_UNITS:
@@ -30,6 +96,7 @@ def evaluate(text, default_unit="mm"):
     negative_compound = text.startswith("-") and bool(re.search(r"(?:ft|')\s*\d", text))
     if negative_compound:
         text = text[1:]
+    text = _FEET_TAIL.sub(r'\1\2"', text)
     # Mixed fractions and compound feet/inches become explicit arithmetic.
     text = re.sub(rf"(\d+) +(\d+\s*/\s*\d+)\s*({_UNIT_PATTERN})", r"(\1 + \2) * 1 \3", text)
     text = re.sub(r"(?<=\d)\s*(['\"])\s*(?=[\d(])", r"\1 + ", text)
@@ -50,6 +117,13 @@ def evaluate(text, default_unit="mm"):
     doc = App.newDocument("LengthInput")
     try:
         obj = doc.addObject("App::FeaturePython", "Evaluator")
+
+        def is_length(term):
+            try:
+                return from_freecad(obj.evalExpression(term)).kind == "length"
+            except Exception:
+                return False
+        text = bare_terms_in_unit(text, default_unit, is_length)
         try:
             q = from_freecad(obj.evalExpression(text))   # units probe: the answer's kind, from FreeCAD's own units
         except UnitMismatch:

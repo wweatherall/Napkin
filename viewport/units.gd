@@ -212,6 +212,8 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	# The rewriting in length_input.py, in the same order.
 	var negative := t.begins_with("-") and _rx("(?:ft|')\\s*\\d").search(t) != null
 	if negative: t = t.substr(1)
+	t = _rx("(\\d\\s*(?:'|ft)\\s*)(\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|\\d+(?:\\.\\d+)?|\\.\\d+)(?=\\s*(?:$|[-+)]))") \
+		.sub(t, "$1$2\"", true)   # 1' 6 is 1' 6" (William, 2026-12-17)
 	t = _rx("(\\d+) +(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "($1 + $2) * 1 $3", true)
 	t = _rx("(?<=\\d)\\s*(['\"])\\s*(?=[\\d(])").sub(t, "$1 + ", true)
 	t = _rx("(ft|in)\\s+(?=[\\d(])").sub(t, "$1 + ", true)
@@ -221,6 +223,7 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	for w in _rx("[A-Za-z_]+").search_all(t):
 		if not w.get_string() in _WORDS: return _declined()
 	if _rx("[^0-9A-Za-z_ .+*/()^'\"-]").search(t) != null: return _declined()
+	t = bare_terms_in_unit(t, default_unit)
 	var tokens := _tokens(t)
 	if tokens.is_empty(): return _declined()
 	var at := [0]
@@ -228,6 +231,76 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	if q.is_empty() or at[0] != tokens.size(): return _declined()
 	if not is_finite(q[0]): return _declined()
 	return {"ok": true, "value": -q[0] if negative else q[0], "power": q[1], "declined": false, "error": ""}
+
+## A bare number added to or taken from a length takes the model's unit (10 mm + 5); beside * or / it stays a factor.
+## The twin of bare_terms_in_unit in worker/length_input.py; a term's kind comes from this file's own evaluator.
+static func bare_terms_in_unit(s: String, unit: String) -> String:
+	var out := ""
+	for piece in _split_top(s, ","):
+		var terms := _split_top(piece[0], "+-")
+		var rewritten := []
+		for term in terms: rewritten.append([_inner(term[0], unit), term[1]])
+		if terms.size() > 1 and rewritten.any(func(x): return _bare(x[0])) \
+				and rewritten.any(func(x): return not _bare(x[0]) and _is_length(x[0])):
+			for x in rewritten:
+				if _bare(x[0]): x[0] = " (%s) * 1 %s " % [x[0].strip_edges(), unit]
+		for x in rewritten: out += x[0] + x[1]
+		out += piece[1]
+	return out
+
+
+static func _is_length(term: String) -> bool:
+	var tokens := _tokens(term)
+	if tokens.is_empty(): return false
+	var at := [0]
+	var q := _expr(tokens, at)
+	return not q.is_empty() and at[0] == tokens.size() and q[1] == 1
+
+
+static func _bare(term: String) -> bool:
+	var numbers := _rx("(?:\\d+\\.\\d+|\\d+|\\.\\d+)(?:[eE][+-]?\\d+)?").sub(term, "0", true)
+	return _rx("\\d").search(term) != null and _rx("^[0-9.\\s+\\-*/^()]*$").search(numbers) != null
+
+
+static func _split_top(s: String, seps: String) -> Array:
+	var parts := []
+	var depth := 0
+	var start := 0
+	for i in s.length():
+		var c := s[i]
+		if c == "(": depth += 1
+		elif c == ")": depth -= 1
+		elif depth == 0 and c in seps:
+			if c in "+-":
+				var before := s.substr(0, i).strip_edges(false, true)
+				if before.is_empty() or before[-1] in "+-*/^(,": continue   # a sign, not an operator
+				if before[-1] in "eE" and before.length() > 1 and (before[-2].is_valid_int() or before[-2] == ".") \
+						and before == s.substr(0, i): continue                  # 1e-3
+			parts.append([s.substr(start, i - start), c])
+			start = i + 1
+	parts.append([s.substr(start), ""])
+	return parts
+
+
+static func _inner(term: String, unit: String) -> String:
+	var out := ""
+	var depth := 0
+	var start := 0
+	for i in term.length():
+		var c := term[i]
+		if c == "(":
+			if depth == 0:
+				out += term.substr(start, i + 1 - start)
+				start = i + 1
+			depth += 1
+		elif c == ")":
+			depth -= 1
+			if depth == 0:
+				out += bare_terms_in_unit(term.substr(start, i - start), unit) + ")"
+				start = i + 1
+	out += term.substr(start)
+	return out
+
 
 static func evaluate_pair(text: String, default_unit := "mm") -> Dictionary:
 	var parts := text.split(",", true)

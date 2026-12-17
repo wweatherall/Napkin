@@ -78,6 +78,9 @@ var native_section: VBoxContainer
 var native_scroll: ScrollContainer
 var format_length: Callable = func(mm: float) -> String: return "%.2f mm" % mm
 var evaluate_length: Callable = func(text: String) -> Dictionary: return Units.evaluate_length(text)
+## The unit a bare typed number takes in this model (I59; William, 2026-12-17: Properties cells too). Sent with each
+## typed value so the worker reads 24 as 24" in an inch model, as the measurements box does.
+var default_unit: Callable = func() -> String: return "mm"
 var values_box: VBoxContainer
 var values_scroll: ScrollContainer
 var shared_note: Label

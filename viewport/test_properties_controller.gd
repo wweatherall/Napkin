@@ -108,6 +108,8 @@ func _run() -> void:
 	_check("submitting loose rectangle edit adds a property_edit op for that drawing",
 		not document.ops.is_empty() and document.ops.back().type == "property_edit"
 		and document.ops.back().body == "loose_rect" and document.ops.back().object == "Rect")
+	_check("a Properties edit carries the model's units, so a bare 90 is in them (William, 2026-12-17)",
+		document.ops.back().get("default_unit") == "mm")   # ui.gd hands the panel the measure box's unit
 	var ops_before_switch := document.ops.size()
 	selection.set_selection(["b1"])
 	panel.submit_value(panel.data.summary.values[0].fields[0], "120")

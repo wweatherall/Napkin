@@ -960,6 +960,7 @@ def apply(model, op):
             raise ValueError('Enter a numeric FreeCAD expression')
         obj.setExpression(path, text)
     elif op.get('mode') == 'value':
+        unit = op.get('default_unit') or 'mm'    # a bare number is in the model's units (bare-numbers probe)
         if row['kind'] == 'text':
             value = str(op['value'])
         elif row['kind'] == 'bool':
@@ -970,7 +971,7 @@ def apply(model, op):
             value = text
         elif row['kind'] == 'length':
             from length_input import evaluate
-            value = evaluate(text)
+            value = evaluate(text, unit)
         else:
             answer = obj.evalExpression(text)
             try:

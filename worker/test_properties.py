@@ -48,10 +48,11 @@ check('H599 moving and rotating board leaves its local shape position unchanged'
 def row(obj, path):
     return next(f for o in inspect(s.model,'b1')['objects'] if o['name']==obj for f in o['fields'] if f['path']==path)
 
-def edit(obj, prop, text, mode='value', expected=None):
+def edit(obj, prop, text, mode='value', expected=None, default_unit=None):
     current = row(obj,prop)
     op = dict(id='pr'+str(len(ops)),type='property_edit',body='b1',object=obj,property=prop,value=text,mode=mode,
               expected=expected or {'value':current['value'],'expression':current['expression']})
+    if default_unit: op['default_unit'] = default_unit
     ops.append(op); s.sync(ops)
     return s.status()[-1]
 
@@ -71,6 +72,13 @@ check('mixed unit dimension succeeds',edit(plane_name,len_prop,'5in + 23mm')['st
 check('geometry recomputes', abs(s.model.world_shape(s.model.body('b1')).Volume-150*50*20)<1e-6)
 check('placement edit succeeds', edit(root_name,'Placement.Base.x','1in')['status']=='ok')
 check('placement has exact value',abs(s.model.body('b1').Placement.Base.x-25.4)<1e-8)
+# William, 2026-12-17: a bare number typed in Properties is in the model's units, as in the measurements box
+check('a bare number is in the model units', edit(root_name,'Placement.Base.x','2',default_unit='in')['status']=='ok'
+      and abs(s.model.body('b1').Placement.Base.x-50.8)<1e-8)
+check("1' 6 is a foot and six inches", edit(root_name,'Placement.Base.x',"1' 6",default_unit='mm')['status']=='ok'
+      and abs(s.model.body('b1').Placement.Base.x-457.2)<1e-8)
+check('an old op with no unit still reads mm', edit(root_name,'Placement.Base.x','25.4')['status']=='ok'
+      and abs(s.model.body('b1').Placement.Base.x-25.4)<1e-8)
 check('linked expression succeeds',edit(plane_name,len_prop,other_name+'.'+len_prop+' * 2','expression')['status']=='ok')
 check('expression result and formula exposed',row(plane_name,len_prop)['expression']!='' and abs(get_len(plane_name)-160)<1e-8)
 # Editing referenced board through a native property op must update the first board.

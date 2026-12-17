@@ -287,5 +287,19 @@ check("sin, cos and tan agree on a huge angle",
 ok, why = refused(lambda: QM.atan(10 ** 400), "finite")
 check("atan of a huge int is a plain refusal", ok, why)
 
+# ---------- bare numbers (William, 2026-12-17: model units, and 1' 6 is 1' 6") ----------
+check("1' 6 is a foot and six inches, in any model", abs(evaluate("1' 6", "mm") - 457.2) < 1e-9
+      and abs(evaluate("1ft 6 1/2", "m") - 469.9) < 1e-9 and abs(evaluate("-1' 6", "in") + 457.2) < 1e-9)
+check("1'-6\" is still a foot less six inches", abs(evaluate("1'-6\"") - 152.4) < 1e-9)
+check("a bare number added to a length is in the model units",
+      abs(evaluate("10 mm + 5", "in") - 137) < 1e-9 and abs(evaluate("5 + 2 mm * 1", "in") - 129) < 1e-9
+      and abs(evaluate("10 mm - 2*3", "cm") + 50) < 1e-9)
+check("a sole trailing unit still covers the arithmetic before it (1-1/2\" rule)", abs(evaluate("5 + 10 mm", "in") - 15) < 1e-9)
+check("a bare factor stays a factor", abs(evaluate("2 * 10 mm", "in") - 20) < 1e-9
+      and abs(evaluate("(24in - 2*19mm)/3", "in") - 190.53333333333333) < 1e-9)
+check("all-bare arithmetic is in the model units as a whole", abs(evaluate("3 + 4", "in") - 177.8) < 1e-9)
+check("a plain ratio plus a bare number stays plain", abs(evaluate("4/4 - 9 4/8in / 9m / -6.18") - 1.0043383674937072) < 1e-9)
+check("bare inside trig stays degrees", abs(evaluate("10 mm * sin(30) + 5", "mm") - 10) < 1e-9)
+
 print(f"QUANTITY TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

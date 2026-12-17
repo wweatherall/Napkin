@@ -37,9 +37,9 @@ The probe found two places that break the first rule today. Both are small fixes
   - `2 * 10 mm` = 20 mm and `10 mm / 2` = 5 mm. The bare number is a factor, which is right.
   - `10 mm * sin(30)` = 5 mm. Inside trig the bare number is degrees, as in FreeCAD and Onshape.
   - `3 + 4` in an inch model = 7″. A whole bare expression takes the model's units, which is right.
-  - **`5 + 10 mm` = 15 mm in an inch model.** FreeCAD reads the bare 5 as 5 mm, not 5″. **`10 mm + 5` is refused** with FreeCAD's raw "Unit mismatch" text. Same numbers, flipped order, two different answers.
+  - **`5 + 10 mm` = 15 mm in an inch model.** The reason is Napkin's own rule for a sole unit at the end (I35: `1-1/2"` is (1 - 1/2)″), which reads it as (5 + 10) mm. **`10 mm + 5` is refused** with FreeCAD's raw "Unit mismatch" text. Same numbers, flipped order, two different answers.
   - **`1' 6` and `1' + 6` are refused**, with FreeCAD's raw "Unit mismatch" text. A woodworker typing either means 1′ 6″. Only `1' 6"`, with the inch mark, works.
-- **Properties, Napkin's own rows** (location, sizes): these use the model's units (`ui.gd` passes the measure box's default unit).
+- **Properties, Napkin's own rows** (location, sizes): the window's prediction used the model's units, but every value edit reached the worker without a unit, so the worker read a bare number as mm. (Corrected after the probe was first written.)
 - **Properties, native FreeCAD rows:**
   - **A length row's Value mode reads a bare number as mm** (`object_properties.apply` calls `evaluate(text)` with the default `mm`). In an inch model, `24` in the Properties length cell is 24 mm, while `24` in the measurements box is 24″.
   - Those rows show their value in mm, so the cell is at least honest about it.
@@ -80,6 +80,15 @@ Every one of them reads a bare number by the field's kind and the document's uni
    - **(b) Refuse,** as Onshape does, with plain words: "Give the 6 a unit, like 6 in".
    - In both, `*` and `/` keep a bare number as a factor, and `0` stays allowed anywhere.
 3. **No new meanings without a mark.** A count needs its field's label or a suffix (`s`, `x`, `/`), a share needs `÷` or `×`, and a percentage needs `%`. A bare number in a length field is always a length.
+
+## What William decided, and what was done (2026-12-17)
+
+William accepted both suggestions (I-new-1):
+
+- **Properties length cells read a bare number in the model's units.** `property_edit` (value mode) and `unfit` ops now carry `default_unit`; old ops without it read mm, so replay is unchanged. Native rows still show FreeCAD's text, which keeps its unit (`60 mm`), so an edited prefill means what it says.
+- **A bare number after a unit-ed part, or added to a length, is in the model's units.** `1' 6` is 1′ 6″ (a number after a feet mark is always inches), and `10 mm + 5` in an inch model is 10 mm + 5″. This holds at each bracket level and in each function argument. Beside `*` or `/` a bare number stays a factor, and all-bare arithmetic takes the model's unit as before.
+- **Kept:** a sole unit at the end covers the arithmetic before it (I35), so `5 + 10 mm` stays 15 mm. Changing it would change what `1-1/2"` means.
+- The worker and the window do the same rewrite; the window still answers at least 95% of FreeCAD's lengths at once.
 
 ## Known limits found on the way
 

@@ -124,6 +124,8 @@ func _edit(change: Dictionary) -> void:
 		change.erase("adding")
 		change["new_ids"] = made
 	elif _selection.inspection_unit().is_empty() or change.body != _selection.selection[0]: return
+	if (kind == "property_edit" and change.get("mode") == "value") or kind == "unfit":
+		change["default_unit"] = str(_panel.default_unit.call())   # a bare number is in the model's units
 	var prediction := {}
 	if change.has("rotation_draft"):
 		var placement: Dictionary = change.rotation_draft

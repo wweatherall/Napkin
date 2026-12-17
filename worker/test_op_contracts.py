@@ -36,6 +36,8 @@ def _sample_value(spec, fname=""):
     if kind == "bool":
         return not bool(spec.get("default", False))
     if kind in ("string", "nonempty string"):
+        if spec.get("choices"):
+            return spec["choices"][0]
         if fname == "material":
             return "white-oak"
         if fname == "value":
