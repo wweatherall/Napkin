@@ -112,10 +112,10 @@ file. My take: **explicit files, implicit joints**.
 
 1. ~~**Component = file**: a separate kind, or a group you mark "own file"? (I103)~~ Settled below (A-new-1): neither.
 2. **Where the master sketch lives**: one per project (the probe) or one per assembly level if assemblies nest?
-3. **Moving a tied part**: keeps the tie with the new offset (the probe), or breaks the tie?
+3. ~~**Moving a tied part**: keeps the tie with the new offset (the probe), or breaks the tie?~~ Settled below (A-new-2).
 4. ~~**The op log**: one log in the assembly (A) or a journal per file (B, my pick)?~~ Settled below: the history works as it does today.
 5. **A part file used by two projects**: allowed (each project links it), or copied into each?
-6. **Edited in plain FreeCAD**: refuse at open (the probe) or try to repair?
+6. ~~**Edited in plain FreeCAD**: refuse at open (the probe) or try to repair?~~ Settled below (A-new-2): neither; open them.
 7. **Undo depth**: live with FreeCAD's 20 per file, or keep Napkin's own history (as the single-file worker does)?
 8. **The probe's checks**: keep them as a probe (now), or move them into worker tests that run at night?
 
@@ -158,12 +158,28 @@ history sits at the top of Properties, above its values, as board history does t
 file keeps its own journal (option B), and the left panel shows the project's actions across every file in order.
 Undo from the left panel steps back across files; undo from a component's history acts in that file.
 
+### Links and outside files (William, 2026-12-17, by voice; A-new-2)
+
+**A link is directional**: from the face you pulled to the object you pulled it into, T334's face link reaching
+across files. Moving that object keeps the link and the pulled face follows. Moving the part that owns the pulled
+face keeps the link too. Moving the linked face itself breaks it, as deleting a link does now.
+
+The probe differs and has to change: its tie is a Fixed joint that carries the whole tied part along with its
+target and keeps a new offset when the tied part moves. Under A-new-2 the link drives the pulled face (the part's
+size), as it does in one file today, through a cross-file expression; the Assembly's joints only ground each part.
+
+**Plain FreeCAD files are welcome.** The probe refuses projects changed outside Napkin; A-new-2 reverses that.
+Assembly mode opens plain FreeCAD files and can take in many at once as components. Where an outside change leaves a
+link that no longer fits, Napkin flags it rather than guessing. Taking in solids Napkin didn't make is Q17 (stage 3)
+for one file; assembly mode needs it for each component file.
+
 ### Suggested order of jobs
 
 1. The launcher, the icon, the flag, project folders for New and Open (small; nothing else changes yet).
 2. The worker session: make a component as a file, move it, save, reopen. Port the probe's checks into worker tests.
 3. Drawing and pulling inside a component's file, with history and undo across files.
-4. Ties from face links, and master values in Properties.
+4. Face links across files (A-new-2), and master values in Properties.
+5. Taking in plain FreeCAD files as components (Q17), flagging links that no longer fit.
 
 ### New choices this raises
 
