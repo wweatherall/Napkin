@@ -1100,17 +1100,8 @@ class Model(*action_mixins()):
                      if o.Name in later and o.getParentGeoFeatureGroup() is not None}.values():
             body.recompute()
 
-    def apply(self, op):
-        if op["type"] not in self.HANDLERS:
-            raise OpError(f"unknown op type '{op['type']}'")
+    def _run_op(self, op):
         import op_contracts
-        import plane_fit
-        from guide import JOURNAL_ONLY_OPS
-        native = op["type"] not in JOURNAL_ONLY_OPS
-        fit_inputs = plane_fit.refit_inputs(self) if native else None
-        # A step inserted or removed before a stepped-back board's later dress-ups renumbers their edges: hold them
-        # by geometry around every native op, not in each op that can insert one (H415).
-        held = self.hold_rolled_back_dressups() if native else []
         audit_path = os.environ.get("SERVE_FIELD_AUDIT")
         if audit_path:
             from field_audit import AuditedDict, append_record
@@ -1131,6 +1122,30 @@ class Model(*action_mixins()):
             if problem:
                 raise OpError(problem, about=[op["id"]] if "id" in op else ())
             changed = getattr(self, "op_" + op["type"])(op_contracts.coerce_integers(op))
+        return changed
+
+    def apply(self, op):
+        if op["type"] not in self.HANDLERS:
+            raise OpError(f"unknown op type '{op['type']}'")
+        import op_contracts
+        import plane_fit
+        from guide import JOURNAL_ONLY_OPS
+        native = op["type"] not in JOURNAL_ONLY_OPS
+        fit_inputs = plane_fit.refit_inputs(self) if native else None
+        # A step inserted or removed before a stepped-back board's later dress-ups renumbers their edges: hold them
+        # by geometry around every native op, not in each op that can insert one (H415).
+        held = self.hold_rolled_back_dressups() if native else []
+        # A tool acting on a tape-linked value sets its own number and breaks the link; a Properties edit handles
+        # tape links itself (object_properties)
+        lifted = self.lift_tape_links() if native and op["type"] != "property_edit" else []
+        try:
+            changed = self._run_op(op)
+        except BaseException:
+            if lifted:
+                self.settle_tape_links(lifted, restore_all=True)
+            raise
+        if lifted:
+            self.settle_tape_links(lifted)
         if not native:
             return changed
         self.sync_draft_visibility()

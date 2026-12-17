@@ -350,6 +350,8 @@ class LinkActions:
         near side (a hole's centre, a point along a long edge). A point on no board stays where it is in the world."""
         p = vec(point)
         board = self.bodies().get(body_id) if body_id else None
+        if body_id and board is None:
+            raise OpError(f"The tape end is on a board that isn't in the model ({body_id})")
         box = self.tape_box(board) if board is not None else None
         if box is None:
             return {"world": [p.x, p.y, p.z]}
@@ -461,16 +463,70 @@ class LinkActions:
             self.doc.removeObject(old.Name)
         a, b = (self.tape_point(e) for e in ends)
         distance = self.tape_measure(a, b, tape.get("along"))
+        along, along_body = self._tape_along_spec(tape.get("along"), ends)
         link = self.doc.addObject("App::VarSet", "TapeLink")
         link.Label = f"Tape link: {obj.Label} {path}"
-        along = vec(tape["along"]) if tape.get("along") else V()
         add_props(link, SSRole=self.TAPE_ROLE, SSTarget=obj.Name, SSPath=path, SSOwner=owner,
-                  SSEndA=json.dumps(ends[0]), SSEndB=json.dumps(ends[1]), SSAlong=along,
+                  SSEndA=json.dumps(ends[0]), SSEndB=json.dumps(ends[1]), SSAlong=along, SSAlongBody=along_body,
                   Share=float(tape.get("factor", 1.0)))
         link.addProperty("App::PropertyLength", "Distance", "Napkin")
         link.Distance = distance
         obj.setExpression(path, f"{link.Name}.Distance * {link.Name}.Share")
         return link
+
+    def _tape_along_spec(self, along, ends):
+        """An edge's parallel, an axis lock or a face normal turns with the board it was taken on: stored as its
+        components on the start board's axes (the end board's when the tape starts on nothing), else as a fixed world
+        direction."""
+        if not along or V(*along).Length <= 1e-9:
+            return V(), ""
+        d = unit(vec(along))
+        for end in ends:
+            board = self.bodies().get(end.get("body", "")) if end.get("body") else None
+            box = self.tape_box(board) if board is not None else None
+            if box is not None:
+                return V(*(d.dot(axis) for axis in box[1])), end["body"]
+        return d, ""
+
+    def _tape_along(self, link):
+        """The direction a link reads along now, or None for a straight reading."""
+        if link.SSAlong.Length <= 1e-9:
+            return None
+        body = getattr(link, "SSAlongBody", "")
+        if not body:
+            return link.SSAlong
+        board = self.bodies().get(body)
+        box = self.tape_box(board) if board is not None else None
+        if box is None:
+            return None
+        c = link.SSAlong
+        return box[1][0] * c.x + box[1][1] * c.y + box[1][2] * c.z
+
+    def lift_tape_links(self):
+        """Before a tool's op (anything but a Properties edit): take the tape expressions off, so the tool sees plain
+        values (a pull resizes the board instead of adding a piece on the end, a move isn't undone by the expression).
+        `settle_tape_links` puts back the ones the tool left alone."""
+        held = []
+        for link in self.tape_links():
+            obj = self.doc.getObject(link.SSTarget)
+            if obj is None:
+                continue
+            held.append((link.Name, obj.Name, link.SSPath, _read_plain(obj, link.SSPath)))
+            obj.setExpression(link.SSPath, None)
+        return held
+
+    def settle_tape_links(self, held, restore_all=False):
+        """After the tool's op: a value the tool changed itself keeps the tool's number and the link breaks, as typing a
+        number does (the window crumbles it); every other link goes back on."""
+        for link_name, obj_name, path, before in held:
+            link, obj = self.doc.getObject(link_name), self.doc.getObject(obj_name)
+            if link is None or obj is None:
+                continue
+            now = _read_plain(obj, path)
+            if restore_all or now is None or before is None or abs(now - before) <= 1e-7:
+                obj.setExpression(path, f"{link.Name}.Distance * {link.Name}.Share")
+            else:
+                self.doc.removeObject(link.Name)
 
     def unlink_tape(self, link):
         """The break rule for a tape link: the value stays at what it is now as a plain number, the link goes."""
@@ -510,7 +566,7 @@ class LinkActions:
         links = self.tape_links()
         if not links:
             return changed
-        for _ in range(4):              # a link may read a board another link just changed
+        for _ in range(len(links) + 2):  # a link may read a board another link just changed: one level a pass
             moved = False
             for link in self.tape_links():
                 obj = self.doc.getObject(link.SSTarget)
@@ -525,7 +581,7 @@ class LinkActions:
                     if owner is not None:
                         changed.extend(plane_fit.family_bodies(self, owner))
                     continue
-                distance = self.tape_measure(a, b, link.SSAlong if link.SSAlong.Length > 1e-9 else None)
+                distance = self.tape_measure(a, b, self._tape_along(link))
                 if abs(distance - link.Distance.Value) <= 1e-7:
                     continue
                 self._check_tape_value(link, distance * float(link.Share))
@@ -576,6 +632,20 @@ class LinkActions:
         return dict(kind="tape", object=link.SSTarget, property=link.SSPath, label=" to ".join(labels), face="tape",
                     factor=factor, divisor=round(1.0 / factor, 9), distance_mm=float(link.Distance.Value),
                     can_share=True)
+
+
+def _read_plain(obj, path):
+    """The number at a native property path (the reverse of `_write_plain`), or None when it can't be read."""
+    parts = path.split(".")
+    try:
+        if parts[0] == "Constraints" and len(parts) == 2:
+            return float(obj.getDatum(parts[1]).Value)
+        value = obj
+        for part in parts:
+            value = getattr(value, part)
+        return float(getattr(value, "Value", value))
+    except Exception:
+        return None
 
 
 def _write_plain(obj, path, value):

@@ -13,6 +13,10 @@ func run() -> void:
 	await _size_from_the_tape()
 	await _position_from_the_tape()
 	await _not_armed()
+	await _t_key()
+	await _typed_then_tape()
+	await _rearm_other_cell()
+	await _rearm_click()
 
 
 func _boards() -> Array:
@@ -33,8 +37,7 @@ func _size(alias: String, axis: int) -> float:
 	return box[axis + 3] - box[axis] if box.size() == 6 else -1.0
 
 
-func _start(alias: String, axis: int, column: int) -> LineEdit:
-	"""Select a board, click one of its grid cells, then pick the tape from the toolbar (it takes no focus)."""
+func _select_cell(alias: String, axis: int, column: int) -> LineEdit:
 	m.set_tool("select")
 	m.properties_panel.show()
 	m.sel.set_selection([harness.id(alias)])
@@ -43,10 +46,16 @@ func _start(alias: String, axis: int, column: int) -> LineEdit:
 	if cell == null: return null
 	cell.grab_focus()
 	await harness._frames(1)
+	return cell
+
+
+func _start(alias: String, axis: int, column: int) -> LineEdit:
+	"""Select a board, click one of its grid cells, then pick the tape from the toolbar (it takes no focus)."""
+	var cell := await _select_cell(alias, axis, column)
+	if cell == null: return null
 	m.ui.tool_buttons["guide"].pressed.emit()
 	await harness._frames(1)
 	return cell
-
 
 func _size_from_the_tape() -> void:
 	await harness._fresh("tape_size", _boards())
@@ -165,3 +174,83 @@ func _not_armed() -> void:
 	m.ui.tool_buttons["guide"].pressed.emit()
 	await harness._frames(1)
 	harness._ok("tape: a click in the view first means it doesn't wait for the cell", guide.tape_cell == "", guide.tape_cell)
+
+
+func _t_key() -> void:
+	"""The T key straight after clicking a cell picks the tape for it (the focused cell doesn't type a "t")."""
+	await harness._fresh("tape_t_key", _boards())
+	await harness._view(Vector3(150, 100, 0), -30, -50, 0.9)
+	var cell := await _select_cell("b3", 0, 1)
+	if cell == null: return
+	var ev := InputEventKey.new()
+	ev.pressed = true; ev.keycode = KEY_T; ev.unicode = "t".unicode_at(0)
+	var up := ev.duplicate(); up.pressed = false
+	await harness._deliver([ev, up], null, 0)
+	await harness._frames(2)
+	harness._ok("tape: T in the clicked cell picks the tape and waits for that cell, typing nothing",
+		m.tool == "guide" and m.tools["guide"].tape_cell == "X size" and cell.text == "60 mm", [m.tool, cell.text])
+	var n: int = m.doc.ops.size()
+	await harness._click_at(Vector3(200, 0, 18))
+	await harness._click_at(Vector3(300, 0, 18))
+	await harness._wait_confirm()
+	harness._ok("tape: and the measurement goes into it", m.doc.ops.slice(n).size() == 1
+		and m.doc.ops[n].has("tape") and absf(_size("b3", 0) - 100.0) < 0.5, [m.doc.ops.slice(n), _size("b3", 0)])
+
+
+func _typed_then_tape() -> void:
+	"""Type 50 in X size without Enter, then pick the tape: the tape wins and the 50 is put back, one edit."""
+	await harness._fresh("tape_typed_first", _boards())
+	await harness._view(Vector3(150, 100, 0), -30, -50, 0.9)
+	var cell := await _select_cell("b3", 0, 1)
+	if cell == null: return
+	cell.select_all()
+	await harness._type("50")
+	var n: int = m.doc.ops.size()
+	m.ui.tool_buttons["guide"].pressed.emit()
+	await harness._frames(2)
+	harness._ok("tape: picking the tape drops the unsent 50", m.doc.ops.size() == n and m.tools["guide"].tape_cell == "X size",
+		[m.doc.ops.slice(n), m.tools["guide"].tape_cell])
+	await harness._click_at(Vector3(200, 0, 18))
+	await harness._click_at(Vector3(300, 0, 18))
+	await harness._wait_confirm()
+	harness._ok("tape: one edit, the tape's", m.doc.ops.slice(n).size() == 1 and m.doc.ops[n].has("tape"),
+		m.doc.ops.slice(n))
+
+
+func _rearm_other_cell() -> void:
+	"""With the tape waiting on X size, clicking Y size moves it there."""
+	await harness._fresh("tape_rearm", _boards())
+	await harness._view(Vector3(150, 100, 0), -30, -50, 0.9)
+	var cell := await _start("b3", 0, 1)
+	if cell == null: return
+	_grid_box(1, 1).grab_focus()
+	await harness._frames(2)
+	harness._ok("tape: clicking Y size while the tape waits moves it to Y size", m.tools["guide"].tape_cell == "Y size",
+		m.tools["guide"].tape_cell)
+	var n: int = m.doc.ops.size()
+	await harness._click_at(Vector3(200, 0, 18))
+	await harness._click_at(Vector3(300, 0, 18))
+	await harness._wait_confirm()
+	harness._ok("tape: the measurement goes into Y size", m.doc.ops.slice(n).size() == 1
+		and str(m.doc.ops[n].get("property", "")) == "Constraints.Width" and absf(_size("b3", 1) - 100.0) < 0.5,
+		[m.doc.ops.slice(n), _size("b3", 1)])
+
+
+func _rearm_click() -> void:
+	"""The tape out first, then a real click on a cell: it waits on that cell (this used to loop forever)."""
+	await harness._fresh("tape_rearm_click", _boards())
+	await harness._view(Vector3(150, 100, 0), -30, -50, 0.9)
+	m.set_tool("select")
+	m.properties_panel.show()
+	m.sel.set_selection([harness.id("b3")])
+	await harness._wait_properties()
+	m.ui.tool_buttons["guide"].pressed.emit()
+	await harness._frames(1)
+	var at := _grid_box(1, 1).get_global_rect().get_center()
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = true; ev.position = at; ev.global_position = at
+	var up := ev.duplicate(); up.pressed = false
+	await harness._deliver([ev, up], at, 1)
+	await harness._frames(2)
+	harness._ok("tape: clicking a cell with the tape out makes it wait on that cell", m.tools["guide"].tape_cell == "Y size",
+		m.tools["guide"].tape_cell)

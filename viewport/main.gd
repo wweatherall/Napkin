@@ -242,6 +242,7 @@ func _ready() -> void:
 	properties.rotation_drafted.connect(pres.show_selection)
 	ui.properties_panel.affected_changed.connect(pres.show_siblings)
 	ui.properties_panel.tape_target_changed.connect(_arm_tape)      # tape links: a length cell, then the tape
+	ui.properties_panel.tape_requested.connect(func() -> void: set_tool("guide", true))
 	tools["guide"].on_tape = func(tape: Dictionary) -> void:
 		ui.properties_panel.submit_tape(tape)
 		_arm_tape()
@@ -509,7 +510,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 func _arm_tape() -> void:
 	"""A length cell clicked (or let go) in Properties while the tape is out: its first measurement goes there."""
 	if tool != "guide": return
-	tools["guide"].tape_cell = ui.properties_panel.arm_tape()
+	tools["guide"].tape_cell = ui.properties_panel.arm_tape(false)
 	ui_hint.text = tools["guide"].hint()
 
 

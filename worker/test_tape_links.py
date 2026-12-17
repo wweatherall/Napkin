@@ -218,5 +218,57 @@ s.sync(zero)
 check('zero: a reading of 0 for a size is refused', bad(s), bad(s))
 s.close()
 
+# ---------- 6. challenger round 1: turned boards, chains, other tools on a linked value, unknown ends ----------
+s = Session(os.path.join(tmp, 'tape-round1.FCStd'), fresh=True)
+s.sync(base)
+along_a = base + [tape_edit(s, 'C', 'Constraints.Length', 'r0', dict(point=[0, 0, 18], body='A'),
+                            dict(point=[200, 0, 18], body='A'), along=[1, 0, 0])]
+s.sync(along_a)
+for angle in (90, 30):
+    s.sync(along_a + [dict(id=f'rot{angle}', type='rotate', targets=['A'], centre=[0, 0, 0], axis=[0, 0, 1],
+                           angle=angle)])
+    check(f'turned: an edge reading turns with its board ({angle} degrees)', not bad(s) and near(size(s, 'C', 0), 200),
+          (bad(s), size(s, 'C', 0)))
+s.close()
+s = Session(os.path.join(tmp, 'tape-chain.FCStd'), fresh=True)
+names = [f'K{i}' for i in range(6)]
+chain = [op for i, b in enumerate(names) for op in box(b, (0, 100 * i, 0), (100, 50), 18)]
+s.sync(chain)
+for i in range(1, len(names)):
+    chain.append(tape_edit(s, names[i], 'Constraints.Length', 'L' + names[i], dict(point=[0, 100 * (i - 1), 18], body=names[i - 1]),
+                           dict(point=[100, 100 * (i - 1), 18], body=names[i - 1]), along=[1, 0, 0]))
+    s.sync(chain)
+s.sync(chain + [grow_x('K0', 100, 25, 9, 20, 'gk')])
+check('chain: five links in a row all follow the first board', not bad(s)
+      and all(near(size(s, b, 0), 120) for b in names), (bad(s), [size(s, b, 0) for b in names]))
+s.close()
+s = Session(os.path.join(tmp, 'tape-tools.FCStd'), fresh=True)
+s.sync(base)
+linked = base + [tape_edit(s, 'C', 'Constraints.Length', 'k1', *gap)]
+s.sync(linked)
+pulled = linked + [grow_x('C', 100, 240, 9, 25, 'gC')]
+s.sync(pulled)
+check('pull: pulling a tape-linked end sets the pull\'s size and breaks the link', not bad(s) and near(size(s, 'C', 0), 125)
+      and not links(s) and native(s, 'C', 'Constraints.Length')[1]['expression'] == '',
+      (bad(s), size(s, 'C', 0), links(s)))
+check('pull: the window is told to crumble it', len(broken(s, 'C')) == 1, s._broken_ties)
+s.sync(pulled + [move('B', (10, 0, 0), 'mb')])
+check('pull: then no longer follows', near(size(s, 'C', 0), 125), size(s, 'C', 0))
+s.sync(linked + [move('C', (0, 30, 0), 'mc')])
+check('move: moving the linked board itself keeps its length link', not bad(s) and len(links(s)) == 1
+      and near(size(s, 'C', 0), 100), (bad(s), links(s)))
+s.sync(base)
+placed = base + [tape_edit(s, 'C', 'Placement.Base.x', 'x2', dict(point=[0, 0, 0]), gap[1], along=[1, 0, 0])]
+s.sync(placed)
+s.sync(placed + [move('C', (40, 0, 0), 'mx')])
+check('move: moving a position-linked board along it moves it and breaks the link', not bad(s)
+      and near(xmin(s, 'C'), 340) and not links(s), (bad(s), xmin(s, 'C'), links(s)))
+s.sync(placed + [move('C', (0, 40, 0), 'my')])
+check('move: moving it across keeps the link', not bad(s) and near(xmin(s, 'C'), 300) and len(links(s)) == 1,
+      (bad(s), xmin(s, 'C'), links(s)))
+s.sync(base + [tape_edit(s, 'C', 'Constraints.Length', 'u1', dict(point=[200, 0, 18], body='Nope'), gap[1])])
+check('unknown: a tape end on a board that isn\'t there is refused', bad(s) and not links(s), bad(s))
+s.close()
+
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

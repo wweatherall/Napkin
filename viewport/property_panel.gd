@@ -48,6 +48,7 @@ signal preview_changed(lines: PackedVector3Array)
 ## Tape links (William, 2026-12-17): click a length cell, pick the tape, and its first measurement goes into the cell,
 ## live. `tape_target` is the length cell clicked last; `tape_armed` while the tape waits to fill it.
 signal tape_target_changed
+signal tape_requested        # T pressed in an unchanged length cell: pick the tape for it
 var tape_target := {}
 var tape_armed := false
 const TAPE_CELL := Color(0.95, 0.72, 0.3)      # the cell the tape will fill: the amber of a draft
@@ -1321,8 +1322,17 @@ func _tape_cell(input: LineEdit, object: String, path: String, label: String) ->
 		tape_armed = false
 		tape_target_changed.emit())
 	input.text_submitted.connect(func(_text: String):     # a value typed in: the click was for that, not the tape
-		if not tape_armed and tape_target.get("object", "") == object and tape_target.get("property", "") == path:
-			tape_target = {})
+		if tape_target.get("object", "") == object and tape_target.get("property", "") == path:
+			forget_tape_target())
+	input.gui_input.connect(func(event: InputEvent):
+		if not (event is InputEventKey and event.pressed and not event.echo): return
+		if tape_target.get("object", "") != object or tape_target.get("property", "") != path: return
+		if event.keycode == KEY_ESCAPE and tape_armed:
+			forget_tape_target()              # Esc in the waiting cell: the tape stops waiting for it
+		elif event.keycode == KEY_T and not (event.ctrl_pressed or event.meta_pressed or event.alt_pressed \
+				or event.shift_pressed) and input.text == str(input.get_meta("applied", input.text)):
+			input.accept_event()              # T in a cell left as it was picks the tape, not the letter
+			tape_requested.emit())
 	if tape_armed and tape_target.get("object", "") == object and tape_target.get("property", "") == path:
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color(TAPE_CELL, 0.12)
@@ -1349,9 +1359,11 @@ func _tape_look(input: LineEdit, link: Dictionary, key: String) -> Control:
 	return _link_row({"key": key, "link": link}, source)
 
 
-func arm_tape() -> String:
+func arm_tape(take_keys := true) -> String:
 	"""The tape tool asks for the cell it fills: its label, or "" when nothing waits (no cell clicked, another board on
-	show, a value that isn't a length or follows a fit or expression of its own)."""
+	show, a value that isn't a length or follows a fit or expression of its own). Picking the tape (`take_keys`) takes
+	the keys from the cell, putting back anything typed there unsent; a cell clicked while the tape is out keeps them,
+	so its own typing still works (and a focus change from inside the cell's own focus signal would loop)."""
 	tape_armed = false
 	if tape_target.is_empty() or not visible or tape_target.body != str(data.get("body", "")): return ""
 	var row := _native_row(tape_target.object, tape_target.property)
@@ -1363,7 +1375,8 @@ func arm_tape() -> String:
 	cancel_pick()        # a size field's click also starts picking a face to fit to; the tape takes over
 	tape_armed = true
 	var focused := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
-	if focused is LineEdit and is_ancestor_of(focused):
+	if take_keys and focused is LineEdit and is_ancestor_of(focused):
+		if focused.has_meta("applied"): focused.text = str(focused.get_meta("applied"))
 		focused.release_focus()      # keys go to the tape now: Esc cancels it, digits type its distance
 	_tape_note("Tape: measure for %s · Esc cancels" % tape_target.label)
 	_mark_armed_cell()
