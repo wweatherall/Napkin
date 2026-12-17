@@ -113,7 +113,7 @@ file. My take: **explicit files, implicit joints**.
 1. ~~**Component = file**: a separate kind, or a group you mark "own file"? (I103)~~ Settled below (A-new-1): neither.
 2. **Where the master sketch lives**: one per project (the probe) or one per assembly level if assemblies nest?
 3. **Moving a tied part**: keeps the tie with the new offset (the probe), or breaks the tie?
-4. **The op log**: one log in the assembly (A) or a journal per file (B, my pick)?
+4. ~~**The op log**: one log in the assembly (A) or a journal per file (B, my pick)?~~ Settled below: the history works as it does today.
 5. **A part file used by two projects**: allowed (each project links it), or copied into each?
 6. **Edited in plain FreeCAD**: refuse at open (the probe) or try to repair?
 7. **Undo depth**: live with FreeCAD's 20 per file, or keep Napkin's own history (as the single-file worker does)?
@@ -150,6 +150,13 @@ work on a Mac, but it isn't Napkin's interface. It can stay as the probe's demo 
 5. **Saving.** The probe's all-or-nothing save across files, on A44's quarter-second pause.
 6. **Master sketch.** Master values show as Properties cells; a part's size links to one the way T345's linked
    values do.
+
+### History (William, 2026-12-17, by voice)
+
+Keep today's split history. The model history on the left is the whole project's history; the component's own
+history sits at the top of Properties, above its values, as board history does today. In files: each component
+file keeps its own journal (option B), and the left panel shows the project's actions across every file in order.
+Undo from the left panel steps back across files; undo from a component's history acts in that file.
 
 ### Suggested order of jobs
 
