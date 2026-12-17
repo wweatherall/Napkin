@@ -100,7 +100,21 @@ resolve_gate_plan() {
   GATE_DEEP=0
   GATE_WHAT=""
   if [ "${GATE_FULL:-0}" = "1" ]; then
-    GATE_DEEP=1
+    # Deep save checks belong to the night run (GATE_DEEP_ALL=1, William 2026-12-17); a full gate runs them only when
+    # a changed file is on the save/undo path, as the day gate does (tools/test_scope.py select).
+    if [ "${GATE_DEEP_ALL:-0}" = "1" ]; then
+      GATE_DEEP=1
+    else
+      GATE_DEEP=$(PYTHONDONTWRITEBYTECODE=1 python3 -c '
+import json, subprocess, sys
+out = subprocess.run([sys.executable, "tools/test_scope.py", "select"], capture_output=True, text=True).stdout
+try:
+    sel = json.loads(out)
+except ValueError:
+    sel = {}
+print(0 if sel.get("deep") is False else 1)' 2>/dev/null)
+      [ "$GATE_DEEP" = "0" ] || GATE_DEEP=1
+    fi
     return 0
   fi
   [ "$TEST_SCOPE" = "tools" ] && return 0

@@ -45,13 +45,14 @@ the change touches (or the full feature suite when an unmapped file changes) and
 `NAPKIN_SCENARIO_DEEP=1` only when `worker/test_scenario.py` covers a changed file. Failures listed in
 `tests/known_failures.txt` with their Work list item pass; nothing else does. When only tools, hooks, docs or
 top-level guides changed, the quick test and the gate skip viewport, worker and full tests and run parse plus the
-`tools-*` feature tests. `--full` or `GATE_FULL=1` forces everything, deep scenario and the recorded suites included. Whenever every scenario
+`tools-*` feature tests. `--full` or `GATE_FULL=1` forces every test and the recorded suites; the deep scenario runs there only when a changed
+file calls for it, as by day, and every night (`GATE_DEEP_ALL=1`, William 2026-12-17). Whenever every scenario
 model runs, the scenario runs in `SCENARIO_FULL_LANES` processes (default twice `FEATURE_JOBS`), started before the
 other feature tests: one deep scenario process was 707 s of a 736 s feature run on 4 cores, and in 8 lanes the whole
 run took 257 s (2026-12-17, docs/probes/2026-12-17-test-gate-probe.md).
 
 ## At night
-At 01:30 (`tools/night_tests.plist`), `tools/RUN_THE_NIGHT_TESTS.sh` runs `GATE_FULL=1 tools/gate.sh` on a fresh
+At 01:30 (`tools/night_tests.plist`), `tools/RUN_THE_NIGHT_TESTS.sh` runs `GATE_FULL=1 GATE_DEEP_ALL=1 tools/gate.sh` (every deep save check) on a fresh
 worktree of `origin/main`, then `mutate.py` and `mutate.py --gd` for the rest of `NIGHT_BUDGET_MINUTES` (default
 240), appending one JSON line to `.git/napkin-night.jsonl`. A night failure becomes the morning's first job. With the
 screen locked it runs parse plus all feature tests with `NAPKIN_SCENARIO_DEEP=1` instead and records "pass (windowed

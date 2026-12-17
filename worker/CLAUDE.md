@@ -200,8 +200,8 @@ Notes under the table:
   each unchanged model's timing). Whenever every model runs, `tools/featuretest.sh` splits the scenario into
   `SCENARIO_FULL_LANES` lanes (default twice `FEATURE_JOBS`) and starts them first. A model deep-checks each kind of step
   once (`op_shape`: op types, fields, flags and behaviour words; a step that only changes values gets the step
-  invariants only) and reuses its earlier fresh build and reload of an identical op list and state. The merge gate enables deep checks (`NAPKIN_SCENARIO_DEEP=1`) for the full feature
-  suite, when `worker/test_scenario.py` covers a changed file, and whenever a save/undo path file (`DEEP_SCENARIO_FILES`
+  invariants only) and reuses its earlier fresh build and reload of an identical op list and state. The night run enables deep checks (`NAPKIN_SCENARIO_DEEP=1`) for every model; the merge gate, full
+  or not, enables them when `worker/test_scenario.py` covers a changed file, and whenever a save/undo path file (`DEEP_SCENARIO_FILES`
   in `tools/test_scope.py`) changes.
   Every `Session.sync` a model makes (in `step()` or directly, in any session) is a step, checked by
   `Scenario.model` in `scenario/context.py`: valid solids, positive finite volume, materials, unit grain, op status,
