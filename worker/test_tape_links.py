@@ -270,5 +270,41 @@ s.sync(base + [tape_edit(s, 'C', 'Constraints.Length', 'u1', dict(point=[200, 0,
 check('unknown: a tape end on a board that isn\'t there is refused', bad(s) and not links(s), bad(s))
 s.close()
 
+# ---------- 7. units (William, 2026-12-17): a tape value is a length and stays one ----------
+s = Session(os.path.join(tmp, 'tape-units.FCStd'), fresh=True)
+s.sync(base)
+linked = base + [tape_edit(s, 'C', 'Constraints.Length', 'n1', *gap)]
+s.sync(linked)
+link_name = links(s)[0].Name
+
+
+def expression(sess, bid, path, oid, text):
+    name, f = native(sess, bid, path)
+    return dict(id=oid, type='property_edit', body=bid, object=name, property=path, value=text, mode='expression',
+                expected=dict(value=f['value'], expression=f['expression']))
+
+
+for text, what in ((f'{link_name}.Distance * {link_name}.Distance', 'area'), ('100 mm^2', 'area'),
+                   ('2 mm * 3 mm * 4 mm', 'volume')):
+    s.sync(linked + [expression(s, 'C', 'Constraints.Length', 'n2', text)])
+    check(f'units: an expression that works out to an {what} is refused, the link kept ({text})',
+          bad(s) and what in str(bad(s)) and len(links(s)) == 1 and near(size(s, 'C', 0), 100),
+          (bad(s), links(s), size(s, 'C', 0)))
+for text in ('÷2 mm', '/2 mm', '* 2 mm', '/ (2 mm)'):
+    s.sync(linked + [typed(s, 'C', 'Constraints.Length', 'n3', text)])
+    check(f'units: a share with a unit is refused, the link kept ({text})', bad(s) and len(links(s)) == 1
+          and near(size(s, 'C', 0), 100), (bad(s), links(s), size(s, 'C', 0)))
+s.sync(linked)
+try:
+    angle_op = tape_edit(s, 'C', 'Placement.Rotation.Angle', 'n4', *gap)
+except AssertionError:
+    angle_op = None
+if angle_op is not None:
+    s.sync(linked + [angle_op])
+    check('units: the tape into an angle is refused', bad(s) and 'length' in str(bad(s)), bad(s))
+s.sync(linked + [dict(tape_edit(s, 'C', 'Constraints.Width', 'n5', *gap), mode='expression')])
+check('units: the tape into an expression is refused (it gives a length, not a formula)', bad(s), bad(s))
+s.close()
+
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

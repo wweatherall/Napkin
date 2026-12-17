@@ -960,6 +960,29 @@ def typed_share(text):
     return divisor
 
 
+
+def _check_expression_units(obj, text, kind):
+    """A length stays a length (William, 2026-12-17: no cell ends up an area by the arithmetic): an expression for a
+    length must work out to a length (or a bare number, which FreeCAD reads as mm), an angle to an angle, a number to
+    a plain number. FreeCAD itself would take 100 mm^2 into a length and drop the unit."""
+    try:
+        q = obj.evalExpression(text)
+    except Exception:
+        return                    # FreeCAD's own error comes when it is set
+    unit = getattr(q, 'Unit', None)
+    if unit is None:
+        return
+    plain = App.Units.Quantity('1').Unit
+    want = {'length': App.Units.Quantity('1 mm').Unit, 'angle': App.Units.Quantity('1 deg').Unit}.get(kind, plain)
+    if unit in (want, plain):
+        return
+    if unit == App.Units.Quantity('1 mm^2').Unit:
+        raise ValueError(f"That works out to an area (mm²), not {'a length' if kind == 'length' else 'this value'}")
+    if unit == App.Units.Quantity('1 mm^3').Unit:
+        raise ValueError(f"That works out to a volume (mm³), not {'a length' if kind == 'length' else 'this value'}")
+    raise ValueError(f"That works out to the wrong units for {'a length' if kind == 'length' else 'this value'}")
+
+
 def apply(model, op):
     if op['body'] not in model.bodies():
         drawing = model.editable_drawing(op['body'])
@@ -980,6 +1003,8 @@ def apply(model, op):
         raise ValueError('Property changed; refresh before editing it')
     text = str(op['value']).strip()
     step_back_to_edit(model, op['body'], obj)
+    if op.get('mode') == 'expression' and text and row['kind'] in ('number', 'length', 'angle') and not turn:
+        _check_expression_units(obj, text, row['kind'])    # before any link breaks: a refused edit changes nothing
     tape = op.get('tape')
     taped = model.tape_link(obj, path)
     if tape is not None:
@@ -1014,6 +1039,7 @@ def apply(model, op):
     if op.get('mode') == 'expression':
         if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
             raise ValueError('Enter a numeric FreeCAD expression')
+        _check_expression_units(obj, text, row['kind'])
         obj.setExpression(path, text)
     elif op.get('mode') == 'value':
         if row['kind'] == 'text':
