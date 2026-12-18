@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H623 | small · 0 | **Done**: for review (claude) | Edge lines get thinner with distance (T395) | [H623](docs/handoff/H623-lines-thin-with-distance.md) |  |
 | H624 | medium · 0 | **Done**: for review (claude) | Research: a grid on a curved face for placing screws (T392) | [H624](docs/handoff/H624-curved-face-grid.md) |  |
 
 <!-- end of job table -->

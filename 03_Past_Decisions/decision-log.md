@@ -475,7 +475,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
 | T392 | Screws snap to a grid on curved faces (William's bundle ~/Documents/Napkin/Feedback/202... | On the board (H624) |
-| T395 | Edge lines thin with distance (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 ... | On the board (H623) |
+| T395 | Edge lines thin with distance (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 ... | Open |
 | T396 | Component list (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223530: 'boolea... | Open |
 | T398 | Line's chord takes the arrow-key axis/plane locks like the 2-point arc now does (H617 f... | Open |
 
@@ -499,6 +499,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | draft_alpha | `0.55` | Opacity of draft (unconfirmed) boards. | viewport/main.gd | W05 | Code |
 | DRAG_PX | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
 | EDGE_PX | `8.0` | On-edge snap radius on screen, pixels. | viewport/preferences.gd | I18 | Preferences |
+| EDGE_TAPER | `Vector3(0.5, 1.0, 6.0)` | Board edges' width at far distance, as a fraction of full width; near and far in metres from the camera | viewport/presenter.gd | T395 | Code |
 | FEEDBACK_DIGEST_AT | `30` | Unread worker feedback entries that queue a digest job | tools/job.py | P93, P108: William, 2026-12-13, 30, was 10 | Code |
 | FEEDBACK_QUIET_MINUTES | `30` | Minutes of quiet after William's last unread feedback bundle before queueing a digest job | tools/job.py | P93 | Code |
 | FIT_PAUSE_DEG | `2.0` | Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face | worker/plane_fit.py | I76 | Code |

@@ -10,13 +10,22 @@
 const float LINE_AA_PX = 1.0;          // width of the soft edge, pixels
 const float LINE_NEAR = 0.006;         // clip segments just beyond the camera's near plane (0.005 m)
 
+// Edge lines thin with distance (H623): taper = (floor, near_m, far_m). Full width up to near_m from the camera,
+// falling to floor times the width at far_m and beyond; taper.x = 1 keeps the width whatever the distance.
+// Grid and axis lines pass 1 and never taper.
+float line_taper(float depth_m, vec3 taper) {
+	return mix(1.0, taper.x, smoothstep(taper.y, taper.z, depth_m));
+}
+
 vec4 line_position(vec3 here, vec3 there, vec2 uv, mat4 modelview, mat4 projection, vec2 viewport,
-		float width_px, float bias, out float half_px) {
+		float width_px, vec3 taper, float bias, out float half_px) {
 	vec4 va = modelview * vec4(uv.x < 0.5 ? here : there, 1.0);
 	vec4 vb = modelview * vec4(uv.x < 0.5 ? there : here, 1.0);
 	// a segment running behind the camera: move its far end onto the near plane (else the strip flips)
 	if (va.z > -LINE_NEAR && vb.z <= -LINE_NEAR) va = mix(va, vb, (va.z + LINE_NEAR) / (va.z - vb.z));
 	if (vb.z > -LINE_NEAR && va.z <= -LINE_NEAR) vb = mix(vb, va, (vb.z + LINE_NEAR) / (vb.z - va.z));
+	// each end keeps its own width, so a long edge tapers from its near end to its far end
+	float depth = -(uv.x < 0.5 ? va.z : vb.z);
 	va.xyz *= (1.0 - bias);
 	vb.xyz *= (1.0 - bias);
 	vec4 ca = projection * va;
@@ -27,7 +36,7 @@ vec4 line_position(vec3 here, vec3 there, vec2 uv, mat4 modelview, mat4 projecti
 	vec2 dir = sb - sa;
 	dir = length(dir) > 1e-6 ? normalize(dir) : vec2(1.0, 0.0);
 	vec2 perp = vec2(-dir.y, dir.x);
-	half_px = width_px * 0.5 + LINE_AA_PX;
+	half_px = width_px * line_taper(depth, taper) * 0.5 + LINE_AA_PX;
 	vec4 c = uv.x < 0.5 ? ca : cb;
 	vec2 off = perp * uv.y * half_px + dir * (uv.x < 0.5 ? -half_px : half_px) * 0.5;
 	c.xy += off / half_vp * c.w;
@@ -107,10 +116,10 @@ float fractal_dash_coverage(float d, float dash_px, float gap_px, float dash_zoo
 		* dash_level_coverage(d, p2, duty2);
 }
 
-// coverage across the strip: 1 in the middle, soft over LINE_AA_PX at the edge.
-// Pass a screen-linear side coordinate (vertex: side_w = UV.y * POSITION.w; fragment: side_w * FRAGCOORD.w)
-// so a long or near-clipped strip does not perspective-skew its centerline to the edge (T326).
-float line_coverage(float side, float half_px, float width_px) {
-	float d = abs(side) * half_px;
-	return clamp(width_px * 0.5 + 0.5 * LINE_AA_PX - d, 0.0, 1.0);
+// coverage across the strip: 1 in the middle, soft over LINE_AA_PX at the edge. half_px is the strip's half width
+// plus the soft edge (line_position's, so it can taper). Pass screen-linear values (vertex: side_w = UV.y * POSITION.w
+// and half_w = half_px * POSITION.w; fragment: multiply both by FRAGCOORD.w) so a long or near-clipped strip does not
+// perspective-skew its centerline to the edge (T326).
+float line_coverage(float side, float half_px) {
+	return clamp(half_px - 0.5 * LINE_AA_PX - abs(side) * half_px, 0.0, 1.0);
 }
