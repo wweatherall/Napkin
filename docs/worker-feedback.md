@@ -1570,3 +1570,7 @@
 ### 2026-12-18 05:27 — H633 (claude, claude-juniper-1218-050535, first submit)
 - **How was working on this job in our code base?** Clear, small brief. The per-test start/end probe found the cause in one run: the scenario held the whole coverage run alone, which featuretest.sh had already solved with lanes.
 - **Any improvements you can think of?** A test that fails only under tracing (test_link_composite's one-off replay through the FREECAD wrapper) goes unnoticed: --coverage could print each test's exit code beside its counts. Committed generated files like test_coverage.json drift (22 of 43 tests) unless something regenerates them; the night run could run --coverage now that it takes 2 min.
+
+### 2026-12-18 06:56 — H634 (claude, claude-walnut-1218-064617, first submit)
+- **How was working on this job in our code base?** Brief was clear and its three faults were exact. The H633 parser fix covered only 'Response (who): text'; plain 'Response: text' and 'Response (who)' after a --- rule left 108 rows with departures None, found by refreshing every row and listing what changed.
+- **Any improvements you can think of?** Refreshing derived row fields from the archive (job_metrics.refresh_rows) is cheap and shows parser misses at once; the integrator could run it after any response-parser change. docs/integrator.md could name Finishes: where it describes filing an item's later jobs.
