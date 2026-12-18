@@ -52,14 +52,15 @@
   "changed_with": {
    "viewport/tests/quick/push.gd": 2,
    "viewport/tool_context.gd": 2,
+   "viewport/tools/fillet_tool.gd": 2,
    "viewport/tools/push_tool.gd": 3,
-   "worker/push.py": 1,
-   "worker/scenario/97_plane_fit_refit.py": 1
+   "worker/push.py": 1
   },
   "missed_in": [
    "H600",
    "H605",
-   "H610"
+   "H610",
+   "H622"
   ]
  },
  "viewport/tools/arc_tool.gd": {

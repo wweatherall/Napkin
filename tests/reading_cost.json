@@ -51047,6 +51047,99 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H622",
+      "merge_date": "2026-12-18",
+      "merge_commit": "3209c45cc4d74522336cb2b185ab1bd9dd212df5",
+      "agent": "claude",
+      "model": "claude-haiku-5-5",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T394.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 63,
+        "docs/handoff/H622-fillet-radius-hint.md": 23,
+        "docs/worker-feedback.md": 3,
+        "viewport/measure_box.gd": 5,
+        "viewport/test_tool_context.gd": 2,
+        "viewport/tests/quick/fillet.gd": 29,
+        "viewport/tool_context.gd": 4,
+        "viewport/tools/fillet_tool.gd": 30
+      },
+      "changed_file_count": 11,
+      "lines_changed": 166,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "75533c62-4539-4350-b045-cb96692b940c",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797578700.243375,
+          "ended": 1797579066.463139
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "viewport/measure_box.gd",
+        "viewport/test_tool_context.gd",
+        "viewport/tests/quick/fillet.gd",
+        "viewport/tool_context.gd",
+        "viewport/tools/circle_tool.gd",
+        "viewport/tools/fillet_tool.gd",
+        "viewport/tools/push_tool.gd",
+        "viewport/tools/rect_tool.gd",
+        "viewport/tools/tool.gd",
+        "viewport/units.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 8,
+          "unique": 1677,
+          "repeated": 292
+        },
+        "tests": {
+          "files": 2,
+          "unique": 397,
+          "repeated": 98
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 221,
+      "searches_with_unattributed_output": 35,
+      "tokens_before_first_edit": 1415186,
+      "tokens_total": 2985925,
+      "tokens_by_kind": {
+        "fresh_input": 58,
+        "cache_write": 87301,
+        "cache_read": 2876341,
+        "output": 22225
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 24,
+        "search": 42,
+        "edit": 4,
+        "other": 42
+      },
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H625",
       "merge_date": "2026-12-18",
       "merge_commit": "7c5d935300ab35d42616115a1326aad1d13f7f94",
