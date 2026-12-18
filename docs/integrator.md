@@ -122,6 +122,11 @@ Token use: `../../09_Tools/MEASURE_TOKEN_USE.py` (outside the sandbox).
   revisions=N full=false|true` and a `Kind:` line.
 - A follow-up a job takes on: clear its line from docs/follow-ups.md yourself when you write the job, so jobs don't
   all list that file and overlap (H148, H149).
+- A job that picks up an earlier job's leftovers (a PARTIAL response, a "Not done:" part) says so in a header line of
+  its own, `Finishes: H0NN`, so the stats charge the follow-on's cost to the job that left the work (H634).
+- A brief that adds a protocol ask or an op field lists the files it always needs: worker/protocol_spec.py,
+  viewport/requests.gd (ABOUT_THE_MODEL), main.gd's reply binding and tool_context.gd for an ask; worker/model.py
+  (op contract) and docs/protocol.md's field table for an op field (H627, H628).
 - Every rule in a brief says what it's for (P44). Before setting one value of a linked pair or group (two angles, a
   range, a count and its list), check the state it leaves the others in.
 - When a job's blocker merges, recheck its brief against the code before opening it (H094, H108): re-date "Today",

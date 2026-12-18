@@ -14,6 +14,7 @@ Making a probe in your job? Put it here, not in scratch/ or your personal space,
   `resource.getrusage`) beside the wall time, and compare CPU times;
 - keep the fixture a probe measures (a small saved model, e.g. H261's `source200.FCStd`), or say in its README how to
   rebuild it (the script and its arguments), so a later before/after runs on the same input (H464, H465).
+No Python here has matplotlib or PIL: for a picture, write an SVG and make a PNG with `qlmanage -t -s 1200 -o . file.svg` (H624).
 No file here is named `test_*`: nothing here is a test, and the test runners don't look here.
 
 Using one? Copy it into your worktree's scratch/ and run it there (pass `python3 tools/job.py run --limit <seconds> -- ...` for multi-run probes that exceed the 10-minute default); if you improve it, commit the improvement here. When running Godot with `--path viewport`, `--out`, `--shots` and `--worker-log` may be relative to where you run it; `--log-file` must be absolute (Godot's own logger segfaults on a relative one). Opening an existing `.FCStd` in headless/scripted Godot needs `--heavytest` (or no `--test`) because `--test` sets `start_fresh=true`. A window size: Godot's own `--resolution 800x500`. A freecadcmd crash loses buffered output: `print(..., flush=True)` in a probe that may crash it. Read version numbers such as `PROTOCOL_VERSION` from the source, never a copy and wrap the command in `python3 tools/job.py run -- ...`.
@@ -39,6 +40,7 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H419-failed-op | FreeCAD's undo/redo lists and its application-wide active transaction around a failed op, undo by undo | docs/handoff/H419-failed-op-transaction.md Result, session.py `_close_transaction` |
 | H431-journal-size | the journal's size and open time for 500 actions with 3 paths left behind, with the history tree and without | its README, H431's Result |
 | H624-curved-grid | an arc-length grid on the bundle's curved face: points lie on the real face, spacing vs plan snap | docs/proposals/T392-curved-face-grid.md |
+| H637-freecad-edits-back | FreeCAD edits to an Assembly cabinet's part files, translated back into Napkin ops; what shape (b) needs from FreeCAD | docs/probes/2026-12-17-assembly-mode-probe.md (H637 section) |
 | H444-hole-after-pull | William's bundle replayed: a pull put in before a through hole; where each Hole's sketch sits and what's left on its axis | H444's Result, worker/hole.py `reseat_through_holes` |
 | H477-measure-after-phase-3 | H452's frame, sync and job-friction measures after Phases 2a, 3a, 3b (timing patch for the new answer path, results) | docs/proposals/phase-3-measure.md |
 | H482-codex-onboarding | where a Codex worker's tokens go: steps, context per step, first-edit share, cost by kind of output, what a context cap keeps | docs/proposals/codex-onboarding.md |

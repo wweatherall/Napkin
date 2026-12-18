@@ -31,7 +31,10 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   `SERVE_PORT=0` binds a free port and writes it to `SERVE_PORT_FILE` (T47): tests start workers this way.
 - `protocol_spec.py` defines the top-level fields and types for the socket (H282). Update it with a wire change
   and regenerate the table with `python3 tools/protocol_map.py` (it only finds events sent from `Worker` methods or
-  `HANDLERS`, H521). Serve checks incoming and outgoing messages.
+  `HANDLERS`, H521). Serve checks incoming and outgoing messages. A new ask also needs viewport/requests.gd
+  (ABOUT_THE_MODEL), its reply binding in main.gd and tool_context.gd (H627).
+- An op's ID keeps its op type (`IdRegistry`, session.py): amending an action into another kind (a fit redone as a
+  pull) removes the old op and appends a new one with a new ID, never reuses the ID (H619).
   With `SERVE_MESSAGE_TEST=1` a mismatch stops the worker. In the app it goes to the file named by
   `SERVE_MISMATCH_LOG` and the worker continues handling messages.
 - `length_input.py`: typed lengths through FreeCAD's expressions (T32, I35). `viewport/units.gd`
