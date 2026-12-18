@@ -171,7 +171,7 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		if not bodies.has(op.id): bodies[op.id] = {}
 		var draft := {"tris": tris, "verts": pres.body_verts[id], "edges": segments, "replace": piece.replace}
 		if not tris.is_empty() and pres.mismatch_log != null and pres.mismatch_log.enabled(pres.m.test_mode):
-			var prediction := {"bounds_mm": MismatchLog.model_bounds(surface.mesh.get_aabb())}
+			var prediction := {"bounds_mm": _moved_bounds(piece, MismatchLog.model_bounds(surface.mesh.get_aabb()))}
 			if piece.has("volume_mm3"): prediction["volume_mm3"] = piece.volume_mm3
 			draft["prediction"] = prediction
 		bodies[op.id][id] = draft
@@ -195,6 +195,43 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 			for surface in pres.m.bodies_root.find_children(id, "MeshInstance3D", true, false):
 				pres.waves.attach_wave(op.id, surface, surface.get_meta("edges"), pres.base_of(surface))
 	_present_draft_tie(op, wave)
+
+
+func _moved_bounds(piece: Dictionary, mesh_bounds: Array) -> Array:
+	"""A moved board's predicted box (H638). A mesh lies inside a curved face, short of its exact extent (an arched
+	top 0.05 mm low), so the mesh's box isn't FreeCAD's. A piece that is a board's mesh moved (`moved`: {from, by})
+	keeps that board's exact box on each side whose mesh extreme went by exactly `by`; a side that went any other way
+	(a fitted end stretched) is a flat end, where the mesh is exact."""
+	var moved: Dictionary = piece.get("moved", {})
+	if moved.is_empty(): return mesh_bounds
+	var source: String = moved.get("from", "")
+	var exact := _exact_bounds(source)
+	var old_tris: PackedVector3Array = pres.body_tris.get(source, PackedVector3Array())
+	if exact.size() != 6 or old_tris.is_empty(): return mesh_bounds
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for q in old_tris:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var old_mesh := [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z]
+	var by: Array = moved.get("by", [0.0, 0.0, 0.0])
+	var out := mesh_bounds.duplicate()
+	for i in 6:
+		var d: float = by[i % 3]
+		if absf(mesh_bounds[i] - (old_mesh[i] + d)) < 1e-3:
+			out[i] = exact[i] + d
+	return out
+
+
+func _exact_bounds(bid: String) -> Array:
+	"""The box FreeCAD gave the board as it stands on screen: its newest live draft's prediction, else the shown export's."""
+	for i in range(pres.document.ops.size() - 1, -1, -1):
+		var draft: Dictionary = bodies.get(pres.document.ops[i].id, {}).get(bid, {})
+		if draft.is_empty(): continue
+		return draft.get("prediction", {}).get("bounds_mm", [])
+	for board in pres.sel.shown_boards:
+		if board.get("id") == bid: return board.get("world_bbox", [])
+	return []
 
 
 func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
