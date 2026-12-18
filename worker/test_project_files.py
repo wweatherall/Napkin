@@ -68,8 +68,11 @@ def assembly_matches(sess):
 
 assert pf.project_folder(model_path) == folder
 check("a plain Napkin model isn't a project", pf.project_folder(os.path.join(tmp, "plain.FCStd")) is None)
-check("a .napkin folder named for another project isn't one",
-      pf.project_folder(os.path.join(folder, ".napkin", "Other.FCStd")) is None)
+check("a project folder renamed in Finder (its model keeps the old name) is still a project",
+      pf.project_folder(os.path.join(folder, ".napkin", "Other.FCStd")) == folder)
+check("no project is named parts or starts with a dot (its files would hide among a project's own)",
+      pf.project_folder(os.path.join(tmp, "parts", ".napkin", "parts.FCStd")) is None
+      and pf.project_folder(os.path.join(tmp, ".x", ".napkin", ".x.FCStd")) is None)
 
 s = Session(model_path, fresh=True)
 ops = box('top', (0, 0, 400), (600, 300), 20) + box('leg', (0, 0, 0), (60, 300), 400)
@@ -97,8 +100,9 @@ check("each placed part is grounded, so FreeCAD's solver leaves it where Napkin 
 
 leg = App.openDocument(os.path.join(folder, "parts", "Leg.FCStd"))
 bodies = [o for o in leg.Objects if o.TypeId == "PartDesign::Body"]
-check("a part file is a real PartDesign Body (editable in FreeCAD), drawn at zero",
-      len(bodies) == 1 and bodies[0].Placement.isIdentity() and bodies[0].Shape.isValid(), bodies)
+check("a part file is a real PartDesign Body (editable in FreeCAD), drawn at zero, shown (not hidden like the "
+      "component's definition in the model)", len(bodies) == 1 and bodies[0].Placement.isIdentity()
+      and bodies[0].Shape.isValid() and bodies[0].Visibility, bodies)
 App.closeDocument(leg.Name)
 top = App.openDocument(os.path.join(folder, "parts", "top.FCStd"))
 top.recompute()
@@ -127,9 +131,10 @@ with open(os.path.join(folder, "parts", "tall.FCStd"), "ab") as f:      # someon
     f.write(b"\0")
 check("a change made outside Napkin is noticed", pf.changed_outside(folder) == ["parts/tall.FCStd"],
       pf.changed_outside(folder))
+open(os.path.join(folder, "parts", "Dropped in.FCStd"), "wb").close()     # a file put in parts/ by hand
 note = pf.write_project(s)
-check("a file changed outside Napkin is set aside, not written over",
-      len(note["set_aside"]) == 1 and os.path.isfile(os.path.join(folder, note["set_aside"][0]))
+check("a file changed outside Napkin is set aside, not written over, and so is one dropped into parts/",
+      len(note["set_aside"]) == 2 and all(os.path.isfile(os.path.join(folder, f)) for f in note["set_aside"])
       and "parts/tall.FCStd" in note["written"], note)
 
 grown = ops + [dict(id='mv', type='move', targets=['leg2'], vector=[0, 50, 0]),
@@ -234,6 +239,49 @@ check("the project's model reopens with its history", len(s.applied) == len(more
 note = pf.write_project(s)
 check("a reopened project writes its files again and still matches",
       len(parts()) == 5 and not assembly_matches(s)[0] and not note["set_aside"], note)
+s.close()
+
+# A second project: Solid Tools steps, and a component instance with a piece pulled onto it (one group)
+import Part
+folder = os.path.join(tmp, "Joined")
+s = Session(os.path.join(folder, ".napkin", "Joined.FCStd"), fresh=True)
+
+
+def all_placed(sess):
+    """Every link in the Assembly together is every board in the model together (boards apart from each other)."""
+    close_all()
+    doc = App.openDocument(os.path.join(folder, "Joined.FCStd"))
+    doc.recompute()
+    links = [l.Shape for l in doc.getObject("Assembly").Group if l.TypeId == "App::Link"]
+    boards = [sess.model.board(o).world_shape() for o in sess.model.bodies().values()]
+    common = Part.makeCompound(links).common(Part.makeCompound(boards)).Volume
+    vb = sum(b.Volume for b in boards)
+    close_all()
+    return abs(sum(l.Volume for l in links) - vb) < 1 and abs(common - vb) < 1
+
+
+ops = box('a', (0, 0, 0), (100, 100), 20) + box('b', (50, 50, 0), (100, 100), 20)
+ops += [dict(id='u', type='solid', kind='trim', targets=['a', 'b'])]
+ops += box('i1', (500, 0, 0), (100, 50), 18) + [
+    dict(id='ic', type='move', targets=['i1'], vector=[150, 0, 0], copy=True, new_ids=['i2']),
+    on_top('pr', 'i1', (550, 25, 18), (20, 20)),
+    dict(id='pc', type='new_board', target=dict(rect='pr'), distance=30, body='pc', group='g1')]
+s.sync(ops)
+s.save()
+check("(the Joined model builds)", not [e for e in s.status() if e['status'] != 'ok'])
+pf.write_project(s)
+check("a board cut by a Solid Tools step is written, and the Assembly matches", all_placed(s))
+ops.append(dict(id='mg', type='move', targets=['i1', 'pc'], vector=[0, 0, 40]))
+s.sync(ops)
+s.save()
+pf.write_project(s)
+check("a group holding a component's copy moves as one", all_placed(s))
+ops.append(dict(id='mi', type='move', targets=['i1'], vector=[0, 100, 0]))
+s.sync(ops)
+s.save()
+note = pf.write_project(s)
+check("moving one board inside that group rewrites the group's file, and the Assembly matches",
+      any("g1" in w or "Component" in w for w in note["written"]) and all_placed(s), note)
 s.close()
 print(f"PROJECT FILES TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

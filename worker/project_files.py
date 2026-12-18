@@ -23,6 +23,7 @@ import os
 import re
 import shutil
 import time
+import unicodedata
 
 import FreeCAD as App
 
@@ -37,7 +38,7 @@ _SIG_CACHE = {}         # model path -> {unit key: signature last written}, so a
 
 def project_folder(model_path):
     """The project folder a model belongs to, or None for a plain Napkin model (A-new-1: Napkin Assembly's
-    model is <Project>/.napkin/<Project>.FCStd)."""
+    model is <Project>/.napkin/<Project>.FCStd, or its old name once the folder is renamed)."""
     if not model_path:
         return None
     here = os.path.dirname(os.path.abspath(model_path))
@@ -45,7 +46,7 @@ def project_folder(model_path):
         return None
     folder = os.path.dirname(here)
     name = os.path.basename(folder)
-    if os.path.splitext(os.path.basename(model_path))[0] != name or name.startswith(".") or name == PARTS:
+    if name.startswith(".") or name == PARTS:     # (a folder renamed in Finder keeps its model's old name)
         return None
     return folder
 
@@ -53,7 +54,7 @@ def project_folder(model_path):
 def file_stem(label, taken):
     """A file name from a board's name, any letters kept but what a disk won't take in a name (/ : and the like);
     unique among `taken` ignoring case (a Mac's disk ignores it)."""
-    stem = _UNSAFE.sub("", label or "").strip(" .") or "Part"
+    stem = unicodedata.normalize("NFC", _UNSAFE.sub("", label or "")).strip(" .") or "Part"
     stem = stem[:80].rstrip(" .")
     out, n = stem, 2
     while out.lower() in taken:
@@ -145,7 +146,7 @@ def plan(model):
             label = getattr(group, "ComponentName", "") or group.Label
             unit = units.setdefault(key, {"label": label, "boards": [], "bodies": [], "group": group})
             unit["boards"].append((bid, obj))
-            if ref.definition.TypeId != "PartDesign::Body":
+            if ref.definition.TypeId != "PartDesign::Body" or ref.is_mirror or ref.is_station:
                 unit["plain"] = True
             elif ref.definition not in unit["bodies"]:
                 unit["bodies"].append(ref.definition)
@@ -221,7 +222,12 @@ def _at_zero(body):
 def _local_fingerprint(body):
     """The Body's solid in its own coordinates, rounded: moving or turning the board leaves it the same (a B-Rep
     fingerprint doesn't, since FreeCAD bakes a turned board's placement into the solid's parts)."""
-    shape, back = body.Shape, body.Placement.inverse()
+    return _fingerprint_in(body.Shape, body.Placement)
+
+
+def _fingerprint_in(shape, frame):
+    """A solid's fingerprint in the coordinates of `frame` (a placement), rounded."""
+    back = frame.inverse()
     points = sorted(tuple(round(c, 5) + 0.0 for c in back.multVec(v.Point)) for v in shape.Vertexes)
     data = (round(shape.Volume, 4), round(shape.Area, 4), len(shape.Faces), len(shape.Edges),
             tuple(sorted(f.Surface.__class__.__name__ for f in shape.Faces)), tuple(points))
@@ -237,13 +243,12 @@ def signature(model, units):
     from export import shape_fingerprint
     sig = {}
     for key, unit in units.items():
-        if unit["bodies"] and not unit.get("plain"):
-            group = unit["group"]
-            first = unit["bodies"][0].getGlobalPlacement() if group is not None else None
-            part = (unit["label"], tuple(
-                (b.Name, b.Label, _local_fingerprint(b),
-                 _pl_key(first.inverse().multiply(b.getGlobalPlacement())) if group is not None else ())
-                for b in unit["bodies"]))
+        if unit["group"] is not None:            # every board where it sits in the group: moving one inside it
+            frame = _frame(unit)                 # changes the file, moving the whole group doesn't
+            part = (unit["label"], bool(unit.get("plain")), tuple((b.Name, b.Label) for b in unit["bodies"]),
+                    tuple((bid, obj.Label, _fingerprint_in(_world(model, obj), frame)) for bid, obj in unit["boards"]))
+        elif unit["bodies"] and not unit.get("plain"):
+            part = (unit["label"], tuple((b.Name, b.Label, _local_fingerprint(b)) for b in unit["bodies"]))
         else:                                    # plain solids are written where the boards are
             part = (unit["label"], tuple((bid, obj.Label, shape_fingerprint(_world(model, obj)))
                                          for bid, obj in unit["boards"]))
@@ -253,12 +258,20 @@ def signature(model, units):
     return sig
 
 
-def _replace(model, unit, placed):
-    """Where each board goes now, for a part file that hasn't changed (`placed`: the last answer), or None when
-    the part file has to be written again."""
+def _frame(unit):
+    """A group's place in the world: its boards keep their places relative to it."""
+    return unit["group"].getGlobalPlacement()
+
+
+def _replace(model, unit, placed, frame=None):
+    """Where each board goes now, for a part file that hasn't changed (`placed`: the last answer; `frame`: the
+    group's place when it was written), or None when the part file has to be written again."""
     target = placed[0][2]
     if unit["group"] is not None:
-        return [(unit["boards"][0][0], unit["bodies"][0].getGlobalPlacement(), target)]
+        if frame is None or len(placed) != 1:
+            return None
+        moved = _frame(unit).multiply(frame.inverse())      # the whole group moved: its one Link moves with it
+        return [(placed[0][0], moved.multiply(placed[0][1]), target)]
     if not unit["bodies"] or unit.get("plain"):
         return None
     at_zero = _at_zero(unit["bodies"][0])
@@ -308,10 +321,11 @@ def _copy_bodies(doc, bodies):
             if o.Name in own:
                 for prop in _outside_names(o, own):
                     o.setExpression(prop, None)
-        for o in sorted(stray, key=lambda x: len(x.InListRecursive)):
-            if doc.getObject(o.Name) is not None:
-                doc.removeObject(o.Name)
+        for name in [o.Name for o in sorted(stray, key=lambda x: len(x.InListRecursive))]:
+            if doc.getObject(name) is not None:        # removing one can take others that hung off it
+                doc.removeObject(name)
         cp.Placement = App.Placement()          # A47: the part sits at zero; the Assembly's Link holds its place
+        cp.Visibility = True                    # (a component's definition is hidden in the model)
         copies.append(cp)
     doc.recompute()
     return copies
@@ -388,9 +402,9 @@ def _row(doc, unit, model, stem):
 def _plain(doc, unit, model, stem):
     """The boards' world shapes as plain solids in one App::Part, the file's origin at the first board's box
     corner: for a shape no placed copy of a Body reproduces (a mirror)."""
-    for o in list(doc.Objects):
-        if doc.getObject(o.Name) is not None:
-            doc.removeObject(o.Name)
+    for name in [o.Name for o in doc.Objects]:
+        if doc.getObject(name) is not None:
+            doc.removeObject(name)
     bb = _world(model, unit["boards"][0][1]).BoundBox
     at = App.Placement(App.Vector(bb.XMin, bb.YMin, bb.ZMin), App.Rotation())
     part = doc.addObject("App::Part", "Part")
@@ -495,7 +509,7 @@ def write_project(session):
             same_file = (placed is not None and before is not None and before[0] == sig[key][0]
                          and last.get("stem:" + key) == rel and os.path.isfile(path) and files.get(rel) == _sha(path))
             if same_file and before[1] != sig[key][1]:      # the boards moved: where do they go now?
-                placed = _replace(model, units[key], placed)
+                placed = _replace(model, units[key], placed, last.get("frame:" + key))
                 same_file = placed is not None
             if not same_file:
                 doc, placed = _part_doc(units[key], model, stems[key])
@@ -511,7 +525,8 @@ def write_project(session):
             hidden = {bid for bid, obj in units[key]["boards"] if getattr(obj, "SSHidden", False)}
             links += [(bid, units[key]["label"], pl, rel, target, bid in hidden) for bid, pl, target in placements[key]]
         wanted_lower = {rel.lower() for rel in wanted}
-        for rel in sorted(set(files) - set(wanted) - {assembly_rel}):     # parts the model no longer has
+        # parts the model no longer has, and files dropped into parts/ by hand (set aside, so the window's notice holds)
+        for rel in sorted((set(files) | set(_project_files_on_disk(folder))) - set(wanted) - {assembly_rel}):
             path = os.path.join(folder, rel)
             if rel.lower() not in wanted_lower and os.path.lexists(path):
                 if os.path.isfile(path) and files.get(rel) == _sha(path):
@@ -578,6 +593,7 @@ def write_project(session):
         cache = dict(sig, assembly=asm_sig)
         cache.update({"stem:" + key: rel for rel, key in wanted.items()})
         cache.update({"placed:" + key: placed for key, placed in placements.items()})
+        cache.update({"frame:" + key: _frame(unit) for key, unit in units.items() if unit["group"] is not None})
         _SIG_CACHE[os.path.realpath(session.path)] = cache
     note["ms"] = round((time.perf_counter() - t0) * 1000, 1)
     return note

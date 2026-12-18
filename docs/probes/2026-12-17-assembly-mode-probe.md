@@ -194,8 +194,10 @@ Assembly by its program's name (`--assembly` does the same from source), so no l
   turning a part rewrites only the Assembly. A part file another window has open is linked to, never closed.
   Renaming a board by case alone keeps one file (a Mac's disk ignores case). If a write fails partway, what was
   written is still recorded as Napkin's, so the next save doesn't set Napkin's own files aside.
-- Open takes only a project (its folder, its Assembly file, or its `.napkin`/`parts` folders); it never turns a
-  folder that isn't one into a project. Names keep letters from any language; only what a Mac or Windows disk
+- Open takes only a project (its folder, its Assembly file, or its `.napkin`/`parts` folders), also once the
+  folder was renamed or copied in Finder; it never turns a folder that isn't one into a project, and New refuses
+  names the worker can't take (`parts`, a leading dot). A file dropped into `parts/` by hand is set aside at the
+  next save, as the window says. Names keep letters from any language; only what a Mac or Windows disk
   won't take is replaced.
 - A file changed outside Napkin is moved to `P/.napkin/set aside/` before Napkin writes, never overwritten; the
   window says so on opening and after the save.
@@ -211,7 +213,8 @@ this build doesn't need it, and doesn't block it: the folder layout and the part
 - Face links across files as cross-file expressions (A-new-2): a part file keeps the value the link gave it.
 - The master sketch (A-new-1, A-new-7) and master values in Properties.
 - Nested components as sub-assemblies with their own master sketches (A-new-5).
-- A part file shared by two projects, with its flag on refocus and the unlinked-copy offer (A-new-6).
+- A part file shared by two projects, with its flag on refocus and the unlinked-copy offer (A-new-6). Until
+  then, a save that rewrites a part file another window has open replaces it on disk without a word.
 - A part file opens in plain Napkin (A-new-4), but edits saved there are set aside at the project's next save.
   Opening the project's own model `P/.napkin/P.FCStd` in plain Napkin also writes the project's files on save.
 - If `.napkin/files.json` is lost or damaged, the next save sets every project file aside (safe: nothing is
@@ -220,7 +223,8 @@ this build doesn't need it, and doesn't block it: the folder layout and the part
   in `.napkin/`.
 
 **Needs a check on a Mac**: the build script's second bundle and its icon (macOS tools only), the app opening
-its last project, and New/Open picking folders in macOS's own file panel. Tested here headless on Linux: the
+its last project, New/Open picking folders in macOS's own file panel, and a part named with accents (here,
+without a UTF-8 locale, FreeCAD can't save such a name; a Mac app started from the Finder may have none). Tested here headless on Linux: the
 worker (`worker/test_project_files.py`, a socket check in `worker/test_link_composite.py`), the viewport
 (`viewport/tests/quick/assembly_app.gd`, `viewport/test_preferences.gd`) and the program-name switch.
 

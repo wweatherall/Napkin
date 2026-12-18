@@ -115,6 +115,16 @@ func _test_project_paths() -> void:
 	DirAccess.make_dir_recursive_absolute(desk.path_join("parts"))
 	check("project: its .napkin and parts folders stand for the project, not new projects inside it",
 		ModelFiles.project_model(desk.path_join(".napkin")) == model and ModelFiles.project_model(desk.path_join("parts")) == model)
+	var renamed := root.path_join("Desk copy")
+	DirAccess.make_dir_recursive_absolute(renamed.path_join(".napkin"))
+	FileAccess.open(renamed.path_join(".napkin/Desk.FCStd"), FileAccess.WRITE).close()
+	FileAccess.open(renamed.path_join("Desk.FCStd"), FileAccess.WRITE).close()
+	check("project: a folder renamed or copied in Finder still opens its model",
+		ModelFiles.project_model(renamed) == renamed.path_join(".napkin/Desk.FCStd")
+		and ModelFiles.project_model(renamed.path_join("Desk.FCStd")) == renamed.path_join(".napkin/Desk.FCStd"))
+	check("project: New refuses names the worker takes as no project",
+		ModelFiles.project_name_problem("parts") != "" and ModelFiles.project_name_problem(".hidden") != ""
+		and ModelFiles.project_name_problem("Desk") == "")
 	check("project: a plain FreeCAD file isn't one yet", ModelFiles.project_model(root.path_join("plain.FCStd")) == "")
 	check("project: New never starts over a project already there",
 		ModelFiles.new_project_model(model) == root.path_join("Desk 2/.napkin/Desk 2.FCStd")

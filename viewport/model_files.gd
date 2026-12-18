@@ -67,29 +67,43 @@ func _remember_model(path: String) -> void:
 
 
 static func project_model(path: String) -> String:
-	"""Napkin Assembly: the model a picked path stands for. The project folder P, its Assembly P/P.FCStd and the model
-	P/.napkin/P.FCStd all give the model; any other name makes a new project folder named after it, beside it. "" for
-	a FreeCAD file that isn't a project's (scooping those up comes later)."""
+	"""Napkin Assembly: the model a picked path stands for. The project folder P, its Assembly P/P.FCStd, its
+	.napkin and parts folders and the model P/.napkin/P.FCStd all give the model; any other name makes a new project
+	folder named after it, beside it. "" for a FreeCAD file that isn't a project's (scooping those up comes later)."""
 	path = path.simplify_path()
 	var fcstd := path.get_extension().to_lower() == "fcstd"
 	if path.get_base_dir().get_file() == PROJECT_DIR:
-		var p := path.get_base_dir().get_base_dir()
-		return p.path_join(PROJECT_DIR).path_join(p.get_file() + ".FCStd")
+		return _model_in(path.get_base_dir().get_base_dir())
 	if DirAccess.dir_exists_absolute(path):
 		if path.get_file() == PROJECT_DIR or (path.get_file() == "parts"
 				and DirAccess.dir_exists_absolute(path.get_base_dir().path_join(PROJECT_DIR))):
 			path = path.get_base_dir()      # the project's own folders stand for the project, not new ones in it
-		return path.path_join(PROJECT_DIR).path_join(path.get_file() + ".FCStd")
+		return _model_in(path)
 	var stem := path.get_file().get_basename() if fcstd else path.get_file()
 	var folder := path.get_base_dir()
-	if folder.get_file() == stem and DirAccess.dir_exists_absolute(folder.path_join(PROJECT_DIR)):
-		return folder.path_join(PROJECT_DIR).path_join(stem + ".FCStd")
+	if fcstd and DirAccess.dir_exists_absolute(folder.path_join(PROJECT_DIR)):
+		return _model_in(folder)            # its Assembly, even under an old name once the folder was renamed
 	if fcstd and FileAccess.file_exists(path): return ""
 	return folder.path_join(stem).path_join(PROJECT_DIR).path_join(stem + ".FCStd")
 
 
+static func _model_in(folder: String) -> String:
+	"""The model of project folder P: P/.napkin/P.FCStd, or the one model there once P was renamed or copied."""
+	var own := folder.path_join(PROJECT_DIR).path_join(folder.get_file() + ".FCStd")
+	if FileAccess.file_exists(own): return own
+	var models := Array(DirAccess.get_files_at(folder.path_join(PROJECT_DIR))).filter(
+		func(f: String) -> bool: return f.get_extension().to_lower() == "fcstd")
+	return folder.path_join(PROJECT_DIR).path_join(models[0]) if models.size() == 1 else own
+
+
 static func project_name(model_path: String) -> String:
 	return model_path.get_base_dir().get_base_dir().get_file()
+
+
+static func project_name_problem(name: String) -> String:
+	"""Why a new project can't have this name, or "" (the worker takes no project named so)."""
+	if name.begins_with(".") or name == "parts": return "✗ a project can't be named \"%s\": pick another name" % name
+	return ""
 
 
 static func new_project_model(model_path: String) -> String:
@@ -124,7 +138,12 @@ func switch_model(path: String, fresh := false) -> void:
 		if path == "":
 			status.error("✗ %s isn't a Napkin Assembly project: pick its folder (opening plain FreeCAD files comes later)" % picked.get_file())
 			return
-		if fresh: path = new_project_model(path)
+		if fresh:
+			path = new_project_model(path)
+			var problem := project_name_problem(project_name(path))
+			if problem != "":
+				status.error(problem)
+				return
 		elif not FileAccess.file_exists(path):     # Open never makes a project out of a folder that isn't one
 			status.error("✗ %s isn't a Napkin Assembly project: pick its folder, or File > New to start one" % picked.get_file())
 			return
