@@ -480,6 +480,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T406 | Coder stats count unfinished work and small quota: a job whose leftovers needed more jo... | Done |
 | T407 | Coder stats: record the Duet (Claude on the web) PRs #1-15 as their own coder 'duet': r... | Done |
 | T409 | Probe: take a part file edited in FreeCAD back into Napkin Assembly (A69): what edits c... | Done |
+| T412 | your call: two choices from the H637 probe. | Done |
 
 ## Details
 

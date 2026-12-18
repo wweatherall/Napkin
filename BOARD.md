@@ -92,6 +92,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
 | H638 | large (bug route) · 5 | **Ready** | Move's prediction is wrong for a board that follows the moved one (T414) | [H638](docs/handoff/H638-move-prediction.md) |  |
+| H639 | large · 4 | **Ready** | A FreeCAD save comes back as Napkin's own actions (T413) | [H639](docs/handoff/H639-freecad-edits-as-actions.md) |  |
+| H640 | medium · 4 | **Ready** | Napkin's unsaved actions go to a branch when FreeCAD saves (T417) | [H640](docs/handoff/H640-freecad-save-branch.md) |  |
 
 <!-- end of job table -->
 
