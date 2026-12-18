@@ -51655,6 +51655,111 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H628",
+      "merge_date": "2026-12-18",
+      "merge_commit": "d96a2a97a2ba0b8b791816d559b24c2c1e59aa11",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T403.md": 4,
+        "BOARD.md": 1,
+        "docs/follow-ups.md": 2,
+        "docs/handoff-archive.md": 60,
+        "docs/handoff/H628-face-tokens.md": 30,
+        "docs/protocol.md": 6,
+        "docs/worker-feedback.md": 4,
+        "viewport/main.gd": 6,
+        "viewport/presenter.gd": 10,
+        "viewport/property_panel.gd": 66,
+        "viewport/tests/quick/tape_links.gd": 49,
+        "viewport/ties.gd": 3,
+        "viewport/tools/guide_tool.gd": 14,
+        "worker/links.py": 40,
+        "worker/model.py": 3,
+        "worker/object_properties.py": 7,
+        "worker/serve.py": 2,
+        "worker/test_tape_formulas.py": 37
+      },
+      "changed_file_count": 19,
+      "lines_changed": 346,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "1c220632-d281-4668-928d-f6ea062d2e7d",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797587431.853686,
+          "ended": 1797588521.562594
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "viewport/main.gd",
+        "viewport/presenter.gd",
+        "viewport/property_panel.gd",
+        "viewport/tests/quick/tape_links.gd",
+        "viewport/ties.gd",
+        "viewport/tools/guide_tool.gd",
+        "worker/links.py",
+        "worker/model.py",
+        "worker/object_properties.py",
+        "worker/op_contracts.py",
+        "worker/test_op_contracts.py",
+        "worker/test_tape_formulas.py",
+        "worker/test_tape_links.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 9,
+          "unique": 1210,
+          "repeated": 21
+        },
+        "tests": {
+          "files": 4,
+          "unique": 317,
+          "repeated": 14
+        },
+        "docs": {
+          "files": 1,
+          "unique": 16,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 326,
+      "searches_with_unattributed_output": 44,
+      "tokens_before_first_edit": 956837,
+      "tokens_total": 6373916,
+      "tokens_by_kind": {
+        "fresh_input": 110,
+        "cache_write": 127904,
+        "cache_read": 6218514,
+        "output": 27388
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 31,
+        "search": 60,
+        "edit": 23,
+        "other": 29
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
