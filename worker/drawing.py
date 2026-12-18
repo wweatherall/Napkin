@@ -185,13 +185,13 @@ LINE = 0.35              # visible-line weight on paper, mm
 def joins_previous(c):
     """A mark, emoji modifier or joiner that belongs to the character before it, so a cut never lands before it."""
     return (unicodedata.category(c) in ("Mn", "Mc", "Me") or "\U0001f3fb" <= c <= "\U0001f3ff"
-            or c in "\u200d\ufe0f")
+            or c in "\u200d\ufe0f" or "\U000e0020" <= c <= "\U000e007f")
 
 
 def char_em(c):
     """An upper bound on a character's width in em for DejaVu Sans, the sheet's font: measured for plain letters,
     digits and a few marks, 1.1 em (wider than any glyph in it) for everything else (T278)."""
-    if unicodedata.category(c) == "Mn" or c in "\u200d\ufe0f":
+    if unicodedata.category(c) == "Mn" or c in "\u200d\ufe0f" or "\U000e0020" <= c <= "\U000e007f":
         return 0.0
     for chars, em in ((" .,'iIjJl", 0.32), ("frt()-:;|!", 0.42), ("MWmw", 1.0)):
         if c in chars:
@@ -211,7 +211,8 @@ def fit_label(text, width, size=2.6):
     while k < len(text) and used + char_em(text[k]) <= room:
         used += char_em(text[k])
         k += 1
-    while 0 < k < len(text) and (joins_previous(text[k]) or text[k - 1] == "\u200d"):
+    while 0 < k < len(text) and (joins_previous(text[k]) or text[k - 1] in "\u200d\u094d"
+                                 or "\u0e40" <= text[k - 1] <= "\u0e44"):   # a virama or a Thai lead vowel binds forward
         k -= 1
     flags = 0                                        # a flag is two regional indicators: keep whole pairs
     while flags < k and "\U0001f1e6" <= text[k - 1 - flags] <= "\U0001f1ff":
