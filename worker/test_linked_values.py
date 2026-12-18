@@ -294,6 +294,24 @@ s.sync(floored + [dict(id='f6', type='property_edit', body='src', object=lf_cut[
                        value='÷-2', mode='value', expected=lf_cut['edit']['expected']), move('low', (0, 0, 4), 'mvf')])
 check('flip: and stays put when the low board moves', not bad(s) and near(ztop_at(s, 'src', 65, 55), 14),
       (bad(s), ztop_at(s, 'src', 65, 55)))
+# a formula typed in another cell that names the flipped end follows the new feature (challenger, round 2)
+def feature_of(sess, bid, oid):
+    import plane_fit
+    return next(o for o in plane_fit._def(sess.model.body(bid))[0].Group if getattr(o, 'SSOp', '') == oid)
+
+
+later = linked + [on_top('xr', 'src', (150, 50, 18), (20, 20)), pull('xp', 'xr', 7)]
+s.sync(later)
+named = later + [dict(id='e8', type='property_edit', body='src', object=feature_of(s, 'src', 'xp').Name,
+                      property='Length', value=f"{feature_of(s, 'src', 'pp').Name}.Length / 3", mode='expression')]
+s.sync(named)
+named_flip = named + [cell_edit('f7', s, 'src', '÷-4')]
+s.sync(named_flip)
+s.sync(named_flip + [grow('tall', (320, 20, 60), 20, 'g10')])
+check('flip: a formula in a later pull that names the end follows the new feature',
+      not bad(s) and near(feature_of(s, 'src', 'xp').Length.Value, 15.5 / 3)
+      and feature_of(s, 'src', 'pp').Name in str(feature_of(s, 'src', 'xp').ExpressionEngine),
+      (bad(s), s.status()[-2:], feature_of(s, 'src', 'xp').ExpressionEngine))
 s.sync(linked)
 
 # ---------- 2a. units: a linked length stays a length (William, PR #10) ----------

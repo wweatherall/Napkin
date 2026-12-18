@@ -327,6 +327,7 @@ class LinkActions:
         new.SSTiedTo = feat.SSTiedBoard if kind == "PartDesign::Pocket" else ""   # as `tie_to_face` marks a tied cut
         new.Visibility = feat.Visibility
         old_name, tip = feat.Name, body.Tip == feat
+        floor_keys = {old_name, getattr(feat, "SSOp", "") or old_name}   # what a cut down to its floor names (T59)
         for user in [o for o in feat.InList if o not in (body, new)]:
             for name in user.PropertiesList:
                 if user.getGroupOfProperty(name) == "Base" and name in ("Label", "Label2"):
@@ -343,7 +344,8 @@ class LinkActions:
                 turned = re.sub(rf"(?<![\w.]){re.escape(old_name)}(?=\.)", new.Name, text)
                 if turned == text:
                     continue
-                if path == "Length" and user.TypeId in ("PartDesign::Pocket", "PartDesign::Pad"):
+                if (path == "Length" and user.TypeId == "PartDesign::Pocket"
+                        and getattr(user, "SSTiedTo", "") in floor_keys):
                     # a cut down to this cut's floor (T59): the floor is gone, so it keeps its depth, unlinked
                     self.break_length_link(user, user.Length.Value)
                 else:
@@ -369,7 +371,8 @@ class LinkActions:
             feat.SSTiedBoard = ""
         if hasattr(feat, "SSTieFactor"):
             feat.SSTieFactor = 1.0
-        feat.SSTiedTo = ""
+        if hasattr(feat, "SSTiedTo"):
+            feat.SSTiedTo = ""
 
     # ---------- tape: a value follows a tape-measure distance between two points ----------
     # William, 2026-12-17: click a cell in Properties, click the tape measure (the Guide tool, I90, I91), measure; the
