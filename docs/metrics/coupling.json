@@ -1,18 +1,4 @@
 {
- "viewport/drafts.gd": {
-  "changed_with": {
-   "docs/protocol.md": 1,
-   "viewport/CLAUDE.md": 1,
-   "viewport/document.gd": 1,
-   "viewport/tests/quick/push.gd": 2,
-   "viewport/tools/push_tool.gd": 2
-  },
-  "missed_in": [
-   "H616",
-   "H618",
-   "H620"
-  ]
- },
  "viewport/main.gd": {
   "changed_with": {
    "docs/protocol.md": 3,
@@ -30,62 +16,18 @@
    "H628"
   ]
  },
- "worker/fillet.py": {
-  "changed_with": {
-   "viewport/document.gd": 2,
-   "viewport/main.gd": 2,
-   "viewport/test_document.gd": 1,
-   "viewport/test_reconcile.gd": 1,
-   "viewport/worker_client.gd": 1
-  },
-  "missed_in": [
-   "H611",
-   "H616",
-   "H632"
-  ]
- },
  "worker/model.py": {
   "changed_with": {
-   "docs/protocol.md": 3,
-   "viewport/document.gd": 2,
-   "viewport/main.gd": 2,
+   "docs/protocol.md": 2,
+   "viewport/tests/quick/push.gd": 1,
    "worker/links.py": 2,
-   "worker/object_properties.py": 2
+   "worker/object_properties.py": 2,
+   "worker/serve.py": 2
   },
   "missed_in": [
-   "H611",
-   "H616",
    "H620",
    "H625",
    "H628"
-  ]
- },
- "worker/push.py": {
-  "changed_with": {
-   "viewport/document.gd": 2,
-   "viewport/main.gd": 2,
-   "viewport/test_document.gd": 1,
-   "viewport/test_reconcile.gd": 1,
-   "viewport/worker_client.gd": 1
-  },
-  "missed_in": [
-   "H611",
-   "H616",
-   "H620"
-  ]
- },
- "worker/serve.py": {
-  "changed_with": {
-   "docs/protocol.md": 1,
-   "viewport/CLAUDE.md": 1,
-   "viewport/document.gd": 1,
-   "viewport/tests/quick/push.gd": 2,
-   "viewport/tools/push_tool.gd": 2
-  },
-  "missed_in": [
-   "H616",
-   "H619",
-   "H620"
   ]
  }
 }
