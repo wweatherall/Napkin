@@ -51247,6 +51247,96 @@
       "unresolved_read_paths": 2
     },
     {
+      "job": "H624",
+      "merge_date": "2026-12-18",
+      "merge_commit": "7daac441f4836c1504dcca323cf0c6e5de3f7be7",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T392.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 28,
+        "docs/handoff/H624-curved-face-grid.md": 20,
+        "docs/proposals/T392-curved-face-grid.md": 62,
+        "docs/worker-feedback.md": 3,
+        "probes/H624-curved-grid/README.md": 4,
+        "probes/H624-curved-grid/probe.py": 76,
+        "probes/H624-curved-grid/render.py": 31,
+        "probes/H624-curved-grid/results.json": 1,
+        "probes/H624-curved-grid/shots.png": null,
+        "probes/README.md": 1
+      },
+      "changed_file_count": 13,
+      "lines_changed": 233,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "24f25bd7-891c-40dd-a083-6775cee715fa",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797580028.950628,
+          "ended": 1797580197.667609
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "probes/H356-chamfer/README.md",
+        "probes/README.md",
+        "tools/freecad_probe.py",
+        "viewport/inference.gd",
+        "viewport/tools/hole_tool.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 151,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 43,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 8,
+      "searches_with_unattributed_output": 10,
+      "tokens_before_first_edit": 386001,
+      "tokens_total": 1040797,
+      "tokens_by_kind": {
+        "fresh_input": 34,
+        "cache_write": 36673,
+        "cache_read": 992966,
+        "output": 11124
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 10,
+        "search": 10,
+        "edit": 12,
+        "other": 30
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 3
+    },
+    {
       "job": "H625",
       "merge_date": "2026-12-18",
       "merge_commit": "7c5d935300ab35d42616115a1326aad1d13f7f94",
