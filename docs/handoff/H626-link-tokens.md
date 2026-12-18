@@ -1,6 +1,6 @@
 ### H626 — Linked fields with coloured tokens, the window half (T399)
 
-Author: opus-integrator | Date: 2026-12-18 | Status: open | For: large
+Author: opus-integrator | Date: 2026-12-18 | Status: answered | For: large
 Kind: feature
 Item: T399
 Completes: T399, T345
@@ -38,3 +38,34 @@ Request:
 What can fail:
 - Token colours that only differ in hue: check G20 in a greyscale screenshot.
 - Cursor position after inserting a token mid-text.
+
+
+Response (claude-birch-1218-023104, sonnet-coder):
+Done: a tape-reference formula cell is drawn as the picture does. `palette.gd` `TOKEN_COLOURS` (four, lightness about
+0.19/0.43/0.60/0.75); `property_panel.gd` `_formula_row` (✗, text and operators as typed, a rounded coloured token per
+reference, ✓) for a cell with two or more references or any formula beyond the worker's single `X.Distance * X.Share`
+form (that one keeps the old chip and ÷N). The cell's own field holds the formula text (a reference is
+`Name.Distance`), tokens redraw as it is typed, a formula typed in a tape cell goes as `mode: expression`.
+Backspace straight after a token removes the whole token. While the cell has focus, `tokens_lit` →
+`properties_controller.light_tokens` → `presenter.light_tokens` draws a cross at each end in its token's colour;
+focus out clears them. In an armed cell that already holds a reference, the tape's measurement goes as `mode: token`
+at the cursor (cursor and text kept from when the tape took the keys), then the panel sends the formula edit naming
+it (a single-reference cell becomes `A.Distance + <new>`: the operator is the person's to change). Worker: protocol
+82, `summary.tape_links[].ends` (world mm) for the lights. T-to-pick no longer fires in a formula cell while text is
+selected (a reference name starts with T).
+Changed from the brief: viewport/main.gd (one line wiring `properties.light_tokens = pres.light_tokens`);
+viewport/ui.gd untouched.
+Not done: (1) face links as references. G14 answer: no new FreeCAD shape is needed. A face reference can be the same
+`App::VarSet` as a tape reference, measuring along the face's normal (`along` + `along_body`) from the cell's owner to a
+point on the face, which already follows both boards. What is missing is the window picking a face into an armed cell
+and choosing the cell's start point (for a size, the board's base face): that is a design choice I did not want to
+guess, so the face token and "face lights up" are a follow-up. (2) The break animation on one token: the model's
+existing per-reference tape crumble plays (the worker reports one broken tie per reference); the panel's own token
+chip simply disappears from the redrawn formula, with no crumble on the chip. (3) Not tried by hand in the built app,
+no computer use, no screenshots, no greyscale shot; G20 is checked in the test by luminance difference > 0.12 between
+neighbouring tokens.
+Steps for the integrator by hand: BUILD_THE_APP.sh; draw boards, pick a length cell, press T, measure two points
+(cell links); click the cell again, T, measure two other points (a second token arrives, the formula reads `A + B`);
+edit the field to `A.Distance - B.Distance / 2`, Return; watch tokens, crosses in the model, ✗ / ✓, and Backspace after a token.
+Result: green. Quick test 1593 passed (viewport) plus feature lanes; new case `tape_links:_inner_form` (16 checks, William's
+inner form through the window with the real worker: 100 − 20/2 = 90 mm) and a worker check in test_tape_formulas (23 passed).
