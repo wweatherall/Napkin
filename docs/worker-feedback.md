@@ -1540,3 +1540,7 @@
 ### 2026-12-18 01:49 — H624 (claude, 24f25bd7-891c-40dd-a083-6775cee715fa, first submit)
 - **How was working on this job in our code base?** The brief was clear; research on a measured bundle worked well. The probe was cheap because Part rebuilds the arc board from the ops in seconds; the picture needed qlmanage since matplotlib/PIL are absent.
 - **Any improvements you can think of?** Put a note in probes/README that matplotlib and PIL are missing and SVG + qlmanage -t makes a PNG. Not tried: how the grid looks inside the Godot viewport.
+
+### 2026-12-18 02:49 — H626 (claude, 2c184da5-4628-4ad0-83f6-6285cc156887, first submit)
+- **How was working on this job in our code base?** Brief was clear; the face-token half needed a design choice (cell start point) the brief didn't give.
+- **Any improvements you can think of?** A harness helper to type into a cell without the T-key tape shortcut firing would have saved me a debugging round.
