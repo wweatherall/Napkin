@@ -717,7 +717,7 @@ card_w = [float(r.get("width")) for r in root.iter(SVG + "rect") if r.get("class
 labels = [t.text for t in root.iter(SVG + "text") if t.get("font-size") == "2.6"
           and not (t.text or "")[:1].isdigit()] if sheet else []
 # DejaVu Sans advance widths in em, measured from the font (not drawing.py's table); 1.0 for anything else,
-# which covers a CJK character and the ellipsis
+# which covers a CJK character, the ellipsis and the symbols used here
 DEJAVU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ (x)", (0.684, 0.686, 0.698, 0.77, 0.632, 0.575, 0.775, 0.752, 0.295,
               0.295, 0.656, 0.557, 0.863, 0.748, 0.787, 0.603, 0.787, 0.695, 0.635, 0.611, 0.732, 0.684, 0.989,
               0.685, 0.611, 0.685, 0.318, 0.39, 0.592, 0.39)),
@@ -729,7 +729,10 @@ check("a long part name is cut to its card's width with an ellipsis, so labels d
       len(card_w) == 6 and len(labels) == 6 and all(l.endswith("\u2026") and drawn(l) <= w - 2 + 1e-6
                                                     for l, w in zip(labels, card_w)), (card_w, labels))
 for comp, kind in (("DRAWER FRONT LEFT SIDE PANEL", "an all-caps name"), ("抽屉前板左侧面板抽屉前板", "a CJK name"),
-                   ("Cafe\u0301 cafe\u0301 cafe\u0301 cafe\u0301", "a name with combining accents")):
+                   ("Cafe\u0301 cafe\u0301 cafe\u0301 cafe\u0301", "a name with combining accents"),
+                   ("OAK 50% @ 3/4 ± 1 #2 GRADE", "a name with symbols"),
+                   ("\U0001f44d\U0001f3fd" * 14, "an emoji name with skin tones"),
+                   ("A\U0001f1e8\U0001f1e6" * 9, "a name with flags")):
     sheet_of(300, 200, 150, 6, comp=comp)
     nd, err, _ = run_drawing([out, model])
     sheet = open(os.path.join(out, "drawing.svg")).read() if err is None else ""
@@ -738,7 +741,8 @@ for comp, kind in (("DRAWER FRONT LEFT SIDE PANEL", "an all-caps name"), ("抽�
     labels = [t.text for t in root.iter(SVG + "text") if t.get("font-size") == "2.6"
               and not (t.text or "")[:1].isdigit()] if sheet else []
     check(f"{kind} is cut to its card as the font draws it, never inside a letter",
-          len(labels) == 6 and all(l.endswith("\u2026") and drawn(l) <= w - 2 + 1e-6 and not unicodedata.combining(l[-2])
+          len(labels) == 6 and all(l.endswith("\u2026") and drawn(l) <= w - 2 + 1e-6 and not (unicodedata.category(l[-2])[0] == "M" or "\U0001f44d" == l[-2]
+                                             or sum("\U0001f1e6" <= c <= "\U0001f1ff" for c in l) % 2)
                                    for l, w in zip(labels, card_w)), (card_w, labels))
 
 # a cut list longer than the sheet: the rows that fit, then a line pointing at the CSV, and the ops stay above the title

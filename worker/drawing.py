@@ -182,30 +182,41 @@ CARD_GAP = 4.0
 LINE = 0.35              # visible-line weight on paper, mm
 
 
+def joins_previous(c):
+    """A mark, emoji modifier or joiner that belongs to the character before it, so a cut never lands before it."""
+    return (unicodedata.category(c) in ("Mn", "Mc", "Me") or "\U0001f3fb" <= c <= "\U0001f3ff"
+            or c in "\u200d\ufe0f")
+
+
 def char_em(c):
-    """An upper bound on a character's width in em for DejaVu Sans, the sheet's font (T278)."""
-    if unicodedata.combining(c) or c in "\u200d\ufe0f":
+    """An upper bound on a character's width in em for DejaVu Sans, the sheet's font: measured for plain letters,
+    digits and a few marks, 1.1 em (wider than any glyph in it) for everything else (T278)."""
+    if unicodedata.category(c) == "Mn" or c in "\u200d\ufe0f":
         return 0.0
-    if unicodedata.east_asian_width(c) in "WF":
-        return 1.0
-    for chars, em in ((" .,:;'|!iIjJl", 0.32), ("frt()-", 0.42), ("MWmw\u2026", 1.0)):
+    for chars, em in ((" .,'iIjJl", 0.32), ("frt()-:;|!", 0.42), ("MWmw", 1.0)):
         if c in chars:
             return em
-    return 0.64 if c.islower() else 0.8
+    if c.isascii() and c.isalnum():
+        return 0.64 if c.islower() else 0.8
+    return 1.1
 
 
 def fit_label(text, width, size=2.6):
     """Cut a label to fit `width` mm at font `size`, ending in an ellipsis, never inside an accented
-    letter or a joined emoji (T278)."""
+    letter, an emoji or a flag (T278)."""
     if sum(map(char_em, text)) * size <= width:
         return text
-    room = width / size - char_em("\u2026")
+    room = width / size - 1.0                        # the ellipsis is 1 em
     k, used = 0, 0.0
     while k < len(text) and used + char_em(text[k]) <= room:
         used += char_em(text[k])
         k += 1
-    while 0 < k < len(text) and (char_em(text[k]) == 0.0 or text[k - 1] == "\u200d"):
+    while 0 < k < len(text) and (joins_previous(text[k]) or text[k - 1] == "\u200d"):
         k -= 1
+    flags = 0                                        # a flag is two regional indicators: keep whole pairs
+    while flags < k and "\U0001f1e6" <= text[k - 1 - flags] <= "\U0001f1ff":
+        flags += 1
+    k -= flags % 2
     return text[:k].rstrip() + "\u2026"
 
 

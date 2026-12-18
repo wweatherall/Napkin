@@ -1885,7 +1885,7 @@
       "file": "worker/test_drawing_sheet.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 0.37,
+      "seconds": 0.35,
       "checks": [
         "--paper=a4: a 297 210 mm sheet named A4 in the title block, everything inside its border",
         "--paper=letter: a 279.4 215.9 mm sheet named LETTER in the title block, everything inside its border",
@@ -1913,6 +1913,8 @@
         "a model too big for any scale draws at 1:1000 rather than failing",
         "a model with no journal asks for a save",
         "a name with combining accents is cut to its card as the font draws it, never inside a letter",
+        "a name with flags is cut to its card as the font draws it, never inside a letter",
+        "a name with symbols is cut to its card as the font draws it, never inside a letter",
         "a render that raises still ends the painter and passes the error on",
         "a renderer that writes an invalid PDF fails the run and clears every scratch output",
         "a renderer that writes an invalid PNG fails the run and clears every scratch output",
@@ -1920,6 +1922,7 @@
         "a single board makes a one-row cut list",
         "a tall model's isometric shrinks to fit the top of the right column, centred in it, above the cut list",
         "an all-caps name is cut to its card as the font draws it, never inside a letter",
+        "an emoji name with skin tones is cut to its card as the font draws it, never inside a letter",
         "an empty destination argument means no export",
         "an export that can't land fails the run and clears the scratch outputs",
         "an unknown paper prints the usage",
@@ -6338,6 +6341,14 @@
       "file": "worker/test_drawing_sheet.py"
     },
     {
+      "name": "a name with flags is cut to its card as the font draws it, never inside a letter",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "a name with symbols is cut to its card as the font draws it, never inside a letter",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "a new action ends redo",
       "file": "viewport/test_document.gd"
     },
@@ -7008,6 +7019,10 @@
     {
       "name": "an aside answers the suggestion",
       "file": "tools/test_handoff.py"
+    },
+    {
+      "name": "an emoji name with skin tones is cut to its card as the font draws it, never inside a letter",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "an empty destination argument means no export",
