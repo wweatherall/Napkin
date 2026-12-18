@@ -2,6 +2,11 @@ extends RefCounted
 # One meaning per colour (G07, I85): blue is selected, teal is linked, graphite is a 2D drawing,
 # violet cuts, red rejects, amber is new, green is the step a board's Board history shows. Axis guides and snap markers keep their own colours (presenter.gd).
 
+# H626: the colours of a formula's reference tokens, in the order a cell's references are named. Told apart by
+# lightness as well as hue (about 0.19, 0.43, 0.60, 0.75 relative luminance), so they still read in greyscale (G20).
+const TOKEN_COLOURS: Array[Color] = [Color(0.15, 0.30, 0.75), Color(0.15, 0.60, 0.25), Color(0.95, 0.55, 0.75),
+	Color(0.45, 0.85, 0.90)]
+
 const SELECTED := Color(0.1, 0.45, 1.0, 0.35)       # what the Select tool picked, and box selection
 const HOVER := Color(0.2, 0.45, 1.0, 0.45)          # about to be picked
 const SELECTION_BOX := Color(0.2, 0.45, 0.95)       # box dragged left to right (right to left stays green)

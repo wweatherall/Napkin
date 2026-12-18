@@ -18,6 +18,7 @@ func run() -> void:
 	await _rearm_other_cell()
 	await _rearm_click()
 	await _other_field()
+	await _inner_form()
 
 
 func _boards() -> Array:
@@ -275,3 +276,81 @@ func _other_field() -> void:
 	harness._ok("tape: clicking it stops the tape waiting on X size", m.tools["guide"].tape_cell == ""
 		and not m.properties_panel.tape_armed, [m.tools["guide"].tape_cell, other.name])
 	other.release_focus()
+
+
+var _lit: Array = []
+
+
+func _inner_form() -> void:
+	"""H626, William's inner-form case through the window with the real worker: the outer inside width minus half an
+	offset. Two tape measurements into one cell (the second becomes a token at the cursor), the formula typed with its
+	references as coloured tokens, their ends lit in the model while the cell is edited, Backspace taking a whole token."""
+	await harness._fresh("tape_inner_form", _boards() + harness._plank(4, Vector3(100, 120, 0), Vector3(20, 60, 18)))
+	await harness._view(Vector3(150, 100, 0), -30, -50, 0.9)
+	var panel = m.properties_panel
+	panel.tokens_lit.connect(func(lights: Array): _lit = lights)
+	var cell := await _start("b3", 0, 1)
+	if cell == null: return
+	await harness._click_at(Vector3(200, 0, 18))
+	await harness._click_at(Vector3(300, 0, 18))
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("formula: the first measurement is the cell's link, 100 mm", is_equal_approx(_size("b3", 0), 100.0), _size("b3", 0))
+	# the second measurement joins as a token: the cell keeps its value until the formula names it
+	m.set_tool("select")
+	await harness._wait_properties()
+	cell = _grid_box(0, 1)
+	cell.grab_focus()
+	await harness._frames(1)
+	m.ui.tool_buttons["guide"].pressed.emit()
+	await harness._frames(1)
+	var n: int = m.doc.ops.size()
+	await harness._click_at(Vector3(100, 120, 18))
+	await harness._click_at(Vector3(120, 120, 18))
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	var modes := []
+	for op in m.doc.ops.slice(n): modes.append(op.get("mode", ""))
+	harness._ok("formula: the second measurement is a token, then the formula that names it", modes.size() >= 1
+		and modes[0] == "token", [modes, m.doc.ops.slice(n)])
+	var links: Array = panel._tape_links(str(m.doc.ops[n].get("object", "")), "Constraints.Length")
+	harness._ok("formula: the cell holds two references", links.size() == 2, links)
+	if links.size() != 2: return
+	var gap := str(links[0].reference)
+	var offset := str(links[1].reference)
+	# type the inner form into the cell
+	m.set_tool("select")
+	await harness._wait_properties()
+	cell = _grid_box(0, 1)
+	var text := "%s.Distance - %s.Distance / 2" % [gap, offset]
+	await harness._type_in_field(cell, text, "")
+	await harness._key(KEY_ENTER)
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	harness._ok("formula: b3 is 100 - 20/2 = 90 mm", absf(_size("b3", 0) - 90.0) < 0.01, [_size("b3", 0), text, m.doc.ops.back()])
+	var row = panel.summary.find_child("formula_size_x", true, false)
+	var chips: Array = row.get_node("tokens").get_children().filter(func(c): return c is PanelContainer) if row != null else []
+	harness._ok("formula: Properties draws two tokens, ✗ and ✓", row != null and chips.size() == 2
+		and row.find_child("formula_cancel", true, false) != null and row.find_child("formula_accept", true, false) != null, chips)
+	if chips.size() == 2:
+		var c0: Color = chips[0].get_meta("colour")
+		var c1: Color = chips[1].get_meta("colour")
+		harness._ok("formula: the two tokens differ in lightness as well as hue (G20)",
+			absf(c0.get_luminance() - c1.get_luminance()) > 0.12 and c0 != c1, [c0.get_luminance(), c1.get_luminance()])
+	cell = _grid_box(0, 1)
+	_lit = []
+	cell.grab_focus()
+	await harness._frames(2)
+	harness._ok("formula: editing the cell lights the four tape ends, each in its token's colour", _lit.size() == 4
+		and _lit[0].colour != _lit[2].colour and _lit[0].colour == _lit[1].colour, _lit.size())
+	cell.release_focus()
+	await harness._frames(2)
+	harness._ok("formula: leaving the cell turns them off", _lit.is_empty(), _lit)
+	# Backspace straight after a token takes the whole token
+	cell.text = "%s.Distance - %s.Distance" % [gap, offset]
+	cell.grab_focus()
+	cell.caret_column = cell.text.length()
+	await harness._key(KEY_BACKSPACE)
+	harness._ok("formula: Backspace after a token removes the whole token", cell.text == "%s.Distance - " % gap, cell.text)

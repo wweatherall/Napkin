@@ -114,6 +114,9 @@ check('formula: the cell is one native expression over both references', 'TapeGa
       and 'TapeOffset.Distance' in cell(s) and len(refs(s)) == 2, (cell(s), refs(s)))
 check('formula: each reference is reported as a live tie', sorted(t['id'].split(':')[-1] for t in s.model.tape_ties())
       == refs(s), s.model.tape_ties())
+summary = [c for c in s.model.tape_summary(list(s.model.doc.Objects)) if c['property'] == 'Constraints.Length']
+check('formula: each reference reports its two ends for the window to light (H626)', len(summary) == 2
+      and all(len(c['ends']) == 2 and len(c['ends'][0]) == 3 for c in summary), summary)
 grown = ops + [grow_x('A', 200, 50, 9, 20, 'g1')]
 s.sync(grown)
 check('formula: growing the outer box moves the inner board (gap 80 - 10 = 70)', not bad(s)

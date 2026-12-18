@@ -234,6 +234,30 @@ func add_collision(mi: MeshInstance3D, meta_key: String, meta_val: String) -> vo
 					s.shape.backface_collision = true
 
 
+var _token_lights: Node3D
+
+
+func light_tokens(lights: Array) -> void:
+	"""H626: while a formula cell is edited, each reference's tape ends show in the model as a cross in the colour of
+	its token; [] turns them off. Points are model mm."""
+	if _token_lights != null:
+		_token_lights.queue_free()
+		_token_lights = null
+	if lights.is_empty(): return
+	_token_lights = Node3D.new()
+	_token_lights.name = "TokenLights"
+	add_child(_token_lights)
+	for light in lights:
+		var p := Vector3(light.point[0], light.point[1], light.point[2])
+		var reach := 12.0     # mm each way
+		var segs := PackedVector3Array([p - Vector3(reach, 0, 0), p + Vector3(reach, 0, 0), p - Vector3(0, reach, 0),
+			p + Vector3(0, reach, 0), p - Vector3(0, 0, reach), p + Vector3(0, 0, reach)])
+		var cross := lines(segs, light.colour, 3.0)
+		cross.name = "TokenLight"
+		cross.set_meta("colour", light.colour)
+		_token_lights.add_child(cross)
+
+
 func show_marker(p: Dictionary) -> void:
 	marker_snap = p.get("snap", "")
 	m.marker.visible = p.get("hit", false)
