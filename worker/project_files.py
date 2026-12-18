@@ -72,10 +72,17 @@ def _sha(path):
 
 
 def _ours(files, rel, path, known=()):
-    """Napkin wrote this file's bytes: here, or under another name (the project renamed in Finder with its
-    Assembly file). `known`: what the manifest held before this save began."""
+    """Napkin wrote this file's bytes here. The Assembly also under another name (the project renamed in Finder
+    with its Assembly file); never a part file, so a copy the user made in parts/ (Shelf backup) is set aside, not
+    taken. `known`: the Assemblies the manifest held before this save began."""
     sha = _sha(path)
-    return files.get(rel) == sha or sha in files.values() or sha in known
+    if files.get(rel) == sha:
+        return True
+    return "/" not in rel and (sha in _assemblies(files) or sha in known)
+
+
+def _assemblies(files):
+    return {sha for rel, sha in files.items() if "/" not in rel}
 
 
 def _read_manifest(folder):
@@ -475,7 +482,7 @@ def write_project(session):
     when = time.strftime("%Y-%m-%d %H.%M.%S")
     manifest = _read_manifest(folder)
     files = manifest["files"]
-    known = set(files.values())
+    known = _assemblies(files)
     units = plan(model)
     sig = signature(model, units)
     last = _SIG_CACHE.get(os.path.realpath(session.path), {})

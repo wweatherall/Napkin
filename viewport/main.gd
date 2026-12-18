@@ -833,7 +833,8 @@ func new_window() -> void:
 		path = docs.path_join("Untitled %d.FCStd" % i)
 		if files.assembly:            # a new project never moves into a folder already there, project or not
 			path = ModelFiles.project_model(path.get_basename())
-			if not DirAccess.dir_exists_absolute(path.get_base_dir().get_base_dir()): break
+			var folder := path.get_base_dir().get_base_dir()
+			if not DirAccess.dir_exists_absolute(folder) and not FileAccess.file_exists(folder): break
 		elif not FileAccess.file_exists(path) and not DirAccess.dir_exists_absolute(path.get_base_dir()): break
 	var args := OS.get_cmdline_args()             # the engine's own arguments (--path when run from source)
 	args.append("--")

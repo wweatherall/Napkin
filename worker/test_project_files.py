@@ -132,9 +132,13 @@ with open(os.path.join(folder, "parts", "tall.FCStd"), "ab") as f:      # someon
 check("a change made outside Napkin is noticed", pf.changed_outside(folder) == ["parts/tall.FCStd"],
       pf.changed_outside(folder))
 open(os.path.join(folder, "parts", "Dropped in.FCStd"), "wb").close()     # a file put in parts/ by hand
+import shutil
+shutil.copy(os.path.join(folder, "parts", "Leg.FCStd"), os.path.join(folder, "parts", "Leg backup.FCStd"))
+check("a copy of a part kept in parts/ is noticed, not taken for Napkin's own",
+      "parts/Leg backup.FCStd" in pf.changed_outside(folder), pf.changed_outside(folder))
 note = pf.write_project(s)
-check("a file changed outside Napkin is set aside, not written over, and so is one dropped into parts/",
-      len(note["set_aside"]) == 2 and all(os.path.isfile(os.path.join(folder, f)) for f in note["set_aside"])
+check("a file changed outside Napkin is set aside, not written over, and so are ones dropped into parts/",
+      len(note["set_aside"]) == 3 and all(os.path.isfile(os.path.join(folder, f)) for f in note["set_aside"])
       and "parts/tall.FCStd" in note["written"], note)
 
 grown = ops + [dict(id='mv', type='move', targets=['leg2'], vector=[0, 50, 0]),
