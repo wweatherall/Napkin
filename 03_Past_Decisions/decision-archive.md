@@ -472,6 +472,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T399 | Linked fields, the window half: rounded coloured tokens per reference, the model lights... | Done |
 | T400 | Build the curved-face grid (T392 proposal, H624): worker face_grid frame, Inference.on_... | Done |
 | T403 | Linked fields: a face link as a token (pick a face into an armed cell, the face lights ... | Done |
+| T404 | Bug: a blind hole into a curved face (60 mm fillet, depth 10 at 40°) removes nothing wh... | Done |
 
 ## Details
 
