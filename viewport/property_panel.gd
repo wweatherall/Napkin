@@ -1233,6 +1233,10 @@ func _add_value(entry: Dictionary, parent: VBoxContainer, affected: Array = []) 
 				entry.link.label, entry.link.face]
 			if str(entry.link.get("kind", "")) == "tape":
 				input.tooltip_text = "Measured with the tape, %s · type /2 for half, or a number to unlink" % entry.link.label
+			elif str(entry.link.get("kind", "")) == "fit":      # a pull fitted up to a face (H619)
+				input.tooltip_text = ("Fitted to %s's %s · type a number to unfit" if change != null else
+					"Fitted to %s's %s · later steps build on this fit: step back to it in Board history to change it") % [
+					entry.link.label, entry.link.face]
 			if change != null:
 				_apply_on_leave(input)
 				input.text_submitted.connect(func(text: String): submit_value(entry, text))
@@ -1524,6 +1528,18 @@ func submit_value(entry: Dictionary, text: String) -> void:
 			return
 		edit_requested.emit({"body": data.body, "object": change.object, "property": change.property,
 			"value": degrees, "mode": "value", "expected": change.expected, "rotation_draft": rotation_snapshot()})
+		return
+	if str(change.get("type", "")) == "unfit":      # a size fitted to a face (H619): a number takes the fit off
+		if not Units.parse_share(typed).is_empty():
+			status.text = "A fitted end keeps no share yet: pull a shape drawn on the board to the face and type /2 there"
+			status.visible = true
+			return
+		if not length.get("ok", false):
+			status.text = "Enter a length"
+			status.visible = true
+			return
+		edit_requested.emit({"type": "unfit", "body": change.body, "axis": int(change.axis),
+			"value": String.num(float(length.mm), 9) + " mm"})
 		return
 	if entry.has("link") and not Units.parse_share(typed).is_empty():
 		length = {}      # /3 in a linked cell keeps the link at a third of the way; the worker reads it (T345)

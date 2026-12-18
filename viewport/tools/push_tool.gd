@@ -6,6 +6,8 @@ extends "res://tools/tool.gd"
 ## "face behind" (never on a typed distance, nor with `through`, `new_board`, `fit`, or `resize_stock`).
 ## A61: a profile pulled off a face makes a separate piece. Option flips the menu choice for this pull.
 ## B (New board) makes a free board. A52: from outside a row or component, cuts and pulls stack once.
+## /2 (T345) while pointing at another board's face, or right after a pull ended on one (H619, `_amend_share`), goes
+## that share of the way and stays linked; a whole board's end then becomes a tied pull, not a fit.
 ## Entry points: commit_push.
 
 const TOOL := {"id": "push", "label": "Push/Pull", "tip": "Push/Pull (P)", "key": KEY_P, "order": 40, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
@@ -32,10 +34,12 @@ var hover := {}          # the face, rectangle or circle under the cursor
 var _hover_cache := {}   # cached hover region for the current face/plane/model snapshot
 var _hover_recomputes := 0
 var _preview_rebuilds := 0
+var _last_pull := {}     # H619: the pull just finished (its op id and state), so /2 typed next redoes it at that share
 
 
 func reset() -> void:
 	state = {}
+	_last_pull = {}
 	hover = {}
 	_hover_cache = {}
 	press_reset()
@@ -142,31 +146,70 @@ func typed(txt: String) -> void:
 		return
 	var share := Units.parse_share(txt)
 	if not share.is_empty():
-		_typed_share(share)
+		if state.get("active", false): _typed_share(share)
+		else: _amend_share(share)
 		return
 	if state.get("active", false):
 		commit_push(float(txt))
 
 
-func _typed_share(share: Dictionary) -> void:
-	"""T345: ÷N while the end is on another board's face goes 1/N of the way there and stays linked to that face
-	(the worker keeps `to_face.factor`; Properties shows it as a cell). Only a shape drawn on a board, pulled off
-	it or cut into it, links this way (`tie_only`); a whole board's end fitted to a face has no share yet."""
-	if not state.get("active", false): return
-	if share.has("error"):
-		ctx.ui.show_rejection(share.error)
-		return
-	if not state.has("edge_fit") or not state.get("tie_only", false) or not state.has("options"):
-		ctx.ui.show_rejection("Point at another board's face first, then type /2 to go halfway there")
-		return
+func accepts_idle(ch: String, typed: String) -> bool:
+	"""H619: /2 (÷2) typed with nothing active is for the pull just finished (`_amend_share`), as SketchUp lets you
+	retype a finished Push/Pull: the box takes the / and what follows it, and says why when there is nothing to share."""
+	if connect_mode or sweep_mode or to_point_mode: return false
+	if typed == "": return ch in "/÷"
+	return typed.begins_with("/") or typed.begins_with("÷")
+
+
+func _share_problem(share: Dictionary) -> String:
+	"""Why ÷N can't take the end `state` points at a share of the way to a face, or "" when it can (T345)."""
+	if share.has("error"): return share.error
+	if not state.has("edge_fit") or not state.has("options"):
+		if state.get("unlinked", "") != "": return "A share needs a flat face square to the pull: " + state.unlinked
+		return "Point at another board's face first, then type /2 to go halfway there"
 	var profile := ctx.model.profile(state.get("rect", ""))
 	var on: String = str(profile.get("on", state.get("body", ""))) if not profile.is_empty() else str(state.get("body", ""))
 	if ctx.selection.outside_push_scope(on):
-		ctx.ui.show_rejection("A share of the way works on a board itself, not from outside its row or component yet")
+		return "A share of the way works on a board itself, not from outside its row or component yet"
+	return ""
+
+
+func _typed_share(share: Dictionary, reuse_oid := "") -> void:
+	"""T345: ÷N while the end is on another board's face goes 1/N of the way there and stays linked to that face
+	(the worker keeps `to_face.factor`; Properties shows it as a cell). A shape drawn on a board pulled off it or cut
+	into it, and (H619) a whole board's end, link this way: a whole end becomes a tied pull, not a fit."""
+	if not state.get("active", false): return
+	var problem := _share_problem(share)
+	if problem != "":
+		ctx.ui.show_rejection(problem)
 		return
 	var divisor: float = share.divisor
 	var option: Dictionary = state.options[state.choice]
-	commit_push(float(option.distance) / divisor, state.edge_fit, false, 1.0 / divisor)
+	commit_push(float(option.distance) / divisor, state.edge_fit, false, 1.0 / divisor, reuse_oid)
+
+
+func _amend_share(share: Dictionary) -> void:
+	"""H619: ÷N right after a pull finished on another board's face redoes that pull at that share, still linked, in
+	its history step (Move's `_amend_last_move`). A whole board's end fitted there becomes a tied pull: an action keeps
+	its kind under its ID (the worker's IdRegistry), so the fit is taken out and the pull added in its place. Whatever
+	stops it is said on screen, never nothing (G10)."""
+	if _last_pull.is_empty() or ctx.document.op(_last_pull.id).is_empty():
+		ctx.ui.show_rejection("Type /2 while pointing at another board's face, or right after a pull to one")
+		return
+	var last: Dictionary = _last_pull
+	state = last.state.duplicate(true)
+	var problem := _share_problem(share)
+	var was_fit: bool = str(ctx.document.op(last.id).get("type", "")) == "fit"
+	if problem == "" and not ctx.document.is_last(last.id):
+		problem = "Only the last action can take a share: point at the face and type /2 as you pull"
+	if problem == "" and not was_fit and not ctx.document.begin_amend(last.id):
+		problem = "Only the last action can take a share: point at the face and type /2 as you pull"
+	if problem != "":
+		state = {}
+		ctx.ui.show_rejection(problem)
+		return
+	if was_fit: ctx.document.remove([last.id])
+	_typed_share(share, "" if was_fit else last.id)
 
 
 func vcb_value() -> String:
@@ -245,8 +288,10 @@ func tip() -> String:
 			if _pulling_off_face():
 				pull = " · " + PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
 			return "%s → %s face · linked · /2 halfway%s%s" % [state.edge_label, face, pull, tab]
-		return "%s → %s face · %s · ⌥ end%s" % [state.edge_label, face, FIT_MODES[state.get("fit_mode", 0)], tab]
+		return "%s → %s face · %s · ⌥ end · /2 halfway%s" % [state.edge_label, face, FIT_MODES[state.get("fit_mode", 0)], tab]
 	var snap: String = "to " + state["snap"] if state.get("active", false) and state.get("snap", "") != "" else ""
+	if state.get("active", false) and state.get("unlinked_end", false):
+		snap = (snap + " · " if snap != "" else "") + "not linked: " + state.unlinked
 	if not _pulling_off_face(): return snap
 	var mode: String = PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
 	return mode if snap == "" else snap + " · " + mode
@@ -502,6 +547,8 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 	var previous: Dictionary = state.get("edge_fit", {})
 	state.erase("edge_fit")
 	state.erase("tie_only")
+	state.erase("unlinked")
+	state.erase("unlinked_end")
 	ctx.view.clear_face_highlight()
 	var body: String = pt.get("body","")
 	if pt.get("kind","") not in ["on edge","midpoint","endpoint"]:
@@ -523,12 +570,19 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 		if profile.on != "" and not (ctx.ui.new_board() and state.dist > 0): on_board = profile.on
 	else:
 		var src := ctx.model.stock_frame(state.body)
-		if src.is_empty() or src.fitted or not src.has("axes"): return
+		if src.is_empty() or not src.has("axes"): return
 		if src.get("extrusion", "") != "" and target.get("extrusion", "") == src.extrusion: return
-		var axes_to_check: Array = [0, 1, 2] if src.get("rectangular", true) else [2]
-		for i in axes_to_check:
-			if absf(_vec(src.axes[i]).dot(state.n)) > 0.9999: source_size = src.sizes[i]
-		if source_size <= 0: return
+		if src.fitted:
+			# H619: a fitted board's other faces end tied to the face they reach, as a drawn shape's pull does; its
+			# fitted end (and the end across from it) pushed again detaches the fit instead (I26b)
+			var end: Dictionary = src.get("fitted_end", {})
+			if end.is_empty() or absf(_vec(end.normal).dot(state.n)) > 0.9999: return
+			on_board = state.body
+		else:
+			var axes_to_check: Array = [0, 1, 2] if src.get("rectangular", true) else [2]
+			for i in axes_to_check:
+				if absf(_vec(src.axes[i]).dot(state.n)) > 0.9999: source_size = src.sizes[i]
+			if source_size <= 0: return
 	var edge_point: Vector3 = pt.get("edge_point",pt.point)
 	if body == on_board: return
 	var push: Vector3 = state.n
@@ -556,7 +610,17 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 		var hovered: bool = last.get("body","") == body and outward.dot(last.normal) > 0.999
 		options.append({"face":face,"distance":depth*push.dot(state.n),"far":far*push.dot(state.n),"normal":outward,
 				"plane_point":plane_point,"plane_normal":outward,"push":push,"score":snappedf(absf(denom),0.001),"hovered":hovered})
-	if options.is_empty(): return
+	if options.is_empty():
+		# H619: the end is on another board but no flat face there can hold it (a curved face): say so, not nothing
+		var flat := false
+		for face in face_count:
+			var plane := _target_face_plane(target, face)
+			if not plane.is_empty() and pt.has("normal") and plane.normal.dot(pt.normal) > 0.999: flat = true
+		state["unlinked"] = ("%s's face here is curved" if pt.has("normal") and not flat else
+			"%s has no flat face square to this pull there" if pt.has("normal") else
+			"%s's faces at that point aren't flat and square to this pull") % target.label
+		state["unlinked_end"] = not pt.has("normal")     # the end snapped to a point of that board (not a face hover)
+		return
 	options.sort_custom(func(a,b):
 		if a.score != b.score: return a.score > b.score
 		if a.hovered != b.hovered: return a.hovered
@@ -751,9 +815,11 @@ func _finish_push() -> void:
 	commit_push(state["dist"], state.get("edge_fit", {}), snap == "face behind")
 
 
-func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 1.0) -> void:
-	"""`factor` below 1: the end goes that share of the way to `edge_fit`'s face and stays linked to it (T345, ÷2)."""
+func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 1.0, reuse_oid := "") -> void:
+	"""`factor` below 1: the end goes that share of the way to `edge_fit`'s face and stays linked to it (T345, ÷2).
+	`reuse_oid`: the pull being redone at a share (`_amend_share`) keeps its ID and history step."""
 	if absf(d) < GEOMETRY_TOLERANCE_MM: return
+	var pulled := state.duplicate(true)
 	var profile := ctx.model.profile(state["rect"])
 	if (state.get("line_profile", false) and profile.is_empty()) or _changed_drawn_region(profile):
 		_reject_open_loop()
@@ -762,7 +828,8 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 	var op: Dictionary
 	var on := ""
 	var new_id := ""
-	if not edge_fit.is_empty() and state["rect"] == "" and not state.has("region"):
+	if not edge_fit.is_empty() and state["rect"] == "" and not state.has("region") and factor == 1.0 \
+			and not state.get("tie_only", false):
 		on = state["body"]
 		var src := ctx.model.stock_frame(on)
 		if src.is_empty() or not src.has("axes"):
@@ -827,7 +894,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 				op["to_face"] = {"normal": edge_fit.face.normal, "point": edge_fit.face.point,
 					"body": edge_fit.target_body, "factor": factor}
 			elif not edge_fit.is_empty(): op["fit"] = edge_fit.duplicate(true)
-		elif not outside and not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
+		elif edge_fit.is_empty() and not outside and not state.has("region") and state.rect == "" and not ctx.model.stock_frame(on).get("fitted", true) and ctx.model.stock_frame(on).get("rectangular", true):
 			op = {"type": "resize_stock", "target": target, "distance": d}
 		else:
 			op = {"type": "push_pull", "target": target, "distance": d}
@@ -859,8 +926,11 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 			preview.tris = sibling
 			preview.body_id = ""
 			pieces.append(preview)
-	if ctx.document.append(op, {"pieces": pieces, "wave": wave}).is_empty(): return
+	if reuse_oid != "": op["id"] = reuse_oid
+	var added := ctx.document.append(op, {"pieces": pieces, "wave": wave})
+	if added.is_empty(): return
 	reset()
+	_last_pull = {"id": added.id, "state": pulled}
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
