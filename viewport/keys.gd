@@ -52,7 +52,9 @@ func press(e: InputEventKey) -> void:
 	var box = m.measure
 	match e.keycode:
 		KEY_ESCAPE:                        # cancel active input first, then go up from the current level
-			if m.tool == "guide" and m.tools["guide"].tape_cell != "" and m.tools["guide"].state.is_empty():
+			if m.pull_tape:
+				m.end_pull_tape()                                # H620: back to the pull; Esc again cancels it
+			elif m.tool == "guide" and m.tools["guide"].tape_cell != "" and m.tools["guide"].state.is_empty():
 				m.ui.properties_panel.forget_tape_target()       # the tape stops waiting for a Properties cell
 				m.set_tool(m.tool)
 			elif m.tools[m.tool].in_gesture() or box.vcb != "" or box.last_value != "": m.set_tool(m.tool)
@@ -78,6 +80,11 @@ func press(e: InputEventKey) -> void:
 			return
 	var ch := char(e.unicode) if e.unicode > 0 else ""
 	var t = m.tools[m.tool]
+	if e.keycode == KEY_T and m.pull_tape and not cmd: return     # already measuring for the pull
+	if e.keycode == KEY_T and m.tool == "push" and box.vcb == "" and not cmd and not e.shift_pressed and not e.alt_pressed \
+			and t.can_tape():
+		m.begin_pull_tape()       # H620 (T391): T mid-pull measures; only with no pull does it switch to the Guide tool
+		return
 	if not (box.vcb != "" and e.keycode == KEY_SHIFT) and t.key(e): return   # the tool's own keys; while typing, Shift is for quotes and symbols
 	if t.busy() and ch != "" and t.accepts(ch):
 		box.type_char(ch); return

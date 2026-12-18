@@ -821,7 +821,28 @@ func _finish_push() -> void:
 	commit_push(state["dist"], state.get("edge_fit", {}), snap == "face behind")
 
 
-func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 1.0, reuse_oid := "") -> void:
+## H620 (T391): T pressed mid-pull measures with the tape (main `begin_pull_tape`); a reading lands here. A typed
+## distance ({mm}) is a plain length; two points ({a, b, along?}) make the pull's length a live tape link. The pull
+## goes the way the pointer was taking it (out of the face when it hadn't moved).
+func can_tape() -> bool:
+	return state.get("active", false) and not connect_mode and not sweep_mode and not to_point_mode
+
+
+func take_tape(tape: Dictionary) -> void:
+	if not can_tape(): return
+	var reading: float
+	if tape.has("mm"):
+		reading = float(tape.mm)
+	else:
+		var span := _vec(tape.b.point) - _vec(tape.a.point)
+		if tape.has("along"): span = _vec(tape.along).normalized() * span.dot(_vec(tape.along).normalized())
+		reading = absf(span.length())
+	var sign_ := -1.0 if float(state.get("dist", 0.0)) < 0.0 else 1.0
+	var linked := {} if tape.has("mm") else tape
+	commit_push(reading * sign_, {}, false, 1.0, "", linked)
+
+
+func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 1.0, reuse_oid := "", tape := {}) -> void:
 	"""`factor` below 1: the end goes that share of the way to `edge_fit`'s face and stays linked to it (T345, ÷2).
 	`reuse_oid`: the pull being redone at a share (`_amend_share`) keeps its ID and history step."""
 	if absf(d) < GEOMETRY_TOLERANCE_MM: return
@@ -933,6 +954,8 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 			preview.body_id = ""
 			pieces.append(preview)
 	if reuse_oid != "": op["id"] = reuse_oid
+	if not tape.is_empty() and op.type in ["push_pull", "new_board"] and not op.get("through", false):
+		op["tape"] = tape       # the pull's Length follows the tape reading (H620, worker links.py link_tape)
 	var added := ctx.document.append(op, {"pieces": pieces, "wave": wave})
 	if added.is_empty(): return
 	reset()

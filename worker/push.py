@@ -25,13 +25,14 @@ CONTRACTS = [
             "through": {"required": False, "kind": "bool", "default": False},
             "to_face": {"required": False, "kind": "TieFace", "nullable": True},
             "reach": {"required": False, "kind": "[string]"},
+            "tape": {"required": False, "kind": "TapeMeasure"},     # H620: the pull's length follows a tape reading
             # The handler reads these only to reject obsolete modes when truthy.
             "body": {"required": False, "kind": "any"},
             "edge_fit": {"required": False, "kind": "any"},
             "resize_stock": {"required": False, "kind": "any"},
             "note": {"required": False, "kind": "string", "ignored": True},
         },
-        "refers_to": ["target.region.lines", "target.rect", "target.face.body", "to_face.body", "reach"],
+        "refers_to": ["target.region.lines", "target.rect", "target.face.body", "to_face.body", "reach", "tape.a.body", "tape.b.body"],
         "creates": ["id"],
         "tool": "viewport/tools/push_tool.gd",
     },
@@ -587,6 +588,20 @@ class PushActions:
         if plane_fit.resize_face(self, board, normal, d):
             return plane_fit.family_bodies(self, board)
         return self._push_boolean(op)
+
+    def tape_the_pull(self, op):
+        """H620: the pull's Pad or Pocket takes its Length from a tape reading (links.py `link_tape`), the link a
+        Properties cell gets. The pull was built at the measured distance; this keeps it following the boards."""
+        feats = [o for kind in ("PartDesign::Pad", "PartDesign::Pocket") for o in self.doc.findObjects(Type=kind)
+                 if getattr(o, "SSOp", "") == op.get("id")]
+        if not feats:
+            raise OpError("This pull can't follow a tape here")
+        feat = feats[-1]
+        if getattr(feat, "SSTiedBoard", ""):
+            feat.SSTiedBoard = ""       # a tape and a face tie both write Length: the tape the pull was given wins
+            feat.setExpression("Length", None)
+        host = feat.getParentGeoFeatureGroup()
+        self.link_tape(feat, "Length", getattr(host, "BodyId", "") or op.get("body", ""), op["tape"])
 
     def op_push_pull(self, op):
         d = float(op["distance"])

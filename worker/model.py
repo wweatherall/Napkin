@@ -97,9 +97,10 @@ CONTRACTS = [
             "share_piece": {"required": False, "kind": "bool", "default": False},
             "fit": {"required": False, "kind": "FitSpec"},
             "to_face": {"required": False, "kind": "TieFace", "nullable": True},
+            "tape": {"required": False, "kind": "TapeMeasure"},     # H620: the pull's length follows a tape reading
         },
         "refers_to": ["target.rect", "target.face.body", "target.region.lines[]", "assembly", "support", "fit.target_body",
-                      "to_face.body"],
+                      "to_face.body", "tape.a.body", "tape.b.body"],
         "creates": ["id", "body", "group"],
         "tool": "viewport/tools/push_tool.gd",
     },
@@ -1142,6 +1143,8 @@ class Model(*action_mixins()):
         lifted = self.lift_tape_links(op) if native and op["type"] != "property_edit" else []
         try:
             changed = self._run_op(op)
+            if op["type"] in ("push_pull", "new_board") and op.get("tape"):
+                self.tape_the_pull(op)
         except BaseException:
             if lifted:
                 self.settle_tape_links(lifted, restore_all=True)

@@ -252,6 +252,9 @@ func _ready() -> void:
 	ui.properties_panel.tape_target_changed.connect(_arm_tape)      # tape links: a length cell, then the tape
 	ui.properties_panel.tape_requested.connect(func() -> void: set_tool("guide", true))
 	tools["guide"].on_tape = func(tape: Dictionary) -> void:
+		if pull_tape:
+			end_pull_tape(tape)         # H620: the reading is the pull's length
+			return
 		ui.properties_panel.submit_tape(tape)
 		_arm_tape()
 	files.model_resetting.connect(properties.invalidate)
@@ -493,7 +496,38 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	return infer.snap(p, screen)
 
 
+## H620 (T391): T mid-pull measures with the Guide tool's two clicks (or a typed distance) while the pull stays as it
+## was; the reading becomes the pull's length, a live tape link. Esc comes back to the pull (`end_pull_tape` with no tape).
+var pull_tape := false
+
+func begin_pull_tape() -> void:
+	pull_tape = true
+	tool = "guide"
+	measure.vcb = ""
+	tools["guide"].reset()
+	tools["guide"].tape_cell = "the pull's length"
+	ui_hint.text = tools["guide"].hint()
+	_update_tip(_cursor_pos())
+
+
+func end_pull_tape(tape := {}) -> void:
+	pull_tape = false
+	tools["guide"].reset()
+	tools["guide"].tape_cell = ""
+	tool = "push"
+	measure.vcb = ""
+	pres.guide_layer.clear_guides()
+	tools["push"].press_reset()
+	ui_hint.text = tools["push"].hint()
+	if tape.is_empty():
+		tools["push"].mouse_moved(_cursor_pos())      # back in the pull, as it was
+	else:
+		tools["push"].take_tape(tape)
+	measure.update()
+
+
 func set_tool(t: String, from_shortcut := false) -> void:
+	pull_tape = false
 	measure.length_pending = {}
 	tool = t
 	for k in tools: tools[k].reset()
@@ -519,7 +553,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 
 func _arm_tape() -> void:
 	"""A length cell clicked (or let go) in Properties while the tape is out: its first measurement goes there."""
-	if tool != "guide": return
+	if tool != "guide" or pull_tape: return
 	tools["guide"].tape_cell = ui.properties_panel.arm_tape(false)
 	ui_hint.text = tools["guide"].hint()
 
