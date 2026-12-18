@@ -6,6 +6,7 @@ const Geo := preload("res://tool_geometry.gd")
 const MismatchLog := preload("res://mismatch_log.gd")
 
 var pres   # the presenter: bodies_root, drafts_root, profiles, waves, ties, guide_layer, tri_mesh, lines, reconcile ...
+var materials := {}                # same style names and materials as the live preview
 var drafts := {}                    # op id -> Node3D
 var bodies := {}                    # op id -> {body id -> {tris, verts, edges, replace}}, oldest draft first (reconcile)
 
@@ -157,7 +158,7 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 			continue
 		var tris: PackedVector3Array = piece.tris
 		var surface := MeshInstance3D.new()
-		surface.mesh = pres.tri_mesh(tris, pres.m.mat_cut if piece.style == "cut" else pres.m.mat_draft, wave.get("oriented", false))
+		surface.mesh = pres.tri_mesh(tris, materials[piece.style], wave.get("oriented", false))
 		var segments := Geo.feature_edges(tris)
 		surface.add_child(pres.lines(segments, piece.line_color))
 		root.add_child(surface)

@@ -33,6 +33,7 @@ class DraftScene:
 	var mat_hover := StandardMaterial3D.new()
 	var mat_draft := StandardMaterial3D.new()
 	var mat_cut := StandardMaterial3D.new()
+	var mat_cut_hl := ShaderMaterial.new()
 	var mat_rect := StandardMaterial3D.new()
 	var mat_plane := StandardMaterial3D.new()
 	var overlay: MeshInstance3D
@@ -43,6 +44,7 @@ class DraftScene:
 
 	func bind(pres: Presenter) -> void:
 		pres.m = self
+		pres.draft_layer.materials = {"draft": mat_draft, "cut": mat_cut, "cut_highlight": mat_cut_hl}
 		pres.drafts_root = drafts_root
 		pres.profile_material = mat_rect
 

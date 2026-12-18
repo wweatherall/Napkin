@@ -473,7 +473,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
-| T389 | Draft leftovers on curved boards (William's bundles ~/Documents/Napkin/Feedback/2026-12... | On the board (H618) |
+| T389 | Draft leftovers on curved boards (William's bundles ~/Documents/Napkin/Feedback/2026-12... | Open |
 | T390 | Pull-to-face links in Properties (William's bundles ~/Documents/Napkin/Feedback/2026-12... | On the board (H619) |
 | T391 | Tape during a pull (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223237: 'di... | On the board (H620) |
 | T392 | Screws snap to a grid on curved faces (William's bundle ~/Documents/Napkin/Feedback/202... | On the board (H624) |

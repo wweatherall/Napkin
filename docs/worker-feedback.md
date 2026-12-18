@@ -1514,3 +1514,6 @@
 ### 2026-12-17 23:10 — H617 (claude, claude-teak-1217-230232, first submit)
 - **How was working on this job in our code base?** The brief said Line uses the axis arrows but line_tool.gd only has the Down perp lock; Move/Push/Guide were the real pattern.
 - **Any improvements you can think of?** Brief could name which tool really uses the helper; a harness constant list (KEY_RETURN doesn't exist) would save a 40 s parse round.
+### 2026-12-17 23:19 — H618 (codex, 01a28788-23a4-7e60-bf51-b270af162a4e, first submit)
+- **How was working on this job in our code base?** The two feedback bundles and the single-function quick runner made the bugs straightforward to reproduce. I could hold the camera fixed, see the triangles vanish and test the spare drawing separately.
+- **Any improvements you can think of?** Have the feedback reader print a pasteable harness._view call for the saved camera pose. That would save a manual conversion and make visual comparisons repeatable.

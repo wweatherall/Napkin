@@ -169,6 +169,7 @@ func run() -> void:
 	await _shortcut_boards()
 	await _shortcut_drawings()
 	await _drawing_face_moves()
+	await _arc_board()
 	await _shortcut_entered_copy()
 	await _check_tilted_face()
 	await _check_tab_snap_cycling()
@@ -788,3 +789,44 @@ func _check_tab_snap_cycling() -> void:
 		move_perp_on and move_perp_off and moved_box == [0.0, 0.0, 10.0, 100.0, 50.0, 28.0],
 		[move_perp_on, move_perp_off, moved_box])
 
+
+
+func _arc_board() -> void:
+	# T389, feedback 222552. An unused arc on the same plane is also listed in the region.
+	var ops := harness._plank(1, Vector3(-976, 0, 0), Vector3(976, 1524, 609.6))
+	ops.append({"id": "r6", "type": "arc", "plane": {"on": {"body": "b1", "normal": [1, 0, 0], "point": [0, 0, 203.2]}},
+		"mid": [0, 762, 470.045], "end": [0, 1524, 203.2], "snap_start": true, "snap_end": true})
+	ops.append({"id": "spare", "type": "arc", "plane": {"on": {"body": "b1", "normal": [1, 0, 0], "point": [0, 100, 40]}},
+		"mid": [0, 150, 60], "end": [0, 200, 40]})
+	await harness._fresh("move_arc_board", ops)
+	var presenter = m.pres
+	presenter.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(-450, 762, 300), 130, -22, 3.5)
+	await harness.get_tree().physics_frame
+	await harness._push(Vector3(0, 400, 535), Vector3(-300, 400, 535), "-976")
+	await harness._wait_wave()
+	var doc = m.doc
+	var region: Dictionary = doc.ops.back().get("target", {}).get("region", {})
+	harness._ok("the cut is bounded by one of the two arcs", region.get("lines", []).size() == 2
+		and doc.ops.back().get("through", false), doc.ops.back())
+	await harness._grab(Vector3(0, 762, 230))
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(-304.8, 762, 230), 6)
+	await harness._type("304.8\n")
+	await harness._wait_wave()
+	var profiles = presenter.profiles
+	var drafts = presenter.draft_layer
+	harness._ok("moving the board leaves no stroke or snap target at the old rim",
+		is_equal_approx(harness._bbox("b1")[0], -1280.8) and not drafts.drafts.has("line:r6")
+		and not profiles.loose_lines.has("r6") and drafts.drafts.has("line:spare"), harness._bbox("b1"))
+	presenter.board_view.rebuild_history_drawings()
+	harness._ok("rebuilding the saved drawings keeps just the unused arc",
+		not drafts.drafts.has("line:r6") and drafts.drafts.has("line:spare"))
+	m.undo()
+	await harness._wait_wave()
+	m.undo()
+	await harness._wait_wave()
+	harness._ok("undoing the cut restores the original arc", drafts.drafts.has("line:r6") and profiles.loose_lines.has("r6"))
+	m.redo()
+	await harness._wait_wave()
+	harness._ok("redo retires the same arc again", not drafts.drafts.has("line:r6") and drafts.drafts.has("line:spare"))
