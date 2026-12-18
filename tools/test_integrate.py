@@ -3369,6 +3369,7 @@ check("a bare 'Response (who): text' line still yields its Origin and Changed-fr
       and integrate.changed_from_brief(_h633) == ["tests/test_coverage.json regenerated."],
       (integrate.origin_lines(_h633), integrate.changed_from_brief(_h633)))
 
+<<<<<<< HEAD
 # H634: a bare "Response: text" line (no parentheses) is the response too (H620, H632 had departures: None).
 _h634_bare = "### H900 — x\n\nKind: feature\n\nResponse: did it.\nChanged from the brief: also b.py.\n"
 check("a bare 'Response: text' line yields its Changed-from-brief lines",
@@ -3441,6 +3442,11 @@ check("review: the random line shows the chain, its estimate, bugs, partial and 
       "H301 + H302 + H303 (Haiku, tier 4-5): wk 2.08% (2 est.), bugs 1, partial 2, total $13.46" in _rev634
       and "claude 0.120 (n=4)" in _rev634 and _jm.FINISHES_NOTE in _rev634
       and "Sonnet n=3 wk=0.67% (avg" not in _rev634 and "Sonnet n=2 " in _rev634, _rev634)
+=======
+check("a quota reading equal to its floor counts as at the floor, despite float noise (H618 at 3% weekly)",
+      job._at_or_under(1 - 0.97, 0.03) and job._at_or_under(0.02, 0.03) and not job._at_or_under(0.04, 0.03)
+      and job._at_or_under(1 - 0.69, 0.31), (1 - 0.97, 1 - 0.69))
+>>>>>>> main
 
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
