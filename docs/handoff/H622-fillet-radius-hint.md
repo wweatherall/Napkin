@@ -39,7 +39,7 @@ Done on `claude/h622-fillet-radius-hint` (commit fbc5f795).
   suggests the model's default until a distance is typed. Fillet section: 20 passed, 0 failed; the full quick run
   1556 passed, 0 failed; feature tests all passed.
 
-Result: done. Quick test and feature tests pass on fbc5f795.
+Result: fbc5f795; quick 1556 passed, feature tests passed (30e8855); cursor label and Return-default suggestion in fillet_tool.gd, quick cases in tests/quick/fillet.gd.
 
 ## Changed from the brief
 
