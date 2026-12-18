@@ -1510,3 +1510,7 @@
 ### 2026-12-16 14:46 — H614 (codex, 01a28091-939d-7533-aa9c-eb51b66a779c, first submit)
 - **How was working on this job in our code base?** The injected clock, process and Terminal hooks let me replay real pair handoffs safely. Reloading the queue at each tick made the missing owner easy to isolate.
 - **Any improvements you can think of?** Document where each outgoing window goes alongside the pair role transitions. A launch identifier independent of visible prompt text would help when a CLI rewrites its process title.
+
+### 2026-12-18 00:52 — H619 (claude, claude-birch-1217-231028, first submit)
+- **How was working on this job in our code base?** The bundles plus a FreeCAD replay of ops.json made the cause plain within minutes; the brief's two guessed causes for /2 were both slightly off (it was a fit, and the keys never reached the tool), so naming guesses as guesses helped.
+- **Any improvements you can think of?** Editing worker/serve.py while the quick test ran gave a false worker-hash failure: the quick test could note when worker files changed during the run. The worker's IdRegistry rule (an ID keeps its op type) isn't in tools/CLAUDE.md's amend notes; it cost one quick-test round.
