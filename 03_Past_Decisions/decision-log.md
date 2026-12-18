@@ -479,6 +479,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T399 | Linked fields, the window half: rounded coloured tokens per reference, the model lights... | On the board (H626) |
 | T400 | Build the curved-face grid (T392 proposal, H624): worker face_grid frame, Inference.on_... | On the board (H627) |
 | T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Open |
+| T402 | Push/Pull: a plain number typed right after a finished pull retypes its distance, as Sk... | Open |
 
 ## Tunables
 
