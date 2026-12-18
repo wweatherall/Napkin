@@ -1,10 +1,11 @@
 """T196: test_floor_copy.py's checks (A38, A42) under their own names: rebuilding past FreeCAD's undo steps keeps
 FreeCAD's edits. The invariant checker is off: FreeCAD's own objects appear beside the boards.
-H468: a save keeps a checkpoint of an earlier point in its history (NapkinCheckpoint.FCStd), and the first undo after
+H468: a save keeps a checkpoint of an earlier point in its history (NapkinCheckpoint.FCStd, a stored zip of deltas), and the first undo after
 reopening rebuilds from it only when it is a prefix of the target and at or above the floor. That part runs with the
 checker on (no FreeCAD objects), so --deep compares each of its syncs with a fresh build and a reopened save."""
 from contextlib import closing
 import io
+import json
 import os
 import shutil
 import tempfile
@@ -14,8 +15,8 @@ import FreeCAD as App
 
 import update_old_files as uof
 from common import OpError
-from session import (CHECKPOINT_MEMBER, OLD_FILE_MSG, Session, finalize_fcstd, no_backups, read_journal, sha256_bytes,
-                     write_meta_journal)
+from session import (ANCHOR_GAP, CHECKPOINT_MEMBER, OLD_FILE_MSG, Session, checkpoint_from_delta,
+                     finalize_fcstd, no_backups, read_journal, sha256_bytes, write_meta_journal)
 from test_link import freecad_save
 
 requires = ()
@@ -28,8 +29,16 @@ def floor_entry(path):
 
 
 def checkpoint_entry(path):
+    """The deltas a file holds: {"<ops>.zip": bytes}, empty when it holds none."""
     with zipfile.ZipFile(path, "r") as z:
-        return z.read(CHECKPOINT_MEMBER) if CHECKPOINT_MEMBER in z.namelist() else None
+        if CHECKPOINT_MEMBER not in z.namelist():
+            return {}
+        with zipfile.ZipFile(io.BytesIO(z.read(CHECKPOINT_MEMBER))) as box:
+            return {n: box.read(n) for n in box.namelist()}
+
+
+def checkpoint_ops(path):
+    return [cp.get("ops") for cp in read_journal(path).get("checkpoints") or ()]
 
 
 def empty_replay(ops):
@@ -44,9 +53,10 @@ def paint(n, body, material):
 
 
 def saved_checkpoint(ctx, tmp):
-    """H468: each save keeps the newest earlier point of its own history inside the file; after reopening, the first
-    undo into that history rebuilds from it (bounds, volumes, area, wood and hidden equal the empty replay's), and
-    never from one that isn't a prefix of the target."""
+    """H468: each save keeps the newest earlier point of its own history inside the file, and an older one, the anchor;
+    after reopening, an undo into that history rebuilds from the newest one at or before its target (bounds, volumes,
+    area, wood and hidden equal the empty replay's), and never from one that isn't a prefix of the target. Each is
+    stored as a delta: only the members the file itself doesn't hold."""
     check = ctx.check
     p = model(tmp, "checkpoint")
     ops = board(1) + board(2) + board(3) + [paint(1, "b1", "black-walnut"), paint(2, "b2", "black-cherry")]
@@ -54,36 +64,52 @@ def saved_checkpoint(ctx, tmp):
         for n in (6, 7, 8):                 # one autosave per action, as the window's idle saves make them
             s.sync(ops[:n])
             s.save()
+        first = [data for entries, data in s._rebuild_points() if len(entries) == 6]
     j = read_journal(p)
-    data = checkpoint_entry(p)
-    check("a save keeps the previous save's copy as its checkpoint, named and hashed in the journal",
-          data is not None and j.get("checkpoint") == {"sha256": sha256_bytes(data), "ops": 7},
-          j and j.get("checkpoint"))
+    deltas = checkpoint_entry(p)
+    check("a save keeps the previous save's copy and the anchor before it as checkpoints, named in the journal",
+          checkpoint_ops(p) == [6, 7] and sorted(deltas) == ["6.zip", "7.zip"]
+          and "checkpoint" not in j, (j.get("checkpoints"), sorted(deltas)))
     with zipfile.ZipFile(p) as z:
         info = z.getinfo(CHECKPOINT_MEMBER)
-    with zipfile.ZipFile(io.BytesIO(data)) as inner:
+        whole = checkpoint_from_delta(z, deltas["6.zip"], j["checkpoints"][0]["manifest"])
+        file_members = len(z.namelist())
+    with zipfile.ZipFile(io.BytesIO(deltas["6.zip"])) as dz:
+        own = [n for n in dz.namelist() if n.startswith("m/")]
+    with zipfile.ZipFile(io.BytesIO(whole)) as inner:
         names = inner.namelist()
-    check("... stored as it is, holding no checkpoint or floor of its own",
-          info.compress_type == zipfile.ZIP_STORED and "Document.xml" in names
-          and CHECKPOINT_MEMBER not in names and "NapkinFloor.FCStd" not in names, names)
+        with zipfile.ZipFile(io.BytesIO(first[0])) as orig:
+            same = orig.namelist() == names and all(orig.read(n) == inner.read(n) for n in names)
+    check("... stored, not compressed again, and made whole equals FreeCAD's own save of that point, member for member",
+          info.compress_type == zipfile.ZIP_STORED and same and "Document.xml" in names
+          and not any(n.startswith(("NapkinCheckpoint", "NapkinFloor")) for n in names), names)
+    check("... holding only the members the file doesn't (the shapes the paint left alone are the file's)",
+          "m/Document.xml" in own and len(own) < len(names) < file_members, (len(own), len(names), file_members))
 
     with closing(Session(p)) as s:
-        check("reopening offers the checkpoint as a rebuild starting point",
-              [len(e) for e, _ in s._autosaves] == [7] and s.session_base == 8, [len(e) for e, _ in s._autosaves])
+        check("reopening offers both checkpoints as rebuild starting points",
+              [len(e) for e, _ in s._rebuild_points()] == [6, 7] and s.session_base == 8,
+              [len(e) for e, _ in s._rebuild_points()])
         how, _ = s.sync(ops[:7])
-        check("the first undo into the history from before opening rebuilds from the checkpoint, replaying nothing",
+        check("the first undo into the history from before opening rebuilds from the newest checkpoint, replaying nothing",
               how == "rebuilt" and s.session_base == 7, (how, s.session_base))
         check("... and equals the empty replay", s.board_marks() == empty_replay(ops[:7]), s.board_marks())
 
     with closing(Session(p)) as s:
         how, _ = s.sync(ops[:6])
-        check("an undo to before the checkpoint can't start from it: it replays from empty",
-              how == "rebuilt" and s.session_base == 0 and s.board_marks() == empty_replay(ops[:6]),
+        check("a deeper undo after reopening rebuilds from the anchor, not from empty",
+              how == "rebuilt" and s.session_base == 6 and s.board_marks() == empty_replay(ops[:6]),
               (how, s.session_base))
 
-    # A target that leaves the checkpoint's history: same length, other wood on b1. A checkpoint used on its length
-    # alone would keep walnut.
-    other = ops[:6] + [paint(9, "b1", "white-oak")]
+    with closing(Session(p)) as s:
+        how, _ = s.sync(ops[:5])
+        check("an undo to before both checkpoints can't start from them: it replays from empty",
+              how == "rebuilt" and s.session_base == 0 and s.board_marks() == empty_replay(ops[:5]),
+              (how, s.session_base))
+
+    # A target that leaves the checkpoints' history: same length as the anchor, other wood on b1 where b3's pull was.
+    # A checkpoint used on its length alone would keep b3's pull.
+    other = ops[:5] + [paint(9, "b1", "white-oak")]
     with closing(Session(p)) as s:
         how, _ = s.sync(other)
         check("a checkpoint that isn't a prefix of the target is never used: the rebuild equals the empty replay",
@@ -91,20 +117,115 @@ def saved_checkpoint(ctx, tmp):
               (how, s.session_base, s.board_marks().get("b1")))
         s.save()
         check("... and the next save keeps no checkpoint from the history it left",
-              "checkpoint" not in read_journal(p) and checkpoint_entry(p) is None, read_journal(p).get("checkpoint"))
+              "checkpoints" not in read_journal(p) and not checkpoint_entry(p), read_journal(p).get("checkpoints"))
 
-    # A journal naming a checkpoint whose bytes don't match is no starting point.
+    # A journal naming a checkpoint whose manifest doesn't match is no starting point; nor is a delta that points at a
+    # member the file no longer holds.
     p2 = model(tmp, "checkpoint-tampered")
     with closing(Session(p2)) as s:
         for n in (6, 7, 8):
             s.sync(ops[:n])
             s.save()
     j = read_journal(p2)
-    j["checkpoint"]["sha256"] = "0" * 64
+    for cp in j["checkpoints"]:
+        cp["manifest"] = "0" * 64
     write_meta_journal(p2, j)
     with closing(Session(p2)) as s:
-        check("a checkpoint whose hash doesn't match the journal isn't offered", not s.external and not s._autosaves,
-              (s.external, len(s._autosaves)))
+        check("a checkpoint whose manifest doesn't match the journal isn't offered",
+              not s.external and not s._rebuild_points(), (s.external, len(s._rebuild_points())))
+    p3 = model(tmp, "checkpoint-member-gone")
+    with closing(Session(p3)) as s:
+        for n in (6, 7, 8):
+            s.sync(ops[:n])
+            s.save()
+    with zipfile.ZipFile(p3) as z:
+        members = {i.filename: z.read(i.filename) for i in z.infolist()}
+    delta = checkpoint_entry(p3)["7.zip"]
+    with zipfile.ZipFile(io.BytesIO(delta)) as dz:
+        listed = [name for name, _ in json.loads(dz.read("manifest.json")) if "m/" + name not in dz.namelist()]
+    with zipfile.ZipFile(p3, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in members.items():
+            z.writestr(name, data + b" " if name == listed[0] else data)
+    with zipfile.ZipFile(p3) as z:
+        gone = checkpoint_from_delta(z, delta, read_journal(p3)["checkpoints"][1]["manifest"])
+    check("a delta whose shared member changed in the file can't be made whole", gone is None, listed[:1])
+
+    # A delta damaged with the file's own checksums still valid (an unknown compression method) is no starting point,
+    # and never stops the file opening.
+    p4 = model(tmp, "checkpoint-damaged")
+    with closing(Session(p4)) as s:
+        for n in (6, 7, 8):
+            s.sync(ops[:n])
+            s.save()
+    with zipfile.ZipFile(p4) as z:
+        members = {i.filename: z.read(i.filename) for i in z.infolist()}
+    box = bytearray(members[CHECKPOINT_MEMBER])
+    for sig, at in ((b"PK\x01\x02", 10), (b"PK\x03\x04", 8)):    # the first delta claims compression method 99
+        k = bytes(box).find(sig) + at
+        box[k:k + 2] = b"\x63\x00"
+    members[CHECKPOINT_MEMBER] = bytes(box)
+    with zipfile.ZipFile(p4, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in members.items():
+            z.writestr(name, data, compress_type=zipfile.ZIP_STORED if name == CHECKPOINT_MEMBER else None)
+    try:
+        with closing(Session(p4)) as s:
+            opened = [len(e) for e, _ in s._rebuild_points()]
+    except Exception as e:
+        opened = f"{type(e).__name__}: {e}"
+    check("a damaged delta isn't offered, the other still is, and the file opens", opened == [7], opened)
+
+    # A file saved before deltas: one whole copy in NapkinCheckpoint.FCStd, named in the journal by its hash.
+    p4 = model(tmp, "checkpoint-whole")
+    with closing(Session(p4)) as s:
+        for n in (7, 8):
+            s.sync(ops[:n])
+            s.save()
+        data = s._rebuild_points()[0][1]
+    with zipfile.ZipFile(p4) as z:
+        members = {i.filename: z.read(i.filename) for i in z.infolist() if i.filename != CHECKPOINT_MEMBER}
+    with zipfile.ZipFile(p4, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, raw in members.items():
+            z.writestr(name, raw)
+        z.writestr(CHECKPOINT_MEMBER, data, compress_type=zipfile.ZIP_STORED)
+    j = read_journal(p4)
+    del j["checkpoints"]
+    j["checkpoint"] = {"sha256": sha256_bytes(data), "ops": 7}
+    write_meta_journal(p4, j)
+    with closing(Session(p4)) as s:
+        how, _ = s.sync(ops[:7])
+        check("a whole checkpoint from before deltas still opens as a starting point",
+              how == "rebuilt" and s.session_base == 7 and s.board_marks() == empty_replay(ops[:7]),
+              (how, s.session_base))
+
+
+def anchor_moves(ctx, tmp):
+    """The anchor stays from ANCHOR_GAP / 2 to ANCHOR_GAP ops behind the newest checkpoint: when it falls further
+    behind it moves up to a point kept from about halfway, and never collapses onto the newest."""
+    check = ctx.check
+    p = model(tmp, "checkpoint-anchor")
+    ops = board(1) + [paint(i, "b1", ("black-walnut", "black-cherry")[i % 2]) for i in range(ANCHOR_GAP + 12)]
+    behind = []
+    with closing(Session(p)) as s:
+        for n in range(2, len(ops) + 1):
+            s.sync(ops[:n])
+            s.save()
+            cps = checkpoint_ops(p)
+            if len(cps) == 2:
+                behind.append(cps[1] - cps[0])
+    check("the anchor moved up and stayed within its gap",
+          behind and max(behind) <= ANCHOR_GAP and behind[-1] >= ANCHOR_GAP // 2 - 1 and min(behind[-5:]) > 1,
+          behind[-12:])
+
+    # A jump (a redo of many ops) never drops the anchor: the save after it still offers an older point.
+    p2 = model(tmp, "checkpoint-anchor-jump")
+    seen = []
+    with closing(Session(p2)) as s:
+        for n in (2, 5, ANCHOR_GAP + 8, len(ops)):
+            s.sync(ops[:n])
+            s.save()
+            seen.append(checkpoint_ops(p2))
+    check("after a jump the save still offers an older point beside the newest",
+          seen[-1] and len(seen[-1]) == 2 and seen[-1][0] < seen[-1][1] == ANCHOR_GAP + 8, seen)
 
 
 def checkpoint_and_floor(ctx, tmp):
@@ -116,11 +237,12 @@ def checkpoint_and_floor(ctx, tmp):
         for n in (6, 7):
             s.sync(ops[:n])
             s.save()
-    check("the file carries a checkpoint before FreeCAD edits it", read_journal(p).get("checkpoint", {}).get("ops") == 6)
+    check("the file carries a checkpoint before FreeCAD edits it", checkpoint_ops(p) == [6])
     add_freecad_cube(p, "CheckpointCube")
     with closing(Session(p)) as s:
         check("a model edited in FreeCAD keeps its floor and offers no checkpoint",
-              s.external and s.undo_floor == 7 and not s._autosaves, (s.external, s.undo_floor, len(s._autosaves)))
+              s.external and s.undo_floor == 7 and not s._rebuild_points(),
+              (s.external, s.undo_floor, len(s._rebuild_points())))
         err = None
         try:
             s.sync(ops[:6])
@@ -130,12 +252,12 @@ def checkpoint_and_floor(ctx, tmp):
               err is not None and "can't take back" in err and has_label(s.doc, "CheckpointCube"), err)
         s.save()
         check("... and its first save keeps no checkpoint from before the edit",
-              "checkpoint" not in read_journal(p) and checkpoint_entry(p) is None)
+              "checkpoints" not in read_journal(p) and not checkpoint_entry(p))
         for n in (7, 8):
             s.sync(ops[:n])
             s.save()
     check("a save past the floor keeps a checkpoint at the floor",
-          read_journal(p).get("checkpoint", {}).get("ops") == 7 and read_journal(p).get("floor") == 7)
+          checkpoint_ops(p) == [7] and read_journal(p).get("floor") == 7)
     with closing(Session(p)) as s:
         how, _ = s.sync(ops[:7])
         check("undo to the floor after reopening rebuilds from the checkpoint and keeps FreeCAD's cube",
@@ -261,6 +383,7 @@ def run(ctx):
     check = ctx.check
     tmp = tempfile.mkdtemp(prefix="fit-floor-", dir=ctx.TESTDIR)
     saved_checkpoint(ctx, tmp)
+    anchor_moves(ctx, tmp)
     with ctx.not_checking():
         checkpoint_and_floor(ctx, tmp)
         zero_op_floor(ctx, tmp)
