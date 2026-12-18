@@ -17,6 +17,8 @@ var _panel: PropertyPanel
 var _snapshot_seq := -1
 var _scrub_op := {}     # the latest Board history click's op, whose answer ends the wave on its button (H425)
 var _finish_reference_click := false
+var _asked_unit := ""     # the group whose Properties was last asked for ("" for a board), T347
+var _shown_unit := ""     # the group whose Properties is on show
 
 
 func _init(document: Document, selection: Selection, panel: PropertyPanel) -> void:
@@ -49,7 +51,13 @@ func _on_selection_changed() -> void:
 	# own (T347), so leaving the group for one of its boards merges them too.
 	var picked := _selection.selection
 	var unit := _selection.inspection_unit()
-	var keep: String = "" if unit.is_empty() else picked[0] + (" group" if unit.kind != "board" else "")
+	var keep := ""
+	if not unit.is_empty():
+		# The run's key is the one this selection's clicks get: " group" only on a group history of several shapes,
+		# known once that group's Properties is on show, and otherwise taken as one (a new view merges the old run).
+		var group: bool = _group_request(unit)
+		if group and _shown_unit == str(unit.id): group = not _panel.step_members(1).is_empty()
+		keep = picked[0] + (" group" if group else "")
 	_document.merge_board_scrubs(keep)
 	request()
 
@@ -79,9 +87,16 @@ func request() -> void:
 		return
 	_panel.message("Reading properties…")
 	var fields := {"body": body}
-	if unit.kind != "board" and not (unit.kind == "component" and _selection.selection.size() == 1):
+	_asked_unit = ""
+	if _group_request(unit):
 		fields["group"] = {"kind": unit.kind, "members": unit.bodies, "source": unit.id}
+		_asked_unit = str(unit.id)
 	_document.requests.ask("inspect_properties", fields)
+
+
+func _group_request(unit: Dictionary) -> bool:
+	"""Whether Properties reads this unit as a group (one picked component reads as its board)."""
+	return unit.kind != "board" and not (unit.kind == "component" and _selection.selection.size() == 1)
 
 
 func on_reply(resp: Dictionary) -> void:
@@ -98,6 +113,7 @@ func on_reply(resp: Dictionary) -> void:
 		if row.branch or row.get("diagnostic", false) or row.get("active", false): continue
 		if tree.selectable(row.id) and _document.branch_affects(row.id, body):
 			branches.append(row.id)
+	_shown_unit = _asked_unit
 	_panel.display(resp.properties.merged({"branch_steps": branches}) if not branches.is_empty() else resp.properties)
 
 
@@ -182,12 +198,12 @@ func _select_from_panel(action: String, bid: String) -> void:
 
 func on_history_undone(op: Dictionary) -> void:
 	if Document.BOARD_HISTORY_OPS.has(op.get("type", "")):
-		_panel.show_step(str(op.body), int(op.get("prev_step", 0)), op.has("members"))
+		_panel.show_step(str(op.body), int(op.get("prev_step", 0)), op.get("members", {}))
 
 
 func show_history_tip(op: Dictionary) -> void:
 	if Document.BOARD_HISTORY_OPS.has(op.get("type", "")):
-		_panel.show_step(str(op.body), _step_shown(op), op.has("members"))
+		_panel.show_step(str(op.body), _step_shown(op), op.get("members", {}))
 
 
 static func _step_shown(op: Dictionary) -> int:
@@ -201,7 +217,7 @@ func outline_history_step(id: String) -> void:
 	var keys := [op.id] if not op.is_empty() else []
 	if op.has("object"): keys.append("feature:" + str(op.object))
 	if op.get("type", "") == "set_board_tip":
-		var feature := _panel.history_feature(str(op.body), int(op.step), op.has("members"))
+		var feature := _panel.history_feature(str(op.body), int(op.step), op.get("members", {}))
 		if not feature.is_empty(): keys.append("feature:" + feature)
 	_panel.outline_history_step(keys)
 

@@ -363,8 +363,19 @@ func group_history_shown() -> bool:
 	return not steps.is_empty() and steps[0].get("at", {}).size() > 1
 
 
-func history_feature(body: String, step: int, group := false) -> String:
-	if body != str(data.get("body", "")) or group != group_history_shown(): return ""
+func _history_counts(members: Dictionary) -> bool:
+	"""Whether a click's step number counts the history on show: a board's click on a board's (or one shape's) history,
+	a group's click (`members`, T347) on the history of that same group of shapes."""
+	if members.is_empty(): return not group_history_shown()
+	var shown: Array = _steps()[0].get("at", {}).keys()
+	var named: Array = members.keys()
+	shown.sort()
+	named.sort()
+	return shown == named
+
+
+func history_feature(body: String, step: int, members := {}) -> String:
+	if body != str(data.get("body", "")) or not _history_counts(members): return ""
 	var steps := _steps()
 	return str(steps[step - 1].feature) if step >= 1 and step <= steps.size() else ""
 
@@ -630,10 +641,10 @@ func apply_step(step: int) -> void:
 	apply_step_requested.emit(body, step, at, moved.ops)
 
 
-func show_step(body: String, step: int, group := false) -> void:
+func show_step(body: String, step: int, members := {}) -> void:
 	"""⌘Z or ⇧⌘Z moved this board's Board history (U06): move the green there at once, before FreeCAD answers (G01).
-	`group`: the step counts a group's steps (a group click, T347), so it moves the green only on that group's history."""
-	if body != str(data.get("body", "")) or _steps().is_empty() or step < 1 or group != group_history_shown(): return
+	A group's click (`members`, T347) counts its group's steps, so it moves the green only on that group's history."""
+	if body != str(data.get("body", "")) or _steps().is_empty() or step < 1 or not _history_counts(members): return
 	shown_step = clampi(step, 1, _steps().size())
 	_held_body = body
 	step_wave = {}
