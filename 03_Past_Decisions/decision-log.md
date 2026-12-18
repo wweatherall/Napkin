@@ -475,7 +475,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
 | T396 | Component list (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223530: 'boolea... | Open |
 | T398 | Line's chord takes the arrow-key axis/plane locks like the 2-point arc now does (H617 f... | Open |
-| T400 | Build the curved-face grid (T392 proposal, H624): worker face_grid frame, Inference.on_... | On the board (H627) |
+| T400 | Build the curved-face grid (T392 proposal, H624): worker face_grid frame, Inference.on_... | Open |
 | T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Open |
 | T402 | Push/Pull: a plain number typed right after a finished pull retypes its distance, as Sk... | Open |
 | T403 | Linked fields: a face link as a token (pick a face into an armed cell, the face lights ... | On the board (H628) |
@@ -496,6 +496,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | cell_size | `0.016` | Size of the pigment cells, in metres. | viewport/waves.gd | W03 | Code |
 | CLOSE_WAIT_S | `10.0` | Closing a window waits this long (seconds) for FreeCAD to save the latest revision before asking Retry / Close without saving / Cancel. | viewport/save_prompts.gd | I55 | Code |
 | CODEX_COMPACT_TOKENS | `100_000` | Codex workers compact their context at this many tokens (0: off); Codex re-sends its whole context every step | tools/launch.py | T333, H482 | Code |
+| CURVED_GRID_FROM | `"edge"` | where s is counted from on a curved face: "edge" (the board's edge, the worker's frame start) or "middle" (the middle of the curve). William hasn't chosen | viewport/inference.gd | T401 | Code |
 | DEADLINE | `30 * 60` | The job queue's dead man's switch: a job in progress with no beat (job.py command, commit, test run) for this long is reported stale to the integrator. | tools/job.py | P24 | Code |
 | draft_alpha | `0.55` | Opacity of draft (unconfirmed) boards. | viewport/main.gd | W05 | Code |
 | DRAG_PX | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |

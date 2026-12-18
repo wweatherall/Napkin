@@ -233,3 +233,81 @@ func run() -> void:
 	tool.custom_d = 0.0
 	tool.blind_depth = 0.0
 	m.set_tool("select")
+	await _curved_grid()
+
+
+## H627 (T400): the grid on a curved face, measured on the wood. A 400 x 200 x 80 board whose top front edge is rounded
+## at 60 mm: a quarter cylinder (axis along x through y = 60, z = 20; arc 94.25 mm), so s counts from (0, 0, 20).
+func _curved_grid() -> void:
+	var Inf = load("res://inference.gd")
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(400, 200, 80))
+	ops.append({"id": "fr1", "type": "fillet", "targets": [{"body": "b1", "a": [0, 0, 80], "b": [400, 0, 80]}], "radius": 60})
+	await harness._fresh("hole_tool_grid", ops)
+	await harness._view(Vector3(200, 30, 50), -30, -10, 0.9)
+	var tool = m.tools["hole"]
+	var body := harness.id("b1")
+	var pres = m.pres
+	tool.size = "Custom"; tool.custom_d = 4.4; tool.cut = "plain"; tool.depth_mode = "through"
+	m.set_tool("hole")
+	await harness._frames(2)
+	var centre := Vector3(60, 60, 20)                       # the cylinder's axis, at x = 60
+	var on_arc := func(deg: float) -> Vector3: return centre + Vector3(0, -60 * cos(deg_to_rad(deg)), 60 * sin(deg_to_rad(deg)))
+	# The first hover asks the worker for the frame; the pointer rests and the frame's arrival snaps the point.
+	var pick: Vector3 = on_arc.call(40.0)
+	await harness._drag_to(pick, 2)
+	await harness.until(func(): return pres._face_grids.size() > 0, 15000)
+	await harness._frames(3)
+	harness._ok("hovering a curved face asks the worker once and keeps its frame", pres._face_grids.size() == 1
+		and pres._face_grids[0].body == body, pres._face_grids.size())
+	var frame: Dictionary = pres._face_grids[0] if not pres._face_grids.is_empty() else {}
+	if frame.is_empty(): return
+	harness._ok("the frame is the quarter cylinder: arc 94.25 mm, 400 mm along x, profile starting at its lower end (0, 0, 20)",
+		absf(frame.length_s - 94.2478) < 0.01 and absf(frame.length_t - 400.0) < 1e-6
+		and frame.profile[0].distance_to(Vector3(0, 0, 20)) < 1e-6, [frame.length_s, frame.length_t, frame.profile[0]])
+	var h: Dictionary = tool.hover
+	var st: Vector3 = Inf.curved_st(frame, h.get("center", Vector3.ZERO))
+	harness._ok("the hover snapped to the grid, on the face (60 mm radius from the axis), s and t whole steps from the edge",
+		h.get("center") != null and absf(Vector2(h.center.y - 60, h.center.z - 20).length() - 60.0) < 0.02
+		and absf(st.y - snappedf(st.y, 10.0)) < 1e-6 and absf(st.x - snappedf(st.x, 10.0)) < 0.01 and tool.hover.n.dot(Vector3(0, -cos(deg_to_rad(40)), sin(deg_to_rad(40)))) > 0.9, [h, st])
+	harness._ok("the grid is drawn on hover, following the curve, and the flat face grid is not", pres.curved_grid_shown() and not pres.grid.surface_shown())
+
+	# Even on the wood: neighbouring grid points along s are one step of arc apart, not of plan.
+	var step := 10.0
+	var worst := 0.0
+	var off_face := 0.0
+	var prev := Vector3.ZERO
+	for k in range(0, 10):
+		var q: Vector3 = Inf.curved_point(frame, k * step, 100.0)
+		off_face = maxf(off_face, absf(Vector2(q.y - 60, q.z - 20).length() - 60.0))
+		if k > 0:
+			var chord := q.distance_to(prev)
+			worst = maxf(worst, absf(2.0 * 60.0 * sin(step / 120.0) - chord))
+		prev = q
+	harness._ok("grid points lie on the face and neighbours are one arc step apart (chord of 10 mm of arc)", off_face < 0.01 and worst < 0.01, [off_face, worst])
+	harness._ok("the first grid point is at the board's edge: s = 0 is (x, 0, 20), t = 0 is x = 0",
+		Inf.curved_point(frame, 0.0, 0.0).distance_to(Vector3(0, 0, 20)) < 1e-6 and Inf.curved_point(frame, 0.0, 120.0).distance_to(Vector3(120, 0, 20)) < 1e-6)
+
+	# A click puts the hole where the viewport showed it, FreeCAD confirms it there (P21).
+	var shown: Vector3 = tool.hover.center
+	var before := _volume(pres.body_tris[body])
+	await harness._press()
+	await harness._wait_wave()
+	await harness._wait_confirm()
+	var op: Dictionary = _holes().back() if not _holes().is_empty() else {}
+	var op_n := Vector3(op.face.normal[0], op.face.normal[1], op.face.normal[2]) if op.has("face") else Vector3.UP
+	var at := Vector3(op.face.point[0], op.face.point[1], op.face.point[2]) if op.has("face") else Vector3.INF
+	harness._ok("the hole op sits on the grid point the viewport showed", at.distance_to(shown) < 2e-3, [at, shown])
+	var axis_n := op_n
+	var wall := []                              # filled in place: a lambda keeps its own copy of a variable it assigns
+	var read_wall := func() -> void:
+		wall.clear()
+		for p in pres.body_tris[body]:           # corners of the mesh 2.2 mm from the axis through the shown point along its normal: the hole's wall
+			var off: Vector3 = (p - shown) - axis_n * (p - shown).dot(axis_n)
+			if absf(off.length() - 2.2) < 0.02 and (p - shown).length() < 60.0: wall.append(p)
+	await harness.until(func(): read_wall.call(); return wall.size() >= 16, 15000)
+	harness._ok("FreeCAD's hole is where it was shown: its wall stands 2.2 mm round the axis through that point, and it took wood out",
+		wall.size() >= 16 and _volume(pres.body_tris[body]) < before - 50.0, [wall.size(), shown, m.rejections.reject_note, before, _volume(pres.body_tris[body])])
+
+	tool.size = ""; tool.cut = "countersink"; tool.custom_d = 0.0     # the strip as other sections expect it
+	m.set_tool("select")
+

@@ -1544,3 +1544,7 @@
 ### 2026-12-18 02:49 — H626 (claude, 2c184da5-4628-4ad0-83f6-6285cc156887, first submit)
 - **How was working on this job in our code base?** Brief was clear; the face-token half needed a design choice (cell start point) the brief didn't give.
 - **Any improvements you can think of?** A harness helper to type into a cell without the T-key tape shortcut firing would have saved me a debugging round.
+
+### 2026-12-18 03:50 — H627 (claude, 8d54bf59-b342-49f5-ab18-0e5f5ca6440f, first submit)
+- **How was working on this job in our code base?** The brief was clear and the proposal's frame design carried over directly. Missing from Touches: protocol_spec.py, requests.gd, main.gd, tool_context.gd. Lambdas that assign a captured local lose it; that cost me a debugging round.
+- **Any improvements you can think of?** List the files a new protocol ask needs (spec, requests.gd ABOUT_THE_MODEL, main reply binding, tool_context) in the worker guide so briefs include them.

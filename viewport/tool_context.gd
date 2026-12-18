@@ -112,6 +112,11 @@ class PickCapability extends _Capability:
 		"""A point on a plane put on the grid along it (unchanged while grid snap is off). p is left as it was."""
 		return _infer.on_grid(p.duplicate(true))
 
+	func curved_grid(p: Dictionary, body: String) -> Dictionary:
+		"""A point {point, normal} on a curved face of `body` put on that face's grid, measured on the wood (H627); p comes
+		back as it was while the worker's frame for the face hasn't arrived, grid snap is off or the face isn't ruled."""
+		return _infer.on_curved_grid(p.duplicate(true), _pres.face_grid_for(body, p["point"], p["normal"]))
+
 	func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, not_on := {}) -> Dictionary:
 		return _infer.point(screen, exclude, plane, with_rects, not_on)
 

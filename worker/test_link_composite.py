@@ -1198,14 +1198,15 @@ try:
         out = m + "-out"
         asks = {"open": {"fresh": True}, "sync": {"outdir": out, "oplog": {"units": "mm", "ops": board_ops(999)}},
                 "reload": {"outdir": out}, "keep_mine": {}, "set_units": {"units": "in"},
-                "inspect_properties": {"request_id": "q7", "body": "b1"}}
+                "inspect_properties": {"request_id": "q7", "body": "b1"},
+                "face_grid": {"request_id": "q9", "body": "b1", "normal": [0, 0, 1], "point": [0, 0, 18]}}
         replies = {c: b.ask(dict(extra, cmd=c, model=m), c) for c, extra in asks.items()}
         focus = a.wait("focus", timeout=2, model=m)
         a.ask({"cmd": "flush"}, "flush")
         check("every request for a model another window has is refused and changes nothing, inspect included",
               all(r and not r["ok"] for r in replies.values())
               and all(re.search("another window|already_open", r["error"]) for r in replies.values())
-              and replies["inspect_properties"].get("request_id") == "q7" and focus and focus["ok"] is True
+              and replies["inspect_properties"].get("request_id") == "q7" and replies["face_grid"].get("request_id") == "q9" and focus and focus["ok"] is True
               and raw(m) == on_disk and opens(a, m)["ops"][0]["size"][0] == 300, replies)
         a.ask({"cmd": "bye"}, "bye")
         a.drop()

@@ -23,6 +23,7 @@ MESSAGES = {
                      drawing="?bool", name="?text"),
         "length": dict(REQUEST, texts="list", request_id="?" + REQUEST_ID, default_unit="?text"),
         "inspect_properties": dict(DELAYED, model="text", body="text", request_id=REQUEST_ID, group="?object"),
+        "face_grid": dict(DELAYED, model="text", body="text", normal="list", point="list", request_id=REQUEST_ID),
         "reload": dict(DELAYED, model="text", outdir="?text", previous_boards="?list", branch="?bool"),
         "keep_mine": dict(DELAYED, model="text", outdir="?text", session_id="?text", keep_token="?text", retry="?bool"),
         "set_units": dict(DELAYED, model="text", units="text"),
@@ -42,6 +43,7 @@ MESSAGES = {
         "sync": dict(REPLY, result="object", outdir="text", wall_ms="number"),
         "length": dict(EVENT, request_id=REQUEST_ID, values="list"),
         "inspect_properties": dict(REPLY, model="text", request_id=REQUEST_ID, properties="object"),
+        "face_grid": dict(REPLY, model="text", request_id=REQUEST_ID, frame="object|null", reason="text"),
         "reload": dict(OPEN, branched="?bool", plans_merged="?bool", outdir="text", level_paths="object", changed="list", removed="list",
                        dropped="list", boards="list"),
         "keep_mine": dict(REPLY, model="text", aside="text|null", rev="number", session_id="?text"),
@@ -65,6 +67,7 @@ MESSAGES = {
     "failures": {
         "length": dict(EVENT, request_id=REQUEST_ID, error="text"),
         "inspect_properties": dict(ERROR, request_id=REQUEST_ID),
+        "face_grid": dict(ERROR, request_id=REQUEST_ID),
         "keep_mine": dict(ERROR, recoverable="?bool", uncertain="?bool"),
         "flush": dict(SAVES, error="text"),
         "bye": dict(SAVES, error="text"),
