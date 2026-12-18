@@ -1552,3 +1552,7 @@
 ### 2026-12-18 04:08 — H628 (claude, 1c220632-d281-4668-928d-f6ea062d2e7d, first submit)
 - **How was working on this job in our code base?** Brief was clear; the open question (where the face measurement starts) needed a loop-check exception I found by test. model.py (op contract) and ties.gd were unavoidable and unlisted in Touches.
 - **Any improvements you can think of?** Briefs that add an op field should list model.py (op contract) and the docs/protocol.md field table in Touches.
+
+### 2026-12-18 04:25 — H629 (claude, claude-maple-1218-041858, first submit)
+- **How was working on this job in our code base?** The brief's guesses (start depth, normal vs axis) pointed away from the cause, which was the H394 step-back under trailing fillets; a two-minute probe that printed the Hole's BaseFeature and the Tip found it at once. Naming the step-back in the hole docstring as a suspect would have saved the guessing.
+- **Any improvements you can think of?** Any op that steps back under trailing dress-ups should check that its face exists before them; push/pull and profiles may share this fault on a chamfer or fillet face. A shared helper in fillet.py (step back only if the pick is on pre_tip's surface) would cover them all.
