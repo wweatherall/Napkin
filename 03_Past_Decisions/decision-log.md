@@ -43,7 +43,7 @@ One subject per decision; the Decisions column is generated.
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107 |
-| Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104 |
+| Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I-new-1 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108 |
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
@@ -242,6 +242,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I18 | Soft axis inference: drag within 8° of an axis's on-screen direction and the move stick... | Active |
 | I19 | Grid snapping snaps the distance travelled, not the position; point snaps (endpoint/mid... | Active |
 | I104 | Middle snapping (William, 2026-12-08: 'snapping to the middles of pieces, middle to mid... | Tentative |
+| I-new-1 | Grid snap catches a coordinate only within a third of the grid step of a grid line (per... | Active |
 
 ### Measurements
 
