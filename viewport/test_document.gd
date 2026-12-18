@@ -827,6 +827,16 @@ func _init() -> void:
 	check("undo stops at the FreeCAD change", d.undo_floor == 1 and d.saved_rev == 2 and d.outside.is_empty())
 	check("then the action drawn meanwhile is synced on top", c.last()["cmd"] == "sync"
 		and c.last()["oplog"]["ops"].map(func(o): return o["id"]) == ["r1", "r3"])
+	check("an ordinary reload marks no action as read back from FreeCAD", d.in_freecad.is_empty())
+	# a save read back as the model's own actions (H639): the reply names them and the window keeps the marks
+	t = make(); d = t[0]; c = t[1]; seen = t[2]
+	d.on_opened({"ok": true, "rev": 2, "ops": [op("r1")]}, true)
+	d.on_outside_save(outside_save(d))
+	var came_back: Dictionary = c.last_of("reload")
+	d.on_reload_reply(reload_reply(came_back, [op("r1"), op("r2")], {"rev": 3, "undo_floor": 0, "in_freecad": ["r2"]}))
+	check("a save read back as actions has no floor and marks them", d.undo_floor == 0 and d.in_freecad == {"r2": true})
+	d.reset()
+	check("switching models forgets the marks", d.in_freecad.is_empty())
 
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	var errors: Array = []

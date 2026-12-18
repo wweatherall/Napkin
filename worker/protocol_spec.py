@@ -10,7 +10,7 @@ EVENT = {"cmd": "text", "ok": "bool"}
 REPLY = dict(EVENT, seq="number|null")
 OPEN = dict(REPLY, model="text", rev="number", ops="list", undo_floor="number",
             external="bool", reserved_ids="list", tree="object", units="?text", session_id="?text",
-            project="?object")
+            project="?object", in_freecad="?list")
 SAVES = dict(REPLY, saved="list", failed="list")
 ERROR = dict(REPLY, cmd="text|null", error="text")
 REQUEST_ID = "number|text|null"

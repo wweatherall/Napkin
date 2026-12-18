@@ -602,6 +602,7 @@ class Session:
         self.file_sha = None       # the sha256 of the file as we last read or wrote it: an outside save differs (A36)
         self.rev_ops = {}          # rev -> the applied entries that revision of the file holds (what a reload keeps)
         self.frame_cache = {}      # board Name -> (key, shapes, stock_frame): plane_fit.cached_snapshot (H265)
+        self.in_freecad = set()    # IDs of actions read back from a FreeCAD save (H639): the history says "in FreeCAD"
         self.dropped = []          # actions an outside save didn't have, taken out by a reload (A36; T65 offers them)
         self._live_ties = None     # BodyId -> [tie dict, ...]: live ties from the last sync/open (H343)
         self._broken_ties = {}     # BodyId -> [tie dict, ...]: ties broken by the latest sync (H343)
@@ -720,6 +721,7 @@ class Session:
                 self.rev_ops[self.rev] = self.applied
                 self.applied = self._file_ops(self.path, file_meta_rev)
             self.dropped = list(j.get("dropped", []))
+            self.in_freecad = set(j.get("in_freecad", []))
             self.ids.owners.update(j.get("id_owners", {}))
             self.ids.accept(upgraded_ops + self.dropped, j.get("reserved_ids", []), legacy=True)
         self.ids.seed_native(self.doc)
@@ -965,6 +967,11 @@ class Session:
             frev = file_rev(snapshot.name)
             kept = self._file_ops(snapshot.name, frev)
             doc, model, _ = self._open_document(snapshot.name)
+            back = self._read_back(kept, doc, model, snapshot.name, frev)
+        if back is not None:                # the save came back as Napkin's own actions (A70)
+            App.closeDocument(doc.Name)
+            doc, model = back["session"].doc, back["session"].model
+            kept = back["session"].applied
         try:
             staged = copy(self)
             staged.doc, staged.model = doc, model
@@ -974,7 +981,7 @@ class Session:
             staged.glb_dirty = True
             staged.ids = deepcopy(self.ids)
             staged.ids.seed_native(doc)
-            file_meta_rev = int(doc.Meta.get("NapkinRev", "0") or 0)
+            file_meta_rev = frev if back is not None else int(doc.Meta.get("NapkinRev", "0") or 0)
             kept_keys = {e["key"] for e in kept}
             prior_ops = self.applied
             if self.rev > int(self.doc.Meta.get("NapkinRev", "0") or 0) and self.rev in self.rev_ops:
@@ -986,9 +993,16 @@ class Session:
             staged.applied = kept
             staged.undo_floor = staged.session_base = len(kept)
             staged.external = staged.dirty = False
+            staged.in_freecad = set(self.in_freecad)
+            if back is not None:
+                staged.undo_floor = staged.session_base = 0
+                staged.floor_copy = None
+                staged.tree = back["session"].tree
+                staged.in_freecad |= set(back["ids"])
+                staged.dirty = True         # the file FreeCAD wrote is not yet Napkin's rebuild of it
             staged.dropped = self.dropped + gone
             staged.rev = max(self.rev, file_meta_rev)
-            staged.units = parse_units(doc.Meta.get("NapkinUnits"))
+            staged.units = back["units"] if back is not None else parse_units(doc.Meta.get("NapkinUnits"))
             staged.file_sha = digest
             staged.file_sig = sig
             staged.rev_ops = {file_meta_rev: list(kept)}
@@ -998,7 +1012,10 @@ class Session:
             staged._live_ties = staged._collect_ties()
             staged._broken_ties = {}
             after = staged.board_marks() if need_marks else None
-            staged._capture_floor_bytes()
+            if back is None:
+                staged._capture_floor_bytes()
+            else:
+                staged._floor_bytes = None
             boards = []
             if outdir:
                 boards, _ = staged.export(outdir, write_boards=write_boards)
@@ -1013,15 +1030,34 @@ class Session:
         if self.doc is not None:
             App.closeDocument(self.doc.Name)
         self.__dict__.update(vars(staged))
-        return {"changed": sorted(b for b in after if before.get(b) != after[b]),
+        info = {"changed": sorted(b for b in after if before.get(b) != after[b]),
                 "removed": sorted(b for b in before if b not in after),
                 "dropped": [d["op"] for d in gone], "boards": boards}
+        if back is not None:
+            info["in_freecad"] = back["ids"]
+        return info
+
+    def _read_back(self, kept, doc, model, path, frev):
+        """FreeCAD's save read as Napkin's actions (come_back.py): the scratch session holding the rebuilt model and
+        the new actions' IDs, or None to keep the whole save as FreeCAD's (A71). Only a file whose journal is Napkin's
+        own from the start (no FreeCAD change under it) is read."""
+        j = read_journal(os.fspath(path)) if frev is not None else None
+        if not j or int(j.get("rev", -1)) != frev or int(j.get("floor", 0) or 0) != 0 or not kept:
+            return None
+        from come_back import come_back
+        back = come_back(self, kept, doc, model, j.get("tree"))
+        if back is not None:
+            back["units"] = parse_units(doc.Meta.get("NapkinUnits"))
+            back["session"].units = back["units"]
+        if self.doc is not None:
+            App.setActiveDocument(self.doc.Name)
+        return back
 
     def _journal(self, rev, checkpoint=None):
         j = {"format": JOURNAL_FORMAT, "rev": rev,
              "ops": [e["op"] for e in self.applied],
              "status": [{k: e[k] for k in ("status", "changed", "message", "ms") if k in e} for e in self.applied],
-             "floor": self.undo_floor, "dropped": self.dropped,
+             "floor": self.undo_floor, "dropped": self.dropped, "in_freecad": sorted(self.in_freecad),
              "reserved_ids": sorted(self.ids.reserved), "id_owners": self.ids.owners}
         if self.floor_copy is not None:
             j["floor_copy"] = dict(self.floor_copy)
