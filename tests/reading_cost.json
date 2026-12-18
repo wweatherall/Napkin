@@ -52661,6 +52661,125 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 2
+    },
+    {
+      "job": "H639",
+      "merge_date": "2026-12-18",
+      "merge_commit": "04c478d0219c79f1b8d0ae7dbb886d39caa0c44f",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T413.md": 4,
+        "03_Past_Decisions/work/T417.md": 2,
+        "BOARD.md": 3,
+        "docs/dependency-map.md": 5,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 44,
+        "docs/handoff/H639-freecad-edits-as-actions.md": 34,
+        "docs/protocol.md": 11,
+        "docs/worker-feedback.md": 4,
+        "viewport/document.gd": 12,
+        "viewport/main.gd": 1,
+        "viewport/model_history_panel.gd": 2,
+        "viewport/save_prompts.gd": 12,
+        "viewport/test_document.gd": 10,
+        "viewport/tests/quick/model_history_panel.gd": 5,
+        "worker/CLAUDE.md": 1,
+        "worker/come_back.py": 289,
+        "worker/protocol_spec.py": 2,
+        "worker/serve.py": 7,
+        "worker/session.py": 46,
+        "worker/test_come_back.py": 262,
+        "worker/test_link.py": 11,
+        "worker/test_link_composite.py": 29
+      },
+      "changed_file_count": 24,
+      "lines_changed": 799,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "b75530f9-4e79-4f08-af87-c967d7e49952",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797604814.936866,
+          "ended": 1797606353.205442
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "probes/H637-freecad-edits-back/README.md",
+        "probes/H637-freecad-edits-back/cabinet.py",
+        "probes/H637-freecad-edits-back/come_back.py",
+        "probes/H637-freecad-edits-back/edits.py",
+        "probes/H637-freecad-edits-back/probe.py",
+        "tools/RUN_ONE_TEST.sh",
+        "viewport/document.gd",
+        "viewport/main.gd",
+        "viewport/model_history_panel.gd",
+        "viewport/save_prompts.gd",
+        "viewport/status.gd",
+        "viewport/test_document.gd",
+        "viewport/tests/quick/model_history_panel.gd",
+        "viewport/tests/quick/outside_save.gd",
+        "worker/project_files.py",
+        "worker/protocol_spec.py",
+        "worker/serve.py",
+        "worker/session.py",
+        "worker/test_export.py",
+        "worker/test_link_composite.py",
+        "worker/test_native_common.py",
+        "worker/test_project_files.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 14,
+          "unique": 2051,
+          "repeated": 64
+        },
+        "tests": {
+          "files": 7,
+          "unique": 498,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 2,
+          "unique": 38,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 667,
+      "searches_with_unattributed_output": 56,
+      "tokens_before_first_edit": 1458555,
+      "tokens_total": 13345559,
+      "tokens_by_kind": {
+        "fresh_input": 162,
+        "cache_write": 186752,
+        "cache_read": 13100869,
+        "output": 57776
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 44,
+        "search": 77,
+        "edit": 43,
+        "other": 73
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
     }
   ]
 }
