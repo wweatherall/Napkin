@@ -1556,3 +1556,7 @@
 ### 2026-12-18 04:25 — H629 (claude, claude-maple-1218-041858, first submit)
 - **How was working on this job in our code base?** The brief's guesses (start depth, normal vs axis) pointed away from the cause, which was the H394 step-back under trailing fillets; a two-minute probe that printed the Hole's BaseFeature and the Tip found it at once. Naming the step-back in the hole docstring as a suspect would have saved the guessing.
 - **Any improvements you can think of?** Any op that steps back under trailing dress-ups should check that its face exists before them; push/pull and profiles may share this fault on a chamfer or fillet face. A shared helper in fillet.py (step back only if the pick is on pre_tip's surface) would cover them all.
+
+### 2026-12-18 04:44 — H631 (claude, fff30dab-a7c6-42e1-a72e-c5262f4f93b5, first submit)
+- **How was working on this job in our code base?** Good job: the change was small and sat on a path that already existed (the /N amend). The satisfying part was seeing that a plain number and /N are the same action with a different value, so one redo function served both. Frustrating: the spec left open what a fitted end should do with a typed distance, so I had to pick one and name it.
+- **Any improvements you can think of?** The quick-test section is easy to add, but I could not tell from the log which lane a new section landed in, and the per-section line for each check would help. Also, accepts_idle takes letters once a number is typed; a tiny helper naming the unit vocabulary would make that rule easier to read.
