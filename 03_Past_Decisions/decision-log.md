@@ -456,7 +456,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Open |
 | T284 | Hardware feel test (Q4) check: macOS menu accelerator for Cmd+, may not open preference... | Open |
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
-| T288 | test_inventory.py --coverage: a faster path or a timeout (it ran past 10 min in H337, s... | Open |
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |

@@ -377,6 +377,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
 | T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | Done |
 | T287 | quicktest.sh --section=<name>: run the lane holding that quick section (and print which... | Done |
+| T288 | test_inventory.py --coverage: a faster path or a timeout (it ran past 10 min in H337, s... | Done |
 | T289 | FreeCAD undo PR, every test before posting: a GUI build with the H349 patch (the Number... | Done |
 | T290 | Tool variants in the toolbar: a small down arrow beside each toolbar button that has mo... | Done |
 | T291 | Solid tools on the toolbar: a Solid button with H354's down arrow (Union, Subtract, Int... | Done |
