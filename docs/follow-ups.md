@@ -71,3 +71,6 @@ doing the work. `python3 tools/startup.py` lists the open ones.
 - H616 (2026-12-17): Properties shows "Reading properties…" while an outside-save choice is held after a link drop, until the choice is made (same as main). ^H616-2affa87d2d
 - H616 (2026-12-17): measure_box.set_units still matches its reply by its own units_seq, and mismatch_log's length checks by their own negative ids; both could become asks. ^H616-2f405a4ee5
 - H617 (2026-12-18): Line's chord could take the axis arrows too ("run the line on an axis", William's second bundle); this brief only covered the arc. ^H617-4b72dd53ff
+- H619 (2026-12-18): `unfit` (plane_fit.replace) can't take off a fit that later steps cover; once it can, give the covered cell its Edit. ^H619-ee64900d45
+- H619 (2026-12-18): a plain number typed right after a finished pull could retype its distance too, as SketchUp does; only shares do now. ^H619-58c553977a
+- H619 (2026-12-18): keys.gd's header still says accepts_idle is "Polygon alone" (Hole and now Push/Pull use it too). ^H619-2dcaf611f9

@@ -1517,3 +1517,6 @@
 ### 2026-12-17 23:19 — H618 (codex, 01a28788-23a4-7e60-bf51-b270af162a4e, first submit)
 - **How was working on this job in our code base?** The two feedback bundles and the single-function quick runner made the bugs straightforward to reproduce. I could hold the camera fixed, see the triangles vanish and test the spare drawing separately.
 - **Any improvements you can think of?** Have the feedback reader print a pasteable harness._view call for the saved camera pose. That would save a manual conversion and make visual comparisons repeatable.
+### 2026-12-18 00:52 — H619 (claude, claude-birch-1217-231028, first submit)
+- **How was working on this job in our code base?** The bundles plus a FreeCAD replay of ops.json made the cause plain within minutes; the brief's two guessed causes for /2 were both slightly off (it was a fit, and the keys never reached the tool), so naming guesses as guesses helped.
+- **Any improvements you can think of?** Editing worker/serve.py while the quick test ran gave a false worker-hash failure: the quick test could note when worker files changed during the run. The worker's IdRegistry rule (an ID keeps its op type) isn't in tools/CLAUDE.md's amend notes; it cost one quick-test round.

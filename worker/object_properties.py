@@ -570,6 +570,37 @@ class PanelValues:
                              can_share=hasattr(feat, 'SSTieFactor'))
         return field
 
+    FIT_FIELDS = {0: 'shape.length', 1: 'shape.width', 2: 'pull.length'}   # a fit's stock axis -> the size it drives
+
+    def fitted_sizes(self, obj, definition, sections):
+        """A board pulled up to another board's face (a fit, I40) shows that size as a linked cell, like a T345 pull:
+        `= Board 1 left face`, its value the fitted length, whatever the profile (a circle too) and wherever the fit
+        sits in the board's history (a cut after it leaves the Tip elsewhere, H619). While the fit is the last step a
+        number typed there removes it (`unfit`), as a fitted board's size grid does; under later steps it is shown,
+        `covered`, not typed in. A fit keeps no share yet, so ÷2 there is refused (the panel says so)."""
+        import plane_fit
+        fields = {f['key']: (section, i) for section in sections for i, f in enumerate(section['fields'])}
+        for fit in getattr(definition, 'Group', []):
+            target = self.model.bodies().get(getattr(fit, 'SSTargetId', '') or '')
+            axis = int(getattr(fit, 'SSAxis', -1)) if hasattr(fit, 'SSStock') else -1
+            if target is None or self.FIT_FIELDS.get(axis) not in fields or getattr(fit, 'SSFitPaused', False):
+                continue
+            section, i = fields[self.FIT_FIELDS[axis]]
+            corners = list(getattr(fit, 'SSFitCorners', []) or [])
+            if len(corners) == 8:
+                length = max((corners[k + 4] - corners[k]).Length for k in range(4))
+            else:
+                length = float(section['fields'][i]['value'])
+            _, normal = plane_fit._frame_to_world(plane_fit._target_frame(target), V(), fit.SSTargetNormal)
+            face = _face_word(normal) + ' face'
+            last = getattr(definition, 'Tip', None) == fit     # `unfit` takes off a fit that is the last step
+            field = self.field(section['fields'][i]['key'], section['fields'][i]['label'], length, calculated=True,
+                               source=f'= {target.Label} {face}', source_mm=[length],
+                               edit=dict(type='unfit', body=getattr(obj, 'BodyId', ''), axis=axis) if last else None)
+            field['link'] = dict(board=target.BodyId, label=target.Label, face=face, factor=1.0, divisor=1.0,
+                                 distance_mm=length, can_share=False, kind='fit', covered=not last)
+            section['fields'][i] = field
+
     def shape(self, base, key):
         """A 2D shape's own values: its sizes and its turn on its face.
 
@@ -624,6 +655,7 @@ class PanelValues:
         sections = [dict(key='shape', title=kind, main=True, fields=fields),
                     dict(key='pull', title='Pull', main=True,
                          fields=[self.length('pull.length', 'Length', main)])]
+        self.fitted_sizes(obj, definition, sections)
         for number, feat in enumerate(pd_features[1:], 1):
             key = f'feature{number}'
             base = feat.Profile[0] if getattr(feat, 'Profile', None) else None

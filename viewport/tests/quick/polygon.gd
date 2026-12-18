@@ -120,7 +120,7 @@ func run() -> void:
 	for id in ["rect", "circle", "line", "arc", "push", "move", "select", "paint"]:
 		m.set_tool(id)
 		await harness._type("8")
-		if m.measure.vcb != "" or m.tools[id].has_method("accepts_idle"): taken[id] = m.measure.vcb
+		if m.measure.vcb != "": taken[id] = m.measure.vcb     # Push/Pull takes only /2 (H619), not 8
 	harness._ok("no other tool takes typed characters before a gesture", taken.is_empty(), taken)
 	m.set_tool("polygon")
 	await harness._key(KEY_C)

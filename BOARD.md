@@ -91,13 +91,12 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H619 | large (bug route) · 5 | **Stale** (claude, no beat since 00:15) | Pull-to-face links show in Properties, and /2 goes half way (T390) | [H619](docs/handoff/H619-pull-face-links.md) |  |
-| H620 | medium · 2 | **Ready** | Tape during a pull: measure, and the pull takes that length (T391) | [H620](docs/handoff/H620-tape-in-pull.md) |  |
-| H621 | medium · 3 | **Ready** | Gentler grid snap, and a held key that turns snapping off (T393) | [H621](docs/handoff/H621-gentler-grid-snap.md) |  |
-| H622 | small · 1 | **Ready** | Fillet: say "type a radius" at the cursor, and start from the last radius (T394) | [H622](docs/handoff/H622-fillet-radius-hint.md) |  |
-| H623 | small · 0 | **Ready** | Edge lines get thinner with distance (T395) | [H623](docs/handoff/H623-lines-thin-with-distance.md) |  |
-| H624 | medium · 0 | **Ready** | Research: a grid on a curved face for placing screws (T392) | [H624](docs/handoff/H624-curved-face-grid.md) |  |
-| H625 | large · 4 | **Ready** | Linked fields with several coloured references and real maths (T397) | [H625](docs/handoff/H625-numbers-style-links.md) |  |
+| H620 | medium · 2 | **Done**: for review (claude) | Tape during a pull: measure, and the pull takes that length (T391) | [H620](docs/handoff/H620-tape-in-pull.md) |  |
+| H621 | medium · 3 | **Done**: for review (claude) | Gentler grid snap, and a held key that turns snapping off (T393) | [H621](docs/handoff/H621-gentler-grid-snap.md) |  |
+| H622 | small · 1 | **Done**: for review (claude) | Fillet: say "type a radius" at the cursor, and start from the last radius (T394) | [H622](docs/handoff/H622-fillet-radius-hint.md) |  |
+| H623 | small · 0 | **Done**: for review (claude) | Edge lines get thinner with distance (T395) | [H623](docs/handoff/H623-lines-thin-with-distance.md) |  |
+| H624 | medium · 0 | **Done**: for review (claude) | Research: a grid on a curved face for placing screws (T392) | [H624](docs/handoff/H624-curved-face-grid.md) |  |
+| H625 | large · 4 | **Done**: for review (claude) (random) | Linked fields with several coloured references and real maths (T397) | [H625](docs/handoff/H625-numbers-style-links.md) |  |
 
 <!-- end of job table -->
 
