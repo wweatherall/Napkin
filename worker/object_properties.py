@@ -1161,6 +1161,7 @@ def apply(model, op):
     if obj is None:
         raise ValueError('The feature no longer belongs to this piece')
     path = op['property']
+    token_name = op.get('token')     # H625: the reference a mode "token" edit adds (read here, so every field is)
     turn = path in ANGLE_PATHS or path == LEGACY_TURN
     row = turn_rotation_row(obj, path) if turn else next((f for f in describe(obj)['fields'] if f['path'] == path), None)
     if row is None or not row['editable']:
@@ -1182,7 +1183,7 @@ def apply(model, op):
         # H625: a tape measurement becomes a reference in this cell's formula (the formula names it in the next edit)
         if tape is None or turn or row['kind'] != 'length':
             raise ValueError("A reference is a tape measurement in a length cell")
-        model.link_tape(obj, path, op['body'], tape, name=op.get('token'), expression=False)
+        model.link_tape(obj, path, op['body'], tape, name=token_name, expression=False)
         return list(model.bodies()) + ([op['body']] if op['body'] not in model.bodies() else [])
     own = model.tape_links_of(obj, path)
     if op.get('mode') == 'expression' and tape is None and own:
