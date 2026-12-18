@@ -53,11 +53,14 @@ func _on_selection_changed() -> void:
 	var unit := _selection.inspection_unit()
 	var keep := ""
 	if not unit.is_empty():
-		# The run's key is the one this selection's clicks get: " group" only on a group history of several shapes,
-		# known once that group's Properties is on show, and otherwise taken as one (a new view merges the old run).
-		var group: bool = _group_request(unit)
-		if group and _shown_unit == str(unit.id): group = not _panel.step_members(1).is_empty()
-		keep = picked[0] + (" group" if group else "")
+		# The run's key is the one this selection's clicks get: a group's (`Document.group_key`) only when its clicks
+		# name boards, known once that group's Properties is on show; a group not yet on show matches no run (a new
+		# view merges the old one).
+		keep = picked[0]
+		if _group_request(unit):
+			var members := _panel.step_members(1) if _shown_unit == str(unit.id) else {}
+			if _shown_unit != str(unit.id): keep += " group ?"
+			elif not members.is_empty(): keep += Document.group_key(members)
 	_document.merge_board_scrubs(keep)
 	request()
 

@@ -718,7 +718,15 @@ func _merge_scrubs_before_edit() -> void:
 static func history_key(op: Dictionary) -> String:
 	"""Whose history a Board history op moved: its board, or (T347) the group whose click names each board's step
 	(`members`), so a group's clicks and its first board's own never merge into one."""
-	return str(op.get("body", "")) + (" group" if op.has("members") else "")
+	return str(op.get("body", "")) + (group_key(op.members) if op.has("members") else "")
+
+
+static func group_key(members: Dictionary) -> String:
+	"""The part of a group click's `history_key` that names its group: the boards it moves, so two groups that share
+	their first board (one nested in the other) keep runs of their own."""
+	var boards: Array = members.keys()
+	boards.sort()
+	return " group " + ",".join(boards)
 
 
 func merge_board_scrubs(keep_body: String, resync := true) -> void:
@@ -728,7 +736,7 @@ func merge_board_scrubs(keep_body: String, resync := true) -> void:
 	click's `prev_step` to the last click's `step`; a run of clicks that ends where it began goes, leaving nothing to
 	undo. So a visit of clicks, or of clicks and one Apply, is one action; each further Apply is one more (H446).
 	`keep_body` is the board still selected (its run stays), as `history_key` gives it: a group's is its first board's
-	with " group" after it (T347). Only the trailing run merges, so nothing under an edit is
+	with `group_key` after it (T347). Only the trailing run merges, so nothing under an edit is
 	rebuilt; `add_op` merges a run the moment an ordinary edit follows it (`resync` false: the edit's sync carries it,
 	H425). Only this visit's ops merge (`scrub_run_start`): an earlier visit's merged action stays its own Undo step."""
 	var tip: bool = not ops.is_empty() and BOARD_HISTORY_OPS.has(ops.back().get("type", ""))

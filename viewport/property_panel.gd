@@ -367,6 +367,7 @@ func _history_counts(members: Dictionary) -> bool:
 	"""Whether a click's step number counts the history on show: a board's click on a board's (or one shape's) history,
 	a group's click (`members`, T347) on the history of that same group of shapes."""
 	if members.is_empty(): return not group_history_shown()
+	if _steps().is_empty(): return false
 	var shown: Array = _steps()[0].get("at", {}).keys()
 	var named: Array = members.keys()
 	shown.sort()
