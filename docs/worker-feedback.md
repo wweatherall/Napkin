@@ -1510,3 +1510,7 @@
 ### 2026-12-16 14:46 — H614 (codex, 01a28091-939d-7533-aa9c-eb51b66a779c, first submit)
 - **How was working on this job in our code base?** The injected clock, process and Terminal hooks let me replay real pair handoffs safely. Reloading the queue at each tick made the missing owner easy to isolate.
 - **Any improvements you can think of?** Document where each outgoing window goes alongside the pair role transitions. A launch identifier independent of visible prompt text would help when a CLI rewrites its process title.
+
+### 2026-12-17 23:19 — H618 (codex, 01a28788-23a4-7e60-bf51-b270af162a4e, first submit)
+- **How was working on this job in our code base?** The two feedback bundles and the single-function quick runner made the bugs straightforward to reproduce. I could hold the camera fixed, see the triangles vanish and test the spare drawing separately.
+- **Any improvements you can think of?** Have the feedback reader print a pasteable harness._view call for the saved camera pose. That would save a manual conversion and make visual comparisons repeatable.
