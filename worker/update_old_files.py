@@ -322,7 +322,7 @@ def _strip_content_sha_from_xml(doc_xml_bytes):
 def _compute_content_sha256(entries):
     h = hashlib.sha256()
     for name in sorted(entries):
-        if name in ("GuiDocument.xml", "ShopSketchFloor.FCStd", "NapkinFloor.FCStd", "NapkinCheckpoint.FCStd") or name.startswith(("NapkinBranches/", "NapkinCheckpoints/")):
+        if name in ("GuiDocument.xml", "ShopSketchFloor.FCStd", "NapkinFloor.FCStd", "NapkinCheckpoint.FCStd") or name.startswith("NapkinBranches/"):
             continue
         data = entries[name]
         if name == "Document.xml":
