@@ -130,9 +130,9 @@ func _close_window() -> void:
 
 # ---------------- outside saves (A36, T64) ----------------
 # FreeCAD saved the open model. The document reloads it once nothing is on its way; if actions haven't landed in
-# OUTSIDE_SAVE_WAIT, a dialog asks: Use FreeCAD's version (reload; the unfinished actions stay in the journal) or
-# Keep Napkin's (FreeCAD's file copied aside first). The worker writes nothing over FreeCAD's save meanwhile.
-const OUTSIDE_SAVE_WAIT := 10.0  # tunable: Seconds pending actions have to land after a save in FreeCAD before Napkin asks which version to keep. (A36)
+# OUTSIDE_SAVE_WAIT, FreeCAD's version is taken as the line and what Napkin hadn't saved goes to a branch of the history
+# (H640, A72); no question. A reload that can't read the file still asks. The worker writes nothing over FreeCAD's save meanwhile.
+const OUTSIDE_SAVE_WAIT := 10.0  # tunable: Seconds pending actions have to land after a save in FreeCAD before Napkin takes FreeCAD's version and moves its own actions to a branch of the history. (A36, H640)
 const UNRECOVERABLE_KEEP_TEXT := "Napkin couldn’t recover its original model. FreeCAD’s file is unchanged. Your pending edits are still in this window."
 const UNCERTAIN_KEEP_TEXT := "Napkin lost the FreeCAD worker while saving your version and can’t confirm whether the file on disk was updated. Your pending edits are still in this window."
 var _outside_try := 0               # numbers each wait, so an old wait's timer can't ask
@@ -157,21 +157,22 @@ func on_outside_waiting() -> void:
 
 
 func ask_outside() -> void:
+	"""No question (H640, A72): FreeCAD's save becomes the line and Napkin's actions not saved go to a branch of the
+	history. A worker that is stuck or gone is said so in worker.log and the status line; the reload waits for it."""
 	if m.doc.outside.get("keep_unrecoverable", false):
 		_show_unrecoverable_keep()
 		return
-	if outside_question_model == m.doc.model_path: return
+	if m.doc.resolving(): return
 	var reason := "they hadn't landed after %d s" % int(OUTSIDE_SAVE_WAIT)
 	if not m.client.connected or (m.worker.worker_pid > 0 and not OS.is_process_running(m.worker.worker_pid)):
 		reason = "the FreeCAD worker stopped"
 	elif m.doc.requests.in_flight:
 		reason = "the FreeCAD worker hasn't answered for %d s (it may be stuck)" % int(OUTSIDE_SAVE_WAIT)
-	m.worker.log_worker("outside save of %s with actions pending: %s; asking" % [m.doc.model_path, reason])
-	var text := ("%s was saved in FreeCAD while Napkin still had actions on their way: %s.\n\n"
-		+ "Use FreeCAD's version: its file becomes the model; Napkin's unfinished actions stay in the journal.\n"
-		+ "Keep Napkin's: FreeCAD's file is first copied aside as %s.freecad-<time>.FCStd.") % [
-		m.doc.model_path.get_file(), reason, m.doc.model_path.get_file().get_basename()]
-	_show_outside_question(text, reason)
+	m.worker.log_worker("outside save of %s with actions pending: %s; taking FreeCAD's version, Napkin's actions go to a branch" % [m.doc.model_path, reason])
+	if m.test_mode: outside_asked.append(reason)
+	status.worker_message("FreeCAD saved %s while Napkin still had actions on their way (%s): taking FreeCAD's version; Napkin's go to a branch in the history" % [
+		m.doc.model_path.get_file(), reason])
+	outside_choice("freecad")
 
 
 func on_outside_failed(error: String) -> void:
@@ -311,13 +312,13 @@ func on_reloaded(resp: Dictionary) -> void:
 	var dropped: int = resp.get("dropped", []).size()
 	var came: int = m.doc.in_freecad.size()
 	if came > 0 and not resp.get("branched", false):
-		var kept := "" if dropped == 0 else "; %d Napkin action%s it didn't have kept in the journal" % [dropped, "" if dropped == 1 else "s"]
+		var kept := "" if dropped == 0 else "; %d Napkin action%s it didn't have on a branch in the history" % [dropped, "" if dropped == 1 else "s"]
 		status.confirmed("↻ took FreeCAD's changes in %s as %d action%s in the history · %d board%s changed%s" % [
 			m.doc.model_path.get_file(), came, "" if came == 1 else "s", n, "" if n == 1 else "s", kept])
 		_outside_closed_model = ""
 		return
 	var text := "↻ took FreeCAD's save of %s: %d board%s changed%s" % [m.doc.model_path.get_file(), n, "" if n == 1 else "s",
-		"" if dropped == 0 else "; %d Napkin action%s it didn't have kept in the journal" % [dropped, "" if dropped == 1 else "s"]]
+		"" if dropped == 0 else "; %d Napkin action%s it didn't have on a branch in the history" % [dropped, "" if dropped == 1 else "s"]]
 	if _outside_closed_model == m.doc.model_path:
 		text += " (Napkin's actions landed while you were deciding, so the question closed)"
 	_outside_closed_model = ""

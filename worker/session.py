@@ -61,7 +61,7 @@ PATH_LOCAL = frozenset({"push_pull", "rect"})
 TIE_NEUTRAL_OPS = frozenset({"set_material", "turn_grain", "hide", "rename"})
 from plane_fit import cached_snapshot
 from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
-from journal_file import model_digest, archive_tree, clean_tree, empty_tree, opened_tree, record_sync, tree_ops
+from journal_file import model_digest, add_branch, archive_tree, clean_tree, empty_tree, opened_tree, record_sync, tree_ops
 
 
 _OP_ID_SCALARS = ("id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id")
@@ -729,6 +729,7 @@ class Session:
         floor = min(int((j or {}).get("floor", 0) or 0), len(self.applied))
         self.undo_floor = len(self.applied) if self.external else floor
         self.tree = self._opened_tree(j, opened)
+        self._dropped_to_branches()
         self.session_base = len(self.applied)
         self.rev_ops[file_meta_rev] = list(self.applied)
         self.doc.clearUndos()
@@ -951,6 +952,19 @@ class Session:
         self._paths_memo = None
         self.ids.seed_native(doc)
 
+    def _dropped_to_branches(self):
+        """An old journal's dropped list (A36, T65) is a branch of the history now (H640, A72): each reload's actions a
+        chain off the floor, where FreeCAD's version began. The list is emptied; the IDs stay reserved by the tree."""
+        groups = {}
+        for entry in self.dropped:
+            op = entry.get("op") if isinstance(entry, dict) and isinstance(entry.get("op"), dict) else entry
+            if isinstance(op, dict) and op.get("type"):
+                groups.setdefault((entry.get("after_rev"), entry.get("at")) if isinstance(entry, dict) else None, []).append(op)
+        for ops in groups.values():
+            add_branch(self.tree, "", ops)
+        if self.dropped:
+            self.dropped = []
+
     def reload_outside(self, outdir=None, *, previous_boards=None, write_boards=False):
         """FreeCAD saved the file (A36): it becomes the live document. Actions the file doesn't hold (made since
         the revision FreeCAD opened) leave the list and are kept in the journal as dropped (T65); undo stops at the
@@ -968,6 +982,7 @@ class Session:
             kept = self._file_ops(snapshot.name, frev)
             doc, model, _ = self._open_document(snapshot.name)
             back = self._read_back(kept, doc, model, snapshot.name, frev)
+        file_kept = list(kept)
         if back is not None:                # the save came back as Napkin's own actions (A70)
             App.closeDocument(doc.Name)
             doc, model = back["session"].doc, back["session"].model
@@ -1000,7 +1015,16 @@ class Session:
                 staged.tree = back["session"].tree
                 staged.in_freecad |= set(back["ids"])
                 staged.dirty = True         # the file FreeCAD wrote is not yet Napkin's rebuild of it
-            staged.dropped = self.dropped + gone
+            staged.dropped = list(self.dropped)
+            if gone:                        # Napkin's own unsaved actions: a branch off where FreeCAD's version began (A72)
+                common = 0
+                for mine, theirs in zip(prior_ops, file_kept):
+                    if mine["key"] != theirs["key"]:
+                        break
+                    common += 1
+                path = staged.tree["path"]
+                at = path[common - 1] if back is not None and 0 < common <= len(path) else ""
+                add_branch(staged.tree, at, [d["op"] for d in gone])
             staged.rev = max(self.rev, file_meta_rev)
             staged.units = back["units"] if back is not None else parse_units(doc.Meta.get("NapkinUnits"))
             staged.file_sha = digest

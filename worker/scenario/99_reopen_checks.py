@@ -102,10 +102,11 @@ def resume_with_newer_journal(ctx):
         ctx.check("a resumed reload reports only the changed and removed boards from the window's last list",
                   info["changed"] == ["b1"] and info["removed"] == ["b2"], info)
         s.save()
-        dropped = read_journal(path)["dropped"]
+        saved = read_journal(path)
     with closing(Session(path)) as s:
-        ctx.check("reopening restores the list of actions displaced by FreeCAD",
-                  [d["op"] for d in dropped] == latest and s.dropped == dropped)
+        ctx.check("reopening keeps the actions displaced by FreeCAD as a branch of the history (H640)",
+                  saved["dropped"] == [] and [b["op"] for b in saved["tree"]["branches"]] == latest
+                  and [b["op"] for b in s.tree["branches"]] == latest and s.dropped == [])
 
 
 def open_then_reload(ctx):

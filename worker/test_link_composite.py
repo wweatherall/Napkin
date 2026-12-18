@@ -662,8 +662,8 @@ try:
     sync(w, mo2, board_ops(300) + second(200))
     w.ask({"cmd": "flush", "model": mo2}, "flush")
     j = journal(mo2)
-    check("they stay in the journal as dropped, with the revision they came after",
-          [d["op"]["id"] for d in j["dropped"]] == ["r2", "pp2"] and j["dropped"][0]["after_rev"] == 1, j.get("dropped"))
+    check("they stay in the journal's history, a branch off where FreeCAD's version began (H640), not a dropped list",
+          j["dropped"] == [] and [b["id"] for b in j["tree"]["archived"][0]["nodes"]] == ["r1", "pp1", "r2", "pp2"], j.get("dropped"))
     w = cycle_win(w, worker.port)
 
     mo3 = fresh_model("mine")
@@ -1049,9 +1049,9 @@ try:
     w.ask({"cmd": "set_units", "model": ahead, "units": "mm:1"}, "set_units")
     w.ask({"cmd": "flush", "model": ahead}, "flush")
     saved = journal(ahead)
-    check("journal ahead of the file: the next save records each dropped op once against the file revision",
+    check("journal ahead of the file: the next save records each of them once, as a branch (H640)",
           saved["rev"] == newer["rev"] + 1 and saved["ops"] == []
-          and [(d["op"], d["after_rev"]) for d in saved["dropped"]] == [(op, 1) for op in newer["ops"]], saved)
+          and saved["dropped"] == [] and [b["op"] for b in saved["tree"]["branches"]] == newer["ops"], saved)
     w = cycle_win(w, worker.port)
 
     out_cold = m_cold + "-out"

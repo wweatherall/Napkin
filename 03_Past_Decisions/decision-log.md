@@ -536,7 +536,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | models.integrator | `"opus"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | models.watcher | `"gpt-6-luna"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | models.watcher_effort | `"low"` | Thinking level for the hopper watcher. | tools/hopper_settings.toml | P110 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin asks which version to keep. | viewport/save_prompts.gd | A36 | Code |
+| OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin takes FreeCAD's version and moves its own actions to a branch of the history. | viewport/save_prompts.gd | A36, H640 | Code |
 | OVERLAY_BIAS | `0.001` | How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). | viewport/main.gd | W11, W12 | Code |
 | pigment_strength | `0.4` | Darkness of the pigment cells. | viewport/waves.gd | W03 | Code |
 | quota.gemini_fresh_minutes | `30` | Minutes a Gemini quota reading stays fresh. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |

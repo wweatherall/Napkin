@@ -78,12 +78,12 @@ def edited_older_save(ctx):
                            if "NapkinFloor.FCStd" in model_file.namelist() else None)
         ctx.check("the next save embeds the floor snapshot of FreeCAD's edit",
                   floor_bytes is not None and s.floor_copy == {"sha256": sha256_bytes(floor_bytes), "ops": len(kept)})
-        dropped = read_journal(path)["dropped"]
-        ctx.check("actions missing from FreeCAD's save are journaled with the source revision and reload time",
-                  result["dropped"] == displaced and [entry["op"] for entry in dropped] == displaced
-                  and all(entry["after_rev"] == 1
-                          and first_second <= datetime.fromisoformat(entry["at"]) <= last_second for entry in dropped),
-                  dropped)
+        saved = read_journal(path)
+        dropped = saved["dropped"]
+        ctx.check("actions missing from FreeCAD's save are a branch of the history, off the floor (H640), not a dropped list",
+                  result["dropped"] == displaced and dropped == []
+                  and [b["op"] for b in saved["tree"]["branches"]] == displaced
+                  and saved["tree"]["branches"][0]["parent"] == "", saved["tree"])
 
         # The user reapplies the displaced actions with their original IDs.
         with ctx.not_checking():
