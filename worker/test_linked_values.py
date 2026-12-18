@@ -259,6 +259,43 @@ check('flip: still linked after reopening', not bad(s) and near(ztop_at(s, 'src'
       (bad(s), ztop_at(s, 'src', 70, 70)))
 s.sync(linked)
 
+# ---------- 2d. a flipped end acts like one made that way (challenger, round 1) ----------
+side_cut = base + [dict(id='tc', type='rect', plane=dict(on=dict(body='tall', normal=[-1, 0, 0], point=[300, 20, 20])),
+                        size=[10, 10]), pull('tcp', 'tc', -5)]   # a cut in the tall board's side: no native expression
+for kind, pre in (('plain', base), ('cut-sided', side_cut)):
+    s.sync(pre + shape + [pull('pp', 'pr', 21, half_tall)])
+    flipped = pre + shape + [pull('pp', 'pr', 21, half_tall), cell_edit('f5', s, 'src', '÷-4')]
+    beside = [on_top('pr2', 'src', (130, 50, 18), (20, 20)), pull('pq', 'pr2', -10.5)]
+    s.sync(flipped + beside + [grow('tall', (320, 20, 60), 20, 'g9')])
+    check(f'flip ({kind} target): a plain cut beside of the same depth stays its own, unlinked',
+          not bad(s) and near(ztop_at(s, 'src', 140, 60), 7.5) and near(ztop_at(s, 'src', 70, 70), 2.5),
+          (bad(s), ztop_at(s, 'src', 140, 60), ztop_at(s, 'src', 70, 70)))
+    floor = [dict(id='pf', type='push_pull', distance=2,
+                  target=dict(face=dict(body='src', normal=[0, 0, 1], point=[70, 70, 7.5])))]
+    s.sync(flipped + floor + [grow('tall', (320, 20, 60), 20, 'g9')])
+    check(f'flip ({kind} target): pushing the flipped cut\'s floor unlinks it, as on a cut made that way (I26b)',
+          not bad(s) and near(ztop_at(s, 'src', 70, 70), 9.5) and not s.model.pocket_ties(),
+          (bad(s), ztop_at(s, 'src', 70, 70), s.model.pocket_ties()))
+low = box('low', (300, 200, 0), (40, 40), 10)
+floored = base + low + [on_top('cr', 'src', (150, 50, 18), (30, 30)),
+                        pull('cp', 'cr', -4, dict(normal=[0, 0, 1], point=[320, 220, 10], body='low', factor=0.5)),
+                        on_top('br', 'src', (60, 50, 18), (20, 20)),
+                        pull('bp', 'br', -4, dict(normal=[0, 0, 1], point=[160, 60, 14], body='src'))]
+s.sync(floored)
+lf_cut = next(f for f in all_link_fields(inspect(s.model, 'src', applied=s.applied)) if f['link']['board'] == 'low')
+s.sync(floored + [dict(id='f6', type='property_edit', body='src', object=lf_cut['edit']['object'], property='Length',
+                       value='÷-2', mode='value', expected=lf_cut['edit']['expected'])])
+boards, _ = s.export(os.path.join(tmp, 'lv-floor'), write_boards=True)
+broken = next(b for b in boards if b['id'] == 'src').get('broken_ties', [])
+check('flip: a cut down to the flipped cut\'s floor keeps its depth, unlinked, and says so (crumble)',
+      not bad(s) and near(ztop_at(s, 'src', 65, 55), 14) and [t['kind'] for t in broken] == ['pocket_floor'],
+      (bad(s), ztop_at(s, 'src', 65, 55), broken))
+s.sync(floored + [dict(id='f6', type='property_edit', body='src', object=lf_cut['edit']['object'], property='Length',
+                       value='÷-2', mode='value', expected=lf_cut['edit']['expected']), move('low', (0, 0, 4), 'mvf')])
+check('flip: and stays put when the low board moves', not bad(s) and near(ztop_at(s, 'src', 65, 55), 14),
+      (bad(s), ztop_at(s, 'src', 65, 55)))
+s.sync(linked)
+
 # ---------- 2a. units: a linked length stays a length (William, PR #10) ----------
 for name, value, mode in (('÷ a length (/2 mm)', '÷2 mm', 'value'), ('/ a length (/ 2mm)', '/ 2mm', 'value'),
                           ('÷ an area', '÷2 mm^2', 'value'), ('÷ a length in an expression', '÷ (2 mm)', 'value'),

@@ -324,6 +324,7 @@ class LinkActions:
                 new.addProperty(feat.getTypeIdOfProperty(name), name, "Napkin", "")
                 setattr(new, name, getattr(feat, name))
         new.SSTieFactor = factor
+        new.SSTiedTo = feat.SSTiedBoard if kind == "PartDesign::Pocket" else ""   # as `tie_to_face` marks a tied cut
         new.Visibility = feat.Visibility
         old_name, tip = feat.Name, body.Tip == feat
         for user in [o for o in feat.InList if o not in (body, new)]:
@@ -340,10 +341,19 @@ class LinkActions:
             for path, text in list(getattr(user, "ExpressionEngine", [])):
                 import re
                 turned = re.sub(rf"(?<![\w.]){re.escape(old_name)}(?=\.)", new.Name, text)
-                if turned != text:
+                if turned == text:
+                    continue
+                if path == "Length" and user.TypeId in ("PartDesign::Pocket", "PartDesign::Pad"):
+                    # a cut down to this cut's floor (T59): the floor is gone, so it keeps its depth, unlinked
+                    self.break_length_link(user, user.Length.Value)
+                else:
                     user.setExpression(path, turned)
         if tip:
             body.Tip = new
+        for path, _ in list(feat.ExpressionEngine):
+            # FreeCAD keeps a removed object for undo, expressions and all, and its `Pad002.Length` binding would
+            # write to the next object given that name (challenger, round 1): it goes without them
+            feat.setExpression(path, None)
         body.removeObject(feat)
         self.doc.removeObject(old_name)
         return new
