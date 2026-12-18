@@ -508,7 +508,7 @@ class ModelNames:
             steps.append(step)
         return dict(steps=steps, step=at)
 
-    def group_steps(self, members):
+    def group_steps(self, members, selected=""):
         """A group's history (T347), by the board's own formula: the shape steps of every shape the group holds, in
         the order they were made. One shape (a component, a pair mirrored from one board, a row of boards) gives
         exactly that board's steps. Several (William's mirrored pair of two boards) interleave in the order FreeCAD
@@ -532,6 +532,8 @@ class ModelNames:
             found = self.board_steps(obj)
             for i, step in enumerate(found["steps"]):
                 step["at"] = {obj.BodyId: i + 1}
+                if obj.BodyId != selected:
+                    step["ops"] = []    # Apply just this step goes to the selected board, which only copies this one
             return found
         merged = []                     # (when made, shape, place on its own board, feature)
         for s, (obj, definition) in enumerate(shapes):
@@ -546,7 +548,7 @@ class ModelNames:
             tip = single_board_tip(definition)
             names = [f.Name for f in chain]
             tips.append(names.index(tip.Name) + 1 if tip is not None and tip.Name in names else len(chain))
-        steps, counts, fallback = [], [0] * len(shapes), 0
+        steps, counts = [], [0] * len(shapes)
         names = [self.board_name(obj) for obj, _ in shapes]
         for k, (_, s, i, feat) in enumerate(merged):
             obj = shapes[s][0]
@@ -557,14 +559,13 @@ class ModelNames:
                         else f"{names[s]} ({board_label(obj.BodyId)})",
                         at={o.BodyId: max(c, 1) for (o, _), c in zip(shapes, counts)},
                         error="" if valid else (feat.getStatusString() or "FreeCAD couldn't build this step"))
-            if i + 1 == tips[s]:
-                fallback = max(fallback, k + 1)
             steps.append(step)
-        # The shown step is the last whose `at` is where the shapes are now: the steps before a later board's first
-        # leave the group just as that first does (a board can't go back to before it was made), so they show it.
-        # Shapes stepped one by one to no common point show the latest step any of them is at.
+        # The shown step is the last whose `at` every shape has reached: where they all are after a group click (the
+        # steps before a later board's first leave the group just as that first does, so they show it), and, when a
+        # board was stepped back on its own, the last step before it, so a click on any later step brings it forward.
         now = {obj.BodyId: tip for (obj, _), tip in zip(shapes, tips)}
-        shown = max((k + 1 for k, step in enumerate(steps) if step["at"] == now), default=fallback)
+        shown = max((k + 1 for k, step in enumerate(steps) if all(now[b] >= at for b, at in step["at"].items())),
+                    default=1)
         return dict(steps=steps, step=shown)
 
     def step_ops(self, feat):

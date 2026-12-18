@@ -232,6 +232,17 @@ func _test_history_tree() -> void:
 		d.model_history_tree.rail_path() == ["", a.id, last.id] and d.model_history_tree.nodes[last.id].op.prev_step == 4
 		and not d.model_history_tree.nodes.has(first.id) and not d.model_history_tree.nodes.has(abandoned.id)
 		and d.model_history_tree.nodes[a.id].children == [last.id])
+	var g1 := d.scrub_board("b1", 1, 3, {"b1": 1, "b2": 1})
+	var g2 := d.scrub_board("b1", 2, 1, {"b1": 1, "b2": 1})
+	d.merge_board_scrubs("b1 group")
+	var kept := d.ops.size()
+	d.merge_board_scrubs("b1")
+	var own := d.scrub_board("b1", 1, 2)
+	d.merge_board_scrubs("")
+	check("T347 a group's clicks stay a run of their own: leaving the group for its first board merges them into one "
+		+ "group click, and that board's own click after it stays its own",
+		kept == 4 and d.ops.slice(-2) == [g2, own] and not d.ops.has(g1) and g2.prev_step == 3
+		and g2.members == {"b1": 1, "b2": 1} and not own.has("members"))
 	d.on_opened({"ops": [a, b, move], "undo_floor": 1}, true)
 	check("reopening starts one path at the file's undo floor",
 		d.model_history_tree.rail_path() == ["", b.id, move.id] and not d.model_history_tree.nodes.has(a.id)

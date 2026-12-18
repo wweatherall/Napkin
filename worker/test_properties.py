@@ -1051,6 +1051,16 @@ check('T347 a click on an early group step takes the cut away and shows the last
 asm_s.sync(cut_ops)
 check('T347 undo puts the group back at its last step',
       abs(asm_s.model.world_shape(asm_s.model.body('b1')).Volume - full) < 1e-6 and group_history()['step'] == 3)
+alone = cut_ops + [dict(id='t347_alone', type='set_board_tip', body='b1', step=1, prev_step=2)]
+asm_s.sync(alone)
+check('T347 a board stepped back on its own shows in its group as the last step both boards are at',
+      group_history()['step'] == 2)
+asm_s.sync(alone + [dict(id='t347_fwd', type='set_board_tip', body='b1', step=3, prev_step=2,
+                         members={'b1': 2, 'b2': 1})])
+check('T347 a click on the group\'s last step then brings the board forward again',
+      asm_s.status()[-1]['status'] == 'ok' and group_history()['step'] == 3
+      and abs(asm_s.model.world_shape(asm_s.model.body('b1')).Volume - full) < 1e-6)
+asm_s.sync(cut_ops)
 from op_contracts import validate
 check('T347 a members map of anything but whole steps is refused',
       validate(dict(tip_ops[-1], members={'b1': 'one'})) and validate(dict(tip_ops[-1], members={}))

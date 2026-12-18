@@ -45,9 +45,12 @@ func has_current_snapshot() -> bool:
 
 
 func _on_selection_changed() -> void:
-	# When you leave a board, its Board history clicks become one Undo step (U06).
+	# When you leave a board, its Board history clicks become one Undo step (U06). A group's clicks are a run of their
+	# own (T347), so leaving the group for one of its boards merges them too.
 	var picked := _selection.selection
-	_document.merge_board_scrubs(picked[0] if not _selection.inspection_unit().is_empty() else "")
+	var unit := _selection.inspection_unit()
+	var keep: String = "" if unit.is_empty() else picked[0] + (" group" if unit.kind != "board" else "")
+	_document.merge_board_scrubs(keep)
 	request()
 
 

@@ -350,9 +350,11 @@ func _steps() -> Array:
 
 
 func step_members(step: int) -> Dictionary:
-	"""A Group history step's `at` (T347): where a click on it leaves each shape in the group ({} for a board's)."""
+	"""A Group history step's `at` (T347): where a click on it leaves each shape in the group. {} for a board's, and for
+	a group whose one shape is the selected board itself: its click is a board's."""
 	var steps := _steps()
-	return steps[step - 1].get("at", {}) if step >= 1 and step <= steps.size() else {}
+	var at: Dictionary = steps[step - 1].get("at", {}) if step >= 1 and step <= steps.size() else {}
+	return {} if at.size() == 1 and at.has(str(data.get("body", ""))) else at
 
 
 func history_feature(body: String, step: int) -> String:
