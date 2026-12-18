@@ -1578,3 +1578,6 @@
 ### 2026-12-18 07:14 — H636 (claude, claude-alder-1218-070401, first submit)
 - **How was working on this job in our code base?** The brief was precise and its list of broken rows was a ready test oracle. The one place it was off (H611 as a Duet job) was settled by the archive's own Response line, which was easy to find.
 - **Any improvements you can think of?** integrate.py could call record-pr when it merges a GitHub PR, so the Duet route records itself; and Duet sessions could log their quota into napkin-usage.jsonl so duet gets a cost.
+### 2026-12-18 07:03 — H635 (claude, bbf4bb21-dfb2-4812-a0a8-d620d41d2220, first submit)
+- **How was working on this job in our code base?** Clear: the listed entries and the mismatch records were enough to work from without reading the whole feedback file. Checking each point was one grep per claim against main. No P22 fix was made; docs-only change.
+- **Any improvements you can think of?** The brief title says 30 entries but the Entries list holds 23; the digest should print the count it lists and mark each entry closed-in or open, so the worker does not re-check closed ones.
