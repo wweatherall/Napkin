@@ -1885,7 +1885,7 @@
       "file": "worker/test_drawing_sheet.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 0.33,
+      "seconds": 0.37,
       "checks": [
         "--paper=a4: a 297 210 mm sheet named A4 in the title block, everything inside its border",
         "--paper=letter: a 279.4 215.9 mm sheet named LETTER in the title block, everything inside its border",
@@ -1904,6 +1904,7 @@
         "456 x 200 x 100 mm is just past what fits Letter at 1:10, so 1:20",
         "CairoSVG gets the sheet's SVG for the PDF and a 2400 px wide PNG",
         "Letter by default: views at 1:25, the largest scale that leaves room for two rows of part cards; isometric 0.07; parts no more than 1:4; lines 0.35 mm",
+        "a CJK name is cut to its card as the font draws it, never inside a letter",
         "a PNG render that raises ends its painter too",
         "a copy that fails leaves no temporary file behind",
         "a destination that is OUTDIR itself isn't an export; no renderer writes only SVG and cut list",
@@ -1911,12 +1912,14 @@
         "a long part name is cut to its card's width with an ellipsis, so labels don't run into the next card",
         "a model too big for any scale draws at 1:1000 rather than failing",
         "a model with no journal asks for a save",
+        "a name with combining accents is cut to its card as the font draws it, never inside a letter",
         "a render that raises still ends the painter and passes the error on",
         "a renderer that writes an invalid PDF fails the run and clears every scratch output",
         "a renderer that writes an invalid PNG fails the run and clears every scratch output",
         "a short model: no legs, no seat height; part cards 44 x 64 mm when there's room, small parts at 1:4",
         "a single board makes a one-row cut list",
         "a tall model's isometric shrinks to fit the top of the right column, centred in it, above the cut list",
+        "an all-caps name is cut to its card as the font draws it, never inside a letter",
         "an empty destination argument means no export",
         "an export that can't land fails the run and clears the scratch outputs",
         "an unknown paper prints the usage",
@@ -5831,6 +5834,10 @@
       "file": "worker/test_board_kinds.py"
     },
     {
+      "name": "a CJK name is cut to its card as the font draws it, never inside a letter",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "a FreeCAD save changing only a property (no geometry) while closed opens external",
       "file": "worker/test_link_composite.py"
     },
@@ -6325,6 +6332,10 @@
     {
       "name": "a name can't run anything (it's quoted)",
       "file": "tools/test_start_worker.py"
+    },
+    {
+      "name": "a name with combining accents is cut to its card as the font draws it, never inside a letter",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "a new action ends redo",
@@ -6969,6 +6980,10 @@
     {
       "name": "an action stops the running check",
       "file": "worker/test_save_check.py"
+    },
+    {
+      "name": "an all-caps name is cut to its card as the font draws it, never inside a letter",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "an amendment reuses the removed ID without allocating another serial",

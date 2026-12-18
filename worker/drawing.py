@@ -13,6 +13,7 @@ import shutil
 import struct
 import sys
 import tempfile
+import unicodedata
 from collections import OrderedDict
 from textwrap import wrap
 from xml.sax.saxutils import escape
@@ -181,10 +182,31 @@ CARD_GAP = 4.0
 LINE = 0.35              # visible-line weight on paper, mm
 
 
+def char_em(c):
+    """An upper bound on a character's width in em for DejaVu Sans, the sheet's font (T278)."""
+    if unicodedata.combining(c) or c in "\u200d\ufe0f":
+        return 0.0
+    if unicodedata.east_asian_width(c) in "WF":
+        return 1.0
+    for chars, em in ((" .,:;'|!iIjJl", 0.32), ("frt()-", 0.42), ("MWmw\u2026", 1.0)):
+        if c in chars:
+            return em
+    return 0.64 if c.islower() else 0.8
+
+
 def fit_label(text, width, size=2.6):
-    """Cut a label to about `width` mm at font `size`, ending in an ellipsis (T278)."""
-    room = max(1, int(width / (0.55 * size)))
-    return text if len(text) <= room else text[:room - 1].rstrip() + "\u2026"
+    """Cut a label to fit `width` mm at font `size`, ending in an ellipsis, never inside an accented
+    letter or a joined emoji (T278)."""
+    if sum(map(char_em, text)) * size <= width:
+        return text
+    room = width / size - char_em("\u2026")
+    k, used = 0, 0.0
+    while k < len(text) and used + char_em(text[k]) <= room:
+        used += char_em(text[k])
+        k += 1
+    while 0 < k < len(text) and (char_em(text[k]) == 0.0 or text[k - 1] == "\u200d"):
+        k -= 1
+    return text[:k].rstrip() + "\u2026"
 
 
 def num(v):

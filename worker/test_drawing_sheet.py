@@ -15,6 +15,7 @@ import struct
 import sys
 import tempfile
 import types
+import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
@@ -715,9 +716,30 @@ root = ET.fromstring(sheet) if sheet else None
 card_w = [float(r.get("width")) for r in root.iter(SVG + "rect") if r.get("class") == "part-box"] if sheet else []
 labels = [t.text for t in root.iter(SVG + "text") if t.get("font-size") == "2.6"
           and not (t.text or "")[:1].isdigit()] if sheet else []
+# DejaVu Sans advance widths in em, measured from the font (not drawing.py's table); 1.0 for anything else,
+# which covers a CJK character and the ellipsis
+DEJAVU = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ (x)", (0.684, 0.686, 0.698, 0.77, 0.632, 0.575, 0.775, 0.752, 0.295,
+              0.295, 0.656, 0.557, 0.863, 0.748, 0.787, 0.603, 0.787, 0.695, 0.635, 0.611, 0.732, 0.684, 0.989,
+              0.685, 0.611, 0.685, 0.318, 0.39, 0.592, 0.39)),
+              **dict(zip("abcdefghijklmnopqrstuvwyz\u0301", (0.613, 0.635, 0.55, 0.635, 0.615, 0.352, 0.635, 0.634,
+                         0.278, 0.278, 0.579, 0.278, 0.974, 0.634, 0.612, 0.635, 0.635, 0.411, 0.521, 0.392, 0.634,
+                         0.592, 0.818, 0.592, 0.525, 0.0))))
+drawn = lambda text: sum(DEJAVU.get(c, 1.0) for c in text) * 2.6
 check("a long part name is cut to its card's width with an ellipsis, so labels don't run into the next card",
-      len(card_w) == 6 and len(labels) == 6 and all(l.endswith("\u2026") and len(l) * 0.55 * 2.6 <= w - 2 + 1e-6
+      len(card_w) == 6 and len(labels) == 6 and all(l.endswith("\u2026") and drawn(l) <= w - 2 + 1e-6
                                                     for l, w in zip(labels, card_w)), (card_w, labels))
+for comp, kind in (("DRAWER FRONT LEFT SIDE PANEL", "an all-caps name"), ("抽屉前板左侧面板抽屉前板", "a CJK name"),
+                   ("Cafe\u0301 cafe\u0301 cafe\u0301 cafe\u0301", "a name with combining accents")):
+    sheet_of(300, 200, 150, 6, comp=comp)
+    nd, err, _ = run_drawing([out, model])
+    sheet = open(os.path.join(out, "drawing.svg")).read() if err is None else ""
+    root = ET.fromstring(sheet) if sheet else None
+    card_w = [float(r.get("width")) for r in root.iter(SVG + "rect") if r.get("class") == "part-box"] if sheet else []
+    labels = [t.text for t in root.iter(SVG + "text") if t.get("font-size") == "2.6"
+              and not (t.text or "")[:1].isdigit()] if sheet else []
+    check(f"{kind} is cut to its card as the font draws it, never inside a letter",
+          len(labels) == 6 and all(l.endswith("\u2026") and drawn(l) <= w - 2 + 1e-6 and not unicodedata.combining(l[-2])
+                                   for l, w in zip(labels, card_w)), (card_w, labels))
 
 # a cut list longer than the sheet: the rows that fit, then a line pointing at the CSV, and the ops stay above the title
 sheet_of(20, 20, 20, 40)
