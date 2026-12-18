@@ -3326,5 +3326,26 @@ finally:
     shutil.rmtree(_wt596_other, ignore_errors=True)
     shutil.rmtree(_r596, ignore_errors=True)
 
+def _resume_skips_own():
+    """The integrator relaunching a stalled job never resumes its own session, even when it looked inside the job's
+    worktree last (2026-12-18: H619 was resumed as the integrator's conversation)."""
+    d = tempfile.mkdtemp()
+    try:
+        wt = os.path.join(d, "h900")
+        os.makedirs(wt)
+        with open(os.path.join(d, "sessions.jsonl"), "w") as f:
+            f.write(json.dumps({"ts": 1000, "session_id": "worker-sid", "cwd": wt}) + "\n")
+            f.write(json.dumps({"ts": 2000, "session_id": "integrator-sid", "cwd": wt}) + "\n")
+        before = job.find_resume_command("claude", wt, claude_dir=d)
+        after = job.find_resume_command("claude", wt, claude_dir=d, exclude={"integrator-sid"})
+        return before, after
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+_before, _after = _resume_skips_own()
+check("relaunch: the newest session in the worktree is chosen, unless it is the caller's own",
+      _before == "claude --resume integrator-sid" and _after == "claude --resume worker-sid", (_before, _after))
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
