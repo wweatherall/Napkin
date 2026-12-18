@@ -68,6 +68,7 @@ func line_material() -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = WAVE_LINES
 	mat.set_shader_parameter("width_px", pres.LINE_PX * pres.m.line_scale)
+	mat.set_shader_parameter("taper", pres.EDGE_TAPER)
 	mat.set_shader_parameter("bias", pres.m.overlay_bias)
 	mat.set_shader_parameter("softness", SOFTNESS)
 	mat.set_shader_parameter("reject_dur", REJECT_DUR)

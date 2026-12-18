@@ -503,6 +503,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | draft_alpha | `0.55` | Opacity of draft (unconfirmed) boards. | viewport/main.gd | W05 | Code |
 | DRAG_PX | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
 | EDGE_PX | `8.0` | On-edge snap radius on screen, pixels. | viewport/preferences.gd | I18 | Preferences |
+| EDGE_TAPER | `Vector3(0.5, 1.0, 6.0)` | Board edges' width at far distance, as a fraction of full width; near and far in metres from the camera | viewport/presenter.gd | T395 | Code |
 | FEEDBACK_DIGEST_AT | `30` | Unread worker feedback entries that queue a digest job | tools/job.py | P93, P108: William, 2026-12-13, 30, was 10 | Code |
 | FEEDBACK_QUIET_MINUTES | `30` | Minutes of quiet after William's last unread feedback bundle before queueing a digest job | tools/job.py | P93 | Code |
 | FIT_PAUSE_DEG | `2.0` | Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face | worker/plane_fit.py | I76 | Code |

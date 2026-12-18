@@ -137,7 +137,7 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 			mesh.surface_set_material(0, mat)
 		mi.mesh = mesh
 		pres.add_collision(mi, "body_id", bid)
-	var edges: MeshInstance3D = pres.lines(parts[2], Color(0.08, 0.08, 0.08))
+	var edges: MeshInstance3D = pres.lines(parts[2], Color(0.08, 0.08, 0.08), pres.LINE_PX, -1.0, false, true)
 	mi.add_child(edges)
 	mi.set_meta("body_mesh", true); mi.set_meta("edges", edges)
 	return {"node": mi, "bid": bid, "tris": tris, "verts": parts[3], "edges": parts[2]}

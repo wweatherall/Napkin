@@ -22,6 +22,9 @@ const BoardView := preload("res://board_view.gd")
 static var _Inference = load("res://inference.gd")
 const LINE_SHADER := preload("res://line.gdshader")
 const LINE_PX := 1.5  # tunable: Width of board edges, outlines and previews, in points (doubled on a Retina screen). (W12)
+# Board edges thin with distance (H623): (floor, near m, far m). Full width within near m of the camera, floor times it
+# beyond far m. Floor 1 turns it off. Grid and axes don't taper (they don't pass it).
+const EDGE_TAPER := Vector3(0.5, 1.0, 6.0)  # tunable: Board edges' width at far distance, as a fraction of full width; near and far in metres from the camera (T395)
 const WOOD := preload("res://wood.gdshader")
 # Rendering constants (T88: moved from main.gd, which keeps the old names)
 const DEFAULT_BASE := Color(0.82, 0.80, 0.76)   # a board's colour before FreeCAD says (tools start waves with it)
@@ -118,17 +121,19 @@ func clear_face_highlight() -> void:
 	if is_instance_valid(_face): _face.mesh = null
 
 
-var _line_mats := {}          # [color, width, bias] -> ShaderMaterial, shared
+var _line_mats := {}          # [color, width, bias, dashed, model_dashed, taper] -> ShaderMaterial, shared
 
 
-func _line_mat(color: Color, width_pt: float, bias: float, dashed := false, model_dashed := false) -> ShaderMaterial:
-	var key := [color, width_pt, bias, dashed, model_dashed]
+func _line_mat(color: Color, width_pt: float, bias: float, dashed := false, model_dashed := false, taper := false) -> ShaderMaterial:
+	var key := [color, width_pt, bias, dashed, model_dashed, taper]
 	if not _line_mats.has(key):
 		var material := ShaderMaterial.new()
 		material.shader = LINE_SHADER
 		material.set_shader_parameter("color", color)
 		material.set_shader_parameter("width_px", width_pt * m.line_scale)
 		material.set_shader_parameter("bias", bias)
+		if taper:
+			material.set_shader_parameter("taper", EDGE_TAPER)
 		if dashed:
 			material.set_shader_parameter("dash_px", DASH_PT * m.line_scale)
 			material.set_shader_parameter("gap_px", GAP_PT * m.line_scale)
@@ -142,17 +147,17 @@ func _line_mat(color: Color, width_pt: float, bias: float, dashed := false, mode
 
 
 ## Line segments (pairs of model-space points) as anti-aliased strips a fixed width on screen (line.gdshader).
-func lines(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0, dashed := false) -> MeshInstance3D:
+func lines(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0, dashed := false, taper := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	if segs_m.size() < 2:
 		return mi
-	mi.mesh = line_mesh(segs_m, color, width_pt, bias, dashed)
+	mi.mesh = line_mesh(segs_m, color, width_pt, bias, dashed, false, taper)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 0.05      # the strip is a little wider than its segment on screen
 	return mi
 
 func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0, dashed := false,
-		model_dashed := false) -> ArrayMesh:
+		model_dashed := false, taper := false) -> ArrayMesh:
 	var n := segs_m.size() / 2
 	var verts := PackedVector3Array(); verts.resize(n * 4)
 	var other := PackedFloat32Array(); other.resize(n * 16)
@@ -177,7 +182,7 @@ func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bi
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {},
 		Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
-	mesh.surface_set_material(0, _line_mat(color, width_pt, m.overlay_bias if bias < 0.0 else bias, dashed, model_dashed))
+	mesh.surface_set_material(0, _line_mat(color, width_pt, m.overlay_bias if bias < 0.0 else bias, dashed, model_dashed, taper))
 	return mesh
 
 
