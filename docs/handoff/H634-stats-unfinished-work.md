@@ -1,6 +1,6 @@
 ### H634 — Coder stats: charge unfinished work, read small quota, fix H633's row (T406)
 
-Author: opus-integrator | Date: 2026-12-18 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-18 | Status: answered | For: medium
 Kind: fix
 Item: T406
 Completes: T406
@@ -85,4 +85,4 @@ Origin: H563 brief — its brief asked for "weekly quota per job" from `quota_we
 Origin: older — the bare "Response: text" lines that left H633's (and H620's, H632's, H611's) departures and origins empty go back to RESPONSE_HEADING (H105, before H200), which only knew headings.
 Changed from the brief: `_response_body` widened past the H633 case (H620/H632/H611/H616 had the same miss), and refresh run on every H200+ row (fills gaps only, see above). `Finishes:` is also printed by `integrate.py review`.
 Follow-up: docs/integrator.md (not in Touches) could say, where it describes writing an item's jobs, that the brief filing a job's leftovers carries `Finishes: H0NN`; review already prints the reminder.
-Result: Finishes chain, partial mark and weekly estimate in the review; H633's row re-recorded (origin H215 brief); H620–H629 corrected above.
+Result: d2e92963; quick test passed (tools-only: integrate 269/0, handoff 47/0, all tool suites green); Finishes chain, partial mark and weekly estimate in the review; H633's row re-recorded (origin H215 brief); H620–H629 corrected above.
