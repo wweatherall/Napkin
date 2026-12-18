@@ -512,31 +512,41 @@ class LinkActions:
         a, b = vec(tape["a"]["point"]), vec(tape["b"]["point"])
         return self.tape_measure(a, b, tape.get("along")) * factor
 
-    def link_tape(self, obj, path, owner, tape):
+    def link_tape(self, obj, path, owner, tape, *, name=None, expression=True):
         """Tie `obj.path` to a tape measurement (William, 2026-12-17). The value is already written (object_properties
-        checks and writes it as a typed value); this stores the ends and sets the expression that keeps it live."""
+        checks and writes it as a typed value); this stores the ends and sets the expression that keeps it live.
+        H625: `expression=False` adds a reference the cell's formula will name itself (a token, `name` its VarSet
+        name): the cell's value and formula stay as they are, and the tape's own reading is the reference's reading."""
         import json
+        import re
         ends = [self.tape_anchor(tape[k]["point"], tape[k].get("body", "")) for k in ("a", "b")]
         if path.startswith("Placement.") and _follows_placement(obj):
             raise OpError("This board's position follows its group: move the group, or measure into another value")
         if self._tape_loops(owner, ends):
             raise OpError("This tape link would loop back: it measures the board it sets, or one that follows it")
-        old = self.tape_link(obj, path)
-        if old is not None:
-            self.doc.removeObject(old.Name)
+        if expression:
+            for old in self.tape_links_of(obj, path):
+                self.doc.removeObject(old.Name)
+        elif float(tape.get("factor", 1.0)) != 1.0:
+            raise OpError("A share goes after the reference in the formula: type ÷N there")
+        if name is not None and not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            raise OpError("A reference needs a plain name")
+        if name is not None and self.doc.getObject(name) is not None:
+            raise OpError("That reference is already in the model")
         if path == "Constraints.Radius" and _expr_path(obj, path) != path:
             obj.renameConstraint(_radius_index(obj), "Radius")    # a round board's radius gets the name its cell uses
         a, b = (self.tape_point(e) for e in ends)
         distance = self.tape_measure(a, b, tape.get("along"))
         along, along_body = self._tape_along_spec(tape.get("along"), tape.get("along_body", ""))
-        link = self.doc.addObject("App::VarSet", "TapeLink")
+        link = self.doc.addObject("App::VarSet", name or "TapeLink")
         link.Label = f"Tape link: {obj.Label} {path}"
         add_props(link, SSRole=self.TAPE_ROLE, SSTarget=obj.Name, SSPath=path, SSOwner=owner,
                   SSEndA=json.dumps(ends[0]), SSEndB=json.dumps(ends[1]), SSAlong=along, SSAlongBody=along_body,
                   Share=float(tape.get("factor", 1.0)))
         link.addProperty("App::PropertyLength", "Distance", "Napkin")
         link.Distance = distance
-        obj.setExpression(_expr_path(obj, path), f"{link.Name}.Distance * {link.Name}.Share")
+        if expression:
+            obj.setExpression(_expr_path(obj, path), f"{link.Name}.Distance * {link.Name}.Share")
         return link
 
     def _tape_along_spec(self, along, body_id):
@@ -576,7 +586,7 @@ class LinkActions:
             return []
         named, reach = self._op_reach(op)
         bodies = self.bodies()
-        held = []
+        held, formulas = [], {}
         for link in links:
             obj = self.doc.getObject(link.SSTarget)
             if obj is None:
@@ -586,7 +596,10 @@ class LinkActions:
                 continue
             # a board's own position (not a sketch's inside it) goes with whatever places the board after the op
             placed = link.SSPath.startswith("Placement.") and owner is not None and owner.Name == obj.Name
-            held.append((link.Name, obj.Name, link.SSPath, _read_plain(obj, link.SSPath), placed))
+            cell = (obj.Name, link.SSPath)
+            if cell not in formulas:     # the formula as it stood: a cell with several references holds one formula
+                formulas[cell] = self.cell_expression(obj, link.SSPath)
+            held.append((link.Name, obj.Name, link.SSPath, _read_plain(obj, link.SSPath), placed, formulas[cell]))
             obj.setExpression(_expr_path(obj, link.SSPath), None)
         return held
 
@@ -615,9 +628,11 @@ class LinkActions:
         return named, reach
 
     def settle_tape_links(self, held, restore_all=False):
-        """After the tool's op: a value the tool changed itself keeps the tool's number and the link breaks, as typing a
-        number does (the window crumbles it); every other link goes back on."""
-        for link_name, obj_name, path, before, placed in held:
+        """After the tool's op: a value the tool changed itself keeps the tool's number and the links break, as typing a
+        number does (the window crumbles them); every other cell goes back on, with its formula (H625: a cell with
+        several references keeps them all, a reference the op removed breaks alone)."""
+        cells, dead = {}, {}
+        for link_name, obj_name, path, before, placed, formula in held:
             link, obj = self.doc.getObject(link_name), self.doc.getObject(obj_name)
             if link is None:
                 continue
@@ -627,31 +642,48 @@ class LinkActions:
                 board = self.bodies().get(link.SSOwner)
                 if board is not None and hasattr(board, "setExpression") and _read_plain(board, path) is not None:
                     link.SSTarget, obj = board.Name, board
+            if obj is not None and not restore_all:
+                obj = self._tape_reseat(link, obj)
             if obj is None:
+                # what it set is gone (a row made from a copy replaces the copy's instance), or no single object fits
+                # (a copy with two sketches like it): the link breaks, and the window crumbles it
                 if not restore_all:
-                    # what it set is gone (a row made from a copy replaces the copy's instance): the link breaks,
-                    # and the window crumbles it
+                    dead[link.Name] = self.tape_link_value(link)
                     self.doc.removeObject(link.Name)
                 continue
-            if not restore_all:
-                obj = self._tape_reseat(link, obj)
-                if obj is None:
-                    # no single object fits (a copy with two sketches like it): break the link rather than leave it
-                    # pointing at a cell it no longer sets; the window crumbles it
-                    self.doc.removeObject(link.Name)
-                    continue
+            cell = cells.setdefault((obj.Name, _expr_path(obj, path)), dict(obj=obj, path=path, before=before,
+                                                                            formula=formula, links=[]))
+            cell["links"].append(link)
+        for cell in cells.values():
+            obj, path = cell["obj"], cell["path"]
+            links = cell["links"]
             if not restore_all and _has_expression(obj, _expr_path(obj, path)):
                 # the tool gave the value a formula of its own (grouping makes a position follow the group): the
-                # tool's formula stays and the link breaks
-                self.doc.removeObject(link.Name)
+                # tool's formula stays and the links break
+                for link in links:
+                    self.doc.removeObject(link.Name)
                 continue
-            now = _read_plain(obj, path)
-            if restore_all or now is None or before is None or abs(now - before) <= 1e-7 \
-                    or abs(now - self._tape_reading(link) * float(link.Share)) <= 1e-6:
-                # left alone, or moved together with the boards it measures (a whole carcass moved): still true
-                obj.setExpression(_expr_path(obj, path), f"{link.Name}.Distance * {link.Name}.Share")
+            now, before = _read_plain(obj, path), cell["before"]
+            single = len(links) == 1 and cell["formula"] in (None, self._single_tape_text(links[0]))
+            if single:
+                moved_with = now is not None and before is not None and \
+                    abs(now - self._tape_reading(links[0]) * float(links[0].Share)) <= 1e-6
             else:
-                self.doc.removeObject(link.Name)
+                moved_with = False
+            kept = restore_all or now is None or before is None or abs(now - before) <= 1e-7 or moved_with
+            if not kept:
+                for link in links:
+                    self.doc.removeObject(link.Name)
+                continue
+            text = cell["formula"] or self._single_tape_text(links[0])
+            for name, value in dead.items():
+                text = _replace_tape_token(text, name, value)
+            if self.referenced_tape_names(text):
+                obj.setExpression(_expr_path(obj, path), text)
+            else:
+                value = self._evaluate_length(obj, text)
+                obj.setExpression(_expr_path(obj, path), None)
+                _write_plain(obj, path, value)
 
     def _tape_reading(self, link):
         """What a link reads with its ends where they are now (nan when an end is gone)."""
@@ -685,13 +717,60 @@ class LinkActions:
         return obj
 
     def unlink_tape(self, link):
-        """The break rule for a tape link: the value stays at what it is now as a plain number, the link goes."""
+        """The break rule for a tape link (H625, per reference): a reference the cell's formula names breaks alone, its
+        place in the formula taking the number it reads now while the other references stay live; a cell with no
+        reference left becomes a plain number. A link the formula doesn't name just goes."""
         obj = self.doc.getObject(link.SSTarget)
-        if obj is not None:
-            value = self.tape_link_value(link)
-            obj.setExpression(_expr_path(obj, link.SSPath), None)
-            _write_plain(obj, link.SSPath, value)
+        text = self.cell_expression(obj, link.SSPath) if obj is not None else None
+        if obj is not None and text is not None and link.Name in self.referenced_tape_names(text):
+            if text.strip() == self._single_tape_text(link):
+                value = self.tape_link_value(link)
+                obj.setExpression(_expr_path(obj, link.SSPath), None)
+                _write_plain(obj, link.SSPath, value)
+            else:
+                text = _replace_tape_token(text, link.Name, self.tape_link_value(link))
+                if self.referenced_tape_names(text):
+                    obj.setExpression(_expr_path(obj, link.SSPath), text)
+                else:
+                    value = self._evaluate_length(obj, text)
+                    obj.setExpression(_expr_path(obj, link.SSPath), None)
+                    _write_plain(obj, link.SSPath, value)
         self.doc.removeObject(link.Name)
+
+    @staticmethod
+    def _single_tape_text(link):
+        return f"{link.Name}.Distance * {link.Name}.Share"
+
+    def tape_links_of(self, obj, path):
+        """Every tape reference a cell holds (H625: a cell can hold several, with maths between them)."""
+        return [link for link in self.tape_links() if link.SSTarget == obj.Name and link.SSPath == path]
+
+    def cell_expression(self, obj, path):
+        """The formula a native length cell holds now, or None for a plain value."""
+        want = _expr_path(obj, path)
+        for p, e in getattr(obj, "ExpressionEngine", []) or []:
+            if p.lstrip(".") == want:
+                return e
+        return None
+
+    def referenced_tape_names(self, text):
+        """Names of the tape references (VarSets) a formula names."""
+        import re
+        return {link.Name for link in self.tape_links()
+                if re.search(rf"(?<![A-Za-z0-9_]){re.escape(link.Name)}\.", text or "")}
+
+    def drop_unreferenced_tape_links(self, obj, path):
+        """A cell's tape references its formula no longer names (a token the user deleted) go with it."""
+        text = self.cell_expression(obj, path) or ""
+        named = self.referenced_tape_names(text)
+        for link in self.tape_links_of(obj, path):
+            if link.Name not in named:
+                self.doc.removeObject(link.Name)
+
+    @staticmethod
+    def _evaluate_length(obj, text):
+        q = obj.evalExpression(text)
+        return float(getattr(q, "Value", q))
 
     @staticmethod
     def tape_link_value(link):
@@ -789,7 +868,16 @@ class LinkActions:
         factor = float(link.Share)
         return dict(kind="tape", object=link.SSTarget, property=link.SSPath, label=" to ".join(labels), face="tape",
                     factor=factor, divisor=round(1.0 / factor, 9), distance_mm=float(link.Distance.Value),
-                    can_share=True)
+                    can_share=True, reference=link.Name)
+
+
+def _replace_tape_token(text, name, value):
+    """A formula with one tape reference broken (H625): `Name.Distance` takes its last reading as a number of mm,
+    `Name.Share` (its share, already in the number) becomes 1, so the rest of the formula keeps its arithmetic."""
+    import re
+    token = re.escape(name)
+    text = re.sub(rf"(?<![A-Za-z0-9_.]){token}\.Distance(?![A-Za-z0-9_])", f"({float(value)!r} mm)", text)
+    return re.sub(rf"(?<![A-Za-z0-9_.]){token}\.Share(?![A-Za-z0-9_])", "1", text)
 
 
 def _op_strings(op):

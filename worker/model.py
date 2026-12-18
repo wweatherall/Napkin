@@ -62,9 +62,10 @@ CONTRACTS = [
             "object": {"kind": "nonempty string"},
             "property": {"kind": "nonempty string"},
             "value": {"kind": "any"},
-            "mode": {"kind": "string", "choices": ["value", "expression"]},
+            "mode": {"kind": "string", "choices": ["value", "expression", "token"]},
             "expected": {"required": False, "kind": "PropertySnapshot", "nullable": True},
             "tape": {"required": False, "kind": "TapeMeasure"},
+            "token": {"required": False, "kind": "string"},      # H625: a token's reference name (mode "token")
             "default_unit": {"required": False, "kind": "string", "choices": ["mm", "cm", "m", "in", "ft"]},
         },
         "refers_to": ["body", "tape.a.body", "tape.b.body"],
@@ -1047,7 +1048,7 @@ class Model(*action_mixins()):
 
     def op_property_edit(self, op):
         """A native property changed in the Properties panel (T46): see object_properties.apply."""
-        if op.get("mode") not in ("value", "expression"):
+        if op.get("mode") not in ("value", "expression", "token"):
             raise OpError(f"unknown property_edit mode {op.get('mode')!r}")
         from object_properties import apply
         return apply(self, op)
