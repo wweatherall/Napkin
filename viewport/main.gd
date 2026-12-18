@@ -247,6 +247,7 @@ func _ready() -> void:
 	doc.op_added.connect(pres.profiles.region_pushed)
 	properties = PropertiesController.new(doc, sel, ui.properties_panel)
 	properties.rotation_prediction = tools["rotate"].property_prediction
+	properties.light_tokens = pres.light_tokens
 	properties.rotation_drafted.connect(pres.show_selection)
 	ui.properties_panel.affected_changed.connect(pres.show_siblings)
 	ui.properties_panel.tape_target_changed.connect(_arm_tape)      # tape links: a length cell, then the tape

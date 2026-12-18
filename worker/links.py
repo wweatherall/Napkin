@@ -866,7 +866,9 @@ class LinkActions:
             board = bodies.get(end.get("body", ""))
             labels.append(board.Label if board is not None else "a point")
         factor = float(link.Share)
-        return dict(kind="tape", object=link.SSTarget, property=link.SSPath, label=" to ".join(labels), face="tape",
+        points = [self.tape_point(end) for end in self._tape_ends(link)]
+        ends = [[round(float(pt.x), 6) + 0.0, round(float(pt.y), 6) + 0.0, round(float(pt.z), 6) + 0.0] for pt in points] if all(pt is not None for pt in points) else []
+        return dict(kind="tape", ends=ends, object=link.SSTarget, property=link.SSPath, label=" to ".join(labels), face="tape",
                     factor=factor, divisor=round(1.0 / factor, 9), distance_mm=float(link.Distance.Value),
                     can_share=True, reference=link.Name)
 

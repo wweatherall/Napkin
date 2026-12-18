@@ -10,6 +10,7 @@ const Inference := preload("res://inference.gd")
 signal rotation_drafted
 
 var rotation_prediction: Callable
+var light_tokens: Callable      # H626: the presenter's `light_tokens(lights)`, the formula cell's references lit in the model
 var _document: Document
 var _selection: Selection
 var _panel: PropertyPanel
@@ -24,6 +25,7 @@ func _init(document: Document, selection: Selection, panel: PropertyPanel) -> vo
 	_panel = panel
 	_panel.refresh_requested.connect(request)
 	_panel.edit_requested.connect(_edit)
+	_panel.tokens_lit.connect(func(lights: Array): if light_tokens.is_valid(): light_tokens.call(lights))
 	_panel.select_requested.connect(_select_from_panel)
 	_panel.scrub_requested.connect(_scrub_board)
 	_panel.apply_step_requested.connect(_apply_board_step)

@@ -48,6 +48,7 @@ signal preview_changed(lines: PackedVector3Array)
 ## Tape links (William, 2026-12-17): click a length cell, pick the tape, and its first measurement goes into the cell,
 ## live. `tape_target` is the length cell clicked last; `tape_armed` while the tape waits to fill it.
 signal tape_target_changed
+signal tokens_lit(lights: Array)   # H626: [{point: [x, y, z] mm, colour: Color}] for the formula cell being edited, [] when it's left
 signal tape_requested        # T pressed in an unchanged length cell: pick the tape for it
 var tape_target := {}
 var tape_armed := false
@@ -297,6 +298,7 @@ func display(snapshot: Dictionary) -> void:
 	native_section.visible = ready_to_edit and native_toggle.button_pressed
 	_build_summary()
 	_build_values()
+	_finish_token_insert()
 	if tape_armed: _tape_note("Tape: measure for %s · Esc cancels" % tape_target.label)
 	object_picker.clear()
 	var selected := 0
@@ -1035,7 +1037,7 @@ func _build_summary() -> void:
 			if not position_tape.is_empty(): tape_rows.append(_tape_look(position_input, position_tape, "position_" + "xyz"[i]))
 			position_input.focus_entered.connect(cancel_pick)
 			position_input.text_submitted.connect(func(value):
-				edit_requested.emit({"body":data.body,"object":root.name,"property":entry.path,"value":value,"mode":"value","expected":{"value":entry.value,"expression":entry.expression}}))
+				edit_requested.emit({"body":data.body,"object":root.name,"property":entry.path,"value":value,"mode":_cell_mode(root.name, entry.path, value),"expected":{"value":entry.value,"expression":entry.expression}}))
 			_apply_on_leave(position_input)
 		field.text_submitted.connect(func(value):
 			if board.linked_axis == i:
@@ -1046,7 +1048,7 @@ func _build_summary() -> void:
 				for entry in obj.fields:
 					if entry.path not in props: continue
 					if entry.expression == "" or not _tape_link(native_name, entry.path).is_empty():
-						edit_requested.emit({"body":data.body,"object":native_name,"property":entry.path,"value":value,"mode":"value","expected":{"value":entry.value,"expression":entry.expression}})
+						edit_requested.emit({"body":data.body,"object":native_name,"property":entry.path,"value":value,"mode":_cell_mode(native_name, entry.path, value),"expected":{"value":entry.value,"expression":entry.expression}})
 					else: status.text = "Edit the existing expression in native properties."
 					return
 			status.text = "This size can't be set here; use native properties.")
@@ -1338,7 +1340,8 @@ func _tape_cell(input: LineEdit, object: String, path: String, label: String) ->
 		if event.keycode == KEY_ESCAPE and tape_armed:
 			forget_tape_target()              # Esc in the waiting cell: the tape stops waiting for it
 		elif event.keycode == KEY_T and not (event.ctrl_pressed or event.meta_pressed or event.alt_pressed \
-				or event.shift_pressed) and input.text == str(input.get_meta("applied", input.text)):
+				or event.shift_pressed) and input.text == str(input.get_meta("applied", input.text)) \
+				and not (input.has_meta("formula_links") and input.has_selection()):     # a formula's name starts with a T (H626)
 			input.accept_event()              # T in a cell left as it was picks the tape, not the letter
 			tape_requested.emit())
 	if tape_armed and tape_target.get("object", "") == object and tape_target.get("property", "") == path:
@@ -1354,17 +1357,206 @@ func _tape_cell(input: LineEdit, object: String, path: String, label: String) ->
 		input.set_meta("tape_armed", true)
 
 
+func _tape_links(object: String, path: String) -> Array:
+	"""Every tape reference the cell holds (summary.tape_links), in the order the worker lists them."""
+	var out := []
+	for link in data.get("summary", {}).get("tape_links", []):
+		if link.get("object", "") == object and link.get("property", "") == path: out.append(link)
+	return out
+
+
+func _taken_reference(name: String) -> bool:
+	for link in data.get("summary", {}).get("tape_links", []):
+		if str(link.get("reference", "")) == name: return true
+	return false
+
+
+func _finish_token_insert() -> void:
+	"""The worker has the new reference (a snapshot names it): the formula now names it too, at the cursor. A cell
+	that held one reference in the worker's own form takes it after a `+` (the maths between is the person's to edit)."""
+	if _token_insert.is_empty(): return
+	var job := _token_insert
+	_token_insert = {}
+	var links := _tape_links(job.object, job.property)
+	var fresh := -1
+	for n in links.size():
+		if str(links[n].get("reference", "")) == job.name: fresh = n
+	if fresh < 0: return
+	var text := str(job.text)
+	var caret := int(job.caret)
+	var others := links.filter(func(l): return l.get("reference", "") != job.name)
+	if _is_single_reference(text, others):
+		text = str(others[0].get("reference", "")) + ".Distance + "
+		caret = text.length()
+	var insert := "%s.Distance" % job.name
+	text = text.substr(0, caret) + insert + text.substr(caret)
+	var row := _native_row(job.object, job.property)
+	edit_requested.emit({"body": data.body, "object": job.object, "property": job.property, "value": text,
+		"mode": "expression", "expected": {"value": row.get("value", ""), "expression": row.get("expression", "")}})
+
+
+func _cell_mode(object: String, path: String, text: String) -> String:
+	"""A tape cell whose typed text names one of its own references is a formula (`expression`); anything else is a value."""
+	for piece in formula_pieces(text, _tape_links(object, path)):
+		if piece.has("ref"): return "expression"
+	return "value"
+
+
+func _is_single_reference(formula: String, links: Array) -> bool:
+	"""The plain one-reference form the worker writes for a tape cell (`Name.Distance * Name.Share`)."""
+	return links.size() == 1 and formula.strip_edges() == "%s.Distance * %s.Share" % [links[0].get("reference", ""), links[0].get("reference", "")]
+
+
+static func formula_pieces(formula: String, links: Array) -> Array:
+	"""A formula cut into pieces: {text} between references, {ref: index} for each `Name.Distance` naming one of
+	`links`' references (its place in `links` picks its colour). `Name.Share` stays as text."""
+	var names := []
+	for link in links: names.append(str(link.get("reference", "")))
+	var out := []
+	var i := 0
+	var rest_from := 0
+	while i < formula.length():
+		var hit := -1
+		var length := 0
+		if i == 0 or not (formula[i - 1] == "_" or formula[i - 1] == "." or formula[i - 1].to_upper() != formula[i - 1].to_lower() or formula[i - 1].is_valid_int()):
+			for n in names.size():
+				var token: String = names[n] + ".Distance"
+				if names[n] != "" and formula.substr(i, token.length()) == token:
+					hit = n
+					length = token.length()
+					break
+		if hit >= 0:
+			if i > rest_from: out.append({"text": formula.substr(rest_from, i - rest_from)})
+			out.append({"ref": hit, "span": formula.substr(i, length)})
+			i += length
+			rest_from = i
+		else:
+			i += 1
+	if rest_from < formula.length(): out.append({"text": formula.substr(rest_from)})
+	return out
+
+
+func _formula_row(input: LineEdit, link: Dictionary, links: Array, formula: String, key: String) -> Control:
+	"""H626, William's Numbers picture: the cell's formula as typed, each reference a rounded token in its own colour,
+	✗ and ✓ at the ends. The cell's own field holds the formula text (a reference is `Name.Distance`): the tokens
+	redraw as it is typed, Backspace after one takes the whole token away, and the model lights each reference's ends."""
+	var object := str(link.get("object", ""))
+	var path := str(link.get("property", ""))
+	input.text = formula
+	input.set_meta("applied", formula)
+	input.set_meta("formula_links", links)
+	input.tooltip_text = "A formula over tape references: type maths between them · Return ✓ · Esc ✗"
+	var box := HBoxContainer.new()
+	box.name = "formula_" + key
+	box.alignment = BoxContainer.ALIGNMENT_END
+	var cancel := Button.new()
+	cancel.name = "formula_cancel"
+	cancel.text = "✗"
+	cancel.flat = true
+	cancel.focus_mode = Control.FOCUS_NONE
+	cancel.pressed.connect(func():
+		input.text = str(input.get_meta("applied", formula))
+		_redraw_formula(box, input, links))
+	box.add_child(cancel)
+	var body := HBoxContainer.new()
+	body.name = "tokens"
+	box.add_child(body)
+	var accept := Button.new()
+	accept.name = "formula_accept"
+	accept.text = "✓"
+	accept.flat = true
+	accept.focus_mode = Control.FOCUS_NONE
+	accept.pressed.connect(func(): input.text_submitted.emit(input.text))
+	box.add_child(accept)
+	input.text_changed.connect(func(_t: String): _redraw_formula(box, input, links))
+	input.focus_entered.connect(func(): _light_tokens(input, links))
+	input.focus_exited.connect(func(): tokens_lit.emit([]))
+	input.gui_input.connect(func(event: InputEvent):
+		if event is InputEventKey and event.pressed and event.keycode == KEY_BACKSPACE and not input.has_selection():
+			var gone := _token_before_caret(input.text, input.caret_column, links)
+			if not gone.is_empty():
+				input.accept_event()
+				input.text = input.text.substr(0, gone.start) + input.text.substr(gone.end)
+				input.caret_column = gone.start
+				_redraw_formula(box, input, links))
+	_redraw_formula(box, input, links)
+	return box
+
+
+static func _token_before_caret(text: String, caret: int, links: Array) -> Dictionary:
+	"""{start, end} of the reference that ends exactly at the caret (Backspace takes it whole), or {}."""
+	var at := 0
+	for piece in formula_pieces(text, links):
+		var length: int = piece.span.length() if piece.has("span") else piece.text.length()
+		if piece.has("ref") and at + length == caret: return {"start": at, "end": at + length}
+		at += length
+	return {}
+
+
+func _redraw_formula(box: Control, input: LineEdit, links: Array) -> void:
+	var body: Control = box.get_node("tokens")
+	for child in body.get_children():
+		body.remove_child(child)
+		child.queue_free()
+	for piece in formula_pieces(input.text, links):
+		if piece.has("ref"):
+			var colour: Color = Palette.TOKEN_COLOURS[int(piece.ref) % Palette.TOKEN_COLOURS.size()]
+			var chip := PanelContainer.new()
+			chip.name = "token_%d" % int(piece.ref)
+			chip.set_meta("colour", colour)
+			var style := StyleBoxFlat.new()
+			style.bg_color = Color(colour, 0.25)
+			style.border_color = colour
+			style.set_border_width_all(1)
+			style.set_corner_radius_all(8)
+			style.content_margin_left = 6
+			style.content_margin_right = 6
+			chip.add_theme_stylebox_override("panel", style)
+			var label := Label.new()
+			label.text = str(links[int(piece.ref)].get("label", "tape"))
+			label.add_theme_font_size_override("font_size", 11)
+			chip.add_child(label)
+			chip.tooltip_text = "The tape reads %s now" % _format_mm(float(links[int(piece.ref)].get("distance_mm", 0.0)))
+			body.add_child(chip)
+		else:
+			var text := Label.new()
+			text.text = str(piece.text).replace("*", "×").replace("/", "÷").replace(".Share", "")
+			text.add_theme_color_override("font_color", CALCULATED)
+			body.add_child(text)
+	if input.has_focus(): _light_tokens(input, links)
+
+
+func _light_tokens(input: LineEdit, links: Array) -> void:
+	"""The tape's two ends light up in the model, in the colour of the token that names them (only references the
+	formula text names now)."""
+	var lights := []
+	for piece in formula_pieces(input.text, links):
+		if not piece.has("ref"): continue
+		var colour: Color = Palette.TOKEN_COLOURS[int(piece.ref) % Palette.TOKEN_COLOURS.size()]
+		for point in links[int(piece.ref)].get("ends", []): lights.append({"point": point, "colour": colour})
+	tokens_lit.emit(lights)
+
+
 func _tape_look(input: LineEdit, link: Dictionary, key: String) -> Control:
 	"""A size or position set by a tape link: greyed like a calculated value, with its formula row (the chip) to go
 	under the grid. ÷2 there halves the share; a number of its own breaks the link."""
 	input.add_theme_color_override("font_color", CALCULATED)
 	input.tooltip_text = "Measured with the tape, %s · type /2 for half, or a number to unlink" % link.get("label", "")
+	var links := _tape_links(str(link.get("object", "")), str(link.get("property", "")))
+	var formula := str(_native_row(str(link.get("object", "")), str(link.get("property", ""))).get("expression", ""))
+	if links.size() > 1 or (formula != "" and not _is_single_reference(formula, links)):
+		return _formula_row(input, link, links, formula, key)
 	var source := Label.new()
 	source.name = "source_" + key
 	var divisor := float(link.get("divisor", 1.0))
 	source.text = "= %s tape%s" % [link.get("label", ""), "" if float(link.get("factor", 1.0)) == 1.0 else " ÷ %s" % (
 		str(int(divisor)) if divisor == roundf(divisor) else String.num(divisor, 9))]
 	return _link_row({"key": key, "link": link}, source)
+
+
+var tape_cursor := {}         # H626: a formula cell's text and cursor when the tape took the keys
+var _token_insert := {}       # H626: a token just measured: the formula edit that names it once the worker has it
+var _token_serial := 0
 
 
 func arm_tape(take_keys := true) -> String:
@@ -1384,7 +1576,9 @@ func arm_tape(take_keys := true) -> String:
 	tape_armed = true
 	var focused := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
 	if take_keys and focused is LineEdit and is_ancestor_of(focused):
-		if focused.has_meta("applied"): focused.text = str(focused.get_meta("applied"))
+		if focused.has_meta("formula_links"):      # H626: a formula cell keeps what was typed; the token goes in at the cursor
+			tape_cursor = {"text": focused.text, "caret": focused.caret_column}
+		elif focused.has_meta("applied"): focused.text = str(focused.get_meta("applied"))
 		focused.release_focus()      # keys go to the tape now: Esc cancels it, digits type its distance
 	_tape_note("Tape: measure for %s · Esc cancels" % tape_target.label)
 	_mark_armed_cell()
@@ -1458,6 +1652,24 @@ func submit_tape(tape: Dictionary) -> void:
 		"expected": {"value": row.value, "expression": row.expression}}
 	if tape.has("mm"):
 		change["value"] = String.num(float(tape.mm), 9) + " mm"
+	elif not _tape_links(target.object, target.property).is_empty():
+		# H626: the cell already holds references: this one joins them as a token at the cursor, the value unchanged
+		_token_serial += 1
+		var names := []
+		for link in _tape_links(target.object, target.property): names.append(str(link.get("reference", "")))
+		var name := "TapeRef%d" % _token_serial
+		while name in names or _taken_reference(name): 
+			_token_serial += 1
+			name = "TapeRef%d" % _token_serial
+		var text := str(tape_cursor.get("text", row.expression))
+		if text == "": text = str(row.expression)
+		_token_insert = {"object": target.object, "property": target.property, "name": name, "text": text,
+			"caret": clampi(int(tape_cursor.get("caret", text.length())), 0, text.length())}
+		tape_cursor = {}
+		change["value"] = ""
+		change["mode"] = "token"
+		change["token"] = name
+		change["tape"] = tape
 	else:
 		change["value"] = ""
 		change["tape"] = tape
