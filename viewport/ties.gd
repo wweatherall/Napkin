@@ -19,6 +19,8 @@ const CRUMBLE_COLOR := Color(0.85, 0.15, 0.15, 1.0)
 static var lock_ms := LOCK_MS
 static var crumble_ms := CRUMBLE_MS
 
+signal tape_broken(reference: String)   # H628: a tape reference broke (its chip in Properties crumbles too)
+
 var pres                   # presenter.gd
 var _root: Node3D
 var _live := {}            # tie_id -> entry dict
@@ -314,6 +316,7 @@ func apply_confirmed(boards: Array, replay_events := true) -> void:
 
 	for bt in broken:
 		_spawn_crumble(bt)
+		if String(bt.get("id", "")).begins_with("tape:"): tape_broken.emit(String(bt.id).get_slice(":", 2))
 
 	_had_initial = true
 	_last_vis_key = ""

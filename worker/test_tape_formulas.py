@@ -207,5 +207,42 @@ check('pull: a tool that sets the value itself breaks every reference of the cel
       and near(size(s, 'C', 0), 115), (bad(s), refs(s), size(s, 'C', 0)))
 s.close()
 
+# ---------- 6. a face as a reference (H628): the outer box's inside face, the offset as a tape ----------
+def face_token(sess, bid, path, oid, face, name):
+    obj, f = native(sess, bid, path)
+    return dict(id=oid, type='property_edit', body=bid, object=obj, property=path, value='', mode='token', token=name,
+                expected=dict(value=f['value'], expression=f['expression']), face=face)
+
+
+# O: the outer box (x 0..200); D: the inner board (x 50..110); the face is O's far inside face at x = 200.
+fbase = box('O', (0, 600, 0), (200, 100), 18) + box('D', (50, 600, 0), (60, 80), 18) + box('G', (0, 800, 0), (20, 100), 18)
+FACE = dict(point=[200, 650, 9], normal=[1, 0, 0], body='O')
+s = Session(os.path.join(tmp, 'face.FCStd'), fresh=True)
+s.sync(fbase)
+fops = fbase + [face_token(s, 'D', 'Constraints.Length', 'f1', FACE, 'FaceEnd'),
+                token(s, 'D', 'Constraints.Length', 'f2', dict(point=[0, 800, 18], body='G'),
+                      dict(point=[20, 800, 18], body='G'), 'FaceOff')]
+s.sync(fops)
+fops.append(formula(s, 'D', 'Constraints.Length', 'f3', 'FaceEnd.Distance - FaceOff.Distance / 2'))
+s.sync(fops)
+check('face: from the inner board\'s near face to the outer inside face, minus half the offset (150 - 10)',
+      not bad(s) and near(size(s, 'D', 0), 140), (bad(s), size(s, 'D', 0)))
+lit = [c for c in s.model.tape_summary(list(s.model.doc.Objects)) if c.get('face_lit')]
+check('face: the cell reports the lit face, its point and normal (only the face reference)', len(lit) == 1
+      and lit[0]['face_lit']['normal'] == [1.0, 0.0, 0.0] and lit[0]['face_lit']['point'][0] == 200, lit)
+fops.append(grow_x('O', 200, 650, 9, 20, 'fg'))
+s.sync(fops)
+check('face: growing the outer box moves the inner board (170 - 10 = 160)', not bad(s) and near(size(s, 'D', 0), 160),
+      (bad(s), size(s, 'D', 0)))
+s.close()
+
+s = Session(os.path.join(tmp, 'face-refuse.FCStd'), fresh=True)
+s.sync(fbase)
+s.sync(fbase + [face_token(s, 'D', 'Constraints.Length', 'r1', dict(point=[100, 650, 18], normal=[0, 0, 1], body='O'), 'FaceTop')])
+check('face: a face that is not square to the size is refused, naming why', any('square' in str(e) for e in s.status()),
+      s.status())
+check('face: a refused face leaves no reference behind', refs(s) == [], refs(s))
+s.close()
+
 print(f"TAPE FORMULA TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

@@ -477,7 +477,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T398 | Line's chord takes the arrow-key axis/plane locks like the 2-point arc now does (H617 f... | Open |
 | T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Open |
 | T402 | Push/Pull: a plain number typed right after a finished pull retypes its distance, as Sk... | Open |
-| T403 | Linked fields: a face link as a token (pick a face into an armed cell, the face lights ... | On the board (H628) |
+| T403 | Linked fields: a face link as a token (pick a face into an armed cell, the face lights ... | Open |
 
 ## Tunables
 

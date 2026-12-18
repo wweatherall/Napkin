@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H628 | medium · 4 | **Done**: for review (claude) | A face link as a token, and a broken token crumbles (T403) | [H628](docs/handoff/H628-face-tokens.md) |  |
 
 <!-- end of job table -->
 

@@ -255,6 +255,16 @@ func light_tokens(lights: Array) -> void:
 	for light in lights:
 		var p := Vector3(light.point[0], light.point[1], light.point[2])
 		var reach := 12.0     # mm each way
+		if light.has("normal"):      # H628: a face reference: the picked face outlined, a square in its plane
+			var n := Vector3(light.normal[0], light.normal[1], light.normal[2]).normalized()
+			var u := n.cross(Vector3.UP if absf(n.z) > 0.9 else Vector3(0, 0, 1)).normalized() * 40.0
+			var v := n.cross(u).normalized() * 40.0
+			var square := lines(PackedVector3Array([p - u - v, p + u - v, p + u - v, p + u + v, p + u + v, p - u + v,
+				p - u + v, p - u - v]), light.colour, 3.0)
+			square.name = "TokenLight"
+			square.set_meta("colour", light.colour)
+			_token_lights.add_child(square)
+			continue
 		var segs := PackedVector3Array([p - Vector3(reach, 0, 0), p + Vector3(reach, 0, 0), p - Vector3(0, reach, 0),
 			p + Vector3(0, reach, 0), p - Vector3(0, 0, reach), p + Vector3(0, 0, reach)])
 		var cross := lines(segs, light.colour, 3.0)

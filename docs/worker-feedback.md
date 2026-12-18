@@ -1548,3 +1548,7 @@
 ### 2026-12-18 03:50 — H627 (claude, 8d54bf59-b342-49f5-ab18-0e5f5ca6440f, first submit)
 - **How was working on this job in our code base?** The brief was clear and the proposal's frame design carried over directly. Missing from Touches: protocol_spec.py, requests.gd, main.gd, tool_context.gd. Lambdas that assign a captured local lose it; that cost me a debugging round.
 - **Any improvements you can think of?** List the files a new protocol ask needs (spec, requests.gd ABOUT_THE_MODEL, main reply binding, tool_context) in the worker guide so briefs include them.
+
+### 2026-12-18 04:08 — H628 (claude, 1c220632-d281-4668-928d-f6ea062d2e7d, first submit)
+- **How was working on this job in our code base?** Brief was clear; the open question (where the face measurement starts) needed a loop-check exception I found by test. model.py (op contract) and ties.gd were unavoidable and unlisted in Touches.
+- **Any improvements you can think of?** Briefs that add an op field should list model.py (op contract) and the docs/protocol.md field table in Touches.
