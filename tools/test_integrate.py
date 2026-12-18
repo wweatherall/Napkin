@@ -3369,5 +3369,9 @@ check("a bare 'Response (who): text' line still yields its Origin and Changed-fr
       and integrate.changed_from_brief(_h633) == ["tests/test_coverage.json regenerated."],
       (integrate.origin_lines(_h633), integrate.changed_from_brief(_h633)))
 
+check("a quota reading equal to its floor counts as at the floor, despite float noise (H618 at 3% weekly)",
+      job._at_or_under(1 - 0.97, 0.03) and job._at_or_under(0.02, 0.03) and not job._at_or_under(0.04, 0.03)
+      and job._at_or_under(1 - 0.69, 0.31), (1 - 0.97, 1 - 0.69))
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
