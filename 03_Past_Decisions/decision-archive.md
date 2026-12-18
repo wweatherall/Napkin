@@ -481,7 +481,9 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T407 | Coder stats: record the Duet (Claude on the web) PRs #1-15 as their own coder 'duet': r... | Done |
 | T409 | Probe: take a part file edited in FreeCAD back into Napkin Assembly (A69): what edits c... | Done |
 | T412 | your call: two choices from the H637 probe. | Done |
+| T413 | Plain Napkin: when FreeCAD saves the model, turn what it can into Napkin actions on the... | Done |
 | T414 | Bug: Move's prediction is wrong for a board that follows the moved one (b3 off by 304.8... | Done |
+| T417 | Napkin's unsaved actions go to a history branch when FreeCAD saves the same file (A72),... | Done |
 
 ## Details
 

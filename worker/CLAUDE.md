@@ -24,6 +24,7 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   or length that follows another object through its public methods (`follow_frame`, `follow_row_slot`,
   `follow_through`, `follow_floor`, `tie_to_face`, ...), and break one with `break_length_link` (it becomes a plain
   number at its last value). Kinds not moved yet are listed in the note.
+- `come_back.py` (H639, T413): a FreeCAD save read back as Napkin's actions. `Session.reload_outside` replays the file's own journal into a scratch Session (Napkin's last version), `come_back.diff` compares it with FreeCAD's document object by object (by name), `translate` turns each change into ops Napkin has (property_edit, rename, move, rect + push_pull, hole, fillet, a deleted feature's ops taken out), the scratch session rebuilds with them and every board must be `_same_solid` as FreeCAD's. If so the rebuilt model becomes the live one (floor 0, `Session.in_freecad` = the new ops' IDs, saved in the journal and sent as `in_freecad`; the history says "in FreeCAD"). Anything with no Napkin action (a Thickness, an unknown property), a file whose journal already has a FreeCAD floor, or any board that differs keeps the whole save as FreeCAD's, as before (A36, A71). Test: `test_come_back.py`; a test that wants the old behaviour edits something Napkin has no action for (`test_link.freecad_save` flips the Pad's Refine unless `plain=True`).
 - `export.py`: bodies.json entries, per-board mesh files and their caches, model.glb, the TechDraw page.
 - `session.py`: `Session`, one live document per .FCStd: `sync`, undo, rebuild, journal, saves.
 - `serve.py`: the connection loop (`hello`, `open`, `sync`, `length`, `inspect_properties`, `bye`, `quit`; `saved`
@@ -146,7 +147,7 @@ Notes under the table:
   old `cutters`/`merge-run` runs, `<model>.napkin.json` or any `legacy_sidecars`, or `.shopsketch.json`) is refused
   before anything is edited, saying to run `tools/UPDATE_OLD_FILES.py --partdesign`. The
   worker watches the open model's file; FreeCAD's save is reloaded with the wave, or kept beside ours (A36, T64); the
-  journal keeps the undo floor and dropped actions. Setting the floor from FreeCAD's change also captures the floor
+  journal keeps the undo floor, and Napkin's unsaved actions FreeCAD's save lacked become a branch of the history tree off where FreeCAD's version began (H640, A72; no question; an old journal's `dropped` list opens as a branch). Setting the floor from FreeCAD's change also captures the floor
   snapshot in memory and embeds it as `NapkinFloor.FCStd` inside the `.FCStd` zip on save (A38). When no autosave
   fits, a rebuild starts from the floor copy if there is an undo floor, or from an empty document otherwise.
 

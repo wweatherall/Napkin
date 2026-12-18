@@ -249,6 +249,8 @@ if edits:
 pads = [o for o in doc.Objects if o.TypeId == "PartDesign::Pad"]
 if pads:
     pads[0].Length = pads[0].Length.Value + float(os.environ.get("EDIT_ADD", "12"))
+    if os.environ.get("EDIT_PLAIN") != "1":     # and a setting Napkin has no action for, so the save stays FreeCAD's whole (A71, H639)
+        pads[0].Refine = not pads[0].Refine
 else:
     ex = [o for o in doc.Objects if o.TypeId == "Part::Extrusion"][0]
     ex.LengthFwd = ex.LengthFwd.Value + float(os.environ.get("EDIT_ADD", "12"))
@@ -258,15 +260,18 @@ App.closeDocument(doc.Name)
 '''
 
 
-def freecad_save(model, add=12, **meta):
-    """Open `model` in FreeCAD, make its first board thicker by `add` mm, optionally edit Meta, then save."""
+def freecad_save(model, add=12, plain=False, **meta):
+    """Open `model` in FreeCAD, make its first board thicker by `add` mm (and flip its Pad's Refine, which Napkin has no
+    action for, so the save stays FreeCAD's whole, A71; `plain=True`: only the thickness, which Napkin reads back as
+    its own actions, H639), optionally edit Meta, then save."""
     script = model + ".freecad_edit.py"
     with open(script, "w") as f:
         f.write(_FREECAD_EDIT_SCRIPT)
     try:
         run_with_timeout(
             freecad_command(os.path.dirname(os.path.abspath(model)), script),
-            env=dict(os.environ, EDIT_MODEL=model, EDIT_ADD=str(add), EDIT_META=json.dumps(meta)),
+            env=dict(os.environ, EDIT_MODEL=model, EDIT_ADD=str(add), EDIT_META=json.dumps(meta),
+                     EDIT_PLAIN="1" if plain else "0"),
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, check=True,
         )
     finally:
