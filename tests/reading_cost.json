@@ -51941,6 +51941,93 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H631",
+      "merge_date": "2026-12-18",
+      "merge_commit": "0b8b9791e703541ae18b1eeb4122eb7a74b55f6f",
+      "agent": "claude",
+      "model": "claude-haiku-5-5",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T402.md": 4,
+        "BOARD.md": 1,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 38,
+        "docs/handoff/H631-retype-pull.md": 21,
+        "docs/worker-feedback.md": 3,
+        "viewport/tests/quick/push.gd": 77,
+        "viewport/tools/push_tool.gd": 37
+      },
+      "changed_file_count": 9,
+      "lines_changed": 184,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "fff30dab-a7c6-42e1-a72e-c5262f4f93b5",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797590170.855096,
+          "ended": 1797590662.351079
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "viewport/keys.gd",
+        "viewport/measure_box.gd",
+        "viewport/tests/quick/push.gd",
+        "viewport/tools/move_tool.gd",
+        "viewport/tools/push_tool.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 505,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 1,
+          "unique": 177,
+          "repeated": 3
+        },
+        "docs": {
+          "files": 1,
+          "unique": 41,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 72,
+      "searches_with_unattributed_output": 15,
+      "tokens_before_first_edit": 919869,
+      "tokens_total": 2837537,
+      "tokens_by_kind": {
+        "fresh_input": 54,
+        "cache_write": 89749,
+        "cache_read": 2721045,
+        "output": 26689
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 15,
+        "search": 23,
+        "edit": 7,
+        "other": 31
+      },
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
     }
   ]
 }
