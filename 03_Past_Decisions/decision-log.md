@@ -483,7 +483,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T411 | Record a merged Duet/GitHub PR in the coder stats as it lands (job_metrics.py record-pr... | Open |
 | T415 | Check: do Push/Pull and profile cuts on a fillet's or chamfer's own face share H629's f... | Open |
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
-| T417 | Napkin's unsaved actions go to a history branch when FreeCAD saves the same file (A72),... | Open |
 
 ## Tunables
 
