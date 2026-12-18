@@ -45,17 +45,14 @@ func run() -> void:
 	harness._ok("the board FreeCAD's save has is back, and the wave runs over it",
 		m.pres.body_tris.has(harness.id("b2")) and reload_waves == ["reload:" + harness.id("b2")],
 		[m.pres.body_tris.keys(), reload_waves])
-	harness._ok("the delete it didn't have leaves the list and is kept as dropped",
+	harness._ok("the delete it didn't have leaves the list and goes to a branch (the reply's dropped list)",
 		_ids() == [harness.id("r1"), harness.id("pp1"), harness.id("r2"), harness.id("pp2")] and m.doc.dropped.map(func(o): return o["id"]) == [harness.id("del1")], [_ids(), m.doc.dropped])
 	harness._ok("the status line says what came in", m.ui_sync.text.begins_with("↻ took FreeCAD's save"), m.ui_sync.text)
 	m.undo()
 	harness._ok("undo stops at the FreeCAD change", _ids().size() == 4 and m.doc.at_undo_floor(), _ids())
 
-	# The dialog's wiring (the wait itself is the document test's): asked, Keep Napkin's copies the file aside.
+	# Keep Napkin's (the choice stays for a file Napkin couldn't read): it copies FreeCAD's file aside.
 	m.doc.outside = {"rev": 1, "unsaved": true}
-	m.prompts.ask_outside()
-	harness._ok("with actions still out after the wait it asks, saying why",
-		m.prompts.outside_asked == ["they hadn't landed after 10 s"], m.prompts.outside_asked)
 	var kept := [""]
 	m.doc.kept_mine.connect(func(r): kept[0] = String(r.get("aside", "")))
 	m.prompts.outside_choice("mine")
@@ -74,22 +71,17 @@ func run() -> void:
 	await _until(func(): return reloads[0] == 2, 5000)
 	harness._ok("Use FreeCAD's version retries the failed reload", reloads[0] == 2, reloads)
 
-	# Set up an in-flight sync and the question on the same frame. Check the stale click before the reload reply.
-	var dismissed := [false]
-	m.doc.outside_actions_landed.connect(func():
-		var reload_seq: int = m.doc.requests.awaiting.get("reload", -1)
-		m.prompts.outside_choice("mine")
-		dismissed[0] = m.prompts.outside_closed == 1 and reload_seq >= 0 and m.doc.requests.awaiting.get("reload", -1) == reload_seq \
-			and not m.doc.outside.is_empty())
+	# H640: actions that haven't landed when the wait is up are not asked about: FreeCAD's version is taken as the line
+	# and Napkin's go to a branch. Nothing is asked, the worker log and the status line say why.
+	m.prompts.outside_asked.clear()
 	m.doc.sync()
 	m.doc.on_outside_save({"model": model, "rev": m.doc.saved_rev, "unsaved": true})
 	m.prompts.ask_outside()
 	await _until(func(): return reloads[0] == 3, 5000)
-	harness._ok("landing actions close the outside-save question and a stale click sends no keep_mine",
-		dismissed[0] and reloads[0] == 3, [dismissed[0], m.prompts.outside_closed, reloads[0]])
-	harness._ok("the reload status explains why the question closed",
-		m.ui_sync.text.ends_with(" (Napkin's actions landed while you were deciding, so the question closed)"),
-		m.ui_sync.text)
+	harness._ok("an outside save with actions still pending sends the reload at once, no question and no keep_mine",
+		reloads[0] == 3 and m.prompts.outside_question_model == "" and not m.doc.requests.awaiting.has("keep_mine"),
+		[reloads[0], m.prompts.outside_question_model])
+	harness._ok("the reason it was taken is recorded", m.prompts.outside_asked.size() == 1, m.prompts.outside_asked)
 
 	# H098 outside-save regressions
 	var h098_checks := [
@@ -105,8 +97,9 @@ func run() -> void:
 	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": true}
 	m.prompts.ask_outside()
 	harness._ok(h098_checks[0],
-		m.prompts.outside_asked.size() == 1, [m.prompts.outside_asked, m.prompts.outside_question_model])
+		m.prompts.outside_asked.size() == 1 and m.prompts.outside_question_model == "", [m.prompts.outside_asked, m.prompts.outside_question_model])
 	m.prompts.dismiss_outside_question()
+	m.doc.requests.awaiting.erase("reload")
 	m.doc.outside = {}
 	m.prompts.outside_asked.clear()
 

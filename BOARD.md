@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H640 | medium · 4 | **Done**: for review (claude) | Napkin's unsaved actions go to a branch when FreeCAD saves (T417) | [H640](docs/handoff/H640-freecad-save-branch.md) |  |
 
 <!-- end of job table -->
 

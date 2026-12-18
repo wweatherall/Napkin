@@ -143,7 +143,7 @@ Notes under the table:
   old `cutters`/`merge-run` runs, `<model>.napkin.json` or any `legacy_sidecars`, or `.shopsketch.json`) is refused
   before anything is edited, saying to run `tools/UPDATE_OLD_FILES.py --partdesign`. The
   worker watches the open model's file; FreeCAD's save is reloaded with the wave, or kept beside ours (A36, T64); the
-  journal keeps the undo floor and dropped actions. Setting the floor from FreeCAD's change also captures the floor
+  journal keeps the undo floor, and Napkin's unsaved actions FreeCAD's save lacked become a branch of the history tree off where FreeCAD's version began (H640, A72; no question; an old journal's `dropped` list opens as a branch). Setting the floor from FreeCAD's change also captures the floor
   snapshot in memory and embeds it as `NapkinFloor.FCStd` inside the `.FCStd` zip on save (A38). When no autosave
   fits, a rebuild starts from the floor copy if there is an undo floor, or from an empty document otherwise.
 
