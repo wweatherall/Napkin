@@ -566,6 +566,8 @@ def _response_body(text, fallback_all=False):
     With fallback_all, an entry with no Response heading falls back to the full cleaned text."""
     cleaned = _strip_fenced_blocks(text)
     m = RESPONSE_HEADING.search(cleaned)
+    if not m:   # a bare "Response (who, branch): text..." line, as review prints it: take the last one (H633)
+        m = ([None] + list(re.finditer(r"(?m)^Response[ \t]*\([^)\n]*\)[ \t]*:", cleaned)))[-1]
     if m:
         return cleaned[m.start():]
     return cleaned if fallback_all else ""

@@ -3360,5 +3360,14 @@ check("relaunch with full permissions starts in the session's own folder, found 
       _seen_sid == ["abc-123"] and _cmd.startswith("cd /tmp && ") and "--dangerously-skip-permissions" in _cmd,
       (_seen_sid, _cmd))
 
+_h633 = ("### H900 — x\n\nKind: fix\n\nRequest:\n- y\n\n"
+         "Response (Claude, s1, branch b, code at abc): Where the time went: here.\n"
+         "Origin: H215 brief — it asked for all at once.\n"
+         "Changed from the brief: tests/test_coverage.json regenerated.\n")
+check("a bare 'Response (who): text' line still yields its Origin and Changed-from-brief lines",
+      integrate.origin_lines(_h633) == ["H215 brief — it asked for all at once."]
+      and integrate.changed_from_brief(_h633) == ["tests/test_coverage.json regenerated."],
+      (integrate.origin_lines(_h633), integrate.changed_from_brief(_h633)))
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
