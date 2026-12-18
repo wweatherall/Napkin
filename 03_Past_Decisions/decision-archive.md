@@ -465,6 +465,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T391 | Tape during a pull (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223237: 'di... | Done |
 | T393 | Gentler grid snap and a way to turn it off for a moment (William's bundle ~/Documents/N... | Done |
 | T394 | Fillet radius hint and default (William's bundle ~/Documents/Napkin/Feedback/2026-12-17... | Done |
+| T395 | Edge lines thin with distance (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 ... | Done |
 | T397 | Linked fields with several references and real maths, the Apple Numbers way (William, 2... | Done |
 
 ## Details
