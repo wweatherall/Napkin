@@ -109,6 +109,7 @@ func run() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Escape ends the gesture and retains Centre Arc", m.doc.ops.size() == 4
 		and not m.tools.arc.busy() and m.tools.arc.tip() == "Centre Arc")
+	await _arrow_locks()
 
 	await harness._fresh("arc_face", harness._plank(1, Vector3.ZERO, Vector3(100, 100, 20)))
 	await harness._view(Vector3(50, 50, 20), -30, -50, 0.72)
@@ -392,3 +393,40 @@ func _xyz(p: Array) -> Vector3:
 
 func _chord_mid(arc: Dictionary) -> Vector3:
 	return (_xyz(arc.end) + _xyz(arc.plane.origin)) * 0.5
+
+
+func _arrow_locks() -> void:
+	await harness._fresh("arc_locks")
+	await harness._view(Vector3(130, 45, 0), -30, -50, 1.0)
+	await harness._key(KEY_A)
+	if m.tools.arc.centre: await harness._key(KEY_A)
+	var tool = m.tools.arc
+	await harness._click_at(Vector3.ZERO)
+	await harness._key(KEY_RIGHT)
+	harness._ok("an arrow locks the chord to that axis", tool.state.get("lock_mode", "") == "axis" and tool.state.lock == 0, tool.state)
+	await harness._drag_to(Vector3(100, 40, 0), 6)
+	harness._ok("the locked chord runs along the red axis only", absf(tool.state.second.y) < 0.001 and tool.state.second.x > 50, tool.state.second)
+	await harness._type("80\n")
+	harness._ok("a typed length goes along the locked axis", tool.stage == tool.Stage.SHAPE
+		and tool.state.second.distance_to(Vector3(80, 0, 0)) < 0.001, tool.state.second)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Escape leaves no lock behind", not tool.busy() and tool.state.is_empty())
+	await harness._click_at(Vector3.ZERO)
+	harness._ok("a new arc starts free", tool.state.get("lock_mode", "free") == "free", tool.state)
+	await harness._key(KEY_UP)
+	await harness._key(KEY_UP)
+	harness._ok("the same arrow twice locks the plane and stands the arc in it",
+		tool.state.lock_mode == "plane" and tool.state.lock == 2 and absf(tool.state.n.z) > 0.999, tool.state)
+	await harness._key(KEY_LEFT)
+	await harness._key(KEY_LEFT)
+	harness._ok("plane lock on the green axis turns the arc's plane to face it",
+		tool.state.lock_mode == "plane" and tool.state.lock == 1 and absf(tool.state.n.y) > 0.999 and tool.state.on == "", tool.state)
+	await harness._key(KEY_LEFT)
+	harness._ok("the third press frees it and restores the starting plane",
+		tool.state.lock_mode == "free" and tool.state.n.is_equal_approx(tool.state.n0), tool.state)
+	await harness._key(KEY_RIGHT)
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(60, 0, 40), 6)
+	harness._ok("a plane-locked chord stays in its plane", tool.state.lock_mode == "plane" and absf(tool.state.second.x) < 0.001, tool.state)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Escape clears the plane lock too", tool.state.is_empty())

@@ -70,3 +70,4 @@ doing the work. `python3 tools/startup.py` lists the open ones.
 - H616 (2026-12-17): a length typed while reconnecting is dropped when the reconnect moves seq (same as main). ^H616-0ff9df10ab
 - H616 (2026-12-17): Properties shows "Reading properties…" while an outside-save choice is held after a link drop, until the choice is made (same as main). ^H616-2affa87d2d
 - H616 (2026-12-17): measure_box.set_units still matches its reply by its own units_seq, and mismatch_log's length checks by their own negative ids; both could become asks. ^H616-2f405a4ee5
+- H617 (2026-12-18): Line's chord could take the axis arrows too ("run the line on an axis", William's second bundle); this brief only covered the arc. ^H617-4b72dd53ff

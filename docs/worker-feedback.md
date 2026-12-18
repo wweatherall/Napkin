@@ -1510,3 +1510,7 @@
 ### 2026-12-16 14:46 — H614 (codex, 01a28091-939d-7533-aa9c-eb51b66a779c, first submit)
 - **How was working on this job in our code base?** The injected clock, process and Terminal hooks let me replay real pair handoffs safely. Reloading the queue at each tick made the missing owner easy to isolate.
 - **Any improvements you can think of?** Document where each outgoing window goes alongside the pair role transitions. A launch identifier independent of visible prompt text would help when a CLI rewrites its process title.
+
+### 2026-12-17 23:10 — H617 (claude, claude-teak-1217-230232, first submit)
+- **How was working on this job in our code base?** The brief said Line uses the axis arrows but line_tool.gd only has the Down perp lock; Move/Push/Guide were the real pattern.
+- **Any improvements you can think of?** Brief could name which tool really uses the helper; a harness constant list (KEY_RETURN doesn't exist) would save a 40 s parse round.
