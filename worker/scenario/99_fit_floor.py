@@ -172,7 +172,7 @@ def saved_checkpoint(ctx, tmp):
             opened = [len(e) for e, _ in s._rebuild_points()]
     except Exception as e:
         opened = f"{type(e).__name__}: {e}"
-    check("a damaged delta isn't offered and the file still opens", opened == [], opened)
+    check("a damaged delta isn't offered, the other still is, and the file opens", opened == [7], opened)
 
     # A file saved before deltas: one whole copy in NapkinCheckpoint.FCStd, named in the journal by its hash.
     p4 = model(tmp, "checkpoint-whole")

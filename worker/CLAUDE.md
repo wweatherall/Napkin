@@ -127,7 +127,8 @@ Notes under the table:
   behind it. They go inside the file as `NapkinCheckpoint.FCStd`, a stored zip of `<ops>.zip` deltas: each delta holds
   a manifest (member name and hash) and only the members that differ from the file's own, and the journal's
   `checkpoints` names each by ops and manifest hash. Reopening rebuilds them and offers them as the oldest copies, so
-  an undo after opening needn't replay from empty (H468). A missing or changed member offers none; a file FreeCAD
+  an undo after opening needn't replay from empty (H468). A delta that would hold most of the shapes again (FreeCAD rewrites
+  a shape it reloaded with other bytes) isn't written. A missing, damaged or changed member offers none; a file FreeCAD
   changed offers none. Older files with a whole checkpoint and the journal's `checkpoint` still open.
 - After each action: `bodies.json` plus `meshes/<board>-<key>.bin` for boards whose shape changed (A29).
 - Autosave is atomic, after `IDLE_SAVE_S` seconds idle, one file per model (A44: `<model>.saving.FCStd` renamed atomically over

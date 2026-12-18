@@ -377,6 +377,20 @@ def checkpoint_delta(data, manifest, shared):
     return buf.getvalue()
 
 
+def _mostly_shared(data, manifest, shared):
+    """Whether most of a checkpoint's shapes (by stored bytes) are already in the file being written. FreeCAD writes a
+    shape it reloaded from saved bytes (a reopen, a rebuild from a copy) with other bytes, and such a delta would hold
+    nearly the whole file: it isn't written, and the journal's entry for it then finds no delta and offers nothing.
+    Document.xml and the maps change at every save, so only shapes count."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            sizes = {i.filename: i.compress_size for i in z.infolist() if SHAPE_RE.search(i.filename)}
+    except Exception:
+        return False
+    own = sum(sizes.get(name, 0) for name, sha in manifest if sha not in shared)
+    return own * 2 <= sum(sizes.values())
+
+
 def checkpoint_from_delta(zin, delta, want_manifest_sha):
     """The checkpoint an .FCStd (open as `zin`) stores as `delta`, as .FCStd bytes, or None when it can't be made whole
     or doesn't match the manifest the journal names: such a checkpoint is no starting point."""
@@ -464,7 +478,8 @@ def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkp
                 buf = io.BytesIO()
                 with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as box_zip:
                     for n, data, manifest in checkpoints:
-                        box_zip.writestr(f"{n}.zip", checkpoint_delta(data, manifest, shared))
+                        if _mostly_shared(data, manifest, shared):
+                            box_zip.writestr(f"{n}.zip", checkpoint_delta(data, manifest, shared))
                 zout.writestr(CHECKPOINT_MEMBER, buf.getvalue(), compress_type=zipfile.ZIP_STORED)
         os.replace(tmp_zip, fcstd_path)
     except Exception:
@@ -875,7 +890,10 @@ class Session:
                             member = f"{cp.get('ops') if isinstance(cp, dict) else ''}.zip"
                             if not isinstance(cp, dict) or member not in inside or (m := entries(cp.get("ops"))) is None:
                                 continue
-                            data = checkpoint_from_delta(z, box.read(member), cp.get("manifest"))
+                            try:
+                                data = checkpoint_from_delta(z, box.read(member), cp.get("manifest"))
+                            except Exception:       # one damaged delta leaves the other
+                                data = None
                             if data is not None and len(data) <= AUTOSAVE_BYTES:
                                 found.append((m, data))
                 cp = j.get("checkpoint")         # a file saved before deltas: one whole copy
@@ -1637,23 +1655,7 @@ class Session:
                     continue
             manifests[id(data)] = cached
         self._manifests = manifests
-        if len(kept) == 2 and all(id(data) in manifests for _, data in kept) and not self._shares_most(*kept):
-            kept = kept[1:]     # written by another FreeCAD run (bytes differ): its delta would be nearly a whole copy
         return [(len(entries), data, manifests[id(data)][1]) for entries, data in kept if id(data) in manifests]
-
-    def _shares_most(self, anchor, newest):
-        """Whether most of the anchor's shapes (by stored bytes) are ones the newest point also has. After a reopen
-        FreeCAD can write the same shapes with other bytes, and the anchor's delta would then hold nearly the whole
-        file; the anchor is then kept for rebuilds in memory but not written, until it moves up. Document.xml and the
-        maps change at every save, so only shapes count."""
-        have = {sha for _, sha in self._manifests[id(newest[1])][1]}
-        try:
-            with zipfile.ZipFile(io.BytesIO(anchor[1])) as z:
-                sizes = {i.filename: i.compress_size for i in z.infolist() if SHAPE_RE.search(i.filename)}
-        except Exception:
-            return False
-        own = sum(sizes.get(name, 0) for name, sha in self._manifests[id(anchor[1])][1] if sha not in have)
-        return own * 2 <= sum(sizes.values())
 
     def _write(self, tmp, outdir, checkpoints=(), expected_sig=None):
         """Write atomically, then return the bytes FreeCAD saved, before Napkin's additions, if they fit in the
