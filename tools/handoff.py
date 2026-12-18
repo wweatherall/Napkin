@@ -11,6 +11,8 @@ entry template; the lists of open and archived entries are printed here when ask
                                             file, if only responses were added
   python3 tools/handoff.py check [H037 ...]  validate Touches (all open and queued entries by default): a glob, a bare
                                             name or a path that doesn't exist (not marked "(new)") is an error, exit 1;
+                                            so is a `Finishes: H0NN` line (the earlier job whose leftovers it picks
+                                            up, H634) naming no job, itself or a later one;
                                             for each brief not yet committed (or each named), also what
                                             BUILD_THE_TOUCHES finds missing ("add or say why not") and the open jobs
                                             it overlaps, the notes the commit would print after (H462); and the
@@ -240,6 +242,39 @@ SKIP = re.compile(r"^(not |read-only|if |nothing |no |(?:also )?in the [\w-]+ re
 NOT_ASIDE = re.compile(r"\((?:not|don't|do not|never)\b[^()]*\)", re.I)
 
 
+FINISHES = re.compile(r"(?m)^Finishes:[ \t]*(.*)$")
+
+
+def finishes(body):
+    """The earlier job whose leftovers this brief picks up, from its `Finishes: H0NN` line (H634), or None. The
+    review adds this job's cost to that one's and charges it to the model that left the work."""
+    match = FINISHES.search(body)
+    found = match and re.match(r"H\d+\b", match[1].strip())
+    return found[0] if found else None
+
+
+def finishes_problems(body, hid, known):
+    """Yield problems with a brief's Finishes line: not a job ID, itself, a later job, or no such job."""
+    match = FINISHES.search(body)
+    if not match:
+        return
+    jid = finishes(body)
+    if not jid:
+        yield f"not a job ID: {match[1].strip() or '(empty)'}"
+    elif jid == hid:
+        yield f"names the job itself: {jid}"
+    elif hid[1:].isdigit() and int(jid[1:]) > int(hid[1:]):
+        yield f"names a later job: {jid}"
+    elif jid not in known:
+        yield f"no such job (not in {FOLDER}/ or {ARCHIVE}): {jid}"
+
+
+def known_jobs(root):
+    """Every job ID with an open brief or an archived entry."""
+    found = {hid for hid, _, _ in _archive_entries(root)}
+    return found | {m[0] for name, _, _ in entries(root) if (m := ID.match(name))}
+
+
 def touches(body):
     """The paths a job says it will change in its Touches paragraph."""
     return set(touches_named(body))
@@ -368,6 +403,7 @@ def check_touches(root, ids=(), staged=False):
         briefs = ((name, open(os.path.join(root, FOLDER, name), encoding="utf-8").read(), exists)
                   for name, _, _ in entries(root))
     problems = []
+    known = None
     for name, body, exists in briefs:
         match = ID.match(name)
         if not match:
@@ -381,6 +417,9 @@ def check_touches(root, ids=(), staged=False):
             if not re.search(r"(?:^| \| )Status: (?:open|queued)(?=\s|$)", meta):
                 continue
         problems.extend(f"{hid}: Touches: {problem}: {word}" for problem, word in touches_problems(body, exists))
+        if FINISHES.search(body):
+            known = known if known is not None else known_jobs(root)
+            problems.extend(f"{hid}: Finishes: {problem}" for problem in finishes_problems(body, hid, known))
     return problems
 
 

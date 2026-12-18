@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H634 | large (bug route) · 1 | In progress (claude since 06:46) | Coder stats: charge unfinished work, read small quota, fix H633's row (T406) | [H634](docs/handoff/H634-stats-unfinished-work.md) |  |
 
 <!-- end of job table -->
 

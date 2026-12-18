@@ -3369,6 +3369,79 @@ check("a bare 'Response (who): text' line still yields its Origin and Changed-fr
       and integrate.changed_from_brief(_h633) == ["tests/test_coverage.json regenerated."],
       (integrate.origin_lines(_h633), integrate.changed_from_brief(_h633)))
 
+# H634: a bare "Response: text" line (no parentheses) is the response too (H620, H632 had departures: None).
+_h634_bare = "### H900 — x\n\nKind: feature\n\nResponse: did it.\nChanged from the brief: also b.py.\n"
+check("a bare 'Response: text' line yields its Changed-from-brief lines",
+      integrate.changed_from_brief(_h634_bare) == ["also b.py."], integrate.changed_from_brief(_h634_bare))
+
+# H634: a response that says it's partly done is marked; "partial" in prose isn't.
+_h634_partial = ("### H900 — x\n\nKind: feature\n\nResponse (Claude):\nPARTIAL: the worker half is done; the viewport "
+                 "half is not started.\nResult: abc; viewport half not started\n")
+_h634_notdone = "### H900 — x\n\nResponse:\nDone the worker. Not done: the panel.\n"
+_h634_prose = ("### H900 — x\n\nRequest: a partial overlap is refused; not started jobs wait.\n\nResponse:\n"
+               "A partial ungroup re-anchors. Test: H505 (not started) touches it.\n")
+check("partial marks: PARTIAL, '<half> not started' and 'Not done:' are found in the response",
+      [m[:7] for m in integrate.partial_marks(_h634_partial)] == ["PARTIAL", "is not ", "half no"]
+      and integrate.partial_marks(_h634_notdone) == ["Not done: the panel."],
+      (integrate.partial_marks(_h634_partial), integrate.partial_marks(_h634_notdone)))
+check("partial marks: 'partial' in prose and the brief's own text don't count",
+      integrate.partial_marks(_h634_prose) == [], integrate.partial_marks(_h634_prose))
+_h634_fields = integrate.job_metrics.brief_fields(
+    "### H902 — x\n\nAuthor: a | Date: d | Status: resolved | For: large\nKind: feature\nFinishes: H901\n"
+    "Touches: tools/a.py\n\nRequest: y\n\n" + _h634_notdone.split("\n\n", 1)[1])
+check("brief_fields records Finishes and the partial mark on the row",
+      _h634_fields["finishes"] == "H901" and _h634_fields["partial"] is True and _h634_fields["departures"] == 0,
+      _h634_fields)
+check("a brief with no response has no partial mark (None, not False)",
+      integrate.job_metrics.brief_fields("### H903 — x\n\nKind: fix\n\nRequest: y\n")["partial"] is None)
+
+# H634: H301 (Haiku, random) leaves work; H302 finishes it and H303 finishes H302 (both Sonnet). claude's weekly/5h
+# ratio is (0 + 0.01 + 0 + 0.02) / (0.04 + 0.06 + 0.05 + 0.10) = 0.12, zeros included; H301 and H303 read 0 weekly,
+# so they're 0.0048 and 0.006 estimated. The chain: 0.0048 + 0.01 + 0.006 = 0.0208, charged to Haiku on tier 4-5.
+def _h634_row(jid, model, routed, q5, qw, hour, **more):
+    return dict({"job": jid, "model": model, "agent": "claude", "score": 4, "routed": routed, "quota_5h": q5,
+                 "quota_weekly": qw, "merged": f"2026-12-10T{hour:02d}:00:00-06:00", "returns": 0, "departures": 0,
+                 "files": 1, "parts": ["tools"], "changed_files": []}, **more)
+_h634_rows = [
+    _h634_row("H301", "Haiku 5.5", "random", 0.04, 0.0, 1, partial=True),
+    _h634_row("H302", "Sonnet 5.5", "rule", 0.06, 0.01, 2, finishes="H301", partial=True),
+    _h634_row("H303", "Sonnet 5.5", "rule", 0.05, 0.0, 3, finishes="H302"),
+    _h634_row("H304", "Sonnet 5.5", "rule", 0.10, 0.02, 4, kind="fix", origins=[{"job": "H302", "cause": "coder"}]),
+    _h634_row("H305", "Sonnet 5.5", "rule", 0.0, 0.0, 5),
+]
+_jm = integrate.job_metrics
+_r634 = repo()
+_cost634 = _jm._enrich_cost_rows(_jm.Path(_r634), _h634_rows)
+_chain634 = next((r for r in _cost634 if r["job"].startswith("H301")), {})
+check("Finishes chain: H302 and H303 fold into H301's row, charged to its model, tier and routing",
+      [r["job"] for r in _cost634] == ["H301 + H302 + H303", "H304", "H305"]
+      and _chain634["model"] == "Haiku" and _chain634["tier"] == "4-5" and _chain634["routed"] == "random",
+      _cost634)
+check("Finishes chain: quota, bugs and partial marks are summed; estimated readings counted",
+      abs(_chain634["quota_weekly"] - 0.0208) < 1e-9 and _chain634["bugs"] == 1 and _chain634["partial"] == 2
+      and _chain634["estimated"] == 2, _chain634)
+_win634 = _jm._enrich_cost_rows(_jm.Path(_r634), _h634_rows[2:3], all_rows=_h634_rows)
+check("Finishes chain: a window holding only the follow-on still charges it to the job that left the work",
+      [(r["job"], r["model"]) for r in _win634] == [("H303 (finishing H301)", "Haiku")]
+      and abs(_win634[0]["quota_weekly"] - 0.006) < 1e-9, _win634)
+_h305 = next(r for r in _cost634 if r["job"] == "H305")
+check("weekly estimate: a job reading 0 on both stays 0 and isn't marked estimated",
+      _h305["quota_weekly"] == 0.0 and _h305["estimated"] == 0, _h305)
+check("weekly estimate: the ratio is per agent, from rows with both readings",
+      abs(_jm.weekly_ratios(_h634_rows)["claude"][0] - 0.12) < 1e-9 and _jm.weekly_ratios(_h634_rows)["claude"][1] == 4,
+      _jm.weekly_ratios(_h634_rows))
+check("weekly estimate: a missing weekly reading with a 5-hour one is estimated too",
+      _jm._weekly({"quota_5h": 0.1, "quota_weekly": None, "agent": "claude"}, {}, {"claude": (0.12, 4)})
+      == (0.1 * 0.12, True))
+_follow634 = _jm.FollowUps(_jm.Path(_r634))
+_follow634.review(_h634_rows, [], {r["job"]: [] for r in _h634_rows}, "2026-12-10", all_rows=_h634_rows,
+                  settings=_h563_settings)
+_rev634 = next(l for l in _follow634.lines if l.startswith("- metrics-review-H305 "))
+check("review: the random line shows the chain, its estimate, bugs, partial and total, and says how it estimated",
+      "H301 + H302 + H303 (Haiku, tier 4-5): wk 2.08% (2 est.), bugs 1, partial 2, total $13.46" in _rev634
+      and "claude 0.120 (n=4)" in _rev634 and _jm.FINISHES_NOTE in _rev634
+      and "Sonnet n=3 wk=0.67% (avg" not in _rev634 and "Sonnet n=2 " in _rev634, _rev634)
+
 check("a quota reading equal to its floor counts as at the floor, despite float noise (H618 at 3% weekly)",
       job._at_or_under(1 - 0.97, 0.03) and job._at_or_under(0.02, 0.03) and not job._at_or_under(0.04, 0.03)
       and job._at_or_under(1 - 0.69, 0.31), (1 - 0.97, 1 - 0.69))

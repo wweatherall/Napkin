@@ -566,8 +566,10 @@ def _response_body(text, fallback_all=False):
     With fallback_all, an entry with no Response heading falls back to the full cleaned text."""
     cleaned = _strip_fenced_blocks(text)
     m = RESPONSE_HEADING.search(cleaned)
-    if not m:   # a bare "Response (who, branch): text..." line, as review prints it: take the last one (H633)
-        m = ([None] + list(re.finditer(r"(?m)^Response[ \t]*\([^)\n]*\)[ \t]*:", cleaned)))[-1]
+    if not m:   # a bare "Response (who, branch): text...", "Response: text..." or "Response (who)" line starting a
+        # paragraph (or after a --- rule), as review prints it: take the last one (H633; H634 found H620 and H632 missed the same way). A
+        # "Response: ..." line inside the brief's own Request paragraph is an example, not the response.
+        m = ([None] + list(re.finditer(r"(?:(?<=\n\n)|(?<=\n---\n)|\A)Response\b", cleaned)))[-1]
     if m:
         return cleaned[m.start():]
     return cleaned if fallback_all else ""
@@ -576,6 +578,21 @@ def _response_body(text, fallback_all=False):
 def changed_from_brief(text):
     """A response's "Changed from the brief: <what>" lines (P44), scoped to the response and outside code blocks."""
     return response_values(_response_body(text), "Changed from the brief")
+
+
+PARTIAL_MARK = re.compile(r"(?m)\bPARTIAL\b|\b(?:[Ii]s|[Aa]re|[Ww]as|[Ww]ere|half|part|rest) not started\b"
+                          r"|(?:^|(?<=[.:;] ))[ \t]*[-*]?[ \t]*\**Not done\b[^\n:.]{0,80}:")
+
+
+def partial_marks(text):
+    """The phrases where a response says the job is only partly done (H634): "PARTIAL", "the viewport half is not
+    started", "Not done: ..." (capitals as written: "partial" in prose is usually about something else)."""
+    body = _response_body(text)
+    marks = []
+    for m in PARTIAL_MARK.finditer(body):
+        said = " ".join((m[0] + body[m.end():].split("\n", 1)[0]).split()).strip("-* ")
+        marks.append(said if len(said) <= 100 else said[:99] + "…")
+    return marks
 
 
 def behaviour_choices(text):
@@ -687,10 +704,15 @@ def review(root, jid, out=print):
     orig_vals = origin_lines(text) if rel else []
     marks = [("changed", changed_from_brief(text)), ("behaviour", behaviour_choices(text)),
              ("follow-up", follow_ups(text) if rel else []), ("for the integrator", for_integrator(text) if rel else []),
-             ("origin", orig_vals)]
+             ("origin", orig_vals), ("partial", partial_marks(text) if rel else [])]
     for label, values in marks:
         for v in values:
             out(f"{label}: {v}")
+    if rel and marks[-1][1]:
+        out("partial: the rest goes in a new brief with `Finishes: " + jid + "`, so its cost is charged here (H634)")
+    finishes = handoff.finishes(text) if rel else None
+    if finishes:
+        out(f"finishes: {finishes} (its cost is added to that job's in the review)")
     missing_origin = bool(rel and job.is_bug_or_fix(text) and not orig_vals)
     if missing_origin:
         out("origin: missing (no Origin line for Kind: bug/fix)")
