@@ -1885,30 +1885,38 @@
       "file": "worker/test_drawing_sheet.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 0.32,
+      "seconds": 0.33,
       "checks": [
         "--paper=a4: a 297 210 mm sheet named A4 in the title block, everything inside its border",
         "--paper=letter: a 279.4 215.9 mm sheet named LETTER in the title block, everything inside its border",
         "--paper=tabloid: a 431.8 279.4 mm sheet named TABLOID in the title block, everything inside its border",
+        "15 m of boards on Letter draws at 1:500, everything on the sheet",
         "1500 x 600 x 900 mm (x6) on tabloid draws at 1:50 with its part cards at least 30 mm tall, all on the sheet",
         "300 x 200 x 150 mm (x1) on letter draws at 1:10 with its part cards at least 30 mm tall, all on the sheet",
+        "300 x 200 x 798 mm is just inside what fits Letter at 1:10, so 1:10",
+        "300 x 200 x 800 mm is just past what fits Letter at 1:10, so 1:20",
         "40 rows on Letter: the rows that fit, '+ N more rows: see the cut list CSV', the ops above the title block",
         "40 x 30 x 25 mm (x1) on a3 draws at 1:1 with its part cards at least 30 mm tall, all on the sheet",
         "40 x 30 x 25 mm (x1) on letter draws at 1:2 with its part cards at least 30 mm tall, all on the sheet",
         "400 x 450 x 2400 mm (x1) on a3 draws at 1:20 with its part cards at least 30 mm tall, all on the sheet",
         "400 x 450 x 2400 mm (x1) on letter draws at 1:50 with its part cards at least 30 mm tall, all on the sheet",
+        "452 x 200 x 100 mm is just inside what fits Letter at 1:10, so 1:10",
+        "456 x 200 x 100 mm is just past what fits Letter at 1:10, so 1:20",
         "CairoSVG gets the sheet's SVG for the PDF and a 2400 px wide PNG",
         "Letter by default: views at 1:25, the largest scale that leaves room for two rows of part cards; isometric 0.07; parts no more than 1:4; lines 0.35 mm",
         "a PNG render that raises ends its painter too",
         "a copy that fails leaves no temporary file behind",
         "a destination that is OUTDIR itself isn't an export; no renderer writes only SVG and cut list",
-        "a model too big for any scale draws at 1:200 rather than failing",
+        "a long model's isometric is 140 mm wide at most",
+        "a long part name is cut to its card's width with an ellipsis, so labels don't run into the next card",
+        "a model too big for any scale draws at 1:1000 rather than failing",
         "a model with no journal asks for a save",
         "a render that raises still ends the painter and passes the error on",
         "a renderer that writes an invalid PDF fails the run and clears every scratch output",
         "a renderer that writes an invalid PNG fails the run and clears every scratch output",
         "a short model: no legs, no seat height; part cards 44 x 64 mm when there's room, small parts at 1:4",
         "a single board makes a one-row cut list",
+        "a tall model's isometric shrinks to fit the top of the right column, centred in it, above the cut list",
         "an empty destination argument means no export",
         "an export that can't land fails the run and clears the scratch outputs",
         "an unknown paper prints the usage",
@@ -1937,6 +1945,7 @@
         "no boards: nothing to draw",
         "no part views: no part cards",
         "no renderer with a destination fails and leaves the destination's files alone",
+        "on A3 an ID line sits 3 mm under its row, indented to the PART column",
         "on A3 the chair is 1:10 and its cut list wraps the long ID lists under their rows",
         "ops box: 1 of 5 ok, the revision, three failures with short IDs, the message cut at 70 and escaped",
         "paper_box scales a view about its paper centre",
@@ -4026,6 +4035,10 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "15 m of boards on Letter draws at 1:500, everything on the sheet",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "1500 x 600 x 900 mm (x6) on tabloid draws at 1:50 with its part cards at least 30 mm tall, all on the sheet",
       "file": "worker/test_drawing_sheet.py"
     },
@@ -4074,6 +4087,14 @@
       "file": "worker/test_drawing_sheet.py"
     },
     {
+      "name": "300 x 200 x 798 mm is just inside what fits Letter at 1:10, so 1:10",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "300 x 200 x 800 mm is just past what fits Letter at 1:10, so 1:20",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "3x array at 150 mm and a /3 array over 300 mm",
       "file": "worker/test_native.py"
     },
@@ -4099,6 +4120,14 @@
     },
     {
       "name": "400 x 450 x 2400 mm (x1) on letter draws at 1:50 with its part cards at least 30 mm tall, all on the sheet",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "452 x 200 x 100 mm is just inside what fits Letter at 1:10, so 1:10",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "456 x 200 x 100 mm is just past what fits Letter at 1:10, so 1:20",
       "file": "worker/test_drawing_sheet.py"
     },
     {
@@ -6214,6 +6243,14 @@
       "file": "tools/test_job_digest.py"
     },
     {
+      "name": "a long model's isometric is 140 mm wide at most",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "a long part name is cut to its card's width with an ellipsis, so labels don't run into the next card",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "a loose board has no holder",
       "file": "worker/test_board_kinds.py"
     },
@@ -6270,7 +6307,7 @@
       "file": "worker/test_save_check.py"
     },
     {
-      "name": "a model too big for any scale draws at 1:200 rather than failing",
+      "name": "a model too big for any scale draws at 1:1000 rather than failing",
       "file": "worker/test_drawing_sheet.py"
     },
     {
@@ -6628,6 +6665,10 @@
     {
       "name": "a sync taking back an op below the floor is refused",
       "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "a tall model's isometric shrinks to fit the top of the right column, centred in it, above the cut list",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "a test that only covers a listed file is left out",
@@ -12008,6 +12049,10 @@
     {
       "name": "omitting units section reverts default to null",
       "file": "viewport/test_preferences.gd"
+    },
+    {
+      "name": "on A3 an ID line sits 3 mm under its row, indented to the PART column",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "on A3 the chair is 1:10 and its cut list wraps the long ID lists under their rows",

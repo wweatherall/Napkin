@@ -193,7 +193,7 @@ func set_drawing_paper(tag: String) -> void:
 func _sync_paper_checks() -> void:
 	if not _export_menu_rid.is_valid(): return
 	for i in NativeMenu.get_item_count(_export_menu_rid):
-		var t := String(NativeMenu.get_item_tag(_export_menu_rid, i))
+		var t := str(NativeMenu.get_item_tag(_export_menu_rid, i))   # a separator's tag is null (T278)
 		if t.begins_with("paper:"):
 			NativeMenu.set_item_checked(_export_menu_rid, i, t == "paper:" + drawing_paper)
 

@@ -130,7 +130,7 @@ PAPERS = OrderedDict([    # landscape sheets, mm: the name in the title block, w
     ("a4", ("A4", 297.0, 210.0)),
     ("a3", ("A3", 420.0, 297.0)),
 ])
-SCALES = (1, 2, 5, 10, 20, 25, 50, 100, 200)   # 1:n; the largest scale that fits the sheet is used
+SCALES = (1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000)   # 1:n; the largest scale that fits the sheet is used
 USAGE = "usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR] [--paper=" + "|".join(PAPERS) + "]"
 args = [a for a in sys.argv[1:] if not a.startswith("--paper=")]
 paper_args = [a[len("--paper="):] for a in sys.argv[1:] if a.startswith("--paper=")]
@@ -179,6 +179,12 @@ CARD_MIN = 30.0          # the scale is picked so a part card is at least this t
 CARD_MIN_W = 26.0        # and cards wrap to a second row rather than get narrower than this (their labels fit)
 CARD_GAP = 4.0
 LINE = 0.35              # visible-line weight on paper, mm
+
+
+def fit_label(text, width, size=2.6):
+    """Cut a label to about `width` mm at font `size`, ending in an ellipsis (T278)."""
+    room = max(1, int(width / (0.55 * size)))
+    return text if len(text) <= room else text[:room - 1].rstrip() + "\u2026"
 
 
 def num(v):
@@ -428,8 +434,9 @@ if part_cards:
         vcx = cx0 + card_w / 2.0 - (px0 + px1) / 2.0 * ps
         vcy = cy0 + 5.0 + vh / 2.0 - (py_0 + py_1) / 2.0 * ps
         g.append(place(psvg, vcx, vcy, ps))
+        label = f'{r["part"]} (x{r["qty"]})'
         dims = f'{fmt(r["thickness"])}x{fmt(r["width"])}x{fmt(r["length"])}'
-        g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 5.2:.2f}" class="td" font-size="2.6" text-anchor="middle">{escape(r["part"])} (x{r["qty"]})</text>')
+        g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 5.2:.2f}" class="td" font-size="2.6" text-anchor="middle">{escape(fit_label(label, card_w - 2))}</text>')
         g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 1.8:.2f}" class="td" font-size="2.6" text-anchor="middle">{escape(dims)}</text>')
 
 sy = y + 6

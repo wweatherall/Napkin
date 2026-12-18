@@ -192,7 +192,9 @@ Notes under the table:
   `scenario/99_fit_floor.py` (H249).
 - `test_drawing_sheet.py` (T278) checks drawing.py and materials.py with plain python3 in under a second: one model
   run through every exit, with stand-ins for CairoSVG and Qt, against `tests/golden/` (`--update-golden` after an
-  intended change). It retired `test_drawing_ids.py`; `test_drawing.py` still covers the FreeCAD side end to end.
+  intended change), plus runs for each paper (`--paper=letter|tabloid|a4|a3`, Letter by default; the viewport passes
+  the one picked under Export) and the scale ladder (D-new-1). It retired `test_drawing_ids.py`; `test_drawing.py`
+  still covers the FreeCAD side end to end.
 - `test_link.py` (`runner: none`) holds the shared worker-link and P42 failure-path helpers for worker tests:
   `start_worker` / `Worker` (`kill`, `restart`, `stop`), `Window` (`send`, `ask`, `wait`, `drop`), `fresh_model`,
   `board_ops`, `sync`, `freecad_save`, `Checks`, and the restoring context managers `read_only`, `unreadable`, and

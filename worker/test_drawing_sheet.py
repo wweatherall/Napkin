@@ -292,11 +292,11 @@ def off_sheet(d, svg_text):
     return bad
 
 
-def sheet_of(L, D, Ht, n=1):
+def sheet_of(L, D, Ht, n=1, comp=None):
     """views.json and bodies.json for n plain boards side by side, each L x D x Ht: the views are their outlines."""
     rect = lambda w, hh: f'<svg><path stroke-width="0.7" d="M {-w / 2} {hh / 2} h {w} v {-hh} h {-w} z"/></svg>'
     vs = {"Front": rect(L * n, Ht), "Top": rect(L * n, D), "Right": rect(D, Ht), "Iso": rect(L * n + D, Ht + D)}
-    bs = [board(f"b{i + 1}_{R}", None, [Ht, D, L + i], "poplar", [L * i, 0, 0, L * (i + 1), D, Ht]) for i in range(n)]
+    bs = [board(f"b{i + 1}_{R}", comp, [Ht, D, L + i], "poplar", [L * i, 0, 0, L * (i + 1), D, Ht]) for i in range(n)]
     write(os.path.join(out, "views.json"), json.dumps(vs))
     write(os.path.join(out, "bodies.json"), json.dumps(bs))
 
@@ -700,9 +700,24 @@ sheet_of(9000, 450, 400)
 nd, err, _ = run_drawing([out, model])
 iso = nd and nd["paper_box"](nd["views"]["Iso"], *nd["iso_c"], nd["ISO_SCALE"])
 check("a long model's isometric is 140 mm wide at most", err is None and abs(iso[1] - iso[0] - 140) < 1e-6, (err, iso))
-sheet_of(90000, 600, 900)
+sheet_of(5000, 100, 100, 3)
 nd, err, _ = run_drawing([out, model])
-check("a model too big for any scale draws at 1:200 rather than failing", err is None and nd["n_scale"] == 200, err)
+sheet = open(os.path.join(out, "drawing.svg")).read() if err is None else ""
+check("15 m of boards on Letter draws at 1:500, everything on the sheet",
+      err is None and nd["n_scale"] == 500 and off_sheet(nd, sheet) == [], (err, nd and nd["n_scale"], sheet and off_sheet(nd, sheet)))
+sheet_of(900000, 600, 900)
+nd, err, _ = run_drawing([out, model])
+check("a model too big for any scale draws at 1:1000 rather than failing", err is None and nd["n_scale"] == 1000, err)
+sheet_of(300, 200, 150, 6, comp="Drawer front left with a long name")
+nd, err, _ = run_drawing([out, model])
+sheet = open(os.path.join(out, "drawing.svg")).read() if err is None else ""
+root = ET.fromstring(sheet) if sheet else None
+card_w = [float(r.get("width")) for r in root.iter(SVG + "rect") if r.get("class") == "part-box"] if sheet else []
+labels = [t.text for t in root.iter(SVG + "text") if t.get("font-size") == "2.6"
+          and not (t.text or "")[:1].isdigit()] if sheet else []
+check("a long part name is cut to its card's width with an ellipsis, so labels don't run into the next card",
+      len(card_w) == 6 and len(labels) == 6 and all(l.endswith("\u2026") and len(l) * 0.55 * 2.6 <= w - 2 + 1e-6
+                                                    for l, w in zip(labels, card_w)), (card_w, labels))
 
 # a cut list longer than the sheet: the rows that fit, then a line pointing at the CSV, and the ops stay above the title
 sheet_of(20, 20, 20, 40)
