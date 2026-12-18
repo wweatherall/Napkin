@@ -1,6 +1,6 @@
 ### H620 — Tape during a pull: measure, and the pull takes that length (T391)
 
-Author: opus-integrator | Date: 2026-12-17 | Status: open | For: medium | Builds on: H619
+Author: opus-integrator | Date: 2026-12-17 | Status: answered | For: medium | Builds on: H619
 Kind: feature
 Item: T391
 Completes: T391
