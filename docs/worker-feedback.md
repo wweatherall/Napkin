@@ -1581,3 +1581,6 @@
 ### 2026-12-18 07:03 — H635 (claude, bbf4bb21-dfb2-4812-a0a8-d620d41d2220, first submit)
 - **How was working on this job in our code base?** Clear: the listed entries and the mismatch records were enough to work from without reading the whole feedback file. Checking each point was one grep per claim against main. No P22 fix was made; docs-only change.
 - **Any improvements you can think of?** The brief title says 30 entries but the Entries list holds 23; the digest should print the count it lists and mark each entry closed-in or open, so the worker does not re-check closed ones.
+### 2026-12-18 07:24 — H637 (claude, f7ade6d9-e05c-42f2-a30c-08ec5faa82f7, first submit)
+- **How was working on this job in our code base?** The brief was clear and the integrator's mid-job message about (b) came early enough to steer the write-up; the existing SSOp marks and property_edit made translation far simpler than expected.
+- **Any improvements you can think of?** probes/README.md's table could be generated from each probe's README first line, so a probe needn't touch a shared file outside its Touches.

@@ -1,0 +1,26 @@
+{
+ "journal survives FreeCAD's open, edit and save": true,
+ "2a: shelf Length reads the Assembly's Link (a loop: the Assembly links the shelf)": {
+  "set": true,
+  "length": 564.0,
+  "after_moving_right_100": 664.0,
+  "invalid": [],
+  "after_save_and_reopen": 664.0
+ },
+ "2b': ...after touching every object with an expression and recomputing": [
+  682.0,
+  664.0
+ ],
+ "2b: master edited alone, then the Assembly opened: (right x, shelf length) before and after recompute": {
+  "on_open": [
+   582.0,
+   564.0
+  ],
+  "after_recompute": [
+   582.0,
+   564.0
+  ],
+  "touched_on_open": []
+ },
+ "3: a Link moved by hand where the master drives it ends at": 682.0
+}

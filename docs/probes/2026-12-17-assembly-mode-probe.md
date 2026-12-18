@@ -251,3 +251,150 @@ worker (`worker/test_project_files.py`, a socket check in `worker/test_link_comp
     (A68).
 11. ~~**Opening a part file in plain Napkin**: allowed while the assembly app has its project closed, or
     refused?~~ Settled (A65): allowed.
+
+## FreeCAD edits back into Napkin (H637, 2026-12-18)
+
+William (A69): "If we edit something in FreeCAD, it should update into the napkin drawing as well as the napkin
+assembly." The integrator's word during the job: the direction is shape (b), the part files become the real model
+and the hidden `.napkin` model goes (T410); say what (a) would cost, but put the effort into how (b) takes in
+FreeCAD edits. Probe: `probes/H637-freecad-edits-back/` (`probe.py`, `b_checks.py`, results in `results.json` and
+`b_results.json`). Measured on a Mac with FreeCAD 1.1.4, headless.
+
+### Short answer
+
+Every ordinary edit came back as an action Napkin already has, and rebuilt exactly the solid the person made in
+FreeCAD. That works because a part file keeps the model's object names and each feature's `SSOp` (the op that made
+it), so a changed feature names its own step in the history. Only a feature Napkin has no action for (a Thickness)
+can't come back as history. In (b) that's not a loss: the feature stays in the file as FreeCAD's own and undo for that
+part stops there, as it does today for a plain model FreeCAD saved (A36). Ties across files can't be a plain FreeCAD
+expression through the Assembly (a loop). Napkin has to keep them, which is also how they stay right while FreeCAD
+is closed.
+
+### What was measured
+
+A cabinet built headless as a project: five carcass boards; a shelf drawn on the left side's inner face and pulled to
+the right side's, tied there (T334); a notch cut in the top; a door made a component with a copy beside it (both
+share `parts/Door.FCStd`). Each edit was made on a fresh copy the way FreeCAD's GUI leaves the file (a sketch on a
+picked face is `FlatFace` on `FaceN`; a dress-up names `EdgeN`) and saved. Then `come_back.py` compared the file with
+the one Napkin wrote, turned the changes into ops, and Napkin synced them onto its model. Then each board was compared
+with the edited file, placed where the edited Assembly puts it.
+
+| Edit in FreeCAD | Comes back as | Same solid as FreeCAD's? | Shelf tie |
+|---|---|---|---|
+| left side's Pad Length 720 → 760 | `property_edit` Length on that Pad | yes | holds |
+| bottom's sketch Width datum 400 → 380 | `property_edit` `Constraints.Width` (Napkin names its datums Length/Width) | yes | holds |
+| a 100 × 30 pocket, 6 deep, on a sketch on the door's front face | `rect` on that face (by its plane and corner, A03) + `push_pull` −6 | yes, **both doors** | holds |
+| a 5 mm hole, 12 deep, in the left side's inner face | `hole` (blind, centre and face from the sketch) | yes | holds |
+| a 3 mm fillet on the top's front upper edge | `fillet` on the edge found by its two ends | yes | holds |
+| right side moved +100 mm in the Assembly | `move` of that board | yes | **follows**: shelf 564 → 664 long |
+| carcass 100 wider (the move, and the top's and bottom's Length datums +100) | `move` + two `property_edit` | yes | follows |
+| shelf's Body renamed "Shelf 1" | `rename` | yes | holds |
+| the top's notch Pocket and its sketch deleted | its ops (`np`, and the drawing `nr`) taken out of the history | yes | holds |
+| the shelf's (tied) Length typed as 500 | `property_edit`, which breaks the tie as A63 says (moving the pulled face itself) | yes | breaks, as it should |
+| a Thickness (shell) on the bottom | nothing: Napkin has no action for it ("native only") | n/a | holds |
+
+Reading a part file and translating it took 8–13 ms. With the Assembly, which loads every part, it took 67–92 ms.
+Syncing the ops took 2–29 ms. In the move case, the shelf in FreeCAD's own files stays 564 long: FreeCAD doesn't know
+about the tie, and only Napkin makes the shelf follow. Today's save then sets every edited file aside
+(`.napkin/set aside/`), which A69 replaces.
+
+What (b) needs from FreeCAD (`b_checks.py`):
+- **A journal in a part file's `Meta` survives** FreeCAD opening, editing and saving the file. So does every `SS*`
+  property, so a part file can carry its own history (A44) through a FreeCAD edit.
+- **A tie read straight from the Assembly is a loop**: the shelf's Length reading the Assembly's Link for the right
+  side recomputes (664 after a 100 mm move) and survives a save. But FreeCAD reports `The graph must be a DAG` working
+  out the dependent documents. That's the same refusal the first probe met with the master inside the assembly. Not
+  usable.
+- **Through a master file it works, but goes stale.** The right side's Link x and the shelf's Length both read
+  `Cabinet master#Sizes.RightSide`. A person edits the master alone in FreeCAD (582 → 682) and saves. When the
+  Assembly is opened, it shows the old 582 and 564 even after a recompute, because nothing is marked touched. Touching
+  every object with an expression and recomputing gives 682 and 664. Whoever opens it (Napkin, or a person in
+  FreeCAD) has to force that recompute.
+- **A Link whose place is an expression can't be dragged**: moved by hand 50 mm, it went back to the master's 682
+  on recompute. In FreeCAD, a tied placement is changed in the master.
+
+### Shape (a): keep the single Napkin model and translate into it
+
+Costs: the translator (`come_back.py`, about 250 lines, becoming a worker module), a copy of each file as written to
+diff against (or one regenerated from the model), and the manifest taking the edited file as Napkin's own so it isn't
+set aside. About one medium job; it would work today.
+
+What breaks or stays weak: a feature with no action (the Thickness) can only come in as a FreeCAD edit to the whole
+`.napkin` model. That's A36's floor, which stops undo for the **whole project**, not one part. There are two copies of
+every part (`.napkin/P.FCStd` and `parts/`) that can disagree, and every save rewrites the person's file with
+Napkin's. T410 removes the `.napkin` model anyway, so (a) would be work thrown away, except for the translator,
+which (b) needs as well.
+
+### Shape (b): the part files are the model. How it takes in FreeCAD edits
+
+Each part file is a normal Napkin model with its own journal (A44, option B). The Assembly file keeps the project's
+placements and ties in its own journal. A FreeCAD edit to one file is then exactly today's single-file case, one
+file at a time:
+
+1. **Notice**: the file's content hash differs from the `NapkinContentSha256` its journal recorded. That's
+   `Session.is_freecad_save` today, and the journal survives FreeCAD's save (measured).
+2. **Before and after**: Napkin's last version is the journal replayed, or the checkpoint already kept in the file
+   (H468). The diff is object by object, by name (about 10 ms a part).
+3. **Translate** each change, as the table above. When every change translates: append the ops to that file's
+   journal and rebuild the file from it, then check the rebuilt solid against the person's (`_same_solid`). If they
+   match, the history panel shows ordinary steps, marked "in FreeCAD", and undo goes through them. The person's
+   face-numbered sketch attachments become Napkin's placed ones (A03), which is what G14 asks of the file anyway.
+4. **Otherwise keep FreeCAD's file as it is**: a native-only feature, a rebuild that doesn't match, or a change
+   nothing reads. The journal's floor moves there for **that part only** (A36's reload, per file). The history shows
+   one "Changed in FreeCAD" step, and undo for that part stops there. No plain solid is needed (Q17 is only for
+   files Napkin didn't make): the features are FreeCAD's own and stay editable.
+5. **The Assembly**: a Link moved by hand becomes a `move` in the Assembly's journal. A turn becomes a `rotate` (not
+   tried in the probe). A Link or joint added or removed by hand is flagged, or for a new part file taken in as a
+   component (Q17, A63).
+6. **Ties across files**: Napkin keeps them as it does now (`SSTiedBoard` and the plain value in the pulled part's
+   file). After any file changes, in Napkin or FreeCAD, it re-evaluates them and rewrites each pulled part as one
+   step. That's how the shelf followed the moved side, which FreeCAD alone can't do without the loop. Values shared
+   through the master file (A62, A68) are written as expressions for FreeCAD's sake, and Napkin forces their
+   recompute on open. A tie an outside edit no longer fits is flagged (A63). One whose pulled length was typed in
+   FreeCAD breaks, with the breaking-link animation.
+
+**What breaks in (b)**: the worker holds many documents per window (W13's "one document per window"), undo across
+files (the probe's 20-step limit, unless each file keeps Napkin's own history as the single-file worker does), and
+saving all files or none (the first probe's way). A44 holds per file. Projects made with the first build have to be
+split once: their `.napkin` journal's ops go to each part's file by the `SSOp` on its features.
+
+### When Napkin notices, and what the window shows
+
+- **On open**: every file's hash against its journal, the Assembly too. Napkin forces a recompute of anything
+  with an expression, since a master edited alone leaves the Assembly stale. Then it takes in what changed, part by
+  part.
+- **While open**: watch the project folder. `serve.py`'s `watch()` already stats each open model every `WATCH_S`;
+  in (b) it stats every file of the project (a cabinet is nine). A change must hold still for one look, as in A36.
+  FreeCAD doesn't watch its files, so the usual flow (edit in FreeCAD while Napkin stays open) depends on this.
+- **On window focus**: look again at once (cheap, and A67 already asks for it for shared files).
+- **The window**: the changed parts play the wave (W01). The history gets one step per translated change, marked
+  "in FreeCAD" (e.g. "Pad Length 760 mm, in FreeCAD"), or one "Changed in FreeCAD" step where undo stops for that
+  part, with a note saying so. A tie that broke plays the breaking-link animation. A tie that no longer fits is
+  flagged. If Napkin had unsaved actions on that same file, A36's dialog is asked for that file.
+
+### Order of jobs for (b)
+
+1. **The translator in the worker, for plain Napkin first.** When FreeCAD saves a plain Napkin model (A36's
+   reload), turn what it can into ops on the journal instead of a floor. This is useful today, needs no project, and
+   is tested by this probe's eleven edits. Medium.
+2. **A project is a set of sessions**: each part file its own document and journal, the Assembly its own (placements,
+   ties), and a new board or component a new file at once (A64). This is the first probe's job 2. Large.
+3. **Drawing inside a part's file, history and undo across files** (the left panel merged in time order, the part's
+   own at the top of Properties), and saving all or none. The first probe's job 3. Large.
+4. **Watch the folder and take edits in**: job 1's translator per file, the per-file floor otherwise, Link moves into
+   the Assembly's journal, the open-time hash check and forced recompute. Medium.
+5. **Ties across files kept by Napkin** (A63), re-evaluated after any file changes, and the master file's values as
+   expressions with Properties cells (A62, A68). Medium.
+6. **Remove the hidden `.napkin` model (T410)**: split a first-build project's journal into its part files once.
+   Small to medium.
+7. **Plain FreeCAD files as components (Q17) and part files shared by two projects (A67).**
+
+### New choices this raises
+
+12. **The person's own features after a translated edit**: Napkin rebuilds the file from its history, so FreeCAD's
+    tree shows Napkin's "Push", "Cut" and placed sketch where the person had drawn "Pocket001" on `Face6` (the same
+    solid, checked). The alternative is keeping the person's features and recording the ops only for undo. That
+    keeps their tree, but the next undo or replay rebuilds Napkin's version anyway. I'd rebuild.
+13. **One file saved with both kinds of change** (a translatable Pad length and a Thickness): the probe treats a save
+    as all or nothing, so the whole save goes behind the floor. Translating the part before the native-only feature
+    is possible, but it's more to get wrong.

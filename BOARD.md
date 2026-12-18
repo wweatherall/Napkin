@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H637 | large (bug route) · 0 | **Done**: for review (claude) | Probe: a part file edited in FreeCAD comes back into Napkin Assembly (T409) | [H637](docs/handoff/H637-freecad-edits-back.md) |  |
 
 <!-- end of job table -->
 
