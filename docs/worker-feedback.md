@@ -1574,3 +1574,7 @@
 ### 2026-12-18 06:56 — H634 (claude, claude-walnut-1218-064617, first submit)
 - **How was working on this job in our code base?** Brief was clear and its three faults were exact. The H633 parser fix covered only 'Response (who): text'; plain 'Response: text' and 'Response (who)' after a --- rule left 108 rows with departures None, found by refreshing every row and listing what changed.
 - **Any improvements you can think of?** Refreshing derived row fields from the archive (job_metrics.refresh_rows) is cheap and shows parser misses at once; the integrator could run it after any response-parser change. docs/integrator.md could name Finishes: where it describes filing an item's later jobs.
+
+### 2026-12-18 07:03 — H635 (claude, bbf4bb21-dfb2-4812-a0a8-d620d41d2220, first submit)
+- **How was working on this job in our code base?** Clear: the listed entries and the mismatch records were enough to work from without reading the whole feedback file. Checking each point was one grep per claim against main. No P22 fix was made; docs-only change.
+- **Any improvements you can think of?** The brief title says 30 entries but the Entries list holds 23; the digest should print the count it lists and mark each entry closed-in or open, so the worker does not re-check closed ones.
