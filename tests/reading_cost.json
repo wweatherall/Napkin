@@ -50608,6 +50608,118 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H618",
+      "merge_date": "2026-12-18",
+      "merge_commit": "81178baf2efdf4160c66382c9a56345d602b4712",
+      "agent": "codex",
+      "model": "gpt-6.3-astra",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T389.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 49,
+        "docs/handoff/H618-curved-draft-leftovers.md": 31,
+        "docs/worker-feedback.md": 3,
+        "viewport/drafts.gd": 3,
+        "viewport/main.gd": 6,
+        "viewport/profiles.gd": 35,
+        "viewport/test_tool_context.gd": 2,
+        "viewport/tests/quick/move.gd": 42,
+        "viewport/tests/quick/push.gd": 38,
+        "viewport/tools/push_tool.gd": 10
+      },
+      "changed_file_count": 13,
+      "lines_changed": 226,
+      "sessions": [
+        {
+          "agent": "codex",
+          "session": "01a28788-23a4-7e60-bf51-b270af162a4e",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797570183.407975,
+          "ended": 1797571158.031592
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/handoff-archive.md",
+        "docs/testing.md",
+        "probes/README.md",
+        "tools/TEST_YOUR_CODE_FAST.sh",
+        "tools/job.py",
+        "tools/replay_bundle.py",
+        "viewport/CLAUDE.md",
+        "viewport/board_view.gd",
+        "viewport/document.gd",
+        "viewport/drafts.gd",
+        "viewport/main.gd",
+        "viewport/overlay.gdshader",
+        "viewport/presenter.gd",
+        "viewport/profiles.gd",
+        "viewport/regions.gd",
+        "viewport/selection_view.gd",
+        "viewport/test_tool_context.gd",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/arc.gd",
+        "viewport/tests/quick/move.gd",
+        "viewport/tests/quick/push.gd",
+        "viewport/tools/CLAUDE.md",
+        "viewport/tools/push_tool.gd",
+        "worker/arc.py",
+        "worker/model.py",
+        "worker/push.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 15,
+          "unique": 1800,
+          "repeated": 619
+        },
+        "tests": {
+          "files": 5,
+          "unique": 591,
+          "repeated": 197
+        },
+        "docs": {
+          "files": 6,
+          "unique": 401,
+          "repeated": 77
+        },
+        "other": {
+          "files": 1,
+          "unique": 19,
+          "repeated": 19
+        }
+      },
+      "search_output_lines": 364,
+      "searches_with_unattributed_output": 78,
+      "tokens_before_first_edit": 1048371,
+      "tokens_total": 4485347,
+      "tokens_by_kind": {
+        "fresh_input": 153878,
+        "cache_write": 0,
+        "cache_read": 4318782,
+        "output": 12687
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 79,
+        "search": 81,
+        "edit": 8,
+        "other": 206
+      },
+      "models": [
+        "gpt-6.3-astra"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
