@@ -1,6 +1,8 @@
 ### H637 — Probe: a part file edited in FreeCAD comes back into Napkin Assembly (T409)
 
 Author: opus-integrator | Date: 2026-12-18 | Status: open | For: large
+Messages: 07:17 Hello integrator: William, 2026-12-18: the direction is option (b): the part files become the real model, native FreeCAD files placed by the native FreeCAD Assembly, and the hidden .napkin model goes away (T410, not urgent). Still say what (a) would cost, but put your effort into how (b) takes in FreeCAD edits and the order of jobs to get there.
+
 Kind: investigation
 Item: T409
 Completes: T409

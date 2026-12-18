@@ -1,0 +1,731 @@
+[
+ {
+  "edit": "pad_length",
+  "what": "the left side's Pad Length 720 -> 760",
+  "edit_valid": true,
+  "noticed": [
+   "parts/left.FCStd"
+  ],
+  "changes": {
+   "parts/left.FCStd": [
+    [
+     "changed",
+     "Pad",
+     "{'Length': (720.0, 760.0)}"
+    ]
+   ]
+  },
+  "verdicts": [
+   [
+    "changed",
+    "Pad",
+    "op",
+    "property_edit Length"
+   ]
+  ],
+  "ops": [
+   {
+    "id": "fc1",
+    "type": "property_edit",
+    "body": "left",
+    "object": "Pad",
+    "property": "Length",
+    "value": "760.0 mm",
+    "mode": "value"
+   }
+  ],
+  "removed": [],
+  "failed": {},
+  "same_as_edited": {
+   "left": true
+  },
+  "shelf_x": [
+   18.0,
+   582.0
+  ],
+  "right_inner_x": 582.0,
+  "shelf_still_tied": true,
+  "shelf_tie_kept": true,
+  "doors_same_volume": true,
+  "door_volume": 3875040.0,
+  "set_aside_on_save": [
+   ".napkin/set aside/parts - left 2026-12-18 07.20.56.FCStd"
+  ],
+  "read_ms": 8.6,
+  "sync_ms": 10.9
+ },
+ {
+  "edit": "sketch_datum",
+  "what": "the bottom's sketch Width datum 400 -> 380",
+  "edit_valid": true,
+  "noticed": [
+   "parts/bottom.FCStd"
+  ],
+  "changes": {
+   "parts/bottom.FCStd": [
+    [
+     "constraint",
+     "Sketch002",
+     "('Width', 400.0, 380.0)"
+    ]
+   ]
+  },
+  "verdicts": [
+   [
+    "constraint",
+    "Sketch002",
+    "op",
+    "property_edit on the sketch's named constraint"
+   ]
+  ],
+  "ops": [
+   {
+    "id": "fc1",
+    "type": "property_edit",
+    "body": "bottom",
+    "object": "Sketch002",
+    "property": "Constraints.Width",
+    "value": "380.0 mm",
+    "mode": "value"
+   }
+  ],
+  "removed": [],
+  "failed": {},
+  "same_as_edited": {
+   "bottom": true
+  },
+  "shelf_x": [
+   18.0,
+   582.0
+  ],
+  "right_inner_x": 582.0,
+  "shelf_still_tied": true,
+  "shelf_tie_kept": true,
+  "doors_same_volume": true,
+  "door_volume": 3875040.0,
+  "set_aside_on_save": [
+   ".napkin/set aside/parts - bottom 2026-12-18 07.20.57.FCStd"
+  ],
+  "read_ms": 8.2,
+  "sync_ms": 7.5
+ },
+ {
+  "edit": "pocket",
+  "what": "a 100 x 30 pocket, 6 deep, on the door's front face (a component: both doors)",
+  "edit_valid": true,
+  "noticed": [
+   "parts/Door.FCStd"
+  ],
+  "changes": {
+   "parts/Door.FCStd": [
+    [
+     "added",
+     "Pocket",
+     "PartDesign::Pocket"
+    ],
+    [
+     "added",
+     "Sketch",
+     "Sketcher::SketchObject"
+    ]
+   ]
+  },
+  "verdicts": [
+   [
+    "added",
+    "Pocket",
+    "op",
+    "rect on the face + push_pull"
+   ]
+  ],
+  "ops": [
+   {
+    "id": "fc1",
+    "type": "rect",
+    "plane": {
+     "on": {
+      "body": "door",
+      "normal": [
+       0.0,
+       -1.0,
+       2.220446049250313e-16
+      ],
+      "point": [
+       100.0,
+       -19.999999999999865,
+       600.0
+      ]
+     }
+    },
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "corner": [
+     0,
+     0
+    ],
+    "size": [
+     100.0,
+     30.0
+    ]
+   },
+   {
+    "id": "fc2",
+    "type": "push_pull",
+    "target": {
+     "rect": "fc1"
+    },
+    "distance": -6.0
+   }
+  ],
+  "removed": [],
+  "failed": {},
+  "same_as_edited": {
+   "door": true,
+   "door2": true
+  },
+  "shelf_x": [
+   18.0,
+   582.0
+  ],
+  "right_inner_x": 582.0,
+  "shelf_still_tied": true,
+  "shelf_tie_kept": true,
+  "doors_same_volume": true,
+  "door_volume": 3857040.0,
+  "set_aside_on_save": [
+   ".napkin/set aside/parts - Door 2026-12-18 07.20.57.FCStd"
+  ],
+  "read_ms": 10.2,
+  "sync_ms": 16.7
+ },
+ {
+  "edit": "hole",
+  "what": "a 5 mm hole, 12 deep, in the left side's inner face",
+  "edit_valid": true,
+  "noticed": [
+   "parts/left.FCStd"
+  ],
+  "changes": {
+   "parts/left.FCStd": [
+    [
+     "added",
+     "Hole",
+     "PartDesign::Hole"
+    ],
+    [
+     "added",
+     "Sketch001",
+     "Sketcher::SketchObject"
+    ]
+   ]
+  },
+  "verdicts": [
+   [
+    "added",
+    "Hole",
+    "op",
+    "hole"
+   ]
+  ],
+  "ops": [
+   {
+    "id": "fc1",
+    "type": "hole",
+    "face": {
+     "body": "left",
+     "normal": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "point": [
+      18.0,
+      50.0,
+      300.0
+     ]
+    },
+    "center": [
+     18.0,
+     50.0,
+     300.0
+    ],
+    "diameter": 5.0,
+    "depth_type": "blind",
+    "depth": 12.0
+   }
+  ],
+  "removed": [],
+  "failed": {},
+  "same_as_edited": {
+   "left": true
+  },
+  "shelf_x": [
+   18.0,
+   582.0
+  ],
+  "right_inner_x": 582.0,
+  "shelf_still_tied": true,
+  "shelf_tie_kept": true,
+  "doors_same_volume": true,
+  "door_volume": 3875040.0,
+  "set_aside_on_save": [
+   ".napkin/set aside/parts - left 2026-12-18 07.20.58.FCStd"
+  ],
+  "read_ms": 10.7,
+  "sync_ms": 10.3
+ },
+ {
+  "edit": "fillet",
+  "what": "a 3 mm fillet on the top's front upper edge",
+  "edit_valid": true,
+  "noticed": [
+   "parts/top.FCStd"
+  ],
+  "changes": {
+   "parts/top.FCStd": [
+    [
+     "added",
+     "Fillet",
+     "PartDesign::Fillet"
+    ]
+   ]
+  },
+  "verdicts": [
+   [
+    "added",
+    "Fillet",
+    "op",
+    "fillet on edges found by their ends"
+   ]
+  ],
+  "ops": [
+   {
+    "id": "fc1",
+    "type": "fillet",
+    "targets": [
+     {
+      "body": "top",
+      "a": [
+       18.0,
+       0.0,
+       720.0
+      ],
+      "b": [
+       582.0,
+       0.0,
+       720.0
+      ]
+     }
+    ],
+    "radius": 3.0
+   }
+  ],
+  "removed": [],
+  "failed": {},
+  "same_as_edited": {
+   "top": true
+  },
+  "shelf_x": [
+   18.0,
+   582.0
+  ],
+  "right_inner_x": 582.0,
+  "shelf_still_tied": true,
+  "shelf_tie_kept": true,
+  "doors_same_volume": true,
+  "door_volume": 3875040.0,
+  "set_aside_on_save": [
+   ".napkin/set aside/parts - top 2026-12-18 07.20.59.FCStd"
+  ],
+  "read_ms": 13.0,
+  "sync_ms": 22.9
+ },
+ {
+  "edit": "move",
+  "what": "the right side moved 100 mm outward in the Assembly",
+  "edit_valid": true,
+  "noticed": [
+   "Cabinet.FCStd"
+  ],
+  "changes": {
+   "Cabinet.FCStd": [
+    [
+     "changed",
+     "Part005",
+     "{'Placement': ((582.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0), (682.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0)), 'LinkPlacement': ((582.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0), (682.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0))}"
+    ]
+   ]
+  },
+  "verdicts": [
+   [
+    "changed",
+    "Part005",
+    "op",
+    "move"
+   ]
+  ],
+  "ops": [
+   {
+    "id": "fc1",
+    "type": "move",
+    "targets": [
+     "right"
+    ],
+    "vector": [
+     100.0,
+     0.0,
+     0.0
+    ]
+   }
+  ],
+  "removed": [],
+  "failed": {},
+  "same_as_edited": {
+   "door": true,
+   "door2": true,
+   "back": true,
+   "bottom": true,
+   "left": true,
+   "right": true,
+   "shelf": false,
+   "top": true
+  },
+  "shelf_x": [
+   18.0,
+   682.0
+  ],
+  "right_inner_x": 682.0,
+  "shelf_still_tied": true,
+  "shelf_tie_kept": true,
+  "doors_same_volume": true,
+  "door_volume": 3875040.0,
+  "set_aside_on_save": [
+   ".napkin/set aside/Cabinet 2026-12-18 07.21.00.FCStd"
+  ],
+  "read_ms": 67.5,
+  "sync_ms": 8.5
+ },
+ {
+  "edit": "wider",
+  "what": "the carcass 100 mm wider: right side moved, top and bottom sketch Length +100",
+  "edit_valid": true,
+  "noticed": [
+   "Cabinet.FCStd",
+   "parts/bottom.FCStd",
+   "parts/top.FCStd"
+  ],
+  "changes": {
+   "Cabinet.FCStd": [
+    [
+     "changed",
+     "Part005",
+     "{'Placement': ((582.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0), (682.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0)), 'LinkPlacement': ((582.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0), (682.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0))}"
+    ]
+   ],
+   "parts/bottom.FCStd": [
+    [
+     "constraint",
+     "Sketch002",
+     "('Length', 564.0, 664.0)"
+    ]
+   ],
+   "parts/top.FCStd": [
+    [
+     "constraint",
+     "Sketch003",
+     "('Length', 564.0, 664.0)"
+    ]
+   ]
+  },
+  "verdicts": [
+   [
+    "changed",
+    "Part005",
+    "op",
+    "move"
+   ],
+   [
+    "constraint",
+    "Sketch002",
+    "op",
+    "property_edit on the sketch's named constraint"
+   ],
+   [
+    "constraint",
+    "Sketch003",
+    "op",
+    "property_edit on the sketch's named constraint"
+   ]
+  ],
+  "ops": [
+   {
+    "id": "fc1",
+    "type": "move",
+    "targets": [
+     "right"
+    ],
+    "vector": [
+     100.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "id": "fc2",
+    "type": "property_edit",
+    "body": "bottom",
+    "object": "Sketch002",
+    "property": "Constraints.Length",
+    "value": "664.0 mm",
+    "mode": "value"
+   },
+   {
+    "id": "fc3",
+    "type": "property_edit",
+    "body": "top",
+    "object": "Sketch003",
+    "property": "Constraints.Length",
+    "value": "664.0 mm",
+    "mode": "value"
+   }
+  ],
+  "removed": [],
+  "failed": {},
+  "same_as_edited": {
+   "bottom": true,
+   "top": true,
+   "right": true
+  },
+  "shelf_x": [
+   18.0,
+   682.0
+  ],
+  "right_inner_x": 682.0,
+  "shelf_still_tied": true,
+  "shelf_tie_kept": true,
+  "doors_same_volume": true,
+  "door_volume": 3875040.0,
+  "set_aside_on_save": [
+   ".napkin/set aside/parts - bottom 2026-12-18 07.21.00.FCStd",
+   ".napkin/set aside/parts - top 2026-12-18 07.21.00.FCStd",
+   ".napkin/set aside/Cabinet 2026-12-18 07.21.00.FCStd"
+  ],
+  "read_ms": 92.1,
+  "sync_ms": 29.0
+ },
+ {
+  "edit": "rename",
+  "what": "the shelf's Body renamed 'Shelf 1'",
+  "edit_valid": true,
+  "noticed": [
+   "parts/shelf.FCStd"
+  ],
+  "changes": {
+   "parts/shelf.FCStd": [
+    [
+     "changed",
+     "Board005",
+     "{'Label': ('shelf', 'Shelf 1')}"
+    ]
+   ]
+  },
+  "verdicts": [
+   [
+    "changed",
+    "Board005",
+    "op",
+    "rename"
+   ]
+  ],
+  "ops": [
+   {
+    "id": "fc1",
+    "type": "rename",
+    "kind": "board",
+    "object_id": "shelf",
+    "label": "Shelf 1"
+   }
+  ],
+  "removed": [],
+  "failed": {},
+  "same_as_edited": {
+   "shelf": true
+  },
+  "shelf_x": [
+   18.0,
+   582.0
+  ],
+  "right_inner_x": 582.0,
+  "shelf_still_tied": true,
+  "shelf_tie_kept": true,
+  "doors_same_volume": true,
+  "door_volume": 3875040.0,
+  "set_aside_on_save": [
+   ".napkin/set aside/parts - shelf 2026-12-18 07.21.01.FCStd"
+  ],
+  "read_ms": 8.4,
+  "sync_ms": 2.4
+ },
+ {
+  "edit": "delete",
+  "what": "the notch's Pocket (and its sketch) deleted from the top",
+  "edit_valid": true,
+  "noticed": [
+   "parts/top.FCStd"
+  ],
+  "changes": {
+   "parts/top.FCStd": [
+    [
+     "removed",
+     "Pocket",
+     "PartDesign::Pocket"
+    ],
+    [
+     "removed",
+     "Sketch006",
+     "Sketcher::SketchObject"
+    ]
+   ]
+  },
+  "verdicts": [
+   [
+    "removed",
+    "Pocket",
+    "op",
+    "take op np out of the history"
+   ],
+   [
+    "removed",
+    "Sketch006",
+    "op",
+    "take the drawing nr out with its cut"
+   ]
+  ],
+  "ops": [],
+  "removed": [
+   "np",
+   "nr"
+  ],
+  "failed": {},
+  "same_as_edited": {
+   "top": true
+  },
+  "shelf_x": [
+   18.0,
+   582.0
+  ],
+  "right_inner_x": 582.0,
+  "shelf_still_tied": true,
+  "shelf_tie_kept": true,
+  "doors_same_volume": true,
+  "door_volume": 3875040.0,
+  "set_aside_on_save": [
+   ".napkin/set aside/parts - top 2026-12-18 07.21.02.FCStd"
+  ],
+  "read_ms": 10.3,
+  "sync_ms": 12.7
+ },
+ {
+  "edit": "tied_length",
+  "what": "the shelf's Length (tied to the right side in Napkin) typed as 500",
+  "edit_valid": true,
+  "noticed": [
+   "parts/shelf.FCStd"
+  ],
+  "changes": {
+   "parts/shelf.FCStd": [
+    [
+     "changed",
+     "Pad005",
+     "{'Length': (564.0, 500.0)}"
+    ]
+   ]
+  },
+  "verdicts": [
+   [
+    "changed",
+    "Pad005",
+    "op",
+    "property_edit Length"
+   ]
+  ],
+  "ops": [
+   {
+    "id": "fc1",
+    "type": "property_edit",
+    "body": "shelf",
+    "object": "Pad005",
+    "property": "Length",
+    "value": "500.0 mm",
+    "mode": "value"
+   }
+  ],
+  "removed": [],
+  "failed": {},
+  "same_as_edited": {
+   "shelf": true
+  },
+  "shelf_x": [
+   18.0,
+   518.0
+  ],
+  "right_inner_x": 582.0,
+  "shelf_still_tied": false,
+  "shelf_tie_kept": false,
+  "doors_same_volume": true,
+  "door_volume": 3875040.0,
+  "set_aside_on_save": [
+   ".napkin/set aside/parts - shelf 2026-12-18 07.21.02.FCStd"
+  ],
+  "read_ms": 8.2,
+  "sync_ms": 7.1
+ },
+ {
+  "edit": "thickness",
+  "what": "a Thickness (shell) on the bottom: a feature Napkin has no action for",
+  "edit_valid": true,
+  "noticed": [
+   "parts/bottom.FCStd"
+  ],
+  "changes": {
+   "parts/bottom.FCStd": [
+    [
+     "added",
+     "Thickness",
+     "PartDesign::Thickness"
+    ]
+   ]
+  },
+  "verdicts": [
+   [
+    "added",
+    "Thickness",
+    "native only",
+    "Napkin has no action for PartDesign::Thickness"
+   ]
+  ],
+  "ops": [],
+  "removed": [],
+  "failed": {},
+  "same_as_edited": {
+   "bottom": false
+  },
+  "shelf_x": [
+   18.0,
+   582.0
+  ],
+  "right_inner_x": 582.0,
+  "shelf_still_tied": true,
+  "shelf_tie_kept": true,
+  "doors_same_volume": true,
+  "door_volume": 3875040.0,
+  "set_aside_on_save": [
+   ".napkin/set aside/parts - bottom 2026-12-18 07.21.03.FCStd"
+  ],
+  "read_ms": 8.8,
+  "sync_ms": 0.3
+ }
+]
