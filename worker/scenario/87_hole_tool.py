@@ -177,7 +177,7 @@ def run(ctx):
         ("one Hole, in the shared definition", len(_holes(ctx.S.model, "hl_copy")) == 1, _holes(ctx.S.model, "hl_copy"))],
         affects={"hl"})
 
-    # A fillet made first stays the Tip (H394): the Hole goes in before it.
+    # Screw holes go last (T415): a Hole drilled after a fillet goes on top of it.
     rounded = PLANK + [{"id": "hl_f", "type": "fillet", "radius": 3,
                         "targets": [{"body": "hl", "a": [X, Y, T], "b": [X + 600, Y, T]}]}]
 
@@ -185,11 +185,11 @@ def run(ctx):
         m = ctx.S.model
         tip = m.body("hl").Tip
         lost = a["boards"]["hl"]["vol"] - b["boards"]["hl"]["vol"] if "hl" in a["boards"] else None
-        return [ok(st, 4), ("the Fillet stays the Tip, the Hole under it", tip.TypeId == "PartDesign::Fillet"
-                            and any(o.TypeId == "PartDesign::Hole" for o in tip.OutListRecursive), tip.TypeId),
+        return [ok(st, 4), ("the Hole is the Tip, the Fillet under it", tip.TypeId == "PartDesign::Hole"
+                            and any(o.TypeId == "PartDesign::Fillet" for o in tip.OutListRecursive), tip.TypeId),
                 ("still rounded and drilled", abs(600 * 400 * T - (9 - 9 * math.pi / 4) * 600 - removed(6, T)
                                                   - b["boards"]["hl"]["vol"]) < 0.5, (lost, b["boards"]["hl"]["vol"]))]
-    ctx.step("hole: on a filleted board, the fillet stays last", FIX + rounded + [hole("hl_h", c0, 6)], before_fillet)
+    ctx.step("hole: on a filleted board, the hole goes last (T415)", FIX + rounded + [hole("hl_h", c0, 6)], before_fillet)
 
     # A wedge's 30 degree top: the hole drills along the face's normal.
     rise = 300 * math.tan(math.radians(30))

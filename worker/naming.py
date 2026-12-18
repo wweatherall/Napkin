@@ -156,6 +156,61 @@ def step_of(feat, index):
     return dict(feature=feat.Name, label=label, detail=detail, detail_mm=mm)
 
 
+BAKED = "Baked in"      # a baked feature's Label2 (FreeCAD's Description): undone with the op, readable in FreeCAD
+KEPT_LAST = ("PartDesign::Fillet", "PartDesign::Chamfer", "PartDesign::SubtractivePipe", "PartDesign::AdditivePipe",
+             "PartDesign::Hole")      # fillet.py LAST_TYPES (T415); naming can't import fillet
+
+
+def kept_last_stack(tip, *, stop_at=None, types=KEPT_LAST):
+    """`(pre, stack)`: the consecutive dress-ups and screw holes kept last (T415) ending at `tip`, bottom to top, and
+    the step under them (`fillet.trailing_dressups`). A baked one is an ordinary step: the walk stops there."""
+    cur, stack, seen = tip, [], set()
+    while cur is not None and cur is not stop_at and cur.Name not in seen and cur.TypeId in types \
+            and getattr(cur, "Label2", "") != BAKED:
+        seen.add(cur.Name)
+        stack.append(cur)
+        if cur.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+            base = getattr(cur, "Base", None)
+            prev = base[0] if base and base[0] is not None else getattr(cur, "BaseFeature", None)
+        else:
+            prev = getattr(cur, "BaseFeature", None)
+            if prev is None and cur.TypeId != "PartDesign::Hole":
+                spine = getattr(cur, "Spine", None)
+                prev = spine[0] if spine and spine[0] is not None else None
+        cur = prev
+    stack.reverse()
+    return cur, stack
+
+
+def bake_stacks(body):
+    """The stacks Bake in (T415) can take a step from, as `(row, pre, stack)`: the one ending at Tip, and on an
+    array's host the one under its pattern (`row`, else None), whose copies carry it."""
+    tip = body.Tip
+    row = linear_row_of(body)
+    out = []
+    if tip is not None and tip is not row:
+        out.append((None,) + kept_last_stack(tip))
+    if row is not None and row.BaseFeature is not None:
+        chain = shape_chain(body)
+        if tip is not None and row in chain and tip in chain and chain.index(row) <= chain.index(tip):
+            out.append((row,) + kept_last_stack(row.BaseFeature))
+    return [entry for entry in out if entry[2]]
+
+
+def bake_of(feat, bakeable=None):
+    """A step's Bake in (T415): `bake`, the op Properties' right-click sends (`op_bake`'s `of`), for a dress-up or
+    screw hole kept last that Bake in can take (`bakeable`, names from `bake_stacks`); `baked` once it is one of the
+    board's ordinary steps."""
+    if feat.TypeId not in KEPT_LAST:
+        return {}
+    if getattr(feat, "Label2", "") == BAKED:
+        return dict(baked=True)
+    if bakeable is not None and feat.Name not in bakeable:
+        return {}
+    of = (getattr(feat, "SSOps", "") or getattr(feat, "SSOp", "")).split(",")[0]
+    return dict(bake=of) if of else {}
+
+
 def _row_label(row):
     return f"{row.SSOp} array"
 
@@ -484,11 +539,13 @@ class ModelNames:
         at = names.index(tip.Name) + 1 if tip is not None and tip.Name in names else len(chain)
         steps = []
         native_row = linear_row_of(definition) is not None
+        bakeable = {f.Name for _, _, stack in bake_stacks(definition) for f in stack}
         for i, feat in enumerate(chain):
             step = step_of(feat, i)
             valid = feat.isValid() and not feat.Shape.isNull()
             step.update(active=i < at, tip=i + 1 == at, valid=valid, ops=[] if native_row else self.step_ops(feat),
-                        error="" if valid else (feat.getStatusString() or "FreeCAD couldn't build this step"))
+                        error="" if valid else (feat.getStatusString() or "FreeCAD couldn't build this step"),
+                        **bake_of(feat, bakeable))
             steps.append(step)
         return dict(steps=steps, step=at)
 

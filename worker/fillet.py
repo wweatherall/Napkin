@@ -23,9 +23,19 @@ import FreeCAD as App
 import Sketcher
 
 from common import OpError, Part, TOL, add_props, board_label, is_line, vec
-from naming import rolled_back, shape_chain
+from board_kinds import row_kind
+from naming import BAKED, KEPT_LAST, bake_stacks, kept_last_stack, rolled_back, shape_chain
 
 CONTRACTS = [{
+    "type": "bake",
+    "fields": {
+        "body": {"kind": "nonempty string", "description": "The board, as Properties shows it."},
+        "of": {"kind": "nonempty string", "description": "The op that made the fillet, chamfer, edge profile or hole step."},
+    },
+    "refers_to": ["body"],
+    "creates": ["id"],
+    "tool": "viewport/property_panel.gd",
+}, {
     "type": "fillet",
     "fields": {
         "targets": {"required": True, "kind": "[EdgeRef]",
@@ -60,6 +70,20 @@ DRESSUP_TYPES = (
     "PartDesign::SubtractivePipe",
     "PartDesign::AdditivePipe",
 )
+HOLE = "PartDesign::Hole"
+LAST_TYPES = KEPT_LAST     # what stays at the end of a board's chain (T415): the dress-ups, then holes
+
+
+
+
+def baked(feat):
+    """Whether a dress-up or hole was baked in (T415): it is one of the board's ordinary steps, not kept last."""
+    return getattr(feat, "Label2", "") == BAKED
+
+
+def feature_ops(feat):
+    """The op IDs a feature records (`SSOps`, else `SSOp`)."""
+    return [i for i in (getattr(feat, "SSOps", "") or getattr(feat, "SSOp", "")).split(",") if i]
 
 
 def _mm(x):
@@ -247,26 +271,13 @@ class FilletActions:
     # ---------------- dress-up ordering (H394, T322) ----------------
 
     @staticmethod
-    def trailing_dressups(c, *, stop_at=None, tip=None):
-        """Return `(pre_tip, dressups)` for consecutive trailing dress-up features ending at `tip` (default `c.Tip`),
-        in bottom-to-top application order. Returns `(tip, [])` when the tip is not a dress-up."""
-        cur = c.Tip if tip is None else tip
-        stack = []
-        seen = set()
-        while cur is not None and cur is not stop_at and cur.Name not in seen and cur.TypeId in DRESSUP_TYPES:
-            seen.add(cur.Name)
-            stack.append(cur)
-            if cur.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
-                base = getattr(cur, "Base", None)
-                prev = base[0] if base and base[0] is not None else getattr(cur, "BaseFeature", None)
-            else:
-                prev = getattr(cur, "BaseFeature", None)
-                if prev is None:
-                    spine = getattr(cur, "Spine", None)
-                    prev = spine[0] if spine and spine[0] is not None else None
-            cur = prev
-        stack.reverse()
-        return cur, stack
+    def trailing_dressups(c, *, stop_at=None, tip=None, types=LAST_TYPES):
+        """Return `(pre_tip, stack)` for the consecutive trailing dress-ups and screw holes ending at `tip` (default
+        `c.Tip`), in bottom-to-top application order; `(tip, [])` when the tip is neither. Feature order (T415): holes
+        last, dress-ups (fillets, chamfers, edge profiles) before them, everything else before those, so a step put in
+        at `pre_tip` goes under the whole stack. A baked feature (Bake in, `op_bake`) is an ordinary step: the walk
+        stops there (`naming.kept_last_stack`)."""
+        return kept_last_stack(c.Tip if tip is None else tip, stop_at=stop_at, types=types)
 
     @staticmethod
     def _capture_edge_specs(shape, edge_names):
@@ -291,8 +302,14 @@ class FilletActions:
     def capture_dressup_stack(self, dressups):
         """Snapshot a list of trailing dress-up features before a push modifies their base solid."""
         captured = []
+        held = self.hold_dressup_holes(dressups)
         for feat in dressups:
-            if feat.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+            if feat.TypeId == HOLE:
+                sk = feat.Profile[0] if feat.Profile else None
+                captured.append({"feat": feat, "kind": "hole", "label": feat.Label, "specs": [], "sk": sk,
+                                 "sk_base": vec(sk.Placement.Base) if sk is not None else None,
+                                 "sk_n": sk.Placement.Rotation.multVec(App.Vector(0, 0, 1)) if sk is not None else None})
+            elif feat.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
                 base = getattr(feat, "Base", None)
                 bshape = base[0].Shape if base and base[0] and not base[0].Shape.isNull() else None
                 specs = self._capture_edge_specs(bshape, list(base[1])) if bshape is not None else []
@@ -308,7 +325,23 @@ class FilletActions:
                     "feat": feat, "kind": "pipe", "label": feat.Label,
                     "specs": specs, "sk": sk, "sk_base": sk_base,
                 })
+        if held:
+            captured.append({"kind": "held", "held": held})
         return captured
+
+    def hold_dressup_holes(self, stack):
+        """Blind holes drilled into a stacked dress-up's own face (a rounded edge's side, a chamfer), by where they sit
+        on it (H632's `hold_blind_holes`), so they follow it when the stack is put back on a changed board (T415)."""
+        if not any(f.TypeId == HOLE for f in stack):
+            return []
+        held = []
+        for feat in stack:
+            if feat.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer") and feat.isValid() and not feat.Shape.isNull():
+                c = feat.getParentGeoFeatureGroup()
+                recs = self.hold_blind_holes(c, feat) if c is not None else []
+                if recs:
+                    held.append((feat, recs))
+        return held
 
     @classmethod
     def _find_edges_on(cls, shape, a, b, mid, is_lin, d_vec):
@@ -362,13 +395,36 @@ class FilletActions:
         a, b = spec["a"], spec["b"]
         return f"({_mm(a.x)}, {_mm(a.y)}, {_mm(a.z)})-({_mm(b.x)}, {_mm(b.y)}, {_mm(b.z)})"
 
-    def replay_dressup_stack(self, c, bid, captured, *, face_shift=None):
-        """Re-apply captured trailing dress-ups on top of `c.Tip`, dropping any edge removed by the push with a
-        status note, and rejecting with FreeCAD's reason if a surviving dress-up no longer fits (H394, G10)."""
+    def replay_dressup_stack(self, c, bid, captured, *, face_shift=None, strict=""):
+        """Re-apply captured trailing dress-ups and holes on top of `c.Tip`, dropping any edge removed by the push with
+        a status note, and rejecting with FreeCAD's reason if a surviving dress-up no longer fits (H394, G10). A hole
+        goes back on its new base; a blind hole's sketch on the pushed face moves with it, and one on a dress-up's own
+        face follows that face (T415). With `strict` (a refusal's text), losing an edge refuses instead."""
         label = board_label(bid)
         prev_tip = c.Tip
+        held = []
         for rec in captured:
+            if rec["kind"] == "held":
+                held = rec["held"]
+                continue
             feat = rec["feat"]
+            if rec["kind"] == "hole":
+                sk = rec["sk"]
+                if face_shift is not None and sk is not None and rec["sk_base"] is not None:
+                    face_pt, face_n, delta = face_shift
+                    if abs((rec["sk_base"] - face_pt).dot(face_n)) <= EDGE_TOL and rec["sk_n"].dot(face_n) > 0.999:
+                        pl = sk.Placement
+                        pl.Base = rec["sk_base"] + delta
+                        sk.Placement = pl
+                feat.BaseFeature = prev_tip
+                self.set_tip(c, feat)
+                self.doc.recompute()
+                if not feat.isValid() or feat.Shape.isNull() or not feat.Shape.Solids:
+                    fc_status = getattr(feat, "getStatusString", lambda: "")()
+                    detail = f" ({fc_status})" if fc_status and fc_status != "Valid" else ""
+                    raise OpError(f"FreeCAD couldn't keep {rec['label']} on {label}{detail}", about=[bid])
+                prev_tip = feat
+                continue
             kept_names = []
             dropped_specs = []
             any_shifted = False
@@ -383,6 +439,8 @@ class FilletActions:
                         any_shifted = True
                 else:
                     dropped_specs.append(spec)
+            if strict and (dropped_specs or not kept_names):
+                raise OpError(strict, about=[bid])
             if not kept_names:
                 what = "edges were" if len(rec["specs"]) > 1 else "edge was"
                 self.add_status_note(f"dropped {rec['label']} on {label}: its {what} removed")
@@ -436,7 +494,110 @@ class FilletActions:
                     raise OpError(f"FreeCAD couldn't keep {rec['label']} on {label}{detail}", about=[bid])
                 prev_tip = feat
         self.set_tip(c, prev_tip)
+        for feat, recs in held:
+            if self.doc.getObject(feat.Name) is not None:
+                self.move_blind_holes(recs, feat, label, bid)
         return prev_tip
+
+    def holes_off(self, c):
+        """Step Body `c` back under its trailing screw holes (T415: holes last), so a dress-up goes in under them.
+        Returns the captured holes for `holes_on`, or None when the Tip isn't a hole."""
+        pre, holes = self.trailing_dressups(c, types=(HOLE,))
+        if not holes or pre is None:
+            return None
+        captured = self.capture_dressup_stack(holes)
+        c.Tip = pre
+        self.doc.recompute()
+        return captured
+
+    def holes_on(self, c, bid, captured):
+        """Put the holes `holes_off` took off back on top of the new Tip."""
+        if captured:
+            self.replay_dressup_stack(c, bid, captured)
+
+    def hole_edge_refusal(self, c, captured, refs, fr, allow_middle=False):
+        """The refusal when an edge to round or chamfer is only there once the holes are drilled: a hole's rim."""
+        top = captured[-1]["feat"] if captured else None
+        if top is not None:
+            try:
+                self.fillet_edges(top.Shape, refs, fr, allow_middle=allow_middle)
+            except OpError:
+                return None
+            return OpError(f"That edge is a screw hole's rim on {board_label(refs[0]['body'])}: screw holes go last, "
+                           f"so right-click the hole in Properties and Bake in first", about=[refs[0]["body"]])
+        return None
+
+    def op_bake(self, op):
+        """Bake in (T415): a fillet, chamfer, edge profile or screw hole step becomes one of the board's ordinary
+        steps. It moves to the bottom of the stack kept last (dress-ups, then holes) and is marked baked, so later
+        pushes, dress-ups and holes go on top of it and it no longer moves to the end. Refused, leaving nothing, when
+        it works on an edge a step above it makes (G10)."""
+        bid, of = op["body"], op["of"]
+        board = self.body(bid)
+        label = board_label(bid)
+        c, _ = self.edit_solid(board, label)
+        found = [(row, pre, stack) for row, pre, stack in bake_stacks(c) if any(of in feature_ops(f) for f in stack)]
+        if not found:
+            done = [f for f in c.Group if f.TypeId in LAST_TYPES and of in feature_ops(f) and baked(f)]
+            if done:
+                raise OpError(f"{done[0].Label} is already baked in on {label}", about=[bid])
+            raise OpError(f"Only a fillet, chamfer, edge profile or screw hole that {label} shows can be baked in",
+                          about=[bid])
+        row, pre, stack = found[0]
+        feats = [f for f in stack if of in feature_ops(f)]
+        if stack[:len(feats)] != feats:
+            tip = c.Tip
+            before = tip.Shape.Volume
+            refusal = (f"{feats[0].Label} is on an edge or face a later step of {label} makes: "
+                       f"bake that step in first")
+            captured = self.capture_dressup_stack(feats + [f for f in stack if f not in feats])
+            captured = [e for e in captured if e.get("kind") != "held"]    # nothing changes size: no hole to carry
+            # steps past Tip (scrubbed back) built on the old top go on the new one, an array host's too (they hang
+            # off its history end, not the pattern's chain); their edges are found again by geometry around the op (H415)
+            after = [f for f in c.Group if f.isDerivedFrom("PartDesign::Feature") and f is not row and f not in stack
+                     and (getattr(f, "BaseFeature", None) is stack[-1]
+                          or ((self._edge_link(f) or (None, None))[1] is stack[-1]))]
+            c.Tip = pre
+            self.doc.recompute()
+            try:
+                new_base = self.replay_dressup_stack(c, bid, captured, strict=refusal)
+            except OpError:
+                raise OpError(refusal, about=[bid])
+            if row is not None:
+                row.BaseFeature = new_base
+            for f in after:
+                link = self._edge_link(f)
+                if link is not None and link[1] is stack[-1]:
+                    setattr(f, link[0], (new_base, list(getattr(f, link[0])[1])))
+                if getattr(f, "BaseFeature", None) is stack[-1]:
+                    f.BaseFeature = new_base
+            if tip is not stack[-1]:
+                self.set_tip(c, tip)
+            self.group_in_chain_order(c)
+            self.doc.recompute()
+            if not c.Tip.isValid() or c.Tip.Shape.isNull() or abs(c.Tip.Shape.Volume - before) > 1e-6 * max(1.0, before):
+                raise OpError(refusal, about=[bid])    # a hole on a face the step above it makes would be filled in
+        for f in feats:
+            f.Label2 = BAKED
+        self.doc.recompute()
+        changed = []
+        self.add_edited(changed, bid, c, board)
+        return changed
+
+    @staticmethod
+    def group_in_chain_order(c):
+        """Put Body `c`'s solid steps in its Group in the order its chain runs, each in the slot one of them had:
+        FreeCAD adds a new step after the Tip and links the next one in Group order onto it, so a Group out of step
+        with the chain (Bake in reorders the chain alone) would link the wrong step."""
+        chain = shape_chain(c)
+        names = {f.Name for f in chain}
+        group = list(c.Group)
+        slots = [i for i, o in enumerate(group) if o.Name in names]
+        if [group[i] for i in slots] == chain or len(slots) != len(chain):
+            return
+        for i, f in zip(slots, chain):
+            group[i] = f
+        c.Group = group
 
     # ---------------- steps past Tip (H415, T312) ----------------
 
@@ -592,9 +753,13 @@ class FilletActions:
                     continue
             if hits:
                 self._release_existing_edges(c, hits, label, bid)
-                tip = c.Tip
+            holes = self.holes_off(c)                   # a new fillet goes in under the screw holes (T415)
+            tip = c.Tip
             shape = tip.Shape
-            names = self.fillet_edges(shape, refs, fr, allow_middle=bool(hits))
+            try:
+                names = self.fillet_edges(shape, refs, fr, allow_middle=bool(hits))
+            except OpError as e:
+                raise self.hole_edge_refusal(c, holes, refs, fr, bool(hits)) or e
             try:
                 ok = shape.makeFillet(radius, [shape.getElement(n) for n in names]).isValid()
             except Exception:
@@ -610,6 +775,7 @@ class FilletActions:
             self.doc.recompute()
             if not f.isValid() or f.Shape.isNull() or not f.Shape.Solids:
                 raise OpError(f"FreeCAD couldn't round {label}'s edges at {_mm(radius)} mm", about=[bid])
+            self.holes_on(c, bid, holes)
             self.add_edited(changed, bid, c, board)
         return changed
 
@@ -743,11 +909,15 @@ class FilletActions:
         bid = ref["body"]
         board = self.body(bid)
         body, frame = self.edit_frame(board)
-        base = body.Tip
-        if base is None or base.Shape.isNull():
+        if body.Tip is None or body.Tip.Shape.isNull():
             raise OpError(f"{board_label(bid)} has no solid yet", about=[bid])
+        holes = self.holes_off(body)                  # goes in under the screw holes (T415)
+        base = body.Tip
         shape = base.Shape
-        name = self.fillet_edges(shape, [ref], frame)[0]
+        try:
+            name = self.fillet_edges(shape, [ref], frame)[0]
+        except OpError as e:
+            raise self.hole_edge_refusal(body, holes, [ref], frame) or e
         edge = shape.getElement(name)
         faces = self.chamfer_faces(shape, edge)
         if not faces or faces[0]["into"].dot(faces[1]["normal"]) >= -TOL:
@@ -796,6 +966,7 @@ class FilletActions:
             self.doc.recompute()
         if not feat.isValid() or not full_cut(feat.Shape):
             raise OpError(f"FreeCAD couldn't cut the full width along this edge of {board_label(bid)}", about=[bid])
+        self.holes_on(body, bid, holes)
         if body is board:
             return [bid]
         import plane_fit
@@ -877,9 +1048,13 @@ class FilletActions:
                         continue
             if hits:
                 self._release_existing_edges(c, hits, label, bid)
-                tip = c.Tip
+            holes = self.holes_off(c)                   # a new chamfer goes in under the screw holes (T415)
+            tip = c.Tip
             shape = tip.Shape
-            names = self.fillet_edges(shape, refs, fr, allow_middle=bool(hits))
+            try:
+                names = self.fillet_edges(shape, refs, fr, allow_middle=bool(hits))
+            except OpError as e:
+                raise self.hole_edge_refusal(c, holes, refs, fr, bool(hits)) or e
             groups = self.chamfer_groups(shape, names, flip) if (size2 is not None or angle is not None) else {False: names}
             other = self._chamfer_other(shape, names, size, size2, angle)
             if self._chamfer_shape(shape, [shape.getElement(n) for n in names], size, other) is None:
@@ -896,6 +1071,7 @@ class FilletActions:
                 self.doc.recompute()
                 if not f.isValid() or f.Shape.isNull() or not f.Shape.Solids:
                     raise OpError(self.chamfer_refusal(shape, names, size, other, label), about=[bid])
+            self.holes_on(c, bid, holes)
             self.add_edited(changed, bid, c, board)
         return changed
 
