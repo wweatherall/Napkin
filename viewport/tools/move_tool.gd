@@ -517,8 +517,11 @@ func commit_mirror(pp: Vector3, n: Vector3) -> void:
 	_end_commit()
 
 
-func _board_piece(tris: PackedVector3Array, id: String) -> Dictionary:
-	return {"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": id, "replace": not copy}
+func _board_piece(tris: PackedVector3Array, id: String, from := "", by := Vector3.ZERO) -> Dictionary:
+	"""`moved`: the board these triangles are, moved by `by` (fitted ends aside), for the draft's exact box (H638)."""
+	var piece := {"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": id, "replace": not copy}
+	if from != "": piece["moved"] = {"from": from, "by": [by.x, by.y, by.z]}
+	return piece
 
 
 func _end_commit() -> void:
@@ -921,13 +924,18 @@ func _preview_move() -> void:
 		src = ctx.model.unit_triangles({"bodies": ctx.selection.members_of(aid)}) if aid != "" else ctx.model.triangles(body)
 	var fit_plan := {}
 	var sources := []
+	var riders := []
 	if not copy and state.get("cut", {}).is_empty():
 		sources = _moved_source_ids(unit, body)
-		fit_plan = _fit_plan(sources, state["vec"])
+		if state.get("attachment_sources") != sources:
+			state["attachment_sources"] = sources
+			state["attached"] = ctx.selection.attached_descendants(sources)
+		riders = state.attached
+		fit_plan = _fit_plan(sources + riders, state["vec"])      # riders move too, fitted ends and all (H638)
 	var edges := PackedVector3Array()
 	if not fit_plan.is_empty() and (not fit_plan.fits_by_board.is_empty() or not fit_plan.followers.is_empty()):
-		for sid in sources:
-			var s_tris := src if unit["kind"] == "board" and state.get("drawing_ids", []).is_empty() else ctx.model.triangles(sid)
+		for sid in sources + riders:
+			var s_tris := src if sid == body and unit["kind"] == "board" and state.get("drawing_ids", []).is_empty() else ctx.model.triangles(sid)
 			all.append_array(_deform_fitted_tris(s_tris, state["vec"], fit_plan.fits_by_board.get(sid, [])))
 		for fid in fit_plan.followers:
 			all.append_array(_deform_fitted_tris(ctx.model.triangles(fid), Vector3.ZERO, fit_plan.fits_by_board.get(fid, [])))
@@ -963,11 +971,7 @@ func _preview_move() -> void:
 			for i in n_src: all[base_v + i] = src[i] + off
 			var base_e := oi * n_edg
 			for i in n_edg: edges[base_e + i] = src_edges[i] + off
-	if not sources.is_empty():
-		if state.get("attachment_sources") != sources:
-			state["attachment_sources"] = sources
-			state["attached"] = ctx.selection.attached_descendants(sources)
-		for id in state.attached:
+		for id in riders:
 			for p in ctx.model.triangles(id): all.append(p + state["vec"])
 			for p in ctx.model.edges(id): edges.append(p + state["vec"])
 	for p in state.get("segments", PackedVector3Array()): edges.append(p + state["vec"])
@@ -992,6 +996,8 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 	var targets: Array = unit["bodies"].duplicate() if unit["kind"] in ["selection", "assembly"] or assembly_row else [body]
 	var sources: Array = unit["bodies"] if not copy and unit["kind"] != "board" else targets
 	sources = sources.filter(func(id): return ctx.model.has_body(id))
+	# Boards riding on a moved board's face (H506) move with it, fitted ends and all (H638), so the fit plan counts them.
+	if not copy: sources.append_array(ctx.selection.attached_descendants(sources))
 	var fit_plan := _fit_plan(sources, vec) if not copy else {"fits_by_board": {}, "followers": [], "rejection": ""}
 	if not fit_plan.rejection.is_empty():
 		ctx.ui.show_rejection(fit_plan.rejection)
@@ -1025,7 +1031,6 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 	var src: PackedVector3Array = state["tris"]
 	# A row move has one op target but previews every member. Copies follow the
 	# same target-then-offset order used above to allocate their new body IDs.
-	if not copy: sources.append_array(ctx.selection.attached_descendants(sources))
 	var wave_bodies: Array = made if copy else sources.duplicate()
 	for source_id in sources:
 		var source := src if source_id == body and unit["kind"] == "board" and state.get("drawing_ids", []).is_empty() else ctx.model.triangles(source_id)
@@ -1036,11 +1041,11 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 				for point in source:
 					moved.append(point + offset)
 			all.append_array(moved)
-			pieces.append(_board_piece(moved, wave_bodies[pieces.size()]))
+			pieces.append(_board_piece(moved, wave_bodies[pieces.size()], source_id, offset))
 	for fid in fit_plan.followers:
 		var f_moved := _deform_fitted_tris(ctx.model.triangles(fid), Vector3.ZERO, fit_plan.fits_by_board.get(fid, []))
 		all.append_array(f_moved)
-		pieces.append(_board_piece(f_moved, fid))
+		pieces.append(_board_piece(f_moved, fid, fid, Vector3.ZERO))
 		wave_bodies.append(fid)
 	var dest: Vector3 = state.get("hold", state["ref"]) + offsets.back()
 	var prediction := {}

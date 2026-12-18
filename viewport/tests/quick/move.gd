@@ -481,6 +481,8 @@ func _shortcut_entered_copy() -> void:
 
 	# H369 (I101, T306): Move's draft stretches a fitted board, follows a moved target, and refuses past-zero moves
 	await _test_fitted_board_moves()
+	# H638 (T414): a board riding on a moved board and fitted to another, and a curved board's exact height
+	await _test_riding_fitted_moves()
 
 
 func _bounds_close(a: Array, b: Array, tol := 0.01) -> bool:
@@ -585,6 +587,85 @@ func _test_fitted_board_moves() -> void:
 		and _bounds_close(harness._bbox(b2), [34.5, 0.0, 20.0, 120.0, 130.0, 82.325]),
 		[m.doc.ops.size(), ops_before, m.rejections.reject_note, harness._bbox(b2)])
 
+	mismatch_log.test_path = ""
+	mismatch_log._rows.clear()
+
+
+# William's model from the mismatches of 2026-12-17 (app 048788ff), cut down to its three boards: b1; b2 pulled off
+# b1's left face (riding on it, H506) with an arched top; b3 a round post pulled off b2's face (riding on b2) and
+# fitted to b1's left face (H369), so it spans the gap between them.
+const RIDING_FIT_OPS := '[{"type":"rect","plane":{"origin":[0.0,1524.0,0.0],"normal":[0.0,0.0,1.0]},"corner":[0.0,-1524.0],"size":[609.6,1524.0],"id":"r1"},{"type":"new_board","target":{"rect":"r1"},"distance":406.0,"body":"b1","id":"nb1"},{"type":"arc","plane":{"on":{"body":"b1","point":[609.6,0.0,0.0],"normal":[1.0,0.0,0.0]}},"mid":[609.6,762.0,269.487],"end":[609.6,1524.0,0.0],"snap_start":true,"snap_end":true,"id":"r4"},{"type":"push_pull","target":{"face":{"body":"b1","normal":[1.0,0.0,0.0],"point":[609.6,380.606,301.504]},"region":{"outline":[[609.6,0.0,0.0],[609.6,94.9922,69.4491],[609.6,196.2712,129.3596],[609.6,302.8824,179.1667],[609.6,413.821,218.4009],[609.6,528.0413,246.6926],[609.6,644.4667,263.7749],[609.6,762.0,269.487],[609.6,879.5333,263.7749],[609.6,995.9587,246.6926],[609.6,1110.1791,218.4009],[609.6,1221.1177,179.1667],[609.6,1327.7288,129.3596],[609.6,1429.0078,69.4491],[609.6,1524.0,0.0],[609.6,1524.0,406.0],[609.6,0.0,406.0]],"holes":[],"lines":["r4"],"normal":[1.0,0.0,0.0]}},"distance":-609.6001,"through":true,"id":"pp3"},{"type":"rect","plane":{"on":{"body":"b1","normal":[-1.0,0.0,0.0],"point":[0.0,1524.0,0.0]}},"corner":[0.0,0.0],"size":[1524.0,609.6],"id":"r5"},{"type":"new_board","target":{"rect":"r5"},"distance":976.0,"body":"b2","support":"b1","id":"nb2"},{"type":"arc","plane":{"on":{"body":"b2","point":[0.0,0.0,203.2],"normal":[1.0,0.0,0.0]}},"mid":[0.0,762.0,470.045],"end":[0.0,1524.0,203.2],"snap_start":true,"snap_end":true,"id":"r6"},{"type":"push_pull","target":{"face":{"body":"b2","normal":[1.0,0.0,0.0],"point":[0.0,1300.18,460.01]},"region":{"outline":[[0.0,0.0,609.6],[0.0,0.0,203.2],[0.0,95.2522,272.0053],[0.0,196.6755,331.3392],[0.0,303.3308,380.6525],[0.0,414.2313,419.4888],[0.0,528.3505,447.4886],[0.0,644.6321,464.3928],[0.0,762.0,470.045],[0.0,879.3679,464.3928],[0.0,995.6495,447.4886],[0.0,1109.7687,419.4888],[0.0,1220.6692,380.6525],[0.0,1327.3245,331.3392],[0.0,1428.7478,272.0053],[0.0,1524.0,203.2],[0.0,1524.0,609.6]],"holes":[],"lines":["r6"],"normal":[1.0,0.0,0.0]}},"distance":-976.0001,"through":true,"id":"pp4"},{"type":"move","targets":["b2"],"selection":false,"vector":[-304.8,0.0,0.0],"copy":false,"id":"mv1"},{"type":"circle","plane":{"on":{"body":"b2","normal":[1.0,0.0,0.0],"point":[-304.8,787.4,152.4]}},"radius":76.2,"id":"r7"},{"type":"new_board","target":{"rect":"r7"},"distance":304.8,"body":"b3","support":"b2","fit":{"target_body":"b1","face":{"normal":[-1.0,0.0,0.0],"point":[0.0,762.0,134.743]},"fit_mode":0},"id":"nb3"}]'
+
+
+func _predicted_bounds(op_id: String, bid: String) -> Array:
+	"""The bounds the draft of op_id recorded for bid (what the mismatch log compares with FreeCAD's), to 0.01 mm."""
+	var draft: Dictionary = m.pres.draft_layer.bodies.get(op_id, {}).get(bid, {})
+	return draft.get("prediction", {}).get("bounds_mm", []).map(func(v): return snappedf(v, 0.01))
+
+
+func _move_along_x(grab: Vector3, dx: float) -> String:
+	"""Grab a board at a point, lock red and type the distance; returns the move's op ID (its draft still live)."""
+	await harness._grab(grab)
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(grab + Vector3(signf(dx) * 100, 0, 0), 6)
+	await harness._type("%s\n" % absf(dx))
+	return String(m.doc.ops.back().id) if m.doc.ops.back().type == "move" else ""
+
+
+func _test_riding_fitted_moves() -> void:
+	await harness._fresh("move_riding_fitted", JSON.parse_string(RIDING_FIT_OPS))
+	await harness._view(Vector3(-500, 760, 200), -30, -25, 4.5)
+	var b1 := harness.id("b1")
+	var b2 := harness.id("b2")
+	var b3 := harness.id("b3")
+	var mismatch_log = m.mismatch_log
+	mismatch_log.test_path = "user://test_h638_mismatches.jsonl"
+	mismatch_log._rows.clear()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(mismatch_log.test_path))
+	var before := [harness._bbox(b2), harness._bbox(b3)]
+
+	# mv2: b2 left a foot. b3 rides on b2's face, so its start goes with it; its fitted end stays on b1: it stretches.
+	var mv2 := await _move_along_x(Vector3(-792.8, 0, 100), -304.8)
+	var mv2_b2 := _predicted_bounds(mv2, b2)
+	var mv2_b3 := _predicted_bounds(mv2, b3)
+	await harness._wait_wave()
+	harness._ok("H638: moving a board stretches the fitted board riding on it, as FreeCAD does (mv2)",
+		_bounds_close(mv2_b3, [-609.6, 711.2, 76.2, 0.0, 863.6, 228.6])
+		and _bounds_close(mv2_b3, harness._bbox(b3)) and _bounds_close(mv2_b2, harness._bbox(b2)),
+		[before, mv2, mv2_b2, harness._bbox(b2), mv2_b3, harness._bbox(b3)])
+	harness._ok("H638: a curved board's predicted top is FreeCAD's exact 470.045, not its mesh's (mv2)",
+		mv2_b2.size() == 6 and absf(mv2_b2[5] - 470.05) < 0.011 and absf(harness._bbox(b2)[5] - 470.05) < 0.011,
+		[mv2_b2, harness._bbox(b2)])
+
+	# mv3: b1 right a foot. b2 rides on b1 and b3 on b2, so all three go; b3's fitted end goes with b1: rigid.
+	var mv3 := await _move_along_x(Vector3(304.8, 762, 269.487), 304.8)
+	var mv3_b2 := _predicted_bounds(mv3, b2)
+	var mv3_b3 := _predicted_bounds(mv3, b3)
+	await harness._wait_wave()
+	harness._ok("H638: moving the board under both slides the riding, fitted board whole (mv3)",
+		_bounds_close(mv3_b3, [-304.8, 711.2, 76.2, 304.8, 863.6, 228.6])
+		and _bounds_close(mv3_b3, harness._bbox(b3)) and _bounds_close(mv3_b2, harness._bbox(b2)),
+		[mv3, mv3_b2, harness._bbox(b2), mv3_b3, harness._bbox(b3)])
+
+	# mv4: b2 left a foot again.
+	var mv4 := await _move_along_x(Vector3(-792.8, 0, 100), -304.8)
+	var mv4_b3 := _predicted_bounds(mv4, b3)
+	await harness._wait_wave()
+	harness._ok("H638: and moving b2 again stretches b3 from its new place (mv4)",
+		_bounds_close(mv4_b3, [-609.6, 711.2, 76.2, 304.8, 863.6, 228.6]) and _bounds_close(mv4_b3, harness._bbox(b3)),
+		[mv4, mv4_b3, harness._bbox(b3)])
+
+	# The log is written a frame later by a child process: a forced mismatch on one more move must be its only row (P21).
+	mismatch_log.force_next = true
+	await _move_along_x(Vector3(-1097.6, 0, 100), 304.8)
+	await harness._wait_wave()
+	var path := ProjectSettings.globalize_path(mismatch_log.test_path)
+	await harness._wait_until(func(): return FileAccess.file_exists(path), 5000, "the forced mismatch row is written")
+	await harness._frames(4)
+	var rows := FileAccess.get_file_as_string(path).strip_edges().split("\n", false) if FileAccess.file_exists(path) else PackedStringArray()
+	harness._ok("H638: the four moves logged no mismatch; only the forced control row is in the log",
+		rows.size() == 1, rows)
+	mismatch_log.force_next = false
 	mismatch_log.test_path = ""
 	mismatch_log._rows.clear()
 
