@@ -51849,6 +51849,98 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H630",
+      "merge_date": "2026-12-18",
+      "merge_commit": "37a3a8bdf989dd7f18d7c9d616238184a7a3ed66",
+      "agent": "claude",
+      "model": "claude-haiku-5-5",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T398.md": 4,
+        "03_Past_Decisions/work/T402.md": 2,
+        "03_Past_Decisions/work/T405.md": 2,
+        "BOARD.md": 5,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 43,
+        "docs/handoff/H630-line-arrow-locks.md": 20,
+        "docs/worker-feedback.md": 4,
+        "viewport/tests/quick/line.gd": 43,
+        "viewport/tools/line_tool.gd": 63
+      },
+      "changed_file_count": 11,
+      "lines_changed": 189,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "d72e2ee1-e03b-48e2-9ec0-f4cfb3803f2f",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797589802.278486,
+          "ended": 1797590156.956954
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "probes/README.md",
+        "tools/README.md",
+        "viewport/tests/quick/arc.gd",
+        "viewport/tests/quick/guides.gd",
+        "viewport/tests/quick/line.gd",
+        "viewport/tools/arc_tool.gd",
+        "viewport/tools/line_tool.gd",
+        "viewport/tools/tool.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 633,
+          "repeated": 0
+        },
+        "tests": {
+          "files": 3,
+          "unique": 256,
+          "repeated": 1
+        },
+        "docs": {
+          "files": 3,
+          "unique": 23,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 66,
+      "searches_with_unattributed_output": 22,
+      "tokens_before_first_edit": 563406,
+      "tokens_total": 2017888,
+      "tokens_by_kind": {
+        "fresh_input": 40,
+        "cache_write": 84337,
+        "cache_read": 1910994,
+        "output": 22517
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 15,
+        "search": 23,
+        "edit": 11,
+        "other": 29
+      },
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
