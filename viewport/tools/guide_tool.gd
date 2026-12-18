@@ -26,6 +26,8 @@ func reset() -> void:
 
 
 func hint() -> String:
+	if tape_cell == "the pull's length":
+		return "Tape: click two points (or a point and type a distance); the pull takes that length and follows the boards · Esc goes back to the pull"
 	if tape_cell != "":
 		return "Tape: measure for %s in Properties, from an edge for a parallel distance or from a point · Esc cancels" % tape_cell
 	if not last.is_empty():

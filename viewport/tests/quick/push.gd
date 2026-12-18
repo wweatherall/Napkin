@@ -115,6 +115,7 @@ func run() -> void:
 
 	await _pocket_floor_tie()
 	await _linked_pull()
+	await _tape_in_a_pull()
 	await _linked_share()
 	await _share_edge_cases()
 	await _share_past_and_back()
@@ -312,6 +313,52 @@ func _pocket_floor_tie() -> void:
 	volume = harness._bodies().get(body, {}).get("volume_mm3", 0)
 	harness._ok("after redo, pocket B follows A's depth again", m.doc.ops.back() == edit
 		and absf(volume - deep_volume) < 0.1, [m.doc.ops.back(), volume])
+
+
+func _tape_in_a_pull() -> void:
+	"""H620 / T391: T mid-pull measures without leaving the pull, and the pull takes that length as a live tape link;
+	Esc comes back to the pull, Esc again cancels it; T with no pull still switches to the Guide tool."""
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + harness._plank(2, Vector3(300, 0, 0), Vector3(40, 100, 18))
+	await harness._fresh("tape_pull", ops)
+	await harness._view(Vector3(200, 50, 30), -30, -40, 0.6)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	var push = m.tools["push"]
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(75, 75, 30), 10)
+	await harness._key(KEY_T)
+	harness._ok("T mid-pull measures and keeps the pull", m.pull_tape and m.tool == "guide" and push.state.get("active", false)
+		and "pull" in m.ui_hint.text, [m.pull_tape, m.tool, m.ui_hint.text])
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Esc during the measurement goes back to the pull", not m.pull_tape and m.tool == "push"
+		and push.state.get("active", false), [m.pull_tape, m.tool])
+	await harness._key(KEY_T)
+	await harness._click_at(Vector3(200, 0, 18))
+	await harness._click_at(Vector3(300, 0, 18))
+	await harness._wait_wave()
+	var sent: Dictionary = m.doc.ops.back()
+	var tape: Dictionary = sent.get("tape", {})
+	harness._ok("two clicks make the pull 100 mm with a tape link on both boards", sent.type == "new_board"
+		and is_equal_approx(sent.distance, 100.0) and tape.get("a", {}).get("body", "") == harness.id("b1")
+		and tape.get("b", {}).get("body", "") == harness.id("b2") and m.tool == "push" and not m.pull_tape, sent)
+	var piece: String = sent.body
+	var height := func() -> float:
+		var box: Array = harness._bbox(piece)
+		return box[5] - box[2] if box.size() == 6 else -1.0
+	harness._ok("the piece stands 100 mm tall", is_equal_approx(height.call(), 100.0), height.call())
+	m.doc.add_op("move", {"targets": [harness.id("b2")], "vector": [30.0, 0.0, 0.0]})
+	await harness._wait_confirm()
+	harness._ok("moving b2 away takes the pull to 130 mm", is_equal_approx(height.call(), 130.0), height.call())
+	# Esc twice cancels the pull; T alone still picks the Guide tool.
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._key(KEY_T)
+	await harness._key(KEY_ESCAPE)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Esc again cancels the pull", not push.state.get("active", false) and not m.pull_tape)
+	await harness._key(KEY_T)
+	harness._ok("T with no pull switches to the Guide tool", m.tool == "guide" and not m.pull_tape, [m.tool, m.pull_tape])
 
 
 func _linked_pull() -> void:

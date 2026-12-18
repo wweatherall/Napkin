@@ -621,5 +621,21 @@ check("spinning the board's profile in Properties keeps the link (a turn, not a 
       and near(size(s, 'C', 0), before), (bad(s), len(links(s)), size(s, 'C', 0)))
 s.close()
 
+# ---------- 17. H620: a pull takes its length from the tape, live ----------
+s = Session(os.path.join(tmp, 'tape-pull.FCStd'), fresh=True)
+s.sync(base)
+pull = [dict(id='h1r', type='rect', plane=dict(normal=[0, 0, 1], origin=[0, 300, 0]), corner=[0, 0], size=[30, 30]),
+        dict(id='h1', type='new_board', target=dict(rect='h1r'), distance=100, body='P',
+             tape=dict(a=dict(point=[200, 0, 18], body='A'), b=dict(point=[300, 0, 18], body='B')))]
+check('contract: a pull with a tape is valid', validate(pull[1]) is None, validate(pull[1]))
+s.sync(base + pull)
+check('pull tape: the new piece is the 100 mm gap tall, one link', not bad(s) and len(links(s)) == 1
+      and near(size(s, 'P', 2), 100), (bad(s), len(links(s)), size(s, 'P', 2)))
+s.sync(base + pull + [move('B', (30, 0, 0), 'h2')])
+check('pull tape: moving B follows the pull to 130', not bad(s) and near(size(s, 'P', 2), 130), (bad(s), size(s, 'P', 2)))
+s.sync(base + pull)
+check('pull tape: undo takes it back to 100', not bad(s) and near(size(s, 'P', 2), 100), (bad(s), size(s, 'P', 2)))
+s.close()
+
 print(f"TAPE LINK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

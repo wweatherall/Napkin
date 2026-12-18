@@ -210,6 +210,8 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
                   distance=-5 if include_optional else "5")
         if include_optional:
             op.update(outside=False, through=False, to_face={"normal": [0, 0, 2], "point": [50, 25, 13]}, reach=[bid])
+            other = _make_board(m, "pushed_tape", origin_x=250.0)
+            op["tape"] = {"a": {"point": [0, 0, 0], "body": other}, "b": {"point": [5, 0, 0], "body": other}, "along": [1, 0, 0]}
     elif op_type == "unfit":
         ba = _make_board(m, "fit_a", origin_x=0.0)
         bb = _make_board(m, "fit_b", origin_x=200.0)
@@ -227,6 +229,8 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op["target"] = {"rect": rid}
         op["distance"] = 18.0
         op["body"] = _next_tag("nb_b")
+        if "tape" in op:
+            op["tape"] = {"a": {"point": [0, 0, 0], "body": tb}, "b": {"point": [18, 0, 0], "body": tb}, "along": [1, 0, 0]}
         op["assembly"] = aid
         op["fit"] = {"target_body": tb, "face": {"normal": [0.0, 0.0, -1.0], "point": [0.0, 0.0, 200.0]}, "fit_mode": 0}
         op.pop("group", None)             # The legacy group has its own sample below.
