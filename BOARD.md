@@ -91,6 +91,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H626 | large · 4 | **Ready** | Linked fields with coloured tokens, the window half (T399) | [H626](docs/handoff/H626-link-tokens.md) |  |
+| H627 | large · 5 | **Ready** | A screw grid on curved faces (T400) | [H627](docs/handoff/H627-curved-face-grid-build.md) |  |
 
 <!-- end of job table -->
 
