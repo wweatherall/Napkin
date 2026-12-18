@@ -7,6 +7,7 @@ const Preferences = preload("res://preferences.gd")
 const MeasureBox = preload("res://measure_box.gd")
 const Units = preload("res://units.gd")
 const Menus = preload("res://menus.gd")
+const ModelFiles = preload("res://model_files.gd")
 
 var passed := 0
 var failed := 0
@@ -78,6 +79,7 @@ func _init() -> void:
 	_test_slicers()
 	_test_measure_box_default_units()
 	_test_dialog_start()
+	_test_project_paths()
 
 	if own_tmp:
 		cleanup_dir(tmp_dir)
@@ -94,6 +96,42 @@ func _test_dialog_start() -> void:
 	DirAccess.make_dir_recursive_absolute(root.path_join(Menus.DRAWINGS))
 	check("dialog start: the app's working file, 04_Napkin_Drawings", Menus.dialog_start(root.path_join("models/model.FCStd")) == root.path_join(Menus.DRAWINGS))
 	check("dialog start: one of William's models, its own folder", Menus.dialog_start(root.path_join(Menus.DRAWINGS + "/stool/stool.FCStd")) == root.path_join(Menus.DRAWINGS + "/stool"))
+
+
+func _test_project_paths() -> void:
+	"""Napkin Assembly picks projects (A62): a folder P keeps its model at P/.napkin/P.FCStd, its Assembly at P/P.FCStd."""
+	var root := tmp_dir.path_join("projects")
+	var desk := root.path_join("Desk")
+	var model := desk.path_join(".napkin/Desk.FCStd")
+	check("project: a new name makes a folder of its own", ModelFiles.project_model(root.path_join("Desk.FCStd")) == model
+		and ModelFiles.project_model(root.path_join("Desk")) == model)
+	DirAccess.make_dir_recursive_absolute(desk.path_join(".napkin"))
+	FileAccess.open(model, FileAccess.WRITE).close()
+	FileAccess.open(desk.path_join("Desk.FCStd"), FileAccess.WRITE).close()
+	FileAccess.open(root.path_join("plain.FCStd"), FileAccess.WRITE).close()
+	check("project: its folder, its Assembly file and its model all open the model",
+		ModelFiles.project_model(desk) == model and ModelFiles.project_model(desk.path_join("Desk.FCStd")) == model
+		and ModelFiles.project_model(model) == model and ModelFiles.project_model(desk.path_join(".napkin/other.FCStd")) == model)
+	DirAccess.make_dir_recursive_absolute(desk.path_join("parts"))
+	check("project: its .napkin and parts folders stand for the project, not new projects inside it",
+		ModelFiles.project_model(desk.path_join(".napkin")) == model and ModelFiles.project_model(desk.path_join("parts")) == model)
+	var renamed := root.path_join("Desk copy")
+	DirAccess.make_dir_recursive_absolute(renamed.path_join(".napkin"))
+	FileAccess.open(renamed.path_join(".napkin/Desk.FCStd"), FileAccess.WRITE).close()
+	FileAccess.open(renamed.path_join("Desk.FCStd"), FileAccess.WRITE).close()
+	check("project: a folder renamed or copied in Finder still opens its model",
+		ModelFiles.project_model(renamed) == renamed.path_join(".napkin/Desk.FCStd")
+		and ModelFiles.project_model(renamed.path_join("Desk.FCStd")) == renamed.path_join(".napkin/Desk.FCStd"))
+	DirAccess.make_dir_recursive_absolute(root.path_join("Photos"))
+	check("project: New never moves into an ordinary folder of the same name",
+		ModelFiles.new_project_model(ModelFiles.project_model(root.path_join("Photos"))) == root.path_join("Photos 2/.napkin/Photos 2.FCStd"))
+	check("project: New refuses names the worker takes as no project",
+		ModelFiles.project_name_problem("parts") != "" and ModelFiles.project_name_problem(".hidden") != ""
+		and ModelFiles.project_name_problem("Desk") == "")
+	check("project: a plain FreeCAD file isn't one yet", ModelFiles.project_model(root.path_join("plain.FCStd")) == "")
+	check("project: New never starts over a project already there",
+		ModelFiles.new_project_model(model) == root.path_join("Desk 2/.napkin/Desk 2.FCStd")
+		and ModelFiles.project_name(model) == "Desk")
 
 
 func _test_missing_and_empty() -> void:

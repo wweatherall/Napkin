@@ -1,3 +1,6 @@
+The real app is now `Napkin Assembly.app`, built by `tools/build_app.sh` (see the probe note's First build); this folder
+keeps the probe and its demo window.
+
 Assembly mode: each component its own .FCStd, joined by FreeCAD 1.1's Assembly workbench, placed by Napkin. Findings and William's open choices: `docs/probes/2026-12-17-assembly-mode-probe.md`.
 
 - `assembly_mode.py`: the prototype (`Project`: make_component, set_master, resize, move, tie, untie, undo, save).

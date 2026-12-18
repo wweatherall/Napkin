@@ -61,6 +61,8 @@ confirmed meshes, the worker link, typed values, drawing rules, viewport tests) 
   `Resources/Napkin.pck` (`--export-pack`, preset in `viewport/export_presets.cfg`; no export templates needed),
   with `Resources/worker/*.py`, an icon from `tools/napkin_icon.svg`, ad-hoc signed. Files next to the viewport are found
   with `_beside_project()` (repo when run from source, bundle Resources in the app).
+- It also builds `dist/Napkin Assembly.app`, the same build under another name and icon: a project is a folder whose
+  parts are each their own FreeCAD file (`worker/project_files.py`; `--assembly` from source).
 - The app opens the last model (`user://settings.cfg`), else `~/Documents/Napkin/Untitled.FCStd`; File > New /
   Open call `switch_model()`. Each model's outputs go in `user://out/<name>-<hash>/` (tests keep `--out` as is).
 - Renderer: Compatibility (on a Mac it draws through Metal). Forward+ works (`--rendering-method forward_plus`,

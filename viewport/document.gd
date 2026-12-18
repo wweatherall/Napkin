@@ -15,6 +15,7 @@ extends Node
 ## Entry points: sync, on_sync_reply, accept_open, on_saved, on_save_check, on_outside_save, on_link_up, reset, open, remove_op(s),
 ## undo, redo, restore, add_op, scrub_board, merge_board_scrubs, next_id, reserve_values, restore_counters, reject, rejected_ids.
 
+signal project_written(project: Dictionary)  # Napkin Assembly wrote its part files and Assembly after a save (or couldn't)
 signal model_opened(resp: Dictionary, adopt: bool) # set the model's units and redraw before its first sync
 signal history_selected(redone: bool) # a kept path was selected; rebuild what it draws before sync
 signal history_changed              # the tree or its selected path changed
@@ -228,6 +229,7 @@ func on_saved(resp: Dictionary) -> void:
 		model_history_tree.note_saved(revision)
 		saved_rev = maxi(saved_rev, revision)
 		save_error = ""
+		if resp.get("project") is Dictionary: project_written.emit(resp["project"])
 		save_changed.emit()
 
 

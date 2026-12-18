@@ -308,6 +308,22 @@ try:
           (os.listdir(m1 + "-out"), os.listdir(m2 + "-out")))
     saved = a.wait("saved", timeout=2, model=m1)
     check("the window that owns a model hears when it's saved", saved is not None and saved["model"] == m1, saved)
+    # Napkin Assembly (protocol 78): a model kept at P/.napkin/P.FCStd writes P's part files and Assembly after each save
+    proj = os.path.join(tmp, "Desk")
+    shutil.rmtree(proj, ignore_errors=True)
+    mp = os.path.join(proj, ".napkin", "Desk.FCStd")
+    os.makedirs(os.path.dirname(mp))
+    c = Window(worker.port)
+    op = c.ask({"cmd": "open", "model": mp, "fresh": True}, "open")
+    check("opening a project's model says which project folder it is",
+          op["ok"] and op.get("project") == {"folder": proj, "changed_outside": []}, op)
+    sync(c, mp, board_ops(300))
+    ps = c.wait("saved", timeout=10, model=mp)
+    written = sorted((ps or {}).get("project", {}).get("written", []))
+    check("its save writes the board as its own part file and the Assembly that places it, and says so",
+          written == ["Desk.FCStd", "parts/Board 1.FCStd"]
+          and all(os.path.exists(os.path.join(proj, f)) for f in written), ps)
+    c.close()
     ob2 = b.ask({"cmd": "open", "model": m1, "seq": 13}, "open")
     focus = a.wait("focus", timeout=2, model=m1)
     check("opening a model another window has is refused (one window per model)",

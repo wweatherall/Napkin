@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds "dist/Napkin.app" for this Mac: the viewport packed into Resources, run by a copy of the Godot
+# Builds "dist/Napkin.app" and "dist/Napkin Assembly.app" for this Mac: the viewport packed into Resources, run by a copy of the Godot
 # program (no export templates needed), plus the FreeCAD worker scripts. Ad-hoc signed: for this machine.
 # Needs /Applications/Godot.app (4.6+) to build, and FreeCAD in /Applications to run.
 set -euo pipefail
@@ -63,3 +63,27 @@ codesign --force --deep -s - "$APP" > /dev/null 2>&1
   --script res://test_tools.gd > dist/tools-check.log 2>&1 \
   || { grep -E "^FAIL|TOOL TESTS" dist/tools-check.log; echo "The built app doesn't find its tools."; exit 1; }
 echo "Built $APP ($(du -sh "$APP" | cut -f1)). Open it, or drag it to /Applications."
+
+# Napkin Assembly (A62): the same build, its own icon and name. Godot runs "<its name>.pck", and the viewport
+# knows it's Napkin Assembly by that name (model_files.gd APP_NAMES): every new part its own FreeCAD file.
+ASM="dist/Napkin Assembly.app"
+A="$ASM/Contents"
+rm -rf "$ASM"
+cp -R "$APP" "$ASM"
+mv "$A/MacOS/Napkin" "$A/MacOS/Napkin Assembly"
+mv "$A/Resources/Napkin.pck" "$A/Resources/Napkin Assembly.pck"
+rm "$A/Resources/Napkin.icns"
+qlmanage -t -s 1024 -o "$BUILD_TMP" tools/napkin_assembly_icon.svg > /dev/null 2>&1
+mkdir -p "$BUILD_TMP/Assembly.iconset"
+for s in 16 32 128 256 512; do
+  sips -z $s $s "$BUILD_TMP/napkin_assembly_icon.svg.png" --out "$BUILD_TMP/Assembly.iconset/icon_${s}x${s}.png" > /dev/null
+  sips -z $((s * 2)) $((s * 2)) "$BUILD_TMP/napkin_assembly_icon.svg.png" --out "$BUILD_TMP/Assembly.iconset/icon_${s}x${s}@2x.png" > /dev/null
+done
+iconutil -c icns "$BUILD_TMP/Assembly.iconset" -o "$A/Resources/Napkin Assembly.icns"
+sed -i '' -e 's|<string>Napkin</string>|<string>Napkin Assembly</string>|g' \
+  -e 's|<string>local.napkin</string>|<string>local.napkin.assembly</string>|' "$A/Info.plist"
+codesign --force --deep -s - "$ASM" > /dev/null 2>&1
+"$A/MacOS/Napkin Assembly" --headless --log-file "$BUILD_TMP/asm-check.engine.log" \
+  --script res://test_tools.gd > dist/assembly-check.log 2>&1 \
+  || { grep -E "^FAIL|TOOL TESTS" dist/assembly-check.log; echo "Napkin Assembly doesn't find its tools."; exit 1; }
+echo "Built $ASM. Each project is a folder: the Assembly file, parts/, and Napkin's own model in .napkin/."
