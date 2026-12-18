@@ -249,6 +249,8 @@ def run_drawing(argv, cairo=None, qt=None):
             return runpy.run_path(sys.argv[0]), None, buf.getvalue()
     except SystemExit as e:
         return None, str(e.code), buf.getvalue()
+    except Exception as e:      # a crash fails the checks on this run, not the whole file
+        return None, f"crashed: {type(e).__name__}: {e}", buf.getvalue()
     finally:
         sys.argv = old_argv
         for k, v in saved.items():

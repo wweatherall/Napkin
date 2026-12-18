@@ -1885,12 +1885,81 @@
       "file": "worker/test_drawing_sheet.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 1.419,
+      "seconds": 0.309,
       "checks": [
-        "a failed op on the drawing is named pp7",
-        "drawing.py runs on the fixture",
-        "the cut list names a board without a component b3, not its random ID; old IDs stay as they are",
-        "the cut list's ids column has no random part"
+        "CairoSVG gets the sheet's SVG for the PDF and a 2400 px wide PNG",
+        "a PNG render that raises ends its painter too",
+        "a copy that fails leaves no temporary file behind",
+        "a destination that is OUTDIR itself isn't an export; no renderer writes only SVG and cut list",
+        "a model with no journal asks for a save",
+        "a render that raises still ends the painter and passes the error on",
+        "a renderer that writes an invalid PDF fails the run and clears every scratch output",
+        "a renderer that writes an invalid PNG fails the run and clears every scratch output",
+        "a short model: no legs, no seat height; part cards start at 210 mm, 44 x 64 mm, small parts at 1:4",
+        "a single board makes a one-row cut list",
+        "an empty destination argument means no export",
+        "an export that can't land fails the run and clears the scratch outputs",
+        "centred labels carry their own font-size (QtSvg ignores the CSS class's)",
+        "clear_stale removes what exists and skips empty or missing paths",
+        "cut list groups identical boards, keeps order, names materials, short IDs",
+        "dim_h draws extension lines toward the view and the text above the line",
+        "dim_v draws extension lines toward the view and the text rotated left of the line",
+        "dimensions: length, height, depth (top and right views), seat height, first leg's offset",
+        "drawing.py exports with a renderer and a destination",
+        "drawing_sheet.svg matches tests/golden (--update-golden after an intended change)",
+        "every scratch output is in OUTDIR and no stage folder is left",
+        "extents: a closed subpath doesn't end the path; H and V reach the extremes, absolute and relative",
+        "extents: absolute, relative, H/V and closed paths",
+        "extents: an absolute arc's end point, and the pen after a curve is its last point",
+        "extents: curves count their control points; arcs only their end point, not radius or flags",
+        "extents: numbers after a curve repeat the curve, relative to its end",
+        "extents: relative arcs and curves, and a truncated path stops without guessing",
+        "extents: relative moves and lines, implicit lines after a move",
+        "fmt: one decimal, no trailing zeros",
+        "install again changes nothing",
+        "install copies 12 textures, 11 end grains and writes 12 cards",
+        "install replaces a texture whose size changed and a card edited by hand, not a same-size texture",
+        "it says where the export went",
+        "library: twelve species, each with its key, uuid, texture, grain, sizes and colour",
+        "no boards: nothing to draw",
+        "no part views: no part cards",
+        "no renderer with a destination fails and leaves the destination's files alone",
+        "ops box: 1 of 5 ok, the revision, three failures with short IDs, the message cut at 70 and escaped",
+        "paper_box scales a view about its paper centre",
+        "publish_to_dest makes the folder, lands both files with their mode, leaves no temporary files",
+        "publish_to_dest refuses a bad csv and leaves the destination as it was",
+        "publish_to_dest refuses a bad pdf and leaves the destination as it was",
+        "short_id drops only a 32-hex random part",
+        "six part cards at most, inside the sheet's border",
+        "the destination files are the scratch ones",
+        "the destination gets <model>_drawing.pdf and <model>_cutlist.csv and nothing else",
+        "the sheet's cut list rounds to 0.1 mm and wraps long ID lists",
+        "title block names the model and its file, escaped",
+        "too many arguments print the usage too",
+        "valid_cutlist_file: the header and at least one row; missing fails",
+        "valid_pdf_file: magic and %%EOF (trailing whitespace allowed); missing fails",
+        "valid_png_file (False, not just falsy): a real PNG passes; short, wrong magic or IHDR, zero size, no IEND, missing fail",
+        "view labels and the isometric's note",
+        "views are scaled 1:10 (isometric 0.07), parts no more than 1:4, lines 0.35 mm on paper",
+        "walnut has both extra shear moduli; pine has no ratios, so it's isotropic",
+        "when the PDF can't be replaced, the old cut list comes back and no temporary file stays",
+        "when the cut list can't be rolled back either, the error says so and keeps the old one as a backup",
+        "white oak: density from SG x 1120, E_L from MOE x 1.1, the ratios, the hardness, the texture",
+        "with no CairoSVG, Qt renders all four outputs",
+        "with no old cut list and a new one that can't be removed, the error says the rollback failed",
+        "with no old cut list, a failed PDF removes the new one again",
+        "wood_cards.txt matches tests/golden (--update-golden after an intended change)",
+        "write_library writes the library (indent 1) and leaves no .tmp",
+        "write_with_qt renders A3 at 300 dpi with no margins, then a 2400 px white PNG",
+        "write_with_qt reports a failed step (pdf_begin)",
+        "write_with_qt reports a failed step (pdf_end)",
+        "write_with_qt reports a failed step (png_begin)",
+        "write_with_qt reports a failed step (png_end)",
+        "write_with_qt reports a failed step (save)",
+        "write_with_qt reports a failed step (valid)",
+        "write_with_qt returns False when Qt isn't installed",
+        "write_with_qt reuses a running Qt application",
+        "wrong arguments print the usage"
       ],
       "parsed": true
     },
@@ -4131,6 +4200,10 @@
       "file": "tools/test_readme_help.py"
     },
     {
+      "name": "CairoSVG gets the sheet's SVG for the PDF and a 2400 px wide PNG",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "Cancel: the flush's answer no longer closes the window",
       "file": "viewport/test_document.gd"
     },
@@ -5691,6 +5764,10 @@
       "file": "viewport/test_reconcile.gd"
     },
     {
+      "name": "a PNG render that raises ends its painter too",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "a `runner: none` file is left out",
       "file": "tools/test_featuretest.py"
     },
@@ -5791,6 +5868,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "a copy that fails leaves no temporary file behind",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "a crash says so with its log, not the last failure's reason",
       "file": "viewport/test_render_export.gd"
     },
@@ -5813,6 +5894,10 @@
     {
       "name": "a definition is not",
       "file": "worker/test_board_kinds.py"
+    },
+    {
+      "name": "a destination that is OUTDIR itself isn't an export; no renderer writes only SVG and cut list",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "a detached bump in a merge run is rejected (I08)",
@@ -5849,10 +5934,6 @@
     {
       "name": "a failed keep_mine keeps the outside save pending instead of syncing on a held model",
       "file": "viewport/test_document.gd"
-    },
-    {
-      "name": "a failed op on the drawing is named pp7",
-      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "a failed reload export keeps the last viewport export intact",
@@ -6131,6 +6212,10 @@
       "file": "worker/test_save_check.py"
     },
     {
+      "name": "a model with no journal asks for a save",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "a moved board undone before FreeCAD answers is visible where it was, at once",
       "file": "viewport/test_reconcile.gd"
     },
@@ -6295,6 +6380,18 @@
       "file": "tools/test_handoff.py"
     },
     {
+      "name": "a render that raises still ends the painter and passes the error on",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "a renderer that writes an invalid PDF fails the run and clears every scratch output",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "a renderer that writes an invalid PNG fails the run and clears every scratch output",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "a repeated id and a repeated key are reported",
       "file": "viewport/test_tools.gd"
     },
@@ -6405,6 +6502,14 @@
     {
       "name": "a separate piece beside an instance stacks",
       "file": "worker/test_board_kinds.py"
+    },
+    {
+      "name": "a short model: no legs, no seat height; part cards start at 210 mm, 44 x 64 mm, small parts at 1:4",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "a single board makes a one-row cut list",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "a slow render leaves the window free",
@@ -6787,12 +6892,20 @@
       "file": "tools/test_handoff.py"
     },
     {
+      "name": "an empty destination argument means no export",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "an entry missing a column can't be made",
       "file": "worker/test_board_kinds.py"
     },
     {
       "name": "an error reply echoes a stale seq too",
       "file": "worker/test_serve_dispatch.py"
+    },
+    {
+      "name": "an export that can't land fails the run and clears the scratch outputs",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "an independent op does not join an earlier rejection",
@@ -7819,6 +7932,10 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "centred labels carry their own font-size (QtSvg ignores the CSS class's)",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "chain A <- B <- C initial volumes and snapshot fitted_end",
       "file": "worker/test_properties.py"
     },
@@ -7973,6 +8090,10 @@
     {
       "name": "claim_or_refuse names the model another window has",
       "file": "worker/test_serve_dispatch.py"
+    },
+    {
+      "name": "clear_stale removes what exists and skips empty or missing paths",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "clearing guides removes the guide mesh",
@@ -8297,6 +8418,10 @@
     {
       "name": "cut board summary falls back to read-only BoundBox extents",
       "file": "worker/test_properties.py"
+    },
+    {
+      "name": "cut list groups identical boards, keeps order, names materials, short IDs",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "cut tie chain: A=10 takes B and C",
@@ -8795,6 +8920,18 @@
       "file": "tools/test_read_williams_feedback.py"
     },
     {
+      "name": "dim_h draws extension lines toward the view and the text above the line",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "dim_v draws extension lines toward the view and the text rotated left of the line",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "dimensions: length, height, depth (top and right views), seat height, first leg's offset",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "direct 2-board cycle rejected and leaves prior fits intact",
       "file": "worker/test_properties.py"
     },
@@ -8895,7 +9032,11 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "drawing.py runs on the fixture",
+      "name": "drawing.py exports with a renderer and a destination",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "drawing_sheet.svg matches tests/golden (--update-golden after an intended change)",
       "file": "worker/test_drawing_sheet.py"
     },
     {
@@ -9031,6 +9172,10 @@
       "file": "worker/test_serve_dispatch.py"
     },
     {
+      "name": "every scratch output is in OUTDIR and no stage folder is left",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "every tool is made with a ToolContext",
       "file": "viewport/test_tools.gd"
     },
@@ -9081,6 +9226,34 @@
     {
       "name": "expression result and formula exposed",
       "file": "worker/test_properties.py"
+    },
+    {
+      "name": "extents: a closed subpath doesn't end the path; H and V reach the extremes, absolute and relative",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "extents: absolute, relative, H/V and closed paths",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "extents: an absolute arc's end point, and the pen after a curve is its last point",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "extents: curves count their control points; arcs only their end point, not radius or flags",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "extents: numbers after a curve repeat the curve, relative to its end",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "extents: relative arcs and curves, and a truncated path stops without guessing",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "extents: relative moves and lines, implicit lines after a move",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "extruded rotated rect produces rectangular stock",
@@ -9325,6 +9498,10 @@
     {
       "name": "flush saves the units-only change",
       "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "fmt: one decimal, no trailing zeros",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "folding again changes nothing",
@@ -9971,6 +10148,18 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "install again changes nothing",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "install copies 12 textures, 11 end grains and writes 12 cards",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "install replaces a texture whose size changed and a card edited by hand, not a same-size texture",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "instance dimension edit succeeds",
       "file": "worker/test_properties.py"
     },
@@ -10323,6 +10512,10 @@
       "file": "worker/test_save_check.py"
     },
     {
+      "name": "it says where the export went",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "it starts claude in the repository with Remote Control, named, told to check the board",
       "file": "tools/test_start_worker.py"
     },
@@ -10401,6 +10594,10 @@
     {
       "name": "length table includes bare-number-in-inches cases (P21)",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "library: twelve species, each with its key, uuid, texture, grain, sizes and colour",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "line extends beyond face: area",
@@ -11595,6 +11792,10 @@
       "file": "viewport/test_selection.gd"
     },
     {
+      "name": "no boards: nothing to draw",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "no capability exposes Main, a controller, the camera, a node or a cache by name",
       "file": "viewport/test_tool_context.gd"
     },
@@ -11609,6 +11810,10 @@
     {
       "name": "no mirror plane outside",
       "file": "viewport/test_selection.gd"
+    },
+    {
+      "name": "no part views: no part cards",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "no placeholder is left",
@@ -11629,6 +11834,10 @@
     {
       "name": "no rename: no callers",
       "file": "tools/test_handoff.py"
+    },
+    {
+      "name": "no renderer with a destination fails and leaves the destination's files alone",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "non-Napkin file left untouched by converter",
@@ -11967,6 +12176,10 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "ops box: 1 of 5 ok, the revision, three failures with short IDs, the message cut at 70 and escaped",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "ordinary autosave sets Document.xml Label to the real model stem and leaves zero .FCBak files",
       "file": "worker/test_scenario.py"
     },
@@ -12153,6 +12366,10 @@
     {
       "name": "pair: 5in + 23mm, 3/4\"",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "paper_box scales a view about its paper centre",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "parse_feature_log parses all checks and sets parsed=True",
@@ -12561,6 +12778,18 @@
     {
       "name": "prose examples: the log rows, the entry and BOARD.md's mention of it are numbered",
       "file": "tools/test_number_ids.py"
+    },
+    {
+      "name": "publish_to_dest makes the folder, lands both files with their mode, leaves no temporary files",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "publish_to_dest refuses a bad csv and leaves the destination as it was",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "publish_to_dest refuses a bad pdf and leaves the destination as it was",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "pure set_units save skips rewriting existing model.glb",
@@ -14819,12 +15048,20 @@
       "file": "worker/test_properties.py"
     },
     {
+      "name": "short_id drops only a 32-hex random part",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "siblings: the rest of the family",
       "file": "viewport/test_selection.gd"
     },
     {
       "name": "single bundle prints note, replay, screenshot and log paths",
       "file": "tools/test_read_williams_feedback.py"
+    },
+    {
+      "name": "six part cards at most, inside the sheet's border",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "slice fit has a sloped end",
@@ -15295,11 +15532,11 @@
       "file": "worker/test_export.py"
     },
     {
-      "name": "the cut list names a board without a component b3, not its random ID; old IDs stay as they are",
+      "name": "the destination files are the scratch ones",
       "file": "worker/test_drawing_sheet.py"
     },
     {
-      "name": "the cut list's ids column has no random part",
+      "name": "the destination gets <model>_drawing.pdf and <model>_cutlist.csv and nothing else",
       "file": "worker/test_drawing_sheet.py"
     },
     {
@@ -15555,6 +15792,10 @@
       "file": "tools/test_handoff.py"
     },
     {
+      "name": "the sheet's cut list rounds to 0.1 mm and wraps long ID lists",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "the spike brief passes handoff check",
       "file": "tools/test_handoff.py"
     },
@@ -15651,6 +15892,10 @@
       "file": "viewport/test_regions.gd"
     },
     {
+      "name": "title block names the model and its file, escaped",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "to_face on open point makes plain untied cut: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
@@ -15665,6 +15910,10 @@
     {
       "name": "to_face on open point makes plain untied cut: plain untied cut",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "too many arguments print the usage too",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "tool.gd has no main.gd reference in its code",
@@ -16435,8 +16684,24 @@
       "file": "viewport/test_preferences.gd"
     },
     {
+      "name": "valid_cutlist_file: the header and at least one row; missing fails",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "valid_pdf_file: magic and %%EOF (trailing whitespace allowed); missing fails",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "valid_png_file (False, not just falsy): a real PNG passes; short, wrong magic or IHDR, zero size, no IEND, missing fail",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "values() marks all keys read",
       "file": "worker/test_field_audit.py"
+    },
+    {
+      "name": "view labels and the isometric's note",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "view.clear_face_highlight clears it",
@@ -16487,6 +16752,10 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "views are scaled 1:10 (isometric 0.07), parts no more than 1:4, lines 0.35 mm on paper",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "volume matches exact geometry",
       "file": "worker/test_partdesign_bodies.py"
     },
@@ -16501,6 +16770,10 @@
     {
       "name": "walk used FreeCAD undo, not rebuilds",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "walnut has both extra shear moduli; pine has no ratios, so it's isotropic",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "watch after mtime reload: false",
@@ -16535,6 +16808,18 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "when the PDF can't be replaced, the old cut list comes back and no temporary file stays",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "when the cut list can't be rolled back either, the error says so and keeps the old one as a backup",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "white oak: density from SG x 1120, E_L from MOE x 1.1, the ratios, the hardness, the texture",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "whole model: the file is written into the output folder, named after the model",
       "file": "worker/test_export.py"
     },
@@ -16557,6 +16842,18 @@
     {
       "name": "with a sync on its way, an outside save waits (main gives it OUTSIDE_SAVE_WAIT)",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "with no CairoSVG, Qt renders all four outputs",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "with no old cut list and a new one that can't be removed, the error says the rollback failed",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "with no old cut list, a failed PDF removes the new one again",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "with nothing on its way, an outside save is reloaded at once",
@@ -16593,6 +16890,10 @@
     {
       "name": "won't undo past an outside edit (no silent loss; merge is stage 2)",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "wood_cards.txt matches tests/golden (--update-golden after an intended change)",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "worker crash after set_units reply but before autosave lands still resends on reconnect",
@@ -16683,6 +16984,10 @@
       "file": "viewport/test_preferences.gd"
     },
     {
+      "name": "write_library writes the library (indent 1) and leaves no .tmp",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "write_views leaves undo state untouched",
       "file": "worker/test_undo_untouched.py"
     },
@@ -16693,6 +16998,46 @@
     {
       "name": "write_views wrote views.json",
       "file": "worker/test_undo_untouched.py"
+    },
+    {
+      "name": "write_with_qt renders A3 at 300 dpi with no margins, then a 2400 px white PNG",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "write_with_qt reports a failed step (pdf_begin)",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "write_with_qt reports a failed step (pdf_end)",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "write_with_qt reports a failed step (png_begin)",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "write_with_qt reports a failed step (png_end)",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "write_with_qt reports a failed step (save)",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "write_with_qt reports a failed step (valid)",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "write_with_qt returns False when Qt isn't installed",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "write_with_qt reuses a running Qt application",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "wrong arguments print the usage",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "wrong to_face normal makes plain untied cut",
