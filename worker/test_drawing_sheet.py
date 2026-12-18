@@ -265,6 +265,40 @@ def files(folder):
 
 
 OUTPUTS = ("drawing.svg", "cutlist.csv", "drawing.pdf", "drawing.png")
+SVG = "{http://www.w3.org/2000/svg}"
+
+
+def off_sheet(d, svg_text):
+    """What a sheet draws outside its 10 mm border: views (their paths' extents, scaled and moved), part cards and
+    the anchor of every text. [] when everything is on the sheet."""
+    root = ET.fromstring(svg_text)
+    w, h = float(root.get("viewBox").split()[2]), float(root.get("viewBox").split()[3])
+    inside = lambda x0, x1, y0, y1: 10 - 1e-6 <= x0 and x1 <= w - 10 + 1e-6 and 10 - 1e-6 <= y0 and y1 <= h - 10 + 1e-6
+    bad = []
+    for g in root.findall("svg:g", NS):
+        tx, ty = (float(v) for v in g.get("transform").split("translate(")[1].split(")")[0].split(","))
+        sc = float(g.get("transform").split("scale(")[1][:-1])
+        x0, x1, y0, y1 = d["extents"](ET.tostring(g).decode().replace("ns0:", "").replace(":ns0", ""))
+        if not inside(tx + x0 * sc, tx + x1 * sc, ty + y0 * sc, ty + y1 * sc):
+            bad.append(("view", g.get("transform")))
+    for r in root.iter(SVG + "rect"):
+        if r.get("class") in ("part-box", "thin"):
+            x, y = float(r.get("x")), float(r.get("y"))
+            if not inside(x, x + float(r.get("width")), y, y + float(r.get("height"))):
+                bad.append(("rect", r.get("class"), x, y))
+    for t in root.iter(SVG + "text"):
+        if not inside(float(t.get("x")), float(t.get("x")), float(t.get("y")) - 3, float(t.get("y"))):
+            bad.append(("text", t.text, t.get("x"), t.get("y")))
+    return bad
+
+
+def sheet_of(L, D, Ht, n=1):
+    """views.json and bodies.json for n plain boards side by side, each L x D x Ht: the views are their outlines."""
+    rect = lambda w, hh: f'<svg><path stroke-width="0.7" d="M {-w / 2} {hh / 2} h {w} v {-hh} h {-w} z"/></svg>'
+    vs = {"Front": rect(L * n, Ht), "Top": rect(L * n, D), "Right": rect(D, Ht), "Iso": rect(L * n + D, Ht + D)}
+    bs = [board(f"b{i + 1}_{R}", None, [Ht, D, L + i], "poplar", [L * i, 0, 0, L * (i + 1), D, Ht]) for i in range(n)]
+    write(os.path.join(out, "views.json"), json.dumps(vs))
+    write(os.path.join(out, "bodies.json"), json.dumps(bs))
 
 
 # ---------- 1. full export: CairoSVG renders, the PDF and cut list go to a destination folder ----------
@@ -305,8 +339,10 @@ centered = [t for t in root.iter("{http://www.w3.org/2000/svg}text") if t.get("t
 check("centred labels carry their own font-size (QtSvg ignores the CSS class's)",
       len(centered) > 10 and all(t.get("font-size") for t in centered), [t.text for t in centered if not t.get("font-size")])
 groups = root.findall("svg:g", NS)
-check("views are scaled 1:10 (isometric 0.07), parts no more than 1:4, lines 0.35 mm on paper",
-      [g.get("transform").split("scale(")[1] for g in groups[:4]] == ["0.1)", "0.1)", "0.1)", "0.07)"]
+check("Letter by default: views at 1:25, the largest scale that leaves room for two rows of part cards; isometric 0.07; parts no more than 1:4; lines 0.35 mm",
+      [g.get("transform").split("scale(")[1] for g in groups[:4]] == ["0.04)", "0.04)", "0.04)", "0.07)"]
+      and root.get("viewBox") == "0 0 279.4 215.9" and root.get("width") == "279.4mm"
+      and ("td", "SCALE 1:25 (LETTER)") in texts
       and all(float(g.get("transform").split("scale(")[1][:-1]) <= 0.25 for g in groups[4:])
       and all(abs(float(p.get("stroke-width")) * float(g.get("transform").split("scale(")[1][:-1]) - 0.35) < 0.002
               for g in groups for p in g.iter("{http://www.w3.org/2000/svg}path") if p.get("stroke-width")),
@@ -324,15 +360,15 @@ check("cut list groups identical boards, keeps order, names materials, short IDs
           ("Rail", "1", "19", "50", "444", "Hard Maple", "b12"),
           ("Stretcher", "1", "19", "50", "444", "Hard Maple", "b13")], rows)
 cut_cells = [t for c, t in texts if c == "td"]
-check("the sheet's cut list rounds to 0.1 mm and wraps long ID lists",
-      "90.2" in cut_cells and "522.5" in cut_cells and "9.5" in cut_cells
-      and "b6 b7 b8 b9 b10 b11" in cut_cells and "b1234" in cut_cells and "imported-board-from-an-old-file" in cut_cells,
+check("the sheet's cut list rounds to 0.1 mm; on Letter the ID lines don't fit, so every row is shown without them",
+      "90.2" in cut_cells and "522.5" in cut_cells and "9.5" in cut_cells and "Stretcher" in cut_cells
+      and "b1234" not in cut_cells and not any(c.startswith("+ ") for c in cut_cells),
       cut_cells[:40])
 cards = [r for r in root.iter("{http://www.w3.org/2000/svg}rect") if r.get("class") == "part-box"]
-check("six part cards at most, inside the sheet's border", len(cards) == 6 and all(
-    10 <= float(r.get("x")) and float(r.get("x")) + float(r.get("width")) <= 410
-    and float(r.get("y")) + float(r.get("height")) <= 287 for r in cards),
-    [(r.get("x"), r.get("width"), r.get("y"), r.get("height")) for r in cards])
+check("six part cards at most, three to a row on Letter so their labels fit, at least 30 mm tall, the whole sheet inside its border",
+      len(cards) == 6 and len({r.get("y") for r in cards}) == 2 and all(float(r.get("width")) >= 26 for r in cards)
+      and all(float(r.get("height")) >= 30 for r in cards) and off_sheet(d, svg) == [],
+      ([(r.get("x"), r.get("width"), r.get("y"), r.get("height")) for r in cards], off_sheet(d, svg)))
 
 # ---------- 2. the helpers drawing.py defines, called directly ----------
 if d:
@@ -493,11 +529,11 @@ if d:
                         "PySide6.QtSvg": qt.QtSvg})
     qpdf, qpng = os.path.join(tmp, "q.pdf"), os.path.join(tmp, "q.png")
     ok = d["write_with_qt"](os.path.join(out, "drawing.svg"), qpdf, qpng)
-    check("write_with_qt renders A3 at 300 dpi with no margins, then a 2400 px white PNG",
+    check("write_with_qt renders the sheet's paper (Letter) at 300 dpi with no margins, then a 2400 px white PNG",
           ok is True and log == [("app", ["drawing", "-platform", "offscreen"]), ("load", "drawing.svg"),
-                                 ("pdf", "q.pdf"), ("page", QPageSize(QSizeF(420, 297), "mm")),
+                                 ("pdf", "q.pdf"), ("page", QPageSize(QSizeF(279.4, 215.9), "mm")),
                                  ("margins", QMarginsF(0, 0, 0, 0)), ("dpi", 300), ("begin", "pdf"), ("render",),
-                                 ("end", "pdf"), ("image", 2400, 1697, "rgb32"), ("fill", QColor("white")),
+                                 ("end", "pdf"), ("image", 2400, 1855, "rgb32"), ("fill", QColor("white")),
                                  ("begin", "png"), ("render",), ("end", "png"), ("save", "q.png")], log)
     log.clear()
     d["write_with_qt"](os.path.join(out, "drawing.svg"), qpdf, qpng)
@@ -577,9 +613,14 @@ check("an export that can't land fails the run and clears the scratch outputs",
       err is not None and err.startswith("drawing export failed:")
       and not any(os.path.exists(os.path.join(out, n)) for n in OUTPUTS), err)
 _, err, _ = run_drawing([out])
-check("wrong arguments print the usage", err == "usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR]", err)
+USAGE = "usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR] [--paper=letter|tabloid|a4|a3]"
+check("wrong arguments print the usage", err == USAGE, err)
 _, err, _ = run_drawing([out, model, dest, "extra"])
-check("too many arguments print the usage too", err == "usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR]", err)
+check("too many arguments print the usage too, a paper flag not counting as one", err == USAGE, err)
+_, err, _ = run_drawing([out, model, "--paper=legal"])
+check("an unknown paper prints the usage", err == USAGE, err)
+_, err, _ = run_drawing([out, model, "--paper=a3", "--paper=a4"])
+check("two paper flags print the usage", err == USAGE, err)
 _, err, _ = run_drawing([out, fcstd(os.path.join(tmp, "Plain.FCStd"), None)])
 check("a model with no journal asks for a save", err == "no Napkin journal in Plain.FCStd: save the model first", err)
 write(os.path.join(out, "bodies.json"), "[]")
@@ -593,10 +634,10 @@ small = ET.fromstring(open(os.path.join(out, "drawing.svg")).read()) if err is N
 rects = [(r.get("x"), r.get("y"), r.get("width"), r.get("height")) for r in small.iter("{http://www.w3.org/2000/svg}rect")
          if r.get("class") == "part-box"]
 scales = [g.get("transform").split("scale(")[1] for g in small.findall("svg:g", NS)[4:]]
-check("a short model: no legs, no seat height; part cards start at 210 mm, 44 x 64 mm, small parts at 1:4",
+check("a short model: no legs, no seat height; part cards 44 x 64 mm when there's room, small parts at 1:4",
       err is None and [t.text for t in small.iter("{http://www.w3.org/2000/svg}text") if t.get("class") == "dt"]
-      == ["600", "149", "400", "400"] and rects == [("16.00", "213.00", "44.00", "64.00"), ("64.00", "213.00", "44.00", "64.00")]
-      and scales == ["0.25)", "0.25)"], (err, rects, scales))
+      == ["600", "149", "400", "400"] and [r[2:] for r in rects] == [("44.00", "64.00")] * 2
+      and rects[1][0] == "64.00" and scales == ["0.25)", "0.25)"], (err, rects, scales))
 os.remove(os.path.join(out, "part_views.json"))
 write(os.path.join(out, "bodies.json"), json.dumps(bodies[2:3]))
 nd, err, _ = run_drawing([out, model], cairo=FakeCairo())
@@ -604,6 +645,78 @@ one = list(csv.DictReader(open(os.path.join(out, "cutlist.csv"), newline=""))) i
 check("a single board makes a one-row cut list", [r["part"] for r in one] == ["Top"], (err, one))
 nd, err, _ = run_drawing([out, model])
 check("no part views: no part cards", err is None and "PARTS (NTS)" not in open(os.path.join(out, "drawing.svg")).read(), err)
+
+# the chair on A3: 1:10, the board IDs listed under their rows
+write(os.path.join(out, "views.json"), json.dumps(views))
+write(os.path.join(out, "bodies.json"), json.dumps(bodies))
+write(os.path.join(out, "part_views.json"), json.dumps(part_views))
+nd, err, _ = run_drawing([out, model, "--paper=a3"])
+a3 = open(os.path.join(out, "drawing.svg")).read() if err is None else ""
+a3_cells = [t.text for t in ET.fromstring(a3).iter(SVG + "text")] if a3 else []
+a3_root = ET.fromstring(a3) if a3 else ET.Element("x")
+slat_y = next((float(t.get("y")) for t in a3_root.iter(SVG + "text") if t.text == "#5" and t.get("class") == "td"), 0)
+id_line = next(((t.get("x"), float(t.get("y"))) for t in a3_root.iter(SVG + "text") if t.text == "b6 b7 b8 b9 b10 b11"), None)
+check("on A3 an ID line sits 3 mm under its row, indented to the PART column",
+      id_line == ("272", slat_y + 3), (id_line, slat_y))
+check("on A3 the chair is 1:10 and its cut list wraps the long ID lists under their rows",
+      'viewBox="0 0 420 297"' in a3 and "SCALE 1:10 (A3)" in a3_cells and "b6 b7 b8 b9 b10 b11" in a3_cells
+      and "b1234" in a3_cells and "imported-board-from-an-old-file" in a3_cells and off_sheet(nd, a3) == [],
+      (err, off_sheet(nd, a3) if a3 else None))
+for paper, name, size in (("tabloid", "TABLOID", "431.8 279.4"), ("a4", "A4", "297 210"), ("letter", "LETTER", "279.4 215.9")):
+    nd, err, _ = run_drawing([out, model, f"--paper={paper}"])
+    sheet = open(os.path.join(out, "drawing.svg")).read() if err is None else ""
+    check(f"--paper={paper}: a {size} mm sheet named {name} in the title block, everything inside its border",
+          f'viewBox="0 0 {size}"' in sheet and f"({name})</text>" in sheet and off_sheet(nd, sheet) == [],
+          (err, off_sheet(nd, sheet) if sheet else None))
+
+# the scale ramps both ways: the largest standard scale that keeps the views and the part cards on the sheet
+write(os.path.join(out, "part_views.json"), json.dumps({f"b{i}": part.format(0, 0, 300, 40) for i in range(1, 7)}))
+for (L, D, Ht, n), paper, want in [((400, 450, 2400, 1), "letter", "1:50"), ((400, 450, 2400, 1), "a3", "1:20"),
+                                   ((40, 30, 25, 1), "letter", "1:2"), ((40, 30, 25, 1), "a3", "1:1"),
+                                   ((300, 200, 150, 1), "letter", "1:10"),
+                                   ((1500, 600, 900, 6), "tabloid", "1:50")]:
+    sheet_of(L, D, Ht, n)
+    nd, err, _ = run_drawing([out, model, f"--paper={paper}"])
+    sheet = open(os.path.join(out, "drawing.svg")).read() if err is None else ""
+    got = [t.text for t in ET.fromstring(sheet).iter(SVG + "text") if (t.text or "").startswith("SCALE")] if sheet else []
+    cards_h = [float(r.get("height")) for r in ET.fromstring(sheet).iter(SVG + "rect") if r.get("class") == "part-box"] if sheet else []
+    check(f"{L} x {D} x {Ht} mm (x{n}) on {paper} draws at {want} with its part cards at least 30 mm tall, all on the sheet",
+          got == [f"SCALE {want} ({paper.upper()})"] and cards_h and min(cards_h) >= 30 and off_sheet(nd, sheet) == [],
+          (err, got, cards_h, off_sheet(nd, sheet) if sheet else None))
+# right at the edge: on Letter at 1:10 the views take 40 mm plus (L + D) / 10 across (105.4 mm free) and, with one row
+# of part cards, 95 mm plus (D + Ht) / 10 down (194.9 mm free)
+for (L, D, Ht), want in [((452, 200, 100), 10), ((456, 200, 100), 20), ((300, 200, 798), 10), ((300, 200, 800), 20)]:
+    sheet_of(L, D, Ht)
+    nd, err, _ = run_drawing([out, model])
+    check(f"{L} x {D} x {Ht} mm is just {'inside' if want == 10 else 'past'} what fits Letter at 1:10, so 1:{want}",
+          err is None and nd["n_scale"] == want, (err, nd and nd["n_scale"]))
+sheet_of(400, 450, 2400)
+nd, err, _ = run_drawing([out, model])
+iso = nd and nd["paper_box"](nd["views"]["Iso"], *nd["iso_c"], nd["ISO_SCALE"])
+check("a tall model's isometric shrinks to fit the top of the right column, centred in it, above the cut list",
+      err is None and nd["ISO_SCALE"] < 0.07 and abs(iso[3] - iso[2] - (nd["TY"] - 36)) < 1e-6 and iso[2] >= 14 - 1e-6
+      and abs((iso[0] + iso[1]) / 2 - (nd["RX"] + 74)) < 1e-6, (err, iso))
+sheet_of(9000, 450, 400)
+nd, err, _ = run_drawing([out, model])
+iso = nd and nd["paper_box"](nd["views"]["Iso"], *nd["iso_c"], nd["ISO_SCALE"])
+check("a long model's isometric is 140 mm wide at most", err is None and abs(iso[1] - iso[0] - 140) < 1e-6, (err, iso))
+sheet_of(90000, 600, 900)
+nd, err, _ = run_drawing([out, model])
+check("a model too big for any scale draws at 1:200 rather than failing", err is None and nd["n_scale"] == 200, err)
+
+# a cut list longer than the sheet: the rows that fit, then a line pointing at the CSV, and the ops stay above the title
+sheet_of(20, 20, 20, 40)
+nd, err, _ = run_drawing([out, model], cairo=FakeCairo())
+long_rows = list(csv.DictReader(open(os.path.join(out, "cutlist.csv"), newline=""))) if err is None else []
+long_svg = ET.fromstring(open(os.path.join(out, "drawing.svg")).read()) if err is None else ET.Element("x")
+long_cells = [(t.text, float(t.get("y")), t.get("class")) for t in long_svg.iter(SVG + "text")]
+more = [(t, y) for t, y, _ in long_cells if t.startswith("+ ")]
+ops_y = max([y for t, y, _ in long_cells if t.startswith("FAILED") or "ops ok" in t] or [999])
+shown = [t for t, _, c in long_cells if c == "td" and t.startswith("#") and t[1:].isdigit()]
+check("40 rows on Letter: the rows that fit, '+ N more rows: see the cut list CSV', the ops above the title block",
+      len(long_rows) == 40 and more == [("+ 34 more rows: see the cut list CSV", 137.0)] and len(shown) == 6
+      and ops_y == 167.0, (err, len(shown), more, ops_y))
+
 
 # ---------- 4. the wood library ----------
 cards = "".join(f"=== {k}\n" + materials.card_text(k, f"/tex/{k}.jpg") for k in materials.SPECIES)

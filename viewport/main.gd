@@ -902,9 +902,9 @@ func export_drawing() -> void:
 
 
 func _run_drawing_script() -> void:
-	"""drawing.py OUTDIR MODEL.FCStd (H249), with FreeCAD's own python (it has Qt for the PDF; the system python3
-	has neither Qt nor CairoSVG). It takes ~1 s, so it runs beside the window (G01) and the status line says when
-	it's done."""
+	"""drawing.py OUTDIR MODEL.FCStd [DESTDIR] --paper=<Export's pick> (H249, T278), with FreeCAD's own python (it
+	has Qt for the PDF; the system python3 has neither Qt nor CairoSVG). It takes ~1 s, so it runs beside the window
+	(G01) and the status line says when it's done."""
 	if drawing_script == "":
 		status.export_failed("no drawing script to write the PDF (--drawing=<path to drawing.py>)")
 		return
@@ -918,6 +918,7 @@ func _run_drawing_script() -> void:
 	var args := [drawing_script, outdir, model_path]
 	if dest_dir != "" and dest_dir != outdir:
 		args.append(dest_dir)
+	args.append("--paper=" + menus.drawing_paper)        # Export's paper pick (T278); drawing.py fits the scale to it
 	var proc := OS.execute_with_pipe(python, args, false)
 	if proc.is_empty():
 		status.export_failed("✗ drawing failed: couldn't start %s" % python)

@@ -1885,20 +1885,33 @@
       "file": "worker/test_drawing_sheet.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 0.309,
+      "seconds": 0.32,
       "checks": [
+        "--paper=a4: a 297 210 mm sheet named A4 in the title block, everything inside its border",
+        "--paper=letter: a 279.4 215.9 mm sheet named LETTER in the title block, everything inside its border",
+        "--paper=tabloid: a 431.8 279.4 mm sheet named TABLOID in the title block, everything inside its border",
+        "1500 x 600 x 900 mm (x6) on tabloid draws at 1:50 with its part cards at least 30 mm tall, all on the sheet",
+        "300 x 200 x 150 mm (x1) on letter draws at 1:10 with its part cards at least 30 mm tall, all on the sheet",
+        "40 rows on Letter: the rows that fit, '+ N more rows: see the cut list CSV', the ops above the title block",
+        "40 x 30 x 25 mm (x1) on a3 draws at 1:1 with its part cards at least 30 mm tall, all on the sheet",
+        "40 x 30 x 25 mm (x1) on letter draws at 1:2 with its part cards at least 30 mm tall, all on the sheet",
+        "400 x 450 x 2400 mm (x1) on a3 draws at 1:20 with its part cards at least 30 mm tall, all on the sheet",
+        "400 x 450 x 2400 mm (x1) on letter draws at 1:50 with its part cards at least 30 mm tall, all on the sheet",
         "CairoSVG gets the sheet's SVG for the PDF and a 2400 px wide PNG",
+        "Letter by default: views at 1:25, the largest scale that leaves room for two rows of part cards; isometric 0.07; parts no more than 1:4; lines 0.35 mm",
         "a PNG render that raises ends its painter too",
         "a copy that fails leaves no temporary file behind",
         "a destination that is OUTDIR itself isn't an export; no renderer writes only SVG and cut list",
+        "a model too big for any scale draws at 1:200 rather than failing",
         "a model with no journal asks for a save",
         "a render that raises still ends the painter and passes the error on",
         "a renderer that writes an invalid PDF fails the run and clears every scratch output",
         "a renderer that writes an invalid PNG fails the run and clears every scratch output",
-        "a short model: no legs, no seat height; part cards start at 210 mm, 44 x 64 mm, small parts at 1:4",
+        "a short model: no legs, no seat height; part cards 44 x 64 mm when there's room, small parts at 1:4",
         "a single board makes a one-row cut list",
         "an empty destination argument means no export",
         "an export that can't land fails the run and clears the scratch outputs",
+        "an unknown paper prints the usage",
         "centred labels carry their own font-size (QtSvg ignores the CSS class's)",
         "clear_stale removes what exists and skips empty or missing paths",
         "cut list groups identical boards, keeps order, names materials, short IDs",
@@ -1924,23 +1937,24 @@
         "no boards: nothing to draw",
         "no part views: no part cards",
         "no renderer with a destination fails and leaves the destination's files alone",
+        "on A3 the chair is 1:10 and its cut list wraps the long ID lists under their rows",
         "ops box: 1 of 5 ok, the revision, three failures with short IDs, the message cut at 70 and escaped",
         "paper_box scales a view about its paper centre",
         "publish_to_dest makes the folder, lands both files with their mode, leaves no temporary files",
         "publish_to_dest refuses a bad csv and leaves the destination as it was",
         "publish_to_dest refuses a bad pdf and leaves the destination as it was",
         "short_id drops only a 32-hex random part",
-        "six part cards at most, inside the sheet's border",
+        "six part cards at most, three to a row on Letter so their labels fit, at least 30 mm tall, the whole sheet inside its border",
         "the destination files are the scratch ones",
         "the destination gets <model>_drawing.pdf and <model>_cutlist.csv and nothing else",
-        "the sheet's cut list rounds to 0.1 mm and wraps long ID lists",
+        "the sheet's cut list rounds to 0.1 mm; on Letter the ID lines don't fit, so every row is shown without them",
         "title block names the model and its file, escaped",
-        "too many arguments print the usage too",
+        "too many arguments print the usage too, a paper flag not counting as one",
+        "two paper flags print the usage",
         "valid_cutlist_file: the header and at least one row; missing fails",
         "valid_pdf_file: magic and %%EOF (trailing whitespace allowed); missing fails",
         "valid_png_file (False, not just falsy): a real PNG passes; short, wrong magic or IHDR, zero size, no IEND, missing fail",
         "view labels and the isometric's note",
-        "views are scaled 1:10 (isometric 0.07), parts no more than 1:4, lines 0.35 mm on paper",
         "walnut has both extra shear moduli; pine has no ratios, so it's isotropic",
         "when the PDF can't be replaced, the old cut list comes back and no temporary file stays",
         "when the cut list can't be rolled back either, the error says so and keeps the old one as a backup",
@@ -1950,7 +1964,7 @@
         "with no old cut list, a failed PDF removes the new one again",
         "wood_cards.txt matches tests/golden (--update-golden after an intended change)",
         "write_library writes the library (indent 1) and leaves no .tmp",
-        "write_with_qt renders A3 at 300 dpi with no margins, then a 2400 px white PNG",
+        "write_with_qt renders the sheet's paper (Letter) at 300 dpi with no margins, then a 2400 px white PNG",
         "write_with_qt reports a failed step (pdf_begin)",
         "write_with_qt reports a failed step (pdf_end)",
         "write_with_qt reports a failed step (png_begin)",
@@ -3872,6 +3886,18 @@
       "file": "tools/test_featuretest.py"
     },
     {
+      "name": "--paper=a4: a 297 210 mm sheet named A4 in the title block, everything inside its border",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "--paper=letter: a 279.4 215.9 mm sheet named LETTER in the title block, everything inside its border",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "--paper=tabloid: a 431.8 279.4 mm sheet named TABLOID in the title block, everything inside its border",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "--report prints saved JSON report and exits 0",
       "file": "tools/test_test_inventory.py"
     },
@@ -4000,6 +4026,10 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "1500 x 600 x 900 mm (x6) on tabloid draws at 1:50 with its part cards at least 30 mm tall, all on the sheet",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "19",
       "file": "viewport/test_units.gd"
     },
@@ -4040,12 +4070,36 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "300 x 200 x 150 mm (x1) on letter draws at 1:10 with its part cards at least 30 mm tall, all on the sheet",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "3x array at 150 mm and a /3 array over 300 mm",
       "file": "worker/test_native.py"
     },
     {
       "name": "3x array at 150 mm and a /3 array over 300 mm",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "40 rows on Letter: the rows that fit, '+ N more rows: see the cut list CSV', the ops above the title block",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "40 x 30 x 25 mm (x1) on a3 draws at 1:1 with its part cards at least 30 mm tall, all on the sheet",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "40 x 30 x 25 mm (x1) on letter draws at 1:2 with its part cards at least 30 mm tall, all on the sheet",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "400 x 450 x 2400 mm (x1) on a3 draws at 1:20 with its part cards at least 30 mm tall, all on the sheet",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "400 x 450 x 2400 mm (x1) on letter draws at 1:50 with its part cards at least 30 mm tall, all on the sheet",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "48-hole run has 48 circles in one sketch",
@@ -4986,6 +5040,10 @@
     {
       "name": "LAUNCH_A_WORKER.py --help exits 0 and says something",
       "file": "tools/test_readme_help.py"
+    },
+    {
+      "name": "Letter by default: views at 1:25, the largest scale that leaves room for two rows of part cards; isometric 0.07; parts no more than 1:4; lines 0.35 mm",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "MERGE_JOB.py --help exits 0 and says something",
@@ -6212,6 +6270,10 @@
       "file": "worker/test_save_check.py"
     },
     {
+      "name": "a model too big for any scale draws at 1:200 rather than failing",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "a model with no journal asks for a save",
       "file": "worker/test_drawing_sheet.py"
     },
@@ -6504,7 +6566,7 @@
       "file": "worker/test_board_kinds.py"
     },
     {
-      "name": "a short model: no legs, no seat height; part cards start at 210 mm, 44 x 64 mm, small parts at 1:4",
+      "name": "a short model: no legs, no seat height; part cards 44 x 64 mm when there's room, small parts at 1:4",
       "file": "worker/test_drawing_sheet.py"
     },
     {
@@ -6982,6 +7044,10 @@
     {
       "name": "an unknown op id produces an empty rejection result",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "an unknown paper prints the usage",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "an unlisted UI failure fails the gate",
@@ -11944,6 +12010,10 @@
       "file": "viewport/test_preferences.gd"
     },
     {
+      "name": "on A3 the chair is 1:10 and its cut list wraps the long ID lists under their rows",
+      "file": "worker/test_drawing_sheet.py"
+    },
+    {
       "name": "on-face mixed loop boss +10: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
@@ -15060,7 +15130,7 @@
       "file": "tools/test_read_williams_feedback.py"
     },
     {
-      "name": "six part cards at most, inside the sheet's border",
+      "name": "six part cards at most, three to a row on Letter so their labels fit, at least 30 mm tall, the whole sheet inside its border",
       "file": "worker/test_drawing_sheet.py"
     },
     {
@@ -15792,7 +15862,7 @@
       "file": "tools/test_handoff.py"
     },
     {
-      "name": "the sheet's cut list rounds to 0.1 mm and wraps long ID lists",
+      "name": "the sheet's cut list rounds to 0.1 mm; on Letter the ID lines don't fit, so every row is shown without them",
       "file": "worker/test_drawing_sheet.py"
     },
     {
@@ -15912,7 +15982,7 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "too many arguments print the usage too",
+      "name": "too many arguments print the usage too, a paper flag not counting as one",
       "file": "worker/test_drawing_sheet.py"
     },
     {
@@ -16134,6 +16204,10 @@
     {
       "name": "two open jobs that both list main.gd and protocol.md are flagged (the H041/H042 case)",
       "file": "tools/test_number_ids.py"
+    },
+    {
+      "name": "two paper flags print the usage",
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "two queued Moves, the second undone: the first's draft shows",
@@ -16752,10 +16826,6 @@
       "file": "viewport/test_units.gd"
     },
     {
-      "name": "views are scaled 1:10 (isometric 0.07), parts no more than 1:4, lines 0.35 mm on paper",
-      "file": "worker/test_drawing_sheet.py"
-    },
-    {
       "name": "volume matches exact geometry",
       "file": "worker/test_partdesign_bodies.py"
     },
@@ -17000,7 +17070,7 @@
       "file": "worker/test_undo_untouched.py"
     },
     {
-      "name": "write_with_qt renders A3 at 300 dpi with no margins, then a 2400 px white PNG",
+      "name": "write_with_qt renders the sheet's paper (Letter) at 300 dpi with no margins, then a 2400 px white PNG",
       "file": "worker/test_drawing_sheet.py"
     },
     {

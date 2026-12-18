@@ -1,6 +1,8 @@
-"""Compose a shop drawing (A3, third-angle) from the worker's outputs and the model's journal.
+"""Compose a shop drawing (third-angle, Letter by default) from the worker's outputs and the model's journal.
 
-usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR]
+usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR] [--paper=letter|tabloid|a4|a3]
+The views are drawn at the largest standard scale (1:1 ... 1:200) that keeps them, their dimensions and the part
+cards on the sheet (T278).
 reads  OUTDIR/views.json, bodies.json, [part_views.json]; the ops, their statuses and the revision from MODEL.FCStd's journal (H249)
 writes OUTDIR/drawing.svg, drawing.pdf, drawing.png, cutlist.csv (and <model>_drawing.pdf, <model>_cutlist.csv in DESTDIR when given)"""
 import csv
@@ -122,10 +124,21 @@ def publish_to_dest(stage_pdf, stage_csv, dest, dest_pdf, dest_csv):
         clear_stale(tmp_pdf, tmp_csv, backup_csv)
 
 
-if len(sys.argv) not in (3, 4):
-    sys.exit("usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR]")
-out, model_path = sys.argv[1], sys.argv[2]
-dest = sys.argv[3] if len(sys.argv) == 4 and sys.argv[3] else ""
+PAPERS = OrderedDict([    # landscape sheets, mm: the name in the title block, width, height
+    ("letter", ("LETTER", 279.4, 215.9)),
+    ("tabloid", ("TABLOID", 431.8, 279.4)),
+    ("a4", ("A4", 297.0, 210.0)),
+    ("a3", ("A3", 420.0, 297.0)),
+])
+SCALES = (1, 2, 5, 10, 20, 25, 50, 100, 200)   # 1:n; the largest scale that fits the sheet is used
+USAGE = "usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR] [--paper=" + "|".join(PAPERS) + "]"
+args = [a for a in sys.argv[1:] if not a.startswith("--paper=")]
+paper_args = [a[len("--paper="):] for a in sys.argv[1:] if a.startswith("--paper=")]
+if len(args) not in (2, 3) or len(paper_args) > 1 or (paper_args and paper_args[0] not in PAPERS):
+    sys.exit(USAGE)
+paper = paper_args[0] if paper_args else "letter"
+out, model_path = args[0], args[1]
+dest = args[2] if len(args) == 3 and args[2] else ""
 model_name = os.path.splitext(os.path.basename(model_path))[0]
 svg_path = os.path.join(out, "drawing.svg")
 cutlist_path = os.path.join(out, "cutlist.csv")
@@ -158,10 +171,19 @@ def short_id(identity):
     return re.sub(r"^([a-z]+[0-9]+)_[0-9a-f]{32}$", r"\1", identity)
 
 
-W, H = 420, 297          # A3 landscape, mm
-SCALE = 0.1              # 1:10
-ISO_SCALE = 0.07
+PAPER_NAME, W, H = PAPERS[paper]
+RX = W - 158             # the right column (isometric, cut list, ops, title block): 148 mm wide, 10 mm from the edge
+TY = round(0.47 * H)     # the cut list's header line
+ISO_SCALE_MAX = 0.07     # the isometric is never larger than this, smaller when it wouldn't fit above the cut list
+CARD_MIN = 30.0          # the scale is picked so a part card is at least this tall
+CARD_MIN_W = 26.0        # and cards wrap to a second row rather than get narrower than this (their labels fit)
+CARD_GAP = 4.0
 LINE = 0.35              # visible-line weight on paper, mm
+
+
+def num(v):
+    """A paper coordinate as written into the SVG: two decimals at most."""
+    return f"{v:.2f}".rstrip("0").rstrip(".")
 
 
 def extents(svg):
@@ -255,11 +277,72 @@ X0, Y0, Z0 = min(b[0] for b in bx), min(b[1] for b in bx), min(b[2] for b in bx)
 X1, Y1, Z1 = max(b[3] for b in bx), max(b[4] for b in bx), max(b[5] for b in bx)
 L, D, Ht = X1 - X0, Y1 - Y0, Z1 - Z0
 
-# layout (third angle: top above front, right side to the right of front)
-front_c = (110, 145)
-top_c = (110, 145 - (Ht / 2 + D / 2) * SCALE - 22)
-right_c = (110 + (L / 2 + D / 2) * SCALE + 22, 145)
-iso_c = (335, 70)
+# cut list: group identical boards (component, size, material)
+groups = OrderedDict()
+for b in bodies:
+    key = (b["component"] or short_id(b["id"]), tuple(b["size"]), b["material"])
+    groups.setdefault(key, []).append(short_id(b["id"]))
+material_names = {entry["key"]: entry["name"] for entry in library()}
+rows = []
+for (name, size, mat), ids in groups.items():
+    t, w, ln = size
+    rows.append({"part": name, "qty": len(ids), "thickness": t, "width": w, "length": ln,
+                 "material": material_names.get(mat, mat or "-"), "ids": " ".join(ids)})
+
+# per-part views matching the cut list
+part_cards = []
+for idx, r in enumerate(rows, 1):
+    vis_id = next((bid for bid in r["ids"].split() if bid in part_views), "")
+    if vis_id:
+        part_cards.append((idx, r, part_views[vis_id]))
+part_cards = part_cards[:6]
+per_row = max(1, int((RX - 26 + CARD_GAP) // (CARD_MIN_W + CARD_GAP)))
+card_rows = -(-len(part_cards) // per_row)                       # ceil; 0 with no cards
+card_cols = -(-len(part_cards) // card_rows) if card_rows else 0  # rows as even as they go
+
+
+def arrange(s):
+    """Third angle (top above front, right side to the right of front) at scale s with the front view's centre at
+    (0, 0): the three centres, the box the views take with their dimensions and labels, and the front's bottom."""
+    fc = (0.0, 0.0)
+    tc = (0.0, -(Ht / 2 + D / 2) * s - 22)
+    rc = ((L / 2 + D / 2) * s + 22, 0.0)
+    f, t, r = (paper_box(views[n], *c, s) for n, c in (("Front", fc), ("Top", tc), ("Right", rc)))
+    box = (min(f[0], t[0]) - 14, max(f[1], t[1], r[1]) + 4, t[2] - 7, max(f[3] + 26, r[3] + 18))
+    return fc, tc, rc, box, f[3]
+
+
+def cards_height(card_h):
+    """The part cards under the front view: the gap and label, the rows of cards, a margin."""
+    return 36 + card_rows * card_h + (card_rows - 1) * CARD_GAP
+
+
+def views_height(box, front_bottom, card_h):
+    """Height of the views with the part cards under the front view."""
+    return (max(box[3], front_bottom + cards_height(card_h)) if part_cards else box[3]) - box[2]
+
+
+def fits(s):
+    _, _, _, box, front_bottom = arrange(s)
+    return box[1] - box[0] <= RX - 16 and views_height(box, front_bottom, CARD_MIN) <= H - 21
+
+
+n_scale = next((n for n in SCALES if fits(1.0 / n)), SCALES[-1])
+SCALE = 1.0 / n_scale
+fc, tc, rc, box, front_bottom = arrange(SCALE)
+card_h = 0.0
+if part_cards:
+    room = H - 21 - (front_bottom - box[2]) - cards_height(0)
+    card_h = max(19.0, min(64.0, room / card_rows))
+dx = 10 + max(0.0, (RX - 16 - (box[1] - box[0])) / 2) - box[0]
+dy = 10 + max(0.0, (H - 21 - views_height(box, front_bottom, card_h)) / 2) - box[2]
+front_c, top_c, right_c = ((c[0] + dx, c[1] + dy) for c in (fc, tc, rc))
+
+# the isometric fills the top of the right column, no larger than ISO_SCALE_MAX
+ix0, ix1, iy0, iy1 = extents(views["Iso"])
+iso_h = TY - 36
+ISO_SCALE = min(ISO_SCALE_MAX, 140 / max(ix1 - ix0, 1.0), iso_h / max(iy1 - iy0, 1.0))
+iso_c = (RX + 74 - (ix0 + ix1) / 2 * ISO_SCALE, 14 + iso_h / 2 - (iy0 + iy1) / 2 * ISO_SCALE)
 
 g = []
 g.append(place(views["Front"], *front_c, SCALE))
@@ -286,58 +369,56 @@ if legs:
     lx = sorted(b["world_bbox"][0] for b in legs)
     g.append(dim_h(fx0, fx0 + (lx[0] - X0) * SCALE, fy1 + 17, fmt(lx[0] - X0), ext_from=fy1))
 
-labels = [("FRONT", front_c, fy1 + 25), ("TOP", top_c, ty0 - 4), ("RIGHT", right_c, ry1 + 17)]
+labels = [("FRONT", front_c, fy1 + 25), ("TOP", top_c, ty0 - 4), ("RIGHT", right_c, ry1 + 17),
+          ("ISOMETRIC (NTS)", (RX + 74, 0), TY - 16)]
 for name, (cx, _), y in labels:
-    g.append(f'<text x="{cx}" y="{y}" class="vl" font-size="3.2" text-anchor="middle">{name}</text>')
-g.append(f'<text x="{iso_c[0]}" y="{iso_c[1] + 42}" class="vl" font-size="3.2" text-anchor="middle">ISOMETRIC (NTS)</text>')
+    g.append(f'<text x="{num(cx)}" y="{num(y)}" class="vl" font-size="3.2" text-anchor="middle">{name}</text>')
 
-# cut list: group identical boards (component, size, material)
-groups = OrderedDict()
-for b in bodies:
-    key = (b["component"] or short_id(b["id"]), tuple(b["size"]), b["material"])
-    groups.setdefault(key, []).append(short_id(b["id"]))
-material_names = {entry["key"]: entry["name"] for entry in library()}
-rows = []
-for (name, size, mat), ids in groups.items():
-    t, w, ln = size
-    rows.append({"part": name, "qty": len(ids), "thickness": t, "width": w, "length": ln,
-                 "material": material_names.get(mat, mat or "-"), "ids": " ".join(ids)})
+# ops box: what the model's journal says each op did, under the cut list
+ok = sum(1 for o in ops if o.get("status") == "ok")
+failed = [o for o in ops if o.get("status") != "ok"][:3]
+ops_h = 6 + (10 + 4.5 * (len(failed) - 1) if failed else 5)
+row_limit = H - 48 - ops_h          # the ops box's last line stays above the title block
 
-tx, ty = 262, 140
+
+def id_lines(r):
+    return wrap(r["ids"], width=24, break_long_words=False, break_on_hyphens=False) if r["part"] != r["ids"] else []
+
+
+# every row with its board IDs when they fit; else without the IDs; else as many rows as fit and a line saying the
+# rest are in the cut list CSV
+tx, ty = RX, TY
+show_ids = ty + 6 + sum(5 + 3 * len(id_lines(r)) for r in rows) <= row_limit
+if show_ids or ty + 6 + 5 * len(rows) <= row_limit:
+    shown_rows = len(rows)
+else:
+    shown_rows = max(0, int((row_limit - ty - 11) // 5))
 cols = [("#", 0), ("PART", 10), ("QTY", 44), ("T", 58), ("W", 72), ("L", 88), ("MATERIAL", 106)]
-g.append(f'<text x="{tx}" y="{ty - 6}" class="vl">CUT LIST (mm, finished size)</text>')
-for name, dx in cols:
-    g.append(f'<text x="{tx + dx}" y="{ty}" class="th">{name}</text>')
-g.append(f'<line x1="{tx}" y1="{ty + 1.5}" x2="{tx + 148}" y2="{ty + 1.5}" class="thin"/>')
+g.append(f'<text x="{num(tx)}" y="{ty - 6}" class="vl">CUT LIST (mm, finished size)</text>')
+for name, cdx in cols:
+    g.append(f'<text x="{num(tx + cdx)}" y="{ty}" class="th">{name}</text>')
+g.append(f'<line x1="{num(tx)}" y1="{ty + 1.5}" x2="{num(tx + 148)}" y2="{ty + 1.5}" class="thin"/>')
 y = ty + 6
-for idx, r in enumerate(rows, 1):
+for idx, r in enumerate(rows[:shown_rows], 1):
     vals = [f"#{idx}", r["part"], r["qty"], fmt(r["thickness"]), fmt(r["width"]), fmt(r["length"]), r["material"]]
-    for (_, dx), value in zip(cols, vals):
-        g.append(f'<text x="{tx + dx}" y="{y}" class="td">{escape(str(value))}</text>')
-    if r["part"] != r["ids"]:
-        for ids in wrap(r["ids"], width=24, break_long_words=False, break_on_hyphens=False):
-            y += 3
-            g.append(f'<text x="{tx + 10}" y="{y}" class="td">{escape(ids)}</text>')
+    for (_, cdx), value in zip(cols, vals):
+        g.append(f'<text x="{num(tx + cdx)}" y="{num(y)}" class="td">{escape(str(value))}</text>')
+    for ids in (id_lines(r) if show_ids else []):
+        y += 3
+        g.append(f'<text x="{num(tx + 10)}" y="{num(y)}" class="td">{escape(ids)}</text>')
+    y += 5
+if shown_rows < len(rows):
+    more = len(rows) - shown_rows
+    g.append(f'<text x="{num(tx)}" y="{num(y)}" class="td">+ {more} more row{"s" if more > 1 else ""}: see the cut list CSV</text>')
     y += 5
 
-# per-part views matching the cut list
-part_cards = []
-for idx, r in enumerate(rows, 1):
-    vis_id = next((bid for bid in r["ids"].split() if bid in part_views), "")
-    if vis_id:
-        part_cards.append((idx, r, part_views[vis_id]))
 if part_cards:
-    py0 = max(210, fy1 + 28)
-    avail_h = max(24.0, 286 - py0)
-    shown = part_cards[:6]
-    cols_n = len(shown)
-    gap = 4.0
-    card_w = min(44.0, (236.0 - gap * (cols_n - 1)) / cols_n)
-    card_h = min(64.0, avail_h - 5)
-    g.append(f'<text x="16" y="{py0}" class="vl">PARTS (NTS)</text>')
-    for ci, (idx, r, psvg) in enumerate(shown):
-        cx0 = 16 + ci * (card_w + gap)
-        cy0 = py0 + 3
+    py0 = fy1 + 28
+    card_w = min(44.0, (RX - 26 - CARD_GAP * (card_cols - 1)) / card_cols)
+    g.append(f'<text x="16" y="{num(py0)}" class="vl">PARTS (NTS)</text>')
+    for ci, (idx, r, psvg) in enumerate(part_cards):
+        cx0 = 16 + (ci % card_cols) * (card_w + CARD_GAP)
+        cy0 = py0 + 3 + (ci // card_cols) * (card_h + CARD_GAP)
         g.append(f'<rect x="{cx0:.2f}" y="{cy0:.2f}" width="{card_w:.2f}" height="{card_h:.2f}" class="part-box"/>')
         g.append(f'<text x="{cx0 + 2:.2f}" y="{cy0 + 4.2:.2f}" class="th">#{idx}</text>')
         px0, px1, py_0, py_1 = extents(psvg)
@@ -351,31 +432,29 @@ if part_cards:
         g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 5.2:.2f}" class="td" font-size="2.6" text-anchor="middle">{escape(r["part"])} (x{r["qty"]})</text>')
         g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 1.8:.2f}" class="td" font-size="2.6" text-anchor="middle">{escape(dims)}</text>')
 
-# ops box: what the model's journal says each op did
-ok = sum(1 for o in ops if o.get("status") == "ok")
 sy = y + 6
-g.append(f'<text x="{tx}" y="{sy}" class="vl">OPS</text>')
-g.append(f'<text x="{tx}" y="{sy + 5}" class="td">{ok}/{len(ops)} ops ok, revision {journal.get("rev", "?")}</text>')
-for i, o in enumerate([o for o in ops if o.get("status") != "ok"][:3]):
+g.append(f'<text x="{num(tx)}" y="{num(sy)}" class="vl">OPS</text>')
+g.append(f'<text x="{num(tx)}" y="{num(sy + 5)}" class="td">{ok}/{len(ops)} ops ok, revision {journal.get("rev", "?")}</text>')
+for i, o in enumerate(failed):
     msg = escape(str(o.get("message", ""))[:70])
-    g.append(f'<text x="{tx}" y="{sy + 10 + i * 4.5}" class="err">FAILED {short_id(o["id"])}: {msg}</text>')
+    g.append(f'<text x="{num(tx)}" y="{num(sy + 10 + i * 4.5)}" class="err">FAILED {short_id(o["id"])}: {msg}</text>')
 
 # title block
 title = escape(model_name)
-tb = f'''
-<rect x="262" y="252" width="148" height="35" class="thin"/>
-<line x1="262" y1="266" x2="410" y2="266" class="thin"/>
-<line x1="336" y1="266" x2="336" y2="287" class="thin"/>
-<text x="266" y="262" class="tt">{title}</text>
-<text x="266" y="273" class="td">SCALE 1:10 (A3)</text>
-<text x="266" y="279" class="td">THIRD-ANGLE PROJECTION</text>
-<text x="266" y="285" class="td">UNITS: mm</text>
-<text x="340" y="273" class="td">SOURCE: {escape(os.path.basename(model_path))}</text>
-<text x="340" y="279" class="td">REVISION {journal.get("rev", "?")}</text>
-<text x="340" y="285" class="td">FreeCAD TechDraw views</text>
-'''
+tb = f"""
+<rect x="{num(RX)}" y="{num(H - 45)}" width="148" height="35" class="thin"/>
+<line x1="{num(RX)}" y1="{num(H - 31)}" x2="{num(RX + 148)}" y2="{num(H - 31)}" class="thin"/>
+<line x1="{num(RX + 74)}" y1="{num(H - 31)}" x2="{num(RX + 74)}" y2="{num(H - 10)}" class="thin"/>
+<text x="{num(RX + 4)}" y="{num(H - 35)}" class="tt">{title}</text>
+<text x="{num(RX + 4)}" y="{num(H - 24)}" class="td">SCALE 1:{n_scale} ({PAPER_NAME})</text>
+<text x="{num(RX + 4)}" y="{num(H - 18)}" class="td">THIRD-ANGLE PROJECTION</text>
+<text x="{num(RX + 4)}" y="{num(H - 12)}" class="td">UNITS: mm</text>
+<text x="{num(RX + 78)}" y="{num(H - 24)}" class="td">SOURCE: {escape(os.path.basename(model_path))}</text>
+<text x="{num(RX + 78)}" y="{num(H - 18)}" class="td">REVISION {journal.get("rev", "?")}</text>
+<text x="{num(RX + 78)}" y="{num(H - 12)}" class="td">FreeCAD TechDraw views</text>
+"""
 
-svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{H}mm" viewBox="0 0 {W} {H}">
+svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{num(W)}mm" height="{num(H)}mm" viewBox="0 0 {num(W)} {num(H)}">
 <defs>
  <marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
   <path d="M 0 2 L 5 5 L 0 8" fill="none" stroke="#000" stroke-width="1.2"/></marker>
@@ -393,8 +472,8 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{H}mm" v
   .err {{ font-size:2.4px; fill:#b00020 }}
  </style>
 </defs>
-<rect width="{W}" height="{H}" fill="#fff"/>
-<rect x="10" y="10" width="{W - 20}" height="{H - 20}" fill="none" stroke="#000" stroke-width="0.5"/>
+<rect width="{num(W)}" height="{num(H)}" fill="#fff"/>
+<rect x="10" y="10" width="{num(W - 20)}" height="{num(H - 20)}" fill="none" stroke="#000" stroke-width="0.5"/>
 {"".join(g)}
 {tb}
 </svg>'''

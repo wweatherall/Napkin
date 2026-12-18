@@ -28,17 +28,28 @@ const EXPORT_ITEMS := [
 	{"tag": "webmodel", "name": "3D model for a browser", "key": "", "icon": "webmodel",
 		"tip": "3D model for a browser: a folder with the model and a page that shows it (orbit, zoom), opened in your browser", "reason": ""},
 ]
+## Paper for the drawing (T278): drawing.py's --paper names, Letter first. The choice sits under Export's items and is
+## remembered in user://settings.cfg [drawing] paper.
+const DRAWING_PAPERS := [
+	{"tag": "letter", "name": "Letter paper (8½ × 11 in)"},
+	{"tag": "tabloid", "name": "Tabloid paper (11 × 17 in)"},
+	{"tag": "a4", "name": "A4 paper"},
+	{"tag": "a3", "name": "A3 paper"},
+]
 ## Slicers tried in this order, by app name in the Applications folders (D03: Cura first, so it feels automatic).
 const SLICERS: Array = Preferences.DEFAULTS["slicers"]   # the built-in order; preferences.json "slicers" replaces it (H546)
 const BLENDER := ["Blender"]
 const APP_FOLDERS := ["/Applications", "~/Applications"]
 var export_last := "drawing"       # the Export button's face: the last item picked
+var drawing_paper := "letter"      # DRAWING_PAPERS tag the drawing is made on
+var paper_settings := ""           # where the paper is remembered; "" in tests
 var launch_plans: Callable = _launch_plans
 var slicers: Array = SLICERS       # tests put their own list here
 var app_folders: Array = APP_FOLDERS
 var solid_last := "Union"          # the toolbar Solid button's operation: the last one picked
 
 var _solid_menu := RID()
+var _export_menu_rid := RID()
 var _variant_menus := {}               # tool id -> its Tools submenu (T290)
 var _selection
 var _presenter
@@ -135,10 +146,56 @@ func _build_export_menu(file_menu: RID) -> void:
 		for i in items.size():
 			NativeMenu.set_item_disabled(rid, i, items[i]["disabled"])
 			NativeMenu.set_item_tooltip(rid, i, items[i]["tooltip"])
+		_sync_paper_checks()
+	NativeMenu.add_separator(rid)
+	for p in DRAWING_PAPERS:
+		NativeMenu.add_radio_check_item(rid, p["name"], run, Callable(), "paper:" + p["tag"])
 	NativeMenu.set_popup_open_callback(rid, update)
 	update.call()
 	NativeMenu.add_separator(file_menu)
 	NativeMenu.add_submenu_item(file_menu, "Export", rid)
+	_export_menu_rid = rid
+	_sync_paper_checks()
+
+
+func init_paper(settings: String) -> void:
+	"""The paper last picked for the drawing (user://settings.cfg in the app; "" in tests keeps Letter)."""
+	paper_settings = settings
+	if settings == "": return
+	var cfg := ConfigFile.new()
+	if cfg.load(settings) == OK:
+		var p: String = str(cfg.get_value("drawing", "paper", "letter"))
+		if paper_tags().has(p): drawing_paper = p
+	_sync_paper_checks()
+
+
+static func paper_tags() -> Array:
+	return DRAWING_PAPERS.map(func(p): return p["tag"])
+
+
+func paper_items() -> Array:
+	"""The papers as the toolbar's Export menu lists them: {tag, name, checked}."""
+	return DRAWING_PAPERS.map(func(p): return {"tag": p["tag"], "name": p["name"], "checked": p["tag"] == drawing_paper})
+
+
+func set_drawing_paper(tag: String) -> void:
+	"""Pick the drawing's paper; it holds for later drawings, in this window and the next start."""
+	if not paper_tags().has(tag): return
+	drawing_paper = tag
+	_sync_paper_checks()
+	if paper_settings == "": return
+	var cfg := ConfigFile.new()
+	cfg.load(paper_settings)
+	cfg.set_value("drawing", "paper", tag)
+	cfg.save(paper_settings)
+
+
+func _sync_paper_checks() -> void:
+	if not _export_menu_rid.is_valid(): return
+	for i in NativeMenu.get_item_count(_export_menu_rid):
+		var t := String(NativeMenu.get_item_tag(_export_menu_rid, i))
+		if t.begins_with("paper:"):
+			NativeMenu.set_item_checked(_export_menu_rid, i, t == "paper:" + drawing_paper)
 
 
 func export_item(tag: String) -> Dictionary:
@@ -538,6 +595,9 @@ func run(tag) -> void:
 		return
 	if String(tag).begins_with("export:"):
 		run_export(String(tag).substr(7))
+		return
+	if String(tag).begins_with("paper:"):
+		set_drawing_paper(String(tag).substr(6))
 		return
 	if tag == "export":      # the toolbar button: the last pick
 		run_export(export_last)

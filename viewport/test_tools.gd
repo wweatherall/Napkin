@@ -72,6 +72,36 @@ func _go() -> void:
 	quit(1 if failed > 0 else 0)
 
 
+func _check_drawing_paper(Menus, menus, root: String) -> void:
+	"""T278: Export's paper for the drawing: Letter first and by default, each a paper drawing.py knows, remembered."""
+	var drawing := ""             # drawing.py beside the viewport: the repo from source, Resources in the built app
+	for p in [ProjectSettings.globalize_path("res://").path_join("../worker/drawing.py").simplify_path(),
+			OS.get_executable_path().get_base_dir().path_join("../Resources/worker/drawing.py").simplify_path()]:
+		if drawing == "" and FileAccess.file_exists(p): drawing = FileAccess.get_file_as_string(p)
+	var tags: Array = Menus.paper_tags()
+	check("the drawing's papers are Letter, Tabloid, A4, A3, each one drawing.py takes as --paper",
+		tags == ["letter", "tabloid", "a4", "a3"] and tags.all(func(t): return drawing.contains('("%s", ("' % t)), tags)
+	check("a new window makes the drawing on Letter", menus.drawing_paper == "letter")
+	var cfg_path := root.path_join("paper_settings.cfg")
+	DirAccess.remove_absolute(cfg_path)
+	menus.init_paper(cfg_path)
+	menus.set_drawing_paper("a3")
+	menus.set_drawing_paper("legal")
+	var listed: Array = menus.paper_items()
+	var again = Menus.new(null, null, Callable())
+	again.init_paper(cfg_path)
+	check("a picked paper holds, an unknown one is ignored, and the next start remembers it",
+		menus.drawing_paper == "a3" and again.drawing_paper == "a3"
+		and listed.map(func(i): return i["checked"]) == [false, false, false, true], [menus.drawing_paper, again.drawing_paper, listed])
+	var cfg := ConfigFile.new()
+	cfg.set_value("drawing", "paper", "legal")
+	cfg.save(cfg_path)
+	var bad = Menus.new(null, null, Callable())
+	bad.init_paper(cfg_path)
+	check("an unknown paper in the settings file falls back to Letter", bad.drawing_paper == "letter", bad.drawing_paper)
+	DirAccess.remove_absolute(cfg_path)
+
+
 func _check_export() -> void:
 	"""Export > 3D print (H507): which slicer opens the 3MF, and what happens when none is installed."""
 	var Menus = load("res://menus.gd")
@@ -107,6 +137,7 @@ func _check_export() -> void:
 	DirAccess.make_dir_recursive_absolute(b.path_join("Blender.app"))
 	check("with Blender installed only the missing FreeCAD is greyed", greyed.call() == [false, true, false, false, false], menus.export_menu_items())
 	DirAccess.remove_absolute(b.path_join("Blender.app"))
+	_check_drawing_paper(Menus, menus, root)
 	check("Render has its icon in light and dark",
 		_has_icon("render"))
 	check("the browser model has its icon in light and dark",
