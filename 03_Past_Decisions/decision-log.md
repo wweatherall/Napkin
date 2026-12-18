@@ -477,6 +477,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T398 | Line's chord takes the arrow-key axis/plane locks like the 2-point arc now does (H617 f... | Open |
 | T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Open |
 | T402 | Push/Pull: a plain number typed right after a finished pull retypes its distance, as Sk... | Open |
+| T405 | A blind hole on a fillet/chamfer face follows the surface when that dress-up's radius o... | Open |
 
 ## Tunables
 
