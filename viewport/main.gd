@@ -248,6 +248,7 @@ func _ready() -> void:
 	properties = PropertiesController.new(doc, sel, ui.properties_panel)
 	properties.rotation_prediction = tools["rotate"].property_prediction
 	properties.light_tokens = pres.light_tokens
+	pres.ties.tape_broken.connect(ui.properties_panel.crumble_chip)
 	properties.rotation_drafted.connect(pres.show_selection)
 	ui.properties_panel.affected_changed.connect(pres.show_siblings)
 	ui.properties_panel.tape_target_changed.connect(_arm_tape)      # tape links: a length cell, then the tape
@@ -543,7 +544,9 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	if ui_tip: ui_tip.visible = false
 	marker.visible = false
 	overlay.mesh = null; overlay_lines.mesh = null
-	if t == "guide": tools["guide"].tape_cell = ui.properties_panel.arm_tape()
+	if t == "guide":
+		tools["guide"].tape_cell = ui.properties_panel.arm_tape()
+		tools["guide"].face_token = tools["guide"].tape_cell != "" and ui.properties_panel.cell_holds_references()
 	else:
 		tools["guide"].tape_cell = ""
 		ui.properties_panel.forget_tape_target()
@@ -561,6 +564,7 @@ func _arm_tape() -> void:
 	"""A length cell clicked (or let go) in Properties while the tape is out: its first measurement goes there."""
 	if tool != "guide" or pull_tape: return
 	tools["guide"].tape_cell = ui.properties_panel.arm_tape(false)
+	tools["guide"].face_token = tools["guide"].tape_cell != "" and ui.properties_panel.cell_holds_references()
 	ui_hint.text = tools["guide"].hint()
 
 

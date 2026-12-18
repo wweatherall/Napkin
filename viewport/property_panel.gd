@@ -1517,13 +1517,65 @@ func _redraw_formula(box: Control, input: LineEdit, links: Array) -> void:
 			label.add_theme_font_size_override("font_size", 11)
 			chip.add_child(label)
 			chip.tooltip_text = "The tape reads %s now" % _format_mm(float(links[int(piece.ref)].get("distance_mm", 0.0)))
+			chip.set_meta("reference", str(links[int(piece.ref)].get("reference", "")))
 			body.add_child(chip)
 		else:
 			var text := Label.new()
 			text.text = str(piece.text).replace("*", "×").replace("/", "÷").replace(".Share", "")
 			text.add_theme_color_override("font_color", CALCULATED)
 			body.add_child(text)
+	_remember_chips.call_deferred(body)
 	if input.has_focus(): _light_tokens(input, links)
+
+
+var _chip_memory := {}      # H628: reference name -> {rect, colour, text} of its chip as last drawn, for the crumble
+
+
+func _remember_chips(body: Control) -> void:
+	"""Where each chip sits once laid out: a reference that breaks is gone from the redrawn formula, so its chip's last
+	place is kept to crumble there."""
+	if not is_instance_valid(body) or not body.is_inside_tree(): return
+	for chip in body.get_children():
+		if chip is PanelContainer and chip.has_meta("reference"):
+			_chip_memory[str(chip.get_meta("reference"))] = {"rect": chip.get_global_rect(),
+				"colour": chip.get_meta("colour"), "text": (chip.get_child(0) as Label).text}
+
+
+func crumble_chip(reference: String) -> bool:
+	"""H628: a reference broke: its chip crumbles where it stood (the model's break plays the same red shards); the
+	other tokens stay. False when the panel never drew that chip."""
+	var seen: Dictionary = _chip_memory.get(reference, {})
+	if seen.is_empty(): return false
+	_chip_memory.erase(reference)
+	var ghost := PanelContainer.new()
+	ghost.name = "crumbling_" + reference
+	ghost.top_level = true
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var colour := Color(0.85, 0.15, 0.15)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(colour, 0.3)
+	style.border_color = colour
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 6
+	style.content_margin_right = 6
+	ghost.add_theme_stylebox_override("panel", style)
+	var label := Label.new()
+	label.text = str(seen.text)
+	label.add_theme_font_size_override("font_size", 11)
+	ghost.add_child(label)
+	add_child(ghost)
+	ghost.global_position = (seen.rect as Rect2).position
+	ghost.size = (seen.rect as Rect2).size
+	ghost.pivot_offset = ghost.size / 2.0
+	var tween := ghost.create_tween().set_parallel(true)
+	var seconds := 0.45
+	tween.tween_property(ghost, "modulate:a", 0.0, seconds)
+	tween.tween_property(ghost, "scale", Vector2(0.6, 0.6), seconds)
+	tween.tween_property(ghost, "rotation", 0.35, seconds)
+	tween.tween_property(ghost, "global_position:y", (seen.rect as Rect2).position.y + 14.0, seconds)
+	tween.chain().tween_callback(ghost.queue_free)
+	return true
 
 
 func _light_tokens(input: LineEdit, links: Array) -> void:
@@ -1533,6 +1585,10 @@ func _light_tokens(input: LineEdit, links: Array) -> void:
 	for piece in formula_pieces(input.text, links):
 		if not piece.has("ref"): continue
 		var colour: Color = Palette.TOKEN_COLOURS[int(piece.ref) % Palette.TOKEN_COLOURS.size()]
+		var face = links[int(piece.ref)].get("face_lit")
+		if face is Dictionary:      # H628: a face reference lights the picked face, not an end
+			lights.append({"point": face.point, "normal": face.normal, "colour": colour})
+			continue
 		for point in links[int(piece.ref)].get("ends", []): lights.append({"point": point, "colour": colour})
 	tokens_lit.emit(lights)
 
@@ -1583,6 +1639,11 @@ func arm_tape(take_keys := true) -> String:
 	_tape_note("Tape: measure for %s · Esc cancels" % tape_target.label)
 	_mark_armed_cell()
 	return str(tape_target.label)
+
+
+func cell_holds_references() -> bool:
+	"""H628: the cell the tape waits on is a formula (it holds tape references), so a click on a face can add one."""
+	return not tape_target.is_empty() and not _tape_links(tape_target.object, tape_target.property).is_empty()
 
 
 func _face_linked(object: String, path: String) -> bool:
@@ -1652,7 +1713,7 @@ func submit_tape(tape: Dictionary) -> void:
 		"expected": {"value": row.value, "expression": row.expression}}
 	if tape.has("mm"):
 		change["value"] = String.num(float(tape.mm), 9) + " mm"
-	elif not _tape_links(target.object, target.property).is_empty():
+	elif not _tape_links(target.object, target.property).is_empty() or tape.has("face"):
 		# H626: the cell already holds references: this one joins them as a token at the cursor, the value unchanged
 		_token_serial += 1
 		var names := []
@@ -1669,7 +1730,8 @@ func submit_tape(tape: Dictionary) -> void:
 		change["value"] = ""
 		change["mode"] = "token"
 		change["token"] = name
-		change["tape"] = tape
+		if tape.has("face"): change["face"] = tape.face
+		else: change["tape"] = tape
 	else:
 		change["value"] = ""
 		change["tape"] = tape

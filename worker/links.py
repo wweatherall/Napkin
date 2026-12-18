@@ -512,6 +512,33 @@ class LinkActions:
         a, b = vec(tape["a"]["point"]), vec(tape["b"]["point"])
         return self.tape_measure(a, b, tape.get("along")) * factor
 
+    def face_tape(self, obj, path, owner, face):
+        """H628: a face as a tape reference. It measures from the owner board's own face at the start of the cell's size
+        (Length: its X, Width: its Y, a pull's Length: its Z; any other cell, the board axis the face looks along) to
+        the picked face, along that face's normal, so it follows both boards. `face` is {point, normal, body}. The
+        picked face must be flat and square to that size (G10: say which is wrong)."""
+        import plane_fit
+        board, target = self.bodies().get(owner), self.bodies().get(face.get("body", ""))
+        box = self.tape_box(board) if board is not None else None
+        if box is None or target is None:
+            raise OpError("A face reference needs a board on each side")
+        point, normal = vec(face["point"]), unit(vec(face["normal"]))
+        if not any(abs((point - pt).dot(n)) <= 0.05 and n.dot(normal) >= NORMAL_TOL
+                   for pt, n in plane_fit.planar_faces(target)):
+            raise OpError("A face reference needs a flat face: this one is curved")
+        origin, axes, sizes = box
+        fixed = {"Constraints.Length": 0, "Constraints.Width": 1, "Length": 2}.get(path)
+        axis = fixed if fixed is not None else max(range(3), key=lambda i: abs(axes[i].dot(normal)))
+        if abs(axes[axis].dot(normal)) < NORMAL_TOL:
+            raise OpError("This face isn't square to the size it would measure: pick a face that faces along it")
+        start = V(origin)
+        for i in range(3):
+            if i != axis:
+                start = start + axes[i] * (sizes[i] / 2)
+        return dict(a=dict(point=[start.x, start.y, start.z], body=owner),
+                    b=dict(point=[point.x, point.y, point.z], body=face["body"]),
+                    along=[normal.x, normal.y, normal.z], along_body=face["body"], face=True)
+
     def link_tape(self, obj, path, owner, tape, *, name=None, expression=True):
         """Tie `obj.path` to a tape measurement (William, 2026-12-17). The value is already written (object_properties
         checks and writes it as a typed value); this stores the ends and sets the expression that keeps it live.
@@ -522,7 +549,8 @@ class LinkActions:
         ends = [self.tape_anchor(tape[k]["point"], tape[k].get("body", "")) for k in ("a", "b")]
         if path.startswith("Placement.") and _follows_placement(obj):
             raise OpError("This board's position follows its group: move the group, or measure into another value")
-        if self._tape_loops(owner, ends):
+        # a face reference starts on the owner's own near face, which the size it sets never moves: only its far end can loop
+        if self._tape_loops(owner, ends[1:] if tape.get("face") else ends):
             raise OpError("This tape link would loop back: it measures the board it sets, or one that follows it")
         if expression:
             for old in self.tape_links_of(obj, path):
@@ -542,7 +570,7 @@ class LinkActions:
         link.Label = f"Tape link: {obj.Label} {path}"
         add_props(link, SSRole=self.TAPE_ROLE, SSTarget=obj.Name, SSPath=path, SSOwner=owner,
                   SSEndA=json.dumps(ends[0]), SSEndB=json.dumps(ends[1]), SSAlong=along, SSAlongBody=along_body,
-                  Share=float(tape.get("factor", 1.0)))
+                  Share=float(tape.get("factor", 1.0)), SSFace=bool(tape.get("face", False)))
         link.addProperty("App::PropertyLength", "Distance", "Napkin")
         link.Distance = distance
         if expression:
@@ -868,7 +896,13 @@ class LinkActions:
         factor = float(link.Share)
         points = [self.tape_point(end) for end in self._tape_ends(link)]
         ends = [[round(float(pt.x), 6) + 0.0, round(float(pt.y), 6) + 0.0, round(float(pt.z), 6) + 0.0] for pt in points] if all(pt is not None for pt in points) else []
-        return dict(kind="tape", ends=ends, object=link.SSTarget, property=link.SSPath, label=" to ".join(labels), face="tape",
+        face = None
+        if getattr(link, "SSFace", False) and ends:
+            along = self._tape_along(link)
+            if along is not None:
+                n = unit(V(along))
+                face = dict(point=ends[1], normal=[round(float(n.x), 6) + 0.0, round(float(n.y), 6) + 0.0, round(float(n.z), 6) + 0.0])
+        return dict(kind="tape", ends=ends, face_lit=face, object=link.SSTarget, property=link.SSPath, label=" to ".join(labels), face="tape",
                     factor=factor, divisor=round(1.0 / factor, 9), distance_mm=float(link.Distance.Value),
                     can_share=True, reference=link.Name)
 

@@ -19,6 +19,7 @@ func run() -> void:
 	await _rearm_click()
 	await _other_field()
 	await _inner_form()
+	await _face_token()
 
 
 func _boards() -> Array:
@@ -354,3 +355,51 @@ func _inner_form() -> void:
 	cell.caret_column = cell.text.length()
 	await harness._key(KEY_BACKSPACE)
 	harness._ok("formula: Backspace after a token removes the whole token", cell.text == "%s.Distance - " % gap, cell.text)
+
+
+func _face_token() -> void:
+	"""H628: in a cell that already holds two references, a click on a plain face sends a face reference (`face`, mode
+	token), and a reference that breaks crumbles its own chip in Properties."""
+	await harness._fresh("tape_face_token", _boards() + harness._plank(4, Vector3(100, 120, 0), Vector3(20, 60, 18)))
+	await harness._view(Vector3(150, 100, 0), -30, -50, 0.9)
+	var panel = m.properties_panel
+	var cell := await _start("b3", 0, 1)
+	if cell == null: return
+	await harness._click_at(Vector3(200, 0, 18))
+	await harness._click_at(Vector3(300, 0, 18))
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	m.set_tool("select")
+	await harness._wait_properties()
+	cell = _grid_box(0, 1)
+	cell.grab_focus()
+	await harness._frames(1)
+	m.ui.tool_buttons["guide"].pressed.emit()
+	await harness._frames(1)
+	await harness._click_at(Vector3(100, 120, 18))
+	await harness._click_at(Vector3(120, 120, 18))
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	await harness._wait_confirm()
+	await harness._wait_properties()
+	m.set_tool("select")
+	await harness._wait_properties()
+	cell = _grid_box(0, 1)
+	cell.grab_focus()
+	await harness._frames(1)
+	m.ui.tool_buttons["guide"].pressed.emit()
+	await harness._frames(1)
+	harness._ok("face: a cell holding references offers faces", m.tools["guide"].face_token, m.tools["guide"].tape_cell)
+	var n: int = m.doc.ops.size()
+	await harness._click_at(Vector3(70, 33, 18))
+	var sent: Dictionary = m.doc.ops[n] if m.doc.ops.size() > n else {}
+	harness._ok("face: a click on a plain face is a token with a face, not a tape", sent.get("mode", "") == "token"
+		and sent.has("face") and not sent.has("tape") and sent.face.body != "", sent)
+	await harness._wait_confirm()
+	# the crumble: a chip the panel drew crumbles where it stood; one it never drew does nothing
+	harness._ok("crumble: an unknown reference has no chip to crumble", not panel.crumble_chip("Nothing"), "")
+	panel._chip_memory["Gone"] = {"rect": Rect2(10, 10, 60, 18), "colour": Color.RED, "text": "Gone"}
+	harness._ok("crumble: a remembered chip crumbles on its own", panel.crumble_chip("Gone")
+		and panel.find_child("crumbling_Gone", true, false) != null, "")
+	await harness._frames(40)
+	harness._ok("crumble: the crumbled chip is gone after its animation", panel.find_child("crumbling_Gone", true, false) == null, "")

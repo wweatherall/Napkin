@@ -13,6 +13,9 @@ var _hover := {}
 ## live link, or {mm} for a typed distance.
 var tape_cell := ""
 var on_tape: Callable
+## H628: the waiting cell is a formula (it holds references): a click on a plain face (no edge, corner or other snap)
+## hands the panel `{face: {point, normal, body}}`, a face reference; a click on a snapped point starts a tape as before.
+var face_token := false
 
 
 func reset() -> void:
@@ -28,6 +31,8 @@ func reset() -> void:
 func hint() -> String:
 	if tape_cell == "the pull's length":
 		return "Tape: click two points (or a point and type a distance); the pull takes that length and follows the boards · Esc goes back to the pull"
+	if tape_cell != "" and face_token:
+		return "Tape: click a face for a face reference, or an edge or point to measure, for %s · Esc cancels" % tape_cell
 	if tape_cell != "":
 		return "Tape: measure for %s in Properties, from an edge for a parallel distance or from a point · Esc cancels" % tape_cell
 	if not last.is_empty():
@@ -79,6 +84,15 @@ func click(screen: Vector2) -> void:
 		return
 	var hit := ctx.pick.snap(ctx.pick.hit(screen), screen)
 	if not hit.get("hit", false): return
+	if tape_cell != "" and face_token and hit.get("snap", "") in ["", "grid"] and _body_of(hit, screen) != "":
+		var at: Vector3 = hit.point
+		var facing: Vector3 = hit.normal
+		tape_cell = ""
+		face_token = false
+		reset()
+		if on_tape.is_valid():
+			on_tape.call({"face": {"point": [at.x, at.y, at.z], "normal": [facing.x, facing.y, facing.z], "body": _body_of(hit, screen)}})
+		return
 	var edge_direction: Vector3 = hit.get("edge_direction", Vector3.ZERO)
 	var normal: Vector3 = hit.normal
 	edge_direction = edge_direction.slide(normal).normalized()

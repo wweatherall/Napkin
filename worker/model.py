@@ -66,9 +66,10 @@ CONTRACTS = [
             "expected": {"required": False, "kind": "PropertySnapshot", "nullable": True},
             "tape": {"required": False, "kind": "TapeMeasure"},
             "token": {"required": False, "kind": "string"},      # H625: a token's reference name (mode "token")
+            "face": {"required": False, "kind": "TieFace"},      # H628: a picked face as the token (mode "token"), instead of tape
             "default_unit": {"required": False, "kind": "string", "choices": ["mm", "cm", "m", "in", "ft"]},
         },
-        "refers_to": ["body", "tape.a.body", "tape.b.body"],
+        "refers_to": ["body", "tape.a.body", "tape.b.body", "face.body"],
         "creates": ["id"],
         "tool": "viewport/property_panel.gd",
     },
