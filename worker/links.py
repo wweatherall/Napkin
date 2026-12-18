@@ -298,6 +298,56 @@ class LinkActions:
                 changed.extend(plane_fit.family_bodies(self, source))
         return changed
 
+    def turn_tie_round(self, feat, factor):
+        """A tied end given a share of the other sign (÷2 to ÷-2 in its Properties cell): the end goes the other way
+        from the face by that share, still linked (William, 2026-12-18: "mathematically valid so it should be
+        possible"). The same answer as pulling with that share in the first place (`tie_factor`): a separate piece's
+        own Pad turns round (Reversed), and a pull on a board becomes a cut, a cut a pull, made from the same profile
+        at the same step. The new feature takes over the old one's place, its Napkin marks (SSOp, the tie) and any
+        link to it; `refresh_face_ties` then sets its length. Returns the feature that now carries the tie."""
+        body = feat.getParentGeoFeatureGroup()
+        if feat.TypeId == "PartDesign::Pad" and feat.BaseFeature is None:
+            feat.Reversed = not feat.Reversed    # the piece's whole solid: it grows from the drawing the other way
+            feat.SSTieFactor = factor
+            return feat
+        from naming import set_label
+        kind = "PartDesign::Pocket" if feat.TypeId == "PartDesign::Pad" else "PartDesign::Pad"
+        new = self.doc.addObject(kind, "Pocket" if kind == "PartDesign::Pocket" else "Pad")
+        body.insertObject(new, feat, True)
+        set_label(new, "Cut" if kind == "PartDesign::Pocket" else "Push")
+        new.Profile = feat.Profile
+        new.Length = feat.Length
+        new.Reversed = feat.Reversed      # same flag, other kind: the end runs the other way (`_pd_end_dir`)
+        new.Refine = feat.Refine
+        for name in feat.PropertiesList:
+            if feat.getGroupOfProperty(name) == "Napkin":
+                new.addProperty(feat.getTypeIdOfProperty(name), name, "Napkin", "")
+                setattr(new, name, getattr(feat, name))
+        new.SSTieFactor = factor
+        new.Visibility = feat.Visibility
+        old_name, tip = feat.Name, body.Tip == feat
+        for user in [o for o in feat.InList if o not in (body, new)]:
+            for name in user.PropertiesList:
+                if user.getGroupOfProperty(name) == "Base" and name in ("Label", "Label2"):
+                    continue
+                value = getattr(user, name, None)
+                if value is feat:
+                    setattr(user, name, new)
+                elif isinstance(value, list) and any(v is feat for v in value):
+                    setattr(user, name, [new if v is feat else v for v in value])
+                elif isinstance(value, tuple) and value and value[0] is feat:   # a sub-link: (object, sub-names)
+                    setattr(user, name, (new,) + tuple(value[1:]))
+            for path, text in list(getattr(user, "ExpressionEngine", [])):
+                import re
+                turned = re.sub(rf"(?<![\w.]){re.escape(old_name)}(?=\.)", new.Name, text)
+                if turned != text:
+                    user.setExpression(path, turned)
+        if tip:
+            body.Tip = new
+        body.removeObject(feat)
+        self.doc.removeObject(old_name)
+        return new
+
     # ---------- the break rule ----------
     @staticmethod
     def break_length_link(feat, value):
