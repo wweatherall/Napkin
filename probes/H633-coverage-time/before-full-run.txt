@@ -1,0 +1,93 @@
+run: busy machine (load_1m=14.08, 8 cores). Timings may be slow. The 1500 s watchdog stays fixed.
+    0.4 pool of 43
+    0.4 start worker/test_board_kinds.py
+    0.4 start worker/test_combos.py
+    0.4 start worker/test_drawing.py
+    0.4 start worker/test_draft_arrays.py
+    0.4 start worker/test_drawing_ids.py
+    0.4 start worker/test_export.py
+    0.4 start worker/test_face_grid.py
+    0.4 start worker/test_length_input.py
+    0.4 start worker/test_link_composite.py
+    0.4 start worker/test_field_audit.py
+    0.4 start worker/test_linked_values.py
+    0.4 start worker/test_native.py
+    0.4 start worker/test_op_contracts.py
+    0.4 start worker/test_orphans.py
+    0.4 start worker/test_partdesign_bodies.py
+    0.4 start worker/test_project_files.py
+    0.4 start worker/test_properties.py
+    0.4 start worker/test_protocol_spec.py
+    0.4 start worker/test_quantity.py
+    0.4 start worker/test_runs.py
+    0.4 start worker/test_save_check.py
+    0.4 start worker/test_scenario.py
+    0.4 start worker/test_serve_dispatch.py
+    0.4 start worker/test_tape_formulas.py
+    0.4 start worker/test_tape_links.py
+    0.4 start worker/test_undo_untouched.py
+    0.4 start worker/test_update_old_files.py
+    0.4 start tools/test_featuretest.py
+    0.4 start tools/test_freecad_user_cfg.py
+    0.4 start tools/test_godot_logging.py
+    0.4 start tools/test_handoff.py
+    0.5 start tools/test_integrate.py
+    0.5 start tools/test_integrator.py
+    0.5 start tools/test_job_digest.py
+    0.5 start tools/test_load_slack.py
+    0.5 start tools/test_number_ids.py
+    0.5 start tools/test_read_williams_feedback.py
+    0.5 start tools/test_reading_cost.py
+    0.5 start tools/test_readme_help.py
+    0.5 start tools/test_start_worker.py
+    0.5 start tools/test_sweep.py
+    0.5 start tools/test_test_inventory.py
+    0.6 start tools/test_test_scope.py
+    1.5 end   tools/test_start_worker.py 0.7s rc=0 lines=23
+    1.7 end   tools/test_load_slack.py 1.0s rc=0 lines=91
+    1.8 end   worker/test_drawing_ids.py 1.5s rc=0 lines=368
+    2.1 end   tools/test_reading_cost.py 1.4s rc=0 lines=311
+    2.1 end   tools/test_test_inventory.py 1.3s rc=0 lines=332
+    3.3 end   tools/test_number_ids.py 2.6s rc=0 lines=1126
+    3.7 end   tools/test_job_digest.py 3.0s rc=0 lines=709
+    4.4 end   tools/test_test_scope.py 3.6s rc=0 lines=347
+    4.8 end   worker/test_orphans.py 4.4s rc=0 lines=35
+    6.0 end   tools/test_sweep.py 5.2s rc=0 lines=780
+    6.6 end   tools/test_integrator.py 5.9s rc=0 lines=1846
+    6.9 end   worker/test_board_kinds.py 6.5s rc=0 lines=2242
+    7.0 end   tools/test_handoff.py 6.3s rc=0 lines=699
+    7.2 end   tools/test_freecad_user_cfg.py 6.6s rc=0 lines=118
+    9.2 end   tools/test_godot_logging.py 8.6s rc=0 lines=140
+   14.1 end   worker/test_length_input.py 13.7s rc=0 lines=2631
+   15.0 end   tools/test_read_williams_feedback.py 14.3s rc=0 lines=5399
+   17.0 end   worker/test_protocol_spec.py 16.5s rc=0 lines=2837
+   18.1 end   worker/test_face_grid.py 17.7s rc=0 lines=3808
+   18.5 end   worker/test_export.py 18.1s rc=0 lines=5381
+   21.8 end   tools/test_featuretest.py 21.2s rc=0 lines=430
+   22.0 end   tools/test_readme_help.py 21.3s rc=0 lines=2344
+   25.2 end   worker/test_linked_values.py 24.8s rc=0 lines=5685
+   27.8 end   worker/test_combos.py 27.4s rc=0 lines=5335
+   27.9 end   worker/test_properties.py 27.4s rc=0 lines=7914
+   30.2 end   worker/test_drawing.py 29.8s rc=0 lines=5308
+   32.2 end   worker/test_save_check.py 31.8s rc=0 lines=4761
+   32.8 end   worker/test_undo_untouched.py 32.3s rc=0 lines=5845
+   33.7 end   worker/test_draft_arrays.py 33.4s rc=0 lines=5525
+   37.9 end   worker/test_tape_formulas.py 37.4s rc=0 lines=5100
+   41.6 end   worker/test_update_old_files.py 41.0s rc=0 lines=6103
+   45.3 end   worker/test_native.py 44.9s rc=0 lines=6179
+   46.8 end   worker/test_quantity.py 46.3s rc=0 lines=1547
+   50.0 end   worker/test_runs.py 49.5s rc=0 lines=3969
+   51.6 end   worker/test_field_audit.py 51.2s rc=0 lines=2411
+   53.2 end   worker/test_serve_dispatch.py 52.7s rc=0 lines=2684
+   54.3 end   worker/test_project_files.py 53.8s rc=0 lines=5469
+   56.3 end   worker/test_tape_links.py 55.8s rc=0 lines=7719
+still running after 1 min; in worker/test_op_contracts.py for 1 min (load_1m=57.30, 1440 s until the 1500 s limit)
+   74.2 end   worker/test_op_contracts.py 73.8s rc=0 lines=8601
+   79.7 end   worker/test_link_composite.py 79.3s rc=1 lines=7411
+   87.2 end   worker/test_partdesign_bodies.py 86.7s rc=0 lines=7225
+  104.2 end   tools/test_integrate.py 103.5s rc=0 lines=10540
+still running after 2 min; in worker/test_scenario.py for 2 min (load_1m=29.24, 1380 s until the 1500 s limit)
+still running after 3 min; in worker/test_scenario.py for 3 min (load_1m=16.26, 1320 s until the 1500 s limit)
+  220.9 end   worker/test_scenario.py 220.4s rc=0 lines=24877
+  220.9 done, 43 tests, sum 1384s
+python3 tools/job.py run --limit 1500 -- python3   553.58s user 90.09s system 291% cpu 3:41.15 total
