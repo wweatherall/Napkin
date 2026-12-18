@@ -1,6 +1,6 @@
 ### H617 — Arc: arrow-key locks for the 2-point arc's chord and plane (T388)
 
-Author: opus-integrator | Date: 2026-12-17 | Status: open | For: small
+Author: opus-integrator | Date: 2026-12-17 | Status: answered | For: small
 Kind: feature
 Item: T388
 Completes: T388
@@ -27,3 +27,11 @@ What can fail:
 - Typed chord lengths must still go along the locked axis. Check: a typed length with a lock on.
 
 Checks: quick test; a case per lock (axis, plane, free) on the 2-point arc.
+
+
+## Response (2026-12-17, claude-teak-1217-230232, branch claude/h617-arc-locks, 1c2c3397)
+The 2-point arc's chord stage now takes the shared `axis_lock_key` (Right/Left/Up: axis, plane, free). Axis lock runs the chord along that axis (projected into the arc's plane) with `dir_dest`, shared guides and label; typed lengths follow the locked direction. A plane lock turns the arc's plane to the one square to that axis (free plane, off any face) and the bulge stage keeps it; free restores the starting plane. Locks live in the gesture state, so Esc and finishing clear them. Hint carries the shared `arrows lock axis`. New quick case `_arrow_locks` in tests/quick/arc.gd (axis, typed length, Esc, fresh start, plane, free). Quick green (1542). Not seen by eye in the real app.
+Changed from the brief: none; Line itself only has the perp (Down) lock, not the axis arrows, so I followed Move/Push/Guide's use of the shared helpers; same helpers and hint text.
+Behaviour choices: an axis square to the arc's plane leaves the chord free with a status line; G05. Down (perpendicular) lock not added to the arc; not asked for.
+Follow-up: Line's chord could take the axis arrows too ("run the line on an axis", William's second bundle); this brief only covered the arc.
+Result: 1c2c3397; quick green 1542; arc chord takes arrow-key axis/plane locks, bulge keeps the locked plane.
