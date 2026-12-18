@@ -71,18 +71,17 @@ def _sha(path):
     return h.hexdigest()
 
 
-def _ours(files, rel, path, known=()):
-    """Napkin wrote this file's bytes here. The Assembly also under another name (the project renamed in Finder
-    with its Assembly file); never a part file, so a copy the user made in parts/ (Shelf backup) is set aside, not
-    taken. `known`: the Assemblies the manifest held before this save began."""
+def _ours(files, rel, path, renamed=()):
+    """Napkin wrote this file's bytes here. The Assembly also under another name, when the one Napkin wrote is
+    gone (the project renamed in Finder with its Assembly file); never a part file, so a copy the user made
+    (Shelf backup, P backup) is set aside or left alone, not taken. `renamed`: from _renamed_assemblies."""
     sha = _sha(path)
-    if files.get(rel) == sha:
-        return True
-    return "/" not in rel and (sha in _assemblies(files) or sha in known)
+    return files.get(rel) == sha or ("/" not in rel and sha in renamed)
 
 
-def _assemblies(files):
-    return {sha for rel, sha in files.items() if "/" not in rel}
+def _renamed_assemblies(folder, files):
+    """The Assemblies Napkin wrote that are no longer where it wrote them."""
+    return {sha for rel, sha in files.items() if "/" not in rel and not os.path.exists(os.path.join(folder, rel))}
 
 
 def _read_manifest(folder):
@@ -105,10 +104,11 @@ def _write_manifest(folder, data):
 def changed_outside(folder):
     """Project files (relative paths) that differ from what Napkin last wrote, or that Napkin never wrote."""
     files = _read_manifest(folder)["files"]
+    renamed = _renamed_assemblies(folder, files)
     out = []
     for rel in sorted(set(files) | set(_project_files_on_disk(folder))):
         path = os.path.join(folder, rel)
-        if os.path.isfile(path) and not _ours(files, rel, path):
+        if os.path.isfile(path) and not _ours(files, rel, path, renamed):
             out.append(rel)
     return out
 
@@ -482,7 +482,7 @@ def write_project(session):
     when = time.strftime("%Y-%m-%d %H.%M.%S")
     manifest = _read_manifest(folder)
     files = manifest["files"]
-    known = _assemblies(files)
+    known = _renamed_assemblies(folder, files)
     units = plan(model)
     sig = signature(model, units)
     last = _SIG_CACHE.get(os.path.realpath(session.path), {})
