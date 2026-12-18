@@ -1588,3 +1588,7 @@
 ### 2026-12-18 08:10 — H638 (claude, claude-elm-1218-075919, first submit)
 - **How was working on this job in our code base?** The mismatch records were exact enough to reproduce William's numbers to the digit from his journal; the board's support/fit fields told the whole story. The brief's guesses (thickness rounding, inch conversion) for the 0.05 mm pointed away from the cause (mesh vs exact box).
 - **Any improvements you can think of?** mismatch_log's deferred flush makes _rows.is_empty() after a wave a vacuous check; a test helper that reads the test log file (as _test_riding_fitted_moves does) would make every P21 log check real.
+
+### 2026-12-18 09:05 — H639 (claude, b75530f9-4e79-4f08-af87-c967d7e49952, first submit)
+- **How was working on this job in our code base?** The brief was clear and the probe's translator carried over; the surprise was that the old FreeCAD-save tests silently became translatable and needed an untranslatable edit.
+- **Any improvements you can think of?** A one-line list in the brief of existing tests that simulate a FreeCAD save would have saved a debugging round; the runner's 'did not finish' for a summary line with an underscore needs a clearer message.
