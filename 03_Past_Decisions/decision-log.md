@@ -479,6 +479,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T408 | your call: William draws a set of kitchen cabinets in plain Napkin and in Napkin Assemb... | Open |
 | T409 | Probe: take a part file edited in FreeCAD back into Napkin Assembly (A69): what edits c... | On the board (H637) |
 | T410 | Napkin Assembly: the part files become the real model: each part a native FreeCAD file ... | Open |
+| T411 | Record a merged Duet/GitHub PR in the coder stats as it lands (job_metrics.py record-pr... | Open |
 
 ## Tunables
 
