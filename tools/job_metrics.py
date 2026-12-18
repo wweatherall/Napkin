@@ -2,6 +2,8 @@
 """Record merged job and brief metrics, show the scorecard, and turn findings into follow-ups (T186).
 
   record H0NN       a row a merge missed (commit it)
+  record-pr N...    a GitHub pull request merged from Claude Code on the web (Duet, H636): fixes its H job's row, or
+                    adds a PR<N> row when it has none (--historical: doesn't advance the review schedule)
   backfill          seed historical rows once; they feed the scorecard without advancing the review schedule
   card              the last 20 jobs against the 20 before
   coupling          rewrite docs/metrics/coupling.json: code files missed by 3+ of the last 20 briefs (H341)
@@ -24,6 +26,7 @@ from math import isclose
 from pathlib import Path
 import re
 from statistics import mean, median
+import subprocess
 import sys
 from tempfile import NamedTemporaryFile
 
@@ -48,6 +51,10 @@ FINISHES_NOTE = ("A job that finishes another's leftovers (Finishes: in its brie
                  "(\"H625 + H626\") and charged to its model and tier; partial = responses that said they were partly done.")
 ORIGIN_NOTE = "Note: bugs found after a review are counted at the next one (origins arrive with later fix jobs)."
 JOB_ID = r"H\d+"
+DUET = "duet"   # Claude Code on the web, run through Duet: its jobs arrive as GitHub pull requests (H636)
+DUET_FIELDS = ("model", "thinking", "quota_5h", "quota_weekly")   # the PR's, not the local usage log's
+CO_AUTHOR = re.compile(r"(?mi)^Co-Authored-By:\s*Claude\s+([A-Za-z]+(?:\s+[\d.]+)?)\s*<")
+RESPONSE_BRANCH = re.compile(r"(?m)^Response\b[^\n]*?\bbranch:?\s+`?([\w.-]+/[\w./-]+?)`?(?=[\s,;)]|$)")
 HANDOFF_HEADING = re.compile(rf"(?m)^### ({JOB_ID})\b[^\n]*")
 MERGE_BRANCH = re.compile(rf"^Merge [^\s:]*?\b({JOB_ID})(?:[-:/\s]|$)", re.I)
 FEEDBACK_HEADING = re.compile(rf" — ({JOB_ID}) \(([^,]+), ")
@@ -229,11 +236,12 @@ def inventory(root):
     return json_file(root / "tests/test_inventory.json", {}).get("checks", [])
 
 
-def _diff_numstat(root, merge):
-    """Return (paths_total_dict, app_lines_added, app_lines_deleted) from the merge base of the two parents."""
+def _diff_numstat(root, merge, span=None):
+    """Return (paths_total_dict, app_lines_added, app_lines_deleted) from the merge base of the two parents, or over
+    span ("base...head": a pull request, which GitHub may have merged with no merge commit)."""
     from integrate import IGNORED
 
-    data = git(root, "diff", "--numstat", "-z", "--no-renames", f"{merge}^1...{merge}^2", "--")
+    data = git(root, "diff", "--numstat", "-z", "--no-renames", span or f"{merge}^1...{merge}^2", "--")
     paths = {}
     app_added = 0
     app_deleted = 0
@@ -620,16 +628,12 @@ def refresh_rows(root, jids=None, *, min_job=200):
             row.update(fresh)
             changes[jid] = diff
     if changes:
-        with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
-            for row in rows:
-                tmp.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
-            tmp_path = Path(tmp.name)
-        tmp_path.replace(path)
+        write_rows(path, rows)
     return changes
 
 
 def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=False,
-              usage_by_job=None, lock_data=None, transcript_index=None):
+              usage_by_job=None, lock_data=None, transcript_index=None, span=None):
     from integrate import RESPONSE_HEADING, _response_body
 
     when = git(root, "show", "-s", "--format=%ct %cI", merge).strip()
@@ -644,7 +648,7 @@ def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=F
                 break
     original = RESPONSE_HEADING.split(brief, maxsplit=1)[0]
     feedback = feedback_entries(at(root, merge, job.FEEDBACK_FILE))[jid]
-    paths, app_added, app_deleted = _diff_numstat(root, merge)
+    paths, app_added, app_deleted = _diff_numstat(root, merge, span)
     if usage_by_job is None:
         usage_by_job = _load_usage_by_job(root)
     if lock_data is None:
@@ -717,6 +721,81 @@ def append_rows(root, merges, *, historical=False, transcript_index=None):
     return added
 
 
+def write_rows(path, rows):
+    """Rewrite jobs.jsonl whole, atomically."""
+    with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
+        for row in rows:
+            tmp.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
+        tmp_path = Path(tmp.name)
+    tmp_path.replace(path)
+
+
+def fetch_pr(root, number):
+    """The pull request as `gh pr view` gives it."""
+    out = subprocess.run(["gh", "pr", "view", str(number), "--json",
+                          "number,title,headRefName,baseRefOid,headRefOid,mergeCommit,mergedAt,createdAt,state,body,commits"],
+                         cwd=root, capture_output=True, text=True)
+    if out.returncode:
+        raise RuntimeError(f"gh pr view {number}: {out.stderr.strip()}")
+    return json.loads(out.stdout)
+
+
+def duet_model(info):
+    """The model a PR's session reports in its Co-Authored-By lines ("Opus 5.5"), or None."""
+    texts = [info.get("body") or ""] + [c.get("messageBody") or "" for c in info.get("commits") or ()]
+    found = Counter(m for text in texts for m in CO_AUTHOR.findall(text))
+    return found.most_common(1)[0][0] if found else None
+
+
+def pr_jobs(info, briefs):
+    """(taken, named): the H jobs whose rows become the PR's, and every H job it names. A Response that names the
+    PR's branch names its job (PR #9 is H616, though its title says H611); else the title's H ids do. A named job is
+    taken unless its Response names another branch: then another coder's work landed (H611: opus-coder's, not
+    PR #8's). A body's H ids are left out: they're mostly references (PR #10's names H600)."""
+    head = info.get("headRefName") or ""
+    named = [jid for jid, brief in briefs.items() if head and head in RESPONSE_BRANCH.findall(brief)]
+    named = named or list(dict.fromkeys(re.findall(rf"\b({JOB_ID})\b", info.get("title") or "")))
+    taken = [jid for jid in named if jid in briefs and set(RESPONSE_BRANCH.findall(briefs[jid])) <= {head}]
+    return taken, named
+
+
+def record_pr(root, number, *, historical=False, fetch=fetch_pr):
+    """Record a merged pull request from Claude Code on the web (Duet, H636) as coder `duet`: its jobs' rows get
+    its coder, or, with none, a PR<number> row from its merge commit (a PR merge diffs against main as it was).
+    Its quota isn't on this machine, so the row has none. Returns (jobs taken, the PR row's id or None)."""
+    info = fetch(root, number)
+    merge = (info.get("mergeCommit") or {}).get("oid")
+    if info.get("state") != "MERGED" or not merge:
+        raise RuntimeError(f"PR #{number} isn't merged")
+    span = f"{info.get('baseRefOid')}...{info.get('headRefOid')}"
+    for commit in (merge, info.get("baseRefOid"), info.get("headRefOid")):
+        if not commit or job.git(root, "cat-file", "-e", commit + "^{commit}").returncode:
+            raise RuntimeError(f"PR #{number}'s commit {(commit or '?')[:8]} isn't in this repository: git fetch first")
+    path = root / JOBS
+    rows = json_lines(path)
+    by_job = {row["job"]: row for row in rows}
+    taken, named = pr_jobs(info, handoffs(read(root / ARCHIVE)))
+    taken = [jid for jid in taken if jid in by_job]
+    fields = dict(agent=DUET, model=duet_model(info), thinking=None, quota_5h=None, quota_weekly=None,
+                  pr=number, pr_created=info.get("createdAt"))
+    for jid in taken:
+        by_job[jid].update(fields)
+    own = None
+    if not taken:
+        own = f"PR{number}"
+        if own not in by_job:
+            by_job[own] = merge_row(root, own, merge, None, [], {"jobs": {}}, set(), historical=True,
+                                    usage_by_job={}, lock_data={}, transcript_index=None, span=span)
+            by_job[own]["merged"] = datetime.fromisoformat(info["mergedAt"].replace("Z", "+00:00")).isoformat()
+            if not historical:
+                by_job[own].pop("backfilled", None)
+            rows.append(by_job[own])
+        by_job[own].update(fields, title=info.get("title"), for_jobs=named, score=None)   # no brief: no tier
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_rows(path, rows)
+    return taken, own
+
+
 def _job_num(jid):
     m = re.fullmatch(r"H(\d+)", jid or "")
     return int(m[1]) if m else 0
@@ -744,17 +823,15 @@ def backfill_fields(root, *, min_job=200, transcript_index=None):
                           transcript_index=transcript_index)
         changed = False
         for key in NEW_FIELDS:
+            if row.get("agent") == DUET and key in DUET_FIELDS:
+                continue
             if key not in row or row.get(key) != fresh[key]:
                 row[key] = fresh[key]
                 changed = True
         if changed:
             updated += 1
     if updated:
-        with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
-            for row in rows:
-                tmp.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
-            tmp_path = Path(tmp.name)
-        tmp_path.replace(path)
+        write_rows(path, rows)
     return updated
 
 
@@ -893,7 +970,8 @@ def origin_faults_by_model(rows):
             ojid = orig.get("job")
             cause = orig.get("cause") or "unknown"
             orow = by_job.get(ojid) if ojid else None
-            model = (orow.get("model") or orow.get("agent") or "unknown") if orow else "unknown"
+            model = (_coder_model(orow) if orow.get("agent") == DUET else
+                     orow.get("model") or orow.get("agent") or "unknown") if orow else "unknown"
             counts.setdefault(model, Counter())[cause] += 1
     return counts
 
@@ -912,12 +990,18 @@ _MODEL_LABELS = (
 
 
 def _short_model_name(model, agent=None):
+    """The model's table label: "Opus", "Sol"...; a Duet row's is "Opus (duet)" or "unknown (duet)" (H636), so the
+    web route has its own line even on a model the local coders use too."""
     raw = (model or "").strip()
     low = raw.lower()
-    for needle, label in _MODEL_LABELS:
-        if needle in low:
-            return label
-    return raw or (agent or "unknown")
+    label = next((label for needle, label in _MODEL_LABELS if needle in low), raw)
+    if agent == DUET:
+        return f"{label or 'unknown'} (duet)"
+    return label or (agent or "unknown")
+
+
+def _coder_model(row):
+    return _short_model_name(row.get("model"), row.get("agent"))
 
 
 def _score_tier(score):
@@ -1029,7 +1113,7 @@ def _enrich_cost_rows(root, rows, *, all_rows=None):
     groups = {}
     for row in rows:
         jid = row.get("job")
-        if _job_num(jid) < 200:
+        if _job_num(jid) < 200 and not row.get("pr"):
             continue
         groups.setdefault(roots.get(jid, jid), []).append(base(row))
     out = []
@@ -1130,7 +1214,7 @@ def _model_table_lines(cost_rows, per_bug, per_week, *, indent=""):
     for row in cost_rows:
         by_model[row["model"]].append(row)
     lines = [
-        f"{indent}Model        n  Wk%/job (avg {all_avg_str})   Bugs  Partial  William $/job  Quota $/job  Total $/job"
+        f"{indent}Model           n  Wk%/job (avg {all_avg_str})   Bugs  Partial  William $/job  Quota $/job  Total $/job"
     ]
     ordered_models = sorted(by_model.items(), key=lambda kv: (
         _summarize_group(kv[1], per_bug, per_week)["total_cost"] is None,
@@ -1141,7 +1225,7 @@ def _model_table_lines(cost_rows, per_bug, per_week, *, indent=""):
     for model, mrows in ordered_models:
         s = _summarize_group(mrows, per_bug, per_week)
         lines.append(
-            f"{indent}{model:<11} {s['n']:>2}  {_fmt_pct(s['avg_qw']):>7} (vs {all_avg_str:>6})  "
+            f"{indent}{model:<14} {s['n']:>2}  {_fmt_pct(s['avg_qw']):>7} (vs {all_avg_str:>6})  "
             f"{s['bugs']:>4}  {s['partial']:>7}  {_fmt_usd(s['william_cost']):>13}  {_fmt_usd(s['quota_cost']):>11}  "
             f"{_fmt_usd(s['total_cost']):>11}{_est(s)}"
         )
@@ -1576,6 +1660,9 @@ def main(argv=None):
     record.add_argument("job", metavar="H0NN")
     record.add_argument("--merge", metavar="COMMIT")
     record.add_argument("--regates", type=int)
+    record_pr_cmd = commands.add_parser("record-pr", help="record merged pull requests from Duet (H636)")
+    record_pr_cmd.add_argument("numbers", metavar="N", type=int, nargs="+")
+    record_pr_cmd.add_argument("--historical", action="store_true", help="don't advance the review schedule")
     commands.add_parser("backfill", help="add missing historical rows")
     commands.add_parser("card", help="print the scorecard")
     commands.add_parser("coupling", help="rewrite docs/metrics/coupling.json from jobs.jsonl")
@@ -1602,6 +1689,10 @@ def main(argv=None):
                 findings(root, json_lines(root / JOBS), mutation=mutation)
             elif args.command == "coupling":
                 write_coupling(root, json_lines(root / JOBS))
+            elif args.command == "record-pr":
+                for number in args.numbers:
+                    taken, own = record_pr(root, number, historical=args.historical)
+                    print(f"PR #{number}: " + (f"{', '.join(taken)} now duet" if taken else f"recorded as {own}"))
             elif args.command == "record":
                 if not re.fullmatch(JOB_ID, args.job):
                     raise ValueError(f"expected a job ID, got {args.job!r}")
