@@ -1,6 +1,6 @@
 ### H639 — A FreeCAD save comes back as Napkin's own actions (T413)
 
-Author: opus-integrator | Date: 2026-12-18 | Status: open | For: large
+Author: opus-integrator | Date: 2026-12-18 | Status: answered | For: large
 Kind: feature
 Item: T413
 Completes: T413
