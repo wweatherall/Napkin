@@ -106,16 +106,17 @@
  "worker/serve.py": {
   "changed_with": {
    "viewport/test_tool_context.gd": 2,
-   "viewport/tests/quick/push.gd": 2,
+   "viewport/tests/quick/push.gd": 3,
    "viewport/tool_context.gd": 2,
-   "viewport/tools/push_tool.gd": 3,
+   "viewport/tools/push_tool.gd": 4,
    "worker/push.py": 1
   },
   "missed_in": [
    "H600",
    "H605",
    "H610",
-   "H616"
+   "H616",
+   "H619"
   ]
  }
 }

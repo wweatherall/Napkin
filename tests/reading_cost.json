@@ -50720,6 +50720,129 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H619",
+      "merge_date": "2026-12-18",
+      "merge_commit": "77f477ca6d4e51449538a60c31fac7340cae55af",
+      "agent": "claude",
+      "model": "claude-opus-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T390.md": 4,
+        "03_Past_Decisions/work/T391.md": 2,
+        "03_Past_Decisions/work/T392.md": 2,
+        "03_Past_Decisions/work/T393.md": 2,
+        "03_Past_Decisions/work/T394.md": 2,
+        "03_Past_Decisions/work/T395.md": 2,
+        "03_Past_Decisions/work/T397.md": 2,
+        "BOARD.md": 13,
+        "docs/follow-ups.md": 3,
+        "docs/handoff-archive.md": 89,
+        "docs/handoff/H619-pull-face-links.md": 38,
+        "docs/protocol.md": 6,
+        "docs/worker-feedback.md": 3,
+        "probes/H619-pull-links/bundle_222837_ops.json": 948,
+        "probes/H619-pull-links/fitted_top.py": 34,
+        "probes/H619-pull-links/probe.py": 26,
+        "probes/H619-pull-links/whole_face_share.py": 32,
+        "viewport/property_panel.gd": 16,
+        "viewport/tests/quick/polygon.gd": 2,
+        "viewport/tests/quick/push.gd": 131,
+        "viewport/tools/CLAUDE.md": 4,
+        "viewport/tools/push_tool.gd": 122,
+        "worker/object_properties.py": 32,
+        "worker/serve.py": 2,
+        "worker/test_properties.py": 44
+      },
+      "changed_file_count": 26,
+      "lines_changed": 1563,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "6dd4ea5a-3f9f-4deb-b2a6-9d2565b82bfb",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797570638.446,
+          "ended": 1797576742.758195
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "docs/handoff-archive.md",
+        "probes/T336-curved-hole/probe.py",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/freecad_probe.py",
+        "tools/replay_bundle.py",
+        "viewport/document.gd",
+        "viewport/keys.gd",
+        "viewport/measure_box.gd",
+        "viewport/properties_controller.gd",
+        "viewport/property_panel.gd",
+        "viewport/tests/harness.gd",
+        "viewport/tests/quick/push.gd",
+        "viewport/tools/CLAUDE.md",
+        "viewport/tools/move_tool.gd",
+        "viewport/tools/push_tool.gd",
+        "viewport/tools/tool.gd",
+        "worker/links.py",
+        "worker/model.py",
+        "worker/object_properties.py",
+        "worker/plane_fit.py",
+        "worker/push.py",
+        "worker/session.py",
+        "worker/test_linked_values.py",
+        "worker/test_properties.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 18,
+          "unique": 2119,
+          "repeated": 20
+        },
+        "tests": {
+          "files": 4,
+          "unique": 447,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 3,
+          "unique": 44,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 825,
+      "searches_with_unattributed_output": 73,
+      "tokens_before_first_edit": 2149798,
+      "tokens_total": 28049397,
+      "tokens_by_kind": {
+        "fresh_input": 266,
+        "cache_write": 547815,
+        "cache_read": 27416330,
+        "output": 84986
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 65,
+        "search": 124,
+        "edit": 27,
+        "other": 101
+      },
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 5
     }
   ]
 }
