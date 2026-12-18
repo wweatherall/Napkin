@@ -747,6 +747,7 @@ func _bind_worker_replies() -> void:
 		"focus": func(_resp): DisplayServer.window_move_to_foreground(),
 		"open": files.on_open_reply,
 		"inspect_properties": properties.on_reply,
+		"face_grid": pres.on_face_grid,
 		"length": measure.on_length,
 		"set_units": measure.on_set_units_reply,
 		"export_progress": menus.on_export_progress,

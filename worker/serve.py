@@ -32,7 +32,7 @@ from protocol_spec import MESSAGES, MessageCheck
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 82
+PROTOCOL_VERSION = 83
 OP_CONTRACTS = contract_paths()
 
 
@@ -108,7 +108,7 @@ def reply_seq(req):
 def error_reply(cmd, req, e):
     """The reply to a request that raised: the generic error envelope (inspect_properties also echoes request_id)."""
     resp = {"ok": False, "cmd": cmd, "error": f"{type(e).__name__}: {e}", "seq": reply_seq(req)}
-    if cmd == "inspect_properties":
+    if cmd in ("inspect_properties", "face_grid"):
         resp["request_id"] = req.get("request_id")
     return resp
 
@@ -607,6 +607,17 @@ def on_inspect_properties(w, conn, req, t0):    # the Properties panel's snapsho
             "properties": inspect(s.model, req["body"], req.get("group"), applied=s.applied)}, None
 
 
+@model_handler
+def on_face_grid(w, conn, req, t0):    # the frame a screw grid on a curved face is measured in (H627, T400)
+    model = os.path.abspath(req["model"])
+    w.claim_or_refuse(conn, model, "Model is open in another window")
+    s = w.session_for(model)
+    from face_grid import face_grid
+    grid = face_grid(s.model, {"body": req["body"], "normal": req["normal"], "point": req["point"]})
+    return {"ok": True, "cmd": "face_grid", "seq": reply_seq(req), "model": model, "request_id": req["request_id"],
+            "frame": grid["frame"], "reason": grid["reason"]}, None
+
+
 def export_progress(w, conn, what):
     """A callback(done, total) that tells the window how far an export is (H521)."""
     return lambda done, total: w.export_progress(conn, what, done, total)
@@ -697,7 +708,7 @@ def unknown(w, conn, req, t0):
 
 HANDLERS = {"length": on_length, "hello": on_hello, "quit": on_quit, "bye": on_bye, "flush": on_flush,
             "open": on_open, "reload": on_reload, "keep_mine": on_keep_mine, "set_units": on_set_units,
-            "inspect_properties": on_inspect_properties, "export_3mf": on_export_3mf, "export_web": on_export_web,
+            "inspect_properties": on_inspect_properties, "face_grid": on_face_grid, "export_3mf": on_export_3mf, "export_web": on_export_web,
             "export_plans": on_export_plans, "export_glb": on_export_glb, "sync": on_sync}
 
 

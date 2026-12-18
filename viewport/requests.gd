@@ -3,7 +3,7 @@ extends RefCounted
 ## (`current`, `ours`). Document builds the fields, takes the answers and decides what follows; it never sends. One sync
 ## or reload in flight; edits meanwhile mark `dirty` and go together after its answer. A sync's answer confirms geometry,
 ## never durability (`saved` and `flush` do). The rules: docs/protocol.md, "Types, units and correlation".
-## Asks (inspect_properties, length) are questions, not states: `ask` numbers each by `request_id` (one count per
+## Asks (inspect_properties, length, face_grid) are questions, not states: `ask` numbers each by `request_id` (one count per
 ## command), and `answer` says whether a reply is the answer to the latest one and still counts, so Properties and the
 ## measurements box match no replies of their own (H611 follow-up).
 ## Entry points: want_sync, send, ask, answer, waiting, drop, current, ours, forget, waited_ms.
@@ -22,7 +22,7 @@ var asked := {}                     # ask cmd -> {request_id, seq, model} of the
 
 ## Asks about the model as it stands carry the model and `seq` and are answered only while nothing is on its way to
 ## FreeCAD; the others (length) are about text alone. Every answer counts only while the state is the one asked about.
-const ABOUT_THE_MODEL := {"inspect_properties": true, "length": false}
+const ABOUT_THE_MODEL := {"inspect_properties": true, "length": false, "face_grid": true}
 
 
 func _init(doc) -> void:

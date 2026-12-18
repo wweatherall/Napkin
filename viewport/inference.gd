@@ -6,7 +6,7 @@ extends RefCounted
 ## Never references Main; inputs (camera, physics world, read-only presenter caches, selection `is_hidden`, grid toggle)
 ## are wired once by Main. Owns built-in snap/grid constants and live preference static vars (`grid`, `snap_px`,
 ## `edge_px`, `infer_deg`, `release_deg`).
-## Entry points: pick, snap, on_grid, point, axis, axis_dest, plane_dest, ray, project.
+## Entry points: pick, snap, on_grid, on_curved_grid, point, axis, axis_dest, plane_dest, ray, project.
 
 ##
 ## Its inputs are explicit (T88 step 0), wired once by main.gd: the camera, the physics world, the presenter's
@@ -24,6 +24,8 @@ const INFER_DEG := PreferenceDefaults["INFER_DEG"]
 const RELEASE_DEG := PreferenceDefaults["RELEASE_DEG"]
 const CROSSING_TOL := 0.002     # mm: only intersecting geometry, with room for mesh/ray roundoff
 const GRID_CATCH := 1.0 / 3.0   # tunable: How close, as a fraction of the grid step, a point must be to a grid line to snap to it. (T393)
+const CURVED_GRID_FROM := "edge"  # tunable: where s is counted from on a curved face: "edge" (the board's edge, the worker's frame start) or "middle" (the middle of the curve). William hasn't chosen (T401)
+const CURVED_TOL := 0.5         # mm: how far off a curved face's profile a point may sit and still be on that face
 const NO_SNAP_KEY := KEY_J      # held: no inference snapping at all (T393; Napkin's own, SketchUp has no grid)
 const PLANE_TOL := 0.5          # mm: how far off a plane a point may sit and still count as on it
 static var grid := GRID         # mm, the snap step in use: what the grid shows, or the GRID preference (H439)
@@ -180,6 +182,78 @@ func on_grid(p: Dictionary) -> Dictionary:
 			if i != k: drift += n[i] * (pt[i] - orig[i])
 		pt[k] = orig[k] - drift / n[k]
 	p["point"] = pt; p["snap"] = "grid"
+	return p
+
+
+# ---------------- the grid on a curved face (H627, T400, docs/proposals/T392-curved-face-grid.md) ----------------
+# A face ruled by a straight direction (cylinder, extruded curve) has two real lengths: s along its profile, t along the
+# extrusion. The worker's `face_grid` frame is {profile: PackedVector3Array, cum: PackedFloat64Array (arc length at each
+# point), t_dir: Vector3, length_s, length_t}: the point (s, t) is profile(s) + t_dir * t. Grid lines are the multiples
+# of the grid step in s (counted from curved_origin) and in t (from the edge), so spacing is even on the wood.
+
+static func curved_origin(frame: Dictionary) -> float:
+	"""Where s = 0 of the grid lies: the board's edge, or the middle of the curve (CURVED_GRID_FROM)."""
+	return float(frame.length_s) * 0.5 if CURVED_GRID_FROM == "middle" else 0.0
+
+
+static func curved_point(frame: Dictionary, s: float, t: float) -> Vector3:
+	"""The model point at arc length s and extrusion distance t."""
+	var cum: PackedFloat64Array = frame.cum
+	var i := clampi(cum.bsearch(s) - 1, 0, cum.size() - 2)
+	var span := cum[i + 1] - cum[i]
+	var u := clampf((s - cum[i]) / span, 0.0, 1.0) if span > 0.0 else 0.0
+	var prof: PackedVector3Array = frame.profile
+	return prof[i].lerp(prof[i + 1], u) + Vector3(frame.t_dir) * t
+
+
+static func curved_normal(frame: Dictionary, s: float, toward: Vector3) -> Vector3:
+	"""The face's normal at arc length s (square to the profile's tangent and the extrusion), the side `toward` looks."""
+	var cum: PackedFloat64Array = frame.cum
+	var i := clampi(cum.bsearch(s) - 1, 0, cum.size() - 2)
+	var prof: PackedVector3Array = frame.profile
+	var n := (prof[i + 1] - prof[i]).cross(Vector3(frame.t_dir)).normalized()
+	return n if n.dot(toward) >= 0.0 else -n
+
+
+static func curved_st(frame: Dictionary, p: Vector3) -> Vector3:
+	"""(s, t, gap) of the point on the face nearest p: gap is how far p is from the face (the profile slid along t)."""
+	var prof: PackedVector3Array = frame.profile
+	var cum: PackedFloat64Array = frame.cum
+	var d: Vector3 = frame.t_dir
+	var best := Vector3(0, 0, INF)
+	for i in prof.size() - 1:
+		var a := prof[i]
+		var e := prof[i + 1] - a
+		var ee := e.dot(e)
+		if ee <= 0.0: continue
+		var w := p - a
+		var ed := e.dot(d)
+		var det := ee - ed * ed
+		var u := clampf((e.dot(w) - ed * d.dot(w)) / det, 0.0, 1.0) if det > 1e-12 else clampf(e.dot(w) / ee, 0.0, 1.0)
+		var t := d.dot(w - e * u)
+		var gap := (w - e * u - d * t).length()
+		if gap < best.z: best = Vector3(cum[i] + u * (cum[i + 1] - cum[i]), t, gap)
+	return best
+
+
+static func _caught_from(v: float, origin: float) -> float:
+	"""_caught on a grid whose lines are origin + k * step."""
+	var g := origin + snappedf(v - origin, grid)
+	return g if absf(v - g) <= grid * GRID_CATCH else v
+
+
+func on_curved_grid(p: Dictionary, frame: Dictionary) -> Dictionary:
+	"""A point on a curved face put on the face's grid, measured on the wood (when grid snap is on and `frame` is the
+	worker's for that face); p {point, normal} comes back with the snapped point, the face's normal there and `frame`."""
+	if frame.is_empty() or not _grid_on(): return p
+	var st := curved_st(frame, p["point"])
+	if st.z > CURVED_TOL: return p
+	var s := clampf(_caught_from(st.x, curved_origin(frame)), 0.0, frame.length_s)
+	var t := clampf(_caught_from(st.y, 0.0), 0.0, frame.length_t)
+	p["point"] = curved_point(frame, s, t)
+	p["normal"] = curved_normal(frame, s, p["normal"])
+	p["snap"] = "grid"
+	p["frame"] = frame
 	return p
 
 

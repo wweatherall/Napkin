@@ -235,6 +235,11 @@ func add_collision(mi: MeshInstance3D, meta_key: String, meta_val: String) -> vo
 
 
 var _token_lights: Node3D
+var _face_grids: Array[Dictionary] = []   # H627: the worker's grid frames of curved faces, for the document state `_face_grid_seq`
+var _face_grid_misses: Array[Dictionary] = []   # {body, point}: curved places with no ruled frame (cone, sphere): not asked again nearby
+var _face_grid_seq := -1
+var _face_grid_asking := {}         # {body, point} of the face_grid ask out
+var _curved_grid: MeshInstance3D
 
 
 func light_tokens(lights: Array) -> void:
@@ -258,13 +263,100 @@ func light_tokens(lights: Array) -> void:
 		_token_lights.add_child(cross)
 
 
+const FACE_GRID_MISS_MM := 20.0         # a place with no frame stays unasked within this
+const CURVED_GRID_STEPS := 6            # the grid shown round the cursor on a curved face: this many steps each way
+
+
+func face_grid_for(body: String, point: Vector3, normal: Vector3) -> Dictionary:
+	"""The worker's grid frame of the curved face of `body` at `point` (H627, T400), or {} while it isn't known: the first
+	hover on a face asks the worker (one ask at a time, never while edits are on their way) and the frame is there for
+	the next move; a face that isn't ruled by a straight direction stays {} and keeps today's flat grid."""
+	if _face_grid_seq != document.seq:
+		_face_grids.clear()
+		_face_grid_misses.clear()
+		_face_grid_seq = document.seq
+	for frame in _face_grids:
+		if frame.body != body: continue
+		var st: Vector3 = _Inference.curved_st(frame, point)
+		if st.z <= _Inference.CURVED_TOL and st.y >= -_Inference.CURVED_TOL and st.y <= frame.length_t + _Inference.CURVED_TOL \
+				and st.x >= -_Inference.CURVED_TOL and st.x <= frame.length_s + _Inference.CURVED_TOL:
+			return frame
+	for miss in _face_grid_misses:
+		if miss.body == body and miss.point.distance_to(point) < FACE_GRID_MISS_MM: return {}
+	if document.opened and not document.busy() and not document.requests.waiting("face_grid"):
+		_face_grid_asking = {"body": body, "point": point}
+		document.requests.ask("face_grid", {"body": body, "normal": Geo.arr3(normal), "point": Geo.arr3(point)})
+	return {}
+
+
+func on_face_grid(resp: Dictionary) -> void:
+	if not document.requests.answer("face_grid", resp): return
+	var asked := _face_grid_asking
+	_face_grid_asking = {}
+	if _face_grid_seq != document.seq: return
+	var raw = resp.get("frame") if resp.get("ok", false) else null
+	if raw == null or asked.is_empty():
+		if not asked.is_empty(): _face_grid_misses.append(asked)
+		return
+	var profile := PackedVector3Array()
+	for q in raw.profile: profile.append(Vector3(q[0], q[1], q[2]))
+	_face_grids.append({"body": asked.body, "profile": profile, "cum": PackedFloat64Array(raw.cum),
+		"t_dir": Vector3(raw.t_dir[0], raw.t_dir[1], raw.t_dir[2]), "length_s": float(raw.length_s), "length_t": float(raw.length_t)})
+	if is_instance_valid(m) and m.tool != "": m.tool_move(m._cursor_pos())     # the frame is here: snap by it now, cursor still or not
+
+
+func show_curved_grid(p: Dictionary) -> void:
+	"""The grid on a curved face, drawn on hover in the grid's slate and following the curve (G13, G20): lines at every
+	step of s and of t within CURVED_GRID_STEPS of the snapped point, on the face."""
+	var frame: Dictionary = p["frame"]
+	var st: Vector3 = _Inference.curved_st(frame, p["point"])
+	var step: float = _Inference.grid
+	var s0: float = _Inference.curved_origin(frame)
+	var s_lo := maxf(0.0, st.x - CURVED_GRID_STEPS * step)
+	var s_hi := minf(frame.length_s, st.x + CURVED_GRID_STEPS * step)
+	var t_lo := maxf(0.0, st.y - CURVED_GRID_STEPS * step)
+	var t_hi := minf(frame.length_t, st.y + CURVED_GRID_STEPS * step)
+	var segs := PackedVector3Array()
+	var k := ceili((s_lo - s0) / step - 1e-9)
+	while s0 + k * step <= s_hi + 1e-9:                # a line of constant s runs straight along t
+		var s := s0 + k * step
+		segs.append_array([_Inference.curved_point(frame, s, t_lo), _Inference.curved_point(frame, s, t_hi)])
+		k += 1
+	k = ceili(t_lo / step - 1e-9)
+	while k * step <= t_hi + 1e-9:                     # a line of constant t follows the curve: a short step at a time
+		var t := k * step
+		var n := maxi(2, ceili((s_hi - s_lo) / 5.0) + 1)
+		for i in n - 1:
+			segs.append_array([_Inference.curved_point(frame, lerpf(s_lo, s_hi, float(i) / (n - 1)), t),
+				_Inference.curved_point(frame, lerpf(s_lo, s_hi, float(i + 1) / (n - 1)), t)])
+		k += 1
+	hide_curved_grid()
+	_curved_grid = lines(segs, Palette.SURFACE_GRID, 1.0)
+	_curved_grid.name = "CurvedGrid"
+	add_child(_curved_grid)
+
+
+func hide_curved_grid() -> void:
+	if is_instance_valid(_curved_grid): _curved_grid.queue_free()
+	_curved_grid = null
+
+
+func curved_grid_shown() -> bool:
+	return is_instance_valid(_curved_grid)
+
+
 func show_marker(p: Dictionary) -> void:
 	marker_snap = p.get("snap", "")
 	m.marker.visible = p.get("hit", false)
-	if m.marker.visible and p.get("body", "") != "" and p.has("normal"):
-		grid.show_surface(p["point"], p["normal"], _Inference.grid)   # H526
+	if m.marker.visible and p.has("frame"):
+		grid.hide_surface()                 # the flat grid of the tangent plane would lie: this face's grid follows the curve
+		show_curved_grid(p)
 	else:
-		grid.hide_surface()
+		hide_curved_grid()
+		if m.marker.visible and p.get("body", "") != "" and p.has("normal"):
+			grid.show_surface(p["point"], p["normal"], _Inference.grid)   # H526
+		else:
+			grid.hide_surface()
 	if m.marker.visible:
 		m.marker.position = Geo.m2g(p["point"])
 		if marker_snap == "centre":
@@ -323,8 +415,9 @@ func _process(_delta: float) -> void:
 		var marker: Variant = m.get("marker")
 		if is_instance_valid(marker) and marker.visible:
 			_update_marker_scale()
-		elif grid.surface_shown():
-			grid.hide_surface()   # whoever hid the marker hides the surface grid too (H526)
+		else:
+			if grid.surface_shown(): grid.hide_surface()   # whoever hid the marker hides the surface grid too (H526)
+			if curved_grid_shown(): hide_curved_grid()
 
 
 func _update_marker_scale() -> void:

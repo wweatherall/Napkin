@@ -243,7 +243,8 @@ func _target(screen: Vector2) -> Dictionary:
 		if not radial.is_empty():
 			var snap := {"hit": true, "body": body, "rect": "", "snap": "on face",
 				"point": radial.point, "normal": radial.normal}
-			return {"body": body, "n": radial.normal, "center": radial.point, "snap": snap}
+			snap = ctx.pick.curved_grid(snap, body)        # H627: the grid measured on the wood, once the worker's frame is here
+			return {"body": body, "n": snap.normal, "center": snap.point, "snap": snap}
 	var p := ctx.pick.snap(hit, screen)
 	var c: Vector3 = p.get("point", hit.point)
 	c -= n * (c - Vector3(hit.point)).dot(n)        # a snap off this face's plane comes onto it
