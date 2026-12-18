@@ -17,7 +17,7 @@ Files:
 - `coder-round-full-markup.md`: transcription of William's handwritten markup from
   `coder-round-full-markup-2026-12-08.pdf`, grouped by page and theme (H391).
 - `integrator-round-2026-12-08.pdf`: everything the integrator reads at start-up (the first message, the start-up
-  brief, CLAUDE.md, memory, docs/integrator.md, the folder guides) after seven flow diagrams, for William to mark up
-  by hand. The diagrams' source is `integrator-flows.md` (Mermaid).
+  brief, CLAUDE.md, memory, comitatus/07_Org_Chart_and_Roles/integrator-handbook.md, the folder guides) after seven flow diagrams, for William to mark up
+  by hand. The diagrams' source, `integrator-flows.md` (Mermaid), is now in comitatus/07_Org_Chart_and_Roles/.
 
-When a brief is agreed, its layout becomes the spec `tools/startup.py` is tested against.
+When a brief is agreed, its layout becomes the spec `comitatus/09_Tools/engine/startup.py` is tested against.
