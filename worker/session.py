@@ -3,7 +3,7 @@
 Owns `IdRegistry` (`accept`, `seed_native` from BodyId/RectId/SSOp/AssemblyId/SSLineId), display units (`set_units`,
 `NapkinUnits` Meta), atomic single-file saves (`save()`: `glb_dirty`, disables `CreateBackupFiles`,
 `<model>.saving.FCStd` -> atomic rename, `NapkinJournal` and `NapkinContentSha256` in Meta, `NapkinFloor.FCStd`
-and checkpoints as deltas, `NapkinCheckpoints/<ops>.zip`, inside the zip), the drawing's views.json from a throwaway copy (`write_views`, H249), and outside-save reload
+and up to two checkpoints as deltas in `NapkinCheckpoint.FCStd`, inside the zip), the drawing's views.json from a throwaway copy (`write_views`, H249), and outside-save reload
 (`reload_outside()` with `validate_project` snapshot; `copy_outside_aside`, `aside_name`).
 Entry points: sync, _apply, _open_existing, export, save, write_views, reload_outside, copy_outside_aside."""
 import FreeCAD as App
@@ -319,13 +319,14 @@ def _strip_content_sha_from_xml(doc_xml_bytes):
 
 
 FLOOR_MEMBER = "NapkinFloor.FCStd"
-# A copy of an earlier point in the model's own history, so the first undo after opening rebuilds from it (H468).
-# Files saved before checkpoints were stored as deltas hold the whole copy here; they still open.
+# Copies of earlier points in the model's own history, so an undo after opening rebuilds from one (H468). A zip of
+# deltas, `<ops>.zip` each, named in the journal's "checkpoints": a delta holds `manifest.json` (every member of FreeCAD's
+# save, in order, with its hash) and only the members whose bytes the file itself doesn't hold. A checkpoint one action
+# back shares nearly every shape file with the file around it, so a whole copy doubled the file. Files saved before
+# deltas hold one whole copy here, named in the journal's "checkpoint" by its sha256; they still open. Builds from
+# before deltas leave this member out of the content hash too, and find no "checkpoint" to use, so they open new files
+# as Napkin's own.
 CHECKPOINT_MEMBER = "NapkinCheckpoint.FCStd"
-# Checkpoints as deltas: `NapkinCheckpoints/<ops>.zip` holds `manifest.json` (every member of FreeCAD's save, in order,
-# with its sha256) and only the members whose bytes the file itself doesn't hold. A checkpoint one action back shares
-# nearly every shape file with the file around it, so a whole copy doubled the file (H468 follow-up).
-CHECKPOINT_DIR = "NapkinCheckpoints/"
 # The second, older checkpoint (the anchor) moves up once it is more than this many ops behind the newest, to a point
 # kept from about halfway, so it stays from ANCHOR_GAP / 2 to ANCHOR_GAP ops back: an undo after reopening to any point
 # from it on replays at most ANCHOR_GAP ops, where it replayed every op from the start of the file (H468).
@@ -335,7 +336,7 @@ ANCHOR_GAP = 30
 def napkin_extra(name):
     """Members Napkin adds around FreeCAD's own save; none is part of the model's content."""
     return (name in ("GuiDocument.xml", FLOOR_MEMBER, CHECKPOINT_MEMBER)
-            or name.startswith(("NapkinBranches/", CHECKPOINT_DIR)))
+            or name.startswith("NapkinBranches/"))
 
 
 def _member_hash(data):
@@ -447,8 +448,7 @@ def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkp
             for item in zin.infolist():
                 if branch_files is not None and item.filename.startswith("NapkinBranches/"):
                     continue
-                if item.filename in ("Document.xml", FLOOR_MEMBER, CHECKPOINT_MEMBER) or item.filename.startswith(
-                        CHECKPOINT_DIR):
+                if item.filename in ("Document.xml", FLOOR_MEMBER, CHECKPOINT_MEMBER):
                     continue
                 zout.writestr(item, zin.read(item.filename))
             if "GuiDocument.xml" not in names:
@@ -460,9 +460,11 @@ def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkp
             for name, data in (kept or {}).items():
                 zout.writestr(name, data, compress_type=zipfile.ZIP_STORED)
             if checkpoints:
-                for n, data, manifest in checkpoints:
-                    zout.writestr(f"{CHECKPOINT_DIR}{n}.zip", checkpoint_delta(data, manifest, shared),
-                                  compress_type=zipfile.ZIP_STORED)
+                buf = io.BytesIO()
+                with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as box_zip:
+                    for n, data, manifest in checkpoints:
+                        box_zip.writestr(f"{n}.zip", checkpoint_delta(data, manifest, shared))
+                zout.writestr(CHECKPOINT_MEMBER, buf.getvalue(), compress_type=zipfile.ZIP_STORED)
         os.replace(tmp_zip, fcstd_path)
     except Exception:
         if os.path.exists(tmp_zip):
@@ -539,9 +541,8 @@ def write_meta_journal(fcstd_path, j, update_sha=True):
     with zipfile.ZipFile(fcstd_path, "r") as zin, zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as zout:
         if FLOOR_MEMBER in zin.namelist():
             floor_bytes = zin.read(FLOOR_MEMBER)
-        for name in zin.namelist():         # checkpoints, whole (old files) or deltas: their shared members stay as they are
-            if name == CHECKPOINT_MEMBER or name.startswith(CHECKPOINT_DIR):
-                kept[name] = zin.read(name)
+        if CHECKPOINT_MEMBER in zin.namelist():    # whole (old files) or deltas, whose shared members stay as they are
+            kept[CHECKPOINT_MEMBER] = zin.read(CHECKPOINT_MEMBER)
         root = ET.fromstring(zin.read("Document.xml"))
         meta_map = root.find("./Properties/Property[@name='Meta']/Map")
         for item in list(meta_map.findall("Item")):
@@ -864,17 +865,20 @@ class Session:
         try:
             with zipfile.ZipFile(self.path, "r") as z:
                 names = set(z.namelist())
-                for cp in j.get("checkpoints") or ():
-                    member = f"{CHECKPOINT_DIR}{cp.get('ops') if isinstance(cp, dict) else ''}.zip"
-                    if not isinstance(cp, dict) or member not in names or (m := entries(cp.get("ops"))) is None:
-                        continue
-                    if z.getinfo(member).file_size > AUTOSAVE_BYTES:
-                        continue
-                    data = checkpoint_from_delta(z, z.read(member), cp.get("manifest"))
-                    if data is not None and len(data) <= AUTOSAVE_BYTES:
-                        found.append((m, data))
+                cps = j.get("checkpoints")
+                if (isinstance(cps, list) and cps and CHECKPOINT_MEMBER in names
+                        and z.getinfo(CHECKPOINT_MEMBER).file_size <= 2 * AUTOSAVE_BYTES):
+                    with zipfile.ZipFile(io.BytesIO(z.read(CHECKPOINT_MEMBER))) as box:
+                        inside = set(box.namelist())
+                        for cp in cps:
+                            member = f"{cp.get('ops') if isinstance(cp, dict) else ''}.zip"
+                            if not isinstance(cp, dict) or member not in inside or (m := entries(cp.get("ops"))) is None:
+                                continue
+                            data = checkpoint_from_delta(z, box.read(member), cp.get("manifest"))
+                            if data is not None and len(data) <= AUTOSAVE_BYTES:
+                                found.append((m, data))
                 cp = j.get("checkpoint")         # a file saved before deltas: one whole copy
-                if (not found and isinstance(cp, dict) and CHECKPOINT_MEMBER in names
+                if (not cps and isinstance(cp, dict) and CHECKPOINT_MEMBER in names
                         and (m := entries(cp.get("ops"))) is not None
                         and z.getinfo(CHECKPOINT_MEMBER).file_size <= AUTOSAVE_BYTES):
                     data = z.read(CHECKPOINT_MEMBER)
@@ -1615,8 +1619,11 @@ class Session:
         later = self._next_anchor if self._next_anchor is not None and fits(self._next_anchor) else None
         if later is None and len(newest[0]) - len(anchor[0]) >= ANCHOR_GAP // 2:
             later = newest
-        if len(newest[0]) - len(anchor[0]) > ANCHOR_GAP:
-            anchor, later = (later, None) if later is not None and later[1] is not anchor[1] else (newest, None)
+        # The anchor moves up only to a point kept earlier, never to the newest: after a jump (a redo of many ops) it
+        # stays one more save, and the newest becomes the point it moves up to.
+        if len(newest[0]) - len(anchor[0]) > ANCHOR_GAP and later is not None and len(anchor[0]) < len(later[0]) < len(
+                newest[0]):
+            anchor, later = later, None
         self._anchor, self._next_anchor = anchor, later
         kept = [newest] if len(anchor[0]) >= len(newest[0]) else [anchor, newest]     # one copy per point
         manifests = {}

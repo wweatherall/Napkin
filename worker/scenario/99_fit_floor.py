@@ -1,6 +1,6 @@
 """T196: test_floor_copy.py's checks (A38, A42) under their own names: rebuilding past FreeCAD's undo steps keeps
 FreeCAD's edits. The invariant checker is off: FreeCAD's own objects appear beside the boards.
-H468: a save keeps a checkpoint of an earlier point in its history (NapkinCheckpoints/, as deltas), and the first undo after
+H468: a save keeps a checkpoint of an earlier point in its history (NapkinCheckpoint.FCStd, a stored zip of deltas), and the first undo after
 reopening rebuilds from it only when it is a prefix of the target and at or above the floor. That part runs with the
 checker on (no FreeCAD objects), so --deep compares each of its syncs with a fresh build and a reopened save."""
 from contextlib import closing
@@ -15,7 +15,7 @@ import FreeCAD as App
 
 import update_old_files as uof
 from common import OpError
-from session import (ANCHOR_GAP, CHECKPOINT_DIR, CHECKPOINT_MEMBER, OLD_FILE_MSG, Session, checkpoint_from_delta,
+from session import (ANCHOR_GAP, CHECKPOINT_MEMBER, OLD_FILE_MSG, Session, checkpoint_from_delta,
                      finalize_fcstd, no_backups, read_journal, sha256_bytes, write_meta_journal)
 from test_link import freecad_save
 
@@ -29,9 +29,12 @@ def floor_entry(path):
 
 
 def checkpoint_entry(path):
-    """The checkpoint members a file holds: {name: bytes}, whole (old files) or deltas."""
+    """The deltas a file holds: {"<ops>.zip": bytes}, empty when it holds none."""
     with zipfile.ZipFile(path, "r") as z:
-        return {n: z.read(n) for n in z.namelist() if n == CHECKPOINT_MEMBER or n.startswith(CHECKPOINT_DIR)}
+        if CHECKPOINT_MEMBER not in z.namelist():
+            return {}
+        with zipfile.ZipFile(io.BytesIO(z.read(CHECKPOINT_MEMBER))) as box:
+            return {n: box.read(n) for n in box.namelist()}
 
 
 def checkpoint_ops(path):
@@ -65,13 +68,13 @@ def saved_checkpoint(ctx, tmp):
     j = read_journal(p)
     deltas = checkpoint_entry(p)
     check("a save keeps the previous save's copy and the anchor before it as checkpoints, named in the journal",
-          checkpoint_ops(p) == [6, 7] and sorted(deltas) == [f"{CHECKPOINT_DIR}6.zip", f"{CHECKPOINT_DIR}7.zip"]
+          checkpoint_ops(p) == [6, 7] and sorted(deltas) == ["6.zip", "7.zip"]
           and "checkpoint" not in j, (j.get("checkpoints"), sorted(deltas)))
     with zipfile.ZipFile(p) as z:
-        info = z.getinfo(f"{CHECKPOINT_DIR}6.zip")
-        whole = checkpoint_from_delta(z, deltas[f"{CHECKPOINT_DIR}6.zip"], j["checkpoints"][0]["manifest"])
+        info = z.getinfo(CHECKPOINT_MEMBER)
+        whole = checkpoint_from_delta(z, deltas["6.zip"], j["checkpoints"][0]["manifest"])
         file_members = len(z.namelist())
-    with zipfile.ZipFile(io.BytesIO(deltas[f"{CHECKPOINT_DIR}6.zip"])) as dz:
+    with zipfile.ZipFile(io.BytesIO(deltas["6.zip"])) as dz:
         own = [n for n in dz.namelist() if n.startswith("m/")]
     with zipfile.ZipFile(io.BytesIO(whole)) as inner:
         names = inner.namelist()
@@ -137,7 +140,7 @@ def saved_checkpoint(ctx, tmp):
             s.save()
     with zipfile.ZipFile(p3) as z:
         members = {i.filename: z.read(i.filename) for i in z.infolist()}
-    delta = members[f"{CHECKPOINT_DIR}7.zip"]
+    delta = checkpoint_entry(p3)["7.zip"]
     with zipfile.ZipFile(io.BytesIO(delta)) as dz:
         listed = [name for name, _ in json.loads(dz.read("manifest.json")) if "m/" + name not in dz.namelist()]
     with zipfile.ZipFile(p3, "w", zipfile.ZIP_DEFLATED) as z:
@@ -155,7 +158,7 @@ def saved_checkpoint(ctx, tmp):
             s.save()
         data = s._rebuild_points()[0][1]
     with zipfile.ZipFile(p4) as z:
-        members = {i.filename: z.read(i.filename) for i in z.infolist() if not i.filename.startswith(CHECKPOINT_DIR)}
+        members = {i.filename: z.read(i.filename) for i in z.infolist() if i.filename != CHECKPOINT_MEMBER}
     with zipfile.ZipFile(p4, "w", zipfile.ZIP_DEFLATED) as z:
         for name, raw in members.items():
             z.writestr(name, raw)
@@ -173,7 +176,7 @@ def saved_checkpoint(ctx, tmp):
 
 def anchor_moves(ctx, tmp):
     """The anchor stays from ANCHOR_GAP / 2 to ANCHOR_GAP ops behind the newest checkpoint: when it falls further
-    behind it moves up to a point kept from about halfway, never to the newest."""
+    behind it moves up to a point kept from about halfway, and never collapses onto the newest."""
     check = ctx.check
     p = model(tmp, "checkpoint-anchor")
     ops = board(1) + [paint(i, "b1", ("black-walnut", "black-cherry")[i % 2]) for i in range(ANCHOR_GAP + 12)]
@@ -188,6 +191,17 @@ def anchor_moves(ctx, tmp):
     check("the anchor moved up and stayed within its gap",
           behind and max(behind) <= ANCHOR_GAP and behind[-1] >= ANCHOR_GAP // 2 - 1 and min(behind[-5:]) > 1,
           behind[-12:])
+
+    # A jump (a redo of many ops) never drops the anchor: the save after it still offers an older point.
+    p2 = model(tmp, "checkpoint-anchor-jump")
+    seen = []
+    with closing(Session(p2)) as s:
+        for n in (2, 5, ANCHOR_GAP + 8, len(ops)):
+            s.sync(ops[:n])
+            s.save()
+            seen.append(checkpoint_ops(p2))
+    check("after a jump the save still offers an older point beside the newest",
+          seen[-1] and len(seen[-1]) == 2 and seen[-1][0] < seen[-1][1] == ANCHOR_GAP + 8, seen)
 
 
 def checkpoint_and_floor(ctx, tmp):
