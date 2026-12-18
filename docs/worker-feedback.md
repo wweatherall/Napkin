@@ -1584,3 +1584,7 @@
 ### 2026-12-18 07:24 — H637 (claude, f7ade6d9-e05c-42f2-a30c-08ec5faa82f7, first submit)
 - **How was working on this job in our code base?** The brief was clear and the integrator's mid-job message about (b) came early enough to steer the write-up; the existing SSOp marks and property_edit made translation far simpler than expected.
 - **Any improvements you can think of?** probes/README.md's table could be generated from each probe's README first line, so a probe needn't touch a shared file outside its Touches.
+
+### 2026-12-18 08:10 — H638 (claude, claude-elm-1218-075919, first submit)
+- **How was working on this job in our code base?** The mismatch records were exact enough to reproduce William's numbers to the digit from his journal; the board's support/fit fields told the whole story. The brief's guesses (thickness rounding, inch conversion) for the 0.05 mm pointed away from the cause (mesh vs exact box).
+- **Any improvements you can think of?** mismatch_log's deferred flush makes _rows.is_empty() after a wave a vacuous check; a test helper that reads the test log file (as _test_riding_fitted_moves does) would make every P21 log check real.
