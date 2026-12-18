@@ -341,6 +341,12 @@ func _initialize() -> void:
 	var g: Dictionary = ctx.pick.on_grid(p)
 	check("pick.on_grid snaps along the plane (not across it)", g["point"] == Vector3(10, 30, 5) and g["snap"] == "grid", g)
 	check("pick.on_grid leaves the dictionary passed in as it was", p["point"] == Vector3(13, 27, 5) and not p.has("snap"))
+	var far: Dictionary = ctx.pick.on_grid({"hit": true, "point": Vector3(15, 28, 5), "normal": Vector3(0, 0, 1), "body": "", "rect": ""})
+	check("pick.on_grid catches only within a third of a step: 15 stays, 28 goes to 30", far["point"] == Vector3(15, 30, 5), far)
+	var held := {"on": true}
+	infer.snap_held = func() -> bool: return held["on"]
+	check("pick.on_grid while the no-snap key is held: unchanged", ctx.pick.on_grid(p)["point"] == Vector3(13, 27, 5))
+	infer.snap_held = func() -> bool: return false
 	grid["on"] = false
 	check("pick.on_grid with the grid off: unchanged", ctx.pick.on_grid(p)["point"] == Vector3(13, 27, 5) and not ctx.pick.grid_enabled())
 	check("pick.grid_step / snap_radius are inference's", ctx.pick.grid_step() == Inference.GRID and ctx.pick.snap_radius() == Inference.SNAP_PX)

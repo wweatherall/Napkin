@@ -469,7 +469,7 @@ func _make_tool_context():
 		"show_marker": pres.show_marker, "hide_marker": func(): marker.visible = false,
 		"push_filter": pres.draft_layer.draft_tests.filter if test_mode else Callable(),
 		"refresh_tip": _update_tip, "clear_rejection": func(): rejections.reject_note = "", "show_rejection": _say_rejection,
-		"refresh_hint": func(): ui_hint.text = tools[tool].hint(),
+		"refresh_hint": func(): ui_hint.text = _hint_of(tool),
 		"show_status": _say_status, "tool_active": func(id: String) -> bool: return tool == id,
 		"new_board": func() -> bool: return new_board, "pick_list": func(rows, hover, remove): ui.show_pick_list(rows, hover, remove),
 		"profile_strip": func(items, current, pick, new, add, manage): ui.show_profile_strip(items, current, pick, new, add, manage),
@@ -496,6 +496,11 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	return infer.snap(p, screen)
 
 
+func _hint_of(id: String) -> String:
+	"""The tool's hint, and the key that holds snapping off (T393)."""
+	return tools[id].hint() + "  ·  hold J: no snapping"
+
+
 ## H620 (T391): T mid-pull measures with the Guide tool's two clicks (or a typed distance) while the pull stays as it
 ## was; the reading becomes the pull's length, a live tape link. Esc comes back to the pull (`end_pull_tape` with no tape).
 var pull_tape := false
@@ -506,7 +511,7 @@ func begin_pull_tape() -> void:
 	measure.vcb = ""
 	tools["guide"].reset()
 	tools["guide"].tape_cell = "the pull's length"
-	ui_hint.text = tools["guide"].hint()
+	ui_hint.text = _hint_of("guide")
 	_update_tip(_cursor_pos())
 
 
@@ -518,7 +523,7 @@ func end_pull_tape(tape := {}) -> void:
 	measure.vcb = ""
 	pres.guide_layer.clear_guides()
 	tools["push"].press_reset()
-	ui_hint.text = tools["push"].hint()
+	ui_hint.text = _hint_of("push")
 	if tape.is_empty():
 		tools["push"].mouse_moved(_cursor_pos())      # back in the pull, as it was
 	else:
@@ -541,7 +546,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	else:
 		tools["guide"].tape_cell = ""
 		ui.properties_panel.forget_tape_target()
-	ui_hint.text = tools[t].hint()
+	ui_hint.text = _hint_of(t)
 	# set_pressed_no_signal skips the button group, so set every tool's button: only this one stays lit
 	for k in ui.tool_buttons: ui.tool_buttons[k].set_pressed_no_signal(k == t)
 	if from_shortcut:
@@ -612,7 +617,7 @@ func _make_selection() -> void:
 func _on_context_changed() -> void:
 	_apply_context()
 	level_trail.display(sel.context_path())
-	if sel.context == "": ui_hint.text = tools[tool].hint()
+	if sel.context == "": ui_hint.text = _hint_of(tool)
 	else: ui_hint.text = "Up or Esc goes up one level"
 
 

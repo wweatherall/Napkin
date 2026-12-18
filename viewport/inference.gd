@@ -23,6 +23,8 @@ const EDGE_PX := PreferenceDefaults["EDGE_PX"]
 const INFER_DEG := PreferenceDefaults["INFER_DEG"]
 const RELEASE_DEG := PreferenceDefaults["RELEASE_DEG"]
 const CROSSING_TOL := 0.002     # mm: only intersecting geometry, with room for mesh/ray roundoff
+const GRID_CATCH := 1.0 / 3.0   # tunable: How close, as a fraction of the grid step, a point must be to a grid line to snap to it. (T393)
+const NO_SNAP_KEY := KEY_J      # held: no inference snapping at all (T393; Napkin's own, SketchUp has no grid)
 const PLANE_TOL := 0.5          # mm: how far off a plane a point may sit and still count as on it
 static var grid := GRID         # mm, the snap step in use: what the grid shows, or the GRID preference (H439)
 static var grid_shown := GRID   # the grid step visible at the current zoom
@@ -38,6 +40,7 @@ var world: World3D                                  # the physics world the boar
 var pres                                            # presenter.gd: body_verts, body_edges, rects (read only)
 var sel                                             # selection.gd: is_hidden
 var grid_enabled: Callable = func() -> bool: return true    # the window's grid toggle
+var snap_held: Callable = func() -> bool: return Input.is_key_pressed(NO_SNAP_KEY)   # the held "no snapping" key
 var _curved_cache := {}                             # bid -> {"segs": PackedVector3Array, "curved": Dictionary}
 
 
@@ -139,6 +142,7 @@ func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
 
 func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	"""Snap on the picked face or drawing plane. Visible guides can also be picked against open space."""
+	if snap_held.call(): return p
 	var picked: bool = p.get("hit", false)
 	if not picked and pres.guide_layer.saved_guides.is_empty(): return p
 	var plane := {"n": p.normal, "p": p.point} if picked else {}
@@ -160,13 +164,13 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 
 func on_grid(p: Dictionary) -> Dictionary:
 	"""A point on a plane put on the grid along that plane (when grid snap is on); no point snaps."""
-	if not grid_enabled.call(): return p
+	if not _grid_on(): return p
 	var n: Vector3 = p["normal"]
 	var pt: Vector3 = p["point"]
 	var orig := pt
 	for i in 3:
 		if absf(n[i]) < 0.5:
-			pt[i] = snappedf(pt[i], grid)
+			pt[i] = _caught(pt[i])
 	# H350: on a sloped face the snapped point must stay on the face, or FreeCAD cannot find the face through it:
 	# the coordinate the normal points along follows the others (axis-aligned faces: no change).
 	var k := n.abs().max_axis_index()
@@ -177,6 +181,16 @@ func on_grid(p: Dictionary) -> Dictionary:
 		pt[k] = orig[k] - drift / n[k]
 	p["point"] = pt; p["snap"] = "grid"
 	return p
+
+
+func _grid_on() -> bool:
+	return grid_enabled.call() and not snap_held.call()
+
+
+static func _caught(v: float) -> float:
+	"""A coordinate on its grid line when within GRID_CATCH of a step of it; farther out it stays where it is."""
+	var g := snappedf(v, grid)
+	return g if absf(v - g) <= grid * GRID_CATCH else v
 
 
 static func _on_plane(v: Vector3, plane: Dictionary) -> bool:
@@ -200,6 +214,7 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	with_rects: rectangles' corners and sides count too (drawing on a face).
 	not_on: {"n", "p"}: ignore points on this plane (Push/Pull: the face being pushed).
 	free_guides: the ground is just a fallback here, so permit guides at any elevation."""
+	if snap_held.call(): return {}
 	var verts := {}
 	var edges := {}
 	var arc_midpoints := {}
@@ -617,12 +632,12 @@ func _visible(v: Vector3) -> bool:
 
 func _grid_along(q: Vector3, a: Vector3, b: Vector3) -> Vector3:
 	"""With grid snap on, a point on a straight (axis-aligned) edge lands on the grid along it."""
-	if not grid_enabled.call(): return q
+	if not _grid_on(): return q
 	var u := (b - a).normalized()
 	for i in 3:
 		if absf(absf(u[i]) - 1.0) < 1e-6:
 			var lo := minf(a[i], b[i]); var hi := maxf(a[i], b[i])
-			q[i] = clampf(snappedf(q[i], grid), lo, hi)
+			q[i] = clampf(_caught(q[i]), lo, hi)
 	return q
 
 
@@ -668,7 +683,7 @@ func dir_dest(screen: Vector2, ref: Vector3, dir: Vector3, exclude := "") -> Var
 		var under := pick(screen)
 		if not under.get("hit", false) or under["body"] == exclude: return null
 		t = (under["point"] - ref).dot(dir_v)
-	return ref + dir_v * (snappedf(t, grid) if grid_enabled.call() else roundf(t))
+	return ref + dir_v * (_caught(t) if _grid_on() else roundf(t))
 
 
 func axis_dest(screen: Vector2, ref: Vector3, ax: int, exclude := "") -> Variant:
@@ -682,9 +697,9 @@ func plane_dest(screen: Vector2, ref: Vector3, n: Vector3) -> Variant:
 	var t := (ref - o).dot(n) / den
 	if t <= 0: return null
 	var vec := o + d * t - ref
-	if grid_enabled.call():                                    # snap the distance travelled, not the position
+	if _grid_on():                                             # snap the distance travelled, not the position
 		for i in 3:
-			if absf(n[i]) < 0.5: vec[i] = snappedf(vec[i], grid)
+			if absf(n[i]) < 0.5: vec[i] = _caught(vec[i])
 	return ref + vec
 
 

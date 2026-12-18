@@ -35,7 +35,7 @@ func run() -> void:
 	step = _shown_step()
 	harness._ok("further out, the grid and snap show whole inches", is_equal_approx(step, 25.4)
 		and is_equal_approx(Inference.grid, 25.4), [step, Inference.grid])
-	r = await _click_rect(Vector3(30, 40, 0), Vector3(80, 105, 0))
+	r = await _click_rect(Vector3(30, 27, 0), Vector3(80, 105, 0))
 	harness._ok("further out, a rectangle's corners land on whole inches", _on_step(r, 25.4), r)
 
 	# 3. A metric model at the default zoom snaps as the grid shows.
@@ -46,7 +46,7 @@ func run() -> void:
 	step = _shown_step()
 	harness._ok("a metric model at the default zoom snaps to the step its grid shows",
 		step in Units.GRID_LADDER_METRIC and is_equal_approx(Inference.grid, step), [step, Inference.grid])
-	r = await _click_rect(Vector3(130, 70, 0), Vector3(370, 240, 0))
+	r = await _click_rect(Vector3(130, 70, 0), Vector3(370, 230, 0))
 	harness._ok("a metric rectangle's corners land on the grid shown", _on_step(r, step), [r, step])
 
 	# 4. A typed length is never snapped, whatever the grid shows.
