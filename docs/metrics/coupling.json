@@ -91,16 +91,17 @@
  },
  "worker/model.py": {
   "changed_with": {
+   "docs/protocol.md": 2,
    "viewport/document.gd": 2,
    "viewport/main.gd": 2,
    "viewport/test_document.gd": 1,
-   "viewport/test_reconcile.gd": 1,
-   "viewport/worker_client.gd": 1
+   "viewport/test_reconcile.gd": 1
   },
   "missed_in": [
    "H611",
    "H616",
-   "H620"
+   "H620",
+   "H625"
   ]
  },
  "worker/op_contracts.py": {
