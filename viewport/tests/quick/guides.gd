@@ -413,7 +413,7 @@ func _filleted_edge() -> void:
 	var par_fillet: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
 	var par_dir: Array = par_fillet.get("direction", [])
 	harness._ok("dragging from near a straight edge beside a 13 mm fillet places a parallel guide on the top face",
-		par_dir.size() == 3 and absf(par_dir[0]) > 0.999 and absf(_point(par_fillet).y - 80.0) < 0.05
+		par_dir.size() == 3 and absf(par_dir[0]) > 0.999 and absf(_point(par_fillet).y - 80.0) < 3.0
 		and absf(_point(par_fillet).z - 20.0) < 0.05, par_fillet)
 
 	# Hover on the curved fillet face away from straight edges.

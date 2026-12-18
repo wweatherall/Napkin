@@ -508,6 +508,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | FIT_PAUSE_DEG | `2.0` | Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face | worker/plane_fit.py | I76 | Code |
 | GRID | `10.0` | Grid snap step in millimetres. Its built-in value follows the displayed grid. | viewport/preferences.gd | I03, I03b | Preferences |
 | Grid fade | `Vector2(dist * 1.5 + 0.5, dist * 3.5 + 1.5)` | Where the grid starts and finishes fading out. | viewport/camera_rig.gd | W12 | Code |
+| GRID_CATCH | `1.0 / 3.0` | How close, as a fraction of the grid step, a point must be to a grid line to snap to it. | viewport/inference.gd | T393 | Code |
 | GRID_LINE_PX | `1.0` | Width of grid lines, in points. | viewport/grid.gd | W12 | Code |
 | HOLD | `0.6` | Top of the breathing range (fraction of the wave's travel). | viewport/waves.gd | W07 | Code |
 | HOLD_MS | `300` | Rectangle, Push/Pull, Move: a press held this long also counts as a drag. | viewport/preferences.gd | I43 | Preferences |
