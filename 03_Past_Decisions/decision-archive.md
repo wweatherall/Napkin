@@ -422,6 +422,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T338 | Two separate things (William 2026-12-11 feedback 174016 and 173410; corrected by Willia... | Done |
 | T339 | Model history: genie-out-of-the-bottle effect on open and a small ghost picture per ste... | Done |
 | T343 | Polar rows: Delete and Make Unique (found by H494 and H495; wrong before and after both). | Done |
+| T345 | Linked values the way a spreadsheet links cells (William's model: Apple Numbers): in a ... | Done |
 | T346 | Four bugs from William's feedback, 2026-12-11 22:54-23:02, all in ~/Documents/Napkin/Un... | Done |
 | T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Done |
 | T349 | Mirror suite: press Escape twice after a typed value (T319 made one Escape clear the ke... | Done |
@@ -468,6 +469,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T394 | Fillet radius hint and default (William's bundle ~/Documents/Napkin/Feedback/2026-12-17... | Done |
 | T395 | Edge lines thin with distance (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 ... | Done |
 | T397 | Linked fields with several references and real maths, the Apple Numbers way (William, 2... | Done |
+| T399 | Linked fields, the window half: rounded coloured tokens per reference, the model lights... | Done |
 
 ## Details
 
