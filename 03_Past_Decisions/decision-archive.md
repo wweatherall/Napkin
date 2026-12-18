@@ -470,6 +470,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T395 | Edge lines thin with distance (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 ... | Done |
 | T397 | Linked fields with several references and real maths, the Apple Numbers way (William, 2... | Done |
 | T399 | Linked fields, the window half: rounded coloured tokens per reference, the model lights... | Done |
+| T400 | Build the curved-face grid (T392 proposal, H624): worker face_grid frame, Inference.on_... | Done |
 
 ## Details
 
