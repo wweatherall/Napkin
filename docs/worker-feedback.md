@@ -1517,3 +1517,7 @@
 ### 2026-12-17 23:19 — H618 (codex, 01a28788-23a4-7e60-bf51-b270af162a4e, first submit)
 - **How was working on this job in our code base?** The two feedback bundles and the single-function quick runner made the bugs straightforward to reproduce. I could hold the camera fixed, see the triangles vanish and test the spare drawing separately.
 - **Any improvements you can think of?** Have the feedback reader print a pasteable harness._view call for the saved camera pose. That would save a manual conversion and make visual comparisons repeatable.
+
+### 2026-12-18 01:49 — H624 (claude, 24f25bd7-891c-40dd-a083-6775cee715fa, first submit)
+- **How was working on this job in our code base?** The brief was clear; research on a measured bundle worked well. The probe was cheap because Part rebuilds the arc board from the ops in seconds; the picture needed qlmanage since matplotlib/PIL are absent.
+- **Any improvements you can think of?** Put a note in probes/README that matplotlib and PIL are missing and SVG + qlmanage -t makes a PNG. Not tried: how the grid looks inside the Godot viewport.
