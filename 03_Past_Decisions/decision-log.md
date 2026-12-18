@@ -474,7 +474,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
-| T392 | Screws snap to a grid on curved faces (William's bundle ~/Documents/Napkin/Feedback/202... | On the board (H624) |
+| T392 | Screws snap to a grid on curved faces (William's bundle ~/Documents/Napkin/Feedback/202... | Open |
 | T396 | Component list (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223530: 'boolea... | Open |
 | T398 | Line's chord takes the arrow-key axis/plane locks like the 2-point arc now does (H617 f... | Open |
 

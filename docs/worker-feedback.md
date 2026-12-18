@@ -1537,3 +1537,6 @@
 ### 2026-12-18 01:46 — H623 (claude, 1953b027-e13e-44b4-a911-9030ce494350, first submit)
 - **How was working on this job in our code base?** H623 done (2381cb07, uid 6b59b37b). Board edges and wave edges thin from full width within 1 m to half width at 6 m and beyond (presenter EDGE_TAPER, tunable). Grid, axes, outlines and previews unchanged. Before/after shots: probes/H623-edge-taper-shots/. Quick test passed (1551 viewport checks, all feature suites). Changed from the brief: presenter.gd, board_view.gd, waves.gd, decision-log.md Tunables table; the wave edge shader now uses screen-linear coverage (T326).
 - **Any improvements you can think of?** A far view of a small plank is too small to judge the taper by eye; the far shot should use a larger model or a zoomed crop by default.
+### 2026-12-18 01:49 — H624 (claude, 24f25bd7-891c-40dd-a083-6775cee715fa, first submit)
+- **How was working on this job in our code base?** The brief was clear; research on a measured bundle worked well. The probe was cheap because Part rebuilds the arc board from the ops in seconds; the picture needed qlmanage since matplotlib/PIL are absent.
+- **Any improvements you can think of?** Put a note in probes/README that matplotlib and PIL are missing and SVG + qlmanage -t makes a PNG. Not tried: how the grid looks inside the Godot viewport.
