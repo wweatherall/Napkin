@@ -236,6 +236,108 @@ class HoleActions:
         self.add_edited(changed, bid, c, board)
         return changed
 
+    def hold_blind_holes(self, c, feat):
+        """Before a fillet's radius or a chamfer's size changes (H632): each blind hole drilled on that dress-up's own
+        face, noted by where it sits on the face (not by FreeCAD's names, G08): a fillet's angle round the curve and
+        distance along the edge; a chamfer's share between its two long borders and distance along them. Holes
+        elsewhere, through holes, and holes on the faces the dress-up was cut from are left alone."""
+        old, base = feat.Shape, feat.Base[0].Shape
+        held = []
+        for h in [f for f in c.Group if f.TypeId == "PartDesign::Hole"]:
+            if not getattr(h, "SSOp", "") or h.DepthType != "Dimension" or not h.Profile or not _after(h, feat):
+                continue
+            sk = h.Profile[0]
+            p = sk.Placement.Base
+            rot = sk.Placement.Rotation
+            tol = PICK_TOL + 0.01
+            if _near(old, p) > tol or _near(base, p) <= tol:
+                continue
+            face = min(old.Faces, key=lambda f: f.distToShape(Part.Vertex(p))[0])
+            kind = face.Surface.__class__.__name__
+            if kind == "Cylinder":
+                cyl = face.Surface
+                d = unit(cyl.Axis)
+                rv = p - cyl.Center
+                rad = rv - d * rv.dot(d)
+                held.append(dict(hole=h, sk=sk, kind=kind, rot=rot, d=d, t=p.dot(d), nr=unit(rad), rad=rad.Length,
+                                 r=cyl.Radius, A=cyl.Center))
+            elif kind == "Plane":
+                edges = _long_lines(face)
+                if len(edges) < 2:
+                    continue
+                d = unit(edges[0][1])
+                n = _outward(face, old)
+                off = (p - face.CenterOfMass).dot(n)
+                pin = p - n * off
+                q = [_foot(pin, e) for e in edges[:2]]
+                if q[0] == q[1]:
+                    continue
+                u = unit(_plain_order(edges[:2]))
+                d1, d2 = (pin - q[0]).Length, (pin - q[1]).Length
+                held.append(dict(hole=h, sk=sk, kind=kind, rot=rot, d=d, t=p.dot(d), n=n, off=off, u=u,
+                                 share=d1 / (d1 + d2) if d1 + d2 > TOL else 0.5))
+        return held
+
+    def move_blind_holes(self, held, feat, label, bid):
+        """After the dress-up changed (H632): each held hole's sketch to the same place on the new face, its depth
+        from the surface and its squareness kept. A spot the new face no longer has refuses the change saying so
+        (G10); the caller's transaction takes the edit back."""
+        if not held:
+            return
+        new = feat.Shape
+        base = feat.Base[0].Shape
+        for rec in held:
+            sk, d = rec["sk"], rec["d"]
+            name = rec["hole"].Label
+            gone = OpError(f"{name} sits on {feat.Label}'s face of {label}, and that face has no room for it at the new size",
+                           about=[bid])
+            if rec["kind"] == "Cylinder":
+                faces = [f for f in new.Faces if f.Surface.__class__.__name__ == "Cylinder"
+                         and abs(unit(f.Surface.Axis).dot(d)) > 1 - 1e-6]
+                if not faces:
+                    raise gone
+                def gap(f):
+                    a = f.Surface.Center - rec["A"]
+                    return (a - d * a.dot(d)).Length
+                face = min(faces, key=gap)
+                cyl = face.Surface
+                a = cyl.Center
+                axis_pt = a + d * (rec["t"] - a.dot(d))
+                surface = axis_pt + rec["nr"] * cyl.Radius
+                if face.distToShape(Part.Vertex(surface))[0] > PICK_TOL:
+                    raise gone
+                pos = axis_pt + rec["nr"] * (rec["rad"] + cyl.Radius - rec["r"])
+                rot = rec["rot"]
+            else:
+                cands = []
+                for f in new.Faces:
+                    if f.Surface.__class__.__name__ != "Plane" or _near(base, f.CenterOfMass) <= PICK_TOL:
+                        continue
+                    lines = _long_lines(f)
+                    if len(lines) >= 2 and abs(unit(lines[0][1]).dot(d)) > 1 - 1e-6:
+                        cands.append((_outward(f, new).dot(rec["n"]), f, lines[:2]))
+                cands = [x for x in cands if x[0] > 0.5]
+                if not cands:
+                    raise gone
+                dot, face, lines = max(cands, key=lambda x: x[0])
+                lines.sort(key=lambda e: e[0].dot(rec["u"]))
+                qs = [_at_axial(e, d, rec["t"]) for e in lines]
+                surface = qs[0] + (qs[1] - qs[0]) * rec["share"]
+                if face.distToShape(Part.Vertex(surface))[0] > PICK_TOL:
+                    raise gone
+                n = _outward(face, new)
+                pos = surface + n * rec["off"]
+                rot = rec["rot"]
+                if rec["n"].cross(n).Length > 1e-9:      # Rotation(a, b) of two equal directions is NaN
+                    rot = App.Rotation(rec["n"], n).multiply(rot)
+            sk.Placement = App.Placement(pos, rot)
+        self.doc.recompute()
+        for rec in held:
+            h = rec["hole"]
+            before = h.BaseFeature.Shape.Volume if h.BaseFeature is not None else 0.0
+            if not h.isValid() or h.Shape.isNull() or not h.Shape.Solids or before - h.Shape.Volume < 1e-6:
+                raise OpError(f"{h.Label} would no longer cut {label} on {feat.Label}'s face at the new size", about=[bid])
+
     def reseat_through_holes(self):
         """After every native op (model.apply, H444): a through hole's sketch back on the board's surface. A step put in
         before the hole (a pull made while stepped back, a thicker board) can bury the old face in new material, or a
@@ -298,3 +400,53 @@ def _surface_along(shape, c, n, step=0.01):
     if t is None or abs(t) < TOL:
         return None
     return c + n * t
+
+
+def _near(shape, p):
+    return Part.Compound(shape.Faces).distToShape(Part.Vertex(p))[0]
+
+
+def _after(h, feat):
+    """Whether `feat` is in `h`'s base chain."""
+    cur, seen = h.BaseFeature, set()
+    while cur is not None and cur.Name not in seen:
+        if cur is feat:
+            return True
+        seen.add(cur.Name)
+        cur = getattr(cur, "BaseFeature", None)
+    return False
+
+
+def _outward(face, shape):
+    """A flat face's normal pointing out of `shape` (the side with no material)."""
+    n = unit(face.Surface.Axis)
+    return n * -1 if shape.isInside(face.CenterOfMass + n * 0.01, TOL, False) else n
+
+
+def _long_lines(face):
+    """A flat face's two longest straight borders that run the same way -> [(point, direction)], longest first."""
+    lines = [(e.Length, e.Vertexes[0].Point, e.Vertexes[-1].Point - e.Vertexes[0].Point) for e in face.Edges
+             if e.Curve.__class__.__name__ == "Line"]
+    lines.sort(key=lambda x: -x[0])
+    if not lines:
+        return []
+    d = unit(lines[0][2])
+    same = [(pt, dv) for _, pt, dv in lines if abs(unit(dv).dot(d)) > 1 - 1e-6]
+    return same
+
+
+def _foot(p, line):
+    pt, dv = line
+    dv = unit(dv)
+    return pt + dv * (p - pt).dot(dv)
+
+
+def _plain_order(lines):
+    return lines[1][0] - lines[0][0] - unit(lines[0][1]) * (lines[1][0] - lines[0][0]).dot(unit(lines[0][1]))
+
+
+def _at_axial(line, d, t):
+    """The point on `line` whose coordinate along `d` is `t`."""
+    pt, dv = line
+    dv = unit(dv)
+    return pt + dv * ((t - pt.dot(d)) / dv.dot(d))

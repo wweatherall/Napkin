@@ -1298,8 +1298,10 @@ def apply(model, op):
                 raise ValueError('Enter a distance above zero')
             if obj.TypeId == 'PartDesign::Chamfer' and path == 'Angle' and not 0.0 < value < 90.0:
                 raise ValueError('Enter an angle between 0 and 90 degrees')
+            dressup = obj.TypeId in ('PartDesign::Fillet', 'PartDesign::Chamfer')
+            held = model.hold_blind_holes(obj.getParentGeoFeatureGroup(), obj) if dressup else []   # H632
             setattr(obj, path, value)
-            if obj.TypeId in ('PartDesign::Fillet', 'PartDesign::Chamfer'):
+            if dressup:
                 model.doc.recompute()
                 if not obj.isValid() or obj.Shape.isNull() or not obj.Shape.Solids:
                     from common import OpError, board_label
@@ -1317,6 +1319,8 @@ def apply(model, op):
                         other = model.chamfer_second(s1, s2, ang, faces) if faces else (s1 if s2 is None else s2)
                         raise OpError(model.chamfer_refusal(base_obj.Shape, base_edges, s1, other, label), about=[op['body']])
                     raise OpError(f"FreeCAD couldn't update {obj.Label} on {label}", about=[op['body']])
+                from common import board_label
+                model.move_blind_holes(held, obj, board_label(op['body']), op['body'])
                 from fillet import fillet_label, chamfer_label
                 if obj.TypeId == 'PartDesign::Fillet':
                     obj.Label = fillet_label(float(obj.Radius.Value))
