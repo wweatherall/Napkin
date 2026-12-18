@@ -3347,5 +3347,18 @@ _before, _after = _resume_skips_own()
 check("relaunch: the newest session in the worktree is chosen, unless it is the caller's own",
       _before == "claude --resume integrator-sid" and _after == "claude --resume worker-sid", (_before, _after))
 
+import launch as _launch_rc
+_seen_sid = []
+_orig_cwd = _launch_rc.claude_session_cwd
+_launch_rc.claude_session_cwd = lambda sid, claude_dir=None: (_seen_sid.append(sid), "/tmp")[1]
+try:
+    _cmd = _launch_rc.resume_command("claude", "claude --resume abc-123", "/wt/h900", "/p.txt", space="s",
+                                     root="/r", full=True)
+finally:
+    _launch_rc.claude_session_cwd = _orig_cwd
+check("relaunch with full permissions starts in the session's own folder, found by the id after --resume",
+      _seen_sid == ["abc-123"] and _cmd.startswith("cd /tmp && ") and "--dangerously-skip-permissions" in _cmd,
+      (_seen_sid, _cmd))
+
 print(f"INTEGRATE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary
