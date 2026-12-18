@@ -91,6 +91,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H629 | large (bug route) · 2 | **Ready** | A blind hole into a curved face removes nothing (T404) | [H629](docs/handoff/H629-blind-hole-curved.md) |  |
 
 <!-- end of job table -->
 
