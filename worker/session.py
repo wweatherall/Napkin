@@ -3,7 +3,7 @@
 Owns `IdRegistry` (`accept`, `seed_native` from BodyId/RectId/SSOp/AssemblyId/SSLineId), display units (`set_units`,
 `NapkinUnits` Meta), atomic single-file saves (`save()`: `glb_dirty`, disables `CreateBackupFiles`,
 `<model>.saving.FCStd` -> atomic rename, `NapkinJournal` and `NapkinContentSha256` in Meta, `NapkinFloor.FCStd`
-and `NapkinCheckpoint.FCStd` inside the zip), the drawing's views.json from a throwaway copy (`write_views`, H249), and outside-save reload
+and checkpoints as deltas, `NapkinCheckpoints/<ops>.zip`, inside the zip), the drawing's views.json from a throwaway copy (`write_views`, H249), and outside-save reload
 (`reload_outside()` with `validate_project` snapshot; `copy_outside_aside`, `aside_name`).
 Entry points: sync, _apply, _open_existing, export, save, write_views, reload_outside, copy_outside_aside."""
 import FreeCAD as App
@@ -320,16 +320,96 @@ def _strip_content_sha_from_xml(doc_xml_bytes):
 
 FLOOR_MEMBER = "NapkinFloor.FCStd"
 # A copy of an earlier point in the model's own history, so the first undo after opening rebuilds from it (H468).
+# Files saved before checkpoints were stored as deltas hold the whole copy here; they still open.
 CHECKPOINT_MEMBER = "NapkinCheckpoint.FCStd"
+# Checkpoints as deltas: `NapkinCheckpoints/<ops>.zip` holds `manifest.json` (every member of FreeCAD's save, in order,
+# with its sha256) and only the members whose bytes the file itself doesn't hold. A checkpoint one action back shares
+# nearly every shape file with the file around it, so a whole copy doubled the file (H468 follow-up).
+CHECKPOINT_DIR = "NapkinCheckpoints/"
+# The second, older checkpoint (the anchor) moves up once it is more than this many ops behind the newest, to a point
+# kept from about halfway, so it stays from ANCHOR_GAP / 2 to ANCHOR_GAP ops back: an undo after reopening to any point
+# from it on replays at most ANCHOR_GAP ops, where it replayed every op from the start of the file (H468).
+ANCHOR_GAP = 30
+
+
+def napkin_extra(name):
+    """Members Napkin adds around FreeCAD's own save; none is part of the model's content."""
+    return (name in ("GuiDocument.xml", FLOOR_MEMBER, CHECKPOINT_MEMBER)
+            or name.startswith(("NapkinBranches/", CHECKPOINT_DIR)))
+
+
+def _member_hash(data):
+    """A member's hash in a checkpoint manifest: sha256 cut to 128 bits, against corruption, not attack; a manifest
+    lists every member, and full hashes were a fifth of a delta."""
+    return sha256_bytes(data)[:32]
+
+
+def checkpoint_manifest(data):
+    """[[member, sha256], ...] of an .FCStd's bytes, in its own order: what a delta must give back."""
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        return [[i.filename, _member_hash(z.read(i.filename))] for i in z.infolist()]
+
+
+def manifest_sha256(manifest):
+    return sha256_bytes(json.dumps(manifest, separators=(",", ":")).encode("utf-8"))
+
+
+def _shared_members(zin):
+    """{sha256: member} of the members `finalize_fcstd` and `write_meta_journal` copy byte for byte: a delta may point
+    at these. Document.xml is rewritten on every save, so it never is one."""
+    return {_member_hash(zin.read(name)): name for name in zin.namelist()
+            if name != "Document.xml" and not napkin_extra(name)}
+
+
+def checkpoint_delta(data, manifest, shared):
+    """The stored form of a checkpoint: its manifest and the members `shared` (by hash) doesn't hold."""
+    have = set(shared)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as src, zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as out:
+        out.writestr("manifest.json", json.dumps(manifest, separators=(",", ":")))
+        written = set()
+        for name, sha in manifest:
+            if sha not in have and name not in written:
+                out.writestr("m/" + name, src.read(name))
+                written.add(name)
+    return buf.getvalue()
+
+
+def checkpoint_from_delta(zin, delta, want_manifest_sha):
+    """The checkpoint an .FCStd (open as `zin`) stores as `delta`, as .FCStd bytes, or None when it can't be made whole
+    or doesn't match the manifest the journal names: such a checkpoint is no starting point."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(delta)) as dz:
+            manifest = json.loads(dz.read("manifest.json"))
+            if manifest_sha256(manifest) != want_manifest_sha:
+                return None
+            own = set(dz.namelist())
+            shared = None
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as out:
+                for name, sha in manifest:
+                    if "m/" + name in own:
+                        data = dz.read("m/" + name)
+                    else:
+                        if shared is None:
+                            shared = _shared_members(zin)
+                        if sha not in shared:
+                            return None
+                        data = zin.read(shared[sha])
+                    if _member_hash(data) != sha:
+                        return None
+                    out.writestr(name, data)
+            return buf.getvalue()
+    except (KeyError, ValueError, TypeError, zipfile.BadZipFile):
+        return None
 
 
 def content_sha256(fcstd_path):
-    """Hash of the .FCStd zip's contents excluding GuiDocument.xml, NapkinFloor.FCStd, NapkinCheckpoint.FCStd, and
-    NapkinContentSha256."""
+    """Hash of the .FCStd zip's contents excluding Napkin's additions (`napkin_extra`) and NapkinContentSha256."""
     h = hashlib.sha256()
     with zipfile.ZipFile(fcstd_path, "r") as z:
         for name in sorted(z.namelist()):
-            if name in ("GuiDocument.xml", FLOOR_MEMBER, CHECKPOINT_MEMBER) or name.startswith("NapkinBranches/"):
+            if napkin_extra(name):
                 continue
             data = z.read(name)
             if name == "Document.xml":
@@ -338,14 +418,19 @@ def content_sha256(fcstd_path):
     return h.hexdigest()
 
 
-def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkpoint_bytes=None, branch_files=None):
-    """Inject NapkinContentSha256, GuiDocument.xml, and optional NapkinFloor.FCStd and NapkinCheckpoint.FCStd into a
-    saved .FCStd. The checkpoint is already a zip, so it is stored, not compressed again."""
+def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkpoints=None, branch_files=None,
+                   kept=None):
+    """Inject NapkinContentSha256, GuiDocument.xml, and optional NapkinFloor.FCStd and checkpoints into a saved .FCStd.
+    `checkpoints`: [(ops, FreeCAD's bytes, manifest)], each stored as a delta against this file (`checkpoint_delta`).
+    `kept`: {member: bytes} of Napkin's additions to carry over as they are (`write_meta_journal`). Checkpoints are
+    already zips, so they are stored, not compressed again."""
     csha = content_sha256(fcstd_path)
     tmp_zip = fcstd_path + ".zip"
     try:
         with zipfile.ZipFile(fcstd_path, "r") as zin, zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as zout:
             names = zin.namelist()
+            # Before the copy below: writestr(item) moves each ZipInfo's offsets to the new zip's.
+            shared = _shared_members(zin) if checkpoints else None
             doc_bytes = zin.read("Document.xml")
             root = ET.fromstring(doc_bytes)
             meta_map = root.find("./Properties/Property[@name='Meta']/Map")
@@ -362,7 +447,8 @@ def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkp
             for item in zin.infolist():
                 if branch_files is not None and item.filename.startswith("NapkinBranches/"):
                     continue
-                if item.filename in ("Document.xml", FLOOR_MEMBER, CHECKPOINT_MEMBER):
+                if item.filename in ("Document.xml", FLOOR_MEMBER, CHECKPOINT_MEMBER) or item.filename.startswith(
+                        CHECKPOINT_DIR):
                     continue
                 zout.writestr(item, zin.read(item.filename))
             if "GuiDocument.xml" not in names:
@@ -371,8 +457,12 @@ def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkp
                 zout.writestr("NapkinBranches/" + name, data, compress_type=zipfile.ZIP_STORED)
             if floor_bytes is not None:
                 zout.writestr(FLOOR_MEMBER, floor_bytes)
-            if checkpoint_bytes is not None:
-                zout.writestr(CHECKPOINT_MEMBER, checkpoint_bytes, compress_type=zipfile.ZIP_STORED)
+            for name, data in (kept or {}).items():
+                zout.writestr(name, data, compress_type=zipfile.ZIP_STORED)
+            if checkpoints:
+                for n, data, manifest in checkpoints:
+                    zout.writestr(f"{CHECKPOINT_DIR}{n}.zip", checkpoint_delta(data, manifest, shared),
+                                  compress_type=zipfile.ZIP_STORED)
         os.replace(tmp_zip, fcstd_path)
     except Exception:
         if os.path.exists(tmp_zip):
@@ -443,13 +533,15 @@ def _check_no_legacy_ops(ops, dropped=(), statuses=None):
 
 def write_meta_journal(fcstd_path, j, update_sha=True):
     """Update NapkinJournal (and optionally NapkinContentSha256) in a .FCStd's Document.xml Meta."""
-    floor_bytes = checkpoint_bytes = None
+    floor_bytes = None
+    kept = {}
     tmp_zip = fcstd_path + ".meta.tmp"
     with zipfile.ZipFile(fcstd_path, "r") as zin, zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as zout:
         if FLOOR_MEMBER in zin.namelist():
             floor_bytes = zin.read(FLOOR_MEMBER)
-        if CHECKPOINT_MEMBER in zin.namelist():
-            checkpoint_bytes = zin.read(CHECKPOINT_MEMBER)
+        for name in zin.namelist():         # checkpoints, whole (old files) or deltas: their shared members stay as they are
+            if name == CHECKPOINT_MEMBER or name.startswith(CHECKPOINT_DIR):
+                kept[name] = zin.read(name)
         root = ET.fromstring(zin.read("Document.xml"))
         meta_map = root.find("./Properties/Property[@name='Meta']/Map")
         for item in list(meta_map.findall("Item")):
@@ -465,7 +557,7 @@ def write_meta_journal(fcstd_path, j, update_sha=True):
             zout.writestr(item, zin.read(item.filename))
     os.replace(tmp_zip, fcstd_path)
     if update_sha:
-        finalize_fcstd(fcstd_path, floor_bytes=floor_bytes, checkpoint_bytes=checkpoint_bytes)
+        finalize_fcstd(fcstd_path, floor_bytes=floor_bytes, kept=kept)
 
 
 def file_rev(path):
@@ -590,6 +682,9 @@ class Session:
         self.floor_copy = None     # {"sha256", "ops"} of NapkinFloor.FCStd when the floor came from FreeCAD (A38)
         self._floor_bytes = None   # bytes of the floor snapshot, embedded in .FCStd on save (A42)
         self._autosaves = []       # (applied entries, FCStd bytes as FreeCAD saved them), oldest first
+        self._anchor = None        # an older rebuild point kept past the autosave copies, saved as a checkpoint (H468)
+        self._next_anchor = None   # the point the anchor moves up to, about halfway between it and the newest
+        self._manifests = {}       # id(bytes) -> (bytes, checkpoint_manifest): a point's manifest is worked out once
         self.branch_files = {}
         self.external = False
         self.rev = 0
@@ -752,29 +847,46 @@ class Session:
         self.glb_dirty = True
 
     def _load_checkpoint(self, j):
-        """The saved copy of an earlier point in this history (H468), as the oldest rebuild starting point: the first
-        undo into the history from before opening starts from it, not from an empty document. Used only when the
-        journal names it, its hash matches, and it sits at or above the undo floor; `_rebuild` still checks that it
-        is a prefix of the target. Its op count is the journal's; reopening keeps only ok ops, so it is counted in
-        the entries opening made from them."""
-        cp = j.get("checkpoint")
-        if not isinstance(cp, dict):
-            return
-        n, ops, statuses = cp.get("ops"), list(j.get("ops", [])), list(j.get("status", []))
-        if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= min(len(ops), len(statuses)):
-            return
-        m = sum(1 for op, st in zip(ops[:n], statuses[:n]) if st.get("status") == "ok" or is_legacy_op(op))
-        if not self.undo_floor <= m < len(self.applied):
-            return
+        """The saved copies of earlier points in this history (H468), as the oldest rebuild starting points: an undo
+        into the history from before opening starts from the newest one at or before its target, not from an empty
+        document. Used only when the journal names them, they match it, and they sit at or above the undo floor;
+        `_rebuild` still checks that one is a prefix of the target. Their op counts are the journal's; reopening keeps
+        only ok ops, so they are counted in the entries opening made from them. The older one stays as the anchor."""
+        ops, statuses = list(j.get("ops", [])), list(j.get("status", []))
+
+        def entries(n):
+            if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= min(len(ops), len(statuses)):
+                return None
+            m = sum(1 for op, st in zip(ops[:n], statuses[:n]) if st.get("status") == "ok" or is_legacy_op(op))
+            return m if self.undo_floor <= m < len(self.applied) else None
+
+        found = []
         try:
             with zipfile.ZipFile(self.path, "r") as z:
-                if CHECKPOINT_MEMBER not in z.namelist() or z.getinfo(CHECKPOINT_MEMBER).file_size > AUTOSAVE_BYTES:
-                    return
-                data = z.read(CHECKPOINT_MEMBER)
+                names = set(z.namelist())
+                for cp in j.get("checkpoints") or ():
+                    member = f"{CHECKPOINT_DIR}{cp.get('ops') if isinstance(cp, dict) else ''}.zip"
+                    if not isinstance(cp, dict) or member not in names or (m := entries(cp.get("ops"))) is None:
+                        continue
+                    if z.getinfo(member).file_size > AUTOSAVE_BYTES:
+                        continue
+                    data = checkpoint_from_delta(z, z.read(member), cp.get("manifest"))
+                    if data is not None and len(data) <= AUTOSAVE_BYTES:
+                        found.append((m, data))
+                cp = j.get("checkpoint")         # a file saved before deltas: one whole copy
+                if (not found and isinstance(cp, dict) and CHECKPOINT_MEMBER in names
+                        and (m := entries(cp.get("ops"))) is not None
+                        and z.getinfo(CHECKPOINT_MEMBER).file_size <= AUTOSAVE_BYTES):
+                    data = z.read(CHECKPOINT_MEMBER)
+                    if sha256_bytes(data) == cp.get("sha256"):
+                        found.append((m, data))
         except (OSError, zipfile.BadZipFile):
             return
-        if sha256_bytes(data) == cp.get("sha256"):
-            self._autosaves = [(self.applied[:m], data)]
+        found.sort(key=lambda pair: pair[0])
+        points = [(self.applied[:m], data) for m, data in found]
+        if len(points) > 1:
+            self._anchor = points[0]
+        self._autosaves = points[-1:]
 
     def _opened_tree(self, j, opened):
         """The history tree a journal holds (H431). A journal before 0.2 has none: its ops are one path. A file
@@ -1017,7 +1129,7 @@ class Session:
                 "removed": sorted(b for b in before if b not in after),
                 "dropped": [d["op"] for d in gone], "boards": boards}
 
-    def _journal(self, rev, checkpoint=None):
+    def _journal(self, rev, checkpoints=()):
         j = {"format": JOURNAL_FORMAT, "rev": rev,
              "ops": [e["op"] for e in self.applied],
              "status": [{k: e[k] for k in ("status", "changed", "message", "ms") if k in e} for e in self.applied],
@@ -1025,8 +1137,8 @@ class Session:
              "reserved_ids": sorted(self.ids.reserved), "id_owners": self.ids.owners}
         if self.floor_copy is not None:
             j["floor_copy"] = dict(self.floor_copy)
-        if checkpoint is not None:
-            j["checkpoint"] = {"sha256": sha256_bytes(checkpoint[1]), "ops": checkpoint[0]}
+        if checkpoints:
+            j["checkpoints"] = [{"ops": n, "manifest": manifest_sha256(manifest)} for n, _, manifest in checkpoints]
         j["tree"] = self.tree
         return j
 
@@ -1079,7 +1191,7 @@ class Session:
             App.closeActiveTransaction(abort)
 
     def _rebuild(self, ops, keys):
-        for entries, data in reversed(self._autosaves):
+        for entries, data in reversed(self._rebuild_points()):
             if len(entries) >= self.undo_floor and [e["key"] for e in entries] == keys[:len(entries)]:
                 break
         else:
@@ -1422,14 +1534,14 @@ class Session:
             meta["NapkinKeepToken"] = str(keep_token)
         else:
             meta.pop("NapkinKeepToken", None)
-        checkpoint = self._pick_checkpoint()
-        meta["NapkinJournal"] = json.dumps(self._journal(self.rev, checkpoint), separators=(",", ":"))
+        checkpoints = self._pick_checkpoints()
+        meta["NapkinJournal"] = json.dumps(self._journal(self.rev, checkpoints), separators=(",", ":"))
         meta.pop("NapkinContentSha256", None)
         self.doc.Meta = meta
         tmp = saving_path(self.path)
         try:
             guard = {"expected_sig": expected_sig} if expected_sig is not None else {}
-            data = self._write(tmp, outdir, checkpoint and checkpoint[1], **guard)
+            data = self._write(tmp, outdir, checkpoints, **guard)
         except Exception:
             self.rev -= 1           # a failed save leaves the revision where it was: the retry saves this one (T79)
             self.doc.Meta = prev_meta
@@ -1475,18 +1587,51 @@ class Session:
             self.doc.Meta, self.doc.Label = meta, label
         return saving
 
-    def _pick_checkpoint(self):
-        """(ops, bytes): the newest rebuild starting point of an earlier point in this history, at or above the undo
-        floor, to keep inside the file (H468), or None. Statuses must match too: a copy where an op failed isn't one
-        where it worked."""
-        here = [(e["key"], e["status"]) for e in self.applied]
-        for entries, data in reversed(self._autosaves):
-            n = len(entries)
-            if self.undo_floor <= n < len(here) and [(e["key"], e["status"]) for e in entries] == here[:n]:
-                return n, data
-        return None
+    def _rebuild_points(self):
+        """Every kept rebuild starting point, oldest first: the anchors and the autosave copies."""
+        points = list(self._autosaves)
+        for extra in (self._anchor, self._next_anchor):
+            if extra is not None and all(extra[1] is not data for _, data in points):
+                points.append(extra)
+        return sorted(points, key=lambda point: len(point[0]))
 
-    def _write(self, tmp, outdir, checkpoint_bytes=None, expected_sig=None):
+    def _pick_checkpoints(self):
+        """[(ops, bytes, manifest)] to keep inside the file (H468), oldest first: the newest rebuild starting point of an
+        earlier point in this history, at or above the undo floor, and the anchor, an older one kept until it is more
+        than ANCHOR_GAP ops behind the newest, when the newest becomes the anchor. Statuses must match too: a copy
+        where an op failed isn't one where it worked. Sets the anchor the next save starts from."""
+        here = [(e["key"], e["status"]) for e in self.applied]
+
+        def fits(point):
+            n = len(point[0])
+            return self.undo_floor <= n < len(here) and [(e["key"], e["status"]) for e in point[0]] == here[:n]
+
+        valid = [point for point in self._rebuild_points() if fits(point)]
+        if not valid:
+            self._anchor = self._next_anchor = None
+            return []
+        newest = valid[-1]
+        anchor = self._anchor if self._anchor is not None and fits(self._anchor) else valid[0]
+        later = self._next_anchor if self._next_anchor is not None and fits(self._next_anchor) else None
+        if later is None and len(newest[0]) - len(anchor[0]) >= ANCHOR_GAP // 2:
+            later = newest
+        if len(newest[0]) - len(anchor[0]) > ANCHOR_GAP:
+            anchor, later = (later, None) if later is not None and later[1] is not anchor[1] else (newest, None)
+        self._anchor, self._next_anchor = anchor, later
+        kept = [newest] if len(anchor[0]) >= len(newest[0]) else [anchor, newest]     # one copy per point
+        manifests = {}
+        for _, data in kept:
+            cached = self._manifests.get(id(data))
+            if cached is None or cached[0] is not data:
+                try:
+                    cached = (data, checkpoint_manifest(data))
+                except (zipfile.BadZipFile, ValueError):     # not a zip: no starting point, and no reason to fail a save
+                    continue
+            manifests[id(data)] = cached
+        self._manifests = manifests
+        return [(len(entries), data, manifests[id(data)][1]) for entries, data in kept if id(data) in manifests]
+
+    def _write(self, tmp, outdir, checkpoints=(), expected_sig=None):
         """Write atomically, then return the bytes FreeCAD saved, before Napkin's additions, if they fit in the
         autosave cache: a rebuild opens them, and one kept as the next save's checkpoint holds no checkpoint itself."""
         folder = os.path.dirname(self.path)
@@ -1509,7 +1654,7 @@ class Session:
         with open(tmp, "rb") as raw:
             data = raw.read() if os.fstat(raw.fileno()).st_size <= AUTOSAVE_BYTES else None
         floor_bytes = self._floor_bytes if self.floor_copy is not None else None
-        finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes, box=box, checkpoint_bytes=checkpoint_bytes,
+        finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes, box=box, checkpoints=checkpoints,
                        branch_files=self.branch_files)
         # Read after the rename, through the descriptor for the exact file we wrote. FreeCAD can also save here.
         with open(tmp, "rb") as saved:
@@ -1572,6 +1717,8 @@ class Session:
     def clear_autosaves(self):
         """Discard saved rebuild starting points when a model is replaced or released."""
         self._autosaves = []
+        self._anchor = self._next_anchor = None
+        self._manifests = {}
 
     def close(self):
         self.clear_autosaves()
