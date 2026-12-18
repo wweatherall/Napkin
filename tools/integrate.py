@@ -55,6 +55,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -895,6 +896,23 @@ def commit_drawings(root, say=print):
     return names
 
 
+def commit_godot_uids(root, say=print):
+    """Godot writes a .uid beside each script it loads; a test run on main leaves one untracked for each script a job
+    merged without its .uid. Those whose script is tracked are committed as they are, like the 162 already kept."""
+    out = git("ls-files", "--others", "--exclude-standard", "-z", "--", "viewport", root=root).stdout
+    names = [n for n in out.split("\0") if n.endswith(".uid")
+             and not git("ls-files", "--error-unmatch", "--", n[:-4], root=root).returncode]
+    if not names:
+        return []
+    git("add", "--", *names, root=root)
+    message = f"Godot's .uid files for {len(names)} tracked script{'s' if len(names) > 1 else ''}"
+    if git("-c", "core.hooksPath=.githooks", "commit", "-q", "-m", message, "--", *names, root=root).returncode:
+        say("couldn't commit Godot's .uid files: commit them by hand")
+        return []
+    say(f"committed {message}")
+    return names
+
+
 def check_start(s):
     root, name, branch, jid, say = s.root, s.name, s.branch, s.jid, s.say
     if not integrator.touch(integrator.lock_path(root), name, out=say):
@@ -902,6 +920,7 @@ def check_start(s):
     if git("branch", "--show-current", root=root).stdout.strip() != "main":
         say("run this in the checkout that has main"); return s.stop(1)
     commit_drawings(root, say)
+    commit_godot_uids(root, say)
     if git("status", "--porcelain", "--untracked-files=no", root=root).stdout.strip():
         say("main has uncommitted changes: commit or put them away first"); return s.stop(1)
     if git("rev-parse", "-q", "--verify", "MERGE_HEAD", root=root).returncode != 0 and os.path.isfile(state_file(root)):
@@ -989,7 +1008,7 @@ def move_conflict_to_branch(s, left):
     git("merge", "--abort", root=root)
     git("reset", "--hard", "HEAD", root=root)    # main was clean at the start; drop what settling steps rewrote
     wt = branch_worktree(root, branch)
-    again = f"commit the settled files, then run MERGE_JOB.py {branch} --as {s.name} again"
+    again = f"commit the settled files, then run MERGE_JOB.py {branch} --as {shlex.quote(s.name)} again"
     if not wt:
         say(f"conflicts to settle by hand: {', '.join(left)}. Main is clean (merge aborted); {branch} has no worktree: "
             f"check it out, git merge main there, settle, and {again}")
@@ -1650,7 +1669,7 @@ def _run_batch_gate(root, pre_batch, jobs, name, argv, say, skipped=()):
         job.record_journal(root, f"batch gate failed for {', '.join(i['jid'] for i in jobs)}: "
                                  f"reset main to {pre_batch[:7]} (nothing pushed)")
         for item in jobs:
-            print(f"  python3 tools/MERGE_JOB.py {item['branch']} --as {name}")
+            print(f"  python3 tools/MERGE_JOB.py {item['branch']} --as {shlex.quote(name)}")
         _list_skipped(skipped, name, say)
         return False
     return True
@@ -1663,7 +1682,7 @@ def _list_skipped(skipped, name, say):
     say(f"{len(skipped)} left unmerged:")
     for item in skipped:
         print(f"  {item['jid']} ({item['branch']}): {item['why']}")
-        print(f"    python3 tools/MERGE_JOB.py {item['branch']} --as {name}")
+        print(f"    python3 tools/MERGE_JOB.py {item['branch']} --as {shlex.quote(name)}")
 
 
 def _drop_job(root, head, untracked_before, branch=None):
@@ -1760,6 +1779,7 @@ def batch_main(argv):
         say("run this in the checkout that has main")
         return 1
     commit_drawings(root, say)
+    commit_godot_uids(root, say)
     if git("status", "--porcelain", "--untracked-files=no", root=root).stdout.strip():
         say("main has uncommitted changes: commit or put them away first")
         return 1

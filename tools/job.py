@@ -3049,7 +3049,7 @@ def tick(cwd, out=print, now=None, session="<your session>", pid_alive=None, pro
         kind, jid = key[0], key[1] if len(key) > 1 else ""
         if kind == "done":
             todo.append((line, f"python3 tools/job.py review {jid}   (read it), then python3 tools/MERGE_JOB.py "
-                               f"{jid_branch(st, jid)} --as {session}   (or MERGE_THE_BATCH.py)"))
+                               f"{jid_branch(st, jid)} --as {shlex.quote(session)}   (or MERGE_THE_BATCH.py)"))
         elif kind == "waiting":
             todo.append((line, f'python3 tools/ANSWER_A_WORKERS_QUESTION.py {jid} "<answer>"'))
         elif kind in ("stale", "quota_relaunch_failed"):
@@ -3856,7 +3856,7 @@ def hold_job(cwd, jid, why, session, out=print):
             out(f"released {jid}")
         else:
             holds[jid] = why
-            out(f"holding {jid}: {why} (waiter ignores it until: job.py hold {jid} --release --as {session})")
+            out(f"holding {jid}: {why} (waiter ignores it until: job.py hold {jid} --release --as {shlex.quote(session)})")
         _write_json_file(hopper_seen_path(root), rec)
     return True
 
@@ -4250,7 +4250,7 @@ def wake_open_integrator(root, live, detail, now, out=print, typer=None, codex_q
             pending = _make_pending(holder, kind, reason_list, detail, now, seen_ts, waiter["state"], waiter.get("pid"))
 
     if holder:
-        line = (f"[hopper] {detail}. Integrator {holder}: run python3 tools/INTEGRATOR_TICK.py --as {holder}, "
+        line = (f"[hopper] {detail}. Integrator {holder}: run python3 tools/INTEGRATOR_TICK.py --as {shlex.quote(holder)}, "
                 f"handle the queue, then run python3 02_Habits/WHEN_YOU_START_THE_HOPPER_WAIT_FOR_IT.py in the background.")
     else:
         line = (f"[hopper] Work has paused: {detail}. If you hold the integrator lock: review, answer and merge, then run "

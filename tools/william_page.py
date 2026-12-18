@@ -220,7 +220,8 @@ def status():
         return "William's page: never published (python3 tools/william_page.py render, then publish_files)"
     line = f"William's page: {st['slug']} "
     if st.get("hash") != digest:
-        return line + "OUT OF DATE: python3 tools/william_page.py render, publish_files, then `published`; read its comments"
+        return line + ("OUT OF DATE: python3 tools/william_page.py render, publish_files, then "
+                       f"python3 tools/william_page.py published {st['slug']} <the new version>; read its comments")
     return line + "current; read its comments (read_comments)"
 
 
