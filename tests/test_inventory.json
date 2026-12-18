@@ -1882,7 +1882,7 @@
       "parsed": true
     },
     {
-      "file": "worker/test_drawing_ids.py",
+      "file": "worker/test_drawing_sheet.py",
       "suite": "worker",
       "runner": "python3",
       "seconds": 1.419,
@@ -5852,7 +5852,7 @@
     },
     {
       "name": "a failed op on the drawing is named pp7",
-      "file": "worker/test_drawing_ids.py"
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "a failed reload export keeps the last viewport export intact",
@@ -8896,7 +8896,7 @@
     },
     {
       "name": "drawing.py runs on the fixture",
-      "file": "worker/test_drawing_ids.py"
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "dry run: reports the number and the rename, changes nothing",
@@ -15296,11 +15296,11 @@
     },
     {
       "name": "the cut list names a board without a component b3, not its random ID; old IDs stay as they are",
-      "file": "worker/test_drawing_ids.py"
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "the cut list's ids column has no random part",
-      "file": "worker/test_drawing_ids.py"
+      "file": "worker/test_drawing_sheet.py"
     },
     {
       "name": "the detached copy still receives the hole cut through another instance",

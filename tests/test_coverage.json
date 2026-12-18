@@ -2517,15 +2517,16 @@
       ]
     },
     {
-      "file": "worker/test_drawing_ids.py",
+      "file": "worker/test_drawing_sheet.py",
       "suite": "worker",
       "runner": "python3",
-      "seconds": 0.243,
+      "seconds": 0.315,
       "parsed": true,
-      "check_count": 6,
-      "line_count": 368,
+      "check_count": 73,
+      "line_count": 1044,
       "unique_line_count": 0,
       "functions": [
+        "worker/drawing.py:_stage_copy",
         "worker/drawing.py:clear_stale",
         "worker/drawing.py:dim_h",
         "worker/drawing.py:dim_v",
@@ -2533,13 +2534,48 @@
         "worker/drawing.py:fmt",
         "worker/drawing.py:paper_box",
         "worker/drawing.py:place",
+        "worker/drawing.py:publish_to_dest",
         "worker/drawing.py:short_id",
+        "worker/drawing.py:valid_cutlist_file",
+        "worker/drawing.py:valid_pdf_file",
+        "worker/drawing.py:valid_png_file",
         "worker/drawing.py:write_with_qt",
         "worker/journal_file.py:read_journal",
         "worker/journal_file.py:validate_journal",
+        "worker/materials.py:card_text",
+        "worker/materials.py:install",
         "worker/materials.py:library",
         "worker/materials.py:material_uuid",
-        "worker/test_drawing_ids.py:check"
+        "worker/materials.py:write_library",
+        "worker/test_drawing_sheet.py:FakeCairo.__init__",
+        "worker/test_drawing_sheet.py:FakeCairo.svg2pdf",
+        "worker/test_drawing_sheet.py:FakeCairo.svg2png",
+        "worker/test_drawing_sheet.py:check",
+        "worker/test_drawing_sheet.py:failing",
+        "worker/test_drawing_sheet.py:failing.call",
+        "worker/test_drawing_sheet.py:fake_qt",
+        "worker/test_drawing_sheet.py:fake_qt.Obj.__eq__",
+        "worker/test_drawing_sheet.py:fake_qt.Obj.__init__",
+        "worker/test_drawing_sheet.py:fake_qt.QGuiApplication.__init__",
+        "worker/test_drawing_sheet.py:fake_qt.QGuiApplication.instance",
+        "worker/test_drawing_sheet.py:fake_qt.QImage.__init__",
+        "worker/test_drawing_sheet.py:fake_qt.QImage.fill",
+        "worker/test_drawing_sheet.py:fake_qt.QImage.save",
+        "worker/test_drawing_sheet.py:fake_qt.QPainter.begin",
+        "worker/test_drawing_sheet.py:fake_qt.QPainter.end",
+        "worker/test_drawing_sheet.py:fake_qt.QPdfWriter.__init__",
+        "worker/test_drawing_sheet.py:fake_qt.QPdfWriter.setPageMargins",
+        "worker/test_drawing_sheet.py:fake_qt.QPdfWriter.setPageSize",
+        "worker/test_drawing_sheet.py:fake_qt.QPdfWriter.setResolution",
+        "worker/test_drawing_sheet.py:fake_qt.QSvgRenderer.__init__",
+        "worker/test_drawing_sheet.py:fake_qt.QSvgRenderer.isValid",
+        "worker/test_drawing_sheet.py:fake_qt.QSvgRenderer.render",
+        "worker/test_drawing_sheet.py:fcstd",
+        "worker/test_drawing_sheet.py:files",
+        "worker/test_drawing_sheet.py:golden",
+        "worker/test_drawing_sheet.py:png_bytes",
+        "worker/test_drawing_sheet.py:run_drawing",
+        "worker/test_drawing_sheet.py:write"
       ]
     },
     {
@@ -10959,12 +10995,15 @@
   "zero_unique_tests": [
     "tools/test_test_scope.py",
     "worker/test_combos.py",
-    "worker/test_drawing_ids.py",
+    "worker/test_drawing_sheet.py",
     "worker/test_native.py"
   ],
   "timing": {
     "traced_seconds": 952.11,
     "untraced_seconds": 1041.47,
     "slowdown": 0.91
-  }
+  },
+  "partial_since_full": [
+    "worker/test_drawing_sheet.py"
+  ]
 }

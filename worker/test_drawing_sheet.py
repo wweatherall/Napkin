@@ -596,6 +596,10 @@ check("a short model: no legs, no seat height; part cards start at 210 mm, 44 x 
       == ["600", "149", "400", "400"] and rects == [("16.00", "213.00", "44.00", "64.00"), ("64.00", "213.00", "44.00", "64.00")]
       and scales == ["0.25)", "0.25)"], (err, rects, scales))
 os.remove(os.path.join(out, "part_views.json"))
+write(os.path.join(out, "bodies.json"), json.dumps(bodies[2:3]))
+nd, err, _ = run_drawing([out, model], cairo=FakeCairo())
+one = list(csv.DictReader(open(os.path.join(out, "cutlist.csv"), newline=""))) if err is None else []
+check("a single board makes a one-row cut list", [r["part"] for r in one] == ["Top"], (err, one))
 nd, err, _ = run_drawing([out, model])
 check("no part views: no part cards", err is None and "PARTS (NTS)" not in open(os.path.join(out, "drawing.svg")).read(), err)
 
