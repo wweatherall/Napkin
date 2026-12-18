@@ -1849,7 +1849,7 @@ def _extract_agy_tool_strings(row):
     return " ".join(parts)
 
 
-def _find_gemini_conv(wt, taken=None, session=None, agy_brain=None):
+def _find_gemini_conv(wt, taken=None, session=None, agy_brain=None, exclude=()):
     brain = os.path.expanduser(agy_brain) if agy_brain else os.environ.get(
         "AGY_BRAIN_DIR", os.path.expanduser("~/.gemini/antigravity-cli/brain")
     )
@@ -1898,8 +1898,10 @@ def _find_gemini_conv(wt, taken=None, session=None, agy_brain=None):
                             touches_wt = True
         except OSError:
             continue
-        if not is_int and touches_wt:
+        if not is_int and touches_wt and conv_id not in exclude:
             matched.append(conv_id)
+    if env_conv in exclude:
+        env_conv = None
     if env_conv and env_conv in matched:
         return env_conv
     if session and session in matched:
@@ -1909,9 +1911,10 @@ def _find_gemini_conv(wt, taken=None, session=None, agy_brain=None):
     return env_conv
 
 
-def _find_claude_session(wt, taken=None, session=None, claude_dir=None):
+def _find_claude_session(wt, taken=None, session=None, claude_dir=None, exclude=()):
     cdir = claude_dir if claude_dir is not None else os.environ.get("CLAUDE_USAGE_DIR", "/Users/Will/Sites/claude-usage")
     env_sid = os.environ.get("CLAUDE_CODE_SESSION_ID") if claude_dir is None else None
+    env_sid = None if env_sid in exclude else env_sid
     spath = os.path.join(os.path.expanduser(cdir), "sessions.jsonl") if cdir else ""
     matched = []
     if spath and os.path.isfile(spath):
@@ -1927,7 +1930,7 @@ def _find_claude_session(wt, taken=None, session=None, claude_dir=None):
                     ts = _parse_ts(row.get("ts"))
                     if taken is not None and ts is not None and ts < taken - 60:
                         continue
-                    if _path_in(row.get("cwd"), wt) and row.get("session_id"):
+                    if _path_in(row.get("cwd"), wt) and row.get("session_id") and row["session_id"] not in exclude:
                         matched.append((ts or 0.0, row["session_id"]))
         except OSError:
             pass
@@ -1940,9 +1943,10 @@ def _find_claude_session(wt, taken=None, session=None, claude_dir=None):
     return env_sid
 
 
-def _find_codex_session(wt, taken=None, session=None, codex_dir=None):
+def _find_codex_session(wt, taken=None, session=None, codex_dir=None, exclude=()):
     cdir = codex_dir if codex_dir is not None else os.environ.get("CODEX_SESSIONS_DIR", os.path.expanduser("~/.codex/sessions"))
     env_sid = (os.environ.get("CODEX_SESSION_ID") or os.environ.get("CODEX_THREAD_ID")) if codex_dir is None else None
+    env_sid = None if env_sid in exclude else env_sid
     files = []
     if cdir and os.path.isdir(os.path.expanduser(cdir)):
         pattern = os.path.join(os.path.expanduser(cdir), "**", "rollout-*.jsonl")
@@ -1965,7 +1969,7 @@ def _find_codex_session(wt, taken=None, session=None, codex_dir=None):
                     continue
                 payload = meta.get("payload") or {}
                 sid = payload.get("id")
-                if not sid:
+                if not sid or sid in exclude:
                     continue
                 if _path_in(payload.get("cwd"), wt):
                     cwd_matches.append(sid)
@@ -1984,17 +1988,20 @@ def _find_codex_session(wt, taken=None, session=None, codex_dir=None):
     return env_sid
 
 
-def find_resume_command(agent, worktree, taken=None, session=None, claude_dir=None, agy_brain=None, codex_dir=None):
-    """Find the session's resume command from the agent's transcript/rollout matching `worktree` (H207)."""
+def find_resume_command(agent, worktree, taken=None, session=None, claude_dir=None, agy_brain=None, codex_dir=None,
+                        exclude=()):
+    """Find the session's resume command from the agent's transcript/rollout matching `worktree` (H207). Sessions in
+    `exclude` are never chosen: the integrator relaunching a job passes its own, since looking inside the job's
+    worktree logs the integrator's session there too."""
     wt = os.path.realpath(worktree) if worktree else None
     if agent == "gemini":
-        cid = _find_gemini_conv(wt, taken=taken, session=session, agy_brain=agy_brain)
+        cid = _find_gemini_conv(wt, taken=taken, session=session, agy_brain=agy_brain, exclude=exclude)
         return f"agy --conversation {cid}" if cid else None
     if agent == "claude":
-        sid = _find_claude_session(wt, taken=taken, session=session, claude_dir=claude_dir)
+        sid = _find_claude_session(wt, taken=taken, session=session, claude_dir=claude_dir, exclude=exclude)
         return f"claude --resume {sid}" if sid else None
     if agent == "codex":
-        sid = _find_codex_session(wt, taken=taken, session=session, codex_dir=codex_dir)
+        sid = _find_codex_session(wt, taken=taken, session=session, codex_dir=codex_dir, exclude=exclude)
         return f"codex resume {sid}" if sid else None
     return None
 
@@ -3616,8 +3623,17 @@ def _relaunch_session(root, jid, j, now, out, launcher, closer, finder, event_te
     Returns 0 on success, 2 when no session can be found to resume, or 1 on launch failure."""
     import launch
     agent = j.get("agent")
-    finder = finder or find_resume_command
-    resume_cmd = j.get("resume_cmd") or finder(agent, j.get("worktree"), taken=j.get("taken"), session=j.get("session"))
+    # Never resume the caller's own session: an integrator that looked inside the job's worktree is logged there too.
+    own = set(_caller_sessions())
+    resume_cmd = j.get("resume_cmd")
+    if resume_cmd and any(sid in resume_cmd for sid in own):
+        resume_cmd = None
+    if not resume_cmd:
+        kw = {"exclude": own} if finder is None else {}
+        resume_cmd = (finder or find_resume_command)(agent, j.get("worktree"), taken=j.get("taken"),
+                                                     session=j.get("session"), **kw)
+    if resume_cmd and any(sid in resume_cmd for sid in own):
+        resume_cmd = None
     if not resume_cmd:
         out(f"refused: no session to resume for {jid} ({agent}); relaunch it by hand")
         return 2
