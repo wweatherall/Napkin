@@ -810,7 +810,7 @@ uof.update_paths([upg_path])
 reopened = Session(upg_path)
 check('T162 updated file keeps upgraded journal ops and dropped entries without changing IDs',
       reopened.applied[-1]['op'] == upg_fit and 'mode' not in reopened.applied[-1]['op']
-      and reopened.dropped[0]['op'] == {'id': 'ufit_drop', 'type': 'unfit', 'body': 'b1', 'axis': 2, 'value': '40 mm'}
+      and reopened.dropped == [] and reopened.tree['branches'][0]['op'] == {'id': 'ufit_drop', 'type': 'unfit', 'body': 'b1', 'axis': 2, 'value': '40 mm'}
       and abs(reopened.model.world_shape(reopened.model.body('b1')).Volume - fitted_vol) < 0.01)
 how_same, _ = reopened.sync([e['op'] for e in reopened.applied])
 check('T162 sync with upgraded ops after open does nothing (no undo or rebuild)',
@@ -831,7 +831,7 @@ reopened.close()
 
 saved_j = read_journal(upg_path)
 check('T162 first save after open writes upgraded ops to the journal',
-      saved_j['ops'][-1] == upg_fit and saved_j['dropped'][0]['op']['type'] == 'unfit')
+      saved_j['ops'][-1] == upg_fit and saved_j['tree']['branches'][0]['op']['type'] == 'unfit')
 
 # H441: a board's Rotation (under Position) turns the whole board with all its edits: the Body's Placement, about the
 # board's normal through its middle, never its first sketch alone (William: "should not the whole board with all its

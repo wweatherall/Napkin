@@ -304,6 +304,20 @@ def archive_tree(tree, ops, ok, rev, at):
     return {**empty_tree(), "archived": archived}
 
 
+def add_branch(tree, parent, ops):
+    """Napkin's own actions FreeCAD's save didn't have (H640, A72): a chain of branch nodes under `parent` (a node of the
+    current path, or the root: the undo floor), each node's op one of `ops`. Nothing is lost and going to the last node
+    replays them. Returns the node IDs made, in order."""
+    taken = {ROOT, *tree.get("path", []), *(b["id"] for b in tree.get("branches", []))}
+    keys = []
+    for op in ops:
+        key = _unique(str(op.get("id") or "op"), taken)
+        taken.add(key)
+        tree.setdefault("branches", []).append({"id": key, "parent": keys[-1] if keys else parent, "op": op})
+        keys.append(key)
+    return keys
+
+
 def tree_ops(tree):
     """Every op the tree keeps off the current path (branches and archived epochs): their IDs stay reserved."""
     out = [b["op"] for b in tree.get("branches", [])]

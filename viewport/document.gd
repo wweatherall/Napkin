@@ -34,6 +34,7 @@ signal predictions_restored(steps: Array, state_key: String, prefix_key: String)
 signal op_removed(op: Dictionary)   # one op left the list (undo, rejection): drop what it drew
 signal removed                      # done removing (one or several): show the state before resyncing
 signal idle                         # nothing in flight and nothing waiting
+signal reload_started                # FreeCAD's save is being read (H639, A70): the window says it is working
 signal outside_waiting              # FreeCAD saved the model while actions were on their way (A36): main waits, then asks
 signal outside_failed(error: String) # FreeCAD's save couldn't be opened: ask what to do with both versions
 signal outside_keep_failed(error: String) # Napkin's version could not be saved
@@ -102,6 +103,7 @@ var test_delay_ms := 0              # test hook (P02): ask the worker to sit on 
 var outside := {}                   # {"rev", "unsaved", optional "hold_sync"}: a save awaiting resolution
 var _next_outside := {}            # newer notice received while a choice is in flight
 var _ops_at_reload := -1             # ops past this were drawn after the reload left
+var in_freecad := {}               # op id -> true: the ops read back from a FreeCAD save; the history says "in FreeCAD" (H639)
 var dropped: Array = []             # the ops the last reload took out (FreeCAD's save didn't have them; T65)
 
 func _init() -> void:
@@ -361,6 +363,7 @@ func send_reload() -> void:
 	var fields := {"outdir": out_dir}
 	if outside.get("freecad", false): fields["branch"] = true
 	if confirmed_boards != null: fields["previous_boards"] = confirmed_boards
+	reload_started.emit()
 	requests.send("reload", fields)
 
 
@@ -415,6 +418,7 @@ func on_reload_reply(resp: Dictionary) -> void:
 	if resp.has("session_id"):
 		session_id = String(resp["session_id"])
 	undo_floor = int(resp.get("undo_floor", 0))
+	_take_in_freecad(resp)
 	saved_rev = int(resp.get("rev", 0)); pending_rev = saved_rev
 	save_error = ""
 	_reset_history(resp.get("tree", {}), later_predictions)
@@ -491,12 +495,19 @@ func on_opened(resp: Dictionary, adopt: bool) -> void:
 	ops = resp.get("ops", [])
 	_reserved_ops_count = 0
 	undo_floor = int(resp.get("undo_floor", 0))
+	_take_in_freecad(resp)
 	_reset_history(resp.get("tree", {}))     # the worker's tree, as is: the paths you left come back (H431)
 	history_confirmed = model_history_tree.current
 	restore_counters()
 	for op in ops:
 		confirmed_ids[op["id"]] = true     # already in the file: no wave
 		op_statuses[op["id"]] = {"id": op["id"], "type": op.get("type", ""), "status": "ok"}
+
+
+func _take_in_freecad(resp: Dictionary) -> void:
+	"""The worker's list of ops that came back from a FreeCAD save (open and reload replies carry it)."""
+	in_freecad = {}
+	for id in resp.get("in_freecad", []): in_freecad[String(id)] = true
 
 
 func reset() -> void:
@@ -517,6 +528,7 @@ func reset() -> void:
 	ops = []
 	board_labels.clear()
 	undo_floor = 0
+	in_freecad = {}
 	_reset_history()
 	_rejected.clear(); _rejection_results.clear(); _deferred_rejections.clear()
 	for k in counters: counters[k] = 0

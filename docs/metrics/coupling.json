@@ -8,24 +8,9 @@
    "worker/serve.py": 3
   },
   "missed_in": [
-   "H620",
    "H621",
    "H626",
    "H627",
-   "H628"
-  ]
- },
- "worker/model.py": {
-  "changed_with": {
-   "docs/protocol.md": 2,
-   "viewport/tests/quick/push.gd": 1,
-   "worker/links.py": 2,
-   "worker/object_properties.py": 2,
-   "worker/serve.py": 2
-  },
-  "missed_in": [
-   "H620",
-   "H625",
    "H628"
   ]
  }

@@ -285,6 +285,7 @@ func _ready() -> void:
 	doc.undo_floor_reached.connect(func(): status.error("✗ can't undo past changes made in FreeCAD (yet)"))
 	doc.redone.connect(func(): status.waiting("↷ redone - FreeCAD catching up (%d ops)" % doc.ops.size()))
 	doc.outside_waiting.connect(prompts.on_outside_waiting)
+	doc.reload_started.connect(prompts.on_reload_started)
 	doc.outside_failed.connect(prompts.on_outside_failed)
 	doc.outside_keep_failed.connect(prompts.on_outside_keep_failed)
 	doc.outside_actions_landed.connect(prompts.on_outside_actions_landed)
