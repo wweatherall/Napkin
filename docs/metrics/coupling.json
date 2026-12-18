@@ -32,14 +32,13 @@
  },
  "viewport/main.gd": {
   "changed_with": {
-   "viewport/test_tool_context.gd": 3,
+   "viewport/test_tool_context.gd": 2,
    "viewport/tests/quick/push.gd": 4,
-   "viewport/tools/guide_tool.gd": 3,
-   "viewport/tools/move_tool.gd": 2,
+   "viewport/tool_context.gd": 2,
+   "viewport/tools/guide_tool.gd": 2,
    "viewport/tools/push_tool.gd": 5
   },
   "missed_in": [
-   "H608",
    "H600",
    "H605",
    "H610",
@@ -61,6 +60,20 @@
    "H605",
    "H610",
    "H622"
+  ]
+ },
+ "viewport/presenter.gd": {
+  "changed_with": {
+   "viewport/test_tool_context.gd": 1,
+   "viewport/tests/quick/push.gd": 1,
+   "viewport/tools/push_tool.gd": 2,
+   "worker/push.py": 1,
+   "worker/scenario/97_plane_fit_refit.py": 1
+  },
+  "missed_in": [
+   "H600",
+   "H610",
+   "H623"
   ]
  },
  "viewport/tools/arc_tool.gd": {

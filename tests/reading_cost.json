@@ -51140,6 +51140,113 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H623",
+      "merge_date": "2026-12-18",
+      "merge_commit": "c6eb5fdb6adbc238a32696f06c4cfb03fb65dc6c",
+      "agent": "claude",
+      "model": "claude-haiku-5-5",
+      "kind": "mixed",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 3,
+        "03_Past_Decisions/work/T395.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 37,
+        "docs/handoff/H623-lines-thin-with-distance.md": 22,
+        "docs/worker-feedback.md": 3,
+        "probes/H623-edge-taper-shots/README.md": 8,
+        "probes/H623-edge-taper-shots/after-far-20m.png": null,
+        "probes/H623-edge-taper-shots/after-mid-6m-zoom.png": null,
+        "probes/H623-edge-taper-shots/before-far-20m.png": null,
+        "probes/H623-edge-taper-shots/before-mid-6m-zoom.png": null,
+        "probes/H623-edge-taper-shots/h623_taper.gd": 19,
+        "viewport/board_view.gd": 2,
+        "viewport/confirm_wave_lines.gdshader": 13,
+        "viewport/line.gdshader": 9,
+        "viewport/line.gdshaderinc": 25,
+        "viewport/presenter.gd": 19,
+        "viewport/tests/quick/line_taper.gd": 26,
+        "viewport/tests/quick/line_taper.gd.uid": 1,
+        "viewport/waves.gd": 1
+      },
+      "changed_file_count": 20,
+      "lines_changed": 193,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "1953b027-e13e-44b4-a911-9030ce494350",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797579077.144049,
+          "ended": 1797580012.7084858
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "probes/README.md",
+        "tools/README.md",
+        "tools/RUN_ONE_TEST.sh",
+        "tools/fulltest.sh",
+        "viewport/board_view.gd",
+        "viewport/confirm_wave_lines.gdshader",
+        "viewport/line.gdshader",
+        "viewport/line.gdshaderinc",
+        "viewport/presenter.gd",
+        "viewport/tests/quick/line_taper.gd",
+        "viewport/tests/quick_runner.gd",
+        "viewport/tests/suites/line.gd",
+        "viewport/waves.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 5,
+          "unique": 245,
+          "repeated": 8
+        },
+        "tests": {
+          "files": 3,
+          "unique": 104,
+          "repeated": 1
+        },
+        "docs": {
+          "files": 4,
+          "unique": 180,
+          "repeated": 0
+        },
+        "other": {
+          "files": 3,
+          "unique": 238,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 195,
+      "searches_with_unattributed_output": 32,
+      "tokens_before_first_edit": 1260035,
+      "tokens_total": 4586503,
+      "tokens_by_kind": {
+        "fresh_input": 88,
+        "cache_write": 93415,
+        "cache_read": 4457556,
+        "output": 35444
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 34,
+        "search": 41,
+        "edit": 19,
+        "other": 85
+      },
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
+    },
+    {
       "job": "H625",
       "merge_date": "2026-12-18",
       "merge_commit": "7c5d935300ab35d42616115a1326aad1d13f7f94",
