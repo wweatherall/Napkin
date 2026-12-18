@@ -459,6 +459,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T385 | Deliver Hopper wake-ups to the current integrator and expose missed delivery | Done |
 | T386 | Investigate worker Terminal windows left open after job and pair transitions | Done |
 | T387 | Show recent Hopper and integrator actions at startup with more history on demand | Done |
+| T388 | Arc tool plane and axis locks (William's bundles ~/Documents/Napkin/Feedback/2026-12-17... | Done |
 
 ## Details
 
