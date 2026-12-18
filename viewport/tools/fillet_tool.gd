@@ -46,6 +46,7 @@ var rows: Array = []            # {label, kind: "edge"|"face"|"board", key, edge
 var state: Dictionary:          # what the measurements box compares while a length waits for FreeCAD
 	get: return {"rows": rows.map(func(r): return r.key), "chamfer": chamfer, "profile": profile, "flip": flip}
 var _hover := -1
+var last_size := {}              # the last size typed per variant (and profile) in this window: the suggestion (H622)
 
 
 func profiling() -> bool:
@@ -64,6 +65,33 @@ func hint() -> String:
 		return "Chamfer: click edges or faces to list them (double-click: the whole board), type a distance (6), two (6,10) or a distance and angle (6,30°) and Return. For one edge, To a point uses the full face width. First distance on the %s face; Tab for the %s. Esc clears the list" % [
 			"lower" if flip else "upper", "upper" if flip else "lower"]
 	return "Fillet: click edges or faces to list them (double-click: the whole board), type a radius and Return. Esc clears the list"
+
+
+func tip() -> String:
+	"""Once edges are listed, the cursor says what to type (H622)."""
+	if rows.is_empty(): return ""
+	return "%s: type a %s, or Return for %s" % [_title(), "size" if profiling() else ("distance" if chamfer else "radius"),
+		ctx.ui.format_length(_default_size())]
+
+
+func vcb_value() -> String:
+	"""The suggestion in the measurements box once edges are listed: Return alone applies it (H622)."""
+	return "" if rows.is_empty() or ctx == null else ctx.ui.format_length(_default_size())
+
+
+func enter_pressed() -> void:
+	"""Return with nothing typed applies the suggested size to the listed edges; with nothing listed it does nothing (H622)."""
+	if rows.is_empty() or ctx == null: return
+	typed("%.12f" % _default_size())
+
+
+func _size_key() -> String:
+	return variant() + (":" + profile_names[profile] if profiling() else "")
+
+
+func _default_size() -> float:
+	"""The last size used for this variant (each profile apart), else 1/8" or 3 mm by the model's units (H622)."""
+	return last_size.get(_size_key(), ctx.ui.default_length())
 
 
 func vcb_label() -> String:
@@ -514,6 +542,7 @@ func typed(txt: String) -> void:
 	else:
 		action = {"type": "fillet", "targets": targets, "radius": r}
 	if ctx.document.append(action, {} if verify_only else _edge_prediction(fits, spec)).is_empty(): return
+	last_size[_size_key()] = r
 	reset()
 	if not verify_only and not notes.is_empty():
 		ctx.ui.show_status("%s: left out what won't fit. %s" % [name, "; ".join(notes)])
@@ -809,6 +838,7 @@ func _typed_profile(spec: Dictionary) -> void:
 		if spec.has("size2"): body.merge({"width": spec.size, "depth": spec.size2})
 		else: body["size"] = spec.size
 		if ctx.document.append(body, _profile_prediction(g.edges, spec, entry)).is_empty(): return
+	last_size[_size_key()] = spec.size
 	reset()
 	if not plan.notes.is_empty():
 		ctx.ui.show_status("%s: left out what doesn't take it. %s" % [name, "; ".join(plan.notes)])

@@ -577,6 +577,10 @@ class UiCapability extends _Capability:
 		"""Format a length in mm in the model's display units (I57); `down` rounds toward zero (a limit to type, I71)."""
 		return _measure.format_length(mm, down) if _measure != null else Units.format_length(mm, Units.DEFAULT_SPEC, 0, down)
 
+	func default_length() -> float:
+		"""A starting length for a tool with none of its own: 1/8" in inch units, else 3 mm (H622)."""
+		return _measure.default_length_mm() if _measure != null else 3.0
+
 	func refresh_measurements() -> void:
 		_measure.update()
 
