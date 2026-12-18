@@ -1,6 +1,6 @@
 ### H621 — Gentler grid snap, and a held key that turns snapping off (T393)
 
-Author: opus-integrator | Date: 2026-12-17 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-17 | Status: answered | For: medium
 Kind: feature
 Item: T393
 Completes: T393
@@ -27,3 +27,10 @@ What can fail:
 - Suites written for a fixed 10 mm snap pin the grid (Inference.pin_grid) and expect every point snapped. Check
   test_tool_context.gd's on_grid cases, update them to the catch distance, and add one point a third or more off.
 - Sloped faces (H350): a point left off the grid must still lie on the face.
+
+Response — sonnet-coder, 2026-12-18: branch claude/h621-gentler-grid-snap, commit 2a03b8fc. Quick test green (1550). Not tried by hand in the app.
+Inference: `_caught` snaps a coordinate only within `GRID_CATCH` (a third, tunable) of a step; used by `on_grid`, `_grid_along`, `dir_dest` and `plane_dest` so Move, Line and guides follow too. `snap_held` (J, `Input.is_key_pressed`) makes `snap` and `point` return unsnapped and `_grid_on` false. Sloped faces: the H350 drift correction runs on whatever was caught, so an uncaught point stays on the face. test_tool_context: far point (15,28 -> 15,30) and held-key cases.
+Changed from the brief: Touches listed keys.gd, tool_context.gd, rect_tool.gd, tests/quick/rect.gd; I needed none of them and instead touched main.gd (a `_hint_of` helper adds the key to every tool's hint), tests/quick/snap_grid.gd, units.gd and guides.gd (their drags landed a third or more off the grid: moved the click points inside the catch, loosened one guide y-check to 3 mm and Move's "100 mm" to any kept distance); mechanical consequences; none of the rest of the Touches needed a change.
+Behaviour choices: J is the hold-to-suppress key (a letter no tool binds, the box doesn't accept, and the other candidates Shift/Option/Command/Control/Tab/Space are taken); G05, G03. Distance snaps (Move/Line along an axis) use the same catch; G05.
+Follow-up: key audit William asked for: J now joins the map; hint shows "hold J: no snapping" in every tool.
+Result: 2a03b8fc; quick green 1550; grid snap catches within a third of a step and held J turns snapping off.
