@@ -722,6 +722,12 @@ func _fillet_follow_tris(d: float) -> PackedVector3Array:
 	return out
 
 
+func _push_style(d: float) -> String:
+	# The cap and outer walls of a cut along a drawing lie exactly on the stock (T389).
+	if d >= 0: return "draft"
+	return "cut_highlight" if state.has("region") else "cut"
+
+
 func _preview_push(d: float) -> void:
 	var ef: Dictionary = state.get("edge_fit", {})
 	var preview_key := [d, ef.get("target_body", ""), state.get("edge_face_idx", -1), ef.get("fit_mode", 0)]
@@ -742,7 +748,7 @@ func _preview_push(d: float) -> void:
 		for sibling in ctx.view.linked_push_geometry(on, pr):
 			pr.append_array(sibling)
 			lines.append_array(Geo.feature_edges(sibling))
-	ctx.view.preview(pr, "cut" if d < 0 else "draft", lines)
+	ctx.view.preview(pr, _push_style(d), lines)
 
 
 func _finish_push() -> void:
@@ -847,7 +853,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 				op["to_face"] = {"normal": edge_fit.face.normal, "point": edge_fit.face.point, "body": edge_fit.target_body}
 				if factor != 1.0: op["to_face"]["factor"] = factor      # ÷2: halfway, still linked (T345)
 	var pr := _push_shape(d)
-	var piece := {"tris": pr, "style": "cut" if d < 0 else "draft", "line_color": Color(0.6, 0.35, 0),
+	var piece := {"tris": pr, "style": _push_style(d), "line_color": Color(0.6, 0.35, 0),
 		"body_id": new_id, "replace": false}
 	var is_new := new_id != ""
 	var wave := {"origin": state.anchor + state.n * d, "tris": pr if is_new or not ctx.model.has_body(on) else ctx.model.triangles(on),

@@ -124,7 +124,7 @@ var mat_draft: StandardMaterial3D
 var mat_cut: StandardMaterial3D
 var mat_rect: ShaderMaterial
 var mat_hover: ShaderMaterial
-var mat_cut_hl: ShaderMaterial    # hole highlight in Move
+var mat_cut_hl: ShaderMaterial    # cuts lying on a face
 var mat_sibling: ShaderMaterial   # linked copies of the board you're editing
 var mat_selected: ShaderMaterial  # selected boards
 var mat_plane: StandardMaterial3D  # mirror-plane visuals
@@ -455,12 +455,14 @@ func _make_tools() -> void:
 
 func _make_tool_context():
 	"""Wire the capability owners and window callbacks shared by every tool."""
+	var materials := {"hover": mat_hover, "profile": mat_rect, "draft": mat_draft, "cut": mat_cut, "cut_highlight": mat_cut_hl}
+	pres.draft_layer.materials = materials
 	return load("res://tool_context.gd").new({
 		"infer": infer, "pres": pres, "profiles": pres.profiles, "cuts": pres.cuts,
 		"guides": pres.guide_layer, "drafts": pres.draft_layer, "sel": sel, "doc": doc, "measure": measure,
 		"cursor": _cursor_pos,
 		"tri_mesh": pres.tri_mesh, "line_mesh": pres.line_mesh, "overlay": overlay, "overlay_lines": overlay_lines,
-		"materials": {"hover": mat_hover, "profile": mat_rect, "draft": mat_draft, "cut": mat_cut, "cut_highlight": mat_cut_hl},
+		"materials": materials,
 		"show_marker": pres.show_marker, "hide_marker": func(): marker.visible = false,
 		"push_filter": pres.draft_layer.draft_tests.filter if test_mode else Callable(),
 		"refresh_tip": _update_tip, "clear_rejection": func(): rejections.reject_note = "", "show_rejection": _say_rejection,

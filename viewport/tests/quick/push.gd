@@ -122,6 +122,7 @@ func run() -> void:
 	await _hover_and_drag_cache()
 	await _filleted_strip()
 	await _rounded_top_pull_wall()
+	await _arc_cut()
 	await _check_tilted_face()
 	await _check_separate_icon_and_selection()
 
@@ -808,3 +809,40 @@ func _share_past_and_back() -> void:
 				and is_equal_approx(factor, -0.25), op)
 			harness._ok("/-4 cuts into the board", absf(volume.call() - (start - 50.0 * 50 * 10.5)) < 0.1,
 				[volume.call(), start])
+
+
+func _arc_cut() -> void:
+	# T389, feedback 222206. The cut wraps over the top of the board and down both sides of the arch.
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(609.6, 1524, 406))
+	ops.append({"id": "r4", "type": "arc", "plane": {"on": {"body": "b1", "normal": [1, 0, 0], "point": [609.6, 0, 0]}},
+		"mid": [609.6, 762, 269.487], "end": [609.6, 1524, 0], "snap_start": true, "snap_end": true})
+	await harness._fresh("push_arc_cut", ops)
+	var presenter = m.pres
+	presenter.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(445.813, 425.036, 268.701), 138.471, -13.166, 3.2914)
+	await harness.get_tree().physics_frame
+	m.set_tool("push")
+	var push = m.tools["push"]
+	var start := harness._screen_of(Vector3(609.6, 380.606, 301.504), Vector2.ZERO)
+	push.mouse_moved(start)
+	var tris: PackedVector3Array = push.hover.get("tris", PackedVector3Array())
+	harness._ok("the highlight covers both ends above the arc and leaves the crown clear",
+		push.hover.has("region") and push._point_in_tris(Vector3(609.6, 100, 120), tris)
+		and push._point_in_tris(Vector3(609.6, 1424, 120), tris)
+		and not push._point_in_tris(Vector3(609.6, 762, 260), tris), tris.size())
+	if not push.hover.has("region"): return
+	push.click(start)
+	push._preview_push(-406.0)
+	await harness._shot("arc_cut")
+	var overlay := m.overlay
+	harness._ok("the violet prism wins the depth test across the side and top during drag",
+		overlay.mesh.surface_get_material(0) == m.mat_cut_hl)
+	var doc = m.doc
+	doc.test_delay_ms = 400
+	push.commit_push(-609.6)
+	var root: Node3D = presenter.draft_layer.drafts.get(doc.ops.back().id)
+	var surface := root.get_child(0) as MeshInstance3D if root != null else null
+	harness._ok("the same overlay stays in place until the arc cut confirms",
+		surface != null and surface.mesh.surface_get_material(0) == m.mat_cut_hl)
+	await harness._wait_wave()
+	doc.test_delay_ms = 0
