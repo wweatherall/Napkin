@@ -478,6 +478,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T404 | Bug: a blind hole into a curved face (60 mm fillet, depth 10 at 40°) removes nothing wh... | Done |
 | T405 | A blind hole on a fillet/chamfer face follows the surface when that dress-up's radius o... | Done |
 | T407 | Coder stats: record the Duet (Claude on the web) PRs #1-15 as their own coder 'duet': r... | Done |
+| T409 | Probe: take a part file edited in FreeCAD back into Napkin Assembly (A69): what edits c... | Done |
 
 ## Details
 

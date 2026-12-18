@@ -477,7 +477,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Open |
 | T406 | Coder stats count unfinished work and small quota: a job whose leftovers needed more jo... | Open |
 | T408 | your call: William draws a set of kitchen cabinets in plain Napkin and in Napkin Assemb... | Open |
-| T409 | Probe: take a part file edited in FreeCAD back into Napkin Assembly (A69): what edits c... | Open |
 | T410 | Napkin Assembly: the part files become the real model: each part a native FreeCAD file ... | Open |
 | T411 | Record a merged Duet/GitHub PR in the coder stats as it lands (job_metrics.py record-pr... | Open |
 
