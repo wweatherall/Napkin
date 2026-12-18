@@ -303,8 +303,10 @@ def board_history_steps(ops: list) -> dict:
             for target in dict.fromkeys(str(e.get("body", "")) for e in op.get("targets", []) if isinstance(e, dict)):
                 add(target, label)
         elif t == "set_board_tip" and op.get("body"):
-            b = board(op["body"])
-            b["tip"] = max(0, min(int(op.get("step", 0)), len(b["steps"])))
+            # T347: a group's click names each board's own step in `members`; `step` counts the group's steps
+            for body, step in (op.get("members") or {op["body"]: op.get("step", 0)}).items():
+                b = board(body)
+                b["tip"] = max(0, min(int(step), len(b["steps"])))
         elif t == "board_apply_step" and op.get("body"):   # H446: step `step` moves to just after step `at`, shown
             b = board(op["body"])
             at, step = int(op.get("at", 0)), int(op.get("step", 0))

@@ -182,12 +182,12 @@ func _select_from_panel(action: String, bid: String) -> void:
 
 func on_history_undone(op: Dictionary) -> void:
 	if Document.BOARD_HISTORY_OPS.has(op.get("type", "")):
-		_panel.show_step(str(op.body), int(op.get("prev_step", 0)))
+		_panel.show_step(str(op.body), int(op.get("prev_step", 0)), op.has("members"))
 
 
 func show_history_tip(op: Dictionary) -> void:
 	if Document.BOARD_HISTORY_OPS.has(op.get("type", "")):
-		_panel.show_step(str(op.body), _step_shown(op))
+		_panel.show_step(str(op.body), _step_shown(op), op.has("members"))
 
 
 static func _step_shown(op: Dictionary) -> int:
@@ -201,7 +201,7 @@ func outline_history_step(id: String) -> void:
 	var keys := [op.id] if not op.is_empty() else []
 	if op.has("object"): keys.append("feature:" + str(op.object))
 	if op.get("type", "") == "set_board_tip":
-		var feature := _panel.history_feature(str(op.body), int(op.step))
+		var feature := _panel.history_feature(str(op.body), int(op.step), op.has("members"))
 		if not feature.is_empty(): keys.append("feature:" + feature)
 	_panel.outline_history_step(keys)
 

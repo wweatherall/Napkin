@@ -357,8 +357,14 @@ func step_members(step: int) -> Dictionary:
 	return {} if at.size() == 1 and at.has(str(data.get("body", ""))) else at
 
 
-func history_feature(body: String, step: int) -> String:
-	if body != str(data.get("body", "")): return ""
+func group_history_shown() -> bool:
+	"""Whether the history on show is a group's of several shapes (T347), whose step numbers count the group's steps."""
+	var steps := _steps()
+	return not steps.is_empty() and steps[0].get("at", {}).size() > 1
+
+
+func history_feature(body: String, step: int, group := false) -> String:
+	if body != str(data.get("body", "")) or group != group_history_shown(): return ""
 	var steps := _steps()
 	return str(steps[step - 1].feature) if step >= 1 and step <= steps.size() else ""
 
@@ -564,14 +570,17 @@ func scrub_to(step: int) -> void:
 	step = clampi(step, 1, steps.size())
 	var at: Dictionary = steps[step - 1].get("at", {})    # T347: a group's steps that leave it alike show the last of them
 	while not at.is_empty() and step < steps.size() and steps[step].get("at", {}) == at: step += 1
-	if step == shown_step: return
+	# A board of the group stepped back on its own leaves the group between steps (`mixed`): a click on the step shown
+	# still moves it, from no step (`prev_step` 0).
+	var mixed: bool = _held_body == "" and bool(data.get("summary", {}).get("mixed", false))
+	if step == shown_step and not mixed: return
 	var from := shown_step
 	shown_step = step
 	_held_body = str(data.get("body", ""))
 	refusal = ""
 	_start_wave(_held_body, step, from)
 	_fill_history()
-	scrub_requested.emit(_held_body, step, from)
+	scrub_requested.emit(_held_body, step, 0 if mixed else from)
 
 
 func _step_button_input(event: InputEvent, step: int) -> void:
@@ -621,9 +630,10 @@ func apply_step(step: int) -> void:
 	apply_step_requested.emit(body, step, at, moved.ops)
 
 
-func show_step(body: String, step: int) -> void:
-	"""⌘Z or ⇧⌘Z moved this board's Board history (U06): move the green there at once, before FreeCAD answers (G01)."""
-	if body != str(data.get("body", "")) or _steps().is_empty(): return
+func show_step(body: String, step: int, group := false) -> void:
+	"""⌘Z or ⇧⌘Z moved this board's Board history (U06): move the green there at once, before FreeCAD answers (G01).
+	`group`: the step counts a group's steps (a group click, T347), so it moves the green only on that group's history."""
+	if body != str(data.get("body", "")) or _steps().is_empty() or step < 1 or group != group_history_shown(): return
 	shown_step = clampi(step, 1, _steps().size())
 	_held_body = body
 	step_wave = {}

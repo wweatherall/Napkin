@@ -738,6 +738,9 @@ func _assembly_position_properties() -> void:
 	harness._ok("T347 the click is one set_board_tip naming where each board goes",
 		not click.is_empty() and int(click.get("members", {}).get(harness.id("b1"), 0)) == 1
 		and int(click.get("members", {}).get(harness.id("b2"), 0)) == 1, click)
+	var said: Dictionary = m.ui.model_history_panel.action_label(click, {}) if not click.is_empty() else {}
+	harness._ok("T347 the Model history names a group click as the group's step, over both boards",
+		said.get("text", "").contains("2 objects") and said.get("value", "") == "Group step 2", said)
 	await _settle()
 	harness._ok("T347 FreeCAD agrees: the group is at step 2 with the cut gone", _history_title() == "Group history (Step 2 of 3)"
 		and _solid_green_at() == [2], [_history_title(), _solid_green_at(), cut_len])

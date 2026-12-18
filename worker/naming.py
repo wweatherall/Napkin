@@ -519,6 +519,9 @@ class ModelNames:
         takes a click on one to the last of them, which is the one shown.
         A step of one of several shapes names its board (`board`) and has no Apply just this step (`ops` empty)."""
         shapes, seen = [], set()
+        # The selected board stands for its shape when it can step its shape itself (a linked copy can), so a group of
+        # one shape reached through a copy keeps that board's history and its Apply just this step.
+        members = sorted(members, key=lambda obj: obj.BodyId != selected)
         for obj in members:
             ref = self.model.board(obj)
             if not ref.shown.steps_back or ref.definition.Name in seen:
@@ -526,7 +529,7 @@ class ModelNames:
             seen.add(ref.definition.Name)
             shapes.append((obj, ref.definition))
         if not shapes:
-            return dict(steps=[], step=0)
+            return dict(steps=[], step=0, mixed=False)
         if len(shapes) == 1:
             obj, _ = shapes[0]
             found = self.board_steps(obj)
@@ -534,7 +537,7 @@ class ModelNames:
                 step["at"] = {obj.BodyId: i + 1}
                 if obj.BodyId != selected:
                     step["ops"] = []    # Apply just this step goes to the selected board, which only copies this one
-            return found
+            return dict(found, mixed=False)
         merged = []                     # (when made, shape, place on its own board, feature)
         for s, (obj, definition) in enumerate(shapes):
             when = -1
@@ -566,7 +569,9 @@ class ModelNames:
         now = {obj.BodyId: tip for (obj, _), tip in zip(shapes, tips)}
         shown = max((k + 1 for k, step in enumerate(steps) if all(now[b] >= at for b, at in step["at"].items())),
                     default=1)
-        return dict(steps=steps, step=shown)
+        # `mixed`: the boards are where no single step leaves them (one was stepped back on its own), so a click on the
+        # step shown still moves them.
+        return dict(steps=steps, step=shown, mixed=steps[shown - 1]["at"] != now)
 
     def step_ops(self, feat):
         """The ops that made one shape step, in the op list's order: the ops it records (`SSOps`, a hole run's
