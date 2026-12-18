@@ -4,7 +4,7 @@ Author: opus-integrator | Date: 2026-12-17 | Status: open | For: medium | Builds
 Kind: feature
 Item: T391
 Completes: T391
-References: T391, I90, I91, T345, G04, G05
+References: T391, I90, I91, T345, G04, G05, docs/proposals/T345-numbers-reference.jpg (how a linked field should look)
 
 Today (2026-12-17): PR #12 (merged 2026-12-17) built tape links from Properties: click a length cell, press T, and
 the first measurement fills it as a live link (property_panel.gd arm_tape, main.gd _arm_tape). Its "mid-pull" case

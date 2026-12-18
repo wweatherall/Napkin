@@ -5,7 +5,7 @@ Kind: bug
 Origin: William's bundles, 2026-12-17
 Item: T390
 Completes: T390
-References: T390, T345, I26b, G04, G13
+References: T390, T345, I26b, G04, G13, docs/proposals/T345-numbers-reference.jpg (how a linked field should look)
 
 Today (2026-12-17): a rectangle board fitted to a face shows its link in Properties ("🔗 Board 1 · Back face",
 "Current evaluated length", bundle 223308's screenshot). Three bundles say other pull-to-face links don't:

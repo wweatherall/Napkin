@@ -84,6 +84,20 @@ group) and settles them after. A value stays a length: an expression in a length
 (both answers of a condition are checked), so an area, a volume or a length over a length is refused, and a share is
 a plain number. Only the cell the tape filled reads its link; another cell's formula can't name it.
 
+## How a linked field should look (William's reference, 2026-12-17)
+
+![Apple Numbers editing a formula](T345-numbers-reference.jpg)
+
+William's picture of Apple Numbers, the model for every linked text box (T345): "this is what I want the text boxes
+to pull inspiration from".
+- Each reference in the formula is a coloured token (`B2`, `B3`), and the cell it points at is outlined in the same
+  colour, with handles, while you edit. In Napkin, a token names a board's face or a tape link, and that face (or the
+  tape's two ends) lights up in the token's colour in the model.
+- Plain maths sits between the tokens as ordinary text (`− … ÷2`).
+- The edit bar has cancel (✗) and accept (✓) at its ends; Esc and Return do the same.
+- Today (PRs #10, #12): a linked Length shows `=` [Board top face] `÷ 2` and a tape chip, without the matching
+  colour in the model. That's the gap to close.
+
 ## Next jobs, in the order I'd do them
 
 1. **One list of live links.** Move `pocket_ties` and `plane_fit.live_ties` behind one `live_links()` in links.py,
