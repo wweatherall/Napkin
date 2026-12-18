@@ -2,13 +2,12 @@
  "viewport/main.gd": {
   "changed_with": {
    "docs/protocol.md": 3,
+   "viewport/inference.gd": 2,
    "viewport/presenter.gd": 3,
-   "viewport/tests/quick/push.gd": 2,
-   "viewport/tools/push_tool.gd": 2,
+   "viewport/test_tool_context.gd": 2,
    "worker/serve.py": 3
   },
   "missed_in": [
-   "H618",
    "H620",
    "H621",
    "H626",

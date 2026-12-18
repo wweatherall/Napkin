@@ -52567,6 +52567,100 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 0
+    },
+    {
+      "job": "H638",
+      "merge_date": "2026-12-18",
+      "merge_commit": "d15aed6c6f2d83477aee928b1832eced4b5a11a4",
+      "agent": "claude",
+      "model": "claude-opus-5-5",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T414.md": 4,
+        "BOARD.md": 1,
+        "docs/follow-ups.md": 2,
+        "docs/handoff-archive.md": 69,
+        "docs/handoff/H638-move-prediction.md": 29,
+        "docs/worker-feedback.md": 4,
+        "viewport/drafts.gd": 39,
+        "viewport/tests/quick/move.gd": 81,
+        "viewport/tools/move_tool.gd": 31
+      },
+      "changed_file_count": 10,
+      "lines_changed": 262,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "2fc2df82-355c-48f3-b115-b6f108c96535",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797602364.299177,
+          "ended": 1797603038.0184178
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "AGENTS.md",
+        "BOARD.md",
+        "tools/quicktest.sh",
+        "viewport/CLAUDE.md",
+        "viewport/board_view.gd",
+        "viewport/drafts.gd",
+        "viewport/mismatch_log.gd",
+        "viewport/tests/quick/move.gd",
+        "viewport/tests/quick_runner.gd",
+        "viewport/tool_context.gd",
+        "viewport/tools/move_tool.gd",
+        "worker/session.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 7,
+          "unique": 872,
+          "repeated": 4
+        },
+        "tests": {
+          "files": 2,
+          "unique": 241,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 3,
+          "unique": 201,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 365,
+      "searches_with_unattributed_output": 22,
+      "tokens_before_first_edit": 160631,
+      "tokens_total": 6648490,
+      "tokens_by_kind": {
+        "fresh_input": 98,
+        "cache_write": 146698,
+        "cache_read": 6463784,
+        "output": 37910
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 20,
+        "search": 35,
+        "edit": 15,
+        "other": 35
+      },
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 2
     }
   ]
 }
