@@ -52028,6 +52028,94 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 2
+    },
+    {
+      "job": "H632",
+      "merge_date": "2026-12-18",
+      "merge_commit": "c6338f392156ef8e7e6c375569fddb3e27db798e",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "worker op",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T405.md": 4,
+        "BOARD.md": 1,
+        "docs/handoff-archive.md": 27,
+        "docs/handoff/H632-blind-hole-follows.md": 20,
+        "docs/worker-feedback.md": 3,
+        "worker/fillet.py": 4,
+        "worker/hole.py": 152,
+        "worker/object_properties.py": 6,
+        "worker/test_face_grid.py": 43
+      },
+      "changed_file_count": 10,
+      "lines_changed": 262,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "55bb87aa-eb81-4918-a13a-e4c2affbfd7a",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797590681.178834,
+          "ended": 1797591325.350035
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "worker/fillet.py",
+        "worker/hole.py",
+        "worker/model.py",
+        "worker/object_properties.py",
+        "worker/session.py",
+        "worker/test_face_grid.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 5,
+          "unique": 726,
+          "repeated": 1
+        },
+        "tests": {
+          "files": 1,
+          "unique": 140,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 101,
+      "searches_with_unattributed_output": 21,
+      "tokens_before_first_edit": 638170,
+      "tokens_total": 3605301,
+      "tokens_by_kind": {
+        "fresh_input": 76,
+        "cache_write": 84118,
+        "cache_read": 3494022,
+        "output": 27085
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 12,
+        "search": 26,
+        "edit": 25,
+        "other": 21
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
     }
   ]
 }
