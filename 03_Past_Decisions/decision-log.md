@@ -474,6 +474,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
 | T396 | Component list (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223530: 'boolea... | Open |
 | T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Open |
+| T406 | Coder stats count unfinished work and small quota: a job whose leftovers needed more jo... | On the board (H634) |
 
 ## Tunables
 
