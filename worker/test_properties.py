@@ -709,6 +709,50 @@ check('T62 cut board ties its extrusion end to target face while keeping its poc
 t62_session.sync(t62_ops + [fit_cut_src, {'id': 'mv_top2', 'type': 'move', 'targets': ['b_top'], 'vector': [0, 0, 30]}])
 check('T62 moving target updates cut board extrusion length live',
       abs(t62_session.model.body('b_cut').Shape.Volume - (80 * 60 * 250 - 20 * 20 * 10)) < 1.0)
+
+
+# H619: every pull made up to a face shows its link in Properties, whatever the profile and wherever the fit sits.
+def linked_fields(body):
+    return {f['key']: f for sec in inspect(t62_session.model, body)['summary']['values'] for f in sec['fields']
+            if 'link' in f}
+
+
+# A circle pulled up to a board's face as it is made (William's bundle 222701: `new_board` with `fit`).
+cyl_made_up = [{'id': 'c9', 'type': 'circle', 'plane': {'normal': [0, 0, 1], 'origin': [20, 20, 120]}, 'radius': 30},
+               {'id': 'p9', 'type': 'new_board', 'target': {'rect': 'c9'}, 'distance': 20, 'body': 'b_cyl9',
+                'fit': {'target_body': 'b_top', 'face': {'normal': [0, 0, -1], 'point': [0, 0, 220]}, 'fit_mode': 0}}]
+for name, ops, body, length in (('fit', t62_ops + [fit_cyl_src], 'b_cyl', 100),
+                                ('pulled up as it is made', t62_ops + cyl_made_up, 'b_cyl9', 100),
+                                ('after the target moves', t62_ops + [fit_cyl_src, {'id': 'mv_top', 'type': 'move',
+                                 'targets': ['b_top'], 'vector': [0, 0, 40]}], 'b_cyl', 140)):
+    t62_session.sync(ops)
+    pull = linked_fields(body).get('pull.length', {})
+    check(f'H619 a circle {name} shows its Pull length linked to the face',
+          t62_session.status()[-1]['status'] == 'ok' and abs(pull.get('value', 0) - length) < 0.01
+          and pull['link']['label'] == t62_session.model.body('b_top').Label and pull['link']['face'] == 'bottom face'
+          and pull['link']['kind'] == 'fit' and not pull['link']['can_share']
+          and pull['source'] == f"= {t62_session.model.body('b_top').Label} bottom face"
+          and pull['edit'] == {'type': 'unfit', 'body': body, 'axis': 2})
+
+# A board fitted along its length, then its top face pulled up to another board's underside: both links show, the fit
+# after the later step `covered` (not typed in: unfit takes off only a last-step fit), the tie as a T345 cell (bundle 222837).
+fit_len = {'id': 'f_len', 'type': 'fit', 'body': 'b_rect', 'target_body': 'b_cut', 'axis': 0,
+           'face': {'normal': [-1, 0, 0], 'point': [120, 30, 15]}, 'fit_mode': 0}
+top_up = {'id': 'p_top', 'type': 'push_pull', 'distance': 200.0,
+          'target': {'face': {'body': 'b_rect', 'normal': [0, 0, 1], 'point': [60, 20, 20]}},
+          'to_face': {'body': 'b_top', 'normal': [0, 0, -1], 'point': [60, 20, 220]}}
+t62_session.sync(t62_ops + [fit_len])
+alone = linked_fields('b_rect')
+t62_session.sync(t62_ops + [fit_len, top_up])
+both = linked_fields('b_rect')
+check('H619 a rectangle fitted along its length shows that size linked, typed in while the fit is the last step',
+      abs(alone['shape.length']['value'] - 120) < 0.01 and alone['shape.length']['link']['face'] == 'left face'
+      and alone['shape.length']['edit']['type'] == 'unfit' and not alone['shape.length']['link']['covered'])
+check('H619 its top pulled up to another face after the fit: both links show',
+      t62_session.status()[-1]['status'] == 'ok' and abs(both['shape.length']['value'] - 120) < 0.01
+      and both['shape.length']['link']['covered'] and both['shape.length']['edit'] is None
+      and both['feature1.depth']['link']['label'] == t62_session.model.body('b_top').Label
+      and both['feature1.depth']['link']['face'] == 'bottom face' and abs(both['feature1.depth']['value'] - 200) < 0.01)
 App.closeDocument(t62_session.doc.Name)
 
 # T162: property_edit refuses plane_fit/replace_fit; the updater upgrades fits and dropped entries in the journal.

@@ -120,6 +120,10 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   joins that board, B for a new board (I04b). A pointer cut of a rectangle, circle or region snapped to a face behind
   sends `to_face` (T59, H121): FreeCAD ties its depth to that pocket's floor; a typed depth stays a measured number (I40). Circle profiles use point/back-face depth snaps;
   rectangular-stock plane-fit end conditions remain limited to rectangular profiles.
+  /2 (T345) pointing at another board's face, or typed right after a pull ended on one (H619: `accepts_idle` takes the
+  `/`, `_amend_share` redoes the pull in its history step, as Move retypes a move), goes that share of the way, linked;
+  a whole board's end at a share is a tied `push_pull`, not a fit. A fitted board's other faces tie the same way. An
+  end on a curved face can't link: the tip says so, and /2 there says why.
 - `fillet_tool.gd` (F, T108, I94, H310): started with edges, faces or boards selected it takes them all into its list
   (and clears the selection); otherwise a click adds an edge or the face under the cursor, a double-click the whole
   board, and a second click on a listed pick takes it out. The list sits at the top of the view (`ctx.ui.pick_list`:

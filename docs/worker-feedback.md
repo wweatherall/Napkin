@@ -1511,6 +1511,9 @@
 - **How was working on this job in our code base?** The injected clock, process and Terminal hooks let me replay real pair handoffs safely. Reloading the queue at each tick made the missing owner easy to isolate.
 - **Any improvements you can think of?** Document where each outgoing window goes alongside the pair role transitions. A launch identifier independent of visible prompt text would help when a CLI rewrites its process title.
 
+### 2026-12-18 00:52 — H619 (claude, claude-birch-1217-231028, first submit)
+- **How was working on this job in our code base?** The bundles plus a FreeCAD replay of ops.json made the cause plain within minutes; the brief's two guessed causes for /2 were both slightly off (it was a fit, and the keys never reached the tool), so naming guesses as guesses helped.
+- **Any improvements you can think of?** Editing worker/serve.py while the quick test ran gave a false worker-hash failure: the quick test could note when worker files changed during the run. The worker's IdRegistry rule (an ID keeps its op type) isn't in tools/CLAUDE.md's amend notes; it cost one quick-test round.
 ### 2026-12-17 23:10 — H617 (claude, claude-teak-1217-230232, first submit)
 - **How was working on this job in our code base?** The brief said Line uses the axis arrows but line_tool.gd only has the Down perp lock; Move/Push/Guide were the real pattern.
 - **Any improvements you can think of?** Brief could name which tool really uses the helper; a harness constant list (KEY_RETURN doesn't exist) would save a 40 s parse round.
@@ -1521,3 +1524,10 @@
 ### 2026-12-18 01:24 — H621 (claude, a5720a8f-a7a6-4c62-9560-def5675ef0a3, first submit)
 - **How was working on this job in our code base?** Brief's Touches list was off for a viewport-wide snap change; the real consumers were quick tests with sloppy drags.
 - **Any improvements you can think of?** Quick tests that drag to non-grid points would benefit from a helper naming exact grid point vs near.
+### 2026-12-18 01:04 — H620 (claude, claude-maple-1218-005242, first submit)
+- **How was working on this job in our code base?** The brief's 'try it by hand in the built app' wasn't possible from this session; only the headless viewport case drove T, Esc and the two clicks. Otherwise the brief was clear, and #12's link made the worker half small.
+- **Any improvements you can think of?** A harness helper to click through the Guide tool's tape (two clicks and a wave wait) would save each tape test rewriting it.
+
+### 2026-12-18 02:04 — H625 (claude, 39f3a55f-d6de-42e8-b121-beb0da8edfd3, first submit)
+- **How was working on this job in our code base?** Good shape: the handoff named the inner-form case, which made the test concrete. Hard part was the tape-link code that assumes one link per cell (lift, settle, unlink), so I reworked settle per cell rather than per link. The brief's viewport half is larger than one job and I said so.
+- **Any improvements you can think of?** Split large jobs with a worker half and a viewport half up front; the Numbers picture and the built-app check need a GUI pass that a worker cannot do headless. A reseat/Make Unique test for formula cells would help.

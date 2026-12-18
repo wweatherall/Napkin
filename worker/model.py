@@ -62,9 +62,10 @@ CONTRACTS = [
             "object": {"kind": "nonempty string"},
             "property": {"kind": "nonempty string"},
             "value": {"kind": "any"},
-            "mode": {"kind": "string", "choices": ["value", "expression"]},
+            "mode": {"kind": "string", "choices": ["value", "expression", "token"]},
             "expected": {"required": False, "kind": "PropertySnapshot", "nullable": True},
             "tape": {"required": False, "kind": "TapeMeasure"},
+            "token": {"required": False, "kind": "string"},      # H625: a token's reference name (mode "token")
             "default_unit": {"required": False, "kind": "string", "choices": ["mm", "cm", "m", "in", "ft"]},
         },
         "refers_to": ["body", "tape.a.body", "tape.b.body"],
@@ -97,9 +98,10 @@ CONTRACTS = [
             "share_piece": {"required": False, "kind": "bool", "default": False},
             "fit": {"required": False, "kind": "FitSpec"},
             "to_face": {"required": False, "kind": "TieFace", "nullable": True},
+            "tape": {"required": False, "kind": "TapeMeasure"},     # H620: the pull's length follows a tape reading
         },
         "refers_to": ["target.rect", "target.face.body", "target.region.lines[]", "assembly", "support", "fit.target_body",
-                      "to_face.body"],
+                      "to_face.body", "tape.a.body", "tape.b.body"],
         "creates": ["id", "body", "group"],
         "tool": "viewport/tools/push_tool.gd",
     },
@@ -1046,7 +1048,7 @@ class Model(*action_mixins()):
 
     def op_property_edit(self, op):
         """A native property changed in the Properties panel (T46): see object_properties.apply."""
-        if op.get("mode") not in ("value", "expression"):
+        if op.get("mode") not in ("value", "expression", "token"):
             raise OpError(f"unknown property_edit mode {op.get('mode')!r}")
         from object_properties import apply
         return apply(self, op)
@@ -1142,6 +1144,8 @@ class Model(*action_mixins()):
         lifted = self.lift_tape_links(op) if native and op["type"] != "property_edit" else []
         try:
             changed = self._run_op(op)
+            if op["type"] in ("push_pull", "new_board") and op.get("tape"):
+                self.tape_the_pull(op)
         except BaseException:
             if lifted:
                 self.settle_tape_links(lifted, restore_all=True)

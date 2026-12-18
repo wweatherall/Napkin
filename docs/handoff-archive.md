@@ -38106,3 +38106,246 @@ Behaviour choices: Retire only a complete arc on the cut board that follows the 
 Result: 949a772a; tools/TEST_YOUR_CODE_FAST.sh and clean job.py test passed, 1,540 viewport checks and all affected suites; fixed triangular gaps in arc cut previews and the ghost stroke after Move.
 
 Resolution: merged into main by the integrator, 2026-12-18.
+
+### H619 — Pull-to-face links show in Properties, and /2 goes half way (T390)
+
+Author: opus-integrator | Date: 2026-12-17 | Status: resolved | For: medium | Builds on: H618
+Messages: 00:49 Hello integrator: Hand check: William is away, so computer use can't be approved. Don't wait on an approval prompt. If computer use is already allowed for Napkin, use it; otherwise skip the by-hand check, submit, and say in the response 'hand check not done: no computer-use access'. The integrator will do the hand check. Put the exact steps to try in the response (which face, what to type).
+
+Kind: bug
+Origin: William's bundles, 2026-12-17
+Item: T390
+Completes: T390
+References: T390, T345, I26b, G04, G13, docs/proposals/T345-numbers-reference.jpg (how a linked field should look)
+
+Today (2026-12-17): a rectangle board fitted to a face shows its link in Properties ("🔗 Board 1 · Back face",
+"Current evaluated length", bundle 223308's screenshot). Three bundles say other pull-to-face links don't:
+- "~/Documents/Napkin/Feedback/2026-12-17 222701" ("links aren't showing up in properties"): a cylinder (Circle & Pull) pulled to the other board shows
+  "Board 1 → Face 1 face · Butt to plane" but no link line, and its Length is a plain 12".
+- "~/Documents/Napkin/Feedback/2026-12-17 222837" ("link of top face of board is not showing up in properties").
+- "~/Documents/Napkin/Feedback/2026-12-17 222744" ("typing /2 after pull doesn't take me halfway to face").
+  PR #10 (T345 first slice, merged 2026-12-17) built /2 in Pull: point at the target face *without clicking*, type /2.
+  It was tested headless only and asked for a hand check on the Mac; this bundle is that check failing. What he did:
+  P, click his board's side, **click** the arched block's curved top (face normal (0, 0.498, 0.867)), then /2 Return.
+  Nothing happened and no message showed; the logs hold no share request. Two causes to confirm: the click had
+  already finished the pull, so /2 went nowhere; and the target face is curved, which #10 refuses ("face not square")
+  but here silently.
+Check against H616 (Properties stuck on "Reading properties…" after a link drop): it may be the same cause.
+Touches: viewport/property_panel.gd, viewport/properties_controller.gd, viewport/tools/push_tool.gd,
+worker/object_properties.py, worker/test_properties.py, viewport/test_properties_controller.gd, viewport/tests/quick/push.gd
+(not viewport/test_tools.gd: cases go in tests/quick/push.gd) (not worker/test_undo_untouched.py: undo isn't changed)
+
+Request:
+- Every pull made up to a face shows its link in Properties as a fitted board's does, whatever the profile (circle too)
+  and whichever face (top too).
+- /2 (and the other T345 shares) typed right after a pull finished on a face redoes that pull at that share, linked,
+  as SketchUp lets you retype a finished Push/Pull's distance. Typed while still pointing (#10's path) keeps working.
+- A share that can't be linked (a curved face, as here) says why on screen (G10), never nothing.
+- Try both paths by hand in the built app (tools/BUILD_THE_APP.sh) and say so in the response: headless passing
+  is what let this slip.
+
+What can fail:
+- The worker reports the link but the panel drops it, or the other way round: say which in the response.
+- Check: worker test for each profile's link in properties; viewport case for /2 after a pull to a face.
+
+---
+Response — claude (opus-coder, claude-birch-1217-231028), 2026-12-18; branch claude/h619-pull-face-links, code at ba7ff5c0
+
+What I found (probes/H619-pull-links/probe.py replays bundle 222837):
+- The worker reported the links wrong; the panel dropped nothing. A circle fitted to a face (bundle 222701's `new_board` with `fit`): the worker knew it was fitted (`linked_axis` 2), but `_summary` marks only rectangular boards' sizes linked, and Pull length read the stock Pad (12") rather than the fit (914.4 mm). Board 4 in 222837: its fit (on Length) is still live in the file, but once a Pocket follows it the Tip isn't the fit, `snapshot` says `fitted: False`, and the link vanished from Properties.
+- The "top face" pull in 222837 had no link at all: Push/Pull offers no face to a board that's already fitted (`_edge_inference` returned on `src.fitted`), and that pull also ended on the arched block's curved top, which can't hold a link anyway.
+- /2 in 222744: William's second click landed on the arch; the end snapped to the arch's flat end face and the click made a whole-board `fit`. Then /2 never reached the tool: with Push/Pull idle, `busy()` is false and it had no `accepts_idle`, so keys.gd dropped "/" and "2". Hence no message and no request in the logs. (PR #10 also refused /2 on a whole-board fit on purpose.)
+- H616 (stuck "Reading properties…") is a different cause: an outside-save choice held after a link drop. William's screenshots show values, not that message.
+
+What changed:
+- worker/object_properties.py `PanelValues.fitted_sizes`: every live fit in the board's Body (not just its Tip) makes the size it drives a linked cell: Pull length for axis 2 (a circle too), Length or Width for a rectangle. Its value is the fitted length (SSFitCorners), its source is like `= Board 1 left face`, and its link is `{kind: "fit", can_share: false, covered}`. Its Edit is `{type: "unfit", body, axis}` while the fit is the last step. Under later steps it is shown read-only (`covered`), because `plane_fit.replace` only takes off a Tip fit.
+- viewport/property_panel.gd: a fit cell's tooltip; a number typed there sends `unfit`; /2 there says a fitted end keeps no share yet.
+- viewport/tools/push_tool.gd:
+  - `accepts_idle` takes "/" or "÷" and what follows, with nothing active.
+  - `_amend_share`: /N right after a pull that ended on a face redoes it at that share, linked. A same-type redo keeps the op's ID and history step (`begin_amend`, as Move retypes). A fit is removed and replaced by a tied `push_pull`, because the worker's IdRegistry ties an ID to its op type.
+  - A whole board's end at a share is a tied `push_pull`, not a fit; the worker builds it (probes/H619-pull-links/whole_face_share.py).
+  - A fitted board's other faces tie to the face they reach (probes/H619-pull-links/fitted_top.py: both follow moves, with and without a share).
+  - An end that snaps onto another board where no flat face can hold it adds "not linked: …" to the tip. /2 there, or with nothing to share, shows a red reason.
+- Protocol 79 (serve.py, docs/protocol.md): `link.kind "fit"`, `covered`, and the `unfit` Edit.
+
+Tests: worker/test_properties.py adds 5 H619 checks (a circle fitted, pulled up as it is made, and after its target moves; a rectangle fitted on Length; that board's top pulled to another face after the fit): 166/0. viewport/tests/quick/push.gd adds `_share_after_pull` (/2 then /3 after a joined pull, the same action; /2 after a whole-board fit; /2 with nothing before it; a curved target) and `_fitted_circle_link` (chip, fitted value, unfit by a typed number). Quick test: the full run's 5 failures were 2 stale reject notes my checks read, the fit-ID collision (fixed), a worker-hash mismatch from editing serve.py mid-run, and the Polygon pin below. After the fixes the recorded quick test passed: viewport 1545/0.
+
+Hand check not done: no computer-use access (William away; integrator's message). The app is built (dist/Napkin.app at ba7ff5c0). Steps for the integrator, on a new model:
+1. Draw a 200×100 rectangle and pull it 18 (Board 1). Draw a 40×40 rectangle 100 to its right and pull it 60 (Board 2).
+2. /2 after a pull: on Board 1's top, draw a 50×50 rectangle. P, click it, press ⌥ (join), move the pointer to Board 2's top corner, and click. Then type /2 and Return. It should drop halfway (21 high above Board 1's top), with no new action in history. Select Board 1: Properties shows that pull's Length as a chip "Board 2 · top face ÷ 2". Type /3 and Return right after: a third.
+3. A whole board's end: P, click Board 1's top face (not a drawn shape), click Board 2's top corner (this makes a fit), then type /2 and Return. Board 1 should grow halfway to Board 2's top. The fit leaves history, replaced by one pull.
+4. /2 while pointing (#10's path): as in step 2, but type /2 before clicking. The tip says "/2 halfway".
+5. Curved: draw a circle on Board 2's side and pull it out into a lying cylinder. P, click Board 1's top, point at the cylinder's curved top (not its edge), and type /2: the red note says the face there is curved. A pull that snaps to a point on a curved face says "not linked: …" in the tip.
+6. Bundle 222701's case: draw a circle on one board's face and pull it until the end snaps to another board's face. Select the cylinder: Properties' Pull Length is the fitted length with a chip "Board N · <x> face". Type a number there: the fit comes off at that length.
+7. Bundle 222837's case: fit a board's length to another board, then pull its top face up to a third board's underside. Properties shows both chips; the Length chip is read-only (tooltip says why).
+
+Origin: T345 (PR #10, 1f3570fa) design — /2 was built only while pointing; after-the-fact typing wasn't asked for, and with no `accepts_idle` the keys never reached the tool (silent, against G10).
+Origin: H127 brief — face ties on circular and cut boards; its brief asked for no Properties link for them (`_summary` keeps `linked` for rectangular boards only).
+Origin: H318 coder — native fit stops leave the fit Pad out of `pd_features`, so Pull length showed the stock Pad, and the link disappears once a later step takes the Tip (snapshot reads `fitted` from the Tip).
+Changed from the brief: it said a whole-board fit has no share (PR #10's challenger check "/2 on a whole-board fit sends nothing"); I made /2 there a tied pull, because bundle 222744 is exactly that case. That check now expects the tied pull.
+Changed from the brief: viewport/tests/quick/polygon.gd (not in Touches) pinned "no other tool has accepts_idle". It now checks that no other tool takes "8" (mechanical, P73).
+Changed from the brief: viewport/tools/CLAUDE.md, worker/serve.py and docs/protocol.md (not in Touches) for the guide note and the protocol bump to 79 (mechanical, P73).
+Behaviour choices: an end tied to a curved face isn't made; the tip and /2 say why (G10).
+Behaviour choices: a fit cell under later steps is read-only, not refused on typing (G10, G13).
+Behaviour choices: /2 after a fit replaces the fit (remove, then append) rather than leaving the fit as an abandoned branch in Model history.
+Follow-up: `unfit` (plane_fit.replace) can't take off a fit that later steps cover; once it can, give the covered cell its Edit.
+Follow-up: a plain number typed right after a finished pull could retype its distance too, as SketchUp does; only shares do now.
+Follow-up: keys.gd's header still says accepts_idle is "Polygon alone" (Hole and now Push/Pull use it too).
+For the integrator: protocol 79; H618 may also touch push_tool.gd or bump the protocol.
+Result: ba7ff5c0; quick test 1545/0 (viewport) and every feature file passing, worker properties 166/0; Properties shows every pull-to-face link (circles, fits covered by later steps, a fitted board's other faces), and /2 right after a pull redoes it at that share, linked
+
+Resolution: merged into main by the integrator, 2026-12-18.
+
+### H620 — Tape during a pull: measure, and the pull takes that length (T391)
+
+Author: opus-integrator | Date: 2026-12-17 | Status: resolved | For: medium | Builds on: H619
+Kind: feature
+Item: T391
+Completes: T391
+References: T391, I90, I91, T345, G04, G05, docs/proposals/T345-numbers-reference.jpg (how a linked field should look)
+
+Today (2026-12-17): PR #12 (merged 2026-12-17) built tape links from Properties: click a length cell, press T, and
+the first measurement fills it as a live link (property_panel.gd arm_tape, main.gd _arm_tape). Its "mid-pull" case
+means a cell already armed from Properties; push_tool.gd has no tape path. Pressing T mid-pull just switches to the
+Guide tool (main.gd set_tool) and the pull is lost. #12 was tested headless and asked for a hand check on the Mac.
+William's bundle "~/Documents/Napkin/Feedback/2026-12-17 223237" ("did the tape feature on pulls not get implemented?"): he pressed P, clicked a face,
+pressed T and clicked two points on the board.
+Touches: viewport/tools/push_tool.gd, viewport/tools/guide_tool.gd, viewport/properties_controller.gd,
+viewport/test_tools.gd, viewport/test_properties_controller.gd, viewport/tests/quick/push.gd
+
+Request:
+- T pressed during a pull (after its face is picked) measures without leaving the pull: two clicks, or a typed distance,
+  as the Guide tool takes them. The pull then takes that length as a live tape link, the same link a Properties cell
+  gets, so later edits to the measured boards move it (G04).
+- Esc during the measurement goes back to the pull; Esc again cancels the pull, as it does now.
+- The status line says what's happening at each step.
+
+- Reuse #12's link (worker/links.py TapeLinkN) for the pull's Length; don't build a second kind.
+- Try it by hand in the built app and say so in the response.
+
+What can fail:
+- T is the Guide tool's key (I91); only mid-pull does it mean measure. Check: T with no pull still switches tool.
+- Check: a viewport case measuring between two boards mid-pull, then moving one board and seeing the pull follow.
+
+Response: T pressed mid-pull (keys.gd, only when the pull is active and nothing is typed) calls main `begin_pull_tape`: the Guide tool takes the two clicks or a typed distance while the pull's state is kept; the status line says "Tape: click two points ... the pull takes that length and follows the boards · Esc goes back to the pull". Esc goes back to the pull (`end_pull_tape`), Esc again cancels it as before; T with no pull still switches tool. The reading goes to `push_tool.take_tape`: two points make `commit_push(..., tape)`, which adds `tape` to the `push_pull` / `new_board` op (a typed distance is a plain length, no link). The worker (`push.py tape_the_pull`, called from `Model.apply`) finds the new Pad/Pocket by its `SSOp` and uses #12's `link_tape` on its Length, so no second kind of link; a face tie on the same pull is dropped, the tape wins. Tests: worker/test_tape_links.py (pull 100 mm, follows B moving to 130, undo), test_op_contracts (tape on both ops), quick push.gd `_tape_in_a_pull` (T, Esc, Esc, two clicks, b2 moved, T with no pull).
+Changed from the brief: worker/model.py, worker/push.py, worker/test_op_contracts.py, worker/test_tape_links.py, viewport/main.gd, viewport/keys.gd (not in Touches; the link needs the worker and the key needs main/keys: mechanical, P73).
+Behaviour choices: the pull goes the way the pointer was taking it (out of the face when it hadn't moved); a cut that ends through the board or a fit/resize pull takes the number but no link (a plain length).
+Follow-up: I did not try it by hand in the built app (no app run from this session); only the headless viewport case drove it. William's hand check on the Mac is still wanted. Protocol bumped to 80 (serve.py, docs/protocol.md) for the `tape` field.
+Result: quick test 1570/0 (viewport), every feature file passing; tape in a pull is a live link and follows the measured boards
+
+Resolution: merged into main by the integrator, 2026-12-18.
+
+### H625 — Linked fields with several coloured references and real maths (T397)
+
+Author: opus-integrator | Date: 2026-12-17 | Status: resolved | For: large | Builds on: H620
+Kind: feature
+Item: T397
+Completes: T397
+References: T397, T345, G04, G14, G13, G20, docs/proposals/T345-numbers-reference.jpg, docs/proposals/live-links.md
+
+Today (2026-12-17): PRs #10 and #12 give a Length cell one link: a face tie (`SSTieFactor`) or a tape link
+(`TapeLinkN.Distance * TapeLinkN.Share`). property_panel.gd `_link_row` draws it as `=` [one chip, always LINK_CHIP
+blue] `÷ N`. The only maths kept is a share; any other text "breaks the link" (object_properties.py, the
+`SSTiedBoard` branch). Nothing in the model lights up while you edit.
+William, 2026-12-17, on his Apple Numbers picture (the reference above): "I like the rounded sort of boxes with the
+colors ... I like how the colors show which one's referring to which. I like how you can do math on them. I think
+they could be powerful for us, especially like, say you have a distance and then minus 1/2 of the offset between a
+different thing to make like an inner form that is reactive to the outer form."
+Touches: viewport/property_panel.gd, viewport/properties_controller.gd, viewport/palette.gd, viewport/presenter.gd,
+worker/object_properties.py, worker/links.py, worker/test_linked_values.py, worker/test_tape_links.py,
+viewport/test_properties_controller.gd, viewport/tests/quick/tape_links.gd, docs/protocol.md. Added when it went on the board: tools/protocol_map.py, worker/serve.py, worker/test_link_composite.py.
+
+Request:
+- One cell can hold several references with ordinary maths between them: `[Outer · inside width] − [tape A–B] ÷ 2`.
+  References are the kinds that exist (a face tie, a tape link); add no new kind.
+- FreeCAD first (G14): the cell stays one native expression over the references' own properties, so it reads
+  sensibly in FreeCAD and recomputes there. Say in the response what the expression looks like in FreeCAD.
+- Each reference is a rounded token in its own colour (a short fixed set, told apart by lightness too, G20; add them
+  to palette.gd with their one meaning). While the cell is being edited, the face or the tape's two ends it points at
+  light up in the model in that token's colour. Leaving the cell turns them off.
+- Editing: in an armed cell, picking a face or measuring with the tape inserts a token at the cursor; Backspace
+  removes a whole token; ✗ / ✓ (and Esc / Return) at the ends of the field cancel or accept, as in the picture.
+- Units: the result stays a length, as #10 and #12 check (`_check_expression_units`); refuse with their messages.
+- A deleted reference breaks only its own token: the cell keeps its value as a number in that token's place and plays
+  the breaking-link animation, the other tokens stay live. Say if FreeCAD makes that hard.
+- Not this job: the token's arrow menu (absolute, relative...), which William wants to come back to.
+- Make the inner-form case the main test: an outer box, an inner board whose width is the outer's inside width minus
+  half a tape-measured offset; grow the outer box and the offset, and the inner board follows both, through undo and
+  save/reopen.
+- Try it by hand in the built app (tools/BUILD_THE_APP.sh) and include screenshots in the response: #10 and #12 were
+  checked headless only.
+
+What can fail:
+- Saving and reopening (P42): references must survive save, reopen and undo. Check: worker tests reopen the file and
+  compare values; a FreeCAD-side edit of one reference still recomputes the cell.
+- Colours must match between token and model highlight for every reference. Check: a viewport case with three tokens.
+
+---
+
+Response (claude, claude-alder-1218-015013, 2026-12-18; branch claude/h625-numbers-style-links, worktree h625):
+
+PARTIAL: the worker half is done and tested; the viewport half is not started. Please split the viewport part into a
+follow-up job (tokens, colours, model highlight, armed editing, the built-app screenshots) before merging this as
+the whole of T397. The worker half stands alone: it's safe to merge, and nothing in it needs the viewport yet.
+
+What's in it (commits 59bf54b2, a9b7f10):
+- One length cell holds several references with maths between them. A formula that names the cell's own tape
+  references is kept (`TapeGap.Distance - TapeOffset.Distance / 2`), and FreeCAD keeps it as one native expression
+  over the two `App::VarSet` objects TapeGap and TapeOffset (their `Distance` is a Length). In FreeCAD the cell reads
+  as that expression and recomputes there.
+- Mode `token` (protocol 81) adds a tape reference to a cell without changing its value or formula, so the window can
+  measure first and then name the reference in the formula, in one batch. `token` names the reference.
+- Break rule per reference: when one reference breaks (its board is deleted), its place in the formula takes its last
+  value as a number of mm; the other references stay live and the window gets one tape tie to crumble. A formula
+  whose last reference breaks becomes a plain number.
+- A formula that drops a reference (no longer names it) removes that reference. A formula naming another cell's
+  reference is refused, with the existing message. Units: a formula must work out to a length (area refused, as before).
+- Save, reopen, undo and a fresh build all agree: test 1 checks the incremental result against a fresh build.
+
+Verified:
+- worker/test_tape_formulas.py (new): 22 passed, 0 failed. The inner-form case: outer gap 100, offset 20, inner width
+  90; grow the outer box to 70; grow the offset to 65; undo and redo; fresh build equals incremental; save and reopen
+  keeps both references and follows; delete the offset board (its token keeps 30 mm, the inner board stays 65, one
+  tape tie reported); undo brings the offset back live.
+- worker/test_tape_links.py: 111 passed, 0 failed. worker/test_linked_values.py: 58 passed. op contracts: 503 passed.
+- Quick gate (tools/TEST_YOUR_CODE_FAST.sh via job.py test) passed on a9b7f10: viewport 1570 passed, feature suite
+  green.
+- Not verified by eye: nothing in the built app. The viewport is untouched, so no screenshots exist.
+
+Not done (the viewport half of the brief):
+- The property panel still draws one chip per cell (`_link_row` takes the first tape link); it does not draw one
+  coloured token per reference, or the `÷ N` / maths between them.
+- No palette entries for reference colours, no model highlight of a face or tape ends while a cell is armed, no
+  Backspace-removes-a-token, no ✗ / ✓ at the field ends.
+- The face-tie reference (a Length tied to another board's face) is not a token yet: only tape references combine in
+  a formula. The brief says the references are the kinds that exist, so a face tie in a formula needs its own
+  reference name in the worker first (it isn't a VarSet today).
+- Untested: a formula cell whose board is split by Make Unique (the reseat path keeps the formula per link, but no
+  test reaches it).
+
+Changed from the brief:
+- worker/model.py: the property_edit contract (`mode` choices and the new `token` field) changed; model.py isn't in Touches.
+  Mechanical: the contract is where the field is declared; protocol 81.
+- worker/test_tape_formulas.py: new test file, not in Touches. A new test for the new behaviour, found by the worker test runner.
+- worker/serve.py: PROTOCOL_VERSION 80 to 81 (the bump the brief implies with a changed message).
+
+Behaviour choices:
+- A tool that sets a formula cell's value itself (a pull on a board the formula measures) breaks every reference in that
+  cell, not just the reference it moved; the tool's number stays. Principle: the tape rule already says a tool's own
+  number breaks the link (P103); a formula has no single reference to keep, so the whole cell becomes the tool's number.
+- A typed plain number breaks every reference in the cell (the same rule as a single tape link).
+- ÷N in a cell with several references is refused: the share goes in the formula, after the reference it divides.
+- A reference added by mode `token` keeps Share 1; the maths lives in the formula.
+
+Follow-up:
+- Viewport: rounded coloured tokens per reference, and the highlight of each reference's ends in its colour while the
+  cell is armed (protocol 81's `reference` on `link` gives the VarSet name to match the token to the highlight).
+- Make Unique / split on a formula cell: a test (the reseat path).
+
+For the integrator:
+- Merge this branch as the worker half; open the viewport half as a new job after H625 (or give it to William as a
+  follow-up). The protocol doc is updated (protocol 81: the `token` mode, `reference`, several references per cell).
+
+Result: a9b7f10; quick test passed (viewport 1570/0, feature suite green); worker: test_tape_formulas 22/0, test_tape_links 111/0, test_linked_values 58/0, op contracts 503/0; several tape references per length cell, protocol 81; viewport half not started
+
+Resolution: merged into main by the integrator, 2026-12-18.
