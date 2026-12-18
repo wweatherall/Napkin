@@ -1517,3 +1517,7 @@
 ### 2026-12-17 23:19 — H618 (codex, 01a28788-23a4-7e60-bf51-b270af162a4e, first submit)
 - **How was working on this job in our code base?** The two feedback bundles and the single-function quick runner made the bugs straightforward to reproduce. I could hold the camera fixed, see the triangles vanish and test the spare drawing separately.
 - **Any improvements you can think of?** Have the feedback reader print a pasteable harness._view call for the saved camera pose. That would save a manual conversion and make visual comparisons repeatable.
+
+### 2026-12-18 01:46 — H623 (claude, 1953b027-e13e-44b4-a911-9030ce494350, first submit)
+- **How was working on this job in our code base?** H623 done (2381cb07, uid 6b59b37b). Board edges and wave edges thin from full width within 1 m to half width at 6 m and beyond (presenter EDGE_TAPER, tunable). Grid, axes, outlines and previews unchanged. Before/after shots: probes/H623-edge-taper-shots/. Quick test passed (1551 viewport checks, all feature suites). Changed from the brief: presenter.gd, board_view.gd, waves.gd, decision-log.md Tunables table; the wave edge shader now uses screen-linear coverage (T326).
+- **Any improvements you can think of?** A far view of a small plank is too small to judge the taper by eye; the far shot should use a larger model or a zoomed crop by default.
