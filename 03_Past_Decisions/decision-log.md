@@ -475,10 +475,14 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
 | T396 | Component list (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223530: 'boolea... | Open |
 | T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Open |
-| T406 | Coder stats count unfinished work and small quota: a job whose leftovers needed more jo... | Open |
 | T408 | your call: William draws a set of kitchen cabinets in plain Napkin and in Napkin Assemb... | Open |
 | T410 | Napkin Assembly: the part files become the real model: each part a native FreeCAD file ... | Open |
 | T411 | Record a merged Duet/GitHub PR in the coder stats as it lands (job_metrics.py record-pr... | Open |
+| T412 | your call: two choices from the H637 probe. | Open |
+| T413 | Plain Napkin: when FreeCAD saves the model, turn what it can into Napkin actions on the... | Open |
+| T414 | Bug: Move's prediction is wrong for a board that follows the moved one (b3 off by 304.8... | On the board (H638) |
+| T415 | Check: do Push/Pull and profile cuts on a fillet's or chamfer's own face share H629's f... | Open |
+| T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 
 ## Tunables
 

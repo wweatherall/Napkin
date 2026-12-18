@@ -91,6 +91,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H638 | large (bug route) · 5 | **Ready** | Move's prediction is wrong for a board that follows the moved one (T414) | [H638](docs/handoff/H638-move-prediction.md) |  |
 
 <!-- end of job table -->
 
