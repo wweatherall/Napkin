@@ -468,7 +468,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T341 | One test selection for every runner (from an outside review, 2026-12-11). | In progress |
 | T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | In progress |
 | T344 | Refresh the Mirror and Move recorded-suite references: H493, H494 and H495 each found b... | In progress |
-| T345 | Linked values the way a spreadsheet links cells (William's model: Apple Numbers): in a ... | Open |
 | T347 | A group's Properties (William 225834: 'it would be nice to have the clickable history l... | Open |
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
@@ -476,7 +475,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
 | T396 | Component list (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223530: 'boolea... | Open |
 | T398 | Line's chord takes the arrow-key axis/plane locks like the 2-point arc now does (H617 f... | Open |
-| T399 | Linked fields, the window half: rounded coloured tokens per reference, the model lights... | Open |
 | T400 | Build the curved-face grid (T392 proposal, H624): worker face_grid frame, Inference.on_... | On the board (H627) |
 | T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Open |
 | T402 | Push/Pull: a plain number typed right after a finished pull retypes its distance, as Sk... | Open |
