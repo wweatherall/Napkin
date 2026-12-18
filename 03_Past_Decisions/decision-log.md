@@ -478,7 +478,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T394 | Fillet radius hint and default (William's bundle ~/Documents/Napkin/Feedback/2026-12-17... | On the board (H622) |
 | T395 | Edge lines thin with distance (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 ... | On the board (H623) |
 | T396 | Component list (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223530: 'boolea... | Open |
-| T397 | Linked fields with several references and real maths, the Apple Numbers way (William, 2... | Open |
 | T398 | Line's chord takes the arrow-key axis/plane locks like the 2-point arc now does (H617 f... | Open |
 
 ## Tunables
