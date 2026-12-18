@@ -30,7 +30,7 @@ PROJECT_DIR = ".napkin"
 MANIFEST = "files.json"
 PARTS = "parts"
 SET_ASIDE = "set aside"
-_UNSAFE = re.compile(r"[^A-Za-z0-9 _().-]+")
+_UNSAFE = re.compile(r'[\x00-\x1f\x7f/\\:*?"<>|]+')     # what a Mac or Windows disk won't take in a name
 _NAME_REF = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*\.")
 _SIG_CACHE = {}         # model path -> {unit key: signature last written}, so an unchanged part isn't rewritten
 
@@ -44,14 +44,15 @@ def project_folder(model_path):
     if os.path.basename(here) != PROJECT_DIR:
         return None
     folder = os.path.dirname(here)
-    if os.path.splitext(os.path.basename(model_path))[0] != os.path.basename(folder):
+    name = os.path.basename(folder)
+    if os.path.splitext(os.path.basename(model_path))[0] != name or name.startswith(".") or name == PARTS:
         return None
     return folder
 
 
 def file_stem(label, taken):
-    """A file name from a board's name: letters, digits, spaces and - _ ( ) . kept, the rest dropped; unique among
-    `taken` ignoring case (a Mac's disk ignores it)."""
+    """A file name from a board's name, any letters kept but what a disk won't take in a name (/ : and the like);
+    unique among `taken` ignoring case (a Mac's disk ignores it)."""
     stem = _UNSAFE.sub("", label or "").strip(" .") or "Part"
     stem = stem[:80].rstrip(" .")
     out, n = stem, 2
@@ -149,6 +150,11 @@ def plan(model):
             elif ref.definition not in unit["bodies"]:
                 unit["bodies"].append(ref.definition)
             continue
+        if ref.is_station:                      # a row's boards: one file of the board, a Link for each
+            key = "row:" + obj.arr.Name
+            unit = units.setdefault(key, {"label": obj.Label, "boards": [], "bodies": [], "group": None, "row": True})
+            unit["boards"].append((bid, obj))
+            continue
         if ref.is_mirror:                       # a reflection: no placement of its source's Body makes it
             units["mirror:" + bid] = {"label": obj.Label, "boards": [(bid, obj)], "bodies": [], "group": None}
             continue
@@ -187,8 +193,8 @@ def _placement_of(model, obj, at_zero):
     """Where a part drawn at zero has to go to be this board, or None when no placement makes it (a mirror)."""
     world = _world(model, obj)
     tries = []
-    for get in (lambda: obj.getGlobalPlacement(), lambda: obj.Placement,
-                lambda: model.board(obj).definition.getGlobalPlacement()):
+    for get in (lambda: model.board(obj).placed_definition[1], lambda: obj.getGlobalPlacement(),
+                lambda: obj.Placement, lambda: model.board(obj).definition.getGlobalPlacement()):
         try:
             tries.append(get())
         except Exception:
@@ -202,10 +208,24 @@ def _placement_of(model, obj, at_zero):
 
 
 def _at_zero(body):
-    """A Body's solid where its part file draws it: at zero (A47)."""
+    """A Body's solid where its part file draws it: at zero (A47). Exactly, when the solid sits at the Body's
+    placement (the usual case), so moving a board doesn't change its part's fingerprint."""
     shape = body.Shape.copy()
-    shape.Placement = body.Placement.inverse().multiply(shape.Placement)
+    if shape.Placement.isSame(body.Placement, 1e-12):
+        shape.Placement = App.Placement()
+    else:
+        shape.Placement = body.Placement.inverse().multiply(shape.Placement)
     return shape
+
+
+def _local_fingerprint(body):
+    """The Body's solid in its own coordinates, rounded: moving or turning the board leaves it the same (a B-Rep
+    fingerprint doesn't, since FreeCAD bakes a turned board's placement into the solid's parts)."""
+    shape, back = body.Shape, body.Placement.inverse()
+    points = sorted(tuple(round(c, 5) + 0.0 for c in back.multVec(v.Point)) for v in shape.Vertexes)
+    data = (round(shape.Volume, 4), round(shape.Area, 4), len(shape.Faces), len(shape.Edges),
+            tuple(sorted(f.Surface.__class__.__name__ for f in shape.Faces)), tuple(points))
+    return hashlib.sha1(repr(data).encode()).hexdigest()
 
 
 def _pl_key(pl):
@@ -221,7 +241,7 @@ def signature(model, units):
             group = unit["group"]
             first = unit["bodies"][0].getGlobalPlacement() if group is not None else None
             part = (unit["label"], tuple(
-                (b.Name, b.Label, shape_fingerprint(_at_zero(b)),
+                (b.Name, b.Label, _local_fingerprint(b),
                  _pl_key(first.inverse().multiply(b.getGlobalPlacement())) if group is not None else ())
                 for b in unit["bodies"]))
         else:                                    # plain solids are written where the boards are
@@ -301,7 +321,10 @@ def _part_doc(unit, model, stem):
     """A new document holding one part. Returns (doc, [(bid, placement, target object name)])."""
     doc = App.newDocument("NapkinPart", stem, True)
     try:
-        placed = _parametric(doc, unit, model, stem) if unit["bodies"] and not unit.get("plain") else None
+        if unit.get("row"):
+            placed = _row(doc, unit, model, stem)
+        else:
+            placed = _parametric(doc, unit, model, stem) if unit["bodies"] and not unit.get("plain") else None
         if placed is None:
             placed = _plain(doc, unit, model, stem)
         return doc, placed
@@ -342,6 +365,26 @@ def _parametric(doc, unit, model, stem):
     return placed
 
 
+def _row(doc, unit, model, stem):
+    """A row's board as one solid at zero, each of the row's boards placed by its own Link; None when the boards
+    differ (one cut through, say) and no one solid makes them all."""
+    first = unit["boards"][0][1]
+    shape = _world(model, first).copy()
+    shape.Placement = first.Placement.inverse().multiply(shape.Placement)
+    solid = doc.addObject("Part::Feature", "Board")
+    solid.Shape = shape
+    solid.Label = stem
+    doc.recompute()
+    placed = []
+    for bid, obj in unit["boards"]:
+        pl = obj.Placement.multiply(solid.Placement)      # a Link sets its object's placement, not adds to it
+        if not _same_solid(_linked(solid, pl), _world(model, obj)):
+            doc.removeObject(solid.Name)
+            return None
+        placed.append((bid, pl, solid.Name))
+    return placed
+
+
 def _plain(doc, unit, model, stem):
     """The boards' world shapes as plain solids in one App::Part, the file's origin at the first board's box
     corner: for a shape no placed copy of a Body reproduces (a mirror)."""
@@ -361,6 +404,13 @@ def _plain(doc, unit, model, stem):
         part.addObject(solid)
     doc.recompute()
     return [(unit["boards"][0][0], at, part.Name)]
+
+
+def _linked(obj, pl):
+    """obj's solid as an App::Link with placement pl shows it: pl in place of obj's own placement."""
+    s = obj.Shape.copy()
+    s.Placement = pl.multiply(obj.Placement.inverse()).multiply(s.Placement)
+    return s
 
 
 def _shape_placed(obj, pl):
@@ -401,21 +451,47 @@ def write_project(session):
     note = {"written": [], "removed": [], "set_aside": []}
     os.makedirs(os.path.join(folder, PARTS), exist_ok=True)
     active = App.ActiveDocument
+    # Documents another window has open (a part file in plain Napkin, A-new-4): linked to, never closed here
+    already = {os.path.realpath(d.FileName): d for d in App.listDocuments().values() if d.FileName}
     opened = []
-    last_placed = {}
+    docs = {}
 
     def take(rel):
-        """Before writing over rel: a file Napkin didn't write (or that changed since) goes aside."""
-        path = os.path.join(folder, rel)
-        if os.path.exists(path) and files.get(rel) != _sha(path):
-            note["set_aside"].append(_set_aside(folder, rel, when))
+        """Before writing rel: a file there Napkin didn't write (or that changed since) goes aside; Napkin's own
+        under another case of the name (a board renamed Leg to leg) goes, so a Mac's disk keeps the new name."""
+        sub, base = os.path.split(rel)
+        here = os.path.join(folder, sub)
+        for f in (os.listdir(here) if os.path.isdir(here) else []):
+            if f.lower() != base.lower():
+                continue
+            frel = f"{sub}/{f}" if sub else f
+            path = os.path.join(here, f)
+            if os.path.isfile(path) and files.get(frel) == _sha(path):
+                if frel != rel:
+                    os.remove(path)
+                    files.pop(frel, None)
+                    note["removed"].append(frel)
+            else:
+                note["set_aside"].append(_set_aside(folder, frel, when))
+                files.pop(frel, None)
 
+    def part_doc(rel):
+        path = os.path.realpath(os.path.join(folder, rel))
+        if rel in docs:
+            return docs[rel]
+        doc = already.get(path)
+        if doc is None:
+            doc = App.openDocument(path, True)
+            opened.append(doc)
+        docs[rel] = doc
+        return doc
+
+    done = False
     try:
-        links = []
-        for rel, key in sorted(wanted.items()):
+        placements = {}
+        for rel, key in sorted(wanted.items()):            # first, which part files have to be written
             path = os.path.join(folder, rel)
-            placed = last.get("placed:" + key)
-            before = last.get(key)
+            placed, before = last.get("placed:" + key), last.get(key)
             same_file = (placed is not None and before is not None and before[0] == sig[key][0]
                          and last.get("stem:" + key) == rel and os.path.isfile(path) and files.get(rel) == _sha(path))
             if same_file and before[1] != sig[key][1]:      # the boards moved: where do they go now?
@@ -424,31 +500,28 @@ def write_project(session):
             if not same_file:
                 doc, placed = _part_doc(units[key], model, stems[key])
                 opened.append(doc)
+                docs[rel] = doc
                 take(rel)
                 _save(doc, path)
                 files[rel] = _sha(path)
                 note["written"].append(rel)
-            else:                                # same part as last time: link the file already on disk
-                doc = App.openDocument(path, True)
-                opened.append(doc)
+            placements[key] = placed
+        links = []
+        for rel, key in sorted(wanted.items()):
             hidden = {bid for bid, obj in units[key]["boards"] if getattr(obj, "SSHidden", False)}
-            for bid, pl, target in placed:
-                if doc.getObject(target) is None:
-                    raise OSError(f"{rel} has no {target} to link")
-                links.append((bid, units[key]["label"], pl, doc.getObject(target), bid in hidden))
-            last_placed[key] = placed
+            links += [(bid, units[key]["label"], pl, rel, target, bid in hidden) for bid, pl, target in placements[key]]
+        wanted_lower = {rel.lower() for rel in wanted}
         for rel in sorted(set(files) - set(wanted) - {assembly_rel}):     # parts the model no longer has
             path = os.path.join(folder, rel)
-            if os.path.isfile(path):
-                if files.get(rel) == _sha(path):
+            if rel.lower() not in wanted_lower and os.path.lexists(path):
+                if os.path.isfile(path) and files.get(rel) == _sha(path):
                     os.remove(path)
                     note["removed"].append(rel)
                 else:
                     note["set_aside"].append(_set_aside(folder, rel, when))
             files.pop(rel, None)
-        asm_sig = (tuple(sorted(wanted)),
-                   tuple((bid, label, tuple(round(v, 6) for v in (*pl.Base, *pl.Rotation.Q)), hide)
-                         for bid, label, pl, _, hide in links))
+        asm_sig = (tuple(sorted(wanted)), tuple((bid, label, _pl_key(pl), rel, target, hide)
+                                                for bid, label, pl, rel, target, hide in links))
         asm_path = os.path.join(folder, assembly_rel)
         if (last.get("assembly") != asm_sig or not os.path.isfile(asm_path)
                 or files.get(assembly_rel) != _sha(asm_path)):
@@ -459,9 +532,12 @@ def write_project(session):
             assembly = doc.addObject("Assembly::AssemblyObject", "Assembly")
             assembly.Label = name
             joints = assembly.newObject("Assembly::JointGroup", "Joints")
-            for bid, label, pl, target, hide in links:
+            for bid, label, pl, rel, target, hide in links:
+                obj = part_doc(rel).getObject(target)
+                if obj is None:
+                    raise OSError(f"{rel} has no {target} to link")
                 link = assembly.newObject("App::Link", "Part")
-                link.LinkedObject = target
+                link.LinkedObject = obj
                 link.Label = label
                 link.Placement = pl
                 link.Visibility = not hide
@@ -478,17 +554,31 @@ def write_project(session):
             os.replace(staging, asm_path)
             files[assembly_rel] = _sha(asm_path)
             note["written"].append(assembly_rel)
-        _write_manifest(folder, manifest)
+        done = True
+    finally:
+        try:                                     # what was written is Napkin's, even when a later step failed
+            _write_manifest(folder, manifest)
+        except OSError as e:
+            print(f"WORKER project manifest not written: {e}", flush=True)
+        for doc in opened:
+            try:
+                if doc.Name in App.listDocuments():
+                    App.closeDocument(doc.Name)
+            except Exception:
+                pass
+        try:
+            if active is not None and active.Name in App.listDocuments():
+                App.setActiveDocument(active.Name)
+        except Exception:
+            pass
+        staging = os.path.join(folder, name + ".saving.FCStd")
+        if os.path.exists(staging):
+            os.remove(staging)
+    if done:
         cache = dict(sig, assembly=asm_sig)
         cache.update({"stem:" + key: rel for rel, key in wanted.items()})
-        cache.update({"placed:" + key: placed for key, placed in last_placed.items()})
+        cache.update({"placed:" + key: placed for key, placed in placements.items()})
         _SIG_CACHE[os.path.realpath(session.path)] = cache
-    finally:
-        for doc in opened:
-            if doc.Name in App.listDocuments():
-                App.closeDocument(doc.Name)
-        if active is not None and active.Name in App.listDocuments():
-            App.setActiveDocument(active.Name)
     note["ms"] = round((time.perf_counter() - t0) * 1000, 1)
     return note
 

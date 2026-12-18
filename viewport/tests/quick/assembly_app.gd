@@ -56,4 +56,11 @@ func run() -> void:
 	harness._ok("a plain FreeCAD file isn't opened as a project (scooping those up comes later)",
 		m.doc.model_path == desk.path_join(".napkin/Desk.FCStd") and m.status.label.text.contains("isn't a Napkin Assembly project"),
 		m.status.label.text)
+	var stray := base.path_join("Not a project")
+	DirAccess.make_dir_recursive_absolute(stray)
+	m.files.switch_model(stray)
+	await harness._frames(2)
+	harness._ok("Open on a folder that isn't a project leaves it alone and says so",
+		m.doc.model_path == desk.path_join(".napkin/Desk.FCStd") and not DirAccess.dir_exists_absolute(stray.path_join(".napkin"))
+		and m.status.label.text.contains("File > New"), m.status.label.text)
 	m.files.assembly = false

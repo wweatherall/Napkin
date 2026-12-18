@@ -76,6 +76,9 @@ static func project_model(path: String) -> String:
 		var p := path.get_base_dir().get_base_dir()
 		return p.path_join(PROJECT_DIR).path_join(p.get_file() + ".FCStd")
 	if DirAccess.dir_exists_absolute(path):
+		if path.get_file() == PROJECT_DIR or (path.get_file() == "parts"
+				and DirAccess.dir_exists_absolute(path.get_base_dir().path_join(PROJECT_DIR))):
+			path = path.get_base_dir()      # the project's own folders stand for the project, not new ones in it
 		return path.path_join(PROJECT_DIR).path_join(path.get_file() + ".FCStd")
 	var stem := path.get_file().get_basename() if fcstd else path.get_file()
 	var folder := path.get_base_dir()
@@ -122,6 +125,9 @@ func switch_model(path: String, fresh := false) -> void:
 			status.error("✗ %s isn't a Napkin Assembly project: pick its folder (opening plain FreeCAD files comes later)" % picked.get_file())
 			return
 		if fresh: path = new_project_model(path)
+		elif not FileAccess.file_exists(path):     # Open never makes a project out of a folder that isn't one
+			status.error("✗ %s isn't a Napkin Assembly project: pick its folder, or File > New to start one" % picked.get_file())
+			return
 	elif path.get_extension().to_lower() != "fcstd": path += ".FCStd"
 	if path == document.model_path and not fresh: return
 	if document.opened:

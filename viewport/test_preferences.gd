@@ -112,6 +112,9 @@ func _test_project_paths() -> void:
 	check("project: its folder, its Assembly file and its model all open the model",
 		ModelFiles.project_model(desk) == model and ModelFiles.project_model(desk.path_join("Desk.FCStd")) == model
 		and ModelFiles.project_model(model) == model and ModelFiles.project_model(desk.path_join(".napkin/other.FCStd")) == model)
+	DirAccess.make_dir_recursive_absolute(desk.path_join("parts"))
+	check("project: its .napkin and parts folders stand for the project, not new projects inside it",
+		ModelFiles.project_model(desk.path_join(".napkin")) == model and ModelFiles.project_model(desk.path_join("parts")) == model)
 	check("project: a plain FreeCAD file isn't one yet", ModelFiles.project_model(root.path_join("plain.FCStd")) == "")
 	check("project: New never starts over a project already there",
 		ModelFiles.new_project_model(model) == root.path_join("Desk 2/.napkin/Desk 2.FCStd")

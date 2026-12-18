@@ -188,9 +188,15 @@ Assembly by its program's name (`--assembly` does the same from source), so no l
 - After each save the worker writes every independent part as its own FreeCAD file (A-new-3) and the Assembly
   that places each with an App::Link and grounds it (`worker/project_files.py`). A board is a PartDesign Body at
   zero (A47), placed by its link; copies of a component share one part file; a group made a component is one
-  file. Mirrored boards and kinds that aren't a Body are written as plain solids for now. Placement is checked
-  against the model's own solid before it's trusted. Unchanged parts aren't rewritten; moving a part rewrites
-  only the Assembly.
+  file; a row of copies (an array) is one solid, placed once per copy. Mirrored boards and kinds that aren't a
+  Body are written as plain solids for now. Placement is checked against the model's own solid before it's
+  trusted. Unchanged parts aren't rewritten, and a save that changed nothing opens no part file; moving or
+  turning a part rewrites only the Assembly. A part file another window has open is linked to, never closed.
+  Renaming a board by case alone keeps one file (a Mac's disk ignores case). If a write fails partway, what was
+  written is still recorded as Napkin's, so the next save doesn't set Napkin's own files aside.
+- Open takes only a project (its folder, its Assembly file, or its `.napkin`/`parts` folders); it never turns a
+  folder that isn't one into a project. Names keep letters from any language; only what a Mac or Windows disk
+  won't take is replaced.
 - A file changed outside Napkin is moved to `P/.napkin/set aside/` before Napkin writes, never overwritten; the
   window says so on opening and after the save.
 
@@ -207,6 +213,9 @@ this build doesn't need it, and doesn't block it: the folder layout and the part
 - Nested components as sub-assemblies with their own master sketches (A-new-5).
 - A part file shared by two projects, with its flag on refocus and the unlinked-copy offer (A-new-6).
 - A part file opens in plain Napkin (A-new-4), but edits saved there are set aside at the project's next save.
+  Opening the project's own model `P/.napkin/P.FCStd` in plain Napkin also writes the project's files on save.
+- If `.napkin/files.json` is lost or damaged, the next save sets every project file aside (safe: nothing is
+  overwritten) and writes them again.
 - Each part file keeping its own journal (the history split William chose): today the project's one journal is
   in `.napkin/`.
 

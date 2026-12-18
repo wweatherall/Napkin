@@ -159,13 +159,81 @@ check("deleting a board removes the file Napkin wrote for it", len(parts()) == 4
 check("...and nothing Napkin wrote is left changed outside", pf.changed_outside(folder) == [],
       pf.changed_outside(folder))
 
+opened = []
+real_open = App.openDocument
+App.openDocument = lambda *a, **k: (opened.append(a[0]), real_open(*a, **k))[1]
+note = pf.write_project(s)
+App.openDocument = real_open
+check("a save that changed nothing opens no part file (fast with many parts)", not opened and not note["written"],
+      (opened, note))
+
+more = grown + [dict(id='del', type='delete', targets=['turned_m'])] + box('peg', (0, 600, 0), (30, 30), 120) + [
+    dict(id='row', type='move', targets=['peg'], vector=[100, 0, 0], copy=True, count=3, new_ids=['peg2', 'peg3', 'peg4'])]
+s.sync(more)
+s.save()
+note = pf.write_project(s)
+close_all()
+doc = App.openDocument(os.path.join(folder, "Bench.FCStd"))
+row_links = {l.LinkedObject.Document.FileName for l in doc.getObject("Assembly").Group
+             if l.TypeId == "App::Link" and l.NapkinBoard.startswith("peg")}
+close_all()
+check("a row of copies is one part file, placed once per copy", len(row_links) == 1 and len(parts()) == 5
+      and not assembly_matches(s)[0], (row_links, parts(), note))
+
+more.append(dict(id='mvt', type='move', targets=['turned'], vector=[0, 0, 30]))
+s.sync(more)
+s.save()
+note = pf.write_project(s)
+check("moving a plain (turned) board rewrites only the Assembly", note["written"] == ["Bench.FCStd"], note)
+
+more.append(dict(id='mvt2', type='move', targets=['turned'], vector=[0, 0, 30]))
+s.sync(more)
+s.save()
+other = App.openDocument(os.path.join(folder, "parts", "top.FCStd"))    # a part open in another window
+note = pf.write_project(s)
+check("a part file another window has open is linked to, not closed", other.Name in App.listDocuments()
+      and note["written"] == ["Bench.FCStd"], note)
+App.closeDocument(other.Name)
+
+more.append(dict(id='nm', type='rename', kind='board', object_id='turned', label='Turned'))
+s.sync(more)
+s.save()
+note = pf.write_project(s)
+check("renaming a board by case alone keeps one file, under the new name (a Mac's disk ignores case)",
+      "Turned.FCStd" in parts() and "turned.FCStd" not in parts() and not note["set_aside"], (parts(), note))
+
+real_save = pf._save
+calls = []
+def failing_save(doc, path):
+    calls.append(path)
+    if path.endswith(".saving.FCStd"):            # the part is written, then the Assembly fails
+        raise OSError("disk full")
+    real_save(doc, path)
+pf._save = failing_save
+more.append(dict(id='g2', type='resize_stock', distance=5,
+                 target=dict(face=dict(body='turned', normal=[0, 0, 1], point=[1125, 40, 260]))))
+more.append(dict(id='mv3', type='move', targets=['leg2'], vector=[0, 10, 0]))
+s.sync(more)
+check("(the pull applies)", not [e for e in s.status() if e['status'] != 'ok'], [e for e in s.status() if e['status'] != 'ok'])
+s.save()
+try:
+    pf.write_project(s)
+    failed = False
+except OSError:
+    failed = True
+pf._save = real_save
+note = pf.write_project(s)
+check("after a failed write, what Napkin did write is still known as its own (nothing set aside)",
+      failed and len(calls) == 2 and not note["set_aside"] and pf.changed_outside(folder) == [] and not assembly_matches(s)[0],
+      (failed, note, pf.changed_outside(folder)))
+
 s.close()
 pf.forget(model_path)
 s = Session(model_path)
-check("the project's model reopens with its history", len(s.applied) == len(grown) + 1, len(s.applied))
+check("the project's model reopens with its history", len(s.applied) == len(more), len(s.applied))
 note = pf.write_project(s)
 check("a reopened project writes its files again and still matches",
-      len(parts()) == 4 and not assembly_matches(s)[0] and not note["set_aside"], note)
+      len(parts()) == 5 and not assembly_matches(s)[0] and not note["set_aside"], note)
 s.close()
 print(f"PROJECT FILES TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)
