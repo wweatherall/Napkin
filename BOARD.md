@@ -91,7 +91,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H619 | large (bug route) · 5 | In progress (claude since 23:10) | Pull-to-face links show in Properties, and /2 goes half way (T390) | [H619](docs/handoff/H619-pull-face-links.md) |  |
+| H619 | large (bug route) · 5 | **Stale** (claude, no beat since 00:15) | Pull-to-face links show in Properties, and /2 goes half way (T390) | [H619](docs/handoff/H619-pull-face-links.md) |  |
 | H620 | medium · 2 | **Ready** | Tape during a pull: measure, and the pull takes that length (T391) | [H620](docs/handoff/H620-tape-in-pull.md) |  |
 | H621 | medium · 3 | **Ready** | Gentler grid snap, and a held key that turns snapping off (T393) | [H621](docs/handoff/H621-gentler-grid-snap.md) |  |
 | H622 | small · 1 | **Ready** | Fillet: say "type a radius" at the cursor, and start from the last radius (T394) | [H622](docs/handoff/H622-fillet-radius-hint.md) |  |

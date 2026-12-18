@@ -18,6 +18,7 @@ tools/hopper_settings.toml [models]. One job per session (P37): launch one windo
 import datetime
 import json
 import os
+import re
 import random
 import shlex
 import subprocess
@@ -252,7 +253,10 @@ def resume_command(agent, resume_cmd, worktree, prompt_file, space=None, root=No
         run = f"{resume_cmd} {first} --add-dir {wt}"
         # Claude files a session under the folder it started in (workers start in comitatus): resumed anywhere
         # else, `claude --resume` can't find it and sits idle, the prompt unrun (H306, 2026-12-06).
-        home = claude_session_cwd(resume_cmd.split()[-1])
+        # The id follows --resume: with full permissions the bypass flag comes last (2026-12-18: H619's relaunch
+        # looked up the flag as the id, opened in the worktree and sat on Claude's external-imports question).
+        sid = re.search(r"--resume\s+(\S+)", resume_cmd)
+        home = claude_session_cwd(sid.group(1)) if sid else None
         if home:
             return f"cd {shlex.quote(home)} && NAPKIN_SPACE={shlex.quote(space)} {run}"
     else:
