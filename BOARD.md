@@ -91,9 +91,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H630 | small · 0 | **Ready** | Line takes the arrow-key axis and plane locks (T398) | [H630](docs/handoff/H630-line-arrow-locks.md) |  |
-| H631 | small · 1 | **Ready** | Typing a number right after a pull changes its distance (T402) | [H631](docs/handoff/H631-retype-pull.md) |  |
-| H632 | medium · 2 | **Ready** | A blind hole on a fillet face follows the fillet's change (T405) | [H632](docs/handoff/H632-blind-hole-follows.md) |  |
+| H631 | small · 1 | **Done**: for review (claude) | Typing a number right after a pull changes its distance (T402) | [H631](docs/handoff/H631-retype-pull.md) |  |
+| H632 | medium · 2 | **Done**: for review (claude) | A blind hole on a fillet face follows the fillet's change (T405) | [H632](docs/handoff/H632-blind-hole-follows.md) |  |
 
 <!-- end of job table -->
 

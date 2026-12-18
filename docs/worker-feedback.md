@@ -1556,3 +1556,7 @@
 ### 2026-12-18 04:25 — H629 (claude, claude-maple-1218-041858, first submit)
 - **How was working on this job in our code base?** The brief's guesses (start depth, normal vs axis) pointed away from the cause, which was the H394 step-back under trailing fillets; a two-minute probe that printed the Hole's BaseFeature and the Tip found it at once. Naming the step-back in the hole docstring as a suspect would have saved the guessing.
 - **Any improvements you can think of?** Any op that steps back under trailing dress-ups should check that its face exists before them; push/pull and profiles may share this fault on a chamfer or fillet face. A shared helper in fillet.py (step back only if the pick is on pre_tip's surface) would cover them all.
+
+### 2026-12-18 04:35 — H630 (claude, d72e2ee1-e03b-48e2-9ec0-f4cfb3803f2f, first submit)
+- **How was working on this job in our code base?** Line now takes the same Right/Left/Up locks as the arc: axis, then plane, then free; typed lengths follow the locked axis; Esc and finishing clear them. Down stays as it was. Quick test 1622/0, including 10 new line_locks checks.
+- **Any improvements you can think of?** Chained segments cannot take a plane lock (they must stay coplanar), so that case shows a status note and falls back to free. Docs in viewport/tools/CLAUDE.md still omit Arc and Line from the shared lock list; left for a docs pass.

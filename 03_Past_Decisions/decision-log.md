@@ -474,7 +474,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
 | T396 | Component list (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223530: 'boolea... | Open |
-| T398 | Line's chord takes the arrow-key axis/plane locks like the 2-point arc now does (H617 f... | On the board (H630) |
+| T398 | Line's chord takes the arrow-key axis/plane locks like the 2-point arc now does (H617 f... | Open |
 | T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Open |
 | T402 | Push/Pull: a plain number typed right after a finished pull retypes its distance, as Sk... | On the board (H631) |
 | T405 | A blind hole on a fillet/chamfer face follows the surface when that dress-up's radius o... | On the board (H632) |
