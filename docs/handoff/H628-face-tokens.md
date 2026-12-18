@@ -54,4 +54,4 @@ from a grid point; a tape there starts from an edge or snapped point; G05.
 Behaviour choices: The face reference's start end is not loop-checked (it sits on the near face of the size it sets, which that size never moves); G14.
 Follow-up: A curved face's refusal comes from the worker after the click (round trip), not as a draft undo; the G10 draft-then-undo for it isn't drawn.
 Follow-up: The near face is always the share-0 side of the size; a size that grows toward negative (Placement shifts) isn't handled.
-Result: see commit; quick green 1612 passed, 0 failed; face tokens (worker + window), chip crumble, protocol 84.
+Result: 96a394b5; quick green 1612 passed, 0 failed; face tokens (worker + window), chip crumble, protocol 84.
