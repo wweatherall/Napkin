@@ -85,3 +85,5 @@ doing the work. `python3 tools/startup.py` lists the open ones.
 - H630 (2026-12-18): viewport/tools/CLAUDE.md still lists the shared arrow locks as used by Move, Push/Pull and Guide only, and says Line's typed lengths "follow the cursor"; Arc was never listed either. Left for a docs pass (not in Touches). ^H630-4c90054b45
 - H631 (2026-12-18): none. ^H631-007fdb0d49
 - H634 (2026-12-18): docs/integrator.md (not in Touches) could say, where it describes writing an item's jobs, that the brief filing a job's leftovers carries `Finishes: H0NN`; review already prints the reminder. ^H634-b701d23c9b
+- H636 (2026-12-18): record the Duet session's own usage (5-hour/weekly) so duet gets a quota and total cost; until then its tables read —. ^H636-a1bd18622b
+- H636 (2026-12-18): integrate.py doesn't call record-pr when merging a PR; the integrator runs `python3 tools/job_metrics.py record-pr N` after merging one (or a next job hooks it into the PR merge path). ^H636-fec1da95cd

@@ -3442,6 +3442,78 @@ check("review: the random line shows the chain, its estimate, bugs, partial and 
       and "claude 0.120 (n=4)" in _rev634 and _jm.FINISHES_NOTE in _rev634
       and "Sonnet n=3 wk=0.67% (avg" not in _rev634 and "Sonnet n=2 " in _rev634, _rev634)
 
+# H636: pull requests from Claude Code on the web (Duet) are their own coder, `duet`.
+check("duet: a PR named in an Origin line counts against that PR's row; an H job still wins",
+      integrate.parse_origin("T345 (PR #10, 1f3570fa) design — /2 was built only while pointing")
+      == {"job": "PR10", "cause": "design"}
+      and integrate.parse_origin("H318 coder — in PR #10's code") == {"job": "H318", "cause": "coder"})
+check("duet: a PR origin stays on the row (brief_fields keeps origins with a job)",
+      _jm.brief_fields("### H905 — x\n\nKind: fix\n\nRequest: y\n\nResponse:\nOrigin: T345 (PR #10) design — z\n")
+      ["origins"] == [{"job": "PR10", "cause": "design"}])
+check("duet: the model label is its own line, 'unknown (duet)' when the PR names none",
+      _jm._short_model_name("Opus 5.5", "duet") == "Opus (duet)" and _jm._short_model_name(None, "duet") == "unknown (duet)"
+      and _jm._short_model_name("Opus 5.5", "claude") == "Opus")
+_r636 = repo()
+_archive636 = ("# Archive\n\n### H950 — a\n\nKind: feature\n\nResponse — Claude (cloud session), 2026-12-17: done.\n\n"
+               "### H951 — b\n\nKind: feature\n\nResponse (2026-12-17, claude; branch claude/web-b)\ndone\n\n"
+               "### H952 — c\n\nKind: feature\n\nResponse (2026-12-17, opus-coder; branch claude/h952-local, commit 1)\n")
+write(_r636, "docs/handoff-archive.md", _archive636)
+sh(_r636, "git", "commit", "-qam", "archive")
+_heads636, _bases636 = {}, {}
+for _b636, _f636 in (("claude/web-a", "a.txt"), ("claude/web-b", "b.txt"), ("claude/web-c", "c.txt")):
+    _bases636[_b636] = sh(_r636, "git", "rev-parse", "main").stdout.strip()
+    sh(_r636, "git", "checkout", "-qb", _b636, "main")
+    write(_r636, _f636, "one\ntwo\n")
+    sh(_r636, "git", "add", _f636)
+    sh(_r636, "git", "commit", "-qm", "work\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>")
+    _heads636[_b636] = sh(_r636, "git", "rev-parse", "HEAD").stdout.strip()
+    sh(_r636, "git", "checkout", "-q", "main")
+    sh(_r636, "git", "merge", "--no-ff", "-qm", f"Merge pull request from {_b636}", _b636)
+_main636 = sh(_r636, "git", "rev-parse", "HEAD").stdout.strip()
+_old636 = {"job": "H950", "agent": "gemini", "model": "gpt-6.2-sol", "quota_weekly": 0.01, "quota_5h": 0.03,
+           "score": 4, "merged": "2026-12-17T01:00:00-06:00"}
+os.makedirs(os.path.join(_r636, "docs/metrics"), exist_ok=True)
+write(_r636, _jm.JOBS, json.dumps(_old636) + "\n" + json.dumps(dict(_old636, job="H951", agent=None, model=None)) + "\n")
+_prs636 = {
+    1: ("H950: a", "claude/web-a", "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"),
+    2: ("Follow-up H950: b", "claude/web-b", ""),
+    3: ("H952: c, tried here", "claude/web-c", ""),
+}
+def _fetch636(root, number):
+    title, head, body = _prs636[number]
+    return {"number": number, "title": title, "headRefName": head, "state": "MERGED", "body": body,
+            "mergeCommit": {"oid": _heads636[head] if number == 3 else _main636}, "baseRefOid": _bases636[head],
+            "headRefOid": _heads636[head], "createdAt": "2026-12-17T04:00:00Z", "mergedAt": "2026-12-17T05:00:00Z",
+            "commits": [{"messageBody": "" if number == 3 else "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"}]}
+_res636 = [_jm.record_pr(_jm.Path(_r636), n, historical=True, fetch=_fetch636) for n in (1, 2, 3, 3, 1)]
+_rows636 = {r["job"]: r for r in _jm.json_lines(_jm.Path(_r636) / _jm.JOBS)}
+check("record-pr: a PR titled with its job fixes that job's row: coder duet, the PR's model, no local quota",
+      _res636[0] == (["H950"], None) and _rows636["H950"]["agent"] == "duet" and _rows636["H950"]["model"] == "Opus 5.5"
+      and _rows636["H950"]["quota_weekly"] is None and _rows636["H950"]["pr"] == 1 and _rows636["H950"]["score"] == 4,
+      (_res636, _rows636.get("H950")))
+check("record-pr: a Response naming the PR's branch names its job, over an H id in the title",
+      _res636[1] == (["H951"], None) and _rows636["H951"]["agent"] == "duet" and _rows636["H950"]["pr"] == 1,
+      (_res636, _rows636.get("H951")))
+_pr3 = _rows636.get("PR3", {})
+check("record-pr: a job whose Response names another branch isn't taken; the PR gets its own row from its diff",
+      _res636[2] == ([], "PR3") and _pr3.get("for_jobs") == ["H952"] and _pr3.get("agent") == "duet"
+      and _pr3.get("model") is None and _pr3.get("changed_files") == ["c.txt"] and _pr3.get("lines") == 2
+      and _pr3.get("score") is None and _pr3.get("backfilled") is True and _pr3.get("merged", "").startswith("2026-12-17T05:00"),
+      (_res636, _pr3))
+check("record-pr: recording again adds no row", len(_rows636) == 3 and _res636[3:] == [([], "PR3"), (["H950"], None)],
+      (_res636, list(_rows636)))
+_cost636 = {r["job"]: r for r in _jm._enrich_cost_rows(_jm.Path(_r636), list(_rows636.values()) + [
+    {"job": "H953", "kind": "fix", "agent": "claude", "model": "Opus 5.5", "score": 1, "merged": "2026-12-18T01:00:00-06:00",
+     "origins": [{"job": "PR3", "cause": "coder"}, {"job": "H950", "cause": "coder"}]}])}
+check("duet: PR rows and fixed rows are in the cost tables as their own model, with the bugs traced to them",
+      _cost636["PR3"]["model"] == "unknown (duet)" and _cost636["PR3"]["bugs"] == 1 and _cost636["PR3"]["tier"] is None
+      and _cost636["H950"]["model"] == "Opus (duet)" and _cost636["H950"]["bugs"] == 1 and _cost636["H953"]["model"] == "Opus",
+      _cost636)
+check("duet: bug origins by model name the duet line",
+      _jm.origin_faults_by_model(list(_rows636.values()) + [{"job": "H953", "origins": [{"job": "PR3", "cause": "coder"}]}])
+      == {"unknown (duet)": {"coder": 1}})
+shutil.rmtree(_r636, ignore_errors=True)
+
 check("a quota reading equal to its floor counts as at the floor, despite float noise (H618 at 3% weekly)",
       job._at_or_under(1 - 0.97, 0.03) and job._at_or_under(0.02, 0.03) and not job._at_or_under(0.04, 0.03)
       and job._at_or_under(1 - 0.69, 0.31), (1 - 0.97, 1 - 0.69))

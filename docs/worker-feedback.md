@@ -1574,3 +1574,7 @@
 ### 2026-12-18 06:56 — H634 (claude, claude-walnut-1218-064617, first submit)
 - **How was working on this job in our code base?** Brief was clear and its three faults were exact. The H633 parser fix covered only 'Response (who): text'; plain 'Response: text' and 'Response (who)' after a --- rule left 108 rows with departures None, found by refreshing every row and listing what changed.
 - **Any improvements you can think of?** Refreshing derived row fields from the archive (job_metrics.refresh_rows) is cheap and shows parser misses at once; the integrator could run it after any response-parser change. docs/integrator.md could name Finishes: where it describes filing an item's later jobs.
+
+### 2026-12-18 07:14 — H636 (claude, claude-alder-1218-070401, first submit)
+- **How was working on this job in our code base?** The brief was precise and its list of broken rows was a ready test oracle. The one place it was off (H611 as a Duet job) was settled by the archive's own Response line, which was easy to find.
+- **Any improvements you can think of?** integrate.py could call record-pr when it merges a GitHub PR, so the Duet route records itself; and Duet sessions could log their quota into napkin-usage.jsonl so duet gets a cost.
