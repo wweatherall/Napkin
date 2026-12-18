@@ -727,7 +727,7 @@ def _quota_state(agent, now):
     left = _quota_left(agent, now, resets)
     if not left:
         return False, None, False
-    low = [b for b, v in left.items() if v <= _floor(agent, b)]
+    low = [b for b, v in left.items() if _at_or_under(v, _floor(agent, b))]
     if not low:
         return False, None, True
     ends = [resets[b] for b in low if b in resets]
@@ -4522,7 +4522,14 @@ def _quota_left(agent, now, resets=None):
 def quota_low(now=None):
     """{agent: True} for each agent at or under its 5-hour or weekly quota floor (hopper_settings.toml)."""
     now = now or time.time()
-    return {a: any(v <= _floor(a, k) for k, v in _quota_left(a, now).items()) for a in AGENTS}
+    return {a: any(_at_or_under(v, _floor(a, k)) for k, v in _quota_left(a, now).items()) for a in AGENTS}
+
+
+def _at_or_under(left, floor):
+    """At or under a quota floor. Readings are whole percents taken from 1, so 3% left arrives as
+    0.030000000000000027: compare in whole hundredths, or a reading equal to the floor counts as above it
+    (2026-12-18: H618 went to Codex at 3% weekly with a 3% floor)."""
+    return round(left * 100, 6) <= round(floor * 100, 6)
 
 
 def _floor(agent, bucket):
