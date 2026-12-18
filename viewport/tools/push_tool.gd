@@ -151,14 +151,23 @@ func typed(txt: String) -> void:
 		return
 	if state.get("active", false):
 		commit_push(float(txt))
+	elif txt.is_valid_float():
+		_amend_pull(float(txt))
 
 
 func accepts_idle(ch: String, typed: String) -> bool:
 	"""H619: /2 (÷2) typed with nothing active is for the pull just finished (`_amend_share`), as SketchUp lets you
-	retype a finished Push/Pull: the box takes the / and what follows it, and says why when there is nothing to share."""
+	retype a finished Push/Pull: the box takes the / and what follows it, and says why when there is nothing to share.
+	H631 (T402): a number, with its units, typed the same way redoes that pull at the new distance (`_amend_pull`)."""
 	if connect_mode or sweep_mode or to_point_mode: return false
-	if typed == "": return ch in "/÷"
-	return typed.begins_with("/") or typed.begins_with("÷")
+	if typed == "": return ch in "/÷" or (_retypable() and ch in "0123456789.-")
+	if typed.begins_with("/") or typed.begins_with("÷"): return true
+	return _retypable() and (ch in "0123456789.,-+*/÷()^ \"'" or ch.to_lower() in "abcdefghijklmnopqrstuvwxyz")
+
+
+func _retypable() -> bool:
+	"""H631: the pull just finished still takes what's typed after it: until another action, or the tool changes."""
+	return not _last_pull.is_empty() and not ctx.document.op(_last_pull.id).is_empty() and ctx.document.is_last(_last_pull.id)
 
 
 func _share_problem(share: Dictionary) -> String:
@@ -210,6 +219,28 @@ func _amend_share(share: Dictionary) -> void:
 		return
 	if was_fit: ctx.document.remove([last.id])
 	_typed_share(share, "" if was_fit else last.id)
+
+
+func _amend_pull(d: float) -> void:
+	"""H631 (T402): a distance typed right after a pull finished redoes that pull at that distance, in its history step,
+	as ÷N does (`_amend_share`). The typed number is the tool's own, so a tape-linked pull becomes a plain one, and a
+	fitted end becomes a pull. Nothing to retype (after Undo, say) changes nothing."""
+	if _last_pull.is_empty() or ctx.document.op(_last_pull.id).is_empty(): return
+	if not ctx.document.is_last(_last_pull.id):
+		ctx.ui.show_rejection("Only the last action takes a new distance: pull again to set one")
+		return
+	if absf(d) < GEOMETRY_TOLERANCE_MM:
+		ctx.ui.show_rejection("A pull needs a distance other than zero")
+		return
+	var last: Dictionary = _last_pull
+	state = last.state.duplicate(true)
+	var was_fit: bool = str(ctx.document.op(last.id).get("type", "")) == "fit"
+	if not was_fit and not ctx.document.begin_amend(last.id):
+		state = {}
+		ctx.ui.show_rejection("Only the last action takes a new distance: pull again to set one")
+		return
+	if was_fit: ctx.document.remove([last.id])
+	commit_push(d, {}, false, 1.0, "" if was_fit else last.id)
 
 
 func vcb_value() -> String:

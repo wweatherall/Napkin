@@ -120,6 +120,7 @@ func run() -> void:
 	await _share_edge_cases()
 	await _share_past_and_back()
 	await _share_after_pull()
+	await _retype_after_pull()
 	await _fitted_circle_link()
 	await _reveal_occluders()
 	await _hover_and_drag_cache()
@@ -565,6 +566,82 @@ func _share_after_pull() -> void:
 	await harness._frames(3)
 	harness._ok("/2 at a curved face says why and sends nothing", m.doc.ops.back() == before
 		and "curved" in m.rejections.last_reject_note, m.rejections.last_reject_note)
+	await harness._key(KEY_ESCAPE)
+
+
+func _retype_after_pull() -> void:
+	"""H631 (T402): a number typed right after a pull finished redoes that pull at that distance, as the same action
+	and history step (as /N does). A tape-linked pull becomes a plain one. After Undo there is nothing to retype."""
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + harness._plank(2, Vector3(300, 0, 0), Vector3(40, 100, 18))
+	var b1 := harness.id("b1")
+	var volume := func(): return float(harness._bodies().get(b1, {}).get("volume_mm3", 0.0))
+	var plank := 200.0 * 100 * 18
+	# 1. A plain pull (joined into b1) to 12 mm, then 20 typed, then 1 in (units as the value box takes them).
+	await harness._fresh("retype_pull", ops)
+	await harness._view(Vector3(200, 50, 30), -30, -40, 0.6)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(75, 75, 30), 10)
+	await harness._key(KEY_ALT)                         # join into b1, as the share tests do
+	await harness._press()
+	await harness._wait_wave()
+	var pulled: Dictionary = m.doc.ops.back()
+	var count: int = m.doc.ops.size()
+	harness._ok("setup: the click made a plain 12 mm pull into b1", pulled.get("type", "") == "push_pull"
+		and absf(float(pulled.get("distance", 0.0)) - 12.0) < 0.01 and not pulled.has("tape"), pulled)
+	await harness._type("20\n")
+	await harness._wait_wave()
+	var redone: Dictionary = m.doc.ops.back()
+	harness._ok("a number typed after the pull redoes it at 20 mm, as the same action",
+		redone.get("id", "") == pulled.id and m.doc.ops.size() == count and absf(float(redone.get("distance", 0.0)) - 20.0) < 0.01
+		and absf(volume.call() - (plank + 50.0 * 50 * 20)) < 0.1, [redone, m.doc.ops.size(), count, volume.call()])
+	await harness._type("1 in\n")
+	await harness._wait_wave()
+	harness._ok("units are taken: 1 in is 25.4 mm, still the same action", m.doc.ops.back().get("id", "") == pulled.id
+		and m.doc.ops.size() == count and absf(float(m.doc.ops.back().get("distance", 0.0)) - 25.4) < 0.01, m.doc.ops.back())
+	# 2. A tape-linked pull (T mid-pull, two clicks: 100 mm, b1 to b2) becomes a plain pull at 40 typed after it.
+	await harness._fresh("retype_tape", ops)
+	await harness._view(Vector3(200, 50, 30), -30, -40, 0.6)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(75, 75, 30), 10)
+	await harness._key(KEY_T)
+	await harness._click_at(Vector3(200, 0, 18))
+	await harness._click_at(Vector3(300, 0, 18))
+	await harness._wait_wave()
+	var linked: Dictionary = m.doc.ops.back()
+	var linked_count: int = m.doc.ops.size()
+	harness._ok("setup: the tape made a linked pull", not linked.get("tape", {}).is_empty(), linked)
+	await harness._type("40\n")
+	await harness._wait_wave()
+	var plain: Dictionary = m.doc.ops.back()
+	harness._ok("a number typed after a linked pull makes it a plain pull at 40 mm, the same action",
+		plain.get("id", "") == linked.id and m.doc.ops.size() == linked_count and absf(float(plain.get("distance", 0.0)) - 40.0) < 0.01
+		and plain.get("tape", {}).is_empty(), [plain, m.doc.ops.size(), linked_count])
+	# 3. After Undo the pull is gone: a number typed now changes nothing.
+	await harness._fresh("retype_undo", ops)
+	await harness._view(Vector3(200, 50, 30), -30, -40, 0.6)
+	await harness._rect(Vector3(50, 50, 18), Vector3(75, 75, 18), "50,50")
+	await harness._wait_confirm()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(75, 75, 30), 10)
+	await harness._key(KEY_ALT)
+	await harness._press()
+	await harness._wait_wave()
+	var before_undo: int = m.doc.ops.size()
+	var previous: Dictionary = m.doc.ops[before_undo - 2]
+	m.undo()
+	await harness._frames(3)
+	var after_undo: int = m.doc.ops.size()
+	await harness._type("20\n")
+	await harness._frames(3)
+	harness._ok("after Undo a number typed changes nothing", m.doc.ops.size() == after_undo and after_undo == before_undo - 1
+		and m.doc.ops.back() == previous, [m.doc.ops.size(), after_undo, before_undo])
 	await harness._key(KEY_ESCAPE)
 
 
