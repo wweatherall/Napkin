@@ -50951,6 +50951,102 @@
       "unresolved_read_paths": 1
     },
     {
+      "job": "H621",
+      "merge_date": "2026-12-18",
+      "merge_commit": "2c6898f31281ed8f87b76e05d9c23147c7fc4548",
+      "agent": "claude",
+      "model": "claude-sonnet-5-5",
+      "kind": "viewport tool",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 6,
+        "03_Past_Decisions/rulings/I109.md": 9,
+        "03_Past_Decisions/work/T393.md": 4,
+        "BOARD.md": 1,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 39,
+        "docs/handoff/H621-gentler-grid-snap.md": 29,
+        "docs/worker-feedback.md": 3,
+        "viewport/inference.gd": 29,
+        "viewport/main.gd": 15,
+        "viewport/test_tool_context.gd": 6,
+        "viewport/tests/quick/guides.gd": 2,
+        "viewport/tests/quick/snap_grid.gd": 4,
+        "viewport/tests/quick/units.gd": 2
+      },
+      "changed_file_count": 14,
+      "lines_changed": 150,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "a5720a8f-a7a6-4c62-9560-def5675ef0a3",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797577495.7804632,
+          "ended": 1797578687.871559
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "BOARD.md",
+        "tools/tunables.py",
+        "viewport/inference.gd",
+        "viewport/keys.gd",
+        "viewport/test_tool_context.gd",
+        "viewport/tests/quick/guides.gd",
+        "viewport/tests/quick/rect.gd",
+        "viewport/tests/quick/snap_grid.gd",
+        "viewport/tests/quick/units.gd",
+        "viewport/tool_context.gd"
+      ],
+      "reads": {
+        "code": {
+          "files": 4,
+          "unique": 344,
+          "repeated": 1
+        },
+        "tests": {
+          "files": 5,
+          "unique": 173,
+          "repeated": 1
+        },
+        "docs": {
+          "files": 1,
+          "unique": 13,
+          "repeated": 0
+        },
+        "other": {
+          "files": 0,
+          "unique": 0,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 134,
+      "searches_with_unattributed_output": 41,
+      "tokens_before_first_edit": 621757,
+      "tokens_total": 3254305,
+      "tokens_by_kind": {
+        "fresh_input": 84,
+        "cache_write": 67414,
+        "cache_read": 3171956,
+        "output": 14851
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 24,
+        "search": 46,
+        "edit": 12,
+        "other": 45
+      },
+      "models": [
+        "claude-sonnet-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 1
+    },
+    {
       "job": "H625",
       "merge_date": "2026-12-18",
       "merge_commit": "7c5d935300ab35d42616115a1326aad1d13f7f94",
