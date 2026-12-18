@@ -38522,6 +38522,7 @@ Resolution: merged into main by the integrator, 2026-12-18.
 Author: opus-integrator | Date: 2026-12-18 | Status: resolved | For: large
 Kind: feature
 Item: T399
+Finishes: H625
 Completes: T399, T345
 References: T399, T397, T345, G04, G10, G14, G20, docs/proposals/T345-numbers-reference.jpg, docs/proposals/live-links.md
 
@@ -38638,6 +38639,7 @@ Resolution: merged into main by the integrator, 2026-12-18.
 Author: opus-integrator | Date: 2026-12-18 | Status: resolved | For: medium | Builds on: H627
 Kind: feature
 Item: T403
+Finishes: H626
 Completes: T403
 References: T403, T399, T345, G10, G14, G20, docs/proposals/T345-numbers-reference.jpg
 

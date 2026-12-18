@@ -44,6 +44,8 @@ H562_CSV = "probes/H562-william-time/items_william_time.csv"
 WEEKS_PER_MONTH = 52.0 / 12.0
 TIERS = ("0-1", "2-3", "4-5")
 BUG_ORIGIN_CAUSES = ("coder", "brief")
+FINISHES_NOTE = ("A job that finishes another's leftovers (Finishes: in its brief) is counted in that job's row "
+                 "(\"H625 + H626\") and charged to its model and tier; partial = responses that said they were partly done.")
 ORIGIN_NOTE = "Note: bugs found after a review are counted at the next one (origins arrive with later fix jobs)."
 JOB_ID = r"H\d+"
 HANDOFF_HEADING = re.compile(rf"(?m)^### ({JOB_ID})\b[^\n]*")
@@ -583,9 +585,52 @@ def _integrator_fields(root, jid, merge, epoch, original, lock_data, transcript_
     }
 
 
+BRIEF_FIELDS = ("departures", "freecad", "origins", "finishes", "partial")
+
+
+def brief_fields(brief):
+    """The row's fields read from the job's brief and response (BRIEF_FIELDS): what `refresh` rewrites."""
+    from integrate import RESPONSE_HEADING, _response_body, changed_from_brief, origins, partial_marks, response_values
+
+    response = _response_body(brief)
+    original = RESPONSE_HEADING.split(brief, maxsplit=1)[0]
+    return dict(
+        departures=len(changed_from_brief(brief)) if response else None,
+        freecad=" ".join(response_values(response, "From FreeCAD")) if response else None,
+        origins=[o for o in origins(brief) if o["job"]] if (field(original, "Kind") or "").lower() in ("bug", "fix") else [],
+        finishes=handoff.finishes(original),
+        partial=bool(partial_marks(brief)) if response else None,
+    )
+
+
+def refresh_rows(root, jids=None, *, min_job=200):
+    """Re-read BRIEF_FIELDS from the archive as it is now (a parser fix, a Finishes line added later: H634) for
+    the named jobs, or every H200+ row; the rest of each row stays. Returns {job: {field: (old, new)}}."""
+    path = root / JOBS
+    rows = json_lines(path)
+    briefs = handoffs(read(root / ARCHIVE))
+    changes = {}
+    for row in rows:
+        jid = row.get("job")
+        if (jids is not None and jid not in jids) or (jids is None and _job_num(jid) < min_job) or jid not in briefs:
+            continue
+        fresh = brief_fields(briefs[jid])
+        diff = {k: (row.get(k), v) for k, v in fresh.items() if k not in row or row.get(k) != v}
+        if diff:
+            row.update(fresh)
+            changes[jid] = diff
+    if changes:
+        with NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as tmp:
+            for row in rows:
+                tmp.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
+            tmp_path = Path(tmp.name)
+        tmp_path.replace(path)
+    return changes
+
+
 def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=False,
               usage_by_job=None, lock_data=None, transcript_index=None):
-    from integrate import RESPONSE_HEADING, _response_body, changed_from_brief, origins, response_values
+    from integrate import RESPONSE_HEADING, _response_body
 
     when = git(root, "show", "-s", "--format=%ct %cI", merge).strip()
     epoch, stamp = when.split()
@@ -597,7 +642,6 @@ def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=F
             if Path(path).name.startswith(jid + "-"):
                 brief = at(root, merge, path)
                 break
-    response = _response_body(brief)
     original = RESPONSE_HEADING.split(brief, maxsplit=1)[0]
     feedback = feedback_entries(at(root, merge, job.FEEDBACK_FILE))[jid]
     paths, app_added, app_deleted = _diff_numstat(root, merge)
@@ -610,15 +654,13 @@ def merge_row(root, jid, merge, regates, attempts, queue, names, *, historical=F
         job=jid, merge=merge, merged=stamp, kind=field(original, "Kind"),
         regates=regates, files=len(paths), lines=sum(paths.values()), changed_files=sorted(paths),
         parts=sorted({p.split("/", 1)[0] for p in paths} & PARTS),
-        departures=len(changed_from_brief(brief)) if response else None,
-        freecad=" ".join(response_values(response, "From FreeCAD")) if response else None,
         feedback=[feedback_link(title, jid) for title, _, _ in feedback],
         fail_cases_hit=fail_cases(original, names), brief_effort=brief_effort(original),
         score=job.touches_score(handoff.touches(original))[0],
-        origins=[o for o in origins(brief) if o["job"]] if (field(original, "Kind") or "").lower() in ("bug", "fix") else [],
         app_lines_added=app_added,
         app_lines_deleted=app_deleted,
     )
+    row.update(brief_fields(brief))
     row.update(_usage_stats(usage_by_job.get(jid, ())))
     row.update(_integrator_fields(root, jid, merge, epoch, original, lock_data, transcript_index, historical=historical))
     if feedback:
@@ -915,31 +957,110 @@ def _bug_counts_by_job(root, all_rows):
     return counts
 
 
+def weekly_ratios(all_rows):
+    """{agent or "*": (weekly quota per 5-hour quota, rows)} from H200+ rows with both readings (H634). Rows whose
+    weekly reads 0 count too: whole-percent readings round both ways, and leaving the zeros out would bias it up."""
+    sums = defaultdict(lambda: [0.0, 0.0, 0])
+    for row in all_rows:
+        q5, qw = row.get("quota_5h"), row.get("quota_weekly")
+        if q5 and qw is not None and _job_num(row.get("job")) >= 200:
+            for key in {row.get("agent") or "*", "*"}:
+                acc = sums[key]
+                acc[0] += qw
+                acc[1] += q5
+                acc[2] += 1
+    return {key: (w / f, n) for key, (w, f, n) in sums.items() if f}
+
+
+def _weekly(row, hist, ratios):
+    """(weekly quota, estimated) for one row: its own reading, else the H561 history's, else (reading 0 or none
+    while the 5-hour reading isn't) 5-hour x its agent's weekly-per-5-hour ratio, so a cheap job never reads free."""
+    qw = row.get("quota_weekly")
+    if qw is None and hist.get("usable_quota") == "True" and hist.get("own_weekly_pct"):
+        qw = float(hist["own_weekly_pct"]) / 100.0
+    q5 = row.get("quota_5h")
+    ratio = ratios.get(row.get("agent") or "*") or ratios.get("*")
+    if not qw and q5 and ratio:
+        return q5 * ratio[0], True
+    return qw, False
+
+
+def finish_roots(rows):
+    """{job: the H200+ job whose leftovers it finishes, followed down the Finishes chain (H628 -> H626 -> H625)}."""
+    by_job = {r["job"]: r for r in rows if _job_num(r.get("job")) >= 200}
+    roots = {}
+    for jid, row in by_job.items():
+        seen = {jid}
+        while row.get("finishes") in by_job and row["finishes"] not in seen:
+            seen.add(row["finishes"])
+            row = by_job[row["finishes"]]
+        roots[jid] = row["job"]
+    return roots
+
+
 def _enrich_cost_rows(root, rows, *, all_rows=None):
+    """One cost row per job, except that a job which finishes another's leftovers (Finishes:, H634) is folded into
+    that job's row: its quota, bugs and partial marks are added there and charged to that job's model and tier."""
+    all_rows = all_rows if all_rows is not None else rows
     h561 = _load_h561(root)
-    bugs = _bug_counts_by_job(root, all_rows if all_rows is not None else rows)
-    out = []
+    bugs = _bug_counts_by_job(root, all_rows)
+    ratios = weekly_ratios(all_rows)
+    roots = finish_roots(all_rows)
+    by_job = {r["job"]: r for r in all_rows}
+
+    def base(row):
+        jid = row.get("job")
+        hist = h561.get(jid, {})
+        score = row.get("score")
+        if score is None and str(hist.get("score", "")).isdigit():
+            score = int(hist["score"])
+        qw, estimated = _weekly(row, hist, ratios)
+        return {
+            "job": jid,
+            "model": _short_model_name(row.get("model") or hist.get("model_raw") or hist.get("model"), row.get("agent")),
+            "tier": _score_tier(score),
+            "quota_weekly": qw,
+            "estimated": int(estimated),
+            "bugs": bugs.get(jid, 0),
+            "partial": int(bool(row.get("partial"))),
+            "routed": row.get("routed") or "rule",
+        }
+
+    groups = {}
     for row in rows:
         jid = row.get("job")
         if _job_num(jid) < 200:
             continue
-        hist = h561.get(jid, {})
-        model = _short_model_name(row.get("model") or hist.get("model_raw") or hist.get("model"), row.get("agent"))
-        score = row.get("score")
-        if score is None and str(hist.get("score", "")).isdigit():
-            score = int(hist["score"])
-        qw = row.get("quota_weekly")
-        if qw is None and hist.get("usable_quota") == "True" and hist.get("own_weekly_pct"):
-            qw = float(hist["own_weekly_pct"]) / 100.0
-        out.append({
-            "job": jid,
-            "model": model,
-            "tier": _score_tier(score),
-            "quota_weekly": qw,
-            "bugs": bugs.get(jid, 0),
-            "routed": row.get("routed") or "rule",
-        })
+        groups.setdefault(roots.get(jid, jid), []).append(base(row))
+    out = []
+    for head, members in groups.items():
+        if len(members) == 1 and members[0]["job"] == head:
+            out.append(members[0])
+            continue
+        lead = next((m for m in members if m["job"] == head), None) or base(by_job[head])
+        names = [m["job"] for m in members]
+        known = [m["quota_weekly"] for m in members if m["quota_weekly"] is not None]
+        out.append(dict(
+            lead,
+            job=" + ".join(names) if head in names else " + ".join(names) + f" (finishing {head})",
+            quota_weekly=sum(known) if known else None,
+            estimated=sum(m["estimated"] for m in members),
+            bugs=sum(m["bugs"] for m in members),
+            partial=sum(m["partial"] for m in members),
+        ))
     return out
+
+
+def estimate_note(cost_rows, all_rows):
+    """How the weekly quota was estimated, when any row here was (H634)."""
+    n = sum(r.get("estimated", 0) for r in cost_rows)
+    if not n:
+        return ""
+    ratios = weekly_ratios(all_rows)
+    parts = [f"{agent} {ratio:.3f} (n={count})" for agent, (ratio, count) in sorted(ratios.items()) if agent != "*"]
+    return (f"Weekly quota estimated (est.) for {n} job{'s' if n != 1 else ''} whose weekly reading was 0 (whole "
+            f"percents) but whose 5-hour reading wasn't: 5-hour x the agent's weekly/5-hour ratio from rows with both "
+            f"readings: {', '.join(parts)}.")
 
 
 def _cost_rates(settings):
@@ -957,7 +1078,14 @@ def _summarize_group(group_rows, per_bug, per_week):
     w_cost = (bugs / n) * per_bug if n else 0.0
     q_cost = avg_qw * per_week if avg_qw is not None else None
     total = (q_cost + w_cost) if q_cost is not None else None
-    return {"n": n, "avg_qw": avg_qw, "bugs": bugs, "william_cost": w_cost, "quota_cost": q_cost, "total_cost": total}
+    return {"n": n, "avg_qw": avg_qw, "bugs": bugs, "william_cost": w_cost, "quota_cost": q_cost, "total_cost": total,
+            "partial": sum(r.get("partial", 0) for r in group_rows),
+            "estimated": sum(r.get("estimated", 0) for r in group_rows)}
+
+
+def _est(stat):
+    """" (2 est.)" when a group's weekly quota includes estimated readings."""
+    return f" ({stat['estimated']} est.)" if stat.get("estimated") else ""
 
 
 def _tier_rule_averages(all_cost_rows, per_bug, per_week):
@@ -1002,7 +1130,7 @@ def _model_table_lines(cost_rows, per_bug, per_week, *, indent=""):
     for row in cost_rows:
         by_model[row["model"]].append(row)
     lines = [
-        f"{indent}Model        n  Wk%/job (avg {all_avg_str})   Bugs  William $/job  Quota $/job  Total $/job"
+        f"{indent}Model        n  Wk%/job (avg {all_avg_str})   Bugs  Partial  William $/job  Quota $/job  Total $/job"
     ]
     ordered_models = sorted(by_model.items(), key=lambda kv: (
         _summarize_group(kv[1], per_bug, per_week)["total_cost"] is None,
@@ -1014,7 +1142,8 @@ def _model_table_lines(cost_rows, per_bug, per_week, *, indent=""):
         s = _summarize_group(mrows, per_bug, per_week)
         lines.append(
             f"{indent}{model:<11} {s['n']:>2}  {_fmt_pct(s['avg_qw']):>7} (vs {all_avg_str:>6})  "
-            f"{s['bugs']:>4}  {_fmt_usd(s['william_cost']):>13}  {_fmt_usd(s['quota_cost']):>11}  {_fmt_usd(s['total_cost']):>11}"
+            f"{s['bugs']:>4}  {s['partial']:>7}  {_fmt_usd(s['william_cost']):>13}  {_fmt_usd(s['quota_cost']):>11}  "
+            f"{_fmt_usd(s['total_cost']):>11}{_est(s)}"
         )
     return lines
 
@@ -1042,8 +1171,9 @@ def _format_random_section(window_rows, all_rows, per_bug, per_week):
             t_stat = tier_avgs.get(r["tier"]) if r["tier"] else None
             t_str = f"{_fmt_pct(t_stat['avg_qw'])} / {_fmt_usd(t_stat['total_cost'])}" if t_stat else "—"
             lines.append(
-                f"    {r['job']} ({r['model']}, tier {r['tier'] or '—'}): wk {_fmt_pct(r['quota_weekly'])}, "
-                f"bugs {r['bugs']} (tier rule avg: {t_str})"
+                f"    {r['job']} ({r['model']}, tier {r['tier'] or '—'}): wk {_fmt_pct(r['quota_weekly'])}{_est(r)}, "
+                f"bugs {r['bugs']}, partial {r['partial']}, total "
+                f"{_fmt_usd(_summarize_group([r], per_bug, per_week)['total_cost'])} (tier rule avg: {t_str})"
             )
     by_mt = defaultdict(list)
     for r in all_rows:
@@ -1058,8 +1188,8 @@ def _format_random_section(window_rows, all_rows, per_bug, per_week):
             t_stat = tier_avgs.get(tier)
             t_str = f"{_fmt_pct(t_stat['avg_qw'])} / {_fmt_usd(t_stat['total_cost'])}" if t_stat else "—"
             lines.append(
-                f"    {model} on {tier} (n={s['n']}): wk {_fmt_pct(s['avg_qw'])}, bugs {s['bugs']}, "
-                f"total {_fmt_usd(s['total_cost'])} (tier rule avg: {t_str})"
+                f"    {model} on {tier} (n={s['n']}): wk {_fmt_pct(s['avg_qw'])}{_est(s)}, bugs {s['bugs']}, "
+                f"partial {s['partial']}, total {_fmt_usd(s['total_cost'])} (tier rule avg: {t_str})"
             )
     for line in _worth_a_look(all_rows, tier_avgs, per_bug, per_week):
         lines.append("  " + line)
@@ -1090,8 +1220,8 @@ def _compact_table(label, cost_rows, per_bug, per_week):
         for model, mrows in sorted(by_m.items(), key=lambda kv: (-len(kv[1]), kv[0])):
             s = _summarize_group(mrows, per_bug, per_week)
             items.append(
-                f"{model} n={s['n']} wk={_fmt_pct(s['avg_qw'])} (avg {all_avg}) "
-                f"bugs={s['bugs']} W={_fmt_usd(s['william_cost'])} Q={_fmt_usd(s['quota_cost'])} tot={_fmt_usd(s['total_cost'])}"
+                f"{model} n={s['n']} wk={_fmt_pct(s['avg_qw'])}{_est(s)} (avg {all_avg}) "
+                f"bugs={s['bugs']} partial={s['partial']} W={_fmt_usd(s['william_cost'])} Q={_fmt_usd(s['quota_cost'])} tot={_fmt_usd(s['total_cost'])}"
             )
         return "; ".join(items)
     parts = [f"{label} (n={len(cost_rows)}, avg wk {all_avg}): {row_str(cost_rows)}"]
@@ -1156,6 +1286,9 @@ def card(root, rows, *, out=print):
     for line in _format_random_section(win_cost, all_cost, per_bug, per_week):
         out(line)
     out("  " + ORIGIN_NOTE)
+    if note := estimate_note(all_cost, rows):
+        out("  " + note)
+    out("  " + FINISHES_NOTE)
 
 
 def evidence_feedback(feedback, jids, path=None, *, summary=False):
@@ -1295,6 +1428,10 @@ class FollowUps:
         rand_lines = [l.strip() for l in _format_random_section(cost_win, cost_all, per_bug, per_week)]
         body_parts.append(" | ".join(rand_lines) + ".")
         body_parts.append(ORIGIN_NOTE)
+        if note := estimate_note(cost_all, scope_all):
+            body_parts.append(note)
+        if any(" + " in r["job"] or "finishing" in r["job"] for r in cost_win):
+            body_parts.append(FINISHES_NOTE)
         sources = evidence_feedback(feedback, [row["job"] for row in rows], summary=True)
         if sources:
             body_parts.append("Coder feedback: " + sources)

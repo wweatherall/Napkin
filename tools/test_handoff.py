@@ -220,6 +220,31 @@ check("a file with many users is one line, not each", not any(k.startswith("work
 check("its own test is still suggested", "worker/test_naming.py" in got, got)
 shutil.rmtree(tree, ignore_errors=True)
 
+# H634: a brief's "Finishes: H0NN" line names the earlier job whose leftovers it picks up; check names a bad one.
+fin = "### H626 — x\n\nAuthor: a | Date: d | Status: open | For: large\nKind: feature\nFinishes: H625 (its window half)\n"
+check("Finishes: reads the job ID", handoff.finishes(fin) == "H625", handoff.finishes(fin))
+check("no Finishes line: None", handoff.finishes("### H1 — x\nKind: fix\n") is None)
+known = {"H625", "H626"}
+check("Finishes: a known earlier job is fine", list(handoff.finishes_problems(fin, "H626", known)) == [])
+cases = {"Finishes: soon\n": "not a job ID: soon", "Finishes: H626\n": "names the job itself: H626",
+         "Finishes: H700\n": "names a later job: H700", "Finishes: H600\n": "no such job"}
+for line, want in cases.items():
+    got = list(handoff.finishes_problems("Kind: fix\n" + line, "H626", known))
+    check(f"Finishes: {want}", len(got) == 1 and got[0].startswith(want), got)
+check("Finishes: a new brief (H-new-1) may name any known job",
+      list(handoff.finishes_problems("Finishes: H625\n", "H-new-1", known)) == [])
+tree = tempfile.mkdtemp(prefix="h634-")
+os.makedirs(os.path.join(tree, handoff.FOLDER))
+with open(os.path.join(tree, handoff.ARCHIVE), "w") as f:
+    f.write("### H625 — Old\n\nResolution: merged.\n")
+for hid, line in (("H627", "Finishes: H625"), ("H628", "Finishes: H624")):
+    with open(os.path.join(tree, handoff.FOLDER, f"{hid}-x.md"), "w") as f:
+        f.write(f"### {hid} — x\n\nAuthor: a | Date: d | Status: open | For: small\nKind: fix\n{line}\n")
+got = handoff.check_touches(tree)
+check("check names a Finishes line that points at no job, and only that one",
+      got == ["H628: Finishes: no such job (not in docs/handoff/ or docs/handoff-archive.md): H624"], got)
+shutil.rmtree(tree, ignore_errors=True)
+
 passed = sum(RESULTS)
 print(f"HANDOFF TESTS: {passed} passed, {len(RESULTS) - passed} failed")
 sys.exit(0 if passed == len(RESULTS) else 1)
