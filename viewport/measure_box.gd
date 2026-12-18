@@ -101,6 +101,11 @@ func default_unit() -> String:
 	return Units.default_unit_of(units)
 
 
+func default_length_mm() -> float:
+	"""A starting length for a tool with none of its own (H622): 1/8" in inch units, else 3 mm."""
+	return 3.175 if default_unit() in ["in", "ft", "yd"] else 3.0
+
+
 func format_length(mm: float, down := false) -> String:
 	return Units.format_length(mm, units, 0, down)
 

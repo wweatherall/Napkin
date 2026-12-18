@@ -98,6 +98,35 @@ func run() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Esc clears the list", _rows().is_empty() and tool.rows.is_empty(), _rows())
 
+	# H622: the cursor says what to type, the box suggests the last radius, Return alone applies it, typing replaces it
+	await harness._click_at(Vector3(300, 200, 18))
+	harness._ok("with a face listed the cursor label says to type a radius", tool.tip().contains("type a radius"), tool.tip())
+	harness._ok("the box suggests the last radius used (3 mm)", is_equal_approx(tool._default_size(), 3.0) and tool.vcb_value() == m.measure.format_length(3.0), [tool._default_size(), tool.vcb_value()])
+	before = m.doc.ops.size()
+	await harness._type("\n")
+	op = m.doc.ops.back() if m.doc.ops.size() > before else {}
+	harness._ok("Return alone applies the suggested radius to the face's four edges",
+		m.doc.ops.size() == before + 1 and op.get("type") == "fillet" and op.get("targets", []).size() == 4 and is_equal_approx(float(op.get("radius", 0)), 3.0), op)
+	await harness._wait_wave(); m.undo(); await harness._wait_wave()
+	await harness._click_at(Vector3(300, 200, 18))
+	before = m.doc.ops.size()
+	await harness._type("4\n")
+	op = m.doc.ops.back() if m.doc.ops.size() > before else {}
+	harness._ok("typing 4 over the suggestion makes a 4 mm fillet", m.doc.ops.size() == before + 1 and is_equal_approx(float(op.get("radius", 0)), 4.0), op)
+	await harness._wait_wave(); m.undo(); await harness._wait_wave()
+	await harness._click_at(Vector3(300, 200, 18))
+	await harness._key(KEY_ESCAPE)
+	before = m.doc.ops.size()
+	m.rejections.last_reject_note = ""
+	await harness._type("\n")
+	harness._ok("Return with nothing listed makes nothing and says nothing", m.doc.ops.size() == before and tool.tip() == "" and m.rejections.last_reject_note == "", [tool.tip(), m.rejections.last_reject_note])
+	# each variant remembers its own: Chamfer has none yet, so it suggests the model's default
+	await harness._click_at(Vector3(300, 200, 18))
+	m.menus.pick_variant("fillet", "chamfer")
+	harness._ok("Chamfer suggests the model's default distance until one is typed", is_equal_approx(tool._default_size(), m.measure.default_length_mm()), tool._default_size())
+	m.menus.pick_variant("fillet", "fillet")
+	await harness._key(KEY_ESCAPE)
+
 	# H356: Chamfer, the tool's second variant
 	await harness._fresh("chamfer", plank)
 	await harness._view(Vector3(300, 200, 0), -20, -45, 1.65)
