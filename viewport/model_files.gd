@@ -95,7 +95,7 @@ static func _model_in(folder: String) -> String:
 	"""The model of project folder P: P/.napkin/P.FCStd, or once P was renamed or copied, the model there saved
 	last."""
 	var own := folder.path_join(PROJECT_DIR).path_join(folder.get_file() + ".FCStd")
-	if FileAccess.file_exists(own): return own
+	if FileAccess.file_exists(own) or not DirAccess.dir_exists_absolute(own.get_base_dir()): return own
 	var newest := own
 	var when := -1
 	for f in DirAccess.get_files_at(folder.path_join(PROJECT_DIR)):

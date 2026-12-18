@@ -100,7 +100,7 @@ func _test_dialog_start() -> void:
 
 func _test_project_paths() -> void:
 	"""Napkin Assembly picks projects (A62): a folder P keeps its model at P/.napkin/P.FCStd, its Assembly at P/P.FCStd."""
-	var root := tmp_dir.path_join("projects")
+	var root := tmp_dir.path_join("projects").simplify_path()
 	var desk := root.path_join("Desk")
 	var model := desk.path_join(".napkin/Desk.FCStd")
 	check("project: a new name makes a folder of its own", ModelFiles.project_model(root.path_join("Desk.FCStd")) == model
