@@ -416,6 +416,24 @@ func reset_drawing_edits() -> void:
 	_move_owners.clear()
 
 
+static func _arc_on_rim(points: PackedVector3Array, region: Dictionary) -> bool:
+	# region.lines includes every coplanar drawing. Require the whole stroke, in either winding,
+	# so a cut using only part of an arc leaves the drawing available for the next cut.
+	if points.size() < 3: return false
+	for ring in [region.outline] + region.get("holes", []):
+		if ring.size() < points.size(): continue
+		for start in ring.size():
+			if _point(ring[start]).distance_to(points[0]) > Regions.EPS: continue
+			for step in [1, -1]:
+				var i := 1
+				while i < points.size():
+					var vertex := _point(ring[posmod(start + step * i, ring.size())])
+					if vertex.distance_to(points[i]) > Regions.EPS: break
+					i += 1
+				if i == points.size(): return true
+	return false
+
+
 func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, native_owners := {},
 		drawing_transforms := {}) -> void:
 	"""Project drawing edits from their original ops. Use action transforms when available, or read the journal."""
@@ -425,6 +443,19 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 	for op in ops:
 		match op.type:
 			"rect", "circle", "polygon", "line", "arc", "curve": sources[op.id] = op
+			"push_pull":
+				# Once the cut supplies the real edge, retire its duplicate drawing and snaps.
+				# Keeping the source op makes undo and subsequent explicit drawing edits work.
+				var target: Dictionary = op.get("target", {})
+				if not target.has("region") or not target.has("face") or op.distance >= 0: continue
+				var region: Dictionary = target.region
+				for id in region.get("lines", []):
+					if sources.get(id, {}).get("type") != "arc" or edits.get(id, {}) == null: continue
+					var prior: Dictionary = edits.get(id, {})
+					var stroke: Dictionary = arc_prediction(sources[id]).stroke
+					if prior.get("on", stroke.on) != target.face.body: continue
+					if _arc_on_rim(_edit_transform(prior) * stroke.pts, region):
+						edits[id] = prior.merged({"rim": true})
 			"rotate":
 				if op.get("copy", false): continue
 				for id in op.targets:
@@ -470,7 +501,7 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 						edits[id] = {"offset": offset + delta, "on": on, "key": key}
 	for id in native_owners:
 		var edit = edits.get(id)
-		if edit == null: continue
+		if edit == null or not edit.has("key"): continue
 		edit.on = native_owners[id]
 		_move_owners[edit.key] = edit.on
 	var previous := _drawing_edits
@@ -489,7 +520,7 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 		var line: bool = op.type in ["line", "arc", "curve"]
 		changed_lines = changed_lines or line
 		var edit = edits.get(id, {})
-		if edit == null: continue
+		if edit == null or edit.has("rim"): continue
 		if edit.has("xf"): op = turned_op(op, edit.xf)
 		var translation: Vector3 = Vector3.ZERO if edit.has("xf") else edit.get("offset", Vector3.ZERO)
 		var plane: Dictionary = op.plane.get("on", op.plane)

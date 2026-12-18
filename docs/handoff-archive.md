@@ -38017,3 +38017,92 @@ Original Linux results: Godot 4.6 headless unit tests pass (requests asks 22+14+
 Result: 7eca0038; macOS reconciliation 32/32 and viewport 1525/1525 in the integrated checkout. Requests now owns reply matching for lengths and Properties.
 
 Resolution: merged into main by the integrator, 2026-12-17.
+
+### H617 — Arc: arrow-key locks for the 2-point arc's chord and plane (T388)
+
+Author: opus-integrator | Date: 2026-12-17 | Status: resolved | For: small
+Kind: feature
+Item: T388
+Completes: T388
+References: T388, T314, G05, G03
+
+Today (2026-12-17): `tools/tool.gd` has the shared arrow-key locks (`axis_lock_key`: Right/Left/Up lock the red, green or
+blue axis, the same key again locks the plane, again frees it; `perp_lock_key` on Down). Line, Move, Push and Guide use
+them; Rotate has its own copy (rotate_tool.gd:104). `arc_tool.gd` handles no arrow key.
+William's bundles: "~/Documents/Napkin/Feedback/2026-12-17 222126" ("2 point arc should have the ability to lock a plane with the arrow keys") and
+"~/Documents/Napkin/Feedback/2026-12-17 222311" ("should be able to run the line on an axis as well"). He pressed Up, Down and Left mid-arc and nothing locked.
+Touches: viewport/tools/arc_tool.gd, viewport/tools/tool.gd, viewport/tests/quick/arc.gd
+(not viewport/test_tools.gd: the cases go in tests/quick/arc.gd) (not viewport/model_files.gd: the locks live in the gesture state, cleared with it)
+
+Request:
+- The 2-point arc's first stage (start to end, the chord) takes `axis_lock_key` as Line does: an arrow locks the chord to
+  that axis, the same arrow again locks the plane, again frees. Same hint text and guide colours as Line (G05: one key per
+  idea, the same in every tool).
+- Its bulge stage keeps the plane the arc was started in when a plane is locked, so the arc can be drawn standing up off
+  a face (the reason he asked).
+- Use the shared helpers in tool.gd; don't add another copy.
+
+What can fail:
+- A lock left on after Esc or a finished arc. Check: tests/quick/arc.gd case that locks, finishes, starts again and finds it free.
+- Typed chord lengths must still go along the locked axis. Check: a typed length with a lock on.
+
+Checks: quick test; a case per lock (axis, plane, free) on the 2-point arc.
+
+
+## Response (2026-12-17, claude-teak-1217-230232, branch claude/h617-arc-locks, 1c2c3397)
+The 2-point arc's chord stage now takes the shared `axis_lock_key` (Right/Left/Up: axis, plane, free). Axis lock runs the chord along that axis (projected into the arc's plane) with `dir_dest`, shared guides and label; typed lengths follow the locked direction. A plane lock turns the arc's plane to the one square to that axis (free plane, off any face) and the bulge stage keeps it; free restores the starting plane. Locks live in the gesture state, so Esc and finishing clear them. Hint carries the shared `arrows lock axis`. New quick case `_arrow_locks` in tests/quick/arc.gd (axis, typed length, Esc, fresh start, plane, free). Quick green (1542). Not seen by eye in the real app.
+Changed from the brief: none; Line itself only has the perp (Down) lock, not the axis arrows, so I followed Move/Push/Guide's use of the shared helpers; same helpers and hint text.
+Behaviour choices: an axis square to the arc's plane leaves the chord free with a status line; G05. Down (perpendicular) lock not added to the arc; not asked for.
+Follow-up: Line's chord could take the axis arrows too ("run the line on an axis", William's second bundle); this brief only covered the arc.
+Result: 1c2c3397; quick green 1542; arc chord takes arrow-key axis/plane locks, bulge keeps the locked plane.
+
+Resolution: merged into main by the integrator, 2026-12-18.
+
+### H618 — Draft leftovers on curved boards: Push triangles and a Move ghost arc (T389)
+
+Author: opus-integrator | Date: 2026-12-17 | Status: resolved | For: medium
+Kind: bug
+Origin: William's bundles, 2026-12-17
+Item: T389
+Completes: T389
+References: T389, G01, W01
+
+Today (2026-12-17): two bundles show draft geometry that shouldn't be there, both on a board made from a 2-point arc and
+a pull (an arc-topped board):
+- "~/Documents/Napkin/Feedback/2026-12-17 222206" ("some weird triangle artifacts on pushing"): Push/Pull (separate) over the board's side shows purple
+  triangles fanned across the side and top faces (screenshot.png). Looks like the face highlight or the pull draft
+  triangulating a face that has a curved edge as if it were a straight polygon.
+- "~/Documents/Napkin/Feedback/2026-12-17 222552" ("artifact left behind; maybe has good reason or maybe doesn't"): after Move, a dark arc line stays in
+  the air where the board was (screenshot.png). It may be a guide or the arc's own sketch edge left visible; he asks a
+  coder to find out.
+Replay each with `python3 tools/replay_bundle.py "<bundle>"` and its input.json.
+Touches: viewport/tools/push_tool.gd, viewport/tools/move_tool.gd, viewport/presenter.gd, viewport/test_tools.gd,
+viewport/tests/quick/push.gd, viewport/tests/quick/move.gd
+(not viewport/model_files.gd: no new per-model state)
+
+Request:
+- Find each cause and fix it, or, for the arc line, say why it's meant to be there and make that clear on screen.
+- Face highlights and pull drafts on faces with curved edges follow the curve (no triangles outside the face).
+
+What can fail:
+- Fixing triangulation for curved faces must not change flat faces' highlights. Check: an existing push suite passes
+  unchanged, and a new case with an arc-topped board.
+
+Checks: quick test; a regression case for each bundle.
+
+Response — Codex, 2026-12-17:
+Branch codex/h618-curved-draft-leftovers, commit 949a772a. No new IDs or open questions.
+- 222206. The hover already follows the concave region. The cut prism shares planes with the stock, so parts of its side and top lost the depth test. The same depth-biased violet overlay now covers the drag and the committed draft until FreeCAD answers. The mesh, picking and flat face hover are unchanged.
+- 222552. The dark line was the saved 2-Point Arc. Move correctly targeted only the board. The drawing layer now stops showing and snapping to a complete arc once a cut makes it a solid edge. The journal and FreeCAD sketch survive. Undo of the cut restores the drawing.
+- Verified both bundles with tools/replay_bundle.py (7/7 and 17/17 operations). Used input.json and the screenshots to reproduce the gestures in reduced UI cases. Before the fix both material checks failed and the ghost survived Move and drawing rebuild. The before/after shots in scratch/before/arc_cut.png and scratch/after/arc_cut.png show the same camera and cut depth. All 75 Push checks passed. Move also checks the spare arc, Undo and Redo.
+Origin: H079 older — a52d692f selected the plain cut material for both drag and commit, including faces coplanar with the stock.
+Origin: H085 older — 5212f66d registered arc drawings on the saved line path, where H046 (47c3c2fa) kept every line stroke after confirmation.
+Changed from the brief: viewport/profiles.gd owns saved strokes and drawing edits after the presenter split. Suppressing the duplicate there also covers reload and undo without Move-specific state.
+Changed from the brief: viewport/drafts.gd owns committed draft surfaces. It now reads the same style table as the live preview.
+Changed from the brief: viewport/main.gd supplies that table to the draft layer so it no longer reaches through the presenter to the window for these materials.
+Changed from the brief: viewport/test_tool_context.gd supplies the corresponding materials to the headless draft fixture.
+Behaviour choices: Use the existing biased cut highlight for inward pushes of drawn regions, including straight ones, because they share the same stock planes (G01, G13, viewport drawing rules).
+Behaviour choices: Retire only a complete arc on the cut board that follows the saved boundary in either direction. Keep partial and unrelated drawings usable because region.lines lists every coplanar stroke (G09, I51).
+Result: 949a772a; tools/TEST_YOUR_CODE_FAST.sh and clean job.py test passed, 1,540 viewport checks and all affected suites; fixed triangular gaps in arc cut previews and the ghost stroke after Move.
+
+Resolution: merged into main by the integrator, 2026-12-18.
