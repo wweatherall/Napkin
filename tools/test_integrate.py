@@ -1700,6 +1700,22 @@ check("William's saved and new drawings are committed before a merge; a backup i
 check("other uncommitted changes are left, so the merge still stops on them", again == [] and left == "M notes.txt",
       (again, left))
 
+def _uids():
+    root = repo()
+    write(root, "viewport/a.gd", "x"); write(root, "viewport/a.gd.uid", "uid://a")
+    sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "base")
+    write(root, "viewport/b.gd", "x"); sh(root, "git", "add", "-A"); sh(root, "git", "commit", "-qm", "b")
+    write(root, "viewport/b.gd.uid", "uid://b"); write(root, "viewport/stray.gd.uid", "uid://s")
+    done = integrate.commit_godot_uids(root, say=lambda *_: None)
+    left = sh(root, "git", "status", "--porcelain").stdout.strip()
+    shutil.rmtree(root)
+    return done, left
+
+
+d, left = _uids()
+check("Godot's .uid for a tracked script is committed before a merge; one without its script is left",
+      d == ["viewport/b.gd.uid"] and left == "?? viewport/stray.gd.uid", (d, left))
+
 # H321: a failed batch gate says which job brings the failing check in (before main is reset)
 import job
 
