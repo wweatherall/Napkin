@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 import time
 import unicodedata
 
@@ -84,25 +85,38 @@ def _renamed_assemblies(folder, files):
     return {sha for rel, sha in files.items() if "/" not in rel and not os.path.exists(os.path.join(folder, rel))}
 
 
+def _check_folders(folder):
+    for rel in (PROJECT_DIR, PARTS, os.path.join(PROJECT_DIR, SET_ASIDE)):
+        if os.path.islink(os.path.join(folder, rel)):
+            raise OSError(f"Project directory {rel} cannot be a symbolic link")
+
+
 def _read_manifest(folder):
     try:
         with open(os.path.join(folder, PROJECT_DIR, MANIFEST)) as f:
             data = json.load(f)
-        return data if isinstance(data, dict) and isinstance(data.get("files"), dict) else {"files": {}}
+        files = data.get("files") if isinstance(data, dict) else None
+        # Only direct project outputs can ever be removed or moved by cleanup.
+        if isinstance(files, dict):
+            return {"files": {rel: sha for rel, sha in files.items()
+                              if re.fullmatch(r"(?:parts/)?[^/\x00]+[.]FCStd", rel)
+                              and isinstance(sha, str) and re.fullmatch("[0-9a-f]{64}", sha)}}
+        return {"files": {}}
     except (OSError, ValueError):
         return {"files": {}}
 
 
 def _write_manifest(folder, data):
     path = os.path.join(folder, PROJECT_DIR, MANIFEST)
-    tmp = path + ".tmp"
-    with open(tmp, "w") as f:
+    with tempfile.NamedTemporaryFile(mode="w", dir=os.path.dirname(path), delete=False) as f:
+        tmp = f.name
         json.dump(data, f, indent=1, sort_keys=True)
     os.replace(tmp, path)
 
 
 def changed_outside(folder):
     """Project files (relative paths) that differ from what Napkin last wrote, or that Napkin never wrote."""
+    _check_folders(folder)
     files = _read_manifest(folder)["files"]
     renamed = _renamed_assemblies(folder, files)
     out = []
@@ -480,6 +494,7 @@ def write_project(session):
     model = session.model
     name = os.path.basename(folder)
     when = time.strftime("%Y-%m-%d %H.%M.%S")
+    _check_folders(folder)
     manifest = _read_manifest(folder)
     files = manifest["files"]
     known = _renamed_assemblies(folder, files)
@@ -528,6 +543,7 @@ def write_project(session):
         docs[rel] = doc
         return doc
 
+    staging = None
     done = False
     try:
         placements = {}
@@ -573,7 +589,9 @@ def write_project(session):
                 or files.get(assembly_rel) != _sha(asm_path)):
             doc = App.newDocument("NapkinAssembly", name, True)
             opened.append(doc)
-            staging = os.path.join(folder, name + ".saving.FCStd")   # same folder: links keep parts/<Part>.FCStd
+            # Keep relative links without ever claiming an existing file.
+            fd, staging = tempfile.mkstemp(dir=folder, suffix=".saving.FCStd")
+            os.close(fd)
             _save(doc, staging)                  # FreeCAD links across files only from a saved document
             assembly = doc.addObject("Assembly::AssemblyObject", "Assembly")
             assembly.Label = name
@@ -598,6 +616,7 @@ def write_project(session):
                 doc.save()
             take(assembly_rel)
             os.replace(staging, asm_path)
+            staging = None
             files[assembly_rel] = _sha(asm_path)
             note["written"].append(assembly_rel)
         done = True
@@ -617,8 +636,7 @@ def write_project(session):
                 App.setActiveDocument(active.Name)
         except Exception:
             pass
-        staging = os.path.join(folder, name + ".saving.FCStd")
-        if os.path.exists(staging):
+        if staging and os.path.exists(staging):
             os.remove(staging)
     if done:
         cache = dict(sig, assembly=asm_sig)

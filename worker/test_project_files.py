@@ -211,6 +211,17 @@ note = pf.write_project(s)
 check("renaming a board by case alone keeps one file, under the new name (a Mac's disk ignores case)",
       "Turned.FCStd" in parts() and "turned.FCStd" not in parts() and not note["set_aside"], (parts(), note))
 
+outside = Path(tmp) / "Other.FCStd"
+outside.write_bytes(b"unrelated")
+staging_name = Path(folder) / "Bench.saving.FCStd"
+staging_name.write_bytes(b"mine")
+manifest = pf._read_manifest(folder)
+manifest["files"]["../Other.FCStd"] = pf._sha(outside)
+pf._write_manifest(folder, manifest)
+pf.write_project(s)
+check("manifest cleanup stays inside the project", outside.exists() and outside.read_bytes() == b"unrelated")
+check("a user file under the old staging name survives", staging_name.exists() and staging_name.read_bytes() == b"mine")
+
 real_save = pf._save
 calls = []
 def failing_save(doc, path):
@@ -243,6 +254,13 @@ check("the project's model reopens with its history", len(s.applied) == len(more
 note = pf.write_project(s)
 check("a reopened project writes its files again and still matches",
       len(parts()) == 5 and not assembly_matches(s)[0] and not note["set_aside"], note)
+more.append(dict(id='accent', type='rename', kind='board', object_id='turned', label='Étagère'))
+s.sync(more)
+s.save()
+pf.write_project(s)
+note = pf.write_project(s)
+check("an accented part survives a second save", (Path(folder) / "parts/Étagère.FCStd").is_file()
+      and not note["set_aside"] and not assembly_matches(s)[0], note)
 s.close()
 
 # A second project: Solid Tools steps, and a component instance with a piece pulled onto it (one group)

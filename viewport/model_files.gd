@@ -56,7 +56,9 @@ func _last_model() -> String:
 			return p
 	var docs := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join(APP_NAMES[assembly])
 	DirAccess.make_dir_recursive_absolute(docs)
-	return project_model(docs.path_join("Untitled")) if assembly else docs.path_join("Untitled.FCStd")
+	if not assembly: return docs.path_join("Untitled.FCStd")
+	var default_model := project_model(docs.path_join("Untitled"))
+	return default_model if FileAccess.file_exists(default_model) else new_project_model(default_model)
 
 
 func _remember_model(path: String) -> void:
@@ -120,12 +122,14 @@ static func new_project_model(model_path: String) -> String:
 	var p := model_path.get_base_dir().get_base_dir()
 	var name := p.get_file()
 	var candidate := model_path
-	for i in range(2, 1000):
+	var i := 2
+	while true:
 		var folder := candidate.get_base_dir().get_base_dir()
 		if not DirAccess.dir_exists_absolute(folder) and not FileAccess.file_exists(folder):
 			return candidate
 		var next := p.get_base_dir().path_join("%s %d" % [name, i])
 		candidate = next.path_join(PROJECT_DIR).path_join(next.get_file() + ".FCStd")
+		i += 1
 	return candidate
 
 
