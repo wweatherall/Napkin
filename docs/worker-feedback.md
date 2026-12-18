@@ -1574,3 +1574,7 @@
 ### 2026-12-18 06:56 — H634 (claude, claude-walnut-1218-064617, first submit)
 - **How was working on this job in our code base?** Brief was clear and its three faults were exact. The H633 parser fix covered only 'Response (who): text'; plain 'Response: text' and 'Response (who)' after a --- rule left 108 rows with departures None, found by refreshing every row and listing what changed.
 - **Any improvements you can think of?** Refreshing derived row fields from the archive (job_metrics.refresh_rows) is cheap and shows parser misses at once; the integrator could run it after any response-parser change. docs/integrator.md could name Finishes: where it describes filing an item's later jobs.
+
+### 2026-12-18 07:24 — H637 (claude, f7ade6d9-e05c-42f2-a30c-08ec5faa82f7, first submit)
+- **How was working on this job in our code base?** The brief was clear and the integrator's mid-job message about (b) came early enough to steer the write-up; the existing SSOp marks and property_edit made translation far simpler than expected.
+- **Any improvements you can think of?** probes/README.md's table could be generated from each probe's README first line, so a probe needn't touch a shared file outside its Touches.
