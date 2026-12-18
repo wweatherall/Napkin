@@ -32,6 +32,11 @@ func run() -> void:
 	var d := _move(-23)
 	await harness._wait_confirm()
 	var d_bounds := harness._bbox("b1")
+	var plain_label: String = panel._label(a.id)
+	panel._document.in_freecad[a.id] = true       # as if read back from a FreeCAD save (H639)
+	harness._ok("an action read back from FreeCAD's save says so in the history",
+		panel._label(a.id) == plain_label + ", in FreeCAD" or panel._label(a.id).ends_with(", in FreeCAD") and panel._label(a.id).begins_with(plain_label), [plain_label, panel._label(a.id)])
+	panel._document.in_freecad.erase(a.id)
 	harness._ok("Model history starts in ticks at the left edge", rail.visible and not panel.visible and rail.position.x == 0)
 	await _shot("ticks-left")
 	await _click(rail.global_position + Vector2(5, rail.size.y - 9))

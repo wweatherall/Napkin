@@ -297,6 +297,11 @@ func outside_choice(choice: String) -> void:
 	else: m.doc.send_reload()
 
 
+func on_reload_started() -> void:
+	"""Reading FreeCAD's save can take a while (it is rebuilt as Napkin's own actions, A70): say so."""
+	status.waiting("↻ reading FreeCAD's changes in %s…" % m.doc.model_path.get_file())
+
+
 func on_reloaded(resp: Dictionary) -> void:
 	"""Report the outside save after its geometry is on screen."""
 	if resp.get("branched", false):
@@ -304,6 +309,13 @@ func on_reloaded(resp: Dictionary) -> void:
 		return
 	var n: int = resp.get("changed", []).size()
 	var dropped: int = resp.get("dropped", []).size()
+	var came: int = m.doc.in_freecad.size()
+	if came > 0 and not resp.get("branched", false):
+		var kept := "" if dropped == 0 else "; %d Napkin action%s it didn't have kept in the journal" % [dropped, "" if dropped == 1 else "s"]
+		status.confirmed("↻ took FreeCAD's changes in %s as %d action%s in the history · %d board%s changed%s" % [
+			m.doc.model_path.get_file(), came, "" if came == 1 else "s", n, "" if n == 1 else "s", kept])
+		_outside_closed_model = ""
+		return
 	var text := "↻ took FreeCAD's save of %s: %d board%s changed%s" % [m.doc.model_path.get_file(), n, "" if n == 1 else "s",
 		"" if dropped == 0 else "; %d Napkin action%s it didn't have kept in the journal" % [dropped, "" if dropped == 1 else "s"]]
 	if _outside_closed_model == m.doc.model_path:
