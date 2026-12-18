@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H633 | large (bug route) · 0 | **Ready** | test_inventory.py --coverage: faster, and never silently endless (T288) | [H633](docs/handoff/H633-coverage-speed.md) |  |
 
 <!-- end of job table -->
 

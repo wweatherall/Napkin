@@ -6,10 +6,12 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -334,6 +336,163 @@ with tempfile.TemporaryDirectory() as tmp:
     check("refresh_missing picks up a new worker/test_*.py and drops deleted ones",
           added == ["worker/test_added.py"] and files_after == ["worker/test_added.py"],
           f"added={added}, files={files_after}")
+
+
+# H633: a partial --coverage run, the time limit, lanes and a renamed test
+def _coverage_root(tmp_root: Path) -> None:
+    (tmp_root / "worker").mkdir()
+    (tmp_root / "tools").mkdir()
+    (tmp_root / "tests").mkdir()
+    for name in ("featuretest.sh", "gate.sh", "line_trace.py"):
+        shutil.copy(ROOT / "tools" / name, tmp_root / "tools" / name)
+    (tmp_root / "worker" / "shared.py").write_text(
+        "def first():\n    return 1\n\ndef second():\n    return 2\n\ndef third():\n    return 3\n", encoding="utf-8")
+
+
+def _tiny_test(tmp_root: Path, rel: str, calls: str, extra: str = "") -> None:
+    (tmp_root / rel).write_text(
+        "# runner: python3\n"
+        "import sys\n"
+        "from pathlib import Path\n"
+        "sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'worker'))\n"
+        "import shared\n"
+        f"{extra}"
+        f"for fn in {calls!r}:\n"
+        "    getattr(shared, fn)()\n"
+        "print('PASS ran')\n"
+        "print('TINY TESTS: 1 passed, 0 failed')\n", encoding="utf-8")
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp_root = Path(tmp)
+    _coverage_root(tmp_root)
+    _tiny_test(tmp_root, "worker/test_one.py", ["first"])
+    _tiny_test(tmp_root, "worker/test_two.py", ["second"])
+    traces = tmp_root / "scratch" / "coverage"
+    full_entries, excluded = test_inventory.run_coverage_tests(tmp_root, traces)
+    saved = test_inventory.build_coverage(full_entries, excluded, tmp_root)
+    py_tests = ["worker/test_one.py", "worker/test_two.py"]
+
+    _tiny_test(tmp_root, "worker/test_two.py", ["second", "third"])
+    partial, excluded = test_inventory.run_coverage_tests(tmp_root, traces, only={"worker/test_two.py"})
+    merged = test_inventory.merge_partial_coverage(saved, partial, py_tests, excluded, traces, tmp_root)
+    full_now = test_inventory.build_coverage(
+        test_inventory.run_coverage_tests(tmp_root, tmp_root / "scratch" / "full")[0], excluded, tmp_root)
+    strip = lambda cov: [{k: v for k, v in e.items() if k != "seconds"} for e in cov["files"]]
+    check("--coverage <test file> traces only that test and, with the others' traces saved, writes what a full run would",
+          [e["file"] for e in partial] == ["worker/test_two.py"]
+          and strip(merged) == strip(full_now)
+          and merged["uncovered_worker_functions"] == full_now["uncovered_worker_functions"] == []
+          and merged["worker_modules"] == full_now["worker_modules"]
+          and "partial_since_full" not in merged,
+          f"partial={[e['file'] for e in partial]}\nmerged={merged}\nfull={full_now}")
+
+    (traces / "worker-one.json").unlink()
+    _tiny_test(tmp_root, "worker/test_two.py", ["second"])
+    partial, excluded = test_inventory.run_coverage_tests(tmp_root, traces, only={"worker/test_two.py"})
+    kept = test_inventory.merge_partial_coverage(saved, partial, py_tests, excluded, traces, tmp_root)
+    report = test_inventory.format_coverage_report(kept)
+    one_before = next(e for e in saved["files"] if e["file"] == "worker/test_one.py")
+    check("a partial run without the other tests' traces keeps their saved entries and line totals and says so",
+          next(e for e in kept["files"] if e["file"] == "worker/test_one.py") == one_before
+          and kept["worker_modules"][0]["covered_lines"] == saved["worker_modules"][0]["covered_lines"]
+          and kept["uncovered_worker_functions"] == ["worker/shared.py:third"]
+          and kept["partial_since_full"] == ["worker/test_two.py"]
+          and next(e for e in kept["files"] if e["file"] == "worker/test_two.py")["unique_line_count"] == 1
+          and "worker/test_two.py" in report.split("traced since", 1)[-1].splitlines()[0],
+          f"kept={kept}\nreport={report}")
+
+    try:
+        test_inventory.run_coverage_tests(tmp_root, traces, only={"worker/test_none.py"})
+        unknown = "no error"
+    except ValueError as exc:
+        unknown = str(exc)
+    check("--coverage names a file that isn't a worker or tools test: an error naming it",
+          "worker/test_none.py" in unknown, unknown)
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp_root = Path(tmp)
+    _coverage_root(tmp_root)
+    pid_file = tmp_root / "child.pid"
+    _tiny_test(tmp_root, "worker/test_hangs.py", ["first"],
+               "import subprocess, time\n"
+               f"pid = subprocess.Popen(['sleep', '120']).pid\n"
+               f"Path({str(pid_file)!r}).write_text(str(pid))\n"
+               "time.sleep(120)\n")
+    _tiny_test(tmp_root, "worker/test_waits.py", ["second"])
+    started = time.monotonic()
+    try:
+        test_inventory.run_coverage_tests(tmp_root, tmp_root / "scratch" / "coverage", time_limit=3, workers=1,
+                                          seconds_hint={"worker/test_hangs.py": 50.0})
+        message, stopped = "no timeout", None
+    except test_inventory.CoverageTimeout as exc:
+        message, stopped = str(exc), exc
+    took = time.monotonic() - started
+    time.sleep(0.5)
+    child_pid = int(pid_file.read_text()) if pid_file.is_file() else 0
+    try:
+        os.kill(child_pid, 0)
+        child_alive = child_pid > 0
+    except ProcessLookupError:
+        child_alive = False
+    check("past --time-limit the run stops, names the test it was on and the ones not started, and stops their children",
+          stopped is not None
+          and stopped.running == ["worker/test_hangs.py"] and stopped.not_started == ["worker/test_waits.py"]
+          and "worker/test_hangs.py" in message and "time limit" in message
+          and took < 20 and not child_alive,
+          f"message={message!r} took={took:.1f}s child_alive={child_alive}")
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp_root = Path(tmp)
+    _coverage_root(tmp_root)
+    (tmp_root / "worker" / "test_scenario.py").write_text(
+        "# runner: python3\n"
+        "import sys\n"
+        "from pathlib import Path\n"
+        "sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'worker'))\n"
+        "import shared\n"
+        "lane = sys.argv[sys.argv.index('--lane') + 1]\n"
+        "{'1/2': shared.first, '2/2': shared.second}[lane]()\n"
+        "print('PASS lane ' + lane)\n"
+        "print('SCENARIO TESTS: 1 passed, 0 failed')\n", encoding="utf-8")
+    traces = tmp_root / "scratch" / "coverage"
+    laned, _ = test_inventory.run_coverage_tests(tmp_root, traces, workers=2)
+    saved_trace = test_inventory.read_saved_trace(traces, "worker/test_scenario.py")
+    check("worker/test_scenario.py is traced in lanes and joined into one entry and one trace",
+          len(laned) == 1 and laned[0]["check_count"] == 2
+          and {"worker/shared.py:first", "worker/shared.py:second"} <= set(laned[0]["functions"])
+          and saved_trace is not None and saved_trace["lanes"] == 2
+          and sorted(p.name for p in traces.glob("worker-scenario*.json")) == ["worker-scenario.json"],
+          f"laned={laned} files={sorted(p.name for p in traces.glob('*.json'))}")
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp_root = Path(tmp)
+    traces = tmp_root / "coverage"
+    traces.mkdir()
+    cov_path, inv_path = tmp_root / "cov.json", tmp_root / "inv.json"
+    cov_path.write_text(json.dumps({
+        "files": [{"file": "worker/test_old.py", "suite": "worker", "runner": "freecadcmd", "seconds": 1.0,
+                   "unique_line_count": 0, "functions": ["worker/shared.py:first", "worker/test_old.py:helper"]}],
+        "excluded_files": [], "zero_unique_tests": ["worker/test_old.py"], "worker_modules": []}), encoding="utf-8")
+    inv_path.write_text(json.dumps(test_inventory.build_inventory([
+        {"file": "worker/test_old.py", "suite": "worker", "runner": "freecadcmd", "seconds": 1.0,
+         "checks": ["a check"], "parsed": True}])), encoding="utf-8")
+    (traces / "worker-old.json").write_text(json.dumps({
+        "test": "worker/test_old.py", "mode": "line", "lines": ["worker/shared.py:2", "worker/test_old.py:3"],
+        "functions": ["worker/shared.py:first", "worker/test_old.py:helper"]}), encoding="utf-8")
+    done = test_inventory.rename_test("worker/test_old.py", "tools/test_new.py", cov_path, inv_path, traces)
+    cov_after = json.loads(cov_path.read_text(encoding="utf-8"))
+    inv_after = json.loads(inv_path.read_text(encoding="utf-8"))
+    moved = test_inventory.read_saved_trace(traces, "tools/test_new.py")
+    check("--rename OLD NEW carries a moved test's coverage, inventory entry and trace to its new name, untraced",
+          len(done) == 3
+          and cov_after["files"][0]["file"] == "tools/test_new.py" and cov_after["files"][0]["suite"] == "tools"
+          and "tools/test_new.py:helper" in cov_after["files"][0]["functions"]
+          and cov_after["zero_unique_tests"] == ["tools/test_new.py"]
+          and inv_after["checks"] == [{"name": "a check", "file": "tools/test_new.py"}]
+          and moved is not None and moved["lines"] == ["worker/shared.py:2", "tools/test_new.py:3"]
+          and not (traces / "worker-old.json").exists(),
+          f"done={done}\ncov={cov_after}\ninv={inv_after}\ntrace={moved}")
 
 passed = sum(1 for r in RESULTS if r)
 failed = len(RESULTS) - passed

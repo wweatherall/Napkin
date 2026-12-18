@@ -9,6 +9,10 @@ Usage:
   python3 tools/test_inventory.py            Run feature tests, write tests/test_inventory.json, print report
   python3 tools/test_inventory.py --quick    Also run tools/quicktest.sh --full and include its lane logs
   python3 tools/test_inventory.py --report   Print the report from the saved tests/test_inventory.json
+  python3 tools/test_inventory.py --coverage                      Trace every worker and tools test (minutes)
+  python3 tools/test_inventory.py --coverage worker/test_x.py ...  Trace only these, keep the rest (seconds)
+  python3 tools/test_inventory.py --rename OLD NEW                 A test file moved: carry its entries over, no tracing
+--coverage stops at --time-limit (default 540 s, inside job.py run's 10 minutes) and names the tests it was on.
 """
 from __future__ import annotations
 
@@ -19,6 +23,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -337,19 +342,87 @@ def _is_non_test_repo_line(file_line: str) -> bool:
     return not name.startswith("test_")
 
 
+LANED_TEST = "worker/test_scenario.py"  # traced in lanes, as featuretest.sh runs it: one process took 220 s of 221
+DEFAULT_TIME_LIMIT = 540.0  # seconds: inside job.py run's 10-minute watchdog, so this message comes first
+
+
+class CoverageTimeout(Exception):
+    """A --coverage run passed its time limit: names the tests it was on and the ones it never started."""
+
+    def __init__(self, limit: float, running: list[str], not_started: list[str]) -> None:
+        self.limit, self.running, self.not_started = limit, sorted(running), sorted(not_started)
+        msg = f"coverage: stopped at the {limit:.0f} s time limit while running {', '.join(self.running) or 'nothing'}"
+        if self.not_started:
+            msg += f"; not started: {', '.join(self.not_started)}"
+        msg += (". Nothing was written. Trace fewer tests (--coverage <test file>...) or raise --time-limit;"
+                " a test that hangs only when traced is the one to look at.")
+        super().__init__(msg)
+
+
+def trace_name(test_file: str) -> str:
+    """featuretest.sh's TEST_NAME for a test file (worker/test_runs.py -> worker-runs): its trace's file name."""
+    folder, _, base = test_file.partition("/")
+    return f"{folder}-{Path(base).stem.removeprefix('test_')}"
+
+
+def _stop_group(proc: subprocess.Popen) -> None:
+    """Stop a test and every process it started (its own session): TERM lets line_trace write what it has."""
+    for sig, grace in ((signal.SIGTERM, 5), (signal.SIGKILL, 5)):
+        try:
+            os.killpg(proc.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            return  # already gone; macOS says EPERM for a group whose processes have all exited
+        try:
+            proc.wait(timeout=grace)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def saved_seconds(root: Path = ROOT) -> dict[str, float]:
+    """Each test's last recorded seconds: traced (tests/test_coverage.json) where known, else untraced (the inventory)."""
+    hint: dict[str, float] = {}
+    for path in (root / "tests" / "test_inventory.json", root / "tests" / "test_coverage.json"):
+        try:
+            hint.update({e["file"]: float(e["seconds"]) for e in json.loads(path.read_text(encoding="utf-8"))["files"]})
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return hint
+
+
 def run_coverage_tests(
     root: Path = ROOT,
     trace_dir: Path | None = None,
     mode: str = "line",
+    only: set[str] | None = None,
+    time_limit: float | None = None,
+    workers: int | None = None,
+    seconds_hint: dict[str, float] | None = None,
 ) -> tuple[list[dict], list[str]]:
-    """Run all worker and tools feature tests under line_trace.py.
+    """Run the worker and tools feature tests (only those files, when given) under line_trace.py.
 
     Returns (traced_entries, excluded_viewport_files). Per-test line traces are
     written to trace_dir (default: scratch/coverage/) so H216 can inspect them.
+    At most `workers` tests run at once (default: the Mac's cores), longest first by seconds_hint (default: the
+    last recorded seconds), and worker/test_scenario.py in that many lanes, so no one test holds the run (H633). Past time_limit seconds every test still running
+    is stopped and CoverageTimeout names them.
     """
     tests, test_tmpdir = discover_feature_tests(root)
     excluded_viewport = sorted(t["file"] for t in tests if t["suite"] == "viewport")
     py_tests = [t for t in tests if t["suite"] in ("worker", "tools")]
+    if only is not None:
+        unknown = sorted(set(only) - {t["file"] for t in py_tests})
+        if unknown:
+            raise ValueError(f"not a worker or tools feature test: {', '.join(unknown)}")
+        py_tests = [t for t in py_tests if t["file"] in only]
+    lanes = max(1, workers or os.cpu_count() or 4)
+    hint = dict(seconds_hint if seconds_hint is not None else saved_seconds(root))
+    laned = [t for t in py_tests if t["file"] == LANED_TEST]
+    py_tests = [t for t in py_tests if t["file"] != LANED_TEST]
+    for t in laned:
+        hint[t["file"]] = hint.get(t["file"], 0.0) / lanes
+        py_tests += [{**t, "name": f"{t['name']}-{k}", "lane": f"{k}/{lanes}"} for k in range(1, lanes + 1)]
+    py_tests.sort(key=lambda t: (-hint.get(t["file"], 0.0), t["file"], t["name"]))
 
     out_dir = Path(tempfile.mkdtemp(prefix="napkin-cov-", dir=test_tmpdir))
     if trace_dir is None:
@@ -357,8 +430,11 @@ def run_coverage_tests(
     trace_dir.mkdir(parents=True, exist_ok=True)
     hook_dir, fc_wrapper = line_trace.install_trace_hooks(trace_dir / "hook", root)
     trace_script = str((root / "tools" / "line_trace.py").resolve())
+    deadline = time.monotonic() + time_limit if time_limit else None
 
     def _run_one(t: dict[str, str]) -> dict:
+        if deadline is not None and time.monotonic() >= deadline:
+            return {"file": t["file"], "stopped": "not started"}
         testdir = out_dir / t["name"]
         testdir.mkdir(parents=True, exist_ok=True)
         log_path = out_dir / f"{t['name']}.log"
@@ -378,6 +454,8 @@ def run_coverage_tests(
         env["FREECAD"] = str(fc_wrapper)
         if t["suite"] == "tools" and t["file"].endswith(".py"):
             env["NAPKIN_TRACE_ARGS"] = json.dumps(["-v"])
+        elif "lane" in t:
+            env["NAPKIN_TRACE_ARGS"] = json.dumps(["--", "--lane", t["lane"]])
         else:
             env.pop("NAPKIN_TRACE_ARGS", None)
 
@@ -392,8 +470,13 @@ def run_coverage_tests(
 
         t0 = time.monotonic()
         with open(log_path, "w", encoding="utf-8") as log_fh:
-            proc = subprocess.Popen(cmd, cwd=root, env=env, stdout=log_fh, stderr=subprocess.STDOUT)
-            rc = proc.wait()
+            proc = subprocess.Popen(cmd, cwd=root, env=env, stdout=log_fh, stderr=subprocess.STDOUT,
+                                    start_new_session=True)
+            try:
+                rc = proc.wait(timeout=None if deadline is None else max(0.0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                _stop_group(proc)
+                return {"file": t["file"], "stopped": "running"}
         elapsed = round(time.monotonic() - t0, 3)
 
         text = log_path.read_text(encoding="utf-8", errors="replace")
@@ -401,6 +484,7 @@ def run_coverage_tests(
         trace_data = json.loads(trace_path.read_text(encoding="utf-8")) if trace_path.exists() else {}
         return {
             "file": t["file"],
+            "name": t["name"],
             "suite": t["suite"],
             "runner": t["runner"],
             "seconds": elapsed,
@@ -413,9 +497,216 @@ def run_coverage_tests(
             "children_untraced": bool(trace_data.get("children_untraced", False)),
         }
 
-    with ThreadPoolExecutor(max_workers=max(1, len(py_tests))) as pool:
+    with ThreadPoolExecutor(max_workers=max(1, min(len(py_tests), lanes))) as pool:
         entries = list(pool.map(_run_one, py_tests))
+    stopped = [e for e in entries if "stopped" in e]
+    if stopped:
+        raise CoverageTimeout(
+            float(time_limit or 0),
+            sorted({e["file"] for e in stopped if e["stopped"] == "running"}),
+            sorted({e["file"] for e in stopped if e["stopped"] == "not started"}),
+        )
+    for t in laned:
+        entries = join_lanes(entries, t["file"], trace_dir / f"{t['name']}.json")
     return entries, excluded_viewport
+
+
+def join_lanes(entries: list[dict], test_file: str, trace_path: Path) -> list[dict]:
+    """One entry and one trace (trace_path) for a test traced in lanes: lines and functions joined, checks and
+    seconds added up (the seconds compare with one untraced process's), the lanes' own trace files removed."""
+    parts = [e for e in entries if e["file"] == test_file]
+    if not parts:
+        return entries
+    lines = sorted({fl for e in parts for fl in e["lines"]}, key=lambda fl: (fl.partition(":")[0], int(fl.partition(":")[2] or 0)))
+    joined = {
+        **parts[0],
+        "name": trace_path.stem,
+        "seconds": round(sum(float(e["seconds"]) for e in parts), 3),
+        "exit_code": max(int(e["exit_code"]) for e in parts),
+        "parsed": all(e["parsed"] for e in parts),
+        "check_count": sum(int(e["check_count"]) for e in parts),
+        "line_count": len(lines),
+        "lines": lines,
+        "functions": sorted({fn for e in parts for fn in e["functions"]}),
+        "children_untraced": any(e["children_untraced"] for e in parts),
+    }
+    trace_path.write_text(json.dumps({
+        "test": test_file, "mode": "line", "seconds": joined["seconds"], "line_count": joined["line_count"],
+        "lines": lines, "functions": joined["functions"], "children_untraced": joined["children_untraced"],
+        "lanes": len(parts),
+    }, indent=2) + "\n", encoding="utf-8")
+    for e in parts:
+        lane_trace = trace_path.with_name(f"{e['name']}.json")
+        if lane_trace != trace_path:
+            lane_trace.unlink(missing_ok=True)
+    return [e for e in entries if e["file"] != test_file] + [joined]
+
+
+def read_saved_trace(trace_dir: Path, test_file: str) -> dict | None:
+    """The line trace a coverage run left for test_file in trace_dir, if it is there and is that test's."""
+    path = trace_dir / f"{trace_name(test_file)}.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return None
+    if data.get("test") != test_file or data.get("mode", "line") != "line" or "lines" not in data:
+        return None
+    return data
+
+
+def _unique_by_function(lines: list[str], others: set[str], root: Path) -> int:
+    """Non-test lines inside functions no other test runs: a unique count from the saved function lists alone."""
+    owners: dict[str, dict[int, str]] = {}
+    count = 0
+    for fl in lines:
+        rel, _, ln = fl.partition(":")
+        if not ln.isdigit() or not _is_non_test_repo_line(fl):
+            continue
+        if rel not in owners:
+            path = root / rel
+            owners[rel] = line_trace.extract_file_structure(path)[0] if path.is_file() else {}
+        fn = owners[rel].get(int(ln))
+        if fn and f"{rel}:{fn}" not in others:
+            count += 1
+    return count
+
+
+def merge_partial_coverage(
+    saved: dict,
+    traced: list[dict],
+    py_tests: list[str],
+    excluded_viewport: list[str],
+    trace_dir: Path,
+    root: Path = ROOT,
+    inventory: dict | None = None,
+) -> dict:
+    """Fold a partial run (traced: just the named tests) into the saved coverage (H633).
+
+    Every other test's lines come from its trace in trace_dir. With all of them there, the result is what a full
+    run would write. Without some (a fresh worktree has none), the named tests' entries and the function lists are
+    exact, the named tests' unique counts are by function (lines in functions no other test runs), and line totals
+    and the other tests' unique counts stay as the last full run left them; the report says so and lists the tests
+    traced since (partial_since_full)."""
+    saved_by_file = {e["file"]: e for e in saved.get("files", [])}
+    traced_files = {e["file"] for e in traced}
+    entries = list(traced)
+    missing: list[str] = []
+    for test_file in py_tests:
+        if test_file in traced_files:
+            continue
+        data = read_saved_trace(trace_dir, test_file)
+        if data is None:
+            missing.append(test_file)
+            continue
+        old = saved_by_file.get(test_file, {})
+        entries.append({
+            "file": test_file,
+            "suite": test_file.split("/", 1)[0],
+            "runner": old.get("runner", ""),
+            "seconds": float(old.get("seconds", data.get("seconds", 0.0))),
+            "parsed": bool(old.get("parsed", False)),
+            "check_count": int(old.get("check_count", 0)),
+            "line_count": int(data.get("line_count", 0)),
+            "lines": list(data.get("lines", [])),
+            "functions": list(data.get("functions", [])),
+            "children_untraced": bool(data.get("children_untraced", False)),
+        })
+    fresh = build_coverage(entries, excluded_viewport, root, mode="line", inventory=inventory)
+    if not missing:
+        return fresh
+
+    # Some tests have no trace here: keep their saved entries and the saved line totals.
+    fresh_by_file = {e["file"]: e for e in fresh["files"]}
+    files_out = []
+    for test_file in sorted(set(py_tests)):
+        if test_file in missing:
+            if test_file in saved_by_file:
+                files_out.append(saved_by_file[test_file])
+        else:
+            item = dict(fresh_by_file[test_file])
+            if test_file in traced_files:
+                # Lines counted against only the traces here would read high: count by function instead.
+                others = {fn for e in saved.get("files", []) if e["file"] != test_file for fn in e.get("functions", [])}
+                item["unique_line_count"] = _unique_by_function(
+                    next(e for e in traced if e["file"] == test_file).get("lines", []), others, root)
+            files_out.append(item)
+    covered_funcs = {fn for e in files_out for fn in e.get("functions", [])}
+    saved_modules = {m["file"]: m for m in saved.get("worker_modules", [])}
+    modules = []
+    for mod in fresh["worker_modules"]:
+        rel = mod["file"]
+        kept = saved_modules.get(rel, mod)
+        modules.append({
+            "file": rel,
+            "covered_lines": kept["covered_lines"],
+            "total_lines": kept["total_lines"],
+            "coverage_pct": kept["coverage_pct"],
+            "uncovered_functions": [fn for fn in mod["uncovered_functions"] if f"{rel}:{fn}" not in covered_funcs],
+        })
+    result = dict(fresh)
+    result["files"] = files_out
+    result["worker_modules"] = modules
+    result["uncovered_worker_functions"] = sorted(
+        f"{m['file']}:{fn}" for m in modules for fn in m["uncovered_functions"])
+    result["zero_unique_tests"] = sorted(
+        e["file"] for e in files_out if int(e.get("unique_line_count", 0)) == 0 and not e.get("children_untraced"))
+    result["partial_since_full"] = sorted(set(saved.get("partial_since_full", [])) | traced_files)
+    if "timing" in saved:
+        result["timing"] = saved["timing"]
+    else:
+        result.pop("timing", None)
+    return result
+
+
+def rename_test(old: str, new: str, cov_path: Path, inv_path: Path, trace_dir: Path) -> list[str]:
+    """A test file was renamed or moved: carry its coverage, inventory entry and saved trace to the new name.
+
+    Nothing is re-traced (H633). Returns what it changed, one line each."""
+    if not old.startswith(("worker/", "tools/", "viewport/")) or not new.startswith(("worker/", "tools/", "viewport/")):
+        raise ValueError("give both names from the repository root, e.g. worker/test_old.py worker/test_new.py")
+    done: list[str] = []
+
+    def _swap(text: str) -> str:
+        return new + text[len(old):] if text == old or text.startswith(old + ":") else text
+
+    if cov_path.is_file():
+        cov = json.loads(cov_path.read_text(encoding="utf-8"))
+        names = [e["file"] for e in cov.get("files", [])] + list(cov.get("excluded_files", []))
+        if new in names:
+            raise ValueError(f"{cov_path.name} already has {new}")
+        if old in names:
+            for e in cov.get("files", []):
+                if e["file"] == old:
+                    e["file"], e["suite"] = new, new.split("/", 1)[0]
+                    e["functions"] = sorted(_swap(fn) for fn in e.get("functions", []))
+            cov["files"] = sorted(cov.get("files", []), key=lambda e: e["file"])
+            for key in ("excluded_files", "zero_unique_tests", "partial_since_full"):
+                if key in cov:
+                    cov[key] = sorted(_swap(f) for f in cov[key])
+            cov_path.write_text(json.dumps(cov, indent=2) + "\n", encoding="utf-8")
+            done.append(f"{cov_path.name}: {old} -> {new}")
+    if inv_path.is_file():
+        inv = json.loads(inv_path.read_text(encoding="utf-8"))
+        if any(e["file"] == old for e in inv.get("files", [])):
+            if any(e["file"] == new for e in inv.get("files", [])):
+                raise ValueError(f"{inv_path.name} already has {new}")
+            for e in inv["files"]:
+                if e["file"] == old:
+                    e["file"], e["suite"] = new, new.split("/", 1)[0]
+            inv_path.write_text(json.dumps(build_inventory(inv["files"]), indent=2) + "\n", encoding="utf-8")
+            done.append(f"{inv_path.name}: {old} -> {new}")
+    old_trace = trace_dir / f"{trace_name(old)}.json"
+    data = read_saved_trace(trace_dir, old)
+    if data is not None:
+        data["test"] = new
+        data["lines"] = [_swap(fl) for fl in data.get("lines", [])]
+        data["functions"] = sorted(_swap(fn) for fn in data.get("functions", []))
+        (trace_dir / f"{trace_name(new)}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        old_trace.unlink()
+        done.append(f"trace: {old_trace.name} -> {trace_name(new)}.json")
+    if not done:
+        raise ValueError(f"nothing recorded under {old}")
+    return done
 
 
 def build_coverage(
@@ -533,6 +824,11 @@ def format_coverage_report(coverage: dict) -> str:
             f"({timing['slowdown']:.2f}x)"
         )
 
+    partial = coverage.get("partial_since_full")
+    if partial:
+        lines.append(f"Partial: line totals and other tests' unique counts are from the last full run; traced since "
+                     f"(unique counts by function): {', '.join(partial)}")
+
     lines.append("")
     lines.append("Worker module line coverage:")
     total_cov = 0
@@ -580,7 +876,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--missing", action="store_true", help="Measure only tests the saved inventory lacks, drop deleted ones")
     parser.add_argument("--report", action="store_true", help="Print report from saved JSON without running tests")
     parser.add_argument("--out", default=str(DEFAULT_OUT_JSON), help="Path to inventory JSON")
-    parser.add_argument("--coverage", action="store_true", help="Run worker/tools tests under line_trace.py")
+    parser.add_argument("--coverage", nargs="*", metavar="TEST", default=None,
+                        help="Run worker/tools tests under line_trace.py: all of them, or only the test files named")
+    parser.add_argument("--time-limit", type=float, default=DEFAULT_TIME_LIMIT, metavar="SECONDS",
+                        help=f"Stop --coverage past this many seconds, naming the tests it was on (default {DEFAULT_TIME_LIMIT:.0f})")
+    parser.add_argument("--workers", type=int, default=None, help="Tests --coverage runs at once (default: cores)")
+    parser.add_argument("--rename", nargs=2, metavar=("OLD", "NEW"),
+                        help="A test file was renamed or moved: carry its coverage, inventory and trace over")
     parser.add_argument("--coverage-report", action="store_true", help="Print coverage report from saved JSON")
     parser.add_argument("--coverage-out", default=str(DEFAULT_COV_JSON), help="Path to coverage JSON")
     args = parser.parse_args(argv)
@@ -595,13 +897,39 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     out_path = Path(args.out)
-    if args.coverage:
+    if args.rename:
+        try:
+            for line in rename_test(args.rename[0], args.rename[1], cov_path, out_path, DEFAULT_TRACE_DIR):
+                print(line)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        return 0
+
+    if args.coverage is not None:
         inventory = json.loads(out_path.read_text(encoding="utf-8")) if out_path.exists() else None
-        traced_entries, excluded_vp = run_coverage_tests(ROOT, DEFAULT_TRACE_DIR)
-        cov = build_coverage(traced_entries, excluded_vp, ROOT, mode="line", inventory=inventory)
+        only = set(args.coverage) or None
+        saved = json.loads(cov_path.read_text(encoding="utf-8")) if only and cov_path.exists() else None
+        if only and saved is None:
+            print(f"error: no {cov_path} to fold a partial run into; run --coverage alone first", file=sys.stderr)
+            return 1
+        started = time.monotonic()
+        try:
+            traced_entries, excluded_vp = run_coverage_tests(
+                ROOT, DEFAULT_TRACE_DIR, only=only, time_limit=args.time_limit, workers=args.workers)
+        except (CoverageTimeout, ValueError) as exc:
+            print(f"error: {exc}" if isinstance(exc, ValueError) else str(exc), file=sys.stderr)
+            return 2 if isinstance(exc, CoverageTimeout) else 1
+        if only:
+            py_tests = [t["file"] for t in discover_feature_tests(ROOT)[0] if t["suite"] in ("worker", "tools")]
+            cov = merge_partial_coverage(saved, traced_entries, py_tests, excluded_vp, DEFAULT_TRACE_DIR, ROOT,
+                                         inventory=inventory)
+        else:
+            cov = build_coverage(traced_entries, excluded_vp, ROOT, mode="line", inventory=inventory)
         cov_path.parent.mkdir(parents=True, exist_ok=True)
         cov_path.write_text(json.dumps(cov, indent=2) + "\n", encoding="utf-8")
         print(format_coverage_report(cov))
+        print(f"\ntraced {len(traced_entries)} test files in {time.monotonic() - started:.0f} s")
         return 0
 
     if args.missing:

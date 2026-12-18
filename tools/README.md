@@ -65,7 +65,7 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 - `CHECK_THE_SCRIPTS_PARSE.sh` — check all viewport GDScript files parse (`parsecheck.sh`).
 - `COMPARE_TEST_SUITES.py` — compare viewport suite runs with `tests/reference/` (`compare_suites.py`). (`--help`)
 - `lanes.py` — machine-wide test lanes: `run -- <command>` takes one, `status` shows which are busy. (`--help`)
-- `test_inventory.py` — list every check, its file, suite and time in `tests/test_inventory.json`; `--coverage` writes `tests/test_coverage.json`. (`--help`)
+- `test_inventory.py` — list every check, its file, suite and time in `tests/test_inventory.json`; `--coverage` writes `tests/test_coverage.json` (about 2 min); `--coverage <test file>...` re-traces only those (seconds), `--rename OLD NEW` carries a moved test over, and `--time-limit` (540 s) stops it naming the test. (`--help`)
 - `line_trace.py` — run one Python test under `sys.settrace` (child `python3` and `freecadcmd` too) and write the `worker/` and `tools/` lines it ran. (`--help`)
 - `mutate.py` — plant small bugs one at a time in detached worktrees and record which tests catch each; rerun resumes; `--matrix` exports `tests/kill_matrix.json`. (`--help`)
 - `kill_matrix.py` — read `tests/kill_matrix.json`: scores per file, survivors (`--report`), draft dense-test tree (`--tree`). (`--help`)
