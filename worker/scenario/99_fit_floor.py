@@ -150,6 +150,30 @@ def saved_checkpoint(ctx, tmp):
         gone = checkpoint_from_delta(z, delta, read_journal(p3)["checkpoints"][1]["manifest"])
     check("a delta whose shared member changed in the file can't be made whole", gone is None, listed[:1])
 
+    # A delta damaged with the file's own checksums still valid (an unknown compression method) is no starting point,
+    # and never stops the file opening.
+    p4 = model(tmp, "checkpoint-damaged")
+    with closing(Session(p4)) as s:
+        for n in (6, 7, 8):
+            s.sync(ops[:n])
+            s.save()
+    with zipfile.ZipFile(p4) as z:
+        members = {i.filename: z.read(i.filename) for i in z.infolist()}
+    box = bytearray(members[CHECKPOINT_MEMBER])
+    for sig, at in ((b"PK\x01\x02", 10), (b"PK\x03\x04", 8)):    # the first delta claims compression method 99
+        k = bytes(box).find(sig) + at
+        box[k:k + 2] = b"\x63\x00"
+    members[CHECKPOINT_MEMBER] = bytes(box)
+    with zipfile.ZipFile(p4, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in members.items():
+            z.writestr(name, data, compress_type=zipfile.ZIP_STORED if name == CHECKPOINT_MEMBER else None)
+    try:
+        with closing(Session(p4)) as s:
+            opened = [len(e) for e, _ in s._rebuild_points()]
+    except Exception as e:
+        opened = f"{type(e).__name__}: {e}"
+    check("a damaged delta isn't offered and the file still opens", opened == [], opened)
+
     # A file saved before deltas: one whole copy in NapkinCheckpoint.FCStd, named in the journal by its hash.
     p4 = model(tmp, "checkpoint-whole")
     with closing(Session(p4)) as s:

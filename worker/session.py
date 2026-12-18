@@ -331,6 +331,7 @@ CHECKPOINT_MEMBER = "NapkinCheckpoint.FCStd"
 # kept from about halfway, so it stays from ANCHOR_GAP / 2 to ANCHOR_GAP ops back: an undo after reopening to any point
 # from it on replays at most ANCHOR_GAP ops, where it replayed every op from the start of the file (H468).
 ANCHOR_GAP = 30
+SHAPE_RE = re.compile(r"\.(brp|brep)$", re.I)
 
 
 def napkin_extra(name):
@@ -401,7 +402,7 @@ def checkpoint_from_delta(zin, delta, want_manifest_sha):
                         return None
                     out.writestr(name, data)
             return buf.getvalue()
-    except (KeyError, ValueError, TypeError, zipfile.BadZipFile):
+    except Exception:       # any damage (a bad stream, an unknown compression, ...) only means no starting point
         return None
 
 
@@ -884,7 +885,7 @@ class Session:
                     data = z.read(CHECKPOINT_MEMBER)
                     if sha256_bytes(data) == cp.get("sha256"):
                         found.append((m, data))
-        except (OSError, zipfile.BadZipFile):
+        except Exception:       # a damaged checkpoint is no starting point, never a reason the file won't open
             return
         found.sort(key=lambda pair: pair[0])
         points = [(self.applied[:m], data) for m, data in found]
@@ -1636,7 +1637,23 @@ class Session:
                     continue
             manifests[id(data)] = cached
         self._manifests = manifests
+        if len(kept) == 2 and all(id(data) in manifests for _, data in kept) and not self._shares_most(*kept):
+            kept = kept[1:]     # written by another FreeCAD run (bytes differ): its delta would be nearly a whole copy
         return [(len(entries), data, manifests[id(data)][1]) for entries, data in kept if id(data) in manifests]
+
+    def _shares_most(self, anchor, newest):
+        """Whether most of the anchor's shapes (by stored bytes) are ones the newest point also has. After a reopen
+        FreeCAD can write the same shapes with other bytes, and the anchor's delta would then hold nearly the whole
+        file; the anchor is then kept for rebuilds in memory but not written, until it moves up. Document.xml and the
+        maps change at every save, so only shapes count."""
+        have = {sha for _, sha in self._manifests[id(newest[1])][1]}
+        try:
+            with zipfile.ZipFile(io.BytesIO(anchor[1])) as z:
+                sizes = {i.filename: i.compress_size for i in z.infolist() if SHAPE_RE.search(i.filename)}
+        except Exception:
+            return False
+        own = sum(sizes.get(name, 0) for name, sha in self._manifests[id(anchor[1])][1] if sha not in have)
+        return own * 2 <= sum(sizes.values())
 
     def _write(self, tmp, outdir, checkpoints=(), expected_sig=None):
         """Write atomically, then return the bytes FreeCAD saved, before Napkin's additions, if they fit in the
