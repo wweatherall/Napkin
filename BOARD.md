@@ -91,7 +91,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H632 | medium · 2 | **Done**: for review (claude) | A blind hole on a fillet face follows the fillet's change (T405) | [H632](docs/handoff/H632-blind-hole-follows.md) |  |
 
 <!-- end of job table -->
 

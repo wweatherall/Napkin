@@ -581,11 +581,13 @@ class FilletActions:
                         ok = False
                     if not ok:
                         raise OpError(self.fillet_refusal(bshape, bnames, radius, label), about=[bid])
+                    held = self.hold_blind_holes(c, feat)       # blind holes on this fillet's face follow it (H632)
                     feat.Radius = radius
                     feat.Label = fillet_label(radius)
                     self.doc.recompute()
                     if not feat.isValid() or c.Tip is None or not c.Tip.isValid() or c.Tip.Shape.isNull() or not c.Tip.Shape.Solids:
                         raise OpError(f"FreeCAD couldn't round {label}'s edges at {_mm(radius)} mm", about=[bid])
+                    self.move_blind_holes(held, feat, label, bid)
                     self.add_edited(changed, bid, c, board)
                     continue
             if hits:
@@ -865,10 +867,12 @@ class FilletActions:
                         other = self._chamfer_other(bshape, bnames, size, size2, angle)
                         if self._chamfer_shape(bshape, [bshape.getElement(n) for n in bnames], size, other) is None:
                             raise OpError(self.chamfer_refusal(bshape, bnames, size, other, label), about=[bid])
+                        held = self.hold_blind_holes(c, feat)   # blind holes on this chamfer's face follow it (H632)
                         self._set_chamfer(feat, size, size2, angle, need)
                         self.doc.recompute()
                         if not feat.isValid() or c.Tip is None or not c.Tip.isValid() or c.Tip.Shape.isNull() or not c.Tip.Shape.Solids:
                             raise OpError(self.chamfer_refusal(bshape, bnames, size, other, label), about=[bid])
+                        self.move_blind_holes(held, feat, label, bid)
                         self.add_edited(changed, bid, c, board)
                         continue
             if hits:

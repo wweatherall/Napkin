@@ -129,5 +129,48 @@ holes = [o for o in s.doc.Objects if o.TypeId == "PartDesign::Hole"]
 check("a hole that leaves the finished board's volume unchanged is refused saying why",
       st["status"] == "failed" and "remove nothing" in st.get("message", ""), st)
 check("the refused hole leaves nothing behind", abs(lost) < 1e-6 and not holes, (lost, [o.Name for o in holes]))
+
+# H632 (T405): a blind hole on a fillet's or chamfer's own face follows the dress-up when its size changes: same angle
+# round the curve (same share across a chamfer), same depth from the surface, square to it; undo puts it back.
+def hole_state(s):
+    h = [o for o in s.doc.Objects if o.TypeId == "PartDesign::Hole"][0]
+    sk = h.Profile[0]
+    return sk.Placement.Base, sk.Placement.Rotation.multVec(V(0, 0, 1)), h
+
+
+def follows(what, s, base_ops, hole_op, edit, field, sizes, expect, depth):
+    """Sync base_ops + the hole drilled at the board's own size, then an op `edit` of the dress-up at each size of
+    `field`: the hole's sketch sits where expect(size) says, and removes what the same drill takes from the board."""
+    for size in sizes:
+        new_ops = base_ops + [hole_op, dict(edit, **{field: size})]
+        s.sync(new_ops)
+        st = {e["id"]: e for e in s.status()}
+        check(f"{what} at {size}: every op ok", all(e["status"] == "ok" for e in st.values()), st)
+        P, N, h = hole_state(s)
+        want = V(*expect(size))
+        check(f"{what} at {size}: the sketch is where the surface now is", (P - want).Length < 1e-3, (tuple(P), tuple(want)))
+        full = s.model.world_shape(s.model.body("b1"))
+        s.sync(base_ops + [dict(edit, **{field: size})])
+        bare = s.model.world_shape(s.model.body("b1"))
+        cut = bare.common(Part.makeCylinder(3, depth + 1, P + N, N * -1)).Volume
+        check(f"{what} at {size}: removes the {depth} mm drill from the new surface",
+              cut > 1 and abs(bare.Volume - full.Volume - cut) < 3e-3 * cut, (bare.Volume - full.Volume, cut))
+
+
+for deg in (20, 65):
+    a = math.radians(deg)
+    n = (0.0, -math.cos(a), math.sin(a))
+    p = (150.0, 30 + 30 * n[1], 10 + 30 * n[2])
+    hole_op = dict(id="h9", type="hole", face=dict(body="b1", normal=list(n), point=list(p)), center=list(p),
+                   diameter=6, depth_type="blind", depth=10)
+    follows(f"a blind hole {deg} degrees round the fillet", s, ops, hole_op, dict(id="f2", type="fillet", targets=ops[2]["targets"], radius=30.0), "radius", [20.0, 38.0, 30.0],
+            lambda r, n=n: (150.0, r + r * n[1], 40 - r + r * n[2]), 10)
+
+ch_ops = ops + [CHAMFER]
+n = (0.0, side, side)
+hole_op = dict(id="h9", type="hole", face=dict(body="b1", normal=list(n), point=[150.0, 195.0, 35.0]),
+               center=[150.0, 195.0, 35.0], diameter=6, depth_type="blind", depth=8)
+follows("a blind hole mid-way across the chamfer", s, ch_ops, hole_op, dict(id="c2", type="chamfer", targets=CHAMFER["targets"], size=10.0), "size", [14.0, 6.0, 10.0],
+        lambda z: (150.0, 200 - z / 2, 40 - z / 2), 8)
 s.close()
 print(f"FACE GRID TESTS: {R[0]} passed, {R[1]} failed", flush=True)
