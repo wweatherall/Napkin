@@ -1556,3 +1556,7 @@
 ### 2026-12-18 04:25 — H629 (claude, claude-maple-1218-041858, first submit)
 - **How was working on this job in our code base?** The brief's guesses (start depth, normal vs axis) pointed away from the cause, which was the H394 step-back under trailing fillets; a two-minute probe that printed the Hole's BaseFeature and the Tip found it at once. Naming the step-back in the hole docstring as a suspect would have saved the guessing.
 - **Any improvements you can think of?** Any op that steps back under trailing dress-ups should check that its face exists before them; push/pull and profiles may share this fault on a chamfer or fillet face. A shared helper in fillet.py (step back only if the pick is on pre_tip's surface) would cover them all.
+
+### 2026-12-18 04:55 — H632 (claude, 55bb87aa-eb81-4918-a13a-e4c2affbfd7a, first submit)
+- **How was working on this job in our code base?** The brief didn't say that changing an earlier op in a sync replays later ops (so the hole is redone at old coordinates); the working paths are an appended op or Properties edit. Say so in such briefs.
+- **Any improvements you can think of?** A shared helper for Rotation(a,b) of equal vectors (NaN) would have saved a debug round.
