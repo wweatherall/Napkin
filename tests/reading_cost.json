@@ -52212,6 +52212,98 @@
       ],
       "current_file_fallbacks": [],
       "unresolved_read_paths": 1
+    },
+    {
+      "job": "H634",
+      "merge_date": "2026-12-18",
+      "merge_commit": "20fed2b0e2ca6a0df479128b8668405c0b5fa2f7",
+      "agent": "claude",
+      "model": "claude-opus-5-5",
+      "kind": "tools/process",
+      "files_changed": {
+        "03_Past_Decisions/decision-log.md": 2,
+        "03_Past_Decisions/work/T406.md": 4,
+        "BOARD.md": 1,
+        "docs/follow-ups.md": 1,
+        "docs/handoff-archive.md": 93,
+        "docs/handoff/H634-stats-unfinished-work.md": 35,
+        "docs/metrics/jobs.jsonl": 862,
+        "docs/worker-feedback.md": 4,
+        "tools/handoff.py": 39,
+        "tools/integrate.py": 28,
+        "tools/job_metrics.py": 189,
+        "tools/test_handoff.py": 25,
+        "tools/test_integrate.py": 73
+      },
+      "changed_file_count": 13,
+      "lines_changed": 1356,
+      "sessions": [
+        {
+          "agent": "claude",
+          "session": "08878dd7-1f19-4aa5-aee3-7a5b88079640",
+          "matched_by": "attempt record",
+          "claims": 1,
+          "split_at_claim": false,
+          "attempt": 1,
+          "started": 1797597981.273799,
+          "ended": 1797598574.848695
+        }
+      ],
+      "unmatched_recorded_attempts": [],
+      "unmatched_recorded_sessions": [],
+      "files_read": [
+        "docs/handoff-archive.md",
+        "docs/metrics/jobs.jsonl",
+        "tools/handoff.py",
+        "tools/integrate.py",
+        "tools/job_metrics.py",
+        "tools/test_handoff.py",
+        "tools/test_integrate.py"
+      ],
+      "reads": {
+        "code": {
+          "files": 3,
+          "unique": 1267,
+          "repeated": 89
+        },
+        "tests": {
+          "files": 2,
+          "unique": 196,
+          "repeated": 0
+        },
+        "docs": {
+          "files": 1,
+          "unique": 276,
+          "repeated": 0
+        },
+        "other": {
+          "files": 1,
+          "unique": 3,
+          "repeated": 0
+        }
+      },
+      "search_output_lines": 105,
+      "searches_with_unattributed_output": 21,
+      "tokens_before_first_edit": 1617244,
+      "tokens_total": 6556182,
+      "tokens_by_kind": {
+        "fresh_input": 116,
+        "cache_write": 116892,
+        "cache_read": 6397879,
+        "output": 41295
+      },
+      "first_edit_observed": true,
+      "calls": {
+        "read": 28,
+        "search": 29,
+        "edit": 26,
+        "other": 106
+      },
+      "models": [
+        "claude-opus-5-5"
+      ],
+      "current_file_fallbacks": [],
+      "unresolved_read_paths": 0
     }
   ]
 }
