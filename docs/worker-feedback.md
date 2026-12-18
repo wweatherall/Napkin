@@ -1592,3 +1592,7 @@
 ### 2026-12-18 09:05 — H639 (claude, b75530f9-4e79-4f08-af87-c967d7e49952, first submit)
 - **How was working on this job in our code base?** The brief was clear and the probe's translator carried over; the surprise was that the old FreeCAD-save tests silently became translatable and needed an untranslatable edit.
 - **Any improvements you can think of?** A one-line list in the brief of existing tests that simulate a FreeCAD save would have saved a debugging round; the runner's 'did not finish' for a summary line with an underscore needs a clearer message.
+
+### 2026-12-18 09:31 — H640 (claude, 67542d46-c5af-4b0c-a6bb-87e636b0ffb7, first submit)
+- **How was working on this job in our code base?** The brief named serve.py, document.gd, main.gd and the history panel, but the window already takes the worker's tree on reload, so only the worker and save_prompts.gd needed to change. Tests that read the journal's dropped list turned into IndexErrors hidden behind a misleading SSTargetId message.
+- **Any improvements you can think of?** A runner that prints the real exception when freecadcmd reports 'Exception while processing file' would have saved me a bisect; tests that read old dropped lists could share one tree helper.
