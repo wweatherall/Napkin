@@ -1,6 +1,6 @@
 ### H618 — Draft leftovers on curved boards: Push triangles and a Move ghost arc (T389)
 
-Author: opus-integrator | Date: 2026-12-17 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-17 | Status: answered | For: medium
 Kind: bug
 Origin: William's bundles, 2026-12-17
 Item: T389
@@ -29,3 +29,18 @@ What can fail:
   unchanged, and a new case with an arc-topped board.
 
 Checks: quick test; a regression case for each bundle.
+
+Response — Codex, 2026-12-17:
+Branch codex/h618-curved-draft-leftovers, commit 949a772a. No new IDs or open questions.
+- 222206. The hover already follows the concave region. The cut prism shares planes with the stock, so parts of its side and top lost the depth test. The same depth-biased violet overlay now covers the drag and the committed draft until FreeCAD answers. The mesh, picking and flat face hover are unchanged.
+- 222552. The dark line was the saved 2-Point Arc. Move correctly targeted only the board. The drawing layer now stops showing and snapping to a complete arc once a cut makes it a solid edge. The journal and FreeCAD sketch survive. Undo of the cut restores the drawing.
+- Verified both bundles with tools/replay_bundle.py (7/7 and 17/17 operations). Used input.json and the screenshots to reproduce the gestures in reduced UI cases. Before the fix both material checks failed and the ghost survived Move and drawing rebuild. The before/after shots in scratch/before/arc_cut.png and scratch/after/arc_cut.png show the same camera and cut depth. All 75 Push checks passed. Move also checks the spare arc, Undo and Redo.
+Origin: H079 older — a52d692f selected the plain cut material for both drag and commit, including faces coplanar with the stock.
+Origin: H085 older — 5212f66d registered arc drawings on the saved line path, where H046 (47c3c2fa) kept every line stroke after confirmation.
+Changed from the brief: viewport/profiles.gd owns saved strokes and drawing edits after the presenter split. Suppressing the duplicate there also covers reload and undo without Move-specific state.
+Changed from the brief: viewport/drafts.gd owns committed draft surfaces. It now reads the same style table as the live preview.
+Changed from the brief: viewport/main.gd supplies that table to the draft layer so it no longer reaches through the presenter to the window for these materials.
+Changed from the brief: viewport/test_tool_context.gd supplies the corresponding materials to the headless draft fixture.
+Behaviour choices: Use the existing biased cut highlight for inward pushes of drawn regions, including straight ones, because they share the same stock planes (G01, G13, viewport drawing rules).
+Behaviour choices: Retire only a complete arc on the cut board that follows the saved boundary in either direction. Keep partial and unrelated drawings usable because region.lines lists every coplanar stroke (G09, I51).
+Result: 949a772a; tools/TEST_YOUR_CODE_FAST.sh and clean job.py test passed, 1,540 viewport checks and all affected suites; fixed triangular gaps in arc cut previews and the ghost stroke after Move.
