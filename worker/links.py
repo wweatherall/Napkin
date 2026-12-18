@@ -344,9 +344,11 @@ class LinkActions:
                 turned = re.sub(rf"(?<![\w.]){re.escape(old_name)}(?=\.)", new.Name, text)
                 if turned == text:
                     continue
+                floor_form = rf"\s*{re.escape(old_name)}\.Length(\s*\+\s*\(?[-+0-9.e]+\)?\s*\*\s*\(\s*\w+\.Placement\.Base\.[xyz]\s*-\s*\w+\.Placement\.Base\.[xyz]\s*\))*\s*"
                 if (path == "Length" and user.TypeId == "PartDesign::Pocket"
-                        and getattr(user, "SSTiedTo", "") in floor_keys):
-                    # a cut down to this cut's floor (T59): the floor is gone, so it keeps its depth, unlinked
+                        and getattr(user, "SSTiedTo", "") in floor_keys and re.fullmatch(floor_form, text)):
+                    # a cut down to this cut's floor (T59), in `follow_pocket_floor`'s own form: the floor is gone, so
+                    # it keeps its depth, unlinked; a formula typed there since is renamed like any other
                     self.break_length_link(user, user.Length.Value)
                 else:
                     user.setExpression(path, turned)

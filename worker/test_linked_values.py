@@ -312,6 +312,20 @@ check('flip: a formula in a later pull that names the end follows the new featur
       not bad(s) and near(feature_of(s, 'src', 'xp').Length.Value, 15.5 / 3)
       and feature_of(s, 'src', 'pp').Name in str(feature_of(s, 'src', 'xp').ExpressionEngine),
       (bad(s), s.status()[-2:], feature_of(s, 'src', 'xp').ExpressionEngine))
+import plane_fit
+s.sync(floored)
+cut_a = next(o.Name for o in plane_fit._def(s.model.body('src'))[0].Group if getattr(o, 'SSOp', '') == 'cp')
+typed = floored + [dict(id='e9', type='property_edit', body='src', property='Length', mode='expression',
+                        object=next(o.Name for o in plane_fit._def(s.model.body('src'))[0].Group
+                                    if getattr(o, 'SSOp', '') == 'bp'), value=f'{cut_a}.Length + 1 mm')]
+s.sync(typed)
+lf_cut = next(f for f in all_link_fields(inspect(s.model, 'src', applied=s.applied)) if f['link']['board'] == 'low')
+s.sync(typed + [dict(id='f8', type='property_edit', body='src', object=lf_cut['edit']['object'], property='Length',
+                     value='÷-2', mode='value', expected=lf_cut['edit']['expected'])])
+b_cut = next(o for o in plane_fit._def(s.model.body('src'))[0].Group if getattr(o, 'SSOp', '') == 'bp')
+check('flip: a formula typed in the floor cut\'s cell is kept, naming the new feature (challenger, round 3)',
+      not bad(s) and any(cut_a not in e and '.Length + 1 mm' in e for _, e in b_cut.ExpressionEngine),
+      (bad(s), b_cut.ExpressionEngine))
 s.sync(linked)
 
 # ---------- 2a. units: a linked length stays a length (William, PR #10) ----------
