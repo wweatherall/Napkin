@@ -32,8 +32,8 @@
  },
  "viewport/main.gd": {
   "changed_with": {
-   "viewport/presenter.gd": 2,
-   "viewport/test_tool_context.gd": 2,
+   "viewport/presenter.gd": 3,
+   "viewport/test_tool_context.gd": 3,
    "viewport/tests/quick/push.gd": 4,
    "viewport/tool_context.gd": 2,
    "viewport/tools/push_tool.gd": 5
@@ -45,7 +45,8 @@
    "H618",
    "H620",
    "H621",
-   "H626"
+   "H626",
+   "H627"
   ]
  },
  "viewport/measure_box.gd": {
@@ -75,6 +76,20 @@
    "H600",
    "H610",
    "H623"
+  ]
+ },
+ "viewport/tool_context.gd": {
+  "changed_with": {
+   "viewport/tests/quick/fillet.gd": 1,
+   "viewport/tests/quick/push.gd": 1,
+   "viewport/tools/push_tool.gd": 1,
+   "worker/push.py": 1,
+   "worker/scenario/97_plane_fit_refit.py": 1
+  },
+  "missed_in": [
+   "H600",
+   "H622",
+   "H627"
   ]
  },
  "viewport/tools/arc_tool.gd": {
