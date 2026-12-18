@@ -685,13 +685,16 @@ func _finish_branch_reports(statuses: Array) -> void:
 
 const BOARD_HISTORY_OPS := ["set_board_tip", "board_apply_step"]   # a board's own history: one action a visit (U06)
 
-func scrub_board(body: String, step: int, from_step: int) -> Dictionary:
+func scrub_board(body: String, step: int, from_step: int, members := {}) -> Dictionary:
 	"""Show a board at one of its shape steps (T312): each click its own Undo step while the board stays selected
 	(U06; `prev_step` is where that click began). `merge_board_scrubs` makes them one when you leave the board, and
-	`add_op` when an ordinary edit follows them (H425). Returns the click's op ({} if it moved nothing)."""
+	`add_op` when an ordinary edit follows them (H425). A group's click (T347) carries `members`, where it leaves each
+	shape in the group (the step's `at`). Returns the click's op ({} if it moved nothing)."""
 	if step == from_step: return {}
 	if scrub_run_start < 0 or scrub_run_start > ops.size(): scrub_run_start = ops.size()
-	return add_op("set_board_tip", {"body": body, "step": step, "prev_step": from_step})
+	var fields := {"body": body, "step": step, "prev_step": from_step}
+	if not members.is_empty(): fields["members"] = members.duplicate()
+	return add_op("set_board_tip", fields)
 
 
 func apply_board_step(body: String, step: int, at: int, step_ops: Array) -> Dictionary:

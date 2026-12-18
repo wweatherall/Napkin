@@ -1019,6 +1019,42 @@ check('H567 mixed-definition mirror group exposes editable Position X/Y/Z for al
       all(k in mir_pos and mir_pos[k].get('edit', {}).get('type') == 'move'
           and mir_pos[k]['edit'].get('targets') == mir_members
           for k in ('position.x', 'position.y', 'position.z')))
+
+# T347: a group of two boards has the board's clickable history, both boards' steps in the order they were made.
+cut_ops = asm_ops[:-1] + [
+    dict(id='t347_r', type='rect', plane=dict(on=dict(body='b1', normal=[0, 0, 1], point=[50, 20, 20])),
+         corner=[-10, -10], size=[20, 20]),
+    dict(id='t347_cut', type='push_pull', target=dict(rect='t347_r'), distance=-5),
+] + mir_ops[-1:]
+asm_s.sync(cut_ops)
+
+def group_history():
+    return inspect(asm_s.model, 'b1', mir_group)['summary']
+
+g = group_history()
+labels = [(st['board'], st['label']) for st in g['steps']]
+check('T347 a mirrored group of two boards lists both boards\' steps in the order they were made',
+      len(labels) == 3 and labels[0][0] != labels[1][0] and labels[2][0] == labels[0][0]
+      and labels[2][1] != labels[0][1] and g['step'] == 3)
+check('T347 each group step says where a click leaves each board, never before its first step',
+      [st['at'] for st in g['steps']] == [{'b1': 1, 'b2': 1}, {'b1': 1, 'b2': 1}, {'b1': 2, 'b2': 1}])
+check('T347 the group\'s title names its boards, not their IDs',
+      g['label'].startswith('Mirrored ') and 'b1' not in g['label'] and 'b2' not in g['label'])
+full = asm_s.model.world_shape(asm_s.model.body('b1')).Volume
+tip_ops = cut_ops + [dict(id='t347_tip', type='set_board_tip', body='b1', step=1, prev_step=3,
+                          members={'b1': 1.0, 'b2': 1})]
+asm_s.sync(tip_ops)
+back = asm_s.model.world_shape(asm_s.model.body('b1')).Volume
+g = group_history()
+check('T347 a click on an early group step takes the cut away and shows the last step that leaves it so',
+      asm_s.status()[-1]['status'] == 'ok' and back > full + 1 and g['step'] == 2)
+asm_s.sync(cut_ops)
+check('T347 undo puts the group back at its last step',
+      abs(asm_s.model.world_shape(asm_s.model.body('b1')).Volume - full) < 1e-6 and group_history()['step'] == 3)
+from op_contracts import validate
+check('T347 a members map of anything but whole steps is refused',
+      validate(dict(tip_ops[-1], members={'b1': 'one'})) and validate(dict(tip_ops[-1], members={}))
+      and not validate(tip_ops[-1]))
 asm_s.close()
 
 # H577: Mirrored legs + double-fitted apron (trim fit on chained Pad extending past trimmed stock).

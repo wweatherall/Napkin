@@ -10,7 +10,8 @@ extends PanelContainer
 ## Board history (T312, H424, H438; named by kind, `history_name`): a board's 3D shape steps from the worker's `summary.steps` (`summary.step` is the one shown):
 ## a row of step buttons that wraps (the shown step green, later grey, a broken one at or before it red: a later step
 ## is never red ahead of a try, H425); a click moves the green at
-## once (`scrub_requested`) and the worker's answer redraws the board. While stepped back the panel says where a new cut goes (G13). Groups and drawings keep the read-only breadcrumb (`piece_history`).
+## once (`scrub_requested`) and the worker's answer redraws the board. While stepped back the panel says where a new cut goes (G13). A group's Group history is the same list over every shape it holds (T347, its steps' `at`); drawings keep
+## the read-only breadcrumb (`piece_history`).
 ## A click runs the confirmation wave's look across the clicked button (H425, W01–W09): a green fill led by an amber
 ## front, breathing while FreeCAD works (`step_wave`, drawn on a "wave" child of the button with the waves' timing),
 ## then finishing green (`step_confirmed`), or turning red and fading back to a later step's grey (`step_refused`, the
@@ -348,6 +349,12 @@ func _steps() -> Array:
 	return data.get("summary", {}).get("steps", [])
 
 
+func step_members(step: int) -> Dictionary:
+	"""A Group history step's `at` (T347): where a click on it leaves each shape in the group ({} for a board's)."""
+	var steps := _steps()
+	return steps[step - 1].get("at", {}) if step >= 1 and step <= steps.size() else {}
+
+
 func history_feature(body: String, step: int) -> String:
 	if body != str(data.get("body", "")): return ""
 	var steps := _steps()
@@ -422,7 +429,8 @@ func _fill_history() -> void:
 		for state in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(state, _step_box(filled, state, i + 1 == shown_step))
 		var detail := _fill(str(st.get("detail", "")), st.get("detail_mm", []))
-		b.tooltip_text = "%d. %s%s" % [i + 1, st.label, (": " + detail) if detail != "" else ""]
+		b.tooltip_text = "%d. %s%s%s" % [i + 1, (str(st.board) + ": ") if st.has("board") else "", st.label,
+			(": " + detail) if detail != "" else ""]
 		var later := i + 1 > shown_step
 		var colour := Color.WHITE if filled else LATER if later else Color(0, 0, 0, 0)
 		if wave_here and step_wave.state == "rejected" and not step_wave.get("fading", false):
@@ -552,6 +560,8 @@ func scrub_to(step: int) -> void:
 	var steps := _steps()
 	if steps.is_empty(): return
 	step = clampi(step, 1, steps.size())
+	var at: Dictionary = steps[step - 1].get("at", {})    # T347: a group's steps that leave it alike show the last of them
+	while not at.is_empty() and step < steps.size() and steps[step].get("at", {}) == at: step += 1
 	if step == shown_step: return
 	var from := shown_step
 	shown_step = step
@@ -949,7 +959,8 @@ func _build_summary() -> void:
 				row.add_child(k)
 				var v := Label.new()
 				v.text = _format_mm(float(dim.get("value_mm", 0.0)))
-				v.tooltip_text = "Measured from the outside faces of the selection."
+				v.tooltip_text = "Measured from the outside faces of the selection." + (
+					"" if data.objects.size() > 0 else " A group's size comes from its boards: change a board to change it.")
 				v.mouse_filter = Control.MOUSE_FILTER_PASS
 				row.add_child(v)
 		if not board.is_empty() and str(board.get("extrusion", "")) != "":

@@ -138,7 +138,7 @@ func _scrub_board(body: String, step: int, from_step: int) -> void:
 	leave it (U06, `_on_selection_changed`). Unlike a typed value it doesn't wait for FreeCAD: the panel already
 	shows the step."""
 	if _selection.selection.is_empty() or _selection.selection[0] != body: return
-	_scrub_op = _document.scrub_board(body, step, from_step)
+	_scrub_op = _document.scrub_board(body, step, from_step, _panel.step_members(step))
 
 
 func _apply_board_step(body: String, step: int, at: int, step_ops: Array) -> void:

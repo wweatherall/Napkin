@@ -451,9 +451,9 @@ def _inspect_group(model, body, group, names):
         note = 'Moves the mirror group together.' if is_mirror else 'Moves the assembly together.'
         pos = values.move_position(location['value'], group['members'], note, group['members'],
                                   title=location.get('label', 'Position'))
+        summary.update(names.group_steps(members))     # Group history (T347): the board's formula, for every shape
         if is_mirror and all(model.definition(member) == model.definition(members[0]) for member in members):
             # William's table leg is selected as a pair from outside its group.
-            summary.update(names.board_steps(members[0]))
             summary.update(_shared_shape(model, members[0]))
             summary['values'] = values.board(members[0]) + [pos]
         else:
@@ -464,12 +464,13 @@ def _inspect_group(model, body, group, names):
         position = next((section for section in sections if section['key'] == 'position'), sections[0])
         position['note'] += '. ' + ROW_ROTATION_NOTE
         position['affected'] = group['members']
+        summary.update(names.group_steps([source] + members))   # Group history (T347): the board's formula
         if not any(assemblies):          # a row of boards: the member's own values follow, shared by all (H285)
             sections += values.board(source)
             summary['shared'] = _shared_note(model, source)
         summary['values'] = sections
     elif kind == 'component':
-        summary.update(names.board_steps(members[0]))
+        summary.update(names.group_steps(members))
         summary['values'] = values.board(members[0]) + [values.move_position(
             list(bounds.Center), group['members'], 'Moves the selected instances together.', group['members'])]
         summary['shared'] = _shared_note(model, members[0])
