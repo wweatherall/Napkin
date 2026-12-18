@@ -462,6 +462,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T388 | Arc tool plane and axis locks (William's bundles ~/Documents/Napkin/Feedback/2026-12-17... | Done |
 | T389 | Draft leftovers on curved boards (William's bundles ~/Documents/Napkin/Feedback/2026-12... | Done |
 | T390 | Pull-to-face links in Properties (William's bundles ~/Documents/Napkin/Feedback/2026-12... | Done |
+| T391 | Tape during a pull (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223237: 'di... | Done |
 
 ## Details
 
