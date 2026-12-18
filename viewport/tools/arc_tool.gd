@@ -38,6 +38,7 @@ func _clear_gesture() -> void:
 	if ctx != null:
 		ctx.view.clear_preview()
 		ctx.view.clear_dashed()
+		ctx.view.clear_guides()
 
 
 func busy() -> bool:
@@ -70,10 +71,13 @@ func tip() -> String:
 
 func hint() -> String:
 	if centre: return "Centre Arc: click the centre, then the start, then sweep to the end; A for 2-Point Arc"
-	return "2-Point Arc: click the start, then the end, then the bulge; A for Centre Arc"
+	return "2-Point Arc: click the start, then the end, then the bulge; %s; A for Centre Arc" % AXIS_LOCK_HINT
 
 
 func key(event: InputEventKey) -> bool:
+	if stage == Stage.SECOND_POINT and not centre and axis_lock_key(event, state):
+		_apply_lock()
+		return true
 	if event.keycode != KEY_A or event.ctrl_pressed or event.meta_pressed or event.alt_pressed:
 		return false
 	# Once typing a length, letters can belong to its unit.
@@ -164,7 +168,8 @@ func _start(screen: Vector2) -> void:
 	var source: PackedVector3Array = snapped.source
 	var normal: Vector3 = p.normal
 	_idle_same_as_last = false
-	state = {"first": p.point, "second": p.point, "n": normal, "on": on, "first_snap": _point_snapped(p)}
+	state = {"first": p.point, "second": p.point, "n": normal, "on": on, "first_snap": _point_snapped(p),
+		"n0": normal, "on0": on}
 	if not centre and state.first_snap and profile.get("kind", "") != "circle":
 		state.corners = _corners_at(source, p.point, normal, on, not profile.is_empty())
 	stage = Stage.SECOND_POINT
@@ -175,6 +180,7 @@ func _start(screen: Vector2) -> void:
 func _follow(screen: Vector2) -> void:
 	var ray := ctx.pick.ray(screen)
 	var normal: Vector3 = state.n
+	if stage == Stage.SECOND_POINT and not centre and _follow_axis(screen): return
 	var den: float = ray.direction.dot(normal)
 	if absf(den) < 1e-8: return
 	var q: Vector3 = ray.origin + ray.direction * ((state.first - ray.origin).dot(normal) / den)
@@ -182,6 +188,7 @@ func _follow(screen: Vector2) -> void:
 		var p := _snap(q, screen)
 		if not centre:
 			p = _snap_corner(p, screen)
+			axis_lock_guides(state.first, state)
 		state.second = p.point
 		state.second_snap = _point_snapped(p)
 		ctx.view.marker(p)
@@ -198,6 +205,47 @@ func _follow(screen: Vector2) -> void:
 		else:
 			_preview(state.first, _chord_mid() + _bulge_axis() * state.height, state.second)
 	ctx.ui.refresh_measurements()
+
+
+func _lock_dir() -> Vector3:
+	"""The locked axis' direction in the arc's plane, or ZERO when not axis-locked (or square to the plane)."""
+	if state.get("lock_mode", "free") != "axis": return Vector3.ZERO
+	var d: Vector3 = Geo.axis_vector(state.lock).slide(state.n)
+	return d.normalized() if d.length_squared() > 0.25 else Vector3.ZERO
+
+
+func _follow_axis(screen: Vector2) -> bool:
+	"""Chord end along the locked axis; false when the chord is not axis-locked."""
+	var dir := _lock_dir()
+	if dir == Vector3.ZERO: return false
+	var dest = dir_dest(screen, state.first, dir, "")
+	if dest == null: return true
+	state.second = dest
+	state.second_snap = false
+	state.corner = {}
+	state.fillet = PackedVector3Array()
+	axis_lock_guides(state.first, state)
+	ctx.view.marker({"hit": true, "point": dest, "snap": axis_lock_label(state)})
+	_preview_segment()
+	ctx.ui.refresh_measurements()
+	return true
+
+
+func _apply_lock() -> void:
+	"""After an arrow key: a plane lock stands the arc in that plane (off the face), otherwise it goes back to where it started."""
+	var normal: Vector3 = state.n0
+	var on: String = state.on0
+	if state.get("lock_mode", "free") == "plane":
+		var locked := Geo.axis_vector(state.lock)
+		if absf(locked.dot(state.n0)) < 0.999:
+			normal = locked if locked.dot(ctx.pick.ray(ctx.pick.cursor()).direction) < 0.0 else -locked
+			on = ""
+	state.n = normal
+	state.on = on
+	if _lock_dir() == Vector3.ZERO and state.get("lock_mode", "free") == "axis" and state.get("lock", -1) >= 0:
+		ctx.ui.show_status("That axis points straight out of the arc's plane")
+	_follow(ctx.pick.cursor())
+	ctx.ui.refresh_tip(ctx.pick.cursor())
 
 
 func _snap(q: Vector3, screen: Vector2) -> Dictionary:
@@ -342,6 +390,7 @@ func _place_second(typed_length := false) -> void:
 	state.last_direction = delta.normalized()
 	_preview_segment()
 	ctx.view.hide_marker()
+	ctx.view.clear_guides()
 	ctx.ui.refresh_measurements()
 
 
