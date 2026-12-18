@@ -91,8 +91,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H617 | small · 2 | **Ready** | Arc: arrow-key locks for the 2-point arc's chord and plane (T388) | [H617](docs/handoff/H617-arc-locks.md) |  |
-| H618 | large (bug route) · 2 | **Ready** | Draft leftovers on curved boards: Push triangles and a Move ghost arc (T389) | [H618](docs/handoff/H618-curved-draft-leftovers.md) |  |
+| H617 | small · 2 | In progress (claude since 23:02) (random) | Arc: arrow-key locks for the 2-point arc's chord and plane (T388) | [H617](docs/handoff/H617-arc-locks.md) |  |
+| H618 | large (bug route) · 2 | In progress (codex since 23:03) | Draft leftovers on curved boards: Push triangles and a Move ghost arc (T389) | [H618](docs/handoff/H618-curved-draft-leftovers.md) |  |
 | H619 | large (bug route) · 5 | **Ready** | Pull-to-face links show in Properties, and /2 goes half way (T390) | [H619](docs/handoff/H619-pull-face-links.md) |  |
 | H620 | medium · 2 | **Ready** | Tape during a pull: measure, and the pull takes that length (T391) | [H620](docs/handoff/H620-tape-in-pull.md) |  |
 | H621 | medium · 3 | **Ready** | Gentler grid snap, and a held key that turns snapping off (T393) | [H621](docs/handoff/H621-gentler-grid-snap.md) |  |
