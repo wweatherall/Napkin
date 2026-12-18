@@ -91,7 +91,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H635 | small · 0 | **Ready** | Worker feedback digest: 30 entries | [H635](docs/handoff/H635-feedback-digest.md) |  |
+| H635 | small · 0 | In progress (claude since 07:00) | Worker feedback digest: 30 entries | [H635](docs/handoff/H635-feedback-digest.md) |  |
+| H636 | large (bug route) · 1 | **Ready** | Coder stats: the Duet PRs as their own coder (T407) | [H636](docs/handoff/H636-duet-stats.md) |  |
 
 <!-- end of job table -->
 
