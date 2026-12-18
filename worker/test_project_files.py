@@ -274,8 +274,17 @@ check("a board cut by a Solid Tools step is written, and the Assembly matches", 
 ops.append(dict(id='mg', type='move', targets=['i1', 'pc'], vector=[0, 0, 40]))
 s.sync(ops)
 s.save()
+note = pf.write_project(s)
+check("a group holding a component's copy moves as one, rewriting only the Assembly",
+      all_placed(s) and note["written"] == ["Joined.FCStd"], note)
+s.sync(ops + [dict(id='hp', type='hide', targets=['pc'])])
+s.save()
 pf.write_project(s)
-check("a group holding a component's copy moves as one", all_placed(s))
+close_all()
+doc = App.openDocument(os.path.join(folder, "Joined.FCStd"))
+shown = [l.Visibility for l in doc.getObject("Assembly").Group if l.TypeId == "App::Link" and l.NapkinBoard == "i1"]
+close_all()
+check("hiding one board of a group hides it in the group's file, not the whole group", shown == [True], shown)
 ops.append(dict(id='mi', type='move', targets=['i1'], vector=[0, 100, 0]))
 s.sync(ops)
 s.save()

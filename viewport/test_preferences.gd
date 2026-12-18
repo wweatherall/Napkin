@@ -122,6 +122,9 @@ func _test_project_paths() -> void:
 	check("project: a folder renamed or copied in Finder still opens its model",
 		ModelFiles.project_model(renamed) == renamed.path_join(".napkin/Desk.FCStd")
 		and ModelFiles.project_model(renamed.path_join("Desk.FCStd")) == renamed.path_join(".napkin/Desk.FCStd"))
+	DirAccess.make_dir_recursive_absolute(root.path_join("Photos"))
+	check("project: New never moves into an ordinary folder of the same name",
+		ModelFiles.new_project_model(ModelFiles.project_model(root.path_join("Photos"))) == root.path_join("Photos 2/.napkin/Photos 2.FCStd"))
 	check("project: New refuses names the worker takes as no project",
 		ModelFiles.project_name_problem("parts") != "" and ModelFiles.project_name_problem(".hidden") != ""
 		and ModelFiles.project_name_problem("Desk") == "")

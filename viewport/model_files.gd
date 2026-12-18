@@ -73,7 +73,9 @@ static func project_model(path: String) -> String:
 	path = path.simplify_path()
 	var fcstd := path.get_extension().to_lower() == "fcstd"
 	if path.get_base_dir().get_file() == PROJECT_DIR:
-		return _model_in(path.get_base_dir().get_base_dir())
+		return path if fcstd and FileAccess.file_exists(path) else _model_in(path.get_base_dir().get_base_dir())
+	if path.get_base_dir().get_file() == "parts" and DirAccess.dir_exists_absolute(path.get_base_dir().get_base_dir().path_join(PROJECT_DIR)):
+		return _model_in(path.get_base_dir().get_base_dir())      # a part file picked: its project
 	if DirAccess.dir_exists_absolute(path):
 		if path.get_file() == PROJECT_DIR or (path.get_file() == "parts"
 				and DirAccess.dir_exists_absolute(path.get_base_dir().path_join(PROJECT_DIR))):
@@ -88,12 +90,18 @@ static func project_model(path: String) -> String:
 
 
 static func _model_in(folder: String) -> String:
-	"""The model of project folder P: P/.napkin/P.FCStd, or the one model there once P was renamed or copied."""
+	"""The model of project folder P: P/.napkin/P.FCStd, or once P was renamed or copied, the model there saved
+	last."""
 	var own := folder.path_join(PROJECT_DIR).path_join(folder.get_file() + ".FCStd")
 	if FileAccess.file_exists(own): return own
-	var models := Array(DirAccess.get_files_at(folder.path_join(PROJECT_DIR))).filter(
-		func(f: String) -> bool: return f.get_extension().to_lower() == "fcstd")
-	return folder.path_join(PROJECT_DIR).path_join(models[0]) if models.size() == 1 else own
+	var newest := own
+	var when := -1
+	for f in DirAccess.get_files_at(folder.path_join(PROJECT_DIR)):
+		var p := folder.path_join(PROJECT_DIR).path_join(f)
+		if f.get_extension().to_lower() == "fcstd" and FileAccess.get_modified_time(p) > when:
+			newest = p
+			when = FileAccess.get_modified_time(p)
+	return newest
 
 
 static func project_name(model_path: String) -> String:
@@ -107,12 +115,14 @@ static func project_name_problem(name: String) -> String:
 
 
 static func new_project_model(model_path: String) -> String:
-	"""A new project never starts over one already there: "Desk" becomes "Desk 2" while Desk/ has a project."""
+	"""A new project never moves into a folder already there, project or not: "Desk" becomes "Desk 2" while there's a
+	Desk/ (an ordinary folder's own files would be set aside at the first save)."""
 	var p := model_path.get_base_dir().get_base_dir()
 	var name := p.get_file()
 	var candidate := model_path
 	for i in range(2, 1000):
-		if not FileAccess.file_exists(candidate) and not DirAccess.dir_exists_absolute(candidate.get_base_dir()):
+		var folder := candidate.get_base_dir().get_base_dir()
+		if not DirAccess.dir_exists_absolute(folder) and not FileAccess.file_exists(folder):
 			return candidate
 		var next := p.get_base_dir().path_join("%s %d" % [name, i])
 		candidate = next.path_join(PROJECT_DIR).path_join(next.get_file() + ".FCStd")

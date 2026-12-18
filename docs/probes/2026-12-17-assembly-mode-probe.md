@@ -181,7 +181,7 @@ Assembly by its program's name (`--assembly` does the same from source), so no l
 
 - File > New names a project folder and File > Open takes the folder or its Assembly file. A project `P` is a
   folder: the FreeCAD Assembly `P/P.FCStd`, each part in `P/parts/`, and Napkin's own model `P/.napkin/P.FCStd`.
-  New never starts over an existing project ("Desk 2"). The title is "P — Napkin Assembly"; the last project is
+  New never moves into a folder already there, project or not ("Desk 2"). The title is "P — Napkin Assembly"; the last project is
   remembered apart from plain Napkin's last model.
 - Drawing, tools, Properties, the history panels and undo are Napkin's own, unchanged: `P/.napkin/P.FCStd` is a
   normal Napkin model with its journal.

@@ -71,6 +71,13 @@ def _sha(path):
     return h.hexdigest()
 
 
+def _ours(files, rel, path, known=()):
+    """Napkin wrote this file's bytes: here, or under another name (the project renamed in Finder with its
+    Assembly file). `known`: what the manifest held before this save began."""
+    sha = _sha(path)
+    return files.get(rel) == sha or sha in files.values() or sha in known
+
+
 def _read_manifest(folder):
     try:
         with open(os.path.join(folder, PROJECT_DIR, MANIFEST)) as f:
@@ -94,7 +101,7 @@ def changed_outside(folder):
     out = []
     for rel in sorted(set(files) | set(_project_files_on_disk(folder))):
         path = os.path.join(folder, rel)
-        if os.path.isfile(path) and files.get(rel) != _sha(path):
+        if os.path.isfile(path) and not _ours(files, rel, path):
             out.append(rel)
     return out
 
@@ -166,6 +173,10 @@ def plan(model):
         unit = units.setdefault(key, {"label": label, "boards": [], "bodies": bodies, "group": None})
         unit["boards"].append((bid, obj))
     return units
+
+
+def _hidden(obj):
+    return bool(getattr(obj, "SSHidden", False))
 
 
 def _world(model, obj):
@@ -244,9 +255,10 @@ def signature(model, units):
     sig = {}
     for key, unit in units.items():
         if unit["group"] is not None:            # every board where it sits in the group: moving one inside it
-            frame = _frame(unit)                 # changes the file, moving the whole group doesn't
+            frame = _frame(model, unit)          # changes the file, moving the whole group doesn't
             part = (unit["label"], bool(unit.get("plain")), tuple((b.Name, b.Label) for b in unit["bodies"]),
-                    tuple((bid, obj.Label, _fingerprint_in(_world(model, obj), frame)) for bid, obj in unit["boards"]))
+                    tuple((bid, obj.Label, _fingerprint_in(_world(model, obj), frame), _hidden(obj))
+                          for bid, obj in unit["boards"]))
         elif unit["bodies"] and not unit.get("plain"):
             part = (unit["label"], tuple((b.Name, b.Label, _local_fingerprint(b)) for b in unit["bodies"]))
         else:                                    # plain solids are written where the boards are
@@ -258,9 +270,15 @@ def signature(model, units):
     return sig
 
 
-def _frame(unit):
-    """A group's place in the world: its boards keep their places relative to it."""
-    return unit["group"].getGlobalPlacement()
+def _frame(model, unit):
+    """A group's place in the world: its first board's (a move or turn of the group moves each board, not the
+    group's own placement), so the boards keep their places relative to it."""
+    obj = unit["boards"][0][1]
+    try:
+        pl = model.board(obj).placed_definition[1]
+    except Exception:
+        pl = None
+    return pl if pl is not None else obj.getGlobalPlacement()
 
 
 def _replace(model, unit, placed, frame=None):
@@ -270,7 +288,7 @@ def _replace(model, unit, placed, frame=None):
     if unit["group"] is not None:
         if frame is None or len(placed) != 1:
             return None
-        moved = _frame(unit).multiply(frame.inverse())      # the whole group moved: its one Link moves with it
+        moved = _frame(model, unit).multiply(frame.inverse())      # the whole group moved: its one Link moves with it
         return [(placed[0][0], moved.multiply(placed[0][1]), target)]
     if not unit["bodies"] or unit.get("plain"):
         return None
@@ -363,8 +381,9 @@ def _parametric(doc, unit, model, stem):
             return None
         part = doc.addObject("App::Part", "Component")
         part.Label = stem
-        for cp in copies:
+        for cp, body in zip(copies, unit["bodies"]):
             part.addObject(cp)
+            cp.Visibility = not _hidden(boards.get(body.Name))
         return [(unit["boards"][0][0], first_pl, part.Name)]
     cp = copies[0]
     cp.Label = unit["label"]
@@ -416,6 +435,7 @@ def _plain(doc, unit, model, stem):
         solid.Shape = shape
         solid.Label = obj.Label
         part.addObject(solid)
+        solid.Visibility = not _hidden(obj)
     doc.recompute()
     return [(unit["boards"][0][0], at, part.Name)]
 
@@ -455,6 +475,7 @@ def write_project(session):
     when = time.strftime("%Y-%m-%d %H.%M.%S")
     manifest = _read_manifest(folder)
     files = manifest["files"]
+    known = set(files.values())
     units = plan(model)
     sig = signature(model, units)
     last = _SIG_CACHE.get(os.path.realpath(session.path), {})
@@ -480,7 +501,7 @@ def write_project(session):
                 continue
             frel = f"{sub}/{f}" if sub else f
             path = os.path.join(here, f)
-            if os.path.isfile(path) and files.get(frel) == _sha(path):
+            if os.path.isfile(path) and _ours(files, frel, path, known):
                 if frel != rel:
                     os.remove(path)
                     files.pop(frel, None)
@@ -522,14 +543,17 @@ def write_project(session):
             placements[key] = placed
         links = []
         for rel, key in sorted(wanted.items()):
-            hidden = {bid for bid, obj in units[key]["boards"] if getattr(obj, "SSHidden", False)}
-            links += [(bid, units[key]["label"], pl, rel, target, bid in hidden) for bid, pl, target in placements[key]]
+            hidden = {bid for bid, obj in units[key]["boards"] if _hidden(obj)}
+            if units[key]["group"] is not None:     # one Link for the group: hidden only when all of it is (each
+                hidden = {placements[key][0][0]} if len(hidden) == len(units[key]["boards"]) else set()   # hidden
+            links += [(bid, units[key]["label"], pl, rel, target, bid in hidden)      # board is hidden in its file)
+                      for bid, pl, target in placements[key]]
         wanted_lower = {rel.lower() for rel in wanted}
         # parts the model no longer has, and files dropped into parts/ by hand (set aside, so the window's notice holds)
         for rel in sorted((set(files) | set(_project_files_on_disk(folder))) - set(wanted) - {assembly_rel}):
             path = os.path.join(folder, rel)
             if rel.lower() not in wanted_lower and os.path.lexists(path):
-                if os.path.isfile(path) and files.get(rel) == _sha(path):
+                if os.path.isfile(path) and _ours(files, rel, path, known):
                     os.remove(path)
                     note["removed"].append(rel)
                 else:
@@ -593,7 +617,7 @@ def write_project(session):
         cache = dict(sig, assembly=asm_sig)
         cache.update({"stem:" + key: rel for rel, key in wanted.items()})
         cache.update({"placed:" + key: placed for key, placed in placements.items()})
-        cache.update({"frame:" + key: _frame(unit) for key, unit in units.items() if unit["group"] is not None})
+        cache.update({"frame:" + key: _frame(model, unit) for key, unit in units.items() if unit["group"] is not None})
         _SIG_CACHE[os.path.realpath(session.path)] = cache
     note["ms"] = round((time.perf_counter() - t0) * 1000, 1)
     return note
