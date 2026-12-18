@@ -1524,3 +1524,7 @@
 ### 2026-12-18 01:04 — H620 (claude, claude-maple-1218-005242, first submit)
 - **How was working on this job in our code base?** The brief's 'try it by hand in the built app' wasn't possible from this session; only the headless viewport case drove T, Esc and the two clicks. Otherwise the brief was clear, and #12's link made the worker half small.
 - **Any improvements you can think of?** A harness helper to click through the Guide tool's tape (two clicks and a wave wait) would save each tape test rewriting it.
+
+### 2026-12-18 02:04 — H625 (claude, 39f3a55f-d6de-42e8-b121-beb0da8edfd3, first submit)
+- **How was working on this job in our code base?** Good shape: the handoff named the inner-form case, which made the test concrete. Hard part was the tape-link code that assumes one link per cell (lift, settle, unlink), so I reworked settle per cell rather than per link. The brief's viewport half is larger than one job and I said so.
+- **Any improvements you can think of?** Split large jobs with a worker half and a viewport half up front; the Numbers picture and the built-app check need a GUI pass that a worker cannot do headless. A reseat/Make Unique test for formula cells would help.

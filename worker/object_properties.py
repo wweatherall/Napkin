@@ -1022,7 +1022,7 @@ def typed_share(text):
 
 
 
-def _check_expression_units(obj, text, kind, model=None):
+def _check_expression_units(obj, text, kind, model=None, path=None):
     """A length stays a length (William, 2026-12-17: no cell ends up an area by the arithmetic): an expression for a
     length must work out to a length, an angle to an angle, a number to a plain number. FreeCAD itself would take
     100 mm^2 into a length and drop the unit. A bare number (50) is read as mm; a plain number that comes out of
@@ -1030,11 +1030,12 @@ def _check_expression_units(obj, text, kind, model=None):
     both of its answers checked, so a later change can't switch the cell to an area."""
     _check_units(obj, text, kind)
     import re
-    if model is not None:   # another cell reading a tape link would dangle or read the wrong link once it breaks
+    if model is not None:   # a reference to another cell's tape link would dangle or read the wrong value once it breaks
         for link in model.tape_links():
             if re.search(rf'(?<![A-Za-z0-9_]){re.escape(link.Name)}(?![A-Za-z0-9_])', text) \
                     or f'<<{link.Label}>>' in text:
-                raise ValueError('A tape link fills only the cell it was measured into: use the tape for this cell')
+                if link.SSTarget != obj.Name or link.SSPath != path:
+                    raise ValueError('A tape link fills only the cell it was measured into: use the tape for this cell')
 
 
 def _check_units(obj, text, kind):
@@ -1160,6 +1161,7 @@ def apply(model, op):
     if obj is None:
         raise ValueError('The feature no longer belongs to this piece')
     path = op['property']
+    token_name = op.get('token')     # H625: the reference a mode "token" edit adds (read here, so every field is)
     turn = path in ANGLE_PATHS or path == LEGACY_TURN
     row = turn_rotation_row(obj, path) if turn else next((f for f in describe(obj)['fields'] if f['path'] == path), None)
     if row is None or not row['editable']:
@@ -1173,19 +1175,36 @@ def apply(model, op):
         if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
             raise ValueError('Enter a numeric FreeCAD expression')
         # Check both branches and give specific formula advice before the general dimension check.
-        _check_expression_units(obj, text, row['kind'], model)
+        _check_expression_units(obj, text, row['kind'], model, path)
         check_expression_kind(obj, row, text)
     step_back_to_edit(model, op['body'], obj)
     tape = op.get('tape')
-    taped = model.tape_link(obj, path)
+    if op.get('mode') == 'token':
+        # H625: a tape measurement becomes a reference in this cell's formula (the formula names it in the next edit)
+        if tape is None or turn or row['kind'] != 'length':
+            raise ValueError("A reference is a tape measurement in a length cell")
+        model.link_tape(obj, path, op['body'], tape, name=token_name, expression=False)
+        return list(model.bodies()) + ([op['body']] if op['body'] not in model.bodies() else [])
+    own = model.tape_links_of(obj, path)
+    if op.get('mode') == 'expression' and tape is None and own:
+        # H625: a formula that names this cell's references keeps them; any other formula takes them off
+        if not model.referenced_tape_names(text) & {link.Name for link in own}:
+            for link in own:
+                model.doc.removeObject(link.Name)
+            own = []
+    taped = own[0] if own else None
     if tape is not None:
         # The tape measure's first reading after a click in this cell (William, 2026-12-17): written as a typed
         # value, then tied live (links.py `link_tape`).
         if op.get('mode') != 'value' or turn or row['kind'] != 'length':
             raise ValueError("The tape measure gives a length, and this value isn't one")
         text = f"{model.tape_value(tape)!r} mm"
+    elif taped is not None and op.get('mode') == 'expression':
+        pass                              # H625: the formula names this cell's references; they stay live
     elif taped is not None:
         share = model.tape_share(text) if op.get('mode') == 'value' else None
+        if share is not None and len(own) > 1:
+            raise ValueError('A share goes after one reference in the formula: type ÷N there')
         if share is not None:             # ÷3 in a tape-linked cell: the same link, another share
             model.set_tape_share(taped, share)
             return list(model.bodies())
@@ -1194,7 +1213,8 @@ def apply(model, op):
             if re.search(r'[A-Za-z\'"]', text):
                 raise ValueError('A share is a plain number: ÷2, with no unit')
             raise ValueError('Type the share as one plain number, like ÷2 or ÷0.5')
-        model.unlink_tape(taped)          # a number of its own: the link breaks, as William's rule says
+        for link in own:                  # a number of its own: the links break, as William's rule says (H625: each)
+            model.unlink_tape(link)
         row = dict(row, expression='')
     if path == 'Length' and getattr(obj, 'SSTiedBoard', ''):
         divisor = typed_share(text) if op.get('mode') == 'value' else None
@@ -1215,6 +1235,7 @@ def apply(model, op):
     if op.get('mode') == 'expression':
         from links import _expr_path
         obj.setExpression(_expr_path(obj, path), text)
+        model.drop_unreferenced_tape_links(obj, path)
     elif op.get('mode') == 'value':
         unit = op.get('default_unit') or 'mm'    # a bare number is in the model's units (bare-numbers probe)
         if row['kind'] == 'text':
