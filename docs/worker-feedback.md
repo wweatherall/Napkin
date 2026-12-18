@@ -1520,3 +1520,7 @@
 ### 2026-12-17 23:19 — H618 (codex, 01a28788-23a4-7e60-bf51-b270af162a4e, first submit)
 - **How was working on this job in our code base?** The two feedback bundles and the single-function quick runner made the bugs straightforward to reproduce. I could hold the camera fixed, see the triangles vanish and test the spare drawing separately.
 - **Any improvements you can think of?** Have the feedback reader print a pasteable harness._view call for the saved camera pose. That would save a manual conversion and make visual comparisons repeatable.
+
+### 2026-12-18 01:04 — H620 (claude, claude-maple-1218-005242, first submit)
+- **How was working on this job in our code base?** The brief's 'try it by hand in the built app' wasn't possible from this session; only the headless viewport case drove T, Esc and the two clicks. Otherwise the brief was clear, and #12's link made the worker half small.
+- **Any improvements you can think of?** A harness helper to click through the Guide tool's tape (two clicks and a wave wait) would save each tape test rewriting it.
