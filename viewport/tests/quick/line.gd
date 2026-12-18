@@ -259,6 +259,8 @@ func run() -> void:
 		perp_toggle_on and perp_toggle_off, [perp_toggle_on, perp_toggle_off])
 	await harness._key(KEY_ESCAPE)
 
+	await _arrow_locks()
+
 	# T326 / H602: line strips stay continuous when one end is behind the camera or near-clipped.
 	await harness._fresh("line_near_axis")
 	await harness._view(Vector3(100, 950, 0), -38, -26, 0.35)
@@ -272,6 +274,47 @@ func run() -> void:
 	var hits_100 := _green_axis_hits(m.get_viewport().get_texture().get_image())
 	harness._ok("T326: +Y axis stays continuous at 1.0 m pitch -30",
 		hits_100.checked >= 10 and hits_100.hits == hits_100.checked, hits_100)
+
+
+## H630 (T398): Line takes the same arrow-key locks as the 2-Point Arc (H617).
+func _arrow_locks() -> void:
+	await harness._fresh("line_locks")
+	await harness._view(Vector3(130, 45, 0), -30, -50, 1.0)
+	m.set_tool("select")
+	await harness._key(KEY_L)
+	var tool = m.tools["line"]
+	await harness._click_at(Vector3.ZERO)
+	await harness._key(KEY_RIGHT)
+	harness._ok("an arrow locks the Line to that axis", tool.state.get("lock_mode", "") == "axis" and tool.state.lock == 0
+		and tool.hint().contains("arrows lock axis"), tool.state)
+	await harness._drag_to(Vector3(100, 40, 0), 6)
+	harness._ok("the locked Line runs along the red axis only", absf(tool.state.b.y) < 0.001 and tool.state.b.x > 50, tool.state.b)
+	await harness._type("80\n")
+	var axis_op: Dictionary = m.doc.ops.back()
+	var axis_end: Array = axis_op.get("end", [0, 0, 0])
+	harness._ok("a typed length goes along the locked axis", axis_op.type == "line"
+		and absf(axis_end[0] - 80.0) < 0.001 and absf(axis_end[1]) < 0.001, axis_op)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Escape leaves no lock behind", not tool.busy() and tool.state.is_empty(), tool.state)
+
+	await harness._click_at(Vector3.ZERO)
+	harness._ok("a new Line starts free", tool.state.get("lock_mode", "free") == "free", tool.state)
+	await harness._key(KEY_UP)
+	await harness._key(KEY_UP)
+	harness._ok("the same arrow twice on the ground keeps the ground plane",
+		tool.state.lock_mode == "plane" and tool.state.lock == 2 and absf(tool.state.n.z) > 0.999, tool.state)
+	await harness._key(KEY_LEFT)
+	await harness._key(KEY_LEFT)
+	harness._ok("plane lock on the green axis stands the Line in that plane, through its start",
+		tool.state.lock_mode == "plane" and tool.state.lock == 1 and absf(tool.state.n.y) > 0.999
+		and tool.state.on == "" and tool.state.a.is_zero_approx(), tool.state)
+	await harness._drag_to(Vector3(60, 30, 40), 6)
+	harness._ok("a plane-locked Line stays in its plane", absf(tool.state.b.y) < 0.001, tool.state.b)
+	await harness._key(KEY_LEFT)
+	harness._ok("the third press frees the lock and restores the starting plane",
+		tool.state.lock_mode == "free" and tool.state.n.is_equal_approx(tool.state.n0), tool.state)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Escape clears the plane lock too", tool.state.is_empty())
 
 
 func _green_axis_hits(img: Image) -> Dictionary:

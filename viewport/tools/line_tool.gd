@@ -38,6 +38,9 @@ func tip() -> String: return tilt.tip("Curve" if curve else "")
 
 func key(event: InputEventKey) -> bool:
 	if tilt.key(event, state.is_empty()): return true
+	if not state.is_empty() and not curve and axis_lock_key(event, state):
+		_apply_lock()
+		return true
 	if not state.is_empty() and not curve and event.keycode == KEY_DOWN:
 		var cursor := ctx.pick.cursor()
 		if perp_lock_key(event, state, _perp_direction(cursor)):
@@ -66,7 +69,7 @@ func accepts(ch: String) -> bool:
 	return (super.accepts(ch) or ch == "°") if tilt.is_tilting() else super.accepts(ch)
 func hint() -> String:
 	var base := "Curve: click control points; Return or double-click finishes, click the start to close, Esc cancels; L for Line" if curve \
-		else "Line: click points to chain lines, click the start to close; Esc ends; drag for one line"
+		else "Line: click points to chain lines, click the start to close; Esc ends; drag for one line; %s" % AXIS_LOCK_HINT
 	return tilt.hint(base)
 func vcb_label() -> String: return tilt.vcb_label("Length")
 func vcb_value() -> String:
@@ -104,7 +107,7 @@ func click(screen: Vector2) -> void:
 		state = {"curve": true, "poles": [p.point], "cursor": p.point, "n": p.normal, "on": on, "plane_point": p.point,
 			"start_snap": p.get("snap", "") in POINT_SNAPS, "end_snap": false, "tilted": tilted, "xdir": xdir}
 		return
-	state = {"a": p.point, "b": p.point, "n": p.normal, "on": on, "chain": [p.point], "plane_point": p.point,
+	state = {"a": p.point, "b": p.point, "n": p.normal, "on": on, "n0": p.normal, "on0": on, "chain": [p.point], "plane_point": p.point,
 		"edge_direction": p.get("edge_direction", Vector3.ZERO),
 		"start_snap": p.get("snap", "") in ["endpoint", "midpoint", "on edge"], "tilted": tilted, "xdir": xdir}
 	press_started(screen)
@@ -131,7 +134,50 @@ func _perp_direction(screen: Vector2) -> Vector3:
 	return Vector3.ZERO
 
 
+func _lock_dir() -> Vector3:
+	"""The locked axis' direction in the line's plane, or ZERO when not axis-locked (or square to the plane)."""
+	if state.get("lock_mode", "free") != "axis": return Vector3.ZERO
+	var d: Vector3 = Geo.axis_vector(state.lock).slide(state.n)
+	return d.normalized() if d.length_squared() > 0.25 else Vector3.ZERO
+
+
+## After an arrow key: an axis lock runs the segment along that axis; a plane lock stands the line in that plane
+## (through its start). A chain keeps the plane its first segment set, so a plane lock there is refused.
+func _apply_lock() -> void:
+	var chained: bool = state.chain.size() > 1
+	var normal: Vector3 = state.n if chained else state.n0
+	var on: String = state.on if chained else state.on0
+	if state.get("lock_mode", "free") == "plane":
+		if chained:
+			state["lock_mode"] = "free"
+			state.erase("lock")
+			ctx.ui.show_status("A chain stays in its first plane")
+		else:
+			var locked := Geo.axis_vector(state.lock)
+			if absf(locked.dot(state.n0)) < 0.999:
+				normal = locked if locked.dot(ctx.pick.ray(ctx.pick.cursor()).direction) < 0.0 else -locked
+				on = ""
+	state.n = normal
+	state.on = on
+	if _lock_dir() == Vector3.ZERO and state.get("lock_mode", "free") == "axis" and state.get("lock", -1) >= 0:
+		ctx.ui.show_status("That axis points straight out of the line's plane")
+	_drag(ctx.pick.cursor())
+	ctx.ui.refresh_tip(ctx.pick.cursor())
+
+
 func _drag(screen: Vector2) -> void:
+	var axis := _lock_dir()
+	if state.get("lock_mode", "free") == "axis" and axis != Vector3.ZERO:
+		var dest = dir_dest(screen, state.a, axis, "")
+		if dest == null: return
+		state.b = dest
+		state.snapped = false
+		ctx.view.clear_dashed()
+		axis_lock_guides(state.a, state)
+		ctx.view.marker({"hit": true, "point": dest, "snap": axis_lock_label(state)})
+		ctx.view.preview(PackedVector3Array(), "profile", PackedVector3Array([state.a, state.b]), Palette.DRAWING_LINE)
+		ctx.ui.refresh_measurements()
+		return
 	if state.get("lock_mode", "free") == "perp":
 		var pd: Vector3 = state.get("perp_dir", Vector3.ZERO)
 		var pt := ctx.pick.point(screen, "", {"n": state.n, "p": state.plane_point}, true)
@@ -164,6 +210,7 @@ func _drag(screen: Vector2) -> void:
 	p.point -= state.n * (p.point - state.plane_point).dot(state.n)
 	state.b = p.point
 	state.snapped = p.get("snap", "") in ["endpoint", "midpoint", "on edge"]
+	axis_lock_guides(state.a, state)
 	ctx.view.marker(p)
 	ctx.view.preview(PackedVector3Array(), "profile", PackedVector3Array([state.a, state.b]), Palette.DRAWING_LINE)
 	ctx.ui.refresh_measurements()
@@ -173,8 +220,15 @@ func typed(txt: String) -> void:
 	if state.is_empty() or curve: return
 	var delta: Vector3 = state.b - state.a
 	var length := float(txt)
-	if not is_finite(length) or length < GEOMETRY_TOLERANCE_MM or delta.length() < GEOMETRY_TOLERANCE_MM: return
-	state.b = state.a + delta.normalized() * length
+	if not is_finite(length) or length < GEOMETRY_TOLERANCE_MM: return
+	var axis := _lock_dir()
+	var dir: Vector3
+	if axis != Vector3.ZERO:
+		dir = axis if axis.dot(delta) >= 0.0 else -axis
+	else:
+		if delta.length() < GEOMETRY_TOLERANCE_MM: return
+		dir = delta.normalized()
+	state.b = state.a + dir * length
 	state.snapped = false
 	_commit(false)
 
@@ -201,6 +255,7 @@ func _commit(single: bool) -> void:
 		state.a = b
 		state.start_snap = state.get("snapped", false)
 		state["lock_mode"] = "free"
+		state.erase("lock")
 		state.erase("perp_dir")
 		ctx.view.clear_preview()
 		ctx.view.clear_dashed()
