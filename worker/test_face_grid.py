@@ -3,6 +3,9 @@ A 300 x 200 x 40 board whose top front edge is rounded at 30 mm has a quarter-cy
 profile end lower in (x, y, z) order, the profile lies on the true face to 1e-6 mm, the cumulative lengths end at the
 arc length (pi/2 x 30), t runs along the board's 300 mm, and each point (s, t) is on the face. A flat face has no
 frame, a whole cylinder's side has none and says why (it has no edge to count from).
+H629 (T404): blind holes into the rounded edge at four angles, into it under a later chamfer, into the chamfer's own
+face and into a cylinder's side remove what the same drill takes from the board and stop the depth below the pick on
+the surface normal; a hole that leaves the finished board unchanged is refused, leaving nothing.
 
   freecadcmd worker/test_face_grid.py        (TESTDIR=<folder> for its files)"""
 import math
@@ -61,5 +64,70 @@ top = face_grid(s.model, dict(body="b1", normal=[0, 0, 1], point=[150, 150, 40])
 check("a flat face has no frame", top["frame"] is None and "flat" in top["reason"], top)
 whole = face_grid(s.model, dict(body="b2", normal=[1, 0, 0], point=[1050, 0, 30]))
 check("a whole cylinder's side has no frame and says why", whole["frame"] is None and "closed" in whole["reason"], whole)
+
+# H629 (T404): blind holes the grid now places on curved faces. Each is held to the same drill taken from the board
+# as it stood (a 6 mm cylinder from the pick along minus the surface normal), and its flat bottom must lie the depth
+# below the pick, square to the surface there.
+import hole as hole_module
+V = App.Vector
+CHAMFER = dict(id="ch1", type="chamfer", targets=[dict(body="b1", a=[0, 200, 40], b=[300, 200, 40])], size=10)
+
+
+def drill(s, bid, p, n, depth, extra=(), oid="h1"):
+    """Sync the fixture plus `extra` and one blind hole at p into n's face -> (status, lost volume, want, bottom off)."""
+    s.sync(ops + list(extra))
+    before = s.model.world_shape(s.model.body(bid))
+    P, N = V(*p), V(*n)
+    want = before.common(Part.makeCylinder(3, depth + 1, P + N, N * -1)).Volume
+    s.sync(ops + list(extra) + [dict(id=oid, type="hole", face=dict(body=bid, normal=list(n), point=list(p)),
+                                     center=list(p), diameter=6, depth_type="blind", depth=depth)])
+    st = {e["id"]: e for e in s.status()}[oid]
+    after = s.model.world_shape(s.model.body(bid))
+    bottoms = [f for f in after.Faces if f.Surface.__class__.__name__ == "Plane" and abs(abs(f.normalAt(0, 0).dot(N)) - 1) < 1e-6
+               and abs(f.Area - math.pi * 9) < 1e-3]
+    off = min((abs((f.CenterOfMass - P).dot(N) + depth) + ((f.CenterOfMass - P) - N * (f.CenterOfMass - P).dot(N)).Length
+               for f in bottoms), default=None)
+    return st, before.Volume - after.Volume, want, off
+
+
+def blind_ok(what, got):
+    st, lost, want, off = got
+    check(f"{what}: ok", st["status"] == "ok", st)
+    # Two round faces meet along curves OCC approximates, so two exact-looking booleans differ (0.15% on the 50 mm
+    # cylinder at 200 degrees); a hole drilled before the fillet removes nothing, and a tilted one fails the bottom check.
+    check(f"{what}: removes what the drill takes from the board, within 0.3%", want > 1 and abs(lost - want) < 3e-3 * want,
+          (round(lost, 4), round(want, 4)))
+    check(f"{what}: its bottom lies the depth below the pick, on the surface normal", off is not None and off < 1e-4, off)
+
+
+for deg in (10, 40, 45, 80):       # round the 30 mm fillet from the front face (0) to the top (90)
+    a = math.radians(deg)
+    n = (0.0, -math.cos(a), math.sin(a))
+    p = (150.0, 30 + 30 * n[1], 10 + 30 * n[2])
+    blind_ok(f"a blind 10 mm hole {deg} degrees round the rounded edge", drill(s, "b1", p, n, 10))
+n = (0.0, -side, side)
+blind_ok("a blind hole on the rounded edge with a chamfer after it",
+         drill(s, "b1", (150.0, 30 - 30 * side, 10 + 30 * side), n, 10, [CHAMFER]))
+n = (0.0, side, side)
+blind_ok("a blind hole on the chamfer's own face", drill(s, "b1", (150.0, 195.0, 35.0), n, 8, [CHAMFER]))
+for deg in (30, 200):
+    a = math.radians(deg)
+    n = (math.cos(a), math.sin(a), 0.0)
+    blind_ok(f"a blind 15 mm hole in a cylinder's side at {deg} degrees",
+             drill(s, "b2", (1000 + 50 * n[0], 50 * n[1], 30.0), n, 15))
+
+# The refusal (G10): put the hole back under the fillet as before H629, where the fillet's face isn't there yet; the
+# finished board loses nothing, and that must be refused, leaving nothing behind.
+real = hole_module._on_surface
+hole_module._on_surface = lambda shape, p: True
+try:
+    n = (0.0, -side, side)
+    st, lost, _, _ = drill(s, "b1", (150.0, 30 - 30 * side, 10 + 30 * side), n, 10, oid="h2")
+finally:
+    hole_module._on_surface = real
+holes = [o for o in s.doc.Objects if o.TypeId == "PartDesign::Hole"]
+check("a hole that leaves the finished board's volume unchanged is refused saying why",
+      st["status"] == "failed" and "remove nothing" in st.get("message", ""), st)
+check("the refused hole leaves nothing behind", abs(lost) < 1e-6 and not holes, (lost, [o.Name for o in holes]))
 s.close()
 print(f"FACE GRID TESTS: {R[0]} passed, {R[1]} failed", flush=True)
