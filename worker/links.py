@@ -344,7 +344,7 @@ class LinkActions:
                 turned = re.sub(rf"(?<![\w.]){re.escape(old_name)}(?=\.)", new.Name, text)
                 if turned == text:
                     continue
-                floor_form = rf"\s*{re.escape(old_name)}\.Length(\s*\+\s*\(?[-+0-9.e]+\)?\s*\*\s*\(\s*\w+\.Placement\.Base\.[xyz]\s*-\s*\w+\.Placement\.Base\.[xyz]\s*\))*\s*"
+                floor_form = rf"\s*{re.escape(old_name)}\.Length(\s*\+\s*\(?[-+0-9.e]+\)?\s*\*\s*\(\s*\w+\.Placement\.Base\.[xyz]\s*-\s*\w+\.Placement\.Base\.[xyz]\s*\))+\s*"   # one offset at least, as it always writes
                 if (path == "Length" and user.TypeId == "PartDesign::Pocket"
                         and getattr(user, "SSTiedTo", "") in floor_keys and re.fullmatch(floor_form, text)):
                     # a cut down to this cut's floor (T59), in `follow_pocket_floor`'s own form: the floor is gone, so
