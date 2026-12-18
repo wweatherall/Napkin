@@ -1517,3 +1517,7 @@
 ### 2026-12-17 23:19 — H618 (codex, 01a28788-23a4-7e60-bf51-b270af162a4e, first submit)
 - **How was working on this job in our code base?** The two feedback bundles and the single-function quick runner made the bugs straightforward to reproduce. I could hold the camera fixed, see the triangles vanish and test the spare drawing separately.
 - **Any improvements you can think of?** Have the feedback reader print a pasteable harness._view call for the saved camera pose. That would save a manual conversion and make visual comparisons repeatable.
+
+### 2026-12-18 01:24 — H621 (claude, a5720a8f-a7a6-4c62-9560-def5675ef0a3, first submit)
+- **How was working on this job in our code base?** Brief's Touches list was off for a viewport-wide snap change; the real consumers were quick tests with sloppy drags.
+- **Any improvements you can think of?** Quick tests that drag to non-grid points would benefit from a helper naming exact grid point vs near.
