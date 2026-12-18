@@ -1566,3 +1566,7 @@
 ### 2026-12-18 04:55 — H632 (claude, 55bb87aa-eb81-4918-a13a-e4c2affbfd7a, first submit)
 - **How was working on this job in our code base?** The brief didn't say that changing an earlier op in a sync replays later ops (so the hole is redone at old coordinates); the working paths are an appended op or Properties edit. Say so in such briefs.
 - **Any improvements you can think of?** A shared helper for Rotation(a,b) of equal vectors (NaN) would have saved a debug round.
+
+### 2026-12-18 05:27 — H633 (claude, claude-juniper-1218-050535, first submit)
+- **How was working on this job in our code base?** Clear, small brief. The per-test start/end probe found the cause in one run: the scenario held the whole coverage run alone, which featuretest.sh had already solved with lanes.
+- **Any improvements you can think of?** A test that fails only under tracing (test_link_composite's one-off replay through the FREECAD wrapper) goes unnoticed: --coverage could print each test's exit code beside its counts. Committed generated files like test_coverage.json drift (22 of 43 tests) unless something regenerates them; the night run could run --coverage now that it takes 2 min.
