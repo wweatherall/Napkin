@@ -22,6 +22,9 @@ worktree (T102).
 3. Work in the files on the job's Touches line; for any other file, step 5 says when to just do it and when to ask (P104).
    One exception (P46): a `tools/test_*.py` check that only asserts on output your job changes (a message, a
    printed line) you update without asking, and name it in a `Changed from the brief:` line.
+   A job that changes comitatus names its files in Touches as `comitatus/<path>` (or has a `Changes: comitatus` line):
+   taking it makes a comitatus worktree beside yours, `<your worktree>-comitatus`, on the same branch; commit in both
+   (T420, H641).
    A job on our own workflow tools (comitatus's 09_Tools/engine/, 02_Habits/) writes no new tests (G15), except for the merge, the
    integrator lock, ID numbering and test selection (comitatus/09_Tools/engine/test_integrate.py, test_integrator.py, test_number_ids.py,
    test_featuretest.py, test_test_scope.py, test_test_inventory.py), which stay tested.
@@ -91,10 +94,9 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H641 | medium · 0 | In progress (claude since 08:09) | A job can change comitatus: a companion worktree and branch, merged with the job (T420) | [H641](docs/handoff/H641-jobs-change-comitatus.md) |  |
-| H642 | large · 0 | Queued | Finish separating comitatus from Napkin: org records move, stale tool paths fixed (T421) | [H642](docs/handoff/H642-finish-separating-comitatus.md) | H641 |
-| H643 | medium · 3 | Queued | The merge tool numbers the protocol version; the version history is generated (T422) | [H643](docs/handoff/H643-protocol-number-at-merge.md) | H641 |
-| H644 | large (bug route) · 0 | Queued | Learn when each coder's quota really comes back (T423) | [H644](docs/handoff/H644-quota-reset-patterns.md) | H641 |
+| H642 | large · 0 | **Ready** | Finish separating comitatus from Napkin: org records move, stale tool paths fixed (T421) | [H642](docs/handoff/H642-finish-separating-comitatus.md) |  |
+| H643 | medium · 3 | **Ready** | The merge tool numbers the protocol version; the version history is generated (T422) | [H643](docs/handoff/H643-protocol-number-at-merge.md) |  |
+| H644 | large (bug route) · 0 | **Ready** | Learn when each coder's quota really comes back (T423) | [H644](docs/handoff/H644-quota-reset-patterns.md) |  |
 | H645 | large · 0 | Queued | Fewer commits: one per job on main, churn out of git, the board still on GitHub (T424) | [H645](docs/handoff/H645-fewer-commits.md) | H642 |
 
 <!-- end of job table -->
