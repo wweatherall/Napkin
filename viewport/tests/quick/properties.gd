@@ -626,9 +626,23 @@ func _panel_values() -> void:
 	# H292 (T237): Number typed in the panel adds copies at the end of the row in one op, and undo takes them back.
 	var ops_before: int = m.doc.ops.size()
 	panel.submit_value(_value(panel, "array/number"), "6")
+	var drafted: Dictionary = m.pres.draft_layer.bodies.get(m.doc.ops.back().id, {})
+	var new_ids: Array = m.doc.ops.back().get("new_ids", [])
+	harness._ok("T280 typing Number 6 drafts the two new copies before FreeCAD answers",
+		m.doc.ops.back().type == "array_number" and new_ids.size() == 2
+		and new_ids.all(func(b): return drafted.has(b)), [drafted.keys(), new_ids])
+	var draft_boxes := {}
+	for b in drafted:
+		var box := AABB(drafted[b].tris[0], Vector3.ZERO)
+		for p in drafted[b].tris: box = box.expand(p)
+		draft_boxes[b] = [snappedf(box.position.x, 0.01), snappedf(box.position.y, 0.01), snappedf(box.position.z, 0.01),
+			snappedf(box.end.x, 0.01), snappedf(box.end.y, 0.01), snappedf(box.end.z, 0.01)]
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	var made: Array = m.doc.ops.back().get("new_ids", [])
+	harness._ok("T280 the drafted copies stand where FreeCAD puts them",
+		made.all(func(b): return draft_boxes.get(b, []) == harness._bbox(b)),
+		[draft_boxes, made.map(func(b): return harness._bbox(b))])
 	harness._ok("H292 typing Number 6 adds two copies at the end of the row in one op",
 		m.doc.ops.size() == ops_before + 1 and m.doc.ops.back().type == "array_number" and made.size() == 2
 		and harness._bodies().size() == 6
@@ -999,6 +1013,7 @@ func _board_history() -> void:
 	await _board_history_refused()
 	await _board_history_apply()
 	await _step_line()
+	await _board_history_bake()
 	panel.hide()
 
 
@@ -1155,6 +1170,53 @@ func _right_click_apply(panel, i: int) -> bool:
 	menu.id_pressed.emit(menu.get_item_id(0))
 	menu.hide()
 	return true
+
+
+func _board_history_bake() -> void:
+	"""T415: a board's screw holes go last, its fillets before them. Right-click the hole's step > Bake in: one "bake"
+	action; FreeCAD moves the hole under the fillet and marks it baked, so its menu then says it's already baked in.
+	One ⌘Z puts the hole back last."""
+	var panel = m.properties_panel
+	var ops := harness._plank(6, Vector3(0, 600, 0), Vector3(100, 60, 20))
+	ops.append_array(harness._plank(7, Vector3(0, 700, 0), Vector3(50, 30, 20)))
+	ops.append({"id": "h6", "type": "hole", "face": {"body": "b6", "normal": [0, 0, 1], "point": [50, 630, 20]},
+		"center": [50, 630, 20], "diameter": 6.0, "depth_type": "blind", "depth": 10.0, "cut_type": "plain", "preset": ""})
+	ops.append({"id": "f6", "type": "fillet", "radius": 2.0, "targets": [{"body": "b6", "a": [0, 600, 20], "b": [100, 600, 20]}]})
+	await harness._fresh("board_bake", ops)
+	panel.show()
+	await _select("b6")
+	var kinds := func(): return panel.data.get("summary", {}).get("steps", []).map(func(s): return s.label)
+	harness._ok("bake: a fillet made after a hole goes in under it: pull, fillet, hole", kinds.call() == ["Rectangle & Pull", "Round edges", "Screw hole"],
+		kinds.call())
+	var base := m.doc.ops.size()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	_step_button(3).gui_input.emit(click)
+	var menu: PopupMenu = panel.step_menu
+	var item := menu.get_item_index(2) if menu != null else -1
+	harness._ok("bake: the hole's right-click menu has Bake in", item >= 0 and menu.get_item_text(item).begins_with("Bake in")
+		and not menu.is_item_disabled(item), [menu.get_item_text(0) if menu != null else ""])
+	if item < 0: return
+	menu.id_pressed.emit(2)
+	menu.hide()
+	var baked: Dictionary = m.doc.ops.back()
+	harness._ok("bake: one action, a bake of the hole", m.doc.ops.size() == base + 1 and baked.type == "bake"
+		and baked.of == harness.id("h6") and baked.body == harness.id("b6"), baked)
+	await harness._wait_confirm()
+	await _settle()
+	var steps: Array = panel.data.get("summary", {}).get("steps", [])
+	harness._ok("bake: FreeCAD moves the hole under the fillet and reads it baked", kinds.call() == ["Rectangle & Pull", "Screw hole", "Round edges"]
+		and steps.size() == 3 and steps[1].get("baked", false) and steps[2].has("bake"), steps)
+	_step_button(2).gui_input.emit(click)
+	item = menu.get_item_index(3)
+	harness._ok("bake: its menu then says it's already baked in, greyed", item >= 0 and menu.is_item_disabled(item)
+		and menu.get_item_index(2) < 0, item)
+	menu.hide()
+	m.undo()
+	await _settle()
+	harness._ok("bake: one ⌘Z puts the hole back last", m.doc.ops.size() == base and kinds.call() == ["Rectangle & Pull", "Round edges", "Screw hole"],
+		[m.doc.ops.size() - base, kinds.call()])
 
 
 func _labels(panel) -> Array:

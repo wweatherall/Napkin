@@ -245,6 +245,12 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
     elif op_type == "fillet":
         bid = _make_board(m, "filleted")
         op["targets"] = [{"body": bid, "a": [0.0, 0.0, 18.0], "b": [100.0, 0.0, 18.0]}]
+    elif op_type == "bake":               # T415: a board's fillet becomes an ordinary step
+        bid = _make_board(m, "baked")
+        fid = _next_tag("fl_bake")
+        m.apply({"id": fid, "type": "fillet", "radius": 2,
+                 "targets": [{"body": bid, "a": [0.0, 0.0, 18.0], "b": [100.0, 0.0, 18.0]}]})
+        op.update(body=bid, of=fid)
     elif op_type in ("profile_cut", "profile_add"):
         bid = _make_board(m, "profiled")
         top = {"body": bid, "normal": [0.0, 0.0, 1.0], "point": [50.0, 50.0, 18.0]}

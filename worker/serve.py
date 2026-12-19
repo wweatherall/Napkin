@@ -32,7 +32,7 @@ from protocol_spec import MESSAGES, MessageCheck
 
 # The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 # Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 85
+PROTOCOL_VERSION = 87
 OP_CONTRACTS = contract_paths()
 
 
@@ -90,7 +90,8 @@ def open_reply(s, seq):
     """The open reply for a session."""
     resp = {"ok": True, "cmd": "open", "model": s.path, "rev": s.rev, "ops": [e["op"] for e in s.applied],
             "undo_floor": s.undo_floor, "external": s.external, "seq": seq,
-            "reserved_ids": sorted(s.ids.reserved), "tree": s.tree, "session_id": s.session_id}
+            "reserved_ids": sorted(s.ids.reserved), "tree": s.tree, "session_id": s.session_id,
+            "in_freecad": sorted(s.in_freecad)}
     if s.units is not None:
         resp["units"] = s.units
     folder = project_files.project_folder(s.path)
@@ -527,7 +528,7 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
                 level_paths=s.level_paths(), **info)
     print(f"WORKER reloaded {os.path.basename(path)}: changed {info['changed']}, removed "
           f"{info['removed']}, dropped {len(info['dropped'])} actions", flush=True)
-    return resp, None
+    return resp, ((s, outdir) if "in_freecad" in info else None)     # FreeCAD's edits came back as actions: save our rebuild
 
 
 UNRECOVERABLE_KEEP_MSG = (

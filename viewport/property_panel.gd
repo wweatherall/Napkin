@@ -19,10 +19,12 @@ extends PanelContainer
 ## Right-click (or Control-click) a grey step: Apply just this step (H446, T323 stage 2): the step moves at once to
 ## just after the shown one and is shown (`apply_step`), its wave runs there, and FreeCAD makes it again on the board as
 ## it is (`apply_step_requested`); refused, it goes back to its place, red fading to grey, with the reason.
+## Right-click a shown fillet, chamfer, edge profile or screw hole step (one the worker marks `bake`): Bake in (T415,
+## `bake_step`), a "bake" edit; FreeCAD moves it under the steps kept last and later steps go on top of it.
 ## A thin line joins the step buttons in step order, wrapping as text reads (H451, `_draw_step_line`): green up to the shown
 ## step, grey after; drawn by the flow container behind its buttons, so a wave never covers it.
 ## Entry points: display, message, format_length, evaluate_length, refresh_requested, edit_requested, select_requested,
-## scrub_requested, apply_step_requested, scrub_to, apply_step, show_step, release_history, step_confirmed, step_refused.
+## scrub_requested, apply_step_requested, scrub_to, apply_step, bake_step, show_step, release_history, step_confirmed, step_refused.
 signal affected_changed(bodies: Array)
 var affected_boards: Array = []
 
@@ -596,7 +598,8 @@ func scrub_to(step: int) -> void:
 
 
 func _step_button_input(event: InputEvent, step: int) -> void:
-	"""A grey step's right-click (or Control-click, as on a Mac) opens its menu: Apply just this step (H446)."""
+	"""A step's right-click (or Control-click, as on a Mac) opens its menu: a grey step's Apply just this step (H446);
+	a shown fillet, chamfer, edge profile or screw hole's Bake in (T415), greyed with the reason once it's baked."""
 	var mb := event as InputEventMouseButton
 	if mb == null or not mb.pressed: return
 	if mb.button_index != MOUSE_BUTTON_RIGHT and not (mb.button_index == MOUSE_BUTTON_LEFT and mb.ctrl_pressed): return
@@ -604,16 +607,37 @@ func _step_button_input(event: InputEvent, step: int) -> void:
 	if step_menu == null:
 		step_menu = PopupMenu.new()
 		step_menu.name = "StepMenu"
-		step_menu.id_pressed.connect(func(_id): apply_step(int(step_menu.get_meta("step"))))
+		step_menu.id_pressed.connect(_step_menu_pressed)
 		add_child(step_menu)
 	step_menu.clear()
-	if step > shown_step and not _steps()[step - 1].get("ops", []).is_empty():
+	var st: Dictionary = _steps()[step - 1]
+	if step > shown_step and not st.get("ops", []).is_empty():
 		step_menu.add_item("Apply just this step", 0)
+	if step <= shown_step and st.has("bake"):
+		step_menu.add_item("Bake in · Later pulls and edges go on top of it", 2)
+	elif step <= shown_step and st.get("baked", false):
+		step_menu.add_item("Bake in · Already baked in", 3)
+		step_menu.set_item_disabled(step_menu.item_count - 1, true)
 	step_menu.add_item("Apply to current model · Already on the current path", 1)
 	step_menu.set_item_disabled(step_menu.item_count - 1, true)
 	step_menu.set_meta("step", step)
 	step_menu.reset_size()
 	step_menu.popup(Rect2i(Vector2i(get_global_mouse_position()), Vector2i.ZERO))
+
+
+func _step_menu_pressed(id: int) -> void:
+	var step := int(step_menu.get_meta("step"))
+	if id == 0: apply_step(step)
+	elif id == 2: bake_step(step)
+
+
+func bake_step(step: int) -> void:
+	"""Bake in (T415): this fillet, chamfer, edge profile or screw hole becomes an ordinary step of the board, so it no
+	longer moves to the end and later pulls, edges and holes go on top of it. FreeCAD reorders the steps; Properties
+	reads them again when it answers."""
+	var st: Dictionary = _steps()[step - 1] if step >= 1 and step <= _steps().size() else {}
+	if not st.has("bake"): return
+	edit_requested.emit({"type": "bake", "body": str(data.get("body", "")), "of": str(st.bake)})
 
 
 func apply_step(step: int) -> void:
@@ -1818,7 +1842,8 @@ func submit_value(entry: Dictionary, text: String) -> void:
 			status.visible = true
 			return
 		edit_requested.emit({"type": "array_number", "body": change.body, "row": change.row, "number": int(typed),
-			"adding": maxi(int(typed) - int(change.number), 0)})
+			"adding": maxi(int(typed) - int(change.number), 0), "was": int(change.number),
+			"respace": entry.get("respace")})
 		return
 	if str(change.get("type", "")) == "move":
 		if not length.get("ok", false):

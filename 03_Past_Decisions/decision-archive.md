@@ -372,7 +372,9 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T275 | Geometry checks on sloped and oblique faces: check Circle's radius on a sloped face; a ... | Done |
 | T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | Done |
 | T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Done |
+| T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Done |
 | T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | Done |
+| T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Done |
 | T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Done |
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
 | T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | Done |
@@ -410,6 +412,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T321 | Edit a fillet's radius afterwards (and per corner): let William widen or adjust a fille... | Done |
 | T322 | Push/pull on a filleted edge / keeping fillets last in FreeCAD's order: decide how push... | Done |
 | T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | Done |
+| T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Done |
 | T325 | Fast thread preview and performant thread modelling for screw holes (William, 2026-12-0... | Done |
 | T326 | Axis lines break up close in: with the origin behind the camera, the +Y axis draws as a... | Done |
 | T327 | Dashed negative axes: dashes of a definite size and place along the axis (not screen-me... | Done |
@@ -481,7 +484,10 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T407 | Coder stats: record the Duet (Claude on the web) PRs #1-15 as their own coder 'duet': r... | Done |
 | T409 | Probe: take a part file edited in FreeCAD back into Napkin Assembly (A69): what edits c... | Done |
 | T412 | your call: two choices from the H637 probe. | Done |
+| T413 | Plain Napkin: when FreeCAD saves the model, turn what it can into Napkin actions on the... | Done |
 | T414 | Bug: Move's prediction is wrong for a board that follows the moved one (b3 off by 304.8... | Done |
+| T415 | Check: do Push/Pull and profile cuts on a fillet's or chamfer's own face share H629's f... | Done |
+| T417 | Napkin's unsaved actions go to a history branch when FreeCAD saves the same file (A72),... | Done |
 
 ## Details
 

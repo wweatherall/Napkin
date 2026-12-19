@@ -6,10 +6,12 @@ const Document := preload("res://document.gd")
 const Selection := preload("res://selection.gd")
 const PropertyPanel := preload("res://property_panel.gd")
 const Inference := preload("res://inference.gd")
+const ArrayNumberDraft := preload("res://array_number_draft.gd")
 
 signal rotation_drafted
 
 var rotation_prediction: Callable
+var triangles: Callable         # T280: the presenter's mesh of a board in model mm, for a Number edit's draft
 var light_tokens: Callable      # H626: the presenter's `light_tokens(lights)`, the formula cell's references lit in the model
 var _document: Document
 var _selection: Selection
@@ -126,6 +128,7 @@ func _edit(change: Dictionary) -> void:
 		return
 	if _selection.selection.is_empty(): return
 	var kind := str(change.get("type", "property_edit"))
+	var prediction := {}
 	if kind == "rename":
 		var target: Dictionary = _panel.data.get("summary", {}).get("rename", {})
 		if _panel.data.body != _selection.selection[0] or target.get("kind") != change.get("kind") \
@@ -138,13 +141,14 @@ func _edit(change: Dictionary) -> void:
 		if not _selection.selection.has(change.body): return
 		var made: Array = []
 		for i in int(change.adding): made.append(_document.next_id("b"))
-		change.erase("type")
-		change.erase("adding")
+		var was := int(change.get("was", 0))
+		var respace = change.get("respace")
+		for key in ["type", "adding", "was", "respace"]: change.erase(key)
 		change["new_ids"] = made
+		if respace is bool: prediction = _array_number_prediction(change, was, respace)
 	elif _selection.inspection_unit().is_empty() or change.body != _selection.selection[0]: return
 	if (kind == "property_edit" and change.get("mode") == "value") or kind == "unfit":
 		change["default_unit"] = str(_panel.default_unit.call())   # a bare number is in the model's units
-	var prediction := {}
 	if change.has("rotation_draft"):
 		var placement: Dictionary = change.rotation_draft
 		change.erase("rotation_draft")
@@ -153,6 +157,15 @@ func _edit(change: Dictionary) -> void:
 	if not prediction.is_empty(): rotation_drafted.emit()
 	_panel.message("Applying property…")
 	_document.sync()
+
+
+func _array_number_prediction(change: Dictionary, was: int, respace: bool) -> Dictionary:
+	"""T280 (G01): the row's new copies, deletions and (for /N) moved copies, drawn before FreeCAD answers. The
+	panel's Number says whether the kept copies spread again (`respace`); a row that can't say gets no draft."""
+	if not triangles.is_valid(): return {}
+	var members: Array = _selection.body_row.keys().filter(func(b): return _selection.body_row[b] == change.body)
+	if not members.has(change.body): members.append(change.body)
+	return ArrayNumberDraft.predict(change.body, members, was, int(change.number), change.new_ids, respace, triangles)
 
 
 func _scrub_board(body: String, step: int, from_step: int) -> void:

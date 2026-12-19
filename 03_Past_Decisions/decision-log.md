@@ -41,14 +41,14 @@ One subject per decision; the Decisions column is generated.
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, A60, A62, A63, A64, A65, A66, A67, A68, A69, A70, A71, A72, I38, I42, I54, I55, I78, U01, U02, U03, U04, U06, U07, U08, U09 |
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105 |
-| Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77 |
+| Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108 |
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
-| Output | Drawings, cut lists and renders. | A07, D01, D02, D03, I106, P06 |
+| Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, I106, P06 |
 | Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107, P108, P109, P110, P111 |
 
 ## Principles
@@ -199,6 +199,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I75 | A fit names its target face by geometry, {normal, point} in world mm, as every other op... | Active |
 | I76 | A fit stays live when its target board is flipped, mirrored or rotated: it follows the ... | Active |
 | I77 | When the exact face a fit points to is cut away or deleted, the fit detaches (it doesn'... | Active |
+| I110 | Feature order (T415): in a board's FreeCAD Body, screw holes go last, fillets, chamfers... | Active |
+| I111 | A share of the way to a linked face (T345) can be any number but 0, as the arithmetic s... | Active |
 
 ### Move, copies and arrays
 
@@ -317,6 +319,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | D01 | Shop drawing: A3, 1:10, third-angle projection, overall dimensions, cut list grouped by... | Active |
 | D02 | Cut-list sizes are each board's bounding box in its own frame. | Tentative |
 | D03 | The toolbar's Drawing button becomes Export, with a down arrow like Solid and Group (H3... | Active |
+| D04 | Shop drawing on Letter by default; Tabloid, A4 or A3 picked under Export, remembered. | Active |
 | I106 | Plan pages live in the model's own .FCStd: the worker keeps any TechDraw page it finds ... | Active |
 | P06 | Main output: a buildable design: plans, a render, and possibly a cut list. | Active |
 
@@ -455,15 +458,12 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
-| T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Open |
-| T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Open |
 | T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Open |
 | T284 | Hardware feel test (Q4) check: macOS menu accelerator for Cmd+, may not open preference... | Open |
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
-| T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Open |
 | T330 | Move the organization's tools (job queue, hopper, integrator, handoffs, decision log, t... | Open |
 | T331 | Try what merged on 2026-12-11 in the app (rebuild with tools/BUILD_THE_APP.sh): grid sn... | Open |
 | T332 | Worker board kinds (architecture review 2026-12-11, Part 1 item 3): keep each operation... | Open |
@@ -481,10 +481,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T408 | your call: William draws a set of kitchen cabinets in plain Napkin and in Napkin Assemb... | Open |
 | T410 | Napkin Assembly: the part files become the real model: each part a native FreeCAD file ... | Open |
 | T411 | Record a merged Duet/GitHub PR in the coder stats as it lands (job_metrics.py record-pr... | Open |
-| T413 | Plain Napkin: when FreeCAD saves the model, turn what it can into Napkin actions on the... | On the board (H639) |
-| T415 | Check: do Push/Pull and profile cuts on a fillet's or chamfer's own face share H629's f... | Open |
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
-| T417 | Napkin's unsaved actions go to a history branch when FreeCAD saves the same file (A72),... | On the board (H640) |
+| T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 
 ## Tunables
 
@@ -536,7 +534,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | models.integrator | `"opus"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | models.watcher | `"gpt-6-luna"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | models.watcher_effort | `"low"` | Thinking level for the hopper watcher. | tools/hopper_settings.toml | P110 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin asks which version to keep. | viewport/save_prompts.gd | A36 | Code |
+| OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin takes FreeCAD's version and moves its own actions to a branch of the history. | viewport/save_prompts.gd | A36, H640 | Code |
 | OVERLAY_BIAS | `0.001` | How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). | viewport/main.gd | W11, W12 | Code |
 | pigment_strength | `0.4` | Darkness of the pigment cells. | viewport/waves.gd | W03 | Code |
 | quota.gemini_fresh_minutes | `30` | Minutes a Gemini quota reading stays fresh. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |

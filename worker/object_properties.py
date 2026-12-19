@@ -782,12 +782,16 @@ class PanelValues:
         holds it)."""
         return getattr(self, row_answers(arr).panel)(arr, first)
 
-    def number(self, arr, first, total, fixed=False):
-        """A row's Number: typed, it adds or deletes copies, unless a mirrored or repeated row sets it."""
+    def number(self, arr, first, total, fixed=False, respace=None):
+        """A row's Number: typed, it adds or deletes copies, unless a mirrored or repeated row sets it. `respace`
+        tells the viewport's draft (T280) what a new Number does to the copies it keeps: True, they spread over the
+        span again (/N); False, they stay where they are (×N); None, neither for sure, so it draws no draft."""
         fixed = (fixed or self.model.board(first).is_mirror
                  or getattr(self.model.assembly_of(first), 'SSParentArray', '') == arr.Name)
         edit = None if fixed else dict(type='array_number', body=first.BodyId, row=getattr(arr, 'SSOp', ''), number=total)
-        return self.field('number', 'Number', total, unit='', edit=edit, source='The parent row sets the number of copies.' if fixed else '')
+        out = self.field('number', 'Number', total, unit='', edit=edit, source='The parent row sets the number of copies.' if fixed else '')
+        out['respace'] = respace
+        return out
 
     def array_sections(self, arr, first, fields, note):
         return [dict(key='array', title='Array', note=note, fields=fields),
@@ -804,7 +808,13 @@ class PanelValues:
         span_vec = model.row_span(arr)
         step_len = model.linear_row_default_gap(arr)
         span_len = float(arr.Length.Value) if distributed else step_len * count
-        fields = [self.number(arr, first, total)]
+        extent = str(getattr(arr, 'Mode', 'Spacing')) in ('Extent', '0')
+        held = bool(getattr(arr, 'Distributed', False))   # _recount_linear: Extent spreads over Length, kept if Distributed
+        entries = model.draft_entries(arr)                 # a slot made unique or deleted, or nudged: no even step
+        even = all(not e.get('external') and not e.get('deleted') and int(e.get('index', i)) == i
+                   and not float(e.get('nudge', 0.0) or 0.0) for i, e in enumerate(entries))
+        respace = (True if extent and held else False if not (extent or held) else None) if even else None
+        fields = [self.number(arr, first, total, respace=respace)]
         axes = [i for i in range(3) if abs(step_vec[i]) > TOL or abs(span_vec[i]) > TOL] or [0]
         c = 'xyz'[axes[0]]
         suffix = '' if len(axes) == 1 and axes[0] == 0 else f' {c.upper()}'
@@ -829,7 +839,7 @@ class PanelValues:
         distributed = bool(getattr(arr, 'Distributed', False))
         raw_angle = getattr(arr, 'Angle', 0.0)
         angle = float(raw_angle.Value) if hasattr(raw_angle, 'Value') else float(raw_angle)
-        fields = [self.number(arr, first, total),
+        fields = [self.number(arr, first, total, respace=distributed),
                   self.field('angle', 'Angle', angle, arr, 'Angle', unit='deg')]
         return self.array_sections(arr, first, fields, f"made with {'/' if distributed else '×'}{count}")
 
@@ -843,7 +853,7 @@ class PanelValues:
         spacing = model.row_spacing_obj(arr)
         step = V(spacing.IntervalX) if hasattr(spacing, 'IntervalX') else V(getattr(arr, 'SSStep', V()))
         span = V(getattr(arr, 'Span', V())) if distributed else step * count
-        fields = [self.number(arr, first, total)]
+        fields = [self.number(arr, first, total, respace=distributed if even else None)]
         if hasattr(spacing, 'IntervalX'):
             axes = [i for i in range(3) if abs(step[i]) > TOL or abs(span[i]) > TOL] or [0]
             for i in axes:
@@ -867,7 +877,8 @@ class PanelValues:
     def legacy_array(self, arr, first):
         count, step, distributed = int(arr.Count), arr.Step, bool(getattr(arr, 'Distributed', False))
         span = arr.Span if distributed else step * count
-        fields = [self.number(arr, first, count + 1, any(path == 'Count' for path, _ in arr.ExpressionEngine))]
+        fields = [self.number(arr, first, count + 1, any(path == 'Count' for path, _ in arr.ExpressionEngine),
+                              respace=distributed)]
         axes = [i for i in range(3) if abs(step[i]) > TOL or abs(span[i]) > TOL] or [0]
         for i in axes:
             c = 'xyz'[i]
@@ -1226,13 +1237,14 @@ def apply(model, op):
             if not hasattr(obj, 'SSTieFactor'):
                 raise ValueError('Pull this end to the face again to give it a share')
             factor = float(obj.SSTieFactor or 1.0)
-            if (divisor > 0) != (factor > 0):
-                # the end's feature runs one way; the other sign turns it round, a new pull (a question in PR #10)
-                raise ValueError('That sign turns the end the other way: pull it to the face again with that share')
             way = obj.SSTieLength.Value / abs(factor)
             if way / abs(divisor) <= TOL:
                 raise ValueError('That share is too small to make: the end would barely move')
-            obj.SSTieFactor = 1.0 / divisor
+            if (divisor > 0) != (factor > 0):
+                # ÷2 to ÷-2: the end goes the other way from the face, still linked (William, 2026-12-18)
+                model.turn_tie_round(obj, 1.0 / divisor)
+            else:
+                obj.SSTieFactor = 1.0 / divisor
             return list(model.bodies())
         # a plain number or an expression of its own: the link breaks, as William's rule says (T345)
         model.break_length_link(obj, obj.Length)

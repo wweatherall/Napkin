@@ -390,6 +390,7 @@ const ACTIONS := {
 	"make_assembly": "Group", "ungroup": "Ungroup", "array_number": "Resize array of",
 	"set_material": "Paint", "turn_grain": "Turn grain on", "hide": "Hide", "delete": "Delete",
 	"rename": "Rename", "property_edit": "Edit", "fit": "Fit", "unfit": "Unfit", "set_board_tip": "Show",
+	"bake": "Bake in",
 }
 const DRAWINGS := ["rect", "circle", "polygon", "line", "arc", "curve"]
 
@@ -440,6 +441,8 @@ func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
 			if op.has("count"): value = "%d copies" % int(op.count)
 	if type in DRAWINGS and not object.is_empty(): object = "on " + object
 	if type == "new_board" and object.is_empty(): object = "board"
+	if _document.in_freecad.has(op.get("id", "")):      # read back from a FreeCAD save (H639)
+		value = value + ", in FreeCAD" if value != "" else "in FreeCAD"
 	return {"text": verb if object.is_empty() else verb + " " + object, "value": value}
 
 

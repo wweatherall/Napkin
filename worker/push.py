@@ -572,7 +572,7 @@ class PushActions:
                 except OpError:
                     pass
                 else:
-                    raise OpError("can't push a chamfered or profiled face directly; edit the edge feature instead",
+                    raise OpError("can't push that face: a chamfer, edge profile or screw hole makes it, and those go on last. Right-click its step in Properties and Bake in first",
                                   about=[board.BodyId])
                 raise
             if plane_fit.resize_face(self, board, normal, d):
@@ -1223,7 +1223,7 @@ class PushActions:
                 except OpError:
                     pass
                 else:
-                    raise OpError("can't push a chamfered or profiled face directly; edit the edge feature instead",
+                    raise OpError("can't push that face: a chamfer, edge profile or screw hole makes it, and those go on last. Right-click its step in Properties and Bake in first",
                                   about=[on_hint])
             raise
         if not on:

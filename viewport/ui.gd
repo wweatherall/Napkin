@@ -41,6 +41,7 @@ var group_button: Button      # the toolbar's Group button (H378): groups the se
 var group_arrow: Button       # its down arrow: Group, Ungroup, Make unique
 var _group_menu: PopupMenu
 var _export_menu: PopupMenu
+const PAPER_ID := 100               # the export menu's paper items' ids: PAPER_ID + their DRAWING_PAPERS index
 var _export_pulse: Tween
 var export_button: Button        # Export (H507): the last pick is its face; D still makes the drawing
 var export_arrow: Button
@@ -447,11 +448,22 @@ func open_export_menu() -> void:
 		menu.set_item_checked(i, item["tag"] == m.menus.export_last)
 		menu.set_item_disabled(i, item["disabled"])
 		menu.set_item_tooltip(i, item["tooltip"])
+	menu.add_separator()
+	var papers: Array = m.menus.paper_items()
+	for k in papers.size():
+		var paper: Dictionary = papers[k]
+		menu.add_radio_check_item(paper["name"], PAPER_ID + k)
+		menu.set_item_checked(menu.get_item_index(PAPER_ID + k), paper["checked"])
+		menu.set_item_tooltip(menu.get_item_index(PAPER_ID + k), "The paper the drawing is made on; its scale fits the model to it")
 	menu.reset_size()
 	menu.popup(Rect2i(Vector2i(int(export_button.get_global_rect().position.x), int(export_arrow.get_global_rect().end.y) + 2), Vector2i.ZERO))
 
 
 func pick_export(index: int) -> void:
+	if index >= PAPER_ID:                 # the paper under the items (T278): picking one makes no export
+		var papers: Array = m.menus.paper_items()
+		if index - PAPER_ID < papers.size(): m.menus.set_drawing_paper(papers[index - PAPER_ID]["tag"])
+		return
 	var items: Array = m.menus.export_menu_items()
 	if index >= 0 and index < items.size() and not items[index]["disabled"]:
 		m.menus.run_export(items[index]["tag"])
@@ -956,6 +968,7 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	measure.m = m
 	measure.ui = self
 	measure.init_units("" if m.test_mode else ModelFiles.SETTINGS, Units.TEST_SPEC if m.test_mode else Units.DEFAULT_SPEC)
+	m.menus.init_paper("" if m.test_mode else ModelFiles.SETTINGS)
 	m.add_child(measure)
 	measure.build(srow)
 	# tooltip by the cursor

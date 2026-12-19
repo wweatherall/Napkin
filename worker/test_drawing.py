@@ -57,7 +57,7 @@ def svg_dims(path):
 
 
 PYTHON = drawing_python()
-EXPECTED_PNG = (2400, round(2400 * 297 / 420))
+EXPECTED_PNG = (2400, round(2400 * 215.9 / 279.4))   # Letter, the default paper (T278)
 
 worker = start_worker(os.path.join(tmp, "worker"))
 try:

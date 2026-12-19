@@ -116,15 +116,21 @@ for deg in (30, 200):
     blind_ok(f"a blind 15 mm hole in a cylinder's side at {deg} degrees",
              drill(s, "b2", (1000 + 50 * n[0], 50 * n[1], 30.0), n, 15))
 
-# The refusal (G10): put the hole back under the fillet as before H629, where the fillet's face isn't there yet; the
-# finished board loses nothing, and that must be refused, leaving nothing behind.
-real = hole_module._on_surface
-hole_module._on_surface = lambda shape, p: True
+# The refusal (G10): a Hole that cuts nothing (here suppressed as it is seated) leaves the finished board's volume
+# unchanged, and that must be refused, leaving nothing behind. (Before T415 this test put the hole back under the
+# fillet, where the fillet's face isn't there yet; holes now always go last, so that can't happen.)
+Model = type(s.model)
+real = Model.seat_feature
+def seat_suppressed(self, body, f, lp):
+    if f.TypeId == "PartDesign::Hole":
+        f.Suppressed = True
+    return real(self, body, f, lp)
+Model.seat_feature = seat_suppressed
 try:
     n = (0.0, -side, side)
     st, lost, _, _ = drill(s, "b1", (150.0, 30 - 30 * side, 10 + 30 * side), n, 10, oid="h2")
 finally:
-    hole_module._on_surface = real
+    Model.seat_feature = real
 holes = [o for o in s.doc.Objects if o.TypeId == "PartDesign::Hole"]
 check("a hole that leaves the finished board's volume unchanged is refused saying why",
       st["status"] == "failed" and "remove nothing" in st.get("message", ""), st)

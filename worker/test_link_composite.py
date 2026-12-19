@@ -82,6 +82,8 @@ for line in sys.stdin:
             pads = [o for o in doc.Objects if o.TypeId == "PartDesign::Pad"]
             if pads:
                 pads[0].Length = pads[0].Length.Value + add
+                if not req.get("plain"):      # a setting Napkin has no action for: the save stays FreeCAD's whole (A71, H639)
+                    pads[0].Refine = not pads[0].Refine
             else:
                 ex = [o for o in doc.Objects if o.TypeId == "Part::Extrusion"][0]
                 ex.LengthFwd = ex.LengthFwd.Value + add
@@ -140,7 +142,7 @@ for line in sys.stdin:
         mismatch = session._file_ops(session.path, session.rev + 1) == []
         session.sync(ops)
         write = session._write
-        def fail_write(g, outdir, checkpoint_bytes=None):
+        def fail_write(g, outdir, checkpoints=()):
             meta = session.doc.Meta
             assert meta["NapkinRev"] == "2" and json.loads(meta["NapkinJournal"])["ops"] == ops
             assert "NapkinOps" not in meta
@@ -194,8 +196,10 @@ def _fc_call(req):
             return json.loads(reply)
 
 
-def freecad_save(model, add=12, label=None, **meta):
-    _fc_call({"cmd": "edit", "model": model, "add": add, "label": label, "meta": meta})
+def freecad_save(model, add=12, label=None, plain=False, **meta):
+    """FreeCAD makes the first board thicker (and flips its Pad's Refine, which Napkin has no action for; `plain=True`
+    leaves that out so Napkin can read the save back as its own actions, H639)."""
+    _fc_call({"cmd": "edit", "model": model, "add": add, "label": label, "plain": plain, "meta": meta})
 
 
 def sha(path):
@@ -605,6 +609,27 @@ try:
     check("and no outside save is reported for our own save", wait_outside(w, mo1, 0.15) is None)
     w = cycle_win(w, worker.port)
 
+    # A save Napkin can read (a Pad Length) comes back as its own action, in the history, undoable (H639, A70)
+    mp = fresh_model("read_back")
+    outp = mp + "-out"
+    w.ask({"cmd": "open", "model": mp, "fresh": True}, "open")
+    ops = board_ops(300)
+    sync(w, mp, ops)
+    w.ask({"cmd": "flush", "model": mp}, "flush")
+    freecad_save(mp, plain=True)
+    wait_outside(w, mp)
+    r = w.ask({"cmd": "reload", "model": mp, "outdir": outp}, "reload")
+    check("a readable FreeCAD save comes back as an action marked in_freecad, with no floor",
+          r and r["ok"] and r["undo_floor"] == 0 and len(r["ops"]) == 3 and r["ops"][2]["type"] == "property_edit"
+          and r["in_freecad"] == [r["ops"][2]["id"]], r)
+    check("the rebuilt board is FreeCAD's thickness (18 + 12)", thickness(outp, "b1") == 30.0, thickness(outp, "b1"))
+    w.ask({"cmd": "flush", "model": mp}, "flush")
+    check("our rebuild is saved over FreeCAD's file with the mark in the journal",
+          journal(mp)["in_freecad"] == r["in_freecad"] and len(journal(mp)["ops"]) == 3, journal(mp).get("in_freecad"))
+    back = sync(w, mp, ops)
+    check("undo goes through it", back and back["ok"] and thickness(outp, "b1") == 18.0, (back, thickness(outp, "b1")))
+    w = cycle_win(w, worker.port)
+
     mo2 = fresh_model("busy")
     out2 = mo2 + "-out"
     w.ask({"cmd": "open", "model": mo2, "fresh": True}, "open")
@@ -637,8 +662,8 @@ try:
     sync(w, mo2, board_ops(300) + second(200))
     w.ask({"cmd": "flush", "model": mo2}, "flush")
     j = journal(mo2)
-    check("they stay in the journal as dropped, with the revision they came after",
-          [d["op"]["id"] for d in j["dropped"]] == ["r2", "pp2"] and j["dropped"][0]["after_rev"] == 1, j.get("dropped"))
+    check("they stay in the journal's history, a branch off where FreeCAD's version began (H640), not a dropped list",
+          j["dropped"] == [] and [b["id"] for b in j["tree"]["archived"][0]["nodes"]] == ["r1", "pp1", "r2", "pp2"], j.get("dropped"))
     w = cycle_win(w, worker.port)
 
     mo3 = fresh_model("mine")
@@ -1024,9 +1049,9 @@ try:
     w.ask({"cmd": "set_units", "model": ahead, "units": "mm:1"}, "set_units")
     w.ask({"cmd": "flush", "model": ahead}, "flush")
     saved = journal(ahead)
-    check("journal ahead of the file: the next save records each dropped op once against the file revision",
+    check("journal ahead of the file: the next save records each of them once, as a branch (H640)",
           saved["rev"] == newer["rev"] + 1 and saved["ops"] == []
-          and [(d["op"], d["after_rev"]) for d in saved["dropped"]] == [(op, 1) for op in newer["ops"]], saved)
+          and saved["dropped"] == [] and [b["op"] for b in saved["tree"]["branches"]] == newer["ops"], saved)
     w = cycle_win(w, worker.port)
 
     out_cold = m_cold + "-out"
