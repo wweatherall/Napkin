@@ -79,9 +79,9 @@ for path in FULL_FILES:
 
 TOOLS_FILES = [
     "tests/test_inventory.json",
-    "tools/job.py",
-    "tools/test_job.py",
-    "tools/GET_A_JOB.py",
+    "tools/lanes.py",
+    "tools/test_lanes.py",
+    "tools/UPDATE_OLD_FILES.py",
     "01_Principles/P01.md",
     "03_Past_Decisions/work/T151.md",
     "docs/integrator.md",
@@ -120,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTD
     (main / "viewport").mkdir()
     (main / "worker").mkdir()
     (main / "docs").mkdir()
-    (main / "tools" / "job.py").write_text("# v1\n")
+    (main / "tools" / "lanes.py").write_text("# v1\n")
     (main / "viewport" / "x.gd").write_text("# v1\n")
     (main / "worker" / "foo.py").write_text("# v1\n")
     (main / "docs" / "guide.md").write_text("# v1\n")
@@ -161,11 +161,11 @@ with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTD
           rc == 0 and scope == "full" and files == ["worker/new model.py"], (rc, scope, files))
     new_file.unlink()
 
-    # Main staged change to tools/job.py only -> tools
-    (main / "tools" / "job.py").write_text("# v2\n")
-    git(main, "add", "tools/job.py")
+    # Main staged change to tools/lanes.py only -> tools
+    (main / "tools" / "lanes.py").write_text("# v2\n")
+    git(main, "add", "tools/lanes.py")
     rc, scope, files = run_cli(main)
-    check("main staged tools/job.py only -> tools", rc == 0 and scope == "tools" and files == ["tools/job.py"], (rc, scope, files))
+    check("main staged tools/lanes.py only -> tools", rc == 0 and scope == "tools" and files == ["tools/lanes.py"], (rc, scope, files))
 
     # Main staged change to viewport/x.gd -> full
     (main / "viewport" / "x.gd").write_text("# v2\n")
@@ -178,14 +178,14 @@ with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTD
 
     # Linked worktree on a job branch
     git(main, "worktree", "add", "-q", "-b", "gemini/h999-test", str(wt), "main")
-    (wt / "tools" / "job.py").write_text("# wt v1\n")
-    git(wt, "add", "tools/job.py")
+    (wt / "tools" / "lanes.py").write_text("# wt v1\n")
+    git(wt, "add", "tools/lanes.py")
     git(wt, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "tools commit")
     (wt / "docs" / "guide.md").write_text("# wt doc\n")
     rc, scope, files = run_cli(wt)
     check(
         "worktree committed tools + uncommitted docs -> tools",
-        rc == 0 and scope == "tools" and set(files) == {"tools/job.py", "docs/guide.md"},
+        rc == 0 and scope == "tools" and set(files) == {"tools/lanes.py", "docs/guide.md"},
         (rc, scope, files),
     )
 
@@ -234,7 +234,7 @@ check("deep scenario not forced for empty list", not test_scope.needs_deep_scena
 # 4. Viewport GDScript helper for narrowing feature tests.
 for path in ("viewport/main.gd", "viewport/tools/move_tool.gd", "viewport/main.gd.uid", "./viewport/x.gd"):
     check(f"viewport gd: {path}", test_scope.is_viewport_gd(path), path)
-for path in ("worker/x.py", "tools/job.py", "viewport/main.tscn", "viewport/icons/a.svg"):
+for path in ("worker/x.py", "tools/lanes.py", "viewport/main.tscn", "viewport/icons/a.svg"):
     check(f"not viewport gd: {path}", not test_scope.is_viewport_gd(path), path)
 
 
@@ -273,7 +273,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check("select: a scenario model brings the deep scenario",
           sel("worker/scenario/01_model.py") == {"tests": ["worker/test_scenario.py"], "unmapped": [], "deep": True})
     check("select: an unmapped file is listed as unmapped and a tools file is not",
-          sel("worker/lone.py", "tools/job.py", "docs/x.md")["unmapped"] == ["worker/lone.py"])
+          sel("worker/lone.py", "tools/lanes.py", "docs/x.md")["unmapped"] == ["worker/lone.py"])
     check("select: the CLI prints the same selection as JSON",
           set(json.loads(subprocess.run([sys.executable, os.path.join(HERE, "test_scope.py"), "select", tmp],
                                         capture_output=True, text=True).stdout)) in ({"error"}, {"tests", "unmapped", "deep"}))

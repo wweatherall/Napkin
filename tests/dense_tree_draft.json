@@ -56836,12 +56836,6 @@
                 "kills": [],
                 "seconds": 8.91,
                 "children": []
-              },
-              {
-                "name": "tools/test_integrate.py",
-                "kills": [],
-                "seconds": 35.253,
-                "children": []
               }
             ]
           },
@@ -56849,32 +56843,13 @@
             "name": "Group 3",
             "kills": [],
             "seconds": 4.442,
-            "children": [
-              {
-                "name": "tools/test_integrator.py",
-                "kills": [],
-                "seconds": 1.506,
-                "children": []
-              },
-              {
-                "name": "tools/test_number_ids.py",
-                "kills": [],
-                "seconds": 2.936,
-                "children": []
-              }
-            ]
+            "children": []
           },
           {
             "name": "Group 4",
             "kills": [],
             "seconds": 1.877,
             "children": [
-              {
-                "name": "tools/test_start_worker.py",
-                "kills": [],
-                "seconds": 0.541,
-                "children": []
-              },
               {
                 "name": "tools/test_test_inventory.py",
                 "kills": [],
