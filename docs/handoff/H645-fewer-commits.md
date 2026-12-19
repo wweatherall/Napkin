@@ -12,11 +12,11 @@ feedback", "mark answered"), ~130 decision-log commits and ~310 others (board, c
 1,028, 989 of them generated pages (`06_To-dos`, `04_Personal_Space` logs; `comitatus_commit.py`, `org_todos.py`,
 `personal_space.py`). William, 2026-12-19, asked for a more normal way, and: the job board must stay on GitHub so
 remote agents (Duet, cloud Claude sessions, which only see GitHub) can see what's Ready and what's taken.
-Touches: (not comitatus/09_Tools/engine/integrate.py: another repo; name it as H641 says if it has landed),
-(not comitatus/09_Tools/engine/job.py: another repo), (not comitatus/09_Tools/engine/comitatus_commit.py: another repo),
-(not comitatus/09_Tools/engine/org_todos.py: another repo), (not comitatus/09_Tools/engine/personal_space.py: another repo),
-(not comitatus/09_Tools/engine/log.py: another repo), (not comitatus/09_Tools/engine/test_integrate.py: another repo),
-(not comitatus/07_Org_Chart_and_Roles/integrator-handbook.md: another repo)
+Touches: comitatus/09_Tools/engine/integrate.py,
+comitatus/09_Tools/engine/job.py, comitatus/09_Tools/engine/comitatus_commit.py,
+comitatus/09_Tools/engine/org_todos.py, comitatus/09_Tools/engine/personal_space.py,
+comitatus/09_Tools/engine/log.py, comitatus/09_Tools/engine/test_integrate.py,
+comitatus/07_Org_Chart_and_Roles/integrator-handbook.md
 
 Request:
 - A job lands on main as one commit (squash), holding its code and its records (brief response, feedback, stats,
