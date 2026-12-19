@@ -22,6 +22,9 @@ worktree (T102).
 3. Work in the files on the job's Touches line; for any other file, step 5 says when to just do it and when to ask (P104).
    One exception (P46): a `tools/test_*.py` check that only asserts on output your job changes (a message, a
    printed line) you update without asking, and name it in a `Changed from the brief:` line.
+   A job that changes comitatus names its files in Touches as `comitatus/<path>` (or has a `Changes: comitatus` line):
+   taking it makes a comitatus worktree beside yours, `<your worktree>-comitatus`, on the same branch; commit in both
+   (T420, H641).
    A job on our own workflow tools (comitatus's 09_Tools/engine/, 02_Habits/) writes no new tests (G15), except for the merge, the
    integrator lock, ID numbering and test selection (comitatus/09_Tools/engine/test_integrate.py, test_integrator.py, test_number_ids.py,
    test_featuretest.py, test_test_scope.py, test_test_inventory.py), which stay tested.
