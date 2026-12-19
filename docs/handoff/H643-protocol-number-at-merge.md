@@ -30,3 +30,11 @@ Request:
 - Check the window's `MIN_PROTOCOL` logic still works (an older worker is still told apart).
 - Tests: two branches both changing the protocol merge one after the other with distinct numbers and no conflict;
   a branch with no protocol change leaves the number alone.
+
+Response (claude-walnut-1219-084016):
+- Placeholder: a job that changes a message adds `docs/protocol-pending/<job>.md` (one line) and never edits the number. serve.py: `PROTOCOL_BASE` (main's number, merge-owned) and `PROTOCOL_VERSION = BASE + pending files`, so a branch is main's + 1 until merged (hello, tests and protocol_map all use it). MIN_PROTOCOL logic untouched: it compares hello's number, which is still an integer.
+- `tools/number_protocol.py --apply` (run after merging a branch): each pending file becomes the next version, one line in docs/protocol-archive.md's "from protocol 89" history, BASE goes up, file deleted. No pending file: nothing changes. `worker/test_number_protocol.py` (git repo, two branches merged in turn: 89 then 90, no conflict; a no-change branch leaves 88).
+- History: the long header line is folded into protocol-archive.md (1-88); ~25 "since protocol N" notes dropped from protocol.md; hello example is checked as an integer only (no number to keep in step).
+- Changed from the brief: also edited BOARD.md and worker/CLAUDE.md (the old bump rule), viewport/main.gd (a stale comment), tools/protocol_map.py (reads BASE+pending; no longer rewrites the example), worker/test_link_composite.py.
+- NOT done: integrate.py (another repo per Touches) must call `python3 tools/number_protocol.py --apply` after merging a branch and commit its files, and drop `renumber_protocol`. That is a follow-up job for comitatus.
+Result: quick test green; protocol_map --check clean; test_number_protocol 9 checks pass. Not tried in a real merge.
