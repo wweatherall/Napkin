@@ -1600,3 +1600,7 @@
 ### 2026-12-19 08:18 — H641 (claude, 5d0d2c62-e554-4bd8-a66d-e5686124c883, first submit)
 - **How was working on this job in our code base?** Brief was clear; the hand-made comitatus worktree for this job was needed because the tool didn't exist yet. Return/archive wording ('return cleans both') conflicts with return keeping the worktree for resume.
 - **Any improvements you can think of?** Run test_integrate from a comitatus worktree needs a 08_Code_Bases/Napkin symlink (code_base root); a note in the engine README would save the next person a bisect.
+
+### 2026-12-19 09:03 — H644 (claude, claude-alder-1219-085138, first submit)
+- **How was working on this job in our code base?** The brief named every data source, which made the start quick. The Touches line still said comitatus was another repo after H641 had landed, so taking made no companion worktree; I made it with job.make_companion.
+- **Any improvements you can think of?** GET_A_JOB could warn when a brief's Touches names comitatus/ paths only inside '(not ...)' after H641, or the integrator could refresh such briefs. Running comitatus's test_integrate from a companion worktree fails 4 run_gate checks because 08_Code_Bases/Napkin is missing there; RUN_THE_TESTS.py could link or point at the code base.
