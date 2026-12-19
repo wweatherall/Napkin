@@ -376,6 +376,57 @@ s.save()
 note = pf.write_project(s)
 check("moving one board inside that group rewrites the group's file, and the Assembly matches",
       any("g1" in w or "Component" in w for w in note["written"]) and all_placed(s), note)
+check("a group's file is written without a history of its own yet, and the note says why",
+      any(why for rel, why in note["no_history"].items() if rel in note["written"]), note)
 s.close()
+
+# A third project: edits that each part's own history has to carry, stacked on one model (T410 job 2)
+folder = os.path.join(tmp, "Edits")
+model_path = os.path.join(folder, ".napkin", "Edits.FCStd")
+s = Session(model_path, fresh=True)
+ops = box('side', (0, 0, 0), (300, 18), 500) + box('shelf', (400, 0, 0), (250, 200), 18)
+ops += [dict(id='sm', type='move', targets=['shelf'], vector=[0, 300, 100]),
+        dict(id='st', type='rotate', targets=['shelf'], centre=[400, 300, 100], axis=[0, 0, 1], angle=40),
+        # a pocket drawn on the turned shelf's top, after the turn: its plane must be turned back into the part
+        dict(id='sr', type='rect', plane=dict(on=dict(body='shelf', normal=[0, 0, 1], point=[450, 360, 118])),
+             size=[30, 20]),
+        dict(id='sp', type='push_pull', target=dict(rect='sr'), distance=-6),
+        # a block drawn on the side's top face (another part) and pulled up into a new board of its own
+        dict(id='br', type='rect', plane=dict(on=dict(body='side', normal=[0, 0, 1], point=[100, 5, 500])),
+             size=[40, 10]),
+        dict(id='bp', type='new_board', target=dict(rect='br'), distance=25, body='block'),
+        dict(id='nm', type='rename', kind='board', object_id='side', label='Left side'),
+        dict(id='pt', type='set_material', targets=['side'], material='white-oak'),
+        dict(id='ch', type='chamfer', targets=[dict(body='side', a=[0, 0, 500], b=[300, 0, 500])], size=3),
+        dict(id='cp2', type='move', targets=['side'], vector=[800, 0, 0], copy=True, new_ids=['side2']),
+        dict(id='hl2', type='hole', face=dict(body='side2', normal=[0, -1, 0], point=[950, 0, 250]),
+             center=[950, 0, 250], diameter=8, depth_type='through', cut_type='plain', preset='')]
+s.sync(ops)
+check("(the Edits model builds)", not [e for e in s.status() if e['status'] != 'ok'],
+      [e for e in s.status() if e['status'] != 'ok'])
+pad = next(f for f in s.model.body('block').Group if getattr(f, 'SSOp', '') == 'bp') if s.model.body('block').TypeId == "PartDesign::Body" else None
+ops.append(dict(id='pe', type='property_edit', body='block', object=pad.Name, property='Length', value='40', mode='value'))
+s.sync(ops)
+check("(the edit applies)", s.applied[-1]["status"] == "ok", s.applied[-1])
+s.save()
+note = pf.write_project(s)
+check("every part of the Edits model keeps its own history", not note["no_history"], note)
+check("a part turned after it was made takes a pocket drawn after the turn into its own frame",
+      [o["id"] for o in history_of("shelf.FCStd")[0]] == ["shelfr", "shelfp", "sr", "sp"], history_of("shelf.FCStd"))
+block = history_of("block.FCStd")[0]
+check("a board drawn on another part's face starts its history on that plane, written out, and a property edit "
+      "names the part file's own Pad", [o["id"] for o in block] == ["br", "bp", "pe"] and "on" not in block[0]["plane"]
+      and block[2]["object"] != "" and history_of("block.FCStd")[1], block)
+close_all()
+adoc = App.openDocument(os.path.join(folder, "Edits.FCStd"))
+file_of = {l["board"]: l["file"] for l in json.loads(adoc.Meta["NapkinProject"])["links"]}
+close_all()
+side = history_of(os.path.basename(file_of["side"]))[0]
+check("rename, paint and a chamfer stay in the board's history; its copy is a Link, and a hole drilled in the copy "
+      "lands in the shared part file", [o["id"] for o in side] == ["sider", "sidep", "nm", "pt", "ch", "hl2"]
+      and file_of["side"] == file_of["side2"], (side, file_of))
+s.close()
+pf.forget(model_path)
+check("closing a project closes its part files' sessions", not pf._LIVE.get(os.path.realpath(model_path)))
 print(f"PROJECT FILES TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

@@ -48,7 +48,7 @@ FIELDS = {
     "resize_stock": {"target", "distance"},
     "fillet": {"targets", "radius"},
     "chamfer": {"targets", "size", "size2", "kind", "flip"},
-    "property_edit": {"body", "object", "property", "value", "expected", "default_unit", "mode", "token"},
+    "property_edit": {"body", "object", "property", "value", "expected", "default_unit", "mode"},
     "rename": {"object_id", "label", "kind"},
     "set_material": {"targets", "material"},
     "turn_grain": {"targets"},
@@ -153,7 +153,11 @@ class _Mover:
         if "on" in spec:
             on = spec["on"]
             if on.get("body") in self.bids:
-                return dict(spec, on=self.face(on))
+                out = dict(spec, on=self.face(on))
+                if self.turned or "xdir" in spec:   # x is worked out from the world normal: turned, it's written
+                    x = V(*spec["xdir"]) if "xdir" in spec else _derived_x(on["normal"])
+                    out["xdir"] = self.direction(list(x))
+                return out
             if not (_vec3(on.get("normal")) and _vec3(on.get("point"))):
                 raise CantMove("a drawing's face has no plane")
             spec = {"normal": on["normal"], "origin": on["point"], **{k: v for k, v in spec.items() if k == "xdir"}}
@@ -211,6 +215,10 @@ def _localize(op, mover, tie_value):
         out["targets"] = [mover.face(t) for t in op["targets"]]
         return out
     if kind == "property_edit":
+        if op.get("mode") != "value":
+            raise CantMove("a formula typed in Properties isn't moved into a part yet (its names are the model's)")
+        if str(op.get("property", "")).startswith("Placement") or op.get("tape") or op.get("face"):
+            raise CantMove("a position, tape or face reference typed in Properties isn't moved into a part yet")
         out["body"] = mover.primary
         return out
     if kind == "rename":

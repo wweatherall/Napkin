@@ -45,6 +45,7 @@ _NAME_REF = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*\.")
 _SIG_CACHE = {}         # model path -> {unit key: signature last written}, so an unchanged part isn't rewritten
 _LIVE = {}              # model path -> {unit key: the part file's own Session} (T410 job 2): kept between saves
 PROJECT_FORMAT = "napkin-project/0.1"
+ASSEMBLY_ACTIONS = {"move", "rotate", "make_component", "hide"}   # the Assembly's share of the project's actions
 
 
 def project_folder(model_path):
@@ -748,7 +749,7 @@ def _history_part(session, unit, path, live):
     try:
         if live is None:
             live = Session(path, fresh=True)
-        live.sync(ops)
+        _replay(live, ops, model)
         bad = [e for e in live.applied if e["status"] != "ok"]
         if bad:
             raise ValueError(f"{bad[0]['type']} {bad[0]['id']} doesn't replay in the part: {bad[0].get('message')}")
@@ -774,10 +775,42 @@ def _jsonable(value):
         return False
 
 
+def _object_key(obj):
+    """What names an object across documents: the drawing (RectId), the action that made it (SSOp) or its board
+    (BodyId), with its kind; object Names differ between the model and a part file."""
+    for prop in ("RectId", "SSOp", "BodyId"):
+        value = getattr(obj, prop, "")
+        if value:
+            return prop, value, obj.TypeId
+    return None
+
+
+def _replay(live, ops, model):
+    """Bring a part's session to `ops`. A property edit names its object by the model document's Name: it's
+    renamed to the part document's object with the same key (_object_key), worked out once per action (kept on the
+    session) after replaying the actions before it, so later saves compare the same op."""
+    names = live.__dict__.setdefault("napkin_object_names", {})
+    out = []
+    for op in ops:
+        if op["type"] == "property_edit" and op.get("object"):
+            if op["id"] not in names:
+                live.sync(out)
+                src = model.doc.getObject(op["object"])
+                key = _object_key(src) if src is not None else None
+                match = [o.Name for o in live.doc.Objects if key is not None and _object_key(o) == key]
+                if len(match) != 1:
+                    raise ValueError(f"property_edit {op['id']}: its object ({op['object']}) isn't in the part")
+                names[op["id"]] = match[0]
+            op = dict(op, object=names[op["id"]])
+        out.append(op)
+    live.sync(out)
+
+
 def _project_record(session, links, history):
     """The Assembly's own record (NapkinProject in its Meta): which part file places which board where, the ties
     from a board in one part file to a board in another (kept as values in the part files until job 5), and the
-    project's actions each part file holds (its own history), so a later job can merge them in time order."""
+    project's actions each part file holds (its own history), so a later job can merge them in time order, and the
+actions that place parts rather than shape them (`placing`: moves, turns, copies, components, hiding)."""
     file_of = {bid: rel for bid, _label, _pl, rel, _target, _hide in links}
     ties = []
     try:
@@ -794,4 +827,6 @@ def _project_record(session, links, history):
             "links": [{"board": bid, "file": rel, "object": target, "placement": list(_pl_key(pl)), "hidden": hide}
                       for bid, _label, pl, rel, target, hide in links],
             "ties": ties,
-            "history": {rel: ids for rel, ids in sorted(history.items())}}
+            "history": {rel: ids for rel, ids in sorted(history.items())},
+            "placing": [e["op"] for e in session.applied if e.get("status") == "ok"
+                        and e["op"].get("type") in ASSEMBLY_ACTIONS]}
