@@ -286,10 +286,12 @@ try:
     check("both windows reach the same worker, which says who it is",
           ha and hb and ha["app"] == "napkin" and ha["pid"] == hb["pid"] and len(ha["worker"]) == 32, (ha, hb))
     with open(os.path.join(HERE, "serve.py")) as f:
-        version = int(re.search(r"^PROTOCOL_VERSION = (\d+)$", f.read(), re.M).group(1))
+        version = int(re.search(r"^PROTOCOL_BASE = (\d+)$", f.read(), re.M).group(1))
+    pending = os.path.join(HERE, "..", "docs", "protocol-pending")   # an unmerged job's change counts one (H643)
+    version += len([n for n in os.listdir(pending) if n.endswith(".md")]) if os.path.isdir(pending) else 0
     with open(os.path.join(HERE, "..", "viewport", "worker_process.gd")) as f:
         window_minimum = int(re.search(r"^const MIN_PROTOCOL := (\d+)$", f.read(), re.M).group(1))
-    check("hello carries the protocol version (serve.py PROTOCOL_VERSION), at least the minimum the window speaks (worker_process.gd MIN_PROTOCOL)",
+    check("hello carries the protocol version (serve.py PROTOCOL_BASE plus pending files), at least the minimum the window speaks (worker_process.gd MIN_PROTOCOL)",
           ha.get("protocol") == version >= window_minimum,
           (ha.get("protocol"), version, window_minimum))
     solid = ha.get("op_contracts", {}).get("solid")

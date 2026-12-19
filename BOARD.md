@@ -30,8 +30,8 @@ worktree (T102).
    test_featuretest.py, test_test_scope.py, test_test_inventory.py), which stay tested.
    Leave these alone:
    - the Work list: your result goes in your response (P17);
-   - a changed message bumps PROTOCOL_VERSION in worker/serve.py by one (A35), and docs/protocol.md changes with it
-     in your job (P90);
+   - a changed message adds `docs/protocol-pending/<job>.md` (one line) and changes docs/protocol.md in your job (P90, A35);
+     never edit PROTOCOL_BASE: the merge numbers it (`tools/number_protocol.py --apply`, T422);
    - log rows your job doesn't add or supersede. Add rows with `python3 "$COMITATUS"/09_Tools/engine/RECORD_A_DECISION.py`, after merging main;
      new IDs are placeholders like T-new-N (T74).
    Shared files (the log, viewport/main.gd) get small edits, made at the end.
@@ -94,7 +94,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H643 | medium · 3 | **Done**: for review (claude) | The merge tool numbers the protocol version; the version history is generated (T422) | [H643](docs/handoff/H643-protocol-number-at-merge.md) |  |
 | H644 | large (bug route) · 0 | **Done**: for review (claude) | Learn when each coder's quota really comes back (T423) | [H644](docs/handoff/H644-quota-reset-patterns.md) |  |
 | H645 | large · 0 | Waiting on the integrator (scope) (claude): H645's Touches list (not comitatus/09_Tools/engine/integrate.py, job.py, comitatus_commit.py, org_todos.py, personal_space.py, log.py, test_integrate.py, integrator-handbook.md: another repo), but every change the brief asks for (squash merge, claim in the brief commit, heartbeats/quota/generated pages out of git, tests in test_integrate.py) lives in exactly those files, and take made no h645-comitatus companion worktree. May I change them (please re-take with a Changes: comitatus line / Touches naming them so a companion worktree exists), or is the job meant to be only Napkin-side (BOARD.md, docs, Napkin tests)? Also: this edits the merge tool the integrator is running, so should it land behind a switch? | Fewer commits: one per job on main, churn out of git, the board still on GitHub (T424) | [H645](docs/handoff/H645-fewer-commits.md) |  |
 

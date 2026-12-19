@@ -1608,3 +1608,6 @@
 ### 2026-12-19 09:08 — H646 (claude, acffd0f2-4d96-4eb1-b7a9-7e92fcd3f05e, first submit)
 - **How was working on this job in our code base?** The brief was clear and the seven listed entries were enough to check without opening the file. Most claims were one grep each against main; the only slow part was the William bundle, which needed a look at the markup to understand what the dots were.
 - **Any improvements you can think of?** 1) A digest prints closed-in or open beside each entry, so nobody re-checks a closed one (H635 again). 2) The runner's summary tag ignores names with underscores, so an underscore test reports 'did not finish' (H639); allow _ in the tag. 3) Print the real exception when freecadcmd reports it (H640).
+### 2026-12-19 08:51 — H643 (claude, 10f5f0e0-8266-4c38-9f8b-029368e1a6f1, first submit)
+- **How was working on this job in our code base?** Brief was clear; Touches excluding integrate.py left half of 'the merge numbers it' as a follow-up. The runner wants an 'X TESTS: n passed, m failed' line and says 'did not finish' otherwise.
+- **Any improvements you can think of?** Follow-up job: integrate.py calls tools/number_protocol.py --apply and drops renumber_protocol; the runner could say what summary line it expects.
