@@ -1,6 +1,6 @@
 ### H644 — Learn when each coder's quota really comes back (T423)
 
-Author: opus-integrator | Date: 2026-12-19 | Status: queued (after H641) | For: medium | Builds on: H641
+Author: opus-integrator | Date: 2026-12-19 | Status: open | For: medium | Builds on: H641
 Kind: investigation
 Item: T423
 Completes: T423
