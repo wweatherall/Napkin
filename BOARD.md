@@ -94,7 +94,6 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H644 | large (bug route) · 0 | **Done**: for review (claude) | Learn when each coder's quota really comes back (T423) | [H644](docs/handoff/H644-quota-reset-patterns.md) |  |
 | H645 | large · 0 | Waiting on the integrator (scope) (claude): H645's Touches list (not comitatus/09_Tools/engine/integrate.py, job.py, comitatus_commit.py, org_todos.py, personal_space.py, log.py, test_integrate.py, integrator-handbook.md: another repo), but every change the brief asks for (squash merge, claim in the brief commit, heartbeats/quota/generated pages out of git, tests in test_integrate.py) lives in exactly those files, and take made no h645-comitatus companion worktree. May I change them (please re-take with a Changes: comitatus line / Touches naming them so a companion worktree exists), or is the job meant to be only Napkin-side (BOARD.md, docs, Napkin tests)? Also: this edits the merge tool the integrator is running, so should it land behind a switch? | Fewer commits: one per job on main, churn out of git, the board still on GitHub (T424) | [H645](docs/handoff/H645-fewer-commits.md) |  |
 
 <!-- end of job table -->

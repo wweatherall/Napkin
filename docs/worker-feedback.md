@@ -1611,3 +1611,6 @@
 ### 2026-12-19 08:51 — H643 (claude, 10f5f0e0-8266-4c38-9f8b-029368e1a6f1, first submit)
 - **How was working on this job in our code base?** Brief was clear; Touches excluding integrate.py left half of 'the merge numbers it' as a follow-up. The runner wants an 'X TESTS: n passed, m failed' line and says 'did not finish' otherwise.
 - **Any improvements you can think of?** Follow-up job: integrate.py calls tools/number_protocol.py --apply and drops renumber_protocol; the runner could say what summary line it expects.
+### 2026-12-19 09:03 — H644 (claude, claude-alder-1219-085138, first submit)
+- **How was working on this job in our code base?** The brief named every data source, which made the start quick. The Touches line still said comitatus was another repo after H641 had landed, so taking made no companion worktree; I made it with job.make_companion.
+- **Any improvements you can think of?** GET_A_JOB could warn when a brief's Touches names comitatus/ paths only inside '(not ...)' after H641, or the integrator could refresh such briefs. Running comitatus's test_integrate from a companion worktree fails 4 run_gate checks because 08_Code_Bases/Napkin is missing there; RUN_THE_TESTS.py could link or point at the code base.

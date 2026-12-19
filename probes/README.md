@@ -49,3 +49,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H510-fit-vanish | a bundle's ops replayed op by op with every board's volume and box (a fit that dropped a board's slab) | H510's Result, worker/plane_fit.py `fit_stock` |
 | H509-render | how long Export > Render takes in Blender by samples, how the bookcase looks beside the window's own view, the window's frames meanwhile | its README |
 | H611-request-traces | every request document.gd sends and the state it accepts through stale, duplicate and reordered replies, reconnects, switches, outside saves and closing; main against a branch (`compare.sh`) | its README, H611's Result |
+| H644-quota-comebacks | when Codex, Claude and Gemini quota really came back against the listed reset (Codex weekly: 6 and 3 days early, with a new window) | its README, page.html |
