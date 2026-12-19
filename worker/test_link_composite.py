@@ -142,7 +142,7 @@ for line in sys.stdin:
         mismatch = session._file_ops(session.path, session.rev + 1) == []
         session.sync(ops)
         write = session._write
-        def fail_write(g, outdir, checkpoint_bytes=None):
+        def fail_write(g, outdir, checkpoints=()):
             meta = session.doc.Meta
             assert meta["NapkinRev"] == "2" and json.loads(meta["NapkinJournal"])["ops"] == ops
             assert "NapkinOps" not in meta
