@@ -91,6 +91,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H641 | medium · 0 | **Ready** | A job can change comitatus: a companion worktree and branch, merged with the job (T420) | [H641](docs/handoff/H641-jobs-change-comitatus.md) |  |
+| H642 | large · 0 | **Ready** | Finish separating comitatus from Napkin: org records move, stale tool paths fixed (T421) | [H642](docs/handoff/H642-finish-separating-comitatus.md) |  |
+| H643 | medium · 3 | **Ready** | The merge tool numbers the protocol version; the version history is generated (T422) | [H643](docs/handoff/H643-protocol-number-at-merge.md) |  |
+| H644 | large (bug route) · 0 | **Ready** | Learn when each coder's quota really comes back (T423) | [H644](docs/handoff/H644-quota-reset-patterns.md) |  |
 
 <!-- end of job table -->
 
