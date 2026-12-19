@@ -435,6 +435,12 @@ ops += box('sheet', (0, 2000, 0), (2440, 1220), 18) + [
          size=[5, 5]),
     dict(id='pin', type='push_pull', target=dict(rect='pinr'), distance=-12),
     dict(id='pinm', type='move', targets=[], cut=dict(body='sheet', op='pin'), vector=[300, 0, 0], copy=False)]
+ops += box('leg', (3000, 0, 0), (40, 40), 700) + [     # Push/Pull on a face, the app's main action, before and after
+    dict(id='lf1', type='push_pull', target=dict(face=dict(body='leg', normal=[0, 0, 1], point=[3020, 20, 700])),
+         distance=20),                                                      # a turn about a level axis
+    dict(id='lt', type='rotate', targets=['leg'], centre=[3000, 0, 0], axis=[1, 0, 0], angle=90),
+    dict(id='lf2', type='push_pull', target=dict(face=dict(body='leg', normal=[0, -1, 0], point=[3020, -720, 20])),
+         distance=-15)]
 s.sync(ops)
 check("(the group and the sheet build)", not [e for e in s.status() if e['status'] != 'ok'],
       [e for e in s.status() if e['status'] != 'ok'])
@@ -443,6 +449,9 @@ note = pf.write_project(s)
 check("moving and turning a group keeps its boards' own histories (the group's moves go to the Assembly)",
       not note["no_history"].get("parts/shelf.FCStd") and not note["no_history"].get("parts/block.FCStd")
       and "parts/shelf.FCStd" not in note["written"], note)
+check("a pull on a board's own face, before and after the board was turned, is in its history",
+      [o["id"] for o in history_of("leg.FCStd")[0]] == ["legr", "legp", "lf1", "lf2"]
+      and not note["no_history"].get("parts/leg.FCStd"), (history_of("leg.FCStd"), note))
 check("a cut moved on its own leaves its board without a history (no wrong one), saying which action",
       "pinm" in note["no_history"].get("parts/sheet.FCStd", ""), note)
 check("the part's own check is absolute: a 5 mm pin hole missing on a full sheet is caught",

@@ -776,6 +776,9 @@ def _history_part(session, unit, path, live):
             raise ValueError("the part's board doesn't sit at zero")
         if not _same_part(body.Shape, at_zero):
             raise ValueError("its history doesn't make the same solid as the model's board")
+        for prop in ("SSMaterial", "SSGrain"):      # paint or grain changed through a copy since gone: not followed
+            if str(getattr(body, prop, "")) != str(getattr(definition, prop, "")):
+                raise ValueError(f"its history doesn't give the board's {'wood' if prop == 'SSMaterial' else 'grain'}")
         placed = [(bid, poses[bid], body.Name) for bid, _ in unit["boards"]]
         return placed, None, live
     except Exception as e:

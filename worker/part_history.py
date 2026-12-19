@@ -30,7 +30,7 @@ import FreeCAD as App
 V = App.Vector
 
 PLACING = {"move", "rotate"}                 # the Assembly's: where a part stands, not what it is
-STRUCTURE = {"make_component", "make_assembly"}   # a file of its own, a group: nothing to replay
+STRUCTURE = {"make_component", "make_assembly", "ungroup"}   # a file of its own, a group: nothing to replay
 DRAWINGS = {"rect", "circle", "polygon"}     # a drawing joins a part's history when an action of the part pushes it
 SHAPING = {"new_board", "push_pull", "hole", "fillet", "chamfer", "resize_stock"}
 EDITS = {"property_edit", "rename", "set_material", "turn_grain"}
@@ -60,6 +60,7 @@ FIELDS = {
     "rotate": {"targets", "centre", "axis", "angle", "copy", "new_ids"},
     "make_component": {"body", "name"},
     "make_assembly": {"targets", "name", "new_id", "box"},
+    "ungroup": {"targets"},
 }
 COMMON = {"id", "type", "seq", "label"}
 POINTS = {"origin", "point", "center", "centre", "a", "b", "mid", "apex"}
@@ -228,7 +229,9 @@ def _localize(op, mover, tie_value):
             out["body"] = mover.primary
         target = op.get("target")
         if isinstance(target, dict) and "rect" not in target:
-            out["target"] = mover.face(target)
+            if set(target) != {"face"} or not isinstance(target["face"], dict):
+                raise CantMove("a push of a drawn region isn't moved into a part yet")
+            out["target"] = {"face": mover.face(target["face"])}
         face = op.get("to_face")
         if isinstance(face, dict):
             if face.get("body") in mover.bids:
@@ -301,7 +304,15 @@ def derive(model, applied, unit, placements):
     made = _feature_ops(definition)
     by_id = {op.get("id"): op for op in ops}
     # The part's own actions: what made its features, the drawings they pushed, and edits naming its boards
-    groups = _groups_of(model, unit)
+    groups = _groups_of(model, unit) | {op.get("new_id") for op in ops if op.get("type") == "make_assembly"
+                                         and bids & _names(op, "targets") and isinstance(op.get("new_id"), str)}
+    after_sharing, shared = set(), False
+    for op in ops:                                  # from the first copy or component on, the board is a Link
+        if not shared and ((op.get("type") in PLACING and op.get("copy") and bids & _names(op, "new_ids"))
+                           or (op.get("type") == "make_component" and op.get("body") in bids)):
+            shared = True
+        if shared:
+            after_sharing.add(op.get("id"))
     mine = set()
     for op in ops:
         oid, kind = op.get("id"), op.get("type")
@@ -314,7 +325,8 @@ def derive(model, applied, unit, placements):
         elif kind == "property_edit" and op.get("body") in bids:
             mine.add(oid)
         elif kind == "rename" and op.get("object_id") in bids and op.get("kind", "board") in ("board", "component"):
-            mine.add(oid)
+            if op.get("kind") == "component" or oid not in after_sharing:   # once shared, a board's name is its
+                mine.add(oid)                                               # own Link's: the Assembly's
         elif kind in ("set_material", "turn_grain") and bids & _names(op, "targets"):
             mine.add(oid)
         elif kind in PLACING | STRUCTURE and ((bids | groups) & _names(op, "targets") or op.get("body") in bids):
@@ -328,6 +340,11 @@ def derive(model, applied, unit, placements):
         if kind == "mirror" and not op.get("replace"):     # a reflected copy beside it: the board itself stays
             continue
         if (bids | groups) & _board_names(op):
+            if kind in PLACING and op.get("copy") and bids & _names(op, "new_ids"):
+                return None, None, (f"{kind} {oid} copied it from a board since deleted or made unique: a history "
+                                    f"from a copy isn't followed yet")
+            if kind == "rename" and oid in after_sharing:
+                continue
             return None, None, f"{kind} {oid} changes it and isn't moved into a part yet"
     unknown = sorted({by_id[i]["type"] for i in mine if i in by_id and by_id[i]["type"] not in KINDS})
     if unknown:
@@ -396,7 +413,7 @@ def _board_of(op, by_id, bids):
         refs = [op.get("body")]
         target = op.get("target")
         if isinstance(target, dict):
-            refs.append(target.get("body"))
+            refs.append(_face_body(target))
             drawing = by_id.get(target.get("rect"))
             if drawing is not None:
                 refs.append(_board_of(drawing, by_id, bids))
