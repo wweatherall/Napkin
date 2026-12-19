@@ -94,7 +94,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H649 | small · 0 | **Ready** | Straggler sweep: anything still on the wrong side of the comitatus / Napkin line (T426) | [H649](docs/handoff/H649-straggler-sweep.md) |  |
+| H649 | small · 0 | In progress (claude since 17:39) | Straggler sweep: anything still on the wrong side of the comitatus / Napkin line (T426) | [H649](docs/handoff/H649-straggler-sweep.md) | H650 |
+| H650 | large · 0 | **Ready** | Finish the migration, part 2: the rest of the call sites, the move applied, org items and proposals, T330 done (T425) | [H650](docs/handoff/H650-migration-part-2.md) |  |
 
 <!-- end of job table -->
 

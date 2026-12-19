@@ -1,13 +1,13 @@
 ### H649 — Straggler sweep: anything still on the wrong side of the comitatus / Napkin line (T426)
 
-Author: opus-integrator | Date: 2026-12-19 | Status: open | For: small
+Author: opus-integrator | Date: 2026-12-19 | Status: queued (after H650) | For: small
 Kind: tooling
 Item: T426
 Completes: T426
-References: T330, T425, H642, H648
+References: T330, T425, H642, H648, H650
 
 Today (2026-12-19): after H648, Napkin should hold only its app, its tests and its own decisions, and comitatus the
-organization's tools, habits, job records and org decisions. The T330 move and H642/H648 each moved what they knew
+organization's tools, habits, job records and org decisions. The T330 move and H642/H648/H650 each moved what they knew
 of; this is the sweep for what they missed. William, 2026-12-19: "make a small job of someone to look for any
 straggling files".
 Touches: (not any file in Napkin or comitatus: found by the sweep; list each one you change in your response),

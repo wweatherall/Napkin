@@ -462,7 +462,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
-| T330 | Move the organization's tools (job queue, hopper, integrator, handoffs, decision log, t... | Open |
+| T330 | Move the organization's tools (job queue, hopper, integrator, handoffs, decision log, t... | On the board (H650) |
 | T331 | Try what merged on 2026-12-11 in the app (rebuild with tools/BUILD_THE_APP.sh): grid sn... | Open |
 | T332 | Worker board kinds (architecture review 2026-12-11, Part 1 item 3): keep each operation... | Open |
 | T340 | Saving tells the truth and can't be blocked by the render (G09; from an outside review,... | In progress |
@@ -481,6 +481,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
+| T425 | Finish the migration: apply the records move (BOARD, briefs, job stats, feedback, follo... | On the board (H650) |
 | T426 | Straggler sweep after the migration: find org files, stale tool paths and leftovers sti... | On the board (H649) |
 
 ## Tunables
