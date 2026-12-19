@@ -1,6 +1,6 @@
 ### H642 — Finish separating comitatus from Napkin: org records move, stale tool paths fixed (T421)
 
-Author: opus-integrator | Date: 2026-12-19 | Status: open | For: large | Builds on: H641 | Waits for: H641
+Author: opus-integrator | Date: 2026-12-19 | Status: queued (after H641) | For: large | Builds on: H641
 Kind: tooling
 Item: T421
 Completes: T421, T330
