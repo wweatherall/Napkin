@@ -94,6 +94,8 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
+| H648 | large · 0 | **Ready** | Finish the migration: the job records move to comitatus, org items and proposals follow, T330 done (T425) | [H648](docs/handoff/H648-finish-the-migration.md) |  |
+| H649 | small · 0 | Queued | Straggler sweep: anything still on the wrong side of the comitatus / Napkin line (T426) | [H649](docs/handoff/H649-straggler-sweep.md) | H648 |
 
 <!-- end of job table -->
 
