@@ -42,9 +42,8 @@ BEFORE = {
     "worker/test_properties.py": "freecadcmd", "worker/test_scenario.py": "freecadcmd",
     "worker/test_length_input.py": "freecadcmd", "viewport/test_units.gd": "Godot", "viewport/test_document.gd": "Godot",
     "viewport/test_selection.gd": "Godot", "viewport/test_tools.gd": "Godot",
-    "viewport/test_tool_context.gd": "Godot", "tools/test_number_ids.py": "python3",
-    "tools/test_integrator.py": "python3", "tools/test_integrate.py": "python3",
-}
+    "viewport/test_tool_context.gd": "Godot",
+}   # tools/test_number_ids.py, test_integrator.py and test_integrate.py moved to comitatus's engine (T330)
 rc, out = run(SCRIPT, "--list")
 lines = [l for l in out.splitlines() if l.strip()]
 for f, runner in BEFORE.items():

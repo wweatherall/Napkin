@@ -6,10 +6,12 @@ const Document := preload("res://document.gd")
 const Selection := preload("res://selection.gd")
 const PropertyPanel := preload("res://property_panel.gd")
 const Inference := preload("res://inference.gd")
+const ArrayNumberDraft := preload("res://array_number_draft.gd")
 
 signal rotation_drafted
 
 var rotation_prediction: Callable
+var triangles: Callable         # T280: the presenter's mesh of a board in model mm, for a Number edit's draft
 var light_tokens: Callable      # H626: the presenter's `light_tokens(lights)`, the formula cell's references lit in the model
 var _document: Document
 var _selection: Selection
@@ -17,6 +19,8 @@ var _panel: PropertyPanel
 var _snapshot_seq := -1
 var _scrub_op := {}     # the latest Board history click's op, whose answer ends the wave on its button (H425)
 var _finish_reference_click := false
+var _asked_unit := ""     # the group whose Properties was last asked for ("" for a board), T347
+var _shown_unit := ""     # the group whose Properties is on show
 
 
 func _init(document: Document, selection: Selection, panel: PropertyPanel) -> void:
@@ -45,9 +49,21 @@ func has_current_snapshot() -> bool:
 
 
 func _on_selection_changed() -> void:
-	# When you leave a board, its Board history clicks become one Undo step (U06).
+	# When you leave a board, its Board history clicks become one Undo step (U06). A group's clicks are a run of their
+	# own (T347), so leaving the group for one of its boards merges them too.
 	var picked := _selection.selection
-	_document.merge_board_scrubs(picked[0] if not _selection.inspection_unit().is_empty() else "")
+	var unit := _selection.inspection_unit()
+	var keep := ""
+	if not unit.is_empty():
+		# The run's key is the one this selection's clicks get: a group's (`Document.group_key`) only when its clicks
+		# name boards, known once that group's Properties is on show; a group not yet on show matches no run (a new
+		# view merges the old one).
+		keep = picked[0]
+		if _group_request(unit):
+			var members := _panel.step_members(1) if _shown_unit == str(unit.id) else {}
+			if _shown_unit != str(unit.id): keep += " group ?"
+			elif not members.is_empty(): keep += Document.group_key(members)
+	_document.merge_board_scrubs(keep)
 	request()
 
 
@@ -76,9 +92,16 @@ func request() -> void:
 		return
 	_panel.message("Reading properties…")
 	var fields := {"body": body}
-	if unit.kind != "board" and not (unit.kind == "component" and _selection.selection.size() == 1):
+	_asked_unit = ""
+	if _group_request(unit):
 		fields["group"] = {"kind": unit.kind, "members": unit.bodies, "source": unit.id}
+		_asked_unit = str(unit.id)
 	_document.requests.ask("inspect_properties", fields)
+
+
+func _group_request(unit: Dictionary) -> bool:
+	"""Whether Properties reads this unit as a group (one picked component reads as its board)."""
+	return unit.kind != "board" and not (unit.kind == "component" and _selection.selection.size() == 1)
 
 
 func on_reply(resp: Dictionary) -> void:
@@ -95,6 +118,7 @@ func on_reply(resp: Dictionary) -> void:
 		if row.branch or row.get("diagnostic", false) or row.get("active", false): continue
 		if tree.selectable(row.id) and _document.branch_affects(row.id, body):
 			branches.append(row.id)
+	_shown_unit = _asked_unit
 	_panel.display(resp.properties.merged({"branch_steps": branches}) if not branches.is_empty() else resp.properties)
 
 
@@ -104,6 +128,7 @@ func _edit(change: Dictionary) -> void:
 		return
 	if _selection.selection.is_empty(): return
 	var kind := str(change.get("type", "property_edit"))
+	var prediction := {}
 	if kind == "rename":
 		var target: Dictionary = _panel.data.get("summary", {}).get("rename", {})
 		if _panel.data.body != _selection.selection[0] or target.get("kind") != change.get("kind") \
@@ -116,13 +141,14 @@ func _edit(change: Dictionary) -> void:
 		if not _selection.selection.has(change.body): return
 		var made: Array = []
 		for i in int(change.adding): made.append(_document.next_id("b"))
-		change.erase("type")
-		change.erase("adding")
+		var was := int(change.get("was", 0))
+		var respace = change.get("respace")
+		for key in ["type", "adding", "was", "respace"]: change.erase(key)
 		change["new_ids"] = made
+		if respace is bool: prediction = _array_number_prediction(change, was, respace)
 	elif _selection.inspection_unit().is_empty() or change.body != _selection.selection[0]: return
 	if (kind == "property_edit" and change.get("mode") == "value") or kind == "unfit":
 		change["default_unit"] = str(_panel.default_unit.call())   # a bare number is in the model's units
-	var prediction := {}
 	if change.has("rotation_draft"):
 		var placement: Dictionary = change.rotation_draft
 		change.erase("rotation_draft")
@@ -133,12 +159,21 @@ func _edit(change: Dictionary) -> void:
 	_document.sync()
 
 
+func _array_number_prediction(change: Dictionary, was: int, respace: bool) -> Dictionary:
+	"""T280 (G01): the row's new copies, deletions and (for /N) moved copies, drawn before FreeCAD answers. The
+	panel's Number says whether the kept copies spread again (`respace`); a row that can't say gets no draft."""
+	if not triangles.is_valid(): return {}
+	var members: Array = _selection.body_row.keys().filter(func(b): return _selection.body_row[b] == change.body)
+	if not members.has(change.body): members.append(change.body)
+	return ArrayNumberDraft.predict(change.body, members, was, int(change.number), change.new_ids, respace, triangles)
+
+
 func _scrub_board(body: String, step: int, from_step: int) -> void:
 	"""Board history in Properties (T312): one undo step per click while the board stays selected, one in all when you
 	leave it (U06, `_on_selection_changed`). Unlike a typed value it doesn't wait for FreeCAD: the panel already
 	shows the step."""
 	if _selection.selection.is_empty() or _selection.selection[0] != body: return
-	_scrub_op = _document.scrub_board(body, step, from_step)
+	_scrub_op = _document.scrub_board(body, step, from_step, _panel.step_members(step))
 
 
 func _apply_board_step(body: String, step: int, at: int, step_ops: Array) -> void:
@@ -179,12 +214,12 @@ func _select_from_panel(action: String, bid: String) -> void:
 
 func on_history_undone(op: Dictionary) -> void:
 	if Document.BOARD_HISTORY_OPS.has(op.get("type", "")):
-		_panel.show_step(str(op.body), int(op.get("prev_step", 0)))
+		_panel.show_step(str(op.body), int(op.get("prev_step", 0)), op.get("members", {}))
 
 
 func show_history_tip(op: Dictionary) -> void:
 	if Document.BOARD_HISTORY_OPS.has(op.get("type", "")):
-		_panel.show_step(str(op.body), _step_shown(op))
+		_panel.show_step(str(op.body), _step_shown(op), op.get("members", {}))
 
 
 static func _step_shown(op: Dictionary) -> int:
@@ -198,7 +233,7 @@ func outline_history_step(id: String) -> void:
 	var keys := [op.id] if not op.is_empty() else []
 	if op.has("object"): keys.append("feature:" + str(op.object))
 	if op.get("type", "") == "set_board_tip":
-		var feature := _panel.history_feature(str(op.body), int(op.step))
+		var feature := _panel.history_feature(str(op.body), int(op.step), op.get("members", {}))
 		if not feature.is_empty(): keys.append("feature:" + feature)
 	_panel.outline_history_step(keys)
 

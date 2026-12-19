@@ -35,7 +35,7 @@ for name in ("common.sh", "tools/featuretest.sh", "tools/fulltest.sh", "tools/RU
           and all("-u " in args and "-s " in args for args in commands), commands)
 
 # Catch direct FreeCAD argv lists, including new calls that bypass the test helper.
-for path in [ROOT / "tools" / name for name in ("length_cases.py", "job.py")] + sorted((ROOT / "worker").glob("test_*.py")):
+for path in [ROOT / "tools" / name for name in ("length_cases.py",)] + sorted((ROOT / "worker").glob("test_*.py")):
     for node in ast.walk(ast.parse(path.read_text())):
         if not isinstance(node, (ast.List, ast.Tuple)) or not node.elts:
             continue

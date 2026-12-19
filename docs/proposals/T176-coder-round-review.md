@@ -1,6 +1,6 @@
 # T176 — Coder-round review (H215 markup vs current `main`)
 
-Review of William's 2026-11-28 markup of the H215 Gemini coder transcript (`docs/briefs/coder-round-markup-gpt-2026-12-08.md`, checked against `docs/briefs/coder-round-full-markup.md`) against today's `main` (`f431cecc`).
+Review of William's 2026-11-28 markup of the H215 Gemini coder transcript (`comitatus/07_Org_Chart_and_Roles/briefs/coder-round-markup-gpt-2026-12-08.md`, checked against `comitatus/07_Org_Chart_and_Roles/briefs/coder-round-full-markup.md`) against today's `main` (`f431cecc`).
 
 Summary across 29 action items (+ 8 questions): **5 already done**, **10 partly**, **14 not done**.
 

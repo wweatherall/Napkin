@@ -1,6 +1,6 @@
 # FreeCAD feature map for Napkin
 
-Reviewed 2026-11-21 against the changing local working tree and installed FreeCAD 1.1.4. This maps all S01–S16 suggestions, related relationship/solid-editing proposals, and history/architecture work to their implementation providers. Recheck current implementation before scheduling: Claude is actively adding features.
+Reviewed 2026-11-21 against the changing local working tree and installed FreeCAD 1.1.4. This maps all S01–S16 suggestions (from 'Codex's suggestions.md', deleted under T164; read it with `git show 981fe8f:"Codex's suggestions.md"`), related relationship/solid-editing proposals, and history/architecture work to their implementation providers. Recheck current implementation before scheduling: Claude is actively adding features.
 
 ## Governing requirement — clarified by William
 

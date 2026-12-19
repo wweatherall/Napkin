@@ -6,10 +6,10 @@ rulings, which live in `comitatus/03_Past_Decisions/rulings/<ID>.md` (T146); eve
 when Superseded (P01). This file keeps generated indexes (`Subjects`, `Principles`, `Decisions`), plus `Open questions`,
 `Work list`, generated `Tunables`, and `Details` (for `Q`/`T`). [decision-archive.md](decision-archive.md) keeps the index of
 Superseded rulings, decided questions, and done Work list items. Read a ruling with
-`python3 tools/log.py show I34` (or open `03_Past_Decisions/rulings/I34.md`). Before 2026-11-21 it was a claude.ai
+`python3 "$COMITATUS"/09_Tools/engine/log.py show I34` (or open `03_Past_Decisions/rulings/I34.md`). Before 2026-11-21 it was a claude.ai
 Sheet (revision 83 was the last); git history has every earlier export.
 
-tools/sort_decision_log.py keeps it tidy (the pre-commit hook runs it whenever `decision-log.md`,
+comitatus/09_Tools/engine/sort_decision_log.py keeps it tidy (the pre-commit hook runs it whenever `decision-log.md`,
 `decision-archive.md`, or `03_Past_Decisions/rulings/` is committed): ruling rows in tables are moved into
 `rulings/<ID>.md`, Q/T tables and Details sort by ID, archival Q/T rows move to the archive with their Details, and
 the generated indexes (`Subjects`, `Principles`, `Decisions`, `Superseded decisions`) are rebuilt from the ruling
@@ -18,10 +18,10 @@ fits yet; a new subject is a new row in the `Subjects` index. Its `--check` repo
 
 New IDs (T74): a branch never takes a number. It writes a placeholder, the kind's letter, "-new-" and its own count
 (I-new-N, T-new-N, Q-new-N, H-new-N, G-new-N; examples in prose keep the letter N, a digit makes a placeholder),
-and the integrator runs tools/number_ids.py on main at merge, which gives each the next free number across all
+and the integrator runs comitatus/09_Tools/engine/number_ids.py on main at merge, which gives each the next free number across all
 files and everywhere it's cited.
 
-tools/log.py (T92) does this bookkeeping: `add <kind> "<text>" --subject S --principles G01` writes a ruling file
+comitatus/09_Tools/engine/log.py (T92) does this bookkeeping: `add <kind> "<text>" --subject S --principles G01` writes a ruling file
 (or Q/T row) with the right number or placeholder, dated and indexed (for principles at either level, use
 `comitatus/09_Tools/ADD_A_PRINCIPLE.py`); `set <ID> --status S [--where ...] [--rel ...]` updates a ruling's status line without hand-editing; `note T66 "<text>"` appends to a Work list row's last column;
 `show <subject|ID>` prints that subject's index + rulings, or an ID's ruling file + named principles (`--top`: this top).
@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, I106, P06 |
-| Process | How the agents work, test, merge and record decisions. | — |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107, P108, P109, P110, P111 |
 
 ## Principles
 
@@ -327,6 +327,82 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 
 | ID | Decision | Status |
 |---|---|---|
+| P01 | This log is the reference. | Active |
+| P02 | Test hooks (forced rejection, worker delay_ms, --fxtest/--breathtest) are for testing o... | Active |
+| P03 | Recordings use --true-latency: each FreeCAD reply is held until the video clock has run... | Active |
+| P07 | Two kinds of test: feature tests check answers against FreeCAD with no window (featuret... | Active |
+| P14 | The work board: BOARD.md at the top of the repo lists each agent's next job and notes f... | Active |
+| P15 | The agent startup report is `python3 tools/startup.py [IDs]`: checkout and worktrees, r... | Active |
+| P16 | One Claude session is the integrator: it keeps the Work list and the board, hands out j... | Active |
+| P17 | Workers don't edit the Work list: a worker's result goes in its handoff response, and t... | Active |
+| P19 | One integrator at a time, by lock: tools/integrator.py keeps the lock in git's common f... | Active |
+| P20 | The integrator merges with tools/integrate.py <branch> --as <name>: merge, settle hando... | Active |
+| P21 | Every place the viewport predicts what FreeCAD will compute (lengths today; circles, sp... | Active |
+| P22 | Small fixes take P08's light path (nothing you'd notice, no protocol / format / boundar... | Active |
+| P23 | The decision log is two files with the same IDs: docs/decision-log.md is what's live (a... | Active |
+| P24 | Jobs run through a queue with two buttons: a worker takes a job (its own worktree, bran... | Active |
+| P25 | A job's scratch files, logs and measurements go in scratch/ inside its worktree (ignore... | Active |
+| P26 | Leftovers reach the integrator's list by themselves: a worker writes each one as its ow... | Active |
+| P37 | A worker session does one job: take, work, done, then it stops and tells you it's ready... | Active |
+| P38 | Workers are started in a visible Terminal window with Remote Control, so you can follow... | Active |
+| P39 | The integrator has no timed check-ins: it is woken only by the queue, with job.py watch... | Active |
+| P40 | A worker deals with its own hung processes; the integrator hears only of a worker that ... | Active |
+| P41 | H059 includes the direct ID allocation sites in viewport/tools/, selection.gd and main.... | Active |
+| P42 | A brief for a job that touches saving, reloading or the worker link has a 'What can fai... | Active |
+| P43 | The integrator doesn't run a light /code-review on every merge; review stays as docs/in... | Active |
+| P44 | A brief's rule says what it's for as well as what to do. | Active |
+| P45 | Agents work in parallel by files, not topics, as P11 said (each job lists its Touches a... | Active |
+| P46 | A worker may update, without asking first, a tools/test_*.py check outside its Touches ... | Active |
+| P47 | A worker's question accepts follow-up answers until the worker reads the pending answers. | Active |
+| P49 | Once integrator review and tests pass, merge and push without stopping to ask: the inte... | Active |
+| P52 | The Gemini-integrator trial (P48) is closed: its work on main is kept, and the integrat... | Active |
+| P53 | William's gate on work is choosing which Work list items become jobs; once a job's revi... | Active |
+| P54 | The organization is the parent folder (01_Principles ... | Active |
+| P56 | The code (viewport/, worker/, tools/, tests/, the .command files) moves into Napkin/05_... | Active |
+| P57 | Each code base keeps its own job system (board, briefs, job tools, worktrees) since a j... | Active |
+| P58 | Organization is its own git repo with a private GitHub remote the integrator pushes to;... | Active |
+| P60 | Code base folders use the Organization's numbers, so a number means the same thing at b... | Active |
+| P61 | The first move takes decision-log.md and decision-archive.md into Napkin/03_Past_Decisi... | Active |
+| P62 | The Organization repo is named comitatus (private GitHub repo wweatherall/comitatus); t... | Active |
+| P63 | Job worktrees live in Organization/08_Code_Bases/.worktrees/<code base>/<id> (hidden, o... | Active |
+| P64 | The organization is named comitatus, and so is its folder: ~/Sites/comitatus (was ~/Sit... | Active |
+| P65 | Work list items (T) and open questions (Q) become one file each too, like rulings (T146... | Active |
+| P66 | Generated files in the comitatus repo (05_Jobs, 06_To-dos, the principles ranking) are ... | Active |
+| P69 | The organization's tools live in comitatus/09_Tools (a code base's own stay in its tool... | Active |
+| P70 | comitatus's principles (comitatus/01_Principles/principles.md) and the org chart (comit... | Active |
+| P71 | Personal time: a coder whose job comes back clean (merged without being returned) may s... | Active |
+| P73 | A worker doesn't ask the integrator before a change outside Touches that follows mechan... | Active |
+| P74 | The hopper brings in the integrator only when all work is paused: nothing in progress a... | Active |
+| P75 | The hopper's pace defaults to one at a time: a board without a Pace line, or with an unknown one, runs... | Active |
+| P78 | The hopper routes each job by quota: an agent at or under its floor of quota left (5-ho... | Active |
+| P79 | When a job stalls (the queue's deadline passes with no sign of life, most likely a perm... | Active |
+| P80 | When a worker asks William a question and he isn't there to answer, the integrator answ... | Active |
+| P84 | On William's word, the hopper watcher (or the integrator) can send a chosen job to a ch... | Active |
+| P85 | The hopper has two quota floors per agent, one for the 5-hour window and one for the we... | Active |
+| P86 | The hopper's animated picture has a colour for each agent: Claude orange; Codex (ChatGP... | Active |
+| P87 | The hopper's animated picture also shows the integrator at its desk, moving while a mer... | Active |
+| P88 | On William's word the hopper watcher (or the integrator) may send a job out now: SEND_A... | Active |
+| P89 | Jobs ask for a size, not an agent: the integrator writes each brief's For: as large, me... | Active |
+| P90 | No hand-written architecture map: ARCHITECTURE.md is deleted, with the Architecture: li... | Active |
+| P91 | Where the records live: the decision log is 03_Past_Decisions/ (one file per ruling, Wo... | Active |
+| P92 | A Work list item closes when its last job is written: that job's brief says Completes: ... | Active |
+| P93 | Worker feedback goes to a hopper job, not a to-do: at 10 unread entries the hopper queu... | Active |
+| P95 | A job's For: line is binding: a size (large, medium, small) and, optionally, a brand (c... | Active |
+| P96 | Probes persist: a job that measures or trials something commits its scripts (and builde... | Active |
+| P97 | The hopper starts an integrator only when no integrator is open: no claude process run ... | Active |
+| P98 | A merge runs the tests covering the files it changes, plus the dense quick set; a chang... | Active |
+| P99 | Heavy test processes share the machine's test lanes: at most TEST_LANES (6) run at once... | Active |
+| P100 | William's drawings saved on main (.FCStd under 04_Napkin_Drawings, new or changed) are ... | Active |
+| P102 | William's feedback bundles (H366) ride the worker-feedback digest (P93): each digest jo... | Active |
+| P103 | Coders make behaviour choices themselves: take your best guess from the principles and ... | Active |
+| P104 | Move from asking permission to asking forgiveness on scope: coders do more on their own. | Active |
+| P105 | The integrator may review a job's Changed from the brief: and Behaviour choices: lines ... | Active |
+| P106 | Any value William or the hopper watcher sets changes the programs' behaviour: a setting... | Active |
+| P107 | William's feedback from the app always becomes work: a job for the integrator or a code... | Active |
+| P108 | Worker feedback digests queue at 30 unread entries, not 10. | Active |
+| P109 | Touches decides routing; briefs keep For: for history. | Active |
+| P110 | The hopper starts one ChatGPT watcher through Codex. | Active |
+| P111 | Bug fixes and investigations always count as large. | Active |
 
 ## Open questions
 
@@ -372,7 +448,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T141 | William tries the Polygon tool by eye in a rebuilt app (tools/BUILD_THE_APP.sh). | Open |
 | T152 | Thin the tests without losing coverage: research how others do it (coverage-guided test... | Parked |
 | T153 | Generated tests: inputs made fresh each run (a random seed, printed so a failure can be... | Parked |
-| T164 | Find a home for (or delete) Napkin's three top-level reference docs: 'Codex's suggestio... | Open |
 | T165 | User test for William, one day after the fit rulings are built (I76, I77): try fits und... | Open |
 | T167 | William's notes from a session in Napkin (2026-11-28), as written: blue is select & 2D ... | Parked |
 | T168 | Keep the array when one copy inside it is moved: a FreeCAD array that holds a per-copy ... | Parked |
@@ -382,7 +457,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
-| T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Open |
 | T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Open |
 | T284 | Hardware feel test (Q4) check: macOS menu accelerator for Cmd+, may not open preference... | Open |
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
@@ -396,7 +470,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T341 | One test selection for every runner (from an outside review, 2026-12-11). | In progress |
 | T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | In progress |
 | T344 | Refresh the Mirror and Move recorded-suite references: H493, H494 and H495 each found b... | In progress |
-| T347 | A group's Properties (William 225834: 'it would be nice to have the clickable history l... | Open |
 | T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |
@@ -408,10 +481,11 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T411 | Record a merged Duet/GitHub PR in the coder stats as it lands (job_metrics.py record-pr... | Open |
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
+| T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
 
 ## Tunables
 
-<!-- Tunables generated by tools/tunables.py -->
+<!-- Tunables generated by 09_Tools/engine/tunables.py -->
 Generated from the definitions. Change the setting in the place named in **Change it in**, or edit its description and decision in the source marker.
 
 | Setting | Value | What it does | File | Decision | Change it in |
@@ -424,15 +498,11 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | BREATH_W | `2.4` | Breathing speed in radians per second. | viewport/waves.gd | W07 | Code |
 | cell_size | `0.016` | Size of the pigment cells, in metres. | viewport/waves.gd | W03 | Code |
 | CLOSE_WAIT_S | `10.0` | Closing a window waits this long (seconds) for FreeCAD to save the latest revision before asking Retry / Close without saving / Cancel. | viewport/save_prompts.gd | I55 | Code |
-| CODEX_COMPACT_TOKENS | `100_000` | Codex workers compact their context at this many tokens (0: off); Codex re-sends its whole context every step | tools/launch.py | T333, H482 | Code |
 | CURVED_GRID_FROM | `"edge"` | where s is counted from on a curved face: "edge" (the board's edge, the worker's frame start) or "middle" (the middle of the curve). William hasn't chosen | viewport/inference.gd | T401 | Code |
-| DEADLINE | `30 * 60` | The job queue's dead man's switch: a job in progress with no beat (job.py command, commit, test run) for this long is reported stale to the integrator. | tools/job.py | P24 | Code |
 | draft_alpha | `0.55` | Opacity of draft (unconfirmed) boards. | viewport/main.gd | W05 | Code |
 | DRAG_PX | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
 | EDGE_PX | `8.0` | On-edge snap radius on screen, pixels. | viewport/preferences.gd | I18 | Preferences |
 | EDGE_TAPER | `Vector3(0.5, 1.0, 6.0)` | Board edges' width at far distance, as a fraction of full width; near and far in metres from the camera | viewport/presenter.gd | T395 | Code |
-| FEEDBACK_DIGEST_AT | `30` | Unread worker feedback entries that queue a digest job | tools/job.py | P93, P108: William, 2026-12-13, 30, was 10 | Code |
-| FEEDBACK_QUIET_MINUTES | `30` | Minutes of quiet after William's last unread feedback bundle before queueing a digest job | tools/job.py | P93 | Code |
 | FIT_PAUSE_DEG | `2.0` | Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face | worker/plane_fit.py | I76 | Code |
 | GRID | `10.0` | Grid snap step in millimetres. Its built-in value follows the displayed grid. | viewport/preferences.gd | I03, I03b | Preferences |
 | Grid fade | `Vector2(dist * 1.5 + 0.5, dist * 3.5 + 1.5)` | Where the grid starts and finishes fading out. | viewport/camera_rig.gd | W12 | Code |
@@ -440,44 +510,17 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | GRID_LINE_PX | `1.0` | Width of grid lines, in points. | viewport/grid.gd | W12 | Code |
 | HOLD | `0.6` | Top of the breathing range (fraction of the wave's travel). | viewport/waves.gd | W07 | Code |
 | HOLD_MS | `300` | Rectangle, Push/Pull, Move: a press held this long also counts as a drag. | viewport/preferences.gd | I43 | Preferences |
-| HUNG_AFTER | `10 * 60` | job.py check flags a process from the job's worktree older than this as looking hung (and it no longer counts as a beat). | tools/job.py | P24 | Code |
 | IDLE_SAVE_S | `0.25` | Seconds of quiet before the worker autosaves. | worker/serve.py | A24 | `SERVE_IDLE_SAVE_S` environment variable |
 | INFER_DEG | `8.0` | Drag within this many degrees of an axis's on-screen direction to stick to it. | viewport/preferences.gd | I18 | Preferences |
-| integrator.integrator_quiet_minutes | `20` | Minutes of quiet used by the integrator lock and by notices sent to its window. | tools/hopper_settings.toml | T187, P74 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | LEAD | `0.10` | Seconds of look-ahead; cancels overshoot from the smoothing. | viewport/waves.gd | W09 | Code |
 | LINE_PX | `1.5` | Width of board edges, outlines and previews, in points (doubled on a Retina screen). | viewport/presenter.gd | W12 | Code |
-| MAX_JOBS | `1` | Jobs one worker session takes before job.py refuses the next and it asks William for a /clear. | tools/job.py | P37 | Code |
-| metrics.finding_margin | `0.20` | Relative worsening that triggers a scorecard finding. Any increase from zero qualifies. | tools/hopper_settings.toml | T186 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| metrics.plan_dollars_per_month | `200` | Monthly subscription price in dollars for an agent plan. | tools/hopper_settings.toml | T370 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| metrics.review_every | `10` | Merged jobs between reviews for William. | tools/hopper_settings.toml | T186 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| metrics.william_dollars_per_hour | `50` | Dollar value of an hour of William's time. | tools/hopper_settings.toml | T369, T370 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| metrics.william_minutes_per_bug | `15` | William's bug-hunting minutes per bug. | tools/hopper_settings.toml | T369, T370 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | MISMATCH_TOLERANCE_MM | `0.01` | Maximum difference in each board bounding box coordinate or typed length before the viewport records a mismatch. | viewport/mismatch_log.gd | T227 | Code |
-| models.claude | `"sonnet"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| models.codex | `"gpt-6.2-sol"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| models.gemini | `"gemini-4-hydrogen-medium"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| models.integrator | `"opus"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| models.watcher | `"gpt-6-luna"` | Model used when a route or launcher names no model. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| models.watcher_effort | `"low"` | Thinking level for the hopper watcher. | tools/hopper_settings.toml | P110 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin takes FreeCAD's version and moves its own actions to a branch of the history. | viewport/save_prompts.gd | A36, H640 | Code |
 | OVERLAY_BIAS | `0.001` | How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). | viewport/main.gd | W11, W12 | Code |
 | pigment_strength | `0.4` | Darkness of the pigment cells. | viewport/waves.gd | W03 | Code |
-| quota.gemini_fresh_minutes | `30` | Minutes a Gemini quota reading stays fresh. | tools/hopper_settings.toml | P78 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| quota_floor_5h.claude | `0.30` | Remaining fraction of the 5-hour quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| quota_floor_5h.codex | `0.31` | Remaining fraction of the 5-hour quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| quota_floor_5h.gemini | `0.15` | Remaining fraction of the 5-hour quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| quota_floor_weekly.claude | `0.30` | Remaining fraction of the weekly quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| quota_floor_weekly.codex | `0.03` | Remaining fraction of the weekly quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| quota_floor_weekly.gemini | `0.01` | Remaining fraction of the weekly quota at or below which a worker gets no job. | tools/hopper_settings.toml | P78, P85 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| random_routing.pool | `["claude:haiku", "claude:sonnet", "claude:opus", "gemini:gemini-4-hydrogen-medium", "gemini:gemini-4-neon-medium", "codex:gpt-6.1-terra", "codex:gpt-6-luna", "codex:gpt-6.2-sol"]` | Pool of agent:model entries for randomised routing. | tools/hopper_settings.toml | T367 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| random_routing.share | `0.10` | Fraction of non-brand jobs sent to a uniform pick from `pool`. | tools/hopper_settings.toml | T367 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | REJECT_DUR | `0.6` | Seconds for the red rejection wave. | viewport/waves.gd | W06 | Code |
 | RELEASE_DEG | `12.0` | Angle at which an inferred axis lets go (bigger than INFER_DEG so it doesn't flicker). | viewport/preferences.gd | I18 | Preferences |
 | REVEAL_ALPHA | `0.22` | how much of a board stays seen while a gesture shows what's behind it | viewport/presenter.gd | T378 | Code |
-| routes.bug | `["codex:gpt-6.3-astra:high", "gemini:gemini-4-neon-high", "claude:opus:high"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| routes.large | `["codex:gpt-6.2-sol", "gemini:gemini-4-hydrogen-medium", "claude:sonnet"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| routes.medium | `["gemini:gemini-4-hydrogen-medium", "claude:sonnet", "codex:gpt-6.2-sol"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
-| routes.small | `["gemini:gemini-4-hydrogen-medium", "claude:haiku", "codex:gpt-6-luna"]` | Worker routes in priority order for this job size. | tools/hopper_settings.toml | P89, P95 | `hopper_settings.toml` via `SAVE_THE_HOPPER_SETTINGS.py` |
 | save_check.BOX_TOLERANCE_MM | `1e-3` | a reopened object's bounding-box corner moving further than this counts as a change | worker/save_check.py | G09, T228 | Code |
 | save_check.VOLUME_TOLERANCE | `1e-6` | a reopened object's volume differing by more than this counts as a change | worker/save_check.py | G09, T228 | Code |
 | SAVE_CHECK_MAX_S | `600.0` | Maximum seconds a background save check can run. | worker/serve.py | T228, H281 | Code |
@@ -499,11 +542,9 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | TOOLBAR_ICON_PX | `30` | Toolbar icon size in pixels; the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/preferences.gd | I96, H327 | Preferences |
 | TRACKPAD_PX | `33.0` | Trackpad speed during orbit and pan. | viewport/preferences.gd | I22 | Preferences |
 | units.default | `null` | Default display units for new models. | viewport/preferences.gd | I63 | Preferences |
-| WATCH_POLL | `20` | How often job.py watch looks at the queue, and how often take --wait looks for a job. | tools/job.py | P24, P27 | Code |
 | WATCH_S | `0.25` | How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. | worker/serve.py | A36 | `SERVE_WATCH_S` environment variable |
 | Wave duration | `clampf(reach / 0.7, 0.5, 1.0)` | How long the front takes to cross a board. | viewport/waves.gd | W01 | Code |
 | WORKER_MAX_RESTARTS | `5` | Worker restarts allowed in a minute before Napkin gives up and says so. | viewport/worker_process.gd | A27 | Code |
-| WORKER_WAIT | `20 * 60` | How long job.py take --wait looks for a Ready job before it stops (exit 1). | tools/job.py | P27 | Code |
 | ZOOM_MAX_STEPS | `3.0` | One scroll event never zooms more than this many notches. | viewport/camera_rig.gd | I30 | Code |
 | ZOOM_STEP | `0.88` | Zoom per notch of a mouse wheel. Smooth-scrolling mice add up to the same per notch. | viewport/preferences.gd | I30 | Preferences |
 

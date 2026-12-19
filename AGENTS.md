@@ -7,40 +7,14 @@ This guide is shared by every agent: Claude loads it through `CLAUDE.md`, Codex 
 through `GEMINI.md` (its differences). Folder guides (`worker/CLAUDE.md`, `viewport/CLAUDE.md`,
 `viewport/tools/CLAUDE.md`) apply to every agent too.
 
-## Before changing behaviour, read the decision log
-Each ruling (`G` principle or `A`, `D`, `I`, `M`, `P`, `U`, `W`... decision), Work list item (`T`) and question (`Q`)
-has its own file under `03_Past_Decisions/` (`rulings/`, `work/`, `questions/`), except `Subject: Process` rulings,
-which live in `comitatus/03_Past_Decisions/rulings/` (T146). `03_Past_Decisions/decision-log.md` holds the generated
-indexes and the `Tunables` table; `decision-archive.md` indexes what's superseded, decided or done. Don't read them
-whole: `python3 tools/log.py show --top` (subjects and principles), `show <subject>`, `show <ID>`. Add entries with
-`RECORD_A_DECISION.py`, notes with `ADD_A_NOTE_TO_A_DECISION.py`, status with `log.py set`, principles (either level)
-with `../../09_Tools/ADD_A_PRINCIPLE.py`, never by hand. A change that contradicts a logged decision gets a new
-ruling naming the old one (P01); ask William before countermanding an Active decision.
-
-## Working with William
-- He wants a partner through the Work list one item at a time: say which item you're on, and finish it before the
-  next. The files carry the state, not the chat.
-- Behaviour choices: P103 (`BOARD.md` step 5).
-- Small fixes take the light path (P22): commit on `small-fixes` (Codex: `codex/small-fixes`) after the quick test,
-  no Work list row or handoff; the integrator merges it. List the fixes for him at the end of the session.
-- The AppKit rebuild (T25) waits for a working prototype.
-
-## Sessions
-- The hopper watcher (P110) starts with its own brief. It skips worker and integrator startup and never claims jobs.
-- Start: `python3 02_Habits/REMEMBER_WHO_YOU_ARE.py --role worker`; if William named you integrator,
-  `python3 ../../IM_THE_INTEGRATOR.py "<your session name>"` instead (Claude: ListAgents prints it).
-- The integrator is the one agent William named, holding the lock (P16, P19); only it merges and pushes, and its
-  work is in `docs/integrator.md`. Every other session except the watcher is a coder: "check the board" means follow `BOARD.md` with
-  `--as claude|codex|gemini`. Nothing Ready and you can't wait in the background: say so and stop.
-- Work only in your job's worktree; never switch branches in the main checkout. Merge main into an open job's
-  branch at least daily.
-- Commands that write `.git/`, push or launch windows (`GET_A_JOB.py`, `job.py test` / `wait`, `SUBMIT_JOB.py`,
-  `git commit` in a linked worktree, the integrator's lock and merge tools) run outside the sandbox.
-- A line starting `[from integrator ...]` mid-job is the integrator's word (also kept as `Messages:` in your brief):
-  follow it and say so in your response.
-- Commit with `git -c core.hooksPath=.githooks commit`. Scratch files and logs: P25.
-- Don't read big shared documents whole: read a ruling with `python3 tools/log.py show I34`; read
-  `Codex's suggestions.md`, `FREECAD_FEATURE_MAP.md` and `docs/protocol.md` by section.
+## How the work is organised
+Napkin is built by an organization, comitatus, and this checkout sits in it (`comitatus/08_Code_Bases/Napkin`; a job
+worktree in `comitatus/08_Code_Bases/.worktrees/Napkin/<id>`). Its process (reading and adding to the decision log,
+working with William, sessions, the board, the integrator) is in comitatus's `AGENTS.md`, and its tools are in
+`comitatus/09_Tools/engine/`. In commands, `$COMITATUS` is that comitatus folder; the launchers set it, and you can
+`export COMITATUS=<path>` yourself. Before changing behaviour, read the decision log (`03_Past_Decisions/`) as that
+guide says. A plain clone of Napkin without comitatus builds, runs and tests the same; only the organization's
+tools and commit hook are missing.
 
 ## How it works
 Each part has its own guide, loaded when you work in that folder: `worker/CLAUDE.md` (the FreeCAD side: modules,

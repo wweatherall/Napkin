@@ -266,7 +266,9 @@ if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return 0; fi
 
 cd "$(git rev-parse --show-toplevel 2>/dev/null || echo "$(dirname "$0")/..")" || exit 2   # the checkout you run it in
 # Only exit on the guard's refusal; an unavailable helper must not block tests.
-python3 tools/job.py guard-checkout
+ORG_JOB=""   # the organization's job tool (comitatus's engine, T330), when $COMITATUS names it
+[ -n "${COMITATUS:-}" ] && [ -f "$COMITATUS/09_Tools/engine/job.py" ] && ORG_JOB="$COMITATUS/09_Tools/engine/job.py"
+[ -z "$ORG_JOB" ] || python3 "$ORG_JOB" guard-checkout
 [ $? -eq 1 ] && exit 1
 set_test_tmpdir /tmp || exit 1
 OUT=$(make_test_output gate) || exit 1
@@ -303,7 +305,7 @@ QUICK_ARGS=()
 NAPKIN_SCENARIO_DEEP="$GATE_DEEP" run_stage "gate: quick test" run_logged "$OUT/quick.log" tools/quicktest.sh "${QUICK_ARGS[@]}"
 QRC=$?
 if [ "$QRC" -eq 0 ] && [ -n "$GATE_HEAD" ]; then
-  python3 tools/job.py record-test --commit "$GATE_HEAD" --clean "$GATE_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
+  [ -z "$ORG_JOB" ] || python3 "$ORG_JOB" record-test --commit "$GATE_HEAD" --clean "$GATE_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
 fi
 if [ "$TEST_SCOPE" = "tools" ] || [ "${GATE_FULL:-0}" != "1" ]; then
   FRC=0

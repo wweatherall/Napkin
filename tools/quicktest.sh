@@ -17,9 +17,15 @@
 #   tools/quicktest.sh --viewport-only  run the viewport lanes after the caller has checked parsing
 # If anything fails, run tools/fulltest.sh. Exit status 0 = all passed.
 cd "$(dirname "$0")/.."
+# The job queue is the organization's (comitatus's engine, T330): with $COMITATUS set and the engine there, guard
+# the checkout and record the result; otherwise skip both silently.
+ORG_JOB=""
+[ -n "${COMITATUS:-}" ] && [ -f "$COMITATUS/09_Tools/engine/job.py" ] && ORG_JOB="$COMITATUS/09_Tools/engine/job.py"
 # Only exit on the guard's refusal; an unavailable helper must not block tests.
-python3 tools/job.py guard-checkout
-[ $? -eq 1 ] && exit 1
+if [ -n "$ORG_JOB" ]; then
+  python3 "$ORG_JOB" guard-checkout
+  [ $? -eq 1 ] && exit 1
+fi
 START=$SECONDS
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
@@ -80,7 +86,7 @@ if [ "$TEST_SCOPE" = "tools" ]; then
   grep -vE "^features:" "$OUT/feature.log"
   echo "$(grep -E "^features:" "$OUT/feature.log" | sed 's/  (logs:.*//') | viewport: skipped (tools-only)  (logs: $OUT)"
   if [ $FT -eq 0 ] && [ -n "$QUICK_HEAD" ]; then
-    python3 tools/job.py record-test --commit "$QUICK_HEAD" --clean "$QUICK_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
+    [ -z "$ORG_JOB" ] || python3 "$ORG_JOB" record-test --commit "$QUICK_HEAD" --clean "$QUICK_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
   fi
   [ $FT -eq 0 ]
   exit $?
@@ -100,7 +106,7 @@ if [ "$VIEWPORT_ONLY" -eq 0 ] && [ -n "$NO_WIN_UNTIL" ] && [ "$(date +%s)" -lt "
   grep -vE "^features:" "$OUT/feature.log"
   echo "$(grep -E "^features:" "$OUT/feature.log" | sed 's/  (logs:.*//') | viewport: skipped (no windows until $(date -r "$NO_WIN_UNTIL" +%H:%M))  (logs: $OUT)"
   if [ $FT -eq 0 ] && [ -n "$QUICK_HEAD" ]; then
-    python3 tools/job.py record-test --commit "$QUICK_HEAD" --clean "$QUICK_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
+    [ -z "$ORG_JOB" ] || python3 "$ORG_JOB" record-test --commit "$QUICK_HEAD" --clean "$QUICK_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
   fi
   [ $FT -eq 0 ]
   exit $?
@@ -168,6 +174,6 @@ wait "$FEATURES"; FT=$?
 grep -vE "^features:" "$OUT/feature.log"
 echo "$(grep -E "^features:" "$OUT/feature.log" | sed 's/  (logs:.*//') | viewport: $Q  (logs: $OUT)"
 if [ $VP -eq 0 ] && [ $FT -eq 0 ] && [ "$LANE" -eq 0 ] && [ -n "$QUICK_HEAD" ]; then
-  python3 tools/job.py record-test --commit "$QUICK_HEAD" --clean "$QUICK_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
+  [ -z "$ORG_JOB" ] || python3 "$ORG_JOB" record-test --commit "$QUICK_HEAD" --clean "$QUICK_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true
 fi
 [ $VP -eq 0 ] && [ $FT -eq 0 ]
