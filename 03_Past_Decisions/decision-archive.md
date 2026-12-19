@@ -495,6 +495,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T421 | Finish separating comitatus from Napkin: org records (board, briefs, job stats, feedbac... | Done |
 | T422 | The merge tool numbers the protocol version, and the version history is generated, not ... | Done |
 | T423 | Learn when each coder's quota really comes back: OpenAI's and Google's listed reset tim... | Done |
+| T424 | Fewer commits: squash-merge each job (one commit on main with its records), keep high-f... | Done |
 
 ## Details
 
