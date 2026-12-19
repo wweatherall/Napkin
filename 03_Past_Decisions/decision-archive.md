@@ -484,6 +484,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T412 | your call: two choices from the H637 probe. | Done |
 | T413 | Plain Napkin: when FreeCAD saves the model, turn what it can into Napkin actions on the... | Done |
 | T414 | Bug: Move's prediction is wrong for a board that follows the moved one (b3 off by 304.8... | Done |
+| T415 | Check: do Push/Pull and profile cuts on a fillet's or chamfer's own face share H629's f... | Done |
 | T417 | Napkin's unsaved actions go to a history branch when FreeCAD saves the same file (A72),... | Done |
 
 ## Details

@@ -10,9 +10,10 @@ alike; machine standards and threads are a later job. `ModelThread` stays False 
 A blind hole has a flat bottom (`DrillPoint = Flat`), as a Forstner or brad-point bit leaves it and as the draft
 draws it. A through hole is `ThroughAll`, so it stays through when the board gets thicker.
 A linked copy's hole goes into its definition (every copy follows), a mirror's into its source, as Push/Pull's
-cuts do (`edit_frame`); the Hole goes in before trailing fillets and chamfers, which are put back on top (H394),
-unless it is drilled into a face one of them made (a rounded edge's side, a chamfer): that face isn't there before
-them, so the Hole goes on top of them (H629). A centre off the face, or a hole that leaves the finished board's
+cuts do (`edit_frame`); the Hole goes last, on top of every fillet, chamfer and edge profile (T415, which
+replaces H394's "under the dress-ups" and H629's exception for a hole on a dress-up's own face): a later dress-up
+goes in under the holes and a later push under both (fillet.py `trailing_dressups`), unless the hole is baked in
+(`op_bake`). A centre off the face, or a hole that leaves the finished board's
 volume unchanged, is refused saying why (G10).
 Round sides (T336): a hole also goes into a FreeCAD Cylinder face (a dowel's side, a rounded edge), anywhere round
 it. The centre is put on the exact surface and the hole drills against the surface's own normal there, so it points
@@ -179,13 +180,7 @@ class HoleActions:
         volume_before = c.Tip.Shape.Volume       # the board as it is: what the hole must take something from (G10)
         local_c = fr.pt(center)
         local_n = unit(fr.dir(n))
-        pre_tip, dressups = self.trailing_dressups(c)
-        captured = None
-        if dressups and pre_tip is not None and _on_surface(pre_tip.Shape, local_c):
-            captured = self.capture_dressup_stack(dressups)
-            c.Tip = pre_tip
-            self.doc.recompute()
-        lp = self.under_row(c)                   # a row's host: the hole goes in before the pattern
+        lp = self.under_row(c)                   # holes go last (T415); a row's host: before the pattern
         name = hole_label(op)
         if not flat and spec["cut"] == "countersink":
             # Avoid a point tangency between the cutter cap and the curved wall
@@ -228,9 +223,7 @@ class HoleActions:
             status = getattr(h, "getStatusString", lambda: "")()
             detail = f" ({status})" if status and status != "Valid" else ""
             raise OpError(f"FreeCAD couldn't drill {name} in {label}{detail}", about=[bid])
-        if captured:
-            self.replay_dressup_stack(c, bid, captured, face_shift=None)
-        if volume_before - c.Tip.Shape.Volume < 1e-6:   # the finished board, dress-ups put back (H629)
+        if volume_before - c.Tip.Shape.Volume < 1e-6:   # the finished board (H629)
             raise OpError(f"{name} misses {label}: it would remove nothing", about=[bid])
         changed = []
         self.add_edited(changed, bid, c, board)

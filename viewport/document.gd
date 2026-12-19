@@ -53,7 +53,7 @@ const OP_PREFIXES := {
 	"new_board": "nb", "push_pull": "pp", "resize_stock": "rs", "loft": "lf", "sweep": "sw",
 	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "fillet": "fl", "chamfer": "ch", "profile_cut": "pc", "profile_add": "pa", "solid": "sb", "rotate": "rt", "hole": "hl",
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del", "set_board_tip": "st",
-	"board_apply_step": "ap",
+	"board_apply_step": "ap", "bake": "bk",
 }
 
 const ModelHistoryTree := preload("res://model_history_tree.gd")
