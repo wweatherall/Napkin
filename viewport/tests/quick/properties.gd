@@ -756,6 +756,7 @@ func _assembly_position_properties() -> void:
 	harness._ok("T347 the Model history names a group click as the group's step, over both boards",
 		said.get("text", "").contains("2 objects") and said.get("value", "") == "Group step 2", said)
 	await _settle()
+	await _wave_done()
 	harness._ok("T347 FreeCAD agrees: the group is at step 2 with the cut gone", _history_title() == "Group history (Step 2 of 3)"
 		and _solid_green_at() == [2], [_history_title(), _solid_green_at(), cut_len])
 	m.undo()
