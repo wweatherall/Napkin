@@ -1604,3 +1604,7 @@
 ### 2026-12-19 08:40 — H642 (claude, 2498a1bd-d5e8-46ba-97cb-b796fa09d302, first submit)
 - **How was working on this job in our code base?** Brief said Touches excluded the comitatus engine it needed; the scope wait fixed that in one round, and the split into (a)/(b) was the right size. test_handoff silently needed records.py copied into its scratch engine, and the companion worktree can't run the comitatus tests at all (no code base beside it): I laid my files over a clone of main to test.
 - **Any improvements you can think of?** Let a comitatus companion run RUN_THE_TESTS.py (symlink or COMITATUS_CODE_BASE default); have take add comitatus Touches when a brief says engine; a guard that scratch-engine copy lists in tests include every sibling module.
+
+### 2026-12-19 09:08 — H646 (claude, acffd0f2-4d96-4eb1-b7a9-7e92fcd3f05e, first submit)
+- **How was working on this job in our code base?** The brief was clear and the seven listed entries were enough to check without opening the file. Most claims were one grep each against main; the only slow part was the William bundle, which needed a look at the markup to understand what the dots were.
+- **Any improvements you can think of?** 1) A digest prints closed-in or open beside each entry, so nobody re-checks a closed one (H635 again). 2) The runner's summary tag ignores names with underscores, so an underscore test reports 'did not finish' (H639); allow _ in the tag. 3) Print the real exception when freecadcmd reports it (H640).
