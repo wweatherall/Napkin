@@ -40,6 +40,7 @@ PROJECT_DIR = ".napkin"
 MANIFEST = "files.json"
 PARTS = "parts"
 SET_ASIDE = "set aside"
+MAX_STEM_BYTES = 200    # room under a disk's 255-byte names for " 99" and ".saving.FCStd"
 _UNSAFE = re.compile(r'[\x00-\x1f\x7f/\\:*?"<>|]+')     # what a Mac or Windows disk won't take in a name
 _NAME_REF = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*\.")
 _SIG_CACHE = {}         # model path -> {unit key: signature last written}, so an unchanged part isn't rewritten
@@ -67,7 +68,10 @@ def file_stem(label, taken):
     """A file name from a board's name, any letters kept but what a disk won't take in a name (/ : and the like);
     unique among `taken` ignoring case (a Mac's disk ignores it)."""
     stem = unicodedata.normalize("NFC", _UNSAFE.sub("", label or "")).strip(" .") or "Part"
-    stem = stem[:80].rstrip(" .")
+    stem = stem[:80]
+    while len(stem.encode("utf-8")) > MAX_STEM_BYTES:      # a disk caps a name in bytes (255), with ".saving.FCStd"
+        stem = stem[:-1]
+    stem = stem.rstrip(" .") or "Part"
     out, n = stem, 2
     while out.lower() in taken:
         out, n = f"{stem} {n}", n + 1
@@ -309,7 +313,8 @@ def signature(model, units):
                           for bid, obj in unit["boards"]))
         elif unit["bodies"] and not unit.get("plain"):
             part = (unit["label"], tuple((b.Name, b.Label, _local_fingerprint(b), getattr(b, "SSMaterial", ""),
-                                          tuple(getattr(b, "SSGrain", None) or ())) for b in unit["bodies"]))
+                                          tuple(getattr(b, "SSGrain", None) or ()), _made_by(b))
+                                         for b in unit["bodies"]))
         else:                                    # plain solids are written where the boards are
             part = (unit["label"], tuple((bid, obj.Label, shape_fingerprint(_world(model, obj)))
                                          for bid, obj in unit["boards"]))
@@ -317,6 +322,13 @@ def signature(model, units):
                       for bid, obj in unit["boards"])
         sig[key] = (part, where)
     return sig
+
+
+def _made_by(body):
+    """The actions that made a Body's features: a step undone and done again the same is a new action, so the part
+    file's own history changes though its solid doesn't."""
+    import part_history
+    return tuple(sorted(part_history._feature_ops(body)))
 
 
 def _frame(model, unit):
@@ -616,8 +628,9 @@ def write_project(session):
             hidden = {bid for bid, obj in units[key]["boards"] if _hidden(obj)}
             if units[key]["group"] is not None:     # one Link for the group: hidden only when all of it is (each
                 hidden = {placements[key][0][0]} if len(hidden) == len(units[key]["boards"]) else set()   # hidden
-            links += [(bid, units[key]["label"], pl, rel, target, bid in hidden)      # board is hidden in its file)
-                      for bid, pl, target in placements[key]]
+            names = {} if units[key]["group"] is not None else {bid: obj.Label for bid, obj in units[key]["boards"]}
+            links += [(bid, names.get(bid) or units[key]["label"], pl, rel, target, bid in hidden)   # board is hidden
+                      for bid, pl, target in placements[key]]                                         # in its file)
         wanted_lower = {rel.lower() for rel in wanted}
         # parts the model no longer has, and files dropped into parts/ by hand (set aside, so the window's notice holds)
         for rel in sorted((set(files) | set(_project_files_on_disk(folder))) - set(wanted) - {assembly_rel}):

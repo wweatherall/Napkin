@@ -417,10 +417,17 @@ block = history_of("block.FCStd")[0]
 check("a board drawn on another part's face starts its history on that plane, written out, and a property edit "
       "names the part file's own Pad", [o["id"] for o in block] == ["br", "bp", "pe"] and "on" not in block[0]["plane"]
       and block[2]["object"] != "" and history_of("block.FCStd")[1], block)
+ops.append(dict(id='nm2', type='rename', kind='board', object_id='side2', label='Right side'))
+s.sync(ops)
+s.save()
+pf.write_project(s)
 close_all()
 adoc = App.openDocument(os.path.join(folder, "Edits.FCStd"))
 file_of = {l["board"]: l["file"] for l in json.loads(adoc.Meta["NapkinProject"])["links"]}
+link_names = {l.NapkinBoard: l.Label for l in adoc.getObject("Assembly").Group if l.TypeId == "App::Link"}
 close_all()
+check("a copy renamed after it was copied keeps its name on its own Link in the Assembly, not in the shared file",
+      link_names.get("side2") == "Right side" and link_names.get("side") == "Left side", link_names)
 side = history_of(os.path.basename(file_of["side"]))[0]
 check("rename, paint and a chamfer stay in the board's history; its copy is a Link, and a hole drilled in the copy "
       "lands in the shared part file", [o["id"] for o in side] == ["sider", "sidep", "nm", "pt", "ch", "hl2"]
@@ -449,6 +456,8 @@ note = pf.write_project(s)
 check("moving and turning a group keeps its boards' own histories (the group's moves go to the Assembly)",
       not note["no_history"].get("parts/shelf.FCStd") and not note["no_history"].get("parts/block.FCStd")
       and "parts/shelf.FCStd" not in note["written"], note)
+check("a file name keeps under a disk's byte limit for a name in emoji (255 bytes, with '.saving.FCStd')",
+      len(pf.file_stem("\U0001F600" * 80, set()).encode()) <= pf.MAX_STEM_BYTES)
 check("a pull on a board's own face, before and after the board was turned, is in its history",
       [o["id"] for o in history_of("leg.FCStd")[0]] == ["legr", "legp", "lf1", "lf2"]
       and not note["no_history"].get("parts/leg.FCStd"), (history_of("leg.FCStd"), note))

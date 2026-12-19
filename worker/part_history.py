@@ -87,6 +87,25 @@ def _pushed(op):
     return target.get("rect", "") if isinstance(target, dict) else ""
 
 
+def _membership(ops, bids, always):
+    """{action ID: the groups the part's boards were in just before it}, read forward through the history: a group
+    made of them (or of a group they're in) takes them in, an ungroup of them or of their group lets them go. A group
+    they're in now that no action made (`always`) counts throughout."""
+    made = {op.get("new_id") for op in ops if op.get("type") == "make_assembly"}
+    keep = {g for g in always if g not in made}
+    now, out = set(keep), {}
+    for op in ops:
+        out[op.get("id")] = set(now)
+        kind, targets = op.get("type"), _names(op, "targets")
+        if kind == "make_assembly" and (bids | now) & targets and isinstance(op.get("new_id"), str):
+            now.add(op["new_id"])
+        elif kind == "ungroup":
+            if bids & targets:
+                now = set(keep)
+            now -= targets
+    return out
+
+
 def _groups_of(model, unit):
     """The IDs of the groups the part's boards sit in (a move or turn of one moves them)."""
     out = set()
@@ -304,8 +323,8 @@ def derive(model, applied, unit, placements):
     made = _feature_ops(definition)
     by_id = {op.get("id"): op for op in ops}
     # The part's own actions: what made its features, the drawings they pushed, and edits naming its boards
-    groups = _groups_of(model, unit) | {op.get("new_id") for op in ops if op.get("type") == "make_assembly"
-                                         and bids & _names(op, "targets") and isinstance(op.get("new_id"), str)}
+    in_groups = _membership(ops, bids, _groups_of(model, unit))
+    groups = set().union(*in_groups.values()) if in_groups else set()
     after_sharing, shared = set(), False
     for op in ops:                                  # from the first copy or component on, the board is a Link
         if not shared and ((op.get("type") in PLACING and op.get("copy") and bids & _names(op, "new_ids"))
@@ -364,9 +383,10 @@ def derive(model, applied, unit, placements):
         oid = op.get("id")
         targets = _names(op, "targets") | ({op["body"]} if isinstance(op.get("body"), str) else set())
         touched = bids & (targets | _names(op, "new_ids"))
-        if groups & targets:                        # a group moved or turned: its boards went with it
+        if in_groups.get(oid, set()) & targets:     # a group the boards were in then moved or turned: they went too
             touched = set(bids)
-        if op["type"] in PLACING and (oid in mine or groups & _names(op, "targets")):
+        moved_group = in_groups.get(oid, set()) & _names(op, "targets")
+        if op["type"] in PLACING and (oid in mine or moved_group):
             for bid in _names(op, "new_ids") & bids:
                 pose.pop(bid, None)                 # a copy: it didn't stand anywhere before this
             if not op.get("copy"):
