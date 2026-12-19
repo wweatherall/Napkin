@@ -155,6 +155,8 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		if piece.get("remove", false):
 			if not bodies.has(op.id): bodies[op.id] = {}
 			bodies[op.id][piece.body_id] = {"remove": true, "replace": true}
+			for old in pres.m.bodies_root.find_children(piece.body_id, "MeshInstance3D", true, false):
+				old.visible = false      # gone at once, as a replaced board is (T280: a row's last copies)
 			continue
 		var tris: PackedVector3Array = piece.tris
 		var surface := MeshInstance3D.new()

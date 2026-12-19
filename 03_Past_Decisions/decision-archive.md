@@ -374,6 +374,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Done |
 | T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Done |
 | T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | Done |
+| T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Done |
 | T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Done |
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
 | T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | Done |

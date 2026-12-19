@@ -247,6 +247,7 @@ func _ready() -> void:
 	doc.op_added.connect(pres.profiles.region_pushed)
 	properties = PropertiesController.new(doc, sel, ui.properties_panel)
 	properties.rotation_prediction = tools["rotate"].property_prediction
+	properties.triangles = func(id: String) -> PackedVector3Array: return pres.body_tris.get(id, PackedVector3Array())
 	properties.light_tokens = pres.light_tokens
 	pres.ties.tape_broken.connect(ui.properties_panel.crumble_chip)
 	properties.rotation_drafted.connect(pres.show_selection)

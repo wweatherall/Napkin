@@ -626,9 +626,23 @@ func _panel_values() -> void:
 	# H292 (T237): Number typed in the panel adds copies at the end of the row in one op, and undo takes them back.
 	var ops_before: int = m.doc.ops.size()
 	panel.submit_value(_value(panel, "array/number"), "6")
+	var drafted: Dictionary = m.pres.draft_layer.bodies.get(m.doc.ops.back().id, {})
+	var new_ids: Array = m.doc.ops.back().get("new_ids", [])
+	harness._ok("T280 typing Number 6 drafts the two new copies before FreeCAD answers",
+		m.doc.ops.back().type == "array_number" and new_ids.size() == 2
+		and new_ids.all(func(b): return drafted.has(b)), [drafted.keys(), new_ids])
+	var draft_boxes := {}
+	for b in drafted:
+		var box := AABB(drafted[b].tris[0], Vector3.ZERO)
+		for p in drafted[b].tris: box = box.expand(p)
+		draft_boxes[b] = [snappedf(box.position.x, 0.01), snappedf(box.position.y, 0.01), snappedf(box.position.z, 0.01),
+			snappedf(box.end.x, 0.01), snappedf(box.end.y, 0.01), snappedf(box.end.z, 0.01)]
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	var made: Array = m.doc.ops.back().get("new_ids", [])
+	harness._ok("T280 the drafted copies stand where FreeCAD puts them",
+		made.all(func(b): return draft_boxes.get(b, []) == harness._bbox(b)),
+		[draft_boxes, made.map(func(b): return harness._bbox(b))])
 	harness._ok("H292 typing Number 6 adds two copies at the end of the row in one op",
 		m.doc.ops.size() == ops_before + 1 and m.doc.ops.back().type == "array_number" and made.size() == 2
 		and harness._bodies().size() == 6

@@ -1807,7 +1807,8 @@ func submit_value(entry: Dictionary, text: String) -> void:
 			status.visible = true
 			return
 		edit_requested.emit({"type": "array_number", "body": change.body, "row": change.row, "number": int(typed),
-			"adding": maxi(int(typed) - int(change.number), 0)})
+			"adding": maxi(int(typed) - int(change.number), 0), "was": int(change.number),
+			"respace": entry.get("respace")})
 		return
 	if str(change.get("type", "")) == "move":
 		if not length.get("ok", false):
