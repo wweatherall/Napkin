@@ -19,6 +19,8 @@ var _panel: PropertyPanel
 var _snapshot_seq := -1
 var _scrub_op := {}     # the latest Board history click's op, whose answer ends the wave on its button (H425)
 var _finish_reference_click := false
+var _asked_unit := ""     # the group whose Properties was last asked for ("" for a board), T347
+var _shown_unit := ""     # the group whose Properties is on show
 
 
 func _init(document: Document, selection: Selection, panel: PropertyPanel) -> void:
@@ -47,9 +49,21 @@ func has_current_snapshot() -> bool:
 
 
 func _on_selection_changed() -> void:
-	# When you leave a board, its Board history clicks become one Undo step (U06).
+	# When you leave a board, its Board history clicks become one Undo step (U06). A group's clicks are a run of their
+	# own (T347), so leaving the group for one of its boards merges them too.
 	var picked := _selection.selection
-	_document.merge_board_scrubs(picked[0] if not _selection.inspection_unit().is_empty() else "")
+	var unit := _selection.inspection_unit()
+	var keep := ""
+	if not unit.is_empty():
+		# The run's key is the one this selection's clicks get: a group's (`Document.group_key`) only when its clicks
+		# name boards, known once that group's Properties is on show; a group not yet on show matches no run (a new
+		# view merges the old one).
+		keep = picked[0]
+		if _group_request(unit):
+			var members := _panel.step_members(1) if _shown_unit == str(unit.id) else {}
+			if _shown_unit != str(unit.id): keep += " group ?"
+			elif not members.is_empty(): keep += Document.group_key(members)
+	_document.merge_board_scrubs(keep)
 	request()
 
 
@@ -78,9 +92,16 @@ func request() -> void:
 		return
 	_panel.message("Reading properties…")
 	var fields := {"body": body}
-	if unit.kind != "board" and not (unit.kind == "component" and _selection.selection.size() == 1):
+	_asked_unit = ""
+	if _group_request(unit):
 		fields["group"] = {"kind": unit.kind, "members": unit.bodies, "source": unit.id}
+		_asked_unit = str(unit.id)
 	_document.requests.ask("inspect_properties", fields)
+
+
+func _group_request(unit: Dictionary) -> bool:
+	"""Whether Properties reads this unit as a group (one picked component reads as its board)."""
+	return unit.kind != "board" and not (unit.kind == "component" and _selection.selection.size() == 1)
 
 
 func on_reply(resp: Dictionary) -> void:
@@ -97,6 +118,7 @@ func on_reply(resp: Dictionary) -> void:
 		if row.branch or row.get("diagnostic", false) or row.get("active", false): continue
 		if tree.selectable(row.id) and _document.branch_affects(row.id, body):
 			branches.append(row.id)
+	_shown_unit = _asked_unit
 	_panel.display(resp.properties.merged({"branch_steps": branches}) if not branches.is_empty() else resp.properties)
 
 
@@ -151,7 +173,7 @@ func _scrub_board(body: String, step: int, from_step: int) -> void:
 	leave it (U06, `_on_selection_changed`). Unlike a typed value it doesn't wait for FreeCAD: the panel already
 	shows the step."""
 	if _selection.selection.is_empty() or _selection.selection[0] != body: return
-	_scrub_op = _document.scrub_board(body, step, from_step)
+	_scrub_op = _document.scrub_board(body, step, from_step, _panel.step_members(step))
 
 
 func _apply_board_step(body: String, step: int, at: int, step_ops: Array) -> void:
@@ -192,12 +214,12 @@ func _select_from_panel(action: String, bid: String) -> void:
 
 func on_history_undone(op: Dictionary) -> void:
 	if Document.BOARD_HISTORY_OPS.has(op.get("type", "")):
-		_panel.show_step(str(op.body), int(op.get("prev_step", 0)))
+		_panel.show_step(str(op.body), int(op.get("prev_step", 0)), op.get("members", {}))
 
 
 func show_history_tip(op: Dictionary) -> void:
 	if Document.BOARD_HISTORY_OPS.has(op.get("type", "")):
-		_panel.show_step(str(op.body), _step_shown(op))
+		_panel.show_step(str(op.body), _step_shown(op), op.get("members", {}))
 
 
 static func _step_shown(op: Dictionary) -> int:
@@ -211,7 +233,7 @@ func outline_history_step(id: String) -> void:
 	var keys := [op.id] if not op.is_empty() else []
 	if op.has("object"): keys.append("feature:" + str(op.object))
 	if op.get("type", "") == "set_board_tip":
-		var feature := _panel.history_feature(str(op.body), int(op.step))
+		var feature := _panel.history_feature(str(op.body), int(op.step), op.get("members", {}))
 		if not feature.is_empty(): keys.append("feature:" + feature)
 	_panel.outline_history_step(keys)
 

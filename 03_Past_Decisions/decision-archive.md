@@ -428,6 +428,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T343 | Polar rows: Delete and Make Unique (found by H494 and H495; wrong before and after both). | Done |
 | T345 | Linked values the way a spreadsheet links cells (William's model: Apple Numbers): in a ... | Done |
 | T346 | Four bugs from William's feedback, 2026-12-11 22:54-23:02, all in ~/Documents/Napkin/Un... | Done |
+| T347 | A group's Properties (William 225834: 'it would be nice to have the clickable history l... | Done |
 | T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Done |
 | T349 | Mirror suite: press Escape twice after a typed value (T319 made one Escape clear the ke... | Done |
 | T350 | Snap: the straight-edge fallback H397 added to inference.gd snap() runs for any picked ... | Done |

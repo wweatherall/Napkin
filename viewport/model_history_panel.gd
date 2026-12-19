@@ -404,7 +404,7 @@ func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
 	var source: Dictionary = _document.model_history_tree.nodes.get(node.get("from", ""), {})
 	if node.has("from") and source.has("op"): node = source
 	var verb: String = ACTIONS.get(type, type.capitalize())
-	var object := _action_object(node, _object_id(op), op.get("targets", []).size())
+	var object := _action_object(node, _object_id(op), op.get("targets", op.get("members", [])).size())
 	var value := ""
 	match type:
 		"rect":
@@ -432,7 +432,7 @@ func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
 			elif value.is_empty() and op.has("angle"):
 				value = "%s°" % str(snappedf(float(op.angle), 0.01))
 		"solid": verb = str(op.get("kind", "Combine")).capitalize()
-		"set_board_tip": value = "Step %d" % int(op.step)
+		"set_board_tip": value = ("Group step %d" if op.has("members") else "Step %d") % int(op.step)
 		"hide":
 			if not op.get("hidden", true): verb = "Show"
 		"rename": value = str(op.get("label", ""))

@@ -79,7 +79,7 @@ def _sample_value(spec, fname=""):
         return {"a": {"point": [0, 0, 0], "body": "sample_body"}, "b": {"point": [100, 0, 0]}}
     if kind == "PropertySnapshot":
         return {"value": "sample", "expression": ""}
-    if kind in ("any", "CutRef", "AssemblyCopyIds", "[EdgeRef]", "[op]"):
+    if kind in ("any", "CutRef", "AssemblyCopyIds", "[EdgeRef]", "[op]", "BoardSteps"):   # BoardSteps: set by its op (T347)
         return None
     raise ValueError(f"unsupported contract field kind: {kind!r}")
 
@@ -181,6 +181,8 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op.update(kind="board", object_id=_make_board(m, "named"))
     elif op_type == "set_board_tip":      # T312: a board's one shape step (past the end means its last)
         op.update(body=_make_board(m, "stepped"), step=1)
+        if include_optional:              # T347: a group's click names each board's own step
+            op.update(members={op["body"]: 1, _make_board(m, "stepped_too", origin_x=250.0): 1})
     elif op_type == "board_apply_step":   # H446: a board with a cut, shown at step 1; the cut applied on its own
         bid = _make_board(m, "applied")
         rid, pid = _next_tag("r_cut"), _next_tag("pp_cut")
