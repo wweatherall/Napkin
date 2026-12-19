@@ -17,10 +17,8 @@ from collections import Counter
 from difflib import SequenceMatcher
 from pathlib import Path
 
-import tunables
-
 ROOT = Path(__file__).resolve().parent.parent
-GUIDES = ("AGENTS.md", "BOARD.md", "docs/integrator.md", "docs/testing.md", "worker/CLAUDE.md",
+GUIDES = ("AGENTS.md", "BOARD.md", "docs/testing.md", "worker/CLAUDE.md",
           "viewport/CLAUDE.md", "viewport/tools/CLAUDE.md", "docs/protocol.md", "tools/README.md")
 BREAK = re.compile(r"^\s*(#|[-*+] |\d+[.)] |\||>|$)")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
@@ -93,6 +91,25 @@ def overlaps(guides, ratio=0.8, min_words=6):
     return found
 
 
+class Tunable:
+    def __init__(self, name, file):
+        self.name, self.file = name, file
+
+
+def tunable_rows(root=ROOT):
+    """The tunables named in the decision log's generated Tunables table (its Setting and File columns)."""
+    log = root / "03_Past_Decisions" / "decision-log.md"
+    rows, inside = [], False
+    for line in (log.read_text().splitlines() if log.is_file() else ()):
+        if line.startswith("## "):
+            inside = line.strip() == "## Tunables"
+        elif inside and line.startswith("| ") and not line.startswith(("| Setting ", "|---")):
+            cells = [c.strip() for c in line.strip().strip("|").split(" | ")]
+            if len(cells) >= 4:
+                rows.append(Tunable(cells[0], cells[3]))
+    return rows
+
+
 def copied_values(guides, rows):
     """Find likely numeric copies next to known names, including stale numbers."""
     number = r"[-+]?\d+(?:\.\d+)?(?:e[-+]?\d+)?\b"
@@ -133,7 +150,7 @@ def main(argv=None):
             print(f"    {sb}")
     print(f"{len(found)} sentence(s) found in two guides (ratio >= {args.ratio}, {args.min_words}+ words);"
           " advice only: move each to one spot and point to it.")
-    for file, line, row in copied_values(guides, tunables.collect(ROOT)):
+    for file, line, row in copied_values(guides, tunable_rows()):
         print(f"{file}:{line}: cite {row.name} by name. Its definition is in {row.file}.")
     return 0
 

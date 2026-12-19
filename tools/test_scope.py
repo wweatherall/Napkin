@@ -20,20 +20,16 @@ EXCLUDED_TOOLS = {
     "tools/featuretest.sh",
     "tools/parsecheck.sh",
     "tools/build_app.sh",
-    "tools/start_worker.sh",
     "tools/compare_suites.py",
     "tools/length_cases.py",
     "tools/test_scope.py",
     "tools/CHECK_THE_SCRIPTS_PARSE.sh",
     "tools/BUILD_THE_APP.sh",
-    "tools/START_A_WORKER.sh",
     "tools/COMPARE_TEST_SUITES.py",
     "tools/CHECK_TYPED_LENGTHS_AGAINST_FREECAD.py",
 }
 
 TOOLS_DIRS = (
-    ".githooks/",
-    "02_Habits/",
     "01_Principles/",
     "03_Past_Decisions/",
     "docs/",

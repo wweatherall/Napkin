@@ -1245,11 +1245,13 @@ def main(argv=None):
 
 
 def report_metric_findings(directory, journal, modules, selected):
+    """Job metrics are the organization's (comitatus's engine, T330): with $COMITATUS set and the engine there, ask
+    it for findings from this run's journal; otherwise skip quietly. Never imports the engine (org -> app only)."""
+    engine = os.path.join(os.environ.get("COMITATUS", ""), "09_Tools", "engine", "job_metrics.py")
+    if not os.environ.get("COMITATUS") or not os.path.isfile(engine):
+        return
     try:
-        import job_metrics
-
-        saved = saved_results(journal, modules)
-        job_metrics.after_mutation(ROOT, directory, [saved[m.id] for m in selected if m.id in saved])
+        subprocess.run([sys.executable, engine, "findings", "--mutation", str(journal)], cwd=ROOT, timeout=600)
     except Exception as exc:
         print(f"mutate: job metrics findings failed: {exc}", file=sys.stderr)
 

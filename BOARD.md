@@ -12,9 +12,9 @@ You're a worker: one job, then stop. Only the integrator merges or pushes (P16).
 main checkout: read there, but run everything else as `cd /Users/Will/Sites/comitatus/08_Code_Bases/.worktrees/Napkin/<id> && ...`, in your job's
 worktree (T102).
 
-1. `python3 tools/GET_A_JOB.py --as claude` (or `--as codex` / `--as gemini`, outside sandbox if `.git/` is sandboxed)
+1. `python3 "$COMITATUS"/09_Tools/engine/GET_A_JOB.py --as claude` (or `--as codex` / `--as gemini`, outside sandbox if `.git/` is sandboxed)
    makes your job's worktree and branch and prints the full handoff entry — keep it in context instead of re-reading
-   the file later (a returned job comes first). Nothing Ready: run `python3 tools/GET_A_JOB.py --wait` in the
+   the file later (a returned job comes first). Nothing Ready: run `python3 "$COMITATUS"/09_Tools/engine/GET_A_JOB.py --wait` in the
    background; if it gives up (20 min), tell William. Nothing Ready (or it gave up): say so and end your session (H529), so the hopper can close your window.
 2. Read the Notes at the bottom for anything addressed to you. Follow the brief's `Reading path:` and batch
    independent searches and file-slice reads in one turn; read `AGENTS.md` only for a rule `startup.py`, `BOARD.md`
@@ -22,22 +22,22 @@ worktree (T102).
 3. Work in the files on the job's Touches line; for any other file, step 5 says when to just do it and when to ask (P104).
    One exception (P46): a `tools/test_*.py` check that only asserts on output your job changes (a message, a
    printed line) you update without asking, and name it in a `Changed from the brief:` line.
-   A job on our own workflow tools (tools/, 02_Habits/) writes no new tests (G15), except for the merge, the
-   integrator lock, ID numbering and test selection (tools/test_integrate.py, test_integrator.py, test_number_ids.py,
+   A job on our own workflow tools (comitatus's 09_Tools/engine/, 02_Habits/) writes no new tests (G15), except for the merge, the
+   integrator lock, ID numbering and test selection (comitatus/09_Tools/engine/test_integrate.py, test_integrator.py, test_number_ids.py,
    test_featuretest.py, test_test_scope.py, test_test_inventory.py), which stay tested.
    Leave these alone:
    - the Work list: your result goes in your response (P17);
    - a changed message bumps PROTOCOL_VERSION in worker/serve.py by one (A35), and docs/protocol.md changes with it
      in your job (P90);
-   - log rows your job doesn't add or supersede. Add rows with `python3 tools/RECORD_A_DECISION.py`, after merging main;
+   - log rows your job doesn't add or supersede. Add rows with `python3 "$COMITATUS"/09_Tools/engine/RECORD_A_DECISION.py`, after merging main;
      new IDs are placeholders like T-new-N (T74).
    Shared files (the log, viewport/main.gd) get small edits, made at the end.
    A rule in the brief that, followed to the letter, would defeat what it's for or break something the code
    relies on: do what serves its purpose and say so in your response (step 6), don't stop (P44). Never drop a
    "What can fail" case or a check, only change how one is met; for behaviour choices, follow P103 (step 5).
-4. Run tests and long commands in the background as `python3 tools/job.py run -- <command>` (e.g.
-   `python3 tools/job.py run -- python3 tools/job.py test`): past 10 minutes it
-   stops them and prints HUNG, and the fix is yours (P40); `python3 tools/job.py check` lists your processes.
+4. Run tests and long commands in the background as `python3 "$COMITATUS"/09_Tools/engine/job.py run -- <command>` (e.g.
+   `python3 "$COMITATUS"/09_Tools/engine/job.py run -- python3 "$COMITATUS"/09_Tools/engine/job.py test`): past 10 minutes it
+   stops them and prints HUNG, and the fix is yours (P40); `python3 "$COMITATUS"/09_Tools/engine/job.py check` lists your processes.
    Quick test (`tools/TEST_YOUR_CODE_FAST.sh` — don't invoke `godot` directly without a running worker) after every change;
    commit when it passes. A change to a save/undo file widens the quick test to the full feature suite (over 10
    minutes: run it in the background with `job.py run`). Planting a fault to see a check fail, or iterating on one quick section:
@@ -47,37 +47,37 @@ worktree (T102).
    docs/dependency-map.md whenever a file is added, moved or removed: expected), a reference a `--check` flags,
    or a call site changed only as far as the change requires; name each in a `Changed from the brief:` line. Any
    other change outside Touches that the job needs: make it and name it there too: ask forgiveness, not permission
-   (P104). Ask the integrator first (`python3 tools/job.py wait --scope "<the question>"`; if you find the answer yourself, `python3 tools/job.py wait --withdraw`) only when the file is in
-   another open job's Touches (`python3 tools/CHECK_JOBS_DONT_OVERLAP.py`) or the change is really a second job. Behaviour
+   (P104). Ask the integrator first (`python3 "$COMITATUS"/09_Tools/engine/job.py wait --scope "<the question>"`; if you find the answer yourself, `python3 "$COMITATUS"/09_Tools/engine/job.py wait --withdraw`) only when the file is in
+   another open job's Touches (`python3 "$COMITATUS"/09_Tools/engine/CHECK_JOBS_DONT_OVERLAP.py`) or the change is really a second job. Behaviour
    choices (P103): take your best guess from the principles and previous decisions, and add a `Behaviour choices:` line
-   per choice to your response; use `python3 tools/job.py wait "<the question>"` (for William) for real blockers
+   per choice to your response; use `python3 "$COMITATUS"/09_Tools/engine/job.py wait "<the question>"` (for William) for real blockers
    only. Run either wait in the background; on a timeout run the same command again, and quote the answer in your
    response (T114).
-6. Finish cleanly in two turns (don't re-read `tools/job.py` or your handoff — `job.py done` automatically reuses a
+6. Finish cleanly in two turns (don't re-read `comitatus/09_Tools/engine/job.py` or your handoff — `job.py done` automatically reuses a
    clean `job.py test` pass across handoff-only commits):
    - Commit your code changes first, then
-     run `python3 tools/job.py test` once, unless `tools/TEST_BEFORE_MERGING.sh` (full scope) already passed on that
+     run `python3 "$COMITATUS"/09_Tools/engine/job.py test` once, unless `tools/TEST_BEFORE_MERGING.sh` (full scope) already passed on that
      commit: the gate records its quick-test pass and `job.py done` reuses it.
    - Append your response to the handoff entry (dated and signed: branch, commit, what you verified, IDs you added,
      open questions; then a line each: `Changed from the brief: <what it said>; <what you did>; <why>` per departure
      (P44); `Behaviour choices: <what>; <principle or decision>` per choice (P103); `Follow-up: <what>` per thing
      left; `For the integrator: <what>` per merge step
      (P26); last, `Result: <commit>; <tests>; <what changed>`, no `|` (T91)), set Status to `answered`, and in one
-     chained command run `git add docs/handoff/<file> && git -c core.hooksPath=.githooks commit -m "<ID>: record response and mark answered" && python3 tools/SUBMIT_JOB.py`.
+     chained command run `git add docs/handoff/<file> && git commit -m "<ID>: record response and mark answered" && python3 "$COMITATUS"/09_Tools/engine/SUBMIT_JOB.py`.
 7. Once `SUBMIT_JOB.py` succeeds (it checks the response, Status, quick-test pass and hung processes), tell William
    "ready for review: <ID>" and stop: one job a session (P37). Don't take the integrator lock.
 
 ## If you're the integrator
 
 Only if William said so in this session and you hold the lock (P16, P19): read
-[docs/integrator.md](docs/integrator.md).
+[the integrator's handbook](../../07_Org_Chart_and_Roles/integrator-handbook.md) in comitatus.
 
 ## Handoff entries
 
-- Each open entry is its own file in `docs/handoff/`; `python3 tools/handoff.py list` prints open entries and the last
+- Each open entry is its own file in `docs/handoff/`; `python3 "$COMITATUS"/09_Tools/engine/handoff.py list` prints open entries and the last
   10 archived (`docs/handoff-archive.md` has them whole). Read the entry you're picking up, preserve its wording, and
   append your dated, signed response at the end.
-- New entry template: save as `docs/handoff/H-new-N-short-slug.md` (numbered at merge by `tools/NUMBER_A_NEW_ID.py`)
+- New entry template: save as `docs/handoff/H-new-N-short-slug.md` (numbered at merge by `comitatus/09_Tools/engine/NUMBER_A_NEW_ID.py`)
   with `### H-new-N — Short subject`, `Author: ... | Date: YYYY-MM-DD | Status: open | For: ...`, `Kind: ...`
   (P111 routes `bug`, `fix` and `investigation` to high-end models. Bugs and fixes also request an `Origin:` line.
   Other kinds include `feature`, `refactor`, `tooling` and `research`), `References:`,
@@ -87,7 +87,7 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 ## Jobs
 
-<!-- job table: built by tools/job.py board from docs/handoff/ and the queue; don't edit by hand -->
+<!-- job table: built by 09_Tools/engine/job.py board from docs/handoff/ and the queue; don't edit by hand -->
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
