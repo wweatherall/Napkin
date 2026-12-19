@@ -1,6 +1,6 @@
 ### H641 — A job can change comitatus: a companion worktree and branch, merged with the job (T420)
 
-Author: opus-integrator | Date: 2026-12-19 | Status: open | For: medium
+Author: opus-integrator | Date: 2026-12-19 | Status: answered | For: medium
 Kind: tooling
 Item: T420
 Completes: T420
@@ -30,3 +30,10 @@ Request:
   workaround this replaces.
 - Tests in test_integrate.py: a two-repo job merges both; a failure on either side pushes nothing; return cleans both.
 - Then rewrite this brief's own Touches style in the guides (one line) so T421-T423 use it.
+
+Response — Claude, 2026-12-19:
+Companion worktree: a brief with `comitatus/` paths in Touches, or a `Changes: comitatus` line, gets a comitatus worktree `<job worktree>-comitatus` on a branch of the same name when taken (job.make_companion). `handoff check` checks `comitatus/` paths against comitatus. MERGE_JOB.py (integrate.py) merges both: check_companion (comitatus on a clean main), merge_companion (uncommitted merge + comitatus tests covering the changed files, or all if a tool has no test), then the code base's gate, then comitatus is committed first, then the code base; push is comitatus first. A conflict or failure on either side leaves nothing committed or pushed. job.merged removes both worktrees and branches. Batch merge leaves such jobs out ("merge it alone"). Comitatus: 13 tests green (test_integrate +10 checks). This job's own comitatus half is on branch claude/h641-jobs-change-comitatus (worktree h641-comitatus, made by hand, commit b4d81f6).
+
+Changed from the brief: return does not remove either worktree (a returned job resumes in them; take re-makes a missing companion), so "return cleans both" became "merge cleans both". The guide line went in BOARD.md only (comitatus's AGENTS.md was off Touches), and the engine README got one line.
+Result: comitatus tests 13/13 green; Napkin untouched except BOARD.md. Not tried on a real take/merge; the integrator should merge branch claude/h641-jobs-change-comitatus in comitatus by hand this once (this merge predates the tool).
+
