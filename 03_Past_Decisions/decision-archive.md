@@ -493,6 +493,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T417 | Napkin's unsaved actions go to a history branch when FreeCAD saves the same file (A72),... | Done |
 | T420 | A job can change comitatus: a companion comitatus worktree and branch, merged with the ... | Done |
 | T421 | Finish separating comitatus from Napkin: org records (board, briefs, job stats, feedbac... | Done |
+| T422 | The merge tool numbers the protocol version, and the version history is generated, not ... | Done |
 
 ## Details
 

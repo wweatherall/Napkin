@@ -481,7 +481,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
-| T422 | The merge tool numbers the protocol version, and the version history is generated, not ... | Open |
 | T423 | Learn when each coder's quota really comes back: OpenAI's and Google's listed reset tim... | On the board (H644) |
 | T424 | Fewer commits: squash-merge each job (one commit on main with its records), keep high-f... | On the board (H645) |
 
