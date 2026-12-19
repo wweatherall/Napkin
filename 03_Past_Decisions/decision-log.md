@@ -6,10 +6,10 @@ rulings, which live in `comitatus/03_Past_Decisions/rulings/<ID>.md` (T146); eve
 when Superseded (P01). This file keeps generated indexes (`Subjects`, `Principles`, `Decisions`), plus `Open questions`,
 `Work list`, generated `Tunables`, and `Details` (for `Q`/`T`). [decision-archive.md](decision-archive.md) keeps the index of
 Superseded rulings, decided questions, and done Work list items. Read a ruling with
-`python3 tools/log.py show I34` (or open `03_Past_Decisions/rulings/I34.md`). Before 2026-11-21 it was a claude.ai
+`python3 "$COMITATUS"/09_Tools/engine/log.py show I34` (or open `03_Past_Decisions/rulings/I34.md`). Before 2026-11-21 it was a claude.ai
 Sheet (revision 83 was the last); git history has every earlier export.
 
-tools/sort_decision_log.py keeps it tidy (the pre-commit hook runs it whenever `decision-log.md`,
+comitatus/09_Tools/engine/sort_decision_log.py keeps it tidy (the pre-commit hook runs it whenever `decision-log.md`,
 `decision-archive.md`, or `03_Past_Decisions/rulings/` is committed): ruling rows in tables are moved into
 `rulings/<ID>.md`, Q/T tables and Details sort by ID, archival Q/T rows move to the archive with their Details, and
 the generated indexes (`Subjects`, `Principles`, `Decisions`, `Superseded decisions`) are rebuilt from the ruling
@@ -18,10 +18,10 @@ fits yet; a new subject is a new row in the `Subjects` index. Its `--check` repo
 
 New IDs (T74): a branch never takes a number. It writes a placeholder, the kind's letter, "-new-" and its own count
 (I-new-N, T-new-N, Q-new-N, H-new-N, G-new-N; examples in prose keep the letter N, a digit makes a placeholder),
-and the integrator runs tools/number_ids.py on main at merge, which gives each the next free number across all
+and the integrator runs comitatus/09_Tools/engine/number_ids.py on main at merge, which gives each the next free number across all
 files and everywhere it's cited.
 
-tools/log.py (T92) does this bookkeeping: `add <kind> "<text>" --subject S --principles G01` writes a ruling file
+comitatus/09_Tools/engine/log.py (T92) does this bookkeeping: `add <kind> "<text>" --subject S --principles G01` writes a ruling file
 (or Q/T row) with the right number or placeholder, dated and indexed (for principles at either level, use
 `comitatus/09_Tools/ADD_A_PRINCIPLE.py`); `set <ID> --status S [--where ...] [--rel ...]` updates a ruling's status line without hand-editing; `note T66 "<text>"` appends to a Work list row's last column;
 `show <subject|ID>` prints that subject's index + rulings, or an ID's ruling file + named principles (`--top`: this top).
