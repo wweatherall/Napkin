@@ -1,0 +1,648 @@
+=== white-oak
+---
+# Written by Napkin (worker/materials.py); edits here are overwritten.
+General:
+  UUID: "67092e9a-d5aa-5329-9599-ce162ac1bf41"
+  Name: "White Oak"
+  Author: "Napkin"
+  License: "Values: US federal work (public domain). Texture: ambientCG Wood022, CC0."
+  Description: "Oak, white. USDA FPL Wood Handbook GTR-190 (2010), ch. 5, Tables 5-1, 5-2, 5-3a, 12% MC. Orthotropic axes: X along the grain (L), Y radial (R), Z tangential (T)."
+Inherits:
+  Wood:
+    UUID: "1850ac4a-0df2-43cd-9934-e59e95b9526f"
+Models:
+  Father:
+    UUID: '9cdda8b6-b606-4778-8f13-3934d8668e67'
+    Father: "Wood"
+  Density:
+    UUID: '454661e5-265b-4320-8e6f-fcf6223ac3af'
+    Density: "762 kg/m^3"
+  Hardness:
+    UUID: '3d1a6141-d032-4d82-8bb5-a8f339fff8ad'
+    Hardness: "6000"
+    HardnessUnits: "Janka side hardness, N"
+  OrthotropicLinearElastic:
+    UUID: 'b19ccc6b-a431-418e-91c2-0ac8c649d146'
+    YoungsModulusX: "13530 MPa"
+    YoungsModulusY: "2205 MPa"
+    YoungsModulusZ: "974 MPa"
+    PoissonRatioXY: "0.369"
+    PoissonRatioXZ: "0.428"
+    PoissonRatioYZ: "0.618"
+    ShearModulusXY: "1164 MPa"
+AppearanceModels:
+  TextureRendering:
+    UUID: 'bbdcc65b-67ca-489c-bd5c-a36e33d1c160'
+    DiffuseColor: "(0.8090, 0.6680, 0.4560, 1.0)"
+    TexturePath: "/tex/white-oak.jpg"
+    TextureScaling: "0.600"
+=== red-oak
+---
+# Written by Napkin (worker/materials.py); edits here are overwritten.
+General:
+  UUID: "303b3508-b44f-509a-91e1-959564deb92f"
+  Name: "Red Oak"
+  Author: "Napkin"
+  License: "Values: US federal work (public domain). Texture: ambientCG Wood050, CC0."
+  Description: "Oak, northern red (ratios: Oak, red). USDA FPL Wood Handbook GTR-190 (2010), ch. 5, Tables 5-1, 5-2, 5-3a, 12% MC. Orthotropic axes: X along the grain (L), Y radial (R), Z tangential (T)."
+Inherits:
+  Wood:
+    UUID: "1850ac4a-0df2-43cd-9934-e59e95b9526f"
+Models:
+  Father:
+    UUID: '9cdda8b6-b606-4778-8f13-3934d8668e67'
+    Father: "Wood"
+  Density:
+    UUID: '454661e5-265b-4320-8e6f-fcf6223ac3af'
+    Density: "706 kg/m^3"
+  Hardness:
+    UUID: '3d1a6141-d032-4d82-8bb5-a8f339fff8ad'
+    Hardness: "5700"
+    HardnessUnits: "Janka side hardness, N"
+  OrthotropicLinearElastic:
+    UUID: 'b19ccc6b-a431-418e-91c2-0ac8c649d146'
+    YoungsModulusX: "13750 MPa"
+    YoungsModulusY: "2118 MPa"
+    YoungsModulusZ: "1128 MPa"
+    PoissonRatioXY: "0.35"
+    PoissonRatioXZ: "0.448"
+    PoissonRatioYZ: "0.56"
+    ShearModulusXY: "1224 MPa"
+    ShearModulusXZ: "1114 MPa"
+AppearanceModels:
+  TextureRendering:
+    UUID: 'bbdcc65b-67ca-489c-bd5c-a36e33d1c160'
+    DiffuseColor: "(0.8350, 0.6360, 0.4930, 1.0)"
+    TexturePath: "/tex/red-oak.jpg"
+    TextureScaling: "0.800"
+=== hard-maple
+---
+# Written by Napkin (worker/materials.py); edits here are overwritten.
+General:
+  UUID: "e4a0eafc-84d5-5954-986b-2e1068f83551"
+  Name: "Hard Maple"
+  Author: "Napkin"
+  License: "Values: US federal work (public domain). Texture: ambientCG Wood095, CC0."
+  Description: "Maple, sugar. USDA FPL Wood Handbook GTR-190 (2010), ch. 5, Tables 5-1, 5-2, 5-3a, 12% MC. Orthotropic axes: X along the grain (L), Y radial (R), Z tangential (T)."
+Inherits:
+  Wood:
+    UUID: "1850ac4a-0df2-43cd-9934-e59e95b9526f"
+Models:
+  Father:
+    UUID: '9cdda8b6-b606-4778-8f13-3934d8668e67'
+    Father: "Wood"
+  Density:
+    UUID: '454661e5-265b-4320-8e6f-fcf6223ac3af'
+    Density: "706 kg/m^3"
+  Hardness:
+    UUID: '3d1a6141-d032-4d82-8bb5-a8f339fff8ad'
+    Hardness: "6400"
+    HardnessUnits: "Janka side hardness, N"
+  OrthotropicLinearElastic:
+    UUID: 'b19ccc6b-a431-418e-91c2-0ac8c649d146'
+    YoungsModulusX: "13860 MPa"
+    YoungsModulusY: "1830 MPa"
+    YoungsModulusZ: "901 MPa"
+    PoissonRatioXY: "0.424"
+    PoissonRatioXZ: "0.476"
+    PoissonRatioYZ: "0.774"
+    ShearModulusXY: "1538 MPa"
+    ShearModulusXZ: "873 MPa"
+AppearanceModels:
+  TextureRendering:
+    UUID: 'bbdcc65b-67ca-489c-bd5c-a36e33d1c160'
+    DiffuseColor: "(0.8030, 0.6130, 0.4340, 1.0)"
+    TexturePath: "/tex/hard-maple.jpg"
+    TextureScaling: "0.600"
+=== black-cherry
+---
+# Written by Napkin (worker/materials.py); edits here are overwritten.
+General:
+  UUID: "9bd9d4aa-1119-5fe1-bcd0-b822554eb257"
+  Name: "Black Cherry"
+  Author: "Napkin"
+  License: "Values: US federal work (public domain). Texture: ambientCG Wood023, CC0."
+  Description: "Cherry, black. USDA FPL Wood Handbook GTR-190 (2010), ch. 5, Tables 5-1, 5-2, 5-3a, 12% MC. Orthotropic axes: X along the grain (L), Y radial (R), Z tangential (T)."
+Inherits:
+  Wood:
+    UUID: "1850ac4a-0df2-43cd-9934-e59e95b9526f"
+Models:
+  Father:
+    UUID: '9cdda8b6-b606-4778-8f13-3934d8668e67'
+    Father: "Wood"
+  Density:
+    UUID: '454661e5-265b-4320-8e6f-fcf6223ac3af'
+    Density: "560 kg/m^3"
+  Hardness:
+    UUID: '3d1a6141-d032-4d82-8bb5-a8f339fff8ad'
+    Hardness: "4200"
+    HardnessUnits: "Janka side hardness, N"
+  OrthotropicLinearElastic:
+    UUID: 'b19ccc6b-a431-418e-91c2-0ac8c649d146'
+    YoungsModulusX: "11330 MPa"
+    YoungsModulusY: "2232 MPa"
+    YoungsModulusZ: "974 MPa"
+    PoissonRatioXY: "0.392"
+    PoissonRatioXZ: "0.428"
+    PoissonRatioYZ: "0.695"
+    ShearModulusXY: "1666 MPa"
+    ShearModulusXZ: "1099 MPa"
+AppearanceModels:
+  TextureRendering:
+    UUID: 'bbdcc65b-67ca-489c-bd5c-a36e33d1c160'
+    DiffuseColor: "(0.6710, 0.4390, 0.1970, 1.0)"
+    TexturePath: "/tex/black-cherry.jpg"
+    TextureScaling: "0.600"
+=== black-walnut
+---
+# Written by Napkin (worker/materials.py); edits here are overwritten.
+General:
+  UUID: "fde73e3f-235b-5a3e-b9ab-be2995b818bf"
+  Name: "Black Walnut"
+  Author: "Napkin"
+  License: "Values: US federal work (public domain). Texture: ambientCG Wood026, CC0."
+  Description: "Walnut, black. USDA FPL Wood Handbook GTR-190 (2010), ch. 5, Tables 5-1, 5-2, 5-3a, 12% MC. Orthotropic axes: X along the grain (L), Y radial (R), Z tangential (T)."
+Inherits:
+  Wood:
+    UUID: "1850ac4a-0df2-43cd-9934-e59e95b9526f"
+Models:
+  Father:
+    UUID: '9cdda8b6-b606-4778-8f13-3934d8668e67'
+    Father: "Wood"
+  Density:
+    UUID: '454661e5-265b-4320-8e6f-fcf6223ac3af'
+    Density: "616 kg/m^3"
+  Hardness:
+    UUID: '3d1a6141-d032-4d82-8bb5-a8f339fff8ad'
+    Hardness: "4500"
+    HardnessUnits: "Janka side hardness, N"
+  OrthotropicLinearElastic:
+    UUID: 'b19ccc6b-a431-418e-91c2-0ac8c649d146'
+    YoungsModulusX: "12760 MPa"
+    YoungsModulusY: "1353 MPa"
+    YoungsModulusZ: "715 MPa"
+    PoissonRatioXY: "0.495"
+    PoissonRatioXZ: "0.632"
+    PoissonRatioYZ: "0.718"
+    ShearModulusXY: "1085 MPa"
+    ShearModulusXZ: "791 MPa"
+    ShearModulusYZ: "268 MPa"
+AppearanceModels:
+  TextureRendering:
+    UUID: 'bbdcc65b-67ca-489c-bd5c-a36e33d1c160'
+    DiffuseColor: "(0.4080, 0.2220, 0.0910, 1.0)"
+    TexturePath: "/tex/black-walnut.jpg"
+    TextureScaling: "0.600"
+=== white-ash
+---
+# Written by Napkin (worker/materials.py); edits here are overwritten.
+General:
+  UUID: "e145f097-fd9a-51f4-8e68-066377c12275"
+  Name: "White Ash"
+  Author: "Napkin"
+  License: "Values: US federal work (public domain). Texture: ambientCG Wood048, CC0."
+  Description: "Ash, white. USDA FPL Wood Handbook GTR-190 (2010), ch. 5, Tables 5-1, 5-2, 5-3a, 12% MC. Orthotropic axes: X along the grain (L), Y radial (R), Z tangential (T)."
+Inherits:
+  Wood:
+    UUID: "1850ac4a-0df2-43cd-9934-e59e95b9526f"
+Models:
+  Father:
+    UUID: '9cdda8b6-b606-4778-8f13-3934d8668e67'
+    Father: "Wood"
+  Density:
+    UUID: '454661e5-265b-4320-8e6f-fcf6223ac3af'
+    Density: "672 kg/m^3"
+  Hardness:
+    UUID: '3d1a6141-d032-4d82-8bb5-a8f339fff8ad'
+    Hardness: "5900"
+    HardnessUnits: "Janka side hardness, N"
+  OrthotropicLinearElastic:
+    UUID: 'b19ccc6b-a431-418e-91c2-0ac8c649d146'
+    YoungsModulusX: "13200 MPa"
+    YoungsModulusY: "1650 MPa"
+    YoungsModulusZ: "1056 MPa"
+    PoissonRatioXY: "0.371"
+    PoissonRatioXZ: "0.44"
+    PoissonRatioYZ: "0.684"
+    ShearModulusXY: "1439 MPa"
+    ShearModulusXZ: "1016 MPa"
+AppearanceModels:
+  TextureRendering:
+    UUID: 'bbdcc65b-67ca-489c-bd5c-a36e33d1c160'
+    DiffuseColor: "(0.6900, 0.5630, 0.3970, 1.0)"
+    TexturePath: "/tex/white-ash.jpg"
+    TextureScaling: "0.800"
+=== yellow-birch
+---
+# Written by Napkin (worker/materials.py); edits here are overwritten.
+General:
+  UUID: "40f2189f-2395-5f72-8e91-75b540ca9d33"
+  Name: "Yellow Birch"
+  Author: "Napkin"
+  License: "Values: US federal work (public domain). Texture: ambientCG Wood068, CC0."
+  Description: "Birch, yellow. USDA FPL Wood Handbook GTR-190 (2010), ch. 5, Tables 5-1, 5-2, 5-3a, 12% MC. Orthotropic axes: X along the grain (L), Y radial (R), Z tangential (T)."
+Inherits:
+  Wood:
+    UUID: "1850ac4a-0df2-43cd-9934-e59e95b9526f"
+Models:
+  Father:
+    UUID: '9cdda8b6-b606-4778-8f13-3934d8668e67'
+    Father: "Wood"
+  Density:
+    UUID: '454661e5-265b-4320-8e6f-fcf6223ac3af'
+    Density: "694 kg/m^3"
+  Hardness:
+    UUID: '3d1a6141-d032-4d82-8bb5-a8f339fff8ad'
+    Hardness: "5600"
+    HardnessUnits: "Janka side hardness, N"
+  OrthotropicLinearElastic:
+    UUID: 'b19ccc6b-a431-418e-91c2-0ac8c649d146'
+    YoungsModulusX: "15290 MPa"
+    YoungsModulusY: "1193 MPa"
+    YoungsModulusZ: "765 MPa"
+    PoissonRatioXY: "0.426"
+    PoissonRatioXZ: "0.451"
+    PoissonRatioYZ: "0.697"
+    ShearModulusXY: "1131 MPa"
+    ShearModulusXZ: "1040 MPa"
+    ShearModulusYZ: "260 MPa"
+AppearanceModels:
+  TextureRendering:
+    UUID: 'bbdcc65b-67ca-489c-bd5c-a36e33d1c160'
+    DiffuseColor: "(0.6760, 0.5400, 0.4240, 1.0)"
+    TexturePath: "/tex/yellow-birch.jpg"
+    TextureScaling: "0.400"
+=== poplar
+---
+# Written by Napkin (worker/materials.py); edits here are overwritten.
+General:
+  UUID: "021e969c-df55-5a67-a625-05f7055629a6"
+  Name: "Poplar (Yellow-poplar)"
+  Author: "Napkin"
+  License: "Values: US federal work (public domain). Texture: ambientCG Wood058, CC0."
+  Description: "Yellow-poplar. USDA FPL Wood Handbook GTR-190 (2010), ch. 5, Tables 5-1, 5-2, 5-3a, 12% MC. Orthotropic axes: X along the grain (L), Y radial (R), Z tangential (T)."
+Inherits:
+  Wood:
+    UUID: "1850ac4a-0df2-43cd-9934-e59e95b9526f"
+Models:
+  Father:
+    UUID: '9cdda8b6-b606-4778-8f13-3934d8668e67'
+    Father: "Wood"
+  Density:
+    UUID: '454661e5-265b-4320-8e6f-fcf6223ac3af'
+    Density: "470 kg/m^3"
+  Hardness:
+    UUID: '3d1a6141-d032-4d82-8bb5-a8f339fff8ad'
+    Hardness: "2400"
+    HardnessUnits: "Janka side hardness, N"
+  OrthotropicLinearElastic:
+    UUID: 'b19ccc6b-a431-418e-91c2-0ac8c649d146'
+    YoungsModulusX: "11990 MPa"
+    YoungsModulusY: "1103 MPa"
+    YoungsModulusZ: "516 MPa"
+    PoissonRatioXY: "0.318"
+    PoissonRatioXZ: "0.392"
+    PoissonRatioYZ: "0.703"
+    ShearModulusXY: "899 MPa"
+    ShearModulusXZ: "827 MPa"
+    ShearModulusYZ: "132 MPa"
+AppearanceModels:
+  TextureRendering:
+    UUID: 'bbdcc65b-67ca-489c-bd5c-a36e33d1c160'
+    DiffuseColor: "(0.6280, 0.4750, 0.3570, 1.0)"
+    TexturePath: "/tex/poplar.jpg"
+    TextureScaling: "0.400"
+=== basswood
+---
+# Written by Napkin (worker/materials.py); edits here are overwritten.
+General:
+  UUID: "8a6e3aae-2722-5ece-8a02-60be0c934a0e"
+  Name: "Basswood"
+  Author: "Napkin"
+  License: "Values: US federal work (public domain). Texture: ambientCG Wood017, CC0."
+  Description: "Basswood, American. USDA FPL Wood Handbook GTR-190 (2010), ch. 5, Tables 5-1, 5-2, 5-3a, 12% MC. Orthotropic axes: X along the grain (L), Y radial (R), Z tangential (T)."
+Inherits:
+  Wood:
+    UUID: "1850ac4a-0df2-43cd-9934-e59e95b9526f"
+Models:
+  Father:
+    UUID: '9cdda8b6-b606-4778-8f13-3934d8668e67'
+    Father: "Wood"
+  Density:
+    UUID: '454661e5-265b-4320-8e6f-fcf6223ac3af'
+    Density: "414 kg/m^3"
+  Hardness:
+    UUID: '3d1a6141-d032-4d82-8bb5-a8f339fff8ad'
+    Hardness: "1800"
+    HardnessUnits: "Janka side hardness, N"
+  OrthotropicLinearElastic:
+    UUID: 'b19ccc6b-a431-418e-91c2-0ac8c649d146'
+    YoungsModulusX: "11110 MPa"
+    YoungsModulusY: "733 MPa"
+    YoungsModulusZ: "300 MPa"
+    PoissonRatioXY: "0.364"
+    PoissonRatioXZ: "0.406"
+    PoissonRatioYZ: "0.912"
+    ShearModulusXY: "622 MPa"
+    ShearModulusXZ: "511 MPa"
+AppearanceModels:
+  TextureRendering:
+    UUID: 'bbdcc65b-67ca-489c-bd5c-a36e33d1c160'
+    DiffuseColor: "(0.6960, 0.6110, 0.4820, 1.0)"
+    TexturePath: "/tex/basswood.jpg"
+    TextureScaling: "0.600"
+=== douglas-fir
+---
+# Written by Napkin (worker/materials.py); edits here are overwritten.
+General:
+  UUID: "09b0da55-b62f-5479-a185-80c821e60f1a"
+  Name: "Douglas Fir"
+  Author: "Napkin"
+  License: "Values: US federal work (public domain). Texture: ambientCG Wood052, CC0."
+  Description: "Douglas-fir, Coast. USDA FPL Wood Handbook GTR-190 (2010), ch. 5, Tables 5-1, 5-2, 5-3a, 12% MC. Orthotropic axes: X along the grain (L), Y radial (R), Z tangential (T)."
+Inherits:
+  Wood:
+    UUID: "1850ac4a-0df2-43cd-9934-e59e95b9526f"
+Models:
+  Father:
+    UUID: '9cdda8b6-b606-4778-8f13-3934d8668e67'
+    Father: "Wood"
+  Density:
+    UUID: '454661e5-265b-4320-8e6f-fcf6223ac3af'
+    Density: "538 kg/m^3"
+  Hardness:
+    UUID: '3d1a6141-d032-4d82-8bb5-a8f339fff8ad'
+    Hardness: "3200"
+    HardnessUnits: "Janka side hardness, N"
+  OrthotropicLinearElastic:
+    UUID: 'b19ccc6b-a431-418e-91c2-0ac8c649d146'
+    YoungsModulusX: "14740 MPa"
+    YoungsModulusY: "1002 MPa"
+    YoungsModulusZ: "737 MPa"
+    PoissonRatioXY: "0.292"
+    PoissonRatioXZ: "0.449"
+    PoissonRatioYZ: "0.39"
+    ShearModulusXY: "943 MPa"
+    ShearModulusXZ: "1150 MPa"
+    ShearModulusYZ: "103 MPa"
+AppearanceModels:
+  TextureRendering:
+    UUID: 'bbdcc65b-67ca-489c-bd5c-a36e33d1c160'
+    DiffuseColor: "(0.8300, 0.4940, 0.3000, 1.0)"
+    TexturePath: "/tex/douglas-fir.jpg"
+    TextureScaling: "0.800"
+=== eastern-white-pine
+---
+# Written by Napkin (worker/materials.py); edits here are overwritten.
+General:
+  UUID: "8a1fa4e4-d57c-56bb-b9c5-5d6c5b5a6686"
+  Name: "Eastern White Pine"
+  Author: "Napkin"
+  License: "Values: US federal work (public domain). Texture: ambientCG Wood096, CC0."
+  Description: "Pine, eastern white (no elastic ratios in Table 5-1). USDA FPL Wood Handbook GTR-190 (2010), ch. 5, Tables 5-1, 5-2, 5-3a, 12% MC. Orthotropic axes: X along the grain (L), Y radial (R), Z tangential (T)."
+Inherits:
+  Wood:
+    UUID: "1850ac4a-0df2-43cd-9934-e59e95b9526f"
+Models:
+  Father:
+    UUID: '9cdda8b6-b606-4778-8f13-3934d8668e67'
+    Father: "Wood"
+  Density:
+    UUID: '454661e5-265b-4320-8e6f-fcf6223ac3af'
+    Density: "392 kg/m^3"
+  Hardness:
+    UUID: '3d1a6141-d032-4d82-8bb5-a8f339fff8ad'
+    Hardness: "1700"
+    HardnessUnits: "Janka side hardness, N"
+  IsotropicLinearElastic:
+    UUID: 'f6f9e48c-b116-4e82-ad7f-3659a9219c50'
+    YoungsModulus: "9350 MPa"
+AppearanceModels:
+  TextureRendering:
+    UUID: 'bbdcc65b-67ca-489c-bd5c-a36e33d1c160'
+    DiffuseColor: "(0.7050, 0.6170, 0.5200, 1.0)"
+    TexturePath: "/tex/eastern-white-pine.jpg"
+    TextureScaling: "0.500"
+=== southern-yellow-pine
+---
+# Written by Napkin (worker/materials.py); edits here are overwritten.
+General:
+  UUID: "404f7922-da35-5d18-907b-374f4fc5ffd3"
+  Name: "Southern Yellow Pine (Loblolly)"
+  Author: "Napkin"
+  License: "Values: US federal work (public domain). Texture: ambientCG Wood092, CC0."
+  Description: "Pine, loblolly. USDA FPL Wood Handbook GTR-190 (2010), ch. 5, Tables 5-1, 5-2, 5-3a, 12% MC. Orthotropic axes: X along the grain (L), Y radial (R), Z tangential (T)."
+Inherits:
+  Wood:
+    UUID: "1850ac4a-0df2-43cd-9934-e59e95b9526f"
+Models:
+  Father:
+    UUID: '9cdda8b6-b606-4778-8f13-3934d8668e67'
+    Father: "Wood"
+  Density:
+    UUID: '454661e5-265b-4320-8e6f-fcf6223ac3af'
+    Density: "571 kg/m^3"
+  Hardness:
+    UUID: '3d1a6141-d032-4d82-8bb5-a8f339fff8ad'
+    Hardness: "3100"
+    HardnessUnits: "Janka side hardness, N"
+  OrthotropicLinearElastic:
+    UUID: 'b19ccc6b-a431-418e-91c2-0ac8c649d146'
+    YoungsModulusX: "13530 MPa"
+    YoungsModulusY: "1529 MPa"
+    YoungsModulusZ: "1055 MPa"
+    PoissonRatioXY: "0.328"
+    PoissonRatioXZ: "0.292"
+    PoissonRatioYZ: "0.382"
+    ShearModulusXY: "1109 MPa"
+    ShearModulusXZ: "1096 MPa"
+    ShearModulusYZ: "176 MPa"
+AppearanceModels:
+  TextureRendering:
+    UUID: 'bbdcc65b-67ca-489c-bd5c-a36e33d1c160'
+    DiffuseColor: "(0.6890, 0.4510, 0.2480, 1.0)"
+    TexturePath: "/tex/southern-yellow-pine.jpg"
+    TextureScaling: "0.800"
+=== library()
+[
+ {
+  "key": "white-oak",
+  "name": "White Oak",
+  "uuid": "67092e9a-d5aa-5329-9599-ce162ac1bf41",
+  "color": [
+   0.809,
+   0.668,
+   0.456
+  ],
+  "texture": "Wood022.jpg",
+  "grain": "u",
+  "size_mm": 600,
+  "end_texture": "white-oak_end.jpg",
+  "end_size_mm": 175
+ },
+ {
+  "key": "red-oak",
+  "name": "Red Oak",
+  "uuid": "303b3508-b44f-509a-91e1-959564deb92f",
+  "color": [
+   0.835,
+   0.636,
+   0.493
+  ],
+  "texture": "Wood050.jpg",
+  "grain": "u",
+  "size_mm": 800,
+  "end_texture": "red-oak_end.jpg",
+  "end_size_mm": 175
+ },
+ {
+  "key": "hard-maple",
+  "name": "Hard Maple",
+  "uuid": "e4a0eafc-84d5-5954-986b-2e1068f83551",
+  "color": [
+   0.803,
+   0.613,
+   0.434
+  ],
+  "texture": "Wood095.jpg",
+  "grain": "u",
+  "size_mm": 600,
+  "end_texture": "hard-maple_end.jpg",
+  "end_size_mm": 175
+ },
+ {
+  "key": "black-cherry",
+  "name": "Black Cherry",
+  "uuid": "9bd9d4aa-1119-5fe1-bcd0-b822554eb257",
+  "color": [
+   0.671,
+   0.439,
+   0.197
+  ],
+  "texture": "Wood023.jpg",
+  "grain": "u",
+  "size_mm": 600,
+  "end_texture": "black-cherry_end.jpg",
+  "end_size_mm": 175
+ },
+ {
+  "key": "black-walnut",
+  "name": "Black Walnut",
+  "uuid": "fde73e3f-235b-5a3e-b9ab-be2995b818bf",
+  "color": [
+   0.408,
+   0.222,
+   0.091
+  ],
+  "texture": "Wood026.jpg",
+  "grain": "u",
+  "size_mm": 600,
+  "end_texture": "black-walnut_end.jpg",
+  "end_size_mm": 175
+ },
+ {
+  "key": "white-ash",
+  "name": "White Ash",
+  "uuid": "e145f097-fd9a-51f4-8e68-066377c12275",
+  "color": [
+   0.69,
+   0.563,
+   0.397
+  ],
+  "texture": "Wood048.jpg",
+  "grain": "u",
+  "size_mm": 800,
+  "end_texture": "white-ash_end.jpg",
+  "end_size_mm": 175
+ },
+ {
+  "key": "yellow-birch",
+  "name": "Yellow Birch",
+  "uuid": "40f2189f-2395-5f72-8e91-75b540ca9d33",
+  "color": [
+   0.676,
+   0.54,
+   0.424
+  ],
+  "texture": "Wood068.jpg",
+  "grain": "u",
+  "size_mm": 400,
+  "end_texture": "yellow-birch_end.jpg",
+  "end_size_mm": 175
+ },
+ {
+  "key": "poplar",
+  "name": "Poplar (Yellow-poplar)",
+  "uuid": "021e969c-df55-5a67-a625-05f7055629a6",
+  "color": [
+   0.628,
+   0.475,
+   0.357
+  ],
+  "texture": "Wood058.jpg",
+  "grain": "v",
+  "size_mm": 400,
+  "end_texture": "poplar_end.jpg",
+  "end_size_mm": 175
+ },
+ {
+  "key": "basswood",
+  "name": "Basswood",
+  "uuid": "8a6e3aae-2722-5ece-8a02-60be0c934a0e",
+  "color": [
+   0.696,
+   0.611,
+   0.482
+  ],
+  "texture": "Wood017.jpg",
+  "grain": "u",
+  "size_mm": 600,
+  "end_texture": "basswood_end.jpg",
+  "end_size_mm": 175
+ },
+ {
+  "key": "douglas-fir",
+  "name": "Douglas Fir",
+  "uuid": "09b0da55-b62f-5479-a185-80c821e60f1a",
+  "color": [
+   0.83,
+   0.494,
+   0.3
+  ],
+  "texture": "Wood052.jpg",
+  "grain": "u",
+  "size_mm": 800,
+  "end_texture": "douglas-fir_end.jpg",
+  "end_size_mm": 175
+ },
+ {
+  "key": "eastern-white-pine",
+  "name": "Eastern White Pine",
+  "uuid": "8a1fa4e4-d57c-56bb-b9c5-5d6c5b5a6686",
+  "color": [
+   0.705,
+   0.617,
+   0.52
+  ],
+  "texture": "Wood096.jpg",
+  "grain": "v",
+  "size_mm": 500,
+  "end_texture": "eastern-white-pine_end.jpg",
+  "end_size_mm": 175
+ },
+ {
+  "key": "southern-yellow-pine",
+  "name": "Southern Yellow Pine (Loblolly)",
+  "uuid": "404f7922-da35-5d18-907b-374f4fc5ffd3",
+  "color": [
+   0.689,
+   0.451,
+   0.248
+  ],
+  "texture": "Wood092.jpg",
+  "grain": "v",
+  "size_mm": 800,
+  "end_texture": "southern-yellow-pine_end.jpg",
+  "end_size_mm": 175
+ }
+]
