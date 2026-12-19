@@ -483,6 +483,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
 | T425 | Finish the migration: apply the records move (BOARD, briefs, job stats, feedback, follo... | On the board (H650) |
 | T426 | Straggler sweep after the migration: find org files, stale tool paths and leftovers sti... | On the board (H649) |
+| T427 | Merge tool follow-ups from H648: (1) a response that says 'Completes: none' (partial jo... | Open |
 
 ## Tunables
 
