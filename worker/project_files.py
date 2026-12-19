@@ -13,6 +13,14 @@ written from the model; Napkin doesn't read them back. A file changed outside Na
 .napkin/set aside/ and the window says so. A board's ties to other boards (T334) are kept as their values in its
 part file (a cross-file expression is a later job), and so is any expression that reads where a board sits.
 
+Each part file is a normal Napkin model with its own history (T410 job 2, the probe's option B): the project's
+actions that built it, moved into the part's own frame (part_history.py), replayed by the part's own Session, which
+the worker keeps between saves (one per part file: a project is a set of sessions). A part kept only when its
+Session builds the same solid as the model's board; otherwise (a group, a row, a mirror, an action part_history
+can't move yet) it is written as before, a copy of the board's features, and the window's note says why. The
+Assembly keeps its own record in its Meta (`NapkinProject`): which file places which board where, the ties between
+parts, and which of the project's actions each part file holds.
+
 What makes a part (A64): a board's own Body (a component's instances share their definition's file, each placed
 by its own Link), or the boards of a group made as one component together in one file. A board whose shape a
 placed copy of its Body can't reproduce (a mirror, say) is written as a plain solid in its own file.
@@ -35,6 +43,8 @@ SET_ASIDE = "set aside"
 _UNSAFE = re.compile(r'[\x00-\x1f\x7f/\\:*?"<>|]+')     # what a Mac or Windows disk won't take in a name
 _NAME_REF = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*\.")
 _SIG_CACHE = {}         # model path -> {unit key: signature last written}, so an unchanged part isn't rewritten
+_LIVE = {}              # model path -> {unit key: the part file's own Session} (T410 job 2): kept between saves
+PROJECT_FORMAT = "napkin-project/0.1"
 
 
 def project_folder(model_path):
@@ -134,7 +144,7 @@ def _project_files_on_disk(folder):
         out.append(name + ".FCStd")
     parts = os.path.join(folder, PARTS)
     if os.path.isdir(parts):
-        out += [f"{PARTS}/{f}" for f in sorted(os.listdir(parts)) if f.endswith(".FCStd")]
+        out += [f"{PARTS}/{f}" for f in sorted(os.listdir(parts)) if f.endswith(".FCStd") and not f.endswith(".saving.FCStd")]
     return out
 
 
@@ -281,7 +291,8 @@ def signature(model, units):
                     tuple((bid, obj.Label, _fingerprint_in(_world(model, obj), frame), _hidden(obj))
                           for bid, obj in unit["boards"]))
         elif unit["bodies"] and not unit.get("plain"):
-            part = (unit["label"], tuple((b.Name, b.Label, _local_fingerprint(b)) for b in unit["bodies"]))
+            part = (unit["label"], tuple((b.Name, b.Label, _local_fingerprint(b), getattr(b, "SSMaterial", ""),
+                                          tuple(getattr(b, "SSGrain", None) or ())) for b in unit["bodies"]))
         else:                                    # plain solids are written where the boards are
             part = (unit["label"], tuple((bid, obj.Label, shape_fingerprint(_world(model, obj)))
                                          for bid, obj in unit["boards"]))
@@ -505,7 +516,9 @@ def write_project(session):
     stems = {key: file_stem(unit["label"], taken) for key, unit in sorted(units.items())}
     wanted = {f"{PARTS}/{stems[key]}.FCStd": key for key in units}
     assembly_rel = name + ".FCStd"
-    note = {"written": [], "removed": [], "set_aside": []}
+    note = {"written": [], "removed": [], "set_aside": [], "no_history": {}}
+    history = {}                                    # part file -> the project's actions it holds, in order
+    lives = _LIVE.setdefault(os.path.realpath(session.path), {})
     os.makedirs(os.path.join(folder, PARTS), exist_ok=True)
     active = App.ActiveDocument
     # Documents another window has open (a part file in plain Napkin, A65): linked to, never closed here
@@ -556,13 +569,30 @@ def write_project(session):
                 placed = _replace(model, units[key], placed, last.get("frame:" + key))
                 same_file = placed is not None
             if not same_file:
-                doc, placed = _part_doc(units[key], model, stems[key])
-                opened.append(doc)
-                docs[rel] = doc
-                take(rel)
-                _save(doc, path)
-                files[rel] = _sha(path)
+                placed, why, live = _history_part(session, units[key], path, lives.get(key))
+                if live is not None:
+                    lives[key] = live
+                else:
+                    _close(lives.pop(key, None))
+                if placed is not None:
+                    take(rel)
+                    live.file_sig = live.disk_sig()     # what's left there is Napkin's own (take set the rest aside)
+                    live.save()
+                    files[rel] = live.file_sha
+                    history[rel] = [op["id"] for op in live_ops(live)]
+                else:
+                    doc, placed = _part_doc(units[key], model, stems[key])
+                    opened.append(doc)
+                    docs[rel] = doc
+                    take(rel)
+                    _save(doc, path)
+                    files[rel] = _sha(path)
+                    note["no_history"][rel] = why
                 note["written"].append(rel)
+            elif key in lives:
+                history[rel] = [op["id"] for op in live_ops(lives[key])]
+            elif rel in last.get("history", {}):
+                history[rel] = last["history"][rel]
             placements[key] = placed
         links = []
         for rel, key in sorted(wanted.items()):
@@ -582,8 +612,12 @@ def write_project(session):
                 else:
                     note["set_aside"].append(_set_aside(folder, rel, when))
             files.pop(rel, None)
+        for key in [k for k in lives if k not in units]:     # a part the model no longer has: its session goes
+            _close(lives.pop(key))
+        record = _project_record(session, links, history)
         asm_sig = (tuple(sorted(wanted)), tuple((bid, label, _pl_key(pl), rel, target, hide)
-                                                for bid, label, pl, rel, target, hide in links))
+                                                for bid, label, pl, rel, target, hide in links),
+                   json.dumps(record, sort_keys=True))
         asm_path = os.path.join(folder, assembly_rel)
         if (last.get("assembly") != asm_sig or not os.path.isfile(asm_path)
                 or files.get(assembly_rel) != _sha(asm_path)):
@@ -593,6 +627,7 @@ def write_project(session):
             fd, staging = tempfile.mkstemp(dir=folder, suffix=".saving.FCStd")
             os.close(fd)
             _save(doc, staging)                  # FreeCAD links across files only from a saved document
+            doc.Meta = dict(doc.Meta, NapkinProject=json.dumps(record, separators=(",", ":"), sort_keys=True))
             assembly = doc.addObject("Assembly::AssemblyObject", "Assembly")
             assembly.Label = name
             joints = assembly.newObject("Assembly::JointGroup", "Joints")
@@ -639,7 +674,7 @@ def write_project(session):
         if staging and os.path.exists(staging):
             os.remove(staging)
     if done:
-        cache = dict(sig, assembly=asm_sig)
+        cache = dict(sig, assembly=asm_sig, history=history)
         cache.update({"stem:" + key: rel for rel, key in wanted.items()})
         cache.update({"placed:" + key: placed for key, placed in placements.items()})
         cache.update({"frame:" + key: _frame(model, unit) for key, unit in units.items() if unit["group"] is not None})
@@ -649,5 +684,114 @@ def write_project(session):
 
 
 def forget(model_path):
-    """A closed project's cache, so a reopen writes every file again."""
+    """A closed project's cache, so a reopen writes every file again, and its part files' sessions."""
     _SIG_CACHE.pop(os.path.realpath(model_path or ""), None)
+    for live in _LIVE.pop(os.path.realpath(model_path or ""), {}).values():
+        _close(live)
+
+
+def _close(live):
+    """Close a part file's session, even one whose document was closed under it."""
+    if live is None:
+        return
+    if not _alive(live):
+        live.doc = None
+    try:
+        live.close()
+    except Exception:
+        pass
+
+
+def _alive(live):
+    try:
+        return live.doc is not None and live.doc.Name in App.listDocuments()
+    except Exception:
+        return False
+
+
+def live_documents():
+    """The names of the documents the part files' sessions hold (FreeCAD documents Napkin keeps open)."""
+    return {live.doc.Name for lives in _LIVE.values() for live in lives.values() if _alive(live)}
+
+
+def live_ops(live):
+    """The actions a part file's own session holds (its history), in order."""
+    return [e["op"] for e in live.applied if e["status"] == "ok"]
+
+
+def _history_part(session, unit, path, live):
+    """Write a part from its own history (T410 job 2): (placed, None, its Session) when the part's own actions,
+    replayed by its Session, make every board the same solid as in the model; else (None, why, None) and the part is
+    written as before. `live`: the Session kept from the last save, or None. See part_history.py."""
+    import part_history
+    from session import Session
+    model = session.model
+    definition = unit["bodies"][0] if len(unit.get("bodies") or []) == 1 else None
+    if definition is None or unit.get("group") is not None or unit.get("row") or unit.get("plain"):
+        _close(live)
+        return None, "a group, a row, a mirror or a plain solid keeps its features as they are (a later job)", None
+    at_zero = _at_zero(definition)
+    poses = {bid: _placement_of(model, obj, at_zero) for bid, obj in unit["boards"]}
+    try:
+        ops, primary, why = part_history.derive(model, session.applied, unit, poses)
+    except Exception as e:                       # never a reason the project can't be written: as before
+        ops, primary, why = None, None, f"its history couldn't be worked out ({type(e).__name__}: {e})"
+    if ops is None:
+        _close(live)
+        return None, why, None
+    path = os.path.abspath(path)
+    if live is not None and not _alive(live):        # its document was closed under it: start again from the history
+        live = None
+    if live is not None and live.path != path:      # renamed: the session saves under the new name
+        _close(live)
+        live = None
+    try:
+        if live is None:
+            live = Session(path, fresh=True)
+        live.sync(ops)
+        bad = [e for e in live.applied if e["status"] != "ok"]
+        if bad:
+            raise ValueError(f"{bad[0]['type']} {bad[0]['id']} doesn't replay in the part: {bad[0].get('message')}")
+        body = live.model.bodies().get(primary)
+        if body is None or body.TypeId != "PartDesign::Body":
+            raise ValueError("the part's board isn't a Body")
+        if not body.Placement.isIdentity(1e-9):
+            raise ValueError("the part's board doesn't sit at zero")
+        if not _same_solid(body.Shape, at_zero):
+            raise ValueError("its history doesn't make the same solid as the model's board")
+        placed = [(bid, poses[bid], body.Name) for bid, _ in unit["boards"]]
+        return placed, None, live
+    except Exception as e:
+        _close(live)
+        return None, str(e) or type(e).__name__, None
+
+
+def _jsonable(value):
+    try:
+        json.dumps(value, allow_nan=False)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def _project_record(session, links, history):
+    """The Assembly's own record (NapkinProject in its Meta): which part file places which board where, the ties
+    from a board in one part file to a board in another (kept as values in the part files until job 5), and the
+    project's actions each part file holds (its own history), so a later job can merge them in time order."""
+    file_of = {bid: rel for bid, _label, _pl, rel, _target, _hide in links}
+    ties = []
+    try:
+        found = session._collect_ties()
+    except Exception:
+        found = {}
+    for bid, entries in sorted(found.items()):
+        for tie in entries:
+            target = tie.get("target_board") or ""
+            if not isinstance(target, str) or file_of.get(bid) is None or file_of.get(target) in (None, file_of[bid]):
+                continue
+            ties.append({k: v for k, v in sorted(tie.items()) if _jsonable(v)})
+    return {"format": PROJECT_FORMAT,
+            "links": [{"board": bid, "file": rel, "object": target, "placement": list(_pl_key(pl)), "hidden": hide}
+                      for bid, _label, pl, rel, target, hide in links],
+            "ties": ties,
+            "history": {rel: ids for rel, ids in sorted(history.items())}}

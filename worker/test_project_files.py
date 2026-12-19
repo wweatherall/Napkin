@@ -2,6 +2,7 @@
 joined in a FreeCAD Assembly that puts each where the model has it. One model, actions stacked on it.
 
   freecadcmd worker/test_project_files.py        (TESTDIR=<folder> for its files)"""
+import json
 import os
 from pathlib import Path
 import sys
@@ -41,8 +42,9 @@ def parts():
 
 
 def close_all():
+    keep = {s.doc.Name} | pf.live_documents()       # the part files' own sessions stay open between saves
     for name in list(App.listDocuments()):
-        if name != s.doc.Name:
+        if name not in keep:
             App.closeDocument(name)
 
 
@@ -112,7 +114,9 @@ check("a board tied to another (T334) keeps the tie's value in its own file and 
               - s.model.board(s.model.body('top')).world_shape().Volume) < 0.01,
       [(o.Name, o.State) for o in top.Objects])
 App.closeDocument(top.Name)
+note_first = note
 mirrored = [p for p in parts() if p not in ("Leg.FCStd", "top.FCStd", "tall.FCStd", "turned.FCStd")]
+mirrored_name = mirrored[0]
 mdoc = App.openDocument(os.path.join(folder, "parts", mirrored[0]))
 check("a mirror, which no placed copy of a Body makes, is written as a plain solid",
       [o.TypeId for o in mdoc.Objects if o.TypeId == "Part::Feature"] == ["Part::Feature"], mirrored)
@@ -120,6 +124,61 @@ App.closeDocument(mdoc.Name)
 
 note = pf.write_project(s)
 check("a save that changed nothing rewrites nothing", note["written"] == [] and not note["removed"], note)
+
+
+def history_of(name):
+    """A part file opened on its own, as plain Napkin opens it (A65): (its actions' IDs, is it Napkin's own?)."""
+    p = Session(os.path.join(folder, "parts", name))
+    try:
+        return [e["op"] for e in p.applied if e["status"] == "ok"], not p.external
+    finally:
+        p.close()
+
+
+# T410 job 2: each part file is a Napkin model with its own history, kept by its own session between saves
+first = pf._SIG_CACHE[os.path.realpath(model_path)]
+top_ops, top_ours = history_of("top.FCStd")
+check("a part file carries its own history: the actions that built it, and it opens as Napkin's own, not FreeCAD's",
+      [o["id"] for o in top_ops] == ["topr", "topp", "pr", "pp"] and top_ours, (top_ops, top_ours))
+pp = top_ops[-1]
+check("a pull tied to another part (T334) is kept in the part's history as its plain distance (job 5 ties files)",
+      "to_face" not in pp and abs(pp["distance"] - 90) < 1e-6, pp)
+check("a component's copy and a turned board leave their copy and turn to the Assembly; each part is drawn at zero",
+      [o["id"] for o in history_of("Leg.FCStd")[0]] == ["legr", "legp"]
+      and [o["id"] for o in history_of("turned.FCStd")[0]] == ["turnedr", "turnedp"]
+      and history_of("turned.FCStd")[0][0]["plane"]["origin"] == [0, 0, 0], history_of("turned.FCStd"))
+check("only the mirror (no history of its own yet) is written as before, and the note says why",
+      list(note_first["no_history"]) == [f"parts/{mirrored_name}"] and note_first["no_history"][f"parts/{mirrored_name}"],
+      note_first)
+part = Session(os.path.join(folder, "parts", "top.FCStd"))
+before = part.model.board(part.model.body("top")).world_shape().Volume
+part.sync(top_ops[:-2])
+check("plain Napkin can undo a part file's own steps (the tied pull and its drawing)",
+      not [e for e in part.applied if e["status"] != "ok"]
+      and abs(part.model.board(part.model.body("top")).world_shape().Volume - (before - 40 * 40 * 90)) < 1e-3,
+      (before, part.model.board(part.model.body("top")).world_shape().Volume))
+part.close()
+close_all()
+adoc = App.openDocument(os.path.join(folder, "Bench.FCStd"))
+record = json.loads(adoc.Meta.get("NapkinProject", "{}"))
+close_all()
+check("the Assembly keeps its own record: each board's file and place, the ties between parts, each file's actions",
+      record.get("format") == "napkin-project/0.1" and len(record["links"]) == 6
+      and any(t.get("board") == "top" and t.get("target_board") == "tall" for t in record["ties"])
+      and record["history"].get("parts/top.FCStd") == ["topr", "topp", "pr", "pp"], record)
+lives = pf._LIVE[os.path.realpath(model_path)]
+top_live = next(l for l in lives.values() if l.path.endswith("top.FCStd"))
+s.sync(ops[:-3])
+s.save()
+note = pf.write_project(s)
+undone = pf.live_ops(top_live)
+s.sync(ops)
+s.save()
+note = pf.write_project(s)
+check("undoing in the project takes the steps back in the part's own session, and redoing puts them back",
+      [o["id"] for o in undone] == ["topr", "topp"] and [o["id"] for o in pf.live_ops(top_live)] == ["topr", "topp", "pr", "pp"]
+      and next(l for l in lives.values() if l.path.endswith("top.FCStd")) is top_live
+      and [o["id"] for o in history_of("top.FCStd")[0]] == ["topr", "topp", "pr", "pp"], (undone, note))
 
 s.sync(ops + [dict(id='mv', type='move', targets=['leg2'], vector=[0, 50, 0])])
 s.save()
@@ -149,6 +208,10 @@ s.save()
 note = pf.write_project(s)
 check("growing the tied-to board rewrites it and the board tied to it (the tie's new value)",
       {"parts/tall.FCStd", "parts/top.FCStd"} <= set(note["written"]), note)
+check("...each from its own history: the resize in the grown board's, the tie's new value in the other's",
+      [o["id"] for o in history_of("tall.FCStd")[0]] == ["tallr", "tallp", "g"]
+      and abs(history_of("top.FCStd")[0][-1]["distance"] - 105) < 1e-6 and not note["no_history"].get("parts/top.FCStd"),
+      (history_of("tall.FCStd"), note))
 check("...and the Assembly still matches the model", not assembly_matches(s)[0])
 
 s.sync(grown + [dict(id='hide', type='hide', targets=['turned_m'])])
@@ -244,7 +307,7 @@ except OSError:
 pf._save = real_save
 note = pf.write_project(s)
 check("after a failed write, what Napkin did write is still known as its own (nothing set aside)",
-      failed and len(calls) == 2 and not note["set_aside"] and pf.changed_outside(folder) == [] and not assembly_matches(s)[0],
+      failed and any(c.endswith(".saving.FCStd") for c in calls) and not note["set_aside"] and pf.changed_outside(folder) == [] and not assembly_matches(s)[0],
       (failed, note, pf.changed_outside(folder)))
 
 s.close()
