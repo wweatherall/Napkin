@@ -11,11 +11,14 @@ sys.path.insert(0, str(HERE.parent / "tools"))
 import number_protocol as np_
 
 fails = []
+passed = [0]
 
 
 def check(name, ok, detail=""):
     print(("ok   " if ok else "FAIL ") + name + ("" if ok else f"  {detail}"))
-    if not ok:
+    if ok:
+        passed[0] += 1
+    else:
         fails.append(name)
 
 
@@ -54,5 +57,5 @@ import re
 src = (HERE / "serve.py").read_text()
 check("serve.py has one PROTOCOL_BASE line the tool can rewrite", len(re.findall(r"^PROTOCOL_BASE = \d+$", src, re.M)) == 1)
 
-print(f"NUMBERPROTOCOL: {'FAIL' if fails else 'PASS'} ({len(fails)} failed)")
+print(f"NUMBER PROTOCOL TESTS: {passed[0]} passed, {len(fails)} failed", flush=True)
 sys.exit(1 if fails else 0)
