@@ -30,11 +30,15 @@ import FreeCAD as App
 V = App.Vector
 
 PLACING = {"move", "rotate"}                 # the Assembly's: where a part stands, not what it is
-STRUCTURE = {"make_component"}               # a file of its own already: nothing to replay
+STRUCTURE = {"make_component", "make_assembly"}   # a file of its own, a group: nothing to replay
 DRAWINGS = {"rect", "circle", "polygon"}     # a drawing joins a part's history when an action of the part pushes it
 SHAPING = {"new_board", "push_pull", "hole", "fillet", "chamfer", "resize_stock"}
 EDITS = {"property_edit", "rename", "set_material", "turn_grain"}
 KINDS = PLACING | STRUCTURE | DRAWINGS | SHAPING | EDITS
+# Kinds that may name another part's board only to use its geometry (a drawing on its face, a pull tied to it) or that
+# belong to the Assembly (hiding): naming the part's board doesn't change it.
+REFERENCES = DRAWINGS | {"line", "arc", "curve", "new_board", "push_pull", "hide", "guide", "delete_guides", "hole",
+                         "fillet", "chamfer", "resize_stock", "property_edit", "rename", "set_material", "turn_grain"}
 # Fields an action may carry and still be moved; any other field that's set means an action this module doesn't
 # know how to move yet, so the part keeps no history rather than a wrong one.
 FIELDS = {
@@ -42,7 +46,7 @@ FIELDS = {
     "circle": {"plane", "center", "radius"},
     "polygon": {"plane", "center", "radius", "sides", "x"},
     "new_board": {"target", "distance", "body", "to_face"},
-    "push_pull": {"target", "distance", "body", "to_face", "note"},
+    "push_pull": {"target", "distance", "body", "to_face", "note", "through"},
     "hole": {"face", "center", "diameter", "depth", "depth_type", "cut_type", "cut_diameter", "cut_depth",
              "cut_angle", "preset"},
     "resize_stock": {"target", "distance"},
@@ -55,6 +59,7 @@ FIELDS = {
     "move": {"targets", "vector", "copy", "new_ids", "note", "selection"},
     "rotate": {"targets", "centre", "axis", "angle", "copy", "new_ids"},
     "make_component": {"body", "name"},
+    "make_assembly": {"targets", "name", "new_id", "box"},
 }
 COMMON = {"id", "type", "seq", "label"}
 POINTS = {"origin", "point", "center", "centre", "a", "b", "mid", "apex"}
@@ -79,6 +84,40 @@ def _pushed(op):
     """The drawing an action pushes (`target.rect`), or ''."""
     target = op.get("target")
     return target.get("rect", "") if isinstance(target, dict) else ""
+
+
+def _groups_of(model, unit):
+    """The IDs of the groups the part's boards sit in (a move or turn of one moves them)."""
+    out = set()
+    for _, obj in unit["boards"]:
+        try:
+            group = model.assembly_of(obj)
+            while group is not None:
+                gid = getattr(group, "AssemblyId", "")
+                if gid:
+                    out.add(gid)
+                group = model.assembly_of(group)
+        except Exception:
+            pass
+    return out
+
+
+def _board_names(op):
+    """Every ID an action names, wherever it names it (targets, body, cut.body, face refs...)."""
+    from session import id_strings
+    out = set(id_strings(op))
+
+    def walk(v):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                if k == "body" and isinstance(x, str):
+                    out.add(x)
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+    walk(op)
+    return out
 
 
 def _face_body(target):
@@ -262,6 +301,7 @@ def derive(model, applied, unit, placements):
     made = _feature_ops(definition)
     by_id = {op.get("id"): op for op in ops}
     # The part's own actions: what made its features, the drawings they pushed, and edits naming its boards
+    groups = _groups_of(model, unit)
     mine = set()
     for op in ops:
         oid, kind = op.get("id"), op.get("type")
@@ -277,15 +317,29 @@ def derive(model, applied, unit, placements):
             mine.add(oid)
         elif kind in ("set_material", "turn_grain") and bids & _names(op, "targets"):
             mine.add(oid)
-        elif kind in PLACING | STRUCTURE and (bids & _names(op, "targets") or op.get("body") in bids):
+        elif kind in PLACING | STRUCTURE and ((bids | groups) & _names(op, "targets") or op.get("body") in bids):
             mine.add(oid)
     if not mine:
         return None, None, "no action in the history made it"
+    for op in ops:                                  # an action on the board that isn't in its history changes it in
+        oid, kind = op.get("id"), op.get("type")    # a way the part can't follow yet (a cut moved, a step taken
+        if oid in mine or kind in REFERENCES:       # back): no history rather than a wrong one
+            continue
+        if kind == "mirror" and not op.get("replace"):     # a reflected copy beside it: the board itself stays
+            continue
+        if (bids | groups) & _board_names(op):
+            return None, None, f"{kind} {oid} changes it and isn't moved into a part yet"
     unknown = sorted({by_id[i]["type"] for i in mine if i in by_id and by_id[i]["type"] not in KINDS})
     if unknown:
         return None, None, f"{', '.join(unknown)} isn't moved into a part yet"
     if any(i not in by_id for i in mine):
         return None, None, "an action that made it isn't in the history (made in FreeCAD)"
+    for oid in sorted(mine):                        # a move or turn the pose rewind can't follow (a cut moved, a row)
+        op = by_id[oid]
+        if op["type"] in PLACING:
+            extra = {k for k, v in op.items() if k not in FIELDS[op["type"]] | COMMON and v not in (None, False, "", [], {})}
+            if extra or (op.get("copy") and not set(op.get("new_ids") or [])):
+                return None, None, f"{op['type']} {oid}: its {', '.join(sorted(extra)) or 'copy'} isn't moved into a part yet"
     # Where each board stood before each action: back from where it stands now, through the moves and turns
     pose = {bid: placements[bid] for bid in bids}
     before = {}
@@ -293,7 +347,9 @@ def derive(model, applied, unit, placements):
         oid = op.get("id")
         targets = _names(op, "targets") | ({op["body"]} if isinstance(op.get("body"), str) else set())
         touched = bids & (targets | _names(op, "new_ids"))
-        if op["type"] in PLACING and oid in mine:
+        if groups & targets:                        # a group moved or turned: its boards went with it
+            touched = set(bids)
+        if op["type"] in PLACING and (oid in mine or groups & _names(op, "targets")):
             for bid in _names(op, "new_ids") & bids:
                 pose.pop(bid, None)                 # a copy: it didn't stand anywhere before this
             if not op.get("copy"):

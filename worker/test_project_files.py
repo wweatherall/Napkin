@@ -425,6 +425,29 @@ side = history_of(os.path.basename(file_of["side"]))[0]
 check("rename, paint and a chamfer stay in the board's history; its copy is a Link, and a hole drilled in the copy "
       "lands in the shared part file", [o["id"] for o in side] == ["sider", "sidep", "nm", "pt", "ch", "hl2"]
       and file_of["side"] == file_of["side2"], (side, file_of))
+# a group moved and turned as one keeps its boards' histories; a cut moved on its own isn't followed yet, and a
+# missing pin hole on a big board is too small for a relative tolerance but not for the part's own check
+ops += [dict(id='gr', type='make_assembly', targets=['shelf', 'block'], new_id='grp'),
+        dict(id='gm', type='move', targets=['grp'], vector=[0, 0, 50]),
+        dict(id='gt', type='rotate', targets=['grp'], centre=[400, 300, 150], axis=[0, 0, 1], angle=15)]
+ops += box('sheet', (0, 2000, 0), (2440, 1220), 18) + [
+    dict(id='pinr', type='rect', plane=dict(on=dict(body='sheet', normal=[0, 0, 1], point=[100, 2100, 18])),
+         size=[5, 5]),
+    dict(id='pin', type='push_pull', target=dict(rect='pinr'), distance=-12),
+    dict(id='pinm', type='move', targets=[], cut=dict(body='sheet', op='pin'), vector=[300, 0, 0], copy=False)]
+s.sync(ops)
+check("(the group and the sheet build)", not [e for e in s.status() if e['status'] != 'ok'],
+      [e for e in s.status() if e['status'] != 'ok'])
+s.save()
+note = pf.write_project(s)
+check("moving and turning a group keeps its boards' own histories (the group's moves go to the Assembly)",
+      not note["no_history"].get("parts/shelf.FCStd") and not note["no_history"].get("parts/block.FCStd")
+      and "parts/shelf.FCStd" not in note["written"], note)
+check("a cut moved on its own leaves its board without a history (no wrong one), saying which action",
+      "pinm" in note["no_history"].get("parts/sheet.FCStd", ""), note)
+check("the part's own check is absolute: a 5 mm pin hole missing on a full sheet is caught",
+      not pf._same_part(pf._at_zero(s.model.body('sheet')),
+                        pf._at_zero(s.model.body('sheet')).fuse(Part.makeBox(5, 5, 5, App.Vector(400, 100, 6)))))
 s.close()
 pf.forget(model_path)
 check("closing a project closes its part files' sessions", not pf._LIVE.get(os.path.realpath(model_path)))

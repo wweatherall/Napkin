@@ -233,6 +233,22 @@ def _same_solid(a, b, tol=0.01):
         return False
 
 
+PART_TOLERANCE_MM3 = 0.5     # a part's own history must rebuild the board to within this much material, either way
+
+
+def _same_part(a, b):
+    """The same solid to within PART_TOLERANCE_MM3 of material either way, however big it is: a part rebuilt from its
+    own history must lose no hole and gain no stray cut (_same_solid's relative tolerance lets a pin hole through
+    on a full sheet)."""
+    if a is None or b is None or a.isNull() or b.isNull():
+        return False
+    try:
+        return (a.cut(b).Volume <= PART_TOLERANCE_MM3 and b.cut(a).Volume <= PART_TOLERANCE_MM3
+                and abs(a.Volume - b.Volume) <= PART_TOLERANCE_MM3)
+    except Exception:
+        return False
+
+
 def _placement_of(model, obj, at_zero):
     """Where a part drawn at zero has to go to be this board, or None when no placement makes it (a mirror)."""
     world = _world(model, obj)
@@ -758,7 +774,7 @@ def _history_part(session, unit, path, live):
             raise ValueError("the part's board isn't a Body")
         if not body.Placement.isIdentity(1e-9):
             raise ValueError("the part's board doesn't sit at zero")
-        if not _same_solid(body.Shape, at_zero):
+        if not _same_part(body.Shape, at_zero):
             raise ValueError("its history doesn't make the same solid as the model's board")
         placed = [(bid, poses[bid], body.Name) for bid, _ in unit["boards"]]
         return placed, None, live
@@ -787,21 +803,25 @@ def _object_key(obj):
 
 def _replay(live, ops, model):
     """Bring a part's session to `ops`. A property edit names its object by the model document's Name: it's
-    renamed to the part document's object with the same key (_object_key), worked out once per action (kept on the
-    session) after replaying the actions before it, so later saves compare the same op."""
+    renamed to the part document's object with the same key (_object_key), worked out once per action and object (kept
+    on the session with the key, so an earlier action put in before it can't leave a stale name) after replaying
+    the actions before it, so later saves compare the same op."""
     names = live.__dict__.setdefault("napkin_object_names", {})
     out = []
     for op in ops:
         if op["type"] == "property_edit" and op.get("object"):
-            if op["id"] not in names:
+            src = model.doc.getObject(op["object"])
+            key = _object_key(src) if src is not None else None
+            if key is None:
+                raise ValueError(f"property_edit {op['id']}: its object ({op['object']}) has nothing that names it")
+            cached = names.get((op["id"], op["object"]))
+            if cached is None or cached[0] != key:
                 live.sync(out)
-                src = model.doc.getObject(op["object"])
-                key = _object_key(src) if src is not None else None
-                match = [o.Name for o in live.doc.Objects if key is not None and _object_key(o) == key]
+                match = [o.Name for o in live.doc.Objects if _object_key(o) == key]
                 if len(match) != 1:
                     raise ValueError(f"property_edit {op['id']}: its object ({op['object']}) isn't in the part")
-                names[op["id"]] = match[0]
-            op = dict(op, object=names[op["id"]])
+                names[(op["id"], op["object"])] = cached = (key, match[0])
+            op = dict(op, object=cached[1])
         out.append(op)
     live.sync(out)
 
