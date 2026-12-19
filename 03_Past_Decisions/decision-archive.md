@@ -52,37 +52,6 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | I72 | A click that starts a Polygon gesture clears side-count digits typed before it and not ... | Superseded |
 | I99 | A cut on a board inside a plain assembly group (Edit > Make assembly, Cmd+G) stays on t... | Superseded |
 | P05 | Interaction principles: immediate and predictable. | Superseded |
-| P08 | Small fixes (nothing you'd notice, no protocol / format / boundary / saving change, ~30... | Superseded |
-| P09 | The decision log is docs/decision-log.md in the repo, edited directly by whichever agen... | Superseded |
-| P10 | Give documentation distinct owners and link rather than repeat: architecture owns bound... | Superseded |
-| P11 | Agents work in parallel by files, not topics: each job lists the files it expects to to... | Superseded |
-| P12 | One Claude session is the integrator: it keeps the Work list, hands out jobs to other C... | Superseded |
-| P13 | One Claude session is the integrator: it keeps the Work list, hands out jobs to other C... | Superseded |
-| P18 | The merge gate is tools/gate.sh: the quick test, then the full test, one verdict. | Superseded |
-| P27 | A worker session does at most 3 jobs in a row: after job.py done it takes the next Read... | Superseded |
-| P28 | ARCHITECTURE.md and docs/protocol.md are the integrator's: a worker doesn't edit them; ... | Superseded |
-| P29 | Target agent system separates worker, integrator, architect, dispatcher/time manager, i... | Superseded |
-| P30 | The target architect reasons about abstractions and owns the architecture map without r... | Superseded |
-| P31 | Workers must supply an abstract structural report explaining how their new code integra... | Superseded |
-| P32 | The integrator verifies worker structural reports against implementation as part of its... | Superseded |
-| P33 | The target dispatcher/time manager manages agent starting, pausing and waking, and dete... | Superseded |
-| P34 | The ideator is William’s partner for exploring ideas; the decision partner reasons thro... | Superseded |
-| P35 | The ideator and decision partner primarily consult the architect for technical structur... | Superseded |
-| P36 | The architect plans from the map without reading code: it reads ARCHITECTURE.md and the... | Superseded |
-| P48 | Trial, from 2026-11-23 for a couple of days: Gemini (neon) is the full integrator in pl... | Superseded |
-| P50 | Once T138 is built: each code file carries a one or two sentence description written by... | Superseded |
-| P55 | Paths use underscores, and the code base is named after the app: ~/Sites/Organization/0... | Superseded |
-| P59 | The first move takes decision-log.md and decision-archive.md into Napkin/02_Past_Decisi... | Superseded |
-| P67 | A Work list item goes Open -> On the board (H0NN, ...) when a job naming it is written,... | Superseded |
-| P68 | A Work list item is a to-do with a life story: Open -> Picked up (when the integrator t... | Superseded |
-| P72 | The structural report (designs P31/P32): at merge, integrate.py works out the structura... | Superseded |
-| P76 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
-| P77 | While Gemini has 10% or less left of its 5-hour or weekly quota, the hopper gives it no... | Superseded |
-| P81 | The hopper launches one hopper watcher when it starts: Claude Haiku 5.5 at low effort w... | Superseded |
-| P82 | Worker feedback is batched: SUBMIT_JOB.py still records it in docs/worker-feedback.md, ... | Superseded |
-| P83 | The hopper gives Codex and Gemini no new job unless more than 15% of both their 5-hour ... | Superseded |
-| P94 | During the day a merge runs only what is most useful, and its GUI tests are one short b... | Superseded |
-| P101 | William's feedback is picked up automatically: a feedback bundle (H366) no one has read... | Superseded |
 | W03a | Hard cell-shaped pigment and per-cell flip timing. | Superseded |
 | W04a | Wave starts only after FreeCAD confirms. | Superseded |
 | W05a | Edits: pigment ripple only; while waiting, an extra amber ring pulses. | Superseded |
@@ -372,6 +341,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T275 | Geometry checks on sloped and oblique faces: check Circle's radius on a sloped face; a ... | Done |
 | T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | Done |
 | T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Done |
+| T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Done |
 | T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | Done |
 | T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Done |
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
@@ -410,6 +380,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T321 | Edit a fillet's radius afterwards (and per corner): let William widen or adjust a fille... | Done |
 | T322 | Push/pull on a filleted edge / keeping fillets last in FreeCAD's order: decide how push... | Done |
 | T323 | Per-object undo tree with merging (William, 2026-12-09, from T312): each object keeps i... | Done |
+| T324 | Read the coders' journals for what each enjoys and how they work, and let the hopper le... | Done |
 | T325 | Fast thread preview and performant thread modelling for screw holes (William, 2026-12-0... | Done |
 | T326 | Axis lines break up close in: with the origin behind the camera, the +Y axis draws as a... | Done |
 | T327 | Dashed negative axes: dashes of a definite size and place along the axis (not screen-me... | Done |
@@ -483,6 +454,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T412 | your call: two choices from the H637 probe. | Done |
 | T413 | Plain Napkin: when FreeCAD saves the model, turn what it can into Napkin actions on the... | Done |
 | T414 | Bug: Move's prediction is wrong for a board that follows the moved one (b3 off by 304.8... | Done |
+| T415 | Check: do Push/Pull and profile cuts on a fillet's or chamfer's own face share H629's f... | Done |
 | T417 | Napkin's unsaved actions go to a history branch when FreeCAD saves the same file (A72),... | Done |
 
 ## Details

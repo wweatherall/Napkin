@@ -123,10 +123,14 @@ Notes under the table:
   in-memory autosave whose ops are a prefix of the target at or above the undo floor, then replays the suffix
   (T205). Session keeps up to three copies and 16 MiB of saved bytes per model, read from the atomic save (FreeCAD's
   own bytes, before Napkin's additions). Outside reload, keeping Napkin's version, switching away from a model, and
-  replacing or closing its session discard the copies. Each save also keeps the newest copy of an earlier point in
-  the same history (ops and statuses a prefix, at or above the floor) inside the file as `NapkinCheckpoint.FCStd`
-  (stored, named and hashed by the journal's `checkpoint`), and reopening offers it as the oldest copy, so the first
-  undo after opening needn't replay from empty (H468). A file FreeCAD changed offers none.
+  replacing or closing its session discard the copies. Each save also keeps up to two earlier points in the same
+  history (ops and statuses a prefix, at or above the floor): the newest, and an anchor at most `ANCHOR_GAP` ops
+  behind it. They go inside the file as `NapkinCheckpoint.FCStd`, a stored zip of `<ops>.zip` deltas: each delta holds
+  a manifest (member name and hash) and only the members that differ from the file's own, and the journal's
+  `checkpoints` names each by ops and manifest hash. Reopening rebuilds them and offers them as the oldest copies, so
+  an undo after opening needn't replay from empty (H468). A delta that would hold most of the shapes again (FreeCAD rewrites
+  a shape it reloaded with other bytes) isn't written. A missing, damaged or changed member offers none; a file FreeCAD
+  changed offers none. Older files with a whole checkpoint and the journal's `checkpoint` still open.
 - After each action: `bodies.json` plus `meshes/<board>-<key>.bin` for boards whose shape changed (A29).
 - Autosave is atomic, after `IDLE_SAVE_S` seconds idle, one file per model (A44: `<model>.saving.FCStd` renamed atomically over
   `<model>.FCStd`; nothing is written beside the model; a leftover `.saving.FCStd` is removed on open); model.glb at
@@ -191,6 +195,11 @@ Notes under the table:
   `test_floor_copy.py` in H276) are retired, and their checks live in `test_link_composite.py`,
   `scenario/99_edit_composite.py`, `scenario/99_cut_ties.py`, `scenario/99_fit_composite.py`, and
   `scenario/99_fit_floor.py` (H249).
+- `test_drawing_sheet.py` (T278) checks drawing.py and materials.py with plain python3 in under a second: one model
+  run through every exit, with stand-ins for CairoSVG and Qt, against `tests/golden/` (`--update-golden` after an
+  intended change), plus runs for each paper (`--paper=letter|tabloid|a4|a3`, Letter by default; the viewport passes
+  the one picked under Export) and the scale ladder (D04). It retired `test_drawing_ids.py`; `test_drawing.py`
+  still covers the FreeCAD side end to end.
 - `test_link.py` (`runner: none`) holds the shared worker-link and P42 failure-path helpers for worker tests:
   `start_worker` / `Worker` (`kill`, `restart`, `stop`), `Window` (`send`, `ask`, `wait`, `drop`), `fresh_model`,
   `board_ops`, `sync`, `freecad_save`, `Checks`, and the restoring context managers `read_only`, `unreadable`, and

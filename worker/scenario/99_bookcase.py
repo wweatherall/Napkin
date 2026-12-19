@@ -170,7 +170,7 @@ def check_drawing(check, output, boards, box):
     pdf_bytes = pdf.read_bytes() if pdf.is_file() else b""
     png_bytes = png.read_bytes() if png.is_file() else b""
     png_size = png_dimensions(png_bytes)
-    expected_png = (2400, round(2400 * 297 / 420))
+    expected_png = (2400, round(2400 * 215.9 / 279.4))   # Letter, landscape (D-new-1 replaced A3)
     check("drawing: PDF and PNG are rendered with valid headers and dimensions",
           pdf.is_file() and png.is_file()
           and pdf_bytes.startswith(b"%PDF-") and b"%%EOF" in pdf_bytes and len(pdf_bytes) > 1000

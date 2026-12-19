@@ -390,6 +390,7 @@ const ACTIONS := {
 	"make_assembly": "Group", "ungroup": "Ungroup", "array_number": "Resize array of",
 	"set_material": "Paint", "turn_grain": "Turn grain on", "hide": "Hide", "delete": "Delete",
 	"rename": "Rename", "property_edit": "Edit", "fit": "Fit", "unfit": "Unfit", "set_board_tip": "Show",
+	"bake": "Bake in",
 }
 const DRAWINGS := ["rect", "circle", "polygon", "line", "arc", "curve"]
 

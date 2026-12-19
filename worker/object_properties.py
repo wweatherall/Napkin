@@ -1225,13 +1225,14 @@ def apply(model, op):
             if not hasattr(obj, 'SSTieFactor'):
                 raise ValueError('Pull this end to the face again to give it a share')
             factor = float(obj.SSTieFactor or 1.0)
-            if (divisor > 0) != (factor > 0):
-                # the end's feature runs one way; the other sign turns it round, a new pull (a question in PR #10)
-                raise ValueError('That sign turns the end the other way: pull it to the face again with that share')
             way = obj.SSTieLength.Value / abs(factor)
             if way / abs(divisor) <= TOL:
                 raise ValueError('That share is too small to make: the end would barely move')
-            obj.SSTieFactor = 1.0 / divisor
+            if (divisor > 0) != (factor > 0):
+                # ÷2 to ÷-2: the end goes the other way from the face, still linked (William, 2026-12-18)
+                model.turn_tie_round(obj, 1.0 / divisor)
+            else:
+                obj.SSTieFactor = 1.0 / divisor
             return list(model.bodies())
         # a plain number or an expression of its own: the link breaks, as William's rule says (T345)
         model.break_length_link(obj, obj.Length)
