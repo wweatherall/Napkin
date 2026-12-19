@@ -1600,3 +1600,7 @@
 ### 2026-12-19 08:18 — H641 (claude, 5d0d2c62-e554-4bd8-a66d-e5686124c883, first submit)
 - **How was working on this job in our code base?** Brief was clear; the hand-made comitatus worktree for this job was needed because the tool didn't exist yet. Return/archive wording ('return cleans both') conflicts with return keeping the worktree for resume.
 - **Any improvements you can think of?** Run test_integrate from a comitatus worktree needs a 08_Code_Bases/Napkin symlink (code_base root); a note in the engine README would save the next person a bisect.
+
+### 2026-12-19 08:51 — H643 (claude, 10f5f0e0-8266-4c38-9f8b-029368e1a6f1, first submit)
+- **How was working on this job in our code base?** Brief was clear; Touches excluding integrate.py left half of 'the merge numbers it' as a follow-up. The runner wants an 'X TESTS: n passed, m failed' line and says 'did not finish' otherwise.
+- **Any improvements you can think of?** Follow-up job: integrate.py calls tools/number_protocol.py --apply and drops renumber_protocol; the runner could say what summary line it expects.
