@@ -1614,3 +1614,7 @@
 ### 2026-12-19 09:03 — H644 (claude, claude-alder-1219-085138, first submit)
 - **How was working on this job in our code base?** The brief named every data source, which made the start quick. The Touches line still said comitatus was another repo after H641 had landed, so taking made no companion worktree; I made it with job.make_companion.
 - **Any improvements you can think of?** GET_A_JOB could warn when a brief's Touches names comitatus/ paths only inside '(not ...)' after H641, or the integrator could refresh such briefs. Running comitatus's test_integrate from a companion worktree fails 4 run_gate checks because 08_Code_Bases/Napkin is missing there; RUN_THE_TESTS.py could link or point at the code base.
+
+### 2026-12-19 09:47 — H645 (claude, c61a7721-27d2-416e-87b0-2fd7f505ac66, first submit)
+- **How was working on this job in our code base?** The brief's Touches excluded every file the job had to change, and the first take made no companion worktree; one scope question fixed it. Making the squash coexist with MERGE_HEAD-based resume logic by dropping MERGE_HEAD at commit time kept the change small. test_integrate only runs from a scratch comitatus with the code base symlinked beside it.
+- **Any improvements you can think of?** Have briefs that lean on engine files say 'Changes: comitatus' at queue time; let test_integrate find its code base without a symlinked layout; a second job to batch the integrator's own decision-log commits (not done here).
