@@ -833,7 +833,6 @@ func _hold_recorded_reply(resp: Dictionary) -> bool:
 var worker = load("res://worker_process.gd").new(self, status, mismatch_log)
 var feedback = load("res://feedback.gd").new(self, doc, sel, measure, worker, ui, rejections, pick, _say_status)
 
-# The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
 var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
 
 

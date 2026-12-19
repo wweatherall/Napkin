@@ -30,8 +30,8 @@ worktree (T102).
    test_featuretest.py, test_test_scope.py, test_test_inventory.py), which stay tested.
    Leave these alone:
    - the Work list: your result goes in your response (P17);
-   - a changed message bumps PROTOCOL_VERSION in worker/serve.py by one (A35), and docs/protocol.md changes with it
-     in your job (P90);
+   - a changed message adds `docs/protocol-pending/<job>.md` (one line) and changes docs/protocol.md in your job (P90, A35);
+     never edit PROTOCOL_BASE: the merge numbers it (`tools/number_protocol.py --apply`, T422);
    - log rows your job doesn't add or supersede. Add rows with `python3 "$COMITATUS"/09_Tools/engine/RECORD_A_DECISION.py`, after merging main;
      new IDs are placeholders like T-new-N (T74).
    Shared files (the log, viewport/main.gd) get small edits, made at the end.

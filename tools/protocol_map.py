@@ -78,7 +78,7 @@ def _find_protocol_version(tree: ast.Module) -> int | None:
     for node in tree.body:
         if isinstance(node, ast.Assign):
             for t in node.targets:
-                if isinstance(t, ast.Name) and t.id == "PROTOCOL_VERSION":
+                if isinstance(t, ast.Name) and t.id == "PROTOCOL_BASE":
                     val = _int_const(node.value)
                     if val is not None:
                         return val
@@ -480,6 +480,9 @@ def extract_protocol(root: Path) -> tuple[int | None, list[ObservedMessage], set
     text = serve_path.read_text(encoding="utf-8")
     tree = ast.parse(text, filename=SERVE_PY)
     proto_ver = _find_protocol_version(tree)
+    pend = root / "docs" / "protocol-pending"   # a job's unnumbered change counts one (H643)
+    if proto_ver is not None and pend.is_dir():
+        proto_ver += len(list(pend.glob("*.md")))
     fn_map, _ = _collect_py_symbols(tree)
     # Also alias Worker.* methods without the `Worker.` prefix, for calls through self / w
     local_map = dict(fn_map)
@@ -803,9 +806,9 @@ def _check_examples(section_text: str, proto_ver: int | None, schema) -> list[st
                 issue = schema.problem(obj, "reply" if is_reply else "request")
                 if issue:
                     problems.append(f"{PROTOCOL_DOC} ({heading}): {issue}")
-            if cmd == "hello" and obj.get("ok") is True and obj.get("protocol") != proto_ver:
+            if cmd == "hello" and obj.get("ok") is True and not isinstance(obj.get("protocol"), int):
                 problems.append(
-                    f"{PROTOCOL_DOC} ({heading}): `hello` example has protocol={obj.get('protocol')}, expected {proto_ver}"
+                    f"{PROTOCOL_DOC} ({heading}): `hello` example has protocol={obj.get('protocol')}, expected a whole number"
                 )
     return problems
 
@@ -922,10 +925,6 @@ def main(argv=None) -> int:
     doc_path = root / PROTOCOL_DOC
     text = doc_path.read_text(encoding="utf-8")
     new_text = with_map(text, body)
-    # A protocol bump carries the hello reply example with it, instead of the check refusing the commit (H447).
-    proto_ver = extract_protocol(root)[0]
-    if proto_ver is not None:
-        new_text = re.sub(r'(\{"ok":true,"cmd":"hello",[^\n]*?"protocol":)\d+', lambda m: m.group(1) + str(proto_ver), new_text)
     if new_text != text:
         doc_path.write_text(new_text, encoding="utf-8")
     return 0

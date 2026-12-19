@@ -30,9 +30,14 @@ import length_input
 import project_files
 from protocol_spec import MESSAGES, MessageCheck
 
-# The window <-> worker protocol's version (docs/protocol.md): bump it when a message or shared-file field changes.
-# Reported in hello; a window whose PROTOCOL_VERSION (viewport/main.gd) differs starts its own worker.
-PROTOCOL_VERSION = 88
+# The window <-> worker protocol's version (docs/protocol.md). PROTOCOL_BASE is main's number: only the merge tool
+# (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
+# what changed) and never touches the number; until it merges its version is the base plus one per pending file.
+# Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
+PROTOCOL_BASE = 88
+PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
+PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
+                                    if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
 OP_CONTRACTS = contract_paths()
 
 

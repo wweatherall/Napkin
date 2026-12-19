@@ -10,7 +10,7 @@ extends RefCounted
 ## Entry points: pick_worker, resolve_port, watch_worker, shutdown_worker, worker_identity, worker_of, log_worker, say_worker.
 
 # The oldest worker protocol this window speaks (docs/protocol.md). The worker's PROTOCOL_VERSION (serve.py) is the
-# only version number: it goes up with every message change and this stays put. Raise it only on a break an older
+# only version number: the merge numbers it (tools/number_protocol.py) with every message change and this stays put. Raise it only on a break an older
 # worker can't serve (a message or field this window needs removed or changed in meaning).
 const MIN_PROTOCOL := 44
 
