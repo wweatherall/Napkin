@@ -1596,3 +1596,7 @@
 ### 2026-12-18 09:31 — H640 (claude, 67542d46-c5af-4b0c-a6bb-87e636b0ffb7, first submit)
 - **How was working on this job in our code base?** The brief named serve.py, document.gd, main.gd and the history panel, but the window already takes the worker's tree on reload, so only the worker and save_prompts.gd needed to change. Tests that read the journal's dropped list turned into IndexErrors hidden behind a misleading SSTargetId message.
 - **Any improvements you can think of?** A runner that prints the real exception when freecadcmd reports 'Exception while processing file' would have saved me a bisect; tests that read old dropped lists could share one tree helper.
+
+### 2026-12-19 08:18 — H641 (claude, 5d0d2c62-e554-4bd8-a66d-e5686124c883, first submit)
+- **How was working on this job in our code base?** Brief was clear; the hand-made comitatus worktree for this job was needed because the tool didn't exist yet. Return/archive wording ('return cleans both') conflicts with return keeping the worktree for resume.
+- **Any improvements you can think of?** Run test_integrate from a comitatus worktree needs a 08_Code_Bases/Napkin symlink (code_base root); a note in the engine README would save the next person a bisect.
