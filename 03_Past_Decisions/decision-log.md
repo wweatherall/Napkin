@@ -485,6 +485,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T421 | Finish separating comitatus from Napkin: org records (board, briefs, job stats, feedbac... | On the board (H642) |
 | T422 | The merge tool numbers the protocol version, and the version history is generated, not ... | On the board (H643) |
 | T423 | Learn when each coder's quota really comes back: OpenAI's and Google's listed reset tim... | On the board (H644) |
+| T424 | Fewer commits: squash-merge each job (one commit on main with its records), keep high-f... | On the board (H645) |
 
 ## Tunables
 
