@@ -491,6 +491,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T414 | Bug: Move's prediction is wrong for a board that follows the moved one (b3 off by 304.8... | Done |
 | T415 | Check: do Push/Pull and profile cuts on a fillet's or chamfer's own face share H629's f... | Done |
 | T417 | Napkin's unsaved actions go to a history branch when FreeCAD saves the same file (A72),... | Done |
+| T420 | A job can change comitatus: a companion comitatus worktree and branch, merged with the ... | Done |
 
 ## Details
 
