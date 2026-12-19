@@ -372,7 +372,9 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T275 | Geometry checks on sloped and oblique faces: check Circle's radius on a sloped face; a ... | Done |
 | T276 | Performance leftovers: rebuild past 20 undo steps from the newest autosave (5.4 s to ~0... | Done |
 | T277 | Test hygiene: the second-click quick checks ([rect], [circle]) flake under load (five s... | Done |
+| T278 | Mutation catch rates: low in worker/drawing.py (14.5%), worker/materials.py (25%), work... | Done |
 | T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | Done |
+| T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Done |
 | T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Done |
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
 | T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | Done |
@@ -426,6 +428,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T343 | Polar rows: Delete and Make Unique (found by H494 and H495; wrong before and after both). | Done |
 | T345 | Linked values the way a spreadsheet links cells (William's model: Apple Numbers): in a ... | Done |
 | T346 | Four bugs from William's feedback, 2026-12-11 22:54-23:02, all in ~/Documents/Napkin/Un... | Done |
+| T347 | A group's Properties (William 225834: 'it would be nice to have the clickable history l... | Done |
 | T348 | Model history rail against the GPT undo-tree mock-up (William 230324: 'I feel like this... | Done |
 | T349 | Mirror suite: press Escape twice after a typed value (T319 made one Escape clear the ke... | Done |
 | T350 | Snap: the straight-edge fallback H397 added to inference.gd snap() runs for any picked ... | Done |
@@ -484,6 +487,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T412 | your call: two choices from the H637 probe. | Done |
 | T413 | Plain Napkin: when FreeCAD saves the model, turn what it can into Napkin actions on the... | Done |
 | T414 | Bug: Move's prediction is wrong for a board that follows the moved one (b3 off by 304.8... | Done |
+| T415 | Check: do Push/Pull and profile cuts on a fillet's or chamfer's own face share H629's f... | Done |
 | T417 | Napkin's unsaved actions go to a history branch when FreeCAD saves the same file (A72),... | Done |
 
 ## Details

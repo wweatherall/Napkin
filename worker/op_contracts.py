@@ -159,6 +159,11 @@ def _check_kind(val, kind, path):
             ):
                 return f"{path} must map assembly ids to a string or list of strings"
         return None
+    if kind == "BoardSteps":   # T347: a Group history click, {BodyId: step} for each shape in the group
+        if not isinstance(val, dict) or not val or not all(
+                isinstance(bid, str) and bid and _check_basic_kind(step, "integer")[0] for bid, step in val.items()):
+            return f"{path} must map board ids to whole step numbers"
+        return None
     if kind == "nonempty string":
         return None if isinstance(val, str) and val else f"{path} must be a nonempty string"
     if kind == "FaceRef":
@@ -424,6 +429,12 @@ def coerce_integers(op, contracts=None):
                 fit_copy = dict(val)
                 fit_copy["fit_mode"] = int(mode)
                 out[fname] = fit_copy
+        elif kind == "BoardSteps" and isinstance(val, dict) and any(
+                isinstance(step, float) and math.isfinite(step) and step.is_integer() for step in val.values()):
+            if out is op:
+                out = dict(op)
+            out[fname] = {bid: int(step) if isinstance(step, float) and math.isfinite(step) and step.is_integer()
+                          else step for bid, step in val.items()}
     return out
 
 

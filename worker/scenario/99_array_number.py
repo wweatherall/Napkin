@@ -53,6 +53,10 @@ def run(ctx):
             check("array number: the panel's Number is editable through array_number",
                   values["array/number"]["value"] == 4 and values["array/number"]["edit"]
                   == dict(type="array_number", body="t1", row="times", number=4), values["array/number"])
+            check("array number: the Number tells the draft (T280) a ×N row keeps its copies and a /N row spreads them",
+                  values["array/number"].get("respace") is False
+                  and panel("d", ["d1", "d2", "d3", "d4"])["array/number"].get("respace") is True,
+                  values["array/number"].get("respace"))
             start = {**row_x("t"), **row_x("d")}
 
             # ---- Number 6 ----

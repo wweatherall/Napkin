@@ -298,6 +298,70 @@ class LinkActions:
                 changed.extend(plane_fit.family_bodies(self, source))
         return changed
 
+    def turn_tie_round(self, feat, factor):
+        """A tied end given a share of the other sign (÷2 to ÷-2 in its Properties cell): the end goes the other way
+        from the face by that share, still linked (William, 2026-12-18: "mathematically valid so it should be
+        possible"). The same answer as pulling with that share in the first place (`tie_factor`): a separate piece's
+        own Pad turns round (Reversed), and a pull on a board becomes a cut, a cut a pull, made from the same profile
+        at the same step. The new feature takes over the old one's place, its Napkin marks (SSOp, the tie) and any
+        link to it; `refresh_face_ties` then sets its length. Returns the feature that now carries the tie."""
+        body = feat.getParentGeoFeatureGroup()
+        if feat.TypeId == "PartDesign::Pad" and feat.BaseFeature is None:
+            feat.Reversed = not feat.Reversed    # the piece's whole solid: it grows from the drawing the other way
+            feat.SSTieFactor = factor
+            return feat
+        from naming import set_label
+        kind = "PartDesign::Pocket" if feat.TypeId == "PartDesign::Pad" else "PartDesign::Pad"
+        new = self.doc.addObject(kind, "Pocket" if kind == "PartDesign::Pocket" else "Pad")
+        body.insertObject(new, feat, True)
+        set_label(new, "Cut" if kind == "PartDesign::Pocket" else "Push")
+        new.Profile = feat.Profile
+        new.Length = feat.Length
+        new.Reversed = feat.Reversed      # same flag, other kind: the end runs the other way (`_pd_end_dir`)
+        new.Refine = feat.Refine
+        for name in feat.PropertiesList:
+            if feat.getGroupOfProperty(name) == "Napkin":
+                new.addProperty(feat.getTypeIdOfProperty(name), name, "Napkin", "")
+                setattr(new, name, getattr(feat, name))
+        new.SSTieFactor = factor
+        new.SSTiedTo = feat.SSTiedBoard if kind == "PartDesign::Pocket" else ""   # as `tie_to_face` marks a tied cut
+        new.Visibility = feat.Visibility
+        old_name, tip = feat.Name, body.Tip == feat
+        floor_keys = {old_name, getattr(feat, "SSOp", "") or old_name}   # what a cut down to its floor names (T59)
+        for user in [o for o in feat.InList if o not in (body, new)]:
+            for name in user.PropertiesList:
+                if user.getGroupOfProperty(name) == "Base" and name in ("Label", "Label2"):
+                    continue
+                value = getattr(user, name, None)
+                if value is feat:
+                    setattr(user, name, new)
+                elif isinstance(value, list) and any(v is feat for v in value):
+                    setattr(user, name, [new if v is feat else v for v in value])
+                elif isinstance(value, tuple) and value and value[0] is feat:   # a sub-link: (object, sub-names)
+                    setattr(user, name, (new,) + tuple(value[1:]))
+            for path, text in list(getattr(user, "ExpressionEngine", [])):
+                import re
+                turned = re.sub(rf"(?<![\w.]){re.escape(old_name)}(?=\.)", new.Name, text)
+                if turned == text:
+                    continue
+                floor_form = rf"\s*{re.escape(old_name)}\.Length(\s*\+\s*\(?[-+0-9.e]+\)?\s*\*\s*\(\s*\w+\.Placement\.Base\.[xyz]\s*-\s*\w+\.Placement\.Base\.[xyz]\s*\))+\s*"   # one offset at least, as it always writes
+                if (path == "Length" and user.TypeId == "PartDesign::Pocket"
+                        and getattr(user, "SSTiedTo", "") in floor_keys and re.fullmatch(floor_form, text)):
+                    # a cut down to this cut's floor (T59), in `follow_pocket_floor`'s own form: the floor is gone, so
+                    # it keeps its depth, unlinked; a formula typed there since is renamed like any other
+                    self.break_length_link(user, user.Length.Value)
+                else:
+                    user.setExpression(path, turned)
+        if tip:
+            body.Tip = new
+        for path, _ in list(feat.ExpressionEngine):
+            # FreeCAD keeps a removed object for undo, expressions and all, and its `Pad002.Length` binding would
+            # write to the next object given that name (challenger, round 1): it goes without them
+            feat.setExpression(path, None)
+        body.removeObject(feat)
+        self.doc.removeObject(old_name)
+        return new
+
     # ---------- the break rule ----------
     @staticmethod
     def break_length_link(feat, value):
@@ -309,7 +373,8 @@ class LinkActions:
             feat.SSTiedBoard = ""
         if hasattr(feat, "SSTieFactor"):
             feat.SSTieFactor = 1.0
-        feat.SSTiedTo = ""
+        if hasattr(feat, "SSTiedTo"):
+            feat.SSTiedTo = ""
 
     # ---------- tape: a value follows a tape-measure distance between two points ----------
     # William, 2026-12-17: click a cell in Properties, click the tape measure (the Guide tool, I90, I91), measure; the

@@ -10,7 +10,8 @@ extends PanelContainer
 ## Board history (T312, H424, H438; named by kind, `history_name`): a board's 3D shape steps from the worker's `summary.steps` (`summary.step` is the one shown):
 ## a row of step buttons that wraps (the shown step green, later grey, a broken one at or before it red: a later step
 ## is never red ahead of a try, H425); a click moves the green at
-## once (`scrub_requested`) and the worker's answer redraws the board. While stepped back the panel says where a new cut goes (G13). Groups and drawings keep the read-only breadcrumb (`piece_history`).
+## once (`scrub_requested`) and the worker's answer redraws the board. While stepped back the panel says where a new cut goes (G13). A group's Group history is the same list over every shape it holds (T347, its steps' `at`); drawings keep
+## the read-only breadcrumb (`piece_history`).
 ## A click runs the confirmation wave's look across the clicked button (H425, W01–W09): a green fill led by an amber
 ## front, breathing while FreeCAD works (`step_wave`, drawn on a "wave" child of the button with the waves' timing),
 ## then finishing green (`step_confirmed`), or turning red and fading back to a later step's grey (`step_refused`, the
@@ -18,10 +19,12 @@ extends PanelContainer
 ## Right-click (or Control-click) a grey step: Apply just this step (H446, T323 stage 2): the step moves at once to
 ## just after the shown one and is shown (`apply_step`), its wave runs there, and FreeCAD makes it again on the board as
 ## it is (`apply_step_requested`); refused, it goes back to its place, red fading to grey, with the reason.
+## Right-click a shown fillet, chamfer, edge profile or screw hole step (one the worker marks `bake`): Bake in (T415,
+## `bake_step`), a "bake" edit; FreeCAD moves it under the steps kept last and later steps go on top of it.
 ## A thin line joins the step buttons in step order, wrapping as text reads (H451, `_draw_step_line`): green up to the shown
 ## step, grey after; drawn by the flow container behind its buttons, so a wave never covers it.
 ## Entry points: display, message, format_length, evaluate_length, refresh_requested, edit_requested, select_requested,
-## scrub_requested, apply_step_requested, scrub_to, apply_step, show_step, release_history, step_confirmed, step_refused.
+## scrub_requested, apply_step_requested, scrub_to, apply_step, bake_step, show_step, release_history, step_confirmed, step_refused.
 signal affected_changed(bodies: Array)
 var affected_boards: Array = []
 
@@ -348,8 +351,34 @@ func _steps() -> Array:
 	return data.get("summary", {}).get("steps", [])
 
 
-func history_feature(body: String, step: int) -> String:
-	if body != str(data.get("body", "")): return ""
+func step_members(step: int) -> Dictionary:
+	"""A Group history step's `at` (T347): where a click on it leaves each shape in the group. {} for a board's, and for
+	a group whose one shape is the selected board itself: its click is a board's."""
+	var steps := _steps()
+	var at: Dictionary = steps[step - 1].get("at", {}) if step >= 1 and step <= steps.size() else {}
+	return {} if at.size() == 1 and at.has(str(data.get("body", ""))) else at
+
+
+func group_history_shown() -> bool:
+	"""Whether the history on show is a group's of several shapes (T347), whose step numbers count the group's steps."""
+	var steps := _steps()
+	return not steps.is_empty() and steps[0].get("at", {}).size() > 1
+
+
+func _history_counts(members: Dictionary) -> bool:
+	"""Whether a click's step number counts the history on show: a board's click on a board's (or one shape's) history,
+	a group's click (`members`, T347) on the history of that same group of shapes."""
+	if members.is_empty(): return not group_history_shown()
+	if _steps().is_empty(): return false
+	var shown: Array = _steps()[0].get("at", {}).keys()
+	var named: Array = members.keys()
+	shown.sort()
+	named.sort()
+	return shown == named
+
+
+func history_feature(body: String, step: int, members := {}) -> String:
+	if body != str(data.get("body", "")) or not _history_counts(members): return ""
 	var steps := _steps()
 	return str(steps[step - 1].feature) if step >= 1 and step <= steps.size() else ""
 
@@ -422,7 +451,8 @@ func _fill_history() -> void:
 		for state in ["normal", "hover", "pressed", "focus"]:
 			b.add_theme_stylebox_override(state, _step_box(filled, state, i + 1 == shown_step))
 		var detail := _fill(str(st.get("detail", "")), st.get("detail_mm", []))
-		b.tooltip_text = "%d. %s%s" % [i + 1, st.label, (": " + detail) if detail != "" else ""]
+		b.tooltip_text = "%d. %s%s%s" % [i + 1, (str(st.board) + ": ") if st.has("board") else "", st.label,
+			(": " + detail) if detail != "" else ""]
 		var later := i + 1 > shown_step
 		var colour := Color.WHITE if filled else LATER if later else Color(0, 0, 0, 0)
 		if wave_here and step_wave.state == "rejected" and not step_wave.get("fading", false):
@@ -552,18 +582,24 @@ func scrub_to(step: int) -> void:
 	var steps := _steps()
 	if steps.is_empty(): return
 	step = clampi(step, 1, steps.size())
-	if step == shown_step: return
+	var at: Dictionary = steps[step - 1].get("at", {})    # T347: a group's steps that leave it alike show the last of them
+	while not at.is_empty() and step < steps.size() and steps[step].get("at", {}) == at: step += 1
+	# A board of the group stepped back on its own leaves the group between steps (`mixed`): a click on the step shown
+	# still moves it, from no step (`prev_step` 0).
+	var mixed: bool = _held_body == "" and bool(data.get("summary", {}).get("mixed", false))
+	if step == shown_step and not mixed: return
 	var from := shown_step
 	shown_step = step
 	_held_body = str(data.get("body", ""))
 	refusal = ""
 	_start_wave(_held_body, step, from)
 	_fill_history()
-	scrub_requested.emit(_held_body, step, from)
+	scrub_requested.emit(_held_body, step, 0 if mixed else from)
 
 
 func _step_button_input(event: InputEvent, step: int) -> void:
-	"""A grey step's right-click (or Control-click, as on a Mac) opens its menu: Apply just this step (H446)."""
+	"""A step's right-click (or Control-click, as on a Mac) opens its menu: a grey step's Apply just this step (H446);
+	a shown fillet, chamfer, edge profile or screw hole's Bake in (T415), greyed with the reason once it's baked."""
 	var mb := event as InputEventMouseButton
 	if mb == null or not mb.pressed: return
 	if mb.button_index != MOUSE_BUTTON_RIGHT and not (mb.button_index == MOUSE_BUTTON_LEFT and mb.ctrl_pressed): return
@@ -571,16 +607,37 @@ func _step_button_input(event: InputEvent, step: int) -> void:
 	if step_menu == null:
 		step_menu = PopupMenu.new()
 		step_menu.name = "StepMenu"
-		step_menu.id_pressed.connect(func(_id): apply_step(int(step_menu.get_meta("step"))))
+		step_menu.id_pressed.connect(_step_menu_pressed)
 		add_child(step_menu)
 	step_menu.clear()
-	if step > shown_step and not _steps()[step - 1].get("ops", []).is_empty():
+	var st: Dictionary = _steps()[step - 1]
+	if step > shown_step and not st.get("ops", []).is_empty():
 		step_menu.add_item("Apply just this step", 0)
+	if step <= shown_step and st.has("bake"):
+		step_menu.add_item("Bake in · Later pulls and edges go on top of it", 2)
+	elif step <= shown_step and st.get("baked", false):
+		step_menu.add_item("Bake in · Already baked in", 3)
+		step_menu.set_item_disabled(step_menu.item_count - 1, true)
 	step_menu.add_item("Apply to current model · Already on the current path", 1)
 	step_menu.set_item_disabled(step_menu.item_count - 1, true)
 	step_menu.set_meta("step", step)
 	step_menu.reset_size()
 	step_menu.popup(Rect2i(Vector2i(get_global_mouse_position()), Vector2i.ZERO))
+
+
+func _step_menu_pressed(id: int) -> void:
+	var step := int(step_menu.get_meta("step"))
+	if id == 0: apply_step(step)
+	elif id == 2: bake_step(step)
+
+
+func bake_step(step: int) -> void:
+	"""Bake in (T415): this fillet, chamfer, edge profile or screw hole becomes an ordinary step of the board, so it no
+	longer moves to the end and later pulls, edges and holes go on top of it. FreeCAD reorders the steps; Properties
+	reads them again when it answers."""
+	var st: Dictionary = _steps()[step - 1] if step >= 1 and step <= _steps().size() else {}
+	if not st.has("bake"): return
+	edit_requested.emit({"type": "bake", "body": str(data.get("body", "")), "of": str(st.bake)})
 
 
 func apply_step(step: int) -> void:
@@ -609,9 +666,10 @@ func apply_step(step: int) -> void:
 	apply_step_requested.emit(body, step, at, moved.ops)
 
 
-func show_step(body: String, step: int) -> void:
-	"""⌘Z or ⇧⌘Z moved this board's Board history (U06): move the green there at once, before FreeCAD answers (G01)."""
-	if body != str(data.get("body", "")) or _steps().is_empty(): return
+func show_step(body: String, step: int, members := {}) -> void:
+	"""⌘Z or ⇧⌘Z moved this board's Board history (U06): move the green there at once, before FreeCAD answers (G01).
+	A group's click (`members`, T347) counts its group's steps, so it moves the green only on that group's history."""
+	if body != str(data.get("body", "")) or _steps().is_empty() or step < 1 or not _history_counts(members): return
 	shown_step = clampi(step, 1, _steps().size())
 	_held_body = body
 	step_wave = {}
@@ -949,7 +1007,8 @@ func _build_summary() -> void:
 				row.add_child(k)
 				var v := Label.new()
 				v.text = _format_mm(float(dim.get("value_mm", 0.0)))
-				v.tooltip_text = "Measured from the outside faces of the selection."
+				v.tooltip_text = "Measured from the outside faces of the selection." + (
+					"" if data.objects.size() > 0 else " A group's size comes from its boards: change a board to change it.")
 				v.mouse_filter = Control.MOUSE_FILTER_PASS
 				row.add_child(v)
 		if not board.is_empty() and str(board.get("extrusion", "")) != "":
@@ -1783,7 +1842,8 @@ func submit_value(entry: Dictionary, text: String) -> void:
 			status.visible = true
 			return
 		edit_requested.emit({"type": "array_number", "body": change.body, "row": change.row, "number": int(typed),
-			"adding": maxi(int(typed) - int(change.number), 0)})
+			"adding": maxi(int(typed) - int(change.number), 0), "was": int(change.number),
+			"respace": entry.get("respace")})
 		return
 	if str(change.get("type", "")) == "move":
 		if not length.get("ok", false):

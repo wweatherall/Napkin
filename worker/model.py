@@ -35,6 +35,7 @@ CONTRACTS = [
             "body": {"kind": "nonempty string"},
             "step": {"kind": "integer", "unit": "number"},
             "prev_step": {"required": False, "kind": "integer", "unit": "number", "viewport_only": True},
+            "members": {"required": False, "kind": "BoardSteps"},   # T347: a group's click, each shape's step
         },
         "refers_to": ["body"],
         "creates": ["id"],
@@ -1073,8 +1074,20 @@ class Model(*action_mixins()):
         """Show a board at one of its 3D shape steps (T312): Tip moves to that step's feature and the later steps stay
         in the Body, built on whatever comes before them (FreeCAD's own rollback, saved as it is, William Q2). `step`
         counts from 1; past the end means the last step. `prev_step` is the window's (where a coalesced scrub began).
-        Going forward over a step FreeCAD can no longer build is refused, naming the step (G10)."""
-        bid = op["body"]
+        Going forward over a step FreeCAD can no longer build is refused, naming the step (G10).
+        A group's click (T347) carries `members`, `{BodyId: step}` for each shape in the group (its Group history
+        step's `at`, naming.group_steps): each shape goes to its own step, in one action."""
+        bid, step = op["body"], int(op["step"])
+        members = op.get("members")
+        if not members:
+            return self._set_board_tip(bid, step)
+        self.body(bid)                  # the selected board, refused like any other if it's gone
+        changed = []
+        for member, at in members.items():
+            changed += [b for b in self._set_board_tip(member, int(at)) if b not in changed]
+        return changed
+
+    def _set_board_tip(self, bid, step):
         ref = self.board(self.body(bid))
         definition = ref.definition
         if not ref.shown.steps_back:
@@ -1083,7 +1096,7 @@ class Model(*action_mixins()):
         chain = board_shape_chain(definition)
         if not chain:
             raise OpError(f"{board_label(bid)} has no shape steps", about=[bid])
-        step = min(max(int(op["step"]), 1), len(chain))
+        step = min(max(step, 1), len(chain))
         self.set_board_step(definition, chain[step - 1], chain)
         self.doc.recompute()
         for i, feat in enumerate(chain[:step]):

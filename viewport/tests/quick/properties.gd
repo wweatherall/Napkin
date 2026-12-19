@@ -626,9 +626,23 @@ func _panel_values() -> void:
 	# H292 (T237): Number typed in the panel adds copies at the end of the row in one op, and undo takes them back.
 	var ops_before: int = m.doc.ops.size()
 	panel.submit_value(_value(panel, "array/number"), "6")
+	var drafted: Dictionary = m.pres.draft_layer.bodies.get(m.doc.ops.back().id, {})
+	var new_ids: Array = m.doc.ops.back().get("new_ids", [])
+	harness._ok("T280 typing Number 6 drafts the two new copies before FreeCAD answers",
+		m.doc.ops.back().type == "array_number" and new_ids.size() == 2
+		and new_ids.all(func(b): return drafted.has(b)), [drafted.keys(), new_ids])
+	var draft_boxes := {}
+	for b in drafted:
+		var box := AABB(drafted[b].tris[0], Vector3.ZERO)
+		for p in drafted[b].tris: box = box.expand(p)
+		draft_boxes[b] = [snappedf(box.position.x, 0.01), snappedf(box.position.y, 0.01), snappedf(box.position.z, 0.01),
+			snappedf(box.end.x, 0.01), snappedf(box.end.y, 0.01), snappedf(box.end.z, 0.01)]
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	var made: Array = m.doc.ops.back().get("new_ids", [])
+	harness._ok("T280 the drafted copies stand where FreeCAD puts them",
+		made.all(func(b): return draft_boxes.get(b, []) == harness._bbox(b)),
+		[draft_boxes, made.map(func(b): return harness._bbox(b))])
 	harness._ok("H292 typing Number 6 adds two copies at the end of the row in one op",
 		m.doc.ops.size() == ops_before + 1 and m.doc.ops.back().type == "array_number" and made.size() == 2
 		and harness._bodies().size() == 6
@@ -696,6 +710,10 @@ func _assembly_position_properties() -> void:
 			and is_equal_approx(float(harness._bbox(harness.id("b2"))[0]), b2_x))
 	var mir_scene := harness._plank(1, Vector3(0, 0, 0), Vector3(100, 40, 20))
 	mir_scene.append_array(harness._plank(2, Vector3(120, 0, 0), Vector3(60, 30, 10)))
+	mir_scene.append_array([   # T347: a cut in Board 1 after Board 2 was made, for the Group history
+		{"id": "t347_r", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [50, 20, 20]}},
+			"corner": [-10, -10], "size": [20, 20]},
+		{"id": "t347_cut", "type": "push_pull", "target": {"rect": "t347_r"}, "distance": -5}])
 	mir_scene.append({
 		"id": "m1op", "type": "mirror", "targets": ["b1", "b2"],
 		"plane": {"point": [0, 100, 0], "normal": [0, 1, 0]}, "new_ids": ["b3", "b4"], "group": "am",
@@ -716,6 +734,35 @@ func _assembly_position_properties() -> void:
 		harness._ok("H567 editing mixed Mirrored Position Z moves all 4 members",
 			range(4).all(func(i): return is_equal_approx(float(z_after[i]), float(z_before[i]) + 15.0)),
 			[z_before, z_after])
+		m.undo()
+		await _settle()
+	# T347: the group's history is the board's clickable list, over both boards' steps in the order they were made.
+	harness._ok("T347 the mirrored group shows a clickable Group history of both boards' steps",
+		panel.history_box.visible and not panel.history_scroll.visible and panel.history_steps.get_child_count() == 3
+		and _history_title() == "Group history (Step 3 of 3)" and _green_at() == [3]
+		and _step_button(1).tooltip_text != _step_button(2).tooltip_text, [_history_title(), _green_at()])
+	harness._ok("T347 the group's title names its boards, not their IDs",
+		panel.piece_title.text.begins_with("Mirrored ") and not panel.piece_title.text.contains("b1"), panel.piece_title.text)
+	var cut_len := harness._bbox(harness.id("b1"))
+	var tips_before := _tips().size()
+	_step_button(1).pressed.emit()
+	harness._ok("T347 a click on Board 1's first step shows the step before the cut at once: the last one that leaves the group so",
+		_green_at() == [2], _green_at())
+	var click: Dictionary = _tips().back() if _tips().size() > tips_before else {}
+	harness._ok("T347 the click is one set_board_tip naming where each board goes",
+		not click.is_empty() and int(click.get("members", {}).get(harness.id("b1"), 0)) == 1
+		and int(click.get("members", {}).get(harness.id("b2"), 0)) == 1, click)
+	var said: Dictionary = m.ui.model_history_panel.action_label(click, {}) if not click.is_empty() else {}
+	harness._ok("T347 the Model history names a group click as the group's step, over both boards",
+		said.get("text", "").contains("2 objects") and said.get("value", "") == "Group step 2", said)
+	await _settle()
+	await _wave_done()
+	harness._ok("T347 FreeCAD agrees: the group is at step 2 with the cut gone", _history_title() == "Group history (Step 2 of 3)"
+		and _solid_green_at() == [2], [_history_title(), _solid_green_at(), cut_len])
+	m.undo()
+	await _settle()
+	harness._ok("T347 undo puts the group back at its last step", _history_title() == "Group history (Step 3 of 3)",
+		_history_title())
 	panel.hide()
 func _tips() -> Array:
 	return m.doc.ops.filter(func(op): return op.get("type", "") == "set_board_tip")
@@ -967,6 +1014,7 @@ func _board_history() -> void:
 	await _board_history_refused()
 	await _board_history_apply()
 	await _step_line()
+	await _board_history_bake()
 	panel.hide()
 
 
@@ -1123,6 +1171,53 @@ func _right_click_apply(panel, i: int) -> bool:
 	menu.id_pressed.emit(menu.get_item_id(0))
 	menu.hide()
 	return true
+
+
+func _board_history_bake() -> void:
+	"""T415: a board's screw holes go last, its fillets before them. Right-click the hole's step > Bake in: one "bake"
+	action; FreeCAD moves the hole under the fillet and marks it baked, so its menu then says it's already baked in.
+	One ⌘Z puts the hole back last."""
+	var panel = m.properties_panel
+	var ops := harness._plank(6, Vector3(0, 600, 0), Vector3(100, 60, 20))
+	ops.append_array(harness._plank(7, Vector3(0, 700, 0), Vector3(50, 30, 20)))
+	ops.append({"id": "h6", "type": "hole", "face": {"body": "b6", "normal": [0, 0, 1], "point": [50, 630, 20]},
+		"center": [50, 630, 20], "diameter": 6.0, "depth_type": "blind", "depth": 10.0, "cut_type": "plain", "preset": ""})
+	ops.append({"id": "f6", "type": "fillet", "radius": 2.0, "targets": [{"body": "b6", "a": [0, 600, 20], "b": [100, 600, 20]}]})
+	await harness._fresh("board_bake", ops)
+	panel.show()
+	await _select("b6")
+	var kinds := func(): return panel.data.get("summary", {}).get("steps", []).map(func(s): return s.label)
+	harness._ok("bake: a fillet made after a hole goes in under it: pull, fillet, hole", kinds.call() == ["Rectangle & Pull", "Round edges", "Screw hole"],
+		kinds.call())
+	var base := m.doc.ops.size()
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_RIGHT
+	click.pressed = true
+	_step_button(3).gui_input.emit(click)
+	var menu: PopupMenu = panel.step_menu
+	var item := menu.get_item_index(2) if menu != null else -1
+	harness._ok("bake: the hole's right-click menu has Bake in", item >= 0 and menu.get_item_text(item).begins_with("Bake in")
+		and not menu.is_item_disabled(item), [menu.get_item_text(0) if menu != null else ""])
+	if item < 0: return
+	menu.id_pressed.emit(2)
+	menu.hide()
+	var baked: Dictionary = m.doc.ops.back()
+	harness._ok("bake: one action, a bake of the hole", m.doc.ops.size() == base + 1 and baked.type == "bake"
+		and baked.of == harness.id("h6") and baked.body == harness.id("b6"), baked)
+	await harness._wait_confirm()
+	await _settle()
+	var steps: Array = panel.data.get("summary", {}).get("steps", [])
+	harness._ok("bake: FreeCAD moves the hole under the fillet and reads it baked", kinds.call() == ["Rectangle & Pull", "Screw hole", "Round edges"]
+		and steps.size() == 3 and steps[1].get("baked", false) and steps[2].has("bake"), steps)
+	_step_button(2).gui_input.emit(click)
+	item = menu.get_item_index(3)
+	harness._ok("bake: its menu then says it's already baked in, greyed", item >= 0 and menu.is_item_disabled(item)
+		and menu.get_item_index(2) < 0, item)
+	menu.hide()
+	m.undo()
+	await _settle()
+	harness._ok("bake: one ⌘Z puts the hole back last", m.doc.ops.size() == base and kinds.call() == ["Rectangle & Pull", "Round edges", "Screw hole"],
+		[m.doc.ops.size() - base, kinds.call()])
 
 
 func _labels(panel) -> Array:

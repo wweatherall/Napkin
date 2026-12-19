@@ -1019,7 +1019,82 @@ check('H567 mixed-definition mirror group exposes editable Position X/Y/Z for al
       all(k in mir_pos and mir_pos[k].get('edit', {}).get('type') == 'move'
           and mir_pos[k]['edit'].get('targets') == mir_members
           for k in ('position.x', 'position.y', 'position.z')))
+
+# T347: a group of two boards has the board's clickable history, both boards' steps in the order they were made.
+cut_ops = asm_ops[:-1] + [
+    dict(id='t347_r', type='rect', plane=dict(on=dict(body='b1', normal=[0, 0, 1], point=[50, 20, 20])),
+         corner=[-10, -10], size=[20, 20]),
+    dict(id='t347_cut', type='push_pull', target=dict(rect='t347_r'), distance=-5),
+] + mir_ops[-1:]
+asm_s.sync(cut_ops)
+
+def group_history():
+    return inspect(asm_s.model, 'b1', mir_group)['summary']
+
+g = group_history()
+labels = [(st['board'], st['label']) for st in g['steps']]
+check('T347 a mirrored group of two boards lists both boards\' steps in the order they were made',
+      len(labels) == 3 and labels[0][0] != labels[1][0] and labels[2][0] == labels[0][0]
+      and labels[2][1] != labels[0][1] and g['step'] == 3)
+check('T347 each group step says where a click leaves each board, never before its first step',
+      [st['at'] for st in g['steps']] == [{'b1': 1, 'b2': 1}, {'b1': 1, 'b2': 1}, {'b1': 2, 'b2': 1}])
+check('T347 the group\'s title names its boards, not their IDs',
+      g['label'].startswith('Mirrored ') and 'b1' not in g['label'] and 'b2' not in g['label'])
+full = asm_s.model.world_shape(asm_s.model.body('b1')).Volume
+tip_ops = cut_ops + [dict(id='t347_tip', type='set_board_tip', body='b1', step=1, prev_step=3,
+                          members={'b1': 1.0, 'b2': 1})]
+asm_s.sync(tip_ops)
+back = asm_s.model.world_shape(asm_s.model.body('b1')).Volume
+g = group_history()
+check('T347 a click on an early group step takes the cut away and shows the last step that leaves it so',
+      asm_s.status()[-1]['status'] == 'ok' and back > full + 1 and g['step'] == 2)
+asm_s.sync(cut_ops)
+check('T347 undo puts the group back at its last step',
+      abs(asm_s.model.world_shape(asm_s.model.body('b1')).Volume - full) < 1e-6 and group_history()['step'] == 3)
+alone = cut_ops + [dict(id='t347_alone', type='set_board_tip', body='b1', step=1, prev_step=2)]
+asm_s.sync(alone)
+check('T347 a board stepped back on its own shows in its group as the last step both boards are at',
+      group_history()['step'] == 2)
+asm_s.sync(alone + [dict(id='t347_fwd', type='set_board_tip', body='b1', step=3, prev_step=2,
+                         members={'b1': 2, 'b2': 1})])
+check('T347 a click on the group\'s last step then brings the board forward again',
+      asm_s.status()[-1]['status'] == 'ok' and group_history()['step'] == 3
+      and abs(asm_s.model.world_shape(asm_s.model.body('b1')).Volume - full) < 1e-6)
+asm_s.sync(cut_ops)
+from op_contracts import validate
+check('T347 a members map of anything but whole steps is refused',
+      validate(dict(tip_ops[-1], members={'b1': 'one'})) and validate(dict(tip_ops[-1], members={}))
+      and not validate(tip_ops[-1]))
 asm_s.close()
+
+# T347, challenger round 2: a group whose boards sit between its steps, and a component reached through its copy.
+t347_s = Session(os.path.join(folder, 't347_groups.FCStd'), fresh=True)
+on = lambda body, point: dict(on=dict(body=body, normal=[0, 0, 1], point=point))
+t347_ops = [
+    dict(id='g_r1', type='rect', plane=dict(origin=[0, 0, 0], normal=[0, 0, 1]), size=[100, 40]),
+    dict(id='g_b1', type='new_board', target=dict(rect='g_r1'), distance=20, body='b1'),
+    dict(id='g_r2', type='rect', plane=dict(origin=[120, 0, 0], normal=[0, 0, 1]), size=[60, 30]),
+    dict(id='g_b2', type='new_board', target=dict(rect='g_r2'), distance=10, body='b2'),
+    dict(id='g_a1', type='make_assembly', targets=['b1', 'b2'], new_id='a1', name='Frame'),
+    dict(id='g_c1r', type='rect', plane=on('b1', [50, 20, 20]), corner=[-10, -10], size=[20, 20]),
+    dict(id='g_c1', type='push_pull', target=dict(rect='g_c1r'), distance=-5),
+    dict(id='g_c2r', type='rect', plane=on('b2', [150, 15, 10]), corner=[-5, -5], size=[10, 10]),
+    dict(id='g_c2', type='push_pull', target=dict(rect='g_c2r'), distance=-3),
+    dict(id='g_cp', type='move', targets=['b1'], vector=[0, 200, 0], copy=True, new_ids=['b3']),
+]
+t347_s.sync(t347_ops)
+frame = dict(kind='assembly', source='a1', members=['b1', 'b2'])
+g = inspect(t347_s.model, 'b1', frame)['summary']
+check('T347 a group whose boards are all at their last step is not between steps', g['step'] == 4 and not g['mixed'])
+t347_s.sync(t347_ops + [dict(id='g_alone', type='set_board_tip', body='b1', step=1, prev_step=2)])
+g = inspect(t347_s.model, 'b1', frame)['summary']
+check('T347 a board stepped back on its own leaves its group between steps, so a click on the step shown still counts',
+      g['step'] == 2 and g['mixed'])
+copy = dict(kind='component', source='b1', members=['b1', 'b3'])
+via_copy = inspect(t347_s.model, 'b3', copy, applied=t347_s.applied)['summary']['steps']
+check('T347 a component reached through its copy keeps the copy\'s history and Apply just this step',
+      [st['at'] for st in via_copy] == [{'b3': 1}, {'b3': 2}] and all(st['ops'] for st in via_copy[1:]))
+t347_s.close()
 
 # H577: Mirrored legs + double-fitted apron (trim fit on chained Pad extending past trimmed stock).
 h577_path = os.path.join(folder, 'h577_fit_extend.FCStd')

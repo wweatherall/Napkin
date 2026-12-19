@@ -108,6 +108,17 @@ def rolled_back(body):
     return chain[names.index(tip.Name) + 1:] if tip is not None and tip.Name in names else []
 
 
+def _and(names):
+    """'A', 'A and B', 'A, B and C'."""
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _counted(names):
+    """'Leg', 'Leg and Rail', '2 Legs' (a name given twice is counted, not repeated), 'Rail and 2 Legs'."""
+    unique = list(dict.fromkeys(names))
+    return _and([name if names.count(name) == 1 else f"{names.count(name)} {name}s" for name in unique])
+
+
 def _length(q):
     return float(getattr(q, "Value", q))
 
@@ -154,6 +165,61 @@ def step_of(feat, index):
     else:
         label = feat.Label
     return dict(feature=feat.Name, label=label, detail=detail, detail_mm=mm)
+
+
+BAKED = "Baked in"      # a baked feature's Label2 (FreeCAD's Description): undone with the op, readable in FreeCAD
+KEPT_LAST = ("PartDesign::Fillet", "PartDesign::Chamfer", "PartDesign::SubtractivePipe", "PartDesign::AdditivePipe",
+             "PartDesign::Hole")      # fillet.py LAST_TYPES (T415); naming can't import fillet
+
+
+def kept_last_stack(tip, *, stop_at=None, types=KEPT_LAST):
+    """`(pre, stack)`: the consecutive dress-ups and screw holes kept last (T415) ending at `tip`, bottom to top, and
+    the step under them (`fillet.trailing_dressups`). A baked one is an ordinary step: the walk stops there."""
+    cur, stack, seen = tip, [], set()
+    while cur is not None and cur is not stop_at and cur.Name not in seen and cur.TypeId in types \
+            and getattr(cur, "Label2", "") != BAKED:
+        seen.add(cur.Name)
+        stack.append(cur)
+        if cur.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+            base = getattr(cur, "Base", None)
+            prev = base[0] if base and base[0] is not None else getattr(cur, "BaseFeature", None)
+        else:
+            prev = getattr(cur, "BaseFeature", None)
+            if prev is None and cur.TypeId != "PartDesign::Hole":
+                spine = getattr(cur, "Spine", None)
+                prev = spine[0] if spine and spine[0] is not None else None
+        cur = prev
+    stack.reverse()
+    return cur, stack
+
+
+def bake_stacks(body):
+    """The stacks Bake in (T415) can take a step from, as `(row, pre, stack)`: the one ending at Tip, and on an
+    array's host the one under its pattern (`row`, else None), whose copies carry it."""
+    tip = body.Tip
+    row = linear_row_of(body)
+    out = []
+    if tip is not None and tip is not row:
+        out.append((None,) + kept_last_stack(tip))
+    if row is not None and row.BaseFeature is not None:
+        chain = shape_chain(body)
+        if tip is not None and row in chain and tip in chain and chain.index(row) <= chain.index(tip):
+            out.append((row,) + kept_last_stack(row.BaseFeature))
+    return [entry for entry in out if entry[2]]
+
+
+def bake_of(feat, bakeable=None):
+    """A step's Bake in (T415): `bake`, the op Properties' right-click sends (`op_bake`'s `of`), for a dress-up or
+    screw hole kept last that Bake in can take (`bakeable`, names from `bake_stacks`); `baked` once it is one of the
+    board's ordinary steps."""
+    if feat.TypeId not in KEPT_LAST:
+        return {}
+    if getattr(feat, "Label2", "") == BAKED:
+        return dict(baked=True)
+    if bakeable is not None and feat.Name not in bakeable:
+        return {}
+    of = (getattr(feat, "SSOps", "") or getattr(feat, "SSOp", "")).split(",")[0]
+    return dict(bake=of) if of else {}
 
 
 def _row_label(row):
@@ -312,6 +378,11 @@ class ModelNames:
 
     def assembly_name(self, obj):
         aid = getattr(obj, "AssemblyId", "")
+        made = obj.Label.removeprefix("Mirrored ").split(", ") if obj.Label.startswith("Mirrored ") else []
+        if made and getattr(obj, "SSKind", "") == "mirror" and all(bid in self.bodies for bid in made):
+            # A mirror group's own label names its boards by ID (mirror.py, T347): name them as the panel does.
+            return self._given(obj, ("assembly", aid), aid, obj.Label) or "Mirrored " + _counted(
+                [self.board_name(self.bodies[bid]) for bid in made])
         return self._given(obj, ("assembly", aid), aid) or "Assembly"
 
     def _row_member(self, row):
@@ -484,13 +555,80 @@ class ModelNames:
         at = names.index(tip.Name) + 1 if tip is not None and tip.Name in names else len(chain)
         steps = []
         native_row = linear_row_of(definition) is not None
+        bakeable = {f.Name for _, _, stack in bake_stacks(definition) for f in stack}
         for i, feat in enumerate(chain):
             step = step_of(feat, i)
             valid = feat.isValid() and not feat.Shape.isNull()
             step.update(active=i < at, tip=i + 1 == at, valid=valid, ops=[] if native_row else self.step_ops(feat),
-                        error="" if valid else (feat.getStatusString() or "FreeCAD couldn't build this step"))
+                        error="" if valid else (feat.getStatusString() or "FreeCAD couldn't build this step"),
+                        **bake_of(feat, bakeable))
             steps.append(step)
         return dict(steps=steps, step=at)
+
+    def group_steps(self, members, selected=""):
+        """A group's history (T347), by the board's own formula: the shape steps of every shape the group holds, in
+        the order they were made. One shape (a component, a pair mirrored from one board, a row of boards) gives
+        exactly that board's steps. Several (William's mirrored pair of two boards) interleave in the order FreeCAD
+        made their features (`ID`); a step remade earlier on its board (Apply just this step) stays in its board's order.
+        Each step's `at` is where a click on it leaves every shape: `{BodyId: step}`, each shape at its last step
+        made by then (never before its first, which is the board itself); `set_board_tip` takes it as `members`.
+        Steps whose `at` match (one board's steps made before another board was) leave the group alike: the window
+        takes a click on one to the last of them, which is the one shown.
+        A step of one of several shapes names its board (`board`) and has no Apply just this step (`ops` empty)."""
+        shapes, seen = [], set()
+        # The selected board stands for its shape when it can step its shape itself (a linked copy can), so a group of
+        # one shape reached through a copy keeps that board's history and its Apply just this step.
+        members = sorted(members, key=lambda obj: obj.BodyId != selected)
+        for obj in members:
+            ref = self.model.board(obj)
+            if not ref.shown.steps_back or ref.definition.Name in seen:
+                continue
+            seen.add(ref.definition.Name)
+            shapes.append((obj, ref.definition))
+        if not shapes:
+            return dict(steps=[], step=0, mixed=False)
+        if len(shapes) == 1:
+            obj, _ = shapes[0]
+            found = self.board_steps(obj)
+            for i, step in enumerate(found["steps"]):
+                step["at"] = {obj.BodyId: i + 1}
+                if obj.BodyId != selected:
+                    step["ops"] = []    # Apply just this step goes to the selected board, which only copies this one
+            return dict(found, mixed=False)
+        merged = []                     # (when made, shape, place on its own board, feature)
+        for s, (obj, definition) in enumerate(shapes):
+            when = -1
+            for i, feat in enumerate(board_shape_chain(definition)):
+                when = max(when, feat.ID)   # FreeCAD numbers objects as made; a board's own steps keep their order
+                merged.append((when, s, i, feat))
+        merged.sort(key=lambda m: (m[0], m[1], m[2]))
+        tips = []
+        for obj, definition in shapes:
+            chain = board_shape_chain(definition)
+            tip = single_board_tip(definition)
+            names = [f.Name for f in chain]
+            tips.append(names.index(tip.Name) + 1 if tip is not None and tip.Name in names else len(chain))
+        steps, counts = [], [0] * len(shapes)
+        names = [self.board_name(obj) for obj, _ in shapes]
+        for k, (_, s, i, feat) in enumerate(merged):
+            obj = shapes[s][0]
+            counts[s] = i + 1
+            step = step_of(feat, i)
+            valid = feat.isValid() and not feat.Shape.isNull()
+            step.update(active=i < tips[s], tip=i + 1 == tips[s], valid=valid, ops=[], board=names[s] if names.count(names[s]) == 1
+                        else f"{names[s]} ({board_label(obj.BodyId)})",
+                        at={o.BodyId: max(c, 1) for (o, _), c in zip(shapes, counts)},
+                        error="" if valid else (feat.getStatusString() or "FreeCAD couldn't build this step"))
+            steps.append(step)
+        # The shown step is the last whose `at` every shape has reached: where they all are after a group click (the
+        # steps before a later board's first leave the group just as that first does, so they show it), and, when a
+        # board was stepped back on its own, the last step before it, so a click on any later step brings it forward.
+        now = {obj.BodyId: tip for (obj, _), tip in zip(shapes, tips)}
+        shown = max((k + 1 for k, step in enumerate(steps) if all(now[b] >= at for b, at in step["at"].items())),
+                    default=1)
+        # `mixed`: the boards are where no single step leaves them (one was stepped back on its own), so a click on the
+        # step shown still moves them.
+        return dict(steps=steps, step=shown, mixed=steps[shown - 1]["at"] != now)
 
     def step_ops(self, feat):
         """The ops that made one shape step, in the op list's order: the ops it records (`SSOps`, a hole run's

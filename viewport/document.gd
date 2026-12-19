@@ -53,7 +53,7 @@ const OP_PREFIXES := {
 	"new_board": "nb", "push_pull": "pp", "resize_stock": "rs", "loft": "lf", "sweep": "sw",
 	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "fillet": "fl", "chamfer": "ch", "profile_cut": "pc", "profile_add": "pa", "solid": "sb", "rotate": "rt", "hole": "hl",
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del", "set_board_tip": "st",
-	"board_apply_step": "ap",
+	"board_apply_step": "ap", "bake": "bk",
 }
 
 const ModelHistoryTree := preload("res://model_history_tree.gd")
@@ -697,13 +697,16 @@ func _finish_branch_reports(statuses: Array) -> void:
 
 const BOARD_HISTORY_OPS := ["set_board_tip", "board_apply_step"]   # a board's own history: one action a visit (U06)
 
-func scrub_board(body: String, step: int, from_step: int) -> Dictionary:
+func scrub_board(body: String, step: int, from_step: int, members := {}) -> Dictionary:
 	"""Show a board at one of its shape steps (T312): each click its own Undo step while the board stays selected
 	(U06; `prev_step` is where that click began). `merge_board_scrubs` makes them one when you leave the board, and
-	`add_op` when an ordinary edit follows them (H425). Returns the click's op ({} if it moved nothing)."""
+	`add_op` when an ordinary edit follows them (H425). A group's click (T347) carries `members`, where it leaves each
+	shape in the group (the step's `at`). Returns the click's op ({} if it moved nothing)."""
 	if step == from_step: return {}
 	if scrub_run_start < 0 or scrub_run_start > ops.size(): scrub_run_start = ops.size()
-	return add_op("set_board_tip", {"body": body, "step": step, "prev_step": from_step})
+	var fields := {"body": body, "step": step, "prev_step": from_step}
+	if not members.is_empty(): fields["members"] = members.duplicate()
+	return add_op("set_board_tip", fields)
 
 
 func apply_board_step(body: String, step: int, at: int, step_ops: Array) -> Dictionary:
@@ -724,17 +727,32 @@ func _merge_scrubs_before_edit() -> void:
 	merge_board_scrubs("", false)
 
 
+static func history_key(op: Dictionary) -> String:
+	"""Whose history a Board history op moved: its board, or (T347) the group whose click names each board's step
+	(`members`), so a group's clicks and its first board's own never merge into one."""
+	return str(op.get("body", "")) + (group_key(op.members) if op.has("members") else "")
+
+
+static func group_key(members: Dictionary) -> String:
+	"""The part of a group click's `history_key` that names its group: the boards it moves, so two groups that share
+	their first board (one nested in the other) keep runs of their own."""
+	var boards: Array = members.keys()
+	boards.sort()
+	return " group " + ",".join(boards)
+
+
 func merge_board_scrubs(keep_body: String, resync := true) -> void:
 	"""Leaving a board (U06): the unbroken run of its Board history ops at the end of the list becomes as few as it can.
 	Clicks (`set_board_tip`) before an Apply just this step (`board_apply_step`) go: the Apply goes to its `at`
 	itself, and takes the first click's `prev_step`. The clicks after the last Apply become one, from the first
 	click's `prev_step` to the last click's `step`; a run of clicks that ends where it began goes, leaving nothing to
 	undo. So a visit of clicks, or of clicks and one Apply, is one action; each further Apply is one more (H446).
-	`keep_body` is the board still selected (its run stays). Only the trailing run merges, so nothing under an edit is
+	`keep_body` is the board still selected (its run stays), as `history_key` gives it: a group's is its first board's
+	with `group_key` after it (T347). Only the trailing run merges, so nothing under an edit is
 	rebuilt; `add_op` merges a run the moment an ordinary edit follows it (`resync` false: the edit's sync carries it,
 	H425). Only this visit's ops merge (`scrub_run_start`): an earlier visit's merged action stays its own Undo step."""
 	var tip: bool = not ops.is_empty() and BOARD_HISTORY_OPS.has(ops.back().get("type", ""))
-	var body := str(ops.back().get("body", "")) if tip else ""
+	var body := history_key(ops.back()) if tip else ""
 	if tip and body == keep_body: return
 	var start := scrub_run_start
 	scrub_run_start = -1
@@ -748,7 +766,7 @@ func merge_board_scrubs(keep_body: String, resync := true) -> void:
 	if not tip: return
 	var first := ops.size() - 1
 	while first - 1 >= maxi(undo_floor, start) and BOARD_HISTORY_OPS.has(ops[first - 1].get("type", "")) \
-			and str(ops[first - 1].get("body", "")) == body:
+			and history_key(ops[first - 1]) == body:
 		first -= 1
 	if first < undo_floor: return
 	var ids: Array = []

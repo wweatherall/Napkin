@@ -180,7 +180,7 @@ check('cell: ÷0.5 goes twice the way, past the face (William, PR #10)', not bad
       and s.model.pocket_ties(), (bad(s), zmax(s, 'src')))
 s.sync(past + [grow('tall', (320, 20, 60), 10, 'g5')])
 check('cell: past the face still follows it', not bad(s) and near(zmax(s, 'src'), 122), (bad(s), zmax(s, 'src')))
-for name, value in (('÷0', '÷0'), ('a sign that turns the end round', '÷-2')):
+for name, value in (('÷0', '÷0'),):
     s.sync(linked + [dict(id='e5', type='property_edit', body='src', object=edit.get('object'), property='Length',
                           value=value, mode='value')])
     last = s.status()[-1]
@@ -202,6 +202,131 @@ check('typed share: parses ÷2, /4, ÷1.5, ÷0.5 and ÷-2',
       (typed_share('÷2'), typed_share(' / 4 '), typed_share('÷1.5'), typed_share('÷0.5'), typed_share('÷-2'))
       == (2.0, 4.0, 1.5, 0.5, -2.0))
 check('typed share: a number is not a share', typed_share('25') is None and typed_share('2/3') is None)
+
+# ---------- 2c. the other sign in the cell: the end goes the other way, still linked (William, 2026-12-18) ----------
+def cell_edit(eid, sess, bid, value):
+    lf = (all_link_fields(inspect(sess.model, bid, applied=sess.applied)) or [{}])[0]
+    e = lf.get('edit', {})
+    return dict(id=eid, type='property_edit', body=bid, object=e.get('object'), property='Length', value=value,
+                mode='value', expected=e.get('expected'))
+
+
+s.sync(linked)
+flip = linked + [cell_edit('f1', s, 'src', '÷-4')]
+s.sync(flip)
+check('flip: ÷2 to ÷-4 turns the pull into a cut a quarter of the way down, linked',
+      not bad(s) and near(ztop_at(s, 'src', 70, 70), 7.5) and near(zmax(s, 'src'), 18)
+      and [t['kind'] for t in s.model.pocket_ties()] == ['pocket_face'], (bad(s), ztop_at(s, 'src', 70, 70),
+                                                                          s.model.pocket_ties()))
+boards, _ = s.export(os.path.join(tmp, 'lv-flip'), write_boards=True)
+check('flip: the link is not reported broken (no crumble)',
+      not next(b for b in boards if b['id'] == 'src').get('broken_ties'), boards)
+fc = (all_link_fields(inspect(s.model, 'src', applied=s.applied)) or [{}])[0]
+check('flip: the cell shows ÷ -4 and the whole way to the face', fc.get('link', {}).get('divisor') == -4
+      and near(fc.get('link', {}).get('distance_mm'), 42) and '÷ -4' in fc.get('source', ''), fc)
+flip_grown = flip + [grow('tall', (320, 20, 60), 20, 'fg')]
+s.sync(flip_grown)
+check('flip: follows the face (20 farther, the cut 5 deeper)', not bad(s) and near(ztop_at(s, 'src', 70, 70), 2.5),
+      (bad(s), ztop_at(s, 'src', 70, 70)))
+back = flip_grown + [cell_edit('f2', s, 'src', '÷2')]
+s.sync(back)
+check('flip: ÷2 again in the same cell is a pull halfway up, linked', not bad(s) and near(zmax(s, 'src'), 49)
+      and [t['kind'] for t in s.model.pocket_ties()] == ['pad_face'], (bad(s), zmax(s, 'src'), s.model.pocket_ties()))
+back_moved = back + [move('tall', (0, 0, 10), 'fm')]
+s.sync(back_moved)
+check('flip: and follows the face again', not bad(s) and near(zmax(s, 'src'), 54), (bad(s), zmax(s, 'src')))
+expected = (round(ztop_at(s, 'src', 70, 70), 4), round(s.model.world_shape(s.model.body('src')).Volume, 3))
+f = Session(os.path.join(tmp, 'linked-values-flip-fresh.FCStd'), fresh=True)
+f.sync(back_moved)
+got = (round(ztop_at(f, 'src', 70, 70), 4), round(f.model.world_shape(f.model.body('src')).Volume, 3))
+check('flip: incremental result equals a fresh build', not bad(f) and got == expected, (bad(f), got, expected))
+f.close()
+how, _ = s.sync(flip)
+check('flip: undo brings back the linked cut', how.startswith('undid') and near(ztop_at(s, 'src', 70, 70), 7.5)
+      and [t['kind'] for t in s.model.pocket_ties()] == ['pocket_face'], (how, ztop_at(s, 'src', 70, 70)))
+how, _ = s.sync(linked)
+check('flip: undo again brings back the linked pull', near(zmax(s, 'src'), 39)
+      and [t['kind'] for t in s.model.pocket_ties()] == ['pad_face'], (how, zmax(s, 'src')))
+s.sync(back_moved)
+check('flip: redo of both', not bad(s) and near(zmax(s, 'src'), 54), (bad(s), zmax(s, 'src')))
+s.sync(flip)
+s.save()
+s.close()
+s = Session(path)
+check('flip: reopen keeps the cut', near(ztop_at(s, 'src', 70, 70), 7.5), ztop_at(s, 'src', 70, 70))
+s.sync(flip + [grow('tall', (320, 20, 60), 20, 'fg')])
+check('flip: still linked after reopening', not bad(s) and near(ztop_at(s, 'src', 70, 70), 2.5),
+      (bad(s), ztop_at(s, 'src', 70, 70)))
+s.sync(linked)
+
+# ---------- 2d. a flipped end acts like one made that way (challenger, round 1) ----------
+side_cut = base + [dict(id='tc', type='rect', plane=dict(on=dict(body='tall', normal=[-1, 0, 0], point=[300, 20, 20])),
+                        size=[10, 10]), pull('tcp', 'tc', -5)]   # a cut in the tall board's side: no native expression
+for kind, pre in (('plain', base), ('cut-sided', side_cut)):
+    s.sync(pre + shape + [pull('pp', 'pr', 21, half_tall)])
+    flipped = pre + shape + [pull('pp', 'pr', 21, half_tall), cell_edit('f5', s, 'src', '÷-4')]
+    beside = [on_top('pr2', 'src', (130, 50, 18), (20, 20)), pull('pq', 'pr2', -10.5)]
+    s.sync(flipped + beside + [grow('tall', (320, 20, 60), 20, 'g9')])
+    check(f'flip ({kind} target): a plain cut beside of the same depth stays its own, unlinked',
+          not bad(s) and near(ztop_at(s, 'src', 140, 60), 7.5) and near(ztop_at(s, 'src', 70, 70), 2.5),
+          (bad(s), ztop_at(s, 'src', 140, 60), ztop_at(s, 'src', 70, 70)))
+    floor = [dict(id='pf', type='push_pull', distance=2,
+                  target=dict(face=dict(body='src', normal=[0, 0, 1], point=[70, 70, 7.5])))]
+    s.sync(flipped + floor + [grow('tall', (320, 20, 60), 20, 'g9')])
+    check(f'flip ({kind} target): pushing the flipped cut\'s floor unlinks it, as on a cut made that way (I26b)',
+          not bad(s) and near(ztop_at(s, 'src', 70, 70), 9.5) and not s.model.pocket_ties(),
+          (bad(s), ztop_at(s, 'src', 70, 70), s.model.pocket_ties()))
+low = box('low', (300, 200, 0), (40, 40), 10)
+floored = base + low + [on_top('cr', 'src', (150, 50, 18), (30, 30)),
+                        pull('cp', 'cr', -4, dict(normal=[0, 0, 1], point=[320, 220, 10], body='low', factor=0.5)),
+                        on_top('br', 'src', (60, 50, 18), (20, 20)),
+                        pull('bp', 'br', -4, dict(normal=[0, 0, 1], point=[160, 60, 14], body='src'))]
+s.sync(floored)
+lf_cut = next(f for f in all_link_fields(inspect(s.model, 'src', applied=s.applied)) if f['link']['board'] == 'low')
+s.sync(floored + [dict(id='f6', type='property_edit', body='src', object=lf_cut['edit']['object'], property='Length',
+                       value='÷-2', mode='value', expected=lf_cut['edit']['expected'])])
+boards, _ = s.export(os.path.join(tmp, 'lv-floor'), write_boards=True)
+broken = next(b for b in boards if b['id'] == 'src').get('broken_ties', [])
+check('flip: a cut down to the flipped cut\'s floor keeps its depth, unlinked, and says so (crumble)',
+      not bad(s) and near(ztop_at(s, 'src', 65, 55), 14) and [t['kind'] for t in broken] == ['pocket_floor'],
+      (bad(s), ztop_at(s, 'src', 65, 55), broken))
+s.sync(floored + [dict(id='f6', type='property_edit', body='src', object=lf_cut['edit']['object'], property='Length',
+                       value='÷-2', mode='value', expected=lf_cut['edit']['expected']), move('low', (0, 0, 4), 'mvf')])
+check('flip: and stays put when the low board moves', not bad(s) and near(ztop_at(s, 'src', 65, 55), 14),
+      (bad(s), ztop_at(s, 'src', 65, 55)))
+# a formula typed in another cell that names the flipped end follows the new feature (challenger, round 2)
+def feature_of(sess, bid, oid):
+    import plane_fit
+    return next(o for o in plane_fit._def(sess.model.body(bid))[0].Group if getattr(o, 'SSOp', '') == oid)
+
+
+later = linked + [on_top('xr', 'src', (150, 50, 18), (20, 20)), pull('xp', 'xr', 7)]
+s.sync(later)
+named = later + [dict(id='e8', type='property_edit', body='src', object=feature_of(s, 'src', 'xp').Name,
+                      property='Length', value=f"{feature_of(s, 'src', 'pp').Name}.Length / 3", mode='expression')]
+s.sync(named)
+named_flip = named + [cell_edit('f7', s, 'src', '÷-4')]
+s.sync(named_flip)
+s.sync(named_flip + [grow('tall', (320, 20, 60), 20, 'g10')])
+check('flip: a formula in a later pull that names the end follows the new feature',
+      not bad(s) and near(feature_of(s, 'src', 'xp').Length.Value, 15.5 / 3)
+      and feature_of(s, 'src', 'pp').Name in str(feature_of(s, 'src', 'xp').ExpressionEngine),
+      (bad(s), s.status()[-2:], feature_of(s, 'src', 'xp').ExpressionEngine))
+import plane_fit
+s.sync(floored)
+cut_a = next(o.Name for o in plane_fit._def(s.model.body('src'))[0].Group if getattr(o, 'SSOp', '') == 'cp')
+typed = floored + [dict(id='e9', type='property_edit', body='src', property='Length', mode='expression',
+                        object=next(o.Name for o in plane_fit._def(s.model.body('src'))[0].Group
+                                    if getattr(o, 'SSOp', '') == 'bp'), value=f'{cut_a}.Length + 1 mm')]
+s.sync(typed)
+lf_cut = next(f for f in all_link_fields(inspect(s.model, 'src', applied=s.applied)) if f['link']['board'] == 'low')
+s.sync(typed + [dict(id='f8', type='property_edit', body='src', object=lf_cut['edit']['object'], property='Length',
+                     value='÷-2', mode='value', expected=lf_cut['edit']['expected'])])
+b_cut = next(o for o in plane_fit._def(s.model.body('src'))[0].Group if getattr(o, 'SSOp', '') == 'bp')
+check('flip: a formula typed in the floor cut\'s cell is kept, naming the new feature (challenger, round 3)',
+      not bad(s) and any(cut_a not in e and '.Length + 1 mm' in e for _, e in b_cut.ExpressionEngine),
+      (bad(s), b_cut.ExpressionEngine))
+s.sync(linked)
 
 # ---------- 2a. units: a linked length stays a length (William, PR #10) ----------
 for name, value, mode in (('÷ a length (/2 mm)', '÷2 mm', 'value'), ('/ a length (/ 2mm)', '/ 2mm', 'value'),
@@ -276,6 +401,20 @@ check('other way: follows the face (the face comes 10 nearer, the cut 2.5 shallo
 cell = (all_link_fields(inspect(s.model, 'src', applied=s.applied)) or [{}])[0].get('link', {})
 check('other way: the cell shows ÷ -4 and the whole way to the face', cell.get('divisor') == -4
       and near(cell.get('distance_mm'), 32), cell)
+
+s.sync(away)
+s.sync(away + [cell_edit('f3', s, 'src', '÷4')])
+check('flip: a ÷-4 cut typed ÷4 becomes a pull a quarter of the way up, linked',
+      not bad(s) and near(zmax(s, 'src'), 28.5) and near(ztop_at(s, 'src', 70, 70), 28.5)
+      and [t['kind'] for t in s.model.pocket_ties()] == ['pad_face'], (bad(s), zmax(s, 'src'), s.model.pocket_ties()))
+s.sync(sep)
+s.sync(sep + [cell_edit('f4', s, 'sep', '÷-2')])
+check('flip: a separate piece ÷-2 grows half the way down from its drawing, linked',
+      not bad(s) and near(zmax(s, 'sep'), 18) and near(s.model.world_shape(s.model.body('sep')).BoundBox.ZMin, -3)
+      and s.model.pocket_ties(), (bad(s), zmax(s, 'sep'), s.model.world_shape(s.model.body('sep')).BoundBox))
+s.sync(sep + [cell_edit('f4', s, 'sep', '÷-2'), grow('tall', (320, 20, 60), 20, 'g8')])
+check('flip: the piece follows the face', not bad(s)
+      and near(s.model.world_shape(s.model.body('sep')).BoundBox.ZMin, -13), (bad(s), s.model.world_shape(s.model.body('sep')).BoundBox))
 
 for name, face in (('zero', dict(half_tall, factor=0)),
                    ('no board', dict(normal=[0, 0, 1], point=[320, 20, 60], factor=0.5))):

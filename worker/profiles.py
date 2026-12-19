@@ -288,10 +288,14 @@ class ProfileActions:
         board = self.body(bid)
         label = board_label(bid)
         c, fr = self.edit_solid(board, label)
+        holes = self.holes_off(c)               # an edge profile goes in under the screw holes (T415)
         tip = c.Tip
         shape = tip.Shape
-        ref_face = self.profile_ref_face(shape, face_ref, fr, label)
-        names, edges, ref_face = self.profile_spine(shape, refs, face_ref, ref_face, fr, label, flip)
+        try:
+            ref_face = self.profile_ref_face(shape, face_ref, fr, label)
+            names, edges, ref_face = self.profile_spine(shape, refs, face_ref, ref_face, fr, label, flip)
+        except OpError as e:
+            raise (self.hole_edge_refusal(c, holes, refs, fr) if refs else None) or e
         if not edges:
             raise OpError(f"no edges to run a profile along on {label}")
         facts = []
@@ -360,6 +364,7 @@ class ProfileActions:
             more = f" and {len(edges) - 3} more" if len(edges) > 3 else ""
             raise OpError(f"FreeCAD couldn't run the {title} profile ({tail}) along the edge{'s' if len(edges) > 1 else ''} "
                           f"{where}{more} of {label}: " + ("the result isn't one sound solid" if not ok else "it changes nothing"), about=[bid])
+        self.holes_on(c, bid, holes)
         changed = []
         self.add_edited(changed, bid, c, board)
         return changed
