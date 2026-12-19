@@ -457,7 +457,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T180 | Array properties: offset, span and number for a selected array, each calculated from th... | Parked |
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
-| T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Open |
 | T284 | Hardware feel test (Q4) check: macOS menu accelerator for Cmd+, may not open preference... | Open |
 | T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |

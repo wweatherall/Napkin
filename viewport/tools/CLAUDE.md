@@ -130,7 +130,8 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   "Edge of Board 3", "Top face of Board 3", "Board 3 (12 edges)", each with a remove button); listed edges are blue
   dashes, a hovered row's edges amber through whatever is in front (`ctx.view.see_through`: the line shader with its
   depth test off). A typed radius + Return sends one `fillet` op listing edges (faces and boards expanded with
-  `ctx.model.face_edges` / `edges`; a curved edge's pieces all name it); edges the radius won't fit (the narrower face
+  `ctx.model.face_edges` / `edges`; a curved edge's pieces all name it, and a click on one picks the whole FreeCAD edge,
+  `ctx.model.whole_edge`, T282); edges the radius won't fit (the narrower face
   beside them, halved when the edge across that face is listed too) are left out with a status note, and if none fits
   nothing is made, with a rejection note. The draft (G01, H328) cuts every straight convex edge's corner strip out of the
   board's own triangles first, then adds each rounded strip (`rounded`), as a replacing draft piece: a lone edge ends in

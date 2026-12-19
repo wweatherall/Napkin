@@ -377,6 +377,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T279 | Workflow tool nits (G15: no tests, use finds bugs): Codex session counting needs CODEX_... | Done |
 | T280 | Arrays in the window: a Number edit draws no draft until FreeCAD answers (G01); Number ... | Done |
 | T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Done |
+| T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Done |
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
 | T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | Done |
 | T287 | quicktest.sh --section=<name>: run the lane holding that quick section (and print which... | Done |

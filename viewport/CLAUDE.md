@@ -59,6 +59,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   `trace_wave`, `trace_rows`, `begin_wave`, `step_waves`.
 - `selection_view.gd` (H181, A33b): selection, context ghosting/hiding, the mirror plane and linked-sibling overlays,
   `pres.selection_view`; the presenter forwards `apply_context`, `show_selection`, `show_siblings`, `forget_siblings`, `plane_node`, `_sel_overlay`, `mat_ghost`, `mat_hidden_ghost`.
+  Its `FaceRegions` are a board's faces and edges for picking: FreeCAD's own faces and edges when the mesh file carries
+  their runs (T282, `pres.mesh_runs`: a hole's wall or a circle picks whole), else coplanar triangles grouped (drafts).
 - `inference.gd`: the one snapping engine (pick; endpoint > midpoint > on edge; axis inference). Every tool uses it.
 - `tools/`: one object per tool (see its guide); `tool_registry.gd` finds them (each declares a `TOOL`), and the
   toolbar, Tools menu and tool keys come from that.

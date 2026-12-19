@@ -384,3 +384,76 @@ func _edit_afterwards_steps(tool, b1: String) -> void:
 	harness._ok("short picked edge (%0.1f px) draws blue pixels" % px_len,
 		px_len < 20.0 and blue_px > 0 and _rows() == ["Front left edge of Board 1"], [px_len, blue_px, _rows()])
 	m.set_tool("select")
+
+	# 4. A hole's rim is one edge (T282): any point on it picks the whole circle, and FreeCAD rounds all of it
+	await harness._fresh("fillet_curved", harness._plank(1, Vector3.ZERO, Vector3(200, 200, 18)) + [
+		{"id": "h1", "type": "hole", "face": {"body": "b1", "normal": [0, 0, 1], "point": [100, 100, 18]}, "center": [100, 100, 18],
+		"diameter": 60.0, "depth_type": "through", "cut_type": "plain", "preset": ""},
+		{"id": "bk1", "type": "bake", "body": "b1", "of": "h1"}])       # a screw hole's rim takes a fillet once it's baked in (T415)
+	await harness._view(Vector3(100, 100, 0), -20, -45, 0.6)
+	m.set_tool("fillet")
+	var curved = m.tools["fillet"]
+	await harness._click_at(Vector3(100, 70, 18))
+	var shown: PackedVector3Array = curved._segments(curved.rows[0]) if curved.rows.size() == 1 else PackedVector3Array()
+	harness._ok("T282 a click on a hole's rim lists one edge and draws the whole circle", curved.rows.size() == 1 and shown.size() >= 48, [_rows(), shown.size()])
+	await harness._click_at(Vector3(70, 100, 18))
+	harness._ok("T282 a click elsewhere on that rim is the same edge, so it comes off the list", curved.rows.is_empty(), _rows())
+	await harness._click_at(Vector3(130, 100, 18))
+	var tris_curved: int = m.pres.body_tris[harness.id("b1")].size()
+	m.rejections.last_reject_note = ""
+	before = m.doc.ops.size()
+	await harness._type("3\n")
+	await harness._wait_wave()
+	harness._ok("T282 FreeCAD rounds the whole rim", m.doc.ops.size() == before + 1 and m.rejections.last_reject_note == ""
+		and m.pres.body_tris[harness.id("b1")].size() > tris_curved, [m.rejections.last_reject_note, m.doc.ops.back()])
+	m.set_tool("select")
+	# A hole that breaks out of the front face leaves a straight edge between the front and the curved wall: the
+	# wall's normal for the rounding is the one at that edge, not somewhere else on the curve.
+	await harness._fresh("fillet_breakout", harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + [
+		{"id": "h1", "type": "hole", "face": {"body": "b1", "normal": [0, 0, 1], "point": [100, 10, 18]}, "center": [100, 10, 18],
+		"diameter": 30.0, "depth_type": "through", "cut_type": "plain", "preset": ""}])
+	m.set_tool("fillet")
+	var x := 100.0 + sqrt(15.0 * 15.0 - 100.0)
+	var segs: PackedVector3Array = m.pres.body_edges[harness.id("b1")]
+	var side := {}
+	for i in range(0, segs.size(), 2):
+		var sa := segs[i]
+		var sb := segs[i + 1]
+		if absf(sa.x - x) < 0.05 and absf(sb.x - x) < 0.05 and absf(sa.y) < 0.05 and absf(sa.z - sb.z) > 17.0:
+			side = {"body": harness.id("b1"), "a": sa, "b": sb}
+	var info: Dictionary = m.tools["fillet"]._edge_info(side) if not side.is_empty() else {}
+	var wall_n := (Vector3(100, 10, 0) - Vector3(x, 0, 0)).normalized()          # the wall faces the hole's axis
+	var wall: Array = info.get("faces", []).filter(func(f): return f.curved)
+	harness._ok("T282 a curved face beside a straight edge takes its normal at the edge", wall.size() == 1
+		and Vector3(wall[0].normal).dot(wall_n) > 0.99, [side, info.get("faces", []).map(func(f): return [f.normal, f.curved])])
+	var plain: PackedVector3Array = m.pres.body_tris[harness.id("b1")]
+	var drafted: Array = m.tools["fillet"]._edge_prediction([side], {"size": 1.0}).pieces if not side.is_empty() else []
+	m.tools["fillet"].profile = "cut"
+	m.tools["fillet"].flip = true
+	var flipped: Dictionary = m.tools["fillet"]._edge_info(side) if not side.is_empty() else {}
+	m.tools["fillet"].profile = ""
+	m.tools["fillet"].flip = false
+	harness._ok("T282 a profile rides the flat face beside a curved one, Tab or not", not info.is_empty() and not info.faces[info.ref].curved
+		and not flipped.is_empty() and not flipped.faces[flipped.ref].curved, [info.get("ref", -1), flipped.get("ref", -1)])
+	harness._ok("T282 a picked hole wall is curved, so no profile rides it; the front face is flat", not info.is_empty()
+		and m.tools["fillet"]._is_curved(info.faces[1 - info.ref].ref) and not m.tools["fillet"]._is_curved(info.faces[info.ref].ref))
+	harness._ok("T282 the draft leaves an edge beside a curved face to FreeCAD", drafted.size() == 1 and drafted[0].tris == plain,
+		[drafted.size()])
+	# A rounding's own tangent line: the rounded face's normal there points out of the board, though the surface
+	# falls away from it within a millimetre.
+	await harness._fresh("fillet_tangent", harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + [
+		{"id": "f1", "type": "fillet", "radius": 5.0, "targets": [{"body": "b1", "a": [0, 0, 18], "b": [200, 0, 18]}]}])
+	var tangent := {"body": harness.id("b1"), "a": Vector3(0, 5, 18), "b": Vector3(200, 5, 18)}
+	info = m.tools["fillet"]._edge_info(tangent)
+	var round: Array = info.get("faces", []).filter(func(f): return f.curved)
+	harness._ok("T282 a rounded face's normal at its tangent line points out of the board", round.size() == 1
+		and Vector3(round[0].normal).z > 0.99, info.get("faces", []).map(func(f): return [f.normal, f.curved]))
+	var square := {"body": harness.id("b1"), "a": Vector3(0, 100, 0), "b": Vector3(200, 100, 0)}
+	m.tools["fillet"].profile = "cut"
+	var along: Dictionary = m.tools["fillet"]._profile_plan([tangent], {"size": 2.0})
+	m.tools["fillet"].profile = ""
+	harness._ok("T282 a profile leaves a tangent line out too", along.get("groups", []).is_empty()
+		and str(along.get("notes", [])).contains("smoothly"), along.get("notes", []))
+	harness._ok("T282 a tangent line is smooth, so it has nothing to round; a square edge isn't", m.tools["fillet"]._smooth(tangent)
+		and not m.tools["fillet"]._smooth(square))
+	m.set_tool("select")

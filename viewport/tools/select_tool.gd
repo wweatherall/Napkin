@@ -68,7 +68,7 @@ func _part_at(screen: Vector2, bid: String) -> Dictionary:
 	var body := ctx.selection.entered_board()
 	if body == "" or ctx.selection.is_hidden(body) or (bid != "" and bid != body): return {}
 	var edge := ctx.pick.board_edge(screen, body)
-	if not edge.is_empty(): return edge
+	if not edge.is_empty(): return ctx.model.whole_edge(edge)     # a curve's piece means its whole edge (T282)
 	if bid == "": return {}
 	var hit := ctx.pick.hit_board(screen)
 	return ctx.model.face_at(body, hit.normal, hit.point) if hit.get("body", "") == body else {}

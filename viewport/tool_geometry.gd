@@ -7,6 +7,8 @@ extends RefCounted
 ## Entry points: m2g, g2m, arr3, plane_basis, prism, feature_edges, reflect_tris.
 ## Model space is Z-up millimetres; Godot is Y-up metres.
 
+const PLANE_MM := 0.01          # a face whose corners leave its plane by more than this is curved (`flat`, T282)
+
 
 static func m2g(p: Vector3) -> Vector3:
 	return Vector3(p.x, p.z, -p.y) * 0.001
@@ -64,6 +66,16 @@ static func edge_key(p: Vector3, q: Vector3) -> String:
 	var a := "%.2f,%.2f,%.2f" % [p.x, p.y, p.z]
 	var b := "%.2f,%.2f,%.2f" % [q.x, q.y, q.z]
 	return a + "|" + b if a < b else b + "|" + a
+
+
+static func flat(tris: PackedVector3Array, normal: Vector3, point: Vector3) -> bool:
+	"""Whether every corner lies on the plane through `point` square to `normal`, within PLANE_MM: a FreeCAD face is
+	curved otherwise (T282). Angles between thin triangles far from the origin are float noise; distances aren't."""
+	var n := normal.normalized()
+	var d := n.dot(point)
+	for p in tris:
+		if absf(n.dot(p) - d) > PLANE_MM: return false
+	return true
 
 
 static func feature_edges(tris: PackedVector3Array) -> PackedVector3Array:

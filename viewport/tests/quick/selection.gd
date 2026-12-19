@@ -143,6 +143,7 @@ func run() -> void:
 
 	await _select_drawings()
 	await _select_board_geometry()
+	await _select_curved_geometry()
 	await _click_outside_leaves_group()
 
 
@@ -281,6 +282,64 @@ func _select_board_geometry() -> void:
 	await harness._click_at(top)
 	harness._ok("I93 after leaving, a click selects the board again",
 		selection.entered_board() == "" and selection.ids() == [board] and selection.faces().is_empty())
+
+
+func _select_curved_geometry() -> void:
+	"""T282: a round hole's rim and wall pick as whole FreeCAD edges and faces, not one mesh piece."""
+	await harness._fresh("curved_selection", harness._plank(1, Vector3.ZERO, Vector3(200, 200, 18)) + [
+		{"id": "h1", "type": "hole", "face": {"body": "b1", "normal": [0, 0, 1], "point": [100, 100, 18]}, "center": [100, 100, 18],
+		"diameter": 60.0, "depth_type": "through", "cut_type": "plain", "preset": ""}])
+	await harness._view(Vector3(100, 100, 0), -20, -45, 0.6)
+	m.set_tool("select")
+	var board := harness.id("b1")
+	var select = m.tools["select"]
+	var selection = select.ctx.selection
+	var model = select.ctx.model
+	await harness._double_click_at(Vector3(20, 20, 18))
+	await harness._click_at(Vector3(100, 70, 18))
+	var edges: Array = selection.edges()
+	var rim: PackedVector3Array = model.edge_segments(edges[0]) if edges.size() == 1 else PackedVector3Array()
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	var round := rim.size() >= 24
+	for p in rim:
+		lo = lo.min(p); hi = hi.max(p)
+		round = round and absf(Vector2(p.x - 100, p.y - 100).length() - 30.0) < 0.2 and is_equal_approx(p.z, 18.0)
+	harness._ok("T282 a click on a hole's rim selects the whole circle", edges.size() == 1 and edges[0].body == board and round
+		and lo.x < 70.5 and hi.x > 129.5 and lo.y < 70.5 and hi.y > 129.5, [edges, rim.size(), lo, hi])
+	var line: MeshInstance3D = m.pres.selection_view._sel_edges
+	harness._ok("T282 the whole circle draws as the selected edge", line.mesh != null and line.mesh.get_aabb().size.x > 0.055, line.mesh)
+	await harness._click_at(Vector3(100, 130, 18))
+	var faces: Array = selection.faces()
+	var wall: Array = faces.filter(func(f): return absf(f.normal.z) < 0.5)
+	var wall_tris := 0
+	for f in wall: wall_tris += model.face_triangles(f).size() / 3
+	harness._ok("T282 a second click elsewhere on the same rim is the same edge: it grows to the top and the whole wall",
+		faces.size() == 2 and faces.any(func(f): return f.normal.is_equal_approx(Vector3(0, 0, 1))) and wall.size() == 1 and wall_tris > 24
+		and m.pres.selection_view._sel_overlay.mesh.surface_get_array_len(0) == wall_tris * 3 + model.face_triangles(faces.filter(func(f): return f.normal.z > 0.5)[0]).size(),
+		[faces, wall_tris])
+	await harness._key(KEY_ESCAPE)
+	await harness._double_click_at(Vector3(20, 20, 18))
+	await harness._click_at(Vector3(100, 70, 18))
+	await harness._key_state(KEY_META, true)
+	await harness._click_at(Vector3(70, 100, 18))
+	await harness._key_state(KEY_META, false)
+	harness._ok("T282 Cmd-click elsewhere on the selected rim toggles that circle off", selection.edges().is_empty(), selection.edges())
+	await harness._key(KEY_ESCAPE)
+	await harness._double_click_at(Vector3(20, 20, 18))
+	await harness._click_at(Vector3(100, 130, 9))
+	faces = selection.faces()
+	var tris: PackedVector3Array = model.face_triangles(faces[0]) if faces.size() == 1 else PackedVector3Array()
+	harness._ok("T282 a click on the hole's wall selects the whole wall, tinted all round", faces.size() == 1
+		and absf(faces[0].normal.z) < 0.01 and tris.size() / 3 > 24
+		and m.pres.selection_view._sel_overlay.mesh.surface_get_array_len(0) == tris.size(), [faces, tris.size()])
+	await harness._click_at(Vector3(100, 130, 9))
+	var normals: Array = selection.faces().map(func(ref): return ref.normal)
+	harness._ok("T282 a second wall click grows to the top and bottom faces around it",
+		normals.size() == 2 and normals.any(func(n): return n.is_equal_approx(Vector3(0, 0, 1)))
+		and normals.any(func(n): return n.is_equal_approx(Vector3(0, 0, -1))), normals)
+	await harness._key(KEY_ESCAPE)
+	await harness._key(KEY_ESCAPE)
 
 
 func _click_outside_leaves_group() -> void:
