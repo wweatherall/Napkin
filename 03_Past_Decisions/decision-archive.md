@@ -268,6 +268,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T161 | Think through plane-fit face numbering: faces are 0-5 (Left..Top) on plain stock but 't... | Done |
 | T162 | Fits become their own ops: plane_fit and replace_fit leave property_edit as fit and unf... | Done |
 | T163 | Suspected bug (found by H179's T161 proposal): flipping a board (mirror with replace) t... | Done |
+| T164 | Find a home for (or delete) Napkin's three top-level reference docs: 'Codex's suggestio... | Done |
 | T166 | Integrator's doubts about H205, for William to look at once it has run for a few days: ... | Done |
 | T169 | Build I82 (components and arrays the SketchUp way): check each part against the app, fi... | Done |
 | T170 | Bring William's hopper workshop (an animated, width-aware hopper picture made with Chat... | Done |
