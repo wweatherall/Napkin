@@ -1,6 +1,6 @@
 ### H645 — Fewer commits: one per job on main, churn out of git, the board still on GitHub (T424)
 
-Author: opus-integrator | Date: 2026-12-19 | Status: queued (after H642) | For: large | Builds on: H642
+Author: opus-integrator | Date: 2026-12-19 | Status: open | For: large | Builds on: H642
 Kind: tooling
 Item: T424
 Completes: T424
