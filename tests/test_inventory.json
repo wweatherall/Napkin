@@ -8,9 +8,6 @@
       "checks": [
         "--list leaves out worker/test_load.py (runner: none)",
         "--list leaves out worker/test_native_common.py (runner: none)",
-        "--list runs tools/test_integrate.py with python3",
-        "--list runs tools/test_integrator.py with python3",
-        "--list runs tools/test_number_ids.py with python3",
         "--list runs viewport/test_document.gd with Godot",
         "--list runs viewport/test_selection.gd with Godot",
         "--list runs viewport/test_tool_context.gd with Godot",
@@ -204,7 +201,7 @@
         "full file: worker/x.py",
         "git failing / non-git -> full",
         "main clean (no changed files) -> full",
-        "main staged tools/job.py only -> tools",
+        "main staged tools/lanes.py only -> tools",
         "main staged viewport/x.gd -> full",
         "main untracked app file widens scope and keeps spaces in the path",
         "tools file: .githooks/pre-commit",
@@ -219,9 +216,9 @@
         "tools file: docs/integrator.md",
         "tools file: probes/H262-sync-probe/client.py",
         "tools file: tests/test_inventory.json",
-        "tools file: tools/GET_A_JOB.py",
-        "tools file: tools/job.py",
-        "tools file: tools/test_job.py",
+        "tools file: tools/UPDATE_OLD_FILES.py",
+        "tools file: tools/lanes.py",
+        "tools file: tools/test_lanes.py",
         "tools file: viewport/demos/fit_detach_demo.gd",
         "worktree committed tools + uncommitted docs -> tools",
         "worktree detached HEAD -> full",
@@ -10097,7 +10094,7 @@
       "file": "worker/test_field_audit.py"
     },
     {
-      "name": "main staged tools/job.py only -> tools",
+      "name": "main staged tools/lanes.py only -> tools",
       "file": "tools/test_test_scope.py"
     },
     {
@@ -14989,15 +14986,15 @@
       "file": "tools/test_test_scope.py"
     },
     {
-      "name": "tools file: tools/GET_A_JOB.py",
+      "name": "tools file: tools/UPDATE_OLD_FILES.py",
       "file": "tools/test_test_scope.py"
     },
     {
-      "name": "tools file: tools/job.py",
+      "name": "tools file: tools/lanes.py",
       "file": "tools/test_test_scope.py"
     },
     {
-      "name": "tools file: tools/test_job.py",
+      "name": "tools file: tools/test_lanes.py",
       "file": "tools/test_test_scope.py"
     },
     {

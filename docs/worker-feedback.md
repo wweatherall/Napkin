@@ -1600,3 +1600,7 @@
 ### 2026-12-19 08:18 — H641 (claude, 5d0d2c62-e554-4bd8-a66d-e5686124c883, first submit)
 - **How was working on this job in our code base?** Brief was clear; the hand-made comitatus worktree for this job was needed because the tool didn't exist yet. Return/archive wording ('return cleans both') conflicts with return keeping the worktree for resume.
 - **Any improvements you can think of?** Run test_integrate from a comitatus worktree needs a 08_Code_Bases/Napkin symlink (code_base root); a note in the engine README would save the next person a bisect.
+
+### 2026-12-19 08:40 — H642 (claude, 2498a1bd-d5e8-46ba-97cb-b796fa09d302, first submit)
+- **How was working on this job in our code base?** Brief said Touches excluded the comitatus engine it needed; the scope wait fixed that in one round, and the split into (a)/(b) was the right size. test_handoff silently needed records.py copied into its scratch engine, and the companion worktree can't run the comitatus tests at all (no code base beside it): I laid my files over a clone of main to test.
+- **Any improvements you can think of?** Let a comitatus companion run RUN_THE_TESTS.py (symlink or COMITATUS_CODE_BASE default); have take add comitatus Touches when a brief says engine; a guard that scratch-engine copy lists in tests include every sibling module.

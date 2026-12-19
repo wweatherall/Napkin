@@ -94,11 +94,10 @@ Only if William said so in this session and you hold the lock (P16, P19): read
 
 | Job | For | Status | Item | Handoff | Waits for |
 |---|---|---|---|---|---|
-| H642 | large · 0 | **Done**: for review (claude) | Finish separating comitatus from Napkin: org records move, stale tool paths fixed (T421) | [H642](docs/handoff/H642-finish-separating-comitatus.md) |  |
-| H643 | medium · 3 | In progress (claude since 08:40) | The merge tool numbers the protocol version; the version history is generated (T422) | [H643](docs/handoff/H643-protocol-number-at-merge.md) |  |
-| H644 | large (bug route) · 0 | **Ready** | Learn when each coder's quota really comes back (T423) | [H644](docs/handoff/H644-quota-reset-patterns.md) |  |
-| H645 | large · 0 | Queued | Fewer commits: one per job on main, churn out of git, the board still on GitHub (T424) | [H645](docs/handoff/H645-fewer-commits.md) | H642 |
-| H646 | small · 0 | **Ready** | Worker feedback digest: 7 entries | [H646](docs/handoff/H646-feedback-digest.md) |  |
+| H643 | medium · 3 | **Done**: for review (claude) | The merge tool numbers the protocol version; the version history is generated (T422) | [H643](docs/handoff/H643-protocol-number-at-merge.md) |  |
+| H644 | large (bug route) · 0 | **Done**: for review (claude) | Learn when each coder's quota really comes back (T423) | [H644](docs/handoff/H644-quota-reset-patterns.md) |  |
+| H645 | large · 0 | **Ready** | Fewer commits: one per job on main, churn out of git, the board still on GitHub (T424) | [H645](docs/handoff/H645-fewer-commits.md) |  |
+| H646 | small · 0 | **Done**: for review (claude) | Worker feedback digest: 7 entries | [H646](docs/handoff/H646-feedback-digest.md) |  |
 
 <!-- end of job table -->
 
