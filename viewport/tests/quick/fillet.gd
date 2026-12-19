@@ -388,7 +388,8 @@ func _edit_afterwards_steps(tool, b1: String) -> void:
 	# 4. A hole's rim is one edge (T282): any point on it picks the whole circle, and FreeCAD rounds all of it
 	await harness._fresh("fillet_curved", harness._plank(1, Vector3.ZERO, Vector3(200, 200, 18)) + [
 		{"id": "h1", "type": "hole", "face": {"body": "b1", "normal": [0, 0, 1], "point": [100, 100, 18]}, "center": [100, 100, 18],
-		"diameter": 60.0, "depth_type": "through", "cut_type": "plain", "preset": ""}])
+		"diameter": 60.0, "depth_type": "through", "cut_type": "plain", "preset": ""},
+		{"id": "bk1", "type": "bake", "body": "b1", "of": "h1"}])       # a screw hole's rim takes a fillet once it's baked in (T415)
 	await harness._view(Vector3(100, 100, 0), -20, -45, 0.6)
 	m.set_tool("fillet")
 	var curved = m.tools["fillet"]
