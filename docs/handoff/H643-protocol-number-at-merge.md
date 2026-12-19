@@ -1,6 +1,6 @@
 ### H643 — The merge tool numbers the protocol version; the version history is generated (T422)
 
-Author: opus-integrator | Date: 2026-12-19 | Status: open | For: medium | Builds on: H641
+Author: opus-integrator | Date: 2026-12-19 | Status: open | For: medium | Builds on: H641 | Waits for: H641
 Kind: tooling
 Item: T422
 Completes: T422
