@@ -1618,3 +1618,7 @@
 ### 2026-12-19 09:47 — H645 (claude, c61a7721-27d2-416e-87b0-2fd7f505ac66, first submit)
 - **How was working on this job in our code base?** The brief's Touches excluded every file the job had to change, and the first take made no companion worktree; one scope question fixed it. Making the squash coexist with MERGE_HEAD-based resume logic by dropping MERGE_HEAD at commit time kept the change small. test_integrate only runs from a scratch comitatus with the code base symlinked beside it.
 - **Any improvements you can think of?** Have briefs that lean on engine files say 'Changes: comitatus' at queue time; let test_integrate find its code base without a symlinked layout; a second job to batch the integrator's own decision-log commits (not done here).
+
+### 2026-12-19 17:37 — H648 (claude, d7b887a8-093b-4ea1-9e6a-23967dbcaddf, first submit)
+- **How was working on this job in our code base?** The brief was clear but far larger than one worker window: ~200 call sites plus a 129-line test layout, and the flip itself needs the hopper idle. The reading path was right.
+- **Any improvements you can think of?** Split this into three jobs up front: call sites with IN_ORG still False, then the apply with the hopper idle, then org items and proposals. Also a helper to make a two-repo scratch layout for running comitatus tests from a companion worktree.
