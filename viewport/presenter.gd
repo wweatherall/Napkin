@@ -68,6 +68,7 @@ var history_pictures := HistoryPictures.new()
 var body_tris := {}                 # body id -> PackedVector3Array (model mm, 3 per tri)
 var body_verts := {}                # body id -> PackedVector3Array (unique corners)
 var body_edges := {}                # body id -> feature edge segments (model mm)
+var body_runs := {}                 # body id -> {tris, edges, faces, edge_runs}: FreeCAD's faces and edges (T282)
 var stock_frames := {}              # body id -> confirmed rectangular stock frame (plane fits, I40)
 
 
@@ -85,6 +86,16 @@ var _revealed := {}         # mesh instance id -> {"node", "override", "faded", 
 var _reveal_args := []      # [points, lines, keep, facing] of the live reveal, run again when the camera moves
 var _reveal_camera := Transform3D()
 
+
+
+func mesh_runs(bid: String) -> Array:
+	"""[face runs, edge runs] of the board's confirmed mesh (T282): how many triangles each FreeCAD face has, and how
+	many segments each FreeCAD edge has, in the order of body_tris and body_edges. Empty arrays while a draft (or an
+	older worker's file) is what's on screen: the shapes then come from the mesh alone."""
+	var runs: Dictionary = body_runs.get(bid, {})
+	if runs.is_empty() or runs.tris != body_tris.get(bid) or runs.edges != body_edges.get(bid):
+		return [PackedInt32Array(), PackedInt32Array()]
+	return [runs.faces, runs.edge_runs]
 
 func mirror_preview(tris: PackedVector3Array, corners: PackedVector3Array, axis := -1) -> void:
 	var edge_color := Color(0.6, 0.2, 0.45)
@@ -590,7 +601,7 @@ func reset() -> void:
 	for c in m.bodies_root.get_children(): m.bodies_root.remove_child(c)
 	board_view.reset()
 	draft_layer.bodies.clear()
-	body_tris = {}; body_verts = {}; body_edges = {}
+	body_tris = {}; body_verts = {}; body_edges = {}; body_runs = {}
 	cuts.body_cuts = {}; cuts.body_fillets = {}; stock_frames = {}
 	for name in ghost_layer.ghosts: ghost_layer.ghosts[name].queue_free()
 	ghost_layer.ghosts.clear()

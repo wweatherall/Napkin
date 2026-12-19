@@ -193,7 +193,8 @@ class ModelCapability extends _Capability:
 		return _cuts.body_fillets.get(id, []).duplicate(true)
 
 	func face_triangles(face: Dictionary) -> PackedVector3Array:
-		"""The triangles of the planar face a {body, normal, point} reference names (empty if it isn't there)."""
+		"""The triangles of the face a {body, normal, point} reference names (empty if it isn't there); a curved face
+		whole when FreeCAD's faces are known (T282)."""
 		var regions = _regions(face.body)
 		var index: int = regions.find(face.normal, face.point)
 		return PackedVector3Array() if index == -1 else PackedVector3Array(regions.faces[index].tris)
@@ -204,6 +205,9 @@ class ModelCapability extends _Capability:
 		var index: int = regions.find(face.normal, face.point)
 		var out := PackedVector3Array()
 		if index == -1: return out
+		if regions.exact and not regions.runs.is_empty():
+			for edge in regions.edges_of(index): out.append_array(regions.runs[edge])
+			return out
 		var bounds: Array = regions.faces[index].edges.keys().map(func(key): return regions.segments[key])
 		var segments: PackedVector3Array = _pres.body_edges.get(face.body, PackedVector3Array())
 		for i in range(0, segments.size(), 2):
@@ -214,13 +218,24 @@ class ModelCapability extends _Capability:
 					break
 		return out
 
-	var _regions_of := ["", PackedVector3Array(), null]      # body, its triangles, their face regions
+	func edge_segments(edge: Dictionary) -> PackedVector3Array:
+		"""All of the FreeCAD edge a {body, a, b} reference lies on, as segments (a whole circle or arc, T282); just
+		[a, b] when the board's edges aren't known (a draft)."""
+		return _pres.selection_view.edge_segments(edge)
+
+	func whole_edge(edge: Dictionary) -> Dictionary:
+		"""The same reference wherever on a FreeCAD edge it was picked (T282): its first segment, ends ordered."""
+		return _pres.selection_view.whole_edge(edge)
+
+	var _regions_of := ["", PackedVector3Array(), [], null]      # body, its triangles, its runs, their face regions
 
 	func _regions(body: String):
 		var tris: PackedVector3Array = _pres.body_tris.get(body, PackedVector3Array())
-		if _regions_of[0] != body or _regions_of[1] != tris:
-			_regions_of = [body, tris, SelectionView.FaceRegions.new(tris, _pres.body_edges.get(body, PackedVector3Array()))]
-		return _regions_of[2]
+		var runs: Array = _pres.mesh_runs(body)
+		if _regions_of[0] != body or _regions_of[1] != tris or _regions_of[2] != runs:
+			_regions_of = [body, tris, runs,
+				SelectionView.FaceRegions.new(tris, _pres.body_edges.get(body, PackedVector3Array()), runs[0], runs[1])]
+		return _regions_of[3]
 
 	func profile(id: String) -> Dictionary:
 		"""A drawn rectangle, circle or polygon: {tris, n, on, pts, kind}; {} if there's none (a missing kind: a rectangle)."""

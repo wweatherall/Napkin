@@ -46,6 +46,7 @@ var rows: Array = []            # {label, kind: "edge"|"face"|"board", key, edge
 var state: Dictionary:          # what the measurements box compares while a length waits for FreeCAD
 	get: return {"rows": rows.map(func(r): return r.key), "chamfer": chamfer, "profile": profile, "flip": flip}
 var _hover := -1
+var _infos = null                # edge key -> its faces while a typed size is checked and drafted; null otherwise
 var last_size := {}              # the last size typed per variant (and profile) in this window: the suggestion (H622)
 
 
@@ -279,7 +280,7 @@ func remove_row(i: int) -> void:
 func hover_row(i: int) -> void:
 	"""The pointer is over row i (-1: over none): its edges amber, seen through whatever is in front."""
 	_hover = i
-	ctx.view.see_through(_segments(rows[i].edges) if i >= 0 and i < rows.size() else PackedVector3Array(), AMBER)
+	ctx.view.see_through(_segments(rows[i]) if i >= 0 and i < rows.size() else PackedVector3Array(), AMBER)
 
 
 func _show_strip() -> void:
@@ -342,16 +343,19 @@ func _show_rows() -> void:
 	_show_strip()
 	ctx.ui.pick_list(rows.map(func(r): return r.label), hover_row, remove_row)
 	var all := PackedVector3Array()
-	for r in rows: all.append_array(_segments(r.edges))
+	for r in rows: all.append_array(_segments(r))
 	if all.is_empty(): ctx.view.clear_dashed()
 	else: ctx.view.dashed(all, BLUE)
 	ctx.ui.refresh_measurements()
 	ctx.ui.refresh_hint()
 
 
-static func _segments(edges: Array) -> PackedVector3Array:
+func _segments(row: Dictionary) -> PackedVector3Array:
+	"""The lines to draw for a row: a picked edge shows the whole FreeCAD edge it names (T282); a face's or a
+	board's edges are listed whole already."""
+	if row.kind == "edge" and row.edges.size() == 1: return ctx.model.edge_segments(row.edges[0])
 	var out := PackedVector3Array()
-	for e in edges: out.append_array([e.a, e.b])
+	for e in row.edges: out.append_array([e.a, e.b])
 	return out
 
 
@@ -431,7 +435,7 @@ func _pick(screen: Vector2) -> Dictionary:
 	var existing := _existing_edge_at(body, hit)
 	if not existing.is_empty(): return {"edge": existing, "body": body}
 	var edge := ctx.pick.board_edge(screen, body)
-	if not edge.is_empty(): return {"edge": edge, "body": body}
+	if not edge.is_empty(): return {"edge": ctx.model.whole_edge(edge), "body": body}     # a curve's piece means its whole edge (T282)
 	var face := ctx.model.face_at(body, hit.normal, hit.point)
 	return {"face": face, "body": body} if not face.is_empty() else {}
 
@@ -441,7 +445,7 @@ func mouse_moved(screen: Vector2) -> void:
 	if profiling() and not p.is_empty():
 		_profile_cue(p)
 	elif p.has("edge"):
-		ctx.view.preview(PackedVector3Array(), "hover", PackedVector3Array([p.edge.a, p.edge.b]), BLUE)
+		ctx.view.preview(PackedVector3Array(), "hover", ctx.model.edge_segments(p.edge), BLUE)
 	elif p.has("face"):
 		ctx.view.preview(ctx.model.face_triangles(p.face), "hover")
 	else:
@@ -492,6 +496,12 @@ func _parse(txt: String) -> Dictionary:
 
 
 func typed(txt: String) -> void:
+	_infos = {}                # each edge's faces are read once while the typed size is checked and drafted
+	_typed(txt)
+	_infos = null
+
+
+func _typed(txt: String) -> void:
 	var name := _title()
 	var spec := _parse(txt)
 	var r: float = spec.size
@@ -510,7 +520,11 @@ func typed(txt: String) -> void:
 	var edges := _unique_edges()
 	var fits := []
 	var left_out := {}          # [board, room] -> edges left out
+	var smooth := 0
 	for e in edges:
+		if _smooth(e):
+			smooth += 1
+			continue
 		var room := _too_big(e, spec, edges)
 		if room < 0.0:
 			fits.append(e)
@@ -527,6 +541,10 @@ func typed(txt: String) -> void:
 			notes.append("%s. The setback here must be under %s" % [target, room])
 		else:
 			notes.append("%s: the face beside %s only %s across" % [target, "it is" if n == 1 else "them is", room])
+	if smooth > 0:
+		notes.append("%d edge%s where the faces meet smoothly %s nothing to %s" % [smooth, "" if smooth == 1 else "s",
+			"has" if smooth == 1 else "have", "chamfer" if chamfer else "round"])
+	edges = edges.filter(func(e): return not _smooth(e))
 	if edges.is_empty() or (fits.is_empty() and not chamfer):
 		ctx.ui.show_rejection("%s: nothing %s. %s" % [name, "chamfered" if chamfer else "rounded", "; ".join(notes)])
 		return
@@ -555,7 +573,7 @@ func _to_point(_key: String, _id: String) -> void:
 		return
 	var edge: Dictionary = rows[0].edges[0]
 	var info := _edge_info(edge)
-	if edge.has("existing") or info.is_empty() or not _convex(info):
+	if edge.has("existing") or info.is_empty() or not _convex(info) or info.faces.any(func(f): return f.curved):
 		ctx.ui.show_rejection("A chamfer to a point needs a straight outside edge between two flat faces")
 		return
 	var width := minf(info.faces[0].width, info.faces[1].width)
@@ -602,10 +620,19 @@ func _unique_edges() -> Array:
 
 
 func _edge_info(e: Dictionary) -> Dictionary:
-	"""A straight edge between two planar faces: {along, length, faces: [{normal (outward), into (in the face,
-	away from the edge), width (how far the face reaches across)}]}; {} for a piece of a curve or an odd edge."""
+	"""A straight edge between two faces: {along, length, faces: [{normal (outward), into (in the face, away from
+	the edge), width (how far the face reaches across), curved (a curved face, its normal taken at the edge)}]};
+	{} for a piece of a curve or an odd edge."""
 	if e.has("existing"):
 		return _existing_info(e.existing)
+	var key := "%s:%s" % [e.body, Geo.edge_key(e.a, e.b)]
+	if _infos != null and _infos.has(key): return _infos[key]
+	var info := _read_edge_info(e)
+	if _infos != null: _infos[key] = info
+	return info
+
+
+func _read_edge_info(e: Dictionary) -> Dictionary:
 	var a: Vector3 = e.a
 	var b: Vector3 = e.b
 	var length := a.distance_to(b)
@@ -616,6 +643,9 @@ func _edge_info(e: Dictionary) -> Dictionary:
 		var tris := ctx.model.face_triangles(f)
 		if tris.is_empty(): continue
 		var n: Vector3 = Vector3(f.normal).normalized()
+		var curved := not Geo.flat(tris, n, f.point)
+		var beside := _beside(tris, a, b) if curved else {}      # a curved face whole (T282) faces this way only at the edge
+		if not beside.is_empty(): n = beside.normal
 		if absf(n.dot(along)) > 0.01: continue
 		var across := n.cross(along).normalized()
 		var lo := INF
@@ -627,19 +657,43 @@ func _edge_info(e: Dictionary) -> Dictionary:
 			centre += p
 		centre /= tris.size()
 		if (centre - a).dot(across) < 0.0: across = -across
-		faces.append({"normal": n, "into": across, "width": hi - lo, "tris": tris, "ref": f})
+		faces.append({"normal": n, "into": across, "width": hi - lo, "tris": tris, "ref": f, "curved": curved,
+			"at": beside.get("at", a)})
 	if faces.size() != 2: return {}
 	var body_tris := ctx.model.triangles(e.body)
 	var mid := (a + b) * 0.5
 	for f in faces:          # outward: just off the face, beside the edge, is outside the board
 		var probe: Vector3 = mid + f.into * minf(f.width * 0.5, 1.0) + f.normal * 0.05
+		if f.curved: probe = f.at + f.normal * 0.01        # a curved face falls away from its tangent: probe on the facet itself
 		if _inside(body_tris, probe): f.normal = -f.normal
 	var ri := 0 if _reference_is_first(faces[0].normal, faces[1].normal) else 1       # the face a profile rides: Chamfer's upper one,
 	if e.has("face"):                                                                  # or the face it was picked as
 		for i in 2:
 			if Vector3(faces[i].ref.normal).dot(Vector3(e.face.normal)) > 0.99: ri = i
 	if profiling() and flip: ri = 1 - ri
+	if faces[0].curved != faces[1].curved: ri = 1 if faces[0].curved else 0           # a profile rides only the flat face beside a curved one (T282)
 	return {"along": along, "length": length, "faces": faces, "ref": ri}
+
+
+static func _beside(tris: PackedVector3Array, a: Vector3, b: Vector3) -> Dictionary:
+	"""The face's triangles along the edge a-b (two corners on it): {normal (area-weighted, either way round), at (the
+	centre of the largest one)}; {} if none lie along it."""
+	var sum := Vector3.ZERO
+	var at := Vector3.ZERO
+	var biggest := 0.0
+	for i in range(0, tris.size() - 2, 3):
+		var on := 0
+		for k in 3:
+			var p := tris[i + k]
+			if p.distance_to(Geometry3D.get_closest_point_to_segment(p, a, b)) < 0.01: on += 1
+		if on < 2: continue
+		var n := (tris[i + 1] - tris[i]).cross(tris[i + 2] - tris[i])
+		sum += n
+		if n.length() > biggest:
+			biggest = n.length()
+			at = (tris[i] + tris[i + 1] + tris[i + 2]) / 3.0
+	if sum.length_squared() < 1e-12: return {}
+	return {"normal": sum.normalized(), "at": at}
 
 
 func _setback(info: Dictionary, r: float) -> float:
@@ -673,6 +727,20 @@ static func _reference_is_first(n0: Vector3, n1: Vector3) -> bool:
 	for k in [2, 1, 0]:
 		if absf(n0[k] - n1[k]) > 1e-6: return n0[k] > n1[k]
 	return true
+
+
+func _is_curved(face: Dictionary) -> bool:
+	"""Whether a picked face is curved (a hole's wall, T282): a profile can't ride it."""
+	var tris := ctx.model.face_triangles(face)
+	return not tris.is_empty() and not Geo.flat(tris, Vector3(face.normal), Vector3(face.point))
+
+
+func _smooth(e: Dictionary) -> bool:
+	"""Whether a curved face meets the other face along this edge without a turn (a rounding's tangent line, T282):
+	there is no corner there to round or chamfer."""
+	var info := _edge_info(e)
+	if info.is_empty() or e.has("existing") or not info.faces.any(func(f): return f.curved): return false
+	return info.faces[0].normal.dot(info.faces[1].normal) > 0.999
 
 
 func _convex(info: Dictionary) -> bool:
@@ -761,14 +829,18 @@ func _profile_plan(edges: Array, spec: Dictionary) -> Dictionary:
 	var kinds_of := {}                  # body -> {concave: true} for each kind of corner among its edges
 	var w: float = spec.size
 	var n_curved := 0
+	var n_smooth := 0
 	var too_big := {}
 	var outside_on := {}
 	for e in edges:
+		if _smooth(e):
+			n_smooth += 1
+			continue
 		var info := _edge_info(e)
 		var ref: Dictionary
 		var concave := false
 		if info.is_empty():
-			if not e.has("face"):
+			if not e.has("face") or _is_curved(e.face):
 				n_curved += 1
 				continue
 			ref = e.face             # a piece of a curved edge of a picked face: the face is the reference; FreeCAD judges the rest
@@ -803,6 +875,8 @@ func _profile_plan(edges: Array, spec: Dictionary) -> Dictionary:
 	for body in outside_on:
 		refusals.append("profile_add fills an inside corner, but an edge of %s is an outside one" % ctx.model.board_name(body))
 	notes.append_array(refusals)
+	if n_smooth > 0:
+		notes.append("%d edge%s where the faces meet smoothly left out" % [n_smooth, "" if n_smooth == 1 else "s"])
 	if n_curved > 0:
 		notes.append("%d edge%s with no flat face beside %s left out" % [n_curved, "" if n_curved == 1 else "s", "it" if n_curved == 1 else "them"])
 	for key in too_big:
@@ -996,6 +1070,7 @@ func _edge_prediction(edges: Array, spec: Dictionary) -> Dictionary:
 		for e in by_body[body]:
 			var info := _edge_info(e)
 			if info.is_empty() or not _convex(info): continue
+			if info.faces.any(func(f): return f.get("curved", false)): continue        # the draft cuts flat faces; FreeCAD answers for a curved one
 			var ss := _setbacks(info, spec)
 			# a chamfer's draft is for square edges; FreeCAD's answer handles the rest
 			if chamfer and absf(info.faces[0].normal.dot(info.faces[1].normal)) > 0.01: continue

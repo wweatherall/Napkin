@@ -20,6 +20,7 @@ var mat_hidden_ghost: StandardMaterial3D
 var _face_body := ""
 var _face_mesh := PackedVector3Array()
 var _face_edges := PackedVector3Array()
+var _face_runs := []
 var _face_regions: FaceRegions
 
 
@@ -189,7 +190,7 @@ func show_selection() -> void:
 			segments.append_array(drawing.segments)
 	for edge in pres.sel.edges:
 		if not pres.sel.is_hidden(edge.body) and _has_edge(edge):
-			segments.append_array([edge.a, edge.b])
+			segments.append_array(edge_segments(edge))
 	for face in pres.sel.faces:
 		if pres.sel.is_hidden(face.body): continue
 		var regions := _regions(face.body)
@@ -255,14 +256,43 @@ func _has_edge(edge: Dictionary) -> bool:
 	return false
 
 
+func edge_segments(edge: Dictionary) -> PackedVector3Array:
+	"""Every segment of the FreeCAD edge a {body, a, b} reference lies on (T282): a whole circle or arc, not one
+	piece of it. Just its own segment when the board's edges aren't known (a draft)."""
+	var regions := _regions(edge.body)
+	var index := regions.edge_index(edge.a, edge.b)
+	return PackedVector3Array(regions.runs[index]) if index >= 0 else PackedVector3Array([edge.a, edge.b])
+
+
+func whole_edge(edge: Dictionary) -> Dictionary:
+	"""One reference per FreeCAD edge (T282): a click anywhere on a curved edge names it by the same segment (its
+	first), so picking it twice is the same pick. Ends ordered as board_edge orders them."""
+	var regions := _regions(edge.body)
+	var index := regions.edge_index(edge.a, edge.b)
+	if index < 0: return edge
+	var run: PackedVector3Array = regions.runs[index]
+	var a := run[0]
+	var b := run[1]
+	if b < a:
+		var swap := a
+		a = b
+		b = swap
+	var out := edge.duplicate()
+	out.a = a
+	out.b = b
+	return out
+
+
 func _regions(body: String) -> FaceRegions:
 	var tris: PackedVector3Array = pres.body_tris.get(body, PackedVector3Array())
 	var edges: PackedVector3Array = pres.body_edges.get(body, PackedVector3Array())
-	if _face_regions == null or body != _face_body or tris != _face_mesh or edges != _face_edges:
+	var runs: Array = pres.mesh_runs(body)
+	if _face_regions == null or body != _face_body or tris != _face_mesh or edges != _face_edges or runs != _face_runs:
 		_face_body = body
 		_face_mesh = tris
 		_face_edges = edges
-		_face_regions = FaceRegions.new(tris, edges)
+		_face_runs = runs
+		_face_regions = FaceRegions.new(tris, edges, runs[0], runs[1])
 	return _face_regions
 
 
@@ -276,7 +306,10 @@ func face_at(body: String, normal: Vector3, point: Vector3) -> Dictionary:
 func adjacent_faces(part: Dictionary) -> Array:
 	var regions := _regions(part.body)
 	var neighbors := {}
-	if part.has("a"):
+	var edge := regions.edge_index(part.a, part.b) if part.has("a") and regions.exact else -1      # whole FreeCAD faces only
+	if edge >= 0:
+		for index in regions.faces_along(edge): neighbors[index] = true
+	elif part.has("a"):
 		for key in regions.segments:
 			var segment: Array = regions.segments[key]
 			if not segment.all(func(p): return p.distance_to(Geometry3D.get_closest_point_to_segment(p, part.a, part.b)) < FaceRegions.TOL):
@@ -293,18 +326,32 @@ func adjacent_faces(part: Dictionary) -> Array:
 
 
 class FaceRegions:
-	## Join neighboring coplanar triangles across tessellation diagonals. A feature edge remains a boundary.
+	## A board's faces as triangle regions. With FreeCAD's face runs (T282) each region is one FreeCAD face, curved
+	## or flat, and each edge run one FreeCAD edge. Without them (a draft, an older worker's file) neighboring
+	## coplanar triangles join across tessellation diagonals, a feature edge remaining a boundary.
 	## All indices here are temporary mesh lookups. References handed to tools contain only model geometry.
 	const TOL := 0.001
 	const COPLANAR_ANGLE_SQ := 1e-8
+	const GRID_MM := 1.0               # the cell size for finding boundary pieces near an edge
+	const CURVE_TOL := 0.11            # mm: a curved edge's segments and its faces' mesh both lie within FreeCAD's 0.1 mm deflection of it
+	const CURVED_HIT_MM := 0.25        # how far a curved face's interior anchor may sit from its triangles after a new mesh
 	var faces: Array[Dictionary] = []
 	var segments := {}                 # undirected mesh edge key -> endpoints
 	var by_edge := {}                  # undirected mesh edge key -> incident faces
+	var exact := false                 # regions are FreeCAD's own faces
+	var runs: Array[PackedVector3Array] = []   # FreeCAD's edges: each one's segments (pairs), in export order
+	var run_of := {}                   # feature segment key -> its edge's index in runs
+	var _run_faces := {}               # edge index -> faces along it (filled when first asked)
+	var _linked := false
+	var _at_node := {}                 # boundary node key -> the boundary pieces meeting there (once linked)
+	var _grid := {}                    # cell -> boundary pieces whose middle is in it (made when first needed)
 
-	func _init(tris: PackedVector3Array, feature_edges: PackedVector3Array) -> void:
+	func _init(tris: PackedVector3Array, feature_edges: PackedVector3Array, face_runs := PackedInt32Array(),
+			edge_runs := PackedInt32Array()) -> void:
 		var features := {}
 		for i in range(0, feature_edges.size(), 2):
 			features[Geo.edge_key(feature_edges[i], feature_edges[i + 1])] = true
+		_read_edge_runs(feature_edges, edge_runs)
 		var mesh_edges := {}
 		var triangle_edges := []
 		var normals := PackedVector3Array()
@@ -321,57 +368,267 @@ class FaceRegions:
 				keys.append(key)
 			triangle_edges.append(keys)
 			normals.append((c - a).cross(b - a).normalized())       # clockwise from outside
-		var assigned := {}
-		for seed in normals.size():
-			if assigned.has(seed): continue
-			var normal := normals[seed]
-			var stack := [seed]
-			var region := PackedVector3Array()
-			var boundary := {}
-			var point := Vector3.ZERO
-			var largest := 0.0
-			assigned[seed] = true
-			while not stack.is_empty():
-				var i: int = stack.pop_back()
-				var a := tris[i * 3]
-				var b := tris[i * 3 + 1]
-				var c := tris[i * 3 + 2]
-				region.append_array([a, b, c])
-				var area := (b - a).cross(c - a).length_squared()
-				if area > largest:
-					largest = area
-					point = (a + b + c) / 3.0
-				for key in triangle_edges[i]:
-					if not boundary.erase(key): boundary[key] = true
-					if features.has(key): continue
-					for j in mesh_edges[key]:
-						if assigned.has(j) or normals[j].cross(normal).length_squared() > COPLANAR_ANGLE_SQ: continue
-						assigned[j] = true
-						stack.append(j)
-			for key in boundary:
-				if not by_edge.has(key): by_edge[key] = []
-				by_edge[key].append(faces.size())
-			faces.append({"normal": normal, "point": point, "tris": region, "edges": boundary})
-		# Diagonals are useful during the flood fill only.
+		if _sums_to(face_runs, normals.size()):
+			exact = true
+			var start := 0
+			for count in face_runs:
+				if count > 0: _add_face(tris, normals, triangle_edges, range(start, start + count))
+				start += count
+		else:
+			var assigned := {}
+			for seed in normals.size():
+				if assigned.has(seed): continue
+				var normal := normals[seed]
+				var stack := [seed]
+				var members := []
+				assigned[seed] = true
+				while not stack.is_empty():
+					var i: int = stack.pop_back()
+					members.append(i)
+					for key in triangle_edges[i]:
+						if features.has(key): continue
+						for j in mesh_edges[key]:
+							if assigned.has(j) or normals[j].cross(normal).length_squared() > COPLANAR_ANGLE_SQ: continue
+							assigned[j] = true
+							stack.append(j)
+				_add_face(tris, normals, triangle_edges, members)
+		# Diagonals are useful during the grouping only.
 		for key in segments.keys():
 			if not by_edge.has(key): segments.erase(key)
 
+	static func _sums_to(counts: PackedInt32Array, total: int) -> bool:
+		if counts.is_empty() or total == 0: return false
+		var sum := 0
+		for c in counts:
+			if c < 0: return false
+			sum += c
+		return sum == total
+
+	func _read_edge_runs(feature_edges: PackedVector3Array, edge_runs: PackedInt32Array) -> void:
+		if not _sums_to(edge_runs, feature_edges.size() / 2): return
+		var start := 0
+		for count in edge_runs:
+			var run := feature_edges.slice(start * 2, (start + count) * 2)
+			for i in range(0, run.size(), 2):
+				var key := Geo.edge_key(run[i], run[i + 1])
+				if not run_of.has(key): run_of[key] = runs.size()
+			runs.append(run)
+			start += count
+
+	func _add_face(tris: PackedVector3Array, normals: PackedVector3Array, triangle_edges: Array, members) -> void:
+		var region := PackedVector3Array()
+		var boundary := {}
+		var point := Vector3.ZERO
+		var normal := Vector3.ZERO
+		var largest := -1.0
+		for i in members:
+			var a := tris[i * 3]
+			var b := tris[i * 3 + 1]
+			var c := tris[i * 3 + 2]
+			region.append_array([a, b, c])
+			var area := (b - a).cross(c - a).length_squared()
+			if area > largest:
+				largest = area
+				point = (a + b + c) / 3.0
+				normal = normals[i]
+			for key in triangle_edges[i]:
+				if not boundary.erase(key): boundary[key] = true
+		for key in boundary:
+			if not by_edge.has(key): by_edge[key] = []
+			by_edge[key].append(faces.size())
+		faces.append({"normal": normal, "point": point, "tris": region, "edges": boundary, "curved": not Geo.flat(region, normal, point)})
+
 	func find(normal: Vector3, point: Vector3) -> int:
+		var curved := -1
+		var nearest := CURVED_HIT_MM
 		for i in faces.size():
 			var face := faces[i]
+			var tris: PackedVector3Array = face.tris
+			if face.curved:
+				# A curved face: the triangle under the anchor, wherever it faces (the anchor is on the mesh).
+				for j in range(0, tris.size(), 3):
+					var hit: Variant = Geometry3D.ray_intersects_triangle(point + normal, -normal, tris[j], tris[j + 1], tris[j + 2])
+					if hit == null: continue
+					var gap: float = (hit as Vector3).distance_to(point)
+					if gap < nearest:
+						nearest = gap
+						curved = i
+				continue
 			if absf(normal.dot(face.normal)) < 0.999 or absf((point - face.point).dot(face.normal)) > TOL:
 				continue
-			var tris: PackedVector3Array = face.tris
 			for j in range(0, tris.size(), 3):
 				var hit: Variant = Geometry3D.ray_intersects_triangle(point + normal, -normal, tris[j], tris[j + 1], tris[j + 2])
 				if hit != null: return i
-		return -1
+		return curved
 
 	func face_ref(body: String, index: int, facing := Vector3.ZERO) -> Dictionary:
 		var face := faces[index]
 		var normal: Vector3 = face.normal
-		if normal.dot(facing) < 0.0: normal = -normal
+		if normal.dot(facing) < 0.0 and not face.curved: normal = -normal
 		return {"body": body, "normal": normal, "point": face.point}
+
+	func edge_index(a: Vector3, b: Vector3) -> int:
+		"""Which FreeCAD edge a feature segment is part of; -1 when the edges aren't known."""
+		return run_of.get(Geo.edge_key(a, b), -1)
+
+	func faces_along(edge: int) -> Array:
+		"""The faces (indices) a FreeCAD edge bounds. The mesh's boundary pieces are chained between FreeCAD's
+		vertices (every edge's two ends) and each chain is matched to the edge with the same ends, all edges at once
+		on the first ask. A curved edge's segments and the mesh's own boundary are different chords of the same
+		curve, so where ends alone don't tell edges apart, and for an edge no chain matched, the pieces are matched
+		within FreeCAD's mesh deflection instead of by key."""
+		if not _linked: _link_runs()
+		if _run_faces.has(edge): return _run_faces[edge]
+		var run := runs[edge]
+		var near := {}
+		if _run_length(run) > TOL:
+			for key in _pieces_near(run):
+				var piece: Array = segments[key]
+				if _along_run(run, piece[0], piece[1]):
+					for f in by_edge[key]: near[f] = true
+			if near.is_empty():
+				# A seam (a hole wall's own join) is inside its face, not a boundary: of the faces at its ends (all of
+				# them on a closed surface like a sphere), the one whose mesh it runs through.
+				var mid := (run[0] + run[1]) / 2.0
+				var at_end := {}
+				for n in [_node(run[0]), _node(run[run.size() - 1])]:
+					for key in _at_node.get(n, []):
+						for f in by_edge[key]: at_end[f] = true
+				if at_end.is_empty():
+					for f in faces.size(): at_end[f] = true
+				var order: Array = at_end.keys()
+				order.sort_custom(func(f, g): return faces[f].tris.size() < faces[g].tris.size())    # one face holds a seam: try the small ones first
+				for f in order:
+					var tris: PackedVector3Array = faces[f].tris
+					for j in range(0, tris.size(), 3):
+						if _gap_to_triangle(mid, tris[j], tris[j + 1], tris[j + 2]) <= CURVE_TOL:
+							near[f] = true
+							break
+					if not near.is_empty(): break
+		_run_faces[edge] = near.keys()
+		return _run_faces[edge]
+
+	func _pieces_near(run: PackedVector3Array) -> Array:
+		"""Boundary pieces whose middles lie within a grid cell of the edge (the grid is made on the first ask)."""
+		if _grid.is_empty():
+			for key in by_edge:
+				var piece: Array = segments[key]
+				var cell := Vector3i(((piece[0] + piece[1]) / (2.0 * GRID_MM)).floor())
+				if not _grid.has(cell): _grid[cell] = []
+				_grid[cell].append(key)
+		var found := {}
+		for i in range(0, run.size(), 2):
+			var steps := maxi(1, ceili(run[i].distance_to(run[i + 1]) * 2.0 / GRID_MM))
+			for k in steps + 1:
+				var cell := Vector3i((run[i].lerp(run[i + 1], float(k) / steps) / GRID_MM).floor())
+				for dx in [-1, 0, 1]:
+					for dy in [-1, 0, 1]:
+						for dz in [-1, 0, 1]:
+							for key in _grid.get(cell + Vector3i(dx, dy, dz), []): found[key] = true
+		return found.keys()
+
+	func _link_runs() -> void:
+		_linked = true
+		var ends := {}                 # node key -> true: FreeCAD's vertices, every edge's two ends
+		var runs_at := {}              # the two end keys -> edges with those ends
+		for i in runs.size():
+			var run := runs[i]
+			if _run_length(run) <= TOL: continue      # a degenerate edge (a sphere's pole) bounds nothing to pick
+			var pair := _pair(_node(run[0]), _node(run[run.size() - 1]))
+			for n in pair.split("|"): ends[n] = true
+			if not runs_at.has(pair): runs_at[pair] = []
+			runs_at[pair].append(i)
+		var at_node := _at_node
+		var pieces := []               # boundary pieces with two distinct ends (a pole's zero-length piece is left out)
+		for key in by_edge:
+			var nodes: PackedStringArray = key.split("|")
+			if nodes[0] == nodes[1]: continue
+			pieces.append(key)
+			for n in nodes:
+				if not at_node.has(n): at_node[n] = []
+				at_node[n].append(key)
+		var seen := {}
+		for key in pieces:
+			if seen.has(key): continue
+			seen[key] = true
+			var chain := [key]
+			var tips := []
+			for first in key.split("|"):
+				var n: String = first
+				var prev: String = key
+				while not ends.has(n) and at_node[n].size() == 2:
+					var next: String = at_node[n][0] if at_node[n][1] == prev else at_node[n][1]
+					if seen.has(next): break
+					seen[next] = true
+					chain.append(next)
+					var nodes := next.split("|")
+					n = nodes[0] if nodes[1] == n else nodes[1]
+					prev = next
+				tips.append(n)
+			var candidates: Array = runs_at.get(_pair(tips[0], tips[1]), [])
+			var found := -1
+			if candidates.size() == 1:
+				found = candidates[0]
+			else:
+				var mid: Array = segments[chain[chain.size() / 2]]
+				for i in candidates:
+					if _along_run(runs[i], mid[0], mid[1]):
+						found = i
+						break
+			if found < 0: continue
+			var near := {}
+			for f in _run_faces.get(found, []): near[f] = true
+			for piece in chain:
+				for f in by_edge[piece]: near[f] = true
+			_run_faces[found] = near.keys()
+
+	static func _gap_to_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> float:
+		var n := (b - a).cross(c - a)
+		if n.length_squared() > 0.0:
+			var on := p - n.normalized() * (p - a).dot(n.normalized())
+			if (b - a).cross(on - a).dot(n) >= 0.0 and (c - b).cross(on - b).dot(n) >= 0.0 and (a - c).cross(on - c).dot(n) >= 0.0:
+				return p.distance_to(on)
+		var gap := INF
+		for edge in [[a, b], [b, c], [c, a]]:
+			gap = minf(gap, p.distance_to(Geometry3D.get_closest_point_to_segment(p, edge[0], edge[1])))
+		return gap
+
+	static func _node(p: Vector3) -> String:
+		return "%.2f,%.2f,%.2f" % [p.x, p.y, p.z]           # the same rounding as Geo.edge_key's ends
+
+	static func _pair(a: String, b: String) -> String:
+		return a + "|" + b if a < b else b + "|" + a
+
+	func edges_of(face: int) -> Array:
+		"""The FreeCAD edges (indices) bounding a face, holes included."""
+		var out := []
+		for edge in runs.size():
+			if faces_along(edge).has(face): out.append(edge)
+		return out
+
+	static func _run_length(run: PackedVector3Array) -> float:
+		var length := 0.0
+		for i in range(0, run.size(), 2): length += run[i].distance_to(run[i + 1])
+		return length
+
+	static func _along_run(run: PackedVector3Array, p: Vector3, q: Vector3) -> bool:
+		"""A mesh piece p-q is a chord of this edge: both ends within the mesh deflection of it, and running along
+		it, not across it (a tiny piece of a hole's rim beside its seam is near the seam but crosses it)."""
+		if p.distance_to(q) <= TOL or not _on_run(run, p) or not _on_run(run, q): return false
+		var mid := (p + q) / 2.0
+		var best := INF
+		var along := Vector3.ZERO
+		for i in range(0, run.size(), 2):
+			var gap := mid.distance_to(Geometry3D.get_closest_point_to_segment(mid, run[i], run[i + 1]))
+			if gap < best and run[i].distance_to(run[i + 1]) > TOL:
+				best = gap
+				along = (run[i + 1] - run[i]).normalized()
+		return absf(along.dot((q - p).normalized())) > 0.9
+
+	static func _on_run(run: PackedVector3Array, p: Vector3) -> bool:
+		for i in range(0, run.size(), 2):
+			if p.distance_to(Geometry3D.get_closest_point_to_segment(p, run[i], run[i + 1])) <= CURVE_TOL: return true
+		return false
 
 
 func show_siblings(sib: Array) -> void:

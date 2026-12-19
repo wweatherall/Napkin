@@ -1,8 +1,8 @@
 """Outputs for the viewport and renders: board entries, mesh files, model.glb, the TechDraw page.
 
-`board_mesh_file` writes `meshes/<board>-<key>.bin`, the key a hash of the contents (packed pos, normal, edges, corners; change with
-`board_view.gd:_build_board`). `write_glb` skips hidden boards and writes PBR base-colour materials plus custom
-material/node extras (`grain_zup`, `across_zup`) for Blender (tools/render.py, H509).
+`board_mesh_file` writes `meshes/<board>-<key>.bin`, the key a hash of the contents (packed pos, normal, edges,
+corners, face runs, edge runs; change with `board_view.gd:_build_board`). `write_glb` skips hidden boards and writes
+PBR base-colour materials plus custom material/node extras (`grain_zup`, `across_zup`) for Blender (tools/render.py, H509).
 Entry points: write_web_model (H508), mesh_of, board_mesh_file, ghost_mesh_file (T312), write_glb, write_step, cuts_of, fillets_of, add_drawing_page, drawing_sources."""
 import FreeCAD as App
 import Part
@@ -288,7 +288,19 @@ def _pv3(points):
     return struct.pack("<II", 36, len(points)) + struct.pack(f"<{len(flat)}f", *flat)
 
 
+def _pi32(values):
+    """Integers as a Godot PackedInt32Array in Godot's binary format (var_to_bytes): type 30, count, then int32s."""
+    return struct.pack("<II", 30, len(values)) + struct.pack(f"<{len(values)}i", *values)
+
+
 def _mesh_bytes(ws, *, corners=True):
+    """Triangles, normals, edge segments and corners (model mm). A board's file (`corners`) then says which FreeCAD
+    face and edge each piece belongs to (T282), so a click on a curved face or edge can pick all of it: face runs
+    (how many triangles each face has, in triangle order) and edge runs (how many segments each edge has, in segment
+    order). Shape.tessellate lists triangles face by face in `ws.Faces` order, and a face's own triangulation (made
+    by that call) counts its triangles without meshing again. Where FreeCAD dropped a degenerate triangle at a pole
+    the faces' own tessellations count them instead; if that still doesn't add up, the face runs are left empty
+    and the viewport groups that board's triangles itself (as before T282)."""
     verts, tris = ws.tessellate(0.1)
     pos, nor = [], []
     for a, b, c in tris:
@@ -297,7 +309,7 @@ def _mesh_bytes(ws, *, corners=True):
         n = n.normalize() if n.Length > 1e-12 else V(0, 0, 1)
         pos += (pa, pc, pb)
         nor += (n, n, n)
-    edges = []
+    edges, edge_runs = [], []
     for e in ws.Edges:
         if is_line(e) and len(e.Vertexes) == 2:
             pts = [e.Vertexes[0].Point, e.Vertexes[1].Point]
@@ -305,7 +317,17 @@ def _mesh_bytes(ws, *, corners=True):
             pts = e.discretize(Deflection=0.1)
         for i in range(len(pts) - 1):
             edges += (pts[i], pts[i + 1])
-    return _pv3(pos) + _pv3(nor) + _pv3(edges) + _pv3([v.Point for v in ws.Vertexes] if corners else [])
+        edge_runs.append(max(len(pts) - 1, 0))
+    data = _pv3(pos) + _pv3(nor) + _pv3(edges) + _pv3([v.Point for v in ws.Vertexes] if corners else [])
+    if not corners:
+        return data                         # a ghost: drawn, never picked
+    faces = ws.Faces
+    face_runs = [f.countTriangles() for f in faces]
+    if sum(face_runs) != len(tris):         # degenerate triangles dropped at a pole (spheres, revolved ends)
+        face_runs = [len(f.tessellate(0.1)[1]) for f in faces]
+        if sum(face_runs) != len(tris):
+            face_runs = []
+    return data + _pi32(face_runs) + _pi32(edge_runs)
 
 
 def _write_mesh(folder, stem, data):

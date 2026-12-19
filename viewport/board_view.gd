@@ -116,6 +116,13 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 		var size := 8 + int(bytes.decode_u32(off + 4)) * 12
 		parts.append(bytes_to_var(bytes.slice(off, off + size)))
 		off += size
+	var runs := []                                   # FreeCAD's faces and edges (T282); an older worker's file has none
+	for i in 2:
+		if off + 8 > bytes.size() or bytes.decode_u32(off) != TYPE_PACKED_INT32_ARRAY: break
+		var size := 8 + int(bytes.decode_u32(off + 4)) * 4
+		runs.append(bytes_to_var(bytes.slice(off, off + size)))
+		off += size
+	if runs.size() < 2: runs = [PackedInt32Array(), PackedInt32Array()]
 	var tris: PackedVector3Array = parts[0]
 	var mi := MeshInstance3D.new()
 	mi.name = bid
@@ -140,7 +147,7 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 	var edges: MeshInstance3D = pres.lines(parts[2], Color(0.08, 0.08, 0.08), pres.LINE_PX, -1.0, false, true)
 	mi.add_child(edges)
 	mi.set_meta("body_mesh", true); mi.set_meta("edges", edges)
-	return {"node": mi, "bid": bid, "tris": tris, "verts": parts[3], "edges": parts[2]}
+	return {"node": mi, "bid": bid, "tris": tris, "verts": parts[3], "edges": parts[2], "face_runs": runs[0], "edge_runs": runs[1]}
 
 
 func _show_boards(files: Dictionary) -> void:
@@ -174,11 +181,13 @@ func reconcile() -> void:
 	when confirmed boards are shown, and at the end of applying FreeCAD's answer."""
 	for oid in pres.draft_layer.bodies.keys():
 		if not pres.draft_layer.drafts.has(oid): pres.draft_layer.bodies.erase(oid)
-	pres.body_tris = {}; pres.body_verts = {}; pres.body_edges = {}
+	pres.body_tris = {}; pres.body_verts = {}; pres.body_edges = {}; pres.body_runs = {}
 	for bid in _shown_files:
 		var e: Dictionary = _boards.get(_shown_files[bid], {})
 		if e.is_empty(): continue
 		pres.body_tris[bid] = e["tris"]; pres.body_verts[bid] = e["verts"]; pres.body_edges[bid] = e["edges"]
+		pres.body_runs[bid] = {"tris": e["tris"], "edges": e["edges"], "faces": e.get("face_runs", PackedInt32Array()),
+			"edge_runs": e.get("edge_runs", PackedInt32Array())}
 	var replaced := {}
 	for oid in pres.draft_layer.bodies:                        # oldest first: the newest draft of a board wins
 		for bid in pres.draft_layer.bodies[oid]:
