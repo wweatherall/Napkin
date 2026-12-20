@@ -126,6 +126,7 @@ Questions that have their answer; the Notes say where it went.
 | Q34 | Revisit retaining automatically created TechDraw drawing pages inside .FCStd (I68 delet... | Decided |
 | Q36 | Three worker types? | Decided |
 | Q37 | App name: Napkin / Napkin CAD, Model It, Modeln, SpeedCAD, Build It, Draw Print Build, ... | Decided |
+| Q38 | William, the tenon cut (bundle 2026-12-20 121306): all 58 ops in that bundle replay wit... | Decided |
 
 ## Done work
 
