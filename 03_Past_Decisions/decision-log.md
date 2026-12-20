@@ -506,6 +506,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T465 | Properties edits report 'Property changed; refresh before editing it' after the value a... | Open |
 | T466 | Trim and Subtract show which board is the cutter before you confirm (box selection has ... | Open |
 | T467 | Rectangle on a face: typed signed lengths that go off the face, and a start near anothe... | Open |
+| T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | Open |
 
 ## Tunables
 
