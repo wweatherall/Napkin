@@ -486,7 +486,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
 | T433 | Selection and context bugs: something deleted by itself, right-click Hide doesn't hide,... | On the board (H656) |
 | T434 | Rectangles on faces: arrow keys pick the sketch plane as they do for lines, and drawing... | On the board (H657) |
-| T435 | Components and instances, as William met them: why the top rail follows the style, why ... | On the board (H658) |
 | T436 | Model history names what each step made: 'made rectangle', 'pulled prism', 'made array'... | On the board (H659) |
 | T437 | Tenons: mirroring a tenon across the middle of another board didn't work, and William c... | On the board (H660) |
 | T438 | Guide looks: a proposal with five different looks for guidelines, keeping that they fee... | On the board (H661) |

@@ -290,6 +290,11 @@ func display(snapshot: Dictionary) -> void:
 	history_scroll.scroll_horizontal = 0
 	piece_title.tooltip_text = "Double-click to rename" if sum.has("rename") else ""
 	piece_subtitle.text = str(sum.get("context", ""))
+	if data.has("support_label"):
+		piece_subtitle.text += "\nAttached to %s · moves with it" % data.support_label
+	if data.has("attached_labels"):
+		var attached: Array = data.attached_labels
+		piece_subtitle.text += "\nMoving this board also moves %s" % (attached[0] if attached.size() == 1 else "%d attached pieces" % attached.size())
 	piece_subtitle.visible = piece_subtitle.text != ""
 	parametric_badge.visible = bool(sum.get("parametric", false))
 	shared_note.text = str(sum.get("shared", ""))

@@ -119,7 +119,19 @@ func on_reply(resp: Dictionary) -> void:
 		if tree.selectable(row.id) and _document.branch_affects(row.id, body):
 			branches.append(row.id)
 	_shown_unit = _asked_unit
-	_panel.display(resp.properties.merged({"branch_steps": branches}) if not branches.is_empty() else resp.properties)
+	var snapshot: Dictionary = resp.properties.duplicate()
+	if not branches.is_empty(): snapshot["branch_steps"] = branches
+	# The export on screen already knows the support of each separate piece (A61).
+	if _shown_unit == "":
+		var children := []
+		for board in _selection.shown_boards:
+			var support: String = board.get("support", "")
+			if board.id == body and support != "":
+				snapshot["support_label"] = _document.board_labels.get(support, Document.board_name(support))
+			if support == body:
+				children.append(_document.board_labels.get(board.id, Document.board_name(board.id)))
+		if not children.is_empty(): snapshot["attached_labels"] = children
+	_panel.display(snapshot)
 
 
 func _edit(change: Dictionary) -> void:

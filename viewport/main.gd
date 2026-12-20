@@ -591,9 +591,17 @@ func _update_tip(screen: Vector2) -> void:
 		if not txt.ends_with(pres.marker_snap):
 			if txt != "": txt += "\n"
 			txt += pres.marker_snap
-	var n := sel.siblings_of(sel.hover_body).size()
-	if n > 0 and (tool != "push" or not sel.outside_push_scope(sel.hover_body)):
-		txt = ((txt + "\n") if txt != "" else "") + "changes %d linked board%s" % [n + 1, "" if n == 0 else "s"]
+	var body := sel.hover_body
+	var action := "changes "
+	if tool == "push":
+		if tools[tool].busy():
+			body = tools[tool].linked_edit_body()
+		else:
+			if sel.outside_push_scope(body): body = ""
+			action = ""
+	var n := sel.siblings_of(body).size()
+	if n > 0:
+		txt += ("\n" if txt != "" else "") + action + "%d linked boards" % (n + 1)
 	ui_tip.visible = txt != ""
 	ui_tip.text = doc.readable_ids(txt)
 	ui_tip.position = screen + Vector2(22, 20)

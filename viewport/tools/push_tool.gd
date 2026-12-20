@@ -298,7 +298,8 @@ func toolbar_hint() -> String:
 		return "Sweep along a path: click a profile, then path segments · Return / double-click finishes"
 	if to_point_mode:
 		return "To a point: click a drawing, then move apex · %s · type height + Return" % AXIS_LOCK_HINT
-	return "Pull off a face: %s    ⌥ = %s" % [PULL_MODES[1 if separate else 0], PULL_MODES[0 if separate else 1].to_lower()]
+	var apart := _separate_now()
+	return "Pull off a face: %s    ⌥ while pulling out = %s" % [PULL_MODES[1 if apart else 0], PULL_MODES[0 if apart else 1].to_lower()]
 
 
 func tip() -> String:
@@ -835,9 +836,19 @@ func _push_style(d: float) -> String:
 	return "cut_highlight" if state.has("region") else "cut"
 
 
+func linked_edit_body() -> String:
+	"""Use the pulled board for both the prism and the tip. Separate piece adds one board (A61)."""
+	if not state.get("active", false) or absf(state.dist) < GEOMETRY_TOLERANCE_MM: return ""
+	var rect: String = state.get("rect", "")
+	if (rect != "" or state.has("region")) and state.dist > 0 and (ctx.ui.new_board() or _separate_now()):
+		return ""
+	var on: String = ctx.model.profile(rect).get("on", "") if rect != "" else state.get("body", "")
+	return "" if ctx.selection.outside_push_scope(on) else on
+
+
 func _preview_push(d: float) -> void:
 	var ef: Dictionary = state.get("edge_fit", {})
-	var preview_key := [d, ef.get("target_body", ""), state.get("edge_face_idx", -1), ef.get("fit_mode", 0)]
+	var preview_key := [d, ctx.ui.new_board(), ef.get("target_body", ""), state.get("edge_face_idx", -1), ef.get("fit_mode", 0)]
 	if state.get("_preview_key") == preview_key:
 		return
 	state["_preview_key"] = preview_key
@@ -847,11 +858,8 @@ func _preview_push(d: float) -> void:
 		return
 	var pr := _push_shape(d)
 	var lines := Geo.feature_edges(pr)
-	var rect: String = state.get("rect", "")
-	var profile := rect != "" or state.has("region")
-	var on: String = ctx.model.profile(rect).on if rect != "" else state.get("body", "")
-	if ef.is_empty() and not ctx.selection.outside_push_scope(on) \
-			and not (profile and d > 0 and ctx.ui.new_board()):
+	var on := linked_edit_body()
+	if ef.is_empty() and on != "":
 		for sibling in ctx.view.linked_push_geometry(on, pr):
 			pr.append_array(sibling)
 			lines.append_array(Geo.feature_edges(sibling))

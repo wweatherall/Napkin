@@ -22,8 +22,11 @@ func run() -> void:
 	m.set_tool("select")
 	var top := Vector3(15, 0, 20)
 	await harness._double_click_at(top)
+	var trail := m.level_trail
+	var rows := trail.get_child(0)
 	var array_path := ["Model", "Array of 4 Hexagonal prism"]
-	harness._ok("entering the array shows Model and the array name", _labels() == array_path, _labels())
+	harness._ok("entering the array shows Model and the array name", _labels() == array_path
+			and rows.get_child(-1).get_child(0).text == "Editing · " + array_path.back(), _labels())
 	await harness._double_click_at(top)
 	harness._ok("entering the prism adds its full name to the trail", _labels() == array_path + ["Hexagonal prism"], _labels())
 	await harness._double_click_at(Vector3(0, 0, 20))
@@ -52,11 +55,11 @@ func run() -> void:
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	await harness._frames(2)
-	var current: Button = m.level_trail.get_child(0).get_child(-1)
+	var current: Button = rows.get_child(-1)
 	harness._ok("Enter shows the full name in the panel and highlights it in the trail",
 			panel.piece_title.text == given and panel.piece_title.get_line_count() > 1
 			and _labels() == named_array + [given] and current.button_pressed
-			and current.get_child(0).text == given, _labels())
+			and current.get_child(0).text == "Editing · " + given, _labels())
 	await harness._shot("level_trail_properties")
 	panel.piece_title.gui_input.emit(title_click)
 	panel.rename_input.text = "Discard this name"
@@ -69,21 +72,85 @@ func run() -> void:
 	panel.hide()
 	await harness._key(KEY_UP)
 	harness._ok("Up goes from the prism to the array", _labels() == named_array, _labels())
-	var model_button: Button = m.level_trail.get_child(0).get_child(0)
+	var model_button: Button = rows.get_child(0)
 	model_button.pressed.emit()
 	harness._ok("clicking Model leaves the array", _labels() == ["Model"], _labels())
 
 	var deep := [{"label": "Model"}]
 	for i in 80: deep.append({"label": "Nested level %d" % i})
-	m.level_trail.display(deep)
-	var trail_rows := m.level_trail.get_child(0)
-	var more: Button = trail_rows.get_child(1)
+	trail.display(deep)
+	var more: Button = rows.get_child(1)
 	harness._ok("a tall trail keeps both ends and folds the middle", more.tooltip_text == "Show all levels"
-			and trail_rows.get_child(-1).get_child(0).text == "Nested level 79", trail_rows.get_child_count())
+			and rows.get_child(-1).get_child(0).text == "Nested level 79", rows.get_child_count())
 	more.pressed.emit()
-	harness._ok("opening the fold shows all levels", trail_rows.get_child_count() == deep.size(), trail_rows.get_child_count())
-	m.level_trail.display(m.sel.context_path())
+	harness._ok("opening the fold shows all levels", rows.get_child_count() == deep.size(), rows.get_child_count())
+	var selection := m.sel
+	trail.display(selection.context_path())
+	await _attachment()
+	await _linked_pull()
 
 
 func _labels() -> Array:
-	return m.sel.context_path().map(func(level): return level.label)
+	var selection := m.sel
+	return selection.context_path().map(func(level): return level.label)
+
+
+func _linked_pull() -> void:
+	# H658: Option before clicking does nothing. During the pull it switches this one preview to Join.
+	var scene := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+	scene.append({"id": "row", "type": "move", "targets": ["b1"], "vector": [150, 0, 0],
+			"copy": true, "count": 3, "new_ids": ["b2", "b3", "b4"]})
+	await harness._fresh("linked_pull", scene)
+	await harness._view(Vector3(100, 25, 18), -25, -40, 0.8)
+	m.set_tool("select")
+	await harness._double_click_at(Vector3(75, 25, 18))
+	await harness._rect(Vector3(20, 10, 18), Vector3(40, 30, 18), "20,20")
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(30, 20, 18), 4)
+	await harness._key_state(KEY_ALT, true)
+	await harness._press()
+	await harness._key_state(KEY_ALT, false)
+	var tip := m.ui_tip
+	harness._ok("no promise of a shared edit before the pull starts", not tip.text.contains("changes 4"), tip.text)
+	await harness._drag_to(Vector3(30, 20, 38), 4)
+	var overlay := m.overlay
+	var tools := m.tools
+	var push = tools["push"]
+	harness._ok("Separate piece previews one piece inside the array even after early Option",
+			overlay.mesh != null and is_equal_approx(overlay.mesh.get_aabb().size.x, 0.02)
+			and not tip.text.contains("changes 4") and push.toolbar_hint().contains("⌥ while pulling out"),
+			[tip.text, push.toolbar_hint(), _labels(), overlay.mesh.get_aabb() if overlay.mesh else null])
+	await harness._key(KEY_ALT)
+	harness._ok("Option during the pull previews Join on all four linked boards",
+			overlay.mesh != null and is_equal_approx(overlay.mesh.get_aabb().size.x, 0.47)
+			and tip.text.contains("changes 4 linked boards") and push.toolbar_hint().contains("Join into one solid"),
+			[tip.text, push.toolbar_hint()])
+	await harness._type("12\n")
+	await harness._wait_wave()
+	var boards := harness._bodies()
+	harness._ok("FreeCAD confirms the joined tenon on exactly four boards", boards.size() == 4
+			and boards.values().all(func(b): return is_equal_approx(b.volume_mm3, 100 * 50 * 18 + 20 * 20 * 12)), boards)
+
+
+func _attachment() -> void:
+	var scene := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+	scene.append({"id": "outline", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1],
+			"point": [20, 10, 18]}}, "size": [20, 20]})
+	scene.append({"id": "pull", "type": "new_board", "target": {"rect": "outline"}, "distance": 12,
+			"body": "b2", "support": "b1"})
+	scene.append({"id": "rail", "type": "rename", "kind": "board", "object_id": "b1", "label": "Top rail"})
+	scene.append({"id": "stile", "type": "rename", "kind": "board", "object_id": "b2", "label": "Right stile"})
+	await harness._fresh("attachment", scene)
+	var panel := m.properties_panel
+	var selection := m.sel
+	panel.show()
+	selection.set_selection(["b2"])
+	await harness._wait_properties()
+	harness._ok("Properties names the support of a separate piece",
+			panel.piece_subtitle.text.contains("Attached to Top rail"), panel.piece_subtitle.text)
+	selection.set_selection(["b1"])
+	await harness._wait_properties()
+	harness._ok("the support says which piece follows its move",
+			panel.piece_subtitle.text.contains("Moving this board also moves Right stile")
+			and not panel.piece_subtitle.text.contains("Attached to"), panel.piece_subtitle.text)
+	panel.hide()

@@ -31,8 +31,10 @@ func display(path: Array) -> void:
 	if is_node_ready(): _rebuild()
 
 
-static func _level_label(level: Dictionary) -> String:
+func _level_label(level: Dictionary) -> String:
 	var label := String(level.get("label", ""))
+	if level == _path.back() and level.get("kind", "") in ["row", "component"]:
+		return "Editing · " + label
 	if level.get("kind", "") == "assembly":
 		if label == "Assembly": return "Group"
 		if label.begins_with("Assembly "): return "Group " + label.substr(9)
