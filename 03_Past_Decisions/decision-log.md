@@ -497,6 +497,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T449 | Array edits, the rest after H665: a separate piece on loose linked copies and turned ro... | Open |
 | T450 | worker/arc.py projects only the origin onto the exact face; mid and end aren't projecte... | Open |
 | T451 | Comitatus jobs: comitatus's tests run from a job's companion worktree (a scratch two-re... | Open |
+| T452 | Test tools: a quick-test lane stopped at 480 s takes its Godot, worker and lanes.py wit... | Open |
 
 ## Tunables
 
