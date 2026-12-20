@@ -171,6 +171,8 @@ func run() -> void:
 
 	await _check_amended_replay(amended_rot.id)
 	await _check_tilted_face()
+	await _check_plane_locks()
+	await _check_face_edge_and_stick()
 
 
 func _check_amended_replay(id: String) -> void:
@@ -248,3 +250,134 @@ func _check_tilted_face() -> void:
 	harness._ok("a rectangle on a tilted board's face carries its unrounded direction (1e-5)",
 		op.type == "rect" and got.distance_to(want) < 0.00001, [op, want])
 
+
+
+func _mouse_at(screen: Vector2) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = screen; ev.global_position = screen
+	await harness._deliver([ev], screen, 1)
+
+
+func _plane_of(op: Dictionary) -> Vector3:
+	var pl: Dictionary = op.get("plane", {})
+	var n: Array = pl.get("on", {}).get("normal", pl.get("normal", [9, 9, 9]))
+	return Vector3(n[0], n[1], n[2])
+
+
+func _check_plane_locks() -> void:
+	"""H657 (T434, William 200707): arrow keys pick the rectangle's plane, as Line's and Move's axis locks do:
+	Right / Left / Up = square to red / green / blue; the same key again unlocks; pressed mid-rectangle it stands up."""
+	await harness._fresh("rect_plane_locks", [], true)      # own file: rect_journal leaves the shared one with a FreeCAD floor
+	await harness._view(Vector3(300, 200, 0), -30, -50, 1.4)
+	m.set_tool("rect")
+	var tool = m.tools["rect"]
+	await harness._mouse_to(Vector3(100, 0, 0))
+	await harness._key(KEY_UP)
+	var up_locked: bool = tool.lock == {"axis": 2} and "blue plane (locked)" in tool.tip()
+	await harness._key(KEY_UP)
+	harness._ok("Up locks the blue plane and Up again unlocks it", up_locked and tool.lock.is_empty()
+		and not "locked" in tool.tip(), [up_locked, tool.lock, tool.tip()])
+
+	await harness._key(KEY_RIGHT)
+	var right_tip: String = tool.tip()
+	await harness._click(Vector3(100, 0, 0))
+	var standing: bool = tool.in_gesture() and Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(1, 0, 0))
+	await harness._type("200, 150\n")
+	await harness._wait_confirm()
+	var op: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
+	harness._ok("Right, then a click on the ground: the rectangle stands square to red and FreeCAD makes it",
+		"red plane (locked)" in right_tip and standing and op.get("type", "") == "rect"
+		and _plane_of(op).is_equal_approx(Vector3(1, 0, 0)) and op.get("size", []) == [200.0, 150.0]
+		and m.doc.confirmed_ids.has(op.get("id", "")) and m.rejections.reject_note == "" and tool.lock.is_empty(),
+		[right_tip, tool.state, op, m.rejections.reject_note, tool.lock])
+
+	await harness._click(Vector3(300, 0, 0))
+	var flat: bool = Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(0, 0, 1))
+	await harness._key(KEY_LEFT)
+	var turned: bool = Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(0, 1, 0)) and tool.state.get("on", "x") == ""
+	await harness._type("100, 120\n")
+	await harness._wait_confirm()
+	op = m.doc.ops.back()
+	harness._ok("Left after the first click stands the rectangle square to green through its first corner",
+		flat and turned and _plane_of(op).is_equal_approx(Vector3(0, 1, 0)) and op.get("size", []) == [100.0, 120.0]
+		and Vector3(op["plane"]["origin"][0], op["plane"]["origin"][1], op["plane"]["origin"][2]).distance_to(Vector3(300, 0, 0)) < 0.01
+		and m.doc.confirmed_ids.has(op.get("id", "")) and m.rejections.reject_note == "",
+		[flat, turned, op, m.rejections.reject_note])
+
+	await harness._click(Vector3(500, 0, 0))
+	await harness._key(KEY_LEFT)
+	await harness._key(KEY_DOWN)
+	var back: bool = Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(0, 0, 1)) and "starting plane" in tool.tip()
+	await harness._key(KEY_ESCAPE)
+	harness._ok("Down mid-rectangle puts it back on the plane it started on; Esc drops it and the lock",
+		back and not tool.in_gesture() and tool.lock.is_empty(), [back, tool.state, tool.lock])
+
+
+func _check_face_edge_and_stick() -> void:
+	"""H657 (T434, William 201626 / 202059): a click a few pixels off a narrow face you were on starts on that face, not
+	on the ground metres behind; Down sticks the rectangle to the face under the pointer until it's made."""
+	await harness._fresh("rect_face_edge", harness._plank(1, Vector3.ZERO, Vector3(50.8, 50.8, 600)), true)
+	await harness._view(Vector3(0, 0, 300), -30, -40, 1.6)
+	await harness._frames(2)
+	await harness.get_tree().physics_frame
+	m.set_tool("rect")
+	var tool = m.tools["rect"]
+	var eye := Geo.g2m(m.cam.global_position)
+	var sx := 1.0 if eye.x > 25.4 else -1.0                                # the X face toward the camera
+	var sy := -1.0 if eye.y > 25.4 else 1.0                                # the Y side facing away: a silhouette edge
+	var xf := 50.8 if sx > 0 else 0.0
+	var ye := 50.8 if sy > 0 else 0.0
+	var centre := Vector3(xf, 25.4, 300)
+	await harness._mouse_to(centre)
+	var on_face: bool = tool._last_face.get("body", "") == harness.id("b1")
+	var edge_s := harness._screen_of(Vector3(xf, ye, 300), Vector2.ZERO)
+	var out_dir := (harness._screen_of(Vector3(xf, ye + sy * 200.0, 300), Vector2.ZERO) - edge_s).normalized()
+	var miss := edge_s + out_dir * 4.0
+	var under: Dictionary = m.tool_ctx.pick.hit(miss)
+	await _mouse_at(miss)
+	await harness._press()
+	var started: Dictionary = tool.state.duplicate()
+	harness._ok("a click 4 px off the post's face (the ground behind under the pointer) starts on that face, at its edge",
+		on_face and under.get("body", "") == "" and tool.in_gesture() and started.get("on", "") == harness.id("b1")
+		and Vector3(started.get("n", Vector3.ZERO)).is_equal_approx(Vector3(sx, 0, 0))
+		and absf(Vector3(started.get("origin", Vector3.ZERO)).y - ye) < 0.01,
+		[on_face, under, started, sx, sy])
+	await harness._key(KEY_ESCAPE)
+
+	await harness._mouse_to(centre)
+	await harness._key(KEY_DOWN)
+	var stuck: bool = tool.lock.has("face") and tool.lock["face"].get("body", "") == harness.id("b1") and "(locked)" in tool.tip()
+	var off := Vector3(xf, ye + sy * 300.0, 450)                            # on the face's plane, beside the post
+	await harness._click(off)
+	var plane_kept: bool = Vector3(tool.state.get("n", Vector3.ZERO)).is_equal_approx(Vector3(sx, 0, 0)) and tool.state.get("on", "x") == ""
+	await harness._type("100, 80\n")
+	await harness._wait_confirm()
+	var op: Dictionary = m.doc.ops.back()
+	harness._ok("Down sticks the plane to the face: a click off the face still draws in its plane, and FreeCAD makes it",
+		stuck and plane_kept and op.get("type", "") == "rect" and _plane_of(op).is_equal_approx(Vector3(sx, 0, 0))
+		and absf(float(op["plane"].get("origin", [0, 0, 0])[0]) - xf) < 0.01
+		and m.doc.confirmed_ids.has(op.get("id", "")) and m.rejections.reject_note == "" and tool.lock.is_empty(),
+		[stuck, plane_kept, op, m.rejections.reject_note, tool.lock])
+
+	await harness._mouse_to(centre)
+	await harness._key(KEY_DOWN)
+	await harness._click(Vector3(xf, 25.4, 200))
+	var on_board: bool = tool.state.get("on", "") == harness.id("b1")
+	await harness._type("20, 30\n")
+	await harness._wait_confirm()
+	op = m.doc.ops.back()
+	harness._ok("stuck to the face, a click on it draws on the board's face as before",
+		on_board and op["plane"].get("on", {}).get("body", "") == harness.id("b1") and m.doc.confirmed_ids.has(op.get("id", ""))
+		and m.rejections.reject_note == "", [on_board, op, m.rejections.reject_note])
+
+	m.sel.enter_context_of(harness.id("b1"))
+	var entered: String = m.sel.context
+	m.set_tool("rect")
+	await harness._mouse_to(Vector3(300, 300, 0))
+	await harness._key(KEY_UP)
+	var up_in_context: bool = m.sel.context == entered and tool.lock == {"axis": 2}
+	await harness._key(KEY_ESCAPE)
+	var dropped: bool = tool.lock.is_empty() and m.sel.context == entered
+	await harness._key(KEY_ESCAPE)
+	harness._ok("inside an entered board Up locks Rectangle's plane, not leave; Esc drops the lock, then leaves (William 202059)",
+		entered != "" and up_in_context and dropped and m.sel.context == "", [entered, up_in_context, dropped, m.sel.context, tool.lock])

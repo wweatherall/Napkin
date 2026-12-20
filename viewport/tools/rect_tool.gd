@@ -10,6 +10,13 @@ const TiltPlane := preload("res://tilt_plane.gd")
 ## Context-only: `expects_pair`/`accepts_pair` read by `measure_box.gd:apply()`; optional `"x"` unit first-edge vector
 ## for rotated rects; `_amend_last_rect` checks `document.is_last` for after-the-fact dimension amending.
 ## Entry points: commit_rect, _amend_last_rect, expects_pair, accepts_pair.
+##
+## The plane (H657, T434), as SketchUp's Rectangle: Right / Left / Up lock it square to the red / green / blue axis
+## (the same keys as Line's and Move's axis locks, G05); Down sticks it to the face under the pointer, so the pointer
+## can leave the face without the rectangle falling onto the ground behind; the same key again unlocks, and a lock
+## lasts one rectangle. Pressed after the first click, an arrow stands the rectangle up through its first corner
+## (Down: back on the plane it started on). A first click that slips just off the face you were on (a narrow face's
+## edge) still starts on that face when its edge or corner is within snap reach (`_keep_face`).
 
 const TOOL := {"id": "rect", "label": "Rectangle", "tip": "Rectangle (R)", "key": KEY_R, "order": 30, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 const VARIANTS := [
@@ -26,6 +33,11 @@ var rotated := false
 var last_oid := ""
 var last_meta := {}
 var tilt := TiltPlane.new()
+var lock := {}        # {} | {"axis": 0/1/2} (plane square to red/green/blue) | {"face": {body, normal, point}} (H657)
+var _last_face := {}  # the board face the pointer was last over before the first click: {body, normal, point}
+
+const LOCK_PLANES := ["red", "green", "blue"]
+const LOCK_HINT := "arrows lock the plane, ↓ the face"
 
 
 func setup_context(context: ToolContext) -> void:
@@ -44,6 +56,8 @@ func _clear_gesture() -> void:
 	last_oid = ""
 	last_meta = {}
 	tilt.reset()
+	_set_lock({})
+	_last_face = {}
 	if ctx != null: ctx.view.clear_preview()
 
 
@@ -65,20 +79,39 @@ func toolbar_hint() -> String:
 
 
 func tip() -> String:
-	return tilt.tip("Rotated Rectangle" if rotated else "Rectangle")
+	var base := tilt.tip("Rotated Rectangle" if rotated else "Rectangle")
+	var label := lock_label()
+	return base if label == "" else "%s\n%s" % [base, label]
+
+
+func lock_label() -> String:
+	if lock.has("axis"): return "%s plane (locked)" % LOCK_PLANES[int(lock["axis"])]
+	if lock.has("face"):
+		return "starting plane (locked)" if lock["face"].is_empty() else "on %s (locked)" % _face_name(lock["face"])
+	return ""
+
+
+func _face_name(face: Dictionary) -> String:
+	var n: Vector3 = face["normal"]
+	var k := n.abs().max_axis_index()
+	var side: String = ["right", "back", "top"][k] if n[k] > 0 else ["left", "front", "bottom"][k]
+	if absf(n[k]) < 0.99: side = "sloped"
+	return "%s face of %s" % [side, ctx.model.board_name(face["body"])]
 
 
 func hint() -> String:
 	var base := "Rotated Rectangle: click start, click end of first edge, then click width; R for Rectangle" if rotated \
 		else "Rectangle: click a face or the ground, then click or type  width, height  + Enter; R for Rotated Rectangle"
-	return tilt.hint(base)
+	return tilt.hint("%s; %s" % [base, LOCK_HINT])
 
 
 func key(event: InputEventKey) -> bool:
 	if tilt.key(event, stage == Stage.IDLE):
 		last_oid = ""
 		last_meta = {}
+		if tilt.is_active(): _set_lock({})
 		return true
+	if _plane_key(event): return true
 	if event.keycode != KEY_R or event.ctrl_pressed or event.meta_pressed or event.alt_pressed:
 		return false
 	# Once typing a length, letters can belong to its unit.
@@ -97,7 +130,7 @@ func busy() -> bool:
 
 
 func in_gesture() -> bool:
-	return stage != Stage.IDLE or tilt.is_active()        # (after a rectangle, typing amends it; that isn't a gesture)
+	return stage != Stage.IDLE or tilt.is_active() or not lock.is_empty()   # (after a rectangle, typing amends it; that isn't a gesture)
 
 
 func typed_raw() -> bool:
@@ -127,7 +160,12 @@ func mouse_moved(screen: Vector2) -> void:
 	elif stage == Stage.WIDTH:
 		_rect_drag(screen)
 	elif not tilt.mouse_moved(screen):
-		ctx.view.marker(ctx.pick.snap(ctx.pick.hit(screen), screen))
+		var p := _pick_start(screen)
+		if p.get("hit", false):
+			ctx.view.marker(p)
+			if lock.has("axis"): ctx.view.guides(p["point"], -1, int(lock["axis"]))
+		else:
+			ctx.view.hide_marker()
 
 
 func click(screen: Vector2) -> void:
@@ -136,7 +174,7 @@ func click(screen: Vector2) -> void:
 		last_oid = ""
 		last_meta = {}
 		var tilted := tilt.has_plane()
-		var p := tilt.pick_point(screen) if tilted else ctx.pick.snap(ctx.pick.hit(screen), screen)
+		var p := _pick_start(screen)
 		if not p.get("hit", false): return
 		var on: String = p["body"]
 		if p["rect"] != "": on = ctx.model.profile(p["rect"]).get("on", "")
@@ -147,12 +185,14 @@ func click(screen: Vector2) -> void:
 		if rotated:
 			state = {"active": true, "origin": p["point"], "end": p["point"], "n": n, "x": Vector3.ZERO, "y": Vector3.ZERO,
 				"on": on, "du": 0.0, "dv": 0.0, "rotated": true, "point_snap": false, "tilted": tilted, "xdir": xdir}
+			state["start"] = {"n": n, "on": on, "x": Vector3.ZERO, "y": Vector3.ZERO, "tilted": tilted}
 			stage = Stage.EDGE
 			ctx.ui.refresh_measurements()
 		else:
 			var b := [xdir, n.cross(xdir).normalized()] if tilted else Geo.plane_basis(n)
 			state = {"active": true, "origin": p["point"], "n": n, "x": b[0], "y": b[1], "on": on,
 				"du": 0.0, "dv": 0.0, "rotated": false, "point_snap": false, "tilted": tilted, "xdir": xdir}
+			state["start"] = {"n": n, "on": on, "x": b[0], "y": b[1], "tilted": tilted}
 			stage = Stage.WIDTH
 			press_started(screen)
 	elif stage == Stage.EDGE:
@@ -350,5 +390,156 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	state = {}
 	stage = Stage.IDLE
 	tilt.reset()
+	_set_lock({})
 	ctx.view.clear_preview()
 	ctx.ui.refresh_measurements()
+
+
+# ---------------- the plane: arrow-key locks, sticking to a face (H657, T434) ----------------
+
+func _plane_key(e: InputEventKey) -> bool:
+	"""Right / Left / Up: the plane square to red / green / blue; Down: the face under the pointer (mid-rectangle,
+	the plane it started on). The same key again unlocks. True = handled."""
+	if not e.pressed or e.echo or e.ctrl_pressed or e.meta_pressed or e.alt_pressed: return false
+	var want := {}
+	match e.keycode:
+		KEY_RIGHT: want = {"axis": 0}
+		KEY_LEFT: want = {"axis": 1}
+		KEY_UP: want = {"axis": 2}
+		KEY_DOWN: want = {"face": {}}
+		_: return false
+	if rotated and stage == Stage.WIDTH: return true     # the first edge already fixed the plane
+	var screen := ctx.pick.cursor()
+	if want.has("face") and stage == Stage.IDLE:
+		var face := _face_under(screen)
+		if face.is_empty():
+			if lock.has("face"): want = {}
+			else:
+				ctx.ui.show_status("↓ sticks the rectangle to a face: point at a board's face first")
+				return true
+		else:
+			want = {"face": face}
+	if _same_lock(want, lock): want = {}
+	if tilt.is_active(): tilt.reset()
+	_set_lock(want)
+	if stage == Stage.IDLE:
+		mouse_moved(screen)
+	else:
+		_replan()
+		if stage == Stage.WIDTH: _rect_drag(screen)
+		else: _edge_drag(screen)
+	ctx.ui.refresh_hint()
+	ctx.ui.refresh_tip(screen)
+	return true
+
+
+static func _same_lock(a: Dictionary, b: Dictionary) -> bool:
+	if a.has("axis") and b.has("axis"): return int(a["axis"]) == int(b["axis"])
+	if a.has("face") and b.has("face"):
+		if a["face"].is_empty() or b["face"].is_empty(): return a["face"].is_empty() == b["face"].is_empty()
+		return a["face"]["body"] == b["face"]["body"] and Vector3(a["face"]["normal"]).dot(b["face"]["normal"]) > 0.999 \
+			and absf((Vector3(a["face"]["point"]) - Vector3(b["face"]["point"])).dot(b["face"]["normal"])) < 0.01
+	return false
+
+
+func _set_lock(want: Dictionary) -> void:
+	lock = want
+	if ctx == null: return
+	ctx.view.clear_guides()
+	ctx.view.clear_face_highlight()
+	if lock.has("face") and not lock["face"].is_empty():
+		ctx.view.face_highlight(ctx.model.face_triangles(lock["face"]))
+
+
+func _face_under(screen: Vector2) -> Dictionary:
+	"""The board face under the pointer as {body, normal, point} (a profile drawn on a face: that face), else {}."""
+	var h := ctx.pick.hit(screen)
+	if not h.get("hit", false): return {}
+	var body: String = h.get("body", "")
+	if h.get("rect", "") != "": body = ctx.model.profile(h["rect"]).get("on", "")
+	if body == "" or not ctx.model.has_body(body): return {}
+	var face := ctx.model.face_at(body, h["normal"], h["point"])
+	if face.is_empty(): return {"body": body, "normal": h["normal"], "point": h["point"]}
+	return {"body": body, "normal": Vector3(face["normal"]) if face.has("normal") else h["normal"], "point": h["point"]}
+
+
+func _replan() -> void:
+	"""Mid-rectangle: put its plane through the first corner as the lock says."""
+	var start: Dictionary = state.get("start", {})
+	if start.is_empty(): return
+	var n: Vector3 = start["n"]
+	var keep: bool = not lock.has("axis") or (start["on"] != "" and absf(n.dot(Geo.axis_vector(int(lock["axis"])))) > 0.999)
+	if keep:
+		state["n"] = n; state["on"] = start["on"]; state["x"] = start["x"]; state["y"] = start["y"]
+		state["tilted"] = start["tilted"]
+	else:
+		n = Geo.axis_vector(int(lock["axis"]))
+		var b := Geo.plane_basis(n)
+		state["n"] = n; state["on"] = ""; state["tilted"] = false
+		if not state.get("rotated", false): state["x"] = b[0]; state["y"] = b[1]
+		ctx.view.guides(state["origin"], -1, int(lock["axis"]))
+
+
+func _pick_start(screen: Vector2) -> Dictionary:
+	"""Where a first click would start the rectangle, and on what plane."""
+	if tilt.has_plane(): return tilt.pick_point(screen)
+	if lock.has("face") and not lock["face"].is_empty(): return _pick_on_face(screen, lock["face"])
+	var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
+	if not p.get("hit", false): return p
+	if lock.has("axis"):
+		var n := Geo.axis_vector(int(lock["axis"]))
+		if (p.get("body", "") != "" or p.get("rect", "") != "") and absf(Vector3(p["normal"]).dot(n)) > 0.999:
+			return p          # a face already square to the locked axis: draw on it
+		p = p.duplicate()
+		p["normal"] = n
+		p["body"] = ""
+		p["rect"] = ""
+		return p
+	return _keep_face(p, screen)
+
+
+func _pick_on_face(screen: Vector2, face: Dictionary) -> Dictionary:
+	"""The pointer on a stuck face's plane, snapped to what lies on that plane; on the face it names the board."""
+	var n: Vector3 = face["normal"]
+	var o: Vector3 = face["point"]
+	var ray := ctx.pick.ray(screen)
+	var den: float = Vector3(ray["direction"]).dot(n)
+	if absf(den) < 1e-6: return {"hit": false}
+	var t: float = (o - Vector3(ray["origin"])).dot(n) / den
+	if t <= 0.0: return {"hit": false}
+	var q: Vector3 = Vector3(ray["origin"]) + Vector3(ray["direction"]) * t
+	var p := ctx.pick.snap({"hit": true, "point": q, "normal": n, "body": face["body"], "rect": ""}, screen)
+	p["point"] = Vector3(p["point"]) - n * (Vector3(p["point"]) - o).dot(n)
+	p["normal"] = n
+	p["rect"] = ""
+	p["body"] = face["body"] if _on_face(face, p["point"]) else ""
+	return p
+
+
+func _keep_face(p: Dictionary, screen: Vector2) -> Dictionary:
+	"""A first click a few pixels off a face you were just on (it landed on the ground metres behind) starts on that face
+	when one of its edges or corners is within snap reach (H657: William's miss beside a 2-inch post, bundle 201626)."""
+	if p.get("body", "") != "" and p.get("rect", "") == "" and ctx.model.has_body(p["body"]):
+		_last_face = {"body": p["body"], "normal": p["normal"], "point": p["point"]}
+		return p
+	if p.get("body", "") != "" or p.get("rect", "") != "" or _last_face.is_empty(): return p
+	if not p.get("snap", "grid") in ["", "grid"]: return p        # a real snap on the ground wins
+	var f := _last_face
+	if not ctx.model.has_body(f["body"]) or ctx.selection.is_hidden(f["body"]): return p
+	var near := ctx.pick.point(screen, "", {"n": f["normal"], "p": f["point"]})
+	if near.is_empty() or not _on_face(f, near["point"]): return p
+	if Vector3(near["point"]).distance_to(p["point"]) < GEOMETRY_TOLERANCE_MM: return p   # the same point on the ground too
+	return {"hit": true, "point": near["point"], "normal": f["normal"], "body": f["body"], "rect": "", "snap": near["kind"]}
+
+
+func _on_face(face: Dictionary, pt: Vector3) -> bool:
+	"""Whether a point on the face's plane lies on the face (its edges count), as FreeCAD will look for it."""
+	var tris := ctx.model.face_triangles(face)
+	var n: Vector3 = face["normal"]
+	for i in range(0, tris.size(), 3):
+		var a := tris[i]; var b := tris[i + 1]; var c := tris[i + 2]
+		var q := pt - n * (pt - a).dot(n)
+		if point_in_tri(q, a, b, c): return true
+		for seg in [[a, b], [b, c], [c, a]]:
+			if q.distance_to(Geometry3D.get_closest_point_to_segment(q, seg[0], seg[1])) < 0.005: return true
+	return false

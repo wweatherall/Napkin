@@ -65,7 +65,7 @@ func press(e: InputEventKey) -> void:
 			return
 		KEY_UP:
 			if m.tool != "rotate" and m.sel.context != "" and box.vcb == "" and not m.tools[m.tool].in_gesture():
-				m.sel.leave_context()
+				if not m.tools[m.tool].key(e): m.sel.leave_context()     # Rectangle's Up locks its plane (H657)
 				return
 		KEY_ENTER, KEY_KP_ENTER: box.apply(); return
 		KEY_DELETE, KEY_BACKSPACE:              # in the measurements box they edit it; otherwise they delete (I48)

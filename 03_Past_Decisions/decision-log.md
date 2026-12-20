@@ -485,7 +485,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
 | T433 | Selection and context bugs: something deleted by itself, right-click Hide doesn't hide,... | On the board (H656) |
-| T434 | Rectangles on faces: arrow keys pick the sketch plane as they do for lines, and drawing... | On the board (H657) |
 | T437 | Tenons: mirroring a tenon across the middle of another board didn't work, and William c... | On the board (H660) |
 | T438 | Guide looks: a proposal with five different looks for guidelines, keeping that they fee... | On the board (H661) |
 | T439 | Cut the tests outside the app down to what P113 protects: sort every check in comitatus... | On the board (H662) |

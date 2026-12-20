@@ -86,7 +86,12 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   leaving, and a plain click on empty space outside the entered level's screen rectangle clears and leaves. Delete acts on the reusable board and drawing selection (T34).
 - `paint_tool.gd` (no key yet, Q14; context-only, H065): paints the Wood menu's wood; a linked board paints its family. T turns grain.
 - `rect_tool.gd` (R): click a face or the ground, then click or type `width, height` (or press-and-drag, I43). Its
-  second corner ignores snaps that would leave a side at zero (I44).
+  second corner ignores snaps that would leave a side at zero (I44). Its plane (H657, SketchUp's keys): Right / Left / Up
+  lock it square to red / green / blue (the axis plane tint at the pointer, "red plane (locked)" in the tip); Down sticks
+  it to the face under the pointer (the face in the hover tint), so the pointer can leave the face; the same key again,
+  or Esc, unlocks; a lock lasts one rectangle. After the first click an arrow stands the rectangle up through its first
+  corner (Down: back to its first plane). Inside an entered level Up is the lock, not leaving (keys.gd asks the tool
+  first). A first click a few pixels off the face you were just on starts on that face at its edge (`_keep_face`).
 - Tilt plane (`../tilt_plane.gd`, T296, H372): shared by `rect_tool.gd`, `circle_tool.gd`, `polygon_tool.gd`, and
   `line_tool.gd`. Before the first click, Tab starts "Tilt plane" (routed in `before_gui`, `keys.gd`): pick a board
   edge, drawn line/profile edge, or ground axis as the hinge, drag or type degrees (`30`, `30deg`; 15° snap, Shift

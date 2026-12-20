@@ -65,6 +65,7 @@ func _go() -> void:
 	check("Cmd+Shift+F is taken by before_gui so it works over open popup menus",
 		keys.before_gui(fb) and menu_hit["name"] == "feedback", menu_hit)
 	_check_export()
+	_check_rect_plane_locks()
 	await _check_harness_helpers()
 	print("  %s holds %s; the registry lists %s" % [Registry.DIR, Array(DirAccess.get_files_at(Registry.DIR)).filter(
 			func(f): return not f.ends_with(".uid")), Array(ResourceLoader.list_directory(Registry.DIR))])
@@ -201,6 +202,20 @@ func _check_harness_helpers() -> void:
 		[rig.target, rig.yaw, rig.pitch, rig.dist, saved])
 	cam.free()
 	harness.free()
+
+
+func _check_rect_plane_locks() -> void:
+	"""H657: Rectangle's plane locks: the same lock again unlocks; a face lock is the same face by body, side and plane."""
+	var Rect = load("res://tools/rect_tool.gd")
+	var face := {"body": "b1", "normal": Vector3(1, 0, 0), "point": Vector3(50.8, 10, 300)}
+	var same_face := {"body": "b1", "normal": Vector3(1, 0, 0), "point": Vector3(50.8, 40, 20)}
+	var other_side := {"body": "b1", "normal": Vector3(-1, 0, 0), "point": Vector3(0, 10, 300)}
+	check("Rectangle: the same arrow again unlocks; another axis or face doesn't",
+		Rect._same_lock({"axis": 2}, {"axis": 2}) and not Rect._same_lock({"axis": 0}, {"axis": 2})
+		and not Rect._same_lock({"axis": 2}, {}) and not Rect._same_lock({"face": face}, {"axis": 0}))
+	check("Rectangle: Down on the same face unlocks; the other side of the board is another face",
+		Rect._same_lock({"face": face}, {"face": same_face}) and not Rect._same_lock({"face": face}, {"face": other_side})
+		and Rect._same_lock({"face": {}}, {"face": {}}) and not Rect._same_lock({"face": {}}, {"face": face}))
 
 
 # An icon in light and dark: imported (the built app holds only imported resources) or a plain file (a checkout
