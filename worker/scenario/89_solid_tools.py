@@ -69,6 +69,18 @@ def run(ctx):
         )]
 
     ctx.step("solid tools: disjoint groups nest without flattening the existing component", ctx.FIX + nested, grouped)
+    wall = [dict(id="solid_s_rect", type="rect", plane={"origin": [3040, 2900, 0], "normal": [0, 0, 1]}, size=[20, 300]),
+            dict(id="solid_s_pad", type="new_board", target={"rect": "solid_s_rect"}, distance=100, body="solid_s")]
+    ctx.step("solid tools: a Trim that would split a board names it", ctx.FIX + cube(a, 3000) + wall + [solid("trim", "solid_s", a)],
+             lambda st, before, after: [
+                 ("refusal names the board that would split",
+                  st[-1]["status"] == "failed" and "split" in st[-1]["message"] and ctx.S.model.body(a).Label in st[-1]["message"], st[-1]),
+                 ("the board is untouched", volumes(after).get(a) == 1_000_000, volumes(after)),
+             ])
+    ctx.step("solid tools: a Trim by a board that doesn't reach is refused", ctx.FIX + two[:2] + cube(c, 3600) + [solid("trim", c, a)],
+             lambda st, before, after: [
+                 ("refusal says there is nothing to cut", st[-1]["status"] == "failed" and "nothing to cut" in st[-1]["message"], st[-1]),
+             ])
     ctx.step("solid tools: empty Intersect is refused", ctx.FIX + apart + [solid("intersect", a, b)],
              lambda st, before, after: [
                  ("refusal says why", st[-1]["status"] == "failed" and "no solid overlap" in st[-1]["message"], st[-1]),
@@ -188,6 +200,27 @@ def _row_scopes(ctx, a, b, c):
         s.sync(mirrored)
         ctx.check("trimming a mirrored board exports cleanly without walking Mirroring.Base",
                   volumes(snap(s)) == {a: 1_000_000, c: 1_000_000, "solid_m": 500_000}, s.status()[-1])
+
+        # H685: a board fitted to a mirrored board, pushed into it, then Trim cuts the mirror's source.
+        # The cut gives the source a new definition; the fit's remembered plane must follow it.
+        rail = [
+            dict(id="solid_rail_rect", type="rect", plane={"origin": [2900, 3040, 40], "normal": [1, 0, 0]}, size=[20, 20]),
+            dict(id="solid_rail_pad", type="new_board", target={"rect": "solid_rail_rect"}, distance=100, body="solid_rail"),
+            dict(id="solid_rail_fit", type="fit", body="solid_rail", axis=2, fit_mode=0, reverse=False,
+                 face={"normal": [-1, 0, 0], "point": [3000, 3050, 50]}, target_body=a),
+            dict(id="solid_rail_pull", type="push_pull", distance=40,
+                 target={"face": {"body": "solid_rail", "normal": [1, 0, 0], "point": [3000, 3050, 50]}}),
+        ]
+        s.sync(cube(a, 3000) + [
+            dict(id="solid_mirror", type="mirror", targets=[a],
+                 plane={"point": [3150, 0, 0], "normal": [1, 0, 0]}, new_ids=["solid_m"]),
+        ] + rail + [solid("trim", "solid_rail", a)])
+        status = s.status()
+        refused = [st for st in status if st["status"] != "ok"]
+        after = volumes(snap(s))
+        ctx.check("Trim cuts a board that a mirror copies, with a fitted cutter", not refused, refused)
+        ctx.check("the cut source and its mirror both show the mortise",
+                  0 < after.get(a, 0) < 1_000_000 and after.get("solid_m") == after.get(a), after)
 
 
 def _time_ten_boards(ctx):

@@ -429,7 +429,9 @@ def _target_backing_planes(target):
 
 
 def _target_reference(target, tip, along):
-    """Capture the live plane before FreeCAD changes it, and which feature drives its position."""
+    """Capture the live plane before FreeCAD changes it, and which feature drives its position.
+    The plane is in world space: a cut or other edit can give the target a new definition (and so a new local
+    frame), and a plane kept in the old frame would be read in the new one (H685)."""
     if target is None:
         return None
     normal = getattr(tip, 'SSTargetNormal', None)
@@ -442,8 +444,8 @@ def _target_reference(target, tip, along):
         point = tip.SSTargetPoint
     for kind, backing_point, backing_normal in _target_backing_planes(target):
         if backing_normal.dot(normal) > 0.9999 and abs((point - backing_point).dot(normal)) <= TOL:
-            return kind, point, normal
-    return None, point, normal
+            return (kind, *_frame_to_world(_target_frame(target), point, normal))
+    return (None, *_frame_to_world(_target_frame(target), point, normal))
 
 
 def _resolve_face(target, tip, along=None, reference=None):
@@ -457,7 +459,8 @@ def _resolve_face(target, tip, along=None, reference=None):
     n_local = getattr(tip, 'SSTargetNormal', None)
     pt_local = getattr(tip, 'SSTargetPoint', None)
     if reference is not None and not rectangular:
-        kind, pt_local, n_local = reference
+        kind, ref_point, ref_normal = reference
+        pt_local, n_local = _target_local_plane(target, ref_point, ref_normal)
         if kind is not None:
             for backing_kind, point, normal in _target_backing_planes(target):
                 if backing_kind == kind and (kind == 'fit' or normal.dot(n_local) > 0.9999):
@@ -759,6 +762,19 @@ def _recompute_base_chain(obj):
     return touched
 
 
+class FitRefusal(ValueError):
+    """A fit that can't reach its face: still a ValueError for every caller that treats it as one, but its text is
+    already in plain words, so the op's status shows it as it is (`plain`, session._apply)."""
+    plain = True
+
+
+def _fit_refusal(model, board, tip, exc):
+    """The edit would leave `board` unable to reach the face it is fitted to: name both boards (H685)."""
+    target = model.bodies().get(tip.SSTargetId)
+    name = target.Label if target is not None else "its target"
+    return FitRefusal(f"{board.Label} can't stay fitted to {name}: {exc}")
+
+
 def refit_changed(model, before):
     """Update affected fits in topological order, rippling through chains (A <- B <- C) in one pass.
 
@@ -787,7 +803,10 @@ def refit_changed(model, before):
             if tip.SSTargetId in affected or previous != _inputs(src, tip, bodies) or (tip.TypeId != 'PartDesign::Pad' and any(bid in affected for bid in fam)):
                 if previous is not None and previous[0] != _target_key(tip):
                     reference = None  # An explicit refit picked a new plane.
-                update(model, src, tip, reference)
+                try:
+                    update(model, src, tip, reference)
+                except ValueError as exc:
+                    raise _fit_refusal(model, src, tip, exc) from exc
                 affected.update(fam)
                 changed.extend(fam)
         unvisited = remaining

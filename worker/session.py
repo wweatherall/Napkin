@@ -1253,7 +1253,7 @@ class Session:
             if native:
                 self._close_transaction(abort=True)
                 self.doc.recompute()
-            msg = str(e) if isinstance(e, (OpError, UnitMismatch)) else f"{type(e).__name__}: {e}"
+            msg = str(e) if isinstance(e, (OpError, UnitMismatch)) or getattr(e, "plain", False) else f"{type(e).__name__}: {e}"
             entry.update(status="failed", message=msg)
             if isinstance(e, OpError) and e.about:
                 entry["about"] = list(e.about)

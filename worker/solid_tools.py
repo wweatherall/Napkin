@@ -33,10 +33,19 @@ class SolidActions:
             raise OpError("select at least two different boards for Solid Tools", about=ids)
         boards = [self.body(bid) for bid in ids]
         kind = op["kind"]
+        if kind == "trim" and (cutters := self._solid_cutter_row(boards)) > 1 and len(boards) > cutters:
+            # I122: a row picked as the cutter cuts with every member, one after another.
+            for cutter in ids[:cutters]:
+                self.op_solid(dict(op, targets=[cutter, *ids[cutters:]]))
+                self.doc.recompute()
+            return ids
         shapes = [self.world_shape(board) for board in boards]
         if not all(_valid_solid(shape) for shape in shapes):
             raise OpError("Solid Tools needs boards with valid solids", about=ids)
         cut = kind in ("subtract", "trim")
+        if cut and not any(self._solid_overlap(shapes[0], other) for other in shapes[1:]):
+            names = boards[1].Label if len(boards) == 2 else "any of the other boards"
+            raise OpError(f"{boards[0].Label} doesn't overlap {names}, so there is nothing to cut", about=ids)
         cutter, receivers = (boards[0], boards[1:]) if cut else (None, boards[:1])
         if kind == "union" and self._solid_disjoint(shapes):
             return self._solid_component(op, boards)
@@ -55,6 +64,21 @@ class SolidActions:
         else:
             self._solid_part(op, boards, cut, outside)
         return ids
+
+    @staticmethod
+    def _solid_overlap(a, b):
+        return bool(a.BoundBox.intersect(b.BoundBox)) and a.common(b).Volume > 1e-6
+
+    def _solid_cutter_row(self, boards):
+        """How many leading boards are copies of one row (1 when the first isn't in a row)."""
+        if not self.board(boards[0]).is_station:
+            return 1
+        count = 1
+        for board in boards[1:]:
+            if not (self.board(board).is_station and board.arr == boards[0].arr):
+                break
+            count += 1
+        return count
 
     def _solid_component(self, op, boards):
         """A disjoint Union groups the inputs, including any complete assemblies or rows."""
@@ -170,13 +194,18 @@ class SolidActions:
         result.Links = inputs
         return result
 
-    @staticmethod
-    def _solid_check(op, result, *, single=True):
+    def _solid_check(self, op, result, *, single=True, receiver=0):
         shape = result.Shape
         kind = op["kind"]
         if kind == "intersect" and (shape.isNull() or not shape.Solids):
             raise OpError("the selected boards have no solid overlap", about=op["targets"])
         if not result.isValid() or not _valid_solid(shape) or (single and len(shape.Solids) != 1):
+            if kind in ("subtract", "trim"):
+                bid = op["targets"][1 + receiver]
+                label = self.body(bid).Label
+                if _valid_solid(shape) and len(shape.Solids) > 1:
+                    raise OpError(f"{kind.title()} would split {label} in two", about=[bid])
+                raise OpError(f"{kind.title()} would not leave a valid solid in {label}", about=[bid])
             raise OpError(f"{kind.title()} would not leave a valid solid", about=op["targets"])
 
     def _solid_consume(self, obj):
@@ -277,6 +306,16 @@ class SolidActions:
         self.doc.recompute()
         self._solid_check(op, result, single=False)
         if len(result.Shape.Solids) != len(stocks):
+            # Which board? Each pair sits in its own region along X, `pitch` apart.
+            counts = [0] * len(stocks)
+            for solid in result.Shape.Solids:
+                counts[min(max(round((solid.CenterOfMass.x - lo) / pitch), 0), len(stocks) - 1)] += 1
+            for i, count in enumerate(counts):
+                if count != 1:
+                    bid = op["targets"][1 + i]
+                    label = self.body(bid).Label
+                    what = f"split {label} in two" if count > 1 else f"cut {label} away entirely"
+                    raise OpError(f"{op['kind'].title()} would {what}", about=[bid])
             raise OpError(f"{op['kind'].title()} would not leave one valid solid per board", about=op["targets"])
         outputs = []
         for stock, offset in zip(stocks, offsets):
@@ -286,8 +325,8 @@ class SolidActions:
             output.Visibility = False
             outputs.append(output)
         self.doc.recompute()
-        for output in outputs:
-            self._solid_check(op, output)
+        for i, output in enumerate(outputs):
+            self._solid_check(op, output, receiver=i)
         return outputs
 
     def _solid_output_body(self, upstream, original, owner, *, component_part=False):
@@ -354,9 +393,19 @@ class SolidActions:
             if home is not None and home.TypeId == "App::DocumentObjectGroup" and not outside:
                 home.addObject(result)
                 self.bind_assembly_member(result, home)
+            self._solid_mirrors_follow(board, result, inputs[0])
         for board in consumed:
             self._solid_consume(board)
         self._solid_promote_rows(consumed)
+
+    def _solid_mirrors_follow(self, old, result, cutter):
+        """A mirror copies what its source is now (A73): a cut board's mirrors read the cut result, not the board it replaced.
+        Not when the cutter stands on the mirror (a rail drawn on the mirror's face): the mirror would then wait for a
+        cut that waits for the mirror. That mirror stays whole, and the rail can cut it on its own (H685)."""
+        built_on = set(cutter.OutListRecursive)
+        for mirror in self.doc.Objects:
+            if mirror.TypeId == "Part::Mirroring" and mirror.Source == old and mirror not in built_on:
+                mirror.Source = result
 
     def _solid_promote_rows(self, consumed):
         for row in {board.arr for board in consumed if self.board(board).is_station}:
@@ -383,8 +432,10 @@ class SolidActions:
         self.doc.recompute()
         self._solid_check(op, result, single=False)
         for board in boards[1:]:
-            if len(self.world_shape(board).Solids) != 1:
-                raise OpError(f"{op['kind'].title()} would not leave a valid solid for {board.Label}", about=[board.BodyId])
+            pieces = len(self.world_shape(board).Solids)
+            if pieces != 1:
+                what = f"split {board.Label} in two" if pieces > 1 else f"not leave a valid solid for {board.Label}"
+                raise OpError(f"{op['kind'].title()} would {what}", about=[board.BodyId])
         if op["kind"] == "subtract":
             self._solid_consume(cutter)
         result.Visibility = True
