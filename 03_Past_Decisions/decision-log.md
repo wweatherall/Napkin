@@ -43,9 +43,9 @@ One subject per decision; the Decisions column is generated.
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107 |
-| Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109 |
+| Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108 |
-| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, U05, W10, W11, W12, W14 |
+| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, I106, P06 |
@@ -249,6 +249,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I19 | Grid snapping snaps the distance travelled, not the position; point snaps (endpoint/mid... | Active |
 | I104 | Middle snapping (William, 2026-12-08: 'snapping to the middles of pieces, middle to mid... | Tentative |
 | I109 | Grid snap catches a coordinate only within a third of the grid step of a grid line (per... | Active |
+| I112 | However coarse the grid step, a grid line catches a point only within EDGE_PX screen pix... | Active |
 
 ### Measurements
 
@@ -278,6 +279,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I87 | Seeing what you've selected (T181's mock-up): the trail of where you are (Model, then e... | Active |
 | I96 | Toolbar icons (William's picks, 2026-12-06): Opus for Select, Line, Push/Pull, Move, Un... | Active |
 | I97 | Tool variants are picked from a small down arrow beside the toolbar button, on four too... | Active |
+| I113 | A zoom in keeps the point under the cursor under it, even where the distance stops at i... | Active |
 | U05 | The toolbar shows icons, not words, for density; each tooltip gives the tool's name and... | Active |
 | W10 | Lighting toned down (filmic tone mapping, lower sun and ambient). | Active |
 | W11 | Highlights and drafts that lie on a face are drawn with a small depth bias in their sha... | Active |
@@ -516,6 +518,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | Grid fade | `Vector2(dist * 1.5 + 0.5, dist * 3.5 + 1.5)` | Where the grid starts and finishes fading out. | viewport/camera_rig.gd | W12 | Code |
 | GRID_CATCH | `1.0 / 3.0` | How close, as a fraction of the grid step, a point must be to a grid line to snap to it. | viewport/inference.gd | T393 | Code |
 | GRID_LINE_PX | `1.0` | Width of grid lines, in points. | viewport/grid.gd | W12 | Code |
+| GUIDE_POINT_PX | `6.0` | A guide point's cross reaches this many screen pixels each way at any zoom. | viewport/guides.gd | H655 | Code |
 | HOLD | `0.6` | Top of the breathing range (fraction of the wave's travel). | viewport/waves.gd | W07 | Code |
 | HOLD_MS | `300` | Rectangle, Push/Pull, Move: a press held this long also counts as a drag. | viewport/preferences.gd | I43 | Preferences |
 | IDLE_SAVE_S | `0.25` | Seconds of quiet before the worker autosaves. | worker/serve.py | A24 | `SERVE_IDLE_SAVE_S` environment variable |

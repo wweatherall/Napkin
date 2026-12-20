@@ -170,9 +170,10 @@ func on_grid(p: Dictionary) -> Dictionary:
 	var n: Vector3 = p["normal"]
 	var pt: Vector3 = p["point"]
 	var orig := pt
+	var cap := _catch_mm(orig)
 	for i in 3:
 		if absf(n[i]) < 0.5:
-			pt[i] = _caught(pt[i])
+			pt[i] = _caught(pt[i], cap)
 	# H350: on a sloped face the snapped point must stay on the face, or FreeCAD cannot find the face through it:
 	# the coordinate the normal points along follows the others (axis-aligned faces: no change).
 	var k := n.abs().max_axis_index()
@@ -236,10 +237,10 @@ static func curved_st(frame: Dictionary, p: Vector3) -> Vector3:
 	return best
 
 
-static func _caught_from(v: float, origin: float) -> float:
+static func _caught_from(v: float, origin: float, cap := INF) -> float:
 	"""_caught on a grid whose lines are origin + k * step."""
 	var g := origin + snappedf(v - origin, grid)
-	return g if absf(v - g) <= grid * GRID_CATCH else v
+	return g if absf(v - g) <= minf(grid * GRID_CATCH, cap) else v
 
 
 func on_curved_grid(p: Dictionary, frame: Dictionary) -> Dictionary:
@@ -248,8 +249,9 @@ func on_curved_grid(p: Dictionary, frame: Dictionary) -> Dictionary:
 	if frame.is_empty() or not _grid_on(): return p
 	var st := curved_st(frame, p["point"])
 	if st.z > CURVED_TOL: return p
-	var s := clampf(_caught_from(st.x, curved_origin(frame)), 0.0, frame.length_s)
-	var t := clampf(_caught_from(st.y, 0.0), 0.0, frame.length_t)
+	var cap := _catch_mm(p["point"])
+	var s := clampf(_caught_from(st.x, curved_origin(frame), cap), 0.0, frame.length_s)
+	var t := clampf(_caught_from(st.y, 0.0, cap), 0.0, frame.length_t)
 	p["point"] = curved_point(frame, s, t)
 	p["normal"] = curved_normal(frame, s, p["normal"])
 	p["snap"] = "grid"
@@ -261,10 +263,30 @@ func _grid_on() -> bool:
 	return grid_enabled.call() and not snap_held.call()
 
 
-static func _caught(v: float) -> float:
-	"""A coordinate on its grid line when within GRID_CATCH of a step of it; farther out it stays where it is."""
+static func _caught(v: float, cap := INF) -> float:
+	"""A coordinate on its grid line when within GRID_CATCH of a step of it, and within `cap` mm (EDGE_PX on screen,
+	`_catch_mm`); farther out it stays where it is."""
 	var g := snappedf(v, grid)
-	return g if absf(v - g) <= grid * GRID_CATCH else v
+	return g if absf(v - g) <= minf(grid * GRID_CATCH, cap) else v
+
+
+func _catch_mm(at: Vector3) -> float:
+	"""I112: a grid line catches like an edge, within EDGE_PX of screen (here in model mm at this point's depth),
+	however coarse the step (H655: a 1 ft step at 2 m caught from 50-150 px). INF with no camera (headless), as before."""
+	if cam == null or not is_instance_valid(cam) or not cam.is_inside_tree(): return INF
+	var vp := cam.get_viewport()
+	var vp_h := maxf(1.0, vp.get_visible_rect().size.y) if vp != null else 720.0
+	var world_h := cam.size
+	if cam.projection != Camera3D.PROJECTION_ORTHOGONAL:
+		var depth := (Geo.m2g(at) - cam.global_position).dot(-cam.global_transform.basis.z)
+		if depth <= 0.0: return 0.0           # behind the camera: nothing on screen to be near
+		world_h = 2.0 * depth * tan(deg_to_rad(cam.fov * 0.5))
+	return edge_px * world_h / vp_h * 1000.0
+
+
+func catch_along(t: float, at: Vector3) -> float:
+	"""A distance travelled, put on a multiple of the grid step when it's near one (GRID_CATCH, EDGE_PX at `at`)."""
+	return _caught(t, _catch_mm(at))
 
 
 static func _on_plane(v: Vector3, plane: Dictionary) -> bool:
@@ -711,7 +733,7 @@ func _grid_along(q: Vector3, a: Vector3, b: Vector3) -> Vector3:
 	for i in 3:
 		if absf(absf(u[i]) - 1.0) < 1e-6:
 			var lo := minf(a[i], b[i]); var hi := maxf(a[i], b[i])
-			q[i] = clampf(_caught(q[i]), lo, hi)
+			q[i] = clampf(_caught(q[i], _catch_mm(q)), lo, hi)
 	return q
 
 
@@ -757,7 +779,7 @@ func dir_dest(screen: Vector2, ref: Vector3, dir: Vector3, exclude := "") -> Var
 		var under := pick(screen)
 		if not under.get("hit", false) or under["body"] == exclude: return null
 		t = (under["point"] - ref).dot(dir_v)
-	return ref + dir_v * (_caught(t) if _grid_on() else roundf(t))
+	return ref + dir_v * (catch_along(t, ref + dir_v * t) if _grid_on() else roundf(t))
 
 
 func axis_dest(screen: Vector2, ref: Vector3, ax: int, exclude := "") -> Variant:
@@ -772,8 +794,9 @@ func plane_dest(screen: Vector2, ref: Vector3, n: Vector3) -> Variant:
 	if t <= 0: return null
 	var vec := o + d * t - ref
 	if _grid_on():                                             # snap the distance travelled, not the position
+		var cap := _catch_mm(ref + vec)
 		for i in 3:
-			if absf(n[i]) < 0.5: vec[i] = _caught(vec[i])
+			if absf(n[i]) < 0.5: vec[i] = _caught(vec[i], cap)
 	return ref + vec
 
 

@@ -286,7 +286,7 @@ func dir_dest(screen: Vector2, ref: Vector3, dir: Vector3, exclude := "") -> Var
 		var under := ctx.pick.hit(screen)
 		if not under.get("hit", false) or (exclude != "" and under.get("body", "") == exclude): return null
 		t = (under["point"] - ref).dot(dir_v)
-	t = snappedf(t, ctx.pick.grid_step()) if ctx.pick.grid_enabled() else roundf(t)
+	t = ctx.pick.catch_along(t, ref + dir_v * t) if ctx.pick.grid_enabled() else roundf(t)   # I112 (was a bare snappedf: 1 ft jumps)
 	return ref + dir_v * t
 
 

@@ -831,7 +831,7 @@ func _hold_recorded_reply(resp: Dictionary) -> bool:
 
 # ---------------- the FreeCAD worker (T6) ----------------
 var worker = load("res://worker_process.gd").new(self, status, mismatch_log)
-var feedback = load("res://feedback.gd").new(self, doc, sel, measure, worker, ui, rejections, pick, _say_status)
+var feedback = load("res://feedback.gd").new(self, doc, sel, measure, worker, ui, rejections, pick, _say_status, pres, camera_rig)
 
 var op_contracts: Dictionary = {}   # op_type -> {"creates", "refers_to"} from hello (H298)
 

@@ -262,6 +262,7 @@ boundary reachable indirectly. Keep all inference algorithms and tolerances.
 | `project(point) -> Dictionary` | `{screen, behind}` from the private camera; replaces Select and push camera access. |
 | `cursor() -> Vector2` | Explicit callable bound to `main.gd:_cursor_pos`; preserves injected test cursor. |
 | `grid_enabled() -> bool`, `grid_step() -> float`, `snap_radius() -> float` | Read options/constants; replaces Move's grid-on-face and push's screen-radius reads. |
+| `catch_along(t, at) -> float` | A distance travelled, put on a multiple of the grid step only when that is near on screen at `at` (I112, H655); the tools' `dir_dest`. |
 
 The last two geometric conversions need equivalence checks on a tilted camera;
 they must not introduce new grid or distance rounding.

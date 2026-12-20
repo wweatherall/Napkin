@@ -5,6 +5,7 @@ const Document := preload("res://document.gd")
 const Presenter := preload("res://presenter.gd")
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
+const Inference := preload("res://inference.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
@@ -234,6 +235,7 @@ func _axes_lines_and_along_edge() -> void:
 	await _axis_locks()
 	await _filleted_edge()
 	await _two_axis_edge_inference()
+	await _coarse_grid_and_points()
 
 
 ## H525 (140507): from a grid point, a drag along a grid axis makes a guide line along the other grid axis through
@@ -451,7 +453,7 @@ func _filleted_edge() -> void:
 	var corner_par: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
 	var corner_dir: Array = corner_par.get("direction", [])
 	harness._ok("dragging from a straight edge beside a 13 mm corner fillet places a vertical parallel guide",
-		corner_dir.size() == 3 and absf(corner_dir[2]) > 0.999 and absf(_point(corner_par).x - 83.0) < 0.05, corner_par)
+		corner_dir.size() == 3 and absf(corner_dir[2]) > 0.999 and absf(_point(corner_par).x - 80.0) < 0.05, corner_par)   # 67 mm from x = 13 (the 70 mm line is 10 px off: no catch since H655)
 
 	# On a flat face, a pointer within edge_px of a neighbour board's edge but off its own snaps keeps the face point.
 	var ops3 := harness._plank(1, Vector3.ZERO, Vector3(200, 120, 20))
@@ -545,6 +547,61 @@ func _two_axis_edge_inference() -> void:
 		and absf(guide.state.get("point", Vector3.ZERO).x - 15.0) < 0.5
 		and absf(guide.state.get("point", Vector3.ZERO).y - 45.0) < 0.5, guide.state)
 	await harness._key(KEY_ESCAPE)
+
+
+## H655 (William's bundles 2026-12-19 200804 "I can't see my guide points", 202342 "very aggressive snap capture"):
+## a guide point's cross keeps its size on screen at any zoom (it was 3 mm each way: a fraction of a pixel at 30 m),
+## and a coarse grid step (1 ft at 2 m, ~140 px) catches a point only within EDGE_PX of a line (I112), on a face and
+## along an axis (the replay caught from 50-150 px, so a parallel guide dragged under 4" stayed at 0").
+func _coarse_grid_and_points() -> void:
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(600, 300, 20))
+	ops.append({"id": "g1", "type": "guide", "point": [812.8, 0, 0]})
+	await harness._fresh("guides_coarse_grid", ops, true)
+	m.set_units("in-frac:1/16")
+	await harness._view(Vector3(300, 150, 0), -30, -26, 2.15)
+	var layer = m.pres.guide_layer
+	var near_px: float = await _cross_px(layer, "g1")
+	await harness._view(Vector3(300, 150, 0), -30, -26, 32.0)
+	var far_px: float = await _cross_px(layer, "g1")
+	harness._ok("H655: a guide point's cross is about GUIDE_POINT_PX on screen at 2 m and at 32 m",
+		near_px > 4.0 and near_px < 6.5 and far_px > 4.0 and far_px < 6.5, [near_px, far_px])
+
+	await harness._view(Vector3(300, 150, 0), -30, -26, 2.15)
+	Inference.pin_grid(304.8)
+	var foot_px := harness._screen_distance(Vector3(0, 150, 20), Vector3(304.8, 150, 20))
+	var off := Vector3(304.8 + 60.0, 60, 20)                 # 60 mm from the x = 1 ft line: inside the old 4" catch
+	var hit := _snap(off)
+	harness._ok("H655: on a face, a point 60 mm (%.0f px) from a 1 ft grid line stays under the cursor" % harness._screen_distance(off, Vector3(304.8, 60, 20)),
+		hit.get("hit", false) and absf(hit.point.x - off.x) < 4.0, [foot_px, hit])
+	var close := Vector3(304.8 + 4.0, 60, 20)
+	hit = _snap(close)
+	harness._ok("H655: a point 4 mm from the line is still caught on it", hit.get("hit", false) and absf(hit.point.x - 304.8) < 0.01, hit)
+	var ref := Vector3(0, 150, 20)
+	var dest = m.infer.axis_dest(harness._screen_of(Vector3(60, 150, 20), Vector2.ZERO), ref, 0)
+	harness._ok("H655: along an axis, 60 mm from the start follows the cursor (was caught at 0)",
+		dest is Vector3 and absf(dest.x - 60.0) < 4.0, dest)
+	dest = m.infer.axis_dest(harness._screen_of(Vector3(302.0, 150, 20), Vector2.ZERO), ref, 0)
+	harness._ok("H655: along an axis, near 1 ft it lands on 1 ft", dest is Vector3 and absf(dest.x - 304.8) < 0.01, dest)
+	# A tool's distance along a direction (Line, 2-Point Arc, the perpendicular drags) went in whole 1 ft steps.
+	var line = m.tools.line
+	var tdest = line.dir_dest(harness._screen_of(Vector3(60, 150, 20), Vector2.ZERO), ref, Vector3(1, 0, 0))
+	harness._ok("H655: a tool's distance along a direction, 60 mm out, follows the cursor (was 0 or 1 ft)",
+		tdest is Vector3 and absf(tdest.x - 60.0) < 4.0, tdest)
+	tdest = line.dir_dest(harness._screen_of(Vector3(302.0, 150, 20), Vector2.ZERO), ref, Vector3(1, 0, 0))
+	harness._ok("H655: and near 1 ft it lands on 1 ft", tdest is Vector3 and absf(tdest.x - 304.8) < 0.01, tdest)
+	Inference.pin_grid(Inference.GRID)
+	m.set_units("mm:0.1")
+
+
+func _cross_px(layer, id: String) -> float:
+	"""The longest of a guide point's three arms on screen, in pixels."""
+	await harness._frames(2)
+	var reach: float = layer.cross_reach.get(id, 0.0)
+	var p := Vector3(812.8, 0, 0)
+	var longest := 0.0
+	for axis in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+		longest = maxf(longest, harness._screen_distance(p, p + axis * reach))
+	return longest
 
 
 func _move_screen(s: Vector2) -> void:

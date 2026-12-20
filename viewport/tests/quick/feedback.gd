@@ -82,6 +82,24 @@ func run() -> void:
 		if keys[i].get("key", "") == "R": r_idx = i
 		elif keys[i].get("key", "") == "L": l_idx = i
 	harness._ok("keys in input.json are in order (R before L)", in_order and r_idx >= 0 and l_idx > r_idx, keys)
+	# H655: enough to replay what William saw: the camera (first entry and where it changed), the snap after each
+	# pointer event and where its marker was, key releases (how long Shift or J was held).
+	var mouse: Array = inp.get("mouse", []) if inp is Dictionary else []
+	var with_cam := mouse.filter(func(e): return e.has("cam"))
+	var first_cam: Array = mouse[0].get("cam", []) if not mouse.is_empty() else []
+	var last_cam: Array = with_cam[-1]["cam"] if not with_cam.is_empty() else []
+	var rig = m.camera_rig
+	harness._ok("H655: the first pointer entry carries the camera, and the last change is the camera now (target, yaw, pitch, dist)",
+		first_cam.size() == 6 and last_cam.size() == 6 and absf(float(last_cam[5]) - rig.dist) < 1e-3
+		and absf(float(last_cam[3]) - rad_to_deg(rig.yaw)) < 0.1, [first_cam, last_cam, rad_to_deg(rig.yaw), rig.dist])
+	var repeats := 0
+	for i in range(1, with_cam.size()):
+		if with_cam[i]["cam"] == with_cam[i - 1]["cam"]: repeats += 1
+	var snapped := mouse.filter(func(e): return e.has("snap") and e.get("snap_at", []).size() == 2)
+	harness._ok("H655: the camera is kept only where it changed, and moves carry the snap shown and the marker's place",
+		with_cam.size() < mouse.size() and repeats == 0 and not snapped.is_empty(), [with_cam.size(), mouse.size(), repeats, snapped.slice(0, 2)])
+	harness._ok("H655: key releases are recorded", keys.any(func(k): return k.get("up", false) and k.get("key", "") == "R"), keys)
+	print("H655 input.json %d bytes for %d pointer entries" % [FileAccess.get_file_as_bytes(bundle_dir.path_join("input.json")).size(), mouse.size()])
 
 	var shot := Image.new()
 	var load_err := shot.load_png_from_buffer(FileAccess.get_file_as_bytes(bundle_dir.path_join("screenshot.png")))

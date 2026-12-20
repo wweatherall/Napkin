@@ -46,7 +46,7 @@ func run() -> void:
 	step = _shown_step()
 	harness._ok("a metric model at the default zoom snaps to the step its grid shows",
 		step in Units.GRID_LADDER_METRIC and is_equal_approx(Inference.grid, step), [step, Inference.grid])
-	r = await _click_rect(Vector3(130, 70, 0), Vector3(370, 230, 0))
+	r = await _click_rect(Vector3(104, 97, 0), Vector3(396, 203, 0))   # a few mm off the lines: a grid line catches within EDGE_PX since H655 (I112)
 	harness._ok("a metric rectangle's corners land on the grid shown", _on_step(r, step), [r, step])
 
 	# 4. A typed length is never snapped, whatever the grid shows.

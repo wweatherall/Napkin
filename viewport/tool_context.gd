@@ -148,6 +148,10 @@ class PickCapability extends _Capability:
 	func grid_step() -> float:
 		return Inference.grid
 
+	func catch_along(t: float, at: Vector3) -> float:
+		"""A distance travelled put on a multiple of the grid step when it's near one on screen (I112)."""
+		return _infer.catch_along(t, at)
+
 	func snap_radius() -> float:
 		return Inference.snap_px
 
