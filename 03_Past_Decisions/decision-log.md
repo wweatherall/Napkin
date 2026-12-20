@@ -503,6 +503,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T460 | Trim can't cut a board that is a mirror's source: 'Target plane is parallel to this dim... | On the board (H685) |
 | T461 | A Napkin Assembly launcher like Napkin.app: click it and it builds from main when main ... | On the board (H686) |
 | T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | Open |
+| T463 | A user's trial: Codex builds a 5-panel door with through tenons and chamfered panel edg... | Open |
 
 ## Tunables
 
