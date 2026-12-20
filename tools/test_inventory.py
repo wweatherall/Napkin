@@ -38,7 +38,7 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 import line_trace  # noqa: E402
 
-FEATURE_SUMMARY_RE = re.compile(r"^[A-Z][A-Z -]* TESTS:\s*(\d+)\s+passed,\s*(\d+)\s+failed")
+FEATURE_SUMMARY_RE = re.compile(r"^[A-Z][A-Z _-]* TESTS:\s*(\d+)\s+passed,\s*(\d+)\s+failed")
 CHECK_LINE_RE = re.compile(r"^(?:PASS|FAIL)\s+(.+)$")
 QUICK_SUMMARY_RE = re.compile(r"^QUICK\s+(\d+)\s+passed,\s*(\d+)\s+failed\s+in\s+([0-9.]+)\s+s")
 QUICK_TIMING_RE = re.compile(r"^QUICK\s+timing\s+\(s\):\s*(.+)$")

@@ -13,7 +13,7 @@
 # 2026-12-17: one deep scenario process was 707 s of a 736 s feature run; in lanes the run is about 290 s on 4 cores).
 FC=/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd
 GD=/Applications/Godot.app/Contents/MacOS/Godot
-TAG='^[A-Z][A-Z -]* TESTS: [0-9]+ passed, [0-9]+ failed'
+TAG='^[A-Z][A-Z _-]* TESTS: [0-9]+ passed, [0-9]+ failed'
 if [ -f "$(dirname "${BASH_SOURCE[0]}")/lanes.sh" ]; then . "$(dirname "${BASH_SOURCE[0]}")/lanes.sh"
 else in_lane() { if [ "$1" = --started ]; then touch "$2"; shift 2; fi; [ "$1" = -- ] && shift; "$@"; }; fi   # a copy without lanes
 
@@ -59,7 +59,12 @@ run_test_command() {
     local limit pid watch rc
     limit=${GODOT_TEST_LIMIT:-$(awk -v s="${TEST_SLACK:-1}" 'BEGIN { printf "%d", 120 * (s < 1 ? 1 : s) }')}
     rm -f "$log_dir/lane.started"
-    in_lane --started "$log_dir/lane.started" -- "$GD" --log-file "$log_dir/engine.log" "$@" &
+    if [ -f "${NAPKIN_LANES_PY:-}" ] && [ "${TEST_LANES:-6}" != 0 ]; then
+      python3 "$NAPKIN_LANES_PY" run --started "$log_dir/lane.started" -- "$GD" --log-file "$log_dir/engine.log" "$@" &
+    else
+      touch "$log_dir/lane.started"
+      "$GD" --log-file "$log_dir/engine.log" "$@" &
+    fi
     pid=$!
     # polls each second, so it ends with Godot and leaves no sleep holding the output open; the limit counts from
     # when the test has its lane (tools/lanes.sh)

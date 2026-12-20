@@ -253,5 +253,158 @@ with tempfile.TemporaryDirectory(prefix="dense-featuretest-", dir=os.environ.get
     check("quick test: a new worker/<stem>.py with scenario/*<stem>*.py stays dense and runs all scenarios",
           rc == 0 and "features mode: dense" in out and "worker-scenario-1 " in out and "--dense" not in out, out)
 
+# H678: underscore suite names in featuretest.sh, gate.sh, and test_inventory.py.
+import test_inventory
+
+inv_checks, inv_ok = test_inventory.parse_feature_log("PASS a\nPASS b\nCOME_BACK TESTS: 2 passed, 0 failed\n")
+check("test_inventory accepts underscore suite names", inv_ok and inv_checks == ["a", "b"], (inv_ok, inv_checks))
+
+with tempfile.TemporaryDirectory(prefix="h678-tags-", dir=os.environ.get("TESTDIR")) as folder:
+    base = Path(folder)
+    (base / "tools").mkdir()
+    (base / ".gitignore").write_text("out-ok/\ntmp/\n__pycache__/\n")
+    for name in ("featuretest.sh", "gate.sh", "quicktest.sh", "load_slack.py", "test_scope.py"):
+        shutil.copy2(Path(ROOT) / "tools" / name, base / "tools" / name)
+    for command in (("init", "-q"), ("add", "."), ("-c", "user.name=Test", "-c",
+                     "user.email=test@example.invalid", "commit", "-qm", "fixture")):
+        subprocess.run(["git", *command], cwd=base, check=True, capture_output=True)
+    (base / "tools/test_come_back.py").write_text('print("COME_BACK TESTS: 2 passed, 0 failed")\n')
+    clean_env = {k: v for k, v in os.environ.items() if k not in ("COMITATUS", "NAPKIN_TEST_LANE", "GATE_FULL")}
+    clean_env["TMPDIR"] = str(base / "tmp")
+    (base / "tmp").mkdir()
+    p_ft = run_with_timeout(["bash", str(base / "tools/featuretest.sh"), str(base / "out-ok")],
+                            cwd=base, capture_output=True, text=True, timeout=30, env=clean_env)
+    ft_out = p_ft.stdout + p_ft.stderr
+    check("featuretest accepts underscore suite names on pass",
+          p_ft.returncode == 0 and "COME_BACK TESTS: 2 passed, 0 failed" in ft_out and "did not finish" not in ft_out, ft_out)
+    (base / "tools/test_come_back.py").write_text(
+        'import sys\nprint("FAIL sample")\nprint("COME_BACK TESTS: 1 passed, 1 failed")\nsys.exit(1)\n'
+    )
+    p_gate = run_with_timeout(["bash", str(base / "tools/gate.sh")],
+                              cwd=base, capture_output=True, text=True, timeout=30, env=clean_env)
+    gate_out = p_gate.stdout + p_gate.stderr
+    check("gate reports failing underscore suite name without 'did not finish'",
+          p_gate.returncode != 0 and "NEW FAILURE: feature tests: COME_BACK TESTS: 1 passed, 1 failed" in gate_out
+          and "did not finish" not in gate_out, gate_out)
+
+# H678: a stopped quicktest lane kills only its own processes (lanes.py, Godot, detached-PGID worker)
+# while sibling lanes and other jobs' tests keep running, then reruns the stopped lane alone once.
+from load_slack import _running as pid_running
+
+with tempfile.TemporaryDirectory(prefix="h678-stopped-lane-", dir=os.environ.get("TESTDIR")) as folder:
+    base = Path(folder)
+    (base / "tools").mkdir()
+    (base / "viewport").mkdir()
+    (base / "tmp").mkdir()
+    (base / "lanes").mkdir()
+    for name in ("quicktest.sh", "gate.sh", "lanes.sh", "lanes.py", "load_slack.py"):
+        shutil.copy2(Path(ROOT) / "tools" / name, base / "tools" / name)
+    pid_log = base / "spawned.jsonl"
+    lane2_done = base / "lane2.done"
+    fake_godot = base / "fake_godot.py"
+    fake_godot.write_text(f"""#!/usr/bin/env python3
+import json, os, signal, subprocess, sys, time
+from pathlib import Path
+
+args = sys.argv[1:]
+lane = next((a.split("=", 1)[1] for a in args if a.startswith("--quick-lane=")), "")
+out_dir = next((a.split("=", 1)[1] for a in args if a.startswith("--out=")), "")
+is_rerun = "/rerun/" in out_dir
+mode = os.environ.get("FAKE_GODOT_MODE", "pass_on_rerun")
+
+def record(kind, pid):
+    with open({str(pid_log)!r}, "a", encoding="utf-8") as f:
+        f.write(json.dumps({{"lane": lane, "rerun": is_rerun, "kind": kind, "pid": pid, "ppid": os.getppid()}}) + "\\n")
+
+if lane == "2":
+    record("godot", os.getpid())
+    time.sleep(0.3)
+    Path({str(lane2_done)!r}).write_text("done\\n")
+    print("QUICK 4 passed, 0 failed in 0.3 s", flush=True)
+    raise SystemExit(0)
+
+if lane == "1" and (not is_rerun or mode == "always_hang"):
+    # Spawn a detached-session worker ignoring SIGTERM, mimicking Godot OS.create_process -> freecadcmd.
+    cfg = os.path.join(out_dir, "freecad", "user.cfg")
+    worker = subprocess.Popen(
+        [sys.executable, "-c",
+         "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)",
+         "-u", cfg],
+        start_new_session=True,
+    )
+    record("lanes", os.getppid())
+    record("godot", os.getpid())
+    record("worker", worker.pid)
+    time.sleep(60)
+    raise SystemExit(1)
+
+if lane == "1" and is_rerun:
+    record("godot", os.getpid())
+    alone = Path({str(lane2_done)!r}).exists()
+    print(f"RERUN_ALONE={{alone}}", flush=True)
+    print("QUICK 3 passed, 0 failed in 0.1 s", flush=True)
+    raise SystemExit(0 if alone else 1)
+""")
+    fake_godot.chmod(0o755)
+    unrelated = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        base_env = {k: v for k, v in os.environ.items() if k not in ("COMITATUS", "NAPKIN_TEST_LANE", "GATE_FULL")}
+        base_env.update(
+            TMPDIR=str(base / "tmp"),
+            NAPKIN_GODOT=str(fake_godot),
+            NAPKIN_LANE_DIR=str(base / "lanes"),
+            TEST_LANES="4",
+            QUICKTEST_LANES="2",
+            VIEWPORT_TEST_LIMIT="2",
+            FAKE_GODOT_MODE="pass_on_rerun",
+        )
+        p_ok = run_with_timeout(
+            ["bash", str(base / "tools/quicktest.sh"), "--viewport-only"],
+            cwd=base, capture_output=True, text=True, timeout=30, env=base_env,
+        )
+        ok_out = p_ok.stdout + p_ok.stderr
+        records = [json.loads(line) for line in pid_log.read_text().splitlines() if line.strip()]
+        stopped_pids = [r for r in records if r["lane"] == "1" and not r["rerun"]]
+        still_alive = [r for r in stopped_pids if pid_running(r["pid"])]
+        lane_status = subprocess.run(
+            [sys.executable, str(base / "tools/lanes.py"), "status"],
+            cwd=base, capture_output=True, text=True, env=base_env,
+        ).stdout
+        check("stopped lane kills its own lanes.py, Godot, and detached-PGID worker",
+              len(stopped_pids) == 3 and not still_alive and "0 of 4 lanes busy" in lane_status,
+              f"alive={still_alive} status={lane_status!r} out={ok_out}")
+        check("stopped lane keeps sibling lane and unrelated process running, then passes on single-lane rerun",
+              p_ok.returncode == 0 and pid_running(unrelated.pid)
+              and "quick: lane 1 timed out; rerunning alone" in ok_out
+              and "RERUN PASS: quick lane 1" in ok_out
+              and "QUICK 7 passed, 0 failed" in ok_out and "(2 windows side by side)" in ok_out,
+              ok_out)
+
+        # Case 2: rerun also times out -> cleaned up too, and quicktest fails with QUICK FAIL.
+        pid_log.unlink()
+        lane2_done.unlink(missing_ok=True)
+        base_env["FAKE_GODOT_MODE"] = "always_hang"
+        p_fail = run_with_timeout(
+            ["bash", str(base / "tools/quicktest.sh"), "--viewport-only"],
+            cwd=base, capture_output=True, text=True, timeout=30, env=base_env,
+        )
+        fail_out = p_fail.stdout + p_fail.stderr
+        records2 = [json.loads(line) for line in pid_log.read_text().splitlines() if line.strip()]
+        stopped2 = [r for r in records2 if r["lane"] == "1"]
+        still_alive2 = [r for r in stopped2 if pid_running(r["pid"])]
+        lane_status2 = subprocess.run(
+            [sys.executable, str(base / "tools/lanes.py"), "status"],
+            cwd=base, capture_output=True, text=True, env=base_env,
+        ).stdout
+        check("a lane that also times out on rerun cleans up both attempts and fails quicktest",
+              p_fail.returncode != 0 and len(stopped2) == 6 and not still_alive2
+              and pid_running(unrelated.pid) and "0 of 4 lanes busy" in lane_status2
+              and "QUICK FAIL the viewport run took over 2 s: stopped it" in fail_out
+              and "1 window(s) did not finish" in fail_out,
+              f"rc={p_fail.returncode} alive={still_alive2} status={lane_status2!r} out={fail_out}")
+    finally:
+        unrelated.kill()
+        unrelated.wait()
+
 print(f"FEATURETEST TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
 raise SystemExit(0 if all(RESULTS) else 1)   # a failed check fails the run, not only its summary

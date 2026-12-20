@@ -495,7 +495,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T448 | Push/Pull end conditions by the mouse and Tab (I-ruling of 2026-12-20): Option only Joi... | On the board (H672) |
 | T449 | Array edits, the rest after H665: a separate piece on loose linked copies and turned ro... | On the board (H675) |
 | T451 | Comitatus jobs: comitatus's tests run from a job's companion worktree (a scratch two-re... | On the board (H677) |
-| T452 | Test tools: a quick-test lane stopped at 480 s takes its Godot, worker and lanes.py wit... | On the board (H678) |
 | T453 | Feedback triage: READ_WILLIAMS_FEEDBACK says how far the app build is behind main and w... | On the board (H679) |
 | T454 | Modes you can see (I-ruling of 2026-12-20 on modifier keys): every Option/Shift mode to... | On the board (H680) |
 | T455 | Move: M again cycles Move, Copy, Mirror, Mirror copy (I120); Shift no longer toggles Mi... | On the board (H681) |

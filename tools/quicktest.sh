@@ -29,10 +29,10 @@ fi
 START=$SECONDS
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
-GD=/Applications/Godot.app/Contents/MacOS/Godot
+GD=${NAPKIN_GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}
 # After --, Cocoa reads -ApplePersistenceIgnoreState for this launch only.
 # Skip the hidden restore-windows prompt after a killed test (T277).
-LANES=6
+LANES=${QUICKTEST_LANES:-6}
 LANE=0
 SECTION=""
 APPEARANCE=""
@@ -122,35 +122,81 @@ elif [ "$VIEWPORT_ONLY" -eq 0 ]; then
   run_stage "quick: feature tests" run_features "$OUT" "${FEATURE_ARGS[@]}" &
   FEATURES=$!
 fi
+start_viewport_lane() {
+  # Launch lanes.py (or Godot directly when lanes are off) without an extra bash subshell,
+  # so the watchdog's SIGTERM reaches lanes.py instead of killing only a wrapper shell (H678).
+  local d=$1 run_arg=$2 s_dir=$3 log=$4
+  mkdir -p "$d/out" "$s_dir"
+  rm -f "$d/lane.started" "$d/lane.stopped"
+  local run_args=()
+  [ -n "$run_arg" ] && run_args=("$run_arg")
+  local cmd=("$GD" --path viewport --audio-driver Dummy --position 1000,600 --log-file "$d/engine.log" -- \
+    --quicktest "${run_args[@]}" --out="$d/out" --shots="$s_dir" --worker-log="$d/worker.log" \
+    "${EXTRA_GD_ARGS[@]}" -ApplePersistenceIgnoreState YES)
+  if [ -f "${NAPKIN_LANES_PY:-}" ] && [ "${TEST_LANES:-6}" != 0 ]; then
+    python3 "$NAPKIN_LANES_PY" run --started "$d/lane.started" -- "${cmd[@]}" > "$log" 2>&1 &
+  else
+    touch "$d/lane.started"
+    "${cmd[@]}" > "$log" 2>&1 &
+  fi
+  LAST_LANE_PID=$!
+}
+
 viewport_tests() {
-  PIDS=(); WATCHED=()
+  PIDS=(); WATCHED=(); RCS=(); DIRS=(); SHOTS_DIRS=()
   if [ -n "$SECTION" ]; then RUNS=("--section=$SECTION"); elif [ "$LANE" -gt 0 ]; then RUNS=("--quick-lane=$LANE"); elif [ $LANES -eq 0 ]; then RUNS=(""); else RUNS=(); for i in $(seq 1 $LANES); do RUNS+=("--quick-lane=$i"); done; fi
   EXTRA_GD_ARGS=()
   [ -n "$APPEARANCE" ] && EXTRA_GD_ARGS+=("--appearance=$APPEARANCE")
   for i in "${!RUNS[@]}"; do
-    D="$OUT/vp$((i + 1))"; mkdir -p "$D/out"
+    D="$OUT/vp$((i + 1))"
     if [ -n "$SHOTS_DIR" ]; then
       if [ "${#RUNS[@]}" -eq 1 ]; then S_DIR="$SHOTS_DIR"; else S_DIR="$SHOTS_DIR/vp$((i + 1))"; fi
     else
       S_DIR="$D/shots"
     fi
-    mkdir -p "$S_DIR"
-    rm -f "$D/lane.started"
-    in_lane --started "$D/lane.started" -- "$GD" --path viewport --audio-driver Dummy --position 1000,600 --log-file "$D/engine.log" -- --quicktest ${RUNS[$i]} --out="$D/out" --shots="$S_DIR" --worker-log="$D/worker.log" "${EXTRA_GD_ARGS[@]}" -ApplePersistenceIgnoreState YES \
-      > "$D.log" 2>&1 &
-    PIDS+=($!); WATCHED+=("$!=$D/lane.started")
+    DIRS+=("$D"); SHOTS_DIRS+=("$S_DIR")
+    start_viewport_lane "$D" "${RUNS[$i]}" "$S_DIR" "$D.log"
+    PIDS+=("$LAST_LANE_PID"); WATCHED+=("$LAST_LANE_PID=$D/lane.started")
   done
   # A single watchdog process, with no output pipes to keep a captured quick run open (T86).
   python3 tools/load_slack.py watch-viewport "$OUT/stopped.log" "${WATCHED[@]}" > "$OUT/watchdog.log" 2>&1 &
   WATCH=$!
+  for i in "${!PIDS[@]}"; do
+    wait "${PIDS[$i]}"
+    RCS[$i]=$?
+  done
+  wait "$WATCH" 2>/dev/null
+  # A stopped lane has only its own processes killed, then runs once more alone (H678).
+  STOPPED_LINES=()
+  for i in "${!PIDS[@]}"; do
+    D="${DIRS[$i]}"
+    [ -f "$D/lane.stopped" ] || continue
+    python3 tools/load_slack.py kill-lane "$D" >> "$OUT/watchdog.log" 2>&1
+    lane_label="lane $((LANE > 0 ? LANE : i + 1))"
+    echo "quick: $lane_label timed out; rerunning alone (first run log: $D/first.log)"
+    mv "$D.log" "$D/first.log" 2>/dev/null || true
+    RD="$D/rerun"
+    start_viewport_lane "$RD" "${RUNS[$i]}" "${SHOTS_DIRS[$i]}" "$D.log"
+    RPID=$LAST_LANE_PID
+    python3 tools/load_slack.py watch-viewport "$RD/stopped.log" "$RPID=$RD/lane.started" >> "$OUT/watchdog.log" 2>&1 &
+    RWATCH=$!
+    wait "$RPID"
+    RCS[$i]=$?
+    wait "$RWATCH" 2>/dev/null
+    if [ -f "$RD/lane.stopped" ]; then
+      python3 tools/load_slack.py kill-lane "$RD" >> "$OUT/watchdog.log" 2>&1
+      STOPPED_LINES+=("$(cat "$RD/lane.stopped")")
+    elif [ "${RCS[$i]}" -eq 0 ] && grep -qE "^QUICK [0-9]+ passed, 0 failed" "$D.log" && ! grep -qE "QUICK FAIL|SCRIPT ERROR" "$D.log"; then
+      echo "RERUN PASS: quick $lane_label"
+    fi
+  done
   VP=0
-  for p in "${PIDS[@]}"; do wait $p || VP=1; done
-  kill $WATCH 2>/dev/null; wait $WATCH 2>/dev/null
+  for rc in "${RCS[@]}"; do [ "$rc" -eq 0 ] || VP=1; done
   for i in "${!PIDS[@]}"; do
     sed -n "s/^QUICK .* in \(.*\)$/TIMING quick lane $((i + 1)): \1/p" "$OUT/vp$((i + 1)).log"
   done
   grep -h "^QUICK section " "$OUT"/vp*.log 2>/dev/null || true   # one line per section with its check count (H451)
-  cat "$OUT"/stopped.log 2>/dev/null
+  for line in "${STOPPED_LINES[@]}"; do printf '%s\n' "$line"; done
   grep -hE "QUICK FAIL|SCRIPT ERROR" "$OUT"/vp*.log && VP=1
   # one summary: checks added up over the lanes, the slowest lane's time
   Q=$(cat "$OUT"/vp*.log | awk '/SCRIPT ERROR/ {se++}

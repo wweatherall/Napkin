@@ -162,6 +162,7 @@ Notes under the table:
 - Launch `freecadcmd` through the app, test runners, or named tools, always with isolated `-u` and `-s` config paths.
 - `freecadcmd` puts its `-u` and `-s` flags and their values before the script in `sys.argv`. Pass application paths through environment variables.
 - `freecadcmd` sets a top-level script's `__name__` to its filename stem, so an `if __name__ == "__main__"` guard will skip it.
+- Do not name a `freecadcmd` script `inspect.py` (or another already-loaded Python stdlib module): `freecadcmd` imports top-level scripts by stem, so `inspect.py` shadows Python's `inspect` and silently does nothing with exit 0 (H647).
 - `freecadcmd` ignores `sitecustomize.py` on `PYTHONPATH`. Trace child processes with the `FREECAD` wrapper in `tools/line_trace.py`, which `worker/test_link.py` honours.
 - When a script raises, `freecadcmd` runs it a second time: a crashed test shows every check twice, and the second
   pass trips over the first one's files. Read the first error.
