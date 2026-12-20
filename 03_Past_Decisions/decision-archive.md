@@ -536,6 +536,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T463 | A user's trial: Codex builds a 5-panel door with through tenons and chamfered panel edg... | Done |
 | T465 | Properties edits report 'Property changed; refresh before editing it' after the value a... | Done |
 | T472 | The hopper's feedback digest takes an H number already used by a brief committed on com... | Done |
+| T473 | The tools do the integrating, not the integrator (William, 2026-12-20): one command mer... | Done |
 
 ## Details
 

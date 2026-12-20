@@ -508,7 +508,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T469 | Make Unique on a copy's right-click menu; say plainly when a click picks the whole row ... | Open |
 | T470 | Live fit while drawing: a rail or panel snapped between two stiles keeps fitting them w... | Open |
 | T471 | Push/Pull's tip over a linked row member says what the pull will do (I124): from outsid... | On the board (H690) |
-| T473 | The tools do the integrating, not the integrator (William, 2026-12-20): one command mer... | On the board (H693) |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
 
