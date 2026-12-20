@@ -41,7 +41,7 @@ One subject per decision; the Decisions column is generated.
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, A60, A62, A63, A64, A65, A66, A67, A68, A69, A70, A71, A72, I38, I42, I54, I55, I78, U01, U02, U03, U04, U06, U07, U08, U09 |
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, A73, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105 |
-| Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111 |
+| Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111, I117 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108 |
@@ -202,6 +202,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I77 | When the exact face a fit points to is cut away or deleted, the fit detaches (it doesn'... | Active |
 | I110 | Feature order (T415): in a board's FreeCAD Body, screw holes go last, fillets, chamfers... | Active |
 | I111 | A share of the way to a linked face (T345) can be any number but 0, as the arithmetic s... | Active |
+| I117 | Push/Pull meeting another board: the mouse picks the target board, its face and the dep... | Active |
 
 ### Move, copies and arrays
 
@@ -489,13 +490,14 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
 | T440 | Merge tool, two-repo robustness (integrator, 2026-12-19): (1) when the code base's merg... | Open |
-| T441 | One FaceRef/PlaneRef builder at the viewport-worker boundary (H663 group 1, sure): ever... | Open |
-| T442 | One board feature-stack API in the worker (H663 group 2, sure): plane_fit, fillet, hole... | Open |
-| T443 | One screen-space snap pipeline (H663 group 3, sure): inference.gd defines snappable ref... | Open |
-| T444 | One draft dependency solver for followers and fitted ends (H663 group 4, partial guess)... | Open |
+| T441 | One FaceRef/PlaneRef builder at the viewport-worker boundary (H663 group 1, sure): ever... | On the board (H666) |
+| T442 | One board feature-stack API in the worker (H663 group 2, sure): plane_fit, fillet, hole... | On the board (H667) |
+| T443 | One screen-space snap pipeline (H663 group 3, sure): inference.gd defines snappable ref... | On the board (H668) |
+| T444 | One draft dependency solver for followers and fitted ends (H663 group 4, partial guess)... | On the board (H669, H670) |
 | T445 | your call: pick a guide look. | Open |
 | T446 | A separate piece pulled inside an array or off a linked copy lands on every copy (A73):... | On the board (H665) |
-| T447 | Feedback bundles show what the hands did: modifiers held and toggles on every pull, Pus... | Open |
+| T447 | Feedback bundles show what the hands did: modifiers held and toggles on every pull, Pus... | On the board (H671) |
+| T448 | Push/Pull end conditions by the mouse and Tab (I-ruling of 2026-12-20): Option only Joi... | On the board (H672) |
 
 ## Tunables
 
