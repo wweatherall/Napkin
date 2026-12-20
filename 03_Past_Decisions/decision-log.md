@@ -503,6 +503,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T460 | Trim can't cut a board that is a mirror's source: 'Target plane is parallel to this dim... | On the board (H685) |
 | T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | Open |
 | T464 | Push/Pull starts as the last pull made, Join or Separate (I123); after H672, which rewo... | Open |
+| T465 | Properties edits report 'Property changed; refresh before editing it' after the value a... | Open |
 
 ## Tunables
 
