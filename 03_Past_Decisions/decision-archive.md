@@ -523,6 +523,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T447 | Feedback bundles show what the hands did: modifiers held and toggles on every pull, Pus... | Done |
 | T450 | worker/arc.py projects only the origin onto the exact face; mid and end aren't projecte... | Done |
 | T452 | Test tools: a quick-test lane stopped at 480 s takes its Godot, worker and lanes.py wit... | Done |
+| T453 | Feedback triage: READ_WILLIAMS_FEEDBACK says how far the app build is behind main and w... | Done |
 
 ## Details
 

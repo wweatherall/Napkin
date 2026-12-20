@@ -57,8 +57,17 @@ def _inside_freecad(input_json: Path, result_json: Path) -> int:
     save_model = bool(cfg.get("save_model"))
 
     s = Session(model_path, fresh=True)
+    boxes: dict[str, list[float]] = {}
     try:
         res, _ = run_sync(s, {"oplog": {"units": "mm", "ops": ops}, "outdir": outdir, "drawing": False, "name": "replay_bundle"})
+        for bid, obj in s.model.bodies().items():
+            try:
+                shape = s.model.world_shape(obj)
+                if shape is not None and not shape.isNull():
+                    bb = shape.BoundBox
+                    boxes[bid] = [round(v, 2) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)]
+            except Exception:
+                pass
         if save_model:
             s.save(os.path.dirname(os.path.abspath(model_path)))
     finally:
@@ -67,6 +76,7 @@ def _inside_freecad(input_json: Path, result_json: Path) -> int:
     payload = {
         "ops": res.get("ops", []),
         "boards": res.get("boards", []),
+        "boxes": boxes,
         "total_ms": res.get("total_ms", 0),
         "export_ms": res.get("export_ms", 0),
     }
@@ -74,7 +84,7 @@ def _inside_freecad(input_json: Path, result_json: Path) -> int:
     return 0
 
 
-def replay_bundle(bundle: Path, then_path: Path | None = None, model_out: Path | None = None) -> dict:
+def replay_bundle(bundle: Path, then_path: Path | None = None, model_out: Path | None = None, until: str | None = None) -> dict:
     ops_path = bundle / "ops.json"
     if not ops_path.is_file():
         raise FileNotFoundError(f"Missing ops.json in {bundle}")
@@ -95,6 +105,12 @@ def replay_bundle(bundle: Path, then_path: Path | None = None, model_out: Path |
         missing.append("op metadata in ops.json (pre-H536 bundle)")
     else:
         raise ValueError(f"Unexpected JSON shape in {ops_path}")
+
+    if until is not None:
+        cut = next((i + 1 for i, op in enumerate(ops) if isinstance(op, dict) and op.get("id") == until), None)
+        if cut is None:
+            raise ValueError(f"Op id not found in {ops_path}: {until}")
+        ops = ops[:cut]
 
     bundle_op_count = len(ops)
     if then_path is not None:
@@ -141,6 +157,7 @@ def replay_bundle(bundle: Path, then_path: Path | None = None, model_out: Path |
         result["bundle"] = str(bundle)
         result["bundle_op_count"] = bundle_op_count
         result["total_replayed"] = len(ops)
+        result["until"] = until or ""
         result["missing"] = missing
         result["model_out"] = str(model_out) if model_out is not None else ""
         return result
@@ -148,6 +165,8 @@ def replay_bundle(bundle: Path, then_path: Path | None = None, model_out: Path |
 
 def print_replay(result: dict) -> None:
     print(f"Bundle: {result['bundle']}")
+    if result.get("until"):
+        print(f"Until: {result['until']}")
     for m in result.get("missing", []):
         print(f"Missing: {m}")
     op_results = result.get("ops", [])
@@ -164,6 +183,11 @@ def print_replay(result: dict) -> None:
             print(f"  {i}. refused {oid} ({otype})  {msg}  ({time_str})")
     ok_count = sum(1 for o in op_results if o.get("status") == "ok")
     print(f"Replayed {ok_count}/{len(op_results)} ops ok in {result.get('total_ms', 0)} ms ({len(result.get('boards', []))} boards)")
+    boxes = result.get("boxes") or {}
+    if boxes:
+        print("Boxes (mm):")
+        for bid, bb in boxes.items():
+            print(f"  {bid}: ({bb[0]:.1f}, {bb[1]:.1f}, {bb[2]:.1f}) -> ({bb[3]:.1f}, {bb[4]:.1f}, {bb[5]:.1f})")
     if result.get("model_out"):
         print(f"Saved model: {result['model_out']}")
 
@@ -174,6 +198,7 @@ def main() -> int:
 
     ap = argparse.ArgumentParser(description="Replay a Napkin feedback bundle in freecadcmd.")
     ap.add_argument("bundle", help="Bundle name, path, or 'latest'")
+    ap.add_argument("--until", dest="until", default=None, help="Stop after this op id (before --then)")
     ap.add_argument("--then", dest="then_path", type=Path, default=None, help="Extra ops.json file to append")
     ap.add_argument("--model", dest="model_out", type=Path, default=None, help="Save rebuilt .FCStd model here")
     ap.add_argument("--json", action="store_true", help="Print replay result as JSON")
@@ -182,7 +207,7 @@ def main() -> int:
 
     try:
         bundle = _resolve_bundle(args.dir, args.bundle)
-        result = replay_bundle(bundle, then_path=args.then_path, model_out=args.model_out)
+        result = replay_bundle(bundle, then_path=args.then_path, model_out=args.model_out, until=args.until)
     except (FileNotFoundError, ValueError, RuntimeError) as exc:
         print(str(exc), file=sys.stderr)
         return 1
