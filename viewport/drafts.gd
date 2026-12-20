@@ -2,6 +2,7 @@ extends RefCounted
 ## Drafts (H489, P5 of docs/proposals/presenter-split.md), `m.pres.draft_layer`: what a gesture draws before FreeCAD
 ## answers, its wave and its tie, and the replay of remembered predictions. BoardView reconciles against `bodies`.
 
+const Followers := preload("res://followers.gd")
 const Geo := preload("res://tool_geometry.gd")
 const MismatchLog := preload("res://mismatch_log.gd")
 
@@ -44,6 +45,14 @@ func draw_prediction(op: Dictionary, prediction: Dictionary) -> void:
 	_draw_predicted_transforms(drawing_transforms)
 
 
+func _followers_env() -> Dictionary:
+	return {
+		"fits": pres.ties.active_fits(),
+		"has_body": func(id: String) -> bool: return pres.body_tris.has(id),
+		"triangles": func(id: String) -> PackedVector3Array: return pres.body_tris.get(id, PackedVector3Array()),
+	}
+
+
 func _branch_prediction(op: Dictionary, remembered: Dictionary) -> Dictionary:
 	# A move or rotation works on today's mesh, including the cut that made the fork.
 	var rigid: bool = op.type in ["move", "rotate"] and not op.get("copy", false) and not op.has("cut")
@@ -55,28 +64,32 @@ func _branch_prediction(op: Dictionary, remembered: Dictionary) -> Dictionary:
 	var pieces := []
 	var boards := []
 	var all := PackedVector3Array()
-	var transform := Transform3D.IDENTITY
-	if rigid:
-		if op.type == "move":
-			transform.origin = Vector3(op.vector[0], op.vector[1], op.vector[2])
-		else:
-			transform = pres.profiles.turn_transform(op)
 	var targets: Array = []
 	if rigid:
 		for target in op.targets:
 			var members: Array = pres.sel.members_of(target)
-			if members.is_empty(): targets.append(target)
-			else: targets.append_array(members)
+			targets.append_array([target] if members.is_empty() else members)
 	else: targets = pres.document._board_references(op)
-	for board in targets:
-		var tris: PackedVector3Array = pres.body_tris.get(board, PackedVector3Array())
-		if tris.is_empty(): continue
-		boards.append(board)
-		if rigid:
-			tris = transform * tris
-			pieces.append({"body_id": board, "tris": tris, "style": "draft", "replace": true,
-				"line_color": Color(0.6, 0.35, 0)})
-		all.append_array(tris)
+	if rigid and op.type == "move":
+		var vec := Vector3(op.vector[0], op.vector[1], op.vector[2])
+		var plan := Followers.evaluate_move(targets.filter(func(id): return pres.body_tris.has(id)), vec, _followers_env())
+		for bid in plan.order:
+			var act: Dictionary = plan.actions[bid]
+			var tris := Followers.deform_tris(pres.body_tris.get(bid, PackedVector3Array()), act.vector, act.fits)
+			if tris.is_empty(): continue
+			boards.append(bid)
+			pieces.append({"body_id": bid, "tris": tris, "style": "draft", "replace": true, "line_color": Color(0.6, 0.35, 0), "moved": {"from": bid, "by": [act.vector.x, act.vector.y, act.vector.z]}})
+			all.append_array(tris)
+	else:
+		var transform: Transform3D = pres.profiles.turn_transform(op) if rigid else Transform3D.IDENTITY
+		for board in targets:
+			var tris: PackedVector3Array = pres.body_tris.get(board, PackedVector3Array())
+			if tris.is_empty(): continue
+			boards.append(board)
+			if rigid:
+				tris = transform * tris
+				pieces.append({"body_id": board, "tris": tris, "style": "draft", "replace": true, "line_color": Color(0.6, 0.35, 0)})
+			all.append_array(tris)
 	if all.is_empty(): return remembered
 	return remembered.merged({"pieces": pieces, "wave": {"origin": all[0], "tris": all,
 		"is_new": false, "bodies": boards, "attach": "drafts" if rigid else "boards"}}, true)
@@ -87,6 +100,7 @@ func _branch_push_prediction(op: Dictionary) -> Dictionary:
 	if target.has("region"): return {}
 	var tris := PackedVector3Array()
 	var normal := Vector3.ZERO
+	var point := Vector3.ZERO
 	var board := ""
 	if target.has("rect"):
 		var profile: Dictionary = pres.profiles.rects.get(target.rect, {})
@@ -99,15 +113,23 @@ func _branch_push_prediction(op: Dictionary) -> Dictionary:
 		board = face.body
 		if not pres.body_tris.has(board): return {}
 		normal = Vector3(face.normal[0], face.normal[1], face.normal[2])
-		var point := Vector3(face.point[0], face.point[1], face.point[2])
+		point = Vector3(face.point[0], face.point[1], face.point[2])
 		tris = pres.m.tools["push"].coplanar_region(board, normal, point)
 	if tris.is_empty(): return {}
 	var distance: float = op.distance
 	var prism := Geo.prism(tris, normal, distance)
 	var made: String = op.get("body", "")
-	var piece := {"body_id": made, "replace": false, "tris": prism, "line_color": Color(0.6, 0.35, 0),
-		"style": "cut" if distance < 0 else "draft"}
-	return {"pieces": [piece], "wave": {"origin": tris[0] + normal * distance,
+	var pieces := [{"body_id": made, "replace": false, "tris": prism, "line_color": Color(0.6, 0.35, 0),
+		"style": "cut" if distance < 0 else "draft"}]
+	if target.has("face") and made == "":
+		var plan := Followers.evaluate_push(board, point, normal, distance, _followers_env())
+		for bid in plan.order:
+			var act: Dictionary = plan.actions[bid]
+			var ft := Followers.deform_tris(pres.body_tris.get(bid, PackedVector3Array()), act.vector, act.fits)
+			if not ft.is_empty():
+				pieces.append({"body_id": bid, "replace": true, "tris": ft, "line_color": Color(0.6, 0.35, 0),
+					"style": "draft", "moved": {"from": bid, "by": [act.vector.x, act.vector.y, act.vector.z]}})
+	return {"pieces": pieces, "wave": {"origin": tris[0] + normal * distance,
 		"tris": prism if made != "" else pres.body_tris.get(board, prism), "is_new": made != "",
 		"bodies": [made if made != "" else board], "attach": "drafts" if made != "" else "confirmed"}}
 

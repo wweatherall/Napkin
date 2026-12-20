@@ -13,6 +13,7 @@ extends "res://tools/tool.gd"
 
 const TOOL := {"id": "push", "label": "Push/Pull", "tip": "Push/Pull (P)", "key": KEY_P, "order": 40, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 
+const Followers := preload("res://followers.gd")
 const Regions := preload("res://regions.gd")
 const OPEN_LOOP := "region drawings do not form a closed loop"
 
@@ -856,6 +857,22 @@ func linked_edit_body() -> String:
 	return "" if ctx.selection.outside_push_scope(on) else on
 
 
+func _followers_env() -> Dictionary:
+	return {
+		"fits": ctx.model.active_fits(),
+		"has_body": Callable(ctx.model, "has_body"),
+		"triangles": Callable(ctx.model, "triangles"),
+		"attached": Callable(ctx.selection, "attached_descendants"),
+		"mirror_links": Callable(ctx.selection, "mirror_links"),
+	}
+
+
+func _push_followers(d: float) -> Dictionary:
+	var bid := String(state.get("body", ""))
+	if bid == "" or state.get("rect", "") != "" or state.has("region"): return {}
+	return Followers.evaluate_push(bid, state.anchor, state.n, d, _followers_env())
+
+
 func _preview_push(d: float) -> void:
 	var ef: Dictionary = state.get("edge_fit", {})
 	var preview_key := [d, ctx.ui.new_board(), ef.get("target_body", ""), state.get("edge_face_idx", -1), ef.get("fit_mode", 0)]
@@ -867,12 +884,21 @@ func _preview_push(d: float) -> void:
 		ctx.view.preview(state.tris, "hover")
 		return
 	var pr := _push_shape(d)
+	var base_pr := pr
 	var lines := Geo.feature_edges(pr)
 	var on := linked_edit_body()
 	if ef.is_empty() and on != "":
-		for sibling in ctx.view.linked_push_geometry(on, pr):
+		for sibling in ctx.view.linked_push_geometry(on, base_pr):
 			pr.append_array(sibling)
 			lines.append_array(Geo.feature_edges(sibling))
+	var plan := _push_followers(d)
+	for bid in plan.get("order", []):
+		var act: Dictionary = plan.actions[bid]
+		var ft := Followers.deform_tris(ctx.model.triangles(bid), act.vector, act.fits)
+		pr.append_array(ft)
+		if not act.fits.is_empty(): lines.append_array(Geo.feature_edges(ft))
+		else:
+			for q in ctx.model.edges(bid): lines.append(q + act.vector)
 	ctx.view.preview(pr, _push_style(d), lines)
 
 
@@ -903,6 +929,13 @@ func take_tape(tape: Dictionary) -> void:
 	commit_push(reading * sign_, {}, false, 1.0, "", linked)
 
 
+func _reject_push(msg: String) -> void:
+	ctx.ui.show_rejection(msg)
+	reset()
+	ctx.view.clear_preview()
+	ctx.view.hide_marker()
+
+
 func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 1.0, reuse_oid := "", tape := {}) -> void:
 	"""`factor` below 1: the end goes that share of the way to `edge_fit`'s face and stays linked to it (T345, ÷2).
 	`reuse_oid`: the pull being redone at a share (`_amend_share`) keeps its ID and history step."""
@@ -921,10 +954,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 		on = state["body"]
 		var src := ctx.model.stock_frame(on)
 		if src.is_empty() or not src.has("axes"):
-			ctx.ui.show_rejection("Source has no extrudable stock")
-			reset()
-			ctx.view.clear_preview()
-			ctx.view.hide_marker()
+			_reject_push("Source has no extrudable stock")
 			return
 		var axes_to_check: Array = [0, 1, 2] if src.get("rectangular", true) else [2]
 		var axis := -1
@@ -933,10 +963,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 				axis = i
 				break
 		if axis == -1:
-			ctx.ui.show_rejection("Source face no longer matches the chosen dimension")
-			reset()
-			ctx.view.clear_preview()
-			ctx.view.hide_marker()
+			_reject_push("Source face no longer matches the chosen dimension")
 			return
 		var reverse: bool = _vec(src.axes[axis]).dot(state["n"]) < 0.0
 		op = {
@@ -1005,6 +1032,10 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 				# the end is tied to that board's face, never to whatever else lies on its plane (T334, H600)
 				op["to_face"] = edge_fit.face.merged({"body": edge_fit.target_body})
 				if factor != 1.0: op["to_face"]["factor"] = factor      # ÷2: halfway, still linked (T345)
+	var plan := _push_followers(d)
+	if not plan.get("rejection", "").is_empty():
+		_reject_push(plan.rejection)
+		return
 	var pr := _push_shape(d)
 	var piece := {"tris": pr, "style": _push_style(d), "line_color": Color(0.6, 0.35, 0),
 		"body_id": new_id, "replace": false}
@@ -1019,6 +1050,11 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 			preview.tris = sibling
 			preview.body_id = ""
 			pieces.append(preview)
+	for bid in plan.get("order", []):
+		var act: Dictionary = plan.actions[bid]
+		var moved := Followers.deform_tris(ctx.model.triangles(bid), act.vector, act.fits)
+		pieces.append({"tris": moved, "style": "draft", "line_color": Color(0.6, 0.35, 0),
+			"body_id": bid, "replace": true, "moved": {"from": bid, "by": [act.vector.x, act.vector.y, act.vector.z]}})
 	if reuse_oid != "": op["id"] = reuse_oid
 	if not tape.is_empty() and op.type in ["push_pull", "new_board"] and not op.get("through", false):
 		op["tape"] = tape       # the pull's Length follows the tape reading (H620, worker links.py link_tape)

@@ -67,6 +67,7 @@ func _go() -> void:
 	_check_export()
 	_check_rect_plane_locks()
 	_check_face_and_plane_refs()
+	_check_push_followers()
 	await _check_harness_helpers()
 	print("  %s holds %s; the registry lists %s" % [Registry.DIR, Array(DirAccess.get_files_at(Registry.DIR)).filter(
 			func(f): return not f.ends_with(".uid")), Array(ResourceLoader.list_directory(Registry.DIR))])
@@ -237,6 +238,37 @@ func _check_face_and_plane_refs() -> void:
 		pl_tilt["origin"] == [p.x, p.y, p.z] and pl_tilt.has("xdir") and absf(Vector3(pl_tilt["xdir"][0], pl_tilt["xdir"][1], pl_tilt["xdir"][2]).dot(n)) < 1e-6, pl_tilt)
 	var proj := Geo.project_on_plane(Vector3(10, 20, 30) + n * 5.0, Vector3(10, 20, 30), n)
 	check("project_on_plane removes normal offset", proj.distance_to(Vector3(10, 20, 30)) < 1e-5, proj)
+
+
+func _check_push_followers() -> void:
+	var Followers := preload("res://followers.gd")
+	var box_tris := func(lo: Vector3, hi: Vector3) -> PackedVector3Array:
+		return PackedVector3Array([lo, Vector3(hi.x, lo.y, lo.z), hi, lo, hi, Vector3(lo.x, hi.y, hi.z)])
+	var tris := {
+		"b1": box_tris.call(Vector3(0, 0, 0), Vector3(100, 80, 18)),
+		"top_piece": box_tris.call(Vector3(20, 20, 18), Vector3(50, 40, 43)),
+		"side_piece": box_tris.call(Vector3(100, 10, 2), Vector3(120, 30, 12)),
+		"b2": box_tris.call(Vector3(300, 0, 0), Vector3(400, 80, 18)),
+	}
+	var env := {
+		"fits": [],
+		"has_body": func(id: String) -> bool: return tris.has(id),
+		"triangles": func(id: String) -> PackedVector3Array: return tris.get(id, PackedVector3Array()),
+		"attached": func(ids: Array) -> Array: return ["top_piece", "side_piece"] if "b1" in ids else [],
+		"mirror_links": func(ids: Array) -> Array:
+			return [{"source": "b1", "board": "b2", "point": Vector3(200, 0, 0), "normal": Vector3(1, 0, 0)}] if "b1" in ids else [],
+	}
+	var plan_z := Followers.evaluate_push("b1", Vector3(50, 40, 18), Vector3(0, 0, 1), 10.0, env)
+	check("Followers.evaluate_push moves separate piece on pushed face, skips piece on another face, and mirrors push",
+		plan_z.actions.has("top_piece") and plan_z.actions["top_piece"].vector == Vector3(0, 0, 10)
+		and not plan_z.actions.has("side_piece")
+		and plan_z.actions.has("b2") and plan_z.actions["b2"].fits.size() == 1
+		and plan_z.actions["b2"].fits[0].adjust == Vector3(0, 0, 10), plan_z)
+	var plan_x := Followers.evaluate_push("b1", Vector3(100, 40, 9), Vector3(1, 0, 0), 15.0, env)
+	check("Followers.evaluate_push reflects mirror push normal and vector across mirror plane",
+		plan_x.actions.has("side_piece") and not plan_x.actions.has("top_piece")
+		and plan_x.actions["b2"].fits[0].normal == Vector3(-1, 0, 0)
+		and plan_x.actions["b2"].fits[0].adjust == Vector3(-15, 0, 0), plan_x)
 
 
 # An icon in light and dark: imported (the built app holds only imported resources) or a plain file (a checkout

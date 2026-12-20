@@ -518,6 +518,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T441 | One FaceRef/PlaneRef builder at the viewport-worker boundary (H663 group 1, sure): ever... | Done |
 | T442 | One board feature-stack API in the worker (H663 group 2, sure): plane_fit, fillet, hole... | Done |
 | T443 | One screen-space snap pipeline (H663 group 3, sure): inference.gd defines snappable ref... | Done |
+| T444 | One draft dependency solver for followers and fitted ends (H663 group 4, partial guess)... | Done |
 | T446 | A separate piece pulled inside an array or off a linked copy lands on every copy (A73):... | Done |
 | T447 | Feedback bundles show what the hands did: modifiers held and toggles on every pull, Pus... | Done |
 

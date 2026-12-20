@@ -118,6 +118,7 @@ func run() -> void:
 	await _tape_in_a_pull()
 	await _linked_share()
 	await _share_edge_cases()
+	await _follower_checks()
 	await _share_past_and_back()
 	await _share_after_pull()
 	await _retype_after_pull()
@@ -1163,3 +1164,138 @@ func _arc_cut() -> void:
 		surface != null and surface.mesh.surface_get_material(0) == m.mat_cut_hl)
 	await harness._wait_wave()
 	doc.test_delay_ms = 0
+
+
+func _overlay_has(world_pt: Vector3) -> bool:
+	if m.overlay.mesh == null: return false
+	var target := Main.m2g(world_pt)
+	var verts: PackedVector3Array = m.overlay.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for p in verts:
+		if p.distance_to(target) < 0.001: return true
+	return false
+
+
+func _draft_bounds(bid: String) -> Array:
+	var verts: PackedVector3Array = m.pres.body_tris.get(bid, PackedVector3Array())
+	if verts.is_empty(): return []
+	var lo := verts[0]
+	var hi := lo
+	for v in verts:
+		lo = lo.min(v)
+		hi = hi.max(v)
+	return [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z].map(func(x): return snappedf(x, 0.01))
+
+
+func _b_close(a: Array, b: Array) -> bool:
+	return a.size() == 6 and b.size() == 6 and range(6).all(func(i): return absf(a[i] - b[i]) < 0.05)
+
+
+func _follower_checks() -> void:
+
+	m.doc.test_delay_ms = 400
+
+	# 1. Pushing a face that a rail is fitted to
+	var fit_ops := [
+		{"id": "r1", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 80]},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 18, "body": "b1"},
+		{"id": "r2", "type": "rect", "plane": {"origin": [200, 0, 0], "normal": [0, 0, 1]}, "size": [100, 80]},
+		{"id": "nb2", "type": "new_board", "target": {"rect": "r2"}, "distance": 18, "body": "b2"},
+		{"id": "r3", "type": "rect", "plane": {"origin": [100, 20, 0], "normal": [0, 0, 1]}, "size": [100, 40]},
+		{"id": "nb3", "type": "new_board", "target": {"rect": "r3"}, "distance": 18, "body": "rail"},
+		{"id": "f1", "type": "fit", "body": "rail", "target_body": "b1", "axis": 0, "face": {"normal": [1, 0, 0], "point": [100, 40, 9]}, "fit_mode": 0, "reverse": true},
+	]
+	await harness._fresh("push_follow_fit", fit_ops)
+	await harness._view(Vector3(100, 40, 9), 45, -25, 2.5)
+	var b1_fit := harness.id("b1")
+	var rail := harness.id("rail")
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(100, 10, 9), 6); await harness._press()
+	await harness._drag_to(Vector3(120, 10, 9), 6)
+	m.tools.push._preview_push(20.0)
+	var fit_preview := _overlay_has(Vector3(120, 20, 0))
+	await harness._type("20\n")
+	var fit_draft := _draft_bounds(rail)
+	await harness._wait_wave()
+	harness._ok("G19: pushing a face that a rail is fitted to previews and drafts the refitted rail as FreeCAD does",
+		fit_preview and _b_close(fit_draft, [120, 20, 0, 200, 60, 18]) and _b_close(fit_draft, harness._bbox(rail)),
+		[fit_preview, fit_draft, harness._bbox(rail), harness._bbox(b1_fit)])
+
+	# 2. Pushing a board with a separate piece on it
+	var piece_ops := [
+		{"id": "r1", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 80]},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 18, "body": "b1"},
+		{"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [20, 20, 18]}}, "corner": [20, 20], "size": [30, 20]},
+		{"id": "nb2", "type": "new_board", "target": {"rect": "r2"}, "distance": 25, "body": "piece", "support": "b1"},
+	]
+	await harness._fresh("push_follow_piece", piece_ops)
+	await harness._view(Vector3(50, 40, 18), -30, -45, 2.0)
+	var piece := harness.id("piece")
+	var pb := harness._bbox(piece)
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(10, 10, 18), 6); await harness._press()
+	await harness._drag_to(Vector3(10, 10, 40), 6)
+	m.tools.push.state["dist"] = 10.0
+	m.tools.push._preview_push(10.0)
+	var piece_preview := _overlay_has(Vector3(pb[0], pb[1], pb[5] + 10.0))
+	await harness._type("10\n")
+	var piece_draft := _draft_bounds(piece)
+	await harness._wait_wave()
+	harness._ok("G19: pushing a board's face with a separate piece on it previews and drafts the piece as FreeCAD does",
+		piece_preview and _b_close(piece_draft, [pb[0], pb[1], pb[2] + 10.0, pb[3], pb[4], pb[5] + 10.0]) and _b_close(piece_draft, harness._bbox(piece)),
+		[piece_preview, piece_draft, harness._bbox(piece)])
+
+	# 3. Pushing a mirrored board
+	var mir_ops := [
+		{"id": "r1", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 80]},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 18, "body": "b1"},
+		{"id": "m1", "type": "mirror", "targets": ["b1"], "new_ids": ["b2"], "group": "mg1", "plane": {"point": [200, 0, 0], "normal": [1, 0, 0]}},
+	]
+	await harness._fresh("push_follow_mirror", mir_ops)
+	await harness._view(Vector3(100, 40, 9), 45, -25, 2.5)
+	var mb2 := harness.id("b2")
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(100, 40, 9), 6); await harness._press()
+	await harness._drag_to(Vector3(115, 40, 9), 6)
+	m.tools.push._preview_push(15.0)
+	var mir_preview := _overlay_has(Vector3(285, 0, 0))
+	await harness._type("15\n")
+	var mir_draft := _draft_bounds(mb2)
+	await harness._wait_wave()
+	harness._ok("G19: pushing a mirrored board previews and drafts its mirror peer as FreeCAD does",
+		mir_preview and _b_close(mir_draft, [285, 0, 0, 400, 80, 18]) and _b_close(mir_draft, harness._bbox(mb2)),
+		[mir_preview, mir_draft, harness._bbox(mb2)])
+
+	# 4. Pushing an array member inside and outside
+	var row_ops := [
+		{"id": "r1", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [80, 60]},
+		{"id": "nb1", "type": "new_board", "target": {"rect": "r1"}, "distance": 18, "body": "b1"},
+		{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [120, 0, 0], "copy": true, "count": 2, "new_ids": ["b2", "b3"]},
+	]
+	await harness._fresh("push_follow_array", row_ops)
+	await harness._view(Vector3(100, 30, 18), -30, -45, 2.5)
+	var ab1 := harness.id("b1")
+	var ab2 := harness.id("b2")
+	m.sel.enter_context_of(ab1)
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(40, 30, 18), 6); await harness._press()
+	await harness._drag_to(Vector3(40, 30, 28), 6)
+	m.tools.push._preview_push(10.0)
+	var in_preview := _overlay_has(Vector3(120, 0, 28))
+	await harness._type("10\n")
+	await harness._wait_wave()
+	harness._ok("G19: pushing an array member inside previews and edits its sibling as FreeCAD does",
+		in_preview and _b_close(harness._bbox(ab1), [0, 0, 0, 80, 60, 28]) and _b_close(harness._bbox(ab2), [120, 0, 0, 200, 60, 28]),
+		[in_preview, harness._bbox(ab1), harness._bbox(ab2)])
+
+	m.sel.leave_context()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(40, 30, 28), 6); await harness._press()
+	await harness._drag_to(Vector3(40, 30, 38), 6)
+	m.tools.push._preview_push(10.0)
+	var out_preview := not _overlay_has(Vector3(120, 0, 38))
+	await harness._type("10\n")
+	await harness._wait_wave()
+	harness._ok("G19: pushing an array member outside leaves its sibling untouched in preview and FreeCAD",
+		out_preview and _b_close(harness._bbox(ab1), [0, 0, 0, 80, 60, 38]) and _b_close(harness._bbox(ab2), [120, 0, 0, 200, 60, 28]),
+		[out_preview, harness._bbox(ab1), harness._bbox(ab2)])
+	m.doc.test_delay_ms = 0

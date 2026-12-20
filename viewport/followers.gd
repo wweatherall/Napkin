@@ -48,6 +48,22 @@ static func evaluate_push(board: String, point: Vector3, normal: Vector3, distan
 	return evaluate({"kind": "push", "board": board, "point": point, "normal": normal, "distance": distance}, env)
 
 
+static func _reflect(v: Vector3, n: Vector3) -> Vector3:
+	return v - n * (2.0 * v.dot(n))
+
+
+static func _sits_on_face(tris: PackedVector3Array, pt: Vector3, n: Vector3) -> bool:
+	if tris.is_empty(): return false
+	var p0 := pt.dot(n)
+	var min_p := INF
+	var max_p := -INF
+	for q in tris:
+		var p := q.dot(n)
+		min_p = minf(min_p, p)
+		max_p = maxf(max_p, p)
+	return absf(min_p - p0) < 0.01 and max_p > p0 + 0.01
+
+
 static func evaluate(change: Dictionary, env: Dictionary) -> Dictionary:
 	var actions := {}
 	var order := []
@@ -58,7 +74,16 @@ static func evaluate(change: Dictionary, env: Dictionary) -> Dictionary:
 		order.append(bid)
 		if kind != "fit": moved_vecs[bid] = v
 
-	if change.get("kind", "move") == "move":
+	var has_body: Callable = env.get("has_body", Callable())
+	var triangles: Callable = env.get("triangles", Callable())
+	var push_mode: bool = change.get("kind", "") == "push"
+	var push_board := String(change.get("board", ""))
+	var push_pt: Vector3 = change.get("point", Vector3.ZERO)
+	var push_n: Vector3 = change.get("normal", Vector3.ZERO).normalized() if push_mode else Vector3.ZERO
+	var push_vec := push_n * float(change.get("distance", 0.0))
+	var end_shifts := {}
+
+	if not push_mode:
 		var boards: Array = change.get("boards", [])
 		var vec: Vector3 = change.get("vector", Vector3.ZERO)
 		for bid in boards:
@@ -66,31 +91,40 @@ static func evaluate(change: Dictionary, env: Dictionary) -> Dictionary:
 		if env.has("attached"):
 			for aid in env.attached.call(boards):
 				add_action.call(aid, "move", vec, true)
+	else:
+		if env.has("attached") and has_body.is_valid() and triangles.is_valid():
+			for aid in env.attached.call([push_board]):
+				if not actions.has(aid) and has_body.call(aid) and _sits_on_face(triangles.call(aid), push_pt, push_n):
+					add_action.call(aid, "move", push_vec, true)
+					for desc in env.attached.call([aid]):
+						add_action.call(desc, "move", push_vec, true)
 		if env.has("mirror_links"):
-			for ml in env.mirror_links.call(order.duplicate()):
+			for ml in env.mirror_links.call([push_board]):
 				var peer: String = ml.board
 				if actions.has(peer): continue
-				var n: Vector3 = ml.normal.normalized()
-				var sv: Vector3 = moved_vecs.get(ml.source, vec)
-				var mv := sv - n * (2.0 * sv.dot(n))
-				add_action.call(peer, "mirror", mv, true)
-				if env.has("attached"):
-					for aid in env.attached.call([peer]):
-						add_action.call(aid, "mirror", mv, true)
+				var mn: Vector3 = ml.normal.normalized()
+				var m_pt: Vector3 = ml.point + _reflect(push_pt - ml.point, mn)
+				var m_n := _reflect(push_n, mn)
+				var m_vec := _reflect(push_vec, mn)
+				add_action.call(peer, "fit", Vector3.ZERO, true)
+				actions[peer].fits.append({"point": m_pt, "normal": m_n, "adjust": m_vec})
+				if not end_shifts.has(peer): end_shifts[peer] = []
+				end_shifts[peer].append({"point": m_pt, "normal": m_n, "shift": m_vec})
+
+	if env.has("mirror_links") and not moved_vecs.is_empty():
+		for ml in env.mirror_links.call(moved_vecs.keys()):
+			var peer: String = ml.board
+			if actions.has(peer): continue
+			var mv := _reflect(moved_vecs[ml.source], ml.normal.normalized())
+			add_action.call(peer, "mirror", mv, true)
+			if env.has("attached"):
+				for aid in env.attached.call([peer]):
+					add_action.call(aid, "mirror", mv, true)
 
 	var fits: Array = env.get("fits", [])
 	if fits.is_empty():
 		return {"actions": actions, "order": order, "rejection": ""}
 
-	var has_body: Callable = env.has_body
-	var triangles: Callable = env.triangles
-	var push_mode: bool = change.get("kind", "") == "push"
-	var push_board := String(change.get("board", ""))
-	var push_pt: Vector3 = change.get("point", Vector3.ZERO)
-	var push_n: Vector3 = change.get("normal", Vector3.ZERO).normalized() if push_mode else Vector3.ZERO
-	var push_vec := push_n * float(change.get("distance", 0.0))
-
-	var end_shifts := {}
 	var rejection := ""
 	var remaining := fits.duplicate()
 	for _pass in fits.size():

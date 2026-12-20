@@ -491,7 +491,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
-| T444 | One draft dependency solver for followers and fitted ends (H663 group 4, partial guess)... | On the board (H670) |
 | T445 | your call: pick a guide look. | Open |
 | T448 | Push/Pull end conditions by the mouse and Tab (I-ruling of 2026-12-20): Option only Joi... | On the board (H672) |
 | T449 | Array edits, the rest after H665: a separate piece on loose linked copies and turned ro... | On the board (H675) |
