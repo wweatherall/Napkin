@@ -502,7 +502,7 @@ func commit_mirror(pp: Vector3, n: Vector3) -> void:
 	ctx.ui.clear_rejection()
 	n = Geo.clean_normal(n)                      # draft and op reflect across the same plane (H473)
 	var targets: Array = state["mirror_targets"]
-	var op := {"type": "mirror", "targets": targets, "plane": {"point": Geo.arr3(pp), "normal": Geo.dir3(n)}}
+	var op := {"type": "mirror", "targets": targets, "plane": Geo.face_ref("", n, pp)}
 	var made: Array = []
 	if copy:
 		for b in targets:

@@ -366,14 +366,8 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	if absf(du) < GEOMETRY_TOLERANCE_MM or absf(dv) < GEOMETRY_TOLERANCE_MM: return
 	var n: Vector3 = state["n"]
 	var is_rotated: bool = state.get("rotated", rotated)
-	var plane := {}
-	if state["on"] != "":
-		plane = {"on": {"body": state["on"], "normal": Geo.dir3(n), "point": Geo.arr3(state["origin"])}}
-	elif state.get("tilted", false):
-		var tx: Vector3 = state["xdir"]
-		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.dir3(n), "xdir": [tx.x, tx.y, tx.z]}
-	else:
-		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.dir3(n)}
+	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
+	var plane := Geo.plane_ref(state["origin"], n, state["on"], xdir)
 	var op := {"type": "rect", "plane": plane,
 			   "corner": [minf(0, du), minf(0, dv)], "size": [absf(du), absf(dv)]}
 	if is_rotated:

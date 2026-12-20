@@ -238,11 +238,8 @@ func _finish(single: bool) -> void:
 
 func _commit(single: bool) -> void:
 	var a: Vector3 = state.a; var b: Vector3 = state.b
-	var plane := {"origin": [a.x, a.y, a.z], "normal": [state.n.x, state.n.y, state.n.z]}
-	if state.on != "": plane = {"on": {"body": state.on, "normal": plane.normal, "point": plane.origin}}
-	elif state.get("tilted", false):
-		var tx: Vector3 = state["xdir"]
-		plane["xdir"] = [tx.x, tx.y, tx.z]
+	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
+	var plane := Geo.plane_ref(a, state.n, state.on, xdir, false)
 	var op := {"type": "line", "plane": plane, "end": [b.x, b.y, b.z], "snap_start": state.get("start_snap", false), "snap_end": state.get("snapped", false)}
 	var chain: Array = state.chain
 	var closed := chain.size() >= 3 and b.distance_to(chain[0]) < GEOMETRY_TOLERANCE_MM
@@ -320,11 +317,8 @@ func _curve_commit() -> void:
 		ctx.ui.show_status("A curve needs at least four control points")
 		return
 	var a: Vector3 = poles[0]
-	var plane := {"origin": [a.x, a.y, a.z], "normal": [state.n.x, state.n.y, state.n.z]}
-	if state.on != "": plane = {"on": {"body": state.on, "normal": plane.normal, "point": plane.origin}}
-	elif state.get("tilted", false):
-		var tx: Vector3 = state["xdir"]
-		plane["xdir"] = [tx.x, tx.y, tx.z]
+	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
+	var plane := Geo.plane_ref(a, state.n, state.on, xdir, false)
 	var op := {"type": "curve", "plane": plane, "poles": poles.map(func(v): return [v.x, v.y, v.z]),
 		"snap_start": state.get("start_snap", false), "snap_end": state.get("end_snap", false)}
 	ctx.ui.clear_rejection()

@@ -298,7 +298,7 @@ func commit(t: Dictionary) -> Dictionary:
 	var sp := spec()
 	var op := sp.duplicate()
 	op["type"] = "hole"
-	op["face"] = {"body": t.body, "normal": Geo.arr3(t.n), "point": Geo.arr3(t.center)}
+	op["face"] = Geo.face_ref(t.body, t.n, t.center)
 	op["center"] = Geo.arr3(t.center)
 	if op.preset == "Custom": op.preset = ""
 	var length: float = t.depth if sp.depth_type == "through" else sp.depth

@@ -36,6 +36,30 @@ static func dir3(n: Vector3) -> Array:
 	return [c.x, c.y, c.z]
 
 
+static func project_on_plane(point: Vector3, origin: Vector3, normal: Vector3) -> Vector3:
+	return point - normal * (point - origin).dot(normal)
+
+
+static func face_ref(body: String, normal: Vector3, point: Vector3, round_point := true) -> Dictionary:
+	var p := arr3(point) if round_point else [point.x, point.y, point.z]
+	var out := {"normal": dir3(normal), "point": p}
+	if body != "": out["body"] = body
+	return out
+
+
+static func plane_ref(origin: Vector3, normal: Vector3, on := "", xdir := Vector3.ZERO, round_origin := true) -> Dictionary:
+	if on != "":
+		return {"on": face_ref(on, normal, origin, round_origin)}
+	var p := arr3(origin) if round_origin else [origin.x, origin.y, origin.z]
+	var out := {"origin": p, "normal": dir3(normal)}
+	if xdir != Vector3.ZERO:
+		var x := project_on_plane(xdir, Vector3.ZERO, clean_normal(normal))
+		if x.length_squared() > 1e-12:
+			x = x.normalized()
+			out["xdir"] = [x.x, x.y, x.z]
+	return out
+
+
 static func clean_normal(n: Vector3) -> Vector3:
 	var c := [n.x, n.y, n.z]
 	for i in 3:

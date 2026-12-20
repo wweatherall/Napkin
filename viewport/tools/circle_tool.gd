@@ -124,14 +124,8 @@ func _finish_circle() -> void:
 
 func commit_circle(radius: float) -> void:
 	if not is_finite(radius) or radius < GEOMETRY_TOLERANCE_MM: return
-	var plane := {}
-	if state["on"] != "":
-		plane = {"on": {"body": state["on"], "normal": Geo.arr3(state["n"]), "point": Geo.arr3(state["origin"])}}
-	elif state.get("tilted", false):
-		var tx: Vector3 = state["xdir"]
-		plane = {"origin": Geo.arr3(state["origin"]), "normal": [state["n"].x, state["n"].y, state["n"].z], "xdir": [tx.x, tx.y, tx.z]}
-	else:
-		plane = {"origin": Geo.arr3(state["origin"]), "normal": Geo.arr3(state["n"])}
+	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
+	var plane := Geo.plane_ref(state["origin"], state["n"], state["on"], xdir)
 	var op := {"type": "circle", "plane": plane, "radius": radius}
 	ctx.document.append(op, {"profile": Profiles.circle_profile(op)})
 	reset()

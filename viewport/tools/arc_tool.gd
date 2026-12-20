@@ -497,9 +497,9 @@ func _commit(a: Vector3, mid: Vector3, b: Vector3, snap_start: bool, snap_end: b
 	if minimum < GEOMETRY_TOLERANCE_MM: return false
 	if absf((mid - a).cross(chord.normalized()).dot(state.n)) < GEOMETRY_TOLERANCE_MM: return false
 	# Rounding the midpoint to 0.001 mm changes the radius and the tangent directions.
-	var coordinates := func(p: Vector3) -> Array: return [p.x, p.y, p.z] if tangent else Geo.arr3(p)
-	var plane := {"origin": coordinates.call(a), "normal": Geo.arr3(state.n)}
-	if state.on != "": plane = {"on": {"body": state.on, "point": plane.origin, "normal": plane.normal}}
+	var exact := tangent or Geo.dir3(state.n) != Geo.arr3(state.n)
+	var coordinates := func(p: Vector3) -> Array: return [p.x, p.y, p.z] if exact else Geo.arr3(p)
+	var plane := Geo.plane_ref(a, state.n, state.on, Vector3.ZERO, not exact)
 	var op := {"type": "arc", "plane": plane, "mid": coordinates.call(mid),
 		"end": coordinates.call(b), "snap_start": snap_start, "snap_end": snap_end}
 	ctx.ui.clear_rejection()

@@ -906,7 +906,7 @@ func _typed_profile(spec: Dictionary) -> void:
 		return
 	for g in plan.groups:
 		var body := {"type": "profile_" + ("add" if profile == "add" else "cut"),
-			"face": {"body": g.face.body, "normal": Geo.arr3(g.face.normal), "point": Geo.arr3(g.face.point)},
+			"face": Geo.face_ref(g.face.body, g.face.normal, g.face.point),
 			"targets": g.edges.map(func(e): return {"body": e.body, "a": Geo.arr3(e.a), "b": Geo.arr3(e.b)}),
 			"profile": {"name": entry.name, "segments": entry.segments}}
 		if spec.has("size2"): body.merge({"width": spec.size, "depth": spec.size2})
