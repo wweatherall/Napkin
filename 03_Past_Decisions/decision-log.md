@@ -500,6 +500,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | Open |
 | T459 | The hopper picture says why each job sits where it is (William, 2026-12-20: the watcher... | On the board (H683) |
 | T460 | Trim can't cut a board that is a mirror's source: 'Target plane is parallel to this dim... | On the board (H685) |
+| T461 | A Napkin Assembly launcher like Napkin.app: click it and it builds from main when main ... | Open |
 
 ## Tunables
 
