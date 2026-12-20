@@ -430,6 +430,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | Q32 | Delete / Backspace rules (I48): try them on real hardware and settle them. | Open |
 | Q33 | Choose a keyboard shortcut for the Polygon tool (built without a hotkey first, toolbar ... | Open |
 | Q35 | Extruding off a drawing on a board's face (refines I04b): William leans toward making t... | Open |
+| Q38 | William, the tenon cut (bundle 2026-12-20 121306): all 58 ops in that bundle replay wit... | Open |
+| Q39 | William, should a pull start as the last pull you made (Join or Separate, including an ... | Open |
 
 ## Work list
 
