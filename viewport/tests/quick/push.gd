@@ -121,6 +121,7 @@ func run() -> void:
 	await _share_past_and_back()
 	await _share_after_pull()
 	await _retype_after_pull()
+	await _typed_follows_the_pull()
 	await _fitted_circle_link()
 	await _reveal_occluders()
 	await _hover_and_drag_cache()
@@ -642,6 +643,79 @@ func _retype_after_pull() -> void:
 	await harness._frames(3)
 	harness._ok("after Undo a number typed changes nothing", m.doc.ops.size() == after_undo and after_undo == before_undo - 1
 		and m.doc.ops.back() == previous, [m.doc.ops.size(), after_undo, before_undo])
+	await harness._key(KEY_ESCAPE)
+
+
+func _typed_follows_the_pull() -> void:
+	"""H654 (T431, William's bundles 201033 and 201158): a bare typed distance goes the way the pull went (I02),
+	during the pull and when retyped after it; minus is still a cut. The last value shows highlighted after a pull,
+	and typing replaces it, as a selected text field does."""
+	var b1 := harness.id("b1")
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18))
+	# 1. Bundle 201033: a drawing pulled down, then 40 typed, makes the board below the drawing.
+	await harness._fresh("typed_way", ops)
+	b1 = harness.id("b1")
+	await harness._view(Vector3(300, 50, 0), -30, -25, 0.9)
+	await harness._rect(Vector3(400, 0, 0), Vector3(450, 50, 0), "50,50")
+	await harness._wait_confirm()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(425, 25, 0), 10); await harness._press()
+	await harness._drag_to(Vector3(425, 25, -30), 10)
+	var going := float(m.tools["push"].state.get("dist", 0.0))
+	harness._ok("setup: the drawing is being pulled down", going < 0.0, going)
+	await harness._type("40\n")
+	await harness._wait_wave()
+	var made: Dictionary = m.doc.ops.back()
+	var box := harness._bbox(str(made.get("body", "")))
+	harness._ok("pulled down, 40 typed makes the board 40 mm below the drawing, not above it",
+		made.get("type", "") == "new_board" and absf(float(made.get("distance", 0.0)) + 40.0) < 0.01
+		and box.size() == 6 and absf(box[2] + 40.0) < 0.01 and absf(box[5]) < 0.01, [made, box])
+	# 2. Retyped after it: 25 stays down, -10 (a cut, in minus) stays down too.
+	await harness._type("25\n")
+	await harness._wait_wave()
+	harness._ok("25 typed after a pull down redoes it 25 mm down, as the same action",
+		m.doc.ops.back().get("id", "") == made.id and absf(float(m.doc.ops.back().get("distance", 0.0)) + 25.0) < 0.01,
+		m.doc.ops.back())
+	await harness._type("-10\n")
+	await harness._wait_wave()
+	harness._ok("-10 typed after it stays down (minus is a cut, never a turn)",
+		m.doc.ops.back().get("id", "") == made.id and absf(float(m.doc.ops.back().get("distance", 0.0)) + 10.0) < 0.01,
+		m.doc.ops.back())
+	# 3. Bundle 201158: a board's side pulled out 50, the box shows 50 highlighted; typing replaces it, and -20 shrinks it.
+	await harness._fresh("typed_over", ops)
+	b1 = harness.id("b1")
+	await harness._view(Vector3(100, 50, 9), -35, -30, 0.6)
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(100, 0, 9), 10); await harness._press()
+	await harness._drag_to(Vector3(100, -30, 9), 10)
+	await harness._type("50\n")
+	await harness._wait_wave()
+	var stretched: Dictionary = m.doc.ops.back()
+	var count: int = m.doc.ops.size()
+	harness._ok("setup: the side pulled out 50 mm, and the box shows 50 highlighted for typing over",
+		absf(float(stretched.get("distance", 0.0)) - 50.0) < 0.01 and harness._bbox(b1)[1] == -50.0
+		and m.measure.is_selected() and m.measure.ui_value.text == m.measure.format_length(50.0),
+		[stretched, harness._bbox(b1), m.measure.is_selected(), m.measure.ui_value.text])
+	await harness._type("-2")
+	harness._ok("typing over the highlighted number replaces it", m.measure.vcb == "-2" and m.measure.ui_value.text == "-2"
+		and not m.measure.is_selected(), [m.measure.vcb, m.measure.ui_value.text])
+	await harness._type("0\n")
+	await harness._wait_wave()
+	harness._ok("-20 typed over it redoes the pull 20 mm in, as the same action",
+		m.doc.ops.back().get("id", "") == stretched.id and m.doc.ops.size() == count
+		and absf(float(m.doc.ops.back().get("distance", 0.0)) + 20.0) < 0.01 and harness._bbox(b1)[1] == 20.0,
+		[m.doc.ops.back(), harness._bbox(b1)])
+	# 4. During a pull into a face: the side pushed in, 30 typed goes in 30.
+	await harness._fresh("typed_in", ops)
+	b1 = harness.id("b1")
+	await harness._view(Vector3(100, 50, 9), -35, -30, 0.6)
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(100, 0, 9), 10); await harness._press()
+	await harness._drag_to(Vector3(100, 30, 9), 10)
+	await harness._type("30\n")
+	await harness._wait_wave()
+	harness._ok("pushed in, 30 typed moves the side 30 mm in", absf(float(m.doc.ops.back().get("distance", 0.0)) + 30.0) < 0.01
+		and harness._bbox(b1)[1] == 30.0, [m.doc.ops.back(), harness._bbox(b1)])
 	await harness._key(KEY_ESCAPE)
 
 

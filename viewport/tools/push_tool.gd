@@ -1,5 +1,6 @@
 extends "res://tools/tool.gd"
-## Push/Pull (P): click a face, rectangle or circle, move, then click or type a distance + Return (minus = cut).
+## Push/Pull (P): click a face, rectangle or circle, move, then click or type a distance + Return (minus = cut). A bare
+## typed distance goes the way the pull is going (I02, H654): out of the face until you move, then the way you moved.
 ##
 ## Context-only: hands predicted pieces and wave to `view.present_draft`. `_edge_inference` ranks reachable planes
 ## (Tab cycles, Option cycles end condition). `_finish_push` sends `to_face` only on a pointer cut whose snap is
@@ -56,7 +57,7 @@ func hint() -> String:
 		return "Sweep along a path: click a profile, then click a line, arc or curve path; Return or double-click to finish"
 	if to_point_mode:
 		return "To a point: click a drawing, move the apex (%s) or type height + Return" % AXIS_LOCK_HINT
-	return "Push/Pull: click a face, rectangle or circle, move, then click or type a distance + Enter (minus = cut)"
+	return "Push/Pull: click a face, rectangle or circle, move, then click or type a distance + Enter (it goes the way you pull; minus = cut)"
 
 
 func busy() -> bool:
@@ -150,9 +151,16 @@ func typed(txt: String) -> void:
 		else: _amend_share(share)
 		return
 	if state.get("active", false):
-		commit_push(float(txt))
+		commit_push(_typed_way(float(txt), float(state.get("dist", 0.0))))
 	elif txt.is_valid_float():
 		_amend_pull(float(txt))
+
+
+static func _typed_way(typed: float, went: float) -> float:
+	"""I02, H654: a bare typed distance goes the way the pull is going (`went`): into the face (or below a drawing's
+	plane) when that is negative, else out of it, also before the pointer has moved. Minus still means a cut, whichever
+	way the pointer went (the hint's "minus = cut"), so a typed minus never turns into a pull."""
+	return typed if typed < 0.0 or went >= 0.0 else -typed
 
 
 func accepts_idle(ch: String, typed: String) -> bool:
@@ -223,8 +231,9 @@ func _amend_share(share: Dictionary) -> void:
 
 func _amend_pull(d: float) -> void:
 	"""H631 (T402): a distance typed right after a pull finished redoes that pull at that distance, in its history step,
-	as ÷N does (`_amend_share`). The typed number is the tool's own, so a tape-linked pull becomes a plain one, and a
-	fitted end becomes a pull. Nothing to retype (after Undo, say) changes nothing."""
+	as ÷N does (`_amend_share`), and the way that pull went (H654: a pull down retyped as 2 stays down; minus is a cut
+	either way). The typed number is the tool's own, so a tape-linked pull becomes a plain one, and a fitted end becomes
+	a pull. Nothing to retype (after Undo, say) changes nothing."""
 	if _last_pull.is_empty() or ctx.document.op(_last_pull.id).is_empty(): return
 	if not ctx.document.is_last(_last_pull.id):
 		ctx.ui.show_rejection("Only the last action takes a new distance: pull again to set one")
@@ -234,13 +243,16 @@ func _amend_pull(d: float) -> void:
 		return
 	var last: Dictionary = _last_pull
 	state = last.state.duplicate(true)
-	var was_fit: bool = str(ctx.document.op(last.id).get("type", "")) == "fit"
+	var last_op := ctx.document.op(last.id)
+	var was_fit: bool = str(last_op.get("type", "")) == "fit"
+	# the way the finished pull went (H654): its own distance, or for a fitted end the way the pointer went
+	var went := float(last_op.get("distance", state.get("dist", 0.0)))
 	if not was_fit and not ctx.document.begin_amend(last.id):
 		state = {}
 		ctx.ui.show_rejection("Only the last action takes a new distance: pull again to set one")
 		return
 	if was_fit: ctx.document.remove([last.id])
-	commit_push(d, {}, false, 1.0, "" if was_fit else last.id)
+	commit_push(_typed_way(d, went), {}, false, 1.0, "" if was_fit else last.id)
 
 
 func vcb_value() -> String:
