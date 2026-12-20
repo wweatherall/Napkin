@@ -117,10 +117,8 @@ static func _make_circle_ring(inner_r: float, outer_r: float, segs: int) -> Arra
 static func _make_shard_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var a := Vector3(-0.14, -0.09, 0.0)
-	var b := Vector3(0.16, -0.05, 0.0)
-	var c := Vector3(0.03, 0.14, 0.0)
-	st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
+	for p in [Vector3(-0.14, -0.09, 0.0), Vector3(0.16, -0.05, 0.0), Vector3(0.03, 0.14, 0.0)]:
+		st.add_vertex(p)
 	return st.commit()
 
 
@@ -173,18 +171,9 @@ func _build_chain_node(point_m: Vector3, animate: bool) -> Dictionary:
 	tilt.add_child(spark)
 
 	_ensure_root().add_child(root)
-	var entry := {
-		"node": root,
-		"tilt": tilt,
-		"left": left,
-		"right": right,
-		"spark": spark,
-		"spark_mat": spark_mat,
-		"state": "locking" if animate else "idle",
-		"elapsed": 0.0,
-		"duration": maxf(0.05, float(lock_ms) / 1000.0),
-		"scale_mul": 1.0,
-	}
+	var entry := {"node": root, "tilt": tilt, "left": left, "right": right, "spark": spark,
+		"spark_mat": spark_mat, "state": "locking" if animate else "idle", "elapsed": 0.0,
+		"duration": maxf(0.05, float(lock_ms) / 1000.0), "scale_mul": 1.0}
 	_apply_lock_pose(entry, 0.0 if animate else 1.0)
 	return entry
 
@@ -243,23 +232,11 @@ func _spawn_crumble(tie: Dictionary) -> void:
 		mi.rotation.z = a
 		root.add_child(mi)
 		var speed := 1.15 + 0.45 * float(i % 3)
-		shards.append({
-			"node": mi,
-			"start": mi.position,
-			"vel": Vector2(cos(a) * speed, sin(a) * speed + 0.45),
-			"spin": (3.8 + 1.4 * float(i % 3)) * (1.0 if i % 2 == 0 else -1.0),
-			"rot0": a,
-		})
+		shards.append({"node": mi, "start": mi.position, "vel": Vector2(cos(a) * speed, sin(a) * speed + 0.45),
+			"spin": (3.8 + 1.4 * float(i % 3)) * (1.0 if i % 2 == 0 else -1.0), "rot0": a})
 	_ensure_root().add_child(root)
-	_crumbles.append({
-		"node": root,
-		"mat": mat,
-		"shards": shards,
-		"elapsed": 0.0,
-		"duration": maxf(0.05, float(crumble_ms) / 1000.0),
-		"pos_g": root.position,
-		"tie_id": String(tie.get("id", "")),
-	})
+	_crumbles.append({"node": root, "mat": mat, "shards": shards, "elapsed": 0.0,
+		"duration": maxf(0.05, float(crumble_ms) / 1000.0), "pos_g": root.position, "tie_id": String(tie.get("id", ""))})
 	_orient_node(root, root.position, 1.0)
 
 
@@ -424,11 +401,7 @@ func step(delta: float) -> void:
 			var mi: MeshInstance3D = s["node"]
 			var vel: Vector2 = s["vel"]
 			var start: Vector3 = s["start"]
-			mi.position = Vector3(
-				start.x + vel.x * t,
-				start.y + vel.y * t - 1.85 * t * t,
-				0.0,
-			)
+			mi.position = Vector3(start.x + vel.x * t, start.y + vel.y * t - 1.85 * t * t, 0.0)
 			mi.rotation.z = float(s["rot0"]) + float(s["spin"]) * t
 			mi.scale = Vector3(sc, sc, 1.0)
 		keep.append(c)
@@ -477,28 +450,17 @@ func reset() -> void:
 
 
 # ---------------- test / inspection helpers ----------------
-func live_count() -> int:
-	return _live.size()
-
-
-func draft_count() -> int:
-	return _drafts.size()
-
-
-func crumble_count() -> int:
-	return _crumbles.size()
+func live_count() -> int: return _live.size()
+func draft_count() -> int: return _drafts.size()
+func crumble_count() -> int: return _crumbles.size()
 
 
 func visible_count() -> int:
 	var n := 0
-	for tid in _live:
-		var node: Node3D = _live[tid].get("node")
-		if is_instance_valid(node) and node.visible:
-			n += 1
-	for oid in _drafts:
-		var node: Node3D = _drafts[oid].get("node")
-		if is_instance_valid(node) and node.visible:
-			n += 1
+	for dict in [_live, _drafts]:
+		for k in dict:
+			var node: Node3D = dict[k].get("node")
+			if is_instance_valid(node) and node.visible: n += 1
 	return n
 
 
@@ -510,57 +472,39 @@ func live_ties() -> Array:
 
 
 func active_fits() -> Array:
-	"""All live and draft plane-fit ties with Vector3 geometry for Move's draft."""
+	"""All live and draft plane-fit ties with Vector3 geometry for Followers."""
 	var by_key := {}
-	for tid in _live:
-		var parsed := _parse_fit_tie(_live[tid].get("data", {}), false)
-		if not parsed.is_empty():
-			by_key[parsed.board + "|" + parsed.target_board + "|" + parsed.id] = parsed
-	for oid in _drafts:
-		var parsed := _parse_fit_tie(_drafts[oid].get("data", {}), true)
-		if parsed.is_empty():
-			continue
-		var replaced := false
-		for k in by_key.keys():
-			var cur: Dictionary = by_key[k]
-			if cur.id == parsed.id or (cur.board == parsed.board and cur.target_board == parsed.target_board):
-				by_key.erase(k)
-				by_key[parsed.board + "|" + parsed.target_board + "|" + parsed.id] = parsed
-				replaced = true
-				break
-		if not replaced:
-			by_key[parsed.board + "|" + parsed.target_board + "|" + parsed.id] = parsed
+	for is_draft in [false, true]:
+		for entry in (_drafts if is_draft else _live).values():
+			var parsed := _parse_fit_tie(entry.get("data", {}), is_draft)
+			if parsed.is_empty(): continue
+			var key: String = parsed.board + "|" + parsed.target_board + "|" + parsed.id
+			if is_draft:
+				for k in by_key.keys():
+					var cur: Dictionary = by_key[k]
+					if cur.id == parsed.id or (cur.board == parsed.board and cur.target_board == parsed.target_board):
+						by_key.erase(k); break
+			by_key[key] = parsed
 	return by_key.values()
 
 
 static func _parse_fit_tie(data: Dictionary, is_draft := false) -> Dictionary:
 	var kind := String(data.get("kind", ""))
-	if kind not in ["fit", "pad"]:
-		return {}
+	if kind not in ["fit", "pad"]: return {}
 	var board := String(data.get("board", ""))
 	var target_board := String(data.get("target_board", ""))
-	if board.is_empty() or target_board.is_empty():
-		return {}
+	if board.is_empty() or target_board.is_empty(): return {}
 	var pt := _vec3(data.get("point", [0.0, 0.0, 0.0]))
 	var n := _vec3(data.get("normal", [0.0, 0.0, 0.0]))
 	var tf: Dictionary = data.get("target_face", {}) if typeof(data.get("target_face")) == TYPE_DICTIONARY else {}
 	var t_pt := _vec3(tf.get("point", data.get("point", [0.0, 0.0, 0.0])))
 	var t_n := _vec3(tf.get("normal", data.get("normal", [0.0, 0.0, 0.0])))
-	if n.length_squared() < 1e-12:
-		n = t_n
-	if n.length_squared() < 1e-12:
-		return {}
-	if t_n.length_squared() < 1e-12:
-		t_n = n
-	return {
-		"id": String(data.get("id", "")),
-		"board": board,
-		"target_board": target_board,
-		"point": pt,
-		"normal": n.normalized(),
-		"target_face": {"point": t_pt, "normal": t_n.normalized()},
-		"is_draft": is_draft,
-	}
+	if n.length_squared() < 1e-12: n = t_n
+	if n.length_squared() < 1e-12: return {}
+	if t_n.length_squared() < 1e-12: t_n = n
+	return {"id": String(data.get("id", "")), "board": board, "target_board": target_board,
+		"point": pt, "normal": n.normalized(),
+		"target_face": {"point": t_pt, "normal": t_n.normalized()}, "is_draft": is_draft}
 
 
 func is_tie_visible(tie_id: String) -> bool:

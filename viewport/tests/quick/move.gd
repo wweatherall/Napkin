@@ -174,6 +174,7 @@ func run() -> void:
 	await _check_tilted_face()
 	await _check_tab_snap_cycling()
 	await _mirror_middle_with_axis_lock()
+	await _test_follower_predictions()
 
 
 func _redo_draft() -> void:
@@ -942,3 +943,78 @@ func _mirror_middle_with_axis_lock() -> void:
 	var bb: Array = harness._bbox(made) if made != "" else []
 	harness._ok("the tenon's copy lands at b1's other end: x -40..0", bb.size() == 6 and absf(bb[0] + 40.0) < 0.01 and absf(bb[3]) < 0.01,
 		[ids, bb, m.doc.ops.back().get("plane", {})])
+
+
+func _test_follower_predictions() -> void:
+	# 1. Separate piece on a face (A61): moving the base board carries the piece's draft to match FreeCAD.
+	await harness._fresh("move_follower_piece", harness._plank(1, Vector3.ZERO, Vector3(100, 80, 18)))
+	await harness._view(Vector3(60, 40, 20), -25, -45, 1.0)
+	await harness._rect(Vector3(20, 20, 18), Vector3(50, 45, 18), "30,25")
+	await harness._legacy_pulled_component(25)
+	var base := harness.id("b1")
+	var piece := harness.id("b2")
+	await _move_along_x(Vector3(75, 40, 18), 40.0)
+	var base_draft := _draft_bbox(base)
+	var piece_draft := _draft_bbox(piece)
+	await harness._wait_wave()
+	harness._ok("H669: moving a board with a separate piece (A61) predicts both matching FreeCAD",
+		_bounds_close(base_draft, harness._bbox(base)) and _bounds_close(piece_draft, harness._bbox(piece))
+		and _bounds_close(piece_draft, [60.0, 20.0, 18.0, 90.0, 45.0, 43.0]),
+		[base_draft, harness._bbox(base), piece_draft, harness._bbox(piece)])
+
+	# 2. Mirrored pair: moving the mirrored copy inside the group predicts the original moving the other way.
+	await harness._fresh("move_follower_mirror", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)))
+	await harness._view(Vector3(150, 25, 0), -25, -50, 1.2)
+	await harness._grab(Vector3(50, 25, 18))
+	await harness._key(KEY_ALT)
+	await harness._key(KEY_SHIFT)
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(250, 25, 18), 6)
+	await harness._press()
+	await harness._wait_wave()
+	var mb1 := harness.id("b1")
+	var mb2: String = harness._shown_ids().filter(func(id): return id != mb1)[0]
+	await harness._key(KEY_SPACE)
+	await harness._double_click_at(Vector3(50, 25, 18))
+	var mx: float = (harness._bbox(mb2)[0] + harness._bbox(mb2)[3]) * 0.5
+	await _move_along_x(Vector3(mx, 25, 18), 50.0)
+	var mir_draft := _draft_bbox(mb2)
+	var orig_draft := _draft_bbox(mb1)
+	await harness._wait_wave()
+	harness._ok("H669: moving a mirrored copy predicts both copy and original matching FreeCAD",
+		_bounds_close(mir_draft, harness._bbox(mb2)) and _bounds_close(orig_draft, harness._bbox(mb1))
+		and _bounds_close(orig_draft, [-50.0, 0.0, 0.0, 50.0, 50.0, 18.0]),
+		[mir_draft, harness._bbox(mb2), orig_draft, harness._bbox(mb1)])
+
+	# 3. Array member (outside and inside, A52): outside moves the whole row; inside detaches and moves one.
+	await harness._fresh("move_follower_array", harness._plank(1, Vector3.ZERO, Vector3(60, 40, 18)))
+	await harness._view(Vector3(150, 20, 10), -25, -45, 1.3)
+	await harness._grab(Vector3(30, 20, 18))
+	await harness._key(KEY_ALT)
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(130, 20, 18), 6)
+	await harness._type("100\n")
+	await _type_measurement("2x")
+	await harness._wait_wave()
+	var row_ids := harness._shown_ids()
+	var r0 := harness.id("b1")
+	var others := row_ids.filter(func(id): return id != r0)
+	var r1: String = others[0]
+	var r2: String = others[1]
+	var c1x: float = (harness._bbox(r1)[0] + harness._bbox(r1)[3]) * 0.5
+	await _move_along_x(Vector3(c1x, 20, 18), 30.0)
+	var out_drafts := [_draft_bbox(r0), _draft_bbox(r1), _draft_bbox(r2)]
+	await harness._wait_wave()
+	var out_actual := [harness._bbox(r0), harness._bbox(r1), harness._bbox(r2)]
+	var out_ok := range(3).all(func(i): return _bounds_close(out_drafts[i], out_actual[i]))
+	await harness._key(KEY_SPACE)
+	await harness._double_click_at(Vector3((harness._bbox(r1)[0] + harness._bbox(r1)[3]) * 0.5, 20, 18))
+	var r0_before := harness._bbox(r0)
+	var r2_before := harness._bbox(r2)
+	await _move_along_x(Vector3((harness._bbox(r1)[0] + harness._bbox(r1)[3]) * 0.5, 20, 18), 25.0)
+	var in_draft := _draft_bbox(r1)
+	await harness._wait_wave()
+	harness._ok("H669: array move predicts whole row outside and single detached member inside (A52)",
+		out_ok and _bounds_close(in_draft, harness._bbox(r1))
+		and _bounds_close(harness._bbox(r0), r0_before) and _bounds_close(harness._bbox(r2), r2_before),
+		[out_drafts, out_actual, in_draft, harness._bbox(r1), r0_before, harness._bbox(r0)])

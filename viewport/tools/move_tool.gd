@@ -9,6 +9,7 @@ extends "res://tools/tool.gd"
 ## a plain number right after a move changes its distance.
 
 const TOOL := {"id": "move", "label": "Move", "tip": "Move (M)", "key": KEY_M, "order": 50, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
+const Followers := preload("res://followers.gd")
 
 const VARIANTS := [
 	{"id": "move", "label": "Move", "keys": "M", "icon": "move"},
@@ -806,119 +807,18 @@ func _moved_source_ids(unit: Dictionary, body: String) -> Array:
 	return bodies.filter(func(id): return ctx.model.has_body(id))
 
 
-static func _fit_end_info(tris: PackedVector3Array, fit_pt: Vector3, fit_n: Vector3, is_draft := false) -> Dictionary:
-	var dir := fit_n.normalized()
-	if dir.length_squared() < 1e-12 or tris.is_empty():
-		return {}
-	var p_fit := fit_pt.dot(dir)
-	var min_p := INF
-	var max_p := -INF
-	var min_fit_p := INF
-	var max_fit_p := -INF
-	var min_other_p := INF
-	var max_other_p := -INF
-	for q in tris:
-		var p := q.dot(dir)
-		min_p = minf(min_p, p)
-		max_p = maxf(max_p, p)
-		if absf(p - p_fit) < 0.01:
-			min_fit_p = minf(min_fit_p, p)
-			max_fit_p = maxf(max_fit_p, p)
-		else:
-			min_other_p = minf(min_other_p, p)
-			max_other_p = maxf(max_other_p, p)
-	if min_fit_p == INF:
-		if not is_draft:
-			return {}
-		# An unconfirmed `fit` op hasn't updated body_tris yet: snap the end nearest fit_pt to p_fit.
-		var mid_p := (min_p + max_p) * 0.5
-		if p_fit >= mid_p:
-			return {"outward": dir, "min_depth": p_fit - min_p, "end_point": fit_pt + dir * (max_p - p_fit), "snap_shift": dir * (p_fit - max_p)}
-		return {"outward": -dir, "min_depth": max_p - p_fit, "end_point": fit_pt + dir * (min_p - p_fit), "snap_shift": dir * (p_fit - min_p)}
-	if min_other_p < p_fit - 0.01:
-		return {"outward": dir, "min_depth": min_fit_p - min_p, "end_point": fit_pt, "snap_shift": Vector3.ZERO}
-	if max_other_p > p_fit + 0.01:
-		return {"outward": -dir, "min_depth": max_p - max_fit_p, "end_point": fit_pt, "snap_shift": Vector3.ZERO}
-	return {}
+func _followers_env() -> Dictionary:
+	return {
+		"fits": ctx.model.active_fits(),
+		"has_body": Callable(ctx.model, "has_body"),
+		"triangles": Callable(ctx.model, "triangles"),
+		"attached": Callable(ctx.selection, "attached_descendants"),
+		"mirror_links": Callable(ctx.selection, "mirror_links"),
+	}
 
 
-func _fit_plan(moved_ids: Array, vec: Vector3) -> Dictionary:
-	var fits := ctx.model.active_fits()
-	if fits.is_empty():
-		return {"fits_by_board": {}, "followers": [], "rejection": ""}
-	var moved_set := {}
-	for bid in moved_ids:
-		moved_set[bid] = true
-	var end_shifts := {}
-	var fits_by_board := {}
-	var followers := []
-	var follower_set := {}
-	var rejection := ""
-	var remaining := fits.duplicate()
-	for _pass in fits.size():
-		if remaining.is_empty():
-			break
-		var next_remaining := []
-		var progressed := false
-		for f in remaining:
-			var bid: String = f.board
-			var tid: String = f.target_board
-			var target_has_unresolved := remaining.any(func(other): return other.board == tid and other != f)
-			if target_has_unresolved and _pass < fits.size() - 1:
-				next_remaining.append(f)
-				continue
-			progressed = true
-			if not ctx.model.has_body(bid):
-				continue
-			var info := _fit_end_info(ctx.model.triangles(bid), f.point, f.normal, f.get("is_draft", false))
-			if info.is_empty():
-				continue
-			var outward: Vector3 = info.outward
-			var min_depth: float = info.min_depth
-			var board_vec := vec if moved_set.has(bid) else Vector3.ZERO
-			var target_vec := vec if moved_set.has(tid) else Vector3.ZERO
-			if not moved_set.has(tid) and end_shifts.has(tid):
-				for es in end_shifts[tid]:
-					if absf((f.target_face.point - es.point).dot(es.normal)) < 0.01:
-						target_vec = es.shift
-						break
-			var t_n: Vector3 = f.target_face.normal
-			var denom := outward.dot(t_n)
-			if absf(denom) < 1e-6:
-				continue
-			var d := (target_vec - board_vec).dot(t_n) / denom
-			if min_depth + d <= 1e-6:
-				rejection = "The entire target plane must be ahead of the starting end"
-				d = -(min_depth - 0.001)
-			var snap_shift: Vector3 = info.snap_shift
-			var adjust: Vector3 = outward * d + snap_shift
-			var total_end_shift: Vector3 = board_vec + outward * d
-			if not fits_by_board.has(bid):
-				fits_by_board[bid] = []
-			fits_by_board[bid].append({"point": info.end_point, "normal": f.normal, "adjust": adjust})
-			if not end_shifts.has(bid):
-				end_shifts[bid] = []
-			end_shifts[bid].append({"point": f.point, "normal": f.normal, "shift": total_end_shift})
-			if not moved_set.has(bid) and not follower_set.has(bid) and (total_end_shift + snap_shift).length_squared() > 1e-12:
-				follower_set[bid] = true
-				followers.append(bid)
-		remaining = next_remaining
-		if not progressed:
-			break
-	return {"fits_by_board": fits_by_board, "followers": followers, "rejection": rejection}
-
-
-static func _deform_fitted_tris(src: PackedVector3Array, board_vec: Vector3, board_fits: Array) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	out.resize(src.size())
-	for i in src.size():
-		var q := src[i]
-		var dv := board_vec
-		for bf in board_fits:
-			if absf((q - bf.point).dot(bf.normal)) < 0.01:
-				dv += bf.adjust
-		out[i] = q + dv
-	return out
+func _board_tris(bid: String, unit: Dictionary, body: String, src: PackedVector3Array) -> PackedVector3Array:
+	return src if bid == body and unit["kind"] == "board" and state.get("drawing_ids", []).is_empty() else ctx.model.triangles(bid)
 
 
 func _preview_move() -> void:
@@ -930,27 +830,26 @@ func _preview_move() -> void:
 	if copy and unit.get("kind", "") == "row":
 		var aid: String = ctx.selection.assembly_of(body)
 		src = ctx.model.unit_triangles({"bodies": ctx.selection.members_of(aid)}) if aid != "" else ctx.model.triangles(body)
-	var fit_plan := {}
+	var plan := {}
 	var sources := []
-	var riders := []
 	if not copy and state.get("cut", {}).is_empty():
 		sources = _moved_source_ids(unit, body)
-		if state.get("attachment_sources") != sources:
-			state["attachment_sources"] = sources
-			state["attached"] = ctx.selection.attached_descendants(sources)
-		riders = state.attached
-		fit_plan = _fit_plan(sources + riders, state["vec"])      # riders move too, fitted ends and all (H638)
+		plan = Followers.evaluate_move(sources, state["vec"], _followers_env())
 	var edges := PackedVector3Array()
-	if not fit_plan.is_empty() and (not fit_plan.fits_by_board.is_empty() or not fit_plan.followers.is_empty()):
-		for sid in sources + riders:
-			var s_tris := src if sid == body and unit["kind"] == "board" and state.get("drawing_ids", []).is_empty() else ctx.model.triangles(sid)
-			all.append_array(_deform_fitted_tris(s_tris, state["vec"], fit_plan.fits_by_board.get(sid, [])))
-		for fid in fit_plan.followers:
-			all.append_array(_deform_fitted_tris(ctx.model.triangles(fid), Vector3.ZERO, fit_plan.fits_by_board.get(fid, [])))
+	var has_followers: bool = not plan.is_empty() and (plan.order.size() > sources.size()
+		or plan.order.any(func(id): return not plan.actions[id].fits.is_empty()))
+	if has_followers:
+		var any_fits := false
+		for bid in plan.order:
+			var act: Dictionary = plan.actions[bid]
+			all.append_array(Followers.deform_tris(_board_tris(bid, unit, body, src), act.vector, act.fits))
+			if not act.fits.is_empty(): any_fits = true
+			else:
+				for q in ctx.model.edges(bid): edges.append(q + act.vector)
 		for did in state.get("drawing_ids", []):
 			for q in ctx.model.drawing(did).get("tris", PackedVector3Array()):
 				all.append(q + state["vec"])
-		edges = Geo.feature_edges(all)
+		if any_fits: edges = Geo.feature_edges(all)
 	else:
 		if not state.has("src_edges") or state.get("src_edges_tris") != src:
 			state["src_edges_tris"] = src
@@ -979,9 +878,6 @@ func _preview_move() -> void:
 			for i in n_src: all[base_v + i] = src[i] + off
 			var base_e := oi * n_edg
 			for i in n_edg: edges[base_e + i] = src_edges[i] + off
-		for id in riders:
-			for p in ctx.model.triangles(id): all.append(p + state["vec"])
-			for p in ctx.model.edges(id): edges.append(p + state["vec"])
 	for p in state.get("segments", PackedVector3Array()): edges.append(p + state["vec"])
 	ctx.view.preview(all, "draft" if state.get("cut", {}).is_empty() else "cut", edges)
 	ctx.ui.refresh_measurements()
@@ -1004,11 +900,9 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 	var targets: Array = unit["bodies"].duplicate() if unit["kind"] in ["selection", "assembly"] or assembly_row else [body]
 	var sources: Array = unit["bodies"] if not copy and unit["kind"] != "board" else targets
 	sources = sources.filter(func(id): return ctx.model.has_body(id))
-	# Boards riding on a moved board's face (H506) move with it, fitted ends and all (H638), so the fit plan counts them.
-	if not copy: sources.append_array(ctx.selection.attached_descendants(sources))
-	var fit_plan := _fit_plan(sources, vec) if not copy else {"fits_by_board": {}, "followers": [], "rejection": ""}
-	if not fit_plan.rejection.is_empty():
-		ctx.ui.show_rejection(fit_plan.rejection)
+	var plan := Followers.evaluate_move(sources, vec, _followers_env()) if not copy else {}
+	if not plan.is_empty() and not plan.rejection.is_empty():
+		ctx.ui.show_rejection(plan.rejection)
 		_end_commit()
 		return
 	var whole := _whole_assemblies(targets) if copy else []
@@ -1037,24 +931,21 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 	var pieces := []
 	var all := PackedVector3Array()
 	var src: PackedVector3Array = state["tris"]
-	# A row move has one op target but previews every member. Copies follow the
-	# same target-then-offset order used above to allocate their new body IDs.
-	var wave_bodies: Array = made if copy else sources.duplicate()
-	for source_id in sources:
-		var source := src if source_id == body and unit["kind"] == "board" and state.get("drawing_ids", []).is_empty() else ctx.model.triangles(source_id)
-		var board_fits: Array = fit_plan.fits_by_board.get(source_id, [])
-		for offset in offsets:
-			var moved := _deform_fitted_tris(source, offset, board_fits) if not copy and not board_fits.is_empty() else PackedVector3Array()
-			if copy or board_fits.is_empty():
-				for point in source:
-					moved.append(point + offset)
+	var wave_bodies: Array = made if copy else []
+	if copy:
+		for source_id in sources:
+			var source := _board_tris(source_id, unit, body, src)
+			for offset in offsets:
+				var moved := Followers.deform_tris(source, offset, [])
+				all.append_array(moved)
+				pieces.append(_board_piece(moved, wave_bodies[pieces.size()], source_id, offset))
+	else:
+		for bid in plan.order:
+			var act: Dictionary = plan.actions[bid]
+			var moved := Followers.deform_tris(_board_tris(bid, unit, body, src), act.vector, act.fits)
 			all.append_array(moved)
-			pieces.append(_board_piece(moved, wave_bodies[pieces.size()], source_id, offset))
-	for fid in fit_plan.followers:
-		var f_moved := _deform_fitted_tris(ctx.model.triangles(fid), Vector3.ZERO, fit_plan.fits_by_board.get(fid, []))
-		all.append_array(f_moved)
-		pieces.append(_board_piece(f_moved, fid, fid, Vector3.ZERO))
-		wave_bodies.append(fid)
+			pieces.append(_board_piece(moved, bid, bid, act.vector))
+			wave_bodies.append(bid)
 	var dest: Vector3 = state.get("hold", state["ref"]) + offsets.back()
 	var prediction := {}
 	if not pieces.is_empty():

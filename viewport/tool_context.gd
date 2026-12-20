@@ -342,6 +342,25 @@ class SelectionCapability extends _Capability:
 			cursor += 1
 		return moving.slice(sources.size())
 
+	func mirror_links(sources: Array) -> Array:
+		var out := []
+		var seen := {}
+		for sid in sources:
+			var aid: String = _sel.body_assembly.get(sid, "")
+			if aid == "" or not _sel.is_mirror_group(aid): continue
+			var is_mir: bool = _sel.body_mirror_plane.has(sid)
+			var fam: String = _sel.body_family.get(sid, "")
+			var members: Array = _sel.members_of(aid)
+			var fam_match: bool = fam != "" and members.any(func(b):
+				return b != sid and _sel.body_mirror_plane.has(b) != is_mir and _sel.body_family.get(b, "") == fam)
+			for peer in members:
+				if peer in sources or seen.has(peer) or _sel.body_mirror_plane.has(peer) == is_mir: continue
+				if fam_match and _sel.body_family.get(peer, "") != fam: continue
+				var plane: Array = _sel.body_mirror_plane[sid] if is_mir else _sel.body_mirror_plane[peer]
+				seen[peer] = true
+				out.append({"source": sid, "board": peer, "normal": plane[1], "point": plane[0]})
+		return out
+
 	func members_of(assembly: String) -> Array:
 		return _sel.members_of(assembly).duplicate()
 

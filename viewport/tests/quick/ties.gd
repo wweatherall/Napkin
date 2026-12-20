@@ -6,6 +6,7 @@ const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
 const Preferences := preload("res://preferences.gd")
 const Ties := preload("res://ties.gd")
+const Followers := preload("res://followers.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
@@ -69,6 +70,17 @@ func run() -> void:
 	m._apply_preferences({"tuning": {"TIE_LOCK_MS": 200, "TIE_CRUMBLE_MS": 2000}})
 	harness._ok("TIE_LOCK_MS and TIE_CRUMBLE_MS update live from preferences",
 		Ties.lock_ms == 200 and Ties.crumble_ms == 2000, [Ties.lock_ms, Ties.crumble_ms])
+
+	var push_eval := Followers.evaluate_push(b2, Vector3(220, 30, 10), Vector3(1, 0, 0), 15.0, {
+		"fits": m.pres.ties.active_fits(),
+		"has_body": func(id): return m.pres.body_tris.has(id),
+		"triangles": func(id): return m.pres.body_tris.get(id, PackedVector3Array()),
+	})
+	harness._ok("Followers.evaluate_push predicts fitted board b1 refitting to b2's pushed face",
+		push_eval.actions.has(b1) and push_eval.actions[b1].kind == "fit"
+		and push_eval.actions[b1].fits.size() == 1
+		and push_eval.actions[b1].fits[0].adjust.is_equal_approx(Vector3(15, 0, 0)),
+		[push_eval, m.pres.ties.active_fits()])
 
 	# 4. Deleting the target board breaks the tie and plays a red crumble, then disappears.
 	m.sel.hover_body = ""
