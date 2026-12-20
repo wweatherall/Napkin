@@ -65,6 +65,9 @@ class RotateActions:
             divide = bool(op.get("divide", False))
             if count > 1 or divide:
                 return self._rotate_polar_copies(op, centre, axis, angle, count, divide)
+            inside = self.copy_in_row(op, [turn_placement(centre, axis, angle)])
+            if inside:                               # A73: inside a row, a copy is on every copy (H675)
+                return inside
             new_ids = list(op.get("new_ids", []))
             moved = {k: v for k, v in op.items() if k not in ("centre", "axis", "angle", "detach", "count", "divide")}
             self.op_move({**moved, "type": "move", "vector": [0, 0, 0], "count": 1, "divide": False})

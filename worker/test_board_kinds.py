@@ -157,7 +157,7 @@ for obj in (plain.obj, link.obj, mirror.obj, *(station(k) for k in ("linear", "o
     ref = BoardRef(None, obj)
     plan = UNIQUE_PLANS[ref.kind]
     calls = []
-    model = NS(body=lambda t, o=obj: o, pulled_pieces=lambda o: [], board=lambda t, r=ref: r,
+    model = NS(body=lambda t, o=obj: o, pulled_pieces=lambda o: [], _loose_pieces=lambda o: [], board=lambda t, r=ref: r,
                assembly_of=lambda o: None, linked_instances=lambda o: [], doc=NS(recompute=lambda: None))
     if plan is None:
         try:

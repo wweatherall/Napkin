@@ -299,6 +299,16 @@ class RowActions:
         import Draft
         App.setActiveDocument(self.doc.Name)
         body = linear_host_body(lp)
+        if getattr(body, "AttachmentSupport", None) and str(getattr(body, "MapMode", "Deactivated")) != "Deactivated":
+            # An attached Body can't be zeroed (its attachment puts it back, and the whole row with it): the row
+            # repeats a Part holding it where it is, as a row with a piece does (I118, H675)
+            pa = self._row_of_part(lp)
+            entries = self.draft_entries(pa)
+            for e in entries:           # each station is its one part, the Body (its wood, its definition)
+                e.setdefault("parts", [{"id": e["id"], "body_name": body.Name, "label": e.get("label", ""),
+                                        "hidden": bool(e.get("hidden", False)), "pulled_from": ""}])
+            self._set_draft_entries(pa, entries)
+            return pa
         row_placement = body.Placement
         row_label = lp.Label
         u = self.linear_row_axis_local(lp)
@@ -874,6 +884,9 @@ class RowActions:
         old_n = int(arr.NumberPolar)
         distributed = bool(getattr(arr, "Distributed", False))
         step_deg = float(getattr(arr, "SSStepAngle", 0.0))
+        unique = [o for o in self.doc.Objects if getattr(o, "SSRole", "") == "body"
+                  and getattr(o, "SSArray", "") == arr.Name and int(getattr(o, "SSArrayIndex", 0)) < number]
+        was = {o.Name: self.draft_slot_local_placement(arr, int(o.SSArrayIndex), {}) for o in unique}
         if number < old_n:
             doomed_ext = [o.BodyId for o in self.doc.Objects
                           if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name
@@ -892,14 +905,36 @@ class RowActions:
                 if nid in existing:
                     raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
                 existing.add(nid)
-                entries.append({"id": nid, "index": i, "label": board_label(nid),
-                                "hidden": False, "station": "", "external": False, "deleted": False})
+                entry = {"id": nid, "index": i, "label": board_label(nid),
+                         "hidden": False, "station": "", "external": False, "deleted": False}
+                changed.extend(self._parts_of_new_copy(entry, entries))
+                entries.append(entry)
                 changed.append(nid)
             self._set_draft_entries(arr, entries)
             arr.NumberPolar = number
             if not distributed:
                 arr.Angle = step_deg * max(number - 1, 0)
+        changed += self._turn_with_slots(arr, unique, was)
         return list(dict.fromkeys([source.BodyId] + changed))
+
+    def _turn_with_slots(self, arr, boards, was):
+        """Boards made unique from a Draft polar row keep their slots (I103 (c)): when a new count shares a round
+        row's angle out again, each turns with its slot, from `was` (its slot's placement before) to where the slot
+        is now, and follows the row from there. Its pieces ride it. Returns the ids it moved."""
+        moved = []
+        for o in boards:
+            now = self.draft_slot_local_placement(arr, int(o.SSArrayIndex), {})
+            old = was[o.Name]
+            if now.isSame(old, 1e-9):
+                continue
+            pl = arr.Placement
+            turn = pl.multiply(now).multiply(old.inverse()).multiply(pl.inverse())
+            for c in "xyz":
+                o.setExpression(f"Placement.Base.{c}", None)
+            o.Placement = turn.multiply(o.Placement)
+            self.follow_row_slot(o, arr, int(o.SSArrayIndex))
+            moved.append(o.BodyId)
+        return moved
 
     @staticmethod
     def _spread_point_row(arr, number):

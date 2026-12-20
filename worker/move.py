@@ -161,6 +161,8 @@ class MoveActions:
             link = self.new_link(obj.LinkedObject, nid, App.Placement(obj.Placement.Base + step, obj.Placement.Rotation),
                                  arr.Name if arr else "", index)
             asm = self.assembly_of(obj)
+            if is_array_assembly(asm):               # a row's station (H665's Part rows): the copy stands alone
+                asm = None
             if asm is not None:
                 asm.addObject(link)                  # copies made inside an assembly belong to it
             if arr is not None:
@@ -380,6 +382,10 @@ class MoveActions:
         copy = op.get("copy", False)
         count = int(op.get("count", 1))
         divide = op.get("divide", False)
+        step = vecv * (1.0 / count) if divide else vecv
+        inside = copy and self.copy_in_row(op, [App.Placement(step * k, App.Rotation()) for k in range(1, count + 1)])
+        if inside:                                   # A73: inside a row, a copy is on every copy (H675)
+            return inside
         changed = []
         new_ids = list(op.get("new_ids", []))
         groups, made_groups = op.get("groups", {}), {}   # copying whole assemblies: old AssemblyId -> new one (I47)
@@ -476,7 +482,7 @@ class MoveActions:
             raise OpError("an array keeps at least its first board: Number is 1 or more", about=[op["body"]])
         if any(path == "Count" for path, _ in arr.ExpressionEngine):
             raise OpError("this array's Number follows an expression", about=[op["body"]])
-        pieces_row = row_kind(arr) in ("point", "ortho") and getattr(getattr(arr, "Base", None), "SSPieces", False)
+        pieces_row = row_kind(arr) in ("point", "ortho", "polar_link") and getattr(getattr(arr, "Base", None), "SSPieces", False)
         if (getattr(self.assembly_of(source), "SSParentArray", "") == arr.Name and not pieces_row) \
                 or self.board(source).is_mirror:
             raise OpError("a row of assemblies changes its Number with Move ×N", about=[op["body"]])
@@ -552,7 +558,8 @@ class MoveActions:
         changed = []
         targets = dict.fromkeys(op["targets"])
         for t in op["targets"]:
-            for piece in self.pulled_pieces(self.body(t)):
+            board = self.body(t)
+            for piece in self.pulled_pieces(board) + self._loose_pieces(board):
                 if self.board(piece).unique_plan:
                     targets.setdefault(piece.BodyId)
         for t in targets:
@@ -615,8 +622,9 @@ class MoveActions:
         if is_source:
             parts = [p["id"] for p in entry.get("parts", ())]
             self.delete_draft_member(link, parts if row_kind(arr) == "ortho" else [*targets, *parts])
-        made, changed = [], []
-        for p in entry.get("parts", ()):
+        made, changed, cloned = [], [], {}
+        # a piece after the part it rides, so it can ride that part's own copy
+        for p in sorted(entry.get("parts", ()), key=lambda p: bool(p.get("pulled_from"))):
             if p.get("deleted"):
                 continue
             sub = self.doc.getObject(p["body_name"])
@@ -624,10 +632,13 @@ class MoveActions:
                 continue
             pid, placement = p["id"], station_pl.multiply(sub.Placement)
             label = p.get("label") or board_label(pid)
+            rides = False
             if pid in targets:
                 piece = self._clone_board(sub)
+                rides = self._ride_station_copy(piece, cloned)
                 self._name_board(piece, pid, label, placement)
                 self._drop_cloned_fit(piece)
+                cloned[sub.Name] = piece
                 changed.append(pid)
             else:
                 piece = self.new_link(sub, pid, placement, array=array, index=index)
@@ -640,7 +651,7 @@ class MoveActions:
                              SSHidden=bool(p.get("hidden", False)))
             if p.get("pulled_from"):
                 self._set_or_add(piece, SSPulledFrom=p["pulled_from"])
-            if not is_source:
+            if not is_source and not rides:
                 self.follow_row_slot(piece, arr, index, station, extra_offset=sub.Placement.Base)
             made.append(piece)
         if not is_source:
@@ -652,6 +663,36 @@ class MoveActions:
             self.op_make_assembly({"targets": [o.BodyId for o in made], "new_id": aid,
                                    "name": entry.get("assembly_label", "") or aid})
         return changed
+
+    def _ride_station_copy(self, piece, cloned):
+        """A unique station's piece attached to a part of its row's Part rides that part's own unique copy, so it
+        moves with it wherever the row puts it (H675); one whose part stays linked is placed by the row's slot."""
+        support = getattr(piece, "AttachmentSupport", None)
+        if not support or str(getattr(piece, "MapMode", "Deactivated")) == "Deactivated":
+            return False
+        board = cloned.get(support[0][0].Name)
+        if board is None:
+            if getattr(support[0][0], "SSRole", "") == "component-part":
+                piece.MapMode = "Deactivated"      # out of the Part's scope from here: the slot places it
+            return False
+        piece.AttachmentSupport = [(board, support[0][1])]
+        return True
+
+    def _ride_unique_board(self, copy, link):
+        """A loose copy's piece made unique (H675) rides the face of its board's own unique copy; if its board is
+        still a link, the piece follows that link (returned) instead of the shared definition's face."""
+        support = getattr(copy, "AttachmentSupport", None)
+        board_id = getattr(link, "SSPulledFrom", "")
+        if not support or not board_id or str(getattr(copy, "MapMode", "Deactivated")) == "Deactivated":
+            return None
+        board = self.bodies().get(board_id)
+        if board is None:
+            return None
+        if self.board(board).is_plain_body:
+            copy.AttachmentSupport = [(board, support[0][1])]
+            return None
+        copy.MapMode = "Deactivated"
+        return board if self.board(board).is_link else None
 
     def _unique_pattern_station(self, ref, targets, assembly, siblings):
         """A56, a LinearPattern or PolarPattern station: the slot leaves the pattern (merging its gaps in Spacings) and
@@ -696,13 +737,26 @@ class MoveActions:
             body.BodyId = successor.BodyId
         return [t]
 
+    def _loose_pieces(self, board):
+        """The links of a piece pulled off a loose linked copy that ride `board` (A73, H675)."""
+        if not self.board(board).is_link:
+            return []
+        return [o for o in self.frame_followers(board) if getattr(o, "SSPulledFrom", "") == board.BodyId
+                and getattr(o, "BodyId", "") and self.board(o).is_link]
+
     def _unique_link(self, ref, targets, assembly, siblings):
         """A linked copy: a copy of its definition replaces the link, in its assembly, row and mirrors."""
         link, t = ref.obj, ref.id
         dfn = link.LinkedObject
+        world = link.Placement.multiply(dfn.Placement) if getattr(link, "LinkTransform", False) else link.Placement
         heirs = self.promote_row_sources(link, targets)
         copy = self._clone_board(dfn)
-        self._name_board(copy, t, link.Label, link.Placement)
+        rides = self._ride_unique_board(copy, link)
+        self._name_board(copy, t, link.Label, world)
+        if rides is not None:
+            self.follow_frame(copy, rides, world)
+        for follower in self.frame_followers(link):
+            self.refollow_frame(follower, copy)
         if assembly is not None:
             assembly.removeObject(link)
             assembly.addObject(copy)
@@ -740,10 +794,39 @@ class MoveActions:
 
     def _clone_board(self, source):
         """A copy of a board's Body and everything it is built from, in no group or component."""
+        before = {o.Name for o in self.doc.Objects}
         copy = self.doc.copyObject(source, True)
         for holder in self.board(copy).holders:
             holder.removeObject(copy)
+        self._drop_copied_support(source, copy, before)
         return copy
+
+    def _drop_copied_support(self, source, copy, before):
+        """A copy with dependencies copies the board an attached piece rides (A61) as well: an orphan, hidden Body
+        the copy would ride from then on, frozen where the original was (the H665 challenger's unique rail's tenon
+        stayed behind on a recount). The copy rides what the original rides, and the orphan goes."""
+        support = getattr(source, "AttachmentSupport", None)
+        mine = getattr(copy, "AttachmentSupport", None)
+        if not support or not mine or mine[0][0] is support[0][0]:
+            return
+        orphan = mine[0][0]
+        if orphan.Name in before or orphan.TypeId != "PartDesign::Body":
+            return
+        copy.AttachmentSupport = [(support[0][0], mine[0][1])]
+        made = [o for o in self.doc.Objects if o.Name not in before]
+        doomed = {orphan.Name} | {o.Name for o in orphan.OutListRecursive if o.Name not in before}
+        if any(d.Name not in doomed for n in doomed for d in self.doc.getObject(n).InList if d.Name not in before
+               and d.Name not in doomed and d is not orphan) or not all(o.Name in doomed or o is copy
+                                                                     or o in copy.OutListRecursive for o in made):
+            pass   # something of the copy's own still uses it: keep it (the copy rides the original even so)
+        else:
+            while doomed:      # what others depend on first, its dependents after (deletion.remove_unneeded)
+                doomed = {n for n in doomed if self.doc.getObject(n) is not None}
+                ready = [n for n in doomed if not any(d.Name in doomed for d in self.doc.getObject(n).OutList
+                                                      if d.Name != n)]
+                for n in ready or list(doomed):
+                    self.doc.removeObject(n)
+                    doomed.discard(n)
 
     def _name_board(self, copy, bid, label, placement):
         """Make a cloned Body the board `bid`."""

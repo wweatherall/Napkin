@@ -102,7 +102,79 @@ func _inside_member() -> void:
 	harness._ok("H665 Option pressed before the pull joins it, on every board",
 		joined.type == "push_pull" and row.all(func(r): return is_equal_approx(after[r].volume_mm3, b[r].volume_mm3 + 3600.0)),
 		[joined, row.map(func(r): return after[r].volume_mm3)])
+	# H675: Move's copy and Rotate's copy of the piece, still inside the row, are on every board too
+	m.set_tool("select")
+	await harness._key(KEY_ESCAPE)                                   # out of the board, as William would,
+	await harness._double_click_at(Vector3(228, 25, 30))            # then into its piece
+	harness._ok("H675 a double-click on the piece enters it, still inside the row",
+		m.sel.context.begins_with("component:"), [m.sel.context, pull.get("body", "")])
+	await harness._grab(Vector3(228, 25, 30))
+	await harness._key(KEY_ALT)
+	await harness._key(KEY_LEFT)                                     # lock green
+	await harness._drag_to(Vector3(235, 45, 30), 6)
+	await harness._type("20\n")
+	await harness._wait_wave()
+	var copied: Dictionary = m.doc.ops.back()
+	harness._ok("H675 Move's copy inside the row goes on every board", copied.type == "move" and copied.get("copy", false)
+		and copied.get("detach", false) and _pieces_of(4800.0) == 8, [copied, _pieces_of(4800.0)])
+	m.set_tool("select")
+	m.sel.set_selection([pull.get("body", "")])
+	m.set_tool("rotate")
+	await harness._frames(1)
+	await harness._key(KEY_ALT)
+	await harness._click_at(Vector3(215, 12, 30))
+	await harness._click_at(Vector3(235, 12, 30))
+	await harness._type("90\n")
+	await harness._wait_wave()
+	var turned: Dictionary = m.doc.ops.back()
+	harness._ok("H675 Rotate's copy inside the row goes on every board", turned.type == "rotate" and turned.get("copy", false)
+		and turned.get("detach", false) and _pieces_of(4800.0) == 12, [turned, _pieces_of(4800.0)])
 	await harness._key(KEY_ESCAPE)
+	await _loose_piece()
+
+
+func _pieces_of(volume: float) -> int:
+	return harness._bodies().values().filter(func(b): return is_equal_approx(b.volume_mm3, volume)).size()
+
+
+func _loose_piece() -> void:
+	"""H675 (I103 (3), A73): a loose linked copy has no outside, so a piece pulled off one is on every copy, and Make
+	Unique takes the piece along with its board."""
+	var plank := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+	await harness._fresh("loose_piece", plank + [
+		{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [200, 0, 0], "copy": true, "new_ids": ["b2"]},
+		{"id": "mv2", "type": "move", "targets": ["b1"], "vector": [0, 150, 0], "copy": true, "new_ids": ["b3"]}])
+	await harness._view(Vector3(150, 100, 18), -25, -55, 1.0)
+	await harness._rect(Vector3(215, 12, 18), Vector3(235, 32, 18), "20,20")
+	await harness._push(Vector3(225, 22, 18), Vector3(225, 22, 30), "12")
+	await harness._wait_wave()
+	var pull: Dictionary = m.doc.ops.back()
+	harness._ok("H675 a piece pulled off a loose linked copy is on every copy, each at its own board's place",
+		pull.type == "new_board" and _pieces_of(4800.0) == 3 and _each_on(pull).size() == 1,
+		[pull, _pieces_of(4800.0), _each_on(pull)])
+	m.set_tool("push")
+	await harness._drag_to(Vector3(275, 25, 18), 4)
+	await harness._key(KEY_U)
+	await harness._wait_wave()
+	var unique_op: Dictionary = m.doc.ops.back()
+	harness._ok("H675 U on that copy keeps its piece on it, and the others' pieces stay",
+		unique_op.type == "make_unique" and _pieces_of(4800.0) == 3 and _each_on(pull).size() == 1,
+		[unique_op, _each_on(pull)])
+
+
+func _each_on(pull: Dictionary) -> Dictionary:
+	"""Each piece's place on its own board (the pull's board, and each copy's), as a set."""
+	var on := {pull.get("support", ""): pull.get("body", "")}
+	on.merge(pull.get("copies", {}))
+	var out := {}
+	for board in on:
+		var pb: Array = harness._bbox(on[board])
+		var rb: Array = harness._bbox(board)
+		if pb.is_empty() or rb.is_empty():
+			out["missing " + str(on[board])] = true
+			continue
+		out[str([snappedf(pb[0] - rb[0], 0.01), snappedf(pb[1] - rb[1], 0.01), snappedf(pb[2] - rb[2], 0.01)])] = true
+	return out
 
 
 func _offsets(pieces: Array, row: Array) -> Dictionary:

@@ -3,6 +3,7 @@
 Auto-discovered `MirrorActions`: linked sources need a compound wrapper to preserve placement; always use
 `mirror_source()` rather than assuming `.Source` is the board. Moving the mirror plane itself is not implemented."""
 import FreeCAD as App
+from board_kinds import is_array_assembly
 from common import OpError, add_props, board_label, unit, vec
 from naming import set_label
 
@@ -38,7 +39,10 @@ class MirrorActions:
             link.SSRole = "source"
             link.Visibility = False
             add_props(link, SSMirrorOf=src.BodyId)
-            self.follow_row_slot(link, src.arr, src.SSArrayIndex, src._entry.get("station", ""))
+            # A part of a row's component sits off the station's origin by its own place in the component (move.py
+            # does the same for a copied station's pieces); without it the mirror lands at the component's corner.
+            extra = lo.Placement.Base if src._part is not None else None
+            self.follow_row_slot(link, src.arr, src.SSArrayIndex, src._entry.get("station", ""), extra_offset=extra)
             src = link
         parent = src.getParentGeoFeatureGroup()
         if parent != owner:
@@ -143,6 +147,8 @@ class MirrorActions:
                 src.Label = f"{t} (unflipped)"
                 src.Visibility = False
             home = self.assembly_of(src)
+            if is_array_assembly(home):     # a row's station (H665's Part rows): no group to put the mirror in
+                home = None
             owner = home if getattr(home, "TypeId", "") == "App::Part" and home not in components else None
             m = self.doc.addObject("Part::Mirroring", "Mirror")
             if owner is not None:

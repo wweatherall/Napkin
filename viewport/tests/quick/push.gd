@@ -997,7 +997,8 @@ func _check_separate_icon_and_selection() -> void:
 	harness._ok("clicking the pulled separate piece selects only that board",
 		sel.selection == [piece], [piece, sel.selection])
 
-	# Also when pulling off a loose linked copy (has siblings, no assembly): stays an individual board.
+	# Off a loose linked copy (has siblings, no assembly; I103 (3), A73, H675): no group, and the piece is on every
+	# copy, the two pieces linked as the boards are.
 	var linked := (
 		harness._plank(1, Vector3.ZERO, Vector3(100, 60, 18))
 		+ [{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [160, 0, 0], "copy": true, "new_ids": ["b2"]}]
@@ -1009,11 +1010,13 @@ func _check_separate_icon_and_selection() -> void:
 	await harness._wait_wave()
 	var linked_op: Dictionary = doc.ops.back()
 	var linked_piece: String = linked_op.get("body", "")
-	harness._ok("pulling a separate piece off a loose linked copy stays an individual board",
+	var twin: String = linked_op.get("copies", {}).get(harness.id("b2"), "")
+	harness._ok("a separate piece off a loose linked copy joins no group and is on both copies, linked",
 		linked_op.get("type") == "new_board" and linked_op.get("support") == harness.id("b1")
 		and not linked_op.has("group") and not linked_op.get("share_piece", false)
-		and sel.body_assembly.get(linked_piece, "") == "" and sel.unit_of(linked_piece).get("bodies") == [linked_piece],
-		[linked_op, sel.body_assembly, sel.unit_of(linked_piece)])
+		and sel.body_assembly.get(linked_piece, "") == "" and twin != "" and harness._bodies().has(twin)
+		and sel.body_family.get(linked_piece, "") != "" and sel.body_family.get(linked_piece, "") == sel.body_family.get(twin, "x"),
+		[linked_op, sel.body_assembly, sel.body_family])
 
 
 func _share_edge_cases() -> void:

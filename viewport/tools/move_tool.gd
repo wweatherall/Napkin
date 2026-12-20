@@ -921,8 +921,9 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 				ids.append(ctx.document.next_id("a"))
 			groups[aid] = ids if count > 1 else ids[0]
 		op["groups"] = groups
-	if not copy and (ctx.selection.context().begins_with("row:") or ctx.selection.context().begins_with("component:")):
-		op["detach"] = true                          # inside an entered array a copy moves alone (I32)
+	if ctx.selection.context().begins_with("row:") or ctx.selection.context().begins_with("component:"):
+		# inside an entered array a moved copy moves alone (I32); a new copy goes on every copy (A73, H675)
+		op["detach"] = true
 	var offsets := _move_offsets(vec, count, divide, copy)
 	var made := []
 	if copy:

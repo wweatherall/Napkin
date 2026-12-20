@@ -542,31 +542,103 @@ class PushActions:
         Returns the boards that changed, or None when `on` isn't in a straight row (the piece lands once)."""
         member = self.body(on)
         ref = self.board(member)
-        if not ref.is_station:      # a loose linked copy's piece still lands once (a Join reaches every copy)
+        if ref.kind == "link" and self.linked_instances(member):
+            return self._piece_on_every_link(piece, member, ref, world_face, normal, pose, copies)
+        into = self._into_row_part(member)
+        if into is None:
             return None
-        arr = member.arr
-        kind = row_answers(arr)
-        if ref.kind not in ("linear_station", "ortho_station", "point_station"):
-            return None             # a turned row's piece still lands once, for now (a Join reaches every copy)
-        board_body = ref.definition
-        if kind.on_host:            # a LinearPattern row: the Body is at its first copy's place, in the world
-            frame = board_body.Placement
-        else:                       # a Draft row: each part sits in the Part at the origin
-            frame = board_body.Placement if self._row_part(arr) else App.Placement()
-        to_def = frame.multiply(ref.world_placement.inverse())
+        arr, comp, board_body, to_def = into
         face = world_face.copy()
         face.Placement = to_def.multiply(face.Placement)
         piece.Placement = to_def.multiply(piece.Placement)
-        if kind.on_host:
-            arr = self._row_of_part(arr)
-        comp = self._row_part(arr)
-        if comp is None:
-            comp = self._part_for_row(board_body)
-            arr.Base = comp
         piece.SSRole = "component-part"
         comp.addObject(piece)
         self.attach_pulled_piece(piece, board_body, face, to_def.Rotation.multVec(normal), to_def.multiply(pose))
         return self.join_row_part(arr, piece, board_body, on, piece.BodyId, copies, pulled=True)
+
+    def _into_row_part(self, member):
+        """The one way into what a row repeats (A73, I118): the row `member` stands in, as a row of an App::Part
+        (made now if it repeats one Body: a LinearPattern or PolarPattern row turns into a Draft row of the Part,
+        no board moved). Returns (row, Part, the part `member` is, world -> the Part's frame at `member`'s station),
+        or None when `member` isn't a station of such a row."""
+        ref = self.board(member)
+        if not ref.is_station or ref.kind not in ("linear_station", "ortho_station", "point_station",
+                                                  "polar_station", "polar_link_station"):
+            return None
+        arr = member.arr
+        kind = row_answers(arr)
+        board_body = ref.definition
+        if kind.on_host:            # a Linear- or PolarPattern row: the Body is at its first copy's place, in the world
+            frame = board_body.Placement
+        else:                       # a Draft row: each part sits in the Part at the origin
+            frame = board_body.Placement if self._row_part(arr) else App.Placement()
+        to_def = frame.multiply(ref.world_placement.inverse())
+        if kind.on_host:
+            arr = self._row_of_part(arr) if kind.step == "pattern" else self._polar_row_of_part(arr)
+        comp = self._row_part(arr)
+        if comp is None:
+            comp = self._part_for_row(board_body)
+            arr.Base = comp
+        return arr, comp, board_body, to_def
+
+    def copy_in_row(self, op, turns):
+        """Move's Copy or Rotate's copy made inside a row (op `detach`) goes into what the row repeats, so every copy
+        has it, as a piece pulled there does (A73, H675): a link in the row's Part to the part copied, placed by
+        each of `turns` (world placements, one per new copy). None when a target isn't a station of a row."""
+        if not op.get("detach") or not op.get("targets"):
+            return None
+        sources = [self.body(t) for t in op["targets"]]
+        if not all(self.board(s).is_station and self.board(s).kind in (
+                "linear_station", "ortho_station", "point_station", "polar_station", "polar_link_station")
+                for s in sources):
+            return None
+        new_ids = list(op.get("new_ids", []))
+        changed = []
+        for src in sources:
+            bid = src.BodyId
+            src = self.body(bid)            # an earlier target's conversion makes new stations
+            world = self.board(src).world_placement
+            arr, comp, sub, to_def = self._into_row_part(src)
+            for k, turn in enumerate(turns):
+                nid = new_ids.pop(0) if new_ids else f"{bid}_{k + 2}"
+                link = self.doc.addObject("App::Link", "Copy")
+                link.LinkedObject = sub
+                comp.addObject(link)
+                link.Placement = to_def.multiply(turn).multiply(world)
+                set_label(link, board_label(nid))
+                add_props(link, BodyId="", SSRole="component-part", SSHidden=False)
+                self.doc.recompute()
+                changed += self.join_row_part(arr, link, sub, bid, nid, {})
+        return list(dict.fromkeys(changed))
+
+    def _piece_on_every_link(self, piece, member, ref, world_face, normal, pose, copies):
+        """A loose linked copy has no outside (I103 (3)): its piece is drawn on the shared definition. The piece's
+        Body rides the definition's face, hidden, as the boards' definition is, and every copy gets a link to it
+        that follows its own board (Placement = the board's, the piece's own place kept: LinkTransform), so a
+        later change to the piece or the board shows on all of them (A73, H675)."""
+        dfn = ref.definition
+        to_def = dfn.Placement.multiply(member.Placement.inverse())
+        face = world_face.copy()
+        face.Placement = to_def.multiply(face.Placement)
+        piece.Placement = to_def.multiply(piece.Placement)
+        self.attach_pulled_piece(piece, dfn, face, to_def.Rotation.multVec(normal), to_def.multiply(pose))
+        pid = piece.BodyId
+        piece.SSRole = "definition"
+        piece.Visibility = False
+        changed = []
+        for anchor in [member, *self.linked_instances(member)]:
+            aid = anchor.BodyId
+            nid = pid if anchor is member else (copies.get(aid) or self.linked_pull_id("piece", pid, aid))
+            link = self.new_link(piece, nid, anchor.Placement)
+            link.LinkTransform = True
+            set_label(link, board_label(nid))
+            add_props(link, SSPulledFrom=aid)
+            self.follow_frame(link, anchor, anchor.Placement.multiply(dfn.Placement.inverse()))
+            if (asm := self.assembly_of(anchor)) is not None:
+                asm.addObject(link)
+                self.bind_assembly_member(link, asm)
+            changed += [aid, nid]
+        return changed
 
     def join_row_part(self, arr, new_obj, anchor_body, drawn_on, new_id, copies, pulled=False):
         """A board made inside a station of a row of an App::Part is now one of the Part's parts (A73, H665): every
@@ -597,8 +669,8 @@ class PushActions:
         sources = [self.body(t) for t in op["targets"]]
         if op.get("replace") or not sources or not all(
                 self.board(s).is_station and s._part is not None and self._row_part(s.arr) is not None
-                for s in sources):
-            return None
+                for s in sources) or len({(s.arr.Name, s.slot_idx) for s in sources}) > 1:
+            return None     # parts of several stations: the row itself, mirrored from outside (H675)
         new_ids = list(op.get("new_ids", []))
         p, n = vec(op["plane"]["point"]), unit(vec(op["plane"]["normal"]))
         changed = []
@@ -725,6 +797,60 @@ class PushActions:
             c.Visibility = False
             add_props(c, SSRole="mirror-input")
             m.Source = c
+        return pa
+
+    def _polar_row_of_part(self, pp):
+        """_row_of_part for a turned row: a PolarPattern row becomes a Draft polar Link Array of an App::Part holding
+        its Body, the Body left where it is (an attached one too). The Part and the array sit at the origin, so the
+        pattern's axis, in the Body's frame, goes into the world (H675)."""
+        import Draft
+        App.setActiveDocument(self.doc.Name)
+        body = row_host(pp)
+        where = body.Placement
+        row_label, pp_name, pp_op, pp_source = pp.Label, pp.Name, pp.SSOp, pp.SSSource
+        pp_dist = bool(getattr(pp, "Distributed", False))
+        step_angle = self.polar_row_step(pp)
+        entries = self.draft_entries(pp)
+        ax_obj = pp.Axis[0] if getattr(pp, "Axis", None) else None
+        centre = V(ax_obj.Placement.Base) if ax_obj is not None else V()
+        axis = ax_obj.Placement.Rotation.multVec(V(0, 0, 1)) if ax_obj is not None else V(0, 0, 1)
+        if getattr(pp, "Reversed", False):
+            axis = -axis
+        outside = outside_dependents(pp)
+        post_pattern = self.take_post_pattern_pushes(body, pp)
+        self.repoint_through(outside, pp_name, body)
+        asm = self.assembly_of(body)
+        self._strip_pattern(body, pp, ax_obj, pp_source)
+        body.Placement = where                      # _strip_pattern zeroes it: here it stays put
+        body.Visibility = True
+        comp = self._part_for_row(body)
+        n_total = max((int(e.get("index", i)) for i, e in enumerate(entries)), default=0) + 1
+        full = n_total > 1 and abs(abs(step_angle * n_total) - 360.0) < 1e-6
+        total = step_angle * n_total if full else step_angle * max(n_total - 1, 1)
+        new_entries = []
+        for e in entries:
+            e = dict(e)
+            e.pop("nudge", None)
+            e["station"] = ""
+            new_entries.append(e)
+        pa = Draft.make_polar_array(comp, number=n_total, angle=total, center=where.multVec(centre), use_link=True)
+        pa.Axis = where.Rotation.multVec(axis)
+        pa.Label = row_label
+        pa.AlwaysSyncPlacement = True
+        pa.ExpandArray = False
+        add_props(pa, SSRole="array", SSArrayKind="polar_link", SSOp=pp_op, SSSource=pp_source,
+                  Distributed=pp_dist, SSStepAngle=float(step_angle), SSSpanAngle=float(total),
+                  SSMembers=json.dumps(new_entries, separators=(",", ":")))
+        if asm is not None:
+            asm.removeObject(body)
+            asm.addObject(pa)
+            self.bind_row_to_assembly(pa, asm)
+        for o in list(self.doc.Objects):
+            if getattr(o, "SSArray", "") == pp_name:
+                o.SSArray = pa.Name
+                self.follow_row_slot(o, pa, int(getattr(o, "SSArrayIndex", 0)))
+        self.restore_post_pattern_pushes(pa, post_pattern, outside)
+        self.rebind_outside_row(outside, body, pa)
         return pa
 
     @staticmethod
