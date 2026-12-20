@@ -482,7 +482,16 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
 | T427 | Merge tool follow-ups from H648: (1) a response that says 'Completes: none' (partial jo... | Open |
-| T428 | Move the org-only Work items and the org proposals to comitatus (H650's last two items,... | Open |
+| T429 | Coder work patterns and a live dashboard: who completes jobs when (bursts and breaks pe... | Open |
+| T430 | New file doesn't open: William tried twice (bundle 2026-12-19 200626) | Open |
+| T431 | Typed numbers after a pull: the typed length ignores the pulled direction, and typing s... | Open |
+| T432 | Snapping and pointer feel: over-eager snap capture, jumpy movement, scroll caught under... | Open |
+| T433 | Selection and context bugs: something deleted by itself, right-click Hide doesn't hide,... | Open |
+| T434 | Rectangles on faces: arrow keys pick the sketch plane as they do for lines, and drawing... | Open |
+| T435 | Components and instances, as William met them: why the top rail follows the style, why ... | Open |
+| T436 | Model history names what each step made: 'made rectangle', 'pulled prism', 'made array'... | Open |
+| T437 | Tenons: mirroring a tenon across the middle of another board didn't work, and William c... | Open |
+| T438 | Guide looks: a proposal with five different looks for guidelines, keeping that they fee... | Open |
 
 ## Tunables
 

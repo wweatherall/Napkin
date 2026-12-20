@@ -499,6 +499,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T424 | Fewer commits: squash-merge each job (one commit on main with its records), keep high-f... | Done |
 | T425 | Finish the migration: apply the records move (BOARD, briefs, job stats, feedback, follo... | Done |
 | T426 | Straggler sweep after the migration: find org files, stale tool paths and leftovers sti... | Done |
+| T428 | Move the org-only Work items and the org proposals to comitatus (H650's last two items,... | Done |
 
 ## Details
 
