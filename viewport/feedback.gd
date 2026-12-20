@@ -4,6 +4,7 @@ extends RefCounted
 ## Records the last 60 s or 300 key presses and releases and ~20 Hz mouse path + clicks/wheel/trackpad pans in memory
 ## only. Each pointer entry carries the modifiers held, the snap the tool showed after it (kind and the marker's screen
 ## position), the tip when it changed and the camera when it changed (H655), so a replay can start from any entry.
+## Left clicks capture the tool mode before dispatch. Camera changes are also sampled independently for 10 s (H671).
 ## Opening freezes the buffers, captures the viewport screenshot before showing the dialog, and
 ## Send writes note.txt, screenshot.png, input.json, state.json, ops.json, worker.log, godot.log,
 ## and session_notes.json to ~/Documents/Napkin/Feedback/<YYYY-MM-DD HHMMSS>/.
@@ -13,6 +14,8 @@ const MAX_KEYS := 300
 const MAX_MOUSE := 2048
 const MAX_AGE_MS := 60000
 const MOUSE_SAMPLE_MS := 50
+const CAMERA_MS := 10000
+const CAMERA_SAMPLE_MS := 50
 const LOG_TAIL_LINES := 200
 const MARKUP_COLOR := Color("#FF2D95")
 const MARKUP_WIDTH := 3.0
@@ -29,6 +32,9 @@ var _pick_fn: Callable
 var _say_status_fn: Callable
 var _pres            # the presenter: the snap marker's kind (H655)
 var _rig             # the camera rig: target, yaw, pitch, dist (H655)
+var _tools: Dictionary
+var _camera: Array = []
+var _camera_tick := -1
 var _pan_sum := Vector2.ZERO
 var _last_pan_ms := -1000
 
@@ -81,6 +87,9 @@ func _init(main, doc, sel, measure, worker, ui, rejections, pick_fn: Callable, s
 
 func bind_ui(root: Control) -> void:
 	_ui_root = root
+	_tools = m.tools
+	if _rig != null:
+		root.get_tree().process_frame.connect(_sample_camera)
 
 
 func is_open() -> bool:
@@ -168,7 +177,8 @@ func record_zoom(e: InputEvent, before: float, after: float) -> void:
 func _push_mouse(kind: String, pos: Vector2, button_name: String, factor: float, now_ms: int, mods := []) -> void:
 	var board := ""
 	var face := []
-	if m.cam != null and _ui != null and _ui.is_over_view(pos):
+	var over_view: bool = m.cam != null and _ui != null and _ui.is_over_view(pos)
+	if over_view:
 		var hit: Dictionary = _pick_fn.call(pos)
 		if hit.get("hit", false):
 			board = str(hit.get("body", ""))
@@ -184,10 +194,35 @@ func _push_mouse(kind: String, pos: Vector2, button_name: String, factor: float,
 		"board": board,
 		"face": face,
 	}
-	if not mods.is_empty(): _mouse[_mouse_head]["mods"] = mods
+	if over_view and button_name == "left":
+		_record_mode(_mouse[_mouse_head], str(m.tool))
+	if not mods.is_empty() or kind in ["press", "release"]: _mouse[_mouse_head]["mods"] = mods
 	_after_event.call_deferred(_mouse_head, now_ms)    # once the tool and the camera have taken the event
 	_mouse_head = (_mouse_head + 1) % MAX_MOUSE
 	_mouse_count = mini(_mouse_count + 1, MAX_MOUSE)
+
+
+func _record_mode(entry: Dictionary, id: String) -> void:
+	# Before dispatch: a finishing press (or a drag release) can reset the tool in this same frame.
+	var tool = _tools.get(id)
+	if tool == null: return
+	match id:
+		"push":
+			var mode: String = tool.variant()
+			if mode in ["separate", "join"]:
+				entry["mode"] = "separate" if tool._separate_now() else "join"
+				entry["flipped"] = entry.mode != mode
+				if tool.state.has("edge_fit") and not tool.state.get("tie_only", false):
+					entry["fit"] = tool.FIT_MODES[tool.state.get("fit_mode", 0)]
+			else:
+				entry["mode"] = mode
+		"move":
+			entry["mode"] = tool.variant()
+		"rotate":
+			entry["mode"] = "copy" if tool.copy else "rotate"
+		_: return
+	entry["tool"] = id
+	entry["active"] = tool.in_gesture()
 
 
 func _after_event(slot: int, t_ms: int) -> void:
@@ -202,9 +237,44 @@ func _after_event(slot: int, t_ms: int) -> void:
 		entry["snap_at"] = [roundi(at.x), roundi(at.y)]
 	if m.ui_tip != null and m.ui_tip.visible: entry["tip"] = m.ui_tip.text
 	if _rig != null:
-		var t: Vector3 = _rig.target
-		entry["cam"] = [snappedf(t.x, 1e-5), snappedf(t.y, 1e-5), snappedf(t.z, 1e-5), snappedf(rad_to_deg(_rig.yaw), 1e-4),
-			snappedf(rad_to_deg(_rig.pitch), 1e-4), snappedf(_rig.dist, 1e-5)]
+		entry["cam"] = _camera_pose()
+
+
+func _camera_pose() -> Array:
+	var t: Vector3 = _rig.target
+	return [snappedf(t.x, 1e-5), snappedf(t.y, 1e-5), snappedf(t.z, 1e-5), snappedf(rad_to_deg(_rig.yaw), 1e-4),
+		snappedf(rad_to_deg(_rig.pitch), 1e-4), snappedf(_rig.dist, 1e-5)]
+
+
+func _sample_camera() -> void:
+	if _open: return
+	var now := Time.get_ticks_msec()
+	# First frame in each 50 ms interval. Adjacent intervals are at most 99 ms apart.
+	@warning_ignore("integer_division")
+	var tick := now / CAMERA_SAMPLE_MS
+	if tick == _camera_tick: return
+	_camera_tick = tick
+	# Keep the last stationary pose as the starting point, even after a long pause.
+	var pose := _camera_pose()
+	if _camera.is_empty() or _camera.back().cam != pose:
+		_camera.append({"t_ms": now, "cam": pose})
+	_trim_camera(_camera, now)
+
+
+static func _trim_camera(path: Array, now: int) -> void:
+	while path.size() > 1 and path[1].t_ms <= now - CAMERA_MS:
+		path.pop_front()
+	path[0].t_ms = maxi(path[0].t_ms, now - CAMERA_MS)
+
+
+func _camera_path(now: int) -> Array:
+	if _rig == null: return []
+	var path := _camera.duplicate(true)
+	var pose := _camera_pose()
+	if path.is_empty() or path.back().cam != pose:
+		path.append({"t_ms": now, "cam": pose})
+	_trim_camera(path, now)
+	return path
 
 
 static func _changes_only(mouse: Array) -> Array:
@@ -235,6 +305,7 @@ func open() -> void:
 		img = vp.get_texture().get_image()
 	_snapshot = {
 		"open_ms": open_ms,
+		"camera": _camera_path(open_ms),
 		"keys": _ordered_recent(_keys, _key_head, _key_count, open_ms),
 		"mouse": _changes_only(_ordered_recent(_mouse, _mouse_head, _mouse_count, open_ms)),
 		"image": img,
@@ -299,10 +370,11 @@ func send() -> String:
 			_render_markup(img).save_png(bundle_dir.path_join("markup.png"))
 	var input_data := {
 		"opened_ms": int(_snapshot.get("open_ms", send_ms)) - send_ms,
+		"camera": _relative_times(_snapshot.get("camera", []), send_ms),
 		"keys": _relative_times(_snapshot.get("keys", []), send_ms),
 		"mouse": _relative_times(_snapshot.get("mouse", []), send_ms),
 	}
-	_write_json(bundle_dir.path_join("input.json"), input_data)
+	_write_text(bundle_dir.path_join("input.json"), JSON.stringify(input_data))
 	_write_json(bundle_dir.path_join("state.json"), _snapshot.get("state", {}))
 	_write_json(bundle_dir.path_join("ops.json"), {
 		"total_ops": int(_snapshot.get("total_ops", 0)),
@@ -786,10 +858,12 @@ static func _write_json(path: String, data) -> void:
 
 static func _mods(e: InputEventWithModifiers) -> Array:
 	var out: Array = []
-	if e.meta_pressed: out.append("cmd")
-	if e.ctrl_pressed: out.append("ctrl")
-	if e.shift_pressed: out.append("shift")
-	if e.alt_pressed: out.append("alt")
+	# Some mouse drivers omit a held modifier on the button event (see CameraRig.shift_held).
+	var pointer := e is InputEventMouse
+	if e.meta_pressed or (pointer and Input.is_key_pressed(KEY_META)): out.append("cmd")
+	if e.ctrl_pressed or (pointer and Input.is_key_pressed(KEY_CTRL)): out.append("ctrl")
+	if e.shift_pressed or (pointer and Input.is_key_pressed(KEY_SHIFT)): out.append("shift")
+	if e.alt_pressed or (pointer and Input.is_key_pressed(KEY_ALT)): out.append("alt")
 	return out
 
 

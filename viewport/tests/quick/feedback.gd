@@ -256,7 +256,61 @@ func run() -> void:
 	harness._ok("replay_bundle.py rebuilds the quick-test bundle to the same boards (count and bounds)",
 		replay_rc == 0 and bounds_ok, [replay_rc, replayed_boards.size(), live_boards.size()])
 
+	await _pull_and_orbit(fb, doc, m.camera_rig)
 	fb.output_dir = ""
+
+
+func _pull_and_orbit(fb, doc, rig) -> void:
+	await harness._fresh("feedback_pull", harness._plank(1, Vector3.ZERO, Vector3(300, 200, 18)))
+	await harness._view(Vector3(150, 100, 20), -30, -40, 1.0)
+	await harness.get_tree().physics_frame
+	# Both toggles persist after the key comes up. Cancel each gesture before committing anything.
+	for key in [KEY_M, KEY_Q]:
+		await harness._key(key)
+		await harness._key(KEY_ALT)
+		if key == KEY_M: await harness._key(KEY_SHIFT)
+		await harness._click_at(Vector3(125, 75, 18))
+		await harness._key(KEY_ESCAPE)
+	await harness._rect(Vector3(100, 50, 18), Vector3(150, 100, 18), "50,50")
+	await harness._key(KEY_P)
+	await harness._click_at(Vector3(125, 75, 18))
+	await harness._drag_to(Vector3(125, 75, 65), 4)
+	await harness._key_state(KEY_ALT, true)
+	await harness._press()
+	await harness._key_state(KEY_ALT, false)
+	await harness._wait_wave()
+	# Orbit, then change pitch without sending any pointer input.
+	var orbit := InputEventPanGesture.new()
+	orbit.position = harness._cursor().position
+	orbit.delta = Vector2(3, 0)
+	await harness._deliver([orbit])
+	var yaw := rad_to_deg(rig.yaw)
+	await harness._wait_until(func(): return not fb._camera.is_empty() and is_equal_approx(fb._camera.back().cam[3], yaw), 2000, "orbit sampled")
+	rig.pitch = deg_to_rad(-27)
+	rig.update_camera()
+	await harness._wait_until(func(): return fb._camera.back().cam[4] == -27.0, 2000, "pitch sampled without input")
+	rig.pitch = deg_to_rad(-23)
+	rig.update_camera()
+	await harness._menu("feedback")
+	await harness._frames(2)
+	fb._text.text = "Option pull and orbit"
+	var bundle: String = fb.send()
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(bundle.path_join("input.json")))
+	var clicks: Array = data.mouse.filter(func(e): return e.kind == "press" and e.has("mode"))
+	harness._ok("H671: Move mirror copy and Rotate copy persist after the modifiers come up",
+		clicks.size() >= 4 and clicks[-4].tool == "move" and clicks[-4].mode == "mirror_copy" and clicks[-4].mods.is_empty()
+		and clicks[-3].tool == "rotate" and clicks[-3].mode == "copy" and clicks[-3].mods.is_empty(), clicks.slice(-4))
+	var pulls: Array = clicks.filter(func(e): return e.tool == "push")
+	harness._ok("H671: separate at start, Option held and toggled to join before the finishing click resets it",
+		doc.ops.back().type == "push_pull" and pulls.size() >= 2
+		and pulls[-2].mode == "separate" and not pulls[-2].flipped
+		and pulls[-1].mode == "join" and pulls[-1].flipped and pulls[-1].mods.has("alt"), pulls.slice(-2))
+	var path: Array = data.get("camera", [])
+	harness._ok("H671: last ten seconds include the orbit, an input-free intermediate view and the view at open",
+		yaw != -30 and path.size() >= 3 and path[0].t_ms >= data.opened_ms - 10000
+		and is_equal_approx(path[-3].cam[3], yaw) and path[-2].cam[4] == -27 and path[-1].cam[4] == -23,
+		path.slice(-3))
+	print("H671 bundle ", bundle)
 
 
 func _drag_preview(canvas: Control, local_pts: Array) -> void:
