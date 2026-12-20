@@ -19,13 +19,13 @@ const DEFAULTS := {
 		"EDGE_PT": 8.0,  # tunable [EDGE_PT; Preferences]: Line/grid snap radius on screen, points. (I18)
 		"INFER_DEG": 8.0,  # tunable [INFER_DEG; Preferences]: Drag within this many degrees of an axis's on-screen direction to stick to it. (I18)
 		"RELEASE_DEG": 12.0,  # tunable [RELEASE_DEG; Preferences]: Angle at which an inferred axis lets go (bigger than INFER_DEG so it doesn't flicker). (I18)
-		"DRAG_PX": 6.0,  # tunable [DRAG_PX; Preferences]: Rectangle, Push/Pull, Move: the cursor moving this far with the button down makes it a drag (ends on release). (I43)
+		"DRAG_PT": 6.0,  # tunable [DRAG_PT; Preferences]: Rectangle, Push/Pull, Move: the cursor moving this far (points) with the button down makes it a drag (ends on release). (I43)
 		"HOLD_MS": 300,  # tunable [HOLD_MS; Preferences]: Rectangle, Push/Pull, Move: a press held this long also counts as a drag. (I43)
-		"ARC_TANGENT_PX": 28.0,  # tunable [ARC_TANGENT_PX; Preferences]: How far, on screen in pixels, an arc's tangent end and tangent bulge at a corner (and the same-as-last start) catch the cursor. (I88)
+		"ARC_TANGENT_PT": 28.0,  # tunable [ARC_TANGENT_PT; Preferences]: How far, on screen in points, an arc's tangent end and tangent bulge at a corner (and the same-as-last start) catch the cursor. (I88)
 		"TRACKPAD_PX": 33.0,  # tunable [TRACKPAD_PX; Preferences]: Trackpad speed during orbit and pan. (I22)
 		"ZOOM_STEP": 0.88,  # tunable [ZOOM_STEP; Preferences]: Zoom per notch of a mouse wheel. Smooth-scrolling mice add up to the same per notch. (I30)
 		"GRID": 10.0,  # tunable [GRID; Preferences]: Grid snap step in millimetres. Its built-in value follows the displayed grid. (I03, I03b)
-		"TOOLBAR_ICON_PX": 30,  # tunable [TOOLBAR_ICON_PX; Preferences]: Toolbar icon size in pixels; the icons are redrawn and the bars grow at once when preferences.json changes. (I96, H327)
+		"TOOLBAR_ICON_PT": 30,  # tunable [TOOLBAR_ICON_PT; Preferences]: Toolbar icon size in points; the icons are redrawn and the bars grow at once when preferences.json changes. (I96, H327)
 		"TIE_LOCK_MS": 280,  # tunable [TIE_LOCK_MS; Preferences]: Milliseconds the tie gesture holds before locking. (I86, H343)
 		"TIE_CRUMBLE_MS": 450,  # tunable [TIE_CRUMBLE_MS; Preferences]: Milliseconds the tie crumbles when removed. (I86)
 		"AXIS_GAP_FRAC": 0.1,  # tunable [AXIS_GAP_FRAC; Preferences]: Width of each negative-axis gap as a fraction of its grid step. Zero draws solid axes. (T327)
@@ -37,19 +37,22 @@ const RANGES := {
 	"EDGE_PT": {"min": 2, "max": 60, "int": false},
 	"INFER_DEG": {"min": 1, "max": 30, "int": false},
 	"RELEASE_DEG": {"min": 1, "max": 45, "int": false},
-	"DRAG_PX": {"min": 1, "max": 40, "int": false},
+	"DRAG_PT": {"min": 1, "max": 40, "int": false},
 	"HOLD_MS": {"min": 50, "max": 2000, "int": true},
-	"ARC_TANGENT_PX": {"min": 2, "max": 80, "int": false},
+	"ARC_TANGENT_PT": {"min": 2, "max": 80, "int": false},
 	"TRACKPAD_PX": {"min": 5, "max": 200, "int": false},
 	"ZOOM_STEP": {"min": 0.5, "max": 0.99, "int": false},
 	"GRID": {"min": 0.1, "max": 1000, "int": false},
-	"TOOLBAR_ICON_PX": {"min": 16, "max": 48, "int": true},
+	"TOOLBAR_ICON_PT": {"min": 16, "max": 48, "int": true},
 	"TIE_LOCK_MS": {"min": 50, "max": 1000, "int": true},
 	"TIE_CRUMBLE_MS": {"min": 50, "max": 2000, "int": true},
 	"AXIS_GAP_FRAC": {"min": 0, "max": 0.5, "int": false},   # H450: 0 = solid axes; 0.5 = half of each step gone
 }
 
-const LEGACY_PT := {"SNAP_PX": "SNAP_PT", "EDGE_PX": "EDGE_PT"}
+# Old pixel keys, read as pixels / line_scale (H668, H682). TOOLBAR_ICON_PX was already points (the interface scales by
+# line_scale), so it is renamed, not divided.
+const LEGACY_PT := {"SNAP_PX": "SNAP_PT", "EDGE_PX": "EDGE_PT", "DRAG_PX": "DRAG_PT", "ARC_TANGENT_PX": "ARC_TANGENT_PT", "TOOLBAR_ICON_PX": "TOOLBAR_ICON_PT"}
+const LEGACY_SAME_UNIT := ["TOOLBAR_ICON_PX"]
 
 var _values: Dictionary = DEFAULTS.duplicate(true)
 var _has_disk_state := false
@@ -162,7 +165,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 				var new_k: String = LEGACY_PT[old_k]
 				if raw_tuning.has(old_k) and not raw_tuning.has(new_k):
 					var v = raw_tuning[old_k]
-					norm_tuning[new_k] = float(v) / scale if (typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT) else v
+					norm_tuning[new_k] = float(v) / scale if (typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT) and not LEGACY_SAME_UNIT.has(old_k) else v
 			next_tuning = {}
 			var release_ok := true
 			for k in DEFAULTS["tuning"]:

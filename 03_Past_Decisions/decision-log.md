@@ -496,7 +496,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T449 | Array edits, the rest after H665: a separate piece on loose linked copies and turned ro... | On the board (H675) |
 | T454 | Modes you can see (I-ruling of 2026-12-20 on modifier keys): every Option/Shift mode to... | On the board (H680) |
 | T455 | Move: M again cycles Move, Copy, Mirror, Mirror copy (I120); Shift no longer toggles Mi... | On the board (H681) |
-| T456 | Every pixel preference in points (William, 2026-12-20: 'make them all points ... | On the board (H682) |
 | T457 | worker/curve.py (op_curve) checks control points against TOL before a redundant resolve... | Open |
 | T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | Open |
 | T459 | The hopper picture says why each job sits where it is (William, 2026-12-20: the watcher... | On the board (H683) |
@@ -509,7 +508,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | Setting | Value | What it does | File | Decision | Change it in |
 |---|---|---|---|---|---|
 | AMP_COMP | `1.11` | Widens the breathing aim so the smoothed front spans BREATH_LO to HOLD. | viewport/waves.gd | W09 | Code |
-| ARC_TANGENT_PX | `28.0` | How far, on screen in pixels, an arc's tangent end and tangent bulge at a corner (and the same-as-last start) catch the cursor. | viewport/preferences.gd | I88 | Preferences |
+| ARC_TANGENT_PT | `28.0` | How far, on screen in points, an arc's tangent end and tangent bulge at a corner (and the same-as-last start) catch the cursor. | viewport/preferences.gd | I88 | Preferences |
 | AXIS_GAP_FRAC | `0.1` | Width of each negative-axis gap as a fraction of its grid step. Zero draws solid axes. | viewport/preferences.gd | T327 | Preferences |
 | AXIS_LINE_PX | `1.75` | Width of the red/green/blue axes, in points. | viewport/grid.gd | W12 | Code |
 | BREATH_LO | `0.3` | Bottom of the breathing range. | viewport/waves.gd | W07 | Code |
@@ -518,7 +517,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | CLOSE_WAIT_S | `10.0` | Closing a window waits this long (seconds) for FreeCAD to save the latest revision before asking Retry / Close without saving / Cancel. | viewport/save_prompts.gd | I55 | Code |
 | CURVED_GRID_FROM | `"edge"` | where s is counted from on a curved face: "edge" (the board's edge, the worker's frame start) or "middle" (the middle of the curve). William hasn't chosen | viewport/inference.gd | T401 | Code |
 | draft_alpha | `0.55` | Opacity of draft (unconfirmed) boards. | viewport/main.gd | W05 | Code |
-| DRAG_PX | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
+| DRAG_PT | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far (points) with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
 | EDGE_PT | `8.0` | Line/grid snap radius on screen, points. | viewport/preferences.gd | I18 | Preferences |
 | EDGE_TAPER | `Vector3(0.5, 1.0, 6.0)` | Board edges' width at far distance, as a fraction of full width; near and far in metres from the camera | viewport/presenter.gd | T395 | Code |
 | FIT_PAUSE_DEG | `2.0` | Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face | worker/plane_fit.py | I76 | Code |
@@ -558,7 +557,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | TEST_LANES | `6` | Maximum heavy test processes at once. Zero disables the shared limit. | tools/lanes.py | P99 | `TEST_LANES` environment variable |
 | TIE_CRUMBLE_MS | `450` | Milliseconds the tie crumbles when removed. | viewport/preferences.gd | I86 | Preferences |
 | TIE_LOCK_MS | `280` | Milliseconds the tie gesture holds before locking. | viewport/preferences.gd | I86, H343 | Preferences |
-| TOOLBAR_ICON_PX | `30` | Toolbar icon size in pixels; the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/preferences.gd | I96, H327 | Preferences |
+| TOOLBAR_ICON_PT | `30` | Toolbar icon size in points; the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/preferences.gd | I96, H327 | Preferences |
 | TRACKPAD_PX | `33.0` | Trackpad speed during orbit and pan. | viewport/preferences.gd | I22 | Preferences |
 | units.default | `null` | Default display units for new models. | viewport/preferences.gd | I63 | Preferences |
 | WATCH_S | `0.25` | How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. | worker/serve.py | A36 | `SERVE_WATCH_S` environment variable |

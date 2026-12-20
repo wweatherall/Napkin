@@ -39,9 +39,9 @@ func run() -> void:
 		and is_equal_approx(Inference.edge_px, Inference.EDGE_PT * m.line_scale)
 		and is_equal_approx(Inference.infer_deg, Inference.INFER_DEG)
 		and is_equal_approx(Inference.release_deg, Inference.RELEASE_DEG)
-		and is_equal_approx(Tool.drag_px, Tool.DRAG_PX)
+		and is_equal_approx(Tool.drag_pt, Tool.DRAG_PT)
 		and Tool.hold_ms == Tool.HOLD_MS
-		and is_equal_approx(Tool.arc_tangent_px, Tool.ARC_TANGENT_PX)
+		and is_equal_approx(Tool.arc_tangent_pt, Tool.ARC_TANGENT_PT)
 		and is_equal_approx(m.camera_rig.trackpad_px, CameraRig.TRACKPAD_PX)
 		and is_equal_approx(m.camera_rig.zoom_step, CameraRig.ZOOM_STEP)
 		and is_equal_approx(m.tool_ctx.pick.grid_step(), Inference.GRID)
@@ -66,9 +66,9 @@ func run() -> void:
 			"EDGE_PT": 11.0,
 			"INFER_DEG": 10.0,
 			"RELEASE_DEG": 16.0,
-			"DRAG_PX": 9.0,
+			"DRAG_PT": 9.0,
 			"HOLD_MS": 450,
-			"ARC_TANGENT_PX": 34.0,
+			"ARC_TANGENT_PT": 34.0,
 			"TRACKPAD_PX": 66.0,
 			"ZOOM_STEP": 0.90,
 			"GRID": 25.0,
@@ -81,9 +81,9 @@ func run() -> void:
 		and is_equal_approx(Inference.edge_px, 11.0 * m.line_scale)
 		and is_equal_approx(Inference.infer_deg, 10.0)
 		and is_equal_approx(Inference.release_deg, 16.0)
-		and is_equal_approx(Tool.drag_px, 9.0)
+		and is_equal_approx(Tool.drag_pt, 9.0)
 		and Tool.hold_ms == 450
-		and is_equal_approx(Tool.arc_tangent_px, 34.0)
+		and is_equal_approx(Tool.arc_tangent_pt, 34.0)
 		and is_equal_approx(m.camera_rig.trackpad_px, 66.0)
 		and is_equal_approx(m.camera_rig.zoom_step, 0.90)
 		and is_equal_approx(Inference.grid, 25.0)
@@ -136,15 +136,15 @@ func run() -> void:
 		and m.ui_sync.text == "Preferences: SNAP_PT 18, ZOOM_STEP 0.9",
 		[Inference.snap_pt, m.camera_rig.zoom_step, m.ui_sync.text])
 
-	# TOOLBAR_ICON_PX (H327): a live edit redraws the icons at the new size; out of range is refused
-	_write(pref_path, "{\"tuning\": {\"TOOLBAR_ICON_PX\": 40}}\n")
+	# TOOLBAR_ICON_PT (H327): a live edit redraws the icons at the new size; out of range is refused
+	_write(pref_path, "{\"tuning\": {\"TOOLBAR_ICON_PT\": 40}}\n")
 	await _until(func(): return m.ui.icon_px == 40)
 	var tb: Button = m.ui.tool_buttons["select"]
-	harness._ok("live TOOLBAR_ICON_PX 40 redraws the toolbar icons at 80 px (Retina)",
+	harness._ok("live TOOLBAR_ICON_PT 40 redraws the toolbar icons at 80 px (Retina)",
 		m.ui.icon_px == 40 and tb.icon.get_width() == 80, [m.ui.icon_px, tb.icon.get_width()])
-	_write(pref_path, "{\"tuning\": {\"TOOLBAR_ICON_PX\": 99}}\n")
-	await _until(func(): return m.ui_sync.text.contains("TOOLBAR_ICON_PX"))
-	harness._ok("TOOLBAR_ICON_PX out of range keeps 40", m.ui.icon_px == 40, m.ui_sync.text)
+	_write(pref_path, "{\"tuning\": {\"TOOLBAR_ICON_PT\": 99}}\n")
+	await _until(func(): return m.ui_sync.text.contains("TOOLBAR_ICON_PT"))
+	harness._ok("TOOLBAR_ICON_PT out of range keeps 40", m.ui.icon_px == 40, m.ui_sync.text)
 
 	# AXIS_GAP_FRAC (H450; each write a different size from the one before: the poll compares mtime and size): a live edit re-gaps the negative axes at once; 0 is a solid axis; out of range is refused
 	var neg_x: MeshInstance3D = m.get_node_or_null("AxisNegX")
@@ -197,29 +197,39 @@ func run() -> void:
 		is_equal_approx(Inference.snap_pt, 18.0) and m.ui_sync.text == "unchanged",
 		[Inference.snap_pt, m.ui_sync.text])
 
-	# 8. Change while a gesture is under way: change DRAG_PX between press and release; action completes.
-	_write(pref_path, "{\"tuning\": {\"DRAG_PX\": 6}}\n")
-	await _until(func(): return is_equal_approx(Tool.drag_px, 6.0))
+	# 8. Change while a gesture is under way: change DRAG_PT between press and release; action completes.
+	_write(pref_path, "{\"tuning\": {\"DRAG_PT\": 6}}\n")
+	await _until(func(): return is_equal_approx(Tool.drag_pt, 6.0))
 	m.set_tool("rect")
 	var n := m.doc.ops.size()
 	await harness._drag_to(Vector3(0, 0, 0), 2)
 	await harness._button(true)
-	_write(pref_path, "{\"tuning\": {\"DRAG_PX\": 20}}\n")
-	await _until(func(): return is_equal_approx(Tool.drag_px, 20.0))
+	_write(pref_path, "{\"tuning\": {\"DRAG_PT\": 20}}\n")
+	await _until(func(): return is_equal_approx(Tool.drag_pt, 20.0))
 	await harness._drag_to(Vector3(200, 150, 0), 2)
 	await harness._button(false)
 	await harness._wait_confirm()
-	harness._ok("changing DRAG_PX mid-gesture applies at once and the action completes cleanly",
-		is_equal_approx(Tool.drag_px, 20.0)
+	harness._ok("changing DRAG_PT mid-gesture applies at once and the action completes cleanly",
+		is_equal_approx(Tool.drag_pt, 20.0)
 		and m.doc.ops.size() == n + 1
 		and m.doc.ops.back()["type"] == "rect"
 		and not m.tools["rect"].in_gesture(),
-		[Tool.drag_px, m.doc.ops.size() - n, m.tools["rect"].in_gesture()])
+		[Tool.drag_pt, m.doc.ops.size() - n, m.tools["rect"].in_gesture()])
+
+	# H682: on a faked line_scale of 2 a point preference reaches 2x the pixels: the same distance in points as at 1.
+	var saved_scale := Inference.line_scale
+	var px1 := Tool.drag_px / Inference.line_scale
+	var apx1 := Tool.arc_tangent_px / Inference.line_scale
+	Inference.line_scale = 2.0
+	harness._ok("drag and arc-tangent reach the same points on a line_scale of 2",
+		is_equal_approx(Tool.drag_px, px1 * 2.0) and is_equal_approx(Tool.arc_tangent_px, apx1 * 2.0),
+		[Tool.drag_px, Tool.arc_tangent_px])
+	Inference.line_scale = saved_scale
 
 	# 9. Default units changed while a model is open: open model keeps its units; File > New opens in new default.
 	m.set_units(Units.TEST_SPEC)
 	await _until(func(): return not m.measure.units_dirty)
-	_write(pref_path, "{\"units\": {\"default\": \"in-dec:0.01\"}, \"tuning\": {\"DRAG_PX\": 20}}\n")
+	_write(pref_path, "{\"units\": {\"default\": \"in-dec:0.01\"}, \"tuning\": {\"DRAG_PT\": 20}}\n")
 	await _until(func(): return m.measure.pref_default_units == "in-dec:0.01")
 	harness._ok("changing default units reports status and leaves open model's units alone",
 		m.ui_sync.text == "Preferences: default units in-dec:0.01" and m.measure.units == Units.TEST_SPEC,

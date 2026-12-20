@@ -45,7 +45,7 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
 - While typing, Shift stays with the text (for `"` and `'`); other tool keys (arrow-key locks) still reach `key()`.
 - Press and drag, or click and click (I43): a tool that starts on a press calls `press_started(screen)`, then
   `press_moved(screen)` on every move, and in `release` asks `press_released()`: `drag` true = end the action
-  now, false = it was a click and the next click ends it. The thresholds are tool.gd's (tunables DRAG_PX, HOLD_MS).
+  now, false = it was a click and the next click ends it. The thresholds are tool.gd's (tunables DRAG_PT, HOLD_MS).
 - Distance policies (T33) are separate values in `tool.gd`: `ACCIDENTAL_DRAG_MM` (0.5 mm) filters
   unsnapped pointer commits; typed values and geometry point/face snaps bypass it. `GEOMETRY_TOLERANCE_MM`
   comes from the worker's `hello` reply. `DISTANCE_DISPLAY_FORMAT` / `DIMENSIONS_DISPLAY_FORMAT`
@@ -108,7 +108,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   as the plane's point, `mid`, `end`, snap flags), with a tessellated stroke prediction, so it splits
   faces for Push/Pull; FreeCAD keeps an exact Block-constrained sketch arc (worker/arc.py).
   On a corner (I61, H086, I88, H300, H301): a 2-Point arc from one outline edge to the adjoining one, snaps its equal-setback
-  end and tangent bulge within `ARC_TANGENT_PX` (live in `preferences.json`; magenta, "Tangent at corner");
+  end and tangent bulge within `ARC_TANGENT_PT` (live in `preferences.json`; magenta, "Tangent at corner");
   `50r` there places a 50 mm fillet, moving both ends along their edges. After a corner arc, hovering an edge with a
   corner offers the same radius (`Same as last arc (<radius>)`) within 28 px until the model switches. A tangent arc's
   points go into the op unrounded. While 2-Point mode is on a face with saved corner arcs, amber dashed lines

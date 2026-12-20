@@ -159,9 +159,9 @@ func _test_all_keys_good() -> void:
 			"GRID": 12.5,
 			"ZOOM_STEP": 0.92,
 			"TRACKPAD_PX": 40.0,
-			"ARC_TANGENT_PX": 32.0,
+			"ARC_TANGENT_PT": 32.0,
 			"HOLD_MS": 450,
-			"DRAG_PX": 9.0,
+			"DRAG_PT": 9.0,
 			"RELEASE_DEG": 18.0,
 			"INFER_DEG": 10.0,
 			"EDGE_PT": 11.0,
@@ -176,13 +176,13 @@ func _test_all_keys_good() -> void:
 	check("all good: EDGE_PT", is_equal_approx(t["EDGE_PT"], 11.0))
 	check("all good: INFER_DEG", is_equal_approx(t["INFER_DEG"], 10.0))
 	check("all good: RELEASE_DEG", is_equal_approx(t["RELEASE_DEG"], 18.0))
-	check("all good: DRAG_PX", is_equal_approx(t["DRAG_PX"], 9.0))
+	check("all good: DRAG_PX", is_equal_approx(t["DRAG_PT"], 9.0))
 	check("all good: HOLD_MS is int 450", typeof(t["HOLD_MS"]) == TYPE_INT and t["HOLD_MS"] == 450)
-	check("all good: ARC_TANGENT_PX", is_equal_approx(t["ARC_TANGENT_PX"], 32.0))
+	check("all good: ARC_TANGENT_PX", is_equal_approx(t["ARC_TANGENT_PT"], 32.0))
 	check("all good: TRACKPAD_PX", is_equal_approx(t["TRACKPAD_PX"], 40.0))
 	check("all good: ZOOM_STEP", is_equal_approx(t["ZOOM_STEP"], 0.92))
 	check("all good: GRID", is_equal_approx(t["GRID"], 12.5))
-	var want_order := ["units.default", "SNAP_PT", "EDGE_PT", "INFER_DEG", "RELEASE_DEG", "DRAG_PX", "HOLD_MS", "ARC_TANGENT_PX", "TRACKPAD_PX", "ZOOM_STEP", "GRID"]
+	var want_order := ["units.default", "SNAP_PT", "EDGE_PT", "INFER_DEG", "RELEASE_DEG", "DRAG_PT", "HOLD_MS", "ARC_TANGENT_PT", "TRACKPAD_PX", "ZOOM_STEP", "GRID"]
 	check("all good: changed in DEFAULTS order", r["changed"] == want_order)
 
 
@@ -356,9 +356,9 @@ func _test_range_boundaries() -> void:
 		["EDGE_PT", 2, 60, 1.99, 60.01, {}],
 		["INFER_DEG", 1, 30, 0.99, 30.01, {"RELEASE_DEG": 30}],
 		["RELEASE_DEG", 1, 45, 0.99, 45.01, {"INFER_DEG": 1}],
-		["DRAG_PX", 1, 40, 0.99, 40.01, {}],
+		["DRAG_PT", 1, 40, 0.99, 40.01, {}],
 		["HOLD_MS", 50, 2000, 49, 2001, {}],
-		["ARC_TANGENT_PX", 2, 80, 1.99, 80.01, {}],
+		["ARC_TANGENT_PT", 2, 80, 1.99, 80.01, {}],
 		["TRACKPAD_PX", 5, 200, 4.99, 200.01, {}],
 		["ZOOM_STEP", 0.5, 0.99, 0.49, 0.991, {}],
 		["GRID", 0.1, 1000, 0.09, 1000.01, {}],
@@ -483,7 +483,7 @@ func _test_write_defaults() -> void:
 	check("write_defaults on missing (and missing folder) returns OK", err == OK)
 	var text := read_text(p)
 	check("write_defaults writes units default as null", "\"units\":" in text and "\"default\": null" in text)
-	var keys := ["SNAP_PT", "EDGE_PT", "INFER_DEG", "RELEASE_DEG", "DRAG_PX", "HOLD_MS", "ARC_TANGENT_PX", "TRACKPAD_PX", "ZOOM_STEP", "GRID"]
+	var keys := ["SNAP_PT", "EDGE_PT", "INFER_DEG", "RELEASE_DEG", "DRAG_PT", "HOLD_MS", "ARC_TANGENT_PT", "TRACKPAD_PX", "ZOOM_STEP", "GRID"]
 	var last_pos := -1
 	var in_order := true
 	for k in keys:
@@ -608,6 +608,13 @@ func _test_units_validation() -> void:
 	var r_both := leg_prefs.load_from(leg_p, 2.0)
 	check("SNAP_PT wins over legacy SNAP_PX when both are present",
 		r_both["problems"].is_empty() and is_equal_approx(r_both["values"]["tuning"]["SNAP_PT"], 20.0))
+	# H682: DRAG_PX / ARC_TANGENT_PX divide by line_scale; TOOLBAR_ICON_PX was already points, so it only renames.
+	write_text(leg_p, "{\"tuning\": {\"DRAG_PX\": 12, \"ARC_TANGENT_PX\": 56, \"TOOLBAR_ICON_PX\": 36}}\n")
+	var r_h682 := Preferences.new().load_from(leg_p, 2.0)
+	var t682: Dictionary = r_h682["values"]["tuning"]
+	check("legacy DRAG_PX/ARC_TANGENT_PX divide by line_scale; TOOLBAR_ICON_PX only renames",
+		r_h682["problems"].is_empty() and is_equal_approx(t682["DRAG_PT"], 6.0)
+		and is_equal_approx(t682["ARC_TANGENT_PT"], 28.0) and t682["TOOLBAR_ICON_PT"] == 36)
 
 
 func _test_measure_box_default_units() -> void:

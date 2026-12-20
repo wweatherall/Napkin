@@ -525,6 +525,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T451 | Comitatus jobs: comitatus's tests run from a job's companion worktree (a scratch two-re... | Done |
 | T452 | Test tools: a quick-test lane stopped at 480 s takes its Godot, worker and lanes.py wit... | Done |
 | T453 | Feedback triage: READ_WILLIAMS_FEEDBACK says how far the app build is behind main and w... | Done |
+| T456 | Every pixel preference in points (William, 2026-12-20: 'make them all points ... | Done |
 
 ## Details
 

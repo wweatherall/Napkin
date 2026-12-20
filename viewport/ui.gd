@@ -169,7 +169,7 @@ func _make_theme() -> Theme:
 	return t
 
 
-var icon_px := PreferenceDefaults["TOOLBAR_ICON_PX"]
+var icon_px := PreferenceDefaults["TOOLBAR_ICON_PT"]
 var _icon_buttons: Array = []  # every button wearing an icon, re-faced when icon_px changes
 
 

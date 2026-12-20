@@ -11,6 +11,7 @@ const PreferenceDefaults := preload("res://preferences.gd").DEFAULTS["tuning"]
 const ToolContext := preload("res://tool_context.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Units := preload("res://units.gd")
+const Inference := preload("res://inference.gd")
 # Independent policies (T33): pointer intent, native model resolution, and text only.
 const ACCIDENTAL_DRAG_MM := 0.5
 static var GEOMETRY_TOLERANCE_MM: float:
@@ -166,14 +167,18 @@ func tip() -> String:
 
 # ---------------- press and drag, or click and click (I43) ----------------
 # A tool starts on the press and follows the cursor at once; on release it decides what the press was. A drag
-# (the cursor moved more than DRAG_PX with the button down) or a hold (over HOLD_MS) ends on release; anything
+# (the cursor moved more than DRAG_PT with the button down) or a hold (over HOLD_MS) ends on release; anything
 # else was a click, and the next click ends it. Rectangle, Push/Pull and Move share this rule.
-const DRAG_PX := PreferenceDefaults["DRAG_PX"]
+const DRAG_PT := PreferenceDefaults["DRAG_PT"]
 const HOLD_MS := PreferenceDefaults["HOLD_MS"]
-const ARC_TANGENT_PX := PreferenceDefaults["ARC_TANGENT_PX"]
-static var drag_px := DRAG_PX # live values (I63, preferences.gd); constants above stay the built-in defaults
+const ARC_TANGENT_PT := PreferenceDefaults["ARC_TANGENT_PT"]
+static var drag_pt := DRAG_PT # live values (I63, preferences.gd); constants above stay the built-in defaults
 static var hold_ms := HOLD_MS
-static var arc_tangent_px := ARC_TANGENT_PX
+static var arc_tangent_pt := ARC_TANGENT_PT
+static var drag_px: float:
+	get: return Inference.px(drag_pt)
+static var arc_tangent_px: float:
+	get: return Inference.px(arc_tangent_pt)
 var _press := {}              # while the button that started a gesture is down: {"at", "t0", "moved"}
 
 

@@ -46,7 +46,12 @@ static var grid_pref := GRID    # the GRID preference (I63): other than the buil
 static var grid_pinned := 0.0   # test hook (P02): the suites written for a fixed 10 mm snap pin it; 0 follows the grid
 static var snap_pt := SNAP_PT
 static var edge_pt := EDGE_PT
-static var line_scale := 1.0
+static var line_scale := 1.0   # physical pixels per point (main sets it)
+static func px(points: float) -> float:
+	"""A distance in points as physical viewport pixels: what every point-valued preference is measured with (H682)."""
+	return points * line_scale
+static func pt(pixels: float) -> float:
+	return pixels / maxf(line_scale, 1.0)
 static var snap_px: float:
 	get: return snap_pt * line_scale
 	set(v): snap_pt = v / maxf(line_scale, 1.0)

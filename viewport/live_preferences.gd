@@ -73,12 +73,12 @@ func _apply_preferences(values: Dictionary) -> void:
 	elif t.has("EDGE_PX"): Inference.edge_pt = float(t["EDGE_PX"]) / scale
 	if t.has("INFER_DEG"): Inference.infer_deg = float(t["INFER_DEG"])
 	if t.has("RELEASE_DEG"): Inference.release_deg = float(t["RELEASE_DEG"])
-	if t.has("DRAG_PX"): Tool.drag_px = float(t["DRAG_PX"])
+	if t.has("DRAG_PT"): Tool.drag_pt = float(t["DRAG_PT"])
 	if t.has("HOLD_MS"): Tool.hold_ms = int(t["HOLD_MS"])
-	if t.has("ARC_TANGENT_PX"): Tool.arc_tangent_px = float(t["ARC_TANGENT_PX"])
+	if t.has("ARC_TANGENT_PT"): Tool.arc_tangent_pt = float(t["ARC_TANGENT_PT"])
 	if t.has("TRACKPAD_PX"): m.camera_rig.trackpad_px = float(t["TRACKPAD_PX"])
 	if t.has("ZOOM_STEP"): m.camera_rig.zoom_step = float(t["ZOOM_STEP"])
-	if t.has("TOOLBAR_ICON_PX") and m.ui != null: m.ui.set_icon_px(int(t["TOOLBAR_ICON_PX"]))
+	if t.has("TOOLBAR_ICON_PT") and m.ui != null: m.ui.set_icon_px(int(t["TOOLBAR_ICON_PT"]))
 	if t.has("TIE_LOCK_MS"): Ties.lock_ms = int(t["TIE_LOCK_MS"])
 	if t.has("TIE_CRUMBLE_MS"): Ties.crumble_ms = int(t["TIE_CRUMBLE_MS"])
 	if t.has("AXIS_GAP_FRAC"): Grid.set_axis_gap_frac(float(t["AXIS_GAP_FRAC"]))
@@ -118,12 +118,12 @@ func _live_tuning(key: String) -> float:
 		"EDGE_PT": return Inference.edge_pt
 		"INFER_DEG": return Inference.infer_deg
 		"RELEASE_DEG": return Inference.release_deg
-		"DRAG_PX": return Tool.drag_px
+		"DRAG_PT": return Tool.drag_pt
 		"HOLD_MS": return float(Tool.hold_ms)
-		"ARC_TANGENT_PX": return Tool.arc_tangent_px
+		"ARC_TANGENT_PT": return Tool.arc_tangent_pt
 		"TRACKPAD_PX": return m.camera_rig.trackpad_px
 		"ZOOM_STEP": return m.camera_rig.zoom_step
-		"TOOLBAR_ICON_PX": return float(m.ui.icon_px)
+		"TOOLBAR_ICON_PT": return float(m.ui.icon_px)
 		"TIE_LOCK_MS": return float(Ties.lock_ms)
 		"TIE_CRUMBLE_MS": return float(Ties.crumble_ms)
 		"AXIS_GAP_FRAC": return Grid.axis_gap_frac
