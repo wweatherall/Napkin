@@ -173,6 +173,8 @@ Notes under the table:
   `getElement`, and treat it as lost.
 - `doc.commitTransaction` / `abortTransaction` close App's active transaction only if the document recorded a
   change; a refused op leaves it open and the next undo lands in it. Close both (`Session._close_transaction`).
+- A fillet's rounded corner has degenerated edges (`edge.Degenerated`: a point, no 3D curve); `discretize()` on one
+  makes up points far from the solid. Skip them when sampling a solid's edges (`export._mesh_bytes`, H647).
 - FreeCAD 1.1.4 is installed; don't work around bugs that 1.1.4 no longer has.
 - FreeCAD child processes must exit with their parent and leave with `os._exit` once done, so Qt/Coin teardown doesn't hang or crash (H527).
 

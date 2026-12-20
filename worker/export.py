@@ -311,7 +311,12 @@ def _mesh_bytes(ws, *, corners=True):
         nor += (n, n, n)
     edges, edge_runs = [], []
     for e in ws.Edges:
-        if is_line(e) and len(e.Vertexes) == 2:
+        if e.Degenerated:
+            # A fillet's corner where it closes to a point (three rounded edges meeting) has an edge with no 3D curve:
+            # discretize() makes up points for it, far from the board, which the window drew as stray dots (H647).
+            # It keeps its place in the runs with no segments.
+            pts = []
+        elif is_line(e) and len(e.Vertexes) == 2:
             pts = [e.Vertexes[0].Point, e.Vertexes[1].Point]
         else:
             pts = e.discretize(Deflection=0.1)
