@@ -1163,6 +1163,21 @@ def _condition_answers(text):
     return None
 
 
+def _same_shown(expected, row):
+    """Whether the value and formula the panel showed are still the field's. A value is compared as a number: a rebuilt
+    model (a sync replaying the ops) lands on the same place a few digits off, which isn't a change (H689)."""
+    if expected.get('expression') != row['expression']:
+        return False
+    old, new = expected.get('value'), row['value']
+    if old == new:
+        return True
+    try:
+        (a, unit_a), (b, unit_b) = (str(v).rsplit(' ', 1) if ' ' in str(v) else (str(v), '') for v in (old, new))
+        return unit_a == unit_b and abs(float(a) - float(b)) <= TOL
+    except ValueError:
+        return False
+
+
 def apply(model, op):
     if op['body'] not in model.bodies():
         drawing = model.editable_drawing(op['body'])
@@ -1181,8 +1196,8 @@ def apply(model, op):
         raise ValueError('This property is read-only')
     # A stale form must not overwrite a changed value or silently remove a new expression.
     expected = op.get('expected')
-    if expected is not None and expected != {'value': row['value'], 'expression': row['expression']}:
-        raise ValueError('Property changed; refresh before editing it')
+    if expected is not None and not _same_shown(expected, row):
+        raise ValueError('This changed in FreeCAD; the panel now shows its value')
     text = str(op['value']).strip()
     if op.get('mode') == 'expression':
         if turn or row['kind'] not in ('number', 'length', 'angle') or not text:

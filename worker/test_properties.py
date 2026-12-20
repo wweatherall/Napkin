@@ -157,7 +157,7 @@ reopened = inspect(loose.model, 'loose_rect')['summary']
 check('H599 loose edit survives save and reopen', any(f['label']=='Length' and abs(float(f['value'])-90)<1e-8 for f in reopened['values'][0]['fields']))
 stale = dict(editop, id='loose_stale', value='100 mm')
 loose.sync(loose_ops + [stale])
-check('H599 stale loose drawing edit is rejected', loose.status()[-1]['status']=='failed' and 'refresh' in loose.status()[-1]['message'])
+check('H599 stale loose drawing edit is rejected', loose.status()[-1]['status']=='failed' and 'changed in FreeCAD' in loose.status()[-1]['message'])
 bad_unrelated = dict(editop, id='loose_wrong', body='loose_circle', object=rf['edit']['object'])
 loose.sync(loose_ops + [bad_unrelated])
 check('H599 unrelated drawing edit is rejected', loose.status()[-1]['status']=='failed' and 'no longer belongs' in loose.status()[-1]['message'])
@@ -1158,5 +1158,15 @@ check('H577 genuine inverted target still fails',
       h577_s.status()[-1]['status'] == 'failed'
       and 'The entire target plane must be ahead of the starting end' in h577_s.status()[-1].get('message', ''))
 h577_s.close()
+
+# H689: a value the panel showed that a rebuilt model lands a few digits off is not a change; a real change still refuses
+from object_properties import _same_shown
+shown = {'value': '127.00000354003906 mm', 'expression': ''}
+check('H689 same number, other digits, is not stale', _same_shown(shown, {'value': '127.000003540039 mm', 'expression': ''}))
+check('H689 another number is stale', not _same_shown(shown, {'value': '120.65 mm', 'expression': ''}))
+check('H689 a new formula is stale', not _same_shown(shown, {'value': '127.000003540039 mm', 'expression': 'a+1'}))
+check('H689 another unit is stale', not _same_shown({'value': '5 mm', 'expression': ''}, {'value': '5 deg', 'expression': ''}))
+check('H689 text compares as text', _same_shown({'value': 'Pad', 'expression': ''}, {'value': 'Pad', 'expression': ''})
+      and not _same_shown({'value': 'Pad', 'expression': ''}, {'value': 'Pocket', 'expression': ''}))
 
 print('PROPERTY TESTS: %d passed, 0 failed' % passed)
