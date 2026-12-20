@@ -509,6 +509,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T434 | Rectangles on faces: arrow keys pick the sketch plane as they do for lines, and drawing... | Done |
 | T435 | Components and instances, as William met them: why the top rail follows the style, why ... | Done |
 | T436 | Model history names what each step made: 'made rectangle', 'pulled prism', 'made array'... | Done |
+| T437 | Tenons: mirroring a tenon across the middle of another board didn't work, and William c... | Done |
 | T438 | Guide looks: a proposal with five different looks for guidelines, keeping that they fee... | Done |
 | T439 | Cut the tests outside the app down to what P113 protects: sort every check in comitatus... | Done |
 
