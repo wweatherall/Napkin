@@ -489,6 +489,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
 | T437 | Tenons: mirroring a tenon across the middle of another board didn't work, and William c... | On the board (H660) |
 | T440 | Merge tool, two-repo robustness (integrator, 2026-12-19): (1) when the code base's merg... | On the board (H664) |
+| T441 | One FaceRef/PlaneRef builder at the viewport-worker boundary (H663 group 1, sure): ever... | Open |
+| T442 | One board feature-stack API in the worker (H663 group 2, sure): plane_fit, fillet, hole... | Open |
+| T443 | One screen-space snap pipeline (H663 group 3, sure): inference.gd defines snappable ref... | Open |
+| T444 | One draft dependency solver for followers and fitted ends (H663 group 4, partial guess)... | Open |
 
 ## Tunables
 

@@ -505,9 +505,12 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T430 | New file doesn't open: William tried twice (bundle 2026-12-19 200626) | Done |
 | T431 | Typed numbers after a pull: the typed length ignores the pulled direction, and typing s... | Done |
 | T432 | Snapping and pointer feel: over-eager snap capture, jumpy movement, scroll caught under... | Done |
+| T433 | Selection and context bugs: something deleted by itself, right-click Hide doesn't hide,... | Done |
 | T434 | Rectangles on faces: arrow keys pick the sketch plane as they do for lines, and drawing... | Done |
 | T435 | Components and instances, as William met them: why the top rail follows the style, why ... | Done |
 | T436 | Model history names what each step made: 'made rectangle', 'pulled prism', 'made array'... | Done |
+| T438 | Guide looks: a proposal with five different looks for guidelines, keeping that they fee... | Done |
+| T439 | Cut the tests outside the app down to what P113 protects: sort every check in comitatus... | Done |
 
 ## Details
 
