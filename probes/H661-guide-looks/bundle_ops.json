@@ -1,0 +1,430 @@
+[
+  {
+    "id": "g1_f2e93473b85198dd02b0864337850496",
+    "point": [
+      812.799987792969,
+      0.0,
+      0.0
+    ],
+    "type": "guide"
+  },
+  {
+    "id": "g2_947c90aafa5e52e112e5203fe574d26c",
+    "point": [
+      0.0,
+      0.0,
+      2032.0
+    ],
+    "type": "guide"
+  },
+  {
+    "corner": [
+      0.0,
+      0.0
+    ],
+    "id": "r1_ae408a922c19af9c5d2cadbf36be57c3",
+    "plane": {
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "size": [
+      914.4,
+      50.8
+    ],
+    "type": "rect"
+  },
+  {
+    "body": "b1_b339ed64507e80ef54f79174e0b02f9b",
+    "distance": 203.2,
+    "id": "nb1_732ade7711461fd6a2bf63f31ebbd96d",
+    "target": {
+      "rect": "r1_ae408a922c19af9c5d2cadbf36be57c3"
+    },
+    "type": "new_board"
+  },
+  {
+    "direction": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "id": "g3_fde205f6e71426041e7c304afb9654ef",
+    "point": [
+      304.799987792969,
+      0.0,
+      2032.0
+    ],
+    "type": "guide"
+  },
+  {
+    "corner": [
+      0.0,
+      0.0
+    ],
+    "id": "r2_0328cf5be2fade4e1e20d3ebccf07a21",
+    "plane": {
+      "normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "origin": [
+        0.0,
+        0.0,
+        2032.0
+      ]
+    },
+    "size": [
+      914.4,
+      50.8
+    ],
+    "type": "rect"
+  },
+  {
+    "body": "b2_d6dd23da279e49e5b42fee6549fffe4d",
+    "distance": 152.4,
+    "id": "nb2_6481021c6e31c9a60bfa358d9070695a",
+    "target": {
+      "rect": "r2_0328cf5be2fade4e1e20d3ebccf07a21"
+    },
+    "type": "new_board"
+  },
+  {
+    "copy": false,
+    "id": "mv1_89e15e9036ffe1d0093992abec34081d",
+    "selection": false,
+    "targets": [
+      "b2_d6dd23da279e49e5b42fee6549fffe4d"
+    ],
+    "type": "move",
+    "vector": [
+      0.0,
+      -0.000238418579101562,
+      -152.39990234375
+    ]
+  },
+  {
+    "distance": 127.0,
+    "id": "rs1_afad5fe1d61fc6725b9b36f3d3cb3bbc",
+    "target": {
+      "face": {
+        "body": "b2_d6dd23da279e49e5b42fee6549fffe4d",
+        "normal": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "point": [
+          0.0,
+          18.231,
+          1939.943
+        ]
+      }
+    },
+    "type": "resize_stock"
+  },
+  {
+    "distance": -254.0,
+    "id": "rs2_715b8017754dd676da429f1f08ea164c",
+    "target": {
+      "face": {
+        "body": "b2_d6dd23da279e49e5b42fee6549fffe4d",
+        "normal": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "point": [
+          -127.0,
+          18.588,
+          1956.697
+        ]
+      }
+    },
+    "type": "resize_stock"
+  },
+  {
+    "distance": -127.0,
+    "id": "rs3_a183524f96f17e4f62678b923ab9d6b4",
+    "target": {
+      "face": {
+        "body": "b2_d6dd23da279e49e5b42fee6549fffe4d",
+        "normal": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "point": [
+          914.4,
+          5.376,
+          1942.344
+        ]
+      }
+    },
+    "type": "resize_stock"
+  },
+  {
+    "axis": 0,
+    "body": "b1_b339ed64507e80ef54f79174e0b02f9b",
+    "face": {
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "point": [
+        787.4,
+        0.0,
+        1879.6
+      ]
+    },
+    "fit_mode": 0,
+    "id": "ft1_4d7f41d42019e3e7cc4a0ba64aeead4a",
+    "reverse": false,
+    "target_body": "b2_d6dd23da279e49e5b42fee6549fffe4d",
+    "type": "fit"
+  },
+  {
+    "distance": -127.0,
+    "id": "pp1_582ed23b097084eb826a2e0f9aa3038c",
+    "target": {
+      "face": {
+        "body": "b1_b339ed64507e80ef54f79174e0b02f9b",
+        "normal": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "point": [
+          0.0,
+          26.345,
+          95.854
+        ]
+      }
+    },
+    "type": "push_pull"
+  },
+  {
+    "corner": [
+      0.0,
+      -2032.00012207031
+    ],
+    "id": "r3_5ce241e572ac9a8a62da91b4be407b47",
+    "plane": {
+      "on": {
+        "body": "b2_d6dd23da279e49e5b42fee6549fffe4d",
+        "normal": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "point": [
+          787.4,
+          0.0,
+          2032.0
+        ]
+      }
+    },
+    "size": [
+      50.8002395629883,
+      2032.00012207031
+    ],
+    "type": "rect"
+  },
+  {
+    "body": "b3_0667f1bc0da10c8abe6dcf79806903f2",
+    "distance": 127.0,
+    "id": "nb3_21245301fca66ed9010c7c5cf74b97a8",
+    "support": "b2_d6dd23da279e49e5b42fee6549fffe4d",
+    "target": {
+      "rect": "r3_5ce241e572ac9a8a62da91b4be407b47"
+    },
+    "type": "new_board"
+  },
+  {
+    "group": "a1_8e12c8a8bd94bd5b23440aaff70f452d",
+    "id": "m1_02974a945bb9bfb5591f4beb4e9ece44",
+    "new_ids": [
+      "b4_2bc9410c423dc684eeffff04a83265a9"
+    ],
+    "plane": {
+      "normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "point": [
+        457.2,
+        0.0,
+        1927.677
+      ]
+    },
+    "targets": [
+      "b3_0667f1bc0da10c8abe6dcf79806903f2"
+    ],
+    "type": "mirror"
+  },
+  {
+    "id": "del1_e70b30e2f9c3c852d105398f4d99bc64",
+    "targets": [
+      "b2_d6dd23da279e49e5b42fee6549fffe4d"
+    ],
+    "type": "delete"
+  },
+  {
+    "corner": [
+      -50.8002395629883,
+      -152.400024414062
+    ],
+    "id": "r4_b8685e59502fb85130817931f2fbbee5",
+    "plane": {
+      "on": {
+        "body": "b4_2bc9410c423dc684eeffff04a83265a9",
+        "normal": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "point": [
+          127.0,
+          50.8,
+          2032.0
+        ]
+      }
+    },
+    "size": [
+      50.8002395629883,
+      152.400024414062
+    ],
+    "type": "rect"
+  },
+  {
+    "body": "b5_d5260be459ccc239557572438020719f",
+    "distance": 660.400024414062,
+    "fit": {
+      "face": {
+        "normal": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "point": [
+          787.4,
+          0.0,
+          2032.0
+        ]
+      },
+      "fit_mode": 0,
+      "target_body": "b3_0667f1bc0da10c8abe6dcf79806903f2"
+    },
+    "id": "nb4_7051db39a1b9d2335bd4030f86e6d83b",
+    "support": "b4_2bc9410c423dc684eeffff04a83265a9",
+    "target": {
+      "rect": "r4_b8685e59502fb85130817931f2fbbee5"
+    },
+    "type": "new_board"
+  },
+  {
+    "copy": true,
+    "count": 5,
+    "divide": true,
+    "id": "mv3_03686c27408e80987effe73d16017e5f",
+    "new_ids": [
+      "b7_a53e0d0e7e54493860430308d73663f6",
+      "b8_461d37d4f05e1775ce9e34e03c8397e4",
+      "b9_5f15b12fbfdb243f623bd411b4a4cb75",
+      "b10_a67050f42ab0ea9644b9525952538af2",
+      "b11_7e877197c4eb4904bd58016170153e59"
+    ],
+    "selection": false,
+    "targets": [
+      "b5_d5260be459ccc239557572438020719f"
+    ],
+    "type": "move",
+    "vector": [
+      0.0,
+      0.000239562985370867,
+      -1828.80004882812
+    ]
+  },
+  {
+    "id": "del3_037afcae7c57ce8adf4141ac8330bec3",
+    "targets": [
+      "b11_7e877197c4eb4904bd58016170153e59"
+    ],
+    "type": "delete"
+  },
+  {
+    "hidden": true,
+    "id": "hd1_6feae0a9dbeec841876da38537160ce3",
+    "targets": [
+      "b4_2bc9410c423dc684eeffff04a83265a9",
+      "b3_0667f1bc0da10c8abe6dcf79806903f2"
+    ],
+    "type": "hide"
+  },
+  {
+    "direction": [
+      0.0,
+      -1.0,
+      0.0
+    ],
+    "id": "g5_4fa8fc966a17f3b2a42b6b63016be8b1",
+    "point": [
+      787.400024414062,
+      25.4001197814941,
+      2006.59997558594
+    ],
+    "type": "guide"
+  },
+  {
+    "direction": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "id": "g7_f2b4d92272aa7a78efdd197aad8f40ea",
+    "point": [
+      787.400024414062,
+      25.3998794555664,
+      1905.0
+    ],
+    "type": "guide"
+  },
+  {
+    "direction": [
+      0.0,
+      0.0,
+      -1.0
+    ],
+    "id": "g8_378b213e7e041432c134685eaf299bb4",
+    "point": [
+      787.400024414062,
+      12.6999998092651,
+      1955.80004882812
+    ],
+    "type": "guide"
+  },
+  {
+    "direction": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "id": "g9_84984b85918630758e6cbea4d912398d",
+    "point": [
+      787.400024414062,
+      38.0999984741211,
+      1955.80004882812
+    ],
+    "type": "guide"
+  }
+]

@@ -50,3 +50,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H509-render | how long Export > Render takes in Blender by samples, how the bookcase looks beside the window's own view, the window's frames meanwhile | its README |
 | H611-request-traces | every request document.gd sends and the state it accepts through stale, duplicate and reordered replies, reconnects, switches, outside saves and closing; main against a branch (`compare.sh`) | its README, H611's Result |
 | H644-quota-comebacks | when Codex, Claude and Gemini quota really came back against the listed reset (Codex weekly: 6 and 3 days early, with a new window) | its README, page.html |
+| H661-guide-looks | today's guide look and five proposals (`pencil`, `blueprint`, `chalk`, `scribe`, `ink`) on William's 2026-12-19 202607 bundle model and view | H661's Result |

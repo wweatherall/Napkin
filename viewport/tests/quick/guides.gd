@@ -236,6 +236,7 @@ func _axes_lines_and_along_edge() -> void:
 	await _filleted_edge()
 	await _two_axis_edge_inference()
 	await _coarse_grid_and_points()
+	await _guide_looks()
 
 
 ## H525 (140507): from a grid point, a drag along a grid axis makes a guide line along the other grid axis through
@@ -591,6 +592,25 @@ func _coarse_grid_and_points() -> void:
 	harness._ok("H655: and near 1 ft it lands on 1 ft", tdest is Vector3 and absf(tdest.x - 304.8) < 0.01, tdest)
 	Inference.pin_grid(Inference.GRID)
 	m.set_units("mm:0.1")
+
+
+func _guide_looks() -> void:
+	var ops := harness._plank(1, Vector3.ZERO, Vector3(600, 300, 20))
+	ops.append({"id": "g_pt", "type": "guide", "point": [150, 150, 20]})
+	ops.append({"id": "g_ln", "type": "guide", "point": [100, 100, 20], "direction": [1, 0, 0]})
+	await harness._fresh("guide_looks", ops, true)
+	var layer = m.pres.guide_layer
+	harness._ok("H661: default guide look is unchanged at startup", layer.look == "default", layer.look)
+	harness._ok("H661: unknown guide look is rejected", not layer.set_look("no_such_look") and layer.look == "default")
+	for look_name in layer.LOOK_NAMES:
+		var ok: bool = layer.set_look(look_name)
+		await harness._frames(2)
+		var mesh: ArrayMesh = layer.saved_guide_lines.mesh
+		harness._ok("H661: guide look %s renders both line and point surfaces" % look_name,
+			ok and layer.look == look_name and mesh != null and mesh.get_surface_count() == 2
+			and layer.cross_reach.has("g_pt") and float(layer.cross_reach["g_pt"]) > 0.0,
+			[look_name, mesh.get_surface_count() if mesh != null else -1])
+	layer.set_look("default")
 
 
 func _cross_px(layer, id: String) -> float:
