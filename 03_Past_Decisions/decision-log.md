@@ -498,6 +498,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T455 | Move: M again cycles Move, Copy, Mirror, Mirror copy (I120); Shift no longer toggles Mi... | On the board (H681) |
 | T456 | Every pixel preference in points (William, 2026-12-20: 'make them all points ... | On the board (H682) |
 | T457 | worker/curve.py (op_curve) checks control points against TOL before a redundant resolve... | Open |
+| T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | Open |
 
 ## Tunables
 
