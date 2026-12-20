@@ -381,16 +381,17 @@ func _update_pin() -> void:
 
 # The labels use names from FreeCAD's board export and the window's current display units.
 const ACTIONS := {
-	"rect": "Draw rectangle", "circle": "Draw circle", "polygon": "Draw polygon", "line": "Draw line",
-	"arc": "Draw arc", "curve": "Draw curve", "guide": "Draw guide", "delete_guides": "Delete guides",
-	"new_board": "Make", "push_pull": "Pull", "resize_stock": "Resize", "move": "Move", "rotate": "Rotate",
-	"mirror": "Mirror", "loft": "Loft", "sweep": "Sweep", "fillet": "Round", "chamfer": "Chamfer",
-	"hole": "Drill", "profile_cut": "Cut profile on", "profile_add": "Add profile to",
-	"make_unique": "Make unique", "detach": "Detach", "make_component": "Make component",
-	"make_assembly": "Group", "ungroup": "Ungroup", "array_number": "Resize array of",
-	"set_material": "Paint", "turn_grain": "Turn grain on", "hide": "Hide", "delete": "Delete",
-	"rename": "Rename", "property_edit": "Edit", "fit": "Fit", "unfit": "Unfit", "set_board_tip": "Show",
-	"bake": "Bake in",
+	"rect": "Made rectangle", "circle": "Made circle", "polygon": "Made polygon", "line": "Made line",
+	"arc": "Made arc", "curve": "Made curve", "guide": "Made guide", "delete_guides": "Deleted guides",
+	"new_board": "Pulled prism", "push_pull": "Pulled", "resize_stock": "Resized", "move": "Moved", "rotate": "Rotated",
+	"mirror": "Mirrored", "loft": "Made loft", "sweep": "Made sweep", "fillet": "Rounded", "chamfer": "Chamfered",
+	"hole": "Drilled hole in", "profile_cut": "Cut profile on", "profile_add": "Added profile to",
+	"make_unique": "Made unique", "detach": "Detached", "make_component": "Made component",
+	"make_assembly": "Grouped", "ungroup": "Ungrouped", "array_number": "Resized array of",
+	"set_material": "Painted", "turn_grain": "Turned grain on", "hide": "Hid", "delete": "Deleted",
+	"rename": "Renamed", "property_edit": "Edited", "fit": "Fitted", "unfit": "Unfitted", "set_board_tip": "Showed",
+	"bake": "Baked in", "board_apply_step": "Applied step to",
+	"solid_union": "Joined", "solid_subtract": "Subtracted", "solid_intersect": "Intersected", "solid_trim": "Trimmed",
 }
 const DRAWINGS := ["rect", "circle", "polygon", "line", "arc", "curve"]
 
@@ -399,11 +400,12 @@ func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
 	"""The action and its optional value, styled separately by the history view."""
 	if op.is_empty():
 		return {"text": "FreeCAD baseline" if _document.undo_floor > 0 else "Start of history", "value": ""}
-	var type: String = op.type
+	var type: String = op.get("type", "action")
 	if type == "freecad_save": return {"text": "Saved in FreeCAD", "value": ""}
 	var source: Dictionary = _document.model_history_tree.nodes.get(node.get("from", ""), {})
 	if node.has("from") and source.has("op"): node = source
-	var verb: String = ACTIONS.get(type, type.capitalize())
+	var readable := type.replace("_", " ")
+	var verb: String = ACTIONS.get(type, readable.left(1).to_upper() + readable.substr(1))
 	var object := _action_object(node, _object_id(op), op.get("targets", op.get("members", [])).size())
 	var value := ""
 	match type:
@@ -413,34 +415,42 @@ func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
 		"circle", "polygon", "fillet":
 			if op.has("radius"): value = _length(op.radius)
 		"chamfer":
-			if op.get("kind") == "point": verb = "Chamfer to a point"
+			if op.get("kind") == "point": verb = "Chamfered to a point"
 			elif op.has("size"): value = _length(op.size)
 		"hole":
 			if op.has("diameter"): value = "⌀ " + _length(op.diameter)
 		"new_board", "push_pull", "resize_stock":
+			if type == "new_board":
+				var profile_id: String = op.get("target", {}).get("rect", "")
+				var profile: Dictionary = _document.model_history_tree.display_step(profile_id).get("op", {})
+				if profile.is_empty(): profile = _document.op_of(profile_id)
+				if profile.get("type") == "circle": verb = "Pulled cylinder"
+				elif profile.get("type") not in ["rect", "polygon"]: verb = "Pulled solid"
+				if not object.is_empty(): object = "(" + object + ")"
 			if op.has("distance"):
 				if type == "push_pull" and op.distance < 0: verb = "Cut"
 				value = _length(absf(float(op.distance)))
 		"move", "rotate":
 			if op.get("copy", false):
-				verb = "Copy" if type == "move" else "Rotate copies of"
 				var count: int = int(op.get("count", 1))
+				verb = "Made array" if count > 1 else "Made copy" if type == "move" else "Made rotated copy"
+				if not object.is_empty(): object = "of " + object
 				if count > 1: value = "%d copies" % count
 			if value.is_empty() and op.get("vector", []).size() == 3:
 				var v: Array = op.vector
 				value = _length(Vector3(v[0], v[1], v[2]).length())
 			elif value.is_empty() and op.has("angle"):
 				value = "%s°" % str(snappedf(float(op.angle), 0.01))
-		"solid": verb = str(op.get("kind", "Combine")).capitalize()
+		"solid": verb = ACTIONS.get("solid_" + str(op.get("kind", "")), "Combined")
 		"set_board_tip": value = ("Group step %d" if op.has("members") else "Step %d") % int(op.step)
 		"hide":
-			if not op.get("hidden", true): verb = "Show"
+			if not op.get("hidden", true): verb = "Showed"
 		"rename": value = str(op.get("label", ""))
 		"set_material": value = str(op.get("material", "")).replace("_", " ").capitalize()
 		"array_number":
-			if op.has("count"): value = "%d copies" % int(op.count)
+			if op.has("number"): value = "%d boards" % int(op.number)
+			elif op.has("count"): value = "%d copies" % int(op.count)
 	if type in DRAWINGS and not object.is_empty(): object = "on " + object
-	if type == "new_board" and object.is_empty(): object = "board"
 	if _document.in_freecad.has(op.get("id", "")):      # read back from a FreeCAD save (H639)
 		value = value + ", in FreeCAD" if value != "" else "in FreeCAD"
 	return {"text": verb if object.is_empty() else verb + " " + object, "value": value}

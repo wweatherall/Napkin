@@ -12,6 +12,7 @@ var panel: ModelHistoryPanel
 
 
 func run() -> void:
+	await named_steps()
 	var scene := harness._plank(1, Vector3.ZERO, Vector3(200, 75, 22))
 	scene.append_array(harness._plank(2, Vector3(10, 98, 0), Vector3(125, 48, 32)))
 	await harness._fresh("model_history_panel", scene, true)
@@ -136,6 +137,48 @@ func run() -> void:
 	await _scroll_benchmark()
 	panel.set_dock(false)
 	if panel.view_size == ModelHistoryPanel.ViewSize.LARGE: panel.cycle_size()
+
+
+func named_steps() -> void:
+	var scene := harness._plank(1, Vector3.ZERO, Vector3(200, 75, 152.4))
+	scene.append({"id": "cut1", "type": "push_pull", "target": {"face": {"body": "b1",
+		"normal": [0, 0, 1], "point": [100, 40, 152.4]}}, "distance": -25.4})
+	scene.append({"id": "row1", "type": "move", "targets": ["b1"], "vector": [0, 110, 0],
+		"copy": true, "count": 3, "new_ids": ["b2", "b3", "b4"]})
+	await harness._fresh("history_named_steps", scene, true)
+	await harness._view(Vector3(100, 200, 65), -27, -45, 0.85)
+	panel = m.ui.model_history_panel
+	var document := panel._document
+	var old_collapsed := panel.pictures_collapsed
+	while panel.view_size != ModelHistoryPanel.ViewSize.LARGE: panel.cycle_size()
+	panel.pictures_collapsed = true
+	panel.invalidate()
+	await harness._frames(4)
+	await _shot("named-steps")
+	var labels := scene.map(func(op): return panel._label(op.id))
+	harness._ok("history names the rectangle, prism, cut and array with their quantities",
+		labels[0].begins_with("Made rectangle") and labels[1].begins_with("Pulled prism")
+		and labels[1].contains(panel._length(152.4)) and labels[2].begins_with("Cut")
+		and labels[2].contains(panel._length(25.4)) and labels[3].begins_with("Made array")
+		and labels[3].contains("3 copies"), labels)
+	var unknown := panel.action_label({"type": "future_new_feature"}, {})
+	harness._ok("a future op kind gets a readable history name", unknown.text == "Future new feature", unknown)
+	var resized := panel.action_label({"type": "array_number", "number": 6}, {})
+	harness._ok("resized array states the total number of boards", resized.value == "6 boards", resized)
+	var polar := panel.action_label({"type": "rotate", "copy": true, "count": 4, "angle": 90}, {})
+	harness._ok("polar copies name the array and its copy count", polar.text.begins_with("Made array") and polar.value == "4 copies", polar)
+	var single := panel.action_label({"type": "move", "copy": true, "vector": [100, 0, 0]}, {})
+	harness._ok("one linked copy is distinguished from an array", single.text == "Made copy", single)
+	await _click(_row_point(panel.rows[panel._indices["cut1"]]))
+	await harness._wait_confirm()
+	harness._ok("clicking the named cut restores that precise step",
+		document.model_history_tree.current == "cut1" and document.ops.size() == 3 and harness._shown_ids() == ["b1"])
+	await harness._key_cmd_shift(KEY_Z)
+	await harness._wait_confirm()
+	harness._ok("redo returns to the named array", document.model_history_tree.current == "row1"
+		and document.ops.size() == 4 and harness._shown_ids().size() == 4)
+	panel.pictures_collapsed = old_collapsed
+	while panel.view_size != ModelHistoryPanel.ViewSize.TICKS: panel.cycle_size()
 
 
 func _rename(label: String, sync_now := true) -> Dictionary:
