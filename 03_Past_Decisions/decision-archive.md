@@ -530,6 +530,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T452 | Test tools: a quick-test lane stopped at 480 s takes its Godot, worker and lanes.py wit... | Done |
 | T453 | Feedback triage: READ_WILLIAMS_FEEDBACK says how far the app build is behind main and w... | Done |
 | T454 | Modes you can see (I-ruling of 2026-12-20 on modifier keys): every Option/Shift mode to... | Done |
+| T455 | Move: M again cycles Move, Copy, Mirror, Mirror copy (I120); Shift no longer toggles Mi... | Done |
 | T456 | Every pixel preference in points (William, 2026-12-20: 'make them all points ... | Done |
 | T459 | The hopper picture says why each job sits where it is (William, 2026-12-20: the watcher... | Done |
 | T460 | Trim can't cut a board that is a mirror's source: 'Target plane is parallel to this dim... | Done |
