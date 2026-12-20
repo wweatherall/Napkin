@@ -10,6 +10,12 @@ var pres                            # presenter.gd
 var plane_node: MeshInstance3D      # the mirror plane, shown inside an entered mirror group (A11b)
 var _sel_overlay: MeshInstance3D
 var _sel_edges: MeshInstance3D
+var _cutter_overlay: MeshInstance3D
+var _cutter_edges: MeshInstance3D
+var _overlap_overlay: MeshInstance3D
+var _overlap_edges: MeshInstance3D
+var _mat_overlap: ShaderMaterial
+var solid_preview: Dictionary = {}  # {kind, cutters, targets, overlap_tris, overlap_edges} (H694)
 var _group_outline: MeshInstance3D
 var _source_outline: MeshInstance3D
 var empty_slots_node: MeshInstance3D
@@ -170,16 +176,68 @@ func show_mirror_plane() -> void:
 	plane_node.mesh = pres.tri_mesh(quad, pres.m.mat_plane)
 
 
+func set_solid_preview(preview: Dictionary) -> void:
+	"""Highlight Trim / Subtract cutter(s) in violet, target(s) in blue, and their overlapping volume (H694, G13/G20)."""
+	solid_preview = preview
+	show_selection()
+
+
+func clear_solid_preview() -> void:
+	if solid_preview.is_empty(): return
+	solid_preview = {}
+	show_selection()
+
+
 func show_selection() -> void:
 	if _sel_overlay == null: _sel_overlay = _overlay_node()
 	if _sel_edges == null:
 		_sel_edges = _overlay_node()
 		_sel_edges.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_sel_edges.extra_cull_margin = 0.05
+	if _cutter_overlay == null: _cutter_overlay = _overlay_node()
+	if _cutter_edges == null:
+		_cutter_edges = _overlay_node()
+		_cutter_edges.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_cutter_edges.extra_cull_margin = 0.05
+	if _overlap_overlay == null: _overlap_overlay = _overlay_node()
+	if _overlap_edges == null:
+		_overlap_edges = _overlay_node()
+		_overlap_edges.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_overlap_edges.extra_cull_margin = 0.05
 	if _group_outline == null:
 		_group_outline = _overlay_node()
 		_group_outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_group_outline.extra_cull_margin = 0.05
+	if not solid_preview.is_empty():
+		var target_tris := PackedVector3Array()
+		for b in solid_preview.get("targets", []):
+			target_tris.append_array(pres.body_tris.get(b, PackedVector3Array()))
+		var cutter_tris := PackedVector3Array()
+		var cutter_segs := PackedVector3Array()
+		for b in solid_preview.get("cutters", []):
+			cutter_tris.append_array(pres.body_tris.get(b, PackedVector3Array()))
+			cutter_segs.append_array(pres.body_edges.get(b, PackedVector3Array()))
+		var overlap_tris: PackedVector3Array = solid_preview.get("overlap_tris", PackedVector3Array())
+		var overlap_segs: PackedVector3Array = solid_preview.get("overlap_edges", PackedVector3Array())
+		if _mat_overlap == null:
+			_mat_overlap = pres.m.mat_cut_hl.duplicate()
+			_mat_overlap.set_shader_parameter("color", Color(Palette.CUT.r, Palette.CUT.g, Palette.CUT.b, 0.72))
+			_mat_overlap.render_priority = 3
+		_sel_overlay.mesh = pres.tri_mesh(target_tris, pres.m.mat_selected) if not target_tris.is_empty() else null
+		_sel_edges.mesh = null
+		_cutter_overlay.mesh = pres.tri_mesh(cutter_tris, pres.m.mat_cut_hl) if not cutter_tris.is_empty() else null
+		var cut_line_color := Color(Palette.CUT.r, Palette.CUT.g, Palette.CUT.b, 0.95)
+		_cutter_edges.mesh = pres.line_mesh(cutter_segs, cut_line_color, 3.0) if not cutter_segs.is_empty() else null
+		_overlap_overlay.mesh = pres.tri_mesh(overlap_tris, _mat_overlap) if not overlap_tris.is_empty() else null
+		_overlap_edges.mesh = pres.line_mesh(overlap_segs, Color(Palette.CUT.r, Palette.CUT.g, Palette.CUT.b, 1.0), 3.5) if not overlap_segs.is_empty() else null
+		var p_group_segments := _selected_group_outline_segments()
+		var p_group_color := Color(Palette.SELECTED.r, Palette.SELECTED.g, Palette.SELECTED.b, 0.95)
+		_group_outline.mesh = pres.line_mesh(p_group_segments, p_group_color, 2.5) if not p_group_segments.is_empty() else null
+		return
+	_cutter_overlay.mesh = null
+	_cutter_edges.mesh = null
+	_overlap_overlay.mesh = null
+	_overlap_edges.mesh = null
 	var t := PackedVector3Array()
 	var segments := PackedVector3Array()
 	for b in pres.sel.selection:

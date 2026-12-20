@@ -8,6 +8,7 @@ extends RefCounted
 const Document := preload("res://document.gd")
 const Units := preload("res://units.gd")
 const Preferences := preload("res://preferences.gd")
+const Palette := preload("res://palette.gd")
 const Geo := preload("res://tool_geometry.gd")
 const SOLID_TOOLS := ["Union", "Subtract", "Intersect", "Trim"]   # one list: the menu bar and the toolbar button (H355)
 const GROUP_ACTIONS := [
@@ -49,6 +50,11 @@ var app_folders: Array = APP_FOLDERS
 var solid_last := "Union"          # the toolbar Solid button's operation: the last one picked
 
 var _solid_menu := RID()
+var _solid_preview := {}               # active Trim / Subtract role preview before confirming (H694)
+var _solid_preview_bar: PanelContainer
+var _solid_preview_title: Label
+var _solid_preview_cutter: Label
+var _solid_preview_target: Label
 var _export_menu_rid := RID()
 var _variant_menus := {}               # tool id -> its Tools submenu (T290)
 var _selection
@@ -416,11 +422,228 @@ func _run_solid(kind: String) -> void:
 	kind = kind.to_lower()                 # the menu bar's tags are lowercase, the toolbar's list is capitalised
 	solid_last = kind.capitalize()
 	m.ui.sync_solid_face()
+	if kind in ["subtract", "trim"] and _selection.selection_from_box:
+		begin_solid_preview(kind, ids)
+		return
+	cancel_solid_preview()
+	_commit_solid(kind, ids)
+
+
+func _commit_solid(kind: String, ids: Array) -> void:
 	var op: Dictionary = _document.add_op("solid", {"kind": kind, "targets": ids,
 		"inside": not _selection.context.is_empty() and not _selection.context.begins_with("row:")}, false)
 	_selection.set_selection([])
 	_preview_solid(op, kind, ids)
 	_sync_solid.call()
+
+
+func solid_preview_active() -> bool:
+	return not _solid_preview.is_empty()
+
+
+func solid_preview_state() -> Dictionary:
+	if _solid_preview.is_empty(): return {"active": false}
+	var split := _solid_role_split()
+	return {"active": true, "kind": _solid_preview.kind, "cutters": split.cutters, "targets": split.targets}
+
+
+func begin_solid_preview(kind: String, ids := []) -> bool:
+	"""Show cutter (violet) vs target (blue) roles and overlapping volume before committing Trim/Subtract (H694)."""
+	var picked: Array = _solid_targets() if ids.is_empty() else ids
+	if picked.size() < 2: return false
+	var groups := _solid_role_groups(picked)
+	if groups.size() < 2: return false
+	_solid_preview = {"kind": kind.to_lower(), "groups": groups, "cutter_index": 0}
+	_update_solid_preview()
+	return true
+
+
+func swap_solid_preview() -> void:
+	if _solid_preview.is_empty(): return
+	var groups: Array = _solid_preview.groups
+	_solid_preview.cutter_index = (int(_solid_preview.cutter_index) + 1) % groups.size()
+	_update_solid_preview()
+
+
+func confirm_solid_preview() -> void:
+	if _solid_preview.is_empty(): return
+	var kind: String = _solid_preview.kind
+	var split := _solid_role_split()
+	var ids: Array = split.cutters + split.targets
+	cancel_solid_preview()
+	_commit_solid(kind, ids)
+
+
+func cancel_solid_preview() -> void:
+	if _solid_preview.is_empty(): return
+	_solid_preview = {}
+	if _solid_preview_bar != null: _solid_preview_bar.visible = false
+	if _presenter != null: _presenter.selection_view.clear_solid_preview()
+
+
+func handle_solid_preview_key(e: InputEventKey) -> bool:
+	if _solid_preview.is_empty(): return false
+	var cmd: bool = e.meta_pressed or e.ctrl_pressed
+	if e.keycode == KEY_ESCAPE:
+		cancel_solid_preview()
+		return true
+	if e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		confirm_solid_preview()
+		return true
+	if e.keycode == KEY_S and not cmd and not e.alt_pressed:
+		swap_solid_preview()
+		return true
+	return false
+
+
+func _solid_role_groups(ids: Array) -> Array:
+	var groups := []
+	var index_by_key := {}
+	for id in ids:
+		var unit: Dictionary = _selection.unit_of(id)
+		var key := "%s:%s" % [unit.get("kind", "board"), unit.get("id", id)]
+		if not index_by_key.has(key):
+			index_by_key[key] = groups.size()
+			groups.append([])
+		groups[index_by_key[key]].append(id)
+	return groups
+
+
+func _solid_role_split() -> Dictionary:
+	var groups: Array = _solid_preview.groups
+	var ci: int = _solid_preview.cutter_index
+	var cutters: Array = groups[ci].duplicate()
+	var targets: Array = []
+	for i in groups.size():
+		if i != ci: targets.append_array(groups[i])
+	return {"cutters": cutters, "targets": targets}
+
+
+func _solid_group_label(ids: Array) -> String:
+	if ids.size() == 1: return _document.board_name(ids[0])
+	if ids.size() <= 3:
+		return ", ".join(ids.map(func(id): return _document.board_name(id)))
+	return "%s (%d boards)" % [_document.board_name(ids[0]), ids.size()]
+
+
+func _update_solid_preview() -> void:
+	var split := _solid_role_split()
+	var overlap := _solid_overlap_geometry(split.cutters, split.targets)
+	_presenter.selection_view.set_solid_preview({
+		"kind": _solid_preview.kind,
+		"cutters": split.cutters,
+		"targets": split.targets,
+		"overlap_tris": overlap.tris,
+		"overlap_edges": overlap.edges,
+	})
+	_ensure_solid_preview_bar()
+	if _solid_preview_bar != null:
+		_solid_preview_title.text = "%s:" % _solid_preview.kind.capitalize()
+		_solid_preview_cutter.text = "Cutter: %s" % _solid_group_label(split.cutters)
+		_solid_preview_target.text = "Target: %s" % _solid_group_label(split.targets)
+		_solid_preview_bar.visible = true
+
+
+func _ensure_solid_preview_bar() -> void:
+	if _solid_preview_bar != null or m.ui == null or m.ui.root == null: return
+	var bar := PanelContainer.new()
+	bar.visible = false
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.97, 0.97, 0.98, 0.96)
+	style.border_color = Color(0.72, 0.75, 0.80, 0.9)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	bar.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	bar.add_child(row)
+	_solid_preview_title = Label.new()
+	_solid_preview_title.add_theme_color_override("font_color", Color(0.12, 0.14, 0.18))
+	row.add_child(_solid_preview_title)
+	var cut_swatch := ColorRect.new()
+	cut_swatch.color = Color(Palette.CUT.r, Palette.CUT.g, Palette.CUT.b, 1.0)
+	cut_swatch.custom_minimum_size = Vector2(10, 10)
+	cut_swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(cut_swatch)
+	_solid_preview_cutter = Label.new()
+	_solid_preview_cutter.add_theme_color_override("font_color", Color(0.15, 0.15, 0.2))
+	row.add_child(_solid_preview_cutter)
+	var tgt_swatch := ColorRect.new()
+	tgt_swatch.color = Color(Palette.SELECTED.r, Palette.SELECTED.g, Palette.SELECTED.b, 1.0)
+	tgt_swatch.custom_minimum_size = Vector2(10, 10)
+	tgt_swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(tgt_swatch)
+	_solid_preview_target = Label.new()
+	_solid_preview_target.add_theme_color_override("font_color", Color(0.15, 0.15, 0.2))
+	row.add_child(_solid_preview_target)
+	var swap_btn := Button.new()
+	swap_btn.text = "Swap (S)"
+	swap_btn.focus_mode = Control.FOCUS_NONE
+	swap_btn.pressed.connect(swap_solid_preview)
+	row.add_child(swap_btn)
+	var ok_btn := Button.new()
+	ok_btn.text = "Confirm (⏎)"
+	ok_btn.focus_mode = Control.FOCUS_NONE
+	ok_btn.pressed.connect(confirm_solid_preview)
+	row.add_child(ok_btn)
+	var cancel_btn := Button.new()
+	cancel_btn.text = "Cancel (Esc)"
+	cancel_btn.focus_mode = Control.FOCUS_NONE
+	cancel_btn.pressed.connect(cancel_solid_preview)
+	row.add_child(cancel_btn)
+	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bar.offset_bottom = -42
+	m.ui.root.add_child(bar)
+	_solid_preview_bar = bar
+
+
+func _solid_overlap_geometry(cutters: Array, targets: Array) -> Dictionary:
+	var tris := PackedVector3Array()
+	var edges := PackedVector3Array()
+	for cid in cutters:
+		if not _presenter.body_tris.has(cid): continue
+		var cb := _box_bounds(_presenter.body_tris[cid])
+		if not cb.has_volume(): cb = _mesh_aabb(_presenter.body_tris[cid])
+		if not cb.has_volume(): continue
+		for tid in targets:
+			if not _presenter.body_tris.has(tid): continue
+			var tb := _box_bounds(_presenter.body_tris[tid])
+			if not tb.has_volume(): tb = _mesh_aabb(_presenter.body_tris[tid])
+			if not tb.has_volume(): continue
+			var overlap := tb.intersection(cb)
+			if overlap.has_volume():
+				_append_aabb_geometry(overlap, tris, edges)
+	return {"tris": tris, "edges": edges}
+
+
+static func _mesh_aabb(tris: PackedVector3Array) -> AABB:
+	if tris.is_empty(): return AABB()
+	var box := AABB(tris[0], Vector3.ZERO)
+	for p in tris: box = box.expand(p)
+	return box
+
+
+static func _append_aabb_geometry(box: AABB, tris: PackedVector3Array, edges: PackedVector3Array) -> void:
+	var lo := box.position
+	var hi := box.end
+	var c000 := Vector3(lo.x, lo.y, lo.z); var c100 := Vector3(hi.x, lo.y, lo.z)
+	var c010 := Vector3(lo.x, hi.y, lo.z); var c110 := Vector3(hi.x, hi.y, lo.z)
+	var c001 := Vector3(lo.x, lo.y, hi.z); var c101 := Vector3(hi.x, lo.y, hi.z)
+	var c011 := Vector3(lo.x, hi.y, hi.z); var c111 := Vector3(hi.x, hi.y, hi.z)
+	for quad in [[c000, c100, c110, c010], [c001, c011, c111, c101],
+			[c000, c001, c101, c100], [c010, c110, c111, c011],
+			[c000, c010, c011, c001], [c100, c101, c111, c110]]:
+		tris.append_array([quad[0], quad[1], quad[2], quad[0], quad[2], quad[3]])
+	for pair in [[c000, c100], [c100, c110], [c110, c010], [c010, c000],
+			[c001, c101], [c101, c111], [c111, c011], [c011, c001],
+			[c000, c001], [c100, c101], [c110, c111], [c010, c011]]:
+		edges.append_array(pair)
 
 
 func _preview_solid(op: Dictionary, kind: String, ids: Array) -> void:

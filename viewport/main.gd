@@ -649,6 +649,7 @@ func _make_selection() -> void:
 
 
 func _on_context_changed() -> void:
+	if menus != null and menus.solid_preview_active(): menus.cancel_solid_preview()
 	_apply_context()
 	level_trail.display(sel.context_path())
 	if sel.context == "": ui_hint.text = _hint_of(tool)
@@ -668,6 +669,7 @@ func _apply_context() -> void: pres.apply_context()
 
 
 func _on_selection_changed() -> void:
+	if menus != null and menus.solid_preview_active(): menus.cancel_solid_preview()
 	pres.show_selection()
 	ui.update_solid_button(menus.solid_ready())
 	if not sel.selection.is_empty(): measure.stop_typing()   # selecting boards again gives Delete back to them (I48)
@@ -1001,6 +1003,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		if panel.choose_key(e):
 			get_viewport().set_input_as_handled()
 			return
+	if e is InputEventKey and e.pressed and not e.echo and menus.handle_solid_preview_key(e):
+		get_viewport().set_input_as_handled()
+		return
 	if e is InputEventMouseButton and e.pressed: ui.model_history_panel.close_chooser()
 	if (e is InputEventKey and e.pressed) or (e is InputEventMouseButton and e.pressed): measure.length_pending = {}
 	if fx_test and cursor2d != null and (e is InputEventMouseMotion or e is InputEventMouseButton) \
