@@ -495,6 +495,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T445 | your call: pick a guide look. | Open |
 | T448 | Push/Pull end conditions by the mouse and Tab (I-ruling of 2026-12-20): Option only Joi... | On the board (H672) |
 | T449 | Array edits, the rest after H665: a separate piece on loose linked copies and turned ro... | Open |
+| T450 | worker/arc.py projects only the origin onto the exact face; mid and end aren't projecte... | Open |
 
 ## Tunables
 
