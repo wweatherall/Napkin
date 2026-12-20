@@ -258,12 +258,18 @@ func _variant_picked(index: int) -> void:
 
 func sync_variant_faces() -> void:
 	"""Each variant tool's button wears the icon of its current variant (a key may have changed it)."""
-	for id in variant_arrows:
-		var v: Dictionary = preload("res://tool_registry.gd").variant_of(m.tool_info[id], m.tools[id].variant())
+	for id in tool_buttons:
 		var b: Button = tool_buttons[id]
-		if v.is_empty() or b.get_meta("icon_id") == v["icon"]: continue
-		b.set_meta("icon_id", v["icon"])
-		var icon := icon_for(v["icon"])
+		if not b.has_meta("base_icon"): b.set_meta("base_icon", b.get_meta("icon_id"))
+		var want: String = b.get_meta("base_icon")
+		if variant_arrows.has(id):
+			var v: Dictionary = preload("res://tool_registry.gd").variant_of(m.tool_info[id], m.tools[id].variant())
+			if not v.is_empty(): want = v["icon"]
+		var mode: String = m.tools[id].face_icon() if m.tools.has(id) else ""   # H680: a ⌥ / ⇧ mode is on
+		if mode != "": want = mode
+		if b.get_meta("icon_id") == want: continue
+		b.set_meta("icon_id", want)
+		var icon := icon_for(want)
 		if icon != null:
 			b.text = ""
 			b.icon = icon
@@ -979,6 +985,14 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	m.ui_tip.add_theme_stylebox_override("normal", tip)
 	m.ui_tip.visible = false
 	root.add_child(m.ui_tip)
+	# H680: the mode badge beside the cursor (copy "+", mirror, joined / separate), in the palette's colours
+	m.ui_badge = Label.new()
+	m.ui_badge.add_theme_font_size_override("font_size", 13)
+	m.ui_badge.add_theme_color_override("font_color", Palette.MODE_BADGE_TEXT)
+	m.ui_badge.add_theme_stylebox_override("normal", box(Palette.MODE_BADGE, 8, Palette.MODE_BADGE_TEXT, 1, Vector2(7, 1)))
+	m.ui_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	m.ui_badge.visible = false
+	root.add_child(m.ui_badge)
 	_make_history(document, restore_history, measure.format_length, amber, affected, picture, tip)
 	properties_panel.history_steps_changed.connect(model_history_panel.set_related_steps)
 	properties_panel.history_step_hovered.connect(model_history_panel.outline_steps)

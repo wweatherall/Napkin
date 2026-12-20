@@ -55,6 +55,11 @@ func variant() -> String:
 	return "copy" if copy else ("mirror" if mirror else "move")
 
 
+func mode_badge() -> String:
+	if copy and mirror: return "+ mirror"
+	return "+" if copy else ("mirror" if mirror else "")
+
+
 func set_variant(id: String) -> void:
 	copy = id in ["copy", "mirror_copy"]
 	mirror = id in ["mirror", "mirror_copy"]

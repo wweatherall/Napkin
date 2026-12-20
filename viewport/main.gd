@@ -115,6 +115,7 @@ var ui_hint: Label
 var ui_sync: Label:                  # status label used by the test harness and recorded suites
 	get: return status.label
 var ui_tip: Label
+var ui_badge: Label     # H680: the active tool's mode (copy "+", mirror, joined / separate) beside the cursor
 var ui_saved: Label                 # quiet 'Saving…' / 'Saved' (Q22): the wave means accepted, this means on disk
 var saved_shown: Array = []         # tests: what the indicator has said, in order (T45: fast saves can't be missed)
 
@@ -545,6 +546,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	measure.clear_last()
 	pres.guide_layer.clear_guides()
 	if ui_tip: ui_tip.visible = false
+	if ui_badge: ui_badge.visible = false
 	marker.visible = false
 	overlay.mesh = null; overlay_lines.mesh = null
 	if t == "guide":
@@ -593,6 +595,11 @@ func tool_click(screen: Vector2) -> void:
 func _update_tip(screen: Vector2) -> void:
 	if ui_tip == null: return
 	ui.update_toolbar_hint(tools[tool].toolbar_hint())
+	if ui_badge != null:
+		var word: String = tools[tool].mode_badge()
+		ui_badge.visible = word != ""
+		ui_badge.text = word
+		ui_badge.position = screen + Vector2(14, -30)
 	var txt: String = tools[tool].tip()
 	if marker.visible and pres.marker_snap in ["on guide", "guide crossing", "centre"]:
 		if not txt.ends_with(pres.marker_snap):

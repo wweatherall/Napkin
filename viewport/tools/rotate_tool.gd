@@ -41,6 +41,14 @@ func reset() -> void:
 	ctx.view.clear_preview()
 
 
+func face_icon() -> String:
+	return "rotate_copy" if copy else ""
+
+
+func mode_badge() -> String:
+	return "+" if copy else ""
+
+
 func hint() -> String:
 	var axis: String = "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]
 	return "Rotate: click the centre, click the start, then click or type an angle. Tab/arrows = axis (%s), Option = copy, Shift = no 15° snap" % axis

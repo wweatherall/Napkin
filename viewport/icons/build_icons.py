@@ -98,6 +98,15 @@ def icons(p):
                             f'<path d="M3 17V19.5L12 23.5L21 19.5V17L12 21Z" fill="{WOOD3}" {st}/>'
                             f'<path d="M8 8.5L12 6.7L16 8.5L12 10.3Z" fill="{WOOD1}" {st}/>'
                             f'<path d="M12 3.5V6M10.5 5L12 3.5L13.5 5" fill="none" {st}/>')
+    # H680 (I119): Push/Pull joined (the pulled piece fuses to the block below) and Rotate's copy (a dashed second ring).
+    out["push_join"] = (f'<path d="M3 15.5L12 11.5L21 15.5L12 19.5Z" fill="{WOOD1}" {st}/>'
+                        f'<path d="M3 15.5V18L12 22L21 18V15.5L12 19.5Z" fill="{WOOD3}" {st}/>'
+                        f'<path d="M7.5 13.3V8.7L12 6.7L16.5 8.7V13.3" fill="{WOOD1}" {st}/>'
+                        f'<path d="M12 3.5V6M10.5 5L12 3.5L13.5 5" fill="none" {st}/>')
+    out["rotate_copy"] = (f'<path d="M17.5 8.25A6 6 0 0 0 6.6 9.2M8.4 8.2L6.6 9.2L5.9 7.3" fill="none" {st}/>'
+                          f'<path d="M6.5 15.75A6 6 0 0 0 17.4 14.8M15.6 15.8L17.4 14.8L18.1 16.7" fill="none" {st}/>'
+                          f'<circle cx="12" cy="12" r="1.8" fill="{WOOD2}" stroke="{i}" stroke-width="1.2"/>'
+                          f'<circle cx="12" cy="12" r="10" fill="none" {dash}/>')
     # Connect / Loft (H373): a wider base shape smoothly flaring into a smaller oval above it.
     out["connect"] = (f'<path d="M3.5 16.5C5.5 13 6.5 9.5 6.5 6.5H17.5C17.5 9.5 18.5 13 20.5 16.5L12 20.2Z" fill="{WOOD1}" {st}/>'
                       f'<path d="M3.5 16.5L12 20.2L20.5 16.5" fill="none" {st}/>'

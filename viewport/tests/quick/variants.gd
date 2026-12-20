@@ -57,11 +57,29 @@ func run() -> void:
 	# Push/Pull: Join / Separate piece stays until changed, and the toolbar names it
 	m.menus.pick_variant("push", "join")
 	harness._ok("Join is picked, shown on the button and named in the toolbar hint",
-		not m.tools.push.separate and _icon_of("push") == "push" and "Join into one solid" in m.tools.push.toolbar_hint(), m.tools.push.toolbar_hint())
+		not m.tools.push.separate and _icon_of("push") == "push_join" and "Join into one solid" in m.tools.push.toolbar_hint(), m.tools.push.toolbar_hint())
 	m.set_tool("select")
 	m.set_tool("push")
-	harness._ok("Push/Pull keeps Join until changed", m.tools.push.variant() == "join" and _icon_of("push") == "push", m.tools.push.variant())
+	harness._ok("Push/Pull keeps Join until changed", m.tools.push.variant() == "join" and _icon_of("push") == "push_join", m.tools.push.variant())
 	m.menus.pick_variant("push", "separate")
+	# H680 (I119): every ⌥ toggle changes the button and shows a badge beside the cursor; both clear afterwards
+	m.set_tool("push")
+	harness._ok("Push/Pull plain: the push icon, no badge", _icon_of("push") == "push" and not m.ui_badge.visible, _icon_of("push"))
+	await harness._key(KEY_ALT)
+	harness._ok("a tap of ⌥ before the pull shows Joined on the button and the badge",
+		_icon_of("push") == "push_join" and m.ui_badge.visible and m.ui_badge.text == "joined", [_icon_of("push"), m.ui_badge.text])
+	await harness._key(KEY_ALT)
+	harness._ok("a second tap clears both", _icon_of("push") == "push" and not m.ui_badge.visible, _icon_of("push"))
+	m.set_tool("rotate")
+	harness._ok("Rotate plain: its own icon, no badge", _icon_of("rotate") == "rotate" and not m.ui_badge.visible, _icon_of("rotate"))
+	await harness._key(KEY_ALT)
+	harness._ok("⌥ in Rotate shows the copy icon and a + badge", _icon_of("rotate") == "rotate_copy" and m.ui_badge.visible and m.ui_badge.text == "+", _icon_of("rotate"))
+	m.set_tool("select")
+	harness._ok("leaving the tool clears the badge", not m.ui_badge.visible and _icon_of("rotate") == "rotate", _icon_of("rotate"))
+	m.set_tool("move")
+	await harness._key(KEY_ALT)
+	harness._ok("⌥ in Move shows the copy icon and a + badge", _icon_of("move") == "move_copy" and m.ui_badge.text == "+", _icon_of("move"))
+	m.set_tool("select")
 	# the Tools menu has a variants submenu for each (checked on a Mac menu bar only)
 	if NativeMenu.has_feature(NativeMenu.FEATURE_GLOBAL_MENU):
 		var tools_menu: RID = m.menus.menus["Tools"]

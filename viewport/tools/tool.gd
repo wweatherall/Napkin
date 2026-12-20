@@ -100,6 +100,16 @@ func set_variant(_id: String) -> void:
 	pass
 
 
+## H680 (I119): the icon this tool's button wears while a ⌥ / ⇧ mode is on ("" = the variant's or the tool's own).
+func face_icon() -> String:
+	return ""
+
+
+## H680 (I119): the word or sign shown beside the cursor while a mode differs from the plain tool ("" = none).
+func mode_badge() -> String:
+	return ""
+
+
 ## A short modifier hint shown beneath this tool's button while active.
 func toolbar_hint() -> String:
 	return ""

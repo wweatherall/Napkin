@@ -22,7 +22,7 @@ const FIT_MODES := ["Butt to plane", "Slice at plane", "Fully reach plane"]   # 
 const PULL_MODES := ["Join into one solid", "Separate piece"]
 const VARIANTS := [
 	{"id": "separate", "label": "Separate piece", "keys": "P", "icon": "push"},
-	{"id": "join", "label": "Join into one solid", "keys": "⌥ on a pull off a face", "icon": "push"},
+	{"id": "join", "label": "Join into one solid", "keys": "⌥ on a pull off a face", "icon": "push_join"},
 	{"id": "connect", "label": "Connect", "keys": "Tab smooth / ruled", "icon": "connect"},
 	{"id": "sweep", "label": "Sweep along a path", "keys": "", "icon": "sweep"},
 	{"id": "to_point", "label": "To a point", "keys": "", "icon": "to_point"},
@@ -266,6 +266,20 @@ func vcb_value() -> String:
 
 func _separate_now() -> bool:
 	return separate != (state.get("flip_separate", false) != flip_next)
+
+
+func _plain_pull() -> bool:
+	return not (connect_mode or sweep_mode or to_point_mode)
+
+
+func face_icon() -> String:
+	if not _plain_pull(): return ""
+	return "push" if _separate_now() else "push_join"
+
+
+func mode_badge() -> String:
+	if not _plain_pull() or _separate_now() == separate: return ""   # only a ⌥ flip differs from the pick
+	return "separate" if _separate_now() else "joined"
 
 
 func variant() -> String:

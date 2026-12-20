@@ -494,7 +494,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T445 | your call: pick a guide look. | Open |
 | T448 | Push/Pull end conditions by the mouse and Tab (I-ruling of 2026-12-20): Option only Joi... | On the board (H672) |
 | T449 | Array edits, the rest after H665: a separate piece on loose linked copies and turned ro... | On the board (H675) |
-| T454 | Modes you can see (I-ruling of 2026-12-20 on modifier keys): every Option/Shift mode to... | On the board (H680) |
 | T455 | Move: M again cycles Move, Copy, Mirror, Mirror copy (I120); Shift no longer toggles Mi... | On the board (H681) |
 | T457 | worker/curve.py (op_curve) checks control points against TOL before a redundant resolve... | Open |
 | T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | Open |
