@@ -237,8 +237,8 @@ func tip() -> String:
 	if state.get("active", false) and mirror and state.has("mir_c"):
 		var g := _mirror_face_gap(state["mir_ax"], state["mir_c"])
 		var col: String = ["red", "green", "blue"][state["mir_ax"]]
-		return "Mirror%s (%s plane)\nface → plane  %s\nface → mirrored face  %s%s" % [" + copy" if copy else "", col,
-			ctx.ui.format_length(g), ctx.ui.format_length(2.0 * g), mirror_hold]
+		return "Mirror%s (%s plane)\nface → plane  %s\nface → mirrored face  %s\npoint at another board's middle to mirror across it%s" % [
+			" + copy" if copy else "", col, ctx.ui.format_length(g), ctx.ui.format_length(2.0 * g), mirror_hold]
 	if state.get("active", false):
 		var k: String = state.get("kind", "")
 		var prefix := "Move"
@@ -349,14 +349,17 @@ func _mirror_face_gap(ax: int, c: float) -> float:
 
 
 func _face_plane_under_cursor() -> Dictionary:
-	"""While mirroring with no arrow-key lock: a face of another board under the cursor (T27, Q12)."""
-	if state.get("lock_mode", "free") != "free": return {}
+	"""While mirroring with no arrow-key lock: a face of another board under the cursor (T27, Q12), or its middle.
+	With an axis locked (an arrow key): only another board's middle square to that axis (H660), so a tenon mirrored
+	along the red axis can land across the rail's middle; elsewhere the locked plane follows the cursor as before."""
+	var mode: String = state.get("lock_mode", "free")
+	if mode != "free" and mode != "axis": return {}
 	var p := ctx.pick.hit(ctx.pick.cursor())
 	var b: String = p.get("body", "")
 	if not p.get("hit", false) or b == "" or b == state["body"] or state.get("unit", {}).get("bodies", []).has(b) \
 			or state.get("mirror_targets", []).has(b): return {}
-	var mid := _middle_plane_near(b, p)
-	if not mid.is_empty(): return mid
+	var mid := _middle_plane_near(b, p, [state.get("lock", 0)] if mode == "axis" else [0, 1, 2])
+	if not mid.is_empty() or mode == "axis": return mid
 	return {"p": p["point"], "n": Geo.clean_normal(p["normal"]), "body": b}
 
 
@@ -377,9 +380,9 @@ func _middle_target(body: String) -> Dictionary:
 	return {"bodies": [body], "label": body}
 
 
-func _middle_plane_near(body: String, p: Dictionary) -> Dictionary:
-	"""H523 / H533: the plane through the middle of a board, group or selection, on x, y or z, when the cursor
-	is within 8 px of where it crosses the face under the cursor (I104). Checks the plane most facing the
+func _middle_plane_near(body: String, p: Dictionary, axes := [0, 1, 2]) -> Dictionary:
+	"""H523 / H533: the plane through the middle of a board, group or selection, on x, y or z (or only `axes`), when
+	the cursor is within 8 px of where it crosses the face under the cursor (I104). Checks the plane most facing the
 	camera first."""
 	var target := _middle_target(body)
 	var tris: PackedVector3Array = ctx.model.unit_triangles({"bodies": target["bodies"]})
@@ -390,7 +393,7 @@ func _middle_plane_near(body: String, p: Dictionary) -> Dictionary:
 	var here: Dictionary = ctx.pick.project(pt)
 	if here.get("behind", true): return {}
 	var ray: Vector3 = ctx.pick.ray(ctx.pick.cursor()).direction
-	var axes := [0, 1, 2]
+	axes = axes.duplicate()
 	axes.sort_custom(func(a: int, b: int) -> bool: return absf(ray[a]) > absf(ray[b]))
 	var best := {}
 	var best_gap := MIDDLE_SNAP_PX

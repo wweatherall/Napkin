@@ -173,6 +173,7 @@ func run() -> void:
 	await _shortcut_entered_copy()
 	await _check_tilted_face()
 	await _check_tab_snap_cycling()
+	await _mirror_middle_with_axis_lock()
 
 
 func _redo_draft() -> void:
@@ -911,3 +912,33 @@ func _arc_board() -> void:
 	m.redo()
 	await harness._wait_wave()
 	harness._ok("redo retires the same arc again", not drafts.drafts.has("line:r6") and drafts.drafts.has("line:spare"))
+
+
+func _mirror_middle_with_axis_lock() -> void:
+	# H660 (William's bundle 2026-12-19 203331): a tenon off a rail's end, mirrored with the red axis locked (Right
+	# arrow), lands across the rail's middle when he points there; elsewhere the locked plane still follows the cursor.
+	await harness._fresh("locked_middle", harness._plank(1, Vector3.ZERO, Vector3(300, 50, 18)) + harness._plank(2, Vector3(300, 15, 4), Vector3(40, 20, 10)))
+	await harness._view(Vector3(160, 25, 18), -25, -50, 1.2)
+	await harness.get_tree().physics_frame
+	await harness._grab(Vector3(320, 25, 14))
+	await harness._key(KEY_ALT)
+	await harness._key(KEY_SHIFT)
+	await harness._key(KEY_RIGHT)
+	var tool = m.tools["move"]
+	await harness._drag_to(Vector3(60, 10, 18), 6)
+	var c := float(tool.state.get("mir_c", 0.0))
+	harness._ok("with the red axis locked, away from b1's middle the mirror plane still follows the cursor (between it and the grab)",
+		tool.state.get("lock_mode", "") == "axis" and tool.state.get("mir_face", "") == "" and c > 160.0 and c < 320.0,
+		[tool.state.get("lock_mode", ""), tool.state.get("mir_face", ""), tool.state.get("mir_c", null)])
+	await harness._drag_to(Vector3(150, 10, 18), 6)
+	harness._ok("with the red axis locked, pointing at b1's middle snaps the plane there",
+		tool.state.get("lock_mode", "") == "axis" and tool.state.get("mir_face", "") == harness.id("b1") and tool.state.get("mir_middle", false)
+		and m.ui_tip.text.contains("middle of"),
+		[tool.state.get("lock_mode", ""), tool.state.get("mir_face", ""), m.ui_tip.text])
+	await harness._press()
+	await harness._wait_wave()
+	var ids: Array = harness._shown_ids()
+	var made: String = ids.back() if ids.size() == 3 else ""
+	var bb: Array = harness._bbox(made) if made != "" else []
+	harness._ok("the tenon's copy lands at b1's other end: x -40..0", bb.size() == 6 and absf(bb[0] + 40.0) < 0.01 and absf(bb[3]) < 0.01,
+		[ids, bb, m.doc.ops.back().get("plane", {})])
