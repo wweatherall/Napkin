@@ -268,7 +268,7 @@ func _pull_and_orbit(fb, doc, rig) -> void:
 	for key in [KEY_M, KEY_Q]:
 		await harness._key(key)
 		await harness._key(KEY_ALT)
-		if key == KEY_M: await harness._key(KEY_SHIFT)
+		if key == KEY_M: await harness._key(KEY_M)
 		await harness._click_at(Vector3(125, 75, 18))
 		await harness._key(KEY_ESCAPE)
 	await harness._rect(Vector3(100, 50, 18), Vector3(150, 100, 18), "50,50")

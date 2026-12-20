@@ -1,7 +1,7 @@
 extends "res://tools/tool.gd"
 ## Move (M) picks up the selection or lets you grab a point on a board (or a hole's wall: the hole).
 ## Move the cursor, then click or type a distance.
-## Ctrl/Option toggles copy, Shift toggles mirror (the board flips across the plane halfway to the cursor).
+## Ctrl/Option toggles copy, M again toggles mirror (the board flips across the plane halfway to the cursor).
 ## Arrows cycle axis lock -> plane lock -> free (mirroring a board: axis lock -> free, T433). After a copy: 5x, x5, *5 or 5* for an array, /5 to spread copies.
 ##
 ## Context-only: uses only `ctx` and `Geo` (never Main or inference). Consumes selection when grab point belongs to it.
@@ -14,13 +14,12 @@ const Followers := preload("res://followers.gd")
 const VARIANTS := [
 	{"id": "move", "label": "Move", "keys": "M", "icon": "move"},
 	{"id": "copy", "label": "Copy", "keys": "⌥ tap", "icon": "move_copy"},
-	{"id": "mirror", "label": "Mirror", "keys": "⇧ tap", "icon": "move_mirror"},
-	{"id": "mirror_copy", "label": "Mirror copy", "keys": "⌥ + ⇧", "icon": "move_mirror_copy"},
+	{"id": "mirror", "label": "Mirror", "keys": "M again", "icon": "move_mirror"},
+	{"id": "mirror_copy", "label": "Mirror copy", "keys": "⌥ + M again", "icon": "move_mirror_copy"},
 ]   # T290: the toolbar arrow and the Tools submenu
 var state := {}
 var copy := false
 var mirror := false
-var _shift_tap := false
 var _pickup_pending := false
 var last_oid := ""      # the move/copy you can still adjust by typing
 var memo := {}          # move op id -> {"tris": geometry before the move, "ref": pick-up point}
@@ -35,7 +34,6 @@ func reset() -> void:
 	press_reset()
 	copy = false
 	mirror = false
-	_shift_tap = false
 	_pickup_pending = false
 	_hover_key = []
 	_hover_tris = PackedVector3Array()
@@ -47,7 +45,7 @@ func reset() -> void:
 
 
 func hint() -> String:
-	return "Move: grab a point on a board, click or type a distance. Tab = cycle snap, Ctrl/Option = copy, Shift = mirror, %s. After a copy: 5x or /5" % AXIS_LOCK_HINT
+	return "Move: grab a point on a board, click or type a distance. Tab = cycle snap, Ctrl/Option = copy, M again = mirror, %s. After a copy: 5x or /5" % AXIS_LOCK_HINT
 
 
 func variant() -> String:
@@ -67,7 +65,7 @@ func set_variant(id: String) -> void:
 
 
 func toolbar_hint() -> String:
-	return "Option = %s (×N or /N)    Shift = %s" % ["[Copy]" if copy else "copy", "[Mirror]" if mirror else "mirror"]
+	return "Option = %s (×N or /N)    M = %s" % ["[Copy]" if copy else "copy", "[Mirror]" if mirror else "mirror"]
 
 
 func shortcut_started(screen: Vector2, over_view: bool) -> void:
@@ -120,19 +118,6 @@ func release(screen: Vector2) -> void:
 	_finish()
 
 
-func observe_shift(e: InputEventKey) -> void:
-	# Wait for the release to distinguish a mirror tap from a chord like Shift+8.
-	if e.pressed:
-		_shift_tap = e.keycode == KEY_SHIFT and ctx.ui.typed_text().is_empty()
-	elif e.keycode == KEY_SHIFT and _shift_tap:
-		_shift_tap = false
-		if _moving_drawings():
-			ctx.ui.show_status("Drawings can be moved. Copy and mirror require boards.")
-			return
-		mirror = not mirror
-		_refresh_mode()
-
-
 func _moving_drawings() -> bool:
 	return state.get("active", false) and not state.get("drawing_ids", []).is_empty()
 
@@ -167,6 +152,15 @@ func key(e: InputEventKey) -> bool:
 			return true
 		copy = not copy                # SketchUp: tap Ctrl (Option on a Mac) to toggle copy
 		_refresh_mode()
+		return true
+	if e.keycode == KEY_M and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed:
+		if not ctx.ui.typed_text().is_empty(): return false
+		if _moving_drawings():
+			ctx.ui.show_status("Drawings can be moved. Copy and mirror require boards.")
+			return true
+		var next := "mirror" if not mirror else "move"
+		if copy: next = "mirror_copy" if not mirror else "copy"
+		set_variant(next)
 		return true
 	if state.get("active", false) and ((not mirror or not state.get("cut", {}).is_empty()) \
 			and perp_lock_key(e, state, state.get("face_normal", Vector3.ZERO)) or axis_lock_key(e, state)):

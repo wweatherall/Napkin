@@ -24,12 +24,10 @@ static func is_feedback_shortcut(e: InputEvent) -> bool:
 
 
 func before_gui(e: InputEvent) -> bool:
-	"""Let Move see Shift chords and releases, Push/Pull take Tab or Option before the GUI, and Cmd+Shift+F open feedback even over an open menu."""
+	"""Let Push/Pull take Tab or Option before the GUI, and Cmd+Shift+F open feedback even over an open menu."""
 	if is_feedback_shortcut(e):
 		if _run_menu.is_valid(): _run_menu.call("feedback")
 		return true
-	if e is InputEventKey and not e.echo and m.tool == "move" and m.tools.has("move"):
-		m.tools["move"].observe_shift(e)
 	return e is InputEventKey and e.pressed and not e.echo and m.tools.has(m.tool) \
 			and ((e.keycode in [KEY_TAB, KEY_ALT] and m.tool in ["push", "fillet", "rotate"]) \
 			or (e.keycode == KEY_TAB and m.tool in ["rect", "circle", "polygon", "line", "move"])) \

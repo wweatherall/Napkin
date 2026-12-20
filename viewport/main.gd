@@ -610,8 +610,13 @@ func _update_tip(screen: Vector2) -> void:
 	if tool == "push":
 		if tools[tool].busy():
 			body = tools[tool].linked_edit_body()
-		else:
-			if sel.outside_push_scope(body): body = ""
+			if body == "": body = tools[tool].pulled_body()
+		if sel.outside_push_scope(body):
+			# From outside its row a pull lands on this board only (I124, A73): say how to reach every copy.
+			if sel.siblings_of(body).size() > 0:
+				txt += ("\n" if txt != "" else "") + "adds to this board only · double-click into the row to add to every copy"
+			body = ""
+		elif not tools[tool].busy():
 			action = ""
 	var n := sel.siblings_of(body).size()
 	if n > 0:

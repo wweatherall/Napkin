@@ -65,7 +65,7 @@ func run() -> void:
 	harness._ok("multi-delete redoes as one action", harness._shown_ids().size() == 3)
 	m.undo(); await harness._wait_wave()
 	m.sel.set_selection([harness.id("b1"), harness.id("b2"), harness.id("b3")])
-	await harness._grab(Vector3(90, 25, 18)); await harness._key(KEY_ALT); await harness._key(KEY_SHIFT); await harness._key(KEY_RIGHT); await harness._type("300\n"); await harness._wait_wave()
+	await harness._grab(Vector3(90, 25, 18)); await harness._key(KEY_ALT); await harness._key(KEY_M); await harness._key(KEY_RIGHT); await harness._type("300\n"); await harness._wait_wave()
 	harness._ok("three selected boards mirror in one action", m.doc.ops.back()["type"] == "mirror" and m.doc.ops.back()["targets"].size() == 3 and harness._shown_ids().size() == 9, m.doc.ops.back())
 	m.undo(); await harness._wait_wave()
 	harness._ok("multi-mirror undoes as one action", harness._shown_ids().size() == 6)
@@ -464,8 +464,7 @@ func _context_clicks_t433(b1: String, b2: String) -> void:
 	await harness._click_at(Vector3(50, 25, 18))
 	await harness._key(KEY_M)
 	await harness._drag_to(Vector3(100, 25, 9), 6)       # M on a selection picks it up at once; a click would drop it
-	await harness._key_state(KEY_SHIFT, true)
-	await harness._key_state(KEY_SHIFT, false)
+	await harness._key(KEY_M)
 	var move = m.tools["move"]
 	await harness._key(KEY_RIGHT)
 	var first: String = move.state.get("lock_mode", "")

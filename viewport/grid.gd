@@ -138,6 +138,7 @@ var _grid_node: MeshInstance3D
 var _axis_nodes: Array[Dictionary] = []
 var _axis_gap_mats: Array[ShaderMaterial] = []   # the negative axes' own materials (gaps at round lengths, H440)
 var _axis_gap_levels := {}                         # the grid levels they last took
+var _mm_per_px_at_one_m := 0.0
 var _last_grid_dist := 2.0
 var _last_grid_vp_h := 720.0
 var _last_grid_fov := 45.0
@@ -241,7 +242,8 @@ func update_zoom(dist: float, vp_h: float, fov_deg: float, unit_spec: String = "
 	if spec.is_empty():
 		spec = current_units.call() if current_units.is_valid() else Units.DEFAULT_SPEC
 	_last_grid_units = spec
-	var mm_per_px := (2.0 * dist * tan(deg_to_rad(fov_deg * 0.5)) / _last_grid_vp_h) * 1000.0
+	_mm_per_px_at_one_m = 2000.0 * tan(deg_to_rad(fov_deg * 0.5)) / _last_grid_vp_h
+	var mm_per_px := dist * _mm_per_px_at_one_m
 	var levels := Units.grid_levels(spec, mm_per_px, grid_min_px, grid_fade_range)
 	if _grid_mat != null:
 		_set_grid_levels(levels["ladder"], levels["fades"])
@@ -250,6 +252,12 @@ func update_zoom(dist: float, vp_h: float, fov_deg: float, unit_spec: String = "
 	for mat in _axis_gap_mats: _set_axis_gaps(mat)
 	pres.set_dash_zoom(dist)
 	pres.set_guide_gaps(mm_per_px)
+
+
+## H688: the hovered board may be much closer than the orbit target. Use the same ladder and fade there.
+func surface_step(depth: float, fallback: float) -> float:
+	if depth <= 0.0 or depth >= _last_grid_dist or _mm_per_px_at_one_m <= 0.0: return fallback
+	return Units.grid_levels(_last_grid_units, depth * _mm_per_px_at_one_m, grid_min_px, grid_fade_range).snap_mm
 
 
 func _set_grid_levels(ladder: Array, fades: PackedFloat32Array) -> void:

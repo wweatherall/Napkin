@@ -15,7 +15,7 @@ func run() -> void:
 	await harness._view(Vector3(150, 25, 0), -25, -50, 1.2)
 	await harness._grab(Vector3(50, 25, 18))
 	await harness._key(KEY_ALT)                            # copy
-	await harness._key(KEY_SHIFT)                          # mirror
+	await harness._key(KEY_M)                              # mirror
 	await harness._key(KEY_RIGHT)                          # across a red-axis plane (else it's parallel to the grabbed top)
 	await harness._drag_to(Vector3(250, 25, 18), 6)
 	await harness._press()
@@ -47,7 +47,7 @@ func run() -> void:
 	var piece: String = harness.id("b2")
 	await harness._grab(Vector3(75, 40, 18))
 	await harness._key(KEY_ALT)
-	await harness._key(KEY_SHIFT)
+	await harness._key(KEY_M)
 	await harness._key(KEY_RIGHT)
 	await harness._drag_to(Vector3(275, 40, 18), 6)
 	await harness._press()

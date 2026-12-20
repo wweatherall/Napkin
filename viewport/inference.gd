@@ -166,6 +166,15 @@ func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
 	return best
 
 
+func _surface_step(p: Dictionary) -> float:
+	"""Keep the face overlay and its candidates on the same step, even if the snap moves the point in depth."""
+	if p.get("body", "") == "" or grid_pinned > 0.0 or not is_equal_approx(grid_pref, GRID): return grid
+	if pres == null or pres.get("grid") == null or cam == null or not cam.is_inside_tree(): return grid
+	var depth := (Geo.m2g(p.point) - cam.global_position).dot(-cam.global_transform.basis.z)
+	p["grid_step"] = pres.grid.surface_step(depth, grid)
+	return p.grid_step
+
+
 func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	"""Snap on the picked face or drawing plane using one screen-space scorer across all visible providers.
 	Visible guides can also be picked against open space."""
@@ -175,9 +184,10 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	if not picked and guides.is_empty(): return p
 	var plane := {"n": p.normal, "p": p.point} if picked else {}
 	var curved: bool = picked and str(p.get("body", "")) != "" and _is_curved_face(p, screen)
-	var cands := _collect_point_candidates(screen, "", plane, true, {}, p.get("ground", not picked), curved)
+	var step := _surface_step(p) if picked and _grid_on() else grid
+	var cands := _collect_point_candidates(screen, "", plane, true, {}, p.get("ground", not picked), curved, step)
 	if picked and _grid_on() and (pres == null or pres.get("grid") == null or pres.grid.is_grid_visible(p.get("ground", false))):
-		cands.append_array(_collect_grid_candidates(p))
+		cands.append_array(_collect_grid_candidates(p, step))
 	var winner := _score_candidates(cands, screen, true)
 	if winner.is_empty(): return p
 	if winner.get("curved_edge", false):
@@ -194,7 +204,7 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 func on_grid(p: Dictionary) -> Dictionary:
 	"""A point on a plane put on the grid along that plane (when grid snap is on); no point snaps."""
 	if not _grid_on() or (pres != null and pres.get("grid") != null and not pres.grid.is_grid_visible(p.get("ground", false))): return p
-	return _snap_grid_cands(p, _collect_grid_candidates(p))
+	return _snap_grid_cands(p, _collect_grid_candidates(p, _surface_step(p)))
 
 
 # ---------------- the grid on a curved face (H627, T400, docs/proposals/T392-curved-face-grid.md) ----------------
@@ -255,9 +265,10 @@ func on_curved_grid(p: Dictionary, frame: Dictionary) -> Dictionary:
 	var st := curved_st(frame, p["point"])
 	if st.z > CURVED_TOL: return p
 	var s0 := curved_origin(frame)
-	var s_snap := clampf(s0 + snappedf(st.x - s0, grid), 0.0, frame.length_s)
-	var t_snap := clampf(snappedf(st.y, grid), 0.0, frame.length_t)
-	var s_ok := absf(st.x - s_snap) <= grid * GRID_CATCH; var t_ok := absf(st.y - t_snap) <= grid * GRID_CATCH
+	var step := _surface_step(p)
+	var s_snap := clampf(s0 + snappedf(st.x - s0, step), 0.0, frame.length_s)
+	var t_snap := clampf(snappedf(st.y, step), 0.0, frame.length_t)
+	var s_ok := absf(st.x - s_snap) <= step * GRID_CATCH; var t_ok := absf(st.y - t_snap) <= step * GRID_CATCH
 	var cands := []
 	if s_ok and t_ok: cands.append({"point": curved_point(frame, s_snap, t_snap), "kind": "grid", "sub": 0, "normal": curved_normal(frame, s_snap, p["normal"])})
 	if s_ok: cands.append({"point": curved_point(frame, s_snap, st.y), "kind": "grid", "sub": 1, "normal": curved_normal(frame, s_snap, p["normal"])})
@@ -282,11 +293,11 @@ func _grid_on() -> bool:
 	return grid_enabled.call() and not snap_held.call()
 
 
-static func _caught(v: float, cap := INF) -> float:
+static func _caught(v: float, cap := INF, step := grid) -> float:
 	"""A coordinate on its grid line when within GRID_CATCH of a step of it, and within `cap` mm (EDGE_PX on screen,
 	`_catch_mm`); farther out it stays where it is."""
-	var g := snappedf(v, grid)
-	return g if absf(v - g) <= minf(grid * GRID_CATCH, cap) else v
+	var g := snappedf(v, step)
+	return g if absf(v - g) <= minf(step * GRID_CATCH, cap) else v
 
 
 func _catch_mm(at: Vector3) -> float:
@@ -327,7 +338,7 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	return {} if snap_held.call() else _score_candidates(_collect_point_candidates(screen, exclude, plane, with_rects, not_on, free_guides), screen, true)
 
 
-func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictionary, with_rects: bool, not_on: Dictionary, free_guides: bool, curved_face := false) -> Array:
+func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictionary, with_rects: bool, not_on: Dictionary, free_guides: bool, curved_face := false, step := grid) -> Array:
 	var cands := []
 	var geom: Dictionary = pres.visible_snap_geometry(exclude, with_rects, sel)
 	var edges: Dictionary = geom.edges; var arc_midpoints: Dictionary = geom.arc_midpoints
@@ -382,7 +393,7 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 			var curved_straight := curved_face and is_body and not is_curved and not on_pl
 			if not on_pl and not curved_straight: continue
 			var q := closest_on_segment_to_ray(a, b, o, d)
-			var g := q if is_arc or is_curved else _grid_along(q, a, b)
+			var g := q if is_arc or is_curved else _grid_along(q, a, b, step)
 			if _on_other(q, not_on) or _on_other(g, not_on): continue
 			var cand := {"point": g, "kind": "on edge", "body": bid, "edge_point": q}
 			if not is_curved: cand["edge_direction"] = (b - a).normalized()
@@ -394,21 +405,21 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 	for ax in axes:
 		var a: Vector3 = ax.a; var b: Vector3 = ax.b
 		if not (_on_plane(a, plane) and _on_plane(b, plane)): continue
-		var q := closest_on_segment_to_ray(a, b, o, d); var g := _grid_along(q, a, b)
+		var q := closest_on_segment_to_ray(a, b, o, d); var g := _grid_along(q, a, b, step)
 		if not _on_other(q, not_on) and not _on_other(g, not_on):
 			cands.append({"point": g, "kind": "on edge", "body": "", "edge_point": q, "edge_direction": ax.dir})
 	return cands
 
 
-func _collect_grid_candidates(p: Dictionary) -> Array:
-	if grid <= 0.0: return []
+func _collect_grid_candidates(p: Dictionary, step: float) -> Array:
+	if step <= 0.0: return []
 	var n: Vector3 = p["normal"]; var orig: Vector3 = p["point"]
 	var axes := 0; var snapped_axes := {}
 	for i in 3:
 		if absf(n[i]) < 0.5:
 			axes += 1
-			var g := snappedf(orig[i], grid)
-			if absf(orig[i] - g) <= grid * GRID_CATCH: snapped_axes[i] = g
+			var g := snappedf(orig[i], step)
+			if absf(orig[i] - g) <= step * GRID_CATCH: snapped_axes[i] = g
 	if snapped_axes.is_empty(): return []
 	var cands := []
 	if snapped_axes.size() == axes: cands.append({"point": _project_grid_point(orig, n, snapped_axes), "kind": "grid", "sub": 0})
@@ -671,14 +682,14 @@ func _visible(v: Vector3) -> bool:
 	return r.is_empty() or o.distance_to(r["position"]) >= dist - (0.001 + dist * 0.003)
 
 
-func _grid_along(q: Vector3, a: Vector3, b: Vector3) -> Vector3:
+func _grid_along(q: Vector3, a: Vector3, b: Vector3, step: float) -> Vector3:
 	"""With grid snap on, a point on a straight (axis-aligned) edge lands on the grid along it."""
 	if not _grid_on(): return q
 	var u := (b - a).normalized()
 	for i in 3:
 		if absf(absf(u[i]) - 1.0) < 1e-6:
 			var lo := minf(a[i], b[i]); var hi := maxf(a[i], b[i])
-			q[i] = clampf(_caught(q[i], _catch_mm(q)), lo, hi)
+			q[i] = clampf(_caught(q[i], _catch_mm(q), step), lo, hi)
 	return q
 
 

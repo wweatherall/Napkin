@@ -68,6 +68,7 @@ func _go() -> void:
 	_check_rect_plane_locks()
 	_check_face_and_plane_refs()
 	_check_push_followers()
+	_check_move_variants()
 	await _check_harness_helpers()
 	print("  %s holds %s; the registry lists %s" % [Registry.DIR, Array(DirAccess.get_files_at(Registry.DIR)).filter(
 			func(f): return not f.ends_with(".uid")), Array(ResourceLoader.list_directory(Registry.DIR))])
@@ -269,6 +270,48 @@ func _check_push_followers() -> void:
 		plan_x.actions.has("side_piece") and not plan_x.actions.has("top_piece")
 		and plan_x.actions["b2"].fits[0].normal == Vector3(-1, 0, 0)
 		and plan_x.actions["b2"].fits[0].adjust == Vector3(-15, 0, 0), plan_x)
+
+
+class _FakeMeasure:
+	var vcb := ""
+	func update() -> void: pass
+
+
+func _check_move_variants() -> void:
+	var MoveTool := preload("res://tools/move_tool.gd")
+	var move = MoveTool.new()
+	var fake_measure := _FakeMeasure.new()
+	var ctx := ToolContext.new({
+		"measure": fake_measure,
+		"refresh_tip": func(_s: Vector2) -> void: pass,
+		"show_status": func(_t: String) -> void: pass,
+		"set_cursor": func(_c: String) -> void: pass,
+		"cursor": func() -> Vector2: return Vector2.ZERO,
+		"clear_dashed": func() -> void: pass,
+	})
+	move.setup_context(ctx)
+	var ids: Array = move.VARIANTS.map(func(v): return v["id"])
+	var keys_by_id := {}
+	for v in move.VARIANTS: keys_by_id[v["id"]] = v["keys"]
+	check("Move VARIANTS lists all four modes with M again for mirror",
+		ids == ["move", "copy", "mirror", "mirror_copy"]
+		and keys_by_id["mirror"] == "M again" and keys_by_id["mirror_copy"] == "⌥ + M again"
+		and not move.has_method("observe_shift")
+		and "M again" in move.hint() and not "Shift" in move.hint()
+		and not "Shift" in move.toolbar_hint(), [ids, keys_by_id, move.hint(), move.toolbar_hint()])
+	var make_key := func(code: Key, pressed := true) -> InputEventKey:
+		var ev := InputEventKey.new()
+		ev.keycode = code
+		ev.pressed = pressed
+		return ev
+	var ok: bool = move.variant() == "move"
+	ok = ok and move.key(make_key.call(KEY_M)) and move.variant() == "mirror" and move.mirror and not move.copy
+	ok = ok and move.key(make_key.call(KEY_ALT)) and move.variant() == "mirror_copy" and move.mirror and move.copy
+	ok = ok and move.key(make_key.call(KEY_M)) and move.variant() == "copy" and not move.mirror and move.copy
+	ok = ok and move.key(make_key.call(KEY_ALT)) and move.variant() == "move" and not move.mirror and not move.copy
+	var shift_ignored: bool = not move.key(make_key.call(KEY_SHIFT, true)) and not move.key(make_key.call(KEY_SHIFT, false)) and not move.mirror
+	check("Move M toggles Mirror, Option toggles Copy, together reach all four, and Shift is ignored",
+		ok and shift_ignored, [ok, shift_ignored, move.variant()])
 
 
 # An icon in light and dark: imported (the built app holds only imported resources) or a plain file (a checkout

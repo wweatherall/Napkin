@@ -71,6 +71,22 @@ func run() -> void:
 	harness._ok("H668: 4 px + 4 px (5.7 px diagonal < 8 px) snaps to the grid crossing",
 		diag_in.get("snap", "") == "grid" and diag_in["point"].is_equal_approx(Vector3(100, 100, 0)), diag_in)
 
+	# H688: the target stays at 1 mm/px, but the face in front of it is at 0.16 mm/px.
+	await harness._fresh("snap_grid_face", harness._plank(1, Vector3.ZERO, Vector3(100, 100, 18)))
+	Inference.pin_grid(0.0)
+	m.set_units("in-frac:1/16")
+	m.set_tool("rect")
+	await _zoom_to(1.0, Vector3(38.1, 38.1, 18))
+	m.camera_rig.target -= m.cam.global_transform.basis.z * (0.84 * m.camera_rig.dist)
+	m.camera_rig.update_camera()
+	await m.get_tree().physics_frame
+	await harness._drag_to(Vector3(38.6, 38.6, 18), 2)
+	var surface: Grid = m.pres.grid
+	var shown: float = surface._surface_mat.get_shader_parameter("step_mm") if surface.surface_shown() else 0.0
+	harness._ok("Rectangle catches the displayed eighth-inch crossing while the ground still shows inches",
+		is_equal_approx(_shown_step(), 25.4) and is_equal_approx(shown, 3.175) and m.pres.marker_snap == "grid"
+		and m.marker.position.distance_to(Main.m2g(Vector3(38.1, 38.1, 18))) < 0.00001, [shown, m.marker.position])
+
 	m.set_tool("select")
 	m.set_units(units_before)
 	Inference.pin_grid(Inference.GRID)

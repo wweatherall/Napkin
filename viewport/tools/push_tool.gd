@@ -868,6 +868,13 @@ func linked_edit_body() -> String:
 	return "" if ctx.selection.outside_push_scope(on) else on
 
 
+func pulled_body() -> String:
+	"""The board a running pull is on, even from outside its row (H690: the tip says it adds to this board only)."""
+	if not state.get("active", false) or absf(state.dist) < GEOMETRY_TOLERANCE_MM: return ""
+	var rect: String = state.get("rect", "")
+	return ctx.model.profile(rect).get("on", "") if rect != "" else state.get("body", "")
+
+
 func _followers_env() -> Dictionary:
 	return {
 		"fits": ctx.model.active_fits(),

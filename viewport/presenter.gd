@@ -331,7 +331,7 @@ func show_curved_grid(p: Dictionary) -> void:
 	step of s and of t within CURVED_GRID_STEPS of the snapped point, on the face."""
 	var frame: Dictionary = p["frame"]
 	var st: Vector3 = _Inference.curved_st(frame, p["point"])
-	var step: float = _Inference.grid
+	var step: float = p.get("grid_step", _Inference.grid)
 	var s0: float = _Inference.curved_origin(frame)
 	var s_lo := maxf(0.0, st.x - CURVED_GRID_STEPS * step)
 	var s_hi := minf(frame.length_s, st.x + CURVED_GRID_STEPS * step)
@@ -375,7 +375,7 @@ func show_marker(p: Dictionary) -> void:
 	else:
 		hide_curved_grid()
 		if m.marker.visible and p.get("body", "") != "" and p.has("normal"):
-			grid.show_surface(p["point"], p["normal"], _Inference.grid)   # H526
+			grid.show_surface(p["point"], p["normal"], p.get("grid_step", _Inference.grid))   # H526
 		else:
 			grid.hide_surface()
 	if m.marker.visible:

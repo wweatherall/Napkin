@@ -260,22 +260,43 @@ func _shortcut_boards() -> void:
 	var button_center: float = m.ui.tool_buttons["move"].get_global_rect().get_center().x
 	var view_rect := m.get_viewport().get_visible_rect()
 	harness._ok("Move modifier hint fits beneath the button without shifting the toolbar or meeting Properties",
-		hint.is_visible_in_tree() and hint.text == "Option = copy (×N or /N)    Shift = mirror"
+		hint.is_visible_in_tree() and hint.text == "Option = copy (×N or /N)    M = mirror"
 		and is_equal_approx(hint_rect.get_center().x, button_center) and hint_rect.position.y >= toolbar_before.end.y
 		and view_rect.size.x == 1280 and view_rect.encloses(hint_rect)
 		and not hint_rect.intersects(m.properties_panel.get_global_rect())
 		and m.ui._bar.get_global_rect() == toolbar_before and _toolbar_button_rects() == buttons_before, hint_rect)
 	await harness._key(KEY_ALT)
-	harness._ok("Option marks Copy in the toolbar", m.tools["move"].copy and "[Copy]" in hint.text and not "[Mirror]" in hint.text, hint.text)
+	harness._ok("Option marks Copy in the toolbar", m.tools["move"].copy and not m.tools["move"].mirror
+		and "[Copy]" in hint.text and not "[Mirror]" in hint.text
+		and m.ui.tool_buttons["move"].get_meta("icon_id") == "move_copy", hint.text)
+	await harness._key(KEY_M)
+	harness._ok("M again marks Mirror alongside Copy and updates the icon", m.tools["move"].mirror and m.tools["move"].copy
+		and "[Copy]" in hint.text and "[Mirror]" in hint.text
+		and m.ui.tool_buttons["move"].get_meta("icon_id") == "move_mirror_copy", hint.text)
+	await harness._key(KEY_M)
+	harness._ok("M again turns Mirror off while leaving Copy on", not m.tools["move"].mirror and m.tools["move"].copy
+		and "[Copy]" in hint.text and not "[Mirror]" in hint.text
+		and m.ui.tool_buttons["move"].get_meta("icon_id") == "move_copy", hint.text)
+	await harness._key(KEY_ALT)
+	harness._ok("Option off returns Move to plain move", not m.tools["move"].copy and not m.tools["move"].mirror
+		and m.ui.tool_buttons["move"].get_meta("icon_id") == "move", hint.text)
 	await harness._key_state(KEY_SHIFT, true)
+	await harness._drag_to(Vector3(120, 40, 18), 4)
 	await harness._key_state(KEY_SHIFT, false)
-	harness._ok("Shift marks Mirror alongside Copy in the toolbar", m.tools["move"].mirror and "[Copy]" in hint.text and "[Mirror]" in hint.text, hint.text)
+	harness._ok("Holding and releasing Shift during a move leaves Mirror off", not m.tools["move"].mirror
+		and not "[Mirror]" in hint.text and m.ui.tool_buttons["move"].get_meta("icon_id") == "move", hint.text)
+	await harness._key(KEY_M)
+	harness._ok("M again turns on Mirror alone and updates the icon", m.tools["move"].mirror and not m.tools["move"].copy
+		and not "[Copy]" in hint.text and "[Mirror]" in hint.text
+		and m.ui.tool_buttons["move"].get_meta("icon_id") == "move_mirror", hint.text)
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Escape restores selection, geometry and toolbar mode after M", m.sel.selection == [first] and m.doc.ops == initial_ops
 		and harness._bbox(first).slice(0, 3) == [0.0, 0.0, 0.0] and not m.tools["move"].in_gesture()
 		and not m.marker.visible and m.overlay.mesh == null and not "[" in hint.text, [m.sel.selection, hint.text])
 
 	# Reuse the same cursor so an immediately typed distance can only follow the shortcut's initial direction.
+	m.set_tool("select")
+	m.cursor2d.position = harness._screen_of(cursor, Vector2.ZERO)
 	await harness._key(KEY_M)
 	await harness._type("35mm\n")
 	await harness._wait_wave()
@@ -287,6 +308,7 @@ func _shortcut_boards() -> void:
 	m.undo()
 	await harness._wait_wave()
 
+	m.set_tool("select")
 	await harness._key(KEY_M)
 	await harness._double_click_at(cursor)
 	await harness._wait_wave()
@@ -308,6 +330,7 @@ func _shortcut_boards() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Escape while waiting for the view keeps both selected boards", m.sel.selection == [first, second]
 		and not m.tools["move"].in_gesture() and m.doc.ops == initial_ops, m.sel.selection)
+	m.set_tool("select")
 	m.cursor2d.position = Vector2(-1, 400)
 	await harness._key(KEY_M)
 	harness._ok("M outside the window also waits for the view", m.move_state.is_empty() and not m.marker.visible)
@@ -317,6 +340,7 @@ func _shortcut_boards() -> void:
 	await harness._key(KEY_ESCAPE)
 
 	# With the cursor in empty view space, the nearest corner can belong to either selected board.
+	m.set_tool("select")
 	await harness._key(KEY_M)
 	anchor = m.move_state.get("ref", Vector3.INF)
 	var local: bool = anchor in m.pres.body_verts[second]
@@ -331,6 +355,7 @@ func _shortcut_boards() -> void:
 
 	m.undo()
 	await harness._wait_wave()
+	m.set_tool("select")
 	m.sel.set_selection([first])
 	await harness._drag_to(Vector3(160, 42, 18), 4)
 	await harness._key(KEY_M)
@@ -688,7 +713,7 @@ func _type_measurement(txt: String) -> void:
 		return
 	if star > 0:
 		await harness._type(txt.left(star))
-	# A top-row asterisk includes a real Shift press, which Move also uses for mirror.
+	# A top-row asterisk includes a real Shift press, which must not toggle mirror.
 	await harness._key_state(KEY_SHIFT, true)
 	var key := InputEventKey.new()
 	key.keycode = KEY_8
@@ -837,8 +862,7 @@ func _check_tab_snap_cycling() -> void:
 
 	# Mirror: starts at mirror_plane, remembers last choice while Move stays active, clears on model switch.
 	await harness._grab(Vector3(20, 25, 18))
-	await harness._key_state(KEY_SHIFT, true)
-	await harness._key_state(KEY_SHIFT, false)
+	await harness._key(KEY_M)
 	var mirror_start_ok: bool = tool.mirror and tool.mirror_snap == "mirror_plane"
 	await harness._key(KEY_RIGHT)
 	await harness._drag_to(Vector3(250, 25, 18), 4)
@@ -923,7 +947,7 @@ func _mirror_middle_with_axis_lock() -> void:
 	await harness.get_tree().physics_frame
 	await harness._grab(Vector3(320, 25, 14))
 	await harness._key(KEY_ALT)
-	await harness._key(KEY_SHIFT)
+	await harness._key(KEY_M)
 	await harness._key(KEY_RIGHT)
 	var tool = m.tools["move"]
 	await harness._drag_to(Vector3(60, 10, 18), 6)
@@ -967,7 +991,7 @@ func _test_follower_predictions() -> void:
 	await harness._view(Vector3(150, 25, 0), -25, -50, 1.2)
 	await harness._grab(Vector3(50, 25, 18))
 	await harness._key(KEY_ALT)
-	await harness._key(KEY_SHIFT)
+	await harness._key(KEY_M)
 	await harness._key(KEY_RIGHT)
 	await harness._drag_to(Vector3(250, 25, 18), 6)
 	await harness._press()

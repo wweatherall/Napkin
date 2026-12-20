@@ -172,6 +172,40 @@ func make() -> Dictionary:
 			"ctx": ToolContext.new(parts)}
 
 
+# H688: same camera target throughout, but a board between the camera and target can show finer lines.
+func _face_grid() -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 800)
+	root.add_child(vp)
+	var cam := Camera3D.new()
+	vp.add_child(cam)
+	cam.position = Vector3(0, 0, 1)
+	cam.fov = 45
+	var t := make()
+	var infer: Inference = t.infer
+	infer.cam = cam
+	infer.pres = t.pres
+	var before := Inference.grid_shown
+	t.pres.grid.update_zoom(1.0, vp.size.y, cam.fov, "in-frac:1/16")
+	var face := {"hit": true, "body": "b1", "point": Vector3(25.9, 0, 12.7), "normal": Vector3.DOWN}
+	var hit: Dictionary = infer.on_grid(face.duplicate())
+	check("at 1 m the face catches half a mm from the visible inch line and leaves the half-step free",
+		is_equal_approx(Inference.grid_shown, 25.4) and is_equal_approx(hit.get("grid_step", 0.0), Inference.grid_shown)
+		and hit.point.is_equal_approx(Vector3(25.4, 0, 12.7)), hit)
+	face.point = Vector3(3.675, -785, 6.85)
+	hit = infer.on_grid(face.duplicate())
+	check("215 mm away, the face shows and catches eighths without changing the ground grid",
+		hit.point.is_equal_approx(Vector3(3.175, -785, 6.35)) and is_equal_approx(hit.get("grid_step", 0.0), 3.175)
+		and is_equal_approx(Inference.grid, 25.4), hit)
+	Inference.set_grid_pref(5.0)
+	face.point = Vector3(5.5, -785, 10.5)
+	hit = infer.on_grid(face.duplicate())
+	check("fixed GRID still wins on the close face", hit.point.is_equal_approx(Vector3(5, -785, 10)), hit)
+	Inference.set_grid_pref(Inference.GRID)
+	Inference.show_grid_step(before)
+	vp.free()
+
+
 func _initialize() -> void:
 	check("the test receives facts from the worker", WorkerData.load_facts())
 	var t := make()
@@ -354,6 +388,8 @@ func _initialize() -> void:
 	check("pick.grid_step / snap_radius follow live inference values", ctx.pick.grid_step() == 25.0 and ctx.pick.snap_radius() == 20.0)
 	Inference.grid = Inference.GRID; Inference.snap_px = Inference.SNAP_PX
 	check("pick.cursor with no cursor bound: zero", ctx.pick.cursor() == Vector2.ZERO)
+
+	_face_grid()
 
 	# --- ray and project on a tilted camera: the camera's own answers, in model units ---
 	var cam := Camera3D.new()

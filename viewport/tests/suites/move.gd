@@ -56,7 +56,7 @@ func run() -> void:
 	await harness._key(KEY_M)
 	await harness._drag_to(Vector3(220, 150, 200), 10); await harness._press()
 	await harness._key(KEY_CTRL)
-	await harness._key(KEY_SHIFT)
+	await harness._key(KEY_M)
 	await harness._drag_to(Vector3(330, 150, 0), 12)
 	await harness._shot("MV5_mirror_tooltip")
 	await harness._type("100\n")

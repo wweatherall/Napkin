@@ -15,7 +15,7 @@ func run() -> void:
 	await harness._view(Vector3(150, 25, 30), -25, -50, 1.2)
 	await harness._grab(Vector3(50, 25, 18))
 	await harness._key(KEY_ALT)
-	await harness._key(KEY_SHIFT)
+	await harness._key(KEY_M)
 	await harness._drag_to(Vector3(303, 5, 60), 6)
 	harness._ok("pointing at b2's top while mirroring snaps the plane to it", m.tools["move"].state.get("mir_face", "") == harness.id("b2") and m.ui_tip.text.contains("b2's face"),
 		[m.tools["move"].state.get("mir_face", ""), m.ui_tip.text])
@@ -27,7 +27,7 @@ func run() -> void:
 		[fp_ids, harness._bbox(fp_new) if fp_new != "" else []])
 	await harness._grab(Vector3(50, 25, 18))
 	await harness._key(KEY_ALT)
-	await harness._key(KEY_SHIFT)
+	await harness._key(KEY_M)
 	await harness._drag_to(Vector3(303, 5, 60), 6)
 	await harness._type("20\n")
 	await harness._wait_wave()
@@ -39,7 +39,7 @@ func run() -> void:
 	await harness._view(Vector3(150, 25, 18), -25, -50, 1.2)
 	await harness._grab(Vector3(35, 25, 36))
 	await harness._key(KEY_ALT)
-	await harness._key(KEY_SHIFT)
+	await harness._key(KEY_M)
 	await harness._drag_to(Vector3(150, 10, 18), 6)
 	harness._ok("pointing at the middle of b1 while mirroring snaps the plane there",
 		m.tools["move"].state.get("mir_face", "") == harness.id("b1") and m.tools["move"].state.get("mir_middle", false) and m.ui_tip.text.contains("middle of"),
@@ -66,7 +66,7 @@ func run() -> void:
 	m.set_tool("move")
 	await harness._grab(Vector3(35, 25, 36))
 	await harness._key(KEY_ALT)
-	await harness._key(KEY_SHIFT)
+	await harness._key(KEY_M)
 	await harness._drag_to(Vector3(150, 10, 18), 6)
 	harness._ok("pointing at the middle of a group while mirroring snaps to the group's middle",
 		m.tools["move"].state.get("mir_face", "") == harness.id("b1") and m.tools["move"].state.get("mir_middle", false)
@@ -92,7 +92,7 @@ func run() -> void:
 	m.set_tool("move")
 	await harness._grab(Vector3(35, 25, 36))
 	await harness._key(KEY_ALT)
-	await harness._key(KEY_SHIFT)
+	await harness._key(KEY_M)
 	await harness._drag_to(Vector3(150, 10, 18), 6)
 	harness._ok("pointing at the middle of a selection while mirroring snaps to the selection's middle",
 		m.tools["move"].state.get("mir_face", "") == harness.id("b1") and m.tools["move"].state.get("mir_middle", false)

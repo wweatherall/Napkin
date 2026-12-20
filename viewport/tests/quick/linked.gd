@@ -30,6 +30,9 @@ func run() -> void:
 	harness._ok("hovering a copy from outside omits the shared-edit hint",
 		m.sel.siblings_of(copy_b).size() == 3 and not m.ui_tip.text.contains("changes 4 linked boards"),
 		[m.sel.hover_body, m.sel.siblings_of(copy_b), m.ui_tip.text])
+	harness._ok("from outside the row Push/Pull's tip says it adds to this board only and how to reach every copy",
+		m.ui_tip.text.contains("adds to this board only") and m.ui_tip.text.contains("double-click into the row")
+			and not m.ui_tip.text.contains("linked boards"), m.ui_tip.text)
 	await harness._view(Vector3(350, 25, 18), -25, -50, 0.8)          # close enough that the start isn't within snapping range
 	await harness._rect(Vector3(338, 18, 18), Vector3(358, 38, 18), "20,20")
 	await harness._push(Vector3(348, 28, 18), Vector3(348, 28, 8), "-18")
