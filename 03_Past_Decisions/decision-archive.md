@@ -499,7 +499,11 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T424 | Fewer commits: squash-merge each job (one commit on main with its records), keep high-f... | Done |
 | T425 | Finish the migration: apply the records move (BOARD, briefs, job stats, feedback, follo... | Done |
 | T426 | Straggler sweep after the migration: find org files, stale tool paths and leftovers sti... | Done |
+| T427 | Merge tool follow-ups from H648: (1) a response that says 'Completes: none' (partial jo... | Done |
 | T428 | Move the org-only Work items and the org proposals to comitatus (H650's last two items,... | Done |
+| T429 | Coder work patterns and a live dashboard: who completes jobs when (bursts and breaks pe... | Done |
+| T430 | New file doesn't open: William tried twice (bundle 2026-12-19 200626) | Done |
+| T431 | Typed numbers after a pull: the typed length ignores the pulled direction, and typing s... | Done |
 
 ## Details
 

@@ -49,7 +49,7 @@ One subject per decision; the Decisions column is generated.
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, I106, P06 |
-| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107, P108, P109, P110, P111, P112 |
+| Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107, P108, P109, P110, P111, P112, P113 |
 
 ## Principles
 
@@ -404,6 +404,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | P110 | The hopper starts one ChatGPT watcher through Codex. | Active |
 | P111 | Bug fixes and investigations always count as large. | Active |
 | P112 | Org-only Work items stay in the code base's Work list: the list belongs to the job queu... | Active |
+| P113 | Tests outside the app (comitatus's engine tests, a code base's tools/ tests) are kept o... | Active |
 
 ## Open questions
 
@@ -481,17 +482,14 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
-| T427 | Merge tool follow-ups from H648: (1) a response that says 'Completes: none' (partial jo... | Open |
-| T429 | Coder work patterns and a live dashboard: who completes jobs when (bursts and breaks pe... | Open |
-| T430 | New file doesn't open: William tried twice (bundle 2026-12-19 200626) | Open |
-| T431 | Typed numbers after a pull: the typed length ignores the pulled direction, and typing s... | Open |
-| T432 | Snapping and pointer feel: over-eager snap capture, jumpy movement, scroll caught under... | Open |
-| T433 | Selection and context bugs: something deleted by itself, right-click Hide doesn't hide,... | Open |
-| T434 | Rectangles on faces: arrow keys pick the sketch plane as they do for lines, and drawing... | Open |
-| T435 | Components and instances, as William met them: why the top rail follows the style, why ... | Open |
-| T436 | Model history names what each step made: 'made rectangle', 'pulled prism', 'made array'... | Open |
-| T437 | Tenons: mirroring a tenon across the middle of another board didn't work, and William c... | Open |
-| T438 | Guide looks: a proposal with five different looks for guidelines, keeping that they fee... | Open |
+| T432 | Snapping and pointer feel: over-eager snap capture, jumpy movement, scroll caught under... | On the board (H655) |
+| T433 | Selection and context bugs: something deleted by itself, right-click Hide doesn't hide,... | On the board (H656) |
+| T434 | Rectangles on faces: arrow keys pick the sketch plane as they do for lines, and drawing... | On the board (H657) |
+| T435 | Components and instances, as William met them: why the top rail follows the style, why ... | On the board (H658) |
+| T436 | Model history names what each step made: 'made rectangle', 'pulled prism', 'made array'... | On the board (H659) |
+| T437 | Tenons: mirroring a tenon across the middle of another board didn't work, and William c... | On the board (H660) |
+| T438 | Guide looks: a proposal with five different looks for guidelines, keeping that they fee... | On the board (H661) |
+| T439 | Cut the tests outside the app down to what P113 protects: sort every check in comitatus... | On the board (H662) |
 
 ## Tunables
 
