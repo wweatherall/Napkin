@@ -9,9 +9,9 @@ import math
 import re
 import FreeCAD as App
 import Part
-from board_kinds import (is_array_assembly, is_board, is_component, is_folder, linear_row_of, outside_pieces, outside_tip,
-                         row_answers, row_host)
-from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, rotation_from, unit, vec
+from board_kinds import (is_array_assembly, is_board, is_component, is_folder, linear_host_body, linear_row_of,
+                         outside_dependents, outside_pieces, outside_tip, row_answers, row_host)
+from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, board_label, rotation_from, unit, vec
 from naming import set_label
 
 
@@ -470,7 +470,13 @@ class PushActions:
         source = self.body(on) if share_piece and on and (group or assembly) else None
         siblings = self.linked_instances(source) if source is not None else []
         changed = [bid]
-        if outside is not None:
+        copies = op.get("copies")
+        every = (self._piece_on_every_copy(c, on, world_face, n, pose, copies)
+                 if support and copies is not None else None)
+        if every is not None:                    # A73: inside a linked set, on every copy
+            changed = list(dict.fromkeys([bid] + every))
+            support = None
+        elif outside is not None:
             frame = self._outside_frame(outside)
             self.follow_frame(c, frame, pose)
             self._tag_outside_scope(c, outside)
@@ -523,6 +529,202 @@ class PushActions:
                                                 face=fit["face"], fit_mode=fit.get("fit_mode", 0)))
             return list(dict.fromkeys(changed + fitted))
         return changed
+
+    # ---------- A73 (H665): a separate piece pulled inside a linked set is made on every copy ----------
+    def _piece_on_every_copy(self, piece, on, world_face, normal, pose, copies):
+        """The one way an edit inside a row reaches every copy: it goes into what the row repeats. A joined pull or a
+        cut already does (its feature goes into the board's Body, before the row's pattern); a separate piece is a
+        Body of its own, so the row's definition becomes an App::Part holding the board and the piece, and the row's
+        Draft link array repeats the Part. Every later edit of the piece, from any tool, is an edit of that one Body.
+        No board moves: the Part sits at the origin and each part keeps its own placement and attachment (a row of a
+        board attached to a face, or fitted to one, keeps both). `copies` maps each other member to its piece's id.
+        Returns the boards that changed, or None when `on` isn't in a straight row (the piece lands once)."""
+        member = self.body(on)
+        ref = self.board(member)
+        if not ref.is_station:      # a loose linked copy's piece still lands once (a Join reaches every copy)
+            return None
+        arr = member.arr
+        kind = row_answers(arr)
+        if ref.kind not in ("linear_station", "ortho_station", "point_station"):
+            return None             # a turned row's piece still lands once, for now (a Join reaches every copy)
+        board_body = ref.definition
+        if kind.on_host:            # a LinearPattern row: the Body is at its first copy's place, in the world
+            frame = board_body.Placement
+        else:                       # a Draft row: each part sits in the Part at the origin
+            frame = board_body.Placement if self._row_part(arr) else App.Placement()
+        to_def = frame.multiply(ref.world_placement.inverse())
+        face = world_face.copy()
+        face.Placement = to_def.multiply(face.Placement)
+        piece.Placement = to_def.multiply(piece.Placement)
+        if kind.on_host:
+            arr = self._row_of_part(arr)
+        comp = self._row_part(arr)
+        if comp is None:
+            comp = self._part_for_row(board_body)
+            arr.Base = comp
+        piece.SSRole = "component-part"
+        comp.addObject(piece)
+        self.attach_pulled_piece(piece, board_body, face, to_def.Rotation.multVec(normal), to_def.multiply(pose))
+        return self.join_row_part(arr, piece, board_body, on, piece.BodyId, copies, pulled=True)
+
+    def join_row_part(self, arr, new_obj, anchor_body, drawn_on, new_id, copies, pulled=False):
+        """A board made inside a station of a row of an App::Part is now one of the Part's parts (A73, H665): every
+        station lists it, beside the part `anchor_body` it was made from. Its id on the station drawn on is
+        `new_id`; on another, the window's (`copies`, by that station's anchor id) or one worked out from it.
+        Returns the boards that changed."""
+        changed, entries = [], []
+        for e in self.draft_entries(arr):
+            e = dict(e)
+            parts = e.get("parts") or [{"id": e["id"], "body_name": anchor_body.Name, "label": e.get("label", ""),
+                                         "hidden": bool(e.get("hidden", False)), "pulled_from": ""}]
+            anchor = next((p["id"] for p in parts if p["body_name"] == anchor_body.Name), e["id"])
+            pid = new_id if anchor == drawn_on else (copies.get(anchor) or self.linked_pull_id("piece", new_id, anchor))
+            if "parts" not in e:
+                e["assembly_id"] = self.linked_pull_id("assembly", new_id, e["id"])
+                e["assembly_label"] = f"{e.get('label') or board_label(e['id'])} and piece"
+            e["parts"] = parts + [{"id": pid, "body_name": new_obj.Name, "label": board_label(pid),
+                                   "hidden": False, "pulled_from": anchor if pulled else ""}]
+            entries.append(e)
+            if not e.get("deleted") and not e.get("external"):
+                changed.extend((anchor, pid))
+        self._set_draft_entries(arr, entries)
+        return list(dict.fromkeys(changed))
+
+    def mirror_in_row(self, op):
+        """A mirror made inside a row of an App::Part (op 28 in William's 203707: a tenon across its rail's middle)
+        goes into the Part, so every copy has it (A73, H665). None when a target isn't a part of such a row."""
+        sources = [self.body(t) for t in op["targets"]]
+        if op.get("replace") or not sources or not all(
+                self.board(s).is_station and s._part is not None and self._row_part(s.arr) is not None
+                for s in sources):
+            return None
+        new_ids = list(op.get("new_ids", []))
+        p, n = vec(op["plane"]["point"]), unit(vec(op["plane"]["normal"]))
+        changed = []
+        for src in sources:
+            arr, sub = src.arr, src.LinkedObject
+            station = src.Placement.multiply(sub.Placement.inverse())     # the station's frame, to the Part's
+            back = station.inverse()
+            nid = new_ids.pop(0) if new_ids else f"{src.BodyId}_m"
+            m = self.doc.addObject("Part::Mirroring", "Mirror")
+            self._row_part(arr).addObject(m)
+            m.Base = back.multVec(p)
+            m.Normal = back.Rotation.multVec(n)
+            m.Source = sub
+            set_label(m, board_label(nid))
+            add_props(m, BodyId="", SSRole="component-part", Replaced=False, SSHidden=False)
+            self.doc.recompute()
+            if m.Shape.isNull() or not m.Shape.Solids:
+                raise OpError(f"could not mirror '{src.BodyId}'", about=[src.BodyId])
+            changed += self.join_row_part(arr, m, sub, src.BodyId, nid, {})
+        return list(dict.fromkeys(changed))
+
+    @staticmethod
+    def _row_part(arr):
+        base = getattr(arr, "Base", None)
+        return base if base is not None and base.TypeId == "App::Part" else None
+
+    def _part_for_row(self, body):
+        """The App::Part a row of one Body comes to repeat, holding that Body (the piece joins it next)."""
+        comp = self.doc.addObject("App::Part", "Component")
+        set_label(comp, f"{body.Label} and piece")
+        add_props(comp, SSRole="component-definition", SSKind="component", SSPieces=True)   # A73: a board and its pieces
+        for g in list(body.InList):
+            if g.TypeId == "App::DocumentObjectGroup":
+                g.removeObject(body)
+        comp.addObject(body)
+        body.SSRole = "component-part"
+        comp.Visibility = False
+        return comp
+
+    def _row_of_part(self, lp):
+        """A LinearPattern row becomes a Draft Point Link Array of an App::Part holding its Body, the Body left
+        exactly where it was (attached or fitted ones too: unlike convert_linear_to_point, nothing is zeroed). The
+        Part and the array sit at the origin; the station points are the copies' world offsets, following one
+        spacing (and each copy's nudge) as a point row's do."""
+        import Draft
+        App.setActiveDocument(self.doc.Name)
+        body = linear_host_body(lp)
+        turn = body.Placement.Rotation
+        row_label = lp.Label
+        step = turn.multVec(self.linear_row_axis_local(lp) * self.linear_row_default_gap(lp))
+        entries = self.draft_entries(lp)
+        lp_name, lp_op, lp_source = lp.Name, lp.SSOp, lp.SSSource
+        lp_dist, lp_span = bool(getattr(lp, "Distributed", False)), turn.multVec(V(getattr(lp, "Span", V())))
+        outside = outside_dependents(lp)
+        mirrors = [o for o in body.InList if self.board(o).is_mirror and getattr(o, "Source", None) == body]
+        post_pattern = self.take_post_pattern_pushes(body, lp)
+        self.repoint_through(outside, lp_name, body)
+        datum = lp.Direction[0] if (lp.Direction and lp.Direction[0] is not None
+                                    and lp.Direction[0].TypeId == "PartDesign::Line") else None
+        base_feat = lp.BaseFeature
+        body.Tip = base_feat
+        body.removeObject(lp)
+        self.doc.removeObject(lp_name)
+        if datum is not None:
+            body.removeObject(datum)
+            self.doc.removeObject(datum.Name)
+        if base_feat is not None:
+            base_feat.Visibility = True
+        body.AllowCompound = False
+        body.ComponentName = lp_source
+        asm = self.assembly_of(body)
+        comp = self._part_for_row(body)
+        spacing = self.doc.addObject("App::VarSet", "RowSpacing")
+        spacing.Label = f"{row_label} spacing"
+        spacing.addProperty("App::PropertyVectorDistance", "IntervalX", "Draft")
+        spacing.IntervalX = step
+        stations = self.doc.addObject("Part::Compound", "Stations")
+        stations.Label = f"{row_label} stations"
+        stations.Visibility = False
+        links, new_entries, station_by_id = [], [], {}
+        for entry in entries:
+            e = dict(entry)
+            if e.get("deleted"):
+                new_entries.append(e)
+                continue
+            idx = int(e.get("index", 0))
+            nudge = float(e.get("nudge", 0.0) or 0.0)
+            pt = Draft.make_point(0, 0, 0)
+            pt.Label = f"Station {idx + 1}"
+            pt.Visibility = False
+            self.follow_spacing(pt, spacing, idx, nudge=nudge)
+            e["station"] = pt.Name
+            station_by_id[e["id"]] = pt.Name
+            if not e.get("external"):
+                links.append(pt)
+            new_entries.append(e)
+        stations.Links = links
+        self.doc.recompute([spacing, *links, stations])   # not the mirrors: they read the row once it exists
+        pa = Draft.make_point_array(comp, stations, use_link=True)
+        pa.Label = row_label
+        pa.AlwaysSyncPlacement = True
+        pa.ExpandArray = False
+        add_props(pa, SSRole="array", SSArrayKind="point", SSOp=lp_op, SSSource=lp_source,
+                  Distributed=lp_dist, Span=lp_span, SSStep=step,
+                  SSMembers=json.dumps(new_entries, separators=(",", ":")))
+        pa.addProperty("App::PropertyLink", "SSSpacing", "Napkin")
+        pa.SSSpacing = spacing
+        if asm is not None:
+            asm.addObject(pa)
+            self.bind_row_to_assembly(pa, asm)
+        for o in list(self.doc.Objects):
+            if getattr(o, "SSArray", "") == lp_name:
+                o.SSArray = pa.Name
+                key_id = getattr(o, "SSMirrorOf", "") or getattr(o, "BodyId", "")
+                self.follow_row_slot(o, pa, int(getattr(o, "SSArrayIndex", 0)), station_by_id.get(key_id, ""))
+        self.restore_post_pattern_pushes(pa, post_pattern, outside)
+        self.rebind_outside_row(outside, body, pa)
+        for m in mirrors:
+            # A mirror of the pattern's Body mirrored the whole row; it mirrors the row (and its pieces) still,
+            # through a compound of the array, not the Body now alone inside the Part (out of its scope)
+            c = self.doc.addObject("Part::Compound", "MirrorInput")
+            c.Links = [pa]
+            c.Label = f"{row_label} (placed)"
+            c.Visibility = False
+            add_props(c, SSRole="mirror-input")
+            m.Source = c
+        return pa
 
     @staticmethod
     def pulled_assembly_name(group):

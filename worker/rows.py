@@ -813,8 +813,10 @@ class RowActions:
                 if nid in existing:
                     raise OpError(f"'{nid}' is already a board", about=[source.BodyId])
                 existing.add(nid)
-                entries.append({"id": nid, "index": i, "label": board_label(nid),
-                                "hidden": False, "station": "", "external": False, "deleted": False})
+                entry = {"id": nid, "index": i, "label": board_label(nid),
+                         "hidden": False, "station": "", "external": False, "deleted": False}
+                changed.extend(self._parts_of_new_copy(entry, entries))
+                entries.append(entry)
                 changed.append(nid)
             self._set_draft_entries(arr, entries)
             arr.NumberX = number
@@ -899,6 +901,34 @@ class RowActions:
                 arr.Angle = step_deg * max(number - 1, 0)
         return list(dict.fromkeys([source.BodyId] + changed))
 
+    @staticmethod
+    def _spread_point_row(arr, number):
+        """A point row made from a row divided over a span (Distributed) keeps that span when its count changes,
+        as the LinearPattern it came from did: the spacing its stations follow becomes span / (count - 1)."""
+        spacing = getattr(arr, "SSSpacing", None)
+        if not getattr(arr, "Distributed", False) or spacing is None or number < 2:
+            return
+        if any(p.startswith("IntervalX") for p, _ in spacing.ExpressionEngine):
+            return
+        spacing.IntervalX = V(arr.Span) * (1.0 / (number - 1))
+
+    def _parts_of_new_copy(self, entry, live):
+        """A new copy in a row of an App::Part (a board and the pieces pulled inside it, A73): the window names the
+        board, and each piece on the new copy takes an id worked out from it. Returns the ids it added."""
+        template = next((e for e in reversed(live) if e.get("parts")), None)
+        if template is None:
+            return []
+        nid = entry["id"]
+        entry["parts"] = [{"id": nid if k == 0 else self.linked_pull_id("piece", p["id"], nid),
+                           "body_name": p["body_name"], "label": "", "hidden": False,
+                           "pulled_from": nid if p.get("pulled_from") else ""}
+                          for k, p in enumerate(template["parts"])]
+        for p in entry["parts"]:
+            p["label"] = board_label(p["id"])
+        entry["assembly_id"] = self.linked_pull_id("assembly", template["parts"][-1]["id"], nid)
+        entry["assembly_label"] = f"{board_label(nid)} and piece"
+        return [p["id"] for p in entry["parts"]]
+
     def _recount_point(self, arr, source, number, new_ids, changed, entries):
         """A Draft Point row: its station points (H292)."""
         # Point Link Array: shrink or grow the station list while keeping surviving moved stations intact.
@@ -917,10 +947,12 @@ class RowActions:
                 if self.doc.getObject(st_name) is not None:
                     self.doc.removeObject(st_name)
             self._set_draft_entries(arr, keep)
+            self._spread_point_row(arr, number)
         elif number > old_n:
             import Draft
             App.setActiveDocument(self.doc.Name)
             step = V(arr.Span) * (1.0 / (number - 1)) if (getattr(arr, "Distributed", False) and number > 1) else V(arr.SSStep)
+            self._spread_point_row(arr, number)
             links = list(stations.Links)
             existing = set(self.bodies().keys())
             next_idx = (max(int(e.get("index", 0)) for e in live) + 1) if live else 0
@@ -938,8 +970,10 @@ class RowActions:
                 if spacing is not None:
                     self.follow_spacing(v, spacing, idx, nudge=0.0)
                 links.append(v)
-                live.append({"id": nid, "index": idx, "label": board_label(nid),
-                             "hidden": False, "station": v.Name, "external": False, "deleted": False})
+                entry = {"id": nid, "index": idx, "label": board_label(nid),
+                         "hidden": False, "station": v.Name, "external": False, "deleted": False}
+                changed.extend(self._parts_of_new_copy(entry, live))
+                live.append(entry)
                 changed.append(nid)
             stations.Links = links
             self._set_draft_entries(arr, live)

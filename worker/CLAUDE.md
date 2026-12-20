@@ -66,7 +66,10 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - Back-to-back coplanar same-depth non-overlapping cuts on a `PartDesign::Body` share one `PartDesign::Pocket` and
   sketch (`Hole run`, A22b/Q18). A61 (replaces A53): a pull off a face makes a
   separate `PartDesign::Body` by default, attached to the face it came off (FlatFace `AttachmentSupport`, H506) and
-  in no component; ⌥ toggles it to a `PartDesign::Pad` in the board's Body.
+  in no component; ⌥ toggles it to a `PartDesign::Pad` in the board's Body. Pulled inside a row (`copies`, A73, H665), the
+  row's definition becomes an App::Part of the board and the piece at the origin, no board moved (`push.py`
+  `_piece_on_every_copy`; a LinearPattern row turns into a Draft point row of the Part, `_row_of_part`), so every later
+  edit of either reaches every copy; a mirror made inside such a row joins the Part too (`mirror_in_row`).
 - A cut pushed to the opposite face (op `"through": true`, `SSThrough`) uses native `PartDesign::Pocket`
   `Type = ThroughAll` with `SideType = Symmetric` (I24): it stays through when the board changes.
 - Blind Pockets tied to another pocket's floor derive their Length from the two profile planes and the earlier

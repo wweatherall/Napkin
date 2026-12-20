@@ -364,4 +364,4 @@ The wire protocol's version is **88** (88: T282, a board's mesh file ends with t
 ## Version history, from protocol 89
 
 One line per version, written by tools/number_protocol.py at merge (H643).
-
+- 89 (H665): new_board takes `copies?: {string: string}`: a separate piece pulled inside its row is made on every copy (A73).

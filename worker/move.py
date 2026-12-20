@@ -476,7 +476,9 @@ class MoveActions:
             raise OpError("an array keeps at least its first board: Number is 1 or more", about=[op["body"]])
         if any(path == "Count" for path, _ in arr.ExpressionEngine):
             raise OpError("this array's Number follows an expression", about=[op["body"]])
-        if getattr(self.assembly_of(source), "SSParentArray", "") == arr.Name or self.board(source).is_mirror:
+        pieces_row = row_kind(arr) in ("point", "ortho") and getattr(getattr(arr, "Base", None), "SSPieces", False)
+        if (getattr(self.assembly_of(source), "SSParentArray", "") == arr.Name and not pieces_row) \
+                or self.board(source).is_mirror:
             raise OpError("a row of assemblies changes its Number with Move ×N", about=[op["body"]])
         if row_answers(arr).native:
             return self._draft_array_number(arr, source, number, list(op.get("new_ids", [])))
@@ -751,6 +753,11 @@ class MoveActions:
         copy.ComponentName = ""
         copy.Visibility = True
         copy.Placement = placement
+        if getattr(copy, "AttachmentSupport", None) and str(getattr(copy, "MapMode", "Deactivated")) != "Deactivated":
+            # An attached board (a separate piece, A61) keeps riding the face, at this copy's place on it (H665):
+            # the attachment would otherwise put every unique copy back where the first one is.
+            self.doc.recompute()
+            copy.AttachmentOffset = copy.AttachmentOffset.multiply(copy.Placement.inverse()).multiply(placement)
 
     def _strip_cloned_pattern(self, copy):
         """Take the row's pattern and its axis out of a cloned row Body, so it is a single solid; returns the

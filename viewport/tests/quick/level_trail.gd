@@ -96,7 +96,8 @@ func _labels() -> Array:
 
 
 func _linked_pull() -> void:
-	# H658: Option before clicking does nothing. During the pull it switches this one preview to Join.
+	# H658, then H665: Option pressed as the pull starts counts for that pull (William pressed it early, 203451); a
+	# second press during the pull switches back. Inside the row both modes reach every board (A73).
 	var scene := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
 	scene.append({"id": "row", "type": "move", "targets": ["b1"], "vector": [150, 0, 0],
 			"copy": true, "count": 3, "new_ids": ["b2", "b3", "b4"]})
@@ -116,20 +117,22 @@ func _linked_pull() -> void:
 	var overlay := m.overlay
 	var tools := m.tools
 	var push = tools["push"]
-	harness._ok("Separate piece previews one piece inside the array even after early Option",
-			overlay.mesh != null and is_equal_approx(overlay.mesh.get_aabb().size.x, 0.02)
-			and not tip.text.contains("changes 4") and push.toolbar_hint().contains("⌥ while pulling out"),
+	harness._ok("Option pressed as the pull starts makes it a Join, previewed on all four linked boards",
+			overlay.mesh != null and is_equal_approx(overlay.mesh.get_aabb().size.x, 0.47)
+			and tip.text.contains("changes 4 linked boards") and push.toolbar_hint().contains("Join into one solid")
+			and push.toolbar_hint().contains("⌥ before or while pulling out"),
 			[tip.text, push.toolbar_hint(), _labels(), overlay.mesh.get_aabb() if overlay.mesh else null])
 	await harness._key(KEY_ALT)
-	harness._ok("Option during the pull previews Join on all four linked boards",
+	harness._ok("Option during the pull switches back to a separate piece, previewed on all four boards (A73)",
 			overlay.mesh != null and is_equal_approx(overlay.mesh.get_aabb().size.x, 0.47)
-			and tip.text.contains("changes 4 linked boards") and push.toolbar_hint().contains("Join into one solid"),
+			and tip.text.contains("changes 4 linked boards") and push.toolbar_hint().contains("Separate piece"),
 			[tip.text, push.toolbar_hint()])
 	await harness._type("12\n")
 	await harness._wait_wave()
 	var boards := harness._bodies()
-	harness._ok("FreeCAD confirms the joined tenon on exactly four boards", boards.size() == 4
-			and boards.values().all(func(b): return is_equal_approx(b.volume_mm3, 100 * 50 * 18 + 20 * 20 * 12)), boards)
+	var pieces := boards.values().filter(func(b): return is_equal_approx(b.volume_mm3, 20 * 20 * 12))
+	harness._ok("FreeCAD confirms a separate tenon on each of the four boards", boards.size() == 8
+			and pieces.size() == 4, boards)
 
 
 func _attachment() -> void:

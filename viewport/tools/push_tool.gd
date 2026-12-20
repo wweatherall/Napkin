@@ -27,6 +27,7 @@ const VARIANTS := [
 	{"id": "to_point", "label": "To a point", "keys": "", "icon": "to_point"},
 ]   # T290, H373, H374, H375: the toolbar arrow and the Tools submenu; the pick stays until changed
 var separate := true    # Separate piece picked in the menu (A61, T290): kept between pulls; ⌥ flips it for one pull (state.flip_separate)
+var flip_next := false  # ⌥ pressed before the pull starts: it flips the next pull (H665: William pressed it, then clicked)
 var connect_mode := false   # Connect (Loft) variant (H373, T295): multi-section loft between drawings or faces
 var connect_ruled := false  # Tab toggles Smooth / Ruled in Connect mode
 var sweep_mode := false     # Sweep along a path variant (H374, T295): profile swept along line/arc/curve path
@@ -40,6 +41,7 @@ var _last_pull := {}     # H619: the pull just finished (its op id and state), s
 
 func reset() -> void:
 	state = {}
+	flip_next = false
 	_last_pull = {}
 	hover = {}
 	_hover_cache = {}
@@ -262,7 +264,7 @@ func vcb_value() -> String:
 
 
 func _separate_now() -> bool:
-	return separate != state.get("flip_separate", false)
+	return separate != (state.get("flip_separate", false) != flip_next)
 
 
 func variant() -> String:
@@ -299,7 +301,7 @@ func toolbar_hint() -> String:
 	if to_point_mode:
 		return "To a point: click a drawing, then move apex · %s · type height + Return" % AXIS_LOCK_HINT
 	var apart := _separate_now()
-	return "Pull off a face: %s    ⌥ while pulling out = %s" % [PULL_MODES[1 if apart else 0], PULL_MODES[0 if apart else 1].to_lower()]
+	return "Pull off a face: %s    ⌥ before or while pulling out = %s" % [PULL_MODES[1 if apart else 0], PULL_MODES[0 if apart else 1].to_lower()]
 
 
 func tip() -> String:
@@ -336,6 +338,8 @@ func tip() -> String:
 	var snap: String = "to " + state["snap"] if state.get("active", false) and state.get("snap", "") != "" else ""
 	if state.get("active", false) and state.get("unlinked_end", false):
 		snap = (snap + " · " if snap != "" else "") + "not linked: " + state.unlinked
+	if flip_next and not state.get("active", false):
+		return "Next pull: " + PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
 	if not _pulling_off_face(): return snap
 	var mode: String = PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
 	return mode if snap == "" else snap + " · " + mode
@@ -714,6 +718,11 @@ func key(e: InputEventKey) -> bool:
 		if state.get("connect", false): _preview_connect()
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
+	if e.keycode == KEY_ALT and not state.get("active", false) and not connect_mode and not sweep_mode \
+			and not to_point_mode:
+		flip_next = not flip_next       # before the pull: it counts for the next one (H665)
+		ctx.ui.refresh_tip(ctx.pick.cursor())
+		return true
 	if e.keycode == KEY_ALT and (not state.has("edge_fit") or state.get("tie_only", false)) and _pulling_off_face():
 		state["flip_separate"] = not state.get("flip_separate", false)
 		state.erase("_preview_key")
@@ -837,10 +846,11 @@ func _push_style(d: float) -> String:
 
 
 func linked_edit_body() -> String:
-	"""Use the pulled board for both the prism and the tip. Separate piece adds one board (A61)."""
+	"""Use the pulled board for both the prism and the tip. Inside its row a separate piece is made on every copy too
+	(A73); a free board (B) is one board."""
 	if not state.get("active", false) or absf(state.dist) < GEOMETRY_TOLERANCE_MM: return ""
 	var rect: String = state.get("rect", "")
-	if (rect != "" or state.has("region")) and state.dist > 0 and (ctx.ui.new_board() or _separate_now()):
+	if (rect != "" or state.has("region")) and state.dist > 0 and ctx.ui.new_board():
 		return ""
 	var on: String = ctx.model.profile(rect).get("on", "") if rect != "" else state.get("body", "")
 	return "" if ctx.selection.outside_push_scope(on) else on
@@ -967,6 +977,11 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 					op["assembly"] = ctx.selection.context_assembly()
 				if as_separate:
 					op["support"] = on
+					# A73: inside its row the piece is made on every copy; each copy's piece gets its own board id
+					var copies := {}
+					for other in ctx.selection.linked_copies(on):
+						copies[other] = ctx.document.next_id("b")
+					if not copies.is_empty(): op["copies"] = copies
 			if not edge_fit.is_empty() and factor != 1.0:
 				# a separate piece a share of the way: tied like a joined pull, not fitted (T345)
 				op["to_face"] = {"normal": edge_fit.face.normal, "point": edge_fit.face.point,
@@ -998,7 +1013,8 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 	var wave := {"origin": state.anchor + state.n * d, "tris": pr if is_new or not ctx.model.has_body(on) else ctx.model.triangles(on),
 		"is_new": is_new, "bodies": [new_id if is_new else on], "attach": "drafts" if is_new else "confirmed"}
 	var pieces := [piece]
-	if (not is_new or op.get("share_piece", false)) and edge_fit.is_empty() and not op.get("outside", false):
+	if (not is_new or op.get("share_piece", false) or op.has("copies")) and edge_fit.is_empty() \
+			and not op.get("outside", false):
 		for sibling in ctx.view.linked_push_geometry(on, pr):
 			var preview := piece.duplicate()
 			preview.tris = sibling

@@ -12,6 +12,8 @@ Every board in a Napkin document is one of eight kinds:
 
 `BoardRef` is constructed per call from the live object and holds no cached shape or
 placement across calls (A23: undo and recompute replace FreeCAD objects)."""
+import json
+
 import FreeCAD as App
 import Part
 from common import Frame, OpError, board_label
@@ -432,6 +434,12 @@ def mirror_source_of(mirror):
     s = mirror.Source
     if getattr(s, "SSRole", None) == "mirror-input":
         s = s.Links[0]
+    if getattr(getattr(s, "Base", None), "SSPieces", False):
+        # a mirror of a whole LinearPattern row, kept when the row became a row of its board and pieces (H665):
+        # the board it reflects is the row's board
+        entries = json.loads(getattr(s, "SSMembers", "") or "[]")
+        name = next((e["parts"][0]["body_name"] for e in entries if e.get("parts")), "")
+        return s.Document.getObject(name) if name else s
     return s.LinkedObject if getattr(s, "SSRole", "") == "mirror-placed-source" else s
 
 
@@ -700,6 +708,8 @@ class BoardRef:
         """The PartDesign::Body whose features an edit changes."""
         obj = self.mirror_root.obj
         dfn = obj.LinkedObject if (isinstance(obj, ArrayMember) or getattr(obj, "TypeId", "") == "App::Link") else obj
+        while getattr(dfn, "TypeId", "") == "Part::Mirroring":    # a mirror that is a row's part (A73, H665)
+            dfn = mirror_source_of(dfn)
         if dfn is not None and not is_board_container(dfn) and hasattr(dfn, "getParentGeoFeatureGroup"):
             parent = dfn.getParentGeoFeatureGroup()
             if is_board_container(parent):

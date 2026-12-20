@@ -313,6 +313,10 @@ class SelectionCapability extends _Capability:
 	func has_siblings(board: String) -> bool:
 		return not _sel.siblings_of(board).is_empty()
 
+	func linked_copies(board: String) -> Array:
+		"""The other boards linked to this one (its row's other copies, a loose copy's twins)."""
+		return _sel.siblings_of(board).duplicate()
+
 	func attached_descendants(sources: Array) -> Array:
 		var children := {}
 		for board in _sel.shown_boards:

@@ -98,13 +98,15 @@ CONTRACTS = [
             "outside": {"required": False, "kind": "bool", "default": False},
             "support": {"required": False, "kind": "string"},
             "share_piece": {"required": False, "kind": "bool", "default": False},
+            # A73 (H665): a separate piece pulled inside a board's linked set: the new piece's id on each other copy
+            "copies": {"required": False, "kind": "AssemblyCopyIds"},
             "fit": {"required": False, "kind": "FitSpec"},
             "to_face": {"required": False, "kind": "TieFace", "nullable": True},
             "tape": {"required": False, "kind": "TapeMeasure"},     # H620: the pull's length follows a tape reading
         },
         "refers_to": ["target.rect", "target.face.body", "target.region.lines[]", "assembly", "support", "fit.target_body",
                       "to_face.body", "tape.a.body", "tape.b.body"],
-        "creates": ["id", "body", "group"],
+        "creates": ["id", "body", "group", "copies.*"],
         "tool": "viewport/tools/push_tool.gd",
     },
     {

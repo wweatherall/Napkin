@@ -55,6 +55,68 @@ func run() -> void:
 
 	await _outside_stack()
 
+	await _inside_member()
+
+
+func _inside_member() -> void:
+	"""H665 (A73), as William did in bundle 203707: double-click into one board of a row, draw a rectangle on its end
+	and pull it out. By default a separate piece on every copy; Option pressed before the pull starts joins it."""
+	var plank := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+	await harness._fresh("inside_member", plank + [{"id": "mv1", "type": "move", "targets": ["b1"],
+		"vector": [150, 0, 0], "copy": true, "count": 3, "new_ids": ["b2", "b3", "b4"]}])
+	var row := [harness.id("b1"), harness.id("b2"), harness.id("b3"), harness.id("b4")]
+	await harness._view(Vector3(210, 25, 18), -25, -55, 0.7)
+	m.set_tool("select")
+	await harness._double_click_at(Vector3(235, 30, 18))           # into the second board, as William entered b5
+	harness._ok("H665 double-click enters the row's second board", m.sel.context == "component:" + row[1], m.sel.context)
+	await harness._rect(Vector3(215, 12, 18), Vector3(235, 32, 18), "20,20")
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(225, 22, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(225, 22, 30), 10)
+	var mesh: Mesh = m.overlay.mesh
+	harness._ok("H665 the pull's preview is on every board of the row",
+		mesh != null and mesh.get_aabb().size.x > 0.4, mesh.get_aabb() if mesh != null else null)
+	m.doc.test_delay_ms = 600
+	await harness._type("12\n")
+	var pull: Dictionary = m.doc.ops.back()
+	var draft: Node3D = m.pres.draft_layer.drafts.get(pull.id)
+	harness._ok("H665 the drafts show a piece on each of the four boards before FreeCAD answers",
+		draft != null and draft.get_child_count() == 4, draft.get_child_count() if draft != null else 0)
+	await harness._wait_wave()
+	m.doc.test_delay_ms = 0
+	var b := harness._bodies()
+	var pieces: Array = [pull.get("body", "")] + pull.get("copies", {}).values()
+	harness._ok("H665 the default pull inside makes a separate piece on every board, each at its own board's place",
+		pull.type == "new_board" and pull.get("copies", {}).size() == 3 and pieces.all(func(p):
+			return b.has(p) and is_equal_approx(b[p].volume_mm3, 4800.0))
+		and _offsets(pieces, row).size() == 1, [pull, _offsets(pieces, row)])
+	await harness._rect(Vector3(195, 12, 18), Vector3(210, 32, 18), "15,20")
+	await harness._key(KEY_P)
+	await harness._key(KEY_ALT)                                     # before the pull, as at -39.6 s in 203451
+	await harness._drag_to(Vector3(202, 22, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(202, 22, 30), 10)
+	await harness._type("12\n")
+	await harness._wait_wave()
+	var joined: Dictionary = m.doc.ops.back()
+	var after := harness._bodies()
+	harness._ok("H665 Option pressed before the pull joins it, on every board",
+		joined.type == "push_pull" and row.all(func(r): return is_equal_approx(after[r].volume_mm3, b[r].volume_mm3 + 3600.0)),
+		[joined, row.map(func(r): return after[r].volume_mm3)])
+	await harness._key(KEY_ESCAPE)
+
+
+func _offsets(pieces: Array, row: Array) -> Dictionary:
+	"""Each piece's place on the board nearest it, as a set: one entry means every piece sits alike."""
+	var out := {}
+	for p in pieces:
+		var pb: Array = harness._bbox(p)
+		var near := ""
+		for r in row:
+			if near == "" or absf(harness._bbox(r)[0] - pb[0]) < absf(harness._bbox(near)[0] - pb[0]): near = r
+		var rb: Array = harness._bbox(near)
+		out[str([snappedf(pb[0] - rb[0], 0.01), snappedf(pb[1] - rb[1], 0.01), snappedf(pb[2] - rb[2], 0.01)])] = true
+	return out
+
 
 func _outside_stack() -> void:
 	var plank := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))

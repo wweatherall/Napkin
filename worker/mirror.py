@@ -106,6 +106,9 @@ class MirrorActions:
 
     def op_mirror(self, op):
         """Mirrored copy across a plane, kept live: it follows every later edit of its source (FreeCAD Part Mirror)."""
+        inside = self.mirror_in_row(op)              # A73: inside a row of a board and its pieces, on every copy
+        if inside is not None:
+            return inside
         p = vec(op["plane"]["point"])
         n = unit(vec(op["plane"]["normal"]))
         replace = bool(op.get("replace", False))      # flip the board itself instead of making a copy

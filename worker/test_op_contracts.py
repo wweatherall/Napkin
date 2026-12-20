@@ -240,6 +240,7 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op.pop("to_face", None)           # A share of the way to a face can't go with a fit: own sample below (T345).
         if include_optional:
             op["outside"] = False         # Assembly and fit are exercised on the ordinary new-board path.
+            op["copies"] = {}             # On the ground there's no row: the piece lands once (A73, H665).
     elif op_type == "solid":
         op.update(kind="union", targets=[_make_board(m, "solid_a"), _make_board(m, "solid_b", origin_x=50)])
     elif op_type == "fillet":
