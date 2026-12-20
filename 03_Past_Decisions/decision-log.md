@@ -489,13 +489,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
-| T440 | Merge tool, two-repo robustness (integrator, 2026-12-19): (1) when the code base's merg... | On the board (H673) |
-| T441 | One FaceRef/PlaneRef builder at the viewport-worker boundary (H663 group 1, sure): ever... | On the board (H666) |
-| T442 | One board feature-stack API in the worker (H663 group 2, sure): plane_fit, fillet, hole... | On the board (H667) |
 | T443 | One screen-space snap pipeline (H663 group 3, sure): inference.gd defines snappable ref... | On the board (H668) |
 | T444 | One draft dependency solver for followers and fitted ends (H663 group 4, partial guess)... | On the board (H670) |
 | T445 | your call: pick a guide look. | Open |
-| T447 | Feedback bundles show what the hands did: modifiers held and toggles on every pull, Pus... | On the board (H671) |
 | T448 | Push/Pull end conditions by the mouse and Tab (I-ruling of 2026-12-20): Option only Joi... | On the board (H672) |
 
 ## Tunables

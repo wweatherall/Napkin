@@ -512,7 +512,11 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T437 | Tenons: mirroring a tenon across the middle of another board didn't work, and William c... | Done |
 | T438 | Guide looks: a proposal with five different looks for guidelines, keeping that they fee... | Done |
 | T439 | Cut the tests outside the app down to what P113 protects: sort every check in comitatus... | Done |
+| T440 | Merge tool, two-repo robustness (integrator, 2026-12-19): (1) when the code base's merg... | Done |
+| T441 | One FaceRef/PlaneRef builder at the viewport-worker boundary (H663 group 1, sure): ever... | Done |
+| T442 | One board feature-stack API in the worker (H663 group 2, sure): plane_fit, fillet, hole... | Done |
 | T446 | A separate piece pulled inside an array or off a linked copy lands on every copy (A73):... | Done |
+| T447 | Feedback bundles show what the hands did: modifiers held and toggles on every pull, Pus... | Done |
 
 ## Details
 
