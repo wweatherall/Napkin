@@ -494,6 +494,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T444 | One draft dependency solver for followers and fitted ends (H663 group 4, partial guess)... | On the board (H670) |
 | T445 | your call: pick a guide look. | Open |
 | T448 | Push/Pull end conditions by the mouse and Tab (I-ruling of 2026-12-20): Option only Joi... | On the board (H672) |
+| T449 | Array edits, the rest after H665: a separate piece on loose linked copies and turned ro... | Open |
 
 ## Tunables
 
