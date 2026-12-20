@@ -487,7 +487,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
-| T440 | Merge tool, two-repo robustness (integrator, 2026-12-19): (1) when the code base's merg... | On the board (H664) |
+| T440 | Merge tool, two-repo robustness (integrator, 2026-12-19): (1) when the code base's merg... | Open |
 | T441 | One FaceRef/PlaneRef builder at the viewport-worker boundary (H663 group 1, sure): ever... | Open |
 | T442 | One board feature-stack API in the worker (H663 group 2, sure): plane_fit, fillet, hole... | Open |
 | T443 | One screen-space snap pipeline (H663 group 3, sure): inference.gd defines snappable ref... | Open |
