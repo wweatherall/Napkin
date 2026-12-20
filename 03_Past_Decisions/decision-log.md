@@ -511,6 +511,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T471 | Push/Pull's tip over a linked row member says what the pull will do (I124): from outsid... | On the board (H690) |
 | T472 | The hopper's feedback digest takes an H number already used by a brief committed on com... | On the board (H692) |
 | T473 | The tools do the integrating, not the integrator (William, 2026-12-20): one command mer... | On the board (H693) |
+| T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 
 ## Tunables
 
