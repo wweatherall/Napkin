@@ -33,7 +33,15 @@ func run() -> void:
 	harness._ok("after its save each board is its own part file, beside the Assembly file", files.all(FileAccess.file_exists),
 		DirAccess.get_files_at(desk.path_join("parts")) if DirAccess.dir_exists_absolute(desk.path_join("parts")) else [])
 
-	m.files.switch_model(desk, true)
+	# Exercise File > New right up to the native sheet, then accept its suggested extension.
+	var native: Callable = m.menus.show_file_dialog
+	m.menus.show_file_dialog = func(_title, start, name, _hidden, mode, filters, done):
+		harness._ok("New project gives the Mac save sheet a FreeCAD filter and a filename clear of Untitled/",
+			start == base and name == "Untitled.FCStd" and mode == DisplayServer.FILE_DIALOG_MODE_SAVE_FILE
+			and not filters.is_empty() and filters[0].begins_with("*.FCStd"), [start, name, mode, filters])
+		done.call(true, PackedStringArray([desk + ".FCStd"]), 0)
+	m.menus.run("new")
+	m.menus.show_file_dialog = native
 	await harness._wait_model()
 	harness._ok("New with a project's name starts a new one beside it, never over it",
 		m.doc.model_path == base.path_join("Desk 2/.napkin/Desk 2.FCStd") and m.doc.ops.is_empty(), m.doc.model_path)

@@ -31,6 +31,7 @@ func run() -> void:
 	harness._ok("switching to a new model names it while waiting for the save",
 		m.ui_sync.text == "saving quick_leave_a.FCStd before opening a new model…", m.ui_sync.text)
 	await _until(func(): return m.doc.model_path == second and m.doc.opened, 20000)
+	harness._ok("New starts empty after saving the pending edit", m.doc.model_path == second and m.doc.ops.is_empty(), m.doc.model_path)
 	m.files.switch_model(first)
 	await _until(func(): return m.doc.model_path == first and m.doc.opened, 20000)
 	harness._ok("switching with an unconfirmed edit keeps it in the saved file", m.doc.ops.size() >= 1 and FileAccess.file_exists(first),
@@ -46,6 +47,14 @@ func run() -> void:
 	m.doc.sync()
 	await harness._wait_confirm()
 	await _until(func(): return m.doc.save_error != "")
+	m.prompts.close_asked.clear()
+	var unsaved := m.doc.ops.size()
+	m.files.switch_model(second, true)
+	await _until(func(): return m.prompts.close_asked.size() == 1)
+	m.prompts.close_choice("cancel")
+	harness._ok("New asks on a failed save and Cancel keeps every edit",
+		m.prompts.close_asked.size() == 1 and m.doc.model_path == first and m.doc.ops.size() == unsaved and not m.prompts.leaving(),
+		[m.prompts.close_asked, m.doc.model_path, m.doc.ops.size()])
 	m.prompts.close_asked.clear()
 	m.files.switch_model(second)
 	harness._ok("switching to an existing file names it while waiting for the save",

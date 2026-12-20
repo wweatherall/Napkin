@@ -680,19 +680,24 @@ static func dialog_start(model_path: String) -> String:
 	return dir
 
 
+var show_file_dialog: Callable = DisplayServer.file_dialog_show if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE) else Callable()
+
+
 func _file_dialog(new: bool) -> void:
 	var assembly: bool = m.files.assembly
 	# Napkin Assembly picks a project: New names a folder, Open takes the folder or its Assembly file (model_files.gd)
 	var start: String = dialog_start(_document.model_path.get_base_dir().get_base_dir() if assembly else _document.model_path)
-	var name := ("Untitled" if assembly else "Untitled.FCStd") if new else ""
-	var filters := PackedStringArray([] if assembly and new else ["*.FCStd ; FreeCAD model"])
+	# Without a filter the Mac save sheet can close without calling done (H653). project_model
+	# takes the stem of the returned filename, so the sheet needn't replace an existing Untitled folder.
+	var name := "Untitled.FCStd" if new else ""
+	var filters := PackedStringArray(["*.FCStd ; FreeCAD model"])
 	var mode := DisplayServer.FILE_DIALOG_MODE_SAVE_FILE if new else (
 		DisplayServer.FILE_DIALOG_MODE_OPEN_ANY if assembly else DisplayServer.FILE_DIALOG_MODE_OPEN_FILE)
 	var title := ("New project" if new else "Open a project") if assembly else ("New model" if new else "Open a model")
 	var done := func(ok: bool, paths: PackedStringArray, _filter: int) -> void:
 		if ok and not paths.is_empty(): _switch_model.call(paths[0], new)
-	if DisplayServer.has_feature(DisplayServer.FEATURE_NATIVE_DIALOG_FILE):
-		DisplayServer.file_dialog_show(title, start, name, false, mode, filters, done)
+	if show_file_dialog.is_valid():
+		show_file_dialog.call(title, start, name, false, mode, filters, done)
 	else:
 		var fd := FileDialog.new()
 		fd.access = FileDialog.ACCESS_FILESYSTEM
