@@ -48,4 +48,59 @@ func run() -> void:
 	var moved_top_centre := Vector3((bb[0] + bb[3]) * 0.5, (bb[1] + bb[4]) * 0.5, bb[5])
 	harness._ok("moving from one board's face centre to another's lines up both centres",
 		move_kind == "centre" and moved_top_centre.distance_to(Vector3(450, 50, 50)) <= 0.01, [move_kind, moved_top_centre, bb])
+
+	# H668: guide, guide crossing, hidden providers, and crowded priority-over-distance competition.
+	var g_ops := harness._plank(1, Vector3.ZERO, Vector3(300, 200, 18))
+	g_ops.append({"id": "g1", "type": "guide", "point": [100, 50, 18], "direction": [0, 1, 0]})
+	g_ops.append({"id": "g2", "type": "guide", "point": [50, 100, 18], "direction": [1, 0, 0]})
+	await harness._fresh("snap_pipeline", g_ops)
+	await harness._view(Vector3(150, 100, 18), 0, -89, 1.0)
+	m.set_tool("rect")
+	var gs := harness._screen_of(Vector3(100, 40, 18), Vector2(2, 0))
+	var on_g := m.snap(m.pick(gs), gs)
+	harness._ok("H668: visible guide line snaps as on guide",
+		on_g.get("snap", "") == "on guide" and absf(on_g["point"].x - 100.0) < 0.05, on_g)
+	var guide_mesh := m.get_node_or_null("Presenter/Guides/ConstructionGuides") as MeshInstance3D
+	if guide_mesh != null:
+		guide_mesh.visible = false
+		var hidden_g := m.snap(m.pick(gs), gs)
+		harness._ok("H668: hidden guide offers no snap", hidden_g.get("snap", "") != "on guide", hidden_g)
+		guide_mesh.visible = true
+	var xs := harness._screen_of(Vector3(100, 100, 18), Vector2(3, 0))
+	var xing := m.snap(m.pick(xs), xs)
+	harness._ok("H668: crossing of two guides snaps as guide crossing",
+		xing.get("snap", "") == "guide crossing" and xing["point"].is_equal_approx(Vector3(100, 100, 18)), xing)
+	# Crowded competition: parallel guide 5 px inside the board edge at y=0 (cursor on guide, 5 px from edge):
+	# on edge (5 px) beats on guide (0 px) by kind priority.
+	var g_edge_ops := harness._plank(1, Vector3.ZERO, Vector3(300, 200, 18))
+	await harness._fresh("snap_crowded", g_edge_ops)
+	await harness._view(Vector3(100, 20, 18), 0, -89, 0.8)
+	var edge_pt := harness._screen_of(Vector3(100, 0, 18), Vector2.ZERO)
+	var in_pt := harness._screen_of(Vector3(100, 10, 18), Vector2.ZERO)
+	var crowded_screen := edge_pt + (in_pt - edge_pt).normalized() * 5.0
+	var guide_pos: Vector3 = m.pick(crowded_screen)["point"]
+	g_edge_ops.append({"id": "g3", "type": "guide", "point": [guide_pos.x, guide_pos.y, 18], "direction": [1, 0, 0]})
+	await harness._fresh("snap_crowded", g_edge_ops)
+	await harness._view(Vector3(100, 20, 18), 0, -89, 0.8)
+	var crowded := m.snap(m.pick(crowded_screen), crowded_screen)
+	harness._ok("H668: crowded case — on edge (5 px) beats on guide (0 px) by kind priority",
+		crowded.get("snap", "") == "on edge" and absf(crowded["point"].y) < 0.05, crowded)
+	# Two radii from live preferences (points: SNAP_PT = 14 pt, lines: EDGE_PT = 8 pt, scaled by line_scale):
+	var orig_scale: float = m.infer.line_scale
+	m.infer.line_scale = 1.0
+	var c_pt := harness._screen_of(Vector3(300, 200, 18), Vector2.ZERO)
+	var c_in := harness._screen_of(Vector3(250, 150, 18), Vector2.ZERO)
+	var pt_11 := c_pt + (c_in - c_pt).normalized() * 11.0
+	var top_e := harness._screen_of(Vector3(100, 200, 18), Vector2.ZERO)
+	var top_in := harness._screen_of(Vector3(100, 150, 18), Vector2.ZERO)
+	var edge_11 := top_e + (top_in - top_e).normalized() * 11.0
+	var h_pt11 := m.snap(m.pick(pt_11), pt_11)
+	var h_edge11 := m.snap(m.pick(edge_11), edge_11)
+	harness._ok("H668: at 11 px (1x), endpoint snaps (14 pt) while on edge does not (8 pt)",
+		h_pt11.get("snap", "") == "endpoint" and h_edge11.get("snap", "") != "on edge", [h_pt11, h_edge11])
+	m.infer.line_scale = 2.0
+	var h_edge11_2x := m.snap(m.pick(edge_11), edge_11)
+	harness._ok("H668: at 11 px (2x Retina), on edge snaps (8 pt * 2 = 16 px)",
+		h_edge11_2x.get("snap", "") == "on edge", h_edge11_2x)
+	m.infer.line_scale = orig_scale
 	m.set_tool("rect")

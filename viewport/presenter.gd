@@ -653,6 +653,35 @@ func show_siblings(sib: Array) -> void:
 	ties.refresh_visibility()
 
 
+## Reference provider: visible board, rectangle and loose-line geometry as currently drawn (excluding `exclude` and hidden items).
+func visible_snap_geometry(exclude: String, with_rects: bool, sel_ref) -> Dictionary:
+	var verts := {}; var edges := {}; var arc_midpoints := {}; var rect_edges: Array[PackedVector3Array] = []
+	for bid in body_verts:
+		if bid != exclude and not sel_ref.is_hidden(bid): verts[bid] = body_verts[bid]
+	for bid in body_edges:
+		if bid != exclude and not sel_ref.is_hidden(bid): edges[bid] = body_edges[bid]
+	for rid in profiles.rects:
+		if rid == exclude or "rect " + str(rid) == exclude or sel_ref.is_hidden(rid): continue
+		var pts := PackedVector3Array(profiles.rects[rid]["pts"])
+		var perim := rect_perimeter(pts)
+		rect_edges.append(perim)
+		if with_rects: verts["rect " + str(rid)] = pts; edges["rect " + str(rid)] = perim
+	for lid in profiles.loose_lines:
+		if "line " + str(lid) == exclude or str(lid) == exclude or sel_ref.is_hidden(lid): continue
+		var line: Dictionary = profiles.loose_lines[lid]
+		var did: String = "line " + str(lid)
+		verts[did] = PackedVector3Array([line.a, line.b])
+		if line.has("pts") and line.has("mid"): arc_midpoints[did] = line.mid
+		edges[did] = Profiles.polyline_segments(line.pts) if line.has("pts") else PackedVector3Array([line.a, line.b])
+	return {"verts": verts, "edges": edges, "arc_midpoints": arc_midpoints, "rect_edges": rect_edges}
+
+
+static func rect_perimeter(points: PackedVector3Array) -> PackedVector3Array:
+	var segments := PackedVector3Array()
+	for i in points.size(): segments.append_array([points[i], points[(i + 1) % points.size()]])
+	return segments
+
+
 func _init() -> void:
 	history_pictures.name = "HistoryPictures"
 	history_pictures.pres = self

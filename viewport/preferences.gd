@@ -15,8 +15,8 @@ const DEFAULTS := {
 		"default": null,  # tunable [units.default; Preferences]: Default display units for new models. (I63)
 	},
 	"tuning": {
-		"SNAP_PX": 14.0,  # tunable [SNAP_PX; Preferences]: Corner snap radius on screen, pixels. (I03)
-		"EDGE_PX": 8.0,  # tunable [EDGE_PX; Preferences]: On-edge snap radius on screen, pixels. (I18)
+		"SNAP_PT": 14.0,  # tunable [SNAP_PT; Preferences]: Point snap radius on screen, points. (I03)
+		"EDGE_PT": 8.0,  # tunable [EDGE_PT; Preferences]: Line/grid snap radius on screen, points. (I18)
 		"INFER_DEG": 8.0,  # tunable [INFER_DEG; Preferences]: Drag within this many degrees of an axis's on-screen direction to stick to it. (I18)
 		"RELEASE_DEG": 12.0,  # tunable [RELEASE_DEG; Preferences]: Angle at which an inferred axis lets go (bigger than INFER_DEG so it doesn't flicker). (I18)
 		"DRAG_PX": 6.0,  # tunable [DRAG_PX; Preferences]: Rectangle, Push/Pull, Move: the cursor moving this far with the button down makes it a drag (ends on release). (I43)
@@ -33,8 +33,8 @@ const DEFAULTS := {
 }
 
 const RANGES := {
-	"SNAP_PX": {"min": 2, "max": 60, "int": false},
-	"EDGE_PX": {"min": 2, "max": 60, "int": false},
+	"SNAP_PT": {"min": 2, "max": 60, "int": false},
+	"EDGE_PT": {"min": 2, "max": 60, "int": false},
 	"INFER_DEG": {"min": 1, "max": 30, "int": false},
 	"RELEASE_DEG": {"min": 1, "max": 45, "int": false},
 	"DRAG_PX": {"min": 1, "max": 40, "int": false},
@@ -49,6 +49,8 @@ const RANGES := {
 	"AXIS_GAP_FRAC": {"min": 0, "max": 0.5, "int": false},   # H450: 0 = solid axes; 0.5 = half of each step gone
 }
 
+const LEGACY_PT := {"SNAP_PX": "SNAP_PT", "EDGE_PX": "EDGE_PT"}
+
 var _values: Dictionary = DEFAULTS.duplicate(true)
 var _has_disk_state := false
 var _disk_path := ""
@@ -58,7 +60,7 @@ var _disk_size := -1
 var _disk_md5 := ""
 
 
-func load_from(path: String) -> Dictionary:
+func load_from(path: String, line_scale := 1.0) -> Dictionary:
 	"""Read and validate preferences from path. Keeps last good values (defaults before any good load)
 	when the file is missing, unreadable, or a key is invalid. Returns {"values", "problems", "changed"}."""
 	# Record stat before reading so a concurrent write finishing mid-read is caught on the next poll.
@@ -151,16 +153,23 @@ func load_from(path: String) -> Dictionary:
 			next_tuning = prev_tuning.duplicate(true)
 		else:
 			var raw_tuning: Dictionary = data["tuning"]
+			var scale := maxf(line_scale, 1.0)
 			for k in raw_tuning:
-				if not DEFAULTS["tuning"].has(k):
+				if not DEFAULTS["tuning"].has(k) and not LEGACY_PT.has(k):
 					problems.append("preferences.json: unknown setting %s" % str(k))
+			var norm_tuning := raw_tuning.duplicate()
+			for old_k in LEGACY_PT:
+				var new_k: String = LEGACY_PT[old_k]
+				if raw_tuning.has(old_k) and not raw_tuning.has(new_k):
+					var v = raw_tuning[old_k]
+					norm_tuning[new_k] = float(v) / scale if (typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT) else v
 			next_tuning = {}
 			var release_ok := true
 			for k in DEFAULTS["tuning"]:
-				if not raw_tuning.has(k):
+				if not norm_tuning.has(k):
 					next_tuning[k] = DEFAULTS["tuning"][k]
 				else:
-					var checked := _check_tuning(k, raw_tuning[k])
+					var checked := _check_tuning(k, norm_tuning[k])
 					if checked["ok"]:
 						next_tuning[k] = checked["value"]
 					else:

@@ -58,6 +58,19 @@ func run() -> void:
 	harness._ok("a typed 33.3, 47.7 stays 33.3 x 47.7 on a %s mm grid" % step,
 		typed["type"] == "rect" and typed["size"] == [33.3, 47.7], typed)
 
+	# 5. H668: screen-space grid scoring — near a crossing where each line is ~6 px away (diagonal ~8.5 px > 8 px),
+	#    it snaps to the single closer grid line rather than jumping > 8 px to the crossing; ~4 px each (~5.7 px) hits the crossing.
+	await harness._fresh("snap_grid_screen")
+	Inference.pin_grid(100.0)
+	m.set_units("mm:0.1")
+	await _zoom_to(1.0, Vector3(100, 100, 0))   # 1 mm/px -> 1 px == 1 mm
+	var diag_out := m.snap(m.pick(harness._screen_of(Vector3(105.5, 106.5, 0), Vector2.ZERO)), harness._screen_of(Vector3(105.5, 106.5, 0), Vector2.ZERO))
+	harness._ok("H668: 5.5 px + 6.5 px (8.5 px diagonal > 8 px) snaps to the closer grid line, not the crossing",
+		diag_out.get("snap", "") == "grid" and is_equal_approx(diag_out["point"].x, 100.0) and absf(diag_out["point"].y - 106.5) < 0.1, diag_out)
+	var diag_in := m.snap(m.pick(harness._screen_of(Vector3(104.0, 104.0, 0), Vector2.ZERO)), harness._screen_of(Vector3(104.0, 104.0, 0), Vector2.ZERO))
+	harness._ok("H668: 4 px + 4 px (5.7 px diagonal < 8 px) snaps to the grid crossing",
+		diag_in.get("snap", "") == "grid" and diag_in["point"].is_equal_approx(Vector3(100, 100, 0)), diag_in)
+
 	m.set_tool("select")
 	m.set_units(units_before)
 	Inference.pin_grid(Inference.GRID)

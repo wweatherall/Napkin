@@ -134,6 +134,8 @@ var _surface_mat: ShaderMaterial
 var grid_min_px := GRID_MIN_PX
 var grid_fade_range := GRID_FADE_RANGE
 var _grid_mat: ShaderMaterial
+var _grid_node: MeshInstance3D
+var _axis_nodes: Array[Dictionary] = []
 var _axis_gap_mats: Array[ShaderMaterial] = []   # the negative axes' own materials (gaps at round lengths, H440)
 var _axis_gap_levels := {}                         # the grid levels they last took
 var _last_grid_dist := 2.0
@@ -212,7 +214,9 @@ func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 	plane.material = grid_mat
 	grid.mesh = plane
 	parent.add_child(grid)
+	_grid_node = grid
 	_grid_mat = grid_mat
+	_axis_nodes.clear()
 	var axis_names := ["X", "Y", "Z"]
 	for ax in 3:
 		var dir := Geo.axis_vector(ax)
@@ -224,6 +228,7 @@ func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 		neg.name = "AxisNeg" + axis_names[ax]
 		neg.mesh.surface_set_material(0, _axis_gap_mat(color))
 		parent.add_child(neg)
+		_axis_nodes.append({"ax": ax, "pos": pos, "neg": neg})
 	return grid_mat
 
 
@@ -306,3 +311,29 @@ func hide_surface() -> void:
 
 func surface_shown() -> bool:
 	return _surface != null and _surface.visible
+
+
+## Reference provider: axes currently drawn and visible (empty when hidden).
+func visible_axes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for ax in 3:
+		var dir := Geo.axis_vector(ax)
+		if _axis_nodes.is_empty():
+			out.append({"ax": ax, "a": -dir * AXIS_EXTENT, "b": dir * AXIS_EXTENT, "dir": dir}); continue
+		var e: Dictionary = _axis_nodes[ax]
+		var pv: bool = is_instance_valid(e.pos) and (e.pos as Node3D).visible and (e.pos as Node3D).is_visible_in_tree()
+		var nv: bool = is_instance_valid(e.neg) and (e.neg as Node3D).visible and (e.neg as Node3D).is_visible_in_tree()
+		if pv or nv: out.append({"ax": ax, "a": -dir * AXIS_EXTENT if nv else Vector3.ZERO, "b": dir * AXIS_EXTENT if pv else Vector3.ZERO, "dir": dir})
+	return out
+
+
+## Reference provider: true when the grid is enabled and drawn (for ground, the ground quad and at least one level must be visible).
+func is_grid_visible(on_ground: bool) -> bool:
+	if not snaps_to_grid.call(): return false
+	if not on_ground: return true
+	if _grid_node != null and (not is_instance_valid(_grid_node) or not _grid_node.visible or not _grid_node.is_visible_in_tree()): return false
+	if _grid_mat == null: return true
+	var styles: PackedVector2Array = _grid_mat.get_shader_parameter("grid_styles")
+	for i in mini((_grid_mat.get_shader_parameter("grid_spacings_mm") as PackedFloat32Array).size(), styles.size()):
+		if styles[i].x >= MINOR_ALPHA * Units.SNAP_FADE: return true
+	return false

@@ -51,7 +51,7 @@ func _poll_preferences() -> void:
 
 
 func _load_preferences(at_start: bool) -> void:
-	var res := prefs.load_from(preferences_path)
+	var res := prefs.load_from(preferences_path, m.line_scale if m != null else 1.0)
 	_apply_preferences(res["values"])
 	var msg := _preferences_status(res, at_start)
 	if msg != "":
@@ -65,9 +65,12 @@ func _load_preferences(at_start: bool) -> void:
 func _apply_preferences(values: Dictionary) -> void:
 	"""Apply preferences values ({units, tuning}, or a tuning dictionary) to live tunables and default units."""
 	var t: Dictionary = values["tuning"] if typeof(values.get("tuning")) == TYPE_DICTIONARY else values
+	var scale := maxf(m.line_scale if m != null else 1.0, 1.0)
 	if t.has("GRID"): Inference.set_grid_pref(float(t["GRID"]))
-	if t.has("SNAP_PX"): Inference.snap_px = float(t["SNAP_PX"])
-	if t.has("EDGE_PX"): Inference.edge_px = float(t["EDGE_PX"])
+	if t.has("SNAP_PT"): Inference.snap_pt = float(t["SNAP_PT"])
+	elif t.has("SNAP_PX"): Inference.snap_pt = float(t["SNAP_PX"]) / scale
+	if t.has("EDGE_PT"): Inference.edge_pt = float(t["EDGE_PT"])
+	elif t.has("EDGE_PX"): Inference.edge_pt = float(t["EDGE_PX"]) / scale
 	if t.has("INFER_DEG"): Inference.infer_deg = float(t["INFER_DEG"])
 	if t.has("RELEASE_DEG"): Inference.release_deg = float(t["RELEASE_DEG"])
 	if t.has("DRAG_PX"): Tool.drag_px = float(t["DRAG_PX"])
@@ -111,8 +114,8 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 func _live_tuning(key: String) -> float:
 	match key:
 		"GRID": return Inference.grid_pref
-		"SNAP_PX": return Inference.snap_px
-		"EDGE_PX": return Inference.edge_px
+		"SNAP_PT": return Inference.snap_pt
+		"EDGE_PT": return Inference.edge_pt
 		"INFER_DEG": return Inference.infer_deg
 		"RELEASE_DEG": return Inference.release_deg
 		"DRAG_PX": return Tool.drag_px

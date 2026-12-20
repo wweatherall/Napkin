@@ -17,11 +17,23 @@ const PreferenceDefaults := preload("res://preferences.gd").DEFAULTS["tuning"]
 const Profiles := preload("res://profiles.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Grid := preload("res://grid.gd")
+const Guides := preload("res://guides.gd")
 const GRID := PreferenceDefaults["GRID"]
-const SNAP_PX := PreferenceDefaults["SNAP_PX"]
-const EDGE_PX := PreferenceDefaults["EDGE_PX"]
+const SNAP_PT := PreferenceDefaults["SNAP_PT"]
+const EDGE_PT := PreferenceDefaults["EDGE_PT"]
+const SNAP_PX := SNAP_PT
+const EDGE_PX := EDGE_PT
 const INFER_DEG := PreferenceDefaults["INFER_DEG"]
 const RELEASE_DEG := PreferenceDefaults["RELEASE_DEG"]
+const SNAP_PRIORITY := {
+	"endpoint": 0,
+	"midpoint": 1,
+	"centre": 2,
+	"guide crossing": 3,
+	"on edge": 4,
+	"on guide": 5,
+	"grid": 6,
+}
 const CROSSING_TOL := 0.002     # mm: only intersecting geometry, with room for mesh/ray roundoff
 const GRID_CATCH := 1.0 / 3.0   # tunable: How close, as a fraction of the grid step, a point must be to a grid line to snap to it. (T393)
 const CURVED_GRID_FROM := "edge"  # tunable: where s is counted from on a curved face: "edge" (the board's edge, the worker's frame start) or "middle" (the middle of the curve). William hasn't chosen (T401)
@@ -32,8 +44,15 @@ static var grid := GRID         # mm, the snap step in use: what the grid shows,
 static var grid_shown := GRID   # the grid step visible at the current zoom
 static var grid_pref := GRID    # the GRID preference (I63): other than the built-in 10 mm, it fixes the step
 static var grid_pinned := 0.0   # test hook (P02): the suites written for a fixed 10 mm snap pin it; 0 follows the grid
-static var snap_px := SNAP_PX
-static var edge_px := EDGE_PX
+static var snap_pt := SNAP_PT
+static var edge_pt := EDGE_PT
+static var line_scale := 1.0
+static var snap_px: float:
+	get: return snap_pt * line_scale
+	set(v): snap_pt = v / maxf(line_scale, 1.0)
+static var edge_px: float:
+	get: return edge_pt * line_scale
+	set(v): edge_pt = v / maxf(line_scale, 1.0)
 static var infer_deg := INFER_DEG
 static var release_deg := RELEASE_DEG
 # live values (I63, preferences.gd) above; the constants stay the built-in defaults
@@ -143,47 +162,34 @@ func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:
 
 
 func snap(p: Dictionary, screen: Vector2) -> Dictionary:
-	"""Snap on the picked face or drawing plane. Visible guides can also be picked against open space."""
+	"""Snap on the picked face or drawing plane using one screen-space scorer across all visible providers.
+	Visible guides can also be picked against open space."""
 	if snap_held.call(): return p
 	var picked: bool = p.get("hit", false)
-	if not picked and pres.guide_layer.saved_guides.is_empty(): return p
+	var guides: Array[Dictionary] = pres.guide_layer.visible_guides() if pres != null and pres.get("guide_layer") != null else []
+	if not picked and guides.is_empty(): return p
 	var plane := {"n": p.normal, "p": p.point} if picked else {}
-	var hit := point(screen, "", plane, true, {}, p.get("ground", not picked))
-	if hit.is_empty() and picked and p.get("body", "") != "" and _is_curved_face(p, screen):
-		hit = _straight_edge_near(screen)
-		if not hit.is_empty():
-			var flat_n: Variant = _flat_face_normal_near(hit["point"], hit["edge_direction"])
-			if flat_n != null: p["normal"] = flat_n
-	if not hit.is_empty():
-		if not picked:
-			if hit.body != "": return p
-			p = {"hit": true, "normal": Vector3.BACK, "body": "", "rect": ""}
-		p["point"] = hit["point"]; p["snap"] = hit["kind"]
-		if hit.has("edge_direction"): p["edge_direction"] = hit.edge_direction
-		return p
-	return on_grid(p) if picked else p
+	var curved: bool = picked and str(p.get("body", "")) != "" and _is_curved_face(p, screen)
+	var cands := _collect_point_candidates(screen, "", plane, true, {}, p.get("ground", not picked), curved)
+	if picked and _grid_on() and (pres == null or pres.get("grid") == null or pres.grid.is_grid_visible(p.get("ground", false))):
+		cands.append_array(_collect_grid_candidates(p))
+	var winner := _score_candidates(cands, screen, true)
+	if winner.is_empty(): return p
+	if winner.get("curved_edge", false):
+		var flat_n: Variant = _flat_face_normal_near(winner["point"], winner["edge_direction"])
+		if flat_n != null: p["normal"] = flat_n
+	if not picked:
+		if winner.get("body", "") != "": return p
+		p = {"hit": true, "normal": Vector3.BACK, "body": "", "rect": ""}
+	p["point"] = winner["point"]; p["snap"] = winner["kind"]
+	if winner.has("edge_direction"): p["edge_direction"] = winner["edge_direction"]
+	return p
 
 
 func on_grid(p: Dictionary) -> Dictionary:
 	"""A point on a plane put on the grid along that plane (when grid snap is on); no point snaps."""
-	if not _grid_on(): return p
-	var n: Vector3 = p["normal"]
-	var pt: Vector3 = p["point"]
-	var orig := pt
-	var cap := _catch_mm(orig)
-	for i in 3:
-		if absf(n[i]) < 0.5:
-			pt[i] = _caught(pt[i], cap)
-	# H350: on a sloped face the snapped point must stay on the face, or FreeCAD cannot find the face through it:
-	# the coordinate the normal points along follows the others (axis-aligned faces: no change).
-	var k := n.abs().max_axis_index()
-	if absf(n[k]) > 1e-6:
-		var drift := 0.0
-		for i in 3:
-			if i != k: drift += n[i] * (pt[i] - orig[i])
-		pt[k] = orig[k] - drift / n[k]
-	p["point"] = pt; p["snap"] = "grid"
-	return p
+	if not _grid_on() or (pres != null and pres.get("grid") != null and not pres.grid.is_grid_visible(p.get("ground", false))): return p
+	return _snap_grid_cands(p, _collect_grid_candidates(p))
 
 
 # ---------------- the grid on a curved face (H627, T400, docs/proposals/T392-curved-face-grid.md) ----------------
@@ -237,25 +243,33 @@ static func curved_st(frame: Dictionary, p: Vector3) -> Vector3:
 	return best
 
 
-static func _caught_from(v: float, origin: float, cap := INF) -> float:
-	"""_caught on a grid whose lines are origin + k * step."""
-	var g := origin + snappedf(v - origin, grid)
-	return g if absf(v - g) <= minf(grid * GRID_CATCH, cap) else v
-
-
 func on_curved_grid(p: Dictionary, frame: Dictionary) -> Dictionary:
 	"""A point on a curved face put on the face's grid, measured on the wood (when grid snap is on and `frame` is the
 	worker's for that face); p {point, normal} comes back with the snapped point, the face's normal there and `frame`."""
-	if frame.is_empty() or not _grid_on(): return p
+	if frame.is_empty() or not _grid_on() or (pres != null and pres.get("grid") != null and not pres.grid.is_grid_visible(false)): return p
 	var st := curved_st(frame, p["point"])
 	if st.z > CURVED_TOL: return p
-	var cap := _catch_mm(p["point"])
-	var s := clampf(_caught_from(st.x, curved_origin(frame), cap), 0.0, frame.length_s)
-	var t := clampf(_caught_from(st.y, 0.0, cap), 0.0, frame.length_t)
-	p["point"] = curved_point(frame, s, t)
-	p["normal"] = curved_normal(frame, s, p["normal"])
-	p["snap"] = "grid"
-	p["frame"] = frame
+	var s0 := curved_origin(frame)
+	var s_snap := clampf(s0 + snappedf(st.x - s0, grid), 0.0, frame.length_s)
+	var t_snap := clampf(snappedf(st.y, grid), 0.0, frame.length_t)
+	var s_ok := absf(st.x - s_snap) <= grid * GRID_CATCH; var t_ok := absf(st.y - t_snap) <= grid * GRID_CATCH
+	var cands := []
+	if s_ok and t_ok: cands.append({"point": curved_point(frame, s_snap, t_snap), "kind": "grid", "sub": 0, "normal": curved_normal(frame, s_snap, p["normal"])})
+	if s_ok: cands.append({"point": curved_point(frame, s_snap, st.y), "kind": "grid", "sub": 1, "normal": curved_normal(frame, s_snap, p["normal"])})
+	if t_ok: cands.append({"point": curved_point(frame, st.x, t_snap), "kind": "grid", "sub": 1, "normal": curved_normal(frame, st.x, p["normal"])})
+	var out := _snap_grid_cands(p, cands)
+	if out.get("snap", "") == "grid": out["frame"] = frame
+	return out
+
+
+func _snap_grid_cands(p: Dictionary, cands: Array) -> Dictionary:
+	if cands.is_empty(): return p
+	var screen: Variant = _screen_pos(p["point"])
+	var winner: Dictionary = _score_candidates(cands, screen, false) if screen != null \
+		else (cands[0] if cam == null or not is_instance_valid(cam) or not cam.is_inside_tree() else {})
+	if winner.is_empty(): return p
+	p["point"] = winner["point"]; p["snap"] = "grid"
+	if winner.has("normal"): p["normal"] = winner["normal"]
 	return p
 
 
@@ -297,146 +311,116 @@ static func _on_other(v: Vector3, plane: Dictionary) -> bool:
 	return not plane.is_empty() and absf((v - plane["p"]).dot(plane["n"])) <= PLANE_TOL
 
 
-func _screen_d(v: Vector3, screen: Vector2) -> float:
+func _screen_pos(v: Vector3) -> Variant:
+	if cam == null or not is_instance_valid(cam) or not cam.is_inside_tree(): return null
 	var gv := Geo.m2g(v)
-	if cam.is_position_behind(gv): return INF
-	return cam.unproject_position(gv).distance_to(screen)
+	return null if cam.is_position_behind(gv) else cam.unproject_position(gv)
 
 
 func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, not_on := {}, free_guides := false) -> Dictionary:
-	"""Point snaps in priority order, nearest first within each kind, and only points you can
-	see (one hidden behind a board doesn't count). Empty if none.
-	exclude: a board to ignore (the one being moved). plane: {"n", "p"}: only points on that plane.
-	with_rects: rectangles' corners and sides count too (drawing on a face).
-	not_on: {"n", "p"}: ignore points on this plane (Push/Pull: the face being pushed).
-	free_guides: the ground is just a fallback here, so permit guides at any elevation."""
-	if snap_held.call(): return {}
-	var verts := {}
-	var edges := {}
-	var arc_midpoints := {}
-	for bid in pres.body_verts:
-		if bid != exclude and not sel.is_hidden(bid): verts[bid] = pres.body_verts[bid]
-	for bid in pres.body_edges:
-		if bid != exclude and not sel.is_hidden(bid): edges[bid] = pres.body_edges[bid]
-	if with_rects:
-		for rid in pres.profiles.rects:
-			var pts: PackedVector3Array = PackedVector3Array(pres.profiles.rects[rid]["pts"])
-			verts["rect " + rid] = pts
-			edges["rect " + rid] = _perimeter(pts)
-	for lid in pres.profiles.loose_lines:
-		var line: Dictionary = pres.profiles.loose_lines[lid]
-		if "line " + lid == exclude or lid == exclude or sel.is_hidden(lid): continue
-		verts["line " + lid] = PackedVector3Array([line.a, line.b])
-		var drawing_id: String = "line " + lid
-		if line.has("pts"):
-			if line.has("mid"): arc_midpoints[drawing_id] = line.mid      # an arc halfway point; a curve has none (H363)
-			edges[drawing_id] = Profiles.polyline_segments(line.pts)
-		else:
-			edges[drawing_id] = PackedVector3Array([line.a, line.b])
+	"""Point snaps scored in screen pixels by priority then distance, only for visible, on-screen geometry."""
+	return {} if snap_held.call() else _score_candidates(_collect_point_candidates(screen, exclude, plane, with_rects, not_on, free_guides), screen, true)
+
+
+func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictionary, with_rects: bool, not_on: Dictionary, free_guides: bool, curved_face := false) -> Array:
+	var cands := []
+	var geom: Dictionary = pres.visible_snap_geometry(exclude, with_rects, sel)
+	var edges: Dictionary = geom.edges; var arc_midpoints: Dictionary = geom.arc_midpoints
 	var keep := func(v: Vector3) -> bool: return _on_plane(v, plane) and not _on_other(v, not_on)
 	var guide_plane: Dictionary = {} if free_guides else plane
 	var guide_keep := func(v: Vector3) -> bool: return _on_plane(v, guide_plane) and not _on_other(v, not_on)
-	# endpoints
-	var cands := []
-	for bid in verts:
-		for v in verts[bid]:
-			if keep.call(v): cands.append([v, bid])
-	for guide in pres.guide_layer.saved_guides:
-		if guide.direction == Vector3.ZERO and guide_keep.call(guide.point): cands.append([guide.point, ""])
-	if keep.call(Vector3.ZERO) and not _has_candidate(cands, Vector3.ZERO):
-		cands.append([Vector3.ZERO, ""])
-	var best := _nearest_visible(cands, screen, snap_px, "endpoint")
-	if not best.is_empty(): return best
-	var curved := {}
-	for bid in edges:
-		var segs: PackedVector3Array = edges[bid]
-		var cached: Dictionary = _curved_cache.get(bid, {})
-		if not cached.is_empty() and cached["segs"] == segs:
-			curved[bid] = cached["curved"]
-		else:
-			var seg_map := _curved_edge_segments(segs)
-			_curved_cache[bid] = {"segs": segs, "curved": seg_map}
-			curved[bid] = seg_map
-	# Midpoints belong to whole arcs, so skip their internal display facets here.
-	cands = []
+	var pointer := ray(screen); var o: Vector3 = pointer.origin; var d: Vector3 = pointer.direction
+
+	for bid in geom.verts:
+		for v in geom.verts[bid]:
+			if keep.call(v): cands.append({"point": v, "kind": "endpoint", "body": bid})
 	for bid in arc_midpoints:
-		var mid: Vector3 = arc_midpoints[bid]
-		if keep.call(mid): cands.append([mid, bid])
-	for bid in edges:
-		if arc_midpoints.has(bid): continue
-		var segs: PackedVector3Array = edges[bid]
-		var skip: Dictionary = curved[bid]
-		for i in range(0, segs.size(), 2):
-			if skip.has(i): continue
-			var mid := (segs[i] + segs[i + 1]) * 0.5
-			if keep.call(mid):
-				var edge := segs[i + 1] - segs[i]
-				var dir := edge.normalized() if edge.length_squared() > 1e-10 else Vector3.ZERO
-				cands.append([mid, bid, mid, dir])
-	best = _nearest_visible(cands, screen, snap_px, "midpoint")
-	if not best.is_empty(): return best
+		if keep.call(arc_midpoints[bid]): cands.append({"point": arc_midpoints[bid], "kind": "midpoint", "body": bid, "edge_point": arc_midpoints[bid]})
 	var centre := _face_centre(screen, exclude, keep)
-	if not centre.is_empty():
-		best = _nearest_visible([centre], screen, snap_px, "centre")
-		if not best.is_empty(): return best
-	var pointer := ray(screen)
-	var o: Vector3 = pointer.origin
-	var d: Vector3 = pointer.direction
+	if not centre.is_empty(): cands.append({"point": centre[0], "kind": "centre", "body": centre[1]})
+
+	var guides: Array[Dictionary] = pres.guide_layer.visible_guides() if pres.get("guide_layer") != null else []
 	var guide_lines: Array[Dictionary] = []
-	var guide_hits := []
-	for guide in pres.guide_layer.saved_guides:
-		if guide.direction == Vector3.ZERO: continue
-		var near := _nearest_on_guide(guide, o, d)
-		if _screen_d(near, screen) >= maxf(snap_px, edge_px): continue
+	for guide in guides:
+		if guide.direction == Vector3.ZERO:
+			if guide_keep.call(guide.point): cands.append({"point": guide.point, "kind": "endpoint", "body": ""})
+			continue
+		var ext := Guides.GUIDE_EXTENT
+		var near := closest_on_segment_to_ray(guide.point - guide.direction * ext, guide.point + guide.direction * ext, o, d)
+		var sp: Variant = _screen_pos(near)
+		if sp == null or (sp as Vector2).distance_to(screen) >= maxf(snap_px, edge_px): continue
 		guide_lines.append(guide)
 		if not guide_plane.is_empty():
 			var slope: float = guide.direction.dot(guide_plane.n)
-			if absf(slope) > 1e-6:
-				near = guide.point + guide.direction * ((guide_plane.p - guide.point).dot(guide_plane.n) / slope)
-		if guide_keep.call(near): guide_hits.append([near, ""])
+			if absf(slope) > 1e-6: near = guide.point + guide.direction * clampf((guide_plane.p - guide.point).dot(guide_plane.n) / slope, -ext, ext)
+		if guide_keep.call(near): cands.append({"point": near, "kind": "on guide", "body": ""})
 	if not guide_lines.is_empty():
 		var crossing_edges := edges.values()
-		if not with_rects:
-			# Even tools that pick boards only can snap where a guide meets a profile.
-			for rid in pres.profiles.rects:
-				if rid != exclude and not sel.is_hidden(rid):
-					crossing_edges.append(_perimeter(PackedVector3Array(pres.profiles.rects[rid].pts)))
-		best = _guide_crossing(guide_lines, crossing_edges, screen, guide_keep)
-		if not best.is_empty(): return best
-	# on an edge
-	cands = []
+		if not with_rects: crossing_edges.append_array(geom.rect_edges)
+		cands.append_array(_collect_guide_crossing_candidates(guide_lines, crossing_edges, guide_keep))
+
 	for bid in edges:
 		var segs: PackedVector3Array = edges[bid]
-		var skip: Dictionary = curved[bid]
+		var cached: Dictionary = _curved_cache.get(bid, {})
+		var skip: Dictionary = cached["curved"] if not cached.is_empty() and cached["segs"] == segs else _curved_edge_segments(segs)
+		if cached.is_empty() or cached["segs"] != segs: _curved_cache[bid] = {"segs": segs, "curved": skip}
+		var is_body: bool = pres.body_edges.has(bid); var is_arc := arc_midpoints.has(bid)
 		for i in range(0, segs.size(), 2):
-			if not (_on_plane(segs[i], plane) and _on_plane(segs[i + 1], plane)): continue
-			var q := closest_on_segment_to_ray(segs[i], segs[i + 1], o, d)
-			var g := q if arc_midpoints.has(bid) or skip.has(i) else _grid_along(q, segs[i], segs[i + 1])
+			var a := segs[i]; var b := segs[i + 1]; var is_curved := skip.has(i)
+			if not is_arc and not is_curved:
+				var mid := (a + b) * 0.5
+				if keep.call(mid):
+					var mc := {"point": mid, "kind": "midpoint", "body": bid, "edge_point": mid}
+					if (b - a).length_squared() > 1e-10: mc["edge_direction"] = (b - a).normalized()
+					cands.append(mc)
+			var on_pl := _on_plane(a, plane) and _on_plane(b, plane)
+			var curved_straight := curved_face and is_body and not is_curved and not on_pl
+			if not on_pl and not curved_straight: continue
+			var q := closest_on_segment_to_ray(a, b, o, d)
+			var g := q if is_arc or is_curved else _grid_along(q, a, b)
 			if _on_other(q, not_on) or _on_other(g, not_on): continue
-			var dir := Vector3.ZERO if skip.has(i) else (segs[i + 1] - segs[i]).normalized()
-			cands.append([g, bid, q, dir])
-	best = _nearest_visible(cands, screen, edge_px, "on edge")
-	if not best.is_empty(): return best
-	cands = []
-	for ax in 3:
-		var dir := Geo.axis_vector(ax)
-		var a := -dir * Grid.AXIS_EXTENT
-		var b := dir * Grid.AXIS_EXTENT
+			var cand := {"point": g, "kind": "on edge", "body": bid, "edge_point": q}
+			if not is_curved: cand["edge_direction"] = (b - a).normalized()
+			if curved_straight: cand["curved_edge"] = true
+			cands.append(cand)
+
+	var axes: Array[Dictionary] = pres.grid.visible_axes() if pres.get("grid") != null else []
+	if not axes.is_empty() and keep.call(Vector3.ZERO): cands.append({"point": Vector3.ZERO, "kind": "endpoint", "body": ""})
+	for ax in axes:
+		var a: Vector3 = ax.a; var b: Vector3 = ax.b
 		if not (_on_plane(a, plane) and _on_plane(b, plane)): continue
-		var q := closest_on_segment_to_ray(a, b, o, d)
-		var g := _grid_along(q, a, b)
-		if _on_other(q, not_on) or _on_other(g, not_on): continue
-		cands.append([g, "", q, dir])
-	best = _nearest_visible(cands, screen, edge_px, "on edge")
-	if not best.is_empty(): return best
-	return _nearest_visible(guide_hits, screen, edge_px, "on guide")
+		var q := closest_on_segment_to_ray(a, b, o, d); var g := _grid_along(q, a, b)
+		if not _on_other(q, not_on) and not _on_other(g, not_on):
+			cands.append({"point": g, "kind": "on edge", "body": "", "edge_point": q, "edge_direction": ax.dir})
+	return cands
 
 
-static func _has_candidate(cands: Array, pt: Vector3) -> bool:
-	for c in cands:
-		if c[0].distance_squared_to(pt) < 1e-6:
-			return true
-	return false
+func _collect_grid_candidates(p: Dictionary) -> Array:
+	if grid <= 0.0: return []
+	var n: Vector3 = p["normal"]; var orig: Vector3 = p["point"]
+	var axes := 0; var snapped_axes := {}
+	for i in 3:
+		if absf(n[i]) < 0.5:
+			axes += 1
+			var g := snappedf(orig[i], grid)
+			if absf(orig[i] - g) <= grid * GRID_CATCH: snapped_axes[i] = g
+	if snapped_axes.is_empty(): return []
+	var cands := []
+	if snapped_axes.size() == axes: cands.append({"point": _project_grid_point(orig, n, snapped_axes), "kind": "grid", "sub": 0})
+	for i in snapped_axes: cands.append({"point": _project_grid_point(orig, n, {i: snapped_axes[i]}), "kind": "grid", "sub": 1})
+	return cands
+
+
+static func _project_grid_point(orig: Vector3, n: Vector3, snapped_axes: Dictionary) -> Vector3:
+	var pt := orig
+	for i in snapped_axes: pt[i] = snapped_axes[i]
+	var k := n.abs().max_axis_index()
+	if absf(n[k]) > 1e-6:
+		var drift := 0.0
+		for i in 3:
+			if i != k: drift += n[i] * (pt[i] - orig[i])
+		pt[k] = orig[k] - drift / n[k]
+	return pt
 
 
 static func _curved_edge_segments(segs: PackedVector3Array) -> Dictionary:
@@ -481,24 +465,6 @@ func _is_curved_face(p: Dictionary, screen: Vector2) -> bool:
 	return false
 
 
-func _straight_edge_near(screen: Vector2) -> Dictionary:
-	"""Visible straight edge within edge_px regardless of the picked face's normal (for curved faces meeting straight edges)."""
-	var pointer := ray(screen)
-	var o: Vector3 = pointer.origin
-	var d: Vector3 = pointer.direction
-	var cands := []
-	for bid in pres.body_edges:
-		if sel.is_hidden(bid): continue
-		var segs: PackedVector3Array = pres.body_edges[bid]
-		var skip := _curved_edge_segments(segs)
-		for i in range(0, segs.size(), 2):
-			if skip.has(i): continue
-			var q := closest_on_segment_to_ray(segs[i], segs[i + 1], o, d)
-			var g := _grid_along(q, segs[i], segs[i + 1])
-			cands.append([g, bid, q, (segs[i + 1] - segs[i]).normalized()])
-	return _nearest_visible(cands, screen, edge_px, "on edge")
-
-
 func _flat_face_normal_near(edge_pt: Vector3, edge_dir: Vector3) -> Variant:
 	"""The flat face normal adjacent to a straight edge, avoiding a curved fillet's local normal."""
 	var es := project(edge_pt)
@@ -519,14 +485,6 @@ func _flat_face_normal_near(edge_pt: Vector3, edge_dir: Vector3) -> Variant:
 		if absf(n1.dot(edge_dir)) < 0.05 and n1.dot(n2) > 0.999:
 			return n1
 	return null
-
-
-static func _perimeter(points: PackedVector3Array) -> PackedVector3Array:
-	var segments := PackedVector3Array()
-	for i in points.size():
-		segments.append(points[i])
-		segments.append(points[(i + 1) % points.size()])
-	return segments
 
 
 func _face_centre(screen: Vector2, exclude: String, keep: Callable) -> Array:
@@ -655,63 +613,45 @@ static func _centroid_2d(poly: PackedVector2Array) -> Variant:
 	return Vector2(cx / (3.0 * area2), cy / (3.0 * area2))
 
 
-func _guide_crossing(line_guides: Array[Dictionary], edges: Array, screen: Vector2, keep: Callable) -> Dictionary:
+func _collect_guide_crossing_candidates(line_guides: Array[Dictionary], edges: Array, keep: Callable) -> Array:
 	var candidates := []
 	for i in line_guides.size():
 		var line := line_guides[i]
 		for j in i:
-			var other := line_guides[j]
-			var crossing: Variant = _line_crossing(line, other.point, other.direction)
-			if crossing != null and keep.call(crossing): candidates.append([crossing, ""])
+			var crossing: Variant = _line_crossing(line, line_guides[j].point, line_guides[j].direction)
+			if crossing != null and keep.call(crossing): candidates.append({"point": crossing, "kind": "guide crossing", "body": ""})
 		for segs: PackedVector3Array in edges:
 			for k in range(0, segs.size(), 2):
-				var edge := segs[k + 1] - segs[k]
-				var length := edge.length()
+				var edge := segs[k + 1] - segs[k]; var length := edge.length()
 				if length <= CROSSING_TOL: continue
 				var crossing: Variant = _line_crossing(line, segs[k], edge / length, length)
-				if crossing != null and keep.call(crossing): candidates.append([crossing, ""])
-	return _nearest_visible(candidates, screen, snap_px, "guide crossing")
+				if crossing != null and keep.call(crossing): candidates.append({"point": crossing, "kind": "guide crossing", "body": ""})
+	return candidates
 
 
 static func _line_crossing(guide: Dictionary, origin: Vector3, direction: Vector3, length := INF) -> Variant:
-	# Lines must meet in 3D. A board or profile edge is bounded by its endpoints.
-	var a: Vector3 = guide.direction
-	var cross := a.cross(direction)
-	var den := cross.length_squared()
+	var a: Vector3 = guide.direction; var cross := a.cross(direction); var den := cross.length_squared()
 	if den < 1e-12: return null
 	var delta: Vector3 = origin - guide.point
-	var gap := absf(delta.dot(cross)) / sqrt(den)
-	if gap > CROSSING_TOL: return null
+	if absf(delta.dot(cross)) / sqrt(den) > CROSSING_TOL: return null
+	if absf(delta.cross(direction).dot(cross) / den) > Guides.GUIDE_EXTENT + CROSSING_TOL: return null
 	var t := delta.cross(a).dot(cross) / den
-	if length != INF and (t < -CROSSING_TOL or t > length + CROSSING_TOL): return null
-	return origin + direction * t
+	return null if length != INF and (t < -CROSSING_TOL or t > length + CROSSING_TOL) else origin + direction * t
 
 
-static func _nearest_on_guide(guide: Dictionary, o: Vector3, d: Vector3) -> Vector3:
-	var a: Vector3 = guide.direction
-	var offset: Vector3 = guide.point - o
-	var along_ray := a.dot(d)
-	var den := 1.0 - along_ray * along_ray
-	var t := (along_ray * d.dot(offset) - a.dot(offset)) / den if den > 1e-8 else 0.0
-	return guide.point + a * t
-
-
-func _nearest_visible(cands: Array, screen: Vector2, radius: float, kind: String) -> Dictionary:
-	"""The candidate nearest the cursor on screen (within radius pixels) that isn't hidden behind a board."""
-	var near := []
+func _score_candidates(cands: Array, screen: Vector2, check_occlusion: bool) -> Dictionary:
+	"""Score every candidate in screen pixels (points: snap_px, lines: edge_px) and pick by (priority, sub, distance)."""
+	var scored := []
 	for c in cands:
-		var dd := _screen_d(c[2] if c.size() > 2 else c[0], screen)
-		if dd < radius: near.append([dd, c])
-	near.sort_custom(func(x, y): return x[0] < y[0])
-	for n in near:
-		var c: Array = n[1]
-		if _visible(c[2] if c.size() > 2 else c[0]):
-			var point_hit := {"point": c[0], "kind": kind, "body": c[1]}
-			if c.size() > 2:
-				point_hit["edge_point"] = c[2]
-				if c[3] != Vector3.ZERO:
-					point_hit["edge_direction"] = c[3]
-			return point_hit
+		var vis_pt: Vector3 = c.get("edge_point", c["point"])
+		var sp: Variant = _screen_pos(vis_pt)
+		if sp == null: continue
+		var pri: int = SNAP_PRIORITY.get(c["kind"], 99)
+		var dd: float = (sp as Vector2).distance_to(screen)
+		if dd < (snap_px if pri <= 3 else edge_px): scored.append([pri, int(c.get("sub", 0)), dd, c, vis_pt])
+	scored.sort_custom(func(x, y): return x[0] < y[0] if x[0] != y[0] else (x[1] < y[1] if x[1] != y[1] else x[2] < y[2]))
+	for item in scored:
+		if not check_occlusion or _visible(item[4]): return item[3]
 	return {}
 
 

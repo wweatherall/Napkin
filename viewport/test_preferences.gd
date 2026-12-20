@@ -164,16 +164,16 @@ func _test_all_keys_good() -> void:
 			"DRAG_PX": 9.0,
 			"RELEASE_DEG": 18.0,
 			"INFER_DEG": 10.0,
-			"EDGE_PX": 11.0,
-			"SNAP_PX": 20.0,
+			"EDGE_PT": 11.0,
+			"SNAP_PT": 20.0,
 		},
 	}, "  ", false))
 	var r := prefs.load_from(p)
 	check("all good: no problems", r["problems"].is_empty())
 	check("all good: units default preserved", r["values"]["units"] == {"default": "in-dec:0.01"})
 	var t: Dictionary = r["values"]["tuning"]
-	check("all good: SNAP_PX", is_equal_approx(t["SNAP_PX"], 20.0))
-	check("all good: EDGE_PX", is_equal_approx(t["EDGE_PX"], 11.0))
+	check("all good: SNAP_PT", is_equal_approx(t["SNAP_PT"], 20.0))
+	check("all good: EDGE_PT", is_equal_approx(t["EDGE_PT"], 11.0))
 	check("all good: INFER_DEG", is_equal_approx(t["INFER_DEG"], 10.0))
 	check("all good: RELEASE_DEG", is_equal_approx(t["RELEASE_DEG"], 18.0))
 	check("all good: DRAG_PX", is_equal_approx(t["DRAG_PX"], 9.0))
@@ -182,21 +182,21 @@ func _test_all_keys_good() -> void:
 	check("all good: TRACKPAD_PX", is_equal_approx(t["TRACKPAD_PX"], 40.0))
 	check("all good: ZOOM_STEP", is_equal_approx(t["ZOOM_STEP"], 0.92))
 	check("all good: GRID", is_equal_approx(t["GRID"], 12.5))
-	var want_order := ["units.default", "SNAP_PX", "EDGE_PX", "INFER_DEG", "RELEASE_DEG", "DRAG_PX", "HOLD_MS", "ARC_TANGENT_PX", "TRACKPAD_PX", "ZOOM_STEP", "GRID"]
+	var want_order := ["units.default", "SNAP_PT", "EDGE_PT", "INFER_DEG", "RELEASE_DEG", "DRAG_PX", "HOLD_MS", "ARC_TANGENT_PX", "TRACKPAD_PX", "ZOOM_STEP", "GRID"]
 	check("all good: changed in DEFAULTS order", r["changed"] == want_order)
 
 
 func _test_half_written_and_bad_json() -> void:
 	var prefs := Preferences.new()
 	var p := tmp_dir.path_join("half_written.json")
-	write_text(p, "{\"tuning\": {\"SNAP_PX\": 22}}\n")
+	write_text(p, "{\"tuning\": {\"SNAP_PT\": 22}}\n")
 	var good := prefs.load_from(p)
-	check("good before half-write: SNAP_PX 22", is_equal_approx(good["values"]["tuning"]["SNAP_PX"], 22.0))
+	check("good before half-write: SNAP_PT 22", is_equal_approx(good["values"]["tuning"]["SNAP_PT"], 22.0))
 
 	# Half-written JSON
-	write_text(p, "{\"tuning\": {\"SNAP_PX\": 1")
+	write_text(p, "{\"tuning\": {\"SNAP_PT\": 1")
 	var bad := prefs.load_from(p)
-	check("half-written keeps last good values", is_equal_approx(bad["values"]["tuning"]["SNAP_PX"], 22.0))
+	check("half-written keeps last good values", is_equal_approx(bad["values"]["tuning"]["SNAP_PT"], 22.0))
 	check("half-written has no changes", bad["changed"].is_empty())
 	check("half-written has one problem", bad["problems"].size() == 1)
 	var msg: String = bad["problems"][0] if bad["problems"].size() > 0 else ""
@@ -206,37 +206,37 @@ func _test_half_written_and_bad_json() -> void:
 		and msg.ends_with("); keeping the last good settings"))
 
 	# Multiline broken JSON names the line
-	write_text(p, "{\n  \"tuning\": {\n    \"SNAP_PX\": }\n}\n")
+	write_text(p, "{\n  \"tuning\": {\n    \"SNAP_PT\": }\n}\n")
 	var multi := prefs.load_from(p)
-	check("multiline bad JSON keeps last good values", is_equal_approx(multi["values"]["tuning"]["SNAP_PX"], 22.0))
+	check("multiline bad JSON keeps last good values", is_equal_approx(multi["values"]["tuning"]["SNAP_PT"], 22.0))
 	check("multiline bad JSON has one problem naming line 3",
 		multi["problems"].size() == 1 and ", line 3)" in multi["problems"][0])
 
 	# Not JSON at all
 	write_text(p, "not json at all")
 	var not_json := prefs.load_from(p)
-	check("not JSON keeps last good values", is_equal_approx(not_json["values"]["tuning"]["SNAP_PX"], 22.0))
+	check("not JSON keeps last good values", is_equal_approx(not_json["values"]["tuning"]["SNAP_PT"], 22.0))
 	check("not JSON has one problem", not_json["problems"].size() == 1
 		and not_json["problems"][0].begins_with("preferences.json isn't readable ("))
 
 	# Empty file (0 bytes)
 	write_text(p, "")
 	var empty_file := prefs.load_from(p)
-	check("empty file keeps last good values", is_equal_approx(empty_file["values"]["tuning"]["SNAP_PX"], 22.0))
+	check("empty file keeps last good values", is_equal_approx(empty_file["values"]["tuning"]["SNAP_PT"], 22.0))
 	check("empty file has one problem", empty_file["problems"].size() == 1)
 
 	# Top-level non-object (array, string, number)
 	for raw in ["[1, 2, 3]", "\"hello\"", "42", "null"]:
 		write_text(p, raw)
 		var r := prefs.load_from(p)
-		check("non-object %s keeps last good" % raw, is_equal_approx(r["values"]["tuning"]["SNAP_PX"], 22.0))
+		check("non-object %s keeps last good" % raw, is_equal_approx(r["values"]["tuning"]["SNAP_PT"], 22.0))
 		check("non-object %s has one problem" % raw, r["problems"].size() == 1
 			and r["problems"][0].begins_with("preferences.json isn't readable (")
 			and r["problems"][0].ends_with("); keeping the last good settings"))
 
 	# Bad JSON before any good load keeps defaults
 	var fresh := Preferences.new()
-	write_text(p, "{\"tuning\": {\"SNAP_PX\": 1")
+	write_text(p, "{\"tuning\": {\"SNAP_PT\": 1")
 	var fresh_bad := fresh.load_from(p)
 	check("bad JSON on first load keeps defaults", fresh_bad["values"] == Preferences.DEFAULTS)
 	check("bad JSON on first load has one problem", fresh_bad["problems"].size() == 1)
@@ -245,52 +245,52 @@ func _test_half_written_and_bad_json() -> void:
 func _test_deleted_while_running() -> void:
 	var prefs := Preferences.new()
 	var p := tmp_dir.path_join("deleted.json")
-	write_text(p, "{\"units\": {\"default\": \"in-frac:1/16\"}, \"tuning\": {\"SNAP_PX\": 25}}\n")
+	write_text(p, "{\"units\": {\"default\": \"in-frac:1/16\"}, \"tuning\": {\"SNAP_PT\": 25}}\n")
 	var r1 := prefs.load_from(p)
-	check("before delete: SNAP_PX 25", is_equal_approx(r1["values"]["tuning"]["SNAP_PX"], 25.0))
+	check("before delete: SNAP_PT 25", is_equal_approx(r1["values"]["tuning"]["SNAP_PT"], 25.0))
 	check("before delete: changed_on_disk false", not prefs.changed_on_disk(p))
 
 	DirAccess.remove_absolute(p)
 	check("after delete: changed_on_disk true", prefs.changed_on_disk(p))
 	var r2 := prefs.load_from(p)
-	check("after delete: keeps last good SNAP_PX", is_equal_approx(r2["values"]["tuning"]["SNAP_PX"], 25.0))
+	check("after delete: keeps last good SNAP_PT", is_equal_approx(r2["values"]["tuning"]["SNAP_PT"], 25.0))
 	check("after delete: keeps last good units", r2["values"]["units"] == {"default": "in-frac:1/16"})
 	check("after delete: no problem", r2["problems"].is_empty())
 	check("after delete: changed is empty", r2["changed"].is_empty())
 	check("after loading missing: changed_on_disk false", not prefs.changed_on_disk(p))
 
-	write_text(p, "{\"units\": {\"default\": \"in-frac:1/16\"}, \"tuning\": {\"SNAP_PX\": 30}}\n")
+	write_text(p, "{\"units\": {\"default\": \"in-frac:1/16\"}, \"tuning\": {\"SNAP_PT\": 30}}\n")
 	check("reappeared: changed_on_disk true", prefs.changed_on_disk(p))
 	var r3 := prefs.load_from(p)
-	check("reappeared: applies new SNAP_PX 30", is_equal_approx(r3["values"]["tuning"]["SNAP_PX"], 30.0))
-	check("reappeared: changed has SNAP_PX", r3["changed"] == ["SNAP_PX"])
+	check("reappeared: applies new SNAP_PT 30", is_equal_approx(r3["values"]["tuning"]["SNAP_PT"], 30.0))
+	check("reappeared: changed has SNAP_PT", r3["changed"] == ["SNAP_PT"])
 
 
 func _test_wrong_types() -> void:
 	var prefs := Preferences.new()
 	var p := tmp_dir.path_join("wrong_types.json")
-	write_text(p, "{\"tuning\": {\"SNAP_PX\": 18, \"EDGE_PX\": 10}}\n")
+	write_text(p, "{\"tuning\": {\"SNAP_PT\": 18, \"EDGE_PT\": 10}}\n")
 	prefs.load_from(p)
 
 	for bad_val in ["\"14\"", "null", "true", "[14]", "{\"a\": 1}"]:
-		write_text(p, "{\"tuning\": {\"SNAP_PX\": %s, \"EDGE_PX\": 12}}\n" % bad_val)
+		write_text(p, "{\"tuning\": {\"SNAP_PT\": %s, \"EDGE_PT\": 12}}\n" % bad_val)
 		var r := prefs.load_from(p)
-		check("wrong type %s keeps SNAP_PX 18" % bad_val, is_equal_approx(r["values"]["tuning"]["SNAP_PX"], 18.0))
-		check("wrong type %s still applies EDGE_PX 12" % bad_val, is_equal_approx(r["values"]["tuning"]["EDGE_PX"], 12.0))
+		check("wrong type %s keeps SNAP_PT 18" % bad_val, is_equal_approx(r["values"]["tuning"]["SNAP_PT"], 18.0))
+		check("wrong type %s still applies EDGE_PT 12" % bad_val, is_equal_approx(r["values"]["tuning"]["EDGE_PT"], 12.0))
 		check("wrong type %s reports one problem" % bad_val,
 			r["problems"].size() == 1
-			and r["problems"][0].begins_with("preferences.json: SNAP_PX must be a number from 2 to 60 (got "))
+			and r["problems"][0].begins_with("preferences.json: SNAP_PT must be a number from 2 to 60 (got "))
 
 	# Non-object units and tuning
-	write_text(p, "{\"units\": \"imperial\", \"tuning\": {\"SNAP_PX\": 20}}\n")
+	write_text(p, "{\"units\": \"imperial\", \"tuning\": {\"SNAP_PT\": 20}}\n")
 	var ru := prefs.load_from(p)
 	check("non-object units reports problem", ru["problems"].size() == 1 and "units" in ru["problems"][0])
-	check("non-object units still applies tuning", is_equal_approx(ru["values"]["tuning"]["SNAP_PX"], 20.0))
+	check("non-object units still applies tuning", is_equal_approx(ru["values"]["tuning"]["SNAP_PT"], 20.0))
 
 	write_text(p, "{\"units\": {\"default\": \"mm:1\"}, \"tuning\": [1, 2]}\n")
 	var rt := prefs.load_from(p)
 	check("non-object tuning reports problem", rt["problems"].size() == 1 and "tuning" in rt["problems"][0])
-	check("non-object tuning keeps last good tuning", is_equal_approx(rt["values"]["tuning"]["SNAP_PX"], 20.0))
+	check("non-object tuning keeps last good tuning", is_equal_approx(rt["values"]["tuning"]["SNAP_PT"], 20.0))
 	check("non-object tuning still applies units", rt["values"]["units"] == {"default": "mm:1"})
 
 
@@ -339,21 +339,21 @@ func _test_unknown_keys_and_sections() -> void:
 	var p := tmp_dir.path_join("unknown.json")
 	write_text(p, JSON.stringify({
 		"camera": {"fov": 45},
-		"tuning": {"SNAP_PX": 18, "MYSTERY": 99},
+		"tuning": {"SNAP_PT": 18, "MYSTERY": 99},
 	}, "  ", false))
 	var r := prefs.load_from(p)
 	check("unknown section problem", "preferences.json: unknown section camera" in r["problems"])
 	check("unknown setting problem", "preferences.json: unknown setting MYSTERY" in r["problems"])
 	check("unknown count is 2", r["problems"].size() == 2)
-	check("valid sibling SNAP_PX still applies", is_equal_approx(r["values"]["tuning"]["SNAP_PX"], 18.0))
+	check("valid sibling SNAP_PT still applies", is_equal_approx(r["values"]["tuning"]["SNAP_PT"], 18.0))
 	check("unknown setting not added to values", not r["values"]["tuning"].has("MYSTERY"))
 	check("unknown section not added to values", not r["values"].has("camera"))
 
 
 func _test_range_boundaries() -> void:
 	var cases := [
-		["SNAP_PX", 2, 60, 1.99, 60.01, {}],
-		["EDGE_PX", 2, 60, 1.99, 60.01, {}],
+		["SNAP_PT", 2, 60, 1.99, 60.01, {}],
+		["EDGE_PT", 2, 60, 1.99, 60.01, {}],
 		["INFER_DEG", 1, 30, 0.99, 30.01, {"RELEASE_DEG": 30}],
 		["RELEASE_DEG", 1, 45, 0.99, 45.01, {"INFER_DEG": 1}],
 		["DRAG_PX", 1, 40, 0.99, 40.01, {}],
@@ -410,18 +410,18 @@ func _test_range_boundaries() -> void:
 func _test_changed_across_loads() -> void:
 	var prefs := Preferences.new()
 	var p := tmp_dir.path_join("changed.json")
-	write_text(p, "{\"tuning\": {\"GRID\": 5, \"SNAP_PX\": 18}}\n")
+	write_text(p, "{\"tuning\": {\"GRID\": 5, \"SNAP_PT\": 18}}\n")
 	var r1 := prefs.load_from(p)
-	check("load 1 changed in DEFAULTS order", r1["changed"] == ["SNAP_PX", "GRID"])
+	check("load 1 changed in DEFAULTS order", r1["changed"] == ["SNAP_PT", "GRID"])
 
-	write_text(p, "{\"tuning\": {\"SNAP_PX\": 18, \"ZOOM_STEP\": 0.9, \"GRID\": 5}}\n")
+	write_text(p, "{\"tuning\": {\"SNAP_PT\": 18, \"ZOOM_STEP\": 0.9, \"GRID\": 5}}\n")
 	var r2 := prefs.load_from(p)
 	check("load 2 changed only ZOOM_STEP", r2["changed"] == ["ZOOM_STEP"])
 
 	var r3 := prefs.load_from(p)
 	check("load 3 unchanged is empty", r3["changed"].is_empty())
 
-	write_text(p, "{\"tuning\": {\"SNAP_PX\": 18, \"ZOOM_STEP\": 0.9}}\n")
+	write_text(p, "{\"tuning\": {\"SNAP_PT\": 18, \"ZOOM_STEP\": 0.9}}\n")
 	var r4 := prefs.load_from(p)
 	check("load 4 removing GRID reverts to default and lists GRID",
 		is_equal_approx(r4["values"]["tuning"]["GRID"], 10.0) and r4["changed"] == ["GRID"])
@@ -430,12 +430,12 @@ func _test_changed_across_loads() -> void:
 func _test_deep_copy() -> void:
 	var prefs := Preferences.new()
 	var p := tmp_dir.path_join("deepcopy.json")
-	write_text(p, "{\"units\": {\"default\": \"mm:1\"}, \"tuning\": {\"SNAP_PX\": 18}}\n")
+	write_text(p, "{\"units\": {\"default\": \"mm:1\"}, \"tuning\": {\"SNAP_PT\": 18}}\n")
 	var r1 := prefs.load_from(p)
-	r1["values"]["tuning"]["SNAP_PX"] = 99.0
+	r1["values"]["tuning"]["SNAP_PT"] = 99.0
 	r1["values"]["units"]["default"] = "hacked"
 	var r2 := prefs.load_from(p)
-	check("deep copy: tuning unaffected by caller mutation", is_equal_approx(r2["values"]["tuning"]["SNAP_PX"], 18.0))
+	check("deep copy: tuning unaffected by caller mutation", is_equal_approx(r2["values"]["tuning"]["SNAP_PT"], 18.0))
 	check("deep copy: units unaffected by caller mutation", r2["values"]["units"] == {"default": "mm:1"})
 	check("deep copy: changed unaffected by caller mutation", r2["changed"].is_empty())
 
@@ -446,19 +446,19 @@ func _test_changed_on_disk() -> void:
 	prefs.load_from(p)
 	check("watch missing: false right after load", not prefs.changed_on_disk(p))
 
-	write_text(p, "{\"tuning\": {\"SNAP_PX\": 18}}\n")
+	write_text(p, "{\"tuning\": {\"SNAP_PT\": 18}}\n")
 	check("watch appeared: true", prefs.changed_on_disk(p))
 	prefs.load_from(p)
 	check("watch existing: false right after load", not prefs.changed_on_disk(p))
 
 	# Rewrite with a different size (same second)
-	write_text(p, "{\"tuning\": {\"SNAP_PX\": 18, \"GRID\": 20}}\n")
+	write_text(p, "{\"tuning\": {\"SNAP_PT\": 18, \"GRID\": 20}}\n")
 	check("watch different size: true", prefs.changed_on_disk(p))
 	prefs.load_from(p)
 	check("watch after reload: false", not prefs.changed_on_disk(p))
 
 	# Rewrite with identical size, different mtime
-	write_text(p, "{\"tuning\": {\"SNAP_PX\": 19, \"GRID\": 20}}\n")
+	write_text(p, "{\"tuning\": {\"SNAP_PT\": 19, \"GRID\": 20}}\n")
 	OS.execute("/usr/bin/touch", ["-t", "202001010000", p])
 	check("watch same size different mtime: true", prefs.changed_on_disk(p))
 	prefs.load_from(p)
@@ -483,7 +483,7 @@ func _test_write_defaults() -> void:
 	check("write_defaults on missing (and missing folder) returns OK", err == OK)
 	var text := read_text(p)
 	check("write_defaults writes units default as null", "\"units\":" in text and "\"default\": null" in text)
-	var keys := ["SNAP_PX", "EDGE_PX", "INFER_DEG", "RELEASE_DEG", "DRAG_PX", "HOLD_MS", "ARC_TANGENT_PX", "TRACKPAD_PX", "ZOOM_STEP", "GRID"]
+	var keys := ["SNAP_PT", "EDGE_PT", "INFER_DEG", "RELEASE_DEG", "DRAG_PX", "HOLD_MS", "ARC_TANGENT_PX", "TRACKPAD_PX", "ZOOM_STEP", "GRID"]
 	var last_pos := -1
 	var in_order := true
 	for k in keys:
@@ -500,7 +500,7 @@ func _test_write_defaults() -> void:
 	check("write_defaults reads back with no changes", r["changed"].is_empty())
 
 	# Refuses to overwrite existing file
-	var sentinel := "{\"custom\": true, \"tuning\": {\"SNAP_PX\": 24}}\n"
+	var sentinel := "{\"custom\": true, \"tuning\": {\"SNAP_PT\": 24}}\n"
 	var p2 := tmp_dir.path_join("existing.json")
 	write_text(p2, sentinel)
 	var err2 := prefs.write_defaults(p2)
@@ -509,13 +509,13 @@ func _test_write_defaults() -> void:
 
 	# Writes current values (after loading non-defaults and deleting file)
 	var p3 := tmp_dir.path_join("current_values.json")
-	write_text(p3, "{\"units\": {\"default\": \"in-dec:0.01\"}, \"tuning\": {\"SNAP_PX\": 21}}\n")
+	write_text(p3, "{\"units\": {\"default\": \"in-dec:0.01\"}, \"tuning\": {\"SNAP_PT\": 21}}\n")
 	prefs.load_from(p3)
 	DirAccess.remove_absolute(p3)
 	var err3 := prefs.write_defaults(p3)
 	check("write_defaults writes current values after delete", err3 == OK)
 	var r3 := Preferences.new().load_from(p3)
-	check("write_defaults current values read back SNAP_PX 21", is_equal_approx(r3["values"]["tuning"]["SNAP_PX"], 21.0))
+	check("write_defaults current values read back SNAP_PT 21", is_equal_approx(r3["values"]["tuning"]["SNAP_PT"], 21.0))
 	check("write_defaults current values read back units default", r3["values"]["units"] == {"default": "in-dec:0.01"})
 
 
@@ -540,7 +540,7 @@ func _test_slicers() -> void:
 		else:
 			check("bad slicers %s keeps last good and says so" % bad,
 				rb["values"]["slicers"] == ["OrcaSlicer", "Cura"] and rb["problems"].size() == 1 and "slicers must be a list" in rb["problems"][0])
-	write_text(p, "{\"tuning\": {\"SNAP_PX\": 20}}\n")
+	write_text(p, "{\"tuning\": {\"SNAP_PT\": 20}}\n")
 	var rd := prefs.load_from(p)
 	check("slicers missing from file falls back to the default", rd["values"]["slicers"] == Preferences.DEFAULTS["slicers"])
 	var w := tmp_dir.path_join("slicers_written.json")
@@ -590,10 +590,24 @@ func _test_units_validation() -> void:
 		check("bad units default %s has no change" % bad_val, r_bad["changed"].is_empty())
 
 	# Omitting units section reverts default to null
-	write_text(p, "{\"tuning\": {\"SNAP_PX\": 14}}\n")
+	write_text(p, "{\"tuning\": {\"SNAP_PT\": 14}}\n")
 	var r_omit := prefs.load_from(p)
 	check("omitting units section reverts default to null",
 		r_omit["problems"].is_empty() and r_omit["values"]["units"] == {"default": null} and r_omit["changed"] == ["units.default"])
+
+	# Legacy SNAP_PX / EDGE_PX read once as pixels / line_scale; SNAP_PT / EDGE_PT win when both are present.
+	var leg_p := tmp_dir.path_join("legacy_pt.json")
+	write_text(leg_p, "{\"tuning\": {\"SNAP_PX\": 28, \"EDGE_PX\": 16}}\n")
+	var leg_prefs := Preferences.new()
+	var r_leg := leg_prefs.load_from(leg_p, 2.0)
+	check("legacy SNAP_PX/EDGE_PX divided by line_scale into SNAP_PT/EDGE_PT with no problems",
+		r_leg["problems"].is_empty()
+		and is_equal_approx(r_leg["values"]["tuning"]["SNAP_PT"], 14.0)
+		and is_equal_approx(r_leg["values"]["tuning"]["EDGE_PT"], 8.0))
+	write_text(leg_p, "{\"tuning\": {\"SNAP_PX\": 28, \"SNAP_PT\": 20}}\n")
+	var r_both := leg_prefs.load_from(leg_p, 2.0)
+	check("SNAP_PT wins over legacy SNAP_PX when both are present",
+		r_both["problems"].is_empty() and is_equal_approx(r_both["values"]["tuning"]["SNAP_PT"], 20.0))
 
 
 func _test_measure_box_default_units() -> void:

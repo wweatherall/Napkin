@@ -33,8 +33,10 @@ func run() -> void:
 	# 1. Each live value equals its built-in constant at start.
 	harness._ok("all 9 live values equal their constants at start",
 		is_equal_approx(Inference.grid_pref, Inference.GRID)
-		and is_equal_approx(Inference.snap_px, Inference.SNAP_PX)
-		and is_equal_approx(Inference.edge_px, Inference.EDGE_PX)
+		and is_equal_approx(Inference.snap_pt, Inference.SNAP_PT)
+		and is_equal_approx(Inference.edge_pt, Inference.EDGE_PT)
+		and is_equal_approx(Inference.snap_px, Inference.SNAP_PT * m.line_scale)
+		and is_equal_approx(Inference.edge_px, Inference.EDGE_PT * m.line_scale)
 		and is_equal_approx(Inference.infer_deg, Inference.INFER_DEG)
 		and is_equal_approx(Inference.release_deg, Inference.RELEASE_DEG)
 		and is_equal_approx(Tool.drag_px, Tool.DRAG_PX)
@@ -43,25 +45,25 @@ func run() -> void:
 		and is_equal_approx(m.camera_rig.trackpad_px, CameraRig.TRACKPAD_PX)
 		and is_equal_approx(m.camera_rig.zoom_step, CameraRig.ZOOM_STEP)
 		and is_equal_approx(m.tool_ctx.pick.grid_step(), Inference.GRID)
-		and is_equal_approx(m.tool_ctx.pick.snap_radius(), Inference.SNAP_PX))
+		and is_equal_approx(m.tool_ctx.pick.snap_radius(), Inference.SNAP_PT * m.line_scale))
 
 	# 2. Test mode never reads preferences.json (startup path is skipped).
 	var skip_path := m.doc.out_dir.path_join("test_mode_skip_preferences.json")
-	_write(skip_path, "{\"tuning\": {\"SNAP_PX\": 30}}\n")
+	_write(skip_path, "{\"tuning\": {\"SNAP_PT\": 30}}\n")
 	m.live_prefs.preferences_path = skip_path
 	m._init_preferences()
-	harness._ok("test mode skips startup preferences load even when file has SNAP_PX 30",
+	harness._ok("test mode skips startup preferences load even when file has SNAP_PT 30",
 		m.live_prefs._prefs_timer == null and not m.live_prefs.prefs._has_disk_state
-		and is_equal_approx(Inference.snap_px, Inference.SNAP_PX),
-		[m.live_prefs._prefs_timer, m.live_prefs.prefs._has_disk_state, Inference.snap_px])
+		and is_equal_approx(Inference.snap_pt, Inference.SNAP_PT),
+		[m.live_prefs._prefs_timer, m.live_prefs.prefs._has_disk_state, Inference.snap_pt])
 	DirAccess.remove_absolute(skip_path)
 
 	# 3. _apply_preferences sets each of the nine live values, pick.grid_step/snap_radius, and default units.
 	m._apply_preferences({
 		"units": {"default": "cm:0.1"},
 		"tuning": {
-			"SNAP_PX": 22.0,
-			"EDGE_PX": 11.0,
+			"SNAP_PT": 22.0,
+			"EDGE_PT": 11.0,
 			"INFER_DEG": 10.0,
 			"RELEASE_DEG": 16.0,
 			"DRAG_PX": 9.0,
@@ -73,8 +75,10 @@ func run() -> void:
 		},
 	})
 	harness._ok("_apply_preferences sets all 9 live values, pick capability and default units",
-		is_equal_approx(Inference.snap_px, 22.0)
-		and is_equal_approx(Inference.edge_px, 11.0)
+		is_equal_approx(Inference.snap_pt, 22.0)
+		and is_equal_approx(Inference.edge_pt, 11.0)
+		and is_equal_approx(Inference.snap_px, 22.0 * m.line_scale)
+		and is_equal_approx(Inference.edge_px, 11.0 * m.line_scale)
 		and is_equal_approx(Inference.infer_deg, 10.0)
 		and is_equal_approx(Inference.release_deg, 16.0)
 		and is_equal_approx(Tool.drag_px, 9.0)
@@ -84,7 +88,7 @@ func run() -> void:
 		and is_equal_approx(m.camera_rig.zoom_step, 0.90)
 		and is_equal_approx(Inference.grid, 25.0)
 		and is_equal_approx(m.tool_ctx.pick.grid_step(), 25.0)
-		and is_equal_approx(m.tool_ctx.pick.snap_radius(), 22.0)
+		and is_equal_approx(m.tool_ctx.pick.snap_radius(), 22.0 * m.line_scale)
 		and m.measure.pref_default_units == "cm:0.1")
 
 	# H546: the slicers list reaches the menus live, and the defaults put it back.
@@ -113,24 +117,24 @@ func run() -> void:
 
 	# 4. Bad file at start: built-ins hold and the status line says the problem.
 	var pref_path := m.doc.out_dir.path_join("quick_preferences.json")
-	_write(pref_path, "{\"tuning\": {\"SNAP_PX\": ")
+	_write(pref_path, "{\"tuning\": {\"SNAP_PT\": ")
 	m.live_prefs.prefs = Preferences.new()
 	m.live_prefs.preferences_path = pref_path
 	m._start_preferences()
 	harness._ok("bad file at start keeps built-ins and reports problem in status line",
-		is_equal_approx(Inference.snap_px, Inference.SNAP_PX)
+		is_equal_approx(Inference.snap_pt, Inference.SNAP_PT)
 		and m.ui_sync.text.begins_with("preferences.json isn't readable ("),
-		[Inference.snap_px, m.ui_sync.text])
+		[Inference.snap_pt, m.ui_sync.text])
 
 	# 5. Live save picked up by 0.5 s timer: applies values and updates status line.
-	_write(pref_path, "{\"tuning\": {\"SNAP_PX\": 18, \"ZOOM_STEP\": 0.9}}\n")
-	await _until(func(): return is_equal_approx(Inference.snap_px, 18.0))
-	harness._ok("live edit applies SNAP_PX and ZOOM_STEP via timer and reports them",
-		is_equal_approx(Inference.snap_px, 18.0)
-		and is_equal_approx(m.tool_ctx.pick.snap_radius(), 18.0)
+	_write(pref_path, "{\"tuning\": {\"SNAP_PT\": 18, \"ZOOM_STEP\": 0.9}}\n")
+	await _until(func(): return is_equal_approx(Inference.snap_pt, 18.0))
+	harness._ok("live edit applies SNAP_PT and ZOOM_STEP via timer and reports them",
+		is_equal_approx(Inference.snap_pt, 18.0)
+		and is_equal_approx(m.tool_ctx.pick.snap_radius(), 18.0 * m.line_scale)
 		and is_equal_approx(m.camera_rig.zoom_step, 0.9)
-		and m.ui_sync.text == "Preferences: SNAP_PX 18, ZOOM_STEP 0.9",
-		[Inference.snap_px, m.camera_rig.zoom_step, m.ui_sync.text])
+		and m.ui_sync.text == "Preferences: SNAP_PT 18, ZOOM_STEP 0.9",
+		[Inference.snap_pt, m.camera_rig.zoom_step, m.ui_sync.text])
 
 	# TOOLBAR_ICON_PX (H327): a live edit redraws the icons at the new size; out of range is refused
 	_write(pref_path, "{\"tuning\": {\"TOOLBAR_ICON_PX\": 40}}\n")
@@ -161,8 +165,8 @@ func run() -> void:
 	await _until(func(): return m.ui_sync.text.contains("AXIS_GAP_FRAC"))
 	harness._ok("AXIS_GAP_FRAC out of range keeps 0", is_zero_approx(gap_of.call()), [gap_of.call(), m.ui_sync.text])
 
-	_write(pref_path, "{\"tuning\": {\"SNAP_PX\": 18, \"ZOOM_STEP\": 0.9}}\n")
-	await _until(func(): return is_equal_approx(Inference.snap_px, 18.0))
+	_write(pref_path, "{\"tuning\": {\"SNAP_PT\": 18, \"ZOOM_STEP\": 0.9}}\n")
+	await _until(func(): return is_equal_approx(Inference.snap_pt, 18.0))
 	harness._ok("leaving AXIS_GAP_FRAC out puts the default gap back", is_equal_approx(gap_of.call(), 0.1),
 		gap_of.call())
 
@@ -170,19 +174,19 @@ func run() -> void:
 	_write(pref_path, "{broken json")
 	await _until(func(): return m.ui_sync.text.begins_with("preferences.json isn't readable ("))
 	harness._ok("bad edit after good keeps last good values (not built-ins) and reports problem",
-		is_equal_approx(Inference.snap_px, 18.0)
+		is_equal_approx(Inference.snap_pt, 18.0)
 		and is_equal_approx(m.camera_rig.zoom_step, 0.9)
 		and m.ui_sync.text.begins_with("preferences.json isn't readable ("),
-		[Inference.snap_px, m.camera_rig.zoom_step, m.ui_sync.text])
+		[Inference.snap_pt, m.camera_rig.zoom_step, m.ui_sync.text])
 
 	# Multiple problems report the first plus "(and N more)".
-	_write(pref_path, "{\"bogus\": 1, \"tuning\": {\"SNAP_PX\": 999}}\n")
+	_write(pref_path, "{\"bogus\": 1, \"tuning\": {\"SNAP_PT\": 999}}\n")
 	await _until(func(): return m.ui_sync.text.ends_with(" (and 1 more)"))
-	harness._ok("multiple problems show first plus (and N more) and keep last good SNAP_PX",
+	harness._ok("multiple problems show first plus (and N more) and keep last good SNAP_PT",
 		m.ui_sync.text.begins_with("preferences.json: ")
 		and m.ui_sync.text.ends_with(" (and 1 more)")
-		and is_equal_approx(Inference.snap_px, 18.0),
-		[m.ui_sync.text, Inference.snap_px])
+		and is_equal_approx(Inference.snap_pt, 18.0),
+		[m.ui_sync.text, Inference.snap_pt])
 
 	# 7. Deleting the file while running keeps last good values and says nothing.
 	m._say_status("unchanged")
@@ -190,8 +194,8 @@ func run() -> void:
 	await m.live_prefs._prefs_timer.timeout
 	await m.live_prefs._prefs_timer.timeout
 	harness._ok("deleting file while running keeps last good values and says nothing",
-		is_equal_approx(Inference.snap_px, 18.0) and m.ui_sync.text == "unchanged",
-		[Inference.snap_px, m.ui_sync.text])
+		is_equal_approx(Inference.snap_pt, 18.0) and m.ui_sync.text == "unchanged",
+		[Inference.snap_pt, m.ui_sync.text])
 
 	# 8. Change while a gesture is under way: change DRAG_PX between press and release; action completes.
 	_write(pref_path, "{\"tuning\": {\"DRAG_PX\": 6}}\n")

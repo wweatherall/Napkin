@@ -158,116 +158,60 @@ func _drag(screen: Vector2) -> void:
 	var hit := {}
 	var raw_offset := Vector3.ZERO
 	var offset := Vector3.ZERO
-	if mode == "axis":
-		var ax_v := Geo.axis_vector(lax)
+	if mode in ["axis", "perp"]:
+		var dir_v: Vector3 = Geo.axis_vector(lax) if mode == "axis" else state.get("perp_dir", Vector3.ZERO)
 		var pt := ctx.pick.point(screen, "")
-		var dest = null
-		var kind := ""
-		var point_snap := false
-		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"]:
-			dest = start + ax_v * (pt["point"] - start).dot(ax_v)
-			kind = pt["kind"]
-			point_snap = true
-		else:
-			dest = ctx.pick.axis_dest(screen, start, lax, "")
-			kind = axis_lock_label(state)
+		var point_snap: bool = not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"]
+		var dest = (start + dir_v * (pt["point"] - start).dot(dir_v)) if point_snap \
+			else (ctx.pick.axis_dest(screen, start, lax, "") if mode == "axis" else dir_dest(screen, start, dir_v, ""))
 		if dest == null: return
-		raw_offset = dest - start
-		offset = raw_offset
+		var kind: String = pt["kind"] if point_snap else axis_lock_label(state)
+		raw_offset = dest - start; offset = raw_offset
 		hit = {"hit": true, "point": dest, "snap": kind}
-		state.snapped = point_snap
-		state.kind = kind
-	elif mode == "perp":
-		var pd: Vector3 = state.get("perp_dir", Vector3.ZERO)
-		var pt := ctx.pick.point(screen, "")
-		var dest = null
-		var kind := ""
-		var point_snap := false
-		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"]:
-			dest = start + pd * (pt["point"] - start).dot(pd)
-			kind = pt["kind"]
-			point_snap = true
-		else:
-			dest = dir_dest(screen, start, pd, "")
-			kind = axis_lock_label(state)
-		if dest == null: return
-		raw_offset = dest - start
-		offset = raw_offset
-		hit = {"hit": true, "point": dest, "snap": kind}
-		state.snapped = point_snap
-		state.kind = kind
+		state.snapped = point_snap; state.kind = kind
 	elif mode == "plane":
 		var plane_n := axis_lock_plane_normal(state)
 		var pt := ctx.pick.point(screen, "")
-		var dest = null
-		var kind := ""
-		var point_snap := false
-		if not pt.is_empty():
-			dest = pt["point"] - plane_n * (pt["point"] - start).dot(plane_n)
-			kind = pt["kind"]
-			point_snap = true
-		else:
-			var axes := axis_lock_axes(state)
-			var inf := ctx.pick.axis(screen, start, axes, state.get("inferred", -1))
-			state["inferred"] = inf
-			if inf >= 0:
-				dest = ctx.pick.axis_dest(screen, start, inf, "")
-				kind = "on " + AXIS_LOCK_AXES[inf] + " axis"
-				guide_axis = inf
-			else:
-				dest = ctx.pick.plane_dest(screen, start, plane_n)
-				kind = axis_lock_label(state)
+		var inf := -1 if not pt.is_empty() else ctx.pick.axis(screen, start, axis_lock_axes(state), state.get("inferred", -1))
+		if pt.is_empty(): state["inferred"] = inf
+		if inf >= 0: guide_axis = inf
+		var dest = (pt["point"] - plane_n * (pt["point"] - start).dot(plane_n)) if not pt.is_empty() \
+			else (ctx.pick.axis_dest(screen, start, inf, "") if inf >= 0 else ctx.pick.plane_dest(screen, start, plane_n))
 		if dest == null: return
-		raw_offset = dest - start
-		offset = raw_offset
+		var kind: String = pt["kind"] if not pt.is_empty() else (("on " + AXIS_LOCK_AXES[inf] + " axis") if inf >= 0 else axis_lock_label(state))
+		raw_offset = dest - start; offset = raw_offset
 		hit = {"hit": true, "point": dest, "snap": kind}
-		state.snapped = point_snap
-		state.kind = kind
+		state.snapped = not pt.is_empty(); state.kind = kind
 	else:
 		if edge_direction != Vector3.ZERO:
 			var pt := ctx.pick.point(screen, "")
 			if not pt.is_empty():
 				var dest: Vector3 = pt["point"]
-				raw_offset = dest - start
-				offset = raw_offset
+				raw_offset = dest - start; offset = raw_offset
 				hit = {"hit": true, "point": dest, "snap": pt["kind"]}
-				state.snapped = true
-				state.kind = pt["kind"]
-				state["inferred"] = -1
-				state["inferred_dir"] = -1
+				state.snapped = true; state.kind = pt["kind"]; state["inferred"] = -1; state["inferred_dir"] = -1
 			else:
 				var ea := _edge_axis(edge_direction)
+				var ax := -1; var d_vec := Vector3.ZERO; var kind := ""
 				if ea >= 0:
 					state["inferred_dir"] = -1
-					var inf := ctx.pick.axis(screen, start, [(ea + 1) % 3, (ea + 2) % 3], state.get("inferred", -1))
-					state["inferred"] = inf
-					if inf >= 0:
-						var dest = ctx.pick.axis_dest(screen, start, inf, "")
-						if dest != null:
-							raw_offset = dest - start
-							offset = raw_offset
-							var kind: String = "on " + AXIS_LOCK_AXES[inf] + " axis"
-							guide_axis = inf
-							hit = {"hit": true, "point": dest, "snap": kind}
-							state.snapped = false
-							state.kind = kind
+					ax = ctx.pick.axis(screen, start, [(ea + 1) % 3, (ea + 2) % 3], state.get("inferred", -1))
+					state["inferred"] = ax
 				else:
 					state["inferred"] = -1
 					var dirs: Array[Vector3] = [normal.cross(edge_direction).normalized(), normal.normalized()]
 					var idx := _infer_direction(screen, start, dirs, state.get("inferred_dir", -1))
 					state["inferred_dir"] = idx
 					if idx >= 0:
-						var d_vec: Vector3 = dirs[idx]
-						var ax := _edge_axis(d_vec)
-						var dest = ctx.pick.axis_dest(screen, start, ax, "") if ax >= 0 else dir_dest(screen, start, d_vec, "")
-						if dest != null:
-							raw_offset = dest - start
-							offset = raw_offset
-							var kind: String = ("on " + AXIS_LOCK_AXES[ax] + " axis") if ax >= 0 else ("square to edge" if idx == 0 else "normal to face")
-							if ax >= 0: guide_axis = ax
-							hit = {"hit": true, "point": dest, "snap": kind}
-							state.snapped = false
-							state.kind = kind
+						d_vec = dirs[idx]; ax = _edge_axis(d_vec)
+						if ax < 0: kind = "square to edge" if idx == 0 else "normal to face"
+				if ax >= 0 or d_vec != Vector3.ZERO:
+					var dest = ctx.pick.axis_dest(screen, start, ax, "") if ax >= 0 else dir_dest(screen, start, d_vec, "")
+					if dest != null:
+						if ax >= 0: guide_axis = ax; kind = "on " + AXIS_LOCK_AXES[ax] + " axis"
+						raw_offset = dest - start; offset = raw_offset
+						hit = {"hit": true, "point": dest, "snap": kind}
+						state.snapped = false; state.kind = kind
 		if hit.is_empty():
 			var ray := ctx.pick.ray(screen)
 			var den: float = ray.direction.dot(normal)

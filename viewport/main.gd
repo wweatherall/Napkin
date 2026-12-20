@@ -200,6 +200,7 @@ func _ready() -> void:
 		port = worker.pick_worker()
 
 	line_scale = maxf(1.0, DisplayServer.screen_get_scale())
+	Inference.line_scale = line_scale
 	get_window().content_scale_factor = line_scale        # the interface at its proper size on a Retina screen
 	_make_materials()
 	_make_world()

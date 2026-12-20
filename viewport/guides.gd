@@ -265,3 +265,11 @@ func forget_saved(id) -> void:
 		saved_guides.remove_at(i)
 		_draw_guides()
 		break
+
+
+## Reference provider: guides and guide points currently drawn and visible (empty when hidden).
+func visible_guides() -> Array[Dictionary]:
+	if is_inside_tree() and not is_visible_in_tree(): return []
+	if saved_guide_lines != null and (not is_instance_valid(saved_guide_lines) or not saved_guide_lines.visible):
+		return []
+	return saved_guides

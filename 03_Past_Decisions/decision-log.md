@@ -491,7 +491,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
-| T443 | One screen-space snap pipeline (H663 group 3, sure): inference.gd defines snappable ref... | On the board (H668) |
 | T444 | One draft dependency solver for followers and fitted ends (H663 group 4, partial guess)... | On the board (H670) |
 | T445 | your call: pick a guide look. | Open |
 | T448 | Push/Pull end conditions by the mouse and Tab (I-ruling of 2026-12-20): Option only Joi... | On the board (H672) |
@@ -522,7 +521,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | CURVED_GRID_FROM | `"edge"` | where s is counted from on a curved face: "edge" (the board's edge, the worker's frame start) or "middle" (the middle of the curve). William hasn't chosen | viewport/inference.gd | T401 | Code |
 | draft_alpha | `0.55` | Opacity of draft (unconfirmed) boards. | viewport/main.gd | W05 | Code |
 | DRAG_PX | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
-| EDGE_PX | `8.0` | On-edge snap radius on screen, pixels. | viewport/preferences.gd | I18 | Preferences |
+| EDGE_PT | `8.0` | Line/grid snap radius on screen, points. | viewport/preferences.gd | I18 | Preferences |
 | EDGE_TAPER | `Vector3(0.5, 1.0, 6.0)` | Board edges' width at far distance, as a fraction of full width; near and far in metres from the camera | viewport/presenter.gd | T395 | Code |
 | FIT_PAUSE_DEG | `2.0` | Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face | worker/plane_fit.py | I76 | Code |
 | GRID | `10.0` | Grid snap step in millimetres. Its built-in value follows the displayed grid. | viewport/preferences.gd | I03, I03b | Preferences |
@@ -552,7 +551,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | SERVE_SAVE_CHECK_LOAD | `0.5` | the 1-minute load average must be below this fraction of the cores for a save check to start | worker/serve.py | G09, T228 | `SERVE_SAVE_CHECK_LOAD` environment variable |
 | SLOW | `0.35` | How far before the hold the front starts slowing (longer = gentler arrival). | viewport/waves.gd | W09 | Code |
 | SNAP_MARKER_PX | `10.0` | Screen-pixel diameter of the snap marker dot/box at all zoom levels | viewport/presenter.gd | G03,I85 | Code |
-| SNAP_PX | `14.0` | Corner snap radius on screen, pixels. | viewport/preferences.gd | I03 | Preferences |
+| SNAP_PT | `14.0` | Point snap radius on screen, points. | viewport/preferences.gd | I03 | Preferences |
 | softness | `0.05` | Width of the blurred colour front, in metres. | viewport/waves.gd | W03 | Code |
 | STATE_CACHE_MAX | `40` | Confirmed model states the viewport remembers for instant undo. | viewport/board_view.gd | A28 | Code |
 | SURFACE_GRID_PX | `130.0` | how far from the cursor the surface grid reaches, in screen pixels | viewport/grid.gd | H526 | Code |
