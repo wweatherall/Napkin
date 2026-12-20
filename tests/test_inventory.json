@@ -77,91 +77,6 @@
       "parsed": false
     },
     {
-      "file": "tools/test_load_slack.py",
-      "suite": "tools",
-      "runner": "python3",
-      "seconds": 41.496,
-      "checks": [],
-      "parsed": false
-    },
-    {
-      "file": "tools/test_readme_help.py",
-      "suite": "tools",
-      "runner": "python3",
-      "seconds": 60.059,
-      "checks": [
-        "ADD_A_NOTE_TO_A_DECISION.py --help exits 0 and says something",
-        "ANSWER_A_WORKERS_QUESTION.py --help exits 0 and says something",
-        "ARCHIVE_A_FINISHED_JOB.py --help exits 0 and says something",
-        "BUILD_THE_TOUCHES.py --help exits 0 and says something",
-        "CHECK_JOBS_DONT_OVERLAP.py --help exits 0 and says something",
-        "CHECK_THE_JOB_BOARD.py --help exits 0 and says something",
-        "COMPARE_TEST_SUITES.py --help exits 0 and says something",
-        "GET_A_JOB.py --help exits 0 and says something",
-        "HOLD_THE_INTEGRATOR_LOCK.py --help exits 0 and says something",
-        "INTEGRATOR_TICK.py --help exits 0 and says something",
-        "LAUNCH_A_WORKER.py --help exits 0 and says something",
-        "MERGE_JOB.py --help exits 0 and says something",
-        "MERGE_THE_BATCH.py --help exits 0 and says something",
-        "NUMBER_A_NEW_ID.py --help exits 0 and says something",
-        "PICK_UP_A_TO_DO.py --help exits 0 and says something",
-        "READ_WILLIAMS_FEEDBACK.py --help exits 0 and says something",
-        "REBUILD_THE_JOB_BOARD.py --help exits 0 and says something",
-        "RECORD_A_DECISION.py --help exits 0 and says something",
-        "RELAUNCH_A_STALLED_JOB.py --help exits 0 and says something",
-        "RETURN_JOB.py --help exits 0 and says something",
-        "RUN_THE_HOPPER.py --help exits 0 and says something",
-        "SAVE_THE_HOPPER_SETTINGS.py --help exits 0 and says something",
-        "SEND_A_JOB.py --help exits 0 and says something",
-        "SHOW_THE_DIGEST.py --help exits 0 and says something",
-        "SHOW_THE_HOPPER.py --help exits 0 and says something",
-        "START_AN_INTEGRATOR.py --help exits 0 and says something",
-        "STOP_THE_HOPPER.py --help exits 0 and says something",
-        "SUBMIT_JOB.py --help exits 0 and says something",
-        "TELL_A_RUNNING_WORKER.py --help exits 0 and says something",
-        "WAIT_FOR_THE_HOPPER.py --help exits 0 and says something",
-        "WAIT_FOR_THE_NEXT_JOB.py --help exits 0 and says something",
-        "check_guide_overlap.py --help exits 0 and says something",
-        "dependency_map.py --help exits 0 and says something",
-        "freecad_probe.py --help exits 0 and says something",
-        "job_metrics.py --help exits 0 and says something",
-        "kill_matrix.py --help exits 0 and says something",
-        "lanes.py --help exits 0 and says something",
-        "line_trace.py --help exits 0 and says something",
-        "mutate.py --help exits 0 and says something",
-        "reading_cost.py --help exits 0 and says something",
-        "run_in_window.py --help exits 0 and says something",
-        "test_inventory.py --help exits 0 and says something",
-        "the README marks some tools (--help)"
-      ],
-      "parsed": true
-    },
-    {
-      "file": "tools/test_test_inventory.py",
-      "suite": "tools",
-      "runner": "python3",
-      "seconds": 1.465,
-      "checks": [
-        "--report prints saved JSON report and exits 0",
-        "build_coverage omits raw lines and identifies uncovered worker functions + unique lines",
-        "build_inventory sort is stable across runs (differs only in seconds)",
-        "children_untraced test is flagged in JSON and report and stays off candidate probes",
-        "format_report includes suite totals, slowest, unparsed, and duplicate check names",
-        "line_trace records expected lines and functions and excludes outside/ files",
-        "mismatched summary count sets parsed=False",
-        "missing summary line sets parsed=False",
-        "parse_feature_log parses all checks and sets parsed=True",
-        "parse_quick_lane_log parses steps, indexes repeats, ignores fresh-models tail, sets parsed=True",
-        "parse_quick_lane_log sets parsed=False when timing line is missing",
-        "strip_detail cuts off two-space detail text",
-        "tools test with -v switch prints checks and gets parsed=True",
-        "tools test without -v switch stays parsed=False",
-        "traced script running a child python3 script records and merges the child's lines and functions",
-        "traced test preserves summary line and check counts"
-      ],
-      "parsed": true
-    },
-    {
       "file": "tools/test_test_scope.py",
       "suite": "tools",
       "runner": "python3",
@@ -226,6 +141,31 @@
         "worktree tools/gate.sh widens -> full",
         "worktree tools/quicktest.sh widens -> full",
         "worktree uncommitted worker/foo.py widens -> full"
+      ],
+      "parsed": true
+    },
+    {
+      "file": "viewport/test_array_number_draft.gd",
+      "suite": "viewport",
+      "runner": "godot",
+      "seconds": 3.312,
+      "checks": [
+        "/N moves each copy's own mesh, cuts and all, and marks it moved for its exact box",
+        "/N polar draws nothing: its own rule spaces it",
+        "/N: Number 3 to 1 leaves only the first board",
+        "/N: Number 3 to 2 moves the second board to the span's end and deletes the third",
+        "/N: Number 3 to 5 keeps the span: copies move in and the new ones fill to its end",
+        "A board with no mesh on screen: no draft",
+        "A closed ring reads both ways round: no draft rather than a guess",
+        "A copy meshed in another vertex order still reads as one step along the row",
+        "A copy moved off its station: no draft",
+        "A row of one board has no step to repeat: no draft",
+        "A row whose Number counts a gap (Number 4, three boards): no draft",
+        "A turn that reaches 360\u00b0 draws nothing: FreeCAD spreads the copies round the ring",
+        "New ids that don't match the count: no draft",
+        "\u00d7N polar: the new copy is the next turn round",
+        "\u00d7N: Number 3 to 1 drafts the last two copies gone",
+        "\u00d7N: Number 3 to 5 drafts two new copies one step on from the end"
       ],
       "parsed": true
     },
@@ -453,6 +393,37 @@
       "parsed": true
     },
     {
+      "file": "viewport/test_length_asks.gd",
+      "suite": "viewport",
+      "runner": "godot",
+      "seconds": 4.285,
+      "checks": [
+        "a duplicated answer types nothing the second time",
+        "a float request_id (JSON) is the answer",
+        "a negative-id length check doesn't end the ask",
+        "a reply with no request_id is not the answer and keeps the ask",
+        "an answer after a keypress cancelled it types nothing",
+        "an error answer ends the wait",
+        "an older ask's answer is dropped and the newer still waits",
+        "cancel then a new ask: only the new answer types",
+        "length request carries request_id, texts, default_unit and no model",
+        "model switch: length_pending is cleared once the old answer came",
+        "model switch: the old model's answer types nothing",
+        "outside reload: length_pending is cleared once its answer came",
+        "outside reload: the stale answer types nothing",
+        "request_id 1 (String) is not the answer",
+        "request_id 1.5 (float) is not the answer",
+        "request_id <null> (Nil) is not the answer",
+        "request_id true (bool) is not the answer",
+        "seq moved: the answered length no longer leaves length_pending set (tool hover not frozen)",
+        "seq moved: the stale answer types nothing",
+        "setup: a declined length is asked",
+        "the newer ask's answer types",
+        "typed during a sync: the answer still types the length"
+      ],
+      "parsed": true
+    },
+    {
       "file": "viewport/test_preferences.gd",
       "suite": "viewport",
       "runner": "godot",
@@ -657,6 +628,29 @@
       "parsed": true
     },
     {
+      "file": "viewport/test_properties_asks.gd",
+      "suite": "viewport",
+      "runner": "godot",
+      "seconds": 8.35,
+      "checks": [
+        "a duplicated reply doesn't redisplay",
+        "a reply asked before an undo/redo isn't shown",
+        "a reply naming another model is ignored",
+        "a reply whose model is the abspath of ours displays",
+        "an error reply arriving mid-sync isn't shown",
+        "float seq and request_id (JSON) display",
+        "idle after the sync asks again",
+        "inspect_properties carries model, seq, request_id and body",
+        "new model's reply after a switch displays",
+        "old model's reply after a switch is ignored",
+        "replies in reverse order: only the latest ask's shows",
+        "the new ask's reply displays",
+        "the reply that came while hidden is out of date once shown",
+        "the reply to the ask made on showing displays"
+      ],
+      "parsed": true
+    },
+    {
       "file": "viewport/test_properties_controller.gd",
       "suite": "viewport",
       "runner": "godot",
@@ -667,6 +661,66 @@
         "delayed reply for the earlier selection leaves the panel waiting",
         "each selection sends a properties request",
         "returning to the same board gives it a new request at the same document sequence"
+      ],
+      "parsed": true
+    },
+    {
+      "file": "viewport/test_quantity.gd",
+      "suite": "viewport",
+      "runner": "godot",
+      "seconds": 8.41,
+      "checks": [
+        "... and is refused as a pull's length",
+        "a bare number in a length entry is a length in the default unit",
+        "a bare number reads as a plain number",
+        "a computed plain-number 0 is still a plain number",
+        "a length times sin(angle) stays a length",
+        "a negative share flips a length and keeps it a length",
+        "a non-finite value is refused",
+        "a nonzero plain number still can't be added to a length",
+        "a refusal stays refused through later steps",
+        "a typed area in a length entry is refused naming it",
+        "a typed area reads as an area",
+        "a typed length reads as a length",
+        "a typed volume reads as a volume",
+        "adding an area to a length is refused",
+        "adding or subtracting a bare 0 keeps the length",
+        "an unknown kind is refused",
+        "an unnamed dimension describes itself",
+        "angle is its own kind",
+        "area x length is a volume",
+        "asin gives an angle",
+        "asin of nan says the range",
+        "atan2 of a length and an area is refused",
+        "atan2 of two lengths is an angle",
+        "degrees and radians convert",
+        "dividing by zero is refused",
+        "equals compares values, not objects",
+        "equals reads a bare number as a plain number",
+        "evaluate_length keeps the sign rule",
+        "evaluate_length still hands an area to FreeCAD",
+        "evaluate_length still reads lengths",
+        "evaluate_length still reads sqrt of an area as a length",
+        "evaluate_length still scales a bare number",
+        "from_radians takes a plain number and refuses an angle",
+        "length / 2 stays a length (a T345 share)",
+        "length / length is a plain number",
+        "length / length reads as a plain number",
+        "length x length is an area",
+        "plus(0) makes a new quantity",
+        "refusals read as in quantity.py",
+        "require names what came and what was needed",
+        "require returns the value for the right kind",
+        "scaled() keeps the kind",
+        "sin of a bare number is refused (no unit, no guess)",
+        "sin of a length is refused",
+        "sin, cos and tan agree on a huge angle",
+        "tag gives null for another kind",
+        "tag writes the wire form for its own kind",
+        "tan is refused on both sides of every 90\u00b0 step",
+        "tan of 90\u00b0 is refused",
+        "tan of a huge angle has a value",
+        "what the window can't read is left for FreeCAD"
       ],
       "parsed": true
     },
@@ -692,6 +746,25 @@
         "the base board is confirmed, visible and pickable",
         "the second of two queued Moves is the one picked",
         "two queued Moves, the second undone: the first's draft shows"
+      ],
+      "parsed": true
+    },
+    {
+      "file": "viewport/test_reconnect_asks.gd",
+      "suite": "viewport",
+      "runner": "godot",
+      "seconds": 3.228,
+      "checks": [
+        "...and the live answer then types",
+        "a waiting_for_facts length survives a stray reply",
+        "hidden panel: the latest ask's reply ends the ask (waiting false)",
+        "length_id is 0 with no main",
+        "reconnect: idle after the resync asks Properties again",
+        "reconnect: length_pending is cleared, so tool_move follows the pointer again",
+        "reconnect: the length ask lost with the old link is no longer waiting (requests.waiting's contract)",
+        "reconnect: the new inspection shows",
+        "stray replies after forget + new ask leave the live length pending and unanswered",
+        "typed while reconnecting: the box stops waiting (the out-of-date answer isn't typed)"
       ],
       "parsed": true
     },
@@ -772,6 +845,22 @@
         "two lines meeting inside: preview stays on plane and has the same area",
         "unsplit face: area",
         "unsplit face: preview stays on plane and has the same area"
+      ],
+      "parsed": true
+    },
+    {
+      "file": "viewport/test_relink_asks.gd",
+      "suite": "viewport",
+      "runner": "godot",
+      "seconds": 5.184,
+      "checks": [
+        "hidden then shown: a new inspection is asked",
+        "hidden then shown: its answer shows",
+        "outside held reconnect: Properties isn't left 'Reading properties\u2026' with no ask out",
+        "outside held: seq unchanged by the reconnect (precondition)",
+        "outside held: the length sent on the new link is answered and typed (it was not lost with the old link)",
+        "sync branch: box no longer waits after reconnect",
+        "sync branch: status not left on 'Evaluating length\u2026' after the box stopped waiting"
       ],
       "parsed": true
     },
@@ -1520,6 +1609,56 @@
       "parsed": false
     },
     {
+      "file": "worker/test_come_back.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 10.759,
+      "checks": [
+        "delete: all actions ok, no floor",
+        "delete: every board is FreeCAD's solid",
+        "delete: history marks them in FreeCAD",
+        "delete: redo gives FreeCAD's solid again",
+        "delete: undo through them gives the boards from before",
+        "fillet: all actions ok, no floor",
+        "fillet: every board is FreeCAD's solid",
+        "fillet: history marks them in FreeCAD",
+        "fillet: reopened keeps the marks",
+        "hole: all actions ok, no floor",
+        "hole: every board is FreeCAD's solid",
+        "hole: history marks them in FreeCAD",
+        "hole: read back as actions",
+        "hole: reopened keeps the marks",
+        "mixed: kept whole as FreeCAD's",
+        "move: all actions ok, no floor",
+        "move: every board is FreeCAD's solid",
+        "move: history marks them in FreeCAD",
+        "move: redo gives FreeCAD's solid again",
+        "pad_length: all actions ok, no floor",
+        "pad_length: every board is FreeCAD's solid",
+        "pad_length: history marks them in FreeCAD",
+        "pad_length: reopened keeps the marks",
+        "pocket: all actions ok, no floor",
+        "pocket: every board is FreeCAD's solid",
+        "pocket: history marks them in FreeCAD",
+        "pocket: reopened keeps the marks",
+        "rename: all actions ok, no floor",
+        "rename: every board is FreeCAD's solid",
+        "rename: history marks them in FreeCAD",
+        "rename: reopened keeps the marks",
+        "sketch_datum: all actions ok, no floor",
+        "sketch_datum: every board is FreeCAD's solid",
+        "sketch_datum: history marks them in FreeCAD",
+        "sketch_datum: redo gives FreeCAD's solid again",
+        "thickness: kept whole as FreeCAD's",
+        "tied_length: all actions ok, no floor",
+        "tied_length: every board is FreeCAD's solid",
+        "tied_length: history marks them in FreeCAD",
+        "tied_length: redo gives FreeCAD's solid again",
+        "tied_length: reopened keeps the marks"
+      ],
+      "parsed": false
+    },
+    {
       "file": "worker/test_draft_arrays.py",
       "suite": "worker",
       "runner": "freecadcmd",
@@ -1707,6 +1846,72 @@
         "whole model: the file is written into the output folder, named after the model"
       ],
       "parsed": true
+    },
+    {
+      "file": "worker/test_face_grid.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 5.882,
+      "checks": [
+        "a blind 10 mm hole 10 degrees round the rounded edge: its bottom lies the depth below the pick, on the surface normal",
+        "a blind 10 mm hole 10 degrees round the rounded edge: ok",
+        "a blind 10 mm hole 10 degrees round the rounded edge: removes what the drill takes from the board, within 0.3%",
+        "a blind 10 mm hole 40 degrees round the rounded edge: its bottom lies the depth below the pick, on the surface normal",
+        "a blind 10 mm hole 40 degrees round the rounded edge: removes what the drill takes from the board, within 0.3%",
+        "a blind 10 mm hole 45 degrees round the rounded edge: its bottom lies the depth below the pick, on the surface normal",
+        "a blind 10 mm hole 45 degrees round the rounded edge: ok",
+        "a blind 10 mm hole 45 degrees round the rounded edge: removes what the drill takes from the board, within 0.3%",
+        "a blind 10 mm hole 80 degrees round the rounded edge: its bottom lies the depth below the pick, on the surface normal",
+        "a blind 10 mm hole 80 degrees round the rounded edge: ok",
+        "a blind 10 mm hole 80 degrees round the rounded edge: removes what the drill takes from the board, within 0.3%",
+        "a blind 15 mm hole in a cylinder's side at 200 degrees: its bottom lies the depth below the pick, on the surface normal",
+        "a blind 15 mm hole in a cylinder's side at 200 degrees: ok",
+        "a blind 15 mm hole in a cylinder's side at 200 degrees: removes what the drill takes from the board, within 0.3%",
+        "a blind 15 mm hole in a cylinder's side at 30 degrees: its bottom lies the depth below the pick, on the surface normal",
+        "a blind 15 mm hole in a cylinder's side at 30 degrees: ok",
+        "a blind 15 mm hole in a cylinder's side at 30 degrees: removes what the drill takes from the board, within 0.3%",
+        "a blind hole 20 degrees round the fillet at 20.0: every op ok",
+        "a blind hole 20 degrees round the fillet at 20.0: removes the 10 mm drill from the new surface",
+        "a blind hole 20 degrees round the fillet at 20.0: the sketch is where the surface now is",
+        "a blind hole 20 degrees round the fillet at 30.0: removes the 10 mm drill from the new surface",
+        "a blind hole 20 degrees round the fillet at 30.0: the sketch is where the surface now is",
+        "a blind hole 20 degrees round the fillet at 38.0: every op ok",
+        "a blind hole 20 degrees round the fillet at 38.0: removes the 10 mm drill from the new surface",
+        "a blind hole 20 degrees round the fillet at 38.0: the sketch is where the surface now is",
+        "a blind hole 65 degrees round the fillet at 20.0: removes the 10 mm drill from the new surface",
+        "a blind hole 65 degrees round the fillet at 20.0: the sketch is where the surface now is",
+        "a blind hole 65 degrees round the fillet at 30.0: every op ok",
+        "a blind hole 65 degrees round the fillet at 30.0: the sketch is where the surface now is",
+        "a blind hole 65 degrees round the fillet at 38.0: every op ok",
+        "a blind hole 65 degrees round the fillet at 38.0: the sketch is where the surface now is",
+        "a blind hole mid-way across the chamfer at 10.0: every op ok",
+        "a blind hole mid-way across the chamfer at 10.0: removes the 8 mm drill from the new surface",
+        "a blind hole mid-way across the chamfer at 10.0: the sketch is where the surface now is",
+        "a blind hole mid-way across the chamfer at 14.0: every op ok",
+        "a blind hole mid-way across the chamfer at 14.0: the sketch is where the surface now is",
+        "a blind hole mid-way across the chamfer at 6.0: every op ok",
+        "a blind hole mid-way across the chamfer at 6.0: removes the 8 mm drill from the new surface",
+        "a blind hole mid-way across the chamfer at 6.0: the sketch is where the surface now is",
+        "a blind hole on the chamfer's own face: its bottom lies the depth below the pick, on the surface normal",
+        "a blind hole on the chamfer's own face: ok",
+        "a blind hole on the chamfer's own face: removes what the drill takes from the board, within 0.3%",
+        "a blind hole on the rounded edge with a chamfer after it: its bottom lies the depth below the pick, on the surface normal",
+        "a blind hole on the rounded edge with a chamfer after it: removes what the drill takes from the board, within 0.3%",
+        "a flat face has no frame",
+        "a hole that leaves the finished board's volume unchanged is refused saying why",
+        "a point moved along t stays on the face",
+        "a rounded edge's face has a ruled frame",
+        "a whole cylinder's side has no frame and says why",
+        "cumulative lengths rise to the arc length",
+        "length_s is the arc, length_t the board",
+        "t runs along +x from the x = 0 profile",
+        "the fixture builds",
+        "the polyline is dense enough that its chords hug the arc (sag under 0.01 mm)",
+        "the profile starts at x = 0 and the lower end in (x, y, z) order",
+        "the profile's points lie on the true face",
+        "the refused hole leaves nothing behind"
+      ],
+      "parsed": false
     },
     {
       "file": "worker/test_field_audit.py",
@@ -1897,6 +2102,96 @@
       "parsed": true
     },
     {
+      "file": "worker/test_linked_values.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 7.185,
+      "checks": [
+        "beside: a share next to a plain pull of the same length keeps its link, and the plain one stays",
+        "cell: Properties shows one linked length",
+        "cell: a plain number unlinks at that length",
+        "cell: a share too small to make is refused",
+        "cell: an expression of its own unlinks too",
+        "cell: an unlinked length stays put",
+        "cell: and stays at its own length when the face moves",
+        "cell: distance is the whole way to the face",
+        "cell: names the board, its face and the share",
+        "cell: no linked cell once unlinked",
+        "cell: past the face still follows it",
+        "cell: refused, \u00f70",
+        "cell: shows \u00f7 3 after the edit",
+        "cell: unlinking reports the broken link (the window crumbles it)",
+        "cell: \u00f70.5 goes twice the way, past the face (William, PR #10)",
+        "cell: \u00f73 goes a third of the way",
+        "contract: new_board takes to_face",
+        "contract: push_pull to_face takes a factor",
+        "cut: floor keeps half as the low board rises",
+        "flip (cut-sided target): pushing the flipped cut's floor unlinks it, as on a cut made that way (I26b)",
+        "flip: a separate piece \u00f7-2 grows half the way down from its drawing, linked",
+        "flip: and follows the face again",
+        "flip: and stays put when the low board moves",
+        "flip: follows the face (20 farther, the cut 5 deeper)",
+        "flip: still linked after reopening",
+        "flip: the cell shows \u00f7 -4 and the whole way to the face",
+        "flip: the link is not reported broken (no crumble)",
+        "flip: the piece follows the face",
+        "flip: undo again brings back the linked pull",
+        "flip: undo brings back the linked cut",
+        "flip: \u00f72 to \u00f7-4 turns the pull into a cut a quarter of the way down, linked",
+        "other way: follows the face (the face comes 10 nearer, the cut 2.5 shallower)",
+        "other way: the cell shows \u00f7 -4 and the whole way to the face",
+        "other way: \u00f7-4 toward the face is a cut a quarter of the way down, linked",
+        "past: \u00f70.5 pull ends twice the way, past the face",
+        "refused, never a silent plain number: a distance that is not that share of the way",
+        "refused, never a silent plain number: a face not square to the pull",
+        "refused, never a silent plain number: a separate piece that misses the face",
+        "refused, never a silent plain number: a share of its own board",
+        "refused, never a silent plain number: an unknown board",
+        "refused: a share no board",
+        "refused: a share zero",
+        "refused: to_face with a fit on a new board",
+        "separate: deleting the target breaks the link and keeps the length",
+        "separate: follows the face",
+        "separate: \u00f72 new piece ends halfway",
+        "share: follows the target growing, still half",
+        "share: redo follows again",
+        "share: reopen keeps the end",
+        "share: reported as a live tie",
+        "share: undo brings back the first half",
+        "share: \u00f72 pull ends halfway to the face",
+        "typed share: a number is not a share",
+        "typed share: parses \u00f72, /4, \u00f71.5, \u00f70.5 and \u00f7-2",
+        "units: a length over a plain number is a length (it unlinks)",
+        "units: plain arithmetic is millimetres, like a typed 25 (it unlinks)",
+        "units: refused, / a length (/ 2mm)",
+        "units: refused, a length over a length as an expression",
+        "units: refused, a length times a length",
+        "units: refused, an area as an expression",
+        "units: refused, \u00f7 a length (/2 mm)",
+        "units: refused, \u00f7 a length in an expression",
+        "units: refused, \u00f7 an area"
+      ],
+      "parsed": false
+    },
+    {
+      "file": "worker/test_mesh_edges.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 1.951,
+      "checks": [
+        "a degenerated edge's run is empty",
+        "a rounded corner has degenerated edges (the case this covers)",
+        "every edge point lies on the board's box",
+        "every other edge draws",
+        "no edge segment is zero length (a dot)",
+        "one edge run per FreeCAD edge",
+        "the fillet applied",
+        "the runs count every segment",
+        "twelve edges to fillet"
+      ],
+      "parsed": true
+    },
+    {
       "file": "worker/test_native.py",
       "suite": "worker",
       "runner": "freecadcmd",
@@ -1977,6 +2272,14 @@
         "walk used FreeCAD undo, not rebuilds",
         "won't undo past an outside edit (no silent loss; merge is stage 2)"
       ],
+      "parsed": false
+    },
+    {
+      "file": "worker/test_number_protocol.py",
+      "suite": "worker",
+      "runner": "python3",
+      "seconds": 6.42,
+      "checks": [],
       "parsed": false
     },
     {
@@ -2219,6 +2522,19 @@
       "parsed": false
     },
     {
+      "file": "worker/test_outside_branch.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 2.643,
+      "checks": [
+        "an old journal's dropped list becomes a branch",
+        "reopening keeps the line and the branch",
+        "the branch hangs off the point FreeCAD's version began from (the last action it had)",
+        "the line is FreeCAD's: its longer side, no extra board"
+      ],
+      "parsed": false
+    },
+    {
       "file": "worker/test_partdesign_bodies.py",
       "suite": "worker",
       "runner": "freecadcmd",
@@ -2256,8 +2572,52 @@
         "two Pockets total: blind Cut + one 48-hole Hole run",
         "undo 48th hole restores 47 holes",
         "volume matches exact geometry",
-        "⌥ pull component survives save/reopen with exact volumes",
-        "⌥ pull creates App::Part component holding two PartDesign Bodies"
+        "\u2325 pull component survives save/reopen with exact volumes",
+        "\u2325 pull creates App::Part component holding two PartDesign Bodies"
+      ],
+      "parsed": false
+    },
+    {
+      "file": "worker/test_project_files.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 7.739,
+      "checks": [
+        "(the pull applies)",
+        "...and nothing Napkin wrote is left changed outside",
+        "...and the Assembly follows",
+        "...and the Assembly still matches the model",
+        "a board cut by a Solid Tools step is written, and the Assembly matches",
+        "a board tied to another (T334) keeps the tie's value in its own file and recomputes cleanly",
+        "a change made outside Napkin is noticed",
+        "a component's instances share one file",
+        "a copy of a part kept in parts/ is noticed, not taken for Napkin's own",
+        "a file changed outside Napkin is set aside, not written over, and so are ones dropped into parts/",
+        "a group holding a component's copy moves as one, rewriting only the Assembly",
+        "a hidden board stays a part, hidden in the Assembly",
+        "a mirror, which no placed copy of a Body makes, is written as a plain solid",
+        "a part file another window has open is linked to, not closed",
+        "a part file is a real PartDesign Body (editable in FreeCAD), drawn at zero, shown (not hidden like the component's definition in the model)",
+        "a plain Napkin model isn't a project",
+        "a project folder renamed in Finder (its model keeps the old name) is still a project",
+        "a reopened project writes its files again and still matches",
+        "a row of copies is one part file, placed once per copy",
+        "a save that changed nothing opens no part file (fast with many parts)",
+        "a save that changed nothing rewrites nothing",
+        "a user file under the old staging name survives",
+        "after a failed write, what Napkin did write is still known as its own (nothing set aside)",
+        "an accented part survives a second save",
+        "deleting a board removes the file Napkin wrote for it",
+        "each placed part is grounded, so FreeCAD's solver leaves it where Napkin put it",
+        "every board in the model is placed in the Assembly where the model has it",
+        "first save writes the Assembly and a file per part",
+        "hiding one board of a group hides it in the group's file, not the whole group",
+        "manifest cleanup stays inside the project",
+        "moving a part rewrites only the Assembly",
+        "moving a plain (turned) board rewrites only the Assembly",
+        "moving one board inside that group rewrites the group's file, and the Assembly matches",
+        "no project is named parts or starts with a dot (its files would hide among a project's own)",
+        "renaming a board by case alone keeps one file, under the new name (a Mac's disk ignores case)"
       ],
       "parsed": false
     },
@@ -2366,6 +2726,198 @@
         "request 'hello': seq expected number or null (got bool)",
         "request 'open': model expected text (missing)",
         "the app worker checks both ways, logs the field and sends the reply anyway"
+      ],
+      "parsed": true
+    },
+    {
+      "file": "worker/test_quantity.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 1.732,
+      "checks": [
+        "'1 in deg' gets a plain refusal",
+        "'1/0 + sin(30 deg)' isn't blamed on deg",
+        "'10 mm * sin(30 deg + 5)' gets a plain refusal",
+        "'10 mm * sin(30 deg' isn't blamed on deg",
+        "'10 mm * sin(pi/6 rad)' gets a plain refusal",
+        "'1ft 6deg' gets a plain refusal",
+        "'deg' gets a plain refusal",
+        "'rad' gets a plain refusal",
+        "'sin(30) deg' gets a plain refusal",
+        "... and a length otherwise",
+        "... and refuses an area in it",
+        "... and so is a tag where a sub-op takes no unit",
+        "... and untag leaves it for validate",
+        "... or radians",
+        "1 rad comes in as 57.3\u00b0",
+        "1' 6 is a foot and six inches, in any model",
+        "1'-6\" is still a foot less six inches",
+        "2 * length and length * 0.5 stay lengths",
+        "2 pi rad gets the plain words, not FreeCAD's parser text",
+        "== with nan, inf or a huge int is False, not an error",
+        "FreeCAD's area comes in as an area",
+        "FreeCAD's degrees come in as an angle",
+        "FreeCAD's volume comes in as a volume",
+        "a bare FreeCAD number is a plain number",
+        "a bare factor stays a factor",
+        "a bare number added to a length is in the model units",
+        "a bare number after feet and inches is refused: 1' 6\" .5",
+        "a bare number after feet and inches is refused: 1' 6\" 2",
+        "a bare number after feet and inches is refused: 1' 6\" 3/4",
+        "a bare number after feet and inches is refused: 1ft 6in 2",
+        "a bare number after inches is refused, not guessed: 1\" 6",
+        "a bare number after inches is refused, not guessed: 1in 6",
+        "a bare number after inches is refused, not guessed: 1in 6 * 2",
+        "a bare number after pi ft is inches",
+        "a bare number is in the default unit",
+        "a bare number is read as the field's kind",
+        "a board step's ops are untagged before the journal sees them",
+        "a bool is not a number",
+        "a bracket straight after feet or inches is refused (challenger round 3): 1' (6)",
+        "a bracket straight after feet or inches is refused (challenger round 3): 1' 6\" (2)",
+        "a bracket straight after feet or inches is refused (challenger round 3): 1in (6)",
+        "a bracket straight after feet or inches is refused (challenger round 3): 3 in (2)",
+        "a bracket with its own unit after feet still adds",
+        "a chamfer's size2 is an angle when its kind is angle",
+        "a constant before a unit mark follows the same rules (challenger round 4): e in 2",
+        "a constant before a unit mark follows the same rules (challenger round 4): pi ft (6)",
+        "a constant before a unit mark follows the same rules (challenger round 4): pi in 6",
+        "a constant or function added to a length is in the model units",
+        "a fraction after feet is inches, with or without the mark",
+        "a fraction with a unit after / divides by the whole measure",
+        "a fractional power of a measured value is refused",
+        "a function as the base of a power, then a unit, reads under I35",
+        "a function in a power is refused in plain words",
+        "a hole's countersink angle is an angle",
+        "a leading minus covers only the measure it is on",
+        "a length expression passes: 2 * B.Length",
+        "a length expression passes: 40",
+        "a length expression passes: B.Length * B.Width / B.Height",
+        "a length expression passes: B.Length / 2",
+        "a length is refused as a rotation's angle",
+        "a length is refused in an angle cell",
+        "a length never turns into a bare float by accident",
+        "a list of tagged lengths is untagged item by item",
+        "a malformed sibling of a unit_when field is a problem, not a crash",
+        "a move's vector takes tagged lengths",
+        "a negative share flips a length",
+        "a number FreeCAD would wrap round is refused",
+        "a plain number does",
+        "a plain-number quantity hashes like its float",
+        "a quantity can't be changed in place",
+        "a quantity copies",
+        "a quantity must be finite",
+        "a quantity pickles",
+        "a ratio of lengths is not a length: 1' 6 / 2'",
+        "a ratio of lengths is not a length: 10 mm / 2 mm",
+        "a ratio of lengths plus a bare number is refused, not read as a length (challenger round 7)",
+        "a rect's tagged x is checked as numbers",
+        "a rotation's angle is an angle",
+        "a sole trailing unit covers constants and functions too (I35)",
+        "a sole trailing unit still covers the arithmetic before it (1-1/2\" rule)",
+        "a spaced fraction with an inch mark after feet is inches",
+        "a spaced mixed fraction after feet is still inches",
+        "a tag deep inside a free-form field is refused too",
+        "a tag on a field that declares no unit is refused, not passed through",
+        "a tag on a field with no measured value is still refused",
+        "a tagged area is refused in a length field",
+        "a tagged int too big for a float is refused, not a crash",
+        "a tagged length passes a length field",
+        "a tight fraction after feet is inches; with spaces it divides",
+        "a typed angle is refused by name in a length entry",
+        "a typed angle is refused where a length goes",
+        "a typed area is refused as an area",
+        "a typed length can use trig with degrees",
+        "a typed length still reads",
+        "a typed volume is refused as a volume",
+        "a unit alone gets plain words",
+        "a units error quotes what was typed: 1 1/2\" + 1 mm * 1 mm",
+        "a units error quotes what was typed: 2' 6 + 1 mm * 1 mm",
+        "a wrong tag inside a board step's ops is refused with the outer op",
+        "adding 0 works on either side",
+        "adding an area to a length is refused",
+        "all-bare arithmetic is in the model units as a whole",
+        "an angle expression is refused in a length cell",
+        "an angle from atan is refused in a length cell",
+        "an answer that isn't a number is left to FreeCAD: 1 < 2",
+        "an answer that isn't a number is left to FreeCAD: B.Label",
+        "an answer that isn't a number is left to FreeCAD: B.Placement.Base",
+        "an answer that isn't a number is left to FreeCAD: Sheet.A2",
+        "an answer that isn't a number is left to FreeCAD: list(1, 2)",
+        "an area expression is refused in a length cell",
+        "an area expression is refused in a position cell (FreeCAD would store 100 mm)",
+        "an error quotes what was typed, not the rewrite",
+        "an expression FreeCAD can't evaluate yet is left to FreeCAD",
+        "an int a float can't hold exactly equals no quantity",
+        "an overflowing power is refused as not finite",
+        "an unknown kind in a tag is refused",
+        "angle is its own kind",
+        "area x length is a volume",
+        "asin and atan give angles",
+        "asin of nan says the range",
+        "asin outside -1..1 is refused",
+        "atan of a huge int is a plain refusal",
+        "atan2 of a length and an area is refused",
+        "atan2 of two lengths is an angle",
+        "bare inside trig stays degrees",
+        "bare trig takes the model unit: angles never cancel a length (challenger round 8)",
+        "coerce_integers hands handlers bare numbers",
+        "comparing a length with an area is refused",
+        "comparing lengths works",
+        "degrees and radians convert",
+        "dividing by 0 is a ValueError",
+        "dividing by zero is refused",
+        "every numeric contract field names its kind of value",
+        "every unit_when names a known kind",
+        "feet and inches are one value, so operators don't split them (challenger round 1)",
+        "feet can be a fraction, a mixed number or have an exponent (challenger round 2)",
+        "feet-and-inches divided by itself is a ratio (challenger round 6)",
+        "from_freecad says a text isn't a number",
+        "from_radians refuses an angle",
+        "inches come in as millimetres",
+        "length / 2 stays a length",
+        "length / length * length is a length again",
+        "length / length is a plain number",
+        "length x length is an area",
+        "length x sin(angle) is a length",
+        "mass and other dimensions Napkin doesn't use are refused",
+        "measures written side by side still add",
+        "no function, no function message",
+        "one plain line, no FreeCAD wording: 2^(1 mm)",
+        "one plain line, no FreeCAD wording: 2^(1 mm) + abs(1 mm)",
+        "one plain line, no FreeCAD wording: pi ^ 2 mm + 1 mm",
+        "one plain line, no FreeCAD wording: sin(1 mm)",
+        "one plain line, no FreeCAD wording: sqrt(2 mm)",
+        "one plain line, no FreeCAD wording: sqrt(4) ^ 2 mm + 1 mm",
+        "one wrong item in a list is refused",
+        "pi / 6 * 1 rad works inside sin",
+        "pi ft 6 is one value too (challenger round 5)",
+        "pi rad and e rad still work",
+        "require names what came and what was needed",
+        "require returns the value for the right kind",
+        "sin of a bare number is refused (no unit, no guess)",
+        "sin of a length is refused",
+        "sin, cos and tan agree on a huge angle",
+        "sqrt of an angle gets plain words",
+        "subtracting a bare number from a length is refused",
+        "sum() of lengths works",
+        "tan is refused on both sides of every 90\u00b0 step",
+        "tan of 270\u00b0 is refused",
+        "tan of a huge angle has a value",
+        "the min still applies to a tagged value",
+        "trig across kinds passes: 1 rad in a angle cell",
+        "trig across kinds passes: 10 mm * cos(60 deg) in a length cell",
+        "trig across kinds passes: B.Length * sin(30 deg) in a length cell",
+        "trig across kinds passes: atan(B.Height / B.Length) in a angle cell",
+        "trig across kinds passes: atan2(B.Height, B.Length) in a angle cell",
+        "trig across kinds passes: sin(30 deg) in a number cell",
+        "typed brackets side by side are not added: (3 * 1 in) 2",
+        "typed brackets side by side are not added: (3 * 1 in)(2)",
+        "unnamed dimensions still describe themselves",
+        "untag keeps the bare number",
+        "untag leaves a wrong tag for validate",
+        "untag of an op with no tags is the same op",
+        "whole powers: length^2 is an area, ^-1 is 1/mm"
       ],
       "parsed": true
     },
@@ -3425,6 +3977,118 @@
       "parsed": true
     },
     {
+      "file": "worker/test_tape_formulas.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 7.075,
+      "checks": [
+        "break: the live outer reference still moves the inner board (gap 70 - 15 = 55)",
+        "break: the other reference stays live and the formula still names it",
+        "break: the window is told the offset crumbles (one tape tie)",
+        "break: undo brings the offset back as a live reference (65, both named)",
+        "face: a face that is not square to the size is refused, naming why",
+        "face: a refused face leaves no reference behind",
+        "face: the cell reports the lit face, its point and normal (only the face reference)",
+        "formula: each reference is reported as a live tie",
+        "formula: each reference reports its two ends for the window to light (H626)",
+        "formula: growing the offset too (gap 80 - 30/2 = 65)",
+        "formula: redo follows both again (65)",
+        "formula: the cell is one native expression over both references",
+        "formula: the inner board is 100 - 20/2 = 90 mm",
+        "formula: undo takes the offset growth back (70)",
+        "pull: a tool that sets the value itself breaks every reference of the cell",
+        "refusal: a formula that works out to an area is refused, the references kept",
+        "refusal: another cell cannot name a reference that is not its own",
+        "reopen: both references and the formula are there",
+        "reopen: still follows the outer box (gap 70 - 15 = 55)"
+      ],
+      "parsed": false
+    },
+    {
+      "file": "worker/test_tape_links.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 6.417,
+      "checks": [
+        "... and follows that board when the row moves",
+        "... and follows when the fit follows B",
+        "a polar row made from an end board leaves the reading alone",
+        "a pull on a linked copy resizes both and breaks the link (no piece added)",
+        "a share that is not one plain number says so, and keeps the link",
+        "a share with a unit says a share is a plain number",
+        "a tape link on a sketch's own position stays on the sketch when its board moves",
+        "another cell reading a tape link is refused (it would dangle when the link breaks)",
+        "axis lock: a world-x reading stays world x when B turns about its corner",
+        "break: a plain number unlinks it",
+        "break: no longer follows",
+        "break: the window is told to crumble it",
+        "contract: a pull with a tape is valid",
+        "contract: a tape end needs a point",
+        "contract: a tape property_edit is a valid op",
+        "delete: the size keeps its last value",
+        "delete: the window is told to crumble it",
+        "delete: undo brings the link back",
+        "edge: sliding B along the edge changes nothing",
+        "ends: A's middle to a point 37 mm on",
+        "ends: the middle moves with A's size, the point off a side keeps its mm",
+        "fitting a round board with a turned piece on it leaves its diameter reading",
+        "loop: a link that reads a board which follows it is refused",
+        "loop: measuring the board it sets is refused",
+        "make unique: Properties shows it on C only",
+        "move: moving a position-linked board along it moves it and breaks the link",
+        "move: moving the linked board itself keeps its length link",
+        "panel: summary lists the tape link for the size fields",
+        "panel: the size is a linked tape cell",
+        "position: C goes to B's near side",
+        "position: and follows B",
+        "pull tape: moving B follows the pull to 130",
+        "pull tape: undo takes it back to 100",
+        "pull: the window is told to crumble it",
+        "pull: then no longer follows",
+        "round board: a typed radius breaks the link",
+        "round board: a typed radius replaces a formula",
+        "share: /0 is refused",
+        "share: /0.5 is twice the gap",
+        "share: a negative share of a size is refused, the size stays",
+        "share: half follows the gap",
+        "share: \u00f72 makes it half the gap",
+        "tape: follows A growing toward B (its corner stays its far corner)",
+        "tape: one link, an expression on the cell",
+        "tape: reported as a live tie on the shelf",
+        "tape: the shelf takes the 100 mm gap",
+        "tape: undo takes it back to 100",
+        "turning and moving that board keeps the link",
+        "units: a length or a bare number (read as mm) is taken (2 in)",
+        "units: a length or a bare number (read as mm) is taken (5 cm + 1 mm)",
+        "units: a length or a bare number (read as mm) is taken (50)",
+        "units: a share with a unit is refused, the link kept (* 2 mm)",
+        "units: a share with a unit is refused, the link kept (/ (2 mm))",
+        "units: a share with a unit is refused, the link kept (/2 mm)",
+        "units: a share with a unit is refused, the link kept (\u00f72 mm)",
+        "units: an expression that works out to an area is refused, the link kept (100 mm^2)",
+        "units: an expression that works out to an area is refused, the link kept (TapeLink.Distance * TapeLink.Distance)",
+        "units: an expression that works out to an volume is refused, the link kept (2 mm * 3 mm * 4 mm)",
+        "units: refused ((10 mm) ^ (1 + 0 * 1 mm / 1 mm))",
+        "units: refused (1 > 0 ? <<a: b>> : 7 mm * 1 mm)",
+        "units: refused (180 \u00b0 / 2 \u00b0)",
+        "units: refused (3/4\")",
+        "units: refused (pi * 10)",
+        "units: refused (pow(10 mm; Sketch.Constraints.Length / 200 mm))",
+        "units: refused, both answers of a condition or a length over a length ((C_len < 1 ? 5 mm : 6 mm) * 2)",
+        "units: refused, both answers of a condition or a length over a length (1 in / 1 mm)",
+        "units: refused, both answers of a condition or a length over a length (2 mm / 1 mm)",
+        "units: refused, both answers of a condition or a length over a length (TapeLink.Distance < 120 mm ? TapeLink.Distance / 2 : TapeLink.Distance * TapeLink.Distance)",
+        "units: taken ((1 > 0 ? 50 mm : 60 mm))",
+        "units: taken ((10 mm) ^ 1)",
+        "units: taken (1 > 0 ? (2 > 1 ? 50 mm : 1 mm) : 60 mm)",
+        "units: taken (50 % 7 + 40)",
+        "units: the tape into an expression is refused (it gives a length, not a formula)",
+        "unknown: a tape end on a board that isn't there is refused",
+        "zero: a reading of 0 for a size is refused"
+      ],
+      "parsed": false
+    },
+    {
       "file": "worker/test_undo_untouched.py",
       "suite": "worker",
       "runner": "freecadcmd",
@@ -3486,12 +4150,52 @@
   ],
   "checks": [
     {
+      "name": "'1 in deg' gets a plain refusal",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "'1/0 + sin(30 deg)' isn't blamed on deg",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "'10 mm * sin(30 deg + 5)' gets a plain refusal",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "'10 mm * sin(30 deg' isn't blamed on deg",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "'10 mm * sin(pi/6 rad)' gets a plain refusal",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "'1ft 6deg' gets a plain refusal",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "'Keep Napkin's' asks the worker to keep both",
       "file": "viewport/test_document.gd"
     },
     {
       "name": "'Use FreeCAD's version' reloads even with a sync out",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "'deg' gets a plain refusal",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "'rad' gets a plain refusal",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "'sin(30) deg' gets a plain refusal",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "(the pull applies)",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "+5",
@@ -3515,18 +4219,6 @@
     },
     {
       "name": "--list leaves out worker/test_native_common.py (runner: none)",
-      "file": "tools/test_featuretest.py"
-    },
-    {
-      "name": "--list runs tools/test_integrate.py with python3",
-      "file": "tools/test_featuretest.py"
-    },
-    {
-      "name": "--list runs tools/test_integrator.py with python3",
-      "file": "tools/test_featuretest.py"
-    },
-    {
-      "name": "--list runs tools/test_number_ids.py with python3",
       "file": "tools/test_featuretest.py"
     },
     {
@@ -3586,10 +4278,6 @@
       "file": "worker/test_drawing_sheet.py"
     },
     {
-      "name": "--report prints saved JSON report and exits 0",
-      "file": "tools/test_test_inventory.py"
-    },
-    {
       "name": "-1' 6\"",
       "file": "viewport/test_units.gd"
     },
@@ -3600,6 +4288,30 @@
     {
       "name": "... FreeCAD's cube survives the rebuild and boards are b1..b4",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "... and a length otherwise",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "... and follows that board when the row moves",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "... and follows when the fit follows B",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "... and is refused as a pull's length",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "... and refuses an area in it",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "... and so is a tag where a sub-op takes no unit",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "... and the model opens as changed outside Napkin, every op behind the undo floor",
@@ -3614,8 +4326,16 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "... and untag leaves it for validate",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "... floor_copy matches the floor bytes' sha and undo_floor",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "... or radians",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "... rebuild past 20 steps keeps NewerFreeCADCube",
@@ -3650,12 +4370,28 @@
       "file": "viewport/test_reconcile.gd"
     },
     {
+      "name": "...and nothing Napkin wrote is left changed outside",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "...and still after FreeCAD answers",
       "file": "viewport/test_reconcile.gd"
     },
     {
+      "name": "...and the Assembly follows",
+      "file": "worker/test_project_files.py"
+    },
+    {
+      "name": "...and the Assembly still matches the model",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "...and the board stays visible",
       "file": "viewport/test_reconcile.gd"
+    },
+    {
+      "name": "...and the live answer then types",
+      "file": "viewport/test_reconnect_asks.gd"
     },
     {
       "name": "...and the status line says why",
@@ -3668,6 +4404,26 @@
     {
       "name": ".5 m",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "/N moves each copy's own mesh, cuts and all, and marks it moved for its exact box",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
+      "name": "/N polar draws nothing: its own rule spaces it",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
+      "name": "/N: Number 3 to 1 leaves only the first board",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
+      "name": "/N: Number 3 to 2 moves the second board to the span's end and deletes the third",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
+      "name": "/N: Number 3 to 5 keeps the span: copies move in and the new ones fill to its end",
+      "file": "viewport/test_array_number_draft.gd"
     },
     {
       "name": "0",
@@ -3690,12 +4446,24 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "1 rad comes in as 57.3\u00b0",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "1'",
       "file": "viewport/test_units.gd"
     },
     {
       "name": "1' 6 1/2\"",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "1' 6 is a foot and six inches, in any model",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "1'-6\" is still a foot less six inches",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "1'6 1/2\"",
@@ -3730,8 +4498,16 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "2 * length and length * 0.5 stay lengths",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "2 FT 3 IN",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "2 pi rad gets the plain words, not FreeCAD's parser text",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "24 actions synced",
@@ -3838,6 +4614,26 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "== with nan, inf or a huge int is False, not an error",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "A board with no mesh on screen: no draft",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
+      "name": "A closed ring reads both ways round: no draft rather than a guess",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
+      "name": "A copy meshed in another vertex order still reads as one step along the row",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
+      "name": "A copy moved off its station: no draft",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
       "name": "A different board's coplanar face cannot keep the attachment",
       "file": "worker/test_scenario.py"
     },
@@ -3848,6 +4644,18 @@
     {
       "name": "A line crossing a hole detaches even though both endpoints remain on the face",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "A row of one board has no step to repeat: no draft",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
+      "name": "A row whose Number counts a gap (Number 4, three boards): no draft",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
+      "name": "A turn that reaches 360\u00b0 draws nothing: FreeCAD spreads the copies round the ring",
+      "file": "viewport/test_array_number_draft.gd"
     },
     {
       "name": "A56 /N row uses PartDesign::LinearPattern Mode=Extent, Length=400",
@@ -3902,18 +4710,6 @@
       "file": "worker/test_draft_arrays.py"
     },
     {
-      "name": "ADD_A_NOTE_TO_A_DECISION.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "ANSWER_A_WORKERS_QUESTION.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "ARCHIVE_A_FINISHED_JOB.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "An arc wholly inside the face stays attached",
       "file": "worker/test_scenario.py"
     },
@@ -3938,24 +4734,8 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "BUILD_THE_TOUCHES.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "Blender's sample count is read from its log",
       "file": "viewport/test_render_export.gd"
-    },
-    {
-      "name": "CHECK_JOBS_DONT_OVERLAP.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "CHECK_THE_JOB_BOARD.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "COMPARE_TEST_SUITES.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
     },
     {
       "name": "CairoSVG gets the sheet's SVG for the PDF and a 2400 px wide PNG",
@@ -4102,6 +4882,14 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "FreeCAD's area comes in as an area",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "FreeCAD's degrees come in as an angle",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "FreeCAD's length table loads",
       "file": "viewport/test_units.gd"
     },
@@ -4126,16 +4914,16 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "FreeCAD's volume comes in as a volume",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "G04 fit follows a lengthened cut component with a nonzero placement",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "G04 saved fit to a cut target follows its first resize after reopening",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "GET_A_JOB.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
     },
     {
       "name": "GRID above max (1000.01) fails",
@@ -4614,10 +5402,6 @@
       "file": "viewport/test_preferences.gd"
     },
     {
-      "name": "HOLD_THE_INTEGRATOR_LOCK.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "Hidden geometry never reveals deleted boards",
       "file": "viewport/test_selection.gd"
     },
@@ -4714,10 +5498,6 @@
       "file": "viewport/test_preferences.gd"
     },
     {
-      "name": "INTEGRATOR_TICK.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "In-plane move retains the original owner and updates native Placement",
       "file": "worker/test_scenario.py"
     },
@@ -4734,20 +5514,8 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "LAUNCH_A_WORKER.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "Letter by default: views at 1:25, the largest scale that leaves room for two rows of part cards; isometric 0.07; parts no more than 1:4; lines 0.35 mm",
       "file": "worker/test_drawing_sheet.py"
-    },
-    {
-      "name": "MERGE_JOB.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "MERGE_THE_BATCH.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
     },
     {
       "name": "Main's wrappers forward to tool_geometry.gd",
@@ -4798,12 +5566,8 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "NUMBER_A_NEW_ID.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "PICK_UP_A_TO_DO.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
+      "name": "New ids that don't match the count: no draft",
+      "file": "viewport/test_array_number_draft.gd"
     },
     {
       "name": "Paint clears hover and ignores a click off the model",
@@ -4820,22 +5584,6 @@
     {
       "name": "Push/Pull cuts the moved footprint on the original board",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "READ_WILLIAMS_FEEDBACK.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "REBUILD_THE_JOB_BOARD.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "RECORD_A_DECISION.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "RELAUNCH_A_STALLED_JOB.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
     },
     {
       "name": "RELEASE_DEG above max (45.01) fails",
@@ -4858,10 +5606,6 @@
       "file": "viewport/test_preferences.gd"
     },
     {
-      "name": "RETURN_JOB.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "RUN_ONE_TEST.sh fails when the single test reports a failure",
       "file": "tools/test_featuretest.py"
     },
@@ -4876,10 +5620,6 @@
     {
       "name": "RUN_ONE_TEST.sh runs a single tools test and prints its summary line",
       "file": "tools/test_featuretest.py"
-    },
-    {
-      "name": "RUN_THE_HOPPER.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
     },
     {
       "name": "Rectangle commits one op with exact unrounded dimensions and a document id",
@@ -4926,24 +5666,8 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "SAVE_THE_HOPPER_SETTINGS.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "SEND_A_JOB.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "SERVE_STATUS_FILE=1 records sync status for suite comparison (H172)",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "SHOW_THE_DIGEST.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "SHOW_THE_HOPPER.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
     },
     {
       "name": "SNAP_PX above max (60.01) fails",
@@ -4966,24 +5690,12 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "START_AN_INTEGRATOR.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "STEP of Ortho row has 8 solids at their exact world bounds",
       "file": "worker/test_draft_arrays.py"
     },
     {
       "name": "STEP of Point row has 8 solids at their updated world bounds",
       "file": "worker/test_draft_arrays.py"
-    },
-    {
-      "name": "STOP_THE_HOPPER.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "SUBMIT_JOB.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
     },
     {
       "name": "Select additive box retains an earlier board outside the box units",
@@ -5162,10 +5874,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "TELL_A_RUNNING_WORKER.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "TRACKPAD_PX above max (200.01) fails",
       "file": "viewport/test_preferences.gd"
     },
@@ -5224,14 +5932,6 @@
     {
       "name": "View > Hidden geometry: hidden boards seen and pickable",
       "file": "viewport/test_selection.gd"
-    },
-    {
-      "name": "WAIT_FOR_THE_HOPPER.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "WAIT_FOR_THE_NEXT_JOB.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
     },
     {
       "name": "William's original Array example.FCStd untouched",
@@ -5510,6 +6210,246 @@
       "file": "tools/test_featuretest.py"
     },
     {
+      "name": "a bare FreeCAD number is a plain number",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare factor stays a factor",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare number added to a length is in the model units",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare number after feet and inches is refused: 1' 6\" .5",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare number after feet and inches is refused: 1' 6\" 2",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare number after feet and inches is refused: 1' 6\" 3/4",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare number after feet and inches is refused: 1ft 6in 2",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare number after inches is refused, not guessed: 1\" 6",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare number after inches is refused, not guessed: 1in 6",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare number after inches is refused, not guessed: 1in 6 * 2",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare number after pi ft is inches",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare number in a length entry is a length in the default unit",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "a bare number is in the default unit",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare number is read as the field's kind",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bare number reads as a plain number",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "a blind 10 mm hole 10 degrees round the rounded edge: its bottom lies the depth below the pick, on the surface normal",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 10 mm hole 10 degrees round the rounded edge: ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 10 mm hole 10 degrees round the rounded edge: removes what the drill takes from the board, within 0.3%",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 10 mm hole 40 degrees round the rounded edge: its bottom lies the depth below the pick, on the surface normal",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 10 mm hole 40 degrees round the rounded edge: removes what the drill takes from the board, within 0.3%",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 10 mm hole 45 degrees round the rounded edge: its bottom lies the depth below the pick, on the surface normal",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 10 mm hole 45 degrees round the rounded edge: ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 10 mm hole 45 degrees round the rounded edge: removes what the drill takes from the board, within 0.3%",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 10 mm hole 80 degrees round the rounded edge: its bottom lies the depth below the pick, on the surface normal",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 10 mm hole 80 degrees round the rounded edge: ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 10 mm hole 80 degrees round the rounded edge: removes what the drill takes from the board, within 0.3%",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 15 mm hole in a cylinder's side at 200 degrees: its bottom lies the depth below the pick, on the surface normal",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 15 mm hole in a cylinder's side at 200 degrees: ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 15 mm hole in a cylinder's side at 200 degrees: removes what the drill takes from the board, within 0.3%",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 15 mm hole in a cylinder's side at 30 degrees: its bottom lies the depth below the pick, on the surface normal",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 15 mm hole in a cylinder's side at 30 degrees: ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind 15 mm hole in a cylinder's side at 30 degrees: removes what the drill takes from the board, within 0.3%",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 20 degrees round the fillet at 20.0: every op ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 20 degrees round the fillet at 20.0: removes the 10 mm drill from the new surface",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 20 degrees round the fillet at 20.0: the sketch is where the surface now is",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 20 degrees round the fillet at 30.0: removes the 10 mm drill from the new surface",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 20 degrees round the fillet at 30.0: the sketch is where the surface now is",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 20 degrees round the fillet at 38.0: every op ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 20 degrees round the fillet at 38.0: removes the 10 mm drill from the new surface",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 20 degrees round the fillet at 38.0: the sketch is where the surface now is",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 65 degrees round the fillet at 20.0: removes the 10 mm drill from the new surface",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 65 degrees round the fillet at 20.0: the sketch is where the surface now is",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 65 degrees round the fillet at 30.0: every op ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 65 degrees round the fillet at 30.0: the sketch is where the surface now is",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 65 degrees round the fillet at 38.0: every op ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole 65 degrees round the fillet at 38.0: the sketch is where the surface now is",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole mid-way across the chamfer at 10.0: every op ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole mid-way across the chamfer at 10.0: removes the 8 mm drill from the new surface",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole mid-way across the chamfer at 10.0: the sketch is where the surface now is",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole mid-way across the chamfer at 14.0: every op ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole mid-way across the chamfer at 14.0: the sketch is where the surface now is",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole mid-way across the chamfer at 6.0: every op ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole mid-way across the chamfer at 6.0: removes the 8 mm drill from the new surface",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole mid-way across the chamfer at 6.0: the sketch is where the surface now is",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole on the chamfer's own face: its bottom lies the depth below the pick, on the surface normal",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole on the chamfer's own face: ok",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole on the chamfer's own face: removes what the drill takes from the board, within 0.3%",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole on the rounded edge with a chamfer after it: its bottom lies the depth below the pick, on the surface normal",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a blind hole on the rounded edge with a chamfer after it: removes what the drill takes from the board, within 0.3%",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a board cut by a Solid Tools step is written, and the Assembly matches",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "a board flipped in place stays in its group, and moves with it",
       "file": "worker/test_native.py"
     },
@@ -5530,12 +6470,44 @@
       "file": "worker/test_board_kinds.py"
     },
     {
+      "name": "a board step's ops are untagged before the journal sees them",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a board tied to another (T334) keeps the tie's value in its own file and recomputes cleanly",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "a board's assemblies leave out folders and definitions",
       "file": "worker/test_board_kinds.py"
     },
     {
       "name": "a board's holders are its groups and components",
       "file": "worker/test_board_kinds.py"
+    },
+    {
+      "name": "a bool is not a number",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bracket straight after feet or inches is refused (challenger round 3): 1' (6)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bracket straight after feet or inches is refused (challenger round 3): 1' 6\" (2)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bracket straight after feet or inches is refused (challenger round 3): 1in (6)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bracket straight after feet or inches is refused (challenger round 3): 3 in (2)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a bracket with its own unit after feet still adds",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "a bump drawn on it lands on the shared definition",
@@ -5548,6 +6520,14 @@
     {
       "name": "a chain through a fitted-then-cut board reaches the target's new position",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "a chamfer's size2 is an angle when its kind is angle",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a change made outside Napkin is noticed",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "a change will be saved as the reply's revision",
@@ -5574,8 +6554,36 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "a component's instances share one file",
+      "file": "worker/test_project_files.py"
+    },
+    {
+      "name": "a computed plain-number 0 is still a plain number",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "a constant before a unit mark follows the same rules (challenger round 4): e in 2",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a constant before a unit mark follows the same rules (challenger round 4): pi ft (6)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a constant before a unit mark follows the same rules (challenger round 4): pi in 6",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a constant or function added to a length is in the model units",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "a context with nothing bound answers quietly",
       "file": "viewport/test_tool_context.gd"
+    },
+    {
+      "name": "a copy of a part kept in parts/ is noticed, not taken for Napkin's own",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "a copy of a plain board: both become links to one definition",
@@ -5614,6 +6622,10 @@
       "file": "worker/test_board_kinds.py"
     },
     {
+      "name": "a degenerated edge's run is empty",
+      "file": "worker/test_mesh_edges.py"
+    },
+    {
       "name": "a destination that is OUTDIR itself isn't an export; no renderer writes only SVG and cut list",
       "file": "worker/test_drawing_sheet.py"
     },
@@ -5636,6 +6648,14 @@
     {
       "name": "a drawing sync writes views.json even when the model can't be saved, and the save is retried after",
       "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "a duplicated answer types nothing the second time",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
+      "name": "a duplicated reply doesn't redisplay",
+      "file": "viewport/test_properties_asks.gd"
     },
     {
       "name": "a face push leaves the profile rejection armed",
@@ -5678,6 +6698,10 @@
       "file": "worker/test_board_kinds.py"
     },
     {
+      "name": "a file changed outside Napkin is set aside, not written over, and so are ones dropped into parts/",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "a file saved by Napkin reopens non-external",
       "file": "worker/test_link_composite.py"
     },
@@ -5696,6 +6720,14 @@
     {
       "name": "a fit stays on its face when the target is cut",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "a flat face has no frame",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a float request_id (JSON) is the answer",
+      "file": "viewport/test_length_asks.gd"
     },
     {
       "name": "a flush of a held model copies FreeCAD's save aside before saving ours",
@@ -5722,6 +6754,26 @@
       "file": "worker/test_update_old_files.py"
     },
     {
+      "name": "a fraction after feet is inches, with or without the mark",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a fraction with a unit after / divides by the whole measure",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a fractional power of a measured value is refused",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a function as the base of a power, then a unit, reads under I35",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a function in a power is refused in plain words",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "a gap outside endpoint tolerance removes the ground loop fill and boundary",
       "file": "viewport/test_regions.gd"
     },
@@ -5730,8 +6782,16 @@
       "file": "viewport/test_regions.gd"
     },
     {
+      "name": "a group holding a component's copy moves as one, rewriting only the Assembly",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "a held model's file deleted and its window closed: the worker keeps running",
       "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "a hidden board stays a part, hidden in the Assembly",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "a hole drawn inside the moved assembly lands on its board",
@@ -5758,6 +6818,14 @@
       "file": "worker/test_runs.py"
     },
     {
+      "name": "a hole that leaves the finished board's volume unchanged is refused saying why",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "a hole's countersink angle is an angle",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "a journal whose revision isn't the file's falls back to no ops",
       "file": "worker/test_link_composite.py"
     },
@@ -5782,6 +6850,42 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "a leading minus covers only the measure it is on",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a length expression passes: 2 * B.Length",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a length expression passes: 40",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a length expression passes: B.Length * B.Width / B.Height",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a length expression passes: B.Length / 2",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a length is refused as a rotation's angle",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a length is refused in an angle cell",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a length never turns into a bare float by accident",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a length times sin(angle) stays a length",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
       "name": "a lifecycle reply doesn't touch sync state",
       "file": "viewport/test_document.gd"
     },
@@ -5796,6 +6900,10 @@
     {
       "name": "a link is not",
       "file": "worker/test_board_kinds.py"
+    },
+    {
+      "name": "a list of tagged lengths is untagged item by item",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "a long model's isometric is 140 mm wide at most",
@@ -5822,6 +6930,10 @@
       "file": "viewport/test_selection.gd"
     },
     {
+      "name": "a malformed sibling of a unit_when field is a problem, not a crash",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "a mesh file per board",
       "file": "worker/test_native.py"
     },
@@ -5846,6 +6958,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "a mirror, which no placed copy of a Body makes, is written as a plain solid",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "a mirrored copy and its original make a mirror group",
       "file": "worker/test_native.py"
     },
@@ -5866,6 +6982,10 @@
       "file": "worker/test_drawing_sheet.py"
     },
     {
+      "name": "a move's vector takes tagged lengths",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "a moved board undone before FreeCAD answers is visible where it was, at once",
       "file": "viewport/test_reconcile.gd"
     },
@@ -5882,6 +7002,18 @@
       "file": "worker/test_drawing_sheet.py"
     },
     {
+      "name": "a negative share flips a length",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a negative share flips a length and keeps it a length",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "a negative-id length check doesn't end the ask",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
       "name": "a new action ends redo",
       "file": "viewport/test_document.gd"
     },
@@ -5894,6 +7026,10 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "a non-finite value is refused",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
       "name": "a non-row answers 'not a row'",
       "file": "worker/test_board_kinds.py"
     },
@@ -5902,8 +7038,24 @@
       "file": "worker/test_board_kinds.py"
     },
     {
+      "name": "a nonzero plain number still can't be added to a length",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "a number FreeCAD would wrap round is refused",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "a ortho station has no Placement to follow",
       "file": "worker/test_board_kinds.py"
+    },
+    {
+      "name": "a part file another window has open is linked to, not closed",
+      "file": "worker/test_project_files.py"
+    },
+    {
+      "name": "a part file is a real PartDesign Body (editable in FreeCAD), drawn at zero, shown (not hidden like the component's definition in the model)",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "a passing summary with a non-zero exit fails, by name",
@@ -5918,12 +7070,32 @@
       "file": "viewport/test_reconcile.gd"
     },
     {
+      "name": "a plain Napkin model isn't a project",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "a plain board is_plain_body",
       "file": "worker/test_board_kinds.py"
     },
     {
+      "name": "a plain number does",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a plain-number quantity hashes like its float",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a point moved along t stays on the face",
+      "file": "worker/test_face_grid.py"
+    },
+    {
       "name": "a point station has no Placement to follow",
       "file": "worker/test_board_kinds.py"
+    },
+    {
+      "name": "a polar row made from an end board leaves the reading alone",
+      "file": "worker/test_tape_links.py"
     },
     {
       "name": "a polar station has no Placement to follow",
@@ -5950,16 +7122,60 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "a project folder renamed in Finder (its model keeps the old name) is still a project",
+      "file": "worker/test_project_files.py"
+    },
+    {
+      "name": "a pull on a linked copy resizes both and breaks the link (no piece added)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
       "name": "a push_pull inside a rejected make_assembly joins its rejection",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "a quantity can't be changed in place",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a quantity copies",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a quantity must be finite",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a quantity pickles",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "a quick A -> B switch: A's open reply, arriving late, is ignored",
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "a ratio of lengths is not a length: 1' 6 / 2'",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a ratio of lengths is not a length: 10 mm / 2 mm",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a ratio of lengths plus a bare number is refused, not read as a length (challenger round 7)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a rect's tagged x is checked as numbers",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "a rectangle's fit is unchanged",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "a refusal stays refused through later steps",
+      "file": "viewport/test_quantity.gd"
     },
     {
       "name": "a rejected Move leaves its board visible and pickable where it was",
@@ -5994,6 +7210,10 @@
       "file": "worker/test_drawing_sheet.py"
     },
     {
+      "name": "a reopened project writes its files again and still matches",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "a repeated id and a repeated key are reported",
       "file": "viewport/test_tools.gd"
     },
@@ -6002,8 +7222,24 @@
       "file": "viewport/test_render_export.gd"
     },
     {
+      "name": "a reply asked before an undo/redo isn't shown",
+      "file": "viewport/test_properties_asks.gd"
+    },
+    {
       "name": "a reply from before a reconnect doesn't clear in_flight",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "a reply naming another model is ignored",
+      "file": "viewport/test_properties_asks.gd"
+    },
+    {
+      "name": "a reply whose model is the abspath of ours displays",
+      "file": "viewport/test_properties_asks.gd"
+    },
+    {
+      "name": "a reply with no request_id is not the answer and keeps the ask",
+      "file": "viewport/test_length_asks.gd"
     },
     {
       "name": "a reply with the right seq for another model is ignored",
@@ -6026,8 +7262,24 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "a rotation's angle is an angle",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a rounded corner has degenerated edges (the case this covers)",
+      "file": "worker/test_mesh_edges.py"
+    },
+    {
+      "name": "a rounded edge's face has a ruled frame",
+      "file": "worker/test_face_grid.py"
+    },
+    {
       "name": "a row kind with no entry raises",
       "file": "worker/test_board_kinds.py"
+    },
+    {
+      "name": "a row of copies is one part file, placed once per copy",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "a row with a promoted source moves all six positions once",
@@ -6048,6 +7300,14 @@
     {
       "name": "a save leaves the backup preference as it found it (on)",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "a save that changed nothing opens no part file (fast with many parts)",
+      "file": "worker/test_project_files.py"
+    },
+    {
+      "name": "a save that changed nothing rewrites nothing",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "a save that fails still puts the preference back",
@@ -6094,6 +7354,14 @@
       "file": "worker/test_board_kinds.py"
     },
     {
+      "name": "a share that is not one plain number says so, and keeps the link",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "a share with a unit says a share is a plain number",
+      "file": "worker/test_tape_links.py"
+    },
+    {
       "name": "a short model: no legs, no seat height; part cards 44 x 64 mm when there's room, small parts at 1:4",
       "file": "worker/test_drawing_sheet.py"
     },
@@ -6104,6 +7372,22 @@
     {
       "name": "a slow render leaves the window free",
       "file": "viewport/test_render_export.gd"
+    },
+    {
+      "name": "a sole trailing unit covers constants and functions too (I35)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a sole trailing unit still covers the arithmetic before it (1-1/2\" rule)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a spaced fraction with an inch mark after feet is inches",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a spaced mixed fraction after feet is still inches",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "a stale error leaves the current panel visible",
@@ -6146,12 +7430,108 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "a tag deep inside a free-form field is refused too",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a tag on a field that declares no unit is refused, not passed through",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a tag on a field with no measured value is still refused",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a tagged area is refused in a length field",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a tagged int too big for a float is refused, not a crash",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a tagged length passes a length field",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "a tall model's isometric shrinks to fit the top of the right column, centred in it, above the cut list",
       "file": "worker/test_drawing_sheet.py"
     },
     {
+      "name": "a tape link on a sketch's own position stays on the sketch when its board moves",
+      "file": "worker/test_tape_links.py"
+    },
+    {
       "name": "a test's first open doesn't adopt the history",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "a tight fraction after feet is inches; with spaces it divides",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a typed angle is refused by name in a length entry",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a typed angle is refused where a length goes",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a typed area in a length entry is refused naming it",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "a typed area is refused as an area",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a typed area reads as an area",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "a typed length can use trig with degrees",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a typed length reads as a length",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "a typed length still reads",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a typed volume is refused as a volume",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a typed volume reads as a volume",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "a unit alone gets plain words",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a units error quotes what was typed: 1 1/2\" + 1 mm * 1 mm",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a units error quotes what was typed: 2' 6 + 1 mm * 1 mm",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a user file under the old staging name survives",
+      "file": "worker/test_project_files.py"
+    },
+    {
+      "name": "a waiting_for_facts length survives a stray reply",
+      "file": "viewport/test_reconnect_asks.gd"
+    },
+    {
+      "name": "a whole cylinder's side has no frame and says why",
+      "file": "worker/test_face_grid.py"
     },
     {
       "name": "a window claims a free model",
@@ -6202,6 +7582,10 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "a wrong tag inside a board step's ops is refused with the outer op",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "accepted FreeCAD length adopts ft-in:1/16 and locks units",
       "file": "viewport/test_units.gd"
     },
@@ -6246,6 +7630,22 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "adding 0 works on either side",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "adding an area to a length is refused",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "adding an area to a length is refused",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "adding or subtracting a bare 0 keeps the length",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
       "name": "after Make unique, editing the others leaves it alone (I28)",
       "file": "worker/test_native.py"
     },
@@ -6260,6 +7660,10 @@
     {
       "name": "after a failed save, the next change is saved by itself",
       "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "after a failed write, what Napkin did write is still known as its own (nothing set aside)",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "after a reload, the mesh files of unchanged boards keep their names",
@@ -6406,6 +7810,10 @@
       "file": "tools/test_featuretest.py"
     },
     {
+      "name": "all-bare arithmetic is in the model units as a whole",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "all_faces prunes dangling tails and floating segments",
       "file": "viewport/test_regions.gd"
     },
@@ -6416,6 +7824,10 @@
     {
       "name": "an abandoned board ID cannot belong to another creation",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "an accented part survives a second save",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "an action drawn while the reload is out waits for it (no sync on the old file)",
@@ -6434,8 +7846,40 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "an angle expression is refused in a length cell",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "an angle from atan is refused in a length cell",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "an answer after a keypress cancelled it types nothing",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
       "name": "an answer that changed nothing doesn't move the save revision",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "an answer that isn't a number is left to FreeCAD: 1 < 2",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "an answer that isn't a number is left to FreeCAD: B.Label",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "an answer that isn't a number is left to FreeCAD: B.Placement.Base",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "an answer that isn't a number is left to FreeCAD: Sheet.A2",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "an answer that isn't a number is left to FreeCAD: list(1, 2)",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "an answer to an older flush doesn't decide",
@@ -6444,6 +7888,14 @@
     {
       "name": "an arc polyline splits the square into two cells",
       "file": "viewport/test_regions.gd"
+    },
+    {
+      "name": "an area expression is refused in a length cell",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "an area expression is refused in a position cell (FreeCAD would store 100 mm)",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "an emoji name with skin tones is cut to its card as the font draws it, never inside a letter",
@@ -6458,6 +7910,18 @@
       "file": "worker/test_board_kinds.py"
     },
     {
+      "name": "an error answer ends the wait",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
+      "name": "an error quotes what was typed, not the rewrite",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "an error reply arriving mid-sync isn't shown",
+      "file": "viewport/test_properties_asks.gd"
+    },
+    {
       "name": "an error reply echoes a stale seq too",
       "file": "worker/test_serve_dispatch.py"
     },
@@ -6466,8 +7930,16 @@
       "file": "worker/test_drawing_sheet.py"
     },
     {
+      "name": "an expression FreeCAD can't evaluate yet is left to FreeCAD",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "an independent op does not join an earlier rejection",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "an int a float can't hold exactly equals no quantity",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "an interrupted fold leaves the model and its side files as they were",
@@ -6478,8 +7950,16 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "an old journal's dropped list becomes a branch",
+      "file": "worker/test_outside_branch.py"
+    },
+    {
       "name": "an old root still collects past REJECT_WINDOW_MS while its wave is playing",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "an older ask's answer is dropped and the newer still waits",
+      "file": "viewport/test_length_asks.gd"
     },
     {
       "name": "an op ID cannot become a board ID",
@@ -6522,6 +8002,10 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "an overflowing power is refused as not finite",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "an unknown cmd gets the generic error reply with its cmd and seq",
       "file": "worker/test_serve_dispatch.py"
     },
@@ -6530,12 +8014,24 @@
       "file": "viewport/test_render_export.gd"
     },
     {
+      "name": "an unknown kind in a tag is refused",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "an unknown kind is refused",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
       "name": "an unknown op id produces an empty rejection result",
       "file": "viewport/test_document.gd"
     },
     {
       "name": "an unknown paper prints the usage",
       "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "an unnamed dimension describes itself",
+      "file": "viewport/test_quantity.gd"
     },
     {
       "name": "an unowned reservation is claimed by the first op that creates it",
@@ -6646,8 +8142,20 @@
       "file": "worker/test_save_check.py"
     },
     {
+      "name": "angle is its own kind",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "angle is its own kind",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "angled fit op accepted",
       "file": "worker/test_partdesign_bodies.py"
+    },
+    {
+      "name": "another cell reading a tape link is refused (it would dangle when the link breaks)",
+      "file": "worker/test_tape_links.py"
     },
     {
       "name": "another model's failed save is ignored",
@@ -6814,6 +8322,14 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "area x length is a volume",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "area x length is a volume",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "arr3 keeps its 0.001 rounding",
       "file": "viewport/test_tool_context.gd"
     },
@@ -6824,6 +8340,26 @@
     {
       "name": "arrayed pocket: A=9 takes circular pocket B to 9",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "asin and atan give angles",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "asin gives an angle",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "asin of nan says the range",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "asin of nan says the range",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "asin outside -1..1 is refused",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "assemble bottom and shelf, lift 10: accepted",
@@ -6946,6 +8482,26 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "atan of a huge int is a plain refusal",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "atan2 of a length and an area is refused",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "atan2 of a length and an area is refused",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "atan2 of two lengths is an angle",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "atan2 of two lengths is an angle",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "autosave after reopening a TechDraw file writes no views.json and no .FCBak files",
       "file": "worker/test_scenario.py"
     },
@@ -6960,6 +8516,10 @@
     {
       "name": "axis guide draws its 200 dashes",
       "file": "viewport/test_tool_context.gd"
+    },
+    {
+      "name": "axis lock: a world-x reading stays world x when B turns about its corner",
+      "file": "worker/test_tape_links.py"
     },
     {
       "name": "b2 is gone from the boards and b1 changed",
@@ -7070,8 +8630,16 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "bare inside trig stays degrees",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "bare number in inches evaluates at once (I59)",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "bare trig takes the model unit: angles never cancel a length (challenger round 8)",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "base sketch has readable label 'Board 1 sketch'",
@@ -7092,6 +8660,10 @@
     {
       "name": "behind-camera vertices reject enclosure but allow a separate visible crossing triangle",
       "file": "viewport/test_tool_context.gd"
+    },
+    {
+      "name": "beside: a share next to a plain pull of the same length keeps its link, and the plain one stays",
+      "file": "worker/test_linked_values.py"
     },
     {
       "name": "board includes native rectangle feature",
@@ -7330,12 +8902,32 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "build_coverage omits raw lines and identifies uncovered worker functions + unique lines",
-      "file": "tools/test_test_inventory.py"
+      "name": "break: a plain number unlinks it",
+      "file": "worker/test_tape_links.py"
     },
     {
-      "name": "build_inventory sort is stable across runs (differs only in seconds)",
-      "file": "tools/test_test_inventory.py"
+      "name": "break: no longer follows",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "break: the live outer reference still moves the inner board (gap 70 - 15 = 55)",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "break: the other reference stays live and the formula still names it",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "break: the window is told the offset crumbles (one tape tie)",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "break: the window is told to crumble it",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "break: undo brings the offset back as a live reference (65, both named)",
+      "file": "worker/test_tape_formulas.py"
     },
     {
       "name": "busy drawing requests coalesce with latest edits into the follow-up",
@@ -7354,6 +8946,10 @@
       "file": "viewport/test_selection.gd"
     },
     {
+      "name": "cancel then a new ask: only the new answer types",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
       "name": "cancelling an unsynced add keeps the counter and abandoned ID reservation",
       "file": "viewport/test_document.gd"
     },
@@ -7364,6 +8960,66 @@
     {
       "name": "carry feet with ~ when rounded",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "cell: Properties shows one linked length",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: a plain number unlinks at that length",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: a share too small to make is refused",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: an expression of its own unlinks too",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: an unlinked length stays put",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: and stays at its own length when the face moves",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: distance is the whole way to the face",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: names the board, its face and the share",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: no linked cell once unlinked",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: past the face still follows it",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: refused, \u00f70",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: shows \u00f7 3 after the edit",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: unlinking reports the broken link (the window crumbles it)",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: \u00f70.5 goes twice the way, past the face (William, PR #10)",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "cell: \u00f73 goes a third of the way",
+      "file": "worker/test_linked_values.py"
     },
     {
       "name": "centred labels carry their own font-size (QtSvg ignores the CSS class's)",
@@ -7392,14 +9048,6 @@
     {
       "name": "chain undo restores B and C",
       "file": "worker/test_properties.py"
-    },
-    {
-      "name": "check_guide_overlap.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
-      "name": "children_untraced test is flagged in JSON and report and stays off candidate probes",
-      "file": "tools/test_test_inventory.py"
     },
     {
       "name": "circle on arbitrary plane: accepted",
@@ -7594,6 +9242,18 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "coerce_integers hands handlers bare numbers",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "comparing a length with an area is refused",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "comparing lengths works",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "component App::Part row: one Draft Ortho link array of the App::Part",
       "file": "worker/test_draft_arrays.py"
     },
@@ -7680,6 +9340,26 @@
     {
       "name": "context-only mirror copy reflects the board into its reserved body",
       "file": "viewport/test_tool_context.gd"
+    },
+    {
+      "name": "contract: a pull with a tape is valid",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "contract: a tape end needs a point",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "contract: a tape property_edit is a valid op",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "contract: new_board takes to_face",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "contract: push_pull to_face takes a factor",
+      "file": "worker/test_linked_values.py"
     },
     {
       "name": "converted Array example has PartDesign Bodies with same IDs and volumes",
@@ -7786,6 +9466,10 @@
       "file": "viewport/test_regions.gd"
     },
     {
+      "name": "cumulative lengths rise to the arc length",
+      "file": "worker/test_face_grid.py"
+    },
+    {
       "name": "current reply displays its snapshot and permits edits",
       "file": "viewport/test_properties_controller.gd"
     },
@@ -7890,6 +9574,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "cut: floor keeps half as the low board rises",
+      "file": "worker/test_linked_values.py"
+    },
+    {
       "name": "cutter with LengthRev expression is skipped (ties to pa2 instead of pa1)",
       "file": "worker/test_scenario.py"
     },
@@ -7964,6 +9652,14 @@
     {
       "name": "degenerate rect x=[0, 0, 1] raises OpError",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "degrees and radians convert",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "degrees and radians convert",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "delay_ms is sent once",
@@ -8070,8 +9766,16 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
+      "name": "delete: all actions ok, no floor",
+      "file": "worker/test_come_back.py"
+    },
+    {
       "name": "delete: creations matches contract.creates",
       "file": "worker/test_op_contracts.py"
+    },
+    {
+      "name": "delete: every board is FreeCAD's solid",
+      "file": "worker/test_come_back.py"
     },
     {
       "name": "delete: full op reads exact contract fields",
@@ -8080,6 +9784,10 @@
     {
       "name": "delete: full op succeeds",
       "file": "worker/test_op_contracts.py"
+    },
+    {
+      "name": "delete: history marks them in FreeCAD",
+      "file": "worker/test_come_back.py"
     },
     {
       "name": "delete: invalid target aborts the whole action",
@@ -8098,6 +9806,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "delete: redo gives FreeCAD's solid again",
+      "file": "worker/test_come_back.py"
+    },
+    {
       "name": "delete: required-only op reads all sent fields",
       "file": "worker/test_op_contracts.py"
     },
@@ -8110,12 +9822,32 @@
       "file": "worker/test_op_contracts.py"
     },
     {
+      "name": "delete: the size keeps its last value",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "delete: the window is told to crumble it",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "delete: undo brings the link back",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "delete: undo through them gives the boards from before",
+      "file": "worker/test_come_back.py"
+    },
+    {
       "name": "deleted floor copy: document and applied ops stay unchanged",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "deleted floor copy: rebuild raises OpError with the exact message",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "deleting a board removes the file Napkin wrote for it",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "deleting a fitted board a mirror still reads keeps the mirror following",
@@ -8140,10 +9872,6 @@
     {
       "name": "dense set: every named file and model exists",
       "file": "tools/test_featuretest.py"
-    },
-    {
-      "name": "dependency_map.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
     },
     {
       "name": "detach member: b4 becomes standalone App::Link outside row",
@@ -8346,6 +10074,18 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "dividing by 0 is a ValueError",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "dividing by zero is refused",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "dividing by zero is refused",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "document.append allocates the shared profile ID and records a copy",
       "file": "viewport/test_tool_context.gd"
     },
@@ -8462,6 +10202,10 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "each placed part is grounded, so FreeCAD's solver leaves it where Napkin put it",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "each reopened Pocket binds the same whole master sketch",
       "file": "worker/test_partdesign_bodies.py"
     },
@@ -8476,6 +10220,10 @@
     {
       "name": "edge push follows raised rail",
       "file": "worker/test_properties.py"
+    },
+    {
+      "name": "edge: sliding B along the edge changes nothing",
+      "file": "worker/test_tape_links.py"
     },
     {
       "name": "editing an assembly's board from outside is blocked, with a message",
@@ -8530,12 +10278,52 @@
       "file": "viewport/test_regions.gd"
     },
     {
+      "name": "ends: A's middle to a point 37 mm on",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "ends: the middle moves with A's size, the point off a side keeps its mm",
+      "file": "worker/test_tape_links.py"
+    },
+    {
       "name": "entering clears the selection",
       "file": "viewport/test_selection.gd"
     },
     {
+      "name": "equals compares values, not objects",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "equals reads a bare number as a plain number",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "evaluate_length keeps the sign rule",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "evaluate_length still hands an area to FreeCAD",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "evaluate_length still reads lengths",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "evaluate_length still reads sqrt of an area as a length",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "evaluate_length still scales a bare number",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
       "name": "every --<name>test flag the scripts pass starts the suite of that name",
       "file": "viewport/test_suite_flags.gd"
+    },
+    {
+      "name": "every board in the model is placed in the Assembly where the model has it",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "every board is its own object, the linked copy included",
@@ -8558,6 +10346,18 @@
       "file": "worker/test_board_kinds.py"
     },
     {
+      "name": "every edge point lies on the board's box",
+      "file": "worker/test_mesh_edges.py"
+    },
+    {
+      "name": "every numeric contract field names its kind of value",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "every other edge draws",
+      "file": "worker/test_mesh_edges.py"
+    },
+    {
       "name": "every outside place is one BoardRef knows",
       "file": "worker/test_board_kinds.py"
     },
@@ -8576,6 +10376,10 @@
     {
       "name": "every tool is made with a ToolContext",
       "file": "viewport/test_tools.gd"
+    },
+    {
+      "name": "every unit_when names a known kind",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "exact zero has no ~",
@@ -8666,6 +10470,18 @@
       "file": "viewport/test_regions.gd"
     },
     {
+      "name": "face: a face that is not square to the size is refused, naming why",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "face: a refused face leaves no reference behind",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "face: the cell reports the lit face, its point and normal (only the face reference)",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
       "name": "failed expression leaves value intact",
       "file": "worker/test_properties.py"
     },
@@ -8710,6 +10526,10 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "feet and inches are one value, so operators don't split them (challenger round 1)",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "feet and inches carries to feet (1' 0\")",
       "file": "viewport/test_units.gd"
     },
@@ -8718,8 +10538,32 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "feet can be a fraction, a mixed number or have an exponent (challenger round 2)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "feet-and-inches divided by itself is a ratio (challenger round 6)",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "file with outside-edit floor is left as is with warning",
       "file": "worker/test_partdesign_bodies.py"
+    },
+    {
+      "name": "fillet: all actions ok, no floor",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "fillet: every board is FreeCAD's solid",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "fillet: history marks them in FreeCAD",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "fillet: reopened keeps the marks",
+      "file": "worker/test_come_back.py"
     },
     {
       "name": "first Esc from assembly-nested component returns to assembly",
@@ -8732,6 +10576,10 @@
     {
       "name": "first run updates 4 files and warns on 1",
       "file": "worker/test_update_old_files.py"
+    },
+    {
+      "name": "first save writes the Assembly and a file per part",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "first typed explicit unit adopts mm:0.1, locks units, and sends set_units",
@@ -8818,6 +10666,10 @@
       "file": "worker/test_op_contracts.py"
     },
     {
+      "name": "fitting a round board with a turned piece on it leaves its diameter reading",
+      "file": "worker/test_tape_links.py"
+    },
+    {
       "name": "fixture genuinely has NapkinUnits='furlongs'",
       "file": "worker/test_link_composite.py"
     },
@@ -8850,6 +10702,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "flip (cut-sided target): pushing the flipped cut's floor unlinks it, as on a cut made that way (I26b)",
+      "file": "worker/test_linked_values.py"
+    },
+    {
       "name": "flip a hidden board; make a hidden copy unique: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
@@ -8862,6 +10718,50 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "flip: a separate piece \u00f7-2 grows half the way down from its drawing, linked",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "flip: and follows the face again",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "flip: and stays put when the low board moves",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "flip: follows the face (20 farther, the cut 5 deeper)",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "flip: still linked after reopening",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "flip: the cell shows \u00f7 -4 and the whole way to the face",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "flip: the link is not reported broken (no crumble)",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "flip: the piece follows the face",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "flip: undo again brings back the linked pull",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "flip: undo brings back the linked cut",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "flip: \u00f72 to \u00f7-4 turns the pull into a cut a quarter of the way down, linked",
+      "file": "worker/test_linked_values.py"
+    },
+    {
       "name": "flipped board moved",
       "file": "worker/test_native.py"
     },
@@ -8872,6 +10772,10 @@
     {
       "name": "flipping a fitted board keeps it following its target",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "float seq and request_id (JSON) display",
+      "file": "viewport/test_properties_asks.gd"
     },
     {
       "name": "float32 noise does not trigger false ~",
@@ -8906,16 +10810,36 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "format_report includes suite totals, slowest, unparsed, and duplicate check names",
-      "file": "tools/test_test_inventory.py"
-    },
-    {
       "name": "formula cleared only by explicit value mode",
       "file": "worker/test_properties.py"
     },
     {
-      "name": "freecad_probe.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
+      "name": "formula: each reference is reported as a live tie",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "formula: each reference reports its two ends for the window to light (H626)",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "formula: growing the offset too (gap 80 - 30/2 = 65)",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "formula: redo follows both again (65)",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "formula: the cell is one native expression over both references",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "formula: the inner board is 100 - 20/2 = 90 mm",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "formula: undo takes the offset growth back (70)",
+      "file": "worker/test_tape_formulas.py"
     },
     {
       "name": "fresh MeasureBox starts in fractional inches at 1/16\"",
@@ -8936,6 +10860,18 @@
     {
       "name": "friendly Board names accept random IDs and preserve old names",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "from_freecad says a text isn't a number",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "from_radians refuses an angle",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "from_radians takes a plain number and refuses an angle",
+      "file": "viewport/test_quantity.gd"
     },
     {
       "name": "full file: Start Napkin.command",
@@ -9274,6 +11210,18 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "hidden panel: the latest ask's reply ends the ask (waiting false)",
+      "file": "viewport/test_reconnect_asks.gd"
+    },
+    {
+      "name": "hidden then shown: a new inspection is asked",
+      "file": "viewport/test_relink_asks.gd"
+    },
+    {
+      "name": "hidden then shown: its answer shows",
+      "file": "viewport/test_relink_asks.gd"
+    },
+    {
       "name": "hide a board that doesn't exist (refused): back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
@@ -9370,12 +11318,40 @@
       "file": "viewport/test_selection.gd"
     },
     {
+      "name": "hiding one board of a group hides it in the group's file, not the whole group",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "hiding takes the hidden boards out of the selection",
       "file": "viewport/test_selection.gd"
     },
     {
+      "name": "hole: all actions ok, no floor",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "hole: every board is FreeCAD's solid",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "hole: history marks them in FreeCAD",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "hole: read back as actions",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "hole: reopened keeps the marks",
+      "file": "worker/test_come_back.py"
+    },
+    {
       "name": "id and type are always considered read",
       "file": "worker/test_field_audit.py"
+    },
+    {
+      "name": "idle after the sync asks again",
+      "file": "viewport/test_properties_asks.gd"
     },
     {
       "name": "idle drawing request sends immediately",
@@ -9424,6 +11400,10 @@
     {
       "name": "inches as fractions never shows feet (12\")",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "inches come in as millimetres",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "independent loose segments close into a free region",
@@ -9480,6 +11460,10 @@
     {
       "name": "inspect exposes editable sketch Length/Width, Pad Length, Pocket Depth",
       "file": "worker/test_partdesign_bodies.py"
+    },
+    {
+      "name": "inspect_properties carries model, seq, request_id and body",
+      "file": "viewport/test_properties_asks.gd"
     },
     {
       "name": "inspect_properties on another window's model is refused, keeping its request_id",
@@ -9854,10 +11838,6 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "job_metrics.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "json.dumps works on AuditedDict",
       "file": "worker/test_field_audit.py"
     },
@@ -9870,10 +11850,6 @@
       "file": "worker/test_field_audit.py"
     },
     {
-      "name": "kill_matrix.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "label edit succeeds",
       "file": "worker/test_properties.py"
     },
@@ -9882,16 +11858,36 @@
       "file": "worker/test_properties.py"
     },
     {
-      "name": "lanes.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "legacy format_length aliases still work",
       "file": "viewport/test_units.gd"
     },
     {
       "name": "legacy references and nested assembly lists seed reservations verbatim",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "length / 2 stays a length",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "length / 2 stays a length (a T345 share)",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "length / length * length is a length again",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "length / length is a plain number",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "length / length is a plain number",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "length / length reads as a plain number",
+      "file": "viewport/test_quantity.gd"
     },
     {
       "name": "length protocol request 1 (1in + 5mm)",
@@ -9906,8 +11902,32 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "length request carries request_id, texts, default_unit and no model",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
       "name": "length table includes bare-number-in-inches cases (P21)",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "length x length is an area",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "length x length is an area",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "length x sin(angle) is a length",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "length_id is 0 with no main",
+      "file": "viewport/test_reconnect_asks.gd"
+    },
+    {
+      "name": "length_s is the arc, length_t the board",
+      "file": "worker/test_face_grid.py"
     },
     {
       "name": "library: twelve species, each with its key, uuid, texture, grain, sizes and colour",
@@ -9964,14 +11984,6 @@
     {
       "name": "line_tool.gd has no main.gd reference in its code",
       "file": "viewport/test_tool_context.gd"
-    },
-    {
-      "name": "line_trace records expected lines and functions and excludes outside/ files",
-      "file": "tools/test_test_inventory.py"
-    },
-    {
-      "name": "line_trace.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
     },
     {
       "name": "linear and ortho rows become point rows off their axis",
@@ -10078,6 +12090,14 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "loop: a link that reads a board which follows it is refused",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "loop: measuring the board it sets is refused",
+      "file": "worker/test_tape_links.py"
+    },
+    {
       "name": "main clean (no changed files) -> full",
       "file": "tools/test_test_scope.py"
     },
@@ -10132,6 +12152,10 @@
     {
       "name": "make the shelf copy unique, then add a block: the copy grew",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "make unique: Properties shows it on C only",
+      "file": "worker/test_tape_links.py"
     },
     {
       "name": "make_assembly records the same fields and prefix, then syncs once",
@@ -10218,6 +12242,14 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "manifest cleanup stays inside the project",
+      "file": "worker/test_project_files.py"
+    },
+    {
+      "name": "mass and other dimensions Napkin doesn't use are refused",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "matching length request_id reply is applied",
       "file": "viewport/test_units.gd"
     },
@@ -10280,6 +12312,10 @@
     {
       "name": "materials_mirror reopen equals fresh",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "measures written side by side still add",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "menu choice updates display immediately and sends set_units",
@@ -10402,10 +12438,6 @@
       "file": "worker/test_combos.py"
     },
     {
-      "name": "mismatched summary count sets parsed=False",
-      "file": "tools/test_test_inventory.py"
-    },
-    {
       "name": "missing file has no changes",
       "file": "viewport/test_preferences.gd"
     },
@@ -10422,16 +12454,24 @@
       "file": "viewport/test_units.gd"
     },
     {
-      "name": "missing summary line sets parsed=False",
-      "file": "tools/test_test_inventory.py"
-    },
-    {
       "name": "mixed unit dimension succeeds",
       "file": "worker/test_properties.py"
     },
     {
+      "name": "mixed: kept whole as FreeCAD's",
+      "file": "worker/test_come_back.py"
+    },
+    {
       "name": "model + rejected op synced",
       "file": "worker/test_undo_untouched.py"
+    },
+    {
+      "name": "model switch: length_pending is cleared once the old answer came",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
+      "name": "model switch: the old model's answer types nothing",
+      "file": "viewport/test_length_asks.gd"
     },
     {
       "name": "model.body_ids / has_body",
@@ -10598,6 +12638,10 @@
       "file": "worker/test_op_contracts.py"
     },
     {
+      "name": "move: all actions ok, no floor",
+      "file": "worker/test_come_back.py"
+    },
+    {
       "name": "move: board move requires targets",
       "file": "worker/test_op_contracts.py"
     },
@@ -10610,12 +12654,32 @@
       "file": "worker/test_op_contracts.py"
     },
     {
+      "name": "move: every board is FreeCAD's solid",
+      "file": "worker/test_come_back.py"
+    },
+    {
       "name": "move: full op reads exact contract fields",
       "file": "worker/test_op_contracts.py"
     },
     {
+      "name": "move: history marks them in FreeCAD",
+      "file": "worker/test_come_back.py"
+    },
+    {
       "name": "move: label, tooltip, key, menu name, linked tint",
       "file": "viewport/test_tools.gd"
+    },
+    {
+      "name": "move: moving a position-linked board along it moves it and breaks the link",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "move: moving the linked board itself keeps its length link",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "move: redo gives FreeCAD's solid again",
+      "file": "worker/test_come_back.py"
     },
     {
       "name": "move: required-only op reads all sent fields",
@@ -10850,6 +12914,18 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "moving a part rewrites only the Assembly",
+      "file": "worker/test_project_files.py"
+    },
+    {
+      "name": "moving a plain (turned) board rewrites only the Assembly",
+      "file": "worker/test_project_files.py"
+    },
+    {
+      "name": "moving one board inside that group rewrites the group's file, and the Assembly matches",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "moving one copy moves its whole row, original included",
       "file": "worker/test_native.py"
     },
@@ -10946,10 +13022,6 @@
       "file": "viewport/test_preferences.gd"
     },
     {
-      "name": "mutate.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "mutation works",
       "file": "worker/test_field_audit.py"
     },
@@ -11038,6 +13110,10 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "new model's reply after a switch displays",
+      "file": "viewport/test_properties_asks.gd"
+    },
+    {
       "name": "new ops after reopen apply as transactions",
       "file": "worker/test_native.py"
     },
@@ -11086,8 +13162,16 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
+      "name": "no edge segment is zero length (a dot)",
+      "file": "worker/test_mesh_edges.py"
+    },
+    {
       "name": "no family, no siblings",
       "file": "viewport/test_selection.gd"
+    },
+    {
+      "name": "no function, no function message",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "no mirror plane outside",
@@ -11100,6 +13184,10 @@
     {
       "name": "no problems (fields, repeated ids or keys)",
       "file": "viewport/test_tools.gd"
+    },
+    {
+      "name": "no project is named parts or starts with a dot (its files would hide among a project's own)",
+      "file": "worker/test_project_files.py"
     },
     {
       "name": "no refusal moved the model",
@@ -11206,6 +13294,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "old model's reply after a switch is ignored",
+      "file": "viewport/test_properties_asks.gd"
+    },
+    {
       "name": "omitting units section reverts default to null",
       "file": "viewport/test_preferences.gd"
     },
@@ -11294,8 +13386,36 @@
       "file": "viewport/test_regions.gd"
     },
     {
+      "name": "one edge run per FreeCAD edge",
+      "file": "worker/test_mesh_edges.py"
+    },
+    {
       "name": "one native undo restores the member's placement, holder and expressions",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "one plain line, no FreeCAD wording: 2^(1 mm)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "one plain line, no FreeCAD wording: 2^(1 mm) + abs(1 mm)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "one plain line, no FreeCAD wording: pi ^ 2 mm + 1 mm",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "one plain line, no FreeCAD wording: sin(1 mm)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "one plain line, no FreeCAD wording: sqrt(2 mm)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "one plain line, no FreeCAD wording: sqrt(4) ^ 2 mm + 1 mm",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "one run reads h and another run of the same type doesn't -> flagged",
@@ -11308,6 +13428,10 @@
     {
       "name": "one undo removes the extruded piece and fit",
       "file": "worker/test_properties.py"
+    },
+    {
+      "name": "one wrong item in a list is refused",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "one-off replay builds model.FCStd with its journal and views.json, and writes no status.json (H249)",
@@ -11462,6 +13586,18 @@
       "file": "worker/test_board_kinds.py"
     },
     {
+      "name": "other way: follows the face (the face comes 10 nearer, the cut 2.5 shallower)",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "other way: the cell shows \u00f7 -4 and the whole way to the face",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "other way: \u00f7-4 toward the face is a cut a quarter of the way down, linked",
+      "file": "worker/test_linked_values.py"
+    },
+    {
       "name": "outside a linear station is after_pattern",
       "file": "worker/test_board_kinds.py"
     },
@@ -11500,6 +13636,26 @@
     {
       "name": "outside face has no region",
       "file": "viewport/test_regions.gd"
+    },
+    {
+      "name": "outside held reconnect: Properties isn't left 'Reading properties\u2026' with no ask out",
+      "file": "viewport/test_relink_asks.gd"
+    },
+    {
+      "name": "outside held: seq unchanged by the reconnect (precondition)",
+      "file": "viewport/test_relink_asks.gd"
+    },
+    {
+      "name": "outside held: the length sent on the new link is answered and typed (it was not lost with the old link)",
+      "file": "viewport/test_relink_asks.gd"
+    },
+    {
+      "name": "outside reload: length_pending is cleared once its answer came",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
+      "name": "outside reload: the stale answer types nothing",
+      "file": "viewport/test_length_asks.gd"
     },
     {
       "name": "outside save detected for keep_mine units check",
@@ -11548,6 +13704,22 @@
     {
       "name": "overlapping duplicate line: preview stays on plane and has the same area",
       "file": "viewport/test_regions.gd"
+    },
+    {
+      "name": "pad_length: all actions ok, no floor",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "pad_length: every board is FreeCAD's solid",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "pad_length: history marks them in FreeCAD",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "pad_length: reopened keeps the marks",
+      "file": "worker/test_come_back.py"
     },
     {
       "name": "paint appends one set_material op with copied targets and a document ID",
@@ -11634,24 +13806,36 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "panel: summary lists the tape link for the size fields",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "panel: the size is a linked tape cell",
+      "file": "worker/test_tape_links.py"
+    },
+    {
       "name": "paper_box scales a view about its paper centre",
       "file": "worker/test_drawing_sheet.py"
     },
     {
-      "name": "parse_feature_log parses all checks and sets parsed=True",
-      "file": "tools/test_test_inventory.py"
-    },
-    {
-      "name": "parse_quick_lane_log parses steps, indexes repeats, ignores fresh-models tail, sets parsed=True",
-      "file": "tools/test_test_inventory.py"
-    },
-    {
-      "name": "parse_quick_lane_log sets parsed=False when timing line is missing",
-      "file": "tools/test_test_inventory.py"
+      "name": "past: \u00f70.5 pull ends twice the way, past the face",
+      "file": "worker/test_linked_values.py"
     },
     {
       "name": "physics hit noise never moves the actual region plane",
       "file": "viewport/test_regions.gd"
+    },
+    {
+      "name": "pi / 6 * 1 rad works inside sin",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "pi ft 6 is one value too (challenger round 5)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "pi rad and e rad still work",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "pick.cursor with no cursor bound: zero",
@@ -11790,6 +13974,26 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "plus(0) makes a new quantity",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "pocket: all actions ok, no floor",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "pocket: every board is FreeCAD's solid",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "pocket: history marks them in FreeCAD",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "pocket: reopened keeps the marks",
+      "file": "worker/test_come_back.py"
+    },
+    {
       "name": "point_station detaches with detach_draft_member",
       "file": "worker/test_board_kinds.py"
     },
@@ -11914,6 +14118,14 @@
       "file": "worker/test_field_audit.py"
     },
     {
+      "name": "position: C goes to B's near side",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "position: and follows B",
+      "file": "worker/test_tape_links.py"
+    },
+    {
       "name": "pre-T66 file with no NapkinUnits opens with no units field",
       "file": "worker/test_link_composite.py"
     },
@@ -12012,6 +14224,26 @@
     {
       "name": "publish_to_dest refuses a bad pdf and leaves the destination as it was",
       "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "pull tape: moving B follows the pull to 130",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "pull tape: undo takes it back to 100",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "pull: a tool that sets the value itself breaks every reference of the cell",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "pull: the window is told to crumble it",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "pull: then no longer follows",
+      "file": "worker/test_tape_links.py"
     },
     {
       "name": "pure set_units save skips rewriting existing model.glb",
@@ -12166,10 +14398,6 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "reading_cost.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "reappeared: applies new SNAP_PX 30",
       "file": "viewport/test_preferences.gd"
     },
@@ -12192,6 +14420,22 @@
     {
       "name": "reconnect after lost set_units reply resends set_units",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "reconnect: idle after the resync asks Properties again",
+      "file": "viewport/test_reconnect_asks.gd"
+    },
+    {
+      "name": "reconnect: length_pending is cleared, so tool_move follows the pointer again",
+      "file": "viewport/test_reconnect_asks.gd"
+    },
+    {
+      "name": "reconnect: the length ask lost with the old link is no longer waiting (requests.waiting's contract)",
+      "file": "viewport/test_reconnect_asks.gd"
+    },
+    {
+      "name": "reconnect: the new inspection shows",
+      "file": "viewport/test_reconnect_asks.gd"
     },
     {
       "name": "reconnecting while keep_mine is in flight retries keep_mine instead of syncing over FreeCAD's file",
@@ -12272,6 +14516,50 @@
     {
       "name": "reference base model built",
       "file": "worker/test_undo_untouched.py"
+    },
+    {
+      "name": "refusal: a formula that works out to an area is refused, the references kept",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "refusal: another cell cannot name a reference that is not its own",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
+      "name": "refusals read as in quantity.py",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "refused, never a silent plain number: a distance that is not that share of the way",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "refused, never a silent plain number: a face not square to the pull",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "refused, never a silent plain number: a separate piece that misses the face",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "refused, never a silent plain number: a share of its own board",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "refused, never a silent plain number: an unknown board",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "refused: a share no board",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "refused: a share zero",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "refused: to_face with a fit on a new board",
+      "file": "worker/test_linked_values.py"
     },
     {
       "name": "region New board leaves source unchanged: back to the fixture by undo",
@@ -13430,6 +15718,26 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "rename: all actions ok, no floor",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "rename: every board is FreeCAD's solid",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "rename: history marks them in FreeCAD",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "rename: reopened keeps the marks",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "renaming a board by case alone keeps one file, under the new name (a Mac's disk ignores case)",
+      "file": "worker/test_project_files.py"
+    },
+    {
       "name": "rendering constants are the presenter's",
       "file": "viewport/test_tool_context.gd"
     },
@@ -13458,12 +15766,20 @@
       "file": "worker/test_properties.py"
     },
     {
+      "name": "reopen: both references and the formula are there",
+      "file": "worker/test_tape_formulas.py"
+    },
+    {
       "name": "reopen: same revision, no outside edits",
       "file": "worker/test_native.py"
     },
     {
       "name": "reopen: same revision, no outside edits",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "reopen: still follows the outer box (gap 70 - 15 = 55)",
+      "file": "worker/test_tape_formulas.py"
     },
     {
       "name": "reopened angled fitted Pad stops at a placed datum",
@@ -13500,6 +15816,10 @@
     {
       "name": "reopening a whole single-file save: not external, rev=3, 6 ops",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "reopening keeps the line and the branch",
+      "file": "worker/test_outside_branch.py"
     },
     {
       "name": "reopening reserves abandoned a identities and friendly numbers",
@@ -13590,6 +15910,10 @@
       "file": "worker/test_protocol_spec.py"
     },
     {
+      "name": "replies in reverse order: only the latest ask's shows",
+      "file": "viewport/test_properties_asks.gd"
+    },
+    {
       "name": "replies neither resend the queued add nor re-emit op_added",
       "file": "viewport/test_document.gd"
     },
@@ -13608,6 +15932,38 @@
     {
       "name": "request 'open': model expected text (missing)",
       "file": "worker/test_protocol_spec.py"
+    },
+    {
+      "name": "request_id 1 (String) is not the answer",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
+      "name": "request_id 1.5 (float) is not the answer",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
+      "name": "request_id <null> (Nil) is not the answer",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
+      "name": "request_id true (bool) is not the answer",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
+      "name": "require names what came and what was needed",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "require names what came and what was needed",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "require returns the value for the right kind",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "require returns the value for the right kind",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "resize_stock records before drawing and keeps the draft target intact",
@@ -13676,6 +16032,14 @@
     {
       "name": "rotated rect creates Part::Plane at rotated corners",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "round board: a typed radius breaks the link",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "round board: a typed radius replaces a formula",
+      "file": "worker/test_tape_links.py"
     },
     {
       "name": "round boss on translated linked shelf: accepted",
@@ -14010,10 +16374,6 @@
       "file": "worker/test_draft_arrays.py"
     },
     {
-      "name": "run_in_window.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "runner output folders exclude Spotlight (job, TMPDIR=custom temp)",
       "file": "tools/test_featuretest.py"
     },
@@ -14072,6 +16432,10 @@
     {
       "name": "saving doesn't touch the undo history",
       "file": "worker/test_native.py"
+    },
+    {
+      "name": "scaled() keeps the kind",
+      "file": "viewport/test_quantity.gd"
     },
     {
       "name": "scenario lanes: a process without a summary fails by lane name",
@@ -14166,6 +16530,26 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "separate: deleting the target breaks the link and keeps the length",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "separate: follows the face",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "separate: \u00f72 new piece ends halfway",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "seq moved: the answered length no longer leaves length_pending set (tool hover not frozen)",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
+      "name": "seq moved: the stale answer types nothing",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
       "name": "serve-mode sync without SERVE_STATUS_FILE writes no status.json (H172)",
       "file": "worker/test_link_composite.py"
     },
@@ -14226,6 +16610,54 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "setup: a declined length is asked",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
+      "name": "share: /0 is refused",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "share: /0.5 is twice the gap",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "share: a negative share of a size is refused, the size stays",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "share: follows the target growing, still half",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "share: half follows the gap",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "share: redo follows again",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "share: reopen keeps the end",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "share: reported as a live tie",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "share: undo brings back the first half",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "share: \u00f72 makes it half the gap",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "share: \u00f72 pull ends halfway to the face",
+      "file": "worker/test_linked_values.py"
+    },
+    {
       "name": "shared dimension updates both copies",
       "file": "worker/test_properties.py"
     },
@@ -14238,8 +16670,48 @@
       "file": "viewport/test_selection.gd"
     },
     {
+      "name": "sin of a bare number is refused (no unit, no guess)",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "sin of a bare number is refused (no unit, no guess)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "sin of a length is refused",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "sin of a length is refused",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "sin, cos and tan agree on a huge angle",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "sin, cos and tan agree on a huge angle",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "six part cards at most, three to a row on Letter so their labels fit, at least 30 mm tall, the whole sheet inside its border",
       "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "sketch_datum: all actions ok, no floor",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "sketch_datum: every board is FreeCAD's solid",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "sketch_datum: history marks them in FreeCAD",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "sketch_datum: redo gives FreeCAD's solid again",
+      "file": "worker/test_come_back.py"
     },
     {
       "name": "slice fit has a sloped end",
@@ -14354,6 +16826,10 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "sqrt of an angle gets plain words",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "stale edit rejected",
       "file": "worker/test_properties.py"
     },
@@ -14450,8 +16926,8 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "strip_detail cuts off two-space detail text",
-      "file": "tools/test_test_inventory.py"
+      "name": "stray replies after forget + new ask leave the live length pending and unanswered",
+      "file": "viewport/test_reconnect_asks.gd"
     },
     {
       "name": "subsequent explicit unit converts without flipping locked units",
@@ -14466,8 +16942,16 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "subtracting a bare number from a length is refused",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "successful run with unread fields is flagged",
       "file": "worker/test_field_audit.py"
+    },
+    {
+      "name": "sum() of lengths works",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "switching clears the list and the counters",
@@ -14490,6 +16974,14 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "sync branch: box no longer waits after reconnect",
+      "file": "viewport/test_relink_asks.gd"
+    },
+    {
+      "name": "sync branch: status not left on 'Evaluating length\u2026' after the box stopped waiting",
+      "file": "viewport/test_relink_asks.gd"
+    },
+    {
       "name": "sync sends the whole op list with its seq",
       "file": "viewport/test_document.gd"
     },
@@ -14502,12 +16994,48 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "t runs along +x from the x = 0 profile",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "tag gives null for another kind",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "tag writes the wire form for its own kind",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
       "name": "tampered floor copy: document and applied ops stay unchanged",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "tampered floor copy: rebuild raises OpError with the exact message",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "tan is refused on both sides of every 90\u00b0 step",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "tan is refused on both sides of every 90\u00b0 step",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "tan of 270\u00b0 is refused",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "tan of 90\u00b0 is refused",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "tan of a huge angle has a value",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
+      "name": "tan of a huge angle has a value",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "tangent corner through-cut: back to the fixture by undo",
@@ -14534,12 +17062,28 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "test-isolation empty settings_path reports has_saved_default_units() == true",
-      "file": "viewport/test_units.gd"
+      "name": "tape: follows A growing toward B (its corner stays its far corner)",
+      "file": "worker/test_tape_links.py"
     },
     {
-      "name": "test_inventory.py --help exits 0 and says something",
-      "file": "tools/test_readme_help.py"
+      "name": "tape: one link, an expression on the cell",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "tape: reported as a live tie on the shelf",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "tape: the shelf takes the 100 mm gap",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "tape: undo takes it back to 100",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "test-isolation empty settings_path reports has_saved_default_units() == true",
+      "file": "viewport/test_units.gd"
     },
     {
       "name": "tests/op_contracts.json is up to date",
@@ -14570,10 +17114,6 @@
       "file": "worker/test_board_kinds.py"
     },
     {
-      "name": "the README marks some tools (--help)",
-      "file": "tools/test_readme_help.py"
-    },
-    {
       "name": "the actions saved after the revision FreeCAD opened are dropped",
       "file": "worker/test_link_composite.py"
     },
@@ -14600,6 +17140,10 @@
     {
       "name": "the base tool.gd is not a tool",
       "file": "viewport/test_tools.gd"
+    },
+    {
+      "name": "the branch hangs off the point FreeCAD's version began from (the last action it had)",
+      "file": "worker/test_outside_branch.py"
     },
     {
       "name": "the change is reported to the model's window",
@@ -14658,8 +17202,16 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "the fillet applied",
+      "file": "worker/test_mesh_edges.py"
+    },
+    {
       "name": "the first render on this Mac says it takes a few minutes",
       "file": "viewport/test_render_export.gd"
+    },
+    {
+      "name": "the fixture builds",
+      "file": "worker/test_face_grid.py"
     },
     {
       "name": "the fixture file has a FreeCAD TechDraw page",
@@ -14690,12 +17242,20 @@
       "file": "worker/test_serve_dispatch.py"
     },
     {
+      "name": "the line is FreeCAD's: its longer side, no extra board",
+      "file": "worker/test_outside_branch.py"
+    },
+    {
       "name": "the lost reload's reply leaves the retry in flight",
       "file": "viewport/test_document.gd"
     },
     {
       "name": "the material moves on to the new solid after a cut",
       "file": "worker/test_native.py"
+    },
+    {
+      "name": "the min still applies to a tagged value",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "the mirrored copy follows when its instance moves",
@@ -14720,6 +17280,14 @@
     {
       "name": "the model syncs",
       "file": "worker/test_save_check.py"
+    },
+    {
+      "name": "the new ask's reply displays",
+      "file": "viewport/test_properties_asks.gd"
+    },
+    {
+      "name": "the newer ask's answer types",
+      "file": "viewport/test_length_asks.gd"
     },
     {
       "name": "the newest of three renders is the one that finishes, opened once",
@@ -14762,8 +17330,24 @@
       "file": "worker/test_board_kinds.py"
     },
     {
+      "name": "the polyline is dense enough that its chords hug the arc (sag under 0.01 mm)",
+      "file": "worker/test_face_grid.py"
+    },
+    {
       "name": "the previous outside edit sets a floor and changes the live board",
       "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "the profile starts at x = 0 and the lower end in (x, y, z) order",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "the profile's points lie on the true face",
+      "file": "worker/test_face_grid.py"
+    },
+    {
+      "name": "the refused hole leaves nothing behind",
+      "file": "worker/test_face_grid.py"
     },
     {
       "name": "the refused open made no session",
@@ -14798,8 +17382,20 @@
       "file": "viewport/test_render_export.gd"
     },
     {
+      "name": "the reply that came while hidden is out of date once shown",
+      "file": "viewport/test_properties_asks.gd"
+    },
+    {
+      "name": "the reply to the ask made on showing displays",
+      "file": "viewport/test_properties_asks.gd"
+    },
+    {
       "name": "the resend's answer sends the next state",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "the runs count every segment",
+      "file": "worker/test_mesh_edges.py"
     },
     {
       "name": "the same ops sync as before (history untouched)",
@@ -14884,6 +17480,30 @@
     {
       "name": "they stay in the journal as dropped, with the revision they came after",
       "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "thickness: kept whole as FreeCAD's",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "tied_length: all actions ok, no floor",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "tied_length: every board is FreeCAD's solid",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "tied_length: history marks them in FreeCAD",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "tied_length: redo gives FreeCAD's solid again",
+      "file": "worker/test_come_back.py"
+    },
+    {
+      "name": "tied_length: reopened keeps the marks",
+      "file": "worker/test_come_back.py"
     },
     {
       "name": "tilted fit mode 1",
@@ -15002,28 +17622,36 @@
       "file": "tools/test_test_scope.py"
     },
     {
-      "name": "tools test with -v switch prints checks and gets parsed=True",
-      "file": "tools/test_test_inventory.py"
-    },
-    {
-      "name": "tools test without -v switch stays parsed=False",
-      "file": "tools/test_test_inventory.py"
-    },
-    {
       "name": "tools/ declares Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Move in that order",
       "file": "viewport/test_tools.gd"
     },
     {
-      "name": "traced script running a child python3 script records and merges the child's lines and functions",
-      "file": "tools/test_test_inventory.py"
-    },
-    {
-      "name": "traced test preserves summary line and check counts",
-      "file": "tools/test_test_inventory.py"
-    },
-    {
       "name": "tracked individual reads",
       "file": "worker/test_field_audit.py"
+    },
+    {
+      "name": "trig across kinds passes: 1 rad in a angle cell",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "trig across kinds passes: 10 mm * cos(60 deg) in a length cell",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "trig across kinds passes: B.Length * sin(30 deg) in a length cell",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "trig across kinds passes: atan(B.Height / B.Length) in a angle cell",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "trig across kinds passes: atan2(B.Height, B.Length) in a angle cell",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "trig across kinds passes: sin(30 deg) in a number cell",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "turn the bottom's grain: accepted",
@@ -15070,6 +17698,10 @@
       "file": "worker/test_op_contracts.py"
     },
     {
+      "name": "turning and moving that board keeps the link",
+      "file": "worker/test_tape_links.py"
+    },
+    {
       "name": "turning it off drops hidden boards from the selection",
       "file": "viewport/test_selection.gd"
     },
@@ -15080,6 +17712,10 @@
     {
       "name": "turning the grain puts it across the board (its middle edge)",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "twelve edges to fillet",
+      "file": "worker/test_mesh_edges.py"
     },
     {
       "name": "two Pads in one Body (stock + default pull)",
@@ -15132,6 +17768,30 @@
     {
       "name": "typed bare number in inches converts to 304.8 mm at once",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "typed brackets side by side are not added: (3 * 1 in) 2",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "typed brackets side by side are not added: (3 * 1 in)(2)",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "typed during a sync: the answer still types the length",
+      "file": "viewport/test_length_asks.gd"
+    },
+    {
+      "name": "typed share: a number is not a share",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "typed share: parses \u00f72, /4, \u00f71.5, \u00f70.5 and \u00f7-2",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "typed while reconnecting: the box stops waiting (the out-of-date answer isn't typed)",
+      "file": "viewport/test_reconnect_asks.gd"
     },
     {
       "name": "typed without waiting: (24in - 2*19mm)/3",
@@ -15570,6 +18230,142 @@
       "file": "worker/test_link_composite.py"
     },
     {
+      "name": "units: a length or a bare number (read as mm) is taken (2 in)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: a length or a bare number (read as mm) is taken (5 cm + 1 mm)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: a length or a bare number (read as mm) is taken (50)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: a length over a plain number is a length (it unlinks)",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "units: a share with a unit is refused, the link kept (* 2 mm)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: a share with a unit is refused, the link kept (/ (2 mm))",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: a share with a unit is refused, the link kept (/2 mm)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: a share with a unit is refused, the link kept (\u00f72 mm)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: an expression that works out to an area is refused, the link kept (100 mm^2)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: an expression that works out to an area is refused, the link kept (TapeLink.Distance * TapeLink.Distance)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: an expression that works out to an volume is refused, the link kept (2 mm * 3 mm * 4 mm)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: plain arithmetic is millimetres, like a typed 25 (it unlinks)",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "units: refused ((10 mm) ^ (1 + 0 * 1 mm / 1 mm))",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: refused (1 > 0 ? <<a: b>> : 7 mm * 1 mm)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: refused (180 \u00b0 / 2 \u00b0)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: refused (3/4\")",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: refused (pi * 10)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: refused (pow(10 mm; Sketch.Constraints.Length / 200 mm))",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: refused, / a length (/ 2mm)",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "units: refused, a length over a length as an expression",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "units: refused, a length times a length",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "units: refused, an area as an expression",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "units: refused, both answers of a condition or a length over a length ((C_len < 1 ? 5 mm : 6 mm) * 2)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: refused, both answers of a condition or a length over a length (1 in / 1 mm)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: refused, both answers of a condition or a length over a length (2 mm / 1 mm)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: refused, both answers of a condition or a length over a length (TapeLink.Distance < 120 mm ? TapeLink.Distance / 2 : TapeLink.Distance * TapeLink.Distance)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: refused, \u00f7 a length (/2 mm)",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "units: refused, \u00f7 a length in an expression",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "units: refused, \u00f7 an area",
+      "file": "worker/test_linked_values.py"
+    },
+    {
+      "name": "units: taken ((1 > 0 ? 50 mm : 60 mm))",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: taken ((10 mm) ^ 1)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: taken (1 > 0 ? (2 > 1 ? 50 mm : 1 mm) : 60 mm)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: taken (50 % 7 + 40)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "units: the tape into an expression is refused (it gives a length, not a formula)",
+      "file": "worker/test_tape_links.py"
+    },
+    {
       "name": "unknown count is 2",
       "file": "viewport/test_preferences.gd"
     },
@@ -15598,6 +18394,14 @@
       "file": "viewport/test_preferences.gd"
     },
     {
+      "name": "unknown: a tape end on a board that isn't there is refused",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "unnamed dimensions still describe themselves",
+      "file": "worker/test_quantity.py"
+    },
+    {
       "name": "unowned reserved ID created twice in one op list is rejected with ID collision",
       "file": "worker/test_scenario.py"
     },
@@ -15620,6 +18424,18 @@
     {
       "name": "unsplit face: preview stays on plane and has the same area",
       "file": "viewport/test_regions.gd"
+    },
+    {
+      "name": "untag keeps the bare number",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "untag leaves a wrong tag for validate",
+      "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "untag of an op with no tags is the same op",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "updated fit in floor entries opens cleanly",
@@ -15754,6 +18570,10 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "what the window can't read is left for FreeCAD",
+      "file": "viewport/test_quantity.gd"
+    },
+    {
       "name": "when the PDF can't be replaced, the old cut list comes back and no temporary file stays",
       "file": "worker/test_drawing_sheet.py"
     },
@@ -15768,6 +18588,10 @@
     {
       "name": "whole model: the file is written into the output folder, named after the model",
       "file": "worker/test_export.py"
+    },
+    {
+      "name": "whole powers: length^2 is an area, ^-1 is 1/mm",
+      "file": "worker/test_quantity.py"
     },
     {
       "name": "whole-profile push still consumes its rect",
@@ -16034,11 +18858,27 @@
       "file": "worker/test_properties.py"
     },
     {
-      "name": "⌥ pull component survives save/reopen with exact volumes",
+      "name": "zero: a reading of 0 for a size is refused",
+      "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "\u00d7N polar: the new copy is the next turn round",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
+      "name": "\u00d7N: Number 3 to 1 drafts the last two copies gone",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
+      "name": "\u00d7N: Number 3 to 5 drafts two new copies one step on from the end",
+      "file": "viewport/test_array_number_draft.gd"
+    },
+    {
+      "name": "\u2325 pull component survives save/reopen with exact volumes",
       "file": "worker/test_partdesign_bodies.py"
     },
     {
-      "name": "⌥ pull creates App::Part component holding two PartDesign Bodies",
+      "name": "\u2325 pull creates App::Part component holding two PartDesign Bodies",
       "file": "worker/test_partdesign_bodies.py"
     }
   ]

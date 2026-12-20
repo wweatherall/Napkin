@@ -4,6 +4,7 @@
     "viewport"
   ],
   "excluded_files": [
+    "viewport/test_array_number_draft.gd",
     "viewport/test_document.gd",
     "viewport/test_length_asks.gd",
     "viewport/test_preferences.gd",
@@ -26,10 +27,10 @@
       "file": "tools/test_featuretest.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 12.669,
+      "seconds": 3.855,
       "parsed": true,
-      "check_count": 59,
-      "line_count": 430,
+      "check_count": 26,
+      "line_count": 328,
       "unique_line_count": 0,
       "functions": [
         "tools/load_slack.py:Deadline.__init__",
@@ -40,8 +41,6 @@
         "tools/load_slack.py:run_with_timeout",
         "tools/load_slack.py:sample",
         "tools/test_featuretest.py:check",
-        "tools/test_featuretest.py:executable",
-        "tools/test_featuretest.py:git",
         "tools/test_featuretest.py:run",
         "worker/test_scenario.py:load_costs",
         "worker/test_scenario.py:plan_lanes",
@@ -54,7 +53,7 @@
       "file": "tools/test_freecad_user_cfg.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 1.699,
+      "seconds": 1.355,
       "parsed": false,
       "check_count": 0,
       "line_count": 118,
@@ -75,7 +74,7 @@
       "file": "tools/test_godot_logging.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 5.062,
+      "seconds": 4.319,
       "parsed": false,
       "check_count": 0,
       "line_count": 140,
@@ -101,78 +100,13 @@
       "children_untraced": true
     },
     {
-      "file": "tools/test_load_slack.py",
-      "suite": "tools",
-      "runner": "python3",
-      "seconds": 0.179,
-      "parsed": false,
-      "check_count": 0,
-      "line_count": 91,
-      "unique_line_count": 6,
-      "functions": [
-        "tools/load_slack.py:Deadline.__init__",
-        "tools/load_slack.py:Deadline.remaining",
-        "tools/load_slack.py:Deadline.retry",
-        "tools/load_slack.py:factor_for_load",
-        "tools/test_load_slack.py:LoadSlackTests.test_blocking_wait_resumes_after_the_deadline_grows",
-        "tools/test_load_slack.py:LoadSlackTests.test_idle_and_fixed_limits",
-        "tools/test_load_slack.py:LoadSlackTests.test_quick_checks_wait_through_the_harness",
-        "tools/test_load_slack.py:LoadSlackTests.test_spike_extends_to_new_total_limit_once",
-        "tools/test_load_slack.py:LoadSlackTests.test_starting_factor"
-      ]
-    },
-    {
-      "file": "tools/test_readme_help.py",
-      "suite": "tools",
-      "runner": "python3",
-      "seconds": 9.372,
-      "parsed": true,
-      "check_count": 44,
-      "line_count": 2370,
-      "unique_line_count": 622,
-      "functions": [
-        "tools/check_guide_overlap.py:main",
-        "tools/compare_suites.py:main",
-        "tools/dependency_map.py:main",
-        "tools/freecad_probe.py:main",
-        "tools/kill_matrix.py:main",
-        "tools/mutate.py:main",
-        "tools/test_inventory.py:main",
-        "tools/test_readme_help.py:check",
-        "tools/test_readme_help.py:marked",
-        "tools/test_readme_help.py:run_help"
-      ]
-    },
-    {
-      "file": "tools/test_test_inventory.py",
-      "suite": "tools",
-      "runner": "python3",
-      "seconds": 4.699,
-      "parsed": true,
-      "check_count": 23,
-      "line_count": 361,
-      "unique_line_count": 0,
-      "functions": [
-        "tools/test_inventory.py:build_inventory",
-        "tools/test_inventory.py:discover_feature_tests",
-        "tools/test_inventory.py:format_report",
-        "tools/test_inventory.py:main",
-        "tools/test_inventory.py:parse_feature_log",
-        "tools/test_inventory.py:parse_quick_lane_log",
-        "tools/test_inventory.py:run_feature_tests",
-        "tools/test_inventory.py:strip_detail",
-        "tools/test_test_inventory.py:check"
-      ],
-      "children_untraced": true
-    },
-    {
       "file": "tools/test_test_scope.py",
       "suite": "tools",
       "runner": "python3",
-      "seconds": 2.333,
+      "seconds": 1.754,
       "parsed": true,
-      "check_count": 93,
-      "line_count": 347,
+      "check_count": 80,
+      "line_count": 304,
       "unique_line_count": 0,
       "functions": [
         "tools/test_scope.py:_git",
@@ -9373,6 +9307,23 @@
       "uncovered_functions": []
     },
     {
+      "file": "worker/come_back.py",
+      "covered_lines": 0,
+      "total_lines": 243,
+      "coverage_pct": 0.0,
+      "uncovered_functions": [
+        "Ids.__call__",
+        "Ids.__init__",
+        "_bid",
+        "_feature_of",
+        "come_back",
+        "diff",
+        "norm",
+        "snapshot",
+        "translate"
+      ]
+    },
+    {
       "file": "worker/common.py",
       "covered_lines": 83,
       "total_lines": 96,
@@ -9406,6 +9357,7 @@
       "total_lines": 599,
       "coverage_pct": 89.3,
       "uncovered_functions": [
+        "_pi32",
         "_remove",
         "plans_macro"
       ]
@@ -9434,7 +9386,15 @@
       "coverage_pct": 82.9,
       "uncovered_functions": [
         "FilletActions._resolve_local_edges",
-        "FilletActions.chamfer_by_middle"
+        "FilletActions.chamfer_by_middle",
+        "FilletActions.group_in_chain_order",
+        "FilletActions.hold_dressup_holes",
+        "FilletActions.hole_edge_refusal",
+        "FilletActions.holes_off",
+        "FilletActions.holes_on",
+        "FilletActions.op_bake",
+        "baked",
+        "feature_ops"
       ]
     },
     {
@@ -9456,7 +9416,9 @@
       "covered_lines": 244,
       "total_lines": 257,
       "coverage_pct": 94.9,
-      "uncovered_functions": []
+      "uncovered_functions": [
+        "add_branch"
+      ]
     },
     {
       "file": "worker/length_input.py",
@@ -9479,6 +9441,7 @@
       "coverage_pct": 91.8,
       "uncovered_functions": [
         "LinkActions.follow_floor",
+        "LinkActions.turn_tie_round",
         "_stem"
       ]
     },
@@ -9512,6 +9475,7 @@
       "total_lines": 971,
       "coverage_pct": 92.4,
       "uncovered_functions": [
+        "Model._set_board_tip",
         "Model.mirror_plane",
         "Model.outside_base",
         "Model.outside_dependents",
@@ -9531,7 +9495,14 @@
       "covered_lines": 422,
       "total_lines": 455,
       "coverage_pct": 92.7,
-      "uncovered_functions": []
+      "uncovered_functions": [
+        "ModelNames.group_steps",
+        "_and",
+        "_counted",
+        "bake_of",
+        "bake_stacks",
+        "kept_last_stack"
+      ]
     },
     {
       "file": "worker/object_properties.py",
@@ -9674,9 +9645,23 @@
       "total_lines": 1281,
       "coverage_pct": 90.2,
       "uncovered_functions": [
+        "Session._dropped_to_branches",
+        "Session._load_checkpoint.entries",
+        "Session._pick_checkpoints",
+        "Session._pick_checkpoints.fits",
+        "Session._read_back",
+        "Session._rebuild_points",
         "Session._remember_drawings",
         "Session.record_freecad_save",
-        "inspect_disk_state"
+        "_member_hash",
+        "_mostly_shared",
+        "_shared_members",
+        "checkpoint_delta",
+        "checkpoint_from_delta",
+        "checkpoint_manifest",
+        "inspect_disk_state",
+        "manifest_sha256",
+        "napkin_extra"
       ]
     },
     {
@@ -9727,21 +9712,48 @@
     "worker/board_kinds.py:ArrayMember.__hash__",
     "worker/board_kinds.py:ArrayMember.__repr__",
     "worker/board_kinds.py:RowAnswers.__repr__",
+    "worker/come_back.py:Ids.__call__",
+    "worker/come_back.py:Ids.__init__",
+    "worker/come_back.py:_bid",
+    "worker/come_back.py:_feature_of",
+    "worker/come_back.py:come_back",
+    "worker/come_back.py:diff",
+    "worker/come_back.py:norm",
+    "worker/come_back.py:snapshot",
+    "worker/come_back.py:translate",
+    "worker/export.py:_pi32",
     "worker/export.py:_remove",
     "worker/export.py:plans_macro",
     "worker/field_audit.py:AuditedDict.__copy__",
     "worker/field_audit.py:AuditedDict.__iter__",
     "worker/fillet.py:FilletActions._resolve_local_edges",
     "worker/fillet.py:FilletActions.chamfer_by_middle",
+    "worker/fillet.py:FilletActions.group_in_chain_order",
+    "worker/fillet.py:FilletActions.hold_dressup_holes",
+    "worker/fillet.py:FilletActions.hole_edge_refusal",
+    "worker/fillet.py:FilletActions.holes_off",
+    "worker/fillet.py:FilletActions.holes_on",
+    "worker/fillet.py:FilletActions.op_bake",
+    "worker/fillet.py:baked",
+    "worker/fillet.py:feature_ops",
+    "worker/journal_file.py:add_branch",
     "worker/links.py:LinkActions.follow_floor",
+    "worker/links.py:LinkActions.turn_tie_round",
     "worker/links.py:_stem",
     "worker/loft.py:JoinedPathProxy.dumps",
     "worker/loft.py:JoinedPathProxy.loads",
+    "worker/model.py:Model._set_board_tip",
     "worker/model.py:Model.mirror_plane",
     "worker/model.py:Model.outside_base",
     "worker/model.py:Model.outside_dependents",
     "worker/model.py:Model.outside_features",
     "worker/model.py:Model.put_in",
+    "worker/naming.py:ModelNames.group_steps",
+    "worker/naming.py:_and",
+    "worker/naming.py:_counted",
+    "worker/naming.py:bake_of",
+    "worker/naming.py:bake_stacks",
+    "worker/naming.py:kept_last_stack",
     "worker/object_properties.py:PanelValues.draft_array",
     "worker/plane_fit.py:_dependent_bodies",
     "worker/plane_fit.py:_sliced_shape",
@@ -9765,9 +9777,23 @@
     "worker/save_check.py:main",
     "worker/save_check.py:sha256_file",
     "worker/serve.py:on_export_plans",
+    "worker/session.py:Session._dropped_to_branches",
+    "worker/session.py:Session._load_checkpoint.entries",
+    "worker/session.py:Session._pick_checkpoints",
+    "worker/session.py:Session._pick_checkpoints.fits",
+    "worker/session.py:Session._read_back",
+    "worker/session.py:Session._rebuild_points",
     "worker/session.py:Session._remember_drawings",
     "worker/session.py:Session.record_freecad_save",
+    "worker/session.py:_member_hash",
+    "worker/session.py:_mostly_shared",
+    "worker/session.py:_shared_members",
+    "worker/session.py:checkpoint_delta",
+    "worker/session.py:checkpoint_from_delta",
+    "worker/session.py:checkpoint_manifest",
     "worker/session.py:inspect_disk_state",
+    "worker/session.py:manifest_sha256",
+    "worker/session.py:napkin_extra",
     "worker/update_old_files.py:_base_extrusion_and_drawing",
     "worker/update_old_files.py:_boxes_match",
     "worker/update_old_files.py:_convert_doc_in_place",
@@ -9789,6 +9815,10 @@
     "slowdown": 0.91
   },
   "partial_since_full": [
+    "tools/test_featuretest.py",
+    "tools/test_freecad_user_cfg.py",
+    "tools/test_godot_logging.py",
+    "tools/test_test_scope.py",
     "worker/test_drawing_sheet.py"
   ]
 }

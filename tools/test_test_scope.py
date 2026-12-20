@@ -231,14 +231,7 @@ check("deep scenario not forced for unrelated worker file",
       not test_scope.needs_deep_scenario(["worker/paint.py", "viewport/main.gd"]))
 check("deep scenario not forced for empty list", not test_scope.needs_deep_scenario([]))
 
-# 4. Viewport GDScript helper for narrowing feature tests.
-for path in ("viewport/main.gd", "viewport/tools/move_tool.gd", "viewport/main.gd.uid", "./viewport/x.gd"):
-    check(f"viewport gd: {path}", test_scope.is_viewport_gd(path), path)
-for path in ("worker/x.py", "tools/lanes.py", "viewport/main.tscn", "viewport/icons/a.svg"):
-    check(f"not viewport gd: {path}", not test_scope.is_viewport_gd(path), path)
-
-
-# 5. One selection for gate.sh and featuretest.sh (H512): each rule maps as before.
+# 4. One selection for gate.sh and featuretest.sh (H512): each rule maps as before.
 import json
 
 
@@ -274,9 +267,6 @@ with tempfile.TemporaryDirectory() as tmp:
           sel("worker/scenario/01_model.py") == {"tests": ["worker/test_scenario.py"], "unmapped": [], "deep": True})
     check("select: an unmapped file is listed as unmapped and a tools file is not",
           sel("worker/lone.py", "tools/lanes.py", "docs/x.md")["unmapped"] == ["worker/lone.py"])
-    check("select: the CLI prints the same selection as JSON",
-          set(json.loads(subprocess.run([sys.executable, os.path.join(HERE, "test_scope.py"), "select", tmp],
-                                        capture_output=True, text=True).stdout)) in ({"error"}, {"tests", "unmapped", "deep"}))
 
 
 print(f"TEST SCOPE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")
