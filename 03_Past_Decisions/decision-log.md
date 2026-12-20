@@ -495,6 +495,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T444 | One draft dependency solver for followers and fitted ends (H663 group 4, partial guess)... | Open |
 | T445 | your call: pick a guide look. | Open |
 | T446 | A separate piece pulled inside an array or off a linked copy lands on every copy (A73):... | On the board (H665) |
+| T447 | Feedback bundles show what the hands did: modifiers held and toggles on every pull, Pus... | Open |
 
 ## Tunables
 
