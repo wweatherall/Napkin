@@ -491,6 +491,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T437 | Tenons: mirroring a tenon across the middle of another board didn't work, and William c... | On the board (H660) |
 | T438 | Guide looks: a proposal with five different looks for guidelines, keeping that they fee... | On the board (H661) |
 | T439 | Cut the tests outside the app down to what P113 protects: sort every check in comitatus... | On the board (H662) |
+| T440 | Merge tool, two-repo robustness (integrator, 2026-12-19): (1) when the code base's merg... | Open |
 
 ## Tunables
 
