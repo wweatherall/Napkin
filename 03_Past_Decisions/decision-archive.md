@@ -420,6 +420,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T327 | Dashed negative axes: dashes of a definite size and place along the axis (not screen-me... | Done |
 | T328 | Grid snap in an imperial model snaps to imperial steps, not 10 mm (William 2026-12-10 2... | Done |
 | T329 | Follow through on the architecture review of 2026-12-11 (docs/proposals/architecture-re... | Done |
+| T330 | Move the organization's tools (job queue, hopper, integrator, handoffs, decision log, t... | Done |
 | T333 | After the window cleanup: what next, from H477's measure (docs/proposals/phase-3-measur... | Done |
 | T334 | Pull end taken from another object's face should stay linked to it (William, feedback 2... | Done |
 | T335 | Push/Pull default: woodworking pulls are mostly a separate piece, not Join (William 202... | Done |
@@ -496,6 +497,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T422 | The merge tool numbers the protocol version, and the version history is generated, not ... | Done |
 | T423 | Learn when each coder's quota really comes back: OpenAI's and Google's listed reset tim... | Done |
 | T424 | Fewer commits: squash-merge each job (one commit on main with its records), keep high-f... | Done |
+| T425 | Finish the migration: apply the records move (BOARD, briefs, job stats, feedback, follo... | Done |
+| T426 | Straggler sweep after the migration: find org files, stale tool paths and leftovers sti... | Done |
 
 ## Details
 
