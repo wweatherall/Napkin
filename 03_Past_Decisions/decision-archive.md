@@ -40,6 +40,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | I07a | Cut previews shown in red. | Superseded |
 | I12 | Mirror tool (M), after FreeCAD's Part Mirror: click a board; the plane starts parallel ... | Superseded |
 | I12b | Mirror is Shift+M (M is Move). | Superseded |
+| I12c | No separate Mirror tool: in Move, tap Shift to toggle mirror (as Option toggles copy). | Superseded |
 | I13 | A typed mirror distance means: how far the plane sits past the board's outer face on th... | Superseded |
 | I26 | Extrude-to-face relationships persist: a push made up to a target face follows that fac... | Superseded |
 | I26b | A push or cut made up to a face stays tied to that face until you push that same face a... | Superseded |
