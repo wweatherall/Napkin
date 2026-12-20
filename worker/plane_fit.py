@@ -10,6 +10,7 @@ import FreeCAD as App
 import Part
 from board_kinds import BoardRef, is_board, is_folder, is_kept_source, parent_placement as _parent_placement
 from common import OpError, TOL
+from feature_stack import walk
 
 V = App.Vector
 FACES = ('Left', 'Right', 'Front', 'Back', 'Bottom', 'Top')
@@ -151,51 +152,20 @@ def _is_straight_pad(pad):
 
 def _underlying_extrusion(obj):
     """Walk down Base/Shapes/BaseFeature from a tip or boolean feature to its underlying Part::Extrusion or straight PartDesign::Pad, or None."""
-    seen = set()
-    cur = obj
-    while cur is not None and cur.Name not in seen:
-        seen.add(cur.Name)
-        t = getattr(cur, 'TypeId', '')
-        if t == 'Part::Extrusion':
+    for cur in walk(obj):
+        if cur.TypeId == 'Part::Extrusion':
             return cur
-        if t == 'PartDesign::Pad':
+        if cur.TypeId == 'PartDesign::Pad':
             if hasattr(cur, 'SSStock'):
                 return cur.SSStock
-            if _is_straight_pad(cur) or getattr(cur, 'BaseFeature', None) is None:
+            if _is_straight_pad(cur) or cur.BaseFeature is None:
                 return cur
-        if t.startswith('PartDesign::') and getattr(cur, 'BaseFeature', None) is not None:
-            cur = cur.BaseFeature
-        elif t == 'Part::Mirroring':
-            break
-        elif hasattr(cur, 'Base') and hasattr(cur.Base, 'Name'):
-            cur = cur.Base
-        elif t == 'Part::MultiFuse' and getattr(cur, 'Shapes', None):
-            cur = cur.Shapes[0]
-        else:
-            break
     return None
 
 
 def _underlying_plane_fit(obj):
-    """Walk down Base/Shapes/BaseFeature from a tip or boolean feature to its underlying PlaneFit, or None."""
-    seen = set()
-    cur = obj
-    while cur is not None and cur.Name not in seen:
-        seen.add(cur.Name)
-        if hasattr(cur, 'SSStock'):
-            return cur
-        t = getattr(cur, 'TypeId', '')
-        if t == 'Part::Mirroring' and getattr(cur, 'Source', None) is not None:
-            cur = getattr(cur.Source, 'Tip', None)
-        elif t.startswith('PartDesign::') and getattr(cur, 'BaseFeature', None) is not None:
-            cur = cur.BaseFeature
-        elif hasattr(cur, 'Base'):
-            cur = cur.Base
-        elif t == 'Part::MultiFuse' and getattr(cur, 'Shapes', None):
-            cur = cur.Shapes[0]
-        else:
-            break
-    return None
+    """Find the fit driving this solid, through mirrors as well as later features."""
+    return next((cur for cur in walk(obj, mirrors=True) if hasattr(cur, 'SSStock')), None)
 
 
 def _is_straight_extrusion(ext):
@@ -708,40 +678,22 @@ def _recompute_chain(target, recomputed):
     if tip is None:
         return
     chain = []
-    seen = set()
-    cur = tip
-    while cur is not None and cur.Name not in seen:
-        seen.add(cur.Name)
+    for cur in walk(tip):
         if hasattr(cur, 'SSStock'):
             if cur.TypeId == 'PartDesign::Pad':
                 chain.extend(feature for feature in (cur, cur.SSFitDatum, cur.SSFitProfile) if feature is not None)
             break
         chain.append(cur)
-        if getattr(cur, 'TypeId', '') == 'Part::Mirroring' and getattr(cur, 'Source', None) is not None:
+        if cur.TypeId == 'Part::Mirroring' and cur.Source is not None:
             _recompute_chain(cur.Source, recomputed)
-            break
-        if getattr(cur, 'TypeId', '').startswith('PartDesign::') and getattr(cur, 'BaseFeature', None) is not None:
-            cur = cur.BaseFeature
-        elif hasattr(cur, 'Base'):
-            cur = cur.Base
-        elif getattr(cur, 'TypeId', '') == 'Part::MultiFuse' and getattr(cur, 'Shapes', None):
-            cur = cur.Shapes[0]
-        else:
             break
     for obj in reversed(chain):
         obj.recompute()
 
 
 def _recompute_base_chain(obj):
-    chain = []
-    seen = set()
-    cur = obj
-    while cur is not None and cur.Name not in seen:
-        seen.add(cur.Name)
-        chain.append(cur)
-        cur = getattr(cur, 'BaseFeature', None) if getattr(cur, 'TypeId', '').startswith('PartDesign::') else None
     touched = False
-    for feature in reversed(chain):
+    for feature in reversed(list(walk(obj))):
         if touched or 'Touched' in feature.State:
             feature.recompute()
             touched = True

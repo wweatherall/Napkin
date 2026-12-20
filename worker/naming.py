@@ -5,6 +5,7 @@ import FreeCAD as App
 
 from board_kinds import is_assembly, is_board, is_definition, is_row, linear_row_of, row_answers, row_host, single_board_tip
 from common import OpError, board_label
+from feature_stack import BAKED, KEPT_LAST, active_pattern, board_shape_chain, kept_last_stack, shape_chain
 
 CONTRACT = {
     "type": "rename",
@@ -65,39 +66,6 @@ def set_label(obj, label):
             preferences.SetBool("DuplicateLabels", False)
         else:
             preferences.RemBool("DuplicateLabels")
-
-
-def shape_chain(body):
-    """A Body's 3D shape steps in order (T312): its PartDesign features joined by BaseFeature, from the base Pad to
-    the last feature, whether or not Tip is there. A fit's retained stock Pad sits beside the chain, not in it.
-    Features past Tip keep their place in `Group` and their own Shape (probes/H405-board-history.py)."""
-    feats = [o for o in getattr(body, "Group", ()) if o.isDerivedFrom("PartDesign::Feature")]
-    names = {f.Name for f in feats}
-    bases = {f.BaseFeature.Name for f in feats if getattr(f, "BaseFeature", None) is not None}
-    best = []
-    for end in feats:
-        if end.Name in bases:
-            continue
-        chain, f = [], end
-        while f is not None and f.Name in names and f not in chain:
-            chain.append(f)
-            f = getattr(f, "BaseFeature", None)
-        if len(chain) >= len(best):
-            best = chain
-    return best[::-1]
-
-
-def board_shape_chain(body):
-    """The definition's steps. A native row repeats its input and keeps any whole-row edits downstream."""
-    pattern = linear_row_of(body)
-    if pattern is None:
-        return shape_chain(body)
-    feature = getattr(pattern, "SSHistoryEnd", None) or pattern.BaseFeature
-    chain = []
-    while feature is not None and feature.isDerivedFrom("PartDesign::Feature") and feature not in chain:
-        chain.append(feature)
-        feature = feature.BaseFeature
-    return chain[::-1]
 
 
 def rolled_back(body):
@@ -167,32 +135,6 @@ def step_of(feat, index):
     return dict(feature=feat.Name, label=label, detail=detail, detail_mm=mm)
 
 
-BAKED = "Baked in"      # a baked feature's Label2 (FreeCAD's Description): undone with the op, readable in FreeCAD
-KEPT_LAST = ("PartDesign::Fillet", "PartDesign::Chamfer", "PartDesign::SubtractivePipe", "PartDesign::AdditivePipe",
-             "PartDesign::Hole")      # fillet.py LAST_TYPES (T415); naming can't import fillet
-
-
-def kept_last_stack(tip, *, stop_at=None, types=KEPT_LAST):
-    """`(pre, stack)`: the consecutive dress-ups and screw holes kept last (T415) ending at `tip`, bottom to top, and
-    the step under them (`fillet.trailing_dressups`). A baked one is an ordinary step: the walk stops there."""
-    cur, stack, seen = tip, [], set()
-    while cur is not None and cur is not stop_at and cur.Name not in seen and cur.TypeId in types \
-            and getattr(cur, "Label2", "") != BAKED:
-        seen.add(cur.Name)
-        stack.append(cur)
-        if cur.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
-            base = getattr(cur, "Base", None)
-            prev = base[0] if base and base[0] is not None else getattr(cur, "BaseFeature", None)
-        else:
-            prev = getattr(cur, "BaseFeature", None)
-            if prev is None and cur.TypeId != "PartDesign::Hole":
-                spine = getattr(cur, "Spine", None)
-                prev = spine[0] if spine and spine[0] is not None else None
-        cur = prev
-    stack.reverse()
-    return cur, stack
-
-
 def bake_stacks(body):
     """The stacks Bake in (T415) can take a step from, as `(row, pre, stack)`: the one ending at Tip, and on an
     array's host the one under its pattern (`row`, else None), whose copies carry it."""
@@ -201,10 +143,8 @@ def bake_stacks(body):
     out = []
     if tip is not None and tip is not row:
         out.append((None,) + kept_last_stack(tip))
-    if row is not None and row.BaseFeature is not None:
-        chain = shape_chain(body)
-        if tip is not None and row in chain and tip in chain and chain.index(row) <= chain.index(tip):
-            out.append((row,) + kept_last_stack(row.BaseFeature))
+    if active_pattern(body) is not None and row.BaseFeature is not None:
+        out.append((row,) + kept_last_stack(row.BaseFeature))
     return [entry for entry in out if entry[2]]
 
 

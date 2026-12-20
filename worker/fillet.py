@@ -23,8 +23,9 @@ import FreeCAD as App
 import Sketcher
 
 from common import OpError, Part, TOL, add_props, board_label, is_line, vec
-from board_kinds import row_kind
-from naming import BAKED, KEPT_LAST, bake_stacks, kept_last_stack, rolled_back, shape_chain
+from feature_stack import (BAKED, DRESSUP_TYPES, HOLE, KEPT_LAST, begin_source_edit,
+                           finish_source_edit, insertion, shape_chain)
+from naming import bake_stacks, rolled_back
 
 CONTRACTS = [{
     "type": "bake",
@@ -64,16 +65,6 @@ CONTRACTS = [{
 }]
 
 EDGE_TOL = 0.01         # mm: an edge reference's points come from the window's float mesh
-DRESSUP_TYPES = (
-    "PartDesign::Fillet",
-    "PartDesign::Chamfer",
-    "PartDesign::SubtractivePipe",
-    "PartDesign::AdditivePipe",
-)
-HOLE = "PartDesign::Hole"
-LAST_TYPES = KEPT_LAST     # what stays at the end of a board's chain (T415): the dress-ups, then holes
-
-
 
 
 def baked(feat):
@@ -269,15 +260,6 @@ class FilletActions:
             raise OpError(f"FreeCAD couldn't update {label}'s existing edges", about=[bid])
 
     # ---------------- dress-up ordering (H394, T322) ----------------
-
-    @staticmethod
-    def trailing_dressups(c, *, stop_at=None, tip=None, types=LAST_TYPES):
-        """Return `(pre_tip, stack)` for the consecutive trailing dress-ups and screw holes ending at `tip` (default
-        `c.Tip`), in bottom-to-top application order; `(tip, [])` when the tip is neither. Feature order (T415): holes
-        last, dress-ups (fillets, chamfers, edge profiles) before them, everything else before those, so a step put in
-        at `pre_tip` goes under the whole stack. A baked feature (Bake in, `op_bake`) is an ordinary step: the walk
-        stops there (`naming.kept_last_stack`)."""
-        return kept_last_stack(c.Tip if tip is None else tip, stop_at=stop_at, types=types)
 
     @staticmethod
     def _capture_edge_specs(shape, edge_names):
@@ -502,7 +484,7 @@ class FilletActions:
     def holes_off(self, c):
         """Step Body `c` back under its trailing screw holes (T415: holes last), so a dress-up goes in under them.
         Returns the captured holes for `holes_on`, or None when the Tip isn't a hole."""
-        pre, holes = self.trailing_dressups(c, types=(HOLE,))
+        pre, holes = insertion(c, "dress-up")
         if not holes or pre is None:
             return None
         captured = self.capture_dressup_stack(holes)
@@ -538,7 +520,7 @@ class FilletActions:
         c, _ = self.edit_solid(board, label)
         found = [(row, pre, stack) for row, pre, stack in bake_stacks(c) if any(of in feature_ops(f) for f in stack)]
         if not found:
-            done = [f for f in c.Group if f.TypeId in LAST_TYPES and of in feature_ops(f) and baked(f)]
+            done = [f for f in c.Group if f.TypeId in KEPT_LAST and of in feature_ops(f) and baked(f)]
             if done:
                 raise OpError(f"{done[0].Label} is already baked in on {label}", about=[bid])
             raise OpError(f"Only a fillet, chamfer, edge profile or screw hole that {label} shows can be baked in",
@@ -729,6 +711,7 @@ class FilletActions:
             board = self.body(bid)
             label = board_label(bid)
             c, fr = self.edit_solid(board, label)
+            site = begin_source_edit(c)
             tip = c.Tip
             hits, fresh = self._find_existing_dressups(c, refs, fr)
             if not fresh and len(hits) == 1:
@@ -749,6 +732,7 @@ class FilletActions:
                     if not feat.isValid() or c.Tip is None or not c.Tip.isValid() or c.Tip.Shape.isNull() or not c.Tip.Shape.Solids:
                         raise OpError(f"FreeCAD couldn't round {label}'s edges at {_mm(radius)} mm", about=[bid])
                     self.move_blind_holes(held, feat, label, bid)
+                    finish_source_edit(self, c, site)
                     self.add_edited(changed, bid, c, board)
                     continue
             if hits:
@@ -776,6 +760,7 @@ class FilletActions:
             if not f.isValid() or f.Shape.isNull() or not f.Shape.Solids:
                 raise OpError(f"FreeCAD couldn't round {label}'s edges at {_mm(radius)} mm", about=[bid])
             self.holes_on(c, bid, holes)
+            finish_source_edit(self, c, site)
             self.add_edited(changed, bid, c, board)
         return changed
 
@@ -911,6 +896,7 @@ class FilletActions:
         body, frame = self.edit_frame(board)
         if body.Tip is None or body.Tip.Shape.isNull():
             raise OpError(f"{board_label(bid)} has no solid yet", about=[bid])
+        site = begin_source_edit(body)
         holes = self.holes_off(body)                  # goes in under the screw holes (T415)
         base = body.Tip
         shape = base.Shape
@@ -967,6 +953,7 @@ class FilletActions:
         if not feat.isValid() or not full_cut(feat.Shape):
             raise OpError(f"FreeCAD couldn't cut the full width along this edge of {board_label(bid)}", about=[bid])
         self.holes_on(body, bid, holes)
+        finish_source_edit(self, body, site)
         if body is board:
             return [bid]
         import plane_fit
@@ -1025,6 +1012,7 @@ class FilletActions:
             board = self.body(bid)
             label = board_label(bid)
             c, fr = self.edit_solid(board, label)
+            site = begin_source_edit(c)
             tip = c.Tip
             hits, fresh = self._find_existing_dressups(c, refs, fr)
             if not fresh and len(hits) == 1:
@@ -1044,6 +1032,7 @@ class FilletActions:
                         if not feat.isValid() or c.Tip is None or not c.Tip.isValid() or c.Tip.Shape.isNull() or not c.Tip.Shape.Solids:
                             raise OpError(self.chamfer_refusal(bshape, bnames, size, other, label), about=[bid])
                         self.move_blind_holes(held, feat, label, bid)
+                        finish_source_edit(self, c, site)
                         self.add_edited(changed, bid, c, board)
                         continue
             if hits:
@@ -1072,6 +1061,7 @@ class FilletActions:
                 if not f.isValid() or f.Shape.isNull() or not f.Shape.Solids:
                     raise OpError(self.chamfer_refusal(shape, names, size, other, label), about=[bid])
             self.holes_on(c, bid, holes)
+            finish_source_edit(self, c, site)
             self.add_edited(changed, bid, c, board)
         return changed
 

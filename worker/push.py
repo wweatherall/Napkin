@@ -13,6 +13,7 @@ from board_kinds import (is_array_assembly, is_board, is_component, is_folder, l
                          outside_dependents, outside_pieces, outside_tip, row_answers, row_host)
 from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, board_label, rotation_from, unit, vec
 from naming import set_label
+from feature_stack import insertion, insertion_for
 
 
 CONTRACTS = [
@@ -247,7 +248,7 @@ class PushActions:
         self.group("Rectangles", "Rectangles").addObject(pl)
         return []
 
-    def _resolve_push_target(self, tgt):
+    def _resolve_push_target(self, tgt, shape=None):
         """Resolve a push_pull or new_board target dict into (world_face, n, on, pl, geom)."""
         if "rect" in tgt:
             pl = self.rect_obj(tgt["rect"])
@@ -278,7 +279,7 @@ class PushActions:
             on = pl.OnBody
             loose = any(is_folder(g) for g in pl.InList)
         elif "face" in tgt:
-            _, world_face, n = self.resolve_face(tgt["face"])
+            _, world_face, n = self.resolve_face(tgt["face"], shape)
             on = tgt["face"]["body"]
             pl, loose, geom = None, False, None
         elif "region" in tgt:
@@ -758,7 +759,7 @@ class PushActions:
         board = self.body(tgt["face"]["body"])
         self._detach_floor_cuts(board, vec(tgt["face"]["normal"]), vec(tgt["face"]["point"]))
         c, fr = self.edit_frame(board)
-        pre_tip, dressups = self.trailing_dressups(c)
+        pre_tip, dressups = insertion(c)
         if dressups and pre_tip is not None:
             captured = self.capture_dressup_stack(dressups)
             orig_tip = c.Tip
@@ -826,7 +827,7 @@ class PushActions:
             import plane_fit
             board = self.body(tgt["face"]["body"])
             c, fr = self.edit_frame(board)
-            pre_tip, dressups = self.trailing_dressups(c)
+            pre_tip, dressups = insertion(c)
             if dressups and pre_tip is not None and hasattr(pre_tip, "SSStock"):
                 captured = self.capture_dressup_stack(dressups)
                 orig_tip = c.Tip
@@ -1344,7 +1345,7 @@ class PushActions:
             body, frame = tref.edit_frame()
             if body.Tip is None or linear_row_of(body) is not None:
                 raise OpError("a shared cut needs a solid PartDesign board", about=[target.BodyId])
-            pre_tip, dressups = self.trailing_dressups(body)
+            pre_tip, dressups = insertion(body)
             captured = None
             if dressups and pre_tip is not None:
                 captured = self.capture_dressup_stack(dressups)
@@ -1396,25 +1397,25 @@ class PushActions:
         # extrudes the full un-rounded face and inserts before the dress-ups (H394, T322).
         on_hint = self._target_body_hint(tgt)
         unwrapped = None
+        source_shape = None
         if on_hint and on_hint in self.bodies():
             hint_ref = self.board(on_hint)
-            if not (outside and hint_ref.outside_mode != "after_pattern"):
-                hc, _, hpat = hint_ref.feature_target(outside=outside)
-                if hpat is not None and outside:
-                    hpre, hdress = self.trailing_dressups(hc, stop_at=hpat, tip=hc.Tip)
-                elif hpat is not None:
-                    hpre, hdress = self.trailing_dressups(hc, tip=hpat.BaseFeature)
-                else:
-                    hpre, hdress = self.trailing_dressups(hc)
+            site = insertion_for(hint_ref, outside=outside)
+            if site is not None:
+                hc, hpat, hpre, hdress = site
                 if hdress and hpre is not None:
                     captured = self.capture_dressup_stack(hdress)
                     saved_tip = hc.Tip
                     hc.Tip = hpre
                     self.doc.recompute()
                     unwrapped = (hc, hpat, saved_tip, captured)
+                    if hpat is not None and not outside:
+                        # The station still reads pattern.BaseFeature, even with the Body Tip rolled back.
+                        source_shape = hpre.Shape.copy()
+                        source_shape.transformShape(hint_ref.world_placement.toMatrix(), True)
 
         try:
-            world_face, n, on, pl, loose, geom = self._resolve_push_target(tgt)
+            world_face, n, on, pl, loose, geom = self._resolve_push_target(tgt, source_shape)
         except OpError:
             if unwrapped is not None and "face" in tgt and "region" not in tgt:
                 hc, _, saved_tip, _ = unwrapped

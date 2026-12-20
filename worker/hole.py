@@ -12,7 +12,7 @@ draws it. A through hole is `ThroughAll`, so it stays through when the board get
 A linked copy's hole goes into its definition (every copy follows), a mirror's into its source, as Push/Pull's
 cuts do (`edit_frame`); the Hole goes last, on top of every fillet, chamfer and edge profile (T415, which
 replaces H394's "under the dress-ups" and H629's exception for a hole on a dress-up's own face): a later dress-up
-goes in under the holes and a later push under both (fillet.py `trailing_dressups`), unless the hole is baked in
+goes in under the holes and a later push under both (`feature_stack.insertion`), unless the hole is baked in
 (`op_bake`). A centre off the face, or a hole that leaves the finished board's
 volume unchanged, is refused saying why (G10).
 Round sides (T336): a hole also goes into a FreeCAD Cylinder face (a dowel's side, a rounded edge), anywhere round
@@ -29,6 +29,7 @@ import Part
 
 from common import OpError, PICK_TOL, TOL, V, add_props, board_label, rotation_from, unit, vec
 from naming import set_label
+from feature_stack import begin_source_edit, finish_source_edit, walk
 
 # Wood-screw presets (William, 2026-12-09), defined once here and sent to the window in `hello` (`holes`, C06).
 # Flat-head wood screws, ASME B18.6.1: an 82 degree head (the US standard for these). Clearance is the usual
@@ -178,9 +179,9 @@ class HoleActions:
             raise OpError(f"the hole's centre isn't on that side of {label}", about=[bid])
         c, fr = self.edit_solid(board, label)
         volume_before = c.Tip.Shape.Volume       # the board as it is: what the hole must take something from (G10)
+        site = begin_source_edit(c)
         local_c = fr.pt(center)
         local_n = unit(fr.dir(n))
-        lp = self.under_row(c)                   # holes go last (T415); a row's host: before the pattern
         name = hole_label(op)
         if not flat and spec["cut"] == "countersink":
             # Avoid a point tangency between the cutter cap and the curved wall
@@ -217,7 +218,7 @@ class HoleActions:
             h.HoleCutDepth = spec["cut_depth"]
         h.Refine = True
         add_props(h, SSOp=op["id"], SSOps=op["id"])
-        self.seat_feature(c, h, lp)
+        finish_source_edit(self, c, site, h)
         self.doc.recompute()
         if not h.isValid() or h.Shape.isNull() or not h.Shape.Solids:
             status = getattr(h, "getStatusString", lambda: "")()
@@ -237,7 +238,7 @@ class HoleActions:
         old, base = feat.Shape, feat.Base[0].Shape
         held = []
         for h in [f for f in c.Group if f.TypeId == "PartDesign::Hole"]:
-            if not getattr(h, "SSOp", "") or h.DepthType != "Dimension" or not h.Profile or not _after(h, feat):
+            if not getattr(h, "SSOp", "") or h.DepthType != "Dimension" or not h.Profile or feat not in walk(h.BaseFeature):
                 continue
             sk = h.Profile[0]
             p = sk.Placement.Base
@@ -397,17 +398,6 @@ def _surface_along(shape, c, n, step=0.01):
 
 def _near(shape, p):
     return Part.Compound(shape.Faces).distToShape(Part.Vertex(p))[0]
-
-
-def _after(h, feat):
-    """Whether `feat` is in `h`'s base chain."""
-    cur, seen = h.BaseFeature, set()
-    while cur is not None and cur.Name not in seen:
-        if cur is feat:
-            return True
-        seen.add(cur.Name)
-        cur = getattr(cur, "BaseFeature", None)
-    return False
 
 
 def _outward(face, shape):
