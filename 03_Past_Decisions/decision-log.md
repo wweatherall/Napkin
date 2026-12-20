@@ -492,6 +492,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T442 | One board feature-stack API in the worker (H663 group 2, sure): plane_fit, fillet, hole... | Open |
 | T443 | One screen-space snap pipeline (H663 group 3, sure): inference.gd defines snappable ref... | Open |
 | T444 | One draft dependency solver for followers and fitted ends (H663 group 4, partial guess)... | Open |
+| T445 | your call: pick a guide look. | Open |
 
 ## Tunables
 
