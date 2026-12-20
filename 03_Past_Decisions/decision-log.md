@@ -504,6 +504,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | Open |
 | T464 | Push/Pull starts as the last pull made, Join or Separate (I123); after H672, which rewo... | Open |
 | T465 | Properties edits report 'Property changed; refresh before editing it' after the value a... | Open |
+| T466 | Trim and Subtract show which board is the cutter before you confirm (box selection has ... | Open |
 
 ## Tunables
 
