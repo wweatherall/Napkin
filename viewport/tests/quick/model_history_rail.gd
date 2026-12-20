@@ -43,7 +43,7 @@ func run() -> void:
 		and rail._fork(rail._path.find(a.id)) == b.id)
 	await _hover(branch_point)
 	harness._ok("hover widens the rail and names the branch step without restoring",
-		rail.size.x == 16 and rail._tip.visible and rail._action.text == "Move Brace"
+		rail.size.x == 16 and rail._tip.visible and rail._action.text == "Moved Brace"
 		and rail._value.text == "· " + m.measure.format_length(120) and rail.current_tick == d.id)
 	if m.shots_dir != "": await harness._shot("history-rail-branch")
 
@@ -144,7 +144,7 @@ func apply_branch() -> void:
 		panel.apply_menu.id_pressed.emit(0)
 		await harness.until(func(): return document._last_branch_notice.contains("Skipped"))
 		print("BRANCH NOTE ", document._last_branch_notice)
-		harness._ok("FreeCAD names the refused fillet in the final count", document._last_branch_notice.begins_with("Applied 0 steps") and document._last_branch_notice.contains("Round Board 1"), document._last_branch_notice)
+		harness._ok("FreeCAD names the refused fillet in the final count", document._last_branch_notice.begins_with("Applied 0 steps") and document._last_branch_notice.contains("Rounded Board 1"), document._last_branch_notice)
 		await harness.until(func(): return document.ops.back().id == copies.get(second.id))
 	await harness._wait_confirm()
 	await harness.until(func(): return document.saved_rev >= document.pending_rev)
