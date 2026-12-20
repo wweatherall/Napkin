@@ -702,13 +702,13 @@ class Model(*action_mixins()):
             srf = f.Surface
             if srf.__class__.__name__ != "Plane":
                 continue
-            if abs((p - srf.Position).dot(srf.Axis)) > PICK_TOL:     # cheap: the point isn't on this face's plane
+            if abs((p - srf.Position).dot(srf.Axis)) > PICK_TOL + 1e-9:     # cheap: the point isn't on this face's plane
                 continue
             u0, u1, v0, v1 = f.ParameterRange
             n = f.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
             if n.dot(n_want) < NORMAL_TOL:
                 continue
-            if f.distToShape(Part.Vertex(p))[0] < PICK_TOL:
+            if f.distToShape(Part.Vertex(p))[0] <= PICK_TOL + 1e-9:
                 hits.append(f)
         if not hits:
             raise OpError(f"no face of '{ref['body']}' faces {list(ref['normal'])} through {list(ref['point'])}", about=[ref["body"]])

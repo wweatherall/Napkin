@@ -36,15 +36,10 @@ class ArcActions:
         mid, end = vec(op["mid"]), vec(op["end"])
         if any(not math.isfinite(c) for p in (start, normal, mid, end) for c in p):
             raise OpError("arc needs finite points and normal")
-        origin, x, y, n, on = self.plane_from(spec)
+        origin, x, y, n, on, (mid, end) = self.project_to_plane(
+            spec, (mid, end), "arc points must lie on the drawing plane"
+        )
         u, v = mid - origin, end - origin
-        if abs(u.dot(n)) > TOL or abs(v.dot(n)) > TOL:
-            raise OpError("arc points must lie on the drawing plane")
-        # Use the same on-face projection and local sketch axes as Line.
-        if on:
-            _, source, _ = self.resolve_face(src)
-            anchor = source.Vertexes[0].Point
-            origin -= n * (origin - anchor).dot(n)
         u = V(u.dot(x), u.dot(y), 0)
         v = V(v.dot(x), v.dot(y), 0)
         if min(u.Length, v.Length, (v - u).Length) < TOL:

@@ -3,6 +3,7 @@ import json
 import math
 from pathlib import Path
 
+import Part
 from common import V
 from scenario.context import face, ok
 from test_link import run_with_timeout
@@ -74,3 +75,44 @@ def run(ctx):
         ctx.step("arc rejects " + label, ctx.FIX + base + [dict(arc, mid=mid)], lambda st, a, b: [
             ("failed without creating a drawing", st[-1]["status"] == "failed"
              and all(getattr(o, "SSLineId", "") != arc["id"] for o in ctx.S.doc.Objects), st[-1])])
+
+    # H676: a 2-point arc on a 15-degree tilted face with each point nudged 0.01 mm off the face.
+    ang = math.radians(15)
+    s15, c15 = math.sin(ang), math.cos(ang)
+    n15 = (s15, 0.0, c15)
+    def on_tilt(u, v, nudge=0.0):
+        return [950 + u * c15 + 20 * s15 + nudge * s15, v, -u * s15 + 20 * c15 + nudge * c15]
+    tilt_base = [
+        dict(id="tilt_base", type="rect", plane={"origin": [950, 0, 0], "normal": [0, 0, 1]}, size=[100, 100]),
+        dict(id="tilt_board", type="new_board", target={"rect": "tilt_base"}, distance=20, body="arc_tilt"),
+        dict(id="tilt_rot", type="rotate", targets=["arc_tilt"], centre=[950, 50, 0], axis=[0, 1, 0], angle=15),
+    ]
+    tilt_arc = dict(
+        id="tilt_arc", type="arc",
+        plane={"on": face("arc_tilt", n15, on_tilt(50, 10, 0.01))},
+        mid=on_tilt(70, 50, -0.01),
+        end=on_tilt(50, 90, 0.01),
+    )
+
+    def tilted_arc_ok(st, _before, _after):
+        sketch = next((o for o in ctx.S.doc.Objects if getattr(o, "SSLineId", "") == "tilt_arc"), None)
+        if sketch is None:
+            return [ok(st, 4)]
+        model = ctx.S.model
+        _, target_face, _ = model.resolve_face(face("arc_tilt", n15, on_tilt(50, 50)))
+        edge = Part.getShape(sketch).Edges[0]
+        p_mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2)
+        dists = [target_face.distToShape(Part.Vertex(pt))[0]
+                 for pt in (edge.Vertexes[0].Point, p_mid, edge.Vertexes[-1].Point)]
+        return [ok(st, 4),
+                ("tilted arc is fully constrained with exact 50 mm radius",
+                 sketch.FullyConstrained and abs(sketch.Geometry[0].Radius - 50.0) < 1e-6, sketch.Geometry),
+                ("all three arc points lie on the exact 15-degree face",
+                 max(dists) < 1e-6, dists)]
+
+    ctx.step("2-point arc on 15-degree face with 0.01 mm nudges", ctx.FIX + tilt_base + [tilt_arc], tilted_arc_ok)
+    ctx.step("tilted-face arc still rejects 0.05 mm off-plane mid",
+             ctx.FIX + tilt_base + [dict(tilt_arc, mid=on_tilt(70, 50, 0.05))],
+             lambda st, a, b: [
+                 ("failed without creating a drawing", st[-1]["status"] == "failed"
+                  and all(getattr(o, "SSLineId", "") != "tilt_arc" for o in ctx.S.doc.Objects), st[-1])])

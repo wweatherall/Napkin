@@ -4,12 +4,12 @@ Auto-discovered `LineActions`: each segment is a Block-constrained Sketcher line
 A simple closed outline also makes a `Part::Feature` profile (`RectId`, `SSRole=line-profile`). Region pushes
 (`region_face`, `ground_region_sheet`, `native_region`) extrude straight cells directly or slice curved faces/sheets
 (`is_ground=True` rejects unclosed loops touching the sheet's outer wire).
-Entry points: op_line, polygon_face, region_face, ground_region_sheet, native_region."""
+Entry points: op_line, project_to_plane, polygon_face, region_face, ground_region_sheet, native_region."""
 import math
 import FreeCAD as App
 import Part
 import Sketcher
-from common import OpError, TOL, V, add_props, rotation_from, unit, vec
+from common import OpError, PICK_TOL, TOL, V, add_props, rotation_from, unit, vec
 
 
 CONTRACT = {
@@ -133,18 +133,32 @@ class LineActions:
         if face.normalAt(0, 0).dot(vec(spec["normal"])) < 0: face.reverse()
         return face
 
+    def project_to_plane(self, spec, points, error):
+        """Resolve `spec` via `plane_from` and project `points` onto its exact plane.
+
+        On a board face (`on`), points from the window's mesh may sit up to `PICK_TOL`
+        off the face's exact plane (H350) and are projected onto it; otherwise points
+        must lie within `TOL` of the drawing plane.
+        """
+        origin, x, y, n, on = self.plane_from(spec)
+        limit = (PICK_TOL + 1e-9) if on else TOL
+        projected = []
+        for p in points:
+            if any(not math.isfinite(c) for c in p):
+                raise OpError(error)
+            off = (p - origin).dot(n)
+            if abs(off) > limit:
+                raise OpError(error)
+            projected.append(p - n * off)
+        return origin, x, y, n, on, projected
+
     def op_line(self, op):
-        origin, x, y, n, on = self.plane_from(op["plane"])
-        end = vec(op["end"])
+        origin, x, y, n, on, (end,) = self.project_to_plane(
+            op["plane"], (vec(op["end"]),), "line needs a finite nonzero endpoint on its plane"
+        )
         delta = end - origin
-        if any(not math.isfinite(c) for c in end) or delta.Length < TOL or abs(delta.dot(n)) > TOL:
+        if delta.Length < TOL:
             raise OpError("line needs a finite nonzero endpoint on its plane")
-        if on:
-            _, source, _ = self.resolve_face(op["plane"]["on"])
-            anchor = source.Vertexes[0].Point
-            origin -= n * (origin - anchor).dot(n)
-            end -= n * (end - anchor).dot(n)
-            delta = end - origin
         sketch = self.doc.addObject("Sketcher::SketchObject", "Line")
         sketch.Label = op["id"]
         sketch.Placement = App.Placement(origin, rotation_from(x, y, n))
