@@ -484,7 +484,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
-| T432 | Snapping and pointer feel: over-eager snap capture, jumpy movement, scroll caught under... | On the board (H655) |
 | T433 | Selection and context bugs: something deleted by itself, right-click Hide doesn't hide,... | On the board (H656) |
 | T434 | Rectangles on faces: arrow keys pick the sketch plane as they do for lines, and drawing... | On the board (H657) |
 | T435 | Components and instances, as William met them: why the top rail follows the style, why ... | On the board (H658) |

@@ -504,6 +504,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T429 | Coder work patterns and a live dashboard: who completes jobs when (bursts and breaks pe... | Done |
 | T430 | New file doesn't open: William tried twice (bundle 2026-12-19 200626) | Done |
 | T431 | Typed numbers after a pull: the typed length ignores the pulled direction, and typing s... | Done |
+| T432 | Snapping and pointer feel: over-eager snap capture, jumpy movement, scroll caught under... | Done |
 
 ## Details
 
