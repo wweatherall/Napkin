@@ -500,7 +500,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | Open |
 | T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | Open |
 | T464 | Push/Pull starts as the last pull made, Join or Separate (I123); after H672, which rewo... | Open |
-| T467 | Rectangle on a face: typed signed lengths that go off the face, and a start near anothe... | On the board (H695) |
 | T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | Open |
 | T469 | Make Unique on a copy's right-click menu; say plainly when a click picks the whole row ... | Open |
 | T470 | Live fit while drawing: a rail or panel snapped between two stiles keeps fitting them w... | Open |

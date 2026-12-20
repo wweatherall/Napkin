@@ -34,6 +34,9 @@ var last_oid := ""
 var last_meta := {}
 var tilt := TiltPlane.new()
 var lock := {}        # {} | {"axis": 0/1/2} (plane square to red/green/blue) | {"face": {body, normal, point}} (H657)
+var _support := ""    # what a first click would start on, for the tip: "on right face of b1" / "freestanding on the ground" (H695)
+var _hovering := false  # the support face is tinted
+var _off_face := false  # the drawn rectangle lies wholly off the face it started on (H695)
 var _last_face := {}  # the board face the pointer was last over before the first click: {body, normal, point}
 
 const LOCK_PLANES := ["red", "green", "blue"]
@@ -58,6 +61,9 @@ func _clear_gesture() -> void:
 	tilt.reset()
 	_set_lock({})
 	_last_face = {}
+	_support = ""
+	_hovering = false
+	_off_face = false
 	if ctx != null: ctx.view.clear_preview()
 
 
@@ -81,7 +87,30 @@ func toolbar_hint() -> String:
 func tip() -> String:
 	var base := tilt.tip("Rotated Rectangle" if rotated else "Rectangle")
 	var label := lock_label()
-	return base if label == "" else "%s\n%s" % [base, label]
+	var out := base if label == "" else "%s\n%s" % [base, label]
+	if label == "" and _support != "" and not tilt.is_active(): out += "\n" + _support
+	if _off_face: out += "\nnothing of it lies on the face: it would hang in the air, and Push/Pull could not pull it"
+	return out
+
+
+static func support_text(p: Dictionary, face_name: String) -> String:
+	"""What the first corner sits on, from a pick (H695, G13)."""
+	if not p.get("hit", false): return ""
+	if p.get("rect", "") != "": return "on a drawn profile"
+	if p.get("body", "") != "": return "on " + face_name
+	return "freestanding on the ground" if absf(Vector3(p["normal"]).z) > 0.999 else "freestanding (plane through the point)"
+
+
+static func overlaps_face(tris: PackedVector3Array, n: Vector3, origin: Vector3, x: Vector3, y: Vector3, du: float, dv: float) -> bool:
+	"""Whether a rectangle drawn in the face's plane has any of its area on the face (a grid of samples inside it)."""
+	const N := 8
+	for i in N:
+		for j in N:
+			var pt: Vector3 = origin + x * (du * (i + 0.5) / N) + y * (dv * (j + 0.5) / N)
+			for k in range(0, tris.size(), 3):
+				var q := pt - n * (pt - tris[k]).dot(n)
+				if point_in_tri(q, tris[k], tris[k + 1], tris[k + 2]): return true
+	return false
 
 
 func lock_label() -> String:
@@ -161,11 +190,28 @@ func mouse_moved(screen: Vector2) -> void:
 		_rect_drag(screen)
 	elif not tilt.mouse_moved(screen):
 		var p := _pick_start(screen)
+		_show_support(p)
 		if p.get("hit", false):
 			ctx.view.marker(p)
 			if lock.has("axis"): ctx.view.guides(p["point"], -1, int(lock["axis"]))
 		else:
 			ctx.view.hide_marker()
+
+
+func _show_support(p: Dictionary) -> void:
+	"""Say, and tint, the face the rectangle would start on, or that it is freestanding (H695)."""
+	var fname := ""
+	var on_board: bool = p.get("hit", false) and p.get("body", "") != "" and p.get("rect", "") == "" and ctx.model.has_body(p["body"])
+	if on_board: fname = _face_name({"body": p["body"], "normal": p["normal"]})
+	var text := support_text(p, fname)
+	if not lock.has("face"):
+		var want := on_board and not tilt.has_plane()
+		if _hovering and not want: ctx.view.clear_face_highlight()
+		if want: ctx.view.face_highlight(ctx.model.face_triangles({"body": p["body"], "normal": p["normal"], "point": p["point"]}))
+		_hovering = want
+	if text != _support:
+		_support = text
+		ctx.ui.refresh_tip(ctx.pick.cursor())
 
 
 func click(screen: Vector2) -> void:
@@ -193,6 +239,8 @@ func click(screen: Vector2) -> void:
 			state = {"active": true, "origin": p["point"], "n": n, "x": b[0], "y": b[1], "on": on,
 				"du": 0.0, "dv": 0.0, "rotated": false, "point_snap": false, "tilted": tilted, "xdir": xdir}
 			state["start"] = {"n": n, "on": on, "x": b[0], "y": b[1], "tilted": tilted}
+			if on != "" and p["rect"] == "" and not tilted:
+				state["face"] = {"body": on, "normal": n, "point": p["point"]}
 			stage = Stage.WIDTH
 			press_started(screen)
 	elif stage == Stage.EDGE:
@@ -230,9 +278,13 @@ func typed(txt: String) -> void:
 		commit_rect(state["du"], width * sv)
 		return
 	if parts.size() != 2: return
-	var w := absf(float(parts[0])); var h := absf(float(parts[1]))
+	# A minus flips that side's direction from where the pointer is (22,-5 goes the other way up from 22,5; H695).
+	var fw := float(parts[0]); var fh := float(parts[1])
+	var w := absf(fw); var h := absf(fh)
 	var su := 1.0 if rotated else (-1.0 if state["du"] < 0 else 1.0)
 	var sv := -1.0 if state["dv"] < 0 else 1.0
+	if fw < 0 and not rotated: su = -su
+	if fh < 0: sv = -sv
 	commit_rect(w * su, h * sv)
 
 
@@ -350,7 +402,21 @@ func _rect_drag(screen: Vector2) -> void:
 	ctx.ui.refresh_measurements()
 
 
+func _face_miss(du: float, dv: float) -> bool:
+	"""True when the rectangle began on a board's face but none of it lies on that face (H695)."""
+	var f: Dictionary = state.get("face", {})
+	if f.is_empty() or state.get("on", "") != f["body"] or not Vector3(state["n"]).is_equal_approx(f["normal"]): return false
+	if not ctx.model.has_body(f["body"]): return false
+	var tris := ctx.model.face_triangles(f)
+	if tris.is_empty(): return false
+	return not overlaps_face(tris, state["n"], state["origin"], state["x"], state["y"], du, dv)
+
+
 func _preview_rect(du: float, dv: float) -> void:
+	var miss := _face_miss(du, dv) if stage == Stage.WIDTH and not state.get("rotated", false) else false
+	if miss != _off_face:
+		_off_face = miss
+		ctx.ui.refresh_tip(ctx.pick.cursor())
 	var pts := Geo.rect_points(state["origin"], state["x"], state["y"], du, dv)
 	var tris := PackedVector3Array([pts[0], pts[1], pts[2], pts[0], pts[2], pts[3]])
 	ctx.view.preview(tris, "profile", PackedVector3Array([pts[0], pts[1], pts[1], pts[2], pts[2], pts[3], pts[3], pts[0]]), LINE_COLOR)
@@ -364,6 +430,9 @@ func _finish_rect() -> void:
 
 func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	if absf(du) < GEOMETRY_TOLERANCE_MM or absf(dv) < GEOMETRY_TOLERANCE_MM: return
+	if reuse_oid == "" and not state.get("rotated", rotated) and _face_miss(du, dv):
+		ctx.ui.show_rejection("no part of that rectangle lies on the face it started on: it would hang in the air and Push/Pull could not pull it. Try the other sign on a side, or start it further in")
+		return
 	var n: Vector3 = state["n"]
 	var is_rotated: bool = state.get("rotated", rotated)
 	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
@@ -383,6 +452,8 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 	}
 	state = {}
 	stage = Stage.IDLE
+	_off_face = false
+	_support = ""
 	tilt.reset()
 	_set_lock({})
 	ctx.view.clear_preview()

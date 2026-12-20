@@ -702,7 +702,7 @@ func _initialize() -> void:
 	rect.mouse_moved(Vector2(50, 50))
 	check("Rectangle ray intersects the tilted drawing plane in its local basis",
 		absf(rect.state["du"] + 12.5) < 1e-4 and absf(rect.state["dv"] - 7.25) < 1e-4, rect.state)
-	rect.typed("-12.375,0.125")
+	rect.typed("12.375,0.125")
 	rop = doc.ops.back()
 	check("Rectangle typed fractional and sub-millimetre sizes keep the quadrant and exact plane",
 		rop["size"] == [12.375, 0.125] and rop["corner"] == [-12.375, 0.0]

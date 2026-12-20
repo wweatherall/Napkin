@@ -173,6 +173,7 @@ func run() -> void:
 	await _check_tilted_face()
 	await _check_plane_locks()
 	await _check_face_edge_and_stick()
+	await _check_support_and_signs()
 
 
 func _check_amended_replay(id: String) -> void:
@@ -381,3 +382,49 @@ func _check_face_edge_and_stick() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("inside an entered board Up locks Rectangle's plane, not leave; Esc drops the lock, then leaves (William 202059)",
 		entered != "" and up_in_context and dropped and m.sel.context == "", [entered, up_in_context, dropped, m.sel.context, tool.lock])
+
+
+func _check_support_and_signs() -> void:
+	"""H695 (T467, William 150054 / 150554): the tip says what the rectangle sits on, a minus on a typed side flips it,
+	and a typed rectangle wholly off its support face is refused at once, not later at Push/Pull."""
+	await harness._fresh("rect_support", harness._plank(1, Vector3.ZERO, Vector3(50.8, 50.8, 600)), true)
+	await harness._view(Vector3(0, 0, 300), -30, -40, 1.6)
+	await harness._frames(2)
+	await harness.get_tree().physics_frame
+	m.set_tool("rect")
+	var tool = m.tools["rect"]
+	var eye := Geo.g2m(m.cam.global_position)
+	var xf := 50.8 if eye.x > 25.4 else 0.0
+	await harness._mouse_to(Vector3(xf, 25.4, 300))
+	var on_tip: String = tool.tip()
+	await harness._mouse_to(Vector3(-300, -300, 0))
+	var ground_tip: String = tool.tip()
+	harness._ok("the tip says the face Rectangle would start on, or that it is freestanding on the ground",
+		"face of" in on_tip and "freestanding on the ground" in ground_tip and not "freestanding" in on_tip,
+		[on_tip, ground_tip])
+
+	var corners := []
+	for combo in ["10,5", "10,-5", "-10,5"]:
+		await harness._mouse_to(Vector3(xf, 25.4, 300))
+		await harness._click(Vector3(xf, 25.4, 300))
+		await harness._type(combo + "\n")
+		var op: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
+		corners.append(op.get("corner", []))
+	harness._ok("a minus on a typed side flips that side's direction (10,5 / 10,-5 / -10,5 start from the same point)",
+		corners.size() == 3 and corners[0] == [0.0, 0.0] and corners[1] == [0.0, -5.0] and corners[2] == [-10.0, 0.0],
+		corners)
+
+	var made := 0
+	var refused := 0
+	for combo in ["10,20", "10,-20", "-10,20", "-10,-20"]:
+		var before: int = m.doc.ops.size()
+		m.rejections.reject_note = ""
+		await harness._mouse_to(Vector3(xf, 25.4, 600))
+		await harness._click(Vector3(xf, 25.4, 600))
+		await harness._type(combo + "\n")
+		if m.doc.ops.size() > before: made += 1
+		else:
+			refused += 1
+			await harness._key(KEY_ESCAPE)
+	harness._ok("a typed rectangle wholly past the top edge is refused before it is made; the ones back on the face are made",
+		made >= 1 and refused >= 1, [made, refused])
