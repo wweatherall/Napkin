@@ -1,0 +1,1 @@
+H687: crossing-selecting the panel array and left stile then Solid Tools > Trim confirmed, but Properties showed array width decreased 22 1/2 to 22 1/4 while stile had no added feature. Need visible cutter/target role and choice, especially when selecting with a box. Undid the trim.

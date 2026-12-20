@@ -1,0 +1,30 @@
+{
+	"app_hash": "284c6608",
+	"camera": {
+		"dist": 2.0,
+		"pitch_deg": -26.0,
+		"target": [
+			0.25,
+			0.200000002980232,
+			-0.150000005960464
+		],
+		"yaw_deg": -38.0
+	},
+	"context": "",
+	"model_path": "/Users/Will/Library/Mobile Documents/com~apple~CloudDocs/Five Panel Door Trial:Users:Will:Sites:comitatus:08_Code_Bases:.worktrees:Napkin:h687:probes:H687-five-panel-door/.napkin/Five Panel Door Trial:Users:Will:Sites:comitatus:08_Code_Bases:.worktrees:Napkin:h687:probes:H687-five-panel-door.FCStd",
+	"open_panel": "",
+	"selected_edges": [],
+	"selected_faces": [],
+	"selected_groups": {
+
+	},
+	"selection": [],
+	"tool": "push",
+	"units": "in-frac:1/16",
+	"variant": "separate",
+	"window_size": [
+		1280,
+		800
+	],
+	"worker_hash": "8ab31cb327af3431d25bc72f7014c329"
+}

@@ -1,0 +1,1 @@
+H687: hid stiles/panels, drew 3" x 3/4" on the exposed end of one arrayed 4" mid rail. Rectangle tooltip said changes 4 linked boards. Chose Push/Pull > Join into one solid, typed 5". FreeCAD confirmed but only the nearest mid rail acquired a tenon; other three remain plain. Expected all array members to gain matching tenons.

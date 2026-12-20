@@ -1,0 +1,1 @@
+H687 panel blank: Rectangle snapped to inner bottom rail corner, entered 22",10" and profile appeared to fill opening. Pull 3/4" rejected: drawn profile no longer overlaps its support face. Intended a separate panel supported on ground or a coplanar free rectangle; UI does not distinguish attached rectangle and independent profile clearly.

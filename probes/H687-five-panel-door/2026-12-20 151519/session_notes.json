@@ -1,0 +1,33 @@
+{
+	"mismatches": [],
+	"rejections": [
+		{
+			"message": "r7_63c0ef2b9f1031069c52832dd51ecd4e: no face of 'b1_a24d222085837e8bbdc19d3542777fe7' faces [0.0, 0.0, 1.0] through [82.647, 1759.329, 44.5]",
+			"t_ms": 933048
+		},
+		{
+			"message": "nb4_355695fc6efc1ed8df11c7966ce1be6c: the drawn profile no longer overlaps its support face",
+			"t_ms": 1240414
+		},
+		{
+			"message": "pr2_63ec340dfc02a2cf97e261b6631ca4bd: ValueError: Property changed; refresh before editing it",
+			"t_ms": 1433698
+		},
+		{
+			"message": "pr4_86ef9b4d6a550bb8286d9ced3a829c9f: ValueError: Property changed; refresh before editing it",
+			"t_ms": 1434332
+		},
+		{
+			"message": "pr6_93a46c6b1312e5c648f7fe5e37d54db2: ValueError: Property changed; refresh before editing it",
+			"t_ms": 1546747
+		},
+		{
+			"message": "pr8_2f0f515b94a187480f2f03994f537cc9: ValueError: Property changed; refresh before editing it",
+			"t_ms": 1586836
+		},
+		{
+			"message": "pr10_6fd3114fa833813a70dd20b8c016b991: ValueError: Property changed; refresh before editing it",
+			"t_ms": 1588114
+		}
+	]
+}

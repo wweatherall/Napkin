@@ -1,0 +1,1 @@
+H687 GUI door trial: rectangle started on stile near top inner edge; typed 22",5" expecting a spanning rail aligned to top end, but rejected with no face of Board 1 through point. Opposite signed height previously produced the same outward rectangle. Need an obvious plane and direction lock or snap preview for exact rectangles.

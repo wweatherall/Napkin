@@ -1,0 +1,13 @@
+{
+	"mismatches": [],
+	"rejections": [
+		{
+			"message": "r7_63c0ef2b9f1031069c52832dd51ecd4e: no face of 'b1_a24d222085837e8bbdc19d3542777fe7' faces [0.0, 0.0, 1.0] through [82.647, 1759.329, 44.5]",
+			"t_ms": 933048
+		},
+		{
+			"message": "nb4_355695fc6efc1ed8df11c7966ce1be6c: the drawn profile no longer overlaps its support face",
+			"t_ms": 1240414
+		}
+	]
+}

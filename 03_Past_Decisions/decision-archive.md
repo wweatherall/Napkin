@@ -531,6 +531,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T456 | Every pixel preference in points (William, 2026-12-20: 'make them all points ... | Done |
 | T459 | The hopper picture says why each job sits where it is (William, 2026-12-20: the watcher... | Done |
 | T461 | A Napkin Assembly launcher like Napkin.app: click it and it builds from main when main ... | Done |
+| T463 | A user's trial: Codex builds a 5-panel door with through tenons and chamfered panel edg... | Done |
 
 ## Details
 
