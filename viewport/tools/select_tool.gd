@@ -115,7 +115,7 @@ func click(screen: Vector2) -> void:
 
 
 func _click(screen: Vector2, native_double: bool) -> void:
-	anchor = screen; pressed = true; dragging = false; _leave_on_release = false
+	anchor = screen; pressed = true; dragging = false; _leave_on_release = 0
 	before = ctx.selection.ids()
 	before_edges = ctx.selection.edges()
 	before_faces = ctx.selection.faces()
@@ -136,7 +136,7 @@ func _click(screen: Vector2, native_double: bool) -> void:
 	if unit.is_empty():
 		if not additive:
 			ctx.selection.set_ids([])
-			_leave_on_release = ctx.selection.context() != "" and not _in_entered_screen_rect(screen)
+			_leave_on_release = levels_outside(screen)
 		return
 	var ids: Array = unit["bodies"].duplicate()
 	if ids.has(bid):
@@ -162,7 +162,7 @@ var anchor := Vector2.ZERO
 var pressed := false
 var dragging := false
 var additive := false
-var _leave_on_release := false
+var _leave_on_release := 0      # levels a plain click on empty space leaves when let go (T317, T433)
 var before: Array = []
 var before_edges: Array = []
 var before_faces: Array = []
@@ -179,7 +179,7 @@ func reset() -> void:
 	_last_part = {}
 	_hover_key = []
 	_hover_tris = PackedVector3Array()
-	_leave_on_release = false
+	_leave_on_release = 0
 	pressed = false; dragging = false
 	ctx.view.clear_selection_box()
 
@@ -188,12 +188,30 @@ func _show_box(screen: Vector2) -> void:
 	ctx.view.selection_box(anchor, screen)
 
 
-func _in_entered_screen_rect(screen: Vector2) -> bool:
+func levels_outside(screen: Vector2) -> int:
+	"""How many entered levels, the current one first, a click at `screen` falls outside of. A level's extent is its
+	boards' rectangle on screen, as SketchUp's is its bounding box: a click outside the group and its parent leaves
+	both at once (T433); one inside the parent but outside the group leaves just the group."""
+	var n := 0
+	for level in range(ctx.selection.depth(), 0, -1):
+		if _on_screen_rect(screen, ctx.selection.level_bodies(level)): break
+		n += 1
+	return n
+
+
+func leave_outside(screen: Vector2) -> int:
+	"""Another tool's click that did nothing (T433): leave the levels it falls outside of, as Esc would. Returns how many."""
+	var n := levels_outside(screen)
+	if n > 0: ctx.selection.leave(n)
+	return n
+
+
+func _on_screen_rect(screen: Vector2, bodies: Array) -> bool:
 	var lo := Vector2(INF, INF)
 	var hi := -lo
 	var any := false
-	for b in ctx.model.body_ids():
-		if not ctx.selection.in_context(b) or ctx.selection.is_hidden(b): continue
+	for b in bodies:
+		if ctx.selection.is_hidden(b): continue
 		for v in ctx.model.triangles(b):
 			var p := ctx.pick.project(v)
 			if p["behind"]: continue
@@ -213,9 +231,9 @@ func release(screen: Vector2) -> void:
 			for b in before:
 				if not ids.has(b): ids.append(b)
 		ctx.selection.set_ids(ids, true)
-	elif _leave_on_release:
-		ctx.selection.leave()
-	_leave_on_release = false
+	elif _leave_on_release > 0:
+		ctx.selection.leave(_leave_on_release)
+	_leave_on_release = 0
 	pressed = false; dragging = false
 	ctx.view.clear_selection_box()
 

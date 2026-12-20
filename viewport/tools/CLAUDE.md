@@ -83,7 +83,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   Double-click enters an edit level or isolates the clicked linked instance (I69). Inside a board (I93), a click
   picks an edge within the edge snap radius or the face under the cursor. Fast repeats pick the incident or
   adjacent faces, then the whole board. Cmd-click toggles a pick. Esc cancels a box or clears geometry before
-  leaving, and a plain click on empty space outside the entered level's screen rectangle clears and leaves. Delete acts on the reusable board and drawing selection (T34).
+  leaving, and a plain click on empty space outside the entered level's screen rectangle clears and leaves: every level it falls outside of at once (T433, `levels_outside`; `leave_outside` does the same for another tool's unused click). Delete acts on the reusable board and drawing selection (T34).
 - `paint_tool.gd` (no key yet, Q14; context-only, H065): paints the Wood menu's wood; a linked board paints its family. T turns grain.
 - `rect_tool.gd` (R): click a face or the ground, then click or type `width, height` (or press-and-drag, I43). Its
   second corner ignores snaps that would leave a side at zero (I44). Its plane (H657, SketchUp's keys): Right / Left / Up
@@ -177,7 +177,8 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   `Shift+Tab` back; I107), shifting the board under the cursor; Move/Copy reset to grab after each move, Mirror starts at
   the mirror plane and remembers its choice while Move stays active (cleared on model switch). Cursor shows open hand
   over a grabbable object (`CURSOR_CAN_DROP`), closed hand while held (`CURSOR_DRAG`). Ctrl/Option toggles copy; Shift
-  toggles mirror (I12c); arrows cycle axis lock → plane lock → free.
+  toggles mirror (I12c); arrows cycle axis lock → plane lock → free (mirroring a board: axis lock → free, since the
+  lock is the mirror plane's axis and a plane lock would change nothing, T433).
   After a copy: `5x` / `*5` for an array, `/5` to spread copies; a plain number right after a move changes its
   distance (`_amend_last_move`). Mirroring can use any face's plane (T27).
 - `rotate_tool.gd` (Q, T297, H370), SketchUp's protractor: click the centre (Move's snaps; the protractor lies on the

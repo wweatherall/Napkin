@@ -383,3 +383,104 @@ func _click_outside_leaves_group() -> void:
 	await harness._click_at(Vector3(150, 250, 0))
 	harness._ok("T317 plain click on empty space outside the group leaves to top level and clears selection",
 		m.sel.context == "" and m.sel.selection.is_empty(), [m.sel.context, m.sel.selection])
+
+	await _context_clicks_t433(b1, harness.id("b2"))
+
+
+func _right_click_at(p_model: Vector3) -> void:
+	"""A right click in place: press and release where the pointer is, no motion between (T433)."""
+	var s: Vector2 = await harness._mouse_to(p_model)
+	var events := []
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_RIGHT; ev.pressed = pressed
+		ev.position = s; ev.global_position = s
+		events.append(ev)
+	await harness._deliver(events, null, 1)
+
+
+func _view_menu_pick(tag: String) -> bool:
+	"""Pick an item of the view's right-click menu by its command, as a person's click would; false if it's not there."""
+	var menu: PopupMenu = m.menus.view_menu
+	if menu == null or not menu.visible: return false
+	for i in menu.item_count:
+		var id := menu.get_item_id(i)
+		if m.menus.VIEW_MENU[id].size() > 1 and m.menus.VIEW_MENU[id][1] == tag and not menu.is_item_disabled(i):
+			menu.hide()
+			await harness._menu_settle()
+			menu.id_pressed.emit(id)
+			return true
+	menu.hide()
+	return false
+
+
+func _context_clicks_t433(b1: String, b2: String) -> void:
+	# T433 (bundles 202121, 202742, 203226, 201529): right-click Hide, clicking outside a level in any tool, Mirror's
+	# arrow lock, and Delete saying what it did.
+	await harness._view(Vector3(150, 25, 0), 0, -80, 1.4)
+	m.set_tool("select")
+	m.sel.set_selection([])
+	await harness._orbit_by(20.0, 4)
+	harness._ok("T433 a right drag (an orbit) opens no menu", m.menus.view_menu == null or not m.menus.view_menu.visible)
+	await harness._view(Vector3(150, 25, 0), 0, -80, 1.4)
+	await _right_click_at(Vector3(50, 25, 18))
+	harness._ok("T433 right-clicking an unselected board selects what a click would (its group) and opens the menu",
+		m.menus.view_menu != null and m.menus.view_menu.visible and m.sel.selection.has(b1) and m.sel.selection.has(b2),
+		m.sel.selection)
+	var picked := await _view_menu_pick("hide")
+	await harness._wait_wave()
+	harness._ok("T433 the menu's Hide hides the whole selection, as H does (202121)",
+		picked and m.sel.is_hidden(b1) and m.sel.is_hidden(b2), [picked, m.sel.body_hidden])
+	if m.doc.ops.back().type == "hide":
+		await harness._key_cmd(KEY_Z)
+		await harness._wait_wave()
+	if m.menus.view_menu != null: m.menus.view_menu.hide()
+	m.sel.set_selection([])
+
+	# Clicking empty space outside the entered level, in a tool that does nothing with the click, leaves it (202742)
+	m.sel.leave_levels(9)
+	await harness._double_click_at(Vector3(50, 25, 18))
+	await harness._key(KEY_P)
+	await harness._click_at(Vector3(150, 25, 9))
+	harness._ok("T433 Push/Pull: a click in the gap inside the group's rectangle stays inside", m.sel.context.begins_with("assembly:"),
+		m.sel.context)
+	await harness._click_at(Vector3(150, 250, 0))
+	harness._ok("T433 Push/Pull: a click on empty space outside the group leaves it, as Esc does",
+		m.sel.context == "" and m.doc.ops.back().type != "push_pull", m.sel.context)
+	m.set_tool("select")
+	await harness._double_click_at(Vector3(50, 25, 18))
+	await harness._key(KEY_R)
+	await harness._click_at(Vector3(150, 250, 0))
+	harness._ok("T433 Rectangle: a click on empty space starts a rectangle and stays inside (the push-back's example)",
+		m.sel.context.begins_with("assembly:") and m.tools["rect"].in_gesture(), m.sel.context)
+	await harness._key(KEY_ESCAPE)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("T433 Esc then leaves", m.sel.context == "", m.sel.context)
+
+	# Mirror's arrow lock: Right locks the plane square to red; a second Right frees it, with no plane grid (203226)
+	m.set_tool("select")
+	m.sel.leave_levels(9)
+	m.sel.set_selection([])
+	await harness._click_at(Vector3(50, 25, 18))
+	await harness._key(KEY_M)
+	await harness._drag_to(Vector3(100, 25, 9), 6)       # M on a selection picks it up at once; a click would drop it
+	await harness._key_state(KEY_SHIFT, true)
+	await harness._key_state(KEY_SHIFT, false)
+	var move = m.tools["move"]
+	await harness._key(KEY_RIGHT)
+	var first: String = move.state.get("lock_mode", "")
+	await harness._key(KEY_RIGHT)
+	harness._ok("T433 mirroring, the arrows go axis lock then free, never a plane lock with its grid",
+		move.mirror and move.in_gesture() and first == "axis" and move.state.get("lock_mode", "") == "free",
+		[move.mirror, move.in_gesture(), first, move.state.get("lock_mode", "")])
+	await harness._key(KEY_ESCAPE)
+
+	# Delete says what it did (201529: Backspace on the selected rail deleted it, silently)
+	m.set_tool("select")
+	m.sel.set_selection([b1])
+	await harness._key(KEY_BACKSPACE)
+	harness._ok("T433 Delete names what went and how to get it back", m.status.label.text.begins_with("Deleted 1 piece"),
+		m.status.label.text)
+	if m.doc.ops.back().type == "delete":
+		await harness._key_cmd(KEY_Z)
+		await harness._wait_wave()

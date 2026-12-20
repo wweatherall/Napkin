@@ -2,7 +2,7 @@ extends "res://tools/tool.gd"
 ## Move (M) picks up the selection or lets you grab a point on a board (or a hole's wall: the hole).
 ## Move the cursor, then click or type a distance.
 ## Ctrl/Option toggles copy, Shift toggles mirror (the board flips across the plane halfway to the cursor).
-## Arrows cycle axis lock -> plane lock -> free. After a copy: 5x, x5, *5 or 5* for an array, /5 to spread copies.
+## Arrows cycle axis lock -> plane lock -> free (mirroring a board: axis lock -> free, T433). After a copy: 5x, x5, *5 or 5* for an array, /5 to spread copies.
 ##
 ## Context-only: uses only `ctx` and `Geo` (never Main or inference). Consumes selection when grab point belongs to it.
 ## Entry points: commit_move, commit_mirror_move.
@@ -164,6 +164,11 @@ func key(e: InputEventKey) -> bool:
 		return true
 	if state.get("active", false) and ((not mirror or not state.get("cut", {}).is_empty()) \
 			and perp_lock_key(e, state, state.get("face_normal", Vector3.ZERO)) or axis_lock_key(e, state)):
+		if mirror and state.get("cut", {}).is_empty() and state.get("lock_mode", "free") == "plane":
+			# A mirror's arrow lock is its plane's axis (red: the plane square to red). A plane lock would change
+			# nothing and draw its grid at the grab point, read as left over (T433, 203226): the arrows go axis, free.
+			state["lock"] = -1
+			state["lock_mode"] = "free"
 		_move_move(ctx.pick.cursor())
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true

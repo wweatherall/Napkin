@@ -42,10 +42,10 @@ One subject per decision; the Decisions column is generated.
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, A60, A62, A63, A64, A65, A66, A67, A68, A69, A70, A71, A72, I38, I42, I54, I55, I78, U01, U02, U03, U04, U06, U07, U08, U09 |
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111 |
-| Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107 |
+| Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I12c, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108 |
-| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, U05, W10, W11, W12, W14 |
+| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, I106, P06 |
@@ -239,6 +239,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I102 | Rotate turns only Placements; a live fit follows a turn of its board or its target, and... | Active |
 | I103 | One kind of group, no separate Component or Assembly: (1) a cut reaches every board of ... | Active |
 | I107 | Snap cycling in Move, Copy and Mirror: Tab (Shift+Tab back; chosen after the H538 key audit) cycles w... | Active |
+| I115 | Clicking out of an edit level: a plain click on empty space leaves every entered level ... | Active |
+| I116 | Mirror's arrow lock: while Move mirrors boards, an arrow locks the mirror plane's axis ... | Active |
 
 ### Snapping
 
@@ -280,6 +282,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I96 | Toolbar icons (William's picks, 2026-12-06): Opus for Select, Line, Push/Pull, Move, Un... | Active |
 | I97 | Tool variants are picked from a small down arrow beside the toolbar button, on four too... | Active |
 | I113 | A zoom in keeps the point under the cursor under it, even where the distance stops at i... | Active |
+| I114 | Right-click in the view opens a menu: a right press and release with no motion between ... | Active |
 | U05 | The toolbar shows icons, not words, for density; each tooltip gives the tool's name and... | Active |
 | W10 | Lighting toned down (filmic tone mapping, lower sun and ambient). | Active |
 | W11 | Highlights and drafts that lie on a face are drawn with a small depth bias in their sha... | Active |
@@ -484,7 +487,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
-| T433 | Selection and context bugs: something deleted by itself, right-click Hide doesn't hide,... | On the board (H656) |
 | T437 | Tenons: mirroring a tenon across the middle of another board didn't work, and William c... | On the board (H660) |
 | T438 | Guide looks: a proposal with five different looks for guidelines, keeping that they fee... | On the board (H661) |
 | T439 | Cut the tests outside the app down to what P113 protects: sort every check in comitatus... | On the board (H662) |

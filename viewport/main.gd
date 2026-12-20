@@ -579,7 +579,13 @@ func tool_move(screen: Vector2) -> void:
 
 func tool_click(screen: Vector2) -> void:
 	if tool != "move": tools["move"].last_oid = ""
+	var before := [sel.context, doc.ops.size(), sel.selection.duplicate()]
 	tools[tool].click(screen)
+	# A click the tool didn't use (nothing started, made or picked), outside the entered level, leaves it as Esc does
+	# (T433). A drawing tool's click on empty space starts drawing, so it stays inside; Select has its own rule.
+	if tool != "select" and sel.context != "" and before == [sel.context, doc.ops.size(), sel.selection] \
+			and not tools[tool].in_gesture():
+		tools["select"].leave_outside(screen)
 	measure.update()
 
 
@@ -633,7 +639,7 @@ func _on_context_changed() -> void:
 	_apply_context()
 	level_trail.display(sel.context_path())
 	if sel.context == "": ui_hint.text = _hint_of(tool)
-	else: ui_hint.text = "Up or Esc goes up one level"
+	else: ui_hint.text = "Up or Esc goes up one level; a click on empty space outside leaves it"
 
 
 func _on_hidden_changed(by_op: bool) -> void:
@@ -990,6 +996,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if properties.handle_reference_input(e, infer): return
 	if (e is InputEventPanGesture or e is InputEventMagnifyGesture) and _repeat_gesture(e):
 		return       # Godot 4.6 hands an injected gesture over twice in the same frame (seen in tests); act once
+	menus.view_right_button(e)        # a right click in place opens the view's menu; the camera still gets the button (T433)
 	var distance_before: float = camera_rig.dist
 	if camera_rig.handle_input(e):
 		if camera_rig.dist != distance_before:

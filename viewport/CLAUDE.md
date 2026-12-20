@@ -141,7 +141,10 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - Typed values (`measure_box.gd`): `apply_vcb` keeps Move's count syntax (`3x`, `/3`) for the tool; a length is worked out by
   `units.gd` at once and handed to the tool in mm; only what it declines waits for a `length` reply.
 - Context: from outside, a board stands for its assembly or array row (`unit_of`); double-click with Select enters
-  one (`enter_context_of`, the rest greyed and unpickable), Esc leaves. Inside an entered array a moved copy leaves
+  one (`enter_context_of`, the rest greyed and unpickable), Esc leaves. A plain click on empty space outside the
+  entered level leaves every level whose boards' screen rectangle it falls outside of (T433, SketchUp): in Select,
+  and in any tool the click did nothing in (main.gd `tool_click`: no op, no selection change, no gesture started);
+  a drawing tool's click on empty space starts drawing, so it stays inside. Inside an entered array a moved copy leaves
   the row (op `"detach": true`, I32); a board pushed out inside an assembly joins it (op `"assembly"`). Inside a
   mirror group the plane shows and moving the copy moves the original reflected.
 - Geometric selection (I93): inside a board, `ctx.selection.edges()` returns `{body, a, b}` references and
@@ -149,7 +152,10 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   independent of the board and drawing IDs read by `ctx.selection.ids()`. The presenter resolves them against
   the current tessellation and uses blue line strips and the selection tint. Face regions follow connected planar
   triangles. Curved boundaries use the segments in the mesh export.
-- Selection (T34): Select drags right for enclosed units, left for crossing units; Shift adds. Move on a selected board uses the whole selection (copy/mirror too); a copy of every board of an assembly makes a new assembly (`_whole_assemblies`); 3x / /3 makes a row of linked assemblies with editable spacing (T58, I52). Enter the row, then an assembly; moving a copied assembly inside the row detaches all its positions while keeping shape links (I53). Delete / Backspace (I48): once the measurements box is clicked or typed in (`typing`), they edit it, even emptied, until a click in the view or a new selection; otherwise they delete in one op, in any tool: mid-move what's being moved, else the selection (Edit > Delete has no menu key). Deleted IDs follow ops immediately, suppressing confirmed and draft collisions even with Hidden geometry on. Deleting an entered row's original promotes a survivor and keeps the entered context with it (I46). Cached undo/redo states restore relationship metadata as well as geometry.
+- Selection (T34): Select drags right for enclosed units, left for crossing units; Shift adds. Move on a selected board uses the whole selection (copy/mirror too); a copy of every board of an assembly makes a new assembly (`_whole_assemblies`); 3x / /3 makes a row of linked assemblies with editable spacing (T58, I52). Enter the row, then an assembly; moving a copied assembly inside the row detaches all its positions while keeping shape links (I53). Delete / Backspace (I48): once the measurements box is clicked or typed in (`typing`), they edit it, even emptied, until a click in the view or a new selection; otherwise they delete in one op, in any tool: mid-move what's being moved, else the selection (Edit > Delete has no menu key), and the status says what went and that ⌘Z brings it back (T433). Deleted IDs follow ops immediately, suppressing confirmed and draft collisions even with Hidden geometry on. Deleting an entered row's original promotes a survivor and keeps the entered context with it (I46). Cached undo/redo states restore relationship metadata as well as geometry.
+- Right-click in the view (T433, `menus.view_right_button` / `open_view_menu`): a right press and release with no
+  motion between opens a small menu (Hide, Delete, Unhide all, Leave this level); a right drag still orbits. Over an
+  unselected board it first selects what a Select click would; its items run the same `menus.run` commands as the keys.
 - Hide (T28, I37): H hides the selection (else the board under the cursor), Shift+H unhides all; Edit > Unhide
   selected / last; View > Hidden geometry ghosts hidden boards (pickable, to unhide one). The hidden set comes
   from `ops` (`hidden_boards()`, applied in the presenter's `apply_context`), so hide and its undo show at once; `is_hidden`

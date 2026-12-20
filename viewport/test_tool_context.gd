@@ -115,7 +115,7 @@ const ALLOW := {
 	"model": ["body_ids", "drawing_ids", "drawing", "has_body", "triangles", "face_at", "adjacent_faces", "profile", "stock_frame", "unit_triangles", "cut_at",
 			  "cut_triangles", "circle_geometry", "polygon_geometry", "lines_on", "drawn_region", "board_name", "edges", "fillets", "face_triangles", "face_edges", "edge_segments", "whole_edge", "active_fits"],
 	"selection": ["ids", "edges", "faces", "set_parts", "entered_board", "context", "assembly_of", "members_of", "has_siblings", "attached_descendants", "unit_of", "in_context", "is_hidden",
-				  "context_assembly", "outside_push_scope", "cut_reach", "edit_blocked", "set_ids", "enter", "leave"],
+				  "context_assembly", "outside_push_scope", "cut_reach", "edit_blocked", "set_ids", "enter", "leave", "depth", "level_bodies"],
 	"document": ["next_id", "op", "is_last", "append", "begin_amend", "remove"],
 	"view": ["preview", "mirror_preview", "clear_preview", "marker", "hide_marker", "guides", "clear_guides",
 			 "dashed", "clear_dashed", "preview_guide", "selection_box", "clear_selection_box", "face_highlight",
@@ -540,6 +540,35 @@ func _initialize() -> void:
 	pres.body_tris.b3.append_array(screen_tri)
 	check("behind-camera vertices reject enclosure but allow a separate visible crossing triangle",
 		select.box_ids(start, finish).is_empty() and select.box_ids(finish, start) == ["b3"])
+
+	# T433: a click on empty space leaves every entered level it falls outside of, the current one first (SketchUp)
+	var on_screen := func(pixels: Array) -> PackedVector3Array:
+		var out := PackedVector3Array()
+		for pixel in pixels:
+			var r: Dictionary = ctx.pick.ray(pixel)
+			out.append(r.origin + r.direction * 500.0)
+		return out
+	pres.body_tris = {"b1": on_screen.call([Vector2(100, 100), Vector2(200, 100), Vector2(150, 200)]),
+					  "b2": on_screen.call([Vector2(300, 100), Vector2(400, 100), Vector2(350, 200)])}
+	var model_level := {"kind": "model", "id": "", "label": "Model"}
+	var row_level := {"kind": "row", "id": "b1", "label": "Array of 2"}
+	sel.update_level_paths({"b1": [model_level, row_level, {"kind": "component", "id": "b1", "label": "Board"}],
+							"b2": [model_level, row_level, {"kind": "component", "id": "b2", "label": "Board"}]})
+	sel.context = "component:b1"
+	check("T433 two levels entered: the row and the board", ctx.selection.depth() == 2 and ctx.selection.level_bodies(1).size() == 2
+		and ctx.selection.level_bodies(2) == ["b1"], [sel.context, ctx.selection.depth(), ctx.selection.level_bodies(1)])
+	paint_infer.hit = {"hit": false}
+	check("T433 inside the board's rectangle is no level outside", select.levels_outside(Vector2(150, 150)) == 0)
+	check("T433 between the boards: outside the board, inside the row", select.levels_outside(Vector2(250, 120)) == 1)
+	select.click(Vector2(250, 120)); select.release(Vector2(250, 120))
+	check("T433 so a click there leaves just the board", sel.context == "row:b1", sel.context)
+	sel.context = "component:b1"
+	select.click(Vector2(600, 400)); select.release(Vector2(600, 400))
+	check("T433 a click outside them all goes straight back to Model, as SketchUp closes every group", sel.context == "", sel.context)
+	sel.context = "component:b1"
+	check("T433 another tool's unused click leaves the same way", select.leave_outside(Vector2(600, 400)) == 2 and sel.context == "")
+	sel.update_level_paths({})
+	sel.context = ""
 
 	# Circle runs without Main too: centre click, radius from the ray, the op through the document (T88 step 3).
 	var cinfer := CircleInference.new()

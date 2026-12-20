@@ -421,6 +421,36 @@ func enter_context_of(bid: String) -> void:
 	context_changed.emit()
 
 
+func entered_depth() -> int:
+	"""How many levels are entered (0 at Model). Without level paths (stand-ins) an entered context counts as one."""
+	if context == "": return 0
+	return maxi(context_path().size() - 1, 1)
+
+
+func level_bodies(index: int) -> Array:
+	"""The boards inside entered level `index` (1 = the outermost, entered_depth() = the current one): what a click
+	outside it is measured against (T433). Without level paths, the current context's boards."""
+	var path := context_path()
+	if index < 1 or index >= path.size():
+		if index != entered_depth(): return []
+		return shown_boards.map(func(b): return String(b["id"])).filter(func(b): return in_context(b))
+	var key := _level_key(path[index])
+	return _level_paths.keys().filter(func(b):
+		var p: Array = _level_paths[b]
+		return p.size() > index and _level_key(p[index]) == key)
+
+
+func leave_levels(count: int) -> void:
+	"""Leave `count` levels at once (a click outside them all, T433); Esc leaves one."""
+	if count <= 0 or context == "": return
+	if _paths_by_context.has(context):
+		go_to_level(maxi(context_path().size() - 1 - count, 0))
+		return
+	for i in count:
+		if context == "": return
+		leave_context()
+
+
 func leave_context() -> void:
 	if _paths_by_context.has(context):
 		go_to_level(context_path().size() - 2)
@@ -617,3 +647,6 @@ func delete_selected() -> void:
 	refresh_hidden()
 	hidden_changed.emit(true)
 	doc.sync()
+	# Said, as Hide is: Delete / Backspace acts at once, so the status names what went and how to get it back (T433)
+	var n := ids.size()
+	say.emit("Deleted %d %s (Delete key). ⌘Z brings %s back" % [n, "piece" if n == 1 else "pieces", "it" if n == 1 else "them"])

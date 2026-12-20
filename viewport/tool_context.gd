@@ -371,9 +371,17 @@ class SelectionCapability extends _Capability:
 		"""Enter the assembly or array this board is in (Select's double-click)."""
 		_sel.enter_context_of(body)
 
-	func leave() -> void:
-		"""Leave the entered assembly, row or component one level."""
-		_sel.leave_context()
+	func leave(levels := 1) -> void:
+		"""Leave the entered assembly, row or component: one level (Esc), or several (a click outside them all, T433)."""
+		_sel.leave_levels(levels)
+
+	func depth() -> int:
+		"""How many levels are entered (0 at Model)."""
+		return _sel.entered_depth()
+
+	func level_bodies(index: int) -> Array:
+		"""The boards inside entered level `index`, 1 the outermost, depth() the current one."""
+		return _sel.level_bodies(index)
 
 
 # ---------------------------------------------------------------- the op list (document.gd)

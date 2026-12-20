@@ -586,6 +586,65 @@ func update_menu_checks() -> void:
 	NativeMenu.set_item_checked(menus["View"], 2, _selection.show_hidden)
 
 
+# ---------------- the view's right-click menu (T433) ----------------
+## A right click in the view (press and release in place; a right drag still orbits, camera_rig.gd) opens this menu,
+## as SketchUp's context menu does. Over a board that isn't selected it first selects what a Select click would
+## (the board's group, array row or the board itself); its items then act on the whole selection, the same commands
+## as their keys.
+const VIEW_MENU := [["Hide (H)", "hide"], ["Delete (⌫)", "delete"], [], ["Unhide all (⇧H)", "unhide_all"],
+	["Leave this level (Esc)", "leave"]]
+const RIGHT_CLICK_PX := 4.0        # how far the pointer may move between press and release for it to be a click
+var view_menu: PopupMenu = null
+var _right_at := Vector2(-1, -1)   # where the right button went down, while it's down
+var _right_moved := 0.0            # how far the pointer has moved since (an orbit's motion may not change its position)
+
+
+func view_right_button(e: InputEvent) -> void:
+	"""Watch the right button (the camera gets it too): let go where it went down, unmoved, opens the menu there."""
+	if e is InputEventMouseMotion:
+		if _right_at.x >= 0.0: _right_moved += e.relative.length()
+		return
+	var mb := e as InputEventMouseButton
+	if mb == null or mb.button_index != MOUSE_BUTTON_RIGHT: return
+	if mb.pressed:
+		_right_at = mb.position
+		_right_moved = 0.0
+		return
+	var was := _right_at
+	_right_at = Vector2(-1, -1)
+	if was.x >= 0.0 and _right_moved <= RIGHT_CLICK_PX and mb.position.distance_to(was) <= RIGHT_CLICK_PX:
+		open_view_menu(mb.position, m.pick(mb.position).get("body", ""))
+
+
+func open_view_menu(screen: Vector2, body: String) -> void:
+	if body != "" and _selection.in_context(body) and not _selection.is_hidden(body) \
+			and not _selection.selection.has(body):
+		var ids: Array = _selection.unit_of(body).get("bodies", [])
+		if not ids.is_empty():
+			ids = ids.duplicate()
+			ids.erase(body)
+			ids.push_front(body)
+			_selection.set_selection(ids)
+	if view_menu == null:
+		view_menu = PopupMenu.new()
+		view_menu.name = "ViewMenu"
+		view_menu.id_pressed.connect(func(i: int): run(VIEW_MENU[i][1]))
+		m.add_child(view_menu)
+	view_menu.clear()
+	var nothing: bool = _selection.selection.is_empty()
+	for i in VIEW_MENU.size():
+		var item: Array = VIEW_MENU[i]
+		if item.is_empty():
+			view_menu.add_separator()
+			continue
+		if item[1] == "leave" and _selection.context == "": continue
+		view_menu.add_item(item[0], i)
+		var off: bool = (nothing and item[1] in ["hide", "delete"]) or (item[1] == "unhide_all" and _selection.body_hidden.is_empty())
+		view_menu.set_item_disabled(view_menu.item_count - 1, off)
+	view_menu.reset_size()
+	view_menu.popup(Rect2i(Vector2i(screen), Vector2i.ZERO))
+
+
 func run(tag) -> void:
 	var now := Time.get_ticks_msec()
 	if now - int(menu_last.get(tag, -1000)) < 150: return        # the menu and the key both fired
@@ -633,6 +692,7 @@ func run(tag) -> void:
 		"unhide_selected": m.sel.unhide("selected")
 		"unhide_last": m.sel.unhide("last")
 		"unhide_all": m.sel.unhide("all")
+		"leave": _selection.leave_context()
 		"hiddengeom": m.sel.toggle_hidden_geometry()
 		"grid": m.grid_snap = not m.grid_snap; m.ui.update_toggles()
 		"newboard": m.new_board = not m.new_board; m.ui.update_toggles()
