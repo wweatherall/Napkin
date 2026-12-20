@@ -511,7 +511,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T469 | Make Unique on a copy's right-click menu; say plainly when a click picks the whole row ... | Open |
 | T470 | Live fit while drawing: a rail or panel snapped between two stiles keeps fitting them w... | Open |
 | T471 | Push/Pull's tip over a linked row member says what the pull will do (I124): from outsid... | On the board (H690) |
-| T472 | The hopper's feedback digest takes an H number already used by a brief committed on com... | Open |
+| T472 | The hopper's feedback digest takes an H number already used by a brief committed on com... | On the board (H692) |
 
 ## Tunables
 
