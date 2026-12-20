@@ -1,6 +1,6 @@
 ### H649 — Straggler sweep: anything still on the wrong side of the comitatus / Napkin line (T426)
 
-Author: opus-integrator | Date: 2026-12-19 | Status: queued (after H650) | For: small
+Author: opus-integrator | Date: 2026-12-19 | Status: open | For: small
 Kind: tooling
 Item: T426
 Completes: T426

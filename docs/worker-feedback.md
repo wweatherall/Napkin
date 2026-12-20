@@ -1622,3 +1622,7 @@
 ### 2026-12-19 17:37 — H648 (claude, d7b887a8-093b-4ea1-9e6a-23967dbcaddf, first submit)
 - **How was working on this job in our code base?** The brief was clear but far larger than one worker window: ~200 call sites plus a 129-line test layout, and the flip itself needs the hopper idle. The reading path was right.
 - **Any improvements you can think of?** Split this into three jobs up front: call sites with IN_ORG still False, then the apply with the hopper idle, then org items and proposals. Also a helper to make a two-repo scratch layout for running comitatus tests from a companion worktree.
+
+### 2026-12-19 18:03 — H650 (claude, 2bd534cd-a6cc-4cf3-b407-a28943860a03, first submit)
+- **How was working on this job in our code base?** The brief's order (apply the move, then merge) can't work with the old engine merging a flipped branch; I left the apply for after the merge and said so. Running a real take/submit/merge in a scratch two-repo copy found two real bugs (feedback commit, unblock path) that no unit test had.
+- **Any improvements you can think of?** A scripted scratch two-repo layout (clone both, apply the move, run take/submit/merge) as a comitatus test would have caught those bugs in H648; the runner also needs a layout to run test_integrate at all. Briefs should say which engine version performs their own merge.

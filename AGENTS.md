@@ -13,7 +13,9 @@ worktree in `comitatus/08_Code_Bases/.worktrees/Napkin/<id>`). Its process (read
 working with William, sessions, the board, the integrator) is in comitatus's `AGENTS.md`, and its tools are in
 `comitatus/09_Tools/engine/`. In commands, `$COMITATUS` is that comitatus folder; the launchers set it, and you can
 `export COMITATUS=<path>` yourself. Before changing behaviour, read the decision log (`03_Past_Decisions/`) as that
-guide says. A plain clone of Napkin without comitatus builds, runs and tests the same; only the organization's
+guide says. The job board and the briefs are comitatus's too: `comitatus/05_Jobs/Napkin/` (`BOARD.md`, `handoff/`,
+the archive, worker feedback, follow-ups, job stats); the board also stays on GitHub through comitatus's origin for
+remote agents. A plain clone of Napkin without comitatus builds, runs and tests the same; only the organization's
 tools and commit hook are missing.
 
 ## How it works
