@@ -52,6 +52,7 @@ Kept for history (P01: never deleted). Each names the decision that replaced it.
 | I68 | Automatically created TechDraw drawing pages are deleted after the PDF/SVG drawing is g... | Superseded |
 | I72 | A click that starts a Polygon gesture clears side-count digits typed before it and not ... | Superseded |
 | I99 | A cut on a board inside a plain assembly group (Edit > Make assembly, Cmd+G) stays on t... | Superseded |
+| I120 | In Move, pressing M again cycles Move's modes, as L, A and F do for theirs: Move, Copy,... | Superseded |
 | P05 | Interaction principles: immediate and predictable. | Superseded |
 | P08 | Small fixes (nothing you'd notice, no protocol / format / boundary / saving change, ~30... | Superseded |
 | P09 | The decision log is docs/decision-log.md in the repo, edited directly by whichever agen... | Superseded |
