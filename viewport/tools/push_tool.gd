@@ -2,8 +2,8 @@ extends "res://tools/tool.gd"
 ## Push/Pull (P): click a face, rectangle or circle, move, then click or type a distance + Return (minus = cut). A bare
 ## typed distance goes the way the pull is going (I02, H654): out of the face until you move, then the way you moved.
 ##
-## Context-only: hands predicted pieces and wave to `view.present_draft`. `_edge_inference` ranks reachable planes
-## (Tab cycles, Option cycles end condition). `_finish_push` sends `to_face` only on a pointer cut whose snap is
+## Context-only: hands predicted pieces and wave to `view.present_draft`. `_edge_inference` picks the hovered flat or
+## curved target (Tab toggles Touch/Conform or Keep shape/Conform far, I117). `_finish_push` sends `to_face` only on a pointer cut whose snap is
 ## "face behind" (never on a typed distance, nor with `through`, `new_board`, `fit`, or `resize_stock`).
 ## A61: a profile pulled off a face makes a separate piece. Option flips the menu choice for this pull.
 ## B (New board) makes a free board. A52: from outside a row or component, cuts and pulls stack once.
@@ -18,7 +18,7 @@ const Regions := preload("res://regions.gd")
 const OPEN_LOOP := "region drawings do not form a closed loop"
 
 var state := {}
-const FIT_MODES := ["Butt to plane", "Slice at plane", "Fully reach plane"]   # I41: ⌥ Option cycles them
+const FIT_MODES := ["Touch", "Conform", "Keep shape"]   # I117; read by feedback.gd
 const PULL_MODES := ["Join into one solid", "Separate piece"]
 const VARIANTS := [
 	{"id": "separate", "label": "Separate piece", "keys": "P", "icon": "push"},
@@ -184,7 +184,8 @@ func _retypable() -> bool:
 func _share_problem(share: Dictionary) -> String:
 	"""Why ÷N can't take the end `state` points at a share of the way to a face, or "" when it can (T345)."""
 	if share.has("error"): return share.error
-	if not state.has("edge_fit") or not state.has("options"):
+	if not state.has("edge_fit") or state.get("curved", false):
+		if state.get("curved", false): return "A share needs a flat face square to the pull: %s's face here is curved" % state.edge_label
 		if state.get("unlinked", "") != "": return "A share needs a flat face square to the pull: " + state.unlinked
 		return "Point at another board's face first, then type /2 to go halfway there"
 	var profile := ctx.model.profile(state.get("rect", ""))
@@ -204,8 +205,7 @@ func _typed_share(share: Dictionary, reuse_oid := "") -> void:
 		ctx.ui.show_rejection(problem)
 		return
 	var divisor: float = share.divisor
-	var option: Dictionary = state.options[state.choice]
-	commit_push(float(option.distance) / divisor, state.edge_fit, false, 1.0 / divisor, reuse_oid)
+	commit_push(float(state.edge_dist) / divisor, state.edge_fit, false, 1.0 / divisor, reuse_oid)
 
 
 func _amend_share(share: Dictionary) -> void:
@@ -340,16 +340,14 @@ func tip() -> String:
 		var snap_txt: String = state.get("kind", "move apex")
 		return "%s: %s · %s · type height + Return" % [prefix, snap_txt, AXIS_LOCK_HINT]
 	if state.has("edge_fit"):
-		var face_idx: int = state.get("edge_face_idx", 0)
-		var names := ["Left","Right","Front","Back","Bottom","Top"]
-		var face: String = names[face_idx] if face_idx < names.size() else "Face %d" % (face_idx + 1)  # cut targets have more planar faces (worker: "Face N")
-		var tab := " · Tab face" if state.options.size() > 1 else ""
-		if state.get("tie_only", false):      # a drawn shape's end linked to that face (T334)
-			var pull := ""
-			if _pulling_off_face():
-				pull = " · " + PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
-			return "%s → %s face · linked · /2 halfway%s%s" % [state.edge_label, face, pull, tab]
-		return "%s → %s face · %s · ⌥ end · /2 halfway%s" % [state.edge_label, face, FIT_MODES[state.get("fit_mode", 0)], tab]
+		var lbl: String = state.edge_label
+		var conform := bool(state.get("conform", false))
+		var pull: String = (" · " + PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()) if _pulling_off_face() else ""
+		if state.get("far_face", false):
+			return "%s · Tab %s%s" % [("Conform to %s far face" if conform else "Keep shape (%s)") % lbl, "Keep shape" if conform else "Conform", pull]
+		var share := "" if state.get("curved", false) else " · /2 halfway"
+		var tab := "" if state.get("tie_only", false) else " · Tab " + ("Touch" if conform else "Conform")
+		return "%s%s%s%s" % [("Conform to %s" if conform else "Touch %s") % lbl, share, tab, pull]
 	var snap: String = "to " + state["snap"] if state.get("active", false) and state.get("snap", "") != "" else ""
 	if state.get("active", false) and state.get("unlinked_end", false):
 		snap = (snap + " · " if snap != "" else "") + "not linked: " + state.unlinked
@@ -603,27 +601,36 @@ static func _target_face_plane(target: Dictionary, face: int) -> Dictionary:
 	return {"point": _vec(target.origin) + axis_n * float(target.sizes[i]) * side, "normal": axis_n if side else -axis_n}
 
 
+func _curved_hit(tris: PackedVector3Array, p: Vector3, dir: Vector3, far: bool) -> float:
+	var best := -INF if far else INF
+	for i in range(0, tris.size(), 3):
+		var h = Geometry3D.ray_intersects_triangle(p - dir * 0.01, dir, tris[i], tris[i + 1], tris[i + 2])
+		if h != null and (h - p).dot(dir) > 0.001:
+			best = maxf(best, (h - p).dot(dir)) if far else minf(best, (h - p).dot(dir))
+	return best
+
+
 func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
-	"""The other board's face a push ends on (I40). A whole stock face pushed there becomes a `fit`; a shape drawn on
-	a board, pulled out of it or cut into it, ends on a parallel face and is tied to it (T334, H600: `to_face`
-	with its body). A region push never resizes a whole stock face."""
-	var previous: Dictionary = state.get("edge_fit", {})
-	state.erase("edge_fit")
-	state.erase("tie_only")
-	state.erase("unlinked")
-	state.erase("unlinked_end")
+	"""The other board's face a push meets (I117, I40). The mouse picks target, face and depth; Tab toggles Touch /
+	Conform (or Keep shape / Conform to far face). A whole stock face becomes a `fit`; a drawn shape on a board
+	stays tied to a parallel flat face (`to_face`) or fits as a separate piece (`new_board.fit`)."""
+	var prev_body: String = state.get("edge_body", "")
+	var raw_dist: float = state.get("dist", 0.0)
+	var keep_conform := bool(state.get("conform", false))
+	for k in ["edge_fit", "tie_only", "unlinked", "unlinked_end", "edge_body", "edge_label", "edge_face_idx", "edge_target_tris"]:
+		state.erase(k)
 	ctx.view.clear_face_highlight()
-	var body: String = pt.get("body","")
-	if pt.get("kind","") not in ["on edge","midpoint","endpoint"]:
+	var body: String = pt.get("body", "")
+	if pt.get("kind", "") not in ["on edge", "midpoint", "endpoint"]:
 		var hit := ctx.pick.hit(screen)
-		if hit.get("body","") != "": state["last_hover"] = hit
-		if not pt.is_empty() or hit.get("body","") == "": return
+		if hit.get("body", "") != "": state["last_hover"] = hit
+		if not pt.is_empty() or hit.get("body", "") == "": return
 		body = hit.body
 		pt = hit
 	var target := ctx.model.stock_frame(body)
 	if body == state.body or target.is_empty(): return
 	var source_size := 0.0
-	var on_board := ""      # the board a drawn shape is pulled off or cut into: its end is tied, not fitted
+	var on_board := ""
 	if state.has("region"):
 		on_board = state.get("body", "")
 		if on_board == "": return
@@ -636,94 +643,81 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 		if src.is_empty() or not src.has("axes"): return
 		if src.get("extrusion", "") != "" and target.get("extrusion", "") == src.extrusion: return
 		if src.fitted:
-			# H619: a fitted board's other faces end tied to the face they reach, as a drawn shape's pull does; its
-			# fitted end (and the end across from it) pushed again detaches the fit instead (I26b)
 			var end: Dictionary = src.get("fitted_end", {})
 			if end.is_empty() or absf(_vec(end.normal).dot(state.n)) > 0.9999: return
 			on_board = state.body
 		else:
-			var axes_to_check: Array = [0, 1, 2] if src.get("rectangular", true) else [2]
-			for i in axes_to_check:
+			for i in ([0, 1, 2] if src.get("rectangular", true) else [2]):
 				if absf(_vec(src.axes[i]).dot(state.n)) > 0.9999: source_size = src.sizes[i]
 			if source_size <= 0: return
-	var edge_point: Vector3 = pt.get("edge_point",pt.point)
 	if body == on_board: return
-	var push: Vector3 = state.n
-	if (state.rect != "" or on_board != "") and state.dist < 0: push = -push
-	var options := []
+	var edge_point: Vector3 = pt.get("edge_point", pt.point)
+	var push: Vector3 = -state.n if (state.rect != "" or on_board != "") and state.dist < 0 else state.n
+	var last: Dictionary = state.get("last_hover", {})
+	var best := {}
 	var face_count: int = 6 if target.get("rectangular", true) else target.get("planar_faces", []).size()
 	for face in face_count:
 		var plane := _target_face_plane(target, face)
 		if plane.is_empty(): continue
-		var outward: Vector3 = plane.normal
-		var plane_point: Vector3 = plane.point
-		var denom := outward.dot(push)
-		if absf(denom) < 0.00001: continue
-		if on_board != "" and absf(denom) < 0.9999: continue      # a tied end stays square to its pull: parallel faces only
+		var denom: float = plane.normal.dot(push)
+		if absf(denom) < 0.00001 or (on_board != "" and absf(denom) < 0.9999): continue
 		if pt.has("normal"):
-			if outward.dot(pt.normal) < 0.999: continue
-		elif absf(outward.dot(edge_point - plane_point)) > 0.002: continue
-		var depth := INF
-		var far := -INF
+			if plane.normal.dot(pt.normal) < 0.999: continue
+		elif absf(plane.normal.dot(edge_point - plane.point)) > 0.002: continue
+		var depth := INF; var far := -INF
 		for corner in state.tris:
-			depth = minf(depth, outward.dot(plane_point - corner) / denom)
-			far = maxf(far, outward.dot(plane_point - corner) / denom)
+			var cd: float = plane.normal.dot(plane.point - corner) / denom
+			depth = minf(depth, cd); far = maxf(far, cd)
 		if depth + source_size <= 0.001 or absf(depth) < GEOMETRY_TOLERANCE_MM: continue
-		var last: Dictionary = state.get("last_hover",{})
-		var hovered: bool = last.get("body","") == body and outward.dot(last.normal) > 0.999
-		options.append({"face":face,"distance":depth*push.dot(state.n),"far":far*push.dot(state.n),"normal":outward,
-				"plane_point":plane_point,"plane_normal":outward,"push":push,"score":snappedf(absf(denom),0.001),"hovered":hovered})
-	if options.is_empty():
-		# H619: the end is on another board but no flat face there can hold it (a curved face): say so, not nothing
-		var flat := false
-		for face in face_count:
-			var plane := _target_face_plane(target, face)
-			if not plane.is_empty() and pt.has("normal") and plane.normal.dot(pt.normal) > 0.999: flat = true
-		state["unlinked"] = ("%s's face here is curved" if pt.has("normal") and not flat else
-			"%s has no flat face square to this pull there" if pt.has("normal") else
-			"%s's faces at that point aren't flat and square to this pull") % target.label
-		state["unlinked_end"] = not pt.has("normal")     # the end snapped to a point of that board (not a face hover)
-		return
-	options.sort_custom(func(a,b):
-		if a.score != b.score: return a.score > b.score
-		if a.hovered != b.hovered: return a.hovered
-		return a.face < b.face)
-	var choice := 0
-	var faces := options.map(func(option): return option.face)
-	faces.sort()
-	if previous.get("target_body","") == body and state.get("edge_faces",[]) == faces:
-		var prev_idx: int = state.get("edge_face_idx", -1)
-		for i in options.size():
-			if options[i].face == prev_idx: choice = i
-	state["edge_faces"] = faces
-	state["options"] = options
-	if on_board != "": state["tie_only"] = true
-	state["edge_body"] = body
-	state["edge_label"] = target.label
-	state["edge_point"] = edge_point
-	state["edge_screen"] = screen
-	_choose_face(choice)
+		var score := snappedf(absf(denom), 0.001)
+		var hovered: bool = last.get("body", "") == body and plane.normal.dot(last.normal) > 0.999
+		if best.is_empty() or score > best.score or (score == best.score and ((hovered and not best.hovered) or (hovered == best.hovered and face < best.face))):
+			best = {"face": face, "distance": depth * push.dot(state.n), "far": far * push.dot(state.n), "normal": plane.normal, "plane_point": plane.point, "score": score, "hovered": hovered}
+	state["conform"] = keep_conform if prev_body == body else false
+	state["raw_dist"] = raw_dist
+	if best.is_empty():
+		var target_tris := ctx.model.triangles(body)
+		if (pt.has("normal") or not target.get("rectangular", true)) and not target_tris.is_empty():
+			var d_near := INF; var d_far := -INF
+			var samples := PackedVector3Array([state.anchor])
+			samples.append_array(state.tris)
+			for v in samples:
+				d_near = minf(d_near, _curved_hit(target_tris, v, push, false))
+				d_far = maxf(d_far, _curved_hit(target_tris, v, push, true))
+			if d_near < INF and d_near + source_size > 0.001:
+				var pd := push.dot(state.n)
+				best = {"face": -1, "distance": d_near * pd, "far": (d_far if d_far > -INF else d_near) * pd, "normal": pt.get("normal", -push), "plane_point": pt.point, "curved": true}
+				state["edge_target_tris"] = target_tris
+		if best.is_empty():
+			state["unlinked"] = ("%s's face here is curved" if pt.has("normal") else
+				"%s's faces at that point aren't flat and square to this pull") % target.label
+			state["unlinked_end"] = not pt.has("normal")
+			return
+	elif on_board != "": state["tie_only"] = true
+	var through: bool = best.normal.dot(push) > 0.0 and on_board == "" and _curved_hit(ctx.model.triangles(body), state.anchor, push, false) < absf(best.far) - 0.5
+	state.merge({"edge_body": body, "edge_label": target.label, "edge_face_idx": best.face, "edge_dist": best.distance, "edge_far": best.far, "edge_plane_point": best.plane_point, "edge_normal": best.normal, "curved": best.get("curved", false), "far_face": through}, true)
+	_apply_edge_mode()
+	if not state.curved: ctx.view.face_highlight(coplanar_region(body, best.normal, edge_point))
 
 
-func _choose_face(index: int) -> void:
-	var option: Dictionary = state.options[index]
-	state["choice"] = index
-	var mode: int = 0 if state.get("tie_only", false) else state.get("fit_mode", 0)
-	state["dist"] = option.far if mode == 2 else option.distance      # Fully reach: square at the last contact
-	state["edge_face_idx"] = option.face
+func _apply_edge_mode() -> void:
+	var conform := bool(state.get("conform", false))
+	var far_face := bool(state.get("far_face", false))
+	var mode := 0 if state.get("tie_only", false) else (1 if conform else (2 if far_face else 0))
+	if far_face and not conform:
+		state["dist"] = float(state.get("raw_dist", state.edge_far) if state.get("curved", false) else state.edge_far)
+	else:
+		state["dist"] = float(state.edge_far if far_face else state.edge_dist)
 	state["edge_fit"] = {
 		"target_body": state.edge_body,
-		"face": Geo.face_ref("", option.plane_normal, option.plane_point),
-		"fit_mode": mode,
+		"face": Geo.face_ref("", state.edge_normal, state.edge_plane_point),
+		"fit_mode": 0 if (state.get("curved", false) and far_face and not conform) else mode,
 	}
-	var triangles := coplanar_region(state.edge_body,option.normal,state.edge_point)
-	ctx.view.face_highlight(triangles)
 
 
 func key(e: InputEventKey) -> bool:
-	"""Pushing into a face (I40, I41): Tab switches the face, ⌥ Option the end condition (it holds for this push).
-	Pulling a shape off a face (A61): ⌥ Option switches between joining and a separate piece for this pull.
-	Connect (H373): Tab toggles Smooth / Ruled."""
+	"""Push/Pull (I117, A61): ⌥ Option only switches Join / Separate piece; Tab toggles Touch / Conform
+	(or Keep shape / Conform to far face). Connect (H373): Tab toggles Smooth / Ruled."""
 	if to_point_mode and state.get("to_point", false) and (perp_lock_key(e, state, state.n) or axis_lock_key(e, state)):
 		_to_point_hover(ctx.pick.cursor())
 		ctx.ui.refresh_tip(ctx.pick.cursor())
@@ -733,36 +727,39 @@ func key(e: InputEventKey) -> bool:
 		if state.get("connect", false): _preview_connect()
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
-	if e.keycode == KEY_ALT and not state.get("active", false) and not connect_mode and not sweep_mode \
-			and not to_point_mode:
-		flip_next = not flip_next       # before the pull: it counts for the next one (H665)
+	if e.keycode == KEY_ALT and not connect_mode and not sweep_mode and not to_point_mode:
+		if not state.get("active", false):
+			flip_next = not flip_next
+		elif _pulling_off_face():
+			state["flip_separate"] = not state.get("flip_separate", false)
+			state.erase("_preview_key")
+			_preview_push(state.dist)
+		else:
+			return false
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
-	if e.keycode == KEY_ALT and (not state.has("edge_fit") or state.get("tie_only", false)) and _pulling_off_face():
-		state["flip_separate"] = not state.get("flip_separate", false)
+	if e.keycode == KEY_TAB and state.has("edge_fit") and not state.get("tie_only", false):
+		state["conform"] = not state.get("conform", false)
+		_apply_edge_mode()
 		state.erase("_preview_key")
 		_preview_push(state.dist)
+		ctx.ui.refresh_measurements()
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
-	if e.keycode not in [KEY_TAB, KEY_ALT] or not state.has("edge_fit"): return false
-	if e.keycode == KEY_ALT:
-		if state.get("tie_only", false): return false      # a tied end is always square to its face
-		state["fit_mode"] = (state.get("fit_mode", 0) + 1) % FIT_MODES.size()
-		_choose_face(state.choice)
-	else:
-		_choose_face((state.choice+1)%state.options.size())
-	state.erase("_preview_key")
-	_preview_push(state.dist)
-	ctx.ui.refresh_measurements()
-	ctx.ui.refresh_tip(state.edge_screen)
-	return true
+	return false
 
 
 func _push_shape(d: float) -> PackedVector3Array:
-	"""What the push makes: a prism of d, or, sliced at a face's plane (I41), each corner run to that plane."""
-	if state.get("edge_fit", {}).get("fit_mode", 0) == 1 and state.has("options"):
-		var o: Dictionary = state.options[state.choice]
-		var pp: Vector3 = o.plane_point; var pn: Vector3 = o.plane_normal; var push: Vector3 = o.push
+	"""What the push makes: a prism of d, or, conformed to a flat/curved surface (I117), each point run to it."""
+	if state.get("edge_fit", {}).get("fit_mode", 0) == 1:
+		var push: Vector3 = -state.n if d < 0.0 else state.n
+		if state.get("curved", false):
+			var tris: PackedVector3Array = state.edge_target_tris
+			var far := bool(state.get("far_face", false))
+			return Geo.prism_by(state["tris"], func(p: Vector3) -> Vector3:
+				var h := _curved_hit(tris, p, push, far)
+				return push * (absf(d) if is_inf(h) else h))
+		var pp: Vector3 = state.edge_plane_point; var pn: Vector3 = state.edge_normal
 		var denom := pn.dot(push)
 		return Geo.prism_by(state["tris"], func(p: Vector3) -> Vector3: return push * (pn.dot(pp - p) / denom))
 	var pr := Geo.prism(state["tris"], state["n"], d)
@@ -889,7 +886,7 @@ func _push_followers(d: float) -> Dictionary:
 
 func _preview_push(d: float) -> void:
 	var ef: Dictionary = state.get("edge_fit", {})
-	var preview_key := [d, ctx.ui.new_board(), ef.get("target_body", ""), state.get("edge_face_idx", -1), ef.get("fit_mode", 0)]
+	var preview_key := [d, ctx.ui.new_board(), ef.get("target_body", ""), state.get("edge_face_idx", -1), ef.get("fit_mode", 0), state.get("conform", false), state.get("far_face", false)]
 	if state.get("_preview_key") == preview_key:
 		return
 	state["_preview_key"] = preview_key
@@ -919,7 +916,8 @@ func _preview_push(d: float) -> void:
 func _finish_push() -> void:
 	var snap: String = state.get("snap", "")
 	if not pointer_distance_ok(state["dist"], snap != "" or state.has("edge_fit")): return
-	commit_push(state["dist"], state.get("edge_fit", {}), snap == "face behind")
+	var ef: Dictionary = {} if (state.get("curved", false) and state.get("far_face", false) and not state.get("conform", false)) else state.get("edge_fit", {})
+	commit_push(state["dist"], ef, snap == "face behind")
 
 
 ## H620 (T391): T pressed mid-pull measures with the tape (main `begin_pull_tape`); a reading lands here. A typed

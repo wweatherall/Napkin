@@ -477,6 +477,8 @@ def _resolve_face(target, tip, along=None, reference=None):
             want_n = -want_n
     matches = [(i, p) for i, p in enumerate(faces) if p[1].dot(want_n) > 0.9999]
     if not matches:
+        if any(getattr(f.Surface, 'TypeId', '') != 'Part::GeomPlane' for f in _world_shape(target).Faces):
+            return -1, (want_pt, want_n), 'live'
         return None, None, 'detached'
     idx, plane = min(matches, key=lambda item: abs((item[1][0] - want_pt).dot(want_n)))
     if not rectangular and abs((plane[0] - want_pt).dot(want_n)) > TOL:
@@ -572,6 +574,63 @@ def cached_snapshot(board, cache):
     out = snapshot(board)
     cache[board.Name] = (key, shapes, out)
     return out
+
+
+def _world_shape(obj):
+    if BoardRef(None, obj).is_mirror:
+        return getattr(obj, 'Shape', None) or Part.Shape()
+    dfn, placement = _def(obj)
+    if dfn is None:
+        return getattr(obj, 'Shape', None) or Part.Shape()
+    tip = getattr(dfn, 'Tip', None)
+    sh = getattr(tip, 'Shape', None)
+    if sh is None or sh.isNull():
+        return Part.Shape()
+    out = sh.copy()
+    out.Placement = placement.multiply(out.Placement)
+    return out
+
+
+def _curved_geometry(target, src, axis, mode, reverse=False, profile=None, far=False):
+    _, origin, axes, sizes = src
+    along = axes[axis]
+    shift = along * sizes[axis] if reverse else V()
+    if reverse:
+        origin = origin + shift
+        along = -along
+    u, v = (axis + 1) % 3, (axis + 2) % 3
+    dx, dy = axes[u] * sizes[u], axes[v] * sizes[v]
+    corners = [origin, origin + dx, origin + dx + dy, origin + dy]
+    if profile is not None and profile[0] == 'circle':
+        _, center, _, _, r = profile
+        face = Part.Face(Part.Wire([Part.makeCircle(r, center + shift, along)]))
+    else:
+        face = Part.Face(Part.makePolygon(corners + corners[:1]))
+    target_shape = _world_shape(target)
+    if target_shape.isNull():
+        raise ValueError('Target has no solid shape')
+    bb = target_shape.BoundBox
+    bb_pts = [V(x, y, z) for x in (bb.XMin, bb.XMax) for y in (bb.YMin, bb.YMax) for z in (bb.ZMin, bb.ZMax)]
+    span = max((p - origin).dot(along) for p in bb_pts) + 10.0
+    if span <= 1e-6:
+        raise ValueError('The entire target surface must be ahead of the starting end')
+    sweep = face.extrude(along * span)
+    common = sweep.common(target_shape)
+    if common.isNull() or common.Volume <= 1e-6:
+        raise ValueError('Target does not intersect the pulled shape')
+    bounds = _projected_bounds(common, origin, along)
+    d_min, d_max = bounds.ZMin, bounds.ZMax
+    if d_min <= 1e-6:
+        raise ValueError('The entire target surface must be ahead of the starting end')
+    if mode != 1:
+        d = d_min if mode == 0 else d_max
+        return corners, [c + along * d for c in corners], [d] * 4, None
+    rest = sweep.cut(target_shape)
+    if not rest.Solids:
+        raise ValueError('Could not conform to the curved surface')
+    before = min(rest.Solids, key=lambda s: _projected_bounds(s, origin, along).ZMin)
+    shape = before.fuse(common) if far else before
+    return corners, [c + along * (d_max if far else d_min) for c in corners], [d_min, d_max], shape
 
 
 def geometry(source, target, axis, face, mode, reverse=False, target_plane=None, profile=None):
@@ -960,8 +1019,15 @@ def update(model, board, tip, reference=None):
             tip.SSReverse = False
             if getattr(tip, 'SSTargetSign', 0) != 0:
                 tip.SSTargetSign = 1 if src[2][tip.SSAxis].dot(plane[1]) > 0 else -1
-    corners, ends, depths = geometry(src, dst, tip.SSAxis, tip.SSFace, tip.SSMode,
-                                     reverse, target_plane=plane, profile=profile)
+    curved = face_idx == -1
+    if curved:
+        far = along is not None and along.dot(plane[1]) > 0
+        corners, ends, depths, curved_shape = _curved_geometry(target, src, tip.SSAxis, tip.SSMode,
+                                                               reverse, profile=profile, far=far)
+    else:
+        curved_shape = None
+        corners, ends, depths = geometry(src, dst, tip.SSAxis, tip.SSFace, tip.SSMode,
+                                         reverse, target_plane=plane, profile=profile)
     _, placement = _def(board)
     native = tip.TypeId == 'PartDesign::Pad'
     inv = (placement if native else board.Placement).inverse()
@@ -972,7 +1038,10 @@ def update(model, board, tip, reference=None):
     else:
         corners_changed = len(previous) != 8 or any((a - b).Length > 1e-8 for a, b in zip(previous, local))
         shape = None
-        if is_rect:
+        if curved_shape is not None:
+            shape = curved_shape.copy()
+            shape.transformShape(inv.toMatrix(), True)
+        elif is_rect:
             if corners_changed:
                 def wire(points):
                     return Part.makePolygon(points + points[:1])
@@ -1009,7 +1078,10 @@ def update(model, board, tip, reference=None):
     dimension = mm(min(depths)) if max(depths)-min(depths)<1e-6 else '%s–%s' % (mm(min(depths)), mm(max(depths)))
     # Face frame: outward Z, deterministic in-plane X, relative to stock drawing axes.
     outward = plane[1]
-    if dst is not None:
+    if curved:
+        face_name = 'curved surface'
+        ref_x, _ = _ortho_axes(outward)
+    elif dst is not None:
         i, _ = divmod(tip.SSFace, 2)
         ref_x = dst[2][(i + 1) % 3]
         if abs(ref_x.dot(outward)) > 0.999:
@@ -1036,6 +1108,8 @@ def _resolve_face_spec(target, face_spec):
     faces = planar_faces(target)
     matches = [(i, p) for i, p in enumerate(faces) if p[1].dot(want_n) > 0.9999]
     if not matches:
+        if any(getattr(f.Surface, 'TypeId', '') != 'Part::GeomPlane' for f in _world_shape(target).Faces):
+            return -1, (want_pt, want_n)
         return None, None
     idx, pl = min(matches, key=lambda item: abs((item[1][0] - want_pt).dot(want_n)))
     if abs((pl[0] - want_pt).dot(want_n)) > 0.05:
@@ -1077,11 +1151,16 @@ def apply(model, op):
     bodies = model.bodies()
     if dependency_reaches(target, board_dfn, bodies):
         raise ValueError('This fit would create a cycle')
-    geometry(src, stock(target), axis, face_idx, mode, op.get("reverse", False), target_plane=t_plane, profile=profile)
+    if face_idx == -1:
+        along = -src[2][axis] if op.get("reverse", False) else src[2][axis]
+        _curved_geometry(target, src, axis, mode, op.get("reverse", False),
+                         profile=profile, far=(along.dot(t_plane[1]) > 0))
+    else:
+        geometry(src, stock(target), axis, face_idx, mode, op.get("reverse", False), target_plane=t_plane, profile=profile)
     old_tip = board_dfn.Tip
     tip = old_tip
     if not hasattr(tip,'SSStock'):
-        native = _native_fit(board, old_tip, axis, op.get('reverse', False))
+        native = face_idx != -1 and _native_fit(board, old_tip, axis, op.get('reverse', False))
         if native:
             profile = old_tip.Profile[0]
             tip = board_dfn.newObject('PartDesign::Pad', 'PlaneFit')
@@ -1362,6 +1441,15 @@ def check_fitted_end(op, before, after):
     target_shape = before["shapes"][target]
     planes = [(face, n) for face, n in _planar_shape_faces(target_shape) if n.dot(requested_normal) > 0.9999]
     if not planes:
+        if any(getattr(f.Surface, 'TypeId', '') != 'Part::GeomPlane' for f in target_shape.Faces):
+            fitted = after["shapes"][bid]
+            common = fitted.common(target_shape)
+            direction = before["fit_axis"] if op["type"] == "fit" else after["fit_axis"]
+            if spec.get("reverse"):
+                direction = -direction
+            if mode == "Butt to plane" or (mode == "Slice at plane" and requested_normal.dot(direction) < 0):
+                return common.Volume <= 1e-2, f"{mode}: curved fit overlaps target by {common.Volume:.6g} mm³"
+            return common.Volume > 1e-3, f"{mode}: curved fit does not enter target"
         return False, f"{target}: picked face has no matching world plane"
     face, normal = min(planes, key=lambda item: abs((item[0].CenterOfMass - requested_point).dot(item[1])))
     point = face.CenterOfMass

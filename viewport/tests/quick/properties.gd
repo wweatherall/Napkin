@@ -135,15 +135,15 @@ func run() -> void:
 	var face_interior := Vector3(-20,-10,100) + Vector3(tilt.z,0,-tilt.x)*60 + Vector3.UP*32 + tilt*10
 	await harness._drag_to(face_interior,12)
 	harness._ok("drag onto target face offers live fit",m.tools.push.state.get("edge_face_idx",-1)==5,[m.tools.push.tip(),m.pick(m.cursor2d.position),m.tools.push.state.get("body")])
-	if m.tools.push.state.has("edge_fit"):        # I41: Option cycles Butt -> Slice -> Fully reach -> Butt
-		var near: float = m.tools.push.state.dist
+	if m.tools.push.state.has("edge_fit"):        # I117: Tab toggles Conform/Keep shape; Option never changes end condition
+		var before_mode: int = m.tools.push.state.edge_fit.fit_mode
 		await harness._key(KEY_ALT)
-		var sliced: bool = m.tools.push.state.edge_fit.fit_mode == 1 and "Slice at plane" in m.tools.push.tip()
-		await harness._key(KEY_ALT)
-		var far: float = m.tools.push.state.dist
-		await harness._key(KEY_ALT)
-		harness._ok("Option cycles the end condition", sliced and far > near + 1.0 and m.tools.push.state.edge_fit.fit_mode == 0
-				and absf(m.tools.push.state.dist - near) < 0.01, [near, far, m.tools.push.tip()])
+		var alt_unchanged: bool = m.tools.push.state.edge_fit.fit_mode == before_mode
+		await harness._key(KEY_TAB)
+		var conformed: bool = m.tools.push.state.edge_fit.fit_mode == 1 and "Conform to" in m.tools.push.tip()
+		await harness._key(KEY_TAB)
+		harness._ok("Tab toggles Conform and Option leaves end condition alone", alt_unchanged and conformed
+				and m.tools.push.state.edge_fit.fit_mode == before_mode, [before_mode, m.tools.push.tip()])
 	var rail_midpoint := Vector3(-20,30,100) + tilt*10
 	await harness._drag_to(rail_midpoint,12)
 	harness._ok("push midpoint infers adjacent rail face",m.tools.push.state.get("snap","") == "midpoint" and m.tools.push.state.get("edge_face_idx",-1) == 5,m.tools.push.tip())
@@ -152,12 +152,9 @@ func run() -> void:
 	var edge_tool = m.tools.push
 	harness._ok("edge infers the rail top",edge_tool.state.get("edge_face_idx",-1)==5,[edge_tool.tip(),edge_tool.state.get("body"),edge_tool.state.get("n"),m.pres.stock_frames.keys(),m.infer.point(m.cursor2d.position,"")])
 	if edge_tool.state.has("edge_fit"):
-		var initial: int = edge_tool.state.edge_face_idx
 		var initial_face: Dictionary = edge_tool.state.edge_fit.face.duplicate(true)
-		await harness._key(KEY_TAB)
-		harness._ok("Tab previews the adjacent face",edge_tool.state.edge_face_idx != initial,edge_tool.tip())
-		await harness._key(KEY_TAB)
-		await harness._key(KEY_ALT)                       # Slice at plane: the draft's end lies on the tilted rail
+		await harness._key(KEY_TAB)                       # Conform: the draft's end lies on the tilted rail
+		harness._ok("Tab toggles Conform on the inferred face", edge_tool.state.edge_fit.fit_mode == 1 and "Conform to" in edge_tool.tip(), edge_tool.tip())
 		await harness._shot("push_edge_inferred_face")
 		await harness._press()
 		var fit_id: String = m.doc.ops.back().get("id", "")
@@ -183,20 +180,12 @@ func run() -> void:
 	m.set_tool("push")
 	await harness._click_at(Vector3(-14,-14,15))
 	await harness._drag_to(Vector3(0,0,150) + corner_normal*12,12)
-	harness._ok("corner offers its three reachable faces",edge_tool.state.get("snap","") == "endpoint" and edge_tool.state.get("options",[]).size() == 3,[edge_tool.state.get("body"),edge_tool.state.get("n"),edge_tool.state.get("snap"),edge_tool.tip(),m.infer.point(m.cursor2d.position,""),m.pres.stock_frames.keys()])
-	if edge_tool.state.get("options",[]).size() == 3:
-		var chosen := []
-		var chosen_faces := []
-		for j in 3:
-			chosen.append(edge_tool.state.edge_face_idx)
-			chosen_faces.append(edge_tool.state.edge_fit.face.duplicate(true))
-			await harness._key(KEY_TAB)
-		var distinct := chosen.duplicate()
-		distinct.sort()
-		harness._ok("Tab cycles each incident face once",distinct == [0,2,5] and edge_tool.state.edge_face_idx == chosen[0],chosen)
+	harness._ok("corner infers one face without Tab face cycling",edge_tool.state.get("snap","") == "endpoint" and edge_tool.state.has("edge_fit") and not edge_tool.state.has("options"),[edge_tool.state.get("body"),edge_tool.state.get("n"),edge_tool.state.get("snap"),edge_tool.tip()])
+	if edge_tool.state.has("edge_fit"):
+		var chosen_face: Dictionary = edge_tool.state.edge_fit.face.duplicate(true)
 		await harness._press()
 		await harness._wait_confirm()
-		harness._ok("corner click commits its previewed face",m.pres.stock_frames.b1.fitted and m.doc.ops.back().get("type","") == "fit" and m.doc.ops.back().get("face") == chosen_faces[0])
+		harness._ok("corner click commits its inferred face",m.pres.stock_frames.b1.fitted and m.doc.ops.back().get("type","") == "fit" and m.doc.ops.back().get("face") == chosen_face)
 	# T60: Push/Pull edge-inference onto a fitted board B's fitted end creates A <- B <- C, and moving A updates both.
 	var chain_scene := harness._plank(1, Vector3(-100, 0, 200), Vector3(120, 60, 20))
 	chain_scene.append_array(harness._plank(2, Vector3(0, 0, 80), Vector3(80, 40, 20)))

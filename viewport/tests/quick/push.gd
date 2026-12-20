@@ -131,6 +131,7 @@ func run() -> void:
 	await _arc_cut()
 	await _check_tilted_face()
 	await _check_separate_icon_and_selection()
+	await _tab_conforms()
 
 
 func _draft_vertices(id: String) -> PackedVector3Array:
@@ -379,7 +380,7 @@ func _linked_pull() -> void:
 	var linked_tip: String = push.tip()
 	await harness._key(KEY_ALT)                         # join into the board it was drawn on
 	var joined_tip: String = push.tip()
-	harness._ok("the tip names the linked face", "Top face · linked" in linked_tip and "Top face · linked" in joined_tip,
+	harness._ok("the tip names the linked face", "Touch Board 2" in linked_tip and "Touch Board 2" in joined_tip,
 		[linked_tip, joined_tip])
 	await harness._press()
 	await harness._wait_wave()
@@ -807,7 +808,7 @@ func _reveal_occluders() -> void:
 		and own_material.albedo_color.a < 1.0), own_material)
 	harness._ok("the pull snaps to b2's corner through the walls and is linked to its top",
 		is_equal_approx(push.state.get("dist", 0.0), 42.0) and push.state.get("edge_fit", {}).get("target_body", "") == harness.id("b2")
-		and "linked" in push.tip(), [push.state.get("dist"), push.state.get("snap"), push.tip()])
+		and "Touch Board 2" in push.tip(), [push.state.get("dist"), push.state.get("snap"), push.tip()])
 	await harness._view(Vector3(250, 0, 60), 0, -85, 1.6)  # orbit to look down: the walls no longer cover b2's top
 	await harness._frames(2)
 	harness._ok("orbiting so nothing covers b2 brings the walls back", plain.call("b3") and plain.call("b4"),
@@ -1299,3 +1300,48 @@ func _follower_checks() -> void:
 		out_preview and _b_close(harness._bbox(ab1), [0, 0, 0, 80, 60, 38]) and _b_close(harness._bbox(ab2), [120, 0, 0, 200, 60, 28]),
 		[out_preview, harness._bbox(ab1), harness._bbox(ab2)])
 	m.doc.test_delay_ms = 0
+
+
+func _tab_conforms() -> void:
+	"""I117 (H672): mouse picks target/face/depth; Tab toggles Touch/Conform (or Keep shape/Conform far);
+	Option only switches Join/Separate, never an end condition."""
+	var flat_ops := harness._plank(1, Vector3(0, 0, 0), Vector3(100, 60, 20)) + [
+		{"id": "r_post", "type": "rect", "plane": {"origin": [200, 0, 0], "normal": [0, 0, 1]}, "size": [40, 60]},
+		{"id": "nb_post", "type": "new_board", "target": {"rect": "r_post"}, "distance": 40, "body": "b2"},
+	]
+	await harness._fresh("h672_flat", flat_ops)
+	await harness._view(Vector3(150, 30, 15), 25, -15, 0.7)
+	var push = m.tools["push"]
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(100, 30, 10), 6); await harness._press()
+	await harness._drag_to(Vector3(200, 30, 20), 6)
+	var touch_tip: String = push.tip()
+	harness._ok("H672: whole end face defaults to Touch on flat post", "Touch" in touch_tip and push.state.get("edge_fit", {}).get("fit_mode", -1) == 0, touch_tip)
+	await harness._key(KEY_ALT)
+	harness._ok("H672: Option never changes fit_mode on whole end face", push.state.get("edge_fit", {}).get("fit_mode", -1) == 0, push.tip())
+	await harness._key(KEY_TAB)
+	var conf_tip: String = push.tip()
+	harness._ok("H672: Tab switches to Conform", "Conform to" in conf_tip and push.state.get("edge_fit", {}).get("fit_mode", -1) == 1, conf_tip)
+	await harness._press()
+	await harness._wait_confirm()
+	harness._ok("H672: conformed whole end face commits as fit_mode 1", m.doc.ops.back().get("type", "") == "fit" and m.doc.ops.back().get("fit_mode", -1) == 1, m.doc.ops.back())
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H672: undo restores unfitted board", not m.pres.stock_frames[harness.id("b1")].fitted)
+	# Round post (curved): Touch defaults, Tab toggles Conform, Option still toggles Join/Separate.
+	var round_ops := harness._plank(1, Vector3(0, 0, 0), Vector3(100, 60, 20)) + [
+		{"id": "c_post", "type": "circle", "plane": {"origin": [200, 30, -20], "normal": [0, 0, 1]}, "radius": 30},
+		{"id": "nb_post", "type": "new_board", "target": {"rect": "c_post"}, "distance": 60, "body": "b2"},
+	]
+	await harness._fresh("h672_round", round_ops)
+	await harness._view(Vector3(150, 30, 10), 25, -15, 0.7)
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(100, 30, 10), 6); await harness._press()
+	await harness._drag_to(Vector3(170, 30, 10), 6)
+	harness._ok("H672: round post offers Touch by default", push.state.get("curved", false) and "Touch" in push.tip() and push.state.get("edge_fit", {}).get("fit_mode", -1) == 0, push.tip())
+	await harness._key(KEY_TAB)
+	harness._ok("H672: Tab switches round post to Conform", "Conform to" in push.tip() and push.state.get("edge_fit", {}).get("fit_mode", -1) == 1, push.tip())
+	await harness._press()
+	await harness._wait_confirm()
+	var fit_op: Dictionary = m.doc.ops.back()
+	harness._ok("H672: curved Conform commits without cutting the post", fit_op.get("type", "") == "fit" and fit_op.get("fit_mode", -1) == 1 and float(harness._bodies()[harness.id("b2")].volume_mm3) > 160000.0, fit_op)
