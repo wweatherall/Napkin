@@ -527,6 +527,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T453 | Feedback triage: READ_WILLIAMS_FEEDBACK says how far the app build is behind main and w... | Done |
 | T454 | Modes you can see (I-ruling of 2026-12-20 on modifier keys): every Option/Shift mode to... | Done |
 | T456 | Every pixel preference in points (William, 2026-12-20: 'make them all points ... | Done |
+| T459 | The hopper picture says why each job sits where it is (William, 2026-12-20: the watcher... | Done |
 | T461 | A Napkin Assembly launcher like Napkin.app: click it and it builds from main when main ... | Done |
 
 ## Details

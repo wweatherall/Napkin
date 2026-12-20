@@ -499,7 +499,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T455 | Move: M again cycles Move, Copy, Mirror, Mirror copy (I120); Shift no longer toggles Mi... | On the board (H681) |
 | T457 | worker/curve.py (op_curve) checks control points against TOL before a redundant resolve... | Open |
 | T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | Open |
-| T459 | The hopper picture says why each job sits where it is (William, 2026-12-20: the watcher... | On the board (H683) |
 | T460 | Trim can't cut a board that is a mirror's source: 'Target plane is parallel to this dim... | On the board (H685) |
 | T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | Open |
 | T463 | A user's trial: Codex builds a 5-panel door with through tenons and chamfered panel edg... | On the board (H687) |
