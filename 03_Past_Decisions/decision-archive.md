@@ -254,6 +254,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T138 | Compress ARCHITECTURE.md heavily so the start-up brief can carry the map (about 80 KB t... | Done |
 | T139 | Rename the app to Napkin: what you see, the built app, folders, and the code and docs t... | Done |
 | T140 | Decide when and how William's new organization principles take effect, and how they sit... | Done |
+| T141 | William tries the Polygon tool by eye in a rebuilt app (tools/BUILD_THE_APP.sh). | Done |
 | T142 | A Work list item is marked Done automatically when the job (or last of its jobs) that c... | Done |
 | T143 | Move tools/usage.py (2,760 lines, token benchmarking) and its tests out of the project'... | Done |
 | T144 | Two tool follow-ups: a too-big corner fillet radius says why (H086's follow-up); Polygo... | Done |
