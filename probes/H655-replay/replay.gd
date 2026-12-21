@@ -37,6 +37,16 @@ func run() -> void:
 	await harness._fresh("h655", d["ops"])
 	var st: Dictionary = _json(cam_b, "state.json")
 	m.set_units(st.units)
+	var ctx: String = str(st.get("context", ""))
+	if ctx != "":
+		if m.sel._paths_by_context.has(ctx):
+			m.sel.context = ctx
+			m.sel.set_selection([])
+			m.sel.context_changed.emit()
+			await harness._frames(2)
+			print("H655 context restored: ", m.sel.context)
+		else:
+			print("H655 context not found in level paths: ", ctx)
 	Inference.pin_grid(0.0)            # follow the grid shown, as the app does
 	var c: Dictionary = st.camera
 	await harness._view(Geo.g2m(Vector3(c.target[0], c.target[1], c.target[2])), c.yaw_deg, c.pitch_deg, c.dist)
@@ -131,6 +141,15 @@ func _log(t: int, kind: String, pos: Vector2) -> void:
 		line += " snap='%s' at %s (%.0f px) model %s" % [m.pres.marker_snap, sp.round(), sp.distance_to(pos), Geo.g2m(m.marker.position).snappedf(0.1)]
 	else:
 		line += " no marker"
-	line += " grid %.1f" % Inference.grid
+	var hit: Dictionary = m.pick(pos)
+	var depth_str := "no hit"
+	if hit.get("hit", false) and hit.has("point") and m.cam != null:
+		var depth_mm := (Geo.m2g(hit["point"]) - m.cam.global_position).dot(-m.cam.global_transform.basis.z) * 1000.0
+		depth_str = "depth %.1f mm" % depth_mm
+	var face_step := "none"
+	var g = m.pres.grid
+	if g != null and g.surface_shown() and g._surface_mat != null:
+		face_step = "%.3f" % float(g._surface_mat.get_shader_parameter("step_mm"))
+	line += " grid %.1f face_grid %s %s" % [Inference.grid, face_step, depth_str]
 	if m.ui_tip != null and m.ui_tip.visible: line += " tip '%s'" % m.ui_tip.text.replace("\n", " / ")
 	print(line)

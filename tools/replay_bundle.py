@@ -58,6 +58,7 @@ def _inside_freecad(input_json: Path, result_json: Path) -> int:
 
     s = Session(model_path, fresh=True)
     boxes: dict[str, list[float]] = {}
+    volumes: dict[str, float] = {}
     try:
         res, _ = run_sync(s, {"oplog": {"units": "mm", "ops": ops}, "outdir": outdir, "drawing": False, "name": "replay_bundle"})
         for bid, obj in s.model.bodies().items():
@@ -66,6 +67,7 @@ def _inside_freecad(input_json: Path, result_json: Path) -> int:
                 if shape is not None and not shape.isNull():
                     bb = shape.BoundBox
                     boxes[bid] = [round(v, 2) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)]
+                    volumes[bid] = round(shape.Volume, 1)
             except Exception:
                 pass
         if save_model:
@@ -77,6 +79,7 @@ def _inside_freecad(input_json: Path, result_json: Path) -> int:
         "ops": res.get("ops", []),
         "boards": res.get("boards", []),
         "boxes": boxes,
+        "volumes": volumes,
         "total_ms": res.get("total_ms", 0),
         "export_ms": res.get("export_ms", 0),
     }
@@ -180,14 +183,26 @@ def print_replay(result: dict) -> None:
             print(f"  {i}. ok      {oid} ({otype})  {time_str}")
         else:
             msg = op_res.get("message") or op_res.get("about") or status
-            print(f"  {i}. refused {oid} ({otype})  {msg}  ({time_str})")
+            extras: list[str] = []
+            if "expected" in op_res or "actual" in op_res:
+                exp = op_res.get("expected", "not recorded")
+                act = op_res.get("actual", "not recorded")
+                extras.append(f"expected={exp}, actual={act}")
+            about = op_res.get("about")
+            if about and op_res.get("message"):
+                extras.append(f"about={about}")
+            detail = f"  [{'; '.join(extras)}]" if extras else ""
+            print(f"  {i}. refused {oid} ({otype})  {msg}{detail}  ({time_str})")
     ok_count = sum(1 for o in op_results if o.get("status") == "ok")
     print(f"Replayed {ok_count}/{len(op_results)} ops ok in {result.get('total_ms', 0)} ms ({len(result.get('boards', []))} boards)")
     boxes = result.get("boxes") or {}
+    volumes = result.get("volumes") or {}
     if boxes:
         print("Boxes (mm):")
         for bid, bb in boxes.items():
-            print(f"  {bid}: ({bb[0]:.1f}, {bb[1]:.1f}, {bb[2]:.1f}) -> ({bb[3]:.1f}, {bb[4]:.1f}, {bb[5]:.1f})")
+            vol = volumes.get(bid)
+            vol_str = f"  vol {vol:.1f} mm³" if isinstance(vol, (int, float)) else "  vol not recorded"
+            print(f"  {bid}: ({bb[0]:.1f}, {bb[1]:.1f}, {bb[2]:.1f}) -> ({bb[3]:.1f}, {bb[4]:.1f}, {bb[5]:.1f}){vol_str}")
     if result.get("model_out"):
         print(f"Saved model: {result['model_out']}")
 

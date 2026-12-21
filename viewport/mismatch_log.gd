@@ -6,6 +6,7 @@ const Geo := preload("res://tool_geometry.gd")
 const MISMATCH_TOLERANCE_MM := 0.01  # tunable: Maximum difference in each board bounding box coordinate or typed length before the viewport records a mismatch. (T227)
 # The sync reply rounds FreeCAD's volume to a tenth of a cubic millimetre.
 const VOLUME_TOLERANCE_MM3 := 0.05
+const VOLUME_REL_TOLERANCE := 1e-6
 
 # The append runs in a child process. lockf serializes windows sharing the log.
 const APPEND := """
@@ -112,8 +113,14 @@ func on_length(resp: Dictionary) -> bool:
 func _board_differs(predicted: Dictionary, actual: Dictionary) -> bool:
 	if not actual.has("bounds_mm"): return true
 	if _numbers_differ(predicted.bounds_mm, actual.bounds_mm): return true
-	return predicted.has("volume_mm3") and (not actual.has("volume_mm3")
-		or absf(predicted.volume_mm3 - actual.volume_mm3) > VOLUME_TOLERANCE_MM3)
+	if not predicted.has("volume_mm3"): return false
+	if not actual.has("volume_mm3"): return true
+	var tol := volume_tolerance(float(actual.volume_mm3))
+	return absf(float(predicted.volume_mm3) - float(actual.volume_mm3)) > tol
+
+
+static func volume_tolerance(actual_mm3: float) -> float:
+	return maxf(VOLUME_TOLERANCE_MM3, absf(actual_mm3) * VOLUME_REL_TOLERANCE)
 
 
 static func _numbers_differ(predicted: Array, actual: Array) -> bool:

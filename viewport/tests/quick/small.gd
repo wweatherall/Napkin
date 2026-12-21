@@ -88,3 +88,15 @@ func run() -> void:
 	harness._ok("point snap commits a 0.2 mm rectangle side", m.doc.ops.size() == initial + 1
 		and absf(float(m.doc.ops.back().get("size", [0,0])[0]) - 0.2) < 0.000001, m.doc.ops.back())
 	m.grid_snap = true
+
+	# H706: volume tolerance scales with board size while keeping the absolute floor for tiny boards.
+	var ml = m.mismatch_log
+	var box := [0.0, 0.0, 0.0, 10.0, 10.0, 10.0]
+	harness._ok("large board float32 volume rounding is ignored",
+		not ml._board_differs({"bounds_mm": box, "volume_mm3": 5600000.3}, {"bounds_mm": box, "volume_mm3": 5600000.0}))
+	harness._ok("large board mismatch above 1e-6 is caught",
+		ml._board_differs({"bounds_mm": box, "volume_mm3": 5600006.0}, {"bounds_mm": box, "volume_mm3": 5600000.0}))
+	harness._ok("tiny board mismatch above 0.05 mm3 is still caught",
+		ml._board_differs({"bounds_mm": box, "volume_mm3": 100.1}, {"bounds_mm": box, "volume_mm3": 100.0}))
+	harness._ok("tiny board within 0.05 mm3 is ignored",
+		not ml._board_differs({"bounds_mm": box, "volume_mm3": 100.04}, {"bounds_mm": box, "volume_mm3": 100.0}))
