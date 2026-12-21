@@ -546,6 +546,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T536 | Briefs name the files a job really changes: automatic pairs, and script vs Sonnet vs co... | Open |
 | T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | Open |
 | T538 | A rectangle, circle or polygon drawn on a board's face splits the face as Line's lines ... | Open |
+| T539 | William's to-do page as a work session: grouped by what he'll be doing (in the app, loo... | Open |
 
 ## Tunables
 
