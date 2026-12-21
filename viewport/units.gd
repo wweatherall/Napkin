@@ -109,7 +109,7 @@ static func _number(text: String) -> Dictionary:
 
 static func parse_length(text: String, default_unit := "mm") -> Dictionary:
 	var original := text
-	var remaining := text.strip_edges().to_lower()
+	var remaining := text.strip_edges().lstrip("~").strip_edges().to_lower()
 	var default_factor := _factor(default_unit.strip_edges().to_lower())
 	if remaining.is_empty() or default_factor == 0.0:
 		return _error(original)
@@ -225,7 +225,7 @@ static func evaluate_length(text: String, default_unit := "mm") -> Dictionary:
 ## evaluate_quantity(): the same reading, keeping the answer's kind for quantity.gd (units probe): {ok, value, power,
 ## declined}, where power is the answer's length power (0 a plain number, unscaled; 1 mm; 2 mm²; 3 mm³).
 static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
-	var t := text.strip_edges()
+	var t := text.strip_edges().lstrip("~").strip_edges()   # Napkin's own "about" mark is ignored
 	if not _default_units.has(default_unit) or t.is_empty() or t.length() > 512:
 		return _declined()
 	# The rewriting in length_input.py, in the same order.
@@ -244,6 +244,7 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	if t.count("(") + t.count("-") + t.count("+") > 100: return _declined()   # deeper than FreeCAD's parser reads
 	t = _compounds(t, inch_part, number)    # one value: 2 * 1' 6" is 36"
 	t = _rx("(\\d+) +(\\d+\\s*/\\s*\\d+)\\s*(%s)" % _unit_pattern).sub(t, "(($1 + $2) * 1 $3)", true)
+	t = _rx("(?<![\\w./])(\\d+) +(\\d+\\s*/\\s*\\d+)(?!\\d)").sub(t, "(($1 + $2))", true)   # 56 5/16: a mixed number with no unit
 	t = _rx("(?<=\\d)\\s*(['\"])\\s*(?=[\\d(])").sub(t, "$1 + ", true)
 	t = _rx("(ft|in)\\s+(?=[\\d(])").sub(t, "$1 + ", true)
 	var plain_words: Array = _FUNCS + _facts.get("length_constants", [])

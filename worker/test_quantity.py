@@ -362,8 +362,10 @@ check("bare trig takes the model unit: angles never cancel a length (challenger 
       near("10 * sin(30 deg)", "in", 127) and near("cos(0 rad) * 10 + 5", "mm", 15) and near("sin(30 deg)", "mm", 0.5))
 ok, why = refused(lambda: evaluate("mm"), "can't read mm")
 check("a unit alone gets plain words", ok, why)
-ok, why = refused(lambda: evaluate("10 mm + 5 1/2"), "10 mm + 5 1/2")
-check("an error quotes what was typed, not the rewrite", ok and "* 1 mm" not in why, why)
+ok, why = refused(lambda: evaluate("10 mm + 5 1/2 mm * 1 mm"), "10 mm + 5 1/2 mm * 1 mm")
+check("an error quotes what was typed, not the rewrite", ok and why.endswith("10 mm + 5 1/2 mm * 1 mm"), why)
+check("a bare mixed number is read in the model's unit, also added to a length (H715)",
+      near("10 mm + 5 1/2", "mm", 15.5) and near("56 5/16", "in", 1430.3375) and near("~56 5/16\"", "mm", 1430.3375))
 check("bare inside trig stays degrees", abs(evaluate("10 mm * sin(30) + 5", "mm") - 10) < 1e-9)
 
 print(f"QUANTITY TESTS: {R[0]} passed, {R[1]} failed", flush=True)

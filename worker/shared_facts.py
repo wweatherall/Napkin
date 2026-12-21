@@ -31,6 +31,9 @@ FACTS = {
             "unit": "mm", "default": "0.1", "precisions": ["1", "0.1", "0.01"],
         },
     ],
+    # Typed-length forms both sides read (worker/length_input.py, viewport/units.gd; H715): a whole number, a space and a
+    # fraction (56 5/16, with or without a unit, after feet too: 4' 8 5/16"); a leading ~ (Napkin's "about") is ignored.
+    # 56-5/16 stays 56 minus 5/16 (I35).
     "length_units_mm": {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8},
     "length_unit_symbols": {"\"": "in", "'": "ft"},
     "length_functions": ["sqrt", "abs", "sin", "cos", "tan"],

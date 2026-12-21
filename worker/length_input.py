@@ -143,6 +143,7 @@ def evaluate(text, default_unit="mm"):
     if not text or len(text) > 512:
         raise ValueError("Enter a length (up to 512 characters)")
     typed = text
+    text = text.lstrip("~").lstrip()   # Napkin's own "about" mark (~55 13/16") is ignored
     text = _FEET_TAIL.sub(r'\1\2"', text)
     if _INCH_TAIL.search(text):
         raise ValueError("Give the number after inches its own unit, like 1in + 6mm")
@@ -153,6 +154,7 @@ def evaluate(text, default_unit="mm"):
     text = _COMPOUND.sub(_compound, text)   # bracketed, so a leading minus covers the whole measure
     # Mixed fractions and compound feet/inches become explicit arithmetic.
     text = re.sub(rf"(\d+) +(\d+\s*/\s*\d+)\s*({_UNIT_PATTERN})", r"((\1 + \2) * 1 \3)", text)
+    text = re.sub(r"(?<![\w./])(\d+) +(\d+\s*/\s*\d+)(?!\d)", r"((\1 + \2))", text)   # 56 5/16: a mixed number with no unit
     text = re.sub(r"(?<=\d)\s*(['\"])\s*(?=[\d(])", r"\1 + ", text)
     text = re.sub(r"(ft|in)\s+(?=[\d(])", r"\1 + ", text)
     # A sole trailing unit applies to the scalar arithmetic before it:

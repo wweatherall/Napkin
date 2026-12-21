@@ -188,6 +188,18 @@ func _init() -> void:
 	var sample_in := 99.25 * 25.4   # 2520.95 mm = 8' 3 1/4" = 99 1/4" = 99.25"
 	check("feet and inches exact (8' 3 1/4\")", Units.format_length(sample_in, "ft-in:1/16") == "8' 3 1/4\"", Units.format_length(sample_in, "ft-in:1/16"))
 	check("inches as fractions exact (99 1/4\")", Units.format_length(sample_in, "in-frac:1/16") == "99 1/4\"", Units.format_length(sample_in, "in-frac:1/16"))
+	# H715: whatever Napkin shows as a length can be typed back (mixed fractions with a space, feet and inches, a leading ~)
+	var round_trip_bad := 0
+	for spec in ["ft-in:1/16", "in-frac:1/16", "in-frac:1/64"]:
+		for i in range(1, 400):
+			var mm := i * 25.4 / 16.0 + (i % 7) * 25.4 * 12.0
+			var shown := Units.format_length(mm, spec)
+			var typed := Units.evaluate_length(shown, "mm")
+			var parsed := Units.parse_length(shown, "mm")
+			if not typed.ok or absf(typed.mm - mm) > 0.5 * 25.4 / 16.0 or not parsed.ok or absf(parsed.mm - typed.mm) > 0.0001:
+				round_trip_bad += 1
+				print("round trip: ", shown, " ", typed, " ", parsed)
+	check("every length Napkin shows can be typed back (H715)", round_trip_bad == 0, round_trip_bad)
 	check("inches as decimals exact (99.25\")", Units.format_length(sample_in, "in-dec:0.01") == "99.25\"", Units.format_length(sample_in, "in-dec:0.01"))
 	check("inches as decimals 0.1 rounds with ~", Units.format_length(sample_in, "in-dec:0.1") == "~99.3\"", Units.format_length(sample_in, "in-dec:0.1"))
 	check("inches as decimals 0.001 trims trailing zero", Units.format_length(sample_in, "in-dec:0.001") == "99.25\"", Units.format_length(sample_in, "in-dec:0.001"))
