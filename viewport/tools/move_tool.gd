@@ -28,6 +28,8 @@ var memo := {}          # move op id -> {"tris": geometry before the move, "ref"
 var _hover_key := []
 var _hover_tris := PackedVector3Array()
 var _snap_mode := "grab"        # "grab" | "inside" | "middle" | "outside"
+var _snap_ax := -1              # axis held by _snap_mode (-1 = follow current move axis / grab)
+var _snap_cycle_axes: Array[int] = []  # axis order pinned on first Tab in free/plane move (H721)
 var mirror_snap := "mirror_plane"  # "mirror_plane" | "inside" | "middle" | "outside"
 
 
@@ -40,6 +42,8 @@ func reset() -> void:
 	_hover_key = []
 	_hover_tris = PackedVector3Array()
 	_snap_mode = "grab"
+	_snap_ax = -1
+	_snap_cycle_axes.clear()
 	mirror_snap = "mirror_plane"
 	if ctx != null:
 		ctx.view.clear_dashed()
@@ -134,17 +138,24 @@ func _refresh_mode() -> void:
 func key(e: InputEventKey) -> bool:
 	if e.keycode == KEY_TAB and state.get("active", false) and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed:
 		var dir := -1 if e.shift_pressed else 1
+		var cursor := ctx.pick.cursor()
 		if mirror and state.get("cut", {}).is_empty():
 			var order := _mirror_snap_order()
 			var idx := order.find(mirror_snap)
 			if idx < 0: idx = 0
 			mirror_snap = order[(idx + dir + order.size()) % order.size()]
 		else:
-			var order := ["grab", "inside", "middle", "outside"]
-			var idx := order.find(_snap_mode)
+			var dest_pt: Vector3 = state.get("dest", state.get("ref", Vector3.ZERO))
+			var order := _move_snap_order(dest_pt)
+			var idx := -1
+			for i in order.size():
+				if order[i]["mode"] == _snap_mode and (_snap_mode == "grab" or order[i]["ax"] == _snap_ax):
+					idx = i
+					break
 			if idx < 0: idx = 0
-			_snap_mode = order[(idx + dir + order.size()) % order.size()]
-		var cursor := ctx.pick.cursor()
+			var picked: Dictionary = order[(idx + dir + order.size()) % order.size()]
+			_snap_mode = picked["mode"]
+			_snap_ax = picked["ax"]
 		_move_move(cursor)
 		ctx.ui.refresh_tip(cursor)
 		return true
@@ -171,6 +182,9 @@ func key(e: InputEventKey) -> bool:
 			# nothing and draw its grid at the grab point, read as left over (T433, 203226): the arrows go axis, free.
 			state["lock"] = -1
 			state["lock_mode"] = "free"
+		_snap_cycle_axes.clear()
+		if state.get("lock_mode", "free") == "axis" and _snap_mode != "grab":
+			_snap_ax = state["lock"]
 		_move_move(ctx.pick.cursor())
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
@@ -250,7 +264,7 @@ func tip() -> String:
 				prefix = ("Divide /%d" if state.get("divide", false) else "Copy ×%d") % cnt
 			else:
 				prefix = "Copy +"
-		var hold_line := ("\nHolding: " + _snap_label(_snap_mode)) if _snap_mode != "grab" else ""
+		var hold_line := ("\nHolding: " + _snap_label(_snap_mode, _snap_ax)) if _snap_mode != "grab" else ""
 		return "%s  %s%s%s" % [prefix, ctx.ui.format_length(state["vec"].length()), ("\n" + k) if k != "" else "", hold_line]
 	if last_oid != "" and copy:
 		return "type 5x or /5 for more copies"
@@ -317,13 +331,60 @@ func _hold_point_along_normal(mode: String, pp: Vector3, n: Vector3) -> Vector3:
 	return ref + dir * delta
 
 
-static func _snap_label(mode: String) -> String:
+static func _snap_label(mode: String, ax := -1) -> String:
+	var base := ""
 	match mode:
-		"inside": return "inside face"
-		"middle": return "middle plane"
-		"outside": return "outside face"
-		"mirror_plane": return "mirror plane"
-		_: return "grab point"
+		"inside": base = "inside face"
+		"middle": base = "middle plane"
+		"outside": base = "outside face"
+		"mirror_plane": base = "mirror plane"
+		_: base = "grab point"
+	if ax >= 0 and ax < 3 and mode in ["inside", "middle", "outside"]:
+		return "%s (%s)" % [base, AXIS_LOCK_AXES[ax]]
+	return base
+
+
+func _move_snap_order(dest_pt: Vector3) -> Array[Dictionary]:
+	"""H721: Tab cycle for Move across all available axes without duplicates.
+	Axis-locked moves cycle only that axis; free and plane-locked moves pin the axis order on the
+	first Tab press so cursor motion never jumps the holding plane to another dimension."""
+	var lock_mode: String = state.get("lock_mode", "free")
+	var avail: Array[int] = []
+	if lock_mode == "axis":
+		avail.append(state["lock"])
+	elif lock_mode == "plane":
+		var locked_ax: int = state.get("lock", -1)
+		var first := _snap_axis(dest_pt)
+		if first >= 0 and first != locked_ax:
+			avail.append(first)
+		for a in [0, 1, 2]:
+			if a != locked_ax and not avail.has(a):
+				avail.append(a)
+	else:
+		var first := _snap_ax if _snap_ax >= 0 else _snap_axis(dest_pt)
+		if first >= 0:
+			avail.append(first)
+		for a in [0, 1, 2]:
+			if not avail.has(a):
+				avail.append(a)
+	if _snap_cycle_axes.is_empty() or _snap_cycle_axes.size() != avail.size() \
+			or avail.any(func(a): return not _snap_cycle_axes.has(a)):
+		_snap_cycle_axes = avail
+	var ref: Vector3 = state.get("ref", Vector3.ZERO)
+	var out: Array[Dictionary] = [{"mode": "grab", "ax": -1}]
+	var seen: Array[Vector3] = [ref]
+	for ax in _snap_cycle_axes:
+		for mode in ["inside", "middle", "outside"]:
+			var h := _hold_point_on_axis(mode, ax, dest_pt[ax])
+			var dup := false
+			for v in seen:
+				if v.distance_to(h) < 0.01:
+					dup = true
+					break
+			if dup: continue
+			seen.append(h)
+			out.append({"mode": mode, "ax": ax})
+	return out
 
 
 static func _hold_marker_snap(mode: String, target_kind: String) -> String:
@@ -337,10 +398,29 @@ static func _hold_marker_snap(mode: String, target_kind: String) -> String:
 func _mirror_snap_order() -> Array[String]:
 	"""Mirror's Tab cycle without duplicate hold positions (e.g. mirror_plane and inside coincide on a grabbed face)."""
 	var base: Array[String] = ["mirror_plane", "inside", "middle", "outside"]
-	if state.get("mir_face", "") != "":
-		return base
-	var ax: int = state.get("mir_ax", state.get("face_ax", 0))
 	var ref: Vector3 = state["ref"]
+	if state.get("mir_face", "") != "":
+		if not state.has("mir_p") or not state.has("mir_n"):
+			return base
+		var pp: Vector3 = state["mir_p"]
+		var n: Vector3 = state["mir_n"]
+		var dir := n.normalized()
+		if dir.length_squared() < 1e-12:
+			return base
+		var out_f: Array[String] = []
+		var seen_f: Array[float] = []
+		for mode in base:
+			var hf: float = _hold_point_along_normal(mode, pp, dir).dot(dir)
+			var dup_f := false
+			for v in seen_f:
+				if absf(v - hf) < 0.01:
+					dup_f = true
+					break
+			if dup_f: continue
+			seen_f.append(hf)
+			out_f.append(mode)
+		return out_f if not out_f.is_empty() else base
+	var ax: int = state.get("mir_ax", state.get("face_ax", 0))
 	var dest_pt: Vector3 = state.get("dest", ref + state.get("vec", Vector3.ZERO))
 	var out: Array[String] = []
 	var seen: Array[float] = []
@@ -563,6 +643,8 @@ func _board_piece(tris: PackedVector3Array, id: String, from := "", by := Vector
 func _end_commit() -> void:
 	state["active"] = false
 	_snap_mode = "grab"
+	_snap_ax = -1
+	_snap_cycle_axes.clear()
 	ctx.view.clear_guides()
 	ctx.view.clear_dashed()
 	ctx.view.clear_preview()
@@ -651,6 +733,8 @@ func _move_click(screen: Vector2) -> void:
 
 func _begin_move(p: Dictionary) -> void:
 	last_oid = ""
+	_snap_ax = -1
+	_snap_cycle_axes.clear()
 	var tris := ctx.model.triangles(p["body"])
 	var unit := ctx.selection.unit_of(p["body"], true)
 	var starts_mirror_group: bool = unit.get("starts_mirror_group", false)
@@ -806,7 +890,7 @@ func _move_move(screen: Vector2) -> void:
 	if dest == null: return
 	var hold := ref
 	if not mirror or moving_cut:
-		var ax := _snap_axis(dest)
+		var ax: int = _snap_ax if (_snap_mode != "grab" and _snap_ax >= 0) else _snap_axis(dest)
 		hold = _hold_point_on_axis(_snap_mode, ax, dest[ax])
 	state["hold"] = hold
 	state["dest"] = dest

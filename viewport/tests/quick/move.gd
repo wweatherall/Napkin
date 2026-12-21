@@ -898,6 +898,58 @@ func _check_tab_snap_cycling() -> void:
 		m_modes == ["mirror_plane", "middle", "outside", "mirror_plane"] and m_back == "outside",
 		[m_modes, m_back])
 
+	# H721: free 3D Move Tab cycle walks all 3 axes without duplicating grab, names the axis, and pins it across cursor moves.
+	await harness._fresh("move_tab_3d", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)))
+	await harness._view(Vector3(50, 25, 9), -45, -135, 0.9)
+	await harness._grab(Vector3(0, 0, 18))
+	await harness._drag_to(Vector3(200, 10, 18), 4)
+	var cycle_3d := []
+	var tips_3d := []
+	var pinned_ok := true
+	var wrapped := false
+	for _i in 10:
+		await harness._key(KEY_TAB)
+		cycle_3d.append([tool._snap_mode, tool._snap_ax])
+		tips_3d.append(tool.tip())
+		if _i == 1:
+			var ax_before: int = tool._snap_ax
+			await harness._drag_to(Vector3(10, 10, 180), 3)
+			pinned_ok = tool._snap_ax == ax_before
+		if tool._snap_mode == "grab":
+			wrapped = true
+			break
+	await harness._key_state(KEY_SHIFT, true)
+	await harness._key(KEY_TAB)
+	await harness._key_state(KEY_SHIFT, false)
+	var back_3d := [tool._snap_mode, tool._snap_ax]
+	var uniq_3d := {}
+	for item in cycle_3d:
+		uniq_3d["%s:%d" % [item[0], item[1]]] = true
+	var axes_seen := {}
+	for item in cycle_3d:
+		if item[1] >= 0: axes_seen[item[1]] = true
+	var tip_names_axis: bool = ("(red)" in tips_3d[0]) or ("(green)" in tips_3d[0]) or ("(blue)" in tips_3d[0])
+	await harness._key(KEY_ESCAPE)
+	harness._ok("H721: free 3D Move Tab cycles all 3 axes without duplicate grab, names the axis, and pins it when moving",
+		wrapped and cycle_3d.size() <= 9 and uniq_3d.size() == cycle_3d.size() and axes_seen.size() == 3
+		and cycle_3d[-1] == ["grab", -1] and back_3d == cycle_3d[-2]
+		and pinned_ok and tip_names_axis,
+		[cycle_3d, back_3d, wrapped, pinned_ok, tip_names_axis, tips_3d[0]])
+
+	# H721: plane-locked Move Tab cycle only visits the 2 axes in the locked plane.
+	await harness._grab(Vector3(0, 0, 0))
+	await harness._key(KEY_UP) # blue axis lock
+	await harness._key(KEY_UP) # blue plane lock (X/Y plane)
+	await harness._drag_to(Vector3(200, 10, 0), 4)
+	var plane_axes := {}
+	for _i in 5:
+		await harness._key(KEY_TAB)
+		if tool._snap_ax >= 0: plane_axes[tool._snap_ax] = true
+	await harness._key(KEY_ESCAPE)
+	harness._ok("H721: plane-locked Move Tab cycles only the 2 axes in the locked plane",
+		plane_axes.size() == 2 and not plane_axes.has(2),
+		[plane_axes])
+
 	# Down arrow locks Move perpendicular to the grabbed face.
 	await harness._fresh("move_perp", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)))
 	await harness._view(Vector3(50, 25, 0), -30, -50, 1.2)
