@@ -129,3 +129,7 @@ def run(ctx):
         bv = s.model.world_shape(s.model.body("tr_bottom")).Volume
         ctx.check("row Trim with two targets cuts each with the members that reach it",
                   st["status"] == "ok" and sv < stile_v0 and bv < bottom_v0, (st, sv, bv))
+        cuts = [o for o in s.doc.findObjects(Type="Part::Cut") if getattr(o, "SSOp", "") == "tr_multi"]
+        cf = [o for o in s.doc.Objects if o.Name.startswith("CutPiece")]
+        ctx.check("batched row Trim uses one Part::Cut per target with no CompoundFilter chain (H716)",
+                  len(cuts) == 2 and len(cf) == 0, (len(cuts), len(cf)))

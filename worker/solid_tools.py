@@ -50,30 +50,17 @@ class SolidActions:
             # follows its cutter when either moves. Only a Trim that says so (sent since H699): older ones as before.
             import plane_fit
             done = self.op_solid(dict(op, _framed=True))
-            self.doc.recompute()
-            for cut in self.doc.findObjects(Type="Part::Cut"):
-                if getattr(cut, "SSOp", "") == op["id"]:
+            cuts = [c for c in self.doc.findObjects(Type="Part::Cut")
+                    if getattr(c, "SSOp", "") == op["id"] and c.Tool is not None and c.Tool.TypeId == "PartDesign::Body"]
+            if cuts:
+                self.doc.recompute()
+                for cut in cuts:
                     plane_fit.frame_trim_cutter(self, cut)
             return done
-        if kind == "trim" and (cutters := self._solid_cutter_row(boards)) > 1 and len(boards) > cutters:
-            # I122: a row picked as the cutter cuts with every member that overlaps a target, one after another.
-            row_cutters, target_ids = ids[:cutters], ids[cutters:]
-            target_shapes = {tid: self.world_shape(self.body(tid)) for tid in target_ids}
-            any_cut = False
-            for cutter in row_cutters:
-                cshape = self.world_shape(self.body(cutter))
-                hits = [tid for tid in target_ids if self._solid_overlap(cshape, target_shapes[tid])]
-                if not hits:
-                    continue
-                self.op_solid(dict(op, targets=[cutter, *hits]))
-                self.doc.recompute()
-                for tid in hits:
-                    target_shapes[tid] = self.world_shape(self.body(tid))
-                any_cut = True
-            if not any_cut:
-                names = boards[cutters].Label if len(target_ids) == 1 else "any of the selected targets"
-                raise OpError(f"Nothing in {boards[0].Label}'s row overlaps {names}, so there is nothing to cut", about=ids)
-            return ids
+        if kind == "trim" and not op.get("inside") and (cutters := self._solid_cutter_row(boards)) > 1 and len(boards) > cutters:
+            # I122 / H716: a row picked as the cutter makes one Part::Cut per target with a compound of every
+            # overlapping member, avoiding chained Cut + CompoundFilter recomputes.
+            return self._solid_trim_row(op, boards, cutters)
         shapes = [self.world_shape(board) for board in boards]
         if not all(_valid_solid(shape) for shape in shapes):
             raise OpError("Solid Tools needs boards with valid solids", about=ids)
@@ -349,13 +336,20 @@ class SolidActions:
                     for parent in cur.InList:
                         if parent.TypeId == "Part::Cut":
                             cuts.append(parent)
-                        elif getattr(parent, "SSRole", "") == "solid-support" and parent.TypeId in ("Part::FeaturePython", "App::Link"):
+                        elif getattr(parent, "SSRole", "") == "solid-support" and parent.TypeId in (
+                                "Part::FeaturePython", "App::Link", "Part::Compound"):
                             pending.append(parent)
                 for cut in cuts:
                     if cut.Tool is not None and getattr(cut.Tool, "SSRole", "") == "cutter-kept":
                         continue
                     if cut.Tool is not None and getattr(cut.Tool, "SSTrimCutter", False):
                         cut.Tool.LinkedObject = board
+                        continue
+                    if cut.Tool is not None and cut.Tool.TypeId == "Part::Compound":
+                        # Batched row Trim (H716): rebind only this leaving stencil so the other cutters stay intact.
+                        stencil.LinkedObject = board
+                        stencil.LinkTransform = True
+                        stencil.Placement = App.Placement()
                         continue
                     cut.Tool = board
                     plane_fit.frame_trim_cutter(self, cut)
@@ -406,6 +400,139 @@ class SolidActions:
 
     def _solid_shifted_link(self, source, owner, offset):
         return self._solid_placed_link(source, owner, App.Placement(V(offset, 0, 0), App.Rotation()), follow=True)
+
+    def _solid_trim_row(self, op, boards, cutters):
+        """Cut each target once with a compound of every row member that overlaps it (I122, H716)."""
+        ids = op["targets"]
+        row_cutters, target_ids = ids[:cutters], ids[cutters:]
+        target_boards = boards[cutters:]
+        cutter_boards = {cid: boards[i] for i, cid in enumerate(row_cutters)}
+        cutter_shapes = [(cid, self.world_shape(cutter_boards[cid])) for cid in row_cutters]
+        if not all(_valid_solid(sh) for _, sh in cutter_shapes):
+            raise OpError("Solid Tools needs boards with valid solids", about=ids)
+        target_shapes = {tid: self.world_shape(tb) for tid, tb in zip(target_ids, target_boards)}
+        if not all(_valid_solid(sh) for sh in target_shapes.values()):
+            raise OpError("Solid Tools needs boards with valid solids", about=ids)
+
+        hits_by_target = []
+        for tid in target_ids:
+            tshape = target_shapes[tid]
+            hits = [cid for cid, cshape in cutter_shapes if self._solid_overlap(cshape, tshape)]
+            if hits:
+                hits_by_target.append((tid, hits))
+        if not hits_by_target:
+            names = target_boards[0].Label if len(target_ids) == 1 else "any of the selected targets"
+            raise OpError(f"Nothing in {boards[0].Label}'s row overlaps {names}, so there is nothing to cut", about=ids)
+
+        cutter_scope = self.outside_scope(boards[0])
+        scope_groups = {}
+        individual = []
+        for tid, hits in hits_by_target:
+            tb = self.body(tid)
+            scope = self.outside_scope(tb)
+            if scope is not None and scope != cutter_scope:
+                scope_groups.setdefault(scope.Name, (scope, [], set()))
+                scope_groups[scope.Name][1].append(tid)
+                scope_groups[scope.Name][2].update(hits)
+            else:
+                individual.append((tid, hits))
+
+        # Check whole_scope for each grouped outside scope (same rule as _solid_part).
+        whole_scopes = []
+        all_bodies = self.bodies()
+        for scope, tids, hit_set in scope_groups.values():
+            selected = set(tids)
+            hit_shapes = [sh for cid, sh in cutter_shapes if cid in hit_set]
+            is_whole = True
+            for other in all_bodies.values():
+                if other.BodyId in selected or self.outside_scope(other) != scope:
+                    continue
+                oshape = self.world_shape(other)
+                if any(self._solid_overlap(oshape, csh) for csh in hit_shapes):
+                    is_whole = False
+                    break
+            if is_whole:
+                ordered_hits = [cid for cid in row_cutters if cid in hit_set]
+                whole_scopes.append((scope, tids, ordered_hits))
+            else:
+                for tid in tids:
+                    individual.append((tid, [cid for cid in row_cutters if cid in hit_set
+                                             and any(t == tid and cid in hs for t, hs in hits_by_target)]))
+
+        stencils = {}
+
+        def stencil_for(cid, owner):
+            key = (cid, owner.Name if owner is not None else "")
+            if key not in stencils:
+                stencils[key] = self._solid_station(cutter_boards[cid], owner)
+            return stencils[key]
+
+        # Whole-scope targets: one Part::Cut per scope with a compound of all hitting cutters.
+        for scope, tids, hit_ids in whole_scopes:
+            frame = self._outside_frame(scope)
+            owner = frame.getParentGeoFeatureGroup()
+            base = self._outside_input(scope, frame)
+            tools = [stencil_for(cid, owner) for cid in hit_ids]
+            self.doc.recompute()
+            placed = []
+            for tool in tools:
+                pt = self.doc.addObject("App::Link", "OutsideSolidCutter")
+                if owner is not None:
+                    owner.addObject(pt)
+                pt.LinkedObject = tool
+                pose = self._parent_placement(tool).multiply(tool.Placement)
+                self.follow_frame(pt, frame, pose)
+                add_props(pt, SSRole="solid-support")
+                pt.Visibility = False
+                placed.append(pt)
+            compound = self._solid_compound(placed, owner)
+            compound.Visibility = False
+            result = self._solid_native(op, [compound, base], owner, tool=compound)
+            result.SSRole = "outside-feature"
+            self._tag_outside_scope(result, scope)
+            self.doc.recompute()
+            self._solid_check(op, result, single=False)
+            for tid in tids:
+                tb = self.body(tid)
+                pieces = len(self.world_shape(tb).Solids)
+                if pieces != 1:
+                    what = f"split {tb.Label} in two" if pieces > 1 else f"not leave a valid solid for {tb.Label}"
+                    raise OpError(f"{op['kind'].title()} would {what}", about=[tid])
+            result.Visibility = True
+
+        # Individual targets: convert any partially consumed LinearPattern rows first, then one Part::Cut per target.
+        if individual:
+            removed = {tid for tid, _ in individual}
+            rows = {self.body(tid).arr for tid in removed if self.board(self.body(tid)).is_linear_station}
+            for row in rows:
+                if any(m.BodyId not in removed for m in self.draft_row_members(row)):
+                    self.convert_linear_to_point(row)
+            pending = []
+            for tid, hit_ids in individual:
+                tb = self.body(tid)
+                owner = None
+                base = self._solid_native_link(tb, owner)
+                tools = [stencil_for(cid, owner) for cid in hit_ids]
+                compound = self._solid_compound(tools, owner)
+                compound.Visibility = False
+                cut = self._solid_native(op, [compound, base], owner, tool=compound)
+                pending.append((tid, tb, owner, hit_ids[0], compound, cut))
+            self.doc.recompute()
+            consumed = []
+            outside = any(self.board(b).outside_scope is not None for b in boards)
+            for tid, tb, owner, first_cid, compound, cut in pending:
+                self._solid_check(dict(op, targets=[first_cid, tid]), cut)
+                result = self._solid_output_body(cut, tb, owner)
+                home = self.assembly_of(tb)
+                if home is not None and home.TypeId == "App::DocumentObjectGroup" and not outside:
+                    home.addObject(result)
+                    self.bind_assembly_member(result, home)
+                self._solid_mirrors_follow(tb, result, compound)
+                consumed.append(tb)
+            for tb in consumed:
+                self._solid_consume(tb)
+            self._solid_promote_rows(consumed)
+        return ids
 
     def _solid_part_results(self, op, inputs, owner):
         cut = op["kind"] in ("subtract", "trim")

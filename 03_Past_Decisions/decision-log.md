@@ -506,7 +506,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 | T493 | your call: in Trim's preview (box selection, H694), what should clicking a board do? | Open |
-| T496 | Booleans are slow on William's door: 'freecad is still working on the bools; we might n... | On the board (H716) |
 | T499 | your call: should '56-5/16' read as 56 5/16 (a woodworker's hyphen)? | Open |
 
 ## Tunables

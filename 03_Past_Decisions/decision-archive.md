@@ -564,6 +564,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T492 | A job taken while a batch sits merged but not yet gated on main branches from that batc... | Done |
 | T494 | A tie that can't hold refuses the user's whole action instead of letting go (I77): Will... | Done |
 | T495 | Typed mixed fractions with a space don't parse: '56 5/16', '56 5/16"', '56 5/16 in' all... | Done |
+| T496 | Booleans are slow on William's door: 'freecad is still working on the bools; we might n... | Done |
 | T497 | Stopped chamfers and fillets: 'need a way to stop chamfer/fillet at intesection point' ... | Done |
 | T498 | William's door must keep building: a scripted replay of his own actions from his model'... | Done |
 
