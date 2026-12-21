@@ -1185,25 +1185,43 @@ class FilletActions:
             sketch.addGeometry([Part.LineSegment(pts[i], pts[(i + 1) % 3]) for i in range(3)], False)
             sketch.addConstraint([Sketcher.Constraint("Coincident", i, 2, (i + 1) % 3, 1) for i in range(3)])
         else:
-            t0 = a
-            t1 = b
-            c = t0 - n0 * radius
-            mid_dir = (App.Vector(0, 0, 0) - c)
-            if mid_dir.Length < TOL:
+            c = a - n0 * radius
+            vc = inv.multVec(c)
+            vc.z = 0.0
+            vp0 = inv.multVec(a)
+            vp0.z = 0.0
+            vp1 = inv.multVec(b)
+            vp1.z = 0.0
+            if (vc - vp0).Length < TOL or (vc - vp1).Length < TOL:
                 raise OpError("cannot build a stopped fillet profile on that corner")
-            mid_dir.normalize()
-            mid = c + mid_dir * radius
+            # Build the arc CCW around the sketch's +Z normal so PlaneGCS keeps StartPoint/EndPoint in order
+            # (Part.Arc with CW points gets twisted by Sketcher's Coincident solver).
+            ang0 = math.atan2(vp0.y - vc.y, vp0.x - vc.x)
+            ang1 = math.atan2(vp1.y - vc.y, vp1.x - vc.x)
+            diff = (ang1 - ang0) % (2 * math.pi)
+            if diff > math.pi:
+                vp0, vp1 = vp1, vp0
+                ang0 = ang1
+                diff = (2 * math.pi) - diff
             p0 = App.Vector(0, 0, 0)
-            pt0 = inv.multVec(t0)
-            pt1 = inv.multVec(t1)
-            pmid = inv.multVec(mid)
+            arc = Part.ArcOfCircle(Part.Circle(vc, App.Vector(0, 0, 1), radius), ang0, ang0 + diff)
             sketch.addGeometry([
-                Part.LineSegment(p0, App.Vector(pt0.x, pt0.y, 0)),
-                Part.Arc(App.Vector(pt0.x, pt0.y, 0), App.Vector(pmid.x, pmid.y, 0), App.Vector(pt1.x, pt1.y, 0)),
-                Part.LineSegment(App.Vector(pt1.x, pt1.y, 0), p0),
+                Part.LineSegment(p0, vp0),
+                arc,
+                Part.LineSegment(vp1, p0),
             ], False)
             sketch.addConstraint([Sketcher.Constraint("Coincident", i, 2, (i + 1) % 3, 1) for i in range(3)])
         return sketch
+
+    @staticmethod
+    def _pre_stopped_shape(base):
+        """The solid before any contiguous trailing stopped-cut Pockets (H725), or None if `base` isn't one."""
+        cur = base
+        while cur is not None and cur.TypeId == "PartDesign::Pocket" and getattr(cur, "SSStopped", False):
+            cur = getattr(cur, "BaseFeature", None)
+        if cur is None or cur is base or cur.Shape.isNull():
+            return None
+        return cur.Shape
 
     def _apply_stopped(self, op, is_chamfer):
         """Build a stopped chamfer or fillet as an editable native PartDesign::Pocket along a straight edge
@@ -1221,12 +1239,22 @@ class FilletActions:
         holes = self.holes_off(body)
         base = body.Tip
         shape = base.Shape
+        edge_shape = shape
         try:
             name = self.fillet_edges(shape, [ref], fr)[0]
         except OpError as e:
-            raise self.hole_edge_refusal(body, holes, [ref], fr) or e
-        edge = shape.getElement(name)
-        faces = self.chamfer_faces(shape, edge)
+            # An earlier stopped cut on an adjacent edge may have clipped this edge's corner vertex (H725):
+            # look up the edge by its position on the solid before the trailing stopped cuts.
+            pre_shape = self._pre_stopped_shape(base)
+            if pre_shape is None:
+                raise self.hole_edge_refusal(body, holes, [ref], fr) or e
+            try:
+                name = self.fillet_edges(pre_shape, [ref], fr)[0]
+            except OpError:
+                raise self.hole_edge_refusal(body, holes, [ref], fr) or e
+            edge_shape = pre_shape
+        edge = edge_shape.getElement(name)
+        faces = self.chamfer_faces(edge_shape, edge)
         if not faces or faces[0]["into"].dot(faces[1]["normal"]) >= -TOL:
             what = "chamfer" if is_chamfer else "fillet"
             raise OpError(f"A stopped {what} needs a straight outside edge between two flat faces", about=[bid])

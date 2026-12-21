@@ -165,3 +165,168 @@ def run(ctx):
     ctx.check("stopped chamfer: Pocket.Length is directly editable in FreeCAD", ok_len,
               ps[0].Length.Value if ps else None)
     s.sync(FIX)
+
+    # ---------------- corners (H725, T502) ----------------
+    import FreeCAD as App
+    import Part
+
+    CX, CY = 4700.0, 4200.0         # one board: 200 x 100 x 20
+    TOP_VOL = 200 * 100 * 20.0
+    BOARD = [
+        {"id": "sc_br", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [CX, CY, 0]}, "size": [200, 100]},
+        {"id": "sc_bp", "type": "new_board", "target": {"rect": "sc_br"}, "distance": 20, "body": "top"},
+    ]
+    CORNER_FRONT = {"body": "top", "a": [CX, CY, 20], "b": [CX + 200, CY, 20]}
+    CORNER_RIGHT = {"body": "top", "a": [CX + 200, CY, 20], "b": [CX + 200, CY + 100, 20]}
+    corner_base = FIX + BOARD
+
+    c_eq1 = {"id": "sc_cb1", "type": "chamfer", "size": 10, "targets": [CORNER_FRONT],
+             "stop_start": [CX + 50, CY, 20], "stop_end": [CX + 200, CY, 20]}
+    c_eq2 = {"id": "sc_cb2", "type": "chamfer", "size": 10, "targets": [CORNER_RIGHT],
+             "stop_start": [CX + 200, CY, 20], "stop_end": [CX + 200, CY + 50, 20]}
+
+    def corner_chamfer_eq(st, a, b):
+        m = ctx.S.model
+        ps = _stopped_pockets(m, "top")
+        tip_shape = m.world_shape(m.body("top"))
+        lost = TOP_VOL - b["boards"]["top"]["vol"]
+        want = 0.5 * 10 * 10 * (150.0 + 50.0) - (10.0 ** 3) / 3.0
+        # Compare the corner cube against FreeCAD's own Chamfer on both edges.
+        box = Part.makeBox(200, 100, 20, App.Vector(CX, CY, 0))
+        ef = [e for e in box.Edges if abs(e.CenterOfMass.y - CY) < 1e-3 and abs(e.CenterOfMass.z - 20) < 1e-3][0]
+        er = [e for e in box.Edges if abs(e.CenterOfMass.x - (CX + 200)) < 1e-3 and abs(e.CenterOfMass.z - 20) < 1e-3][0]
+        fc = box.makeChamfer(10, [ef, er])
+        cube = Part.makeBox(10, 10, 10, App.Vector(CX + 190, CY, 10))
+        diff = fc.common(cube).cut(tip_shape.common(cube)).Volume + tip_shape.common(cube).cut(fc.common(cube)).Volume
+        return [
+            ok(st, len(BOARD) + 2),
+            only(a, b, {"top"}),
+            ("two native stopped chamfer Pockets",
+             len(ps) == 2 and all(p.SSStopKind == "chamfer" for p in ps),
+             [(p.Name, p.Length.Value) for p in ps]),
+            ("volume drop matches 0.5*s^2*(150+50) - s^3/3",
+             abs(lost - want) <= 0.1, (round(lost, 3), round(want, 3))),
+            ("corner matches FreeCAD's own Chamfer mitre",
+             diff <= 0.05, round(diff, 6)),
+        ]
+
+    ctx.step("stopped chamfer: one-board outside corner (equal sizes, mitred)",
+             corner_base + [c_eq1, c_eq2], corner_chamfer_eq)
+
+    def corner_undo_first(st, a, b):
+        ps = _stopped_pockets(ctx.S.model, "top")
+        lost = TOP_VOL - b["boards"]["top"]["vol"]
+        want = 0.5 * 10 * 10 * 150.0
+        return [
+            ok(st, len(BOARD) + 1),
+            ("undo leaves the first stopped Pocket intact",
+             len(ps) == 1 and abs(lost - want) <= 0.1, (len(ps), round(lost, 3), round(want, 3))),
+        ]
+
+    ctx.step("stopped chamfer: undo second corner cut keeps first intact",
+             corner_base + [c_eq1], corner_undo_first)
+
+    # Native edit of either cut's stop length after both cuts are made.
+    s.sync(corner_base + [c_eq1, c_eq2])
+    ps = _stopped_pockets(s.model, "top")
+    ok_edit1 = ok_edit2 = False
+    if len(ps) == 2:
+        ps[0].Length = 120.0
+        s.model.doc.recompute()
+        lost1 = TOP_VOL - s.model.body("top").Tip.Shape.Volume
+        ok_edit1 = abs(lost1 - 0.5 * 10 * 10 * (120.0 + 50.0)) <= 0.1
+        ps[0].Length = 150.0
+        ps[1].Length = 40.0
+        s.model.doc.recompute()
+        lost2 = TOP_VOL - s.model.body("top").Tip.Shape.Volume
+        ok_edit2 = abs(lost2 - (0.5 * 10 * 10 * (150.0 + 40.0) - (10.0 ** 3) / 3.0)) <= 0.1
+    ctx.check("stopped chamfer: editing first cut's stop away from corner updates cleanly", ok_edit1,
+              ps[0].Length.Value if ps else None)
+    ctx.check("stopped chamfer: editing second cut's stop preserves corner mitre", ok_edit2,
+              ps[1].Length.Value if len(ps) > 1 else None)
+    s.sync(FIX)
+
+    def corner_fillet_eq(st, a, b):
+        m = ctx.S.model
+        ps = _stopped_pockets(m, "top")
+        tip_shape = m.world_shape(m.body("top"))
+        box = Part.makeBox(200, 100, 20, App.Vector(CX, CY, 0))
+        ef = [e for e in box.Edges if abs(e.CenterOfMass.y - CY) < 1e-3 and abs(e.CenterOfMass.z - 20) < 1e-3][0]
+        er = [e for e in box.Edges if abs(e.CenterOfMass.x - (CX + 200)) < 1e-3 and abs(e.CenterOfMass.z - 20) < 1e-3][0]
+        ff = box.makeFillet(10, [ef, er])
+        cube = Part.makeBox(10, 10, 10, App.Vector(CX + 190, CY, 10))
+        lost_corner = 1000.0 - tip_shape.common(cube).Volume
+        diff = ff.common(cube).cut(tip_shape.common(cube)).Volume + tip_shape.common(cube).cut(ff.common(cube)).Volume
+        return [
+            ok(st, len(BOARD) + 2),
+            only(a, b, {"top"}),
+            ("two native stopped fillet Pockets",
+             len(ps) == 2 and all(p.SSStopKind == "fillet" for p in ps),
+             [(p.Name, p.Length.Value) for p in ps]),
+            ("corner cube volume lost matches r^3/3",
+             abs(lost_corner - (10.0 ** 3) / 3.0) <= 0.1, round(lost_corner, 3)),
+            ("corner matches FreeCAD's own Fillet",
+             diff <= 0.05, round(diff, 6)),
+        ]
+
+    ctx.step("stopped fillet: one-board outside corner (equal radii)",
+             corner_base + [
+                 {"id": "sc_fb1", "type": "fillet", "radius": 10, "targets": [CORNER_FRONT],
+                  "stop_start": [CX + 50, CY, 20], "stop_end": [CX + 200, CY, 20]},
+                 {"id": "sc_fb2", "type": "fillet", "radius": 10, "targets": [CORNER_RIGHT],
+                  "stop_start": [CX + 200, CY, 20], "stop_end": [CX + 200, CY + 50, 20]},
+             ], corner_fillet_eq)
+
+    def corner_chamfer_diff(st, a, b):
+        m = ctx.S.model
+        ps = _stopped_pockets(m, "top")
+        lost = TOP_VOL - b["boards"]["top"]["vol"]
+        # Larger chamfer (10) runs to the outer face; smaller (6) meets its slope. Overlap = 0.5*s_min^2*(s_max - s_min) + s_min^3/3.
+        want = 0.5 * 10 * 10 * 150.0 + 0.5 * 6 * 6 * 50.0 - (0.5 * 6 * 6 * (10.0 - 6.0) + (6.0 ** 3) / 3.0)
+        return [
+            ok(st, len(BOARD) + 2),
+            only(a, b, {"top"}),
+            ("two native stopped chamfer Pockets (10 mm and 6 mm)",
+             len(ps) == 2 and all(p.SSStopKind == "chamfer" for p in ps),
+             [(p.Name, p.Length.Value) for p in ps]),
+            ("volume drop matches both cuts minus overlap (144 mm^3)",
+             abs(lost - want) <= 0.1, (round(lost, 3), round(want, 3))),
+        ]
+
+    ctx.step("stopped chamfer: one-board outside corner (different sizes 10 and 6)",
+             corner_base + [
+                 c_eq1,
+                 {"id": "sc_cb2s", "type": "chamfer", "size": 6, "targets": [CORNER_RIGHT],
+                  "stop_start": [CX + 200, CY, 20], "stop_end": [CX + 200, CY + 50, 20]},
+             ], corner_chamfer_diff)
+
+    # Frame corner (two boards): stile runs past rail bottom face z=340; rail butts at x=FX+80. Square stops.
+    FX, FY = 5100.0, 4200.0
+    FC_FRAME = [
+        {"id": "sc_fsr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [FX, FY, 0]}, "size": [80, 20]},
+        {"id": "sc_fsp", "type": "new_board", "target": {"rect": "sc_fsr"}, "distance": 400, "body": "fstile"},
+        {"id": "sc_frr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [FX + 80, FY, 340]}, "size": [200, 20]},
+        {"id": "sc_frp", "type": "new_board", "target": {"rect": "sc_frr"}, "distance": 60, "body": "frail"},
+    ]
+
+    def frame_corner_square(st, a, b):
+        stile_lost = 80 * 20 * 400.0 - b["boards"]["fstile"]["vol"]
+        rail_lost = 200 * 20 * 60.0 - b["boards"]["frail"]["vol"]
+        return [
+            ok(st, len(FC_FRAME) + 2),
+            only(a, b, {"fstile", "frail"}),
+            ("stile stopped chamfer (square stop at rail bottom z=340)",
+             abs(stile_lost - 0.5 * 10 * 10 * 340.0) <= 0.1, round(stile_lost, 3)),
+            ("rail stopped chamfer (square stop at stile face x=80)",
+             abs(rail_lost - 0.5 * 10 * 10 * 200.0) <= 0.1, round(rail_lost, 3)),
+        ]
+
+    ctx.step("stopped chamfer: frame corner (two boards, square stops)",
+             FIX + FC_FRAME + [
+                 {"id": "sc_fc1", "type": "chamfer", "size": 10,
+                  "targets": [{"body": "fstile", "a": [FX + 80, FY, 0], "b": [FX + 80, FY, 400]}],
+                  "stop_end_face": face("frail", [0, 0, -1], [FX + 180, FY + 10, 340])},
+                 {"id": "sc_fc2", "type": "chamfer", "size": 10,
+                  "targets": [{"body": "frail", "a": [FX + 80, FY, 340], "b": [FX + 280, FY, 340]}],
+                  "stop_start_face": face("fstile", [1, 0, 0], [FX + 80, FY + 10, 200])},
+             ], frame_corner_square)
