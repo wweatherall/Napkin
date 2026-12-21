@@ -522,6 +522,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T515 | Sweep's gap bridge becomes native FreeCAD (no Part::FeaturePython SweepPath), so plain ... | Open |
 | T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | Open |
 | T517 | Engine: dependency-map.md never counts as outside a job's Touches; a hung test in job.p... | Open |
+| T518 | Worker speed on a changing sync: ModelNames updates only the changed boards (~30 ms now... | Open |
 
 ## Tunables
 
