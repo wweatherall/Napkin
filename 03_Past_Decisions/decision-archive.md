@@ -603,6 +603,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | Done |
 | T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | Done |
 | T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | Done |
+| T536 | Briefs name the files a job really changes: automatic pairs, and script vs Sonnet vs co... | Done |
 
 ## Details
 

@@ -42,8 +42,10 @@ mkdir -p "$WT/scratch"
 ln -s "$MAIN_ROOT/scratch/mutation" "$WT/scratch/mutation"
 
 GATE_LOG="$LOG_DIR/gate.log"
+BUILD_LOG="$LOG_DIR/build.log"
 MUT_WORKER_LOG="$LOG_DIR/mutate-worker.log"
 MUT_GD_LOG="$LOG_DIR/mutate-gd.log"
+: > "$BUILD_LOG"
 : > "$MUT_WORKER_LOG"
 : > "$MUT_GD_LOG"
 
@@ -66,6 +68,12 @@ else
   ) 2>&1 | tee "$GATE_LOG"
   GATE_RC=${PIPESTATUS[0]}
 fi
+
+echo "night: building the app on $TARGET_REF (${TARGET_COMMIT:0:7})"
+(
+  cd "$WT" && tools/BUILD_THE_APP.sh
+) 2>&1 | tee "$BUILD_LOG"
+BUILD_RC=${PIPESTATUS[0]}
 
 ELAPSED_S=$(( $(date +%s) - START_EPOCH ))
 ELAPSED_MIN=$(( (ELAPSED_S + 59) / 60 ))
@@ -95,7 +103,7 @@ else
   echo "night: no budget left for mutation (${ELAPSED_S}s elapsed of ${NIGHT_BUDGET_MINUTES}m)"
 fi
 
-python3 - "$MAIN_ROOT" "$COMMON_DIR" "$TARGET_COMMIT" "$GATE_RC" "$GATE_LOG" "$MUT_WORKER_LOG" "$MUT_GD_LOG" "$SCREEN_LOCKED" <<'PY'
+python3 - "$MAIN_ROOT" "$COMMON_DIR" "$TARGET_COMMIT" "$GATE_RC" "$GATE_LOG" "$BUILD_RC" "$BUILD_LOG" "$MUT_WORKER_LOG" "$MUT_GD_LOG" "$SCREEN_LOCKED" <<'PY'
 import json
 import os
 import re
@@ -103,8 +111,8 @@ import subprocess
 import sys
 import time
 
-main_root, common_dir, commit, gate_rc, gate_log, w_log, gd_log, screen_locked = sys.argv[1:]
-if gate_rc != "0":
+main_root, common_dir, commit, gate_rc, gate_log, build_rc, build_log, w_log, gd_log, screen_locked = sys.argv[1:]
+if gate_rc != "0" or build_rc != "0":
     verdict = "fail"
 elif screen_locked == "1":
     verdict = "pass (windowed suites skipped: screen locked)"
@@ -113,7 +121,7 @@ else:
 night_path = os.environ.get("NIGHT_RECORD_PATH") or os.path.join(common_dir, "napkin-night.jsonl")
 
 failing = []
-if verdict == "fail":
+if gate_rc != "0":
     if screen_locked == "1":
         failing.append("(windowed suites skipped: screen locked)")
     try:
@@ -127,6 +135,16 @@ if verdict == "fail":
         pass
     if not failing:
         failing.append(f"gate exited {gate_rc}")
+if build_rc != "0":
+    build_notes = []
+    try:
+        for line in open(build_log, encoding="utf-8", errors="replace"):
+            line = line.rstrip("\n")
+            if line.startswith(("FAIL ", "ERROR: ")) or "doesn't find its" in line:
+                build_notes.append(line[:240])
+    except OSError:
+        pass
+    failing.extend(build_notes or [f"app build exited {build_rc}"])
 failing = list(dict.fromkeys(failing))
 
 mutants_added = 0
@@ -188,4 +206,5 @@ if [ "${XPC_SERVICE_NAME:-}" != "com.napkin.night-tests" ] || [ ! -f "$HOME/Libr
   echo "night: launchd isn't running this; to install: cp tools/night_tests.plist ~/Library/LaunchAgents/com.napkin.night-tests.plist && launchctl load ~/Library/LaunchAgents/com.napkin.night-tests.plist"
 fi
 
-exit "$GATE_RC"
+[ "$GATE_RC" -eq 0 ] && [ "$BUILD_RC" -eq 0 ]
+exit $?
