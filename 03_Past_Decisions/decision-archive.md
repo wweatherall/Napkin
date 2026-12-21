@@ -542,6 +542,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T471 | Push/Pull's tip over a linked row member says what the pull will do (I124): from outsid... | Done |
 | T472 | The hopper's feedback digest takes an H number already used by a brief committed on com... | Done |
 | T473 | The tools do the integrating, not the integrator (William, 2026-12-20): one command mer... | Done |
+| T476 | A batch merges jobs that change comitatus too, and Work-item status files never stop a ... | Done |
 
 ## Details
 

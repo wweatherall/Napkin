@@ -505,7 +505,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T470 | Live fit while drawing: a rail or panel snapped between two stiles keeps fitting them w... | Open |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
-| T476 | A batch merges jobs that change comitatus too, and Work-item status files never stop a ... | On the board (H696) |
 
 ## Tunables
 
