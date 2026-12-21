@@ -61,5 +61,7 @@ test fails) is in [docs/testing.md](docs/testing.md).
 
 ## Conventions
 - Where the viewport predicts what FreeCAD will compute, a test compares the two answers (P21).
+- A comment names a feature or hook, not the list of its users ("a tool with `accepts_idle`", not "Polygon
+  alone"): a list goes stale with the next tool, and a search finds the users (William, 2026-12-21).
 - Rules for one part live in its guide: drawing and test-mode rules in `viewport/CLAUDE.md`, FreeCAD's traps in
   `worker/CLAUDE.md`, the tool interface in `viewport/tools/CLAUDE.md`. Change them there.

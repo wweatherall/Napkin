@@ -5,7 +5,7 @@ extends Node
 ## out; Esc while Properties picks a face cancels the pick). The mouse stays in main.gd.
 ##
 ## Holds no state. Typed characters before a gesture go to the measurements box only for a tool with
-## `accepts_idle(ch, typed_so_far)` (Polygon alone). Shift+T passes the hovered board to appearance.gd.
+## `accepts_idle(ch, typed_so_far)`. Shift+T passes the hovered board to appearance.gd.
 ## Entry points: before_gui, press.
 
 var m                               # main.gd: tools, tool, measure, sel, set_tool, _menu, ...
@@ -86,7 +86,7 @@ func press(e: InputEventKey) -> void:
 	if not (box.vcb != "" and e.keycode == KEY_SHIFT) and t.key(e): return   # the tool's own keys; while typing, Shift is for quotes and symbols
 	if t.busy() and ch != "" and t.accepts(ch):
 		box.type_char(ch); return
-	# Only a tool with accepts_idle takes characters before a gesture (Polygon's `8s`).
+	# Only a tool with accepts_idle takes characters before a gesture (e.g. Polygon's `8s`).
 	if not t.busy() and not cmd and ch != "" and t.has_method("accepts_idle") and t.accepts_idle(ch, box.vcb):
 		box.type_char(ch); return
 	if e.keycode == KEY_T and e.shift_pressed and not cmd and not e.alt_pressed:
