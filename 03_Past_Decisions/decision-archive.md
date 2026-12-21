@@ -567,6 +567,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T496 | Booleans are slow on William's door: 'freecad is still working on the bools; we might n... | Done |
 | T497 | Stopped chamfers and fillets: 'need a way to stop chamfer/fillet at intesection point' ... | Done |
 | T498 | William's door must keep building: a scripted replay of his own actions from his model'... | Done |
+| T500 | A companion branch whose only comitatus conflicts are in generated records (05_Jobs/<co... | Done |
 
 ## Details
 
