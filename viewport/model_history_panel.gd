@@ -20,6 +20,13 @@ const ICONS := {
 	"mirror": "move_mirror", "fit": "connect", "unfit": "connect", "untie": "connect", "loft": "sweep",
 }
 
+const SETTINGS_PATH := "user://settings.cfg"
+const SETTINGS_SECTION := "history_panel"
+var settings_path := ""  # user://settings.cfg outside tests; "" in tests unless a test supplies a temp path
+var _state_model := ""
+var _loading_state := false
+var _applying_layout := false
+var _pending_scroll: Variant = null
 var _opening: Tween
 var _depth_step := 25.0
 var _returns: Array = []
@@ -161,9 +168,13 @@ func configure(document: Document, restore: Callable, format_length: Callable, i
 
 	resized.connect(_layout)
 	_document.history_changed.connect(invalidate)
+	_document.model_opened.connect(_on_model_opened)
 	_document.sync_started.connect(_draw_rows)
 	_document.save_changed.connect(_draw_rows)
 	visibility_changed.connect(_layout)
+	var owner_node := _document.get_parent()
+	if owner_node != null and not bool(owner_node.get("test_mode")):
+		settings_path = SETTINGS_PATH
 	hide()
 
 
@@ -182,21 +193,19 @@ func width() -> float:
 	return LARGE_WIDTH if view_size == ViewSize.LARGE else SMALL_WIDTH
 
 
-func cycle_size() -> void:
+func _apply_view_size(next: ViewSize, animate := false) -> void:
 	if _opening != null: _opening.kill()
 	scale = Vector2.ONE
 	modulate.a = 1.0
-	view_size = (view_size + 1) % ViewSize.size() as ViewSize
+	view_size = next
 	_pictures.visible = view_size == ViewSize.LARGE
 	_glass.visible = view_size == ViewSize.LARGE
 	_mode.text = "‹  Collapse" if view_size == ViewSize.LARGE else "History  ›"
 	visible = view_size != ViewSize.TICKS
 	close_chooser()
-	_follow = true
 	_leave_rows()
 	size_changed.emit()
-	invalidate()
-	if view_size == ViewSize.SMALL:
+	if animate and view_size == ViewSize.SMALL:
 		# Unfurl from the rail control, rising before opening to full width.
 		pivot_offset = Vector2(size.x - 6 if dock_right else 6, size.y - 10)
 		scale = Vector2(0.055, 0.025)
@@ -207,12 +216,84 @@ func cycle_size() -> void:
 		_opening.tween_property(self, "modulate:a", 1.0, 0.14)
 
 
+func cycle_size() -> void:
+	_apply_view_size((view_size + 1) % ViewSize.size() as ViewSize, true)
+	_follow = true
+	invalidate()
+	_save_state()
+
+
 func set_dock(right: bool) -> void:
 	dock_right = right
 	_dock.text = "⇤" if right else "⇥"
 	_dock.tooltip_text = "Dock Model history on the left" if right else "Dock Model history on the right"
 	close_chooser()
 	size_changed.emit()
+	_save_state()
+
+
+static func _model_key(path: String) -> String:
+	return path.simplify_path().md5_text()
+
+
+func _save_state() -> void:
+	if settings_path == "" or _state_model == "" or _loading_state or not _document.opened or _document.model_path != _state_model: return
+	var cfg := ConfigFile.new()
+	cfg.load(settings_path)
+	cfg.set_value(SETTINGS_SECTION, _model_key(_state_model), {
+		"expanded": _expanded.keys(),
+		"view_size": int(view_size),
+		"dock_right": dock_right,
+		"scroll": float(_pending_scroll) if _pending_scroll != null else _scroll.value,
+	})
+	cfg.save(settings_path)
+
+
+func _load_state(path: String) -> Dictionary:
+	if settings_path == "" or path == "": return {}
+	var cfg := ConfigFile.new()
+	if cfg.load(settings_path) != OK: return {}
+	var raw = cfg.get_value(SETTINGS_SECTION, _model_key(path), {})
+	return raw if raw is Dictionary else {}
+
+
+func _on_model_opened(_resp: Dictionary = {}, _adopt := true) -> void:
+	_epoch = _document.model_history_tree.epoch
+	_last_current = _document.model_history_tree.current
+	_state_model = _document.model_path
+	_expanded.clear()
+	_pending_scroll = null
+	if settings_path == "" or _state_model == "":
+		_follow = true
+		_dirty = true
+		if visible and not _refresh_queued:
+			_refresh_queued = true
+			_refresh.call_deferred()
+		return
+	var state := _load_state(_state_model)
+	_loading_state = true
+	var tree := _document.model_history_tree
+	var saved_expanded = state.get("expanded", [])
+	if saved_expanded is Array:
+		for id in saved_expanded:
+			if id is String and tree.nodes.has(id):
+				_expanded[id] = true
+	var next_size := clampi(int(state.get("view_size", ViewSize.TICKS)), 0, ViewSize.size() - 1) as ViewSize
+	dock_right = bool(state.get("dock_right", false))
+	_dock.text = "⇤" if dock_right else "⇥"
+	_dock.tooltip_text = "Dock Model history on the left" if dock_right else "Dock Model history on the right"
+	_apply_view_size(next_size, false)
+	if state.has("scroll"):
+		_pending_scroll = maxf(0.0, float(state.get("scroll", 0.0)))
+		_follow = false
+	else:
+		_scroll.value = 0.0
+		_follow = true
+	_loading_state = false
+	_dirty = true
+	if visible and not _refresh_queued:
+		_refresh_queued = true
+		_refresh.call_deferred()
 
 
 func _keep_visible_step() -> void:
@@ -237,7 +318,9 @@ func invalidate() -> void:
 		_epoch = _document.model_history_tree.epoch
 		_expanded.clear()
 		_last_current = null
+		_applying_layout = true
 		_scroll.value = 0
+		_applying_layout = false
 	if _last_current != _document.model_history_tree.current:
 		_last_current = _document.model_history_tree.current
 		_follow = true
@@ -280,7 +363,13 @@ func _refresh() -> void:
 		if not _indices.has(source): _fold_returns[source] = true
 		_returns.append([_indices.get(source, _headers.get(source)), _indices[link[1]]])
 	_layout()
-	if _follow:
+	if _pending_scroll != null:
+		_applying_layout = true
+		_scroll.value = clampf(float(_pending_scroll), 0.0, maxf(0.0, _rows_height - _canvas.size.y))
+		_applying_layout = false
+		_pending_scroll = null
+		_follow = false
+	elif _follow:
 		_follow = false
 		_scroll_to(_document.model_history_tree.current)
 	_draw_rows()
@@ -309,11 +398,13 @@ func _layout() -> void:
 	_head.position = Vector2(6, 4)
 	_canvas.position = Vector2(0, HEADER)
 	_canvas.size = Vector2(size.x - 11, maxf(0, size.y - HEADER))
+	_applying_layout = true
 	_scroll.position = Vector2(size.x - 10, HEADER)
 	_scroll.size = Vector2(10, _canvas.size.y)
 	_scroll.max_value = _rows_height
 	_scroll.page = minf(_rows_height, _canvas.size.y)
 	_scroll.visible = _rows_height > _canvas.size.y
+	_applying_layout = false
 	_update_pin()
 	queue_redraw()
 
@@ -334,6 +425,8 @@ func _draw_rows() -> void:
 func _scrolled(_value: float) -> void:
 	_update_hover()
 	_draw_rows()
+	if not _loading_state and not _applying_layout and _pending_scroll == null and visible:
+		_save_state()
 
 
 func _index_at(y: float) -> int:
@@ -815,6 +908,7 @@ func _canvas_input(event: InputEvent) -> void:
 				if not row.is_empty():
 					if row.branch:
 						if not _expanded.erase(row.id): _expanded[row.id] = true
+						_save_state()
 						invalidate()
 					elif _document.model_history_tree.restorable(row.id):
 						_restore.call(row.id)
