@@ -458,7 +458,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T38 | Push to another piece's surface with a choice of which piece is cut (I34, Codex S17). | Parked |
 | T59 | Face ties for cuts and pocket floors: a cut or pocket made up to a face stays tied to i... | Parked |
 | T65 | When a FreeCAD save dropped Shop Sketch actions, ask: re-apply them on top, or keep Fre... | Parked |
-| T68 | One undo step per user action (from T35). | Parked |
+| T68 | One undo step per user action (from T35). | Open |
 | T69 | Typed corrections that don't rewrite kept versions (from T35). | Parked |
 | T73 | History stage 4: naming branches, comparing them, navigation polish (from T36). | Parked |
 | T84 | Polygons and rotated rectangles. | Parked |
