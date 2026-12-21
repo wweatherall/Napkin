@@ -94,7 +94,7 @@ func _inside_member() -> void:
 	harness._ok("H665 the default pull inside makes a separate piece on every board, each at its own board's place",
 		pull.type == "new_board" and pull.get("copies", {}).size() == 3 and pieces.all(func(p):
 			return b.has(p) and is_equal_approx(b[p].volume_mm3, 4800.0))
-		and _offsets(pieces, row).size() == 1, [pull, _offsets(pieces, row)])
+		and harness.offsets_of(pieces, row).size() == 1, [pull, harness.offsets_of(pieces, row)])
 	await harness._rect(Vector3(195, 12, 18), Vector3(210, 32, 18), "15,20")
 	await harness._key(KEY_P)
 	await harness._key(KEY_ALT)                                     # before the pull, as at -39.6 s in 203451
@@ -178,19 +178,6 @@ func _each_on(pull: Dictionary) -> Dictionary:
 		if pb.is_empty() or rb.is_empty():
 			out["missing " + str(on[board])] = true
 			continue
-		out[str([snappedf(pb[0] - rb[0], 0.01), snappedf(pb[1] - rb[1], 0.01), snappedf(pb[2] - rb[2], 0.01)])] = true
-	return out
-
-
-func _offsets(pieces: Array, row: Array) -> Dictionary:
-	"""Each piece's place on the board nearest it, as a set: one entry means every piece sits alike."""
-	var out := {}
-	for p in pieces:
-		var pb: Array = harness._bbox(p)
-		var near := ""
-		for r in row:
-			if near == "" or absf(harness._bbox(r)[0] - pb[0]) < absf(harness._bbox(near)[0] - pb[0]): near = r
-		var rb: Array = harness._bbox(near)
 		out[str([snappedf(pb[0] - rb[0], 0.01), snappedf(pb[1] - rb[1], 0.01), snappedf(pb[2] - rb[2], 0.01)])] = true
 	return out
 

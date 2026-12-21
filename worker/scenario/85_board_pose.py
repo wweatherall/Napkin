@@ -7,7 +7,7 @@ own z; every world box is the one main gave before A47 (probes/H270-placement-in
 A mirror's own Placement stays at zero, and a linked copy's hidden definition sits at zero."""
 import math
 from common import V
-from scenario.context import face, ok, only
+from scenario.context import face, follows, ok, only
 
 requires = ()
 
@@ -136,6 +136,5 @@ def run(ctx):
                 ("each link is where its board is", _close(m.body("pose_rect").Placement.Base, (2000, 1000, 0)) and
                  _close(m.body("pose_copy").Placement.Base, (2000, 1500, 0)),
                  (m.body("pose_rect").Placement, m.body("pose_copy").Placement)),
-                ("the copy's box is 500 along y", b["boards"]["pose_copy"]["box"] == (2000, 1500, 0, 2300, 1700, 18),
-                 b["boards"].get("pose_copy"))]
+                follows(b["boards"], "pose_rect", ["pose_copy"], (0, 500, 0), "the copy's box is 500 along y")]
     ctx.step("board pose: a linked copy's definition sits at zero", FIX + copy, linked)

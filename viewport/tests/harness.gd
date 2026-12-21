@@ -138,6 +138,30 @@ func _double_click_at(p_model: Vector3) -> void:
 	var up := ev.duplicate(); up.pressed = false; up.double_click = false
 	await _deliver([ev, up], null, 1)
 
+func enter_level(path: Array) -> void:
+	"""H707: enter nested levels (row > station > piece) by a double-click at each point in turn, as a user does.
+	Select must be the tool. The caller checks where it ended up."""
+	for p in path:
+		await _double_click_at(p)
+
+func offsets_of(pieces: Array, row: Array) -> Dictionary:
+	"""H707: each piece's place on the board nearest it (by all three axes of its box corner), as a set: one entry
+	means every piece sits alike."""
+	var out := {}
+	for p in pieces:
+		var pb: Array = _bbox(p)
+		var near := ""
+		var best := INF
+		for r in row:
+			var rb: Array = _bbox(r)
+			var d := Vector3(pb[0] - rb[0], pb[1] - rb[1], pb[2] - rb[2]).length()
+			if d < best:
+				best = d
+				near = r
+		var nb: Array = _bbox(near)
+		out[str([snappedf(pb[0] - nb[0], 0.01), snappedf(pb[1] - nb[1], 0.01), snappedf(pb[2] - nb[2], 0.01)])] = true
+	return out
+
 ## menus.gd's run drops a repeat of the same command within 150 ms (the menu and its key both fired). A person's
 ## two presses are never that close, but a --fast run's can be (T85): wait the filter out before each press.
 func _menu_settle() -> void:

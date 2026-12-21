@@ -127,6 +127,14 @@ def only(before, after, ids):
     return ("nothing else changed", not others, others)
 
 
+def follows(boards, source, copies, by, label):
+    """H707: each copy's box is the source's box moved by `by` (x, y, z), both corners. Returns one check."""
+    src = boards.get(source, {}).get("box")
+    shift = tuple(by) * 2
+    misses = [c for c in copies if src is None or boards.get(c, {}).get("box") != tuple(s + d for s, d in zip(src, shift))]
+    return (label, src is not None and not misses, {"source": src, "misses": {c: boards.get(c, {}).get("box") for c in misses}})
+
+
 def object_field(obj, name):
     value = obj.get(name)
     return value if isinstance(value, dict) else {}

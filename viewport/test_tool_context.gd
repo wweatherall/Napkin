@@ -435,14 +435,14 @@ func _initialize() -> void:
 	var v = ToolContext.new(vparts)
 	v.view.preview(tri, "profile", PackedVector3Array([Vector3.ZERO, Vector3.ONE]), Palette.DRAWING_LINE)
 	check("view.preview draws tris in the style's material and the outline", overlay.mesh != null and overlay_lines.mesh != null
-		and calls[0] == ["tri", 3, mats["profile"]] and calls[1] == ["lines", 2, Palette.DRAWING_LINE], calls)
+		and _calls_of(calls, "tri") == [["tri", 3, mats["profile"]]] and _calls_of(calls, "lines") == [["lines", 2, Palette.DRAWING_LINE]], calls)
 	v.view.preview(tri, "hover")
 	check("view.preview with no lines clears the outline", overlay.mesh != null and overlay_lines.mesh == null)
 	v.view.clear_preview()
 	check("view.clear_preview clears both", overlay.mesh == null and overlay_lines.mesh == null)
 	var hit := {"hit": true, "point": Vector3(5, 5, 0), "snap": "endpoint"}
 	v.view.marker(hit)
-	check("view.marker passes a copy of the hit", hit["point"] == Vector3(5, 5, 0) and calls.back()[0] == "marker")
+	check("view.marker passes a copy of the hit", hit["point"] == Vector3(5, 5, 0) and _calls_of(calls, "marker").size() == 1)
 	v.view.selection_box(Vector2(10, 10), Vector2(50, 40)); v.view.selection_box(Vector2(10, 10), Vector2(60, 70))
 	var panels: Array = pres.get_children().filter(func(n): return n is Panel)
 	check("view.selection_box reuses a presenter-owned box and follows the drag", panels.size() == 1
@@ -466,9 +466,9 @@ func _initialize() -> void:
 	check("ui.new_board / paint.current_name read the bound options", v.ui.new_board() and v.paint.current_name() == "White oak")
 	var targets := ["b1"]
 	v.paint.apply(targets)
-	check("paint.apply hands over a copy of the targets", targets == ["b1"] and calls.back()[0] == "paint")
+	check("paint.apply hands over a copy of the targets", targets == ["b1"] and _calls_of(calls, "paint").size() == 1)
 	v.ui.refresh_tip(Vector2(3, 4))
-	check("ui.refresh_tip calls the bound tooltip", calls.back() == ["tip", Vector2(3, 4)])
+	check("ui.refresh_tip calls the bound tooltip", _calls_of(calls, "tip") == [["tip", Vector2(3, 4)]])
 	check("a context with nothing bound answers quietly", ctx.paint.current_name() == "" and not ctx.ui.new_board())
 
 	# The real paint owner, through the same capability used by Paint.
@@ -1219,6 +1219,10 @@ static func _build_contract_op(op_id: String, contract: Dictionary, include_opti
 			op[fname] = _sample_contract_value(spec, fname)
 	return op
 
+
+## H707: the view calls of one kind, whatever order the others came in (a tool may add an unrelated call).
+static func _calls_of(calls: Array, kind: String) -> Array:
+	return calls.filter(func(c): return c[0] == kind)
 
 static func _same(a: Array, b: Array) -> bool:
 	var x := a.duplicate(); var y := b.duplicate()
