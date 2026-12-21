@@ -504,7 +504,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | Open |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
-| T482 | Two merge snags on 2026-12-20 the tools should settle themselves: (1) MERGE_THE_BATCH l... | Open |
 | T485 | Test helpers from the H703 digest: quick harness enters a nested level (row > station >... | On the board (H707) |
 | T487 | Ties in use, from William's door (2026-12-20 20:17-20:24): a tied board's Properties va... | On the board (H709) |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |

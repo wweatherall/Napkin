@@ -552,6 +552,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T479 | Trim with several tenons as cutters into a stile that already has dados refuses 'would ... | Done |
 | T480 | Make Unique on a panel that was a Trim cutter undid its groove in the stile once, but n... | Done |
 | T481 | The status line keeps showing an old refusal during later successful actions, so a fres... | Done |
+| T482 | Two merge snags on 2026-12-20 the tools should settle themselves: (1) MERGE_THE_BATCH l... | Done |
 | T483 | The hopper picture run from comitatus shows an empty queue: render_root takes the folde... | Done |
 | T484 | Investigation tools from the H703 digest: replay_bundle.py prints volumes and each refu... | Done |
 | T486 | Engine fixes from the H703 digest: digest_brief says Work items live in the code base's... | Done |
