@@ -498,7 +498,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Open |
 | T408 | your call: William draws a set of kitchen cabinets in plain Napkin and in Napkin Assemb... | Open |
 | T410 | Napkin Assembly: the part files become the real model: each part a native FreeCAD file ... | Open |
-| T411 | Record a merged Duet/GitHub PR in the coder stats as it lands (job_metrics.py record-pr... | Open |
+| T411 | Record a merged Duet/GitHub PR in the coder stats as it lands (job_metrics.py record-pr... | Parked |
 | T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
