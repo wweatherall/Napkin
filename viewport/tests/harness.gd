@@ -386,6 +386,7 @@ func _fresh(name: String, ops := [], own_file := false) -> void:
 	else:
 		m.files.reset_model_state()
 	m.new_board = false; m.ui.update_toggles(); m.grid_snap = true
+	m.rejections.reset()                 # op ids start over: a refusal or a confirmed id from an earlier section must not carry over
 	m.doc.ops.append_array(ops)
 	m.doc.restore_counters()
 	m.doc.sync()

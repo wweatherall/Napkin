@@ -17,6 +17,15 @@ func _init(doc: Document, confirmation_waves: Waves) -> void:
 	waves = confirmation_waves
 
 
+func reset() -> void:
+	"""A model reset or a fresh model in a test: forget the refusal and which op ids were confirmed, since op ids start
+	over (b1, b2 ...) and an id confirmed in the old model must not stop the next action from clearing a refusal (H702)."""
+	reject_note = ""
+	last_reject_note = ""
+	_confirmed.clear()
+	_refused_at = -1
+
+
 func note_refusal(text: String) -> void:
 	reject_note = text
 	last_reject_note = text

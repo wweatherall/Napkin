@@ -239,7 +239,7 @@ func reset_model_state() -> void:
 	document.reset()                  # a reply still on its way belongs to the old model: it's ignored
 	measure.reset_for_model()
 	m.pres.reset()
-	rejections.reject_note = ""
+	rejections.reset()
 	m.tools["move"].last_oid = ""; m.tools["move"].memo.clear(); m.tools["move"].mirror_snap = "mirror_plane"
 	m.tools["arc"].last_corner_radius = 0.0
 	m.set_tool(m.tool)
