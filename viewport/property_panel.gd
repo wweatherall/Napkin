@@ -1454,6 +1454,7 @@ func _tape_cell(input: LineEdit, object: String, path: String, label: String) ->
 	cell the tape is waiting on stays outlined in amber while the panel rebuilds."""
 	input.set_meta("tape_key", object + "|" + path)
 	input.focus_entered.connect(func():
+		if tape_armed: tokens_lit.emit([])
 		tape_target = {"body": str(data.get("body", "")), "object": object, "property": path, "label": label}
 		tape_armed = false
 		tape_target_changed.emit())
@@ -1484,10 +1485,12 @@ func _tape_cell(input: LineEdit, object: String, path: String, label: String) ->
 
 
 func _tape_links(object: String, path: String) -> Array:
-	"""Every tape reference the cell holds (summary.tape_links), in the order the worker lists them."""
+	"""Every tape reference the cell holds (summary.tape_links), in stable colour order across undo and reload."""
 	var out := []
 	for link in data.get("summary", {}).get("tape_links", []):
 		if link.get("object", "") == object and link.get("property", "") == path: out.append(link)
+	# FreeCAD can enumerate the VarSets in either order. Keep TapeLink before TapeRef1, TapeRef2, … TapeRef10.
+	out.sort_custom(func(a, b): return str(a.get("reference", "")).naturalnocasecmp_to(str(b.get("reference", ""))) < 0)
 	return out
 
 
@@ -1596,7 +1599,8 @@ func _formula_row(input: LineEdit, link: Dictionary, links: Array, formula: Stri
 	box.add_child(accept)
 	input.text_changed.connect(func(_t: String): _redraw_formula(box, input, links))
 	input.focus_entered.connect(func(): _light_tokens(input, links))
-	input.focus_exited.connect(func(): tokens_lit.emit([]))
+	input.focus_exited.connect(func():
+		if not tape_armed: tokens_lit.emit([]))
 	input.gui_input.connect(func(event: InputEvent):
 		if event is InputEventKey and event.pressed and event.keycode == KEY_BACKSPACE and not input.has_selection():
 			var gone := _token_before_caret(input.text, input.caret_column, links)
@@ -1651,7 +1655,7 @@ func _redraw_formula(box: Control, input: LineEdit, links: Array) -> void:
 			text.add_theme_color_override("font_color", CALCULATED)
 			body.add_child(text)
 	_remember_chips.call_deferred(body)
-	if input.has_focus(): _light_tokens(input, links)
+	if input.has_focus() or (tape_armed and input.get_meta("tape_armed", false)): _light_tokens(input, links)
 
 
 var _chip_memory := {}      # H628: reference name -> {rect, colour, text} of its chip as last drawn, for the crumble
@@ -1795,6 +1799,8 @@ func _mark_armed_cell() -> void:
 			input.add_theme_stylebox_override("normal", style)
 			input.add_theme_stylebox_override("focus", style)
 			input.set_meta("tape_armed", true)
+			# The tape took focus from the editor, but the formula is still armed.
+			if input.has_meta("formula_links"): _light_tokens(input, input.get_meta("formula_links"))
 
 
 func _tape_note(text: String) -> void:
@@ -1814,6 +1820,7 @@ func forget_tape_target() -> void:
 	"""Nothing waits for the tape: a click elsewhere, Esc, another tool or another board."""
 	var was := tape_armed
 	tape_target = {}
+	tape_cursor = {}
 	tape_armed = false
 	for input in find_children("*", "LineEdit", true, false):
 		if input.get_meta("tape_armed", false):
@@ -1821,6 +1828,7 @@ func forget_tape_target() -> void:
 			input.remove_theme_stylebox_override("focus")
 			input.set_meta("tape_armed", false)
 	if was:
+		tokens_lit.emit([])
 		status.visible = false
 		tape_target_changed.emit()
 
@@ -1830,6 +1838,7 @@ func submit_tape(tape: Dictionary) -> void:
 	worker keeps measuring), or {mm} when a distance was typed instead (a plain value, no link)."""
 	if not tape_armed or tape_target.is_empty(): return
 	var target := tape_target
+	var cursor := tape_cursor
 	forget_tape_target()
 	var row := _native_row(target.object, target.property)
 	if row.is_empty() or target.body != str(data.get("body", "")):
@@ -1848,11 +1857,10 @@ func submit_tape(tape: Dictionary) -> void:
 		while name in names or _taken_reference(name): 
 			_token_serial += 1
 			name = "TapeRef%d" % _token_serial
-		var text := str(tape_cursor.get("text", row.expression))
+		var text := str(cursor.get("text", row.expression))
 		if text == "": text = str(row.expression)
 		_token_insert = {"object": target.object, "property": target.property, "name": name, "text": text,
-			"caret": clampi(int(tape_cursor.get("caret", text.length())), 0, text.length())}
-		tape_cursor = {}
+			"caret": clampi(int(cursor.get("caret", text.length())), 0, text.length())}
 		change["value"] = ""
 		change["mode"] = "token"
 		change["token"] = name

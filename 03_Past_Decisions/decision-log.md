@@ -534,7 +534,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | On the board (H743) |
 | T525 | Drawing tools: Line's chord takes the axis arrows (one shared arrow-lock helper for Lin... | On the board (H745) |
 | T526 | Requests cleanup: selection.gd, properties_controller.gd, measure_box and mismatch_log ... | On the board (H746) |
-| T527 | Formula cells show each reference as a rounded coloured token, and the reference's ends... | On the board (H747) |
+| T527 | Formula cells show each reference as a rounded coloured token, and the reference's ends... | Open |
 | T528 | Holes on curved faces: a blind hole into a fillet face removes material (or is refused)... | On the board (H748) |
 | T529 | Small fixes: a face link's near face handles a size that grows toward negative; tests t... | On the board (H749) |
 | T530 | Hopper: when the codex-usage monitor is stale, ask Codex directly for its limits (accou... | Open |
