@@ -516,9 +516,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | On the board (H727) |
 | T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | On the board (H728) |
 | T509 | Follow-up bugs, batch 1: Move's drag on a sloped plane rounds in world axes (H350); a P... | On the board (H731) |
-| T510 | Guide copies are one undo step (I132): the first grouped step in history, toward T68 | Open |
-| T511 | The history panel reopens each model as you left it (U-new): opened branches, size, doc... | Open |
-| T512 | Older quick sections and recorded suites test on the real grid step, not a pinned 10 mm... | Open |
+| T510 | Guide copies are one undo step (I132): the first grouped step in history, toward T68 | On the board (H732) |
+| T511 | The history panel reopens each model as you left it (U-new): opened branches, size, doc... | On the board (H733) |
+| T512 | Older quick sections and recorded suites test on the real grid step, not a pinned 10 mm... | On the board (H734) |
 | T513 | your call: at the camera's 50 m limit the dashed far axis still shows faint 10 cm gaps ... | Open |
 
 ## Tunables
