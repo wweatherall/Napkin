@@ -502,24 +502,15 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | Open |
 | T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | Open |
 | T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | Open |
-| T470 | Live fit while drawing: a rail or panel snapped between two stiles keeps fitting them w... | Open |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
-| T477 | A Preferences window in the app (William, 2026-12-20: 'the preferences window in the ap... | Open |
-| T478 | Trim with a row as cutter fails outright when one member overlaps no target ('Board 41 ... | Open |
-| T479 | Trim with several tenons as cutters into a stile that already has dados refuses 'would ... | Open |
-| T480 | Make Unique on a panel that was a Trim cutter undid its groove in the stile once, but n... | Open |
-| T481 | The status line keeps showing an old refusal during later successful actions, so a fres... | Open |
 | T482 | Two merge snags on 2026-12-20 the tools should settle themselves: (1) MERGE_THE_BATCH l... | On the board (H704) |
-| T483 | The hopper picture run from comitatus shows an empty queue: render_root takes the folde... | Open |
-| T484 | Investigation tools from the H703 digest: replay_bundle.py prints volumes and each refu... | Open |
 | T485 | Test helpers from the H703 digest: quick harness enters a nested level (row > station >... | On the board (H707) |
 | T486 | Engine fixes from the H703 digest: digest_brief says Work items live in the code base's... | On the board (H708) |
 | T487 | Ties in use, from William's door (2026-12-20 20:17-20:24): a tied board's Properties va... | On the board (H709) |
-| T488 | Snapping on William's door (2026-12-20): 'should snap at intersection of grid and tape ... | Open |
 | T489 | William's door (2026-12-20): a property edit of a sketch constraint (Sketch002 Constrai... | On the board (H711) |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
-| T491 | When a batch's gate fails, MERGE_THE_BATCH should find the job that broke it (run the f... | Open |
+| T491 | When a batch's gate fails, MERGE_THE_BATCH should find the job that broke it (run the f... | On the board (H713) |
 
 ## Tunables
 

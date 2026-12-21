@@ -542,10 +542,19 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T466 | Trim and Subtract show which board is the cutter before you confirm (box selection has ... | Done |
 | T467 | Rectangle on a face: typed signed lengths that go off the face, and a start near anothe... | Done |
 | T469 | Make Unique on a copy's right-click menu; say plainly when a click picks the whole row ... | Done |
+| T470 | Live fit while drawing: a rail or panel snapped between two stiles keeps fitting them w... | Done |
 | T471 | Push/Pull's tip over a linked row member says what the pull will do (I124): from outsid... | Done |
 | T472 | The hopper's feedback digest takes an H number already used by a brief committed on com... | Done |
 | T473 | The tools do the integrating, not the integrator (William, 2026-12-20): one command mer... | Done |
 | T476 | A batch merges jobs that change comitatus too, and Work-item status files never stop a ... | Done |
+| T477 | A Preferences window in the app (William, 2026-12-20: 'the preferences window in the ap... | Done |
+| T478 | Trim with a row as cutter fails outright when one member overlaps no target ('Board 41 ... | Done |
+| T479 | Trim with several tenons as cutters into a stile that already has dados refuses 'would ... | Done |
+| T480 | Make Unique on a panel that was a Trim cutter undid its groove in the stile once, but n... | Done |
+| T481 | The status line keeps showing an old refusal during later successful actions, so a fres... | Done |
+| T483 | The hopper picture run from comitatus shows an empty queue: render_root takes the folde... | Done |
+| T484 | Investigation tools from the H703 digest: replay_bundle.py prints volumes and each refu... | Done |
+| T488 | Snapping on William's door (2026-12-20): 'should snap at intersection of grid and tape ... | Done |
 
 ## Details
 
