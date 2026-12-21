@@ -511,7 +511,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 | T502 | Stopped chamfers and fillets at a corner: two edges of one board meeting at a corner, e... | On the board (H725) |
 | T504 | Trim panel: Cutter and Loses material lists with grab handles and a Cut button (I128); ... | On the board (H726) |
-| T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | Open |
+| T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | On the board (H727) |
 
 ## Tunables
 
