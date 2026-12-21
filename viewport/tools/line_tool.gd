@@ -88,7 +88,7 @@ func click(screen: Vector2) -> void:
 		_curve_click(screen)
 		return
 	if not state.is_empty():
-		_drag(screen)
+		follow(screen)
 		_finish(false)
 		return
 	if tilt.click(screen): return
@@ -114,7 +114,7 @@ func click(screen: Vector2) -> void:
 
 func release(screen: Vector2) -> void:
 	if not curve and not state.is_empty() and press_released().get("drag", false):
-		_drag(screen)
+		follow(screen)
 		_finish(true)
 
 func _perp_direction(screen: Vector2) -> Vector3:

@@ -121,7 +121,7 @@ func click(screen: Vector2) -> void:
 	if not busy():
 		_start(screen)
 		return
-	_follow(screen)
+	follow(screen)
 	if stage == Stage.SECOND_POINT:
 		_place_second()
 	elif centre:
@@ -134,7 +134,7 @@ func click(screen: Vector2) -> void:
 
 func release(screen: Vector2) -> void:
 	if stage == Stage.SECOND_POINT and not centre and press_released().get("drag", false):
-		_follow(screen)
+		follow(screen)
 		_place_second()
 
 

@@ -84,6 +84,7 @@ func mouse_moved(screen: Vector2) -> void:
 
 func click(screen: Vector2) -> void:
 	if state.get("active", false):
+		follow(screen)
 		_finish()
 		return
 	if tilt.click(screen): return
@@ -106,7 +107,7 @@ func click(screen: Vector2) -> void:
 
 func release(screen: Vector2) -> void:
 	if not press_released().get("drag", false) or not state.get("active", false): return
-	_radius_drag(screen)
+	follow(screen)
 	_finish()
 
 

@@ -126,6 +126,12 @@ func click(_screen: Vector2) -> void:
 	pass
 
 
+## H741: a click or release that ends a shape first moves the preview to that event's own position, so the
+## shape ends where it was clicked, not where the last mouse move happened to be.
+func follow(screen: Vector2) -> void:
+	if busy(): mouse_moved(screen)
+
+
 ## a double click (Select: enter an assembly or array)
 func double_click(_screen: Vector2) -> void:
 	pass

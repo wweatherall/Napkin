@@ -249,18 +249,20 @@ func click(screen: Vector2) -> void:
 			stage = Stage.WIDTH
 			press_started(screen)
 	elif stage == Stage.EDGE:
+		follow(screen)
 		var v := _plane_vec(state["end"] - state["origin"])
 		if v.length() < GEOMETRY_TOLERANCE_MM or not pointer_distance_ok(v.length(), state.get("point_snap", false)):
 			return
 		_lock_edge(v.normalized(), v.length())
 	else:
+		follow(screen)
 		_finish_rect()
 
 
 func release(screen: Vector2) -> void:
 	if rotated or stage != Stage.WIDTH: return
 	if not press_released().get("drag", false): return   # a click: the rectangle ends with the next click
-	_rect_drag(screen)
+	follow(screen)
 	_finish_rect()     # a drag: it ends here
 
 
