@@ -519,6 +519,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T512 | Older quick sections and recorded suites test on the real grid step, not a pinned 10 mm... | On the board (H734) |
 | T513 | your call: at the camera's 50 m limit the dashed far axis still shows faint 10 cm gaps ... | Open |
 | T514 | The History step button's wave front follows the button's rounded corners (a shader or ... | On the board (H735) |
+| T515 | Sweep's gap bridge becomes native FreeCAD (no Part::FeaturePython SweepPath), so plain ... | Open |
 
 ## Tunables
 
