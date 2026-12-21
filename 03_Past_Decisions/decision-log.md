@@ -535,6 +535,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T528 | Holes on curved faces: a blind hole into a fillet face removes material (or is refused)... | Open |
 | T529 | Small fixes: a face link's near face handles a size that grows toward negative; tests t... | Open |
 | T530 | Hopper: when the codex-usage monitor is stale, ask Codex directly for its limits (accou... | Open |
+| T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 
 ## Tunables
 
