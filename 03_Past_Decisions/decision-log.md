@@ -517,6 +517,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | On the board (H728) |
 | T509 | Follow-up bugs, batch 1: Move's drag on a sloped plane rounds in world axes (H350); a P... | On the board (H731) |
 | T510 | Guide copies are one undo step (I132): the first grouped step in history, toward T68 | Open |
+| T511 | The history panel reopens each model as you left it (U-new): opened branches, size, doc... | Open |
 
 ## Tunables
 
