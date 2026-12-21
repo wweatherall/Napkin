@@ -83,6 +83,9 @@ func _apply_preferences(values: Dictionary) -> void:
 	if t.has("TIE_CRUMBLE_MS"): Ties.crumble_ms = int(t["TIE_CRUMBLE_MS"])
 	if t.has("AXIS_GAP_FRAC"): Grid.set_axis_gap_frac(float(t["AXIS_GAP_FRAC"]))
 	if typeof(values.get("slicers")) == TYPE_ARRAY: m.menus.slicers = values["slicers"].duplicate()
+	if typeof(values.get("ties")) == TYPE_DICTIONARY:      # H699: what new actions tie (I125)
+		for k in values["ties"]:
+			if Ties.switches.has(k): Ties.switches[k] = bool(values["ties"][k])
 	if typeof(values.get("units")) == TYPE_DICTIONARY:
 		var def_u = values["units"].get("default")
 		m.measure.pref_default_units = String(def_u) if typeof(def_u) == TYPE_STRING else ""
@@ -104,6 +107,8 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 	for k in changed:
 		if k == "slicers":
 			parts.append("slicers %s" % ", ".join(PackedStringArray(m.menus.slicers)))
+		elif k.begins_with("ties."):
+			parts.append("%s %s" % [k, "on" if Ties.switches.get(k.substr(5), false) else "off"])
 		elif k == "units.default":
 			parts.append("default units %s" % (m.measure.pref_default_units if m.measure.pref_default_units != "" else "none"))
 		else:

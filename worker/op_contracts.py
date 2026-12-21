@@ -131,6 +131,10 @@ def _check_kind(val, kind, path):
     if kind == "TieFace":  # a pull's or cut's end on a named board's face (T334, I40)
         return _check_object(val, path, {"normal": "Direction", "point": "Point"},
                              {"body": "string", "factor": "finite number"})   # factor: ÷2 is 0.5 (T345)
+    if kind == "TieSwitches":   # H699, I125: the preferences' "ties" switches an action was made under
+        return _check_object(val, path, {}, {k: "bool" for k in (
+            "between_faces", "corner", "drawn_on_face", "trim_follows_cutter", "copies_tie", "move_unties",
+            "property_edit_unties", "move_snap_ties")})
     if kind == "TapeEnd":   # one end of a tape measurement: where it was, and the board it was on (if any)
         return _check_object(val, path, {"point": "Point"}, {"body": "string"})
     if kind == "TapeMeasure":   # a value tied to a tape-measure reading between two ends (tape links, links.py)

@@ -502,7 +502,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | Open |
 | T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | Open |
 | T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | Open |
-| T470 | Live fit while drawing: a rail or panel snapped between two stiles keeps fitting them w... | On the board (H699) |
+| T470 | Live fit while drawing: a rail or panel snapped between two stiles keeps fitting them w... | Open |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
 | T477 | A Preferences window in the app (William, 2026-12-20: 'the preferences window in the ap... | On the board (H700) |
@@ -519,6 +519,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T488 | Snapping on William's door (2026-12-20): 'should snap at intersection of grid and tape ... | On the board (H710) |
 | T489 | William's door (2026-12-20): a property edit of a sketch constraint (Sketch002 Constrai... | On the board (H711) |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
+| T491 | When a batch's gate fails, MERGE_THE_BATCH should find the job that broke it (run the f... | Open |
 
 ## Tunables
 
@@ -577,6 +578,14 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | TEST_LANES | `6` | Maximum heavy test processes at once. Zero disables the shared limit. | tools/lanes.py | P99 | `TEST_LANES` environment variable |
 | TIE_CRUMBLE_MS | `450` | Milliseconds the tie crumbles when removed. | viewport/preferences.gd | I86 | Preferences |
 | TIE_LOCK_MS | `280` | Milliseconds the tie gesture holds before locking. | viewport/preferences.gd | I86, H343 | Preferences |
+| ties.between_faces | `true` | A board drawn from one board's face to a facing board's face is tied to both: it stretches when either moves. | viewport/preferences.gd | I125 | Preferences |
+| ties.copies_tie | `true` | A copy made unique from a tied board keeps its ties. | viewport/preferences.gd | I125 | Preferences |
+| ties.corner | `true` | A board whose corner is snapped to another board's corner follows the faces that meet there. | viewport/preferences.gd | I125 | Preferences |
+| ties.drawn_on_face | `true` | A separate piece drawn on a face is linked to it and follows it. | viewport/preferences.gd | I125, A61 | Preferences |
+| ties.move_snap_ties | `false` | Moving a board face to face (or corner to corner) with another ties it as if drawn there. | viewport/preferences.gd | I125 | Preferences |
+| ties.move_unties | `true` | Moving a tied board off its face unties that end; off, such a move is refused. | viewport/preferences.gd | I125 | Preferences |
+| ties.property_edit_unties | `true` | Editing a tied size (Properties, Push/Pull) unties that end; off, the end goes back to its face. | viewport/preferences.gd | I125 | Preferences |
+| ties.trim_follows_cutter | `true` | A Trim's cut follows its cutter when the cutter moves or changes. | viewport/preferences.gd | I125, I95 | Preferences |
 | TOOLBAR_ICON_PT | `30` | Toolbar icon size in points; the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/preferences.gd | I96, H327 | Preferences |
 | TRACKPAD_PX | `33.0` | Trackpad speed during orbit and pan. | viewport/preferences.gd | I22 | Preferences |
 | units.default | `null` | Default display units for new models. | viewport/preferences.gd | I63 | Preferences |

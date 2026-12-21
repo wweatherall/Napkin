@@ -14,6 +14,18 @@ const DEFAULTS := {
 	"units": {
 		"default": null,  # tunable [units.default; Preferences]: Default display units for new models. (I63)
 	},
+	# H699 (I125): how boards drawn against other boards tie to them. A switch changes what new actions do; ties
+	# already made stay until untied. The worker keeps the same defaults (plane_fit.TIE_SWITCHES).
+	"ties": {
+		"between_faces": true,  # tunable [ties.between_faces; Preferences]: A board drawn from one board's face to a facing board's face is tied to both: it stretches when either moves. (I125)
+		"corner": true,  # tunable [ties.corner; Preferences]: A board whose corner is snapped to another board's corner follows the faces that meet there. (I125)
+		"drawn_on_face": true,  # tunable [ties.drawn_on_face; Preferences]: A separate piece drawn on a face is linked to it and follows it. (I125, A61)
+		"trim_follows_cutter": true,  # tunable [ties.trim_follows_cutter; Preferences]: A Trim's cut follows its cutter when the cutter moves or changes. (I125, I95)
+		"copies_tie": true,  # tunable [ties.copies_tie; Preferences]: A copy made unique from a tied board keeps its ties. (I125)
+		"move_unties": true,  # tunable [ties.move_unties; Preferences]: Moving a tied board off its face unties that end; off, such a move is refused. (I125)
+		"property_edit_unties": true,  # tunable [ties.property_edit_unties; Preferences]: Editing a tied size (Properties, Push/Pull) unties that end; off, the end goes back to its face. (I125)
+		"move_snap_ties": false,  # tunable [ties.move_snap_ties; Preferences]: Moving a board face to face (or corner to corner) with another ties it as if drawn there. (I125)
+	},
 	"tuning": {
 		"SNAP_PT": 14.0,  # tunable [SNAP_PT; Preferences]: Point snap radius on screen, points. (I03)
 		"EDGE_PT": 8.0,  # tunable [EDGE_PT; Preferences]: Line/grid snap radius on screen, points. (I18)
@@ -115,7 +127,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 	var data: Dictionary = json.data
 	var problems: Array[String] = []
 	for k in data:
-		if k != "units" and k != "tuning" and k != "slicers":
+		if k != "units" and k != "tuning" and k != "slicers" and k != "ties":
 			problems.append("preferences.json: unknown section %s" % str(k))
 
 	var prev_units: Dictionary = _values["units"]
@@ -196,7 +208,29 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 	else:
 		problems.append("preferences.json: slicers must be a list of app names (got %s)" % _fmt_value(data["slicers"]))
 
+	var prev_ties: Dictionary = _values["ties"]
+	var next_ties: Dictionary = DEFAULTS["ties"].duplicate()
+	if data.has("ties"):
+		if typeof(data["ties"]) != TYPE_DICTIONARY:
+			problems.append("preferences.json: ties must be an object (got %s)" % _fmt_value(data["ties"]))
+			next_ties = prev_ties.duplicate()
+		else:
+			for k in data["ties"]:
+				if not DEFAULTS["ties"].has(k):
+					problems.append("preferences.json: unknown ties setting %s" % str(k))
+			for k in DEFAULTS["ties"]:
+				if not data["ties"].has(k): continue
+				var v = data["ties"][k]
+				if typeof(v) == TYPE_BOOL:
+					next_ties[k] = v
+				else:
+					problems.append("preferences.json: ties %s must be true or false (got %s)" % [k, _fmt_value(v)])
+					next_ties[k] = prev_ties[k]
+
 	var changed: Array[String] = []
+	for k in DEFAULTS["ties"]:
+		if bool(prev_ties[k]) != bool(next_ties[k]):
+			changed.append("ties." + k)
 	if next_slicers != prev_slicers:
 		changed.append("slicers")
 	if _units_default_differs(prev_units.get("default"), next_units.get("default")):
@@ -205,7 +239,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 		if _tuning_differs(k, prev_tuning[k], next_tuning[k]):
 			changed.append(k)
 
-	_values = {"slicers": next_slicers, "units": next_units, "tuning": next_tuning}
+	_values = {"slicers": next_slicers, "units": next_units, "tuning": next_tuning, "ties": next_ties}
 	return {
 		"values": _values.duplicate(true),
 		"problems": problems,
@@ -243,10 +277,14 @@ func write_defaults(path: String) -> Error:
 	for k in DEFAULTS["tuning"]:
 		ordered_tuning[k] = _values["tuning"][k]
 	var units_val := {"default": _values["units"].get("default", null)}
+	var ordered_ties := {}
+	for k in DEFAULTS["ties"]:
+		ordered_ties[k] = _values["ties"][k]
 	var payload := {
 		"slicers": _values["slicers"],
 		"units": units_val,
 		"tuning": ordered_tuning,
+		"ties": ordered_ties,
 	}
 	var text := JSON.stringify(payload, "  ", false)
 	var f := FileAccess.open(path, FileAccess.WRITE)

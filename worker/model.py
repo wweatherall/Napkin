@@ -103,6 +103,7 @@ CONTRACTS = [
             "fit": {"required": False, "kind": "FitSpec"},
             "to_face": {"required": False, "kind": "TieFace", "nullable": True},
             "tape": {"required": False, "kind": "TapeMeasure"},     # H620: the pull's length follows a tape reading
+            "ties": {"required": False, "kind": "TieSwitches"},     # H699: what the new board ties to (I125)
         },
         "refers_to": ["target.rect", "target.face.body", "target.region.lines[]", "assembly", "support", "fit.target_body",
                       "to_face.body", "tape.a.body", "tape.b.body"],
@@ -1171,7 +1172,13 @@ class Model(*action_mixins()):
         if not native:
             return changed
         self.sync_draft_visibility()
+        if op["type"] == "move" and plane_fit.snap_ties_after_move(self, op):
+            pass        # H699: Move left it face to face with another board (`move_snap_ties`)
         self.doc.recompute()  # Resolve native features and expressions before reading fit frames.
+        tied = plane_fit.refresh_board_ties(self)   # boards drawn against others back on their faces (I125, H699)
+        if tied:
+            self.doc.recompute()
+            changed = list(dict.fromkeys(list(changed or []) + tied))
         reseated = self.reseat_through_holes()  # a step put in before a through hole: back on the surface (H444)
         if reseated:
             changed = list(dict.fromkeys(list(changed or []) + reseated))

@@ -263,6 +263,8 @@ func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
 	if oid.is_empty():
 		return
 	var otype := String(op.get("type", ""))
+	if otype == "new_board" and typeof(op.get("ties")) == TYPE_DICTIONARY:
+		_present_board_ties(op, oid)
 	if otype == "fit":
 		var board := String(op.get("body", ""))
 		var target_board := String(op.get("target_body", ""))
@@ -313,3 +315,39 @@ func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
 		}
 		if linked: draft["target_face"] = {"point": to_face.get("point"), "normal": to_face.get("normal")}
 		pres.ties.add_draft_tie(oid, draft)
+
+
+func _present_board_ties(op: Dictionary, oid: String) -> void:
+	"""H699 (I125): a new board's ties show at once: between faces and at a corner (followers.gd predicts from boxes),
+	and a piece drawn on a face as a link to it. FreeCAD's answer replaces them (ties.gd adopts a matching draft)."""
+	var board := String(op.get("body", ""))
+	var switches: Dictionary = op["ties"]
+	var tris: PackedVector3Array = pres.body_tris.get(board, PackedVector3Array())
+	var found: Array = []
+	if not op.has("group") and not op.has("copies") and not op.get("outside", false):
+		var others: Array = []
+		for b in pres.sel.shown_boards:
+			if b.get("id", "") != board and not pres.sel.is_hidden(String(b.get("id", ""))):
+				others.append({"id": b.get("id", ""), "box": b.get("world_bbox", [])})
+		var lo := Vector3(INF, INF, INF)
+		var hi := -lo
+		for q in tris:
+			lo = lo.min(q)
+			hi = hi.max(q)
+		var thin := 0
+		for i in 3:      # the drawing's normal when its rectangle isn't known: the board's thinnest side
+			if (hi - lo)[i] < (hi - lo)[thin]: thin = i
+		var pull := Vector3.ZERO
+		pull[thin] = 1.0
+		var rect: Dictionary = pres.profiles.rects.get(String(op.get("target", {}).get("rect", "")), {})
+		if rect.get("n") is Vector3: pull = rect.n
+		found = Followers.predict_board_ties(board, tris, pull, others, switches)
+	var support := String(op.get("support", ""))
+	if support != "" and switches.get("drawn_on_face", true) and not tris.is_empty():
+		var c := Vector3.ZERO
+		for q in tris: c += q
+		c /= float(tris.size())
+		found.append({"id": "attach:" + board, "kind": "attach", "how": "drawn_on_face", "board": board,
+			"target_board": support, "point": [c.x, c.y, c.z], "normal": [0.0, 0.0, 1.0]})
+	for i in found.size():
+		pres.ties.add_draft_tie("%s#%d" % [oid, i], found[i])

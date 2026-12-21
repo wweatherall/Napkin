@@ -10,6 +10,7 @@ extends "res://tools/tool.gd"
 
 const TOOL := {"id": "move", "label": "Move", "tip": "Move (M)", "key": KEY_M, "order": 50, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 const Followers := preload("res://followers.gd")
+const Ties := preload("res://ties.gd")
 
 const VARIANTS := [
 	{"id": "move", "label": "Move", "keys": "M", "icon": "move"},
@@ -915,6 +916,8 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 				ids.append(ctx.document.next_id("a"))
 			groups[aid] = ids if count > 1 else ids[0]
 		op["groups"] = groups
+	if not copy and Ties.switches.get("move_snap_ties", false):
+		op["ties"] = Ties.switches.duplicate()   # H699: left face to face with another board, it ties (I125)
 	if ctx.selection.context().begins_with("row:") or ctx.selection.context().begins_with("component:"):
 		# inside an entered array a moved copy moves alone (I32); a new copy goes on every copy (A73, H675)
 		op["detach"] = true

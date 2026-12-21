@@ -52,7 +52,7 @@ def snap(sess, *, facts=None, result_op=None):
     out = {}
     kind = result_op["type"] if result_op is not None else None
     translating = kind in ("move", "rotate") and not (result_op.get("copy") or result_op.get("cut"))
-    result = {"shapes": {}, "links": set(), "pulled_from": {}, "fit_anchors": {}, "fit_axis": None,
+    result = {"shapes": {}, "links": set(), "pulled_from": {}, "fit_anchors": {}, "fit_axis": None, "framed": set(),
               "rows": {}, "mirrors": {}}
     for bid, obj in m.bodies().items():
         sh = m.world_shape(obj)
@@ -90,6 +90,15 @@ def snap(sess, *, facts=None, result_op=None):
                     "box": tuple(round(v, 3) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)),
                     "mat": material or "", "grain": tuple(round(abs(v), 3) for v in (g.x, g.y, g.z)),
                     "hidden": bool(getattr(obj, "SSHidden", False)), "shown": shown_in_freecad(obj, dfn)}
+    if translating:     # H699: a board trimmed by a cutter read in its own frame: its cut stays with the cutter
+        from plane_fit import _trim_output
+        live = m.bodies()
+        for link in m.doc.findObjects(Type="App::Link"):
+            if getattr(link, "SSTrimCutter", False):
+                for cut in link.InList:
+                    out_board = _trim_output(cut, live, link.LinkedObject)
+                    if out_board is not None:
+                        result["framed"].add(out_board.BodyId)
     groups = {k: sorted(o.BodyId for o in m.assembly_leaf_members(g)) for k, g in m.assemblies().items()}
     state = {"boards": out, "groups": groups}
     if result_op is not None:

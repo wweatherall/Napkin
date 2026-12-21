@@ -6,7 +6,7 @@ from scenario.context import ok
 requires = ()
 
 TYPES = {"curve", "arc", "line", "circle", "polygon", "rect", "new_board", "push_pull", "resize_stock", "mirror", "make_component", "move", "set_material", "detach", "make_unique",
-         "make_assembly", "turn_grain", "property_edit", "fit", "unfit", "hide", "delete", "rename",
+         "make_assembly", "turn_grain", "property_edit", "fit", "unfit", "untie", "hide", "delete", "rename",
          "array_number", "ungroup", "guide", "delete_guides", "fillet", "chamfer", "solid", "profile_cut", "profile_add", "hole", "rotate", "loft", "sweep", "set_board_tip",
          "board_apply_step", "bake"}
 MIXINS = {"CurveActions", "ArcActions", "LineActions", "CircleActions", "PolygonActions", "AssemblyActions", "DeleteActions", "MirrorActions", "MoveActions", "RowActions", "PaintActions", "PushActions",

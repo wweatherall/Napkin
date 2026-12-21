@@ -15,6 +15,7 @@ extends "res://tools/tool.gd"
 const TOOL := {"id": "push", "label": "Push/Pull", "tip": "Push/Pull (P)", "key": KEY_P, "order": 40, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 
 const Followers := preload("res://followers.gd")
+const Ties := preload("res://ties.gd")
 const Regions := preload("res://regions.gd")
 const OPEN_LOOP := "region drawings do not form a closed loop"
 
@@ -1018,6 +1019,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 		if profile_pull and (on == "" or free_board or as_separate):
 			new_id = ctx.document.next_id("b")
 			op = {"type": "new_board", "target": target, "distance": d, "body": new_id}
+			op["ties"] = Ties.switches.duplicate()    # H699 (I125): what it ties to, as the preferences say now
 			if outside and as_separate:
 				op["outside"] = true
 			elif not free_board or on == "":

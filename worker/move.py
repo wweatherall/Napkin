@@ -24,6 +24,7 @@ CONTRACTS = [
             "selection": {"required": False, "kind": "bool", "default": False},
             "detach": {"required": False, "kind": "bool", "default": False},
             "groups": {"required": False, "kind": "AssemblyCopyIds"},
+            "ties": {"required": False, "kind": "TieSwitches"},     # H699: move_snap_ties (plane_fit.snap_ties_after_move)
             "note": {"required": False, "kind": "string", "ignored": True},
         },
         "refers_to": ["targets", "cut.body", "cut.op"],
@@ -1011,6 +1012,8 @@ def check_board_translation(op, before, after):
                 normal = unit(normal)
                 targets.setdefault(original, offset - normal * (2 * offset.dot(normal)))
     for bid, delta in targets.items():
+        if bid in before.get("framed", ()):
+            continue    # H699: its Trim cut stays where its cutter is, so the board moves under the cut
         if bid in before["fit_anchors"] and bid in after["fit_anchors"]:
             # A live fit can reshape its end as it moves. The fixed end still translates.
             error = (after["fit_anchors"][bid] - before["fit_anchors"][bid] - delta).Length

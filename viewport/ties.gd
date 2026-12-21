@@ -18,6 +18,8 @@ const CRUMBLE_COLOR := Color(0.85, 0.15, 0.15, 1.0)
 
 static var lock_ms := LOCK_MS
 static var crumble_ms := CRUMBLE_MS
+## H699 (I125): the preferences' "ties" switches, live; tools send them with each action that can tie (`op.ties`).
+static var switches: Dictionary = preload("res://preferences.gd").DEFAULTS["ties"].duplicate()
 
 signal tape_broken(reference: String)   # H628: a tape reference broke (its chip in Properties crumbles too)
 
@@ -325,12 +327,20 @@ func add_draft_tie(op_id: String, tie: Dictionary) -> void:
 
 
 func forget_draft(op_id: String) -> void:
-	if not _drafts.has(op_id):
-		return
-	var d: Dictionary = _drafts[op_id]
-	if is_instance_valid(d.get("node")):
-		d["node"].queue_free()
-	_drafts.erase(op_id)
+	for key in _drafts.keys():
+		if key != op_id and not String(key).begins_with(op_id + "#"): continue    # an action's several ties (H699)
+		var d: Dictionary = _drafts[key]
+		if is_instance_valid(d.get("node")):
+			d["node"].queue_free()
+		_drafts.erase(key)
+
+
+func draft_ties() -> Array:
+	"""Every draft tie's data (the viewport's prediction, before FreeCAD answers; H699's P21 check)."""
+	var out: Array = []
+	for k in _drafts:
+		out.append(_drafts[k].get("data", {}))
+	return out
 
 
 func _board_active(bid: String) -> bool:
@@ -490,7 +500,7 @@ func active_fits() -> Array:
 
 static func _parse_fit_tie(data: Dictionary, is_draft := false) -> Dictionary:
 	var kind := String(data.get("kind", ""))
-	if kind not in ["fit", "pad"]: return {}
+	if kind not in ["fit", "pad", "follow"]: return {}      # follow: a board tied at a corner moves with it (H699)
 	var board := String(data.get("board", ""))
 	var target_board := String(data.get("target_board", ""))
 	if board.is_empty() or target_board.is_empty(): return {}
@@ -504,7 +514,7 @@ static func _parse_fit_tie(data: Dictionary, is_draft := false) -> Dictionary:
 	if t_n.length_squared() < 1e-12: t_n = n
 	return {"id": String(data.get("id", "")), "board": board, "target_board": target_board,
 		"point": pt, "normal": n.normalized(),
-		"target_face": {"point": t_pt, "normal": t_n.normalized()}, "is_draft": is_draft}
+		"target_face": {"point": t_pt, "normal": t_n.normalized()}, "is_draft": is_draft, "follow": kind == "follow"}
 
 
 func is_tie_visible(tie_id: String) -> bool:

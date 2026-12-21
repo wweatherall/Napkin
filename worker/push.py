@@ -49,6 +49,16 @@ CONTRACTS = [
         "creates": ["id"],
         "tool": "viewport/tools/rect_tool.gd",
     },
+    {
+        "type": "untie",      # H699: Untie on the view's right-click menu: one tie (by its live tie id) or every tie
+        "fields": {
+            "body": {"required": True, "kind": "string"},
+            "tie": {"required": False, "kind": "string", "default": ""},
+        },
+        "refers_to": ["body"],
+        "creates": ["id"],
+        "tool": "viewport/menus.gd",
+    },
 ]
 
 
@@ -372,6 +382,22 @@ class PushActions:
                 return True
             support = self.face_support(support)
         world = obj.getGlobalPlacement()
+        after = turn.multiply(world)
+        n = world.Rotation.multVec(V(0, 0, 1))
+        if getattr(obj, "SSAttachTie", "") and (after.Rotation.multVec(V(0, 0, 1)).dot(n) < 1 - 1e-9
+                                                 or abs((after.Base - world.Base).dot(n)) > TOL):
+            # H699: a piece drawn on a face (its attach tie made under the switches in SSAttachTie) moved off that
+            # face lets go, as a tied end does; with move_unties off the move is refused.
+            if not json.loads(obj.SSAttachTie).get("move_unties", True):
+                target = self.face_support(obj)
+                raise OpError(f"{obj.Label} is tied to {target.Label} that way: untie it to move it there",
+                              about=[obj.BodyId])
+            parent = world.multiply(obj.Placement.inverse())
+            obj.MapMode = "Deactivated"
+            obj.AttachmentSupport = []
+            obj.SSAttachTie = ""
+            obj.Placement = parent.inverse().multiply(after)
+            return True
         obj.AttachmentOffset = obj.AttachmentOffset.multiply(world.inverse()).multiply(turn).multiply(world)
         return True
 
@@ -393,6 +419,14 @@ class PushActions:
         piece.MapMode = "FlatFace"
         self.doc.recompute()
         piece.AttachmentOffset = piece.getGlobalPlacement().inverse().multiply(pose)
+
+    def op_untie(self, op):
+        """Untie (H699): the board keeps its size and place, and stops following the board it was tied to."""
+        import plane_fit
+        board = self.body(op["body"])
+        if not plane_fit.untie(self, board, op.get("tie", "")):
+            raise OpError(f"{board.Label} isn't tied to anything", about=[op["body"]])
+        return plane_fit.family_bodies(self, board) or [op["body"]]
 
     def _new_board_op(self, op):
         """Create a new board from a profile or region, optionally fitted to another board (I74)."""
@@ -431,6 +465,10 @@ class PushActions:
         # at zero inside it, so the extrusion runs along the board's own z.
         pose = self._board_pose(world_face, n, pl, geom, tgt, near)
         c = self.new_board(bid, pose)
+        import plane_fit
+        switches = plane_fit.tie_switches(op)
+        if switches:
+            add_props(c, SSTies="", SSAttachTie="")   # H699: where its ties to other boards live (made now, for undo)
         fr = Frame()
         fr.into(pose)
         sk_label = f"{c.Label} sketch"
@@ -519,13 +557,17 @@ class PushActions:
                 asm.addObject(c)
                 if not support:
                     self.bind_assembly_member(c, asm)
-        if support:
+        if support and switches.get("drawn_on_face", True):   # I125: a piece drawn on a face follows it
             self.attach_pulled_piece(c, self.body(on), world_face, n, pose)
+            if switches:     # the switches its attach tie was made under (move_unties), as add_board_ties keeps
+                c.SSAttachTie = json.dumps({"move_unties": switches["move_unties"]})
         self.doc.recompute()
         if not self.world_shape(c).Solids:
             raise OpError("the push didn't make a solid")
+        if switches and not (group or outside is not None or every is not None or siblings):
+            # I125: drawn between two boards' faces, or from a corner on another board's corner, it follows them
+            plane_fit.add_board_ties(self, c, plane_fit.find_board_ties(self, c, switches), switches)
         if fit:
-            import plane_fit
             fitted = plane_fit.apply(self, dict(body=bid, target_body=fit["target_body"], axis=2,
                                                 face=fit["face"], fit_mode=fit.get("fit_mode", 0)))
             return list(dict.fromkeys(changed + fitted))

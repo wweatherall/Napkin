@@ -77,6 +77,8 @@ def _sample_value(spec, fname=""):
         return {"point": [0, 0, 0], "body": "sample_body"}
     if kind == "TapeMeasure":
         return {"a": {"point": [0, 0, 0], "body": "sample_body"}, "b": {"point": [100, 0, 0]}}
+    if kind == "TieSwitches":            # H699: the preferences' ties switches an action was made under
+        return {"between_faces": True, "corner": True, "drawn_on_face": True}
     if kind == "PropertySnapshot":
         return {"value": "sample", "expression": ""}
     if kind in ("any", "CutRef", "AssemblyCopyIds", "[EdgeRef]", "[op]", "BoardSteps"):   # BoardSteps: set by its op (T347)
@@ -177,6 +179,16 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
             origin, normal, point = 200, [-1, 0, 0], [200, 0, 0]
         op.update(body=_make_board(m, "fit_src"), target_body=_make_board(m, "fit_dst", origin_x=origin),
                   axis=0, face={"normal": normal, "point": point}, fit_mode=0)
+    elif op_type == "untie":              # H699: a board drawn between two others, tied to both
+        _make_board(m, "untie_l", origin_x=5000.0)
+        _make_board(m, "untie_r", origin_x=5200.0)
+        rid, bid = _next_tag("r_untie"), _next_tag("untied")
+        m.apply({"id": rid, "type": "rect", "plane": {"origin": [5100.0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 100]})
+        m.apply({"id": _next_tag("nb_untie"), "type": "new_board", "target": {"rect": rid}, "distance": 18, "body": bid,
+                 "ties": {"between_faces": True}})
+        op["body"] = bid
+        if "tie" in op:
+            op["tie"] = f"tie:{bid}:0:-1"
     elif op_type == "rename":
         op.update(kind="board", object_id=_make_board(m, "named"))
     elif op_type == "set_board_tip":      # T312: a board's one shape step (past the end means its last)

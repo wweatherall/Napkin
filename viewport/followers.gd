@@ -139,6 +139,13 @@ static func evaluate(change: Dictionary, env: Dictionary) -> Dictionary:
 				continue
 			progressed = true
 			if not has_body.call(bid): continue
+			if f.get("follow", false):
+				# H699: a corner tie moves the whole board with the face, by how far the face moved along its normal
+				var fv: Vector3 = moved_vecs.get(f.target_board, Vector3.ZERO) - moved_vecs.get(bid, Vector3.ZERO)
+				var shift: Vector3 = f.target_face.normal * fv.dot(f.target_face.normal)
+				if shift.length_squared() > 1e-12 and not actions.has(bid):
+					add_action.call(bid, "move", shift, true)
+				continue
 			var info := fit_end_info(triangles.call(bid), f.point, f.normal, f.get("is_draft", false))
 			if info.is_empty(): continue
 			var outward: Vector3 = info.outward
@@ -182,4 +189,80 @@ static func deform_tris(src: PackedVector3Array, board_vec: Vector3, board_fits:
 			if absf((q - bf.point).dot(bf.normal)) < 0.01:
 				dv += bf.adjust
 		out[i] = q + dv
+	return out
+
+
+## H699 (I125): the ties a board drawn against others makes, predicted at once from boxes for the draft's chains (G01);
+## the worker decides (plane_fit.find_board_ties) and a quick check compares the two (P21). Boards are taken as their
+## boxes, so this is exact for square-on boards, the woodworking case. Between two facing faces across the drawing
+## (`between_faces`) both ends stretch; a corner on another box's corner (`corner`) follows it. `pull` is the
+## drawing's normal: only the drawing's two directions tie. `others`: [{id, box: [x0, y0, z0, x1, y1, z1]}].
+const TIE_TOUCH := 0.05
+
+
+static func predict_board_ties(board: String, tris: PackedVector3Array, pull: Vector3, others: Array, switches: Dictionary) -> Array:
+	if tris.is_empty() or not (switches.get("between_faces", false) or switches.get("corner", false)): return []
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for q in tris:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	var k := 0
+	for i in 3:
+		if absf(pull[i]) > absf(pull[k]): k = i
+	var found := {}
+	for o in others:
+		var b: Array = o.get("box", [])
+		if b.size() != 6 or String(o.get("id", "")) == board: continue
+		var olo := Vector3(b[0], b[1], b[2])
+		var ohi := Vector3(b[3], b[4], b[5])
+		var apart := false
+		for i in 3:
+			if olo[i] > hi[i] + TIE_TOUCH or ohi[i] < lo[i] - TIE_TOUCH: apart = true
+		if apart: continue
+		for a in 3:
+			if a == k: continue
+			for s in [-1, 1]:
+				var key := "%d:%d" % [a, s]
+				if found.has(key) and found[key].how == "between_faces": continue
+				var end: float = lo[a] if s < 0 else hi[a]
+				var n := Vector3.ZERO
+				n[a] = float(s)
+				var facing: float = ohi[a] if s < 0 else olo[a]
+				if switches.get("between_faces", false) and absf(end - facing) <= TIE_TOUCH:
+					var area := 1.0
+					for i in 3:
+						if i != a: area *= minf(hi[i], ohi[i]) - maxf(lo[i], olo[i])
+					if area > 1e-6:
+						found[key] = {"how": "between_faces", "kind": "fit", "target": String(o.id), "n": n, "end": end}
+						continue
+				if found.has(key) or not switches.get("corner", false): continue
+				for c in _box_corners(lo, hi):
+					if absf(c[a] - end) > 1e-6: continue
+					var meets := false
+					for oc in _box_corners(olo, ohi):
+						if oc.distance_to(c) <= TIE_TOUCH: meets = true
+					if meets:
+						found[key] = {"how": "corner", "kind": "follow", "target": String(o.id), "n": n, "end": end}
+						break
+	var out: Array = []
+	for a in 3:
+		var both := found.has("%d:-1" % a) and found.has("%d:1" % a)
+		for s in [-1, 1]:
+			var key := "%d:%d" % [a, s]
+			if not found.has(key): continue
+			var t: Dictionary = found[key]
+			var center := (lo + hi) * 0.5
+			center[a] = t.end
+			out.append({"id": "tie:%s:%s" % [board, key], "kind": "fit" if both else t.kind, "how": t.how,
+				"board": board, "target_board": t.target, "point": [center.x, center.y, center.z],
+				"normal": [t.n.x, t.n.y, t.n.z],
+				"target_face": {"point": [center.x, center.y, center.z], "normal": [-t.n.x, -t.n.y, -t.n.z]}})
+	return out
+
+
+static func _box_corners(lo: Vector3, hi: Vector3) -> Array:
+	var out: Array = []
+	for i in 8:
+		out.append(Vector3(hi.x if i & 1 else lo.x, hi.y if i & 2 else lo.y, hi.z if i & 4 else lo.z))
 	return out

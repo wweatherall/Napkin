@@ -17,7 +17,7 @@ const ICONS := {
 	"new_board": "push_separate", "push_pull": "push", "resize_stock": "push",
 	"set_material": "paint", "turn_grain": "paint", "delete_guides": "guide",
 	"make_assembly": "group", "ungroup": "group", "make_component": "group",
-	"mirror": "move_mirror", "fit": "connect", "unfit": "connect", "loft": "sweep",
+	"mirror": "move_mirror", "fit": "connect", "unfit": "connect", "untie": "connect", "loft": "sweep",
 }
 
 var _opening: Tween
@@ -389,7 +389,7 @@ const ACTIONS := {
 	"make_unique": "Made unique", "detach": "Detached", "make_component": "Made component",
 	"make_assembly": "Grouped", "ungroup": "Ungrouped", "array_number": "Resized array of",
 	"set_material": "Painted", "turn_grain": "Turned grain on", "hide": "Hid", "delete": "Deleted",
-	"rename": "Renamed", "property_edit": "Edited", "fit": "Fitted", "unfit": "Unfitted", "set_board_tip": "Showed",
+	"rename": "Renamed", "property_edit": "Edited", "fit": "Fitted", "unfit": "Unfitted", "untie": "Untied", "set_board_tip": "Showed",
 	"bake": "Baked in", "board_apply_step": "Applied step to",
 	"solid_union": "Joined", "solid_subtract": "Subtracted", "solid_intersect": "Intersected", "solid_trim": "Trimmed",
 }

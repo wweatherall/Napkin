@@ -10,6 +10,7 @@ const Units := preload("res://units.gd")
 const Preferences := preload("res://preferences.gd")
 const Palette := preload("res://palette.gd")
 const Geo := preload("res://tool_geometry.gd")
+const Ties := preload("res://ties.gd")
 const SOLID_TOOLS := ["Union", "Subtract", "Intersect", "Trim"]   # one list: the menu bar and the toolbar button (H355)
 const GROUP_ACTIONS := [
 	["Group (⌘G)", "assemble", "group_block_reason", "Group the selected boards (⌘G)"],
@@ -430,8 +431,11 @@ func _run_solid(kind: String) -> void:
 
 
 func _commit_solid(kind: String, ids: Array) -> void:
-	var op: Dictionary = _document.add_op("solid", {"kind": kind, "targets": ids,
-		"inside": not _selection.context.is_empty() and not _selection.context.begins_with("row:")}, false)
+	var fields := {"kind": kind, "targets": ids,
+		"inside": not _selection.context.is_empty() and not _selection.context.begins_with("row:")}
+	if kind == "trim":      # H699: the cut follows its cutter, or keeps its shape as it is now (preferences ties)
+		fields["follow"] = bool(Ties.switches.get("trim_follows_cutter", true))
+	var op: Dictionary = _document.add_op("solid", fields, false)
 	_selection.set_selection([])
 	_preview_solid(op, kind, ids)
 	_sync_solid.call()
@@ -817,6 +821,8 @@ func update_menu_checks() -> void:
 const VIEW_MENU := [["Hide (H)", "hide"], ["Delete (⌫)", "delete"], ["Make unique (U)", "unique"], [],
 	["Unhide all (⇧H)", "unhide_all"], ["Leave this level (Esc)", "leave"]]
 const VIEW_HEADER_ID := 100
+const VIEW_UNTIE_ID := 200          # H699: "Untie from <board>" items, one per tie of the board clicked
+var view_unties: Array = []         # the open menu's untie items: [{label, body, tie}] (tests read it)
 const RIGHT_CLICK_PX := 4.0        # how far the pointer may move between press and release for it to be a click
 var view_menu: PopupMenu = null
 var _right_at := Vector2(-1, -1)   # where the right button went down, while it's down
@@ -881,7 +887,8 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 		view_menu = PopupMenu.new()
 		view_menu.name = "ViewMenu"
 		view_menu.id_pressed.connect(func(i: int):
-			if i >= 0 and i < VIEW_MENU.size(): run(VIEW_MENU[i][1]))
+			if i >= VIEW_UNTIE_ID and i - VIEW_UNTIE_ID < view_unties.size(): untie(view_unties[i - VIEW_UNTIE_ID])
+			elif i >= 0 and i < VIEW_MENU.size(): run(VIEW_MENU[i][1]))
 		m.add_child(view_menu)
 	view_menu.clear()
 	var header := _row_header(picked_body)
@@ -915,8 +922,53 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 		view_menu.set_item_disabled(view_menu.item_count - 1, off)
 		if tip != "":
 			view_menu.set_item_tooltip(view_menu.item_count - 1, tip)
+		if item[1] == "unique":
+			_add_untie_items(picked_body if picked_body != "" else (_selection.selection[0] if _selection.selection.size() == 1 else ""))
 	view_menu.reset_size()
 	view_menu.popup(Rect2i(Vector2i(screen), Vector2i.ZERO))
+
+
+func untie_items(body: String) -> Array:
+	"""H699: one "Untie from <board>" per tie of `body` (the end named when one board holds it by two ties)."""
+	var ties: Array = []
+	if body != "" and _presenter != null:
+		for t in _presenter.ties.live_ties():
+			if String(t.get("board", "")) == body: ties.append(t)
+	var count := {}
+	for t in ties: count[t.get("label", "")] = int(count.get(t.get("label", ""), 0)) + 1
+	var out: Array = []
+	for t in ties:
+		var label := "Untie from %s" % String(t.get("label", t.get("target_board", "")))
+		if int(count[t.get("label", "")]) > 1:
+			label += " (%s)" % {"corner": "corner", "drawn_on_face": "face", "trim_follows_cutter": "cut"}.get(
+				String(t.get("how", "")), _end_name(t.get("normal", [0, 0, 0])))
+		out.append({"label": label, "body": body, "tie": String(t.get("id", ""))})
+	return out
+
+
+static func _end_name(n: Array) -> String:
+	var names := ["left end", "right end", "front end", "back end", "bottom", "top"]
+	var k := 0
+	for i in 3:
+		if absf(float(n[i])) > absf(float(n[k])): k = i
+	return names[2 * k + (1 if float(n[k]) > 0 else 0)]
+
+
+func _add_untie_items(body: String) -> void:
+	view_unties = untie_items(body)
+	if view_unties.is_empty():
+		view_menu.add_item("Untie", VIEW_UNTIE_ID + 99)
+		view_menu.set_item_disabled(view_menu.item_count - 1, true)
+		view_menu.set_item_tooltip(view_menu.item_count - 1, "Nothing ties this board to another")
+		return
+	for i in view_unties.size():
+		view_menu.add_item(view_unties[i].label, VIEW_UNTIE_ID + i)
+		view_menu.set_item_tooltip(view_menu.item_count - 1, "Keep its size and place, and stop following that board")
+
+
+func untie(item: Dictionary) -> void:
+	"""One op, one Undo (H699); the chain crumbles when FreeCAD's answer drops the tie (I77)."""
+	_document.add_op("untie", {"body": item.body, "tie": item.tie})
 
 
 func run(tag) -> void:

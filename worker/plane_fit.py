@@ -5,11 +5,12 @@ boards. `_resolve_face()` stores target plane in target local frame (`SSTargetNo
 `SSFace`. `refit_inputs()` / `refit_changed()` propagate through chains and component families in one pass.
 Entry points: snapshot, fitted_face, fitted_end, face_plane, _underlying_plane_fit, _recompute_chain, refit_inputs,
 refit_changed, family_bodies."""
+import json
 import math
 import FreeCAD as App
 import Part
 from board_kinds import BoardRef, is_board, is_folder, is_kept_source, parent_placement as _parent_placement
-from common import OpError, TOL
+from common import OpError, TOL, add_props
 from feature_stack import walk
 
 V = App.Vector
@@ -1364,7 +1365,7 @@ def live_ties(model):
             'target_board': target_id,
             'target_face': {'point': _r3(joint_on_target), 'normal': _r3(t_n)},
         })
-    return out
+    return out + board_ties(model)
 
 
 def push_fitted_end(model, board, normal, point, distance):
@@ -1501,3 +1502,585 @@ def check_fitted_end(op, before, after):
     else:
         error = bounds.ZMax
     return abs(error) <= TOL, f"{mode}: end support is {error:.6g} mm from the plane"
+
+
+# ---------- board ties (I125, H699): a board drawn against other boards follows their faces ----------
+# One mechanism for every kind of tie the drawing makes without asking: a tie holds one end of a board (an axis of its
+# stock rectangle, start or end) to a face of another board. `stretch` keeps that end on the face and the other end
+# where it is (a rail between two stiles has a stretch tie at each end); `follow` moves the whole board with the face
+# (a corner snapped to another board's corner). The ties live on the board's Body as JSON (`SSTies`); like a face tie on
+# a cut board (links.refresh_face_ties), Napkin sets the plain values after each edit (`refresh_board_ties`), so every
+# tool that pushes, turns or moves a board still writes ordinary numbers. A tie whose face is gone, cut away or turned
+# out of line lets go and keeps the board's size (I77); the window plays the crumble when it leaves the live ties.
+# Each tie keeps the switches it was made under (preferences "ties": move_unties, property_edit_unties, copies_tie),
+# so a switch changes what new actions do and never a tie already made.
+TIE_SWITCHES = {             # the preferences file's "ties" section (viewport/preferences.gd keeps the same defaults)
+    "between_faces": True, "corner": True, "drawn_on_face": True, "trim_follows_cutter": True,
+    "copies_tie": True, "move_unties": True, "property_edit_unties": True, "move_snap_ties": False,
+}
+TIE_TOUCH = 0.05             # mm: how far a board's end may sit from a face, or a corner from a corner, and still meet it
+
+
+def tie_switches(op):
+    """The switches an action was made under ({} for an op from before H699: it makes no new ties)."""
+    sent = op.get("ties")
+    if not isinstance(sent, dict):
+        return {}
+    return {k: bool(sent.get(k, v)) for k, v in TIE_SWITCHES.items()}
+
+
+def _base_pad(dfn):
+    """The straight Pad a Body's solid starts from (BaseFeature None), or None."""
+    base = None
+    for cur in walk(getattr(dfn, 'Tip', None)):
+        if hasattr(cur, 'SSStock') and getattr(cur, 'SSAxis', 2) != 2:
+            return None            # a fit across the rectangle redraws it from its own profile: leave its ends to the fit
+        if cur.TypeId == 'PartDesign::Pad' and cur.BaseFeature is None:
+            base = cur
+    return base if base is not None and _is_straight_pad(base) else None
+
+
+def _has_expr(obj, path):
+    return any(p.lstrip('.') == path for p, _ in getattr(obj, 'ExpressionEngine', ()))
+
+
+def tie_frame(board):
+    """(body, pad, sketch, origin, axes, sizes) for a board whose ends can be tied: a plain Body (not a row copy, a
+    mirror or a component part) whose first solid is a straight Pad of a Length × Width rectangle, with nothing else
+    (an expression, a tape link) already setting what a tie sets. Else None."""
+    ref = BoardRef(None, board)
+    if not ref.is_body or ref.is_station or not _parent_placement(board).isIdentity(1e-9):
+        return None
+    pad = _base_pad(board)
+    if pad is None:
+        return None
+    sk = pad.Profile[0]
+    if _sketch_rect_dims(sk) is None or any(p.startswith('.Placement') or p.startswith('Placement')
+                                            for p, _ in sk.ExpressionEngine):
+        return None
+    frame = stock(board, pad)
+    if frame is None:
+        return None
+    _, origin, axes, sizes = frame
+    return board, pad, sk, origin, axes, sizes
+
+
+def _tie_data(board):
+    try:
+        data = json.loads(getattr(board, 'SSTies', '') or '{}')
+    except ValueError:
+        data = {}
+    data.setdefault('ties', [])
+    return data
+
+
+def _end_face(origin, axes, sizes, axis, side, at=None):
+    """The board's end face (a Part.Face) across `axis` at `side` (-1 start, 1 end), or moved onto plane `at`."""
+    u, v = (axis + 1) % 3, (axis + 2) % 3
+    p0 = origin + (axes[axis] * sizes[axis] if side > 0 else V())
+    du, dv = axes[u] * sizes[u], axes[v] * sizes[v]
+    pts = [p0, p0 + du, p0 + du + dv, p0 + dv]
+    if at is not None:
+        point, normal = at
+        pts = [p - normal * (p - point).dot(normal) for p in pts]
+    return Part.Face(Part.makePolygon(pts + pts[:1]))
+
+
+def _planar_world_faces(shape):
+    return _planar_shape_faces(shape)      # normalAt is already outward (it follows the face's orientation)
+
+
+def _touching(face, other):
+    common = face.common(other)
+    return not common.isNull() and common.Area > TOL * TOL
+
+
+def find_board_ties(model, board, switches, skip=()):
+    """The ties a board just drawn (or just snapped by Move, `move_snap_ties`) makes with the boards it meets, as
+    [{axis, side, kind, how, target, point, normal}] (world plane of the target's face). Between two facing faces
+    (`between_faces`): both ends of that axis stretch. A corner on another board's corner (`corner`): each end at the
+    corner follows the face of the other board it lies in. Only the drawing's two directions (axes 0 and 1) tie."""
+    frame = tie_frame(board)
+    if frame is None or not (switches.get('between_faces') or switches.get('corner')):
+        return []
+    _, _, _, origin, axes, sizes = frame
+    box = model.world_shape(board).BoundBox
+    box.enlarge(TIE_TOUCH)
+    corners = [origin + axes[0] * (sizes[0] * i) + axes[1] * (sizes[1] * j) + axes[2] * (sizes[2] * k)
+               for i in (0, 1) for j in (0, 1) for k in (0, 1)]
+    found = {}            # (axis, side) -> tie
+    for bid, target in model.bodies().items():
+        if target is board or bid in skip or getattr(target, 'SSHidden', False):
+            continue
+        if bid == board.BodyId or dependency_reaches(target, board, model.bodies()) or _tie_reaches(model, target, board):
+            continue
+        shape = model.world_shape(target)
+        if shape.isNull() or not shape.BoundBox.intersect(box):
+            continue
+        faces = list(_planar_world_faces(shape))
+        for axis in (0, 1):
+            for side in (-1, 1):
+                if (axis, side) in found and found[(axis, side)]['how'] == 'between_faces':
+                    continue
+                n = axes[axis] * side
+                p = origin + (axes[axis] * sizes[axis] if side > 0 else V())
+                if switches.get('between_faces'):
+                    end = _end_face(origin, axes, sizes, axis, side)
+                    for face, fn in faces:
+                        if fn.dot(-n) >= 1 - 1e-6 and abs((face.Vertexes[0].Point - p).dot(n)) <= TIE_TOUCH \
+                                and _touching(face, end):
+                            found[(axis, side)] = dict(axis=axis, side=side, kind='stretch', how='between_faces',
+                                                       target=bid, point=face.Vertexes[0].Point, normal=fn)
+                            break
+                if (axis, side) in found or not switches.get('corner'):
+                    continue
+                for c in corners:
+                    if abs((c - p).dot(n)) > 1e-6 or not any((vx.Point - c).Length <= TIE_TOUCH for vx in shape.Vertexes):
+                        continue
+                    hit = next(((face, fn) for face, fn in faces if abs(fn.dot(n)) >= 1 - 1e-6
+                                and abs((face.Vertexes[0].Point - c).dot(fn)) <= TIE_TOUCH
+                                and face.distToShape(Part.Vertex(c))[0] <= TIE_TOUCH), None)
+                    if hit is not None:
+                        found[(axis, side)] = dict(axis=axis, side=side, kind='follow', how='corner', target=bid,
+                                                   point=hit[0].Vertexes[0].Point, normal=hit[1])
+                        break
+    ties = []
+    for axis in (0, 1):
+        pair = [found.get((axis, s)) for s in (-1, 1)]
+        if all(pair):
+            for t in pair:
+                t['kind'] = 'stretch'   # tied at both ends: it stretches between them, whichever way each was made
+        ties.extend(t for t in pair if t)
+    return ties
+
+
+def add_board_ties(model, board, ties, switches):
+    """Record `ties` on the board (its `SSTies` property, made with the board) under the switches they were made with."""
+    if not ties or 'SSTies' not in board.PropertiesList:
+        return False
+    data = _tie_data(board)
+    have = {(t['axis'], t['side']) for t in data['ties']}
+    for t in ties:
+        if (t['axis'], t['side']) in have:
+            continue
+        target = model.bodies()[t['target']]
+        pt_l, n_l = _target_local_plane(target, t['point'], t['normal'])
+        data['ties'].append({'axis': t['axis'], 'side': t['side'], 'kind': t['kind'], 'how': t['how'],
+                             'target': t['target'], 'point': list(pt_l), 'normal': list(n_l), 'owner': board.BodyId,
+                             'obj': target.Name, 'world': [list(t['point']), list(t['normal'])],
+                             'move_unties': switches.get('move_unties', True),
+                             'edit_unties': switches.get('property_edit_unties', True),
+                             'copies_tie': switches.get('copies_tie', True)})
+    data.pop('seen', None)       # measured afresh by the next refresh
+    data['at'] = list(board.Placement.Base)
+    board.SSTies = json.dumps(data, sort_keys=True)
+    return True
+
+
+def _tie_reaches(model, target, board):
+    """Whether `target` already follows `board` through board ties or attachments (a tie the other way makes a loop)."""
+    bodies = model.bodies()
+    pending, seen = [target], set()
+    while pending:
+        cur = pending.pop()
+        if cur is None or cur.BodyId in seen:
+            continue
+        if cur.BodyId == board.BodyId:
+            return True
+        seen.add(cur.BodyId)
+        pending.extend(bodies.get(t['target']) for t in _tie_data(cur)['ties'])
+        support = getattr(cur, 'AttachmentSupport', None)
+        if support and getattr(cur, 'MapMode', '') != 'Deactivated':
+            pending.append(support[0][0] if getattr(support[0][0], 'BodyId', '') else None)
+    return False
+
+
+def _resolve_tie(model, board, tie, frame):
+    """The target face's world plane (point, normal) now, or None when it is gone (I77): the target's planar face
+    with the tie's normal, nearest the remembered plane, that still meets the board's end (or the end's corners, for
+    a face flush beside it)."""
+    target = model.bodies().get(tie['target'])
+    if target is None or getattr(target, 'SSRole', '') == 'deleted':
+        return None
+    if tie.get('obj', target.Name) == target.Name:
+        want_pt, want_n = _frame_to_world(_target_frame(target), V(*tie['point']), V(*tie['normal']))
+    else:   # the board was rebuilt as another object (a Trim's result): its last plane in the world stands in
+        want_pt, want_n = V(*tie['world'][0]), V(*tie['world'][1])
+    _, _, _, origin, axes, sizes = frame
+    axis, side = tie['axis'], tie['side']
+    if abs(want_n.dot(axes[axis])) < 1 - 1e-6:
+        return None              # turned out of line with this end
+    best = None
+    for face, fn in _planar_world_faces(model.world_shape(target)):
+        if fn.dot(want_n) < 1 - 1e-6:
+            continue
+        pt = face.Vertexes[0].Point
+        end = _end_face(origin, axes, sizes, axis, side, at=(pt, fn))
+        if not (_touching(face, end) or any(face.distToShape(vx)[0] <= TIE_TOUCH for vx in end.Vertexes)):
+            continue
+        gap = abs((pt - want_pt).dot(fn))
+        if best is None or gap < best[0]:
+            best = (gap, pt, fn)
+    return None if best is None else (best[1], best[2])
+
+
+def _write_axis(board, pad, sk, axes, axis, start, end, new_start, new_end):
+    """Move the board's ends along `axis` from (start, end) to (new_start, new_end), world mm along the axis. What was
+    drawn on an end that moves (a tenon pulled off it, a cut into it) moves with it."""
+    inv = board.Placement.Rotation.inverted()
+    for feature in walk(board.Tip):
+        if feature is pad:
+            break
+        for profile in getattr(feature, 'Profile', None) or ():
+            if getattr(profile, 'TypeId', '') != 'Sketcher::SketchObject' or profile is sk:
+                continue
+            pose = board.Placement.multiply(profile.Placement)
+            n = pose.Rotation.multVec(V(0, 0, 1))
+            if abs(n.dot(axes[axis])) < 1 - 1e-6:
+                continue
+            at = pose.Base.dot(axes[axis])
+            shift = new_start - start if abs(at - start) <= TOL else new_end - end if abs(at - end) <= TOL else 0.0
+            if shift:
+                moved = profile.Placement
+                moved.Base = moved.Base + inv.multVec(axes[axis] * shift)
+                profile.Placement = moved
+    if abs(new_start - start) > 1e-9:
+        pose = sk.Placement
+        pose.Base = pose.Base + inv.multVec(axes[axis] * (new_start - start))
+        sk.Placement = pose
+    size = new_end - new_start
+    if axis == 2:
+        pad.Length = size
+    else:
+        sk.setDatum('Length' if axis == 0 else 'Width', App.Units.Quantity(f'{size} mm'))
+
+
+def _refresh_one(model, board):
+    """Bring one tied board to its faces. Returns (changed, dropped tie ids)."""
+    data = _tie_data(board)
+    frame = tie_frame(board)
+    ties = data['ties']
+    dropped = []
+    if frame is None:
+        dropped = [tie_id(board, t) for t in ties]
+        ties = []
+    else:
+        _, pad, sk, origin, axes, sizes = frame
+        if any(_has_expr(sk, f'Constraints.{n}') for n in ('Length', 'Width')) or _has_expr(pad, 'Length'):
+            dropped = [tie_id(board, t) for t in ties]       # something else (a fit, a tape link) now sets its size
+            ties = []
+    moved = board.Placement.Base - V(*data.get('at', list(board.Placement.Base)))
+    seen = data.get('seen', {})
+    keep, plans = [], {}
+    changed = False
+    pending = list(ties)
+    for attempt in range(3):
+        # A tie that doesn't meet its face yet may meet it once the board's other ties have moved it (a corner tie
+        # after the stretch across it): such ties are tried again after each write; what never meets lets go (I77).
+        retry = []
+        for t in pending:
+            axis, side = t['axis'], t['side']
+            if t.get('owner', board.BodyId) != board.BodyId and not t.get('copies_tie', True):
+                dropped.append(tie_id(board, t))
+                continue
+            plane = _resolve_tie(model, board, t, frame)
+            if plane is None:
+                retry.append(t)
+                continue
+            start = origin.dot(axes[axis])
+            end = start + sizes[axis] if side > 0 else start
+            if attempt == 0 and abs(plane[0].dot(axes[axis]) - end) > TOL:      # the end is off its face: what moved?
+                along = moved.dot(axes[axis])
+                was = seen.get(str(axis))
+                if abs(along) > TOL:                           # the board itself moved away from the face
+                    if not t.get('move_unties', True):
+                        target = model.bodies()[t['target']]
+                        raise FitRefusal(f"{board.Label} is tied to {target.Label} that way: untie it to move it there")
+                    dropped.append(tie_id(board, t))
+                    continue
+                if was is not None and abs(end - (was[0] + (was[1] if side > 0 else 0.0))) > TOL \
+                        and t.get('edit_unties', True):
+                    dropped.append(tie_id(board, t))           # its tied size was edited: that end lets go
+                    continue
+            keep.append(t)
+            plans.setdefault(axis, {})[side] = (t, plane[0].dot(axes[axis]))
+        wrote = False
+        for axis, sides in plans.items():
+            start, size = origin.dot(axes[axis]), sizes[axis]
+            end = start + size
+            lo, hi = sides.get(-1), sides.get(1)
+            if lo and hi:
+                new_start, new_end = lo[1], hi[1]
+            elif lo:
+                new_start = lo[1]
+                new_end = new_start + size if lo[0]['kind'] == 'follow' else end
+            else:
+                new_end = hi[1]
+                new_start = new_end - size if hi[0]['kind'] == 'follow' else start
+            if new_end - new_start <= TOL:
+                names = ', '.join(model.bodies()[s[0]['target']].Label for s in (lo, hi) if s)
+                raise FitRefusal(f"{board.Label} can't stay tied to {names}: it would have no length")
+            if abs(new_start - start) > 1e-7 or abs((new_end - new_start) - size) > 1e-7:
+                _write_axis(board, pad, sk, axes, axis, start, end, new_start, new_end)
+                wrote = True
+        if wrote:
+            changed = True
+            board.recompute(True)
+            frame = tie_frame(board) or frame
+            _, _, _, origin, axes, sizes = frame
+        pending = retry
+        if not retry or not wrote:
+            break
+    dropped.extend(tie_id(board, t) for t in pending)
+    if frame is not None:
+        frame = tie_frame(board) or frame
+        _, _, _, origin, axes, sizes = frame
+        for t in keep:
+            plane = _resolve_tie(model, board, t, frame)
+            if plane is not None:
+                target = model.bodies()[t['target']]
+                pt_l, n_l = _target_local_plane(target, *plane)
+                t['point'], t['normal'] = list(pt_l), list(n_l)
+                t['obj'], t['world'] = target.Name, [list(plane[0]), list(plane[1])]
+        data['seen'] = {str(a): [origin.dot(axes[a]), sizes[a]] for a in range(3)}
+    data['ties'] = keep
+    data['at'] = list(board.Placement.Base)
+    text = json.dumps(data, sort_keys=True) if keep else ''
+    if text != board.SSTies:
+        board.SSTies = text
+    return changed, dropped
+
+
+def _tie_key(model, board):
+    """What a board's ties read: its own place, drawing and sizes, and each target's place and box."""
+    frame = tie_frame(board)
+    if frame is None:
+        return None
+    _, pad, sk, origin, axes, sizes = frame
+    bodies = model.bodies()
+    parts = [board.SSTies, tuple(origin), tuple(tuple(a) for a in axes), tuple(sizes)]
+    for t in _tie_data(board)['ties']:
+        target = bodies.get(t['target'])
+        if target is None:
+            return None
+        bb = model.world_shape(target).BoundBox
+        parts.append((t['target'], str(getattr(target, 'Placement', '')), len(model.world_shape(target).Faces),
+                      round(bb.XMin, 7), round(bb.YMin, 7), round(bb.ZMin, 7),
+                      round(bb.XMax, 7), round(bb.YMax, 7), round(bb.ZMax, 7)))
+    return tuple(parts)
+
+
+def tied_boards(model):
+    return [b for b in model.doc.findObjects(Type='PartDesign::Body') if getattr(b, 'SSTies', '')
+            and getattr(b, 'SSRole', '') == 'body']
+
+
+def refresh_board_ties(model):
+    """After each edit: every tied board back on its faces, targets before the boards tied to them (a panel tied to
+    a rail tied to a stile). Returns the BodyIds whose shape changed."""
+    changed = refresh_trim_cutters(model)
+    if changed:
+        model.doc.recompute()
+    pending = tied_boards(model)
+    if not pending:
+        return changed
+    cache = model.__dict__.setdefault('_tie_keys', {})    # transient: only ever skips work, never decides it
+    for _ in range(len(pending) + 1):
+        ids = {b.BodyId for b in pending}
+        ready = [b for b in pending if not any(t['target'] in ids and t['target'] != b.BodyId
+                                               for t in _tie_data(b)['ties'])] or pending[:1]
+        for board in ready:
+            key = _tie_key(model, board)
+            if key is not None and cache.get(board.Name) == key:
+                continue                 # neither it nor what it's tied to changed since it was last brought to them
+            moved, _ = _refresh_one(model, board)
+            if moved:
+                changed.extend(family_bodies(model, board))
+            cache[board.Name] = _tie_key(model, board)
+        pending = [b for b in pending if b not in ready]
+        if not pending:
+            break
+    framed = refresh_trim_cutters(model)        # a tied board's cutter moved with it: its cuts follow (H699)
+    if framed:
+        model.doc.recompute()
+    return list(dict.fromkeys(changed + framed))
+
+
+def tie_id(board, tie):
+    return f"tie:{board.BodyId}:{tie['axis']}:{tie['side']}"
+
+
+def board_ties(model):
+    """Live board ties, attachments (a piece drawn on a face, I125) and Trim cuts that follow their cutter, in the
+    window's tie shape (`live_ties`)."""
+    bodies = model.bodies()
+    out = []
+    for board in tied_boards(model):
+        frame = tie_frame(board)
+        if frame is None:
+            continue
+        _, _, _, origin, axes, sizes = frame
+        for t in _tie_data(board)['ties']:
+            target = bodies.get(t['target'])
+            if target is None:
+                continue
+            axis, side = t['axis'], t['side']
+            end = _end_face(origin, axes, sizes, axis, side)
+            center = end.CenterOfMass
+            t_pt, t_n = _frame_to_world(_target_frame(target), V(*t['point']), V(*t['normal']))
+            out.append({'id': tie_id(board, t), 'kind': 'fit' if t['kind'] == 'stretch' else 'follow',
+                        'how': t['how'], 'board': board.BodyId, 'label': target.Label,
+                        'point': _r3(center), 'normal': _r3(axes[axis] * side), 'target_board': t['target'],
+                        'target_face': {'point': _r3(center - t_n * (center - t_pt).dot(t_n)), 'normal': _r3(t_n)}})
+    for bid, board in bodies.items():
+        support = getattr(board, 'AttachmentSupport', None)
+        if (getattr(board, 'TypeId', '') == 'PartDesign::Body' and getattr(board, 'MapMode', '') == 'FlatFace'
+                and support and getattr(support[0][0], 'BodyId', '') in bodies):
+            target = support[0][0]
+            pose = board.getGlobalPlacement()
+            n = pose.Rotation.multVec(V(0, 0, 1))
+            center = model.world_shape(board).BoundBox.Center
+            point = center - n * (center - pose.Base).dot(n)
+            out.append({'id': f"attach:{bid}", 'kind': 'attach', 'how': 'drawn_on_face', 'board': bid,
+                        'label': target.Label, 'point': _r3(point), 'normal': _r3(-n), 'target_board': target.BodyId,
+                        'target_face': {'point': _r3(point), 'normal': _r3(n)}})
+    for cut in model.doc.findObjects(Type='Part::Cut'):
+        tool = cut.Tool
+        if getattr(cut, 'SSRole', '') != 'solid-support' or tool is None or getattr(tool, 'SSRole', '') == 'cutter-kept':
+            continue
+        cutter = _trim_cutter(tool, bodies)
+        board = next((o for o in cut.InListRecursive if getattr(o, 'SSRole', '') == 'body'
+                      and bodies.get(getattr(o, 'BodyId', '')) is o and o.BodyId != getattr(cutter, 'BodyId', None)),
+                     None)
+        if cutter is None or board is None:
+            continue
+        a, b = model.world_shape(cutter).BoundBox, model.world_shape(board).BoundBox
+        if not a.intersect(b):
+            a = b
+        mid = V((max(a.XMin, b.XMin) + min(a.XMax, b.XMax)) / 2, (max(a.YMin, b.YMin) + min(a.YMax, b.YMax)) / 2,
+                (max(a.ZMin, b.ZMin) + min(a.ZMax, b.ZMax)) / 2)
+        out.append({'id': f"trim:{board.BodyId}:{cut.Name}", 'kind': 'trim', 'how': 'trim_follows_cutter',
+                    'board': board.BodyId, 'label': cutter.Label, 'point': _r3(mid), 'normal': [0.0, 0.0, 1.0],
+                    'target_board': cutter.BodyId, 'target_face': {'point': _r3(mid), 'normal': [0.0, 0.0, 1.0]}})
+    return out
+
+
+def _trim_cutter(tool, bodies):
+    """The board a Trim's cutter input reads (through Napkin's placed links, stencils and compounds)."""
+    pending, seen = [tool], set()
+    while pending:
+        cur = pending.pop(0)
+        if cur is None or cur.Name in seen:
+            continue
+        seen.add(cur.Name)
+        if getattr(cur, 'BodyId', '') in bodies and getattr(cur, 'SSRole', '') == 'body':
+            return cur
+        if is_board(cur) and getattr(cur, 'BodyId', '') in bodies:
+            return bodies[cur.BodyId]
+        pending.extend(o for o in cur.OutList if o.TypeId not in ('App::VarSet',))
+    return None
+
+
+def frame_trim_cutter(model, cut):
+    """A Trim's cutter input becomes a link placed in the trimmed board's frame (H699): when the trimmed board moves,
+    the cut is still made where the cutter is, not carried along on top of it (a rail tied to a stile follows it)."""
+    tool = cut.Tool
+    if tool is None or not (is_board(tool) and getattr(tool, 'BodyId', '')) or tool.TypeId != 'PartDesign::Body':
+        return
+    link = model.doc.addObject('App::Link', 'TrimCutter')
+    owner = cut.getParentGeoFeatureGroup()
+    if owner is not None:
+        owner.addObject(link)
+    link.LinkedObject = tool
+    link.Placement = tool.Placement
+    add_props(link, SSRole='solid-support', SSTrimCutter=True)
+    link.Visibility = False
+    cut.Tool = link
+
+
+def _trim_output(cut, bodies, cutter=None):
+    return next((o for o in cut.InListRecursive if getattr(o, 'SSRole', '') == 'body'
+                 and bodies.get(getattr(o, 'BodyId', '')) is o and o is not cutter), None)
+
+
+def refresh_trim_cutters(model):
+    """Keep each framed Trim cutter where its board is, seen from the trimmed board. Returns the trimmed BodyIds."""
+    changed = []
+    links = [o for o in model.doc.findObjects(Type='App::Link') if getattr(o, 'SSTrimCutter', False)]
+    if not links:
+        return changed
+    bodies = model.bodies()
+    for link in links:
+        cutter = link.LinkedObject
+        for cut in [o for o in link.InList if o.TypeId == 'Part::Cut']:
+            board = _trim_output(cut, bodies, cutter)
+            if board is None or cutter is None:
+                continue
+            want = board.Placement.inverse().multiply(cutter.Placement)
+            if not want.isSame(link.Placement, 1e-9):
+                link.Placement = want
+                changed.append(board.BodyId)
+    return changed
+
+
+def keep_cutter(model, cut):
+    """A Trim's cut stops following its cutter: the cutter's shape now, as a plain solid (untie, or the switch off)."""
+    tool = cut.Tool
+    kept = model.doc.addObject('Part::Feature', 'KeptCutter')
+    owner = cut.getParentGeoFeatureGroup()
+    if owner is not None:
+        owner.addObject(kept)
+    kept.Shape = tool.Shape.copy()
+    kept.Label = f"{tool.Label} (kept)"
+    add_props(kept, SSRole='cutter-kept')
+    kept.Visibility = False
+    cut.Tool = kept
+
+
+def untie(model, board, which=''):
+    """Take one tie (or every tie) off `board`, keeping its size and place; returns whether anything let go."""
+    let_go = False
+    data = _tie_data(board)
+    keep = [t for t in data['ties'] if which and tie_id(board, t) != which]
+    if len(keep) != len(data['ties']):
+        data['ties'] = keep
+        board.SSTies = json.dumps(data, sort_keys=True) if keep else ''
+        let_go = True
+    if (not which or which == f"attach:{board.BodyId}") and getattr(board, 'MapMode', '') == 'FlatFace':
+        pose = board.Placement
+        board.MapMode = 'Deactivated'
+        board.AttachmentSupport = []
+        board.Placement = pose
+        if getattr(board, 'SSAttachTie', ''):
+            board.SSAttachTie = ''
+        let_go = True
+    for cut in model.doc.findObjects(Type='Part::Cut'):
+        if getattr(cut, 'SSRole', '') != 'solid-support' or cut.Tool is None or \
+                getattr(cut.Tool, 'SSRole', '') == 'cutter-kept':
+            continue
+        if which and which != f"trim:{board.BodyId}:{cut.Name}":
+            continue
+        if any(getattr(o, 'BodyId', '') == board.BodyId and getattr(o, 'SSRole', '') == 'body'
+               for o in cut.InListRecursive):
+            keep_cutter(model, cut)
+            let_go = True
+    return let_go
+
+
+def snap_ties_after_move(model, op):
+    """`move_snap_ties` (default off): a board Move left face to face, or corner to corner, with another ties as if drawn
+    there. Only boards made with a place for ties (`SSTies`, every board drawn since H699)."""
+    switches = tie_switches(op)
+    if not switches.get('move_snap_ties') or op.get('copy'):
+        return []
+    tied = []
+    bodies = model.bodies()
+    moving = set(op.get('targets', []))
+    for bid in moving:
+        board = bodies.get(bid)
+        if board is None or 'SSTies' not in getattr(board, 'PropertiesList', ()):
+            continue
+        ties = find_board_ties(model, board, switches, skip=moving)
+        if add_board_ties(model, board, ties, switches):
+            tied.append(bid)
+    return tied

@@ -28,7 +28,7 @@ POLYGONS = {
 }
 PROFILES = {"rect": ("Rectangle", "rectangular"), "circle": ("Circle", "circular"),
             "line": ("Line", "linear"), "arc": ("Arc", "curved"), "curve": ("Curve", "curved")}
-STEPS = {"resize_stock": "Pull", "fit": "Fit", "unfit": "Unfit", "mirror": "Mirror",
+STEPS = {"resize_stock": "Pull", "fit": "Fit", "unfit": "Unfit", "untie": "Untie", "mirror": "Mirror",
          "make_assembly": "Group", "make_component": "Make Component", "make_unique": "Make Unique",
          "detach": "Detach", "set_material": "Paint", "turn_grain": "Turn Grain"}
 # These groups organize the native feature tree but are not edit levels.

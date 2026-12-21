@@ -10,6 +10,8 @@ CONTRACT = {
         "kind": {"kind": "string", "choices": ["union", "subtract", "intersect", "trim"]},
         "targets": {"kind": "[string]"},
         "inside": {"kind": "bool", "required": False, "default": False},
+        # H699, I125: a Trim's cut follows its cutter (the default, as before); false keeps the cutter's shape as it is
+        "follow": {"kind": "bool", "required": False, "default": True},
     },
     "refers_to": ["targets"],
     "creates": ["id"],
@@ -33,6 +35,26 @@ class SolidActions:
             raise OpError("select at least two different boards for Solid Tools", about=ids)
         boards = [self.body(bid) for bid in ids]
         kind = op["kind"]
+        follow = op.get("follow", True)
+        if kind == "trim" and not follow:
+            # trim_follows_cutter off: the cut keeps the cutter's shape as it is now, a plain solid (I125)
+            import plane_fit
+            done = self.op_solid(dict(op, follow=True))
+            self.doc.recompute()
+            for cut in self.doc.findObjects(Type="Part::Cut"):
+                if getattr(cut, "SSOp", "") == op["id"] and cut.Tool is not None:
+                    plane_fit.keep_cutter(self, cut)
+            return done
+        if kind == "trim" and op.get("follow") is True and not op.get("_framed"):
+            # H699: the cutter read in the trimmed board's own frame (`plane_fit.refresh_trim_cutters`), so a cut
+            # follows its cutter when either moves. Only a Trim that says so (sent since H699): older ones as before.
+            import plane_fit
+            done = self.op_solid(dict(op, _framed=True))
+            self.doc.recompute()
+            for cut in self.doc.findObjects(Type="Part::Cut"):
+                if getattr(cut, "SSOp", "") == op["id"]:
+                    plane_fit.frame_trim_cutter(self, cut)
+            return done
         if kind == "trim" and (cutters := self._solid_cutter_row(boards)) > 1 and len(boards) > cutters:
             # I122: a row picked as the cutter cuts with every member, one after another.
             for cutter in ids[:cutters]:
