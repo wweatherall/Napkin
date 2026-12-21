@@ -511,9 +511,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T481 | The status line keeps showing an old refusal during later successful actions, so a fres... | On the board (H702) |
 | T482 | Two merge snags on 2026-12-20 the tools should settle themselves: (1) MERGE_THE_BATCH l... | On the board (H704) |
 | T483 | The hopper picture run from comitatus shows an empty queue: render_root takes the folde... | On the board (H705) |
-| T484 | Investigation tools from the H703 digest: replay_bundle.py prints volumes and each refu... | Open |
-| T485 | Test helpers from the H703 digest: quick harness enters a nested level (row > station >... | Open |
-| T486 | Engine fixes from the H703 digest: digest_brief says Work items live in the code base's... | Open |
+| T484 | Investigation tools from the H703 digest: replay_bundle.py prints volumes and each refu... | On the board (H706) |
+| T485 | Test helpers from the H703 digest: quick harness enters a nested level (row > station >... | On the board (H707) |
+| T486 | Engine fixes from the H703 digest: digest_brief says Work items live in the code base's... | On the board (H708) |
 
 ## Tunables
 
