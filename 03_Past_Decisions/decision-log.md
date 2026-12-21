@@ -460,7 +460,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T38 | Push to another piece's surface with a choice of which piece is cut (I34, Codex S17). | Parked |
 | T59 | Face ties for cuts and pocket floors: a cut or pocket made up to a face stays tied to i... | Parked |
 | T65 | When a FreeCAD save dropped Shop Sketch actions, ask: re-apply them on top, or keep Fre... | Parked |
-| T68 | One undo step per user action (from T35). | Open |
+| T68 | One undo step per user action (from T35). | On the board (H754) |
 | T69 | Typed corrections that don't rewrite kept versions (from T35). | Parked |
 | T73 | History stage 4: naming branches, comparing them, navigation polish (from T36). | Parked |
 | T84 | Polygons and rotated rectangles. | Parked |
@@ -499,18 +499,18 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T396 | Component list (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223530: 'boolea... | Open |
 | T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Open |
 | T408 | your call: William draws a set of kitchen cabinets in plain Napkin and in Napkin Assemb... | Open |
-| T410 | Napkin Assembly: the part files become the real model: each part a native FreeCAD file ... | Open |
+| T410 | Napkin Assembly: the part files become the real model: each part a native FreeCAD file ... | On the board (H755) |
 | T411 | Record a merged Duet/GitHub PR in the coder stats as it lands (job_metrics.py record-pr... | Parked |
-| T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
+| T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | On the board (H757) |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
 | T445 | your call: pick a guide look. | Open |
-| T457 | worker/curve.py (op_curve) checks control points against TOL before a redundant resolve... | Open |
-| T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | Open |
-| T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | Open |
+| T457 | worker/curve.py (op_curve) checks control points against TOL before a redundant resolve... | On the board (H754) |
+| T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | On the board (H754) |
+| T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | On the board (H756) |
 | T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | Open |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
-| T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
+| T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | On the board (H753) |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 | T504 | Trim panel: Cutter and Loses material lists with grab handles and a Cut button (I128); ... | On the board (H726) |
 | T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | On the board (H727) |
@@ -537,10 +537,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T529 | Small fixes: a face link's near face handles a size that grows toward negative; tests t... | On the board (H749) |
 | T530 | Hopper: when the codex-usage monitor is stale, ask Codex directly for its limits (accou... | On the board (H750) |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
-| T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | Open |
-| T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | Open |
-| T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | Open |
-| T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | Open |
+| T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | On the board (H751) |
+| T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | On the board (H752) |
+| T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | On the board (H758) |
+| T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | On the board (H759) |
 
 ## Tunables
 
