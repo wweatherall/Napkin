@@ -518,6 +518,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T511 | The history panel reopens each model as you left it (U-new): opened branches, size, doc... | On the board (H733) |
 | T512 | Older quick sections and recorded suites test on the real grid step, not a pinned 10 mm... | On the board (H734) |
 | T513 | your call: at the camera's 50 m limit the dashed far axis still shows faint 10 cm gaps ... | Open |
+| T514 | The History step button's wave front follows the button's rounded corners (a shader or ... | Open |
 
 ## Tunables
 
