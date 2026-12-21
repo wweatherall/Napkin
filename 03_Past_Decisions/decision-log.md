@@ -519,15 +519,15 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T512 | Older quick sections and recorded suites test on the real grid step, not a pinned 10 mm... | On the board (H734) |
 | T513 | your call: at the camera's 50 m limit the dashed far axis still shows faint 10 cm gaps ... | Open |
 | T514 | The History step button's wave front follows the button's rounded corners (a shader or ... | On the board (H735) |
-| T515 | Sweep's gap bridge becomes native FreeCAD (no Part::FeaturePython SweepPath), so plain ... | Open |
-| T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | Open |
-| T518 | Worker speed on a changing sync: ModelNames updates only the changed boards (~30 ms now... | Open |
-| T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | Open |
-| T520 | Tidy batch: quick sections clear board_view's caches through one method (H490); viewpor... | Open |
-| T521 | Rectangle, Circle and Polygon finish where you clicked, not at the last mouse move, thr... | Open |
-| T522 | Retire worker/test_combos.py and worker/test_native.py into their scenarios, keeping th... | Open |
-| T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | Open |
-| T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | Open |
+| T515 | Sweep's gap bridge becomes native FreeCAD (no Part::FeaturePython SweepPath), so plain ... | On the board (H736) |
+| T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | On the board (H737) |
+| T518 | Worker speed on a changing sync: ModelNames updates only the changed boards (~30 ms now... | On the board (H738) |
+| T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | On the board (H739) |
+| T520 | Tidy batch: quick sections clear board_view's caches through one method (H490); viewpor... | On the board (H740) |
+| T521 | Rectangle, Circle and Polygon finish where you clicked, not at the last mouse move, thr... | On the board (H741) |
+| T522 | Retire worker/test_combos.py and worker/test_native.py into their scenarios, keeping th... | On the board (H742) |
+| T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | On the board (H743) |
+| T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | On the board (H744) |
 
 ## Tunables
 
