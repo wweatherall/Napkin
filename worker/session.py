@@ -1791,8 +1791,7 @@ class Session:
             part_views = add_part_views(d2, page)
             atomic_json(os.path.join(outdir, "views.json"),
                         {name: TechDraw.viewPartAsSvg(v) for name, v in views.items()})
-            atomic_json(os.path.join(outdir, "part_views.json"),
-                        {bid: TechDraw.viewPartAsSvg(v) for bid, v in part_views.items()})
+            atomic_json(os.path.join(outdir, "part_views.json"), part_views)
         finally:
             if d2 is not None:
                 App.closeDocument(d2.Name)

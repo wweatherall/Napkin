@@ -542,6 +542,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T459 | The hopper picture says why each job sits where it is (William, 2026-12-20: the watcher... | Done |
 | T460 | Trim can't cut a board that is a mirror's source: 'Target plane is parallel to this dim... | Done |
 | T461 | A Napkin Assembly launcher like Napkin.app: click it and it builds from main when main ... | Done |
+| T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | Done |
 | T463 | A user's trial: Codex builds a 5-panel door with through tenons and chamfered panel edg... | Done |
 | T464 | Push/Pull starts as the last pull made, Join or Separate (I123); after H672, which rewo... | Done |
 | T465 | Properties edits report 'Property changed; refresh before editing it' after the value a... | Done |
@@ -599,6 +600,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T528 | Holes on curved faces: a blind hole into a fillet face removes material (or is refused)... | Done |
 | T529 | Small fixes: a face link's near face handles a size that grows toward negative; tests t... | Done |
 | T530 | Hopper: when the codex-usage monitor is stale, ask Codex directly for its limits (accou... | Done |
+| T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | Done |
+| T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | Done |
 | T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | Done |
 
 ## Details

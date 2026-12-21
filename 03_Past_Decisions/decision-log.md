@@ -507,7 +507,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
 | T445 | your call: pick a guide look. | Open |
-| T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | On the board (H756) |
 | T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | On the board (H760) |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
@@ -520,8 +519,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | On the board (H743) |
 | T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | On the board (H743) |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
-| T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | Open |
-| T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | Open |
 | T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | On the board (H758) |
 | T536 | Briefs name the files a job really changes: automatic pairs, and script vs Sonnet vs co... | On the board (H761) |
 | T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | On the board (H762) |

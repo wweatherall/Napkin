@@ -91,15 +91,21 @@ def native_boards(model):
 def check_cutlist(check, output, boards, library):
     with (output / "cutlist.csv").open(newline="") as stream:
         rows = list(csv.DictReader(stream))
+    pv_path = output / "part_views.json"
+    part_views = json.loads(pv_path.read_text(encoding="utf-8")) if pv_path.exists() else {}
     groups = defaultdict(list)
     for bid, board in boards.items():
-        groups[board["component"] or SHORT[bid], tuple(board["size"]), board["material"]].append(SHORT[bid])
+        norm_size = tuple(sorted(round(float(v), 2) for v in board["size"]))
+        pv = part_views.get(SHORT[bid])
+        sig = pv.get("shape_sig", "") if isinstance(pv, dict) else ""
+        groups[board["component"] or None, norm_size, board["material"], sig].append(SHORT[bid])
     row_ids = [row["ids"].split() for row in rows]
     check("cut list: every board in exactly one row",
           Counter(bid for ids in row_ids for bid in ids) == Counter(SHORT.values()), row_ids)
     check("cut list: rows group by component, size and material",
-          Counter((row["part"], frozenset(ids)) for row, ids in zip(rows, row_ids))
-          == Counter((part, frozenset(ids)) for (part, _, _), ids in groups.items()), rows)
+          Counter((row["part"] if boards[next(k for k, v in SHORT.items() if v == ids[0])]["component"] else None,
+                   frozenset(ids)) for row, ids in zip(rows, row_ids))
+          == Counter((part, frozenset(ids)) for (part, _, _, _), ids in groups.items()), rows)
     check("cut list: quantities equal the number of model boards in each row",
           sorted(int(row["qty"]) for row in rows) == sorted(map(len, groups.values()))
           and all(int(row["qty"]) == len(ids) for row, ids in zip(rows, row_ids)), rows)

@@ -180,6 +180,7 @@ def fake_qt(log, valid=True, pdf_begin=True, pdf_end=True, png_begin=True, png_e
         def setPageSize(self, size): rec("page", size)
         def setPageMargins(self, margins): rec("margins", margins)
         def setResolution(self, dpi): rec("dpi", dpi)
+        def newPage(self): rec("newPage")
 
     class QImage:
         Format_RGB32 = "rgb32"
@@ -354,8 +355,8 @@ check("cut list groups identical boards, keeps order, names materials, short IDs
       [(r["part"], r["qty"], r["thickness"], r["width"], r["length"], r["material"], r["ids"]) for r in rows] == [
           ("Leg", "2", "38", "38", "430", "White Oak", "b1 b2"),
           ("Top", "1", "19", "400", "600", "Black Walnut", "b3"),
-          ("b4", "1", "19", "90.25", "522.5", "mystery", "b4"),
-          ("b5", "1", "12", "60", "300", "-", "b5"),
+          ("Part 1", "1", "19", "90.25", "522.5", "mystery", "b4"),
+          ("Part 2", "1", "12", "60", "300", "-", "b5"),
           ("Slat", "8", "9.5", "40", "482", "Poplar (Yellow-poplar)",
            "b6 b7 b8 b9 b10 b11 b1234 imported-board-from-an-old-file"),
           ("Rail", "1", "19", "50", "444", "Hard Maple", "b12"),
@@ -531,15 +532,17 @@ if d:
     qpdf, qpng = os.path.join(tmp, "q.pdf"), os.path.join(tmp, "q.png")
     ok = d["write_with_qt"](os.path.join(out, "drawing.svg"), qpdf, qpng)
     check("write_with_qt renders the sheet's paper (Letter) at 300 dpi with no margins, then a 2400 px white PNG",
-          ok is True and log == [("app", ["drawing", "-platform", "offscreen"]), ("load", "drawing.svg"),
-                                 ("pdf", "q.pdf"), ("page", QPageSize(QSizeF(279.4, 215.9), "mm")),
-                                 ("margins", QMarginsF(0, 0, 0, 0)), ("dpi", 300), ("begin", "pdf"), ("render",),
-                                 ("end", "pdf"), ("image", 2400, 1855, "rgb32"), ("fill", QColor("white")),
-                                 ("begin", "png"), ("render",), ("end", "png"), ("save", "q.png")], log)
+          ok is True and log[:6] == [("app", ["drawing", "-platform", "offscreen"]),
+                                     ("pdf", "q.pdf"), ("page", QPageSize(QSizeF(279.4, 215.9), "mm")),
+                                     ("margins", QMarginsF(0, 0, 0, 0)), ("dpi", 300), ("begin", "pdf")]
+          and log.count(("newPage",)) == 7
+          and log.count(("render",)) == 9
+          and log[-7:] == [("load", "svg>"), ("image", 2400, 1855, "rgb32"), ("fill", QColor("white")),
+                           ("begin", "png"), ("render",), ("end", "png"), ("save", "q.png")], log)
     log.clear()
     d["write_with_qt"](os.path.join(out, "drawing.svg"), qpdf, qpng)
     check("write_with_qt reuses a running Qt application", ("app", ["drawing", "-platform", "offscreen"]) not in log)
-    failures = {"valid": "could not load drawing.svg", "pdf_begin": "could not open q.pdf",
+    failures = {"valid": "could not load sheet 1", "pdf_begin": "could not open q.pdf",
                 "pdf_end": "failed to finish q.pdf", "png_begin": "could not start PNG render",
                 "png_end": "failed to finish PNG render", "save": "could not save q.png"}
     for switch, words in failures.items():
@@ -585,7 +588,7 @@ qlog = []
 qt = fake_qt(qlog)[0]
 _, err, said = run_drawing([out, model], qt=qt)
 check("with no CairoSVG, Qt renders all four outputs", err is None and ("render",) in qlog
-      and said.strip() == "DRAWING: wrote drawing.pdf, drawing.png, drawing.svg and cutlist.csv"
+      and said.strip() == "DRAWING: wrote drawing.pdf (8 sheets), drawing.png, drawing.svg and cutlist.csv"
       and all(os.path.exists(os.path.join(out, n)) for n in OUTPUTS), (err, said))
 
 before = files(dest), open(dest_pdf, "rb").read()
@@ -600,7 +603,7 @@ check("no renderer with a destination fails and leaves the destination's files a
       and (files(dest), open(dest_pdf, "rb").read()) == before and os.path.exists(os.path.join(out, "drawing.svg")), err)
 _, err, said = run_drawing([out, model, ""], cairo=FakeCairo())
 check("an empty destination argument means no export", err is None
-      and said.strip() == "DRAWING: wrote drawing.pdf, drawing.png, drawing.svg and cutlist.csv", (err, said))
+      and said.strip() == "DRAWING: wrote drawing.pdf (8 sheets), drawing.png, drawing.svg and cutlist.csv", (err, said))
 for name, cairo in (("an invalid PDF", FakeCairo(pdf=b"%PDF- broken")), ("an invalid PNG", FakeCairo(png=b"nope"))):
     _, err, said = run_drawing([out, model, dest], cairo=cairo)
     check(f"a renderer that writes {name} fails the run and clears every scratch output",
@@ -614,7 +617,7 @@ check("an export that can't land fails the run and clears the scratch outputs",
       err is not None and err.startswith("drawing export failed:")
       and not any(os.path.exists(os.path.join(out, n)) for n in OUTPUTS), err)
 _, err, _ = run_drawing([out])
-USAGE = "usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR] [--paper=letter|tabloid|a4|a3]"
+USAGE = "usage: python3 drawing.py OUTDIR MODEL.FCStd [DESTDIR] [--paper=letter|tabloid|a4|a3] [--sheets-dir=DIR]"
 check("wrong arguments print the usage", err == USAGE, err)
 _, err, _ = run_drawing([out, model, dest, "extra"])
 check("too many arguments print the usage too, a paper flag not counting as one", err == USAGE, err)
@@ -658,7 +661,7 @@ a3_root = ET.fromstring(a3) if a3 else ET.Element("x")
 slat_y = next((float(t.get("y")) for t in a3_root.iter(SVG + "text") if t.text == "#5" and t.get("class") == "td"), 0)
 id_line = next(((t.get("x"), float(t.get("y"))) for t in a3_root.iter(SVG + "text") if t.text == "b6 b7 b8 b9 b10 b11"), None)
 check("on A3 an ID line sits 3 mm under its row, indented to the PART column",
-      id_line == ("272", slat_y + 3), (id_line, slat_y))
+      id_line == ("270", slat_y + 3), (id_line, slat_y))
 check("on A3 the chair is 1:10 and its cut list wraps the long ID lists under their rows",
       'viewBox="0 0 420 297"' in a3 and "SCALE 1:10 (A3)" in a3_cells and "b6 b7 b8 b9 b10 b11" in a3_cells
       and "b1234" in a3_cells and "imported-board-from-an-old-file" in a3_cells and off_sheet(nd, a3) == [],
@@ -672,7 +675,7 @@ for paper, name, size in (("tabloid", "TABLOID", "431.8 279.4"), ("a4", "A4", "2
 
 # the scale ramps both ways: the largest standard scale that keeps the views and the part cards on the sheet
 write(os.path.join(out, "part_views.json"), json.dumps({f"b{i}": part.format(0, 0, 300, 40) for i in range(1, 7)}))
-for (L, D, Ht, n), paper, want in [((400, 450, 2400, 1), "letter", "1:50"), ((400, 450, 2400, 1), "a3", "1:20"),
+for (L, D, Ht, n), paper, want in [((400, 450, 2400, 1), "letter", "1:30"), ((400, 450, 2400, 1), "a3", "1:20"),
                                    ((40, 30, 25, 1), "letter", "1:2"), ((40, 30, 25, 1), "a3", "1:1"),
                                    ((300, 200, 150, 1), "letter", "1:10"),
                                    ((1500, 600, 900, 6), "tabloid", "1:50")]:

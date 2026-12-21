@@ -713,27 +713,301 @@ def add_drawing_page(doc, objs, *, plans_box=None):
     return page, views
 
 
+def _board_local_shape(shape):
+    """Transform a copy of `shape` into its canonical right-handed principal frame:
+    X = Length (0..L), Y = Width (0..W), Z = Thickness (0..T) with L >= W >= T."""
+    # Pick dominant planar face normals weighted by area so rotated boards align to their own faces.
+    normal_weights = []
+    for f in getattr(shape, "Faces", ()):
+        try:
+            surf = f.Surface
+            if getattr(surf, "TypeId", "") != "Part::GeomPlane":
+                continue
+            n = f.normalAt(0.5, 0.5)
+            if n.Length < 1e-6:
+                continue
+            n = App.Vector(n.x, n.y, n.z)
+            n.normalize()
+            # Canonicalize sign so opposing parallel faces merge into one axis.
+            if (n.x < -1e-6) or (abs(n.x) <= 1e-6 and n.y < -1e-6) or (abs(n.x) <= 1e-6 and abs(n.y) <= 1e-6 and n.z < 0):
+                n = n * -1.0
+            merged = False
+            for idx, (ax, wt) in enumerate(normal_weights):
+                if abs(ax.dot(n)) > 0.999:
+                    normal_weights[idx] = (ax, wt + f.Area)
+                    merged = True
+                    break
+            if not merged:
+                normal_weights.append((n, f.Area))
+        except Exception:
+            continue
+    normal_weights.sort(key=lambda item: -item[1])
+    basis = []
+    for ax, _ in normal_weights:
+        if all(abs(ax.dot(b)) < 1e-3 for b in basis):
+            basis.append(ax)
+            if len(basis) == 3:
+                break
+    for fallback in (V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)):
+        if len(basis) == 3:
+            break
+        if all(abs(fallback.dot(b)) < 0.9 for b in basis):
+            # Gram-Schmidt orthogonalize
+            vec = App.Vector(fallback)
+            for b in basis:
+                vec = vec - b * vec.dot(b)
+            if vec.Length > 1e-6:
+                vec.normalize()
+                basis.append(vec)
+    if len(basis) < 3:
+        basis = [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)]
+
+    # Project vertices onto the 3 basis axes to find extents and sort L >= W >= T.
+    pts = [v.Point for v in shape.Vertexes]
+    if not pts:
+        bb = shape.BoundBox
+        return shape.copy(), max(bb.XLength, 1.0), max(bb.YLength, 1.0), max(bb.ZLength, 1.0)
+    extents = []
+    for ax in basis:
+        projs = [p.dot(ax) for p in pts]
+        lo, hi = min(projs), max(projs)
+        extents.append((hi - lo, lo, hi, ax))
+    extents.sort(key=lambda item: -item[0])
+    L, u0, _, u = extents[0]
+    W, v0, _, v = extents[1]
+    T, w0, _, w = extents[2]
+    # Enforce right-handed frame (u x v == w).
+    if u.cross(v).dot(w) < 0:
+        w = w * -1.0
+        projs_w = [p.dot(w) for p in pts]
+        w0 = min(projs_w)
+    # Transform world point p -> (dot(p, u) - u0, dot(p, v) - v0, dot(p, w) - w0).
+    m = App.Matrix(
+        u.x, u.y, u.z, -u0,
+        v.x, v.y, v.z, -v0,
+        w.x, w.y, w.z, -w0,
+        0.0, 0.0, 0.0, 1.0,
+    )
+    local = shape.copy()
+    local.transformShape(m)
+    return local, L, W, T
+
+
+def part_shape_signature(local_shape, L, W, T):
+    """Proper-rotation (SE(3)) shape signature in the part's own frame.
+
+    Copies placed or rotated differently produce the same digest; a board with a mortise, tenon, dado, hole or
+    chamfer produces a different digest; an asymmetric mirrored pair produces two distinct digests."""
+    vol = round(float(local_shape.Volume), 0)
+    n_faces = len(local_shape.Faces)
+    areas = tuple(sorted(round(float(f.Area), 0) for f in local_shape.Faces))
+    cx, cy, cz = L / 2.0, W / 2.0, T / 2.0
+    pts = [(v.Point.x - cx, v.Point.y - cy, v.Point.z - cz) for v in local_shape.Vertexes]
+    # Proper rotations mapping the canonical box onto itself (determinant +1).
+    rotations = [
+        lambda x, y, z: (x, y, z),
+        lambda x, y, z: (x, -y, -z),
+        lambda x, y, z: (-x, y, -z),
+        lambda x, y, z: (-x, -y, z),
+    ]
+    if abs(L - W) < 0.2:
+        rotations.extend([
+            lambda x, y, z: (y, -x, z), lambda x, y, z: (-y, x, z),
+            lambda x, y, z: (y, x, -z), lambda x, y, z: (-y, -x, -z),
+        ])
+    if abs(W - T) < 0.2:
+        rotations.extend([
+            lambda x, y, z: (x, z, -y), lambda x, y, z: (x, -z, y),
+            lambda x, y, z: (-x, z, y), lambda x, y, z: (-x, -z, -y),
+        ])
+    if abs(L - T) < 0.2:
+        rotations.extend([
+            lambda x, y, z: (z, y, -x), lambda x, y, z: (-z, y, x),
+            lambda x, y, z: (z, -y, x), lambda x, y, z: (-z, -y, -x),
+        ])
+    # Snap coordinates with a small positive bias so exact .x5 midpoints don't flip on 1e-6 pattern float noise.
+    snap = lambda val: round(val + 1e-3, 1)
+    best_verts = None
+    for rot in rotations:
+        cloud = tuple(sorted((snap(rx), snap(ry), snap(rz)) for rx, ry, rz in (rot(*p) for p in pts)))
+        if best_verts is None or cloud < best_verts:
+            best_verts = cloud
+    payload = json.dumps([vol, n_faces, areas, best_verts], separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()[:16]
+
+
+def _detect_part_joints(local_shape, L, W, T):
+    """Detect main woodworking joinery (tenons and mortises) in the part's canonical local frame (0..L, 0..W, 0..T)."""
+    tol = 0.25
+    joints = []
+    tenon_spans = []
+
+    # 1. Tenons at either end (x=0 or x=L): end face area smaller than W*T with an interior X-shoulder.
+    x_planes = []
+    for f in local_shape.Faces:
+        bb = f.BoundBox
+        if bb.XLength < tol and tol < bb.XMin < L - tol:
+            x_planes.append((bb.XMin, bb))
+
+    for end_name, at_end, pick_shoulder in (
+        ("left", lambda bb: bb.XLength < tol and abs(bb.XMin) < tol, lambda xs: min(xs)),
+        ("right", lambda bb: bb.XLength < tol and abs(bb.XMax - L) < tol, lambda xs: max(xs)),
+    ):
+        end_faces = [f for f in local_shape.Faces if at_end(f.BoundBox)]
+        if not end_faces:
+            continue
+        end_area = sum(f.Area for f in end_faces)
+        if end_area >= 0.96 * W * T:
+            continue
+        ey0 = min(f.BoundBox.YMin for f in end_faces)
+        ey1 = max(f.BoundBox.YMax for f in end_faces)
+        ez0 = min(f.BoundBox.ZMin for f in end_faces)
+        ez1 = max(f.BoundBox.ZMax for f in end_faces)
+        if (ey1 - ey0) >= W - tol and (ez1 - ez0) >= T - tol:
+            continue
+        # Find interior shoulder plane(s) adjacent to this end.
+        cand_xs = [x for x, _ in x_planes if (x < L * 0.48 if end_name == "left" else (L - x) < L * 0.48)]
+        if not cand_xs:
+            continue
+        x_sh = pick_shoulder(cand_xs)
+        x0, x1 = (0.0, x_sh) if end_name == "left" else (x_sh, L)
+        if x1 - x0 < 0.5:
+            continue
+        tenon_spans.append((x0 - tol, x1 + tol))
+        joints.append({
+            "kind": "tenon",
+            "end": end_name,
+            "x0": round(x0, 2), "x1": round(x1, 2),
+            "y0": round(ey0, 2), "y1": round(ey1, 2),
+            "z0": round(ez0, 2), "z1": round(ez1, 2),
+        })
+
+    # 2. Mortises / pockets: connected components of interior faces not belonging to tenons.
+    def is_outer_face(f):
+        bb = f.BoundBox
+        return ((bb.XLength < tol and (abs(bb.XMin) < tol or abs(bb.XMax - L) < tol))
+                or (bb.YLength < tol and (abs(bb.YMin) < tol or abs(bb.YMax - W) < tol))
+                or (bb.ZLength < tol and (abs(bb.ZMin) < tol or abs(bb.ZMax - T) < tol)))
+
+    def in_tenon(f):
+        bb = f.BoundBox
+        return any(bb.XMin >= tx0 and bb.XMax <= tx1 for tx0, tx1 in tenon_spans)
+
+    interior = [f for f in local_shape.Faces if not is_outer_face(f) and not in_tenon(f)]
+    if interior:
+        vkeys = [
+            {(round(v.Point.x, 1), round(v.Point.y, 1), round(v.Point.z, 1)) for v in f.Vertexes}
+            for f in interior
+        ]
+        seen = set()
+        for i in range(len(interior)):
+            if i in seen:
+                continue
+            comp = [i]
+            seen.add(i)
+            queue = [i]
+            while queue:
+                cur = queue.pop()
+                for j in range(len(interior)):
+                    if j not in seen and (vkeys[cur] & vkeys[j]):
+                        seen.add(j)
+                        comp.append(j)
+                        queue.append(j)
+            bbs = [interior[k].BoundBox for k in comp]
+            x0, x1 = min(b.XMin for b in bbs), max(b.XMax for b in bbs)
+            y0, y1 = min(b.YMin for b in bbs), max(b.YMax for b in bbs)
+            z0, z1 = min(b.ZMin for b in bbs), max(b.ZMax for b in bbs)
+            dx, dy, dz = x1 - x0, y1 - y0, z1 - z0
+            if max(dx, dy, dz) < 0.5:
+                continue
+            # Ignore full-length corner chamfers and full-board envelope components.
+            if dx > L - 1.0 and ((dy < T and dz < T) or (dy > W - 1.0 and dz > T - 1.0)):
+                continue
+            # Require at least 3 faces (a recess / mortise / dado) to avoid stray split-plane edges.
+            if len(comp) < 3:
+                continue
+            joints.append({
+                "kind": "mortise",
+                "x0": round(x0, 2), "x1": round(x1, 2),
+                "y0": round(y0, 2), "y1": round(y1, 2),
+                "z0": round(z0, 2), "z1": round(z1, 2),
+            })
+
+    joints.sort(key=lambda j: (0 if j["kind"] == "tenon" else 1, j["x0"], j["y0"], j["z0"]))
+    return joints
+
+
 def add_part_views(doc, page):
-    """One isometric TechDraw view per visible board on a throwaway page, keyed by short board ID."""
-    part_views = {}
-    for o in doc.Objects:
-        if not getattr(o, "Visibility", True) or not is_board(o):
+    """Real FreeCAD TechDraw views (Front, Top, End, Iso, with hidden lines) + shape signature + joinery metadata
+    for every visible board (including pattern hosts, row members, links and mirrors), deduplicated by shape."""
+    import TechDraw
+    from model import Model
+
+    model = Model(doc)
+    short_re = re.compile(r"^([a-z]+[0-9]+)_[0-9a-f]{32}$")
+    sig_entries = {}
+    board_sigs = {}
+    feat_idx = 0
+
+    for bid_full, obj in model.bodies().items():
+        bid = short_re.sub(r"\1", bid_full)
+        if not bid or bid in board_sigs:
             continue
-        if getattr(o, "SSHidden", False) or BoardRef(None, o).outside_tip is not None:
+        try:
+            ws = model.world_shape(obj)
+        except Exception:
             continue
-        bid = re.sub(r"^([a-z]+[0-9]+)_[0-9a-f]{32}$", r"\1", getattr(o, "BodyId", "") or o.Name)
-        if not bid or bid in part_views:
+        if ws is None or ws.isNull() or ws.Volume <= 0:
             continue
-        v = doc.addObject("TechDraw::DrawViewPart", f"Part_{bid}")
-        page.addView(v)
-        v.Source = [o]
-        v.Direction = V(1, -1, 1)
-        v.XDirection = V(1, 1, 0)
-        v.Scale = 1.0
-        part_views[bid] = v
-    if part_views:
+        local, L, W, T = _board_local_shape(ws)
+        sig = part_shape_signature(local, L, W, T)
+        board_sigs[bid] = sig
+        if sig in sig_entries:
+            continue
+
+        feat_idx += 1
+        feat = doc.addObject("Part::Feature", f"PartLocal_{feat_idx}")
+        feat.Shape = local
+        views = {}
+        for vname, direction, xdir, hidden in (
+            ("front", V(0, 0, 1), V(1, 0, 0), True),
+            ("top", V(0, -1, 0), V(1, 0, 0), True),
+            ("end", V(1, 0, 0), V(0, 0, 1), True),
+            ("iso", V(1, -1, 1), V(1, 1, 0), False),
+        ):
+            v = doc.addObject("TechDraw::DrawViewPart", f"Part_{feat_idx}_{vname}")
+            page.addView(v)
+            v.Source = [feat]
+            v.Direction = direction
+            v.XDirection = xdir
+            v.Scale = 1.0
+            if hidden:
+                v.HardHidden = True
+                v.SmoothHidden = True
+            views[vname] = v
+        sig_entries[sig] = {
+            "views": views,
+            "size": [round(T, 3), round(W, 3), round(L, 3)],
+            "shape_sig": sig,
+            "joints": _detect_part_joints(local, L, W, T),
+        }
+
+    if sig_entries:
         doc.recompute()
-    return part_views
+
+    rendered_by_sig = {}
+    for sig, info in sig_entries.items():
+        rendered_by_sig[sig] = {
+            "front": TechDraw.viewPartAsSvg(info["views"]["front"]),
+            "top": TechDraw.viewPartAsSvg(info["views"]["top"]),
+            "end": TechDraw.viewPartAsSvg(info["views"]["end"]),
+            "iso": TechDraw.viewPartAsSvg(info["views"]["iso"]),
+            "size": info["size"],
+            "shape_sig": sig,
+            "joints": info["joints"],
+        }
+
+    return {bid: rendered_by_sig[sig] for bid, sig in board_sigs.items()}
 
 
 def drawing_content(doc):
