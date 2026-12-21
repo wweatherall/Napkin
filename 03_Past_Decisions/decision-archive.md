@@ -573,6 +573,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T500 | A companion branch whose only comitatus conflicts are in generated records (05_Jobs/<co... | Done |
 | T501 | Generated-record conflicts merge themselves: when a job's comitatus companion conflicts... | Done |
 | T503 | your call: Chamfer and Fillet: a plain click goes through (follows tangent curves and t... | Done |
+| T507 | Stopped chamfers and fillets on two boards meeting at a frame corner (a stile and a rai... | Done |
 
 ## Details
 

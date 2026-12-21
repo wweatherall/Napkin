@@ -300,7 +300,7 @@ def run(ctx):
                   "stop_start": [CX + 200, CY, 20], "stop_end": [CX + 200, CY + 50, 20]},
              ], corner_chamfer_diff)
 
-    # Frame corner (two boards): stile runs past rail bottom face z=340; rail butts at x=FX+80. Square stops.
+    # Frame corner (two boards): stile runs past rail bottom face z=340; rail butts at x=FX+80. The stile carries the common volume.
     FX, FY = 5100.0, 4200.0
     FC_FRAME = [
         {"id": "sc_fsr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [FX, FY, 0]}, "size": [80, 20]},
@@ -309,24 +309,144 @@ def run(ctx):
         {"id": "sc_frp", "type": "new_board", "target": {"rect": "sc_frr"}, "distance": 60, "body": "frail"},
     ]
 
-    def frame_corner_square(st, a, b):
-        stile_lost = 80 * 20 * 400.0 - b["boards"]["fstile"]["vol"]
-        rail_lost = 200 * 20 * 60.0 - b["boards"]["frail"]["vol"]
-        return [
-            ok(st, len(FC_FRAME) + 2),
-            only(a, b, {"fstile", "frail"}),
-            ("stile stopped chamfer (square stop at rail bottom z=340)",
-             abs(stile_lost - 0.5 * 10 * 10 * 340.0) <= 0.1, round(stile_lost, 3)),
-            ("rail stopped chamfer (square stop at stile face x=80)",
-             abs(rail_lost - 0.5 * 10 * 10 * 200.0) <= 0.1, round(rail_lost, 3)),
-        ]
+    frame = FIX + FC_FRAME
+    stile = {"id": "sc_fc1", "type": "chamfer", "size": 10,
+             "targets": [{"body": "fstile", "a": [FX + 80, FY, 0], "b": [FX + 80, FY, 400]}],
+             "stop_end_face": face("frail", [0, 0, -1], [FX + 180, FY + 10, 340])}
+    rail = {"id": "sc_fc2", "type": "chamfer", "size": 10,
+            "targets": [{"body": "frail", "a": [FX + 80, FY, 340], "b": [FX + 280, FY, 340]}],
+            "stop_start_face": face("fstile", [1, 0, 0], [FX + 80, FY + 10, 200])}
+    move = {"id": "sc_fm", "type": "move", "targets": ["frail"], "vector": [0, 0, -40]}
 
-    ctx.step("stopped chamfer: frame corner (two boards, square stops)",
-             FIX + FC_FRAME + [
-                 {"id": "sc_fc1", "type": "chamfer", "size": 10,
-                  "targets": [{"body": "fstile", "a": [FX + 80, FY, 0], "b": [FX + 80, FY, 400]}],
-                  "stop_end_face": face("frail", [0, 0, -1], [FX + 180, FY + 10, 340])},
-                 {"id": "sc_fc2", "type": "chamfer", "size": 10,
-                  "targets": [{"body": "frail", "a": [FX + 80, FY, 340], "b": [FX + 280, FY, 340]}],
-                  "stop_start_face": face("fstile", [1, 0, 0], [FX + 80, FY + 10, 200])},
-             ], frame_corner_square)
+    def frame_check(extra, z=340, sa=50, ra=50, count=2):
+        def expect(st, a, b):
+            lost = 80 * 20 * 400 - b["boards"]["fstile"]["vol"]
+            other = 200 * 20 * 60 - b["boards"]["frail"]["vol"]
+            return [ok(st, len(FC_FRAME) + count), only(a, b, {"fstile", "frail"}),
+                    ("stile carries the joint", abs(lost - sa * z - extra) < 0.1, (lost, sa * z + extra)),
+                    ("rail ends flush", abs(other - ra * 200) < 0.1, (other, ra * 200))]
+        return expect
+
+    # At depth y the corner section is (10-y)(b-y), down to the shallower cut.
+    ctx.step("frame mitre: equal chamfers", frame + [stile, rail], frame_check(1000 / 3))
+    ctx.step("frame mitre: rail first", frame + [rail, stile], frame_check(1000 / 3))
+    ctx.step("frame mitre: unequal chamfers", frame + [stile, dict(rail, size=6)], frame_check(144, ra=18))
+    ctx.step("frame mitre: moved rail", frame + [stile, rail, move], frame_check(1000 / 3, z=300, count=3))
+    rounded = [dict(op, type="fillet", radius=10) for op in (stile, rail)]
+    for op in rounded:
+        del op["size"]
+    area = 100 * (1 - math.pi / 4)
+    ctx.step("frame mitre: two fillets", frame + rounded,
+             frame_check(1000 * (5 / 3 - math.pi / 2), sa=area, ra=area))
+    ctx.step("frame mitre: mixed profiles", frame + [stile, rounded[1]], frame_check(1000 / 6, ra=area))
+    s.sync(frame + [stile, rail])
+    with ctx.affects("fstile"):
+        s.sync(frame + [stile, dict(rail, size=6)])
+        ctx.check("frame mitre: editing rail size changes stile cut",
+                  abs(s.model.body("fstile").Tip.Shape.Volume - (623000 - 144)) < 0.1)
+        s.sync(frame + [stile, rounded[1]])
+        ctx.check("frame mitre: changing rail to fillet updates stile",
+                  abs(s.model.body("fstile").Tip.Shape.Volume - (623000 - 1000 / 6)) < 0.1)
+        s.sync(frame + [stile])
+    ctx.check("frame mitre: deleting rail cut restores square stop",
+              abs(s.model.body("fstile").Tip.Shape.Volume - (640000 - 17000)) < 0.1)
+    with ctx.affects("fstile"):
+        s.sync(frame + [stile, rail])
+        s.sync(frame + [stile, rail, dict(move, vector=[50, 0, 0])])
+        ctx.check("frame mitre: separating boards restores square stop",
+                  abs(s.model.body("fstile").Tip.Shape.Volume - 623000) < 0.1)
+        s.sync(frame + [stile, rail])
+        ctx.check("frame mitre: undo separation restores mitre",
+                  abs(s.model.body("fstile").Tip.Shape.Volume - (623000 - 1000 / 3)) < 0.1)
+        profile_name = _stopped_pockets(s.model, "frail")[0].Profile[0].Name
+        s.sync(frame + [stile, rail, {"id": "sc_drop", "type": "delete", "targets": ["frail"]}])
+        ctx.check("frame mitre: deleting rail restores square stop",
+                  abs(s.model.body("fstile").Tip.Shape.Volume - 623000) < 0.1 and "frail" not in s.model.bodies())
+        ctx.check("H730 KF5: rail profile leaves with rail", s.doc.getObject(profile_name) is None)
+        s.sync(frame + [stile, rail])
+        ctx.check("H730 KF5: undo restores rail profile and joint",
+                  s.doc.getObject(profile_name) is not None and abs(s.model.body("fstile").Tip.Shape.Volume
+                                                                  - (623000 - 1000 / 3)) < 0.1)
+    s.sync(FIX)
+
+    # H730. Exercise the joint under later features, including actually
+    # removing it beneath a dress-up and restoring it through undo.
+    hole = {"id": "sc_bore", "type": "hole", "face": face("fstile", [0, -1, 0], [FX + 40, FY, 200]),
+            "center": [FX + 40, FY, 200], "diameter": 8, "depth_type": "through"}
+    outer = {"id": "sc_outer", "type": "fillet", "radius": 3,
+             "targets": [{"body": "fstile", "a": [FX, FY, 0], "b": [FX, FY, 400]}]}
+    extend = {"id": "sc_extend", "type": "push_pull", "distance": 20,
+              "target": {"face": face("fstile", [0, 0, 1], [FX + 40, FY + 10, 400])}}
+
+    def check_joint(label, ops, expected, tip=None):
+        with ctx.affects("fstile", "frail"):
+            s.sync(ops)
+        result = s.model.body("fstile").Tip
+        failed = [st for st in s.status()[len(FIX):] if st["status"] != "ok"]
+        ctx.check(label, not failed and abs(result.Shape.Volume - expected) < 0.1
+                  and (not tip or result.TypeId == tip), (failed, result.TypeId, result.Shape.Volume, expected))
+
+    joint = frame + [stile, rail]
+    volume = 623000 - 1000 / 3
+    bored = volume - math.pi * 16 * 20
+    rounded_volume = volume - 400 * 9 * (1 - math.pi / 4)
+    check_joint("H730 KF1: push above mitre", joint + [extend], volume + 32000)
+    check_joint("H730 KF1: bore above mitre", joint + [hole], bored)
+    rail_round = dict(outer, targets=[{"body": "frail", "a": [FX + 80, FY, 400], "b": [FX + 280, FY, 400]}])
+    check_joint("H730 KF1: round rail then move it", joint + [rail_round, move], volume + 2000)
+    check_joint("H730 KF2: fillet above mitre", joint + [outer], rounded_volume, "PartDesign::Fillet")
+    check_joint("H730 KF2: fillet survives separation", joint + [outer, dict(move, vector=[50, 0, 0])],
+                rounded_volume + 1000 / 3, "PartDesign::Fillet")
+    check_joint("H730 KF2: undo separation under fillet", joint + [outer], rounded_volume, "PartDesign::Fillet")
+    first_hole = frame + [stile, hole, rail]
+    check_joint("H730 KF4: hole stays last", first_hole, bored, "PartDesign::Hole")
+    check_joint("H730 KF4: bake hole", first_hole + [
+        {"id": "sc_bake", "type": "bake", "body": "fstile", "of": hole["id"]}], bored)
+    s.sync(FIX)
+
+    # Keep the far end fixed and fit the near end of two different blanks.
+    for length in (160, 240):
+        blank = dict(FC_FRAME[2], size=[length, 20],
+                     plane={"normal": [0, 0, 1], "origin": [FX + 280 - length, FY, 340]})
+        fit = {"id": "sc_fit", "type": "fit", "body": "frail", "target_body": "fstile",
+               "axis": 0, "reverse": True, "fit_mode": 0,
+               "face": {"normal": [1, 0, 0], "point": [FX + 80, FY + 10, 370]}}
+        fitted = frame[:-2] + [blank, frame[-1], fit, stile, rail]
+        check_joint(f"H730 KF3: fitted {length} mm blank", fitted, volume)
+        check_joint("H730 KF3: fitted joint follows moved stile", fitted + [
+            dict(move, targets=["fstile"], vector=[-20, 0, 0])], volume)
+        rail_volume = s.model.world_shape(s.model.body("frail")).Volume
+        ctx.check("H730 KF3: rail cut extends to the new fit", abs(rail_volume - 220 * (1200 - 50)) < 0.1, rail_volume)
+        s.sync(FIX)
+
+    copy = dict(move, copy=True, new_ids=["rail_copy"], vector=[0, 0, -180])
+    copy_stop = dict(stile, stop_end_face=face("rail_copy", [0, 0, -1], [FX + 180, FY + 10, 160]))
+    copied = frame + [copy, copy_stop, rail]
+    check_joint("H730 KF6: mitre on linked rail", copied, volume + 9000)
+    check_joint("H730 KF6: move linked rail independently", copied + [
+        dict(move, id="sc_copy_move", targets=["rail_copy"])], volume + 11000)
+    s.sync(FIX)
+
+    # Both ends of one stopped edge. Raising the lower rail's top by editing
+    # its Pad moves the lower joint without disturbing the upper one.
+    def rail_cut(bid, z):
+        return {"id": "sc_" + bid, "type": "chamfer", "size": 6,
+                "targets": [{"body": bid, "a": [X + 80, Y, z], "b": [X + 280, Y, z]}],
+                "stop_start_face": face("stile", [1, 0, 0], [X + 80, Y + 10, 200])}
+
+    pair = base + [tied_cut, rail_cut("rail_lo", 100), rail_cut("rail_hi", 300)]
+    s.sync(pair)
+    def check_pair(name, length):
+        tip = s.model.body("stile").Tip
+        lost = STILE_VOL - tip.Shape.Volume
+        ctx.check(name, abs(lost - 18 * length - 144) < 0.1, lost)
+
+    check_pair("frame mitre: two joints on one stile", 200)
+    pad = next(o for o in s.doc.Objects if getattr(o, "SSOp", "") == "sc_lrp" and o.TypeId == "PartDesign::Pad")
+    with ctx.affects("stile"):
+        s.sync(pair + [{"id": "sc_height", "type": "property_edit", "body": "rail_lo", "object": pad.Name,
+                        "property": "Length", "value": "70mm", "mode": "value"}])
+        check_pair("frame mitre: lower rail resized", 190)
+        s.sync(pair)
+        check_pair("frame mitre: undo resize", 200)
+    s.sync(FIX)

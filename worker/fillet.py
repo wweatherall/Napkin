@@ -19,6 +19,7 @@ Kind "point" uses the full width of the narrower adjacent face, with an editable
 FreeCAD's Chamfer cannot consume that face exactly (H522). Stopped cuts (H717) use a planar corner profile
  and a native Pocket along a bounded interval of one straight edge. The stop face references are kept in the
  other board's frame, so moving that board updates the Pocket in the same undo transaction."""
+from collections import namedtuple
 import json
 import math
 
@@ -27,7 +28,7 @@ import Sketcher
 
 from common import OpError, Part, TOL, add_props, board_label, is_line, vec
 from feature_stack import (BAKED, DRESSUP_TYPES, HOLE, KEPT_LAST, begin_source_edit,
-                           finish_source_edit, insertion, shape_chain)
+                           finish_source_edit, insertion, shape_chain, walk)
 from naming import bake_stacks, rolled_back
 
 CONTRACTS = [{
@@ -108,6 +109,9 @@ def chamfer_label(size, size2=None, angle=None):
     tail = f"{_mm(size)} mm" if size2 is None and angle is None else (
         f"{_mm(size)} x {_mm(size2)} mm" if size2 is not None else f"{_mm(size)} mm at {_mm(angle)}°")
     return f"Chamfer {tail}"
+
+
+_MitreProfile = namedtuple("_MitreProfile", "sketch rotation direction depth")
 
 
 class FilletActions:
@@ -1122,10 +1126,26 @@ class FilletActions:
             raise OpError(f"a stop point lies past the end of that edge of {label}", about=[bid])
         return max(0.0, min(length, t))
 
+    def _on_original_stop(self, target, hit, normal):
+        # A stopped cut can remove the very vertex its mate references. Test the
+        # finite face before the cuts, still in the target's current frame.
+        import plane_fit
+        # A later hole, fillet or pull can now be the Tip. Walk the active
+        # history to the stopped cut, leaving normal edge picking unchanged.
+        tip = getattr(self.definition(target), "Tip", None)
+        pocket = next((f for f in walk(tip) if getattr(f, "SSStopped", False)), None)
+        shape = self._pre_stopped_shape(pocket)
+        if shape is None:
+            return False
+        fr = plane_fit._target_frame(target)
+        vertex = Part.Vertex(fr.pt(hit))
+        return any(f.Surface.TypeId == "Part::GeomPlane" and f.normalAt(0, 0).dot(fr.dir(normal)) > 0.999
+                   and f.distToShape(vertex)[0] <= EDGE_TOL for f in shape.Faces)
+
     def _stop_offset_from_face(self, face_ref, fr, start, along, length, label, bid):
         if face_ref["body"] == bid:
             raise OpError("a stop must meet another board", about=[bid])
-        _, face, wanted = self.resolve_face(face_ref)
+        target, face, wanted = self.resolve_face(face_ref)
         u0, u1, v0, v1 = face.ParameterRange
         n_world = face.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
         if n_world.dot(wanted) < 0:
@@ -1140,7 +1160,7 @@ class FilletActions:
             raise OpError(f"that stop face doesn't meet the edge of {label}", about=[bid])
         from plane_fit import _frame_to_world
         hit, _ = _frame_to_world(fr, start + along * t, fn)
-        if face.distToShape(Part.Vertex(hit))[0] > EDGE_TOL:
+        if face.distToShape(Part.Vertex(hit))[0] > EDGE_TOL and not self._on_original_stop(target, hit, n_world):
             raise OpError(f"that stop face doesn't meet the edge of {label}", about=[bid])
         return max(0.0, min(length, t))
 
@@ -1214,14 +1234,19 @@ class FilletActions:
         return sketch
 
     @staticmethod
-    def _pre_stopped_shape(base):
+    def _pre_stopped_feature(base):
         """The solid before any contiguous trailing stopped-cut Pockets (H725), or None if `base` isn't one."""
         cur = base
-        while cur is not None and cur.TypeId == "PartDesign::Pocket" and getattr(cur, "SSStopped", False):
+        while cur is not None and (getattr(cur, "SSStopped", False) or getattr(cur, "SSMitre", "")):
             cur = getattr(cur, "BaseFeature", None)
         if cur is None or cur is base or cur.Shape.isNull():
             return None
-        return cur.Shape
+        return cur
+
+    @classmethod
+    def _pre_stopped_shape(cls, base):
+        feature = cls._pre_stopped_feature(base)
+        return feature.Shape if feature is not None else None
 
     def _apply_stopped(self, op, is_chamfer):
         """Build a stopped chamfer or fillet as an editable native PartDesign::Pocket along a straight edge
@@ -1358,18 +1383,77 @@ class FilletActions:
         world_hit, _ = plane_fit._frame_to_world(fr, origin + along * distance, local_normal)
         if not any(f.Surface.TypeId == "Part::GeomPlane" and f.normalAt(0, 0).dot(n) > 0.999 and
                    f.distToShape(Part.Vertex(world_hit))[0] <= EDGE_TOL
-                   for f in self.world_shape(target).Faces):
+                   for f in self.world_shape(target).Faces) and not self._on_original_stop(target, world_hit, n):
             return None
         return max(0.0, min(length, distance))
 
+    def _resize_stopped_edge(self, pocket, source, changed):
+        """On rectangular stock the two inward legs and the edge direction
+        identify one corner even after a Pad or rectangle dimension changes."""
+        import plane_fit
+        body, frame = self.edit_frame(source)
+        base = self._pre_stopped_feature(pocket)
+        stock = plane_fit.stock(source, base) if base is not None else None
+        if not stock:
+            return
+        _, point, axes, sizes = stock
+        if hasattr(base, "SSStock"):
+            # stock() reports the retained blank. A square fit can extend
+            # either end or shorten it. Oblique fits have no single length.
+            end = plane_fit.fitted_end(source, base)
+            i = base.SSAxis
+            if not end or abs(end[0].dot(axes[i])) < 1 - 1e-8:
+                return
+            distance = (end[1] - point).dot(axes[i])
+            if getattr(base, "SSReverse", False):
+                point = point + axes[i] * distance
+                sizes[i] -= distance
+            else:
+                sizes[i] = distance
+        sketch = pocket.Profile[0]
+        pose = sketch.Placement
+        along = pocket.SSStopDirection
+        inward = [along] + [pose.Rotation.multVec(v).normalize() for v in
+                            (sketch.Geometry[0].EndPoint, sketch.Geometry[2].StartPoint)]
+        origin = frame.pt(point)
+        length = None
+        for axis, size in zip(axes, sizes):
+            local = frame.dir(axis)
+            dots = [local.dot(d) for d in inward]
+            if max(map(abs, dots)) < 1 - 1e-8:
+                return
+            if min(dots) < -0.999999:
+                origin += local * size
+            if abs(dots[0]) > 0.999999:
+                length = size
+        shift = origin - pocket.SSStopOrigin
+        if length is None or (shift.Length < TOL and abs(length - pocket.SSStopEdgeLength) < TOL):
+            return
+        if not pocket.SSStopEndFace and abs(pocket.SSStopEnd - pocket.SSStopEdgeLength) < TOL:
+            pocket.Length = length - pocket.SSStopStart
+            pocket.SSStopEnd = length
+        sketch.Placement = App.Placement(pose.Base + shift, pose.Rotation)
+        pocket.SSStopOrigin = origin
+        pocket.SSStopEdgeLength = length
+        self.add_edited(changed, pocket.SSStopSource, body, source)
+
     def refresh_stopped_edges(self):
-        """Update square stops after linked boards move. A broken tie freezes at its last usable length."""
+        """Update tied stops and their joint cutters after linked boards change. A broken tie freezes at its last usable length."""
         changed = []
         pockets = [p for p in self.doc.findObjects(Type="PartDesign::Pocket")
                    if getattr(p, "SSStopped", False) and (p.SSStopStartFace or p.SSStopEndFace)]
-        if not pockets:
+        mitres = {m.SSMitre: m for m in self.doc.findObjects(Type="PartDesign::Boolean")
+                  if getattr(m, "SSMitre", "")}
+        if not pockets and not mitres:
             return changed
         boards = self.bodies()
+        # Relocate both sketches before asking where their mating faces are.
+        for pocket in pockets:
+            source = boards.get(pocket.SSStopSource)
+            if source is not None:
+                self._resize_stopped_edge(pocket, source, changed)
+        if changed:
+            self.doc.recompute()
         for pocket in pockets:
             source = boards.get(pocket.SSStopSource)
             if source is None:
@@ -1407,4 +1491,141 @@ class FilletActions:
                 continue
             pocket.SSStopStart, pocket.SSStopEnd = start, end
             self.add_edited(changed, pocket.SSStopSource, body, source)
+        self._refresh_mitres(pockets, boards, mitres, changed)
         return changed
+
+    @staticmethod
+    def _mitre_profile(pocket, frame, along, across, destination):
+        """Orient a link to the original sketch in the through board's frame.
+        The two straight legs border the slope or arc in _make_stopped_sketch."""
+        from plane_fit import _frame_to_world
+        sketch = pocket.Profile[0]
+
+        def world_axis(v):
+            return _frame_to_world(frame, App.Vector(), sketch.Placement.Rotation.multVec(v))[1]
+
+        legs = [world_axis(sketch.Geometry[0].EndPoint), world_axis(sketch.Geometry[2].StartPoint)]
+        width, depth = sorted(legs, key=lambda v: v.dot(across), reverse=True)
+        if width.dot(across) < 1 - 1e-8 or abs(depth.dot(across)) > 1e-6:
+            return None
+        x = destination.dir(world_axis(App.Vector(1, 0, 0)))
+        y = destination.dir(world_axis(App.Vector(0, 1, 0)))
+        return _MitreProfile(sketch, App.Rotation(x, y, x.cross(y), "XYZ"), destination.dir(along), depth)
+
+    def _refresh_mitres(self, pockets, boards, existing, changed):
+        """Intersect the two cutters beyond their stops. Only the through
+        board contains that intersection. Link sketches, never the other Body's Tip."""
+        from plane_fit import _frame_to_world, family_bodies
+        ends = {}
+        for p in pockets:
+            bid = p.SSStopSource
+            if bid not in boards:
+                continue
+            body, source_frame = self.edit_frame(boards[bid])
+            for side, saved in enumerate((p.SSStopStartFace, p.SSStopEndFace)):
+                if not saved:
+                    continue
+                distance = p.SSStopEnd if side else p.SSStopStart
+                room = p.SSStopEdgeLength - distance if side else distance
+                direction = p.SSStopDirection * (1 if side else -1)
+                # A butt cut belongs to the shared definition. Each instance
+                # presents it at a different world point to the through board.
+                instances = family_bodies(self, boards[bid]) if room <= EDGE_TOL else [bid]
+                other = json.loads(saved)["body"]
+                for instance in instances:
+                    placement = source_frame if instance == bid else self.edit_frame(boards[instance])[1]
+                    point, axis = _frame_to_world(placement, p.SSStopOrigin + p.SSStopDirection * distance, direction)
+                    ends.setdefault((instance, other), []).append(
+                        (p, body, placement, point, axis, room))
+
+        for (bid, other), candidates in ends.items():
+            for p, body, fr, point, axis, room in candidates:
+                if room <= EDGE_TOL:
+                    continue
+                for q, mate, mf, corner, cross, overhang in ends.get((other, bid), ()):
+                    if (mate == body or overhang > EDGE_TOL or (point - corner).Length > EDGE_TOL
+                            or abs(axis.dot(cross)) > 1e-6):
+                        continue
+                    # Each profile must face into the other cutter's extension
+                    # and both must be on the same side of the frame.
+                    a = self._mitre_profile(p, fr, axis, cross, fr)
+                    b = self._mitre_profile(q, mf, cross, axis, fr)
+                    if not a or not b or a.depth.dot(b.depth) < 1 - 1e-8:
+                        continue
+                    key = p.Name + ":" + q.Name
+                    origin = fr.pt(point)
+                    cut = existing.pop(key, None)
+                    if cut is None:
+                        self._make_mitre(body, origin, (a, b), key, bid, other, q.SSStopKind)
+                    else:
+                        common = cut.Group[0].LinkedObject
+                        delta = origin - common.Base.Base.Placement.Base
+                        if delta.Length < TOL:
+                            continue
+                        for tool in (common.Base, common.Tool):
+                            pose = tool.Base.Placement
+                            tool.Base.Placement = App.Placement(origin, pose.Rotation)
+                    self.add_edited(changed, bid, body, boards[bid])
+
+        for cut in existing.values():
+            self._remove_mitre(cut, boards, changed)
+
+    def _remove_mitre(self, cut, boards, changed):
+        body = cut.getParentGeoFeatureGroup()
+        common = cut.Group[0].LinkedObject
+        # The deletion pass may have retained a deleted board's sketch
+        # solely because one of our links was still using it.
+        profiles = [tool.Base.LinkedObject for tool in (common.Base, common.Tool)]
+        names = [o.Name for o in (cut, cut.Group[0], common, common.Base, common.Tool,
+                                  common.Base.Base, common.Tool.Base)]
+        ids = [b for b, obj in boards.items() if self.definition(obj) == body]
+        # Dress-ups store edge references as well as a predecessor. Refind
+        # their edges geometrically on the square stop before deleting it.
+        above = []
+        for step in walk(body.Tip):
+            if step == cut:
+                captured = self.capture_dressup_stack(above[::-1])
+                self.set_tip(body, cut.BaseFeature)
+                if captured:
+                    self.replay_dressup_stack(body, ids[0] if ids else body.Label, captured)
+                break
+            if step.TypeId not in KEPT_LAST:
+                break
+            above.append(step)
+        for child in cut.InList:
+            if getattr(child, "BaseFeature", None) == cut:
+                child.BaseFeature = cut.BaseFeature
+        for name in names:
+            self.doc.removeObject(name)
+        for profile in profiles:
+            if profile is not None and not profile.InList and profile.getParentGeoFeatureGroup() is None:
+                self.doc.removeObject(profile.Name)
+        changed.extend(ids)
+
+    def _make_mitre(self, body, origin, profiles, key, bid, other, kind):
+        holes = self.holes_off(body)
+        tools = []
+        # Give both sweeps room to grow if either sketch is edited in
+        # FreeCAD. Their intersection itself limits the cut in both axes.
+        span = body.Tip.Shape.BoundBox.DiagonalLength
+        for profile in profiles:
+            sketch = self.doc.addObject("App::Link", "MitreProfile")
+            sketch.LinkedObject = profile.sketch
+            sketch.Placement = App.Placement(origin, profile.rotation)
+            tool = self.extrusion(sketch, profile.direction, span, "Mitre extension")
+            sketch.Visibility = tool.Visibility = False
+            tools.append(tool)
+        common = self.doc.addObject("Part::Common", "MitreIntersection")
+        common.Base, common.Tool = tools
+        common.Visibility = False
+        cut = body.newObject("PartDesign::Boolean", "Mitre")
+        link = self.doc.addObject("App::Link", "MitreTool")
+        link.LinkedObject = common
+        link.Visibility = False
+        cut.setObjects([link])
+        cut.Type = 1
+        cut.Refine = True
+        cut.Label = "Mitre for " + board_label(other) + " " + kind
+        add_props(cut, SSMitre=key)
+        self.set_tip(body, cut)
+        self.holes_on(body, bid, holes)
