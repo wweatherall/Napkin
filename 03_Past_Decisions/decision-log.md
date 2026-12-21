@@ -514,7 +514,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | On the board (H727) |
 | T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | On the board (H728) |
 | T507 | Stopped chamfers and fillets on two boards meeting at a frame corner (a stile and a rai... | On the board (H729) |
-| T508 | Challenge H729 (frame-corner mitres): an independent agent tries to break it before it ... | Open |
+| T508 | Challenge H729 (frame-corner mitres): an independent agent tries to break it before it ... | On the board (H730) |
 
 ## Tunables
 
