@@ -29,6 +29,7 @@ func setup_context(context: ToolContext) -> void:
 
 func reset() -> void:
 	state = {}
+	last_id = ""
 	press_reset()
 	tilt.reset()
 
@@ -62,7 +63,9 @@ func accepts(ch: String) -> bool:
 
 
 func key(e: InputEventKey) -> bool:
-	return tilt.key(e, not state.get("active", false))
+	if not tilt.key(e, not state.get("active", false)): return false
+	last_id = ""      # tilting is the next gesture
+	return true
 
 
 func enter_pressed() -> void:
@@ -71,7 +74,8 @@ func enter_pressed() -> void:
 
 func accepts_idle(ch: String, typed_so_far: String) -> bool:
 	"""Characters taken before a gesture (keys.gd): a side count, `8s`. Letters stay tool keys until a digit."""
-	return ch in "0123456789" or (ch.to_lower() == "s" and typed_so_far.is_valid_int())
+	return ch in "0123456789" or (ch.to_lower() == "s" and typed_so_far.is_valid_int()) \
+		or super.accepts_idle(ch, typed_so_far)
 
 
 func mouse_moved(screen: Vector2) -> void:
@@ -99,6 +103,7 @@ func click(screen: Vector2) -> void:
 	if pending.is_valid_int(): set_sides(pending)
 	var xdir := tilt.xdir if tilted else Vector3.ZERO
 	if tilted: ctx.view.clear_preview()
+	last_id = ""
 	state = {"active": true, "origin": p["point"], "n": p["normal"], "on": on, "radius": 0.0, "x": Vector3.ZERO,
 		"tilted": tilted, "xdir": xdir}
 	ctx.ui.clear_typed()   # the radius starts from an empty box (I72's purpose, kept by I73)
@@ -118,8 +123,17 @@ func typed(txt: String) -> void:
 		set_sides(t.left(-1).strip_edges())
 	elif state.get("active", false):
 		commit_polygon(absf(float(t)))
+	elif retypable():
+		amend_last(t)
 	else:
 		set_sides(t)   # before a gesture the box is the side count (I73)
+
+
+func retype_op(txt: String, op: Dictionary) -> Dictionary:
+	var radius := absf(float(txt))
+	if not is_finite(radius) or radius < GEOMETRY_TOLERANCE_MM: return {}
+	op.radius = radius
+	return {"profile": Profiles.polygon_profile(op)}
 
 
 func set_sides(txt: String) -> void:
@@ -142,7 +156,7 @@ func apply_waiting_for_sides() -> void:
 
 
 func vcb_label() -> String:
-	return tilt.vcb_label("Radius" if state.get("active", false) else "Sides")
+	return tilt.vcb_label("Radius" if state.get("active", false) or retypable() else "Sides")
 
 
 func vcb_value() -> String:
@@ -180,6 +194,7 @@ func commit_polygon(radius: float) -> void:
 	# Toward the first corner, unrounded: three decimals would move a snapped corner of a large polygon.
 	var x: Vector3 = state["x"]
 	if x != Vector3.ZERO: op["x"] = [x.x, x.y, x.z]
-	ctx.document.append(op, {"profile": Profiles.polygon_profile(op)})
+	var made := ctx.document.append(op, {"profile": Profiles.polygon_profile(op)})
 	reset()
+	last_id = made.get("id", "")
 	ctx.view.clear_preview()

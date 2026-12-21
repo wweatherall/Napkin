@@ -103,6 +103,7 @@ func run() -> void:
 	harness._ok("digits typed before the centre click, not entered, set the sides; the radius starts empty (William's steps)",
 		m.doc.ops.size() == count + 1 and is_equal_approx(m.doc.ops.back().get("radius", 0.0), 20.0) and m.doc.ops.back().get("sides") == 5
 		and tool.sides == 5, [m.doc.ops.back(), tool.sides, m.measure.vcb])
+	await harness._key(KEY_ESCAPE)        # right after a polygon a number is its radius (H745): leave that first
 	await harness._type("7\n")
 	harness._ok("a plain number + Return before a gesture sets the sides", tool.sides == 7 and not tool.busy() and m.measure.ui_value.text == "7",
 		[tool.sides, m.measure.ui_value.text])

@@ -593,6 +593,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T520 | Tidy batch: quick sections clear board_view's caches through one method (H490); viewpor... | Done |
 | T521 | Rectangle, Circle and Polygon finish where you clicked, not at the last mouse move, thr... | Done |
 | T522 | Retire worker/test_combos.py and worker/test_native.py into their scenarios, keeping th... | Done |
+| T525 | Drawing tools: Line's chord takes the axis arrows (one shared arrow-lock helper for Lin... | Done |
 | T526 | Requests cleanup: selection.gd, properties_controller.gd, measure_box and mismatch_log ... | Done |
 | T527 | Formula cells show each reference as a rounded coloured token, and the reference's ends... | Done |
 | T528 | Holes on curved faces: a blind hole into a fillet face removes material (or is refused)... | Done |

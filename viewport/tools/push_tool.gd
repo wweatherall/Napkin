@@ -39,13 +39,13 @@ var hover := {}          # the face, rectangle or circle under the cursor
 var _hover_cache := {}   # cached hover region for the current face/plane/model snapshot
 var _hover_recomputes := 0
 var _preview_rebuilds := 0
-var _last_pull := {}     # H619: the pull just finished (its op id and state), so /2 typed next redoes it at that share
+var _last_state := {}    # H619: the state of the pull `last_id` finished, so /2 typed next redoes it at that share
 
 
 func reset() -> void:
 	state = {}
 	flip = false
-	_last_pull = {}
+	last_id = ""
 	hover = {}
 	_hover_cache = {}
 	press_reset()
@@ -101,6 +101,7 @@ func click(screen: Vector2) -> void:
 		if hover.is_empty(): return
 		var profile := ctx.model.profile(hover["rect"])
 		if ctx.selection.edit_blocked(hover["body"] if profile.is_empty() else profile.on): return
+		last_id = ""
 		state = hover.duplicate()
 		state["line_profile"] = profile.get("kind") == "line"
 		if state.has("region"):
@@ -173,14 +174,8 @@ func accepts_idle(ch: String, typed: String) -> bool:
 	retype a finished Push/Pull: the box takes the / and what follows it, and says why when there is nothing to share.
 	H631 (T402): a number, with its units, typed the same way redoes that pull at the new distance (`_amend_pull`)."""
 	if connect_mode or sweep_mode or to_point_mode: return false
-	if typed == "": return ch in "/÷" or (_retypable() and ch in "0123456789.-")
-	if typed.begins_with("/") or typed.begins_with("÷"): return true
-	return _retypable() and (ch in "0123456789.,-+*/÷()^ \"'" or ch.to_lower() in "abcdefghijklmnopqrstuvwxyz")
-
-
-func _retypable() -> bool:
-	"""H631: the pull just finished still takes what's typed after it: until another action, or the tool changes."""
-	return not _last_pull.is_empty() and not ctx.document.op(_last_pull.id).is_empty() and ctx.document.is_last(_last_pull.id)
+	if typed == "" and ch in "/÷" or typed.begins_with("/") or typed.begins_with("÷"): return true
+	return super.accepts_idle(ch, typed)
 
 
 func _share_problem(share: Dictionary) -> String:
@@ -215,23 +210,23 @@ func _amend_share(share: Dictionary) -> void:
 	its history step (Move's `_amend_last_move`). A whole board's end fitted there becomes a tied pull: an action keeps
 	its kind under its ID (the worker's IdRegistry), so the fit is taken out and the pull added in its place. Whatever
 	stops it is said on screen, never nothing (G10)."""
-	if _last_pull.is_empty() or ctx.document.op(_last_pull.id).is_empty():
+	if last_id == "" or ctx.document.op(last_id).is_empty():
 		ctx.ui.show_rejection("Type /2 while pointing at another board's face, or right after a pull to one")
 		return
-	var last: Dictionary = _last_pull
-	state = last.state.duplicate(true)
+	var id := last_id
+	state = _last_state.duplicate(true)
 	var problem := _share_problem(share)
-	var was_fit: bool = str(ctx.document.op(last.id).get("type", "")) == "fit"
-	if problem == "" and not ctx.document.is_last(last.id):
+	var was_fit: bool = str(ctx.document.op(id).get("type", "")) == "fit"
+	if problem == "" and not ctx.document.is_last(id):
 		problem = "Only the last action can take a share: point at the face and type /2 as you pull"
-	if problem == "" and not was_fit and not ctx.document.begin_amend(last.id):
+	if problem == "" and not was_fit and not ctx.document.begin_amend(id):
 		problem = "Only the last action can take a share: point at the face and type /2 as you pull"
 	if problem != "":
 		state = {}
 		ctx.ui.show_rejection(problem)
 		return
-	if was_fit: ctx.document.remove([last.id])
-	_typed_share(share, "" if was_fit else last.id)
+	if was_fit: ctx.document.remove([id])
+	_typed_share(share, "" if was_fit else id)
 
 
 func _amend_pull(d: float) -> void:
@@ -239,25 +234,25 @@ func _amend_pull(d: float) -> void:
 	as ÷N does (`_amend_share`), and the way that pull went (H654: a pull down retyped as 2 stays down; minus is a cut
 	either way). The typed number is the tool's own, so a tape-linked pull becomes a plain one, and a fitted end becomes
 	a pull. Nothing to retype (after Undo, say) changes nothing."""
-	if _last_pull.is_empty() or ctx.document.op(_last_pull.id).is_empty(): return
-	if not ctx.document.is_last(_last_pull.id):
+	if last_id == "" or ctx.document.op(last_id).is_empty(): return
+	if not ctx.document.is_last(last_id):
 		ctx.ui.show_rejection("Only the last action takes a new distance: pull again to set one")
 		return
 	if absf(d) < GEOMETRY_TOLERANCE_MM:
 		ctx.ui.show_rejection("A pull needs a distance other than zero")
 		return
-	var last: Dictionary = _last_pull
-	state = last.state.duplicate(true)
-	var last_op := ctx.document.op(last.id)
+	var id := last_id
+	state = _last_state.duplicate(true)
+	var last_op := ctx.document.op(id)
 	var was_fit: bool = str(last_op.get("type", "")) == "fit"
 	# the way the finished pull went (H654): its own distance, or for a fitted end the way the pointer went
 	var went := float(last_op.get("distance", state.get("dist", 0.0)))
-	if not was_fit and not ctx.document.begin_amend(last.id):
+	if not was_fit and not ctx.document.begin_amend(id):
 		state = {}
 		ctx.ui.show_rejection("Only the last action takes a new distance: pull again to set one")
 		return
-	if was_fit: ctx.document.remove([last.id])
-	commit_push(_typed_way(d, went), {}, false, 1.0, "" if was_fit else last.id)
+	if was_fit: ctx.document.remove([id])
+	commit_push(_typed_way(d, went), {}, false, 1.0, "" if was_fit else id)
 
 
 func vcb_value() -> String:
@@ -1085,7 +1080,8 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 	if added.is_empty(): return
 	if off_face: separate = _separate_now()
 	reset()
-	_last_pull = {"id": added.id, "state": pulled}
+	last_id = added.id
+	_last_state = pulled
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())

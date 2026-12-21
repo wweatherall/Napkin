@@ -540,10 +540,18 @@ func _fade(node: MeshInstance3D) -> Dictionary:
 		faded.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		record.faded = faded
 		node.material_override = faded
+	var bid := ""
 	for child in node.get_children():
 		if child is StaticBody3D and child.collision_layer == 1:
+			bid = String(child.get_meta("body_id", ""))
 			record.bodies[child] = child.collision_layer
 			child.collision_layer = FADED_LAYER
+	for rid in profiles.rects:                     # H605: what's drawn on the board lets picks through with it
+		if bid == "" or profiles.rects[rid].on != bid or not draft_layer.drafts.has(rid): continue
+		for child in draft_layer.drafts[rid].get_children():
+			if child is StaticBody3D and child.collision_layer == 2:
+				record.bodies[child] = child.collision_layer
+				child.collision_layer = FADED_LAYER
 	return record
 
 

@@ -39,7 +39,13 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   itself; return true when handled), `typed(txt)` (a value from the measurements box, after Return), `reset()`
   (switching tools, Esc). Status: `hint()`, `tip()` (by the cursor), `vcb_label()`, `vcb_value()`. Shared arrow-key
   axis locks (`axis_lock_key`, `axis_lock_label`, `axis_lock_axes`, `axis_lock_plane_normal`, `axis_lock_guides`,
-  `AXIS_LOCK_HINT`) live in `tool.gd` and are used by Move, Push/Pull (To a point), Guide, Line and the 2-Point Arc's chord (G05, T314, H617, H630).
+  `AXIS_LOCK_HINT`) live in `tool.gd` and are used by Move, Push/Pull (To a point), Guide, Line and the 2-Point Arc's chord (G05, T314, H617, H630);
+  `lock_dir(state, normal)` is the locked axis' direction in a drawing's plane.
+- Retype after finishing (T525), as SketchUp: a tool sets `last_id` when its action finishes, clears it in `reset()`
+  and when the next gesture starts, and says in `retype_op(txt, op)` how a typed value changes that action (return
+  the op's new prediction, or `{}`); `typed()` with no gesture calls `amend_last(txt)`, which redoes it in its history
+  step, so one Undo takes it back. Used by Rectangle, Circle, Polygon and a dragged Line segment (not a chain's or a
+  closed outline's); Push/Pull uses `last_id` with its own redo, since a fitted end changes kind.
 - `busy()`: in the middle of an operation, so typed characters go to the measurements box; `accepts(ch)`: which
   characters it takes (digits and arithmetic; letters, spaces and quotes once something is typed, for units).
 - While typing, Shift stays with the text (for `"` and `'`); other tool keys (arrow-key locks) still reach `key()`.

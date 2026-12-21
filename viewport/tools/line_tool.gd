@@ -37,7 +37,9 @@ func toolbar_hint() -> String: return tilt.toolbar_hint("L = %s" % ("Line" if cu
 func tip() -> String: return tilt.tip("Curve" if curve else "")
 
 func key(event: InputEventKey) -> bool:
-	if tilt.key(event, state.is_empty()): return true
+	if tilt.key(event, state.is_empty()):
+		last_id = ""      # tilting is the next gesture
+		return true
 	if not state.is_empty() and not curve and axis_lock_key(event, state):
 		_apply_lock()
 		return true
@@ -55,6 +57,7 @@ func key(event: InputEventKey) -> bool:
 
 func reset() -> void:
 	state = {}
+	last_id = ""
 	press_reset()
 	tilt.reset()
 	if ctx != null:
@@ -95,6 +98,7 @@ func click(screen: Vector2) -> void:
 	var tilted := tilt.has_plane()
 	var p: Dictionary = tilt.pick_point(screen) if tilted else ctx.pick.snap(ctx.pick.hit(screen), screen)
 	if not p.get("hit", false): return
+	last_id = ""
 	var on: String = p.body
 	if p.rect != "": on = ctx.model.profile(p.rect).on
 	if ctx.selection.edit_blocked(on): return
@@ -134,13 +138,6 @@ func _perp_direction(screen: Vector2) -> Vector3:
 	return Vector3.ZERO
 
 
-func _lock_dir() -> Vector3:
-	"""The locked axis' direction in the line's plane, or ZERO when not axis-locked (or square to the plane)."""
-	if state.get("lock_mode", "free") != "axis": return Vector3.ZERO
-	var d: Vector3 = Geo.axis_vector(state.lock).slide(state.n)
-	return d.normalized() if d.length_squared() > 0.25 else Vector3.ZERO
-
-
 ## After an arrow key: an axis lock runs the segment along that axis; a plane lock stands the line in that plane
 ## (through its start). A chain keeps the plane its first segment set, so a plane lock there is refused.
 func _apply_lock() -> void:
@@ -159,14 +156,14 @@ func _apply_lock() -> void:
 				on = ""
 	state.n = normal
 	state.on = on
-	if _lock_dir() == Vector3.ZERO and state.get("lock_mode", "free") == "axis" and state.get("lock", -1) >= 0:
+	if lock_dir(state, state.n) == Vector3.ZERO and state.get("lock_mode", "free") == "axis" and state.get("lock", -1) >= 0:
 		ctx.ui.show_status("That axis points straight out of the line's plane")
 	_drag(ctx.pick.cursor())
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 
 
 func _drag(screen: Vector2) -> void:
-	var axis := _lock_dir()
+	var axis := lock_dir(state, state.n)
 	if state.get("lock_mode", "free") == "axis" and axis != Vector3.ZERO:
 		var dest = dir_dest(screen, state.a, axis, "")
 		if dest == null: return
@@ -217,11 +214,14 @@ func _drag(screen: Vector2) -> void:
 
 func typed(txt: String) -> void:
 	if tilt.typed(txt): return
-	if state.is_empty() or curve: return
+	if curve: return
+	if state.is_empty():
+		amend_last(txt)
+		return
 	var delta: Vector3 = state.b - state.a
 	var length := float(txt)
 	if not is_finite(length) or length < GEOMETRY_TOLERANCE_MM: return
-	var axis := _lock_dir()
+	var axis := lock_dir(state, state.n)
 	var dir: Vector3
 	if axis != Vector3.ZERO:
 		dir = axis if axis.dot(delta) >= 0.0 else -axis
@@ -245,8 +245,10 @@ func _commit(single: bool) -> void:
 	var closed := chain.size() >= 3 and b.distance_to(chain[0]) < GEOMETRY_TOLERANCE_MM
 	if closed: op["outline"] = chain.map(func(v): return [v.x, v.y, v.z])
 	ctx.ui.clear_rejection()
-	ctx.document.append(op, Profiles.line_prediction(op))
-	if single or closed: reset()
+	var made := ctx.document.append(op, Profiles.line_prediction(op))
+	if single or closed:
+		reset()
+		if not closed: last_id = made.get("id", "")     # a closed outline's last side can't change alone
 	else:
 		chain.append(b)
 		state.a = b
@@ -257,6 +259,18 @@ func _commit(single: bool) -> void:
 		ctx.view.clear_preview()
 		ctx.view.clear_dashed()
 		ctx.view.clear_guides()
+
+
+func retype_op(txt: String, op: Dictionary) -> Dictionary:
+	var src: Dictionary = op.plane.get("on", op.plane)
+	var from: Array = src["point" if op.plane.has("on") else "origin"]
+	var a := Vector3(from[0], from[1], from[2])
+	var length := float(txt)
+	if not is_finite(length) or length < GEOMETRY_TOLERANCE_MM: return {}
+	var b := a + (Vector3(op.end[0], op.end[1], op.end[2]) - a).normalized() * length
+	op.end = [b.x, b.y, b.z]
+	op.snap_end = false
+	return Profiles.line_prediction(op)
 
 
 # ---------------- Curve (H363) ----------------

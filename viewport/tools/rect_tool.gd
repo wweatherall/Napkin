@@ -8,8 +8,8 @@ const TiltPlane := preload("res://tilt_plane.gd")
 ## when you let go (tool.gd, I43).
 ##
 ## Context-only: `expects_pair`/`accepts_pair` read by `measure_box.gd:apply()`; optional `"x"` unit first-edge vector
-## for rotated rects; `_amend_last_rect` checks `document.is_last` for after-the-fact dimension amending.
-## Entry points: commit_rect, _amend_last_rect, expects_pair, accepts_pair.
+## for rotated rects; `retype_op` is the after-the-fact dimension typing.
+## Entry points: commit_rect, expects_pair, accepts_pair.
 ##
 ## The plane (H657, T434), as SketchUp's Rectangle: Right / Left / Up lock it square to the red / green / blue axis
 ## (the same keys as Line's and Move's axis locks, G05); Down sticks it to the face under the pointer, so the pointer
@@ -30,8 +30,6 @@ enum Stage { IDLE, EDGE, WIDTH }
 var state := {}
 var stage := Stage.IDLE
 var rotated := false
-var last_oid := ""
-var last_meta := {}
 var tilt := TiltPlane.new()
 var lock := {}        # {} | {"axis": 0/1/2} (plane square to red/green/blue) | {"face": {body, normal, point}} (H657)
 var _support := ""    # what a first click would start on, for the tip: "on right face of b1" / "freestanding on the ground" (H695)
@@ -56,8 +54,7 @@ func _clear_gesture() -> void:
 	state = {}
 	stage = Stage.IDLE
 	press_reset()
-	last_oid = ""
-	last_meta = {}
+	last_id = ""
 	tilt.reset()
 	_set_lock({})
 	_last_face = {}
@@ -141,8 +138,7 @@ func hint() -> String:
 
 func key(event: InputEventKey) -> bool:
 	if tilt.key(event, stage == Stage.IDLE):
-		last_oid = ""
-		last_meta = {}
+		last_id = ""
 		if tilt.is_active(): _set_lock({})
 		return true
 	if _plane_key(event): return true
@@ -155,12 +151,7 @@ func key(event: InputEventKey) -> bool:
 
 
 func busy() -> bool:
-	if tilt.is_tilting(): return true
-	if stage != Stage.IDLE: return true
-	if last_oid != "" and not ctx.document.is_last(last_oid):
-		last_oid = ""
-		last_meta = {}
-	return last_oid != ""
+	return tilt.is_tilting() or stage != Stage.IDLE
 
 
 func in_gesture() -> bool:
@@ -222,8 +213,7 @@ func _show_support(p: Dictionary) -> void:
 func click(screen: Vector2) -> void:
 	if stage == Stage.IDLE:
 		if tilt.click(screen): return
-		last_oid = ""
-		last_meta = {}
+		last_id = ""
 		var tilted := tilt.has_plane()
 		var p := _pick_start(screen)
 		if not p.get("hit", false): return
@@ -269,7 +259,7 @@ func release(screen: Vector2) -> void:
 func typed(txt: String) -> void:
 	if tilt.typed(txt): return
 	if stage == Stage.IDLE:
-		_amend_last_rect(txt)
+		amend_last(txt)
 		return
 	if rotated and stage == Stage.EDGE:
 		var length := float(txt)
@@ -295,27 +285,16 @@ func typed(txt: String) -> void:
 	commit_rect(w * su, h * sv)
 
 
-func _amend_last_rect(txt: String) -> void:
-	"""SketchUp's after-the-fact typing (I65): retype width, height right after placing a rectangle."""
-	if last_oid == "": return
-	if not ctx.document.is_last(last_oid) or ctx.document.op(last_oid).is_empty():
-		last_oid = ""
-		last_meta = {}
-		ctx.ui.refresh_measurements()
-		return
+func retype_op(txt: String, op: Dictionary) -> Dictionary:
+	"""SketchUp's after-the-fact typing (I65): width, height, each going the way that side already goes."""
 	var parts := txt.split(",")
-	if parts.size() != 2: return
-	var a := parts[0].strip_edges()
-	var b := parts[1].strip_edges()
-	if not a.is_valid_float() or not b.is_valid_float(): return
-	var w := float(a); var h := float(b)
-	if w < GEOMETRY_TOLERANCE_MM or h < GEOMETRY_TOLERANCE_MM: return
-	var oid := last_oid
-	var meta := last_meta.duplicate()
-	if not ctx.document.begin_amend(oid): return
-	state = {"origin": meta["origin"], "n": meta["n"], "x": meta["x"], "y": meta["y"],
-		"on": meta["on"], "du": meta["du"], "dv": meta["dv"], "rotated": meta.get("rotated", false)}
-	commit_rect(w * float(meta["su"]), h * float(meta["sv"]), oid)
+	if parts.size() != 2: return {}
+	for i in 2:
+		var part := parts[i].strip_edges()
+		if not part.is_valid_float() or float(part) < GEOMETRY_TOLERANCE_MM: return {}
+		op.size[i] = float(part)
+		if op.corner[i] < 0.0: op.corner[i] = -float(part)
+	return {"profile": Profiles.rect_profile(op)}
 
 
 func vcb_label() -> String:
@@ -333,11 +312,9 @@ func vcb_value() -> String:
 	if stage == Stage.WIDTH:
 		if rotated: return ctx.ui.format_length(absf(state["dv"]))
 		return "%s, %s" % [ctx.ui.format_length(absf(state["du"])), ctx.ui.format_length(absf(state["dv"]))]
-	if last_oid != "":
-		if ctx.document.is_last(last_oid) and not ctx.document.op(last_oid).is_empty():
-			return "%s, %s" % [ctx.ui.format_length(absf(last_meta["du"])), ctx.ui.format_length(absf(last_meta["dv"]))]
-		last_oid = ""
-		last_meta = {}
+	if retypable():
+		var size: Array = ctx.document.op(last_id).size
+		return "%s, %s" % [ctx.ui.format_length(size[0]), ctx.ui.format_length(size[1])]
 	return ""
 
 
@@ -451,12 +428,7 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 		op["x"] = [x.x, x.y, x.z]  # unrounded: a 0.001 step turns a snapped corner up to ~0.7 mm off over 1 m
 	if reuse_oid != "": op["id"] = reuse_oid
 	op = ctx.document.append(op, {"profile": Profiles.rect_profile(op)})
-	last_oid = op["id"]
-	last_meta = {
-		"origin": state["origin"], "n": n, "x": state["x"], "y": state["y"], "on": state["on"],
-		"su": -1.0 if du < 0 else 1.0, "sv": -1.0 if dv < 0 else 1.0, "du": du, "dv": dv,
-		"rotated": is_rotated,
-	}
+	last_id = op["id"]
 	state = {}
 	stage = Stage.IDLE
 	_off_face = false

@@ -123,6 +123,7 @@ func run() -> void:
 	await harness._press()
 	await harness._drag_to(Vector3(-30, 40, 0), 6)
 	var label_width: String = m.tools["rect"].vcb_label()
+	var drawn_x: Vector3 = m.tools["rect"].state.get("x", Vector3.ZERO)   # before the last click clears it
 	await harness._press()
 	await harness._wait_confirm()
 	var rot_op: Dictionary = m.doc.ops.back().duplicate(true)
@@ -139,7 +140,6 @@ func run() -> void:
 		and is_equal_approx(float(rot_op["size"][0]), 100.0) and is_equal_approx(float(rot_op["size"][1]), 50.0)
 		and pts_ok and m.doc.confirmed_ids.has(rot_op["id"]) and m.rejections.reject_note == "",
 		[label_edge, label_width, rot_op, rot_pts, m.doc.confirmed_ids.has(rot_op.get("id", "")), m.rejections.reject_note])
-	var drawn_x: Vector3 = m.tools["rect"].last_meta.get("x", Vector3.ZERO)
 	harness._ok("rotated rectangle sends its direction unrounded (T145 finding 7)",
 		rot_op.has("x") and Vector3(rot_op["x"][0], rot_op["x"][1], rot_op["x"][2]).is_equal_approx(drawn_x),
 		[rot_op.get("x"), drawn_x])

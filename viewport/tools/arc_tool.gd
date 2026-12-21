@@ -207,16 +207,9 @@ func _follow(screen: Vector2) -> void:
 	ctx.ui.refresh_measurements()
 
 
-func _lock_dir() -> Vector3:
-	"""The locked axis' direction in the arc's plane, or ZERO when not axis-locked (or square to the plane)."""
-	if state.get("lock_mode", "free") != "axis": return Vector3.ZERO
-	var d: Vector3 = Geo.axis_vector(state.lock).slide(state.n)
-	return d.normalized() if d.length_squared() > 0.25 else Vector3.ZERO
-
-
 func _follow_axis(screen: Vector2) -> bool:
 	"""Chord end along the locked axis; false when the chord is not axis-locked."""
-	var dir := _lock_dir()
+	var dir := lock_dir(state, state.n)
 	if dir == Vector3.ZERO: return false
 	var dest = dir_dest(screen, state.first, dir, "")
 	if dest == null: return true
@@ -242,7 +235,7 @@ func _apply_lock() -> void:
 			on = ""
 	state.n = normal
 	state.on = on
-	if _lock_dir() == Vector3.ZERO and state.get("lock_mode", "free") == "axis" and state.get("lock", -1) >= 0:
+	if lock_dir(state, state.n) == Vector3.ZERO and state.get("lock_mode", "free") == "axis" and state.get("lock", -1) >= 0:
 		ctx.ui.show_status("That axis points straight out of the arc's plane")
 	_follow(ctx.pick.cursor())
 	ctx.ui.refresh_tip(ctx.pick.cursor())

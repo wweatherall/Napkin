@@ -225,6 +225,36 @@ func press_reset() -> void:
 	_press = {}
 
 
+# ---------------- retype after finishing (T525) ----------------
+# As SketchUp: a value typed right after an action finished changes that action, in its history step. A tool sets
+# `last_id` when it finishes, clears it when the next gesture starts and in reset(), and says in `retype_op` how a
+# value applies.
+var last_id := ""
+
+
+func retypable() -> bool:
+	return last_id != "" and ctx.document.is_last(last_id) and not ctx.document.op(last_id).is_empty()
+
+
+## Characters taken with no gesture under way (keys.gd): a value for the action just finished.
+func accepts_idle(ch: String, typed_so_far: String) -> bool:
+	if not retypable(): return false
+	if typed_so_far == "": return ch in "0123456789.-"
+	return ch in "0123456789.,-+*/÷()^ \"'" or ch.to_lower() in "abcdefghijklmnopqrstuvwxyz"
+
+
+## Change `op` to the typed value and return its prediction; {} when the text isn't a value for it.
+func retype_op(_txt: String, _op: Dictionary) -> Dictionary:
+	return {}
+
+
+func amend_last(txt: String) -> void:
+	if not retypable(): return
+	var op := ctx.document.op(last_id)
+	var prediction := retype_op(txt, op)
+	if not prediction.is_empty() and ctx.document.begin_amend(last_id): ctx.document.append(op, prediction)
+
+
 # ---------------- arrow-key axis locks (G05, T314) ----------------
 # Shared by Move, Push/Pull (To a point), and Guide: Right/Left/Up lock red/green/blue axis,
 # tap again for the plane perpendicular to that axis, third time frees.
@@ -261,6 +291,13 @@ static func perp_lock_key(e: InputEventKey, state: Dictionary, perp_dir: Vector3
 	state["lock_mode"] = "perp"
 	state["perp_dir"] = perp_dir.normalized()
 	return true
+
+
+static func lock_dir(state: Dictionary, normal: Vector3) -> Vector3:
+	"""The locked axis' direction in the plane with `normal`, or ZERO when not axis-locked (or square to the plane)."""
+	if state.get("lock_mode", "free") != "axis": return Vector3.ZERO
+	var d: Vector3 = Geo.axis_vector(state.lock).slide(normal)
+	return d.normalized() if d.length_squared() > 0.25 else Vector3.ZERO
 
 
 static func axis_lock_label(state: Dictionary) -> String:

@@ -358,12 +358,13 @@ func apply() -> void:
 	if txt != "":
 		var raw: bool = active.has_method("typed_raw") and active.typed_raw()
 		# Polygon's side count: 8s at any time, or a plain whole number before a gesture, where the box says Sides (I73)
+		var sides_idle: bool = tool == "polygon" and not active.busy() and not active.retypable()
 		var side_count: bool = tool == "polygon" and ((txt.to_lower().ends_with("s") and txt.left(-1).strip_edges().is_valid_int())
-			or (not active.busy() and txt.is_valid_int()))
+			or (sides_idle and txt.is_valid_int()))
 		var count: bool = tool in ["move", "guide"] and not Units.parse_array_count(txt).is_empty()
 		# ÷2 (or /2) while pulling to another board's face: halfway there, kept linked (T345); Push/Pull reads it
 		count = count or (tool == "push" and not Units.parse_share(txt).is_empty())
-		var takes_length: bool = tool in ["rect", "circle", "line", "arc", "push", "move", "guide", "fillet", "hole"] or (tool == "polygon" and active.busy())
+		var takes_length: bool = tool in ["rect", "circle", "line", "arc", "push", "move", "guide", "fillet", "hole"] or (tool == "polygon" and not sides_idle)
 		var uses_facts: bool = not raw and not count and (side_count or takes_length)
 		# A startup entry stays in the box until the worker provides the facts and the model's units.
 		if uses_facts and (waiting_for_startup_units or not Units.has_facts()):
@@ -377,7 +378,7 @@ func apply() -> void:
 			_submit_typed(active, txt)
 			if (raw or count) and _doc_seq() != seq_before and not _tool_in_gesture(active):
 				_keep_last("%s°" % txt if raw and not txt.ends_with("°") else txt)
-		elif tool == "polygon" and not active.busy():
+		elif sides_idle:
 			pass      # before a gesture only a whole side count means anything: a length here mustn't set the units
 		elif takes_length:
 			var suffix := ""

@@ -20,6 +20,7 @@ func setup_context(context: ToolContext) -> void:
 
 func reset() -> void:
 	state = {}
+	last_id = ""
 	press_reset()
 	tilt.reset()
 
@@ -53,7 +54,9 @@ func accepts(ch: String) -> bool:
 
 
 func key(e: InputEventKey) -> bool:
-	return tilt.key(e, not state.get("active", false))
+	if not tilt.key(e, not state.get("active", false)): return false
+	last_id = ""      # tilting is the next gesture
+	return true
 
 
 func enter_pressed() -> void:
@@ -82,6 +85,7 @@ func click(screen: Vector2) -> void:
 	if p["rect"] != "": on = ctx.model.profile(p["rect"]).get("on", "")
 	var xdir := tilt.xdir if tilted else Vector3.ZERO
 	if tilted: ctx.view.clear_preview()
+	last_id = ""
 	state = {"active": true, "origin": p["point"], "n": p["normal"], "on": on, "radius": 0.0, "tilted": tilted, "xdir": xdir}
 	press_started(screen)
 
@@ -95,6 +99,14 @@ func release(screen: Vector2) -> void:
 func typed(txt: String) -> void:
 	if tilt.typed(txt): return
 	if state.get("active", false): commit_circle(absf(float(txt)))
+	else: amend_last(txt)
+
+
+func retype_op(txt: String, op: Dictionary) -> Dictionary:
+	var radius := absf(float(txt))
+	if not is_finite(radius) or radius < GEOMETRY_TOLERANCE_MM: return {}
+	op.radius = radius
+	return {"profile": Profiles.circle_profile(op)}
 
 
 func vcb_label() -> String:
@@ -128,6 +140,7 @@ func commit_circle(radius: float) -> void:
 	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
 	var plane := Geo.plane_ref(state["origin"], state["n"], state["on"], xdir)
 	var op := {"type": "circle", "plane": plane, "radius": radius}
-	ctx.document.append(op, {"profile": Profiles.circle_profile(op)})
+	var made := ctx.document.append(op, {"profile": Profiles.circle_profile(op)})
 	reset()
+	last_id = made.get("id", "")
 	ctx.view.clear_preview()

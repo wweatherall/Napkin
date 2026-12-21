@@ -687,7 +687,7 @@ func _initialize() -> void:
 	check("Rectangle's action draws its pickable profile, clears its preview and syncs",
 		pres.draft_layer.drafts.has(rop.id) and pres.profiles.rects.get(rop.id, {}).get("kind") == "rect"
 		and doc.model_history_tree.nodes[rop.id].has("prediction") and not rop.has("prediction")
-		and not rect.in_gesture() and rect.busy() and overlay.mesh == null and overlay_lines.mesh == null and doc.seq == r_seq + 1)
+		and not rect.in_gesture() and rect.retypable() and overlay.mesh == null and overlay_lines.mesh == null and doc.seq == r_seq + 1)
 	pres.profiles.rects[rop.id].on = "board-under"
 
 	# A tilted profile resolves its supporting board and preserves the drag quadrant for typed sizes.
@@ -707,7 +707,7 @@ func _initialize() -> void:
 	check("Rectangle typed fractional and sub-millimetre sizes keep the quadrant and exact plane",
 		rop["size"] == [12.375, 0.125] and rop["corner"] == [-12.375, 0.0]
 		and rop["plane"] == {"on": {"body": "board-under", "normal": Geo.dir3(rn), "point": Geo.arr3(origin)}}
-		and not rect.in_gesture() and rect.busy(), rop)
+		and not rect.in_gesture() and rect.retypable(), rop)
 	sel.context = "assembly:a1"
 	rinfer.hit = {"hit": true, "point": Vector3.ZERO, "normal": Vector3(0, 0, 1), "body": "b6", "rect": ""}
 	rect.click(Vector2.ZERO)
