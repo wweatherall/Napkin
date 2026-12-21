@@ -425,13 +425,13 @@ func apply() -> void:
 						if last is Dictionary and not is_same(last, previous):
 							action = {"id": last.id, "kind": last.type}
 						var values := [here.a_mm, here.b_mm] if pair_input else [here.mm]
-						mismatch_log.verify_length.call_deferred(m.client, m.doc.model_path, action, Array(texts), du, values)
+						mismatch_log.verify_length.call_deferred(m.client, m.doc.model_path, action, Array(texts), du, values, Units.dashed_fractions)
 			elif texts.size() != (2 if pair_input else 1):
 				if status != null:
 					status.quiet("Enter two lengths separated by a comma")
 			else:
 				length_pending = {"tool": tool, "state": active.state.duplicate(true), "suffix": suffix, "raw_txt": txt}
-				m.doc.requests.ask("length", {"texts": Array(texts), "default_unit": du})
+				m.doc.requests.ask("length", {"texts": Array(texts), "default_unit": du, "dashed_fractions": Units.dashed_fractions})
 				if status != null:
 					status.evaluating_length()
 		if typed_display != "":

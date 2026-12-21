@@ -288,12 +288,17 @@ func _freecad_agreement() -> void:
 	for c in table.cases:
 		var du: String = String(c.get("default_unit", "mm"))
 		if du == "in": inch_cases += 1
+		Units.dashed_fractions = bool(c.get("dashed_fractions", false))
 		var here := Units.evaluate_length(c.text, du)
-		if not here.ok: continue
+		if not here.ok:
+			if c.has("dashed_fractions") and c.mm != null:
+				wrong.append([c.text, du, Units.dashed_fractions, "declined", c.mm])
+			continue
 		answered += 1
 		var want = c.mm
 		if want == null or absf(here.mm - float(want)) > 1e-9 * maxf(1.0, absf(float(want))):
-			wrong.append([c.text, du, here.mm, want])
+			wrong.append([c.text, du, Units.dashed_fractions, here.mm, want])
+	Units.dashed_fractions = false
 	check("length table includes bare-number-in-inches cases (P21)", inch_cases >= 5, inch_cases)
 	check("local answers agree with FreeCAD on all %d it gave (of %d cases)" % [answered, table.cases.size()], wrong.is_empty(), wrong.slice(0, 5))
 	for w in wrong.slice(0, 10): print("  DISAGREES ", w)
@@ -484,13 +489,17 @@ func _measure_box_units_lifecycle() -> void:
 	mb.vcb = "sqrt(4) * foo"     # declined locally -> goes to worker with default_unit = "in"
 	mb.apply()
 	var lens := client.by_cmd("length")
-	check("declined length request carries the model's default_unit",
-		lens.size() == lens_before + 1 and lens.back()["default_unit"] == "in", lens)
+	check("declined length request carries the model's default_unit and dashed fractions off",
+		lens.size() == lens_before + 1 and lens.back()["default_unit"] == "in" and lens.back()["dashed_fractions"] == false, lens)
 	# Stale length reply with an older request_id is dropped; only the matching request_id applies (H170).
 	var stale_id: int = lens.back()["request_id"]
+	Units.dashed_fractions = true
 	mb.vcb = "sqrt(9) * foo"
 	mb.apply()
-	var current_id: int = client.by_cmd("length").back()["request_id"]
+	var current_request: Dictionary = client.by_cmd("length").back()
+	var current_id: int = current_request["request_id"]
+	check("declined length request carries the live dashed fractions preference", current_request["dashed_fractions"] == true)
+	Units.dashed_fractions = false
 	ft.last_typed = ""
 	mb.on_length({"cmd": "length", "request_id": stale_id, "ok": true, "values": [999.0]})
 	check("stale length reply with older request_id is dropped",

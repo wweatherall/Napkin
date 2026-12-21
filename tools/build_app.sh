@@ -17,6 +17,7 @@ echo "Packing the viewport..."
   --export-pack "macOS" "$PWD/$C/Resources/Napkin.pck" > dist/pack.log 2>&1 \
   || { tail -20 dist/pack.log; exit 1; }
 cp "$GD" "$C/MacOS/Napkin"              # Godot runs "<its name>.pck" from Resources
+cp viewport/preferences.gd "$C/Resources/preferences.gd"  # the Preferences window reads group/description comments
 for f in worker/*.py; do                       # every worker script but the tests (T42: replay.py is split in modules)
   case "$(basename "$f")" in test_*) ;; *) cp "$f" "$C/Resources/worker/" ;; esac
 done
@@ -62,6 +63,9 @@ codesign --force --deep -s - "$APP" > /dev/null 2>&1
 "$C/MacOS/Napkin" --headless --log-file "$BUILD_TMP/tools-check.engine.log" \
   --script res://test_tools.gd > dist/tools-check.log 2>&1 \
   || { grep -E "^FAIL|TOOL TESTS" dist/tools-check.log; echo "The built app doesn't find its tools."; exit 1; }
+"$C/MacOS/Napkin" --headless --log-file "$BUILD_TMP/preferences-check.engine.log" \
+  --script res://test_preferences.gd -- --layout-only > dist/preferences-check.log 2>&1 \
+  || { cat dist/preferences-check.log; echo "The built app doesn't find its Preferences labels."; exit 1; }
 echo "Built $APP ($(du -sh "$APP" | cut -f1)). Open it, or drag it to /Applications."
 
 # Napkin Assembly (A62): the same build, its own icon and name. Godot runs "<its name>.pck", and the viewport

@@ -85,13 +85,13 @@ func compare_boards(model: String, drafts: Dictionary, statuses: Array, boards: 
 				superseded[bid] = true
 
 
-func verify_length(client, model: String, action: Dictionary, texts: Array, unit: String, predicted: Array) -> void:
+func verify_length(client, model: String, action: Dictionary, texts: Array, unit: String, predicted: Array, dashed_fractions := false) -> void:
 	if not client.connected: return
 	_length_id -= 1
 	if _length_checks.size() >= MAX_LENGTH_CHECKS:
 		_length_checks.erase(_length_checks.keys()[0])  # a worker disconnect may leave unanswered checks
-	_length_checks[_length_id] = {"model": model, "action": action, "texts": texts, "unit": unit, "values": predicted}
-	client.send({"cmd": "length", "request_id": _length_id, "texts": texts, "default_unit": unit})
+	_length_checks[_length_id] = {"model": model, "action": action, "texts": texts, "unit": unit, "values": predicted, "dashed_fractions": dashed_fractions}
+	client.send({"cmd": "length", "request_id": _length_id, "texts": texts, "default_unit": unit, "dashed_fractions": dashed_fractions})
 
 
 func on_length(resp: Dictionary) -> bool:
@@ -106,7 +106,7 @@ func on_length(resp: Dictionary) -> bool:
 	else:
 		actual = {"error": resp.get("error", "")}
 	_record(check.model, check.action.id, check.action.kind, check.values, actual,
-		{"texts": check.texts, "default_unit": check.unit})
+		{"texts": check.texts, "default_unit": check.unit, "dashed_fractions": check.dashed_fractions})
 	return true
 
 

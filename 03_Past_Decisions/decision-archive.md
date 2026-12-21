@@ -569,6 +569,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T498 | William's door must keep building: a scripted replay of his own actions from his model'... | Done |
 | T499 | your call: should '56-5/16' read as 56 5/16 (a woodworker's hyphen)? | Done |
 | T500 | A companion branch whose only comitatus conflicts are in generated records (05_Jobs/<co... | Done |
+| T501 | Generated-record conflicts merge themselves: when a job's comitatus companion conflicts... | Done |
 
 ## Details
 

@@ -930,8 +930,10 @@ func _add_field(obj: Dictionary, entry: Dictionary, parent: VBoxContainer) -> vo
 	controls.add_child(apply)
 	var submit := func():
 		if not ready_to_edit: return
+		var text := input.text
+		if mode.selected == 0 and entry.kind == "length": text = Units.normalize_dashed_fractions(text)
 		edit_requested.emit({"body": data.body, "object": obj.name, "property": entry.path,
-			"mode": "expression" if mode.selected == 1 else "value", "value": input.text,
+			"mode": "expression" if mode.selected == 1 else "value", "value": text,
 			"expected": {"value": entry.value, "expression": entry.expression}})
 	apply.pressed.connect(submit)
 	input.text_submitted.connect(func(_text): submit.call())
@@ -1103,18 +1105,22 @@ func _build_summary() -> void:
 				tape_rows.append(_support_look(position_input, str(data.support_label), "position_" + "xyz"[i]))
 			position_input.focus_entered.connect(cancel_pick)
 			position_input.text_submitted.connect(func(value):
-				edit_requested.emit({"body":data.body,"object":root.name,"property":entry.path,"value":value,"mode":_cell_mode(root.name, entry.path, value),"expected":{"value":entry.value,"expression":entry.expression}}))
+				var mode := _cell_mode(root.name, entry.path, value)
+				if mode == "value": value = Units.normalize_dashed_fractions(value)
+				edit_requested.emit({"body":data.body,"object":root.name,"property":entry.path,"value":value,"mode":mode,"expected":{"value":entry.value,"expression":entry.expression}}))
 			_apply_on_leave(position_input)
 		field.text_submitted.connect(func(value):
 			if board.linked_axis == i:
-				edit_requested.emit({"type":"unfit","body":data.body,"axis":i,"value":value})
+				edit_requested.emit({"type":"unfit","body":data.body,"axis":i,"value":Units.normalize_dashed_fractions(value)})
 				return
 			for obj in data.objects:
 				if obj.name != native_name: continue
 				for entry in obj.fields:
 					if entry.path not in props: continue
 					if entry.expression == "" or not _tape_link(native_name, entry.path).is_empty():
-						edit_requested.emit({"body":data.body,"object":native_name,"property":entry.path,"value":value,"mode":_cell_mode(native_name, entry.path, value),"expected":{"value":entry.value,"expression":entry.expression}})
+						var mode := _cell_mode(native_name, entry.path, value)
+						if mode == "value": value = Units.normalize_dashed_fractions(value)
+						edit_requested.emit({"body":data.body,"object":native_name,"property":entry.path,"value":value,"mode":mode,"expected":{"value":entry.value,"expression":entry.expression}})
 					else: status.text = "Edit the existing expression in native properties."
 					return
 			status.text = "This size can't be set here; use native properties.")
@@ -1908,6 +1914,7 @@ func submit_value(entry: Dictionary, text: String) -> void:
 	if entry.has("link") and not Units.parse_share(typed).is_empty():
 		length = {}      # /3 in a linked cell keeps the link at a third of the way; the worker reads it (T345)
 	if length.get("ok", false): typed = String.num(float(length.mm), 9) + " mm"   # a bare number in the model's units (G06)
+	elif str(entry.get("unit", "mm")) == "mm": typed = Units.normalize_dashed_fractions(typed)
 	edit_requested.emit({"body": data.body, "object": change.object, "property": change.property,
 		"value": str(change.template).replace("{}", typed), "mode": "value", "expected": change.expected})
 

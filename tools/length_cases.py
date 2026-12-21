@@ -58,6 +58,21 @@ DEFAULT_UNIT = [
 ]
 
 
+# I127: every input is checked with the preference off and on, including subtraction
+# whose punctuation only resembles a dashed fraction.
+DASHED = [
+    ('56-5/16', 'in'), ('56-5/16"', 'mm'), ('~55-13/16"', 'mm'),
+    ("56-5/16'", 'mm'), ("~55-13/16'", 'mm'),
+    ("1-1/2'", 'mm'), ('56-5/16 in', 'mm'), ('56-5/16', 'mm'),
+    ('56 - 5/16', 'in'), ('56- 5/16"', 'mm'), ('56 -5/16"', 'mm'),
+    ('56-5', 'in'), ('5/16-1/8', 'in'), ('5/ 16-1/8', 'in'),
+    ('56-1 5/16', 'in'), ('56 1/2-5/16', 'in'), ('56 1/2-1 5/16', 'in'), ("56'-5/16'", 'mm'), ('56"-5/16"', 'mm'),
+    ('1.5-1/2"', 'mm'), ('2-1/2.5', 'in'), ('2-1/2e3', 'in'), ('-1-1/2"', 'mm'), ('2 * 56-5/16"', 'mm'),
+    ("4' 8-5/16\"", 'mm'), ("4' 8-5/16", 'mm'), ("1'-6\"", 'mm'),
+    ('1-1/0"', 'mm'), ('56 5/16"', 'mm'), ('2-1/2" + 3-1/4"', 'mm'),
+]
+
+
 def pieces(rng):
     """Numbers and lengths the way people type them."""
     n = rng.choice([str(rng.randint(0, 40)), "%d.%d" % (rng.randint(0, 9), rng.randint(0, 99)),
@@ -118,6 +133,13 @@ def main():
         except Exception:
             mm = None
         cases.append({"text": t, "default_unit": unit, "mm": mm})
+    for t, unit in DASHED:
+        for dashed in (False, True):
+            try:
+                mm = evaluate(t, unit, dashed_fractions=dashed)
+            except Exception:
+                mm = None
+            cases.append({"text": t, "default_unit": unit, "dashed_fractions": dashed, "mm": mm})
     out = os.path.join(ROOT, "tests", "length_cases.json")
     with open(out, "w") as f:
         json.dump({"made_by": "tools/length_cases.py with FreeCAD's length_input.evaluate", "cases": cases}, f,

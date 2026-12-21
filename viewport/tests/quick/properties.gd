@@ -10,6 +10,7 @@ var m: Main:
 
 const Palette := preload("res://palette.gd")
 const Waves := preload("res://waves.gd")
+const Units := preload("res://units.gd")
 
 
 func run() -> void:
@@ -56,6 +57,26 @@ func run() -> void:
 		await harness._wait_confirm()
 		await harness._wait_properties()
 		harness._ok("undo restores native property geometry", is_equal_approx(float(harness._bodies().b1.volume_mm3), 100000.0))
+		var saved_dashed := Units.dashed_fractions
+		var saved_default: String = m.measure.pref_default_units
+		for dashed in [true, false]:
+			m._apply_preferences({"units": {"default": saved_default, "dashed_fractions": dashed}})
+			for field_box in m.properties_panel.fields.get_children():
+				if field_box is VBoxContainer and field_box.get_child_count() >= 3 and field_box.get_child(0) is Label and field_box.get_child(0).text == "Length":
+					field_box.get_child(1).text = "1-1/2\""
+					field_box.get_child(2).get_child(0).select(0)
+					field_box.get_child(2).get_child(2).pressed.emit()
+					break
+			await harness._wait_confirm()
+			await harness._wait_properties()
+			var want := (1.5 if dashed else 0.5) * 25.4 * 50.0 * 20.0
+			harness._ok("native length value obeys dashed fractions %s (I127)" % dashed,
+				is_equal_approx(float(harness._bodies().b1.volume_mm3), want), harness._bodies().b1.volume_mm3)
+			m.undo()
+			await harness._wait_confirm()
+			await harness._wait_properties()
+		m._apply_preferences({"units": {"default": saved_default, "dashed_fractions": saved_dashed}})
+
 	# the X / Y / Z boxes at the top: Return sets that size (William, 2026-12-07: it did nothing on PartDesign boards)
 	var sized := {0: 150000.0, 1: 160000.0, 2: 125000.0}    # 150 x 50 x 20, 100 x 80 x 20, 100 x 50 x 25
 	for axis in [0, 1, 2]:

@@ -321,3 +321,20 @@ func run() -> void:
 	m.set_tool("rect")
 	harness._ok("switching from Circle to Rectangle clears box and selection highlight",
 		m.measure.ui_value.text == "" and not m.measure.is_selected(), [m.measure.ui_value.text, m.measure.is_selected()])
+
+	# I127: the very same typed rectangle length changes when the live preference changes.
+	var saved_dashed := Units.dashed_fractions
+	for dashed in [true, false]:
+		m._apply_preferences({"units": {"default": saved_pref, "dashed_fractions": dashed}})
+		await harness._fresh("units_dashed_%s" % dashed, [], true)
+		await harness._view(Vector3(100, 100, 0), -30, -50, 1.2)
+		m.set_tool("rect")
+		await harness._drag_to(Vector3(0, 0, 0), 2); await harness._press()
+		await harness._drag_to(Vector3(120, 80, 0), 2)
+		await harness._type("56-5/16\", 2\"\n")
+		await harness._wait_confirm()
+		var rect: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
+		var want := (56.0 + (5.0 / 16.0 if dashed else -5.0 / 16.0)) * 25.4
+		harness._ok("dashed fractions %s: typed rectangle width is %s inches (I127)" % [dashed, want / 25.4],
+			rect.get("type", "") == "rect" and is_equal_approx(float(rect["size"][0]), want), rect)
+	m._apply_preferences({"units": {"default": saved_pref, "dashed_fractions": saved_dashed}})

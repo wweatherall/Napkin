@@ -6,6 +6,7 @@ extends RefCounted
 ## which edits one key of preferences.json and applies the file at once. open_file opens the raw file (its button).
 ## Entry points: _init_preferences, _start_preferences, _apply_preferences, _open_preferences, write_preference, open_file.
 
+const Units := preload("res://units.gd")
 const Inference := preload("res://inference.gd")
 const Preferences := preload("res://preferences.gd")
 const Tool := preload("res://tools/tool.gd")
@@ -93,6 +94,7 @@ func _apply_preferences(values: Dictionary) -> void:
 		for k in values["ties"]:
 			if Ties.switches.has(k): Ties.switches[k] = bool(values["ties"][k])
 	if typeof(values.get("units")) == TYPE_DICTIONARY:
+		Units.dashed_fractions = bool(values["units"].get("dashed_fractions", false))
 		var def_u = values["units"].get("default")
 		m.measure.pref_default_units = String(def_u) if typeof(def_u) == TYPE_STRING else ""
 
@@ -115,6 +117,8 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 			parts.append("slicers %s" % ", ".join(PackedStringArray(m.menus.slicers)))
 		elif k.begins_with("ties."):
 			parts.append("%s %s" % [k, "on" if Ties.switches.get(k.substr(5), false) else "off"])
+		elif k == "units.dashed_fractions":
+			parts.append("dashed fractions %s" % ("on" if Units.dashed_fractions else "off"))
 		elif k == "units.default":
 			parts.append("default units %s" % (m.measure.pref_default_units if m.measure.pref_default_units != "" else "none"))
 		else:

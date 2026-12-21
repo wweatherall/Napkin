@@ -21,7 +21,7 @@ MESSAGES = {
         "open": dict(DELAYED, model="text", fresh="?bool"),
         "sync": dict(DELAYED, model="?text", outdir="?text", ops="?list", oplog="?object",
                      drawing="?bool", name="?text"),
-        "length": dict(REQUEST, texts="list", request_id="?" + REQUEST_ID, default_unit="?text"),
+        "length": dict(REQUEST, texts="list", request_id="?" + REQUEST_ID, default_unit="?text", dashed_fractions="?bool"),
         "inspect_properties": dict(DELAYED, model="text", body="text", request_id=REQUEST_ID, group="?object"),
         "face_grid": dict(DELAYED, model="text", body="text", normal="list", point="list", request_id=REQUEST_ID),
         "reload": dict(DELAYED, model="text", outdir="?text", previous_boards="?list", branch="?bool"),

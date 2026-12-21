@@ -338,6 +338,17 @@ func run() -> void:
 		units_edit.text == "in-frac:1/16" and not FileAccess.get_file_as_string(win_path).contains("nonsense"),
 		units_edit.text)
 
+	var dashed: CheckButton = win.control("units.dashed_fractions")
+	harness._ok("dashed fractions default to off (I127)", not dashed.button_pressed and not Units.dashed_fractions)
+	dashed.button_pressed = true
+	d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
+	harness._ok("dashed fractions switch applies immediately and saves the preference (I127)",
+		d["units"]["dashed_fractions"] == true and Units.dashed_fractions, d)
+	win.reset_row("units.dashed_fractions")
+	d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
+	harness._ok("resetting dashed fractions restores subtraction (I127)",
+		not d["units"].has("dashed_fractions") and not dashed.button_pressed and not Units.dashed_fractions, d)
+
 	var slicer_box: VBoxContainer = win.control("slicers")
 	var before_rows := slicer_box.get_child(0).get_child_count()
 	slicer_box.find_child("Add", true, false).pressed.emit()

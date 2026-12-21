@@ -1,13 +1,14 @@
 extends RefCounted
 ## Lengths are millimetres internally. Commas separate pairs, never decimals.
 ## Array syntax (3x, /3) is parsed by parse_array_count and deliberately rejected by length evaluation.
-## A minus between numbers always means subtraction (William, 2026-11-21: 1-1/2" is 1/2", 1'-6" is 6"); this
+## With dashed fractions off, a minus between numbers means subtraction (William, 2026-11-21: 1-1/2" is 1/2", 1'-6" is 6"); this
 ## parser does no arithmetic, so it rejects those forms. Mixed numbers take a space: 1 1/2", 1' 6 1/2".
 ##
 ## `evaluate_length` / `evaluate_pair` port `worker/length_input.py:evaluate` (checked against FreeCAD by
 ## `tests/length_cases.json`): the two must never disagree. Declines uncertain syntax (unit powers, units after
 ## brackets, `pi mm`) so the worker answers. Older `parse_length` / `parse_pair` remain but are not the input path.
 
+static var dashed_fractions := false
 static var _facts: Dictionary = {}
 static var _default_units: Dictionary = {}
 static var _symbols: Dictionary = {}
@@ -109,7 +110,7 @@ static func _number(text: String) -> Dictionary:
 
 static func parse_length(text: String, default_unit := "mm") -> Dictionary:
 	var original := text
-	var remaining := text.strip_edges().lstrip("~").strip_edges().to_lower()
+	var remaining := normalize_dashed_fractions(text).strip_edges().lstrip("~").strip_edges().to_lower()
 	var default_factor := _factor(default_unit.strip_edges().to_lower())
 	if remaining.is_empty() or default_factor == 0.0:
 		return _error(original)
@@ -210,6 +211,19 @@ static func _rx(pattern: String) -> RegEx:
 	re.compile(pattern)
 	return re
 
+## I127: normalize a tight hyphen between a whole number and a fraction, retaining the sign and unit.
+static func normalize_dashed_fractions(text: String) -> String:
+	if not dashed_fractions: return text
+	var out := ""
+	var at := 0
+	for found in _rx("(?<![\\w./])(\\d+)-(\\d+\\s*/\\s*\\d+)(?![\\d./]|[eE][+-]?\\d)").search_all(text):
+		# The whole number cannot itself be the denominator of a preceding fraction.
+		if text.left(found.get_start()).strip_edges().ends_with("/"): continue
+		out += text.substr(at, found.get_start() - at) + found.get_string(1) + " " + found.get_string(2)
+		at = found.get_end()
+	return out + text.substr(at)
+
+
 static func evaluate_length(text: String, default_unit := "mm") -> Dictionary:
 	var answer := evaluate_quantity(text, default_unit)
 	if not answer.ok: return _declined()
@@ -229,6 +243,7 @@ static func evaluate_quantity(text: String, default_unit := "mm") -> Dictionary:
 	if not _default_units.has(default_unit) or t.is_empty() or t.length() > 512:
 		return _declined()
 	# The rewriting in length_input.py, in the same order.
+	t = normalize_dashed_fractions(t)
 	var number := "(?:\\d+\\.\\d+|\\d+|\\.\\d+)(?:[eE][+-]?\\d+)?"
 	var inch_part := "\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+\\s*/\\s*\\d+|" + number
 	var tail_part := "\\d+\\s+\\d+\\s*/\\s*\\d+|\\d+/\\d+|" + number

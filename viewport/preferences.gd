@@ -16,6 +16,7 @@ const DEFAULTS := {
 	# group: Units
 	"units": {
 		"default": null,  # tunable [units.default; Preferences]: Default display units for new models. (I63)
+		"dashed_fractions": false,  # tunable [units.dashed_fractions; Preferences]: Read 56-5/16 as 56 5/16 in imperial input (I127)
 	},
 	# group: Ties
 	# H699 (I125): how boards drawn against other boards tie to them. A switch changes what new actions do; ties
@@ -150,7 +151,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 		else:
 			var raw_units: Dictionary = data["units"]
 			for k in raw_units:
-				if k != "default":
+				if not DEFAULTS["units"].has(k):
 					problems.append("preferences.json: unknown units setting %s" % str(k))
 			if not raw_units.has("default"):
 				next_units = {"default": null}
@@ -168,6 +169,11 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 				else:
 					problems.append('preferences.json: units default must be a units setting like "in-frac:1/16" (got %s)' % _fmt_value(raw_default))
 					next_units = {"default": prev_units.get("default", null)}
+			var dashed = raw_units.get("dashed_fractions", false)
+			if typeof(dashed) != TYPE_BOOL:
+				problems.append("preferences.json: units dashed_fractions must be true or false (got %s)" % _fmt_value(dashed))
+				dashed = prev_units["dashed_fractions"]
+			next_units["dashed_fractions"] = dashed
 	else:
 		next_units = DEFAULTS["units"].duplicate(true)
 
@@ -246,6 +252,8 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 		changed.append("slicers")
 	if _units_default_differs(prev_units.get("default"), next_units.get("default")):
 		changed.append("units.default")
+	if prev_units["dashed_fractions"] != next_units["dashed_fractions"]:
+		changed.append("units.dashed_fractions")
 	for k in DEFAULTS["tuning"]:
 		if _tuning_differs(k, prev_tuning[k], next_tuning[k]):
 			changed.append(k)
@@ -297,10 +305,10 @@ static func _layout_entry(section: String, key: String, default_value: Variant, 
 	var spec := {}
 	if key == "":
 		kind = "list"
+	elif typeof(default_value) == TYPE_BOOL:
+		kind = "bool"
 	elif section == "units":
 		kind = "units"
-	elif section == "ties":
-		kind = "bool"
 	else:
 		kind = "number"
 		spec = RANGES[key]
@@ -323,10 +331,13 @@ static func _note_label(section: String, key: String) -> String:
 
 
 static func _source_notes() -> Dictionary:
-	"""Group and description per preference label, read from this file's DEFAULTS block. Empty when the source isn't
-	there (an exported build): every key then lands under Other with no description."""
+	"""Group and description per preference label, read from this file's DEFAULTS block.
+	The app build ships a source copy beside its compiled pack so these comments are available there too."""
 	var out := {}
 	var f := FileAccess.open("res://preferences.gd", FileAccess.READ)
+	if f == null:
+		var path := OS.get_executable_path().get_base_dir().path_join("../Resources/preferences.gd").simplify_path()
+		f = FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return out
 	var text := f.get_as_text()
@@ -382,7 +393,7 @@ func write_defaults(path: String) -> Error:
 	var ordered_tuning := {}
 	for k in DEFAULTS["tuning"]:
 		ordered_tuning[k] = _values["tuning"][k]
-	var units_val := {"default": _values["units"].get("default", null)}
+	var units_val: Dictionary = _values["units"].duplicate()
 	var ordered_ties := {}
 	for k in DEFAULTS["ties"]:
 		ordered_ties[k] = _values["ties"][k]

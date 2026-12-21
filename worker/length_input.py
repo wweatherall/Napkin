@@ -1,6 +1,6 @@
 """Length-only evaluation using FreeCAD; no model-property references.
 
-Normalizes mixed fractions and compound imperial (`1-1/2"` is 1/2", `1 1/2"` is 1.5"; must match `units.gd`),
+Normalizes mixed fractions and compound imperial (`1-1/2"` is 1/2" with dashed fractions off, `1 1/2"` is 1.5"; must match `units.gd`),
 calls FreeCAD `evalExpression` in a temporary unsaved document and restores the previous active document, returning
 finite millimetres. Checked against `units.gd` by `tests/length_cases.json`.
 Entry points: evaluate, handle."""
@@ -136,7 +136,7 @@ def _inner(term, unit, is_length):
     return "".join(out)
 
 
-def evaluate(text, default_unit="mm"):
+def evaluate(text, default_unit="mm", dashed_fractions=False):
     text = text.strip()
     if default_unit not in DEFAULT_UNITS:
         raise ValueError("Unknown default unit")
@@ -144,6 +144,9 @@ def evaluate(text, default_unit="mm"):
         raise ValueError("Enter a length (up to 512 characters)")
     typed = text
     text = text.lstrip("~").lstrip()   # Napkin's own "about" mark (~55 13/16") is ignored
+    if dashed_fractions:
+        text = re.sub(r"(?<![\w./])(\d+)-(\d+\s*/\s*\d+)(?![\d./]|[eE][+-]?\d)",
+                      lambda m: m[0] if text[:m.start()].rstrip().endswith("/") else f"{m[1]} {m[2]}", text)
     text = _FEET_TAIL.sub(r'\1\2"', text)
     if _INCH_TAIL.search(text):
         raise ValueError("Give the number after inches its own unit, like 1in + 6mm")
@@ -158,7 +161,7 @@ def evaluate(text, default_unit="mm"):
     text = re.sub(r"(?<=\d)\s*(['\"])\s*(?=[\d(])", r"\1 + ", text)
     text = re.sub(r"(ft|in)\s+(?=[\d(])", r"\1 + ", text)
     # A sole trailing unit applies to the scalar arithmetic before it:
-    # 1-1/2" means (1-1/2) inches, never a mixed fraction.
+    # Any remaining 1-1/2" means (1-1/2) inches.
     scalar_unit = re.fullmatch(rf"((?:[0-9 .+*/()^-]|{_PLAIN_WORDS})+)\s*({_UNIT_PATTERN})", text)
     if scalar_unit:
         text = "(" + scalar_unit[1] + ") * 1 " + scalar_unit[2]
@@ -207,7 +210,7 @@ def evaluate(text, default_unit="mm"):
 
 def handle(req):
     try:
-        values = [evaluate(t, req.get("default_unit", "mm")) for t in req["texts"]]
+        values = [evaluate(t, req.get("default_unit", "mm"), req.get("dashed_fractions", False)) for t in req["texts"]]
         return {"cmd": "length", "request_id": req.get("request_id"), "ok": True, "values": values}
     except Exception as exc:
         return {"cmd": "length", "request_id": req.get("request_id"), "ok": False, "error": str(exc)}

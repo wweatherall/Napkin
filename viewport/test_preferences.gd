@@ -54,6 +54,11 @@ func cleanup_dir(dir_path: String) -> void:
 
 
 func _init() -> void:
+	_test_layout()
+	if "--layout-only" in OS.get_cmdline_user_args():
+		print("PREFERENCES LAYOUT TESTS: %d passed, %d failed" % [passed, failed])
+		quit(1 if failed else 0)
+		return
 	check("the test receives facts from the worker", WorkerData.load_facts())
 	var env_dir := OS.get_environment("TESTDIR")
 	if not env_dir.is_empty():
@@ -86,6 +91,18 @@ func _init() -> void:
 
 	print("PREFERENCES TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
+
+
+func _test_layout() -> void:
+	var has_dashed_fractions := false
+	for entry in Preferences.layout():
+		check("preference %s has group and description" % entry.key,
+			entry.group != "Other" and not String(entry.description).is_empty())
+		if entry.path == ["units", "dashed_fractions"]:
+			has_dashed_fractions = true
+			check("dashed fractions is a switch in Units", entry.kind == "bool" and entry.group == "Units")
+			check("dashed fractions describes its effect", entry.description == "Read 56-5/16 as 56 5/16 in imperial input")
+	check("Preferences includes dashed fractions", has_dashed_fractions)
 
 
 func _test_dialog_start() -> void:
@@ -170,7 +187,7 @@ func _test_all_keys_good() -> void:
 	}, "  ", false))
 	var r := prefs.load_from(p)
 	check("all good: no problems", r["problems"].is_empty())
-	check("all good: units default preserved", r["values"]["units"] == {"default": "in-dec:0.01"})
+	check("all good: units default preserved", r["values"]["units"] == {"default": "in-dec:0.01", "dashed_fractions": false})
 	var t: Dictionary = r["values"]["tuning"]
 	check("all good: SNAP_PT", is_equal_approx(t["SNAP_PT"], 20.0))
 	check("all good: EDGE_PT", is_equal_approx(t["EDGE_PT"], 11.0))
@@ -254,7 +271,7 @@ func _test_deleted_while_running() -> void:
 	check("after delete: changed_on_disk true", prefs.changed_on_disk(p))
 	var r2 := prefs.load_from(p)
 	check("after delete: keeps last good SNAP_PT", is_equal_approx(r2["values"]["tuning"]["SNAP_PT"], 25.0))
-	check("after delete: keeps last good units", r2["values"]["units"] == {"default": "in-frac:1/16"})
+	check("after delete: keeps last good units", r2["values"]["units"] == {"default": "in-frac:1/16", "dashed_fractions": false})
 	check("after delete: no problem", r2["problems"].is_empty())
 	check("after delete: changed is empty", r2["changed"].is_empty())
 	check("after loading missing: changed_on_disk false", not prefs.changed_on_disk(p))
@@ -291,7 +308,7 @@ func _test_wrong_types() -> void:
 	var rt := prefs.load_from(p)
 	check("non-object tuning reports problem", rt["problems"].size() == 1 and "tuning" in rt["problems"][0])
 	check("non-object tuning keeps last good tuning", is_equal_approx(rt["values"]["tuning"]["SNAP_PT"], 20.0))
-	check("non-object tuning still applies units", rt["values"]["units"] == {"default": "mm:1"})
+	check("non-object tuning still applies units", rt["values"]["units"] == {"default": "mm:1", "dashed_fractions": false})
 
 
 func _test_hold_ms_and_infer_release() -> void:
@@ -436,7 +453,7 @@ func _test_deep_copy() -> void:
 	r1["values"]["units"]["default"] = "hacked"
 	var r2 := prefs.load_from(p)
 	check("deep copy: tuning unaffected by caller mutation", is_equal_approx(r2["values"]["tuning"]["SNAP_PT"], 18.0))
-	check("deep copy: units unaffected by caller mutation", r2["values"]["units"] == {"default": "mm:1"})
+	check("deep copy: units unaffected by caller mutation", r2["values"]["units"] == {"default": "mm:1", "dashed_fractions": false})
 	check("deep copy: changed unaffected by caller mutation", r2["changed"].is_empty())
 
 
@@ -516,7 +533,7 @@ func _test_write_defaults() -> void:
 	check("write_defaults writes current values after delete", err3 == OK)
 	var r3 := Preferences.new().load_from(p3)
 	check("write_defaults current values read back SNAP_PT 21", is_equal_approx(r3["values"]["tuning"]["SNAP_PT"], 21.0))
-	check("write_defaults current values read back units default", r3["values"]["units"] == {"default": "in-dec:0.01"})
+	check("write_defaults current values read back units default", r3["values"]["units"] == {"default": "in-dec:0.01", "dashed_fractions": false})
 
 
 func _test_slicers() -> void:
@@ -556,7 +573,7 @@ func _test_units_validation() -> void:
 	for spec in ["in-frac:1/16", "mm:1", "ft-in:1/32", "in-dec:0.01", "cm:0.1", "m:0.001"]:
 		write_text(p, JSON.stringify({"units": {"default": spec}}))
 		var r := prefs.load_from(p)
-		check("units default %s accepted" % spec, r["problems"].is_empty() and r["values"]["units"] == {"default": spec})
+		check("units default %s accepted" % spec, r["problems"].is_empty() and r["values"]["units"] == {"default": spec, "dashed_fractions": false})
 		check("units default %s marks units.default changed" % spec, r["changed"] == ["units.default"])
 
 	# Same spec again: unchanged
@@ -566,7 +583,7 @@ func _test_units_validation() -> void:
 	# Explicit null clears default
 	write_text(p, "{\"units\": {\"default\": null}}\n")
 	var r_null := prefs.load_from(p)
-	check("units default null accepted and clears", r_null["problems"].is_empty() and r_null["values"]["units"] == {"default": null})
+	check("units default null accepted and clears", r_null["problems"].is_empty() and r_null["values"]["units"] == {"default": null, "dashed_fractions": false})
 	check("units default null marks units.default changed", r_null["changed"] == ["units.default"])
 
 	# Set a good default, then test unknown key and bad values
@@ -578,12 +595,12 @@ func _test_units_validation() -> void:
 	check("unknown units key reports exact problem",
 		r_unk["problems"] == ["preferences.json: unknown units setting precision"])
 	check("unknown units key still applies valid default and drops unknown",
-		r_unk["values"]["units"] == {"default": "in-dec:0.01"})
+		r_unk["values"]["units"] == {"default": "in-dec:0.01", "dashed_fractions": false})
 
 	for bad_val in ["\"metric\"", "\"\"", "\"mm:0.001\"", "42", "true", "[1]", "{\"a\": 1}"]:
 		write_text(p, "{\"units\": {\"default\": %s}}\n" % bad_val)
 		var r_bad := prefs.load_from(p)
-		check("bad units default %s keeps last good" % bad_val, r_bad["values"]["units"] == {"default": "in-dec:0.01"})
+		check("bad units default %s keeps last good" % bad_val, r_bad["values"]["units"] == {"default": "in-dec:0.01", "dashed_fractions": false})
 		check("bad units default %s reports exact format" % bad_val,
 			r_bad["problems"].size() == 1
 			and r_bad["problems"][0].begins_with('preferences.json: units default must be a units setting like "in-frac:1/16" (got '))
@@ -593,7 +610,20 @@ func _test_units_validation() -> void:
 	write_text(p, "{\"tuning\": {\"SNAP_PT\": 14}}\n")
 	var r_omit := prefs.load_from(p)
 	check("omitting units section reverts default to null",
-		r_omit["problems"].is_empty() and r_omit["values"]["units"] == {"default": null} and r_omit["changed"] == ["units.default"])
+		r_omit["problems"].is_empty() and r_omit["values"]["units"] == {"default": null, "dashed_fractions": false} and r_omit["changed"] == ["units.default"])
+
+	write_text(p, JSON.stringify({"tuning": {"SNAP_PT": 14}, "units": {"dashed_fractions": true}}))
+	var r_dashed := prefs.load_from(p)
+	check("dashed fractions accepts true and reports the changed key", r_dashed["problems"].is_empty()
+		and r_dashed["values"]["units"]["dashed_fractions"] == true and r_dashed["changed"] == ["units.dashed_fractions"])
+	write_text(p, JSON.stringify({"tuning": {"SNAP_PT": 14}, "units": {"dashed_fractions": "false"}}))
+	var r_bad_dashed := prefs.load_from(p)
+	check("invalid dashed fractions preserves the last good value", r_bad_dashed["problems"].size() == 1
+		and r_bad_dashed["values"]["units"]["dashed_fractions"] == true and r_bad_dashed["changed"].is_empty())
+	write_text(p, JSON.stringify({"tuning": {"SNAP_PT": 14}, "units": {}}))
+	var r_default_dashed := prefs.load_from(p)
+	check("omitting dashed fractions restores subtraction", r_default_dashed["problems"].is_empty()
+		and r_default_dashed["values"]["units"]["dashed_fractions"] == false and r_default_dashed["changed"] == ["units.dashed_fractions"])
 
 	# Legacy SNAP_PX / EDGE_PX read once as pixels / line_scale; SNAP_PT / EDGE_PT win when both are present.
 	var leg_p := tmp_dir.path_join("legacy_pt.json")
