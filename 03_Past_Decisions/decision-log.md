@@ -544,6 +544,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | On the board (H758) |
 | T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | On the board (H759) |
 | T536 | Briefs name the files a job really changes: automatic pairs, and script vs Sonnet vs co... | Open |
+| T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | Open |
 
 ## Tunables
 
