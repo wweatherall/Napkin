@@ -1410,6 +1410,7 @@ func _typed_profile(spec: Dictionary) -> void:
 	if plan.groups.is_empty():
 		ctx.ui.show_rejection("%s: nothing to run the %s profile along. %s" % [name, entry.name, "; ".join(plan.notes)])
 		return
+	var group_id := ""
 	for g in plan.groups:
 		var body := {"type": "profile_" + ("add" if profile == "add" else "cut"),
 			"face": Geo.face_ref(g.face.body, g.face.normal, g.face.point),
@@ -1417,7 +1418,10 @@ func _typed_profile(spec: Dictionary) -> void:
 			"profile": {"name": entry.name, "segments": entry.segments}}
 		if spec.has("size2"): body.merge({"width": spec.size, "depth": spec.size2})
 		else: body["size"] = spec.size
-		if ctx.document.append(body, _profile_prediction(g.edges, spec, entry)).is_empty(): return
+		if group_id != "": body["undo_group"] = group_id
+		var added := ctx.document.append(body, _profile_prediction(g.edges, spec, entry))
+		if added.is_empty(): return
+		if group_id == "": group_id = added.id
 	last_size[_size_key()] = spec.size
 	reset()
 	if not plan.notes.is_empty():

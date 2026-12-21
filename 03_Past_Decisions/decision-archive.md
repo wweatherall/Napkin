@@ -191,6 +191,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T64 | Watch the model file and reload FreeCAD's saves automatically, with a wave (from T17). | Done |
 | T66 | Lengths shown in the measurements box in your units, display rounding separate from sto... | Done |
 | T67 | IDs that never collide across kept history branches (from T35). | Done |
+| T68 | One undo step per user action (from T35). | Done |
 | T70 | A late worker reply can't replace a newer state (from T35). | Done |
 | T71 | History stage 2: keep abandoned futures in memory and show the history panel on the rig... | Done |
 | T72 | History stage 3: keep branches across restarts, with checkpoints for old states (from T... | Done |
@@ -498,6 +499,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T413 | Plain Napkin: when FreeCAD saves the model, turn what it can into Napkin actions on the... | Done |
 | T414 | Bug: Move's prediction is wrong for a board that follows the moved one (b3 off by 304.8... | Done |
 | T415 | Check: do Push/Pull and profile cuts on a fillet's or chamfer's own face share H629's f... | Done |
+| T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Done |
 | T417 | Napkin's unsaved actions go to a history branch when FreeCAD saves the same file (A72),... | Done |
 | T420 | A job can change comitatus: a companion comitatus worktree and branch, merged with the ... | Done |
 | T421 | Finish separating comitatus from Napkin: org records (board, briefs, job stats, feedbac... | Done |
@@ -535,6 +537,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T454 | Modes you can see (I-ruling of 2026-12-20 on modifier keys): every Option/Shift mode to... | Done |
 | T455 | Move: M again cycles Move, Copy, Mirror, Mirror copy (I120); Shift no longer toggles Mi... | Done |
 | T456 | Every pixel preference in points (William, 2026-12-20: 'make them all points ... | Done |
+| T457 | worker/curve.py (op_curve) checks control points against TOL before a redundant resolve... | Done |
+| T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | Done |
 | T459 | The hopper picture says why each job sits where it is (William, 2026-12-20: the watcher... | Done |
 | T460 | Trim can't cut a board that is a mirror's source: 'Target plane is parallel to this dim... | Done |
 | T461 | A Napkin Assembly launcher like Napkin.app: click it and it builds from main when main ... | Done |
@@ -548,6 +552,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T471 | Push/Pull's tip over a linked row member says what the pull will do (I124): from outsid... | Done |
 | T472 | The hopper's feedback digest takes an H number already used by a brief committed on com... | Done |
 | T473 | The tools do the integrating, not the integrator (William, 2026-12-20): one command mer... | Done |
+| T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Done |
 | T476 | A batch merges jobs that change comitatus too, and Work-item status files never stop a ... | Done |
 | T477 | A Preferences window in the app (William, 2026-12-20: 'the preferences window in the ap... | Done |
 | T478 | Trim with a row as cutter fails outright when one member overlaps no target ('Board 41 ... | Done |
@@ -575,9 +580,19 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T501 | Generated-record conflicts merge themselves: when a job's comitatus companion conflicts... | Done |
 | T502 | Stopped chamfers and fillets at a corner: two edges of one board meeting at a corner, e... | Done |
 | T503 | your call: Chamfer and Fillet: a plain click goes through (follows tangent curves and t... | Done |
+| T504 | Trim panel: Cutter and Loses material lists with grab handles and a Cut button (I128); ... | Done |
+| T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | Done |
 | T507 | Stopped chamfers and fillets on two boards meeting at a frame corner (a stile and a rai... | Done |
 | T508 | Challenge H729 (frame-corner mitres): an independent agent tries to break it before it ... | Done |
+| T509 | Follow-up bugs, batch 1: Move's drag on a sloped plane rounds in world axes (H350); a P... | Done |
+| T510 | Guide copies are one undo step (I132): the first grouped step in history, toward T68 | Done |
+| T511 | The history panel reopens each model as you left it (U-new): opened branches, size, doc... | Done |
+| T514 | The History step button's wave front follows the button's rounded corners (a shader or ... | Done |
 | T517 | Engine: dependency-map.md never counts as outside a job's Touches; a hung test in job.p... | Done |
+| T521 | Rectangle, Circle and Polygon finish where you clicked, not at the last mouse move, thr... | Done |
+| T527 | Formula cells show each reference as a rounded coloured token, and the reference's ends... | Done |
+| T530 | Hopper: when the codex-usage monitor is stale, ask Codex directly for its limits (accou... | Done |
+| T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | Done |
 
 ## Details
 

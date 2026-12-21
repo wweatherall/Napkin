@@ -52,7 +52,9 @@ func run() -> void:
 	await harness._frames(2)
 	harness._ok("Esc closes feedback after popup-menu trigger", not m.feedback.is_open())
 
-	# Open via menu tag, type a multiline note, and Send.
+	# Open via menu tag with an active Line axis lock, type a multiline note, and Send.
+	await harness._click_at(Vector3(50, 30, 20))
+	await harness._key(KEY_RIGHT)
 	await harness._menu("feedback")
 	await harness._frames(2)
 	harness._ok("menu command opens the feedback box", m.feedback.is_open())
@@ -110,6 +112,7 @@ func run() -> void:
 	var st = JSON.parse_string(FileAccess.get_file_as_string(bundle_dir.path_join("state.json")))
 	harness._ok("state.json records tool, units, model_path, and hashes",
 		st is Dictionary and st.has("tool") and st.has("units") and st.has("model_path") and st.has("app_hash") and st.has("worker_hash"), st)
+	harness._ok("state.json records the active red axis lock", st.get("lock") == "red axis (locked)", st)
 	harness._ok("status bar says where the bundle went", m.ui_sync.text.begins_with("Saved feedback to "), m.ui_sync.text)
 
 	# Re-open, check preview size (>= 520 px wide, aspect kept), draw a circle + extra stroke, undo extra, shot, and send.

@@ -45,12 +45,9 @@ class CurveActions:
         pts = [vec(p) for p in raw]
         if any(not math.isfinite(c) for p in pts for c in p):
             raise OpError("curve needs finite control points")
-        origin, x, y, n, on = self.plane_from(spec)
-        if any(abs((p - origin).dot(n)) > TOL for p in pts):
-            raise OpError("curve points must lie on the drawing plane")
-        if on:
-            _, source, _ = self.resolve_face(spec["on"])
-            origin -= n * (origin - source.Vertexes[0].Point).dot(n)
+        origin, x, y, n, on, pts = self.project_to_plane(
+            spec, pts, "curve points must lie on the drawing plane"
+        )
         local = [V((p - origin).dot(x), (p - origin).dot(y), 0) for p in pts]
         if any((a - b).Length < TOL for a, b in zip(local, local[1:])):
             raise OpError("curve control points must not repeat")

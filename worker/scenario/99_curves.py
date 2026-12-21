@@ -6,7 +6,7 @@ from pathlib import Path
 import FreeCAD as App
 import Part
 from curve import bspline
-from scenario.context import ok, only, snap
+from scenario.context import face, ok, only, snap
 from session import Session
 
 requires = ()
@@ -54,6 +54,24 @@ def run(ctx):
     refuses("three points are refused", POLES[:3], "at least four")
     refuses("a point off the plane is refused", POLES[:3] + [[1300, 0, 5]], "drawing plane")
     refuses("a repeated point is refused", [POLES[0], POLES[1], POLES[1], POLES[3]], "must not repeat")
+
+    # Mesh points on a board face can be slightly off its exact plane.
+    stock = [
+        dict(id="curve_stock_rect", type="rect", plane=plane, size=[100, 100]),
+        dict(id="curve_stock_pad", type="new_board", target={"rect": "curve_stock_rect"},
+             distance=20, body="curve_stock"),
+    ]
+    on_face = dict(curve, plane={"on": face("curve_stock", (0, 0, 1), (1200, 0, 20.005))},
+                   poles=[[x, y, 20 + offset] for (x, y, _), offset in zip(POLES, [0.005, -0.005, 0.005, -0.005])])
+
+    def projected(st, _before, _after):
+        sketch = _sketch(ctx, "c1") if st[-1]["status"] == "ok" else None
+        poles = [sketch.Placement.multVec(p) for p in sketch.Geometry[0].getPoles()] if sketch else []
+        return [("face curve projects all four mesh poles onto its exact plane",
+                 len(poles) == 4 and all((p - App.Vector(x, y, 20)).Length < 1e-6
+                                         for p, (x, y, _) in zip(poles, POLES)), st[-1])]
+
+    ctx.step("curve: mesh pick tolerance on a board face", ctx.FIX + stock + [on_face], projected)
 
     # A loop of the curve and a closing line, pushed to a board; the window's outline is the curve's samples.
     c = bspline([App.Vector(*p) for p in POLES])

@@ -462,7 +462,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T38 | Push to another piece's surface with a choice of which piece is cut (I34, Codex S17). | Parked |
 | T59 | Face ties for cuts and pocket floors: a cut or pocket made up to a face stays tied to i... | Parked |
 | T65 | When a FreeCAD save dropped Shop Sketch actions, ask: re-apply them on top, or keep Fre... | Parked |
-| T68 | One undo step per user action (from T35). | On the board (H754) |
 | T69 | Typed corrections that don't rewrite kept versions (from T35). | Parked |
 | T73 | History stage 4: naming branches, comparing them, navigation polish (from T36). | Parked |
 | T84 | Polygons and rotated rectangles. | Parked |
@@ -503,46 +502,32 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T408 | your call: William draws a set of kitchen cabinets in plain Napkin and in Napkin Assemb... | Open |
 | T410 | Napkin Assembly: the part files become the real model: each part a native FreeCAD file ... | On the board (H755) |
 | T411 | Record a merged Duet/GitHub PR in the coder stats as it lands (job_metrics.py record-pr... | Parked |
-| T416 | Test helpers the coders asked for (H635 digest): click through the Guide tape (two clic... | Open |
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
 | T445 | your call: pick a guide look. | Open |
-| T457 | worker/curve.py (op_curve) checks control points against TOL before a redundant resolve... | On the board (H754) |
-| T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | On the board (H754) |
 | T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | On the board (H756) |
 | T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | On the board (H760) |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
-| T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
-| T504 | Trim panel: Cutter and Loses material lists with grab handles and a Cut button (I128); ... | Open |
-| T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | Open |
 | T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | On the board (H728) |
-| T509 | Follow-up bugs, batch 1: Move's drag on a sloped plane rounds in world axes (H350); a P... | Open |
-| T510 | Guide copies are one undo step (I132): the first grouped step in history, toward T68 | Open |
-| T511 | The history panel reopens each model as you left it (U-new): opened branches, size, doc... | Open |
 | T512 | Older quick sections and recorded suites test on the real grid step, not a pinned 10 mm... | On the board (H734) |
 | T513 | your call: at the camera's 50 m limit the dashed far axis still shows faint 10 cm gaps ... | Open |
-| T514 | The History step button's wave front follows the button's rounded corners (a shader or ... | Open |
 | T515 | Sweep's gap bridge becomes native FreeCAD (no Part::FeaturePython SweepPath), so plain ... | On the board (H736) |
 | T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | On the board (H737) |
 | T518 | Worker speed on a changing sync: ModelNames updates only the changed boards (~30 ms now... | On the board (H738) |
 | T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | On the board (H739) |
 | T520 | Tidy batch: quick sections clear board_view's caches through one method (H490); viewpor... | On the board (H734) |
-| T521 | Rectangle, Circle and Polygon finish where you clicked, not at the last mouse move, thr... | Open |
 | T522 | Retire worker/test_combos.py and worker/test_native.py into their scenarios, keeping th... | On the board (H734) |
 | T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | On the board (H743) |
 | T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | On the board (H743) |
 | T525 | Drawing tools: Line's chord takes the axis arrows (one shared arrow-lock helper for Lin... | On the board (H745) |
 | T526 | Requests cleanup: selection.gd, properties_controller.gd, measure_box and mismatch_log ... | On the board (H746) |
-| T527 | Formula cells show each reference as a rounded coloured token, and the reference's ends... | Open |
 | T528 | Holes on curved faces: a blind hole into a fillet face removes material (or is refused)... | On the board (H748) |
 | T529 | Small fixes: a face link's near face handles a size that grows toward negative; tests t... | On the board (H749) |
-| T530 | Hopper: when the codex-usage monitor is stale, ask Codex directly for its limits (accou... | Open |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | On the board (H751) |
 | T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | On the board (H752) |
 | T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | On the board (H758) |
-| T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | Open |
 | T536 | Briefs name the files a job really changes: automatic pairs, and script vs Sonnet vs co... | On the board (H761) |
 | T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | On the board (H762) |
 | T538 | A rectangle, circle or polygon drawn on a board's face splits the face as Line's lines ... | On the board (H763) |
