@@ -255,9 +255,21 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
             op["copies"] = {}             # On the ground there's no row: the piece lands once (A73, H665).
     elif op_type == "solid":
         op.update(kind="union", targets=[_make_board(m, "solid_a"), _make_board(m, "solid_b", origin_x=50)])
-    elif op_type == "fillet":
-        bid = _make_board(m, "filleted")
+    elif op_type in ("fillet", "chamfer"):
+        bid = _make_board(m, op_type)
         op["targets"] = [{"body": bid, "a": [0.0, 0.0, 18.0], "b": [100.0, 0.0, 18.0]}]
+        if op_type == "chamfer":
+            # Numeric chamfers need a size; only the point mode derives it from the edge.
+            op.setdefault("size", 10.0)
+            if include_optional:
+                op["kind"] = "distances"
+        if include_optional:
+            # Two actual faces meeting the selected edge, with their original snap points (H717).
+            lo = _make_board(m, "stop_lo", origin_x=-80.0, origin_z=18.0)
+            hi = _make_board(m, "stop_hi", origin_x=80.0, origin_z=18.0)
+            op.update(stop_start=[20.0, 0.0, 18.0], stop_end=[80.0, 0.0, 18.0],
+                      stop_start_face={"body": lo, "normal": [1, 0, 0], "point": [20, 50, 25]},
+                      stop_end_face={"body": hi, "normal": [-1, 0, 0], "point": [80, 50, 25]})
     elif op_type == "bake":               # T415: a board's fillet becomes an ordinary step
         bid = _make_board(m, "baked")
         fid = _next_tag("fl_bake")
@@ -287,13 +299,6 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         if include_optional:            # a blind countersunk #8
             op.update(depth_type="blind", depth=12.0, cut_type="countersink", cut_diameter=8.1, cut_depth=3.0,
                       cut_angle=82.0, preset="#8")
-    elif op_type == "chamfer":
-        bid = _make_board(m, "chamfered")
-        # Numeric chamfers still need a size; only the point mode derives it from the edge.
-        op.setdefault("size", 10.0)
-        if include_optional:
-            op["kind"] = "distances"
-        op["targets"] = [{"body": bid, "a": [0.0, 0.0, 18.0], "b": [100.0, 0.0, 18.0]}]
     elif op_type == "resize_stock":
         bid = _make_board(m, "rs")
         op["target"] = {"face": {"body": bid, "normal": [0.0, 0.0, 1.0], "point": [50.0, 25.0, 18.0]}}

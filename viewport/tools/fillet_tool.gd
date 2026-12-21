@@ -42,9 +42,12 @@ var chamfer := false            # the Chamfer variant (kept between tools, like 
 var profile := ""               # Profile cut ("cut") or Profile add ("add"); "" = Fillet or Chamfer (kept between tools)
 var profile_names := {"cut": "ogee", "add": "cove"}   # the strip's pick for each
 var flip := false               # Tab: the first distance on the edge's other face (this pick list only)
+var stop_mode := false          # "Stop at point" option: pick 1 or 2 stop points along one straight edge (H717)
+var typing_stop := false         # the Stop distance button sets the next typed value along the edge
+var stops: Array = []           # [{point: Vector3, t: float, face: Dictionary}]
 var rows: Array = []            # {label, kind: "edge"|"face"|"board", key, edges: [{body, a, b}]}
 var state: Dictionary:          # what the measurements box compares while a length waits for FreeCAD
-	get: return {"rows": rows.map(func(r): return r.key), "chamfer": chamfer, "profile": profile, "flip": flip}
+	get: return {"rows": rows.map(func(r): return r.key), "chamfer": chamfer, "profile": profile, "flip": flip, "stop_mode": stop_mode, "stops": stops.duplicate(true), "typing_stop": typing_stop}
 var _hover := -1
 var _infos = null                # edge key -> its faces while a typed size is checked and drafted; null otherwise
 var last_size := {}              # the last size typed per variant (and profile) in this window: the suggestion (H622)
@@ -63,26 +66,43 @@ func hint() -> String:
 		return "%s (%s): click edges or faces to list them (double-click: the whole board), type a size (8) or width,depth (12,8) and Return. Rides the %s face; Tab for the %s. Pick the profile at the top right. Esc clears the list" % [
 			_title(), profile_names[profile].capitalize(), "other" if flip else "upper", "upper" if flip else "other"]
 	if chamfer:
+		if stop_mode:
+			return "Stopped chamfer: %s" % _stop_hint()
 		return "Chamfer: click edges or faces to list them (double-click: the whole board), type a distance (6), two (6,10) or a distance and angle (6,30°) and Return. For one edge, To a point uses the full face width. First distance on the %s face; Tab for the %s. Esc clears the list" % [
 			"lower" if flip else "upper", "upper" if flip else "lower"]
+	if stop_mode:
+		return "Stopped fillet: %s" % _stop_hint()
 	return "Fillet: click edges or faces to list them (double-click: the whole board), type a radius and Return. Esc clears the list"
+
+
+func _stop_hint() -> String:
+	if rows.is_empty():
+		return "click one straight edge first"
+	if typing_stop:
+		return "type a distance from the marked start and Return"
+	if stops.is_empty():
+		return "click a stop on a rail face, guide or edge, or type its distance from the marked start"
+	if stops.size() == 1:
+		return "click a second stop, use Stop distance, or type the cut size and Return"
+	return "type a size and Return to cut between the two stops (Esc clears)"
 
 
 func tip() -> String:
 	"""Once edges are listed, the cursor says what to type (H622)."""
 	if rows.is_empty(): return ""
+	if stop_mode: return _stop_hint()
 	return "%s: type a %s, or Return for %s" % [_title(), "size" if profiling() else ("distance" if chamfer else "radius"),
 		ctx.ui.format_length(_default_size())]
 
 
 func vcb_value() -> String:
 	"""The suggestion in the measurements box once edges are listed: Return alone applies it (H622)."""
-	return "" if rows.is_empty() or ctx == null else ctx.ui.format_length(_default_size())
+	return "" if rows.is_empty() or ctx == null or (stop_mode and (typing_stop or stops.is_empty())) else ctx.ui.format_length(_default_size())
 
 
 func enter_pressed() -> void:
 	"""Return with nothing typed applies the suggested size to the listed edges; with nothing listed it does nothing (H622)."""
-	if rows.is_empty() or ctx == null: return
+	if rows.is_empty() or ctx == null or (stop_mode and (typing_stop or stops.is_empty())): return
 	typed("%.12f" % _default_size())
 
 
@@ -96,6 +116,7 @@ func _default_size() -> float:
 
 
 func vcb_label() -> String:
+	if stop_mode and (typing_stop or stops.is_empty()): return "Stop distance"
 	if profiling(): return "Size"
 	return "Distance" if chamfer else "Radius"
 
@@ -109,6 +130,10 @@ func set_variant(id: String) -> void:
 	chamfer = id == "chamfer"
 	profile = {"profile_cut": "cut", "profile_add": "add"}.get(id, "")
 	flip = false
+	if profiling():
+		stop_mode = false
+		typing_stop = false
+		stops = []
 	if ctx == null: return
 	_show_strip()
 	ctx.ui.refresh_hint()
@@ -121,7 +146,7 @@ func toolbar_hint() -> String:
 
 
 func accepts_pair() -> bool:
-	return chamfer or profiling()
+	return (chamfer or profiling()) and not (stop_mode and (typing_stop or stops.is_empty()))
 
 
 func accepts(ch: String) -> bool:
@@ -147,9 +172,12 @@ func busy() -> bool:
 
 
 func reset() -> void:
-	var had := not rows.is_empty()
+	var had := not rows.is_empty() or stop_mode
 	rows = []
 	flip = false
+	stop_mode = false
+	typing_stop = false
+	stops = []
 	_hover = -1
 	if ctx == null: return
 	ctx.view.clear_see_through()
@@ -272,6 +300,8 @@ func remove_row(i: int) -> void:
 	"""The row's remove button."""
 	if i < 0 or i >= rows.size(): return
 	rows.remove_at(i)
+	stops = []
+	typing_stop = false
 	_hover = -1
 	ctx.view.clear_see_through()
 	_show_rows()
@@ -287,9 +317,18 @@ func _show_strip() -> void:
 	"""The active variant's strip at the top right."""
 	var active := ctx.ui.tool_active("fillet")
 	if active:
-		var options := [[{"key": "chamfer", "options": [
-			{"id": "point", "text": "To a point", "tip": "Chamfer one edge across the full width of its narrower face"}]}]]
-		ctx.ui.option_strip("Chamfer", options if chamfer else [], _to_point)
+		var groups := []
+		if chamfer and not stop_mode:
+			groups.append({"key": "chamfer", "options": [
+				{"id": "point", "text": "To a point", "tip": "Chamfer one edge across the full width of its narrower face"}]})
+		if not profiling():
+			groups.append({"key": "stop", "current": "on" if stop_mode else "", "options": [
+				{"id": "on", "text": "Stop at point", "tip": "Stop this chamfer or fillet at a point along one edge"}]})
+		if _picking_stops() and stops.size() < 2:
+			groups.append({"key": "stop_distance", "current": "on" if typing_stop else "", "options": [
+				{"id": "on", "text": "Stop distance", "tip": "Type the next stop distance measured from the marked start of the edge"}]})
+		var options := [groups] if not groups.is_empty() else []
+		ctx.ui.option_strip("Chamfer" if chamfer else "Fillet", options, _strip_action)
 	if not profiling() or not active:
 		ctx.ui.profile_strip([], "", Callable(), Callable(), false, Callable())
 		return
@@ -346,6 +385,7 @@ func _show_rows() -> void:
 	for r in rows: all.append_array(_segments(r))
 	if all.is_empty(): ctx.view.clear_dashed()
 	else: ctx.view.dashed(all, BLUE)
+	if _picking_stops(): _show_stop_lines()
 	ctx.ui.refresh_measurements()
 	ctx.ui.refresh_hint()
 
@@ -441,6 +481,9 @@ func _pick(screen: Vector2) -> Dictionary:
 
 
 func mouse_moved(screen: Vector2) -> void:
+	if _picking_stops():
+		_stop_hover(screen)
+		return
 	var p := _pick(screen)
 	if profiling() and not p.is_empty():
 		_profile_cue(p)
@@ -457,9 +500,15 @@ var _last_added := -1
 
 
 func click(screen: Vector2) -> void:
+	if _picking_stops():
+		var snap := _snap_stop(screen)
+		if not snap.is_empty() and stops.size() < 2:
+			add_stop_at_point(snap.point, snap.get("face", {}))
+		return
 	var p := _pick(screen)
 	_last_added = -1
 	if p.has("edge"): _last_added = _add(_edge_row(p.edge))
+	elif stop_mode: return
 	elif p.has("face"): _last_added = _add(_face_row(p.face))
 	else: return
 	ctx.ui.clear_rejection()
@@ -468,6 +517,7 @@ func click(screen: Vector2) -> void:
 
 
 func double_click(screen: Vector2) -> void:
+	if stop_mode: return
 	"""The whole board: the row the first click added gives way to the board's."""
 	var p := _pick(screen)
 	if p.is_empty(): return
@@ -502,6 +552,16 @@ func typed(txt: String) -> void:
 
 
 func _typed(txt: String) -> void:
+	if _picking_stops() and (typing_stop or stops.is_empty()):
+		var edge: Dictionary = rows[0].edges[0]
+		var a: Vector3 = edge.a
+		var b: Vector3 = edge.b
+		var distance := float(txt)
+		if distance < 0.0 or distance > a.distance_to(b):
+			ctx.ui.show_rejection("Stop distance must lie along the selected edge")
+			return
+		add_stop_at_point(a + (b - a).normalized() * distance)
+		return
 	var name := _title()
 	var spec := _parse(txt)
 	var r: float = spec.size
@@ -516,6 +576,9 @@ func _typed(txt: String) -> void:
 		return
 	if spec.has("angle") and not (spec.angle > 0.0 and spec.angle < 90.0):
 		ctx.ui.show_rejection("Chamfer: the angle must be between 0 and 90 degrees")
+		return
+	if stop_mode:
+		_typed_stopped(spec)
 		return
 	var edges := _unique_edges()
 	var fits := []
@@ -564,6 +627,233 @@ func _typed(txt: String) -> void:
 	reset()
 	if not verify_only and not notes.is_empty():
 		ctx.ui.show_status("%s: left out what won't fit. %s" % [name, "; ".join(notes)])
+
+
+func _strip_action(key: String, id: String) -> void:
+	if key == "stop_distance":
+		typing_stop = not typing_stop
+		_show_rows()
+		return
+	if key == "stop":
+		set_stop_mode(not stop_mode)
+		return
+	_to_point(key, id)
+
+
+func set_stop_mode(on: bool) -> void:
+	if on and not rows.is_empty() and (rows.size() != 1 or rows[0].kind != "edge" or rows[0].edges.size() != 1):
+		ctx.ui.show_rejection("Pick one straight edge for a stopped %s" % ("chamfer" if chamfer else "fillet"))
+		stop_mode = false
+		typing_stop = false
+		stops = []
+		if ctx != null: _show_strip()
+		return
+	stop_mode = on
+	typing_stop = false
+	stops = []
+	if ctx == null: return
+	ctx.view.clear_preview()
+	ctx.view.clear_see_through()
+	_show_rows()
+
+
+func _picking_stops() -> bool:
+	return stop_mode and not profiling() and rows.size() == 1 and rows[0].kind == "edge" and rows[0].edges.size() == 1
+
+
+func add_stop_at_point(point: Vector3, face: Dictionary = {}) -> bool:
+	if not _picking_stops() or stops.size() >= 2: return false
+	var edge: Dictionary = rows[0].edges[0]
+	var a: Vector3 = edge.a
+	var b: Vector3 = edge.b
+	var length := a.distance_to(b)
+	if length < 1e-6: return false
+	var along := (b - a) / length
+	var t := clampf((point - a).dot(along), 0.0, length)
+	var on_edge := a + along * t
+	if on_edge.distance_to(point) > 0.05:
+		ctx.ui.show_rejection("That stop point isn't on the selected edge")
+		return false
+	for existing in stops:
+		if absf(float(existing.t) - t) < 0.01:
+			return false
+	stops.append({"point": on_edge, "t": t, "face": face.duplicate(true) if not face.is_empty() else {}})
+	stops.sort_custom(func(x, y): return float(x.t) < float(y.t))
+	typing_stop = false
+	ctx.ui.clear_rejection()
+	_show_rows()
+	return true
+
+
+func _snap_stop(screen: Vector2) -> Dictionary:
+	if not _picking_stops(): return {}
+	var edge: Dictionary = rows[0].edges[0]
+	var a: Vector3 = edge.a
+	var b: Vector3 = edge.b
+	var length := a.distance_to(b)
+	if length < 1e-6: return {}
+	var along := (b - a) / length
+	# 1. If the cursor hits another board's face, intersect the edge with that face plane (ties the stop to it).
+	var hit := ctx.pick.hit_board(screen)
+	var hit_body: String = hit.get("body", "")
+	if hit_body != "" and hit_body != edge.body and ctx.selection.in_context(hit_body) and not ctx.selection.is_hidden(hit_body):
+		var n := Vector3(hit.normal).normalized()
+		var denom := along.dot(n)
+		if absf(denom) > 1e-5:
+			var t := (Vector3(hit.point) - a).dot(n) / denom
+			if t >= -0.01 and t <= length + 0.01:
+				var face := ctx.model.face_at(hit_body, hit.normal, hit.point)
+				var q := a + along * clampf(t, 0.0, length)
+				var tris := ctx.model.face_triangles(face) if not face.is_empty() else PackedVector3Array()
+				for i in range(0, tris.size() - 2, 3):
+					if Geometry3D.get_closest_point_to_segment(q, tris[i], tris[i + 1]).distance_to(q) < 0.01 or point_in_tri(q, tris[i], tris[i + 1], tris[i + 2]):
+						return {"point": q, "face": face}
+	# 2. If inference snaps to a point or guide near the cursor, project it onto the edge.
+	var pt_snap := ctx.pick.point(screen, "", {}, true)
+	if not pt_snap.is_empty() and pt_snap.get("kind", "") != "":
+		var sp := Vector3(pt_snap.point)
+		var t := (sp - a).dot(along)
+		var q := a + along * clampf(t, 0.0, length)
+		if sp.distance_to(q) <= 1.0 and t >= -0.01 and t <= length + 0.01:
+			return {"point": q, "t": clampf(t, 0.0, length), "face": {}}
+	# 3. Otherwise project the cursor ray directly onto the edge segment.
+	var ray := ctx.pick.ray(screen)
+	var near := Inference.closest_on_segment_to_ray(a, b, ray.origin, ray.direction)
+	var t_ray := clampf((near - a).dot(along), 0.0, length)
+	return {"point": a + along * t_ray, "t": t_ray, "face": {}}
+
+
+func _stop_hover(screen: Vector2) -> void:
+	var snap := _snap_stop(screen)
+	if snap.is_empty():
+		ctx.view.clear_preview()
+		return
+	var edge: Dictionary = rows[0].edges[0]
+	var info := _edge_info(edge)
+	var lines := PackedVector3Array()
+	if not info.is_empty():
+		var points := [snap.point]
+		for stop in stops: points.append(stop.point)
+		for p: Vector3 in points:
+			var tick := 6.0
+			lines.append_array([p, p + Vector3(info.faces[0].into) * tick, p, p + Vector3(info.faces[1].into) * tick])
+	if stops.size() == 1:
+		lines.append_array([Vector3(stops[0].point), Vector3(snap.point)])
+	ctx.view.preview(PackedVector3Array(), "hover", lines, AMBER)
+
+
+func _show_stop_lines() -> void:
+	if not _picking_stops(): return
+	var edge: Dictionary = rows[0].edges[0]
+	var info := _edge_info(edge)
+	if not info.is_empty():
+		var a: Vector3 = edge.a
+		ctx.view.see_through(PackedVector3Array([a, a + Vector3(info.faces[0].into) * 6, a, a + Vector3(info.faces[1].into) * 6]), BLUE)
+	if stops.is_empty(): return
+	var p0: Vector3 = stops[0].point
+	var p1: Vector3 = stops[1].point if stops.size() == 2 else Vector3(edge.b)
+	if stops.size() == 1 and p0.is_equal_approx(p1): p1 = Vector3(edge.a)
+	ctx.view.dashed(PackedVector3Array([p0, p1]), AMBER)
+
+
+func _typed_stopped(spec: Dictionary) -> void:
+	var name := _title()
+	if not _picking_stops():
+		ctx.ui.show_rejection("Pick one straight edge for a stopped %s" % ("chamfer" if chamfer else "fillet"))
+		return
+	if stops.is_empty():
+		ctx.ui.show_rejection("Stopped %s: click at least one stop point along the edge first" % ("chamfer" if chamfer else "fillet"))
+		return
+	var edge: Dictionary = rows[0].edges[0]
+	var info := _edge_info(edge)
+	if edge.has("existing") or info.is_empty() or not _convex(info) or info.faces.any(func(f): return f.curved):
+		ctx.ui.show_rejection("A stopped %s needs a straight outside edge between two flat faces" % ("chamfer" if chamfer else "fillet"))
+		return
+	var a: Vector3 = edge.a
+	var b: Vector3 = edge.b
+	var s0: Dictionary
+	var s1: Dictionary
+	if stops.size() == 2:
+		s0 = stops[0]
+		s1 = stops[1]
+	else:
+		var only_stop: Dictionary = stops[0]
+		if float(only_stop.t) >= float(info.length) - 0.01:
+			s0 = {"point": a, "t": 0.0, "face": {}}
+			s1 = only_stop
+		else:
+			s0 = only_stop
+			s1 = {"point": b, "t": float(info.length), "face": {}}
+	if float(s1.t) - float(s0.t) <= 0.01:
+		ctx.ui.show_rejection("Stopped %s: the stopped section has no length" % ("chamfer" if chamfer else "fillet"))
+		return
+	var target := {"body": edge.body, "a": Geo.arr3(a), "b": Geo.arr3(b)}
+	var r: float = spec.size
+	var action: Dictionary
+	if chamfer:
+		action = {"type": "chamfer", "targets": [target], "size": r}
+		if spec.has("size2"): action.merge({"kind": "distances", "size2": spec.size2})
+		if spec.has("angle"): action.merge({"kind": "angle", "size2": spec.angle})
+		if flip: action["flip"] = true
+	else:
+		action = {"type": "fillet", "targets": [target], "radius": r}
+	if float(s0.t) > 0.01 or not s0.face.is_empty():
+		action["stop_start"] = Geo.arr3(s0.point)
+		if not s0.face.is_empty():
+			action["stop_start_face"] = Geo.face_ref(s0.face.body, s0.face.normal, s0.face.point)
+	if float(s1.t) < float(info.length) - 0.01 or not s1.face.is_empty():
+		action["stop_end"] = Geo.arr3(s1.point)
+		if not s1.face.is_empty():
+			action["stop_end_face"] = Geo.face_ref(s1.face.body, s1.face.normal, s1.face.point)
+	var ss := _setbacks(info, spec)
+	if ss[0] >= info.faces[0].width or ss[1] >= info.faces[1].width:
+		ctx.ui.show_rejection("The cut is wider than the face beside this edge")
+		return
+	var prediction := _stopped_prediction(edge, info, spec, s0.point, s1.point)
+	if ctx.document.append(action, prediction).is_empty(): return
+	last_size[_size_key()] = r
+	reset()
+
+
+func _stopped_prediction(edge: Dictionary, info: Dictionary, spec: Dictionary, p0: Vector3, p1: Vector3) -> Dictionary:
+	var seg_info := info.duplicate(true)
+	seg_info["length"] = p0.distance_to(p1)
+	var ss := _setbacks(seg_info, spec)
+	var it := {"a": p0, "info": seg_info, "s": ss[0], "s1": ss[1]}
+	var tris := ctx.model.triangles(edge.body)
+	if absf(info.faces[0].normal.dot(info.faces[1].normal)) > 0.01: return {}
+	var actual_ends := [p0.distance_to(edge.a) < 0.01, p1.distance_to(edge.b) < 0.01]
+	var ends := [{"kind": "cap" if actual_ends[0] else "stop"}, {"kind": "cap" if actual_ends[1] else "stop"}]
+	tris = _cut(tris, it)
+	# Confirmed mesh triangles are clockwise from outside. Wind each new surface to match.
+	if chamfer:
+		var bevel := _bevel(it, ends)
+		for i in range(0, bevel.size(), 3):
+			tris.append_array([bevel[i], bevel[i + 2], bevel[i + 1]])
+	else:
+		var strip := _strip(it, spec.size, [{"kind": "stop"}, {"kind": "stop"}])
+		var centre_line := p0 + _centre_offset(it, spec.size)
+		for i in range(0, strip.size(), 3):
+			var radial := (strip[i] + strip[i + 1] + strip[i + 2]) / 3.0 - centre_line
+			radial -= Vector3(info.along) * radial.dot(info.along)
+			_facing(tris, strip[i], strip[i + 1], strip[i + 2], -radial)
+	for i in 2:
+		var corner := p0 if i == 0 else p1
+		var direction: Vector3 = info.along * (1.0 if i == 0 else -1.0)
+		if chamfer:
+			if not actual_ends[i]:
+				_facing(tris, corner, corner + Vector3(info.faces[0].into) * ss[0], corner + Vector3(info.faces[1].into) * ss[1], -direction)
+		else:
+			var centre := corner + _centre_offset(it, spec.size)
+			var fan_origin := centre if actual_ends[i] else corner
+			var winding := direction if actual_ends[i] else -direction
+			for k in ARC_STEPS:
+				var a: Vector3 = centre + Vector3(info.faces[0].normal).slerp(info.faces[1].normal, float(k) / ARC_STEPS) * spec.size
+				var b: Vector3 = centre + Vector3(info.faces[0].normal).slerp(info.faces[1].normal, float(k + 1) / ARC_STEPS) * spec.size
+				_facing(tris, fan_origin, a, b, winding)
+	var wave := {"origin": (p0 + p1) * 0.5, "tris": tris,
+		"is_new": false, "bodies": [edge.body], "attach": "drafts"}
+	return {"pieces": [{"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": edge.body, "replace": true}], "wave": wave}
 
 
 func _to_point(_key: String, _id: String) -> void:

@@ -1189,7 +1189,7 @@ class Model(*action_mixins()):
             self.doc.recompute()  # One recompute for the entire affected fit batch.
         cut_stops, taped = [], []
         for _ in range(4):      # a face tie can read a board a tape link moves, and the other way round
-            stops = self.refresh_face_ties()
+            stops = self.refresh_face_ties() + self.refresh_stopped_edges()
             if stops:
                 self.doc.recompute()
             tapes = self.refresh_tape_links()  # tape-measure links re-measure (links.py); it recomputes what it moves

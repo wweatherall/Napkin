@@ -16,7 +16,10 @@ distance on the other face; "angle" reads `size2` as degrees from the reference 
 the window and the worker both work that out from the geometry, never from FreeCAD's face order, which differs by
 edge (probe: probes/H356-chamfer); the worker sets each PartDesign::Chamfer's FlipDirection to match.
 Kind "point" uses the full width of the narrower adjacent face, with an editable triangular Pocket when
-FreeCAD's Chamfer cannot consume that face exactly (H522)."""
+FreeCAD's Chamfer cannot consume that face exactly (H522). Stopped cuts (H717) use a planar corner profile
+ and a native Pocket along a bounded interval of one straight edge. The stop face references are kept in the
+ other board's frame, so moving that board updates the Pocket in the same undo transaction."""
+import json
 import math
 
 import FreeCAD as App
@@ -42,8 +45,16 @@ CONTRACTS = [{
         "targets": {"required": True, "kind": "[EdgeRef]",
                     "description": "Edges to round, each {body, a, b}: two points on it in model mm."},
         "radius": {"required": True, "kind": "number", "unit": "length", "min": 0.001},
+        "stop_start": {"required": False, "kind": "Point",
+                       "description": "Optional start stop point on the edge in model mm (stops the fillet here)."},
+        "stop_end": {"required": False, "kind": "Point",
+                     "description": "Optional end stop point on the edge in model mm (stops the fillet here)."},
+        "stop_start_face": {"required": False, "kind": "FaceRef",
+                            "description": "Optional face the start stop meets (re-resolved on rebuild)."},
+        "stop_end_face": {"required": False, "kind": "FaceRef",
+                          "description": "Optional face the end stop meets (re-resolved on rebuild)."},
     },
-    "refers_to": [],
+    "refers_to": ["stop_start_face.body", "stop_end_face.body"],
     "creates": ["id"],
     "tool": "viewport/tools/fillet_tool.gd",
 }, {
@@ -58,8 +69,16 @@ CONTRACTS = [{
                   "description": "kind distances: the distance on the other face; kind angle: degrees from the reference face (under 90)."},
         "flip": {"required": False, "kind": "bool", "default": False,
                  "description": "Measure size on the other face."},
+        "stop_start": {"required": False, "kind": "Point",
+                       "description": "Optional start stop point on the edge in model mm (stops the chamfer here)."},
+        "stop_end": {"required": False, "kind": "Point",
+                     "description": "Optional end stop point on the edge in model mm (stops the chamfer here)."},
+        "stop_start_face": {"required": False, "kind": "FaceRef",
+                            "description": "Optional face the start stop meets (re-resolved on rebuild)."},
+        "stop_end_face": {"required": False, "kind": "FaceRef",
+                          "description": "Optional face the end stop meets (re-resolved on rebuild)."},
     },
-    "refers_to": [],
+    "refers_to": ["stop_start_face.body", "stop_end_face.body"],
     "creates": ["id"],
     "tool": "viewport/tools/fillet_tool.gd",
 }]
@@ -699,6 +718,8 @@ class FilletActions:
     def op_fillet(self, op):
         """Round the target edges at `radius` (T108, I94): one PartDesign::Fillet per board, edges found by
         geometry at every rebuild (A03); a radius FreeCAD can't make rejects the op, saying which and why."""
+        if self._is_stopped(op):
+            return self._apply_stopped(op, is_chamfer=False)
         radius = float(op["radius"])
         targets = op["targets"]
         if not targets:
@@ -988,6 +1009,8 @@ class FilletActions:
         kind = op.get("kind", "equal")
         if kind == "point":
             return self._chamfer_to_point(op)
+        if self._is_stopped(op):
+            return self._apply_stopped(op, is_chamfer=True)
         if "size" not in op:
             raise OpError("a chamfer needs a distance")
         size = float(op["size"])
@@ -1081,3 +1104,279 @@ class FilletActions:
             else:
                 raise OpError("an edge to chamfer isn't there any more", about=[ref["body"]])
         return names
+
+    # ---------------- stopped chamfer and fillet (H717, T497) ----------------
+
+    @staticmethod
+    def _is_stopped(op):
+        return any(op.get(k) is not None for k in ("stop_start", "stop_end", "stop_start_face", "stop_end_face"))
+
+    @staticmethod
+    def _stop_offset_from_point(p_local, start, along, length, label, bid):
+        rel = p_local - start
+        t = rel.dot(along)
+        perp = (rel - along * t).Length
+        if perp > EDGE_TOL:
+            raise OpError(f"a stop point isn't on that edge of {label}", about=[bid])
+        if t < -EDGE_TOL or t > length + EDGE_TOL:
+            raise OpError(f"a stop point lies past the end of that edge of {label}", about=[bid])
+        return max(0.0, min(length, t))
+
+    def _stop_offset_from_face(self, face_ref, fr, start, along, length, label, bid):
+        if face_ref["body"] == bid:
+            raise OpError("a stop must meet another board", about=[bid])
+        _, face, wanted = self.resolve_face(face_ref)
+        u0, u1, v0, v1 = face.ParameterRange
+        n_world = face.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
+        if n_world.dot(wanted) < 0:
+            n_world = n_world * -1
+        fp = fr.pt(face.Surface.Position)
+        fn = fr.dir(n_world)
+        denom = along.dot(fn)
+        if abs(denom) < 1e-6:
+            raise OpError(f"that stop face is parallel to the edge of {label}", about=[bid])
+        t = (fp - start).dot(fn) / denom
+        if t < -EDGE_TOL or t > length + EDGE_TOL:
+            raise OpError(f"that stop face doesn't meet the edge of {label}", about=[bid])
+        from plane_fit import _frame_to_world
+        hit, _ = _frame_to_world(fr, start + along * t, fn)
+        if face.distToShape(Part.Vertex(hit))[0] > EDGE_TOL:
+            raise OpError(f"that stop face doesn't meet the edge of {label}", about=[bid])
+        return max(0.0, min(length, t))
+
+    def _resolve_stopped_range(self, op, edge, fr, label, bid):
+        start, end = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+        length = (end - start).Length
+        if length < TOL:
+            raise OpError(f"an edge of {label} has no length", about=[bid])
+        # The journal names which end is the start, independent of OCC vertex order.
+        ref = op["targets"][0]
+        if (fr.pt(vec(ref["b"])) - fr.pt(vec(ref["a"]))).dot(end - start) < 0:
+            start, end = end, start
+        along = (end - start) / length
+        start_point, end_point = op.get("stop_start"), op.get("stop_end")
+        start_face, end_face = op.get("stop_start_face"), op.get("stop_end_face")
+        s0 = 0.0
+        s1 = length
+        if start_face is not None:
+            s0 = self._stop_offset_from_face(start_face, fr, start, along, length, label, bid)
+        elif start_point is not None:
+            s0 = self._stop_offset_from_point(fr.pt(vec(start_point)), start, along, length, label, bid)
+        if end_face is not None:
+            s1 = self._stop_offset_from_face(end_face, fr, start, along, length, label, bid)
+        elif end_point is not None:
+            s1 = self._stop_offset_from_point(fr.pt(vec(end_point)), start, along, length, label, bid)
+        if s1 - s0 <= EDGE_TOL:
+            raise OpError(f"the stopped section on {label} has no length", about=[bid])
+        return start, along, length, s0, s1
+
+    @staticmethod
+    def _make_stopped_sketch(body, origin, along, label, *, chamfer=True, a=None, b=None,
+                             radius=None, n0=None):
+        sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+        sketch.Label = label
+        rotation = App.Rotation(App.Vector(0, 0, 1), -along)
+        sketch.Placement = App.Placement(origin, rotation)
+        inv = rotation.inverted()
+        if chamfer:
+            pa = inv.multVec(a)
+            pb = inv.multVec(b)
+            pts = [App.Vector(0, 0, 0), App.Vector(pa.x, pa.y, 0), App.Vector(pb.x, pb.y, 0)]
+            sketch.addGeometry([Part.LineSegment(pts[i], pts[(i + 1) % 3]) for i in range(3)], False)
+            sketch.addConstraint([Sketcher.Constraint("Coincident", i, 2, (i + 1) % 3, 1) for i in range(3)])
+        else:
+            t0 = a
+            t1 = b
+            c = t0 - n0 * radius
+            mid_dir = (App.Vector(0, 0, 0) - c)
+            if mid_dir.Length < TOL:
+                raise OpError("cannot build a stopped fillet profile on that corner")
+            mid_dir.normalize()
+            mid = c + mid_dir * radius
+            p0 = App.Vector(0, 0, 0)
+            pt0 = inv.multVec(t0)
+            pt1 = inv.multVec(t1)
+            pmid = inv.multVec(mid)
+            sketch.addGeometry([
+                Part.LineSegment(p0, App.Vector(pt0.x, pt0.y, 0)),
+                Part.Arc(App.Vector(pt0.x, pt0.y, 0), App.Vector(pmid.x, pmid.y, 0), App.Vector(pt1.x, pt1.y, 0)),
+                Part.LineSegment(App.Vector(pt1.x, pt1.y, 0), p0),
+            ], False)
+            sketch.addConstraint([Sketcher.Constraint("Coincident", i, 2, (i + 1) % 3, 1) for i in range(3)])
+        return sketch
+
+    def _apply_stopped(self, op, is_chamfer):
+        """Build a stopped chamfer or fillet as an editable native PartDesign::Pocket along a straight edge
+        between two flat faces (H717, T497). Changing Sketch.Placement.Base or Pocket.Length in Properties edits
+        the stop point and length directly."""
+        targets = op["targets"]
+        if len(targets) != 1:
+            raise OpError(f"Pick one straight edge for a stopped {'chamfer' if is_chamfer else 'fillet'}")
+        ref = targets[0]
+        bid = ref["body"]
+        board = self.body(bid)
+        label = board_label(bid)
+        body, fr = self.edit_solid(board, label)
+        site = begin_source_edit(body)
+        holes = self.holes_off(body)
+        base = body.Tip
+        shape = base.Shape
+        try:
+            name = self.fillet_edges(shape, [ref], fr)[0]
+        except OpError as e:
+            raise self.hole_edge_refusal(body, holes, [ref], fr) or e
+        edge = shape.getElement(name)
+        faces = self.chamfer_faces(shape, edge)
+        if not faces or faces[0]["into"].dot(faces[1]["normal"]) >= -TOL:
+            what = "chamfer" if is_chamfer else "fillet"
+            raise OpError(f"A stopped {what} needs a straight outside edge between two flat faces", about=[bid])
+
+        start, along, edge_len, s0, s1 = self._resolve_stopped_range(op, edge, fr, label, bid)
+        cut_len = s1 - s0
+        vol_before = shape.Volume
+
+        if is_chamfer:
+            kind = op.get("kind", "equal")
+            if "size" not in op:
+                raise OpError("a chamfer needs a distance", about=[bid])
+            size = float(op["size"])
+            second = op.get("size2")
+            flip = bool(op.get("flip", False))
+            if kind not in ("equal", "distances", "angle"):
+                raise OpError(f"unknown chamfer kind {kind}", about=[bid])
+            if kind != "equal" and second is None:
+                raise OpError(f"a chamfer of kind {kind} needs size2", about=[bid])
+            size2 = float(second) if kind == "distances" else None
+            angle = float(second) if kind == "angle" else None
+            if angle is not None and not 0.0 < angle < 90.0:
+                raise OpError("a chamfer's angle must be between 0 and 90 degrees", about=[bid])
+            other = self.chamfer_second(size, size2, angle, faces)
+            d0, d1 = (other, size) if flip else (size, other)
+            a = faces[0]["into"] * d0
+            b = faces[1]["into"] * d1
+            feat_label = f"Stopped {chamfer_label(size, size2, angle).lower()}"
+            sketch = self._make_stopped_sketch(body, start + along * s0, along, "Stopped chamfer profile",
+                                               chamfer=True, a=a, b=b)
+        else:
+            radius = float(op["radius"])
+            turn = math.acos(max(-1.0, min(1.0, faces[0]["normal"].dot(faces[1]["normal"]))))
+            setback = radius * math.tan(turn * 0.5)
+            a = faces[0]["into"] * setback
+            b = faces[1]["into"] * setback
+            feat_label = f"Stopped {fillet_label(radius).lower()}"
+            sketch = self._make_stopped_sketch(body, start + along * s0, along, "Stopped fillet profile",
+                                               chamfer=False, a=a, b=b, radius=radius, n0=faces[0]["normal"])
+
+        for offset, face in zip((a, b), faces):
+            width = max((v.Point - start).dot(face["into"]) for v in face["face"].Vertexes)
+            if offset.Length >= width - EDGE_TOL:
+                raise OpError(f"the cut is wider than the face beside the edge of {label}", about=[bid])
+        feat = self.pd_pocket(body, sketch, cut_len, feat_label, oid=op["id"], after_pattern=True)
+        add_props(
+            feat,
+            SSStopped=True,
+            SSStopKind="chamfer" if is_chamfer else "fillet",
+            SSStopStart=float(s0),
+            SSStopEnd=float(s1),
+            SSStopSource=bid,
+            SSStopOrigin=start,
+            SSStopDirection=along,
+            SSStopEdgeLength=edge_len,
+            SSStopStartFace=self._local_stop_face(op.get("stop_start_face")),
+            SSStopEndFace=self._local_stop_face(op.get("stop_end_face")),
+        )
+        for prop in ("SSStopStart", "SSStopEnd", "SSStopOrigin", "SSStopDirection", "SSStopEdgeLength"):
+            feat.setEditorMode(prop, 1)
+        self.doc.recompute()
+        if not feat.isValid() or feat.Shape.isNull() or not feat.Shape.isValid() or len(feat.Shape.Solids) != 1 or feat.Shape.Volume >= vol_before - 1e-6:
+            what = "chamfer" if is_chamfer else "fillet"
+            raise OpError(f"FreeCAD couldn't cut the stopped {what} on {label}", about=[bid])
+
+        self.holes_on(body, bid, holes)
+        finish_source_edit(self, body, site)
+        changed = []
+        self.add_edited(changed, bid, body, board)
+        return changed
+
+    def _local_stop_face(self, ref):
+        """Record a tied face in its board's frame, so a later Move can find it again."""
+        if not ref:
+            return ""
+        import plane_fit
+        target, _, _ = self.resolve_face(ref)
+        point, normal = plane_fit._target_local_plane(target, vec(ref["point"]), vec(ref["normal"]))
+        return json.dumps({"body": ref["body"], "point": list(point), "normal": list(normal)})
+
+    def _live_stop(self, saved, boards, fr, origin, along, length):
+        import plane_fit
+        ref = json.loads(saved)
+        target = boards.get(ref["body"])
+        if target is None:
+            return None
+        point, normal = plane_fit._frame_to_world(
+            plane_fit._target_frame(target), vec(ref["point"]), vec(ref["normal"]))
+        faces = [(p, n) for p, n in plane_fit.planar_faces(target) if n.dot(normal) > 0.999]
+        if not faces:
+            return None
+        p, n = min(faces, key=lambda item: abs((item[0] - point).dot(item[1])))
+        local_normal = fr.dir(n)
+        denom = along.dot(local_normal)
+        if abs(denom) < 1e-6:
+            return None
+        distance = (fr.pt(p) - origin).dot(local_normal) / denom
+        if not -EDGE_TOL <= distance <= length + EDGE_TOL:
+            return None
+        # A face that has moved sideways off the edge is no longer a stop.
+        world_hit, _ = plane_fit._frame_to_world(fr, origin + along * distance, local_normal)
+        if not any(f.Surface.TypeId == "Part::GeomPlane" and f.normalAt(0, 0).dot(n) > 0.999 and
+                   f.distToShape(Part.Vertex(world_hit))[0] <= EDGE_TOL
+                   for f in self.world_shape(target).Faces):
+            return None
+        return max(0.0, min(length, distance))
+
+    def refresh_stopped_edges(self):
+        """Update square stops after linked boards move. A broken tie freezes at its last usable length."""
+        changed = []
+        pockets = [p for p in self.doc.findObjects(Type="PartDesign::Pocket")
+                   if getattr(p, "SSStopped", False) and (p.SSStopStartFace or p.SSStopEndFace)]
+        if not pockets:
+            return changed
+        boards = self.bodies()
+        for pocket in pockets:
+            source = boards.get(pocket.SSStopSource)
+            if source is None:
+                continue
+            body, fr = self.edit_frame(source)
+            sketch = pocket.Profile[0]
+            origin, along = pocket.SSStopOrigin, pocket.SSStopDirection
+            pose = sketch.Placement
+            old_start = (pose.Base - origin).dot(along)
+            old_end = old_start + pocket.Length.Value
+            offsets = [old_start, old_end]
+            for i, prop in enumerate(("SSStopStartFace", "SSStopEndFace")):
+                saved = getattr(pocket, prop)
+                if not saved:
+                    continue
+                distance = self._live_stop(saved, boards, fr, origin, along, pocket.SSStopEdgeLength)
+                if distance is None:
+                    setattr(pocket, prop, "")
+                else:
+                    offsets[i] = distance
+            start, end = offsets
+            if end - start <= EDGE_TOL:
+                pocket.SSStopStartFace = pocket.SSStopEndFace = ""
+                continue
+            if abs(start - old_start) < TOL and abs(end - old_end) < TOL:
+                continue
+            sketch.Placement = App.Placement(pose.Base + along * (start - old_start), pose.Rotation)
+            pocket.Length = end - start
+            self.doc.recompute()
+            if not pocket.isValid() or pocket.Shape.isNull() or not pocket.Shape.isValid() or len(pocket.Shape.Solids) != 1:
+                sketch.Placement = pose
+                pocket.Length = old_end - old_start
+                pocket.SSStopStartFace = pocket.SSStopEndFace = ""
+                self.doc.recompute()
+                continue
+            pocket.SSStopStart, pocket.SSStopEnd = start, end
+            self.add_edited(changed, pocket.SSStopSource, body, source)
+        return changed

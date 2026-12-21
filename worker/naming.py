@@ -101,6 +101,9 @@ def step_of(feat, index):
     detail, mm = "", []
     if getattr(feat, "SSChamferToPoint", False):
         label = "Chamfer to a point"
+    elif getattr(feat, "SSStopped", False):
+        label = "Stopped chamfer" if feat.SSStopKind == "chamfer" else "Stopped fillet"
+        detail, mm = "length {0}", [_length(feat.Length)]
     elif t == "PartDesign::Pad":
         mm = [_length(feat.Length)]
         if index == 0:
@@ -258,7 +261,8 @@ class ModelNames:
             return self._geometry[definition.Name]
         extrusions = {o.SSOp: o for o in getattr(definition, "Group", [])
                       if o.TypeId in ("Part::Extrusion", "PartDesign::Pad", "PartDesign::Pocket") and getattr(o, "SSOp", "")
-                      and not getattr(o, "SSChamferToPoint", False)}
+                      and not getattr(o, "SSChamferToPoint", False)
+                      and not getattr(o, "SSStopped", False)}
         steps, features = {}, []
         base_name = "Board"
         for oid, ext in sorted(extrusions.items(), key=lambda pair: self.order.get(pair[0], -1)):
@@ -289,7 +293,7 @@ class ModelNames:
         for i, feat in enumerate(shape_chain(definition)):
             oid = getattr(feat, "SSOp", "")
             label = step_of(feat, i)["label"] if oid and oid not in steps else ""
-            if label in ("Round edges", "Chamfer edges", "Chamfer to a point", "Edge profile", "Loft", "Sweep"):
+            if label in ("Round edges", "Chamfer edges", "Chamfer to a point", "Stopped chamfer", "Stopped fillet", "Edge profile", "Loft", "Sweep"):
                 steps[oid] = label
         description = base_name
         if features:

@@ -5,6 +5,7 @@ extends RefCounted
 
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
+const HoleChecks := preload("res://tests/quick/hole_tool.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
@@ -456,4 +457,74 @@ func _edit_afterwards_steps(tool, b1: String) -> void:
 		and str(along.get("notes", [])).contains("smoothly"), along.get("notes", []))
 	harness._ok("T282 a tangent line is smooth, so it has nothing to round; a square edge isn't", m.tools["fillet"]._smooth(tangent)
 		and not m.tools["fillet"]._smooth(square))
+
+	# H717: Stopped chamfers and fillets ("Stop at point" in the option strip)
+	await harness._fresh("stopped_chamfer", harness._plank(1, Vector3.ZERO, Vector3(80, 20, 400))
+		+ harness._plank(2, Vector3(80, 0, 40), Vector3(200, 20, 60))
+		+ [{"id": "g1", "type": "guide", "point": [80, 0, 300]}])
+	await harness._view(Vector3(40, 10, 200), -20, -45, 1.5)
+	var sb1 := harness.id("b1")
+	var sedge := {"body": sb1, "a": Vector3(80, 0, 0), "b": Vector3(80, 0, 400)}
+	var sbase_tris: int = m.pres.body_tris[sb1].size()
+	var sbase_vol := HoleChecks._volume(m.pres.body_tris[sb1])
+	m.set_tool("select")
+	m.sel.set_parts([sedge], [])
+	await harness._key(KEY_F)
+	tool.set_variant("chamfer")
+	var stop_btn: BaseButton = m.ui.option_button("stop", "on")
+	harness._ok("H717 Chamfer offers Stop at point in its strip", stop_btn != null)
+	if stop_btn == null: return
+	stop_btn.pressed.emit()
+	await harness._type("100\n")
+	var distance_btn: BaseButton = m.ui.option_button("stop_distance", "on")
+	harness._ok("H717 first typed distance places a stop", tool.stops.size() == 1 and distance_btn != null)
+	if distance_btn == null: return
+	distance_btn.pressed.emit()
+	await harness._type("300\n")
+	harness._ok("H717 second typed distance places a stop", tool.stops.size() == 2)
+	before = m.doc.ops.size()
+	m.rejections.last_reject_note = ""
+	m.doc.test_delay_ms = 400
+	await harness._type("6\n")
+	var sop: Dictionary = m.doc.ops.back() if m.doc.ops.size() > before else {}
+	harness._ok("H717 typing 6 sends a stopped chamfer op with stop_start and stop_end",
+		m.doc.ops.size() == before + 1 and sop.get("type") == "chamfer"
+		and sop.has("stop_start") and sop.has("stop_end")
+		and is_equal_approx(float(sop.stop_start[2]), 100.0) and is_equal_approx(float(sop.stop_end[2]), 300.0), sop)
+	var cut_volume := sbase_vol - HoleChecks._volume(m.pres.body_tris[sb1])
+	harness._ok("H717 stopped chamfer draft removes the predicted 3600 mm³", absf(cut_volume - 3600) < 1.0, cut_volume)
+	await harness._wait_wave()
+	harness._ok("H717 stopped chamfer draft matches confirmed volume", absf(sbase_vol - HoleChecks._volume(m.pres.body_tris[sb1]) - cut_volume) < 1.0)
+	harness._ok("H717 FreeCAD confirms stopped chamfer with no rejection",
+		m.rejections.last_reject_note == "" and m.pres.body_tris[sb1].size() > sbase_tris,
+		[m.rejections.last_reject_note, m.pres.body_tris[sb1].size(), sbase_tris])
+	m.undo(); await harness._wait_wave()
+
+	# Stopped fillet on the same edge, using the rail face and a guide point.
+	m.set_tool("select")
+	m.sel.set_parts([sedge], [])
+	await harness._key(KEY_F)
+	tool.set_variant("fillet")
+	m.ui.option_button("stop", "on").pressed.emit()
+	await harness._click_at(Vector3(240, 10, 100))
+	harness._ok("H717 a rail face click places a tied stop", tool.stops.size() == 1
+		and not tool.stops[0].face.is_empty(), tool.stops)
+	await harness._click_at(Vector3(80, 0, 300))
+	harness._ok("H717 a guide point click places the second stop", tool.stops.size() == 2
+		and absf(float(tool.stops[1].point.z) - 300.0) < 0.01, tool.stops)
+	before = m.doc.ops.size()
+	m.rejections.last_reject_note = ""
+	m.doc.test_delay_ms = 400
+	await harness._type("5\n")
+	sop = m.doc.ops.back() if m.doc.ops.size() > before else {}
+	harness._ok("H717 typing 5 in Fillet stop mode sends a stopped fillet op",
+		m.doc.ops.size() == before + 1 and sop.get("type") == "fillet"
+		and sop.has("stop_start_face") and sop.has("stop_end"), sop)
+	cut_volume = sbase_vol - HoleChecks._volume(m.pres.body_tris[sb1])
+	await harness._wait_wave()
+	var actual_cut := sbase_vol - HoleChecks._volume(m.pres.body_tris[sb1])
+	harness._ok("H717 stopped fillet draft matches confirmed volume within facet tolerance", absf(cut_volume - actual_cut) < 120.0, [cut_volume, actual_cut])
+	harness._ok("H717 FreeCAD confirms stopped fillet with no rejection",
+		m.rejections.last_reject_note == "" and m.pres.body_tris[sb1].size() > sbase_tris,
+		[m.rejections.last_reject_note, m.pres.body_tris[sb1].size(), sbase_tris])
 	m.set_tool("select")
