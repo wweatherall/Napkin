@@ -134,7 +134,7 @@ func key(e: InputEventKey) -> bool:
 	if e.keycode == KEY_TAB and state.get("active", false) and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed:
 		var dir := -1 if e.shift_pressed else 1
 		if mirror and state.get("cut", {}).is_empty():
-			var order := ["mirror_plane", "inside", "middle", "outside"]
+			var order := _mirror_snap_order()
 			var idx := order.find(mirror_snap)
 			if idx < 0: idx = 0
 			mirror_snap = order[(idx + dir + order.size()) % order.size()]
@@ -329,6 +329,29 @@ static func _hold_marker_snap(mode: String, target_kind: String) -> String:
 	if mode == "middle": return "midpoint"
 	if mode in ["inside", "outside"]: return "on face"
 	return target_kind
+
+
+func _mirror_snap_order() -> Array[String]:
+	"""Mirror's Tab cycle without duplicate hold positions (e.g. mirror_plane and inside coincide on a grabbed face)."""
+	var base: Array[String] = ["mirror_plane", "inside", "middle", "outside"]
+	if state.get("mir_face", "") != "":
+		return base
+	var ax: int = state.get("mir_ax", state.get("face_ax", 0))
+	var ref: Vector3 = state["ref"]
+	var dest_pt: Vector3 = state.get("dest", ref + state.get("vec", Vector3.ZERO))
+	var out: Array[String] = []
+	var seen: Array[float] = []
+	for mode in base:
+		var h: float = _hold_point_on_axis(mode, ax, dest_pt[ax])[ax]
+		var dup := false
+		for v in seen:
+			if absf(v - h) < 0.01:
+				dup = true
+				break
+		if dup: continue
+		seen.append(h)
+		out.append(mode)
+	return out if not out.is_empty() else base
 
 
 func _mirror_axis_and_plane() -> Array:

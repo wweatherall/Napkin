@@ -135,6 +135,45 @@ func run() -> void:
 
 	await _axes_lines_and_along_edge()
 	await _journal_drawings()
+	await _check_guide_grid_crossings()
+
+
+func _check_guide_grid_crossings() -> void:
+	"""H710 (William 202014): a guide line crossing the face grid snaps as guide crossing (including inside a row),
+	and only crossings near the pointer catch."""
+	await harness._fresh("guide_grid_crossings", [
+		{"id": "r1", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "corner": [0, 0], "size": [50.8, 152.4]},
+		{"id": "p1", "type": "push", "face": {"body": "r1", "normal": [0, 0, 1], "point": [25.4, 76.2, 0]}, "distance": 2032.0},
+		{"id": "g1", "type": "guide", "point": [50.8, 12.7, 1955.8], "direction": [0.0, 0.0, -1.0]},
+	])
+	if not await harness._wait_confirm(): return
+	var b1 := harness.id("b1")
+	m.doc.add_op("move", {"targets": [b1], "vector": [0, 0, -200], "copy": true, "count": 2, "divide": true,
+		"new_ids": ["b2_row", "b3_row"], "selection": false})
+	if not await harness._wait_confirm(): return
+	await harness._view(Vector3(50.8, 25.4, 1960.0), 90.0, 0.0, 0.35)
+	await harness._frames(2)
+	await harness.get_tree().physics_frame
+	m.sel.enter_context_of(b1)
+	var old_pin: float = Inference.grid_pinned
+	Inference.pin_grid(10.0)
+	var cross_s := harness._screen_of(Vector3(50.8, 12.7, 1960.0), Vector2.ZERO)
+	var cross_hit: Dictionary = m.pick(cross_s)
+	if not cross_hit.get("hit", false) or cross_hit.get("body", "") == "":
+		cross_hit = {"hit": true, "point": Vector3(50.8, 12.7, 1960.0), "normal": Vector3(1, 0, 0), "body": b1, "rect": ""}
+	var cross := m.snap(cross_hit, cross_s)
+	var off_s := harness._screen_of(Vector3(50.8, 12.7, 1955.0), Vector2.ZERO)
+	var off_hit: Dictionary = m.pick(off_s)
+	if not off_hit.get("hit", false) or off_hit.get("body", "") == "":
+		off_hit = {"hit": true, "point": Vector3(50.8, 12.7, 1955.0), "normal": Vector3(1, 0, 0), "body": b1, "rect": ""}
+	var off_cross := m.snap(off_hit, off_s)
+	Inference.pin_grid(old_pin)
+	m.sel.leave_context()
+	harness._ok("H710: vertical guide on a rail face inside a row crosses the face grid as guide crossing",
+		cross.get("snap", "") == "guide crossing" and cross.get("point", Vector3.ZERO).distance_to(Vector3(50.8, 12.7, 1960.0)) < 0.01,
+		cross)
+	harness._ok("H710: mid-way between grid lines on the guide snaps as on guide, not a distant grid crossing",
+		off_cross.get("snap", "") == "on guide", off_cross)
 
 
 func _journal_drawings() -> void:

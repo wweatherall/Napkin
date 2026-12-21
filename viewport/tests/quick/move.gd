@@ -878,6 +878,26 @@ func _check_tab_snap_cycling() -> void:
 		and mirror_remembered and mirror_cleared,
 		[mirror_start_ok, mirror_in_box, mirror_remembered, mirror_cleared])
 
+	# H710 (William 202603): grabbing a board's right face in Mirror drops the duplicate inside step.
+	await harness._fresh("move_mirror_face_tab", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)))
+	await harness._view(Vector3(150, 25, 9), 75, -15, 0.9)
+	await harness._grab(Vector3(100, 25, 9))
+	await harness._key(KEY_M)
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(350, 25, 9), 4)
+	var m_modes := [tool.mirror_snap]
+	for _i in 3:
+		await harness._key(KEY_TAB)
+		m_modes.append(tool.mirror_snap)
+	await harness._key_state(KEY_SHIFT, true)
+	await harness._key(KEY_TAB)
+	await harness._key_state(KEY_SHIFT, false)
+	var m_back: String = tool.mirror_snap
+	await harness._key(KEY_ESCAPE)
+	harness._ok("H710: Mirror Tab cycle on a grabbed face skips duplicate inside (mirror_plane -> middle -> outside -> mirror_plane)",
+		m_modes == ["mirror_plane", "middle", "outside", "mirror_plane"] and m_back == "outside",
+		[m_modes, m_back])
+
 	# Down arrow locks Move perpendicular to the grabbed face.
 	await harness._fresh("move_perp", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)))
 	await harness._view(Vector3(50, 25, 0), -30, -50, 1.2)

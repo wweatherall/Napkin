@@ -31,8 +31,8 @@ const SNAP_PRIORITY := {
 	"centre": 2,
 	"guide crossing": 3,
 	"on edge": 4,
-	"on guide": 5,
-	"grid": 6,
+	"on guide": 6,
+	"grid": 7,
 }
 const CROSSING_TOL := 0.002     # mm: only intersecting geometry, with room for mesh/ray roundoff
 const GRID_CATCH := 1.0 / 3.0   # tunable: How close, as a fraction of the grid step, a point must be to a grid line to snap to it. (T393)
@@ -185,8 +185,9 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	var plane := {"n": p.normal, "p": p.point} if picked else {}
 	var curved: bool = picked and str(p.get("body", "")) != "" and _is_curved_face(p, screen)
 	var step := _surface_step(p) if picked and _grid_on() else grid
-	var cands := _collect_point_candidates(screen, "", plane, true, {}, p.get("ground", not picked), curved, step)
-	if picked and _grid_on() and (pres == null or pres.get("grid") == null or pres.grid.is_grid_visible(p.get("ground", false))):
+	var grid_on: bool = picked and _grid_on() and (pres == null or pres.get("grid") == null or pres.grid.is_grid_visible(p.get("ground", false)))
+	var cands := _collect_point_candidates(screen, "", plane, true, {}, p.get("ground", not picked), curved, step, grid_on)
+	if grid_on:
 		cands.append_array(_collect_grid_candidates(p, step))
 	var winner := _score_candidates(cands, screen, true)
 	if winner.is_empty(): return p
@@ -338,7 +339,7 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 	return {} if snap_held.call() else _score_candidates(_collect_point_candidates(screen, exclude, plane, with_rects, not_on, free_guides), screen, true)
 
 
-func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictionary, with_rects: bool, not_on: Dictionary, free_guides: bool, curved_face := false, step := grid) -> Array:
+func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictionary, with_rects: bool, not_on: Dictionary, free_guides: bool, curved_face := false, step := grid, grid_on := false) -> Array:
 	var cands := []
 	var geom: Dictionary = pres.visible_snap_geometry(exclude, with_rects, sel)
 	var edges: Dictionary = geom.edges; var arc_midpoints: Dictionary = geom.arc_midpoints
@@ -357,6 +358,7 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 
 	var guides: Array[Dictionary] = pres.guide_layer.visible_guides() if pres.get("guide_layer") != null else []
 	var guide_lines: Array[Dictionary] = []
+	var guide_nears: Array[Vector3] = []
 	for guide in guides:
 		if guide.direction == Vector3.ZERO:
 			if guide_keep.call(guide.point): cands.append({"point": guide.point, "kind": "endpoint", "body": ""})
@@ -365,15 +367,18 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 		var near := closest_on_segment_to_ray(guide.point - guide.direction * ext, guide.point + guide.direction * ext, o, d)
 		var sp: Variant = _screen_pos(near)
 		if sp == null or (sp as Vector2).distance_to(screen) >= maxf(snap_px, edge_px): continue
-		guide_lines.append(guide)
 		if not guide_plane.is_empty():
 			var slope: float = guide.direction.dot(guide_plane.n)
 			if absf(slope) > 1e-6: near = guide.point + guide.direction * clampf((guide_plane.p - guide.point).dot(guide_plane.n) / slope, -ext, ext)
+		guide_lines.append(guide)
+		guide_nears.append(near)
 		if guide_keep.call(near): cands.append({"point": near, "kind": "on guide", "body": ""})
 	if not guide_lines.is_empty():
 		var crossing_edges := edges.values()
 		if not with_rects: crossing_edges.append_array(geom.rect_edges)
 		cands.append_array(_collect_guide_crossing_candidates(guide_lines, crossing_edges, guide_keep))
+		if grid_on and not guide_plane.is_empty() and step > 0.0:
+			cands.append_array(_collect_guide_grid_crossings(guide_lines, guide_nears, guide_plane, step, guide_keep))
 
 	for bid in edges:
 		var segs: PackedVector3Array = edges[bid]
@@ -645,6 +650,28 @@ func _collect_guide_crossing_candidates(line_guides: Array[Dictionary], edges: A
 	return candidates
 
 
+func _collect_guide_grid_crossings(line_guides: Array[Dictionary], nears: Array[Vector3], plane: Dictionary, step: float, keep: Callable) -> Array:
+	"""Snap points where a nearby guide line crosses a nearby grid line on the picked plane (only k0±1 to avoid clutter)."""
+	var candidates := []
+	var n: Vector3 = plane.n
+	for idx in line_guides.size():
+		var line := line_guides[idx]
+		var near := nears[idx]
+		var dir: Vector3 = line.direction
+		for i in 3:
+			if absf(n[i]) >= 0.5 or absf(dir[i]) <= 1e-6: continue
+			var k0 := roundf(near[i] / step)
+			for dk in [-1.0, 0.0, 1.0]:
+				var val: float = (k0 + dk) * step
+				if absf(near[i] - val) > step * GRID_CATCH: continue
+				var t: float = (val - line.point[i]) / dir[i]
+				if absf(t) > Guides.GUIDE_EXTENT + CROSSING_TOL: continue
+				var crossing: Vector3 = line.point + dir * t
+				if keep.call(crossing):
+					candidates.append({"point": crossing, "kind": "guide crossing", "body": "", "pri": 5, "is_point": true})
+	return candidates
+
+
 static func _line_crossing(guide: Dictionary, origin: Vector3, direction: Vector3, length := INF) -> Variant:
 	var a: Vector3 = guide.direction; var cross := a.cross(direction); var den := cross.length_squared()
 	if den < 1e-12: return null
@@ -662,9 +689,10 @@ func _score_candidates(cands: Array, screen: Vector2, check_occlusion: bool) -> 
 		var vis_pt: Vector3 = c.get("edge_point", c["point"])
 		var sp: Variant = _screen_pos(vis_pt)
 		if sp == null: continue
-		var pri: int = SNAP_PRIORITY.get(c["kind"], 99)
+		var pri: int = int(c.get("pri", SNAP_PRIORITY.get(c["kind"], 99)))
 		var dd: float = (sp as Vector2).distance_to(screen)
-		if dd < (snap_px if pri <= 3 else edge_px): scored.append([pri, int(c.get("sub", 0)), dd, c, vis_pt])
+		var is_point: bool = bool(c.get("is_point", pri <= 3))
+		if dd < (snap_px if is_point else edge_px): scored.append([pri, int(c.get("sub", 0)), dd, c, vis_pt])
 	scored.sort_custom(func(x, y): return x[0] < y[0] if x[0] != y[0] else (x[1] < y[1] if x[1] != y[1] else x[2] < y[2]))
 	for item in scored:
 		if not check_occlusion or _visible(item[4]): return item[3]

@@ -516,7 +516,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T485 | Test helpers from the H703 digest: quick harness enters a nested level (row > station >... | On the board (H707) |
 | T486 | Engine fixes from the H703 digest: digest_brief says Work items live in the code base's... | On the board (H708) |
 | T487 | Ties in use, from William's door (2026-12-20 20:17-20:24): a tied board's Properties va... | On the board (H709) |
-| T488 | Snapping on William's door (2026-12-20): 'should snap at intersection of grid and tape ... | On the board (H710) |
+| T488 | Snapping on William's door (2026-12-20): 'should snap at intersection of grid and tape ... | Open |
 | T489 | William's door (2026-12-20): a property edit of a sketch constraint (Sketch002 Constrai... | On the board (H711) |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 | T491 | When a batch's gate fails, MERGE_THE_BATCH should find the job that broke it (run the f... | Open |

@@ -56,7 +56,7 @@ func run() -> void:
 	await harness._fresh("snap_pipeline", g_ops)
 	await harness._view(Vector3(150, 100, 18), 0, -89, 1.0)
 	m.set_tool("rect")
-	var gs := harness._screen_of(Vector3(100, 40, 18), Vector2(2, 0))
+	var gs := harness._screen_of(Vector3(100, 45, 18), Vector2(2, 0))
 	var on_g := m.snap(m.pick(gs), gs)
 	harness._ok("H668: visible guide line snaps as on guide",
 		on_g.get("snap", "") == "on guide" and absf(on_g["point"].x - 100.0) < 0.05, on_g)

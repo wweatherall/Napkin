@@ -174,6 +174,7 @@ func run() -> void:
 	await _check_plane_locks()
 	await _check_face_edge_and_stick()
 	await _check_support_and_signs()
+	await _check_thin_face_over_ground()
 
 
 func _check_amended_replay(id: String) -> void:
@@ -382,6 +383,39 @@ func _check_face_edge_and_stick() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("inside an entered board Up locks Rectangle's plane, not leave; Esc drops the lock, then leaves (William 202059)",
 		entered != "" and up_in_context and dropped and m.sel.context == "", [entered, up_in_context, dropped, m.sel.context, tool.lock])
+
+
+func _check_thin_face_over_ground() -> void:
+	"""H710 (William 201753): moving off a stile's face onto its bottom corner within SNAP_PT (where the ground ray also
+	snaps to that corner as endpoint) keeps the stile's face instead of switching to 'freestanding on the ground'."""
+	await harness._fresh("rect_thin_face_ground", harness._plank(1, Vector3.ZERO, Vector3(127.0, 50.8, 2032.0)), true)
+	await harness._view(Vector3(127.0, 25.4, 200.0), 74.7, -37.9, 2.87)
+	await harness._frames(2)
+	await harness.get_tree().physics_frame
+	m.set_tool("rect")
+	var tool = m.tools["rect"]
+	await harness._mouse_to(Vector3(127.0, 25.4, 150.0))
+	var on_stile_tip: String = tool.tip()
+	var corner_s := harness._screen_of(Vector3(127.0, 0.0, 0.0), Vector2.ZERO)
+	# Step a few pixels off the bottom corner toward the ground (within SNAP_PT).
+	var near_s := corner_s + Vector2(3.0, 3.0)
+	await _move_screen(near_s)
+	var near_tip: String = tool.tip()
+	# Step well away onto open ground (past SNAP_PT).
+	await harness._mouse_to(Vector3(450.0, -350.0, 0.0))
+	var far_tip: String = tool.tip()
+	harness._ok("H710: within SNAP_PT of a stile's bottom corner keeps the stile face over freestanding ground",
+		"face of" in on_stile_tip and "face of" in near_tip and not "freestanding" in near_tip
+		and "freestanding on the ground" in far_tip,
+		[on_stile_tip, near_tip, far_tip])
+
+
+func _move_screen(s: Vector2) -> void:
+	var ev := InputEventMouseMotion.new(); ev.position = s; ev.global_position = s
+	m.cursor2d.position = s
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	await harness._frames(2)
 
 
 func _check_support_and_signs() -> void:

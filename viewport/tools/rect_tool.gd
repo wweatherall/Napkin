@@ -583,17 +583,17 @@ func _pick_on_face(screen: Vector2, face: Dictionary) -> Dictionary:
 
 func _keep_face(p: Dictionary, screen: Vector2) -> Dictionary:
 	"""A first click a few pixels off a face you were just on (it landed on the ground metres behind) starts on that face
-	when one of its edges or corners is within snap reach (H657: William's miss beside a 2-inch post, bundle 201626)."""
+	when one of its edges or corners is within snap reach (H657: William's miss beside a 2-inch post, bundle 201626;
+	H710: also when the snapped point is a corner/edge of that face resting on the ground, bundle 201753)."""
 	if p.get("body", "") != "" and p.get("rect", "") == "" and ctx.model.has_body(p["body"]):
 		_last_face = {"body": p["body"], "normal": p["normal"], "point": p["point"]}
 		return p
 	if p.get("body", "") != "" or p.get("rect", "") != "" or _last_face.is_empty(): return p
-	if not p.get("snap", "grid") in ["", "grid"]: return p        # a real snap on the ground wins
 	var f := _last_face
 	if not ctx.model.has_body(f["body"]) or ctx.selection.is_hidden(f["body"]): return p
 	var near := ctx.pick.point(screen, "", {"n": f["normal"], "p": f["point"]})
 	if near.is_empty() or not _on_face(f, near["point"]): return p
-	if Vector3(near["point"]).distance_to(p["point"]) < GEOMETRY_TOLERANCE_MM: return p   # the same point on the ground too
+	if not p.get("snap", "grid") in ["", "grid"] and near.get("body", "") != f["body"]: return p
 	return {"hit": true, "point": near["point"], "normal": f["normal"], "body": f["body"], "rect": "", "snap": near["kind"]}
 
 
