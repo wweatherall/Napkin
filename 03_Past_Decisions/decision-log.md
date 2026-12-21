@@ -507,7 +507,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 | T493 | your call: in Trim's preview (box selection, H694), what should clicking a board do? | Open |
-| T501 | Generated-record conflicts merge themselves: when a job's comitatus companion conflicts... | On the board (H723) |
+| T501 | Generated-record conflicts merge themselves: when a job's comitatus companion conflicts... | Open |
 
 ## Tunables
 
