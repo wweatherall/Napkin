@@ -515,9 +515,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T484 | Investigation tools from the H703 digest: replay_bundle.py prints volumes and each refu... | On the board (H706) |
 | T485 | Test helpers from the H703 digest: quick harness enters a nested level (row > station >... | On the board (H707) |
 | T486 | Engine fixes from the H703 digest: digest_brief says Work items live in the code base's... | On the board (H708) |
-| T487 | Ties in use, from William's door (2026-12-20 20:17-20:24): a tied board's Properties va... | Open |
-| T488 | Snapping on William's door (2026-12-20): 'should snap at intersection of grid and tape ... | Open |
-| T489 | William's door (2026-12-20): a property edit of a sketch constraint (Sketch002 Constrai... | Open |
+| T487 | Ties in use, from William's door (2026-12-20 20:17-20:24): a tied board's Properties va... | On the board (H709) |
+| T488 | Snapping on William's door (2026-12-20): 'should snap at intersection of grid and tape ... | On the board (H710) |
+| T489 | William's door (2026-12-20): a property edit of a sketch constraint (Sketch002 Constrai... | On the board (H711) |
 
 ## Tunables
 
