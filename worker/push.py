@@ -1630,6 +1630,7 @@ class PushActions:
             local_pt = fr.pt(vec(tgt["face"]["point"]))
             local_n = unit(fr.dir(n))
             face_shift = (local_pt, local_n, local_n * d)
+            self._dressup_face_shifts[c.Name] = face_shift
         if pattern is not None and outside:
             fr = Frame()
             fr.into(self._parent_placement(c).multiply(c.Placement))
@@ -1639,6 +1640,7 @@ class PushActions:
                 local_pt = fr.pt(vec(tgt["face"]["point"]))
                 local_n = unit(fr.dir(n))
                 face_shift = (local_pt, local_n, local_n * d)
+                self._dressup_face_shifts[c.Name] = face_shift
             changed = self._push_partdesign(op, target, c, fr, world_face, n, on, pl, loose, geom,
                                             after_pattern=True, distance=d)
             if unwrapped is not None:

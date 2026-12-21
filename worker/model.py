@@ -156,6 +156,7 @@ class Model(*action_mixins()):
     def __init__(self, doc):
         self.doc = doc
         self.status_notes = []
+        self._dressup_face_shifts = {}   # per-op pushed face shifts in each edited Body's frame
 
     def add_status_note(self, note):
         """Record an informational note for the current op's status entry (e.g. a dropped dress-up edge, H394)."""
@@ -1156,6 +1157,7 @@ class Model(*action_mixins()):
         # A step inserted or removed before a stepped-back board's later dress-ups renumbers their edges: hold them
         # by geometry around every native op, not in each op that can insert one (H415).
         held = self.hold_rolled_back_dressups() if native else []
+        self._dressup_face_shifts.clear()
         # A tool acting on a tape-linked value sets its own number and breaks the link; a Properties edit handles
         # tape links itself (object_properties)
         lifted = self.lift_tape_links(op) if native and op["type"] != "property_edit" else []
@@ -1182,7 +1184,7 @@ class Model(*action_mixins()):
         reseated = self.reseat_through_holes()  # a step put in before a through hole: back on the surface (H444)
         if reseated:
             changed = list(dict.fromkeys(list(changed or []) + reseated))
-        if held and self.refind_rolled_back_dressups(held):
+        if held and self.refind_rolled_back_dressups(held, self._dressup_face_shifts):
             self.doc.recompute()
         fitted = plane_fit.refit_changed(self, fit_inputs)
         if fitted:

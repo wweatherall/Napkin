@@ -779,8 +779,10 @@ func plane_dest(screen: Vector2, ref: Vector3, n: Vector3) -> Variant:
 	var vec := o + d * t - ref
 	if _grid_on():                                             # snap the distance travelled, not the position
 		var cap := _catch_mm(ref + vec)
+		var snapped_axes := {}
 		for i in 3:
-			if absf(n[i]) < 0.5: vec[i] = _caught(vec[i], cap)
+			if absf(n[i]) < 0.5: snapped_axes[i] = _caught(vec[i], cap)
+		vec = _project_grid_point(vec, n, snapped_axes)
 	return ref + vec
 
 

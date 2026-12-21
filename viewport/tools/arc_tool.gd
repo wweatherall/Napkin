@@ -260,6 +260,7 @@ func _point_snapped(p: Dictionary) -> bool:
 
 
 func _corners_at(source: PackedVector3Array, first: Vector3, normal: Vector3, on: String, is_profile: bool) -> Array:
+	first = snap_to_face_plane(source, normal, first)
 	var outline := _plane_outline(source, first, normal)
 	var corners := []
 	for edge in outline:
@@ -305,6 +306,7 @@ func _same_as_last_point(p: Dictionary, corners: Array, screen: Vector2) -> Vect
 
 static func _plane_outline(source: PackedVector3Array, point: Vector3, normal: Vector3) -> Array:
 	# Keep the boundary of the coplanar triangles, omitting internal triangulation edges.
+	point = snap_to_face_plane(source, normal, point)
 	var boundary := {}
 	for i in range(0, source.size(), 3):
 		var a := source[i]
@@ -545,6 +547,7 @@ func _update_corner_guides(snapped: Dictionary) -> void:
 
 
 func _corner_arc_guides(source: PackedVector3Array, point: Vector3, normal: Vector3, on: String) -> PackedVector3Array:
+	point = snap_to_face_plane(source, normal, point)
 	var arcs := []
 	for line in ctx.model.lines_on(on, normal, point):
 		if line.has("mid"): arcs.append(line)
@@ -628,6 +631,7 @@ static func _ray_outline_hit(origin: Vector3, dir: Vector3, normal: Vector3, out
 
 
 static func _point_in_face(pt: Vector3, source: PackedVector3Array, point: Vector3, normal: Vector3) -> bool:
+	point = snap_to_face_plane(source, normal, point)
 	for i in range(0, source.size(), 3):
 		var a := source[i]
 		var b := source[i + 1]

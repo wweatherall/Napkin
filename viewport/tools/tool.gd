@@ -54,6 +54,9 @@ static func snap_to_face_plane(source: PackedVector3Array, normal: Vector3, poin
 		var a := source[i]; var b := source[i + 1]; var c := source[i + 2]
 		var tn := (b - a).cross(c - a).normalized()
 		if absf(tn.dot(normal)) <= 0.999: continue
+		# A fillet facet can be almost parallel to the picked plane. Only use
+		# triangles whose vertices lie on a plane with the requested normal.
+		if maxf(absf((b - a).dot(normal)), absf((c - a).dot(normal))) >= GEOMETRY_TOLERANCE_MM: continue
 		var d := absf((a - point).dot(normal))
 		if d < GEOMETRY_TOLERANCE_MM:
 			return point - normal * (point - a).dot(normal)

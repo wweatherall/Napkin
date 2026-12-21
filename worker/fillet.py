@@ -643,9 +643,10 @@ class FilletActions:
                                      before=chain[:chain.index(feat.Name)]))
         return held
 
-    def refind_rolled_back_dressups(self, held):
+    def refind_rolled_back_dressups(self, held, face_shifts):
         """After an op: a held dress-up whose earlier steps changed takes its edges again by geometry, in chain order
-        (each recomputed before the next reads its base). An edge the op removed is dropped with Push/Pull's note; one
+        (each recomputed before the next reads its base). A pushed face's edges follow its shift in the body's frame.
+        An edge the op removed is dropped with Push/Pull's note; one
         left with none keeps its old names, so it shows red and going forward is refused, as before (G10). Tip stays."""
         changed = False
         for rec in held:
@@ -661,7 +662,7 @@ class FilletActions:
             prop, base, old = link
             names, dropped = [], []
             for spec in rec["specs"]:
-                found = self._find_edges_on(base.Shape, spec["a"], spec["b"], spec["mid"], spec["line"], spec["dir"])
+                found, _ = self._match_edge_spec(base.Shape, spec, face_shift=face_shifts.get(body.Name))
                 names += [n for n in found if n not in names]
                 if not found:
                     dropped.append(spec)
