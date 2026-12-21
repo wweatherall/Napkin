@@ -526,6 +526,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T520 | Tidy batch: quick sections clear board_view's caches through one method (H490); viewpor... | Open |
 | T521 | Rectangle, Circle and Polygon finish where you clicked, not at the last mouse move, thr... | Open |
 | T522 | Retire worker/test_combos.py and worker/test_native.py into their scenarios, keeping th... | Open |
+| T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | Open |
 
 ## Tunables
 
