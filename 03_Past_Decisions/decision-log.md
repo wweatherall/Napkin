@@ -516,6 +516,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T486 | Engine fixes from the H703 digest: digest_brief says Work items live in the code base's... | On the board (H708) |
 | T487 | Ties in use, from William's door (2026-12-20 20:17-20:24): a tied board's Properties va... | Open |
 | T488 | Snapping on William's door (2026-12-20): 'should snap at intersection of grid and tape ... | Open |
+| T489 | William's door (2026-12-20): a property edit of a sketch constraint (Sketch002 Constrai... | Open |
 
 ## Tunables
 
