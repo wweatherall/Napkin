@@ -545,7 +545,10 @@ class MoveActions:
             obj = self.bodies().get(t)
             if obj is None or self.row_slot(obj) is None:
                 continue
+            saved_cutters = self._snapshot_station_cutters(self.row_slot(obj)) if hasattr(self, "_snapshot_station_cutters") else []
             self.detach_array_member(obj)
+            if saved_cutters:
+                self._rebind_station_cutters(saved_cutters, {t})
             group = self.assembly_of(self.body(t))
             if getattr(group, "SSAnchor", "") == t:
                 anchors.add(group)
@@ -571,8 +574,13 @@ class MoveActions:
                 raise OpError(f"'{t}' isn't linked to anything", about=[t])
             assembly = self.assembly_of(ref.obj)
             siblings = self.linked_instances(ref.obj)
+            saved_cutters = (self._snapshot_station_cutters(ref.obj.arr)
+                             if ref.is_station and hasattr(self, "_snapshot_station_cutters") else [])
             self.doc.recompute()
-            changed += getattr(self, ref.unique_plan)(ref, targets, assembly, siblings)
+            made = getattr(self, ref.unique_plan)(ref, targets, assembly, siblings)
+            if saved_cutters:
+                self._rebind_station_cutters(saved_cutters, made)
+            changed += made
         return changed
 
     # ---------- Make unique, one method per plan (board_kinds.UNIQUE_PLANS) ----------

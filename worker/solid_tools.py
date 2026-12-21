@@ -56,10 +56,23 @@ class SolidActions:
                     plane_fit.frame_trim_cutter(self, cut)
             return done
         if kind == "trim" and (cutters := self._solid_cutter_row(boards)) > 1 and len(boards) > cutters:
-            # I122: a row picked as the cutter cuts with every member, one after another.
-            for cutter in ids[:cutters]:
-                self.op_solid(dict(op, targets=[cutter, *ids[cutters:]]))
+            # I122: a row picked as the cutter cuts with every member that overlaps a target, one after another.
+            row_cutters, target_ids = ids[:cutters], ids[cutters:]
+            target_shapes = {tid: self.world_shape(self.body(tid)) for tid in target_ids}
+            any_cut = False
+            for cutter in row_cutters:
+                cshape = self.world_shape(self.body(cutter))
+                hits = [tid for tid in target_ids if self._solid_overlap(cshape, target_shapes[tid])]
+                if not hits:
+                    continue
+                self.op_solid(dict(op, targets=[cutter, *hits]))
                 self.doc.recompute()
+                for tid in hits:
+                    target_shapes[tid] = self.world_shape(self.body(tid))
+                any_cut = True
+            if not any_cut:
+                names = boards[cutters].Label if len(target_ids) == 1 else "any of the selected targets"
+                raise OpError(f"Nothing in {boards[0].Label}'s row overlaps {names}, so there is nothing to cut", about=ids)
             return ids
         shapes = [self.world_shape(board) for board in boards]
         if not all(_valid_solid(shape) for shape in shapes):
@@ -261,16 +274,107 @@ class SolidActions:
         if home is not None:
             home.addObject(stencil)
         stencil.LinkedObject = native
+        if mref.is_pattern_station:
+            # A pattern station's native_source_object is its Pad/feature inside the host Body, which may carry
+            # its own local Placement (e.g. Pad007 at (0, 127, 0) in the door's rail row).
+            stencil.LinkTransform = True
         stencil.Placement = member.Placement
         local = self.draft_slot_local_placement(row, member.slot_idx, member._entry)
         offset = member.Placement.Base - host.Placement.multiply(local).Base
         self.follow_row_slot(stencil, row, member.SSArrayIndex, member._entry.get("station", ""),
                                          extra_offset=offset, nudge=member.SSArrayNudge)
-        add_props(stencil, SSRole="solid-support")
+        add_props(stencil, SSRole="solid-support", SSStationBody=member.BodyId, SSStationRow=row.Name)
         stencil.Visibility = False
         stencil = self._solid_native_link(stencil, owner)
         tip = mref.outside_tip
         return self._solid_filter(self._solid_native_link(tip, owner), stencil, owner) if tip is not None else stencil
+
+    def _snapshot_station_cutters(self, row):
+        """Record every StationStock stencil following `row` before a member leaves it (make_unique / detach)."""
+        if row is None:
+            return []
+        from board_kinds import row_host
+        host = row_host(row)
+        host_names = {row.Name, host.Name}
+        members = list(self.draft_row_members(row))
+        saved = []
+        for obj in self.doc.findObjects(Type="App::Link"):
+            if not obj.Name.startswith("StationStock"):
+                continue
+            st_row = getattr(obj, "SSStationRow", "")
+            if st_row:
+                if st_row != row.Name:
+                    continue
+                bid = getattr(obj, "SSStationBody", "")
+            else:
+                if not any(expr.startswith(f"{name}.") for name in host_names for _, expr in obj.ExpressionEngine):
+                    continue
+                if obj.Shape.isNull() or not members:
+                    continue
+                center = obj.Shape.BoundBox.Center
+                match = min(members, key=lambda m: (self.world_shape(m).BoundBox.Center - center).Length)
+                bid = match.BodyId
+            if bid:
+                saved.append((obj, bid))
+        return saved
+
+    def _rebind_station_cutters(self, saved, leaving_ids):
+        """Keep every Trim cut made from a row station anchored to its original spot (or now-unique board)."""
+        if not saved:
+            return
+        import plane_fit
+        bodies = self.bodies()
+        leaving = set(leaving_ids)
+        for stencil, bid in saved:
+            if self.doc.getObject(stencil.Name) is None:
+                continue
+            board = bodies.get(bid)
+            if board is None:
+                continue
+            if bid in leaving or not self.board(board).is_station:
+                # The cutter left the row: drop its stale row-slot expressions and re-point every Part::Cut using this
+                # stencil (directly or via CutPiece) to the now-unique board so the cut stays where it was and follows
+                # it with H699's switch on.
+                for path, _ in list(stencil.ExpressionEngine):
+                    if path.startswith(".Placement") or path.startswith("Placement"):
+                        stencil.setExpression(path, None)
+                cuts = []
+                pending = [stencil]
+                seen = set()
+                while pending:
+                    cur = pending.pop(0)
+                    if cur is None or cur.Name in seen:
+                        continue
+                    seen.add(cur.Name)
+                    for parent in cur.InList:
+                        if parent.TypeId == "Part::Cut":
+                            cuts.append(parent)
+                        elif getattr(parent, "SSRole", "") == "solid-support" and parent.TypeId in ("Part::FeaturePython", "App::Link"):
+                            pending.append(parent)
+                for cut in cuts:
+                    if cut.Tool is not None and getattr(cut.Tool, "SSRole", "") == "cutter-kept":
+                        continue
+                    if cut.Tool is not None and getattr(cut.Tool, "SSTrimCutter", False):
+                        cut.Tool.LinkedObject = board
+                        continue
+                    cut.Tool = board
+                    plane_fit.frame_trim_cutter(self, cut)
+                continue
+            # The cutter is still a station in its row (possibly with a new index or converted row host).
+            for path, _ in list(stencil.ExpressionEngine):
+                if path.startswith(".Placement") or path.startswith("Placement"):
+                    stencil.setExpression(path, None)
+            mref = self.board(board)
+            new_row = board.arr
+            new_host = mref.outside_frame
+            local = self.draft_slot_local_placement(new_row, board.slot_idx, board._entry)
+            offset = board.Placement.Base - new_host.Placement.multiply(local).Base
+            stencil.Placement = board.Placement
+            stencil.LinkTransform = bool(mref.is_pattern_station)
+            self.follow_row_slot(stencil, new_row, board.SSArrayIndex, board._entry.get("station", ""),
+                                 extra_offset=offset, nudge=board.SSArrayNudge)
+            if hasattr(stencil, "SSStationRow"):
+                stencil.SSStationRow = new_row.Name
 
     def _solid_filter(self, source, stencil, owner):
         """FreeCAD's Compound Filter selects by geometric contact with the source stock."""
