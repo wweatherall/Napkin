@@ -494,7 +494,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T341 | One test selection for every runner (from an outside review, 2026-12-11). | In progress |
 | T342 | Leaving a model is one path with one guarantee (G09; from an outside review, 2026-12-11). | In progress |
 | T344 | Refresh the Mirror and Move recorded-suite references: H493, H494 and H495 each found b... | In progress |
-| T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | Open |
+| T356 | From the H518 digest: (1) night tests build the app (tools/BUILD_THE_APP.sh in fulltest... | On the board (H765) |
 | T357 | William's 2026-12-12 3D-print feedback (H518 digest), each to draft first (C13): (1) ex... | In progress |
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
@@ -510,7 +510,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T457 | worker/curve.py (op_curve) checks control points against TOL before a redundant resolve... | On the board (H754) |
 | T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | On the board (H754) |
 | T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | On the board (H756) |
-| T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | Open |
+| T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | On the board (H760) |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | On the board (H753) |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
@@ -543,10 +543,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | On the board (H752) |
 | T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | On the board (H758) |
 | T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | On the board (H759) |
-| T536 | Briefs name the files a job really changes: automatic pairs, and script vs Sonnet vs co... | Open |
-| T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | Open |
-| T538 | A rectangle, circle or polygon drawn on a board's face splits the face as Line's lines ... | Open |
-| T539 | William's to-do page as a work session: grouped by what he'll be doing (in the app, loo... | Open |
+| T536 | Briefs name the files a job really changes: automatic pairs, and script vs Sonnet vs co... | On the board (H761) |
+| T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | On the board (H762) |
+| T538 | A rectangle, circle or polygon drawn on a board's face splits the face as Line's lines ... | On the board (H763) |
+| T539 | William's to-do page as a work session: grouped by what he'll be doing (in the app, loo... | On the board (H764) |
 | T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
 
 ## Tunables
