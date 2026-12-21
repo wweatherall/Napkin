@@ -2,6 +2,7 @@ extends RefCounted
 ## One outbox per test client. Snapshot nested ops at send time, as the real link
 ## writes immediately even when a test delays the worker's reply.
 var sent: Array = []
+var connected := true
 var _drained := 0
 
 

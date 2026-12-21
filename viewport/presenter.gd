@@ -249,7 +249,6 @@ var _token_lights: Node3D
 var _face_grids: Array[Dictionary] = []   # H627: the worker's grid frames of curved faces, for the document state `_face_grid_seq`
 var _face_grid_misses: Array[Dictionary] = []   # {body, point}: curved places with no ruled frame (cone, sphere): not asked again nearby
 var _face_grid_seq := -1
-var _face_grid_asking := {}         # {body, point} of the face_grid ask out
 var _curved_grid: MeshInstance3D
 
 
@@ -305,19 +304,16 @@ func face_grid_for(body: String, point: Vector3, normal: Vector3) -> Dictionary:
 	for miss in _face_grid_misses:
 		if miss.body == body and miss.point.distance_to(point) < FACE_GRID_MISS_MM: return {}
 	if document.opened and not document.busy() and not document.requests.waiting("face_grid"):
-		_face_grid_asking = {"body": body, "point": point}
-		document.requests.ask("face_grid", {"body": body, "normal": Geo.arr3(normal), "point": Geo.arr3(point)})
+		document.requests.ask("face_grid", {"body": body, "normal": Geo.arr3(normal), "point": Geo.arr3(point)},
+			_on_face_grid.bind({"body": body, "point": point}))
 	return {}
 
 
-func on_face_grid(resp: Dictionary) -> void:
-	if not document.requests.answer("face_grid", resp): return
-	var asked := _face_grid_asking
-	_face_grid_asking = {}
-	if _face_grid_seq != document.seq: return
+func _on_face_grid(resp: Dictionary, counts: bool, asked: Dictionary) -> void:
+	if not counts or _face_grid_seq != document.seq: return
 	var raw = resp.get("frame") if resp.get("ok", false) else null
-	if raw == null or asked.is_empty():
-		if not asked.is_empty(): _face_grid_misses.append(asked)
+	if raw == null:
+		_face_grid_misses.append(asked)
 		return
 	var profile := PackedVector3Array()
 	for q in raw.profile: profile.append(Vector3(q[0], q[1], q[2]))

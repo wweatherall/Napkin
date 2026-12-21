@@ -370,3 +370,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 92 (H699): H699: `new_board.ties` and `move.ties` (TieSwitches), `solid.follow`, the `untie` op, and `ties` kinds `follow`, `attach`, `trim` with `how` and `label` (I125).
 - 93 (H717): Fillet and chamfer accept optional geometric stop points and face references for a stopped edge.
 - 94 (H724): Length requests carry optional dashed_fractions (I127), default false.
+- 95 (H746): `set_units` takes an optional `request_id` and its reply and error echo it (null when none), as the window's other asks do (H746).

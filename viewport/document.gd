@@ -125,16 +125,30 @@ func oplog() -> Dictionary:
 func reply_handlers() -> Dictionary:
 	"""The worker's replies and events this document takes; main.gd adds them to worker_client.gd's routing by cmd."""
 	return {"sync": on_sync_reply, "saved": on_saved, "save_failed": on_save_failed, "save_check": on_save_check,
-		"flush": on_flush_reply, "outside_save": on_outside_save, "reload": on_reload_reply, "keep_mine": on_keep_mine_reply}
+		"flush": on_flush_reply, "outside_save": on_outside_save, "reload": on_reload_reply, "keep_mine": on_keep_mine_reply,
+		"inspect_properties": requests.on_reply, "face_grid": requests.on_reply, "length": requests.on_reply, "set_units": requests.on_reply}
 
 
 func sync() -> void:
+	requests.queued = false
 	_ensure_history()
 	history_pending = true
 	requests.want_sync()
 	sync_started.emit()
 	if not requests.in_flight:
 		_send()
+
+
+func queue_sync() -> void:
+	"""Sync once the action's handler is done, so all its ops go together; the document is busy from now. An action
+	that says what it did calls flush_sync first: a sync writes "FreeCAD catching up" over the line before it."""
+	if not requests.queued: flush_sync.call_deferred()
+	requests.queued = true
+
+
+func flush_sync() -> void:
+	"""Send the queued sync now, unless an undo, a removal or a model switch already took its place."""
+	if requests.queued: sync()
 
 
 func request_drawing() -> void:
@@ -218,6 +232,7 @@ func _after_answer(landed := false) -> void:
 			outside_actions_landed.emit()
 	else:
 		idle.emit()
+		requests.send_waiting(true)
 		_flush_when_closing()
 
 
@@ -305,9 +320,7 @@ func on_flush_reply(resp: Dictionary) -> void:
 
 
 func on_link_down() -> void:
-	"""The link to the worker dropped: no answer is coming to an ask it carried (one asked meanwhile waits in the
-	client's queue and goes on the new link)."""
-	requests.asked.clear()
+	requests.link_lost()
 
 
 func on_link_up() -> void:
@@ -328,12 +341,13 @@ func on_link_up() -> void:
 			outside_waiting.emit()
 	else:
 		sync()
+	requests.send_waiting(false)
 
 
 # ---------------- outside saves (A36, T64) ----------------
 func busy() -> bool:
 	"""Actions on their way to FreeCAD (or waiting to be sent)."""
-	return requests.in_flight or requests.dirty
+	return requests.in_flight or requests.dirty or requests.queued
 
 
 func resolving() -> bool:
@@ -556,6 +570,13 @@ func begin_undo_group(head_id := "") -> void:
 func end_undo_group() -> void:
 	_in_undo_group = false
 	_undo_group = ""
+
+
+func add_action(type: String, fields: Dictionary, prediction := {}) -> Dictionary:
+	"""Record what the person just did and queue its sync: the one way in for tools, Selection, Properties and menus."""
+	var op := add_op(type, fields, false, prediction)
+	if not op.is_empty(): queue_sync()
+	return op
 
 
 func add_op(type: String, fields: Dictionary, sync_now := true, prediction := {}) -> Dictionary:

@@ -81,7 +81,7 @@ func _make_presenter() -> void:
 	pres.document = doc
 	pres.grid.current_units = current_units
 	pres.grid.snaps_to_grid = func() -> bool: return grid_snap
-	menus.bind_solids(sel, pres, doc.sync)
+	menus.bind_solids(sel, pres)
 	pres.mismatch_log = mismatch_log
 	if mismatch_log.enabled(test_mode): doc.mismatch_log = mismatch_log   # save checks (H281)
 	add_child(pres)
@@ -781,10 +781,6 @@ func _bind_worker_replies() -> void:
 		"hello": _on_hello,
 		"focus": func(_resp): DisplayServer.window_move_to_foreground(),
 		"open": files.on_open_reply,
-		"inspect_properties": properties.on_reply,
-		"face_grid": pres.on_face_grid,
-		"length": measure.on_length,
-		"set_units": measure.on_set_units_reply,
 		"export_progress": menus.on_export_progress,
 	}.merged(doc.reply_handlers())
 	client.unhandled_error.connect(func(reason): status.worker_message("✗ worker error: %s" % reason))

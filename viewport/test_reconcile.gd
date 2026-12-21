@@ -6,6 +6,7 @@ extends SceneTree
 ## one sync. The checks H260 (docs/proposals/half-applied-answer.md) outlined.
 ## Run: Godot --headless --path viewport --script res://test_reconcile.gd
 const Main = preload("res://main.gd")
+const FakeClient := preload("res://tests/fake_client.gd")
 const Document = preload("res://document.gd")
 const Presenter = preload("res://presenter.gd")
 const WorkerClient := preload("res://worker_client.gd")
@@ -43,10 +44,6 @@ class FakeWorker:
 	func watch_worker(_d: float) -> void: pass
 	func say_worker(_s: String) -> void: pass
 	func shutdown_worker() -> void: pass
-
-
-class ConnectedClient extends "res://tests/fake_client.gd":
-	var connected := true
 
 
 # Stand-ins for what the presenter calls while it applies an answer: each notes the call, then does the real thing (the
@@ -142,7 +139,7 @@ func _run() -> void:
 		push_error("RECONCILE TESTS: could not load worker facts")
 		quit(1)
 		return
-	link = ConnectedClient.new()
+	link = FakeClient.new()
 	document = m.doc
 	document.client = link
 	document.requests.awaiting.erase("sync")
@@ -478,17 +475,17 @@ func _prediction_mismatches() -> void:
 	DirAccess.remove_absolute(path)
 
 	var action := {"id": "mv9", "kind": "move"}
-	log.verify_length(link, m.doc.model_path, action, ["1 in"], "mm", [25.4])
+	log.verify_length(m.doc.requests, m.doc.model_path, action, ["1 in"], "mm", [25.4])
 	var request: Dictionary = link.sent.back()
 	client.dispatch_reply({"cmd": "length", "request_id": request.request_id, "ok": true, "values": [25.405]})
 	await process_frame
 	check("a typed length within tolerance writes nothing", not FileAccess.file_exists(path))
-	log.verify_length(link, m.doc.model_path, action, ["1 in"], "mm", [25.4])
+	log.verify_length(m.doc.requests, m.doc.model_path, action, ["1 in"], "mm", [25.4])
 	request = link.sent.back()
 	client.dispatch_reply({"cmd": "length", "request_id": request.request_id, "ok": true, "values": [26.0]})
 	row = await _one_mismatch(path)
 	check("the diagnostic length reply logs the parser difference for its action",
-		request.cmd == "length" and request.request_id < 0 and row is Dictionary and row.action == action
+		request.cmd == "length" and row is Dictionary and row.action == action
 		and row.predicted == [25.4] and row.freecad == [26.0] and row.texts == ["1 in"])
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(path + ".lock")

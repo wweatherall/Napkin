@@ -95,10 +95,11 @@ check("the refused open made no session", m1 not in w.sessions, list(w.sessions)
 got = ask(w, b, {"cmd": "sync", "model": m1, "seq": 10, "oplog": {"format": "oplog/0.1", "units": "mm", "ops": []}})
 check("a sync on a model the window doesn't own (another has it) is refused",
       got == [{"ok": False, "cmd": "sync", "error": "OpError: one.FCStd is open in another window", "seq": 10}], got)
-for cmd, extra in (("reload", {}), ("keep_mine", {}), ("set_units", {"units": "mm:1"})):
+for cmd, extra in (("reload", {}), ("keep_mine", {}), ("set_units", {"units": "mm:1", "request_id": 8})):
     got = ask(w, b, dict({"cmd": cmd, "model": m1, "seq": 11}, **extra))
     check(f"{cmd} on another window's model is refused",
-          got == [{"ok": False, "cmd": cmd, "error": "OpError: one.FCStd is open in another window", "seq": 11}], got)
+          got == [{"ok": False, "cmd": cmd, "error": "OpError: one.FCStd is open in another window", "seq": 11,
+                   **({"request_id": 8} if "request_id" in extra else {})}], got)
 got = ask(w, b, {"cmd": "inspect_properties", "model": m1, "body": "b1", "request_id": "r7", "seq": 12})
 check("inspect_properties on another window's model is refused, keeping its request_id",
       got == [{"ok": False, "cmd": "inspect_properties", "error": "OpError: Model is open in another window",

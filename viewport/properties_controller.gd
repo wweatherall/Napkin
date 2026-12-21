@@ -19,7 +19,6 @@ var _panel: PropertyPanel
 var _snapshot_seq := -1
 var _scrub_op := {}     # the latest Board history click's op, whose answer ends the wave on its button (H425)
 var _finish_reference_click := false
-var _asked_unit := ""     # the group whose Properties was last asked for ("" for a board), T347
 var _shown_unit := ""     # the group whose Properties is on show
 var _applying := false    # true while _panel.message() tears down the focused field before sync() starts
 
@@ -93,11 +92,11 @@ func request() -> void:
 		return
 	_panel.message("Reading properties…")
 	var fields := {"body": body}
-	_asked_unit = ""
+	var group := ""     # the group asked for ("" for a board), T347
 	if _group_request(unit):
 		fields["group"] = {"kind": unit.kind, "members": unit.bodies, "source": unit.id}
-		_asked_unit = str(unit.id)
-	_document.requests.ask("inspect_properties", fields)
+		group = str(unit.id)
+	_document.requests.ask("inspect_properties", fields, _on_reply.bind(group))
 
 
 func _group_request(unit: Dictionary) -> bool:
@@ -105,8 +104,8 @@ func _group_request(unit: Dictionary) -> bool:
 	return unit.kind != "board" and not (unit.kind == "component" and _selection.selection.size() == 1)
 
 
-func on_reply(resp: Dictionary) -> void:
-	if not _document.requests.answer("inspect_properties", resp) or not _panel.visible: return
+func _on_reply(resp: Dictionary, counts: bool, group: String) -> void:
+	if not counts or not _panel.visible: return
 	if not resp.get("ok", false):
 		_panel.message(str(resp.get("error", "Could not read properties")))
 		return
@@ -119,7 +118,7 @@ func on_reply(resp: Dictionary) -> void:
 		if row.branch or row.get("diagnostic", false) or row.get("active", false): continue
 		if tree.selectable(row.id) and _document.branch_affects(row.id, body):
 			branches.append(row.id)
-	_shown_unit = _asked_unit
+	_shown_unit = group
 	var snapshot: Dictionary = resp.properties.duplicate()
 	if not branches.is_empty(): snapshot["branch_steps"] = branches
 	# The export on screen already knows the support of each separate piece (A61).
@@ -167,13 +166,13 @@ func _edit(change: Dictionary) -> void:
 		var placement: Dictionary = change.rotation_draft
 		change.erase("rotation_draft")
 		prediction = rotation_prediction.call(change, placement)
-	_document.add_op(kind, change, false, prediction)
+	_document.add_action(kind, change, prediction)
 	if not prediction.is_empty(): rotation_drafted.emit()
 	_snapshot_seq = -1
 	_applying = true
 	_panel.message("Applying property…")
 	_applying = false
-	_document.sync()
+	_document.flush_sync()
 
 
 func _array_number_prediction(change: Dictionary, was: int, respace: bool) -> Dictionary:

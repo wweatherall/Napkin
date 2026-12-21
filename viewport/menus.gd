@@ -59,16 +59,14 @@ var _export_menu_rid := RID()
 var _variant_menus := {}               # tool id -> its Tools submenu (T290)
 var _selection
 var _presenter
-var _sync_solid: Callable
 var _open_feedback: Callable
 var _render                            # render_export.gd
 var _status                            # status.gd
 
 
-func bind_solids(selection, presenter, sync: Callable) -> void:
+func bind_solids(selection, presenter) -> void:
 	_selection = selection
 	_presenter = presenter
-	_sync_solid = sync
 	if _selection != null:
 		_selection.selection_changed.connect(_sync_group_button)
 		_selection.context_changed.connect(_sync_group_button)
@@ -454,10 +452,9 @@ func _commit_solid(kind: String, ids: Array) -> void:
 		"inside": not _selection.context.is_empty() and not _selection.context.begins_with("row:")}
 	if kind == "trim":      # H699: the cut follows its cutter, or keeps its shape as it is now (preferences ties)
 		fields["follow"] = bool(Ties.switches.get("trim_follows_cutter", true))
-	var op: Dictionary = _document.add_op("solid", fields, false)
+	var op: Dictionary = _document.add_action("solid", fields)
 	_selection.set_selection([])
 	_preview_solid(op, kind, ids)
-	_sync_solid.call()
 
 
 func solid_preview_active() -> bool:

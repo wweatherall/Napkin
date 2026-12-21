@@ -98,20 +98,22 @@ func _run() -> void:
 	r.doc.on_link_up()
 	r.mb.on_link_up()
 	check("outside held: seq unchanged by the reconnect (precondition)", r.doc.seq == seq_before, [seq_before, r.doc.seq])
-	r.mb.on_length({"cmd": "length", "request_id": float(req.get("request_id")), "ok": true, "values": [42.0]})
+	r.doc.requests.on_reply({"cmd": "length", "request_id": float(req.get("request_id")), "ok": true, "values": [42.0]})
 	check("outside held: the length sent on the new link is answered and typed (it was not lost with the old link)",
 		r.ft.last_typed != "" and absf(float(r.ft.last_typed) - 42.0) < 1e-6, r.ft.last_typed)
 
-	# 2. The length went out on the link that dropped: the box stops waiting and the status line says no more.
+	# 2. The length went out on the link that dropped: it is sent again on the new link, the box keeps waiting, and
+	#    the resent ask's reply types it (H746).
 	r = rig()
 	r.mb.vcb = "sqrt(4) * foo"
 	r.mb.apply()
 	r.doc.on_link_down()
 	r.doc.on_link_up()
 	r.mb.on_link_up()
-	check("sync branch: box no longer waits after reconnect", r.mb.length_pending.is_empty(), r.mb.length_pending)
-	check("sync branch: status not left on 'Evaluating length…' after the box stopped waiting",
-		r.st.label.text != "Evaluating length…", r.st.label.text)
+	check("sync branch: box still waits after reconnect, the ask resent", not r.mb.length_pending.is_empty()
+		and r.doc.requests.waiting("length"), r.mb.length_pending)
+	r.doc.requests.on_reply({"cmd": "length", "request_id": float(r.client.last_of("length").request_id), "ok": true, "values": [3.0]})
+	check("sync branch: the resent reply types the length", absf(float(r.ft.last_typed) - 3.0) < 1e-6, r.ft.last_typed)
 
 	# 3. Properties: reply consumed while hidden, then the panel is shown through its toggle (refresh_requested).
 	var document := Document.new(); made.append(document)
@@ -125,13 +127,13 @@ func _run() -> void:
 	selection.set_selection(["b1"])
 	var ins: Dictionary = client.last_of("inspect_properties")
 	panel.visible = false
-	controller.on_reply({"ok": true, "cmd": "inspect_properties", "seq": float(ins.seq), "request_id": float(ins.request_id),
+	document.requests.on_reply({"ok": true, "cmd": "inspect_properties", "seq": float(ins.seq), "request_id": float(ins.request_id),
 		"model": ins.model, "properties": {"body": "b1", "boards": {}, "objects": [], "summary": {"label": "Hidden", "values": []}}})
 	panel.visible = true
 	panel.refresh_requested.emit()
 	var again: Dictionary = client.last_of("inspect_properties")
 	check("hidden then shown: a new inspection is asked", int(again.request_id) > int(ins.request_id), [ins, again])
-	controller.on_reply({"ok": true, "cmd": "inspect_properties", "seq": float(again.seq), "request_id": float(again.request_id),
+	document.requests.on_reply({"ok": true, "cmd": "inspect_properties", "seq": float(again.seq), "request_id": float(again.request_id),
 		"model": again.model, "properties": {"body": "b1", "boards": {}, "objects": [], "summary": {"label": "Shown", "values": []}}})
 	check("hidden then shown: its answer shows", panel.piece_title.text == "Shown", panel.piece_title.text)
 

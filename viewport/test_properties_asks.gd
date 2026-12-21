@@ -18,6 +18,7 @@ func _initialize() -> void:
 
 
 class _Client extends RefCounted:
+	var connected := true
 	var sent: Array = []
 	func send(msg: Dictionary) -> void: sent.append(msg.duplicate(true))
 	func inspects() -> Array: return sent.filter(func(d): return d.get("cmd") == "inspect_properties")
@@ -59,37 +60,37 @@ func _run() -> void:
 		req.model == "/test/model.FCStd" and req.has("seq") and req.has("request_id") and req.body == "b1", req)
 
 	# JSON floats for seq and request_id.
-	controller.on_reply(_reply(req, "Float ids"))
+	document.requests.on_reply(_reply(req, "Float ids"))
 	_check("float seq and request_id (JSON) display", controller.has_current_snapshot() and panel.piece_title.text == "Float ids")
 
 	# Duplicate reply: harmless.
-	controller.on_reply(_reply(req, "Duplicate"))
+	document.requests.on_reply(_reply(req, "Duplicate"))
 	_check("a duplicated reply doesn't redisplay", panel.piece_title.text == "Float ids")
 
 	# Hidden panel with a reply in flight, then shown again.
 	selection.set_selection(["b2"])
 	var hidden_req: Dictionary = client.inspects().back()
 	panel.visible = false
-	controller.on_reply(_reply(hidden_req, "While hidden"))
+	document.requests.on_reply(_reply(hidden_req, "While hidden"))
 	panel.visible = true
 	controller.request()
 	var shown_req: Dictionary = client.inspects().back()
-	controller.on_reply(_reply(hidden_req, "While hidden"))
+	document.requests.on_reply(_reply(hidden_req, "While hidden"))
 	_check("the reply that came while hidden is out of date once shown", panel.piece_title.text != "While hidden")
-	controller.on_reply(_reply(shown_req, "Shown"))
+	document.requests.on_reply(_reply(shown_req, "Shown"))
 	_check("the reply to the ask made on showing displays", panel.piece_title.text == "Shown")
 
 	# A sync starts while the inspection is out; its error reply arrives mid-sync, then the sync's answer.
 	selection.set_selection(["b1"])
 	var before_sync: Dictionary = client.inspects().back()
 	document.requests.want_sync(); document.requests.send("sync", {"oplog": {}})
-	controller.on_reply(before_sync.merged({"ok": false, "error": "boom", "seq": float(before_sync.seq)}))
+	document.requests.on_reply(before_sync.merged({"ok": false, "error": "boom", "seq": float(before_sync.seq)}))
 	_check("an error reply arriving mid-sync isn't shown", panel.status.text != "boom", panel.status.text)
 	var n := client.inspects().size()
 	document.on_sync_reply({"cmd": "sync", "ok": true, "seq": document.seq, "result": {"ops": [], "boards": [], "how": "nothing"}})
 	_check("idle after the sync asks again", client.inspects().size() == n + 1 and client.inspects().back().seq == document.seq,
 		[n, client.inspects().size()])
-	controller.on_reply(_reply(client.inspects().back(), "After sync"))
+	document.requests.on_reply(_reply(client.inspects().back(), "After sync"))
 	_check("the new ask's reply displays", panel.piece_title.text == "After sync")
 
 	# Model switch with a reply in flight: the old model's reply never shows, the new one's does.
@@ -99,29 +100,29 @@ func _run() -> void:
 	document.model_path = "/test/other.FCStd"; document.opened = true
 	selection.set_selection(["b2"]); controller.request()
 	var new_model_req: Dictionary = client.inspects().back()
-	controller.on_reply(_reply(old_model_req, "Old model"))
+	document.requests.on_reply(_reply(old_model_req, "Old model"))
 	_check("old model's reply after a switch is ignored", panel.piece_title.text != "Old model")
-	controller.on_reply(_reply(new_model_req, "New model"))
+	document.requests.on_reply(_reply(new_model_req, "New model"))
 	_check("new model's reply after a switch displays", panel.piece_title.text == "New model")
 
 	# Same request_id and seq but another model echoed: ignored.
 	selection.set_selection(["b1"])
 	var r2: Dictionary = client.inspects().back()
-	controller.on_reply(_reply(r2, "Wrong model", "/elsewhere/model.FCStd"))
+	document.requests.on_reply(_reply(r2, "Wrong model", "/elsewhere/model.FCStd"))
 	_check("a reply naming another model is ignored", panel.piece_title.text != "Wrong model")
 
 	# Worker echoes os.path.abspath(model): a model_path with ./ in it.
 	document.reset(); document.model_path = "/test/./third.FCStd"; document.opened = true
 	selection.set_selection(["b1"]); controller.request()
 	var r3: Dictionary = client.inspects().back()
-	controller.on_reply(_reply(r3, "Normalised", "/test/third.FCStd"))
+	document.requests.on_reply(_reply(r3, "Normalised", "/test/third.FCStd"))
 	_check("a reply whose model is the abspath of ours displays", panel.piece_title.text == "Normalised")
 
 	# Undo while an inspection is pending.
 	selection.set_selection(["b2"])
 	var r4: Dictionary = client.inspects().back()
 	document.requests.want_sync()
-	controller.on_reply(_reply(r4, "Before undo"))
+	document.requests.on_reply(_reply(r4, "Before undo"))
 	_check("a reply asked before an undo/redo isn't shown", panel.piece_title.text != "Before undo")
 
 	# Rapid selection changes: replies in reverse order.
@@ -130,7 +131,7 @@ func _run() -> void:
 	for b in ["b1", "b2", "b1", "b2"]:
 		selection.set_selection([b]); ids.append(client.inspects().back())
 	for i in range(ids.size() - 1, -1, -1):
-		controller.on_reply(_reply(ids[i], "Reply %d" % i, "/test/third.FCStd"))
+		document.requests.on_reply(_reply(ids[i], "Reply %d" % i, "/test/third.FCStd"))
 	_check("replies in reverse order: only the latest ask's shows", panel.piece_title.text == "Reply 3", panel.piece_title.text)
 
 	print("PROPERTIES ASKS TESTS: %d passed, %d failed" % [_passed, _failed])

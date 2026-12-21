@@ -472,10 +472,9 @@ func leave_context() -> void:
 # ---------------- actions (each one op) ----------------
 
 func _hide_op(targets: Array, hidden: bool) -> void:
-	doc.add_op("hide", {"targets": targets, "hidden": hidden}, false)
+	doc.add_action("hide", {"targets": targets, "hidden": hidden})
 	set_selection(selection.filter(func(b): return not hidden or not targets.has(b)))
 	hidden_changed.emit(true)
-	doc.sync()
 
 
 static func _boards_word(n: int) -> String:
@@ -539,9 +538,9 @@ func make_assembly() -> void:
 	var aid: String = doc.next_id("a")
 	var op := {"targets": ids, "new_id": aid, "name": "Group %d" % doc.counters["a"]}
 	if selection_from_box: op["box"] = true
-	doc.add_op("make_assembly", op, false)
+	doc.add_action("make_assembly", op)
 	set_selection([])
-	doc.sync()
+	doc.flush_sync()
 	say.emit("Group of %d board%s: double-click it to edit inside" % [ids.size(), "" if ids.size() == 1 else "s"])
 
 
@@ -600,10 +599,10 @@ func ungroup() -> void:
 	var inside := context_assembly()
 	var exits := inside != "" and ids.all(func(b): return body_assembly[b] == inside) and members_of(inside).size() - ids.size() <= 1
 	var whole := inside == "" or exits
-	doc.add_op("ungroup", {"targets": ids}, false)
+	doc.add_action("ungroup", {"targets": ids})
 	if exits: leave_context()
 	set_selection(ids)
-	doc.sync()
+	doc.flush_sync()
 	say.emit("%d board%s left the group" % [ids.size(), "" if ids.size() == 1 else "s"] if not whole
 			else "Ungrouped: %d loose board%s" % [ids.size(), "" if ids.size() == 1 else "s"])
 
@@ -633,20 +632,20 @@ func linked_op(kind: String) -> void:
 		say.emit("%s isn't linked to anything" % doc.board_name(bid)); return
 	if kind == "detach" and body_array.get(bid, "") == "":
 		say.emit("%s isn't a copy in an array" % doc.board_name(bid)); return
-	doc.add_op(kind, {"targets": [bid]}, false)
+	doc.add_action(kind, {"targets": [bid]})
 	links_changed.emit()
-	doc.sync()
+	doc.flush_sync()
 	say.emit(("%s is its own board now" if kind == "make_unique" else "%s no longer follows its array") % doc.board_name(bid))
 
 
 func delete_selected() -> void:
 	var ids := selection.filter(func(b): return (has_board.call(b) or drawing_owner.call(b) != null) and in_context(b))
 	if ids.is_empty(): return
-	doc.add_op("delete", {"targets": ids}, false)
+	doc.add_action("delete", {"targets": ids})
 	set_selection([])
 	refresh_hidden()
 	hidden_changed.emit(true)
-	doc.sync()
+	doc.flush_sync()
 	# Said, as Hide is: Delete / Backspace acts at once, so the status names what went and how to get it back (T433)
 	var n := ids.size()
 	say.emit("Deleted %d %s (Delete key). ⌘Z brings %s back" % [n, "piece" if n == 1 else "pieces", "it" if n == 1 else "them"])

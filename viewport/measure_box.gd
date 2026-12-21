@@ -30,8 +30,7 @@ var last_value := ""                # last committed/dragged value kept in the b
 var _live_value := ""               # live vcb_value seen during a gesture, promoted to last_value on commit
 var _last_seq := 0                  # last doc.seq seen, to detect committed actions vs undo/cancel
 var typing := false                 # the measurements box has Delete/Backspace: since a click on it or a typed key, until a click in the view (I48)
-var length_id: int:                 # the latest length ask's request_id (requests.gd numbers it)
-	get: return int(m.doc.requests.ask_ids.get("length", 0)) if m != null and m.doc != null else 0
+var length_id := 0                  # the number of the latest length FreeCAD was asked for (0: none)
 var length_pending := {}            # a length waiting for startup facts or a FreeCAD reply: the tool, its state, the text
 var waiting_for_startup_units := false
 
@@ -44,7 +43,6 @@ var units_dirty := false            # local choice not yet acknowledged by the w
 var units_user_set := false         # user picked units for this model before its open reply arrived
 var units_explicit := false         # true once units came from saved Meta, Units menu, or first typed explicit unit (I67)
 var units_pending_rev := 0          # revision a set_units reply said it will save as (resent if worker restarts unsaved)
-var units_seq := 0                  # numbers set_units requests; stale replies are ignored
 
 var ui_label: Label                 # what the box measures (the tool's vcb_label)
 var ui_box: PanelContainer
@@ -115,9 +113,9 @@ func _is_opened() -> bool:
 
 
 func _send_units() -> void:
-	if m == null or m.client == null or m.doc.model_path == "": return
-	units_seq += 1
-	m.client.send({"cmd": "set_units", "model": m.doc.model_path, "units": units, "seq": units_seq})
+	if m == null or m.doc == null or m.doc.model_path == "": return
+	if not m.doc.client.connected: return       # units_dirty remembers the choice: on_link_up sends it
+	m.doc.requests.ask("set_units", {"model": m.doc.model_path, "units": units}, _on_units_saved)
 
 
 func _notify_units_changed() -> void:
@@ -152,9 +150,11 @@ func set_precision(prec: String) -> bool:
 
 
 func reset_for_model() -> void:
-	"""Switching models: forget the old model's in-flight units request and start from last units used."""
+	"""Switching models: forget the old model's in-flight units request and waiting length, and start from last units used."""
 	clear_last()
-	units_seq += 1
+	length_pending = {}
+	if status != null: status.length_dropped()
+	if m != null and m.doc != null: m.doc.requests.drop("set_units")
 	units_user_set = false
 	units_explicit = false
 	units_dirty = false
@@ -163,10 +163,20 @@ func reset_for_model() -> void:
 	_notify_units_changed()
 
 
+func _take_units_from(resp: Dictionary) -> void:
+	"""Use the units saved in the model's file. If it has none, keep the last ones used, unlocked, so the first typed
+	length with an explicit unit can set them (I62, I67)."""
+	var saved := Units.parse_spec(String(resp.get("units", "")))
+	units_dirty = false
+	units_explicit = saved.ok
+	if not saved.ok: return
+	units = saved.spec
+	units_pending_rev = 0
+	_notify_units_changed()
+
+
 func on_opened(resp: Dictionary, adopt := true) -> void:
-	"""Model opened: adopt its saved units unless the user already picked units meanwhile; if none saved (new or
-	pre-T66 / unreadable file, I62/I67), keep last units used without locking so the first typed length with an
-	explicit unit can set them."""
+	"""Model opened: take its file's units, unless the user already picked units meanwhile: then theirs are saved."""
 	if not adopt:
 		if units_user_set: _send_units()
 		return
@@ -174,40 +184,20 @@ func on_opened(resp: Dictionary, adopt := true) -> void:
 		units_explicit = true
 		_send_units()
 		return
-	var saved := Units.parse_spec(String(resp.get("units", "")))
-	if saved.ok:
-		units = saved.spec
-		units_explicit = true
-		units_dirty = false
-		units_pending_rev = 0
-		_notify_units_changed()
-	else:
-		units_explicit = false
-		units_dirty = false
+	_take_units_from(resp)
 
 
 func on_reloaded(resp: Dictionary) -> void:
-	"""Outside save reloaded (A36): take the units from FreeCAD's file (or leave unset if the file has none)."""
+	"""Outside save reloaded (A36): the file's units win, even over a choice not saved yet."""
 	units_user_set = false
-	var saved := Units.parse_spec(String(resp.get("units", "")))
-	if saved.ok:
-		units = saved.spec
-		units_explicit = true
-		units_dirty = false
-		units_pending_rev = 0
-		_notify_units_changed()
-	else:
-		units_explicit = false
-		units_dirty = false
+	_take_units_from(resp)
 
 
-func on_set_units_reply(resp: Dictionary) -> void:
-	if int(resp.get("seq", -1)) != units_seq: return
-	if m != null and resp.has("model") and String(resp["model"]) != m.doc.model_path.simplify_path(): return
+func _on_units_saved(resp: Dictionary, _counts: bool) -> void:       # units are no op: what the ops did meanwhile doesn't matter
 	if not resp.get("ok", false): return
 	units_dirty = false
 	var rev := int(resp.get("rev", 0))
-	if m != null and m.doc != null and rev > m.doc.saved_rev:
+	if rev > m.doc.saved_rev:
 		units_pending_rev = maxi(units_pending_rev, rev)
 		m.doc.pending_rev = maxi(m.doc.pending_rev, rev)
 		m.doc.save_changed.emit()
@@ -215,13 +205,7 @@ func on_set_units_reply(resp: Dictionary) -> void:
 
 func on_link_up() -> void:
 	"""Worker link came back: if a units change hasn't been acknowledged (or saved before a crash), send it again.
-	If the model isn't open yet, on_opened() sends it right after the open reply. A length the lost link carried
-	will never be answered (Document.on_link_down ended its ask): stop waiting for it, so the tool follows the
-	pointer again."""
-	if m != null and m.doc != null and not m.doc.requests.waiting("length") \
-			and not length_pending.is_empty() and not length_pending.get("waiting_for_facts", false):
-		length_pending = {}
-		if status != null: status.length_dropped()
+	If the model isn't open yet, on_opened() sends it right after the open reply."""
 	if not _is_opened(): return
 	if not m.doc.outside.is_empty(): return
 	if units_dirty or units_pending_rev > m.doc.saved_rev:
@@ -349,6 +333,24 @@ func _adopt_typed_units(raw_txt: String) -> bool:
 	return true
 
 
+func _finish_lengths(active, values: Array, suffix: String) -> void:
+	"""Give the tool the lengths typed for it (mm; two make a pair), whoever worked them out, Napkin or FreeCAD. If
+	that finished its action the box keeps them, tidied, for retyping."""
+	var seq_before := _doc_seq()
+	_submit_typed(active, ",".join(values.map(func(mm): return "%.12f" % float(mm))) + suffix)
+	if _doc_seq() == seq_before or _tool_in_gesture(active): return
+	var shown := ", ".join(values.map(func(mm): return format_length(float(mm))))
+	if suffix.begins_with(",") and suffix.ends_with("d"): shown += ", %s°" % suffix.substr(1, suffix.length() - 2)
+	_keep_last(shown)
+
+
+func _keep_last(shown: String) -> void:
+	"""Show the finished action's value, highlighted for replacement."""
+	last_value = shown
+	_live_value = ""
+	_last_seq = _doc_seq()
+
+
 func apply() -> void:
 	var tool: String = m.tool
 	var active = m.tools[tool]
@@ -368,17 +370,13 @@ func apply() -> void:
 			length_pending = {"waiting_for_facts": true, "tool": tool, "model": m.doc.model_path,
 				"state": active.state.duplicate(true), "text": vcb}
 			return
-		var seq_before := _doc_seq()
-		var typed_display := ""
 		vcb = ""
 		if raw or side_count or count:
 			length_pending = {}
+			var seq_before := _doc_seq()
 			_submit_typed(active, txt)
-			if _doc_seq() != seq_before and not _tool_in_gesture(active):
-				if raw:
-					typed_display = txt if txt.ends_with("°") else ("%s°" % txt)
-				elif count:
-					typed_display = txt
+			if (raw or count) and _doc_seq() != seq_before and not _tool_in_gesture(active):
+				_keep_last("%s°" % txt if raw and not txt.ends_with("°") else txt)
 		elif tool == "polygon" and not active.busy():
 			pass      # before a gesture only a whole side count means anything: a length here mustn't set the units
 		elif takes_length:
@@ -410,34 +408,23 @@ func apply() -> void:
 				if _adopt_typed_units(txt):
 					var checking: bool = mismatch_log != null and mismatch_log.enabled(m.test_mode)
 					var previous = m.doc.ops.back() if checking and not m.doc.ops.is_empty() else null
-					_submit_typed(active, "%.12f,%.12f" % [here.a_mm, here.b_mm] if pair_input else ("%.12f" % here.mm) + suffix)
-					if _doc_seq() != seq_before and not _tool_in_gesture(active):
-						if pair_input:
-							typed_display = "%s, %s" % [format_length(here.a_mm), format_length(here.b_mm)]
-						elif suffix.begins_with(",") and suffix.ends_with("d"):
-							typed_display = "%s, %s°" % [format_length(here.mm), suffix.substr(1, suffix.length() - 2)]
-						else:
-							typed_display = format_length(here.mm)
+					var values := [here.a_mm, here.b_mm] if pair_input else [here.mm]
+					_finish_lengths(active, values, suffix)
 					if checking:
 						var last = m.doc.ops.back() if not m.doc.ops.is_empty() else null
 						# A staged length (e.g. a rotated rectangle's first edge) has no op yet.
 						var action := {"id": null, "kind": tool}
 						if last is Dictionary and not is_same(last, previous):
 							action = {"id": last.id, "kind": last.type}
-						var values := [here.a_mm, here.b_mm] if pair_input else [here.mm]
-						mismatch_log.verify_length.call_deferred(m.client, m.doc.model_path, action, Array(texts), du, values, Units.dashed_fractions)
+						mismatch_log.verify_length.call_deferred(m.doc.requests, m.doc.model_path, action, Array(texts), du, values, Units.dashed_fractions)
 			elif texts.size() != (2 if pair_input else 1):
 				if status != null:
 					status.quiet("Enter two lengths separated by a comma")
 			else:
 				length_pending = {"tool": tool, "state": active.state.duplicate(true), "suffix": suffix, "raw_txt": txt}
-				m.doc.requests.ask("length", {"texts": Array(texts), "default_unit": du, "dashed_fractions": Units.dashed_fractions})
+				length_id = m.doc.requests.ask("length", {"texts": Array(texts), "default_unit": du, "dashed_fractions": Units.dashed_fractions}, _on_length)
 				if status != null:
 					status.evaluating_length()
-		if typed_display != "":
-			last_value = typed_display
-			_live_value = ""
-			_last_seq = _doc_seq()
 	else:
 		vcb = ""
 		if active.has_method("enter_pressed"): active.enter_pressed()    # Return with nothing typed (Curve finishes)
@@ -454,10 +441,7 @@ func apply_waiting_for_facts() -> void:
 		apply()
 
 
-func on_length(resp: Dictionary) -> void:
-	if mismatch_log != null and mismatch_log.on_length(resp): return
-	var counts: bool = m.doc.requests.answer("length", resp)
-	if m.doc.requests.waiting("length"): return             # an older ask's reply: the latest is still out
+func _on_length(resp: Dictionary, counts: bool) -> void:
 	if length_pending.is_empty() or length_pending.get("waiting_for_facts", false): return   # cancelled meanwhile
 	# Nothing more is coming for this length: stop waiting even when its answer is out of date, so the tool follows
 	# the pointer again (the model changed, reloaded or switched while FreeCAD worked it out).
@@ -475,18 +459,5 @@ func on_length(resp: Dictionary) -> void:
 	if not _adopt_typed_units(String(pending.get("raw_txt", ""))):
 		update()
 		return
-	var values := PackedStringArray()
-	for value in resp.values: values.append("%.12f" % float(value))
-	var seq_before := _doc_seq()
-	var sfx: String = pending.get("suffix", "")
-	_submit_typed(m.tools[tool], ",".join(values) + sfx)
-	if _doc_seq() != seq_before and not _tool_in_gesture(m.tools[tool]):
-		var formatted := PackedStringArray()
-		for value in resp.values: formatted.append(format_length(float(value)))
-		if sfx.begins_with(",") and sfx.ends_with("d"):
-			last_value = "%s, %s°" % [formatted[0], sfx.substr(1, sfx.length() - 2)]
-		else:
-			last_value = ", ".join(formatted)
-		_live_value = ""
-		_last_seq = _doc_seq()
+	_finish_lengths(m.tools[tool], resp.values, pending.get("suffix", ""))
 	update()

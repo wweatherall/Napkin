@@ -17,6 +17,7 @@ func _initialize() -> void:
 
 
 class _DummyClient extends RefCounted:
+	var connected := true
 	var on_send: Callable
 	func send(msg: Dictionary) -> void:
 		if msg.get("cmd") == "inspect_properties": on_send.call(msg)
@@ -45,7 +46,7 @@ func _run() -> void:
 		var current := _sent[2]
 		_check("returning to the same board gives it a new request at the same document sequence",
 			earlier.body == current.body and earlier.seq == current.seq and earlier.request_id != current.request_id)
-		controller.on_reply(_reply(earlier, "Earlier snapshot"))
+		document.requests.on_reply(_reply(earlier, "Earlier snapshot"))
 		_check("delayed reply for the earlier selection leaves the panel waiting",
 			not controller.has_current_snapshot() and panel.data.is_empty()
 			and panel.status.text == "Reading properties…")
@@ -54,19 +55,19 @@ func _run() -> void:
 		tree.append({"id": "pp2", "type": "push_pull", "target": {"face": {"body": "b2"}}})
 		tree.select("")
 		tree.append({"id": "pp3", "type": "push_pull", "target": {"face": {"body": "b1"}}})
-		controller.on_reply(_reply(current, "Current snapshot"))
+		document.requests.on_reply(_reply(current, "Current snapshot"))
 		_check("current reply displays its snapshot and permits edits",
 			controller.has_current_snapshot() and panel.piece_title.text == "Current snapshot")
 		_check("Board history lists only abandoned steps for the selected board",
 			panel.data.get("branch_steps", []) == ["pp1"] and panel._branch_steps.get_child_count() == 1)
-		controller.on_reply(earlier.merged({"ok": false, "error": "Old inspection failed"}))
+		document.requests.on_reply(earlier.merged({"ok": false, "error": "Old inspection failed"}))
 		_check("a stale error leaves the current panel visible", not panel.status.visible and panel.piece_header.visible)
 
 	# H599: rectangular board shows read-only shape position, and loose drawing edits submit cleanly.
 	panel.visible = true
 	selection.set_selection(["b1"])
 	var rect_board_req: Dictionary = _sent.back()
-	controller.on_reply(rect_board_req.merged({"ok": true, "properties": {
+	document.requests.on_reply(rect_board_req.merged({"ok": true, "properties": {
 		"body": "b1",
 		"boards": {"b1": {"rectangular": true, "sizes": [100.0, 50.0, 20.0], "plane": "Sketch", "extrusion": "Pad",
 			"fitted": false, "linked_axis": -1, "result": ""}},
@@ -91,7 +92,7 @@ func _run() -> void:
 
 	selection.set_selection(["loose_rect"])
 	var loose_req: Dictionary = _sent.back()
-	controller.on_reply(loose_req.merged({"ok": true, "properties": {
+	document.requests.on_reply(loose_req.merged({"ok": true, "properties": {
 		"body": "loose_rect", "boards": {}, "objects": [],
 		"summary": {
 			"label": "Rectangle 1", "context": "Rectangle",

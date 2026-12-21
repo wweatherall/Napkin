@@ -824,7 +824,7 @@ func _test_add_actions() -> void:
 		var properties := PropertiesController.new(doc, selection, panel)
 		panel.refresh_requested.emit()
 		var request: Dictionary = client.sent.pop_back()
-		properties.on_reply(request.merged({"ok": true, "properties": {
+		doc.requests.on_reply(request.merged({"ok": true, "properties": {
 			"body": "b1", "objects": [], "boards": {}}}))
 		events.clear()
 		doc.op_added.connect(func(_op): events.append("added"))
@@ -838,6 +838,7 @@ func _test_add_actions() -> void:
 
 
 func _check_action(doc: Document, client: FakeClient, events: Array, kind: String, prefix: String, fields: Dictionary) -> void:
+	doc.flush_sync()         # what main does once the input is handled (T383)
 	var op: Dictionary = doc.ops.back() if not doc.ops.is_empty() else {}
 	var id: String = op.get("id", "")
 	check("%s records the same fields and prefix, then syncs once" % kind,

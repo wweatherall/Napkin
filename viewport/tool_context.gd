@@ -438,10 +438,8 @@ class DocumentCapability extends _Capability:
 			_push_filter.call(fields)
 			if fields != o and not prediction.is_empty():
 				prediction = prediction.merged({"visual_op": o})
-		var added: Dictionary = _doc.add_op(o["type"], fields, false, prediction)
+		var added: Dictionary = _doc.add_action(o["type"], fields, prediction)
 		if added.is_empty(): return {}
-		if _sync_seq < 0: _send_queued.call_deferred()  # fallback for edits outside input dispatch
-		_sync_seq = _doc.seq
 		return o.merged({"id": added["id"]}, true)
 
 	func begin_amend(id: String) -> bool:
@@ -452,13 +450,8 @@ class DocumentCapability extends _Capability:
 		"""Take ops out together (document.gd remove_ops): op_removed for each, then removed and one sync."""
 		_doc.remove_ops(ids)
 
-	var _sync_seq := -1     # the document's seq when this action's sync was queued; -1: none waiting
-
 	func _send_queued() -> void:
-		# Undo or removal may already have sent these ops.
-		var queued := _sync_seq
-		_sync_seq = -1
-		if is_instance_valid(_doc) and queued >= 0 and _doc.seq == queued: _doc.sync()
+		if is_instance_valid(_doc): _doc.flush_sync()
 
 
 # ---------------------------------------------------------------- what's drawn (presenter / main.gd)

@@ -3,10 +3,10 @@ extends RefCounted
 ## (`current`, `ours`). Document builds the fields, takes the answers and decides what follows; it never sends. One sync
 ## or reload in flight; edits meanwhile mark `dirty` and go together after its answer. A sync's answer confirms geometry,
 ## never durability (`saved` and `flush` do). The rules: docs/protocol.md, "Types, units and correlation".
-## Asks (inspect_properties, length, face_grid) are questions, not states: `ask` numbers each by `request_id` (one count per
-## command), and `answer` says whether a reply is the answer to the latest one and still counts, so Properties and the
-## measurements box match no replies of their own (H611 follow-up).
-## Entry points: want_sync, send, ask, answer, waiting, drop, current, ours, forget, waited_ms.
+## Asks (inspect_properties, length, face_grid, set_units) are questions, not states: `ask` numbers each and keeps what
+## takes its reply, and `on_reply`, the one place that matches them, says whether the answer still counts. An ask waits
+## for the link: made while it is down, or lost when it drops, it goes when `send_waiting` is called (H746).
+## Entry points: want_sync, send, ask, on_reply, waiting, drop, link_lost, send_waiting, current, ours, forget, waited_ms.
 
 var _doc                            # the Document: its `client` (worker_client.gd; a stand-in in tests) and `model_path`
 var seq := 0                        # numbers each desired state; a sync's answer is shown only for the latest
@@ -14,15 +14,16 @@ var awaiting := {}                  # cmd -> the seq of its request whose answer
 var in_flight: bool:                # a sync or reload is out: the next sync waits for its answer
 	get: return awaiting.has("sync") or awaiting.has("reload")
 var dirty := false                  # changed since the sync in flight left: send again when it returns
+var queued := false                 # an action's sync waits for its handler to finish (Document.queue_sync)
 var drawing := false                # include drawing=true in the next sync (export_drawing)
 var clock: Callable = Time.get_ticks_msec   # msec; a recording runs on its video clock (main.gd --true-latency)
 var sent_at := {}                   # sync seq -> clock msec
-var ask_ids := {}                   # ask cmd -> how many of it this window has numbered: the latest `request_id`
-var asked := {}                     # ask cmd -> {request_id, seq, model} of the latest ask whose answer hasn't come
+var _last_ask := 0                  # the latest ask's `request_id`
+var asked := {}                     # slot (the cmd, or the number of an ask that stands beside others) -> the ask still wanted
 
-## Asks about the model as it stands carry the model and `seq` and are answered only while nothing is on its way to
-## FreeCAD; the others (length) are about text alone. Every answer counts only while the state is the one asked about.
-const ABOUT_THE_MODEL := {"inspect_properties": true, "length": false, "face_grid": true}
+## Whether an ask is about the model as it stands: then it carries the model and `seq`, waits for the resync after a
+## reconnect, and is answered only while nothing is on its way to FreeCAD. The others don't depend on the model.
+const ABOUT_THE_MODEL := {"inspect_properties": true, "face_grid": true, "length": false, "set_units": false}
 
 
 func _init(doc) -> void:
@@ -57,36 +58,47 @@ func send(cmd: String, fields := {}) -> int:
 	return seq
 
 
-func ask(cmd: String, fields := {}) -> int:
-	"""Ask FreeCAD a question and return its request_id. Only the latest ask of each command is answered: an older
-	one's reply is out of date. A model's ask names the model and the state (`seq`) it asks about."""
+func ask(cmd: String, fields: Dictionary, then: Callable, beside := false) -> int:
+	"""Ask FreeCAD a question; `then` gets the reply and whether it still counts. A new ask takes the place of the
+	last one of its command, whose reply is then ignored, unless it stands `beside` the others. Returns its number."""
 	assert(ABOUT_THE_MODEL.has(cmd), "requests.ask: %s is not an ask" % cmd)
-	var id := int(ask_ids.get(cmd, 0)) + 1
-	ask_ids[cmd] = id
-	asked[cmd] = {"request_id": id, "seq": seq, "model": _doc.model_path}
-	var msg := {"cmd": cmd, "request_id": id}
-	if ABOUT_THE_MODEL[cmd]: msg.merge({"model": _doc.model_path, "seq": seq})
-	_doc.client.send(msg.merged(fields))
-	return id
+	_last_ask += 1
+	var slot = _last_ask if beside else cmd
+	asked[slot] = {"request_id": _last_ask, "cmd": cmd, "fields": fields, "then": then, "model": _doc.model_path, "sent": false}
+	if _doc.client.connected: _send_ask(asked[slot])
+	return _last_ask
 
 
-func answer(cmd: String, resp: Dictionary) -> bool:
-	"""Whether resp is the answer to the latest `cmd` ask and still counts: the model and its state (`seq`) haven't
-	changed since it was asked and, for a question about the model, FreeCAD isn't catching up. The latest ask's reply
-	ends it whether or not it counts: no other answer is coming."""
-	var latest: Dictionary = asked.get(cmd, {})
+func _send_ask(entry: Dictionary) -> void:
+	entry.sent = true
+	entry["seq"] = seq
+	var msg := {"cmd": entry.cmd, "request_id": entry.request_id}
+	if ABOUT_THE_MODEL[entry.cmd]: msg.merge({"model": entry.model, "seq": seq})
+	_doc.client.send(msg.merged(entry.fields))
+
+
+func on_reply(resp: Dictionary) -> void:
+	"""Hand an ask's reply to what waits for it. The reply ends the ask whether or not it counts: no other is coming."""
 	var id = resp.get("request_id")
-	if latest.is_empty() or typeof(id) not in [TYPE_INT, TYPE_FLOAT] or int(id) != id \
-			or int(id) != latest.request_id: return false
-	asked.erase(cmd)
-	if latest.seq != seq or latest.model != _doc.model_path: return false
-	if ABOUT_THE_MODEL[cmd] and (seq_of(resp) != latest.seq or in_flight or dirty): return false
-	if resp.has("model") and not ours(resp): return false
-	return true
+	if typeof(id) not in [TYPE_INT, TYPE_FLOAT]: return
+	for slot in asked:
+		var entry: Dictionary = asked[slot]
+		if entry.request_id != id: continue
+		asked.erase(slot)
+		entry.then.call(resp, _counts(entry, resp))
+		return
+
+
+func _counts(entry: Dictionary, resp: Dictionary) -> bool:
+	"""Whether the model and its state (`seq`) are still the ones asked about and, for a question about the model,
+	FreeCAD isn't catching up."""
+	if entry.model != _doc.model_path or entry.seq != seq: return false
+	if ABOUT_THE_MODEL[entry.cmd] and (seq_of(resp) != seq or _doc.busy()): return false
+	return not resp.has("model") or ours(resp)
 
 
 func waiting(cmd: String) -> bool:
-	"""Whether the latest `cmd` ask is still out: its reply hasn't come, nor a reconnect or model switch ended it."""
+	"""Whether the latest `cmd` ask is still out: its reply hasn't come, nor a model switch ended it."""
 	return asked.has(cmd)
 
 
@@ -95,11 +107,25 @@ func drop(cmd: String) -> void:
 	asked.erase(cmd)
 
 
+func link_lost() -> void:
+	"""No reply is coming over the dropped link: its asks wait to go again. Units don't: measure_box.gd remembers a
+	choice until it is saved, and knows when it may be sent."""
+	asked.erase("set_units")
+	for slot in asked: asked[slot].sent = false
+
+
+func send_waiting(about_the_model: bool) -> void:
+	"""Send the asks that waited for the link: the others at once, those about the model after the first sync."""
+	for slot in asked:
+		if not asked[slot].sent and ABOUT_THE_MODEL[asked[slot].cmd] == about_the_model: _send_ask(asked[slot])
+
+
 func forget() -> void:
 	"""Switching models: every answer still on its way is out of date and nothing waits to go. A sync out keeps its
 	place until its answer (or a reconnect) frees it."""
 	seq += 1
 	dirty = false
+	queued = false
 	drawing = false
 	awaiting.erase("reload")
 	awaiting.erase("keep_mine")

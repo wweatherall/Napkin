@@ -106,6 +106,8 @@ func _init() -> void:
 	check("hiding nothing says so and adds no op", d.ops.is_empty() and seen["say"].size() == 1)
 	s.hover_body = "b2"
 	s.hide_selected()
+	check("an action whose sync is still queued keeps the document busy", d.busy() and d.seq == 0)
+	d.flush_sync()
 	check("H with nothing selected hides the assembly under the cursor",
 		d.ops.size() == 1 and d.ops[0]["type"] == "hide" and sorted(d.ops[0]["targets"]) == ["b1", "b2"]
 		and d.ops[0]["id"].begins_with("hd1_") and d.seq == 1 and seen["hidden"] == [true])

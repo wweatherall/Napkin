@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 94
+PROTOCOL_BASE = 95
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -112,9 +112,9 @@ def reply_seq(req):
 
 
 def error_reply(cmd, req, e):
-    """The reply to a request that raised: the generic error envelope (inspect_properties also echoes request_id)."""
+    """The reply to a request that raised: the generic error envelope (an ask's also echoes request_id)."""
     resp = {"ok": False, "cmd": cmd, "error": f"{type(e).__name__}: {e}", "seq": reply_seq(req)}
-    if cmd in ("inspect_properties", "face_grid"):
+    if cmd in ("inspect_properties", "face_grid", "set_units"):
         resp["request_id"] = req.get("request_id")
     return resp
 
@@ -597,7 +597,8 @@ def on_set_units(w, conn, req, t0):         # display units saved in the model's
     s = w.session_for(path)
     changed = s.set_units(req.get("units"))
     next_rev = s.rev + (1 if s.dirty else 0)
-    resp = {"ok": True, "cmd": "set_units", "model": path, "units": s.units, "rev": next_rev, "seq": reply_seq(req)}
+    resp = {"ok": True, "cmd": "set_units", "model": path, "units": s.units, "rev": next_rev, "seq": reply_seq(req),
+            "request_id": req.get("request_id")}
     after = (s, w.to_save.get(path, (s, None))[1]) if changed or s.dirty else None
     return resp, after
 

@@ -25,7 +25,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(150, 80, 18), 6)
 	asked = m.measure.length_id
 	await harness._type("60mm^1\n")                      # a unit power: the local evaluator declines, FreeCAD answers 60
-	harness._ok("what the local evaluator declines is worked out by FreeCAD", m.measure.length_id == asked + 1, [asked, m.measure.length_id])
+	harness._ok("what the local evaluator declines is worked out by FreeCAD", m.measure.length_id > asked, [asked, m.measure.length_id])
 	await harness._frames(4)
 	await harness._type("3x\n")
 	await harness._wait_wave()

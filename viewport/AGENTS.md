@@ -102,11 +102,16 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   (sync, open, flush, reload, keep_mine): `want_sync` / `send`, `in_flight` / `dirty` (one sync out; edits meanwhile go
   together once it returns), `awaiting` (cmd -> the seq whose answer counts), `current(cmd, resp)`, `ours(resp)` (the
   model), `forget` (switching models), `waited_ms`. Document builds the fields and takes the answers; callers ask
-  `m.doc.busy()` and read `m.doc.seq`. It also carries the window's asks, inspect_properties (Properties) and length
-  (the measurements box): `ask(cmd, fields)` numbers each by `request_id`, `answer(cmd, resp)` says whether a reply is
-  the latest ask's and still counts (seq and model unchanged; for a model question, nothing on its way to FreeCAD),
-  `waiting(cmd)`, `drop(cmd)`; a dropped link (`Document.on_link_down`) and `forget` end them. Neither caller matches
-  replies itself.
+  `m.doc.busy()` and read `m.doc.seq`. It also carries the window's asks: inspect_properties (Properties), face_grid (the
+  presenter), length (the measurements box, and the mismatch log's checks beside it) and set_units. `ask(cmd, fields, then)`
+  numbers each by `request_id`; `on_reply`, the one place that matches them, calls `then(resp, counts)`, where `counts`
+  says whether the seq and model are unchanged and, for a question about the model, nothing is on its way to FreeCAD.
+  `waiting(cmd)`, `drop(cmd)`; `forget` ends them all. An ask waits for the link (H746): made while it is down, or lost
+  when it drops, it goes on the new one, a question about the model after the first sync, the others at once.
+  What a person does goes in through `m.doc.add_action(type, fields, prediction)`: it queues one sync for all the ops
+  the handler adds, and the document is busy from then on. An action that writes its own status line calls
+  `flush_sync()` first, because a starting sync writes "FreeCAD catching up" over whatever is there. `add_op(..., false)`
+  only records: its caller syncs.
 - `worker_client.gd`: TCP framing, reconnect, protocol checks at the socket (H282), and reply dispatch by `cmd`
   (H458). Main binds the window's replies and adds the document's own (`doc.reply_handlers()`). `message_check.gd`
   uses the in-memory spec from `hello` and checks the pipelined startup requests when it arrives. A mismatch

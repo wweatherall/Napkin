@@ -22,9 +22,9 @@ Notation: `number` is a JSON number; `integer` is an integral number; `Vec3` is 
 
 The window converts `(x,y,z)` mm to `(x,z,-y)/1000` metres for Godot. The mesh file stays in model coordinates; GLB has already been converted to Y-up metres. Sources: [viewport/tool_geometry.gd](../viewport/tool_geometry.gd):`m2g`, `g2m`; [viewport/board_view.gd](../viewport/board_view.gd):`_build_board`; [worker/export.py](../worker/export.py):`mesh_of`, `board_mesh_file`.
 
-`requests.gd` (the document's `requests`, T384) owns monotonic `seq` and coalesces desired-state syncs: one request in flight, newest state sent after its answer if dirty. A successful sync answer is applied only when its `seq` equals the current sequence and no newer state is waiting. Failures of the request in flight are reported before that freshness check. One name per meaning: `seq` = the model's state, `request_id` = which request of mine this is, `id` = an op. `inspect_properties` echoes both `seq` and `request_id`; `length` echoes `request_id` (no `seq`). These two are the window's asks: `requests.ask` numbers each command's asks by `request_id`, and `requests.answer` takes only the latest ask's reply, while the model and `seq` are those it asked about (and, for `inspect_properties`, no sync is in flight or waiting); a dropped link or a model switch ends them. Every other reply (open, hello, flush, bye, quit, errors) echoes the request's `seq`, `null` when the request had none; events (`saved`, `focus`) carry none. Only the reply whose `seq` is the request in flight clears `in_flight`, so an answer from before a reconnect can't stop the next sync being sent. Each command's latest request is in `requests.awaiting` (`current(cmd, resp)` matches a reply to it): open, reload and keep_mine advance `seq`, flush keeps the latest sync's. `document.gd:is_current_open` accepts an open reply (success, refusal or error) only with that `seq` and, when it names one, the current model. `worker_client.gd:dispatch_reply` routes by `cmd`. Only `sync` replies reach `on_sync_reply`.
+`requests.gd` (the document's `requests`, T384) owns monotonic `seq` and coalesces desired-state syncs: one request in flight, newest state sent after its answer if dirty. A successful sync answer is applied only when its `seq` equals the current sequence and no newer state is waiting. Failures of the request in flight are reported before that freshness check. One name per meaning: `seq` = the model's state, `request_id` = which request of mine this is, `id` = an op. `inspect_properties` echoes both `seq` and `request_id`; `length` echoes `request_id` (no `seq`). These, `face_grid` and `set_units` are the window's asks: `requests.ask` numbers them all by one `request_id` count and keeps what takes the reply; `requests.on_reply` hands it over and says whether it still counts (the model and `seq` are those it asked about and, for a question about the model, no sync is in flight or waiting). A model switch ends them; an ask made while the link is down, or lost with it, goes on the new link. Every other reply (open, hello, flush, bye, quit, errors) echoes the request's `seq`, `null` when the request had none; events (`saved`, `focus`) carry none. Only the reply whose `seq` is the request in flight clears `in_flight`, so an answer from before a reconnect can't stop the next sync being sent. Each command's latest request is in `requests.awaiting` (`current(cmd, resp)` matches a reply to it): open, reload and keep_mine advance `seq`, flush keeps the latest sync's. `document.gd:is_current_open` accepts an open reply (success, refusal or error) only with that `seq` and, when it names one, the current model. `worker_client.gd:dispatch_reply` routes by `cmd`. Only `sync` replies reach `on_sync_reply`.
 
-On reconnect the TCP client retries every 0.5 s and drains queued lines; the document reopens if never opened, otherwise resends its full desired op list. This is state reconciliation, not exactly-once delivery. Sources: [viewport/requests.gd](../viewport/requests.gd):`send`, `current`, `ask`, `answer`; [viewport/document.gd](../viewport/document.gd):`sync`, `_send`, `on_sync_reply`, `on_link_up`; [viewport/worker_client.gd](../viewport/worker_client.gd):`_process`; [viewport/main.gd](../viewport/main.gd):`_on_link_up`; [viewport/properties_controller.gd](../viewport/properties_controller.gd):`on_reply`; [viewport/measure_box.gd](../viewport/measure_box.gd):`on_length`.
+On reconnect the TCP client retries every 0.5 s and drains queued lines; the document reopens if never opened, otherwise resends its full desired op list. This is state reconciliation, not exactly-once delivery. Sources: [viewport/requests.gd](../viewport/requests.gd):`send`, `current`, `ask`, `on_reply`, `send_waiting`; [viewport/document.gd](../viewport/document.gd):`sync`, `_send`, `on_sync_reply`, `on_link_up`; [viewport/worker_client.gd](../viewport/worker_client.gd):`_process`; [viewport/main.gd](../viewport/main.gd):`_on_link_up`; [viewport/properties_controller.gd](../viewport/properties_controller.gd):`_on_reply`; [viewport/measure_box.gd](../viewport/measure_box.gd):`_on_length`.
 
 ## Commands and events
 
@@ -48,7 +48,7 @@ Examples are illustrative JSON lines. Timing values, paths, IDs and hashes vary.
 | `face_grid` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `body: text`, `normal: list`, `point: list`, `request_id: number or text or null` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `request_id: number or text or null`, `frame: object or null`, `reason: text` |
 | `reload` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir?: text`, `previous_boards?: list`, `branch?: bool` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `rev: number`, `ops: list`, `undo_floor: number`, `external: bool`, `reserved_ids: list`, `tree: object`, `units?: text`, `session_id?: text`, `project?: object`, `in_freecad?: list`, `branched?: bool`, `plans_merged?: bool`, `outdir: text`, `level_paths: object`, `changed: list`, `removed: list`, `dropped: list`, `boards: list` |
 | `keep_mine` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir?: text`, `session_id?: text`, `keep_token?: text`, `retry?: bool` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `aside: text or null`, `rev: number`, `session_id?: text` |
-| `set_units` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `units: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `units: text`, `rev: number` |
+| `set_units` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `units: text`, `request_id?: number or text or null` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `units: text`, `rev: number`, `request_id: number or text or null` |
 | `export_3mf` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir: text`, `targets?: list` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `path: text`, `objects: number`, `boards: list` |
 | `export_web` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `folder: text`, `page: text`, `objects: number` |
 | `export_plans` | `cmd: text`, `seq?: number or null`, `delay_ms?: number`, `model: text`, `outdir: text` | `cmd: text`, `ok: bool`, `seq: number or null`, `model: text`, `macro: text`, `receipt: text` |
@@ -68,6 +68,7 @@ Examples are illustrative JSON lines. Timing values, paths, IDs and hashes vary.
 | `length` | `cmd: text`, `ok: bool`, `request_id: number or text or null`, `error: text` |
 | `inspect_properties` | `cmd: text or null`, `ok: bool`, `seq: number or null`, `error: text`, `request_id: number or text or null` |
 | `face_grid` | `cmd: text or null`, `ok: bool`, `seq: number or null`, `error: text`, `request_id: number or text or null` |
+| `set_units` | `cmd: text or null`, `ok: bool`, `seq: number or null`, `error: text`, `request_id: number or text or null` |
 | `keep_mine` | `cmd: text or null`, `ok: bool`, `seq: number or null`, `error: text`, `recoverable?: bool`, `uncertain?: bool` |
 | `flush` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list`, `error: text` |
 | `bye` | `cmd: text`, `ok: bool`, `seq: number or null`, `saved: list`, `failed: list`, `error: text` |
@@ -152,7 +153,7 @@ Request: `cmd: "length"`, `request_id?: correlation value`, `texts: string[]`, `
 {"cmd":"length","request_id":8,"ok":false,"error":"Unknown default unit"}
 ```
 
-Producer/consumer: [worker/length_input.py](../worker/length_input.py):`handle`, `evaluate`; [worker/serve.py](../worker/serve.py):`on_length`; [viewport/measure_box.gd](../viewport/measure_box.gd):`apply`, `on_length` (rejects replies after tool/model/seq/gesture state changes).
+Producer/consumer: [worker/length_input.py](../worker/length_input.py):`handle`, `evaluate`; [worker/serve.py](../worker/serve.py):`on_length`; [viewport/measure_box.gd](../viewport/measure_box.gd):`apply`, `_on_length` (rejects replies after tool/model/seq/gesture state changes).
 
 ### `inspect_properties`
 
@@ -180,7 +181,7 @@ The illustrative empty arrays above stand for the native data. Snapshot fields:
 
 Example field: `{"name":"Length","path":"Length","value":"400.0 mm","kind":"length","editable":true,"expression":"","choices":[]}`. Errors retain `request_id` (default `null`) even when inspection fails.
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`on_inspect_properties`; [worker/object_properties.py](../worker/object_properties.py):`inspect`, `related`, `describe`, `field`; [viewport/properties_controller.gd](../viewport/properties_controller.gd):`request`, `on_reply`; [viewport/property_panel.gd](../viewport/property_panel.gd):`display`.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`on_inspect_properties`; [worker/object_properties.py](../worker/object_properties.py):`inspect`, `related`, `describe`, `field`; [viewport/properties_controller.gd](../viewport/properties_controller.gd):`request`, `_on_reply`; [viewport/property_panel.gd](../viewport/property_panel.gd):`display`.
 
 ### `face_grid`
 
@@ -191,7 +192,7 @@ Request: `cmd: "face_grid"`, `model: string`, `body: string`, `normal: Vec3`, `p
 {"ok":true,"cmd":"face_grid","seq":4,"model":"/tmp/b.FCStd","request_id":3,"frame":{"kind":"ruled","t_dir":[1,0,0],"length_s":1648.2,"length_t":609.6,"profile":[[0,0,0],[0,5,3.6]],"cum":[0,6.2]},"reason":""}
 ```
 
-Producer/consumer: [worker/face_grid.py](../worker/face_grid.py):`face_grid`, `ruled_frame`; [worker/serve.py](../worker/serve.py):`on_face_grid`; [viewport/presenter.gd](../viewport/presenter.gd):`face_grid_for`, `on_face_grid`, `show_curved_grid`; [viewport/inference.gd](../viewport/inference.gd):`on_curved_grid`.
+Producer/consumer: [worker/face_grid.py](../worker/face_grid.py):`face_grid`, `ruled_frame`; [worker/serve.py](../worker/serve.py):`on_face_grid`; [viewport/presenter.gd](../viewport/presenter.gd):`face_grid_for`, `_on_face_grid`, `show_curved_grid`; [viewport/inference.gd](../viewport/inference.gd):`on_curved_grid`.
 
 ### `reload` and `keep_mine`
 
@@ -244,14 +245,14 @@ Producer/consumer: [worker/serve.py](../worker/serve.py):`on_export_glb`; [worke
 
 ### `set_units`
 
-Request: `cmd: "set_units"`, `model`, `units` (one of `ft-in:1/8`…`1/64`, `in-frac:1/8`…`1/64`, `in-dec:0.1`/`0.01`/`0.001`, `m:0.1`/`0.01`/`0.001`, `cm:1`/`0.1`/`0.01`, `mm:1`/`0.1`/`0.01`; worker/session.py `UNIT_SPECS`), `seq`. Reply: `ok`, `cmd: "set_units"`, `model`, `units`, `rev` (the revision the change will be saved as), `seq`. Not an op: undo doesn't change it. It schedules a save like an action (so the change is kept with nothing after it); an unknown value is an error. The window shows the new units at once and sends them again after an open or a reconnect if the reply never came.
+Request: `cmd: "set_units"`, `model`, `units` (one of `ft-in:1/8`…`1/64`, `in-frac:1/8`…`1/64`, `in-dec:0.1`/`0.01`/`0.001`, `m:0.1`/`0.01`/`0.001`, `cm:1`/`0.1`/`0.01`, `mm:1`/`0.1`/`0.01`; worker/session.py `UNIT_SPECS`), `request_id?`. Reply: `ok`, `cmd: "set_units"`, `model`, `units`, `rev` (the revision the change will be saved as), `request_id` (as sent, or null). Not an op: undo doesn't change it. It schedules a save like an action (so the change is kept with nothing after it); an unknown value is an error. The window shows the new units at once and sends them again after an open or a reconnect if the reply never came.
 
 ```json
-{"cmd":"set_units","model":"/tmp/chair.FCStd","units":"in-frac:1/16","seq":12}
-{"ok":true,"cmd":"set_units","model":"/tmp/chair.FCStd","units":"in-frac:1/16","rev":5,"seq":12}
+{"cmd":"set_units","model":"/tmp/chair.FCStd","units":"in-frac:1/16","request_id":12}
+{"ok":true,"cmd":"set_units","model":"/tmp/chair.FCStd","units":"in-frac:1/16","rev":5,"seq":null,"request_id":12}
 ```
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`on_set_units`; [worker/session.py](../worker/session.py):`Session.set_units`, `UNIT_SPECS`; [viewport/worker_client.gd](../viewport/worker_client.gd):`dispatch_reply`; [viewport/measure_box.gd](../viewport/measure_box.gd):`on_set_units_reply`.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`on_set_units`; [worker/session.py](../worker/session.py):`Session.set_units`, `UNIT_SPECS`; [viewport/worker_client.gd](../viewport/worker_client.gd):`dispatch_reply`; [viewport/measure_box.gd](../viewport/measure_box.gd):`_on_units_saved`.
 
 ### `flush`, `bye`, `quit`
 
@@ -322,7 +323,7 @@ Producer/consumer: [worker/serve.py](../worker/serve.py):`save_pending`, `Worker
 {"ok":false,"cmd":"unrecognized","error":"OpError: unknown cmd 'unrecognized'","seq":6}
 ```
 
-Envelope: `ok: false`, `cmd: string | null`, `error: string` (`ExceptionType: message`), `seq: echoed value | null`. Invalid JSON can yield null cmd/seq. Inspection additionally echoes `request_id`. The special `already_open` refusal and evaluator errors have their own envelopes above. Unknown commands fail rather than being ignored. No standalone `saved`, `focus`, `property_edit`, undo or redo command exists; the latter edits are represented by changing the desired operation list.
+Envelope: `ok: false`, `cmd: string | null`, `error: string` (`ExceptionType: message`), `seq: echoed value | null`. Invalid JSON can yield null cmd/seq. The window's asks additionally echo `request_id`. The special `already_open` refusal and evaluator errors have their own envelopes above. Unknown commands fail rather than being ignored. No standalone `saved`, `focus`, `property_edit`, undo or redo command exists; the latter edits are represented by changing the desired operation list.
 
 Producer/consumer: [worker/serve.py](../worker/serve.py):`Worker.handle`, `error_reply`; [worker/length_input.py](../worker/length_input.py):`handle`; [viewport/worker_client.gd](../viewport/worker_client.gd):`dispatch_reply`; [viewport/document.gd](../viewport/document.gd):`on_sync_reply`.
 

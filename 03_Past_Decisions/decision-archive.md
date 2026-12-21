@@ -587,9 +587,13 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T509 | Follow-up bugs, batch 1: Move's drag on a sloped plane rounds in world axes (H350); a P... | Done |
 | T510 | Guide copies are one undo step (I132): the first grouped step in history, toward T68 | Done |
 | T511 | The history panel reopens each model as you left it (U-new): opened branches, size, doc... | Done |
+| T512 | Older quick sections and recorded suites test on the real grid step, not a pinned 10 mm... | Done |
 | T514 | The History step button's wave front follows the button's rounded corners (a shader or ... | Done |
 | T517 | Engine: dependency-map.md never counts as outside a job's Touches; a hung test in job.p... | Done |
+| T520 | Tidy batch: quick sections clear board_view's caches through one method (H490); viewpor... | Done |
 | T521 | Rectangle, Circle and Polygon finish where you clicked, not at the last mouse move, thr... | Done |
+| T522 | Retire worker/test_combos.py and worker/test_native.py into their scenarios, keeping th... | Done |
+| T526 | Requests cleanup: selection.gd, properties_controller.gd, measure_box and mismatch_log ... | Done |
 | T527 | Formula cells show each reference as a rounded coloured token, and the reference's ends... | Done |
 | T528 | Holes on curved faces: a blind hole into a fillet face removes material (or is refused)... | Done |
 | T530 | Hopper: when the codex-usage monitor is stale, ask Codex directly for its limits (accou... | Done |

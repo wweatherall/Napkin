@@ -510,18 +510,14 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 | T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | On the board (H728) |
-| T512 | Older quick sections and recorded suites test on the real grid step, not a pinned 10 mm... | Open |
 | T513 | your call: at the camera's 50 m limit the dashed far axis still shows faint 10 cm gaps ... | Open |
 | T515 | Sweep's gap bridge becomes native FreeCAD (no Part::FeaturePython SweepPath), so plain ... | On the board (H736) |
 | T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | On the board (H737) |
 | T518 | Worker speed on a changing sync: ModelNames updates only the changed boards (~30 ms now... | On the board (H738) |
 | T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | On the board (H739) |
-| T520 | Tidy batch: quick sections clear board_view's caches through one method (H490); viewpor... | Open |
-| T522 | Retire worker/test_combos.py and worker/test_native.py into their scenarios, keeping th... | Open |
 | T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | On the board (H743) |
 | T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | On the board (H743) |
 | T525 | Drawing tools: Line's chord takes the axis arrows (one shared arrow-lock helper for Lin... | On the board (H745) |
-| T526 | Requests cleanup: selection.gd, properties_controller.gd, measure_box and mismatch_log ... | On the board (H746) |
 | T529 | Small fixes: a face link's near face handles a size that grows toward negative; tests t... | On the board (H749) |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | On the board (H751) |

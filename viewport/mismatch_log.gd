@@ -28,14 +28,10 @@ done >> "$log" 2>/dev/null
 """
 
 const LOG_PATH := "user://mismatches.jsonl"
-const MAX_LENGTH_CHECKS := 64
 
 var test_path := ""
 var force_next := false  # P02: active only with the test's own log path
 var _rows := PackedStringArray()
-# Negative IDs keep diagnostic replies separate from MeasureBox's interactive fallback.
-var _length_id := 0
-var _length_checks := {}
 
 
 func enabled(test_mode: bool) -> bool:
@@ -85,29 +81,15 @@ func compare_boards(model: String, drafts: Dictionary, statuses: Array, boards: 
 				superseded[bid] = true
 
 
-func verify_length(client, model: String, action: Dictionary, texts: Array, unit: String, predicted: Array, dashed_fractions := false) -> void:
-	if not client.connected: return
-	_length_id -= 1
-	if _length_checks.size() >= MAX_LENGTH_CHECKS:
-		_length_checks.erase(_length_checks.keys()[0])  # a worker disconnect may leave unanswered checks
-	_length_checks[_length_id] = {"model": model, "action": action, "texts": texts, "unit": unit, "values": predicted, "dashed_fractions": dashed_fractions}
-	client.send({"cmd": "length", "request_id": _length_id, "texts": texts, "default_unit": unit, "dashed_fractions": dashed_fractions})
-
-
-func on_length(resp: Dictionary) -> bool:
-	var id = resp.get("request_id")
-	if not (id is float or id is int) or id >= 0: return false
-	var check: Dictionary = _length_checks.get(int(id), {})
-	if check.is_empty(): return true
-	_length_checks.erase(int(id))
-	var actual = resp.get("values", [])
-	if resp.get("ok", false):
-		if not _numbers_differ(check.values, actual): return true
-	else:
-		actual = {"error": resp.get("error", "")}
-	_record(check.model, check.action.id, check.action.kind, check.values, actual,
-		{"texts": check.texts, "default_unit": check.unit, "dashed_fractions": check.dashed_fractions})
-	return true
+func verify_length(requests, model: String, action: Dictionary, texts: Array, unit: String, predicted: Array, dashed_fractions := false) -> void:
+	var asked := {"texts": texts, "default_unit": unit, "dashed_fractions": dashed_fractions}
+	requests.ask("length", asked, func(resp: Dictionary, _counts: bool):
+		var actual = resp.get("values", [])
+		if resp.get("ok", false):
+			if not _numbers_differ(predicted, actual): return
+		else:
+			actual = {"error": resp.get("error", "")}
+		_record(model, action.id, action.kind, predicted, actual, asked), true)
 
 
 func _board_differs(predicted: Dictionary, actual: Dictionary) -> bool:

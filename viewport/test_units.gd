@@ -369,7 +369,7 @@ func _measure_box_units_lifecycle() -> void:
 	mb.vcb = "sqrt(4) * foo"
 	mb.apply()
 	var fresh_bare_id: int = client.by_cmd("length").back()["request_id"]
-	mb.on_length({"cmd": "length", "request_id": fresh_bare_id, "ok": true, "values": [254.0]})
+	doc.requests.on_reply({"cmd": "length", "request_id": fresh_bare_id, "ok": true, "values": [254.0]})
 	check("fresh install FreeCAD-evaluated bare length prompts without committing (I70)",
 		ft.last_typed == "" and not mb.units_explicit and client.by_cmd("set_units").is_empty()
 		and status_label.text == MeasureBox.FIRST_UNIT_PROMPT, [ft.last_typed, mb.units_explicit, status_label.text])
@@ -381,7 +381,7 @@ func _measure_box_units_lifecycle() -> void:
 	check("first typed explicit unit adopts mm:0.1, locks units, and sends set_units",
 		mb.units == "mm:0.1" and mb.units_explicit and mb.units_dirty and su.size() == 1
 		and su.back()["units"] == "mm:0.1" and absf(float(ft.last_typed) - 120.0) < 1e-6 and mb.has_saved_default_units())
-	mb.on_set_units_reply({"ok": true, "cmd": "set_units", "model": fm.model_path, "units": "mm:0.1", "rev": 1, "seq": su.back()["seq"]})
+	doc.requests.on_reply({"ok": true, "cmd": "set_units", "model": fm.model_path, "units": "mm:0.1", "rev": 1, "seq": null, "request_id": su.back()["request_id"]})
 	check("set_units reply clears dirty and advances pending_rev for save indicator / close",
 		not mb.units_dirty and doc.pending_rev == 1 and doc.unsaved())
 	doc.on_saved({"cmd": "saved", "model": fm.model_path, "rev": 1})
@@ -401,8 +401,8 @@ func _measure_box_units_lifecycle() -> void:
 	mb.on_link_up()
 	check("reconnect after lost set_units reply resends set_units", client.by_cmd("set_units").size() == before_n + 2
 		and client.by_cmd("set_units").back()["units"] == "ft-in:1/32")
-	var resent_seq: int = client.by_cmd("set_units").back()["seq"]
-	mb.on_set_units_reply({"ok": true, "cmd": "set_units", "model": fm.model_path, "units": "ft-in:1/32", "rev": 2, "seq": resent_seq})
+	var resent_id: int = client.by_cmd("set_units").back()["request_id"]
+	doc.requests.on_reply({"ok": true, "cmd": "set_units", "model": fm.model_path, "units": "ft-in:1/32", "rev": 2, "seq": null, "request_id": resent_id})
 	check("worker crash after set_units reply but before autosave lands still resends on reconnect",
 		not mb.units_dirty and mb.units_pending_rev == 2 and doc.saved_rev == 1)
 	var before_crash := client.by_cmd("set_units").size()
@@ -442,13 +442,13 @@ func _measure_box_units_lifecycle() -> void:
 	mb.vcb = "abc mm"
 	mb.apply()
 	var bad_id: int = client.by_cmd("length").back()["request_id"]
-	mb.on_length({"cmd": "length", "request_id": bad_id, "ok": false, "error": "bad"})
+	doc.requests.on_reply({"cmd": "length", "request_id": bad_id, "ok": false, "error": "bad"})
 	check("rejected FreeCAD length with unit does not change or lock units",
 		mb.units == before_bad_units and not mb.units_explicit)
 	mb.vcb = "1ft^1"
 	mb.apply()
 	var ok_id: int = client.by_cmd("length").back()["request_id"]
-	mb.on_length({"cmd": "length", "request_id": ok_id, "ok": true, "values": [304.8]})
+	doc.requests.on_reply({"cmd": "length", "request_id": ok_id, "ok": true, "values": [304.8]})
 	check("accepted FreeCAD length adopts ft-in:1/16 and locks units",
 		mb.units == "ft-in:1/16" and mb.units_explicit and absf(float(ft.last_typed) - 304.8) < 1e-6)
 
@@ -501,11 +501,11 @@ func _measure_box_units_lifecycle() -> void:
 	check("declined length request carries the live dashed fractions preference", current_request["dashed_fractions"] == true)
 	Units.dashed_fractions = false
 	ft.last_typed = ""
-	mb.on_length({"cmd": "length", "request_id": stale_id, "ok": true, "values": [999.0]})
+	doc.requests.on_reply({"cmd": "length", "request_id": stale_id, "ok": true, "values": [999.0]})
 	check("stale length reply with older request_id is dropped",
 		ft.last_typed == "" and not mb.length_pending.is_empty() and mb.m.doc.requests.asked.length.request_id == current_id,
 		[ft.last_typed, mb.length_pending])
-	mb.on_length({"cmd": "length", "request_id": current_id, "ok": true, "values": [76.2]})
+	doc.requests.on_reply({"cmd": "length", "request_id": current_id, "ok": true, "values": [76.2]})
 	check("matching length request_id reply is applied",
 		absf(float(ft.last_typed) - 76.2) < 1e-6 and mb.length_pending.is_empty(),
 		[ft.last_typed, mb.length_pending])

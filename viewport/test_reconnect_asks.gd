@@ -90,29 +90,45 @@ func _run() -> void:
 	if not Units.set_facts(WorkerData.hello().get("facts")):
 		print("FAIL facts"); quit(1); return
 
-	# A. The worker link drops with a length out (the reply is lost with the old connection); the link comes back.
-	#    The dropped link ends the ask (Document.on_link_down), and the measurements box stops waiting for it.
+	# A. The worker link drops with a length out; the link comes back. The ask goes again on the new link, though the
+	#    resync gave the model a new seq, and its answer is typed (H746).
 	var r := rig()
 	var req := type_declined(r)
-	r.doc.on_link_down()             # main._on_link_down -> doc.on_link_down: the old link carried the ask
-	r.doc.on_link_up()               # main._on_link_up -> doc.on_link_up, then measure.on_link_up
-	r.mb.on_link_up()
-	check("reconnect: the length ask lost with the old link is no longer waiting (requests.waiting's contract)",
-		not r.doc.requests.waiting("length"), r.doc.requests.asked)
-	check("reconnect: length_pending is cleared, so tool_move follows the pointer again",
-		r.mb.length_pending.is_empty(), r.mb.length_pending)
-
-	# B. Typed while the worker is down: worker_client queues the line and drains it on reconnect, then link_up ->
-	#    doc.on_link_up -> sync() moves seq before the answer comes. As before this change, an answer from before
-	#    the model's state moved is not typed (follow-up); but the box stops waiting, so the tool isn't stuck.
-	r = rig()
 	r.doc.on_link_down()
-	req = type_declined(r)           # queued in worker_client.pending (FakeClient records it)
-	r.doc.on_link_up()               # link_up fires after the queued lines drain: seq += 1
+	r.doc.on_link_up()
 	r.mb.on_link_up()
-	r.mb.on_length(reply(req, [42.0]))
-	check("typed while reconnecting: the box stops waiting (the out-of-date answer isn't typed)",
-		r.ft.last_typed == "" and r.mb.length_pending.is_empty(), [r.ft.last_typed, r.mb.length_pending])
+	check("reconnect: the length ask is sent again and still wanted",
+		r.client.by_cmd("length").size() == 2 and r.doc.requests.waiting("length") and not r.mb.length_pending.is_empty(),
+		[r.doc.requests.asked, r.mb.length_pending])
+	r.doc.requests.on_reply(reply(req, [10.0]))
+	check("reconnect: the reply types the length",
+		absf(float(r.ft.last_typed) - 10.0) < 1e-6 and r.mb.length_pending.is_empty(), [r.ft.last_typed, r.mb.length_pending])
+
+	# B. Typed while the worker is down: the ask waits for the link, goes once when it's back, and its reply is typed.
+	r = rig()
+	r.doc.on_link_down(); r.client.connected = false
+	type_declined(r)
+	check("typed while reconnecting: nothing is sent yet, the ask waits",
+		r.client.by_cmd("length").is_empty() and r.doc.requests.waiting("length"))
+	r.client.connected = true
+	r.doc.on_link_up()
+	r.mb.on_link_up()
+	check("typed while reconnecting: sent once on the new link", r.client.by_cmd("length").size() == 1)
+	r.doc.requests.on_reply(reply(r.client.last_of("length"), [42.0]))
+	check("typed while reconnecting: its reply types the length",
+		absf(float(r.ft.last_typed) - 42.0) < 1e-6 and r.mb.length_pending.is_empty(), [r.ft.last_typed, r.mb.length_pending])
+
+	# B2. A length dropped/cancelled before reconnect is NOT resent.
+	r = rig()
+	req = type_declined(r)
+	r.doc.on_link_down()
+	r.mb.length_pending = {}
+	r.doc.requests.drop("length")
+	var sent_before: int = r.client.by_cmd("length").size()
+	r.doc.on_link_up()
+	r.mb.on_link_up()
+	check("cancelled while disconnected: length is not resent on reconnect",
+		r.client.by_cmd("length").size() == sent_before and not r.doc.requests.waiting("length"))
 
 	# C. After forget() and a new ask, stray replies (old id, unknown id, wrong type, negative id) don't cancel it.
 	r = rig()
@@ -123,25 +139,34 @@ func _run() -> void:
 			{"cmd": "length", "request_id": "x", "ok": true, "values": [1.0]},
 			{"cmd": "length", "request_id": -1.0, "ok": true, "values": [1.0]},
 			{"cmd": "length", "ok": false, "error": "no id"}]:
-		r.mb.on_length(stray)
+		r.doc.requests.on_reply(stray)
 	check("stray replies after forget + new ask leave the live length pending and unanswered",
 		not r.mb.length_pending.is_empty() and r.doc.requests.waiting("length") and r.ft.last_typed == "",
 		[r.mb.length_pending, r.doc.requests.asked])
-	r.mb.on_length(reply(live, [3.0]))
+	r.doc.requests.on_reply(reply(live, [3.0]))
 	check("...and the live answer then types", absf(float(r.ft.last_typed) - 3.0) < 1e-6, r.ft.last_typed)
 
 	# D. Startup: a length typed before facts waits; an unrelated length reply meanwhile doesn't drop it.
 	r = rig()
 	r.mb.waiting_for_startup_units = true
 	r.mb.vcb = "sqrt(4) * foo"; r.mb.apply()
-	r.mb.on_length({"cmd": "length", "request_id": 1.0, "ok": true, "values": [5.0]})
+	r.doc.requests.on_reply({"cmd": "length", "request_id": 1.0, "ok": true, "values": [5.0]})
 	check("a waiting_for_facts length survives a stray reply", r.mb.length_pending.get("waiting_for_facts", false))
 
-	# E. length_id getter with no main / no doc.
-	var lone = MeasureBox.new(); made.append(lone)
-	check("length_id is 0 with no main", lone.length_id == 0)
+	# E. Lengths checked for the mismatch log stand beside the person's own ask, and each gets its own reply.
+	r = rig()
+	var got := []
+	var mine := type_declined(r)
+	for n in 2: r.doc.requests.ask("length", {"texts": [str(n)]}, func(resp, _counts): got.append([n, resp["values"]]), true)
+	var checks: Array = r.client.by_cmd("length").slice(1)
+	r.doc.requests.on_reply(reply(checks[1], [1.0]))
+	r.doc.requests.on_reply(reply(checks[0], [0.0]))
+	check("asks beside others are all answered and leave the typed length waiting",
+		got == [[1, [1.0]], [0, [0.0]]] and r.doc.requests.waiting("length") and r.ft.last_typed == "", got)
+	r.doc.requests.on_reply(reply(mine, [8.0]))
+	check("...which its own reply then types", absf(float(r.ft.last_typed) - 8.0) < 1e-6, r.ft.last_typed)
 
-	# F. Properties: reply comes while the panel is hidden. answer()'s contract: the latest ask's reply ends it.
+	# F. Properties: reply comes while the panel is hidden. the latest ask's reply ends it.
 	var document := Document.new(); made.append(document)
 	var client := FakeClient.new()
 	document.client = client
@@ -153,7 +178,7 @@ func _run() -> void:
 	selection.set_selection(["b1"])
 	var ins: Dictionary = client.last_of("inspect_properties")
 	panel.visible = false
-	controller.on_reply({"ok": true, "cmd": "inspect_properties", "seq": float(ins.seq), "request_id": float(ins.request_id),
+	document.requests.on_reply({"ok": true, "cmd": "inspect_properties", "seq": float(ins.seq), "request_id": float(ins.request_id),
 		"model": ins.model, "properties": {"body": "b1", "boards": {}, "objects": [], "summary": {"label": "Hidden", "values": []}}})
 	check("hidden panel: the latest ask's reply ends the ask (waiting false)",
 		not document.requests.waiting("inspect_properties"), document.requests.asked)
@@ -168,9 +193,21 @@ func _run() -> void:
 	document.on_sync_reply({"cmd": "sync", "ok": true, "seq": float(sync_req.seq), "result": {"ops": [], "boards": [], "how": "nothing"}})
 	var again: Dictionary = client.last_of("inspect_properties")
 	check("reconnect: idle after the resync asks Properties again", again.request_id != lost.request_id, [lost, again])
-	controller.on_reply({"ok": true, "cmd": "inspect_properties", "seq": float(again.seq), "request_id": float(again.request_id),
+	document.requests.on_reply({"ok": true, "cmd": "inspect_properties", "seq": float(again.seq), "request_id": float(again.request_id),
 		"model": again.model, "properties": {"body": "b1", "boards": {}, "objects": [], "summary": {"label": "Back", "values": []}}})
 	check("reconnect: the new inspection shows", panel.piece_title.text == "Back", panel.piece_title.text)
+
+	# H. A model ask without an idle listener (face_grid) resends after the first sync on reconnect.
+	document.requests.ask("face_grid", {"body": "b1", "normal": [0, 0, 1], "point": [0, 0, 0]}, func(_resp, _counts): pass)
+	document.on_link_down()
+	var fg_before: int = client.by_cmd("face_grid").size()
+	document.on_link_up()
+	check("reconnect: model ask waits for the first sync before resending",
+		client.by_cmd("face_grid").size() == fg_before)
+	sync_req = client.last_of("sync")
+	document.on_sync_reply({"cmd": "sync", "ok": true, "seq": float(sync_req.seq), "result": {"ops": [], "boards": [], "how": "nothing"}})
+	check("reconnect: the model ask goes after the first sync, about the state that is current now",
+		client.by_cmd("face_grid").size() == fg_before + 1 and client.last_of("face_grid").seq == document.seq, client.last_of("face_grid"))
 
 	print("RECONNECT ASKS TESTS: %d passed, %d failed" % [passed, failed])
 	for o in made:
