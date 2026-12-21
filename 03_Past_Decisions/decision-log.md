@@ -500,7 +500,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T457 | worker/curve.py (op_curve) checks control points against TOL before a redundant resolve... | Open |
 | T458 | Feedback bundles record the active tool's lock (axis or inference lock) in state.json, ... | Open |
 | T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | Open |
-| T464 | Push/Pull starts as the last pull made, Join or Separate (I123); after H672, which rewo... | On the board (H698) |
 | T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | Open |
 | T470 | Live fit while drawing: a rail or panel snapped between two stiles keeps fitting them w... | On the board (H699) |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |

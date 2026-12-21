@@ -536,6 +536,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T460 | Trim can't cut a board that is a mirror's source: 'Target plane is parallel to this dim... | Done |
 | T461 | A Napkin Assembly launcher like Napkin.app: click it and it builds from main when main ... | Done |
 | T463 | A user's trial: Codex builds a 5-panel door with through tenons and chamfered panel edg... | Done |
+| T464 | Push/Pull starts as the last pull made, Join or Separate (I123); after H672, which rewo... | Done |
 | T465 | Properties edits report 'Property changed; refresh before editing it' after the value a... | Done |
 | T466 | Trim and Subtract show which board is the cutter before you confirm (box selection has ... | Done |
 | T467 | Rectangle on a face: typed signed lengths that go off the face, and a start near anothe... | Done |

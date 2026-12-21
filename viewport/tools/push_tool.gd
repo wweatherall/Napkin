@@ -5,7 +5,8 @@ extends "res://tools/tool.gd"
 ## Context-only: hands predicted pieces and wave to `view.present_draft`. `_edge_inference` picks the hovered flat or
 ## curved target (Tab toggles Touch/Conform or Keep shape/Conform far, I117). `_finish_push` sends `to_face` only on a pointer cut whose snap is
 ## "face behind" (never on a typed distance, nor with `through`, `new_board`, `fit`, or `resize_stock`).
-## A61: a profile pulled off a face makes a separate piece. Option flips the menu choice for this pull.
+## A61: a profile pulled off a face makes a separate piece or joins. Option flips it; the way a pull is made becomes
+## the next pull's start (I123).
 ## B (New board) makes a free board. A52: from outside a row or component, cuts and pulls stack once.
 ## /2 (T345) while pointing at another board's face, or right after a pull ended on one (H619, `_amend_share`), goes
 ## that share of the way and stays linked; a whole board's end then becomes a tied pull, not a fit.
@@ -27,8 +28,8 @@ const VARIANTS := [
 	{"id": "sweep", "label": "Sweep along a path", "keys": "", "icon": "sweep"},
 	{"id": "to_point", "label": "To a point", "keys": "", "icon": "to_point"},
 ]   # T290, H373, H374, H375: the toolbar arrow and the Tools submenu; the pick stays until changed
-var separate := true    # Separate piece picked in the menu (A61, T290): kept between pulls; ⌥ flips it for one pull (state.flip_separate)
-var flip_next := false  # ⌥ pressed before the pull starts: it flips the next pull (H665: William pressed it, then clicked)
+var separate := true    # how the next pull off a face starts (A61, T290, I123): the menu's pick, then the way the last pull was made
+var flip := false       # ⌥ pressed before or during a pull flips it (H665: William pressed it, then clicked); Esc clears it
 var connect_mode := false   # Connect (Loft) variant (H373, T295): multi-section loft between drawings or faces
 var connect_ruled := false  # Tab toggles Smooth / Ruled in Connect mode
 var sweep_mode := false     # Sweep along a path variant (H374, T295): profile swept along line/arc/curve path
@@ -42,7 +43,7 @@ var _last_pull := {}     # H619: the pull just finished (its op id and state), s
 
 func reset() -> void:
 	state = {}
-	flip_next = false
+	flip = false
 	_last_pull = {}
 	hover = {}
 	_hover_cache = {}
@@ -265,7 +266,7 @@ func vcb_value() -> String:
 
 
 func _separate_now() -> bool:
-	return separate != (state.get("flip_separate", false) != flip_next)
+	return separate != flip
 
 
 func _plain_pull() -> bool:
@@ -297,6 +298,7 @@ func set_variant(id: String) -> void:
 	sweep_mode = id == "sweep"
 	to_point_mode = id == "to_point"
 	separate = id == "separate"
+	flip = false
 	if was_connect != connect_mode or was_sweep != sweep_mode or was_to_point != to_point_mode:
 		reset()
 		ctx.view.clear_preview()
@@ -351,7 +353,7 @@ func tip() -> String:
 	var snap: String = "to " + state["snap"] if state.get("active", false) and state.get("snap", "") != "" else ""
 	if state.get("active", false) and state.get("unlinked_end", false):
 		snap = (snap + " · " if snap != "" else "") + "not linked: " + state.unlinked
-	if flip_next and not state.get("active", false):
+	if flip and not state.get("active", false):
 		return "Next pull: " + PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
 	if not _pulling_off_face(): return snap
 	var mode: String = PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
@@ -728,14 +730,12 @@ func key(e: InputEventKey) -> bool:
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
 	if e.keycode == KEY_ALT and not connect_mode and not sweep_mode and not to_point_mode:
-		if not state.get("active", false):
-			flip_next = not flip_next
-		elif _pulling_off_face():
-			state["flip_separate"] = not state.get("flip_separate", false)
+		var pulling := _pulling_off_face()
+		if state.get("active", false) and not pulling: return false
+		flip = not flip
+		if pulling:
 			state.erase("_preview_key")
 			_preview_push(state.dist)
-		else:
-			return false
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
 	if e.keycode == KEY_TAB and state.has("edge_fit") and not state.get("tie_only", false):
@@ -968,6 +968,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 	var op: Dictionary
 	var on := ""
 	var new_id := ""
+	var off_face := false   # a pull off a face: the way it's made starts the next one (I123)
 	if not edge_fit.is_empty() and state["rect"] == "" and not state.has("region") and factor == 1.0 \
 			and not state.get("tie_only", false):
 		on = state["body"]
@@ -1012,7 +1013,8 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 		var profile_pull: bool = state["rect"] != "" or state.has("region")
 		var outside := ctx.selection.outside_push_scope(on)
 		var free_board := profile_pull and d > 0 and ctx.ui.new_board()
-		var as_separate: bool = profile_pull and on != "" and d > 0 and not free_board and _separate_now()
+		off_face = profile_pull and on != "" and d > 0 and not free_board
+		var as_separate: bool = off_face and _separate_now()
 		if profile_pull and (on == "" or free_board or as_separate):
 			new_id = ctx.document.next_id("b")
 			op = {"type": "new_board", "target": target, "distance": d, "body": new_id}
@@ -1079,6 +1081,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 		op["tape"] = tape       # the pull's Length follows the tape reading (H620, worker links.py link_tape)
 	var added := ctx.document.append(op, {"pieces": pieces, "wave": wave})
 	if added.is_empty(): return
+	if off_face: separate = _separate_now()
 	reset()
 	_last_pull = {"id": added.id, "state": pulled}
 	ctx.view.clear_preview()

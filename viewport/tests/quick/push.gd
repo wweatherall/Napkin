@@ -19,7 +19,7 @@ func run() -> void:
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(125, 75, 18), 10); await harness._press()
 	await harness._drag_to(Vector3(125, 75, 30), 10)
-	harness._ok("the default tip offers Join for this pull", m.tools.push.tip().ends_with("Separate piece · ⌥ join into one solid"), m.tools.push.tip())
+	harness._ok("the default tip offers Join", m.tools.push.tip().ends_with("Separate piece · ⌥ join into one solid"), m.tools.push.tip())
 	m.doc.test_delay_ms = 400
 	await harness._type("20\n")
 	var separate: Dictionary = m.doc.ops.back()
@@ -71,6 +71,7 @@ func run() -> void:
 	harness._ok("one Option press joins it into the board", joined_tip.ends_with("Join into one solid · ⌥ separate piece")
 		and harness._shown_ids() == [harness.id("b1")] and m.doc.ops.back().type == "push_pull", [joined_tip, harness._shown_ids(), m.doc.ops.back()])
 	harness._ok("the joined bump adds 50 x 50 x 20", is_equal_approx(harness._bodies()[harness.id("b1")]["volume_mm3"], 300.0 * 200 * 18 + 50 * 50 * 20), harness._bodies()[harness.id("b1")]["volume_mm3"])
+	await _last_pull_starts_the_next()
 	await harness._key(KEY_B)
 	await harness._rect(Vector3(200, 50, 18), Vector3(250, 100, 18), "40,40")
 	await harness._push(Vector3(220, 70, 18), Vector3(220, 70, 30), "10")
@@ -132,6 +133,36 @@ func run() -> void:
 	await _check_tilted_face()
 	await _check_separate_icon_and_selection()
 	await _tab_conforms()
+
+
+func _last_pull_starts_the_next() -> void:
+	"""I123 (T464): a Separate pick, ⌥ tapped, a pull: the next pull starts Joined and the button shows Join. Esc mid-pull
+	after a ⌥ tap changes nothing."""
+	var push = m.tools.push
+	var btn: Button = m.ui.tool_buttons["push"]
+	harness._ok("a pull ⌥ joined makes Join the next pull's start, the button's face and the menu's tick",
+		not push.separate and push.variant() == "join" and btn.get_meta("icon_id") == "push_join" and push.mode_badge() == "",
+		[push.separate, push.variant(), btn.get_meta("icon_id"), push.mode_badge()])
+	await harness._rect(Vector3(20, 120, 18), Vector3(60, 160, 18), "40,40")
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(40, 140, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(40, 140, 30), 10)
+	var start_tip: String = push.tip()
+	await harness._key(KEY_ALT)
+	var flipped := [push.tip(), push.mode_badge(), btn.get_meta("icon_id")]
+	await harness._key(KEY_ESCAPE)
+	harness._ok("the next pull starts Joined; ⌥ flips it to Separate with the badge; Esc puts it back as it was",
+		start_tip.ends_with("Join into one solid · ⌥ separate piece") and str(flipped[0]).ends_with("Separate piece · ⌥ join into one solid")
+		and flipped[1] == "separate" and flipped[2] == "push" and not push.separate and not push.flip
+		and btn.get_meta("icon_id") == "push_join", [start_tip, flipped, push.separate, btn.get_meta("icon_id")])
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(40, 140, 18), 10); await harness._press()
+	await harness._drag_to(Vector3(40, 140, 30), 10)
+	harness._ok("after Esc the pull still starts Joined", push.tip().ends_with("Join into one solid · ⌥ separate piece"), push.tip())
+	await harness._key(KEY_ESCAPE)
+	push.set_variant("separate")
+	harness._ok("picking Separate from the menu sets it directly", push.separate and push.variant() == "separate" and btn.get_meta("icon_id") == "push",
+		[push.separate, btn.get_meta("icon_id")])
 
 
 func _draft_vertices(id: String) -> PackedVector3Array:
