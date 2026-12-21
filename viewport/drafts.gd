@@ -50,6 +50,8 @@ func _followers_env() -> Dictionary:
 		"fits": pres.ties.active_fits(),
 		"has_body": func(id: String) -> bool: return pres.body_tris.has(id),
 		"triangles": func(id: String) -> PackedVector3Array: return pres.body_tris.get(id, PackedVector3Array()),
+		"attached": Callable(pres.sel, "attached_descendants"),
+		"mirror_links": Callable(pres.sel, "mirror_links"),
 	}
 
 
@@ -267,6 +269,8 @@ func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
 	var otype := String(op.get("type", ""))
 	if otype == "new_board" and typeof(op.get("ties")) == TYPE_DICTIONARY:
 		_present_board_ties(op, oid)
+	elif otype == "move" and typeof(op.get("ties")) == TYPE_DICTIONARY:
+		_present_move_ties(op, oid)
 	if otype == "fit":
 		var board := String(op.get("body", ""))
 		var target_board := String(op.get("target_body", ""))
@@ -353,3 +357,50 @@ func _present_board_ties(op: Dictionary, oid: String) -> void:
 			"target_board": support, "point": [c.x, c.y, c.z], "normal": [0.0, 0.0, 1.0]})
 	for i in found.size():
 		pres.ties.add_draft_tie("%s#%d" % [oid, i], found[i])
+
+
+func _present_move_ties(op: Dictionary, oid: String) -> void:
+	"""H699 (I125): a board Move leaves face to face with another shows the ties it will make in the draft (G01),
+	matching FreeCAD's plane_fit.snap_ties_after_move (P21)."""
+	var switches: Dictionary = op["ties"]
+	if not switches.get("move_snap_ties", false) or op.get("copy", false):
+		return
+	var moving: Array = op.get("targets", [])
+	var draft_bodies: Dictionary = bodies.get(oid, {})
+	var others: Array = []
+	for b in pres.sel.shown_boards:
+		var bid := String(b.get("id", ""))
+		if bid.is_empty() or moving.has(bid) or pres.sel.is_hidden(bid):
+			continue
+		var box: Array = b.get("world_bbox", [])
+		if draft_bodies.has(bid):
+			var dt: PackedVector3Array = draft_bodies[bid].get("tris", PackedVector3Array())
+			if not dt.is_empty():
+				var dlo := Vector3(INF, INF, INF)
+				var dhi := -dlo
+				for q in dt:
+					dlo = dlo.min(q)
+					dhi = dhi.max(q)
+				box = [dlo.x, dlo.y, dlo.z, dhi.x, dhi.y, dhi.z]
+		others.append({"id": bid, "box": box})
+	for bid in moving:
+		var tris: PackedVector3Array = pres.body_tris.get(bid, PackedVector3Array())
+		if tris.is_empty(): continue
+		var lo := Vector3(INF, INF, INF)
+		var hi := -lo
+		for q in tris:
+			lo = lo.min(q)
+			hi = hi.max(q)
+		var pull := Vector3.ZERO
+		var sf: Dictionary = pres.stock_frames.get(bid, {})
+		if sf.has("axes") and sf.axes.size() >= 3:
+			var az: Array = sf.axes[2]
+			pull = Vector3(float(az[0]), float(az[1]), float(az[2]))
+		else:
+			var thin := 0
+			for i in 3:
+				if (hi - lo)[i] < (hi - lo)[thin]: thin = i
+			pull[thin] = 1.0
+		var found := Followers.predict_board_ties(String(bid), tris, pull, others, switches)
+		for i in found.size():
+			pres.ties.add_draft_tie("%s#%s#%d" % [oid, bid, i], found[i])

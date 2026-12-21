@@ -318,48 +318,10 @@ class SelectionCapability extends _Capability:
 		return _sel.siblings_of(board).duplicate()
 
 	func attached_descendants(sources: Array) -> Array:
-		var children := {}
-		for board in _sel.shown_boards:
-			if board.has("support"):
-				if not children.has(board.support): children[board.support] = []
-				children[board.support].append(board.id)
-		# A newly pulled piece can still be waiting for its first worker answer.
-		for i in range(_sel.doc.ops.size() - 1, -1, -1):
-			var op: Dictionary = _sel.doc.ops[i]
-			if _sel.doc.confirmed_ids.has(op.id): break
-			if op.type == "new_board" and op.has("support"):
-				# A Draft array station owns the placement of pieces added inside its component.
-				var assembly: String = op.get("assembly", "")
-				if _sel.assembly_kind.get(assembly) == "component" and _sel.members_of(assembly).any(
-						func(id): return _sel.body_row.get(id, "") != ""): continue
-				if not children.has(op.support): children[op.support] = []
-				children[op.support].append(op.body)
-		var moving := sources.duplicate()
-		var cursor := 0
-		while cursor < moving.size():
-			for child in children.get(moving[cursor], []):
-				if not moving.has(child): moving.append(child)
-			cursor += 1
-		return moving.slice(sources.size())
+		return _sel.attached_descendants(sources)
 
 	func mirror_links(sources: Array) -> Array:
-		var out := []
-		var seen := {}
-		for sid in sources:
-			var aid: String = _sel.body_assembly.get(sid, "")
-			if aid == "" or not _sel.is_mirror_group(aid): continue
-			var is_mir: bool = _sel.body_mirror_plane.has(sid)
-			var fam: String = _sel.body_family.get(sid, "")
-			var members: Array = _sel.members_of(aid)
-			var fam_match: bool = fam != "" and members.any(func(b):
-				return b != sid and _sel.body_mirror_plane.has(b) != is_mir and _sel.body_family.get(b, "") == fam)
-			for peer in members:
-				if peer in sources or seen.has(peer) or _sel.body_mirror_plane.has(peer) == is_mir: continue
-				if fam_match and _sel.body_family.get(peer, "") != fam: continue
-				var plane: Array = _sel.body_mirror_plane[sid] if is_mir else _sel.body_mirror_plane[peer]
-				seen[peer] = true
-				out.append({"source": sid, "board": peer, "normal": plane[1], "point": plane[0]})
-		return out
+		return _sel.mirror_links(sources)
 
 	func members_of(assembly: String) -> Array:
 		return _sel.members_of(assembly).duplicate()

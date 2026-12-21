@@ -230,6 +230,7 @@ func _assembly_row(bid: String) -> Dictionary:
 
 func in_context(bid: String) -> bool:
 	if context == "" or bid == "": return true
+	if context.begins_with("component:") and _is_component_piece(bid, context.substr(10)): return true
 	if _paths_by_context.has(context):
 		var path: Array = _level_paths.get(bid, [])
 		if not path.is_empty(): return path.any(func(level): return _level_key(level) == context)
@@ -239,6 +240,80 @@ func in_context(bid: String) -> bool:
 	if context.begins_with("component:"): return bid == context.substr(10)
 	var row := _assembly_row(bid)
 	return row.get("source", body_row.get(bid, "")) == context.substr(4)
+
+
+func _is_component_piece(bid: String, entered: String) -> bool:
+	if bid == entered: return true
+	var aid: String = body_assembly.get(entered, "")
+	if aid != "" and assembly_kind.get(aid, "") == "component" and body_assembly.get(bid, "") == aid:
+		return true
+	var cur := bid
+	var seen := {}
+	while cur != "" and not seen.has(cur):
+		seen[cur] = true
+		var sup := _support_of(cur)
+		if sup == entered: return true
+		cur = sup
+	return false
+
+
+func _support_of(bid: String) -> String:
+	for b in shown_boards:
+		if b.get("id", "") == bid: return String(b.get("support", ""))
+	if doc != null:
+		for i in range(doc.ops.size() - 1, -1, -1):
+			var op: Dictionary = doc.ops[i]
+			if doc.confirmed_ids.has(op.id): break
+			if op.type == "new_board" and op.get("body", "") == bid and op.has("support"):
+				return String(op.support)
+	return ""
+
+
+func attached_descendants(sources: Array) -> Array:
+	var children := {}
+	for board in shown_boards:
+		if board.has("support"):
+			if not children.has(board.support): children[board.support] = []
+			children[board.support].append(board.id)
+	# A newly pulled piece can still be waiting for its first worker answer.
+	if doc != null:
+		for i in range(doc.ops.size() - 1, -1, -1):
+			var op: Dictionary = doc.ops[i]
+			if doc.confirmed_ids.has(op.id): break
+			if op.type == "new_board" and op.has("support"):
+				# A Draft array station owns the placement of pieces added inside its component.
+				var assembly: String = op.get("assembly", "")
+				if assembly_kind.get(assembly) == "component" and members_of(assembly).any(
+						func(id): return body_row.get(id, "") != ""): continue
+				if not children.has(op.support): children[op.support] = []
+				children[op.support].append(op.body)
+	var moving := sources.duplicate()
+	var cursor := 0
+	while cursor < moving.size():
+		for child in children.get(moving[cursor], []):
+			if not moving.has(child): moving.append(child)
+		cursor += 1
+	return moving.slice(sources.size())
+
+
+func mirror_links(sources: Array) -> Array:
+	var out := []
+	var seen := {}
+	for sid in sources:
+		var aid: String = body_assembly.get(sid, "")
+		if aid == "" or not is_mirror_group(aid): continue
+		var is_mir: bool = body_mirror_plane.has(sid)
+		var fam: String = body_family.get(sid, "")
+		var members: Array = members_of(aid)
+		var fam_match: bool = fam != "" and members.any(func(b):
+			return b != sid and body_mirror_plane.has(b) != is_mir and body_family.get(b, "") == fam)
+		for peer in members:
+			if peer in sources or seen.has(peer) or body_mirror_plane.has(peer) == is_mir: continue
+			if fam_match and body_family.get(peer, "") != fam: continue
+			var plane: Array = body_mirror_plane[sid] if is_mir else body_mirror_plane[peer]
+			seen[peer] = true
+			out.append({"source": sid, "board": peer, "normal": plane[1], "point": plane[0]})
+	return out
 
 
 func is_context_sibling(bid: String) -> bool:

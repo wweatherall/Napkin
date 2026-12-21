@@ -1037,10 +1037,11 @@ func _stopped_prediction(edge: Dictionary, info: Dictionary, spec: Dictionary, p
 	var ss := _setbacks(seg_info, spec)
 	var it := {"a": p0, "info": seg_info, "s": ss[0], "s1": ss[1]}
 	var tris := ctx.model.triangles(edge.body)
-	if absf(info.faces[0].normal.dot(info.faces[1].normal)) > 0.01: return {}
+	var dot_n: float = info.faces[0].normal.dot(info.faces[1].normal)
+	if dot_n <= -0.999 or float(ss[0]) <= 0.0 or float(ss[1]) <= 0.0: return {}
 	var actual_ends := [p0.distance_to(edge.a) < 0.01, p1.distance_to(edge.b) < 0.01]
 	var ends := [{"kind": "cap" if actual_ends[0] else "stop"}, {"kind": "cap" if actual_ends[1] else "stop"}]
-	tris = _cut(tris, it)
+	tris = _cut(tris, it) if absf(dot_n) <= 0.01 else _cut_oblique(tris, it)
 	# Confirmed mesh triangles are clockwise from outside. Wind each new surface to match.
 	if chamfer:
 		var bevel := _bevel(it, ends)
@@ -1743,6 +1744,25 @@ static func _cut(tris: PackedVector3Array, it: Dictionary) -> PackedVector3Array
 	var f1: Dictionary = info.faces[1]
 	var eps := 1e-4
 	return _clip_out(tris, [[f0.into, f0.into.dot(a) + s], [f1.into, f1.into.dot(a) + s1],
+		[-info.along, -info.along.dot(a) + eps], [info.along, info.along.dot(a) + info.length + eps]])
+
+
+static func _cut_oblique(tris: PackedVector3Array, it: Dictionary) -> PackedVector3Array:
+	"""Cut a stopped wedge along an oblique planar convex corner using the chord plane through the two setbacks (H717)."""
+	var a: Vector3 = it.a
+	var info: Dictionary = it.info
+	var s: float = maxf(float(it.s), float(it.get("old_s", 0.0)))
+	var s1: float = maxf(float(it.s1), float(it.get("old_s1", 0.0)))
+	var f0: Dictionary = info.faces[0]
+	var f1: Dictionary = info.faces[1]
+	var q0: Vector3 = a + Vector3(f0.into) * s
+	var q1: Vector3 = a + Vector3(f1.into) * s1
+	var c_n: Vector3 = Vector3(info.along).cross(q1 - q0)
+	if c_n.length_squared() < 1e-12: return tris
+	c_n = c_n.normalized()
+	if c_n.dot(a - q0) < 0.0: c_n = -c_n
+	var eps := 1e-4
+	return _clip_out(tris, [[-c_n, -c_n.dot(q0)],
 		[-info.along, -info.along.dot(a) + eps], [info.along, info.along.dot(a) + info.length + eps]])
 
 
