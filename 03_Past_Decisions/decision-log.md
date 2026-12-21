@@ -514,7 +514,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | On the board (H753) |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
-| T504 | Trim panel: Cutter and Loses material lists with grab handles and a Cut button (I128); ... | On the board (H726) |
+| T504 | Trim panel: Cutter and Loses material lists with grab handles and a Cut button (I128); ... | Open |
 | T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | On the board (H727) |
 | T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | On the board (H728) |
 | T509 | Follow-up bugs, batch 1: Move's drag on a sloped plane rounds in world axes (H350); a P... | On the board (H731) |
@@ -617,6 +617,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | ties.trim_follows_cutter | `true` | A Trim's cut follows its cutter when the cutter moves or changes. | viewport/preferences.gd | I125, I95 | Preferences |
 | TOOLBAR_ICON_PT | `30` | Toolbar icon size in points; the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/preferences.gd | I96, H327 | Preferences |
 | TRACKPAD_PX | `33.0` | Trackpad speed during orbit and pan. | viewport/preferences.gd | I22 | Preferences |
+| trim.panel_seconds | `8.0` | After Trim cuts clicked boards, how long its Cutter / Loses material panel stays up for changes (counted while the pointer is off it) before it fades. | viewport/preferences.gd | I128, I129 | Preferences |
 | units.dashed_fractions | `false` | Read 56-5/16 as 56 5/16 in imperial input | viewport/preferences.gd | I127 | Preferences |
 | units.default | `null` | Default display units for new models. | viewport/preferences.gd | I63 | Preferences |
 | WATCH_S | `0.25` | How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. | worker/serve.py | A36 | `SERVE_WATCH_S` environment variable |

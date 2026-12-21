@@ -93,6 +93,8 @@ func _apply_preferences(values: Dictionary) -> void:
 	if typeof(values.get("ties")) == TYPE_DICTIONARY:      # H699: what new actions tie (I125)
 		for k in values["ties"]:
 			if Ties.switches.has(k): Ties.switches[k] = bool(values["ties"][k])
+	if typeof(values.get("trim")) == TYPE_DICTIONARY and m.menus != null:
+		m.menus.trim_panel_seconds = float(values["trim"].get("panel_seconds", 8.0))
 	if typeof(values.get("units")) == TYPE_DICTIONARY:
 		Units.dashed_fractions = bool(values["units"].get("dashed_fractions", false))
 		var def_u = values["units"].get("default")
@@ -117,6 +119,8 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 			parts.append("slicers %s" % ", ".join(PackedStringArray(m.menus.slicers)))
 		elif k.begins_with("ties."):
 			parts.append("%s %s" % [k, "on" if Ties.switches.get(k.substr(5), false) else "off"])
+		elif k == "trim.panel_seconds":
+			parts.append("trim panel %s s" % Preferences.format_num(m.menus.trim_panel_seconds))
 		elif k == "units.dashed_fractions":
 			parts.append("dashed fractions %s" % ("on" if Units.dashed_fractions else "off"))
 		elif k == "units.default":

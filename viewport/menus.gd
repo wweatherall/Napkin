@@ -10,6 +10,7 @@ const Units := preload("res://units.gd")
 const Preferences := preload("res://preferences.gd")
 const Palette := preload("res://palette.gd")
 const Geo := preload("res://tool_geometry.gd")
+const TrimPanel := preload("res://trim_panel.gd")
 const Ties := preload("res://ties.gd")
 const SOLID_TOOLS := ["Union", "Subtract", "Intersect", "Trim"]   # one list: the menu bar and the toolbar button (H355)
 const GROUP_ACTIONS := [
@@ -51,11 +52,9 @@ var app_folders: Array = APP_FOLDERS
 var solid_last := "Union"          # the toolbar Solid button's operation: the last one picked
 
 var _solid_menu := RID()
-var _solid_preview := {}               # active Trim / Subtract role preview before confirming (H694)
-var _solid_preview_bar: PanelContainer
-var _solid_preview_title: Label
-var _solid_preview_cutter: Label
-var _solid_preview_target: Label
+var _solid_preview := {}               # the Trim / Subtract panel's lists: {kind, cutters, targets, mode, ops, last_op} (H726)
+var _trim_panel                        # trim_panel.gd
+var trim_panel_seconds := 8.0          # how long a clicked Trim's panel stays (preferences trim.panel_seconds)
 var _export_menu_rid := RID()
 var _variant_menus := {}               # tool id -> its Tools submenu (T290)
 var _selection
@@ -436,6 +435,17 @@ func _run_solid(kind: String) -> void:
 			_status.note("%s needs boards from at least 2 separate groups or pieces" % label)
 		return
 	cancel_solid_preview()
+	if kind == "trim":                   # clicked boards (I129): every board but the last cuts the last, at once
+		var groups := _solid_role_groups(ids)      # a clicked row or group is one unit: the last unit loses material
+		var last_targets: Array = groups.back() if groups.size() >= 2 else ids.slice(ids.size() - 1)
+		var last_cutters: Array = ids.filter(func(id): return not last_targets.has(id))
+		var made := _apply_cut(kind, last_cutters, last_targets)
+		_open_trim_panel(kind, last_cutters, last_targets, "clicked", made)
+		return
+	if kind == "subtract":               # Subtract keeps I95's order: the first pick carves the rest
+		_commit_solid(kind, ids)
+		_open_trim_panel(kind, ids.slice(0, 1), ids.slice(1), "clicked", 1)
+		return
 	_commit_solid(kind, ids)
 
 
@@ -451,62 +461,141 @@ func _commit_solid(kind: String, ids: Array) -> void:
 
 
 func solid_preview_active() -> bool:
-	return not _solid_preview.is_empty()
+	"""A box-selected Trim / Subtract is waiting for its Cut (the panel's box mode)."""
+	return not _solid_preview.is_empty() and _solid_preview.mode == "box"
+
+
+func trim_panel_open() -> bool:
+	return _trim_panel != null and _trim_panel.is_open()
 
 
 func solid_preview_state() -> Dictionary:
 	if _solid_preview.is_empty(): return {"active": false}
-	var split := _solid_role_split()
-	return {"active": true, "kind": _solid_preview.kind, "cutters": split.cutters, "targets": split.targets}
+	return {"active": solid_preview_active(), "kind": _solid_preview.kind, "mode": _solid_preview.mode,
+		"cutters": _solid_preview.cutters, "targets": _solid_preview.targets}
 
 
 func begin_solid_preview(kind: String, ids := []) -> bool:
-	"""Show cutter (violet) vs target (blue) roles and overlapping volume before committing Trim/Subtract (H694)."""
+	"""Box-selected Trim / Subtract: every board starts under Cutter and nothing cuts until the user sorts them and
+	presses Cut (I128, H726)."""
 	var picked: Array = _solid_targets() if ids.is_empty() else ids
 	if picked.size() < 2: return false
-	var groups := _solid_role_groups(picked)
-	if groups.size() < 2: return false
-	_solid_preview = {"kind": kind.to_lower(), "groups": groups, "cutter_index": 0}
-	_update_solid_preview()
+	if _solid_role_groups(picked).size() < 2: return false
+	_open_trim_panel(kind.to_lower(), picked, [], "box", 0)
 	return true
 
 
-func swap_solid_preview() -> void:
-	if _solid_preview.is_empty(): return
-	var groups: Array = _solid_preview.groups
-	_solid_preview.cutter_index = (int(_solid_preview.cutter_index) + 1) % groups.size()
-	_update_solid_preview()
-
-
 func confirm_solid_preview() -> void:
-	if _solid_preview.is_empty(): return
+	"""Cut (or Enter): refused with both lists not filled."""
+	if not solid_preview_active() or not _trim_panel.can_cut(): return
 	var kind: String = _solid_preview.kind
-	var split := _solid_role_split()
-	var ids: Array = split.cutters + split.targets
+	var cutters: Array = _solid_preview.cutters.duplicate()
+	var targets: Array = _solid_preview.targets.duplicate()
 	cancel_solid_preview()
-	_commit_solid(kind, ids)
+	_apply_cut(kind, cutters, targets)
 
 
 func cancel_solid_preview() -> void:
-	if _solid_preview.is_empty(): return
-	_solid_preview = {}
-	if _solid_preview_bar != null: _solid_preview_bar.visible = false
-	if _presenter != null: _presenter.selection_view.clear_solid_preview()
+	"""Esc, or the selection changing, on a box-selected Trim: closes the panel and changes nothing."""
+	if not solid_preview_active(): return
+	_close_trim_panel()
 
 
 func handle_solid_preview_key(e: InputEventKey) -> bool:
-	if _solid_preview.is_empty(): return false
-	var cmd: bool = e.meta_pressed or e.ctrl_pressed
+	if not solid_preview_active(): return false
 	if e.keycode == KEY_ESCAPE:
 		cancel_solid_preview()
 		return true
 	if e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		confirm_solid_preview()
 		return true
-	if e.keycode == KEY_S and not cmd and not e.alt_pressed:
-		swap_solid_preview()
-		return true
 	return false
+
+
+func _apply_cut(kind: String, cutters: Array, targets: Array) -> int:
+	"""One solid op per cutter piece (a row stays one), each cutting every target; returns how many ops were added.
+	The first board of an op cuts the rest (I95), so each op is a cutter piece then the targets."""
+	var count := 0
+	for group in _solid_role_groups(cutters):
+		_commit_solid(kind, group + targets)
+		count += 1
+	return count
+
+
+func _open_trim_panel(kind: String, cutters: Array, targets: Array, mode: String, ops_made: int) -> void:
+	_ensure_trim_panel()
+	if _trim_panel == null: return
+	_solid_preview = {"kind": kind, "cutters": cutters.duplicate(), "targets": targets.duplicate(), "mode": mode,
+		"ops": ops_made, "last_op": _document.ops.back().get("id", "") if mode == "clicked" and not _document.ops.is_empty() else ""}
+	_trim_panel.open(kind, cutters, targets, mode, trim_panel_seconds,
+		func(id): return _document.board_name(id),
+		func(id): return _presenter.body_tris.has(id) and not _selection.is_hidden(id))
+	_show_trim_roles("")
+
+
+func _ensure_trim_panel() -> void:
+	if _trim_panel != null or m.ui == null or m.ui.root == null: return
+	_trim_panel = TrimPanel.new()
+	_trim_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_trim_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_trim_panel.offset_top = 12
+	m.ui.root.add_child(_trim_panel)
+	_trim_panel.hovered.connect(_show_trim_roles)
+	_trim_panel.cut_pressed.connect(confirm_solid_preview)
+	_trim_panel.lists_changed.connect(_trim_lists_changed)
+	_trim_panel.closed.connect(_trim_panel_closed)
+	_trim_panel.set_process(true)
+
+
+func _close_trim_panel() -> void:
+	if _trim_panel != null: _trim_panel.close()
+	else: _trim_panel_closed()
+
+
+func _trim_panel_closed() -> void:
+	_solid_preview = {}
+	if _presenter != null: _presenter.selection_view.clear_solid_preview()
+
+
+func _trim_lists_changed(cutters: Array, targets: Array) -> void:
+	if _solid_preview.is_empty(): return
+	_solid_preview.cutters = cutters
+	_solid_preview.targets = targets
+	if _solid_preview.mode == "clicked":
+		# Redo the cut with the new lists: take the old cut back, then cut again (I129).
+		if cutters.is_empty() or targets.is_empty():
+			_show_trim_roles("")
+			return
+		var kind: String = _solid_preview.kind
+		for i in int(_solid_preview.ops): _document.undo()
+		var made := _apply_cut(kind, cutters, targets)
+		_open_trim_panel_keep(kind, cutters, targets, made)
+		return
+	_show_trim_roles("")
+
+
+func _open_trim_panel_keep(kind: String, cutters: Array, targets: Array, made: int) -> void:
+	"""After a redone cut: the same panel, the new lists, a fresh count."""
+	var seconds_left: float = trim_panel_seconds
+	_solid_preview = {"kind": kind, "cutters": cutters.duplicate(), "targets": targets.duplicate(), "mode": "clicked",
+		"ops": made, "last_op": _document.ops.back().get("id", "") if not _document.ops.is_empty() else ""}
+	_trim_panel.seconds_left = seconds_left
+	_show_trim_roles("")
+
+
+func _show_trim_roles(hover_id: String) -> void:
+	"""Colour the lists' boards in the model (violet cutters, blue losers); hovering a row lights only its board."""
+	if _solid_preview.is_empty() or _presenter == null: return
+	var cutters: Array = _solid_preview.cutters
+	var targets: Array = _solid_preview.targets
+	var overlap := {"tris": PackedVector3Array(), "edges": PackedVector3Array()}
+	if hover_id != "":
+		cutters = cutters.filter(func(id): return id == hover_id)
+		targets = targets.filter(func(id): return id == hover_id)
+	elif _solid_preview.mode == "box":
+		overlap = _solid_overlap_geometry(cutters, targets)
+	_presenter.selection_view.set_solid_preview({"kind": _solid_preview.kind, "cutters": cutters, "targets": targets,
+		"overlap_tris": overlap.tris, "overlap_edges": overlap.edges})
 
 
 func _solid_role_groups(ids: Array) -> Array:
@@ -520,100 +609,6 @@ func _solid_role_groups(ids: Array) -> Array:
 			groups.append([])
 		groups[index_by_key[key]].append(id)
 	return groups
-
-
-func _solid_role_split() -> Dictionary:
-	var groups: Array = _solid_preview.groups
-	var ci: int = _solid_preview.cutter_index
-	var cutters: Array = groups[ci].duplicate()
-	var targets: Array = []
-	for i in groups.size():
-		if i != ci: targets.append_array(groups[i])
-	return {"cutters": cutters, "targets": targets}
-
-
-func _solid_group_label(ids: Array) -> String:
-	if ids.size() == 1: return _document.board_name(ids[0])
-	if ids.size() <= 3:
-		return ", ".join(ids.map(func(id): return _document.board_name(id)))
-	return "%s (%d boards)" % [_document.board_name(ids[0]), ids.size()]
-
-
-func _update_solid_preview() -> void:
-	var split := _solid_role_split()
-	var overlap := _solid_overlap_geometry(split.cutters, split.targets)
-	_presenter.selection_view.set_solid_preview({
-		"kind": _solid_preview.kind,
-		"cutters": split.cutters,
-		"targets": split.targets,
-		"overlap_tris": overlap.tris,
-		"overlap_edges": overlap.edges,
-	})
-	_ensure_solid_preview_bar()
-	if _solid_preview_bar != null:
-		_solid_preview_title.text = "%s:" % _solid_preview.kind.capitalize()
-		_solid_preview_cutter.text = "Cutter: %s" % _solid_group_label(split.cutters)
-		_solid_preview_target.text = "Target: %s" % _solid_group_label(split.targets)
-		_solid_preview_bar.visible = true
-
-
-func _ensure_solid_preview_bar() -> void:
-	if _solid_preview_bar != null or m.ui == null or m.ui.root == null: return
-	var bar := PanelContainer.new()
-	bar.visible = false
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.97, 0.97, 0.98, 0.96)
-	style.border_color = Color(0.72, 0.75, 0.80, 0.9)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
-	bar.add_theme_stylebox_override("panel", style)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	bar.add_child(row)
-	_solid_preview_title = Label.new()
-	_solid_preview_title.add_theme_color_override("font_color", Color(0.12, 0.14, 0.18))
-	row.add_child(_solid_preview_title)
-	var cut_swatch := ColorRect.new()
-	cut_swatch.color = Color(Palette.CUT.r, Palette.CUT.g, Palette.CUT.b, 1.0)
-	cut_swatch.custom_minimum_size = Vector2(10, 10)
-	cut_swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(cut_swatch)
-	_solid_preview_cutter = Label.new()
-	_solid_preview_cutter.add_theme_color_override("font_color", Color(0.15, 0.15, 0.2))
-	row.add_child(_solid_preview_cutter)
-	var tgt_swatch := ColorRect.new()
-	tgt_swatch.color = Color(Palette.SELECTED.r, Palette.SELECTED.g, Palette.SELECTED.b, 1.0)
-	tgt_swatch.custom_minimum_size = Vector2(10, 10)
-	tgt_swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(tgt_swatch)
-	_solid_preview_target = Label.new()
-	_solid_preview_target.add_theme_color_override("font_color", Color(0.15, 0.15, 0.2))
-	row.add_child(_solid_preview_target)
-	var swap_btn := Button.new()
-	swap_btn.text = "Swap (S)"
-	swap_btn.focus_mode = Control.FOCUS_NONE
-	swap_btn.pressed.connect(swap_solid_preview)
-	row.add_child(swap_btn)
-	var ok_btn := Button.new()
-	ok_btn.text = "Confirm (⏎)"
-	ok_btn.focus_mode = Control.FOCUS_NONE
-	ok_btn.pressed.connect(confirm_solid_preview)
-	row.add_child(ok_btn)
-	var cancel_btn := Button.new()
-	cancel_btn.text = "Cancel (Esc)"
-	cancel_btn.focus_mode = Control.FOCUS_NONE
-	cancel_btn.pressed.connect(cancel_solid_preview)
-	row.add_child(cancel_btn)
-	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.offset_bottom = -42
-	m.ui.root.add_child(bar)
-	_solid_preview_bar = bar
 
 
 func _solid_overlap_geometry(cutters: Array, targets: Array) -> Dictionary:

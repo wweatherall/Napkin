@@ -32,6 +32,10 @@ const DEFAULTS := {
 		"move_preview_chains": false,  # tunable [ties.move_preview_chains; Preferences]: Move's preview of a board others are tied to: off, the tied boards ride along (as FreeCAD then moves them); on, only the moved board moves, the tied ones stay with teal chains to it and a faint ghost of where they'll end up. The result is the same. (I126)
 		"move_snap_ties": false,  # tunable [ties.move_snap_ties; Preferences]: Moving a board face to face (or corner to corner) with another ties it as if drawn there. (I125)
 	},
+	# group: Trim
+	"trim": {
+		"panel_seconds": 8.0,  # tunable [trim.panel_seconds; Preferences]: After Trim cuts clicked boards, how long its Cutter / Loses material panel stays up for changes (counted while the pointer is off it) before it fades. (I128, I129)
+	},
 	# group: Snapping
 	"tuning": {
 		"SNAP_PT": 14.0,  # tunable [SNAP_PT; Preferences]: Point snap radius on screen, points. (I03)
@@ -57,6 +61,7 @@ const DEFAULTS := {
 }
 
 const RANGES := {
+	"panel_seconds": {"min": 1, "max": 120, "int": false},
 	"SNAP_PT": {"min": 2, "max": 60, "int": false},
 	"EDGE_PT": {"min": 2, "max": 60, "int": false},
 	"INFER_DEG": {"min": 1, "max": 30, "int": false},
@@ -139,7 +144,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 	var data: Dictionary = json.data
 	var problems: Array[String] = []
 	for k in data:
-		if k != "units" and k != "tuning" and k != "slicers" and k != "ties":
+		if k != "units" and k != "tuning" and k != "slicers" and k != "ties" and k != "trim":
 			problems.append("preferences.json: unknown section %s" % str(k))
 
 	var prev_units: Dictionary = _values["units"]
@@ -244,7 +249,29 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 					problems.append("preferences.json: ties %s must be true or false (got %s)" % [k, _fmt_value(v)])
 					next_ties[k] = prev_ties[k]
 
+	var prev_trim: Dictionary = _values["trim"]
+	var next_trim: Dictionary = DEFAULTS["trim"].duplicate()
+	if data.has("trim"):
+		if typeof(data["trim"]) != TYPE_DICTIONARY:
+			problems.append("preferences.json: trim must be an object (got %s)" % _fmt_value(data["trim"]))
+			next_trim = prev_trim.duplicate()
+		else:
+			for k in data["trim"]:
+				if not DEFAULTS["trim"].has(k):
+					problems.append("preferences.json: unknown trim setting %s" % str(k))
+			for k in DEFAULTS["trim"]:
+				if not data["trim"].has(k): continue
+				var checked := _check_tuning(k, data["trim"][k])
+				if checked["ok"]:
+					next_trim[k] = checked["value"]
+				else:
+					problems.append(checked["problem"])
+					next_trim[k] = prev_trim[k]
+
 	var changed: Array[String] = []
+	for k in DEFAULTS["trim"]:
+		if _tuning_differs(k, prev_trim[k], next_trim[k]):
+			changed.append("trim." + k)
 	for k in DEFAULTS["ties"]:
 		if bool(prev_ties[k]) != bool(next_ties[k]):
 			changed.append("ties." + k)
@@ -258,7 +285,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 		if _tuning_differs(k, prev_tuning[k], next_tuning[k]):
 			changed.append(k)
 
-	_values = {"slicers": next_slicers, "units": next_units, "tuning": next_tuning, "ties": next_ties}
+	_values = {"slicers": next_slicers, "units": next_units, "tuning": next_tuning, "ties": next_ties, "trim": next_trim}
 	return {
 		"values": _values.duplicate(true),
 		"problems": problems,
@@ -402,6 +429,7 @@ func write_defaults(path: String) -> Error:
 		"units": units_val,
 		"tuning": ordered_tuning,
 		"ties": ordered_ties,
+		"trim": _values["trim"].duplicate(),
 	}
 	var text := JSON.stringify(payload, "  ", false)
 	var f := FileAccess.open(path, FileAccess.WRITE)

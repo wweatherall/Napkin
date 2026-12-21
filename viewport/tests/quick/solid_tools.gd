@@ -90,41 +90,43 @@ func run() -> void:
 	before = m.doc.ops.size()
 	m.menus.run("solid:trim")
 	var state: Dictionary = m.menus.solid_preview_state()
-	var sv = m.pres.selection_view
-	harness._ok("box-selected Trim enters role preview instead of committing immediately",
-		m.doc.ops.size() == before and m.menus.solid_preview_active() and state.kind == "trim", state)
-	harness._ok("preview splits stile and panel row into separate cutter/target groups and draws violet cutter + overlap",
-		((state.cutters == [stile] and state.targets.size() == 2) or (state.targets == [stile] and state.cutters.size() == 2))
-		and sv._cutter_overlay != null and sv._cutter_overlay.mesh != null
-		and sv._overlap_overlay != null and sv._overlap_overlay.mesh != null
-		and m.menus._solid_preview_bar != null and m.menus._solid_preview_bar.visible, state)
-
-	var initial_cutters: Array = state.cutters.duplicate()
-	var initial_targets: Array = state.targets.duplicate()
-	await harness._key(KEY_S)
-	var swapped: Dictionary = m.menus.solid_preview_state()
-	harness._ok("S swaps cutter and target groups",
-		swapped.cutters == initial_targets and swapped.targets == initial_cutters, swapped)
-	# Ensure panels are the cutter so confirming cuts the stile rather than the panels.
-	if swapped.targets != [stile]:
-		await harness._key(KEY_S)
-		swapped = m.menus.solid_preview_state()
-	harness._ok("panels are cutter and stile is target before confirming",
-		swapped.targets == [stile] and panels.all(func(p): return swapped.cutters.has(p)), swapped)
-
+	var panel = m.menus._trim_panel
+	harness._ok("H726 box-selected Trim opens the panel with every board under Cutter and cuts nothing",
+		m.doc.ops.size() == before and m.menus.solid_preview_active() and state.kind == "trim"
+		and state.targets.is_empty() and state.cutters.size() == 3 and panel.is_open() and not panel.can_cut(), state)
+	panel._cut.pressed.emit()
+	harness._ok("H726 Cut stays disabled while Loses material is empty", m.doc.ops.size() == before)
+	panel.move_row(stile, "cutters")        # already there: no change
+	panel.move_row(panels[0], "targets")
+	panel.move_row(panels[1], "targets")
+	panel.move_row(panels[0], "cutters")
+	panel.move_row(panels[1], "cutters")
+	panel.move_row(stile, "targets")
+	state = m.menus.solid_preview_state()
+	harness._ok("H726 dragging the stile under Loses material makes the panels the cutter",
+		state.targets == [stile] and panels.all(func(p): return state.cutters.has(p)) and panel.can_cut()
+		and m.pres.selection_view._cutter_overlay != null and m.pres.selection_view._cutter_overlay.mesh != null, state)
 	await harness._key(KEY_ENTER)
 	op = m.doc.ops.back()
-	harness._ok("Enter confirms Trim with swapped role order and clears preview",
-		m.doc.ops.size() == before + 1 and op.get("type") == "solid" and op.get("kind") == "trim"
-		and not m.menus.solid_preview_active() and op.get("targets").back() == stile, op)
+	harness._ok("H726 Enter cuts: the panels cut the stile and the panel closes",
+		m.doc.ops.size() >= before + 1 and op.get("type") == "solid" and op.get("kind") == "trim"
+		and not m.menus.solid_preview_active() and not panel.is_open() and op.get("targets").back() == stile, op)
 	await harness._wait_wave()
 	bodies = harness._bodies()
-	harness._ok("confirmed swapped Trim cuts the stile and leaves the panels uncut",
+	harness._ok("H726 the stile is cut and the panels are not",
 		bodies[stile]["volume_mm3"] < stile_vol and panels.all(func(p): return is_equal_approx(bodies[p]["volume_mm3"], panel_vol)),
 		{"stile": bodies[stile]["volume_mm3"], "stile_was": stile_vol, "panel_was": panel_vol})
-
 	m.undo()
 	await harness._wait_wave()
+
+	# H726: Esc on a box selection changes nothing.
+	m.sel.set_selection([stile] + panels, true)
+	before = m.doc.ops.size()
+	m.menus.run("solid:trim")
+	harness._ok("H726 box Trim opens the panel again", panel.is_open())
+	await harness._key(KEY_ESCAPE)
+	harness._ok("H726 Esc closes the panel with no change", not panel.is_open() and m.doc.ops.size() == before)
+
 	await harness._click_at(Vector3(10, 110, 20))
 	await harness._key_state(KEY_SHIFT, true)
 	await harness._click_at(Vector3(100, 50, 20))
@@ -132,7 +134,7 @@ func run() -> void:
 	before = m.doc.ops.size()
 	m.menus.run("solid:trim")
 	op = m.doc.ops.back()
-	harness._ok("Shift-click Trim still commits immediately with the first pick as cutter",
+	harness._ok("Shift-click Trim still commits immediately, the earlier pick cutting the last",
 		not m.sel.selection_from_box and not m.menus.solid_preview_active()
 		and m.doc.ops.size() == before + 1 and op.get("targets")[0] == stile, op)
 	await harness._wait_wave()
@@ -158,3 +160,45 @@ func run() -> void:
 	harness._ok("H711 box-selected Trim within one group says it needs 2 separate groups or pieces",
 		m.doc.ops.size() == before and not m.menus.solid_preview_active()
 		and m.ui_sync.text.contains("at least 2 separate groups or pieces"), m.ui_sync.text)
+
+	# H726: clicked boards cut at once; the panel shows who cut whom, and a drag redoes the cut.
+	m.sel.set_selection([stile, panels[0]])
+	m.menus.run_solid("trim")
+	await harness._wait_wave()
+	harness._ok("H726 clicked Trim shows the panel with every board but the last as Cutter and the last losing material",
+		panel.is_open() and panel.mode == "clicked" and panel.cutters == [stile] and panel.targets.size() == 1, panel.cutters)
+	var ops_now: int = m.doc.ops.size()
+	var other: String = panel.targets[0]
+	panel.move_row(stile, "targets")      # both under Loses material: nothing to redo yet
+	panel.move_row(other, "cutters")      # the other board becomes the cutter: the cut is redone
+	await harness._wait_wave()
+	harness._ok("H726 a drag during the countdown redoes the cut, one op still on top of the old stack",
+		m.doc.ops.size() == ops_now and m.doc.ops.back().get("targets")[0] != stile and panel.is_open(), m.doc.ops.back())
+	panel.seconds_left = 0.01
+	panel._process(0.1)
+	harness._ok("H726 untouched, the panel fades and closes", not panel.is_open())
+
+	# H726, I129: several clicked cutters on one board: every board but the last cuts the last.
+	await harness._fresh("solid trim several cutters", harness._plank(1, Vector3(0, 0, 0), Vector3(200, 100, 20))
+		+ harness._plank(2, Vector3(10, 10, 10), Vector3(40, 40, 30)) + harness._plank(3, Vector3(100, 10, 10), Vector3(40, 40, 30)))
+	var c_board := harness.id("b1")
+	var a_board := harness.id("b2")
+	var b_board := harness.id("b3")
+	var c_was: float = harness._bodies()[c_board]["volume_mm3"]
+	before = m.doc.ops.size()
+	m.sel.set_selection([a_board, b_board, c_board])
+	m.menus.run_solid("trim")
+	await harness._wait_wave()
+	var p2 = m.menus._trim_panel
+	harness._ok("H726 three clicked boards: the first two are the cutters and the last loses material",
+		p2.is_open() and p2.cutters == [a_board, b_board] and p2.targets == [c_board] and m.doc.ops.size() == before + 2,
+		[p2.cutters, p2.targets, m.doc.ops.size() - before])
+	harness._ok("H726 both cutters cut the last board and the cutters stay whole",
+		is_equal_approx(harness._bodies()[c_board]["volume_mm3"], c_was - 2 * 40 * 40 * 10)
+		and is_equal_approx(harness._bodies()[a_board]["volume_mm3"], 40 * 40 * 30), harness._bodies()[c_board])
+	p2.move_row(b_board, "targets")       # b now loses material too, so only a cuts: the cut is redone
+	await harness._wait_wave()
+	harness._ok("H726 moving a cutter across redoes the cut with the new lists",
+		m.doc.ops.size() == before + 1 and p2.cutters == [a_board] and p2.targets.size() == 2
+		and is_equal_approx(harness._bodies()[c_board]["volume_mm3"], c_was - 40 * 40 * 10), m.doc.ops.size() - before)
+	p2.close()

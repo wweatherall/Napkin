@@ -177,7 +177,7 @@ func show_mirror_plane() -> void:
 
 
 func set_solid_preview(preview: Dictionary) -> void:
-	"""Highlight Trim / Subtract cutter(s) in violet, target(s) in blue, and their overlapping volume (H694, G13/G20)."""
+	"""Highlight Trim / Subtract cutter(s) in teal, the boards losing material in violet, and their overlapping volume (H694, G13/G20)."""
 	solid_preview = preview
 	show_selection()
 
@@ -223,10 +223,10 @@ func show_selection() -> void:
 			_mat_overlap = pres.m.mat_cut_hl.duplicate()
 			_mat_overlap.set_shader_parameter("color", Color(Palette.CUT.r, Palette.CUT.g, Palette.CUT.b, 0.72))
 			_mat_overlap.render_priority = 3
-		_sel_overlay.mesh = pres.tri_mesh(target_tris, pres.m.mat_selected) if not target_tris.is_empty() else null
+		_sel_overlay.mesh = pres.tri_mesh(target_tris, pres.m.mat_cut_hl) if not target_tris.is_empty() else null
 		_sel_edges.mesh = null
-		_cutter_overlay.mesh = pres.tri_mesh(cutter_tris, pres.m.mat_cut_hl) if not cutter_tris.is_empty() else null
-		var cut_line_color := Color(Palette.CUT.r, Palette.CUT.g, Palette.CUT.b, 0.95)
+		_cutter_overlay.mesh = pres.tri_mesh(cutter_tris, pres.m.mat_sibling) if not cutter_tris.is_empty() else null
+		var cut_line_color := Palette.LINKED_LINE   # teal: the cutter; violet is the board that loses material (H726)
 		_cutter_edges.mesh = pres.line_mesh(cutter_segs, cut_line_color, 3.0) if not cutter_segs.is_empty() else null
 		_overlap_overlay.mesh = pres.tri_mesh(overlap_tris, _mat_overlap) if not overlap_tris.is_empty() else null
 		_overlap_edges.mesh = pres.line_mesh(overlap_segs, Color(Palette.CUT.r, Palette.CUT.g, Palette.CUT.b, 1.0), 3.5) if not overlap_segs.is_empty() else null
