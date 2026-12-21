@@ -525,6 +525,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | Open |
 | T520 | Tidy batch: quick sections clear board_view's caches through one method (H490); viewpor... | Open |
 | T521 | Rectangle, Circle and Polygon finish where you clicked, not at the last mouse move, thr... | Open |
+| T522 | Retire worker/test_combos.py and worker/test_native.py into their scenarios, keeping th... | Open |
 
 ## Tunables
 
