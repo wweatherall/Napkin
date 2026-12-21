@@ -529,9 +529,9 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T522 | Retire worker/test_combos.py and worker/test_native.py into their scenarios, keeping th... | On the board (H734) |
 | T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | On the board (H743) |
 | T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | On the board (H743) |
-| T525 | Drawing tools: Line's chord takes the axis arrows (one shared arrow-lock helper for Lin... | Open |
-| T526 | Requests cleanup: selection.gd, properties_controller.gd, measure_box and mismatch_log ... | Open |
-| T527 | Formula cells show each reference as a rounded coloured token, and the reference's ends... | Open |
+| T525 | Drawing tools: Line's chord takes the axis arrows (one shared arrow-lock helper for Lin... | On the board (H745) |
+| T526 | Requests cleanup: selection.gd, properties_controller.gd, measure_box and mismatch_log ... | On the board (H746) |
+| T527 | Formula cells show each reference as a rounded coloured token, and the reference's ends... | On the board (H747) |
 
 ## Tunables
 
