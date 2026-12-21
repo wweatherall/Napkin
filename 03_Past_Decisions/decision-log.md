@@ -518,6 +518,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T487 | Ties in use, from William's door (2026-12-20 20:17-20:24): a tied board's Properties va... | On the board (H709) |
 | T488 | Snapping on William's door (2026-12-20): 'should snap at intersection of grid and tape ... | On the board (H710) |
 | T489 | William's door (2026-12-20): a property edit of a sketch constraint (Sketch002 Constrai... | On the board (H711) |
+| T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 
 ## Tunables
 
