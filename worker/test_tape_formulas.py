@@ -244,5 +244,19 @@ check('face: a face that is not square to the size is refused, naming why', any(
 check('face: a refused face leaves no reference behind', refs(s) == [], refs(s))
 s.close()
 
+# A board whose position follows its own size grows toward -X (H749): a face reference starts at the end that stays.
+s = Session(os.path.join(tmp, 'face-back.FCStd'), fresh=True)
+s.sync(fbase)
+bops = fbase + [formula(s, 'D', 'Placement.Base.x', 'b1', '500 mm - Sketch001.Constraints.Length')]
+s.sync(bops)
+bops.append(face_token(s, 'D', 'Constraints.Length', 'b2', FACE, 'FaceBack'))
+s.sync(bops)
+bops.append(formula(s, 'D', 'Constraints.Length', 'b3', 'FaceBack.Distance / 2'))
+s.sync(bops)
+box_d = s.model.bodies()['D'].Shape.BoundBox
+check('face: a size growing toward -X measures from the far end (500 - 200) / 2, which stays',
+      not bad(s) and near(box_d.XLength, 150) and near(box_d.XMax, 500), (bad(s), s.status()[-3:], box_d))
+s.close()
+
 print(f"TAPE FORMULA TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.exit(1 if R[1] else 0)

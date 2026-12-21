@@ -543,6 +543,7 @@ func _test_fitted_board_moves() -> void:
 	var mismatch_log = m.mismatch_log
 	mismatch_log.test_path = "user://test_h369_mismatches.jsonl"
 	mismatch_log._rows.clear()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(mismatch_log.test_path))
 
 	# 1. Fit b2's top face (Z=40) to b1's bottom face (Z=67.325); keep the fit in draft state
 	#    while immediately moving b2 up 20 mm along its fit axis (reproducing mv3).
@@ -567,8 +568,8 @@ func _test_fitted_board_moves() -> void:
 		draft_tie_ready
 		and _bounds_close(mv3_draft, [64.5, 0.0, 20.0, 150.0, 130.0, 67.325])
 		and _bounds_close(mv3_draft, mv3_actual)
-		and mismatch_log._rows.is_empty(),
-		[draft_tie_ready, mv3_draft, mv3_actual, mismatch_log._rows])
+		and mismatch_log.written_rows().is_empty(),
+		[draft_tie_ready, mv3_draft, mv3_actual, mismatch_log.written_rows()])
 
 	# 2. Moving b2 across the fit axis (X = -30 mm) slides it rigidly with ZMax still 67.325.
 	await harness._grab(Vector3(107, 0, 30))
@@ -581,8 +582,8 @@ func _test_fitted_board_moves() -> void:
 	harness._ok("moving a fitted board across its fit axis slides it rigidly and matches FreeCAD",
 		_bounds_close(across_draft, [34.5, 0.0, 20.0, 120.0, 130.0, 67.325])
 		and _bounds_close(across_draft, across_actual)
-		and mismatch_log._rows.is_empty(),
-		[across_draft, across_actual, mismatch_log._rows])
+		and mismatch_log.written_rows().is_empty(),
+		[across_draft, across_actual, mismatch_log.written_rows()])
 
 	# 3. Moving the target board (b1) up 15 mm along Z stretches b2's draft to follow it.
 	await harness._grab(Vector3(100, 0, 76))
@@ -597,8 +598,8 @@ func _test_fitted_board_moves() -> void:
 		_bounds_close(target_draft, [0.0, 0.0, 82.325, 200.0, 130.0, 100.325])
 		and _bounds_close(follower_draft, [34.5, 0.0, 20.0, 120.0, 130.0, 82.325])
 		and _bounds_close(follower_draft, follower_actual)
-		and mismatch_log._rows.is_empty(),
-		[target_draft, follower_draft, follower_actual, mismatch_log._rows])
+		and mismatch_log.written_rows().is_empty(),
+		[target_draft, follower_draft, follower_actual, mismatch_log.written_rows()])
 
 	# 4. Moving b2 past its fitted end (up 90 mm from Z=20 past Z=82.325): the tie lets go and the move goes ahead (H714).
 	var ops_before := m.doc.ops.size()
@@ -680,17 +681,7 @@ func _test_riding_fitted_moves() -> void:
 		_bounds_close(mv4_b3, [-609.6, 711.2, 76.2, 304.8, 863.6, 228.6]) and _bounds_close(mv4_b3, harness._bbox(b3)),
 		[mv4, mv4_b3, harness._bbox(b3)])
 
-	# The log is written a frame later by a child process: a forced mismatch on one more move must be its only row (P21).
-	mismatch_log.force_next = true
-	await _move_along_x(Vector3(-1097.6, 0, 100), 304.8)
-	await harness._wait_wave()
-	var path := ProjectSettings.globalize_path(mismatch_log.test_path)
-	await harness._wait_until(func(): return FileAccess.file_exists(path), 5000, "the forced mismatch row is written")
-	await harness._frames(4)
-	var rows := FileAccess.get_file_as_string(path).strip_edges().split("\n", false) if FileAccess.file_exists(path) else PackedStringArray()
-	harness._ok("H638: the four moves logged no mismatch; only the forced control row is in the log",
-		rows.size() == 1, rows)
-	mismatch_log.force_next = false
+	harness._ok("H638: the three moves logged no mismatch", mismatch_log.written_rows().is_empty(), mismatch_log.written_rows())
 	mismatch_log.test_path = ""
 	mismatch_log._rows.clear()
 

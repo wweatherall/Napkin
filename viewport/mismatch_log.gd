@@ -32,6 +32,7 @@ const LOG_PATH := "user://mismatches.jsonl"
 var test_path := ""
 var force_next := false  # P02: active only with the test's own log path
 var _rows := PackedStringArray()
+var _writers: Array[int] = []  # the appending children, for `written_rows`
 
 
 func enabled(test_mode: bool) -> bool:
@@ -132,7 +133,19 @@ func _record(model: String, op_id: Variant, kind: String, predicted, actual, det
 	_rows.append(JSON.stringify(row, "", true, true).substr(1))  # the child prefixes the build commit
 
 
+## What a test checks, for a mismatch or none: the log's rows once everything recorded so far is in the file.
+## Rows leave `_rows` a frame after they're recorded and a child writes them later, so neither shows "none".
+func written_rows() -> PackedStringArray:
+	_append()
+	for pid in _writers:
+		while OS.is_process_running(pid): OS.delay_msec(5)  # lockf gives up after 5 s
+	_writers.clear()
+	if not FileAccess.file_exists(test_path): return PackedStringArray()
+	return FileAccess.get_file_as_string(test_path).split("\n", false)
+
+
 func _append() -> void:
+	if _rows.is_empty(): return  # `written_rows` got there first
 	var log := ProjectSettings.globalize_path(LOG_PATH if test_path.is_empty() else test_path)
 	var source_root := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	var plist := OS.get_executable_path().get_base_dir().path_join("../Info.plist").simplify_path()
@@ -140,4 +153,4 @@ func _append() -> void:
 		"napkin-mismatch", source_root, plist, log])
 	args.append_array(_rows)
 	_rows.clear()
-	OS.create_process("/usr/bin/lockf", args)
+	_writers.append(OS.create_process("/usr/bin/lockf", args))

@@ -462,12 +462,11 @@ func _prediction_mismatches() -> void:
 	log.test_path = path
 	move("mv8", 0, 0)
 	answer()
-	await process_frame
-	check("an agreeing confirmed board writes nothing", not FileAccess.file_exists(path))
+	check("an agreeing confirmed board writes nothing", log.written_rows().is_empty())
 	log.force_next = true
 	move("mv9", 0, 0)
 	answer()
-	var row = await _one_mismatch(path)
+	var row = _one_mismatch(log)
 	check("a forced draft mismatch writes one JSON line for the confirmed action",
 		row is Dictionary and row.model == m.doc.model_path and row.action == {"id": "mv9", "kind": "move"}
 		and row.board == "b1" and row.predicted.bounds_mm[0] != row.freecad.bounds_mm[0]
@@ -478,12 +477,11 @@ func _prediction_mismatches() -> void:
 	log.verify_length(m.doc.requests, m.doc.model_path, action, ["1 in"], "mm", [25.4])
 	var request: Dictionary = link.sent.back()
 	client.dispatch_reply({"cmd": "length", "request_id": request.request_id, "ok": true, "values": [25.405]})
-	await process_frame
-	check("a typed length within tolerance writes nothing", not FileAccess.file_exists(path))
+	check("a typed length within tolerance writes nothing", log.written_rows().is_empty())
 	log.verify_length(m.doc.requests, m.doc.model_path, action, ["1 in"], "mm", [25.4])
 	request = link.sent.back()
 	client.dispatch_reply({"cmd": "length", "request_id": request.request_id, "ok": true, "values": [26.0]})
-	row = await _one_mismatch(path)
+	row = _one_mismatch(log)
 	check("the diagnostic length reply logs the parser difference for its action",
 		request.cmd == "length" and row is Dictionary and row.action == action
 		and row.predicted == [25.4] and row.freecad == [26.0] and row.texts == ["1 in"])
@@ -492,12 +490,6 @@ func _prediction_mismatches() -> void:
 	log.test_path = ""
 
 
-func _one_mismatch(path: String):
-	for i in 100:
-		await create_timer(0.01).timeout
-		if not FileAccess.file_exists(path): continue
-		var contents := FileAccess.get_file_as_string(path)
-		if not contents.ends_with("\n"): continue
-		var lines := contents.split("\n", false)
-		return JSON.parse_string(lines[0]) if lines.size() == 1 else null
-	return null
+func _one_mismatch(log):
+	var rows: PackedStringArray = log.written_rows()
+	return JSON.parse_string(rows[0]) if rows.size() == 1 else null

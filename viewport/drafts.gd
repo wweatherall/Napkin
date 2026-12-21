@@ -189,15 +189,17 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		var id: String = piece.body_id
 		if id.is_empty(): continue
 		pres.add_collision(surface, "body_id", id)
-		pres.body_tris[id] = tris
-		pres.body_verts[id] = Geo.unique_verts(tris)
-		pres.body_edges[id] = segments
-		if not bodies.has(op.id): bodies[op.id] = {}
-		var draft := {"tris": tris, "verts": pres.body_verts[id], "edges": segments, "replace": piece.replace}
+		var draft := {"tris": tris, "replace": piece.replace}
+		# before body_tris[id] takes the new mesh: a board moved onto itself is compared with its old one
 		if not tris.is_empty() and pres.mismatch_log != null and pres.mismatch_log.enabled(pres.m.test_mode):
 			var prediction := {"bounds_mm": _moved_bounds(piece, MismatchLog.model_bounds(surface.mesh.get_aabb()))}
 			if piece.has("volume_mm3"): prediction["volume_mm3"] = piece.volume_mm3
 			draft["prediction"] = prediction
+		pres.body_tris[id] = tris
+		pres.body_verts[id] = Geo.unique_verts(tris)
+		pres.body_edges[id] = segments
+		if not bodies.has(op.id): bodies[op.id] = {}
+		draft.merge({"verts": pres.body_verts[id], "edges": segments})
 		bodies[op.id][id] = draft
 		if pres.m.test_mode: draft_tests.record(id, tris)
 		if piece.replace:

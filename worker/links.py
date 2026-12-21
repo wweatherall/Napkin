@@ -591,7 +591,7 @@ class LinkActions:
         return self.tape_measure(a, b, tape.get("along")) * factor
 
     def face_tape(self, obj, path, owner, face):
-        """H628: a face as a tape reference. It measures from the owner board's own face at the start of the cell's size
+        """H628: a face as a tape reference. It measures from the owner board's own face the cell's size grows from
         (Length: its X, Width: its Y, a pull's Length: its Z; any other cell, the board axis the face looks along) to
         the picked face, along that face's normal, so it follows both boards. `face` is {point, normal, body}. The
         picked face must be flat and square to that size (G10: say which is wrong)."""
@@ -609,13 +609,39 @@ class LinkActions:
         axis = fixed if fixed is not None else max(range(3), key=lambda i: abs(axes[i].dot(normal)))
         if abs(axes[axis].dot(normal)) < NORMAL_TOL:
             raise OpError("This face isn't square to the size it would measure: pick a face that faces along it")
+        share = [0.5, 0.5, 0.5]
+        share[axis] = self._fixed_end(obj, path, owner, axis)
         start = V(origin)
         for i in range(3):
-            if i != axis:
-                start = start + axes[i] * (sizes[i] / 2)
+            start = start + axes[i] * (sizes[i] * share[i])
         return dict(a=dict(point=[start.x, start.y, start.z], body=owner),
                     b=dict(point=[point.x, point.y, point.z], body=face["body"]),
                     along=[normal.x, normal.y, normal.z], along_body=face["body"], face=True)
+
+    def _fixed_end(self, obj, path, owner, axis):
+        """Which end of the owner's box stays put as the size at `obj.path` grows, as a share (0 or 1): grow it 1 mm,
+        look, and put it back. However the model moves the board with its size, this sees it."""
+        size = _read_plain(obj, path)
+        if size is None:
+            return 0.0
+
+        def ends():
+            origin, axes, sizes = self.tape_box(self.bodies()[owner])
+            low = origin.dot(axes[axis])
+            return low, low + sizes[axis]
+
+        held = [(p, e) for p, e in obj.ExpressionEngine if p.lstrip(".") == _expr_path(obj, path)]
+        before = ends()
+        for p, _ in held:
+            obj.setExpression(p, None)
+        _write_plain(obj, path, size + 1.0)
+        self.doc.recompute()
+        low, high = (abs(now - was) for now, was in zip(ends(), before))
+        _write_plain(obj, path, size)
+        for p, e in held:
+            obj.setExpression(p, e)
+        self.doc.recompute()
+        return 1.0 if high < low - 1e-6 else 0.0
 
     def link_tape(self, obj, path, owner, tape, *, name=None, expression=True):
         """Tie `obj.path` to a tape measurement (William, 2026-12-17). The value is already written (object_properties
@@ -627,7 +653,7 @@ class LinkActions:
         ends = [self.tape_anchor(tape[k]["point"], tape[k].get("body", "")) for k in ("a", "b")]
         if path.startswith("Placement.") and _follows_placement(obj):
             raise OpError("This board's position follows its group: move the group, or measure into another value")
-        # a face reference starts on the owner's own near face, which the size it sets never moves: only its far end can loop
+        # a face reference starts on the owner's own face the size it sets never moves: only its far end can loop
         if self._tape_loops(owner, ends[1:] if tape.get("face") else ends):
             raise OpError("This tape link would loop back: it measures the board it sets, or one that follows it")
         if expression:

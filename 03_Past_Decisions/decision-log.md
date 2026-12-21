@@ -519,7 +519,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | On the board (H739) |
 | T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | On the board (H743) |
 | T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | On the board (H743) |
-| T529 | Small fixes: a face link's near face handles a size that grows toward negative; tests t... | On the board (H749) |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | On the board (H751) |
 | T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | On the board (H752) |
