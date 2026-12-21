@@ -542,7 +542,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | On the board (H751) |
 | T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | On the board (H752) |
 | T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | On the board (H758) |
-| T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | On the board (H759) |
+| T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | Open |
 | T536 | Briefs name the files a job really changes: automatic pairs, and script vs Sonnet vs co... | On the board (H761) |
 | T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | On the board (H762) |
 | T538 | A rectangle, circle or polygon drawn on a board's face splits the face as Line's lines ... | On the board (H763) |
