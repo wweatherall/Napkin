@@ -518,6 +518,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T509 | Follow-up bugs, batch 1: Move's drag on a sloped plane rounds in world axes (H350); a P... | On the board (H731) |
 | T510 | Guide copies are one undo step (I132): the first grouped step in history, toward T68 | Open |
 | T511 | The history panel reopens each model as you left it (U-new): opened branches, size, doc... | Open |
+| T512 | Older quick sections and recorded suites test on the real grid step, not a pinned 10 mm... | Open |
 
 ## Tunables
 
