@@ -591,6 +591,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T517 | Engine: dependency-map.md never counts as outside a job's Touches; a hung test in job.p... | Done |
 | T521 | Rectangle, Circle and Polygon finish where you clicked, not at the last mouse move, thr... | Done |
 | T527 | Formula cells show each reference as a rounded coloured token, and the reference's ends... | Done |
+| T528 | Holes on curved faces: a blind hole into a fillet face removes material (or is refused)... | Done |
 | T530 | Hopper: when the codex-usage monitor is stale, ask Codex directly for its limits (accou... | Done |
 | T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | Done |
 
