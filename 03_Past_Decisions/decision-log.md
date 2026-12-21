@@ -537,7 +537,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T527 | Formula cells show each reference as a rounded coloured token, and the reference's ends... | On the board (H747) |
 | T528 | Holes on curved faces: a blind hole into a fillet face removes material (or is refused)... | On the board (H748) |
 | T529 | Small fixes: a face link's near face handles a size that grows toward negative; tests t... | On the board (H749) |
-| T530 | Hopper: when the codex-usage monitor is stale, ask Codex directly for its limits (accou... | On the board (H750) |
+| T530 | Hopper: when the codex-usage monitor is stale, ask Codex directly for its limits (accou... | Open |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | On the board (H751) |
 | T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | On the board (H752) |
