@@ -286,6 +286,7 @@ func run() -> void:
 	await _assembly_position_properties()
 	await _board_history()
 	await _h599_shape_and_loose_drawings()
+	await _h711_no_reentrant_property_edit()
 
 	# T62: Properties "Pick face…" can tie a board to a circular board's planar face and updates when target moves.
 	var cyl_scene := harness._plank(1, Vector3.ZERO, Vector3(40, 40, 20))
@@ -1562,4 +1563,41 @@ func _h599_shape_and_loose_drawings() -> void:
 	await harness._wait_properties()
 	harness._ok("H599 loose circle edit survives reopen",
 		_input_of(panel, "shape.radius") != null and _input_of(panel, "shape.radius").text == panel._format_mm(25.0))
+	panel.hide()
+
+
+func _h711_no_reentrant_property_edit() -> void:
+	"""H711: hiding the focused field inside _panel.message() can fire focus_exited before sync() starts;
+	the controller must not queue a duplicate property_edit with the same expected snapshot."""
+	var scene := harness._plank(1, Vector3.ZERO, Vector3(120, 80, 20))
+	await harness._fresh("h711_reentrant_property_edit", scene)
+	var panel := m.properties_panel
+	panel.show()
+	m.sel.set_selection(["b1"])
+	await harness._wait_properties()
+	var width_entry := _value(panel, "shape/shape.width")
+	var change := {
+		"body": "b1",
+		"object": width_entry.edit.object,
+		"property": width_entry.edit.property,
+		"mode": "value",
+		"value": "95 mm",
+		"expected": width_entry.edit.expected,
+	}
+	var before := m.doc.ops.size()
+	var reentered := [false]
+	var dup_on_hide := func():
+		if not reentered[0] and not panel.values_scroll.visible:
+			reentered[0] = true
+			panel.edit_requested.emit(change.duplicate(true))
+	panel.values_scroll.visibility_changed.connect(dup_on_hide)
+	panel.edit_requested.emit(change.duplicate(true))
+	panel.values_scroll.visibility_changed.disconnect(dup_on_hide)
+	await harness._wait_confirm()
+	harness._ok("H711 re-entrant edit_requested while hiding panel triggers guard", reentered[0])
+	harness._ok("H711 duplicate property_edit is not queued and edit succeeds without stale error",
+		m.doc.ops.size() == before + 1
+		and m.doc.ops.back().get("type", "") == "property_edit"
+		and m.doc.op_statuses.get(m.doc.ops.back().id, {}).get("status", "") == "ok",
+		{"added": m.doc.ops.size() - before, "last": m.doc.ops.back(), "status": m.doc.op_statuses.get(m.doc.ops.back().id, {})})
 	panel.hide()

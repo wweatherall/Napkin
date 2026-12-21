@@ -21,6 +21,7 @@ var _scrub_op := {}     # the latest Board history click's op, whose answer ends
 var _finish_reference_click := false
 var _asked_unit := ""     # the group whose Properties was last asked for ("" for a board), T347
 var _shown_unit := ""     # the group whose Properties is on show
+var _applying := false    # true while _panel.message() tears down the focused field before sync() starts
 
 
 func _init(document: Document, selection: Selection, panel: PropertyPanel) -> void:
@@ -135,6 +136,7 @@ func on_reply(resp: Dictionary) -> void:
 
 
 func _edit(change: Dictionary) -> void:
+	if _applying: return
 	if not has_current_snapshot() or _document.busy():
 		request()
 		return
@@ -167,7 +169,10 @@ func _edit(change: Dictionary) -> void:
 		prediction = rotation_prediction.call(change, placement)
 	_document.add_op(kind, change, false, prediction)
 	if not prediction.is_empty(): rotation_drafted.emit()
+	_snapshot_seq = -1
+	_applying = true
 	_panel.message("Applying property…")
+	_applying = false
 	_document.sync()
 
 

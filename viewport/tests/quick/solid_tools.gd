@@ -136,3 +136,25 @@ func run() -> void:
 		not m.sel.selection_from_box and not m.menus.solid_preview_active()
 		and m.doc.ops.size() == before + 1 and op.get("targets")[0] == stile, op)
 	await harness._wait_wave()
+
+	# H711: Trim refused before sending says why on the status line (hidden boards / single group from box select).
+	m.undo()
+	await harness._wait_wave()
+	m.sel.set_selection([panels[0]])
+	m.sel.hide_selected()
+	await harness._wait_wave()
+	before = m.doc.ops.size()
+	m.sel.set_selection([stile, panels[0]])
+	m.menus.run_solid("trim")
+	harness._ok("H711 Trim with a hidden board selected says it ignores hidden boards",
+		m.doc.ops.size() == before and m.ui_sync.text.contains("ignores hidden boards")
+		and m.ui_sync.text.contains("1 hidden"), m.ui_sync.text)
+
+	m.sel.unhide("all")
+	await harness._wait_wave()
+	before = m.doc.ops.size()
+	m.sel.set_selection(panels, true)
+	m.menus.run_solid("trim")
+	harness._ok("H711 box-selected Trim within one group says it needs 2 separate groups or pieces",
+		m.doc.ops.size() == before and not m.menus.solid_preview_active()
+		and m.ui_sync.text.contains("at least 2 separate groups or pieces"), m.ui_sync.text)

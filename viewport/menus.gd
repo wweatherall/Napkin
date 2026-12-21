@@ -419,12 +419,21 @@ func run_solid(kind: String) -> void:
 
 func _run_solid(kind: String) -> void:
 	var ids := _solid_targets()
-	if ids.size() < 2: return
 	kind = kind.to_lower()                 # the menu bar's tags are lowercase, the toolbar's list is capitalised
-	solid_last = kind.capitalize()
+	var label := kind.capitalize()
+	if ids.size() < 2:
+		if _status != null:
+			var hidden: int = _selection.selection.filter(func(id): return _selection.is_hidden(id)).size()
+			if hidden > 0:
+				_status.note("%s ignores hidden boards: select at least 2 visible boards (%d hidden)" % [label, hidden])
+			else:
+				_status.note("%s needs at least 2 visible boards" % label)
+		return
+	solid_last = label
 	m.ui.sync_solid_face()
 	if kind in ["subtract", "trim"] and _selection.selection_from_box:
-		begin_solid_preview(kind, ids)
+		if not begin_solid_preview(kind, ids) and _status != null:
+			_status.note("%s needs boards from at least 2 separate groups or pieces" % label)
 		return
 	cancel_solid_preview()
 	_commit_solid(kind, ids)
