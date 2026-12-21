@@ -80,6 +80,18 @@ QUICK_HEAD=$(git rev-parse HEAD 2>/dev/null)
 QUICK_CLEAN=0
 [ -z "$(git status --porcelain 2>/dev/null)" ] && QUICK_CLEAN=1
 OUT=$(make_test_output quick) || exit 1
+worker_snapshot() {
+  cksum worker/*.py 2>/dev/null | sort
+}
+note_worker_edits() {
+  local after changed
+  after=$(worker_snapshot)
+  [ "$after" = "$WORKER_BEFORE" ] && return 0
+  changed=$(comm -3 <(printf '%s\n' "$WORKER_BEFORE") <(printf '%s\n' "$after") \
+    | sed 's/^\t//' | awk '{print $NF}' | sort -u | tr '\n' ' ' | sed 's/ $//')
+  [ -n "$changed" ] && echo "quick: WARNING: worker files edited during the run: $changed"
+}
+WORKER_BEFORE=$(worker_snapshot)
 if [ "$TEST_SCOPE" = "tools" ]; then
   run_stage "quick: feature tests" run_features "$OUT" --tools-only
   FT=$?
@@ -193,9 +205,15 @@ viewport_tests() {
   VP=0
   for rc in "${RCS[@]}"; do [ "$rc" -eq 0 ] || VP=1; done
   for i in "${!PIDS[@]}"; do
-    sed -n "s/^QUICK .* in \(.*\)$/TIMING quick lane $((i + 1)): \1/p" "$OUT/vp$((i + 1)).log"
+    local lane_num=$((LANE > 0 ? LANE : i + 1))
+    local log="$OUT/vp$((i + 1)).log"
+    sed -n "s/^QUICK .* in \(.*\)$/TIMING quick lane $lane_num: \1/p" "$log"
+    if [ -n "$SECTION" ]; then
+      grep "^QUICK section " "$log" 2>/dev/null || true   # one line per section with its check count (H451)
+    else
+      sed -n "s/^QUICK section /lane $lane_num: QUICK section /p" "$log" 2>/dev/null || true
+    fi
   done
-  grep -h "^QUICK section " "$OUT"/vp*.log 2>/dev/null || true   # one line per section with its check count (H451)
   for line in "${STOPPED_LINES[@]}"; do printf '%s\n' "$line"; done
   grep -hE "QUICK FAIL|SCRIPT ERROR" "$OUT"/vp*.log && VP=1
   # one summary: checks added up over the lanes, the slowest lane's time
@@ -209,14 +227,17 @@ viewport_tests() {
 run_stage "quick: viewport tests" viewport_tests
 VP=$?
 if [ -n "$SECTION" ]; then
+  note_worker_edits
   echo "features: skipped (--section $SECTION; not recorded as a quick pass) | viewport: $Q in $((SECONDS - START)) s total  (logs: $OUT)"
   exit "$VP"
 fi
 if [ "$VIEWPORT_ONLY" -eq 1 ]; then
+  note_worker_edits
   echo "features: skipped (--viewport-only) | viewport: $Q  (logs: $OUT)"
   exit "$VP"
 fi
 wait "$FEATURES"; FT=$?
+note_worker_edits
 grep -vE "^features:" "$OUT/feature.log"
 echo "$(grep -E "^features:" "$OUT/feature.log" | sed 's/  (logs:.*//') | viewport: $Q  (logs: $OUT)"
 if [ $VP -eq 0 ] && [ $FT -eq 0 ] && [ "$LANE" -eq 0 ] && [ -n "$QUICK_HEAD" ]; then

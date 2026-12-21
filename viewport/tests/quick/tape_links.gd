@@ -326,8 +326,7 @@ func _inner_form() -> void:
 	await harness._wait_properties()
 	cell = _grid_box(0, 1)
 	var text := "%s.Distance - %s.Distance / 2" % [gap, offset]
-	await harness._type_in_field(cell, text, "")
-	await harness._key(KEY_ENTER)
+	await harness._type_in_cell(cell, text, "enter")
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	harness._ok("formula: b3 is 100 - 20/2 = 90 mm", absf(_size("b3", 0) - 90.0) < 0.01, [_size("b3", 0), text, m.doc.ops.back()])

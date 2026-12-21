@@ -4,6 +4,31 @@ extends Node
 const ModelFiles := preload("res://model_files.gd")
 const Main := preload("res://main.gd")
 const Inference := preload("res://inference.gd")
+
+## Godot Key constants commonly sent through _key / _key_state / _key_shift / _key_cmd (H617).
+## Note: Godot uses KEY_ENTER (there is no KEY_RETURN).
+const KEYS := {
+	"enter": KEY_ENTER,
+	"kp_enter": KEY_KP_ENTER,
+	"escape": KEY_ESCAPE,
+	"tab": KEY_TAB,
+	"space": KEY_SPACE,
+	"backspace": KEY_BACKSPACE,
+	"delete": KEY_DELETE,
+	"left": KEY_LEFT,
+	"right": KEY_RIGHT,
+	"up": KEY_UP,
+	"down": KEY_DOWN,
+	"shift": KEY_SHIFT,
+	"ctrl": KEY_CTRL,
+	"alt": KEY_ALT,
+	"meta": KEY_META,
+	"a": KEY_A, "b": KEY_B, "c": KEY_C, "d": KEY_D, "f": KEY_F,
+	"g": KEY_G, "h": KEY_H, "j": KEY_J, "l": KEY_L, "m": KEY_M,
+	"n": KEY_N, "o": KEY_O, "p": KEY_P, "q": KEY_Q, "r": KEY_R,
+	"s": KEY_S, "t": KEY_T, "u": KEY_U, "y": KEY_Y, "z": KEY_Z,
+}
+
 var m: Main
 var quick := false
 var _q := [0, 0]
@@ -477,6 +502,13 @@ func _click(p_model: Vector3) -> void:
 		events.append(ev)
 	await _deliver(events, null, 1)
 
+## Measure between two model points with the active Guide tape and wait for the confirmation wave (H620).
+## The Guide tape must already be active (for example after pressing T or clicking the Guide button).
+func _tape(a_model: Vector3, b_model: Vector3) -> void:
+	await _click_at(a_model)
+	await _click_at(b_model)
+	await _wait_wave()
+
 func _type(txt: String) -> void:
 	var events := []
 	for ch in txt:
@@ -507,6 +539,44 @@ func _type_in_field(field: LineEdit, text: String, finish := "enter", away := Ve
 		"click": await _click_at(away)
 		"": pass
 		_: push_error("_type_in_field: finish must be enter, esc, click or empty (got %s)" % finish)
+
+## Types into a Properties cell using unicode-only key events so letter shortcuts (such as T for the Guide tape)
+## cannot fire while entering a formula or reference name (H626).
+func _type_in_cell(cell: LineEdit, text: String, finish := "enter", away := Vector3(400, 400, 0)) -> void:
+	cell.grab_focus()
+	cell.select_all()
+	await _frames(1)
+	if text != "":
+		var events := []
+		for ch in text:
+			var ev := InputEventKey.new()
+			ev.pressed = true
+			if ch == "\n":
+				ev.keycode = KEY_ENTER
+			else:
+				ev.unicode = ch.unicode_at(0)
+				ev.keycode = KEY_NONE
+			var up := ev.duplicate(); up.pressed = false
+			events.append(ev)
+			events.append(up)
+		await _frames(1)
+		await _deliver(events, null, 0)
+	match finish:
+		"enter": await _key(KEY_ENTER)
+		"esc": await _key(KEY_ESCAPE)
+		"click": await _click_at(away)
+		"": pass
+		_: push_error("_type_in_cell: finish must be enter, esc, click or empty (got %s)" % finish)
+
+## Exact grid point nearest p_model using `step` (or the active Inference.grid when step <= 0) (H621).
+func grid_point(p_model: Vector3, step := 0.0) -> Vector3:
+	var s := step if step > 0.0 else Inference.grid
+	if s <= 0.0: return p_model
+	return Vector3(snappedf(p_model.x, s), snappedf(p_model.y, s), snappedf(p_model.z, s))
+
+## A point shifted off the nearest exact grid point by `offset` mm (H621).
+func near_grid_point(p_model: Vector3, offset := Vector3(4, 3, 0), step := 0.0) -> Vector3:
+	return grid_point(p_model, step) + offset
 
 func _key_shift(k: Key) -> void:
 	await _menu_settle()

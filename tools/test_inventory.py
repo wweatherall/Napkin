@@ -754,6 +754,8 @@ def build_coverage(
         }
         if children_untraced:
             item["children_untraced"] = True
+        if "exit_code" in entry and entry["exit_code"] is not None:
+            item["exit_code"] = int(entry["exit_code"])
         files_out.append(item)
 
     worker_modules: list[dict] = []
@@ -857,8 +859,10 @@ def format_coverage_report(coverage: dict) -> str:
     lines.append("Unique non-test lines per test file (lines only that test runs):")
     for entry in sorted(files, key=lambda e: (-int(e["unique_line_count"]), e["file"])):
         mark = "  [children untraced]" if entry.get("children_untraced") else ""
+        exit_code = entry.get("exit_code")
+        exit_col = f"  exit {exit_code}{' [FAILED]' if exit_code != 0 else ''}" if exit_code is not None else ""
         lines.append(
-            f"  {entry['unique_line_count']:5d} unique  ({entry['line_count']:5d} total)  {entry['file']}{mark}"
+            f"  {entry['unique_line_count']:5d} unique  ({entry['line_count']:5d} total){exit_col}  {entry['file']}{mark}"
         )
 
     zero_unique = coverage.get("zero_unique_tests", [])

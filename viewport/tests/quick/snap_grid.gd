@@ -64,12 +64,15 @@ func run() -> void:
 	Inference.pin_grid(100.0)
 	m.set_units("mm:0.1")
 	await _zoom_to(1.0, Vector3(100, 100, 0))   # 1 mm/px -> 1 px == 1 mm
-	var diag_out := m.snap(m.pick(harness._screen_of(Vector3(105.5, 106.5, 0), Vector2.ZERO)), harness._screen_of(Vector3(105.5, 106.5, 0), Vector2.ZERO))
+	var exact := harness.grid_point(Vector3(100, 100, 0))
+	var outside := harness.near_grid_point(exact, Vector3(5.5, 6.5, 0))
+	var diag_out := m.snap(m.pick(harness._screen_of(outside, Vector2.ZERO)), harness._screen_of(outside, Vector2.ZERO))
 	harness._ok("H668: 5.5 px + 6.5 px (8.5 px diagonal > 8 px) snaps to the closer grid line, not the crossing",
-		diag_out.get("snap", "") == "grid" and is_equal_approx(diag_out["point"].x, 100.0) and absf(diag_out["point"].y - 106.5) < 0.1, diag_out)
-	var diag_in := m.snap(m.pick(harness._screen_of(Vector3(104.0, 104.0, 0), Vector2.ZERO)), harness._screen_of(Vector3(104.0, 104.0, 0), Vector2.ZERO))
+		diag_out.get("snap", "") == "grid" and is_equal_approx(diag_out["point"].x, exact.x) and absf(diag_out["point"].y - outside.y) < 0.1, diag_out)
+	var inside := harness.near_grid_point(exact, Vector3(4.0, 4.0, 0))
+	var diag_in := m.snap(m.pick(harness._screen_of(inside, Vector2.ZERO)), harness._screen_of(inside, Vector2.ZERO))
 	harness._ok("H668: 4 px + 4 px (5.7 px diagonal < 8 px) snaps to the grid crossing",
-		diag_in.get("snap", "") == "grid" and diag_in["point"].is_equal_approx(Vector3(100, 100, 0)), diag_in)
+		diag_in.get("snap", "") == "grid" and diag_in["point"].is_equal_approx(exact), diag_in)
 
 	# H688: the target stays at 1 mm/px, but the face in front of it is at 0.16 mm/px.
 	await harness._fresh("snap_grid_face", harness._plank(1, Vector3.ZERO, Vector3(100, 100, 18)))

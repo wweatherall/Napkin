@@ -24,7 +24,21 @@ queued: `python3 tools/lanes.py status` shows who holds the lanes.
 files (background priority via `nice -n 10`, at most `FEATURE_JOBS` at once, default cores − 2); a changed file with
 no coverage mapping runs the full feature suite. Six small, no-focus Godot windows in the corner check each viewport
 feature once (`--quicktest --quick-lane=N`, T49; `--one` for a single window), each with its own worker on its own
-port. Its Godot run stops after 120 s.
+port. Its Godot run stops after 120 s. Its log names each lane on its timing and per-section lines (`lane N: QUICK
+section ...`), and warns if any `worker/*.py` file was edited during the run.
+
+## Harness helpers (`viewport/tests/harness.gd`)
+- `Harness.KEYS` — dictionary of valid Godot `Key` constants commonly sent through `_key` / `_key_state` /
+  `_key_shift` / `_key_cmd` (Godot uses `KEY_ENTER`, not `KEY_RETURN`).
+- `_tape(a_model, b_model)` — clicks two model points with the active Guide tape and waits for the confirmation wave
+  (press `T` or click the Guide button first).
+- `_type_in_cell(cell, text, finish = "enter", away = Vector3(400, 400, 0))` — types into a Properties `LineEdit`
+  using unicode-only key events so letter shortcuts (such as `T` for the Guide tape) cannot fire mid-formula.
+- `grid_point(p_model, step = 0.0)` / `near_grid_point(p_model, offset = Vector3(4, 3, 0), step = 0.0)` — name an
+  exact grid point (snapped to `step` or the active `Inference.grid`) versus a point shifted off it by `offset` mm.
+
+`tools/test_inventory.py --coverage` prints each test's exit code (`exit 0`, or `exit <rc> [FAILED]`) beside its line
+counts when recorded.
 
 ## When the quick test fails: the thorough test
 `tools/TEST_YOUR_CODE_THOROUGHLY.sh` (~15 s): the six recorded suites compared with `tests/reference/`
