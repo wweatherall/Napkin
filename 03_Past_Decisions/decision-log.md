@@ -512,7 +512,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T462 | Drawing set per D05: an assembly sheet with overall dimensions, then a dimensioned draw... | On the board (H756) |
 | T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | On the board (H760) |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
-| T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | On the board (H753) |
+| T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 | T504 | Trim panel: Cutter and Loses material lists with grab handles and a Cut button (I128); ... | Open |
 | T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | On the board (H727) |

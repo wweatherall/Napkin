@@ -527,7 +527,7 @@ class SolidActions:
                 if home is not None and home.TypeId == "App::DocumentObjectGroup" and not outside:
                     home.addObject(result)
                     self.bind_assembly_member(result, home)
-                self._solid_mirrors_follow(tb, result, compound)
+                self._solid_mirrors_follow(tb, result, compound, kind=op["kind"])
                 consumed.append(tb)
             for tb in consumed:
                 self._solid_consume(tb)
@@ -646,19 +646,23 @@ class SolidActions:
             if home is not None and home.TypeId == "App::DocumentObjectGroup" and not outside:
                 home.addObject(result)
                 self.bind_assembly_member(result, home)
-            self._solid_mirrors_follow(board, result, inputs[0])
+            self._solid_mirrors_follow(board, result, inputs[0], kind=op["kind"])
         for board in consumed:
             self._solid_consume(board)
         self._solid_promote_rows(consumed)
 
-    def _solid_mirrors_follow(self, old, result, cutter):
+    def _solid_mirrors_follow(self, old, result, cutter, *, kind="trim"):
         """A mirror copies what its source is now (A73): a cut board's mirrors read the cut result, not the board it replaced.
         Not when the cutter stands on the mirror (a rail drawn on the mirror's face): the mirror would then wait for a
-        cut that waits for the mirror. That mirror stays whole, and the rail can cut it on its own (H685)."""
+        cut that waits for the mirror. That mirror stays whole, and the rail can cut it on its own (H685, H753)."""
         built_on = set(cutter.OutListRecursive)
         for mirror in self.doc.Objects:
-            if mirror.TypeId == "Part::Mirroring" and mirror.Source == old and mirror not in built_on:
-                mirror.Source = result
+            if mirror.TypeId == "Part::Mirroring" and mirror.Source == old:
+                if mirror in built_on:
+                    tail = f"; trim {mirror.Label} separately to cut it" if kind == "trim" else ""
+                    self.add_status_note(f"{mirror.Label} stayed whole because the cutter is built on it{tail}")
+                else:
+                    mirror.Source = result
 
     def _solid_promote_rows(self, consumed):
         for row in {board.arr for board in consumed if self.board(board).is_station}:
