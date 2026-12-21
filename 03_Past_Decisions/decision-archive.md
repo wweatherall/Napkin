@@ -128,6 +128,7 @@ Questions that have their answer; the Notes say where it went.
 | Q37 | App name: Napkin / Napkin CAD, Model It, Modeln, SpeedCAD, Build It, Draw Print Build, ... | Decided |
 | Q38 | William, the tenon cut (bundle 2026-12-20 121306): all 58 ops in that bundle replay wit... | Decided |
 | Q39 | William, should a pull start as the last pull you made (Join or Separate, including an ... | Decided |
+| Q40 | When you move a board that others are tied to (a stile with rails drawn on it), what sh... | Decided |
 
 ## Done work
 
