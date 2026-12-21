@@ -1,6 +1,6 @@
 [
  {
-  "id": "b1_591872ae81636af4f7e430727955fa46",
+  "id": "b1_4dcfd52f3354eaa378c57a1ac3d31e18",
   "material": "",
   "component": null,
   "grain": [
@@ -15,11 +15,11 @@
   ],
   "world_bbox": [
    663.0,
-   2180.0,
-   -560.0,
+   2164.294678,
+   -580.0,
    683.0,
-   2480.0,
-   -160.0
+   2464.294678,
+   -180.0
   ],
   "size": [
    20.0,
@@ -28,12 +28,13 @@
   ],
   "volume_mm3": 2400000.0,
   "cuts": [],
+  "fillets": [],
   "stock_frame": {
    "label": "Board 1",
    "origin": [
     663.0,
-    2180.0,
-    -560.0
+    2164.294677734375,
+    -580.0
    ],
    "axes": [
     [
@@ -57,15 +58,16 @@
     300.0,
     400.0
    ],
-   "plane": "Rect",
-   "extrusion": "Extrude",
+   "plane": "Sketch",
+   "extrusion": "Pad",
    "fitted": false,
    "reverse": false,
    "linked_axis": -1,
    "result": "",
    "rectangular": true
   },
-  "mesh": "b1_591872ae81636af4f7e430727955fa46-2622f6367e4838a7.bin",
+  "mesh": "b1_4dcfd52f3354eaa378c57a1ac3d31e18-f7edd7ca889efd7b.bin",
+  "ghost": "",
   "color": [
    0.82,
    0.8,
@@ -74,12 +76,16 @@
   "family": "",
   "array": "",
   "assembly": "",
+  "assembly_kind": "",
   "row": "",
+  "empty_slots": [],
   "hidden": false,
-  "mirror_plane": []
+  "mirror_plane": [],
+  "ties": [],
+  "broken_ties": []
  },
  {
-  "id": "b2_eb56c261c1264c11ba03b66dac5b8a08",
+  "id": "b2_1ecdb73702edb494f512eb3a95c70207",
   "material": "",
   "component": null,
   "grain": [
@@ -94,10 +100,10 @@
   ],
   "world_bbox": [
    513.0,
-   210.0,
+   200.0,
    0.0,
    813.0,
-   510.0,
+   500.0,
    20.0
   ],
   "size": [
@@ -107,11 +113,12 @@
   ],
   "volume_mm3": 1800000.0,
   "cuts": [],
+  "fillets": [],
   "stock_frame": {
    "label": "Board 2",
    "origin": [
     513.0,
-    210.0,
+    200.0,
     0.0
    ],
    "axes": [
@@ -136,15 +143,16 @@
     300.0,
     20.0
    ],
-   "plane": "Rect001",
-   "extrusion": "Extrude001",
+   "plane": "Sketch001",
+   "extrusion": "Pad001",
    "fitted": false,
    "reverse": false,
    "linked_axis": -1,
    "result": "",
    "rectangular": true
   },
-  "mesh": "b2_eb56c261c1264c11ba03b66dac5b8a08-d87e73d56cdd86bc.bin",
+  "mesh": "b2_1ecdb73702edb494f512eb3a95c70207-fa1ce193bc303fda.bin",
+  "ghost": "",
   "color": [
    0.82,
    0.8,
@@ -153,8 +161,12 @@
   "family": "",
   "array": "",
   "assembly": "",
+  "assembly_kind": "",
   "row": "",
+  "empty_slots": [],
   "hidden": false,
-  "mirror_plane": []
+  "mirror_plane": [],
+  "ties": [],
+  "broken_ties": []
  }
 ]

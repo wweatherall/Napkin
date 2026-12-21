@@ -15,7 +15,6 @@ var m: Main:
 
 func run() -> void:
 	await harness._fresh("snap_grid")
-	Inference.pin_grid(0.0)                       # the harness pins 10 mm for the older sections; follow the grid here
 	var units_before: String = m.current_units()
 
 	# 1. Fractional inches, zoomed in to show eighths: the rectangle's corners land on eighths.
@@ -61,7 +60,7 @@ func run() -> void:
 	# 5. H668: screen-space grid scoring — near a crossing where each line is ~6 px away (diagonal ~8.5 px > 8 px),
 	#    it snaps to the single closer grid line rather than jumping > 8 px to the crossing; ~4 px each (~5.7 px) hits the crossing.
 	await harness._fresh("snap_grid_screen")
-	Inference.pin_grid(100.0)
+	Inference.pin_grid(100.0) # isolate screen-space capture from adjacent crossings
 	m.set_units("mm:0.1")
 	await _zoom_to(1.0, Vector3(100, 100, 0))   # 1 mm/px -> 1 px == 1 mm
 	var exact := harness.grid_point(Vector3(100, 100, 0))
@@ -92,7 +91,6 @@ func run() -> void:
 
 	m.set_tool("select")
 	m.set_units(units_before)
-	Inference.pin_grid(Inference.GRID)
 
 
 func _zoom_to(mm_per_px: float, target: Vector3) -> void:

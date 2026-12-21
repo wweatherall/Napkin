@@ -45,7 +45,7 @@ func run() -> void:
 		and is_equal_approx(Tool.arc_tangent_pt, Tool.ARC_TANGENT_PT)
 		and is_equal_approx(m.camera_rig.trackpad_px, CameraRig.TRACKPAD_PX)
 		and is_equal_approx(m.camera_rig.zoom_step, CameraRig.ZOOM_STEP)
-		and is_equal_approx(m.tool_ctx.pick.grid_step(), Inference.GRID)
+		and is_equal_approx(m.tool_ctx.pick.grid_step(), Inference.grid_shown)
 		and is_equal_approx(m.tool_ctx.pick.snap_radius(), Inference.SNAP_PT * m.line_scale))
 
 	# 2. Test mode never reads preferences.json (startup path is skipped).

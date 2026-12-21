@@ -18,7 +18,7 @@ static func restart_limit_holds() -> bool:
 
 func run() -> void:
 	# 10. The worker stops: Napkin starts it again and carries on (A27)
-	harness._q_lap("worker")
+	await harness._fresh("worker", harness._plank(1, Vector3.ZERO, Vector3(100, 100, 18)))
 	harness._ok("five worker restarts in a minute are allowed, the sixth is refused", restart_limit_holds())
 	if m.worker.worker_pid > 0:
 		var pid1: int = m.worker.worker_pid

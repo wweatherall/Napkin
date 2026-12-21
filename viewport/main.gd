@@ -89,6 +89,7 @@ func _make_presenter() -> void:
 
 
 var fx_points := {}           # op id -> model point where the operation ended (wave origin)
+const TEST_GESTURE_DEVICE := -42
 var fx_test := false
 var suite := ""           # --<name>test: the test suite tests.gd runs ("quick", "face", ...)
 var true_latency := false   # recording: hold each FreeCAD reply until the video clock has run FreeCAD's real time
@@ -983,6 +984,9 @@ func _make_keys() -> void:
 
 
 func _input(e: InputEvent) -> void:
+	if fx_test and e.device != TEST_GESTURE_DEVICE and (e is InputEventPanGesture or e is InputEventMagnifyGesture):
+		get_viewport().set_input_as_handled()
+		return
 	feedback.record_input(e)
 	if feedback.is_open(): return
 	if keys.before_gui(e): get_viewport().set_input_as_handled()     # Tab / Option in Push/Pull (I40)
@@ -1011,8 +1015,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			and e.position.distance_to(cursor2d.position) > 0.5:
 		return       # tests: the real pointer over the window isn't the test's cursor; ignore it
 	if properties.handle_reference_input(e, infer): return
-	if (e is InputEventPanGesture or e is InputEventMagnifyGesture) and _repeat_gesture(e):
-		return       # Godot 4.6 hands an injected gesture over twice in the same frame (seen in tests); act once
+	if e is InputEventPanGesture or e is InputEventMagnifyGesture:
+		if _repeat_gesture(e): return # Godot 4.6 delivers an injected gesture twice in one frame
 	menus.view_right_button(e)        # a right click in place opens the view's menu; the camera still gets the button (T433)
 	var distance_before: float = camera_rig.dist
 	if camera_rig.handle_input(e):

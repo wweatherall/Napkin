@@ -1,96 +1,160 @@
 {
  "oplog": "live",
- "total_ms": 1.8,
- "export_ms": 6.0,
+ "total_ms": 9.2,
+ "export_ms": 20.4,
  "how": "undid 0, applied 1",
  "ops": [
   {
-   "id": "r1_17ed96582347e6cd8cb7eaf2fa529bb5",
+   "id": "r1_ee3c0fc1627a8f08ad740ad49fd78b37",
    "type": "rect",
    "status": "ok",
    "changed": [],
-   "ms": 2.4
+   "ms": 5.2
   },
   {
-   "id": "nb1_8a84fc8eb25629e9a61e851d5cc3d480",
+   "id": "nb1_2f63e163f47874dc6084f8b247db4c54",
    "type": "new_board",
    "status": "ok",
    "changed": [
-    "b1_591872ae81636af4f7e430727955fa46"
+    "b1_4dcfd52f3354eaa378c57a1ac3d31e18"
    ],
-   "ms": 3.8
+   "ms": 31.1
   },
   {
-   "id": "r2_f425033f0c0eccd5f613023d58eb3aea",
+   "id": "r2_1543d36a3222ca90b29029489cb77892",
    "type": "rect",
    "status": "ok",
    "changed": [],
-   "ms": 1.5
+   "ms": 6.1
   },
   {
-   "id": "nb2_409ced02675eb658503d415baaec5541",
+   "id": "nb2_55eb6ec8674928495fcb980bf2221495",
    "type": "new_board",
    "status": "ok",
    "changed": [
-    "b2_eb56c261c1264c11ba03b66dac5b8a08"
+    "b2_1ecdb73702edb494f512eb3a95c70207"
    ],
-   "ms": 3.2
+   "ms": 41.6
   },
   {
-   "id": "mv1_d426035e4d9894fae18b7614bde2b7ba",
+   "id": "mv1_e27adaff89c7bbbfb1f1846fee555dcd",
    "type": "move",
    "status": "ok",
    "changed": [
-    "b2_eb56c261c1264c11ba03b66dac5b8a08"
+    "b2_1ecdb73702edb494f512eb3a95c70207"
    ],
-   "ms": 2.2
+   "ms": 6.3
   },
   {
-   "id": "mv2_49f1d203ed630517a6731d450cd68ce0",
+   "id": "mv2_dc506949db70c3e7388593f8a7202c69",
    "type": "move",
    "status": "ok",
    "changed": [
-    "b2_eb56c261c1264c11ba03b66dac5b8a08"
+    "b2_1ecdb73702edb494f512eb3a95c70207"
    ],
-   "ms": 1.4
+   "ms": 8.5
   },
   {
-   "id": "mv3_9693a07171ae62efbfeaa38a5809be27",
+   "id": "mv3_e5780c025903d8b1375197b25049ea83",
    "type": "move",
    "status": "ok",
    "changed": [
-    "b1_591872ae81636af4f7e430727955fa46"
+    "b1_4dcfd52f3354eaa378c57a1ac3d31e18"
    ],
-   "ms": 2.2
+   "ms": 2.3
   },
   {
-   "id": "mv4_b74a452ef1f944cec2a24bc24df18e47",
+   "id": "mv4_af279200553779970e74317cbef50639",
    "type": "move",
    "status": "ok",
    "changed": [
-    "b1_591872ae81636af4f7e430727955fa46"
+    "b1_4dcfd52f3354eaa378c57a1ac3d31e18"
    ],
-   "ms": 1.0
+   "ms": 7.9
   },
   {
-   "id": "mv5_7326889f96fb59c454d6c71d36c2cefd",
+   "id": "mv5_fabb383cd23016f5e114953f979dda09",
    "type": "move",
    "status": "ok",
    "changed": [
-    "b1_591872ae81636af4f7e430727955fa46"
+    "b1_4dcfd52f3354eaa378c57a1ac3d31e18"
    ],
-   "ms": 0.5
+   "ms": 12.4
   },
   {
-   "id": "mv6_3668b143e751f7376ffdce95fe855841",
+   "id": "mv6_3c7288ff2e4a044ef5435391841cfa1f",
    "type": "move",
    "status": "ok",
    "changed": [
-    "b1_591872ae81636af4f7e430727955fa46"
+    "b1_4dcfd52f3354eaa378c57a1ac3d31e18"
    ],
-   "ms": 0.7
+   "ms": 7.0
   }
  ],
- "rev": 8,
- "model": "/Users/Will/Sites/comitatus/08_Code_Bases/.worktrees/Napkin/h199/scratch/napkin-full.8LjmTS/infertest/out/model.FCStd"
+ "rev": 7,
+ "model": "/Users/Will/Sites/comitatus/08_Code_Bases/.worktrees/Napkin/h734/scratch/napkin-full.nKy45J/infertest/out/model.FCStd",
+ "drawing_owners": {
+  "r1_ee3c0fc1627a8f08ad740ad49fd78b37": "",
+  "r2_1543d36a3222ca90b29029489cb77892": ""
+ },
+ "level_paths": {
+  "b1_4dcfd52f3354eaa378c57a1ac3d31e18": [
+   {
+    "kind": "model",
+    "id": "",
+    "label": "Model"
+   },
+   {
+    "kind": "component",
+    "id": "b1_4dcfd52f3354eaa378c57a1ac3d31e18",
+    "label": "Rectangular board"
+   }
+  ],
+  "b2_1ecdb73702edb494f512eb3a95c70207": [
+   {
+    "kind": "model",
+    "id": "",
+    "label": "Model"
+   },
+   {
+    "kind": "component",
+    "id": "b2_1ecdb73702edb494f512eb3a95c70207",
+    "label": "Rectangular board"
+   }
+  ],
+  "r1_ee3c0fc1627a8f08ad740ad49fd78b37": [
+   {
+    "kind": "model",
+    "id": "",
+    "label": "Model"
+   },
+   {
+    "kind": "component",
+    "id": "b1_4dcfd52f3354eaa378c57a1ac3d31e18",
+    "label": "Rectangular board"
+   },
+   {
+    "kind": "drawing",
+    "id": "r1_ee3c0fc1627a8f08ad740ad49fd78b37",
+    "label": "Board 1 sketch"
+   }
+  ],
+  "r2_1543d36a3222ca90b29029489cb77892": [
+   {
+    "kind": "model",
+    "id": "",
+    "label": "Model"
+   },
+   {
+    "kind": "component",
+    "id": "b2_1ecdb73702edb494f512eb3a95c70207",
+    "label": "Rectangular board"
+   },
+   {
+    "kind": "drawing",
+    "id": "r2_1543d36a3222ca90b29029489cb77892",
+    "label": "Board 2 sketch"
+   }
+  ]
+ }
 }

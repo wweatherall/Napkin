@@ -91,16 +91,14 @@ func run() -> void:
 	document.predictions_restored.connect(watch)
 	m.undo()
 	harness._ok("undo removes the last guide on the same frame", presenter.guide_layer.saved_guides.size() == 3)
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	m.redo()
 	harness._ok("Guide immediately replays its drawing on a cache-miss redo",
 		drawing.size() == 4 and replayed == [drawing] and presenter.guide_layer.saved_guides == drawing)
 	if not await harness._wait_confirm(): return
 	m.undo()
 	if not await harness._wait_confirm(): return
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	replayed.clear()
 	m.restore_history(last_guide)
 	harness._ok("Model history immediately replays the Guide drawing",
@@ -156,7 +154,7 @@ func _check_guide_grid_crossings() -> void:
 	await harness.get_tree().physics_frame
 	m.sel.enter_context_of(b1)
 	var old_pin: float = Inference.grid_pinned
-	Inference.pin_grid(10.0)
+	Inference.pin_grid(10.0) # this fixture examines a crossing at exactly Z=1960
 	var cross_s := harness._screen_of(Vector3(50.8, 12.7, 1960.0), Vector2.ZERO)
 	var cross_hit: Dictionary = m.pick(cross_s)
 	if not cross_hit.get("hit", false) or cross_hit.get("body", "") == "":
@@ -607,7 +605,7 @@ func _coarse_grid_and_points() -> void:
 		near_px > 4.0 and near_px < 6.5 and far_px > 4.0 and far_px < 6.5, [near_px, far_px])
 
 	await harness._view(Vector3(300, 150, 0), -30, -26, 2.15)
-	Inference.pin_grid(304.8)
+	Inference.pin_grid(304.8) # isolate the one-foot crossing from nearby grid lines
 	var foot_px := harness._screen_distance(Vector3(0, 150, 20), Vector3(304.8, 150, 20))
 	var off := Vector3(304.8 + 60.0, 60, 20)                 # 60 mm from the x = 1 ft line: inside the old 4" catch
 	var hit := _snap(off)
@@ -629,7 +627,7 @@ func _coarse_grid_and_points() -> void:
 		tdest is Vector3 and absf(tdest.x - 60.0) < 4.0, tdest)
 	tdest = line.dir_dest(harness._screen_of(Vector3(302.0, 150, 20), Vector2.ZERO), ref, Vector3(1, 0, 0))
 	harness._ok("H655: and near 1 ft it lands on 1 ft", tdest is Vector3 and absf(tdest.x - 304.8) < 0.01, tdest)
-	Inference.pin_grid(Inference.GRID)
+	Inference.pin_grid(0.0)
 	m.set_units("mm:0.1")
 
 

@@ -34,6 +34,7 @@ func run() -> void:
 	await harness._wait_wave()
 	made = m.doc.ops.back()["new_ids"]
 	harness._ok("retyping the span adjusts both boards of every assembly", harness._bbox(made[0])[0] == 200.0 and harness._bbox(made[3])[0] == 200.0, [harness._bbox(made[0]), harness._bbox(made[3])])
+	await harness._view(Vector3(250, 25, 18), -25, -50, 0.5)
 	m.set_tool("select")
 	m.set_tool("move")
 	await harness._grab(Vector3(250, 25, 18))

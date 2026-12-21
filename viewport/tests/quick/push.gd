@@ -42,8 +42,7 @@ func run() -> void:
 	harness._ok("one undo leaves the one board", harness._shown_ids() == [harness.id("b1")] and m.sel.body_assembly.get(harness.id("b1"), "") == "",
 		[harness._shown_ids(), m.sel.body_assembly])
 	var presenter = m.pres
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	m.redo()
 	harness._ok("Push/Pull redo draws the same draft as the gesture on a cache miss",
 		m.doc.ops.back() == separate and not gesture.is_empty() and _draft_vertices(separate.id) == gesture)
@@ -79,8 +78,7 @@ func run() -> void:
 	harness._ok("with B, a separate board", harness._shown_ids().size() == 2 and not m.doc.ops.back().has("support") and not m.doc.ops.back().has("group")
 		and m.sel.body_assembly.values().all(func(a): return a == ""), [harness._shown_ids(), m.doc.ops.back()])
 
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	m.restore_history(separate.id)
 	harness._ok("restoring an older history path draws its Push/Pull draft at once",
 		m.doc.ops.back() == separate and not gesture.is_empty() and _draft_vertices(separate.id) == gesture)

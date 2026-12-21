@@ -14,8 +14,7 @@ func run() -> void:
 	var turned := [{"id": "r1", "type": "rect", "plane": {"normal": [0, -0.6, 0.8], "origin": [0, 0, 0]}, "size": [200, 100]},
 		{"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "distance": 18, "body": "b1"}]
 	await harness._fresh("surface_grid", harness._plank(2, Vector3(400, 0, 0), Vector3(200, 100, 18)) + turned)
-	Inference.pin_grid(10.0)
-	await harness._view(Vector3(300, 50, 18), -25, -55, 1.2)
+	await harness._view(Vector3(470, 40, 18), -25, -55, 0.25)
 	m.set_tool("rect")
 	await harness._frames(1)
 
@@ -24,16 +23,26 @@ func run() -> void:
 	await harness._frames(2)
 	var g = m.pres.grid
 	var flat: Dictionary = harness.snapped_hit(m.cursor2d.position)
+	var step: float = g._surface_mat.get_shader_parameter("step_mm")
+	var crossing := harness.grid_point(Vector3(437, 33, 0), step)
+	crossing.z = 18.0
+	await harness._drag_to(crossing + Vector3(step * 0.05, step * 0.05, 0), 2)
+	flat = harness.snapped_hit(m.cursor2d.position)
 	harness._ok("hovering a board's top shows the surface grid", g.surface_shown(), flat)
 	harness._ok("it lies on x and y, the snap's step", g._surface_mat.get_shader_parameter("axes") == Vector3(1, 1, 0)
-		and is_equal_approx(g._surface_mat.get_shader_parameter("step_mm"), Inference.grid), g._surface_mat.get_shader_parameter("axes"))
+		and is_equal_approx(g._surface_mat.get_shader_parameter("step_mm"), flat.get("grid_step", Inference.grid)), g._surface_mat.get_shader_parameter("axes"))
 	harness._ok("the snapped point is a crossing of its lines", _crossing(flat, g), flat)
 
 	# a turned board's face: still where the snap puts the point
-	await harness._view(Vector3(100, 40, 30), -25, -45, 1.0)
-	await harness._drag_to(Vector3(93, 47, 5), 4)
+	await harness._view(Vector3(73, 40, 30), -25, -45, 0.25)
+	await harness._drag_to(Vector3(73, 47, 5), 4)
 	await harness._frames(2)
 	var tilt: Dictionary = harness.snapped_hit(m.cursor2d.position)
+	step = g._surface_mat.get_shader_parameter("step_mm")
+	var on_face: Vector3 = tilt.point
+	on_face.x = snappedf(on_face.x, step) + step * 0.05
+	await harness._drag_to(on_face, 2)
+	tilt = harness.snapped_hit(m.cursor2d.position)
 	harness._ok("hovering a turned board's face shows the surface grid", g.surface_shown() and tilt.get("hit", false), tilt)
 	harness._ok("on the turned face the snapped point is a crossing of the grid's lines", _crossing(tilt, g), [tilt, g._surface_mat.get_shader_parameter("axes")])
 
@@ -45,7 +54,7 @@ func run() -> void:
 	m.grid_snap = true
 	await harness._drag_to(Vector3(95, 45, 5), 2)
 	await harness._frames(2)
-	await harness._drag_to(Vector3(700, 300, 0), 2)    # past every board: the ground
+	await harness._drag_to(Vector3(160, -45, 0), 2)    # past every board: the ground
 	await harness._frames(2)
 	harness._ok("off every face the surface grid is gone", not g.surface_shown())
 

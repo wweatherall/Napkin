@@ -39,8 +39,7 @@ func _drafts_for(presenter, id: String) -> Dictionary:
 
 
 func _clear_states(presenter) -> void:
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 
 
 func _check_solid_replay(label: String, op: Dictionary, gesture: Dictionary, presenter) -> void:

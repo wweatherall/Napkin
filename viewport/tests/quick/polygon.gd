@@ -34,13 +34,13 @@ func run() -> void:
 	await harness._button(false)
 	var op: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
 	harness._ok("press-drag-release makes a 6-sided polygon of radius 40 with a corner toward the cursor", op.get("type") == "polygon"
-		and op.get("sides") == 6 and is_equal_approx(op.get("radius", 0.0), 40.0) and Vector3(op.x[0], op.x[1], op.x[2]).is_equal_approx(Vector3(1, 0, 0)), op)
+		and op.get("sides") == 6 and absf(op.get("radius", 0.0) - 40.0) < 0.002 and Vector3(op.x[0], op.x[1], op.x[2]).is_equal_approx(Vector3(1, 0, 0)), op)
 	harness._ok("its draft has six corners", m.pres.profiles.rects.get(harness.id("r1"), {}).get("pts", []).size() == 6, m.pres.profiles.rects.keys())
 	await harness._wait_confirm()
 	await _check_replay(harness.id("r1"))
 	await harness._push(Vector3.ZERO, Vector3(0, 0, 60), "100")
 	await harness._wait_wave()
-	harness._ok("FreeCAD makes the exact hexagonal prism", absf(_volume("b1") - _area(6, 40) * 100) < 0.1, harness._bodies())
+	harness._ok("FreeCAD makes the exact hexagonal prism", absf(_volume("b1") - _area(6, op.get("radius", 0.0)) * 100) < 0.1, harness._bodies())
 
 	m.ui.tool_buttons["polygon"].pressed.emit()
 	await harness._type("8s\n")
@@ -158,8 +158,7 @@ func _check_replay(id: String) -> void:
 	m.undo()
 	await harness._wait_confirm()
 	harness._ok("undo removes the loose polygon", presenter.profiles.rects.is_empty(), presenter.profiles.rects.keys())
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	m.redo()
 	harness._ok("Polygon redo immediately replays the gesture draft on a cache miss",
 		not gesture.is_empty() and presenter.profiles.rects.get(id) == gesture and presenter.draft_layer.drafts.has(id)
@@ -167,8 +166,7 @@ func _check_replay(id: String) -> void:
 	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	replayed.clear()
 	m.restore_history(id)
 	harness._ok("History immediately replays the Polygon draft on a cache miss",

@@ -108,8 +108,7 @@ func run() -> void:
 		[_holes().size(), _volume(m.pres.body_tris[b1]), whole])
 
 	var presenter = m.pres
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	m.redo()
 	harness._ok("Hole redo draws the same draft as the gesture on a cache miss",
 		m.doc.ops.back() == drilled_op and not gesture.is_empty() and _draft_vertices(drilled_id) == gesture)
@@ -138,8 +137,7 @@ func run() -> void:
 	var want := whole - PI * 9.0 * 18.0 - PI * 9.0 * 15.0
 	harness._ok("FreeCAD drills both (one through, one blind)", absf(_volume(m.pres.body_tris[b1]) - want) <= 0.04 * PI * 9 * 33,
 		[_volume(m.pres.body_tris[b1]), want])
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	m.restore_history(drilled_id)
 	harness._ok("restoring the countersink branch draws its Hole draft at once",
 		m.doc.ops.back() == drilled_op and not gesture.is_empty() and _draft_vertices(drilled_id) == gesture)
@@ -243,7 +241,7 @@ func _curved_grid() -> void:
 	var ops := harness._plank(1, Vector3.ZERO, Vector3(400, 200, 80))
 	ops.append({"id": "fr1", "type": "fillet", "targets": [{"body": "b1", "a": [0, 0, 80], "b": [400, 0, 80]}], "radius": 60})
 	await harness._fresh("hole_tool_grid", ops)
-	await harness._view(Vector3(200, 30, 50), -30, -10, 0.9)
+	await harness._view(Vector3(60, 30, 50), -30, -10, 0.3)
 	var tool = m.tools["hole"]
 	var body := harness.id("b1")
 	var pres = m.pres
@@ -264,26 +262,30 @@ func _curved_grid() -> void:
 	harness._ok("the frame is the quarter cylinder: arc 94.25 mm, 400 mm along x, profile starting at its lower end (0, 0, 20)",
 		absf(frame.length_s - 94.2478) < 0.01 and absf(frame.length_t - 400.0) < 1e-6
 		and frame.profile[0].distance_to(Vector3(0, 0, 20)) < 1e-6, [frame.length_s, frame.length_t, frame.profile[0]])
+	var depth := (Main.m2g(pick) - m.cam.global_position).dot(-m.cam.global_transform.basis.z)
+	var step: float = pres.grid.surface_step(depth, Inf.grid)
+	# Hover close to the real grid crossing, keeping the frame obtained by the first hover.
+	var near: Vector3 = Inf.curved_point(frame, snappedf(60.0 * deg_to_rad(40.0), step) + step * 0.05, snappedf(60.0, step) + step * 0.05)
+	await harness._drag_to(near, 3)
 	var h: Dictionary = tool.hover
 	var st: Vector3 = Inf.curved_st(frame, h.get("center", Vector3.ZERO))
 	harness._ok("the hover snapped to the grid, on the face (60 mm radius from the axis), s and t whole steps from the edge",
 		h.get("center") != null and absf(Vector2(h.center.y - 60, h.center.z - 20).length() - 60.0) < 0.02
-		and absf(st.y - snappedf(st.y, 10.0)) < 1e-6 and absf(st.x - snappedf(st.x, 10.0)) < 0.01 and tool.hover.n.dot(Vector3(0, -cos(deg_to_rad(40)), sin(deg_to_rad(40)))) > 0.9, [h, st])
+		and absf(st.y - snappedf(st.y, step)) < 1e-4 and absf(st.x - snappedf(st.x, step)) < 0.01 and tool.hover.n.dot(Vector3(0, -cos(deg_to_rad(40)), sin(deg_to_rad(40)))) > 0.9, [h, st])
 	harness._ok("the grid is drawn on hover, following the curve, and the flat face grid is not", pres.curved_grid_shown() and not pres.grid.surface_shown())
 
 	# Even on the wood: neighbouring grid points along s are one step of arc apart, not of plan.
-	var step := 10.0
 	var worst := 0.0
 	var off_face := 0.0
 	var prev := Vector3.ZERO
-	for k in range(0, 10):
+	for k in range(0, mini(10, floori(frame.length_s / step) + 1)):
 		var q: Vector3 = Inf.curved_point(frame, k * step, 100.0)
 		off_face = maxf(off_face, absf(Vector2(q.y - 60, q.z - 20).length() - 60.0))
 		if k > 0:
 			var chord := q.distance_to(prev)
 			worst = maxf(worst, absf(2.0 * 60.0 * sin(step / 120.0) - chord))
 		prev = q
-	harness._ok("grid points lie on the face and neighbours are one arc step apart (chord of 10 mm of arc)", off_face < 0.01 and worst < 0.01, [off_face, worst])
+	harness._ok("grid points lie on the face and neighbours are one arc step apart (chord of one grid step of arc)", step < frame.length_s and off_face < 0.01 and worst < 0.01, [off_face, worst])
 	harness._ok("the first grid point is at the board's edge: s = 0 is (x, 0, 20), t = 0 is x = 0",
 		Inf.curved_point(frame, 0.0, 0.0).distance_to(Vector3(0, 0, 20)) < 1e-6 and Inf.curved_point(frame, 0.0, 120.0).distance_to(Vector3(120, 0, 20)) < 1e-6)
 

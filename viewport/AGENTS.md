@@ -184,14 +184,14 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
 - Overlays lying on faces use `overlay.gdshader` (depth bias in the shader). Never offset node transforms: that
   broke rectangle picking. Lines get the same bias in `line.gdshaderinc`; the grid has none and draws first.
   A tool preview lying on a face uses `cut_highlight`, not `cut` (`mat_cut` has no bias and z-fights).
-- Never draw with PRIMITIVE_LINES: 1-pixel GL lines get no anti-aliasing and vanish. Use the presenter's `lines()` (`_lines()` in main, `ctx.view.preview` in a tool) (W12).
+- Never draw with PRIMITIVE_LINES: 1-pixel GL lines get no anti-aliasing and vanish. Use `pres.lines()` or a tool's `ctx.view.preview()` (W12).
 - Godot 4.6 delivers an injected gesture (Input.parse_input_event) twice per frame; `_repeat_gesture` drops the copy.
 - Test hooks (`delay_ms`, forced rejection, `--*test`) are for testing only (P02).
 
 ## Tests
 - The quick test is `tests/quick_runner.gd` (`--quicktest`, run by `tools/TEST_YOUR_CODE_FAST.sh`): every feature once,
   each step checking its own answer. Each section is `tests/quick/<name>.gd` with a `run()` method;
-  `QUICK_LANES` in quick_runner.gd deals them into the three windows the script runs side by side
+  `QUICK_LANES` in quick_runner.gd deals them into the six windows the script runs side by side
   (`--quick-lane=N`, T49; keep the lanes about equal in time). A new feature: a step in a
   section, or a new section file (it joins the shortest lane by itself; list it in a lane to pin it). Its sections share one model (`_fresh` clears
   the window and syncs the section's ops; `own_file` for model switching); in quick mode drags take 2 frames, waves
@@ -215,7 +215,8 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
   selection behaviour in the window.
 - Tests use a private worker on a port it picks itself and reports in a file (T47); `--port=N` uses an outside
   one; `--shared-port=N` tries sharing next to a running app.
-- Suites drive the UI with a simulated cursor; in test mode mouse events that aren't at it are ignored (the real
-  pointer over a test window used to scramble runs). Run suites on their own port (not 7878: the app's worker may
+- Suites drive the UI with a simulated cursor. Test mode ignores host mouse events away from that cursor and
+  host pan and magnify gestures; `_gesture` tags synthetic gestures. The grid follows the real zoom and units.
+  For a snap test use the active step or choose the zoom; pin for an isolated fixture only, then unpin. Run suites on their own port (not 7878: the app's worker may
   hold it), one at a time per worker (the full test's three lanes each have their own), and don't name a results folder after a viewport copy. Test runs at
   the same time each own their worker ports (T47).

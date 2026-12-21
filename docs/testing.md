@@ -36,6 +36,13 @@ section ...`), and warns if any `worker/*.py` file was edited during the run.
   using unicode-only key events so letter shortcuts (such as `T` for the Guide tape) cannot fire mid-formula.
 - `grid_point(p_model, step = 0.0)` / `near_grid_point(p_model, offset = Vector3(4, 3, 0), step = 0.0)` — name an
   exact grid point (snapped to `step` or the active `Inference.grid`) versus a point shifted off it by `offset` mm.
+  The harness uses the real visible grid. Set a suitable view or read the active step; a section pinning a step for
+  an isolated fixture explains why and calls `Inference.pin_grid(0.0)` afterward. The hovered face can have its own step.
+- `_gesture(event)` sends a synthetic pan or magnify; test mode ignores gestures from the physical trackpad.
+- `m.pres.board_view.clear_states()` clears both the confirmed state cache and its eviction order for cache tests.
+
+The composite and native-feature checks live in `worker/scenario/99_edit_composite.py` and
+`worker/scenario/99_fit_native.py`, including the five saved-camera checks.
 
 `tools/test_inventory.py --coverage` prints each test's exit code (`exit 0`, or `exit <rc> [FAILED]`) beside its line
 counts when recorded.

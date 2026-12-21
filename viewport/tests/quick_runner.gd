@@ -10,7 +10,7 @@ var m: Main:
 
 # The quick test's sections, in the order one session runs them; --quick-lane=N runs lane N only, in a window
 # with its own worker, so tools/quicktest.sh runs the lanes side by side (T49). A section starts from _fresh, so
-# any lane order works, except reject -> trackpad -> models -> worker, which carry on from each other.
+# any lane order works.
 # A section file in tests/quick/ that isn't listed joins the lane with the fewest sections, so a new section
 # needs no edit here; list it only to pin its lane or order. A listed name with no file is a failure.
 const QUICK_LANES := [

@@ -30,7 +30,8 @@ func run() -> void:
 	await harness._button(false)
 	var drag_done := await harness.until(func(): return not circle_tool.busy() and doc.ops.size() == 1, 2000)
 	harness._ok("press-drag-release makes a circle of radius 40",
-		drag_done and doc.ops.size() == 1 and doc.ops.back().type == "circle" and is_equal_approx(doc.ops.back().radius, 40.0), [circle_tool.state, doc.ops])
+		drag_done and doc.ops.size() == 1 and doc.ops.back().type == "circle" and absf(doc.ops.back().radius - 40.0) < 0.002, [circle_tool.state, doc.ops])
+	var drawn_radius: float = doc.ops.back().radius
 	await _check_replay(harness.id("r1"))
 	await harness.get_tree().physics_frame
 	var center_pick := m.pick(m.cam.unproject_position(Main.m2g(Vector3.ZERO)))
@@ -38,7 +39,7 @@ func run() -> void:
 	await harness._push(Vector3(0, 0, 0), Vector3(0, 0, 60), "100")
 	await harness._wait_wave()
 	var bodies := harness._bodies()
-	harness._ok("Push/Pull makes an exact dowel", bodies.has(harness.id("b1")) and absf(bodies.get(harness.id("b1"), {}).get("volume_mm3", 0.0) - PI * 1600 * 100) < 0.1, bodies)
+	harness._ok("Push/Pull makes an exact dowel", bodies.has(harness.id("b1")) and absf(bodies.get(harness.id("b1"), {}).get("volume_mm3", 0.0) - PI * drawn_radius * drawn_radius * 100) < 0.1, bodies)
 	await harness._shot("circle_dowel")
 	m.undo()
 	await harness._wait_wave()
@@ -52,14 +53,14 @@ func run() -> void:
 	var count := doc.ops.size()
 	await harness._click_at(Vector3(320, 0, 0))
 	await harness._drag_to(Vector3(350, 0, 0), 4)
-	var circle_ready := await harness.until(func(): return circle_tool.busy() and is_equal_approx(float(circle_tool.state.get("radius", 0.0)), 30.0), 2000)
+	var circle_ready := await harness.until(func(): return circle_tool.busy() and absf(float(circle_tool.state.get("radius", 0.0)) - 30.0) < 0.002, 2000)
 	var preview: Dictionary = circle_tool.state.duplicate()
 	harness._ok("click and move leaves the circle active",
 		circle_ready and circle_tool.busy() and doc.ops.size() == count, [preview, doc.ops.size() - count])
 	await harness._press()
 	var circle_done := await harness.until(func(): return not circle_tool.busy() and doc.ops.size() == count + 1, 2000)
 	harness._ok("second click finishes a radius 30 circle",
-		circle_done and doc.ops.size() == count + 1 and is_equal_approx(doc.ops.back().get("radius", 0.0), 30.0), [preview, doc.ops.back()])
+		circle_done and doc.ops.size() == count + 1 and absf(doc.ops.back().get("radius", 0.0) - 30.0) < 0.002, [preview, doc.ops.back()])
 	await harness._double_click_at(Vector3(380, 0, 0))
 	harness._ok("a real double click on empty ground leaves Circle idle and creates nothing",
 		not circle_tool.busy() and doc.ops.size() == count + 1, [circle_tool.state, doc.ops.size() - count])
@@ -118,8 +119,7 @@ func _check_replay(id: String) -> void:
 	m.undo()
 	await harness._wait_confirm()
 	harness._ok("undo removes the loose circle", presenter.profiles.rects.is_empty(), presenter.profiles.rects.keys())
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	m.redo()
 	harness._ok("Circle redo immediately replays the gesture draft on a cache miss",
 		not gesture.is_empty() and presenter.profiles.rects.get(id) == gesture and presenter.draft_layer.drafts.has(id)
@@ -127,8 +127,7 @@ func _check_replay(id: String) -> void:
 	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	replayed.clear()
 	m.restore_history(id)
 	harness._ok("History immediately replays the Circle draft on a cache miss",

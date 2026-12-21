@@ -19,7 +19,7 @@ func _init(p) -> void:
 
 func reset() -> void:
 	for f in _boards: _boards[f]["node"].queue_free()
-	_boards.clear(); _states.clear(); _state_lru.clear(); shown_key = ""
+	_boards.clear(); clear_states(); shown_key = ""
 	_shown_files.clear()
 
 
@@ -70,10 +70,14 @@ func apply_reload(resp: Dictionary) -> void:
 	pres.apply_context()
 
 
-func _prepare_reload(data: Array, changed: Array) -> void:
-	"""A FreeCAD save invalidates remembered states. Stage the waves before attaching the changed nodes."""
+func clear_states() -> void:
 	_states.clear()
 	_state_lru.clear()
+
+
+func _prepare_reload(data: Array, changed: Array) -> void:
+	"""A FreeCAD save invalidates remembered states. Stage the waves before attaching the changed nodes."""
+	clear_states()
 	for b in data:
 		var bid: String = b.id
 		if not changed.has(bid): continue

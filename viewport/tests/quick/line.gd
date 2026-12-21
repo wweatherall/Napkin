@@ -30,8 +30,7 @@ func run() -> void:
 	m.undo()
 	await harness._wait_confirm()
 	harness._ok("line undo removes drawing and snap data", presenter.profiles.loose_lines.is_empty(), presenter.profiles.loose_lines)
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	m.redo()
 	harness._ok("Line immediately replays its committed stroke on a cache-miss redo",
 		not drawing.is_empty() and replayed == [drawing] and presenter.draft_layer.drafts.has("line:" + id))
@@ -112,8 +111,7 @@ func run() -> void:
 	await harness._wait_confirm()
 	harness._ok("undo takes away both the closing stroke and the face fill",
 		presenter.profiles.drawing(closing.id).is_empty() and not presenter.draft_layer.drafts.has(closing.id))
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	replayed.clear()
 	var watch_fill := func(_steps: Array, _key: String, _prefix: String):
 		replayed.append({"stroke": presenter.profiles.drawing(closing.id), "fill": presenter.profiles.rects.get(closing.id, {}).get("tris")})

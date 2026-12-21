@@ -58,6 +58,12 @@ def run(ctx):
         check("one FreeCAD undo step per ok op", s.doc.UndoCount == sum(1 for _, v in ref_status if v == "ok"),
               (s.doc.UndoCount, len(ref_status)))
 
+        if os.environ.get("ORACLE"):
+            old = {x["id"]: x for x in json.load(open(os.path.join(os.environ["ORACLE"], "bodies.json")))}
+            bad = [k for k in old if k not in b or abs(old[k]["volume_mm3"] - b[k][0]) > 0.1
+                   or any(abs(x - y) > 1e-3 for x, y in zip(old[k]["world_bbox"], b[k][1]))
+                   or old[k]["component"] != b[k][3] or (old[k]["material"] or "") != b[k][2]]
+            check("matches the v0.1 replay worker on every board", not bad and sorted(old) == sorted(b), bad)
         s.close()
 
         # ---------- B. op by op == fresh ----------
@@ -390,6 +396,65 @@ def run(ctx):
         kept = [p for vp in g2.iter("ViewProvider") if vp.get("name") == tips[0] for p in vp.iter("Property") if p.get("name") == "LineWidth"]
         check("FreeCAD's own view settings (a line width, the camera) survive Napkin's next save",
               bool(kept) and g2.find("Camera") is not None and "123" in g2.find("Camera").get("settings") and vis2.get(tips[0]), (kept, vis2.get(tips[0])))
+
+        def camera_frame(path):
+            camera = gui_visibility(path)[1].find("Camera")
+            settings = camera.get("settings") if camera is not None else ""
+            fields = {key: values for key, *values in (line.split() for line in settings.splitlines() if line.strip())}
+            required = {"position", "orientation", "focalDistance", "height"}
+            if not settings.startswith("OrthographicCamera") or not required <= fields.keys():
+                return None, 0, settings
+            position = V(*map(float, fields["position"]))
+            ax, ay, az, angle = map(float, fields["orientation"])
+            back = App.Rotation(V(ax, ay, az), math.degrees(angle)).multVec(V(0, 0, 1))
+            focus = position - back * float(fields["focalDistance"][0])
+            return tuple(focus), float(fields["height"][0]), settings
+
+
+        # the camera: a model with no camera of its own opens framed on its visible boards, isometric (H306)
+        cpath = os.path.join(tmp, "framed.FCStd")
+        if os.path.exists(cpath):
+            os.remove(cpath)
+        s = Session(cpath, fresh=True)
+        s.sync([ground_rect("r1", [5000, 4000, 0], [100, 50]), push("p1", "r1", 20, "b1"),
+                ground_rect("r2", [7000, 6000, 0], [100, 50]), push("p2", "r2", 20, "b2")])
+        s.save(tmp)
+        s.close()
+        focus, height, settings = camera_frame(cpath)
+        lo, hi = (5000, 4000, 0), (7100, 6050, 20)
+        check("a new model's camera looks into the box of two far-off boards and takes in all of it",
+              focus is not None and all(a <= f <= b for a, f, b in zip(lo, focus, hi))
+              and height >= math.dist(lo, hi), settings)
+        # saved again after the boards moved far away: Napkin's own camera is refitted, not kept (H306 return)
+        s = Session(cpath)
+        s.sync([e["op"] for e in s.applied] + [{"id": "mvf", "type": "move", "targets": ["b1", "b2"], "vector": [50000, 0, 0]}])
+        s.save(tmp)
+        focus, _, settings = camera_frame(cpath)
+        check("after the model moves 50 m, the next save's camera frames the new place",
+              focus is not None and 55000 <= focus[0] <= 57100, settings)
+
+        base = [e["op"] for e in s.applied] + [{"id": "hide-b2", "type": "hide", "targets": ["b2"]}]
+        s.sync(base + [{"id": "copy-b1", "type": "move", "targets": ["b1"], "vector": [0, 2000, 0],
+                        "copy": True, "new_ids": ["b3"]}])
+        undo = tuple(s.doc.UndoNames)
+        s.save()  # neither GLB nor bodies.json is needed for the camera
+        focus, height, settings = camera_frame(cpath)
+        check("the camera includes the linked copy at its placement and excludes the hidden board",
+              focus is not None and math.dist(focus, (55050, 5025, 10)) < 1
+              and height >= math.dist((55000, 4000, 0), (55100, 6050, 20)), settings)
+        same_undo = tuple(s.doc.UndoNames) == undo
+        how, _ = s.sync(base)
+        ids = sorted(o.BodyId for o in s.doc.Objects if getattr(o, "SSRole", "") == "body")
+        check("fitting the saved camera leaves the linked copy's undo intact",
+              same_undo and how == "undid 1, applied 0" and ids == ["b1", "b2"], (same_undo, how, ids))
+        s.close()
+        epath = os.path.join(tmp, "unframed.FCStd")
+        if os.path.exists(epath):
+            os.remove(epath)
+        s = Session(epath, fresh=True)
+        s.save(tmp)
+        s.close()
+        check("an empty model gets no camera (FreeCAD's default)", gui_visibility(epath)[1].find("Camera") is None)
 
         # ---------- M. linked copies, arrays, Make unique, Detach from array (T12: A22c, I25, I28, Q29) ----------
         def bx(sess, bid):

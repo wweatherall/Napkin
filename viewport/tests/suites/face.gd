@@ -37,10 +37,10 @@ func run() -> void:
 	await harness._push(Vector3(0, 100, 320), Vector3(-30, 100, 320), "-20")
 	await harness._checkpoint("S5_through_hole_side_face")
 	# S6: Join adds an overhanging profile to the end of the shelf.
-	await harness._view(Vector3(270, 150, 210), 60, -18, 1.3)
+	await harness._view(Vector3(270, 80, 210), 60, -18, 0.65)
 	await harness._rect(Vector3(270, 3, 203), Vector3(270, 100, 215), "300,40")
 	m.menus.pick_variant("push", "join")
-	await harness._push(Vector3(270, 150, 210), Vector3(300, 150, 210), "20")
+	await harness._push(Vector3(270, 150, 210), Vector3(320, 150, 210), "20")
 	await harness._checkpoint("S6_overhang_merge")
 	m.menus.pick_variant("push", "separate")
 	# S7: chain onto a draft: make a post, then immediately draw on its top before FreeCAD confirms

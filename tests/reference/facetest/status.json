@@ -1,152 +1,152 @@
 {
  "oplog": "live",
- "total_ms": 38.9,
- "export_ms": 15.8,
+ "total_ms": 191.8,
+ "export_ms": 67.4,
  "how": "undid 0, applied 1",
  "ops": [
   {
-   "id": "r1_42b06dadf37223709719476f86e95b4d",
+   "id": "r1_c8d6019a39722cc6484a658db11bee5c",
    "type": "rect",
    "status": "ok",
    "changed": [],
-   "ms": 279.2
+   "ms": 371.4
   },
   {
-   "id": "nb1_90980a3309ba68daecef842eddb7299d",
+   "id": "nb1_74d1e4d33883549e6e0534d08e4c8bc4",
    "type": "new_board",
    "status": "ok",
    "changed": [
-    "b1_894f8aad64fc524c1730f5646bff8b6c"
+    "b1_76bf8c0580d8e321646179dc68b9332d"
    ],
-   "ms": 36.9
+   "ms": 21.9
   },
   {
-   "id": "r2_560133ba2aa8699736fb9b405aff76aa",
-   "type": "rect",
-   "status": "ok",
-   "changed": [],
-   "ms": 6.5
-  },
-  {
-   "id": "nb2_94acb8f04783acb12dfd3c1c64c38b72",
-   "type": "new_board",
-   "status": "ok",
-   "changed": [
-    "b2_10d9388e59e5271829371eb4099d7359"
-   ],
-   "ms": 19.6
-  },
-  {
-   "id": "r3_4c152a0d25619de42383462c09ee0b4b",
+   "id": "r2_226690ae0b2584178005e6d69399a47a",
    "type": "rect",
    "status": "ok",
    "changed": [],
    "ms": 9.6
   },
   {
-   "id": "nb3_ecb4e5a78957cb96a26bfe757af58188",
+   "id": "nb2_1b7a9e35485049ed99bf21a2c30eeac0",
    "type": "new_board",
    "status": "ok",
    "changed": [
-    "b3_1ebb64b8987c61fc3e3abacc70eab574"
+    "b2_58d1cd2f3ba8446651fa8745f566fd88"
    ],
-   "ms": 38.6
+   "ms": 46.0
   },
   {
-   "id": "r4_e5d8116cb9db3d19d61f6817f59d7b4d",
+   "id": "r3_5fe2c350b6795fa65c05923e9076bc28",
    "type": "rect",
    "status": "ok",
    "changed": [],
-   "ms": 6.1
+   "ms": 5.7
   },
   {
-   "id": "pp1_b4ea1316157ea73aafb120cd4487260d",
-   "type": "push_pull",
+   "id": "nb3_84d110da3e5096c4efe41748a3e61890",
+   "type": "new_board",
    "status": "ok",
    "changed": [
-    "b2_10d9388e59e5271829371eb4099d7359"
+    "b3_6110ddd23043c63e11cd854463d69af0"
    ],
-   "ms": 42.2
+   "ms": 196.6
   },
   {
-   "id": "r5_03b183b40b7f8139c47afaff918d3a87",
+   "id": "r4_405c9147f73f40d225d49bb3e67b78a7",
    "type": "rect",
    "status": "ok",
    "changed": [],
-   "ms": 4.4
+   "ms": 11.5
   },
   {
-   "id": "pp2_27d12c305408ee29c1b636b64be84c0d",
+   "id": "pp1_1c282b58b86cf10d5f63fdba5963c976",
    "type": "push_pull",
    "status": "ok",
    "changed": [
-    "b1_894f8aad64fc524c1730f5646bff8b6c"
+    "b2_58d1cd2f3ba8446651fa8745f566fd88"
    ],
-   "ms": 93.2
+   "ms": 70.0
   },
   {
-   "id": "r6_3840e31392d566bd66084b58164c9597",
+   "id": "r5_8e98183b6c79ce41fa00f41e2025b5e6",
    "type": "rect",
    "status": "ok",
    "changed": [],
-   "ms": 4.4
+   "ms": 26.8
   },
   {
-   "id": "pp3_d51b30a058c26e9f1a2b79613db5eb01",
+   "id": "pp2_fd450f51514fca894ba2e4f1e3bed221",
    "type": "push_pull",
    "status": "ok",
    "changed": [
-    "b2_10d9388e59e5271829371eb4099d7359"
+    "b1_76bf8c0580d8e321646179dc68b9332d"
    ],
-   "ms": 44.9
+   "ms": 103.9
   },
   {
-   "id": "r7_77c7cf2fe050a265bef57bd3d4553b5e",
+   "id": "r6_b781539640e4d83072fe1e99760051b8",
+   "type": "rect",
+   "status": "ok",
+   "changed": [],
+   "ms": 7.8
+  },
+  {
+   "id": "pp3_e07cff78c9839ac7963aad52f2701738",
+   "type": "push_pull",
+   "status": "ok",
+   "changed": [
+    "b2_58d1cd2f3ba8446651fa8745f566fd88"
+   ],
+   "ms": 245.4
+  },
+  {
+   "id": "r7_d0d7d69ea7a946a8d7b642a019c847f8",
    "type": "rect",
    "status": "ok",
    "changed": [],
    "ms": 2.7
   },
   {
-   "id": "nb4_25c91ecffcaf305922e3ed652c4a3a13",
+   "id": "nb4_0df28677aee9c762cf40d15f35575f33",
    "type": "new_board",
    "status": "ok",
    "changed": [
-    "b4_863b2ca066b98b52a3903598e24480c8"
+    "b4_ac97d9144690b61efd5f42096d59fec1"
    ],
-   "ms": 20.1
+   "ms": 65.0
   },
   {
-   "id": "r8_c0fcbf848ef9c55c66034227eec2ec02",
+   "id": "r8_dcb5545e6943cc0cd164789684045b0e",
    "type": "rect",
    "status": "ok",
    "changed": [],
-   "ms": 5.8
+   "ms": 8.6
   },
   {
-   "id": "nb5_b558dd4bd1d8963bb028526038013b5a",
+   "id": "nb5_aec1ad98d6a9947ac46ab3abda3bc687",
    "type": "new_board",
    "status": "ok",
    "changed": [
-    "b5_9740e6e3fc95e0058af84e08cf38b522"
+    "b5_3a3debe1ce58c103c0c75f40836dec2b"
    ],
-   "ms": 36.1
+   "ms": 183.6
   }
  ],
  "rev": 7,
- "model": "/Users/Will/Sites/comitatus/08_Code_Bases/.worktrees/Napkin/h506/scratch/napkin-full.4Ha8CR/facetest/out/model.FCStd",
+ "model": "/Users/Will/Sites/comitatus/08_Code_Bases/.worktrees/Napkin/h734/scratch/napkin-full.nKy45J/facetest/out/model.FCStd",
  "drawing_owners": {
-  "r1_42b06dadf37223709719476f86e95b4d": "",
-  "r2_560133ba2aa8699736fb9b405aff76aa": "b1_894f8aad64fc524c1730f5646bff8b6c",
-  "r3_4c152a0d25619de42383462c09ee0b4b": "b1_894f8aad64fc524c1730f5646bff8b6c",
-  "r4_e5d8116cb9db3d19d61f6817f59d7b4d": "b2_10d9388e59e5271829371eb4099d7359",
-  "r5_03b183b40b7f8139c47afaff918d3a87": "b1_894f8aad64fc524c1730f5646bff8b6c",
-  "r6_3840e31392d566bd66084b58164c9597": "b2_10d9388e59e5271829371eb4099d7359",
-  "r7_77c7cf2fe050a265bef57bd3d4553b5e": "",
-  "r8_c0fcbf848ef9c55c66034227eec2ec02": "b4_863b2ca066b98b52a3903598e24480c8"
+  "r1_c8d6019a39722cc6484a658db11bee5c": "",
+  "r2_226690ae0b2584178005e6d69399a47a": "b1_76bf8c0580d8e321646179dc68b9332d",
+  "r3_5fe2c350b6795fa65c05923e9076bc28": "b1_76bf8c0580d8e321646179dc68b9332d",
+  "r4_405c9147f73f40d225d49bb3e67b78a7": "b2_58d1cd2f3ba8446651fa8745f566fd88",
+  "r5_8e98183b6c79ce41fa00f41e2025b5e6": "b1_76bf8c0580d8e321646179dc68b9332d",
+  "r6_b781539640e4d83072fe1e99760051b8": "b2_58d1cd2f3ba8446651fa8745f566fd88",
+  "r7_d0d7d69ea7a946a8d7b642a019c847f8": "",
+  "r8_dcb5545e6943cc0cd164789684045b0e": "b4_ac97d9144690b61efd5f42096d59fec1"
  },
  "level_paths": {
-  "b1_894f8aad64fc524c1730f5646bff8b6c": [
+  "b1_76bf8c0580d8e321646179dc68b9332d": [
    {
     "kind": "model",
     "id": "",
@@ -154,11 +154,11 @@
    },
    {
     "kind": "component",
-    "id": "b1_894f8aad64fc524c1730f5646bff8b6c",
+    "id": "b1_76bf8c0580d8e321646179dc68b9332d",
     "label": "Rectangular board with a rectangular hole"
    }
   ],
-  "b2_10d9388e59e5271829371eb4099d7359": [
+  "b2_58d1cd2f3ba8446651fa8745f566fd88": [
    {
     "kind": "model",
     "id": "",
@@ -166,11 +166,11 @@
    },
    {
     "kind": "component",
-    "id": "b2_10d9388e59e5271829371eb4099d7359",
+    "id": "b2_58d1cd2f3ba8446651fa8745f566fd88",
     "label": "Rectangular board with a rectangular recess and a rectangular addition"
    }
   ],
-  "b3_1ebb64b8987c61fc3e3abacc70eab574": [
+  "b3_6110ddd23043c63e11cd854463d69af0": [
    {
     "kind": "model",
     "id": "",
@@ -178,11 +178,11 @@
    },
    {
     "kind": "component",
-    "id": "b3_1ebb64b8987c61fc3e3abacc70eab574",
+    "id": "b3_6110ddd23043c63e11cd854463d69af0",
     "label": "Rectangular board"
    }
   ],
-  "b4_863b2ca066b98b52a3903598e24480c8": [
+  "b4_ac97d9144690b61efd5f42096d59fec1": [
    {
     "kind": "model",
     "id": "",
@@ -190,11 +190,11 @@
    },
    {
     "kind": "component",
-    "id": "b4_863b2ca066b98b52a3903598e24480c8",
+    "id": "b4_ac97d9144690b61efd5f42096d59fec1",
     "label": "Rectangular board"
    }
   ],
-  "b5_9740e6e3fc95e0058af84e08cf38b522": [
+  "b5_3a3debe1ce58c103c0c75f40836dec2b": [
    {
     "kind": "model",
     "id": "",
@@ -202,11 +202,11 @@
    },
    {
     "kind": "component",
-    "id": "b5_9740e6e3fc95e0058af84e08cf38b522",
+    "id": "b5_3a3debe1ce58c103c0c75f40836dec2b",
     "label": "Rectangular board"
    }
   ],
-  "r1_42b06dadf37223709719476f86e95b4d": [
+  "r1_c8d6019a39722cc6484a658db11bee5c": [
    {
     "kind": "model",
     "id": "",
@@ -214,16 +214,16 @@
    },
    {
     "kind": "component",
-    "id": "b1_894f8aad64fc524c1730f5646bff8b6c",
+    "id": "b1_76bf8c0580d8e321646179dc68b9332d",
     "label": "Rectangular board with a rectangular hole"
    },
    {
     "kind": "drawing",
-    "id": "r1_42b06dadf37223709719476f86e95b4d",
+    "id": "r1_c8d6019a39722cc6484a658db11bee5c",
     "label": "Board 1 sketch"
    }
   ],
-  "r2_560133ba2aa8699736fb9b405aff76aa": [
+  "r2_226690ae0b2584178005e6d69399a47a": [
    {
     "kind": "model",
     "id": "",
@@ -231,16 +231,16 @@
    },
    {
     "kind": "component",
-    "id": "b1_894f8aad64fc524c1730f5646bff8b6c",
+    "id": "b1_76bf8c0580d8e321646179dc68b9332d",
     "label": "Rectangular board with a rectangular hole"
    },
    {
     "kind": "drawing",
-    "id": "r2_560133ba2aa8699736fb9b405aff76aa",
+    "id": "r2_226690ae0b2584178005e6d69399a47a",
     "label": "Board 2 sketch"
    }
   ],
-  "r3_4c152a0d25619de42383462c09ee0b4b": [
+  "r3_5fe2c350b6795fa65c05923e9076bc28": [
    {
     "kind": "model",
     "id": "",
@@ -248,16 +248,16 @@
    },
    {
     "kind": "component",
-    "id": "b1_894f8aad64fc524c1730f5646bff8b6c",
+    "id": "b1_76bf8c0580d8e321646179dc68b9332d",
     "label": "Rectangular board with a rectangular hole"
    },
    {
     "kind": "drawing",
-    "id": "r3_4c152a0d25619de42383462c09ee0b4b",
+    "id": "r3_5fe2c350b6795fa65c05923e9076bc28",
     "label": "Board 3 sketch"
    }
   ],
-  "r4_e5d8116cb9db3d19d61f6817f59d7b4d": [
+  "r4_405c9147f73f40d225d49bb3e67b78a7": [
    {
     "kind": "model",
     "id": "",
@@ -265,16 +265,16 @@
    },
    {
     "kind": "component",
-    "id": "b2_10d9388e59e5271829371eb4099d7359",
+    "id": "b2_58d1cd2f3ba8446651fa8745f566fd88",
     "label": "Rectangular board with a rectangular recess and a rectangular addition"
    },
    {
     "kind": "drawing",
-    "id": "r4_e5d8116cb9db3d19d61f6817f59d7b4d",
+    "id": "r4_405c9147f73f40d225d49bb3e67b78a7",
     "label": "Cut sketch"
    }
   ],
-  "r5_03b183b40b7f8139c47afaff918d3a87": [
+  "r5_8e98183b6c79ce41fa00f41e2025b5e6": [
    {
     "kind": "model",
     "id": "",
@@ -282,16 +282,16 @@
    },
    {
     "kind": "component",
-    "id": "b1_894f8aad64fc524c1730f5646bff8b6c",
+    "id": "b1_76bf8c0580d8e321646179dc68b9332d",
     "label": "Rectangular board with a rectangular hole"
    },
    {
     "kind": "drawing",
-    "id": "r5_03b183b40b7f8139c47afaff918d3a87",
+    "id": "r5_8e98183b6c79ce41fa00f41e2025b5e6",
     "label": "Cut sketch"
    }
   ],
-  "r6_3840e31392d566bd66084b58164c9597": [
+  "r6_b781539640e4d83072fe1e99760051b8": [
    {
     "kind": "model",
     "id": "",
@@ -299,16 +299,16 @@
    },
    {
     "kind": "component",
-    "id": "b2_10d9388e59e5271829371eb4099d7359",
+    "id": "b2_58d1cd2f3ba8446651fa8745f566fd88",
     "label": "Rectangular board with a rectangular recess and a rectangular addition"
    },
    {
     "kind": "drawing",
-    "id": "r6_3840e31392d566bd66084b58164c9597",
+    "id": "r6_b781539640e4d83072fe1e99760051b8",
     "label": "Push sketch"
    }
   ],
-  "r7_77c7cf2fe050a265bef57bd3d4553b5e": [
+  "r7_d0d7d69ea7a946a8d7b642a019c847f8": [
    {
     "kind": "model",
     "id": "",
@@ -316,16 +316,16 @@
    },
    {
     "kind": "component",
-    "id": "b4_863b2ca066b98b52a3903598e24480c8",
+    "id": "b4_ac97d9144690b61efd5f42096d59fec1",
     "label": "Rectangular board"
    },
    {
     "kind": "drawing",
-    "id": "r7_77c7cf2fe050a265bef57bd3d4553b5e",
+    "id": "r7_d0d7d69ea7a946a8d7b642a019c847f8",
     "label": "Board 4 sketch"
    }
   ],
-  "r8_c0fcbf848ef9c55c66034227eec2ec02": [
+  "r8_dcb5545e6943cc0cd164789684045b0e": [
    {
     "kind": "model",
     "id": "",
@@ -333,12 +333,12 @@
    },
    {
     "kind": "component",
-    "id": "b4_863b2ca066b98b52a3903598e24480c8",
+    "id": "b4_ac97d9144690b61efd5f42096d59fec1",
     "label": "Rectangular board"
    },
    {
     "kind": "drawing",
-    "id": "r8_c0fcbf848ef9c55c66034227eec2ec02",
+    "id": "r8_dcb5545e6943cc0cd164789684045b0e",
     "label": "Board 5 sketch"
    }
   ]

@@ -16,13 +16,13 @@ func run() -> void:
 	await harness._rect(Vector3(300, 0, 0), Vector3(400, 100, 0), "300,300")
 	await harness._push(Vector3(450, 150, 0), Vector3(450, 150, 10), "20")
 	await harness._wait_wave()
-	# T5a: move the slab 13 mm along red (typed) so it sits off the 10 mm grid
+	# T5a: move the slab 13 mm along red (typed) so it sits off the visible grid
 	await harness._grab(Vector3(303, 3, 20))
 	await harness._key(KEY_RIGHT)
 	await harness._drag_to(Vector3(330, 0, 20), 8)
 	await harness._type("13\n")
 	await harness._checkpoint("I0_slab_off_grid")
-	# T5b: free diagonal move over open floor: distance travelled snaps, so the 3 mm offset survives
+	# T5b: free diagonal move over open floor: distance travelled snaps, so the 13 mm offset survives
 	await harness._grab(Vector3(316, 3, 20))
 	await harness._drag_to(Vector3(516, 207, 20), 14)
 	harness._log_move("T5b"); await harness._shot("I1_free_diagonal")

@@ -17,8 +17,7 @@ func _rows() -> Array:
 
 func _check_replayed_draft(label: String, board: String, op: Dictionary, gesture: PackedVector3Array, replay: Callable) -> void:
 	var presenter = m.pres
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	replay.call()
 	var id: String = op.get("id", "")
 	harness._ok(label, m.doc.ops.back() == op and presenter.draft_layer.drafts.has(id) and m.pres.waves.op_waves.has(id)

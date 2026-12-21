@@ -20,7 +20,7 @@ func run() -> void:
 	await harness._drag_to(Vector3(200, 100, 0), 9); await harness._button(false)
 	var drag_done := await harness.until(func(): return not rect_tool.in_gesture() and harness._last_rect()[0] == 1, 2000)
 	var r: Array = harness._last_rect()
-	harness._ok("press-drag-release draws a 200 x 100", drag_done and r[0] == 1 and r[1] == [200.0, 100.0], [rect_tool.state, r])
+	harness._ok("press-drag-release draws a 200 x 100", drag_done and r[0] == 1 and Vector2(r[1][0], r[1][1]).is_equal_approx(Vector2(200, 100)), [rect_tool.state, r])
 	await harness._drag_to(Vector3(300, 0, 0), 4); await harness._press()
 	await harness._drag_to(Vector3(400, 150, 0), 9)
 	var rect_ready := await harness.until(func(): return rect_tool.in_gesture() and is_equal_approx(float(rect_tool.state.get("du", 0.0)), 100.0) and is_equal_approx(float(rect_tool.state.get("dv", 0.0)), 150.0), 2000)
@@ -29,7 +29,7 @@ func run() -> void:
 	await harness._press()
 	var click_done := await harness.until(func(): return not rect_tool.in_gesture() and harness._last_rect()[0] == 2, 2000)
 	r = harness._last_rect()
-	harness._ok("the second click finishes a 100 x 150", click_done and r[0] == 2 and r[1] == [100.0, 150.0], [rect_tool.state, r])
+	harness._ok("the second click finishes a 100 x 150", click_done and r[0] == 2 and Vector2(r[1][0], r[1][1]).is_equal_approx(Vector2(100, 150)), [rect_tool.state, r])
 	await harness._double_click_at(Vector3(350, 50, 0))
 	harness._ok("a real double click on empty ground leaves Rectangle idle and creates nothing",
 		not rect_tool.in_gesture() and harness._last_rect()[0] == 2, [rect_tool.state, harness._last_rect()])
@@ -50,7 +50,7 @@ func run() -> void:
 	var orig: Dictionary = doc.ops.back().duplicate(true)
 	var rid: String = orig["id"]
 	harness._ok("placed click-click rectangle in -X/+Y quadrant before amend",
-		doc.ops.size() == 1 and orig["size"] == [100.0, 150.0] and orig["corner"] == [-100.0, 0.0], orig)
+		doc.ops.size() == 1 and Vector2(orig["size"][0], orig["size"][1]).is_equal_approx(Vector2(100, 150)) and orig["corner"] == [-100.0, 0.0], orig)
 
 	await harness._type("200, 120\n")
 	await harness._wait_confirm()
@@ -187,8 +187,7 @@ func _check_amended_replay(id: String) -> void:
 	document.predictions_restored.connect(watch)
 	m.undo()
 	await harness._wait_confirm()
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	m.redo()
 	harness._ok("Rectangle redo immediately replays the amended draft on a cache miss",
 		not gesture.is_empty() and presenter.profiles.rects.get(id) == gesture and presenter.draft_layer.drafts.has(id)
@@ -196,8 +195,7 @@ func _check_amended_replay(id: String) -> void:
 	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	replayed.clear()
 	m.restore_history(id)
 	harness._ok("History immediately replays the amended Rectangle draft on a cache miss",

@@ -63,6 +63,7 @@ func _input(e: InputEvent) -> void:
 
 static func _event_matches(e: InputEvent, want: InputEvent) -> bool:
 	if e.get_class() != want.get_class(): return false
+	if e is InputEventGesture: return e.device == want.device
 	if e is InputEventMouseMotion:
 		return e.position.distance_to(want.position) <= 0.5
 	if e is InputEventMouseButton:
@@ -88,6 +89,7 @@ func _deliver(events: Array, cursor_pos = null, frames := 1) -> void:
 		cursor.position = cursor_pos
 	_pending_input.clear()
 	for ev in events:
+		if ev is InputEventGesture: ev.device = Main.TEST_GESTURE_DEVICE
 		_pending_input.append(ev)
 	for ev in events:
 		Input.parse_input_event(ev)
@@ -111,7 +113,6 @@ class FakeStatus extends RefCounted:
 
 
 func _ready() -> void:
-	Inference.pin_grid(Inference.GRID)   # the suites were written for a 10 mm snap at any zoom; snap_grid unpins (H439)
 	var inherited := OS.get_environment("TEST_SLACK").to_float()
 	_test_slack = inherited if inherited >= 1.0 and inherited <= 4.0 else _load_sample().y
 	_frame_delay_ms = maxi(0, OS.get_environment("TEST_FRAME_DELAY_MS").to_int())

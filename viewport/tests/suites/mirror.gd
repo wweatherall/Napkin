@@ -21,8 +21,7 @@ func run() -> void:
 	await harness._legacy_pulled_component(30)
 	# MIRROR across an X plane: click the +x face, slide the plane, type 300 past the board
 	await harness._view(Vector3(350, 150, 200), 40, -22, 2.3)
-	await harness._key(KEY_M)
-	await harness._drag_to(Vector3(20, 150, 300), 10); await harness._press()
+	await harness._grab(Vector3(20, 150, 300))
 	await harness._key(KEY_CTRL)
 	await harness._key(KEY_M)
 	await harness._drag_to(Vector3(300, 150, 0), 14)
@@ -48,8 +47,7 @@ func run() -> void:
 	await harness._key(KEY_ESCAPE)                         # back to the mirror group to transform whole components
 	# arrow key: start parallel to the +x face, switch to the green (Y) axis with Left
 	await harness._view(Vector3(20, 450, 200), -25, -25, 2.8)
-	await harness._key(KEY_M)
-	await harness._drag_to(Vector3(-10, 150, 300), 10); await harness._press()
+	await harness._grab(Vector3(-10, 150, 300))
 	await harness._key(KEY_CTRL)
 	await harness._key(KEY_M)
 	await harness._key(KEY_LEFT)
@@ -57,18 +55,16 @@ func run() -> void:
 	await harness._shot("M4_green_plane")
 	await harness._type("200\n")
 	await harness._checkpoint("M5_mirrored_on_y")
-	# flip the original in place (Shift only, no copy) across x = -100: grab its -x face, type 90
+	# flip the original in place (M again, no copy) across x = -100: grab its -x face, type 90
 	await harness._view(Vector3(-150, 150, 250), -60, -18, 2.0)
-	await harness._key(KEY_M)
-	await harness._drag_to(Vector3(-10, 150, 300), 10); await harness._press()
+	await harness._grab(Vector3(-10, 150, 300))
 	await harness._key(KEY_M)
 	await harness._drag_to(Vector3(-150, 150, 300), 12)
 	await harness._shot("M5b_flip_in_place")
 	await harness._type("90\n")
 	await harness._checkpoint("M5c_flipped")
 	# move the flipped board +100 along red
-	await harness._key(KEY_M)
-	await harness._drag_to(Vector3(-205, 150, 420), 10); await harness._press()
+	await harness._grab(Vector3(-205, 150, 420))
 	await harness._key(KEY_RIGHT)
 	await harness._drag_to(Vector3(-100, 0, 420), 10)
 	await harness._type("100\n")

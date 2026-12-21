@@ -195,8 +195,7 @@ func _redo_draft() -> void:
 
 	m.undo()
 	await harness._wait_wave()
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	m.redo()
 	harness._ok("Move redo draws the same draft as the gesture on a cache miss",
 		had_draft and m.doc.ops.back() == original and presenter.draft_layer.drafts.has(original.id)
@@ -218,8 +217,7 @@ func _redo_draft() -> void:
 	await harness._wait_wave()
 	m.undo()
 	await harness._wait_wave()
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	m.redo()
 	harness._ok("Move redo draws the amended distance under the same ID on a cache miss",
 		corrected_draft and amended.id == uncorrected.id and amended.vector == [150.0, 0.0, 0.0]
@@ -405,7 +403,7 @@ func _shortcut_drawings() -> void:
 	await harness._click_at(centre + Vector3(17, 8, 0))
 	await harness._key(KEY_M)
 	var anchor: Vector3 = m.move_state.get("ref", Vector3.INF)
-	await harness._drag_to(centre + Vector3(22, 31, 0), 4)
+	await harness._drag_to(centre + Vector3(20, 30, 0), 4)
 	await harness._press()
 	await harness._wait_wave()
 	var circle := harness.id("r1")

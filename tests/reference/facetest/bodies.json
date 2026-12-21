@@ -1,6 +1,6 @@
 [
  {
-  "id": "b1_894f8aad64fc524c1730f5646bff8b6c",
+  "id": "b1_76bf8c0580d8e321646179dc68b9332d",
   "material": "",
   "component": null,
   "grain": [
@@ -29,16 +29,16 @@
   "volume_mm3": 2320000.0,
   "cuts": [
    {
-    "op": "pp2_27d12c305408ee29c1b636b64be84c0d",
+    "op": "pp2_fd450f51514fca894ba2e4f1e3bed221",
     "kind": "cut",
     "lo": [
      0.0,
-     50.0,
+     47.0,
      300.0
     ],
     "hi": [
      20.0,
-     150.0,
+     147.0,
      340.0
     ]
    }
@@ -63,7 +63,7 @@
     {
      "point": [
       10.0,
-      150.0,
+      147.0,
       320.0
      ],
      "normal": [
@@ -87,7 +87,7 @@
     {
      "point": [
       10.0,
-      100.0,
+      97.0,
       340.0
      ],
      "normal": [
@@ -111,7 +111,7 @@
     {
      "point": [
       10.0,
-      100.0,
+      97.0,
       300.0
      ],
      "normal": [
@@ -135,7 +135,7 @@
     {
      "point": [
       10.0,
-      50.0,
+      47.0,
       320.0
      ],
      "normal": [
@@ -202,7 +202,7 @@
     400.0
    ]
   },
-  "mesh": "b1_894f8aad64fc524c1730f5646bff8b6c-f79393e85d1e9d0e.bin",
+  "mesh": "b1_76bf8c0580d8e321646179dc68b9332d-4646200be3172b07.bin",
   "ghost": "",
   "color": [
    0.82,
@@ -221,7 +221,7 @@
   "broken_ties": []
  },
  {
-  "id": "b2_10d9388e59e5271829371eb4099d7359",
+  "id": "b2_58d1cd2f3ba8446651fa8745f566fd88",
   "material": "",
   "component": null,
   "grain": [
@@ -250,7 +250,7 @@
   "volume_mm3": 1716000.0,
   "cuts": [
    {
-    "op": "pp1_b4ea1316157ea73aafb120cd4487260d",
+    "op": "pp1_1c282b58b86cf10d5f63fdba5963c976",
     "kind": "cut",
     "lo": [
      100.0,
@@ -302,7 +302,7 @@
    "result": "",
    "rectangular": true
   },
-  "mesh": "b2_10d9388e59e5271829371eb4099d7359-754df6af5d5ed714.bin",
+  "mesh": "b2_58d1cd2f3ba8446651fa8745f566fd88-c09dc61b6603a6e2.bin",
   "ghost": "",
   "color": [
    0.82,
@@ -321,7 +321,7 @@
   "broken_ties": []
  },
  {
-  "id": "b3_1ebb64b8987c61fc3e3abacc70eab574",
+  "id": "b3_6110ddd23043c63e11cd854463d69af0",
   "material": "",
   "component": null,
   "grain": [
@@ -387,7 +387,7 @@
    "result": "",
    "rectangular": true
   },
-  "mesh": "b3_1ebb64b8987c61fc3e3abacc70eab574-a366df782b4a284b.bin",
+  "mesh": "b3_6110ddd23043c63e11cd854463d69af0-2863a4d399dac1aa.bin",
   "ghost": "",
   "color": [
    0.82,
@@ -402,12 +402,43 @@
   "empty_slots": [],
   "hidden": false,
   "mirror_plane": [],
-  "ties": [],
+  "ties": [
+   {
+    "id": "attach:b3_6110ddd23043c63e11cd854463d69af0",
+    "kind": "attach",
+    "how": "drawn_on_face",
+    "board": "b3_6110ddd23043c63e11cd854463d69af0",
+    "label": "Board 1",
+    "point": [
+     20.0,
+     150.0,
+     110.0
+    ],
+    "normal": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "target_board": "b1_76bf8c0580d8e321646179dc68b9332d",
+    "target_face": {
+     "point": [
+      20.0,
+      150.0,
+      110.0
+     ],
+     "normal": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  ],
   "broken_ties": [],
-  "support": "b1_894f8aad64fc524c1730f5646bff8b6c"
+  "support": "b1_76bf8c0580d8e321646179dc68b9332d"
  },
  {
-  "id": "b4_863b2ca066b98b52a3903598e24480c8",
+  "id": "b4_ac97d9144690b61efd5f42096d59fec1",
   "material": "",
   "component": null,
   "grain": [
@@ -473,7 +504,7 @@
    "result": "",
    "rectangular": true
   },
-  "mesh": "b4_863b2ca066b98b52a3903598e24480c8-3b5e5a977f56282e.bin",
+  "mesh": "b4_ac97d9144690b61efd5f42096d59fec1-305951ff64cbccc7.bin",
   "ghost": "",
   "color": [
    0.82,
@@ -492,7 +523,7 @@
   "broken_ties": []
  },
  {
-  "id": "b5_9740e6e3fc95e0058af84e08cf38b522",
+  "id": "b5_3a3debe1ce58c103c0c75f40836dec2b",
   "material": "",
   "component": null,
   "grain": [
@@ -558,7 +589,7 @@
    "result": "",
    "rectangular": true
   },
-  "mesh": "b5_9740e6e3fc95e0058af84e08cf38b522-64ebc20d2cb690c5.bin",
+  "mesh": "b5_3a3debe1ce58c103c0c75f40836dec2b-64fe210ef508648f.bin",
   "ghost": "",
   "color": [
    0.82,
@@ -573,8 +604,159 @@
   "empty_slots": [],
   "hidden": false,
   "mirror_plane": [],
-  "ties": [],
+  "ties": [
+   {
+    "id": "tie:b5_3a3debe1ce58c103c0c75f40836dec2b:0:-1",
+    "kind": "fit",
+    "how": "corner",
+    "board": "b5_3a3debe1ce58c103c0c75f40836dec2b",
+    "label": "Board 4",
+    "point": [
+     400.0,
+     20.0,
+     310.0
+    ],
+    "normal": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "target_board": "b4_ac97d9144690b61efd5f42096d59fec1",
+    "target_face": {
+     "point": [
+      400.0,
+      20.0,
+      310.0
+     ],
+     "normal": [
+      -1.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "tie:b5_3a3debe1ce58c103c0c75f40836dec2b:0:1",
+    "kind": "fit",
+    "how": "corner",
+    "board": "b5_3a3debe1ce58c103c0c75f40836dec2b",
+    "label": "Board 4",
+    "point": [
+     440.0,
+     20.0,
+     310.0
+    ],
+    "normal": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "target_board": "b4_ac97d9144690b61efd5f42096d59fec1",
+    "target_face": {
+     "point": [
+      440.0,
+      20.0,
+      310.0
+     ],
+     "normal": [
+      1.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "tie:b5_3a3debe1ce58c103c0c75f40836dec2b:1:-1",
+    "kind": "fit",
+    "how": "corner",
+    "board": "b5_3a3debe1ce58c103c0c75f40836dec2b",
+    "label": "Board 4",
+    "point": [
+     420.0,
+     0.0,
+     310.0
+    ],
+    "normal": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "target_board": "b4_ac97d9144690b61efd5f42096d59fec1",
+    "target_face": {
+     "point": [
+      420.0,
+      0.0,
+      310.0
+     ],
+     "normal": [
+      0.0,
+      -1.0,
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "tie:b5_3a3debe1ce58c103c0c75f40836dec2b:1:1",
+    "kind": "fit",
+    "how": "corner",
+    "board": "b5_3a3debe1ce58c103c0c75f40836dec2b",
+    "label": "Board 4",
+    "point": [
+     420.0,
+     40.0,
+     310.0
+    ],
+    "normal": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "target_board": "b4_ac97d9144690b61efd5f42096d59fec1",
+    "target_face": {
+     "point": [
+      420.0,
+      40.0,
+      310.0
+     ],
+     "normal": [
+      0.0,
+      1.0,
+      0.0
+     ]
+    }
+   },
+   {
+    "id": "attach:b5_3a3debe1ce58c103c0c75f40836dec2b",
+    "kind": "attach",
+    "how": "drawn_on_face",
+    "board": "b5_3a3debe1ce58c103c0c75f40836dec2b",
+    "label": "Board 4",
+    "point": [
+     420.0,
+     20.0,
+     300.0
+    ],
+    "normal": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "target_board": "b4_ac97d9144690b61efd5f42096d59fec1",
+    "target_face": {
+     "point": [
+      420.0,
+      20.0,
+      300.0
+     ],
+     "normal": [
+      0.0,
+      0.0,
+      1.0
+     ]
+    }
+   }
+  ],
   "broken_ties": [],
-  "support": "b4_863b2ca066b98b52a3903598e24480c8"
+  "support": "b4_ac97d9144690b61efd5f42096d59fec1"
  }
 ]

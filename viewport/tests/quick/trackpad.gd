@@ -12,12 +12,20 @@ var m: Main:
 func run() -> void:
 	var rig: CameraRig = m.camera_rig
 	# 8. Trackpad and wheel (I22, I30)
-	harness._q_lap("trackpad")
+	await harness._fresh("trackpad")
 	await harness._view(Vector3.ZERO, -30, -30, 2.0)
 	var y0 := rig.yaw
 	var pan := InputEventPanGesture.new(); pan.delta = Vector2(100.0 / CameraRig.TRACKPAD_PX, 0.0)
+	var magnify := InputEventMagnifyGesture.new(); magnify.factor = 1.1
+	var distance := rig.dist
+	Input.parse_input_event(pan); Input.parse_input_event(magnify)
+	Input.flush_buffered_events()
+	await harness._frames(2)
+	harness._ok("host pan and magnify gestures leave the test camera alone", rig.yaw == y0 and rig.dist == distance)
 	await harness._gesture(pan)
 	harness._ok("two fingers orbit like a 100 px drag", is_equal_approx(rig.yaw, y0 - 0.8), rig.yaw - y0)
+	await harness._gesture(magnify)
+	harness._ok("synthetic magnify zooms the camera", rig.dist < distance, rig.dist)
 	var d0 := rig.dist
 	for i in 10:
 		var tiny := InputEventMouseButton.new(); tiny.button_index = MOUSE_BUTTON_WHEEL_UP; tiny.pressed = true; tiny.factor = 0.1

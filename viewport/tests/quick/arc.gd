@@ -42,16 +42,14 @@ func run() -> void:
 	m.undo()
 	await harness._wait_confirm()
 	harness._ok("arc undo removes draft and snap geometry", presenter.profiles.drawing(id).is_empty() and not presenter.draft_layer.drafts.has("line:" + id))
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	m.redo()
 	harness._ok("Arc immediately replays its faceted drawing on a cache-miss redo",
 		drawing.get("segments", []).size() > 2 and replayed == [drawing] and presenter.draft_layer.drafts.has("line:" + id))
 	await harness._wait_confirm()
 	m.undo()
 	await harness._wait_confirm()
-	presenter.board_view._states.clear()
-	presenter.board_view._state_lru.clear()
+	presenter.board_view.clear_states()
 	replayed.clear()
 	m.restore_history(id)
 	harness._ok("Model history immediately replays the Arc drawing",

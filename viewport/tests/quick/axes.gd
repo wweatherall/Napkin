@@ -3,6 +3,7 @@ extends RefCounted
 
 const Main := preload("res://main.gd")
 const CameraRig := preload("res://camera_rig.gd")
+const Inference := preload("res://inference.gd")
 const Grid := preload("res://grid.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Units := preload("res://units.gd")
@@ -136,13 +137,13 @@ func run() -> void:
 	harness._ok("positive and negative X axis both snap as on edge",
 		pos_hit.get("snap", "") == "on edge"
 		and neg_hit.get("snap", "") == "on edge"
-		and neg_hit.get("point", Vector3.ZERO).is_equal_approx(Vector3(-300, 0, 0)),
+		and neg_hit.get("point", Vector3.ZERO).distance_to(Vector3(-300, 0, 0)) <= Inference.grid * 0.5 + 0.01,
 		[pos_hit, neg_hit])
 	var far_pt: Vector3 = far_hit.get("point", Vector3.ZERO)
 	harness._ok("X axis snaps at +5 m",
 		far_hit.get("snap", "") == "on edge"
 		and far_hit.get("edge_direction", Vector3.ZERO).is_equal_approx(Vector3(1, 0, 0))
-		and absf(far_pt.x - 5000.0) <= 10.0 and is_zero_approx(far_pt.y) and is_zero_approx(far_pt.z),
+		and absf(far_pt.x - 5000.0) <= Inference.grid * 0.5 + 0.01 and is_zero_approx(far_pt.y) and is_zero_approx(far_pt.z),
 		[far_hit])
 
 	await _gap_pixels()

@@ -13,9 +13,7 @@
         "--list runs viewport/test_tool_context.gd with Godot",
         "--list runs viewport/test_tools.gd with Godot",
         "--list runs viewport/test_units.gd with Godot",
-        "--list runs worker/test_combos.py with freecadcmd",
         "--list runs worker/test_length_input.py with freecadcmd",
-        "--list runs worker/test_native.py with freecadcmd",
         "--list runs worker/test_properties.py with freecadcmd",
         "--list runs worker/test_runs.py with freecadcmd",
         "--list runs worker/test_scenario.py with freecadcmd",
@@ -1554,61 +1552,6 @@
       "parsed": true
     },
     {
-      "file": "worker/test_combos.py",
-      "suite": "worker",
-      "runner": "freecadcmd",
-      "seconds": 10.991,
-      "checks": [
-        "across independent from grain",
-        "after rejected ops pruned True",
-        "detached member retains linked family",
-        "instance grain shared, unique independent",
-        "interleaved A prefix 1",
-        "interleaved A prefix 2",
-        "interleaved A prefix 3",
-        "interleaved B prefix 2",
-        "interleaved B prefix 3",
-        "interleaved B prefix 4",
-        "interleaved B prefix 5",
-        "interleaved B prefix 6",
-        "interleaved ops accepted",
-        "interleaved ops accepted",
-        "interleaved reopen",
-        "live undo/redo assembly equals fresh at 2",
-        "live undo/redo assembly equals fresh at 4",
-        "materials_instance fresh equality",
-        "materials_instance no invalid objects",
-        "materials_mirror accepted",
-        "materials_mirror fresh equality",
-        "materials_mirror no invalid objects",
-        "materials_mirror reopen equals fresh",
-        "mirror after detach reflects source",
-        "mirror grain reflected into world frame",
-        "mirrored_array accepted",
-        "mirrored_array no invalid objects",
-        "mirrored_array reopen equals fresh",
-        "paint unique leaves family oak",
-        "rejected grouping leaves valid group False",
-        "rejected grouping leaves valid group True",
-        "rejection statuses False",
-        "rejection statuses True",
-        "rejection_False accepted",
-        "rejection_False fresh equality",
-        "rejection_False no invalid objects",
-        "rejection_False reopen equals fresh",
-        "rejection_True accepted",
-        "rejection_True fresh equality",
-        "rejection_True no invalid objects",
-        "undo/redo assembly equals fresh at 2",
-        "undo/redo assembly equals fresh at 4",
-        "undo_assembly accepted",
-        "undo_assembly no invalid objects",
-        "undo_assembly reopen equals fresh",
-        "unique member retains array but leaves family"
-      ],
-      "parsed": false
-    },
-    {
       "file": "worker/test_come_back.py",
       "suite": "worker",
       "runner": "freecadcmd",
@@ -2190,89 +2133,6 @@
         "twelve edges to fillet"
       ],
       "parsed": true
-    },
-    {
-      "file": "worker/test_native.py",
-      "suite": "worker",
-      "runner": "freecadcmd",
-      "seconds": 28.067,
-      "checks": [
-        "...and at 12 mm thick, still through (the blind one, drawn at 18 mm, now only reaches 8..12 mm)",
-        "25-step undo/amend walk always equals a fresh build",
-        "3x array at 150 mm and a /3 array over 300 mm",
-        "a board flipped in place stays in its group, and moves with it",
-        "a bump drawn on it lands on the shared definition",
-        "a copy of a plain board: both become links to one definition",
-        "a hole drawn inside the moved assembly lands on its board",
-        "a hole drawn on the copy is in the original too",
-        "a mesh file per board",
-        "a mirror across a sloped plane (a face at 45 degrees) keeps the volume",
-        "a mirror of that mirror lands across its plane",
-        "a mirrored copy and its original make a mirror group",
-        "after Make unique, editing the others leaves it alone (I28)",
-        "after our save the file is ours again",
-        "board made 30 mm thick in FreeCAD: the through-hole still goes through (the blind one doesn't)",
-        "bodies.json gives the copy's mirror plane",
-        "bodies.json says which assembly each board is in (copies made of a member join it)",
-        "bodies.json says which boards are linked (family) for the viewport's tint",
-        "bodies.json: material, its colour, grain along the longest edge",
-        "copies of a board are linked (A22c): a cut on b4 shows on its copy b6",
-        "degenerate rect x=[0, 0, 0] raises OpError",
-        "degenerate rect x=[0, 0, 1] raises OpError",
-        "extruded rotated rect produces rectangular stock",
-        "flipped board moved",
-        "inside an entered array, a copy moves alone and leaves the row (I32)",
-        "it opens again (the page and its views are cleared from the live document)",
-        "material set through a mirror reaches the component",
-        "materials.json lists the 12 woods with face and end textures",
-        "mirrored copy sits across the plane",
-        "model.glb (for Blender) carries the wood's textures and each board's grain",
-        "moving one copy moves its whole row, original included",
-        "moving the assembly moves both boards, not the third",
-        "moving the group moves both and its plane",
-        "moving the group sideways keeps the pair mirrored",
-        "moving the original: the copy reflects it",
-        "native feature tree",
-        "new ops after reopen apply as transactions",
-        "notch on instance + bump on mirrored copy land on the shared definition",
-        "one FreeCAD undo step per ok op",
-        "op by op == all at once",
-        "overhanging merge on a copy adds the whole rectangle, on every copy",
-        "painting puts FreeCAD's White Oak card on the board's solid",
-        "rejected: cut that misses the board",
-        "rejected: cut that misses the board leaves the board and undo history as they were",
-        "rejected: cut through the whole board",
-        "rejected: cut through the whole board leaves the board and undo history as they were",
-        "rejected: merge that doesn't touch the board",
-        "rejected: merge that doesn't touch the board leaves the board and undo history as they were",
-        "reopen notices the outside edit",
-        "reopen: same revision, no outside edits",
-        "reopened document == built one",
-        "rotated rect creates Part::Plane at rotated corners",
-        "saved file has FreeCAD's view part: the board's solid shown, its steps and axes hidden",
-        "saving doesn't touch the undo history",
-        "statuses all ok",
-        "statuses all ok",
-        "statuses all ok",
-        "statuses all ok",
-        "the /3 array re-spreads when its span changes (I25)",
-        "the copy sits across the plane",
-        "the file is four Godot vector arrays: triangles, normals, edges (pairs), corners",
-        "the fixture file has a FreeCAD TechDraw page",
-        "the material moves on to the new solid after a cut",
-        "the mirrored copy follows when its instance moves",
-        "the model is right after every one of those undos",
-        "the through-hole's outline stays inside the board",
-        "turning the grain puts it across the board (its middle edge)",
-        "two boards grouped into an assembly",
-        "undo back to before the assembly",
-        "undo brings the mirrored copy back",
-        "undo it all back to the first copy",
-        "undo past the session start rebuilds from the journal",
-        "walk used FreeCAD undo, not rebuilds",
-        "won't undo past an outside edit (no silent loss; merge is stage 2)"
-      ],
-      "parsed": false
     },
     {
       "file": "worker/test_number_protocol.py",
@@ -3054,6 +2914,7 @@
         "a mirror across a sloped plane (a face at 45 degrees) keeps the volume",
         "a mirror of that mirror lands across its plane",
         "a mirrored copy and its original make a mirror group",
+        "a new model's camera looks into the box of two far-off boards and takes in all of it",
         "a polygon fully reaching a sloped face touches it at its far point",
         "a post and three copies spread over 300 (/3): accepted",
         "a post and three copies spread over 300 (/3): nothing else changed",
@@ -3072,8 +2933,10 @@
         "after rejected ops pruned False",
         "after rejected ops pruned True",
         "after reload_outside, rebuild past 20 undo steps keeps FreeCAD's cube and b1..b4",
+        "after the model moves 50 m, the next save's camera frames the new place",
         "all ops ok except the miss",
         "an abandoned board ID cannot belong to another creation",
+        "an empty model gets no camera (FreeCAD's default)",
         "an old file's fit migrates to its face once",
         "an op ID cannot become a board ID",
         "an op identity cannot change operation kind",
@@ -3290,6 +3153,7 @@
         "fit identity: reopened legacy file lacks SSTargetNormal",
         "fit identity: undo past migration restores z=200",
         "fit identity: x_leg reaches x=140",
+        "fitting the saved camera leaves the linked copy's undo intact",
         "fixture: bottom has its through-hole",
         "fixture: bottom is white oak",
         "fixture: five boards",
@@ -3894,6 +3758,7 @@
         "tangent corner through-cut: cylinder meets the side tangentially at Vector (850.0, 0.0, 10.0)",
         "tangent corner through-cut: display chords agree with the exact native region",
         "tangent corner through-cut: one cylindrical face of radius 50",
+        "the camera includes the linked copy at its placement and excludes the hidden board",
         "the copy sits across the plane",
         "the detached copy still receives the hole cut through another instance",
         "the file is four Godot vector arrays: triangles, normals, edges (pairs), corners",
@@ -4242,15 +4107,7 @@
       "file": "tools/test_featuretest.py"
     },
     {
-      "name": "--list runs worker/test_combos.py with freecadcmd",
-      "file": "tools/test_featuretest.py"
-    },
-    {
       "name": "--list runs worker/test_length_input.py with freecadcmd",
-      "file": "tools/test_featuretest.py"
-    },
-    {
-      "name": "--list runs worker/test_native.py with freecadcmd",
       "file": "tools/test_featuretest.py"
     },
     {
@@ -4356,10 +4213,6 @@
     {
       "name": "... the current file is untouched",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "...and at 12 mm thick, still through (the blind one, drawn at 18 mm, now only reaches 8..12 mm)",
-      "file": "worker/test_native.py"
     },
     {
       "name": "...and at 12 mm thick, still through (the blind one, drawn at 18 mm, now only reaches 8..12 mm)",
@@ -4518,10 +4371,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "25-step undo/amend walk always equals a fresh build",
-      "file": "worker/test_native.py"
-    },
-    {
       "name": "3-board cycle rejected and leaves prior fits intact",
       "file": "worker/test_properties.py"
     },
@@ -4544,10 +4393,6 @@
     {
       "name": "300 x 200 x 800 mm is just past what fits Letter at 1:10, so 1:20",
       "file": "worker/test_drawing_sheet.py"
-    },
-    {
-      "name": "3x array at 150 mm and a /3 array over 300 mm",
-      "file": "worker/test_native.py"
     },
     {
       "name": "3x array at 150 mm and a /3 array over 300 mm",
@@ -6451,10 +6296,6 @@
     },
     {
       "name": "a board flipped in place stays in its group, and moves with it",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "a board flipped in place stays in its group, and moves with it",
       "file": "worker/test_scenario.py"
     },
     {
@@ -6508,10 +6349,6 @@
     {
       "name": "a bracket with its own unit after feet still adds",
       "file": "worker/test_quantity.py"
-    },
-    {
-      "name": "a bump drawn on it lands on the shared definition",
-      "file": "worker/test_native.py"
     },
     {
       "name": "a bump drawn on it lands on the shared definition",
@@ -6584,10 +6421,6 @@
     {
       "name": "a copy of a part kept in parts/ is noticed, not taken for Napkin's own",
       "file": "worker/test_project_files.py"
-    },
-    {
-      "name": "a copy of a plain board: both become links to one definition",
-      "file": "worker/test_native.py"
     },
     {
       "name": "a copy of a plain board: both become links to one definition",
@@ -6795,15 +6628,7 @@
     },
     {
       "name": "a hole drawn inside the moved assembly lands on its board",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "a hole drawn inside the moved assembly lands on its board",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "a hole drawn on the copy is in the original too",
-      "file": "worker/test_native.py"
     },
     {
       "name": "a hole drawn on the copy is in the original too",
@@ -6934,14 +6759,6 @@
       "file": "worker/test_quantity.py"
     },
     {
-      "name": "a mesh file per board",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "a mirror across a sloped plane (a face at 45 degrees) keeps the volume",
-      "file": "worker/test_native.py"
-    },
-    {
       "name": "a mirror across a sloped plane (a face at 45 degrees) keeps the volume",
       "file": "worker/test_scenario.py"
     },
@@ -6951,19 +6768,11 @@
     },
     {
       "name": "a mirror of that mirror lands across its plane",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "a mirror of that mirror lands across its plane",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "a mirror, which no placed copy of a Body makes, is written as a plain solid",
       "file": "worker/test_project_files.py"
-    },
-    {
-      "name": "a mirrored copy and its original make a mirror group",
-      "file": "worker/test_native.py"
     },
     {
       "name": "a mirrored copy and its original make a mirror group",
@@ -7016,6 +6825,10 @@
     {
       "name": "a new action ends redo",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "a new model's camera looks into the box of two far-off boards and takes in all of it",
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "a new tools/test_*.py is listed with no other edit",
@@ -7591,10 +7404,6 @@
     },
     {
       "name": "across independent from grain",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "across independent from grain",
       "file": "worker/test_scenario.py"
     },
     {
@@ -7644,10 +7453,6 @@
     {
       "name": "adding or subtracting a bare 0 keeps the length",
       "file": "viewport/test_quantity.gd"
-    },
-    {
-      "name": "after Make unique, editing the others leaves it alone (I28)",
-      "file": "worker/test_native.py"
     },
     {
       "name": "after REJECT_WINDOW_MS an old root no longer collects when not playing",
@@ -7706,16 +7511,8 @@
       "file": "viewport/test_preferences.gd"
     },
     {
-      "name": "after our save the file is ours again",
-      "file": "worker/test_native.py"
-    },
-    {
       "name": "after rejected ops pruned False",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "after rejected ops pruned True",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "after rejected ops pruned True",
@@ -7728,6 +7525,10 @@
     {
       "name": "after taking FreeCAD's version, the actions Napkin hadn't saved are never written over it",
       "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "after the model moves 50 m, the next save's camera frames the new place",
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "after the pause, the save is reopened and reported the same",
@@ -7904,6 +7705,10 @@
     {
       "name": "an empty destination argument means no export",
       "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "an empty model gets no camera (FreeCAD's default)",
+      "file": "worker/test_scenario.py"
     },
     {
       "name": "an entry missing a column can't be made",
@@ -8675,15 +8480,7 @@
     },
     {
       "name": "board made 30 mm thick in FreeCAD: the through-hole still goes through (the blind one doesn't)",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "board made 30 mm thick in FreeCAD: the through-hole still goes through (the blind one doesn't)",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "bodies.json gives the copy's mirror plane",
-      "file": "worker/test_native.py"
     },
     {
       "name": "bodies.json gives the copy's mirror plane",
@@ -8695,23 +8492,11 @@
     },
     {
       "name": "bodies.json says which assembly each board is in (copies made of a member join it)",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "bodies.json says which assembly each board is in (copies made of a member join it)",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "bodies.json says which boards are linked (family) for the viewport's tint",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "bodies.json says which boards are linked (family) for the viewport's tint",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "bodies.json: material, its colour, grain along the longest edge",
-      "file": "worker/test_native.py"
     },
     {
       "name": "bodies.json: material, its colour, grain along the longest edge",
@@ -9375,10 +9160,6 @@
     },
     {
       "name": "copies of a board are linked (A22c): a cut on b4 shows on its copy b6",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "copies of a board are linked (A22c): a cut on b4 shows on its copy b6",
       "file": "worker/test_scenario.py"
     },
     {
@@ -9639,15 +9420,7 @@
     },
     {
       "name": "degenerate rect x=[0, 0, 0] raises OpError",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "degenerate rect x=[0, 0, 0] raises OpError",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "degenerate rect x=[0, 0, 1] raises OpError",
-      "file": "worker/test_native.py"
     },
     {
       "name": "degenerate rect x=[0, 0, 1] raises OpError",
@@ -9904,10 +9677,6 @@
     {
       "name": "detach: required-only op reads no undocumented fields",
       "file": "worker/test_op_contracts.py"
-    },
-    {
-      "name": "detached member retains linked family",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "detached member retains linked family",
@@ -10455,10 +10224,6 @@
     },
     {
       "name": "extruded rotated rect produces rectangular stock",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "extruded rotated rect produces rectangular stock",
       "file": "worker/test_scenario.py"
     },
     {
@@ -10670,6 +10435,10 @@
       "file": "worker/test_tape_links.py"
     },
     {
+      "name": "fitting the saved camera leaves the linked copy's undo intact",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "fixture genuinely has NapkinUnits='furlongs'",
       "file": "worker/test_link_composite.py"
     },
@@ -10760,10 +10529,6 @@
     {
       "name": "flip: \u00f72 to \u00f7-4 turns the pull into a cut a quarter of the way down, linked",
       "file": "worker/test_linked_values.py"
-    },
-    {
-      "name": "flipped board moved",
-      "file": "worker/test_native.py"
     },
     {
       "name": "flipped board moved",
@@ -11427,10 +11192,6 @@
     },
     {
       "name": "inside an entered array, a copy moves alone and leaves the row (I32)",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "inside an entered array, a copy moves alone and leaves the row (I32)",
       "file": "worker/test_scenario.py"
     },
     {
@@ -11495,27 +11256,11 @@
     },
     {
       "name": "instance grain shared, unique independent",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "instance grain shared, unique independent",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "interleaved A prefix 1",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "interleaved A prefix 2",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "interleaved A prefix 2",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "interleaved A prefix 3",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "interleaved A prefix 3",
@@ -11539,15 +11284,7 @@
     },
     {
       "name": "interleaved B prefix 2",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "interleaved B prefix 2",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "interleaved B prefix 3",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "interleaved B prefix 3",
@@ -11555,15 +11292,7 @@
     },
     {
       "name": "interleaved B prefix 4",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "interleaved B prefix 4",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "interleaved B prefix 5",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "interleaved B prefix 5",
@@ -11571,19 +11300,7 @@
     },
     {
       "name": "interleaved B prefix 6",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "interleaved B prefix 6",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "interleaved ops accepted",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "interleaved ops accepted",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "interleaved ops accepted",
@@ -11592,10 +11309,6 @@
     {
       "name": "interleaved ops accepted",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "interleaved reopen",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "interleaved reopen",
@@ -11804,10 +11517,6 @@
     {
       "name": "it is in millimetres",
       "file": "worker/test_export.py"
-    },
-    {
-      "name": "it opens again (the page and its views are cleared from the live document)",
-      "file": "worker/test_native.py"
     },
     {
       "name": "it opens again (the page and its views are cleared from the live document)",
@@ -12051,19 +11760,11 @@
     },
     {
       "name": "live undo/redo assembly equals fresh at 2",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "live undo/redo assembly equals fresh at 2",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "live undo/redo assembly equals fresh at 3",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "live undo/redo assembly equals fresh at 4",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "live undo/redo assembly equals fresh at 6",
@@ -12255,15 +11956,7 @@
     },
     {
       "name": "material set through a mirror reaches the component",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "material set through a mirror reaches the component",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "materials.json lists the 12 woods with face and end textures",
-      "file": "worker/test_native.py"
     },
     {
       "name": "materials.json lists the 12 woods with face and end textures",
@@ -12274,14 +11967,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "materials_instance fresh equality",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "materials_instance no invalid objects",
-      "file": "worker/test_combos.py"
-    },
-    {
       "name": "materials_instance no invalid objects",
       "file": "worker/test_scenario.py"
     },
@@ -12290,24 +11975,8 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "materials_mirror accepted",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "materials_mirror fresh equality",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "materials_mirror no invalid objects",
-      "file": "worker/test_combos.py"
-    },
-    {
       "name": "materials_mirror no invalid objects",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "materials_mirror reopen equals fresh",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "materials_mirror reopen equals fresh",
@@ -12343,19 +12012,11 @@
     },
     {
       "name": "mirror after detach reflects source",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "mirror after detach reflects source",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "mirror detaches with _detach_row_expressions",
       "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "mirror grain reflected into world frame",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "mirror grain reflected into world frame",
@@ -12411,15 +12072,7 @@
     },
     {
       "name": "mirrored copy sits across the plane",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "mirrored copy sits across the plane",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "mirrored_array accepted",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "mirrored_array fresh equality",
@@ -12427,15 +12080,7 @@
     },
     {
       "name": "mirrored_array no invalid objects",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "mirrored_array no invalid objects",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "mirrored_array reopen equals fresh",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "missing file has no changes",
@@ -12484,10 +12129,6 @@
     {
       "name": "model.drawn_region returns independent outlines, holes and line IDs",
       "file": "viewport/test_tool_context.gd"
-    },
-    {
-      "name": "model.glb (for Blender) carries the wood's textures and each board's grain",
-      "file": "worker/test_native.py"
     },
     {
       "name": "model.glb (for Blender) carries the wood's textures and each board's grain",
@@ -12927,15 +12568,7 @@
     },
     {
       "name": "moving one copy moves its whole row, original included",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "moving one copy moves its whole row, original included",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "moving the assembly moves both boards, not the third",
-      "file": "worker/test_native.py"
     },
     {
       "name": "moving the assembly moves both boards, not the third",
@@ -12947,23 +12580,11 @@
     },
     {
       "name": "moving the group moves both and its plane",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "moving the group moves both and its plane",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "moving the group sideways keeps the pair mirrored",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "moving the group sideways keeps the pair mirrored",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "moving the original: the copy reflects it",
-      "file": "worker/test_native.py"
     },
     {
       "name": "moving the original: the copy reflects it",
@@ -13043,10 +12664,6 @@
     },
     {
       "name": "native feature tree",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "native feature tree",
       "file": "worker/test_scenario.py"
     },
     {
@@ -13112,10 +12729,6 @@
     {
       "name": "new model's reply after a switch displays",
       "file": "viewport/test_properties_asks.gd"
-    },
-    {
-      "name": "new ops after reopen apply as transactions",
-      "file": "worker/test_native.py"
     },
     {
       "name": "new work on top keeps FreeCAD's edit",
@@ -13271,10 +12884,6 @@
     },
     {
       "name": "notch on instance + bump on mirrored copy land on the shared definition",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "notch on instance + bump on mirrored copy land on the shared definition",
       "file": "worker/test_scenario.py"
     },
     {
@@ -13356,10 +12965,6 @@
     {
       "name": "once the folder is writable again the retry saves the same revision, and flush answers ok",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "one FreeCAD undo step per ok op",
-      "file": "worker/test_native.py"
     },
     {
       "name": "one FreeCAD undo step per ok op",
@@ -13476,10 +13081,6 @@
     {
       "name": "only the submitted profile target changes on forced rejection",
       "file": "viewport/test_tool_context.gd"
-    },
-    {
-      "name": "op by op == all at once",
-      "file": "worker/test_native.py"
     },
     {
       "name": "op by op == all at once",
@@ -13687,10 +13288,6 @@
     },
     {
       "name": "overhanging merge on a copy adds the whole rectangle, on every copy",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "overhanging merge on a copy adds the whole rectangle, on every copy",
       "file": "worker/test_scenario.py"
     },
     {
@@ -13755,10 +13352,6 @@
     },
     {
       "name": "paint unique leaves family oak",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "paint unique leaves family oak",
       "file": "worker/test_scenario.py"
     },
     {
@@ -13784,10 +13377,6 @@
     {
       "name": "painting a linked copy paints the family",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "painting puts FreeCAD's White Oak card on the board's solid",
-      "file": "worker/test_native.py"
     },
     {
       "name": "painting puts FreeCAD's White Oak card on the board's solid",
@@ -15555,15 +15144,7 @@
     },
     {
       "name": "rejected grouping leaves valid group False",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "rejected grouping leaves valid group False",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "rejected grouping leaves valid group True",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "rejected grouping leaves valid group True",
@@ -15571,15 +15152,7 @@
     },
     {
       "name": "rejected: cut that misses the board",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "rejected: cut that misses the board",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "rejected: cut that misses the board leaves the board and undo history as they were",
-      "file": "worker/test_native.py"
     },
     {
       "name": "rejected: cut that misses the board leaves the board and undo history as they were",
@@ -15587,15 +15160,7 @@
     },
     {
       "name": "rejected: cut through the whole board",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "rejected: cut through the whole board",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "rejected: cut through the whole board leaves the board and undo history as they were",
-      "file": "worker/test_native.py"
     },
     {
       "name": "rejected: cut through the whole board leaves the board and undo history as they were",
@@ -15603,15 +15168,7 @@
     },
     {
       "name": "rejected: merge that doesn't touch the board",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "rejected: merge that doesn't touch the board",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "rejected: merge that doesn't touch the board leaves the board and undo history as they were",
-      "file": "worker/test_native.py"
     },
     {
       "name": "rejected: merge that doesn't touch the board leaves the board and undo history as they were",
@@ -15619,15 +15176,7 @@
     },
     {
       "name": "rejection statuses False",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "rejection statuses False",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "rejection statuses True",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "rejection statuses True",
@@ -15635,15 +15184,7 @@
     },
     {
       "name": "rejection_False accepted",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "rejection_False accepted",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "rejection_False fresh equality",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "rejection_False fresh equality",
@@ -15651,35 +15192,15 @@
     },
     {
       "name": "rejection_False no invalid objects",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "rejection_False no invalid objects",
       "file": "worker/test_scenario.py"
     },
     {
       "name": "rejection_False reopen equals fresh",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "rejection_False reopen equals fresh",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "rejection_True accepted",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "rejection_True fresh equality",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "rejection_True fresh equality",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "rejection_True no invalid objects",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "rejection_True no invalid objects",
@@ -15755,10 +15276,6 @@
     },
     {
       "name": "reopen notices the outside edit",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "reopen notices the outside edit",
       "file": "worker/test_scenario.py"
     },
     {
@@ -15771,10 +15288,6 @@
     },
     {
       "name": "reopen: same revision, no outside edits",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "reopen: same revision, no outside edits",
       "file": "worker/test_scenario.py"
     },
     {
@@ -15784,10 +15297,6 @@
     {
       "name": "reopened angled fitted Pad stops at a placed datum",
       "file": "worker/test_partdesign_bodies.py"
-    },
-    {
-      "name": "reopened document == built one",
-      "file": "worker/test_native.py"
     },
     {
       "name": "reopened document == built one",
@@ -16024,10 +15533,6 @@
     {
       "name": "rollback removes the op, wave, draft root and all three prediction caches",
       "file": "viewport/test_tool_context.gd"
-    },
-    {
-      "name": "rotated rect creates Part::Plane at rotated corners",
-      "file": "worker/test_native.py"
     },
     {
       "name": "rotated rect creates Part::Plane at rotated corners",
@@ -16414,10 +15919,6 @@
       "file": "worker/test_properties.py"
     },
     {
-      "name": "saved file has FreeCAD's view part: the board's solid shown, its steps and axes hidden",
-      "file": "worker/test_native.py"
-    },
-    {
       "name": "saved revision only moves forward",
       "file": "viewport/test_document.gd"
     },
@@ -16428,10 +15929,6 @@
     {
       "name": "saving after reload_outside rebuild writes model path and embeds floor copy",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "saving doesn't touch the undo history",
-      "file": "worker/test_native.py"
     },
     {
       "name": "scaled() keeps the kind",
@@ -16875,22 +16372,6 @@
     },
     {
       "name": "statuses all ok",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "statuses all ok",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "statuses all ok",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "statuses all ok",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "statuses all ok",
       "file": "worker/test_scenario.py"
     },
     {
@@ -17102,10 +16583,6 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "the /3 array re-spreads when its span changes (I25)",
-      "file": "worker/test_native.py"
-    },
-    {
       "name": "the Napkin move updates both stops",
       "file": "worker/test_partdesign_bodies.py"
     },
@@ -17146,6 +16623,10 @@
       "file": "worker/test_outside_branch.py"
     },
     {
+      "name": "the camera includes the linked copy at its placement and excludes the hidden board",
+      "file": "worker/test_scenario.py"
+    },
+    {
       "name": "the change is reported to the model's window",
       "file": "worker/test_save_check.py"
     },
@@ -17160,10 +16641,6 @@
     {
       "name": "the copy is FreeCAD's save, byte for byte",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "the copy sits across the plane",
-      "file": "worker/test_native.py"
     },
     {
       "name": "the copy sits across the plane",
@@ -17195,10 +16672,6 @@
     },
     {
       "name": "the file is four Godot vector arrays: triangles, normals, edges (pairs), corners",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "the file is four Godot vector arrays: triangles, normals, edges (pairs), corners",
       "file": "worker/test_scenario.py"
     },
     {
@@ -17212,10 +16685,6 @@
     {
       "name": "the fixture builds",
       "file": "worker/test_face_grid.py"
-    },
-    {
-      "name": "the fixture file has a FreeCAD TechDraw page",
-      "file": "worker/test_native.py"
     },
     {
       "name": "the fixture file has a FreeCAD TechDraw page",
@@ -17250,16 +16719,8 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "the material moves on to the new solid after a cut",
-      "file": "worker/test_native.py"
-    },
-    {
       "name": "the min still applies to a tagged value",
       "file": "worker/test_quantity.py"
-    },
-    {
-      "name": "the mirrored copy follows when its instance moves",
-      "file": "worker/test_native.py"
     },
     {
       "name": "the mirrored copy follows when its instance moves",
@@ -17268,10 +16729,6 @@
     {
       "name": "the model builds: a cut, a fillet, a linked copy and a second board",
       "file": "worker/test_export.py"
-    },
-    {
-      "name": "the model is right after every one of those undos",
-      "file": "worker/test_native.py"
     },
     {
       "name": "the model is right after every one of those undos",
@@ -17432,10 +16889,6 @@
     {
       "name": "the test changes the saved file without changing its size or time",
       "file": "worker/test_save_check.py"
-    },
-    {
-      "name": "the through-hole's outline stays inside the board",
-      "file": "worker/test_native.py"
     },
     {
       "name": "the through-hole's outline stays inside the board",
@@ -17707,10 +17160,6 @@
     },
     {
       "name": "turning the grain puts it across the board (its middle edge)",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "turning the grain puts it across the board (its middle edge)",
       "file": "worker/test_scenario.py"
     },
     {
@@ -17724,10 +17173,6 @@
     {
       "name": "two Pockets total: blind Cut + one 48-hole Hole run",
       "file": "worker/test_partdesign_bodies.py"
-    },
-    {
-      "name": "two boards grouped into an assembly",
-      "file": "worker/test_native.py"
     },
     {
       "name": "two holes sharing a bridge ray: area",
@@ -17878,14 +17323,6 @@
       "file": "worker/test_runs.py"
     },
     {
-      "name": "undo back to before the assembly",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "undo brings the mirrored copy back",
-      "file": "worker/test_native.py"
-    },
-    {
       "name": "undo brings the mirrored copy back",
       "file": "worker/test_scenario.py"
     },
@@ -17896,10 +17333,6 @@
     {
       "name": "undo history is non-empty before read-only paths",
       "file": "worker/test_undo_untouched.py"
-    },
-    {
-      "name": "undo it all back to the first copy",
-      "file": "worker/test_native.py"
     },
     {
       "name": "undo it all back to the first copy",
@@ -17995,10 +17428,6 @@
     },
     {
       "name": "undo past the session start rebuilds from the journal",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "undo past the session start rebuilds from the journal",
       "file": "worker/test_scenario.py"
     },
     {
@@ -18055,10 +17484,6 @@
     },
     {
       "name": "undo/redo assembly equals fresh at 2",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "undo/redo assembly equals fresh at 2",
       "file": "worker/test_scenario.py"
     },
     {
@@ -18066,16 +17491,8 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "undo/redo assembly equals fresh at 4",
-      "file": "worker/test_combos.py"
-    },
-    {
       "name": "undo/redo assembly equals fresh at 6",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "undo_assembly accepted",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "undo_assembly fresh equality",
@@ -18083,15 +17500,7 @@
     },
     {
       "name": "undo_assembly no invalid objects",
-      "file": "worker/test_combos.py"
-    },
-    {
-      "name": "undo_assembly no invalid objects",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "undo_assembly reopen equals fresh",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "undo_assembly reopen equals fresh",
@@ -18152,10 +17561,6 @@
     {
       "name": "unhidden boards are shown",
       "file": "viewport/test_selection.gd"
-    },
-    {
-      "name": "unique member retains array but leaves family",
-      "file": "worker/test_combos.py"
     },
     {
       "name": "unique member retains array but leaves family",
@@ -18527,10 +17932,6 @@
     },
     {
       "name": "walk used FreeCAD undo, not rebuilds",
-      "file": "worker/test_native.py"
-    },
-    {
-      "name": "walk used FreeCAD undo, not rebuilds",
       "file": "worker/test_scenario.py"
     },
     {
@@ -18644,10 +18045,6 @@
     {
       "name": "without SERVE_FIELD_AUDIT, apply passes plain op",
       "file": "worker/test_field_audit.py"
-    },
-    {
-      "name": "won't undo past an outside edit (no silent loss; merge is stage 2)",
-      "file": "worker/test_native.py"
     },
     {
       "name": "won't undo past an outside edit (no silent loss; merge is stage 2)",

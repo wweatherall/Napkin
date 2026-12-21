@@ -210,11 +210,13 @@ func _outside_stack() -> void:
 		moved[piece].world_bbox[0] == before[piece].world_bbox[0] + 10
 		and moved[third].world_bbox[0] == before[third].world_bbox[0] + 10
 		and moved[third].volume_mm3 == 82800.0, moved)
-	await harness._view(Vector3(60, 25, 18), -25, -55, 0.7)
+	await harness._view(Vector3(60, 25, 18), -25, -55, 0.25)
 	m.set_tool("select")
 	await harness._double_click_at(Vector3(85, 30, 18))
-	await harness._rect(Vector3(65, 12, 18), Vector3(85, 32, 18), "20,20")
-	await harness._push(Vector3(75, 22, 18), Vector3(75, 22, 0), "-18")
+	await harness._rect(Vector3(55, 12, 18), Vector3(75, 32, 18), "20,20")
+	var points: PackedVector3Array = m.pres.profiles.rects[m.doc.ops.back().id].pts
+	var centre := (points[0] + points[2]) * 0.5
+	await harness._push(centre, centre - Vector3(0, 0, 18), "-18")
 	await harness._wait_wave()
 	var after := harness._bodies()
 	harness._ok("A52 the inside cut reaches all four boards and the outside hole stays",
