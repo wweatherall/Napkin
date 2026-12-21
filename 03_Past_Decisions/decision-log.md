@@ -533,7 +533,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T538 | A rectangle, circle or polygon drawn on a board's face splits the face as Line's lines ... | On the board (H763) |
 | T539 | William's to-do page as a work session: grouped by what he'll be doing (in the app, loo... | On the board (H764) |
 | T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
-| T541 | Grouped Undo, finished: a clicked Trim with several cutters is one Undo step, and group... | Open |
+| T541 | Grouped Undo, finished: a clicked Trim with several cutters is one Undo step, and group... | On the board (H767) |
 
 ## Tunables
 
