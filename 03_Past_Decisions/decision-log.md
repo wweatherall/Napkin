@@ -512,6 +512,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T482 | Two merge snags on 2026-12-20 the tools should settle themselves: (1) MERGE_THE_BATCH l... | On the board (H704) |
 | T483 | The hopper picture run from comitatus shows an empty queue: render_root takes the folde... | On the board (H705) |
 | T484 | Investigation tools from the H703 digest: replay_bundle.py prints volumes and each refu... | Open |
+| T485 | Test helpers from the H703 digest: quick harness enters a nested level (row > station >... | Open |
 
 ## Tunables
 
