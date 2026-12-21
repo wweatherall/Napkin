@@ -12,6 +12,7 @@ const Preferences := preload("res://preferences.gd")
 const Tool := preload("res://tools/tool.gd")
 const Ties := preload("res://ties.gd")
 const Grid := preload("res://grid.gd")
+const ModelFiles := preload("res://model_files.gd")
 const PreferencesWindow := preload("res://preferences_window.gd")
 
 const PREFERENCES_PATH := "user://preferences.json"
@@ -31,6 +32,7 @@ func _init(main = null) -> void:
 
 func _init_preferences() -> void:
 	if m.test_mode: return
+	load("res://tools/fillet_tool.gd").settings_path = ModelFiles.SETTINGS      # Chamfer and Fillet remember their run (H727)
 	_start_preferences()
 
 

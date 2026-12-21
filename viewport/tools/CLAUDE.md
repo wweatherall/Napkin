@@ -142,6 +142,10 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   board's own triangles first, then adds each rounded strip (`rounded`), as a replacing draft piece: a lone edge ends in
   flat caps, two rounded edges meeting mitre (plane through the corner), three at a square corner stop short and a
   sphere patch closes it; odd corners keep caps.
+  Runs (H727, I131): a click on an edge takes the chosen run: Edge (that FreeCAD edge), Tangent run (the default: it and every edge
+  tangent to it through roundings, one row, `_tangent_run`) or Between boards (a straight edge from the click to where another board's
+  face meets it each way, the stops tied to those faces; this is H717's stop picking, `stop_mode` follows it). Option-click steps
+  Edge, Tangent run, Between boards; `current_run()` is kept in settings.cfg (`settings_path`, set by live_preferences outside tests).
   Chamfer (H356, I98) is Fillet's second variant (arrow, or F again; the button wears `chamfer`): the same picks; typed `6` (equal),
   `6,10` (two distances: `measure_box.gd` lets `accepts_pair()` through) or `6,30°` (`30d`, `30deg`: the box sends the angle
   as `,30d` after the worked-out distance, `accepts` takes the `°`). The first distance goes on the edge's reference face, the larger

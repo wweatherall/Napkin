@@ -120,7 +120,7 @@ func run() -> void:
 	before = m.doc.ops.size()
 	m.rejections.last_reject_note = ""
 	await harness._type("\n")
-	harness._ok("Return with nothing listed makes nothing and says nothing", m.doc.ops.size() == before and tool.tip() == "" and m.rejections.last_reject_note == "", [tool.tip(), m.rejections.last_reject_note])
+	harness._ok("Return with nothing listed makes nothing and says nothing", m.doc.ops.size() == before and tool.tip().begins_with("Fillet · ") and m.rejections.last_reject_note == "", [tool.tip(), m.rejections.last_reject_note])
 	# each variant remembers its own: Chamfer has none yet, so it suggests the model's default
 	await harness._click_at(Vector3(300, 200, 18))
 	m.menus.pick_variant("fillet", "chamfer")
@@ -471,8 +471,8 @@ func _edit_afterwards_steps(tool, b1: String) -> void:
 	m.sel.set_parts([sedge], [])
 	await harness._key(KEY_F)
 	tool.set_variant("chamfer")
-	var stop_btn: BaseButton = m.ui.option_button("stop", "on")
-	harness._ok("H717 Chamfer offers Stop at point in its strip", stop_btn != null)
+	var stop_btn: BaseButton = m.ui.option_button("run", "between")
+	harness._ok("H717 (H727) Chamfer offers the Between boards run in its strip", stop_btn != null and m.ui.option_button("stop", "on") == null)
 	if stop_btn == null: return
 	stop_btn.pressed.emit()
 	await harness._type("100\n")
@@ -505,7 +505,7 @@ func _edit_afterwards_steps(tool, b1: String) -> void:
 	m.sel.set_parts([sedge], [])
 	await harness._key(KEY_F)
 	tool.set_variant("fillet")
-	m.ui.option_button("stop", "on").pressed.emit()
+	m.ui.option_button("run", "between").pressed.emit()
 	await harness._click_at(Vector3(240, 10, 100))
 	harness._ok("H717 a rail face click places a tied stop", tool.stops.size() == 1
 		and not tool.stops[0].face.is_empty(), tool.stops)
@@ -527,4 +527,99 @@ func _edit_afterwards_steps(tool, b1: String) -> void:
 	harness._ok("H717 FreeCAD confirms stopped fillet with no rejection",
 		m.rejections.last_reject_note == "" and m.pres.body_tris[sb1].size() > sbase_tris,
 		[m.rejections.last_reject_note, m.pres.body_tris[sb1].size(), sbase_tris])
+	m.set_tool("select")
+	tool.set_run("tangent")
+	await _run_steps(tool)
+
+
+func _run_steps(tool) -> void:
+	"""H727 (I131): Edge, Tangent run and Between boards; Option-click steps them; the run is remembered."""
+	# A board with one rounded corner: its top edge runs straight, round the corner, straight on.
+	await harness._fresh("runs_round", harness._plank(1, Vector3.ZERO, Vector3(200, 100, 18)) + [
+		{"id": "f1", "type": "fillet", "radius": 15.0, "targets": [{"body": "b1", "a": [0, 0, 0], "b": [0, 0, 18]}]}])
+	await harness._view(Vector3(100, 50, 0), -20, -45, 0.9)
+	var b1 := harness.id("b1")
+	tool.run_mode = ""
+	tool.settings_path = ""
+	harness._ok("H727 a new user's run is the tangent run", tool.current_run() == "tangent", tool.current_run())
+	m.set_tool("fillet")
+	tool.set_variant("chamfer")
+	tool.set_run("edge")
+	await harness._click_at(Vector3(100, 0, 18))
+	harness._ok("H727 Edge lists the one straight edge and leaves the rounding alone",
+		tool.rows.size() == 1 and tool.rows[0].edges.size() == 1, tool.rows.map(func(r): return [r.label, r.edges.size()]))
+	tool.reset()
+	tool.set_run("tangent")
+	await harness._click_at(Vector3(100, 0, 18))
+	harness._ok("H727 Tangent run takes the edge, the rounding and the edge beyond it",
+		tool.rows.size() == 1 and tool.rows[0].edges.size() == 3, tool.rows.map(func(r): return [r.label, r.edges.size()]))
+	harness._ok("H727 the tip names the run", tool.tip().contains("type a distance"), tool.tip())
+	var before := m.doc.ops.size()
+	m.rejections.last_reject_note = ""
+	await harness._type("3\n")
+	var cop: Dictionary = m.doc.ops.back() if m.doc.ops.size() > before else {}
+	harness._ok("H727 the tangent run is one chamfer op with its three edges", cop.get("type") == "chamfer" and cop.get("targets", []).size() == 3, cop)
+	await harness._wait_wave()
+	harness._ok("H727 FreeCAD confirms the run", m.rejections.last_reject_note == "", m.rejections.last_reject_note)
+	m.set_tool("select")
+
+	# Option-click steps the runs; the tip says which; the run survives a tool switch and a restart.
+	m.set_tool("fillet")
+	tool.set_run("tangent")
+	harness._ok("H727 the tip (nothing listed) names the run and the next one",
+		tool.tip() == "Chamfer · tangent run · Option-click for between boards", tool.tip())
+	var seen := []
+	for i in 3:
+		tool.reset()
+		tool.test_option = true
+		await harness._click_at(Vector3(100, 100, 18))
+		tool.test_option = false
+		seen.append(tool.run_mode)
+	harness._ok("H727 Option-click steps Between boards, Edge, Tangent run", seen == ["between", "edge", "tangent"], seen)
+	m.set_tool("select")
+	m.set_tool("fillet")
+	harness._ok("H727 the run survives a tool switch", tool.current_run() == "tangent", tool.current_run())
+	var cfg_path := "user://h727_run.cfg"
+	tool.get_script().settings_path = cfg_path
+	tool.set_run("between")
+	tool.run_mode = ""
+	harness._ok("H727 the run comes back after a restart", tool.current_run() == "between", tool.current_run())
+	tool.get_script().settings_path = ""
+	DirAccess.remove_absolute(cfg_path)
+	tool.set_run("tangent")
+	m.set_tool("select")
+
+	# Between boards, on H717's stile with two rails: the stops are the rails' faces, tied to them.
+	await harness._fresh("runs_between", harness._plank(1, Vector3.ZERO, Vector3(80, 20, 400))
+		+ harness._plank(2, Vector3(80, 0, 40), Vector3(200, 20, 60))
+		+ harness._plank(3, Vector3(80, 0, 300), Vector3(200, 20, 60)))
+	await harness._view(Vector3(40, 10, 200), -20, -45, 1.5)
+	var stile := harness.id("b1")
+	var sbase_vol := HoleChecks._volume(m.pres.body_tris[stile])
+	m.set_tool("fillet")
+	tool.set_variant("chamfer")
+	tool.set_run("between")
+	await harness._click_at(Vector3(80, 0, 200))
+	harness._ok("H727 Between boards stops at the two rails' faces, tied to them",
+		tool.stops.size() == 2 and absf(float(tool.stops[0].point.z) - 100.0) < 0.01 and absf(float(tool.stops[1].point.z) - 300.0) < 0.01
+		and not tool.stops[0].face.is_empty() and not tool.stops[1].face.is_empty(), tool.stops.map(func(x): return x.point))
+	before = m.doc.ops.size()
+	m.rejections.last_reject_note = ""
+	m.doc.test_delay_ms = 400
+	await harness._type("6\n")
+	var bop: Dictionary = m.doc.ops.back() if m.doc.ops.size() > before else {}
+	var drafted := sbase_vol - HoleChecks._volume(m.pres.body_tris[stile])
+	harness._ok("H727 typing 6 cuts between the boards, both stops tied",
+		m.doc.ops.size() == before + 1 and bop.get("type") == "chamfer" and bop.has("stop_start_face") and bop.has("stop_end_face"), bop)
+	await harness._wait_wave()
+	var lost := sbase_vol - HoleChecks._volume(m.pres.body_tris[stile])
+	harness._ok("H727 the draft and FreeCAD both cut 0.5 x 6 x 6 x 200", m.rejections.last_reject_note == ""
+		and absf(drafted - 3600.0) < 5.0 and absf(lost - 3600.0) < 5.0, [m.rejections.last_reject_note, drafted, lost])
+	# Past the upper rail only the lower one is below: the cut runs from its face to the top.
+	await harness._click_at(Vector3(80, 0, 380))
+	harness._ok("H727 Between boards past the last rail runs on to the edge's end",
+		tool.stops.size() == 2 and absf(float(tool.stops[0].point.z) - 360.0) < 0.01 and absf(float(tool.stops[1].point.z) - 400.0) < 0.01,
+		tool.stops.map(func(x): return x.point))
+	tool.reset()
+	tool.set_run("tangent")
 	m.set_tool("select")

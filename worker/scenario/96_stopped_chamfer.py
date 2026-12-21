@@ -865,3 +865,30 @@ print("H730_PLAIN", round(stile.Tip.Shape.Volume, 3), len(bad), bad, flush=True)
     _known_failure("H730 KF6: linked copy of rail gets mitre at stile joint",
                    "_refresh_mitres only indexes pockets by SSStopSource, ignoring linked copies sharing the definition",
                    ok6, det6)
+
+    # ---------------- tangent run (H727, I131) ----------------
+    RX, RY = 5200.0, 4200.0         # one board 200 x 100 x 18 with a 15 mm rounded corner at its origin
+    ROUND = [
+        {"id": "sc_rr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [RX, RY, 0]}, "size": [200, 100]},
+        {"id": "sc_rp", "type": "new_board", "target": {"rect": "sc_rr"}, "distance": 18, "body": "round"},
+        {"id": "sc_rf", "type": "fillet", "radius": 15.0, "targets": [{"body": "round", "a": [RX, RY, 0], "b": [RX, RY, 18]}]},
+    ]
+    RUN = [
+        {"body": "round", "a": [RX + 15, RY, 18], "b": [RX + 200, RY, 18]},
+        {"body": "round", "a": [RX + 15, RY, 18], "b": [RX, RY + 15, 18]},       # the rounding's arc (its two ends)
+        {"body": "round", "a": [RX, RY + 15, 18], "b": [RX, RY + 100, 18]},
+    ]
+
+    def tangent_run(st, a, b):
+        before_vol = 200 * 100 * 18.0 - (15 * 15 - math.pi * 15 * 15 / 4.0) * 18.0
+        lost = before_vol - b["boards"]["round"]["vol"]
+        want = 0.5 * 3 * 3 * ((200 - 15) + (100 - 15) + (15 - 1.0) * math.pi / 2)
+        return [
+            ok(st, 1),
+            only(a, b, {"round"}),
+            ("the straight edges and the rounding between them are all chamfered",
+             abs(lost - want) <= 20.0, (round(lost, 2), round(want, 2))),
+        ]
+
+    ctx.step("chamfer: a tangent run (edge, rounding, edge) in one op",
+             FIX + ROUND + [{"id": "sc_tr", "type": "chamfer", "targets": RUN, "size": 3}], tangent_run)

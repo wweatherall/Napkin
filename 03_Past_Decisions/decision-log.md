@@ -515,7 +515,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 | T504 | Trim panel: Cutter and Loses material lists with grab handles and a Cut button (I128); ... | Open |
-| T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | On the board (H727) |
+| T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | Open |
 | T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | On the board (H728) |
 | T509 | Follow-up bugs, batch 1: Move's drag on a sloped plane rounds in world axes (H350); a P... | On the board (H731) |
 | T510 | Guide copies are one undo step (I132): the first grouped step in history, toward T68 | On the board (H732) |
