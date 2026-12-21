@@ -538,6 +538,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T530 | Hopper: when the codex-usage monitor is stale, ask Codex directly for its limits (accou... | On the board (H750) |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | Open |
+| T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | Open |
 
 ## Tunables
 
