@@ -166,6 +166,7 @@ def select_tests(root=".", changed=None):
         for function in entry["functions"]:
             by_file.setdefault(function.partition(":")[0], set()).add(entry["file"])
     by_file["tests/scenario_fixture.json"] = {"worker/test_scenario.py"}
+    by_file["tests/door/william-five-panel-door.json"] = {"worker/test_scenario.py"}
     scenario = os.path.join(root, "worker", "scenario")
     if os.path.isdir(scenario):
         for name in os.listdir(scenario):   # a scenario model is run by the scenario test (William, 2026-12-10)

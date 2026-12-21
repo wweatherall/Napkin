@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 DEFAULT_DIR = Path.home() / "Documents" / "Napkin" / "Feedback"
@@ -44,6 +45,22 @@ def _load_ops_list(path: Path) -> list:
     raise ValueError(f"Unexpected JSON shape in {path}")
 
 
+def _snapshot_boards(s) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for bid, obj in sorted(s.model.bodies().items()):
+        try:
+            shape = s.model.world_shape(obj)
+            if shape is not None and not shape.isNull():
+                bb = shape.BoundBox
+                out[bid] = {
+                    "vol": round(shape.Volume, 2),
+                    "box": [round(v, 3) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
+                }
+        except Exception:
+            pass
+    return out
+
+
 def _inside_freecad(input_json: Path, result_json: Path) -> int:
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(REPO_ROOT / "worker"))
@@ -55,21 +72,34 @@ def _inside_freecad(input_json: Path, result_json: Path) -> int:
     outdir = cfg["outdir"]
     ops = cfg["ops"]
     save_model = bool(cfg.get("save_model"))
+    record_steps = bool(cfg.get("record_steps"))
 
     s = Session(model_path, fresh=True)
     boxes: dict[str, list[float]] = {}
     volumes: dict[str, float] = {}
+    steps: list[dict] = []
     try:
-        res, _ = run_sync(s, {"oplog": {"units": "mm", "ops": ops}, "outdir": outdir, "drawing": False, "name": "replay_bundle"})
-        for bid, obj in s.model.bodies().items():
-            try:
-                shape = s.model.world_shape(obj)
-                if shape is not None and not shape.isNull():
-                    bb = shape.BoundBox
-                    boxes[bid] = [round(v, 2) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)]
-                    volumes[bid] = round(shape.Volume, 1)
-            except Exception:
-                pass
+        if record_steps:
+            t0 = time.perf_counter()
+            for i in range(1, len(ops) + 1):
+                ts = time.perf_counter()
+                s.sync(ops[:i])
+                st = s.status()[-1]
+                steps.append({
+                    "id": ops[i - 1].get("id", ""),
+                    "type": ops[i - 1].get("type", ""),
+                    "status": st.get("status", "failed"),
+                    "message": st.get("message", ""),
+                    "ms": round((time.perf_counter() - ts) * 1000, 1),
+                    "boards": _snapshot_boards(s),
+                })
+            res = {"ops": s.status(), "boards": sorted(s.model.bodies().keys()),
+                   "total_ms": round((time.perf_counter() - t0) * 1000, 1), "export_ms": 0}
+        else:
+            res, _ = run_sync(s, {"oplog": {"units": "mm", "ops": ops}, "outdir": outdir, "drawing": False, "name": "replay_bundle"})
+        for bid, info in _snapshot_boards(s).items():
+            boxes[bid] = [round(v, 2) for v in info["box"]]
+            volumes[bid] = round(info["vol"], 1)
         if save_model:
             s.save(os.path.dirname(os.path.abspath(model_path)))
     finally:
@@ -83,8 +113,55 @@ def _inside_freecad(input_json: Path, result_json: Path) -> int:
         "total_ms": res.get("total_ms", 0),
         "export_ms": res.get("export_ms", 0),
     }
+    if record_steps:
+        payload["steps"] = steps
     result_json.write_text(json.dumps(payload), encoding="utf-8")
     return 0
+
+
+def replay_ops(ops: list, model_out: Path | None = None, record_steps: bool = False) -> dict:
+    """Replay an explicit ops list in freecadcmd (optionally recording per-step board snapshots)."""
+    with tempfile.TemporaryDirectory(prefix="napkin-replay-") as tmp:
+        tmp_dir = Path(tmp)
+        user_cfg = tmp_dir / "user.cfg"
+        system_cfg = tmp_dir / "system.cfg"
+        outdir = tmp_dir / "out"
+        outdir.mkdir()
+
+        if model_out is not None:
+            model_out.parent.mkdir(parents=True, exist_ok=True)
+            model_path = str(model_out.resolve())
+            save_model = True
+        else:
+            model_path = str(outdir / "model.FCStd")
+            save_model = False
+
+        input_json = tmp_dir / "replay_in.json"
+        result_json = tmp_dir / "replay_out.json"
+        input_json.write_text(json.dumps({
+            "model_path": model_path,
+            "outdir": str(outdir),
+            "ops": ops,
+            "save_model": save_model,
+            "record_steps": record_steps,
+        }), encoding="utf-8")
+
+        env = dict(os.environ)
+        env["NAPKIN_REPLAY_IN"] = str(input_json)
+        env["NAPKIN_REPLAY_OUT"] = str(result_json)
+        proc = subprocess.run(
+            [FREECAD_CMD, "-u", str(user_cfg), "-s", str(system_cfg), str(Path(__file__).resolve())],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        if proc.returncode != 0 or not result_json.is_file():
+            detail = (proc.stderr or proc.stdout or "").strip()
+            raise RuntimeError(f"freecadcmd failed (exit {proc.returncode}): {detail}")
+
+        result = json.loads(result_json.read_text(encoding="utf-8"))
+        result["model_out"] = str(model_out) if model_out is not None else ""
+        return result
 
 
 def replay_bundle(bundle: Path, then_path: Path | None = None, model_out: Path | None = None, until: str | None = None) -> dict:
@@ -119,51 +196,13 @@ def replay_bundle(bundle: Path, then_path: Path | None = None, model_out: Path |
     if then_path is not None:
         ops.extend(_load_ops_list(then_path))
 
-    with tempfile.TemporaryDirectory(prefix="napkin-replay-") as tmp:
-        tmp_dir = Path(tmp)
-        user_cfg = tmp_dir / "user.cfg"
-        system_cfg = tmp_dir / "system.cfg"
-        outdir = tmp_dir / "out"
-        outdir.mkdir()
-
-        if model_out is not None:
-            model_out.parent.mkdir(parents=True, exist_ok=True)
-            model_path = str(model_out.resolve())
-            save_model = True
-        else:
-            model_path = str(outdir / "model.FCStd")
-            save_model = False
-
-        input_json = tmp_dir / "replay_in.json"
-        result_json = tmp_dir / "replay_out.json"
-        input_json.write_text(json.dumps({
-            "model_path": model_path,
-            "outdir": str(outdir),
-            "ops": ops,
-            "save_model": save_model,
-        }), encoding="utf-8")
-
-        env = dict(os.environ)
-        env["NAPKIN_REPLAY_IN"] = str(input_json)
-        env["NAPKIN_REPLAY_OUT"] = str(result_json)
-        proc = subprocess.run(
-            [FREECAD_CMD, "-u", str(user_cfg), "-s", str(system_cfg), str(Path(__file__).resolve())],
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-        if proc.returncode != 0 or not result_json.is_file():
-            detail = (proc.stderr or proc.stdout or "").strip()
-            raise RuntimeError(f"freecadcmd failed (exit {proc.returncode}): {detail}")
-
-        result = json.loads(result_json.read_text(encoding="utf-8"))
-        result["bundle"] = str(bundle)
-        result["bundle_op_count"] = bundle_op_count
-        result["total_replayed"] = len(ops)
-        result["until"] = until or ""
-        result["missing"] = missing
-        result["model_out"] = str(model_out) if model_out is not None else ""
-        return result
+    result = replay_ops(ops, model_out=model_out, record_steps=False)
+    result["bundle"] = str(bundle)
+    result["bundle_op_count"] = bundle_op_count
+    result["total_replayed"] = len(ops)
+    result["until"] = until or ""
+    result["missing"] = missing
+    return result
 
 
 def print_replay(result: dict) -> None:

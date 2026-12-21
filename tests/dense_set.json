@@ -21,6 +21,7 @@
     "92_visibility.py",
     "94_legacy_visibility.py",
     "95_source_promotion.py",
+    "95_williams_door.py",
     "96_native_deletion.py",
     "97_plane_fit_refit.py",
     "98_plane_fit_identity.py",

@@ -510,7 +510,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T493 | your call: in Trim's preview (box selection, H694), what should clicking a board do? | Open |
 | T496 | Booleans are slow on William's door: 'freecad is still working on the bools; we might n... | On the board (H716) |
 | T497 | Stopped chamfers and fillets: 'need a way to stop chamfer/fillet at intesection point' ... | On the board (H717) |
-| T498 | William's door must keep building: a scripted replay of his own actions from his model'... | On the board (H719) |
+| T498 | William's door must keep building: a scripted replay of his own actions from his model'... | Open |
 | T499 | your call: should '56-5/16' read as 56 5/16 (a woodworker's hyphen)? | Open |
 
 ## Tunables
