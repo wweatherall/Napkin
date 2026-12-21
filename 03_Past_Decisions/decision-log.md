@@ -524,6 +524,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T518 | Worker speed on a changing sync: ModelNames updates only the changed boards (~30 ms now... | Open |
 | T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | Open |
 | T520 | Tidy batch: quick sections clear board_view's caches through one method (H490); viewpor... | Open |
+| T521 | Rectangle, Circle and Polygon finish where you clicked, not at the last mouse move, thr... | Open |
 
 ## Tunables
 
