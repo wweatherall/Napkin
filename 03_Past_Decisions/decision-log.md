@@ -507,6 +507,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
 | T477 | A Preferences window in the app (William, 2026-12-20: 'the preferences window in the ap... | On the board (H700) |
 | T478 | Trim with a row as cutter fails outright when one member overlaps no target ('Board 41 ... | Open |
+| T479 | Trim with several tenons as cutters into a stile that already has dados refuses 'would ... | Open |
 
 ## Tunables
 
