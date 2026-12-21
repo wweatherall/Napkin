@@ -43,6 +43,7 @@ func apply_sync(result: Dictionary, rejections: Rejections, status: Status) -> S
 	"""Set up waves, show the accepted export, then settle the remaining drafts."""
 	var answer: Dictionary = pres.document.last_answer
 	var ok_note := ""
+	rejections.on_answer_ops(result.ops, pres.document.answer_seq)   # H702: a refusal stays only until the next action lands
 	for op_status in result.ops:
 		if op_status.status == "ok":
 			pres.waves.accept(op_status.id)

@@ -509,7 +509,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T478 | Trim with a row as cutter fails outright when one member overlaps no target ('Board 41 ... | Open |
 | T479 | Trim with several tenons as cutters into a stile that already has dados refuses 'would ... | Open |
 | T480 | Make Unique on a panel that was a Trim cutter undid its groove in the stile once, but n... | Open |
-| T481 | The status line keeps showing an old refusal during later successful actions, so a fres... | On the board (H702) |
+| T481 | The status line keeps showing an old refusal during later successful actions, so a fres... | Open |
 | T482 | Two merge snags on 2026-12-20 the tools should settle themselves: (1) MERGE_THE_BATCH l... | On the board (H704) |
 | T483 | The hopper picture run from comitatus shows an empty queue: render_root takes the folde... | On the board (H705) |
 | T484 | Investigation tools from the H703 digest: replay_bundle.py prints volumes and each refu... | On the board (H706) |

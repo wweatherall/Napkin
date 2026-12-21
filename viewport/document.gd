@@ -72,6 +72,7 @@ var counters := {"a": 0, "b": 0}    # assembly and board IDs; op counters come f
 var reserved_ids := {}
 var _reserved_ops_count := 0
 var _crypto := Crypto.new()
+var answer_seq := 0                 # the desired state number of the sync answer being applied (H702)
 var seq: int:                       # the latest desired state's number (requests.gd numbers it)
 	get: return requests.seq
 var last_sync_ms := 0
@@ -174,6 +175,7 @@ func on_sync_reply(resp: Dictionary) -> void:
 			return
 	elif not requests.dirty and (Requests.seq_of(resp) == seq or requests.awaiting.has("keep_mine")):
 		var res: Dictionary = resp["result"]
+		answer_seq = Requests.seq_of(resp)                  # H702: which desired state this answer is for
 		var ok_ids := {}
 		history_confirmed = ModelHistoryTree.ROOT
 		var path := model_history_tree.path_to(model_history_tree.current)
@@ -1223,7 +1225,9 @@ func reject(oid: String, msg: String, now_ms: int, still_playing: Callable = Cal
 	var joined := root != ""
 	if not joined:
 		root = oid
-		_rejected[root] = {"ids": {}, "bodies": {}, "deps": [], "at": now_ms, "note": "%s: %s" % [oid, msg]}
+		# The action's name, never its raw op id (H702): "Trim: Board 41 doesn't overlap Board 2".
+		var action := str(op.get("type", "action")).capitalize()
+		_rejected[root] = {"ids": {}, "bodies": {}, "deps": [], "at": now_ms, "note": "%s: %s" % [action, msg]}
 	var e: Dictionary = _rejected[root]
 	if joined and not e["deps"].has(oid): e["deps"].append(oid)
 	for x in _op_makes(op): e["ids"][x] = true

@@ -294,7 +294,7 @@ func _no_wave_rejections() -> void:
 		link.syncs().size() == before + 1 and ids(link.last_of("sync").oplog.ops) == surviving and ids(document.ops) == surviving)
 	check("the answer key describes the surviving actions", document.last_answer.ops_key == Document.ops_key(document.ops))
 	check("the root and dependent share one rejection reason",
-		m.ui_sync.text.begins_with("✗ rejected r2: bad") and m.ui_sync.text.contains("and 1 action that built on it"))
+		m.ui_sync.text.begins_with("✗ rejected Rect: bad") and m.ui_sync.text.contains("and 1 action that built on it"))
 	answer()
 	check("the unrelated action stays confirmed and the board stays visible",
 		document.confirmed_ids.has("r3") and node("b1").visible and ymin("b1") == 0.0)

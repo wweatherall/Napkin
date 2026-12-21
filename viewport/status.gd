@@ -102,6 +102,9 @@ func sync_failed(reason: String) -> void:
 
 func rejection(reason: String) -> void:
 	error("✗ rejected " + Document.readable_ids(reason))
+	if label != null:                                    # a fresh refusal flashes, so a repeat of the same text still looks new (H702)
+		label.modulate = Color(1, 1, 1, 0.3)
+		label.create_tween().tween_property(label, "modulate", Color.WHITE, 0.35)
 
 
 func clear_action_notes() -> void:

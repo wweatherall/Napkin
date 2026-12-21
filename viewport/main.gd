@@ -694,8 +694,7 @@ func _say_status(txt: String) -> void:
 
 
 func _say_rejection(txt: String) -> void:
-	rejections.reject_note = txt
-	rejections.last_reject_note = txt
+	rejections.note_refusal(txt)
 	feedback.record_rejection(txt)
 	status.rejection(txt)
 

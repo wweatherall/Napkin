@@ -39,6 +39,7 @@ func run() -> void:
 	await _save()
 	await _length()
 	await _restart()
+	await _refusal_clears()
 	var writers := _status_writers("res://", RegEx.create_from_string(
 		"\\b(?:ui_sync|status\\s*\\.\\s*label)\\s*\\.\\s*"
 		+ "(?:text\\s*\\+?=(?!=)|(?:set_text|add_theme_color_override|remove_theme_color_override)\\s*\\()"))
@@ -140,6 +141,18 @@ func _length() -> void:
 	harness._ok("the second length answer arrived", declined)
 	_line("the late length error leaves the rejection visible", "✗ rejected keep this refusal visible", ERROR)
 	m.rejections.reject_note = ""
+	m.rejections.last_reject_note = ""
+
+
+func _refusal_clears() -> void:
+	# H702: a refusal stays until the next action lands; the next confirmed action clears it.
+	m._say_rejection("Trim: Board 41 doesn't overlap Board 2")
+	_line("a refusal names the action, never its op id", "✗ rejected Trim: Board 41 doesn't overlap Board 2", ERROR)
+	m.doc.ops.append_array(harness._plank(9, Vector3(900, 500, 0), Vector3(100, 100, 18)))
+	m.doc.restore_counters()
+	m.doc.sync()
+	if await harness._wait_confirm():
+		_line("the next successful action clears the refusal", _confirmed(), CONFIRMED)
 	m.rejections.last_reject_note = ""
 
 

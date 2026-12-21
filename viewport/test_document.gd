@@ -1176,15 +1176,15 @@ func _init() -> void:
 	]
 	var alone: Dictionary = d.reject("pp1", "bad push", 1000)
 	check("an op rejected alone is its own root with its note",
-		alone == {"root": "pp1", "joined": false, "note": "pp1: bad push"} and d.rejected_ids("pp1") == ["pp1"])
+		alone == {"root": "pp1", "joined": false, "note": "New Board: bad push"} and d.rejected_ids("pp1") == ["pp1"])
 	var on_board: Dictionary = d.reject("r2", "unknown body", 2000)
 	check("a later op whose plane is on the rejected op's board joins it",
 		on_board["root"] == "pp1" and on_board["joined"]
-		and on_board["note"] == "pp1: bad push (and 1 action that built on it)"
+		and on_board["note"] == "New Board: bad push (and 1 action that built on it)"
 		and d.rejected_ids("pp1") == ["pp1", "r2"] and d.rejected_ids("r2").is_empty())
 	var indep: Dictionary = d.reject("pp2", "unrelated fail", 3000)
 	check("an independent op does not join an earlier rejection",
-		indep == {"root": "pp2", "joined": false, "note": "pp2: unrelated fail"} and d.rejected_ids("pp2") == ["pp2"])
+		indep == {"root": "pp2", "joined": false, "note": "New Board: unrelated fail"} and d.rejected_ids("pp2") == ["pp2"])
 	check("an unknown op id produces an empty rejection result", d.reject("nope", "missing", 3500).is_empty())
 
 	t = make(); d = t[0]
@@ -1200,11 +1200,11 @@ func _init() -> void:
 	check("an op naming a touched board in about joins the rejection",
 		touch_root["root"] == "pp_edit" and not touch_root["joined"]
 		and by_about["root"] == "pp_edit" and by_about["joined"]
-		and by_about["note"] == "pp_edit: face gone (and 1 action that built on it)"
+		and by_about["note"] == "Push Pull: face gone (and 1 action that built on it)"
 		and d.rejected_ids("pp_edit") == ["pp_edit", "r_about"])
 	var msg_only: Dictionary = d.reject("r_msg", "failed on 'b1' face", 2500)
 	check("an op quoting a touched board only in FreeCAD's message without about does not join",
-		msg_only == {"root": "r_msg", "joined": false, "note": "r_msg: failed on 'b1' face"}
+		msg_only == {"root": "r_msg", "joined": false, "note": "Rect: failed on 'b1' face"}
 		and d.rejected_ids("pp_edit") == ["pp_edit", "r_about"]
 		and d.rejected_ids("r_msg") == ["r_msg"])
 
@@ -1250,7 +1250,7 @@ func _init() -> void:
 	check("a push_pull inside a rejected make_assembly joins its rejection",
 		asm_root["root"] == "as1" and not asm_root["joined"]
 		and in_asm["root"] == "as1" and in_asm["joined"]
-		and in_asm["note"] == "as1: bad assembly (and 1 action that built on it)"
+		and in_asm["note"] == "Make Assembly: bad assembly (and 1 action that built on it)"
 		and d.rejected_ids("as1") == ["as1", "pp2"])
 
 	# --- H189: _op_makes and _op_refs agree with the worker's contracts ---
