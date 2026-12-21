@@ -175,6 +175,7 @@ func run() -> void:
 	await _check_face_edge_and_stick()
 	await _check_support_and_signs()
 	await _check_thin_face_over_ground()
+	await _check_vertical_frame_opening()
 
 
 func _check_amended_replay(id: String) -> void:
@@ -408,6 +409,39 @@ func _check_thin_face_over_ground() -> void:
 		"face of" in on_stile_tip and "face of" in near_tip and not "freestanding" in near_tip
 		and "freestanding on the ground" in far_tip,
 		[on_stile_tip, near_tip, far_tip])
+
+
+func _check_vertical_frame_opening() -> void:
+	"""H722 (William 223732): hovering inside an opening bounded by coplanar vertical stiles and rails
+	infers the vertical frame plane instead of reporting 'freestanding on the ground'."""
+	var ops := []
+	ops.append_array(harness._plank(1, Vector3(0, 0, 0), Vector3(127, 44.45, 1000)))        # left stile
+	ops.append_array(harness._plank(2, Vector3(527, 0, 0), Vector3(127, 44.45, 1000)))      # right stile
+	ops.append_array(harness._plank(3, Vector3(127, 0, 0), Vector3(400, 44.45, 127)))       # bottom rail
+	ops.append_array(harness._plank(4, Vector3(127, 0, 873), Vector3(400, 44.45, 127)))     # top rail
+	await harness._fresh("rect_frame_opening", ops, true)
+	await harness._view(Vector3(327, 0, 500), -8.0, -5.0, 2.2)
+	await harness._frames(2)
+	await harness.get_tree().physics_frame
+	m.set_tool("rect")
+	var tool = m.tools["rect"]
+	await harness._mouse_to(Vector3(327, 0, 500))
+	var opening_tip: String = tool.tip()
+	var opening_ok: bool = "in vertical frame plane (green)" in opening_tip and not "freestanding" in opening_tip
+	await harness._mouse_to(Vector3(-300, -300, 0))
+	var outside_tip: String = tool.tip()
+	var outside_ok: bool = "freestanding on the ground" in outside_tip
+	await harness._mouse_to(Vector3(327, 0, 500))
+	await harness._click(Vector3(327, 0, 500))
+	var in_plane: bool = tool.in_gesture() and absf(Vector3(tool.state.get("n", Vector3.ZERO)).y) > 0.999 and tool.state.get("on", "x") == ""
+	await harness._type("200, 150\n")
+	await harness._wait_confirm()
+	var op: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
+	harness._ok("H722: hovering inside a vertical frame opening infers its plane; outside stays ground; clicking draws vertically",
+		opening_ok and outside_ok and in_plane and op.get("type", "") == "rect"
+		and absf(_plane_of(op).y) > 0.999 and m.doc.confirmed_ids.has(op.get("id", ""))
+		and m.rejections.reject_note == "",
+		[opening_tip, outside_tip, tool.state, op, m.rejections.reject_note])
 
 
 func _move_screen(s: Vector2) -> void:

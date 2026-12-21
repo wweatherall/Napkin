@@ -98,6 +98,11 @@ static func support_text(p: Dictionary, face_name: String) -> String:
 	if not p.get("hit", false): return ""
 	if p.get("rect", "") != "": return "on a drawn profile"
 	if p.get("body", "") != "": return "on " + face_name
+	if p.get("frame_plane", false):
+		var n := Vector3(p["normal"]).abs()
+		if n.x > 0.999: return "in vertical frame plane (red)"
+		if n.y > 0.999: return "in vertical frame plane (green)"
+		return "in vertical frame plane"
 	return "freestanding on the ground" if absf(Vector3(p["normal"]).z) > 0.999 else "freestanding (plane through the point)"
 
 
@@ -550,8 +555,8 @@ func _pick_start(screen: Vector2) -> Dictionary:
 	if tilt.has_plane(): return tilt.pick_point(screen)
 	if lock.has("face") and not lock["face"].is_empty(): return _pick_on_face(screen, lock["face"])
 	var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
-	if not p.get("hit", false): return p
 	if lock.has("axis"):
+		if not p.get("hit", false): return p
 		var n := Geo.axis_vector(int(lock["axis"]))
 		if (p.get("body", "") != "" or p.get("rect", "") != "") and absf(Vector3(p["normal"]).dot(n)) > 0.999:
 			return p          # a face already square to the locked axis: draw on it
@@ -560,7 +565,14 @@ func _pick_start(screen: Vector2) -> Dictionary:
 		p["body"] = ""
 		p["rect"] = ""
 		return p
-	return _keep_face(p, screen)
+	if p.get("hit", false):
+		p = _keep_face(p, screen)
+		if p.get("body", "") != "" or p.get("rect", "") != "":
+			return p
+	var frame := _infer_frame_plane(screen)
+	if not frame.is_empty():
+		return ctx.pick.snap(frame, screen)
+	return p
 
 
 func _pick_on_face(screen: Vector2, face: Dictionary) -> Dictionary:
@@ -595,6 +607,70 @@ func _keep_face(p: Dictionary, screen: Vector2) -> Dictionary:
 	if near.is_empty() or not _on_face(f, near["point"]): return p
 	if not p.get("snap", "grid") in ["", "grid"] and near.get("body", "") != f["body"]: return p
 	return {"hit": true, "point": near["point"], "normal": f["normal"], "body": f["body"], "rect": "", "snap": near["kind"]}
+
+
+func _infer_frame_plane(screen: Vector2) -> Dictionary:
+	"""When the cursor is in an empty gap bounded by coplanar vertical board faces (e.g. a door frame opening),
+	infer that vertical plane so Rectangle doesn't fall back to the ground behind it (H722, William 223732)."""
+	var ray := ctx.pick.ray(screen)
+	var ro: Vector3 = ray["origin"]
+	var rd: Vector3 = ray["direction"]
+	if rd.length_squared() < 1e-8: return {}
+	var planes: Array = []   # [{"n": Vector3, "d": float, "tris": Array}]
+	for bid in ctx.model.body_ids():
+		if ctx.selection.is_hidden(bid): continue
+		var tris := ctx.model.triangles(bid)
+		for i in range(0, tris.size(), 3):
+			var a := tris[i]; var b := tris[i + 1]; var c := tris[i + 2]
+			var tn := (b - a).cross(c - a)
+			var tlen := tn.length()
+			if tlen < 1e-6: continue
+			tn /= tlen
+			if absf(tn.z) > 0.01: continue       # vertical faces only
+			if tn.dot(rd) >= -0.01: continue      # must face the camera
+			var d := tn.dot(a)
+			var found := -1
+			for j in planes.size():
+				var pl: Dictionary = planes[j]
+				if Vector3(pl["n"]).dot(tn) > 0.9999 and absf(float(pl["d"]) - d) < 0.5:
+					found = j
+					break
+			if found == -1:
+				planes.append({"n": Geo.clean_normal(tn), "d": d, "tris": [[a, b, c]]})
+			else:
+				planes[found]["tris"].append([a, b, c])
+	var best := {}
+	var best_t := INF
+	var v := Vector3(0, 0, 1)   # model space is Z-up
+	for pl in planes:
+		var n: Vector3 = pl["n"]
+		var den := rd.dot(n)
+		if den >= -1e-6: continue
+		var t: float = (float(pl["d"]) - ro.dot(n)) / den
+		if t <= 0.0 or t >= best_t: continue
+		var q: Vector3 = ro + rd * t
+		var u := n.cross(v).normalized()
+		var qu := q.dot(u)
+		var qv := q.dot(v)
+		var has_l := false; var has_r := false; var has_d := false; var has_u := false
+		for tri in pl["tris"]:
+			var u0: float = tri[0].dot(u); var v0: float = tri[0].dot(v)
+			var u1: float = tri[1].dot(u); var v1: float = tri[1].dot(v)
+			var u2: float = tri[2].dot(u); var v2: float = tri[2].dot(v)
+			var umin := minf(u0, minf(u1, u2)); var umax := maxf(u0, maxf(u1, u2))
+			var vmin := minf(v0, minf(v1, v2)); var vmax := maxf(v0, maxf(v1, v2))
+			if vmin <= qv and qv <= vmax:
+				if umax < qu: has_l = true
+				elif umin > qu: has_r = true
+			if umin <= qu and qu <= umax:
+				if vmax < qv: has_d = true
+				elif vmin > qv: has_u = true
+			if has_l and has_r and has_d and has_u:
+				break
+		if has_l and has_r and has_d and has_u:
+			best_t = t
+			best = {"hit": true, "point": q, "normal": n, "body": "", "rect": "", "frame_plane": true}
+	return best
 
 
 func _on_face(face: Dictionary, pt: Vector3) -> bool:
