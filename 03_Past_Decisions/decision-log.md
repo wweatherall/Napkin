@@ -547,6 +547,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | Open |
 | T538 | A rectangle, circle or polygon drawn on a board's face splits the face as Line's lines ... | Open |
 | T539 | William's to-do page as a work session: grouped by what he'll be doing (in the app, loo... | Open |
+| T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
 
 ## Tunables
 
