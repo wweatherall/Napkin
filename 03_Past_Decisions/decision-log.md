@@ -514,6 +514,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T494 | A tie that can't hold refuses the user's whole action instead of letting go (I77): Will... | Open |
 | T495 | Typed mixed fractions with a space don't parse: '56 5/16', '56 5/16"', '56 5/16 in' all... | Open |
 | T496 | Booleans are slow on William's door: 'freecad is still working on the bools; we might n... | Open |
+| T497 | Stopped chamfers and fillets: 'need a way to stop chamfer/fillet at intesection point' ... | Open |
 
 ## Tunables
 
