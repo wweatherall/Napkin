@@ -513,6 +513,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T504 | Trim panel: Cutter and Loses material lists with grab handles and a Cut button (I128); ... | On the board (H726) |
 | T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | On the board (H727) |
 | T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | On the board (H728) |
+| T509 | Follow-up bugs, batch 1: Move's drag on a sloped plane rounds in world axes (H350); a P... | Open |
 
 ## Tunables
 
