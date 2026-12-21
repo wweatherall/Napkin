@@ -37,7 +37,7 @@ One subject per decision; the Decisions column is generated.
 
 | Subject | Covers | Decisions |
 |---|---|---|
-| Product | What Shop Sketch is for and the feel it aims at. | I01, P04, P51 |
+| Product | What Shop Sketch is for and the feel it aims at. | I01, I134, P04, P51 |
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, A60, A62, A63, A64, A65, A66, A67, A68, A69, A70, A71, A72, I38, I42, I54, I55, I78, U01, U02, U03, U04, U06, U07, U08, U09, U10 |
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, A73, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105, I118, I119, I122, I128, I129, I131, I132 |
@@ -83,6 +83,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | ID | Decision | Status |
 |---|---|---|
 | I01 | Tool-first, no modes. | Active |
+| I134 | Napkin stays cross-platform, Linux included, for now (William, 2026-12-21): no macOS-on... | Active |
 | P04 | Product direction: fast, direct, SketchUp-like modelling with a real, editable FreeCAD ... | Active |
 | P51 | The app is named Napkin (replacing the working names Shop Sketch and FretchUp). | Active |
 
