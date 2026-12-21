@@ -16,7 +16,7 @@ FCSTD=examples/reference-models/3-reused-components/Lumber_coffee_table.FCStd \
 
 ## How Napkin builds documents today (for comparison)
 
-From `worker/CLAUDE.md`, `worker/move.py` and `worker/assembly.py`:
+From `worker/AGENTS.md`, `worker/move.py` and `worker/assembly.py`:
 - A board is one `PartDesign::Body` with a placed sketch (never attached to a generated face, A03), a `Pad`,
   then `Pad`/`Pocket` features with readable labels (`Board N`, `Push`, `Cut`).
 - A component is an `App::Part` holding member Bodies; copies are `App::Link`s to a definition kept in a

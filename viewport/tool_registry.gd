@@ -1,5 +1,5 @@
 extends RefCounted
-## The tool registry: every script in tools/ that declares a `TOOL` constant is a tool (see tools/CLAUDE.md).
+## The tool registry: every script in tools/ that declares a `TOOL` constant is a tool (see tools/AGENTS.md).
 ## main.gd builds the tools, the toolbar and the Tools menu from it; keys.gd maps the tool keys. Adding a tool is
 ## one new file in tools/: nothing shared lists the tools.
 ##

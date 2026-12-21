@@ -99,7 +99,7 @@ class BoardStepsActions:
     def remove_step(self, body, feat):
         """Take one shape step out of a Body: what was built on it is built on the step before it (a dress-up's edges
         are found again by geometry afterwards, `refind_rolled_back_dressups`), then its own drawing goes, then it
-        (what others depend on first, worker/CLAUDE.md)."""
+        (what others depend on first, worker/AGENTS.md)."""
         base = getattr(feat, "BaseFeature", None)
         for o in list(body.Group):
             if o is feat:

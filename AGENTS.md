@@ -4,8 +4,9 @@ A SketchUp-feel modeller over FreeCAD for woodworking: tool-first (no workbenche
 while the model stays a real, editable FreeCAD file with FreeCAD's drawings. Blender is for renders only.
 
 This guide is shared by every agent: Claude loads it through `CLAUDE.md`, Codex reads it directly, Gemini reads it
-through `GEMINI.md` (its differences). Folder guides (`worker/CLAUDE.md`, `viewport/CLAUDE.md`,
-`viewport/tools/CLAUDE.md`) apply to every agent too.
+through `GEMINI.md` (its differences). Folder guides (`worker/AGENTS.md`, `viewport/AGENTS.md`,
+`viewport/tools/AGENTS.md`) apply to every agent too: read the one
+for each folder you change (Claude loads it through a one-line `CLAUDE.md` beside it; Codex and Gemini open it).
 
 ## How the work is organised
 Napkin is built by an organization, comitatus, and this checkout sits in it (`comitatus/08_Code_Bases/Napkin`; a job
@@ -19,9 +20,9 @@ remote agents. A plain clone of Napkin without comitatus builds, runs and tests 
 tools and commit hook are missing.
 
 ## How it works
-Each part has its own guide, loaded when you work in that folder: `worker/CLAUDE.md` (the FreeCAD side: modules,
-how a model is built, sync and saving, FreeCAD's traps, worker tests), `viewport/CLAUDE.md` (Godot: drafts,
-confirmed meshes, the worker link, typed values, drawing rules, viewport tests) and `viewport/tools/CLAUDE.md`
+Each part has its own guide, loaded when you work in that folder: `worker/AGENTS.md` (the FreeCAD side: modules,
+how a model is built, sync and saving, FreeCAD's traps, worker tests), `viewport/AGENTS.md` (Godot: drafts,
+confirmed meshes, the worker link, typed values, drawing rules, viewport tests) and `viewport/tools/AGENTS.md`
 (the tool interface and how a tool makes an action). `docs/protocol.md` is the window-worker protocol.
 - `viewport/` (Godot 4.6) draws every action at once as a draft and sends the op list to the worker; FreeCAD
   catches up and the real mesh replaces the draft, with the confirmation wave (W01–W09).
@@ -63,5 +64,5 @@ test fails) is in [docs/testing.md](docs/testing.md).
 - Where the viewport predicts what FreeCAD will compute, a test compares the two answers (P21).
 - A comment names a feature or hook, not the list of its users ("a tool with `accepts_idle`", not "Polygon
   alone"): a list goes stale with the next tool, and a search finds the users (William, 2026-12-21).
-- Rules for one part live in its guide: drawing and test-mode rules in `viewport/CLAUDE.md`, FreeCAD's traps in
-  `worker/CLAUDE.md`, the tool interface in `viewport/tools/CLAUDE.md`. Change them there.
+- Rules for one part live in its guide: drawing and test-mode rules in `viewport/AGENTS.md`, FreeCAD's traps in
+  `worker/AGENTS.md`, the tool interface in `viewport/tools/AGENTS.md`. Change them there.

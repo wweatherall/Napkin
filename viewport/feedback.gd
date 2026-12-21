@@ -694,7 +694,7 @@ func _capture_state() -> Dictionary:
 	var measure = m.get("measure") if _measure == null else _measure   # main makes measure after feedback (main.gd:68, :74)
 	var rig = m.get("camera_rig")
 	var camera := {}
-	if rig != null:   # what a test sets to see the same view (viewport/CLAUDE.md, camera_rig.gd)
+	if rig != null:   # what a test sets to see the same view (viewport/AGENTS.md, camera_rig.gd)
 		camera = {"target": [rig.target.x, rig.target.y, rig.target.z], "yaw_deg": rad_to_deg(rig.yaw),
 			"pitch_deg": rad_to_deg(rig.pitch), "dist": rig.dist}
 	return {

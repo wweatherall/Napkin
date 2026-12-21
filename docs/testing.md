@@ -2,7 +2,7 @@
 
 How Napkin's tests run. The project guide (`AGENTS.md`) keeps the short version: quick test after every change,
 covering tests at merge, the rest at night (P98). Which tests exist and what they cover: the folder guides
-(`worker/CLAUDE.md`, `viewport/CLAUDE.md`, `viewport/tools/CLAUDE.md`). Each script is listed in `tools/README.md`.
+(`worker/AGENTS.md`, `viewport/AGENTS.md`, `viewport/tools/AGENTS.md`). Each script is listed in `tools/README.md`.
 
 ## Two kinds of test (P07)
 - Feature tests check Napkin's answers against FreeCAD with no window: `tools/TEST_WITHOUT_THE_APP.sh` runs them all

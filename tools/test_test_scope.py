@@ -90,7 +90,9 @@ TOOLS_FILES = [
     "AGENTS.md",
     "GEMINI.md",
     "README.txt",
+    "worker/AGENTS.md",
     "worker/CLAUDE.md",            # folder guides are docs too (William, 2026-12-10)
+    "viewport/tools/AGENTS.md",
     "viewport/tools/CLAUDE.md",
     "docs/testing.md",
     "viewport/demos/fit_detach_demo.gd",

@@ -1,7 +1,7 @@
 # Running the viewport directly
 
 See [README.txt](../README.txt) for setup, controls, model saving and user-visible feedback.
-For development rules and tests, read [CLAUDE.md](CLAUDE.md).
+For development rules and tests, read [AGENTS.md](AGENTS.md).
 
 Open this folder in Godot and press Play, or run from the repository root:
 

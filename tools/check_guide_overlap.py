@@ -18,8 +18,8 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-GUIDES = ("AGENTS.md", "docs/testing.md", "worker/CLAUDE.md",
-          "viewport/CLAUDE.md", "viewport/tools/CLAUDE.md", "docs/protocol.md", "tools/README.md")
+GUIDES = ("AGENTS.md", "docs/testing.md", "worker/AGENTS.md",
+          "viewport/AGENTS.md", "viewport/tools/AGENTS.md", "docs/protocol.md", "tools/README.md")
 BREAK = re.compile(r"^\s*(#|[-*+] |\d+[.)] |\||>|$)")
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 WORD = re.compile(r"[a-z0-9_]+")
