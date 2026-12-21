@@ -554,7 +554,9 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T481 | The status line keeps showing an old refusal during later successful actions, so a fres... | Done |
 | T483 | The hopper picture run from comitatus shows an empty queue: render_root takes the folde... | Done |
 | T484 | Investigation tools from the H703 digest: replay_bundle.py prints volumes and each refu... | Done |
+| T486 | Engine fixes from the H703 digest: digest_brief says Work items live in the code base's... | Done |
 | T488 | Snapping on William's door (2026-12-20): 'should snap at intersection of grid and tape ... | Done |
+| T489 | William's door (2026-12-20): a property edit of a sketch constraint (Sketch002 Constrai... | Done |
 
 ## Details
 
