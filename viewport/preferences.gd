@@ -5,15 +5,19 @@ extends RefCounted
 ## `DEFAULTS` (`units.default` and feel tunables) and `RANGES` (`RELEASE_DEG` never below `INFER_DEG`); `load_from`
 ## keeps last good values for unusable files/keys; `changed_on_disk` is a stat-only poll (0.5 s Timer in main.gd);
 ## `write_defaults` never overwrites. Live values sit as static vars in inference.gd/tools/tool.gd and vars in camera_rig.gd.
-## Entry points: load_from, changed_on_disk, write_defaults, DEFAULTS, RANGES.
+## `layout()` lists every preference with its group and description for the Preferences window (H700).
+## Entry points: load_from, changed_on_disk, write_defaults, values, layout, value_at, DEFAULTS, RANGES.
 
 const Units := preload("res://units.gd")
 
 const DEFAULTS := {
+	# group: Output
 	"slicers": ["UltiMaker Cura", "PrusaSlicer", "OrcaSlicer", "Bambu Studio", "BambuStudio", "Creality Print"],  # [slicers; Preferences]: App names tried in this order to open a 3MF (D03: Cura first). (H546)
+	# group: Units
 	"units": {
 		"default": null,  # tunable [units.default; Preferences]: Default display units for new models. (I63)
 	},
+	# group: Ties
 	# H699 (I125): how boards drawn against other boards tie to them. A switch changes what new actions do; ties
 	# already made stay until untied. The worker keeps the same defaults (plane_fit.TIE_SWITCHES).
 	"ties": {
@@ -26,9 +30,11 @@ const DEFAULTS := {
 		"property_edit_unties": true,  # tunable [ties.property_edit_unties; Preferences]: Editing a tied size (Properties, Push/Pull) unties that end; off, the end goes back to its face. (I125)
 		"move_snap_ties": false,  # tunable [ties.move_snap_ties; Preferences]: Moving a board face to face (or corner to corner) with another ties it as if drawn there. (I125)
 	},
+	# group: Snapping
 	"tuning": {
 		"SNAP_PT": 14.0,  # tunable [SNAP_PT; Preferences]: Point snap radius on screen, points. (I03)
 		"EDGE_PT": 8.0,  # tunable [EDGE_PT; Preferences]: Line/grid snap radius on screen, points. (I18)
+		# group: Feel
 		"INFER_DEG": 8.0,  # tunable [INFER_DEG; Preferences]: Drag within this many degrees of an axis's on-screen direction to stick to it. (I18)
 		"RELEASE_DEG": 12.0,  # tunable [RELEASE_DEG; Preferences]: Angle at which an inferred axis lets go (bigger than INFER_DEG so it doesn't flicker). (I18)
 		"DRAG_PT": 6.0,  # tunable [DRAG_PT; Preferences]: Rectangle, Push/Pull, Move: the cursor moving this far (points) with the button down makes it a drag (ends on release). (I43)
@@ -36,10 +42,14 @@ const DEFAULTS := {
 		"ARC_TANGENT_PT": 28.0,  # tunable [ARC_TANGENT_PT; Preferences]: How far, on screen in points, an arc's tangent end and tangent bulge at a corner (and the same-as-last start) catch the cursor. (I88)
 		"TRACKPAD_PX": 33.0,  # tunable [TRACKPAD_PX; Preferences]: Trackpad speed during orbit and pan. (I22)
 		"ZOOM_STEP": 0.88,  # tunable [ZOOM_STEP; Preferences]: Zoom per notch of a mouse wheel. Smooth-scrolling mice add up to the same per notch. (I30)
+		# group: Snapping
 		"GRID": 10.0,  # tunable [GRID; Preferences]: Grid snap step in millimetres. Its built-in value follows the displayed grid. (I03, I03b)
+		# group: Toolbar
 		"TOOLBAR_ICON_PT": 30,  # tunable [TOOLBAR_ICON_PT; Preferences]: Toolbar icon size in points; the icons are redrawn and the bars grow at once when preferences.json changes. (I96, H327)
+		# group: Ties
 		"TIE_LOCK_MS": 280,  # tunable [TIE_LOCK_MS; Preferences]: Milliseconds the tie gesture holds before locking. (I86, H343)
 		"TIE_CRUMBLE_MS": 450,  # tunable [TIE_CRUMBLE_MS; Preferences]: Milliseconds the tie crumbles when removed. (I86)
+		# group: Axes
 		"AXIS_GAP_FRAC": 0.1,  # tunable [AXIS_GAP_FRAC; Preferences]: Width of each negative-axis gap as a fraction of its grid step. Zero draws solid axes. (T327)
 	},
 }
@@ -245,6 +255,101 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 		"problems": problems,
 		"changed": changed,
 	}
+
+
+func values() -> Dictionary:
+	"""The last good values, in the same shape as DEFAULTS ({slicers, units, tuning, ties})."""
+	return _values.duplicate(true)
+
+
+static func layout() -> Array:
+	"""Every preference in DEFAULTS order (H700): {path, key, kind, range, group, description, default}. `path` is what
+	write_preference takes: ["tuning", "SNAP_PT"], ["units", "default"], ["ties", "corner"] or ["slicers"]. The group
+	is the last `# group: X` line above the key (Other when none); the description is its tunable marker's text.
+	Both come from this file's own comments, so a key added to DEFAULTS shows up with no window code."""
+	var notes := _source_notes()
+	var out: Array = []
+	for section in DEFAULTS:
+		var v = DEFAULTS[section]
+		if typeof(v) == TYPE_DICTIONARY:
+			for key in v:
+				out.append(_layout_entry(section, key, v[key], notes))
+		else:
+			out.append(_layout_entry(section, "", v, notes))
+	return out
+
+
+static func value_at(values: Dictionary, path: Array) -> Variant:
+	"""The value at a layout path in a values dictionary (null when absent)."""
+	var v: Variant = values
+	for k in path:
+		if typeof(v) != TYPE_DICTIONARY or not v.has(k):
+			return null
+		v = v[k]
+	return v
+
+
+static func _layout_entry(section: String, key: String, default_value: Variant, notes: Dictionary) -> Dictionary:
+	var label := _note_label(section, key)
+	var note: Dictionary = notes.get(label, {})
+	var kind := "list"
+	var spec := {}
+	if key == "":
+		kind = "list"
+	elif section == "units":
+		kind = "units"
+	elif section == "ties":
+		kind = "bool"
+	else:
+		kind = "number"
+		spec = RANGES[key]
+	var path: Array = [section] if key == "" else [section, key]
+	return {
+		"path": path,
+		"key": key if key != "" else section,
+		"kind": kind,
+		"range": spec,
+		"group": note.get("group", "Other"),
+		"description": note.get("description", ""),
+		"default": default_value,
+	}
+
+
+static func _note_label(section: String, key: String) -> String:
+	if key == "":
+		return section
+	return key if section == "tuning" else section + "." + key
+
+
+static func _source_notes() -> Dictionary:
+	"""Group and description per preference label, read from this file's DEFAULTS block. Empty when the source isn't
+	there (an exported build): every key then lands under Other with no description."""
+	var out := {}
+	var f := FileAccess.open("res://preferences.gd", FileAccess.READ)
+	if f == null:
+		return out
+	var text := f.get_as_text()
+	f.close()
+	var group_re := RegEx.create_from_string(r"^\s*#\s*group:\s*(.+?)\s*$")
+	var marker_re := RegEx.create_from_string(r"#\s*(?:tunable\s*)?\[([^\];]+)[^\]]*\]:\s*(.+?)\s*(?:\(([^()]+)\))?\s*$")
+	var group := "Other"
+	var in_defaults := false
+	for line in text.split("\n"):
+		if line.begins_with("const DEFAULTS"):
+			in_defaults = true
+			continue
+		if not in_defaults:
+			continue
+		if line.begins_with("}"):
+			break
+		var g := group_re.search(line)
+		if g:
+			group = g.get_string(1)
+			continue
+		var m := marker_re.search(line)
+		if m:
+			out[m.get_string(1).strip_edges()] = {"group": group, "description": m.get_string(2)}
+	return out
 
 
 func changed_on_disk(path: String) -> bool:

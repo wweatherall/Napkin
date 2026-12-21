@@ -505,7 +505,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T470 | Live fit while drawing: a rail or panel snapped between two stiles keeps fitting them w... | Open |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
-| T477 | A Preferences window in the app (William, 2026-12-20: 'the preferences window in the ap... | On the board (H700) |
+| T477 | A Preferences window in the app (William, 2026-12-20: 'the preferences window in the ap... | Open |
 | T478 | Trim with a row as cutter fails outright when one member overlaps no target ('Board 41 ... | Open |
 | T479 | Trim with several tenons as cutters into a stile that already has dados refuses 'would ... | Open |
 | T480 | Make Unique on a panel that was a Trim cutter undid its groove in the stile once, but n... | Open |

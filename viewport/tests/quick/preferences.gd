@@ -10,6 +10,7 @@ const Tool := preload("res://tools/tool.gd")
 const CameraRig := preload("res://camera_rig.gd")
 const Preferences := preload("res://preferences.gd")
 const Units := preload("res://units.gd")
+const Ties := preload("res://ties.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
@@ -261,6 +262,101 @@ func run() -> void:
 		harness._ok("Napkin > Preferences… exists in application menu with ⌘,", found, detail)
 	else:
 		harness._ok("Napkin > Preferences… menu check (SKIP: no global menu)", true)
+
+	# 9. H700: the Preferences window. Every DEFAULTS key has a row with its group and description; a change writes
+	# one key and applies it at once; Reset removes the key; a hand edit moves the controls; an unreadable file is never
+	# rewritten; the units field and the slicers list write too.
+	var win_path := m.doc.out_dir.path_join("quick_preferences_window.json")
+	DirAccess.remove_absolute(win_path)
+	m.live_prefs.prefs = Preferences.new()
+	m.live_prefs.preferences_path = win_path
+	m._open_preferences()
+	var win = m.live_prefs._window
+	var leaves := 0
+	var all_keys := 0
+	var unnamed := []
+	for e in Preferences.layout():
+		leaves += 1
+		if e["group"] == "Other" or String(e["description"]).is_empty():
+			unnamed.append(e["key"])
+	for sec in Preferences.DEFAULTS:
+		all_keys += Preferences.DEFAULTS[sec].size() if typeof(Preferences.DEFAULTS[sec]) == TYPE_DICTIONARY else 1
+	harness._ok("the window has a row for every DEFAULTS key, each with its group and description from preferences.gd",
+		win != null and win.visible and leaves == all_keys and unnamed.is_empty(), [leaves, all_keys, unnamed])
+
+	var spin: SpinBox = win.control("tuning.SNAP_PT")
+	spin.value = 20
+	var d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
+	harness._ok("a change in the window writes that one key and applies it at once",
+		typeof(d) == TYPE_DICTIONARY and d.has("tuning") and d["tuning"].keys() == ["SNAP_PT"]
+		and is_equal_approx(Inference.snap_pt, 20.0) and m.ui_sync.text == "Preferences: SNAP_PT 20",
+		[d, Inference.snap_pt, m.ui_sync.text])
+
+	var corner: CheckButton = win.control("ties.corner")
+	corner.button_pressed = false
+	d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
+	harness._ok("a switch in the window writes true/false for its tie and applies it",
+		d["ties"]["corner"] == false and Ties.switches["corner"] == false, [d, Ties.switches["corner"]])
+
+	win.reset_row("tuning.SNAP_PT")
+	d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
+	harness._ok("Reset removes the key so the built-in value applies again, and the field shows it",
+		not d["tuning"].has("SNAP_PT") and is_equal_approx(Inference.snap_pt, Inference.SNAP_PT)
+		and is_equal_approx(spin.value, Inference.SNAP_PT), [d, spin.value])
+
+	var f := FileAccess.open(win_path, FileAccess.WRITE)
+	f.store_string("{\"tuning\": {\"ZOOM_STEP\": 0.8}, \"ties\": {\"corner\": true}}\n")
+	f.close()
+	m.live_prefs._load_preferences(false)
+	harness._ok("a hand edit of the file moves the window's controls",
+		is_equal_approx(win.control("tuning.ZOOM_STEP").value, 0.8) and win.control("ties.corner").button_pressed,
+		[win.control("tuning.ZOOM_STEP").value])
+
+	f = FileAccess.open(win_path, FileAccess.WRITE)
+	f.store_string("{broken")
+	f.close()
+	m._say_status("unchanged")
+	m.live_prefs._load_preferences(false)
+	var refused: String = m.live_prefs.write_preference(["tuning", "SNAP_PT"], 25.0)
+	harness._ok("a file that doesn't parse is never rewritten by the window",
+		refused.begins_with("preferences.json isn't readable") and FileAccess.get_file_as_string(win_path) == "{broken",
+		[refused])
+
+	f = FileAccess.open(win_path, FileAccess.WRITE)
+	f.store_string("{}\n")
+	f.close()
+	m.live_prefs._load_preferences(false)
+	var units_edit: LineEdit = win.control("units.default")
+	units_edit.text = "in-frac:1/16"
+	units_edit.text_submitted.emit(units_edit.text)
+	d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
+	harness._ok("the units field writes a valid units setting",
+		d["units"]["default"] == "in-frac:1/16" and m.measure.pref_default_units == "in-frac:1/16", [d])
+	units_edit.text = "nonsense"
+	units_edit.text_submitted.emit("nonsense")
+	harness._ok("an invalid units setting is refused and the field goes back to the file's value",
+		units_edit.text == "in-frac:1/16" and not FileAccess.get_file_as_string(win_path).contains("nonsense"),
+		units_edit.text)
+
+	var slicer_box: VBoxContainer = win.control("slicers")
+	var before_rows := slicer_box.get_child(0).get_child_count()
+	slicer_box.find_child("Add", true, false).pressed.emit()
+	var new_row: Node = slicer_box.get_child(0).get_child(before_rows)
+	var new_edit: LineEdit = new_row.get_child(0)
+	new_edit.text = "Napkin Test Slicer"
+	new_edit.text_submitted.emit(new_edit.text)
+	d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
+	harness._ok("the slicers list writes the added app and the menus take it",
+		d["slicers"].has("Napkin Test Slicer") and m.menus.slicers.has("Napkin Test Slicer"),
+		[d.get("slicers", null), m.menus.slicers])
+	win.reset_row("slicers")
+	harness._ok("Reset on the slicers list puts the built-in list back",
+		m.menus.slicers == Preferences.DEFAULTS["slicers"], m.menus.slicers)
+	win.reset_row("units.default")
+	win.hide()
+	win.queue_free()
+	m.live_prefs._window = null
+	DirAccess.remove_absolute(win_path)
 
 	# Cleanup: stop poll timer, remove temp file, restore built-in defaults and test units for any later section.
 	if m.live_prefs._prefs_timer != null:

@@ -2,13 +2,16 @@ extends RefCounted
 ## Live preferences (I63, T111): loads, watches and applies user://preferences.json to live tunables and default units.
 ## `m.live_prefs`; main forwards `PREFERENCES_PATH`, `PREFERENCES_KEY`; tests use `m.live_prefs.preferences_path`, `.prefs`, `._prefs_timer`,
 ## `_init_preferences`, `_start_preferences`, `_apply_preferences`, and `_open_preferences` so menus and tests don't change.
-## Entry points: _init_preferences, _start_preferences, _apply_preferences, _open_preferences.
+## The Preferences window (H700, preferences_window.gd) opens from _open_preferences; it writes through write_preference,
+## which edits one key of preferences.json and applies the file at once. open_file opens the raw file (its button).
+## Entry points: _init_preferences, _start_preferences, _apply_preferences, _open_preferences, write_preference, open_file.
 
 const Inference := preload("res://inference.gd")
 const Preferences := preload("res://preferences.gd")
 const Tool := preload("res://tools/tool.gd")
 const Ties := preload("res://ties.gd")
 const Grid := preload("res://grid.gd")
+const PreferencesWindow := preload("res://preferences_window.gd")
 
 const PREFERENCES_PATH := "user://preferences.json"
 const PREFERENCES_KEY := KEY_MASK_META | KEY_COMMA
@@ -18,6 +21,7 @@ var preferences_path := PREFERENCES_PATH
 var prefs := Preferences.new()
 var _prefs_timer: Timer
 var _startup_prefs_problem := ""
+var _window: Window = null          # the Preferences window, made on first open (H700)
 
 
 func _init(main = null) -> void:
@@ -54,6 +58,8 @@ func _load_preferences(at_start: bool) -> void:
 	var res := prefs.load_from(preferences_path, m.line_scale if m != null else 1.0)
 	_apply_preferences(res["values"])
 	var msg := _preferences_status(res, at_start)
+	if _window != null and is_instance_valid(_window):
+		_window.sync(prefs.values(), msg)
 	if msg != "":
 		m._say_status(msg)
 		if at_start and not m.doc.opened and not res["problems"].is_empty():
@@ -136,6 +142,48 @@ func _live_tuning(key: String) -> float:
 
 
 func _open_preferences() -> void:
+	"""Napkin > Preferences… (⌘,): the Preferences window (H700), shown with the file's current values."""
+	if _window == null or not is_instance_valid(_window):
+		_window = PreferencesWindow.new(self)
+		m.add_child(_window)
+	_window.sync(prefs.values(), "")
+	_window.popup_centered(Vector2i(560, 600))
+
+
+func write_preference(path: Array, value: Variant, remove := false) -> String:
+	"""Set one preference in preferences.json (or with remove, delete its key so the default applies) and apply the
+	file at once, as the watcher would (H700). Returns "" when written, else why it was refused. A file that doesn't
+	parse is never rewritten: the window leaves it for the person to fix."""
+	var data := {}
+	if FileAccess.file_exists(preferences_path):
+		var json := JSON.new()
+		if json.parse(FileAccess.get_file_as_string(preferences_path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
+			return "preferences.json isn't readable, so the window didn't change it; fix it or use Open the file"
+		data = json.data
+	var holder: Dictionary = data
+	for i in path.size() - 1:
+		var k = path[i]
+		if typeof(holder.get(k)) != TYPE_DICTIONARY:
+			if remove:
+				return ""
+			holder[k] = {}
+		holder = holder[k]
+	var leaf = path[path.size() - 1]
+	if remove:
+		holder.erase(leaf)
+	else:
+		holder[leaf] = value
+	var f := FileAccess.open(preferences_path, FileAccess.WRITE)
+	if f == null:
+		return "Couldn't write preferences.json: %s" % error_string(FileAccess.get_open_error())
+	f.store_string(JSON.stringify(data, "  ") + "\n")
+	f.close()
+	_load_preferences(false)
+	return ""
+
+
+func open_file() -> void:
+	"""Open preferences.json in the default editor, writing the defaults first when it doesn't exist (the old ⌘, path)."""
 	var err := prefs.write_defaults(preferences_path)
 	if err != OK and err != ERR_ALREADY_EXISTS:
 		m._say_status("Couldn't write preferences.json: %s" % error_string(err))
