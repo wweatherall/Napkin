@@ -508,6 +508,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T493 | your call: in Trim's preview (box selection, H694), what should clicking a board do? | Open |
 | T499 | your call: should '56-5/16' read as 56 5/16 (a woodworker's hyphen)? | Open |
 | T500 | A companion branch whose only comitatus conflicts are in generated records (05_Jobs/<co... | Open |
+| T501 | Generated-record conflicts merge themselves: when a job's comitatus companion conflicts... | Open |
 
 ## Tunables
 
