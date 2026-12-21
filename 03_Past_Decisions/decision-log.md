@@ -512,6 +512,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T492 | A job taken while a batch sits merged but not yet gated on main branches from that batc... | On the board (H713) |
 | T493 | your call: in Trim's preview (box selection, H694), what should clicking a board do? | Open |
 | T494 | A tie that can't hold refuses the user's whole action instead of letting go (I77): Will... | Open |
+| T495 | Typed mixed fractions with a space don't parse: '56 5/16', '56 5/16"', '56 5/16 in' all... | Open |
 
 ## Tunables
 
