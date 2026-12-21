@@ -560,6 +560,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T487 | Ties in use, from William's door (2026-12-20 20:17-20:24): a tied board's Properties va... | Done |
 | T488 | Snapping on William's door (2026-12-20): 'should snap at intersection of grid and tape ... | Done |
 | T489 | William's door (2026-12-20): a property edit of a sketch constraint (Sketch002 Constrai... | Done |
+| T495 | Typed mixed fractions with a space don't parse: '56 5/16', '56 5/16"', '56 5/16 in' all... | Done |
 
 ## Details
 

@@ -509,7 +509,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T492 | A job taken while a batch sits merged but not yet gated on main branches from that batc... | On the board (H713) |
 | T493 | your call: in Trim's preview (box selection, H694), what should clicking a board do? | Open |
 | T494 | A tie that can't hold refuses the user's whole action instead of letting go (I77): Will... | On the board (H714) |
-| T495 | Typed mixed fractions with a space don't parse: '56 5/16', '56 5/16"', '56 5/16 in' all... | Open |
 | T496 | Booleans are slow on William's door: 'freecad is still working on the bools; we might n... | On the board (H716) |
 | T497 | Stopped chamfers and fillets: 'need a way to stop chamfer/fillet at intesection point' ... | On the board (H717) |
 | T498 | William's door must keep building: a scripted replay of his own actions from his model'... | On the board (H719) |

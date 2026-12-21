@@ -135,7 +135,8 @@ def main() -> int:
         return 0
 
     width = max(len("TOTAL"), max(len(r[0]) for r in rows))
-    print(f"{'file':<{width}}  {'main':>6}  {'branch':>6}  {'delta':>6}")
+    base_label = args.base if len(args.base) <= 10 else args.base[:8]
+    print(f"{'file':<{width}}  {base_label:>6}  {'branch':>6}  {'delta':>6}")
     total_before = 0
     total_after = 0
     for path, before, after, delta in rows:
