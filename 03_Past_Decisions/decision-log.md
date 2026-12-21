@@ -507,7 +507,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
-| T502 | Stopped chamfers and fillets at a corner: two edges of one board meeting at a corner, e... | Open |
+| T502 | Stopped chamfers and fillets at a corner: two edges of one board meeting at a corner, e... | On the board (H725) |
 
 ## Tunables
 
