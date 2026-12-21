@@ -510,6 +510,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 | T491 | When a batch's gate fails, MERGE_THE_BATCH should find the job that broke it (run the f... | On the board (H713) |
 | T492 | A job taken while a batch sits merged but not yet gated on main branches from that batc... | Open |
+| T493 | your call: in Trim's preview (box selection, H694), what should clicking a board do? | Open |
 
 ## Tunables
 
