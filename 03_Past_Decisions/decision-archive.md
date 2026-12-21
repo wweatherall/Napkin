@@ -560,8 +560,12 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T487 | Ties in use, from William's door (2026-12-20 20:17-20:24): a tied board's Properties va... | Done |
 | T488 | Snapping on William's door (2026-12-20): 'should snap at intersection of grid and tape ... | Done |
 | T489 | William's door (2026-12-20): a property edit of a sketch constraint (Sketch002 Constrai... | Done |
+| T491 | When a batch's gate fails, MERGE_THE_BATCH should find the job that broke it (run the f... | Done |
+| T492 | A job taken while a batch sits merged but not yet gated on main branches from that batc... | Done |
 | T494 | A tie that can't hold refuses the user's whole action instead of letting go (I77): Will... | Done |
 | T495 | Typed mixed fractions with a space don't parse: '56 5/16', '56 5/16"', '56 5/16 in' all... | Done |
+| T497 | Stopped chamfers and fillets: 'need a way to stop chamfer/fillet at intesection point' ... | Done |
+| T498 | William's door must keep building: a scripted replay of his own actions from his model'... | Done |
 
 ## Details
 

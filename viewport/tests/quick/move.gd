@@ -174,6 +174,7 @@ func run() -> void:
 	await _check_tilted_face()
 	await _check_tab_snap_cycling()
 	await _mirror_middle_with_axis_lock()
+	await _check_h720_snap_cues_and_divide()
 	await _test_follower_predictions()
 
 
@@ -977,8 +978,8 @@ func _mirror_middle_with_axis_lock() -> void:
 	await harness._drag_to(Vector3(150, 10, 18), 6)
 	harness._ok("with the red axis locked, pointing at b1's middle snaps the plane there",
 		tool.state.get("lock_mode", "") == "axis" and tool.state.get("mir_face", "") == harness.id("b1") and tool.state.get("mir_middle", false)
-		and m.ui_tip.text.contains("middle of"),
-		[tool.state.get("lock_mode", ""), tool.state.get("mir_face", ""), m.ui_tip.text])
+		and m.ui_tip.text.contains("middle of") and m.pres.marker_snap == "midpoint",
+		[tool.state.get("lock_mode", ""), tool.state.get("mir_face", ""), m.ui_tip.text, m.pres.marker_snap])
 	await harness._press()
 	await harness._wait_wave()
 	var ids: Array = harness._shown_ids()
@@ -986,6 +987,74 @@ func _mirror_middle_with_axis_lock() -> void:
 	var bb: Array = harness._bbox(made) if made != "" else []
 	harness._ok("the tenon's copy lands at b1's other end: x -40..0", bb.size() == 6 and absf(bb[0] + 40.0) < 0.01 and absf(bb[3]) < 0.01,
 		[ids, bb, m.doc.ops.back().get("plane", {})])
+
+
+func _check_h720_snap_cues_and_divide() -> void:
+	# 1. H720 (223057): Mirror across another board's middle shows midpoint marker even when holding another snap mode.
+	await harness._fresh("h720_mirror_mid_cue",
+		harness._plank(1, Vector3.ZERO, Vector3(300, 50, 18)) + harness._plank(2, Vector3(300, 15, 4), Vector3(40, 20, 10)))
+	await harness._view(Vector3(160, 25, 18), -25, -50, 1.2)
+	await harness.get_tree().physics_frame
+	var tool = m.tools["move"]
+	m.set_tool("move"); tool.reset()
+	await harness._grab(Vector3(320, 25, 14))
+	await harness._key(KEY_ALT)
+	await harness._key(KEY_M)
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(150, 10, 18), 6)
+	var mid_snap_default: String = m.pres.marker_snap
+	await harness._key(KEY_TAB)
+	await harness._drag_to(Vector3(150, 10, 18), 2)
+	var mid_snap_tab: String = m.pres.marker_snap
+	var mid_flag: bool = tool.state.get("mir_middle", false)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("H720 (223057): Mirror on another board's middle shows midpoint marker cue (not plain grey)",
+		mid_snap_default == "midpoint" and mid_flag and mid_snap_tab != "",
+		[mid_snap_default, mid_flag, mid_snap_tab])
+
+	# 2. H720 (223256): Axis-locked Move holding outside face preserves target midpoint marker and places dot on target.
+	await harness._fresh("h720_axis_lock_marker",
+		harness._plank(1, Vector3(0, 0, 0), Vector3(40, 40, 18)) + harness._plank(2, Vector3(100, 120, 0), Vector3(80, 40, 18)))
+	await harness._view(Vector3(90, 80, 18), -30, -45, 1.4)
+	await harness.get_tree().physics_frame
+	m.set_tool("move"); tool.reset()
+	await harness._grab(Vector3(0, 20, 18))
+	await harness._key(KEY_RIGHT)
+	await harness._key(KEY_TAB); await harness._key(KEY_TAB); await harness._key(KEY_TAB)
+	await harness._drag_to(Vector3(140, 120, 18), 6)
+	var locked_kind: String = m.move_state.get("kind", "")
+	var locked_snap: String = m.pres.marker_snap
+	var marker_at_target: bool = m.marker.visible and m.marker.position.distance_to(Main.m2g(Vector3(140, 120, 18))) < 0.001
+	await harness._key(KEY_ESCAPE)
+	harness._ok("H720 (223256): axis-locked Move holding outside face keeps midpoint marker at target point",
+		locked_kind == "midpoint" and locked_snap == "midpoint" and marker_at_target,
+		[locked_kind, locked_snap, marker_at_target, m.marker.position])
+
+	# 3. H720 (224056): typing /2 after a plain (non-copy) Move moves the board halfway.
+	await harness._fresh("h720_plain_move_divide", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)))
+	await harness._view(Vector3(120, 25, 0), -30, -45, 1.5)
+	await harness.get_tree().physics_frame
+	var b1 := harness.id("b1")
+	m.set_tool("move"); tool.reset()
+	await harness._grab(Vector3(0, 25, 18))
+	await harness._key(KEY_RIGHT)
+	await harness._drag_to(Vector3(100, 25, 18), 6)
+	await harness._type("100\n")
+	await harness._wait_wave()
+	var after_move := harness._bbox(b1)
+	await _type_measurement("/2")
+	await harness._wait_wave()
+	var after_half := harness._bbox(b1)
+	var half_op: Dictionary = m.doc.ops.back()
+	harness._ok("H720 (224056): /2 after a plain non-copy Move amends it to halfway (50 mm, no duplicate)",
+		harness._shown_ids().size() == 1 and not half_op.get("copy", true)
+		and is_equal_approx(after_move[0], 100.0) and is_equal_approx(after_half[0], 50.0),
+		[harness._shown_ids(), after_move, after_half, half_op])
+	await _type_measurement("x2")
+	await harness._wait_wave()
+	harness._ok("H720 (224056): x2 after a plain non-copy Move leaves it unchanged",
+		harness._shown_ids().size() == 1 and is_equal_approx(harness._bbox(b1)[0], 50.0),
+		[harness._shown_ids(), harness._bbox(b1)])
 
 
 func _test_follower_predictions() -> void:

@@ -327,6 +327,8 @@ static func _snap_label(mode: String) -> String:
 
 
 static func _hold_marker_snap(mode: String, target_kind: String) -> String:
+	if target_kind in ["endpoint", "midpoint", "centre", "guide crossing", "on edge", "on guide"]:
+		return target_kind
 	if mode == "middle": return "midpoint"
 	if mode in ["inside", "outside"]: return "on face"
 	return target_kind
@@ -460,14 +462,15 @@ func _preview_mirror_move() -> void:
 	if not fp.is_empty():
 		var pp: Vector3 = fp["p"]
 		var n: Vector3 = fp["n"]
+		var mid_info: Dictionary = fp if fp.get("middle", false) else {}
 		if mirror_snap == "mirror_plane":
 			state["mir_hold"] = state["ref"]
-			_preview_mirror_plane(pp, n, fp if fp.get("middle", false) else {})
+			_preview_mirror_plane(pp, n, mid_info, null, "midpoint" if not mid_info.is_empty() else "")
 		else:
 			var hold := _hold_point_along_normal(mirror_snap, pp, n)
 			state["mir_hold"] = hold
 			var mid_p: Vector3 = pp - n * ((pp - hold).dot(n) * 0.5)
-			_preview_mirror_plane(mid_p, n, {}, hold, _hold_marker_snap(mirror_snap, ""))
+			_preview_mirror_plane(mid_p, n, mid_info, hold, _hold_marker_snap(mirror_snap, "midpoint" if not mid_info.is_empty() else ""))
 		return
 	ctx.view.clear_dashed()
 	var r := _mirror_axis_and_plane()
@@ -498,7 +501,7 @@ func _preview_mirror_plane(pp: Vector3, n: Vector3, middle := {}, hold_pt = null
 		var ax: int = middle["ax"]
 		ctx.view.mirror_preview(ghost, PackedVector3Array(), ax)
 		ctx.view.dashed(_middle_outline(ax, middle["lo"], middle["hi"]), MIDDLE_COLORS[ax])
-		ctx.view.marker({"hit": true, "point": Geo.reflect_point(dot_pt, pp, n), "snap": marker_snap})
+		ctx.view.marker({"hit": true, "point": Geo.reflect_point(dot_pt, pp, n), "snap": marker_snap if marker_snap != "" else "midpoint"})
 		ctx.ui.refresh_measurements()
 		return
 	ctx.view.clear_dashed()
@@ -736,6 +739,7 @@ func _move_move(screen: Vector2) -> void:
 	var mode: String = state.get("lock_mode", "free")
 	var lax: int = state["lock"]
 	var dest = null
+	var marker_pt = null
 	var kind := ""
 	var point_snap := false
 	var guide_axis := -1
@@ -746,6 +750,7 @@ func _move_move(screen: Vector2) -> void:
 				and (moving_cut or not moving.has(pt.get("body", ""))):
 			var ax_v := Geo.axis_vector(lax)
 			dest = ref + ax_v * (pt["point"] - ref).dot(ax_v)
+			marker_pt = pt["point"]
 			kind = pt["kind"]
 			point_snap = true
 		else:
@@ -758,6 +763,7 @@ func _move_move(screen: Vector2) -> void:
 		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"] \
 				and (moving_cut or not moving.has(pt.get("body", ""))):
 			dest = ref + pd * (pt["point"] - ref).dot(pd)
+			marker_pt = pt["point"]
 			kind = pt["kind"]
 			point_snap = true
 		else:
@@ -812,7 +818,7 @@ func _move_move(screen: Vector2) -> void:
 	if mirror and not moving_cut:
 		_preview_mirror_move()
 		return
-	ctx.view.marker({"hit": true, "point": dest, "snap": _hold_marker_snap(_snap_mode, kind)})
+	ctx.view.marker({"hit": true, "point": marker_pt if marker_pt != null else dest, "snap": _hold_marker_snap(_snap_mode, kind)})
 	_preview_move()
 
 
@@ -1067,8 +1073,15 @@ func _amend_last_move(txt: String) -> bool:
 	var t := txt.strip_edges().to_lower()
 	var parsed := Units.parse_array_count(txt)
 	if not parsed.is_empty():
-		if not op["copy"]: return false
-		count = parsed["count"]; divide = parsed["divide"]
+		if not op["copy"]:
+			if parsed["divide"] and parsed["count"] >= 2:
+				vec = vec * (1.0 / float(parsed["count"]))
+				count = 1
+				divide = false
+			else:
+				return false
+		else:
+			count = parsed["count"]; divide = parsed["divide"]
 	elif t.is_valid_float():
 		# a new distance along the same direction (for an array this sets the spacing; for divide, the total)
 		vec = vec.normalized() * absf(float(t))
