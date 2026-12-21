@@ -522,7 +522,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T511 | The history panel reopens each model as you left it (U-new): opened branches, size, doc... | Open |
 | T512 | Older quick sections and recorded suites test on the real grid step, not a pinned 10 mm... | On the board (H734) |
 | T513 | your call: at the camera's 50 m limit the dashed far axis still shows faint 10 cm gaps ... | Open |
-| T514 | The History step button's wave front follows the button's rounded corners (a shader or ... | On the board (H735) |
+| T514 | The History step button's wave front follows the button's rounded corners (a shader or ... | Open |
 | T515 | Sweep's gap bridge becomes native FreeCAD (no Part::FeaturePython SweepPath), so plain ... | On the board (H736) |
 | T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | On the board (H737) |
 | T518 | Worker speed on a changing sync: ModelNames updates only the changed boards (~30 ms now... | On the board (H738) |

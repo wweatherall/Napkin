@@ -884,6 +884,11 @@ func _board_history() -> void:
 		and (_step_button(3).get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a == 0.0, [look, m.doc.requests.in_flight])
 	await harness._frames(6)
 	await harness._shot("history_wave_mid")
+	var face := _step_button(3).get_node_or_null("wave")
+	var r := float((_step_button(3).get_theme_stylebox("normal") as StyleBoxFlat).corner_radius_top_left)
+	harness._ok("the wave is cut to the button's rounded corners: its radius is the button's StyleBox radius, and the corner pulls in by that much",
+		face != null and r > 0.0 and is_equal_approx(panel._button_radius(face), r) and is_equal_approx(panel._round_inset(0.0, r), r)
+		and is_zero_approx(panel._round_inset(r, r)) and is_zero_approx(panel._round_inset(r * 3.0, r)), [r])
 	var held: float = panel.wave_look().get("at", 0.0)
 	harness._ok("…and its front runs onto the button and holds short of the end while FreeCAD works",
 		panel.wave_look().get("state") != "pending" or (held > 0.0 and held <= Waves.HOLD + 0.05), held)

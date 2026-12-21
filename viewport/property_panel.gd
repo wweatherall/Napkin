@@ -796,23 +796,19 @@ func wave_look() -> Dictionary:
 
 func _draw_wave(face: Control) -> void:
 	"""The clicked button's face: green behind an amber front (the edit wave's band), or a red front running back to
-	the start and then fading out to the later step's grey."""
+	the start and then fading out to the later step's grey. Every band is cut to the button's rounded shape."""
 	var look := wave_look()
 	if look.is_empty(): return
 	var sz := face.size
 	var at: float = look.at
-	var box := StyleBoxFlat.new()
-	box.set_corner_radius_all(4)
+	var radius := _button_radius(face)
 	if look.state == "rejected":
 		var red: Color = look.fill
 		red.a = look.red
-		box.bg_color = red
-		var reach := 1.0 - at                        # the red covers from the right back to its front
-		face.draw_style_box(box, Rect2(Vector2(sz.x * at, 0), Vector2(sz.x * reach, sz.y)))
+		_draw_rounded_band(face, at * sz.x, sz.x, red, radius)   # the red covers from the right back to its front
 		return
-	box.bg_color = look.fill
 	var x := clampf(at, 0.0, 1.0) * sz.x
-	if x > 0.5: face.draw_style_box(box, Rect2(Vector2.ZERO, Vector2(x, sz.y)))
+	if x > 0.5: _draw_rounded_band(face, 0.0, x, look.fill, radius)
 	var half := STEP_BAND * sz.x
 	var steps := 8
 	for k in steps:                                   # a soft amber band, strongest at the front
@@ -822,7 +818,42 @@ func _draw_wave(face: Control) -> void:
 		c.a = exp(-pow((u0 + u1) * 0.5 * 1.6, 2.0)) * 0.95
 		var x0 := clampf(x + u0 * half, 0.0, sz.x)
 		var x1 := clampf(x + u1 * half, 0.0, sz.x)
-		if x1 > x0: face.draw_rect(Rect2(Vector2(x0, 0), Vector2(x1 - x0, sz.y)), c)
+		if x1 > x0: _draw_rounded_band(face, x0, x1, c, radius)
+
+
+func _button_radius(face: Control) -> float:
+	"""The corner radius of the step button's own face (its normal StyleBox), so the wave's corners match it."""
+	var b := face.get_parent()
+	var box = b.get_theme_stylebox("normal") if b is Control else null
+	return float(box.corner_radius_top_left) if box is StyleBoxFlat else 0.0
+
+
+func _round_inset(d: float, radius: float) -> float:
+	"""How far a rounded rectangle's top edge sits below the top at distance `d` from its nearest side (0 inside the
+	straight part, `radius` at the side itself)."""
+	if radius <= 0.0 or d >= radius: return 0.0
+	return radius - sqrt(maxf(0.0, radius * radius - (radius - d) * (radius - d)))
+
+
+func _draw_rounded_band(face: Control, x0: float, x1: float, colour: Color, radius: float) -> void:
+	"""A vertical band from x0 to x1 cut to the face's rounded rectangle: a polygon along its top and bottom edges."""
+	var sz := face.size
+	var r := clampf(radius, 0.0, minf(sz.x, sz.y) * 0.5)
+	x0 = clampf(x0, 0.0, sz.x)
+	x1 = clampf(x1, 0.0, sz.x)
+	if x1 - x0 < 0.25: return
+	var n := maxi(2, int(ceilf((x1 - x0) / 0.5)))    # a point every half pixel: smooth corners at 4x zoom too
+	var top := PackedVector2Array()
+	var bottom := PackedVector2Array()
+	for i in n + 1:
+		var x := x0 + (x1 - x0) * i / n
+		var d := minf(x, sz.x - x)
+		var inset := _round_inset(d, r)
+		top.append(Vector2(x, inset))
+		bottom.append(Vector2(x, sz.y - inset))
+	bottom.reverse()
+	top.append_array(bottom)
+	face.draw_colored_polygon(top, colour)
 
 
 func _name_input(event: InputEvent) -> void:
