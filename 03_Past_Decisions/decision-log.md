@@ -509,6 +509,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T478 | Trim with a row as cutter fails outright when one member overlaps no target ('Board 41 ... | Open |
 | T479 | Trim with several tenons as cutters into a stile that already has dados refuses 'would ... | Open |
 | T480 | Make Unique on a panel that was a Trim cutter undid its groove in the stile once, but n... | Open |
+| T481 | The status line keeps showing an old refusal during later successful actions, so a fres... | Open |
 
 ## Tunables
 
