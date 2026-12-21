@@ -533,6 +533,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T526 | Requests cleanup: selection.gd, properties_controller.gd, measure_box and mismatch_log ... | On the board (H746) |
 | T527 | Formula cells show each reference as a rounded coloured token, and the reference's ends... | On the board (H747) |
 | T528 | Holes on curved faces: a blind hole into a fillet face removes material (or is refused)... | Open |
+| T529 | Small fixes: a face link's near face handles a size that grows toward negative; tests t... | Open |
 
 ## Tunables
 
