@@ -28,7 +28,7 @@ import Sketcher
 
 from common import OpError, Part, TOL, add_props, board_label, is_line, vec
 from feature_stack import (BAKED, DRESSUP_TYPES, HOLE, KEPT_LAST, begin_source_edit,
-                           finish_source_edit, insertion, shape_chain, walk)
+                           finish_source_edit, insertion, board_shape_chain, shape_chain, walk)
 from naming import bake_stacks, rolled_back
 
 CONTRACTS = [{
@@ -632,7 +632,7 @@ class FilletActions:
             later = rolled_back(body)
             if not any(f.TypeId in DRESSUP_TYPES for f in later):
                 continue
-            chain = [f.Name for f in shape_chain(body)]
+            chain = [f.Name for f in board_shape_chain(body)]
             for feat in later:
                 link = self._edge_link(feat) if feat.TypeId in DRESSUP_TYPES else None
                 if link is None or link[1].Shape.isNull():
@@ -653,7 +653,7 @@ class FilletActions:
             feat, body = rec["feat"], rec["body"]
             if self.doc.getObject(feat.Name) is None or self.doc.getObject(body.Name) is None:
                 continue
-            chain = [f.Name for f in shape_chain(body)]
+            chain = [f.Name for f in board_shape_chain(body)]
             if feat.Name not in chain or chain[:chain.index(feat.Name)] == rec["before"]:
                 continue
             link = self._edge_link(feat)

@@ -299,9 +299,11 @@ class RowActions:
         import Draft
         App.setActiveDocument(self.doc.Name)
         body = linear_host_body(lp)
-        if getattr(body, "AttachmentSupport", None) and str(getattr(body, "MapMode", "Deactivated")) != "Deactivated":
-            # An attached Body can't be zeroed (its attachment puts it back, and the whole row with it): the row
-            # repeats a Part holding it where it is, as a row with a piece does (I118, H675)
+        attached = (getattr(body, "AttachmentSupport", None)
+                    and str(getattr(body, "MapMode", "Deactivated")) != "Deactivated")
+        fitted = any(getattr(f, "SSTargetId", "") for f in body.Group)
+        if attached or fitted:
+            # Preserve the frame used by attachments and native fits (I118, H675).
             pa = self._row_of_part(lp)
             entries = self.draft_entries(pa)
             for e in entries:           # each station is its one part, the Body (its wood, its definition)

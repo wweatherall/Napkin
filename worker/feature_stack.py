@@ -5,7 +5,7 @@ including the difference between a live Tip and the end of a saved history.
 """
 from itertools import takewhile
 
-from board_kinds import BoardRef, linear_row_of, row_kind, single_board_tip
+from board_kinds import BoardRef, linear_row_of, single_board_tip
 
 BAKED = "Baked in"
 DRESSUP_TYPES = ("PartDesign::Fillet", "PartDesign::Chamfer",
@@ -118,9 +118,6 @@ def insertion_for(ref, *, outside=False):
 def begin_source_edit(body):
     """Step under an active pattern, remembering the visible Tip (which may be above it)."""
     row = active_pattern(body)
-    # Match BoardRef’s before_pattern policy for native linear stations.
-    if row_kind(row) != "linear":
-        row = None
     saved = body.Tip
     if row is not None:
         body.Tip = row.BaseFeature

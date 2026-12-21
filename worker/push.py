@@ -1162,7 +1162,9 @@ class PushActions:
         oid = op["id"]
         to_face = op.get("to_face")
         through = bool(op.get("through")) and d < 0
-        before = c.Tip.Shape.copy()
+        source_row = linear_row_of(c) if not after_pattern else None
+        on_pattern = source_row is not None and c.Tip == source_row
+        before = (source_row.BaseFeature if on_pattern else c.Tip).Shape.copy()
         local_n = unit(fr.dir(n))
         cut_dir = unit(fr.dir(n * d))
         factor = self.tie_factor(to_face)     # T345: ÷2 goes half the way to the tied face
@@ -1226,11 +1228,14 @@ class PushActions:
         if after_pattern:
             add_props(feat, SSOutsideTarget=on)
         self.doc.recompute()
-        if d > 0 and (c.Tip.Shape.isNull() or not c.Tip.Shape.Solids):
-            status = getattr(c.Tip, "getStatusString", lambda: "")()
+        # A scrubbed-back dress-up can temporarily fail before its edges are remapped. The new
+        # source feature is already evaluated, even if the Body still shows its previous pattern.
+        result = feat if on_pattern else c.Tip
+        if d > 0 and (result.Shape.isNull() or not result.Shape.Solids):
+            status = result.getStatusString()
             if "multiple solids" in status.lower():
                 raise OpError("the new piece doesn't touch the board it was drawn on")
-        self.check_result(before, c.Tip.Shape, d)
+        self.check_result(before, result.Shape, d)
         if after_pattern and self.world_shape(target).isNull():
             raise OpError("operation removed the whole body", about=[on])
         return [on]

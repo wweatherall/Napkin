@@ -558,7 +558,7 @@ FEATURE_ANSWERS = {
     "linear_station": FeatureAnswers(before_pattern=True, outside="after_pattern", own_placement=False),
     "ortho_station": FeatureAnswers(before_pattern=False, outside="stack", own_placement=False),
     "point_station": FeatureAnswers(before_pattern=False, outside="stack", own_placement=False),
-    "polar_station": FeatureAnswers(before_pattern=False, outside="after_pattern", own_placement=False),
+    "polar_station": FeatureAnswers(before_pattern=True, outside="after_pattern", own_placement=False),
     "polar_link_station": FeatureAnswers(before_pattern=False, outside="stack", own_placement=False),
 }
 

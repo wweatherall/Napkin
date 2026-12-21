@@ -5,7 +5,7 @@ Auto-discovered `PaintActions`: `op_set_material` sets the shared definition's `
 longest/middle axes."""
 import FreeCAD as App
 import Part
-from board_kinds import linear_row_of, row_answers
+from board_kinds import linear_row_of
 from common import OpError, material_card, unit
 from export import PALETTE
 
@@ -67,7 +67,7 @@ class PaintActions:
     def board_axes(dfn):
         tip = getattr(dfn, "Tip", None)
         row = linear_row_of(dfn)
-        if row_answers(row).step == "turn":
+        if row is not None:
             tip = row.BaseFeature             # one board: the whole row's box changes with its number of copies
         bb = tip.Shape.BoundBox if tip is not None else Part.getShape(dfn).BoundBox
         # Rounded, so edges that tie but for round-off keep X, Y, Z order, live and reopened alike.

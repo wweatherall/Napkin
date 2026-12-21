@@ -914,9 +914,9 @@ class Model(*action_mixins()):
         return sk
 
     def under_row(self, body, after_pattern=False):
-        """A row's host takes a new feature before its linear pattern, so every copy has it: step the Tip back
+        """A row's host takes a new feature before its pattern, so every copy has it: step the Tip back
         to the pattern's base and return the pattern (None when the body isn't a row's host)."""
-        lp = body.Tip if (not after_pattern and row_kind(getattr(body, "Tip", None)) == "linear") else None
+        lp = body.Tip if (not after_pattern and row_kind(getattr(body, "Tip", None)) in ("linear", "polar")) else None
         if lp is not None:
             body.Tip = lp.BaseFeature
         return lp
@@ -929,6 +929,8 @@ class Model(*action_mixins()):
         if lp.BaseFeature is not None:
             lp.BaseFeature.Visibility = False
         lp.BaseFeature = feat
+        if lp.Originals:
+            lp.Originals = [feat]
         feat.Visibility = False
         body.Tip = lp
         lp.Visibility = True
