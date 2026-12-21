@@ -776,12 +776,12 @@ def _fit_refusal(model, board, tip, exc):
     return FitRefusal(f"{board.Label} can't stay fitted to {name}: {exc}")
 
 
-def refit_changed(model, before, gentle=False):
+def refit_changed(model, before):
     """Update affected fits in topological order, rippling through chains (A <- B <- C) in one pass.
 
     Updates read stock frames and SSFitCorners rather than recomputed shapes, so the caller can
-    recompute the batch once. `gentle` (H709, I77): a Mirror that leaves a fit unable to reach its face lets
-    that fit go (the board keeps its length) instead of refusing the action.
+    recompute the batch once. A fit that can't reach its face lets go for every op (H714, I77): the board keeps
+    its length and the edit goes on.
     """
     bodies = model.bodies()
     unvisited = _active_tips(model, bodies, promote=True)
@@ -805,14 +805,17 @@ def refit_changed(model, before, gentle=False):
             if tip.SSTargetId in affected or previous != _inputs(src, tip, bodies) or (tip.TypeId != 'PartDesign::Pad' and any(bid in affected for bid in fam)):
                 if previous is not None and previous[0] != _target_key(tip):
                     reference = None  # An explicit refit picked a new plane.
+                target = bodies.get(tip.SSTargetId)
                 try:
                     update(model, src, tip, reference)
                 except ValueError as exc:
-                    if not gentle:
-                        raise _fit_refusal(model, src, tip, exc) from exc
-                    freeze_native_fit(tip)      # I77: let go, keep the length it has
+                    # H714 (I77, I125): a fit that can't reach its face lets go, keeps its shape, and the edit goes on
+                    freeze_native_fit(tip)
                     tip.SSTargetId = ''
-                    tip.SSFitResult = ''
+                    tip.SSFitResult = 'Detached · shape kept'
+                    if hasattr(tip, 'SSSourceBodyId'):
+                        tip.SSSourceBodyId = ''
+                    model.add_status_note(f"{src.Label}'s end let go of {target.Label if target is not None else 'its face'}")
                 affected.update(fam)
                 changed.extend(fam)
         unvisited = remaining

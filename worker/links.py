@@ -245,6 +245,17 @@ class LinkActions:
             return None
         return min(planes, key=lambda plane: abs((plane[0] - want_pt).dot(plane[1])))
 
+    def let_go_of_face(self, feat, target):
+        """H714 (I77, I125): a tie whose face is behind its end keeps the length it had and says so; the edit goes on.
+        The plain number is the feature's current Length (a stale expression value is not trusted)."""
+        value = feat.Length.Value
+        self.break_length_link(feat, value)
+        if hasattr(feat, "SSTieLength"):
+            feat.SSTieLength = value
+        owner = feat.getParentGeoFeatureGroup()
+        name = getattr(owner, "Label", None) or feat.Label
+        self.add_status_note(f"{name}'s end let go of {target.Label}")
+
     def refresh_face_ties(self):
         """Keep native length expressions on the same plane after a Napkin edit: tied cuts and, since H600, tied
         pulls (T334). The tie lives on the feature: SSTiedBoard, SSTieNormal and SSTiePoint (target-local)."""
@@ -270,10 +281,12 @@ class LinkActions:
                 if plane is not None:
                     depth = (plane[0] - start).dot(toward)
                     if depth <= TOL:
-                        raise OpError("The entire target plane must be ahead of the starting end")
+                        self.let_go_of_face(pocket, target)     # H714: a tie that can't hold lets go, never refuses
+                        continue
                     depth *= abs(factor)      # T345: a share of the way (÷2 halfway); 1 for an end on the face
                     if depth <= TOL:
-                        raise OpError("That share of the way to the face is too small to make")
+                        self.let_go_of_face(pocket, target)
+                        continue
                     expression = plane_fit.parallel_length_expression(source, target, plane, start, toward)
                     if expression is None:
                         # Not plain stock: FreeCAD can't follow the plane itself, so Napkin moves the end (T334).

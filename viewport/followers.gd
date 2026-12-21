@@ -172,8 +172,7 @@ static func evaluate(change: Dictionary, env: Dictionary) -> Dictionary:
 			if absf(denom) < 1e-6: continue
 			var d := (target_vec - board_vec).dot(t_n) / denom
 			if min_depth + d <= 1e-6:
-				rejection = "The entire target plane must be ahead of the starting end"
-				d = -(min_depth - 0.001)
+				d = 0.0    # H714: a tie that can't hold lets go (I77): the end keeps its length, nothing is refused
 			var snap_shift: Vector3 = info.snap_shift
 			var total_end_shift: Vector3 = board_vec + outward * d
 			if not end_shifts.has(bid): end_shifts[bid] = []

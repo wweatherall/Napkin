@@ -392,11 +392,11 @@ chain_session.sync(chain_ops)
 # Moving A past B's start rejects the move and leaves A, B, and C at last valid geometry.
 bad_move = dict(type='move', id='move_past_b', targets=['b1'], vector=[0, 0, -250])
 chain_session.sync(chain_ops + [bad_move])
-check('moving A past B start rolls back A, B, and C',
-      chain_session.status()[-1]['status'] == 'failed'
-      and abs(cbbox('b1').ZMin - 300) < 0.01
-      and abs(cvol('b2') - 100 * 40 * 200) < 0.01
-      and abs(cvol('b3') - 40 * 20 * 300) < 0.01)
+# H714 (I77, I125): the tie that can't hold lets go; the move goes ahead and the status line says which
+check('moving A past B start lets B go and the move happens (H714)',
+      chain_session.status()[-1]['status'] == 'ok'
+      and 'let go' in chain_session.status()[-1].get('message', '')
+      and abs(cbbox('b1').ZMin - 50) < 0.01)
 chain_session.sync(chain_ops)
 # Deleting intermediate B detaches C with unavailable message while keeping C's last geometry.
 del_b = dict(type='delete', id='del_b', targets=['b2'])
@@ -1154,9 +1154,8 @@ check('H577 apron extends to mirrored leg4 after leg7 move',
 # Genuine inversion: moving leg2 in +Y pushes leg4 across the chained Pad's fixed sketch end (Y=350).
 mv_invert = dict(id='h577_mv_inv', type='move', targets=['leg2'], vector=[0, 250, 0])
 h577_s.sync(h577_ops + [mv_invert])
-check('H577 genuine inverted target still fails',
-      h577_s.status()[-1]['status'] == 'failed'
-      and 'The entire target plane must be ahead of the starting end' in h577_s.status()[-1].get('message', ''))
+# H714 (I77, I125): the inverted tie lets go and the move happens; it never refuses
+check('H714 genuine inverted target lets go, the move goes ahead', h577_s.status()[-1]['status'] == 'ok')
 h577_s.close()
 
 # H689: a value the panel showed that a rebuilt model lands a few digits off is not a change; a real change still refuses

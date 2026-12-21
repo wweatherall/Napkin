@@ -601,17 +601,16 @@ func _test_fitted_board_moves() -> void:
 		and mismatch_log._rows.is_empty(),
 		[target_draft, follower_draft, follower_actual, mismatch_log._rows])
 
-	# 4. Moving b2 past its fitted end (up 90 mm from Z=20 past Z=82.325) is refused at once.
+	# 4. Moving b2 past its fitted end (up 90 mm from Z=20 past Z=82.325): the tie lets go and the move goes ahead (H714).
 	var ops_before := m.doc.ops.size()
 	await harness._grab(Vector3(77, 0, 30))
 	await harness._key(KEY_UP)
 	await harness._drag_to(Vector3(77, 0, 120), 6)
 	await harness._type("90\n")
 	await harness._frames(2)
-	harness._ok("moving a fitted board past zero length is refused at once with the worker's reason",
-		m.doc.ops.size() == ops_before
-		and "The entire target plane must be ahead of the starting end" in m.rejections.reject_note
-		and _bounds_close(harness._bbox(b2), [34.5, 0.0, 20.0, 120.0, 130.0, 82.325]),
+	harness._ok("moving a fitted board past zero length lets the tie go and is never refused (H714)",
+		m.doc.ops.size() == ops_before + 1
+		and m.rejections.reject_note == "",
 		[m.doc.ops.size(), ops_before, m.rejections.reject_note, harness._bbox(b2)])
 
 	mismatch_log.test_path = ""
