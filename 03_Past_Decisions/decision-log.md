@@ -505,10 +505,10 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
 | T477 | A Preferences window in the app (William, 2026-12-20: 'the preferences window in the ap... | On the board (H700) |
-| T478 | Trim with a row as cutter fails outright when one member overlaps no target ('Board 41 ... | Open |
-| T479 | Trim with several tenons as cutters into a stile that already has dados refuses 'would ... | Open |
-| T480 | Make Unique on a panel that was a Trim cutter undid its groove in the stile once, but n... | Open |
-| T481 | The status line keeps showing an old refusal during later successful actions, so a fres... | Open |
+| T478 | Trim with a row as cutter fails outright when one member overlaps no target ('Board 41 ... | On the board (H701) |
+| T479 | Trim with several tenons as cutters into a stile that already has dados refuses 'would ... | On the board (H701) |
+| T480 | Make Unique on a panel that was a Trim cutter undid its groove in the stile once, but n... | On the board (H701) |
+| T481 | The status line keeps showing an old refusal during later successful actions, so a fres... | On the board (H702) |
 
 ## Tunables
 
