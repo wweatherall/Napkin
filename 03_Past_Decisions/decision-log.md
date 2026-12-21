@@ -539,6 +539,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | Open |
 | T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | Open |
+| T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | Open |
 
 ## Tunables
 
