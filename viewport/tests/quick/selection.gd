@@ -405,7 +405,7 @@ func _view_menu_pick(tag: String) -> bool:
 	if menu == null or not menu.visible: return false
 	for i in menu.item_count:
 		var id := menu.get_item_id(i)
-		if m.menus.VIEW_MENU[id].size() > 1 and m.menus.VIEW_MENU[id][1] == tag and not menu.is_item_disabled(i):
+		if id >= 0 and id < m.menus.VIEW_MENU.size() and m.menus.VIEW_MENU[id].size() > 1 and m.menus.VIEW_MENU[id][1] == tag and not menu.is_item_disabled(i):
 			menu.hide()
 			await harness._menu_settle()
 			menu.id_pressed.emit(id)

@@ -60,6 +60,8 @@ func run() -> void:
 
 	await _inside_member()
 
+	await _right_click_unique()
+
 
 func _inside_member() -> void:
 	"""H665 (A73), as William did in bundle 203707: double-click into one board of a row, draw a rectangle on its end
@@ -345,6 +347,110 @@ func _component_row() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("A47 a vacant slot has a dashed outline only inside its array",
 		outside and shown and outline.mesh == null, m.sel.context)
+
+
+func _right_click_at(p_model: Vector3) -> void:
+	var s: Vector2 = await harness._mouse_to(p_model)
+	var events := []
+	for pressed in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_RIGHT; ev.pressed = pressed
+		ev.position = s; ev.global_position = s
+		events.append(ev)
+	await harness._deliver(events, null, 1)
+
+
+func _view_menu_index(tag: String) -> int:
+	var menu: PopupMenu = m.menus.view_menu
+	if menu == null or not menu.visible: return -1
+	for i in menu.item_count:
+		var id := menu.get_item_id(i)
+		if id >= 0 and id < m.menus.VIEW_MENU.size() and m.menus.VIEW_MENU[id].size() > 1 and m.menus.VIEW_MENU[id][1] == tag:
+			return i
+	return -1
+
+
+func _right_click_unique() -> void:
+	"""H697 (T469): right-clicking a row member from outside says it selected the whole row and offers Make unique (U)."""
+	var plank := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+	await harness._fresh("right_click_unique", plank + [{"id": "mv1", "type": "move", "targets": ["b1"],
+		"vector": [150, 0, 0], "copy": true, "count": 3, "new_ids": ["b2", "b3", "b4"]}])
+	var row := [harness.id("b1"), harness.id("b2"), harness.id("b3"), harness.id("b4")]
+	await harness._view(Vector3(275, 25, 0), 0, -80, 1.5)
+	m.set_tool("select")
+	m.sel.set_selection([])
+
+	await _right_click_at(Vector3(350, 25, 18))
+	var menu: PopupMenu = m.menus.view_menu
+	var first_text := menu.get_item_text(0) if menu != null and menu.item_count > 0 else ""
+	var first_disabled := menu.is_item_disabled(0) if menu != null and menu.item_count > 0 else false
+	var delete_idx := _view_menu_index("delete")
+	var unique_idx := _view_menu_index("unique")
+	harness._ok("H697 right-clicking a row member from outside shows a greyed row header and Make unique after Delete",
+		menu != null and menu.visible
+		and first_disabled and first_text.begins_with("Row of 4 linked ") and first_text.contains("double-click to pick one")
+		and delete_idx >= 0 and unique_idx == delete_idx + 1 and not menu.is_item_disabled(unique_idx),
+		[first_text, first_disabled, delete_idx, unique_idx])
+
+	var unique_id := menu.get_item_id(unique_idx)
+	menu.hide()
+	await harness._menu_settle()
+	menu.id_pressed.emit(unique_id)
+	await harness._wait_wave()
+	var others := [row[0], row[1], row[3]]
+	var other_fams := {}
+	for b in others: other_fams[m.sel.body_family.get(b, "")] = true
+	harness._ok("H697 Make unique from the right-click menu makes only that board unique",
+		m.sel.body_family.get(row[2], "x") == "" and other_fams.size() == 1 and not other_fams.has(""),
+		[row[2], m.sel.body_family])
+
+	# Unique board that is still inside the row: row header drops "linked", Make unique greyed with its reason
+	m.sel.set_selection([])
+	await _right_click_at(Vector3(350, 25, 18))
+	first_text = menu.get_item_text(0)
+	unique_idx = _view_menu_index("unique")
+	harness._ok("H697 right-clicking a unique board still in a row omits 'linked' and greys Make unique with its reason",
+		not first_text.contains("linked") and unique_idx >= 0 and menu.is_item_disabled(unique_idx)
+		and menu.get_item_text(unique_idx).contains("has no copies"),
+		[first_text, menu.get_item_text(unique_idx) if unique_idx >= 0 else ""])
+	menu.hide()
+
+	# Empty space: no row header, Make unique greyed with its reason
+	m.sel.set_selection([])
+	await _right_click_at(Vector3(275, 250, 0))
+	first_text = menu.get_item_text(0)
+	unique_idx = _view_menu_index("unique")
+	harness._ok("H697 right-clicking empty space has no row header and greys Make unique",
+		not first_text.begins_with("Row of ") and unique_idx >= 0 and menu.is_item_disabled(unique_idx),
+		[first_text, menu.get_item_text(unique_idx) if unique_idx >= 0 else ""])
+	menu.hide()
+
+	# Inside an entered row: no row header, Make unique enabled on a member
+	await harness._double_click_at(Vector3(50, 25, 18))
+	await _right_click_at(Vector3(200, 25, 18))
+	first_text = menu.get_item_text(0)
+	unique_idx = _view_menu_index("unique")
+	harness._ok("H697 inside an entered row there is no row header and Make unique is enabled on a member",
+		m.sel.context.begins_with("row:") and not first_text.begins_with("Row of ")
+		and unique_idx >= 0 and not menu.is_item_disabled(unique_idx),
+		[m.sel.context, first_text, unique_idx])
+	menu.hide()
+	await harness._key(KEY_ESCAPE)
+
+	# Plain standalone board: no row header, Make unique greyed with its reason
+	await harness._fresh("right_click_plain", plank)
+	await harness._view(Vector3(50, 25, 0), 0, -80, 1.0)
+	m.set_tool("select")
+	m.sel.set_selection([])
+	await _right_click_at(Vector3(50, 25, 18))
+	menu = m.menus.view_menu
+	first_text = menu.get_item_text(0)
+	unique_idx = _view_menu_index("unique")
+	harness._ok("H697 right-clicking a plain board has no row header and greys Make unique with its reason",
+		not first_text.begins_with("Row of ") and unique_idx >= 0 and menu.is_item_disabled(unique_idx)
+		and menu.get_item_text(unique_idx).contains("has no copies"),
+		[first_text, menu.get_item_text(unique_idx) if unique_idx >= 0 else ""])
+	menu.hide()
 
 
 func _move_on_axis(point: Vector3, direction: Vector3, axis: Key, value: String) -> void:

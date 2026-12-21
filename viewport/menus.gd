@@ -814,12 +814,41 @@ func update_menu_checks() -> void:
 ## as SketchUp's context menu does. Over a board that isn't selected it first selects what a Select click would
 ## (the board's group, array row or the board itself); its items then act on the whole selection, the same commands
 ## as their keys.
-const VIEW_MENU := [["Hide (H)", "hide"], ["Delete (⌫)", "delete"], [], ["Unhide all (⇧H)", "unhide_all"],
-	["Leave this level (Esc)", "leave"]]
+const VIEW_MENU := [["Hide (H)", "hide"], ["Delete (⌫)", "delete"], ["Make unique (U)", "unique"], [],
+	["Unhide all (⇧H)", "unhide_all"], ["Leave this level (Esc)", "leave"]]
+const VIEW_HEADER_ID := 100
 const RIGHT_CLICK_PX := 4.0        # how far the pointer may move between press and release for it to be a click
 var view_menu: PopupMenu = null
 var _right_at := Vector2(-1, -1)   # where the right button went down, while it's down
 var _right_moved := 0.0            # how far the pointer has moved since (an orbit's motion may not change its position)
+
+
+func _board_label(bid: String) -> String:
+	var path: Array = _selection._level_paths.get(bid, [])
+	for level in path:
+		if level.get("kind", "") == "component" and level.get("id", "") == bid:
+			var lbl := String(level.get("label", ""))
+			if lbl != "": return lbl
+	return Document.board_name(bid)
+
+
+static func _plural_board_name(label: String) -> String:
+	if label == "Board" or RegEx.create_from_string("^Board [0-9]+$").search(label) != null:
+		return "boards"
+	if RegEx.create_from_string("[0-9]$").search(label) != null:
+		return label
+	var lower := label.to_lower()
+	return lower if lower.ends_with("s") else lower + "s"
+
+
+func _row_header(body: String) -> String:
+	if body == "" or _selection.context != "" or _selection.is_hidden(body): return ""
+	var unit: Dictionary = _selection.unit_of(body)
+	if unit.get("kind", "") != "row": return ""
+	var count: int = unit.get("bodies", []).size()
+	if count < 2: return ""
+	var linked := "linked " if _selection.body_family.get(body, "") != "" else ""
+	return "Row of %d %s%s · double-click to pick one" % [count, linked, _plural_board_name(_board_label(body))]
 
 
 func view_right_button(e: InputEvent) -> void:
@@ -840,20 +869,26 @@ func view_right_button(e: InputEvent) -> void:
 
 
 func open_view_menu(screen: Vector2, body: String) -> void:
-	if body != "" and _selection.in_context(body) and not _selection.is_hidden(body) \
-			and not _selection.selection.has(body):
-		var ids: Array = _selection.unit_of(body).get("bodies", [])
+	var picked_body := body if body != "" and _selection.in_context(body) and not _selection.is_hidden(body) else ""
+	if picked_body != "" and not _selection.selection.has(picked_body):
+		var ids: Array = _selection.unit_of(picked_body).get("bodies", [])
 		if not ids.is_empty():
 			ids = ids.duplicate()
-			ids.erase(body)
-			ids.push_front(body)
+			ids.erase(picked_body)
+			ids.push_front(picked_body)
 			_selection.set_selection(ids)
 	if view_menu == null:
 		view_menu = PopupMenu.new()
 		view_menu.name = "ViewMenu"
-		view_menu.id_pressed.connect(func(i: int): run(VIEW_MENU[i][1]))
+		view_menu.id_pressed.connect(func(i: int):
+			if i >= 0 and i < VIEW_MENU.size(): run(VIEW_MENU[i][1]))
 		m.add_child(view_menu)
 	view_menu.clear()
+	var header := _row_header(picked_body)
+	if header != "":
+		view_menu.add_item(header, VIEW_HEADER_ID)
+		view_menu.set_item_disabled(view_menu.item_count - 1, true)
+		view_menu.add_separator()
 	var nothing: bool = _selection.selection.is_empty()
 	for i in VIEW_MENU.size():
 		var item: Array = VIEW_MENU[i]
@@ -861,9 +896,25 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 			view_menu.add_separator()
 			continue
 		if item[1] == "leave" and _selection.context == "": continue
-		view_menu.add_item(item[0], i)
-		var off: bool = (nothing and item[1] in ["hide", "delete"]) or (item[1] == "unhide_all" and _selection.body_hidden.is_empty())
+		var label: String = item[0]
+		var off := false
+		var tip := ""
+		if item[1] == "unique":
+			var reason: String = _selection.make_unique_block_reason()
+			off = not reason.is_empty()
+			if off:
+				label = "%s — %s" % [item[0], reason]
+				tip = label
+			else:
+				tip = "Make this board independent of its copies (U)"
+		elif nothing and item[1] in ["hide", "delete"]:
+			off = true
+		elif item[1] == "unhide_all" and _selection.body_hidden.is_empty():
+			off = true
+		view_menu.add_item(label, i)
 		view_menu.set_item_disabled(view_menu.item_count - 1, off)
+		if tip != "":
+			view_menu.set_item_tooltip(view_menu.item_count - 1, tip)
 	view_menu.reset_size()
 	view_menu.popup(Rect2i(Vector2i(screen), Vector2i.ZERO))
 
