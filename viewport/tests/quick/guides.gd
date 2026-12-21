@@ -358,7 +358,7 @@ func _guide_copies() -> void:
 	await harness._type("50\n")
 	harness._ok("a new distance replaces the copies, keeping the divide", _ys(before) == [-187.5, -175.0, -162.5, -150.0], _ys(before))
 	m.undo()
-	harness._ok("Undo takes the copies back (one guide op each)", _guide_ops().size() == before + 3, _guide_ops().size() - before)
+	harness._ok("Undo takes the guide and all its copies back in one step", _guide_ops().size() == before, _guide_ops().size() - before)
 
 
 func _axis_locks() -> void:

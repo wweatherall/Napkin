@@ -543,6 +543,21 @@ func open(path: String, fresh: bool) -> void:
 
 
 # ---------------- adding, removing, undo, redo ----------------
+var _undo_group := ""
+var _in_undo_group := false
+
+
+func begin_undo_group(head_id := "") -> void:
+	"""Group subsequent add_op() calls into one undo step until end_undo_group()."""
+	_in_undo_group = true
+	_undo_group = head_id
+
+
+func end_undo_group() -> void:
+	_in_undo_group = false
+	_undo_group = ""
+
+
 func add_op(type: String, fields: Dictionary, sync_now := true, prediction := {}) -> Dictionary:
 	"""Record a new action. An amendment can reuse its just-removed op's reserved ID."""
 	if not OP_PREFIXES.has(type):
@@ -551,6 +566,8 @@ func add_op(type: String, fields: Dictionary, sync_now := true, prediction := {}
 	_ensure_history()
 	_last_branch_notice = ""
 	var op := fields.duplicate(true)
+	var undo_group := str(op.get("undo_group", ""))
+	op.erase("undo_group")
 	var id: String = op.get("id", "")
 	if id == "":
 		id = next_id(OP_PREFIXES[type])
@@ -567,6 +584,11 @@ func add_op(type: String, fields: Dictionary, sync_now := true, prediction := {}
 		model_history_tree.select(id)
 	else:
 		model_history_tree.append(op)
+		var group_head := undo_group if undo_group != "" else (_undo_group if _in_undo_group else "")
+		if group_head != "":
+			model_history_tree.group_with(model_history_tree.current, group_head)
+		elif _in_undo_group:
+			_undo_group = model_history_tree.current
 	# The tree exports only each node's op. Its local prediction lives as long as the node does.
 	var node: Dictionary = model_history_tree.nodes[model_history_tree.current]
 	if prediction.is_empty():
@@ -904,9 +926,7 @@ func undo() -> Dictionary:
 		return {}
 	_ensure_history()
 	if model_history_tree.current == ModelHistoryTree.ROOT: return {}
-	var parent: String = model_history_tree.nodes[model_history_tree.current].parent
-	while not model_history_tree.restorable(parent):
-		parent = model_history_tree.nodes[parent].parent
+	var parent := model_history_tree.undo_target(model_history_tree.current)
 	var tip: Dictionary = ops.back()
 	restore(parent)
 	return tip if ops.is_empty() or ops.back().get("id", "") != tip.get("id", "") else {}
@@ -923,8 +943,8 @@ func redo() -> Dictionary:
 		history_notice.emit("FreeCAD’s saved version is loading")
 		return {}
 	_ensure_history()
-	var child := model_history_tree.redo_child(model_history_tree.current)
-	if child == ModelHistoryTree.ROOT or not model_history_tree.restorable(child):
+	var child := model_history_tree.redo_target(model_history_tree.current)
+	if child == ModelHistoryTree.ROOT:
 		var futures: Array = model_history_tree.nodes[model_history_tree.current].children
 		history_notice.emit("Choose a history branch" if futures.size() > 1 else "Nothing to redo")
 		return {}

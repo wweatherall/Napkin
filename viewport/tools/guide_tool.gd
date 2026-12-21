@@ -350,20 +350,24 @@ func _body_at(screen: Vector2) -> String:
 	return str(ctx.pick.hit(screen).get("body", ""))
 
 
-## Append the guide at start + vector and, for a count, its copies (each an ordinary guide op: the
-## journal has no grouped undo, so Undo takes them back one at a time). x5 puts guides at 1..5 x the
-## vector; /5 at 1/5..5/5 of it, the guide itself being the last.
+## Append the guide at start + vector and, for a count, its copies as one grouped undo step. x5 puts guides
+## at 1..5 x the vector; /5 at 1/5..5/5 of it, the guide itself being the last.
 func _place(start: Vector3, vector: Vector3, direction: Vector3, count: int, divide: bool) -> void:
 	var ids: Array = []
+	var group_id := ""
 	for i in range(1, count + 1):
 		var factor := float(i) / count if divide else float(i)
 		var point := start + vector * factor
 		var op := {"type": "guide", "point": [point.x, point.y, point.z]}
 		if direction != Vector3.ZERO:
 			op.direction = [direction.x, direction.y, direction.z]
+		if group_id != "":
+			op["undo_group"] = group_id
 		var prediction := {"guide": {"point": point, "direction": direction.normalized()}}
 		var added: Dictionary = ctx.document.append(op, prediction)
-		if not added.is_empty(): ids.append(added["id"])
+		if not added.is_empty():
+			ids.append(added["id"])
+			if group_id == "": group_id = added["id"]
 	last = {"ids": ids, "start": start, "vector": vector, "direction": direction, "count": count, "divide": divide}
 	ctx.ui.clear_typed()
 

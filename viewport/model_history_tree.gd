@@ -160,6 +160,48 @@ func _remember(path: Array) -> void:
 		parent = id
 
 
+func group_of(id: String) -> String:
+	"""The undo group a node belongs to ("" when ungrouped)."""
+	return str(nodes.get(id, {}).get("group", ""))
+
+
+func group_with(id: String, head: String) -> void:
+	"""Join `id` into the same undo group as `head` so Undo, Redo and history rows treat them as one step."""
+	if id == ROOT or head == ROOT or id == head or not nodes.has(id) or not nodes.has(head): return
+	var group := group_of(head)
+	if group == "": group = head
+	nodes[head]["group"] = group
+	nodes[id]["group"] = group
+
+
+func undo_target(id: String) -> String:
+	"""The node Undo lands on from `id`, skipping non-restorable nodes and earlier ops in the same group."""
+	if id == ROOT or not nodes.has(id): return ROOT
+	var parent: String = nodes[id].parent
+	var group := group_of(id)
+	while parent != ROOT and (not restorable(parent) or (group != "" and group_of(parent) == group)):
+		parent = nodes[parent].parent
+	return parent
+
+
+func _group_end(id: String) -> String:
+	var group := group_of(id)
+	if group == "": return id
+	var tip := id
+	var next := redo_child(tip)
+	while next != ROOT and restorable(next) and group_of(next) == group:
+		tip = next
+		next = redo_child(tip)
+	return tip
+
+
+func redo_target(id: String) -> String:
+	"""The node Redo lands on from `id`, stepping through the whole group when the next op belongs to one."""
+	var child := redo_child(id)
+	if child == ROOT or not restorable(child): return ROOT
+	return _group_end(child)
+
+
 func redo_child(id: String) -> String:
 	var node: Dictionary = nodes[id]
 	var kids: Array = node.children.filter(selectable)
@@ -253,7 +295,7 @@ func redo_choices(id: String) -> Array:
 	if choices.has(node.preferred):
 		choices.erase(node.preferred)
 		choices.push_front(node.preferred)
-	return choices
+	return choices.map(_group_end)
 
 
 func browse_rows(expanded: Dictionary) -> Array:
@@ -267,7 +309,9 @@ func browse_rows(expanded: Dictionary) -> Array:
 		next += 1
 	scan.reverse()
 	for id in scan:
-		var count := 1
+		var group := group_of(id)
+		var is_interior: bool = group != "" and nodes[id].children.any(func(c): return group_of(c) == group)
+		var count := 0 if is_interior else 1
 		for child in nodes[id].children: count += int(counts[child])
 		counts[id] = count
 	var refusals_by_parent := {}
@@ -288,13 +332,16 @@ func browse_rows(expanded: Dictionary) -> Array:
 		if row.branch:
 			rows.append({"id": id, "depth": row.depth, "branch": true, "count": counts[id]})
 			if not expanded.has(id): continue
-		rows.append({"id": id, "depth": row.depth, "branch": false, "active": on_path.has(id)})
 		var children: Array = nodes[id].children
 		var continuation: Variant = null
 		for child in children:
 			if on_path.has(child): continuation = child
 		if continuation == null and children.size() == 1 and selectable(children[0]):
 			continuation = children[0]
+		var group := group_of(id)
+		var interior := group != "" and continuation != null and group_of(continuation) == group
+		if not interior:
+			rows.append({"id": id, "depth": row.depth, "branch": false, "active": on_path.has(id)})
 		if continuation != null:
 			stack.append({"id": continuation, "depth": row.depth, "branch": false})
 		for i in range(children.size() - 1, -1, -1):
