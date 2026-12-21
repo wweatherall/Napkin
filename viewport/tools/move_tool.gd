@@ -11,6 +11,7 @@ extends "res://tools/tool.gd"
 const TOOL := {"id": "move", "label": "Move", "tip": "Move (M)", "key": KEY_M, "order": 50, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 const Followers := preload("res://followers.gd")
 const Ties := preload("res://ties.gd")
+const Palette := preload("res://palette.gd")
 
 const VARIANTS := [
 	{"id": "move", "label": "Move", "keys": "M", "icon": "move"},
@@ -844,6 +845,16 @@ func _board_tris(bid: String, unit: Dictionary, body: String, src: PackedVector3
 	return src if bid == body and unit["kind"] == "board" and state.get("drawing_ids", []).is_empty() else ctx.model.triangles(bid)
 
 
+static func _tris_center(tris: PackedVector3Array) -> Vector3:
+	if tris.is_empty(): return Vector3.ZERO
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for q in tris:
+		lo = lo.min(q)
+		hi = hi.max(q)
+	return (lo + hi) * 0.5
+
+
 func _preview_move() -> void:
 	ctx.view.clear_dashed()
 	var all := PackedVector3Array()
@@ -863,8 +874,26 @@ func _preview_move() -> void:
 		or plan.order.any(func(id): return not plan.actions[id].fits.is_empty()))
 	if has_followers:
 		var any_fits := false
+		# H709 (I126): "chains" shows only the moved boards moving; a board tied to them stays put, with a teal chain to
+		# the board it follows and a faint ghost of where it will be (it follows on release; the result is the same).
+		var chains: bool = Ties.switches.get("move_preview_chains", false)
+		var ghost := PackedVector3Array()
+		var chain := PackedVector3Array()
+		var moved_c := Vector3.ZERO
+		for sid in sources:
+			var sc := _tris_center(ctx.model.triangles(sid))
+			moved_c += sc + state["vec"]
+		if not sources.is_empty(): moved_c /= float(sources.size())
 		for bid in plan.order:
 			var act: Dictionary = plan.actions[bid]
+			if chains and act.get("tied", false) and not sources.has(bid):
+				var then := Followers.deform_tris(_board_tris(bid, unit, body, src), act.vector, act.fits)
+				ghost.append_array(Geo.feature_edges(then))
+				chain.append(_tris_center(ctx.model.triangles(bid)))
+				chain.append(moved_c)
+				all.append_array(ctx.model.triangles(bid))
+				for q in ctx.model.edges(bid): edges.append(q)
+				continue
 			all.append_array(Followers.deform_tris(_board_tris(bid, unit, body, src), act.vector, act.fits))
 			if not act.fits.is_empty(): any_fits = true
 			else:
@@ -873,6 +902,9 @@ func _preview_move() -> void:
 			for q in ctx.model.drawing(did).get("tris", PackedVector3Array()):
 				all.append(q + state["vec"])
 		if any_fits: edges = Geo.feature_edges(all)
+		if chains and not chain.is_empty():
+			ghost.append_array(chain)       # one dashed layer: the ghost's edges and the chains, both teal (palette: linked)
+			ctx.view.dashed(ghost, Color(Palette.LINKED, 1.0))
 	else:
 		if not state.has("src_edges") or state.get("src_edges_tris") != src:
 			state["src_edges_tris"] = src
@@ -940,7 +972,7 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 			groups[aid] = ids if count > 1 else ids[0]
 		op["groups"] = groups
 	if not copy and Ties.switches.get("move_snap_ties", false):
-		op["ties"] = Ties.switches.duplicate()   # H699: left face to face with another board, it ties (I125)
+		op["ties"] = Ties.op_switches()   # H699: left face to face with another board, it ties (I125)
 	if ctx.selection.context().begins_with("row:") or ctx.selection.context().begins_with("component:"):
 		# inside an entered array a moved copy moves alone (I32); a new copy goes on every copy (A73, H675)
 		op["detach"] = true

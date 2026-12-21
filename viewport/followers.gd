@@ -145,9 +145,17 @@ static func evaluate(change: Dictionary, env: Dictionary) -> Dictionary:
 				var shift: Vector3 = f.target_face.normal * fv.dot(f.target_face.normal)
 				if shift.length_squared() > 1e-12 and not actions.has(bid):
 					add_action.call(bid, "move", shift, true)
+					actions[bid]["tied"] = true
 				continue
 			var info := fit_end_info(triangles.call(bid), f.point, f.normal, f.get("is_draft", false))
-			if info.is_empty(): continue
+			if info.is_empty():
+				# H709: a tie whose end the board no longer shows (FreeCAD moves such a board with its target, as a row's
+				# copy does) rides along, so the preview matches what FreeCAD then does (P21).
+				var rv: Vector3 = moved_vecs.get(tid, Vector3.ZERO)
+				if rv.length_squared() > 1e-12 and not actions.has(bid) and not moved_vecs.has(bid):
+					add_action.call(bid, "move", rv, true)
+					actions[bid]["tied"] = true
+				continue
 			var outward: Vector3 = info.outward
 			var min_depth: float = info.min_depth
 			var board_vec: Vector3 = moved_vecs.get(bid, Vector3.ZERO)
@@ -173,6 +181,7 @@ static func evaluate(change: Dictionary, env: Dictionary) -> Dictionary:
 			if not actions.has(bid) and (total_end_shift + snap_shift).length_squared() <= 1e-12:
 				continue
 			add_action.call(bid, "fit", Vector3.ZERO, true)
+			actions[bid]["tied"] = true
 			actions[bid].fits.append({"point": info.end_point, "normal": f.normal, "adjust": outward * d + snap_shift})
 		remaining = next_remaining
 		if not progressed: break

@@ -118,6 +118,24 @@ def _plane_fits(check, folder):
     finally:
         s.close()
 
+    # H709 (I77): a Mirror that leaves a fit's face behind its board goes ahead; the fit lets go, the board keeps its length.
+    s = Session(os.path.join(folder, "h709.FCStd"), fresh=True)
+    try:
+        base = _board("panel", [0, 0, 200], [120, 80, 20]) + _board("shelf", [10, 10, 0], [30, 30, 20])
+        fit = {"id": "f1", "type": "fit", "body": "shelf", "target_body": "panel", "axis": 2,
+               "face": {"normal": [0, 0, -1], "point": [0, 0, 200]}, "fit_mode": 0}
+        far = {"id": "m_far", "type": "mirror", "targets": ["panel"],
+               "plane": {"point": [0, 0, -500], "normal": [0, 0, 1]}, "replace": True}
+        s.sync(base + [fit, far])
+        shelf = s.model.body("shelf")
+        check("H709 a mirror that puts a fit's face behind it goes ahead",
+              s.status()[-1]["status"] != "failed", s.status()[-1])
+        check("H709 the fit let go and the board kept its length",
+              shelf.Tip.SSTargetId == "" and abs(s.model.world_shape(shelf).BoundBox.ZMax - 200.0) < 0.01,
+              (shelf.Tip.SSTargetId, s.model.world_shape(shelf).BoundBox.ZMax))
+    finally:
+        s.close()
+
     # 2. I76: rectangular target rotation at 45, 89, 90, 91, 180 deg, save/reopen paused, resume, and both rotated together.
     rot_path = os.path.join(folder, "i76_rot.FCStd")
     s = Session(rot_path, fresh=True)

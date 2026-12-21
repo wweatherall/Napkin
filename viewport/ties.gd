@@ -21,6 +21,13 @@ static var crumble_ms := CRUMBLE_MS
 ## H699 (I125): the preferences' "ties" switches, live; tools send them with each action that can tie (`op.ties`).
 static var switches: Dictionary = preload("res://preferences.gd").DEFAULTS["ties"].duplicate()
 
+const VIEW_ONLY := ["move_preview_chains"]   # switches only the window reads: an op's `ties` never carries them (I126)
+
+static func op_switches() -> Dictionary:
+	var out := switches.duplicate()
+	for k in VIEW_ONLY: out.erase(k)
+	return out
+
 signal tape_broken(reference: String)   # H628: a tape reference broke (its chip in Properties crumbles too)
 
 var pres                   # presenter.gd

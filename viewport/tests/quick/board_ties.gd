@@ -53,7 +53,7 @@ func run() -> void:
 	var rail := String(op.get("body", ""))
 	var drafted := _pairs(m.pres.ties.draft_ties(), rail)
 	harness._ok("the new board carries the preferences' tie switches", op.get("type", "") == "new_board"
-		and typeof(op.get("ties")) == TYPE_DICTIONARY and op.ties == Ties.switches, op)
+		and typeof(op.get("ties")) == TYPE_DICTIONARY and op.ties == Ties.op_switches(), op)
 	harness._ok("its ties show on the draft before FreeCAD answers (G01)",
 		drafted == ["fit>%s" % b1, "fit>%s" % b2, "follow>%s" % b1], drafted)
 	m.doc.test_delay_ms = 0
@@ -112,3 +112,19 @@ func run() -> void:
 		res.values.ties.move_snap_ties == true and res.values.ties.corner == true and res.problems.size() == 1
 		and "ties.move_snap_ties" in res.changed, res)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+	# H709 (I126): a tie that shows no end on its board rides with the moved target in Move's preview; "chains" is a
+	# view-only switch that never goes into an op's ties.
+	var h_stile := PackedVector3Array([Vector3(0, 0, 0), Vector3(10, 0, 0), Vector3(10, 10, 10)])
+	var h_rail := PackedVector3Array([Vector3(50, 0, 0), Vector3(60, 0, 0), Vector3(60, 10, 10)])
+	var h_env := {
+		"fits": [{"board": "h_rail", "target_board": "h_stile", "point": Vector3(0, 0, 0), "normal": Vector3(1, 0, 0),
+			"target_face": {"point": Vector3(10, 0, 0), "normal": Vector3(1, 0, 0)}, "is_draft": false, "follow": false, "id": "t"}],
+		"has_body": func(id): return id == "h_stile" or id == "h_rail",
+		"triangles": func(id): return h_stile if id == "h_stile" else h_rail,
+	}
+	var h_plan := Followers.evaluate_move(["h_stile"], Vector3(-5, 0, 0), h_env)
+	harness._ok("H709 a tie that shows no end rides with its target in Move's preview",
+		h_plan.actions.has("h_rail") and h_plan.actions.h_rail.vector.is_equal_approx(Vector3(-5, 0, 0)) and h_plan.actions.h_rail.get("tied", false), h_plan)
+	harness._ok("H709 the view-only chains switch never goes into an op's ties",
+		Ties.switches.has("move_preview_chains") and not Ties.op_switches().has("move_preview_chains") and not Ties.switches.move_preview_chains)

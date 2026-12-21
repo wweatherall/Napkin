@@ -505,7 +505,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T475 | Trim with a row as the cutter does one Boolean over all members, not one cut per member... | Open |
 | T485 | Test helpers from the H703 digest: quick harness enters a nested level (row > station >... | On the board (H707) |
-| T487 | Ties in use, from William's door (2026-12-20 20:17-20:24): a tied board's Properties va... | On the board (H709) |
+| T487 | Ties in use, from William's door (2026-12-20 20:17-20:24): a tied board's Properties va... | Open |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 | T491 | When a batch's gate fails, MERGE_THE_BATCH should find the job that broke it (run the f... | On the board (H713) |
 | T492 | A job taken while a batch sits merged but not yet gated on main branches from that batc... | On the board (H713) |
@@ -576,6 +576,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | ties.copies_tie | `true` | A copy made unique from a tied board keeps its ties. | viewport/preferences.gd | I125 | Preferences |
 | ties.corner | `true` | A board whose corner is snapped to another board's corner follows the faces that meet there. | viewport/preferences.gd | I125 | Preferences |
 | ties.drawn_on_face | `true` | A separate piece drawn on a face is linked to it and follows it. | viewport/preferences.gd | I125, A61 | Preferences |
+| ties.move_preview_chains | `false` | Move's preview of a board others are tied to: off, the tied boards ride along (as FreeCAD then moves them); on, only the moved board moves, the tied ones stay with teal chains to it and a faint ghost of where they'll end up. The result is the same. | viewport/preferences.gd | I126 | Preferences |
 | ties.move_snap_ties | `false` | Moving a board face to face (or corner to corner) with another ties it as if drawn there. | viewport/preferences.gd | I125 | Preferences |
 | ties.move_unties | `true` | Moving a tied board off its face unties that end; off, such a move is refused. | viewport/preferences.gd | I125 | Preferences |
 | ties.property_edit_unties | `true` | Editing a tied size (Properties, Push/Pull) unties that end; off, the end goes back to its face. | viewport/preferences.gd | I125 | Preferences |

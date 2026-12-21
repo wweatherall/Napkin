@@ -1019,7 +1019,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 		if profile_pull and (on == "" or free_board or as_separate):
 			new_id = ctx.document.next_id("b")
 			op = {"type": "new_board", "target": target, "distance": d, "body": new_id}
-			op["ties"] = Ties.switches.duplicate()    # H699 (I125): what it ties to, as the preferences say now
+			op["ties"] = Ties.op_switches()    # H699 (I125): what it ties to, as the preferences say now
 			if outside and as_separate:
 				op["outside"] = true
 			elif not free_board or on == "":

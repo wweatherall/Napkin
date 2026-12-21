@@ -1184,7 +1184,7 @@ class Model(*action_mixins()):
             changed = list(dict.fromkeys(list(changed or []) + reseated))
         if held and self.refind_rolled_back_dressups(held):
             self.doc.recompute()
-        fitted = plane_fit.refit_changed(self, fit_inputs)
+        fitted = plane_fit.refit_changed(self, fit_inputs, gentle=op["type"] == "mirror")   # H709: a Move that inverts a fit is still refused (H577)
         if fitted:
             self.doc.recompute()  # One recompute for the entire affected fit batch.
         cut_stops, taped = [], []

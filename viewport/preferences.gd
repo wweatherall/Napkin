@@ -28,6 +28,7 @@ const DEFAULTS := {
 		"copies_tie": true,  # tunable [ties.copies_tie; Preferences]: A copy made unique from a tied board keeps its ties. (I125)
 		"move_unties": true,  # tunable [ties.move_unties; Preferences]: Moving a tied board off its face unties that end; off, such a move is refused. (I125)
 		"property_edit_unties": true,  # tunable [ties.property_edit_unties; Preferences]: Editing a tied size (Properties, Push/Pull) unties that end; off, the end goes back to its face. (I125)
+		"move_preview_chains": false,  # tunable [ties.move_preview_chains; Preferences]: Move's preview of a board others are tied to: off, the tied boards ride along (as FreeCAD then moves them); on, only the moved board moves, the tied ones stay with teal chains to it and a faint ghost of where they'll end up. The result is the same. (I126)
 		"move_snap_ties": false,  # tunable [ties.move_snap_ties; Preferences]: Moving a board face to face (or corner to corner) with another ties it as if drawn there. (I125)
 	},
 	# group: Snapping

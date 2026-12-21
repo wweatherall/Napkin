@@ -776,11 +776,12 @@ def _fit_refusal(model, board, tip, exc):
     return FitRefusal(f"{board.Label} can't stay fitted to {name}: {exc}")
 
 
-def refit_changed(model, before):
+def refit_changed(model, before, gentle=False):
     """Update affected fits in topological order, rippling through chains (A <- B <- C) in one pass.
 
     Updates read stock frames and SSFitCorners rather than recomputed shapes, so the caller can
-    recompute the batch once.
+    recompute the batch once. `gentle` (H709, I77): a Mirror that leaves a fit unable to reach its face lets
+    that fit go (the board keeps its length) instead of refusing the action.
     """
     bodies = model.bodies()
     unvisited = _active_tips(model, bodies, promote=True)
@@ -807,7 +808,11 @@ def refit_changed(model, before):
                 try:
                     update(model, src, tip, reference)
                 except ValueError as exc:
-                    raise _fit_refusal(model, src, tip, exc) from exc
+                    if not gentle:
+                        raise _fit_refusal(model, src, tip, exc) from exc
+                    freeze_native_fit(tip)      # I77: let go, keep the length it has
+                    tip.SSTargetId = ''
+                    tip.SSFitResult = ''
                 affected.update(fam)
                 changed.extend(fam)
         unvisited = remaining

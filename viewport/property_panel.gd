@@ -1099,6 +1099,8 @@ func _build_summary() -> void:
 			row.add_child(position_input)
 			if position_input.editable: _tape_cell(position_input, root.name, path, "XYZ"[i] + " position")
 			if not position_tape.is_empty(): tape_rows.append(_tape_look(position_input, position_tape, "position_" + "xyz"[i]))
+			elif data.has("support_label") and entry.expression == "":
+				tape_rows.append(_support_look(position_input, str(data.support_label), "position_" + "xyz"[i]))
 			position_input.focus_entered.connect(cancel_pick)
 			position_input.text_submitted.connect(func(value):
 				edit_requested.emit({"body":data.body,"object":root.name,"property":entry.path,"value":value,"mode":_cell_mode(root.name, entry.path, value),"expected":{"value":entry.value,"expression":entry.expression}}))
@@ -1314,6 +1316,29 @@ func _add_value(entry: Dictionary, parent: VBoxContainer, affected: Array = []) 
 	if change != null:
 		_apply_on_leave(input)
 		input.text_submitted.connect(func(text: String): submit_value(entry, text))
+
+
+func _support_look(input: LineEdit, support: String, key: String) -> Control:
+	"""H709 (I125): a position that moves with the board this one is drawn on, shown the spreadsheet way: teal (linked),
+	with what it refers to under the grid (`= Board 1 · moves with it`) and a chain on its row. Typing a number over it
+	still moves the board, which unties it (ties.property_edit_unties)."""
+	input.add_theme_color_override("font_color", Color(Palette.LINKED, 1.0))
+	input.tooltip_text = "Moves with %s · type a number to move it off (that unties it)" % support
+	var row := HBoxContainer.new()
+	row.name = "support_" + key
+	row.alignment = BoxContainer.ALIGNMENT_END
+	var chain := Label.new()
+	chain.name = "chain"
+	chain.text = "⛓"
+	chain.add_theme_color_override("font_color", Color(Palette.LINKED, 1.0))
+	row.add_child(chain)
+	var ref := Label.new()
+	ref.name = "reference"
+	ref.text = "= %s · moves with it" % support
+	ref.add_theme_font_size_override("font_size", 11)
+	ref.add_theme_color_override("font_color", Color(Palette.LINKED, 1.0))
+	row.add_child(ref)
+	return row
 
 
 func _link_row(entry: Dictionary, source: Label) -> Control:
