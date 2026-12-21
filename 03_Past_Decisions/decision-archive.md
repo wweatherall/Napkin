@@ -574,6 +574,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T501 | Generated-record conflicts merge themselves: when a job's comitatus companion conflicts... | Done |
 | T503 | your call: Chamfer and Fillet: a plain click goes through (follows tangent curves and t... | Done |
 | T507 | Stopped chamfers and fillets on two boards meeting at a frame corner (a stile and a rai... | Done |
+| T508 | Challenge H729 (frame-corner mitres): an independent agent tries to break it before it ... | Done |
 
 ## Details
 

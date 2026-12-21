@@ -450,3 +450,418 @@ def run(ctx):
         s.sync(pair)
         check_pair("frame mitre: undo resize", 200)
     s.sync(FIX)
+
+    # ---------------- H730 challenge (T508): stress cases, G02/G09, exact CSG & known failures ----------------
+    import os
+    import subprocess
+    import tempfile
+    import zipfile
+    import xml.etree.ElementTree as ET
+    import Sketcher
+    from session import Session
+
+    def _mitres(doc):
+        return [o for o in doc.Objects if o.TypeId == "PartDesign::Boolean" and getattr(o, "SSMitre", "")]
+
+    def _known_failure(label, reason, passed, detail=""):
+        # H730 found these six; H729 fixed them, so they are strict checks now (reason kept for the failure message).
+        ctx.check(label, passed, f"{detail} (was: {reason})")
+
+    # 1. Two rails on one stile (top and bottom joints), both mitred, then move bottom rail (up and sideways + undo).
+    with ctx.affects("stile"):
+        s.sync(pair + [{"id": "sc_mv_lo_z", "type": "move", "targets": ["rail_lo"], "vector": [0, 0, 20]}])
+        check_pair("H730 two rails: moving bottom rail up keeps both mitres", 180)
+        s.sync(pair + [{"id": "sc_mv_lo_x", "type": "move", "targets": ["rail_lo"], "vector": [50, 0, 0]}])
+        lost_one = STILE_VOL - s.model.body("stile").Tip.Shape.Volume
+        ctx.check("H730 two rails: moving bottom rail sideways drops only bottom mitre",
+                  abs(lost_one - 18 * 200 - 72) < 0.1 and len(_mitres(s.doc)) == 1,
+                  (round(lost_one, 2), len(_mitres(s.doc))))
+        s.sync(pair)
+        check_pair("H730 two rails: undo sideways move restores both mitres", 200)
+    s.sync(FIX)
+
+    # 2. Different thicknesses (stile 20, rail 30, front flush / back stepped) & rail set back from stile face.
+    TX, TY = 5600.0, 4200.0
+    thick_frame = FIX + [
+        {"id": "h730_tsr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [TX, TY, 0]}, "size": [80, 20]},
+        {"id": "h730_tsp", "type": "new_board", "target": {"rect": "h730_tsr"}, "distance": 400, "body": "tstile"},
+        {"id": "h730_trr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [TX + 80, TY, 340]}, "size": [200, 30]},
+        {"id": "h730_trp", "type": "new_board", "target": {"rect": "h730_trr"}, "distance": 60, "body": "trail"},
+    ]
+    t_sf = {"id": "h730_tsf", "type": "chamfer", "size": 10,
+            "targets": [{"body": "tstile", "a": [TX + 80, TY, 0], "b": [TX + 80, TY, 400]}],
+            "stop_end_face": face("trail", [0, 0, -1], [TX + 180, TY + 15, 340])}
+    t_rf = {"id": "h730_trf", "type": "chamfer", "size": 10,
+            "targets": [{"body": "trail", "a": [TX + 80, TY, 340], "b": [TX + 280, TY, 340]}],
+            "stop_start_face": face("tstile", [1, 0, 0], [TX + 80, TY + 10, 200])}
+    t_sb = {"id": "h730_tsb", "type": "chamfer", "size": 6,
+            "targets": [{"body": "tstile", "a": [TX + 80, TY + 20, 0], "b": [TX + 80, TY + 20, 400]}],
+            "stop_end_face": face("trail", [0, 0, -1], [TX + 180, TY + 15, 340])}
+
+    def diff_thick_check(st, a, b):
+        sv = b["boards"]["tstile"]["vol"]
+        rv = b["boards"]["trail"]["vol"]
+        want_s = 80 * 20 * 400 - 50 * 340 - 1000 / 3 - 18 * 340
+        want_r = 200 * 30 * 60 - 50 * 200
+        return [
+            ok(st, 7),
+            only(a, b, {"tstile", "trail"}),
+            ("front flush mitred, stepped back edge stays square",
+             abs(sv - want_s) < 0.1 and abs(rv - want_r) < 0.1 and len(_mitres(ctx.S.doc)) == 1,
+             (round(sv, 2), round(want_s, 2), len(_mitres(ctx.S.doc)))),
+        ]
+
+    ctx.step("H730 different thicknesses: stile 20 mm, rail 30 mm (flush front mitred, stepped back square)",
+             thick_frame + [t_sf, t_rf, t_sb], diff_thick_check)
+
+    # Rail set back 4 mm from stile front face (rail y=TY+4..TY+20, flush at back y=TY+20).
+    setback_frame = FIX + [
+        {"id": "h730_ssr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [TX, TY, 0]}, "size": [80, 20]},
+        {"id": "h730_ssp", "type": "new_board", "target": {"rect": "h730_ssr"}, "distance": 400, "body": "sstile"},
+        {"id": "h730_srr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [TX + 80, TY + 4, 340]}, "size": [200, 16]},
+        {"id": "h730_srp", "type": "new_board", "target": {"rect": "h730_srr"}, "distance": 60, "body": "srail"},
+    ]
+    s_rf = {"id": "h730_srf", "type": "chamfer", "size": 6,
+            "targets": [{"body": "srail", "a": [TX + 80, TY + 4, 340], "b": [TX + 280, TY + 4, 340]}],
+            "stop_start_face": face("sstile", [1, 0, 0], [TX + 80, TY + 10, 200])}
+    s_sf_bad = {"id": "h730_ssf", "type": "chamfer", "size": 6,
+                "targets": [{"body": "sstile", "a": [TX + 80, TY, 0], "b": [TX + 80, TY, 400]}],
+                "stop_end_face": face("srail", [0, 0, -1], [TX + 180, TY + 12, 340])}
+    s_sb = {"id": "h730_ssb", "type": "chamfer", "size": 6,
+            "targets": [{"body": "sstile", "a": [TX + 80, TY + 20, 0], "b": [TX + 80, TY + 20, 400]}],
+            "stop_end_face": face("srail", [0, 0, -1], [TX + 180, TY + 12, 340])}
+    s_rb = {"id": "h730_srb", "type": "chamfer", "size": 6,
+            "targets": [{"body": "srail", "a": [TX + 80, TY + 20, 340], "b": [TX + 280, TY + 20, 340]}],
+            "stop_start_face": face("sstile", [1, 0, 0], [TX + 80, TY + 10, 200])}
+    s.sync(setback_frame + [s_rf, s_sf_bad])
+    ctx.check("H730 setback rail: stile front face-tie refused when rail is set back 4 mm",
+              s.status()[-1]["status"] == "failed", s.status()[-1])
+    s.sync(setback_frame + [s_rf, s_sb, s_rb])
+    sv_sb = s.model.world_shape(s.model.body("sstile")).Volume
+    ctx.check("H730 setback rail: flush back face mitred, set-back front rail stays square",
+              abs(sv_sb - (80 * 20 * 400 - 18 * 340 - 72)) < 0.1 and len(_mitres(s.doc)) == 1,
+              (round(sv_sb, 2), len(_mitres(s.doc))))
+    # Start flush and mitred, then move rail in Y (+4 set back, -4 proud) and undo.
+    with ctx.affects("fstile"):
+        s.sync(frame + [stile, rail])
+        s.sync(frame + [stile, rail, {"id": "h730_my_back", "type": "move", "targets": ["frail"], "vector": [0, 4, 0]}])
+        ctx.check("H730 setback move: moving rail +4 mm in Y reverts mitre to square stop",
+                  abs(s.model.body("fstile").Tip.Shape.Volume - 623000) < 0.1 and not _mitres(s.doc))
+        s.sync(frame + [stile, rail, {"id": "h730_my_proud", "type": "move", "targets": ["frail"], "vector": [0, -4, 0]}])
+        ctx.check("H730 proud move: moving rail -4 mm in Y reverts mitre to square stop",
+                  abs(s.model.body("fstile").Tip.Shape.Volume - 623000) < 0.1 and not _mitres(s.doc))
+        s.sync(frame + [stile, rail])
+        ctx.check("H730 setback undo: undo Y move restores mitre",
+                  abs(s.model.body("fstile").Tip.Shape.Volume - (623000 - 1000 / 3)) < 0.1 and len(_mitres(s.doc)) == 1)
+    s.sync(FIX)
+
+    # 3. Unpaired stops (only one board face-tied, or opposite sides) must stay square.
+    rail_pt = {"id": "h730_rpt", "type": "chamfer", "size": 10,
+               "targets": [{"body": "frail", "a": [FX + 80, FY, 340], "b": [FX + 280, FY, 340]}],
+               "stop_start": [FX + 80, FY, 340], "stop_end": [FX + 280, FY, 340]}
+    stile_pt = {"id": "h730_spt", "type": "chamfer", "size": 10,
+                "targets": [{"body": "fstile", "a": [FX + 80, FY, 0], "b": [FX + 80, FY, 400]}],
+                "stop_end": [FX + 80, FY, 340]}
+    rail_opp = {"id": "h730_ropp", "type": "chamfer", "size": 10,
+                "targets": [{"body": "frail", "a": [FX + 80, FY + 20, 340], "b": [FX + 280, FY + 20, 340]}],
+                "stop_start_face": face("fstile", [1, 0, 0], [FX + 80, FY + 10, 200])}
+
+    def square_only(st, a, b):
+        return [
+            ok(st, len(FC_FRAME) + 2),
+            only(a, b, {"fstile", "frail"}),
+            ("unpaired stop stays square with no mitre",
+             abs(b["boards"]["fstile"]["vol"] - 623000) < 0.1 and not _mitres(ctx.S.doc),
+             (b["boards"]["fstile"]["vol"], len(_mitres(ctx.S.doc)))),
+        ]
+
+    ctx.step("H730 unpaired: stile face-tied + rail point-stopped stays square",
+             frame + [stile, rail_pt], square_only)
+    ctx.step("H730 unpaired: stile point-stopped + rail face-tied stays square",
+             frame + [stile_pt, rail], square_only)
+    ctx.step("H730 unpaired: opposite sides (front stile + back rail) stays square",
+             frame + [stile, rail_opp], square_only)
+
+    # 4 & 5. Save, close, reopen (G09) + live edits after reopen + plain FreeCAD recompute (G02) + GuiDocument visibility.
+    with tempfile.TemporaryDirectory(prefix="h730_save_") as tmp:
+        fcstd = os.path.join(tmp, "mitre.FCStd")
+        save_ops = FC_FRAME + [stile, dict(rail, size=6)]
+        s_save = Session(fcstd, fresh=True)
+        try:
+            with ctx.not_checking():
+                s_save.sync(save_ops)
+                v_saved = s_save.model.world_shape(s_save.model.body("fstile")).Volume
+                s_save.save(tmp)
+        finally:
+            s_save.close()
+            App.setActiveDocument(s.doc.Name)
+
+        with zipfile.ZipFile(fcstd) as zf:
+            gui_xml = ET.fromstring(zf.read("GuiDocument.xml"))
+            gui_vis = [vp.get("name") for vp in gui_xml.iter("ViewProvider")
+                       if any(p.get("value") == "true" for p in vp.findall("./Properties/Property[@name='Visibility']/Bool"))]
+        leaked_vis = [n for n in gui_vis if any(k in n for k in ("MitreProfile", "MitreExtension", "MitreIntersection", "MitreTool", "Extrusion"))]
+        ctx.check("H730 save (G09): GuiDocument hides all Mitre helper objects", not leaked_vis, leaked_vis)
+
+        s_open = Session(fcstd)
+        try:
+            with ctx.not_checking():
+                v_open = s_open.model.world_shape(s_open.model.body("fstile")).Volume
+                s_open.sync(save_ops + [move])
+                v_mv = s_open.model.world_shape(s_open.model.body("fstile")).Volume
+                s_open.sync(save_ops)
+                v_undo_mv = s_open.model.world_shape(s_open.model.body("fstile")).Volume
+                s_open.sync(save_ops + [{"id": "h730_del", "type": "delete", "targets": ["frail"]}])
+                v_del = s_open.model.world_shape(s_open.model.body("fstile")).Volume
+                s_open.sync(save_ops)
+                v_undo_del = s_open.model.world_shape(s_open.model.body("fstile")).Volume
+            ctx.check("H730 reopen (G09): mitre reopens identical and stays live for move/delete/undo",
+                      abs(v_open - v_saved) < 0.01
+                      and abs(v_mv - (640000 - 50 * 300 - 144)) < 0.1
+                      and abs(v_undo_mv - v_saved) < 0.01
+                      and abs(v_del - 623000) < 0.1
+                      and abs(v_undo_del - v_saved) < 0.01,
+                      (round(v_saved, 2), round(v_open, 2), round(v_mv, 2), round(v_del, 2), round(v_undo_del, 2)))
+        finally:
+            s_open.close()
+            App.setActiveDocument(s.doc.Name)
+
+        # Plain FreeCAD (separate freecadcmd process, no Napkin imports) recomputes every feature without error (G02).
+        plain_py = os.path.join(tmp, "plain_recompute.py")
+        with open(plain_py, "w", encoding="utf-8") as fh:
+            fh.write(f"""import FreeCAD as App
+doc = App.openDocument({fcstd!r})
+for o in doc.Objects:
+    o.touch()
+doc.recompute()
+bad = [(o.Name, list(o.State), o.getStatusString()) for o in doc.Objects if "Invalid" in o.State or "Error" in o.State]
+stile = [o for o in doc.Objects if getattr(o, "BodyId", "") == "fstile"][0]
+print("H730_PLAIN", round(stile.Tip.Shape.Volume, 3), len(bad), bad, flush=True)
+""")
+        proc = subprocess.run(
+            ["/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd",
+             "-u", os.path.join(tmp, "u.cfg"), "-s", os.path.join(tmp, "s.cfg"), plain_py],
+            capture_output=True, text=True, timeout=60,
+        )
+        plain_lines = [ln for ln in proc.stdout.splitlines() if ln.startswith("H730_PLAIN ")]
+        ctx.check("H730 plain FreeCAD (G02): touch+recompute succeeds with 0 errors and exact volume",
+                  proc.returncode == 0 and bool(plain_lines) and f" {round(v_saved, 3)} 0 []" in plain_lines[0],
+                  (proc.returncode, plain_lines, proc.stderr[-300:]))
+
+    # 6. Undo & redo through every step, including deleting rail and undoing that, then moving rail to prove liveness.
+    seq = frame + [stile, rail, move, {"id": "h730_del2", "type": "delete", "targets": ["frail"]}]
+    with ctx.affects("fstile", "frail"):
+        for n in range(len(frame) + 1, len(seq) + 1):
+            s.sync(seq[:n])
+        for n in range(len(seq) - 1, len(frame), -1):
+            s.sync(seq[:n])
+        s.sync(seq)
+        s.sync(seq[:-1])
+        v_undone = s.model.world_shape(s.model.body("fstile")).Volume
+        s.sync(seq[:-1] + [{"id": "h730_mv2", "type": "move", "targets": ["frail"], "vector": [0, 0, -20]}])
+        v_live = s.model.world_shape(s.model.body("fstile")).Volume
+        ctx.check("H730 undo/redo: full step-by-step cycle through delete rail and undo keeps mitre live",
+                  abs(v_undone - (640000 - 50 * 300 - 1000 / 3)) < 0.1
+                  and abs(v_live - (640000 - 50 * 280 - 1000 / 3)) < 0.1,
+                  (round(v_undone, 2), round(v_live, 2)))
+    s.sync(FIX)
+
+    # 7. Exact 3D CSG solid comparison (symmetric difference volume == 0) for equal, mixed, reversed mixed, and mixed fillet+chamfer.
+    def _csg_stile(s_kind, s_val, r_kind, r_val):
+        box = Part.makeBox(80, 20, 400, App.Vector(FX, FY, 0))
+        if s_kind == "chamfer":
+            ws = Part.makePolygon([App.Vector(FX + 80, FY, 0), App.Vector(FX + 80 - s_val, FY, 0),
+                                   App.Vector(FX + 80, FY + s_val, 0), App.Vector(FX + 80, FY, 0)])
+        else:
+            c = App.Vector(FX + 80 - s_val, FY + s_val, 0)
+            ws = Part.Wire([
+                Part.makeLine(App.Vector(FX + 80, FY, 0), App.Vector(FX + 80 - s_val, FY, 0)),
+                Part.ArcOfCircle(Part.Circle(c, App.Vector(0, 0, 1), s_val), -math.pi / 2, 0).toShape(),
+                Part.makeLine(App.Vector(FX + 80, FY + s_val, 0), App.Vector(FX + 80, FY, 0)),
+            ])
+        ps = Part.Face(ws).extrude(App.Vector(0, 0, 400))
+        if r_kind == "chamfer":
+            wr = Part.makePolygon([App.Vector(FX + 80, FY, 340), App.Vector(FX + 80, FY, 340 + r_val),
+                                   App.Vector(FX + 80, FY + r_val, 340), App.Vector(FX + 80, FY, 340)])
+        else:
+            c = App.Vector(FX + 80, FY + r_val, 340 + r_val)
+            mid = c + App.Vector(0, -r_val / math.sqrt(2), -r_val / math.sqrt(2))
+            wr = Part.Wire([
+                Part.makeLine(App.Vector(FX + 80, FY, 340), App.Vector(FX + 80, FY, 340 + r_val)),
+                Part.Arc(App.Vector(FX + 80, FY, 340 + r_val), mid, App.Vector(FX + 80, FY + r_val, 340)).toShape(),
+                Part.makeLine(App.Vector(FX + 80, FY + r_val, 340), App.Vector(FX + 80, FY, 340)),
+            ])
+        pr = Part.Face(wr).extrude(App.Vector(-80, 0, 0))
+        return box.cut(ps.common(Part.makeBox(80, 20, 340, App.Vector(FX, FY, 0)))).cut(ps.common(pr))
+
+    with ctx.affects("fstile"):
+        for tag, sk, sv, rk, rv in (
+            ("equal 10+10 chamfer", "chamfer", 10, "chamfer", 10),
+            ("mixed 10+6 chamfer", "chamfer", 10, "chamfer", 6),
+            ("reversed 6+10 chamfer", "chamfer", 6, "chamfer", 10),
+            ("mixed fillet 10 + chamfer 10", "fillet", 10, "chamfer", 10),
+        ):
+            sop = {"id": "h730_csg_s", "type": sk, ("size" if sk == "chamfer" else "radius"): sv,
+                   "targets": stile["targets"], "stop_end_face": stile["stop_end_face"]}
+            rop = {"id": "h730_csg_r", "type": rk, ("size" if rk == "chamfer" else "radius"): rv,
+                   "targets": rail["targets"], "stop_start_face": rail["stop_start_face"]}
+            s.sync(frame + [sop, rop])
+            actual = s.model.world_shape(s.model.body("fstile"))
+            ref = _csg_stile(sk, sv, rk, rv)
+            symdiff = actual.cut(ref).Volume + ref.cut(actual).Volume
+            ctx.check(f"H730 exact 3D CSG match: {tag}", symdiff <= 0.05, round(symdiff, 5))
+    s.sync(FIX)
+
+    # 8. Native FreeCAD edit of rail chamfer sketch (10 -> 6 mm) live-updates Mitre.
+    s.sync(frame + [stile, rail])
+    rail_p = next(o for o in s.doc.Objects if getattr(o, "SSStopped", False) and o.SSStopSource == "frail")
+    rsk = rail_p.Profile[0]
+    p1, p2 = rsk.Geometry[0].EndPoint * 0.6, rsk.Geometry[2].StartPoint * 0.6
+    rsk.delGeometries([2, 1, 0])
+    pts = [App.Vector(0, 0, 0), p1, p2]
+    rsk.addGeometry([Part.LineSegment(pts[i], pts[(i + 1) % 3]) for i in range(3)], False)
+    rsk.addConstraint([Sketcher.Constraint("Coincident", i, 2, (i + 1) % 3, 1) for i in range(3)])
+    s.doc.recompute()
+    ctx.check("H730 native FreeCAD sketch edit (10->6 mm) live-updates Mitre",
+              abs(s.model.world_shape(s.model.body("fstile")).Volume - (623000 - 144)) < 0.2,
+              round(s.model.world_shape(s.model.body("fstile")).Volume, 2))
+    s.sync(FIX)
+
+    # 9. The six failures H730 found, fixed in H729; strict checks (isolated Session so invariant checks stay clean).
+    def _run_kf(fn):
+        ks = Session(None)
+        try:
+            with ctx.not_checking():
+                return fn(ks)
+        finally:
+            ks.close()
+            App.setActiveDocument(s.doc.Name)
+
+    kf_frame = [
+        {"id": "kf_sr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [80, 20]},
+        {"id": "kf_sp", "type": "new_board", "target": {"rect": "kf_sr"}, "distance": 400, "body": "fstile"},
+        {"id": "kf_rr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [80, 0, 340]}, "size": [200, 20]},
+        {"id": "kf_rp", "type": "new_board", "target": {"rect": "kf_rr"}, "distance": 60, "body": "frail"},
+    ]
+    kf_sc = {"id": "kf_sc", "type": "chamfer", "size": 10,
+             "targets": [{"body": "fstile", "a": [80, 0, 0], "b": [80, 0, 400]}],
+             "stop_end_face": face("frail", [0, 0, -1], [180, 10, 340])}
+    kf_rc = {"id": "kf_rc", "type": "chamfer", "size": 10,
+             "targets": [{"body": "frail", "a": [80, 0, 340], "b": [280, 0, 340]}],
+             "stop_start_face": face("fstile", [1, 0, 0], [80, 10, 200])}
+
+    # KF1: Any later feature on stile or rail (push_pull, hole, rail fillet) silently drops tie and deletes Mitre.
+    def _kf1(ks):
+        base_m = kf_frame + [kf_sc, kf_rc]
+        ks.sync(base_m + [{"id": "kf_ext", "type": "push_pull",
+                           "target": {"face": face("fstile", [0, 0, 1], [40, 10, 400])}, "distance": 20}])
+        m_push = len(_mitres(ks.doc))
+        ks.sync(base_m + [{"id": "kf_hl", "type": "hole", "face": face("fstile", [0, -1, 0], [40, 0, 100]),
+                           "center": [40, 0, 100], "diameter": 6, "depth_type": "through"}])
+        m_hole = len(_mitres(ks.doc))
+        ks.sync(base_m + [{"id": "kf_rfl", "type": "fillet", "radius": 3,
+                           "targets": [{"body": "frail", "a": [80, 0, 400], "b": [280, 0, 400]}]}])
+        m_rfl = len(_mitres(ks.doc))
+        return (m_push == 1 and m_hole == 1 and m_rfl == 1), f"mitres after push_stile={m_push}, hole_stile={m_hole}, fillet_rail={m_rfl}"
+
+    ok1, det1 = _run_kf(_kf1)
+    _known_failure("H730 KF1: later feature on stile or rail preserves mitre",
+                   "_pre_stopped_feature(Tip) returns None once another feature becomes Tip, dropping the partner tie and deleting Mitre",
+                   ok1, det1)
+
+    # KF2: Adding a normal Fillet on the stile's outer edge after a mitre fails with Invalid edge link.
+    def _kf2(ks):
+        ks.sync(kf_frame + [kf_sc, kf_rc, {"id": "kf_fl", "type": "fillet", "radius": 3,
+                                           "targets": [{"body": "fstile", "a": [0, 0, 0], "b": [0, 0, 400]}]}])
+        st_fl = ks.status()[-1]
+        return st_fl["status"] == "ok" and len(_mitres(ks.doc)) == 1, (st_fl.get("status"), st_fl.get("message"), len(_mitres(ks.doc)))
+
+    ok2, det2 = _run_kf(_kf2)
+    _known_failure("H730 KF2: normal Fillet on unrelated stile edge after mitre succeeds",
+                   "deleting Mitre out from under Fillet without rewiring Fillet.Base causes FeatureDressUp Invalid edge link",
+                   ok2, det2)
+
+    # KF3: Fitted rail (type: fit butt to stile) never gets a mitre (stretched or shrunk fit).
+    def _kf3(ks):
+        def try_fit(init_len):
+            ops_f = [
+                {"id": "kff_sr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [200, 0, 0]}, "size": [80, 20]},
+                {"id": "kff_sp", "type": "new_board", "target": {"rect": "kff_sr"}, "distance": 400, "body": "fstile"},
+                {"id": "kff_rr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 340]}, "size": [init_len, 20]},
+                {"id": "kff_rp", "type": "new_board", "target": {"rect": "kff_rr"}, "distance": 60, "body": "frail"},
+                {"id": "kff_ft", "type": "fit", "body": "frail", "target_body": "fstile", "axis": 0,
+                 "face": {"normal": [-1, 0, 0], "point": [200, 10, 370]}, "fit_mode": 0},
+                {"id": "kff_sc", "type": "chamfer", "size": 10,
+                 "targets": [{"body": "fstile", "a": [200, 0, 0], "b": [200, 0, 400]}],
+                 "stop_end_face": face("frail", [0, 0, -1], [100, 10, 340])},
+                {"id": "kff_rc", "type": "chamfer", "size": 10,
+                 "targets": [{"body": "frail", "a": [0, 0, 340], "b": [200, 0, 340]}],
+                 "stop_end_face": face("fstile", [-1, 0, 0], [200, 10, 200])},
+            ]
+            ks.sync(ops_f)
+            return len(_mitres(ks.doc))
+        m_stretch, m_shrink = try_fit(160), try_fit(240)
+        return m_stretch == 1 and m_shrink == 1, f"mitres stretched(160->200)={m_stretch}, shrunk(240->200)={m_shrink}"
+
+    ok3, det3 = _run_kf(_kf3)
+    _known_failure("H730 KF3: fitted rail (live butt fit to stile) gets mitre",
+                   "_resize_stopped_edge overwrites SSStopEdgeLength from un-fitted plane_fit.stock",
+                   ok3, det3)
+
+    # KF4: Screw hole on stile before mitre violates T415 (holes last) and breaks Bake in.
+    def _kf4(ks):
+        ops_h = kf_frame + [
+            kf_sc,
+            {"id": "kf_h0", "type": "hole", "face": face("fstile", [0, -1, 0], [40, 0, 200]),
+             "center": [40, 0, 200], "diameter": 8, "depth_type": "through"},
+            kf_rc,
+        ]
+        ks.sync(ops_h)
+        tip_type = ks.model.body("fstile").Tip.TypeId
+        ks.sync(ops_h + [{"id": "kf_bk", "type": "bake", "body": "fstile", "of": "kf_h0"}])
+        st_bk = ks.status()[-1]
+        return tip_type == "PartDesign::Hole" and st_bk["status"] == "ok", f"tip={tip_type}, bake={st_bk.get('status')}({st_bk.get('message','')})"
+
+    ok4, det4 = _run_kf(_kf4)
+    _known_failure("H730 KF4: screw hole before mitre stays Tip (T415) and can be baked in",
+                   "_make_mitre appends Mitre above Hole without holes_off/holes_on",
+                   ok4, det4)
+
+    # KF5: Deleting the rail leaves an orphaned stopped-chamfer Sketch at document top level.
+    def _kf5(ks):
+        ks.sync(kf_frame + [kf_sc, kf_rc])
+        rsk_name = next(o.Name for o in ks.doc.Objects if o.TypeId == "Sketcher::SketchObject"
+                        and o.getParentGeoFeatureGroup() is ks.model.body("frail") and "Stopped" in o.Label)
+        ks.sync(kf_frame + [kf_sc, kf_rc, {"id": "kf_del", "type": "delete", "targets": ["frail"]}])
+        orphan = ks.doc.getObject(rsk_name)
+        return orphan is None, f"orphaned {rsk_name} ({orphan.Label})" if orphan else "clean"
+
+    ok5, det5 = _run_kf(_kf5)
+    _known_failure("H730 KF5: deleting rail leaves no orphaned stopped-chamfer Sketch",
+                   "op_delete runs remove_unneeded before refresh_stopped_edges frees MitreProfile's link to rail's Sketch",
+                   ok5, det5)
+
+    # KF6: Linked copy of a rail gets no mitre when the chamfer lives on the source rail.
+    def _kf6(ks):
+        ops_rc = [
+            {"id": "kfc_sr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [80, 20]},
+            {"id": "kfc_sp", "type": "new_board", "target": {"rect": "kfc_sr"}, "distance": 400, "body": "stile_x"},
+            {"id": "kfc_rr", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [80, 0, 340]}, "size": [200, 20]},
+            {"id": "kfc_rp", "type": "new_board", "target": {"rect": "kfc_rr"}, "distance": 60, "body": "rail_1"},
+            {"id": "kfc_cp", "type": "move", "targets": ["rail_1"], "vector": [0, 0, -180], "copy": True, "new_ids": ["rail_2"]},
+            {"id": "kfc_cs", "type": "chamfer", "size": 10,
+             "targets": [{"body": "stile_x", "a": [80, 0, 0], "b": [80, 0, 400]}],
+             "stop_end_face": face("rail_2", [0, 0, -1], [180, 10, 160])},
+            {"id": "kfc_cr", "type": "chamfer", "size": 10,
+             "targets": [{"body": "rail_1", "a": [80, 0, 340], "b": [280, 0, 340]}],
+             "stop_start_face": face("stile_x", [1, 0, 0], [80, 10, 200])},
+        ]
+        ks.sync(ops_rc)
+        m_cnt = len(_mitres(ks.doc))
+        vx = ks.model.world_shape(ks.model.body("stile_x")).Volume
+        return m_cnt == 1 and abs(vx - (640000 - 50 * 160 - 1000 / 3)) < 0.1, f"mitres={m_cnt}, vol={vx:.2f} (want {640000 - 50*160 - 1000/3:.2f})"
+
+    ok6, det6 = _run_kf(_kf6)
+    _known_failure("H730 KF6: linked copy of rail gets mitre at stile joint",
+                   "_refresh_mitres only indexes pockets by SSStopSource, ignoring linked copies sharing the definition",
+                   ok6, det6)
