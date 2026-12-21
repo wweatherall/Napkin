@@ -513,6 +513,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T483 | The hopper picture run from comitatus shows an empty queue: render_root takes the folde... | On the board (H705) |
 | T484 | Investigation tools from the H703 digest: replay_bundle.py prints volumes and each refu... | Open |
 | T485 | Test helpers from the H703 digest: quick harness enters a nested level (row > station >... | Open |
+| T486 | Engine fixes from the H703 digest: digest_brief says Work items live in the code base's... | Open |
 
 ## Tunables
 
