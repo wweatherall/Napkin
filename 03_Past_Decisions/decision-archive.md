@@ -577,6 +577,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T503 | your call: Chamfer and Fillet: a plain click goes through (follows tangent curves and t... | Done |
 | T507 | Stopped chamfers and fillets on two boards meeting at a frame corner (a stile and a rai... | Done |
 | T508 | Challenge H729 (frame-corner mitres): an independent agent tries to break it before it ... | Done |
+| T517 | Engine: dependency-map.md never counts as outside a job's Touches; a hung test in job.p... | Done |
 
 ## Details
 
