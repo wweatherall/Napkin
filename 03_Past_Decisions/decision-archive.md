@@ -549,6 +549,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T465 | Properties edits report 'Property changed; refresh before editing it' after the value a... | Done |
 | T466 | Trim and Subtract show which board is the cutter before you confirm (box selection has ... | Done |
 | T467 | Rectangle on a face: typed signed lengths that go off the face, and a start near anothe... | Done |
+| T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | Done |
 | T469 | Make Unique on a copy's right-click menu; say plainly when a click picks the whole row ... | Done |
 | T470 | Live fit while drawing: a rail or panel snapped between two stiles keeps fitting them w... | Done |
 | T471 | Push/Pull's tip over a linked row member says what the pull will do (I124): from outsid... | Done |
@@ -591,10 +592,16 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T511 | The history panel reopens each model as you left it (U-new): opened branches, size, doc... | Done |
 | T512 | Older quick sections and recorded suites test on the real grid step, not a pinned 10 mm... | Done |
 | T514 | The History step button's wave front follows the button's rounded corners (a shader or ... | Done |
+| T515 | Sweep's gap bridge becomes native FreeCAD (no Part::FeaturePython SweepPath), so plain ... | Done |
+| T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | Done |
 | T517 | Engine: dependency-map.md never counts as outside a job's Touches; a hung test in job.p... | Done |
+| T518 | Worker speed on a changing sync: ModelNames updates only the changed boards (~30 ms now... | Done |
+| T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | Done |
 | T520 | Tidy batch: quick sections clear board_view's caches through one method (H490); viewpor... | Done |
 | T521 | Rectangle, Circle and Polygon finish where you clicked, not at the last mouse move, thr... | Done |
 | T522 | Retire worker/test_combos.py and worker/test_native.py into their scenarios, keeping th... | Done |
+| T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | Done |
+| T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | Done |
 | T525 | Drawing tools: Line's chord takes the axis arrows (one shared arrow-lock helper for Lin... | Done |
 | T526 | Requests cleanup: selection.gd, properties_controller.gd, measure_box and mismatch_log ... | Done |
 | T527 | Formula cells show each reference as a rounded coloured token, and the reference's ends... | Done |
@@ -605,6 +612,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | Done |
 | T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | Done |
 | T536 | Briefs name the files a job really changes: automatic pairs, and script vs Sonnet vs co... | Done |
+| T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | Done |
 | T538 | A rectangle, circle or polygon drawn on a board's face splits the face as Line's lines ... | Done |
 | T539 | William's to-do page as a work session: grouped by what he'll be doing (in the app, loo... | Done |
 | T541 | Grouped Undo, finished: a clicked Trim with several cutters is one Undo step, and group... | Done |

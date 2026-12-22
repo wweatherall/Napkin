@@ -506,20 +506,12 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
 | T445 | your call: pick a guide look. | Open |
-| T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | Open |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 | T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | On the board (H728) |
 | T513 | your call: at the camera's 50 m limit the dashed far axis still shows faint 10 cm gaps ... | Open |
-| T515 | Sweep's gap bridge becomes native FreeCAD (no Part::FeaturePython SweepPath), so plain ... | Open |
-| T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | Open |
-| T518 | Worker speed on a changing sync: ModelNames updates only the changed boards (~30 ms now... | Open |
-| T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | Open |
-| T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | Open |
-| T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | Open |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | On the board (H758) |
-| T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | Open |
 | T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
 
 ## Tunables

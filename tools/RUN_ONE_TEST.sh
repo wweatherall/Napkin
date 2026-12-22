@@ -17,8 +17,14 @@ if [ ! -f "$f" ]; then
   exit 2
 fi
 # A scenario model isn't a test of its own: run it through the scenario test (H410, from H394's feedback).
+# A quick-test section isn't standalone either (H726).
 case "$f" in
   worker/scenario/*.py) set -- --models "$(basename "$f")" "$@"; f=worker/test_scenario.py ;;
+  viewport/tests/quick/*.gd)
+    sec=$(basename "$f" .gd)
+    echo "$f is a quick-test section, not a standalone test; run: tools/quicktest.sh --section $sec" >&2
+    exit 2
+    ;;
 esac
 . tools/featuretest.sh || exit 1
 . tools/gate.sh || exit 1
@@ -39,7 +45,7 @@ if [ $# -gt 0 ]; then
     EXTRA=("$@")
   fi
 fi
-TESTDIR="$OUT/$TEST_NAME" run_test_command $TEST_CMD "${EXTRA[@]}" > "$OUT/$TEST_NAME.log" 2>&1; RC=$?
+NAME_NOW="$TEST_NAME" TESTDIR="$OUT/$TEST_NAME" run_test_command $TEST_CMD "${EXTRA[@]}" > "$OUT/$TEST_NAME.log" 2>&1; RC=$?
 grep -E "^FAIL" "$OUT/$TEST_NAME.log" | sed "s/^/[$TEST_NAME] /"
 s=$(grep -E "$TAG" "$OUT/$TEST_NAME.log" | head -1)
 if [ -n "$s" ]; then
