@@ -265,6 +265,8 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
             if include_optional:
                 op["kind"] = "distances"
         if include_optional:
+            op["outside"] = False         # A board on its own has no outside: 99_outside_edits_*.py covers the rest.
+        if include_optional:
             # Two actual faces meeting the selected edge, with their original snap points (H717).
             lo = _make_board(m, "stop_lo", origin_x=-80.0, origin_z=18.0)
             hi = _make_board(m, "stop_hi", origin_x=80.0, origin_z=18.0)
@@ -298,7 +300,7 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op["center"] = [50.0, 50.0, 18.0]
         op["diameter"] = 4.4
         if include_optional:            # a blind countersunk #8
-            op.update(depth_type="blind", depth=12.0, cut_type="countersink", cut_diameter=8.1, cut_depth=3.0,
+            op.update(outside=False, depth_type="blind", depth=12.0, cut_type="countersink", cut_diameter=8.1, cut_depth=3.0,
                       cut_angle=82.0, preset="#8")
     elif op_type == "resize_stock":
         bid = _make_board(m, "rs")

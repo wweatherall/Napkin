@@ -292,6 +292,10 @@ func click(screen: Vector2) -> void:
 	commit(t)
 
 
+func edits_from_outside() -> bool:
+	return true
+
+
 func commit(t: Dictionary) -> Dictionary:
 	"""One `hole` op at t {body, n, center, depth}, drawn at once, then FreeCAD catches up (G01)."""
 	var sp := spec()
@@ -300,6 +304,7 @@ func commit(t: Dictionary) -> Dictionary:
 	op["face"] = Geo.face_ref(t.body, t.n, t.center)
 	op["center"] = Geo.arr3(t.center)
 	if op.preset == "Custom": op.preset = ""
+	if ctx.selection.outside_push_scope(t.body): op["outside"] = true    # this copy alone (I103)
 	var length: float = t.depth if sp.depth_type == "through" else sp.depth
 	var pieces := []
 	if length > 0.0:

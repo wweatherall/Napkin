@@ -386,7 +386,9 @@ def parent_placement(obj):
 
 
 def outside_dependents(scope):
-    return [obj for obj in scope.InList if getattr(obj, "SSOutsideScope", None) == scope]
+    # InList has an object once for each of its links to `scope`
+    found = {obj.Name: obj for obj in scope.InList if getattr(obj, "SSOutsideScope", None) == scope}
+    return list(found.values())
 
 
 def outside_features(scope):

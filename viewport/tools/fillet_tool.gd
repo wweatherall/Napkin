@@ -106,6 +106,18 @@ func tip() -> String:
 		ctx.ui.format_length(_default_size())]
 
 
+func edits_from_outside() -> bool:
+	return not profiling() and _on_one_copy(_unique_edges())
+
+
+func _on_one_copy(edges: Array) -> bool:
+	"""From outside a row or component an edge is worked on the copy picked alone (I103), as Push/Pull's cut is. An edge
+	every copy already has rounded is resized on every copy. The worker decides per board, so a plain board among them is
+	itself."""
+	if edges.any(func(e): return e.has("existing") and not e.existing.get("outside", false)): return false
+	return edges.is_empty() or edges.any(func(e): return ctx.selection.outside_push_scope(e.body))
+
+
 func vcb_value() -> String:
 	"""The suggestion in the measurements box once edges are listed: Return alone applies it (H622)."""
 	return "" if rows.is_empty() or ctx == null or _awaiting_stop() else ctx.ui.format_length(_default_size())
@@ -646,6 +658,7 @@ func _typed(txt: String) -> void:
 		if flip: action["flip"] = true
 	else:
 		action = {"type": "fillet", "targets": targets, "radius": r}
+	if _on_one_copy(edges): action["outside"] = true
 	if ctx.document.append(action, {} if verify_only else _edge_prediction(fits, spec)).is_empty(): return
 	last_size[_size_key()] = r
 	reset()
@@ -1021,6 +1034,7 @@ func _typed_stopped(spec: Dictionary) -> void:
 	if ss[0] >= info.faces[0].width or ss[1] >= info.faces[1].width:
 		ctx.ui.show_rejection("The cut is wider than the face beside this edge")
 		return
+	if _on_one_copy([edge]): action["outside"] = true
 	var prediction := _stopped_prediction(edge, info, spec, s0.point, s1.point)
 	if ctx.document.append(action, prediction).is_empty(): return
 	last_size[_size_key()] = r
@@ -1082,7 +1096,9 @@ func _to_point(_key: String, _id: String) -> void:
 	var width := minf(info.faces[0].width, info.faces[1].width)
 	var target := {"body": edge.body, "a": Geo.arr3(edge.a), "b": Geo.arr3(edge.b)}
 	var prediction := _point_prediction(edge, info, width)
-	if ctx.document.append({"type": "chamfer", "kind": "point", "targets": [target]}, prediction).is_empty():
+	var action := {"type": "chamfer", "kind": "point", "targets": [target]}
+	if _on_one_copy([edge]): action["outside"] = true
+	if ctx.document.append(action, prediction).is_empty():
 		return
 	reset()
 

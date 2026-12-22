@@ -73,6 +73,8 @@ CONTRACTS = [{
         "cut_depth": {"required": False, "kind": "number", "unit": "length", "min": 0.001, "description": "counterbore: the step's depth."},
         "cut_angle": {"required": False, "kind": "number", "unit": "angle", "min": 1, "max": 179,
                       "description": "countersink: the cone's included angle in degrees."},
+        "outside": {"required": False, "kind": "bool", "default": False,
+                    "description": "Only on the copy picked, from outside its row or component (I103)."},
         "preset": {"required": False, "kind": "string", "description": "The strip's name for it (#8), or empty."},
     },
     "refers_to": ["face.body"],
@@ -177,12 +179,18 @@ class HoleActions:
         center, n = drill_frame(face, center, wanted)
         if not flat and n.dot(wanted) < CURVED_NORMAL_TOL:
             raise OpError(f"the hole's centre isn't on that side of {label}", about=[bid])
-        c, fr = self.edit_solid(board, label)
-        volume_before = c.Tip.Shape.Volume       # the board as it is: what the hole must take something from (G10)
-        with self.under_row_pattern(c):
+        name = hole_label(op)
+        outside = self.goes_outside(op, board)
+        if outside == "stack":
+            return self.stack_hole(op, board, spec, center, n, name)
+        if outside and (spec["blind"] or self.drilled_past(board, center, n, spec)):
+            # On top of the whole row the drill would go on into the next copy: it stops at this one's far side.
+            reach = self.drill_reach(self.world_shape(board), center, n)
+            spec.update(depth=min(spec["depth"], reach) if spec["blind"] else reach, blind=True)
+        volume_before = self.edit_solid(board, label)[0].Tip.Shape.Volume   # what the hole must take something from (G10)
+        with self.edit_site(op, board, label) as (c, fr):
             local_c = fr.pt(center)
             local_n = unit(fr.dir(n))
-            name = hole_label(op)
             if not flat and spec["cut"] == "countersink":
                 # Avoid a point tangency between the cutter cap and the curved wall
                 # (OCCT can otherwise return an unchanged solid for a countersink).
@@ -227,7 +235,7 @@ class HoleActions:
         if volume_before - c.Tip.Shape.Volume < 1e-6:   # the finished board (H629)
             raise OpError(f"{name} misses {label}: it would remove nothing", about=[bid])
         changed = []
-        self.add_edited(changed, bid, c, board)
+        self.note_edited(changed, op, bid, c, board)
         return changed
 
     def hold_blind_holes(self, c, feat):

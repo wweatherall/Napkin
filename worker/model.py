@@ -12,6 +12,7 @@ import importlib
 import json
 import math
 import os
+from contextlib import nullcontext
 
 import FreeCAD as App
 import Part
@@ -1160,12 +1161,14 @@ class Model(*action_mixins()):
         # A step inserted or removed before a stepped-back board's later dress-ups renumbers their edges: hold them
         # by geometry around every native op, not in each op that can insert one (H415).
         held = self.hold_rolled_back_dressups() if native else []
+        outside_held = self.hold_outside_edges(op) if native else []
         self._dressup_face_shifts.clear()
         # A tool acting on a tape-linked value sets its own number and breaks the link; a Properties edit handles
         # tape links itself (object_properties)
         lifted = self.lift_tape_links(op) if native and op["type"] != "property_edit" else []
         try:
-            changed = self._run_op(op)
+            with self.outside_edits_lifted(op) if native else nullcontext():
+                changed = self._run_op(op)
             if op["type"] in ("push_pull", "new_board") and op.get("tape"):
                 self.tape_the_pull(op)
         except BaseException:
@@ -1180,6 +1183,7 @@ class Model(*action_mixins()):
         if op["type"] == "move" and plane_fit.snap_ties_after_move(self, op):
             pass        # H699: Move left it face to face with another board (`move_snap_ties`)
         self.doc.recompute()  # Resolve native features and expressions before reading fit frames.
+        self.refind_outside_edges(op, outside_held)
         tied = plane_fit.refresh_board_ties(self)   # boards drawn against others back on their faces (I125, H699)
         if tied:
             self.doc.recompute()

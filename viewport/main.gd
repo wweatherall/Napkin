@@ -630,13 +630,14 @@ func _update_tip(screen: Vector2) -> void:
 		if tools[tool].busy():
 			body = tools[tool].linked_edit_body()
 			if body == "": body = tools[tool].pulled_body()
-		if sel.outside_push_scope(body):
-			# From outside its row a pull lands on this board only (I124, A73): say how to reach every copy.
-			if sel.siblings_of(body).size() > 0:
-				txt += ("\n" if txt != "" else "") + "adds to this board only · double-click into the row to add to every copy"
-			body = ""
-		elif not tools[tool].busy():
+		elif not sel.outside_push_scope(body):
 			action = ""
+	if tools[tool].edits_from_outside() and sel.outside_push_scope(body):
+		# From outside its row an edit lands on this board only (I103, I124, A73): say how to reach every copy.
+		if sel.siblings_of(body).size() > 0:
+			txt += ("\n" if txt != "" else "") + "%s this board only · double-click into the row to %s every copy" % (
+				["adds to", "add to"] if tool == "push" else ["changes", "change"])
+		body = ""
 	var n := sel.siblings_of(body).size()
 	if n > 0:
 		txt += ("\n" if txt != "" else "") + action + "%d linked boards" % (n + 1)
@@ -775,7 +776,7 @@ func _history_affected(op: Dictionary) -> Array:
 			for member in sel.members_of(id):
 				if not made.has(member): made.append(member)
 		if kind in ["push_pull", "resize_stock", "fillet", "chamfer", "profile_cut", "profile_add",
-				"hole", "property_edit", "set_material", "turn_grain"]:
+				"hole", "property_edit", "set_material", "turn_grain"] and not op.get("outside", false):
 			for sibling in sel.siblings_of(id):
 				if not made.has(sibling): made.append(sibling)
 	return made

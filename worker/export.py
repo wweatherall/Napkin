@@ -14,6 +14,7 @@ import re
 import struct
 import weakref
 import materials as wood
+from outside import is_outside_edit
 from board_kinds import BoardRef, is_board, is_outside_feature, is_row_host, row_answers
 from common import HERE, V, is_line
 from naming import rolled_back
@@ -46,15 +47,26 @@ def fillets_of(model, obj):
     dfn = model.definition(obj)
     out = []
     later = {f.Name for f in rolled_back(dfn)}     # rolled back (T312): a later step isn't on the board now
-    for f in getattr(dfn, "Group", []):
-        if f.TypeId not in ("PartDesign::Fillet", "PartDesign::Chamfer") or f.Name in later:
+    # A copy's own, made from outside its row or component (worker/outside.py), then the ones in the shared board
+    own = [(f, model.outside_edit_frame(f)) for f in model.outside_edits_on(obj)]
+    shared = [(f, None) for f in getattr(dfn, "Group", []) if not is_outside_edit(f)]
+    for f, frame in shared + own:
+        if not f.TypeId.endswith(("::Fillet", "::Chamfer")) or f.Name in later:
             continue
         base = getattr(f, "Base", None)
-        if not base or not base[0] or base[0].Shape.isNull():
+        if f.TypeId.startswith("Part::"):
+            base = (base, [f"Edge{e[0]}" for e in f.Edges])
+        if not base or not base[0] or Part.getShape(base[0]).isNull():
             continue
-        bshape = base[0].Shape
-        is_fillet = f.TypeId == "PartDesign::Fillet"
-        if is_fillet:
+        bshape = base[0].Shape if f.TypeId.startswith("PartDesign::") else Part.getShape(base[0])
+        is_fillet = f.TypeId.endswith("::Fillet")
+        if f.TypeId.startswith("Part::"):
+            _, d1, d2 = f.Edges[0]
+            meta = {"feature": f.Name, "kind": "fillet", "radius": round(d1, 4)} if is_fillet else {
+                "feature": f.Name, "kind": "chamfer", "size": round(d1, 4), "chamfer_kind": "equal", "flip": False}
+            if not is_fillet and abs(d1 - d2) > 1e-9:
+                meta.update(chamfer_kind="distances", size2=round(d2, 4))
+        elif is_fillet:
             meta = {"feature": f.Name, "kind": "fillet", "radius": round(float(f.Radius.Value), 4)}
         else:
             ctype = str(getattr(f, "ChamferType", "Equal distance"))
@@ -65,12 +77,23 @@ def fillets_of(model, obj):
                 meta["size2"] = round(float(f.Size2.Value), 4)
             elif ckind == "angle":
                 meta["size2"] = round(float(f.Angle.Value), 4)
+        if frame is not None:
+            meta["outside"] = True
+        def world(shape):
+            if frame is None:
+                return to_world(model, obj, shape)
+            placed = shape.copy()
+            placed.transformShape(frame.toMatrix())
+            return placed
+
+        def world_dir(v):
+            return _vec_to_world(model, obj, v) if frame is None else frame.Rotation.multVec(v)
         for en in base[1]:
             try:
                 edge = bshape.getElement(en)
             except Exception:
                 continue
-            we = to_world(model, obj, edge)
+            we = world(edge)
             if len(we.Vertexes) >= 2:
                 pa, pb = we.Vertexes[0].Point, we.Vertexes[-1].Point
             else:
@@ -97,8 +120,8 @@ def fillets_of(model, obj):
                             into = into * -1
                         spans = [(v.Point - p0).dot(into) for v in fc.Vertexes]
                         width = max(spans) - min(spans)
-                        wn = _vec_to_world(model, obj, n)
-                        wi = _vec_to_world(model, obj, into)
+                        wn = world_dir(n)
+                        wi = world_dir(into)
                         finfo.append({"normal": [round(wn.x, 6), round(wn.y, 6), round(wn.z, 6)],
                                       "into": [round(wi.x, 6), round(wi.y, 6), round(wi.z, 6)],
                                       "width": round(float(width), 4)})

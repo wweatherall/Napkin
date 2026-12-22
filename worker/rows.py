@@ -247,7 +247,7 @@ class RowActions:
 
     def _rebase_pattern_sketches(self, host, arr, back):
         for feature in self.post_pattern_pushes(host, arr):
-            sketch = feature.Profile[0]
+            sketch = feature.Profile[0]        # every one has a sketch: outside fillets are lifted while a row changes
             sketch.Placement = back.multiply(sketch.Placement)
 
     def rebind_outside_row(self, dependents, old_frame, row):
@@ -1051,11 +1051,8 @@ class RowActions:
             doomed_ext = [e["id"] for e in drop if e.get("external") and e["id"] in self.bodies()]
             if doomed_ext:
                 self.op_delete({"targets": doomed_ext})
-            drop_stations = {e.get("station", "") for e in drop if e.get("station")}
-            stations.Links = [v for v in stations.Links if v.Name not in drop_stations]
-            for st_name in drop_stations:
-                if self.doc.getObject(st_name) is not None:
-                    self.doc.removeObject(st_name)
+            for e in drop:
+                self._drop_station(arr, e.get("station", ""))
             self._set_draft_entries(arr, keep)
             self._spread_point_row(arr, number - sum(bool(e.get("extra")) for e in keep))
         elif number > old_n:
@@ -1250,14 +1247,8 @@ class RowActions:
                     add_props(link, SSPulledFrom=p["pulled_from"])
                 links.append(link)
             if row_answers(arr).point_stations:
-                stations = arr.PointObject
-                st_name = entry.get("station", "")
-                kept = [e for e in entries if e.get("assembly_id") != aid]
-                if st_name:
-                    stations.Links = [v for v in stations.Links if v.Name != st_name]
-                    if self.doc.getObject(st_name) is not None:
-                        self.doc.removeObject(st_name)
-                self._set_draft_entries(arr, kept)
+                self._drop_station(arr, entry.get("station", ""))
+                self._set_draft_entries(arr, [e for e in entries if e.get("assembly_id") != aid])
             else:
                 for e in entries:
                     if e.get("assembly_id") == aid:
@@ -1276,19 +1267,10 @@ class RowActions:
             asm.addObject(link)
             self.bind_assembly_member(link, asm)
         if row_answers(arr).point_stations:
-            stations = arr.PointObject
-            st_name = ""
-            kept = []
             for e in entries:
                 if e.get("id") == member.BodyId:
-                    st_name = e.get("station", "")
-                else:
-                    kept.append(e)
-            if st_name:
-                stations.Links = [v for v in stations.Links if v.Name != st_name]
-                if self.doc.getObject(st_name) is not None:
-                    self.doc.removeObject(st_name)
-            self._set_draft_entries(arr, kept)
+                    self._drop_station(arr, e.get("station", ""))
+            self._set_draft_entries(arr, [e for e in entries if e.get("id") != member.BodyId])
         else:
             for e in entries:
                 if e.get("id") == member.BodyId:
@@ -1509,8 +1491,14 @@ class RowActions:
             return
         stations = arr.PointObject
         stations.Links = [v for v in stations.Links if v.Name != name]
-        if self.doc.getObject(name) is not None:
-            self.doc.removeObject(name)
+        point = self.doc.getObject(name)
+        if point is None:
+            return
+        # Removed with its formulas, it comes back from Undo showing them but no longer following the spacing
+        # (FreeCAD 1.1.4): cleared first, as a change of its own, they come back live.
+        for path, _ in point.ExpressionEngine:
+            point.setExpression(path, None)
+        self.doc.removeObject(name)
 
     def _drop_polar_member(self, member, excluding):
         """Either polar row. The first board hands the row to the next copy. Any other copy leaves its slot: taken out of

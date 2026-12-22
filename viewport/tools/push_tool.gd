@@ -853,6 +853,10 @@ func _push_style(d: float) -> String:
 	return "cut_highlight" if state.has("region") else "cut"
 
 
+func edits_from_outside() -> bool:
+	return true
+
+
 func linked_edit_body() -> String:
 	"""Use the pulled board for both the prism and the tip. Inside its row a separate piece is made on every copy too
 	(A73); a free board (B) is one board."""

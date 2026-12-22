@@ -36,6 +36,7 @@ func run() -> void:
 	harness._ok("the outside hole cuts only the picked third station",
 		m.doc.ops.back().get("outside", false) and row.all(func(b):
 			return is_equal_approx(outside_cut[b].volume_mm3, (100.0 * 50 - (400 if b == copy_b else 0)) * 18)), outside_cut)
+	await _one_copy_fillet_and_hole(row, copy_b, outside_cut)
 	m.set_tool("push")
 	await harness._drag_to(Vector3(475, 25, 18), 4)
 	await harness._key(KEY_U)
@@ -55,6 +56,33 @@ func run() -> void:
 	await _inside_member()
 
 	await _right_click_unique()
+
+
+func _one_copy_fillet_and_hole(row: Array, picked: String, before: Dictionary) -> void:
+	"""From outside the row Fillet and Hole work on the copy picked alone, as the cut does (I103), and the cursor says so."""
+	m.set_tool("hole")
+	await harness._drag_to(Vector3(320, 25, 18), 6)
+	harness._ok("Hole over a row's board says it changes this board only", m.ui_tip.text.contains("this board only"), m.ui_tip.text)
+	await harness._press()
+	await harness._wait_wave()
+	var holed := harness._bodies()
+	var others := func(now: Dictionary) -> bool:
+		return row.all(func(b): return b == picked or is_equal_approx(now[b].volume_mm3, before[b].volume_mm3))
+	harness._ok("a hole from outside goes in the picked copy alone", m.doc.ops.back().type == "hole"
+		and m.doc.ops.back().get("outside", false) and holed[picked].volume_mm3 < before[picked].volume_mm3 - 10.0
+		and others.call(holed), holed)
+	m.set_tool("fillet")
+	await harness._drag_to(Vector3(340, 0, 18), 6)
+	await harness._press()
+	await harness._type("3\n")
+	await harness._wait_wave()
+	var rounded := harness._bodies()
+	harness._ok("a fillet from outside goes on the picked copy alone", m.doc.ops.back().type == "fillet"
+		and m.doc.ops.back().get("outside", false) and rounded[picked].volume_mm3 < holed[picked].volume_mm3 - 10.0
+		and others.call(rounded), [m.doc.ops.back(), rounded])
+	m.undo()
+	m.undo()
+	await harness._wait_wave()
 
 
 func _inside_member() -> void:

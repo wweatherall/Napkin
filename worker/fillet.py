@@ -47,6 +47,8 @@ CONTRACTS = [{
         "targets": {"required": True, "kind": "[EdgeRef]",
                     "description": "Edges to round, each {body, a, b}: two points on it in model mm."},
         "radius": {"required": True, "kind": "number", "unit": "length", "min": 0.001},
+        "outside": {"required": False, "kind": "bool", "default": False,
+                    "description": "Only on the copy picked, from outside its row or component (I103)."},
         "stop_start": {"required": False, "kind": "Point",
                        "description": "Optional start stop point on the edge in model mm (stops the fillet here)."},
         "stop_end": {"required": False, "kind": "Point",
@@ -71,6 +73,8 @@ CONTRACTS = [{
                   "description": "kind distances: the distance on the other face; kind angle: degrees from the reference face (under 90)."},
         "flip": {"required": False, "kind": "bool", "default": False,
                  "description": "Measure size on the other face."},
+        "outside": {"required": False, "kind": "bool", "default": False,
+                    "description": "Only on the copy picked, from outside its row or component (I103)."},
         "stop_start": {"required": False, "kind": "Point",
                        "description": "Optional start stop point on the edge in model mm (stops the chamfer here)."},
         "stop_end": {"required": False, "kind": "Point",
@@ -164,7 +168,8 @@ class FilletActions:
     def _find_existing_dressups(self, c, refs, fr):
         """Match edge references against existing PartDesign::Fillet / PartDesign::Chamfer features in Body `c`.
         Returns (hits, fresh) where `hits` maps feat -> [(edge_name, ref), ...] and `fresh` holds unmatched refs."""
-        dressups = [o for o in getattr(c, "Group", []) if o.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer")]
+        dressups = self.same_side(c, [o for o in getattr(c, "Group", [])
+                                      if o.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer")])
         hits = {}
         fresh = []
         for ref in refs:
@@ -194,8 +199,8 @@ class FilletActions:
                 fresh.append(ref)
         return hits, fresh
 
-    @staticmethod
-    def _capture_dressup_edges(feat):
+    @classmethod
+    def _capture_dressup_edges(cls, feat):
         """Record a dressup feature's edges as local-space (a, b) endpoints so they can be re-resolved by geometry."""
         base = getattr(feat, "Base", None)
         if not base or not base[0] or base[0].Shape.isNull():
@@ -204,16 +209,17 @@ class FilletActions:
         pts = []
         for en in base[1]:
             try:
-                e = bshape.getElement(en)
+                pts.append(cls._edge_points(bshape.getElement(en)))
             except Exception:
                 continue
-            if len(e.Vertexes) >= 2:
-                pts.append((e.Vertexes[0].Point, e.Vertexes[-1].Point))
-            else:
-                p0 = e.valueAt(e.FirstParameter)
-                p1 = e.valueAt((e.FirstParameter + e.LastParameter) * 0.5)
-                pts.append((p0, p1))
         return pts
+
+    @staticmethod
+    def _edge_points(e):
+        """Two points that find edge `e` again: its ends, or a start and a middle where it closes on itself."""
+        if len(e.Vertexes) >= 2:
+            return e.Vertexes[0].Point, e.Vertexes[-1].Point
+        return e.valueAt(e.FirstParameter), e.valueAt((e.FirstParameter + e.LastParameter) * 0.5)
 
     def _resolve_local_edges(self, shape, pts):
         """Re-find local-space (a, b) edge endpoints on `shape` (exact first, then midpoint+collinearity)."""
@@ -754,11 +760,23 @@ class FilletActions:
         for bid, refs in by_body.items():
             board = self.body(bid)
             label = board_label(bid)
-            c, fr = self.edit_solid(board, label)
-            with self.under_row_pattern(c):
+            if self.goes_outside(op, board) == "stack":
+                changed += self.stack_dressup(op, board, refs, lambda solid, name: (radius, radius),
+                                              lambda solid, names: self._fillet_misfit(solid, names, radius, label),
+                                              fillet_label(radius))
+                continue
+            with self.edit_site(op, board, label) as (c, fr):
                 self._fillet_board(op, c, fr, bid, refs, label, radius)
-            self.add_edited(changed, bid, c, board)
+            self.note_edited(changed, op, bid, c, board)
         return changed
+
+    def _fillet_misfit(self, shape, names, radius, label):
+        """Why these edges can't take this radius, or "" when they can."""
+        try:
+            ok = shape.makeFillet(radius, [shape.getElement(n) for n in names]).isValid()
+        except Exception:       # OCC's StdFail_NotDone: no rounding at this radius
+            ok = False
+        return "" if ok else self.fillet_refusal(shape, names, radius, label)
 
     def _fillet_board(self, op, c, fr, bid, refs, label, radius):
         """Round `refs` on Body `c`: resize the fillet that has exactly these edges, else add one."""
@@ -769,12 +787,8 @@ class FilletActions:
             if feat.TypeId == "PartDesign::Fillet" and len({en for en, _ in pairs}) == len(feat.Base[1]):
                 bshape = feat.Base[0].Shape
                 bnames = list(feat.Base[1])
-                try:
-                    ok = bshape.makeFillet(radius, [bshape.getElement(n) for n in bnames]).isValid()
-                except Exception:
-                    ok = False
-                if not ok:
-                    raise OpError(self.fillet_refusal(bshape, bnames, radius, label), about=[bid])
+                if why := self._fillet_misfit(bshape, bnames, radius, label):
+                    raise OpError(why, about=[bid])
                 held = self.hold_blind_holes(c, feat)       # blind holes on this fillet's face follow it (H632)
                 feat.Radius = radius
                 feat.Label = fillet_label(radius)
@@ -792,12 +806,8 @@ class FilletActions:
                 names = self.fillet_edges(shape, refs, fr, allow_middle=bool(hits))
             except OpError as e:
                 raise self.hole_edge_refusal(c, holes, refs, fr, bool(hits)) or e
-            try:
-                ok = shape.makeFillet(radius, [shape.getElement(n) for n in names]).isValid()
-            except Exception:
-                ok = False
-            if not ok:
-                raise OpError(self.fillet_refusal(shape, names, radius, label), about=[bid])
+            if why := self._fillet_misfit(shape, names, radius, label):
+                raise OpError(why, about=[bid])
             f = c.newObject("PartDesign::Fillet", "Fillet")
             f.Label = fillet_label(radius)
             f.Base = (tip, names)
@@ -937,10 +947,8 @@ class FilletActions:
         ref = op["targets"][0]
         bid = ref["body"]
         board = self.body(bid)
-        body, frame = self.edit_frame(board)
-        if body.Tip is None or body.Tip.Shape.isNull():
-            raise OpError(f"{board_label(bid)} has no solid yet", about=[bid])
-        with self.under_row_pattern(body), self.under_holes(body, bid) as holes:
+        self._refuse_on_stack(op, board, "chamfer to a point")
+        with self.edit_site(op, board, board_label(bid)) as (body, frame), self.under_holes(body, bid) as holes:
             base = body.Tip
             shape = base.Shape
             try:
@@ -962,7 +970,7 @@ class FilletActions:
             volume = a.cross(b).Length * length * 0.5
 
             def full_cut(cut):
-                return (cut is not None and not cut.isNull() and cut.isValid() and len(cut.Solids) == 1
+                return (cut is not None and not cut.isNull() and cut.isValid() and len(cut.Solids) == len(shape.Solids)
                         and math.isclose(shape.Volume - cut.Volume, volume, rel_tol=1e-6, abs_tol=1e-5))
 
             label = "Chamfer to a point"
@@ -995,10 +1003,15 @@ class FilletActions:
                 self.doc.recompute()
             if not feat.isValid() or not full_cut(feat.Shape):
                 raise OpError(f"FreeCAD couldn't cut the full width along this edge of {board_label(bid)}", about=[bid])
-        if body is board:
-            return [bid]
-        import plane_fit
-        return [bid] + [b for b in plane_fit.family_bodies(self, board) if b != bid]
+        changed = []
+        self.note_edited(changed, op, bid, body, board)
+        return changed
+
+    def _refuse_on_stack(self, op, board, what):
+        """These cuts are PartDesign Pockets, which can't reach one copy of a component (A57): say how to make them."""
+        if self.goes_outside(op, board) == "stack":
+            raise OpError(f"A {what} can't go on one copy of a group from outside: double-click into the group to cut "
+                          f"every copy, or Make unique to cut this one", about=[board.BodyId])
 
     @staticmethod
     def _set_chamfer(feat, size, size2, angle, flip):
@@ -1054,10 +1067,21 @@ class FilletActions:
         for bid, refs in by_body.items():
             board = self.body(bid)
             label = board_label(bid)
-            c, fr = self.edit_solid(board, label)
-            with self.under_row_pattern(c):
+            if self.goes_outside(op, board) == "stack":
+                def setbacks(solid, name):
+                    other = self._chamfer_other(solid, [name], size, size2, angle)
+                    pair = (size, size if other is None else other)
+                    return pair[::-1] if True in self.chamfer_groups(solid, [name], flip) else pair
+
+                def misfit(solid, names):
+                    other = self._chamfer_other(solid, names, size, size2, angle)
+                    cut = self._chamfer_shape(solid, [solid.getElement(n) for n in names], size, other)
+                    return "" if cut is not None else self.chamfer_refusal(solid, names, size, other, label)
+                changed += self.stack_dressup(op, board, refs, setbacks, misfit, chamfer_label(size, size2, angle))
+                continue
+            with self.edit_site(op, board, label) as (c, fr):
                 self._chamfer_board(op, c, fr, bid, refs, label, size, size2, angle, flip)
-            self.add_edited(changed, bid, c, board)
+            self.note_edited(changed, op, bid, c, board)
         return changed
 
     def _chamfer_board(self, op, c, fr, bid, refs, label, size, size2, angle, flip):
@@ -1275,8 +1299,10 @@ class FilletActions:
         bid = ref["body"]
         board = self.body(bid)
         label = board_label(bid)
-        body, fr = self.edit_solid(board, label)
-        with self.under_row_pattern(body), self.under_holes(body, bid) as holes:
+        self._refuse_on_stack(op, board, f"stopped {'chamfer' if is_chamfer else 'fillet'}")
+        # On one copy of a row the ends stay where they were put: a live tie follows the shared board's own frame.
+        faces_tied = not self.goes_outside(op, board)
+        with self.edit_site(op, board, label) as (body, fr), self.under_holes(body, bid) as holes:
             base = body.Tip
             shape = base.Shape
             edge_shape = shape
@@ -1350,17 +1376,17 @@ class FilletActions:
                 SSStopOrigin=start,
                 SSStopDirection=along,
                 SSStopEdgeLength=edge_len,
-                SSStopStartFace=self._local_stop_face(op.get("stop_start_face")),
-                SSStopEndFace=self._local_stop_face(op.get("stop_end_face")),
+                SSStopStartFace=self._local_stop_face(op.get("stop_start_face") if faces_tied else None),
+                SSStopEndFace=self._local_stop_face(op.get("stop_end_face") if faces_tied else None),
             )
             for prop in ("SSStopStart", "SSStopEnd", "SSStopOrigin", "SSStopDirection", "SSStopEdgeLength"):
                 feat.setEditorMode(prop, 1)
             self.doc.recompute()
-            if not feat.isValid() or feat.Shape.isNull() or not feat.Shape.isValid() or len(feat.Shape.Solids) != 1 or feat.Shape.Volume >= vol_before - 1e-6:
+            if not feat.isValid() or feat.Shape.isNull() or not feat.Shape.isValid() or len(feat.Shape.Solids) != len(shape.Solids) or feat.Shape.Volume >= vol_before - 1e-6:
                 what = "chamfer" if is_chamfer else "fillet"
                 raise OpError(f"FreeCAD couldn't cut the stopped {what} on {label}", about=[bid])
         changed = []
-        self.add_edited(changed, bid, body, board)
+        self.note_edited(changed, op, bid, body, board)
         return changed
 
     def _local_stop_face(self, ref):

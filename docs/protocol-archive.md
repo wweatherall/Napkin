@@ -375,3 +375,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 97 (H767): Sync oplog and history tree carry undo group membership for each live history node.
 - 98 (H760): Add `array_spacing` op to set a row's world spacing vector `(x, y, z)` in Properties (T468, H760).
 - 99 (H743): `reload`'s reply has `tie_notes` and `ties_moved`, and `untie` and `property_edit` ops take a `note` for the history: a FreeCAD save brings ties up to date (I133, H743).
+- 100 (outside-features): `fillet`, `chamfer` and `hole` take `outside: bool`: made from outside a row or component they change the one copy picked; a `fillets` entry on `bodies.json` carries `outside: true` for one.

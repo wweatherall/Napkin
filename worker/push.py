@@ -13,6 +13,7 @@ from board_kinds import (is_array_assembly, is_board, is_component, is_folder, l
                          outside_dependents, outside_pieces, outside_tip, row_answers, row_host)
 from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, board_label, rotation_from, unit, vec
 from naming import set_label
+from outside import is_outside_edit
 from feature_stack import insertion, insertion_for
 
 
@@ -1294,7 +1295,7 @@ class PushActions:
         if vec(ref["normal"]).dot(direction) > -NORMAL_TOL:
             return
         for feature in reversed(self.outside_features(scope)):
-            if feature.TypeId != "Part::Cut":
+            if feature.TypeId != "Part::Cut" or is_outside_edit(feature):
                 continue
             previous = feature.Tool
             if getattr(previous, "SSThrough", False):
@@ -1387,6 +1388,8 @@ class PushActions:
     def take_post_pattern_pushes(self, body, pattern):
         """Detach editable sketches before removing the LinearPattern."""
         features = self.post_pattern_pushes(body, pattern)
+        if any(is_outside_edit(f) for f in features):   # `outside_edits_lifted` takes these off before the action
+            raise OpError("this row has a fillet, chamfer or hole on one copy that this action can't carry along")
         pushes = []
         for feature in features:
             sketch = feature.Profile[0]
