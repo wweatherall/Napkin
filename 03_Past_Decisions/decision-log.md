@@ -324,7 +324,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | W07 | While waiting, the front breathes: it glides between 30% and 60% of its travel, ~2.6 s ... | Active |
 | W08 | Breathing never changes colour or pigment; only the front moves. | Active |
 | W09 | Front motion is smooth to the 2nd derivative: position, speed and acceleration are all ... | Active |
-| W15 | When FreeCAD refuses an action, the boards that depended on it flash red too, even when... | Active |
+| W15 | When FreeCAD refuses an action, the boards that depended on it turn red too, even when ... | Active |
 
 ### Materials
 
