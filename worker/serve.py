@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 96
+PROTOCOL_BASE = 97
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -502,7 +502,8 @@ def on_open(w, conn, req, t0):
         w.send(other, {"ok": True, "cmd": "focus", "model": path})
         return {"ok": False, "cmd": "open", "error": "already_open", "model": path, "seq": seq}, None
     s = w.session_for(path, fresh=req.get("fresh", False), reload=True)
-    return open_reply(s, seq), None
+    restored = s.dirty and s.path not in w.to_save       # a project rebuilt from its files: save its model again
+    return open_reply(s, seq), ((s, None) if restored else None)
 
 
 @model_handler

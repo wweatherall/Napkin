@@ -549,8 +549,8 @@ def _check_no_legacy_ops(ops, dropped=(), statuses=None):
         raise OpError(OLD_FILE_MSG)
 
 
-def write_meta_journal(fcstd_path, j, update_sha=True):
-    """Update NapkinJournal (and optionally NapkinContentSha256) in a .FCStd's Document.xml Meta."""
+def write_meta_journal(fcstd_path, j, update_sha=True, key="NapkinJournal"):
+    """Update NapkinJournal, or the Meta entry `key`, (and optionally NapkinContentSha256) in a .FCStd's Document.xml Meta."""
     floor_bytes = None
     kept = {}
     tmp_zip = fcstd_path + ".meta.tmp"
@@ -562,9 +562,9 @@ def write_meta_journal(fcstd_path, j, update_sha=True):
         root = ET.fromstring(zin.read("Document.xml"))
         meta_map = root.find("./Properties/Property[@name='Meta']/Map")
         for item in list(meta_map.findall("Item")):
-            if item.get("key") == "NapkinJournal":
+            if item.get("key") == key:
                 meta_map.remove(item)
-        ET.SubElement(meta_map, "Item", key="NapkinJournal", value=json.dumps(j, separators=(",", ":")))
+        ET.SubElement(meta_map, "Item", key=key, value=json.dumps(j, separators=(",", ":")))
         meta_map.set("count", str(len(meta_map.findall("Item"))))
         new_doc_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
         zout.writestr("Document.xml", new_doc_bytes)
@@ -736,6 +736,13 @@ class Session:
             self._open_existing(outside_reload)
         else:
             self._new_doc()
+            if self.path and not fresh:
+                import project_files      # a Napkin Assembly project without its .napkin model is in its files (T410)
+                try:
+                    project_files.restore(self)
+                except Exception:
+                    self.close()
+                    raise
 
     # ----- document lifecycle -----
     def _doc_label(self):

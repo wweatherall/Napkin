@@ -105,6 +105,8 @@ func _solid_button() -> void:
 	var size := Vector3(100, 100, 100)
 	await harness._fresh("solid button", harness._plank(1, Vector3.ZERO, size) + harness._plank(2, Vector3(50, 0, 0), size))
 	var ui = m.ui
+	m.menus.solid_last = "Union"     # the button keeps the last pick of any earlier section in this window
+	ui.sync_solid_face()
 	var one := harness.id("b1")
 	var two := harness.id("b2")
 	m.set_tool("select")

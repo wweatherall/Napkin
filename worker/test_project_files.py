@@ -2,8 +2,10 @@
 joined in a FreeCAD Assembly that puts each where the model has it. One model, actions stacked on it.
 
   freecadcmd worker/test_project_files.py        (TESTDIR=<folder> for its files)"""
+import json
 import os
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 
@@ -132,7 +134,6 @@ with open(os.path.join(folder, "parts", "tall.FCStd"), "ab") as f:      # someon
 check("a change made outside Napkin is noticed", pf.changed_outside(folder) == ["parts/tall.FCStd"],
       pf.changed_outside(folder))
 open(os.path.join(folder, "parts", "Dropped in.FCStd"), "wb").close()     # a file put in parts/ by hand
-import shutil
 shutil.copy(os.path.join(folder, "parts", "Leg.FCStd"), os.path.join(folder, "parts", "Leg backup.FCStd"))
 check("a copy of a part kept in parts/ is noticed, not taken for Napkin's own",
       "parts/Leg backup.FCStd" in pf.changed_outside(folder), pf.changed_outside(folder))
@@ -204,6 +205,21 @@ check("a part file another window has open is linked to, not closed", other.Name
       and note["written"] == ["Bench.FCStd"], note)
 App.closeDocument(other.Name)
 
+opened.clear()
+App.openDocument = lambda *a, **k: (opened.append(a[0]), real_open(*a, **k))[1]
+s.sync(more + [dict(id='mat', type='set_material', targets=['tall'], material='pine')])
+s.save()
+note = pf.write_project(s)
+App.openDocument = real_open
+check("shaping one part opens no part file: the Assembly's history alone is rewritten", not opened
+      and "Bench.FCStd" in note["written"] and s.applied[-1]["id"] in
+      json.loads(pf._meta(os.path.join(folder, "Bench.FCStd"))[pf.PROJECT_META])["order"], (opened, note))
+
+twice = [dict(id='x', type='rect'), dict(id='x', type='new_board', body='q', target=dict(rect='x')), dict(type='hide', targets=['q'])]
+rec, sh = pf.split({"u": {"boards": [("q", None)]}}, {"ops": twice, "status": [dict(status="ok")] * 3})
+back = dict(rec["ops"], **{op["id"]: [op, st] for op, st in sh["u"]})
+check("an ID used twice, or missing, loses no action", [back[k][0] for k in rec["order"]] == twice, (rec, sh))
+
 more.append(dict(id='nm', type='rename', kind='board', object_id='turned', label='Turned'))
 s.sync(more)
 s.save()
@@ -244,7 +260,7 @@ except OSError:
 pf._save = real_save
 note = pf.write_project(s)
 check("after a failed write, what Napkin did write is still known as its own (nothing set aside)",
-      failed and len(calls) == 2 and not note["set_aside"] and pf.changed_outside(folder) == [] and not assembly_matches(s)[0],
+      failed and len(set(calls)) == 2 and not note["set_aside"] and pf.changed_outside(folder) == [] and not assembly_matches(s)[0],
       (failed, note, pf.changed_outside(folder)))
 
 s.close()
@@ -261,7 +277,50 @@ pf.write_project(s)
 note = pf.write_project(s)
 check("an accented part survives a second save", (Path(folder) / "parts/Étagère.FCStd").is_file()
       and not note["set_aside"] and not assembly_matches(s)[0], note)
+journal = lambda rel: json.loads(pf._meta(os.path.join(folder, rel))["NapkinJournal"])
+record = json.loads(pf._meta(os.path.join(folder, "Bench.FCStd"))[pf.PROJECT_META])
+tall = [op["id"] for op in journal("parts/tall.FCStd")["ops"]]
+check("a part file's journal holds what shaped that part", tall == ["tallr", "tallp", "g"], tall)
+check("...placements, ties and copies are the Assembly's", {"mv", "pp", "cp", "mi", "turn"} <= set(record["ops"])
+      and not {"tallr", "tallp", "g"} & set(record["ops"]), sorted(record["ops"]))
+part = Session(os.path.join(folder, "parts", "tall.FCStd"))
+check("a part file opens in Napkin as its own model with its history (A65), not as a FreeCAD save",
+      [e["id"] for e in part.applied] == tall and not part.external and part.undo_floor == len(tall),
+      ([e["id"] for e in part.applied], part.external))
+part.sync([e["op"] for e in part.applied] + box('extra', (0, 0, 0), (10, 10), 10))
+check("...and takes new actions there", all(e["status"] == "ok" for e in part.applied) and len(part.model.bodies()) == 2,
+      part.status())
+part.close()
+
+def shapes(sess):
+    return {bid: (round(b.Volume, 2), tuple(round(v, 3) for v in b.BoundBox.Center))
+            for bid, b in ((i, sess.model.board(o).world_shape()) for i, o in sess.model.bodies().items())}
+
+before, history, rev = shapes(s), [e["id"] for e in s.applied], s.rev
 s.close()
+pf.forget(model_path)
+shutil.rmtree(os.path.join(folder, ".napkin"))
+s = Session(model_path)
+check("without its .napkin folder the project opens from its parts and Assembly, the same boards and history",
+      shapes(s) == before and [e["id"] for e in s.applied] == history and s.rev == rev and s.tree["path"] == history,
+      (shapes(s), before))
+s.save()
+note = pf.write_project(s)
+check("...and saving it writes over its own files, setting none aside", not note["set_aside"]
+      and not assembly_matches(s)[0], note)
+s.sync(more[:-1])
+check("...and undo goes on from there", len(s.applied) == len(more) - 1 and all(e["status"] == "ok" for e in s.applied))
+s.close()
+pf.forget(model_path)
+shutil.rmtree(os.path.join(folder, ".napkin"))
+os.rename(os.path.join(folder, "parts", "tall.FCStd"), os.path.join(tmp, "tall kept.FCStd"))
+try:
+    Session(model_path)
+    refused = ""
+except Exception as e:
+    refused = str(e)
+check("a project with a part file missing says so rather than opening without it",
+      "tall.FCStd" in refused and not os.path.exists(model_path), refused)
 
 # A second project: Solid Tools steps, and a component instance with a piece pulled onto it (one group)
 import Part

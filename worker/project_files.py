@@ -1,16 +1,18 @@
-"""Napkin Assembly's project folder (A62, A64): every independent part written as its own FreeCAD file,
-joined in a FreeCAD Assembly, after each save of the project's model.
+"""Napkin Assembly's project folder (A62, A64): every independent part written as its own FreeCAD file with its
+own journal, joined in a FreeCAD Assembly, after each save of the project's model.
 
 A project is a folder:
   <Name>.FCStd          the Assembly: Assembly::AssemblyObject, one App::Link per placed part, each part grounded
   parts/<Part>.FCStd    one part each: a copy of the board's own PartDesign::Body, drawn at zero (A47)
   .napkin/<Name>.FCStd  the model Napkin works on: a normal Napkin model with its journal (A44), so every tool, the
-                        history and undo work as they do in Napkin
+                        history and undo work as they do in Napkin. It can be rebuilt from the files above (`restore`)
   .napkin/files.json    what Napkin last wrote (sha256 of each file), to notice a change made outside Napkin
 
-First build (docs/probes/2026-12-17-assembly-mode-probe.md, "First build"): the part files and the Assembly are
-written from the model; Napkin doesn't read them back. A file changed outside Napkin is never overwritten: it moves to
-.napkin/set aside/ and the window says so. A board's ties to other boards (T334) are kept as their values in its
+The journals (T410, step 2 of docs/probes/2026-12-17-assembly-mode-probe.md): the project's one history is split by
+`split`. A part file's NapkinJournal holds the actions that shape that part alone; the Assembly's NapkinProject holds
+the rest (placements, ties, anything naming two parts), the history tree and the order of every action by ID. Together
+they are the project: `restore` replays them when the .napkin model is gone. The files' shapes are still only written:
+a file changed outside Napkin is never overwritten, it moves to .napkin/set aside/ and the window says so. A board's ties to other boards (T334) are kept as their values in its
 part file (a cross-file expression is a later job), and so is any expression that reads where a board sits.
 
 What makes a part (A64): a board's own Body (a component's instances share their definition's file, each placed
@@ -26,11 +28,17 @@ import tempfile
 import time
 import unicodedata
 
+import xml.etree.ElementTree as ET
+import zipfile
+
 import FreeCAD as App
+from common import OpError
 
 PROJECT_DIR = ".napkin"
 MANIFEST = "files.json"
 PARTS = "parts"
+PROJECT_META = "NapkinProject"      # the Assembly's Meta key: the project's journal, less what the part files hold
+PLACEMENT_OPS = ("move", "rotate")  # where a part is, not what it is: the Assembly's, even when one part is named
 SET_ASIDE = "set aside"
 _UNSAFE = re.compile(r'[\x00-\x1f\x7f/\\:*?"<>|]+')     # what a Mac or Windows disk won't take in a name
 _NAME_REF = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)\s*\.")
@@ -149,6 +157,117 @@ def _set_aside(folder, rel, when):
         dest, n = os.path.join(aside, f"{base} {when} {n}{ext}"), n + 1
     shutil.move(os.path.join(folder, rel), dest)
     return os.path.relpath(dest, folder)
+
+
+# ---------------- the journals ----------------
+def split(units, journal):
+    """(record, shares): the project's journal divided. shares[key] = [(op, status)], the actions that worked and
+    name only that unit's boards (a drawing counts as the boards of whatever uses it) and make no copies; record is everything else,
+    for the Assembly, with "order" (every action's ID) and "ops" ({ID: [op, status]} no part holds)."""
+    from session import id_strings
+    from journal_file import path_keys
+    owner = {bid: key for key, unit in units.items() for bid, _ in unit["boards"]}
+    named = [set(id_strings(op)) for op in journal["ops"]]
+    direct = [{owner[n] for n in names if n in owner} for names in named]
+    ids = path_keys({}, journal["ops"])      # an ID used again (old models) or missing: a key of its own, never a part's
+    through = {i: set() for i in ids}       # an action's ID -> the units of every action naming it (a drawing's)
+    for names, units_named in zip(named, direct):
+        for n in names:
+            if n in through:
+                through[n] |= units_named
+    shares, rest = {key: [] for key in units}, {}
+    for key, op, names, units_named, status in zip(ids, journal["ops"], named, direct, journal["status"]):
+        units_named = units_named.union(*(through[n] for n in names if n in through), through[key])
+        status = {k: v for k, v in status.items() if k != "ms"}
+        if key == op.get("id") and len(units_named) == 1 and status["status"] == "ok" and op.get("type") not in PLACEMENT_OPS and "new_ids" not in op:
+            shares[next(iter(units_named))].append((op, status))
+        else:
+            rest[key] = [op, status]
+    record = {k: v for k, v in journal.items() if k not in ("ops", "status", "rev", "checkpoints", "floor_copy")}
+    record.update(order=ids, ops=rest)
+    return record, shares
+
+
+def _meta(path):
+    """A .FCStd's Meta, read without opening it."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            root = ET.fromstring(z.read("Document.xml"))
+    except (OSError, KeyError, zipfile.BadZipFile, ET.ParseError):
+        return {}
+    return {i.get("key"): i.get("value") for i in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
+
+
+def _unchanged(path, meta):
+    """The file is as Napkin saved it (FreeCAD's save keeps Meta but not the content's hash)."""
+    from session import content_sha256
+    return meta.get("NapkinContentSha256") == content_sha256(path)
+
+
+def _assembly_of(folder):
+    """The project's Assembly (under the folder's name, or its old one once renamed), or None."""
+    if not os.path.isdir(folder):
+        return None
+    own = os.path.basename(folder) + ".FCStd"
+    for name in sorted(os.listdir(folder), key=lambda n: (n != own, n)):
+        if name.endswith(".FCStd") and PROJECT_META in _meta(os.path.join(folder, name)):
+            return name
+    return None
+
+
+def read_project(folder, assembly_rel):
+    """(journal, ours): the project's journal joined again from the Assembly and its part files, and {file: sha} of
+    those still as Napkin saved them (any other is set aside at the next save, not written over)."""
+    path = os.path.join(folder, assembly_rel)
+    meta = _meta(path)
+    record = json.loads(meta[PROJECT_META])
+    ours = {assembly_rel: _sha(path)} if _unchanged(path, meta) else {}
+    found = dict(record.pop("ops"))
+    for rel, ids in record.pop("parts").items():
+        path = os.path.join(folder, rel)
+        meta = _meta(path)
+        journal = json.loads(meta.get("NapkinJournal", "{}"))
+        here = {op.get("id"): [op, status] for op, status in zip(journal.get("ops", []), journal.get("status", []))}
+        missing = [i for i in ids if i not in here]
+        if missing:
+            raise OpError(f"{rel} is missing or doesn't hold its part's history: the project can't be rebuilt from it")
+        found.update((i, here[i]) for i in ids)
+        if list(here) == ids and _unchanged(path, meta):
+            ours[rel] = _sha(path)
+    order = record.pop("order")
+    record.update(ops=[found[i][0] for i in order], status=[found[i][1] for i in order])
+    return record, ours
+
+
+def restore(session):
+    """A project whose .napkin model is gone: replay the journals of its files into this new session. Returns
+    False when there is no project to restore (a new one, or a plain Napkin model)."""
+    from session import parse_units
+    folder = project_folder(session.path)
+    assembly_rel = _assembly_of(folder) if folder else None
+    if assembly_rel is None:
+        if folder and os.path.isfile(os.path.join(folder, os.path.basename(folder) + ".FCStd")):
+            raise OpError("this project's files don't hold its history, only its .napkin folder does: put that folder back")
+        return False
+    _check_folders(folder)
+    journal, ours = read_project(folder, assembly_rel)
+    if journal.get("floor") or any(op.get("type") == "freecad_save" for op in journal["ops"]):
+        raise OpError("this project holds a FreeCAD save only its .napkin folder can rebuild: put that folder back")
+    ok = [status["status"] == "ok" for status in journal["status"]]
+    session.units = parse_units(journal.get("units"))
+    session.sync([op for op, good in zip(journal["ops"], ok) if good], journal.get("reserved_ids", []))
+    failed = [e for e in session.applied if e["status"] != "ok"]
+    if failed:
+        raise OpError(f"the project couldn't be rebuilt from its files: {failed[0].get('message')}")
+    session.ids.owners.update(journal.get("id_owners", {}))
+    session.tree = session._opened_tree(journal, ok)
+    session.dropped = list(journal.get("dropped", []))
+    session.in_freecad = set(journal.get("in_freecad", []))
+    session.rev = int(journal["rev"])
+    session.dirty = True
+    os.makedirs(os.path.dirname(session.path), exist_ok=True)
+    _write_manifest(folder, {"files": ours})
+    return True
 
 
 # ---------------- what the model holds ----------------
@@ -270,7 +389,7 @@ def _pl_key(pl):
     return tuple(round(v, 6) for v in (*pl.Base, *pl.Rotation.Q))
 
 
-def signature(model, units):
+def signature(model, units, shares):
     """{key: (what decides the part file's bytes, what decides where its boards go)}, cheap to compare."""
     from export import shape_fingerprint
     sig = {}
@@ -287,7 +406,7 @@ def signature(model, units):
                                          for bid, obj in unit["boards"]))
         where = tuple((bid, shape_fingerprint(_world(model, obj)), _pl_key(getattr(obj, "Placement", App.Placement())))
                       for bid, obj in unit["boards"])
-        sig[key] = (part, where)
+        sig[key] = ((part, json.dumps(shares[key], sort_keys=True)), where)
     return sig
 
 
@@ -482,6 +601,22 @@ def _save(doc, path):
         raise OSError(f"{os.path.basename(path)} came out empty (is the disk full?)")
 
 
+def _save_part(doc, path, share, session):
+    """Save a part file as a Napkin model that opens in plain Napkin (A65): its journal, with the undo floor at its
+    end and the file itself as the floor's copy, since its actions replay only as part of the project."""
+    from session import JOURNAL_FORMAT, finalize_fcstd, sha256_bytes, write_meta_journal
+    doc.Meta = {"NapkinRev": str(session.rev), **({"NapkinUnits": session.units} if session.units else {})}
+    _save(doc, path)
+    with open(path, "rb") as f:
+        floor = f.read()
+    journal = {"format": JOURNAL_FORMAT, "rev": session.rev, "ops": [op for op, _ in share],
+               "status": [status for _, status in share], "floor": len(share), "dropped": [], "in_freecad": [],
+               "reserved_ids": sorted(session.ids.reserved), "id_owners": {},
+               "floor_copy": {"sha256": sha256_bytes(floor), "ops": len(share)}}
+    write_meta_journal(path, journal, update_sha=False)
+    finalize_fcstd(path, floor_bytes=floor)
+
+
 def write_project(session):
     """Write the project's part files and its Assembly from the session's model. Returns a note for the window:
     {"written": [...], "removed": [...], "set_aside": [...], "ms": ...}. Raises on a failure: the model itself is
@@ -499,7 +634,8 @@ def write_project(session):
     files = manifest["files"]
     known = _renamed_assemblies(folder, files)
     units = plan(model)
-    sig = signature(model, units)
+    record, shares = split(units, session._journal(session.rev))
+    sig = signature(model, units, shares)
     last = _SIG_CACHE.get(os.path.realpath(session.path), {})
     taken = set()
     stems = {key: file_stem(unit["label"], taken) for key, unit in sorted(units.items())}
@@ -560,7 +696,7 @@ def write_project(session):
                 opened.append(doc)
                 docs[rel] = doc
                 take(rel)
-                _save(doc, path)
+                _save_part(doc, path, shares[key], session)
                 files[rel] = _sha(path)
                 note["written"].append(rel)
             placements[key] = placed
@@ -582,11 +718,26 @@ def write_project(session):
                 else:
                     note["set_aside"].append(_set_aside(folder, rel, when))
             files.pop(rel, None)
+        record["units"] = session.units
+        record["parts"] = {rel: [op["id"] for op, _ in shares[key]] for rel, key in sorted(wanted.items())}
+        record_text = json.dumps(record, sort_keys=True, separators=(",", ":"))
         asm_sig = (tuple(sorted(wanted)), tuple((bid, label, _pl_key(pl), rel, target, hide)
                                                 for bid, label, pl, rel, target, hide in links))
         asm_path = os.path.join(folder, assembly_rel)
-        if (last.get("assembly") != asm_sig or not os.path.isfile(asm_path)
-                or files.get(assembly_rel) != _sha(asm_path)):
+        meta = dict(record, rev=session.rev)
+        same_links = (last.get("assembly") == asm_sig and os.path.isfile(asm_path)
+                      and files.get(assembly_rel) == _sha(asm_path))
+        if same_links and last.get("record") != record_text:    # only the history changed: no part file is opened
+            from session import write_meta_journal
+            fd, staging = tempfile.mkstemp(dir=folder, suffix=".saving.FCStd")
+            os.close(fd)
+            shutil.copyfile(asm_path, staging)
+            write_meta_journal(staging, meta, key=PROJECT_META)
+            os.replace(staging, asm_path)
+            staging = None
+            files[assembly_rel] = _sha(asm_path)
+            note["written"].append(assembly_rel)
+        elif not same_links:
             doc = App.newDocument("NapkinAssembly", name, True)
             opened.append(doc)
             # Keep relative links without ever claiming an existing file.
@@ -611,9 +762,11 @@ def write_project(session):
                 JointObject.GroundedJoint(ground, link)
                 ground.Label = f"{link.Label} stays put"
             doc.recompute()
-            from session import no_backups
+            from session import finalize_fcstd, no_backups
+            doc.Meta = {PROJECT_META: json.dumps(meta, separators=(",", ":"))}
             with no_backups():
                 doc.save()
+            finalize_fcstd(staging)
             take(assembly_rel)
             os.replace(staging, asm_path)
             staging = None
@@ -639,7 +792,7 @@ def write_project(session):
         if staging and os.path.exists(staging):
             os.remove(staging)
     if done:
-        cache = dict(sig, assembly=asm_sig)
+        cache = dict(sig, assembly=asm_sig, record=record_text)
         cache.update({"stem:" + key: rel for rel, key in wanted.items()})
         cache.update({"placed:" + key: placed for key, placed in placements.items()})
         cache.update({"frame:" + key: _frame(model, unit) for key, unit in units.items() if unit["group"] is not None})

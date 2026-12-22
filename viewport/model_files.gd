@@ -52,13 +52,13 @@ func _last_model() -> String:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
 		var p: String = cfg.get_value("files", _last_key(), "")
-		if p != "" and (FileAccess.file_exists(p) or DirAccess.dir_exists_absolute(p.get_base_dir())):
+		if p != "" and (FileAccess.file_exists(p) or DirAccess.dir_exists_absolute(p.get_base_dir()) or (assembly and _has_assembly(p))):
 			return p
 	var docs := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS).path_join(APP_NAMES[assembly])
 	DirAccess.make_dir_recursive_absolute(docs)
 	if not assembly: return docs.path_join("Untitled.FCStd")
 	var default_model := project_model(docs.path_join("Untitled"))
-	return default_model if FileAccess.file_exists(default_model) else new_project_model(default_model)
+	return default_model if FileAccess.file_exists(default_model) or _has_assembly(default_model) else new_project_model(default_model)
 
 
 func _remember_model(path: String) -> void:
@@ -104,6 +104,12 @@ static func _model_in(folder: String) -> String:
 			newest = p
 			when = FileAccess.get_modified_time(p)
 	return newest
+
+
+static func _has_assembly(model_path: String) -> bool:
+	"""The project folder holds its Assembly and parts, from which the worker rebuilds a missing model."""
+	var folder := model_path.get_base_dir().get_base_dir()
+	return FileAccess.file_exists(folder.path_join(folder.get_file() + ".FCStd")) and DirAccess.dir_exists_absolute(folder.path_join("parts"))
 
 
 static func project_name(model_path: String) -> String:
@@ -158,7 +164,7 @@ func switch_model(path: String, fresh := false) -> void:
 			if problem != "":
 				status.error(problem)
 				return
-		elif not FileAccess.file_exists(path):     # Open never makes a project out of a folder that isn't one
+		elif not FileAccess.file_exists(path) and not _has_assembly(path):     # Open never makes a project out of a folder that isn't one
 			status.error("✗ %s isn't a Napkin Assembly project: pick its folder, or File > New to start one" % picked.get_file())
 			return
 	elif path.get_extension().to_lower() != "fcstd": path += ".FCStd"

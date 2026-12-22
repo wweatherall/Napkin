@@ -372,3 +372,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 94 (H724): Length requests carry optional dashed_fractions (I127), default false.
 - 95 (H746): `set_units` takes an optional `request_id` and its reply and error echo it (null when none), as the window's other asks do (H746).
 - 96 (H767): Sync oplog and history tree carry undo group membership for each live history node.
+- 97 (H767): Sync oplog and history tree carry undo group membership for each live history node.
