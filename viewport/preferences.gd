@@ -60,7 +60,7 @@ const DEFAULTS := {
 		"TIE_LOCK_MS": 280,  # tunable [TIE_LOCK_MS; Preferences]: Milliseconds the tie gesture holds before locking. (I86, H343)
 		"TIE_CRUMBLE_MS": 450,  # tunable [TIE_CRUMBLE_MS; Preferences]: Milliseconds the tie crumbles when removed. (I86)
 		# group: Axes
-		"AXIS_GAP_FRAC": 0.1,  # tunable [AXIS_GAP_FRAC; Preferences]: Width of each negative-axis gap as a fraction of its grid step. Zero draws solid axes. (T327)
+		"AXIS_GAP_FRAC": 0.15,  # tunable [AXIS_GAP_FRAC; Preferences]: Width of each negative-axis gap as a fraction of its grid step. Zero draws solid axes. (T327)
 	},
 }
 

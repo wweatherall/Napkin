@@ -528,7 +528,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 |---|---|---|---|---|---|
 | AMP_COMP | `1.11` | Widens the breathing aim so the smoothed front spans BREATH_LO to HOLD. | viewport/waves.gd | W09 | Code |
 | ARC_TANGENT_PT | `28.0` | How far, on screen in points, an arc's tangent end and tangent bulge at a corner (and the same-as-last start) catch the cursor. | viewport/preferences.gd | I88 | Preferences |
-| AXIS_GAP_FRAC | `0.1` | Width of each negative-axis gap as a fraction of its grid step. Zero draws solid axes. | viewport/preferences.gd | T327 | Preferences |
+| AXIS_GAP_FRAC | `0.15` | Width of each negative-axis gap as a fraction of its grid step. Zero draws solid axes. | viewport/preferences.gd | T327 | Preferences |
 | AXIS_LINE_PX | `1.75` | Width of the red/green/blue axes, in points. | viewport/grid.gd | W12 | Code |
 | BREATH_LO | `0.3` | Bottom of the breathing range. | viewport/waves.gd | W07 | Code |
 | BREATH_W | `2.4` | Breathing speed in radians per second. | viewport/waves.gd | W07 | Code |
