@@ -605,6 +605,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | Done |
 | T536 | Briefs name the files a job really changes: automatic pairs, and script vs Sonnet vs co... | Done |
 | T538 | A rectangle, circle or polygon drawn on a board's face splits the face as Line's lines ... | Done |
+| T539 | William's to-do page as a work session: grouped by what he'll be doing (in the app, loo... | Done |
 | T541 | Grouped Undo, finished: a clicked Trim with several cutters is one Undo step, and group... | Done |
 | T542 | Drawing set, second pass: every cut-list row on the sheets, mortise positions say where... | Done |
 

@@ -521,7 +521,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | On the board (H758) |
 | T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | On the board (H762) |
-| T539 | William's to-do page as a work session: grouped by what he'll be doing (in the app, loo... | On the board (H764) |
 | T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
 
 ## Tunables
