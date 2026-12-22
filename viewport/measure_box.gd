@@ -333,6 +333,22 @@ func _adopt_typed_units(raw_txt: String) -> bool:
 	return true
 
 
+static func _split_vector(txt: String) -> PackedStringArray:
+	var s := txt.strip_edges()
+	if s.begins_with("[") and s.ends_with("]"):
+		s = s.substr(1, s.length() - 2)
+	var parts := s.split(",")
+	if parts.size() != 3:
+		return PackedStringArray()
+	var out := PackedStringArray()
+	for part in parts:
+		var p := part.strip_edges()
+		if p.is_empty():
+			return PackedStringArray()
+		out.append(p)
+	return out
+
+
 func _finish_lengths(active, values: Array, suffix: String) -> void:
 	"""Give the tool the lengths typed for it (mm; two make a pair), whoever worked them out, Napkin or FreeCAD. If
 	that finished its action the box keeps them, tidied, for retyping."""
@@ -397,19 +413,33 @@ func apply() -> void:
 					suffix = ",%sd" % angle.get_string(1)
 					txt = bits[0].strip_edges()
 					chamfering = false
-			var pair_input: bool = wants_pair or chamfering or (allow_pair and txt.contains(","))
-			var texts := txt.split(",") if pair_input else PackedStringArray([txt])
+			var vector_parts := _split_vector(txt) if tool == "move" else PackedStringArray()
+			var vector_input := vector_parts.size() == 3
+			var pair_input: bool = not vector_input and (wants_pair or chamfering or (allow_pair and txt.contains(",")))
+			var texts := vector_parts if vector_input else (txt.split(",") if pair_input else PackedStringArray([txt]))
 			var du := default_unit()
 			# Worked out here, at once, the way FreeCAD would (units.gd evaluate_length: 150, 3/4", 1' 6 1/2",
 			# 5in + 23mm, 1'-6" = 6", I35; bare numbers in the model's units, I59): drafts never wait for FreeCAD.
 			# What it declines goes to FreeCAD (T32).
-			var here := Units.evaluate_pair(txt, du) if pair_input else Units.evaluate_length(txt, du)
+			var here := {"ok": false}
+			var vec_values := []
+			if vector_input:
+				var all_ok := true
+				for part in vector_parts:
+					var r := Units.evaluate_length(part, du)
+					if not r.ok:
+						all_ok = false
+						break
+					vec_values.append(r.mm)
+				here = {"ok": all_ok}
+			else:
+				here = Units.evaluate_pair(txt, du) if pair_input else Units.evaluate_length(txt, du)
 			if here.ok:
 				length_pending = {}
 				if _adopt_typed_units(txt):
 					var checking: bool = mismatch_log != null and mismatch_log.enabled(m.test_mode)
 					var previous = m.doc.ops.back() if checking and not m.doc.ops.is_empty() else null
-					var values := [here.a_mm, here.b_mm] if pair_input else [here.mm]
+					var values := vec_values if vector_input else ([here.a_mm, here.b_mm] if pair_input else [here.mm])
 					_finish_lengths(active, values, suffix)
 					if checking:
 						var last = m.doc.ops.back() if not m.doc.ops.is_empty() else null
@@ -418,7 +448,7 @@ func apply() -> void:
 						if last is Dictionary and not is_same(last, previous):
 							action = {"id": last.id, "kind": last.type}
 						mismatch_log.verify_length.call_deferred(m.doc.requests, m.doc.model_path, action, Array(texts), du, values, Units.dashed_fractions)
-			elif texts.size() != (2 if pair_input else 1):
+			elif texts.size() != (3 if vector_input else (2 if pair_input else 1)):
 				if status != null:
 					status.quiet("Enter two lengths separated by a comma")
 			else:

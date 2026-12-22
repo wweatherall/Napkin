@@ -159,6 +159,9 @@ func _edit(change: Dictionary) -> void:
 		for key in ["type", "adding", "was", "respace"]: change.erase(key)
 		change["new_ids"] = made
 		if respace is bool: prediction = _array_number_prediction(change, was, respace)
+	elif kind == "array_spacing":                 # a row's world spacing vector (T468)
+		if not _selection.selection.has(change.body): return
+		change.erase("type")
 	elif _selection.inspection_unit().is_empty() or change.body != _selection.selection[0]: return
 	if (kind == "property_edit" and change.get("mode") == "value") or kind == "unfit":
 		change["default_unit"] = str(_panel.default_unit.call())   # a bare number is in the model's units

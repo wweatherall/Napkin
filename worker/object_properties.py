@@ -793,6 +793,11 @@ class PanelValues:
         out['respace'] = respace
         return out
 
+    def _spacing_field(self, arr, first, step_world):
+        vals = [float(step_world.x), float(step_world.y), float(step_world.z)]
+        return dict(key='spacing', label='Spacing', value=vals, unit='vector', calculated=False, source='',
+                    edit=dict(type='array_spacing', body=first.BodyId, row=getattr(arr, 'SSOp', ''), vector=vals))
+
     def array_sections(self, arr, first, fields, note):
         return [dict(key='array', title='Array', note=note, fields=fields),
                 dict(key='position', title='Position', note=f'{first.Label} sits at its start',
@@ -830,6 +835,7 @@ class PanelValues:
                        self.field(f'span.{c}', 'Span' + suffix, span_len, calculated=True,
                                   source=f'= {count} × {{0}}', source_mm=[step_len],
                                   edit=self.edit(arr, 'Offset', f'({{}}) / {count}'))]
+        fields.append(self._spacing_field(arr, first, step_vec))
         return self.array_sections(arr, first, fields, f"made with {'/' if distributed else '×'}{count}")
 
     def polar_array(self, arr, first):
@@ -871,6 +877,7 @@ class PanelValues:
                                self.field(f'span.{c}', 'Span' + suffix, float(span[i]), calculated=True,
                                           source=f'= {count} × {{0}}', source_mm=[float(step[i])],
                                           edit=self.edit(spacing, f'IntervalX.{c}', f'({{}}) / {count}'))]
+            fields.append(self._spacing_field(arr, first, model.row_step(arr)))
         return self.array_sections(arr, first, fields,
                                    f"made with {'/' if distributed else '×'}{count}" if even else "irregular stations")
 
@@ -895,6 +902,7 @@ class PanelValues:
                            self.field(f'span.{c}', 'Span' + suffix, float(span[i]), calculated=True,
                                       source=f'= {count} × {{0}}', source_mm=[float(step[i])],
                                       edit=self.edit(arr, f'Step.{c}', f'({{}}) / {count}'))]
+        fields.append(self._spacing_field(arr, first, self.model.row_step(arr)))
         sections = self.array_sections(arr, first, fields, f"made with {'/' if distributed else '×'}{count}")
         return sections[:1] if hasattr(arr, 'Origin') else sections
 

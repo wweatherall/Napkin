@@ -90,7 +90,7 @@ func in_gesture() -> bool:
 
 
 func accepts(ch: String) -> bool:
-	return super.accepts(ch) or ch.to_lower() == "x"
+	return super.accepts(ch) or ch.to_lower() == "x" or ch in "[]"
 
 
 func mouse_moved(screen: Vector2) -> void:
@@ -222,9 +222,35 @@ func typed(txt: String) -> void:
 		_preview_move()
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return
+	var typed_vec = _parse_vector_mm(txt)
+	if typed_vec is Vector3:
+		commit_move(typed_vec, state.get("count", 1), state.get("divide", false))
+		return
 	var tl := txt.to_lower()
-	if tl.is_valid_float() and state["vec"].length() >= GEOMETRY_TOLERANCE_MM:
-		commit_move(state["vec"].normalized() * absf(float(tl)), state.get("count", 1), state.get("divide", false))
+	if tl.is_valid_float():
+		var dist := float(tl)
+		if state.get("lock_mode", "free") == "axis":
+			var dir := Geo.axis_vector(state["lock"])
+			var along: float = state["vec"].dot(dir)
+			var s := signf(along) if absf(along) >= GEOMETRY_TOLERANCE_MM else 1.0
+			commit_move(dir * (s * absf(dist)), state.get("count", 1), state.get("divide", false))
+			return
+		if state["vec"].length() >= GEOMETRY_TOLERANCE_MM:
+			commit_move(state["vec"].normalized() * absf(dist), state.get("count", 1), state.get("divide", false))
+
+
+static func _parse_vector_mm(txt: String) -> Variant:
+	var s := txt.strip_edges()
+	if s.begins_with("[") and s.ends_with("]"):
+		s = s.substr(1, s.length() - 2)
+	var parts := s.split(",")
+	if parts.size() != 3: return null
+	var vals := []
+	for part in parts:
+		var p := part.strip_edges()
+		if not p.is_valid_float(): return null
+		vals.append(float(p))
+	return Vector3(vals[0], vals[1], vals[2])
 
 
 func vcb_label() -> String:
@@ -887,7 +913,16 @@ func _move_move(screen: Vector2) -> void:
 				else:
 					dest = ctx.pick.plane_dest(screen, ref, plane_n)
 					kind = axis_lock_label(state)
-	if dest == null: return
+	if dest == null:
+		if mode == "axis":
+			# Never keep a stale off-axis vector when axis_dest returns null (e.g. looking down the locked axis).
+			var ax_v := Geo.axis_vector(lax)
+			var along: float = state["vec"].dot(ax_v)
+			state["vec"] = ax_v * along if absf(along) >= GEOMETRY_TOLERANCE_MM else Vector3.ZERO
+			state["dest"] = state.get("hold", ref) + state["vec"]
+			state["kind"] = axis_lock_label(state)
+			perp_lock_guides(state.get("hold", ref), state, -1)
+		return
 	var hold := ref
 	if not mirror or moving_cut:
 		var ax: int = _snap_ax if (_snap_mode != "grab" and _snap_ax >= 0) else _snap_axis(dest)
@@ -1156,6 +1191,7 @@ func _amend_last_move(txt: String) -> bool:
 	var divide: bool = op.get("divide", false)
 	var t := txt.strip_edges().to_lower()
 	var parsed := Units.parse_array_count(txt)
+	var typed_vec = _parse_vector_mm(txt)
 	if not parsed.is_empty():
 		if not op["copy"]:
 			if parsed["divide"] and parsed["count"] >= 2:
@@ -1166,6 +1202,8 @@ func _amend_last_move(txt: String) -> bool:
 				return false
 		else:
 			count = parsed["count"]; divide = parsed["divide"]
+	elif typed_vec is Vector3:
+		vec = typed_vec
 	elif t.is_valid_float():
 		# a new distance along the same direction (for an array this sets the spacing; for divide, the total)
 		vec = vec.normalized() * absf(float(t))

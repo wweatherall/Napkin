@@ -147,6 +147,11 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op.update(body=src, row=row)
         if include_optional:
             op.update(number=4, new_ids=[_next_tag("row_c")])
+    elif op_type == "array_spacing":
+        src, row = _make_board(m, "row"), _next_tag("mv")
+        m.apply({"id": row, "type": "move", "targets": [src], "vector": [200, 0, 0],
+                 "copy": True, "count": 2, "new_ids": [_next_tag("row_c"), _next_tag("row_c")]})
+        op.update(body=src, row=row, vector=[0, 355.6, 0])
     elif op_type == "make_unique":
         src = _make_board(m, "comp")
         c1 = _next_tag("comp_c")

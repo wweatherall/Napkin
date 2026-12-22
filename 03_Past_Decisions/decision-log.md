@@ -506,7 +506,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T418 | Follow-ups from H639/H640 (FreeCAD edits as actions, branch on FreeCAD save): breaking-... | Open |
 | T419 | Follow-ups from PRs #19 and #22: drafts.gd _moved_bounds reads pres.body_tris[id] after... | Open |
 | T445 | your call: pick a guide look. | Open |
-| T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | On the board (H760) |
+| T468 | Move/Copy: lock to a world axis and type an exact displacement; an array's spacing edit... | Open |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
 | T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | On the board (H728) |

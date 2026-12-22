@@ -480,7 +480,7 @@ const ACTIONS := {
 	"mirror": "Mirrored", "loft": "Made loft", "sweep": "Made sweep", "fillet": "Rounded", "chamfer": "Chamfered",
 	"hole": "Drilled hole in", "profile_cut": "Cut profile on", "profile_add": "Added profile to",
 	"make_unique": "Made unique", "detach": "Detached", "make_component": "Made component",
-	"make_assembly": "Grouped", "ungroup": "Ungrouped", "array_number": "Resized array of",
+	"make_assembly": "Grouped", "ungroup": "Ungrouped", "array_number": "Resized array of", "array_spacing": "Changed spacing of",
 	"set_material": "Painted", "turn_grain": "Turned grain on", "hide": "Hid", "delete": "Deleted",
 	"rename": "Renamed", "property_edit": "Edited", "fit": "Fitted", "unfit": "Unfitted", "untie": "Untied", "set_board_tip": "Showed",
 	"bake": "Baked in", "board_apply_step": "Applied step to",
@@ -543,6 +543,10 @@ func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
 		"array_number":
 			if op.has("number"): value = "%d boards" % int(op.number)
 			elif op.has("count"): value = "%d copies" % int(op.count)
+		"array_spacing":
+			var sv: Array = op.get("vector", [])
+			if sv.size() == 3:
+				value = "(%s, %s, %s)" % [_length(sv[0]), _length(sv[1]), _length(sv[2])]
 	if type in DRAWINGS and not object.is_empty(): object = "on " + object
 	if _document.in_freecad.has(op.get("id", "")):      # read back from a FreeCAD save (H639)
 		value = value + ", in FreeCAD" if value != "" else "in FreeCAD"

@@ -45,6 +45,17 @@ CONTRACTS = [
         "tool": "viewport/property_panel.gd",
     },
     {
+        "type": "array_spacing",
+        "fields": {
+            "body": {"required": True, "kind": "string", "description": "The row's first board (its source)."},
+            "row": {"required": True, "kind": "string", "description": "The id of the move that made the row."},
+            "vector": {"required": True, "kind": "Displacement", "description": "World spacing vector between consecutive copies."},
+        },
+        "refers_to": ["body", "row"],
+        "creates": ["id"],
+        "tool": "viewport/property_panel.gd",
+    },
+    {
         "type": "make_component",
         "fields": {
             "body": {"required": True, "kind": "string"},
@@ -519,6 +530,65 @@ class MoveActions:
             self.copy_body(source, nid, step * i, arr, i)
             changed.append(nid)
         return list(dict.fromkeys([source.BodyId] + changed))
+
+    def op_array_spacing(self, op):
+        """Set a row's world spacing vector `(x, y, z)` exactly (T468): its members move to match."""
+        source = self.body(op["body"])
+        arr = next((a for a in self.arrays_of(source)
+                    if a.SSSource == source.BodyId and getattr(a, "SSOp", "") == op["row"]), None)
+        if arr is None:
+            raise OpError(f"'{op['body']}' doesn't start a row made by '{op['row']}'", about=[op["body"]])
+        step_world = vec(op["vector"])
+        if step_world.Length < TOL:
+            raise OpError("row spacing cannot be zero", about=[op["body"]])
+        kind = row_kind(arr)
+        count = max(self.row_total_count(arr) - 1, 1)
+        if kind == "linear":
+            host = row_host(arr) or arr
+            local_step = host.Placement.Rotation.inverted().multVec(step_world)
+            local_span = local_step * count
+            u = unit(local_step)
+            axis = next((i for i in range(3) if abs(abs(u[i]) - 1.0) < 1e-6), None)
+            if axis is not None and getattr(host, "Origin", None) is not None:
+                role = ("X_Axis", "Y_Axis", "Z_Axis")[axis]
+                ax_obj = next((f for f in host.Origin.OriginFeatures if f.Role == role), None)
+                arr.Direction = (ax_obj, [""])
+                arr.Reversed = bool(u[axis] < 0)
+            else:
+                dl = next((o for o in host.Group if o.TypeId == "PartDesign::Line" and o.Name.startswith("RowAxis")), None)
+                if dl is None:
+                    dl = host.newObject("PartDesign::Line", "RowAxis")
+                    dl.Label = f"{host.Label} row axis"
+                    dl.Visibility = False
+                dl.Placement = App.Placement(V(), App.Rotation(V(0, 0, 1), u))
+                arr.Direction = (dl, [""])
+                arr.Reversed = False
+            arr.Offset = local_step.Length
+            arr.Length = local_span.Length
+            arr.SSStep = local_step
+            arr.Span = local_span
+            self._rebuild_linear_spacings(arr)
+        elif kind in ("ortho", "point"):
+            spacing = self.row_spacing_obj(arr)
+            local_step = arr.Placement.Rotation.inverted().multVec(step_world)
+            if bool(getattr(arr, "Distributed", False)) and kind == "ortho":
+                arr.Span = local_step * count
+            else:
+                spacing.IntervalX = local_step
+                arr.SSStep = local_step
+                if hasattr(arr, "Span"):
+                    arr.Span = local_step * count
+        elif kind == "legacy":
+            local_step = arr.Placement.Rotation.inverted().multVec(step_world)
+            if bool(getattr(arr, "Distributed", False)):
+                arr.Span = local_step * count
+            else:
+                arr.Step = local_step
+                if hasattr(arr, "Span"):
+                    arr.Span = local_step * count
+        else:
+            raise OpError("this row has no linear spacing", about=[op["body"]])
+        return list(dict.fromkeys([source.BodyId] + [m.BodyId for m in self.row_members(arr)]))
 
     def detach_array_member(self, obj):
         getattr(self, self.board(obj).detach_plan)(obj)

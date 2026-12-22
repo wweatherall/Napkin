@@ -1284,6 +1284,9 @@ func _value_text(entry: Dictionary) -> String:
 	match str(entry.get("unit", "mm")):
 		"mm": return _format_mm(float(entry.value))
 		"deg": return "%s°" % String.num(float(entry.value), 4)
+		"vector":
+			var v: Array = entry.value
+			return "%s, %s, %s" % [_format_mm(float(v[0])), _format_mm(float(v[1])), _format_mm(float(v[2]))]
 	return str(int(entry.value))
 
 
@@ -1919,6 +1922,29 @@ func submit_value(entry: Dictionary, text: String) -> void:
 		edit_requested.emit({"type": "array_number", "body": change.body, "row": change.row, "number": int(typed),
 			"adding": maxi(int(typed) - int(change.number), 0), "was": int(change.number),
 			"respace": entry.get("respace")})
+		return
+	if str(change.get("type", "")) == "array_spacing":  # a row's world spacing vector (T468)
+		var raw := typed
+		if (raw.begins_with("(") and raw.ends_with(")")) or (raw.begins_with("[") and raw.ends_with("]")):
+			raw = raw.substr(1, raw.length() - 2)
+		var parts := raw.split(",")
+		if parts.size() != 3:
+			status.text = "Enter three lengths separated by commas (e.g. 0, 14\", 0)"
+			status.visible = true
+			return
+		var vec := []
+		for part in parts:
+			var r: Dictionary = evaluate_length.call(part.strip_edges())
+			if not r.get("ok", false):
+				status.text = "Enter three valid lengths separated by commas (e.g. 0, 14\", 0)"
+				status.visible = true
+				return
+			vec.append(float(r.mm))
+		if Vector3(vec[0], vec[1], vec[2]).length() < 1e-4:
+			status.text = "Row spacing cannot be zero"
+			status.visible = true
+			return
+		edit_requested.emit({"type": "array_spacing", "body": change.body, "row": change.row, "vector": vec})
 		return
 	if str(change.get("type", "")) == "move":
 		if not length.get("ok", false):
