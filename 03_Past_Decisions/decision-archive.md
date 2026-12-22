@@ -624,6 +624,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T546 | Cull the app's own tests: about 52,000 lines guard 59,000 of app; keep a check only if ... | Done |
 | T547 | Trace where the bug jobs of 2026-12-20 and 21 came from | Done |
 | T548 | Warn the integrator when a brief asks for something already done | Done |
+| T554 | A copy taken out of a row and put back by Undo ignored the row's new spacing: its row p... | Done |
 
 ## Details
 
