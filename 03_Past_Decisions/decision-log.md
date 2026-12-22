@@ -488,7 +488,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T252 | Follow Me: sweep a profile along a path, a later option after Fillet (William, 2026-12-06) | Parked |
 | T253 | Shift-click selects everything between two picks (the shortest connected path of edges)... | Parked |
 | T284 | Hardware feel test (Q4) check: macOS menu accelerator for Cmd+, may not open preference... | Open |
-| T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Open |
+| T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | On the board (H777) |
 | T300 | Pen tool (later): click for a corner, click-drag for a smooth anchor with mirrored hand... | Parked |
 | T303 | Big-model speed check: a 200-board micro-benchmark in tools/ so a data-model or sync jo... | Parked |
 | T304 | FreeCAD source-build notes: build baseline and patched FreeCAD from the same path (or c... | Parked |
@@ -515,7 +515,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
 | T545 | Rotate's copy of a whole board inside a row: one new board, as Move's copy makes (I136)... | Open |
 | T550 | Small likely bugs from the simplification survey: profile cuts on rows, snaps behind th... | Parked |
-| T551 | Napkin and FreeCAD both changed: keep both, ask only on a conflict | Open |
+| T551 | Napkin and FreeCAD both changed: keep both, ask only on a conflict | On the board (H776) |
 | T552 | Simplification refactors from the survey: unused code, Fillet and Chamfer as one operat... | Parked |
 | T553 | After the door: one way to convert a row | Parked |
 | T555 | Booleans from outside a row or group: a way to reach the shape inside, so every copy ge... | Open |
