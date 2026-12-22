@@ -150,6 +150,7 @@ func _inside_member() -> void:
 		[mirrored, _pieces_of(4800.0), m.sel.context])
 	await harness._key(KEY_ESCAPE)
 	await _member_copy()
+	await _member_copy_with_pieces()
 	await _loose_piece()
 
 
@@ -180,6 +181,58 @@ func _member_copy() -> void:
 	harness._ok("H762 and FreeCAD makes exactly that one board (I136)", copied.type == "move"
 		and copied.get("copy", false) and copied.get("detach", false) and harness._bodies().size() == before + 1,
 		[copied, before, harness._bodies().size()])
+	await harness._key(KEY_ESCAPE)
+
+
+func _member_copy_with_pieces() -> void:
+	"""H770 (T544): after double-clicking into one board of a row that has pieces, Move's copy preview
+	shows the board and its pieces, matching what FreeCAD confirms."""
+	var plank := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+	await harness._fresh("member_copy_pieces", plank + [{"id": "mv1", "type": "move", "targets": ["b1"],
+		"vector": [150, 0, 0], "copy": true, "count": 3, "new_ids": ["b2", "b3", "b4"]}])
+	var row := [harness.id("b1"), harness.id("b2"), harness.id("b3"), harness.id("b4")]
+	await harness._view(Vector3(210, 60, 18), -25, -55, 0.7)
+	m.set_tool("select")
+	await harness._double_click_at(Vector3(235, 30, 18))
+	await harness._rect(Vector3(215, 12, 18), Vector3(235, 32, 18), "20,20")
+	await harness._push(Vector3(225, 22, 18), Vector3(225, 22, 30), "12")
+	await harness._wait_wave()
+	var before := harness._bodies()
+	var aid: String = m.sel.body_assembly.get(row[1], "")
+	var attached: Array = m.sel.attached_descendants([row[1]])
+	var members: Array = m.sel.members_of(aid) if aid != "" else []
+	await harness._grab(Vector3(175, 25, 18))
+	await harness._key(KEY_ALT)
+	await harness._key(KEY_LEFT)                                     # lock green
+	await harness._drag_to(Vector3(175, 115, 18), 6)
+	var mesh: Mesh = m.overlay.mesh
+	var preview_aabb: AABB = mesh.get_aabb() if mesh != null else AABB()
+	var preview_mm := [
+		preview_aabb.position.x * 1000.0, -preview_aabb.end.z * 1000.0, preview_aabb.position.y * 1000.0,
+		preview_aabb.end.x * 1000.0, -preview_aabb.position.z * 1000.0, preview_aabb.end.y * 1000.0,
+	]
+	await harness._type("90\n")
+	await harness._wait_wave()
+	var after := harness._bodies()
+	var added := after.keys().filter(func(id): return not before.has(id))
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for id in added:
+		var bb: Array = after[id].world_bbox
+		lo = lo.min(Vector3(bb[0], bb[1], bb[2]))
+		hi = hi.max(Vector3(bb[3], bb[4], bb[5]))
+	var confirmed_mm := [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z]
+	var match_bbox: bool = mesh != null and added.size() == 2
+	if match_bbox:
+		for i in 6:
+			if absf(preview_mm[i] - confirmed_mm[i]) > 0.1:
+				match_bbox = false
+				break
+	harness._ok("H770 the copy preview of a row board matches the confirmed board and its piece",
+		match_bbox,
+		{"context": m.sel.context, "aid": aid, "members": members, "attached": attached,
+			"added": added, "preview_mm": preview_mm, "confirmed_mm": confirmed_mm,
+			"row_b2": m.sel.body_row.get(row[1], "")})
 	await harness._key(KEY_ESCAPE)
 
 

@@ -1012,15 +1012,30 @@ static func _tris_center(tris: PackedVector3Array) -> Vector3:
 	return (lo + hi) * 0.5
 
 
+func _copy_preview_bodies(unit: Dictionary, body: String) -> Array:
+	if unit.get("kind", "") == "row":
+		var aid: String = ctx.selection.assembly_of(body)
+		return ctx.selection.members_of(aid) if aid != "" else [body]
+	if unit.get("kind", "") == "board" and ctx.selection.context().begins_with("component:"):
+		var aid: String = ctx.selection.assembly_of(body)
+		if aid != "":
+			var members: Array = ctx.selection.members_of(aid)
+			if members.size() > 1 and members[0] == body:
+				return members
+	if unit.get("kind", "board") != "board":
+		return unit.get("bodies", [body])
+	return [body]
+
+
 func _preview_move() -> void:
 	ctx.view.clear_dashed()
 	var all := PackedVector3Array()
 	var src: PackedVector3Array = state["tris"]
 	var unit: Dictionary = state.get("unit", {"kind": "board", "bodies": [state.get("body", "")]})
 	var body: String = state.get("body", "")
-	if copy and unit.get("kind", "") == "row":
-		var aid: String = ctx.selection.assembly_of(body)
-		src = ctx.model.unit_triangles({"bodies": ctx.selection.members_of(aid)}) if aid != "" else ctx.model.triangles(body)
+	var copy_bodies: Array = _copy_preview_bodies(unit, body) if copy and state.get("cut", {}).is_empty() else []
+	if not copy_bodies.is_empty() and (copy_bodies.size() > 1 or unit.get("kind", "") == "row"):
+		src = ctx.model.unit_triangles({"bodies": copy_bodies})
 	var plan := {}
 	var sources := []
 	if not copy and state.get("cut", {}).is_empty():
@@ -1068,9 +1083,8 @@ func _preview_move() -> void:
 			var se := PackedVector3Array()
 			if state.get("cut", {}).is_empty():
 				var edge_bodies: Array = [body]
-				if copy and unit.get("kind", "") == "row":
-					var aid: String = ctx.selection.assembly_of(body)
-					edge_bodies = ctx.selection.members_of(aid) if aid != "" else [body]
+				if copy_bodies.size() > 1:
+					edge_bodies = copy_bodies
 				elif unit.get("kind", "board") != "board":
 					edge_bodies = unit.get("bodies", [body])
 				for eb in edge_bodies:
@@ -1148,12 +1162,24 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 	var src: PackedVector3Array = state["tris"]
 	var wave_bodies: Array = made if copy else []
 	if copy:
+		var preview_extra := []
+		if state.get("cut", {}).is_empty():
+			var copy_bodies := _copy_preview_bodies(unit, body)
+			if copy_bodies.size() > sources.size():
+				preview_extra = copy_bodies.filter(func(id): return not sources.has(id))
 		for source_id in sources:
 			var source := _board_tris(source_id, unit, body, src)
 			for offset in offsets:
 				var moved := Followers.deform_tris(source, offset, [])
 				all.append_array(moved)
 				pieces.append(_board_piece(moved, wave_bodies[pieces.size()], source_id, offset))
+		for extra_id in preview_extra:
+			var extra_tris := ctx.model.triangles(extra_id)
+			if extra_tris.is_empty(): continue
+			for offset in offsets:
+				var moved := Followers.deform_tris(extra_tris, offset, [])
+				all.append_array(moved)
+				pieces.append(_board_piece(moved, ""))
 	else:
 		for bid in plan.order:
 			var act: Dictionary = plan.actions[bid]
