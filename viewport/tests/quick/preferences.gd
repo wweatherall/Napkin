@@ -199,6 +199,8 @@ func run() -> void:
 	DirAccess.remove_absolute(win_path)
 	m.live_prefs.prefs = Preferences.new()
 	m.live_prefs.preferences_path = win_path
+	await harness._key_cmd(KEY_COMMA)          # the window answers it itself: the Mac menu doesn't (T284)
+	harness._ok("⌘, opens Preferences", m.live_prefs._window != null and m.live_prefs._window.visible, m.live_prefs._window)
 	m._open_preferences()
 	var win = m.live_prefs._window
 

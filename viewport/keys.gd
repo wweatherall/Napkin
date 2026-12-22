@@ -44,6 +44,7 @@ func press(e: InputEventKey) -> void:
 	if cmd and e.shift_pressed and e.keycode == KEY_G: m.menus.run("ungroup"); return    # Shift+Cmd+G
 	if cmd and e.keycode == KEY_G: m.menus.run("assemble"); return
 	if cmd and e.keycode == KEY_O: m.menus.run("open"); return
+	if cmd and e.keycode == KEY_COMMA: m.menus.run("preferences"); return    # Godot's Mac menu doesn't answer this key (T284)
 	if is_feedback_shortcut(e):
 		if _run_menu.is_valid(): _run_menu.call("feedback")
 		return

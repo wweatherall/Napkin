@@ -30,7 +30,7 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 - `CHECK_TYPED_LENGTHS_AGAINST_FREECAD.py` — regenerate `tests/length_cases.json` with `freecadcmd` (`length_cases.py`).
 
 ## Measuring
-- `../../09_Tools/MEASURE_TOKEN_USE.py` — session usage and token benchmarks for every agent (`orient`, `bench`, `viz`, `report`, `holes <H0NN>` ...; outside the sandbox); job tools append to `.git/napkin-usage.jsonl`.
+- `"$COMITATUS"/09_Tools/MEASURE_TOKEN_USE.py` — session usage and token benchmarks for every agent (`orient`, `bench`, `viz`, `report`, `holes <H0NN>` ...; outside the sandbox); job tools append to `.git/napkin-usage.jsonl`.
 
 ## The app
 - `BUILD_THE_APP.sh` — build `dist/Napkin.app` (`build_app.sh`).
