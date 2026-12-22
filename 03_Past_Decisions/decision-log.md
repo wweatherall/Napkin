@@ -511,7 +511,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T445 | your call: pick a guide look. | Open |
 | T474 | Copying a piece pulled off a loose linked copy drops its LinkTransform (worker/move.py ... | Open |
 | T490 | Think through how snapping should work as a whole, once the door can be built (William,... | Open |
-| T513 | your call: at the camera's 50 m limit the dashed far axis still shows faint 10 cm gaps ... | Open |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
 | T545 | Rotate's copy of a whole board inside a row: one new board, as Move's copy makes (I136)... | Open |

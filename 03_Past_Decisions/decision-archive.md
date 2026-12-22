@@ -592,6 +592,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T510 | Guide copies are one undo step (I132): the first grouped step in history, toward T68 | Done |
 | T511 | The history panel reopens each model as you left it (U-new): opened branches, size, doc... | Done |
 | T512 | Older quick sections and recorded suites test on the real grid step, not a pinned 10 mm... | Done |
+| T513 | your call: at the camera's 50 m limit the dashed far axis still shows faint 10 cm gaps ... | Done |
 | T514 | The History step button's wave front follows the button's rounded corners (a shader or ... | Done |
 | T515 | Sweep's gap bridge becomes native FreeCAD (no Part::FeaturePython SweepPath), so plain ... | Done |
 | T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | Done |
