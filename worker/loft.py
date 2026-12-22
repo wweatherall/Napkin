@@ -65,7 +65,8 @@ CONTRACTS = [
 
 
 class JoinedPathProxy:
-    """Live wire joining path drawings whose snapped endpoints are within TOL (H374)."""
+    """The `SweepPath` object of files saved before H736: kept so they still follow their drawings in Napkin.
+    Nothing new makes one."""
 
     def execute(self, obj):
         edges = []
@@ -339,6 +340,18 @@ class LoftActions:
     def _edge_endpoints(edge):
         return edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
 
+    def _join_path(self, objs, start):
+        """Slide each later path drawing onto the end before it. Snapped ends may miss by TOL, but FreeCAD joins
+        a spine only where they meet exactly, and a native join keeps the sweep recomputable without Napkin."""
+        end = max(self._edge_endpoints(self.world_shape(objs[0]).Edges[0]), key=start.distanceToPoint)
+        for obj in objs[1:]:
+            near, far = sorted(self._edge_endpoints(self.world_shape(obj).Edges[0]), key=end.distanceToPoint)
+            miss = end - near
+            if miss.Length > 1e-8:  # FreeCAD's own slack; closer than this already joins
+                obj.Placement.Base += miss
+                far += miss
+            end = far
+
     def _validate_sweep_path(self, path_ids, prof_pt, prof_n, prof_id):
         if not path_ids:
             raise OpError("sweep needs at least one path drawing")
@@ -358,6 +371,7 @@ class LoftActions:
 
         pts = [self._edge_endpoints(e) for e in edges]
         if len(pts) == 1:
+            path_start = pts[0][0]
             d0 = abs((pts[0][0] - prof_pt).dot(prof_n))
             d1 = abs((pts[0][1] - prof_pt).dot(prof_n))
             if min(d0, d1) > TOL:
@@ -400,7 +414,7 @@ class LoftActions:
                     f"sweep path does not start on the profile's plane (offset {d_plane:.3f} mm)",
                     about=[prof_id, path_ids[0]],
                 )
-        return objs, edges
+        return objs, edges, path_start
 
     def op_sweep(self, op):
         """Create a PartDesign::AdditivePipe sweeping a profile along live path drawings (H374, T295)."""
@@ -414,7 +428,7 @@ class LoftActions:
         prof_pt = wf0.CenterOfMass
 
         path_ids = op["path"]
-        path_objs, path_edges = self._validate_sweep_path(path_ids, prof_pt, prof_n, rid)
+        path_objs, path_edges, path_start = self._validate_sweep_path(path_ids, prof_pt, prof_n, rid)
 
         oid = op["id"]
         if on0:
@@ -424,22 +438,10 @@ class LoftActions:
 
         prof_sk = self._loft_section_sketch(c, fr, profile, resolved_prof, "Profile")
 
+        self._join_path(path_objs, path_start)
         sb = c.newObject("PartDesign::SubShapeBinder", "SweepSpine")
         sb.Support = [(obj, ("Edge1",)) for obj in path_objs]
         self.doc.recompute()
-        if len(sb.Shape.Wires) != 1 or len(sb.Shape.Edges) != len(path_objs):
-            # Tolerance-bridge tiny snapping gaps (<= TOL) via a live Part::FeaturePython in Lines
-            jp = self.doc.addObject("Part::FeaturePython", "SweepPath")
-            jp.addProperty("App::PropertyLinkList", "Sources", "Napkin")
-            jp.Sources = path_objs
-            jp.Proxy = JoinedPathProxy()
-            lines_grp = self.lines_group() if hasattr(self, "lines_group") else self.doc.getObject("Lines")
-            if lines_grp is not None:
-                lines_grp.addObject(jp)
-            jp.Visibility = False
-            self.doc.recompute()
-            sb.Support = [(jp, tuple(f"Edge{i + 1}" for i in range(len(path_objs))))]
-            self.doc.recompute()
 
         edge_names = [f"Edge{i + 1}" for i in range(len(path_objs))]
         pipe = c.newObject("PartDesign::AdditivePipe", "Sweep")
