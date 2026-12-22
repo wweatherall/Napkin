@@ -518,6 +518,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T551 | Napkin and FreeCAD both changed: keep both, ask only on a conflict | Open |
 | T552 | Simplification refactors from the survey: unused code, Fillet and Chamfer as one operat... | Parked |
 | T553 | After the door: one way to convert a row | Parked |
+| T554 | A copy taken out of a row and put back by Undo ignored the row's new spacing: its row p... | Open |
 
 ## Tunables
 
