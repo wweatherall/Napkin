@@ -585,6 +585,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T503 | your call: Chamfer and Fillet: a plain click goes through (follows tangent curves and t... | Done |
 | T504 | Trim panel: Cutter and Loses material lists with grab handles and a Cut button (I128); ... | Done |
 | T505 | Chamfer and Fillet through and stopped modes with Option-click (I130). | Done |
+| T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | Done |
 | T507 | Stopped chamfers and fillets on two boards meeting at a frame corner (a stile and a rai... | Done |
 | T508 | Challenge H729 (frame-corner mitres): an independent agent tries to break it before it ... | Done |
 | T509 | Follow-up bugs, batch 1: Move's drag on a sloped plane rounds in world axes (H350); a P... | Done |
@@ -620,6 +621,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T542 | Drawing set, second pass: every cut-list row on the sheets, mortise positions say where... | Done |
 | T543 | Test and bug tools from the H766 digest: Option and Shift in the harness's tool clicks,... | Done |
 | T544 | Move's preview shows a copied board's pieces: after double-clicking into one board of a... | Done |
+| T547 | Trace where the bug jobs of 2026-12-20 and 21 came from | Done |
+| T548 | Warn the integrator when a brief asks for something already done | Done |
 
 ## Details
 
