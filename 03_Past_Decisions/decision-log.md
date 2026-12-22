@@ -513,6 +513,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | On the board (H758) |
 | T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
+| T543 | Test and bug tools from the H766 digest: Option and Shift in the harness's tool clicks,... | Open |
 
 ## Tunables
 
