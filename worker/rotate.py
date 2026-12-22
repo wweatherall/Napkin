@@ -12,11 +12,12 @@ a component), and turns the copy.
 
 A live fit follows a turn of its board or its target (G04): refit reaches the target face at its new angle, a
 valid solid (probes/H370-rotate-fit). Refused, saying why, and leaving nothing behind (G10): a mirror (its
-original turns, and it follows), a legacy `App::Placement` row turned whole, and a turn after which a fit could no
-longer reach its face (it would pause: `fit_partner`). Polar copies are the next job (T297)."""
+original turns, and it follows), and a turn after which a fit could no longer reach its face (it would pause:
+`fit_partner`). A row of Group-command groups is one `App::Placement` holder per board, with copies placed by
+expression: turned whole, its holders move, their Step and Span turn, and each copy turns (`turned_with_row`)."""
 from common import OpError, TOL, V, unit, vec
 import FreeCAD as App
-from board_kinds import is_native_row, row_host, row_kind
+from board_kinds import is_native_row, is_row, row_host, row_kind
 
 CONTRACTS = [{
     "type": "rotate",
@@ -172,8 +173,10 @@ class RotateActions:
         """The objects whose Placement turns, by name (each once), and the boards that turn with them."""
         holders, moved = {}, []
         def add(obj, bids):
+            if obj is not None and obj.Name in holders:
+                return
             if obj is not None:
-                holders.setdefault(obj.Name, obj)
+                holders[obj.Name] = obj
             moved.extend(bids)
         for t in dict.fromkeys(targets):
             if t in self.assemblies():
@@ -199,10 +202,31 @@ class RotateActions:
             return
         for arr in rows:
             if not is_native_row(arr):
-                raise OpError(f"'{bid}' is in an older kind of row that can't be turned whole: "
-                              "take the board out of the row first", about=[bid])
+                linked, boards = self.turned_with_row(arr)
+                for row in linked:
+                    add(row, [])
+                for board in boards:
+                    if self.board(board).is_mirror:
+                        raise OpError(f"'{board.BodyId}' is a mirror in this row: a row with a mirror in it can't be "
+                                      "turned whole yet", about=[board.BodyId])
+                    add(board, [board.BodyId])
+                continue
             members = [o.BodyId for o in self.row_members(arr)]
             add(row_host(arr), [arr.SSSource] + members)
+
+    def turned_with_row(self, arr):
+        """The `App::Placement` holders that share `arr`'s spacing (a group's row has one per board), and every board
+        that rides on them: their copies, their first boards, and whatever else is in a group they carry."""
+        def spacing(row):                            # the holder whose Step this one reads, or itself
+            text = " ".join(e for path, e in row.ExpressionEngine if path.lstrip(".").startswith("Step"))
+            return next((o.Name for o in row.OutList if is_row(o) and f"{o.Name}.Step" in text), row.Name)
+        rows = [o for o in self.doc.Objects if is_row(o) and not is_native_row(o) and spacing(o) == spacing(arr)]
+        boards = {o.BodyId: o for row in rows for o in [self.body(row.SSSource), *self.row_members(row)]}
+        for group in {g.Name: g for o in list(boards.values()) if (g := self.assembly_of(o)) is not None}.values():
+            pose = self.assembly_pose(group)
+            if pose is not None and any(row in pose.OutListRecursive for row in rows):
+                boards.update((o.BodyId, o) for o in self.assembly_leaf_members(group))
+        return rows, list(boards.values())
 
     def turn_boards(self, targets, centre, axis, angle, detach=False):
         return self.apply_board_turn(targets, turn_placement(centre, axis, angle), detach)
@@ -215,6 +239,8 @@ class RotateActions:
         touched = self.fits_touched(moved)
         rebase = {}
         moving_names = {obj.Name for obj in holders}
+        placed = []                                  # (object, where it belongs), when a row's holders carry others
+        carried = any(is_row(obj) and not is_native_row(obj) for obj in holders)
         for obj in holders:
             if self.move_attached_piece(obj, turn, moving_names):
                 continue
@@ -222,10 +248,18 @@ class RotateActions:
             pose = self.assembly_pose(group) if group is not None else None
             before = App.Placement(obj.Placement)
             after = turn.multiply(before)
-            obj.Placement = App.Placement(before.Base, after.Rotation)
+            if is_row(obj) and not is_native_row(obj):
+                for prop in ("Step", "Span"):        # one that reads another holder's, or Span / Count, follows it
+                    if not any(path.lstrip(".").startswith(prop) for path, _ in obj.ExpressionEngine):
+                        setattr(obj, prop, turn.Rotation.multVec(getattr(obj, prop)))
+            else:
+                obj.Placement = App.Placement(before.Base, after.Rotation)
+            placed.append((obj, after.Base, pose))
             self.shift_group_member(obj, "Placement.Base", after.Base - before.Base, pose)
             if pose is not None and getattr(group, "SSAnchor", "") in moved:
                 rebase[group.Name] = group
+        if carried:
+            self.settle_carried(placed)
         if rebase:
             self.doc.recompute()
             for group in rebase.values():
@@ -233,6 +267,19 @@ class RotateActions:
                     self.place_assembly(group)
         self.fit_partner(touched, moved)
         return moved
+
+    def settle_carried(self, placed):
+        """A row's holder carries its group's position, which carries the group's other boards and rows: once the
+        holder has moved, give each of those the offset that stands it where it belongs."""
+        for _ in range(len(placed) + 1):
+            self.doc.recompute()
+            off = [(obj, base - obj.Placement.Base, pose) for obj, base, pose in placed
+                   if (base - obj.Placement.Base).Length > 1e-7]
+            if not off:
+                return
+            for obj, amount, pose in off:
+                self.shift_group_member(obj, "Placement.Base", amount, pose)
+        raise OpError("this row can't be turned whole", about=[o.BodyId for o, _, _ in off if hasattr(o, "BodyId")])
 
     def fits_touched(self, moved):
         """Live fits whose fitted board or target turns without the other, with their pre-turn face reference."""

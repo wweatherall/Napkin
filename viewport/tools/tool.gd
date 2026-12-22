@@ -109,12 +109,12 @@ func face_icon() -> String:
 	return ""
 
 
-## H680 (I119): the word or sign shown beside the cursor while a mode differs from the plain tool ("" = none).
 func edits_from_outside() -> bool:
 	"""Whether an edit made from outside a row or component lands on the one copy picked (I103), so the cursor says so."""
 	return false
 
 
+## H680 (I119): the word or sign shown beside the cursor while a mode differs from the plain tool ("" = none).
 func mode_badge() -> String:
 	return ""
 
