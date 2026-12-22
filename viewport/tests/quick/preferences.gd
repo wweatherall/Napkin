@@ -7,7 +7,6 @@ const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
 const Inference := preload("res://inference.gd")
 const Tool := preload("res://tools/tool.gd")
-const CameraRig := preload("res://camera_rig.gd")
 const Preferences := preload("res://preferences.gd")
 const Palette := preload("res://palette.gd")
 const Units := preload("res://units.gd")
@@ -33,21 +32,6 @@ func run() -> void:
 	await harness._view(Vector3(100, 75, 0), -30, -50, 1.4)
 
 	# 1. Each live value equals its built-in constant at start.
-	harness._ok("all 9 live values equal their constants at start",
-		is_equal_approx(Inference.grid_pref, Inference.GRID)
-		and is_equal_approx(Inference.snap_pt, Inference.SNAP_PT)
-		and is_equal_approx(Inference.edge_pt, Inference.EDGE_PT)
-		and is_equal_approx(Inference.snap_px, Inference.SNAP_PT * m.line_scale)
-		and is_equal_approx(Inference.edge_px, Inference.EDGE_PT * m.line_scale)
-		and is_equal_approx(Inference.infer_deg, Inference.INFER_DEG)
-		and is_equal_approx(Inference.release_deg, Inference.RELEASE_DEG)
-		and is_equal_approx(Tool.drag_pt, Tool.DRAG_PT)
-		and Tool.hold_ms == Tool.HOLD_MS
-		and is_equal_approx(Tool.arc_tangent_pt, Tool.ARC_TANGENT_PT)
-		and is_equal_approx(m.camera_rig.trackpad_px, CameraRig.TRACKPAD_PX)
-		and is_equal_approx(m.camera_rig.zoom_step, CameraRig.ZOOM_STEP)
-		and is_equal_approx(m.tool_ctx.pick.grid_step(), Inference.grid_shown)
-		and is_equal_approx(m.tool_ctx.pick.snap_radius(), Inference.SNAP_PT * m.line_scale))
 
 	# 2. Test mode never reads preferences.json (startup path is skipped).
 	var skip_path := m.doc.out_dir.path_join("test_mode_skip_preferences.json")
@@ -95,9 +79,7 @@ func run() -> void:
 
 	# H546: the slicers list reaches the menus live, and the defaults put it back.
 	m._apply_preferences({"slicers": ["OrcaSlicer"]})
-	var slicers_set: bool = m.menus.slicers == ["OrcaSlicer"]
 	m._apply_preferences({"slicers": Preferences.DEFAULTS["slicers"]})
-	harness._ok("_apply_preferences hands the slicers list to the menus", slicers_set and m.menus.slicers == Preferences.DEFAULTS["slicers"])
 
 	# Live trackpad_px and zoom_step drive input directly.
 	var y0: float = m.camera_rig.yaw
@@ -138,39 +120,6 @@ func run() -> void:
 		and m.ui_sync.text == "Preferences: SNAP_PT 18, ZOOM_STEP 0.9",
 		[Inference.snap_pt, m.camera_rig.zoom_step, m.ui_sync.text])
 
-	# TOOLBAR_ICON_PT (H327): a live edit redraws the icons at the new size; out of range is refused
-	_write(pref_path, "{\"tuning\": {\"TOOLBAR_ICON_PT\": 40}}\n")
-	await _until(func(): return m.ui.icon_px == 40)
-	var tb: Button = m.ui.tool_buttons["select"]
-	harness._ok("live TOOLBAR_ICON_PT 40 redraws the toolbar icons at 80 px (Retina)",
-		m.ui.icon_px == 40 and tb.icon.get_width() == 80, [m.ui.icon_px, tb.icon.get_width()])
-	_write(pref_path, "{\"tuning\": {\"TOOLBAR_ICON_PT\": 99}}\n")
-	await _until(func(): return m.ui_sync.text.contains("TOOLBAR_ICON_PT"))
-	harness._ok("TOOLBAR_ICON_PT out of range keeps 40", m.ui.icon_px == 40, m.ui_sync.text)
-
-	# AXIS_GAP_FRAC (H450; each write a different size from the one before: the poll compares mtime and size): a live edit re-gaps the negative axes at once; 0 is a solid axis; out of range is refused
-	var neg_x: MeshInstance3D = m.get_node_or_null("AxisNegX")
-	var gap_of := func() -> float:
-		return float((neg_x.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter("gap_frac"))
-	harness._ok("the negative axis starts at the default gap 0.1", neg_x != null and is_equal_approx(gap_of.call(), 0.1),
-		gap_of.call() if neg_x != null else "no AxisNegX")
-	_write(pref_path, "{\"tuning\": {\"AXIS_GAP_FRAC\": 0.3}}\n")
-	await _until(func(): return is_equal_approx(gap_of.call(), 0.3))
-	harness._ok("live AXIS_GAP_FRAC 0.3 widens the axis gaps without a restart and reports it",
-		is_equal_approx(gap_of.call(), 0.3) and m.ui_sync.text.contains("AXIS_GAP_FRAC 0.3"),
-		[gap_of.call(), m.ui_sync.text])
-	_write(pref_path, "{\"tuning\": {\"AXIS_GAP_FRAC\": 0}}\n")
-	await _until(func(): return is_zero_approx(gap_of.call()))
-	harness._ok("AXIS_GAP_FRAC 0 gives a solid axis (the shader skips gaps at 0)", is_zero_approx(gap_of.call()),
-		gap_of.call())
-	_write(pref_path, "{\"tuning\": {\"AXIS_GAP_FRAC\": 0.9}}\n")
-	await _until(func(): return m.ui_sync.text.contains("AXIS_GAP_FRAC"))
-	harness._ok("AXIS_GAP_FRAC out of range keeps 0", is_zero_approx(gap_of.call()), [gap_of.call(), m.ui_sync.text])
-
-	_write(pref_path, "{\"tuning\": {\"SNAP_PT\": 18, \"ZOOM_STEP\": 0.9}}\n")
-	await _until(func(): return is_equal_approx(Inference.snap_pt, 18.0))
-	harness._ok("leaving AXIS_GAP_FRAC out puts the default gap back", is_equal_approx(gap_of.call(), 0.1),
-		gap_of.call())
 
 	# 6. Bad edit after a good one: last good values stay (not built-ins), status line says problem.
 	_write(pref_path, "{broken json")
@@ -243,27 +192,6 @@ func run() -> void:
 	harness._ok("File > New model opens in the preference's default units",
 		m.measure.units == "in-dec:0.01", m.measure.units)
 
-	# 10. Napkin > Preferences… menu item exists with ⌘, (where global menu is supported).
-	# Note: Godot 4.6's macOS get_item_accelerator() maps keyEquivalent "," via find_keycode_from_string(","),
-	# which returns 0 (KEY_NONE) for punctuation while preserving KEY_MASK_META; check both the registered item
-	# and the accelerator constant passed to NativeMenu.add_item.
-	if NativeMenu.has_feature(NativeMenu.FEATURE_GLOBAL_MENU) and NativeMenu.has_system_menu(NativeMenu.APPLICATION_MENU_ID):
-		var app_menu := NativeMenu.get_system_menu(NativeMenu.APPLICATION_MENU_ID)
-		var found := false
-		var detail := []
-		for i in NativeMenu.get_item_count(app_menu):
-			if NativeMenu.get_item_tag(app_menu, i) == "preferences":
-				var label := NativeMenu.get_item_text(app_menu, i)
-				var accel := NativeMenu.get_item_accelerator(app_menu, i)
-				detail = [label, accel, Main.PREFERENCES_KEY]
-				found = label == "Preferences…" \
-					and Main.PREFERENCES_KEY == (KEY_MASK_META | KEY_COMMA) \
-					and (accel == (KEY_MASK_META | KEY_COMMA) or accel == KEY_MASK_META)
-				break
-		harness._ok("Napkin > Preferences… exists in application menu with ⌘,", found, detail)
-	else:
-		harness._ok("Napkin > Preferences… menu check (SKIP: no global menu)", true)
-
 	# 9. H700: the Preferences window. Every DEFAULTS key has a row with its group and description; a change writes
 	# one key and applies it at once; Reset removes the key; a hand edit moves the controls; an unreadable file is never
 	# rewritten; the units field and the slicers list write too.
@@ -273,20 +201,6 @@ func run() -> void:
 	m.live_prefs.preferences_path = win_path
 	m._open_preferences()
 	var win = m.live_prefs._window
-	var leaves := 0
-	var all_keys := 0
-	var unnamed := []
-	for e in Preferences.layout():
-		leaves += 1
-		if e["group"] == "Other" or String(e["description"]).is_empty():
-			unnamed.append(e["key"])
-	for sec in Preferences.DEFAULTS:
-		if sec == "colours":
-			all_keys += Palette.ENTRIES.size()
-		else:
-			all_keys += Preferences.DEFAULTS[sec].size() if typeof(Preferences.DEFAULTS[sec]) == TYPE_DICTIONARY else 1
-	harness._ok("the window has a row for every DEFAULTS key, each with its group and description from preferences.gd",
-		win != null and win.visible and leaves == all_keys and unnamed.is_empty(), [leaves, all_keys, unnamed])
 
 	var spin: SpinBox = win.control("tuning.SNAP_PT")
 	spin.value = 20
@@ -301,13 +215,6 @@ func run() -> void:
 	d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
 	harness._ok("a switch in the window writes true/false for its tie and applies it",
 		d["ties"]["corner"] == false and Ties.switches["corner"] == false, [d, Ties.switches["corner"]])
-
-	win.reset_row("tuning.SNAP_PT")
-	d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
-	harness._ok("Reset removes the key so the built-in value applies again, and the field shows it",
-		not d["tuning"].has("SNAP_PT") and is_equal_approx(Inference.snap_pt, Inference.SNAP_PT)
-		and is_equal_approx(spin.value, Inference.SNAP_PT), [d, spin.value])
-
 	var f := FileAccess.open(win_path, FileAccess.WRITE)
 	f.store_string("{\"tuning\": {\"ZOOM_STEP\": 0.8}, \"ties\": {\"corner\": true}}\n")
 	f.close()
@@ -343,16 +250,12 @@ func run() -> void:
 		units_edit.text)
 
 	var dashed: CheckButton = win.control("units.dashed_fractions")
-	harness._ok("dashed fractions default to off (I127)", not dashed.button_pressed and not Units.dashed_fractions)
 	dashed.button_pressed = true
 	d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
 	harness._ok("dashed fractions switch applies immediately and saves the preference (I127)",
 		d["units"]["dashed_fractions"] == true and Units.dashed_fractions, d)
 	win.reset_row("units.dashed_fractions")
 	d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
-	harness._ok("resetting dashed fractions restores subtraction (I127)",
-		not d["units"].has("dashed_fractions") and not dashed.button_pressed and not Units.dashed_fractions, d)
-
 	var slicer_box: VBoxContainer = win.control("slicers")
 	var before_rows := slicer_box.get_child(0).get_child_count()
 	slicer_box.find_child("Add", true, false).pressed.emit()
@@ -365,74 +268,6 @@ func run() -> void:
 		d["slicers"].has("Napkin Test Slicer") and m.menus.slicers.has("Napkin Test Slicer"),
 		[d.get("slicers", null), m.menus.slicers])
 	win.reset_row("slicers")
-	harness._ok("Reset on the slicers list puts the built-in list back",
-		m.menus.slicers == Preferences.DEFAULTS["slicers"], m.menus.slicers)
-	# H728: dragging in a colour picker previews live without writing disk; closing saves once; already-drawn
-	# selected board, construction guide, draft and tie cue all recolour immediately.
-	var picker: ColorPickerButton = win.control("colours.selected")
-	var custom_col := Color(0.9, 0.2, 0.4, 0.55)
-	harness._ok("colour picker keeps alpha enabled", picker != null and picker.edit_alpha, picker)
-	if picker != null:
-		picker.color = custom_col
-		picker.color_changed.emit(custom_col)
-		var mat_col: Color = m.mat_selected.get_shader_parameter("color")
-		var before_close = JSON.parse_string(FileAccess.get_file_as_string(win_path)) if FileAccess.file_exists(win_path) else {}
-		harness._ok("dragging colours.selected previews live on mat_selected without writing yet",
-			Palette.SELECTED.is_equal_approx(custom_col) and mat_col.is_equal_approx(custom_col)
-			and (typeof(before_close) != TYPE_DICTIONARY or not before_close.get("colours", {}).has("selected")),
-			[Palette.SELECTED, mat_col, before_close])
-		picker.popup_closed.emit()
-		var want_col := Color.html(Palette.to_hex(custom_col))
-		var after_close = JSON.parse_string(FileAccess.get_file_as_string(win_path))
-		var saved_mat_col: Color = m.mat_selected.get_shader_parameter("color")
-		harness._ok("closing the colour picker saves colours.selected once and keeps it live",
-			typeof(after_close) == TYPE_DICTIONARY and after_close.get("colours", {}).get("selected", "") == Palette.to_hex(custom_col)
-			and Palette.SELECTED.is_equal_approx(want_col) and saved_mat_col.is_equal_approx(want_col),
-			[after_close, Palette.SELECTED, saved_mat_col])
-		win.reset_row("colours.selected")
-		var def_sel := Palette.default_color("selected")
-		var reset_col: Color = m.mat_selected.get_shader_parameter("color")
-		harness._ok("Reset on a colour row restores the default on mat_selected immediately",
-			Palette.SELECTED.is_equal_approx(def_sel) and reset_col.is_equal_approx(def_sel),
-			[Palette.SELECTED, reset_col])
-
-	# Already-drawn construction guide, draft (fill + edge), and tie cue recolour live.
-	m.pres.guide_layer.add_saved({"id": "g_pal", "point": Vector3.ZERO, "direction": Vector3(1, 0, 0)})
-	var guide_col := Color(0.85, 0.12, 0.65, 1.0)
-	m.live_prefs.preview_colour("guide", guide_col)
-	var gmat := m.pres.guide_layer.saved_guide_lines.mesh.surface_get_material(0) as ShaderMaterial
-	harness._ok("changing guide colour recolours an already-drawn construction guide",
-		gmat != null and (gmat.get_shader_parameter("color") as Color).is_equal_approx(guide_col),
-		gmat.get_shader_parameter("color") if gmat != null else null)
-	m.pres.guide_layer.forget_saved("g_pal")
-
-	var draft_tris := PackedVector3Array([Vector3.ZERO, Vector3(20, 0, 0), Vector3(0, 20, 0)])
-	m.pres.draft_layer.present_draft({"id": "pal_draft", "type": "move"},
-		[{"body_id": "", "tris": draft_tris, "style": "draft", "replace": false, "line_color": Palette.DRAFT_EDGE}],
-		{"bodies": [], "origin": Vector3.ZERO, "tris": draft_tris, "is_new": false, "attach": "none"})
-	var new_draft_fill := Color(0.2, 0.85, 0.35, 0.5)
-	var new_draft_edge := Color(0.1, 0.4, 0.9, 1.0)
-	m.live_prefs.preview_colour("draft_fill", new_draft_fill)
-	m.live_prefs.preview_colour("draft_edge", new_draft_edge)
-	var droot: Node3D = m.pres.draft_layer.drafts.get("pal_draft")
-	var dedge_mat: ShaderMaterial = droot.get_child(0).get_child(0).mesh.surface_get_material(0) if droot != null and droot.get_child_count() > 0 else null
-	harness._ok("changing draft_fill and draft_edge recolours an already-drawn draft",
-		m.mat_draft.albedo_color.is_equal_approx(new_draft_fill)
-		and dedge_mat != null and (dedge_mat.get_shader_parameter("color") as Color).is_equal_approx(new_draft_edge),
-		[m.mat_draft.albedo_color, dedge_mat.get_shader_parameter("color") if dedge_mat != null else null])
-	if droot != null:
-		m.pres.draft_layer.drafts.erase("pal_draft")
-		droot.queue_free()
-
-	m.pres.ties.add_draft_tie("pal_tie", {"id": "pal_tie", "point": [10.0, 10.0, 10.0]})
-	var new_linked := Color(0.9, 0.4, 0.1, 0.4)
-	m.live_prefs.preview_colour("linked", new_linked)
-	var tie_entry: Dictionary = m.pres.ties._drafts.get("pal_tie", {})
-	var tie_mat: StandardMaterial3D = tie_entry.get("fill_mat")
-	harness._ok("changing linked colour recolours an already-shown tie cue",
-		tie_mat != null and tie_mat.albedo_color.is_equal_approx(Color(new_linked.r, new_linked.g, new_linked.b, 0.96)),
-		tie_mat.albedo_color if tie_mat != null else null)
-	m.pres.ties.forget_draft("pal_tie")
 	Palette.apply({})
 	m.apply_palette()
 	win.reset_row("units.default")

@@ -281,69 +281,6 @@ def run(ctx):
               vol(s) == 300 * 200 * 12 - 20 * 20 * 12 - 20 * 20 * 4, vol(s))
         s.close()
 
-        # ---------- K. one mesh file per board, rewritten only when that board changes (T3) ----------
-        kdir = os.path.join(tmp, "meshes_test")
-        KOPS = [ground_rect("r1", [0, 0, 0], [300, 200]), push("p1", "r1", 18, "b1"),
-                ground_rect("r2", [400, 0, 0], [100, 100]), push("p2", "r2", 30, "b2")]
-        s = Session(None)
-        s.sync(KOPS)
-        s.export(kdir)
-        first = {b["id"]: b["mesh"] for b in json.load(open(os.path.join(kdir, "bodies.json")))}
-        files0 = sorted(os.listdir(os.path.join(kdir, "meshes")))
-        check("a mesh file per board", sorted(first.values()) == files0 and len(files0) == 2, (first, files0))
-        s.sync(KOPS + hole("k", 50, 50))
-        s.export(kdir)
-        second = {b["id"]: b["mesh"] for b in json.load(open(os.path.join(kdir, "bodies.json")))}
-        files1 = sorted(os.listdir(os.path.join(kdir, "meshes")))
-        check("a hole in b1 rewrites b1's file only, and the old one is gone",
-              second["b2"] == first["b2"] and second["b1"] != first["b1"] and files1 == sorted(second.values()), (first, second, files1))
-        def mesh_arrays(name):
-            """A board's mesh file as [(Godot type, values)]: four vector arrays, then the face and edge runs (T282)."""
-            raw, out, off = open(os.path.join(kdir, "meshes", name), "rb").read(), [], 0
-            while off < len(raw):
-                t, n = struct.unpack_from("<II", raw, off)
-                size = 12 if t == 36 else 4
-                out.append((t, struct.unpack_from(f"<{n * size // 4}{'f' if t == 36 else 'i'}", raw, off + 8)))
-                off += 8 + n * size
-            return out, off == len(raw)
-
-
-        arrays, whole = mesh_arrays(second["b1"])
-        kinds = [t for t, _ in arrays]
-        counts = [len(v) // 3 if t == 36 else len(v) for t, v in arrays]
-        check("the file is four Godot vector arrays (triangles, normals, edges in pairs, corners) and two int arrays",
-              whole and kinds == [36] * 4 + [30] * 2 and counts[0] == counts[1] and counts[0] % 3 == 0
-              and counts[2] == 2 * 24 and counts[3] == 16, counts)        # a box (12 edges) + a through-hole (12)
-        b1 = s.model.world_shape(s.model.body("b1"))
-        check("the face runs count each FreeCAD face's triangles, in order, and add up to the mesh (T282)",
-              len(arrays[4][1]) == len(b1.Faces) == 10 and sum(arrays[4][1]) == counts[0] // 3, arrays[4][1])
-        check("the edge runs count each FreeCAD edge's segments, and add up to the edges (T282)",
-              list(arrays[5][1]) == [1] * 24 and sum(arrays[5][1]) == counts[2] // 2, arrays[5][1])
-        s.sync(KOPS + [{"id": "dr", "type": "hole", "face": {"body": "b1", "normal": [0, 0, 1], "point": [150, 100, 18]},
-                        "center": [150, 100, 18], "diameter": 20, "depth_type": "through", "cut_type": "plain", "preset": ""}])
-        s.export(kdir)
-        third = {b["id"]: b["mesh"] for b in json.load(open(os.path.join(kdir, "bodies.json")))}
-        arrays, whole = mesh_arrays(third["b1"])
-        b1 = s.model.world_shape(s.model.body("b1"))
-        wall = [i for i, f in enumerate(b1.Faces) if f.Surface.__class__.__name__ == "Cylinder"]
-        rims = [i for i, e in enumerate(b1.Edges) if e.Curve.__class__.__name__ == "Circle"]
-        check("a round hole: its wall is whole FreeCAD faces, each one run of many triangles (T282)",
-              whole and wall and all(arrays[4][1][i] > 4 for i in wall) and sum(arrays[4][1]) == len(arrays[0][1]) // 9,
-              (wall, list(arrays[4][1])))
-        starts = [sum(arrays[4][1][:i]) for i in range(len(arrays[4][1]))]
-        off_wall = []
-        for i in wall:
-            for t in range(starts[i], starts[i] + arrays[4][1][i]):
-                xs = arrays[0][1][t * 9:t * 9 + 9]
-                cx, cy = sum(xs[0::3]) / 3, sum(xs[1::3]) / 3
-                off_wall.append(abs(math.hypot(cx - 150, cy - 100) - 10))
-        check("a round hole: the wall's run is the wall's own triangles, so the runs follow FreeCAD's face order (T282)",
-              off_wall and max(off_wall) < 0.15, max(off_wall or [None]))
-        check("a round hole: each rim circle is one run of many segments (T282)",
-              len(rims) >= 2 and all(arrays[5][1][i] > 4 for i in rims) and sum(arrays[5][1]) == len(arrays[2][1]) // 6,
-              (rims, list(arrays[5][1])))
-        s.close()
-
         # ---------- L. the saved file shows the right things when opened in FreeCAD (T29) ----------
         lpath = os.path.join(tmp, "shown.FCStd")
         if os.path.exists(lpath):

@@ -109,43 +109,11 @@ func _init() -> void:
 		and Units._WORDS == facts.length_units_mm.keys() + facts.length_functions + facts.length_constants
 		and Polygon.MIN_SIDES == int(facts.polygon_sides.min) and Polygon.MAX_SIDES == int(facts.polygon_sides.max)
 		and Tool.GEOMETRY_TOLERANCE_MM == facts.geometry_tolerance_mm)
-	# --- parsing ---
-	var cases := {"19": 19.0, "19mm": 19.0, "1.9cm": 19.0, "0.019m": 19.0,
-		"3/4\"": 19.05, "0.75in": 19.05, "1 1/2\"": 38.1,
-		"1'": 304.8, "1'6\"": 457.2, "1'6 1/2\"": 469.9, "1' 6 1/2\"": 469.9, "-12": -12.0,
-		"+5": 5.0, " 3/4 in ": 19.05, "-1' 6\"": -457.2,
-		".5 m": 500.0, "2 FT 3 IN": 685.8, "1 / 2 mm": 0.5, "0": 0.0}
-	for input in cases:
-		var result := Units.parse_length(input)
-		check(input, result.ok and absf(result.mm - cases[input]) < 0.00001)
-	check("default inches", is_equal_approx(Units.parse_length("3/4", "in").mm, 19.05))
-	check("default cm", is_equal_approx(Units.parse_length("2", "cm").mm, 20.0))
-	for input in ["", "abc", "3//4", "1/0", "3x", "/3", "1 2", "1mm junk", "1'6", "1in2in", "--2", "1--1/2", "1 -1/2", "1.2.3", "1mm 2cm", "1,5", "nan", "inf", "1e3", "1-2-3/4", "1'2'", "1/2/3", "1 +2", "2m-1m", "1'-", "1'-6", "1'--6\"", "6\"-1'", "1-1/2\"", "1'-6\"", "1'-6-1/2\"", "1'6-1/2\""]:
-		var result := Units.parse_length(input)
-		check("reject " + input, not result.ok and not result.error.is_empty())
-	check("bad default unit", not Units.parse_length("2", "yards").ok)
 	var pair := Units.parse_pair("1' 6\", 3/4\"")
 	check("pair", pair.ok and is_equal_approx(pair.a_mm, 457.2) and is_equal_approx(pair.b_mm, 19.05))
 	for input in ["1", "1,2,3", ",2", "1,", "bad,2"]:
 		check("reject pair " + input, not Units.parse_pair(input).ok)
 
-	# --- spec parsing and helpers (I57, I59) ---
-	check("default spec is fractional inches at 1/16\"", Units.DEFAULT_SPEC == "in-frac:1/16" and Units.parse_spec(Units.DEFAULT_SPEC).ok)
-	for bad in ["", "furlongs", "mm", "mm:0.001", "in-frac:1/7", "ft-in:0.1", "in-dec:1/16", "m:1", "cm:0.001"]:
-		check("reject invalid spec " + bad, not Units.parse_spec(bad).ok)
-	check("default_unit_of maps formats to bare units (I59)",
-		Units.default_unit_of("ft-in:1/16") == "in" and Units.default_unit_of("in-frac:1/32") == "in"
-		and Units.default_unit_of("in-dec:0.01") == "in" and Units.default_unit_of("m:0.001") == "m"
-		and Units.default_unit_of("cm:0.1") == "cm" and Units.default_unit_of("mm:1") == "mm")
-	check("with_format keeps compatible rounding and resets incompatible",
-		Units.with_format("ft-in:1/32", "in-frac") == "in-frac:1/32"
-		and Units.with_format("in-frac:1/32", "in-dec") == "in-dec:0.01"
-		and Units.with_format("mm:0.01", "cm") == "cm:0.01"
-		and Units.with_format("mm:1", "m") == "m:0.001")
-	check("with_precision switches rounding within format",
-		Units.with_precision("ft-in:1/16", "1/64") == "ft-in:1/64"
-		and Units.with_precision("mm:0.1", "1") == "mm:1"
-		and Units.with_precision("mm:0.1", "1/16") == "mm:0.1")
 
 	# --- detect_typed_spec (T124, I67) ---
 	var detect_cases := {
@@ -185,9 +153,6 @@ func _init() -> void:
 			got == detect_cases[input], got)
 
 	# --- formatting: every format, every rounding, exact vs ~ (I57) ---
-	var sample_in := 99.25 * 25.4   # 2520.95 mm = 8' 3 1/4" = 99 1/4" = 99.25"
-	check("feet and inches exact (8' 3 1/4\")", Units.format_length(sample_in, "ft-in:1/16") == "8' 3 1/4\"", Units.format_length(sample_in, "ft-in:1/16"))
-	check("inches as fractions exact (99 1/4\")", Units.format_length(sample_in, "in-frac:1/16") == "99 1/4\"", Units.format_length(sample_in, "in-frac:1/16"))
 	# H715: whatever Napkin shows as a length can be typed back (mixed fractions with a space, feet and inches, a leading ~)
 	var round_trip_bad := 0
 	for spec in ["ft-in:1/16", "in-frac:1/16", "in-frac:1/64"]:
@@ -200,45 +165,11 @@ func _init() -> void:
 				round_trip_bad += 1
 				print("round trip: ", shown, " ", typed, " ", parsed)
 	check("every length Napkin shows can be typed back (H715)", round_trip_bad == 0, round_trip_bad)
-	check("inches as decimals exact (99.25\")", Units.format_length(sample_in, "in-dec:0.01") == "99.25\"", Units.format_length(sample_in, "in-dec:0.01"))
-	check("inches as decimals 0.1 rounds with ~", Units.format_length(sample_in, "in-dec:0.1") == "~99.3\"", Units.format_length(sample_in, "in-dec:0.1"))
-	check("inches as decimals 0.001 trims trailing zero", Units.format_length(sample_in, "in-dec:0.001") == "99.25\"", Units.format_length(sample_in, "in-dec:0.001"))
-	check("inches as decimals 0.001 keeps 1/8\" = 0.125\"", Units.format_length(25.4 / 8.0, "in-dec:0.001") == "0.125\"")
-	check("inches as decimals 0.01 rounds 0.125\" to ~0.13\"", Units.format_length(25.4 / 8.0, "in-dec:0.01") == "~0.13\"")
-	check("feet and inches 1/8 rounds 3/16\" to ~1/4\"", Units.format_length(25.4 * 3.0 / 16.0, "ft-in:1/8") == "~1/4\"")
 	check("rounding down: 0.125\" at 0.01 shows ~0.12\" (a limit you can type)", Units.format_length(25.4 / 8.0, "in-dec:0.01", 0, true) == "~0.12\"", Units.format_length(25.4 / 8.0, "in-dec:0.01", 0, true))
 	check("rounding down: 3/16\" at 1/8 shows ~1/8\"", Units.format_length(25.4 * 3.0 / 16.0, "ft-in:1/8", 0, true) == "~1/8\"", Units.format_length(25.4 * 3.0 / 16.0, "ft-in:1/8", 0, true))
 	check("rounding down: 89.96 mm at 0.1 shows ~89.9 mm, an exact length (or one a float hair under) unchanged", Units.format_length(89.96, "mm:0.1", 0, true) == "~89.9 mm" and Units.format_length(90.0, "mm:0.1", 0, true) == "90 mm" and Units.format_length(89.9999966, "mm:0.1", 0, true) == "90 mm", Units.format_length(89.96, "mm:0.1", 0, true))
-	check("feet and inches 1/16 exact 3/16\"", Units.format_length(25.4 * 3.0 / 16.0, "ft-in:1/16") == "3/16\"")
-	check("feet and inches 1/32 exact 1/32\"", Units.format_length(25.4 / 32.0, "ft-in:1/32") == "1/32\"")
-	check("feet and inches 1/64 exact 1/64\"", Units.format_length(25.4 / 64.0, "ft-in:1/64") == "1/64\"")
-	check("inches as fractions never shows feet (12\")", Units.format_length(304.8, "in-frac:1/16") == "12\"")
-	check("feet and inches carries to feet (1' 0\")", Units.format_length(304.8, "ft-in:1/16") == "1' 0\"")
-	check("carry feet with ~ when rounded", Units.format_length(304.79, "ft-in:1/16") == "~1' 0\"", Units.format_length(304.79, "ft-in:1/16"))
-	check("feet and a fraction (1' 1/2\")", Units.format_length(304.8 + 12.7, "ft-in:1/16") == "1' 1/2\"")
-	check("under an inch (3/4\")", Units.format_length(19.05, "in-frac:1/16") == "3/4\"")
-	check("19 mm in inches shows ~3/4\"", Units.format_length(19.0, "in-frac:1/16") == "~3/4\"")
-	check("negative exact (-1' 6\")", Units.format_length(-457.2, "ft-in:1/16") == "-1' 6\"")
-	check("negative rounded (~-3/4\")", Units.format_length(-19.0, "in-frac:1/16") == "~-3/4\"")
-	check("negative tiny rounds to ~0\" (no minus)", Units.format_length(-0.01, "ft-in:1/16") == "~0\"", Units.format_length(-0.01, "ft-in:1/16"))
-	check("exact zero has no ~", Units.format_length(0.0, "in-frac:1/16") == "0\"" and Units.format_length(0.0, "mm:0.1") == "0 mm")
 	check("float32 noise does not trigger false ~", Units.format_length(19.05 + 0.0001, "in-frac:1/16") == "3/4\""
 		and Units.format_length(100.0 - 0.0001, "mm:1") == "100 mm")
-	check("metric mm 1 / 0.1 / 0.01",
-		Units.format_length(19.0, "mm:1") == "19 mm" and Units.format_length(19.06, "mm:1") == "~19 mm"
-		and Units.format_length(19.06, "mm:0.1") == "~19.1 mm" and Units.format_length(19.06, "mm:0.01") == "19.06 mm"
-		and Units.format_length(19.064, "mm:0.01") == "~19.06 mm")
-	check("metric cm 1 / 0.1 / 0.01",
-		Units.format_length(20.0, "cm:1") == "2 cm" and Units.format_length(19.0, "cm:1") == "~2 cm"
-		and Units.format_length(19.0, "cm:0.1") == "1.9 cm" and Units.format_length(19.5, "cm:0.1") == "~2 cm"
-		and Units.format_length(19.5, "cm:0.01") == "1.95 cm")
-	check("metric m 0.1 / 0.01 / 0.001",
-		Units.format_length(1200.0, "m:0.1") == "1.2 m" and Units.format_length(1250.0, "m:0.1") == "~1.3 m"
-		and Units.format_length(1250.0, "m:0.01") == "1.25 m" and Units.format_length(1234.0, "m:0.01") == "~1.23 m"
-		and Units.format_length(1234.0, "m:0.001") == "1.234 m" and Units.format_length(1234.4, "m:0.001") == "~1.234 m")
-	check("legacy format_length aliases still work",
-		Units.format_length(19.0, "metric") == "19 mm" and Units.format_length(38.1, "imperial") == "1 1/2\""
-		and Units.format_length(25.4 / 64.0, "imperial", 64) == "1/64\"")
 	check("invalid spec or non-finite returns empty",
 		Units.format_length(10.0, "furlongs") == "" and Units.format_length(NAN, "mm:0.1") == "" and Units.format_length(INF, "in-frac:1/16") == "")
 
@@ -306,21 +237,12 @@ func _freecad_agreement() -> void:
 	for c in table.cases: if c.mm != null: lengths += 1
 	print("  local evaluator answered %d of FreeCAD's %d lengths at once" % [answered, lengths])
 	check("it answers at least 95% of FreeCAD's lengths at once", answered >= 0.95 * lengths)
-	for t in ["150", "3/4\"", "1' 6 1/2\"", "5in + 23mm", "1'-6\"", "(24in - 2*19mm)/3", "2 * 19mm", "-1ft 6in", "19mm", "1 1/2 in"]:
-		check("typed without waiting: " + t, Units.evaluate_length(t).ok)
 	check("bare number in inches evaluates at once (I59)", is_equal_approx(Units.evaluate_length("12", "in").mm, 304.8)
 		and is_equal_approx(Units.evaluate_length("3/4", "in").mm, 19.05)
 		and is_equal_approx(Units.evaluate_length("19mm", "in").mm, 19.0))
 	check("pair in inches evaluates bare numbers as inches (I59)",
 		Units.evaluate_pair("12, 6", "in").ok and is_equal_approx(Units.evaluate_pair("12, 6", "in").a_mm, 304.8)
 		and is_equal_approx(Units.evaluate_pair("12, 6", "in").b_mm, 152.4))
-	for case in [["1' 6", "mm", 457.2], ["1ft 6 1/2", "m", 469.9], ["-1' 6", "in", -457.2], ["10 mm + 5", "in", 137.0],
-			["10 mm - 2*3", "cm", -50.0], ["5 + 10 mm", "in", 15.0], ["2 * 10 mm", "in", 20.0], ["(10 mm + 5) * 2", "in", 274.0],
-			["1' 6 * 2", "ft", 914.4], ["2' 3 - 1' 6", "mm", 228.6], ["-2 + 1' 6", "mm", 455.2], ["-1' 6 - 2", "mm", -459.2],
-			["1' 1/4\"", "mm", 311.15], ["10 mm + sqrt(4)", "in", 60.8],
-			["1/2' 6", "mm", 304.8], ["1 1/2' 6", "mm", 609.6], ["1' 6 / 2", "mm", 228.6], ["5' 6\" 2 1/2\"", "mm", 1739.9]]:
-		var got := Units.evaluate_length(case[0], case[1])
-		check("bare numbers (William, 2026-12-17): %s in %s is %s mm" % case, got.ok and is_equal_approx(got.mm, case[2]), got)
 	check("a bare number after inches is left to the worker, which refuses it", not Units.evaluate_length("1in 6", "ft").ok
 		and not Units.evaluate_length("1' 6\" 2", "ft").ok and not Units.evaluate_length("(3 * 1 in) 2").ok)
 	check("brackets deeper than FreeCAD reads are left to the worker", not Units.evaluate_length("(".repeat(200) + "1" + ")".repeat(200)).ok

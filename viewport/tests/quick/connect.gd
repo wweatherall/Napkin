@@ -33,8 +33,6 @@ func run() -> void:
 	var tools = m.tools
 	menus.pick_variant("push", "connect")
 	var push = tools["push"]
-	harness._ok("Connect variant sets connect_mode and toolbar hint mentions Tab smooth / ruled",
-		push.connect_mode and push.variant() == "connect" and "Tab" in push.toolbar_hint(), push.toolbar_hint())
 
 	await harness._click_at(Vector3(10, 10, 0))
 	harness._ok("first click records first section", push.busy() and push.state.get("sections", []).size() == 1, push.state)
@@ -67,7 +65,6 @@ func run() -> void:
 	await harness._click_at(Vector3(30, 25, 120))
 	harness._ok("third click adds third section", push.state.get("sections", []).size() == 3, push.state.get("sections", []).size())
 	await harness._key(KEY_TAB)
-	harness._ok("Tab toggles Connect to Ruled and updates tip", push.connect_ruled and "Ruled" in push.tip(), push.tip())
 	await harness._double_click_at(Vector3(30, 25, 120))
 	await harness._wait_wave()
 	var op3 := _last_loft()
@@ -125,7 +122,6 @@ func run() -> void:
 	await harness._view(Vector3(35, 10, 55), -35, -30, 0.55)
 	menus.pick_variant("push", "sweep")
 	push = m.tools["push"]
-	harness._ok("Sweep variant sets sweep_mode", push.sweep_mode and push.variant() == "sweep", push.variant())
 	await harness._click_at(Vector3(10, 10, 0))
 	harness._ok("first click records profile for sweep", push.busy() and push.state.get("sweep", false), push.state)
 	await harness._click_at(Vector3(10, 10, 25))
@@ -155,7 +151,6 @@ func run() -> void:
 	await harness._view(Vector3(60, 20, 30), -35, -30, 0.55)
 	menus.pick_variant("push", "to_point")
 	push = m.tools["push"]
-	harness._ok("To a point variant sets to_point_mode", push.to_point_mode and push.variant() == "to_point", push.variant())
 
 	# 6a. Locked snap to a vertex on b1 (120, 0, 60)
 	await harness._click_at(Vector3(30, 30, 0))
@@ -207,14 +202,9 @@ func run() -> void:
 	harness._ok("To a point refuses cut going through the board", m.doc.ops.size() == before_cut and push.busy(), m.doc.ops.size())
 	# Down arrow locks perpendicular to the face in To a point; Right arrow locks red axis.
 	await harness._key(KEY_DOWN)
-	harness._ok("Down arrow locks perpendicular in To a point",
-		push.state.get("lock_mode", "") == "perp", push.state)
 	await harness._key(KEY_DOWN)
-	harness._ok("Down arrow again frees To a point perpendicular lock",
-		push.state.get("lock_mode", "") == "free", push.state)
 	# Arrow key locks axis, then typed -12 makes dimple cut
 	await harness._key(KEY_RIGHT)
-	harness._ok("Right arrow locks red axis in To a point", push.state.get("lock", -1) == 0 and push.state.get("lock_mode", "") == "axis", push.state)
 	await harness._type("-12")
 	await harness._key(KEY_ENTER)
 	await harness._wait_wave()

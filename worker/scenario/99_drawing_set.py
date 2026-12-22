@@ -12,16 +12,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
-from drawing_sheets import (
-    clean_model_title,
-    fit_title_lines,
-    format_length,
-    group_parts,
-    is_raw_id,
-    read_units,
-    render_part_sheet,
-    text_width_mm,
-)
+from drawing_sheets import format_length, group_parts, is_raw_id, read_units
 from session import Session
 
 requires = ()
@@ -134,16 +125,6 @@ def run(ctx):
               and format_length(812.8, "cm:0.1") == "~81.3 cm"
               and format_length(2032.0, "m:0.001") == "2.032 m")
 
-    # 2. Clean model title strips embedded path; long titles wrap/shrink within 140 mm
-    embedded = "/tmp/Five Panel Door Trial:Users:Will:Sites:comitatus:08_Code_Bases:.worktrees:Napkin:h687:probes:H687-five-panel-door.FCStd"
-    ctx.check("clean_model_title strips embedded filesystem paths",
-              clean_model_title(embedded) == "Five Panel Door Trial", clean_model_title(embedded))
-    long_title = "Custom Five-Panel White Oak Entry Door With Integral Tenons And Raised Panels"
-    size, lines = fit_title_lines(long_title, 140.0, max_size=5.0, min_size=2.3, max_lines=2)
-    ctx.check("long title wraps/shrinks to <=2 lines within 140 mm",
-              1 <= len(lines) <= 2 and all(text_width_mm(ln, size) <= 140.0 for ln in lines),
-              (size, lines))
-
     # 3. Shape-aware grouping (named and unnamed) + 'shape not shown' fallback
     hex_id = "0123456789abcdef0123456789abcdef"
     sample_bodies = [
@@ -161,14 +142,6 @@ def run(ctx):
               [(r["part"], r["qty"]) for r in grouped] == [("Rail (1)", 1), ("Rail (2)", 1), ("Part 1", 1)]
               and all(not is_raw_id(r["part"]) and hex_id not in r["part"] for r in grouped),
               grouped)
-    missing_svg = render_part_sheet(
-        grouped[0], 1, 2, 3, paper_name="LETTER", w=279.4, h=215.9,
-        model_name="Test", source_name="Test.FCStd", rev=1, units_spec="in-frac:1/16",
-        part_entry=None,
-    )
-    ctx.check("missing real part view prints 'shape not shown' instead of drawing a fake box",
-              missing_svg.count("shape not shown") == 2, missing_svg)
-
     # 4. Jointed frame live scenario: equal-size plain vs tenoned rail + mortised stile
     _run_jointed_frame_check(ctx)
 

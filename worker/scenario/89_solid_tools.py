@@ -102,7 +102,6 @@ def run(ctx):
              ])
     _native_history(ctx, two, a, b)
     _row_scopes(ctx, a, b, c)
-    _time_ten_boards(ctx)
 
 
 def _native_history(ctx, setup, a, b):
@@ -221,14 +220,3 @@ def _row_scopes(ctx, a, b, c):
         ctx.check("Trim cuts a board that a mirror copies, with a fitted cutter", not refused, refused)
         ctx.check("the cut source and its mirror both show the mortise",
                   0 < after.get(a, 0) < 1_000_000 and after.get("solid_m") == after.get(a), after)
-
-
-def _time_ten_boards(ctx):
-    boards = [f"solid_ten_{i}" for i in range(10)]
-    setup = [op for i, bid in enumerate(boards) for op in cube(bid, 3000 + i * 50)]
-    with closing(Session("")) as s:
-        s.sync(setup + [solid("union", *boards)])
-        status = s.status()[-1]
-        ctx.check("Union of ten overlapping cubes leaves one solid of 5,500,000 mm³",
-                  volumes(snap(s)) == {boards[0]: 5_500_000}, status)
-        print(f"SOLID TOOLS: ten-board Union {status['ms']:.1f} ms (worker apply)", flush=True)

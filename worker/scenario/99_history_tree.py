@@ -8,9 +8,7 @@ killed worker. A model saved before the tree opens as one path. A FreeCAD save k
 (shown, not restorable), through later saves. The worker's tree equals `journal_file.replay` of the same syncs (the
 model viewport/test_document.gd compares the window's tree with, P21). journal_file.py, in plain python3, still
 reads the current path as the journal's ops."""
-import json
 import os
-import subprocess
 from contextlib import closing
 
 from journal_file import normalized, replay
@@ -216,17 +214,6 @@ def outside_edit(ctx):
         ctx.check("and a reopen keeps it", [n["id"] for n in s.tree["archived"][0]["nodes"]] == ids(A + D + B + C))
 
 
-def plain_python(ctx):
-    path = fresh_model(ctx.TESTDIR, "history-plain")
-    make_forked(path)
-    code = ("import json, sys; sys.path.insert(0, sys.argv[1]); from journal_file import read_journal; "
-            "j = read_journal(sys.argv[2]); print(json.dumps([o['id'] for o in j['ops']]))")
-    run = subprocess.run(["/usr/bin/python3", "-I", "-c", code, HERE, path], capture_output=True, text=True,
-                         timeout=60)
-    got = json.loads(run.stdout) if run.returncode == 0 and run.stdout.strip() else run.stderr
-    ctx.check("journal_file.py in plain python3 reads the current path as the journal's ops", got == ids(A + D), got)
-
-
 def run(ctx):
     saved_and_reopened(ctx)
     removals(ctx)
@@ -234,4 +221,3 @@ def run(ctx):
     without_a_window(ctx)
     old_journal(ctx)
     outside_edit(ctx)
-    plain_python(ctx)

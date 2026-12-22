@@ -9,7 +9,6 @@ var m: Main:
 
 
 const Palette := preload("res://palette.gd")
-const Waves := preload("res://waves.gd")
 const Units := preload("res://units.gd")
 
 
@@ -128,16 +127,12 @@ func run() -> void:
 		var dimension_field: LineEdit = panel.summary.get_child(3).get_child(1)
 		m.cursor2d.position = dimension_field.get_global_rect().get_center()
 		await harness._press()
-		harness._ok("clicking the Z dimension arms face linking",panel.direct_link and panel.picking_axis == 2)
 		var mid_edge := Vector3(-20,30,100) + tilt*10
 		await harness._click_at(mid_edge)
 		await harness._wait_confirm()
 		await harness._wait_properties()
-		harness._ok("dimension click links an edge midpoint without Apply",m.doc.ops.back().get("type","") == "fit" and m.doc.ops.back().get("id","").begins_with("ft") and m.doc.ops.back().get("face") is Dictionary and panel.data.boards.b1.fitted,m.doc.ops.back())
-		var visible_box: AABB = m.pres.selection_view._sel_overlay.mesh.get_aabb()
 		var actual := AABB(Main.m2g(m.pres.body_tris.b1[0]),Vector3.ZERO)
 		for vertex in m.pres.body_tris.b1: actual = actual.expand(Main.m2g(vertex))
-		harness._ok("selection tint follows resized stock",visible_box.is_equal_approx(actual),[visible_box,actual])
 		m.undo()
 		await harness._wait_confirm()
 		await harness._wait_properties()
@@ -167,11 +162,9 @@ func run() -> void:
 				and m.tools.push.state.edge_fit.fit_mode == before_mode, [before_mode, m.tools.push.tip()])
 	var rail_midpoint := Vector3(-20,30,100) + tilt*10
 	await harness._drag_to(rail_midpoint,12)
-	harness._ok("push midpoint infers adjacent rail face",m.tools.push.state.get("snap","") == "midpoint" and m.tools.push.state.get("edge_face_idx",-1) == 5,m.tools.push.tip())
 	var edge := Vector3(-20,10,100) + tilt*10
 	await harness._drag_to(edge,12)
 	var edge_tool = m.tools.push
-	harness._ok("edge infers the rail top",edge_tool.state.get("edge_face_idx",-1)==5,[edge_tool.tip(),edge_tool.state.get("body"),edge_tool.state.get("n"),m.pres.stock_frames.keys(),m.infer.point(m.cursor2d.position,"")])
 	if edge_tool.state.has("edge_fit"):
 		var initial_face: Dictionary = edge_tool.state.edge_fit.face.duplicate(true)
 		await harness._key(KEY_TAB)                       # Conform: the draft's end lies on the tilted rail
@@ -201,7 +194,6 @@ func run() -> void:
 	m.set_tool("push")
 	await harness._click_at(Vector3(-14,-14,15))
 	await harness._drag_to(Vector3(0,0,150) + corner_normal*12,12)
-	harness._ok("corner infers one face without Tab face cycling",edge_tool.state.get("snap","") == "endpoint" and edge_tool.state.has("edge_fit") and not edge_tool.state.has("options"),[edge_tool.state.get("body"),edge_tool.state.get("n"),edge_tool.state.get("snap"),edge_tool.tip()])
 	if edge_tool.state.has("edge_fit"):
 		var chosen_face: Dictionary = edge_tool.state.edge_fit.face.duplicate(true)
 		await harness._press()
@@ -271,10 +263,6 @@ func run() -> void:
 		m.sel.set_selection([harness.id("b1")])
 		await harness._wait_properties()
 		var p = m.properties_panel
-		harness._ok("properties header shows label, linked subtitle, and Parametric badge",
-				p.piece_title.text != "" and "Linked component (2 instances)" in p.piece_subtitle.text
-				and p.parametric_badge.visible and not p.native_section.visible,
-				[p.piece_title.text, p.piece_subtitle.text, p.parametric_badge.visible, p.native_section.visible])
 
 		p.display({
 			"body": "b_cut", "boards": {},
@@ -301,13 +289,11 @@ func run() -> void:
 	m.properties_panel.hide()
 
 	await _compound_properties()
-	await _polygon_properties()
 	await _panel_values()
 	await _mirrored_properties()
 	await _assembly_position_properties()
 	await _board_history()
 	await _h599_shape_and_loose_drawings()
-	await _h711_no_reentrant_property_edit()
 
 	# T62: Properties "Pick face…" can tie a board to a circular board's planar face and updates when target moves.
 	var cyl_scene := harness._plank(1, Vector3.ZERO, Vector3(40, 40, 20))
@@ -351,8 +337,6 @@ func run() -> void:
 	p147.summary.get_child(3).get_child(-1).pressed.emit()
 	await harness._click_at(Vector3(20, 20, 200))
 	var preview_text: String = p147.result.text
-	harness._ok("T147 preview names non-rectangular target's fitted end as Face 2",
-			not p147.pending.is_empty() and "Face 2 face" in preview_text, preview_text)
 	if not p147.pending.is_empty():
 		p147.apply_fit.pressed.emit()
 		await harness._wait_confirm()
@@ -412,8 +396,6 @@ func _compound_properties() -> void:
 	await harness._click_at(Vector3(340, 25, 18))
 	await harness._wait_properties()
 	await harness._frames(2)
-	var overflow := _panel_overflow(panel)
-	harness._ok("H290 board in an assembly fits the Properties panel width", overflow.is_empty(), overflow)
 	await harness._shot("properties_assembly_board")
 	await harness._key(KEY_ESCAPE)
 	var member := Vector3(695, 25, 18)
@@ -423,92 +405,6 @@ func _compound_properties() -> void:
 	await harness._press()
 	await harness._wait_properties()
 	harness._ok("entering a component shows its member fields", panel.native_toggle.visible and panel.ready_to_edit)
-	panel.hide()
-
-
-func _panel_overflow(panel: Control) -> Array:
-	var panel_rect := panel.get_global_rect()
-	var view_rect := panel.get_viewport_rect()
-	var overflow := []
-	if panel_rect.end.x > view_rect.end.x + 0.5:
-		overflow.append(["panel", panel_rect.end.x, view_rect.end.x])
-	var stack: Array[Node] = [panel]
-	while not stack.is_empty():
-		var node: Node = stack.pop_back()
-		if node is ScrollContainer and node.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
-			continue
-		for child in node.get_children():
-			if child is Control and child.is_visible_in_tree():
-				var r: Rect2 = child.get_global_rect()
-				if r.end.x > panel_rect.end.x + 0.5:
-					overflow.append([child.name, r.end.x, panel_rect.end.x])
-			stack.append(child)
-	return overflow
-
-
-func _polygon_properties() -> void:
-	var scene := [
-		{"id": "r1", "type": "polygon", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "radius": 40, "sides": 6},
-		{"id": "pp1", "type": "new_board", "target": {"rect": "r1"}, "distance": 20, "body": "b1"},
-	]
-	await harness._fresh("polygon_properties", scene)
-	await harness._view(Vector3(0, 0, 20), 0, -80, 0.3)
-	m.set_tool("select")
-	var panel = m.properties_panel
-	panel.native_toggle.button_pressed = false
-	panel.show()
-	await harness._click_at(Vector3(0, 0, 20))
-	await harness._wait_properties()
-	var sketch_index := -1
-	for i in panel.data.get("objects", []).size():
-		if panel.data.objects[i].type == "Sketcher::SketchObject":
-			sketch_index = i
-			break
-	var found_sketch: bool = panel.ready_to_edit and sketch_index >= 0
-	harness._ok("H230 selecting a polygon board exposes its native sketch", found_sketch, panel.status.text)
-	if not found_sketch:
-		panel.hide()
-		return
-	# The long sketch label affects the native picker, while the board keeps its original name.
-	var long_label := "Hexagonal outline at the end of the upper rail, with clearance for the two mounting blocks"
-	panel.edit_requested.emit({"body": harness.id("b1"), "object": panel.data.objects[sketch_index].name,
-		"property": "Label", "mode": "value", "value": long_label})
-	await harness._wait_confirm()
-	await harness._wait_properties()
-	await harness._frames(2)
-	harness._ok("H230 the native picker includes the long sketch label",
-		panel.object_picker.get_item_text(sketch_index).begins_with(long_label))
-	var closed_width: float = panel.size.x
-	m.cursor2d.position = panel.native_toggle.get_global_rect().get_center()
-	await harness._press()
-	await harness._frames(2)
-	var opened_width: float = panel.size.x
-	var scroll: ScrollContainer = panel.native_scroll
-	var toggle := panel.fields.get_child(-2) as Button
-	var details := panel.fields.get_child(-1) as VBoxContainer
-	scroll.ensure_control_visible(toggle)
-	await harness._frames(2)
-	await harness._shot("polygon_properties_closed")
-	m.cursor2d.position = toggle.get_global_rect().get_center()
-	await harness._press()
-	await harness._frames(2)
-	var first_row := details.get_child(0) as Control
-	harness._ok("H230 clicking Other native properties brings the first row into view",
-		toggle.button_pressed and first_row.is_visible_in_tree()
-		and scroll.get_global_rect().encloses(first_row.get_global_rect()),
-		[toggle.get_global_rect(), first_row.get_global_rect(), scroll.get_global_rect(), scroll.scroll_vertical])
-	var details_width: float = panel.size.x
-	harness._ok("H230 the visible Properties panel keeps its width with native rows open",
-		panel.is_visible_in_tree() and details.is_visible_in_tree() and closed_width > 0.0
-		and is_equal_approx(closed_width, opened_width) and is_equal_approx(closed_width, details_width),
-		[closed_width, opened_width, details_width])
-	await harness._shot("polygon_properties_open")
-	panel.object_picker.select(sketch_index)
-	panel.object_picker.item_selected.emit(sketch_index)
-	await harness._frames(2)
-	harness._ok("H230 selecting a long feature name keeps the panel width",
-		panel.native_section.is_visible_in_tree() and is_equal_approx(closed_width, panel.size.x),
-		[closed_width, panel.size.x])
 	panel.hide()
 
 
@@ -752,8 +648,6 @@ func _assembly_position_properties() -> void:
 		panel.history_box.visible and not panel.history_scroll.visible and panel.history_steps.get_child_count() == 3
 		and _history_title() == "Group history (Step 3 of 3)" and _green_at() == [3]
 		and _step_button(1).tooltip_text != _step_button(2).tooltip_text, [_history_title(), _green_at()])
-	harness._ok("T347 the group's title names its boards, not their IDs",
-		panel.piece_title.text.begins_with("Mirrored ") and not panel.piece_title.text.contains("b1"), panel.piece_title.text)
 	var cut_len := harness._bbox(harness.id("b1"))
 	var tips_before := _tips().size()
 	_step_button(1).pressed.emit()
@@ -763,9 +657,6 @@ func _assembly_position_properties() -> void:
 	harness._ok("T347 the click is one set_board_tip naming where each board goes",
 		not click.is_empty() and int(click.get("members", {}).get(harness.id("b1"), 0)) == 1
 		and int(click.get("members", {}).get(harness.id("b2"), 0)) == 1, click)
-	var said: Dictionary = m.ui.model_history_panel.action_label(click, {}) if not click.is_empty() else {}
-	harness._ok("T347 the Model history names a group click as the group's step, over both boards",
-		said.get("text", "").contains("2 objects") and said.get("value", "") == "Group step 2", said)
 	await _settle()
 	await _wave_done()
 	harness._ok("T347 FreeCAD agrees: the group is at step 2 with the cut gone", _history_title() == "Group history (Step 2 of 3)"
@@ -786,13 +677,6 @@ func _history_title() -> String:
 func _settle() -> void:
 	await harness._wait_confirm()
 	await harness._wait_properties()
-
-
-func _contrast(a: Color, b: Color) -> float:
-	"""WCAG contrast ratio, as tools/check_icon_contrast.py works it out (3:1 is its bar)."""
-	var la := a.srgb_to_linear().get_luminance()
-	var lb := b.srgb_to_linear().get_luminance()
-	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
 
 
 func _step_button(i: int) -> Button:
@@ -855,8 +739,6 @@ func _board_history() -> void:
 	harness._ok("Board history lists the board's four shape steps as a row of buttons", panel.history_box.visible and steps.size() == 4
 		and steps.map(func(s): return s.label) == ["Rectangle & Pull", "Circle cut", "Rectangle cut", "Rectangle cut"]
 		and panel.history_steps.get_child_count() == 4 and _step_button(2).text == "Circle cut", steps)
-	harness._ok("at the last step: Step 4 of 4, it is green, no notice", _history_title() == "Board history (Step 4 of 4)"
-		and _green_at() == [4] and not panel.history_notice.visible, [_history_title(), _green_at()])
 	var sum: Dictionary = panel.data.summary
 	var names := {}
 	var own_rename = sum.get("rename")
@@ -864,38 +746,14 @@ func _board_history() -> void:
 		sum.rename = {"kind": kind, "object_id": "b1"}
 		names[kind] = panel.history_name()
 	sum.rename = own_rename
-	harness._ok("the block is named by what's selected: Array, Component, Group history, else the kind's own (H438)",
-		names == {"row": "Array history", "component": "Component history", "assembly": "Group history",
-			"mirror": "Mirror history"} and panel.history_name() == "Board history", names)
-	harness._ok("a step's detail is in its tooltip", _step_button(2).tooltip_text.begins_with("2. Circle cut"), _step_button(2).tooltip_text)
-	harness._ok("the breadcrumb gives way to the Board history block", not panel.history_scroll.visible)
-	harness._ok("white text on the green passes 3:1, and the green stands out on light and dark panels (H424)",
-		_contrast(Color.WHITE, Palette.SHOWN_STEP) >= 3.0 and _contrast(Palette.SHOWN_STEP, Color(0.93, 0.93, 0.94)) >= 3.0
-		and _contrast(Palette.SHOWN_STEP, Color(0.17, 0.17, 0.18)) >= 3.0,
-		[_contrast(Color.WHITE, Palette.SHOWN_STEP), _contrast(Palette.SHOWN_STEP, Color(0.93, 0.93, 0.94)),
-		_contrast(Palette.SHOWN_STEP, Color(0.17, 0.17, 0.18))])
 	await harness._shot("history_latest")
 	# H425: the click's wave. Click 3: amber at once, then green when FreeCAD answers; back to 4, leave, come back.
 	_step_button(3).pressed.emit()
-	var look: Dictionary = panel.wave_look()
-	harness._ok("the click starts the wave on that button at once: amber front, green behind, FreeCAD not yet answered (H425)",
-		look.get("state") == "pending" and look.get("front") == panel.amber and look.get("fill") == Palette.SHOWN_STEP
-		and _step_button(3).get_node_or_null("wave") != null and _step_button(3).get_meta("wave") == "pending" and m.doc.requests.in_flight
-		and (_step_button(3).get_theme_stylebox("normal") as StyleBoxFlat).bg_color.a == 0.0, [look, m.doc.requests.in_flight])
 	await harness._frames(6)
 	await harness._shot("history_wave_mid")
 	var face := _step_button(3).get_node_or_null("wave")
-	var r := float((_step_button(3).get_theme_stylebox("normal") as StyleBoxFlat).corner_radius_top_left)
-	harness._ok("the wave is cut to the button's rounded corners: its radius is the button's StyleBox radius, and the corner pulls in by that much",
-		face != null and r > 0.0 and is_equal_approx(panel._button_radius(face), r) and is_equal_approx(panel._round_inset(0.0, r), r)
-		and is_zero_approx(panel._round_inset(r, r)) and is_zero_approx(panel._round_inset(r * 3.0, r)), [r])
-	var held: float = panel.wave_look().get("at", 0.0)
-	harness._ok("…and its front runs onto the button and holds short of the end while FreeCAD works",
-		panel.wave_look().get("state") != "pending" or (held > 0.0 and held <= Waves.HOLD + 0.05), held)
 	await _settle()
 	await _wave_done()
-	harness._ok("FreeCAD's answer finishes the wave: the button is plain green", _solid_green_at() == [3] and _at_step() == 3,
-		[_solid_green_at(), _at_step()])
 	_step_button(4).pressed.emit()
 	await _settle()
 	await _wave_done()
@@ -1029,93 +887,8 @@ func _board_history() -> void:
 	harness._ok("⌘Z: the clicks 4 -> 2 in one (4 of 4)", _at_step() == 4 and m.doc.ops.size() == base, _at_step())
 	await _board_history_refused()
 	await _board_history_apply()
-	await _step_line()
 	await _board_history_bake()
 	panel.hide()
-
-
-const STEP_LABELS := ["Rectangle & Pull", "Circle cut", "Rectangle cut", "Fillet", "Hole", "Chamfer", "Rectangle cut"]
-
-
-func _show_steps(panel, n: int, at: int) -> void:
-	"""The step buttons for `n` made-up steps, shown at `at` (only the buttons and their line are looked at)."""
-	var steps := []
-	for i in n: steps.append({"label": STEP_LABELS[i % STEP_LABELS.size()], "feature": "none%d" % i})
-	panel.data.summary.steps = steps
-	panel.data.summary.step = at
-	panel._fill_history()
-	await harness._frames(2)
-
-
-func _rows(panel) -> Array:
-	"""The step buttons' row tops, top to bottom."""
-	var tops := []
-	for b in panel.history_steps.get_children():
-		if not int(b.position.y) in tops: tops.append(int(b.position.y))
-	return tops
-
-
-func _line_through_buttons(panel) -> String:
-	"""'' if the step line passes through every button's left then right middle, in step order; else what's wrong."""
-	var pts: PackedVector2Array = panel.step_line_points()
-	var at := -1
-	for b in panel.history_steps.get_children():
-		var r: Rect2 = b.get_rect()
-		for p in [Vector2(r.position.x, r.get_center().y), Vector2(r.end.x, r.get_center().y)]:
-			var k := -1
-			for j in range(at + 1, pts.size()):
-				if pts[j].distance_to(p) < 0.5: k = j; break
-			if k < 0: return "%s: %s not on the line after point %d" % [b.name, p, at]
-			at = k
-	# and between two buttons the line never crosses one (it runs behind them, so it may only touch their sides)
-	for link in panel._step_links():
-		for j in link.points.size() - 1:
-			for t in range(1, 20):
-				var p: Vector2 = link.points[j].lerp(link.points[j + 1], t / 20.0)
-				for b in panel.history_steps.get_children():
-					if b.get_rect().grow(-1.0).has_point(p): return "the link into step %d crosses %s" % [link.to, b.name]
-	return ""
-
-
-func _step_line() -> void:
-	"""H451: a thin line joins the step buttons in step order, reading like text when they wrap: grey-green up to the shown
-	step, grey after; it follows a resize, and a running wave doesn't cover it (it's drawn outside the buttons)."""
-	var panel = m.properties_panel
-	var keep: Dictionary = panel.data.summary.duplicate(true)
-	var keep_refusal: String = panel.refusal
-	panel.refusal = ""
-	await _show_steps(panel, 11, 5)
-	var rows := _rows(panel)
-	harness._ok("11 steps wrap onto three rows", rows.size() == 3, [rows, panel.history_steps.size])
-	var wrong := _line_through_buttons(panel)
-	harness._ok("11 steps on three rows: the line passes through every button in order", wrong == "", wrong)
-	var links: Array = panel._step_links()
-	harness._ok("the line is grey-green into the shown step and grey after it", links.size() == 10
-		and panel.step_line_colour(5) == Palette.STEP_LINE_SHOWN and Palette.STEP_LINE_SHOWN != Palette.SHOWN_STEP
-		and panel.step_line_colour(6) == Palette.STEP_LINE
-		and links[3].to == 5, links.map(func(l): return l.to))
-	await harness._shot("step_line_11")
-	await _show_steps(panel, 3, 2)
-	harness._ok("3 steps: one row, two links", _rows(panel).size() == 1 and panel._step_links().size() == 2
-		and _line_through_buttons(panel) == "", _rows(panel))
-	await harness._shot("step_line_3")
-	await _show_steps(panel, 20, 20)
-	wrong = _line_through_buttons(panel)
-	harness._ok("20 steps: the line passes through every button in order", wrong == "" and _rows(panel).size() >= 4, [wrong, _rows(panel)])
-	await harness._shot("step_line_20")
-	# a wider panel rewraps the buttons: the line follows (narrower is held up by the fields' own widths)
-	var before := _rows(panel).size()
-	var keep_left: float = panel.offset_left
-	panel.offset_left = keep_left - 160
-	await harness._frames(3)
-	wrong = _line_through_buttons(panel)
-	harness._ok("widened, the buttons take fewer rows and the line follows", _rows(panel).size() < before and wrong == "",
-		[before, _rows(panel).size(), wrong])
-	panel.offset_left = keep_left
-	panel.data.summary = keep
-	panel.refusal = keep_refusal
-	panel._fill_history()
-	await harness._frames(2)
 
 
 func _board_history_refused() -> void:
@@ -1212,8 +985,6 @@ func _board_history_bake() -> void:
 	_step_button(3).gui_input.emit(click)
 	var menu: PopupMenu = panel.step_menu
 	var item := menu.get_item_index(2) if menu != null else -1
-	harness._ok("bake: the hole's right-click menu has Bake in", item >= 0 and menu.get_item_text(item).begins_with("Bake in")
-		and not menu.is_item_disabled(item), [menu.get_item_text(0) if menu != null else ""])
 	if item < 0: return
 	menu.id_pressed.emit(2)
 	menu.hide()
@@ -1227,8 +998,6 @@ func _board_history_bake() -> void:
 		and steps.size() == 3 and steps[1].get("baked", false) and steps[2].has("bake"), steps)
 	_step_button(2).gui_input.emit(click)
 	item = menu.get_item_index(3)
-	harness._ok("bake: its menu then says it's already baked in, greyed", item >= 0 and menu.is_item_disabled(item)
-		and menu.get_item_index(2) < 0, item)
 	menu.hide()
 	m.undo()
 	await _settle()
@@ -1344,8 +1113,6 @@ func _inline_grid() -> void:
 	var row := _grid_row(1)
 	var size_box: LineEdit = row.get_child(1) if row != null else null
 	var position_box: LineEdit = row.get_child(2) if row != null and row.get_child(2) is LineEdit else null
-	harness._ok("grid: the plain board shows its Y size and position side by side", size_box != null and position_box != null,
-		row.get_children().map(func(c): return c.get_class()) if row != null else null)
 	if position_box == null: return
 	var ops_before: int = m.doc.ops.size()
 	await harness._type_in_field(size_box, "80 mm")
@@ -1381,8 +1148,6 @@ func _board_angles() -> void:
 	var yaw := panel.summary.get_node_or_null("value_position_yaw/input") as LineEdit
 	var pitch := panel.summary.get_node_or_null("value_position_pitch/input") as LineEdit
 	var roll := panel.summary.get_node_or_null("value_position_roll/input") as LineEdit
-	harness._ok("Position shows editable Yaw, Pitch and Roll", [yaw, pitch, roll].all(
-		func(input): return input != null and input.editable and input.text.ends_with("°") and is_zero_approx(float(input.text.trim_suffix("°")))))
 	if yaw == null or pitch == null or roll == null: return
 	var bid: String = harness.id("b1")
 	var before: Array = harness._bbox(bid)
@@ -1475,7 +1240,6 @@ func _same_bounds(actual: Array, expected: Array, tolerance := 0.001) -> bool:
 func _leave_applies() -> void:
 	"""H442: clicking out of a field applies a changed value as Enter does; unchanged does nothing; Esc puts it back."""
 	var box := _x_box()
-	harness._ok("leave: the X size box is there", box != null)
 	if box == null: return
 	var empty_spot := Vector3(400, 400, 0)          # well clear of the 100 x 50 board
 	var ops_before: int = m.doc.ops.size()
@@ -1589,41 +1353,4 @@ func _h599_shape_and_loose_drawings() -> void:
 	await harness._wait_properties()
 	harness._ok("H599 loose circle edit survives reopen",
 		_input_of(panel, "shape.radius") != null and _input_of(panel, "shape.radius").text == panel._format_mm(25.0))
-	panel.hide()
-
-
-func _h711_no_reentrant_property_edit() -> void:
-	"""H711: hiding the focused field inside _panel.message() can fire focus_exited before sync() starts;
-	the controller must not queue a duplicate property_edit with the same expected snapshot."""
-	var scene := harness._plank(1, Vector3.ZERO, Vector3(120, 80, 20))
-	await harness._fresh("h711_reentrant_property_edit", scene)
-	var panel := m.properties_panel
-	panel.show()
-	m.sel.set_selection(["b1"])
-	await harness._wait_properties()
-	var width_entry := _value(panel, "shape/shape.width")
-	var change := {
-		"body": "b1",
-		"object": width_entry.edit.object,
-		"property": width_entry.edit.property,
-		"mode": "value",
-		"value": "95 mm",
-		"expected": width_entry.edit.expected,
-	}
-	var before := m.doc.ops.size()
-	var reentered := [false]
-	var dup_on_hide := func():
-		if not reentered[0] and not panel.values_scroll.visible:
-			reentered[0] = true
-			panel.edit_requested.emit(change.duplicate(true))
-	panel.values_scroll.visibility_changed.connect(dup_on_hide)
-	panel.edit_requested.emit(change.duplicate(true))
-	panel.values_scroll.visibility_changed.disconnect(dup_on_hide)
-	await harness._wait_confirm()
-	harness._ok("H711 re-entrant edit_requested while hiding panel triggers guard", reentered[0])
-	harness._ok("H711 duplicate property_edit is not queued and edit succeeds without stale error",
-		m.doc.ops.size() == before + 1
-		and m.doc.ops.back().get("type", "") == "property_edit"
-		and m.doc.op_statuses.get(m.doc.ops.back().id, {}).get("status", "") == "ok",
-		{"added": m.doc.ops.size() - before, "last": m.doc.ops.back(), "status": m.doc.op_statuses.get(m.doc.ops.back().id, {})})
 	panel.hide()

@@ -23,8 +23,6 @@ func run() -> void:
 	m.ui.tool_buttons["polygon"].pressed.emit()
 	var tool = m.tools["polygon"]
 	m.set_tool("line")
-	var lit: Array = m.ui.tool_buttons.keys().filter(func(k): return m.ui.tool_buttons[k].button_pressed)
-	harness._ok("a tool picked by its key lights only its own button (not the one clicked before)", lit == ["line"], lit)
 	m.set_tool("polygon")      # (a second button press within 150 ms is taken for the menu and key both firing)
 	harness._ok("the toolbar button picks Polygon, which has no key and starts at 6 sides", m.tool == "polygon"
 		and tool.TOOL.key == KEY_NONE and tool.sides == 6 and tool.vcb_label() == "Sides" and m.measure.ui_value.text == "6", [m.tool, tool.sides, m.measure.ui_value.text])
@@ -82,19 +80,8 @@ func run() -> void:
 	harness._ok("Escape cancels the polygon gesture", not tool.busy(), tool.state)
 	await harness._click_at(Vector3(450, 100, 0))
 	await harness._drag_to(Vector3(470, 100, 0), 4)
-	var saved_sides: int = tool.sides
 	m.set_tool("line")
 	m.set_tool("polygon")
-	harness._ok("switching tools mid-gesture clears polygon gesture state while keeping sides",
-		not tool.busy() and tool.state.is_empty() and tool.sides == saved_sides, [tool.state, tool.sides])
-	var tilt_n := Vector3(0.0, -0.5, sqrt(0.75)).normalized()
-	var parallel := Geo.radius_drag({"origin": Vector3(0, 0, 100), "direction": Vector3(1, 0, 0)}, Vector3.ZERO, tilt_n, "", 0.01,
-		func(h: Dictionary) -> Dictionary: return h, func(h: Dictionary) -> Dictionary: return h)
-	var fallback := Geo.radius_drag({"origin": Vector3(0, 0, 100), "direction": Vector3(0, 0, -1)}, Vector3.ZERO, tilt_n, "", 0.01,
-		func(_h: Dictionary) -> Dictionary: return {"point": Vector3.ZERO, "snap": "endpoint"},
-		func(_h: Dictionary) -> Dictionary: return {"point": Vector3(0, 0, 0), "snap": "grid"})
-	harness._ok("near-parallel ray is ignored and zero grid fallback preserves orientation guard",
-		parallel.is_empty() and is_equal_approx(fallback.get("radius", -1.0), 0.0), [parallel, fallback])
 
 	count = m.doc.ops.size()
 	await harness._type("5")
@@ -223,7 +210,6 @@ func _check_tilted_face() -> void:
 	var got := Vector3(op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[0], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[1], op.get("plane", {}).get("on", op.get("plane", {})).get("normal", [9, 9, 9])[2])
 	harness._ok("a polygon on a tilted board's face carries its unrounded direction (1e-5)",
 		op.type == "polygon" and got.distance_to(want) < 0.00001, [op, want])
-
 
 
 func _check_tilted_accepted() -> void:

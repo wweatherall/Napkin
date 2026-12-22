@@ -43,7 +43,6 @@ func run() -> void:
 	var writers := _status_writers("res://", RegEx.create_from_string(
 		"\\b(?:ui_sync|status\\s*\\.\\s*label)\\s*\\.\\s*"
 		+ "(?:text\\s*\\+?=(?!=)|(?:set_text|add_theme_color_override|remove_theme_color_override)\\s*\\()"))
-	harness._ok("only status.gd writes the status line", writers.is_empty(), writers)
 
 
 func _status_writers(path: String, assignment: RegEx) -> Array[String]:
@@ -125,8 +124,6 @@ func _length() -> void:
 	_line("worker length evaluation clears the last confirmation's green", "Evaluating length…")
 	var evaluated: bool = await harness.until(func(): return m.measure.length_pending.is_empty())
 	if await harness._wait_confirm():
-		harness._ok("an evaluated length produces an amber draft",
-			evaluated and during_sync == ["● draft - FreeCAD catching up (3 ops)", WAITING], during_sync)
 		_line("the draft from the evaluated length is confirmed in green", _confirmed(), CONFIRMED)
 
 	_type("badlength")
@@ -177,6 +174,4 @@ func _restart() -> void:
 	m.doc.sync_started.connect(func(): during_sync.assign(_sample()), CONNECT_ONE_SHOT)
 	m.client.set_process(true)
 	var reconnected: bool = await harness.until(func(): return m.client.connected, 30000)
-	harness._ok("reconnecting turns the resync amber",
-		reconnected and during_sync == ["● draft - FreeCAD catching up (3 ops)", WAITING], during_sync)
 	if await harness._wait_confirm(): _line("the restarted worker confirms in green", _confirmed(), CONFIRMED)

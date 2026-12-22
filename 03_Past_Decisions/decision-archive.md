@@ -621,6 +621,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T542 | Drawing set, second pass: every cut-list row on the sheets, mortise positions say where... | Done |
 | T543 | Test and bug tools from the H766 digest: Option and Shift in the harness's tool clicks,... | Done |
 | T544 | Move's preview shows a copied board's pieces: after double-clicking into one board of a... | Done |
+| T546 | Cull the app's own tests: about 52,000 lines guard 59,000 of app; keep a check only if ... | Done |
 | T547 | Trace where the bug jobs of 2026-12-20 and 21 came from | Done |
 | T548 | Warn the integrator when a brief asks for something already done | Done |
 

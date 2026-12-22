@@ -96,7 +96,6 @@ func run() -> void:
 	b2 = harness.id("b2")
 	b3 = harness.id("b3")
 	m.sel.set_selection([b1, b2])
-	harness._ok("Group button enables for two ungrouped boards", not m.ui.group_button.disabled, m.ui.group_button.tooltip_text)
 	m.ui.group_button.pressed.emit()
 	await harness._wait_wave()
 	harness._ok("Group button groups the two selected boards",
@@ -106,8 +105,6 @@ func run() -> void:
 	m.sel.set_selection([b1, b2])
 	await harness._frames(2)
 	var group_items: Array = m.menus.group_menu_items()
-	harness._ok("selected group shows dashed blue outline", m.pres.selection_view._group_outline.mesh != null,
-		m.pres.selection_view._group_outline.mesh)
 	harness._ok("Group menu disables Group with reason and enables Ungroup on a selected group",
 		m.ui.group_button.disabled and group_items[0].disabled and not group_items[0].tooltip.is_empty()
 		and not group_items[1].disabled, group_items)
@@ -115,11 +112,6 @@ func run() -> void:
 
 	m.sel.enter_context_of(b1)
 	await harness._frames(2)
-	var trail_rows: Control = m.level_trail.get_child(0)
-	var group_row: Button = trail_rows.get_child(-1)
-	harness._ok("breadcrumb names the entered group 'Group 1' with a group icon",
-		group_row.get_child(0).text == "Group 1" and group_row.get_child_count() >= 2
-		and group_row.get_child(1) is TextureRect, [group_row.get_child(0).text, group_row.get_child_count()])
 	await harness._key(KEY_ESCAPE)
 
 	m.sel.set_selection([b1, b2])
@@ -137,6 +129,3 @@ func run() -> void:
 		m.sel.body_assembly)
 
 	m.sel.set_selection([b3])
-	var unique_item: Dictionary = m.menus.group_menu_items()[2]
-	harness._ok("Make unique is greyed with its reason on a board with no copies",
-		unique_item.disabled and "no copies" in unique_item.tooltip, unique_item)

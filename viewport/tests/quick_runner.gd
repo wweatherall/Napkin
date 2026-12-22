@@ -17,7 +17,7 @@ var m: Main:
 # Rebalanced across 6 lanes to 53.9-55.4 s mapped (1.5 s spread).
 const QUICK_LANES := [
 	["properties", "ties", "outside_save", "small", "previews_match", "hole_curved", "hole", "axes", "line_taper"],
-	["move", "feedback", "arc", "frame_push", "groups", "history_reopen", "circle", "faces", "hide", "press", "models"],
+	["move", "feedback", "arc", "frame_push", "groups", "circle", "faces", "hide", "press", "models"],
 	["push", "level_trail", "status_line", "polygon", "worker", "profiles", "mirrorgroup", "leave_model", "small_fixes_754", "click_finish", "trackpad", "protocol"],
 	["linked", "model_history_panel", "connect", "line", "registry", "surface_grid", "formula_tokens", "assembly", "assembly_app", "hash", "follow_up_bugs_1", "locks_and_retype"],
 	["fillet", "grouped_undo", "rotate", "undo", "board_ties", "faceplane", "assembly_row", "curve", "preferences", "save_failure", "snap_grid", "guide_undo", "picking"],

@@ -1,6 +1,5 @@
 {
   "files": [
-    "worker/test_field_audit.py",
     "worker/test_link_composite.py",
     "worker/test_op_contracts.py",
     "worker/test_properties.py",
@@ -35,7 +34,6 @@
     "99_fit_native.py",
     "99_mixed_loops.py",
     "99_moved.py",
-    "99_op_registry.py",
     "99_plane_fit_flush.py",
     "99_tangent_corner.py"
   ],

@@ -22,8 +22,6 @@ func run() -> void:
 	var model := m.doc.model_path
 	await harness._view(Vector3(240, 125, 20), 0, -75, 0.8)
 	await harness._key(KEY_T)
-	harness._ok("T opens Guide with its Distance measurement", m.tool == "guide"
-		and m.tools["guide"].vcb_label() == "Distance", m.tool)
 	await harness._click_at(Vector3(150, 2, 20))
 	await harness._drag_to(Vector3(150, 75, 20), 3)
 	harness._ok("parallel guide previews before committing", m.pres.guide_layer.dashed_lines != null
@@ -50,15 +48,12 @@ func run() -> void:
 	var point: Dictionary = guide_ops.back() if not guide_ops.is_empty() else {}
 	harness._ok("clicking from an endpoint places a guide point", guide_ops.size() == 3
 		and not point.has("direction") and _point(point).distance_to(Vector3(80, 120, 20)) < 0.01, point)
-	harness._ok("guide points snap as endpoints", _snap(Vector3(80, 120, 20)).get("snap") == "endpoint")
 
 	await harness._click_at(Vector3(240, 2, 20))
 	await harness._double_click_at(Vector3(240, 2, 20))
 	guide_ops = _guide_ops()
 	harness._ok("double-click extends the edge itself", guide_ops.size() == 4
 		and absf(_point(guide_ops.back()).y) < 0.01, guide_ops)
-	harness._ok("a midpoint wins over a guide crossing", _snap(Vector3(300, 0, 20)).get("snap") == "midpoint")
-	harness._ok("an edge wins over a coincident guide", _snap(Vector3(240, 2, 20)).get("snap") == "on edge")
 	harness._ok("a guide can snap to an edge crossing", _snap(Vector3(600, 50, 20)).get("snap") == "guide crossing",
 		_snap(Vector3(600, 50, 20)))
 	var profile_crossing: Dictionary = m.infer.point(harness._screen_of(Vector3(360, 50, 20), Vector2.ZERO), "")
@@ -75,7 +70,6 @@ func run() -> void:
 
 	await harness._key(KEY_R)
 	await harness._drag_to(Vector3(140, 50, 20), 3)
-	harness._ok("Rectangle shows the guide crossing in its tip", m.ui_tip.text.contains("guide crossing"), m.ui_tip.text)
 	await harness._press()
 	var origin: Vector3 = m.tools["rect"].state.get("origin", Vector3.ZERO)
 	harness._ok("the rectangle corner lands at the exact crossing", origin.distance_to(Vector3(140, 50, 20)) < 0.01, origin)
@@ -267,13 +261,10 @@ func _axes_lines_and_along_edge() -> void:
 		not origin_guide.has("direction") and _point(origin_guide).distance_to(Vector3(100, 100, 0)) < 0.01, origin_guide)
 
 	await _grid_start()
-	await _fixed_dashes()
 	await _guide_copies()
-	await _axis_locks()
 	await _filleted_edge()
 	await _two_axis_edge_inference()
 	await _coarse_grid_and_points()
-	await _guide_looks()
 
 
 ## H525 (140507): from a grid point, a drag along a grid axis makes a guide line along the other grid axis through
@@ -306,38 +297,6 @@ func _grid_start() -> void:
 	await harness._wait_confirm()
 
 
-## H525: a guide's dashes are marks on the line in model space. Their gaps sit at multiples of fixed steps from the
-## guide's point (shader uniforms), and the steps follow the zoom alone: an orbit or a pan leaves them as they were; a
-## zoom moves them by whole doublings, the new gaps fading in.
-func _fixed_dashes() -> void:
-	var pres_: Presenter = m.pres
-	await harness._view(Vector3(200, 100, 0), 0, -75, 0.8)
-	var steps0: PackedFloat32Array = pres_._guide_steps.duplicate()
-	var fades0: PackedFloat32Array = pres_._guide_fades.duplicate()
-	await harness._view(Vector3(260, 40, 0), 35, -50, 0.8)      # orbit and pan, same distance
-	harness._ok("an orbit and a pan leave the guide dash steps and fades as they were",
-		pres_._guide_steps == steps0 and pres_._guide_fades == fades0, [steps0, pres_._guide_steps])
-	var doubled := false
-	var popped := false
-	var d := 0.8
-	var last_steps := steps0
-	var last_fades := fades0
-	for i in 40:
-		d *= 0.93                                   # zoom in a little at a time
-		await harness._view(Vector3(260, 40, 0), 35, -50, d)
-		var steps: PackedFloat32Array = pres_._guide_steps
-		if steps != last_steps:
-			doubled = doubled or is_equal_approx(steps[0], last_steps[0] * 0.5) or is_equal_approx(steps[0], last_steps[0] * 2.0)
-			# the step that appears is already fully faded out at the change, so nothing pops
-			popped = popped or (steps[0] < last_steps[0] and pres_._guide_fades[0] > 0.05)
-		for k in 8: if absf(pres_._guide_fades[k] - last_fades[k]) > 0.5 and steps == last_steps: popped = true
-		last_steps = steps.duplicate()
-		last_fades = pres_._guide_fades.duplicate()
-	harness._ok("zooming moves the dash steps by whole doublings", doubled)
-	harness._ok("the finer gaps fade in rather than pop", not popped)
-	await harness._view(Vector3(280, 40, 0), 0, -75, 0.7)
-
-
 ## I105: 5x and /5 after a guide offset, like Move's array typing.
 func _guide_copies() -> void:
 	var before := _guide_ops().size()
@@ -359,73 +318,6 @@ func _guide_copies() -> void:
 	harness._ok("Undo takes the guide and all its copies back in one step", _guide_ops().size() == before, _guide_ops().size() - before)
 
 
-func _axis_locks() -> void:
-	var guide: Object = m.tools["guide"]
-	await harness._click_at(Vector3.ZERO)
-	await harness._drag_to(Vector3(60, 40, 0), 3)
-
-	await harness._key(KEY_RIGHT)
-	harness._ok("Right arrow locks red axis in Guide",
-		guide.state.get("lock", -1) == 0 and guide.state.get("lock_mode", "") == "axis"
-		and guide.tip().contains("red axis (locked)"), guide.state)
-	await harness._key(KEY_RIGHT)
-	harness._ok("Right arrow again locks green/blue plane in Guide",
-		guide.state.get("lock", -1) == 0 and guide.state.get("lock_mode", "") == "plane"
-		and guide.tip().contains("green/blue plane (locked)"), guide.state)
-	await harness._key(KEY_RIGHT)
-	harness._ok("Right arrow a third time frees Guide lock",
-		guide.state.get("lock", -1) == -1 and guide.state.get("lock_mode", "") == "free", guide.state)
-
-	await harness._key(KEY_LEFT)
-	harness._ok("Left arrow locks green axis in Guide",
-		guide.state.get("lock", -1) == 1 and guide.state.get("lock_mode", "") == "axis"
-		and guide.tip().contains("green axis (locked)"), guide.state)
-	await harness._key(KEY_LEFT)
-	harness._ok("Left arrow again locks red/blue plane in Guide",
-		guide.state.get("lock", -1) == 1 and guide.state.get("lock_mode", "") == "plane"
-		and guide.tip().contains("red/blue plane (locked)"), guide.state)
-
-	await harness._key(KEY_UP)
-	harness._ok("Up arrow locks blue axis in Guide",
-		guide.state.get("lock", -1) == 2 and guide.state.get("lock_mode", "") == "axis"
-		and guide.tip().contains("blue axis (locked)"), guide.state)
-	await harness._key(KEY_UP)
-	harness._ok("Up arrow again locks red/green plane in Guide",
-		guide.state.get("lock", -1) == 2 and guide.state.get("lock_mode", "") == "plane"
-		and guide.tip().contains("red/green plane (locked)"), guide.state)
-	await harness._key(KEY_UP)
-	await harness._key(KEY_UP)
-	await harness._drag_to(Vector3(0, 0, 50), 3)
-	await harness._type("40\n")
-	var z_pt: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
-	harness._ok("blue axis lock + typed 40 places a guide point at z = 40",
-		not z_pt.has("direction") and _point(z_pt).distance_to(Vector3(0, 0, 40)) < 0.01, z_pt)
-
-	await harness._click_at(Vector3(200, -200, 0))
-	await harness._key(KEY_UP)
-	await harness._drag_to(Vector3(200, -200, 40), 3)
-	await harness._type("25\n")
-	var z_par: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
-	var z_dir: Array = z_par.get("direction", [])
-	harness._ok("blue axis lock + typed 25 offsets a parallel guide in z",
-		z_dir.size() == 3 and absf(z_dir[0]) > 0.999 and _point(z_par).distance_to(Vector3(200, -200, 25)) < 0.01, z_par)
-
-	# Down arrow locks perpendicular to the edge (or normal to face from a point), second press frees.
-	await harness._click_at(Vector3(200, -200, 0))
-	await harness._key(KEY_DOWN)
-	harness._ok("Down arrow locks perpendicular in Guide",
-		guide.state.get("lock_mode", "") == "perp" and guide.tip().contains("perpendicular (locked)"), guide.state)
-	await harness._key(KEY_DOWN)
-	harness._ok("Down arrow again frees Guide perpendicular lock",
-		guide.state.get("lock_mode", "") == "free", guide.state)
-	await harness._key(KEY_DOWN)
-	await harness._drag_to(Vector3(240, -150, 0), 3)
-	await harness._type("30\n")
-	var perp_g: Dictionary = _guide_ops().back() if not _guide_ops().is_empty() else {}
-	harness._ok("Down arrow perpendicular lock + typed 30 offsets perpendicular to the edge",
-		_point(perp_g).distance_to(Vector3(200, -170, 0)) < 0.01, perp_g)
-
-
 func _filleted_edge() -> void:
 	var ops := harness._plank(1, Vector3.ZERO, Vector3(200, 120, 20))
 	ops.append({
@@ -445,8 +337,6 @@ func _filleted_edge() -> void:
 	# Hover on the curved fillet face within edge_px of the straight edge at y=13, z=20.
 	var near_edge := harness._screen_of(Vector3(64, 13, 20), Vector2(0, 7))
 	await _move_screen(near_edge)
-	harness._ok("hovering near a straight edge beside a 13 mm fillet cues Parallel guide before drag",
-		guide.tip() == "Parallel guide" and m.ui_tip.text == "Parallel guide", [guide.tip(), m.ui_tip.text])
 	await harness._button(true)
 	await harness._drag_to(Vector3(60, 80, 20), 3)
 	await harness._button(false)
@@ -459,8 +349,6 @@ func _filleted_edge() -> void:
 	# Hover on the curved fillet face away from straight edges.
 	var mid_fillet := harness._screen_of(Vector3(100, 3.8, 16.2), Vector2.ZERO)
 	await _move_screen(mid_fillet)
-	harness._ok("hovering on a curved fillet face away from straight edges cues Guide point before drag",
-		guide.tip() == "Guide point" and m.ui_tip.text == "Guide point", [guide.tip(), m.ui_tip.text])
 	await harness._button(true)
 	await harness._drag_to(Vector3(100, 50, 20), 3)
 	await harness._button(false)
@@ -483,8 +371,6 @@ func _filleted_edge() -> void:
 	await harness._key(KEY_T)
 	var corner_near := harness._screen_of(Vector3(13, 0, 10), Vector2(-5, 0))
 	await _move_screen(corner_near)
-	harness._ok("hovering on a filleted corner within edge snap radius of a vertical straight edge cues Parallel guide",
-		guide.tip() == "Parallel guide", guide.tip())
 	await harness._button(true)
 	await harness._drag_to(Vector3(80, 0, 10), 3)
 	await harness._button(false)
@@ -548,8 +434,6 @@ func _two_axis_edge_inference() -> void:
 	var y_s := harness._screen_of(Vector3(70, 80, 40), Vector2.ZERO)
 	var dv_y := y_s - start_s
 	await _move_screen(start_s + dv_y.rotated(deg_to_rad(10.0)))
-	harness._ok("RELEASE_DEG hysteresis keeps green axis at 10 deg off",
-		guide.state.get("kind", "") == "on green axis", guide.state)
 	# Drag along Z (blue) -> switches to blue axis.
 	await harness._drag_to(Vector3(70, 0, 120), 3)
 	harness._ok("X edge on front face infers blue (Z) when cursor follows Z",
@@ -601,8 +485,6 @@ func _coarse_grid_and_points() -> void:
 	var near_px: float = await _cross_px(layer, "g1")
 	await harness._view(Vector3(300, 150, 0), -30, -26, 32.0)
 	var far_px: float = await _cross_px(layer, "g1")
-	harness._ok("H655: a guide point's cross is about GUIDE_POINT_PX on screen at 2 m and at 32 m",
-		near_px > 4.0 and near_px < 6.5 and far_px > 4.0 and far_px < 6.5, [near_px, far_px])
 
 	await harness._view(Vector3(300, 150, 0), -30, -26, 2.15)
 	Inference.pin_grid(304.8) # isolate the one-foot crossing from nearby grid lines
@@ -629,25 +511,6 @@ func _coarse_grid_and_points() -> void:
 	harness._ok("H655: and near 1 ft it lands on 1 ft", tdest is Vector3 and absf(tdest.x - 304.8) < 0.01, tdest)
 	Inference.pin_grid(0.0)
 	m.set_units("mm:0.1")
-
-
-func _guide_looks() -> void:
-	var ops := harness._plank(1, Vector3.ZERO, Vector3(600, 300, 20))
-	ops.append({"id": "g_pt", "type": "guide", "point": [150, 150, 20]})
-	ops.append({"id": "g_ln", "type": "guide", "point": [100, 100, 20], "direction": [1, 0, 0]})
-	await harness._fresh("guide_looks", ops, true)
-	var layer = m.pres.guide_layer
-	harness._ok("H661: default guide look is unchanged at startup", layer.look == "default", layer.look)
-	harness._ok("H661: unknown guide look is rejected", not layer.set_look("no_such_look") and layer.look == "default")
-	for look_name in layer.LOOK_NAMES:
-		var ok: bool = layer.set_look(look_name)
-		await harness._frames(2)
-		var mesh: ArrayMesh = layer.saved_guide_lines.mesh
-		harness._ok("H661: guide look %s renders both line and point surfaces" % look_name,
-			ok and layer.look == look_name and mesh != null and mesh.get_surface_count() == 2
-			and layer.cross_reach.has("g_pt") and float(layer.cross_reach["g_pt"]) > 0.0,
-			[look_name, mesh.get_surface_count() if mesh != null else -1])
-	layer.set_look("default")
 
 
 func _cross_px(layer, id: String) -> float:

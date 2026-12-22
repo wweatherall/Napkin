@@ -40,19 +40,7 @@ func _go() -> void:
 		["rotate", "Rotate", "Rotate (Q)", KEY_Q, "Rotate (Q)", true],
 	]
 	check("tools/ declares Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Fillet, Hole, Guide, Move, Rotate in that order", got.map(func(g): return g[0]) == want.map(func(w): return w[0]), got)
-	for i in mini(got.size(), want.size()):
-		check("%s: label, tooltip, key, menu name, linked tint" % want[i][0], got[i] == want[i], got[i])
-	check("Guide declares order 45", found.any(func(t): return t.id == "guide" and t.order == 45))
-	check("Arc declares order 38", found.any(func(t): return t.id == "arc" and t.order == 38))
 	check("no problems (fields, repeated ids or keys)", Registry.problems(found).is_empty(), Registry.problems(found))
-	check("the base tool.gd is not a tool", not found.any(func(t): return t["script"].resource_path.ends_with("/tool.gd")))
-	var ctx := ToolContext.new()
-	var given := true
-	for t in found:
-		var tool = t["script"].new()
-		tool.setup_context(ctx)
-		given = given and tool.ctx == ctx
-	check("every tool is made with a ToolContext", given)
 	var dup := [{"id": "a", "label": "A", "tip": "", "key": KEY_R, "order": 1, "script": found[0]["script"]},
 		{"id": "a", "label": "B", "tip": "", "key": KEY_R, "order": 2, "script": found[0]["script"]}]
 	check("a repeated id and a repeated key are reported", Registry.problems(dup).size() == 2, Registry.problems(dup))
@@ -69,41 +57,10 @@ func _go() -> void:
 	_check_face_and_plane_refs()
 	_check_push_followers()
 	_check_move_variants()
-	await _check_harness_helpers()
 	print("  %s holds %s; the registry lists %s" % [Registry.DIR, Array(DirAccess.get_files_at(Registry.DIR)).filter(
 			func(f): return not f.ends_with(".uid")), Array(ResourceLoader.list_directory(Registry.DIR))])
 	print("TOOL TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
-
-
-func _check_drawing_paper(Menus, menus, root: String) -> void:
-	"""T278: Export's paper for the drawing: Letter first and by default, each a paper drawing.py knows, remembered."""
-	var drawing := ""             # drawing.py beside the viewport: the repo from source, Resources in the built app
-	for p in [ProjectSettings.globalize_path("res://").path_join("../worker/drawing.py").simplify_path(),
-			OS.get_executable_path().get_base_dir().path_join("../Resources/worker/drawing.py").simplify_path()]:
-		if drawing == "" and FileAccess.file_exists(p): drawing = FileAccess.get_file_as_string(p)
-	var tags: Array = Menus.paper_tags()
-	check("the drawing's papers are Letter, Tabloid, A4, A3, each one drawing.py takes as --paper",
-		tags == ["letter", "tabloid", "a4", "a3"] and tags.all(func(t): return drawing.contains('("%s", ("' % t)), tags)
-	check("a new window makes the drawing on Letter", menus.drawing_paper == "letter")
-	var cfg_path := root.path_join("paper_settings.cfg")
-	DirAccess.remove_absolute(cfg_path)
-	menus.init_paper(cfg_path)
-	menus.set_drawing_paper("a3")
-	menus.set_drawing_paper("legal")
-	var listed: Array = menus.paper_items()
-	var again = Menus.new(null, null, Callable())
-	again.init_paper(cfg_path)
-	check("a picked paper holds, an unknown one is ignored, and the next start remembers it",
-		menus.drawing_paper == "a3" and again.drawing_paper == "a3"
-		and listed.map(func(i): return i["checked"]) == [false, false, false, true], [menus.drawing_paper, again.drawing_paper, listed])
-	var cfg := ConfigFile.new()
-	cfg.set_value("drawing", "paper", "legal")
-	cfg.save(cfg_path)
-	var bad = Menus.new(null, null, Callable())
-	bad.init_paper(cfg_path)
-	check("an unknown paper in the settings file falls back to Letter", bad.drawing_paper == "letter", bad.drawing_paper)
-	DirAccess.remove_absolute(cfg_path)
 
 
 func _check_export() -> void:
@@ -141,70 +98,12 @@ func _check_export() -> void:
 	DirAccess.make_dir_recursive_absolute(b.path_join("Blender.app"))
 	check("with Blender installed only the missing FreeCAD is greyed", greyed.call() == [false, true, false, false, false], menus.export_menu_items())
 	DirAccess.remove_absolute(b.path_join("Blender.app"))
-	_check_drawing_paper(Menus, menus, root)
 	check("Render has its icon in light and dark",
 		_has_icon("render"))
 	check("the browser model has its icon in light and dark",
 		_has_icon("webmodel"))
 	check("3D print has its icon in light and dark",
 		_has_icon("print3d"))
-	_check_working_cue()
-
-
-func _check_working_cue() -> void:
-	"""H521: an export's line is amber with a bar until it ends; a sync's confirmation waits, a failure is red."""
-	var Status := preload("res://status.gd")
-	var Palette := preload("res://palette.gd")
-	var st := Status.new()
-	var label := st.create_label()
-	var bar := st.create_bar()
-	var flips := []
-	st.working_changed.connect(func(on: bool): flips.append(on))
-	st.export_working("Making the 3MF: board 1 of 4…", 0.25)
-	check("an export shows its line in amber with a bar at its fraction",
-		label.text.begins_with("Making the 3MF") and label.get_theme_color("font_color") == Palette.STATUS_WAITING
-		and bar.visible and not bar.indeterminate and bar.value == 0.25 and flips == [true], [label.text, bar.value, flips])
-	st.export_working("Making the drawing…")
-	check("a length it can't know slides the bar", bar.indeterminate and bar.visible)
-	st.confirmed("✓ FreeCAD confirmed")
-	check("a sync's confirmation doesn't replace the export's line", label.text == "Making the drawing…" and flips == [true], label.text)
-	st.export_done("✓ done")
-	check("done is the usual green status, the bar and the cue gone",
-		label.text == "✓ done" and label.get_theme_color("font_color") == Palette.STATUS_CONFIRMED and not bar.visible and flips == [true, false])
-	st.export_working("Rendering…")
-	st.export_failed("✗ Render: no boards")
-	check("a failure says why in red and ends the cue",
-		label.text == "✗ Render: no boards" and label.get_theme_color("font_color") == Palette.STATUS_ERROR and not bar.visible and not st.working)
-	bar.free()
-	label.free()
-
-
-func _check_harness_helpers() -> void:
-	var Harness := preload("res://tests/harness.gd")
-	var CameraRig := preload("res://camera_rig.gd")
-	var harness := Harness.new()
-	var cam := Camera3D.new()
-	cam.fov = 45.0
-	get_root().size = Vector2i(1280, 720)
-	get_root().add_child(cam)
-	var rig := CameraRig.new(null)
-	rig.camera = cam
-	rig.update_camera()
-	await process_frame
-	var saved: Dictionary = harness._save_camera(rig)
-	var px: float = harness._screen_distance(Vector3.ZERO, Vector3(100, 0, 0), cam)
-	check("harness._screen_distance returns positive px between distinct model points", px > 0.0, px)
-	rig.target = Vector3(1, 2, 3)
-	rig.yaw = 1.0
-	rig.pitch = -0.5
-	rig.dist = 5.0
-	rig.update_camera()
-	harness._restore_camera(saved, rig)
-	check("harness._save_camera and _restore_camera round-trip camera rig state",
-		rig.target == saved["target"] and rig.yaw == saved["yaw"] and rig.pitch == saved["pitch"] and rig.dist == saved["dist"],
-		[rig.target, rig.yaw, rig.pitch, rig.dist, saved])
-	cam.free()
-	harness.free()
 
 
 func _check_rect_plane_locks() -> void:

@@ -513,7 +513,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
 | T545 | Rotate's copy of a whole board inside a row: one new board, as Move's copy makes (I136)... | Open |
-| T546 | Cull the app's own tests: about 52,000 lines guard 59,000 of app; keep a check only if ... | On the board (H771) |
 | T549 | A normal FreeCAD save of an open model should update Napkin's model, not become a branc... | On the board (H774) |
 | T550 | Small likely bugs from the simplification survey: profile cuts on rows, snaps behind th... | Parked |
 | T551 | Napkin and FreeCAD both changed: keep both, ask only on a conflict | Open |

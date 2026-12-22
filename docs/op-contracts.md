@@ -43,7 +43,6 @@ code is written out twice (H360).
 | `viewport/property_panel.gd` (`unfit`) | `unfit` edit payload (`edit_requested`) | Unchecked (UI `PanelContainer`, no headless tool test) |
 | `make_component` (`tool: ""`) | Internal `as_component` helper only | No viewport builder |
 | `viewport/profiles.gd` (`register_rect`, `register_line`) | Draft tessellation and picking (profile ops only; board ops draw no draft) | Yes — `viewport/test_tool_context.gd` |
-| `worker/scenario/99_op_registry.py` | Pins the 19 op types | Independent |
 
 ## 3. Adding a field to Circle: files touched
 

@@ -19,7 +19,6 @@ func run() -> void:
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(125, 75, 18), 10); await harness._press()
 	await harness._drag_to(Vector3(125, 75, 30), 10)
-	harness._ok("the default tip offers Join", m.tools.push.tip().ends_with("Separate piece · ⌥ join into one solid"), m.tools.push.tip())
 	m.doc.test_delay_ms = 400
 	await harness._type("20\n")
 	var separate: Dictionary = m.doc.ops.back()
@@ -35,8 +34,6 @@ func run() -> void:
 		is_equal_approx(harness._bodies()[harness.id("b1")]["volume_mm3"], 300.0 * 200 * 18)
 		and is_equal_approx(harness._bodies().get(piece, {}).get("volume_mm3", 0.0), 50.0 * 50 * 20), harness._bodies())
 	await harness.until(func(): return m.ui_saved.text == "Saved", 3000)
-	harness._ok("the save indicator says Saving..., then Saved (T45: however quickly the save lands)",
-		m.ui_saved.text == "Saved" and m.saved_shown.slice(-2) == ["Saving…", "Saved"], [m.ui_saved.text, m.saved_shown])
 	m.undo()
 	await harness._wait_wave()
 	harness._ok("one undo leaves the one board", harness._shown_ids() == [harness.id("b1")] and m.sel.body_assembly.get(harness.id("b1"), "") == "",
@@ -124,7 +121,6 @@ func run() -> void:
 	await _typed_follows_the_pull()
 	await _fitted_circle_link()
 	await _reveal_occluders()
-	await _hover_and_drag_cache()
 	await _filleted_strip()
 	await _rounded_top_pull_wall()
 	await _arc_cut()
@@ -138,9 +134,6 @@ func _last_pull_starts_the_next() -> void:
 	after a ⌥ tap changes nothing."""
 	var push = m.tools.push
 	var btn: Button = m.ui.tool_buttons["push"]
-	harness._ok("a pull ⌥ joined makes Join the next pull's start, the button's face and the menu's tick",
-		not push.separate and push.variant() == "join" and btn.get_meta("icon_id") == "push_join" and push.mode_badge() == "",
-		[push.separate, push.variant(), btn.get_meta("icon_id"), push.mode_badge()])
 	await harness._rect(Vector3(20, 120, 18), Vector3(60, 160, 18), "40,40")
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(40, 140, 18), 10); await harness._press()
@@ -169,69 +162,6 @@ func _draft_vertices(id: String) -> PackedVector3Array:
 	if root == null or root.get_child_count() == 0: return PackedVector3Array()
 	var surface := root.get_child(0) as MeshInstance3D
 	return surface.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-
-
-func _hover_and_drag_cache() -> void:
-	await harness._fresh("push_cache", harness._plank(1, Vector3.ZERO, Vector3(300, 200, 18)))
-	await harness._view(Vector3(150, 100, 18), -30, -40, 0.7)
-	m.set_tool("push")
-	var push = m.tools["push"]
-	push.reset()
-	var before_recomputes: int = push._hover_recomputes
-	var p1 := harness._screen_of(Vector3(100, 100, 18), Vector2.ZERO)
-	var p2 := harness._screen_of(Vector3(180, 120, 18), Vector2.ZERO)
-	push.mouse_moved(p1)
-	var after_first: int = push._hover_recomputes
-	var initial_tris: PackedVector3Array = push.hover.get("tris", PackedVector3Array()).duplicate()
-	push.mouse_moved(p2)
-	var after_same_face: int = push._hover_recomputes
-	harness._ok("hovering across the same face reuses the cached region without recomputing",
-		after_first == before_recomputes + 1 and after_same_face == after_first
-		and not initial_tris.is_empty(), [before_recomputes, after_first, after_same_face, initial_tris.size()])
-
-	# Drag across same distance (cached) then distinct distances (rebuilt)
-	push.click(p1)
-	var before_previews: int = push._preview_rebuilds
-	var d1 := harness._screen_of(Vector3(100, 100, 38), Vector2.ZERO)
-	var d2 := harness._screen_of(Vector3(100, 100, 58), Vector2.ZERO)
-	push.mouse_moved(d1)
-	var dist1: float = push.state.get("dist", 0.0)
-	var after_d1: int = push._preview_rebuilds
-	push.mouse_moved(d1)
-	var after_d1_repeat: int = push._preview_rebuilds
-	push.mouse_moved(d2)
-	var dist2: float = push.state.get("dist", 0.0)
-	var after_d2: int = push._preview_rebuilds
-	harness._ok("push drag skips redundant preview rebuilds at the same distance and updates across distinct distances",
-		after_d1 == before_previews + 1 and after_d1_repeat == after_d1
-		and after_d2 == after_d1 + 1 and not is_equal_approx(dist1, dist2),
-		[before_previews, after_d1, after_d1_repeat, after_d2, dist1, dist2])
-	push.reset()
-
-	# Push a pocket, then hover the modified top face: cache must invalidate and recompute the updated region
-	await harness._rect(Vector3(50, 50, 18), Vector3(110, 110, 18), "60,60")
-	await harness._push(Vector3(80, 80, 18), Vector3(80, 80, 12), "-6")
-	await harness._wait_wave()
-	m.set_tool("push")
-	var pre_mod: int = push._hover_recomputes
-	push.mouse_moved(p2)
-	var mod_tris: PackedVector3Array = push.hover.get("tris", PackedVector3Array()).duplicate()
-	var after_mod: int = push._hover_recomputes
-	harness._ok("hovering after a push modifies the face recomputes the updated region",
-		after_mod == pre_mod + 1 and mod_tris != initial_tris, [pre_mod, after_mod, initial_tris.size(), mod_tris.size()])
-
-	# Undo the push (and rect) and hover again without calling reset(): cache must invalidate and restore original region
-	m.undo()
-	await harness._wait_confirm()
-	m.undo()
-	await harness._wait_confirm()
-	var pre_undo: int = push._hover_recomputes
-	push.mouse_moved(p2)
-	var undo_tris: PackedVector3Array = push.hover.get("tris", PackedVector3Array()).duplicate()
-	var after_undo: int = push._hover_recomputes
-	harness._ok("hovering after undo invalidates the cache and recomputes the restored face",
-		after_undo == pre_undo + 1 and undo_tris != mod_tris and undo_tris.size() == initial_tris.size(),
-		[pre_undo, after_undo, mod_tris.size(), undo_tris.size(), initial_tris.size()])
 
 
 func _pocket_floor_tie() -> void:
@@ -404,11 +334,8 @@ func _linked_pull() -> void:
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
 	await harness._drag_to(corner, 10)
-	var linked_tip: String = push.tip()
 	await harness._key(KEY_ALT)                         # join into the board it was drawn on
 	var joined_tip: String = push.tip()
-	harness._ok("the tip names the linked face", "Touch Board 2" in linked_tip and "Touch Board 2" in joined_tip,
-		[linked_tip, joined_tip])
 	await harness._press()
 	await harness._wait_wave()
 	var tied: Dictionary = m.doc.ops.back()
@@ -459,7 +386,6 @@ func _linked_share() -> void:
 	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
 	await harness._drag_to(corner, 10)
 	await harness._key(KEY_ALT)                         # join into the board it was drawn on
-	harness._ok("the linked tip offers /2", "/2 halfway" in push.tip(), push.tip())
 	await harness._type("/2\n")
 	await harness._wait_wave()
 	var halved: Dictionary = m.doc.ops.back()
@@ -537,9 +463,6 @@ func _share_after_pull() -> void:
 	await harness._wait_wave()
 	var pulled: Dictionary = m.doc.ops.back()
 	var count: int = m.doc.ops.size()
-	harness._ok("setup: the click made a pull tied to b2's top", pulled.get("type", "") == "push_pull"
-		and pulled.get("to_face", {}).get("body", "") == harness.id("b2") and absf(volume.call() - (plank + 50.0 * 50 * 42)) < 0.1,
-		[pulled, volume.call()])
 	await harness._type("/2\n")
 	await harness._wait_wave()
 	var halved: Dictionary = m.doc.ops.back()
@@ -561,7 +484,6 @@ func _share_after_pull() -> void:
 	await harness._wait_wave()
 	var fit: Dictionary = m.doc.ops.back()
 	var fit_count: int = m.doc.ops.size()
-	harness._ok("setup: the click fitted b1's top to b2's", fit.get("type", "") == "fit", fit)
 	m.rejections.last_reject_note = ""
 	await harness._type("/2\n")
 	await harness._wait_wave()
@@ -619,8 +541,6 @@ func _retype_after_pull() -> void:
 	await harness._wait_wave()
 	var pulled: Dictionary = m.doc.ops.back()
 	var count: int = m.doc.ops.size()
-	harness._ok("setup: the click made a plain 12 mm pull into b1", pulled.get("type", "") == "push_pull"
-		and absf(float(pulled.get("distance", 0.0)) - 12.0) < 0.01 and not pulled.has("tape"), pulled)
 	await harness._type("20\n")
 	await harness._wait_wave()
 	var redone: Dictionary = m.doc.ops.back()
@@ -643,7 +563,6 @@ func _retype_after_pull() -> void:
 	await harness._tape(Vector3(200, 0, 18), Vector3(300, 0, 18))
 	var linked: Dictionary = m.doc.ops.back()
 	var linked_count: int = m.doc.ops.size()
-	harness._ok("setup: the tape made a linked pull", not linked.get("tape", {}).is_empty(), linked)
 	await harness._type("40\n")
 	await harness._wait_wave()
 	var plain: Dictionary = m.doc.ops.back()
@@ -688,8 +607,6 @@ func _typed_follows_the_pull() -> void:
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(425, 25, 0), 10); await harness._press()
 	await harness._drag_to(Vector3(425, 25, -30), 10)
-	var going := float(m.tools["push"].state.get("dist", 0.0))
-	harness._ok("setup: the drawing is being pulled down", going < 0.0, going)
 	await harness._type("40\n")
 	await harness._wait_wave()
 	var made: Dictionary = m.doc.ops.back()
@@ -719,10 +636,6 @@ func _typed_follows_the_pull() -> void:
 	await harness._wait_wave()
 	var stretched: Dictionary = m.doc.ops.back()
 	var count: int = m.doc.ops.size()
-	harness._ok("setup: the side pulled out 50 mm, and the box shows 50 highlighted for typing over",
-		absf(float(stretched.get("distance", 0.0)) - 50.0) < 0.01 and harness._bbox(b1)[1] == -50.0
-		and m.measure.is_selected() and m.measure.ui_value.text == m.measure.format_length(50.0),
-		[stretched, harness._bbox(b1), m.measure.is_selected(), m.measure.ui_value.text])
 	await harness._type("-2")
 	harness._ok("typing over the highlighted number replaces it", m.measure.vcb == "-2" and m.measure.ui_value.text == "-2"
 		and not m.measure.is_selected(), [m.measure.vcb, m.measure.ui_value.text])
@@ -813,7 +726,6 @@ func _reveal_occluders() -> void:
 	var plain := func(alias: String) -> bool:
 		return node.call(alias).material_override == null and layers.call(alias).all(func(l): return l == 1)
 	var hidden_material = node.call("b5").material_override
-	var own_material = node.call("b3").mesh.surface_get_material(0)
 	var corner := Vector3(300, 40, 60)                  # b2's top back corner, behind both walls
 	harness._ok("b2's top starts out hidden behind the walls", not m.infer._visible(corner + Vector3(5, -5, 0)),
 		m.infer._visible(corner + Vector3(5, -5, 0)))
@@ -828,9 +740,6 @@ func _reveal_occluders() -> void:
 		and node.call("b5").material_override == hidden_material, [node.call("b5").visible, node.call("b5").material_override])
 	harness._ok("b2, b1 and the board out of the way stay as they were", plain.call("b2") and plain.call("b1") and plain.call("b6"),
 		[layers.call("b2"), node.call("b6").material_override])
-	harness._ok("a wall's own material isn't changed (no shared material fades)",
-		node.call("b3").mesh.surface_get_material(0) == own_material and not (own_material is StandardMaterial3D
-		and own_material.albedo_color.a < 1.0), own_material)
 	harness._ok("the pull snaps to b2's corner through the walls and is linked to its top",
 		is_equal_approx(push.state.get("dist", 0.0), 42.0) and push.state.get("edge_fit", {}).get("target_body", "") == harness.id("b2")
 		and "Touch Board 2" in push.tip(), [push.state.get("dist"), push.state.get("snap"), push.tip()])
@@ -1000,11 +909,6 @@ func _check_separate_icon_and_selection() -> void:
 	var ui = m.ui
 	var sel = m.sel
 	var doc = m.doc
-	var push_btn: Button = ui.tool_buttons["push"]
-	var sep_variant: Dictionary = m.tool_info["push"]["variants"][0]
-	harness._ok("Separate piece variant and toolbar button use the original push icon",
-		sep_variant.get("id") == "separate" and sep_variant.get("icon") == "push" and push_btn.get_meta("icon_id") == "push",
-		[sep_variant, push_btn.get_meta("icon_id")])
 
 	await harness._rect(Vector3(30, 20, 18), Vector3(70, 50, 18), "40,30")
 	await harness._push(Vector3(50, 35, 18), Vector3(50, 35, 35), "25")
@@ -1056,9 +960,6 @@ func _share_edge_cases() -> void:
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(75, 75, 18), 10); await harness._press()
 	await harness._drag_to(Vector3(300, 0, -18), 10)
-	var st_before: Dictionary = push.state.duplicate()
-	harness._ok("setup: the end snapped to b2's top (cut, tie_only)", st_before.has("edge_fit") and st_before.get("tie_only", false)
-		and float(st_before.get("dist", 0.0)) < 0.0, [st_before.get("dist"), st_before.get("edge_fit"), push.tip()])
 	await harness._type("/2\n")
 	await harness._wait_wave()
 	var cut: Dictionary = m.doc.ops.back()
@@ -1073,7 +974,6 @@ func _share_edge_cases() -> void:
 	await harness._drag_to(Vector3(100, 50, 18), 10); await harness._press()
 	await harness._drag_to(Vector3(300, 0, 60), 10)
 	var fit_state: Dictionary = push.state.duplicate()
-	harness._ok("a whole-board end on a face offers /2", "/2 halfway" in push.tip(), push.tip())
 	m.rejections.last_reject_note = ""
 	await harness._type("/2\n")
 	await harness._wait_wave()
@@ -1173,24 +1073,16 @@ func _arc_cut() -> void:
 	var start := harness._screen_of(Vector3(609.6, 380.606, 301.504), Vector2.ZERO)
 	push.mouse_moved(start)
 	var tris: PackedVector3Array = push.hover.get("tris", PackedVector3Array())
-	harness._ok("the highlight covers both ends above the arc and leaves the crown clear",
-		push.hover.has("region") and push._point_in_tris(Vector3(609.6, 100, 120), tris)
-		and push._point_in_tris(Vector3(609.6, 1424, 120), tris)
-		and not push._point_in_tris(Vector3(609.6, 762, 260), tris), tris.size())
 	if not push.hover.has("region"): return
 	push.click(start)
 	push._preview_push(-406.0)
 	await harness._shot("arc_cut")
 	var overlay := m.overlay
-	harness._ok("the violet prism wins the depth test across the side and top during drag",
-		overlay.mesh.surface_get_material(0) == m.mat_cut_hl)
 	var doc = m.doc
 	doc.test_delay_ms = 400
 	push.commit_push(-609.6)
 	var root: Node3D = presenter.draft_layer.drafts.get(doc.ops.back().id)
 	var surface := root.get_child(0) as MeshInstance3D if root != null else null
-	harness._ok("the same overlay stays in place until the arc cut confirms",
-		surface != null and surface.mesh.surface_get_material(0) == m.mat_cut_hl)
 	await harness._wait_wave()
 	doc.test_delay_ms = 0
 

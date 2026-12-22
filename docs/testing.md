@@ -51,6 +51,12 @@ section ...`), and warns if any `worker/*.py` file was edited during the run.
 The composite and native-feature checks live in `worker/scenario/99_edit_composite.py` and
 `worker/scenario/99_fit_native.py`, including the five saved-camera checks.
 
+## What a test is for (H771)
+Keep a check that guards what a person or their file would lose without anyone noticing: geometry in FreeCAD, save,
+reopen and undo, links and ties, a preview that disagrees with the result, a refusal that must be said. Don't add one
+that repeats another on the same path, pins wording, a colour, a size or a preference's default, or guards how the
+code is laid out.
+
 `tools/test_inventory.py --coverage` prints each test's exit code (`exit 0`, or `exit <rc> [FAILED]`) beside its line
 counts when recorded.
 

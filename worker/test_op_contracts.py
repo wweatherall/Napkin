@@ -1,21 +1,17 @@
 """H189: check each collected CONTRACT against handler reads, rejections, and session.creations."""
-import json
 import os
 import sys
 
 import FreeCAD as App
-import Part
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import OpError
 from field_audit import AuditedDict
 from model import Model
-from plane_fit import MODES
 from copy import deepcopy
 from scenario.moved import _transform, transform_ops
 import op_contracts
-from session import OLD_FILE_MSG, Session, creations
-from update_old_files import upgrade_op
+from session import Session, creations
 
 R = [0, 0]
 
@@ -344,215 +340,6 @@ def _resolve_path(op, dotted):
     return cur
 
 
-def _check_result_contracts():
-    def box(height, x=0, z=0):
-        return Part.makeBox(20, 10, height, App.Vector(x, 0, z))
-
-    def check_result(op, before, valid, broken, name, case=""):
-        evaluate = dict(op_contracts.result_checks(op["type"]))[name]
-        label = f"{op['type']}: {name}" + (f": {case}" if case else "")
-        passed, detail = evaluate(op, before, valid)
-        check(f"{label}: accepts correct solid", passed, detail)
-        passed, detail = evaluate(op, before, broken)
-        check(f"{label}: catches planted error", not passed, detail)
-
-    before = {"shapes": {"source": box(20)}, "groups": {}, "fit_anchors": {},
-              "links": {"source"}, "pulled_from": {}, "rows": {}, "mirrors": {}}
-    moved = {"shapes": {"source": box(20, x=30)}, "fit_anchors": {}}
-    moved_too_far = dict(moved, shapes={"source": box(20, x=31)})
-    move = dict(type="move", targets=["source"], vector=[30, 0, 0])
-    check_result(move, before, moved, moved_too_far, "board translation")
-
-    copy = dict(move, copy=True, count=2, divide=True, new_ids=["one", "two"])
-    copies = {"shapes": dict(before["shapes"], one=box(20, x=15), two=box(20, x=30))}
-    short_copy = {"shapes": dict(copies["shapes"], two=box(20, x=15))}
-    check_result(copy, before, copies, short_copy, "copy translation")
-    passed, detail = dict(op_contracts.result_checks("move"))["copy translation"](
-        copy, before, {"shapes": dict(copies["shapes"], source=box(20, x=1))})
-    check("move: copy translation: catches source movement", not passed, detail)
-
-    def turned(degrees):
-        shape = box(20).copy()
-        shape.rotate(App.Vector(0, 0, 0), App.Vector(0, 0, 1), degrees)
-        return shape
-    turn = dict(type="rotate", targets=["source"], centre=[0, 0, 0], axis=[0, 0, 1], angle=90)
-    check_result(turn, before, {"shapes": {"source": turned(90)}, "fit_anchors": {}},
-                 {"shapes": {"source": turned(-90)}, "fit_anchors": {}}, "turned")
-    turn_copy = dict(turn, copy=True, new_ids=["one"])
-    check_result(turn_copy, before, {"shapes": dict(before["shapes"], one=turned(90))},
-                 {"shapes": dict(before["shapes"], one=turned(89))}, "turned", "copy")
-
-    unique = dict(type="make_unique", targets=["source"])
-    same = {"shapes": before["shapes"], "links": set()}
-    check_result(unique, before, same, dict(same, links={"source"}), "unique shape and link")
-    # Move a hole with the same volume and outer bounds. This must fail as a solid comparison.
-    def drill(x):
-        return Part.makeCylinder(2, 20, App.Vector(x, 5, 0))
-
-    with_hole = dict(before, shapes={"source": box(20).cut(drill(5))})
-    preserved = dict(same, shapes=with_hole["shapes"])
-    shifted_hole = dict(same, shapes={"source": box(20).cut(drill(7))})
-    check_result(unique, with_hole, preserved, shifted_hole, "unique shape and link", "hole")
-
-    before_fit = {"shapes": {"source": box(20), "target": box(20, z=100)},
-                  "fit_axis": App.Vector(0, 0, 1)}
-    fit = dict(type="fit", body="source", target_body="target",
-               face={"point": [0, 0, 100], "normal": [0, 0, -1]})
-    fitted = {"shapes": {"source": box(100)}}
-    off_plane = {"shapes": {"source": box(99.5)}}
-    for mode, label in enumerate(MODES):
-        check_result(dict(fit, fit_mode=mode), before_fit, fitted, off_plane, "fitted end", label)
-    butt = dict(fit, fit_mode=MODES.index("Butt to plane"))
-    passed, detail = dict(op_contracts.result_checks("fit"))["fitted end"](
-        butt, before_fit, {"shapes": {"source": box(100.5)}})
-    check("fit: Butt to plane: catches penetration past the plane", not passed, detail)
-
-
-def _check_geometry_contracts(model):
-    rect = {"id": "contract_rect", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [700, 0, 0]},
-            "size": [100, 50]}
-    face = {"body": "bottom", "normal": [0, 0, 1], "point": [200, 100, 18]}
-    resize = {"id": "contract_resize", "type": "resize_stock", "distance": 5}
-    board = {"id": "contract_board", "type": "new_board", "distance": 18, "body": "board"}
-    region = {"outline": [[0, 0, 0], [10, 0, 0], [0, 10, 0]], "normal": [0, 0, 1]}
-
-    model_refusals = [
-        ("zero plane normal", dict(rect, plane=dict(rect["plane"], normal=[0, 0, 0])),
-         "rect: plane.normal must be a nonzero direction"),
-        ("misspelled plane normal", dict(rect, plane={"norml": [0, 0, 1], "origin": [700, 0, 0]}),
-         "rect: plane has unknown field norml"),
-        ("swapped face normal and point",
-         dict(resize, target={"face": dict(face, normal=face["point"], point=face["normal"])}),
-         "resize_stock: target.face.normal must have length 1"),
-        ("rect x parallel to the plane normal", dict(rect, x=[0, 0, 1]),
-         "rect: x must lie in the plane"),
-    ]
-    cases = model_refusals + [
-        ("missing plane fields", dict(rect, plane={}), "rect: plane.normal is required"),
-        ("mixed plane shapes", dict(rect, plane=dict(rect["plane"], on=face)),
-         "rect: plane has unknown field normal"),
-        ("nonfinite plane point", dict(rect, plane=dict(rect["plane"], origin=[float("inf"), 0, 0])),
-         "rect: plane.origin must be a list of three finite numbers"),
-        ("invalid legacy plane xdir", dict(rect, plane=dict(rect["plane"], xdir=[0, 0, 0])),
-         "rect: plane.xdir must be a nonzero direction"),
-        ("nested face requires a point", dict(rect, plane={"on": {"body": "bottom", "normal": [0, 0, 1]}}),
-         "rect: plane.on.point is required"),
-        ("nested face rejects extra fields", dict(rect, plane={"on": dict(face, index=3)}),
-         "rect: plane.on has unknown field index"),
-        ("nested face rejects an empty body", dict(rect, plane={"on": dict(face, body="")}),
-         "rect: plane.on.body must be a nonempty string"),
-        ("face normal outside rounding tolerance", dict(resize, target={"face": dict(face, normal=[0, 0, 1.0011])}),
-         "resize_stock: target.face.normal must have length 1"),
-        ("face point has exactly three components", dict(resize, target={"face": dict(face, point=[1, 2])}),
-         "resize_stock: target.face.point must be a list of three finite numbers"),
-        ("rect x too short", dict(rect, x=[1e-9, 0, 0]), "rect: x must be a nonzero direction"),
-        ("rect x treats bool as a different kind", dict(rect, x=[True, 0, 0]),
-         "rect: x must be a list of three finite numbers"),
-        ("rect x must be finite", dict(rect, x=[float("nan"), 0, 0]),
-         "rect: x must be a list of three finite numbers"),
-        ("rect x on a face uses that face's normal",
-         dict(rect, plane={"on": dict(face, normal=[1, 0, 0])}, x=[1, 0, 0]), "rect: x must lie in the plane"),
-        ("axis-aligned normal keeps angular threshold", dict(rect, x=[10, 0, 0.00002]),
-         "rect: x must lie in the plane"),
-        ("rounded oblique normal still rejects off-plane x",
-         dict(rect, plane=dict(rect["plane"], normal=[0.267, 0.535, 0.802]), x=[1, 0, 0]),
-         "rect: x must lie in the plane"),
-        ("target requires a variant", dict(board, target={}), "new_board: target must specify rect, face or region"),
-        ("target rejects extra fields", dict(board, target={"profile": "r"}), "new_board: target has unknown field profile"),
-        ("target cannot use two sources", dict(board, target={"rect": "r", "face": face, "region": region}),
-         "new_board: target cannot combine rect and face"),
-        ("target rect requires an ID", dict(board, target={"rect": 7}), "new_board: target.rect must be a nonempty string"),
-        ("region requires an outline", dict(board, target={"region": {"normal": [0, 0, 1]}}),
-         "new_board: target.region.outline is required"),
-        ("region hole point reports both indices",
-         dict(board, target={"region": dict(region, holes=[[[0, 0, float("-inf")]]])}),
-         "new_board: target.region.holes[0][0] must be a list of three finite numbers"),
-        ("region normal must be unit length", dict(board, target={"region": dict(region, normal=[0, 0, 2])}),
-         "new_board: target.region.normal must have length 1"),
-        ("region line IDs must be strings", dict(board, target={"region": dict(region, lines=[4])}),
-         "new_board: target.region.lines must be a list of strings"),
-    ]
-    for name, op, expected in cases:
-        problem = op_contracts.validate(op)
-        check(f"H235 {name}", problem == expected, f"got={problem!r}")
-    for name, op, expected in model_refusals:
-        before = [obj.Name for obj in model.doc.Objects]
-        actual = None
-        try:
-            model.apply(op)
-        except OpError as error:
-            actual = (str(error), error.about)
-        check(f"H235 Model.apply refuses {name} with op ID", actual == (expected, (op["id"],)), actual)
-        check(f"H235 Model.apply leaves no objects after {name}", [obj.Name for obj in model.doc.Objects] == before)
-
-    accepts = [
-        ("nonunit free-plane axis from the tilted circle scenario",
-         {"id": "tilted_circle", "type": "circle", "plane": {"origin": [800, 0, 0], "normal": (1, 1, 1)}, "radius": 8}),
-        ("documented plane xdir", dict(rect, plane=dict(rect["plane"], xdir=[1, 0, 0]))),
-        ("nonunit rect x perpendicular to an attached plane", dict(rect, plane={"on": face}, x=[0, 200, 0])),
-        ("Godot-rounded face normal", dict(resize, target={"face": dict(face, normal=[0.267, 0.535, 0.802])})),
-        ("face normal at the lower tolerance bound", dict(resize, target={"face": dict(face, normal=[0, 0, 0.999])})),
-        ("unrounded rect x in the original plane with a rounded normal",
-         dict(rect, plane=dict(rect["plane"], normal=[0.267, 0.535, 0.802]), x=[-2, 1, 0])),
-        ("stand-alone region target", dict(board, target={"region": region})),
-        ("profile region target", dict(board, target={"rect": "r", "region": region})),
-        ("face region target", dict(board, target={"face": face, "region": region})),
-        ("FitSpec keeps its object contract", dict(board, target={"rect": "r"}, fit={})),
-    ]
-    for name, op in accepts:
-        problem = op_contracts.validate(op)
-        check(f"H235 accepts {name}", problem is None, f"got={problem!r}")
-
-
-def _check_new_contracts(model):
-    cut_move = dict(id="move_cut", type="move", cut={"body": "board", "op": "pocket"}, vector=[0, 0, 0])
-    board_move = dict(id="move_board", type="move", targets=["board"], vector=[0, 0, 0])
-    mirror = dict(id="mirror_plane", type="mirror", targets=["board"], plane={"point": [0, 0, 0]})
-    push = dict(id="push_to_face", type="push_pull", target={"rect": "pocket"}, distance=-5, to_face="floor")
-    fit = dict(id="fit_face", type="fit", body="source", target_body="target", axis=0, face=2, fit_mode=0)
-    prop = dict(id="edit_mode", type="property_edit", body="board", object="Board", property="Label",
-                value="new label", mode="replace_fit")
-    guide = dict(id="guide", type="guide", point=[0, 10, 20])
-    for name, op, expected in [
-        ("guide: coordinates must be finite", dict(guide, point=[0, float("inf"), 0]),
-         "guide: point must be a list of three finite numbers"),
-        ("guide: direction must be unit length", dict(guide, direction=[0, 2, 0]),
-         "guide: direction must have length 1"),
-        ("delete_guides: takes no payload", dict(id="dg", type="delete_guides", targets=["g"]),
-         "delete_guides: unknown field targets"),
-        ("move: zero vector refused for a cutter", cut_move, "move: distance is zero"),
-        ("move: board move requires targets", {k: v for k, v in board_move.items() if k != "targets"},
-         "move: missing targets"),
-        ("mirror: plane with no normal refused", mirror, "mirror: plane.normal is required"),
-        ("push_pull: to_face that is not a face ref refused", push, "push_pull: to_face must be an object"),
-        ("push_pull: zero distance refused", dict(push, distance=0, to_face=None), "push_pull: distance is zero"),
-        ("fit: face index refused", fit, "fit: face must be an object"),
-        ("fit: unknown axis refused", dict(fit, axis=3, face={"normal": [1, 0, 0], "point": [200, 0, 0]}),
-         "fit: axis must be one of 0, 1, 2"),
-        ("property_edit: unknown mode refused", prop, "unknown property_edit mode 'replace_fit'"),
-        ("property_edit: incomplete expected snapshot refused", dict(prop, mode="value", expected={"value": "old"}),
-         "property_edit: expected.expression is required"),
-    ]:
-        before = tuple(o.Name for o in model.doc.Objects)
-        try:
-            model.apply(op)
-        except OpError as e:
-            outcome = str(e), e.about
-        else:
-            outcome = None
-        check(name, outcome == (expected, (op["id"],)) and before == tuple(o.Name for o in model.doc.Objects),
-              outcome)
-    for name, op in [
-        ("move: accepts zero board displacement", board_move),
-        ("move: cutter move accepts absent targets", dict(cut_move, vector=[10, 0, 0])),
-        ("move: accepts a legacy single assembly copy id", dict(board_move, groups={"old": "new"}, note="saved example")),
-        ("push_pull: accepts null to_face and obsolete false flags",
-         dict(push, to_face=None, body="", edge_fit=None, resize_stock=False, note="saved example")),
-    ]:
-        problem = op_contracts.validate(op)
-        check(name, problem is None, problem)
-
-
 def _check_rotation_kind():
     schema = {"probe": {"fields": {"rotation": {"kind": "Rotation"}}}}
     rotation = {"axis": [0, 0, 1], "angle": 90, "center": [3, 5, 7]}
@@ -591,7 +378,6 @@ def _check_rotation_kind():
         check(f"op contracts: Rotation kind: {label}",
               validate(moved) is None and moved["angle"] == angle and (actual - matrix.multVec(end)).Length < 1e-9,
               (moved, actual))
-
 
 
 def _check_moved_plane_transforms():
@@ -674,20 +460,6 @@ contracts = op_contracts.collect_contracts()
 check("op contracts: every handler in Model.HANDLERS has a contract",
       set(contracts) == Model.HANDLERS,
       (sorted(Model.HANDLERS - contracts.keys()), sorted(contracts.keys() - Model.HANDLERS)))
-
-vector_movements = {
-    "[number, number]": {"PlaneLocal"},
-    "[number, number, number]": {"Point", "Direction", "UnitDirection"},
-    "[[number, number, number]]": {"[Point]", "[Direction]", "[UnitDirection]"},
-}
-unclassified = [
-    (op_type, name, spec.get("movement"))
-    for op_type, contract in contracts.items()
-    for name, spec in contract["fields"].items()
-    if spec["kind"] in vector_movements and spec.get("movement") not in vector_movements[spec["kind"]]
-]
-check("op contracts: every vector field says how it moves", not unclassified, unclassified)
-
 
 doc = App.newDocument("OpContractTest")
 try:
@@ -822,198 +594,10 @@ try:
         check(f"{op_type}: creations matches contract.creates", got_ids == expected_ids,
               f"got={got_ids} expected={expected_ids}")
 
-    # 6. H194 runtime validation: all four problems, about=[op_id], and legacy upgrade
-    base_circle = {"id": "c_val", "type": "circle", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "radius": 10.0}
-    cases = [
-        ("missing required field", {k: v for k, v in base_circle.items() if k != "radius"}, "circle: missing radius"),
-        ("unknown field", {**base_circle, "rad": 5.0}, "circle: unknown field rad"),
-        ("wrong kind (number)", {**base_circle, "radius": "10"}, "circle: radius must be a number"),
-        ("wrong kind (bool as number)", {**base_circle, "radius": True}, "circle: radius must be a number"),
-        ("wrong kind (list of two numbers)", {**base_circle, "center": [1]}, "circle: center must be a list of two numbers"),
-        ("wrong kind (object)", {**base_circle, "plane": "xy"}, "circle: plane must be an object"),
-        ("below min", {**base_circle, "radius": 0.0005}, "circle: radius must be at least 0.001"),
-    ]
-    for label, bad_op, expected_msg in cases:
-        check(f"H194 validate ({label})", op_contracts.validate(bad_op) == expected_msg,
-              f"got={op_contracts.validate(bad_op)!r}")
-        got_err = None
-        got_about = None
-        try:
-            m.apply(bad_op)
-        except OpError as e:
-            got_err = str(e)
-            got_about = e.about
-        check(f"H194 Model.apply ({label}) message", got_err == expected_msg, f"got={got_err!r}")
-        check(f"H194 Model.apply ({label}) about", got_about == (bad_op["id"],), f"got={got_about!r}")
-
-    # Check order: missing before unknown before kind before min
-    multi_bad = {"id": "c_order", "type": "circle", "plane": "bad", "rad": 1}
-    check("H194 validate order: missing before unknown/kind",
-          op_contracts.validate(multi_bad) == "circle: missing radius")
-    multi_bad2 = {"id": "c_order2", "type": "circle", "plane": "bad", "radius": 0, "rad": 1}
-    check("H194 validate order: unknown before kind/min",
-          op_contracts.validate(multi_bad2) == "circle: unknown field rad")
-    multi_bad3 = {"id": "c_order3", "type": "circle", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "radius": "x"}
-    check("H194 validate order: kind before min",
-          op_contracts.validate(multi_bad3) == "circle: radius must be a number")
-
-    _check_geometry_contracts(m)
-
-    _check_new_contracts(m)
     _check_rotation_kind()
     _check_moved_plane_transforms()
-    _check_result_contracts()
-
-    # H385: whole-number floats are accepted and coerced for integer-kind fields; non-whole floats are refused.
-    float_fit = {"id": "f_fl", "type": "fit", "body": "b1", "target_body": "b2",
-                 "axis": 2.0, "face": {"normal": [0, 0, -1], "point": [0, 0, 20]}, "fit_mode": 1.0}
-    check("H385 whole-number float accepted for fit axis/fit_mode", op_contracts.validate(float_fit) is None,
-          op_contracts.validate(float_fit))
-    coerced_fit = op_contracts.coerce_integers(float_fit)
-    check("H385 coerce_integers turns fit axis/fit_mode into Python int",
-          type(coerced_fit["axis"]) is int and coerced_fit["axis"] == 2
-          and type(coerced_fit["fit_mode"]) is int and coerced_fit["fit_mode"] == 1)
-
-    float_unfit = {"id": "uf_fl", "type": "unfit", "body": "b1", "axis": 2.0, "value": "36 mm"}
-    check("H385 whole-number float accepted for unfit axis", op_contracts.validate(float_unfit) is None,
-          op_contracts.validate(float_unfit))
-    check("H385 coerce_integers turns unfit axis into Python int",
-          type(op_contracts.coerce_integers(float_unfit)["axis"]) is int)
-
-    float_nb = {"id": "nb_fl", "type": "new_board", "target": {"rect": "r1"}, "distance": 27.325, "body": "b2",
-                "fit": {"target_body": "b1", "face": {"normal": [0, 0, 1], "point": [0, 0, 20]}, "fit_mode": 0.0}}
-    check("H385 whole-number float accepted for new_board fit.fit_mode", op_contracts.validate(float_nb) is None,
-          op_contracts.validate(float_nb))
-    coerced_nb = op_contracts.coerce_integers(float_nb)
-    check("H385 coerce_integers converts fit.fit_mode and leaves distance float untouched",
-          type(coerced_nb["fit"]["fit_mode"]) is int and coerced_nb["fit"]["fit_mode"] == 0
-          and type(coerced_nb["distance"]) is float and coerced_nb["distance"] == 27.325)
-
-    float_poly = {"id": "p_fl", "type": "polygon", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]},
-                  "radius": 12.5, "sides": 6.0}
-    check("H385 whole-number float accepted for polygon sides", op_contracts.validate(float_poly) is None,
-          op_contracts.validate(float_poly))
-    coerced_poly = op_contracts.coerce_integers(float_poly)
-    check("H385 coerce_integers converts polygon sides and leaves radius float untouched",
-          type(coerced_poly["sides"]) is int and coerced_poly["sides"] == 6
-          and type(coerced_poly["radius"]) is float and coerced_poly["radius"] == 12.5)
-
-    for label, bad_op, expected_msg in [
-        ("fit non-whole axis", {**float_fit, "axis": 1.5}, "fit: axis must be an integer"),
-        ("fit non-whole fit_mode", {**float_fit, "fit_mode": 0.5}, "fit: fit_mode must be an integer"),
-        ("fit inf axis", {**float_fit, "axis": float("inf")}, "fit: axis must be an integer"),
-        ("fit nan fit_mode", {**float_fit, "fit_mode": float("nan")}, "fit: fit_mode must be an integer"),
-        ("fit bool axis", {**float_fit, "axis": True}, "fit: axis must be an integer"),
-        ("unfit non-whole axis", {**float_unfit, "axis": 2.5}, "unfit: axis must be an integer"),
-        ("new_board non-whole fit.fit_mode", {**float_nb, "fit": {**float_nb["fit"], "fit_mode": 0.5}},
-         "new_board: fit.fit_mode must be an integer"),
-        ("new_board out-of-range fit.fit_mode", {**float_nb, "fit": {**float_nb["fit"], "fit_mode": 5.0}},
-         "new_board: fit.fit_mode must be one of 0, 1, 2"),
-        ("polygon non-whole sides", {**float_poly, "sides": 6.5}, "polygon: sides must be an integer"),
-    ]:
-        got = op_contracts.validate(bad_op)
-        check(f"H385 rejects {label}", got == expected_msg, f"got={got!r}")
-
-    # Legacy saved op upgraded first, then passes validate and Model.apply
-    ba_leg = _make_board(m, "leg_a", origin_x=0.0)
-    bb_leg = _make_board(m, "leg_b", origin_x=200.0)
-    m.apply({"id": _next_tag("fit_leg"), "type": "fit", "body": ba_leg, "target_body": bb_leg,
-             "axis": 0, "face": {"normal": [-1.0, 0.0, 0.0], "point": [200.0, 0.0, 0.0]}, "fit_mode": 0})
-    legacy_unfit = {"id": _next_tag("uf_leg"), "type": "property_edit", "mode": "replace_fit",
-                    "body": ba_leg, "axis": 0, "value": "150mm"}
-    upgraded_unfit, _ = upgrade_op(legacy_unfit)
-    check("H194 legacy op upgraded passes validate", op_contracts.validate(upgraded_unfit) is None)
-    try:
-        m.apply(upgraded_unfit)
-        leg_ok = True
-        leg_err = ""
-    except Exception as e:
-        leg_ok = False
-        leg_err = repr(e)
-    check("H194 legacy op upgraded applies cleanly", leg_ok, leg_err)
-
-    # H199/H200: push_pull refuses body/edge_fit/resize_stock, and Session rejects un-updated files
-    for label, bad_pp in [
-        ("body", {"id": "bad_b", "type": "push_pull", "target": {"rect": "r_none"}, "distance": 18, "body": "b_none"}),
-        ("edge_fit", {"id": "bad_ef", "type": "push_pull", "target": {"face": {"body": ba_leg, "normal": [1, 0, 0], "point": [100, 20, 9]}},
-                      "distance": 10, "edge_fit": {"target_body": bb_leg, "face": 0}}),
-        ("resize_stock", {"id": "bad_rs", "type": "push_pull", "target": {"face": {"body": ba_leg, "normal": [1, 0, 0], "point": [100, 20, 9]}},
-                          "distance": 10, "resize_stock": True}),
-    ]:
-        refused = False
-        try:
-            m.apply(bad_pp)
-        except OpError:
-            refused = True
-        check(f"H199 push_pull with {label} refused", refused)
     import tempfile
     with tempfile.TemporaryDirectory(prefix="h199-old-") as td:
-        old_p = os.path.join(td, "old.FCStd")
-        s_old = Session(old_p, fresh=True)
-        s_old.sync([{"id": "r_o", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 50]},
-                    {"id": "nb_o", "type": "new_board", "target": {"rect": "r_o"}, "distance": 18, "body": "b_o"}])
-        s_old.save()
-        s_old.close()
-        # Inject an old push_pull+body into NapkinJournal
-        import zipfile, xml.etree.ElementTree as ET
-        with zipfile.ZipFile(old_p, "r") as zin:
-            entries = {n: zin.read(n) for n in zin.namelist()}
-        root = ET.fromstring(entries["Document.xml"])
-        mmap = root.find("./Properties/Property[@name='Meta']/Map")
-        for item in mmap.findall("Item"):
-            if item.get("key") == "NapkinJournal":
-                j_d = json.loads(item.get("value"))
-                j_d["ops"][1]["type"] = "push_pull"
-                item.set("value", json.dumps(j_d))
-        entries["Document.xml"] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
-        with zipfile.ZipFile(old_p, "w", zipfile.ZIP_DEFLATED) as zout:
-            for k, v in entries.items():
-                zout.writestr(k, v)
-        old_err = ""
-        try:
-            Session(old_p).close()
-        except OpError as e:
-            old_err = str(e)
-        check("H199 opening un-updated file rejects with OLD_FILE_MSG", old_err == OLD_FILE_MSG, old_err)
-
-        # H204: old Meta keys (from update_old_files.META_KEY_RENAMES) are rejected, then open after update_paths
-        import update_old_files as uof
-        inv_meta = {v: k for k, v in uof.META_KEY_RENAMES.items()}
-        h204_p = os.path.join(td, "old_keys.FCStd")
-        s_h204 = Session(h204_p, fresh=True)
-        s_h204.sync([{"id": "r_h", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [100, 50]},
-                     {"id": "nb_h", "type": "new_board", "target": {"rect": "r_h"}, "distance": 18, "body": "b_h"}])
-        s_h204.save()
-        s_h204.close()
-        with zipfile.ZipFile(h204_p, "r") as zin:
-            h_entries = {n: zin.read(n) for n in zin.namelist()}
-        h_root = ET.fromstring(h_entries["Document.xml"])
-        h_mmap = h_root.find("./Properties/Property[@name='Meta']/Map")
-        for item in h_mmap.findall("Item"):
-            if item.get("key") in inv_meta:
-                item.set("key", inv_meta[item.get("key")])
-        h_entries["Document.xml"] = ET.tostring(h_root, encoding="utf-8", xml_declaration=True)
-        h_csha = uof._compute_content_sha256(h_entries)
-        for item in h_mmap.findall("Item"):
-            if item.get("key") == "ShopSketchContentSha256":
-                item.set("value", h_csha)
-        h_entries["Document.xml"] = ET.tostring(h_root, encoding="utf-8", xml_declaration=True)
-        with zipfile.ZipFile(h204_p, "w", zipfile.ZIP_DEFLATED) as zout:
-            for k, v in h_entries.items():
-                zout.writestr(k, v)
-        h204_err = ""
-        try:
-            Session(h204_p).close()
-        except OpError as e:
-            h204_err = str(e)
-        check("H204 opening file with old Meta keys rejects with OLD_FILE_MSG", h204_err == OLD_FILE_MSG, h204_err)
-        uof.update_paths([h204_p], out=open(os.devnull, "w"), err=open(os.devnull, "w"))
-        s_reopen = Session(h204_p)
-        check("H204 updated file opens cleanly with its body",
-              s_reopen.rev == 1 and not s_reopen.external and any(getattr(o, "BodyId", None) == "b_h" for o in s_reopen.doc.Objects),
-              (s_reopen.rev, s_reopen.external))
-        s_reopen.close()
-
         # H345: a refused (failed) old-format op saved in a journal opens the file and marks just that op failed
         refused_p = os.path.join(td, "refused_legacy.FCStd")
         s_ref = Session(refused_p, fresh=True)
@@ -1044,11 +628,6 @@ try:
         finally:
             s_ref_open.close()
 
-    paths = op_contracts.contract_paths()
-    check("H298 contract_paths exposes creates and refers_to only for every op",
-          set(paths) == set(contracts)
-          and all(set(v) == {"creates", "refers_to"} for v in paths.values()),
-          paths.get("rect"))
 finally:
     App.closeDocument(doc.Name)
 

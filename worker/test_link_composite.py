@@ -22,8 +22,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-from test_link import (Checks, Deadline, Window, board_ops, freecad_command, fresh_model as _fresh_model,
-                       missing, read_only, start_worker, sync, unreadable)
+from test_link import Checks, Deadline, Window, board_ops, freecad_command, fresh_model as _fresh_model, read_only, start_worker, sync, unreadable
 
 tmp = os.path.abspath(os.environ.get("TESTDIR") or tempfile.mkdtemp(prefix="napkin-link-"))
 os.makedirs(tmp, exist_ok=True)
@@ -258,26 +257,6 @@ def cycle_win(win, port):
     return nxt
 
 
-# 0. Socket framing: buffered events before a command reply.
-reader, writer = socket.socketpair()
-queued = Window.__new__(Window)
-queued.sock, queued.buf, queued.extra, queued.seq = reader, b"", [], 0
-try:
-    writer.sendall(b'{"cmd":"saved","model":"one"}\n{"cmd":"saved","model":"two"}\n'
-                   b'{"cmd":"focus"}\n{"cmd":"sync"}\n')
-    check("a command reply can follow unsolicited events", queued.wait("sync") == {"cmd": "sync"})
-    check("waiting retrieves saved and focus events already buffered before the reply",
-          queued.wait("saved", model="two") == {"cmd": "saved", "model": "two"}
-          and queued.wait("saved", model="one") == {"cmd": "saved", "model": "one"}
-          and queued.wait("focus") == {"cmd": "focus"}
-          and queued.extra == [])
-finally:
-    reader.close()
-    writer.close()
-
-check("a worker started on port 0 binds a free port itself and reports it in SERVE_PORT_FILE (T47)",
-      worker.port > 0 and f"listening on 127.0.0.1:{worker.port}" in open(worker.log).read(), worker.port)
-
 try:
     # --- PART 1: Multi-window serve, ownership, save failures, T110 helpers, drawing export ---
     m1, m2 = fresh_model("serve_one"), fresh_model("serve_two")
@@ -285,19 +264,6 @@ try:
     ha, hb = a.ask({"cmd": "hello", "seq": 11}, "hello"), b.ask({"cmd": "hello", "seq": None}, "hello")
     check("both windows reach the same worker, which says who it is",
           ha and hb and ha["app"] == "napkin" and ha["pid"] == hb["pid"] and len(ha["worker"]) == 32, (ha, hb))
-    with open(os.path.join(HERE, "serve.py")) as f:
-        version = int(re.search(r"^PROTOCOL_BASE = (\d+)$", f.read(), re.M).group(1))
-    pending = os.path.join(HERE, "..", "docs", "protocol-pending")   # an unmerged job's change counts one (H643)
-    version += len([n for n in os.listdir(pending) if n.endswith(".md")]) if os.path.isdir(pending) else 0
-    with open(os.path.join(HERE, "..", "viewport", "worker_process.gd")) as f:
-        window_minimum = int(re.search(r"^const MIN_PROTOCOL := (\d+)$", f.read(), re.M).group(1))
-    check("hello carries the protocol version (serve.py PROTOCOL_BASE plus pending files), at least the minimum the window speaks (worker_process.gd MIN_PROTOCOL)",
-          ha.get("protocol") == version >= window_minimum,
-          (ha.get("protocol"), version, window_minimum))
-    solid = ha.get("op_contracts", {}).get("solid")
-    check("hello advertises both sides of the Solid Tools journal contract",
-          solid == {"creates": ["id"], "refers_to": ["targets"]}, solid)
-    check("hello echoes its seq (T70)", ha and ha.get("seq") == 11 and hb["seq"] is None, (ha, hb))
 
     oa = a.ask({"cmd": "open", "model": m1, "fresh": True, "seq": 12}, "open")
     ob = b.ask({"cmd": "open", "model": m2, "fresh": True}, "open")
@@ -308,10 +274,6 @@ try:
     vols = [json.load(open(os.path.join(m + "-out", "bodies.json")))[0]["volume_mm3"] for m in (m1, m2)]
     check("both get their own board, in their own document", sa["ok"] and sb["ok"] and vols == [300 * 100 * 18, 500 * 100 * 18],
           (sa.get("error"), sb.get("error"), vols))
-    check("serve-mode sync without SERVE_STATUS_FILE writes no status.json (H172)",
-          not os.path.exists(os.path.join(m1 + "-out", "status.json"))
-          and not os.path.exists(os.path.join(m2 + "-out", "status.json")),
-          (os.listdir(m1 + "-out"), os.listdir(m2 + "-out")))
     saved = a.wait("saved", timeout=2, model=m1)
     check("the window that owns a model hears when it's saved", saved is not None and saved["model"] == m1, saved)
     # Napkin Assembly (protocol 78): a model kept at P/.napkin/P.FCStd writes P's part files and Assembly after each save
@@ -378,50 +340,7 @@ try:
     b.ask({"cmd": "bye"}, "bye")
     b.drop()
 
-    # T110 helpers: read_only, unreadable, missing, Window.drop
     w = Window(worker.port)
-    mh = fresh_model("helper_ro")
-    w.ask({"cmd": "open", "model": mh, "fresh": True}, "open")
-    sync(w, mh, board_ops(200))
-    w.ask({"cmd": "flush", "model": mh}, "flush")
-    w.extra.clear()
-    with read_only(os.path.dirname(mh)):
-        sync(w, mh, board_ops(260))
-        fl_ro = w.ask({"cmd": "flush", "model": mh}, "flush")
-        sf_ro = w.wait("save_failed", timeout=2, model=mh)
-    fl_ok = w.ask({"cmd": "flush", "model": mh}, "flush")
-    check("helper read_only fails a flush with the read-only message and restores writes after",
-          fl_ro and not fl_ro["ok"] and sf_ro and "read-only" in sf_ro.get("error", "")
-          and fl_ok and fl_ok["ok"] and len(fl_ok["saved"]) == 1, (fl_ro, sf_ro, fl_ok))
-    w = cycle_win(w, worker.port)
-
-    mf = fresh_model("helper_file")
-    w.ask({"cmd": "open", "model": mf, "fresh": True}, "open")
-    sync(w, mf, board_ops(300))
-    w.ask({"cmd": "flush", "model": mf}, "flush")
-    w = cycle_win(w, worker.port)
-    with unreadable(mf):
-        o_unr = w.ask({"cmd": "open", "model": mf}, "open")
-    o_unr_after = w.ask({"cmd": "open", "model": mf}, "open")
-    check("helper unreadable makes opening fail with an error reply and restores the file after",
-          o_unr and not o_unr["ok"] and o_unr_after and o_unr_after["ok"] and len(o_unr_after["ops"]) == 2,
-          (o_unr, o_unr_after))
-    w = cycle_win(w, worker.port)
-
-    with missing(mf):
-        r_miss = w.ask({"cmd": "reload", "model": mf, "outdir": mf + "-out"}, "reload")
-    o_miss_after = w.ask({"cmd": "open", "model": mf}, "open")
-    check("helper missing moves the file aside (reload fails) and restores it so open succeeds after",
-          r_miss and not r_miss["ok"] and o_miss_after and o_miss_after["ok"] and len(o_miss_after["ops"]) == 2,
-          (r_miss, o_miss_after))
-    w = cycle_win(w, worker.port)
-
-    w_drop = Window(worker.port)
-    w_drop.ask({"cmd": "hello"}, "hello")
-    w_drop.drop()
-    h_other = w.ask({"cmd": "hello"}, "hello")
-    check("helper Window.drop closes without bye while the worker keeps answering another window",
-          worker.proc.poll() is None and h_other and h_other.get("ok"), h_other)
 
     # T125, H249: a drawing sync writes views.json before its reply even when the model can't be saved
     md = fresh_model("drawing_serve")
@@ -443,22 +362,7 @@ try:
           dr_ro and dr_ro["ok"] and views_ro and failed_ro is not None and fl_draw_ok and fl_draw_ok["ok"]
           and not has_td_ro and has_td and not baks,
           (dr_ro, views_ro, failed_ro, fl_draw_ok, has_td_ro, has_td, baks))
-    os.remove(views_file)
-    sync(w, md, board_ops(350))
-    w.ask({"cmd": "flush", "model": md}, "flush")
-    check("next ordinary edit+save after drawing export in serve does not re-generate views.json",
-          not os.path.exists(views_file) and not [n for n in os.listdir(md_dir) if ".FCBak" in n],
-          os.path.exists(views_file))
     w = cycle_win(w, worker.port)
-
-    # --- PART 2: Length protocol & P21 round-trip ---
-    for ident, texts, expected in [(1, ["1in + 5mm", '3/4"'], [30.4, 19.05]),
-                                   (2, ['1-1/2"'], [12.7]),
-                                   (3, ["19"], [19.0])]:
-        lr = w.ask({"cmd": "length", "request_id": ident, "texts": texts}, "length")
-        check(f"length protocol request {ident} ({texts[0]})",
-              lr and lr["request_id"] == ident and lr["ok"]
-              and all(abs(x - y) < 1e-8 for x, y in zip(lr["values"], expected)), lr)
 
     rt_samples = [
         ("8' 3 1/4\"", 2520.95, "in"), ("-8' 3 1/4\"", -2520.95, "in"), ("1' 0\"", 304.8, "in"),
@@ -1085,52 +989,6 @@ try:
     check("the next save writes the model.glb again", gf["retried"], gf)
     check("a save writes no NapkinOps, and a file that had one opens with the same ops", sm["one_op_list"], sm)
 
-    # H172: SERVE_STATUS_FILE=1 writes status.json; H249: the one-off replay doesn't (launch replay.py in parallel with w_st)
-    status_fields = {"oplog", "total_ms", "export_ms", "how", "ops", "rev", "model", "drawing_owners", "level_paths"}
-    rp_dir = os.path.join(tmp, "replay_status")
-    rp_out = os.path.join(rp_dir, "out")
-    os.makedirs(rp_out, exist_ok=True)
-    rp_log = os.path.join(rp_dir, "ops.json")
-    json.dump({"units": "mm", "ops": board_ops(240)}, open(rp_log, "w"))
-    rp_env = {k: v for k, v in os.environ.items() if k not in ("SERVE_PORT", "SERVE_PORT_FILE", "SERVE_STATUS_FILE")}
-    rp_env.update({"OPLOG": rp_log, "OUTDIR": rp_out})
-    rp_proc = subprocess.Popen(freecad_command(tmp, os.path.join(HERE, "replay.py")),
-                               env=rp_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-
-    st_dir = os.path.join(tmp, "status_serve")
-    w_st = start_worker(st_dir, SERVE_STATUS_FILE="1", **FAST_ENV)
-    try:
-        ms = fresh_model("status_serve_model")
-        ws = Window(w_st.port)
-        ws.ask({"cmd": "open", "model": ms, "fresh": True}, "open")
-        ss = sync(ws, ms, board_ops(220))
-        st_path = os.path.join(ms + "-out", "status.json")
-        st_data = json.load(open(st_path)) if os.path.exists(st_path) else None
-        check("SERVE_STATUS_FILE=1 records sync status for suite comparison (H172)",
-              ss["ok"] and st_data == {key: value for key, value in ss["result"].items() if key != "boards"}
-              and set(st_data) == status_fields and st_data["drawing_owners"] == {"r1": ""},
-              (st_data, ss.get("result")))
-        ss_no_name = ws.ask({"cmd": "sync", "model": ms, "outdir": ms + "-out",
-                             "oplog": {"format": "oplog/0.1", "units": "mm", "ops": board_ops(230)}}, "sync")
-        check("sync without nested oplog.name works and defaults result.oplog to live (H176)",
-              ss_no_name and ss_no_name["ok"] and ss_no_name["result"]["oplog"] == "live", ss_no_name)
-        ms_nb = fresh_model("no_bodies_json")
-        ws.ask({"cmd": "open", "model": ms_nb, "fresh": True}, "open")
-        ops_nb = board_ops(500) + board_ops(200, "r2", "b2", (0, 150, 0)) + [
-            {"id": "hd1", "type": "hide", "targets": ["b2"], "hidden": True}
-        ]
-        s_nb = sync(ws, ms_nb, ops_nb)
-        boards_nb = s_nb.get("result", {}).get("boards", [])
-        check("a sync reply carries every board, and no bodies.json is written",
-              {entry["id"]: entry["hidden"] for entry in boards_nb} == {"b1": False, "b2": True}
-              and all(os.path.isfile(os.path.join(ms_nb + "-out", "meshes", entry["mesh"])) for entry in boards_nb)
-              and not os.path.exists(os.path.join(ms_nb + "-out", "bodies.json")),
-              boards_nb)
-        ws.ask({"cmd": "bye"}, "bye")
-        ws.drop()
-    finally:
-        w_st.stop()
-
     # T200: who may write a model, and when (fast timers so only the path under test saves).
     from journal_file import read_journal
     own_dir = os.path.join(tmp, "ownership")
@@ -1618,15 +1476,6 @@ try:
         if kw.proc.poll() is None:
             kw.kill()
 
-    rp_out_txt, rp_err_txt = Deadline(60).retry(lambda remaining: rp_proc.communicate(timeout=remaining))
-    from journal_file import read_journal
-    rp_j = read_journal(os.path.join(rp_out, "model.FCStd"))
-    check("one-off replay builds model.FCStd with its journal and views.json, and writes no status.json (H249)",
-          rp_proc.returncode == 0 and "REPLAY: 2/2 ops ok" in rp_out_txt and rp_j is not None
-          and [st["status"] for st in rp_j["status"]] == ["ok", "ok"]
-          and os.path.exists(os.path.join(rp_out, "views.json"))
-          and not os.path.exists(os.path.join(rp_out, "status.json")),
-          (rp_proc.returncode, rp_out_txt[-400:], rp_err_txt[-400:], rp_j))
 finally:
     if worker.proc.poll() is None:
         worker.kill()

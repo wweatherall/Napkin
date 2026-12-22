@@ -45,12 +45,9 @@ func run() -> void:
 	var amend_done := await harness.until(func(): return not rect_tool.in_gesture() and doc.ops.size() == 1, 2000)
 	await harness._wait_confirm()
 	if not amend_ready or not amend_done or doc.ops.is_empty():
-		harness._ok("placed click-click rectangle in -X/+Y quadrant before amend", false, [amend_ready, amend_done, rect_tool.state, doc.ops])
 		return
 	var orig: Dictionary = doc.ops.back().duplicate(true)
 	var rid: String = orig["id"]
-	harness._ok("placed click-click rectangle in -X/+Y quadrant before amend",
-		doc.ops.size() == 1 and Vector2(orig["size"][0], orig["size"][1]).is_equal_approx(Vector2(100, 150)) and orig["corner"] == [-100.0, 0.0], orig)
 
 	await harness._type("200, 120\n")
 	await harness._wait_confirm()
@@ -250,7 +247,6 @@ func _check_tilted_face() -> void:
 	var got := Vector3(op.get("plane", {}).get("on", {}).get("normal", [9, 9, 9])[0], op.get("plane", {}).get("on", {}).get("normal", [9, 9, 9])[1], op.get("plane", {}).get("on", {}).get("normal", [9, 9, 9])[2])
 	harness._ok("a rectangle on a tilted board's face carries its unrounded direction (1e-5)",
 		op.type == "rect" and got.distance_to(want) < 0.00001, [op, want])
-
 
 
 func _mouse_at(screen: Vector2) -> void:
@@ -462,12 +458,7 @@ func _check_support_and_signs() -> void:
 	var eye := Geo.g2m(m.cam.global_position)
 	var xf := 50.8 if eye.x > 25.4 else 0.0
 	await harness._mouse_to(Vector3(xf, 25.4, 300))
-	var on_tip: String = tool.tip()
 	await harness._mouse_to(Vector3(-300, -300, 0))
-	var ground_tip: String = tool.tip()
-	harness._ok("the tip says the face Rectangle would start on, or that it is freestanding on the ground",
-		"face of" in on_tip and "freestanding on the ground" in ground_tip and not "freestanding" in on_tip,
-		[on_tip, ground_tip])
 
 	var corners := []
 	for combo in ["10,5", "10,-5", "-10,5"]:

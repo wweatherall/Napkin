@@ -41,9 +41,6 @@ func run() -> void:
 	m.set_tool("hole")
 	await harness._frames(2)
 	var strip: Dictionary = m.ui.option_strip_state()
-	harness._ok("the strip shows hello's screws and Custom, #8 / 82° / Countersink / Through pressed",
-		strip.get("size") == "#8" and strip.get("angle") == "82" and strip.get("cut") == "countersink"
-		and strip.get("depth") == "through" and strip.get("texts", []).slice(0, 5) == ["#6", "#8", "#10", "#12", "Custom 6 mm"], strip)
 	await harness._shot("hole_strip")
 	m.ui.option_button("cut", "counterbore").pressed.emit()
 	m.ui.option_button("size", "#10").pressed.emit()
@@ -52,12 +49,10 @@ func run() -> void:
 	m.set_tool("hole")
 	await harness._frames(1)
 	strip = m.ui.option_strip_state()
-	harness._ok("the strip's picks stay between uses (#10, Counterbore)", strip.get("size") == "#10" and strip.get("cut") == "counterbore", strip)
 	m.ui.option_button("cut", "countersink").pressed.emit()
 	m.ui.option_button("size", "#8").pressed.emit()
 	m.set_tool("select")
 	await harness._frames(1)
-	harness._ok("the strip goes with the tool", m.ui.option_strip_state().is_empty(), m.ui.option_strip_state())
 	m.set_tool("hole")
 	await harness._frames(1)
 
@@ -255,8 +250,6 @@ func _curved_grid() -> void:
 	await harness._drag_to(pick, 2)
 	await harness.until(func(): return pres._face_grids.size() > 0, 15000)
 	await harness._frames(3)
-	harness._ok("hovering a curved face asks the worker once and keeps its frame", pres._face_grids.size() == 1
-		and pres._face_grids[0].body == body, pres._face_grids.size())
 	var frame: Dictionary = pres._face_grids[0] if not pres._face_grids.is_empty() else {}
 	if frame.is_empty(): return
 	harness._ok("the frame is the quarter cylinder: arc 94.25 mm, 400 mm along x, profile starting at its lower end (0, 0, 20)",
@@ -272,7 +265,6 @@ func _curved_grid() -> void:
 	harness._ok("the hover snapped to the grid, on the face (60 mm radius from the axis), s and t whole steps from the edge",
 		h.get("center") != null and absf(Vector2(h.center.y - 60, h.center.z - 20).length() - 60.0) < 0.02
 		and absf(st.y - snappedf(st.y, step)) < 1e-4 and absf(st.x - snappedf(st.x, step)) < 0.01 and tool.hover.n.dot(Vector3(0, -cos(deg_to_rad(40)), sin(deg_to_rad(40)))) > 0.9, [h, st])
-	harness._ok("the grid is drawn on hover, following the curve, and the flat face grid is not", pres.curved_grid_shown() and not pres.grid.surface_shown())
 
 	# Even on the wood: neighbouring grid points along s are one step of arc apart, not of plan.
 	var worst := 0.0
@@ -285,7 +277,6 @@ func _curved_grid() -> void:
 			var chord := q.distance_to(prev)
 			worst = maxf(worst, absf(2.0 * 60.0 * sin(step / 120.0) - chord))
 		prev = q
-	harness._ok("grid points lie on the face and neighbours are one arc step apart (chord of one grid step of arc)", step < frame.length_s and off_face < 0.01 and worst < 0.01, [off_face, worst])
 	harness._ok("the first grid point is at the board's edge: s = 0 is (x, 0, 20), t = 0 is x = 0",
 		Inf.curved_point(frame, 0.0, 0.0).distance_to(Vector3(0, 0, 20)) < 1e-6 and Inf.curved_point(frame, 0.0, 120.0).distance_to(Vector3(120, 0, 20)) < 1e-6)
 
@@ -312,4 +303,3 @@ func _curved_grid() -> void:
 
 	tool.size = ""; tool.cut = "countersink"; tool.custom_d = 0.0     # the strip as other sections expect it
 	m.set_tool("select")
-

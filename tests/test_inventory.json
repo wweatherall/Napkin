@@ -847,22 +847,6 @@
       "parsed": true
     },
     {
-      "file": "viewport/test_relink_asks.gd",
-      "suite": "viewport",
-      "runner": "godot",
-      "seconds": 5.184,
-      "checks": [
-        "hidden then shown: a new inspection is asked",
-        "hidden then shown: its answer shows",
-        "outside held reconnect: Properties isn't left 'Reading properties\u2026' with no ask out",
-        "outside held: seq unchanged by the reconnect (precondition)",
-        "outside held: the length sent on the new link is answered and typed (it was not lost with the old link)",
-        "sync branch: box no longer waits after reconnect",
-        "sync branch: status not left on 'Evaluating length\u2026' after the box stopped waiting"
-      ],
-      "parsed": true
-    },
-    {
       "file": "viewport/test_render_export.gd",
       "suite": "viewport",
       "runner": "godot",
@@ -955,17 +939,6 @@
         "turning it off drops hidden boards from the selection",
         "undoing an unhide hides again at once",
         "unhidden boards are shown"
-      ],
-      "parsed": true
-    },
-    {
-      "file": "viewport/test_suite_flags.gd",
-      "suite": "viewport",
-      "runner": "godot",
-      "seconds": 4.44,
-      "checks": [
-        "every --<name>test flag the scripts pass starts the suite of that name",
-        "the scripts' flags were found (the quick suite, recorded and targeted ones)"
       ],
       "parsed": true
     },
@@ -1392,166 +1365,6 @@
       "parsed": true
     },
     {
-      "file": "worker/test_board_kinds.py",
-      "suite": "worker",
-      "runner": "freecadcmd",
-      "seconds": 38.652,
-      "checks": [
-        "a Body's and a link's Placement can be followed, a mirror's can't",
-        "a board kind that doesn't say where a feature goes raises",
-        "a board kind with no delete plan raises",
-        "a board kind with no make-unique plan raises",
-        "a board's assemblies leave out folders and definitions",
-        "a board's holders are its groups and components",
-        "a definition is not",
-        "a feature entry missing an answer can't be made",
-        "a linear station has no Placement to follow",
-        "a link is not",
-        "a loose board has no holder",
-        "a mirror is not",
-        "a non-row answers 'not a row'",
-        "a non-row is not a row",
-        "a ortho station has no Placement to follow",
-        "a plain board is_plain_body",
-        "a point station has no Placement to follow",
-        "a polar station has no Placement to follow",
-        "a polar_link station has no Placement to follow",
-        "a row kind with no entry raises",
-        "a separate piece beside an instance stacks",
-        "a station is not",
-        "an entry missing a column can't be made",
-        "an unused assembly stays",
-        "an unused board stays",
-        "an unused component stays",
-        "an unused definition goes",
-        "an unused feature goes",
-        "an unused folder stays",
-        "an unused legacy row goes",
-        "an unused linear row stays",
-        "an unused ortho row stays",
-        "an unused point row stays",
-        "an unused polar row stays",
-        "an unused polar_link row stays",
-        "an unused row's host Body stays",
-        "body detaches with _detach_row_expressions",
-        "body is deleted by _delete_board",
-        "body is refused",
-        "every board kind has a delete plan",
-        "every board kind has a detach plan",
-        "every board kind has a make-unique plan",
-        "every board kind says where a feature goes",
-        "every outside place is one BoardRef knows",
-        "linear and ortho rows become point rows off their axis",
-        "linear_station detaches with _detach_linear_station",
-        "linear_station is deleted by _delete_station",
-        "linear_station is made unique by _unique_linear_station",
-        "link detaches with _detach_row_expressions",
-        "link is deleted by _delete_board",
-        "link is made unique by _unique_link",
-        "mirror detaches with _detach_row_expressions",
-        "mirror is deleted by _delete_board",
-        "mirror is refused",
-        "only a linear row keeps a separate piece out of the stack",
-        "only a linear row nudges its own gaps",
-        "only a linear station's inside features go before the pattern",
-        "only a link or a station can be made unique",
-        "only the LinearPattern reads its position from the host",
-        "only the legacy row is not native",
-        "only the point row's stations are points",
-        "ortho_station detaches with detach_draft_member",
-        "ortho_station is deleted by _delete_station",
-        "ortho_station is made unique by _unique_draft_station",
-        "outside a linear station is after_pattern",
-        "outside a linked instance is stack",
-        "outside a loose board is None",
-        "outside a ortho station is stack",
-        "outside a piece pulled from a linear row is after_pattern",
-        "outside a piece pulled from a point row is stack",
-        "outside a point station is stack",
-        "outside a polar station is after_pattern",
-        "outside a polar_link station is stack",
-        "point_station detaches with detach_draft_member",
-        "point_station is deleted by _delete_station",
-        "point_station is made unique by _unique_draft_station",
-        "polar_link_station detaches with detach_draft_member",
-        "polar_link_station is deleted by _delete_station",
-        "polar_link_station is made unique by _unique_draft_station",
-        "polar_station detaches with detach_draft_member",
-        "polar_station is deleted by _delete_station",
-        "polar_station is made unique by _unique_draft_station",
-        "row kind legacy answers the yes/no columns",
-        "row kind legacy is a row",
-        "row kind legacy is named",
-        "row kind legacy names a station kind",
-        "row kind legacy names a step",
-        "row kind legacy names where it leaves ghosts",
-        "row kind legacy recounts if native",
-        "row kind legacy's count property is a name or the station points",
-        "row kind legacy's off_axis is a Model method or none",
-        "row kind legacy's recount is a Model method or none",
-        "row kind linear answers the yes/no columns",
-        "row kind linear is a row",
-        "row kind linear is named",
-        "row kind linear names a station kind",
-        "row kind linear names a step",
-        "row kind linear names where it leaves ghosts",
-        "row kind linear recounts if native",
-        "row kind linear's count property is a name or the station points",
-        "row kind linear's off_axis is a Model method or none",
-        "row kind linear's recount is a Model method or none",
-        "row kind ortho answers the yes/no columns",
-        "row kind ortho is a row",
-        "row kind ortho is named",
-        "row kind ortho names a station kind",
-        "row kind ortho names a step",
-        "row kind ortho names where it leaves ghosts",
-        "row kind ortho recounts if native",
-        "row kind ortho's count property is a name or the station points",
-        "row kind ortho's off_axis is a Model method or none",
-        "row kind ortho's recount is a Model method or none",
-        "row kind point answers the yes/no columns",
-        "row kind point is a row",
-        "row kind point is named",
-        "row kind point names a station kind",
-        "row kind point names a step",
-        "row kind point names where it leaves ghosts",
-        "row kind point recounts if native",
-        "row kind point's count property is a name or the station points",
-        "row kind point's off_axis is a Model method or none",
-        "row kind point's recount is a Model method or none",
-        "row kind polar answers the yes/no columns",
-        "row kind polar is a row",
-        "row kind polar is named",
-        "row kind polar names a station kind",
-        "row kind polar names a step",
-        "row kind polar names where it leaves ghosts",
-        "row kind polar recounts if native",
-        "row kind polar's count property is a name or the station points",
-        "row kind polar's off_axis is a Model method or none",
-        "row kind polar's recount is a Model method or none",
-        "row kind polar_link answers the yes/no columns",
-        "row kind polar_link is a row",
-        "row kind polar_link is named",
-        "row kind polar_link names a station kind",
-        "row kind polar_link names a step",
-        "row kind polar_link names where it leaves ghosts",
-        "row kind polar_link recounts if native",
-        "row kind polar_link's count property is a name or the station points",
-        "row kind polar_link's off_axis is a Model method or none",
-        "row kind polar_link's recount is a Model method or none",
-        "station of a legacy row is point_station",
-        "station of a linear row is linear_station",
-        "station of a ortho row is ortho_station",
-        "station of a point row is point_station",
-        "station of a polar row is polar_station",
-        "station of a polar_link row is polar_link_station",
-        "the PartDesign rows sit in a host Body",
-        "the polar rows turn",
-        "the table covers the kinds row_kind() names"
-      ],
-      "parsed": true
-    },
-    {
       "file": "worker/test_come_back.py",
       "suite": "worker",
       "runner": "freecadcmd",
@@ -1855,45 +1668,6 @@
         "the refused hole leaves nothing behind"
       ],
       "parsed": false
-    },
-    {
-      "file": "worker/test_field_audit.py",
-      "suite": "worker",
-      "runner": "freecadcmd",
-      "seconds": 3.844,
-      "checks": [
-        "AuditedDict is a dict",
-        "[] returns value",
-        "apply wrote audit record",
-        "copy reads f into shared tracker",
-        "copy returns AuditedDict",
-        "failed run with unread fields passes",
-        "failing handler raises OpError",
-        "failing handler record passes unread_fields",
-        "failing handler records failed=True",
-        "get returns value",
-        "id and type are always considered read",
-        "in records missing key too",
-        "in returns True",
-        "items() marks all keys read",
-        "json.dumps works on AuditedDict",
-        "keys() marks all keys read",
-        "main exits 0 when all fields are read",
-        "main exits 0 when unread field matches UNREAD_WHEN",
-        "main exits 1 when unread fields exist",
-        "move.targets with cut in UNREAD_WHEN passes",
-        "move.targets without cut is flagged",
-        "mutation works",
-        "one run reads h and another run of the same type doesn't -> flagged",
-        "pop returns value",
-        "setdefault returns value",
-        "successful run with unread fields is flagged",
-        "tracked individual reads",
-        "values() marks all keys read",
-        "with SERVE_FIELD_AUDIT, apply wraps op in AuditedDict",
-        "without SERVE_FIELD_AUDIT, apply passes plain op"
-      ],
-      "parsed": true
     },
     {
       "file": "worker/test_length_input.py",
@@ -2574,20 +2348,6 @@
         "wrong units rejected"
       ],
       "parsed": false
-    },
-    {
-      "file": "worker/test_protocol_spec.py",
-      "suite": "worker",
-      "runner": "python3",
-      "seconds": 35.7,
-      "checks": [
-        "hello sends the five edge-profile presets from worker/profiles.py, once (H361)",
-        "replay command is rejected as an unknown command (H176)",
-        "request 'hello': seq expected number or null (got bool)",
-        "request 'open': model expected text (missing)",
-        "the app worker checks both ways, logs the field and sends the reply anyway"
-      ],
-      "parsed": true
     },
     {
       "file": "worker/test_quantity.py",
@@ -3806,42 +3566,6 @@
       "parsed": false
     },
     {
-      "file": "worker/test_serve_dispatch.py",
-      "suite": "worker",
-      "runner": "freecadcmd",
-      "seconds": 59.764,
-      "checks": [
-        "a line that isn't JSON gets an error with cmd and seq null",
-        "a request without cmd gets the generic error reply, cmd null",
-        "a request without seq is answered with seq null",
-        "a second window claiming an owned model gets the owner back, and nothing changes",
-        "a second window opening an owned model is refused with already_open",
-        "a stale seq comes back exactly as sent, after a newer one",
-        "a sync on a model the window doesn't own (another has it) is refused",
-        "a window claims a free model",
-        "a window taking a free model lets go of the one it had",
-        "an error reply echoes a stale seq too",
-        "an unknown cmd gets the generic error reply with its cmd and seq",
-        "and the model it left is free for another window",
-        "and the owning window is told to come forward",
-        "bye answers with nothing to save and lets go of the window's models",
-        "claim_or_refuse names the model another window has",
-        "every request in protocol_spec has a handler, and every handler a request",
-        "inspect_properties on another window's model is refused, keeping its request_id",
-        "keep_mine on another window's model is refused",
-        "no refusal moved the model",
-        "quit asks the loop to stop",
-        "reload on another window's model is refused",
-        "reply_seq echoes the request's seq",
-        "reply_seq is null without one, or without a request",
-        "set_units on another window's model is refused",
-        "the last window's quit stops the worker",
-        "the owner claiming its own model again keeps it",
-        "the refused open made no session"
-      ],
-      "parsed": true
-    },
-    {
       "file": "worker/test_tape_formulas.py",
       "suite": "worker",
       "runner": "freecadcmd",
@@ -4569,10 +4293,6 @@
     {
       "name": "Arc declares order 38",
       "file": "viewport/test_tools.gd"
-    },
-    {
-      "name": "AuditedDict is a dict",
-      "file": "worker/test_field_audit.py"
     },
     {
       "name": "B's own open reply counts",
@@ -5803,10 +5523,6 @@
       "file": "viewport/test_preferences.gd"
     },
     {
-      "name": "[] returns value",
-      "file": "worker/test_field_audit.py"
-    },
-    {
       "name": "_build_gui_document leaves undo state untouched",
       "file": "worker/test_undo_untouched.py"
     },
@@ -6013,10 +5729,6 @@
     {
       "name": "a .shopsketch.json sidecar is renamed, its format, ops, dropped and id_owners updated, and folded in",
       "file": "worker/test_update_old_files.py"
-    },
-    {
-      "name": "a Body's and a link's Placement can be followed, a mirror's can't",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "a CJK name is cut to its card as the font draws it, never inside a letter",
@@ -6299,32 +6011,12 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "a board kind that doesn't say where a feature goes raises",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "a board kind with no delete plan raises",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "a board kind with no make-unique plan raises",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "a board step's ops are untagged before the journal sees them",
       "file": "worker/test_quantity.py"
     },
     {
       "name": "a board tied to another (T334) keeps the tie's value in its own file and recomputes cleanly",
       "file": "worker/test_project_files.py"
-    },
-    {
-      "name": "a board's assemblies leave out folders and definitions",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "a board's holders are its groups and components",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "a bool is not a number",
@@ -6451,10 +6143,6 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "a definition is not",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "a degenerated edge's run is empty",
       "file": "worker/test_mesh_edges.py"
     },
@@ -6525,10 +6213,6 @@
     {
       "name": "a failed sync while waiting on an outside save does not auto-reload or close the question",
       "file": "viewport/test_document.gd"
-    },
-    {
-      "name": "a feature entry missing an answer can't be made",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "a file changed outside Napkin is set aside, not written over, and so are ones dropped into parts/",
@@ -6715,18 +6399,6 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "a line that isn't JSON gets an error with cmd and seq null",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
-      "name": "a linear station has no Placement to follow",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "a link is not",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "a list of tagged lengths is untagged item by item",
       "file": "worker/test_quantity.py"
     },
@@ -6737,10 +6409,6 @@
     {
       "name": "a long part name is cut to its card's width with an ellipsis, so labels don't run into the next card",
       "file": "worker/test_drawing_sheet.py"
-    },
-    {
-      "name": "a loose board has no holder",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "a loose board has nothing to enter",
@@ -6761,10 +6429,6 @@
     {
       "name": "a mirror across a sloped plane (a face at 45 degrees) keeps the volume",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "a mirror is not",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "a mirror of that mirror lands across its plane",
@@ -6843,24 +6507,12 @@
       "file": "viewport/test_quantity.gd"
     },
     {
-      "name": "a non-row answers 'not a row'",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "a non-row is not a row",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "a nonzero plain number still can't be added to a length",
       "file": "viewport/test_quantity.gd"
     },
     {
       "name": "a number FreeCAD would wrap round is refused",
       "file": "worker/test_quantity.py"
-    },
-    {
-      "name": "a ortho station has no Placement to follow",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "a part file another window has open is linked to, not closed",
@@ -6887,10 +6539,6 @@
       "file": "worker/test_project_files.py"
     },
     {
-      "name": "a plain board is_plain_body",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "a plain number does",
       "file": "worker/test_quantity.py"
     },
@@ -6903,20 +6551,8 @@
       "file": "worker/test_face_grid.py"
     },
     {
-      "name": "a point station has no Placement to follow",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "a polar row made from an end board leaves the reading alone",
       "file": "worker/test_tape_links.py"
-    },
-    {
-      "name": "a polar station has no Placement to follow",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "a polar_link station has no Placement to follow",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "a polygon fully reaching a sloped face touches it at its far point",
@@ -7059,14 +6695,6 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "a request without cmd gets the generic error reply, cmd null",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
-      "name": "a request without seq is answered with seq null",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
       "name": "a retried reload on a new worker after a crash drops post-rev ops and keeps the rev",
       "file": "worker/test_link_composite.py"
     },
@@ -7085,10 +6713,6 @@
     {
       "name": "a rounded edge's face has a ruled frame",
       "file": "worker/test_face_grid.py"
-    },
-    {
-      "name": "a row kind with no entry raises",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "a row of copies is one part file, placed once per copy",
@@ -7151,20 +6775,8 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "a second window claiming an owned model gets the owner back, and nothing changes",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
-      "name": "a second window opening an owned model is refused with already_open",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
       "name": "a selection exports only those boards",
       "file": "worker/test_export.py"
-    },
-    {
-      "name": "a separate piece beside an instance stacks",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "a share that is not one plain number says so, and keeps the link",
@@ -7207,14 +6819,6 @@
       "file": "viewport/test_properties_controller.gd"
     },
     {
-      "name": "a stale seq comes back exactly as sent, after a newer one",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
-      "name": "a station is not",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "a successful reload replaces the accepted board snapshot before the next sync",
       "file": "viewport/test_document.gd"
     },
@@ -7225,10 +6829,6 @@
     {
       "name": "a sync answer can't pass for the reload's",
       "file": "viewport/test_document.gd"
-    },
-    {
-      "name": "a sync on a model the window doesn't own (another has it) is refused",
-      "file": "worker/test_serve_dispatch.py"
     },
     {
       "name": "a sync on another window's model is refused too",
@@ -7347,16 +6947,8 @@
       "file": "worker/test_face_grid.py"
     },
     {
-      "name": "a window claims a free model",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
       "name": "a window leaving says bye (its model saved and let go)",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "a window taking a free model lets go of the one it had",
-      "file": "worker/test_serve_dispatch.py"
     },
     {
       "name": "a window that dies mid-request doesn't take the worker, or another window's unsaved work, with it",
@@ -7711,10 +7303,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "an entry missing a column can't be made",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "an error answer ends the wait",
       "file": "viewport/test_length_asks.gd"
     },
@@ -7725,10 +7313,6 @@
     {
       "name": "an error reply arriving mid-sync isn't shown",
       "file": "viewport/test_properties_asks.gd"
-    },
-    {
-      "name": "an error reply echoes a stale seq too",
-      "file": "worker/test_serve_dispatch.py"
     },
     {
       "name": "an export that can't land fails the run and clears the scratch outputs",
@@ -7811,10 +7395,6 @@
       "file": "worker/test_quantity.py"
     },
     {
-      "name": "an unknown cmd gets the generic error reply with its cmd and seq",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
       "name": "an unknown count slides the bar, never a made-up percentage",
       "file": "viewport/test_render_export.gd"
     },
@@ -7851,58 +7431,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "an unused assembly stays",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "an unused board stays",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "an unused component stays",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "an unused definition goes",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "an unused feature goes",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "an unused folder stays",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "an unused legacy row goes",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "an unused linear row stays",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "an unused ortho row stays",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "an unused point row stays",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "an unused polar row stays",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "an unused polar_link row stays",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "an unused row's host Body stays",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "and no outside save is reported for our own save",
       "file": "worker/test_link_composite.py"
     },
@@ -7929,14 +7457,6 @@
     {
       "name": "and the landed action FreeCAD's save lacks is dropped",
       "file": "viewport/test_document.gd"
-    },
-    {
-      "name": "and the model it left is free for another window",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
-      "name": "and the owning window is told to come forward",
-      "file": "worker/test_serve_dispatch.py"
     },
     {
       "name": "and the window that has it is asked to come forward",
@@ -7985,10 +7505,6 @@
     {
       "name": "appearance.gd has no main.gd reference in its code",
       "file": "viewport/test_tool_context.gd"
-    },
-    {
-      "name": "apply wrote audit record",
-      "file": "worker/test_field_audit.py"
     },
     {
       "name": "arc facets use the circle's angular density",
@@ -8503,18 +8019,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "body detaches with _detach_row_expressions",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "body is deleted by _delete_board",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "body is refused",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "bookcase: bodies.json: every board appears once",
       "file": "worker/test_scenario.py"
     },
@@ -8717,10 +8221,6 @@
     {
       "name": "busy drawing requests coalesce with latest edits into the follow-up",
       "file": "viewport/test_document.gd"
-    },
-    {
-      "name": "bye answers with nothing to save and lets go of the window's models",
-      "file": "worker/test_serve_dispatch.py"
     },
     {
       "name": "bye on an unsaved model saves it before another window can open it, and the worker hangs up",
@@ -8945,10 +8445,6 @@
     {
       "name": "circular boundary split: preview stays on plane and has the same area",
       "file": "viewport/test_regions.gd"
-    },
-    {
-      "name": "claim_or_refuse names the model another window has",
-      "file": "worker/test_serve_dispatch.py"
     },
     {
       "name": "clear_stale removes what exists and skips empty or missing paths",
@@ -9177,14 +8673,6 @@
     {
       "name": "copy a whole assembly: a new assembly of linked copies: the copy is its own assembly",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "copy reads f into shared tracker",
-      "file": "worker/test_field_audit.py"
-    },
-    {
-      "name": "copy returns AuditedDict",
-      "file": "worker/test_field_audit.py"
     },
     {
       "name": "copy the 5th hole into a row of 4: 3 more holes, listed under its op",
@@ -10087,32 +9575,12 @@
       "file": "viewport/test_quantity.gd"
     },
     {
-      "name": "every --<name>test flag the scripts pass starts the suite of that name",
-      "file": "viewport/test_suite_flags.gd"
-    },
-    {
       "name": "every board in the model is placed in the Assembly where the model has it",
       "file": "worker/test_project_files.py"
     },
     {
       "name": "every board is its own object, the linked copy included",
       "file": "worker/test_export.py"
-    },
-    {
-      "name": "every board kind has a delete plan",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "every board kind has a detach plan",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "every board kind has a make-unique plan",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "every board kind says where a feature goes",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "every edge point lies on the board's box",
@@ -10127,16 +9595,8 @@
       "file": "worker/test_mesh_edges.py"
     },
     {
-      "name": "every outside place is one BoardRef knows",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "every request for a model another window has is refused and changes nothing, inspect included",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "every request in protocol_spec has a handler, and every handler a request",
-      "file": "worker/test_serve_dispatch.py"
     },
     {
       "name": "every scratch output is in OUTDIR and no stage folder is left",
@@ -10253,22 +9713,6 @@
     {
       "name": "failed reload leaves the outside file intact",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "failed run with unread fields passes",
-      "file": "worker/test_field_audit.py"
-    },
-    {
-      "name": "failing handler raises OpError",
-      "file": "worker/test_field_audit.py"
-    },
-    {
-      "name": "failing handler record passes unread_fields",
-      "file": "worker/test_field_audit.py"
-    },
-    {
-      "name": "failing handler records failed=True",
-      "file": "worker/test_field_audit.py"
     },
     {
       "name": "feet and a fraction (1' 1/2\")",
@@ -10787,10 +10231,6 @@
       "file": "worker/test_properties.py"
     },
     {
-      "name": "get returns value",
-      "file": "worker/test_field_audit.py"
-    },
-    {
       "name": "git failing / non-git -> full",
       "file": "tools/test_test_scope.py"
     },
@@ -10911,10 +10351,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "hello sends the five edge-profile presets from worker/profiles.py, once (H361)",
-      "file": "worker/test_protocol_spec.py"
-    },
-    {
       "name": "helper Window.drop closes without bye while the worker keeps answering another window",
       "file": "worker/test_link_composite.py"
     },
@@ -10977,14 +10413,6 @@
     {
       "name": "hidden panel: the latest ask's reply ends the ask (waiting false)",
       "file": "viewport/test_reconnect_asks.gd"
-    },
-    {
-      "name": "hidden then shown: a new inspection is asked",
-      "file": "viewport/test_relink_asks.gd"
-    },
-    {
-      "name": "hidden then shown: its answer shows",
-      "file": "viewport/test_relink_asks.gd"
     },
     {
       "name": "hide a board that doesn't exist (refused): back to the fixture by undo",
@@ -11111,10 +10539,6 @@
       "file": "worker/test_come_back.py"
     },
     {
-      "name": "id and type are always considered read",
-      "file": "worker/test_field_audit.py"
-    },
-    {
       "name": "idle after the sync asks again",
       "file": "viewport/test_properties_asks.gd"
     },
@@ -11129,14 +10553,6 @@
     {
       "name": "importing session no longer changes the preference",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "in records missing key too",
-      "file": "worker/test_field_audit.py"
-    },
-    {
-      "name": "in returns True",
-      "file": "worker/test_field_audit.py"
     },
     {
       "name": "inches as decimals 0.001 keeps 1/8\" = 0.125\"",
@@ -11225,10 +10641,6 @@
     {
       "name": "inspect_properties carries model, seq, request_id and body",
       "file": "viewport/test_properties_asks.gd"
-    },
-    {
-      "name": "inspect_properties on another window's model is refused, keeping its request_id",
-      "file": "worker/test_serve_dispatch.py"
     },
     {
       "name": "inspecting a free model answers with its properties and takes the model for that window",
@@ -11531,10 +10943,6 @@
       "file": "worker/test_drawing_sheet.py"
     },
     {
-      "name": "items() marks all keys read",
-      "file": "worker/test_field_audit.py"
-    },
-    {
       "name": "its actions carry on landing, and no reload follows",
       "file": "viewport/test_document.gd"
     },
@@ -11545,18 +10953,6 @@
     {
       "name": "its ops count as confirmed",
       "file": "viewport/test_document.gd"
-    },
-    {
-      "name": "json.dumps works on AuditedDict",
-      "file": "worker/test_field_audit.py"
-    },
-    {
-      "name": "keep_mine on another window's model is refused",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
-      "name": "keys() marks all keys read",
-      "file": "worker/test_field_audit.py"
     },
     {
       "name": "label edit succeeds",
@@ -11695,22 +11091,6 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
-      "name": "linear and ortho rows become point rows off their axis",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "linear_station detaches with _detach_linear_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "linear_station is deleted by _delete_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "linear_station is made unique by _unique_linear_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "lines preserve drawings without solids: back to the fixture by undo",
       "file": "worker/test_scenario.py"
     },
@@ -11733,18 +11113,6 @@
     {
       "name": "link back with a request lost in flight: send the model again",
       "file": "viewport/test_document.gd"
-    },
-    {
-      "name": "link detaches with _detach_row_expressions",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "link is deleted by _delete_board",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "link is made unique by _unique_link",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "linked expression succeeds",
@@ -11801,18 +11169,6 @@
     {
       "name": "main clean (no changed files) -> full",
       "file": "tools/test_test_scope.py"
-    },
-    {
-      "name": "main exits 0 when all fields are read",
-      "file": "worker/test_field_audit.py"
-    },
-    {
-      "name": "main exits 0 when unread field matches UNREAD_WHEN",
-      "file": "worker/test_field_audit.py"
-    },
-    {
-      "name": "main exits 1 when unread fields exist",
-      "file": "worker/test_field_audit.py"
     },
     {
       "name": "main staged tools/lanes.py only -> tools",
@@ -12015,20 +11371,8 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "mirror detaches with _detach_row_expressions",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "mirror grain reflected into world frame",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "mirror is deleted by _delete_board",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "mirror is refused",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "mirror preview draws the ghost, plane and perimeter for axis -1",
@@ -12261,14 +11605,6 @@
     {
       "name": "move two mirrors sharing a source: shared original moves once",
       "file": "worker/test_scenario.py"
-    },
-    {
-      "name": "move.targets with cut in UNREAD_WHEN passes",
-      "file": "worker/test_field_audit.py"
-    },
-    {
-      "name": "move.targets without cut is flagged",
-      "file": "worker/test_field_audit.py"
     },
     {
       "name": "move: accepts a legacy single assembly copy id",
@@ -12643,10 +11979,6 @@
       "file": "viewport/test_preferences.gd"
     },
     {
-      "name": "mutation works",
-      "file": "worker/test_field_audit.py"
-    },
-    {
       "name": "narrow distinct parallel lines: area",
       "file": "viewport/test_regions.gd"
     },
@@ -12801,10 +12133,6 @@
     {
       "name": "no project is named parts or starts with a dot (its files would hide among a project's own)",
       "file": "worker/test_project_files.py"
-    },
-    {
-      "name": "no refusal moved the model",
-      "file": "worker/test_serve_dispatch.py"
     },
     {
       "name": "no renderer with a destination fails and leaves the destination's files alone",
@@ -13023,10 +12351,6 @@
       "file": "worker/test_quantity.py"
     },
     {
-      "name": "one run reads h and another run of the same type doesn't -> flagged",
-      "file": "worker/test_field_audit.py"
-    },
-    {
       "name": "one undo removes all Pockets and restores the drawing",
       "file": "worker/test_partdesign_bodies.py"
     },
@@ -13043,40 +12367,12 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "only a linear row keeps a separate piece out of the stack",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "only a linear row nudges its own gaps",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "only a linear station's inside features go before the pattern",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "only a link or a station can be made unique",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "only explicitly snapped arc ends bridge the source boundary",
       "file": "viewport/test_regions.gd"
     },
     {
       "name": "only push_pull, new_board and resize_stock run the filter before recording",
       "file": "viewport/test_tool_context.gd"
-    },
-    {
-      "name": "only the LinearPattern reads its position from the host",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "only the legacy row is not native",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "only the point row's stations are points",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "only the submitted profile target changes on forced rejection",
@@ -13175,18 +12471,6 @@
       "file": "worker/test_scenario.py"
     },
     {
-      "name": "ortho_station detaches with detach_draft_member",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "ortho_station is deleted by _delete_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "ortho_station is made unique by _unique_draft_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "other way: follows the face (the face comes 10 nearer, the cut 2.5 shallower)",
       "file": "worker/test_linked_values.py"
     },
@@ -13199,56 +12483,8 @@
       "file": "worker/test_linked_values.py"
     },
     {
-      "name": "outside a linear station is after_pattern",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "outside a linked instance is stack",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "outside a loose board is None",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "outside a ortho station is stack",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "outside a piece pulled from a linear row is after_pattern",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "outside a piece pulled from a point row is stack",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "outside a point station is stack",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "outside a polar station is after_pattern",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "outside a polar_link station is stack",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "outside face has no region",
       "file": "viewport/test_regions.gd"
-    },
-    {
-      "name": "outside held reconnect: Properties isn't left 'Reading properties\u2026' with no ask out",
-      "file": "viewport/test_relink_asks.gd"
-    },
-    {
-      "name": "outside held: seq unchanged by the reconnect (precondition)",
-      "file": "viewport/test_relink_asks.gd"
-    },
-    {
-      "name": "outside held: the length sent on the new link is answered and typed (it was not lost with the old link)",
-      "file": "viewport/test_relink_asks.gd"
     },
     {
       "name": "outside reload: length_pending is cleared once its answer came",
@@ -13583,44 +12819,8 @@
       "file": "worker/test_come_back.py"
     },
     {
-      "name": "point_station detaches with detach_draft_member",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "point_station is deleted by _delete_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "point_station is made unique by _unique_draft_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "pointing at nothing says so",
       "file": "viewport/test_selection.gd"
-    },
-    {
-      "name": "polar_link_station detaches with detach_draft_member",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "polar_link_station is deleted by _delete_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "polar_link_station is made unique by _unique_draft_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "polar_station detaches with detach_draft_member",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "polar_station is deleted by _delete_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "polar_station is made unique by _unique_draft_station",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "polygon reused for a second board: accepted",
@@ -13701,10 +12901,6 @@
     {
       "name": "polygon: sides > 64 (max) is rejected",
       "file": "worker/test_op_contracts.py"
-    },
-    {
-      "name": "pop returns value",
-      "file": "worker/test_field_audit.py"
     },
     {
       "name": "position: C goes to B's near side",
@@ -13965,10 +13161,6 @@
     {
       "name": "quick, full and gate keep their final summaries (main, TMPDIR=custom temp)",
       "file": "tools/test_featuretest.py"
-    },
-    {
-      "name": "quit asks the loop to stop",
-      "file": "worker/test_serve_dispatch.py"
     },
     {
       "name": "quit from the last window stops the worker",
@@ -15219,10 +14411,6 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "reload on another window's model is refused",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
       "name": "reload takes the units in FreeCAD's file",
       "file": "worker/test_link_composite.py"
     },
@@ -15415,32 +14603,12 @@
       "file": "worker/test_link_composite.py"
     },
     {
-      "name": "replay command is rejected as an unknown command (H176)",
-      "file": "worker/test_protocol_spec.py"
-    },
-    {
       "name": "replies in reverse order: only the latest ask's shows",
       "file": "viewport/test_properties_asks.gd"
     },
     {
       "name": "replies neither resend the queued add nor re-emit op_added",
       "file": "viewport/test_document.gd"
-    },
-    {
-      "name": "reply_seq echoes the request's seq",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
-      "name": "reply_seq is null without one, or without a request",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
-      "name": "request 'hello': seq expected number or null (got bool)",
-      "file": "worker/test_protocol_spec.py"
-    },
-    {
-      "name": "request 'open': model expected text (missing)",
-      "file": "worker/test_protocol_spec.py"
     },
     {
       "name": "request_id 1 (String) is not the answer",
@@ -15625,246 +14793,6 @@
     {
       "name": "rounding down: 89.96 mm at 0.1 shows ~89.9 mm, an exact length (or one a float hair under) unchanged",
       "file": "viewport/test_units.gd"
-    },
-    {
-      "name": "row kind legacy answers the yes/no columns",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind legacy is a row",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind legacy is named",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind legacy names a station kind",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind legacy names a step",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind legacy names where it leaves ghosts",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind legacy recounts if native",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind legacy's count property is a name or the station points",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind legacy's off_axis is a Model method or none",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind legacy's recount is a Model method or none",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind linear answers the yes/no columns",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind linear is a row",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind linear is named",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind linear names a station kind",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind linear names a step",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind linear names where it leaves ghosts",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind linear recounts if native",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind linear's count property is a name or the station points",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind linear's off_axis is a Model method or none",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind linear's recount is a Model method or none",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind ortho answers the yes/no columns",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind ortho is a row",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind ortho is named",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind ortho names a station kind",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind ortho names a step",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind ortho names where it leaves ghosts",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind ortho recounts if native",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind ortho's count property is a name or the station points",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind ortho's off_axis is a Model method or none",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind ortho's recount is a Model method or none",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind point answers the yes/no columns",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind point is a row",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind point is named",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind point names a station kind",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind point names a step",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind point names where it leaves ghosts",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind point recounts if native",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind point's count property is a name or the station points",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind point's off_axis is a Model method or none",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind point's recount is a Model method or none",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar answers the yes/no columns",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar is a row",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar is named",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar names a station kind",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar names a step",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar names where it leaves ghosts",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar recounts if native",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar's count property is a name or the station points",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar's off_axis is a Model method or none",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar's recount is a Model method or none",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar_link answers the yes/no columns",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar_link is a row",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar_link is named",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar_link names a station kind",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar_link names a step",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar_link names where it leaves ghosts",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar_link recounts if native",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar_link's count property is a name or the station points",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar_link's off_axis is a Model method or none",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "row kind polar_link's recount is a Model method or none",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "row of 40: O(1) object count (<= 15 objects) and 40 boards",
@@ -16083,10 +15011,6 @@
       "file": "worker/test_op_contracts.py"
     },
     {
-      "name": "set_units on another window's model is refused",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
       "name": "set_units refuses an unknown units spec",
       "file": "worker/test_link_composite.py"
     },
@@ -16097,10 +15021,6 @@
     {
       "name": "set_units succeeds and advances anticipated rev",
       "file": "worker/test_link_composite.py"
-    },
-    {
-      "name": "setdefault returns value",
-      "file": "worker/test_field_audit.py"
     },
     {
       "name": "settled: idle",
@@ -16343,30 +15263,6 @@
       "file": "tools/test_featuretest.py"
     },
     {
-      "name": "station of a legacy row is point_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "station of a linear row is linear_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "station of a ortho row is ortho_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "station of a point row is point_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "station of a polar row is polar_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
-      "name": "station of a polar_link row is polar_link_station",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "status.json upgrades only body-creating push_pull",
       "file": "worker/test_update_old_files.py"
     },
@@ -16427,10 +15323,6 @@
       "file": "worker/test_quantity.py"
     },
     {
-      "name": "successful run with unread fields is flagged",
-      "file": "worker/test_field_audit.py"
-    },
-    {
       "name": "sum() of lengths works",
       "file": "worker/test_quantity.py"
     },
@@ -16453,14 +15345,6 @@
     {
       "name": "switching models forgets the old model's failed save",
       "file": "viewport/test_document.gd"
-    },
-    {
-      "name": "sync branch: box no longer waits after reconnect",
-      "file": "viewport/test_relink_asks.gd"
-    },
-    {
-      "name": "sync branch: status not left on 'Evaluating length\u2026' after the box stopped waiting",
-      "file": "viewport/test_relink_asks.gd"
     },
     {
       "name": "sync sends the whole op list with its seq",
@@ -16587,10 +15471,6 @@
       "file": "worker/test_partdesign_bodies.py"
     },
     {
-      "name": "the PartDesign rows sit in a host Body",
-      "file": "worker/test_board_kinds.py"
-    },
-    {
       "name": "the actions saved after the revision FreeCAD opened are dropped",
       "file": "worker/test_link_composite.py"
     },
@@ -16601,10 +15481,6 @@
     {
       "name": "the answer says where FreeCAD's file went and the save landed",
       "file": "viewport/test_document.gd"
-    },
-    {
-      "name": "the app worker checks both ways, logs the field and sends the reply anyway",
-      "file": "worker/test_protocol_spec.py"
     },
     {
       "name": "the bar follows the samples",
@@ -16707,10 +15583,6 @@
       "file": "viewport/test_render_export.gd"
     },
     {
-      "name": "the last window's quit stops the worker",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
       "name": "the line is FreeCAD's: its longer side, no extra board",
       "file": "worker/test_outside_branch.py"
     },
@@ -16767,10 +15639,6 @@
       "file": "viewport/test_document.gd"
     },
     {
-      "name": "the owner claiming its own model again keeps it",
-      "file": "worker/test_serve_dispatch.py"
-    },
-    {
       "name": "the pending actions land before the outside-save notification",
       "file": "worker/test_link_composite.py"
     },
@@ -16781,10 +15649,6 @@
     {
       "name": "the picture is opened when Blender is done",
       "file": "viewport/test_render_export.gd"
-    },
-    {
-      "name": "the polar rows turn",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "the polyline is dense enough that its chords hug the arc (sag under 0.01 mm)",
@@ -16805,10 +15669,6 @@
     {
       "name": "the refused hole leaves nothing behind",
       "file": "worker/test_face_grid.py"
-    },
-    {
-      "name": "the refused open made no session",
-      "file": "worker/test_serve_dispatch.py"
     },
     {
       "name": "the rejected draft survives confirmation until rollback",
@@ -16859,10 +15719,6 @@
       "file": "worker/test_export.py"
     },
     {
-      "name": "the scripts' flags were found (the quick suite, recorded and targeted ones)",
-      "file": "viewport/test_suite_flags.gd"
-    },
-    {
       "name": "the second of two queued Moves is the one picked",
       "file": "viewport/test_reconcile.gd"
     },
@@ -16881,10 +15737,6 @@
     {
       "name": "the stuck sync's late answer then counts for nothing",
       "file": "viewport/test_document.gd"
-    },
-    {
-      "name": "the table covers the kinds row_kind() names",
-      "file": "worker/test_board_kinds.py"
     },
     {
       "name": "the test changes the saved file without changing its size or time",
@@ -17077,10 +15929,6 @@
     {
       "name": "tools/ declares Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Move in that order",
       "file": "viewport/test_tools.gd"
-    },
-    {
-      "name": "tracked individual reads",
-      "file": "worker/test_field_audit.py"
     },
     {
       "name": "trig across kinds passes: 1 rad in a angle cell",
@@ -17867,10 +16715,6 @@
       "file": "worker/test_drawing_sheet.py"
     },
     {
-      "name": "values() marks all keys read",
-      "file": "worker/test_field_audit.py"
-    },
-    {
       "name": "view labels and the isometric's note",
       "file": "worker/test_drawing_sheet.py"
     },
@@ -18003,10 +16847,6 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
-      "name": "with SERVE_FIELD_AUDIT, apply wraps op in AuditedDict",
-      "file": "worker/test_field_audit.py"
-    },
-    {
       "name": "with TMPDIR unset the main gate and its children keep their original defaults",
       "file": "tools/test_featuretest.py"
     },
@@ -18041,10 +16881,6 @@
     {
       "name": "with_precision switches rounding within format",
       "file": "viewport/test_units.gd"
-    },
-    {
-      "name": "without SERVE_FIELD_AUDIT, apply passes plain op",
-      "file": "worker/test_field_audit.py"
     },
     {
       "name": "won't undo past an outside edit (no silent loss; merge is stage 2)",

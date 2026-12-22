@@ -27,12 +27,6 @@ func run() -> void:
 	var copy_b: String = row[2]
 	m.set_tool("push")
 	await harness._drag_to(Vector3(325, 25, 18), 4)
-	harness._ok("hovering a copy from outside omits the shared-edit hint",
-		m.sel.siblings_of(copy_b).size() == 3 and not m.ui_tip.text.contains("changes 4 linked boards"),
-		[m.sel.hover_body, m.sel.siblings_of(copy_b), m.ui_tip.text])
-	harness._ok("from outside the row Push/Pull's tip says it adds to this board only and how to reach every copy",
-		m.ui_tip.text.contains("adds to this board only") and m.ui_tip.text.contains("double-click into the row")
-			and not m.ui_tip.text.contains("linked boards"), m.ui_tip.text)
 	await harness._view(Vector3(350, 25, 18), -25, -50, 0.8)          # close enough that the start isn't within snapping range
 	await harness._rect(Vector3(338, 18, 18), Vector3(358, 38, 18), "20,20")
 	await harness._push(Vector3(348, 28, 18), Vector3(348, 28, 8), "-18")
@@ -347,7 +341,6 @@ func _component_row() -> void:
 	harness._ok("I82(b) double-click enters the picked copy and tints all five siblings",
 		m.sel.context == "component:" + member and m.sel.in_context(member) and row.all(func(b):
 			return b == member or m.bodies_root.get_node(b).material_override == m.mat_sibling), m.sel.context)
-	harness._ok("I82 original outline is on the first board", _outline_on(original))
 
 	await harness._view(end, 65, -22, 0.7)
 	await _edit_end(end, true)
@@ -409,11 +402,9 @@ func _component_row() -> void:
 		m.sel.context == "component:" + third and _outline_on(member), m.sel.context_source())
 	await harness._key_cmd(KEY_Z)
 	await harness._wait_wave()
-	harness._ok("I82(f) Undo restores the original outline inside the component", _outline_on(original))
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Esc from the survivor's component returns to its array", m.sel.context == "row:" + original)
 	await harness._key(KEY_ESCAPE)
-	harness._ok("I82 original outline clears on leaving the array", m.pres.selection_view._source_outline.mesh == null)
 
 
 	# Leave the vacated slot in the model via a real off-axis move (A55), then enter and leave its row.
@@ -426,10 +417,7 @@ func _component_row() -> void:
 	await harness._view(Vector3(175, 25, 18), 0, -80, 1.4)
 	await harness._double_click_at(Vector3(75, 32, 18))
 	outline = m.pres.selection_view.empty_slots_node
-	var shown = m.sel.context == "row:" + original and outline != null and outline.mesh != null
 	await harness._key(KEY_ESCAPE)
-	harness._ok("A47 a vacant slot has a dashed outline only inside its array",
-		outside and shown and outline.mesh == null, m.sel.context)
 
 
 func _right_click_at(p_model: Vector3) -> void:
@@ -466,14 +454,7 @@ func _right_click_unique() -> void:
 	await _right_click_at(Vector3(350, 25, 18))
 	var menu: PopupMenu = m.menus.view_menu
 	var first_text := menu.get_item_text(0) if menu != null and menu.item_count > 0 else ""
-	var first_disabled := menu.is_item_disabled(0) if menu != null and menu.item_count > 0 else false
-	var delete_idx := _view_menu_index("delete")
 	var unique_idx := _view_menu_index("unique")
-	harness._ok("H697 right-clicking a row member from outside shows a greyed row header and Make unique after Delete",
-		menu != null and menu.visible
-		and first_disabled and first_text.begins_with("Row of 4 linked ") and first_text.contains("double-click to pick one")
-		and delete_idx >= 0 and unique_idx == delete_idx + 1 and not menu.is_item_disabled(unique_idx),
-		[first_text, first_disabled, delete_idx, unique_idx])
 
 	var unique_id := menu.get_item_id(unique_idx)
 	menu.hide()
@@ -492,10 +473,6 @@ func _right_click_unique() -> void:
 	await _right_click_at(Vector3(350, 25, 18))
 	first_text = menu.get_item_text(0)
 	unique_idx = _view_menu_index("unique")
-	harness._ok("H697 right-clicking a unique board still in a row omits 'linked' and greys Make unique with its reason",
-		not first_text.contains("linked") and unique_idx >= 0 and menu.is_item_disabled(unique_idx)
-		and menu.get_item_text(unique_idx).contains("has no copies"),
-		[first_text, menu.get_item_text(unique_idx) if unique_idx >= 0 else ""])
 	menu.hide()
 
 	# Empty space: no row header, Make unique greyed with its reason
@@ -503,9 +480,6 @@ func _right_click_unique() -> void:
 	await _right_click_at(Vector3(275, 250, 0))
 	first_text = menu.get_item_text(0)
 	unique_idx = _view_menu_index("unique")
-	harness._ok("H697 right-clicking empty space has no row header and greys Make unique",
-		not first_text.begins_with("Row of ") and unique_idx >= 0 and menu.is_item_disabled(unique_idx),
-		[first_text, menu.get_item_text(unique_idx) if unique_idx >= 0 else ""])
 	menu.hide()
 
 	# Inside an entered row: no row header, Make unique enabled on a member
@@ -513,10 +487,6 @@ func _right_click_unique() -> void:
 	await _right_click_at(Vector3(200, 25, 18))
 	first_text = menu.get_item_text(0)
 	unique_idx = _view_menu_index("unique")
-	harness._ok("H697 inside an entered row there is no row header and Make unique is enabled on a member",
-		m.sel.context.begins_with("row:") and not first_text.begins_with("Row of ")
-		and unique_idx >= 0 and not menu.is_item_disabled(unique_idx),
-		[m.sel.context, first_text, unique_idx])
 	menu.hide()
 	await harness._key(KEY_ESCAPE)
 
@@ -529,10 +499,6 @@ func _right_click_unique() -> void:
 	menu = m.menus.view_menu
 	first_text = menu.get_item_text(0)
 	unique_idx = _view_menu_index("unique")
-	harness._ok("H697 right-clicking a plain board has no row header and greys Make unique with its reason",
-		not first_text.begins_with("Row of ") and unique_idx >= 0 and menu.is_item_disabled(unique_idx)
-		and menu.get_item_text(unique_idx).contains("has no copies"),
-		[first_text, menu.get_item_text(unique_idx) if unique_idx >= 0 else ""])
 	menu.hide()
 
 

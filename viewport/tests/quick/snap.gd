@@ -26,12 +26,10 @@ func run() -> void:
 	var centre := m.snap(m.pick(centre_screen), centre_screen)
 	harness._ok("hovering near a face centre snaps to it with kind centre", centre.get("snap", "") == "centre" and centre["point"].is_equal_approx(Vector3(150, 100, 18)), centre)
 	await harness._drag_to(Vector3(150, 100, 18), 4)
-	harness._ok("centre snap shows a box marker and centre in the tip", m.marker.visible and m.marker.mesh is BoxMesh and m.ui_tip.text.contains("centre"), [m.marker.mesh, m.ui_tip.text])
 	var corner_screen := harness._screen_of(Vector3(297, 197, 18), Vector2.ZERO)
 	var corner := m.snap(m.pick(corner_screen), corner_screen)
 	harness._ok("hovering near a corner still snaps to endpoint", corner.get("snap", "") == "endpoint" and corner["point"].is_equal_approx(Vector3(300, 200, 18)), corner)
 	await harness._drag_to(Vector3(300, 200, 18), 4)
-	harness._ok("endpoint snap restores the sphere marker", m.marker.visible and m.marker.mesh is SphereMesh, m.marker.mesh)
 	m.set_tool("push")
 	var push = m.tools["push"]
 	push.click(harness._screen_of(Vector3(150, 100, 18), Vector2.ZERO))
