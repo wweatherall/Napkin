@@ -27,7 +27,7 @@ func run() -> void:
 	harness.quick = true
 	Engine.time_scale = 5.0                       # waves and breathing run 5x faster; the checks don't depend on them
 	var t_start := Time.get_ticks_msec()
-	while not m.doc.opened or m.prompts.leaving(): await harness._frames(1)
+	await harness._wait_model()
 
 	var lane := -1
 	var only_section := ""

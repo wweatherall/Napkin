@@ -385,8 +385,10 @@ func _wait_until(ready: Callable, base_ms: int, name: String, detail = "") -> bo
 		await get_tree().process_frame
 	return true
 
-func _wait_model() -> bool:
-	return await _wait_until(func(): return m.doc.opened and not m.prompts.leaving(), 20000, "model opens", m.doc.model_path)
+func _wait_model(path := "") -> bool:
+	return await _wait_until(
+		func(): return m.doc.opened and not m.prompts.leaving() and (path == "" or m.doc.model_path == path),
+		20000, "model opens", path if path != "" else m.doc.model_path)
 
 func _bodies() -> Dictionary:
 	var out := {}

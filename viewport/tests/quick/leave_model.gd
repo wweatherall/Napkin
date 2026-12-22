@@ -23,17 +23,17 @@ func run() -> void:
 	var second := dir.path_join("quick_leave_b.FCStd")
 
 	m.files.switch_model(first, true)
-	await _until(func(): return m.doc.model_path == first and m.doc.opened, 20000)
+	await harness._wait_model(first)
 	m.doc.ops.append_array(harness._plank(1, Vector3.ZERO, Vector3(300, 100, 18)))
 	m.doc.restore_counters()
 	m.doc.sync()                                      # not waited for: the edit is unconfirmed when we leave
 	m.files.switch_model(second, true)
 	harness._ok("switching to a new model names it while waiting for the save",
 		m.ui_sync.text == "saving quick_leave_a.FCStd before opening a new model…", m.ui_sync.text)
-	await _until(func(): return m.doc.model_path == second and m.doc.opened, 20000)
+	await harness._wait_model(second)
 	harness._ok("New starts empty after saving the pending edit", m.doc.model_path == second and m.doc.ops.is_empty(), m.doc.model_path)
 	m.files.switch_model(first)
-	await _until(func(): return m.doc.model_path == first and m.doc.opened, 20000)
+	await harness._wait_model(first)
 	harness._ok("switching with an unconfirmed edit keeps it in the saved file", m.doc.ops.size() >= 1 and FileAccess.file_exists(first),
 		[m.doc.ops.size(), FileAccess.file_exists(first)])
 
@@ -66,6 +66,6 @@ func run() -> void:
 	harness._ok("Cancel stays on the model", m.doc.model_path == first and not m.doc.closing)
 	OS.execute("chmod", ["755", dir])
 	m.files.switch_model(second)
-	await _until(func(): return m.doc.model_path == second and m.doc.opened, 20000)
+	await harness._wait_model(second)
 	harness._ok("once it saves, the switch goes ahead", m.doc.model_path == second)
 	m.prompts.close_asked.clear()

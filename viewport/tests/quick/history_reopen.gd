@@ -173,7 +173,7 @@ func run() -> void:
 
 func _open_model(path: String, fresh: bool) -> void:
 	m.files.switch_model(path, fresh)
-	await harness._wait_until(func(): return m.doc.opened and m.doc.model_path == path, 8000, "model opened: " + path.get_file())
+	await harness._wait_model(path)
 	await harness._wait_confirm()
 
 

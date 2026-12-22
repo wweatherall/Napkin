@@ -61,6 +61,23 @@ if [ -n "$APPEARANCE" ] && [ "$APPEARANCE" != "light" ] && [ "$APPEARANCE" != "d
   echo "quicktest: --appearance must be light or dark (got $APPEARANCE)"; exit 1
 fi
 if [ -n "$SECTION" ]; then
+  CHECK_SEC="${SECTION#@lane/}"
+  CHECK_SEC="${CHECK_SEC%%:*}"
+  if [ -z "$CHECK_SEC" ] || [ ! -f "viewport/tests/quick/${CHECK_SEC}.gd" ]; then
+    python3 - "$CHECK_SEC" <<'PY'
+import difflib, glob, os, sys
+want = sys.argv[1]
+names = sorted(os.path.splitext(os.path.basename(p))[0] for p in glob.glob("viewport/tests/quick/*.gd"))
+close = difflib.get_close_matches(want, names, n=5, cutoff=0.4)
+msg = f"quicktest: no such section '{want}'"
+if close:
+    msg += f"; close names: {', '.join(close)}"
+else:
+    msg += f"; sections: {', '.join(names)}"
+print(msg, file=sys.stderr)
+PY
+    exit 1
+  fi
   LANES=0; LANE=0
 fi
 if [ "$LANE" -gt 0 ] 2>/dev/null; then

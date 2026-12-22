@@ -92,7 +92,7 @@ func run() -> void:
 	m.prompts.outside_asked.clear()
 	m.prompts.ask_outside()          # the question alone: a real pending outside save would make the leave wait (H513)
 	m.files.switch_model(model, true)
-	await _until(func(): return m.doc.opened and not m.prompts.leaving(), 10000)
+	await harness._wait_model(model)
 	m.prompts.outside_asked.clear()
 	m.doc.outside = {"rev": m.doc.saved_rev, "unsaved": true}
 	m.prompts.ask_outside()

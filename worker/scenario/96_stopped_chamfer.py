@@ -417,6 +417,11 @@ def run(ctx):
             dict(move, targets=["fstile"], vector=[-20, 0, 0])], volume)
         rail_volume = s.model.world_shape(s.model.body("frail")).Volume
         ctx.check("H730 KF3: rail cut extends to the new fit", abs(rail_volume - 220 * (1200 - 50)) < 0.1, rail_volume)
+        raw_stock = next(o for o in s.model.definition(s.model.body("frail")).Group
+                         if o.TypeId == "PartDesign::Pad" and getattr(o, "SSRole", "") != "fit")
+        raw_len = max(raw_stock.Shape.BoundBox.XLength, raw_stock.Shape.BoundBox.YLength)
+        ctx.check("H730 KF3: original stock dimension kept distinct from fitted 220 mm",
+                  abs(raw_len - length) < 0.1, (raw_len, length))
         s.sync(FIX)
 
     copy = dict(move, copy=True, new_ids=["rail_copy"], vector=[0, 0, -180])
@@ -436,17 +441,29 @@ def run(ctx):
 
     pair = base + [tied_cut, rail_cut("rail_lo", 100), rail_cut("rail_hi", 300)]
     s.sync(pair)
-    def check_pair(name, length):
+    def check_pair(name, length, rail_lo_h=60, stile_h=400):
+        stile_vol = 80 * 20 * stile_h
         tip = s.model.body("stile").Tip
-        lost = STILE_VOL - tip.Shape.Volume
-        ctx.check(name, abs(lost - 18 * length - 144) < 0.1, lost)
+        lost = stile_vol - tip.Shape.Volume
+        lo_vol = s.model.world_shape(s.model.body("rail_lo")).Volume
+        hi_vol = s.model.world_shape(s.model.body("rail_hi")).Volume
+        want_lo = 200 * 20 * rail_lo_h - 18 * 200
+        want_hi = 200 * 20 * 60 - 18 * 200
+        ctx.check(name, abs(lost - 18 * length - 144) < 0.1
+                  and abs(lo_vol - want_lo) < 0.1
+                  and abs(hi_vol - want_hi) < 0.1,
+                  (round(lost, 2), round(lo_vol, 2), round(hi_vol, 2)))
 
     check_pair("frame mitre: two joints on one stile", 200)
     pad = next(o for o in s.doc.Objects if getattr(o, "SSOp", "") == "sc_lrp" and o.TypeId == "PartDesign::Pad")
+    spad = next(o for o in s.doc.Objects if getattr(o, "SSOp", "") == "sc_sp" and o.TypeId == "PartDesign::Pad")
     with ctx.affects("stile"):
         s.sync(pair + [{"id": "sc_height", "type": "property_edit", "body": "rail_lo", "object": pad.Name,
                         "property": "Length", "value": "70mm", "mode": "value"}])
-        check_pair("frame mitre: lower rail resized", 190)
+        check_pair("frame mitre: lower rail resized (rail sketch follows)", 190, rail_lo_h=70)
+        s.sync(pair + [{"id": "sc_stile_h", "type": "property_edit", "body": "stile", "object": spad.Name,
+                        "property": "Length", "value": "440mm", "mode": "value"}])
+        check_pair("frame mitre: stile stock resized keeps both joints", 200, stile_h=440)
         s.sync(pair)
         check_pair("frame mitre: undo resize", 200)
     s.sync(FIX)
