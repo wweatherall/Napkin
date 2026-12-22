@@ -55,7 +55,6 @@ func on_rejected(op_status: Dictionary, _drop_now: Array) -> void:
 	_refused_at = document.seq
 	if res.joined:
 		last_reject_note = reject_note
-		waves.reject(id, res.root)
-		if waves.has_wave(res.root): document.defer_rejection(id)
+		if waves.reject(id, res.root): document.defer_rejection(id)
 	elif waves.reject(id):
 		document.defer_rejection(id)

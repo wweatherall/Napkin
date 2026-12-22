@@ -388,6 +388,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T281 | Properties panel extras: show the main shape's position on its board read-only; a loose... | Done |
 | T282 | Exact selection of native curved edges and faces: curved boundaries select by tessellat... | Done |
 | T283 | Axis snap follows the drawn axes: inference.gd AXIS_LENGTH (2000 mm, positive only) vs ... | Done |
+| T285 | Three small feel choices from finished jobs: (1) should a dependent board's wave turn r... | Done |
 | T286 | Coupling findings without integrator overhead: job_metrics writes them to a generated t... | Done |
 | T287 | quicktest.sh --section=<name>: run the lane holding that quick section (and print which... | Done |
 | T288 | test_inventory.py --coverage: a faster path or a timeout (it ran past 10 min in H337, s... | Done |

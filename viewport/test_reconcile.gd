@@ -150,6 +150,7 @@ func _run() -> void:
 	_move_there_and_back()
 	_cached_undo_and_stale_reply()
 	_no_wave_rejections()
+	_waveless_root_with_wave_dependent()
 	_answer_order()
 	await _prediction_mismatches()
 	_pending_drafts_through_a_reload()
@@ -297,6 +298,77 @@ func _no_wave_rejections() -> void:
 		document.confirmed_ids.has("r3") and node("b1").visible and ymin("b1") == 0.0)
 	document.undo()
 	answer()
+
+
+func _waveless_root_with_wave_dependent() -> void:
+	# H777 (T285): root has no wave, dep1 has a wave, dep2 has no wave.
+	# dep1 runs its red wave to the end, and root + dep1 + dep2 leave together in one cleanup sync.
+	document.op_contracts = {"push_pull": {"refers_to": ["target.rect"], "creates": ["body"]}, "move": {"refers_to": ["targets[]"]}}
+	var root_op := {"id": "r_wl", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [800, 0, 0]}, "size": [10, 10]}
+	var dep1_op := {"id": "pp_wl", "type": "push_pull", "target": {"rect": "r_wl"}, "distance": 18, "body": "b_wl"}
+	var dep2_op := {"id": "mv_wl", "type": "move", "targets": ["b_wl"], "vector": [50, 0, 0]}
+	document.ops.append(root_op)
+	document.ops.append(dep1_op)
+	document.ops.append(dep2_op)
+	var tris: PackedVector3Array = Cuts.box_tris(Vector3(800, 0, 0), Vector3(810, 10, 18))
+	var piece := {"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": "b_wl", "replace": false}
+	m.pres.draft_layer.present_draft(dep1_op, [piece], {"origin": Vector3(800, 0, 0), "tris": tris, "is_new": true, "bodies": ["b_wl"], "attach": "drafts"})
+	document.sync()
+	var before: int = link.syncs().size()
+	var reply_ops := [{"id": "r1", "status": "ok"}, {"id": "pp1", "status": "ok"},
+		{"id": "r_wl", "status": "error", "message": "bad root"},
+		{"id": "pp_wl", "status": "error", "message": "missing profile"},
+		{"id": "mv_wl", "status": "error", "message": "missing body"}]
+	client.dispatch_reply({"cmd": "sync", "ok": true, "seq": document.requests.awaiting.get("sync", -1), "outdir": dir,
+		"result": {"how": "applied", "rev": 1, "boards": _boards(), "ops": reply_ops}})
+	check("waveless root: dependent's draft stays and runs its red wave",
+		m.pres.draft_layer.drafts.has("pp_wl")
+		and m.pres.waves.op_waves.has("pp_wl")
+		and m.pres.waves.op_waves["pp_wl"].state == "rejected")
+	check("waveless root: root and both dependents stay until the wave finishes, with no cleanup sync yet",
+		link.syncs().size() == before
+		and ids(document.ops) == ["r1", "pp1", "r_wl", "pp_wl", "mv_wl"])
+	check("waveless root: refusal shows in status line at once",
+		m.ui_sync.text.begins_with("✗ rejected Rect: bad root") and m.ui_sync.text.contains("and 2 actions that built on it"))
+	# Unrelated action drawn during the red wave stays and is confirmed.
+	document.ops.append({"id": "r_unrel", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [950, 0, 0]}, "size": [10, 10]})
+	document.sync()
+	client.dispatch_reply({"cmd": "sync", "ok": true, "seq": document.requests.awaiting.get("sync", -1), "outdir": dir,
+		"result": {"how": "applied", "rev": 2, "boards": _boards(), "ops": reply_ops + [{"id": "r_unrel", "status": "ok"}]}})
+	check("waveless root: unrelated action during red wave stays and is confirmed",
+		document.confirmed_ids.has("r_unrel") and m.pres.draft_layer.drafts.has("pp_wl"))
+	var syncs_before_end: int = link.syncs().size()
+	play_waves_out()
+	check("waveless root: root and both dependents leave together in one cleanup sync after the wave",
+		link.syncs().size() == syncs_before_end + 1
+		and ids(link.last_of("sync").oplog.ops) == ["r1", "pp1", "r_unrel"]
+		and ids(document.ops) == ["r1", "pp1", "r_unrel"]
+		and not m.pres.draft_layer.drafts.has("pp_wl"))
+	answer()
+	check("waveless root: unrelated action stays confirmed after cleanup sync",
+		document.confirmed_ids.has("r_unrel") and ids(document.ops) == ["r1", "pp1", "r_unrel"])
+	document.undo()
+	answer()
+
+	# Undo during the red wave: nothing comes back twice and cleanup doesn't re-remove or strand ops.
+	var u_root := {"id": "r_wu", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [820, 0, 0]}, "size": [10, 10]}
+	var u_dep := {"id": "pp_wu", "type": "push_pull", "target": {"rect": "r_wu"}, "distance": 18, "body": "b_wu"}
+	document.ops.append(u_root)
+	document.ops.append(u_dep)
+	m.pres.draft_layer.present_draft(u_dep, [piece], {"origin": Vector3(820, 0, 0), "tris": tris, "is_new": true, "bodies": ["b_wu"], "attach": "drafts"})
+	document.sync()
+	client.dispatch_reply({"cmd": "sync", "ok": true, "seq": document.requests.awaiting.get("sync", -1), "outdir": dir,
+		"result": {"how": "applied", "rev": 3, "boards": _boards(), "ops": [
+			{"id": "r1", "status": "ok"}, {"id": "pp1", "status": "ok"},
+			{"id": "r_wu", "status": "error", "message": "bad root"},
+			{"id": "pp_wu", "status": "error", "message": "missing profile"}]}})
+	check("waveless root undo test: wave is active before undo", m.pres.waves.op_waves.has("pp_wu"))
+	document.undo()
+	play_waves_out()
+	answer()
+	check("waveless root: undo during red wave leaves clean op list with nothing doubled",
+		ids(document.ops) == ["r1", "pp1"] and not m.pres.draft_layer.drafts.has("pp_wu"))
+	document.op_contracts = {}
 
 
 func _cached_undo_and_stale_reply() -> void:

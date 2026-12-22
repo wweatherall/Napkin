@@ -1285,6 +1285,62 @@ func _init() -> void:
 	d.reset()
 	check("switching models clears rejection bookkeeping", d.rejected_ids("r3").is_empty())
 
+	# --- H777 (T285): a rejection group waits for every deferred wave in the group ---
+	t = make(); d = t[0]; var hfc: FakeClient = t[1]
+	d.op_contracts = {"push_pull": {"refers_to": ["target.rect"], "creates": ["body"]}, "move": {"refers_to": ["targets[]"]}}
+	d.ops = [
+		{"id": "r1", "type": "rect", "plane": {}},
+		{"id": "pp1", "type": "push_pull", "target": {"rect": "r1"}, "body": "b1"},
+		{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [10, 0, 0]},
+		{"id": "r_ok", "type": "rect", "plane": {}},
+	]
+	d._rejection_results["r1"] = d.reject("r1", "bad", 1000)
+	d._rejection_results["pp1"] = d.reject("pp1", "gone", 1000)
+	d._rejection_results["mv1"] = d.reject("mv1", "missing", 1000)
+	d.defer_rejection("pp1") # only dep1 has a wave; root and dep2 do not
+	var rej_syncs_before: int = hfc.sent.size()
+	d.flush_rejections()
+	check("waveless root with waved dependent holds the whole rejection group",
+		hfc.sent.size() == rej_syncs_before and d.ops.map(func(o): return o.id) == ["r1", "pp1", "mv1", "r_ok"])
+	d.finish_rejection("pp1")
+	check("finishing the dependent's wave removes root and both dependents in one sync",
+		hfc.sent.size() == rej_syncs_before + 1
+		and d.ops.map(func(o): return o.id) == ["r_ok"]
+		and hfc.last_of("sync").oplog.ops.map(func(o): return o.id) == ["r_ok"])
+
+	t = make(); d = t[0]; hfc = t[1]
+	d.op_contracts = {"push_pull": {"refers_to": ["target.rect"], "creates": ["body"]}}
+	d.ops = [
+		{"id": "r1", "type": "rect", "plane": {}},
+		{"id": "pp1", "type": "push_pull", "target": {"rect": "r1"}, "body": "b1"},
+	]
+	d._rejection_results["r1"] = d.reject("r1", "bad", 1000)
+	d._rejection_results["pp1"] = d.reject("pp1", "gone", 1000)
+	d.defer_rejection("r1")
+	d.defer_rejection("pp1")
+	d.flush_rejections()
+	rej_syncs_before = hfc.sent.size()
+	d.finish_rejection("r1")
+	check("root wave finishing before dependent wave still waits for the dependent",
+		hfc.sent.size() == rej_syncs_before and d.ops.map(func(o): return o.id) == ["r1", "pp1"])
+	d.finish_rejection("pp1")
+	check("group clears once the last deferred wave finishes",
+		hfc.sent.size() == rej_syncs_before + 1 and d.ops.is_empty())
+
+	t = make(); d = t[0]; hfc = t[1]
+	d.op_contracts = {"push_pull": {"refers_to": ["target.rect"], "creates": ["body"]}}
+	d.ops = [
+		{"id": "r1", "type": "rect", "plane": {}},
+		{"id": "pp1", "type": "push_pull", "target": {"rect": "r1"}, "body": "b1"},
+	]
+	d._rejection_results["r1"] = d.reject("r1", "bad", 1000)
+	d._rejection_results["pp1"] = d.reject("pp1", "gone", 1000)
+	d.defer_rejection("pp1")
+	d.flush_rejections()
+	d.undo()
+	check("undoing a deferred dependent clears its deferred rejection entry",
+		not d._deferred_rejections.has("pp1"))
+
 	# --- H182: _op_makes agrees with session.creations via tests/op_creations.json, and push_pull inside a rejected assembly joins it ---
 	var creations_path := ProjectSettings.globalize_path("res://").path_join("../tests/op_creations.json")
 	var creations_raw := FileAccess.get_file_as_string(creations_path)

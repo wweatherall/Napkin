@@ -938,6 +938,7 @@ func remove_op(oid: String, resync := true) -> void:
 	_history_size = ops.size()
 	_reserved_ops_count = mini(_reserved_ops_count, idx)
 	confirmed_ids.erase(oid)
+	_deferred_rejections.erase(oid)
 	op_removed.emit(op)
 	history_changed.emit()
 	if resync: _after_removal()
@@ -1052,6 +1053,7 @@ func _select_history(node: String) -> Array:
 	for i in range(previous.size() - 1, prefix - 1, -1):
 		var op: Dictionary = previous[i]
 		confirmed_ids.erase(op.id)
+		_deferred_rejections.erase(op.id)
 		var id: String = previous_path[i - undo_floor]
 		if model_history_tree.nodes[id].get("failed", false):
 			# Leaving early ends the rejection wave. Keep independent actions after the failed one.
@@ -1307,17 +1309,36 @@ func rejection_for(oid: String) -> Dictionary: return _rejection_results.get(oid
 
 func defer_rejection(oid: String) -> void: _deferred_rejections[oid] = true
 
+func _rejection_root(oid: String) -> String:
+	if _rejected.has(oid): return oid
+	for r in _rejected:
+		if _rejected[r]["deps"].has(oid): return r
+	return ""
+
+
+func _rejection_group_deferred(root: String) -> bool:
+	if not _rejected.has(root): return false
+	if _deferred_rejections.has(root): return true
+	for dep in _rejected[root]["deps"]:
+		if _deferred_rejections.has(dep): return true
+	return false
+
+
 func flush_rejections() -> void:
-	var drop := _rejection_results.keys().filter(func(id): return not _deferred_rejections.has(id))
+	var drop := _rejection_results.keys().filter(func(id):
+		var root := _rejection_root(id)
+		return root == "" or not _rejection_group_deferred(root))
 	for id in drop: _rejected.erase(id)
 	_rejection_results.clear()
 	if not drop.is_empty(): remove_ops(drop)
 
+
 func finish_rejection(oid: String) -> void:
 	if not _deferred_rejections.erase(oid): return
-	var ids := rejected_ids(oid)
-	if ids.is_empty(): return
-	_rejected.erase(oid)
+	var root := _rejection_root(oid)
+	if root == "" or _rejection_group_deferred(root): return
+	var ids := rejected_ids(root)
+	_rejected.erase(root)
 	for id in ids: _deferred_rejections.erase(id)
 	if ids.any(func(id): return not op_of(id).is_empty()): remove_ops(ids)
 
