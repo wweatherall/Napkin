@@ -36,6 +36,7 @@ signal removed                      # done removing (one or several): show the s
 signal idle                         # nothing in flight and nothing waiting
 signal reload_started                # FreeCAD's save is being read (H639, A70): the window says it is working
 signal outside_waiting              # FreeCAD saved the model while actions were on their way (A36): main waits, then asks
+signal outside_conflict(info: Dictionary) # Both sides changed with a clash or untranslatable edit (H776, A74)
 signal outside_failed(error: String) # FreeCAD's save couldn't be opened: ask what to do with both versions
 signal outside_keep_failed(error: String) # Napkin's version could not be saved
 signal outside_actions_landed       # the pending actions landed and the automatic reload was sent (A39)
@@ -104,6 +105,7 @@ var test_delay_ms := 0              # test hook (P02): ask the worker to sit on 
 var outside := {}                   # {"rev", "unsaved", optional "hold_sync"}: a save awaiting resolution
 var _next_outside := {}            # newer notice received while a choice is in flight
 var _ops_at_reload := -1             # ops past this were drawn after the reload left
+var _pending_merge_branch := ""      # deferred Merge click waiting for an in-flight sync to finish (H776)
 var in_freecad := {}               # op id -> true: the ops read back from a FreeCAD save; the history says "in FreeCAD" (H639)
 var last_reload_in_freecad := 0    # how many new in_freecad ops the latest reload brought in (status line, H774)
 var dropped: Array = []             # the ops the last reload took out (FreeCAD's save didn't have them; T65)
@@ -232,6 +234,10 @@ func _after_answer(landed := false) -> void:
 		if landed and not resolving() and not outside.get("hold_sync", false):
 			send_reload()           # everything landed: now FreeCAD's save can be the model (A36)
 			outside_actions_landed.emit()
+	elif _pending_merge_branch != "":
+		var mb := _pending_merge_branch
+		_pending_merge_branch = ""
+		send_reload(mb)
 	else:
 		idle.emit()
 		requests.send_waiting(true)
@@ -384,18 +390,38 @@ func _should_branch_outside() -> bool:
 	return unsaved() or outside.get("unsaved", false) or busy()
 
 
-func send_reload() -> void:
+func send_reload(merge_branch := "") -> void:
 	"""Take FreeCAD's save as the model (also 'Use FreeCAD's version'): syncs wait for it, and one still out is
-	answered too late to count."""
+	answered too late to count. When `merge_branch` is set (H776), merges that recorded branch onto the live ops."""
 	if _ops_at_reload < 0:
 		_ops_at_reload = ops.size()  # retry from the original boundary, including after an error
-	if not outside.has("send_branch"):
-		outside["send_branch"] = _should_branch_outside()
 	var fields := {"outdir": out_dir}
-	if outside.get("send_branch", false): fields["branch"] = true
+	if merge_branch != "":
+		fields["merge_branch"] = merge_branch
+	else:
+		if not outside.has("send_branch"):
+			outside["send_branch"] = _should_branch_outside()
+		if outside.get("send_branch", false): fields["branch"] = true
 	if confirmed_boards != null: fields["previous_boards"] = confirmed_boards
 	reload_started.emit()
 	requests.send("reload", fields)
+
+
+func merge_outside(branch_id: String) -> void:
+	"""User pressed Merge on the clash bar (H776): flush any action drawn while the bar was up, then merge."""
+	if branch_id == "": return
+	if busy():
+		_pending_merge_branch = branch_id
+		if not requests.in_flight: sync()
+		return
+	_pending_merge_branch = ""
+	send_reload(branch_id)
+
+
+func switch_to_freecad(branch_id: String) -> bool:
+	"""User pressed Switch to FreeCAD's on the clash bar (H776): jump to that branch the way Model history does."""
+	_pending_merge_branch = ""
+	return restore(branch_id)
 
 
 func send_keep_mine(retry := false) -> void:
@@ -465,6 +491,14 @@ func on_reload_reply(resp: Dictionary) -> void:
 	save_changed.emit()
 	model_history_tree.note_saved_baseline(saved_rev, "")
 	answered.emit(resp)
+	var mk := String(resp.get("merge_kind", ""))
+	if mk == "clash" or mk == "cannot_merge":
+		outside_conflict.emit({
+			"merge_kind": mk,
+			"branch_id": String(resp.get("branch_id", "")),
+			"clashes": resp.get("clashes", []),
+			"clash_reason": String(resp.get("clash_reason", "")),
+		})
 	if newer_save:
 		send_reload()
 	elif not later.is_empty() or requests.dirty:

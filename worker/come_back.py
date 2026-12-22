@@ -22,8 +22,11 @@ SKIP = {"Shape", "ExpressionEngine", "Label2", "Visibility", "_ElementMapVersion
         "Geometry", "Constraints", "Group", "Tip", "Origin", "OutList", "FullyConstrained", "ElementMap",
         "AttacherEngine"}
 OP_PREFIXES = {"property_edit": "pr", "rename": "rn", "move": "mv", "rect": "r", "push_pull": "pp", "hole": "hl",
-               "fillet": "fl", "untie": "ut"}
+               "fillet": "fl", "chamfer": "ch", "delete": "del", "new_board": "nb", "body": "b", "untie": "ut"}
 LENGTH_PROPS = ("Length", "Radius", "Size", "Depth", "Diameter")
+PROP_WORDS = {"Length": "length", "Radius": "radius", "Size": "size", "Depth": "depth",
+              "Diameter": "diameter", "Label": "name", "Placement": "position"}
+META_PROPS = {"SSOp", "SSOps", "SSRole", "BodyId", "RectId", "SSHidden", "SSMaterial", "SSGrain", "SSTies"}
 
 
 def norm(v):
@@ -172,6 +175,8 @@ def translate(changes, written, edited, ops, new_id):
             elif rect:
                 removed.add(rect)
                 verdicts.append((ch, "op", f"take the drawing {rect} out with its cut"))
+            elif obj.TypeId == "PartDesign::Body" and getattr(obj, "BodyId", ""):
+                verdicts.append((ch, "op", f"take board {getattr(obj, 'BodyId', '')} out of the history"))
             elif obj.TypeId.startswith(("App::", "Part::")):
                 verdicts.append((ch, "ignored", "an origin or helper object"))
             else:
@@ -230,6 +235,16 @@ def translate(changes, written, edited, ops, new_id):
                                         b=list(place.multVec(e.Vertexes[-1].Point))))
                 new_ops.append(dict(id=new_id("fillet"), type="fillet", targets=targets, radius=obj.Radius.Value))
                 verdicts.append((ch, "op", "fillet on edges found by their ends"))
+            elif t == "PartDesign::Chamfer":
+                base, subs = obj.Base
+                targets = []
+                for s in subs:
+                    e = base.Shape.getElement(s)
+                    place = obj.getParentGeoFeatureGroup().Placement
+                    targets.append(dict(body=bid, a=list(place.multVec(e.Vertexes[0].Point)),
+                                        b=list(place.multVec(e.Vertexes[-1].Point))))
+                new_ops.append(dict(id=new_id("chamfer"), type="chamfer", targets=targets, size=obj.Size.Value))
+                verdicts.append((ch, "op", "chamfer on edges found by their ends"))
             elif t.startswith(("App::", "Part::")):
                 verdicts.append((ch, "ignored", "an origin or helper object"))
             else:
@@ -297,3 +312,542 @@ def come_back(sess, kept, edited, edited_model, tree=None):
         if keep_active:
             App.setActiveDocument(keep_active)
         return None
+
+
+def _fmt_val(prop, val):
+    """Human value for the clash bar (e.g. '650 mm', '(10, 0, 0) mm')."""
+    if prop == "Placement" and isinstance(val, tuple) and len(val) >= 3:
+        return f"({val[0]:g}, {val[1]:g}, {val[2]:g}) mm"
+    if isinstance(val, (int, float)) and not isinstance(val, bool):
+        return f"{float(val):g} mm"
+    if isinstance(val, str):
+        return f'"{val}"'
+    return str(val)
+
+
+def _board_label(doc, bid):
+    for o in doc.Objects:
+        if getattr(o, "BodyId", "") == bid:
+            return o.Label or bid
+    return bid
+
+
+def _body_removals(changes, base_doc, other_doc):
+    """{bid: (name, label)} for boards deleted between base_doc and other_doc."""
+    out = {}
+    for kind, name, detail in changes:
+        obj = base_doc.getObject(name)
+        if obj is None:
+            continue
+        if kind == "removed" and detail == "PartDesign::Body":
+            bid = getattr(obj, "BodyId", "")
+            if bid:
+                out[bid] = (name, obj.Label or bid)
+        elif kind == "changed" and obj.TypeId == "PartDesign::Body" and "SSRole" in detail:
+            _, new_role = detail["SSRole"]
+            if new_role == "deleted":
+                bid = getattr(obj, "BodyId", "")
+                if bid:
+                    out[bid] = (name, obj.Label or bid)
+    return out
+
+
+def _describe_added(type_id):
+    return {
+        "PartDesign::Hole": "added a hole",
+        "PartDesign::Fillet": "added a fillet",
+        "PartDesign::Chamfer": "added a chamfer",
+        "PartDesign::Pocket": "cut a pocket",
+        "PartDesign::Pad": "added material",
+    }.get(type_id, f"added {type_id.split('::')[-1]}")
+
+
+def _describe_prop(prop, val):
+    if prop == "Placement":
+        return "moved it"
+    if prop == "Label":
+        return f'renamed it to "{val}"'
+    word = PROP_WORDS.get(prop, prop.lower())
+    return f"changed its {word} to {_fmt_val(prop, val)}"
+
+
+def _change_keys(changes, base_doc, other_doc):
+    """Map each meaningful change to {(bid, name, subkey): dict} so two sides can be compared by feature."""
+    added_names = {name for kind, name, _ in changes if kind == "added"}
+    # Skip sketches owned by a newly added feature (translate reads them together).
+    owned_sketches = set()
+    for kind, name, detail in changes:
+        if kind == "added" and detail != "Sketcher::SketchObject":
+            obj = other_doc.getObject(name)
+            prof = getattr(obj, "Profile", None) if obj is not None else None
+            sk = prof[0] if isinstance(prof, tuple) and prof else prof
+            if sk is not None and hasattr(sk, "Name"):
+                owned_sketches.add(sk.Name)
+    out = {}
+    for kind, name, detail in changes:
+        if kind == "constraint":
+            cname, old, new = detail
+            obj = other_doc.getObject(name)
+            bid = _bid(obj) if obj is not None else ""
+            if not bid:
+                continue
+            label = _board_label(base_doc, bid)
+            out[(bid, name, f"Constraints.{cname}")] = {
+                "bid": bid, "label": label, "what": cname or "constraint",
+                "old": old, "new": new, "fmt": _fmt_val("Length", new),
+                "desc": f"changed {cname or 'a constraint'} to {_fmt_val('Length', new)}",
+                "prop": "Length",
+            }
+        elif kind == "changed":
+            if name in added_names:
+                continue
+            obj = other_doc.getObject(name)
+            bid = _bid(obj) if obj is not None else ""
+            if not bid:
+                continue
+            label = _board_label(base_doc, bid)
+            for prop, (old, new) in detail.items():
+                if prop in META_PROPS:
+                    continue
+                word = PROP_WORDS.get(prop, prop.lower())
+                out[(bid, name, prop)] = {
+                    "bid": bid, "label": label, "what": word,
+                    "old": old, "new": new, "fmt": _fmt_val(prop, new),
+                    "desc": _describe_prop(prop, new),
+                    "prop": prop,
+                }
+        elif kind == "removed":
+            obj = base_doc.getObject(name)
+            if obj is None or obj.TypeId.startswith(("App::", "Part::")):
+                continue
+            bid = _bid(obj)
+            if not bid:
+                continue
+            label = _board_label(base_doc, bid)
+            out[(bid, name, "removed")] = {
+                "bid": bid, "label": label, "what": obj.Label or name,
+                "old": obj.TypeId, "new": None, "fmt": "removed",
+                "desc": f"removed {obj.Label or name}",
+                "prop": "removed",
+            }
+        elif kind == "added":
+            if name in owned_sketches or detail.startswith(("App::", "Part::")):
+                continue
+            obj = other_doc.getObject(name)
+            bid = _bid(obj) if obj is not None else ""
+            if not bid:
+                continue
+            label = _board_label(base_doc, bid)
+            out[(bid, name, "added")] = {
+                "bid": bid, "label": label, "what": obj.Label or name,
+                "old": None, "new": detail, "fmt": _describe_added(detail),
+                "desc": _describe_added(detail),
+                "prop": "added",
+            }
+    return out
+
+
+def _board_changes(keys_map, bid):
+    return [v for v in keys_map.values() if v["bid"] == bid]
+
+
+def _edge_key(e, place):
+    """Canonical world-space endpoint pair for an edge (sorted, rounded to 0.05 mm)."""
+    a = place.multVec(e.Vertexes[0].Point)
+    b = place.multVec(e.Vertexes[-1].Point)
+    pa = (round(a.x * 20) / 20.0, round(a.y * 20) / 20.0, round(a.z * 20) / 20.0)
+    pb = (round(b.x * 20) / 20.0, round(b.y * 20) / 20.0, round(b.z * 20) / 20.0)
+    return (pa, pb) if pa <= pb else (pb, pa)
+
+
+def _edges_match(ea, eb, tol=0.2):
+    def close(p, q):
+        return abs(p[0] - q[0]) <= tol and abs(p[1] - q[1]) <= tol and abs(p[2] - q[2]) <= tol
+    return (close(ea[0], eb[0]) and close(ea[1], eb[1])) or (close(ea[0], eb[1]) and close(ea[1], eb[0]))
+
+
+def _added_dressups(changes, doc):
+    """List of added Fillet/Chamfer features with their world-space edge keys and sizes."""
+    out = []
+    for kind, name, detail in changes:
+        if kind != "added" or detail not in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+            continue
+        obj = doc.getObject(name)
+        if obj is None:
+            continue
+        bid = _bid(obj)
+        if not bid:
+            continue
+        base, subs = obj.Base
+        place = obj.getParentGeoFeatureGroup().Placement
+        edges = []
+        for s in subs:
+            try:
+                edges.append(_edge_key(base.Shape.getElement(s), place))
+            except Exception:
+                pass
+        is_fillet = detail == "PartDesign::Fillet"
+        val = float(obj.Radius.Value) if is_fillet else float(obj.Size.Value)
+        out.append({
+            "bid": bid, "name": name, "kind": "fillet" if is_fillet else "chamfer",
+            "prop": "Radius" if is_fillet else "Size", "value": round(val, 6), "edges": edges,
+        })
+    return out
+
+
+def _local_extents(body):
+    """(XLength, YLength, ZLength) of a Body's shape in its local frame."""
+    bb = body.Shape.BoundBox
+    return (round(bb.XLength, 4), round(bb.YLength, 4), round(bb.ZLength, 4))
+
+
+def _make_length_clash(bid, label, what, fc_mm, nk_mm):
+    fc_s, nk_s = f"{fc_mm:g} mm", f"{nk_mm:g} mm"
+    return {
+        "kind": "same_value", "body": bid, "label": label, "what": what,
+        "unit_kind": "length", "fc_mm": round(float(fc_mm), 4), "napkin_mm": round(float(nk_mm), 4),
+        "text": f"{label}'s {what}: {fc_s} in FreeCAD, {nk_s} here",
+        "fc_value": fc_s, "napkin_value": nk_s,
+    }
+
+
+def _make_point_clash(bid, label, fc_pt, nk_pt):
+    fc_p = [round(float(x), 4) for x in fc_pt[:3]]
+    nk_p = [round(float(x), 4) for x in nk_pt[:3]]
+    fc_s = _fmt_val("Placement", tuple(fc_p))
+    nk_s = _fmt_val("Placement", tuple(nk_p))
+    return {
+        "kind": "same_value", "body": bid, "label": label, "what": "position",
+        "unit_kind": "point", "fc_point_mm": fc_p, "napkin_point_mm": nk_p,
+        "text": f"{label}'s position: {fc_s} in FreeCAD, {nk_s} here",
+        "fc_value": fc_s, "napkin_value": nk_s,
+    }
+
+
+def _revive_deleted_board_ops(bid, base_ops, edited_doc, fc_ops, new_id):
+    """Build append-only ops that recreate a board Napkin deleted with FreeCAD's edits on top, using fresh IDs."""
+    # Find the rect + new_board that created `bid` in base_ops.
+    nb_op = next((o for o in base_ops if o.get("type") == "new_board" and o.get("body") == bid), None)
+    if nb_op is None:
+        return None
+    rid = nb_op.get("target", {}).get("rect")
+    rect_op = next((o for o in base_ops if o.get("id") == rid), None)
+    if rect_op is None:
+        return None
+    new_rid = new_id("rect")
+    new_bid = new_id("body")
+    r_copy = deepcopy(rect_op)
+    r_copy["id"] = new_rid
+    nb_copy = deepcopy(nb_op)
+    nb_copy["id"] = new_id("new_board")
+    nb_copy["target"] = {"rect": new_rid}
+    nb_copy["body"] = new_bid
+    # If FreeCAD changed the board's main Pad Length, put it directly on new_board.distance.
+    edited_body = next((o for o in edited_doc.Objects if getattr(o, "BodyId", "") == bid), None)
+    if edited_body is not None:
+        pads = [o for o in edited_body.Group if o.TypeId == "PartDesign::Pad"]
+        if pads:
+            nb_copy["distance"] = float(pads[0].Length.Value)
+    out = [r_copy, nb_copy]
+    # Keep the board's label if it had one.
+    if edited_body is not None and edited_body.Label:
+        out.append({"id": new_id("rename"), "type": "rename", "kind": "board",
+                    "object_id": new_bid, "label": edited_body.Label})
+    # Carry over any move/hole/fillet/chamfer ops FreeCAD made on `bid` to `new_bid`.
+    for op in fc_ops:
+        if op.get("type") == "move" and bid in op.get("targets", []):
+            out.append(dict(op, id=new_id("move"), targets=[new_bid]))
+        elif op.get("type") == "hole" and op.get("face", {}).get("body") == bid:
+            out.append(dict(op, id=new_id("hole"), face=dict(op["face"], body=new_bid)))
+        elif op.get("type") in ("fillet", "chamfer") and any(t.get("body") == bid for t in op.get("targets", [])):
+            out.append(dict(op, id=new_id(op["type"]),
+                            targets=[dict(t, body=new_bid) if t.get("body") == bid else t for t in op["targets"]]))
+    return out
+
+
+def _cannot_merge_reason(bad, base_doc, edited_doc):
+    """Short sentence for Picture 3 (matches probes/T551-both-changed/3-cannot-merge-switch-or-stay.png)."""
+    (kind, name, detail), why = bad[0]
+    obj = edited_doc.getObject(name) or base_doc.getObject(name)
+    bid = _bid(obj) if obj is not None else ""
+    label = _board_label(edited_doc if edited_doc.getObject(name) else base_doc, bid) if bid else "Model"
+    if kind == "added" and isinstance(detail, str) and "::" in detail:
+        short = detail.split("::")[-1]
+        return f"{label}: {short}, added in FreeCAD. Napkin has no action like it."
+    return f"{label}: {why}."
+
+
+def analyze_both_changed(base_ops, base_tree, live_sess, edited_doc, edited_model):
+    """Compare FreeCAD's saved document and Napkin's live document against their common base version (`base_ops`).
+
+    Never rewrites any op already in Napkin's line: merged ops are always `live_ops + appended_fc_ops`, all in one
+    undo group so one Undo restores Napkin's exact pre-merge state.
+
+    Returns a dict with `kind`:
+      - 'cannot_merge': FreeCAD made a change Napkin has no action for, or the merged ops can't replay cleanly.
+      - 'clean_merge': Both changed different things; `merged_ops` holds both cleanly.
+      - 'clash': Both changed the same value/feature/edge/extent, or one deleted what the other edited; `clashes`
+        lists each clash (FreeCAD's value first, with numeric mm fields for viewport unit formatting) and
+        `merged_ops` has FreeCAD winning every clash.
+    """
+    from plane_fit import settle_outside_ties
+    from session import Session
+
+    keep_active = live_sess.doc.Name if live_sess.doc is not None else None
+    base_sess = Session(None)
+    verify = None
+    try:
+        base_sess.ids = type(live_sess.ids)()
+        base_sess.ids.owners = dict(live_sess.ids.owners)
+        base_sess.ids.reserved = set(live_sess.ids.reserved)
+        base_sess.sync(base_ops)
+        if [e["status"] for e in base_sess.applied] != ["ok"] * len(base_ops):
+            return {"kind": "cannot_merge",
+                    "reason": "Napkin couldn't replay the version FreeCAD opened, so it can't compare the two sets of changes."}
+        if base_tree and base_tree.get("path") == [o["id"] for o in base_ops]:
+            base_sess.tree = deepcopy(base_tree)
+
+        fc_changes = diff(base_sess.doc, edited_doc)
+        reserved = set(live_sess.ids.reserved) | set(base_sess.ids.reserved)
+        new_id = Ids(reserved)
+        fc_ops, fc_removed, fc_verdicts = translate(fc_changes, base_sess.doc, edited_doc, base_ops, new_id)
+        overrides, _ = settle_outside_ties(edited_model)
+        untied = []
+        for o in overrides:
+            if o["tie"]:
+                untied.append(dict(id=new_id("untie"), type="untie", body=o["body"], tie=o["tie"], note=o["note"]))
+            for op in fc_ops:
+                if not o["tie"] and op.get("object") == o["feature"]:
+                    op["note"] = o["note"]
+        bad = [(c, why) for c, v, why in fc_verdicts if v in ("native only", "flag")]
+        if bad:
+            return {"kind": "cannot_merge", "reason": _cannot_merge_reason(bad, base_sess.doc, edited_doc),
+                    "verdicts": fc_verdicts}
+        if not fc_ops and not fc_removed:
+            return {"kind": "cannot_merge",
+                    "reason": "FreeCAD saved a change Napkin couldn't read as an action.",
+                    "verdicts": fc_verdicts}
+
+        napkin_changes = diff(base_sess.doc, live_sess.doc)
+        fc_deleted = _body_removals(fc_changes, base_sess.doc, edited_doc)
+        napkin_deleted = _body_removals(napkin_changes, base_sess.doc, live_sess.doc)
+        fc_keys = _change_keys(fc_changes, base_sess.doc, edited_doc)
+        napkin_keys = _change_keys(napkin_changes, base_sess.doc, live_sess.doc)
+
+        # Any non-body feature removal in FreeCAD can't be appended without rewriting Napkin's history.
+        deleted_body_op_ids = set()
+        for kind, name, _ in fc_changes:
+            if kind == "removed":
+                obj = base_sess.doc.getObject(name)
+                if obj is not None and _bid(obj) in fc_deleted:
+                    for oid in (getattr(obj, "SSOps", "") or getattr(obj, "SSOp", "")).split(","):
+                        if oid:
+                            deleted_body_op_ids.add(oid)
+                    if getattr(obj, "RectId", ""):
+                        deleted_body_op_ids.add(getattr(obj, "RectId", ""))
+        non_body_removed = fc_removed - deleted_body_op_ids
+        if non_body_removed:
+            return {"kind": "cannot_merge",
+                    "reason": "FreeCAD removed a feature from an existing board. Switch or stay to choose.",
+                    "verdicts": fc_verdicts}
+
+        clashes = []
+        fc_deleted_edited = set()
+        napkin_deleted_edited = set()
+        clashed_length_boards = set()
+
+        for bid, (_, label) in sorted(fc_deleted.items()):
+            if bid in napkin_deleted:
+                continue  # Both deleted the same board: they agree.
+            n_ch = _board_changes(napkin_keys, bid)
+            if n_ch:
+                fc_deleted_edited.add(bid)
+                what = "; ".join(c["desc"] for c in n_ch)
+                clashes.append({"kind": "fc_deleted", "body": bid, "label": label, "unit_kind": "text",
+                                "text": f"{label} was deleted in FreeCAD; you {what}",
+                                "fc_value": "deleted", "napkin_value": what})
+
+        for bid, (_, label) in sorted(napkin_deleted.items()):
+            if bid in fc_deleted:
+                continue
+            f_ch = _board_changes(fc_keys, bid)
+            if f_ch:
+                napkin_deleted_edited.add(bid)
+                what = "; ".join(c["desc"] for c in f_ch)
+                clashes.append({"kind": "napkin_deleted", "body": bid, "label": label, "unit_kind": "text",
+                                "text": f"{label} was deleted here; FreeCAD {what}",
+                                "fc_value": what, "napkin_value": "deleted"})
+
+        for key in sorted(set(fc_keys) & set(napkin_keys)):
+            bid, obj_name, subkey = key
+            if bid in fc_deleted or bid in napkin_deleted or subkey == "added":
+                continue
+            fc_info = fc_keys[key]
+            nk_info = napkin_keys[key]
+            if fc_info["new"] == nk_info["new"]:
+                continue  # Same exact value on both sides: not a clash.
+            label = fc_info["label"]
+            what = fc_info["what"]
+            prop = fc_info.get("prop", "")
+            if prop == "Placement":
+                clashes.append(_make_point_clash(bid, label, fc_info["new"], nk_info["new"]))
+            elif prop in LENGTH_PROPS and isinstance(fc_info["new"], (int, float)) and isinstance(nk_info["new"], (int, float)):
+                clashes.append(_make_length_clash(bid, label, what, fc_info["new"], nk_info["new"]))
+                if prop == "Length":
+                    clashed_length_boards.add(bid)
+            else:
+                fc_val, nk_val = fc_info["fmt"], nk_info["fmt"]
+                clashes.append({
+                    "kind": "same_value", "body": bid, "label": label, "what": what, "unit_kind": "text",
+                    "text": f"{label}'s {what}: {fc_val} in FreeCAD, {nk_val} here",
+                    "fc_value": fc_val, "napkin_value": nk_val,
+                })
+
+        # Board-level dimension clash check (catches push_pull vs Pad.Length, resize_stock vs Sketch constraint, etc.).
+        base_bodies = base_sess.model.bodies()
+        live_bodies = live_sess.model.bodies()
+        edited_bodies = edited_model.bodies()
+        for bid in sorted(set(base_bodies) & set(live_bodies) & set(edited_bodies)):
+            if bid in fc_deleted or bid in napkin_deleted or bid in clashed_length_boards:
+                continue
+            b_ext = _local_extents(base_bodies[bid])
+            n_ext = _local_extents(live_bodies[bid])
+            f_ext = _local_extents(edited_bodies[bid])
+            for ax in range(3):
+                if abs(n_ext[ax] - b_ext[ax]) > 1e-3 and abs(f_ext[ax] - b_ext[ax]) > 1e-3 and abs(f_ext[ax] - n_ext[ax]) > 1e-3:
+                    label = _board_label(base_sess.doc, bid)
+                    clashes.append(_make_length_clash(bid, label, "length", f_ext[ax], n_ext[ax]))
+                    clashed_length_boards.add(bid)
+                    break
+
+        # Same-edge dress-up clash check (fillet vs fillet, chamfer vs chamfer, fillet vs chamfer).
+        fc_dressups = _added_dressups(fc_changes, edited_doc)
+        nk_dressups = _added_dressups(napkin_changes, live_sess.doc)
+        dressup_overrides = {}  # (bid, fc_kind) -> (nk_obj_name, prop, fc_value)
+        for fd in fc_dressups:
+            if fd["bid"] in fc_deleted or fd["bid"] in napkin_deleted:
+                continue
+            for nd in nk_dressups:
+                if nd["bid"] != fd["bid"]:
+                    continue
+                if any(_edges_match(fe, ne) for fe in fd["edges"] for ne in nd["edges"]):
+                    label = _board_label(base_sess.doc, fd["bid"])
+                    if fd["kind"] != nd["kind"]:
+                        return {
+                            "kind": "cannot_merge",
+                            "reason": (f"{label}'s edge: {fd['value']:g} mm {fd['kind']} in FreeCAD, "
+                                       f"{nd['value']:g} mm {nd['kind']} here. Switch or stay to choose."),
+                            "verdicts": fc_verdicts,
+                        }
+                    if abs(fd["value"] - nd["value"]) > 1e-4:
+                        clashes.append(_make_length_clash(
+                            fd["bid"], label, f"edge {fd['kind']}", fd["value"], nd["value"]))
+                        dressup_overrides[(fd["bid"], fd["kind"])] = (nd["name"], fd["prop"], fd["value"])
+
+        # Build merged ops: NEVER rewrite live_ops — always append FreeCAD's actions on top in one undo group!
+        live_ops = [e["op"] for e in live_sess.applied if e["status"] == "ok"]
+        appended = []
+        appended_ids = []
+
+        # 1) Boards deleted in FreeCAD (clean_delete or clash_delete): append a delete op on top.
+        delete_targets = [bid for bid in sorted(fc_deleted) if bid not in napkin_deleted and bid in live_bodies]
+        if delete_targets:
+            del_op = {"id": new_id("delete"), "type": "delete", "targets": delete_targets}
+            appended.append(del_op)
+            appended_ids.append(del_op["id"])
+
+        # 2) Boards deleted in Napkin but edited in FreeCAD: recreate them on top with FreeCAD's edits.
+        revived_handled = set()
+        for bid in sorted(napkin_deleted_edited):
+            rev = _revive_deleted_board_ops(bid, base_ops, edited_doc, fc_ops, new_id)
+            if not rev:
+                return {"kind": "cannot_merge",
+                        "reason": f"{_board_label(base_sess.doc, bid)} was deleted here and edited in FreeCAD; switch or stay to choose.",
+                        "verdicts": fc_verdicts}
+            appended.extend(rev)
+            appended_ids.extend(o["id"] for o in rev)
+            revived_handled.add(bid)
+
+        # 3) Untie ops + translated FreeCAD ops (adjusted for live position, shifted faces, and dress-up clashes).
+        appended.extend(untied)
+        appended_ids.extend(o["id"] for o in untied)
+
+        for op in fc_ops:
+            otype = op["type"]
+            # Skip ops for boards already handled by revival or deletion.
+            op_bid = op.get("body") or op.get("object_id") or (op.get("face", {}).get("body") if isinstance(op.get("face"), dict) else "")
+            if not op_bid and isinstance(op.get("targets"), list) and op["targets"]:
+                first_t = op["targets"][0]
+                op_bid = first_t.get("body", "") if isinstance(first_t, dict) else first_t
+            if op_bid in revived_handled or op_bid in fc_deleted:
+                continue
+            if otype in ("fillet", "chamfer") and (op_bid, otype) in dressup_overrides:
+                nk_name, prop, fc_val = dressup_overrides[(op_bid, otype)]
+                pe = {"id": new_id("property_edit"), "type": "property_edit", "body": op_bid,
+                      "object": nk_name, "property": prop, "value": f"{fc_val} mm", "mode": "value"}
+                appended.append(pe)
+                appended_ids.append(pe["id"])
+                continue
+            if otype == "move" and len(op.get("targets", [])) == 1:
+                bid = op["targets"][0]
+                lb, eb = live_bodies.get(bid), edited_bodies.get(bid)
+                if lb is not None and eb is not None:
+                    delta = [round(y - x, 6) for x, y in zip(lb.Placement.Base, eb.Placement.Base)]
+                    if all(abs(d) < 1e-6 for d in delta):
+                        continue  # Already at FreeCAD's position.
+                    op = dict(op, vector=delta)
+            elif otype == "hole" and isinstance(op.get("face"), dict):
+                f = op["face"]
+                bid = f.get("body", "")
+                bb, lb = base_bodies.get(bid), live_bodies.get(bid)
+                if bb is not None and lb is not None:
+                    nv = V(*f["normal"]).normalize()
+                    pt = V(*f["point"])
+                    live_hits = [fc for fc in lb.Shape.Faces
+                                 if fc.Surface.__class__.__name__ == "Plane"
+                                 and fc.normalAt(0, 0).dot(nv) > 0.999]
+                    if live_hits:
+                        best = max(live_hits, key=lambda fc: fc.CenterOfMass.dot(nv))
+                        shift = (best.CenterOfMass - pt).dot(nv)
+                        if abs(shift) > 1e-3:
+                            d = nv * shift
+                            op = dict(op, face=dict(f, point=list(pt + d)),
+                                      center=list(V(*op["center"]) + d))
+            appended.append(op)
+            appended_ids.append(op["id"])
+
+        merged_ops = live_ops + appended
+
+        # Dry-run verify the merged ops in a scratch session (G09, requirement 7).
+        verify = Session(None)
+        verify.ids = type(live_sess.ids)()
+        verify.ids.owners = dict(live_sess.ids.owners)
+        verify.ids.reserved = set(reserved) | set(new_id.made)
+        verify.sync(merged_ops)
+        if any(e["status"] != "ok" for e in verify.applied):
+            bad_ops = [(e["op"].get("type"), e.get("message")) for e in verify.applied if e["status"] != "ok"]
+            return {"kind": "cannot_merge",
+                    "reason": f"FreeCAD's changes couldn't be replayed on top of yours: {str(bad_ops[0][1] or bad_ops[0][0])}",
+                    "verdicts": fc_verdicts}
+
+        changed_boards = sorted({c["bid"] for c in fc_keys.values() if c.get("bid")} | set(fc_deleted))
+        return {
+            "kind": "clash" if clashes else "clean_merge",
+            "clashes": clashes,
+            "merged_ops": merged_ops,
+            "fc_ids": appended_ids,
+            "removed": [],
+            "tie_notes": [o["note"] for o in overrides],
+            "changed_boards": changed_boards,
+            "verdicts": fc_verdicts,
+        }
+    except Exception as e:
+        print(f"WORKER analyze_both_changed failed: {type(e).__name__}: {e}", flush=True)
+        return {"kind": "cannot_merge",
+                "reason": f"Napkin couldn't compare the two versions: {e}"}
+    finally:
+        if verify is not None:
+            verify.close()
+        base_sess.close()
+        if keep_active:
+            App.setActiveDocument(keep_active)

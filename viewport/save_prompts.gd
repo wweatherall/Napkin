@@ -6,14 +6,17 @@ extends Node
 ## Entry points: request_close, close_now, ask_outside, outside_choice, on_reloaded, on_kept_mine, reset_outside_question.
 
 const Status := preload("res://status.gd")
+const Units := preload("res://units.gd")
 
 var m: Node
 var status: Status
+var units_spec := Callable()        # optional Callable() -> String returning the model's current display units
 
 
-func _init(window: Node, status_line: Status) -> void:
+func _init(window: Node, status_line: Status, document: Node = null) -> void:
 	m = window
 	status = status_line
+	_doc = document
 
 
 # ---------------- closing the window (I55, T79) ----------------
@@ -143,6 +146,9 @@ var _outside_question_text := ""
 var _outside_question_reason := ""
 var outside_asked: Array = []       # tests: the reasons the dialog would have given (it isn't shown in test mode)
 var outside_closed := 0            # tests: questions that automatically closed when the actions landed
+var _conflict_bar: PanelContainer  # floating non-blocking bar for H776 / A74 clashes and cannot-merge
+var conflict_bar_state := {}       # {visible, merge_kind, branch_id, clashes, clash_reason, has_merge_button}
+var _doc: Node                     # optional direct Document reference (preferred over m.doc)
 
 
 func on_outside_waiting() -> void:
@@ -303,9 +309,214 @@ func on_reload_started() -> void:
 	status.waiting("↻ reading FreeCAD's changes in %s…" % m.doc.model_path.get_file())
 
 
+func _styled_button(text: String, primary: bool, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.15, 0.45, 0.92) if primary else Color(0.28, 0.29, 0.31)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	var h := sb.duplicate() as StyleBoxFlat
+	h.bg_color = sb.bg_color.lightened(0.1)
+	b.add_theme_stylebox_override("normal", sb)
+	b.add_theme_stylebox_override("hover", h)
+	b.add_theme_stylebox_override("pressed", h)
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_font_size_override("font_size", 13)
+	b.pressed.connect(on_press)
+	return b
+
+
+func _units_spec() -> String:
+	if units_spec.is_valid():
+		return String(units_spec.call())
+	if m != null and m.get("measure") != null:
+		return String(m.measure.units)
+	return Units.DEFAULT_SPEC
+
+
+static func format_clash(c: Variant, spec: String) -> Dictionary:
+	"""Format a clash entry using the window's display units (mm, inches, ft-in, ...)."""
+	if not (c is Dictionary):
+		return {"line": String(c), "fc_val": ""}
+	var ukind := String(c.get("unit_kind", ""))
+	if ukind == "length" and c.has("fc_mm") and c.has("napkin_mm"):
+		var fc_s := Units.format_length(float(c["fc_mm"]), spec)
+		var nk_s := Units.format_length(float(c["napkin_mm"]), spec)
+		var line := "%s's %s: %s in FreeCAD, %s here" % [
+			String(c.get("label", "Board")), String(c.get("what", "length")), fc_s, nk_s]
+		return {"line": line, "fc_val": fc_s}
+	if ukind == "point" and c.has("fc_point_mm") and c.has("napkin_point_mm"):
+		var fp: Array = c["fc_point_mm"]
+		var np: Array = c["napkin_point_mm"]
+		if fp.size() >= 3 and np.size() >= 3:
+			var fc_s := "(%s, %s, %s)" % [
+				Units.format_length(float(fp[0]), spec),
+				Units.format_length(float(fp[1]), spec),
+				Units.format_length(float(fp[2]), spec)]
+			var nk_s := "(%s, %s, %s)" % [
+				Units.format_length(float(np[0]), spec),
+				Units.format_length(float(np[1]), spec),
+				Units.format_length(float(np[2]), spec)]
+			var line := "%s's position: %s in FreeCAD, %s here" % [
+				String(c.get("label", "Board")), fc_s, nk_s]
+			return {"line": line, "fc_val": fc_s}
+	return {"line": String(c.get("text", "")), "fc_val": String(c.get("fc_value", ""))}
+
+
+func _make_conflict_bar(info: Dictionary, formatted: Array) -> PanelContainer:
+	var mk := String(info.get("merge_kind", ""))
+	var is_clash := mk == "clash"
+	var reason := String(info.get("clash_reason", ""))
+
+	var panel := PanelContainer.new()
+	panel.name = "OutsideConflictBar"
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.z_index = 20
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.15, 0.16, 0.17, 0.96)
+	sb.border_color = Color(1.0, 1.0, 1.0, 0.12)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 18
+	sb.content_margin_right = 18
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 14
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 12
+	sb.shadow_offset = Vector2(0, 4)
+	panel.add_theme_stylebox_override("panel", sb)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	panel.add_child(col)
+
+	var heading := Label.new()
+	heading.text = ("FreeCAD saved a change that clashes with yours" if is_clash
+		else "FreeCAD saved a change Napkin can't merge with yours")
+	heading.add_theme_font_size_override("font_size", 14)
+	heading.add_theme_color_override("font_color", Color(0.95, 0.96, 0.97))
+	col.add_child(heading)
+
+	if is_clash:
+		for fc_item in formatted:
+			var detail := Label.new()
+			detail.text = String(fc_item["line"])
+			detail.add_theme_font_size_override("font_size", 13)
+			detail.add_theme_color_override("font_color", Color(0.84, 0.86, 0.88))
+			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			col.add_child(detail)
+	else:
+		var detail := Label.new()
+		detail.text = reason
+		detail.add_theme_font_size_override("font_size", 13)
+		detail.add_theme_color_override("font_color", Color(0.84, 0.86, 0.88))
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(detail)
+
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 2)
+	col.add_child(spacer)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	col.add_child(row)
+
+	if is_clash:
+		row.add_child(_styled_button("Merge", true, func() -> void: conflict_choice("merge")))
+	row.add_child(_styled_button("Switch to FreeCAD's", false, func() -> void: conflict_choice("switch")))
+	row.add_child(_styled_button("Stay on mine", false, func() -> void: conflict_choice("stay")))
+
+	var hint := Label.new()
+	if is_clash:
+		var first_fc := String(formatted[0]["fc_val"]) if not formatted.is_empty() else ""
+		hint.text = ("  Merge keeps both sets of changes; FreeCAD's %s wins here" % first_fc if first_fc != ""
+			else "  Merge keeps both sets of changes; FreeCAD's value wins")
+	else:
+		hint.text = "  The other version stays in the history"
+	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_color_override("font_color", Color(0.62, 0.65, 0.69))
+	hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(hint)
+
+	# Position centered near the top, below the toolbar.
+	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.offset_top = 64
+	panel.custom_minimum_size = Vector2(560, 0)
+	return panel
+
+
+func on_outside_conflict(info: Dictionary) -> void:
+	"""Show the non-blocking bar for a clash (Merge / Switch / Stay) or cannot-merge (Switch / Stay) (H776, A74)."""
+	dismiss_conflict_bar()
+	var mk := String(info.get("merge_kind", ""))
+	var spec := _units_spec()
+	var formatted: Array = []
+	for c in info.get("clashes", []):
+		formatted.append(format_clash(c, spec))
+	conflict_bar_state = {
+		"visible": true,
+		"merge_kind": mk,
+		"branch_id": String(info.get("branch_id", "")),
+		"clashes": info.get("clashes", []).duplicate(true),
+		"formatted_clashes": formatted.map(func(x): return String(x["line"])),
+		"clash_reason": String(info.get("clash_reason", "")),
+		"has_merge_button": mk == "clash",
+	}
+	var host: Node = m.ui.root if (m != null and m.get("ui") != null and m.ui.get("root") != null) else self
+	_conflict_bar = _make_conflict_bar(info, formatted)
+	host.add_child(_conflict_bar)
+	if host is Control:
+		var bar_bottom := 64.0
+		if m != null and m.get("ui") != null and is_instance_valid(m.ui.get("_bar")):
+			bar_bottom = m.ui._bar.get_global_rect().end.y + 10.0
+		_conflict_bar.offset_top = bar_bottom
+
+
+func dismiss_conflict_bar() -> void:
+	if is_instance_valid(_conflict_bar):
+		_conflict_bar.hide()
+		_conflict_bar.queue_free()
+	_conflict_bar = null
+	conflict_bar_state = {}
+
+
+func conflict_choice(choice: String) -> void:
+	var branch_id := String(conflict_bar_state.get("branch_id", ""))
+	var target_doc: Node = _doc if _doc != null else (m.doc if m != null else null)
+	dismiss_conflict_bar()
+	if target_doc == null or branch_id == "": return
+	match choice:
+		"merge": target_doc.merge_outside(branch_id)
+		"switch": target_doc.switch_to_freecad(branch_id)
+		_: pass  # "stay" or ignoring the bar keeps Napkin's line; FreeCAD's branch stays in history
+
+
 func on_reloaded(resp: Dictionary) -> void:
 	"""Report the outside save after its geometry is on screen."""
+	var mk := String(resp.get("merge_kind", ""))
+	if mk == "clash" or mk == "cannot_merge":
+		status.confirmed("Saved in FreeCAD · choose in the bar above")
+		return
+	if mk == "auto_merged" or mk == "merged":
+		dismiss_conflict_bar()
+		var n: int = resp.get("changed", []).size()
+		var verb := "took" if mk == "auto_merged" else "merged"
+		var ties := ""
+		for note in resp.get("tie_notes", []): ties += " · " + String(note)
+		status.confirmed("↻ %s FreeCAD's changes as 1 action in the history · yours are kept · %d board%s changed%s" % [
+			verb, n, "" if n == 1 else "s", ties])
+		_outside_closed_model = ""
+		return
 	if resp.get("branched", false):
+		dismiss_conflict_bar()
 		status.confirmed("Saved in FreeCAD · plans updated" if resp.get("plans_merged", false) else "Saved in FreeCAD · available in Model history")
 		return
 	var n: int = resp.get("changed", []).size()
@@ -338,6 +549,7 @@ func on_kept_mine(resp: Dictionary) -> void:
 func reset_outside_question() -> void:
 	_outside_try += 1
 	dismiss_outside_question()
+	dismiss_conflict_bar()
 	_outside_closed_model = ""
 	_outside_question_text = ""
 	_outside_question_reason = ""

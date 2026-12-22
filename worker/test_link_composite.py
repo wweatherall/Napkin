@@ -614,11 +614,12 @@ try:
           ev_both is not None and ev_both.get("freecad") is True and ev_both.get("branch") is True and ev_both.get("rev") == 1, ev_both)
     r_both = w.ask({"cmd": "reload", "model": m_both, "outdir": out_both, "branch": True}, "reload")
     fc_branch = [b for b in (r_both or {}).get("tree", {}).get("branches", []) if b["op"].get("type") == "freecad_save"]
-    check("both-changed branches FreeCAD's save off rev 1 and keeps Napkin's line intact",
-          r_both and r_both["ok"] and r_both.get("branched") is True and not r_both.get("plans_merged")
-          and [o["id"] for o in r_both["ops"]] == ["r1", "pp1", "r2", "pp2"]
+    check("both-changed non-clashing edit auto-merges FreeCAD's 30 mm b1 on top of Napkin's b2 and keeps the branch",
+          r_both and r_both["ok"] and r_both.get("branched") is False and r_both.get("merge_kind") == "auto_merged"
+          and [o["id"] for o in r_both["ops"][:4]] == ["r1", "pp1", "r2", "pp2"]
+          and len(r_both["ops"]) == 5 and r_both["ops"][4]["type"] == "property_edit"
           and len(fc_branch) == 1 and fc_branch[0]["parent"] == "pp1"
-          and thickness(out_both, "b1") == 18.0 and thickness(out_both, "b2") == 18.0, (r_both, fc_branch))
+          and thickness(out_both, "b1") == 30.0 and thickness(out_both, "b2") == 18.0, (r_both, fc_branch))
     # Switching to the FreeCAD branch restores FreeCAD's 30 mm board; switching back restores Napkin's two boards
     sync(w, m_both, ops_v1 + [fc_branch[0]["op"]], outdir=out_both)
     fc_branch_t = thickness(out_both, "b1")

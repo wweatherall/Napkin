@@ -377,3 +377,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 99 (H743): `reload`'s reply has `tie_notes` and `ties_moved`, and `untie` and `property_edit` ops take a `note` for the history: a FreeCAD save brings ties up to date (I133, H743).
 - 100 (outside-features): `fillet`, `chamfer` and `hole` take `outside: bool`: made from outside a row or component they change the one copy picked; a `fillets` entry on `bodies.json` carries `outside: true` for one.
 - 101 (H774): H774, `branch?: bool` on `outside_save` (whether a native FreeCAD save should be recorded as a branch instead of taken in through `reload_outside`: true when only plan pages changed, Napkin changed since the revision FreeCAD opened, or that revision is unknown)
+- 102 (H776): H776: `reload` accepts optional `merge_branch` and replies with optional `branch_id`, `merge_kind`, `clashes`, `clash_reason` (A74, both changed).

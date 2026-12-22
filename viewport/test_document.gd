@@ -1417,6 +1417,43 @@ func _init() -> void:
 				d._op_refs(built_op) == expected_refs)
 
 	for n in made: n.free()
+	# H776 (T551, A74): outside_conflict signal, deferred merge_outside, and switch_to_freecad
+	t = make(); d = t[0]; c = t[1]; seen = t[2]
+	var conflicts := []
+	d.outside_conflict.connect(func(info: Dictionary): conflicts.append(info))
+	d.on_opened({"ok": true, "rev": 1, "ops": [op("r1")], "tree": {"path": ["r1"], "branches": []}}, true)
+	d.on_outside_save(outside_save(d, true, {"freecad": true, "branch": true}))
+	var rl_clash: Dictionary = c.last_of("reload")
+	d.on_reload_reply(reload_reply(rl_clash, [op("r1")], {
+		"branched": true, "merge_kind": "clash", "branch_id": "freecad-abc",
+		"clashes": [{"kind": "same_value", "body": "b1", "text": "Board 1's length: 40 mm in FreeCAD, 24 mm here", "fc_value": "40 mm", "napkin_value": "24 mm"}],
+	}))
+	check("H776: clash reload reply emits outside_conflict and frees outside hold",
+		conflicts.size() == 1 and conflicts[0]["merge_kind"] == "clash"
+		and conflicts[0]["branch_id"] == "freecad-abc" and d.outside.is_empty())
+	# Draw while bar is up, then press Merge -> sync runs first, merge_branch follows once sync lands
+	d.ops.append(op("r2")); d.sync()
+	var sync_mid: int = d.seq
+	d.merge_outside("freecad-abc")
+	check("H776: merge_outside while busy waits for the in-flight sync before sending reload",
+		c.last()["cmd"] == "sync" and d._pending_merge_branch == "freecad-abc")
+	d.on_sync_reply(reply(d, ["r1", "r2"], sync_mid))
+	var rl_merge: Dictionary = c.last_of("reload")
+	check("H776: once the in-flight sync lands, merge_outside sends reload with merge_branch",
+		rl_merge.get("merge_branch", "") == "freecad-abc" and d._pending_merge_branch == "")
+
+	var SavePrompts := preload("res://save_prompts.gd")
+	var UnitsMod := preload("res://units.gd")
+	var WorkerData := preload("res://tests/worker_data.gd")
+	UnitsMod.set_facts(WorkerData.hello().get("facts"))
+	var clash_len := {"kind": "same_value", "body": "b1", "label": "Board 1", "what": "length",
+		"unit_kind": "length", "fc_mm": 25.4, "napkin_mm": 19.05}
+	var fmt_in: Dictionary = SavePrompts.format_clash(clash_len, "in-frac:1/16")
+	var fmt_mm: Dictionary = SavePrompts.format_clash(clash_len, "mm:0.1")
+	check("H776: conflict bar formats numeric clash lengths in the model's units (inches and mm)",
+		"1\"" in fmt_in["line"] and "3/4\"" in fmt_in["line"] and not ("mm" in fmt_in["line"])
+		and "25.4 mm" in fmt_mm["line"] and "19.1 mm" in fmt_mm["line"])
+
 	print("DOCUMENT TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 

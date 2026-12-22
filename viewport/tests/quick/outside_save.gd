@@ -244,3 +244,131 @@ func run() -> void:
 			undone_z = float(b["world_bbox"][5]) - float(b["world_bbox"][2])
 	harness._ok("H774: undo after FreeCAD's saves goes back to the 18 mm board",
 		m.doc.ops.size() == 2 and absf(undone_z - 18.0) < 0.01, [m.doc.ops.size(), undone_z])
+
+	# H776 (T551, A74): both sides changed — all three cases in the real window, with screenshots beside the mock-ups.
+	var two_planks: Array = harness._plank(1, Vector3.ZERO, Vector3(300, 100, 18))
+	two_planks.append_array(harness._plank(2, Vector3(0, 200, 0), Vector3(300, 100, 18)))
+	var fc_py := func(path: String, body_py: String) -> int:
+		var sfile := path + ".h776.py"
+		var sf := FileAccess.open(sfile, FileAccess.WRITE)
+		sf.store_string("import os, FreeCAD as App\ndoc = App.openDocument(os.environ['NAPKIN_FC_MODEL'])\n"
+			+ body_py + "\ndoc.recompute()\ndoc.save()\nApp.closeDocument(doc.Name)\n")
+		sf.close()
+		var out := []
+		var code := OS.execute("env", ["TMPDIR=" + m.doc.out_dir, "NAPKIN_FC_MODEL=" + path, "python3", probe, sfile], out, true)
+		DirAccess.remove_absolute(sfile)
+		return code
+	var shot_dir := ProjectSettings.globalize_path("res://").path_join("../probes/T551-both-changed").simplify_path()
+	var take_shots := OS.get_environment("H776_SHOTS") == "1"
+	var snap := func(fname: String) -> void:
+		if not take_shots: return
+		await harness._frames(4)
+		var img := m.get_viewport().get_texture().get_image()
+		if img != null:
+			img.save_png(shot_dir.path_join(fname))
+
+	# Case 1: Napkin moves b1, FreeCAD lengthens b2 -> auto-merge, no bar, green status line, one Undo takes FreeCAD's out.
+	await harness._fresh("h776_case1", two_planks, true)
+	await _until(func(): return m.doc.pending_rev > 0 and m.doc.saved_rev >= m.doc.pending_rev)
+	var m1_path: String = m.doc.model_path
+	var fc1_copy := m1_path + ".fc1.FCStd"
+	DirAccess.copy_absolute(m1_path, fc1_copy)
+	m.doc.ops.append({"id": "mv_h776", "type": "move", "targets": [harness.id("b1")], "vector": [40, 0, 0]})
+	m.doc.restore_counters()
+	m.doc.sync()
+	await harness._wait_confirm()
+	await _until(func(): return m.doc.saved_rev >= m.doc.pending_rev)
+	var c1_reload: Array = []
+	var c1_conn := func(resp: Dictionary):
+		if resp.get("cmd", "") == "reload": c1_reload.append(resp)
+	m.doc.answered.connect(c1_conn)
+	var rc1: int = fc_py.call(fc1_copy,
+		"b = [o for o in doc.Objects if getattr(o, 'BodyId', '') == '%s'][0]\n" % harness.id("b2")
+		+ "pad = [o for o in b.Group if o.TypeId == 'PartDesign::Pad'][0]\npad.Length = 38.0")
+	DirAccess.rename_absolute(fc1_copy, m1_path)
+	await _until(func(): return not c1_reload.is_empty(), 10000)
+	m.doc.answered.disconnect(c1_conn)
+	harness._ok("H776 case 1: different changes auto-merge with no conflict bar",
+		rc1 == 0 and not c1_reload.is_empty() and c1_reload[0].get("merge_kind", "") == "auto_merged"
+		and m.prompts.conflict_bar_state.is_empty()
+		and "took FreeCAD's changes as 1 action" in m.ui_sync.text,
+		[rc1, c1_reload, m.prompts.conflict_bar_state, m.ui_sync.text])
+	await snap.call("window-1-different-things.png")
+	m.undo()
+	await harness._wait_confirm()
+	var b2_after_undo := 0.0
+	for b in m.doc.confirmed_boards:
+		if b.get("id") == harness.id("b2"):
+			b2_after_undo = float(b["world_bbox"][5]) - float(b["world_bbox"][2])
+	harness._ok("H776 case 1: one Undo takes FreeCAD's edit out and keeps Napkin's move",
+		absf(b2_after_undo - 18.0) < 0.05, [b2_after_undo])
+
+	# Case 2: Both change b1's length -> clash bar with Merge, Switch, Stay.
+	await harness._fresh("h776_case2", one_plank, true)
+	await _until(func(): return m.doc.pending_rev > 0 and m.doc.saved_rev >= m.doc.pending_rev)
+	var m2_path: String = m.doc.model_path
+	var fc2_copy := m2_path + ".fc2.FCStd"
+	DirAccess.copy_absolute(m2_path, fc2_copy)
+	m.doc.ops.append({"id": "pr_h776", "type": "property_edit", "body": harness.id("b1"),
+		"object": "Pad", "property": "Length", "value": "24 mm", "mode": "value"})
+	m.doc.restore_counters()
+	m.doc.sync()
+	await harness._wait_confirm()
+	await _until(func(): return m.doc.saved_rev >= m.doc.pending_rev)
+	var c2_reload: Array = []
+	var c2_conn := func(resp: Dictionary):
+		if resp.get("cmd", "") == "reload": c2_reload.append(resp)
+	m.doc.answered.connect(c2_conn)
+	var rc2: int = fc_py.call(fc2_copy,
+		"pad = [o for o in doc.Objects if o.TypeId == 'PartDesign::Pad'][0]\npad.Length = 42.0")
+	DirAccess.rename_absolute(fc2_copy, m2_path)
+	await _until(func(): return not c2_reload.is_empty(), 10000)
+	harness._ok("H776 case 2: same-length clash shows non-blocking bar with Merge button",
+		rc2 == 0 and m.prompts.conflict_bar_state.get("visible", false)
+		and m.prompts.conflict_bar_state.get("has_merge_button", false)
+		and m.prompts.conflict_bar_state.get("merge_kind", "") == "clash",
+		[rc2, m.prompts.conflict_bar_state])
+	await snap.call("window-2-same-thing-clash.png")
+	m.prompts.conflict_choice("merge")
+	await _until(func(): return c2_reload.size() >= 2, 10000)
+	m.doc.answered.disconnect(c2_conn)
+	var b1_merged_z := 0.0
+	for b in m.doc.confirmed_boards:
+		if b.get("id") == harness.id("b1"):
+			b1_merged_z = float(b["world_bbox"][5]) - float(b["world_bbox"][2])
+	harness._ok("H776 case 2: Merge applies FreeCAD's 42 mm and hides the bar",
+		absf(b1_merged_z - 42.0) < 0.05 and m.prompts.conflict_bar_state.is_empty(),
+		[b1_merged_z, m.prompts.conflict_bar_state])
+
+	# Case 3: FreeCAD adds Thickness while Napkin has its own change -> bar with Switch and Stay only (no Merge).
+	await harness._fresh("h776_case3", one_plank, true)
+	await _until(func(): return m.doc.pending_rev > 0 and m.doc.saved_rev >= m.doc.pending_rev)
+	var m3_path: String = m.doc.model_path
+	var fc3_copy := m3_path + ".fc3.FCStd"
+	DirAccess.copy_absolute(m3_path, fc3_copy)
+	m.doc.ops.append({"id": "mv_h776_3", "type": "move", "targets": [harness.id("b1")], "vector": [20, 0, 0]})
+	m.doc.restore_counters()
+	m.doc.sync()
+	await harness._wait_confirm()
+	await _until(func(): return m.doc.saved_rev >= m.doc.pending_rev)
+	var c3_reload: Array = []
+	var c3_conn := func(resp: Dictionary):
+		if resp.get("cmd", "") == "reload": c3_reload.append(resp)
+	m.doc.answered.connect(c3_conn)
+	var rc3: int = fc_py.call(fc3_copy,
+		"b = [o for o in doc.Objects if o.TypeId == 'PartDesign::Body'][0]\n"
+		+ "top = max(range(1, len(b.Tip.Shape.Faces) + 1), key=lambda i: b.Tip.Shape.Faces[i - 1].CenterOfMass.z)\n"
+		+ "th = b.newObject('PartDesign::Thickness', 'Thickness')\n"
+		+ "th.Base = (b.Tip, [f'Face{top}'])\nth.Value = 3")
+	DirAccess.rename_absolute(fc3_copy, m3_path)
+	await _until(func(): return not c3_reload.is_empty(), 10000)
+	m.doc.answered.disconnect(c3_conn)
+	harness._ok("H776 case 3: Thickness + Napkin change shows bar with no Merge button",
+		rc3 == 0 and m.prompts.conflict_bar_state.get("visible", false)
+		and not m.prompts.conflict_bar_state.get("has_merge_button", true)
+		and m.prompts.conflict_bar_state.get("merge_kind", "") == "cannot_merge",
+		[rc3, m.prompts.conflict_bar_state])
+	await snap.call("window-3-cannot-merge.png")
+	m.prompts.conflict_choice("stay")
+	harness._ok("H776 case 3: Stay dismisses the bar and keeps Napkin's line",
+		m.prompts.conflict_bar_state.is_empty(), [m.prompts.conflict_bar_state])

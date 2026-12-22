@@ -1057,8 +1057,84 @@ class Session:
     def _file_meta(root):
         return {i.get("key"): i.get("value") for i in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
 
-    def record_freecad_save(self, outdir, write_boards=False):
-        """Attach the exact file to the revision FreeCAD opened, keeping the selected Napkin path."""
+    def _base_ops_from_bytes(self, data):
+        """Extract (base_ops, base_tree, frev) from a saved FreeCAD file's embedded NapkinJournal, or (None, None, None)
+        when the version FreeCAD opened isn't known."""
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                root = ET.fromstring(archive.read("Document.xml"))
+                meta = self._file_meta(root)
+                raw_j = meta.get("NapkinJournal")
+                if not raw_j:
+                    return None, None, None
+                frev = int(meta.get("NapkinRev") or 0) or None
+                j = _validate_journal_dict(json.loads(raw_j), require_sha=False)
+                if frev is None or int(j.get("rev", -1)) != frev:
+                    return None, None, frev
+                ops = [op for op, st in zip(j.get("ops", []), j.get("status", []))
+                       if isinstance(op, dict) and st.get("status") == "ok"]
+                tree = j.get("tree") if isinstance(j.get("tree"), dict) else None
+                return ops, tree, frev
+        except (OSError, ValueError, KeyError, TypeError, ET.ParseError, zipfile.BadZipFile):
+            return None, None, None
+
+    def _apply_merged_ops(self, digest, analysis, outdir, write_boards=False):
+        """Apply analyzed FreeCAD edits on top of Napkin's live model as one undo group, keeping the branch."""
+        before = self.board_marks()
+        fc_ids = list(analysis.get("fc_ids", []))
+        group_id = f"fcmerge-{digest[:8]}"
+        groups = dict(self.tree.get("groups", {}))
+        for op_id in fc_ids:
+            groups[op_id] = group_id
+        self.sync(analysis["merged_ops"], groups=groups)
+        self.in_freecad |= set(fc_ids)
+        self.dirty = True
+        self.save(outdir)
+        after = self.board_marks()
+        boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
+        changed = sorted(b for b in after if before.get(b) != after[b])
+        removed = sorted(b for b in before if b not in after)
+        return {"changed": changed, "removed": removed, "dropped": [], "boards": boards,
+                "branched": False, "in_freecad": sorted(self.in_freecad),
+                "tie_notes": analysis.get("tie_notes", [])}
+
+    def merge_freecad_branch(self, branch_id, outdir, write_boards=False):
+        """Merge a previously recorded `freecad-<digest>` branch onto the current live model (FreeCAD wins clashes)."""
+        from come_back import analyze_both_changed
+        digest = str(branch_id).removeprefix("freecad-")
+        data = self.branch_files.get(digest)
+        if data is None or sha256_bytes(data) != digest:
+            raise OpError("The saved FreeCAD branch is missing or damaged")
+        base_ops, base_tree, _ = self._base_ops_from_bytes(data)
+        if base_ops is None:
+            boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
+            return {"changed": [], "removed": [], "dropped": [], "boards": boards,
+                    "branched": True, "branch_id": f"freecad-{digest}", "merge_kind": "cannot_merge",
+                    "clashes": [], "clash_reason": "Napkin doesn't know which version FreeCAD opened, so it can't compare the two sets of changes."}
+        with tempfile.NamedTemporaryFile(suffix=".FCStd") as tmp:
+            tmp.write(data)
+            tmp.flush()
+            doc, model, _ = self._open_document(tmp.name)
+            try:
+                analysis = analyze_both_changed(base_ops, base_tree, self, doc, model)
+            finally:
+                App.closeDocument(doc.Name)
+                App.setActiveDocument(self.doc.Name)
+        if analysis["kind"] in ("clean_merge", "clash"):
+            info = self._apply_merged_ops(digest, analysis, outdir, write_boards=write_boards)
+            info["branch_id"] = f"freecad-{digest}"
+            info["merge_kind"] = "merged"
+            info["clashes"] = analysis.get("clashes", [])
+            return info
+        boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
+        return {"changed": [], "removed": [], "dropped": [], "boards": boards,
+                "branched": True, "branch_id": f"freecad-{digest}", "merge_kind": "cannot_merge",
+                "clashes": [], "clash_reason": analysis.get("reason", "FreeCAD saved a change Napkin can't merge.")}
+
+    def record_freecad_save(self, outdir, write_boards=False, analyze=False):
+        """Attach the exact file to the revision FreeCAD opened, keeping the selected Napkin path.
+        When `analyze=True` and the save isn't plans-only (H776 / A74), compare both sides from the base version
+        after saving the branch: auto-merge non-clashing edits as one undo step, or report clashes / cannot-merge."""
         with open(self.path, "rb") as source:
             data = source.read()
             stat = os.fstat(source.fileno())
@@ -1099,11 +1175,44 @@ class Session:
             self.branch_files[digest] = data
             op = {"type": "freecad_save", "id": key, "snapshot": digest}
             self.tree["branches"].append({"id": key, "parent": parent, "op": op})
+        # Always persist Napkin's live model + FreeCAD's branch first (G09).
         self.dirty = True
         self.save(outdir, expected_sig=(stat.st_mtime_ns, stat.st_size))
+        if analyze and not drawings_only:
+            from come_back import analyze_both_changed
+            base_ops, base_tree, _ = self._base_ops_from_bytes(data)
+            if base_ops is None:
+                boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
+                return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
+                        "branched": True, "branch_id": key, "merge_kind": "cannot_merge", "clashes": [],
+                        "clash_reason": "Napkin doesn't know which version FreeCAD opened, so it can't compare the two sets of changes."}
+            with tempfile.NamedTemporaryFile(suffix=".FCStd") as tmp:
+                tmp.write(data)
+                tmp.flush()
+                doc, model, _ = self._open_document(tmp.name)
+                try:
+                    analysis = analyze_both_changed(base_ops, base_tree, self, doc, model)
+                finally:
+                    App.closeDocument(doc.Name)
+                    App.setActiveDocument(self.doc.Name)
+            if analysis["kind"] == "clean_merge":
+                info = self._apply_merged_ops(digest, analysis, outdir, write_boards=write_boards)
+                info["branch_id"] = key
+                info["merge_kind"] = "auto_merged"
+                info["clashes"] = []
+                return info
+            boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
+            if analysis["kind"] == "clash":
+                return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
+                        "branched": True, "branch_id": key, "merge_kind": "clash",
+                        "clashes": analysis["clashes"], "tie_notes": analysis.get("tie_notes", [])}
+            if analysis["kind"] == "cannot_merge":
+                return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
+                        "branched": True, "branch_id": key, "merge_kind": "cannot_merge", "clashes": [],
+                        "clash_reason": analysis.get("reason", "FreeCAD saved a change Napkin can't merge.")}
         boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
         return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
-                "branched": True, "plans_merged": drawings_only}
+                "branched": True, "plans_merged": drawings_only, "branch_id": key}
 
     @staticmethod
     def _drawing_line(ops):

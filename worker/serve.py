@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 101
+PROTOCOL_BASE = 102
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -510,22 +510,25 @@ def on_open(w, conn, req, t0):
 
 
 @model_handler
-def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (A36)
+def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (A36, A74)
     path = os.path.abspath(req["model"])
     w.claim_or_refuse(conn, path)
     resumed = path not in w.sessions
     outdir = req.get("outdir") or os.path.dirname(path)
     write_boards = os.environ.get("SERVE_BOARDS_FILE") == "1"
-    if req.get("branch"):
+    if req.get("merge_branch"):
+        s = w.session_for(path, outside_reload=True)
+        info = s.merge_freecad_branch(req["merge_branch"], outdir, write_boards=write_boards)
+    elif req.get("branch"):
         if resumed:
             raise ValueError("The worker restarted before it could record the two open versions")
         s = w.session_for(path, outside_reload=True)
         recorded = w.held.get(path, {}).get("recorded")
-        if recorded and s.outside_sig() is None:
+        if recorded and s.outside_sig() is None and (recorded.get("plans_merged") or "merge_kind" in recorded):
             info = dict(recorded)
             info["boards"], _ = s.export(outdir, write_boards=write_boards)
         else:
-            info = s.record_freecad_save(outdir, write_boards)
+            info = s.record_freecad_save(outdir, write_boards, analyze=True)
     else:
         s = w.session_for(path, outside_reload=True)
         info = s.reload_outside(outdir, previous_boards=req.get("previous_boards") if resumed else None,
@@ -540,7 +543,8 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
     if "in_freecad" in info:
         resp["in_freecad"] = sorted(s.in_freecad)
     print(f"WORKER reloaded {os.path.basename(path)}: changed {info['changed']}, removed "
-          f"{info['removed']}, dropped {len(info['dropped'])} actions", flush=True)
+          f"{info['removed']}, dropped {len(info['dropped'])} actions"
+          f"{' (' + info['merge_kind'] + ')' if info.get('merge_kind') else ''}", flush=True)
     save = "in_freecad" in info or info.get("ties_moved")      # our rebuild, or the ties that followed (I133)
     return resp, ((s, outdir) if save else None)
 

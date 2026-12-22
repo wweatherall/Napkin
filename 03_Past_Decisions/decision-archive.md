@@ -628,6 +628,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T547 | Trace where the bug jobs of 2026-12-20 and 21 came from | Done |
 | T548 | Warn the integrator when a brief asks for something already done | Done |
 | T549 | A normal FreeCAD save of an open model should update Napkin's model, not become a branc... | Done |
+| T551 | Napkin and FreeCAD both changed: keep both, ask only on a conflict | Done |
 | T554 | A copy taken out of a row and put back by Undo ignored the row's new spacing: its row p... | Done |
 
 ## Details

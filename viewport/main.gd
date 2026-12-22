@@ -32,7 +32,7 @@ const Document := preload("res://document.gd")
 var doc: Document = Document.new()
 var status := Status.new()
 var mismatch_log := preload("res://mismatch_log.gd").new()
-var prompts = load("res://save_prompts.gd").new(self, status)
+var prompts = load("res://save_prompts.gd").new(self, status, doc)
 var files := ModelFiles.new(self, doc, status, prompts)
 var appearance = load("res://appearance.gd").new(doc, _beside_project)
 var menus = load("res://menus.gd").new(self, doc, files.switch_model)
@@ -240,6 +240,7 @@ func _ready() -> void:
 	var render := RenderExport.new(doc, client, cam, status, _beside_project("tools/render.py"))
 	menus.bind_render(render, status)
 	prompts.on_close = render.stop
+	prompts.units_spec = func() -> String: return measure.units
 	doc.start_fresh = test_mode and suite != "heavy"
 	add_child(doc)
 	doc.model_opened.connect(measure.on_opened)
@@ -289,6 +290,7 @@ func _ready() -> void:
 	doc.undo_floor_reached.connect(func(): status.error("✗ can't undo past changes made in FreeCAD (yet)"))
 	doc.redone.connect(func(): status.waiting("↷ redone - FreeCAD catching up (%d ops)" % doc.ops.size()))
 	doc.outside_waiting.connect(prompts.on_outside_waiting)
+	doc.outside_conflict.connect(prompts.on_outside_conflict)
 	doc.reload_started.connect(prompts.on_reload_started)
 	doc.outside_failed.connect(prompts.on_outside_failed)
 	doc.outside_keep_failed.connect(prompts.on_outside_keep_failed)

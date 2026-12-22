@@ -514,7 +514,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
 | T545 | Rotate's copy of a whole board inside a row: one new board, as Move's copy makes (I136)... | Open |
 | T550 | Small likely bugs from the simplification survey: profile cuts on rows, snaps behind th... | Parked |
-| T551 | Napkin and FreeCAD both changed: keep both, ask only on a conflict | On the board (H776) |
 | T552 | Simplification refactors from the survey: unused code, Fillet and Chamfer as one operat... | Parked |
 | T553 | After the door: one way to convert a row | Parked |
 | T555 | Booleans from outside a row or group: a way to reach the shape inside, so every copy ge... | Open |
