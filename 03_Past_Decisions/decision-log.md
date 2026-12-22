@@ -516,7 +516,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T545 | Rotate's copy of a whole board inside a row: one new board, as Move's copy makes (I136)... | Open |
 | T546 | Cull the app's own tests: about 52,000 lines guard 59,000 of app; keep a check only if ... | On the board (H771) |
 | T547 | Trace where the bug jobs of 2026-12-20 and 21 came from | On the board (H772) |
-| T548 | Warn the integrator when a brief asks for something already done | On the board (H773) |
+| T548 | Warn the integrator when a brief asks for something already done | Open |
 
 ## Tunables
 
