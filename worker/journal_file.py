@@ -7,7 +7,8 @@ and the history tree (H431, U01): record_sync, clean_tree, opened_tree, archive_
 Format 0.2 adds `tree` beside the op list, which stays the current path (A45), so a reader that wants the model's
 ops needs nothing new. The tree holds what the op list can't: the paths you left (`branches`, each node's op and its
 parent's node ID, parents first), the node ID of each op on the current path (`path`, aligned with `ops[floor:]`), the
-redo choice at each node (`preferred`), sibling order at forks (`order`), the boards each step named and what they
+redo choice at each node (`preferred`), sibling order at forks (`order`), undo group membership (`groups`),
+the boards each step named and what they
 were called then (`labels`: `{node: {board ID: label}}`), and `archived`: whole trees from before a FreeCAD edit
 (A36), kept and shown but not restorable (the U01 spec's "External edits"). Node ID "" is the root: the undo floor.
 
@@ -75,7 +76,7 @@ def model_digest(archive, root):
 
 # ----- the history tree (H431) -----
 def empty_tree():
-    return {"path": [], "branches": [], "preferred": {}, "order": {}, "labels": {}, "from": {}, "archived": []}
+    return {"path": [], "branches": [], "preferred": {}, "order": {}, "labels": {}, "from": {}, "groups": {}, "archived": []}
 
 
 def _labels(value):
@@ -108,6 +109,13 @@ def _clean_nodes(raw, known):
     return out
 
 
+def _clean_groups(raw, known):
+    """Group IDs are opaque: even when the first op is refused, surviving members keep its token."""
+    if not isinstance(raw, dict):
+        return {}
+    return {k: v for k, v in raw.items() if k and k in known and isinstance(v, str) and v}
+
+
 def clean_tree(raw, path_len):
     """A journal's tree, checked: unknown fields go, a node whose parent is missing goes to the root rather than
     away. `path` must have one node ID per op past the floor (`path_len`); otherwise each op's ID stands in."""
@@ -120,6 +128,7 @@ def clean_tree(raw, path_len):
         t["path"] = list(path)
     known = {ROOT, *t["path"]}
     t["branches"] = _clean_nodes(raw.get("branches"), known)
+    t["groups"] = _clean_groups(raw.get("groups"), known)
     sources = raw.get("from")
     if isinstance(sources, dict):
         t["from"] = {k: v for k, v in sources.items() if k in known and isinstance(v, str) and v in known}
@@ -140,6 +149,7 @@ def clean_tree(raw, path_len):
                 names = {n["id"] for n in nodes}
                 labels = epoch.get("labels") if isinstance(epoch.get("labels"), dict) else {}
                 t["archived"].append({"rev": epoch.get("rev"), "at": str(epoch.get("at", "")), "nodes": nodes,
+                                      "groups": _clean_groups(epoch.get("groups"), names),
                                       "labels": {k: _labels(v) for k, v in labels.items()
                                                  if k in names and _labels(v)}})
     return t
@@ -179,7 +189,7 @@ def _nodes(tree, ops):
     return keys, nodes
 
 
-def _dump(nodes, path, preferred, labels, archived):
+def _dump(nodes, path, preferred, labels, archived, groups):
     on_path = set(path)
     branches, order = [], {}
     scan = [ROOT]
@@ -195,7 +205,8 @@ def _dump(nodes, path, preferred, labels, archived):
                and isinstance(n["op"]["history_apply"].get("from"), str) and n["op"]["history_apply"]["from"] in nodes}
     return {"path": list(path), "branches": branches, "from": sources,
             "preferred": {p: c for p, c in preferred.items() if p in nodes and c in nodes[p]["children"]},
-            "order": order, "labels": {k: v for k, v in labels.items() if k in nodes}, "archived": archived}
+            "order": order, "labels": {k: v for k, v in labels.items() if k in nodes},
+            "groups": _clean_groups(groups, nodes), "archived": archived}
 
 
 def _erase(nodes, preferred, key, keep_child=None):
@@ -221,7 +232,7 @@ def _erase(nodes, preferred, key, keep_child=None):
     preferred.pop(key, None)
 
 
-def record_sync(tree, old_ops, old_ok, keep, new_ops, removed=()):
+def record_sync(tree, old_ops, old_ok, keep, new_ops, removed=(), groups=None):
     """The tree after a sync (the worker is its only writer). `old_ops` / `old_ok`: the path past the floor before the
     sync and which ops succeeded; `keep`: how many of them the sync kept; `new_ops`: the path past the floor after it.
     - The tail the sync takes back is the path the user left: it stays, a branch under the last kept step, and
@@ -230,6 +241,7 @@ def record_sync(tree, old_ops, old_ok, keep, new_ops, removed=()):
       clicks, a tidy-up) and failed ops: those go, and the step after one takes its place.
     - A new op whose ID is already a child of its parent is that node again: restoring a path left, or (same ID,
       new payload) a typed correction, whose op is replaced in place (U08). Otherwise it is a new node.
+    Group membership is supplied by the window; the worker keeps it on the nodes it records.
     Returns (tree, keys of the nodes made)."""
     keys, nodes = _nodes(tree, old_ops)
     preferred = dict(tree.get("preferred", {}))
@@ -269,7 +281,9 @@ def record_sync(tree, old_ops, old_ok, keep, new_ops, removed=()):
     for key in list(labels):
         if key not in nodes:
             labels.pop(key)
-    return _dump(nodes, path, preferred, labels, list(tree.get("archived", []))), made
+    membership = dict(tree.get("groups", {}))
+    membership.update(_clean_groups(groups, nodes))
+    return _dump(nodes, path, preferred, labels, list(tree.get("archived", [])), membership), made
 
 
 def opened_tree(tree, ops, ok):
@@ -283,7 +297,8 @@ def opened_tree(tree, ops, ok):
             path.append(key)
         else:
             _erase(nodes, preferred, key, keys[i + 1] if i + 1 < len(keys) else None)
-    return _dump(nodes, path, preferred, tree.get("labels", {}), list(tree.get("archived", [])))
+    return _dump(nodes, path, preferred, tree.get("labels", {}), list(tree.get("archived", [])),
+                 tree.get("groups", {}))
 
 
 def archive_tree(tree, ops, ok, rev, at):
@@ -300,6 +315,7 @@ def archive_tree(tree, ops, ok, rev, at):
     if nodes:
         names = {n["id"] for n in nodes}
         archived.append({"rev": rev, "at": at, "nodes": nodes,
+                         "groups": _clean_groups(t["groups"], names),
                          "labels": {k: v for k, v in t["labels"].items() if k in names}})
     return {**empty_tree(), "archived": archived}
 
@@ -338,7 +354,7 @@ def normalized(tree, ops):
     keys, nodes = _nodes(tree, ops)
     tip = keys[-1] if keys else ROOT
     on_path = {ROOT, *keys}
-    return {"path": keys, "from": tree.get("from", {}),
+    return {"path": keys, "from": tree.get("from", {}), "groups": tree.get("groups", {}),
             "nodes": {k: [n["parent"], _canon(n["op"])] for k, n in nodes.items() if k != ROOT},
             "order": {k: n["children"] for k, n in nodes.items() if len(n["children"]) > 1},
             "preferred": {p: c for p, c in tree.get("preferred", {}).items()
@@ -354,7 +370,7 @@ def replay(syncs):
         k = 0
         while k < len(applied) and k < len(ops) and _canon(applied[k][0]) == _canon(ops[k]):
             k += 1
-        tree, _ = record_sync(tree, [o for o, _ in applied], [g for _, g in applied], k, ops, s.get("removed", []))
+        tree, _ = record_sync(tree, [o for o, _ in applied], [g for _, g in applied], k, ops, s.get("removed", []), groups=s.get("groups"))
         failed = set(s.get("failed", []))
         applied = applied[:k] + [(o, o.get("id") not in failed) for o in ops[k:]]
     return tree, [o for o, _ in applied]

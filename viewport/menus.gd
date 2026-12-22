@@ -52,7 +52,7 @@ var app_folders: Array = APP_FOLDERS
 var solid_last := "Union"          # the toolbar Solid button's operation: the last one picked
 
 var _solid_menu := RID()
-var _solid_preview := {}               # the Trim / Subtract panel's lists: {kind, cutters, targets, mode, ops, last_op} (H726)
+var _solid_preview := {}               # the Trim / Subtract panel's lists: {kind, cutters, targets, mode, ops} (H726)
 var _trim_panel                        # trim_panel.gd
 var trim_panel_seconds := 8.0          # how long a clicked Trim's panel stays (preferences trim.panel_seconds)
 var _export_menu_rid := RID()
@@ -441,13 +441,13 @@ func _run_solid(kind: String) -> void:
 		_open_trim_panel(kind, last_cutters, last_targets, "clicked", made)
 		return
 	if kind == "subtract":               # Subtract keeps I95's order: the first pick carves the rest
-		_commit_solid(kind, ids)
-		_open_trim_panel(kind, ids.slice(0, 1), ids.slice(1), "clicked", 1)
+		var op := _commit_solid(kind, ids)
+		if not op.is_empty(): _open_trim_panel(kind, ids.slice(0, 1), ids.slice(1), "clicked", [op.id])
 		return
 	_commit_solid(kind, ids)
 
 
-func _commit_solid(kind: String, ids: Array) -> void:
+func _commit_solid(kind: String, ids: Array) -> Dictionary:
 	var fields := {"kind": kind, "targets": ids,
 		"inside": not _selection.context.is_empty() and not _selection.context.begins_with("row:")}
 	if kind == "trim":      # H699: the cut follows its cutter, or keeps its shape as it is now (preferences ties)
@@ -455,6 +455,7 @@ func _commit_solid(kind: String, ids: Array) -> void:
 	var op: Dictionary = _document.add_action("solid", fields)
 	_selection.set_selection([])
 	_preview_solid(op, kind, ids)
+	return op
 
 
 func solid_preview_active() -> bool:
@@ -478,7 +479,7 @@ func begin_solid_preview(kind: String, ids := []) -> bool:
 	var picked: Array = _solid_targets() if ids.is_empty() else ids
 	if picked.size() < 2: return false
 	if _solid_role_groups(picked).size() < 2: return false
-	_open_trim_panel(kind.to_lower(), picked, [], "box", 0)
+	_open_trim_panel(kind.to_lower(), picked, [], "box", [])
 	return true
 
 
@@ -509,21 +510,23 @@ func handle_solid_preview_key(e: InputEventKey) -> bool:
 	return false
 
 
-func _apply_cut(kind: String, cutters: Array, targets: Array) -> int:
-	"""One solid op per cutter piece (a row stays one), each cutting every target; returns how many ops were added.
+func _apply_cut(kind: String, cutters: Array, targets: Array) -> Array:
+	"""One solid op per cutter piece (a row stays one), each cutting every target; returns the IDs added as one history step.
 	The first board of an op cuts the rest (I95), so each op is a cutter piece then the targets."""
-	var count := 0
+	var made := []
+	_document.begin_undo_group()
 	for group in _solid_role_groups(cutters):
-		_commit_solid(kind, group + targets)
-		count += 1
-	return count
+		var op := _commit_solid(kind, group + targets)
+		if not op.is_empty(): made.append(op.id)
+	_document.end_undo_group()
+	return made
 
 
-func _open_trim_panel(kind: String, cutters: Array, targets: Array, mode: String, ops_made: int) -> void:
+func _open_trim_panel(kind: String, cutters: Array, targets: Array, mode: String, ops_made: Array) -> void:
 	_ensure_trim_panel()
 	if _trim_panel == null: return
 	_solid_preview = {"kind": kind, "cutters": cutters.duplicate(), "targets": targets.duplicate(), "mode": mode,
-		"ops": ops_made, "last_op": _document.ops.back().get("id", "") if mode == "clicked" and not _document.ops.is_empty() else ""}
+		"ops": ops_made}
 	_trim_panel.open(kind, cutters, targets, mode, trim_panel_seconds,
 		func(id): return _document.board_name(id),
 		func(id): return _presenter.body_tris.has(id) and not _selection.is_hidden(id))
@@ -564,18 +567,22 @@ func _trim_lists_changed(cutters: Array, targets: Array) -> void:
 			_show_trim_roles("")
 			return
 		var kind: String = _solid_preview.kind
-		for i in int(_solid_preview.ops): _document.undo()
+		# A refusal can remove some or all of the cut. Never undo an unrelated action.
+		if _document.ops.is_empty() or not _solid_preview.ops.has(_document.ops.back().id):
+			_close_trim_panel()
+			return
+		if _document.undo().is_empty(): return
 		var made := _apply_cut(kind, cutters, targets)
 		_open_trim_panel_keep(kind, cutters, targets, made)
 		return
 	_show_trim_roles("")
 
 
-func _open_trim_panel_keep(kind: String, cutters: Array, targets: Array, made: int) -> void:
-	"""After a redone cut: the same panel, the new lists, a fresh count."""
+func _open_trim_panel_keep(kind: String, cutters: Array, targets: Array, made: Array) -> void:
+	"""After a redone cut: the same panel, the new lists, the new step."""
 	var seconds_left: float = trim_panel_seconds
 	_solid_preview = {"kind": kind, "cutters": cutters.duplicate(), "targets": targets.duplicate(), "mode": "clicked",
-		"ops": made, "last_op": _document.ops.back().get("id", "") if not _document.ops.is_empty() else ""}
+		"ops": made}
 	_trim_panel.seconds_left = seconds_left
 	_show_trim_roles("")
 

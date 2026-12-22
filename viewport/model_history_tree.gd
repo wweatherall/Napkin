@@ -50,6 +50,8 @@ func reset(ops: Array, floor: int, saved: Dictionary = {}) -> void:
 			if added != "":
 				nodes[added]["archived"] = true
 				nodes[added]["archived_rev"] = archived[e].get("rev")
+		for id in archived[e].get("groups", {}):
+			if nodes.has(prefix + id): nodes[prefix + id]["group"] = prefix + archived[e].groups[id]
 		var names: Dictionary = archived[e].get("labels", {})
 		for id in names: labels[prefix + id] = names[id]
 	var order: Dictionary = saved.get("order", {})
@@ -67,6 +69,8 @@ func reset(ops: Array, floor: int, saved: Dictionary = {}) -> void:
 	for id in saved.get("from", {}):
 		if nodes.has(id) and nodes.has(saved["from"][id]):
 			nodes[id]["from"] = saved["from"][id]
+	for id in saved.get("groups", {}):
+		if nodes.has(id): nodes[id]["group"] = saved.groups[id]
 	current = path_end
 
 
@@ -110,7 +114,7 @@ func export() -> Dictionary:
 		if kids.size() > 1: order[id] = kids
 		if node.preferred != ROOT and kids.has(node.preferred): preferred[id] = node.preferred
 		scan.append_array(kids)
-	return {"path": path, "branches": branches, "preferred": preferred, "order": order, "from": sources}
+	return {"path": path, "branches": branches, "preferred": preferred, "order": order, "from": sources, "groups": undo_groups()}
 
 
 func append(op: Dictionary, key := "") -> void:
@@ -163,6 +167,15 @@ func _remember(path: Array) -> void:
 func group_of(id: String) -> String:
 	"""The undo group a node belongs to ("" when ungrouped)."""
 	return str(nodes.get(id, {}).get("group", ""))
+
+
+func undo_groups() -> Dictionary:
+	"""Live history membership, including kept branches. The group ID can outlive a refused head."""
+	var groups := {}
+	for id in nodes:
+		if not nodes[id].get("archived", false) and group_of(id) != "":
+			groups[id] = group_of(id)
+	return groups
 
 
 func group_with(id: String, head: String) -> void:

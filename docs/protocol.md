@@ -109,7 +109,7 @@ Producer/consumer: [worker/serve.py](../worker/serve.py):`on_open`, `session_for
 |---|---|
 | `cmd` | `"sync"` |
 | `model?` | string; defaults to `<outdir>/model.FCStd` if omitted/empty; supplying neither usable model nor outdir fails |
-| `oplog` | `{ops: Op[], units?: "mm", format?: string, reserved_ids?: string[], removed?: string[]}`; `format` is not validated/used by `run_sync`; `reserved_ids` is the window's reservations, added to the session's registry before the ops are checked; `removed` is the history-tree node IDs (each an op ID) the window took out since its last sync for a reason other than leaving a path (a rejection, U06's merged History clicks, a tidy-up): the worker deletes those nodes. Otherwise the worker records the tree from the syncs themselves (`journal_file.record_sync`): what a sync takes back stays as a branch under the last step kept, a failed op goes, and an op whose ID is already a child of its parent is that node again (restoring a path; with a new payload, a typed correction replacing its op, U08) |
+| `oplog` | `{ops: Op[], units?: "mm", format?: string, reserved_ids?: string[], removed?: string[], groups?: object}`; `format` is not validated/used by `run_sync`; `reserved_ids` is the window's reservations, added to the session's registry before the ops are checked; `removed` is the history-tree node IDs (each an op ID) the window took out since its last sync for a reason other than leaving a path (a rejection, U06's merged History clicks, a tidy-up): the worker deletes those nodes. `groups` maps live history node IDs to nonempty undo-group IDs (including the head); the worker keeps the membership on known nodes, even when the head is removed. Otherwise the worker records the tree from the syncs themselves (`journal_file.record_sync`): what a sync takes back stays as a branch under the last step kept, a failed op goes, and an op whose ID is already a child of its parent is that node again (restoring a path; with a new payload, a typed correction replacing its op, U08) |
 | `ops` | alternate top-level Op array when `oplog` is absent |
 | `outdir?` | string; export folder, defaults to parent of resolved model path |
 | `seq?` | echoed correlation value; window sends integer; omitted becomes `null` |
@@ -509,7 +509,8 @@ Optional fields (a journal without them opens as before):
   `ops[floor:]`, in order; usually each op's own ID), `branches` (`[{id, parent, op}]`, every
   node off the current path, parents before children; `parent` is a node ID, `""` the root at the undo floor),
   `preferred` (`{parent: child}`, redo's choice at each node), `order` (`{parent: [child, ...]}` at forks),
-  `labels` (`{node: {board ID: label}}`: what the boards a step named were called when it was made), and `archived` (`[{rev, at, nodes, labels}]`: the whole tree as it stood
+  `groups` (optional `{node: group ID}`, members sharing a group ID on a contiguous path make one Undo, Redo and history row, even when an earlier member was refused),
+  `labels` (`{node: {board ID: label}}`: what the boards a step named were called when it was made), and `archived` (`[{rev, at, nodes, labels, groups?}]`: the whole tree as it stood
   before a FreeCAD edit, A36, one entry per edit, kept and shown but not restorable). Nothing is pruned (G09); size for 500 actions in [probes/H431-journal-size](../probes/H431-journal-size/).
 
 ```json

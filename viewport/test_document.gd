@@ -294,7 +294,7 @@ func _worker_tree(d: Document, c: FakeClient, failed: Array) -> Dictionary:
 	for req in c.syncs():
 		var ops: Array = req.oplog.ops
 		var refused := failed.filter(func(id): return ops.any(func(o): return o.id == id))
-		syncs.append({"ops": ops, "removed": req.oplog.get("removed", []), "failed": refused})
+		syncs.append({"ops": ops, "removed": req.oplog.get("removed", []), "groups": req.oplog.get("groups", {}), "failed": refused})
 	_mirror_steps.append({"syncs": syncs.size(), "window": d.model_history_tree.export(), "ops": d.ops.duplicate(true)})
 	var data := {"syncs": syncs, "steps": _mirror_steps}
 	var path := ProjectSettings.globalize_path("user://h431-mirror-%d.json" % OS.get_process_id())
@@ -383,8 +383,10 @@ func _test_history_mirror() -> void:
 	var other: String = d.next_id("b")
 	var dd := d.add_op("new_board", {"body": other, "target": {"rect": a.id}, "distance": 32}); _answer(d, c)
 	d.restore(mv.id); _answer(d, c)
+	d.begin_undo_group()
 	var bad := d.add_op("move", {"targets": ["b-missing"], "vector": [5, 0, 0]}, false)
 	var later := d.add_op("rect", {"size": [10, 10]})
+	d.end_undo_group()
 	check("the refused move and the later rectangle travel in the same sync",
 		c.last_of("sync").oplog.ops.slice(-2) == [bad, later])
 	_answer(d, c, [bad.id])
@@ -393,6 +395,8 @@ func _test_history_mirror() -> void:
 	_answer(d, c)
 	check("a rejection leaves no branch on the window's side", not d.model_history_tree.nodes.has(bad.id)
 		and d.model_history_tree.path_to(d.model_history_tree.current) == [a.id, b.id, mv.id, later.id])
+	check("a surviving group member's Undo stops before the group",
+		d.model_history_tree.group_of(later.id) == bad.id and d.model_history_tree.undo_target(later.id) == mv.id)
 	for step in [2, 1, 2]:
 		d.scrub_board(board, step, 3 if step == 2 and d.scrub_run_start < 0 else (2 if step == 1 else 1)); _answer(d, c)
 	d.merge_board_scrubs(""); _answer(d, c)
@@ -818,6 +822,22 @@ func _init() -> void:
 		and d.model_history_tree.nodes.native.parent == "r1")
 	check("the FreeCAD step selects its file and the Napkin step brings back its own actions",
 		d.restore("native") and d.ops == [own_ops[0], native_step] and d.restore("r2") and d.ops == own_ops)
+
+	# Group metadata on a reload's saved path and on actions drawn while the reply was out.
+	t = make(); d = t[0]; c = t[1]
+	d.on_opened({"ok": true, "rev": 2, "ops": own_ops}, true)
+	d.on_outside_save(outside_save(d))
+	var grouped_req: Dictionary = c.last_of("reload")
+	d.begin_undo_group()
+	var later_head: Dictionary = d.add_op("rect", {"size": [10, 10]})
+	var later_tail: Dictionary = d.add_op("rect", {"size": [12, 12]})
+	d.end_undo_group()
+	d.on_reload_reply(reload_reply(grouped_req, own_ops, {"tree": {
+		"path": ["r1", "r2"], "groups": {"r1": "r1", "r2": "r1"}}, "undo_floor": 0}))
+	check("a reload keeps saved group membership and later group membership",
+		d.model_history_tree.group_of("r2") == "r1" and
+		d.model_history_tree.group_of(later_tail.id) == later_head.id and
+		d.model_history_tree.undo_target(later_tail.id) == "r2")
 
 	# --- outside saves (A36, T64): FreeCAD saved the model ---
 	t = make(); d = t[0]; c = t[1]; seen = t[2]

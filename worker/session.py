@@ -1159,7 +1159,20 @@ class Session:
                     common += 1
                 path = staged.tree["path"]
                 at = path[common - 1] if back is not None and 0 < common <= len(path) else ""
-                add_branch(staged.tree, at, [d["op"] for d in gone])
+                keys = add_branch(staged.tree, at, [d["op"] for d in gone])
+                membership = self.tree.get("groups", {})
+                by_op = {e["key"]: membership.get(key) for key, e in
+                         zip(self.tree["path"], self.applied[self.undo_floor:])}
+                if prior_ops is not self.applied:
+                    # Resuming a reload can start with the newer journal already archived.
+                    for epoch in self.tree.get("archived", []):
+                        if epoch["rev"] == self.rev:
+                            groups_by_node = epoch.get("groups", {})
+                            by_op.update((canon(n["op"]), groups_by_node.get(n["id"])) for n in epoch["nodes"])
+                for key, dropped in zip(keys, gone):
+                    group = by_op.get(canon(dropped["op"]))
+                    if group:
+                        staged.tree.setdefault("groups", {})[key] = group
             staged.rev = max(self.rev, file_meta_rev)
             staged.units = back["units"] if back is not None else parse_units(doc.Meta.get("NapkinUnits"))
             staged.file_sha = digest
@@ -1325,7 +1338,7 @@ class Session:
             by_board.setdefault(tie["board"], []).append(tie)
         return by_board
 
-    def sync(self, ops, reserved_ids=(), removed=()):
+    def sync(self, ops, reserved_ids=(), removed=(), groups=None):
         """Make the document match `ops`: keep the common prefix, take back the rest with FreeCAD's
         undo, apply the new ops as transactions. Returns how it got there.
         The history tree (H431) is recorded here, its only writer (journal_file.record_sync): what the sync takes back
@@ -1387,8 +1400,8 @@ class Session:
             how = "reserved IDs"
         new_ops = [e["op"] for e in self.applied[self.undo_floor:]]
         new_tree = self.tree
-        if how != "nothing" or removed:
-            new_tree, made = record_sync(self.tree, *old_tail, k - self.undo_floor, new_ops, removed)
+        if how != "nothing" or removed or (isinstance(groups, dict) and any(self.tree.get("groups", {}).get(k) != v for k, v in groups.items())):
+            new_tree, made = record_sync(self.tree, *old_tail, k - self.undo_floor, new_ops, removed, groups=groups)
             self._label_nodes(new_tree, made)
         if new_tree != self.tree:
             self.tree = new_tree

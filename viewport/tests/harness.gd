@@ -422,6 +422,7 @@ func _fresh(name: String, ops := [], own_file := false) -> void:
 		var variants: Array = t.get_script().get_script_constant_map().get("VARIANTS", [])
 		if not variants.is_empty() and t.variant() != variants[0]["id"]:
 			t.set_variant(variants[0]["id"])
+	m.menus.solid_last = "Union"; m.ui.sync_solid_face()     # the Solid button repeats the last cut: back to its default too (H767)
 	m.set_tool("rect")
 	_q_fresh_ms += Time.get_ticks_msec() - _q_mark
 

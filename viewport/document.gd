@@ -118,7 +118,8 @@ static func ops_key(list: Array) -> String:
 func oplog() -> Dictionary:
 	_ensure_ops_reserved()
 	return {"format": "oplog/0.1", "units": "mm", "ops": ops,
-		"reserved_ids": reserved_ids.keys(), "removed": model_history_tree.erased.duplicate()}
+		"reserved_ids": reserved_ids.keys(), "removed": model_history_tree.erased.duplicate(),
+		"groups": model_history_tree.undo_groups()}
 
 
 # ---------------- sync ----------------
@@ -417,9 +418,11 @@ func on_reload_reply(resp: Dictionary) -> void:
 	_record_answer(resp.get("boards", []), accepted_ops, resp.get("outdir", out_dir))
 	var later: Array = ops.slice(_ops_at_reload)
 	var later_predictions := {}
+	var later_groups := {}
 	for op in later:
 		var node: Dictionary = model_history_tree.nodes.get(op.id, {})
 		if node.has("prediction"): later_predictions[op.id] = node.prediction
+		if node.has("group"): later_groups[op.id] = node.group
 	var keep := {}
 	for o in accepted_ops: keep[o["id"]] = true
 	for o in ops.slice(0, _ops_at_reload):
@@ -437,7 +440,7 @@ func on_reload_reply(resp: Dictionary) -> void:
 	_take_in_freecad(resp)
 	saved_rev = int(resp.get("rev", 0)); pending_rev = saved_rev
 	save_error = ""
-	_reset_history(resp.get("tree", {}), later_predictions)
+	_reset_history(resp.get("tree", {}), later_predictions, later_groups)
 	dropped = resp.get("dropped", [])
 	restore_counters()
 	for o in accepted_ops: confirmed_ids[o["id"]] = true
@@ -847,7 +850,7 @@ func replace_ops(loaded: Array) -> void:
 	_reset_history()
 
 
-func _reset_history(saved: Dictionary = {}, later_predictions: Dictionary = {}) -> void:
+func _reset_history(saved: Dictionary = {}, later_predictions: Dictionary = {}, later_groups: Dictionary = {}) -> void:
 	_branch_reports.clear()
 	_last_branch_notice = ""
 	model_history_tree.reset(ops, undo_floor, saved)
@@ -855,6 +858,8 @@ func _reset_history(saved: Dictionary = {}, later_predictions: Dictionary = {}) 
 	for id in later_predictions:
 		if model_history_tree.nodes.has(id):
 			model_history_tree.nodes[id]["prediction"] = later_predictions[id]
+	for id in later_groups:
+		if model_history_tree.nodes.has(id): model_history_tree.nodes[id]["group"] = later_groups[id]
 	# What the worker recorded each step's boards were called: names for boards undone or on another path (H431).
 	for node in model_history_tree.labels:
 		var names = model_history_tree.labels[node]

@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 95
+PROTOCOL_BASE = 96
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -46,7 +46,8 @@ def run_sync(session, req):
     if req.get("oplog", {}).get("units", "mm") != "mm":
         raise OpError("only mm supported")
     oplog = req.get("oplog", {})
-    how, ms = session.sync(ops, oplog.get("reserved_ids", []), removed=oplog.get("removed", []))
+    how, ms = session.sync(ops, oplog.get("reserved_ids", []), removed=oplog.get("removed", []),
+                           groups=oplog.get("groups"))
     outdir = req.get("outdir") or os.path.dirname(session.path)
     drawing = req.get("drawing", False)
     # The ties sync just collected, from the same document: export doesn't read them twice (H464).
