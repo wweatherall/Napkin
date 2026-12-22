@@ -546,7 +546,7 @@ def _held_shape(obj):
     return BoardRef(None, obj).held_shape()
 
 
-def snapshot_key(board):
+def snapshot_key(board, *, ref=None, sk=None):
     """Everything `snapshot` reads, cheaply (~20 us): (key, shapes to keep alive).
 
     Geometry: `shape_key` of the board (its solid's handle and placement; for a mirror the mirror's own shape) and
@@ -556,22 +556,26 @@ def snapshot_key(board):
     (SSStock present, SSReverse, SSAxis, SSFitResult, SSTargetId, SSFitPaused, SSFitCorners). A handle is an
     address, so the caller keeps the shapes alive with the cached answer: a freed solid's address can't come
     back as a different solid's while its key is stored."""
-    from export import shape_key
-    src = _unwrap_mirror(board)
-    dfn, _ = _def(board)
+    if ref is None:
+        ref = BoardRef(None, board)
+    if sk is None:
+        sk = ref.shape_key()
+    src = ref.mirror_root.obj if ref.is_mirror else board
+    dfn = ref.definition
     tip = getattr(dfn, 'Tip', None)
     fit = (hasattr(tip, 'SSStock'), getattr(tip, 'SSReverse', None), getattr(tip, 'SSAxis', None),
            getattr(tip, 'SSFitResult', None), getattr(tip, 'SSTargetId', None), getattr(tip, 'SSFitPaused', None),
            str(getattr(tip, 'SSFitCorners', None)))
-    key = (shape_key(board), shape_key(src) if src is not board and src is not None else None,
+    src_ref = None if (src is board or src is None) else BoardRef(None, src)
+    key = (sk, src_ref.shape_key() if src_ref is not None else None,
            board.Label, getattr(tip, 'Name', None), fit)
-    return key, (_held_shape(board), _held_shape(src) if src is not board and src is not None else None)
+    return key, (ref.held_shape(), src_ref.held_shape() if src_ref is not None else None)
 
 
-def cached_snapshot(board, cache):
+def cached_snapshot(board, cache, *, ref=None, sk=None):
     """`snapshot(board)` from `cache` (board Name -> (key, shapes, answer)) when nothing it reads has changed.
     Cut and mirrored boards' planar faces cost 1 to 3 ms each; the key ~20 us (H262, H265)."""
-    key, shapes = snapshot_key(board)
+    key, shapes = snapshot_key(board, ref=ref, sk=sk)
     hit = cache.get(board.Name)
     if hit is not None and hit[0] == key:
         return hit[2]

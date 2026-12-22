@@ -57,7 +57,7 @@ from guide import JOURNAL_ONLY_OPS
 # Ops that change no board's name or place in the tree (level_paths) and no tie (sync), H478: the diff between two op
 # lists made only of these reuses what the last sync computed. PATH_LOCAL ones change names of the boards they list.
 PATH_NEUTRAL = frozenset({"set_material", "turn_grain", "hide"})
-PATH_LOCAL = frozenset({"push_pull", "rect"})
+PATH_LOCAL = frozenset({"push_pull", "rect", "rename"})
 TIE_NEUTRAL_OPS = frozenset({"set_material", "turn_grain", "hide", "rename"})
 from plane_fit import cached_snapshot
 from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
@@ -719,6 +719,7 @@ class Session:
         self._live_ties = None     # BodyId -> [tie dict, ...]: live ties from the last sync/open (H343)
         self._broken_ties = {}     # BodyId -> [tie dict, ...]: ties broken by the latest sync (H343)
         self._paths_memo = None    # (doc, ops facts, level paths): level_paths() (H464, H478)
+        self._names_cache = None   # incremental ModelNames index tied to self.doc / self.model (H738)
         self.tree = empty_tree()   # the history tree past the floor (H431, U01): journal_file's format, saved with the ops
         if self.path and not fresh and os.path.exists(self.path):
             from update_old_files import OLD_SIDECAR_SUFFIX, legacy_sidecars
@@ -756,6 +757,8 @@ class Session:
         self.doc.UndoMode = 1
         self.model = Model(self.doc)
         self.frame_cache = {}
+        self._paths_memo = None
+        self._names_cache = None
         self.glb_dirty = True
 
     def _load_file(self, path=None):
@@ -1092,6 +1095,7 @@ class Session:
         self.doc, self.model = doc, model
         self.frame_cache = {}
         self._paths_memo = None
+        self._names_cache = None
         self.ids.seed_native(doc)
 
     def _dropped_to_branches(self):
@@ -1454,69 +1458,97 @@ class Session:
             out.append(s)
         return out
 
-    def frames_and_rows(self):
+    def frames_and_rows(self, bodies=None, refs=None, keys=None):
         """{BodyId: (stock_frame, row)} for every board: the frame from `frame_cache` unless something
         `plane_fit.snapshot` reads changed, the row from one pass over the document (H262: on 200 boards these
         were 246 and 184 ms of a 486 ms sync that changed nothing)."""
         m = self.model
+        if bodies is None:
+            bodies = m.bodies()
         sources = m.row_sources()
+        if refs is not None and keys is not None:
+            return {bid: (cached_snapshot(obj, self.frame_cache, ref=refs[bid], sk=keys[bid]), m.row_of(obj, sources))
+                    for bid, obj in bodies.items()}
         return {bid: (cached_snapshot(obj, self.frame_cache), m.row_of(obj, sources))
-                for bid, obj in m.bodies().items()}
+                for bid, obj in bodies.items()}
+
+    def _can_increment_paths(self, names, entries):
+        """Whether `entries` (removed tail + added suffix) can update `names` incrementally without a full rebuild."""
+        for e in entries:
+            if e["status"] != "ok":
+                return False
+            t = e["op"]["type"]
+            if t in PATH_NEUTRAL or t in PATH_LOCAL:
+                continue
+            if t == "move":
+                op = e["op"]
+                if op.get("copy") or op.get("detach") or op.get("groups") or op.get("cut"):
+                    return False
+                targets = op.get("targets") or ()
+                for tid in targets:
+                    if tid in names.rows:
+                        return False
+                    obj = names.bodies.get(tid)
+                    if obj is not None and getattr(obj, "SSArray", ""):
+                        return False
+                continue
+            return False
+        return True
 
     def level_paths(self):
         """{identity: [level, ...]} for every board and drawing (U07), as the window's breadcrumbs show them.
-        Memo (H464, H478): ModelNames reads the document's objects and the journal's ok ops, and the document only
-        changes through those ops: so the same document object (a reload or rebuild makes a new one) and the same ops
-        with the same statuses give the same paths. Only the last answer is kept: going back to an earlier op list
-        goes through a different one first, so a re-applied op's new object names are never stale.
-        A different op list reuses what it can (H478). The ops after the common prefix of the old and new lists (the
-        ones taken back and the ones applied) say what moved: PATH_NEUTRAL ops (paint, grain, hide) change no
-        name, so the old paths stand; PATH_LOCAL ops (push/pull, rectangle) change the names of the boards in
-        their `changed` list, of every board sharing a definition with one, and of what sits under one (the old
-        paths name their parents), and add or remove identities; every other op (a move, copy, mirror, delete,
-        rename, assembly, a journal-only op) may reshape the tree, so the whole walk runs. So does a failed op's
-        status flipping something we didn't see: only ok and failed statuses of the diff are read, and a failed
-        entry has no `changed` but is in the diff, so its type decides."""
+        Memo (H464, H478, H738): keeps the live ModelNames index for the current document object and updates only
+        the boards/drawings/parents touched by ops after the common prefix. An unchanged op list returns the exact
+        cached dict; anything that may reshape the tree (copies, mirrors, deletes, row conversions, assemblies)
+        rebuilds ModelNames in full."""
         facts = tuple((e["key"], e["status"], e["type"], tuple(e.get("changed") or ())) for e in self.applied)
         memo = self._paths_memo
         if memo is not None and memo[0] is self.doc:
             if memo[1] == facts:
                 return memo[2]
-            reused = self._reuse_paths(memo, facts)
-            if reused is not None:
-                self._paths_memo = (self.doc, facts, reused)
-                return reused
-        paths = ModelNames(self.model, self.applied).paths()
-        self._paths_memo = (self.doc, facts, paths)
+            names = self._names_cache
+            if names is not None and names.model is self.model:
+                try:
+                    reused = self._reuse_paths(memo, facts, names)
+                except ReferenceError:
+                    reused = None
+                if reused is not None:
+                    self._paths_memo = (self.doc, facts, reused, list(self.applied))
+                    return reused
+        names = ModelNames(self.model, self.applied)
+        paths = names.paths()
+        self._names_cache = names
+        self._paths_memo = (self.doc, facts, paths, list(self.applied))
         return paths
 
-    def _reuse_paths(self, memo, facts):
-        """level_paths' reuse (H478): the old paths with only what the ops after the common prefix touched worked out
-        again, or None for the full walk."""
+    def _reuse_paths(self, memo, facts, names):
+        """level_paths' incremental update (H478, H738): update only the touched boards, drawings, and their
+        dependent rows/mirror groups/children in the live ModelNames index, or return None for a full rebuild."""
         old = memo[1]
         k = 0
         while k < len(old) and k < len(facts) and old[k][:2] == facts[k][:2]:
             k += 1
-        diff = old[k:] + facts[k:]
-        if any(f[2] not in PATH_NEUTRAL and f[2] not in PATH_LOCAL for f in diff):
+        diff_facts = old[k:] + facts[k:]
+        if any(f[2] not in PATH_NEUTRAL and f[2] not in PATH_LOCAL and f[2] != "move" for f in diff_facts):
             return None
-        touched = {b for f in diff if f[2] in PATH_LOCAL for b in f[3]}
-        if not any(f[2] in PATH_LOCAL for f in diff):
+        old_tail_entries = memo[3][k:]
+        new_tail_entries = self.applied[k:]
+        if not self._can_increment_paths(names, [*old_tail_entries, *new_tail_entries]):
+            return None
+        if not any(f[2] not in PATH_NEUTRAL for f in diff_facts):
+            names._sync_entries(self.applied, k)
             return memo[2]
-        names = ModelNames(self.model, self.applied)
-        live = names.bodies | names.drawings
-        # Boards that share a touched board's definition show its description (a pull makes "... with an addition").
-        if any(bid in names.bodies for bid in touched):
-            shared = {names.model.definition(names.bodies[b]).Name for b in touched if b in names.bodies}
-            touched |= {bid for bid, obj in names.bodies.items() if names.model.definition(obj).Name in shared}
-        paths = {}
-        for identity, obj in live.items():
-            before = memo[2].get(identity)
-            if before is None or identity in touched or any(level["id"] in touched for level in before):
-                paths[identity] = names.path(obj)
-            else:
-                paths[identity] = before
-        return paths
+        touched = set()
+        for f in diff_facts:
+            if f[2] not in PATH_NEUTRAL:
+                touched.update(f[3])
+        for e in old_tail_entries:
+            if e["type"] not in PATH_NEUTRAL:
+                touched.update(id_strings(e["op"]))
+        for e in new_tail_entries:
+            if e["type"] not in PATH_NEUTRAL:
+                touched.update(id_strings(e["op"]))
+        return names.update_paths(self.applied, k, old_tail_entries, new_tail_entries, touched)
 
     def export(self, outdir, *, write_boards=True, ties=None):
         """Return the board list and export time; publish changed meshes and an optional tool/test board file.
@@ -1525,18 +1557,22 @@ class Session:
         t0 = time.perf_counter()
         m = self.model
         bodies = []
-        frames_rows = self.frames_and_rows()
-        empty_slots = m.empty_row_slots()
+        doc_bodies = m.bodies()
+        refs = {bid: m.board(obj) for bid, obj in doc_bodies.items()}
+        keys = {bid: refs[bid].shape_key() for bid in doc_bodies}
+        frames_rows = self.frames_and_rows(bodies=doc_bodies, refs=refs, keys=keys)
+        empty_slots = m.empty_row_slots(bodies=doc_bodies)
         live_ties = self._collect_ties() if ties is None else ties
         self._live_ties = live_ties
         assembly_kinds = {}
-        for bid, obj in m.bodies().items():
+        for bid, obj in doc_bodies.items():
+            ref = refs[bid]
+            sk = keys[bid]
             assembly = m.assembly_of(obj)
             aid = assembly.AssemblyId if assembly is not None else ""
             if aid and aid not in assembly_kinds:
                 assembly_kinds[aid] = getattr(assembly, "SSKind", "") or (
                     "component" if m.is_pulled_component(assembly) else "assembly")
-            ref = m.board(obj)
             mirror_ref = ref
             if assembly is not None and getattr(m.assembly_of(assembly), "SSKind", "") == "mirror":
                 while mirror_ref.is_mirror and getattr(mirror_ref.obj, "Replaced", False):
@@ -1544,7 +1580,7 @@ class Session:
             # The entry's key: its world shape and placement (shape_key), paint, component name, and what the grain
             # reads besides those (m.grain_key: the SSGrain a Turn Grain sets, through mirrors). grain_world itself
             # (a tip bound box per board, 15 ms on 200 boards) runs only on a miss (H464, H262 section 5).
-            key = (export_key(m, shape_key(obj)), material_of(m, obj), component_of(m, obj), m.grain_key(obj))
+            key = (export_key(m, sk), material_of(m, obj), component_of(m, obj), m.grain_key(obj))
             hit = _ENTRY_CACHE.get(bid)
             ws = fp = None
             if not hit or hit[0] != key:
@@ -1579,8 +1615,8 @@ class Session:
                     _ENTRY_CACHE[bid] = hit
             mat = hit[1]["material"]
             bodies.append(dict(hit[1], stock_frame=frames_rows[bid][0],
-                               mesh=board_mesh_file(bid, obj, m, outdir, ws=ws, fp=fp),
-                               ghost=ghost_mesh_file(bid, obj, m, outdir),
+                               mesh=board_mesh_file(bid, obj, m, outdir, ws=ws, fp=fp, sk=sk, ref=ref),
+                               ghost=ghost_mesh_file(bid, obj, m, outdir, ref=ref),
                                color=list(material_color(mat)), family=ref.definition.Name,
                                array=getattr(obj, "SSArray", "") or "",
                                assembly=aid, assembly_kind=assembly_kinds.get(aid, ""),
@@ -1831,3 +1867,5 @@ class Session:
             App.closeDocument(self.doc.Name)
             self.doc = None
         self.frame_cache = {}
+        self._paths_memo = None
+        self._names_cache = None

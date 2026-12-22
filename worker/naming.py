@@ -216,14 +216,30 @@ class ModelNames:
                 self.drawings.setdefault(profile, obj)
             if is_row(obj) and (source := getattr(obj, "SSSource", "")):
                 self.rows[source].append(obj)
-        self.entries = [entry for entry in applied if entry["status"] == "ok"]
+        self._is_ok = [entry["status"] == "ok" for entry in applied]
+        self.entries = [entry for entry, ok in zip(applied, self._is_ok) if ok]
         self.ops = {entry["op"]["id"]: entry["op"] for entry in self.entries}
         self.order = {oid: pos for pos, oid in enumerate(self.ops)}
         self.renamed = {(op["kind"], op["object_id"]): op["label"].strip()
                         for op in self.ops.values() if op["type"] == "rename"}
         self._geometry = {}
         self._path_cache = {}
+        self._paths = None
         self._made_by = None
+        # Reverse indices maintained by path() / assembly_name() / row_name() for incremental update().
+        self._parent_of = {}
+        self._children = defaultdict(set)
+        self._mirror_deps = defaultdict(set)
+        self._row_deps = defaultdict(set)
+        self._def_users = defaultdict(set)
+        self._id_of = {}
+        for bid, obj in self.bodies.items():
+            self._id_of[obj.Name] = bid
+            dfn = self.model.definition(obj)
+            if dfn is not None:
+                self._def_users[dfn.Name].add(obj.Name)
+        for rid, obj in self.drawings.items():
+            self._id_of[obj.Name] = rid
 
     def _history_sources(self):
         effects, copies, assembly_origins = defaultdict(list), {}, {}
@@ -324,6 +340,8 @@ class ModelNames:
         aid = getattr(obj, "AssemblyId", "")
         made = obj.Label.removeprefix("Mirrored ").split(", ") if obj.Label.startswith("Mirrored ") else []
         if made and getattr(obj, "SSKind", "") == "mirror" and all(bid in self.bodies for bid in made):
+            for bid in made:
+                self._mirror_deps[bid].add(obj.Name)
             # A mirror group's own label names its boards by ID (mirror.py, T347): name them as the panel does.
             return self._given(obj, ("assembly", aid), aid, obj.Label) or "Mirrored " + _counted(
                 [self.board_name(self.bodies[bid]) for bid in made])
@@ -342,6 +360,10 @@ class ModelNames:
         answers = row_answers(row)
         named_after = {"host": row_host(row), "base": getattr(row, "Base", None), None: None}[answers.named_after]
         source = self.bodies.get(getattr(row, "SSSource", ""))
+        if source is not None:
+            self._row_deps[source.BodyId].add(row.Name)
+        if named_after is not None and is_board(named_after):
+            self._row_deps[named_after.BodyId].add(row.Name)
         defaults = [_row_label(row)]
         if answers.label_suffix:
             for obj in (named_after, source):
@@ -435,15 +457,196 @@ class ModelNames:
                 path = self._path_cache[obj.Name]
                 break
             seen.add(obj.Name)
-            chain.append(obj)
-            obj = self._parent(obj)
-        for member in reversed(chain):
+            parent = self._parent(obj)
+            chain.append((obj, parent))
+            obj = parent
+        for member, parent in reversed(chain):
             path = [*path, self._level(member)]
             self._path_cache[member.Name] = path
+            pname = parent.Name if parent is not None else ""
+            old_p = self._parent_of.get(member.Name)
+            if old_p is not None and old_p != pname:
+                self._children[old_p].discard(member.Name)
+            self._parent_of[member.Name] = pname
+            if pname:
+                self._children[pname].add(member.Name)
         return path
 
     def paths(self):
-        return {identity: self.path(obj) for identity, obj in (self.bodies | self.drawings).items()}
+        if self._paths is None:
+            self._paths = {identity: self.path(obj) for identity, obj in (self.bodies | self.drawings).items()}
+        return self._paths
+
+    def _unlink(self, name):
+        old_p = self._parent_of.pop(name, None)
+        if old_p:
+            self._children[old_p].discard(name)
+
+    def _sync_entries(self, applied, k):
+        """Roll entries/ops/order/renamed back to prefix k of applied and append applied[k:] in O(suffix)."""
+        ok_at_k = sum(self._is_ok[:k])
+        removed = self.entries[ok_at_k:]
+        removed_renames = set()
+        if removed:
+            for e in removed:
+                oid = e["op"]["id"]
+                self.ops.pop(oid, None)
+                self.order.pop(oid, None)
+                if e["op"]["type"] == "rename":
+                    removed_renames.add((e["op"]["kind"], e["op"]["object_id"]))
+            del self.entries[ok_at_k:]
+        self._is_ok = self._is_ok[:k]
+        for entry in applied[k:]:
+            ok = entry["status"] == "ok"
+            self._is_ok.append(ok)
+            if ok:
+                op = entry["op"]
+                oid = op["id"]
+                self.order[oid] = len(self.entries)
+                self.ops[oid] = op
+                self.entries.append(entry)
+                if op["type"] == "rename":
+                    key = (op["kind"], op["object_id"])
+                    self.renamed[key] = op["label"].strip()
+                    removed_renames.discard(key)
+        if removed_renames:
+            for key in removed_renames:
+                self.renamed.pop(key, None)
+            for e in self.entries:
+                op = e["op"]
+                if op["type"] == "rename":
+                    key = (op["kind"], op["object_id"])
+                    if key in removed_renames:
+                        self.renamed[key] = op["label"].strip()
+        self._made_by = None
+
+    def _drop_obj(self, obj):
+        try:
+            name = obj.Name
+        except ReferenceError:
+            return
+        self._id_of.pop(name, None)
+        self._path_cache.pop(name, None)
+        self._unlink(name)
+
+    def update_paths(self, applied, k, old_entries, new_entries, touched_ids):
+        """Incrementally update cached paths for the boards/drawings/parents touched by applied[k:] (H738).
+        Returns self._paths, or None if a full rebuild is needed (e.g. an unindexed rect couldn't be found)."""
+        self._sync_entries(applied, k)
+        if self._paths is None:
+            return self.paths()
+        paths = dict(self._paths)
+        removed_rects = {e["op"]["id"] for e in old_entries if e["op"]["type"] == "rect"}
+        added_rects = [e["op"]["id"] for e in new_entries if e["status"] == "ok" and e["op"]["type"] == "rect"]
+        removed_rects -= set(added_rects)
+
+        # Remove undone/dropped rect drawings
+        invalidated = set()
+        for rid in removed_rects:
+            obj = self.drawings.pop(rid, None)
+            paths.pop(rid, None)
+            if obj is not None:
+                self._drop_obj(obj)
+
+        # Locate newly added rect drawings without scanning all doc.Objects (they are created at the end).
+        new_drawings = []
+        if added_rects:
+            want = set(added_rects)
+            for obj in reversed(self.model.doc.Objects):
+                if not want:
+                    break
+                rid = getattr(obj, "RectId", "")
+                if rid in want and not getattr(obj, "SSLineId", ""):
+                    self.drawings[rid] = obj
+                    self._id_of[obj.Name] = rid
+                    new_drawings.append((rid, obj))
+                    want.discard(rid)
+            if want:
+                return None
+
+        # A push_pull on a rect can replace/re-label its drawing object (e.g. Plane -> Push sketch).
+        pp_rects = set()
+        for e in (*old_entries, *new_entries):
+            if e["op"]["type"] == "push_pull":
+                pp_rects.update(self._profile_ids(e["op"]))
+        pp_rects -= removed_rects
+        for rid in pp_rects:
+            old_obj = self.drawings.get(rid)
+            cur_obj = self.model.rect_obj(rid)
+            if old_obj is not None and old_obj is not cur_obj:
+                self._drop_obj(old_obj)
+            if cur_obj is not None:
+                self.drawings[rid] = cur_obj
+                self._id_of[cur_obj.Name] = rid
+                invalidated.add(cur_obj.Name)
+            else:
+                self.drawings.pop(rid, None)
+                paths.pop(rid, None)
+
+        # Collect directly affected object names and clear their geometry caches.
+        stack = []
+        seen_names = set()
+
+        def mark(name):
+            if name and name not in seen_names:
+                seen_names.add(name)
+                stack.append(name)
+
+        def mark_deps(ident):
+            for asm_name in self._mirror_deps.get(ident, ()):
+                mark(asm_name)
+            for row_name in self._row_deps.get(ident, ()):
+                mark(row_name)
+
+        for ident in touched_ids:
+            obj = self.bodies.get(ident)
+            if obj is not None:
+                if obj.TypeId == "Napkin::ArrayMember":
+                    fresh = self.model.bodies().get(ident)
+                    if fresh is not None:
+                        self.bodies[ident] = obj = fresh
+                dfn = self.model.definition(obj)
+                if dfn is not None:
+                    self._geometry.pop(dfn.Name, None)
+                    for user_name in self._def_users.get(dfn.Name, ()):
+                        mark(user_name)
+                        user_id = self._id_of.get(user_name)
+                        if user_id:
+                            mark_deps(user_id)
+                mark(obj.Name)
+            asm = self.assemblies.get(ident)
+            if asm is not None:
+                mark(asm.Name)
+            drw = self.drawings.get(ident)
+            if drw is not None:
+                mark(drw.Name)
+            for r in self.rows.get(ident, ()):
+                mark(r.Name)
+            mark_deps(ident)
+
+        # Propagate invalidation down to every child whose cached path passes through a marked object.
+        while stack:
+            name = stack.pop()
+            invalidated.add(name)
+            for child in self._children.get(name, ()):
+                mark(child)
+
+        for name in invalidated:
+            self._path_cache.pop(name, None)
+            self._unlink(name)
+
+        for name in invalidated:
+            ident = self._id_of.get(name)
+            if ident is not None:
+                obj = self.bodies.get(ident) or self.drawings.get(ident)
+                if obj is not None:
+                    paths[ident] = self.path(obj)
+
+        for rid, obj in new_drawings:
+            paths[rid] = self.path(obj)
+
+        self._paths = paths
+        return paths
 
     def _history(self, bids, *, row=None, assembly=None):
         effects, copies, assembly_origins = self._history_sources()

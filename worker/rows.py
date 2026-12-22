@@ -1687,9 +1687,9 @@ class RowActions:
                 self.place_assembly_in_row(self.assembly_of(heir), [arr])
         return heirs
 
-    def empty_row_slots(self):
+    def empty_row_slots(self, bodies=None):
         occupied = {}
-        for obj in self.bodies().values():
+        for obj in (self.bodies() if bodies is None else bodies).values():
             name = getattr(obj, "SSArray", "")
             if name:
                 occupied.setdefault(name, set()).add(obj.SSArrayIndex)

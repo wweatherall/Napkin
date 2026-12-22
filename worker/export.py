@@ -354,23 +354,54 @@ def _remove(folder, name):
 
 
 _GHOST_FILES = {}   # (outdir, board id) -> (the later step's shape key and placement, the file's name)
+_GHOST_EMPTY = {}   # (outdir, board id) -> state key when the board has no rolled-back steps (H738)
 
 
-def ghost_mesh_file(bid, obj, model, outdir):
+def _ghost_state_key(model, dfn):
+    """Everything ghost_mesh_file needs to know whether a board has any rolled-back step (H738)."""
+    tip = getattr(dfn, "Tip", None)
+    names = []
+    end = ""
+    for f in getattr(dfn, "Group", ()):
+        names.append(f.Name)
+        if row_answers(f).on_host:
+            h = getattr(f, "SSHistoryEnd", None)
+            end = h.Name if h is not None else ""
+            bf = getattr(f, "BaseFeature", None)
+            if bf is not None:
+                tip = bf
+    return (
+        weakref.ref(model),
+        tip.Name if tip is not None else "",
+        tip.Shape.hashCode() if tip is not None and not tip.Shape.isNull() else 0,
+        end,
+        tuple(names),
+    )
+
+
+def ghost_mesh_file(bid, obj, model, outdir, *, ref=None):
     """A rolled-back board's finished shape (T312): the last later step FreeCAD could build, which keeps its Shape
     in the Body while Tip is earlier (probes/H405-board-history.py), in the world, written like a board's file but
     with no corners (nothing snaps to a ghost). "" when the board is at its last step."""
-    ref = model.board(obj)
+    if ref is None:
+        ref = model.board(obj)
     if not ref.shown.steps_back:
         return ""
-    later = [f for f in rolled_back(ref.definition) if f.isValid() and not f.Shape.isNull()]
+    dfn = ref.definition
+    cache_key = (outdir, bid)
+    state_key = _ghost_state_key(model, dfn)
+    if _GHOST_EMPTY.get(cache_key) == state_key and cache_key not in _GHOST_FILES:
+        return ""
+    later = [f for f in rolled_back(dfn) if f.isValid() and not f.Shape.isNull()]
     folder = os.path.join(outdir, "meshes")
-    old = _GHOST_FILES.get((outdir, bid))
+    old = _GHOST_FILES.get(cache_key)
     if not later:
         if old:
-            _GHOST_FILES.pop((outdir, bid), None)
+            _GHOST_FILES.pop(cache_key, None)
             _remove(folder, old[1])
+        _GHOST_EMPTY[cache_key] = state_key
         return ""
+    _GHOST_EMPTY.pop(cache_key, None)
     last = later[-1]
     sig = export_key(model, (last.Shape.hashCode(), str(ref.definition_frame()[1].steps)))
     if old and old[0] == sig and os.path.exists(os.path.join(folder, old[1])):
@@ -378,11 +409,11 @@ def ghost_mesh_file(bid, obj, model, outdir):
     name = _write_mesh(folder, f"{bid}-ghost", _mesh_bytes(to_world(model, obj, last.Shape), corners=False))
     if old and old[1] != name:
         _remove(folder, old[1])
-    _GHOST_FILES[(outdir, bid)] = (sig, name)
+    _GHOST_FILES[cache_key] = (sig, name)
     return name
 
 
-def board_mesh_file(bid, obj, model, outdir, *, ws=None, fp=None):
+def board_mesh_file(bid, obj, model, outdir, *, ws=None, fp=None, sk=None, ref=None):
     """The board's file: triangles and normals (model mm, Z-up; listed clockwise from outside, as Godot draws front
     faces), then FreeCAD's own edges and corners for snapping.
 
@@ -390,8 +421,11 @@ def board_mesh_file(bid, obj, model, outdir, *, ws=None, fp=None):
     on screen. `export_key` is the fast path within one document; across a reopen/reload/rebuild, `shape_fingerprint`
     recognises unchanged geometry without re-tessellating (H351). The shape is kept with the key so a freed handle
     can't come back as another shape's."""
-    from plane_fit import _held_shape
-    sig = export_key(model, shape_key(obj))
+    if ref is None:
+        ref = model.board(obj)
+    if sk is None:
+        sk = ref.shape_key()
+    sig = export_key(model, sk)
     folder = os.path.join(outdir, "meshes")
     old = _MESH_FILES.get((outdir, bid))
     if old and old[0] == sig and os.path.exists(os.path.join(folder, old[2])):
@@ -401,7 +435,7 @@ def board_mesh_file(bid, obj, model, outdir, *, ws=None, fp=None):
     if fp is None:
         fp = shape_fingerprint(ws)
     if old and len(old) == 4 and fp is not None and old[3] == fp and os.path.exists(os.path.join(folder, old[2])):
-        _MESH_FILES[(outdir, bid)] = (sig, _held_shape(obj), old[2], fp)
+        _MESH_FILES[(outdir, bid)] = (sig, ref.held_shape(), old[2], fp)
         return old[2]
     name = _write_mesh(folder, bid, _mesh_bytes(ws))
     if old and old[2] != name:
@@ -409,7 +443,7 @@ def board_mesh_file(bid, obj, model, outdir, *, ws=None, fp=None):
             os.remove(os.path.join(folder, old[2]))
         except OSError:
             pass
-    _MESH_FILES[(outdir, bid)] = (sig, _held_shape(obj), name, fp)
+    _MESH_FILES[(outdir, bid)] = (sig, ref.held_shape(), name, fp)
     return name
 
 

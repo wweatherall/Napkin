@@ -867,31 +867,45 @@ class BoardRef:
         obj = self.obj
         scope = outside_scope_of(obj) if getattr(obj, "SSRole", "") == "body" else None
         if scope is not None and (tip := outside_tip(scope)) is not None:
-            return ("outside", obj.Name, tip.Shape.hashCode(), str(parent_placement(tip)))
+            ppl = parent_placement(tip)
+            return ("outside", obj.Name, tip.Shape.hashCode(),
+                    (ppl.Base.x, ppl.Base.y, ppl.Base.z, *ppl.Rotation.Q))
         t = obj.TypeId
         if t == "Napkin::ArrayMember":
+            pl = obj.Placement
+            pl_key = (pl.Base.x, pl.Base.y, pl.Base.z, *pl.Rotation.Q)
             if row_kind(obj.arr) == "linear":
                 lp = obj.arr
                 body = linear_host_body(lp)
                 bf = getattr(lp, "BaseFeature", None)
                 tip = getattr(body, "Tip", None)
                 return ("LM", lp.Name, obj.slot_idx, bf.Shape.hashCode() if bf is not None else 0,
-                        tip.Shape.hashCode() if tip is not None else 0, str(obj.Placement))
+                        tip.Shape.hashCode() if tip is not None else 0, pl_key)
             lo = obj.LinkedObject
             return ("AM", obj.arr.Name, obj.slot_idx,
-                    BoardRef(self._model, lo).shape_key()[1:] if lo is not None else None, str(obj.Placement))
+                    BoardRef(self._model, lo).shape_key()[1:] if lo is not None else None, pl_key)
         if t == "App::Link":
             lo = obj.LinkedObject
+            pl = obj.Placement
+            ppl = parent_placement(obj)
             return ("L", obj.Name, BoardRef(self._model, lo).shape_key()[1:] if lo is not None else None,
-                    str(obj.Placement), str(parent_placement(obj)))
+                    (pl.Base.x, pl.Base.y, pl.Base.z, *pl.Rotation.Q),
+                    (ppl.Base.x, ppl.Base.y, ppl.Base.z, *ppl.Rotation.Q))
         if t == "PartDesign::Body":
             tip = getattr(obj, "Tip", None)
             h = tip.Shape.hashCode() if tip is not None and not tip.Shape.isNull() else (
                 obj.Shape.hashCode() if getattr(obj, "Shape", None) is not None else 0)
-            return ("B", obj.Name, h, str(obj.Placement), str(parent_placement(obj)))
+            pl = obj.Placement
+            ppl = parent_placement(obj)
+            return ("B", obj.Name, h,
+                    (pl.Base.x, pl.Base.y, pl.Base.z, *pl.Rotation.Q),
+                    (ppl.Base.x, ppl.Base.y, ppl.Base.z, *ppl.Rotation.Q))
         shp = getattr(obj, "Shape", None)
+        pl = getattr(obj, "Placement", None)
+        pl_key = (pl.Base.x, pl.Base.y, pl.Base.z, *pl.Rotation.Q) if pl is not None else None
+        ppl = parent_placement(obj)
         return ("S", obj.Name, shp.hashCode() if shp is not None else 0,
-                str(getattr(obj, "Placement", "")), str(parent_placement(obj)))
+                pl_key, (ppl.Base.x, ppl.Base.y, ppl.Base.z, *ppl.Rotation.Q))
 
     def held_shape(self):
         """The shape handle whose hashCode shape_key reads for this board."""
