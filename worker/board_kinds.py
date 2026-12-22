@@ -558,7 +558,7 @@ DETACH_PLANS = {
 UNIQUE_PLANS = {
     "body": None,
     "link": "_unique_link",
-    "mirror": None,
+    "mirror": "_unique_mirror",
     "linear_station": "_unique_pattern_station",
     "ortho_station": "_unique_draft_station",
     "point_station": "_unique_draft_station",
@@ -701,7 +701,7 @@ class BoardRef:
     @property
     def unique_plan(self):
         """Model method that makes this board unique, or None when it isn't linked to anything."""
-        return None if self.is_mirror_image else UNIQUE_PLANS[self.kind]
+        return UNIQUE_PLANS[self.kind]
 
     @property
     def holders(self):
@@ -791,7 +791,10 @@ class BoardRef:
                 steps.append(("mirror", part.Base, part.Normal))
                 part = mirror_source_of(part)
             steps.append(("into", part.Placement))
-        return (part.LinkedObject if getattr(part, "TypeId", "") == "App::Link" else part), steps
+        part = part.LinkedObject if getattr(part, "TypeId", "") == "App::Link" else part
+        if getattr(part, "TypeId", "").startswith("PartDesign::") and not is_board_container(part):
+            part = part.getParentGeoFeatureGroup()       # a one-Body row's mirror image reads the feature its pattern repeats
+        return part, steps
 
     @property
     def is_mirror_image(self):

@@ -461,7 +461,8 @@ class OutsideActions:
 
     def _read_edit(self, feat, board):
         """The edit as it stands (its size may have been changed in Properties), placed in its copy's own frame."""
-        rec = {**json.loads(getattr(feat, EDIT)), "id": feat.SSOp, "body": board.BodyId}
+        rec = {**json.loads(getattr(feat, EDIT)), "id": feat.SSOp, "body": board.BodyId,
+               "mirrored": self.copy_frame(board).mirrored}
         root = self.board(mirror_chain(board)[1])        # a mirrored side's cutters are on its original's side
         local = root.world_placement.inverse().multiply(self.outside_edit_frame(feat))
         if rec["type"] == "push_pull":
@@ -512,11 +513,13 @@ class OutsideActions:
 
     def _edit_in_world(self, rec):
         """The op that makes a lifted edit again where its copy is now."""
-        op = {k: v for k, v in rec.items() if k not in ("body", "edges", "at", "normal", "held", "cut")}
+        op = {k: v for k, v in rec.items() if k not in ("body", "edges", "at", "normal", "held", "cut", "mirrored")}
         board = self.body(rec["body"])
         if self.board(board).outside_mode:               # none when the board is no longer a copy: its own steps
             op["outside"] = True
         place = self.copy_frame(board).back()
+        if rec["mirrored"] != place.mirrored:           # a mirror image made unique: its own frame has x the other way
+            place.steps.insert(0, ("mirror", V(), V(1, 0, 0)))
         if "edges" in rec:
             op["targets"] = [{"body": rec["body"], "a": list(place.pt(a)), "b": list(place.pt(b))}
                              for a, b in rec["edges"]]

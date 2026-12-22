@@ -1187,6 +1187,7 @@ class Model(*action_mixins()):
         if op["type"] == "move" and plane_fit.snap_ties_after_move(self, op):
             pass        # H699: Move left it face to face with another board (`move_snap_ties`)
         self.doc.recompute()  # Resolve native features and expressions before reading fit frames.
+        changed = list(dict.fromkeys(list(changed or []) + self.refresh_row_mirrors()))
         self.refind_outside_edges(op, outside_held)
         tied = plane_fit.refresh_board_ties(self)   # boards drawn against others back on their faces (I125, H699)
         if tied:

@@ -174,6 +174,9 @@ class RowActions:
         back = placement.inverse().multiply(host.Placement)
         assembly = self.assembly_of(host)
         self.clear_motion(host, "Placement.Base", self.assembly_pose(assembly))
+        if assembly is None and any("SSAssemblyOffset" in e for _, e in host.ExpressionEngine):
+            for prop, _ in self.motion_paths("Placement.Base"):      # its first board was in a mirror group: the rest isn't
+                host.setExpression(prop, None)
         host.Placement = placement
         self.bind_row_to_assembly(arr, assembly)
         if row_answers(arr).on_host:

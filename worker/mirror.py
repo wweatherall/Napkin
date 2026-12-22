@@ -36,6 +36,7 @@ class MirrorActions:
             link.SSRole = "source"
             link.Visibility = False
             add_props(link, SSMirrorOf=src.BodyId)
+            link.LinkTransform = ref.is_pattern_station     # a feature in the row's Body has a place of its own in it
             # A part of a row's component sits off the station's origin by its own place in the component (move.py
             # does the same for a copied station's pieces); without it the mirror lands at the component's corner.
             if not self.follow_row_part(link, src):
@@ -53,6 +54,24 @@ class MirrorActions:
             link.Visibility = False
             src = link
         return src
+
+    def refresh_row_mirrors(self):
+        """After every native op: the mirror image of a copy in a one-Body row reads the board as its pattern repeats it,
+        whose last feature changes with each cut or pull. Returns the BodyIds of the images that changed."""
+        changed = []
+        links = [o for o in self.doc.findObjects(Type="App::Link") if getattr(o, "SSMirrorOf", "")]
+        boards = self.bodies() if links else {}
+        for link in links:
+            of = boards.get(link.SSMirrorOf)
+            if of is None or not self.board(of).is_pattern_station:
+                continue
+            now = of.arr.BaseFeature
+            if link.LinkedObject is not now or not link.LinkTransform:
+                link.LinkedObject, link.LinkTransform = now, True
+                changed += [o.BodyId for o in link.InListRecursive if getattr(o, "SSRole", "") == "body"]
+        if changed:
+            self.doc.recompute()
+        return changed
 
     def follow_row_part(self, link, member):
         """`link` stands where a board of a repeated group does, through the row's turns and the group's own changes:
@@ -108,6 +127,12 @@ class MirrorActions:
         group.Label = f"Mirrored {', '.join(targets)}"
         add_props(group, SSRole="assembly", AssemblyId=aid, SSKind="mirror")
         return group
+
+    def settle_mirror_group(self, group):
+        """A mirror group with no mirrored copy left in it is a plain group."""
+        if getattr(group, "SSKind", "") == "mirror" and not any(
+                self.board(o).is_mirror_image for o in self.assembly_members(group)):
+            group.SSKind = ""
 
     def mirror_component(self, source, copies, outer, op_id):
         """A51: keep the board and its piece in their own component on each side of the mirror."""

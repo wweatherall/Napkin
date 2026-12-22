@@ -115,6 +115,10 @@ class Frame:
     def into(self, placement):
         self.steps.append(("into", placement.inverse()))
 
+    @property
+    def mirrored(self):
+        return sum(s[0] == "mirror" for s in self.steps) % 2 == 1
+
     def pt(self, p):
         p = V(p)
         for s in self.steps:

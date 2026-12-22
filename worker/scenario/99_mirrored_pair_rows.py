@@ -60,7 +60,8 @@ def check_copies(ctx, s):
     ctx.check("a hole in a mirrored copy taken out of its row is in every copy", not bad and all(
         s.model.world_shape(o).Volume < before[b] - 1 for b, o in s.model.bodies().items()), bad)
     bad = sync(row + [dict(id="u", type="make_unique", targets=["a1", "b1"])])
-    ctx.check("a mirror image can't be made unique, and the refusal says why", len(bad) == 1 and "mirror image" in bad[0], bad)
+    kinds = [s.model.board(b).kind for b in ("a1", "b1")]
+    ctx.check("both sides of one copy can be made unique together", not bad and kinds == ["body", "body"], (bad, kinds))
 
 
 def check_mirrored_sides(ctx, s, name, base, aid):

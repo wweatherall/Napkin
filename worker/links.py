@@ -63,7 +63,10 @@ class LinkActions:
         entry, part = next(((e, p) for e in self.draft_entries(arr) for p in [*e.get("parts", ()), e]
                             if p.get("id") == getattr(obj, "BodyId", "")), ({}, {}))
         if extra_offset is None and part.get("body_name"):
-            extra_offset = turn.multVec(self.doc.getObject(part["body_name"]).Placement.Base)
+            board = self.doc.getObject(part["body_name"])
+            made_unique = board.TypeId == "Part::Mirroring" and obj.TypeId == "PartDesign::Body"    # not a link to it
+            own = self.image_stands(board)[1] if made_unique else board.Placement
+            extra_offset = turn.multVec(own.Base)
         extra = V(extra_offset) if extra_offset is not None else V()
         station_name = station_name or entry.get("station", "")
         columns = [turn.multVec(V(*(float(i == k) for i in range(3)))) for k in range(3)]

@@ -6,8 +6,10 @@ component."""
 import json
 import FreeCAD as App
 import Part
-from board_kinds import is_array_assembly, linear_row_of, outside_member_shape, row_answers, row_host, row_kind
+from board_kinds import (is_array_assembly, linear_row_of, mirror_plane_of, mirror_source_of, outside_member_shape,
+                         parent_placement, row_answers, row_host, row_kind)
 from common import OpError, TOL, V, add_props, board_label, unit, vec
+from flip import FLIP, flip_board, let_go, reflection
 from naming import set_label
 
 CONTRACTS = [
@@ -568,8 +570,13 @@ class MoveActions:
             for piece in self.pulled_pieces(board) + self._loose_pieces(board):
                 if self.board(piece).unique_plan:
                     targets.setdefault(piece.BodyId)
-        if image := next((t for t in targets if self.board(t).is_mirror_image), None):
-            raise OpError(f"'{image}' is a mirror image, so it can't differ from its original", about=[image])
+        for t in list(targets):          # an original that shares only with its mirror image: that becomes the new board
+            ref = self.board(t)
+            if ref.kind in ("body", "link") and not self.linked_instances(ref.obj):
+                images = [m.BodyId for m in self.mirror_images(ref.obj)]
+                if images:
+                    del targets[t]
+                    targets.update(dict.fromkeys(images))
         for t in targets:
             if t in changed:            # made with its component's station
                 continue
@@ -584,6 +591,9 @@ class MoveActions:
             made = getattr(self, ref.unique_plan)(ref, targets, assembly, siblings)
             if saved_cutters:
                 self._rebind_station_cutters(saved_cutters, made)
+            for bid in made:
+                self._mirror_reads_board(bid)
+                self._join_mirror_group(bid)
             changed += made
         return changed
 
@@ -649,6 +659,8 @@ class MoveActions:
             if pid in targets:
                 piece = self._clone_board(sub)
                 rides = self._ride_station_copy(piece, cloned)
+                if sub.TypeId == "Part::Mirroring":
+                    placement = station_pl.multiply(piece.Placement)
                 self._name_board(piece, pid, label, placement)
                 self._drop_cloned_fit(piece)
                 cloned[sub.Name] = piece
@@ -744,6 +756,59 @@ class MoveActions:
             body.BodyId = successor.BodyId
         return [t]
 
+    def _mirror_reads_board(self, bid):
+        """The mirror image of a copy in a row reads the row's slot; once the copy is a board of its own, it reads that."""
+        for link in [o for o in self.doc.Objects if getattr(o, "SSMirrorOf", "") == bid]:
+            for reader in link.InList:
+                if getattr(reader, "SSRole", "") == "mirror-input":
+                    reader.Links = [self.placed_source(self.body(bid), reader.getParentGeoFeatureGroup())]
+            self.doc.removeObject(link.Name)
+
+    def _join_mirror_group(self, bid):
+        """A copy in a row is in its mirror group by name only; a board of its own is in it."""
+        for group in self.doc.Objects:
+            extra = [x for x in getattr(group, "SSExtraMembers", "").split(",") if x]
+            if bid in extra and not self.board(board := self.body(bid)).is_station:
+                group.SSExtraMembers = ",".join(x for x in extra if x != bid)
+                group.addObject(board)
+                if self.row_slot(board) is None:
+                    self.bind_assembly_member(board, group)
+
+    def mirror_images(self, board):
+        """The mirrored copies made straight from this board."""
+        return [o for o in self.bodies().values() if self.board(o).is_mirror and self.board(o).mirror_source is board]
+
+    def _unique_mirror(self, ref, targets, assembly, siblings):
+        """A mirrored copy: a board with the original's features, mirrored, takes its place. Neither side moves, and
+        they stay in their group."""
+        mirror, t = ref.obj, ref.id
+        shared = self.definition(mirror)
+        if not any(self.definition(o) is shared for b, o in self.bodies().items() if b != t):
+            raise OpError(f"'{t}' isn't linked to anything", about=[t])
+        label, hidden, pulled = mirror.Label, bool(mirror.SSHidden), getattr(mirror, "SSPulledFrom", "")
+        copy = self._clone_board(mirror)
+        if (owner := mirror.getParentGeoFeatureGroup()) is not None:
+            owner.addObject(copy)
+        self._name_board(copy, t, label, copy.Placement)
+        self._set_or_add(copy, SSArray="", SSArrayIndex=0, SSArrayNudge=0.0, SSHidden=hidden, SSPulledFrom=pulled)
+        for follower in self.frame_followers(mirror):
+            self.refollow_frame(follower, copy)
+        for reader in list(mirror.InList):
+            if reader.TypeId == "Part::Mirroring":
+                reader.Source = copy
+            elif reader.TypeId == "App::Link":
+                raise OpError(f"'{t}' has linked copies", about=[t])
+        for group in ref.assemblies:
+            group.removeObject(mirror)
+            group.addObject(copy)
+            self.settle_mirror_group(group)
+        if mirror.Replaced:                              # a flipped board: the one it was flipped from isn't shown
+            mirror_source_of(mirror).SSRole = "deleted"
+        mirror.SSRole = "deleted"
+        self.bind_assembly_member(copy, assembly)
+        self.remove_unneeded()
+        return [t]
+
     def _loose_pieces(self, board):
         """The links of a piece pulled off a loose linked copy that ride `board` (A73, H675)."""
         if not self.board(board).is_link:
@@ -757,6 +822,8 @@ class MoveActions:
         dfn = link.LinkedObject
         world = link.Placement.multiply(dfn.Placement) if getattr(link, "LinkTransform", False) else link.Placement
         copy = self._clone_board(dfn)
+        if dfn.TypeId == "Part::Mirroring":
+            world = link.Placement.multiply(copy.Placement)
         rides = self._ride_unique_board(copy, link)
         self._name_board(copy, t, link.Label, world)
         if rides is not None:
@@ -796,12 +863,76 @@ class MoveActions:
     # ---------- What the make-unique plans share ----------
 
     def _clone_board(self, source):
-        """A copy of a board's Body and everything it is built from, in no group or component."""
+        """A copy of a board's Body and everything it is built from, in no group or component. Of a mirror image: a
+        Body with the original's features mirrored, standing where the image stands (in what holds the mirror)."""
+        if source.TypeId == "Part::Mirroring":
+            return self._clone_mirror_image(source)
         before = {o.Name for o in self.doc.Objects}
         copy = self.doc.copyObject(source, True)
         for holder in self.board(copy).holders:
             holder.removeObject(copy)
         self._drop_copied_support(source, copy, before)
+        self._keep_trims(copy, before)
+        return copy
+
+    def _keep_trims(self, copy, before):
+        """A trimmed board's copy keeps the shape it was trimmed to and stops following the board that trimmed it, as a
+        fitted one does (`_drop_cloned_fit`)."""
+        from plane_fit import keep_cutter
+
+        cuts = [o for o in copy.OutListRecursive if o.TypeId == "Part::Cut" and o.Tool is not None and o.Name not in before]
+        for cut in cuts:
+            keep_cutter(self, cut)
+        if cuts:
+            self._drop_orphans(copy, before)
+
+    def _drop_orphans(self, copy, before):
+        """FreeCAD copied everything the board read, other boards too: what the copy no longer reads goes."""
+        used = {copy.Name} | {o.Name for o in copy.OutListRecursive}
+        extra = {o.Name for o in self.doc.Objects if o.Name not in before and o.Name not in used}
+        while extra:                       # what others depend on first, its dependents after (deletion.remove_unneeded)
+            ready = [n for n in extra if not any(d.Name in extra for d in self.doc.getObject(n).OutList if d.Name != n)]
+            for name in ready or list(extra):
+                if self.doc.getObject(name) is not None:
+                    self.doc.removeObject(name)
+            extra = {n for n in extra if self.doc.getObject(n) is not None}
+
+    def image_stands(self, mirror):
+        """(the Body `mirror` reflects, the placement a Body with that one's features mirrored needs to stand as it does,
+        in what holds the mirror, and whether it is a mirror image: an image of an image is a plain copy)."""
+        planes, board = [], mirror
+        while getattr(board, "TypeId", "") == "Part::Mirroring":
+            planes.append(mirror_plane_of(board))
+            board = mirror_source_of(board)
+        original, placement = self.board(mirror).placed_definition
+        if original is None:
+            raise OpError("FreeCAD can't mirror what this board is built from")
+        stands = placement.toMatrix()
+        for plane in reversed(planes):
+            stands = reflection(*plane) * stands
+        flipped = len(planes) % 2 == 1
+        if flipped:
+            stands = stands * FLIP
+        return original, parent_placement(mirror).inverse().multiply(App.Placement(stands)), flipped
+
+    def _clone_mirror_image(self, mirror):
+        """A Body of its own that stands as `mirror` does: a copy of the original, its features mirrored (flip.py)."""
+        original, placement, flipped = self.image_stands(mirror)
+        before = {o.Name for o in self.doc.Objects}
+        copy = self._clone_board(original)
+        let_go(copy)                                     # what it's tied to is on the original's side
+        if flipped:
+            flip_board(original, copy)
+            if hasattr(copy, "SSGrain"):
+                copy.SSGrain = FLIP.multVec(copy.SSGrain)
+        self._strip_cloned_pattern(copy)
+        self._drop_cloned_fit(copy)
+        copy.Placement = placement
+        self.doc.recompute()
+        same, detail = _same_world_solid(Part.getShape(mirror), copy.Shape)
+        if not same:
+            raise OpError(f"FreeCAD can't mirror this board's features ({detail})")
+        self._drop_orphans(copy, before)
         return copy
 
     def _drop_copied_support(self, source, copy, before):
@@ -839,6 +970,9 @@ class MoveActions:
         copy.ComponentName = ""
         copy.Visibility = True
         copy.Placement = placement
+        for feat in copy.Group:
+            if getattr(feat, "SSStopSource", "") and not (feat.SSStopStartFace or feat.SSStopEndFace):
+                feat.SSStopSource = bid
         if getattr(copy, "AttachmentSupport", None) and str(getattr(copy, "MapMode", "Deactivated")) != "Deactivated":
             # An attached board (a separate piece, A61) keeps riding the face, at this copy's place on it (H665):
             # the attachment would otherwise put every unique copy back where the first one is.
