@@ -174,3 +174,73 @@ func run() -> void:
 	m.doc.cancel_close()
 	m.prompts.reset_outside_question()
 	m.doc.outside = {}
+
+	# H774 (T549): a real FreeCAD edit of an open, unchanged model updates the window as an undoable Napkin action.
+	var one_plank: Array = harness._plank(1, Vector3.ZERO, Vector3(300, 100, 18))
+	await harness._fresh("outside_save_freecad", one_plank, true)
+	await _until(func(): return m.doc.pending_rev > 0 and m.doc.saved_rev >= m.doc.pending_rev)
+	var fc_model: String = m.doc.model_path
+	var fc_reload: Array = []
+	var fc_conn := func(resp: Dictionary):
+		if resp.get("cmd", "") == "reload": fc_reload.append(resp)
+	m.doc.answered.connect(fc_conn)
+	m.prompts.outside_asked.clear()
+	var probe := m.files._beside_project("tools/freecad_probe.py")
+	var fc_edit := func(new_len: float) -> int:
+		var fc_script := fc_model + ".edit.py"
+		var sf := FileAccess.open(fc_script, FileAccess.WRITE)
+		sf.store_string("import os, FreeCAD as App\ndoc = App.openDocument(os.environ['NAPKIN_FC_MODEL'])\n"
+			+ "[o for o in doc.Objects if o.TypeId == 'PartDesign::Pad'][0].Length = %s\n" % str(new_len)
+			+ "doc.recompute()\ndoc.save()\nApp.closeDocument(doc.Name)\n")
+		sf.close()
+		var fc_out := []
+		var fc_code := OS.execute("env", ["TMPDIR=" + m.doc.out_dir, "NAPKIN_FC_MODEL=" + fc_model, "python3", probe, fc_script], fc_out, true)
+		DirAccess.remove_absolute(fc_script)
+		return fc_code
+	var fc_code: int = fc_edit.call(42.0)
+	harness._ok("FreeCAD edited the open model file", fc_code == 0, [fc_code])
+	await _until(func(): return not fc_reload.is_empty(), 8000)
+	var r_fc: Dictionary = fc_reload[0] if not fc_reload.is_empty() else {}
+	var b1_z := 0.0
+	for b in r_fc.get("boards", []):
+		if b.get("id") == harness.id("b1"):
+			b1_z = float(b["world_bbox"][5]) - float(b["world_bbox"][2])
+	harness._ok("H774: unchanged FreeCAD length edit comes in as an undoable Napkin action with no branch",
+		not r_fc.is_empty() and not r_fc.get("branched", false) and m.doc.undo_floor == 0
+		and m.doc.ops.size() == 3 and m.doc.ops[2].get("type") == "property_edit"
+		and m.doc.in_freecad.has(m.doc.ops[2]["id"])
+		and m.doc.model_history_tree.export().get("branches", []).is_empty()
+		and absf(b1_z - 42.0) < 0.01,
+		[r_fc.get("branched"), m.doc.undo_floor, m.doc.ops.size(), b1_z, m.doc.in_freecad])
+	harness._ok("H774: status line says briefly what came in and nothing asks",
+		m.ui_sync.text.begins_with("↻ took FreeCAD's changes") and "as 1 action in the history" in m.ui_sync.text
+		and m.prompts.outside_asked.is_empty(),
+		[m.ui_sync.text, m.prompts.outside_asked])
+	# Second FreeCAD save in a row: status line says 1 action (not 2) while history marks both.
+	var first_fc_id: String = m.doc.ops[2]["id"]
+	var rev_after_first: int = m.doc.saved_rev
+	await _until(func(): return m.doc.saved_rev > rev_after_first, 5000)
+	var fc_code2: int = fc_edit.call(54.0)
+	await _until(func(): return fc_reload.size() >= 2, 8000)
+	m.doc.answered.disconnect(fc_conn)
+	var r_fc2: Dictionary = fc_reload[1] if fc_reload.size() >= 2 else {}
+	var b1_z2 := 0.0
+	for b in r_fc2.get("boards", []):
+		if b.get("id") == harness.id("b1"):
+			b1_z2 = float(b["world_bbox"][5]) - float(b["world_bbox"][2])
+	harness._ok("H774: second FreeCAD save in a row says 1 action and history marks both",
+		fc_code2 == 0 and not r_fc2.is_empty() and m.doc.ops.size() == 4
+		and m.doc.in_freecad.has(first_fc_id) and m.doc.in_freecad.has(m.doc.ops[3]["id"])
+		and m.doc.in_freecad.size() == 2 and "as 1 action in the history" in m.ui_sync.text
+		and absf(b1_z2 - 54.0) < 0.01,
+		[fc_code2, m.doc.ops.size(), m.doc.in_freecad, m.ui_sync.text, b1_z2])
+	m.undo()
+	await harness._wait_confirm()
+	m.undo()
+	await harness._wait_confirm()
+	var undone_z := 0.0
+	for b in m.doc.confirmed_boards:
+		if b.get("id") == harness.id("b1"):
+			undone_z = float(b["world_bbox"][5]) - float(b["world_bbox"][2])
+	harness._ok("H774: undo after FreeCAD's saves goes back to the 18 mm board",
+		m.doc.ops.size() == 2 and absf(undone_z - 18.0) < 0.01, [m.doc.ops.size(), undone_z])

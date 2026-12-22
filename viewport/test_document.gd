@@ -811,7 +811,7 @@ func _init() -> void:
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	var own_ops := [op("r1"), op("r2")]
 	d.on_opened({"ok": true, "rev": 2, "ops": own_ops}, true)
-	d.on_outside_save(outside_save(d, false, {"freecad": true}))
+	d.on_outside_save(outside_save(d, false, {"freecad": true, "branch": true}))
 	var branch_req: Dictionary = c.last_of("reload")
 	var native_step := {"id": "native", "type": "freecad_save", "snapshot": "abc"}
 	var saved_tree := {"path": ["r1", "r2"], "branches": [{"id": "native", "parent": "r1", "op": native_step}]}
@@ -822,6 +822,41 @@ func _init() -> void:
 		and d.model_history_tree.nodes.native.parent == "r1")
 	check("the FreeCAD step selects its file and the Napkin step brings back its own actions",
 		d.restore("native") and d.ops == [own_ops[0], native_step] and d.restore("r2") and d.ops == own_ops)
+
+	# H774 (T549): a FreeCAD save updates the open model when Napkin hasn't changed, and branches otherwise.
+	t = make(); d = t[0]; c = t[1]; seen = t[2]
+	d.on_opened({"ok": true, "rev": 2, "ops": own_ops.duplicate()}, true)
+	d.on_outside_save(outside_save(d, false, {"freecad": true, "branch": false}))
+	var unchanged_req: Dictionary = c.last_of("reload")
+	check("a FreeCAD model edit with Napkin unchanged reloads without branch",
+		unchanged_req["cmd"] == "reload" and not unchanged_req.has("branch"))
+	# An action drawn while reload is out stays on top after reconnect without flipping the retry to branch.
+	d.ops.append(op("r3")); d.sync()
+	d.on_link_up()
+	var retried_unchanged: Dictionary = c.last_of("reload")
+	check("reconnecting while an unchanged FreeCAD reload is out retries without branch",
+		retried_unchanged["cmd"] == "reload" and not retried_unchanged.has("branch"))
+
+	t = make(); d = t[0]; c = t[1]; seen = t[2]
+	d.on_opened({"ok": true, "rev": 2, "ops": own_ops.duplicate()}, true)
+	d.on_outside_save(outside_save(d, false, {"freecad": true, "branch": false, "rev": 1}))
+	check("a FreeCAD save from an older revision branches even if the notice omits branch",
+		c.last_of("reload").get("branch", false) == true)
+
+	t = make(); d = t[0]; c = t[1]; seen = t[2]
+	d.on_opened({"ok": true, "rev": 2, "ops": own_ops.duplicate()}, true)
+	d.on_outside_save(outside_save(d, false, {"freecad": true, "branch": false, "rev": null}))
+	check("a FreeCAD save with an unknown opened revision branches",
+		c.last_of("reload").get("branch", false) == true)
+
+	t = make(); d = t[0]; c = t[1]; seen = t[2]
+	d.on_opened({"ok": true, "rev": 2, "ops": own_ops.duplicate()}, true)
+	d.ops.append(op("r3")); d.sync()
+	var inflight_seq: int = d.seq
+	d.on_outside_save(outside_save(d, false, {"freecad": true, "branch": false, "rev": 2}))
+	d.on_sync_reply(reply(d, ["r1", "r2", "r3"], inflight_seq, {"rev": 3}))
+	check("a sync that lands while waiting on a FreeCAD save makes reload branch",
+		c.last_of("reload").get("branch", false) == true)
 
 	# Group metadata on a reload's saved path and on actions drawn while the reply was out.
 	t = make(); d = t[0]; c = t[1]
@@ -871,9 +906,14 @@ func _init() -> void:
 	d.on_outside_save(outside_save(d))
 	var came_back: Dictionary = c.last_of("reload")
 	d.on_reload_reply(reload_reply(came_back, [op("r1"), op("r2")], {"rev": 3, "undo_floor": 0, "in_freecad": ["r2"]}))
-	check("a save read back as actions has no floor and marks them", d.undo_floor == 0 and d.in_freecad == {"r2": true})
+	check("a save read back as actions has no floor and marks them", d.undo_floor == 0 and d.in_freecad == {"r2": true} and d.last_reload_in_freecad == 1)
+	d.on_outside_save(outside_save(d))
+	var came_back2: Dictionary = c.last_of("reload")
+	d.on_reload_reply(reload_reply(came_back2, [op("r1"), op("r2"), op("r3")], {"rev": 4, "undo_floor": 0, "in_freecad": ["r2", "r3"]}))
+	check("a second FreeCAD save keeps cumulative history marks while counting only the new action",
+		d.in_freecad == {"r2": true, "r3": true} and d.last_reload_in_freecad == 1)
 	d.reset()
-	check("switching models forgets the marks", d.in_freecad.is_empty())
+	check("switching models forgets the marks", d.in_freecad.is_empty() and d.last_reload_in_freecad == 0)
 
 	t = make(); d = t[0]; c = t[1]; seen = t[2]
 	var errors: Array = []

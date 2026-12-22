@@ -86,6 +86,27 @@ for line in sys.stdin:
             else:
                 ex = [o for o in doc.Objects if o.TypeId == "Part::Extrusion"][0]
                 ex.LengthFwd = ex.LengthFwd.Value + add
+        if req.get("thickness"):
+            bodies = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"]
+            b = bodies[0]
+            tip = b.Tip
+            top = max(((i, f) for i, f in enumerate(tip.Shape.Faces, 1)
+                       if f.normalAt(*f.Surface.parameter(f.CenterOfMass)).z > 0.99), key=lambda pair: pair[1].Area)[0]
+            th = b.newObject("PartDesign::Thickness", "Thickness")
+            th.Base = (tip, [f"Face{top}"])
+            th.Value = float(req["thickness"])
+            th.Reversed = True
+        if req.get("plans_only"):
+            import zipfile, xml.etree.ElementTree as ET
+            from journal_file import model_digest
+            norm_path = req["model"] + ".norm.FCStd"
+            doc.saveCopy(norm_path)
+            with zipfile.ZipFile(norm_path) as archive:
+                meta = doc.Meta
+                meta["NapkinModelSha256"] = model_digest(archive, ET.fromstring(archive.read("Document.xml")))
+                doc.Meta = meta
+            os.remove(norm_path)
+            doc.Front.X = float(req["plans_only"])
         doc.recompute()
         doc.save()
         App.closeDocument(doc.Name)
@@ -195,10 +216,11 @@ def _fc_call(req):
             return json.loads(reply)
 
 
-def freecad_save(model, add=12, label=None, plain=False, **meta):
+def freecad_save(model, add=12, label=None, plain=False, thickness=0, plans_only=0, **meta):
     """FreeCAD makes the first board thicker (and flips its Pad's Refine, which Napkin has no action for; `plain=True`
     leaves that out so Napkin can read the save back as its own actions, H639)."""
-    _fc_call({"cmd": "edit", "model": model, "add": add, "label": label, "plain": plain, "meta": meta})
+    _fc_call({"cmd": "edit", "model": model, "add": add, "label": label, "plain": plain,
+              "thickness": thickness, "plans_only": plans_only, "meta": meta})
 
 
 def sha(path):
@@ -515,7 +537,7 @@ try:
     check("and no outside save is reported for our own save", wait_outside(w, mo1, 0.15) is None)
     w = cycle_win(w, worker.port)
 
-    # A save Napkin can read (a Pad Length) comes back as its own action, in the history, undoable (H639, A70)
+    # A save Napkin can read (a Pad Length) comes back as its own action, in the history, undoable (H639, A70, H774)
     mp = fresh_model("read_back")
     outp = mp + "-out"
     w.ask({"cmd": "open", "model": mp, "fresh": True}, "open")
@@ -523,17 +545,120 @@ try:
     sync(w, mp, ops)
     w.ask({"cmd": "flush", "model": mp}, "flush")
     freecad_save(mp, plain=True)
-    wait_outside(w, mp)
-    r = w.ask({"cmd": "reload", "model": mp, "outdir": outp}, "reload")
-    check("a readable FreeCAD save comes back as an action marked in_freecad, with no floor",
-          r and r["ok"] and r["undo_floor"] == 0 and len(r["ops"]) == 3 and r["ops"][2]["type"] == "property_edit"
-          and r["in_freecad"] == [r["ops"][2]["id"]], r)
+    evp = wait_outside(w, mp)
+    check("unchanged FreeCAD length edit sends freecad=True, branch=False",
+          evp is not None and evp.get("freecad") is True and evp.get("branch") is False, evp)
+    req_p = {"cmd": "reload", "model": mp, "outdir": outp}
+    if evp and evp.get("branch"):
+        req_p["branch"] = True
+    r = w.ask(req_p, "reload")
+    check("a readable FreeCAD save comes back as an action marked in_freecad, with no floor and no branch",
+          r and r["ok"] and not r.get("branched") and r["undo_floor"] == 0 and len(r["ops"]) == 3
+          and r["ops"][2]["type"] == "property_edit" and r["in_freecad"] == [r["ops"][2]["id"]]
+          and not r["tree"]["branches"], r)
     check("the rebuilt board is FreeCAD's thickness (18 + 12)", thickness(outp, "b1") == 30.0, thickness(outp, "b1"))
     w.ask({"cmd": "flush", "model": mp}, "flush")
     check("our rebuild is saved over FreeCAD's file with the mark in the journal",
           journal(mp)["in_freecad"] == r["in_freecad"] and len(journal(mp)["ops"]) == 3, journal(mp).get("in_freecad"))
     back = sync(w, mp, ops)
     check("undo goes through it", back and back["ok"] and thickness(outp, "b1") == 18.0, (back, thickness(outp, "b1")))
+    w.ask({"cmd": "flush", "model": mp}, "flush")
+    w = cycle_win(w, worker.port)
+    # Close and reopen keeps the undone model (18 mm, undo_floor 0)
+    op_undone = w.ask({"cmd": "open", "model": mp}, "open")
+    sy_undone = sync(w, mp, op_undone["ops"], outdir=outp)
+    check("closing and reopening after undo keeps the model from before FreeCAD's save",
+          op_undone and op_undone["ok"] and op_undone["undo_floor"] == 0 and not op_undone["external"]
+          and len(op_undone["ops"]) == 2 and sy_undone["ok"] and thickness(outp, "b1") == 18.0,
+          (op_undone, thickness(outp, "b1")))
+    w = cycle_win(w, worker.port)
+
+    # H774 (T549): untranslatable FreeCAD edit (Thickness) with Napkin unchanged -> one FreeCAD floor step (A71)
+    m_th = fresh_model("h774_thickness")
+    out_th = m_th + "-out"
+    w.ask({"cmd": "open", "model": m_th, "fresh": True}, "open")
+    sync(w, m_th, board_ops(300), outdir=out_th)
+    w.ask({"cmd": "flush", "model": m_th}, "flush")
+    vol_before = json.load(open(os.path.join(out_th, "bodies.json")))[0]["volume_mm3"]
+    freecad_save(m_th, add=0, thickness=3)
+    ev_th = wait_outside(w, m_th)
+    check("unchanged FreeCAD Thickness sends freecad=True, branch=False",
+          ev_th is not None and ev_th.get("freecad") is True and ev_th.get("branch") is False, ev_th)
+    req_th = {"cmd": "reload", "model": m_th, "outdir": out_th}
+    if ev_th and ev_th.get("branch"):
+        req_th["branch"] = True
+    r_th = w.ask(req_th, "reload")
+    vol_after = json.load(open(os.path.join(out_th, "bodies.json")))[0]["volume_mm3"]
+    check("untranslatable FreeCAD Thickness comes in as one undo-floor step with hollowed solid and no branch",
+          r_th and r_th["ok"] and not r_th.get("branched") and r_th["undo_floor"] == 2
+          and not r_th.get("in_freecad") and not r_th["tree"]["branches"] and vol_after < vol_before,
+          (r_th, vol_before, vol_after))
+    w = cycle_win(w, worker.port)
+
+    # H774 (T549): Napkin changed and autosaved after FreeCAD opened -> FreeCAD save becomes a branch, both kept
+    m_both = fresh_model("h774_both_autosaved")
+    out_both = m_both + "-out"
+    w.ask({"cmd": "open", "model": m_both, "fresh": True}, "open")
+    ops_v1 = board_ops(300)
+    sync(w, m_both, ops_v1, outdir=out_both)
+    w.ask({"cmd": "flush", "model": m_both}, "flush")
+    fc_copy = m_both + ".fc_open.FCStd"
+    shutil.copy2(m_both, fc_copy)
+    ops_v2 = ops_v1 + second(200)
+    sync(w, m_both, ops_v2, outdir=out_both)
+    w.ask({"cmd": "flush", "model": m_both}, "flush")
+    freecad_save(fc_copy, add=12, plain=True)
+    os.replace(fc_copy, m_both)
+    ev_both = wait_outside(w, m_both)
+    check("FreeCAD save after Napkin autosaved a newer rev sends freecad=True, branch=True",
+          ev_both is not None and ev_both.get("freecad") is True and ev_both.get("branch") is True and ev_both.get("rev") == 1, ev_both)
+    r_both = w.ask({"cmd": "reload", "model": m_both, "outdir": out_both, "branch": True}, "reload")
+    fc_branch = [b for b in (r_both or {}).get("tree", {}).get("branches", []) if b["op"].get("type") == "freecad_save"]
+    check("both-changed branches FreeCAD's save off rev 1 and keeps Napkin's line intact",
+          r_both and r_both["ok"] and r_both.get("branched") is True and not r_both.get("plans_merged")
+          and [o["id"] for o in r_both["ops"]] == ["r1", "pp1", "r2", "pp2"]
+          and len(fc_branch) == 1 and fc_branch[0]["parent"] == "pp1"
+          and thickness(out_both, "b1") == 18.0 and thickness(out_both, "b2") == 18.0, (r_both, fc_branch))
+    # Switching to the FreeCAD branch restores FreeCAD's 30 mm board; switching back restores Napkin's two boards
+    sync(w, m_both, ops_v1 + [fc_branch[0]["op"]], outdir=out_both)
+    fc_branch_t = thickness(out_both, "b1")
+    sync(w, m_both, ops_v2, outdir=out_both)
+    check("switching to the FreeCAD branch gives its 30 mm board and switching back restores both Napkin boards",
+          fc_branch_t == 30.0 and thickness(out_both, "b1") == 18.0 and thickness(out_both, "b2") == 18.0,
+          (fc_branch_t, thickness(out_both, "b1"), thickness(out_both, "b2")))
+    w = cycle_win(w, worker.port)
+
+    # H774 (T549, I106): plan-page-only FreeCAD save with Napkin unchanged merges into Napkin's line
+    m_plan = fresh_model("h774_plans_only")
+    out_plan = m_plan + "-out"
+    w.ask({"cmd": "open", "model": m_plan, "fresh": True}, "open")
+    sync(w, m_plan, board_ops(300), outdir=out_plan)
+    ep = w.ask({"cmd": "export_plans", "model": m_plan, "outdir": out_plan}, "export_plans")
+    check("export_plans creates the Plans page and saves", ep and ep["ok"], ep)
+    freecad_save(m_plan, add=0, plans_only=111)
+    ev_plan = wait_outside(w, m_plan)
+    check("plans-only FreeCAD save sends freecad=True, branch=True",
+          ev_plan is not None and ev_plan.get("freecad") is True and ev_plan.get("branch") is True, ev_plan)
+    r_plan = w.ask({"cmd": "reload", "model": m_plan, "outdir": out_plan, "branch": True}, "reload")
+    check("plans-only FreeCAD save merges into Napkin's line with plans_merged=True and undo_floor=0",
+          r_plan and r_plan["ok"] and r_plan.get("branched") is True and r_plan.get("plans_merged") is True
+          and r_plan["undo_floor"] == 0 and len(r_plan["ops"]) == 2, r_plan)
+    w = cycle_win(w, worker.port)
+
+    # H774 (T549): unknown opened revision (corrupt NapkinJournal / missing NapkinRev) branches instead of dropping Napkin's line
+    m_unk = fresh_model("h774_unknown_rev")
+    out_unk = m_unk + "-out"
+    w.ask({"cmd": "open", "model": m_unk, "fresh": True}, "open")
+    sync(w, m_unk, board_ops(300) + second(200), outdir=out_unk)
+    w.ask({"cmd": "flush", "model": m_unk}, "flush")
+    freecad_save(m_unk, add=12, NapkinRev=None, NapkinJournal="[")
+    ev_unk = wait_outside(w, m_unk)
+    check("FreeCAD save with unknown rev/corrupt journal sends freecad=True, branch=True",
+          ev_unk is not None and ev_unk.get("freecad") is True and ev_unk.get("branch") is True and ev_unk.get("rev") is None, ev_unk)
+    r_unk = w.ask({"cmd": "reload", "model": m_unk, "outdir": out_unk, "branch": True}, "reload")
+    check("unknown-rev FreeCAD save branches safely and keeps Napkin's line",
+          r_unk and r_unk["ok"] and r_unk.get("branched") is True and len(r_unk["ops"]) == 4
+          and thickness(out_unk, "b1") == 18.0 and thickness(out_unk, "b2") == 18.0, r_unk)
     w = cycle_win(w, worker.port)
 
     mo2 = fresh_model("busy")
@@ -898,6 +1023,35 @@ try:
     wait_outside(w, m_cr)
     w = cycle_win(w, worker.port)
 
+    # H774 (T549): worker restarts between FreeCAD save and reload — neither version is lost (unchanged AND both-changed)
+    m_r_unch = fresh_model("h774_restart_unchanged")
+    out_r_unch = m_r_unch + "-out"
+    w.ask({"cmd": "open", "model": m_r_unch, "fresh": True}, "open")
+    r_unch_prev = sync(w, m_r_unch, board_ops(300), outdir=out_r_unch)["result"]["boards"]
+    w.ask({"cmd": "flush", "model": m_r_unch}, "flush")
+    freecad_save(m_r_unch, add=12, plain=True)
+    ev_r_unch = wait_outside(w, m_r_unch)
+    check("H774 restart unchanged: outside_save has freecad=True, branch=False before crash",
+          ev_r_unch and ev_r_unch.get("freecad") is True and ev_r_unch.get("branch") is False, ev_r_unch)
+    w = cycle_win(w, worker.port)
+
+    m_r_both = fresh_model("h774_restart_both")
+    out_r_both = m_r_both + "-out"
+    w.ask({"cmd": "open", "model": m_r_both, "fresh": True}, "open")
+    sync(w, m_r_both, board_ops(300), outdir=out_r_both)
+    w.ask({"cmd": "flush", "model": m_r_both}, "flush")
+    fc_rb = m_r_both + ".fc.FCStd"
+    shutil.copy2(m_r_both, fc_rb)
+    sync(w, m_r_both, board_ops(300) + second(200), outdir=out_r_both)
+    w.ask({"cmd": "flush", "model": m_r_both}, "flush")
+    freecad_save(fc_rb, add=12, plain=True)
+    os.replace(fc_rb, m_r_both)
+    m_r_both_sha = sha(m_r_both)
+    ev_r_both = wait_outside(w, m_r_both)
+    check("H774 restart both-changed: outside_save has freecad=True, branch=True before crash",
+          ev_r_both and ev_r_both.get("freecad") is True and ev_r_both.get("branch") is True, ev_r_both)
+    w = cycle_win(w, worker.port)
+
     # m_cold was copied from m_live after 52 saves; now apply FreeCAD's rev 1 save to it.
     freecad_save(rev1_cold)
     os.replace(rev1_cold, m_cold)
@@ -966,6 +1120,25 @@ try:
           r_cold and r_cold["ok"] and [o["id"] for o in r_cold["ops"]] == ["r1", "pp1", "r2", "pp2", "c1"]
           and r_cold["dropped"] == [] and r_cold["undo_floor"] == 5
           and thickness(out_cold, "b1") == 30.0 and thickness(out_cold, "b2") == 18.0, r_cold)
+    w = cycle_win(w, worker.port)
+
+    # H774 (T549): verify both worker-restart cases on the new worker
+    r_ru = w.ask({"cmd": "reload", "model": m_r_unch, "outdir": out_r_unch, "previous_boards": r_unch_prev}, "reload")
+    check("H774 restart unchanged: reload on restarted worker brings in FreeCAD's 30 mm edit as undoable action",
+          r_ru and r_ru["ok"] and not r_ru.get("branched") and r_ru["undo_floor"] == 0
+          and len(r_ru["ops"]) == 3 and r_ru["ops"][2]["type"] == "property_edit"
+          and r_ru["changed"] == ["b1"] and thickness(out_r_unch, "b1") == 30.0, r_ru)
+    ru_back = sync(w, m_r_unch, board_ops(300), outdir=out_r_unch)
+    check("H774 restart unchanged: undoing restores Napkin's 18 mm board",
+          ru_back and ru_back["ok"] and thickness(out_r_unch, "b1") == 18.0, (ru_back, thickness(out_r_unch, "b1")))
+    w = cycle_win(w, worker.port)
+
+    r_rb1 = w.ask({"cmd": "reload", "model": m_r_both, "outdir": out_r_both, "branch": True}, "reload")
+    r_rb2 = w.ask({"cmd": "reload", "model": m_r_both, "outdir": out_r_both, "branch": True}, "reload")
+    check("H774 restart both-changed: restarted worker refuses branch reload (and retry) leaving FreeCAD's file untouched",
+          r_rb1 and not r_rb1["ok"] and "restarted" in r_rb1["error"]
+          and r_rb2 and not r_rb2["ok"] and "restarted" in r_rb2["error"]
+          and sha(m_r_both) == m_r_both_sha, (r_rb1, r_rb2))
     w = cycle_win(w, worker.port)
 
     w.ask({"cmd": "bye"}, "bye")

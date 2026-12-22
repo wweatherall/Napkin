@@ -105,6 +105,7 @@ var outside := {}                   # {"rev", "unsaved", optional "hold_sync"}: 
 var _next_outside := {}            # newer notice received while a choice is in flight
 var _ops_at_reload := -1             # ops past this were drawn after the reload left
 var in_freecad := {}               # op id -> true: the ops read back from a FreeCAD save; the history says "in FreeCAD" (H639)
+var last_reload_in_freecad := 0    # how many new in_freecad ops the latest reload brought in (status line, H774)
 var dropped: Array = []             # the ops the last reload took out (FreeCAD's save didn't have them; T65)
 
 func _init() -> void:
@@ -360,7 +361,8 @@ func on_outside_save(resp: Dictionary) -> void:
 	"""The worker says FreeCAD saved this model. Nothing on its way: reload now; else wait for it to land (main
 	gives it OUTSIDE_SAVE_WAIT, then asks)."""
 	if not opened or not requests.ours(resp): return
-	var notice := {"freecad": resp.get("freecad", false), "rev": resp.get("rev"), "unsaved": bool(resp.get("unsaved", false))}
+	var notice := {"freecad": bool(resp.get("freecad", false)), "branch": bool(resp.get("branch", false)),
+		"rev": resp.get("rev"), "unsaved": bool(resp.get("unsaved", false))}
 	if resolving():
 		_next_outside = notice
 		return
@@ -372,13 +374,25 @@ func on_outside_save(resp: Dictionary) -> void:
 		send_reload()
 
 
+func _should_branch_outside() -> bool:
+	"""Record FreeCAD's save as a branch instead of taking it in when only plans changed, both sides changed
+	since the revision FreeCAD opened, or that revision isn't known (T549, I106)."""
+	if not outside.get("freecad", false): return false
+	if outside.get("branch", false): return true
+	var file_rev = outside.get("rev")
+	if file_rev == null or saved_rev <= 0 or int(file_rev) != saved_rev: return true
+	return unsaved() or outside.get("unsaved", false) or busy()
+
+
 func send_reload() -> void:
 	"""Take FreeCAD's save as the model (also 'Use FreeCAD's version'): syncs wait for it, and one still out is
 	answered too late to count."""
 	if _ops_at_reload < 0:
 		_ops_at_reload = ops.size()  # retry from the original boundary, including after an error
+	if not outside.has("send_branch"):
+		outside["send_branch"] = _should_branch_outside()
 	var fields := {"outdir": out_dir}
-	if outside.get("freecad", false): fields["branch"] = true
+	if outside.get("send_branch", false): fields["branch"] = true
 	if confirmed_boards != null: fields["previous_boards"] = confirmed_boards
 	reload_started.emit()
 	requests.send("reload", fields)
@@ -437,7 +451,11 @@ func on_reload_reply(resp: Dictionary) -> void:
 	if resp.has("session_id"):
 		session_id = String(resp["session_id"])
 	undo_floor = int(resp.get("undo_floor", 0))
+	var prev_in_freecad := in_freecad.duplicate()
 	_take_in_freecad(resp)
+	last_reload_in_freecad = 0
+	for id in in_freecad:
+		if not prev_in_freecad.has(id): last_reload_in_freecad += 1
 	saved_rev = int(resp.get("rev", 0)); pending_rev = saved_rev
 	save_error = ""
 	_reset_history(resp.get("tree", {}), later_predictions, later_groups)
@@ -515,6 +533,7 @@ func on_opened(resp: Dictionary, adopt: bool) -> void:
 	_reserved_ops_count = 0
 	undo_floor = int(resp.get("undo_floor", 0))
 	_take_in_freecad(resp)
+	last_reload_in_freecad = 0
 	_reset_history(resp.get("tree", {}))     # the worker's tree, as is: the paths you left come back (H431)
 	history_confirmed = model_history_tree.current
 	restore_counters()
@@ -548,6 +567,7 @@ func reset() -> void:
 	board_labels.clear()
 	undo_floor = 0
 	in_freecad = {}
+	last_reload_in_freecad = 0
 	_reset_history()
 	_rejected.clear(); _rejection_results.clear(); _deferred_rejections.clear()
 	for k in counters: counters[k] = 0

@@ -1014,16 +1014,44 @@ class Session:
             return list(self.rev_ops[frev])
         return []
 
-    def is_freecad_save(self):
-        """A native save retained our revision stamp but changed the saved document."""
+    def freecad_save_info(self):
+        """Inspect a native FreeCAD save on disk. Returns None when the file isn't a FreeCAD save of a Napkin model;
+        otherwise {"rev", "drawings_only", "unchanged"}, where `unchanged` is True only when the file names the exact
+        revision FreeCAD opened and Napkin hasn't changed since (no newer save, no unsaved edits, same ok ops)."""
         try:
             with zipfile.ZipFile(self.path) as archive:
                 root = ET.fromstring(archive.read("Document.xml"))
-            meta = self._file_meta(root)
-            return bool(meta.get("NapkinJournal") and meta.get("NapkinContentSha256") and
-                        meta["NapkinContentSha256"] != content_sha256(self.path))
+                meta = self._file_meta(root)
+                raw_j = meta.get("NapkinJournal")
+                csha = meta.get("NapkinContentSha256")
+                if not (raw_j and csha and csha != content_sha256(self.path)):
+                    return None
+                msha = meta.get("NapkinModelSha256")
+                drawings_only = bool(msha and msha == model_digest(archive, root))
         except (OSError, ValueError, KeyError, ET.ParseError, zipfile.BadZipFile):
-            return False
+            return None
+        try:
+            frev = int(meta.get("NapkinRev") or 0)
+        except ValueError:
+            frev = 0
+        if frev <= 0:
+            frev = None
+        try:
+            j = _validate_journal_dict(json.loads(raw_j), require_sha=False)
+        except ValueError:
+            j = None
+        unchanged = False
+        if frev is not None and j is not None and int(j.get("rev", -1)) == frev:
+            if not self.external and not self.dirty and self.rev == frev:
+                file_keys = [canon(op) for op, st in zip(j.get("ops", []), j.get("status", []))
+                             if st.get("status") == "ok"]
+                live_keys = [e["key"] for e in self.applied if e["status"] == "ok"]
+                unchanged = (live_keys == file_keys)
+        return {"rev": frev, "drawings_only": drawings_only, "unchanged": unchanged}
+
+    def is_freecad_save(self):
+        """A native save retained our revision stamp but changed the saved document."""
+        return self.freecad_save_info() is not None
 
     @staticmethod
     def _file_meta(root):
@@ -1040,7 +1068,12 @@ class Session:
             meta = self._file_meta(root)
             if not meta.get("NapkinContentSha256") or meta["NapkinContentSha256"] == content_sha256(io.BytesIO(data)):
                 raise OpError("The outside file changed before its FreeCAD save could be recorded")
-            journal = json.loads(meta["NapkinJournal"])
+            try:
+                journal = json.loads(meta["NapkinJournal"])
+            except ValueError:
+                journal = {}
+            if not isinstance(journal, dict):
+                journal = {}
             drawings_only = meta.get("NapkinModelSha256") == model_digest(archive, root)
         known = {*self.tree["path"], *(n["id"] for n in self.tree["branches"])}
         parent = next((key for key in reversed(journal.get("tree", {}).get("path", [])) if key in known), "")
@@ -1161,7 +1194,7 @@ class Session:
             staged.undo_floor = staged.session_base = len(kept)
             staged.external = False
             staged.dirty = ties_moved      # followed ties aren't in FreeCAD's file yet
-            staged.in_freecad = set(self.in_freecad)
+            staged.in_freecad = set(self.in_freecad) if back is not None else set()
             if back is not None:
                 staged.undo_floor = staged.session_base = 0
                 staged.floor_copy = None

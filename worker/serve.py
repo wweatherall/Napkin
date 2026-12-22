@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 100
+PROTOCOL_BASE = 101
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -163,14 +163,17 @@ class Worker:
 
     def hold(self, path, sess):
         """FreeCAD saved this model: nothing saves over it until its window says what to do (A36)."""
-        self.held[path] = {"rev": file_rev(path), "since": time.monotonic(), "freecad": sess.is_freecad_save()}
+        info = sess.freecad_save_info()
+        is_fc = info is not None
+        branch = bool(info and (info["drawings_only"] or not info["unchanged"] or path in self.to_save))
+        self.held[path] = {"rev": file_rev(path), "since": time.monotonic(), "freecad": is_fc, "branch": branch}
         self.settling.pop(path, None)
         print(f"WORKER outside save of {os.path.basename(path)} (rev {self.held[path]['rev']}): held, "
               f"{'with' if path in self.to_save else 'no'} unsaved actions", flush=True)
         if self.owned(path):
             self.send(self.owners[path], {"ok": True, "cmd": "outside_save", "model": path,
                                           "rev": self.held[path]["rev"], "unsaved": path in self.to_save,
-                                          "freecad": self.held[path]["freecad"]})
+                                          "freecad": is_fc, "branch": branch})
 
     def outside(self, path, sess, settle=True):
         """Has FreeCAD saved this model? settle: only once the file has held still for one look (the timer);
@@ -512,11 +515,11 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
     w.claim_or_refuse(conn, path)
     resumed = path not in w.sessions
     outdir = req.get("outdir") or os.path.dirname(path)
-    s = w.session_for(path, outside_reload=True)
     write_boards = os.environ.get("SERVE_BOARDS_FILE") == "1"
     if req.get("branch"):
         if resumed:
             raise ValueError("The worker restarted before it could record the two open versions")
+        s = w.session_for(path, outside_reload=True)
         recorded = w.held.get(path, {}).get("recorded")
         if recorded and s.outside_sig() is None:
             info = dict(recorded)
@@ -524,6 +527,7 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
         else:
             info = s.record_freecad_save(outdir, write_boards)
     else:
+        s = w.session_for(path, outside_reload=True)
         info = s.reload_outside(outdir, previous_boards=req.get("previous_boards") if resumed else None,
                                 write_boards=write_boards)
     w.held.pop(path, None)
@@ -533,6 +537,8 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
     w.unsaved_since.pop(path, None)
     resp = dict(open_reply(s, reply_seq(req)), cmd="reload", outdir=outdir,
                 level_paths=s.level_paths(), **info)
+    if "in_freecad" in info:
+        resp["in_freecad"] = sorted(s.in_freecad)
     print(f"WORKER reloaded {os.path.basename(path)}: changed {info['changed']}, removed "
           f"{info['removed']}, dropped {len(info['dropped'])} actions", flush=True)
     save = "in_freecad" in info or info.get("ties_moved")      # our rebuild, or the ties that followed (I133)

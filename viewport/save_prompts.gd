@@ -310,10 +310,10 @@ func on_reloaded(resp: Dictionary) -> void:
 		return
 	var n: int = resp.get("changed", []).size()
 	var dropped: int = resp.get("dropped", []).size()
-	var came: int = m.doc.in_freecad.size()
+	var came: int = m.doc.last_reload_in_freecad
 	var ties := ""                                       # ties the FreeCAD edit overrode (I133)
 	for note in resp.get("tie_notes", []): ties += " · " + String(note)
-	if came > 0 and not resp.get("branched", false):
+	if came > 0 and m.doc.undo_floor == 0 and not resp.get("branched", false):
 		var kept := "" if dropped == 0 else "; %d Napkin action%s it didn't have on a branch in the history" % [dropped, "" if dropped == 1 else "s"]
 		status.confirmed("↻ took FreeCAD's changes in %s as %d action%s in the history · %d board%s changed%s" % [
 			m.doc.model_path.get_file(), came, "" if came == 1 else "s", n, "" if n == 1 else "s", kept] + ties)
