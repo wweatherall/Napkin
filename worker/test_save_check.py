@@ -72,7 +72,7 @@ def log_size(worker):
     return os.path.getsize(worker.log)
 
 
-worker = start_worker(os.path.join(tmp, "worker"), SERVE_SAVE_CHECK_IDLE_S="3", SERVE_SAVE_CHECK_LOAD="1000",
+worker = start_worker(os.path.join(tmp, "worker"), SERVE_SAVE_CHECK_IDLE_S="0.5", SERVE_SAVE_CHECK_LOAD="1000",
                       SERVE_WATCH_S="3600", SERVE_IDLE_EXIT="0",
                       SAVE_CHECK_BACKGROUND="0")  # normal priority: a loaded gate starved the background check
 try:
@@ -89,9 +89,9 @@ try:
     waited = time.monotonic() - t0
     check("after the pause, the save is reopened and reported the same",
           res and res["ok"] and res["differences"] == [] and res["rev"] == saved_msg["rev"], res)
-    check("not before the person has been idle SERVE_SAVE_CHECK_IDLE_S", waited >= 2.5, waited)
+    check("not before the person has been idle SERVE_SAVE_CHECK_IDLE_S", waited >= 0.4, waited)
     print(f"  the check took {res and res.get('ms')} ms in the background", flush=True)
-    check("a save already checked isn't checked again", w.wait("save_check", model=a, timeout=5, fixed=True) is None)
+    check("a save already checked isn't checked again", w.wait("save_check", model=a, timeout=1.5, fixed=True) is None)
 
     # --- a file changed on disk after its save is reported ---
     b = fresh_model(tmp, "changed")

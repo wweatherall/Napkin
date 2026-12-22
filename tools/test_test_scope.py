@@ -79,6 +79,8 @@ for path in FULL_FILES:
 
 TOOLS_FILES = [
     "tests/test_inventory.json",
+    "tests/test_coverage.json",
+    "tests/scenario_cost.json",
     "tools/lanes.py",
     "tools/test_lanes.py",
     "tools/UPDATE_OLD_FILES.py",
@@ -260,6 +262,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("select: a viewport .gd maps to the viewport tests",
           sel("viewport/other.gd")["tests"] == ["viewport/test_a.gd"] and not sel("viewport/other.gd")["unmapped"])
     check("select: a .uid maps like its .gd", sel("viewport/other.gd.uid")["tests"] == ["viewport/test_a.gd"])
+    check("select: viewport shaders and icons map to viewport tests (H758)",
+          sel("viewport/line.gdshader")["tests"] == ["viewport/test_a.gd"]
+          and sel("viewport/icons/plans.svg")["tests"] == ["viewport/test_a.gd"]
+          and not sel("viewport/line.gdshader")["unmapped"]
+          and not sel("viewport/icons/plans.svg")["unmapped"])
     check("select: a new worker module maps to its test file",
           sel("worker/fresh.py")["tests"] == ["worker/test_fresh.py"], sel("worker/fresh.py"))
     check("select: a file named in a tools test maps to it (H499)",

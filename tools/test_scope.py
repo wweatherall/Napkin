@@ -75,8 +75,8 @@ def is_tools_file(path):
         return True
     if any(p.startswith(d) for d in TOOLS_DIRS):
         return True
-    if p == "tests/test_inventory.json":   # generated list of test names: a workflow change rewrites it (G15)
-        return True
+    if p in ("tests/test_inventory.json", "tests/test_coverage.json", "tests/scenario_cost.json"):
+        return True   # generated test metadata / lane-cost cache (G15, H758)
     if p.endswith(".md") or ("/" not in p and p == "README.txt"):   # any guide or doc: no app test reads one
         return True
     return False
@@ -144,6 +144,16 @@ def _load_json(root, name):
         return json.load(handle)
 
 
+def is_viewport_asset(path):
+    """Return True if path is a viewport shader or icon asset (not read by headless worker/scenario tests)."""
+    p = path.replace("\\", "/").removeprefix("./")
+    if p.startswith("viewport/") and (p.endswith(".gdshader") or p.endswith(".gdshaderinc")):
+        return True
+    if p.startswith("viewport/icons/") and (p.endswith(".svg") or p == "viewport/icons/build_icons.py"):
+        return True
+    return False
+
+
 def select_tests(root=".", changed=None):
     """The one changed-files -> tests mapping for gate.sh and featuretest.sh (H512).
 
@@ -167,6 +177,9 @@ def select_tests(root=".", changed=None):
             by_file.setdefault(function.partition(":")[0], set()).add(entry["file"])
     by_file["tests/scenario_fixture.json"] = {"worker/test_scenario.py"}
     by_file["tests/door/william-five-panel-door.json"] = {"worker/test_scenario.py"}
+    for golden in ("tests/golden/drawing_sheet.svg", "tests/golden/wood_cards.txt"):
+        if os.path.isfile(os.path.join(root, "worker", "test_drawing_sheet.py")):
+            by_file[golden] = {"worker/test_drawing_sheet.py"}
     scenario = os.path.join(root, "worker", "scenario")
     if os.path.isdir(scenario):
         for name in os.listdir(scenario):   # a scenario model is run by the scenario test (William, 2026-12-10)
@@ -209,7 +222,7 @@ def select_tests(root=".", changed=None):
                     by_file.setdefault(source, set()).update(matched)
         elif parent == "worker/scenario" and base.endswith(".py") and os.path.isfile(os.path.join(root, source)):
             by_file[source] = {"worker/test_scenario.py"}
-        elif is_viewport_gd(source) and viewport_tests:
+        elif (is_viewport_gd(source) or is_viewport_asset(source)) and viewport_tests:
             by_file.setdefault(source, set()).update(viewport_tests)
     covering = set()
     for source in changed:

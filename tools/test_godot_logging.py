@@ -58,7 +58,7 @@ class GodotLoggingTests(unittest.TestCase):
 
     def test_parallel_parse_leaves_app_log_alone_on_success(self):
         (self.viewport / "other.gd").write_text("extends Node\n")
-        run = self.run_tool("parsecheck")
+        run = self.run_tool("parsecheck", "--per-script")
         self.assertEqual(run.returncode, 0, run.stdout)
         self.assert_logging_isolated()
 
@@ -71,7 +71,7 @@ class GodotLoggingTests(unittest.TestCase):
         self.assert_logging_isolated()
 
     def test_parallel_parse_reports_a_broken_script_without_leaving_an_override(self):
-        self.check_broken_script()
+        self.check_broken_script("--per-script")
 
     def test_batched_parse_reports_a_broken_script_without_leaving_an_override(self):
         self.check_broken_script("--batched")

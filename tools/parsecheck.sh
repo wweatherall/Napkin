@@ -1,8 +1,8 @@
 #!/bin/bash
 # Loads every viewport script once, headless, and prints any parse error. Exit 1 if there is one.
 # The test scripts run this first: a script that doesn't parse leaves Godot sitting with no test running.
-# One Godot per script, all side by side (T49: 3.9 -> ~1 s).
-# --batched checks the same scripts in one Godot. Demo scene smoke tests still get their own processes.
+# Batched by default: one Godot loads every script (H758: 23.6 -> 5.6 s wall, 123 -> 4.7 s CPU across 177 scripts).
+# --per-script runs one Godot per script in parallel. Demo scene smoke tests still get their own processes.
 cd "$(dirname "$0")/.."
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
@@ -10,6 +10,11 @@ GD=/Applications/Godot.app/Contents/MacOS/Godot
 OUT=$(make_test_output parse) || exit 1
 # Keep engine logs in this run's output folder, away from the app's rotating log.
 mkdir "$OUT/engine" || exit 1
+BATCHED=1
+case "${1:-}" in
+  --per-script) BATCHED=0 ;;
+  --batched|"") BATCHED=1 ;;
+esac
 i=0
 shopt -s nullglob
 SCRIPTS=(viewport/*.gd viewport/tools/*.gd viewport/tests/*.gd viewport/tests/quick/*.gd viewport/tests/suites/*.gd viewport/demos/*.gd)
@@ -45,7 +50,7 @@ GD
   ' "$dir/log" > "$OUT/$i" || return 2
   if [ ! -s "$OUT/$i" ]; then rm "$OUT/$i"; fi
 }
-if [ "${1:-}" = "--batched" ]; then
+if [ "$BATCHED" -eq 1 ]; then
   if ! check_batched "${SCRIPTS[@]}"; then rm -rf "$OUT"; exit 2; fi
   i=$((i + 1))
 else

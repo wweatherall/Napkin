@@ -57,8 +57,8 @@ For a refactor, keep the claiming commit's run directory and compare it with the
 `tools/COMPARE_TEST_SUITES.py --against <baseline-runs> <new-runs> [suite...]`. The comparator exits 1 for a
 difference or missing suite output. On a `DIFFERENT` line, `op statuses same: False` flags changed op outcomes.
 
-Both the quick and the thorough test first run `tools/CHECK_THE_SCRIPTS_PARSE.sh` (every viewport script, side by
-side, ~1 s).
+Both the quick and the thorough test first run `tools/CHECK_THE_SCRIPTS_PARSE.sh` (every viewport script in one
+batched Godot process, ~5.6 s; `--per-script` runs one process per script).
 
 ## Before a merge: the gate (P98)
 `tools/TEST_BEFORE_MERGING.sh` by day runs the parse check, the dense worker set plus the feature tests covering what

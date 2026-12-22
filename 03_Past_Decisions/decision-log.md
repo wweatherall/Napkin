@@ -511,7 +511,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | On the board (H728) |
 | T513 | your call: at the camera's 50 m limit the dashed far axis still shows faint 10 cm gaps ... | Open |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
-| T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | On the board (H758) |
+| T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | Open |
 | T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
 | T543 | Test and bug tools from the H766 digest: Option and Shift in the harness's tool clicks,... | On the board (H769) |
 | T544 | Move's preview shows a copied board's pieces: after double-clicking into one board of a... | On the board (H770) |
