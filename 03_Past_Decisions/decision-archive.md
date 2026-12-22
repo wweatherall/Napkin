@@ -610,6 +610,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T530 | Hopper: when the codex-usage monitor is stale, ask Codex directly for its limits (accou... | Done |
 | T532 | Row bugs from William's bundles: Make Unique on a supported array station jumps 365 mm ... | Done |
 | T533 | Previews: Move's draft includes the mirrored follower (H658) and the face-to-face ties ... | Done |
+| T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | Done |
 | T535 | Study: why more jobs cross viewport and worker (20% vs 10%), what it costs (returns, ti... | Done |
 | T536 | Briefs name the files a job really changes: automatic pairs, and script vs Sonnet vs co... | Done |
 | T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | Done |
@@ -617,6 +618,8 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T539 | William's to-do page as a work session: grouped by what he'll be doing (in the app, loo... | Done |
 | T541 | Grouped Undo, finished: a clicked Trim with several cutters is one Undo step, and group... | Done |
 | T542 | Drawing set, second pass: every cut-list row on the sheets, mortise positions say where... | Done |
+| T543 | Test and bug tools from the H766 digest: Option and Shift in the harness's tool clicks,... | Done |
+| T544 | Move's preview shows a copied board's pieces: after double-clicking into one board of a... | Done |
 
 ## Details
 

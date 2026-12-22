@@ -11,8 +11,7 @@ var m: Main:
 func _tool_ready(name: String, key: Key) -> Variant:
 	await harness._fresh("click_finish_" + name)
 	await harness._view(Vector3(200, 100, 0), -30, -50, 1.2)
-	m.set_tool(name)
-	if name == "rect": m.tools[name].set_variant("")   # the plain rectangle, not the rotated one
+	await harness._tool(name)
 	return m.tools[name]
 
 

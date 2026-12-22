@@ -27,8 +27,7 @@ func _lock_direction() -> void:
 func _retype_shape(name: String, a: Vector3, b: Vector3, typed: String, matches: Callable) -> void:
 	await harness._fresh("retype_" + name)
 	await harness._view(Vector3(100, 50, 0), -30, -50, 1.2)
-	m.set_tool(name)
-	if name == "rect": m.tools[name].set_variant("rect")
+	await harness._tool(name)
 	await harness._click_at(a)
 	await harness._click_at(b)
 	var made: Dictionary = m.doc.ops.back().duplicate(true) if not m.doc.ops.is_empty() else {}

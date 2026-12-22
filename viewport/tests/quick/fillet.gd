@@ -570,9 +570,7 @@ func _run_steps(tool) -> void:
 	var seen := []
 	for i in 3:
 		tool.reset()
-		tool.test_option = true
-		await harness._click_at(Vector3(100, 100, 18))
-		tool.test_option = false
+		await harness._click_at(Vector3(100, 100, 18), [KEY_ALT])
 		seen.append(tool.run_mode)
 	harness._ok("H727 Option-click steps Between boards, Edge, Tangent run", seen == ["between", "edge", "tangent"], seen)
 	m.set_tool("select")

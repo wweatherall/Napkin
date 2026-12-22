@@ -219,7 +219,8 @@ def print_replay(result: dict) -> None:
         ms = op_res.get("ms")
         time_str = f"{ms:.1f} ms" if isinstance(ms, (int, float)) else "-"
         if status == "ok":
-            print(f"  {i}. ok      {oid} ({otype})  {time_str}")
+            note = op_res.get("message")    # a status note on an action that worked, such as a tie let go
+            print(f"  {i}. ok      {oid} ({otype})  {time_str}" + (f"  note: {note}" if note else ""))
         else:
             msg = op_res.get("message") or op_res.get("about") or status
             extras: list[str] = []

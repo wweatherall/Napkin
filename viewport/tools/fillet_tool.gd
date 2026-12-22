@@ -48,7 +48,6 @@ var typing_stop := false         # the Stop distance button sets the next typed 
 var stops: Array = []           # [{point: Vector3, t: float, face: Dictionary}]
 var run_mode := ""              # the run a click makes (I131): "edge", "tangent" (the default) or "between"; remembered ("" = not read yet)
 static var settings_path := ""  # where the run is kept between app starts; live_preferences.gd sets it outside tests
-var test_option := false        # tests hold Option with this (a real click reads the key)
 const RUNS := ["edge", "tangent", "between"]
 const RUN_NAMES := {"edge": "edge", "tangent": "tangent run", "between": "between boards"}
 var _cand_key := ""
@@ -524,7 +523,7 @@ var _last_added := -1
 
 
 func click(screen: Vector2) -> void:
-	if not profiling() and (Input.is_key_pressed(KEY_ALT) or test_option):
+	if not profiling() and Input.is_key_pressed(KEY_ALT):
 		set_run(_next_run())              # Option-click steps the run and cuts with it (I131)
 	_sync_stop()
 	if _picking_stops():

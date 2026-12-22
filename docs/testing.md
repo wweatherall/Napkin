@@ -30,6 +30,13 @@ section ...`), and warns if any `worker/*.py` file was edited during the run.
 ## Harness helpers (`viewport/tests/harness.gd`)
 - `Harness.KEYS` — dictionary of valid Godot `Key` constants commonly sent through `_key` / `_key_state` /
   `_key_shift` / `_key_cmd` (Godot uses `KEY_ENTER`, not `KEY_RETURN`).
+- `_tool(id)` — picks a tool in its plain (first) variant, whatever it kept from before.
+- `_click_at(p_model, [KEY_ALT])` — a click holding Option and/or Shift (`KEY_SHIFT`): the tool sees the key down and
+  the click carries the modifier. `_key_state(key, down)` holds one over several actions.
+- A failed check's line ends `shot=<path>` when its section had taken a screenshot (`_shot`), and a returned job's
+  note names it.
+- Light or dark screenshots: `tools/quicktest.sh --section=<name> --appearance=light|dark --shots=<dir>` forces the
+  app's appearance for that run; the Mac's setting is left alone.
 - `_tape(a_model, b_model)` — clicks two model points with the active Guide tape and waits for the confirmation wave
   (press `T` or click the Guide button first).
 - `_type_in_cell(cell, text, finish = "enter", away = Vector3(400, 400, 0))` — types into a Properties `LineEdit`

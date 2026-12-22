@@ -37,6 +37,7 @@ var _q_section := ""
 var _q_times := []
 var _q_mark := 0
 var _q_fresh_ms := 0
+var _q_shot := ""                    # this section's latest screenshot, named by its failures (H769)
 var _test_slack := 1.0
 var _held_keys := {}
 var _frame_delay_ms := 0
@@ -148,12 +149,35 @@ func _press() -> void:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pressed
 		ev.position = s; ev.global_position = s
+		_hold_modifiers(ev)
 		events.append(ev)
 	# Both edges are one test click, delivered together with no frame gap between them (H593).
 	await _deliver(events, null, 1)
 
-func _click_at(p_model: Vector3) -> void:
-	await _drag_to(p_model, 6); await _press()
+## The modifiers a test is holding (_key_state) ride on its mouse events, as a real click's do.
+func _hold_modifiers(ev: InputEventMouseButton) -> void:
+	ev.shift_pressed = _held_keys.get(KEY_SHIFT, false)
+	ev.alt_pressed = _held_keys.get(KEY_ALT, false)
+
+## A click at a model point; `held` is [KEY_ALT] (Option) and/or [KEY_SHIFT], down for the click only.
+func _click_at(p_model: Vector3, held: Array = []) -> void:
+	await _drag_to(p_model, 6)
+	for k in held: await _key_state(k, true)
+	await _press()
+	for k in held: await _key_state(k, false)
+
+## Pick a tool by ID in its plain (first) variant: a tool keeps its last variant, and R can open the rotated one.
+func _tool(tool_id: String) -> void:
+	_plain_variant(tool_id)
+	m.set_tool(tool_id)
+	await _frames(1)
+
+func _plain_variant(tool_id: String) -> void:
+	var t = m.tools.get(tool_id)
+	if t == null: return
+	var variants: Array = t.get_script().get_script_constant_map().get("VARIANTS", [])
+	if not variants.is_empty() and t.variant() != variants[0]["id"]:
+		t.set_variant(variants[0]["id"])
 
 func _double_click_at(p_model: Vector3) -> void:
 	await _drag_to(p_model, 6)
@@ -342,8 +366,10 @@ func _ok(name: String, cond: bool, detail = "", slack := 0.0) -> void:
 	_q[0 if cond else 1] += 1
 	if not cond:
 		var load_now := _load_sample().x
-		print("QUICK FAIL [%s] %s  %s  [load_1m=%.2f test_slack=%.3f]" % [
-			_q_section, name, str(detail), load_now, slack if slack > 0.0 else _test_slack])
+		# The screenshot goes last: gate.sh reads the check's name up to the first [, < or {.
+		print("QUICK FAIL [%s] %s  %s  [load_1m=%.2f test_slack=%.3f]%s" % [
+			_q_section, name, str(detail), load_now, slack if slack > 0.0 else _test_slack,
+			"  shot=" + _q_shot if _q_shot != "" else ""])
 
 func _load_sample() -> Vector2:
 	var output := []
@@ -419,11 +445,8 @@ func _fresh(name: String, ops := [], own_file := false) -> void:
 	m.doc.restore_counters()
 	m.doc.sync()
 	await _wait_confirm()
-	for id in m.tools:          # H380: every tool's kept variant goes back to its first (default) entry
-		var t = m.tools[id]
-		var variants: Array = t.get_script().get_script_constant_map().get("VARIANTS", [])
-		if not variants.is_empty() and t.variant() != variants[0]["id"]:
-			t.set_variant(variants[0]["id"])
+	for tool_id in m.tools:     # H380: every tool's kept variant goes back to its first (default) entry
+		_plain_variant(tool_id)
 	m.menus.solid_last = "Union"; m.ui.sync_solid_face()     # the Solid button repeats the last cut: back to its default too (H767)
 	m.set_tool("rect")
 	_q_fresh_ms += Time.get_ticks_msec() - _q_mark
@@ -437,6 +460,7 @@ func _q_lap(name: String) -> void:
 			_q_section, _q[0] - _q_sec_start[0], _q[1] - _q_sec_start[1], (now - _q_mark) / 1000.0])
 	_q_sec_start = [_q[0], _q[1]]
 	_q_section = name
+	_q_shot = ""
 	_q_mark = now
 
 func _tilted_top(name: String) -> Dictionary:
@@ -485,7 +509,8 @@ func _frames(n := 2) -> void:
 func _shot(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	if m.shots_dir != "":
-		get_viewport().get_texture().get_image().save_png(m.shots_dir.path_join(name + ".png"))
+		_q_shot = m.shots_dir.path_join(name + ".png")
+		get_viewport().get_texture().get_image().save_png(_q_shot)
 		print("SHOT ", name, "  | ", m.ui_sync.text)
 
 func _mouse_to(p_model: Vector3) -> Vector2:
@@ -503,6 +528,7 @@ func _click(p_model: Vector3) -> void:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pressed
 		ev.position = s; ev.global_position = s
+		_hold_modifiers(ev)
 		events.append(ev)
 	await _deliver(events, null, 1)
 
