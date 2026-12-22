@@ -18,25 +18,7 @@ class RowActions:
         if row_answers(arr).position_on_host:
             body = linear_host_body(arr)
             return body.Placement.Base if body is not None else V()
-        return arr.Origin if hasattr(arr, "Origin") else arr.Placement.Base
-
-    @classmethod
-    def set_row_position(cls, arr, position):
-        if row_answers(arr).position_on_host:
-            body = linear_host_body(arr)
-            if body is not None:
-                body.Placement = App.Placement(position, body.Placement.Rotation)
-        elif hasattr(arr, "Origin"):  # files awaiting the A47 updater
-            arr.Origin = position
-        else:
-            arr.Placement = App.Placement(position, arr.Placement.Rotation)
-
-    @classmethod
-    def row_term(cls, arr, axis):
-        if row_answers(arr).position_on_host:
-            body = linear_host_body(arr)
-            return f"{body.Name}.Placement.Base.{axis} / 1 mm" if body is not None else "0"
-        return f"{arr.Name}.Origin.{axis}" if hasattr(arr, "Origin") else f"{arr.Name}.Placement.Base.{axis} / 1 mm"
+        return arr.Placement.Base
 
     @staticmethod
     def motion_paths(path):
@@ -58,51 +40,6 @@ class RowActions:
             yield obj, "Base"
             obj = ref.mirror_source
         yield obj, "Placement.Base"
-
-    def array_follow(self, obj, arr, index, offsets=None, nudge=0.0):
-        """Compose the holder's position, slot spacing and signed nudge in native expressions."""
-        paths = list(self.row_motion(obj))
-        offsets = offsets if offsets is not None else [V() for _ in paths]
-        step = f"{arr.Name}.Step"
-        norm = "sqrt(" + " + ".join(f"{step}.{c} ^ 2" for c in "xyz") + ")"
-        for (target, path), offset in zip(paths, offsets):
-            if not hasattr(target, "SSArrayNudge"):
-                add_props(target, SSArrayNudge=0.0)
-            target.SSArrayNudge = nudge
-            scale = f"{index}"
-            if index and not hasattr(arr, "Origin"):
-                scale += f" + SSArrayNudge / max({norm}; 1e-12)"
-            for prop, c in self.motion_paths(path):
-                coordinate = f"{self.row_term(arr, c)} + {step}.{c} * ({scale}) + ({getattr(offset, c):.17g})"
-                target.setExpression(prop, f"({coordinate}) * 1 mm" if path == "Placement.Base" and not hasattr(arr, "Origin") else coordinate)
-
-    def new_array(self, source, vector, count, divide, oid):
-        """An editable native placement plus the spacing relationship of an Nx or /N row."""
-        arr = self.doc.addObject("App::Placement", "Array")
-        arr.Label = f"{oid} array"
-        position = self.board_position(source)
-        self.set_row_position(arr, position)
-        add_props(arr, SSRole="array", SSOp=oid, SSSource=source.BodyId, Distributed=bool(divide), Count=int(count),
-                  Step=V(vector * (1.0 / count) if divide else vector), Span=V(vector if divide else vector * count))
-        if divide:
-            for c in "xyz":
-                arr.setExpression(f"Step.{c}", f"Span.{c} / Count")
-        previous = next((a for a in self.arrays_of(source) if a is not arr), None)
-        sref = self.board(source)
-        slot = self.row_slot(source)
-        if slot is not None:
-            path = sref.motion_path
-            for c in "xyz":
-                value = f"{source.Name}.{path}.{c}"
-                arr.setExpression(f"Placement.Base.{c}", f"{value} * 1 mm" if path == "Base" else value)
-        elif previous is None:
-            self.bind_row_to_assembly(arr, self.assembly_of(source))
-            if not sref.is_mirror:
-                self.array_follow(source, arr, 0)
-        else:
-            for c in "xyz":
-                arr.setExpression(f"Placement.Base.{c}", f"({self.row_term(previous, c)}) * 1 mm")
-        return arr
 
     def _make_linear_pattern_row(self, body, vecv, count, divide, oid, new_ids):
         """A56: a row of a single PartDesign::Body is a native PartDesign::LinearPattern in that Body
@@ -444,6 +381,16 @@ class RowActions:
                                        "SSSpanAngle": float(total_angle)}
         return n_total, "polar row", build
 
+    def _same_build(self, arr):
+        """The build of another Draft row like `arr`, whose stations stand the same way in the world."""
+        turn = arr.Placement.Rotation
+        if row_answers(arr).step == "turn":
+            count = int(arr.NumberPolar)
+            return self._polar_build(arr.Placement.multVec(V(arr.Center)), turn.multVec(V(arr.Axis)),
+                                     self.polar_row_step(arr), count - 1, False)
+        count = max(int(e.get("index", 0)) for e in self.draft_entries(arr))
+        return self._ortho_build(self.row_step(arr) * (count if arr.Distributed else 1), count, arr.Distributed)
+
     def _finish_draft_row(self, arr, source, label, placement, oid, sid, kind, props, members):
         """What every Draft row shares once built: its label and placement, the source hidden, its properties."""
         arr.Label = label
@@ -465,15 +412,15 @@ class RowActions:
         """A native Draft PolarArray (use_link=True) of a single board or App::Link."""
         return self._make_draft_row(obj, oid, new_ids, *self._polar_build(centre, axis, angle, count, divide))
 
-    def _make_draft_component_row(self, comp, targets, vecv, count, divide, oid, new_ids, group_ids):
+    def _make_draft_component_row(self, comp, targets, vecv, count, divide, oid, new_ids, groups):
         """A native Draft Ortho Link Array of a multi-Body App::Part component (H317)."""
-        return self._make_component_row(comp, targets, oid, new_ids, group_ids,
+        return self._make_component_row(comp, targets, oid, new_ids, groups,
                                         *self._ortho_build(vecv, count, divide))
 
     def _make_draft_component_polar_row(self, comp, targets, centre, axis, angle, count, divide, oid, new_ids,
-                                        group_ids):
+                                        groups):
         """A native Draft PolarArray (use_link=True) of a multi-Body App::Part component."""
-        return self._make_component_row(comp, targets, oid, new_ids, group_ids,
+        return self._make_component_row(comp, targets, oid, new_ids, groups,
                                         *self._polar_build(centre, axis, angle, count, divide))
 
     def _make_draft_row(self, obj, oid, new_ids, n_total, suffix, build):
@@ -534,15 +481,32 @@ class RowActions:
             self.doc.removeObject(old_link.Name)
         return arr, [bid] + created
 
-    def _make_component_row(self, comp, targets, oid, new_ids, group_ids, n_total, suffix, build):
+    @staticmethod
+    def inner_groups(comp):
+        """The groups inside a component's Part, each a Part standing at its origin: (Part, the Part it's in), outermost
+        first."""
+        found = [(o, comp) for o in comp.Group if o.TypeId == "App::Part"]
+        for part, _ in found:                       # grows as it goes: a group's own groups follow it
+            found += [(o, part) for o in part.Group if o.TypeId == "App::Part"]
+        return found
+
+    def _make_component_row(self, comp, targets, oid, new_ids, groups, n_total, suffix, build):
         """A Draft link array of a multi-Body App::Part component: the component becomes the hidden definition and
-        each station gets one fresh id per board, in target order, and its own assembly id."""
+        each station gets one fresh id per board, in target order, and its own id for the group and each group in it
+        (`groups`: a group's id -> its copies')."""
         App.setActiveDocument(self.doc.Name)
-        comp_aid = comp.AssemblyId
-        comp_label = comp.Label
-        comp_placement = comp.Placement
-        pose = self.assembly_pose(comp)
+        comp_label, comp_placement, pose = comp.Label, comp.Placement, self.assembly_pose(comp)
+        kind_of = lambda g: "mirror" if getattr(g, "SSKind", "") == "mirror" else ""
+
+        def ids_of(group):
+            made = groups.get(group.AssemblyId, [])
+            made = made if isinstance(made, list) else [made]
+            return [group.AssemblyId, *made] if len(made) == n_total - 1 else [group.AssemblyId] + [
+                self.linked_pull_id("assembly", group.AssemblyId, f"{oid}_{i}") for i in range(1, n_total)]
+
         sub_bodies = [self.body(t) for t in targets]
+        names = {b.Name for b in sub_bodies}
+        outside = [(m, t) for b, t in zip(sub_bodies, targets) for m in self.outside_readers(b, names)]
         # Preserve each sub-body's placement relative to comp.
         for b in sub_bodies:
             if pose is not None:
@@ -550,6 +514,13 @@ class RowActions:
         if pose is not None:
             comp.SSPose = None
             self.doc.removeObject(pose.Name)
+        if (home := self.assembly_of(comp)) is not None:         # a group repeated inside another: the row is in it
+            home.removeObject(comp)
+        comp_ids, comp_kind = ids_of(comp), kind_of(comp)
+        inner = [(g, ids_of(g), g.Label, kind_of(g), "" if owner is comp else owner.Name)
+                 for g, owner in self.inner_groups(comp)]
+        for g, *_ in inner:
+            g.SSRole = "component-group"
         comp.SSRole = "component-definition"
         comp.Visibility = False
         comp.Placement = App.Placement()
@@ -569,14 +540,43 @@ class RowActions:
                     "hidden": bool(getattr(b, "SSHidden", False)) if i == 0 else False,
                     "pulled_from": id_map.get(pf, "") if pf else "",
                 })
-            aid = comp_aid if i == 0 else group_ids[i - 1]
+                if (owner := b.getParentGeoFeatureGroup()) is not None and owner != comp:
+                    parts[-1]["group"] = owner.Name
+            aid = comp_ids[i]
             members.append({"id": parts[0]["id"], "index": i, "assembly_id": aid,
                             "assembly_label": comp_label if i == 0 else aid, "station": "", "external": False,
                             "deleted": False, "parts": parts})
+            if comp_kind:
+                members[-1]["kind"] = comp_kind
+            if inner:
+                members[-1]["groups"] = [{"id": ids[i], "label": label if i == 0 else ids[i], "body_name": g.Name,
+                                          "inside": inside, "kind": kind} for g, ids, label, kind, inside in inner]
         arr, kind, props = build(comp, comp_placement)
         self._finish_draft_row(arr, comp, f"{comp_label} {suffix}", comp_placement, oid, targets[0], kind, props,
                                members)
+        if home is not None:
+            home.addObject(arr)
+            self.bind_row_to_assembly(arr, home)
+        for reader, bid in outside:
+            self.reread(reader, self.body(bid))
         return arr, list(targets) + created
+
+    def regroup_station(self, entry, boards):
+        """A copy that left its row (`boards`: its boards' ids) keeps its group, and each group in it."""
+        inside = {g["body_name"]: g.get("inside", "") for g in entry.get("groups", ())}
+
+        def within(name, group):
+            while name and name != group:
+                name = inside.get(name, "")
+            return name == group
+
+        parts = [p for p in entry.get("parts", ()) if p["id"] in boards]
+        for info in [*reversed(entry.get("groups", ())), None]:       # the innermost first
+            group = info["body_name"] if info else ""
+            aid, label = (info["id"], info["label"]) if info else (entry.get("assembly_id"), entry.get("assembly_label"))
+            ids = [p["id"] for p in parts if within(p.get("group", ""), group)]
+            if aid and len(ids) >= 2:
+                self.op_make_assembly({"targets": ids, "new_id": aid, "name": label or aid})
 
     @staticmethod
     def _polar_counts(angle, count, divide):
@@ -687,12 +687,14 @@ class RowActions:
             asm.removeObject(arr)
             asm.addObject(pa)
             self.bind_row_to_assembly(pa, asm)
+        members = {m.BodyId: m for m in self.draft_row_members(pa)}
         for o in list(self.doc.Objects):
             if getattr(o, "SSArray", "") == arr.Name:
                 o.SSArray = pa.Name
                 key_id = getattr(o, "SSMirrorOf", "") or getattr(o, "BodyId", "")
-                st = station_by_id.get(key_id, "")
-                self.follow_row_slot(o, pa, int(getattr(o, "SSArrayIndex", 0)), st)
+                whole = any(path.strip(".") == "Placement" for path, _ in o.ExpressionEngine)
+                if not (whole and key_id in members and self.follow_row_part(o, members[key_id])):
+                    self.follow_row_slot(o, pa, int(getattr(o, "SSArrayIndex", 0)), station_by_id.get(key_id, ""))
         self.rebind_outside_row(outside_dependents(arr), arr, pa)
         self.doc.removeObject(arr.Name)
         return pa
@@ -815,6 +817,8 @@ class RowActions:
                     group = group[k] if isinstance(group, list) else group
                     copy["assembly_id"] = group or self.linked_pull_id("assembly", parts[-1]["id"], nid)
                     copy["assembly_label"] = f"{board_label(nid)} and piece"
+                    if "groups" in source:
+                        copy["groups"] = self._groups_of_new_copy(source, nid, op.get("groups", {}), k)
                     made.extend(named.values())
                 else:
                     made.append(nid)
@@ -1023,21 +1027,32 @@ class RowActions:
         spacing.IntervalX = V(arr.Span) * (1.0 / (number - 1))
 
     def _parts_of_new_copy(self, entry, live):
-        """A new copy in a row of an App::Part (a board and the pieces pulled inside it, A73): the window names the
-        board, and each piece on the new copy takes an id worked out from it. Returns the ids it added."""
+        """A new copy in a row of an App::Part (a group, or a board and the pieces pulled inside it, A73): the window
+        names its first board, and each other board on it takes an id worked out from that. Returns the ids it added."""
         template = next((e for e in reversed(live) if e.get("parts")), None)
         if template is None:
             return []
-        nid = entry["id"]
-        entry["parts"] = [{"id": nid if k == 0 else self.linked_pull_id("piece", p["id"], nid),
-                           "body_name": p["body_name"], "label": "", "hidden": False,
-                           "pulled_from": nid if p.get("pulled_from") else ""}
-                          for k, p in enumerate(template["parts"])]
-        for p in entry["parts"]:
-            p["label"] = board_label(p["id"])
-        entry["assembly_id"] = self.linked_pull_id("assembly", template["parts"][-1]["id"], nid)
-        entry["assembly_label"] = f"{board_label(nid)} and piece"
-        return [p["id"] for p in entry["parts"]]
+        nid, parts = entry["id"], template["parts"]
+        ids = {p["id"]: nid if k == 0 else self.linked_pull_id("piece", p["id"], nid) for k, p in enumerate(parts)}
+        entry["parts"] = [{"id": ids[p["id"]], "body_name": p["body_name"], "label": board_label(ids[p["id"]]),
+                           "hidden": False, "pulled_from": ids.get(p.get("pulled_from"), ""), **({"group": p["group"]} if "group" in p else {})}
+                          for p in parts]
+        if "groups" in template:
+            entry["groups"] = self._groups_of_new_copy(template, nid)
+        if "kind" in template:
+            entry["kind"] = template["kind"]
+        entry["assembly_id"] = self.linked_pull_id("assembly", parts[-1]["id"], nid)
+        entry["assembly_label"] = f"{board_label(nid)} and {'piece' if parts[-1].get('pulled_from') else 'group'}"
+        return list(ids.values())
+
+    def _groups_of_new_copy(self, source, nid, given=None, k=0):
+        """The groups inside a new copy `nid` of station `source`: the window's ids (`given`), else worked out ones."""
+        def new_id(old):
+            ids = (given or {}).get(old)
+            return (ids[k] if isinstance(ids, list) else ids) or self.linked_pull_id("assembly", old, nid)
+
+        ids = [new_id(g["id"]) for g in source["groups"]]
+        return [{**g, "id": gid, "label": gid} for g, gid in zip(source["groups"], ids)]
 
     def _recount_point(self, arr, source, number, new_ids, changed, entries):
         """A Draft Point row: its station points (H292)."""
@@ -1231,7 +1246,6 @@ class RowActions:
             # Multi-Body component station: materialize links for every part in this station and keep their assembly.
             entry = member._entry
             aid = entry.get("assembly_id", "")
-            aid_label = entry.get("assembly_label", "") or aid
             local_pl = self.draft_slot_local_placement(arr, member.slot_idx, entry)
             station_pl = arr.Placement.multiply(local_pl)
             links = []
@@ -1255,8 +1269,7 @@ class RowActions:
                         e["deleted"] = True
                         break
                 self._set_draft_entries(arr, entries)
-            if aid and len(links) >= 2:
-                self.op_make_assembly({"targets": [l.BodyId for l in links], "new_id": aid, "name": aid_label})
+            self.regroup_station(entry, {link.BodyId for link in links})
             return links[0] if links else None
         link = self.new_link(member.LinkedObject, member.BodyId, member.Placement, array="", index=0)
         set_label(link, member.Label)
@@ -1624,57 +1637,6 @@ class RowActions:
                        if b not in excluding and getattr(o, "SSArray", "") == arr.Name),
                       key=lambda o: (o.SSArrayIndex, o.BodyId))
 
-    def promote_row_sources(self, source, excluding):
-        """Hand each row to its first occupied slot, keeping every survivor's world frame."""
-        heirs = []
-        arrays = [a for a in self.arrays_of(source) if a.SSSource == source.BodyId]
-        for arr in arrays:
-            if self.row_members(arr, excluding) and not self.board(source).is_mirror:
-                self.clear_motion(source, "Placement.Base", arr)
-        for arr in arrays:
-            members = self.row_members(arr, excluding)
-            if not members:
-                self.release_assembly_row(self.assembly_of(source), arr)
-                continue
-            heir = members[0]
-            heirs.append(heir)
-            if hasattr(arr, "Origin"):
-                self.detach_array_member(heir)
-                arr.SSSource = heir.BodyId
-                continue
-            old_home = self.assembly_of(source)
-            promote_assembly = getattr(old_home, "SSParentArray", "") == arr.Name and self.pulled_pieces(heir)
-            position = self.board_position(heir)
-            index, nudge, gap = heir.SSArrayIndex, heir.SSArrayNudge, arr.Step
-            axis = gap * (1.0 / gap.Length) if gap.Length else V()
-            for c in "xyz":
-                arr.setExpression(f"Placement.Base.{c}", None)
-            self.release_assembly_row(old_home, arr)
-            self.set_row_position(arr, position)
-            arr.SSSource = heir.BodyId
-            if not any(path == "Count" for path, _ in arr.ExpressionEngine):
-                arr.Count = max(arr.Count - index, 0)
-                if arr.Distributed:
-                    if arr.Count:
-                        arr.Span = gap * arr.Count
-                    else:
-                        for c in "xyz":
-                            arr.setExpression(f"Step.{c}", None)
-                        arr.Step = gap
-            self.bind_row_to_assembly(arr, self.assembly_of(heir))
-            for member in members:
-                new_index = member.SSArrayIndex - index
-                new_nudge = member.SSArrayNudge - nudge
-                expected = position + gap * new_index + axis * new_nudge
-                offsets = [self.motion_value(o, path) - expected for o, path in self.row_motion(member)]
-                member.SSArrayIndex = new_index
-                self.array_follow(member, arr, new_index, offsets, new_nudge)
-            heir.SSArray = ""
-            heir.SSArrayNudge = 0.0
-            if promote_assembly:
-                self.place_assembly_in_row(self.assembly_of(heir), [arr])
-        return heirs
-
     def empty_row_slots(self, bodies=None):
         occupied = {}
         for obj in (self.bodies() if bodies is None else bodies).values():
@@ -1683,32 +1645,17 @@ class RowActions:
                 occupied.setdefault(name, set()).add(obj.SSArrayIndex)
         offsets = {}
         for arr in self.doc.Objects:
-            if not is_row(arr) or hasattr(arr, "Origin"):
-                continue
             answers = row_answers(arr)
-            if answers.step == "turn":
-                continue                      # no linear step: an offset would draw the ghost over the first board
-            if answers.native:
-                step = self.row_step(arr)
-                if answers.ghosts == "deleted":
-                    for e in self.draft_entries(arr):
-                        idx = int(e.get("index", 0))
-                        if idx > 0 and e.get("deleted"):
-                            offsets.setdefault(arr.SSSource, []).append(list(step * idx))
-                elif answers.ghosts == "empty_slots":
-                    for slot in range(1, int(getattr(arr, answers.count_property))):
-                        if slot not in occupied.get(arr.Name, ()):
-                            offsets.setdefault(arr.SSSource, []).append(list(step * slot))
-                else:
-                    # A55: on a Point link array, any copy moved off the row's axis leaves a dashed ghost at its old slot.
-                    for e in self.draft_entries(arr):
-                        idx = int(e.get("index", 0))
-                        if idx > 0 and (e.get("off_axis") or e.get("deleted")):
-                            offsets.setdefault(arr.SSSource, []).append(list(step * idx))
-                continue
-            for slot in range(1, arr.Count + 1):
-                if slot not in occupied.get(arr.Name, ()):
-                    offsets.setdefault(arr.SSSource, []).append(list(arr.Step * slot))
+            if not is_row(arr) or answers.step == "turn":
+                continue                      # a turn has no linear step: an offset would draw the ghost over the first board
+            if answers.ghosts == "empty_slots":
+                slots = [i for i in range(1, int(getattr(arr, answers.count_property))) if i not in occupied.get(arr.Name, ())]
+            else:                             # A55: a copy moved off the row's axis leaves a dashed ghost at its old slot
+                slots = [i for e in self.draft_entries(arr) if (i := int(e.get("index", 0))) > 0
+                         and (e.get("deleted") or answers.ghosts == "moved_or_deleted" and e.get("off_axis"))]
+            step = self.row_step(arr)
+            for slot in slots:
+                offsets.setdefault(arr.SSSource, []).append(list(step * slot))
         return offsets
 
     def row_slot(self, obj):

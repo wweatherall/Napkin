@@ -18,7 +18,7 @@ import FreeCAD as App
 import Part
 import Sketcher
 from board_kinds import (
-    ArrayAssembly, ArrayMember, BoardRef, is_row, linear_host_body as _linear_host_body, linear_row_of,
+    ArrayAssembly, ArrayMember, BoardRef, is_array_assembly, is_row, linear_host_body as _linear_host_body, linear_row_of,
     mirror_plane_of, mirror_source_of, native_world_shape,
     outside_base as _outside_base, outside_dependents as _outside_dependents,
     outside_features as _outside_features, outside_scope_of, outside_tip as _outside_tip,
@@ -175,10 +175,6 @@ class Model(*action_mixins()):
         return row_kind(obj) == "linear"
 
     @staticmethod
-    def is_draft_row(obj):
-        return row_answers(obj).native
-
-    @staticmethod
     def is_ortho_row(obj):
         return row_kind(obj) == "ortho"
 
@@ -303,7 +299,7 @@ class Model(*action_mixins()):
                              "hidden": False, "nudge": 0.0, "external": False, "deleted": False}
                 out.append((i, entry))
             return out
-        if answers.native and not answers.point_stations:
+        if is_row(arr) and not answers.point_stations:
             n = max(int(getattr(arr, answers.count_property, 0)), 0)
             out = []
             by_slot = entries[:n]
@@ -399,8 +395,16 @@ class Model(*action_mixins()):
                 extra = next((o for o in self.doc.Objects if getattr(o, "SSRole", "") == "body" and getattr(o, "BodyId", "") == bid), None)
                 if extra is not None:
                     members.append(extra)
+            inner, held = entry.get("groups", ()), {}       # each inner group's own boards and groups, by its Part
+            for member in members:
+                held.setdefault((getattr(member, "_part", None) or {}).get("group", ""), []).append(member)
+            for info in reversed(inner):                    # listed outermost first
+                if own := held.get(info["body_name"]):
+                    group = ArrayAssembly(self, arr, slot_idx, entry, own, info)
+                    held.setdefault(info.get("inside", ""), []).append(group)
+                    yield group
             if members:
-                yield ArrayAssembly(self, arr, slot_idx, entry, members)
+                yield ArrayAssembly(self, arr, slot_idx, entry, held.get("", []))
 
     def row_total_count(self, arr):
         """Total number of boards/stations in a row (including original and any external unique members)."""
@@ -409,7 +413,7 @@ class Model(*action_mixins()):
             ext = sum(1 for o in self.doc.Objects
                       if getattr(o, "SSRole", "") == "body" and getattr(o, "SSArray", "") == arr.Name)
             return max(int(getattr(arr, answers.count_property, 1)), 1) + ext
-        if answers.native and not answers.point_stations:
+        if is_row(arr) and not answers.point_stations:
             return max(int(getattr(arr, answers.count_property, 1)), 1)
         if answers.point_stations:
             entries = self.draft_entries(arr)
@@ -422,7 +426,7 @@ class Model(*action_mixins()):
                 if e.get("external") or e.get("station") in live_stations:
                     count += 1
             return max(count, len(live_stations))
-        return int(getattr(arr, "Count", 0)) + 1
+        return 1
 
     def row_spacing_obj(self, arr):
         """Object carrying editable IntervalX/Offset for a native row."""
@@ -465,13 +469,9 @@ class Model(*action_mixins()):
             else:
                 local = u * (float(arr.Offset.Value) * max(int(arr.Occurrences) - 1, 0))
             return body.Placement.Rotation.multVec(local) if body is not None else local
-        if answers.native:
-            if getattr(arr, "Distributed", False):
-                return arr.Placement.Rotation.multVec(V(getattr(arr, "Span", V())))
-            return self.row_step(arr) * max(self.row_total_count(arr) - 1, 0)
         if getattr(arr, "Distributed", False):
-            return V(getattr(arr, "Span", V()))
-        return V(getattr(arr, "Step", V())) * int(getattr(arr, "Count", 0))
+            return arr.Placement.Rotation.multVec(V(getattr(arr, "Span", V())))
+        return self.row_step(arr) * max(self.row_total_count(arr) - 1, 0)
 
     # ---------- reading the document ----------
     def bodies(self):
@@ -480,7 +480,7 @@ class Model(*action_mixins()):
             role = getattr(o, "SSRole", None)
             if role == "body" and o.BodyId:
                 out[o.BodyId] = o
-            elif row_answers(o).native:
+            elif is_row(o):
                 for member in self.draft_row_members(o):
                     if member.BodyId not in out:
                         out[member.BodyId] = member
@@ -495,7 +495,7 @@ class Model(*action_mixins()):
     def assemblies(self):
         out = {o.AssemblyId: o for o in self.doc.Objects if getattr(o, "SSRole", None) == "assembly"}
         for o in self.doc.Objects:
-            if row_answers(o).native:
+            if is_row(o):
                 for asm in self.draft_row_assemblies(o):
                     if asm.AssemblyId not in out:
                         out[asm.AssemblyId] = asm
@@ -509,21 +509,25 @@ class Model(*action_mixins()):
         """The row a board belongs to (its source's BodyId), or "": `arrays_of(obj)[0].SSSource`, without
         scanning the document per board (every holder `arrays_of` returns has that SSSource)."""
         outside = getattr(obj, "SSOutsideScope", None)
-        if row_answers(outside).native:
+        if is_row(outside):
             return outside.SSSource
         name = getattr(obj, "SSArray", "")
         src = self.doc.getObject(name).SSSource if name else getattr(obj, "BodyId", None)
         return src if src in sources else ""
 
     def assembly_of(self, obj):
-        """The assembly a board is in (a FreeCAD group of boards, T20), or None."""
+        """The assembly a board, a row or a group is in (a FreeCAD group of boards, T20), or None."""
+        if is_array_assembly(obj):
+            return obj.outer or self.assembly_of(obj.arr)
         ref = self.board(obj)
         if ref.is_station:
             if ref.is_pattern_station:
                 body = ref.row_host
                 return self.assembly_of(body) if body is not None else None
             if obj._part is not None and obj._entry.get("assembly_id"):
-                return self.assemblies().get(obj._entry["assembly_id"])
+                inner = obj._part.get("group", "")
+                return self.assemblies().get(next((g["id"] for g in obj._entry.get("groups", ())
+                                                   if g["body_name"] == inner), obj._entry["assembly_id"]))
             return self.assembly_of(obj.arr)
         scope = getattr(obj, "SSOutsideScope", None)
         if scope is not None and obj.SSRole == "body" and getattr(scope, "SSRole", "") == "assembly":

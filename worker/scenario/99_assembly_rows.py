@@ -32,15 +32,12 @@ def run(ctx):
             check(label + ': shape definitions stay linked', all(
                 s.model.definition(s.model.body(source)) is s.model.definition(s.model.body(bid))
                 for source, copies in pairs for bid in copies))
-            master = s.doc.getObject(s.model.body('bottom1').SSArray)
-            origin_group = s.model.assemblies()["ar0"]
-            master_pos = master.Placement.Base
-            check(label + ': the row holds the assembly origin and the first assembly has zero offset',
-                  origin_group.SSParentArray == master.Name and
-                  s.model.assembly_pose(origin_group).Placement.Base == master_pos and
-                  not s.model.follows_motion(master, s.model.assembly_pose(origin_group)))
-            change = dict(id='ar-spacing', type='property_edit', body='bottom1', object=master.Name,
-                          property='Span.y' if divide else 'Step.y', value='900 mm' if divide else '700 mm', mode='value')
+            master = s.model.body('bottom1').arr
+            check(label + ': one array repeats the group, for both boards of every copy',
+                  master.Base.TypeId == 'App::Part' and all(s.model.body(b).arr.Name == master.Name
+                                                            for b in ['bottom', 'shelf'] + row['new_ids']), master.Base.TypeId)
+            change = dict(id='ar-spacing', type='array_spacing', body='bottom', row='ar-copy',
+                          vector=[0, 300 if divide else 700, 0])
             edited = ops + [change]
             with ctx.affects(*(bid for _, copies in pairs for bid in copies)): s.sync(edited)
             check(label + ': editing native spacing moves both boards together', s.status()[-1]['status'] == 'ok' and all(
@@ -50,8 +47,8 @@ def run(ctx):
                                      targets=['bottom2', 'shelf2a'], vector=[25, 0, 0])]
             s.sync(detached)
             detached_state = snap(s)
-            check(label + ': moving a member detaches its whole assembly', s.status()[-1]['status'] == 'ok'
-                  and all(not s.model.body(b).SSArray and detached_state['boards'][b]['box'][0] == baseline['boards'][source]['box'][0] + 25
+            check(label + ': moving a copy moves its whole assembly, still a point of the array (I83)', s.status()[-1]['status'] == 'ok'
+                  and all(s.model.body(b).SSArray and detached_state['boards'][b]['box'][0] == baseline['boards'][source]['box'][0] + 25
                           for source, b in [('bottom', 'bottom2'), ('shelf', 'shelf2a')]), s.status()[-1])
             check(label + ': detached member stays linked in shape', all(
                 s.model.definition(s.model.body(source)) is s.model.definition(s.model.body(bid))
@@ -101,7 +98,7 @@ def run(ctx):
             for b in ['ml1', 'ml2', 'ml3', 'mr1', 'mr2', 'mr3']))
         master = s.doc.getObject(s.model.body('ml1').SSArray)
         spacing = mirror_row + [dict(id='mir-spacing', type='property_edit', body='ml1', object=master.Name,
-                                    property='Step.y', value='900 mm', mode='value')]
+                                    property='IntervalX.y', value='900 mm', mode='value')]
         with ctx.affects("ml2", "ml3", "mr1", "mr2", "mr3"): s.sync(spacing)
         mirror_spaced = snap(s)
         check('assembly row with mirrored members: spacing edits move both sides', all(

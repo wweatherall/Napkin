@@ -26,12 +26,9 @@ CONTRACT = {
 class MirrorActions:
     """Part of Model (model.py): works through self on the FreeCAD document."""
 
-    def mirror_input(self, src, label, owner=None):
-        """What a Part::Mirroring reads for `src`. Released FreeCAD 1.1 (checked on 1.1.3 and 1.1.4) mirrors an
-        App::Link as if it had no placement: the copy lands where the component's own shape would mirror to,
-        and it doesn't follow when the instance moves. A Part::Compound of the instance carries the placement,
-        so instances are mirrored through one. An enclosed board crossing a container boundary also
-        needs a placed link because the enclosing Part's placement is absent from its own shape."""
+    def placed_source(self, src, owner=None):
+        """What an object in the container `owner` (None: the document) reads for `src`: the board itself, or a hidden
+        link standing where it stands when it's a copy in a row or in another container."""
         ref = self.board(src)
         if ref.is_station:
             lo = ref.native_source_object
@@ -41,12 +38,13 @@ class MirrorActions:
             add_props(link, SSMirrorOf=src.BodyId)
             # A part of a row's component sits off the station's origin by its own place in the component (move.py
             # does the same for a copied station's pieces); without it the mirror lands at the component's corner.
-            extra = lo.Placement.Base if src._part is not None else None
-            self.follow_row_slot(link, src.arr, src.SSArrayIndex, src._entry.get("station", ""), extra_offset=extra)
+            if not self.follow_row_part(link, src):
+                extra = src.arr.Placement.Rotation.multVec(lo.Placement.Base) if src._part is not None else None
+                self.follow_row_slot(link, src.arr, src.SSArrayIndex, src._entry.get("station", ""), extra_offset=extra)
             src = link
         parent = src.getParentGeoFeatureGroup()
         if parent != owner:
-            # An App::Link can reach across a Part boundary; the compound reads its resulting placement.
+            # An App::Link can reach across a Part boundary; it reads the board's resulting placement.
             link = self.new_link(src, "", App.Placement())
             link.SSRole = "mirror-placed-source"
             if owner is not None:
@@ -54,6 +52,30 @@ class MirrorActions:
             self.bind_placed_mirror_link(link)
             link.Visibility = False
             src = link
+        return src
+
+    def follow_row_part(self, link, member):
+        """`link` stands where a board of a repeated group does, through the row's turns and the group's own changes:
+        the first copy, or any at a station point. False for another, which follows its slot alone."""
+        arr, station = member.arr, member._entry.get("station", "")
+        slot = ""
+        if station:
+            at = "; ".join(f"{station}.{C}" for C in "XYZ")
+            slot = f" * create(<<placement>>; create(<<vector>>; {at}); create(<<rotation>>; 0; 0; 0))"
+        elif not self.draft_slot_local_placement(arr, member.slot_idx, member._entry).isIdentity(1e-9):
+            return False
+        if member._part is None:
+            return False
+        link.setExpression("Placement", f"{arr.Name}.Placement{slot} * href({member.LinkedObject.Name}.Placement)")
+        return True
+
+    def mirror_input(self, src, label, owner=None):
+        """What a Part::Mirroring reads for `src`. Released FreeCAD 1.1 (checked on 1.1.3 and 1.1.4) mirrors an
+        App::Link as if it had no placement: the copy lands where the component's own shape would mirror to,
+        and it doesn't follow when the instance moves. A Part::Compound of the instance carries the placement,
+        so instances are mirrored through one. An enclosed board crossing a container boundary also
+        needs a placed link because the enclosing Part's placement is absent from its own shape."""
+        src = self.placed_source(src, owner)
         if not self.board(src).is_instance:
             return src
         c = self.doc.addObject("Part::Compound", "MirrorInput")

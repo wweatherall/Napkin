@@ -39,7 +39,7 @@ def related(model, body):
     else:
         visit(root)
         slot = model.row_slot(root)
-        if row_answers(slot).native:
+        if is_row(slot):
             visit(slot)
             visit(model.row_spacing_obj(slot))
     visit(model.definition(root))
@@ -343,17 +343,13 @@ def _group_location(model, group, arrays=()):
         anchor = model.body(assembly.SSAnchor)
         row = model.row_slot(anchor)
         position = pose.Placement.Base
-        parent = model.doc.getObject(assembly.SSParentArray) if assembly.SSParentArray else None
         if row is not None:
             return dict(label="Offset", value=list(position - model.row_position(row)),
                         slot=anchor.SSArrayIndex + 1, nudge=getattr(anchor, "SSArrayNudge", 0.0))
-        if parent is not None:
-            return dict(label="Offset", value=list(position - model.row_position(parent)))
         return dict(label="Position", value=list(position))
     if arrays:
         source_assembly = model.assembly_of(model.body(group["source"]))
-        master = getattr(source_assembly, "SSParentArray", "")
-        arr = model.doc.getObject(master) if master else arrays[0]
+        arr = arrays[0]
         pose = model.assembly_pose(source_assembly)
         position = model.row_position(arr)
         nested = pose is not None and all(model.assembly_of(model.body(b)) is source_assembly
@@ -810,8 +806,7 @@ class PanelValues:
         """A row's Number: typed, it adds or deletes copies, unless a mirrored or repeated row sets it. `respace`
         tells the viewport's draft (T280) what a new Number does to the copies it keeps: True, they spread over the
         span again (/N); False, they stay where they are (×N); None, neither for sure, so it draws no draft."""
-        fixed = (fixed or self.model.board(first).is_mirror
-                 or getattr(self.model.assembly_of(first), 'SSParentArray', '') == arr.Name)
+        fixed = fixed or self.model.board(first).is_mirror
         edit = None if fixed else dict(type='array_number', body=first.BodyId, row=getattr(arr, 'SSOp', ''), number=total)
         out = self.field('number', 'Number', total, unit='', edit=edit, source='The parent row sets the number of copies.' if fixed else '')
         out['respace'] = respace
@@ -905,30 +900,6 @@ class PanelValues:
         return self.array_sections(arr, first, fields,
                                    f"made with {'/' if distributed else '×'}{count}" if even else "irregular stations")
 
-    def legacy_array(self, arr, first):
-        count, step, distributed = int(arr.Count), arr.Step, bool(getattr(arr, 'Distributed', False))
-        span = arr.Span if distributed else step * count
-        fields = [self.number(arr, first, count + 1, any(path == 'Count' for path, _ in arr.ExpressionEngine),
-                              respace=distributed)]
-        axes = [i for i in range(3) if abs(step[i]) > TOL or abs(span[i]) > TOL] or [0]
-        for i in axes:
-            c = 'xyz'[i]
-            suffix = f' {c.upper()}' if len(axes) > 1 or i else ''
-            if count < 1:
-                fields.append(self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), arr, f'Step.{c}'))
-            elif distributed:
-                fields += [self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), calculated=True,
-                                      source=f'= {{0}} / {count}', source_mm=[float(span[i])],
-                                      edit=self.edit(arr, f'Span.{c}', f'({{}}) * {count}')),
-                           self.field(f'span.{c}', 'Span' + suffix, float(span[i]), arr, f'Span.{c}')]
-            else:
-                fields += [self.field(f'offset.{c}', 'Offset' + suffix, float(step[i]), arr, f'Step.{c}'),
-                           self.field(f'span.{c}', 'Span' + suffix, float(span[i]), calculated=True,
-                                      source=f'= {count} × {{0}}', source_mm=[float(step[i])],
-                                      edit=self.edit(arr, f'Step.{c}', f'({{}}) / {count}'))]
-        fields.append(self._spacing_field(arr, first, self.model.row_step(arr)))
-        sections = self.array_sections(arr, first, fields, f"made with {'/' if distributed else '×'}{count}")
-        return sections[:1] if hasattr(arr, 'Origin') else sections
 
 
 def _shared_shape(model, obj):

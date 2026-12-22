@@ -186,7 +186,7 @@ def run(ctx):
         holder = model.arrays_of(heir)[0]
         checks = [ok(st, 1),
                   ("the next assembly anchors the row", holder.SSSource == first
-                   and model.assembly_of(heir).SSParentArray == holder.Name, holder.SSSource),
+                   and model.assembly_of(heir).arr == holder, holder.SSSource),
                   ("the remaining boards and pieces keep their places", SOURCE not in boards and PIECE not in boards
                    and all(_offset(boards[pieces[bid]], boards[bid]) == (100, 50, 18) for bid in COPIES)
                    and boards[first]["box"][0] == 3350, boards[first])]

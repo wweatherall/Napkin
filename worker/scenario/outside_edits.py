@@ -5,6 +5,7 @@ from pathlib import Path
 
 import FreeCAD as App
 
+from assembly import AssemblyActions
 from export import fillets_of
 from scenario.context import face
 from session import Session
@@ -60,7 +61,7 @@ def afterwards(pair, turned, row=True):
         ("the whole row moved", [dict(id="x", type="move", targets=whole, vector=[15, 25, 5],
                                     **(dict(selection=True) if pair else {}))], True),
         ("the row given 4 boards", [dict(id="x", type="array_number", body="rail", row="row", number=4,
-                                         new_ids=["rail4", "cap4"] if pair else ["rail4"])], True),
+                                         new_ids=["rail4"])], True),
         ("the shared board made thicker from inside", [dict(id="x", type="push_pull", distance=-3,
             target=dict(face=face("rail", [0, -1, 0], [120, 100, 26])))] if pair else [dict(id="x", type="push_pull",
             distance=6, target=dict(face=face("rail", TOP, [120, 115, 32])))], True),
@@ -84,7 +85,7 @@ def check_kind(ctx, kind, base, *, pair=False, turned=False, row=True, mirror_x=
     two boards mirror each other across that x, and either may be the original."""
     ids = PAIR_IDS if pair else IDS
     ids = ids if row else ids[:4 if pair else 2]
-    family = [*ids, "rail4", "cap4"]
+    family = [*ids, "rail4", AssemblyActions.linked_pull_id("piece", "cap3", "rail4")]
 
     def sync(s, ops):
         with ctx.affects(*family):

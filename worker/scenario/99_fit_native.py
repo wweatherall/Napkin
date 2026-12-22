@@ -410,7 +410,7 @@ def run(ctx):
         check("a hole drawn on the copy is in the original too", bodies_of(s)["b1"][0] == bodies_of(s)["b2"][0] == 100 * 50 * 18 - 20 * 20 * 18,
               (bodies_of(s)["b1"][0], bodies_of(s)["b2"][0]))
         MO += [{"id": "mv2", "type": "move", "targets": ["b1"], "vector": [150, 0, 0], "copy": True, "count": 3, "new_ids": ["b3", "b4", "b5"]},
-               {"id": "mv3", "type": "move", "targets": ["b1"], "vector": [0, 0, 300], "copy": True, "count": 3, "divide": True,
+               {"id": "mv3", "type": "move", "targets": ["b2"], "vector": [0, 0, 300], "copy": True, "count": 3, "divide": True,
                 "new_ids": ["b6", "b7", "b8"]}]
         s.sync(MO)
         check("3x array at 150 mm and a /3 array over 300 mm", [bx(s, b)[0] for b in ("b3", "b4", "b5")] == [150, 300, 450]
@@ -424,15 +424,15 @@ def run(ctx):
         s.doc.recompute()
         MO += [{"id": "mv4", "type": "move", "targets": ["b4"], "vector": [0, 0, 1000]}]
         s.sync(MO)
-        check("moving one copy moves its whole row, original included", bx(s, "b4")[2] == 1000 and bx(s, "b1")[2] == 1000
-              and bx(s, "b3")[2] == 1000 and bx(s, "b7")[2] == 1200, [bx(s, b) for b in ("b1", "b3", "b4", "b7")])
+        check("moving one copy moves its whole row, original included, and no other row", bx(s, "b4")[2] == 1000 and bx(s, "b1")[2] == 1000
+              and bx(s, "b3")[2] == 1000 and bx(s, "b7")[2] == 200, [bx(s, b) for b in ("b1", "b3", "b4", "b7")])
         MO += [{"id": "dt1", "type": "detach", "targets": ["b7"]}, {"id": "mu1", "type": "make_unique", "targets": ["b8"]}]
         s.sync(MO)
         arr3 = [o for o in s.doc.Objects if getattr(o, "SSRole", "") == "array" and o.SSOp == "mv3"][0]
         arr3.Span = V(0, 0, 900)
         s.doc.recompute()
         check("a detached copy stays put when the row changes; a unique one still follows it (Q29)",
-              bx(s, "b7")[2] == 1200 and bx(s, "b8")[2] == 1900 and bx(s, "b6")[2] == 1300, [bx(s, b) for b in ("b6", "b7", "b8")])
+              bx(s, "b7")[2] == 200 and bx(s, "b8")[2] == 900 and bx(s, "b6")[2] == 300, [bx(s, b) for b in ("b6", "b7", "b8")])
         arr3.Span = V(0, 0, 300)
         s.doc.recompute()
         MO += [face_rect("rm2", "b1", [80, 10, 1018], [10, 10]), push("pm2", "rm2", -18)]

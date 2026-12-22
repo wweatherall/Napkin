@@ -74,7 +74,7 @@ def _driving_body(model, dfn, tip, bodies, promote=False):
     fam = _family_bodies(model, dfn, bodies)
     if not fam:
         return None
-    non_mirror = [bid for bid in fam if not BoardRef(None, bodies[bid]).is_mirror]
+    non_mirror = [bid for bid in fam if not BoardRef(None, bodies[bid]).is_mirror_image]
     if not non_mirror:
         return dfn if is_kept_source(dfn) else None
     src_id = getattr(tip, 'SSSourceBodyId', '')
@@ -186,7 +186,7 @@ def _ortho_axes(direction):
 
 
 def stock(board, feature=None):
-    if BoardRef(None, board).is_mirror:
+    if BoardRef(None, board).is_mirror_image:
         return
     dfn, placement = _def(board)
     if dfn is None:
@@ -347,6 +347,8 @@ def planar_faces(target):
     if BoardRef(None, target).is_mirror:
         shape = getattr(target, 'Shape', None)
         placement = _parent_placement(target)
+    elif BoardRef(None, target).is_mirror_image:
+        shape, placement = _world_shape(target), App.Placement()
     else:
         dfn, placement = _def(target)
         tip = getattr(dfn, 'Tip', None)
@@ -393,7 +395,7 @@ def _is_rect_target(target):
     """True if `target` is plain rectangular stock (or a mirror of plain rectangular stock)."""
     if stock(target) is not None:
         return True
-    if BoardRef(None, target).is_mirror:
+    if BoardRef(None, target).is_mirror_image:
         dfn, _ = _def(target)
         return dfn is not None and stock(dfn) is not None
     return False
@@ -587,6 +589,8 @@ def cached_snapshot(board, cache, *, ref=None, sk=None):
 def _world_shape(obj):
     if BoardRef(None, obj).is_mirror:
         return getattr(obj, 'Shape', None) or Part.Shape()
+    if BoardRef(None, obj).is_mirror_image:
+        return BoardRef(None, obj).upstream_shape()
     dfn, placement = _def(obj)
     if dfn is None:
         return getattr(obj, 'Shape', None) or Part.Shape()

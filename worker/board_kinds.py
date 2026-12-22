@@ -121,22 +121,33 @@ class ArrayAssembly:
 
     TypeId = "Napkin::ArrayAssembly"
     SSRole = "assembly"
-    SSKind = "component"
     SSPose = None
     InList = ()
 
-    def __init__(self, model, arr, slot_idx, entry, members):
+    def __init__(self, model, arr, slot_idx, entry, members, inner=None):
+        """`inner`: the entry's record of a group inside the repeated one; None is the repeated group itself."""
         self._model = model
         self.arr = arr
         self.slot_idx = slot_idx
         self._entry = entry
-        self.AssemblyId = entry["assembly_id"]
-        self.Label = entry.get("assembly_label") or self.AssemblyId
+        self.inner = inner
+        self.AssemblyId = inner["id"] if inner else entry["assembly_id"]
+        self.Label = (inner["label"] if inner else entry.get("assembly_label")) or self.AssemblyId
+        self.SSKind = (inner or entry).get("kind") or "component"
         self.Name = f"{arr.Name}#asm#{self.AssemblyId}"
         self.Group = list(members)
-        self.SSAnchor = members[0].BodyId if members else ""
-        self.SSParentArray = arr.Name if entry.get("index", slot_idx) == 0 else ""
+        self.SSAnchor = getattr(members[0], "BodyId", "") or members[0].SSAnchor if members else ""
         self.SSPulledPiece = next((m.BodyId for m in members if getattr(m, "SSPulledFrom", "")), "")
+        # a board and the pieces pulled off it are entered as one component; other boards as the group they were made
+        self.one_board = sum(not getattr(m, "SSPulledFrom", "") for m in members) <= 1
+
+    @property
+    def outer(self):
+        """The group of the same copy this one is in, or None when it's the repeated group itself."""
+        if self.inner is None:
+            return None
+        return next((g for g in self._model.draft_row_assemblies(self.arr) if g._entry["id"] == self._entry["id"]
+                     and (g.inner["body_name"] if g.inner else "") == self.inner.get("inside", "")), None)
 
     def __eq__(self, other):
         return isinstance(other, ArrayAssembly) and self.arr.Name == other.arr.Name and self.AssemblyId == other.AssemblyId
@@ -148,21 +159,15 @@ class ArrayAssembly:
 # ---------- Row-level helpers ----------
 
 def row_kind(obj):
-    """Canonical row kind: 'linear', 'ortho', 'point', 'polar', 'polar_link', 'legacy', or None."""
+    """Canonical row kind: 'linear', 'ortho', 'point', 'polar', 'polar_link', or None."""
     if obj is None or getattr(obj, "SSRole", "") != "array":
         return None
     ak = getattr(obj, "SSArrayKind", "")
-    if ak in ("linear", "ortho", "point", "polar", "polar_link"):
-        return ak
-    return "legacy"
-
-
-def is_native_row(obj):
-    return row_answers(obj).native
+    return ak if ak in ("linear", "ortho", "point", "polar", "polar_link") else None
 
 
 def is_row(obj):
-    """A row of any kind (a holder of copies), native or legacy."""
+    """A row of any kind: a native FreeCAD array of its copies."""
     return row_kind(obj) is not None
 
 
@@ -173,45 +178,40 @@ class RowAnswers:
 
     Every answer is required by the constructor, so a new kind can't leave one out; test_board_kinds.py checks each
     value is one this module and Model know.
-    native: a native FreeCAD array (not the pre-H317 legacy placement holder): its stations move by its own properties.
     point_stations: a station is a Draft Point in the row's `Stations` compound (taking a copy out drops that point;
       the count is the live points).
     station: the board kind (`board_kind`) of one of its stations.
     on_host: the row is a feature inside a host PartDesign::Body, which carries its placement (`row_host`) and whose
       single-board copies made unique are counted beside `count_property`.
-    position_on_host: `row_position`/`set_row_position`/`row_term` read the host Body. Only the LinearPattern: a
+    position_on_host: `row_position` reads the host Body. Only the LinearPattern: a
       PolarPattern's position is read from its own Placement, as it was before H492.
     count_property: the property holding the number of regular slots (None: counted from the station points).
     step: how one slot follows the next: "pattern" (LinearPattern axis x gaps), "interval" (Draft IntervalX),
-      "spacing" (the SSSpacing VarSet's IntervalX), "turn" (an angle about an axis: no linear step), "holder"
-      (legacy Step).
-    ghosts: which slots leave a dashed ghost (A55): "deleted", "empty_slots" (unoccupied numbered slots),
-      "moved_or_deleted", or "holder" (legacy: unoccupied slots).
+      "spacing" (the SSSpacing VarSet's IntervalX), "turn" (an angle about an axis: no linear step).
+    ghosts: which slots leave a dashed ghost (A55): "deleted", "empty_slots" (unoccupied numbered slots) or
+      "moved_or_deleted".
     off_axis: the Model method that turns the row into a Draft Point row before a copy moves off its axis (None: it
       stays as it is).
     piece_stacks: a separate piece pulled outside the row (Option) joins the row's outside stack. A LinearPattern's
       stays its own Body beside the row.
     nudges_along: a copy moved along the axis changes the row's own gaps instead of leaving it.
-    recount: the Model method that changes its number of copies (None: legacy, handled by op_array_number).
-    drop: the Model method that deletes one of its copies, handing the row on when it was the first (None: legacy,
-      whose copies are boards of their own).
+    recount: the Model method that changes its number of copies.
+    drop: the Model method that deletes one of its copies, handing the row on when it was the first.
     vacate: the Model method that takes one slot out of the pattern and leaves every other copy where it is (None: the
       slot stays, empty).
     named_after: whose name the row's default label is made from: "host" (its host Body), "base" (the object it
       repeats), or None.
-    label_suffix: the suffix after that name in the row's default label ("row" or "polar row"), or None when its
-      default label is `<op> array`.
+    label_suffix: the suffix after that name in the row's default label ("row" or "polar row").
     panel: the `object_properties.PanelValues` method that lists its Number, spacing and position.
     typed: {property: Model method called with (row, value) once a person has typed that property in the panel}.
     unlocked: properties the panel edits even while FreeCAD marks them read-only."""
-    __slots__ = ("native", "point_stations", "station", "on_host", "position_on_host", "count_property", "step",
+    __slots__ = ("point_stations", "station", "on_host", "position_on_host", "count_property", "step",
                  "ghosts", "off_axis", "piece_stacks", "nudges_along", "recount", "drop", "vacate", "named_after",
                  "label_suffix", "panel", "typed", "unlocked")
 
-    def __init__(self, *, native, point_stations, station, on_host, position_on_host, count_property, step, ghosts,
+    def __init__(self, *, point_stations, station, on_host, position_on_host, count_property, step, ghosts,
                  off_axis, piece_stacks, nudges_along, recount, drop, vacate, named_after, label_suffix, panel, typed,
                  unlocked):
-        self.native = native
         self.point_stations = point_stations
         self.station = station
         self.on_host = on_host
@@ -234,52 +234,48 @@ class RowAnswers:
     @property
     def is_link_array(self):
         """A Draft Link Array: the row object itself is what FreeCAD shows, its copies through VisibilityList."""
-        return self.native and not self.on_host
+        return self.station is not None and not self.on_host
 
     def __repr__(self):
         return "RowAnswers(" + ", ".join(f"{k}={getattr(self, k)!r}" for k in self.__slots__) + ")"
 
 
-STEPS = ("pattern", "interval", "spacing", "turn", "holder")
-GHOSTS = ("deleted", "empty_slots", "moved_or_deleted", "holder")
+STEPS = ("pattern", "interval", "spacing", "turn")
+GHOSTS = ("deleted", "empty_slots", "moved_or_deleted")
 NAMED_AFTER = ("host", "base", None)
 LABEL_SUFFIXES = ("row", "polar row", None)
 
 ROW_ANSWERS = {
-    "linear": RowAnswers(native=True, point_stations=False, station="linear_station", on_host=True,
+    "linear": RowAnswers(point_stations=False, station="linear_station", on_host=True,
                          position_on_host=True, count_property="Occurrences", step="pattern", ghosts="deleted",
                          off_axis="convert_linear_to_point", piece_stacks=False, nudges_along=True,
                          recount="_recount_linear", drop="_drop_linear_member", vacate="_remove_linear_slot",
                          named_after="host", label_suffix="row", panel="linear_array",
                          typed={"Offset": "respace_linear_row", "Length": "respace_linear_row"}, unlocked=()),
-    "ortho": RowAnswers(native=True, point_stations=False, station="ortho_station", on_host=False,
+    "ortho": RowAnswers(point_stations=False, station="ortho_station", on_host=False,
                         position_on_host=False, count_property="NumberX", step="interval", ghosts="empty_slots",
                         off_axis="convert_ortho_to_point", piece_stacks=True, nudges_along=False,
                         recount="_recount_ortho", drop="_drop_draft_member", vacate=None, named_after="base",
                         label_suffix="row", panel="draft_array", typed={}, unlocked=()),
-    "point": RowAnswers(native=True, point_stations=True, station="point_station", on_host=False,
+    "point": RowAnswers(point_stations=True, station="point_station", on_host=False,
                         position_on_host=False, count_property=None, step="spacing", ghosts="moved_or_deleted",
                         off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_point",
                         drop="_drop_draft_member", vacate=None, named_after="base", label_suffix="row",
                         panel="draft_array", typed={}, unlocked=()),
-    "polar": RowAnswers(native=True, point_stations=False, station="polar_station", on_host=True,
+    "polar": RowAnswers(point_stations=False, station="polar_station", on_host=True,
                         position_on_host=False, count_property="Occurrences", step="turn", ghosts="moved_or_deleted",
                         off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_polar",
                         drop="_drop_polar_member", vacate="_remove_polar_slot", named_after="host",
                         label_suffix="polar row", panel="polar_array", typed={"Angle": "spread_polar_row"},
                         unlocked=("Angle",)),   # FreeCAD locks it in Spacing mode (a slot missing)
-    "polar_link": RowAnswers(native=True, point_stations=False, station="polar_link_station", on_host=False,
+    "polar_link": RowAnswers(point_stations=False, station="polar_link_station", on_host=False,
                              position_on_host=False, count_property="NumberPolar", step="turn",
                              ghosts="moved_or_deleted", off_axis=None, piece_stacks=True, nudges_along=False,
                              recount="_recount_polar_link", drop="_drop_polar_member", vacate=None, named_after="base",
                              label_suffix="polar row", panel="polar_array", typed={"Angle": "spread_polar_row"},
                              unlocked=()),
-    "legacy": RowAnswers(native=False, point_stations=False, station="point_station", on_host=False,
-                         position_on_host=False, count_property="Count", step="holder", ghosts="holder",
-                         off_axis=None, piece_stacks=True, nudges_along=False, recount=None, drop=None,
-                         vacate=None, named_after=None, label_suffix=None, panel="legacy_array", typed={}, unlocked=()),
 }
-NOT_A_ROW = RowAnswers(native=False, point_stations=False, station=None, on_host=False, position_on_host=False,
+NOT_A_ROW = RowAnswers(point_stations=False, station=None, on_host=False, position_on_host=False,
                        count_property=None, step=None, ghosts=None, off_axis=None, piece_stacks=True, nudges_along=False,
                        recount=None, drop=None, vacate=None, named_after=None, label_suffix=None, panel=None, typed={},
                        unlocked=())
@@ -491,14 +487,40 @@ def native_world_shape(obj):
     return shape
 
 
-def outside_member_shape(shape, tip):
+def beside(obj):
+    """The other boards of the same component, or of the same copy in a row of one."""
+    if isinstance(obj, ArrayMember):
+        parts = obj._entry.get("parts") or []
+        return [ArrayMember(obj._model, obj.arr, obj.slot_idx, obj._entry, part=p) for p in parts if p["id"] != obj.BodyId]
+    owner = obj.getParentGeoFeatureGroup() if hasattr(obj, "getParentGeoFeatureGroup") else None
+    return [o for o in owner.Group if is_board(o) and o != obj] if is_component(owner) else []
+
+
+def own_solids(solids, shape, others):
+    """Which of an edited group's solids are the board of this `shape`: those it overlaps, unless another board of the
+    group (`others()`, their shapes) fits one better, as when two boards overlap each other. A board cut in two keeps
+    both pieces: each lies wholly in it."""
+    def overlaps(solid, board):
+        return solid.common(board).Volume if solid.BoundBox.intersect(board.BoundBox) else 0.0
+
+    mine = [(solid, volume) for solid in solids if (volume := overlaps(solid, shape)) > 1e-3]
+    if len(mine) < 2:
+        return [solid for solid, _ in mine]
+    others = [other for other in others() if not other.isNull()]
+
+    def fit(solid, board, volume):          # how much of the solid is in the board, then how much of the board it fills
+        return round(volume / solid.Volume, 4), volume / board.Volume
+
+    return [solid for solid, volume in mine if all(
+        fit(solid, shape, volume) >= fit(solid, other, overlaps(solid, other)) for other in others)]
+
+
+def outside_member_shape(shape, tip, others=list):
     if shape.isNull():
         return shape
     # Station identities come from overlap with the placed upstream definitions.
     # FreeCAD can reorder its solids after a recompute or split one board into several.
-    bounds = shape.BoundBox
-    solids = [solid for solid in BoardRef(None, tip).world_shape().Solids
-              if bounds.intersect(solid.BoundBox) and solid.common(shape).Volume > 1e-3]
+    solids = own_solids(BoardRef(None, tip).world_shape().Solids, shape, others)
     if not solids:
         return Part.Shape()
     return solids[0] if len(solids) == 1 else Part.makeCompound(solids)
@@ -679,7 +701,7 @@ class BoardRef:
     @property
     def unique_plan(self):
         """Model method that makes this board unique, or None when it isn't linked to anything."""
-        return UNIQUE_PLANS[self.kind]
+        return None if self.is_mirror_image else UNIQUE_PLANS[self.kind]
 
     @property
     def holders(self):
@@ -734,6 +756,8 @@ class BoardRef:
         """The PartDesign::Body whose features an edit changes."""
         obj = self.mirror_root.obj
         dfn = obj.LinkedObject if (isinstance(obj, ArrayMember) or getattr(obj, "TypeId", "") == "App::Link") else obj
+        if getattr(dfn, "TypeId", "") == "App::Link":             # a linked board that is a row's part
+            dfn = dfn.LinkedObject
         while getattr(dfn, "TypeId", "") == "Part::Mirroring":    # a mirror that is a row's part (A73, H665)
             dfn = mirror_source_of(dfn)
         if dfn is not None and not is_board_container(dfn) and hasattr(dfn, "getParentGeoFeatureGroup"):
@@ -758,12 +782,31 @@ class BoardRef:
         """Its own Placement is its place in the world, so an expression elsewhere can follow it."""
         return self.features.own_placement and parent_placement(self.obj).isIdentity(1e-9)
 
+    def _repeated(self):
+        """(what this copy's features are in, the steps from the copy's own place into it). A copy of a repeated group's
+        part can be a copy of a mirror image, then a board both in the group's Part, or of a linked board."""
+        part, steps = self.obj.LinkedObject if self.is_instance else self.obj, []
+        if getattr(part, "TypeId", "") == "Part::Mirroring":
+            while part.TypeId == "Part::Mirroring":
+                steps.append(("mirror", part.Base, part.Normal))
+                part = mirror_source_of(part)
+            steps.append(("into", part.Placement))
+        return (part.LinkedObject if getattr(part, "TypeId", "") == "App::Link" else part), steps
+
+    @property
+    def is_mirror_image(self):
+        """A mirror, or a copy of one: a row of mirrored pairs repeats both sides."""
+        return self.is_mirror or self.is_instance and getattr(self.obj.LinkedObject, "TypeId", "") == "Part::Mirroring"
+
     @property
     def placed_definition(self):
         """(the Body whose features an edit changes, this copy's world placement of it), or (None, None)."""
         copy = self.mirror_root
-        dfn = copy.obj.LinkedObject if copy.is_instance else copy.obj
-        return (dfn, copy.world_placement) if is_board_container(dfn) else (None, None)
+        dfn, steps = copy._repeated()
+        if not is_board_container(dfn):
+            return None, None
+        own = next((step[1] for step in steps if step[0] == "into"), App.Placement())
+        return dfn, copy.world_placement.multiply(own)
 
     @property
     def can_fit_native_bound(self):
@@ -837,11 +880,12 @@ class BoardRef:
     def world_shape(self):
         """Evaluated world shape of this single board/station, including any outside stack."""
         obj = self.obj
+        others = lambda: [BoardRef(self._model, o).upstream_shape() for o in beside(obj)]
         if isinstance(obj, ArrayMember):
             shape = self.upstream_shape()
             outside = outside_tip(obj.arr)
             if outside is not None:
-                return _outside_member_shape(shape, outside)
+                return _outside_member_shape(shape, outside, others)
             if self.is_pattern_station:
                 body = self.row_host
                 if (body is not None and body.Tip is not obj.arr and not body.Shape.isNull()
@@ -851,7 +895,7 @@ class BoardRef:
         shape = native_world_shape(obj)
         scope = outside_scope_of(obj) if getattr(obj, "SSRole", "") == "body" else None
         if scope is not None and (tip := outside_tip(scope)) is not None:
-            return _outside_member_shape(shape, tip)
+            return _outside_member_shape(shape, tip, others)
         return shape
 
     def visible_bounds(self):
@@ -961,7 +1005,10 @@ class BoardRef:
             if not ppl.isIdentity(1e-9):
                 fr.into(ppl)
             fr.into(obj.Placement)
-        return (obj.LinkedObject if copy.is_instance else obj), fr
+        dfn, steps = copy._repeated()
+        for step, *args in steps:
+            getattr(fr, step)(*args)
+        return dfn, fr
 
     def edit_frame(self):
         """Container that an inside edit lands in, and the world -> container Frame."""

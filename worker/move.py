@@ -2,7 +2,7 @@
 
 Auto-discovered `MoveActions`: `op_make_unique` detaches inherited `PlaneFit` ties while preserving geometry and
 hands `SSSourceBodyId` driving duty to a surviving sibling. Copying a plain board converts it to an `App::Link`
-component; array holders are `App::Placement` objects with expression-driven member placements."""
+component."""
 import json
 import FreeCAD as App
 import Part
@@ -124,10 +124,7 @@ class MoveActions:
             add_props(link, SSPulledFrom=parent)
         if asm is not None:
             asm.addObject(link)
-        if slot is not None:
-            self.array_follow(link, slot, index, nudge=nudge)
-        else:
-            self.bind_assembly_member(link, asm)
+        self.bind_assembly_member(link, asm)
         return [bid]
 
     def as_component(self, obj):
@@ -147,7 +144,8 @@ class MoveActions:
 
     def new_link(self, dfn, nid, placement, array="", index=0):
         link = self.doc.addObject("App::Link", "Instance")
-        link.LinkedObject = dfn
+        # a linked board that is a repeated group's part: its definition, since the part goes when its row does
+        link.LinkedObject = dfn.LinkedObject if (dfn.TypeId, getattr(dfn, "SSRole", "")) == ("App::Link", "component-part") else dfn
         link.Placement = placement
         link.Label = board_label(nid)
         # Its own offset in its group: a link without one reads and writes its definition's, moving every other copy.
@@ -155,35 +153,17 @@ class MoveActions:
                   SSAssemblyOffset=V())
         return link
 
-    def separate_row_move(self, obj, delta):
-        """Returns true when a move inside a row updated just this member's along-row nudge."""
-        arr = self.row_slot(obj)
-        gap = arr.Step
-        if not hasattr(arr, "Origin") and gap.Length >= TOL:
-            axis = unit(gap)
-            nudge = delta.dot(axis)
-            if (delta - axis * nudge).Length <= TOL:
-                for target, _ in self.row_motion(obj):
-                    target.SSArrayNudge += nudge
-                return True
-        self.detach_array_member(obj)
-        return False
-
-    def copy_body(self, obj, nid, step, arr=None, index=0):
+    def copy_body(self, obj, nid, step):
         ref = self.board(obj)
         if ref.is_instance or ref.is_plain_body:
             obj = self.as_component(obj)
-            link = self.new_link(obj.LinkedObject, nid, App.Placement(obj.Placement.Base + step, obj.Placement.Rotation),
-                                 arr.Name if arr else "", index)
+            link = self.new_link(obj.LinkedObject, nid, App.Placement(obj.Placement.Base + step, obj.Placement.Rotation))
             asm = self.assembly_of(obj)
             if is_array_assembly(asm):               # a row's station (H665's Part rows): the copy stands alone
                 asm = None
             if asm is not None:
                 asm.addObject(link)                  # copies made inside an assembly belong to it
-            if arr is not None:
-                self.array_follow(link, arr, index)
-            else:
-                self.bind_assembly_member(link, asm)
+            self.bind_assembly_member(link, asm)
             return
         if ref.is_mirror:                  # a mirrored copy copied: an independent board of its shape
             c = self.new_board(nid)
@@ -198,7 +178,7 @@ class MoveActions:
         self.set_tip(c, snap)
         c.SSMaterial = getattr(ref.definition, "SSMaterial", "") or ""
 
-    def copy_assembly_mirror(self, obj, nid, step, arr=None, index=0):
+    def copy_assembly_mirror(self, obj, nid, step):
         """Copy a mirrored assembly member as live native mirrors of linked hidden sources.
 
         The placed hidden source keeps its own frame, so editing either the original
@@ -214,8 +194,7 @@ class MoveActions:
                 result.Normal = source.Normal
                 # A copied mirror owns its hidden source for movement, like a flip.
                 add_props(result, BodyId=nid if visible else "", SSRole="body" if visible else "source",
-                          Replaced=True, SSHidden=False, SSArray=arr.Name if arr is not None and visible else "",
-                          SSArrayIndex=index, SSArrayNudge=0.0)
+                          Replaced=True, SSHidden=False, SSArray="", SSArrayIndex=0, SSArrayNudge=0.0)
             else:
                 source = self.as_component(source)
                 result = self.new_link(self.definition(source), "", App.Placement(source.Placement.Base + step, source.Placement.Rotation))
@@ -224,12 +203,7 @@ class MoveActions:
             result.Visibility = visible
             return result
 
-        result = clone(obj, True)
-        if arr is not None:
-            start = self.row_position(arr)
-            offsets = [self.motion_value(target, path) - start for target, path in self.row_motion(obj)]
-            self.array_follow(result, arr, index, offsets)
-        return result
+        return clone(obj, True)
 
     def cutter_of(self, container, oid):
         """The Pocket that holds the hole made by push/pull `oid`."""
@@ -417,21 +391,14 @@ class MoveActions:
             if len(ids) != count or len(set(ids)) != count or destinations.intersection(ids):
                 raise OpError("each copied assembly needs its own assembly id")
             destinations.update(ids)
-        assembly_arrays = {}
         # Check for whole App::Part component Move-copy row (H317)
         handled_targets = set()
         if copy and (count > 1 or divide) and groups:
-            for home_aid, g_ids in groups.items():
-                comp = self.assemblies().get(home_aid)
-                if (comp is not None and getattr(comp, "TypeId", "") == "App::Part"
-                        and getattr(comp, "SSKind", "") == "component"):
-                    comp_members = [o.BodyId for o in self.assembly_members(comp)]
-                    if comp_members and all(m in op["targets"] for m in comp_members) and not any(self.board(m).is_mirror for m in comp_members):
-                        comp_targets = [t for t in op["targets"] if t in comp_members]
-                        ids_list = g_ids if isinstance(g_ids, list) else [g_ids]
-                        _, comp_changed = self._make_draft_component_row(comp, comp_targets, vecv, count, divide, op["id"], new_ids, ids_list)
-                        changed += comp_changed
-                        handled_targets.update(comp_targets)
+            for comp, comp_targets in self.repeated_groups(groups, op["targets"]):
+                _, comp_changed = self._make_draft_component_row(
+                    comp, comp_targets, vecv, count, divide, op["id"], new_ids, groups)
+                changed += comp_changed
+                handled_targets.update(comp_targets)
         for t in op["targets"]:
             if t in handled_targets:
                 continue
@@ -463,28 +430,19 @@ class MoveActions:
                 continue
             obj = self.as_component(obj)             # a plain board becomes a component first, once (A22c)
             ref = self.board(obj)
-            arr = self.new_array(obj, vecv, count, divide, op["id"]) if (count > 1 or divide) and (not ref.is_mirror or home in groups) else None
-            if arr is not None and home in groups:
-                assembly_arrays.setdefault(home, []).append(arr)
-            for i in range(1, count + 1):
-                step = vecv * (i / count) if divide else vecv * i
+            for i in range(1, count + 1):            # a copy of a row or of one of its boards, a mirror, part of a group
                 nid = new_ids.pop(0) if new_ids else f"{t}_{i + 1}"
                 if home in groups and ref.is_mirror:
-                    self.copy_assembly_mirror(obj, nid, step, arr, i)
+                    self.copy_assembly_mirror(obj, nid, step * i)
                 else:
-                    self.copy_body(obj, nid, step, arr, i)
+                    self.copy_body(obj, nid, step * i)
                 if groups.get(home):
                     ids = groups[home]
                     self.copy_into_assembly(nid, ids[i - 1] if isinstance(ids, list) else ids, made_groups, home, t)
                 changed.append(nid)
-            if arr is not None:
-                changed.append(t)
         if made_groups:
             self.doc.recompute()
-            for home, arrays in assembly_arrays.items():
-                self.place_assembly_in_row(self.assemblies()[home], arrays)
-            for assembly, anchor, copies in made_groups.values():
-                self.finish_assembly_copy(assembly, anchor, copies)
+            self.finish_assembly_copies(groups, made_groups)
         return list(dict.fromkeys(changed))
 
     def op_array_number(self, op):
@@ -501,38 +459,7 @@ class MoveActions:
             raise OpError("an array keeps at least its first board: Number is 1 or more", about=[op["body"]])
         if any(path == "Count" for path, _ in arr.ExpressionEngine):
             raise OpError("this array's Number follows an expression", about=[op["body"]])
-        pieces_row = row_kind(arr) in ("point", "ortho", "polar_link") and getattr(getattr(arr, "Base", None), "SSPieces", False)
-        if (getattr(self.assembly_of(source), "SSParentArray", "") == arr.Name and not pieces_row) \
-                or self.board(source).is_mirror:
-            raise OpError("a row of assemblies changes its Number with Move ×N", about=[op["body"]])
-        if row_answers(arr).native:
-            return self._draft_array_number(arr, source, number, list(op.get("new_ids", [])))
-        old, new = int(arr.Count), number - 1
-        changed = [m.BodyId for m in self.row_members(arr)]
-        doomed = [m.BodyId for m in self.row_members(arr) if m.SSArrayIndex > new]
-        if doomed:
-            self.op_delete({"targets": doomed})
-        if arr.Distributed:
-            if new < 1:                                  # no slots: Span / 0 has no Offset, so the Offset holds still
-                step = V(arr.Step)
-                for c in "xyz":
-                    arr.setExpression(f"Step.{c}", None)
-                arr.Step = step
-            elif not any(path.startswith("Step") for path, _ in arr.ExpressionEngine):
-                for c in "xyz":
-                    arr.setExpression(f"Step.{c}", f"Span.{c} / Count")
-        arr.Count = new
-        if not arr.Distributed and not any(path.startswith("Span") for path, _ in arr.ExpressionEngine):
-            arr.Span = arr.Step * new
-        new_ids = list(op.get("new_ids", []))
-        step = V(arr.Span) * (1.0 / new) if arr.Distributed and new else V(arr.Step)
-        for i in range(old + 1, new + 1):
-            nid = new_ids.pop(0) if new_ids else f"{source.BodyId}_{i + 1}"
-            if nid in self.bodies():
-                raise OpError(f"'{nid}' is already a board", about=[op["body"]])
-            self.copy_body(source, nid, step * i, arr, i)
-            changed.append(nid)
-        return list(dict.fromkeys([source.BodyId] + changed))
+        return self._draft_array_number(arr, source, number, list(op.get("new_ids", [])))
 
     def op_array_spacing(self, op):
         """Set a row's world spacing vector `(x, y, z)` exactly (T468): its members move to match."""
@@ -579,14 +506,6 @@ class MoveActions:
             else:
                 spacing.IntervalX = local_step
                 arr.SSStep = local_step
-                if hasattr(arr, "Span"):
-                    arr.Span = local_step * count
-        elif kind == "legacy":
-            local_step = arr.Placement.Rotation.inverted().multVec(step_world)
-            if bool(getattr(arr, "Distributed", False)):
-                arr.Span = local_step * count
-            else:
-                arr.Step = local_step
                 if hasattr(arr, "Span"):
                     arr.Span = local_step * count
         else:
@@ -649,6 +568,8 @@ class MoveActions:
             for piece in self.pulled_pieces(board) + self._loose_pieces(board):
                 if self.board(piece).unique_plan:
                     targets.setdefault(piece.BodyId)
+        if image := next((t for t in targets if self.board(t).is_mirror_image), None):
+            raise OpError(f"'{image}' is a mirror image, so it can't differ from its original", about=[image])
         for t in targets:
             if t in changed:            # made with its component's station
                 continue
@@ -740,16 +661,14 @@ class MoveActions:
             if p.get("pulled_from"):
                 self._set_or_add(piece, SSPulledFrom=p["pulled_from"])
             if not is_source and not rides:
-                self.follow_row_slot(piece, arr, index, station, extra_offset=sub.Placement.Base)
+                self.follow_row_slot(piece, arr, index, station)
             made.append(piece)
         if not is_source:
             entries = self.draft_entries(arr)
             self._mark_external(entries, "assembly_id", aid)
             self._set_draft_entries(arr, entries)
             self._drop_station_point(arr, station)
-        if aid and len(made) >= 2:
-            self.op_make_assembly({"targets": [o.BodyId for o in made], "new_id": aid,
-                                   "name": entry.get("assembly_label", "") or aid})
+        self.regroup_station(entry, {o.BodyId for o in made})
         return changed
 
     def _ride_station_copy(self, piece, cloned):
@@ -837,7 +756,6 @@ class MoveActions:
         link, t = ref.obj, ref.id
         dfn = link.LinkedObject
         world = link.Placement.multiply(dfn.Placement) if getattr(link, "LinkTransform", False) else link.Placement
-        heirs = self.promote_row_sources(link, targets)
         copy = self._clone_board(dfn)
         rides = self._ride_unique_board(copy, link)
         self._name_board(copy, t, link.Label, world)
@@ -858,13 +776,10 @@ class MoveActions:
                          SSHidden=bool(getattr(link, "SSHidden", False)))
         if array:
             arr = self.doc.getObject(array)
-            if row_answers(arr).native:
-                entries = self.draft_entries(arr)
-                station = self._mark_external(entries, "id", t, nudged=False)
-                self._set_draft_entries(arr, entries)
-                self.follow_row_slot(copy, arr, index, station, nudge=nudge)
-            else:
-                self.array_follow(copy, arr, index, nudge=nudge)
+            entries = self.draft_entries(arr)
+            station = self._mark_external(entries, "id", t, nudged=False)
+            self._set_draft_entries(arr, entries)
+            self.follow_row_slot(copy, arr, index, station, nudge=nudge)
         else:
             self.bind_assembly_member(copy, assembly)
         for wrapper in link.InList:
@@ -875,7 +790,7 @@ class MoveActions:
         if getattr(assembly, "SSAnchor", "") == t:
             self.place_assembly(assembly, t)
         self.doc.removeObject(link.Name)
-        self._hand_over_definition(dfn, t, heirs, siblings)
+        self._hand_over_definition(dfn, t, [], siblings)
         return [t]
 
     # ---------- What the make-unique plans share ----------
@@ -999,13 +914,32 @@ class MoveActions:
             if successor is None:
                 tip.SSTargetId = ""
 
+    def shapes_repeated_group(self, obj):
+        """Whether moving or turning just this board changes the group its row repeats, so every copy: it's in the
+        first copy, and isn't the board that stands for the row."""
+        return self.board(obj).is_station and obj._part is not None and obj.slot_idx == 0 and obj.BodyId != obj.arr.SSSource
+
+    def copies_of_part(self, member):
+        """The BodyIds of the same part of a repeated group in every copy."""
+        return [m.BodyId for m in self.draft_row_members(member.arr) if m._part["body_name"] == member._part["body_name"]]
+
+    def station_moves_in_row(self, member, picked):
+        """Whether a picked copy keeps its slot as it moves: a turned row has no point to move, and a copied group
+        moves in its row only whole (a piece goes with the board it was pulled off)."""
+        answers = row_answers(member.arr)
+        if not (answers.nudges_along or answers.off_axis or answers.point_stations):
+            return False
+        tied = lambda p: p["id"] in picked or p.get("pulled_from") in picked or any(
+            q["id"] in picked and q.get("pulled_from") == p["id"] for q in member._entry["parts"])
+        return member._part is None or all(tied(p) for p in member._entry["parts"] if not p.get("deleted"))
+
     def move_selection(self, op):
         members = {t: self.body(t) for t in op["targets"]}
         delta = vec(op["vector"])
         nudged = []
         if op.get("detach"):
-            detached_anchors = set()
             moved_stations = set()
+            picked = set(members)
             for bid in list(members):
                 obj = self.bodies().get(bid)
                 if obj is None:
@@ -1015,31 +949,22 @@ class MoveActions:
                 if slot is None or slot.SSSource in members:
                     continue
                 oref = self.board(obj)
-                if row_answers(slot).native and oref.is_instance:
+                if oref.is_station and self.shapes_repeated_group(obj) and not self.station_moves_in_row(obj, picked):
+                    part = obj.LinkedObject
+                    into = obj.Placement.multiply(part.Placement.inverse()).Rotation.inverted()
+                    part.Placement = App.Placement(part.Placement.Base + into.multVec(delta), part.Placement.Rotation)
+                    nudged += self.copies_of_part(obj)
+                    del members[bid]
+                elif not oref.is_instance or oref.is_station and not self.station_moves_in_row(obj, picked):
+                    self.op_detach({"targets": [bid]})       # it, or its whole copy, leaves the row; then the picked boards move
+                    members[bid] = self.body(bid)
+                else:
                     key = (slot.Name, (obj._entry.get("station", "") or obj.slot_idx) if oref.is_station else obj.BodyId)
                     if key not in moved_stations:
                         new_arr, st_name = self.move_draft_station(obj, delta)
-                        if st_name:
-                            moved_stations.add((new_arr.Name, st_name))
-                        else:
-                            moved_stations.add(key)
+                        moved_stations.add((new_arr.Name, st_name) if st_name else key)
                     nudged.append(bid)
                     del members[bid]
-                    continue
-                group = self.assembly_of(obj)
-                if self.separate_row_move(obj, delta):
-                    nudged.append(bid)
-                    del members[bid]
-                    pose = self.assembly_pose(group)
-                    if pose is not None and self.follows_motion(pose, obj):
-                        for piece in self.assembly_members(group):
-                            if piece.BodyId in members and self.follows_motion(piece, pose):
-                                nudged.append(piece.BodyId)
-                                del members[piece.BodyId]
-                elif getattr(group, "SSAnchor", "") == bid:
-                    detached_anchors.add(group)
-            for group in detached_anchors:
-                self.place_assembly(group)
         for obj in list(members.values()):
             for arr in self.arrays_of(obj):
                 members[arr.SSSource] = self.body(arr.SSSource)

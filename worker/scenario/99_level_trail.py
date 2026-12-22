@@ -92,6 +92,8 @@ def run(ctx):
             obj = doc.addObject(type_id, key)
             obj.Label = label
             add_props(obj, SSRole=role)
+            if role == "array":
+                add_props(obj, SSArrayKind="ortho")
             if role == "body":
                 add_props(obj, BodyId="piece")
             if role == "drawing":

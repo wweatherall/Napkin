@@ -20,7 +20,8 @@ from contextlib import contextmanager
 
 import FreeCAD as App
 
-from board_kinds import (linear_row_of, mirror_chain, mirror_plane_of, outside_base, outside_features, parent_placement,
+from board_kinds import (beside, linear_row_of, mirror_chain, mirror_plane_of, outside_base, outside_features, own_solids,
+                         parent_placement,
                          row_kind)
 from common import Frame, OpError, Part, TOL, V, add_props, board_label, unit, vec
 from feature_stack import HOLE
@@ -180,7 +181,7 @@ class OutsideActions:
         fr = Frame()
         fr.into(parent_placement(base))
         local = fr.shape(member)
-        mine = [s for s in whole.Solids if s.BoundBox.intersect(local.BoundBox) and s.common(local).Volume > 1e-3]
+        mine = own_solids(whole.Solids, local, lambda: [fr.shape(self.world_shape(o)) for o in beside(board)])
         if not mine:
             raise OpError(f"{board_label(board.BodyId)} has no solid yet", about=[board.BodyId])
         return scope, frame, base, whole, mine, fr

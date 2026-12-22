@@ -3,7 +3,7 @@ from collections import defaultdict
 
 import FreeCAD as App
 
-from board_kinds import is_assembly, is_board, is_definition, is_row, linear_row_of, row_answers, row_host, single_board_tip
+from board_kinds import is_array_assembly, is_assembly, is_board, is_definition, is_row, linear_row_of, row_answers, row_host, single_board_tip
 from common import OpError, board_label
 from feature_stack import BAKED, KEPT_LAST, active_pattern, board_shape_chain, kept_last_stack, shape_chain
 
@@ -349,10 +349,12 @@ class ModelNames:
 
     def _row_member(self, row):
         source = self.bodies.get(getattr(row, "SSSource", ""))
-        assembly = self.model.assembly_of(source) if source is not None else None
-        if assembly is not None and getattr(assembly, "SSParentArray", "") == row.Name:
-            return assembly
-        return source
+        group = self.model.assembly_of(source) if source is not None else None
+        if not is_array_assembly(group):
+            return source
+        while group.outer is not None:
+            group = group.outer
+        return group
 
     def row_name(self, row):
         if not hasattr(row, "SSOp"):
@@ -378,14 +380,7 @@ class ModelNames:
 
     def row_for(self, source):
         rows = self.rows.get(source)
-        return self._master_row(rows[0]) if rows else None
-
-    def _master_row(self, row):
-        source = self.bodies.get(row.SSSource)
-        assembly = self.model.assembly_of(source) if source is not None else None
-        master = getattr(assembly, "SSParentArray", "")
-        master = self.model.doc.getObject(master) if master else None
-        return master if master is not None and master.SSOp == row.SSOp else row
+        return rows[0] if rows else None
 
     def _native_parent(self, obj):
         parents = [parent for parent in obj.InList
@@ -395,8 +390,7 @@ class ModelNames:
 
     def _slot_row(self, obj):
         slot = getattr(obj, "SSArray", "")
-        row = self.model.doc.getObject(slot) if slot else None
-        return self._master_row(row) if row is not None else None
+        return self.model.doc.getObject(slot) if slot else None
 
     def _row_of(self, obj):
         return self.row_for(getattr(obj, "BodyId", "")) or self._slot_row(obj)
@@ -409,25 +403,13 @@ class ModelNames:
                 if (previous_row := self._slot_row(member)) is not None and previous_row != obj:
                     return previous_row
                 return self._native_parent(member)
-        if is_assembly(obj):
-            if master := getattr(obj, "SSParentArray", ""):
-                return self.model.doc.getObject(master)
-            anchor = self.bodies.get(getattr(obj, "SSAnchor", ""))
-            row = self._row_of(anchor) if anchor is not None else None
-            if row is not None and is_assembly(self._row_member(row)):
-                return row
-        if is_board(obj):
-            row = self._row_of(obj)
-            if native is not None and is_assembly(native):
-                if (master := getattr(native, "SSParentArray", "")) and (row is None or row.Name == master):
-                    return native
-                anchor = self.bodies.get(getattr(native, "SSAnchor", ""))
-                anchor_row = self._row_of(anchor) if anchor is not None else None
-                if (anchor_row is not None and row == anchor_row
-                        and is_assembly(self._row_member(anchor_row))):
-                    return native
-            if row is not None:
-                return row
+        if is_array_assembly(obj) or getattr(obj, "_part", None) is not None:
+            group = self.model.assembly_of(obj)             # a repeated group: the row, that copy, its inner groups, the board
+            while group is not None and group.one_board:
+                group = group.outer
+            return group if group is not None else obj.arr
+        if is_board(obj) and (row := self._row_of(obj)) is not None:
+            return row
         if getattr(obj, "SSLineId", "") or getattr(obj, "RectId", ""):
             owner = self.bodies.get(getattr(obj, "OnBody", ""))
             if owner is not None:

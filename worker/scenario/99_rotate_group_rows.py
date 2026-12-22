@@ -1,6 +1,6 @@
 """A row of groups made with Group turns whole, like every other row, and goes on working as a row afterwards.
 
-Its holders are `App::Placement` objects whose copies stand by expression, so what is checked is where every solid
+What is checked is where every solid
 lands: straight after the turn, and after each later change to the row, against the same change made before it."""
 from contextlib import closing
 import os

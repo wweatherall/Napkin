@@ -6,7 +6,7 @@ expression links. `Model.bodies()` excludes `SSRole=deleted` from picking metada
 When a row or assembly loses its anchor, the first survivor takes over in place.
 
 Each board kind names its own method in `board_kinds.DELETE_PLANS` (H495)."""
-from board_kinds import is_deleted, is_folder, is_living_holder, row_answers
+from board_kinds import is_deleted, is_folder, is_living_holder, is_row
 
 
 CONTRACT = {
@@ -45,11 +45,10 @@ class DeleteActions:
         """A board that is its own object: hand on what it was the source of, then mark it deleted. Returns the
         assemblies it left, by name."""
         obj = ref.obj
-        heirs = self.promote_row_sources(obj, targets)
-        self._hand_on_definition(obj, self.definition(obj), heirs, targets)
+        self._hand_on_definition(obj, self.definition(obj), [], targets)
         left = self._leave_assemblies(ref)
         slot = self.row_slot(obj)
-        if self.is_draft_row(slot):
+        if is_row(slot):
             entries = self.draft_entries(slot)
             for e in entries:
                 if e.get("id") == obj.BodyId:
@@ -115,7 +114,7 @@ class DeleteActions:
     @staticmethod
     def _removable(o):
         """Living boards, assemblies, native rows and document folders are never removed with something else."""
-        return not (is_folder(o) or is_living_holder(o) or row_answers(o).native)
+        return not (is_folder(o) or is_living_holder(o) or is_row(o))
 
     @staticmethod
     def _free(o, doomed):

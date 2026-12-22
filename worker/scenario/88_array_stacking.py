@@ -249,7 +249,7 @@ def _component_row(ctx):
                   all(inside[b]["vol"] == outside[b]["vol"] - 1800 for b in ("b1", "b2", "b3")), inside)
         with ctx.affects("other3"):
             point = apply(s, inside_ops + [
-                dict(id="station_move", type="move", targets=["b3"], detach=True, vector=[0, 125, 0]),
+                dict(id="station_move", type="move", targets=["b3", "other3"], detach=True, vector=[0, 125, 0]),
             ])
         row = s.model.body("b2").arr
         ctx.check("Ortho to Point conversion keeps the outside cut in its row frame",

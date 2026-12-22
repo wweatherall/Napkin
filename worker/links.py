@@ -55,18 +55,31 @@ class LinkActions:
 
     # ---------- row slot: a position follows its slot in a native row ----------
     def follow_row_slot(self, obj, arr, index, station_name="", extra_offset=None, nudge=0.0):
-        """Bind a standalone body (e.g. Made Unique copy) to follow a native row."""
+        """Bind a standalone body (e.g. Made Unique copy) to follow a native row, standing at any angle.
+        extra_offset: its place from the slot, in the world; by default the one a repeated group gives its board."""
         host = row_host(arr)
         step = row_answers(arr).step
-        rot_id = host.Placement.Rotation.isIdentity(1e-9)
+        turn = host.Placement.Rotation
+        entry, part = next(((e, p) for e in self.draft_entries(arr) for p in [*e.get("parts", ()), e]
+                            if p.get("id") == getattr(obj, "BodyId", "")), ({}, {}))
+        if extra_offset is None and part.get("body_name"):
+            extra_offset = turn.multVec(self.doc.getObject(part["body_name"]).Placement.Base)
         extra = V(extra_offset) if extra_offset is not None else V()
+        station_name = station_name or entry.get("station", "")
+        columns = [turn.multVec(V(*(float(i == k) for i in range(3)))) for k in range(3)]
+
+        def turned(names, c):
+            """World component `c` of the row's own vector (names of its x, y, z)."""
+            parts = [(round(getattr(column, c), 15), name) for column, name in zip(columns, names)]
+            return " + ".join(name if k == 1.0 else f"({k:.17g}) * {name}" for k, name in parts if k) or "0 mm"
+
         if not hasattr(obj, "SSArrayNudge"):
             add_props(obj, SSArrayNudge=0.0)
         obj.SSArrayNudge = float(nudge)
-        if step == "pattern" and rot_id:
+        if step == "pattern":
             # H377: the unique piece keeps its slot's place in the row's math: holder position + the row's gap x its
             # index + what's left over (a nudge), so a later change of spacing moves it with its slot.
-            u = self.linear_row_axis_local(arr)
+            u = turn.multVec(self.linear_row_axis_local(arr))
             gap_now = self.linear_row_default_gap(arr)
             if str(getattr(arr, "Mode", "Spacing")) in ("Extent", "0"):
                 gap = f"({arr.Name}.Occurrences > 1 ? {arr.Name}.Length / ({arr.Name}.Occurrences - 1) : {arr.Name}.Length)"
@@ -79,18 +92,21 @@ class LinkActions:
                 uc = getattr(u, c)
                 along = f" + ({uc:.17g}) * {gap} * {int(index)}" if abs(uc) > 1e-12 and index else ""
                 obj.setExpression(f"Placement.Base.{c}", f"{host.Name}.Placement.Base.{c} + ({oc:.17g}) * 1 mm{along}")
-        elif step == "spacing" and station_name and rot_id:
-            for c, C in zip("xyz", "XYZ"):
+        elif step == "spacing" and station_name:
+            for c in "xyz":
                 ec = getattr(extra, c)
                 suffix = f" + ({ec:.17g}) * 1 mm" if abs(ec) > 1e-12 else ""
-                obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + {station_name}.{C}{suffix}")
-        elif step == "interval" and rot_id:
+                place = turned([f"{station_name}.{C}" for C in "XYZ"], c)
+                obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + {place}{suffix}")
+        elif step == "interval":
             norm = "sqrt(" + " + ".join(f"({arr.Name}.IntervalX.{a} / 1 mm) ^ 2" for a in "xyz") + ")"
             scale = f"{index} + SSArrayNudge / max({norm}; 1e-12)" if index or abs(nudge) > 1e-12 else "0"
             for c in "xyz":
                 ec = getattr(extra, c)
                 suffix = f" + ({ec:.17g}) * 1 mm" if abs(ec) > 1e-12 else ""
-                obj.setExpression(f"Placement.Base.{c}", f"{arr.Name}.Placement.Base.{c} + {arr.Name}.IntervalX.{c} * ({scale}){suffix}")
+                gap = turned([f"{arr.Name}.IntervalX.{a}" for a in "xyz"], c)
+                obj.setExpression(f"Placement.Base.{c}",
+                                  f"{arr.Name}.Placement.Base.{c} + ({gap}) * ({scale}){suffix}")
         else:
             offset = obj.Placement.Base - host.Placement.Base
             for c in "xyz":

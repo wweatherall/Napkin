@@ -9,7 +9,7 @@ import math
 import re
 import FreeCAD as App
 import Part
-from board_kinds import (is_array_assembly, is_board, is_component, is_folder, linear_host_body, linear_row_of,
+from board_kinds import (is_array_assembly, is_board, is_component, is_folder, is_row, linear_host_body, linear_row_of,
                          outside_dependents, outside_pieces, outside_tip, row_answers, row_host)
 from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, board_label, rotation_from, unit, vec
 from naming import set_label
@@ -369,13 +369,16 @@ class PushActions:
             start = x * min(p.dot(x) for p in pts) + y * min(p.dot(y) for p in pts) + n * pts[0].dot(n)
         return App.Placement(start, rotation_from(x, y, n))
 
-    @staticmethod
-    def face_support(obj):
+    def face_support(self, obj):
+        """The board whose face `obj` rides, or None."""
         if (obj.TypeId == "PartDesign::Body" and getattr(obj, "MapMode", "") == "FlatFace"
                 and getattr(obj, "AttachmentSupport", None)):
             support = obj.AttachmentSupport[0][0]
             if getattr(support, "BodyId", ""):
                 return support
+            if getattr(support, "SSRole", "") == "mirror-placed-source":
+                return support.LinkedObject
+            return self.bodies().get(getattr(support, "SSMirrorOf", ""))      # a copy in a row (placed_source)
         return None
 
     def move_attached_piece(self, obj, turn, moving_names):
@@ -703,8 +706,10 @@ class PushActions:
             if "parts" not in e:
                 e["assembly_id"] = self.linked_pull_id("assembly", new_id, e["id"])
                 e["assembly_label"] = f"{e.get('label') or board_label(e['id'])} and piece"
+            group = next((p["group"] for p in parts if p["id"] == anchor and p.get("group")), "")
             e["parts"] = parts + [{"id": pid, "body_name": new_obj.Name, "label": board_label(pid),
-                                   "hidden": False, "pulled_from": anchor if pulled else ""}]
+                                   "hidden": False, "pulled_from": anchor if pulled else "",
+                                   **({"group": group} if group else {})}]
             entries.append(e)
             if not e.get("deleted") and not e.get("external"):
                 changed.extend((anchor, pid))
@@ -1285,7 +1290,7 @@ class PushActions:
         owner = frame.getParentGeoFeatureGroup()
         if owner is not None:
             owner.addObject(result)
-        set_label(result, "Row and separate piece" if row_answers(scope).native else "Component and separate piece")
+        set_label(result, "Row and separate piece" if is_row(scope) else "Component and separate piece")
         result.Links = [base, piece]
         add_props(result, SSRole="outside-feature", SSOp=oid)
         self._tag_outside_scope(result, scope)
@@ -1343,7 +1348,7 @@ class PushActions:
         before = self._native_world_shape(base)
         distance = float(op["distance"])
         direction = normal if distance > 0 else -normal
-        if distance < 0 and row_answers(scope).native:
+        if distance < 0 and is_row(scope):
             distance = -self._row_cut_depth(scope, target, world_face, direction, -distance, reach=op.get("reach"))
         side = self.mirror_frame(target)             # a mirrored side's tool is made on the original's side
         site = self.mirror_site(target) or frame

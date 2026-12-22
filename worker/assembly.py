@@ -2,13 +2,15 @@
 
 The document group owns the placement object and lists the members. A separate
 placement avoids a group-to-member expression cycle and App::Part's link scope.
-In a row of assemblies, the anchor's array holds the top-level position and gap.
+A group that's repeated becomes an App::Part (`repeatable`), the groups in it Parts inside that one, and its row one
+Draft array of the Part (rows.py). A group that holds a row is copied once per step instead: linked copies, no array.
 """
 from hashlib import sha256
 import json
 import FreeCAD as App
-from board_kinds import is_row, linear_row_of, outside_dependents, row_answers, row_host
-from common import OpError, V, add_props, unit
+from board_kinds import (is_array_assembly, is_component, is_row, linear_row_of, mirror_plane_of, outside_dependents,
+                         row_answers, row_host)
+from common import TOL, OpError, V, add_props, unit
 from naming import set_label
 
 CONTRACTS = [
@@ -47,7 +49,7 @@ class AssemblyActions:
     def arrays_of(self, obj):
         """The arrays that move with a board: its own (a copy in a row), or every row copied from it (the original)."""
         outside = getattr(obj, "SSOutsideScope", None)
-        if row_answers(outside).native:
+        if is_row(outside):
             return [outside]
         name = getattr(obj, "SSArray", "")
         if name:
@@ -67,7 +69,7 @@ class AssemblyActions:
             role = getattr(o, "SSRole", "")
             if role == "body":
                 out.append(o)
-            elif row_answers(o).native:
+            elif is_row(o):
                 out.extend(self.draft_row_members(o))
             elif role == "pattern-host":
                 lp = linear_row_of(o)
@@ -86,7 +88,7 @@ class AssemblyActions:
             role = getattr(obj, "SSRole", "")
             if role == "body":
                 yield obj
-            elif row_answers(obj).native:
+            elif is_row(obj):
                 yield from self.draft_row_members(obj)
             elif role == "pattern-host":
                 lp = linear_row_of(obj)
@@ -185,18 +187,15 @@ class AssemblyActions:
             add_props(pose, SSRole="assembly-placement")
             assembly.addProperty("App::PropertyLink", "SSPose", "Napkin")
             assembly.SSPose = pose
-            add_props(assembly, SSAnchor=anchor.BodyId, SSParentArray="")
+            add_props(assembly, SSAnchor=anchor.BodyId)
         else:
             assembly.SSAnchor = anchor.BodyId
         position = self.board_position(anchor)
         for c in "xyz":
             pose.setExpression(f"Placement.Base.{c}", None)
         self.set_motion(pose, "Placement.Base", position)
-        parent = self.doc.getObject(assembly.SSParentArray) if assembly.SSParentArray else None
         slot = self.row_slot(anchor)
-        if parent is not None:
-            self.follow_assembly(pose, "Placement.Base", parent)
-        elif slot is not None and self.assembly_of(self.body(slot.SSSource)) is not assembly:
+        if slot is not None and self.assembly_of(self.body(slot.SSSource)) is not assembly:
             path = self.board(anchor).motion_path
             for c in "xyz":
                 value = f"{anchor.Name}.{path}.{c}"
@@ -208,33 +207,6 @@ class AssemblyActions:
                 sub_pose = self.assembly_pose(sub)
                 if sub_pose is not None and sub_pose is not pose:
                     self.follow_assembly(sub_pose, "Placement.Base", pose)
-
-    def place_assembly_in_row(self, assembly, arrays):
-        anchor = getattr(assembly, "SSAnchor", "")
-        master = next((arr for arr in arrays if arr.SSSource == anchor), arrays[0])
-        for arr in arrays:
-            if arr is master:
-                continue
-            arr.setExpression("Count", f"{master.Name}.Count")
-            for prop in ("Step", "Span"):
-                for c in "xyz":
-                    arr.setExpression(f"{prop}.{c}", f"{master.Name}.{prop}.{c}")
-        pose = self.assembly_pose(assembly)
-        if pose is None or assembly.SSParentArray:
-            return
-        if pose.ExpressionEngine:
-            source = self.body(master.SSSource)
-            if master not in pose.OutListRecursive or not self.follows_motion(pose, source):
-                return
-            self.clear_motion(pose, "Placement.Base", source)
-        self.clear_motion(master, "Placement.Base", pose)
-        assembly.SSParentArray = master.Name
-        self.follow_assembly(pose, "Placement.Base", master)
-
-    def release_assembly_row(self, assembly, arr):
-        if getattr(assembly, "SSParentArray", "") == arr.Name:
-            self.clear_motion(self.assembly_pose(assembly), "Placement.Base", arr)
-            assembly.SSParentArray = ""
 
     def op_make_assembly(self, op):
         """Keep FreeCAD's group tree and store one native position for its members."""
@@ -296,8 +268,12 @@ class AssemblyActions:
                 raise OpError(MIRROR_STAYS, about=[bid])
             groups.setdefault(g.Name, (g, []))[1].append(obj)
         sources = self.row_sources()
-        changed, kept, pieces = [], [], set()
+        changed, kept, pieces, split = [], [], set(), {}
         for g, chosen in groups.values():
+            if is_array_assembly(g):                 # a copy in a row: what leaves it leaves every copy
+                split.setdefault((g.arr.Name, (g.inner or {}).get("body_name", "")), (g, set()))[1].update(
+                    o._part["body_name"] for o in chosen)
+                continue
             members = self.assembly_members(g)
             rows = {self.row_of(o, sources) for o in chosen} - {""}
             leaving = [o for o in members if o in chosen or self.row_of(o, sources) in rows]
@@ -338,6 +314,8 @@ class AssemblyActions:
             else:
                 kept.append(g)
             changed += [o.BodyId for o in leaving]
+        for _, (g, leaving) in sorted(split.items(), key=lambda item: not item[0][1]):     # an inner group last
+            changed += self.split_group_row(g.arr, g, leaving)
         self.doc.recompute()
         for g in kept:                              # a departed anchor hands the frame to a member that stays
             self.place_assembly(g)
@@ -347,6 +325,263 @@ class AssemblyActions:
                 obj.SSPulledFrom = ""
             self.rebase_at_corner(obj, V(0, 0, 0))
         return changed
+
+    def repeated_groups(self, groups, targets):
+        """Each group a row can repeat whole, as (its App::Part, its boards in `targets` order): the outermost of the
+        op's `groups` that are picked whole."""
+        homes = [g for aid in groups if (g := self.assemblies().get(aid)) is not None and not is_array_assembly(g)]
+        for group in homes:
+            if self.assembly_of(group) in homes:
+                continue
+            boards = {o.BodyId for o in self.assembly_leaf_members(group)}
+            if boards and boards <= set(targets) and (part := self.repeatable(group)) is not None:
+                yield part, [t for t in targets if t in boards]
+
+    def repeatable(self, group):
+        """`group` as the App::Part one array can repeat. A group made with Group or Mirror is a folder until then (it
+        doesn't move its boards' frames); its boards go into a Part standing at its first board, each group in it into
+        a Part inside that one, and nothing moves. None for a group that holds a row, or that something outside it
+        reads: it is copied once per step instead (move.py)."""
+        if is_component(group):
+            return group
+        folders, boards, own = [(group, None)], [], set()
+        for folder, _ in folders:                   # grows as it goes: a group's own groups follow it
+            pose = self.assembly_pose(folder)
+            own |= {folder.Name, *([pose.Name] if pose is not None else ())}
+            for o in folder.Group:
+                if getattr(o, "SSRole", "") == "assembly":
+                    folders.append((o, folder))
+                elif getattr(o, "SSRole", "") == "body" and self.row_slot(o) is None and not self.arrays_of(o):
+                    boards.append((o, folder))
+                    own |= {o.Name, *(f.Name for f in getattr(o, "Group", ()))}
+                elif o.TypeId != "App::Origin":
+                    return None
+        sources, wrappers = {}, []
+        for o, _ in boards:
+            if self.board(o).is_mirror:
+                wrappers += (steps := self._mirror_wrappers(o))
+                sources[o.Name] = self._wrapped(steps[-1]) if steps else o.Source
+        own |= {w.Name for w in wrappers}
+        outside = [(m, o) for o, _ in boards for m in self.outside_readers(o, own)]
+        own |= {o.Name for m, _ in outside for o in self._mirror_wrappers(m)} | {m.Name for m, _ in outside}
+        if any(source.Name not in own for source in sources.values()) or not all(
+                reader.Name in own for o in [*(o for o, _ in boards), *wrappers] for reader in o.InList):
+            return None
+        home = self.assembly_of(group)
+        anchor = next((o for o, _ in boards if o.BodyId == getattr(group, "SSAnchor", "") and o.Name not in sources),
+                      next(o for o, _ in boards if o.Name not in sources))
+        base = V(self.board(anchor).world_placement.Base)
+        world = {o.Name: mirror_plane_of(o) if o.Name in sources else self.board(o).world_placement for o, _ in boards}
+        poses = [pose for folder, _ in folders if (pose := self.assembly_pose(folder)) is not None]
+        for o in [*(o for o, _ in boards), *(f for f, _ in folders), *poses]:
+            for path, expression in o.ExpressionEngine:
+                if any(f"{pose.Name}." in expression for pose in poses):
+                    o.setExpression(path, None)
+        parts = {}
+        for folder, outer in folders:
+            part = parts[folder.Name] = self.doc.addObject("App::Part", "Component" if outer is None else "Group")
+            add_props(part, SSRole="assembly", AssemblyId=folder.AssemblyId,
+                      SSKind=getattr(folder, "SSKind", "") or "component")
+            if outer is None:
+                part.Placement = App.Placement(base, App.Rotation())
+            else:
+                parts[outer.Name].addObject(part)
+        for o, folder in boards:
+            folder.removeObject(o)
+            parts[folder.Name].addObject(o)
+            if o.Name in sources:
+                point, normal = world[o.Name]
+                o.Source, o.Base, o.Normal = sources[o.Name], point - base, normal
+            else:
+                o.Placement = App.Placement(-base, App.Rotation()).multiply(world[o.Name])
+        labels, whole = {f.Name: f.Label for f, _ in folders}, parts[group.Name]
+        if home is not None:
+            home.removeObject(group)
+            home.addObject(whole)
+        for wrapper in wrappers:
+            if self.doc.getObject(wrapper.Name) is not None:
+                self.doc.removeObject(wrapper.Name)
+        for o in [*reversed([f for f, _ in folders]), *poses]:
+            self.doc.removeObject(o.Name)
+        for name, part in parts.items():
+            set_label(part, labels[name])
+        for m, o in outside:
+            self.reread(m, o)
+        return whole
+
+    @staticmethod
+    def _wrapped(wrapper):
+        return wrapper.Links[0] if wrapper.SSRole == "mirror-input" else wrapper.LinkedObject
+
+    def _mirror_wrappers(self, mirror):
+        """The hidden objects between a mirror, or a piece on a face, and the board it reads (mirror.py placed_source)."""
+        steps = []
+        source = mirror.Source if mirror.TypeId == "Part::Mirroring" else mirror.AttachmentSupport[0][0]
+        while getattr(source, "SSRole", "") in ("mirror-input", "mirror-placed-source"):
+            steps.append(source)
+            source = self._wrapped(source)
+        return steps
+
+    def outside_readers(self, board, inside):
+        """The mirrors of `board` and the pieces on its faces that aren't among `inside` (names), reading it straight or
+        through hidden inputs."""
+        found, queue = [], list(board.InList)
+        for reader in queue:
+            if reader.Name in inside:
+                continue
+            if reader.TypeId == "Part::Mirroring" or self.face_support(reader) is not None:
+                found.append(reader)
+            elif getattr(reader, "SSRole", "") in ("mirror-input", "mirror-placed-source"):
+                queue += reader.InList
+        return list(dict.fromkeys(found))
+
+    def reread(self, reader, board):
+        """Give a mirror, or a piece on a face, a new input reading `board` where it is now, and drop the old one."""
+        old = self._mirror_wrappers(reader)
+        owner = reader.getParentGeoFeatureGroup()
+        if reader.TypeId == "Part::Mirroring":
+            reader.Source = self.mirror_input(board, reader.Label, owner)
+        else:
+            reader.AttachmentSupport = [(self.placed_source(board, owner), reader.AttachmentSupport[0][1])]
+        for wrapper in old:
+            if not wrapper.InList:
+                wrapper.setExpression("Placement", None)
+                self.doc.removeObject(wrapper.Name)
+
+    def split_group_row(self, arr, group, leaving):
+        """The boards whose Bodies are named in `leaving` leave `group`, a group of a row's copy, in every copy; no board
+        moves. Out of a group inside the repeated one, they join the group around it. Out of the repeated group itself,
+        each becomes a row of its own at the same spacing. A group left with one board or none goes, and what was
+        in it leaves too. Returns the boards that left."""
+        copies = [entry["parts"][0]["id"] for entry in self.draft_entries(arr) if entry.get("external")]
+        self.op_detach({"targets": [bid for bid in copies if bid in self.bodies()]})
+        entries = self.draft_entries(arr)
+        inner = group.inner["body_name"] if group.inner else ""
+        direct = [p["body_name"] for p in entries[0]["parts"] if p.get("group", "") == inner]
+        goes = len(direct) - len(leaving) <= 1
+        leaving = direct if goes else [name for name in direct if name in leaving]
+        moved = [p["id"] for e in entries for p in e["parts"] if p["body_name"] in leaving
+                 and not (e.get("deleted") or p.get("deleted"))]
+        if inner:
+            self._leave_inner_group(arr, entries, inner, leaving, goes)
+            return moved
+        below = [g["body_name"] for g in entries[0].get("groups", ()) if not g.get("inside")] if goes else []
+        rows = [self._part_row(arr, entries, name) for name in leaving] + [
+            self._group_row(arr, entries, name) for name in below]
+        part = arr.Base
+        if goes:
+            self._set_draft_entries(arr, [{**e, "parts": [], "groups": []} for e in entries])
+        else:
+            self._set_draft_entries(arr, [{**e, "parts": (kept := [p for p in e["parts"] if p["body_name"] not in leaving]),
+                                           "id": kept[0]["id"]} for e in entries])
+            arr.SSSource = self.draft_entries(arr)[0]["id"]
+        for make in rows:                            # the ids are free from here
+            make()
+        if goes:
+            arr.SSRole = part.SSRole = "deleted"
+            self.remove_unneeded()
+        return moved
+
+    def _leave_inner_group(self, arr, entries, inner, leaving, goes):
+        """Boards leave a group inside the repeated one for the group around it (split_group_row)."""
+        part = self.doc.getObject(inner)
+        outer = next(g.get("inside", "") for g in entries[0]["groups"] if g["body_name"] == inner)
+        home = self.doc.getObject(outer) if outer else arr.Base
+        for name in [*leaving, *([o.Name for o in part.Group if o.TypeId == "App::Part"] if goes else ())]:
+            sub = self.doc.getObject(name)
+            part.removeObject(sub)
+            home.addObject(sub)
+        for e in entries:
+            for p in e["parts"]:
+                if p["body_name"] in leaving:
+                    p["group"] = outer
+            if goes:
+                e["groups"] = [{**g, "inside": outer} if g.get("inside") == inner else g
+                               for g in e["groups"] if g["body_name"] != inner]
+        self._set_draft_entries(arr, entries)
+        if goes:
+            self.doc.removeObject(inner)
+
+    def _part_row(self, arr, entries, name):
+        """One board of a repeated group as a row of its own, made when what's returned is called."""
+        sub = self.doc.getObject(name)
+        stations = [(e, next(p for p in e["parts"] if p["body_name"] == name)) for e in entries]
+
+        def make():
+            sub.SSRole, sub.BodyId, sub.Placement = "body", stations[0][1]["id"], arr.Placement.multiply(sub.Placement)
+            ids = self._ids_of_split([(e, p) for e, p in stations])
+            return self._make_draft_row(sub, arr.SSOp, ids[1:], *self._same_build(arr))[0]
+
+        return self._split_row(arr, entries, [sub], make)
+
+    def _group_row(self, arr, entries, name):
+        """A group inside a repeated group as a row of its own, made when what's returned is called."""
+        part = self.doc.getObject(name)
+        inside = [part, *(g for g, _ in self.inner_groups(part))]
+        names = {g.Name for g in inside}
+        subs = [self.doc.getObject(p["body_name"]) for p in entries[0]["parts"] if p.get("group") in names]
+        infos = {g["body_name"]: [next(h for h in e["groups"] if h["body_name"] == g["body_name"]) for e in entries]
+                 for g in entries[0]["groups"] if g["body_name"] in names}
+
+        def make():
+            part.Placement = arr.Placement
+            for g in inside:
+                g.SSRole, g.AssemblyId = "assembly", infos[g.Name][0]["id"]
+            ids = [self._ids_of_split([(e, next(p for p in e["parts"] if p["body_name"] == sub.Name)) for e in entries])
+                   for sub in subs]
+            for sub, own in zip(subs, ids):
+                sub.SSRole, sub.BodyId = "body", own[0]
+            groups = {made[0]["id"]: [h["id"] for h in made[1:]] for made in infos.values()}
+            return self._make_component_row(part, [own[0] for own in ids], arr.SSOp, [bid for own in ids for bid in own[1:]],
+                                            groups, *self._same_build(arr))[0]
+
+        return self._split_row(arr, entries, [part], make)
+
+    @staticmethod
+    def _ids_of_split(stations):
+        """One board's id in every copy; the slot of a deleted one takes an id of its own, as its id may live on."""
+        return [f"{p['id']}_gone" if e.get("deleted") or p.get("deleted") else p["id"] for e, p in stations]
+
+    def _split_row(self, arr, entries, taken, make):
+        """What makes a row of `taken`, objects of the Part `arr` repeats, leaving every board where it is."""
+        slots = [arr.Placement.multiply(self.draft_slot_local_placement(arr, k, e)) for k, e in enumerate(entries)]
+        old = {p["id"]: p for e in entries for p in e["parts"]}
+        lost = [bool(e.get("deleted")) for e in entries]
+
+        def finish():
+            for o in taken:
+                o.getParentGeoFeatureGroup().removeObject(o)
+                if getattr(o, "AttachmentSupport", None):
+                    o.MapMode = "Deactivated"          # the face it was pulled off is in another row now
+            row = make()
+            own = self.draft_entries(row)
+            for entry, gone in zip(own, lost):
+                items = entry.get("parts") or [entry]
+                for item in items:
+                    was = old.get(item["id"])
+                    item.update(label=was["label"], hidden=bool(was.get("hidden"))) if was else item.update(deleted=True)
+                entry["deleted"] = gone or all(item.get("deleted") for item in items)
+            self._set_draft_entries(row, own)
+            if row_answers(arr).point_stations:
+                row = self.convert_ortho_to_point(row)
+            for k, entry in self.draft_active_slots(row):
+                if entry.get("deleted"):
+                    continue
+                member = next(m for m in self.draft_row_members(row) if m._entry["id"] == entry["id"])
+                at = int(entry.get("index", k))
+                first = member.LinkedObject.Placement if member._part is not None else App.Placement()
+                off = slots[at].Base - member.Placement.multiply(first.inverse()).Base
+                if member._part is None:
+                    off = slots[at].multiply(row_offset).Base - member.Placement.Base
+                if off.Length > TOL:
+                    row, _ = self.move_draft_station(member, off)
+            if home is not None and self.assembly_of(row) is None:
+                home.addObject(row)
+                self.bind_row_to_assembly(row, home)
+
+        home = self.assembly_of(arr)
+        row_offset = taken[0].Placement
+        return finish
 
     def release_from_assembly(self, obj, pose):
         """Stop `obj` (and its rows and hidden mirror inputs) following the assembly's position, where it is now."""
@@ -591,13 +826,6 @@ class AssemblyActions:
             else:
                 assembly.addObject(link)
                 self.bind_assembly_member(link, assembly)
-            # The original's assembly goes under the row in FreeCAD's Napkin level paths.
-            # Each slot assembly follows its own anchor, including its individual nudge.
-            if getattr(assembly, "SSAnchor", "") == anchor.BodyId and not assembly.SSParentArray:
-                master = next((row for row in self.arrays_of(anchor)
-                               if row.SSSource == anchor.BodyId and not hasattr(row, "Origin")), None)
-                if master is not None:
-                    self.place_assembly_in_row(assembly, [master])
             changed.extend((anchor.BodyId, link.BodyId))
         return changed
 
@@ -605,11 +833,7 @@ class AssemblyActions:
         """A copy of a board in a wholly copied assembly goes into that copy's new assembly (I47), not the old one."""
         g, anchor, copies = made.get(aid, (None, "", {}))
         if g is None:
-            if aid in self.assemblies():
-                raise OpError(f"assembly '{aid}' already exists", about=[aid])
-            g = self.doc.addObject("App::DocumentObjectGroup", "Assembly")
-            g.Label = aid
-            add_props(g, SSRole="assembly", AssemblyId=aid)
+            g = self._new_group(aid)
         obj = self.body(bid)
         original = self.assemblies()[home]
         copies[source] = obj
@@ -620,6 +844,33 @@ class AssemblyActions:
             if other.TypeId == "App::DocumentObjectGroup" and getattr(other, "SSRole", "") == "assembly":
                 other.removeObject(obj)
         g.addObject(obj)
+
+    def finish_assembly_copies(self, groups, made):
+        """Each new group of a copy, `groups` {copied group: its new ids, one per copy}, goes inside the copy of the group
+        its original is in; a group's own groups are placed before it, as they follow it."""
+        ids = {home: new if isinstance(new, list) else [new] for home, new in groups.items() if home in self.assemblies()}
+        inside = {home: getattr(self.assembly_of(self.assemblies()[home]), "AssemblyId", "") for home in ids}
+        for home in sorted(ids, key=lambda h: -self._group_depth(self.assemblies()[h])):
+            for k, aid in enumerate(ids[home]):
+                if aid not in made:
+                    continue
+                self.finish_assembly_copy(*made[aid])
+                if inside[home] in ids:
+                    outer = ids[inside[home]][k]
+                    if outer not in made:                # a group of groups alone has no copied board to make it
+                        made[outer] = (self._new_group(outer), "", {})
+                    made[outer][0].addObject(made[aid][0])
+
+    def _group_depth(self, group):
+        return 0 if group is None else 1 + self._group_depth(self.assembly_of(group))
+
+    def _new_group(self, aid):
+        if aid in self.assemblies():
+            raise OpError(f"assembly '{aid}' already exists", about=[aid])
+        g = self.doc.addObject("App::DocumentObjectGroup", "Assembly")
+        g.Label = aid
+        add_props(g, SSRole="assembly", AssemblyId=aid)
+        return g
 
     def finish_assembly_copy(self, assembly, anchor, copies):
         original = self.assembly_of(self.body(next(iter(copies)))) if copies else None
@@ -667,11 +918,7 @@ class AssemblyActions:
             target_arr = row_host(arr)
             if follows_moving_holder(target_arr):
                 continue
-            if hasattr(arr, "Origin"):
-                self.set_row_position(arr, self.row_position(arr) + vecv)
-            else:
-                src = self.body(arr.SSSource)
-                self.shift_group_member(target_arr, "Placement.Base", vecv, self.assembly_pose(self.assembly_of(src)))
+            self.shift_group_member(target_arr, "Placement.Base", vecv, self.assembly_pose(self.assembly_of(target_arr)))
 
         # Array mirrors and mirrors whose whole assembly is moving already follow their holder.
         mirrors = [o for o in members if self.board(o).is_mirror and self.row_slot(o) is None
