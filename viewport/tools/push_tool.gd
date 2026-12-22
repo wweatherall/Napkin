@@ -888,7 +888,9 @@ func _followers_env() -> Dictionary:
 func _push_followers(d: float) -> Dictionary:
 	var bid := String(state.get("body", ""))
 	if bid == "" or state.get("rect", "") != "" or state.has("region"): return {}
-	return Followers.evaluate_push(bid, state.anchor, state.n, d, _followers_env())
+	var env := _followers_env()
+	if ctx.selection.outside_push_scope(bid): env.erase("mirror_links")    # this side of the pair alone
+	return Followers.evaluate_push(bid, state.anchor, state.n, d, env)
 
 
 func _preview_push(d: float) -> void:
@@ -1019,7 +1021,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 			new_id = ctx.document.next_id("b")
 			op = {"type": "new_board", "target": target, "distance": d, "body": new_id}
 			op["ties"] = Ties.op_switches()    # H699 (I125): what it ties to, as the preferences say now
-			if outside and as_separate:
+			if outside and as_separate and not ctx.selection.in_mirrored_pair(on):
 				op["outside"] = true
 			elif not free_board or on == "":
 				if ctx.selection.context_assembly() != "":

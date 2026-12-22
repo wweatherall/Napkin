@@ -240,18 +240,14 @@ func _init() -> void:
 		"solo": [Selection.MODEL_LEVEL],
 	})
 	check("loose linked copy has no outside (I103 3)", not s.outside_push_scope("leg1") and not s.outside_push_scope("leg2"))
-	s.set_boards([{"id": "m1", "assembly": "am", "assembly_kind": "mirror", "family": "fm"},
+	var pair := Selection.new()
+	pair.set_boards([{"id": "m1", "assembly": "am", "assembly_kind": "mirror", "family": "fm"},
 		{"id": "m2", "assembly": "am", "assembly_kind": "mirror", "family": "fm", "mirror_plane": [[0, 0, 0], [1, 0, 0]]}])
-	check("a mirror group's boards have no outside scope: cuts and new boards on them go through (H524)",
-		not s.outside_push_scope("m1") and not s.outside_push_scope("m2"))
-	s.set_boards([
-		{"id": "g1", "assembly": "a_out"},
-		{"id": "g2", "assembly": "a_in"},
-		{"id": "g3", "assembly": "a_in"},
-		{"id": "leg1", "family": "f_leg"},
-		{"id": "leg2", "family": "f_leg"},
-		{"id": "solo"},
-	])
+	var pair_path := [Selection.MODEL_LEVEL, {"kind": "assembly", "id": "am", "label": "Pair"}]
+	pair.update_level_paths({"m1": pair_path, "m2": pair_path})
+	check("from outside a mirrored pair, an edit is for the side picked", pair.outside_push_scope("m1") and pair.outside_push_scope("m2"))
+	pair.enter_context_of("m1")
+	check("inside the pair it is for both sides", not pair.outside_push_scope("m1") and not pair.outside_push_scope("m2"))
 	check("cut_reach on loose board is empty", s.cut_reach("solo").is_empty())
 	check("cut_reach from outside reaches outermost group including nested group",
 		sorted(s.cut_reach("g1")) == ["g1", "g2", "g3"] and sorted(s.cut_reach("g2")) == ["g1", "g2", "g3"])

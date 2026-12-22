@@ -11,7 +11,7 @@ from common import V
 from move import _same_world_solid
 from rotate import turn_placement
 from scenario.context import face
-from scenario.outside_edits import PAIR, PAIR_COPY, PAIR_IDS, TOP
+from scenario.outside_edits import PAIR, PAIR_COPY, PAIR_IDS, RAIL, TOP
 from session import Session
 
 requires = ()
@@ -55,6 +55,12 @@ def _run(ctx):
     with closing(Session(os.path.join(ctx.TESTDIR, "turned-groups.FCStd"), fresh=True)) as s:
         for label, row in (("x2", PAIR + [ROW]), ("/2", PAIR + [SPREAD]), ("nudged", PAIR + [ROW, NUDGE])):
             compare(f"{label}, whole row", s, row, row + [spin(PAIR_IDS)])
+        mirrored = RAIL + [dict(id="mi", type="mirror", targets=["rail"], new_ids=["cap"], group="a1",
+                                plane=dict(point=[160, 0, 0], normal=[1, 0, 0])), dict(ROW, vector=[0, 80, 0])]
+        compare("a row of mirrored pairs", s, mirrored, mirrored + [spin(PAIR_IDS)])
+        gap = lambda v: dict(id="sp", type="array_spacing", body="rail", row="row", vector=v)
+        compare("a row of mirrored pairs, then spaced", s, mirrored + [gap([0, 95, 0])],
+                mirrored + [spin(PAIR_IDS), gap(away([0, 95, 0]))])
         row = PAIR + [ROW]
         compare("one group picked from outside", s, row, row + [spin(["rail", "cap"])])
         compare("one copied group picked", s, row, row + [spin(["rail2", "cap2"])])

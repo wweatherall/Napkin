@@ -29,6 +29,12 @@ def _same_parent(objects):
 
 
 class SolidActions:
+    def _solid_scope(self, board):
+        """Where a Boolean from outside goes. On a mirrored pair it still changes both sides: nothing else could reach
+        both with a cutter that isn't in the pair."""
+        scope = self.outside_scope(board)
+        return None if scope is not None and scope == board and not self.board(board).is_link else scope
+
     def op_solid(self, op):
         ids = op["targets"]
         if len(ids) < 2 or len(set(ids)) != len(ids):
@@ -79,7 +85,7 @@ class SolidActions:
             if all(ref.is_link for ref in refs):
                 return self._solid_in_links(op, boards, cut)
 
-        outside = not op.get("inside") and any(ref.outside_scope is not None for ref in refs)
+        outside = not op.get("inside") and any(self._solid_scope(ref.obj) is not None for ref in refs)
         if not outside and kind != "trim" and len(receivers) == 1 and all(
                 ref.is_body and ref.obj.getParentGeoFeatureGroup() is None for ref in refs):
             self._solid_pd(op, receivers[0], [cutter] if cut else boards[1:])
@@ -424,12 +430,12 @@ class SolidActions:
             names = target_boards[0].Label if len(target_ids) == 1 else "any of the selected targets"
             raise OpError(f"Nothing in {boards[0].Label}'s row overlaps {names}, so there is nothing to cut", about=ids)
 
-        cutter_scope = self.outside_scope(boards[0])
+        cutter_scope = self._solid_scope(boards[0])
         scope_groups = {}
         individual = []
         for tid, hits in hits_by_target:
             tb = self.body(tid)
-            scope = self.outside_scope(tb)
+            scope = self._solid_scope(tb)
             if scope is not None and scope != cutter_scope:
                 scope_groups.setdefault(scope.Name, (scope, [], set()))
                 scope_groups[scope.Name][1].append(tid)
@@ -445,7 +451,7 @@ class SolidActions:
             hit_shapes = [sh for cid, sh in cutter_shapes if cid in hit_set]
             is_whole = True
             for other in all_bodies.values():
-                if other.BodyId in selected or self.outside_scope(other) != scope:
+                if other.BodyId in selected or self._solid_scope(other) != scope:
                     continue
                 oshape = self.world_shape(other)
                 if any(self._solid_overlap(oshape, csh) for csh in hit_shapes):
@@ -519,7 +525,7 @@ class SolidActions:
                 pending.append((tid, tb, owner, hit_ids[0], compound, cut))
             self.doc.recompute()
             consumed = []
-            outside = any(self.board(b).outside_scope is not None for b in boards)
+            outside = any(self._solid_scope(b) is not None for b in boards)
             for tid, tb, owner, first_cid, compound, cut in pending:
                 self._solid_check(dict(op, targets=[first_cid, tid]), cut)
                 result = self._solid_output_body(cut, tb, owner)
@@ -605,14 +611,14 @@ class SolidActions:
         return c
 
     def _solid_part(self, op, boards, cut, outside):
-        scope = self.outside_scope(boards[1]) if outside and cut else None
-        whole_scope = scope is not None and self.outside_scope(boards[0]) != scope and all(
-            self.outside_scope(board) == scope for board in boards[1:])
+        scope = self._solid_scope(boards[1]) if outside and cut else None
+        whole_scope = scope is not None and self._solid_scope(boards[0]) != scope and all(
+            self._solid_scope(board) == scope for board in boards[1:])
         if whole_scope:
             selected = {board.BodyId for board in boards[1:]}
             tool = self.world_shape(boards[0])
             for board in self.bodies().values():
-                if board.BodyId in selected or self.outside_scope(board) != scope:
+                if board.BodyId in selected or self._solid_scope(board) != scope:
                     continue
                 shape = self.world_shape(board)
                 if shape.BoundBox.intersect(tool.BoundBox) and shape.common(tool).Volume > 1e-6:

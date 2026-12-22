@@ -65,3 +65,55 @@ func run() -> void:
 	m.sel.enter_context_of(base)
 	harness._ok("inside the component only the pointed-at solid is picked",
 		m.sel.unit_of(base).bodies == [base] and m.sel.unit_of(piece).bodies == [piece], m.sel.context)
+	await _one_side_or_both()
+
+
+func _one_side_or_both() -> void:
+	"""From outside a mirrored pair a hole, a fillet and a cut are for the side picked; double-clicked in, for both
+	(A11b, I103). Turned from outside, the pair turns as one."""
+	await harness._fresh("mirrorsides", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)) + [{"id": "m1", "type": "mirror",
+		"targets": ["b1"], "new_ids": ["b2"], "group": "a1", "plane": {"point": [150, 0, 0], "normal": [1, 0, 0]}}])
+	var near: String = harness.id("b1")
+	var far: String = harness.id("b2")
+	await harness._view(Vector3(200, 25, 18), -25, -55, 0.9)
+	var volumes := func() -> Array: return [harness._bodies()[near].volume_mm3, harness._bodies()[far].volume_mm3]
+	var last: Array = volumes.call()
+	var only_far := func(now: Array) -> bool: return is_equal_approx(now[0], last[0]) and now[1] < last[1] - 10.0
+	m.set_tool("hole")
+	await harness._drag_to(Vector3(260, 25, 18), 6)
+	harness._ok("Hole over a mirrored pair says it changes this board only, and how to change both sides",
+		m.ui_tip.text.contains("this board only") and m.ui_tip.text.contains("both sides"), m.ui_tip.text)
+	await harness._press()
+	await harness._wait_wave()
+	harness._ok("a hole from outside the pair is in the mirrored side alone", only_far.call(volumes.call()), [last, volumes.call()])
+	last = volumes.call()
+	m.set_tool("fillet")
+	await harness._drag_to(Vector3(260, 0, 18), 6)
+	await harness._press()
+	await harness._type("3\n")
+	await harness._wait_wave()
+	harness._ok("a fillet from outside the pair is on the mirrored side alone", only_far.call(volumes.call()), [last, volumes.call()])
+	last = volumes.call()
+	await harness._rect(Vector3(215, 12, 18), Vector3(235, 32, 18), "20,20")
+	await harness._push(Vector3(225, 22, 18), Vector3(225, 22, 8), "5")
+	await harness._wait_wave()
+	harness._ok("a cut from outside the pair is in the mirrored side alone", only_far.call(volumes.call()),
+		[last, volumes.call(), m.doc.ops.back()])
+	last = volumes.call()
+	m.set_tool("select")
+	await harness._double_click_at(Vector3(30, 25, 18))
+	m.set_tool("hole")
+	await harness._drag_to(Vector3(20, 25, 18), 6)
+	await harness._press()
+	await harness._wait_wave()
+	var both: Array = volumes.call()
+	harness._ok("a hole from inside the pair is in both sides", both[0] < last[0] - 10.0
+		and is_equal_approx(last[0] - both[0], last[1] - both[1]), [last, both, m.sel.context])
+	await harness._key(KEY_ESCAPE)
+	# A separate piece pulled off one side from outside (A61) still lands, on the board it was drawn on.
+	var count: int = harness._shown_ids().size()
+	await harness._rect(Vector3(40, 12, 18), Vector3(60, 32, 18), "20,20")
+	await harness._push(Vector3(50, 22, 18), Vector3(50, 22, 30), "12")
+	await harness._wait_wave()
+	harness._ok("a piece pulled off a mirrored pair from outside is made", harness._shown_ids().size() > count
+		and m.doc.ops.back().type == "new_board", [count, harness._shown_ids(), m.doc.ops.back()])

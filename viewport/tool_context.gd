@@ -338,6 +338,9 @@ class SelectionCapability extends _Capability:
 	func context_assembly() -> String:
 		return _sel.context_assembly()
 
+	func in_mirrored_pair(body: String) -> bool:
+		return _sel.is_mirror_group(_sel.body_assembly.get(body, ""))
+
 	func outside_push_scope(body: String) -> bool:
 		return _sel.outside_push_scope(body)
 

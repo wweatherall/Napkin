@@ -375,7 +375,7 @@ func outside_push_scope(bid: String) -> bool:
 	if unit_of(bid).get("kind", "") == "row": return true
 	var aid: String = body_assembly.get(bid, "")
 	if aid == "": return false   # I103 (3): a loose linked copy has no outside
-	if is_mirror_group(aid): return false   # H524: a mirror's boards have no row or instance to carry an outside piece
+	if is_mirror_group(aid): return true    # each side of a mirrored pair takes an edit of its own (A11b, I103)
 	return body_family.get(bid, "") != "" or assembly_kind.get(aid, "") == "component"
 
 

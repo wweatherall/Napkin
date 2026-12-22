@@ -118,7 +118,8 @@ class MoveActions:
             mirror.Source = self.mirror_input(link, mirror.BodyId)
         set_label(link, instance_label)
         add_props(link, BodyId=bid, SSRole="body", SSArray=slot.Name if slot else "",
-                  SSArrayIndex=index, SSArrayNudge=nudge, SSHidden=bool(getattr(obj, "SSHidden", False)))
+                  SSArrayIndex=index, SSArrayNudge=nudge, SSHidden=bool(getattr(obj, "SSHidden", False)),
+                  SSAssemblyOffset=V())
         if parent := getattr(dfn, "SSPulledFrom", ""):
             add_props(link, SSPulledFrom=parent)
         if asm is not None:
@@ -149,7 +150,9 @@ class MoveActions:
         link.LinkedObject = dfn
         link.Placement = placement
         link.Label = board_label(nid)
-        add_props(link, BodyId=nid, SSRole="body", SSArray=array, SSArrayIndex=index, SSArrayNudge=0.0, SSHidden=False)
+        # Its own offset in its group: a link without one reads and writes its definition's, moving every other copy.
+        add_props(link, BodyId=nid, SSRole="body", SSArray=array, SSArrayIndex=index, SSArrayNudge=0.0, SSHidden=False,
+                  SSAssemblyOffset=V())
         return link
 
     def separate_row_move(self, obj, delta):
@@ -732,10 +735,6 @@ class MoveActions:
             else:
                 piece = self.new_link(sub, pid, placement, array=array, index=index)
                 set_label(piece, label)
-                if row_answers(arr).step == "turn":
-                    # A link answers for its source's properties, so without its own the links to one part share an
-                    # offset from their assemblies; in a turned row each one's differs.
-                    add_props(piece, SSAssemblyOffset=V())
             self._set_or_add(piece, SSArray=array, SSArrayIndex=index, SSArrayNudge=0.0,
                              SSHidden=bool(p.get("hidden", False)))
             if p.get("pulled_from"):

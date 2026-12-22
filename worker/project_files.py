@@ -391,6 +391,7 @@ def _pl_key(pl):
 
 def signature(model, units, shares):
     """{key: (what decides the part file's bytes, what decides where its boards go)}, cheap to compare."""
+    from board_kinds import outside_tip
     from export import shape_fingerprint
     sig = {}
     for key, unit in units.items():
@@ -400,7 +401,9 @@ def signature(model, units, shares):
                     tuple((bid, obj.Label, _fingerprint_in(_world(model, obj), frame), _hidden(obj))
                           for bid, obj in unit["boards"]))
         elif unit["bodies"] and not unit.get("plain"):
-            part = (unit["label"], tuple((b.Name, b.Label, _local_fingerprint(b)) for b in unit["bodies"]))
+            # A board edited from outside isn't its Body alone, so the file holds a plain solid until that's undone.
+            edited = tuple(bid for bid, obj in unit["boards"] if outside_tip(obj) is not None)
+            part = (unit["label"], edited, tuple((b.Name, b.Label, _local_fingerprint(b)) for b in unit["bodies"]))
         else:                                    # plain solids are written where the boards are
             part = (unit["label"], tuple((bid, obj.Label, shape_fingerprint(_world(model, obj)))
                                          for bid, obj in unit["boards"]))

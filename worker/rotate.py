@@ -11,13 +11,14 @@ inside an entered row (I32). `copy` makes one linked copy first, Move's copy by 
 a component), and turns the copy.
 
 A live fit follows a turn of its board or its target (G04): refit reaches the target face at its new angle, a
-valid solid (probes/H370-rotate-fit). Refused, saying why, and leaving nothing behind (G10): a mirror (its
-original turns, and it follows), and a turn after which a fit could no longer reach its face (it would pause:
+valid solid (probes/H370-rotate-fit). A mirror turns its
+plane when its original turns too (`board_turns`); alone, its original turns the mirrored way, as Move moves it (A11b).
+Refused, saying why, and leaving nothing behind (G10): a turn after which a fit could no longer reach its face (it would pause:
 `fit_partner`). A row of Group-command groups is one `App::Placement` holder per board, with copies placed by
 expression: turned whole, its holders move, their Step and Span turn, and each copy turns (`turned_with_row`)."""
 from common import OpError, TOL, V, unit, vec
 import FreeCAD as App
-from board_kinds import is_native_row, is_row, row_host, row_kind
+from board_kinds import is_native_row, is_row, mirror_plane_of, mirror_source_of, row_host
 
 CONTRACTS = [{
     "type": "rotate",
@@ -189,7 +190,8 @@ class RotateActions:
     def rotation_holders_of(self, obj, detach, add):
         bid = obj.BodyId
         if self.board(obj).is_mirror:
-            raise OpError(f"'{bid}' is a mirror: turn its original, and the mirror follows", about=[bid])
+            add(obj, [bid])                  # apply_board_turn: its plane turns with it, or its original for it
+            return
         if getattr(obj, "SSOutsideScope", None) is not None:
             add(None, [bid])                 # an outside piece of a row stays in the row frame, as with Move
             return
@@ -206,9 +208,6 @@ class RotateActions:
                 for row in linked:
                     add(row, [])
                 for board in boards:
-                    if self.board(board).is_mirror:
-                        raise OpError(f"'{board.BodyId}' is a mirror in this row: a row with a mirror in it can't be "
-                                      "turned whole yet", about=[board.BodyId])
                     add(board, [board.BodyId])
                 continue
             members = [o.BodyId for o in self.row_members(arr)]
@@ -231,21 +230,74 @@ class RotateActions:
     def turn_boards(self, targets, centre, axis, angle, detach=False):
         return self.apply_board_turn(targets, turn_placement(centre, axis, angle), detach)
 
+    def board_turns(self, targets, turn, detach):
+        """(what turns and by which turn, the boards that turn with it). A mirror whose original turns too turns its
+        plane. Alone, it stays its original's mirror: the original turns the mirrored way, as Move moves it (A11b)."""
+        holders, moved = self.rotation_holders(targets, detach)
+        turns, queue = {}, [(obj, turn) for obj in holders]
+        names = {obj.Name for obj in holders}
+        for obj, own in queue:
+            if self.board(obj).is_mirror:
+                source = mirror_source_of(obj)
+                if self.row_slot(obj) is None and source.Name not in names and getattr(source, "SSMirrorOf", None) not in moved:
+                    if getattr(source, "SSMirrorOf", ""):
+                        raise OpError(f"'{obj.BodyId}' mirrors a board in a row: turn the two together", about=[obj.BodyId])
+                    plane = App.Matrix()
+                    base, normal = mirror_plane_of(obj)
+                    plane.move(base * -1)
+                    flip = App.Matrix(*[(1.0 if i == j else 0.0) - 2 * normal[i] * normal[j] if i < 3 and j < 3
+                                        else float(i == j) for i in range(4) for j in range(4)])
+                    back = App.Matrix()
+                    back.move(base)
+                    plane = back.multiply(flip).multiply(plane)
+                    others = {}
+                    self.rotation_holders_of(source, False, lambda o, bids: (others.update({o.Name: o}) if o else None,
+                                                                             moved.extend(b for b in bids if b)))
+                    queue += [(o, App.Placement(plane.multiply(own.toMatrix()).multiply(plane))) for o in others.values()]
+                    continue
+            if obj.Name in turns and not turns[obj.Name][1].isSame(own, 1e-9):
+                raise OpError("two mirrors of one board would turn it two ways: turn them with their original",
+                              about=[getattr(obj, "BodyId", "")])
+            turns[obj.Name] = (obj, own)
+        return list(turns.values()), list(dict.fromkeys(moved))
+
+    def turn_mirror_plane(self, mirror, turn):
+        """Turn a mirror's plane; returns where its Base belongs, in its own container."""
+        base, normal = mirror_plane_of(mirror)
+        inward = self.board(mirror).parent_placement.inverse()
+        mirror.Normal = inward.Rotation.multVec(turn.Rotation.multVec(normal))
+        return inward.multVec(turn.multVec(base))
+
     def apply_board_turn(self, targets, turn, detach=False):
         """Apply a world turn with Rotate's holder and live-fit rules."""
         if not targets:
             return []
-        holders, moved = self.rotation_holders(targets, detach)
+        turns, moved = self.board_turns(targets, turn, detach)
+        holders = [obj for obj, _ in turns]
         touched = self.fits_touched(moved)
         rebase = {}
         moving_names = {obj.Name for obj in holders}
-        placed = []                                  # (object, where it belongs), when a row's holders carry others
+        placed = []                                  # (object, its position, where that belongs), when a row's holders carry others
         carried = any(is_row(obj) and not is_native_row(obj) for obj in holders)
-        for obj in holders:
+        in_row = []                                  # a row's mirrored copies: (copy, where it and its original belong)
+        for obj, turn in turns:
             if self.move_attached_piece(obj, turn, moving_names):
                 continue
-            group = self.assembly_of(obj)
+            group = self.assembly_of(self.body(obj.SSSource) if is_row(obj) and not is_native_row(obj) else obj)
             pose = self.assembly_pose(group) if group is not None else None
+            if self.board(obj).is_mirror:
+                there = self.turn_mirror_plane(obj, turn)
+                if self.row_slot(obj) is not None:
+                    motion = list(self.row_motion(obj))
+                    source = motion[-1][0]
+                    in_row.append((obj, [there, *(turn.multVec(self.motion_value(o, path)) for o, path in motion[1:])]))
+                    source.Placement = App.Placement(source.Placement.Base, turn.Rotation.multiply(source.Placement.Rotation))
+                    continue
+                placed.append((obj, "Base", there, pose))
+                self.shift_group_member(obj, "Base", there - obj.Base, pose)
+                if pose is not None and getattr(group, "SSAnchor", "") in moved:
+                    rebase[group.Name] = group
+                continue
             before = App.Placement(obj.Placement)
             after = turn.multiply(before)
             if is_row(obj) and not is_native_row(obj):
@@ -254,12 +306,17 @@ class RotateActions:
                         setattr(obj, prop, turn.Rotation.multVec(getattr(obj, prop)))
             else:
                 obj.Placement = App.Placement(before.Base, after.Rotation)
-            placed.append((obj, after.Base, pose))
+            placed.append((obj, "Placement.Base", after.Base, pose))
             self.shift_group_member(obj, "Placement.Base", after.Base - before.Base, pose)
             if pose is not None and getattr(group, "SSAnchor", "") in moved:
                 rebase[group.Name] = group
         if carried:
             self.settle_carried(placed)
+        for obj, there in in_row:                    # their offsets from the row are numbers in the formula: written again
+            arr, nudge = self.row_slot(obj), obj.SSArrayNudge
+            step = V(arr.Step)
+            slot = self.row_position(arr) + step * (obj.SSArrayIndex + nudge / max(step.Length, 1e-12))
+            self.array_follow(obj, arr, obj.SSArrayIndex, [p - slot for p in there], nudge)
         if rebase:
             self.doc.recompute()
             for group in rebase.values():
@@ -273,13 +330,13 @@ class RotateActions:
         holder has moved, give each of those the offset that stands it where it belongs."""
         for _ in range(len(placed) + 1):
             self.doc.recompute()
-            off = [(obj, base - obj.Placement.Base, pose) for obj, base, pose in placed
-                   if (base - obj.Placement.Base).Length > 1e-7]
+            off = [(obj, path, there - self.motion_value(obj, path), pose) for obj, path, there, pose in placed
+                   if (there - self.motion_value(obj, path)).Length > 1e-7]
             if not off:
                 return
-            for obj, amount, pose in off:
-                self.shift_group_member(obj, "Placement.Base", amount, pose)
-        raise OpError("this row can't be turned whole", about=[o.BodyId for o, _, _ in off if hasattr(o, "BodyId")])
+            for obj, path, amount, pose in off:
+                self.shift_group_member(obj, path, amount, pose)
+        raise OpError("this row can't be turned whole", about=[o.BodyId for o, *_ in off if hasattr(o, "BodyId")])
 
     def fits_touched(self, moved):
         """Live fits whose fitted board or target turns without the other, with their pre-turn face reference."""

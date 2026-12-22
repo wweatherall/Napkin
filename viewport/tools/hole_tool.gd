@@ -312,7 +312,7 @@ func commit(t: Dictionary) -> Dictionary:
 		var piece := {"tris": tris, "style": "cut", "line_color": Palette.DRAFT_EDGE, "body_id": "", "replace": false,
 			"volume_mm3": hole_volume(sp, length)}
 		pieces.append(piece)
-		for sibling in ctx.view.linked_push_geometry(t.body, tris):
+		for sibling in [] if op.get("outside", false) else ctx.view.linked_push_geometry(t.body, tris):
 			var copy := piece.duplicate()
 			copy.tris = sibling
 			pieces.append(copy)

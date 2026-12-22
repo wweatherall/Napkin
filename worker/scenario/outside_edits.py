@@ -79,10 +79,11 @@ def volumes(s):
     return {bid: s.model.world_shape(obj).Volume for bid, obj in s.model.bodies().items()}
 
 
-def check_kind(ctx, kind, base, *, pair=False, turned=False, row=True):
-    """Each edit on `rail2` from outside, against the same edit from inside; then each change of the row."""
+def check_kind(ctx, kind, base, *, pair=False, turned=False, row=True, mirror_x=None, more_edits=None, more_after=()):
+    """Each edit on `rail2` from outside, against the same edit from inside; then each change of the row. `mirror_x`: the
+    two boards mirror each other across that x, and either may be the original."""
     ids = PAIR_IDS if pair else IDS
-    ids = ids if row else ids[:4]
+    ids = ids if row else ids[:4 if pair else 2]
     family = [*ids, "rail4", "cap4"]
 
     def sync(s, ops):
@@ -97,17 +98,20 @@ def check_kind(ctx, kind, base, *, pair=False, turned=False, row=True):
         ctx.check(f"the {kind} is made", not bad and sorted(s.model.bodies()) == sorted(ids), bad)
         if bad:
             return
-        for what, more, stays in afterwards(pair, turned, row):
+        for what, more, stays in [*afterwards(pair, turned, row), *more_after]:
             bad = sync(s, base + more)
             if bad:
                 print(f"NOTE a {kind}, {what}: refused even without an outside edit: {bad}", flush=True)
             else:
                 changes.append((what, more, stays, volumes(s)))
         sync(s, base)
-        first, copy = (s.model.board(s.model.body(b)).world_placement for b in ("rail", "rail2"))
-        there = copy.multiply(first.inverse())
-        at = lambda *p: [round(c, 9) for c in there.multVec(App.Vector(*p))]
-    for name, edit in edits("rail2", at).items():
+        if mirror_x is not None:
+            at = lambda x, y, z: [2 * mirror_x - x, y, z]
+        else:
+            first, copy = (s.model.board(s.model.body(b)).world_placement for b in ("rail", "rail2"))
+            there = copy.multiply(first.inverse())
+            at = lambda *p: [round(c, 9) for c in there.multVec(App.Vector(*p))]
+    for name, edit in {**edits("rail2", at), **(more_edits("rail2", at) if more_edits else {})}.items():
         edit = dict(edit, id="e", outside=True)
         title = f"{name} on one copy of a {kind}"
         with closing(Session(str(Path(ctx.TESTDIR) / f"{slug}-{name.replace(' ', '-')}.FCStd"), fresh=True)) as s, \
@@ -124,7 +128,7 @@ def check_kind(ctx, kind, base, *, pair=False, turned=False, row=True):
             if bad:
                 continue
             ctx.check(f"{title}: the picked copy alone changes",
-                      inside > 1 and lost["rail2"] > 1 and all(abs(v) < 1e-3 for b, v in lost.items() if b != "rail2"), lost)
+                      abs(inside) > 1 and lost["rail2"] * inside > 0 and all(abs(v) < 1e-3 for b, v in lost.items() if b != "rail2"), lost)
             one = s.model.world_shape(s.model.body("rail2"))
             ctx.check(f"{title}: exactly as the same edit from inside", one.cut(shared).Volume + shared.cut(one).Volume < 0.05,
                       (one.cut(shared).Volume, shared.cut(one).Volume))

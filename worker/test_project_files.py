@@ -129,6 +129,21 @@ note = pf.write_project(s)
 check("moving a part rewrites only the Assembly", note["written"] == ["Bench.FCStd"], note)
 check("...and the Assembly follows", not assembly_matches(s)[0])
 
+face = lambda body: next(f for f in s.model.world_shape(s.model.body(body)).Faces if f.normalAt(0, 0).z > 0.99)
+middle = lambda body: list(face(body).CenterOfMass)
+one_side = [dict(id='h' + b, type='hole', face=dict(body=b, normal=[0, 0, 1], point=middle(b)), center=middle(b), diameter=d,
+                 outside=True) for b, d in (('turned', 8), ('turned_m', 12))]
+s.sync([dict(o, group='pair') if o['id'] == 'mi' else o for o in ops] + one_side)
+s.save()
+pf.write_project(s)
+check("each side of a mirrored pair is written with the hole drilled in it alone",
+      all(e['status'] == 'ok' for e in s.status()) and not assembly_matches(s)[0]
+      and s.model.world_shape(s.model.body('turned')).Volume > s.model.world_shape(s.model.body('turned_m')).Volume + 1, (s.status()[-2:], assembly_matches(s)[0]))
+s.sync(ops + [dict(id='mv', type='move', targets=['leg2'], vector=[0, 50, 0])])
+s.save()
+pf.write_project(s)
+check("...and without it once that is undone", not assembly_matches(s)[0], assembly_matches(s)[0])
+
 with open(os.path.join(folder, "parts", "tall.FCStd"), "ab") as f:      # someone edits it outside Napkin
     f.write(b"\0")
 check("a change made outside Napkin is noticed", pf.changed_outside(folder) == ["parts/tall.FCStd"],

@@ -133,6 +133,12 @@ class Frame:
                 d = s[1].Rotation.multVec(d)
         return d
 
+    def back(self):
+        """The same steps undone: a board's own frame -> world."""
+        out = Frame()
+        out.steps = [s if s[0] == "mirror" else ("into", s[1].inverse()) for s in reversed(self.steps)]
+        return out
+
     def shape(self, sh):
         sh = sh.copy()
         for s in self.steps:

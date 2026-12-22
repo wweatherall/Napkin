@@ -1174,6 +1174,7 @@ func _follower_checks() -> void:
 	await harness._fresh("push_follow_mirror", mir_ops)
 	await harness._view(Vector3(100, 40, 9), 45, -25, 2.5)
 	var mb2 := harness.id("b2")
+	m.sel.enter_context_of(mb2)
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(100, 40, 9), 6); await harness._press()
 	await harness._drag_to(Vector3(115, 40, 9), 6)
@@ -1182,9 +1183,22 @@ func _follower_checks() -> void:
 	await harness._type("15\n")
 	var mir_draft := _draft_bounds(mb2)
 	await harness._wait_wave()
-	harness._ok("G19: pushing a mirrored board previews and drafts its mirror peer as FreeCAD does",
+	harness._ok("G19: pushing a mirrored board from inside its pair previews and drafts its mirror peer as FreeCAD does",
 		mir_preview and _b_close(mir_draft, [285, 0, 0, 400, 80, 18]) and _b_close(mir_draft, harness._bbox(mb2)),
 		[mir_preview, mir_draft, harness._bbox(mb2)])
+	m.undo()
+	await harness._wait_wave()
+	m.sel.leave_context()
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(100, 40, 9), 6); await harness._press()
+	await harness._drag_to(Vector3(115, 40, 9), 6)
+	m.tools.push._preview_push(15.0)
+	var alone_preview := _overlay_has(Vector3(285, 0, 0))
+	await harness._type("15\n")
+	await harness._wait_wave()
+	harness._ok("from outside the pair a push previews and grows the side picked alone", not alone_preview
+		and _b_close(harness._bbox(harness.id("b1")), [0, 0, 0, 115, 80, 18]) and _b_close(harness._bbox(mb2), [300, 0, 0, 400, 80, 18]),
+		[alone_preview, harness._bbox(harness.id("b1")), harness._bbox(mb2)])
 
 	# 4. Pushing an array member inside and outside
 	var row_ops := [

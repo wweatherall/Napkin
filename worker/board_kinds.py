@@ -420,7 +420,7 @@ def outside_scope_of(obj):
     owner = obj.getParentGeoFeatureGroup() if hasattr(obj, "getParentGeoFeatureGroup") else None
     if is_component(owner):
         return owner
-    return obj if obj.TypeId == "App::Link" else None
+    return obj if obj.TypeId == "App::Link" or in_mirrored_pair(obj) else None
 
 
 def single_board_tip(obj):
@@ -443,6 +443,30 @@ def mirror_source_of(mirror):
         name = next((e["parts"][0]["body_name"] for e in entries if e.get("parts")), "")
         return s.Document.getObject(name) if name else s
     return s.LinkedObject if getattr(s, "SSRole", "") == "mirror-placed-source" else s
+
+
+def in_mirrored_pair(obj):
+    """A mirrored board, or one a mirrored board reads: from outside, each side takes an edit of its own (A11b, I103)."""
+    if obj.TypeId == "Part::Mirroring":
+        return True
+    readers = list(obj.InList)
+    for reader in readers:
+        if reader.TypeId == "Part::Mirroring" and getattr(reader, "SSRole", "") == "body":
+            return True
+        if getattr(reader, "SSRole", "") in ("mirror-input", "mirror-placed-source"):
+            readers += reader.InList
+    return False
+
+
+def mirror_chain(obj):
+    """(the mirrors from `obj` down to its original, the placed Body or link the last one reads)."""
+    mirrors = []
+    while getattr(obj, "TypeId", "") == "Part::Mirroring":
+        mirrors.append(obj)
+        obj = obj.Source
+        if getattr(obj, "SSRole", "") == "mirror-input":
+            obj = obj.Links[0]
+    return mirrors, obj
 
 
 def mirror_plane_of(mirror):

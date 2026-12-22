@@ -71,7 +71,7 @@ class VisibilityActions:
         for obj in self.doc.Objects:
             if is_board(obj) or is_deleted(obj):
                 want = is_board(obj) and not bool(getattr(obj, "SSHidden", False))
-                tip = outside_tip(obj) if self.board(obj).is_link else None
+                tip = outside_tip(obj)
                 scope = getattr(obj, "SSOutsideScope", None)
                 self.show_outside_result(obj, tip, want and (scope is None or not row_answers(scope).piece_stacks))
             elif is_component(obj):

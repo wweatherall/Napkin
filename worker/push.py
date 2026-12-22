@@ -262,6 +262,8 @@ class PushActions:
 
     def _resolve_push_target(self, tgt, shape=None):
         """Resolve a push_pull or new_board target dict into (world_face, n, on, pl, geom)."""
+        if "held" in tgt:                            # an outside cut or pull going back on its copy (outside.py)
+            return (*tgt["held"], None, False, None)
         if "rect" in tgt:
             pl = self.rect_obj(tgt["rect"])
             if pl is None:
@@ -1290,15 +1292,15 @@ class PushActions:
         base.Visibility = piece.Visibility = False
         result.Visibility = True
 
-    def _tie_outside_to_floor(self, tool, scope, direction, ref, depth):
-        point = vec(ref["point"])
-        if vec(ref["normal"]).dot(direction) > -NORMAL_TOL:
+    def _tie_outside_to_floor(self, tool, scope, direction, side, ref, depth):
+        point = side.pt(vec(ref["point"]))
+        if side.dir(vec(ref["normal"])).dot(direction) > -NORMAL_TOL:
             return
         for feature in reversed(self.outside_features(scope)):
-            if feature.TypeId != "Part::Cut" or is_outside_edit(feature):
+            if feature.TypeId != "Part::Cut":
                 continue
-            previous = feature.Tool
-            if getattr(previous, "SSThrough", False):
+            previous = self.plain_tool(feature.Tool)
+            if previous.TypeId != "Part::Extrusion" or getattr(previous, "SSThrough", False):
                 continue
             shape = self._native_world_shape(previous)
             for face in shape.Faces:
@@ -1343,19 +1345,27 @@ class PushActions:
         direction = normal if distance > 0 else -normal
         if distance < 0 and row_answers(scope).native:
             distance = -self._row_cut_depth(scope, target, world_face, direction, -distance, reach=op.get("reach"))
-        pose = self._board_pose(world_face, direction, None, None, {})
+        side = self.mirror_frame(target)             # a mirrored side's tool is made on the original's side
+        site = self.mirror_site(target) or frame
+        along = side.dir(direction)
+        if side.steps:
+            world_face = side.shape(world_face)
+        pose = self._board_pose(world_face, along, None, None, {})
         sketch = self.doc.addObject("Sketcher::SketchObject", "OutsideProfile")
         set_label(sketch, "Row cut sketch" if distance < 0 else "Row pull sketch")
         sketch.Placement = pose
         self._add_face_wires_to_sketch(sketch, world_face)
-        self.follow_frame(sketch, frame, pose)
-        tool = self.extrusion(sketch, direction, distance, "Row cut tool" if distance < 0 else "Row pull tool")
+        self.follow_frame(sketch, site, pose)
+        tool = self.extrusion(sketch, along, distance, "Row cut tool" if distance < 0 else "Row pull tool")
         tool.DirMode = "Normal"
         if op.get("through") and distance < 0:
             self.follow_through(tool, target, direction, abs(distance))
         elif op.get("to_face") is not None:
-            self._tie_outside_to_floor(tool, scope, direction, op["to_face"], abs(distance))
-        result = self._stack_outside_tool(scope, frame, base, tool, distance < 0, op["id"])
+            self._tie_outside_to_floor(tool, scope, along, side, op["to_face"], abs(distance))
+        result = self._stack_outside_tool(scope, frame, base, self.reflected_tool(tool, target), distance < 0, op["id"])
+        tool.Visibility = sketch.Visibility = False
+        if scope == target and not self.board(target).is_link:
+            self.remember_push(result, op, target, distance < 0)
         if loose and profile is not None:
             self._remove_loose_drawing(profile)
         self.doc.recompute()
@@ -1376,7 +1386,9 @@ class PushActions:
         result.Refine = True
         add_props(result, SSRole="outside-feature", SSOp=oid)
         self._tag_outside_scope(result, scope)
-        base.Visibility = tool.Visibility = tool.Base.Visibility = False
+        base.Visibility = tool.Visibility = False
+        if hasattr(tool, "Base") and tool.TypeId == "Part::Extrusion":
+            tool.Base.Visibility = False
         result.Visibility = True
         return result
 
@@ -1560,6 +1572,8 @@ class PushActions:
         return [target.BodyId for target in targets]
 
     def _target_body_hint(self, tgt):
+        if "held" in tgt:
+            return tgt["held"][2]
         if "face" in tgt:
             return tgt["face"]["body"]
         if "rect" in tgt:
@@ -1627,7 +1641,7 @@ class PushActions:
             if unwrapped is not None:
                 unwrapped[0].Tip = unwrapped[2]
                 self.doc.recompute()
-            if d < 0 and target_ref.is_link:
+            if d < 0 and target_ref.outside_scope == target and "held" not in tgt:
                 targets = self._component_cut_members(target, world_face, n * d, upstream=False, reach=reach)
                 if len(targets) > 1 and all(self.board(member).outside_scope == member for member in targets):
                     changed = []

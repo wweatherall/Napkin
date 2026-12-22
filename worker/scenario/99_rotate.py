@@ -3,8 +3,9 @@
 A board 90 degrees about a vertical axis lands exact; a tilt about a red axis; a drawing turns with its sketch; an
 Option copy is a link that turns alone and follows later edits of its original; a row member turns its whole
 row (the LinearPattern's Body); inside an entered row (`detach`) a station leaves and turns alone; an assembly
-turns about one centre. A fit follows a turn of its board or target (G04); a mirror, and a turn after which a fit
-can't reach its face, are refused, leaving nothing behind (G10).
+turns about one centre. A fit follows a turn of its board or target (G04); a mirrored pair turns together, and a
+mirror turned alone turns its original the mirrored way (A11b); a turn after which a fit can't reach its face is refused,
+leaving nothing behind (G10).
 Undo, reopen (vertices to 1e-6 mm) and undo after reopen (the journal) bring back the old Placement."""
 import math
 
@@ -155,11 +156,23 @@ def run(ctx):
     # 6. Refusals leave nothing behind (G10).
     mirror = ONE + [{"id": "ro_m", "type": "mirror", "targets": ["ro_one"], "new_ids": ["ro_mirror"], "group": "ro_mg",
                      "plane": {"point": [20500, 0, 0], "normal": [1, 0, 0]}}]
-    ctx.step("rotate: a mirror is refused, saying why", FIX + mirror
-             + [_rotate("ro_t", ["ro_mirror"], (20500, 0, 0), (0, 0, 1), 90)], lambda st, a, b: [
-        ok(st[:-1], len(mirror)),
-        ("refused, saying why", st[-1]["status"] != "ok" and "turn its original" in (st[-1].get("message") or ""), st[-1]),
-        ("nothing turned", b["boards"]["ro_one"]["box"] == (20000, 0, 0, 20200, 100, 18), b["boards"]["ro_one"])])
+    boxes = lambda b: [b["boards"][k]["box"] for k in ("ro_one", "ro_mirror")]
+    ctx.step("rotate: a mirrored pair turns together", FIX + mirror
+             + [_rotate("ro_t", ["ro_one", "ro_mirror"], (20500, 0, 0), (0, 0, 1), 90)], lambda st, a, b: [
+        ok(st, len(mirror) + 1),
+        ("both a quarter turn round, its plane with them", boxes(b) ==
+         [(20400, -500, 0, 20500, -300, 18), (20400, 300, 0, 20500, 500, 18)], boxes(b))])
+    ctx.step("rotate: a mirror alone turns its original the mirrored way", FIX + mirror
+             + [_rotate("ro_t", ["ro_mirror"], (20800, 0, 0), (0, 0, 1), 90)], lambda st, a, b: [
+        ok(st, len(mirror) + 1),
+        ("the mirror turned, its original as its reflection", boxes(b) ==
+         [(20200, 0, 0, 20300, 200, 18), (20700, 0, 0, 20800, 200, 18)], boxes(b))])
+    flipped = ONE + [{"id": "ro_m", "type": "mirror", "targets": ["ro_one"], "replace": True,
+                      "plane": {"point": [20500, 0, 0], "normal": [1, 0, 0]}}]
+    ctx.step("rotate: a flipped board turns", FIX + flipped
+             + [_rotate("ro_t", ["ro_one"], (20800, 0, 0), (0, 0, 1), 90)], lambda st, a, b: [
+        ok(st, len(flipped) + 1),
+        ("a quarter turn round", b["boards"]["ro_one"]["box"] == (20700, 0, 0, 20800, 200, 18), b["boards"]["ro_one"]["box"])])
 
     fitted = (_board("rof", "ro_shelf", (24000, 0, 100), (300, 100)) + _board("ros", "ro_side", (24400, 0, 0), (18, 100), 400)
               + [{"id": "ro_fit", "type": "fit", "body": "ro_shelf", "target_body": "ro_side", "axis": 0,

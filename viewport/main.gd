@@ -635,8 +635,10 @@ func _update_tip(screen: Vector2) -> void:
 	if tools[tool].edits_from_outside() and sel.outside_push_scope(body):
 		# From outside its row an edit lands on this board only (I103, I124, A73): say how to reach every copy.
 		if sel.siblings_of(body).size() > 0:
-			txt += ("\n" if txt != "" else "") + "%s this board only · double-click into the row to %s every copy" % (
-				["adds to", "add to"] if tool == "push" else ["changes", "change"])
+			var paired := sel.is_mirror_group(sel.body_assembly.get(body, ""))
+			txt += ("\n" if txt != "" else "") + "%s this board only · double-click into the %s to %s %s" % [
+				"adds to" if tool == "push" else "changes", "mirrored pair" if paired else "row",
+				"add to" if tool == "push" else "change", "both sides" if paired else "every copy"]
 		body = ""
 	var n := sel.siblings_of(body).size()
 	if n > 0:
