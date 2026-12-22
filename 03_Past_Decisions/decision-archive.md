@@ -606,6 +606,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T536 | Briefs name the files a job really changes: automatic pairs, and script vs Sonnet vs co... | Done |
 | T538 | A rectangle, circle or polygon drawn on a board's face splits the face as Line's lines ... | Done |
 | T541 | Grouped Undo, finished: a clicked Trim with several cutters is one Undo step, and group... | Done |
+| T542 | Drawing set, second pass: every cut-list row on the sheets, mortise positions say where... | Done |
 
 ## Details
 

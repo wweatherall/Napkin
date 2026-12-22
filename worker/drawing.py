@@ -32,6 +32,7 @@ from drawing_sheets import (
     part_view_entry,
     place_techdraw_view,
     read_units,
+    render_continuation_sheets,
     render_part_sheet,
     render_title_block,
     short_id,
@@ -304,7 +305,10 @@ def dim_v(y0, y1, x, text, ext_from=None):
         tick = 3.5
         parts.append(f'<line x1="{num(x)}" y1="{num(lo - tick)}" x2="{num(x)}" y2="{num(lo)}" class="dim" marker-end="url(#a)"/>')
         parts.append(f'<line x1="{num(x)}" y1="{num(hi + tick)}" x2="{num(x)}" y2="{num(hi)}" class="dim" marker-end="url(#a)"/>')
-        parts.append(f'<text x="{num(x)}" y="{num(lo - tick - 1.2)}" class="dt" font-size="2.6" text-anchor="middle">{escape(txt)}</text>')
+        if lo - tick - 1.2 < 14.0:
+            parts.append(f'<text x="{num(x - 1.4)}" y="{num((lo + hi) / 2 + 0.9)}" class="dt" font-size="2.6" text-anchor="end">{escape(txt)}</text>')
+        else:
+            parts.append(f'<text x="{num(x)}" y="{num(lo - tick - 1.2)}" class="dt" font-size="2.6" text-anchor="middle">{escape(txt)}</text>')
         return "".join(parts)
     parts.append(f'<line x1="{x}" y1="{y0}" x2="{x}" y2="{y1}" class="dim" marker-start="url(#a)" marker-end="url(#a)"/>')
     xm, ym = x - 1.2, (y0 + y1) / 2
@@ -321,15 +325,15 @@ L, D, Ht = X1 - X0, Y1 - Y0, Z1 - Z0
 # cut list: group truly identical boards (name, size, material, AND shape signature)
 material_names = {entry["key"]: entry["name"] for entry in library()}
 rows = group_parts(bodies, material_names, part_views)
-total_sheets = 1 + len(rows)
 
 # per-part views matching the cut list (accepts rich part_views dicts or legacy SVG strings)
-part_cards = []
+part_cards_all = []
 for idx, r in enumerate(rows, 1):
     vis_id = next((bid for bid in r["ids"].split() if part_view_entry(part_views, bid).get("iso")), "")
     if vis_id:
-        part_cards.append((idx, r, part_view_entry(part_views, vis_id)["iso"]))
-part_cards = part_cards[:6]
+        part_cards_all.append((idx, r, part_view_entry(part_views, vis_id)["iso"]))
+part_cards = part_cards_all[:6]
+overflow_cards = part_cards_all[6:]
 per_row = max(1, int((RX - 26 + CARD_GAP) // (CARD_MIN_W + CARD_GAP)))
 card_rows = -(-len(part_cards) // per_row)                       # ceil; 0 with no cards
 card_cols = -(-len(part_cards) // card_rows) if card_rows else 0  # rows as even as they go
@@ -343,7 +347,8 @@ def arrange(s):
     tc = (0.0, -(Ht / 2 + D / 2) * s - gap)
     rc = ((L / 2 + D / 2) * s + gap, 0.0)
     f, t, r = (paper_box(views[n], *c, s) for n, c in (("Front", fc), ("Top", tc), ("Right", rc)))
-    box = (min(f[0], t[0]) - 14, max(f[1], t[1], r[1]) + 4, t[2] - 7, max(f[3] + 26, r[3] + 18))
+    top_pad = 13 if D * s < 10 else 7
+    box = (min(f[0], t[0]) - 14, max(f[1], t[1], r[1]) + 4, t[2] - top_pad, max(f[3] + 26, r[3] + 18))
     return fc, tc, rc, box, f[3]
 
 
@@ -444,13 +449,17 @@ for idx, r in enumerate(rows[:shown_rows], 1):
     y += 5
 if shown_rows < len(rows):
     more = len(rows) - shown_rows
-    g.append(f'<text x="{num(tx)}" y="{num(y)}" class="td">+ {more} more row{"s" if more > 1 else ""}: see the cut list CSV</text>')
+    g.append(f'<text x="{num(tx)}" y="{num(y)}" class="td">+ {more} more row{"s" if more > 1 else ""}: see sheet 2</text>')
     y += 5
+
+overflow_rows = list(enumerate(rows[shown_rows:], shown_rows + 1))
 
 if part_cards:
     py0 = fy1 + 29
     card_w = min(44.0, (RX - 26 - CARD_GAP * (card_cols - 1)) / card_cols)
-    g.append(f'<text x="16" y="{num(py0)}" class="vl">PARTS (NTS)</text>')
+    cards_title = (f"PARTS (NTS, 1–{len(part_cards)} of {len(part_cards_all)}; rest on sheet 2)"
+                   if overflow_cards else "PARTS (NTS)")
+    g.append(f'<text x="16" y="{num(py0)}" class="vl">{escape(cards_title)}</text>')
     for ci, (idx, r, psvg) in enumerate(part_cards):
         cx0 = 16 + (ci % card_cols) * (card_w + CARD_GAP)
         cy0 = py0 + 3 + (ci // card_cols) * (card_h + CARD_GAP)
@@ -474,6 +483,28 @@ g.append(f'<text x="{num(tx)}" y="{num(sy + 5)}" class="td">{ok}/{len(ops)} ops 
 for i, o in enumerate(failed):
     msg = escape(str(o.get("message", ""))[:70])
     g.append(f'<text x="{num(tx)}" y="{num(sy + 10 + i * 4.5)}" class="err">FAILED {short_id(o["id"])}: {msg}</text>')
+
+# Continuation sheet(s) for overflow cut-list rows and overflow part cards (every row & card is on paper).
+cont_sheets = []
+if overflow_rows or overflow_cards:
+    # First pass to count continuation sheets so total_sheets is exact on every sheet's title block.
+    probe_cont = render_continuation_sheets(
+        overflow_rows, overflow_cards, 2, 1,
+        paper_name=PAPER_NAME, w=W, h=H,
+        model_name=display_title, source_name=os.path.basename(model_path),
+        rev=journal.get("rev", "?"), units_spec=units_spec,
+        extents_fn=extents,
+    )
+    total_sheets = 1 + len(probe_cont) + len(rows)
+    cont_sheets = render_continuation_sheets(
+        overflow_rows, overflow_cards, 2, total_sheets,
+        paper_name=PAPER_NAME, w=W, h=H,
+        model_name=display_title, source_name=os.path.basename(model_path),
+        rev=journal.get("rev", "?"), units_spec=units_spec,
+        extents_fn=extents,
+    )
+else:
+    total_sheets = 1 + len(rows)
 
 # title block (clean model name, auto-wrapped/shrunk title, clipped source name, sheet counter, model units)
 tb = render_title_block(
@@ -505,19 +536,20 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="{num(W)}mm" height="{nu
 {tb}
 </svg>'''
 
-# Sheet 2..N: one dimensioned sheet per unique part with its quantity (D05, T462)
+# Dimensioned sheet per unique part with its quantity (D05, T462)
 part_sheets = []
+part_start = 2 + len(cont_sheets)
 for idx, r in enumerate(rows, 1):
     vis_id = next((bid for bid in r["ids"].split() if part_view_entry(part_views, bid)), "")
     part_sheets.append(render_part_sheet(
-        r, idx, idx + 1, total_sheets,
+        r, idx, part_start + idx - 1, total_sheets,
         paper_name=PAPER_NAME, w=W, h=H,
         model_name=display_title, source_name=os.path.basename(model_path),
         rev=journal.get("rev", "?"), units_spec=units_spec,
         part_entry=part_view_entry(part_views, vis_id) if vis_id else None,
         extents_fn=extents, place_fn=place,
     ))
-all_sheets = [svg] + part_sheets
+all_sheets = [svg] + cont_sheets + part_sheets
 
 
 def write_with_qt(svg_path, pdf_path, png_path):

@@ -117,7 +117,7 @@ def _run_jointed_frame_check(ctx):
                   "shape not shown" not in tenon_svg and "Tenon (" in tenon_svg and '4"' in tenon_svg)
         ctx.check("jointed frame: mortised stile sheet shows dashed hidden lines and two mortises",
                   "shape not shown" not in stile_svg and "stroke-dasharray=" in stile_svg
-                  and stile_svg.count("Mortise @") == 2)
+                  and stile_svg.count("from left end to near edge") == 2)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

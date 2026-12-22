@@ -926,11 +926,14 @@ def _detect_part_joints(local_shape, L, W, T):
             # Require at least 3 faces (a recess / mortise / dado) to avoid stray split-plane edges.
             if len(comp) < 3:
                 continue
+            through_y = abs(y0) < tol and abs(y1 - W) < tol
+            through_z = abs(z0) < tol and abs(z1 - T) < tol
             joints.append({
                 "kind": "mortise",
                 "x0": round(x0, 2), "x1": round(x1, 2),
                 "y0": round(y0, 2), "y1": round(y1, 2),
                 "z0": round(z0, 2), "z1": round(z1, 2),
+                "through": bool(through_y or through_z),
             })
 
     joints.sort(key=lambda j: (0 if j["kind"] == "tenon" else 1, j["x0"], j["y0"], j["z0"]))

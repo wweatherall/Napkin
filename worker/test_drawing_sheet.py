@@ -329,7 +329,8 @@ dims = [t for c, t in texts if c == "dt"]
 check("dimensions: length, height, depth (top and right views), seat height, first leg's offset",
       dims == ["600", "449", "400", "400", "430", "40"], dims)
 check("view labels and the isometric's note", [t for c, t in texts if c == "vl"]
-      == ["FRONT", "TOP", "RIGHT", "ISOMETRIC (NTS)", "CUT LIST (mm, finished size)", "PARTS (NTS)", "OPS"],
+      == ["FRONT", "TOP", "RIGHT", "ISOMETRIC (NTS)", "CUT LIST (mm, finished size)",
+          "PARTS (NTS, 1–6 of 7; rest on sheet 2)", "OPS"],
       [t for c, t in texts if c == "vl"])
 check("ops box: 1 of 5 ok, the revision, three failures with short IDs, the message cut at 70 and escaped",
       [t for c, t in texts if c == "err"] == ["FAILED pp2: no face " + "x" * 62, "FAILED pp3: a < b & c",
@@ -535,8 +536,8 @@ if d:
           ok is True and log[:6] == [("app", ["drawing", "-platform", "offscreen"]),
                                      ("pdf", "q.pdf"), ("page", QPageSize(QSizeF(279.4, 215.9), "mm")),
                                      ("margins", QMarginsF(0, 0, 0, 0)), ("dpi", 300), ("begin", "pdf")]
-          and log.count(("newPage",)) == 7
-          and log.count(("render",)) == 9
+          and log.count(("newPage",)) == 8
+          and log.count(("render",)) == 10
           and log[-7:] == [("load", "svg>"), ("image", 2400, 1855, "rgb32"), ("fill", QColor("white")),
                            ("begin", "png"), ("render",), ("end", "png"), ("save", "q.png")], log)
     log.clear()
@@ -588,7 +589,7 @@ qlog = []
 qt = fake_qt(qlog)[0]
 _, err, said = run_drawing([out, model], qt=qt)
 check("with no CairoSVG, Qt renders all four outputs", err is None and ("render",) in qlog
-      and said.strip() == "DRAWING: wrote drawing.pdf (8 sheets), drawing.png, drawing.svg and cutlist.csv"
+      and said.strip() == "DRAWING: wrote drawing.pdf (9 sheets), drawing.png, drawing.svg and cutlist.csv"
       and all(os.path.exists(os.path.join(out, n)) for n in OUTPUTS), (err, said))
 
 before = files(dest), open(dest_pdf, "rb").read()
@@ -603,7 +604,7 @@ check("no renderer with a destination fails and leaves the destination's files a
       and (files(dest), open(dest_pdf, "rb").read()) == before and os.path.exists(os.path.join(out, "drawing.svg")), err)
 _, err, said = run_drawing([out, model, ""], cairo=FakeCairo())
 check("an empty destination argument means no export", err is None
-      and said.strip() == "DRAWING: wrote drawing.pdf (8 sheets), drawing.png, drawing.svg and cutlist.csv", (err, said))
+      and said.strip() == "DRAWING: wrote drawing.pdf (9 sheets), drawing.png, drawing.svg and cutlist.csv", (err, said))
 for name, cairo in (("an invalid PDF", FakeCairo(pdf=b"%PDF- broken")), ("an invalid PNG", FakeCairo(png=b"nope"))):
     _, err, said = run_drawing([out, model, dest], cairo=cairo)
     check(f"a renderer that writes {name} fails the run and clears every scratch output",
@@ -757,8 +758,8 @@ long_cells = [(t.text, float(t.get("y")), t.get("class")) for t in long_svg.iter
 more = [(t, y) for t, y, _ in long_cells if t.startswith("+ ")]
 ops_y = max([y for t, y, _ in long_cells if t.startswith("FAILED") or "ops ok" in t] or [999])
 shown = [t for t, _, c in long_cells if c == "td" and t.startswith("#") and t[1:].isdigit()]
-check("40 rows on Letter: the rows that fit, '+ N more rows: see the cut list CSV', the ops above the title block",
-      len(long_rows) == 40 and more == [("+ 34 more rows: see the cut list CSV", 137.0)] and len(shown) == 6
+check("40 rows on Letter: the rows that fit, '+ N more rows: see sheet 2', the ops above the title block",
+      len(long_rows) == 40 and more == [("+ 34 more rows: see sheet 2", 137.0)] and len(shown) == 6
       and ops_y == 167.0, (err, len(shown), more, ops_y))
 
 
