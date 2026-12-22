@@ -517,7 +517,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T549 | A normal FreeCAD save of an open model should update Napkin's model, not become a branc... | On the board (H774) |
 | T550 | Small likely bugs from the simplification survey: profile cuts on rows, snaps behind th... | Parked |
 | T551 | Napkin and FreeCAD both changed: keep both, ask only on a conflict | Open |
-| T552 | Simplification refactors from the survey: unused code, Fillet and Chamfer as one operat... | Open |
+| T552 | Simplification refactors from the survey: unused code, Fillet and Chamfer as one operat... | Parked |
 | T553 | After the door: one way to convert a row | Open |
 
 ## Tunables
