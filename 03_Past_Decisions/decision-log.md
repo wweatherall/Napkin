@@ -515,6 +515,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
 | T543 | Test and bug tools from the H766 digest: Option and Shift in the harness's tool clicks,... | On the board (H769) |
 | T544 | Move's preview shows a copied board's pieces: after double-clicking into one board of a... | On the board (H770) |
+| T545 | Rotate's copy of a whole board inside a row: one new board, as Move's copy makes (I136)... | Open |
 
 ## Tunables
 
