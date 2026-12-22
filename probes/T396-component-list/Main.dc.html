@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Napkin component list, nothing selected</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.row:hover{background:#3a3a3e}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; position: relative; overflow: hidden; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 13px; background-color: #e3e8ee; background-image: linear-gradient(#cfd6de 1px, transparent 1px), linear-gradient(90deg, #cfd6de 1px, transparent 1px); background-size: 40px 40px">
+
+<div style="position: absolute; left: 0; top: 0; right: 0; height: 48px; background: #2a2a2c; display: flex; align-items: center; gap: 8px; padding: 0 12px; box-sizing: border-box">
+<sc-for list="{{tools}}" as="t" hint-placeholder-count="12">
+<div style="width: 30px; height: 30px; border-radius: 7px; background: #3c3c40"></div>
+</sc-for>
+<div style="flex-grow: 1"></div>
+<button aria-label="Component list" style="height: 30px; padding: 0 10px; border-radius: 7px; border: 0; background: #4a6fa5; color: #ffffff; display: flex; align-items: center; gap: 6px">
+<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#ffffff" stroke-width="1.5" aria-hidden="true"><path d="M2 3h10M4 7h8M4 11h8"></path></svg>
+Components
+</button>
+<div style="width: 30px; height: 30px; border-radius: 7px; background: #3c3c40"></div>
+</div>
+
+<svg width="900" height="700" viewBox="0 0 900 700" style="position: absolute; left: 0; top: 48px" role="img" aria-label="Three boards in the model">
+<sc-if value="{{show.table}}" hint-placeholder-val="{{ true }}">
+<g stroke="#1d1d1f" stroke-width="1.5">
+<polygon points="110,330 330,270 470,320 250,385" fill="{{fill.table}}"></polygon>
+<polygon points="110,330 250,385 250,400 110,345" fill="#d6d3cc"></polygon>
+<polygon points="250,385 470,320 470,335 250,400" fill="#c9c6bf"></polygon>
+<rect x="125" y="345" width="12" height="150" fill="#d6d3cc"></rect>
+<rect x="238" y="398" width="12" height="150" fill="#c9c6bf"></rect>
+<rect x="452" y="335" width="12" height="150" fill="#c9c6bf"></rect>
+</g>
+</sc-if>
+<sc-if value="{{show.arc}}" hint-placeholder-val="{{ true }}">
+<g stroke="#1d1d1f" stroke-width="1.5">
+<path d="M520,330 Q600,230 690,300 L780,270 Q700,200 610,300 Z" fill="{{fill.arc}}"></path>
+<path d="M520,330 L520,420 L690,390 L690,300 Q600,230 520,330 Z" fill="#ece9e2"></path>
+<polygon points="690,300 780,270 780,360 690,390" fill="#d6d3cc"></polygon>
+<ellipse cx="605" cy="340" rx="18" ry="10" fill="#bdbab3"></ellipse>
+<circle cx="640" cy="300" r="2.5" fill="#1d1d1f"></circle>
+<circle cx="672" cy="290" r="2.5" fill="#1d1d1f"></circle>
+</g>
+</sc-if>
+<sc-if value="{{show.cyl}}" hint-placeholder-val="{{ true }}">
+<g stroke="#1d1d1f" stroke-width="1.5">
+<path d="M480,470 L700,430 L700,470 L480,510 Z" fill="{{fill.cyl}}"></path>
+<ellipse cx="480" cy="490" rx="9" ry="20" fill="#c9c6bf"></ellipse>
+</g>
+</sc-if>
+</svg>
+
+<section aria-label="Component list" style="position: absolute; left: 920px; top: 60px; width: 350px; height: 700px; background: #2b2b2e; border-radius: 10px; color: #e8e8ea; display: flex; flex-direction: column; box-sizing: border-box; padding: 14px 0 10px">
+<div style="display: flex; align-items: center; padding: 0 14px 10px; gap: 8px">
+<h1 style="margin: 0; font-size: 14px; font-weight: 600; flex-grow: 1">Components</h1>
+<span style="font-size: 12px; color: #a9a9b0">{{count}} boards</span>
+</div>
+<label style="margin: 0 14px 10px; display: block">
+<span style="position: absolute; left: -9999px">Filter components</span>
+<input placeholder="Filter" style="width: 100%; box-sizing: border-box; height: 28px; border-radius: 6px; border: 1px solid #45454a; background: #1f1f22; color: #e8e8ea; padding: 0 10px; font: inherit">
+</label>
+<div style="display: flex; flex-direction: column; flex-grow: 1; overflow-y: auto">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="9">
+<div class="row" style="display: flex; align-items: center; height: 34px; padding-right: 10px; background: {{r.bg}}; opacity: {{r.opacity}}">
+<button onClick="{{r.pick}}" style="flex-grow: 1; display: flex; align-items: center; gap: 8px; height: 34px; border: 0; background: transparent; color: #e8e8ea; text-align: left; padding: 0 0 0 {{r.indent}}; cursor: default">
+<span style="width: 10px; color: #8e8e95; font-size: 10px">{{r.twisty}}</span>
+<span style="display: inline-block; min-width: 46px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: {{r.kindColor}}">{{r.kind}}</span>
+<span style="flex-grow: 1">{{r.name}}</span>
+<span style="font-size: 11px; color: #a9a9b0">{{r.size}}</span>
+</button>
+<button onClick="{{r.toggle}}" aria-label="{{r.eyeLabel}}" style="width: 28px; height: 28px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center">
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="{{r.eyeColor}}" stroke-width="1.4" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"></path><circle cx="8" cy="8" r="2"></circle></svg>
+</button>
+</div>
+</sc-for>
+</div>
+<p style="margin: 8px 14px 0; font-size: 11px; line-height: 1.45; color: #a9a9b0">Click selects in the model · double-click renames · the eye hides. Cuts and joins sit under the board they changed.</p>
+</section>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: #2a2a2c; color: #c8c8cc; font-size: 12px; display: flex; align-items: center; padding: 0 12px">{{status}}</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: null, hidden: {} };
+  }
+  renderVals() {
+    const sel = this.state.sel;
+    const hidden = this.state.hidden;
+    const items = [
+      { id: 'table', depth: 0, twisty: '▾', kind: 'Group', name: 'Table', size: '3 boards', board: 'table' },
+      { id: 'top', depth: 1, twisty: '', kind: 'Board', name: 'Top', size: '36 × 20 × ¾"', board: 'table' },
+      { id: 'legs', depth: 1, twisty: '▸', kind: 'Array', name: 'Leg × 4', size: '1½ × 1½ × 28"', board: 'table' },
+      { id: 'arc', depth: 0, twisty: '▾', kind: 'Board', name: 'Arched block', size: '12 × 12 × 6¼"', board: 'arc' },
+      { id: 'cut', depth: 1, twisty: '', kind: 'Cut by', name: 'Cylinder', size: 'hole', board: 'arc', cut: true },
+      { id: 'screws', depth: 1, twisty: '', kind: 'Screws', name: '#8 × 1¼" (2)', size: '', board: 'arc' },
+      { id: 'cyl', depth: 0, twisty: '', kind: 'Board', name: 'Cylinder', size: '⌀ 3" × 12"', board: 'cyl' },
+    ];
+    const rows = items.map((it) => {
+      const isSel = sel === it.id;
+      const off = !!hidden[it.board];
+      return {
+        ...it,
+        indent: (14 + it.depth * 18) + 'px',
+        bg: isSel ? '#3d5a86' : 'transparent',
+        opacity: off ? 0.45 : 1,
+        kindColor: it.cut ? '#f0a35e' : '#8fb4e8',
+        eyeColor: off ? '#6a6a70' : '#c8c8cc',
+        eyeLabel: (off ? 'Show ' : 'Hide ') + it.name,
+        pick: () => this.setState({ sel: it.id }),
+        toggle: () => this.setState({ hidden: { ...hidden, [it.board]: !hidden[it.board] } }),
+      };
+    });
+    const selBoard = (items.find((i) => i.id === sel) || {}).board;
+    const fillFor = (b) => (selBoard === b ? '#a9c6ef' : '#f4f2ed');
+    const name = (items.find((i) => i.id === sel) || {}).name;
+    return {
+      tools: Array.from({ length: 12 }, (_, i) => ({ i })),
+      rows,
+      count: 5,
+      show: { table: !hidden.table, arc: !hidden.arc, cyl: !hidden.cyl },
+      fill: { table: fillFor('table'), arc: fillFor('arc'), cyl: fillFor('cyl') },
+      status: sel ? 'Selected: ' + name + ' (from the component list)' : 'Select: click a board, or a row in Components',
+    };
+  }
+}
+</script>
+</body>
+</html>
