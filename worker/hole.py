@@ -29,7 +29,7 @@ import Part
 
 from common import OpError, PICK_TOL, TOL, V, add_props, board_label, rotation_from, unit, vec
 from naming import set_label
-from feature_stack import begin_source_edit, finish_source_edit, walk
+from feature_stack import walk
 
 # Wood-screw presets (William, 2026-12-09), defined once here and sent to the window in `hello` (`holes`, C06).
 # Flat-head wood screws, ASME B18.6.1: an 82 degree head (the US standard for these). Clearance is the usual
@@ -179,46 +179,46 @@ class HoleActions:
             raise OpError(f"the hole's centre isn't on that side of {label}", about=[bid])
         c, fr = self.edit_solid(board, label)
         volume_before = c.Tip.Shape.Volume       # the board as it is: what the hole must take something from (G10)
-        site = begin_source_edit(c)
-        local_c = fr.pt(center)
-        local_n = unit(fr.dir(n))
-        name = hole_label(op)
-        if not flat and spec["cut"] == "countersink":
-            # Avoid a point tangency between the cutter cap and the curved wall
-            # (OCCT can otherwise return an unchanged solid for a countersink).
-            local_c = local_c + local_n * 0.001
-        x = V(1, 0, 0) if abs(local_n.z) < 0.9 else V(0, 1, 0)
-        if abs(x.dot(local_n)) > 0.9:            # a side facing X (a dowel's side, T336): any other direction across it
-            x = V(0, 0, 1)
-        x = unit(x - local_n * x.dot(local_n))
-        sk = c.newObject("Sketcher::SketchObject", "Sketch")
-        set_label(sk, f"{name} sketch")
-        sk.Placement = App.Placement(local_c, rotation_from(x, local_n.cross(x), local_n))
-        sk.addGeometry(Part.Point(V(0, 0, 0)), False)
-        sk.Visibility = False
-        h = c.newObject("PartDesign::Hole", "Hole")
-        set_label(h, name)
-        h.Profile = sk
-        h.ThreadType = "None"
-        h.ModelThread = False
-        h.Threaded = False
-        h.Diameter = spec["d"]
-        if spec["blind"]:
-            h.DepthType = "Dimension"
-            h.Depth = spec["depth"]
-            h.DrillPoint = "Flat"
-        else:
-            h.DepthType = "ThroughAll"
-        h.HoleCutType = CUT_TYPES[spec["cut"]]
-        h.HoleCutCustomValues = True
-        if spec["cut"] != "plain":
-            h.HoleCutDiameter = spec["cut_d"]
-            h.HoleCutCountersinkAngle = spec["angle"]
-        if spec["cut"] == "counterbore":
-            h.HoleCutDepth = spec["cut_depth"]
-        h.Refine = True
-        add_props(h, SSOp=op["id"], SSOps=op["id"])
-        finish_source_edit(self, c, site, h)
+        with self.under_row_pattern(c):
+            local_c = fr.pt(center)
+            local_n = unit(fr.dir(n))
+            name = hole_label(op)
+            if not flat and spec["cut"] == "countersink":
+                # Avoid a point tangency between the cutter cap and the curved wall
+                # (OCCT can otherwise return an unchanged solid for a countersink).
+                local_c = local_c + local_n * 0.001
+            x = V(1, 0, 0) if abs(local_n.z) < 0.9 else V(0, 1, 0)
+            if abs(x.dot(local_n)) > 0.9:            # a side facing X (a dowel's side, T336): any other direction across it
+                x = V(0, 0, 1)
+            x = unit(x - local_n * x.dot(local_n))
+            sk = c.newObject("Sketcher::SketchObject", "Sketch")
+            set_label(sk, f"{name} sketch")
+            sk.Placement = App.Placement(local_c, rotation_from(x, local_n.cross(x), local_n))
+            sk.addGeometry(Part.Point(V(0, 0, 0)), False)
+            sk.Visibility = False
+            h = c.newObject("PartDesign::Hole", "Hole")
+            set_label(h, name)
+            h.Profile = sk
+            h.ThreadType = "None"
+            h.ModelThread = False
+            h.Threaded = False
+            h.Diameter = spec["d"]
+            if spec["blind"]:
+                h.DepthType = "Dimension"
+                h.Depth = spec["depth"]
+                h.DrillPoint = "Flat"
+            else:
+                h.DepthType = "ThroughAll"
+            h.HoleCutType = CUT_TYPES[spec["cut"]]
+            h.HoleCutCustomValues = True
+            if spec["cut"] != "plain":
+                h.HoleCutDiameter = spec["cut_d"]
+                h.HoleCutCountersinkAngle = spec["angle"]
+            if spec["cut"] == "counterbore":
+                h.HoleCutDepth = spec["cut_depth"]
+            h.Refine = True
+            add_props(h, SSOp=op["id"], SSOps=op["id"])
+            self.set_tip(c, h)
         self.doc.recompute()
         if not h.isValid() or h.Shape.isNull() or not h.Shape.Solids:
             status = getattr(h, "getStatusString", lambda: "")()

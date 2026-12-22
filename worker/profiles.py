@@ -288,83 +288,83 @@ class ProfileActions:
         board = self.body(bid)
         label = board_label(bid)
         c, fr = self.edit_solid(board, label)
-        holes = self.holes_off(c)               # an edge profile goes in under the screw holes (T415)
-        tip = c.Tip
-        shape = tip.Shape
-        try:
-            ref_face = self.profile_ref_face(shape, face_ref, fr, label)
-            names, edges, ref_face = self.profile_spine(shape, refs, face_ref, ref_face, fr, label, flip)
-        except OpError as e:
-            raise (self.hole_edge_refusal(c, holes, refs, fr) if refs else None) or e
-        if not edges:
-            raise OpError(f"no edges to run a profile along on {label}")
-        facts = []
-        for e in edges:
-            other = self.profile_other_face(shape, e, ref_face)
-            if other is None:
-                raise OpError(f"the edge from {_pt(e.Vertexes[0].Point)} to {_pt(e.Vertexes[-1].Point)} of {label} "
-                              "doesn't join two faces", about=[bid])
-            facts.append(self.profile_edge_facts(e, ref_face, other))
-        inside = [f[2] for f in facts]
-        if additive and not all(inside):
-            raise OpError(f"{what} fills an inside corner, but an edge of {label} is an outside one", about=[bid])
-        if not additive and any(inside) and not all(inside):
-            raise OpError(f"the edges of {label} mix outside and inside corners: run the profile along one kind at a time", about=[bid])
-        bearing = (not additive) and all(inside)
-        n_ref = ref_face.normalAt(0, 0)
-        origin, into = facts[0][0], facts[0][1]
-        for e, f in zip(edges, facts):
-            if not is_line(e) and e.Curve.TypeId == "Part::GeomCircle" and not f[2] and not additive:
-                centre = e.Curve.Center
-                if (centre - f[0]).dot(f[1]) > 0 and e.Curve.Radius < width - 1e-9:
-                    raise OpError(f"the curved edge near {_pt(f[0])} of {label} is tighter (radius {_mm(e.Curve.Radius)} mm) "
-                                  f"than the profile is wide ({_mm(width)} mm)", about=[bid])
-        if not additive:
-            floor = min(v.Point.dot(n_ref) for v in shape.Vertexes)
-            room = ref_face.Vertexes[0].Point.dot(n_ref) - floor
-            if depth >= room - TOL:
-                raise OpError(f"the {title} profile is {_mm(depth)} mm deep, but {label} is only {_mm(room)} mm thick under "
-                              "the face it rides: it would cut right through", about=[bid])
-        local_y = n_ref * (1.0 if additive else -1.0)
-        local_z = into.cross(local_y)
-        local_z.normalize()
-        mat = App.Matrix(into.x, local_y.x, local_z.x, 0, into.y, local_y.y, local_z.y, 0, into.z, local_y.z, local_z.z, 0, 0, 0, 0, 1)
-        placed = App.Placement(origin, App.Rotation(mat))
-        lean = max(f[3] for f in facts)
-        if additive:
-            out_x = out_y = 0.1
-        elif bearing:
-            out_x, out_y = 0.0, 1.0
-        else:
-            out_x = out_y = max(1.0, depth * lean + 1.0)
-        tail = f"{_mm(width)} mm" if abs(width - depth) < 1e-9 else f"{_mm(width)} x {_mm(depth)} mm"
-        sk = c.newObject("Sketcher::SketchObject", "ProfileSketch")
-        sk.Label = f"{title.capitalize()} profile sketch"
-        sk.MapMode = "Deactivated"
-        sk.Placement = placed
-        for g in sketch_geometry(_reflect(segs) if additive else segs, width, depth, out_x, out_y):
-            sk.addGeometry(g, False)
-        pipe = c.newObject("PartDesign::AdditivePipe" if additive else "PartDesign::SubtractivePipe", "ProfilePipe")
-        pipe.Label = f"{'Add' if additive else 'Cut'} {title} {tail}"
-        pipe.Profile = sk
-        pipe.Spine = (tip, names)
-        pipe.Mode = "Binormal"
-        pipe.Binormal = n_ref
-        pipe.Transition = "Right corner"
-        add_props(pipe, SSOp=op["id"], SSOps=op["id"])
-        add_props(sk, SSOp=op["id"], SSOps=op["id"])
-        self.set_tip(c, pipe)
-        self.doc.recompute()
-        before = tip.Shape.Volume
-        sh = pipe.Shape
-        ok = pipe.isValid() and not sh.isNull() and sh.isValid() and len(sh.Solids) == 1
-        change = (sh.Volume - before) if ok else 0.0
-        if not ok or (change < TOL if additive else change > -TOL):
-            where = ", ".join(f"{_pt(e.Vertexes[0].Point)} to {_pt(e.Vertexes[-1].Point)}" for e in edges[:3])
-            more = f" and {len(edges) - 3} more" if len(edges) > 3 else ""
-            raise OpError(f"FreeCAD couldn't run the {title} profile ({tail}) along the edge{'s' if len(edges) > 1 else ''} "
-                          f"{where}{more} of {label}: " + ("the result isn't one sound solid" if not ok else "it changes nothing"), about=[bid])
-        self.holes_on(c, bid, holes)
+        with self.under_row_pattern(c), self.under_holes(c, bid) as holes:
+            tip = c.Tip
+            shape = tip.Shape
+            try:
+                ref_face = self.profile_ref_face(shape, face_ref, fr, label)
+                names, edges, ref_face = self.profile_spine(shape, refs, face_ref, ref_face, fr, label, flip)
+            except OpError as e:
+                raise (self.hole_edge_refusal(c, holes, refs, fr) if refs else None) or e
+            if not edges:
+                raise OpError(f"no edges to run a profile along on {label}")
+            facts = []
+            for e in edges:
+                other = self.profile_other_face(shape, e, ref_face)
+                if other is None:
+                    raise OpError(f"the edge from {_pt(e.Vertexes[0].Point)} to {_pt(e.Vertexes[-1].Point)} of {label} "
+                                  "doesn't join two faces", about=[bid])
+                facts.append(self.profile_edge_facts(e, ref_face, other))
+            inside = [f[2] for f in facts]
+            if additive and not all(inside):
+                raise OpError(f"{what} fills an inside corner, but an edge of {label} is an outside one", about=[bid])
+            if not additive and any(inside) and not all(inside):
+                raise OpError(f"the edges of {label} mix outside and inside corners: run the profile along one kind at a time", about=[bid])
+            bearing = (not additive) and all(inside)
+            n_ref = ref_face.normalAt(0, 0)
+            origin, into = facts[0][0], facts[0][1]
+            for e, f in zip(edges, facts):
+                if not is_line(e) and e.Curve.TypeId == "Part::GeomCircle" and not f[2] and not additive:
+                    centre = e.Curve.Center
+                    if (centre - f[0]).dot(f[1]) > 0 and e.Curve.Radius < width - 1e-9:
+                        raise OpError(f"the curved edge near {_pt(f[0])} of {label} is tighter (radius {_mm(e.Curve.Radius)} mm) "
+                                      f"than the profile is wide ({_mm(width)} mm)", about=[bid])
+            if not additive:
+                floor = min(v.Point.dot(n_ref) for v in shape.Vertexes)
+                room = ref_face.Vertexes[0].Point.dot(n_ref) - floor
+                if depth >= room - TOL:
+                    raise OpError(f"the {title} profile is {_mm(depth)} mm deep, but {label} is only {_mm(room)} mm thick under "
+                                  "the face it rides: it would cut right through", about=[bid])
+            local_y = n_ref * (1.0 if additive else -1.0)
+            local_z = into.cross(local_y)
+            local_z.normalize()
+            mat = App.Matrix(into.x, local_y.x, local_z.x, 0, into.y, local_y.y, local_z.y, 0, into.z, local_y.z, local_z.z, 0, 0, 0, 0, 1)
+            placed = App.Placement(origin, App.Rotation(mat))
+            lean = max(f[3] for f in facts)
+            if additive:
+                out_x = out_y = 0.1
+            elif bearing:
+                out_x, out_y = 0.0, 1.0
+            else:
+                out_x = out_y = max(1.0, depth * lean + 1.0)
+            tail = f"{_mm(width)} mm" if abs(width - depth) < 1e-9 else f"{_mm(width)} x {_mm(depth)} mm"
+            sk = c.newObject("Sketcher::SketchObject", "ProfileSketch")
+            sk.Label = f"{title.capitalize()} profile sketch"
+            sk.MapMode = "Deactivated"
+            sk.Placement = placed
+            for g in sketch_geometry(_reflect(segs) if additive else segs, width, depth, out_x, out_y):
+                sk.addGeometry(g, False)
+            pipe = c.newObject("PartDesign::AdditivePipe" if additive else "PartDesign::SubtractivePipe", "ProfilePipe")
+            pipe.Label = f"{'Add' if additive else 'Cut'} {title} {tail}"
+            pipe.Profile = sk
+            pipe.Spine = (tip, names)
+            pipe.Mode = "Binormal"
+            pipe.Binormal = n_ref
+            pipe.Transition = "Right corner"
+            add_props(pipe, SSOp=op["id"], SSOps=op["id"])
+            add_props(sk, SSOp=op["id"], SSOps=op["id"])
+            sk.Visibility = False
+            self.set_tip(c, pipe)
+            self.doc.recompute()
+            before = tip.Shape.Volume
+            sh = pipe.Shape
+            ok = pipe.isValid() and not sh.isNull() and sh.isValid() and len(sh.Solids) == 1
+            change = (sh.Volume - before) if ok else 0.0
+            if not ok or (change < TOL if additive else change > -TOL):
+                where = ", ".join(f"{_pt(e.Vertexes[0].Point)} to {_pt(e.Vertexes[-1].Point)}" for e in edges[:3])
+                more = f" and {len(edges) - 3} more" if len(edges) > 3 else ""
+                raise OpError(f"FreeCAD couldn't run the {title} profile ({tail}) along the edge{'s' if len(edges) > 1 else ''} "
+                              f"{where}{more} of {label}: " + ("the result isn't one sound solid" if not ok else "it changes nothing"), about=[bid])
         changed = []
         self.add_edited(changed, bid, c, board)
         return changed
