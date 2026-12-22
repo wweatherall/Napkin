@@ -512,7 +512,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T506 | Every highlight and cue colour in the 3D view in Preferences, editable live, so William... | On the board (H728) |
 | T513 | your call: at the camera's 50 m limit the dashed far axis still shows faint 10 cm gaps ... | Open |
 | T515 | Sweep's gap bridge becomes native FreeCAD (no Part::FeaturePython SweepPath), so plain ... | On the board (H736) |
-| T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | On the board (H737) |
+| T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | Open |
 | T518 | Worker speed on a changing sync: ModelNames updates only the changed boards (~30 ms now... | On the board (H738) |
 | T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | On the board (H739) |
 | T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | On the board (H743) |

@@ -931,7 +931,7 @@ func _add_field(obj: Dictionary, entry: Dictionary, parent: VBoxContainer) -> vo
 		var value := Label.new()
 		value.text = str(entry.value)
 		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		value.tooltip_text = "Read-only native property"
+		value.tooltip_text = ("Read-only native property · " + str(entry.note)) if str(entry.get("note", "")) != "" else "Read-only native property"
 		box.add_child(value)
 		return
 	var input := LineEdit.new()

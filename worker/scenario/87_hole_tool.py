@@ -265,6 +265,7 @@ def run(ctx):
     ctx.check("hole: rebuilt from the journal, the same hole", rebuilt == live and abs(vol3 - vol) < 1e-6,
               (rebuilt, vol3))
     round_sides(ctx)
+    modelled_thread(ctx)
 
 
 DX, DY, DR, DH = X + 1200.0, Y + 200.0, 30.0, 80.0          # the dowel: radius 30, 80 tall, standing at (DX, DY, 0)
@@ -413,6 +414,128 @@ def round_sides(ctx):
     ctx.check("hole: round side, redone, saved, reopened and rebuilt from the journal, the same holes",
               len(live[0]) == 2 and live[1] < full and redone == live and reopened == live and rebuilt == live,
               (live, redone, reopened, rebuilt))
+
+
+def modelled_thread(ctx):
+    """T516 (H737): turning on a modelled thread through Properties (ThreadType -> Threaded -> ModelThread),
+    wrong-order refusals saying what to set first, save/reopen, and undo."""
+    from object_properties import inspect as inspect_props
+
+    TX, TY, TT = X + 1600.0, Y + 200.0, 6.0
+    base = [{"id": "ht_r", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [TX, TY, 0]}, "size": [40, 40]},
+            {"id": "ht_p", "type": "new_board", "target": {"rect": "ht_r"}, "distance": TT, "body": "ht"},
+            hole("ht_h", (TX + 20, TY + 20, TT), 6, on=face("ht", [0, 0, 1], [TX + 20, TY + 20, TT]), preset="Custom")]
+
+    def row_of(model, path):
+        snap = inspect_props(model, "ht")
+        h_obj = next(o for o in snap["objects"] if o["type"] == "PartDesign::Hole")
+        return h_obj["name"], next(f for f in h_obj["fields"] if f["path"] == path)
+
+    def prop_op(oid, obj_name, path, value, expected):
+        return {"id": oid, "type": "property_edit", "body": "ht", "object": obj_name,
+                "property": path, "mode": "value", "value": value, "expected": expected}
+
+    path = os.path.join(ctx.TESTDIR, "hole-thread-reopen.FCStd")
+    with closing(Session(path, fresh=True)) as s:
+        s.sync(base)
+        h_name, r_type = row_of(s.model, "ThreadType")
+        _, r_threaded = row_of(s.model, "Threaded")
+        _, r_model = row_of(s.model, "ModelThread")
+        ctx.check("thread: initially ThreadType editable, Threaded and ModelThread read-only with order notes",
+                  r_type["editable"] and not r_threaded["editable"] and not r_model["editable"]
+                  and "ThreadType" in r_threaded.get("note", "")
+                  and "ThreadType" in r_model.get("note", "") and "0.6 to 1.6 s" in r_model.get("note", ""),
+                  (r_type.get("editable"), r_threaded, r_model))
+
+        # Wrong order while ThreadType is None: both Threaded and ModelThread refused with what to set first.
+        s.sync(base + [prop_op("ht_bad_t", h_name, "Threaded", "true",
+                               {"value": r_threaded["value"], "expression": ""})])
+        st_bad_t = s.status()[-1]
+        ctx.check("thread: Threaded before ThreadType is refused saying what to set first",
+                  st_bad_t["status"] == "failed" and "ThreadType" in st_bad_t.get("message", ""),
+                  st_bad_t)
+        s.sync(base + [prop_op("ht_bad_m", h_name, "ModelThread", "true",
+                               {"value": r_model["value"], "expression": ""})])
+        st_bad_m = s.status()[-1]
+        ctx.check("thread: ModelThread before ThreadType is refused saying what to set first",
+                  st_bad_m["status"] == "failed" and "ThreadType" in st_bad_m.get("message", ""),
+                  st_bad_m)
+
+        # Step 1: ThreadType = ISOMetricProfile
+        op1 = prop_op("ht_e1", h_name, "ThreadType", "ISOMetricProfile",
+                      {"value": r_type["value"], "expression": ""})
+        s.sync(base + [op1])
+        st1 = s.status()[-1]
+        _, r_threaded1 = row_of(s.model, "Threaded")
+        _, r_model1 = row_of(s.model, "ModelThread")
+        ctx.check("thread: ThreadType=ISOMetricProfile accepted, unlocks Threaded",
+                  st1["status"] == "ok" and r_threaded1["editable"]
+                  and "Threaded" in r_model1.get("note", ""),
+                  (st1, r_threaded1.get("editable"), r_model1.get("note", "")))
+
+        # Wrong order: ModelThread before Threaded is refused instead of silently doing nothing.
+        s.sync(base + [op1, prop_op("ht_bad_m2", h_name, "ModelThread", "true",
+                                     {"value": r_model1["value"], "expression": ""})])
+        st_bad_m2 = s.status()[-1]
+        ctx.check("thread: ModelThread before Threaded is refused saying what to set first",
+                  st_bad_m2["status"] == "failed" and "Threaded" in st_bad_m2.get("message", ""),
+                  st_bad_m2)
+
+        # Step 2: Threaded = true
+        op2 = prop_op("ht_e2", h_name, "Threaded", "true",
+                      {"value": r_threaded1["value"], "expression": ""})
+        s.sync(base + [op1, op2])
+        st2 = s.status()[-1]
+        _, r_model2 = row_of(s.model, "ModelThread")
+        shape2 = s.model.world_shape(s.model.body("ht"))
+        faces2, vol2 = len(shape2.Faces), shape2.Volume
+        ctx.check("thread: Threaded=true accepted, clears order warning on ModelThread",
+                  st2["status"] == "ok" and r_model2["editable"]
+                  and "Set Threaded" not in r_model2.get("note", ""),
+                  (st2, r_model2))
+
+        # Step 3: ModelThread = true
+        op3 = prop_op("ht_e3", h_name, "ModelThread", "true",
+                      {"value": r_model2["value"], "expression": ""})
+        s.sync(base + [op1, op2, op3])
+        st3 = s.status()[-1]
+        h = _holes(s.model, "ht")[0]
+        shape3 = s.model.world_shape(s.model.body("ht"))
+        faces3, vol3 = len(shape3.Faces), shape3.Volume
+        ctx.check("thread: ModelThread=true builds a real helical thread",
+                  st3["status"] == "ok" and h.ThreadType == "ISOMetricProfile"
+                  and h.Threaded and h.ModelThread and h.isValid()
+                  and faces3 > faces2 and abs(vol3 - vol2) > 1.0,
+                  (st3, h.ThreadType, h.Threaded, h.ModelThread, faces2, faces3, round(vol2, 3), round(vol3, 3)))
+        s.save()
+
+    # Reopen: the modelled thread persists.
+    with closing(Session(path)) as s:
+        h = _holes(s.model, "ht")[0]
+        shape_r = s.model.world_shape(s.model.body("ht"))
+        ctx.check("thread: saved and reopened keeps the modelled thread",
+                  h.ThreadType == "ISOMetricProfile" and h.Threaded and h.ModelThread
+                  and len(shape_r.Faces) == faces3 and abs(shape_r.Volume - vol3) < 1e-4,
+                  (h.ThreadType, h.Threaded, h.ModelThread, len(shape_r.Faces), round(shape_r.Volume, 4)))
+
+        # Undo ModelThread -> back to unmodelled tapped hole.
+        s.sync(base + [op1, op2])
+        st_u1 = s.status()[-1]
+        h_u1 = _holes(s.model, "ht")[0]
+        shape_u1 = s.model.world_shape(s.model.body("ht"))
+        ctx.check("thread: undoing ModelThread restores the tapped hole",
+                  st_u1["status"] == "ok" and h_u1.Threaded and not h_u1.ModelThread
+                  and len(shape_u1.Faces) == faces2 and abs(shape_u1.Volume - vol2) < 1e-4,
+                  (h_u1.Threaded, h_u1.ModelThread, len(shape_u1.Faces), round(shape_u1.Volume, 4)))
+
+        # Undo all three -> back to plain unthreaded hole.
+        s.sync(base)
+        st_u0 = s.status()[-1]
+        h_u0 = _holes(s.model, "ht")[0]
+        ctx.check("thread: undoing all thread edits restores the plain hole",
+                  st_u0["status"] == "ok" and h_u0.ThreadType == "None"
+                  and not h_u0.Threaded and not h_u0.ModelThread,
+                  (h_u0.ThreadType, h_u0.Threaded, h_u0.ModelThread))
 
 
 def ctx_vec(t):
