@@ -139,7 +139,9 @@ func key(e: InputEventKey) -> bool:
 	if e.keycode == KEY_TAB and state.get("active", false) and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed:
 		var dir := -1 if e.shift_pressed else 1
 		var cursor := ctx.pick.cursor()
-		if mirror and state.get("cut", {}).is_empty():
+		if mirror and state.get("cut", {}).is_empty() and _next_middle(dir):
+			pass                             # two middles are close: Tab takes the other one first (T524)
+		elif mirror and state.get("cut", {}).is_empty():
 			var order := _mirror_snap_order()
 			var idx := order.find(mirror_snap)
 			if idx < 0: idx = 0
@@ -273,8 +275,10 @@ func tip() -> String:
 	var mirror_hold := ("\nHolding: " + _snap_label(mirror_snap)) if mirror_snap != "mirror_plane" else ""
 	if state.get("active", false) and mirror and state.get("mir_face", "") != "":
 		if state.get("mir_middle", false):
-			return "Mirror%s across the middle of %s\ntype a distance to stand the plane off it%s" % [
-				" + copy" if copy else "", state.get("mir_label", state["mir_face"]), mirror_hold]
+			var other := "\nTab = the other middle" if state.get("mir_middles", []).size() > 1 else ""
+			return "Mirror%s across the middle of %s (%s plane)%s\ntype a distance to stand the plane off it%s" % [
+				" + copy" if copy else "", state.get("mir_label", state["mir_face"]),
+				["red", "green", "blue"][state["mir_middle_ax"]], other, mirror_hold]
 		return "Mirror%s across %s's face\ntype a distance to stand the plane off it%s" % [" + copy" if copy else "", state["mir_face"], mirror_hold]
 	if state.get("active", false) and mirror and state.has("mir_c"):
 		var g := _mirror_face_gap(state["mir_ax"], state["mir_c"])
@@ -496,6 +500,17 @@ func _face_plane_under_cursor() -> Dictionary:
 	return {"p": p["point"], "n": Geo.clean_normal(p["normal"]), "body": b}
 
 
+func _next_middle(dir: int) -> bool:
+	"""Tab between the middle planes crossing near the cursor. False once round (or with only one), so that press also
+	goes on to the next hold point, back on the middle it started from."""
+	var near: Array = state.get("mir_middles", [])
+	if state.get("mir_face", "") == "" or near.size() < 2: return false
+	state["mir_middle_pick"] = near[posmod(near.find(state.get("mir_middle_ax", -1)) + dir, near.size())]
+	var steps: int = state.get("mir_middle_steps", 0) + dir
+	state["mir_middle_steps"] = steps % near.size()
+	return absi(steps) < near.size()
+
+
 const MIDDLE_SNAP_PX := 8.0
 const MIDDLE_COLORS := [Color(0.85, 0.15, 0.15), Color(0.15, 0.65, 0.2), Color(0.2, 0.35, 0.95)]
 
@@ -515,8 +530,8 @@ func _middle_target(body: String) -> Dictionary:
 
 func _middle_plane_near(body: String, p: Dictionary, axes := [0, 1, 2]) -> Dictionary:
 	"""H523 / H533: the plane through the middle of a board, group or selection, on x, y or z (or only `axes`), when
-	the cursor is within 8 px of where it crosses the face under the cursor (I104). Checks the plane most facing the
-	camera first."""
+	the cursor is within 8 px of where it crosses the face under the cursor (I104). The nearest one is taken (a tie goes
+	to the plane most facing the camera) unless Tab picked another; `near` lists every axis in reach."""
 	var target := _middle_target(body)
 	var tris: PackedVector3Array = ctx.model.unit_triangles({"bodies": target["bodies"]})
 	if tris.is_empty(): return {}
@@ -528,7 +543,8 @@ func _middle_plane_near(body: String, p: Dictionary, axes := [0, 1, 2]) -> Dicti
 	var ray: Vector3 = ctx.pick.ray(ctx.pick.cursor()).direction
 	axes = axes.duplicate()
 	axes.sort_custom(func(a: int, b: int) -> bool: return absf(ray[a]) > absf(ray[b]))
-	var best := {}
+	var found := {}                  # axis -> its plane, when in reach
+	var best := -1
 	var best_gap := MIDDLE_SNAP_PX
 	var fn: Vector3 = Geo.clean_normal(p["normal"])
 	for ax in axes:
@@ -539,12 +555,23 @@ func _middle_plane_near(body: String, p: Dictionary, axes := [0, 1, 2]) -> Dicti
 		var there: Dictionary = ctx.pick.project(on)
 		if there.get("behind", true): continue
 		var gap: float = (here["screen"] as Vector2).distance_to(there["screen"])
-		if gap >= best_gap: continue
-		best_gap = gap
+		if gap >= MIDDLE_SNAP_PX: continue
 		var n := Geo.axis_vector(ax) * (1.0 if pt[ax] >= c else -1.0)
-		best = {"p": on, "n": n, "body": body, "label": target["label"],
+		found[ax] = {"p": on, "n": n, "body": body, "label": target["label"],
 			"middle": true, "ax": ax, "lo": lo, "hi": hi}
-	return best
+		if gap < best_gap:
+			best_gap = gap
+			best = ax
+	if found.is_empty(): return {}
+	var take: int = state.get("mir_middle_pick", -1)
+	if not found.has(take):
+		take = best
+		state.erase("mir_middle_pick")
+		state.erase("mir_middle_steps")
+	var near := found.keys()
+	near.sort()
+	found[take]["near"] = near
+	return found[take]
 
 
 static func _middle_outline(ax: int, lo: Vector3, hi: Vector3) -> PackedVector3Array:
@@ -564,6 +591,11 @@ func _preview_mirror_move() -> void:
 	var fp := _face_plane_under_cursor()
 	state["mir_face"] = fp.get("body", "")
 	state["mir_middle"] = fp.get("middle", false)
+	state["mir_middles"] = fp.get("near", [])
+	state["mir_middle_ax"] = fp.get("ax", -1)
+	if not state["mir_middle"]:
+		state.erase("mir_middle_pick")
+		state.erase("mir_middle_steps")
 	state["mir_label"] = fp.get("label", state["mir_face"])
 	if not fp.is_empty():
 		var pp: Vector3 = fp["p"]

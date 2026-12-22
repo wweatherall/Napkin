@@ -223,6 +223,11 @@ def run(name, fn, board, mark_floor):
           or name == "delete", sorted(s.in_freecad))
     check(f"{name}: all actions ok, no floor", all(e["status"] == "ok" for e in s.applied) and s.undo_floor == 0,
           [(e["type"], e.get("message")) for e in s.applied if e["status"] != "ok"])
+    if name == "tied_length":
+        said = [e["op"].get("note", "") for e in s.applied if e["type"] == "property_edit"]
+        check(f"{name}: the history says the tie went", info.get("tie_notes") == said
+              and said[0].startswith("Tie to ") and said[0].endswith("removed: changed in FreeCAD"),
+              (info.get("tie_notes"), said))
     mine = {bid: s.model.board(o).world_shape() for bid, o in s.model.bodies().items()}
     check(f"{name}: every board is FreeCAD's solid",
           set(mine) == set(shapes) and all(_same_solid(mine[b], shapes[b]) for b in shapes),

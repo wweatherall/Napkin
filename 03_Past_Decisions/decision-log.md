@@ -515,8 +515,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | Open |
 | T518 | Worker speed on a changing sync: ModelNames updates only the changed boards (~30 ms now... | Open |
 | T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | On the board (H739) |
-| T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | On the board (H743) |
-| T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | On the board (H743) |
+| T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | Open |
+| T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | Open |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | On the board (H758) |
 | T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | Open |
@@ -584,7 +584,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | ties.corner | `true` | A board whose corner is snapped to another board's corner follows the faces that meet there. | viewport/preferences.gd | I125 | Preferences |
 | ties.drawn_on_face | `true` | A separate piece drawn on a face is linked to it and follows it. | viewport/preferences.gd | I125, A61 | Preferences |
 | ties.move_preview_chains | `false` | Move's preview of a board others are tied to: off, the tied boards ride along (as FreeCAD then moves them); on, only the moved board moves, the tied ones stay with teal chains to it and a faint ghost of where they'll end up. The result is the same. | viewport/preferences.gd | I126 | Preferences |
-| ties.move_snap_ties | `false` | Moving a board face to face (or corner to corner) with another ties it as if drawn there. | viewport/preferences.gd | I125 | Preferences |
+| ties.move_snap_ties | `true` | Moves stay tied to the face they snap to: a board moved flat onto another's face (or corner to corner) follows it; Untie on the right-click menu. | viewport/preferences.gd | I125, T523 | Preferences |
 | ties.move_unties | `true` | Moving a tied board off its face unties that end; off, such a move is refused. | viewport/preferences.gd | I125 | Preferences |
 | ties.property_edit_unties | `true` | Editing a tied size (Properties, Push/Pull) unties that end; off, the end goes back to its face. | viewport/preferences.gd | I125 | Preferences |
 | ties.trim_follows_cutter | `true` | A Trim's cut follows its cutter when the cutter moves or changes. | viewport/preferences.gd | I125, I95 | Preferences |

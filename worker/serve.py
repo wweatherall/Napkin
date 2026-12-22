@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 98
+PROTOCOL_BASE = 99
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -535,7 +535,8 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
                 level_paths=s.level_paths(), **info)
     print(f"WORKER reloaded {os.path.basename(path)}: changed {info['changed']}, removed "
           f"{info['removed']}, dropped {len(info['dropped'])} actions", flush=True)
-    return resp, ((s, outdir) if "in_freecad" in info else None)     # FreeCAD's edits came back as actions: save our rebuild
+    save = "in_freecad" in info or info.get("ties_moved")      # our rebuild, or the ties that followed (I133)
+    return resp, ((s, outdir) if save else None)
 
 
 UNRECOVERABLE_KEEP_MSG = (

@@ -44,7 +44,7 @@ MESSAGES = {
         "length": dict(EVENT, request_id=REQUEST_ID, values="list"),
         "inspect_properties": dict(REPLY, model="text", request_id=REQUEST_ID, properties="object"),
         "face_grid": dict(REPLY, model="text", request_id=REQUEST_ID, frame="object|null", reason="text"),
-        "reload": dict(OPEN, branched="?bool", plans_merged="?bool", outdir="text", level_paths="object", changed="list", removed="list",
+        "reload": dict(OPEN, branched="?bool", plans_merged="?bool", tie_notes="?list", ties_moved="?bool", outdir="text", level_paths="object", changed="list", removed="list",
                        dropped="list", boards="list"),
         "keep_mine": dict(REPLY, model="text", aside="text|null", rev="number", session_id="?text"),
         "set_units": dict(REPLY, model="text", units="text", rev="number", request_id=REQUEST_ID),

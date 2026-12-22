@@ -1129,10 +1129,16 @@ class Session:
             doc, model, _ = self._open_document(snapshot.name)
             back = self._read_back(kept, doc, model, snapshot.name, frev)
         file_kept = list(kept)
-        if back is not None:                # the save came back as Napkin's own actions (A70)
+        tie_notes, ties_moved = [], False
+        if back is not None:
+            tie_notes = back["tie_notes"]                # the save came back as Napkin's own actions (A70)
             App.closeDocument(doc.Name)
             doc, model = back["session"].doc, back["session"].model
             kept = back["session"].applied
+        else:                               # FreeCAD's own save is kept: its ties are still brought up to date (I133)
+            from plane_fit import settle_outside_ties
+            overrides, ties_moved = settle_outside_ties(model)
+            tie_notes = [o["note"] for o in overrides]
         try:
             staged = copy(self)
             staged.doc, staged.model = doc, model
@@ -1153,7 +1159,8 @@ class Session:
             staged.tree = archive_tree(self.tree, *self.tree_ops_ok(), frev, when)
             staged.applied = kept
             staged.undo_floor = staged.session_base = len(kept)
-            staged.external = staged.dirty = False
+            staged.external = False
+            staged.dirty = ties_moved      # followed ties aren't in FreeCAD's file yet
             staged.in_freecad = set(self.in_freecad)
             if back is not None:
                 staged.undo_floor = staged.session_base = 0
@@ -1218,6 +1225,10 @@ class Session:
                 "dropped": [d["op"] for d in gone], "boards": boards}
         if back is not None:
             info["in_freecad"] = back["ids"]
+        if tie_notes:
+            info["tie_notes"] = list(dict.fromkeys(tie_notes))
+        if ties_moved:
+            info["ties_moved"] = True
         return info
 
     def _read_back(self, kept, doc, model, path, frev):

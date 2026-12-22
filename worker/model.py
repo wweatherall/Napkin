@@ -69,6 +69,7 @@ CONTRACTS = [
             "token": {"required": False, "kind": "string"},      # H625: a token's reference name (mode "token")
             "face": {"required": False, "kind": "TieFace"},      # H628: a picked face as the token (mode "token"), instead of tape
             "default_unit": {"required": False, "kind": "string", "choices": ["mm", "cm", "m", "in", "ft"]},
+            "note": {"required": False, "kind": "string", "ignored": True},   # why, for the history (H743)
         },
         "refers_to": ["body", "tape.a.body", "tape.b.body", "face.body"],
         "creates": ["id"],

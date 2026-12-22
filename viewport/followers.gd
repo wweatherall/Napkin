@@ -208,8 +208,9 @@ static func deform_tris(src: PackedVector3Array, board_vec: Vector3, board_fits:
 const TIE_TOUCH := 0.05
 
 
-static func predict_board_ties(board: String, tris: PackedVector3Array, pull: Vector3, others: Array, switches: Dictionary) -> Array:
-	if tris.is_empty() or not (switches.get("between_faces", false) or switches.get("corner", false)): return []
+static func predict_board_ties(board: String, tris: PackedVector3Array, pull: Vector3, others: Array, switches: Dictionary, moved := false) -> Array:
+	var faces_tie: bool = moved or switches.get("between_faces", false)   # a Move's face snap ties by itself (H743)
+	if tris.is_empty() or not (faces_tie or switches.get("corner", false)): return []
 	var lo := Vector3(INF, INF, INF)
 	var hi := -lo
 	for q in tris:
@@ -229,22 +230,23 @@ static func predict_board_ties(board: String, tris: PackedVector3Array, pull: Ve
 			if olo[i] > hi[i] + TIE_TOUCH or ohi[i] < lo[i] - TIE_TOUCH: apart = true
 		if apart: continue
 		for a in 3:
-			if a == k: continue
+			if a == k and not moved: continue
 			for s in [-1, 1]:
 				var key := "%d:%d" % [a, s]
-				if found.has(key) and found[key].how == "between_faces": continue
+				if found.has(key) and found[key].how in ["between_faces", "move"]: continue
 				var end: float = lo[a] if s < 0 else hi[a]
 				var n := Vector3.ZERO
 				n[a] = float(s)
 				var facing: float = ohi[a] if s < 0 else olo[a]
-				if switches.get("between_faces", false) and absf(end - facing) <= TIE_TOUCH:
+				if faces_tie and absf(end - facing) <= TIE_TOUCH:
 					var area := 1.0
 					for i in 3:
 						if i != a: area *= minf(hi[i], ohi[i]) - maxf(lo[i], olo[i])
 					if area > 1e-6:
-						found[key] = {"how": "between_faces", "kind": "fit", "target": String(o.id), "n": n, "end": end}
+						found[key] = {"how": "move" if moved else "between_faces", "kind": "follow" if moved else "fit",
+							"target": String(o.id), "n": n, "end": end}
 						continue
-				if found.has(key) or not switches.get("corner", false): continue
+				if a == k or found.has(key) or not switches.get("corner", false): continue
 				for c in _box_corners(lo, hi):
 					if absf(c[a] - end) > 1e-6: continue
 					var meets := false
@@ -256,6 +258,9 @@ static func predict_board_ties(board: String, tris: PackedVector3Array, pull: Ve
 	var out: Array = []
 	for a in 3:
 		var both := found.has("%d:-1" % a) and found.has("%d:1" % a)
+		if both and a == k:        # between two faces through its thickness: it rides one, never stretches
+			found.erase("%d:1" % a)
+			both = false
 		for s in [-1, 1]:
 			var key := "%d:%d" % [a, s]
 			if not found.has(key): continue

@@ -54,6 +54,7 @@ CONTRACTS = [
         "fields": {
             "body": {"required": True, "kind": "string"},
             "tie": {"required": False, "kind": "string", "default": ""},
+            "note": {"required": False, "kind": "string", "ignored": True},   # why, for the history (H743)
         },
         "refers_to": ["body"],
         "creates": ["id"],

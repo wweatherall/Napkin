@@ -311,10 +311,12 @@ func on_reloaded(resp: Dictionary) -> void:
 	var n: int = resp.get("changed", []).size()
 	var dropped: int = resp.get("dropped", []).size()
 	var came: int = m.doc.in_freecad.size()
+	var ties := ""                                       # ties the FreeCAD edit overrode (I133)
+	for note in resp.get("tie_notes", []): ties += " · " + String(note)
 	if came > 0 and not resp.get("branched", false):
 		var kept := "" if dropped == 0 else "; %d Napkin action%s it didn't have on a branch in the history" % [dropped, "" if dropped == 1 else "s"]
 		status.confirmed("↻ took FreeCAD's changes in %s as %d action%s in the history · %d board%s changed%s" % [
-			m.doc.model_path.get_file(), came, "" if came == 1 else "s", n, "" if n == 1 else "s", kept])
+			m.doc.model_path.get_file(), came, "" if came == 1 else "s", n, "" if n == 1 else "s", kept] + ties)
 		_outside_closed_model = ""
 		return
 	var text := "↻ took FreeCAD's save of %s: %d board%s changed%s" % [m.doc.model_path.get_file(), n, "" if n == 1 else "s",
@@ -322,7 +324,7 @@ func on_reloaded(resp: Dictionary) -> void:
 	if _outside_closed_model == m.doc.model_path:
 		text += " (Napkin's actions landed while you were deciding, so the question closed)"
 	_outside_closed_model = ""
-	status.confirmed(text)
+	status.confirmed(text + ties)
 
 
 func on_kept_mine(resp: Dictionary) -> void:

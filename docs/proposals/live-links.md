@@ -102,11 +102,15 @@ to pull inspiration from".
 
 1. **One list of live links.** Move `pocket_ties` and `plane_fit.live_ties` behind one `live_links()` in links.py,
    so a new kind that reports itself there gets the break animation for free. Needed before T345.
-2. **Linked Move** (William, 04:47: "this should work for move as well"): a move's distance tied to a face, using
-   `tie_plane` and the same stored target-local point. It needs a placement version of the face tie, since a Move
-   has no Length to hold an expression.
+2. **Linked Move** (William, 04:47: "this should work for move as well"): done (H743) with H699's board ties
+   (`plane_fit.py`, `SSTies`), which already are the placement version of the face tie: the board's end, the target and
+   its face in the target's frame, and Napkin setting the value after each edit. A Move's single contact is `follow`,
+   so the board rides the face and keeps its size.
 3. **T345 linked values**: a typed value that refers to a face or another value (÷2 of the distance to a face). The
-   Properties cell would read and write through links.py, not `object_properties.apply` directly.
+   Properties cell would read and write through links.py, not `object_properties.apply` directly. A pull's ÷2 already
+   sits on the face tie's `SSTie*` properties (`SSTieFactor`); a board tie's ÷2 (halfway to a face) would be the same
+   `factor` on its `SSTies` entry, applied where `_refresh_one` reads the target's plane, so a typed share means one
+   thing for a pull and a Move.
 4. **Assembly pose and legacy row slots**: move `follow_assembly`, `clear_motion`, `array_follow` and
    `_detach_row_expressions` in, and use one freeze for positions next to `break_length_link`.
 5. **Fits**: `plane_fit`'s fit links are the largest remaining set (8 sites). Fold them in once face ties and fits

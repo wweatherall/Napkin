@@ -548,6 +548,8 @@ func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
 			if sv.size() == 3:
 				value = "(%s, %s, %s)" % [_length(sv[0]), _length(sv[1]), _length(sv[2])]
 	if type in DRAWINGS and not object.is_empty(): object = "on " + object
+	if type in ["untie", "property_edit"] and op.has("note"):    # why a FreeCAD save cost a tie (I133)
+		value = str(op.note) if value == "" else "%s. %s" % [value, op.note]
 	if _document.in_freecad.has(op.get("id", "")):      # read back from a FreeCAD save (H639)
 		value = value + ", in FreeCAD" if value != "" else "in FreeCAD"
 	return {"text": verb if object.is_empty() else verb + " " + object, "value": value}

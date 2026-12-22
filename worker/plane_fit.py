@@ -1528,7 +1528,7 @@ def check_fitted_end(op, before, after):
 # so a switch changes what new actions do and never a tie already made.
 TIE_SWITCHES = {             # the preferences file's "ties" section (viewport/preferences.gd keeps the same defaults)
     "between_faces": True, "corner": True, "drawn_on_face": True, "trim_follows_cutter": True,
-    "copies_tie": True, "move_unties": True, "property_edit_unties": True, "move_snap_ties": False,
+    "copies_tie": True, "move_unties": True, "property_edit_unties": True, "move_snap_ties": True,
 }
 TIE_TOUCH = 0.05             # mm: how far a board's end may sit from a face, or a corner from a corner, and still meet it
 
@@ -1607,13 +1607,16 @@ def _touching(face, other):
     return not common.isNull() and common.Area > TOL * TOL
 
 
-def find_board_ties(model, board, switches, skip=()):
+def find_board_ties(model, board, switches, skip=(), moved=False):
     """The ties a board just drawn (or just snapped by Move, `move_snap_ties`) makes with the boards it meets, as
     [{axis, side, kind, how, target, point, normal}] (world plane of the target's face). Between two facing faces
     (`between_faces`): both ends of that axis stretch. A corner on another board's corner (`corner`): each end at the
-    corner follows the face of the other board it lies in. Only the drawing's two directions (axes 0 and 1) tie."""
+    corner follows the face of the other board it lies in. Only the drawing's two directions (axes 0 and 1) tie.
+    `moved` (a Move, H743): a face snapped flat onto another's ties whatever `between_faces` says, on any of the three
+    directions, and one tied end carries the whole board; the thickness is never stretched."""
     frame = tie_frame(board)
-    if frame is None or not (switches.get('between_faces') or switches.get('corner')):
+    faces_tie = moved or switches.get('between_faces')
+    if frame is None or not (faces_tie or switches.get('corner')):
         return []
     _, _, _, origin, axes, sizes = frame
     box = model.world_shape(board).BoundBox
@@ -1626,25 +1629,28 @@ def find_board_ties(model, board, switches, skip=()):
             continue
         if bid == board.BodyId or dependency_reaches(target, board, model.bodies()) or _tie_reaches(model, target, board):
             continue
+        if moved and dependency_reaches(board, _def(target)[0], model.bodies()):
+            continue             # a fit or a tied pull already holds it to that board: one link is enough (H743)
         shape = model.world_shape(target)
         if shape.isNull() or not shape.BoundBox.intersect(box):
             continue
         faces = list(_planar_world_faces(shape))
-        for axis in (0, 1):
+        for axis in ((0, 1, 2) if moved else (0, 1)):
             for side in (-1, 1):
-                if (axis, side) in found and found[(axis, side)]['how'] == 'between_faces':
+                if (axis, side) in found and found[(axis, side)]['how'] in ('between_faces', 'move'):
                     continue
                 n = axes[axis] * side
                 p = origin + (axes[axis] * sizes[axis] if side > 0 else V())
-                if switches.get('between_faces'):
+                if faces_tie:
                     end = _end_face(origin, axes, sizes, axis, side)
                     for face, fn in faces:
                         if fn.dot(-n) >= 1 - 1e-6 and abs((face.Vertexes[0].Point - p).dot(n)) <= TIE_TOUCH \
                                 and _touching(face, end):
-                            found[(axis, side)] = dict(axis=axis, side=side, kind='stretch', how='between_faces',
+                            found[(axis, side)] = dict(axis=axis, side=side, kind='follow' if moved else 'stretch',
+                                                       how='move' if moved else 'between_faces',
                                                        target=bid, point=face.Vertexes[0].Point, normal=fn)
                             break
-                if (axis, side) in found or not switches.get('corner'):
+                if axis == 2 or (axis, side) in found or not switches.get('corner'):
                     continue
                 for c in corners:
                     if abs((c - p).dot(n)) > 1e-6 or not any((vx.Point - c).Length <= TIE_TOUCH for vx in shape.Vertexes):
@@ -1657,8 +1663,10 @@ def find_board_ties(model, board, switches, skip=()):
                                                    point=hit[0].Vertexes[0].Point, normal=hit[1])
                         break
     ties = []
-    for axis in (0, 1):
+    for axis in (0, 1, 2):
         pair = [found.get((axis, s)) for s in (-1, 1)]
+        if axis == 2 and all(pair):
+            pair[1] = None       # between two faces through its thickness: it rides one, never changes thickness
         if all(pair):
             for t in pair:
                 t['kind'] = 'stretch'   # tied at both ends: it stretches between them, whichever way each was made
@@ -1817,7 +1825,20 @@ def _refresh_one(model, board):
             keep.append(t)
             plans.setdefault(axis, {})[side] = (t, plane[0].dot(axes[axis]))
         wrote = False
-        for axis, sides in plans.items():
+        # Ties that only carry the board move the Body itself, so everything on it comes too (H743).
+        carried = plans and all(len(sides) == 1 and next(iter(sides.values()))[0]['kind'] == 'follow'
+                                for sides in plans.values())
+        if carried:
+            shift = V()
+            for axis, sides in plans.items():
+                (side, (_, at)), = sides.items()
+                shift += axes[axis] * (at - origin.dot(axes[axis]) - (sizes[axis] if side > 0 else 0.0))
+            if shift.Length > 1e-7:
+                pose = board.Placement
+                pose.Base = pose.Base + shift
+                board.Placement = pose
+                wrote = True
+        for axis, sides in ({} if carried else plans).items():
             start, size = origin.dot(axes[axis]), sizes[axis]
             end = start + size
             lo, hi = sides.get(-1), sides.get(1)
@@ -2080,19 +2101,85 @@ def untie(model, board, which=''):
 
 
 def snap_ties_after_move(model, op):
-    """`move_snap_ties` (default off): a board Move left face to face, or corner to corner, with another ties as if drawn
-    there. Only boards made with a place for ties (`SSTies`, every board drawn since H699)."""
+    """`move_snap_ties` (default on): a board Move left face to face, or corner to corner, with another ties to it. Only boards made with a place for ties (`SSTies`, every board drawn since H699)."""
     switches = tie_switches(op)
     if not switches.get('move_snap_ties') or op.get('copy'):
         return []
     tied = []
+    model.doc.recompute()
     bodies = model.bodies()
     moving = set(op.get('targets', []))
     for bid in moving:
         board = bodies.get(bid)
         if board is None or 'SSTies' not in getattr(board, 'PropertiesList', ()):
             continue
-        ties = find_board_ties(model, board, switches, skip=moving)
+        if board.SSTies:       # what it was moved away from lets go first: adding a tie forgets how far it moved
+            _refresh_one(model, board)
+            model.doc.recompute()
+        ties = find_board_ties(model, board, switches, skip=moving, moved=True)
         if add_board_ties(model, board, ties, switches):
             tied.append(bid)
     return tied
+
+
+# ---------- ties after a FreeCAD save (I133, H743) ----------
+def outside_overrides(model):
+    """The ties a FreeCAD edit overrode: the edit changed the tied board's own size or place along a tied direction
+    (I133). A change to the target is not one: the tie follows it. [{body, tie, feature, note}], `tie` a board tie's
+    id, or `feature` the Pad or Pocket whose tied Length was typed over."""
+    bodies = model.bodies()
+    out = []
+
+    def add(board, target, **which):
+        label = bodies[target].Label if target in bodies else 'its face'
+        out.append(dict(body=board.BodyId, note=f"Tie to {label} removed: changed in FreeCAD", **which))
+
+    for board in tied_boards(model):
+        frame = tie_frame(board)
+        data = _tie_data(board)
+        seen = data.get('seen', {})
+        for t in data['ties']:
+            was = seen.get(str(t['axis']))
+            if frame is None:
+                add(board, t['target'], tie=tie_id(board, t), feature=None)
+            elif was is not None:
+                _, _, _, origin, axes, sizes = frame
+                axis = t['axis']
+                if abs(origin.dot(axes[axis]) - was[0]) > TOL or abs(sizes[axis] - was[1]) > TOL:
+                    add(board, t['target'], tie=tie_id(board, t), feature=None)
+    for kind in ('PartDesign::Pocket', 'PartDesign::Pad'):
+        for feat in model.doc.findObjects(Type=kind):
+            if not getattr(feat, 'SSTiedBoard', '') or _has_expr(feat, 'Length'):
+                continue          # an expression still follows the face itself
+            if abs(feat.Length.Value - feat.SSTieLength.Value) > 1e-6:
+                board = next((b for b in bodies.values() if feat in getattr(b, 'Group', ())), None)
+                if board is not None:
+                    add(board, feat.SSTiedBoard, tie=None, feature=feat.Name)
+    return out
+
+
+def settle_outside_ties(model):
+    """A FreeCAD save's ties brought up to date, once: the overridden ones removed, the rest following what changed.
+    Returns (overrides, whether anything in the document moved)."""
+    overrides = outside_overrides(model)
+    model.doc.recompute()
+    bodies = model.bodies()
+    for o in overrides:
+        if o['tie']:
+            untie(model, bodies[o['body']], o['tie'])
+        else:
+            feat = model.doc.getObject(o['feature'])
+            model.break_length_link(feat, feat.Length.Value)
+    try:
+        changed = refresh_board_ties(model)
+    except FitRefusal:           # a target changed so far a board has no room left: it lets go rather than refusing
+        changed = []
+        for board in tied_boards(model):
+            try:
+                changed += [board.BodyId] if _refresh_one(model, board)[0] else []
+            except FitRefusal:
+                untie(model, board)
+    model.doc.recompute()
+    changed += model.refresh_face_ties()
+    model.doc.recompute()
+    return overrides, bool(overrides or changed)

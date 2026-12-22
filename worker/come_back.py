@@ -22,7 +22,7 @@ SKIP = {"Shape", "ExpressionEngine", "Label2", "Visibility", "_ElementMapVersion
         "Geometry", "Constraints", "Group", "Tip", "Origin", "OutList", "FullyConstrained", "ElementMap",
         "AttacherEngine"}
 OP_PREFIXES = {"property_edit": "pr", "rename": "rn", "move": "mv", "rect": "r", "push_pull": "pp", "hole": "hl",
-               "fillet": "fl"}
+               "fillet": "fl", "untie": "ut"}
 LENGTH_PROPS = ("Length", "Radius", "Size", "Depth", "Diameter")
 
 
@@ -265,12 +265,21 @@ def come_back(sess, kept, edited, edited_model, tree=None):
         new_id = Ids(scratch.ids.reserved)
         changes = diff(scratch.doc, edited)
         new_ops, removed, verdicts = translate(changes, scratch.doc, edited, ops, new_id)
+        from plane_fit import settle_outside_ties      # after the diff: what the ties move isn't FreeCAD's edit (I133)
+        overrides, _ = settle_outside_ties(edited_model)
+        untied = []
+        for o in overrides:
+            if o["tie"]:
+                untied.append(dict(id=new_id("untie"), type="untie", body=o["body"], tie=o["tie"], note=o["note"]))
+            for op in new_ops:       # a typed tied length breaks its own link; the history says why
+                if not o["tie"] and op.get("object") == o["feature"]:
+                    op["note"] = o["note"]
         if not new_ops and not removed:
             raise OpError("nothing Napkin can read")
         if any(v in ("native only", "flag") for _, v, _ in verdicts):
             bad = [(c, why) for c, v, why in verdicts if v in ("native only", "flag")]
             raise OpError(f"a change with no Napkin action: {str(bad)[:300]}")
-        scratch.sync([op for op in ops if op["id"] not in removed] + new_ops)
+        scratch.sync([op for op in ops if op["id"] not in removed] + untied + new_ops)
         if any(e["status"] != "ok" for e in scratch.applied):
             bad = [(e["op"], e.get("message")) for e in scratch.applied if e["status"] != "ok"]
             raise OpError(f"an action read from FreeCAD was refused: {str(bad)[:300]}")
@@ -280,7 +289,8 @@ def come_back(sess, kept, edited, edited_model, tree=None):
         for bid, obj in theirs.items():
             if not _same_solid(edited_model.board(obj).world_shape(), scratch.model.board(mine[bid]).world_shape()):
                 raise OpError(f"board {bid} differs from FreeCAD's")
-        return {"session": scratch, "ids": list(new_id.made), "verdicts": verdicts, "removed": sorted(removed)}
+        return {"session": scratch, "ids": list(new_id.made), "verdicts": verdicts, "removed": sorted(removed),
+                "tie_notes": [o["note"] for o in overrides]}
     except Exception as e:
         print(f"WORKER come_back: kept as FreeCAD's: {type(e).__name__}: {e}", flush=True)
         scratch.close()

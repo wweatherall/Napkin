@@ -105,11 +105,11 @@ func run() -> void:
 	var prefs := Preferences.new()
 	var path := "user://board_ties_prefs.json"
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_string('{"ties": {"move_snap_ties": true, "corner": "yes"}}')
+	f.store_string('{"ties": {"move_snap_ties": false, "corner": "yes"}}')
 	f.close()
 	var res := prefs.load_from(path)
 	harness._ok("the preferences file's ties section is read and checked",
-		res.values.ties.move_snap_ties == true and res.values.ties.corner == true and res.problems.size() == 1
+		res.values.ties.move_snap_ties == false and res.values.ties.corner == true and res.problems.size() == 1
 		and "ties.move_snap_ties" in res.changed, res)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 

@@ -488,6 +488,27 @@ func live_ties() -> Array:
 	return out
 
 
+func no_move_tie(board: String) -> Dictionary:
+	"""{BodyId: true} of the boards a Move of `board` never ties it to, as FreeCAD does (H743): those that already
+	follow it, directly or through others (a loop), and those a fit or a tied pull already holds it to."""
+	var all: Array = live_ties()
+	for entry in _drafts.values(): all.append(entry.get("data", {}))
+	var out := {}
+	for t in all:
+		if String(t.get("board", "")) == board and String(t.get("kind", "")) in ["fit", "pad"] \
+				and not String(t.get("id", "")).begins_with("tie:"):
+			out[String(t.get("target_board", ""))] = true
+	var pending := [board]
+	while not pending.is_empty():
+		var at: String = pending.pop_back()
+		for t in all:
+			var b := String(t.get("board", ""))
+			if String(t.get("target_board", "")) == at and b != board and not out.has(b):
+				out[b] = true
+				pending.append(b)
+	return out
+
+
 func active_fits() -> Array:
 	"""All live and draft plane-fit ties with Vector3 geometry for Followers."""
 	var by_key := {}

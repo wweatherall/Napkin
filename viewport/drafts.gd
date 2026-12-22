@@ -401,6 +401,8 @@ func _present_move_ties(op: Dictionary, oid: String) -> void:
 			for i in 3:
 				if (hi - lo)[i] < (hi - lo)[thin]: thin = i
 			pull[thin] = 1.0
-		var found := Followers.predict_board_ties(String(bid), tris, pull, others, switches)
+		var never: Dictionary = pres.ties.no_move_tie(String(bid))
+		var found := Followers.predict_board_ties(String(bid), tris, pull,
+			others.filter(func(o): return not never.has(o.id)), switches, true)
 		for i in found.size():
 			pres.ties.add_draft_tie("%s#%s#%d" % [oid, bid, i], found[i])

@@ -27,10 +27,11 @@ const DEFAULTS := {
 		"drawn_on_face": true,  # tunable [ties.drawn_on_face; Preferences]: A separate piece drawn on a face is linked to it and follows it. (I125, A61)
 		"trim_follows_cutter": true,  # tunable [ties.trim_follows_cutter; Preferences]: A Trim's cut follows its cutter when the cutter moves or changes. (I125, I95)
 		"copies_tie": true,  # tunable [ties.copies_tie; Preferences]: A copy made unique from a tied board keeps its ties. (I125)
-		"move_unties": true,  # tunable [ties.move_unties; Preferences]: Moving a tied board off its face unties that end; off, such a move is refused. (I125)
 		"property_edit_unties": true,  # tunable [ties.property_edit_unties; Preferences]: Editing a tied size (Properties, Push/Pull) unties that end; off, the end goes back to its face. (I125)
+		# group: Move
+		"move_snap_ties": true,  # tunable [ties.move_snap_ties; Preferences]: Moves stay tied to the face they snap to: a board moved flat onto another's face (or corner to corner) follows it; Untie on the right-click menu. (I125, T523)
+		"move_unties": true,  # tunable [ties.move_unties; Preferences]: Moving a tied board off its face unties that end; off, such a move is refused. (I125)
 		"move_preview_chains": false,  # tunable [ties.move_preview_chains; Preferences]: Move's preview of a board others are tied to: off, the tied boards ride along (as FreeCAD then moves them); on, only the moved board moves, the tied ones stay with teal chains to it and a faint ghost of where they'll end up. The result is the same. (I126)
-		"move_snap_ties": false,  # tunable [ties.move_snap_ties; Preferences]: Moving a board face to face (or corner to corner) with another ties it as if drawn there. (I125)
 	},
 	# group: Trim
 	"trim": {
