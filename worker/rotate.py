@@ -93,6 +93,12 @@ class RotateActions:
             if len(ids_list) != n_copies or len(set(ids_list)) != n_copies or destinations.intersection(ids_list):
                 raise OpError("each copied assembly needs its own assembly id")
             destinations.update(ids_list)
+        angles = ([angle * i / count for i in range(1, count)]
+                  if (divide and abs(abs(angle) - 360.0) < 1e-6 and count > 1)
+                  else [angle * i / count if divide else angle * i for i in range(1, count + 1)])
+        inside = self.copy_in_row(op, [turn_placement(centre, axis, a) for a in angles])
+        if inside:                                   # A73: inside a row, each polar copy is on every copy
+            return inside
         changed = []
         handled = set()
         for home_aid, g_ids in groups.items():
@@ -132,9 +138,6 @@ class RotateActions:
             fallback.append(t)
         if fallback:
             # Assembly copies or nested-row copies: copy once per polar angle and turn each copy set.
-            angles = ([angle * i / count for i in range(1, count)]
-                      if (divide and abs(abs(angle) - 360.0) < 1e-6 and count > 1)
-                      else [angle * i / count if divide else angle * i for i in range(1, count + 1)])
             per_target = [[new_ids.pop(0) if new_ids else f"{t}_{k + 2}" for k in range(len(angles))] for t in fallback]
             for k, ang in enumerate(angles):
                 step_ids = [per_target[idx][k] for idx in range(len(fallback))]

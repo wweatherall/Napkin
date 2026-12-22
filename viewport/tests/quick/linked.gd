@@ -134,12 +134,53 @@ func _inside_member() -> void:
 	var turned: Dictionary = m.doc.ops.back()
 	harness._ok("H675 Rotate's copy inside the row goes on every board", turned.type == "rotate" and turned.get("copy", false)
 		and turned.get("detach", false) and _pieces_of(4800.0) == 12, [turned, _pieces_of(4800.0)])
+	# H762: Move's mirror inside the row carries a group id the worker makes nothing of there; the window copes
+	m.set_tool("select")
+	m.sel.set_selection([pull.get("body", "")])
+	await harness._grab(Vector3(228, 25, 30))
+	await harness._key(KEY_M)
+	await harness._key(KEY_ALT)
+	await harness._key(KEY_RIGHT)                                   # lock red
+	await harness._drag_to(Vector3(245, 25, 30), 6)
+	await harness._press()
+	await harness._wait_wave()
+	var mirrored: Dictionary = m.doc.ops.back()
+	harness._ok("H762 Move's mirror inside the row goes on every board, with no rejection",
+		mirrored.type == "mirror" and _pieces_of(4800.0) == 16 and m.doc.ops.back().id == mirrored.id,
+		[mirrored, _pieces_of(4800.0), m.sel.context])
 	await harness._key(KEY_ESCAPE)
+	await _member_copy()
 	await _loose_piece()
 
 
 func _pieces_of(volume: float) -> int:
 	return harness._bodies().values().filter(func(b): return is_equal_approx(b.volume_mm3, volume)).size()
+
+
+func _member_copy() -> void:
+	"""H762 (I136): Move's copy of one board inside a row is one more board, and the preview shows just that one."""
+	var plank := harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18))
+	await harness._fresh("member_copy", plank + [{"id": "mv1", "type": "move", "targets": ["b1"],
+		"vector": [150, 0, 0], "copy": true, "count": 3, "new_ids": ["b2", "b3", "b4"]}])
+	await harness._view(Vector3(210, 60, 18), -25, -55, 0.7)
+	m.set_tool("select")
+	await harness._double_click_at(Vector3(200, 25, 18))
+	await harness._grab(Vector3(200, 25, 18))
+	await harness._key(KEY_ALT)
+	await harness._key(KEY_LEFT)                                     # lock green
+	await harness._drag_to(Vector3(200, 115, 18), 6)
+	var mesh: Mesh = m.overlay.mesh
+	harness._ok("H762 the preview of a copy inside a row is one board",
+		mesh != null and mesh.get_aabb().size.x < 0.15,
+		[m.sel.context, mesh.get_aabb() if mesh != null else null])
+	var before := harness._bodies().size()
+	await harness._type("90\n")
+	await harness._wait_wave()
+	var copied: Dictionary = m.doc.ops.back()
+	harness._ok("H762 and FreeCAD makes exactly that one board (I136)", copied.type == "move"
+		and copied.get("copy", false) and copied.get("detach", false) and harness._bodies().size() == before + 1,
+		[copied, before, harness._bodies().size()])
+	await harness._key(KEY_ESCAPE)
 
 
 func _loose_piece() -> void:

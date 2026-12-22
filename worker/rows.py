@@ -750,6 +750,79 @@ class RowActions:
         self._set_draft_entries(arr, entries)
         return arr, st_name
 
+    def copy_row_members(self, op, offsets):
+        """I136: copying a member (a row's board, with the pieces on it) inside the row adds a point to the row for
+        each of `offsets`: one new board, not one on every copy. A turned row has no points to add to, so there the
+        copy stands alone. None when a target isn't a whole member (a piece: copy_in_row puts it on every copy)."""
+        stations = {}
+        for t in op["targets"]:
+            obj = self.bodies().get(t)
+            if obj is None or self.row_slot(obj) is None or not self.board(obj).is_station:
+                return None
+            stations.setdefault((self.row_slot(obj).Name, obj.slot_idx), (self.row_slot(obj), obj._entry, []))[2].append(t)
+        for arr, entry, targets in stations.values():
+            parts = [p["id"] for p in entry.get("parts", ()) if not p.get("deleted")]
+            if getattr(getattr(arr, "Base", None), "SSPieces", False):
+                parts = parts[:1]                      # a board and its pieces: the board is the member
+            if not set(parts) <= set(targets):
+                return None
+        arr = next(iter(stations.values()))[0]
+        kind = row_answers(arr)
+        if kind.step == "turn" or len({a.Name for a, _, _ in stations.values()}) > 1:
+            return self.op_move({**op, "detach": False})
+        if kind.step == "pattern":
+            arr = self.convert_linear_to_point(arr)
+        elif not kind.point_stations:
+            arr = self.convert_ortho_to_point(arr)
+        import Draft
+        App.setActiveDocument(self.doc.Name)
+        new_ids = list(op.get("new_ids", []))
+        ids = {t: [new_ids.pop(0) if new_ids else f"{t}_{k + 2}" for k in range(len(offsets))] for t in op["targets"]}
+        taken = [n for made in ids.values() for n in made if n in self.bodies()]
+        if taken:
+            raise OpError(f"'{taken[0]}' is already a board", about=taken)
+        entries, links = self.draft_entries(arr), list(arr.PointObject.Links)
+        by_id = {e["id"]: e for e in entries}
+        turn, made = arr.Placement.Rotation.inverted(), []
+        for _, entry, targets in stations.values():
+            source = by_id[entry["id"]]
+            v0 = self.doc.getObject(source["station"])
+            follows = dict(v0.ExpressionEngine)
+            for k, offset in enumerate(offsets):
+                d = turn.multVec(offset)
+                at = V(v0.X.Value, v0.Y.Value, v0.Z.Value) + d
+                v = Draft.make_point(at.x, at.y, at.z)
+                v.Label = f"Station {len(links) + 1}"
+                v.Visibility = False
+                if hasattr(v0, "SSArrayNudge"):
+                    add_props(v, SSArrayNudge=v0.SSArrayNudge)
+                for C, along in zip("XYZ", d):         # it follows the row's spacing as the copied one does (G04)
+                    if C in follows:
+                        v.setExpression(C, f"({follows[C]}) + ({along} mm)")
+                links.append(v)
+                nid = ids.get(source["id"], [None] * len(offsets))[k] or f"{source['id']}_{k + 2}"
+                copy = {**source, "id": nid, "label": board_label(nid), "station": v.Name, "hidden": False,
+                        "external": False, "deleted": False, "off_axis": True, "extra": True}
+                copy.pop("extra_bodies", None)
+                parts = [p for p in source.get("parts", ()) if not p.get("deleted")]
+                if parts:
+                    named = {p["id"]: nid if p["id"] == source["id"] else
+                             ids[p["id"]][k] if p["id"] in ids else self.linked_pull_id("piece", p["id"], nid)
+                             for p in parts}
+                    copy["parts"] = [{**p, "id": named[p["id"]], "label": board_label(named[p["id"]]), "hidden": False,
+                                      "pulled_from": named.get(p.get("pulled_from", ""), "")} for p in parts]
+                    group = op.get("groups", {}).get(source.get("assembly_id", ""))
+                    group = group[k] if isinstance(group, list) else group
+                    copy["assembly_id"] = group or self.linked_pull_id("assembly", parts[-1]["id"], nid)
+                    copy["assembly_label"] = f"{board_label(nid)} and piece"
+                    made.extend(named.values())
+                else:
+                    made.append(nid)
+                entries.append(copy)
+        arr.PointObject.Links = links
+        self._set_draft_entries(arr, entries)
+        return list(dict.fromkeys([m.BodyId for m in self.row_members(arr)] + made))
+
     def _draft_array_number(self, arr, source, number, new_ids):
         """Change the board count of a native row (H292 + A56): its kind's `recount` (board_kinds.ROW_ANSWERS)."""
         changed = [m.BodyId for m in self.row_members(arr)]
@@ -984,12 +1057,13 @@ class RowActions:
                 if self.doc.getObject(st_name) is not None:
                     self.doc.removeObject(st_name)
             self._set_draft_entries(arr, keep)
-            self._spread_point_row(arr, number)
+            self._spread_point_row(arr, number - sum(bool(e.get("extra")) for e in keep))
         elif number > old_n:
             import Draft
             App.setActiveDocument(self.doc.Name)
-            step = V(arr.Span) * (1.0 / (number - 1)) if (getattr(arr, "Distributed", False) and number > 1) else V(arr.SSStep)
-            self._spread_point_row(arr, number)
+            spread = number - sum(bool(e.get("extra")) for e in live)    # a member copied inside (I136) isn't a gap
+            step = V(arr.Span) * (1.0 / (spread - 1)) if (getattr(arr, "Distributed", False) and spread > 1) else V(arr.SSStep)
+            self._spread_point_row(arr, spread)
             links = list(stations.Links)
             existing = set(self.bodies().keys())
             next_idx = (max(int(e.get("index", 0)) for e in live) + 1) if live else 0

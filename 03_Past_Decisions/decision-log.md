@@ -519,7 +519,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | On the board (H743) |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |
 | T534 | Test cull 2: fewer, faster tests at the merge gate (median 16 min to merge, was 9), by ... | On the board (H758) |
-| T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | On the board (H762) |
+| T537 | Rows and copies: a piece pulled off a loose linked copy or a turned row is shared, not ... | Open |
 | T540 | Stopped cuts end in a sloped or curved run-out as a router bit leaves, as an option (H7... | Open |
 
 ## Tunables

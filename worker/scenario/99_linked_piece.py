@@ -111,12 +111,12 @@ def run(ctx):
         parent = model.body(first)
         piece = model.body(pieces[first])
         return [ok(st, 1), *paired(b),
-                ("the piece alone was made unique", not model.is_instance(piece)
-                 and model.definition(parent) == model.definition(model.body(SOURCE))
+                ("the piece and its board were made unique, the others still linked (I135)",
+                 not model.is_instance(piece) and not model.is_instance(parent)
                  and model.is_instance(model.body(PIECE)), (piece.TypeId, parent.TypeId))]
 
     piece_unique = {"id": "lp_piece_unique", "type": "make_unique", "targets": [pieces[first]]}
-    ctx.step("linked face pull: make only the piece unique", ctx.FIX + with_piece + [piece_unique],
+    ctx.step("linked face pull: Make Unique on a piece takes its board", ctx.FIX + with_piece + [piece_unique],
              unique_piece, affects=family)
 
     unique = {"id": "lp_unique", "type": "make_unique", "targets": [first]}

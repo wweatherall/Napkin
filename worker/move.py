@@ -384,8 +384,12 @@ class MoveActions:
         count = int(op.get("count", 1))
         divide = op.get("divide", False)
         step = vecv * (1.0 / count) if divide else vecv
+        if copy and op.get("detach"):
+            member = self.copy_row_members(op, [step * k for k in range(1, count + 1)])     # I136
+            if member is not None:
+                return member
         inside = copy and self.copy_in_row(op, [App.Placement(step * k, App.Rotation()) for k in range(1, count + 1)])
-        if inside:                                   # A73: inside a row, a copy is on every copy (H675)
+        if inside:                                   # A73: inside a row, a piece's copy is on every copy (H675)
             return inside
         changed = []
         new_ids = list(op.get("new_ids", []))
@@ -560,9 +564,15 @@ class MoveActions:
         """Make unique (I28): the board gets its own copy of the shared features, so editing it no longer changes
         its siblings. It keeps its place in an array (Q29). Its kind's `unique_plan` says which method makes it."""
         changed = []
-        targets = dict.fromkeys(op["targets"])
+        targets = {}
         for t in op["targets"]:
-            board = self.body(t)
+            board, owners = self.body(t), [t]
+            # I135: a piece belongs to its board, so the board (made first: the piece rides it) goes with it
+            while getattr(board, "SSPulledFrom", "") and (owner := self.bodies().get(board.SSPulledFrom)) is not None \
+                    and owner.BodyId not in owners and self.board(owner).unique_plan:
+                board = owner
+                owners.insert(0, owner.BodyId)
+            targets.update(dict.fromkeys(owners))
             for piece in self.pulled_pieces(board) + self._loose_pieces(board):
                 if self.board(piece).unique_plan:
                     targets.setdefault(piece.BodyId)
