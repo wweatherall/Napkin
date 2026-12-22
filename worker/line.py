@@ -94,7 +94,8 @@ class LineActions:
     def native_region(self, source, predicted, spec, is_ground=False):
         """Refine the selected tessellated cell against native curved boundaries and drawings."""
         ids = set(spec.get("lines", []))
-        drawings = [edge for obj in self.doc.Objects if getattr(obj, "SSLineId", "") in ids
+        drawings = [edge for obj in self.doc.Objects
+                    if getattr(obj, "SSLineId", "") in ids or getattr(obj, "RectId", "") in ids
                     for edge in Part.getShape(obj).Edges]
         if not drawings or all(isinstance(e.Curve, Part.Line) for e in [*source.Edges, *drawings]):
             return predicted

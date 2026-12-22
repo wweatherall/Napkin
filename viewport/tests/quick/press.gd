@@ -18,6 +18,7 @@ func run() -> void:
 	var st: Dictionary = m.tools["rect"].state
 	harness._ok("a rectangle started on a corner grows at once, not held at its own corner (I44)", st.get("du", 0.0) != 0.0 or st.get("dv", 0.0) != 0.0, [st.get("du"), st.get("dv")])
 	await harness._button(false); await harness._key(KEY_ESCAPE)
+	m.undo(); await harness._wait_confirm()   # H763: the drawn rect splits the face; remove it before testing resize_stock
 
 	var n := m.doc.ops.size()
 	m.set_tool("push")

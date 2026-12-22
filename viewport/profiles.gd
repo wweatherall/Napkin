@@ -269,6 +269,22 @@ func lines_on(body: String, normal: Vector3, point: Vector3) -> Array:
 		if not coplanar: continue
 		var copy := line.duplicate(true); copy["id"] = id
 		result.append(copy)
+	if body != "":
+		for id in rects:
+			if not pres.draft_layer.drafts.has(id): continue
+			var r: Dictionary = rects[id]
+			if r.on != body or r.get("kind", "") not in ["rect", "circle", "polygon"]: continue
+			var pts: PackedVector3Array = r.get("pts", PackedVector3Array())
+			if pts.size() < 3: continue
+			var coplanar := true
+			for p in pts:
+				if absf((p - point).dot(normal)) > Regions.EPS:
+					coplanar = false
+					break
+			if not coplanar: continue
+			var closed := PackedVector3Array(pts)
+			closed.append(pts[0])
+			result.append({"a": pts[0], "b": pts[0], "n": r.n, "on": r.on, "pts": closed, "id": id, "kind": r.kind})
 	return result
 
 

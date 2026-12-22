@@ -299,7 +299,8 @@ class PushActions:
             raise OpError("push needs a profile, face or closed region")
 
         if "region" in tgt:
-            known = {getattr(o, "SSLineId", "") for o in self.doc.Objects}
+            known = {getattr(o, "SSLineId", "") or getattr(o, "RectId", "") for o in self.doc.Objects}
+            known.discard("")
             if any(lid not in known for lid in tgt["region"].get("lines", [])):
                 raise OpError("region refers to a missing drawing")
             source = world_face
@@ -312,7 +313,8 @@ class PushActions:
                     raise OpError("region leaves its target face")
             else:
                 ids = set(tgt["region"].get("lines", []))
-                drawings = [edge for obj in self.doc.Objects if getattr(obj, "SSLineId", "") in ids
+                drawings = [edge for obj in self.doc.Objects
+                            if getattr(obj, "SSLineId", "") in ids or getattr(obj, "RectId", "") in ids
                             for edge in Part.getShape(obj).Edges]
                 if any(not isinstance(e.Curve, Part.Line) for e in drawings):
                     sheet = self.ground_region_sheet(world_face, n, drawings)
