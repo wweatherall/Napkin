@@ -5,7 +5,7 @@ extends SceneTree
 ## the id sequences, appending without syncing, remove's signals, the camera ray and projection against the
 ## camera's own answers on a tilted view, and that tools and their capability scripts never reach main.gd.
 ## Run: Godot --headless --path viewport --script res://test_tool_context.gd
-const Palette := preload("res://palette.gd")
+var Palette = load("res://palette.gd")
 const FakeClient := preload("res://tests/fake_client.gd")
 const WorkerData := preload("res://tests/worker_data.gd")
 const ToolContext = preload("res://tool_context.gd")
@@ -737,9 +737,9 @@ func _initialize() -> void:
 		and Geo.plane_basis(Vector3.UP) == [Vector3.LEFT, Vector3.BACK])
 	check("presenter uses the stock colour and distinguishes endpoint, midpoint and axis previews",
 		Presenter.DEFAULT_BASE.is_equal_approx(Color(0.82, 0.80, 0.76))
-		and Presenter.SNAP_COLORS["endpoint"] != Presenter.SNAP_COLORS["midpoint"]
-		and Presenter.AXIS_COLORS.size() == 3
-		and Presenter.AXIS_COLORS[0] != Presenter.AXIS_COLORS[1] and Presenter.AXIS_COLORS[1] != Presenter.AXIS_COLORS[2])
+		and Presenter.snap_color("endpoint") != Presenter.snap_color("midpoint")
+		and Presenter.axis_plane_color(0) != Presenter.axis_plane_color(1)
+		and Presenter.axis_plane_color(1) != Presenter.axis_plane_color(2))
 
 	# Tools and the scripts behind their capabilities never reach Main.
 	var dir := DirAccess.open("res://tools")
@@ -1000,7 +1000,7 @@ func _test_move() -> void:
 	for axis in [-1, 0, 1, 2]:
 		ctx.view.mirror_preview(tris, corners, axis)
 		var mesh := scene.overlay.mesh
-		var color: Color = Presenter.AXIS_COLORS[axis] if axis >= 0 else Color(0.85, 0.35, 0.6, 0.3)
+		var color: Color = Presenter.axis_plane_color(axis) if axis >= 0 else Palette.MIRROR_PLANE_CUSTOM
 		check("mirror preview draws the ghost, plane and perimeter for axis %d" % axis,
 			mesh.get_surface_count() == 2 and mesh.surface_get_material(0) == scene.mat_draft
 			and mesh.surface_get_material(1).albedo_color.is_equal_approx(color)

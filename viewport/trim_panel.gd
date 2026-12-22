@@ -27,6 +27,10 @@ var still_valid: Callable = func(_id): return true
 var _title := Label.new()
 var _cutter_rows := VBoxContainer.new()
 var _target_rows := VBoxContainer.new()
+var _cutter_box: PanelContainer
+var _cutter_head: Label
+var _target_box: PanelContainer
+var _target_head: Label
 var _cut := Button.new()
 var _open := false
 
@@ -67,8 +71,14 @@ func _init() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	column.add_child(row)
-	row.add_child(_side("Cutter", "cutters", _cutter_rows, Palette.LINKED))
-	row.add_child(_side("Loses material", "targets", _target_rows, Palette.CUT))
+	var cutter_side := _side("Cutter", "cutters", _cutter_rows, Palette.LINKED)
+	_cutter_box = cutter_side["box"]
+	_cutter_head = cutter_side["head"]
+	row.add_child(_cutter_box)
+	var target_side := _side("Loses material", "targets", _target_rows, Palette.CUT)
+	_target_box = target_side["box"]
+	_target_head = target_side["head"]
+	row.add_child(_target_box)
 	_cut.text = "Cut"
 	_cut.focus_mode = Control.FOCUS_NONE
 	_cut.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -76,7 +86,21 @@ func _init() -> void:
 	row.add_child(_cut)
 
 
-func _side(title: String, side: String, rows: VBoxContainer, colour: Color) -> Control:
+func apply_palette() -> void:
+	"""Refresh Cutter / Loses material border and heading colours from the live Palette (H728)."""
+	for pair in [[_cutter_box, _cutter_head, Palette.LINKED], [_target_box, _target_head, Palette.CUT]]:
+		var box: PanelContainer = pair[0]
+		var head: Label = pair[1]
+		var colour: Color = pair[2]
+		if box != null:
+			var st := box.get_theme_stylebox("panel") as StyleBoxFlat
+			if st != null:
+				st.border_color = Color(colour.r, colour.g, colour.b, 1.0)
+		if head != null:
+			head.add_theme_color_override("font_color", Color(colour.r * 0.8, colour.g * 0.8, colour.b * 0.8, 1.0))
+
+
+func _side(title: String, side: String, rows: VBoxContainer, colour: Color) -> Dictionary:
 	var box := Side.new()
 	box.side = side
 	box.custom_minimum_size = Vector2(190, 84)
@@ -95,7 +119,7 @@ func _side(title: String, side: String, rows: VBoxContainer, colour: Color) -> C
 	head.add_theme_color_override("font_color", Color(colour.r * 0.8, colour.g * 0.8, colour.b * 0.8, 1.0))
 	inner.add_child(head)
 	inner.add_child(rows)
-	return box
+	return {"box": box, "head": head}
 
 
 func open(kind: String, cutter_ids: Array, target_ids: Array, as_mode: String, hold_seconds: float,

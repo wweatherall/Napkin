@@ -5,6 +5,7 @@ extends RefCounted
 const Followers := preload("res://followers.gd")
 const Geo := preload("res://tool_geometry.gd")
 const MismatchLog := preload("res://mismatch_log.gd")
+const Palette := preload("res://palette.gd")
 
 var pres   # the presenter: bodies_root, drafts_root, profiles, waves, ties, guide_layer, tri_mesh, lines, reconcile ...
 var materials := {}                # same style names and materials as the live preview
@@ -14,6 +15,35 @@ var bodies := {}                    # op id -> {body id -> {tris, verts, edges, 
 
 func _init(p) -> void:
 	pres = p
+
+
+static func _line_palette_key(piece: Dictionary) -> String:
+	var c: Color = piece.get("line_color", Palette.DRAFT_EDGE)
+	if piece.has("outline") and c.is_equal_approx(Palette.UNION_OUTLINE): return "union_outline"
+	if c.is_equal_approx(Palette.CUT_CARVED_LINE): return "cut_carved_line"
+	if c.is_equal_approx(Palette.CUT_OUTLINE): return "cut_outline"
+	return "draft_edge"
+
+
+func apply_palette() -> void:
+	"""Recolour already-drawn draft edges and active wave draft_color uniforms (H728)."""
+	for node in drafts.values():
+		if node == null or not is_instance_valid(node): continue
+		_refresh_draft_node(node)
+
+
+func _refresh_draft_node(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.has_meta("palette_key") and mi.mesh != null:
+			var mat := mi.mesh.surface_get_material(0)
+			if mat is ShaderMaterial:
+				mat.set_shader_parameter("color", Palette.get_color(String(mi.get_meta("palette_key"))))
+		if mi.has_meta("draft_style") and mi.material_override is ShaderMaterial:
+			var src := Palette.CUT if String(mi.get_meta("draft_style")) == "cut" else Palette.DRAFT_FILL
+			(mi.material_override as ShaderMaterial).set_shader_parameter("draft_color", Color(src.r, src.g, src.b))
+	for child in node.get_children():
+		_refresh_draft_node(child)
 
 
 class DraftTestRecorder:
@@ -80,7 +110,7 @@ func _branch_prediction(op: Dictionary, remembered: Dictionary) -> Dictionary:
 			var tris := Followers.deform_tris(pres.body_tris.get(bid, PackedVector3Array()), act.vector, act.fits)
 			if tris.is_empty(): continue
 			boards.append(bid)
-			pieces.append({"body_id": bid, "tris": tris, "style": "draft", "replace": true, "line_color": Color(0.6, 0.35, 0), "moved": {"from": bid, "by": [act.vector.x, act.vector.y, act.vector.z]}})
+			pieces.append({"body_id": bid, "tris": tris, "style": "draft", "replace": true, "line_color": Palette.DRAFT_EDGE, "moved": {"from": bid, "by": [act.vector.x, act.vector.y, act.vector.z]}})
 			all.append_array(tris)
 	else:
 		var transform: Transform3D = pres.profiles.turn_transform(op) if rigid else Transform3D.IDENTITY
@@ -90,7 +120,7 @@ func _branch_prediction(op: Dictionary, remembered: Dictionary) -> Dictionary:
 			boards.append(board)
 			if rigid:
 				tris = transform * tris
-				pieces.append({"body_id": board, "tris": tris, "style": "draft", "replace": true, "line_color": Color(0.6, 0.35, 0)})
+				pieces.append({"body_id": board, "tris": tris, "style": "draft", "replace": true, "line_color": Palette.DRAFT_EDGE})
 			all.append_array(tris)
 	if all.is_empty(): return remembered
 	return remembered.merged({"pieces": pieces, "wave": {"origin": all[0], "tris": all,
@@ -121,7 +151,7 @@ func _branch_push_prediction(op: Dictionary) -> Dictionary:
 	var distance: float = op.distance
 	var prism := Geo.prism(tris, normal, distance)
 	var made: String = op.get("body", "")
-	var pieces := [{"body_id": made, "replace": false, "tris": prism, "line_color": Color(0.6, 0.35, 0),
+	var pieces := [{"body_id": made, "replace": false, "tris": prism, "line_color": Palette.DRAFT_EDGE,
 		"style": "cut" if distance < 0 else "draft"}]
 	if target.has("face") and made == "":
 		var plan := Followers.evaluate_push(board, point, normal, distance, _followers_env())
@@ -129,7 +159,7 @@ func _branch_push_prediction(op: Dictionary) -> Dictionary:
 			var act: Dictionary = plan.actions[bid]
 			var ft := Followers.deform_tris(pres.body_tris.get(bid, PackedVector3Array()), act.vector, act.fits)
 			if not ft.is_empty():
-				pieces.append({"body_id": bid, "replace": true, "tris": ft, "line_color": Color(0.6, 0.35, 0),
+				pieces.append({"body_id": bid, "replace": true, "tris": ft, "line_color": Palette.DRAFT_EDGE,
 					"style": "draft", "moved": {"from": bid, "by": [act.vector.x, act.vector.y, act.vector.z]}})
 	return {"pieces": pieces, "wave": {"origin": tris[0] + normal * distance,
 		"tris": prism if made != "" else pres.body_tris.get(board, prism), "is_new": made != "",
@@ -174,7 +204,9 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 	drafts[op.id] = root
 	for piece in pieces:
 		if piece.has("outline"):
-			root.add_child(pres.lines(piece.outline, piece.line_color))
+			var outline_node: MeshInstance3D = pres.lines(piece.outline, piece.line_color)
+			outline_node.set_meta("palette_key", _line_palette_key(piece))
+			root.add_child(outline_node)
 			continue
 		if piece.get("remove", false):
 			if not bodies.has(op.id): bodies[op.id] = {}
@@ -185,8 +217,11 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		var tris: PackedVector3Array = piece.tris
 		var surface := MeshInstance3D.new()
 		surface.mesh = pres.tri_mesh(tris, materials[piece.style], wave.get("oriented", false))
+		surface.set_meta("draft_style", String(piece.style))
 		var segments := Geo.feature_edges(tris)
-		surface.add_child(pres.lines(segments, piece.line_color))
+		var edge_node: MeshInstance3D = pres.lines(segments, piece.line_color)
+		edge_node.set_meta("palette_key", _line_palette_key(piece))
+		surface.add_child(edge_node)
 		root.add_child(surface)
 		var id: String = piece.body_id
 		if id.is_empty(): continue

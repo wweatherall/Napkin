@@ -7,7 +7,7 @@ extends RefCounted
 
 const MATCH_MM := 0.5        # a board sits where the step puts it when its box is within this of the predicted box
 const RIGID_MM := 0.05       # the same mesh turned: every vertex within this of where the step puts it
-const LINE := Color(0.6, 0.35, 0)
+const Palette := preload("res://palette.gd")
 
 
 ## `members`: the row's boards, its first (`source`) among them; `was`: the Number shown; `triangles`: id -> mm tris.
@@ -171,6 +171,6 @@ static func _shifted(p: PackedVector3Array, by: Vector3) -> PackedVector3Array:
 
 static func _piece(t: PackedVector3Array, id: String, replace: bool, from := "", by := Vector3.ZERO) -> Dictionary:
 	"""`moved`: a board's mesh moved by `by`, so the draft keeps that board's exact box (H638, drafts.gd)."""
-	var piece := {"tris": t, "style": "draft", "line_color": LINE, "body_id": id, "replace": replace}
+	var piece := {"tris": t, "style": "draft", "line_color": Palette.DRAFT_EDGE, "body_id": id, "replace": replace}
 	if from != "": piece["moved"] = {"from": from, "by": [by.x, by.y, by.z]}
 	return piece

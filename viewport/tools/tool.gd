@@ -12,6 +12,7 @@ const ToolContext := preload("res://tool_context.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Units := preload("res://units.gd")
 const Inference := preload("res://inference.gd")
+const Palette := preload("res://palette.gd")
 # Independent policies (T33): pointer intent, native model resolution, and text only.
 const ACCIDENTAL_DRAG_MM := 0.5
 static var GEOMETRY_TOLERANCE_MM: float:
@@ -369,7 +370,7 @@ func perp_lock_guides(ref: Vector3, state: Dictionary, inferred_axis: int = -1) 
 			return
 		ctx.view.guides(ref, -1, -1)
 		if pd.length_squared() > 0.5:
-			ctx.view.dashed(PackedVector3Array([ref - pd * 5000.0, ref + pd * 5000.0]), Color(0.85, 0.25, 0.75))
+			ctx.view.dashed(PackedVector3Array([ref - pd * 5000.0, ref + pd * 5000.0]), Palette.AXIS_LOCK_PLANE)
 		return
 	ctx.view.clear_dashed()
 	axis_lock_guides(ref, state, inferred_axis)

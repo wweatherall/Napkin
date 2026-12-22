@@ -9,6 +9,7 @@ const Inference := preload("res://inference.gd")
 const Tool := preload("res://tools/tool.gd")
 const CameraRig := preload("res://camera_rig.gd")
 const Preferences := preload("res://preferences.gd")
+const Palette := preload("res://palette.gd")
 const Units := preload("res://units.gd")
 const Ties := preload("res://ties.gd")
 var harness: Harness
@@ -280,7 +281,10 @@ func run() -> void:
 		if e["group"] == "Other" or String(e["description"]).is_empty():
 			unnamed.append(e["key"])
 	for sec in Preferences.DEFAULTS:
-		all_keys += Preferences.DEFAULTS[sec].size() if typeof(Preferences.DEFAULTS[sec]) == TYPE_DICTIONARY else 1
+		if sec == "colours":
+			all_keys += Palette.ENTRIES.size()
+		else:
+			all_keys += Preferences.DEFAULTS[sec].size() if typeof(Preferences.DEFAULTS[sec]) == TYPE_DICTIONARY else 1
 	harness._ok("the window has a row for every DEFAULTS key, each with its group and description from preferences.gd",
 		win != null and win.visible and leaves == all_keys and unnamed.is_empty(), [leaves, all_keys, unnamed])
 
@@ -363,6 +367,74 @@ func run() -> void:
 	win.reset_row("slicers")
 	harness._ok("Reset on the slicers list puts the built-in list back",
 		m.menus.slicers == Preferences.DEFAULTS["slicers"], m.menus.slicers)
+	# H728: dragging in a colour picker previews live without writing disk; closing saves once; already-drawn
+	# selected board, construction guide, draft and tie cue all recolour immediately.
+	var picker: ColorPickerButton = win.control("colours.selected")
+	var custom_col := Color(0.9, 0.2, 0.4, 0.55)
+	harness._ok("colour picker keeps alpha enabled", picker != null and picker.edit_alpha, picker)
+	if picker != null:
+		picker.color = custom_col
+		picker.color_changed.emit(custom_col)
+		var mat_col: Color = m.mat_selected.get_shader_parameter("color")
+		var before_close = JSON.parse_string(FileAccess.get_file_as_string(win_path)) if FileAccess.file_exists(win_path) else {}
+		harness._ok("dragging colours.selected previews live on mat_selected without writing yet",
+			Palette.SELECTED.is_equal_approx(custom_col) and mat_col.is_equal_approx(custom_col)
+			and (typeof(before_close) != TYPE_DICTIONARY or not before_close.get("colours", {}).has("selected")),
+			[Palette.SELECTED, mat_col, before_close])
+		picker.popup_closed.emit()
+		var want_col := Color.html(Palette.to_hex(custom_col))
+		var after_close = JSON.parse_string(FileAccess.get_file_as_string(win_path))
+		var saved_mat_col: Color = m.mat_selected.get_shader_parameter("color")
+		harness._ok("closing the colour picker saves colours.selected once and keeps it live",
+			typeof(after_close) == TYPE_DICTIONARY and after_close.get("colours", {}).get("selected", "") == Palette.to_hex(custom_col)
+			and Palette.SELECTED.is_equal_approx(want_col) and saved_mat_col.is_equal_approx(want_col),
+			[after_close, Palette.SELECTED, saved_mat_col])
+		win.reset_row("colours.selected")
+		var def_sel := Palette.default_color("selected")
+		var reset_col: Color = m.mat_selected.get_shader_parameter("color")
+		harness._ok("Reset on a colour row restores the default on mat_selected immediately",
+			Palette.SELECTED.is_equal_approx(def_sel) and reset_col.is_equal_approx(def_sel),
+			[Palette.SELECTED, reset_col])
+
+	# Already-drawn construction guide, draft (fill + edge), and tie cue recolour live.
+	m.pres.guide_layer.add_saved({"id": "g_pal", "point": Vector3.ZERO, "direction": Vector3(1, 0, 0)})
+	var guide_col := Color(0.85, 0.12, 0.65, 1.0)
+	m.live_prefs.preview_colour("guide", guide_col)
+	var gmat := m.pres.guide_layer.saved_guide_lines.mesh.surface_get_material(0) as ShaderMaterial
+	harness._ok("changing guide colour recolours an already-drawn construction guide",
+		gmat != null and (gmat.get_shader_parameter("color") as Color).is_equal_approx(guide_col),
+		gmat.get_shader_parameter("color") if gmat != null else null)
+	m.pres.guide_layer.forget_saved("g_pal")
+
+	var draft_tris := PackedVector3Array([Vector3.ZERO, Vector3(20, 0, 0), Vector3(0, 20, 0)])
+	m.pres.draft_layer.present_draft({"id": "pal_draft", "type": "move"},
+		[{"body_id": "", "tris": draft_tris, "style": "draft", "replace": false, "line_color": Palette.DRAFT_EDGE}],
+		{"bodies": [], "origin": Vector3.ZERO, "tris": draft_tris, "is_new": false, "attach": "none"})
+	var new_draft_fill := Color(0.2, 0.85, 0.35, 0.5)
+	var new_draft_edge := Color(0.1, 0.4, 0.9, 1.0)
+	m.live_prefs.preview_colour("draft_fill", new_draft_fill)
+	m.live_prefs.preview_colour("draft_edge", new_draft_edge)
+	var droot: Node3D = m.pres.draft_layer.drafts.get("pal_draft")
+	var dedge_mat: ShaderMaterial = droot.get_child(0).get_child(0).mesh.surface_get_material(0) if droot != null and droot.get_child_count() > 0 else null
+	harness._ok("changing draft_fill and draft_edge recolours an already-drawn draft",
+		m.mat_draft.albedo_color.is_equal_approx(new_draft_fill)
+		and dedge_mat != null and (dedge_mat.get_shader_parameter("color") as Color).is_equal_approx(new_draft_edge),
+		[m.mat_draft.albedo_color, dedge_mat.get_shader_parameter("color") if dedge_mat != null else null])
+	if droot != null:
+		m.pres.draft_layer.drafts.erase("pal_draft")
+		droot.queue_free()
+
+	m.pres.ties.add_draft_tie("pal_tie", {"id": "pal_tie", "point": [10.0, 10.0, 10.0]})
+	var new_linked := Color(0.9, 0.4, 0.1, 0.4)
+	m.live_prefs.preview_colour("linked", new_linked)
+	var tie_entry: Dictionary = m.pres.ties._drafts.get("pal_tie", {})
+	var tie_mat: StandardMaterial3D = tie_entry.get("fill_mat")
+	harness._ok("changing linked colour recolours an already-shown tie cue",
+		tie_mat != null and tie_mat.albedo_color.is_equal_approx(Color(new_linked.r, new_linked.g, new_linked.b, 0.96)),
+		tie_mat.albedo_color if tie_mat != null else null)
+	m.pres.ties.forget_draft("pal_tie")
+	Palette.apply({})
+	m.apply_palette()
 	win.reset_row("units.default")
 	win.hide()
 	win.queue_free()

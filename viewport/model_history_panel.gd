@@ -12,7 +12,6 @@ const Document := preload("res://document.gd")
 const SMALL_WIDTH := 152
 const LARGE_WIDTH := 318
 const HEADER := 33
-const RED := Color(0.82, 0.26, 0.24)
 const ICONS := {
 	"new_board": "push_separate", "push_pull": "push", "resize_stock": "push",
 	"set_material": "paint", "turn_grain": "paint", "delete_guides": "guide",
@@ -725,12 +724,12 @@ func _paint_row(row: Dictionary) -> void:
 	var fill := Color(_surface if large else Color.WHITE, 0.54 if large else 0.39)
 	if current: fill = _surface.lerp(Palette.SHOWN_STEP, 0.15)
 	elif pending: fill = Color(_amber, 0.90 if large else 0.74)
-	elif failed: fill = Color(RED, 0.16)
+	elif failed: fill = Color(Palette.HISTORY_FAILED, 0.16)
 	elif _hover_id == id or (_hover_id != null and (_copies.get(id) == _hover_id or _copies.get(_hover_id) == id)): fill = Color(_ink if large else BENCH_INK, 0.12)
 	_card_style.bg_color = fill
 	_canvas.draw_style_box(_card_style, card)
 	var pos := Vector2(lane, row_center)
-	var dot := Palette.SHOWN_STEP if current else _amber if pending else RED if failed else ink
+	var dot := Palette.SHOWN_STEP if current else _amber if pending else Palette.HISTORY_FAILED if failed else ink
 	if current:
 		_canvas.draw_circle(pos, 7, _surface, true, -1, true)
 		_canvas.draw_circle(pos, 7, dot, false, 1.8, true)

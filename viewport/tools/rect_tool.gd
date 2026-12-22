@@ -1,5 +1,4 @@
 extends "res://tools/tool.gd"
-const Palette := preload("res://palette.gd")
 const Profiles := preload("res://profiles.gd")
 const TiltPlane := preload("res://tilt_plane.gd")
 ## Rectangle (R): click a face or the ground, then click or type  width, height  + Return.
@@ -23,7 +22,7 @@ const VARIANTS := [
 	{"id": "rect", "label": "Rectangle", "keys": "R", "icon": "rect"},
 	{"id": "rotated", "label": "Rotated Rectangle", "keys": "R, R", "icon": "rect_rotated"},
 ]   # T290: the toolbar arrow and the Tools submenu
-const LINE_COLOR := Palette.DRAWING_LINE
+
 
 enum Stage { IDLE, EDGE, WIDTH }
 
@@ -348,7 +347,7 @@ func _edge_drag(screen: Vector2) -> void:
 	state["point_snap"] = p.get("snap", "") in ["endpoint", "midpoint", "on edge"]
 	state["end"] = state["origin"] + v
 	state["du"] = v.length()
-	ctx.view.preview(PackedVector3Array(), "profile", PackedVector3Array([state["origin"], state["end"]]), LINE_COLOR)
+	ctx.view.preview(PackedVector3Array(), "profile", PackedVector3Array([state["origin"], state["end"]]), Palette.DRAWING_LINE)
 	ctx.ui.refresh_measurements()
 
 
@@ -403,7 +402,7 @@ func _preview_rect(du: float, dv: float) -> void:
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 	var pts := Geo.rect_points(state["origin"], state["x"], state["y"], du, dv)
 	var tris := PackedVector3Array([pts[0], pts[1], pts[2], pts[0], pts[2], pts[3]])
-	ctx.view.preview(tris, "profile", PackedVector3Array([pts[0], pts[1], pts[1], pts[2], pts[2], pts[3], pts[3], pts[0]]), LINE_COLOR)
+	ctx.view.preview(tris, "profile", PackedVector3Array([pts[0], pts[1], pts[1], pts[2], pts[2], pts[3], pts[3], pts[0]]), Palette.DRAWING_LINE)
 
 
 func _finish_rect() -> void:

@@ -5,6 +5,7 @@ const Main := preload("res://main.gd")
 const CameraRig := preload("res://camera_rig.gd")
 const Inference := preload("res://inference.gd")
 const Grid := preload("res://grid.gd")
+const Palette := preload("res://palette.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Units := preload("res://units.gd")
 const Harness := preload("res://tests/harness.gd")
@@ -94,7 +95,7 @@ func run() -> void:
 	var names := ["X", "Y", "Z"]
 	for ax in 3:
 		var dir := Geo.axis_vector(ax)
-		var want_col: Color = Grid.AXIS_LINE_COLORS[ax]
+		var want_col: Color = [Palette.AXIS_X, Palette.AXIS_Y, Palette.AXIS_Z][ax]
 		var pos: MeshInstance3D = m.get_node_or_null("AxisPos" + names[ax])
 		var neg: MeshInstance3D = m.get_node_or_null("AxisNeg" + names[ax])
 		harness._ok("axis %s has positive and negative meshes" % names[ax],

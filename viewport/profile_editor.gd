@@ -495,7 +495,7 @@ class _Canvas extends Control:
 		var ink: Color = c.call(Color(0.2, 0.2, 0.22), Color(0.88, 0.88, 0.9))
 		var faint: Color = c.call(Color(0.6, 0.52, 0.4, 0.45), Color(0.8, 0.72, 0.6, 0.30))
 		var major: Color = c.call(Color(0.5, 0.42, 0.3, 0.8), Color(0.85, 0.78, 0.66, 0.55))
-		var accent: Color = c.call(Color(0.5, 0.3, 0.85), Color(0.72, 0.58, 1.0)) if ed.variant == "cut" else c.call(Color(0.85, 0.5, 0.0), Color(1.0, 0.7, 0.2))
+		var accent: Color = c.call(Color(Palette.CUT, 1.0), Color(0.72, 0.58, 1.0)) if ed.variant == "cut" else c.call(Palette.PROFILE_ADD, Color(1.0, 0.7, 0.2))
 		var font := ThemeDB.fallback_font
 		draw_rect(Rect2(origin(), Vector2(s, s)), paper)
 		var steps: Vector2 = ed.grid_steps()

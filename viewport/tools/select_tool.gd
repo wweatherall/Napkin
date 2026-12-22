@@ -52,7 +52,7 @@ func mouse_moved(screen: Vector2) -> void:
 		_hover_key = key
 		_hover_tris = drawing.tris
 		ctx.view.clear_preview()
-		ctx.view.preview(drawing.tris, "hover", drawing.segments, Color(0.1, 0.45, 1.0))
+		ctx.view.preview(drawing.tris, "hover", drawing.segments, Color(Palette.SELECTED, 1.0))
 
 
 func _picked_id(screen: Vector2) -> String:

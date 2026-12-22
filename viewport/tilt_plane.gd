@@ -9,12 +9,11 @@ extends RefCounted
 const ToolContext := preload("res://tool_context.gd")
 const Geo := preload("res://tool_geometry.gd")
 const RotateTool := preload("res://tools/rotate_tool.gd")
+const Palette := preload("res://palette.gd")
 
 const SNAP_DEG := RotateTool.SNAP_DEG
 const AXIS_SNAP_PX := 12.0
 const DEFAULT_PLANE_MM := 220.0
-const HINGE_COLOR := Color(0.95, 0.6, 0.1)
-const PLANE_LINE_COLOR := Color(0.6, 0.35, 0.0)
 
 enum Stage { OFF, HINGE, ANGLE, SET }
 
@@ -207,7 +206,7 @@ func _hover_hinge(screen: Vector2) -> void:
 		ctx.view.hide_marker()
 		ctx.ui.refresh_tip(screen)
 		return
-	ctx.view.see_through(PackedVector3Array([h.a, h.b]), HINGE_COLOR)
+	ctx.view.see_through(PackedVector3Array([h.a, h.b]), Palette.TILT_HINGE)
 	ctx.view.marker({"hit": true, "point": h.hover_point, "snap": "on edge"})
 	ctx.ui.refresh_tip(screen)
 
@@ -271,9 +270,9 @@ func _preview_plane(show_hinge := true) -> void:
 	var q3 := a + side_u * depth
 	var tris := PackedVector3Array([q0, q1, q2, q0, q2, q3])
 	var lines := PackedVector3Array([q0, q1, q1, q2, q2, q3, q3, q0])
-	ctx.view.preview(tris, "draft", lines, PLANE_LINE_COLOR)
+	ctx.view.preview(tris, "draft", lines, Palette.DRAFT_EDGE)
 	if show_hinge:
-		ctx.view.see_through(PackedVector3Array([a, b]), HINGE_COLOR)
+		ctx.view.see_through(PackedVector3Array([a, b]), Palette.TILT_HINGE)
 
 
 func _pick_hinge(screen: Vector2) -> Dictionary:

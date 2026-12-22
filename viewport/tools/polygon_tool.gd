@@ -1,5 +1,4 @@
 extends "res://tools/tool.gd"
-const Palette := preload("res://palette.gd")
 const Profiles := preload("res://profiles.gd")
 const TiltPlane := preload("res://tilt_plane.gd")
 ## Polygon (T84, I64): centre, then circumradius; Circle's click/drag gesture (I43). A corner follows the cursor.

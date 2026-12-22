@@ -15,8 +15,6 @@ const Profiles := preload("res://profiles.gd")
 const SNAP_DEG := 15.0                # the angle's snap step; Shift frees it (William, 2026-12-07)
 const PROTRACTOR_PX := 70.0           # the protractor's radius on screen
 const AXIS_SNAP_PX := 12.0            # the start of the angle snaps to a red/green/blue axis this close on screen
-const AXIS_COLOURS := [Color(0.85, 0.1, 0.1), Color(0.1, 0.6, 0.1), Color(0.1, 0.25, 0.9)]   # Move's axis guides
-const FREE_COLOUR := Color(0.22, 0.24, 0.28)          # graphite: an axis along no model axis (a sloped face)
 const AXIS_NAMES := ["red", "green", "blue"]
 
 enum Stage { CENTRE, START, TURN }
@@ -342,9 +340,9 @@ func _draw_protractor(c: Vector3, n: Vector3, start: Vector3, arm: Vector3) -> v
 		lines.append_array([c + dir * r * (0.8 if i % 6 == 0 else 0.9), c + dir * r])
 	if start != Vector3.ZERO: lines.append_array([c, c + start * r * 1.2])
 	if arm != Vector3.ZERO: lines.append_array([c, c + arm * r * 1.2])
-	var colour := FREE_COLOUR
+	var colour := Palette.DRAWING_LINE
 	for i in 3:
-		if absf(absf(n.dot(Geo.axis_vector(i))) - 1.0) < 1e-6: colour = AXIS_COLOURS[i]
+		if absf(absf(n.dot(Geo.axis_vector(i))) - 1.0) < 1e-6: colour = [Palette.AXIS_X, Palette.AXIS_Y, Palette.AXIS_Z][i]
 	ctx.view.see_through(lines, colour)
 
 
@@ -356,7 +354,7 @@ static func _turned(points: PackedVector3Array, centre: Vector3, turn: Basis) ->
 
 
 static func _turn_piece(tris: PackedVector3Array, body: String, replace: bool) -> Dictionary:
-	return {"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0),
+	return {"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE,
 		"body_id": body, "replace": replace}
 
 

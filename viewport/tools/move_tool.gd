@@ -11,7 +11,6 @@ extends "res://tools/tool.gd"
 const TOOL := {"id": "move", "label": "Move", "tip": "Move (M)", "key": KEY_M, "order": 50, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 const Followers := preload("res://followers.gd")
 const Ties := preload("res://ties.gd")
-const Palette := preload("res://palette.gd")
 
 const VARIANTS := [
 	{"id": "move", "label": "Move", "keys": "M", "icon": "move"},
@@ -512,7 +511,6 @@ func _next_middle(dir: int) -> bool:
 
 
 const MIDDLE_SNAP_PX := 8.0
-const MIDDLE_COLORS := [Color(0.85, 0.15, 0.15), Color(0.15, 0.65, 0.2), Color(0.2, 0.35, 0.95)]
 
 
 func _middle_target(body: String) -> Dictionary:
@@ -638,7 +636,7 @@ func _preview_mirror_plane(pp: Vector3, n: Vector3, middle := {}, hold_pt = null
 	if not middle.is_empty():
 		var ax: int = middle["ax"]
 		ctx.view.mirror_preview(ghost, PackedVector3Array(), ax)
-		ctx.view.dashed(_middle_outline(ax, middle["lo"], middle["hi"]), MIDDLE_COLORS[ax])
+		ctx.view.dashed(_middle_outline(ax, middle["lo"], middle["hi"]), [Palette.SNAP_EDGE, Palette.AXIS_PLANE_Y, Palette.SNAP_FACE][ax] if ax != 1 else Color(Palette.AXIS_PLANE_Y, 1.0))
 		ctx.view.marker({"hit": true, "point": Geo.reflect_point(dot_pt, pp, n), "snap": marker_snap if marker_snap != "" else "midpoint"})
 		ctx.ui.refresh_measurements()
 		return
@@ -693,7 +691,7 @@ func commit_mirror(pp: Vector3, n: Vector3) -> void:
 
 func _board_piece(tris: PackedVector3Array, id: String, from := "", by := Vector3.ZERO) -> Dictionary:
 	"""`moved`: the board these triangles are, moved by `by` (fitted ends aside), for the draft's exact box (H638)."""
-	var piece := {"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": id, "replace": not copy}
+	var piece := {"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE, "body_id": id, "replace": not copy}
 	if from != "": piece["moved"] = {"from": from, "by": [by.x, by.y, by.z]}
 	return piece
 
@@ -869,7 +867,7 @@ func _move_move(screen: Vector2) -> void:
 				var key := ["cut", bid, hc["op"]]
 				if _hover_key == key and _hover_tris == ht: return
 				_hover_key = key; _hover_tris = ht
-				ctx.view.preview(ht, "cut_highlight", Geo.feature_edges(ht), Color(0.35, 0.15, 0.6))
+				ctx.view.preview(ht, "cut_highlight", Geo.feature_edges(ht), Palette.CUT_OUTLINE)
 		else:
 			_hover_key = []; _hover_tris = PackedVector3Array()
 			ctx.view.clear_preview()
@@ -1216,7 +1214,7 @@ func _commit_cut_move(vec: Vector3, count: int, divide: bool, reuse_oid: String)
 		var moved := PackedVector3Array()
 		for q in src: moved.append(q + off)
 		pieces.append({"tris": moved, "style": "cut" if cut["kind"] == "cut" else "draft",
-			"line_color": Color(0.35, 0.15, 0.6), "body_id": "", "replace": false})
+			"line_color": Palette.CUT_OUTLINE, "body_id": "", "replace": false})
 	var dest: Vector3 = state.get("hold", state["ref"]) + offsets.back()
 	var wave_tris := ctx.model.triangles(body) if ctx.model.has_body(body) else src
 	var wave := {"origin": dest, "tris": wave_tris, "is_new": false, "bodies": [body], "attach": "confirmed"}

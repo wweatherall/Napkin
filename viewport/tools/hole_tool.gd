@@ -9,7 +9,6 @@ extends "res://tools/tool.gd"
 ## a blind depth, in the model's units for a bare number (G06); they apply to the next click. Esc leaves.
 ## Context-only (A40). Entry points: TOOL, set_presets, pick (the strip), spec, hole_profile, hole_solid.
 
-const Palette := preload("res://palette.gd")
 const TOOL := {"id": "hole", "label": "Hole", "tip": "Hole", "key": KEY_NONE, "order": 43, "show_links": true}
 
 const SEGMENTS := 32            # facets round the draft's hole: FreeCAD's mesh replaces it
@@ -305,7 +304,7 @@ func commit(t: Dictionary) -> Dictionary:
 	var pieces := []
 	if length > 0.0:
 		var tris := hole_solid(t.center, t.n, hole_profile(sp, length))
-		var piece := {"tris": tris, "style": "cut", "line_color": Color(0.6, 0.35, 0), "body_id": "", "replace": false,
+		var piece := {"tris": tris, "style": "cut", "line_color": Palette.DRAFT_EDGE, "body_id": "", "replace": false,
 			"volume_mm3": hole_volume(sp, length)}
 		pieces.append(piece)
 		for sibling in ctx.view.linked_push_geometry(t.body, tris):

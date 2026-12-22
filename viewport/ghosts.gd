@@ -14,8 +14,7 @@ func _init(p) -> void:
 # their finished shape as `ghost`. It shows as a faint neutral grey-white shell with dashed edges (G20: not amber,
 # violet or red, which mean other things), and nothing picks or snaps to it.
 const BoardView := preload("res://board_view.gd")
-const GHOST_FILL := Color(0.93, 0.93, 0.95, 0.16)
-const GHOST_LINE := Color(0.6, 0.6, 0.64, 0.7)
+const Palette := preload("res://palette.gd")
 var ghosts := {}                  # ghost file -> MeshInstance3D on screen
 var _ghost_root: Node3D
 var _mat_later: StandardMaterial3D
@@ -26,7 +25,7 @@ func show_ghosts(dir: String, data: Array) -> void:
 	if _ghost_root == null:
 		_ghost_root = Node3D.new(); _ghost_root.name = "Ghosts"; pres.add_child(_ghost_root)
 		_mat_later = StandardMaterial3D.new()
-		_mat_later.albedo_color = GHOST_FILL
+		_mat_later.albedo_color = Palette.GHOST_FILL
 		_mat_later.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_mat_later.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_mat_later.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -69,5 +68,18 @@ func build_ghost(path: String) -> MeshInstance3D:
 		mesh.surface_set_material(0, _mat_later)
 		mi.mesh = mesh
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.add_child(pres.lines(parts[2], GHOST_LINE, pres.LINE_PX, -1.0, true))
+	mi.add_child(pres.lines(parts[2], Palette.GHOST_LINE, pres.LINE_PX, -1.0, true))
 	return mi
+
+
+func apply_palette() -> void:
+	"""Recolour already-shown later-step ghosts and their dashed outlines (H728)."""
+	if _mat_later != null:
+		_mat_later.albedo_color = Palette.GHOST_FILL
+	for node in ghosts.values():
+		if node == null or not is_instance_valid(node): continue
+		for child in node.get_children():
+			if child is MeshInstance3D and (child as MeshInstance3D).mesh != null:
+				var mat: Material = (child as MeshInstance3D).mesh.surface_get_material(0)
+				if mat is ShaderMaterial:
+					mat.set_shader_parameter("color", Palette.GHOST_LINE)

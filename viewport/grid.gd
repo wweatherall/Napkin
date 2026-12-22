@@ -12,7 +12,6 @@ const GRID_LINE_PX := 1.0  # tunable: Width of grid lines, in points. (W12)
 const GRID_MIN_PX := 8.0        # minimum on-screen spacing between grid lines before stepping up the unit ladder
 const GRID_FADE_RANGE := 2.5    # ratio over which the next finer grid level fades in (min_px .. min_px * fade_range)
 const GRID_EXTENT_M := 250.0    # half-size of the ground quad in metres (past max fade_end)
-const GRID_COLOR := Color(0.62, 0.66, 0.7)
 const MINOR_ALPHA := 0.45
 const MAJOR_ALPHA := 0.95
 const AXIS_LINE_PX := 1.75  # tunable: Width of the red/green/blue axes, in points. (W12)
@@ -21,7 +20,6 @@ static var axis_gap_frac := AXIS_GAP_FRAC   # the live value: preferences.json A
 static var _gap_mat_refs: Array[WeakRef] = []   # every presenter's negative-axis materials, so a preference edit reaches them
 const GRID_EXTENT := 2000.0   # mm: legacy ground extent kept for reference
 const AXIS_EXTENT := 10000.0  # mm: axes run 10 m each way so they don't visibly end at normal zoom
-const AXIS_LINE_COLORS := [Color(0.85, 0.1, 0.1), Color(0.1, 0.65, 0.1), Color(0.1, 0.25, 0.9)]
 const GRID_SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
@@ -197,6 +195,21 @@ func _set_axis_gaps(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("gap_minor_fade", levels["minor_fade"])
 
 
+func apply_palette() -> void:
+	if _grid_mat != null:
+		_grid_mat.set_shader_parameter("color", Palette.GRID)
+	var axis_cols := [Palette.AXIS_X, Palette.AXIS_Y, Palette.AXIS_Z]
+	for e in _axis_nodes:
+		var ax: int = e["ax"]
+		var col: Color = axis_cols[ax]
+		var pos_mat: ShaderMaterial = (e["pos"] as MeshInstance3D).mesh.surface_get_material(0)
+		if pos_mat != null:
+			pos_mat.set_shader_parameter("color", col)
+		var neg_mat: ShaderMaterial = (e["neg"] as MeshInstance3D).mesh.surface_get_material(0)
+		if neg_mat != null:
+			neg_mat.set_shader_parameter("color", col)
+
+
 ## Build the ground grid (zoom- and unit-aware shader quad) and model axes (solid positive; negative with gaps at round lengths) under `parent`.
 func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 	var grid := MeshInstance3D.new()
@@ -208,7 +221,7 @@ func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 	shader.code = GRID_SHADER_CODE
 	var grid_mat := ShaderMaterial.new()
 	grid_mat.shader = shader
-	grid_mat.set_shader_parameter("color", GRID_COLOR)
+	grid_mat.set_shader_parameter("color", Palette.GRID)
 	grid_mat.set_shader_parameter("width_px", GRID_LINE_PX * pres.m.line_scale)
 	grid_mat.set_shader_parameter("axis_extent_mm", AXIS_EXTENT)
 	grid_mat.render_priority = -10  # drawn first, so axes and edges are never painted over where grid lines cross
@@ -219,9 +232,10 @@ func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 	_grid_mat = grid_mat
 	_axis_nodes.clear()
 	var axis_names := ["X", "Y", "Z"]
+	var axis_cols := [Palette.AXIS_X, Palette.AXIS_Y, Palette.AXIS_Z]
 	for ax in 3:
 		var dir := Geo.axis_vector(ax)
-		var color: Color = AXIS_LINE_COLORS[ax]
+		var color: Color = axis_cols[ax]
 		var pos: MeshInstance3D = pres.lines(PackedVector3Array([Vector3.ZERO, dir * AXIS_EXTENT]), color, AXIS_LINE_PX)
 		pos.name = "AxisPos" + axis_names[ax]
 		parent.add_child(pos)

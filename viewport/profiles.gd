@@ -301,6 +301,24 @@ func drawn_region(source: PackedVector3Array, body: String, normal: Vector3, poi
 	return result
 
 
+func apply_palette() -> void:
+	"""Recolour already-drawn profile outlines and loose lines in place without rebuilding meshes (H728)."""
+	for id in loose_lines:
+		var node: Variant = pres.draft_layer.drafts.get("line:" + id)
+		if node is MeshInstance3D and is_instance_valid(node) and node.mesh != null:
+			var mat := (node as MeshInstance3D).mesh.surface_get_material(0)
+			if mat is ShaderMaterial:
+				mat.set_shader_parameter("color", Palette.DRAWING_LINE)
+	for id in rects:
+		var node: Variant = pres.draft_layer.drafts.get(id)
+		if node == null or not is_instance_valid(node): continue
+		for child in node.get_children():
+			if child is MeshInstance3D and (child as MeshInstance3D).mesh != null:
+				var mat: Material = (child as MeshInstance3D).mesh.surface_get_material(0)
+				if mat is ShaderMaterial:
+					mat.set_shader_parameter("color", Palette.DRAWING_LINE)
+
+
 func register_rect(op: Dictionary) -> void:
 	# Journal drawings still need geometry after reopen, reload, and drawing edits.
 	var make_profile: Callable = _profile_from_op[op.type]

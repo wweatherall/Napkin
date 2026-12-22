@@ -9,6 +9,7 @@ extends RefCounted
 ## Entry points: load_from, changed_on_disk, write_defaults, values, layout, value_at, DEFAULTS, RANGES.
 
 const Units := preload("res://units.gd")
+const Palette := preload("res://palette.gd")
 
 const DEFAULTS := {
 	# group: Output
@@ -37,6 +38,8 @@ const DEFAULTS := {
 	"trim": {
 		"panel_seconds": 8.0,  # tunable [trim.panel_seconds; Preferences]: After Trim cuts clicked boards, how long its Cutter / Loses material panel stays up for changes (counted while the pointer is off it) before it fades. (I128, I129)
 	},
+	# group: Colours
+	"colours": {},  # colour overrides (key -> "#RRGGBBAA"), validated against Palette.ENTRIES (H728)
 	# group: Snapping
 	"tuning": {
 		"SNAP_PT": 14.0,  # tunable [SNAP_PT; Preferences]: Point snap radius on screen, points. (I03)
@@ -145,7 +148,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 	var data: Dictionary = json.data
 	var problems: Array[String] = []
 	for k in data:
-		if k != "units" and k != "tuning" and k != "slicers" and k != "ties" and k != "trim":
+		if k != "units" and k != "tuning" and k != "slicers" and k != "ties" and k != "trim" and k != "colours":
 			problems.append("preferences.json: unknown section %s" % str(k))
 
 	var prev_units: Dictionary = _values["units"]
@@ -269,7 +272,31 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 					problems.append(checked["problem"])
 					next_trim[k] = prev_trim[k]
 
+	var prev_colours: Dictionary = _values.get("colours", {})
+	var next_colours := {}
+	if data.has("colours"):
+		if typeof(data["colours"]) != TYPE_DICTIONARY:
+			problems.append("preferences.json: colours must be an object (got %s)" % _fmt_value(data["colours"]))
+			next_colours = prev_colours.duplicate(true)
+		else:
+			for k in data["colours"]:
+				var ks := String(k)
+				if not Palette.has_key(ks):
+					problems.append("preferences.json: unknown colour %s" % ks)
+					continue
+				var parsed = Palette.parse_color(data["colours"][k])
+				if parsed == null:
+					problems.append("preferences.json: colours %s must be a hex colour like \"#1a73e859\" (got %s)" % [ks, _fmt_value(data["colours"][k])])
+					if prev_colours.has(ks):
+						next_colours[ks] = prev_colours[ks]
+				else:
+					next_colours[ks] = Palette.to_hex(parsed)
+
 	var changed: Array[String] = []
+	for e in Palette.ENTRIES:
+		var ck: String = e["key"]
+		if str(prev_colours.get(ck, "")) != str(next_colours.get(ck, "")):
+			changed.append("colours." + ck)
 	for k in DEFAULTS["trim"]:
 		if _tuning_differs(k, prev_trim[k], next_trim[k]):
 			changed.append("trim." + k)
@@ -286,7 +313,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 		if _tuning_differs(k, prev_tuning[k], next_tuning[k]):
 			changed.append(k)
 
-	_values = {"slicers": next_slicers, "units": next_units, "tuning": next_tuning, "ties": next_ties, "trim": next_trim}
+	_values = {"slicers": next_slicers, "units": next_units, "tuning": next_tuning, "ties": next_ties, "trim": next_trim, "colours": next_colours}
 	return {
 		"values": _values.duplicate(true),
 		"problems": problems,
@@ -307,6 +334,20 @@ static func layout() -> Array:
 	var notes := _source_notes()
 	var out: Array = []
 	for section in DEFAULTS:
+		if section == "colours":
+			for e in Palette.ENTRIES:
+				out.append({
+					"path": ["colours", e["key"]],
+					"key": e["label"],
+					"colour_key": e["key"],
+					"kind": "color",
+					"range": {},
+					"group": "Colours",
+					"subgroup": e["subgroup"],
+					"description": e["label"],
+					"default": Palette.to_hex(e["default"]),
+				})
+			continue
 		var v = DEFAULTS[section]
 		if typeof(v) == TYPE_DICTIONARY:
 			for key in v:
@@ -431,6 +472,7 @@ func write_defaults(path: String) -> Error:
 		"tuning": ordered_tuning,
 		"ties": ordered_ties,
 		"trim": _values["trim"].duplicate(),
+		"colours": _values.get("colours", {}).duplicate(),
 	}
 	var text := JSON.stringify(payload, "  ", false)
 	var f := FileAccess.open(path, FileAccess.WRITE)

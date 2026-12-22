@@ -1,5 +1,4 @@
 extends "res://tools/tool.gd"
-const Palette := preload("res://palette.gd")
 ## I58: click-click chain or a single press-drag-release segment. Model mm throughout.
 ##
 ## Context-only: one saved `line` op per segment; the closing segment carries the loop's `outline`.
@@ -11,7 +10,7 @@ const VARIANTS := [
 	{"id": "line", "label": "Line", "keys": "L", "icon": "line"},
 	{"id": "curve", "label": "Curve", "keys": "L, L", "icon": "curve"},
 ]   # H363: Curve is FreeCAD Sketcher's cubic B-spline by control points
-const GUIDE_COLOR := Color(0.95, 0.72, 0.30)
+
 const POINT_SNAPS := ["endpoint", "midpoint", "on edge"]
 var state := {}
 var curve := false
@@ -300,7 +299,7 @@ func _curve_preview() -> void:
 		dashed.append(poles[i - 1])
 		dashed.append(poles[i])
 	if dashed.is_empty(): ctx.view.clear_dashed()
-	else: ctx.view.dashed(dashed, GUIDE_COLOR)
+	else: ctx.view.dashed(dashed, Palette.ARC_GUIDE)
 	var path := Profiles.bspline_points(poles) if poles.size() >= 4 else PackedVector3Array()
 	ctx.view.preview(PackedVector3Array(), "profile", Profiles.polyline_segments(path), Palette.DRAWING_LINE)
 

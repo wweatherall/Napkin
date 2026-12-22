@@ -1055,7 +1055,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 		_reject_push(plan.rejection)
 		return
 	var pr := _push_shape(d)
-	var piece := {"tris": pr, "style": _push_style(d), "line_color": Color(0.6, 0.35, 0),
+	var piece := {"tris": pr, "style": _push_style(d), "line_color": Palette.DRAFT_EDGE,
 		"body_id": new_id, "replace": false}
 	var is_new := new_id != ""
 	var wave := {"origin": state.anchor + state.n * d, "tris": pr if is_new or not ctx.model.has_body(on) else ctx.model.triangles(on),
@@ -1071,7 +1071,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 	for bid in plan.get("order", []):
 		var act: Dictionary = plan.actions[bid]
 		var moved := Followers.deform_tris(ctx.model.triangles(bid), act.vector, act.fits)
-		pieces.append({"tris": moved, "style": "draft", "line_color": Color(0.6, 0.35, 0),
+		pieces.append({"tris": moved, "style": "draft", "line_color": Palette.DRAFT_EDGE,
 			"body_id": bid, "replace": true, "moved": {"from": bid, "by": [act.vector.x, act.vector.y, act.vector.z]}})
 	if reuse_oid != "": op["id"] = reuse_oid
 	if not tape.is_empty() and op.type in ["push_pull", "new_board"] and not op.get("through", false):
@@ -1200,7 +1200,7 @@ func commit_connect() -> void:
 	if connect_ruled: op["ruled"] = true
 	if new_id != "": op["body"] = new_id
 	var mesh := _loft_mesh(sections)
-	var piece := {"tris": mesh, "style": "draft", "line_color": Color(0.6, 0.35, 0),
+	var piece := {"tris": mesh, "style": "draft", "line_color": Palette.DRAFT_EDGE,
 		"body_id": new_id, "replace": false}
 	var target_bid: String = new_id if new_id != "" else sections_op[0]["face"]["body"]
 	var is_new := new_id != ""
@@ -1470,7 +1470,7 @@ func commit_sweep() -> void:
 	if new_id != "": op["body"] = new_id
 	var spine := _joined_sweep_polyline(state.path_pts)
 	var mesh := _sweep_mesh(state.profile.pts, state.profile.n, state.profile.tris, spine)
-	var piece := {"tris": mesh, "style": "draft", "line_color": Color(0.6, 0.35, 0),
+	var piece := {"tris": mesh, "style": "draft", "line_color": Palette.DRAFT_EDGE,
 		"body_id": new_id, "replace": false}
 	var target_bid: String = new_id if new_id != "" else on_bid
 	var is_new := new_id != ""
@@ -1678,7 +1678,7 @@ func commit_to_point() -> void:
 	if is_cut: op["cut"] = true
 	if new_id != "": op["body"] = new_id
 	var mesh := _to_point_mesh(state.pts, state.tris, state.center, apex)
-	var piece := {"tris": mesh, "style": "cut" if is_cut else "draft", "line_color": Color(0.6, 0.35, 0),
+	var piece := {"tris": mesh, "style": "cut" if is_cut else "draft", "line_color": Palette.DRAFT_EDGE,
 		"body_id": new_id, "replace": false}
 	var target_bid: String = new_id if new_id != "" else on_bid
 	var is_new := new_id != ""

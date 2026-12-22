@@ -9,6 +9,7 @@ extends Window
 
 const Preferences := preload("res://preferences.gd")
 const Units := preload("res://units.gd")
+const Palette := preload("res://palette.gd")
 
 var live                                  # live_preferences.gd: write_preference, open_file
 var _entries: Array = []
@@ -32,6 +33,7 @@ func _init(live_prefs = null) -> void:
 	_tabs = TabContainer.new()
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(_tabs)
+	var subgroups_seen := {}
 	for entry in Preferences.layout():
 		_entries.append(entry)
 		var group: String = entry["group"]
@@ -42,11 +44,38 @@ func _init(live_prefs = null) -> void:
 			scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			var page := VBoxContainer.new()
 			page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			page.add_theme_constant_override("separation", 10)
+			page.add_theme_constant_override("separation", 6 if group == "Colours" else 10)
 			scroll.add_child(page)
 			_tabs.add_child(scroll)
 			_pages[group] = page
+		if entry.has("subgroup"):
+			var sg_key := group + ":" + String(entry["subgroup"])
+			if not subgroups_seen.has(sg_key):
+				subgroups_seen[sg_key] = true
+				var head := Label.new()
+				head.text = String(entry["subgroup"])
+				head.add_theme_font_size_override("font_size", 14)
+				head.modulate = Color(1, 1, 1, 0.92)
+				var pad := Control.new()
+				pad.custom_minimum_size.y = 4
+				if subgroups_seen.size() > 1:
+					_pages[group].add_child(pad)
+				_pages[group].add_child(head)
+				var sep := HSeparator.new()
+				_pages[group].add_child(sep)
 		_pages[group].add_child(_row(entry))
+	if _pages.has("Colours"):
+		var reset_all_row := HBoxContainer.new()
+		reset_all_row.alignment = BoxContainer.ALIGNMENT_END
+		var reset_all := Button.new()
+		reset_all.name = "ResetAllColours"
+		reset_all.text = "Reset all colours"
+		reset_all.pressed.connect(func(): _write(["colours"], null, true))
+		reset_all_row.add_child(reset_all)
+		var spacer := Control.new()
+		spacer.custom_minimum_size.y = 6
+		_pages["Colours"].add_child(spacer)
+		_pages["Colours"].add_child(reset_all_row)
 	var foot := HBoxContainer.new()
 	root.add_child(foot)
 	var open_btn := Button.new()
@@ -99,7 +128,7 @@ func _row(entry: Dictionary) -> Control:
 	reset.pressed.connect(func(): reset_row(id))
 	head.add_child(reset)
 	box.add_child(head)
-	if not String(entry["description"]).is_empty():
+	if entry["kind"] != "color" and not String(entry["description"]).is_empty():
 		var text := Label.new()
 		text.text = entry["description"]
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -111,6 +140,28 @@ func _row(entry: Dictionary) -> Control:
 func _editor(id: String, entry: Dictionary) -> Control:
 	var path: Array = entry["path"]
 	match entry["kind"]:
+		"color":
+			var picker := ColorPickerButton.new()
+			picker.edit_alpha = true
+			picker.custom_minimum_size = Vector2(56, 26)
+			var def_col: Variant = Palette.parse_color(entry["default"])
+			picker.color = def_col if def_col != null else Color.WHITE
+			var key: String = entry["colour_key"]
+			var dirty := [false]
+			picker.color_changed.connect(func(col: Color):
+				if _quiet or live == null: return
+				dirty[0] = true
+				live.preview_colour(key, col))
+			picker.popup_closed.connect(func():
+				if _quiet or not dirty[0]: return
+				dirty[0] = false
+				_write(path, Palette.to_hex(picker.color)))
+			_setters[id] = func(v):
+				dirty[0] = false
+				var parsed: Variant = Palette.parse_color(v) if v != null else def_col
+				picker.color = parsed if parsed != null else Color.WHITE
+			_controls[id] = picker
+			return picker
 		"bool":
 			var sw := CheckButton.new()
 			sw.toggled.connect(func(on: bool):

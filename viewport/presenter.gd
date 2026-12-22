@@ -28,13 +28,8 @@ const EDGE_TAPER := Vector3(0.5, 1.0, 6.0)  # tunable: Board edges' width at far
 const WOOD := preload("res://wood.gdshader")
 # Rendering constants (T88: moved from main.gd, which keeps the old names)
 const DEFAULT_BASE := Color(0.82, 0.80, 0.76)   # a board's colour before FreeCAD says (tools start waves with it)
-const GUIDE_COLOR := Color(0.4, 0.4, 0.4)
 const SNAP_MARKER_PX := 10.0  # tunable: Screen-pixel diameter of the snap marker dot/box at all zoom levels (G03,I85)
 const SNAP_MARKER_BASE_SIZE := 0.012
-const SNAP_COLORS := {"endpoint": Color(0.1, 0.65, 0.1), "midpoint": Color(0.1, 0.7, 0.8), "on edge": Color(0.85, 0.15, 0.15),
-	"on guide": GUIDE_COLOR, "guide crossing": Color(0.1, 0.65, 0.1), "centre": Color(0.1, 0.7, 0.8),
-					  "on face": Color(0.2, 0.35, 0.95), "back face": Color(0.2, 0.35, 0.95), "face behind": Color(0.2, 0.35, 0.95)}
-const AXIS_COLORS := [Color(0.85, 0.15, 0.15, 0.16), Color(0.15, 0.65, 0.2, 0.16), Color(0.2, 0.35, 0.95, 0.16)]
 const GUIDE_STEP_MM := 4.0    # H525: the finest guide dash period; each level doubles it
 const GUIDE_MIN_PX := 8.0     # a level's gaps show once its period is this wide on screen, fully by 2.5 times it (William 2026-12-13 221459)
 const GUIDE_GAP_FRAC := 0.4   # gap width as a fraction of the level's period
@@ -97,16 +92,54 @@ func mesh_runs(bid: String) -> Array:
 		return [PackedInt32Array(), PackedInt32Array()]
 	return [runs.faces, runs.edge_runs]
 
+static func snap_color(kind: String) -> Color:
+	match kind:
+		"endpoint", "guide crossing": return Palette.SNAP_ENDPOINT
+		"midpoint", "centre": return Palette.SNAP_MIDPOINT
+		"on edge": return Palette.SNAP_EDGE
+		"on guide": return Palette.GUIDE
+		"on face", "back face", "face behind": return Palette.SNAP_FACE
+	return Palette.SNAP_FALLBACK
+
+
+static func axis_plane_color(axis: int) -> Color:
+	match axis:
+		0: return Palette.AXIS_PLANE_X
+		1: return Palette.AXIS_PLANE_Y
+		2: return Palette.AXIS_PLANE_Z
+	return Palette.MIRROR_PLANE_CUSTOM
+
+
+func apply_palette() -> void:
+	"""Refresh live palette colours on cached overlays, grid, guides, ties, drafts, ghosts and profiles (H728)."""
+	if grid != null and grid.has_method("apply_palette"):
+		grid.apply_palette()
+	if selection_view != null and selection_view.has_method("apply_palette"):
+		selection_view.apply_palette()
+	if board_view != null and board_view.has_method("apply_palette"):
+		board_view.apply_palette()
+	if guide_layer != null and guide_layer.has_method("apply_palette"):
+		guide_layer.apply_palette()
+	if ties != null and ties.has_method("apply_palette"):
+		ties.apply_palette()
+	if draft_layer != null and draft_layer.has_method("apply_palette"):
+		draft_layer.apply_palette()
+	if ghost_layer != null and ghost_layer.has_method("apply_palette"):
+		ghost_layer.apply_palette()
+	if profiles != null and profiles.has_method("apply_palette"):
+		profiles.apply_palette()
+
+
 func mirror_preview(tris: PackedVector3Array, corners: PackedVector3Array, axis := -1) -> void:
-	var edge_color := Color(0.6, 0.2, 0.45)
+	var edge_color := Palette.MIRROR_EDGE_CUSTOM
 	if axis >= 0:
-		edge_color = AXIS_COLORS[axis]
+		edge_color = axis_plane_color(axis)
 		edge_color.a = 1.0
 		edge_color = edge_color.darkened(0.2)
 	var mesh := tri_mesh(tris, m.mat_draft)
 	if corners.size() >= 4:
 		var plane := m.mat_plane.duplicate() as StandardMaterial3D
-		plane.albedo_color = AXIS_COLORS[axis] if axis >= 0 else Color(0.85, 0.35, 0.6, 0.3)
+		plane.albedo_color = axis_plane_color(axis) if axis >= 0 else Palette.MIRROR_PLANE_CUSTOM
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for i in [0, 1, 2, 0, 2, 3]: st.add_vertex(Geo.m2g(corners[i]))
@@ -385,7 +418,7 @@ func show_marker(p: Dictionary) -> void:
 			var sm := SphereMesh.new(); sm.radius = 0.006; sm.height = 0.012
 			sm.material = m.marker.mesh.material
 			m.marker.mesh = sm
-		var col: Color = SNAP_COLORS.get(marker_snap, Color(0.35, 0.35, 0.4))
+		var col: Color = snap_color(marker_snap)
 		(m.marker.mesh.material as StandardMaterial3D).albedo_color = col
 		_update_marker_scale()
 
@@ -575,7 +608,7 @@ func selection_box(start: Vector2, finish: Vector2) -> void:
 		_selection_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_selection_box)
 	var style := StyleBoxFlat.new()
-	var color := Palette.SELECTION_BOX if finish.x >= start.x else Color(0.1, 0.65, 0.4)
+	var color := Palette.SELECTION_BOX if finish.x >= start.x else Palette.SELECTION_BOX_CROSSING
 	style.bg_color = Color(color, 0.12)
 	style.border_color = color
 	style.set_border_width_all(1)

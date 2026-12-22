@@ -4,6 +4,7 @@ extends Node3D
 ## Moved unchanged from presenter.gd (group c); the presenter holds this node and forwards the public names.
 
 const Geo := preload("res://tool_geometry.gd")
+const Palette := preload("res://palette.gd")
 const GUIDE_EXTENT := 10000.0  # each side of the saved point, in model mm
 const GUIDE_POINT_PX := 6.0    # tunable: A guide point's cross reaches this many screen pixels each way at any zoom. (H655)
 const GUIDE_POINT_MM := 3.0    # the cross's reach with no camera to measure the screen by
@@ -54,20 +55,20 @@ func draw_guides(ref: Vector3, axis: int, plane_axis: int) -> void:
 		guides = MeshInstance3D.new(); add_child(guides)
 	guides.mesh = null
 	var segs := PackedVector3Array()
-	var col := Color(0.4, 0.4, 0.4)
+	var col := Palette.GUIDE
 	if axis >= 0:
 		var v := Geo.axis_vector(axis)
 		var k := -3000.0
 		while k < 3000.0:                                # dotted line along the axis through the grab point
 			segs.append_array([ref + v * k, ref + v * (k + 14.0)])
 			k += 30.0
-		col = [Color(0.85, 0.1, 0.1), Color(0.1, 0.6, 0.1), Color(0.1, 0.25, 0.9)][axis]
+		col = [Palette.AXIS_X, Palette.AXIS_Y, Palette.AXIS_Z][axis]
 	if plane_axis >= 0:
 		var u := Geo.axis_vector((plane_axis + 1) % 3) * 600.0
 		var w := Geo.axis_vector((plane_axis + 2) % 3) * 600.0
 		for k in range(-6, 7):
 			segs.append_array([ref + u * (k / 6.0) - w, ref + u * (k / 6.0) + w, ref + w * (k / 6.0) - u, ref + w * (k / 6.0) + u])
-		col = [Color(0.85, 0.1, 0.1, 0.5), Color(0.1, 0.6, 0.1, 0.5), Color(0.1, 0.25, 0.9, 0.5)][plane_axis]
+		col = [Color(Palette.AXIS_X, 0.5), Color(Palette.AXIS_Y, 0.5), Color(Palette.AXIS_Z, 0.5)][plane_axis]
 	if not segs.is_empty():
 		guides.mesh = pres.line_mesh(segs, col)
 
@@ -98,7 +99,7 @@ func preview_guide(start: Vector3, point: Vector3, direction: Vector3) -> void:
 	var segments := PackedVector3Array([start, point])
 	if direction != Vector3.ZERO:
 		segments.append_array(_guide_dashes(point, direction))
-	_set_dashed_preview(segments, pres.GUIDE_COLOR, true)
+	_set_dashed_preview(segments, Palette.GUIDE, true)
 
 
 func clear_dashed() -> void:
@@ -194,7 +195,7 @@ func _point_segments(point: Vector3, reach: float, spec: Dictionary) -> PackedVe
 func _guide_part_mesh(part_segs: PackedVector3Array, is_line: bool) -> ArrayMesh:
 	var spec: Dictionary = LOOKS.get(look, {})
 	if spec.is_empty():
-		return pres.line_mesh(part_segs, pres.GUIDE_COLOR, pres.LINE_PX, -1.0, false, is_line)
+		return pres.line_mesh(part_segs, Palette.GUIDE, pres.LINE_PX, -1.0, false, is_line)
 	var col: Color = spec.color if is_line else spec.get("point_color", spec.color)
 	var width_pt: float = spec.width_pt if is_line else spec.get("point_width_pt", spec.width_pt)
 	var bias: float = spec.get("bias", -1.0)
@@ -216,6 +217,13 @@ func _guide_part_mesh(part_segs: PackedVector3Array, is_line: bool) -> ArrayMesh
 			mat.set_shader_parameter("gap_frac", float(spec.gap_frac))
 	part.surface_set_material(0, mat)
 	return part
+
+
+func apply_palette() -> void:
+	"""Redraw already-placed construction guides when Palette.GUIDE changes (H728).
+	Named looks (pencil, blueprint, chalk, scribe, ink) keep their own styled colours."""
+	if not saved_guides.is_empty():
+		_draw_guides()
 
 
 func _draw_guides() -> void:

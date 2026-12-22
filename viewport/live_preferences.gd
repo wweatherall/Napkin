@@ -12,6 +12,7 @@ const Preferences := preload("res://preferences.gd")
 const Tool := preload("res://tools/tool.gd")
 const Ties := preload("res://ties.gd")
 const Grid := preload("res://grid.gd")
+const Palette := preload("res://palette.gd")
 const ModelFiles := preload("res://model_files.gd")
 const PreferencesWindow := preload("res://preferences_window.gd")
 
@@ -97,6 +98,10 @@ func _apply_preferences(values: Dictionary) -> void:
 			if Ties.switches.has(k): Ties.switches[k] = bool(values["ties"][k])
 	if typeof(values.get("trim")) == TYPE_DICTIONARY and m.menus != null:
 		m.menus.trim_panel_seconds = float(values["trim"].get("panel_seconds", 8.0))
+	if typeof(values.get("colours")) == TYPE_DICTIONARY:
+		Palette.apply(values["colours"])
+		if m != null and m.has_method("apply_palette"):
+			m.apply_palette()
 	if typeof(values.get("units")) == TYPE_DICTIONARY:
 		Units.dashed_fractions = bool(values["units"].get("dashed_fractions", false))
 		var def_u = values["units"].get("default")
@@ -123,6 +128,8 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 			parts.append("%s %s" % [k, "on" if Ties.switches.get(k.substr(5), false) else "off"])
 		elif k == "trim.panel_seconds":
 			parts.append("trim panel %s s" % Preferences.format_num(m.menus.trim_panel_seconds))
+		elif k.begins_with("colours."):
+			parts.append(k.substr(8))
 		elif k == "units.dashed_fractions":
 			parts.append("dashed fractions %s" % ("on" if Units.dashed_fractions else "off"))
 		elif k == "units.default":
@@ -160,6 +167,13 @@ func _open_preferences() -> void:
 	_window.popup_centered(Vector2i(560, 600))
 
 
+func preview_colour(key: String, col: Color) -> void:
+	"""Apply a colour live during a picker drag without writing or reloading preferences.json (H728)."""
+	Palette.set_color(key, col)
+	if m != null and m.has_method("apply_palette"):
+		m.apply_palette()
+
+
 func write_preference(path: Array, value: Variant, remove := false) -> String:
 	"""Set one preference in preferences.json (or with remove, delete its key so the default applies) and apply the
 	file at once, as the watcher would (H700). Returns "" when written, else why it was refused. A file that doesn't
@@ -170,19 +184,22 @@ func write_preference(path: Array, value: Variant, remove := false) -> String:
 		if json.parse(FileAccess.get_file_as_string(preferences_path)) != OK or typeof(json.data) != TYPE_DICTIONARY:
 			return "preferences.json isn't readable, so the window didn't change it; fix it or use Open the file"
 		data = json.data
-	var holder: Dictionary = data
-	for i in path.size() - 1:
-		var k = path[i]
-		if typeof(holder.get(k)) != TYPE_DICTIONARY:
-			if remove:
-				return ""
-			holder[k] = {}
-		holder = holder[k]
-	var leaf = path[path.size() - 1]
-	if remove:
-		holder.erase(leaf)
+	if path.size() == 1 and remove:
+		data.erase(path[0])
 	else:
-		holder[leaf] = value
+		var holder: Dictionary = data
+		for i in path.size() - 1:
+			var k = path[i]
+			if typeof(holder.get(k)) != TYPE_DICTIONARY:
+				if remove:
+					return ""
+				holder[k] = {}
+			holder = holder[k]
+		var leaf = path[path.size() - 1]
+		if remove:
+			holder.erase(leaf)
+		else:
+			holder[leaf] = value
 	var f := FileAccess.open(preferences_path, FileAccess.WRITE)
 	if f == null:
 		return "Couldn't write preferences.json: %s" % error_string(FileAccess.get_open_error())

@@ -32,9 +32,6 @@ const VARIANTS := [
 	{"id": "profile_add", "label": "Profile add", "keys": "menu", "icon": "profile_add"},
 ]   # T290, H356, H361: the toolbar arrow and the Tools submenu
 
-const AMBER := Color(0.95, 0.6, 0.05)
-const BLUE := Color(0.1, 0.45, 1.0)
-const VIOLET := Color(0.5, 0.3, 0.85)
 const ARC_STEPS := 4          # facets in a draft rounding: each one draws a line until FreeCAD's mesh replaces it
 const CURVE_DEG := 30.0         # feature pieces meeting at under this angle (and over 0.5°) are one curved edge
 
@@ -327,7 +324,7 @@ func remove_row(i: int) -> void:
 func hover_row(i: int) -> void:
 	"""The pointer is over row i (-1: over none): its edges amber, seen through whatever is in front."""
 	_hover = i
-	ctx.view.see_through(_segments(rows[i]) if i >= 0 and i < rows.size() else PackedVector3Array(), AMBER)
+	ctx.view.see_through(_segments(rows[i]) if i >= 0 and i < rows.size() else PackedVector3Array(), Palette.FILLET_AMBER)
 
 
 func _show_strip() -> void:
@@ -403,7 +400,7 @@ func _show_rows() -> void:
 	var all := PackedVector3Array()
 	for r in rows: all.append_array(_segments(r))
 	if all.is_empty(): ctx.view.clear_dashed()
-	else: ctx.view.dashed(all, BLUE)
+	else: ctx.view.dashed(all, Palette.FILLET_BLUE)
 	if _picking_stops(): _show_stop_lines()
 	ctx.ui.refresh_measurements()
 	ctx.ui.refresh_hint()
@@ -511,7 +508,7 @@ func mouse_moved(screen: Vector2) -> void:
 	if profiling() and not p.is_empty():
 		_profile_cue(p)
 	elif p.has("edge"):
-		ctx.view.preview(PackedVector3Array(), "hover", _run_lines(p.edge, screen), BLUE)
+		ctx.view.preview(PackedVector3Array(), "hover", _run_lines(p.edge, screen), Palette.FILLET_BLUE)
 	elif p.has("face"):
 		ctx.view.preview(ctx.model.face_triangles(p.face), "hover")
 	else:
@@ -954,7 +951,7 @@ func _stop_hover(screen: Vector2) -> void:
 			lines.append_array([p, p + Vector3(info.faces[0].into) * tick, p, p + Vector3(info.faces[1].into) * tick])
 	if stops.size() == 1:
 		lines.append_array([Vector3(stops[0].point), Vector3(snap.point)])
-	ctx.view.preview(PackedVector3Array(), "hover", lines, AMBER)
+	ctx.view.preview(PackedVector3Array(), "hover", lines, Palette.FILLET_AMBER)
 
 
 func _show_stop_lines() -> void:
@@ -963,12 +960,12 @@ func _show_stop_lines() -> void:
 	var info := _edge_info(edge)
 	if not info.is_empty():
 		var a: Vector3 = edge.a
-		ctx.view.see_through(PackedVector3Array([a, a + Vector3(info.faces[0].into) * 6, a, a + Vector3(info.faces[1].into) * 6]), BLUE)
+		ctx.view.see_through(PackedVector3Array([a, a + Vector3(info.faces[0].into) * 6, a, a + Vector3(info.faces[1].into) * 6]), Palette.FILLET_BLUE)
 	if stops.is_empty(): return
 	var p0: Vector3 = stops[0].point
 	var p1: Vector3 = stops[1].point if stops.size() == 2 else Vector3(edge.b)
 	if stops.size() == 1 and p0.is_equal_approx(p1): p1 = Vector3(edge.a)
-	ctx.view.dashed(PackedVector3Array([p0, p1]), AMBER)
+	ctx.view.dashed(PackedVector3Array([p0, p1]), Palette.FILLET_AMBER)
 
 
 func _typed_stopped(spec: Dictionary) -> void:
@@ -1069,7 +1066,7 @@ func _stopped_prediction(edge: Dictionary, info: Dictionary, spec: Dictionary, p
 				_facing(tris, fan_origin, a, b, winding)
 	var wave := {"origin": (p0 + p1) * 0.5, "tris": tris,
 		"is_new": false, "bodies": [edge.body], "attach": "drafts"}
-	return {"pieces": [{"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": edge.body, "replace": true}], "wave": wave}
+	return {"pieces": [{"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE, "body_id": edge.body, "replace": true}], "wave": wave}
 
 
 func _to_point(_key: String, _id: String) -> void:
@@ -1110,7 +1107,7 @@ func _point_prediction(edge: Dictionary, info: Dictionary, width: float) -> Dict
 	tris.append_array(_bevel({"a": a, "info": info, "s": width, "s1": width}, [{ "kind": "flat" }, { "kind": "flat" }]))
 	var wave := {"origin": (a + Vector3(edge.b)) * 0.5, "tris": tris,
 		"is_new": false, "bodies": [edge.body], "attach": "drafts"}
-	return {"pieces": [{"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": edge.body, "replace": true}], "wave": wave}
+	return {"pieces": [{"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE, "body_id": edge.body, "replace": true}], "wave": wave}
 
 
 func _unique_edges() -> Array:
@@ -1451,7 +1448,7 @@ func _profile_prediction(edges: Array, spec: Dictionary, entry: Dictionary) -> D
 	if profile == "add": curve = Library.reflect(curve)
 	var items := _profile_items(edges, spec)
 	tris = profiled(tris, items, curve, profile == "add")
-	var pieces := [{"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": body, "replace": true}]
+	var pieces := [{"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE, "body_id": body, "replace": true}]
 	var first: Dictionary = edges[0]
 	var wave := {"origin": (Vector3(first.a) + Vector3(first.b)) * 0.5, "tris": tris,
 		"is_new": false, "bodies": [body], "attach": "drafts"}
@@ -1541,7 +1538,7 @@ func _profile_cue(p: Dictionary) -> void:
 		return
 	var info := _edge_info(edge_ref)
 	if info.is_empty():
-		ctx.view.preview(PackedVector3Array(), "hover", PackedVector3Array([edge_ref.a, edge_ref.b]), BLUE)
+		ctx.view.preview(PackedVector3Array(), "hover", PackedVector3Array([edge_ref.a, edge_ref.b]), Palette.FILLET_BLUE)
 		return
 	var ride: Dictionary = info.faces[info.ref]
 	var g := minf(8.0, minf(ride.width, info.faces[1 - info.ref].width) * 0.8)
@@ -1560,8 +1557,8 @@ func _profile_cue(p: Dictionary) -> void:
 	var arrow := PackedVector3Array([tail, tip, tip, tip + into * g * 0.25 + side, tip, tip + into * g * 0.25 - side])
 	var lines := PackedVector3Array([edge_ref.a, edge_ref.b])
 	lines.append_array(arrow)
-	ctx.view.preview(ctx.model.face_triangles(ride.ref), "hover", lines, BLUE)
-	ctx.view.see_through(glyph, VIOLET if profile == "cut" else AMBER)
+	ctx.view.preview(ctx.model.face_triangles(ride.ref), "hover", lines, Palette.FILLET_BLUE)
+	ctx.view.see_through(glyph, Color(Palette.CUT, 1.0) if profile == "cut" else Palette.FILLET_AMBER)
 
 
 # ---------------- the draft (G01) ----------------
@@ -1591,7 +1588,7 @@ func _edge_prediction(edges: Array, spec: Dictionary) -> Dictionary:
 				it["old_s1"] = old_ss[1]
 			items.append(it)
 		tris = chamfered(tris, items) if chamfer else rounded(tris, items, r)
-		pieces.append({"tris": tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": body, "replace": true})
+		pieces.append({"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE, "body_id": body, "replace": true})
 		all.append_array(tris)
 	var first: Dictionary = edges[0]
 	var wave := {"origin": (Vector3(first.a) + Vector3(first.b)) * 0.5, "tris": all,

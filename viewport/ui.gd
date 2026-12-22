@@ -120,18 +120,18 @@ func _make_theme() -> Theme:
 	var button_pad := Vector2(12, 3)
 	t.set_color("font_disabled_color", "Button", c(Color(0.55, 0.55, 0.58), Color(0.52, 0.52, 0.55)))
 	t.set_color("icon_disabled_color", "Button", Color(1, 1, 1, 0.38))
-	t.set_stylebox("normal", "Button", box(c(Color(1, 1, 1), Color(0.36, 0.36, 0.38)), 6, edge, 1, button_pad))
-	t.set_stylebox("hover", "Button", box(c(Color(0.97, 0.97, 0.98), Color(0.4, 0.4, 0.42)), 6, edge, 1, button_pad))
-	t.set_stylebox("pressed", "Button", box(c(Color(0.86, 0.86, 0.88), Color(0.46, 0.46, 0.48)), 6, edge, 1, button_pad))
+	t.set_stylebox("normal", "Button", box(c(Color(1, 1, 1), Palette.BUTTON_DARK_NORMAL), 6, edge, 1, button_pad))
+	t.set_stylebox("hover", "Button", box(c(Color(0.97, 0.97, 0.98), Palette.BUTTON_DARK_HOVER), 6, edge, 1, button_pad))
+	t.set_stylebox("pressed", "Button", box(c(Color(0.86, 0.86, 0.88), Palette.BUTTON_DARK_PRESSED), 6, edge, 1, button_pad))
 	t.set_stylebox("hover_pressed", "Button", t.get_stylebox("pressed", "Button"))
 	t.set_stylebox("disabled", "Button", box(dis_bg, 6, dis_edge, 1, button_pad))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	# toolbar icon push buttons: identical padding in every state (including disabled) so icons never drift (T377)
 	t.set_type_variation("ToolbarButton", "Button")
 	var toolbar_pad := Vector2(8, 3)
-	t.set_stylebox("normal", "ToolbarButton", box(c(Color(1, 1, 1), Color(0.36, 0.36, 0.38)), 6, edge, 1, toolbar_pad))
-	t.set_stylebox("hover", "ToolbarButton", box(c(Color(0.97, 0.97, 0.98), Color(0.4, 0.4, 0.42)), 6, edge, 1, toolbar_pad))
-	t.set_stylebox("pressed", "ToolbarButton", box(c(Color(0.86, 0.86, 0.88), Color(0.46, 0.46, 0.48)), 6, edge, 1, toolbar_pad))
+	t.set_stylebox("normal", "ToolbarButton", box(c(Color(1, 1, 1), Palette.BUTTON_DARK_NORMAL), 6, edge, 1, toolbar_pad))
+	t.set_stylebox("hover", "ToolbarButton", box(c(Color(0.97, 0.97, 0.98), Palette.BUTTON_DARK_HOVER), 6, edge, 1, toolbar_pad))
+	t.set_stylebox("pressed", "ToolbarButton", box(c(Color(0.86, 0.86, 0.88), Palette.BUTTON_DARK_PRESSED), 6, edge, 1, toolbar_pad))
 	t.set_stylebox("hover_pressed", "ToolbarButton", t.get_stylebox("pressed", "ToolbarButton"))
 	t.set_stylebox("disabled", "ToolbarButton", box(dis_bg, 6, dis_edge, 1, toolbar_pad))
 	t.set_stylebox("focus", "ToolbarButton", StyleBoxEmpty.new())
@@ -615,7 +615,7 @@ func show_profile_strip(items: Array, current: String, on_pick: Callable, on_new
 	if items.is_empty():
 		_profile_strip.hide()
 		return
-	var line := c(Color(0.5, 0.3, 0.85), Color(0.72, 0.58, 1.0)) if not add else c(Color(0.85, 0.5, 0.0), Color(1.0, 0.7, 0.2))
+	var line := c(Color(Palette.CUT, 1.0), Color(0.72, 0.58, 1.0)) if not add else c(Palette.PROFILE_ADD, Color(1.0, 0.7, 0.2))
 	var pressed_custom := false
 	for it in items:
 		if str(it.name) == current: pressed_custom = it.get("custom", false)
@@ -952,7 +952,7 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	properties_panel.preview_changed.connect(func(lines: PackedVector3Array):
 		fit_outline.mesh = null
 		if not lines.is_empty():
-			var outline: MeshInstance3D = make_outline.call(lines, Color(0.9, 0.4, 0.05))
+			var outline: MeshInstance3D = make_outline.call(lines, Palette.FIT_OUTLINE)
 			fit_outline.mesh = outline.mesh
 			outline.free())
 	# status bar with the measurements field
@@ -1018,6 +1018,32 @@ func _make_history(document, restore: Callable, format_length: Callable, amber: 
 	_bar.item_rect_changed.connect(_place_history)
 	_status.item_rect_changed.connect(_place_history)
 	_dock_history()
+
+
+func apply_palette() -> void:
+	"""Refresh live Palette colours across theme buttons, mode badge, history, and Trim panel (H728)."""
+	if root != null and root.theme != null:
+		var t := root.theme
+		for cls in ["Button", "ToolbarButton"]:
+			var n := t.get_stylebox("normal", cls) as StyleBoxFlat
+			var h := t.get_stylebox("hover", cls) as StyleBoxFlat
+			var p := t.get_stylebox("pressed", cls) as StyleBoxFlat
+			if n != null: n.bg_color = c(Color(1, 1, 1), Palette.BUTTON_DARK_NORMAL)
+			if h != null: h.bg_color = c(Color(0.97, 0.97, 0.98), Palette.BUTTON_DARK_HOVER)
+			if p != null: p.bg_color = c(Color(0.86, 0.86, 0.88), Palette.BUTTON_DARK_PRESSED)
+	if m != null and m.ui_badge != null:
+		m.ui_badge.add_theme_color_override("font_color", Palette.MODE_BADGE_TEXT)
+		m.ui_badge.add_theme_stylebox_override("normal", box(Palette.MODE_BADGE, 8, Palette.MODE_BADGE_TEXT, 1, Vector2(7, 1)))
+	if properties_panel != null:
+		properties_panel.amber = Color(Palette.DRAFT_FILL, 1.0)
+	if model_history_panel != null:
+		model_history_panel._amber = Color(Palette.DRAFT_FILL, 1.0)
+		model_history_panel.queue_redraw()
+	if model_history_rail != null:
+		model_history_rail._amber = Color(Palette.DRAFT_FILL, 1.0)
+		model_history_rail.queue_redraw()
+	if m != null and m.menus != null and m.menus._trim_panel != null:
+		m.menus._trim_panel.apply_palette()
 
 
 func _dock_history() -> void:

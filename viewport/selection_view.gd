@@ -39,16 +39,25 @@ func _overlay_node() -> MeshInstance3D:
 	return mi
 
 
+func apply_palette() -> void:
+	if mat_ghost != null: mat_ghost.albedo_color = Palette.GHOST
+	if mat_hidden_ghost != null: mat_hidden_ghost.albedo_color = Palette.HIDDEN_GHOST
+	if _mat_overlap != null: _mat_overlap.set_shader_parameter("color", Color(Palette.CUT.r, Palette.CUT.g, Palette.CUT.b, 0.72))
+	show_selection()
+	show_source()
+	show_empty_slots()
+
+
 func apply_context() -> void:
 	"""Grey out, and make unpickable, every board outside the one you're in. Hidden boards (T28) are left out
 	altogether, or shown ghosted (and pickable, to unhide them) with View > Hidden geometry."""
 	if mat_ghost == null:
 		mat_ghost = StandardMaterial3D.new()
-		mat_ghost.albedo_color = Color(0.75, 0.75, 0.78, 0.35)
+		mat_ghost.albedo_color = Palette.GHOST
 		mat_ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if mat_hidden_ghost == null:
 		mat_hidden_ghost = StandardMaterial3D.new()
-		mat_hidden_ghost.albedo_color = Color(0.55, 0.6, 0.7, 0.25)
+		mat_hidden_ghost.albedo_color = Palette.HIDDEN_GHOST
 		mat_hidden_ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pres.sel.refresh_hidden()
 	for node in pres.m.bodies_root.get_children():
@@ -128,7 +137,7 @@ func show_empty_slots() -> void:
 	if empty_slots_node == null:
 		empty_slots_node = _overlay_node()
 		empty_slots_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	empty_slots_node.mesh = pres.line_mesh(segments, Color(0.42, 0.44, 0.48), 1.5)
+	empty_slots_node.mesh = pres.line_mesh(segments, Palette.EMPTY_SLOT, 1.5)
 
 
 func linked_push_geometry(body: String, tris: PackedVector3Array) -> Array[PackedVector3Array]:

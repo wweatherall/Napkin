@@ -8,6 +8,7 @@ const MeasureBox = preload("res://measure_box.gd")
 const Units = preload("res://units.gd")
 const Menus = preload("res://menus.gd")
 const ModelFiles = preload("res://model_files.gd")
+const Palette = preload("res://palette.gd")
 
 var passed := 0
 var failed := 0
@@ -82,6 +83,7 @@ func _init() -> void:
 	_test_write_defaults()
 	_test_units_validation()
 	_test_slicers()
+	_test_colours()
 	_test_measure_box_default_units()
 	_test_dialog_start()
 	_test_project_paths()
@@ -103,6 +105,54 @@ func _test_layout() -> void:
 			check("dashed fractions is a switch in Units", entry.kind == "bool" and entry.group == "Units")
 			check("dashed fractions describes its effect", entry.description == "Read 56-5/16 as 56 5/16 in imperial input")
 	check("Preferences includes dashed fractions", has_dashed_fractions)
+	var colour_keys := {}
+	for entry in Preferences.layout():
+		if entry.kind == "color":
+			colour_keys[entry.colour_key] = entry
+			check("colour %s is in Colours group with subgroup and hex default" % entry.colour_key,
+				entry.group == "Colours" and not String(entry.get("subgroup", "")).is_empty()
+				and Palette.parse_color(entry.default) != null)
+	check("every Palette entry has a Preferences Colours row", colour_keys.size() == Palette.ENTRIES.size())
+	Palette.apply({})
+	for e in Palette.ENTRIES:
+		check("Palette entry %s is in Preferences layout and matches its static var" % e.key,
+			colour_keys.has(e.key) and Palette.get_color(e.key).is_equal_approx(e.default))
+		var probe := Color(0.12, 0.34, 0.56, 0.78)
+		Palette.set_color(e.key, probe)
+		check("Palette set_color/get_color round-trips %s" % e.key, Palette.get_color(e.key).is_equal_approx(probe))
+	Palette.apply({})
+
+
+func _test_colours() -> void:
+	var prefs := Preferences.new()
+	var p := tmp_dir.path_join("colours.json")
+	write_text(p, JSON.stringify({"colours": {"selected": "#ff005580", "hover": "#00ff88"}}))
+	var r := prefs.load_from(p)
+	check("colours valid hex with/without alpha load cleanly",
+		r["problems"].is_empty()
+		and "colours.selected" in r["changed"] and "colours.hover" in r["changed"]
+		and Palette.parse_color(r["values"]["colours"]["selected"]).is_equal_approx(Color.html("#ff005580"))
+		and Palette.parse_color(r["values"]["colours"]["hover"]).is_equal_approx(Color.html("#00ff88ff")))
+	Palette.apply(r["values"]["colours"])
+	check("Palette.apply updates live SELECTED with alpha",
+		Palette.SELECTED.is_equal_approx(Color.html("#ff005580")))
+	write_text(p, JSON.stringify({"colours": {"selected": "not-a-color", "no_such_colour": "#112233"}}))
+	var bad := prefs.load_from(p)
+	check("colours invalid value & unknown key report problems and keep last good",
+		bad["problems"].size() == 2
+		and bad["values"]["colours"]["selected"] == r["values"]["colours"]["selected"]
+		and not bad["values"]["colours"].has("no_such_colour"))
+	write_text(p, "{}\n")
+	var reset := prefs.load_from(p)
+	check("clearing colours section restores defaults",
+		reset["problems"].is_empty() and reset["values"]["colours"].is_empty()
+		and "colours.selected" in reset["changed"])
+	Palette.apply({})
+	check("Palette.apply({}) restores default SELECTED",
+		Palette.SELECTED.is_equal_approx(Palette.default_color("selected")))
+	var w := tmp_dir.path_join("colours_written.json")
+	prefs.write_defaults(w)
+	check("write_defaults includes colours section", "\"colours\"" in read_text(w))
 
 
 func _test_dialog_start() -> void:

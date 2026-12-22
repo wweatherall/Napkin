@@ -14,7 +14,6 @@ const Geo := preload("res://tool_geometry.gd")
 const LOCK_MS := PreferenceDefaults["TIE_LOCK_MS"]
 const CRUMBLE_MS := PreferenceDefaults["TIE_CRUMBLE_MS"]
 const ICON_PX := 26.0      # target screen width of the chain icon in CSS-like pixels
-const CRUMBLE_COLOR := Color(0.85, 0.15, 0.15, 1.0)
 
 static var lock_ms := LOCK_MS
 static var crumble_ms := CRUMBLE_MS
@@ -62,6 +61,23 @@ static func _chain_color() -> Color:
 
 static func _outline_color() -> Color:
 	return Color(Palette.LINKED.r * 0.35, Palette.LINKED.g * 0.35, Palette.LINKED.b * 0.35, 0.9)
+
+
+func apply_palette() -> void:
+	"""Recolour every live, draft and crumbling tie cue already on screen (H728)."""
+	var chain := _chain_color()
+	var outline := _outline_color()
+	for bucket in [_live, _drafts]:
+		for entry in bucket.values():
+			var om: StandardMaterial3D = entry.get("outline_mat")
+			var fm: StandardMaterial3D = entry.get("fill_mat")
+			var sm: StandardMaterial3D = entry.get("spark_mat")
+			if om != null: om.albedo_color = outline
+			if fm != null: fm.albedo_color = chain
+			if sm != null: sm.albedo_color = Color(chain.r, chain.g, chain.b, sm.albedo_color.a)
+	for c in _crumbles:
+		var cm: StandardMaterial3D = c.get("mat")
+		if cm != null: cm.albedo_color = Color(Palette.TIE_CRUMBLE.r, Palette.TIE_CRUMBLE.g, Palette.TIE_CRUMBLE.b, cm.albedo_color.a)
 
 
 func _ensure_meshes() -> void:
@@ -181,6 +197,7 @@ func _build_chain_node(point_m: Vector3, animate: bool) -> Dictionary:
 
 	_ensure_root().add_child(root)
 	var entry := {"node": root, "tilt": tilt, "left": left, "right": right, "spark": spark,
+		"outline_mat": outline_mat, "fill_mat": fill_mat,
 		"spark_mat": spark_mat, "state": "locking" if animate else "idle", "elapsed": 0.0,
 		"duration": maxf(0.05, float(lock_ms) / 1000.0), "scale_mul": 1.0}
 	_apply_lock_pose(entry, 0.0 if animate else 1.0)
@@ -227,7 +244,7 @@ func _spawn_crumble(tie: Dictionary) -> void:
 	var pt := _vec3(tie.get("point", [0.0, 0.0, 0.0]))
 	var root := Node3D.new()
 	root.position = Geo.m2g(pt)
-	var mat := _unshaded_mat(CRUMBLE_COLOR, 6)
+	var mat := _unshaded_mat(Palette.TIE_CRUMBLE, 6)
 	var shards: Array = []
 	var count := 8
 	for i in count:
@@ -410,7 +427,7 @@ func step(delta: float) -> void:
 				c["node"].queue_free()
 			continue
 		var mat: StandardMaterial3D = c["mat"]
-		var col := CRUMBLE_COLOR
+		var col := Palette.TIE_CRUMBLE
 		col.a = 1.0 - t * t
 		mat.albedo_color = col
 		var sc := lerpf(1.0, 0.52, t)

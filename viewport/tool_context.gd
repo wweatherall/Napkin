@@ -439,9 +439,10 @@ class ViewCapability extends _Capability:
 		_guides = parts.get("guides")
 		_drafts = parts.get("drafts")
 
-	func preview(tris: PackedVector3Array, style: String, lines := PackedVector3Array(), line_color := Color(0.6, 0.35, 0)) -> void:
+	func preview(tris: PackedVector3Array, style: String, lines := PackedVector3Array(), line_color := Color(-1, 0, 0)) -> void:
 		"""Show the shared preview: tris in a style (hover, profile, draft, cut, cut_highlight) and outline lines.
 		Each replaces what was there; an empty array clears it."""
+		if line_color.r < 0.0: line_color = load("res://palette.gd").DRAFT_EDGE
 		if not style in STYLES: push_error("ToolContext.view.preview: no style \"%s\"" % style)
 		if is_instance_valid(_overlay):
 			_overlay.mesh = null if tris.is_empty() else _call(_tri_mesh, [tris, _materials.get(style)])

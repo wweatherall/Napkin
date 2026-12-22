@@ -5,16 +5,13 @@ extends "res://tools/tool.gd"
 ## points unrounded in the `arc` op because rounding to 0.001 mm would bend it off tangent.
 ## Entry points: TOOL, commit.
 
-const Palette := preload("res://palette.gd")
 const Profiles := preload("res://profiles.gd")
 const TOOL := {"id": "arc", "label": "Arc", "tip": "Arc (A)", "key": KEY_A, "order": 38, "show_links": true}
 const VARIANTS := [
 	{"id": "two_point", "label": "2-Point Arc", "keys": "A", "icon": "arc"},
 	{"id": "centre", "label": "Centre Arc", "keys": "A, A", "icon": "arc_centre"},
 ]   # T290: the toolbar arrow and the Tools submenu
-const LINE_COLOR := Palette.DRAWING_LINE
-const TANGENT_COLOR := Color.MAGENTA
-const GUIDE_COLOR := Color(0.95, 0.72, 0.30)
+
 const POINT_SNAPS := ["endpoint", "midpoint", "on edge"]
 
 enum Stage { FIRST_POINT, SECOND_POINT, SHAPE }
@@ -201,7 +198,7 @@ func _follow(screen: Vector2) -> void:
 		state.tangent = not fillet.is_empty() and _screen_distance(fillet[1], screen) < arc_tangent_px
 		if state.tangent:
 			state.height = (fillet[1] - _chord_mid()).dot(_bulge_axis())
-			_preview(fillet[0], fillet[1], fillet[2], TANGENT_COLOR)
+			_preview(fillet[0], fillet[1], fillet[2], Palette.SNAP_TANGENT)
 		else:
 			_preview(state.first, _chord_mid() + _bulge_axis() * state.height, state.second)
 	ctx.ui.refresh_measurements()
@@ -455,10 +452,11 @@ func _bulge_axis() -> Vector3:
 
 
 func _preview_segment() -> void:
-	ctx.view.preview(PackedVector3Array(), "profile", PackedVector3Array([state.first, state.second]), LINE_COLOR)
+	ctx.view.preview(PackedVector3Array(), "profile", PackedVector3Array([state.first, state.second]), Palette.DRAWING_LINE)
 
 
-func _preview(a: Vector3, mid: Vector3, b: Vector3, color := LINE_COLOR) -> void:
+func _preview(a: Vector3, mid: Vector3, b: Vector3, color := Color(-1, 0, 0)) -> void:
+	if color.r < 0.0: color = Palette.DRAWING_LINE
 	var points := Profiles.arc_points(a, mid, b)
 	ctx.view.preview(PackedVector3Array(), "profile", Profiles.polyline_segments(points), color)
 
@@ -536,7 +534,7 @@ func _update_corner_guides(snapped: Dictionary) -> void:
 		return
 	var segs := _corner_arc_guides(source, p.point, p.normal, snapped.get("on", ""))
 	if segs.is_empty(): ctx.view.clear_dashed()
-	else: ctx.view.dashed(segs, GUIDE_COLOR)
+	else: ctx.view.dashed(segs, Palette.ARC_GUIDE)
 
 
 func _corner_arc_guides(source: PackedVector3Array, point: Vector3, normal: Vector3, on: String) -> PackedVector3Array:

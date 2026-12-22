@@ -337,7 +337,7 @@ func _warm_up_previews() -> void:
 		mi.mesh = am
 		holder.add_child(mi)
 	var ahead := Geo.g2m(cam.global_position - cam.global_transform.basis.z * 0.5)
-	var lines := pres.lines(PackedVector3Array([ahead, ahead + Vector3(0.001, 0, 0)]), Color(0.6, 0.35, 0.0))
+	var lines := pres.lines(PackedVector3Array([ahead, ahead + Vector3(0.001, 0, 0)]), Palette.DRAFT_EDGE)
 	add_child(lines)
 	for i in 3: await get_tree().process_frame
 	holder.queue_free()
@@ -365,27 +365,45 @@ func _overlay_mat(col: Color) -> ShaderMaterial:
 
 func _make_materials() -> void:
 	mat_draft = StandardMaterial3D.new()
-	mat_draft.albedo_color = Color(0.95, 0.72, 0.3, DRAFT_ALPHA)
+	mat_draft.albedo_color = Palette.DRAFT_FILL
 	mat_draft.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat_draft.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat_cut = mat_draft.duplicate()
 	mat_cut.albedo_color = Palette.CUT    # violet: red is kept for rejections
 	mat_plane = mat_draft.duplicate()
-	mat_plane.albedo_color = Color(0.35, 0.55, 0.95, 0.35)
+	mat_plane.albedo_color = Palette.MIRROR_PLANE
 	mat_plane.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat_rect = _overlay_mat(Palette.DRAWING_FILL)
 	mat_hover = _overlay_mat(Palette.HOVER)
 	mat_hover.render_priority = 2
-	mat_cut_hl = _overlay_mat(Color(0.5, 0.3, 0.85, 0.5))
+	mat_cut_hl = _overlay_mat(Palette.CUT_HIGHLIGHT)
 	mat_sibling = _overlay_mat(Palette.LINKED)      # linked copies, while you edit one
 	mat_selected = _overlay_mat(Palette.SELECTED)      # what the Select tool picked
 	mat_cut_hl.render_priority = 2
 	mat_edge = StandardMaterial3D.new()
 	mat_edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat_edge.albedo_color = Color(0.08, 0.08, 0.08)
+	mat_edge.albedo_color = Palette.BOARD_EDGE
 	mat_edge.render_priority = 1
 	mat_draft_edge = mat_edge.duplicate()
-	mat_draft_edge.albedo_color = Color(0.6, 0.35, 0.0)
+	mat_draft_edge.albedo_color = Palette.DRAFT_EDGE
+
+
+func apply_palette() -> void:
+	"""Push live Palette colours into cached materials, overlays, grid, UI and panels (H728)."""
+	if mat_draft != null: mat_draft.albedo_color = Palette.DRAFT_FILL
+	if mat_cut != null: mat_cut.albedo_color = Palette.CUT
+	if mat_plane != null: mat_plane.albedo_color = Palette.MIRROR_PLANE
+	if mat_rect != null: mat_rect.set_shader_parameter("color", Palette.DRAWING_FILL)
+	if mat_hover != null: mat_hover.set_shader_parameter("color", Palette.HOVER)
+	if mat_cut_hl != null: mat_cut_hl.set_shader_parameter("color", Palette.CUT_HIGHLIGHT)
+	if mat_sibling != null: mat_sibling.set_shader_parameter("color", Palette.LINKED)
+	if mat_selected != null: mat_selected.set_shader_parameter("color", Palette.SELECTED)
+	if mat_edge != null: mat_edge.albedo_color = Palette.BOARD_EDGE
+	if mat_draft_edge != null: mat_draft_edge.albedo_color = Palette.DRAFT_EDGE
+	if pres != null:
+		pres.apply_palette()
+	if ui != null:
+		ui.apply_palette()
 
 
 func _make_world() -> void:
@@ -422,7 +440,7 @@ func _make_world() -> void:
 	marker = MeshInstance3D.new()
 	var sm := SphereMesh.new(); sm.radius = 0.006; sm.height = 0.012
 	var mm := StandardMaterial3D.new(); mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mm.no_depth_test = true; mm.albedo_color = Color(0.1, 0.6, 0.1)
+	mm.no_depth_test = true; mm.albedo_color = Palette.SNAP_ENDPOINT
 	sm.material = mm
 	marker.mesh = sm
 	marker.visible = false

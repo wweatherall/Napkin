@@ -672,14 +672,14 @@ func _preview_solid(op: Dictionary, kind: String, ids: Array) -> void:
 			for id in ids:
 				combined.append_array(_presenter.body_tris[id])
 				outline.append_array(_presenter.body_edges.get(id, PackedVector3Array()))
-		_presenter.draft_layer.present_draft(op, [{"outline": outline, "line_color": Color(0.92, 0.63, 0.24)}],
+		_presenter.draft_layer.present_draft(op, [{"outline": outline, "line_color": Palette.UNION_OUTLINE}],
 			{"bodies": ids, "origin": combined[0], "tris": combined, "is_new": false, "attach": "confirmed"})
 		return
 	if kind not in ["subtract", "trim"] or not two_boxes: return
 	var overlap := second.intersection(first)
 	if not overlap.has_volume() or overlap == second: return
 	var carved := _box_result(second, overlap, true)
-	var pieces := [{"tris": carved, "style": "cut", "line_color": Color(0.58, 0.36, 0.84),
+	var pieces := [{"tris": carved, "style": "cut", "line_color": Palette.CUT_CARVED_LINE,
 		"body_id": ids[1], "replace": true, "volume_mm3": second.get_volume() - overlap.get_volume()}]
 	if kind == "subtract": pieces.append({"body_id": ids[0], "remove": true})
 	_presenter.draft_layer.present_draft(op, pieces, {"bodies": [ids[1]], "origin": overlap.get_center(),

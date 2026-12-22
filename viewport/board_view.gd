@@ -8,6 +8,7 @@ extends RefCounted
 const Document := preload("res://document.gd")
 const Rejections := preload("res://rejections.gd")
 const Status := preload("res://status.gd")
+const Palette := preload("res://palette.gd")
 
 var pres   # the presenter: document, sel, appearance, bodies_root, waves, ties, cuts, draft_layer, ghost_layer, body_tris ...
 var _shown_files := {}              # board id -> mesh key of the confirmed boards on screen
@@ -149,10 +150,21 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 			mesh.surface_set_material(0, mat)
 		mi.mesh = mesh
 		pres.add_collision(mi, "body_id", bid)
-	var edges: MeshInstance3D = pres.lines(parts[2], Color(0.08, 0.08, 0.08), pres.LINE_PX, -1.0, false, true)
+	var edges: MeshInstance3D = pres.lines(parts[2], Palette.BOARD_EDGE, pres.LINE_PX, -1.0, false, true)
 	mi.add_child(edges)
 	mi.set_meta("body_mesh", true); mi.set_meta("edges", edges)
 	return {"node": mi, "bid": bid, "tris": tris, "verts": parts[3], "edges": parts[2], "face_runs": runs[0], "edge_runs": runs[1]}
+
+
+func apply_palette() -> void:
+	for rec in _boards.values():
+		var node: MeshInstance3D = rec.get("node")
+		if node == null or not is_instance_valid(node): continue
+		var edges: MeshInstance3D = node.get_meta("edges")
+		if edges == null or edges.mesh == null: continue
+		var mat := edges.mesh.surface_get_material(0)
+		if mat is ShaderMaterial:
+			mat.set_shader_parameter("color", Palette.BOARD_EDGE)
 
 
 func _show_boards(files: Dictionary) -> void:

@@ -1,5 +1,4 @@
 extends "res://tools/tool.gd"
-const Palette := preload("res://palette.gd")
 const Profiles := preload("res://profiles.gd")
 const TiltPlane := preload("res://tilt_plane.gd")
 ## Circle (C): centre, then radius; the same click/drag gesture as Rectangle (I43).
