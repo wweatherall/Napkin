@@ -514,7 +514,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T515 | Sweep's gap bridge becomes native FreeCAD (no Part::FeaturePython SweepPath), so plain ... | Open |
 | T516 | A modelled thread walked end to end through the Hole panel: ThreadType, then Threaded, ... | Open |
 | T518 | Worker speed on a changing sync: ModelNames updates only the changed boards (~30 ms now... | Open |
-| T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | On the board (H739) |
+| T519 | Probe: faster deep undo after opening without a big file: options (a background rebuild... | Open |
 | T523 | Linked Move: a board moved by snapping to a face stays tied to it, with a preference to... | Open |
 | T524 | Mirror's plane snaps to the middle planes of a group's or a selection's bounds, cycling... | Open |
 | T531 | Grid on cones and spheres (H627's proposal options 3-4) | Open |

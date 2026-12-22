@@ -92,3 +92,18 @@ stock-frame and row caches and H351 began reusing unchanged meshes during rebuil
    costing 0.54–0.56 s. That is the ceiling for skipping those calls on this fixture, before the cost of a
    dirty-state check. Start by testing a check that preserves pending expression updates across the
    whole document. The checkpoint and feature scans offer larger savings.
+
+## Deeper undo after opening (H739, T519)
+
+Since the H468 follow-ups (`49fc206b`, `84f4eaf1`), Napkin already stores up to two delta checkpoints inside
+`NapkinCheckpoint.FCStd` (newest + anchor `ANCHOR_GAP / 2` to `ANCHOR_GAP` ops back, `ANCHOR_GAP = 30`). On the
+601-op fixture (1.68 MiB raw) that is **3.22 MiB (1.9×)** instead of 4.96 MiB for whole copies; on William's
+51-op door (167 KB raw) it is **274 KB (1.6×)**.
+
+Full measurements comparing background rebuild after opening, checkpoints every N ops (including every 20 keeping
+last 9), and delta anatomy are in [probes/H739-deep-undo/README.md](../../probes/H739-deep-undo/README.md).
+Key takeaways:
+- **Keep today's 2 delta checkpoints (`ANCHOR_GAP = 30`).** Undo depth 1–30 is already 0.65–0.95 s sync (vs 10.5–28.8 s from empty).
+- **Avoid every 20, last 9:** it inflates the 601-op file to **7.84 MiB (4.7×)** and adds **1.87 s CPU/save**, mostly from repeated `Document.xml` (414 KB) and non-shape metadata (281 KB) even when **0 shapes changed**.
+- **FreeCAD rewrites ~half of all shape bytes on reopen** (600/1,245 on 601-op, 46/88 on the door), so pre-reopen deltas are invalidated on the first save after reopening (`_mostly_shared()` already skips them).
+- If deep undo (>30 ops) ever matters in practice, prefer a **background rebuild in a child process** (`save_check.py` pattern: 0 extra file size, 16.7 s CPU / ~380 MiB child RSS once on open for 601-op) or a wider spacing (**every 100 ops**, 4.44 MiB / 2.6× for the full history).
