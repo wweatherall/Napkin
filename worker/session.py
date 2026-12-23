@@ -1775,6 +1775,7 @@ class Session:
                                array=getattr(obj, "SSArray", "") or "",
                                assembly=aid, assembly_kind=assembly_kinds.get(aid, ""),
                                row=frames_rows[bid][1],
+                               station=m.copy_station(obj),
                                empty_slots=empty_slots.get(bid, []),
                                hidden=bool(getattr(obj, "SSHidden", False)),
                                mirror_plane=([list(v) for v in mirror_ref.mirror_plane] if mirror_ref.is_mirror else []),

@@ -1272,6 +1272,9 @@ class RowActions:
                         e["deleted"] = True
                         break
                 self._set_draft_entries(arr, entries)
+            if arr.SSSource in {p["id"] for p in entry.get("parts", ())}:       # the first copy left: the next stands for the row
+                body = next(p["body_name"] for p in entry["parts"] if p["id"] == arr.SSSource)
+                arr.SSSource = next((m.BodyId for m in self.draft_row_members(arr) if m._part["body_name"] == body), arr.SSSource)
             self.regroup_station(entry, {link.BodyId for link in links})
             return links[0] if links else None
         link = self.new_link(member.LinkedObject, member.BodyId, member.Placement, array="", index=0)

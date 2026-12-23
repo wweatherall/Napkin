@@ -263,6 +263,7 @@ func run() -> void:
 	await _check_solid_replay("amended polar copy", op, polar_draft, presenter)
 
 	await _check_turned_board_axis(presenter)
+	await _check_q_inside_a_row(plank)
 
 
 func _check_turned_board_axis(presenter) -> void:
@@ -356,3 +357,65 @@ func _check_drawing_journal(id: String, want: Array, corners: Callable, document
 	harness._ok("the outside save draws the turned outline from the journal",
 		replaced == OK and await harness.until(func(): return document.at_undo_floor() and corners.call() == want, 5000)
 		and not document.model_history_tree.nodes.get(id, {}).has("prediction"))
+
+
+func _check_q_inside_a_row(plank: Array) -> void:
+	"""Inside a row Q turns the picked copy alone; Q again turns every copy in its own place; again, one alone."""
+	var row := plank + [{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [0, 300, 0], "copy": true, "count": 2,
+		"new_ids": ["c1", "c2"]}]
+	await harness._fresh("rotate_q_in_row", row)
+	await harness._view(Vector3(100, 300, 0), -30, -50, 1.8)
+	var ids := ["b1", "c1", "c2"].map(func(b): return harness.id(b))
+	var before: Array = ids.map(func(b): return harness._bbox(b))
+	var tool = m.tools["rotate"]
+	m.set_tool("rotate")
+	await harness._key(KEY_Q)
+	var outside: bool = tool.each
+	m.sel.enter_context_of(ids[0])
+	m.sel.set_selection([])
+	var centre := Vector3(0, 0, 18)
+	m.set_tool("select")
+	await harness._key(KEY_Q)
+	tool.axis_lock = 2
+	var modes := [tool.each]
+	await harness._click_at(centre)
+	await harness._click_at(centre + Vector3(100, 0, 0))
+	await harness._key(KEY_Q)
+	modes.append(tool.each)
+	await harness._key(KEY_Q)
+	modes.append(tool.each)
+	await harness._key(KEY_Q)
+	harness._ok("Q in a row: one alone first, then every copy, then one again; outside a row Q does nothing more",
+		not outside and modes == [false, true, false] and tool.each and tool.in_gesture(), [outside, modes, tool.each])
+	await harness._type("90\n")
+	var drafts := _drafts_for(m.pres, _last_rotate().get("id", ""))
+	await harness._wait_wave()
+	var op := _last_rotate()
+	var turned: Array = ids.map(func(b): return harness._bbox(b))
+	var steps := [0, 300, 600]
+	var right := range(3).all(func(i):
+		return _close(turned[i], [-before[0][4], steps[i], 0, -before[0][1], steps[i] + before[0][3], before[0][5]]))
+	harness._ok("every copy turns in its own place", op.get("each") == true and right and drafts.size() == 3, [op, before, turned, drafts.keys()])
+	await harness._type("180\n")
+	drafts = _drafts_for(m.pres, _last_rotate().get("id", ""))
+	await harness._wait_wave()
+	turned = ids.map(func(b): return harness._bbox(b))
+	harness._ok("a typed angle changes the turn of every copy", _last_rotate().get("each") == true
+		and range(3).all(func(i): return _close([turned[i][0], turned[i][4]], [-before[0][3], steps[i] - before[0][1]])), turned)
+	await _check_solid_replay("every copy in place", _last_rotate(), drafts, m.pres)
+	tool.axis_lock = -1
+
+	await harness._fresh("rotate_q_alone", row)
+	await harness._view(Vector3(100, 300, 0), -30, -50, 1.8)
+	ids = ["b1", "c1", "c2"].map(func(b): return harness.id(b))
+	m.sel.enter_context_of(ids[0])
+	m.sel.set_selection([])
+	m.set_tool("select")
+	await harness._key(KEY_Q)
+	await harness._click_at(centre)
+	await harness._click_at(centre + Vector3(100, 0, 0))
+	await harness._type("90\n")
+	await harness._wait_wave()
+	turned = ids.map(func(b): return harness._bbox(b))
+	harness._ok("Q once turns the picked copy alone, the row's first one too", _last_rotate().get("each") == false
+		and not _close(turned[0], before[0]) and _close(turned[1], before[1]) and _close(turned[2], before[2]), [_last_rotate(), before, turned])

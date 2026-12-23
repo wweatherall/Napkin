@@ -7,8 +7,8 @@ turns alone and still follows its definition, and a drawing's sketch turns with 
 probes/H358-four-features/t297_rotate.py). Targets are Move's: boards, drawings, assemblies (each leaf member
 turns, its offset in the assembly following) and rows. A row member turns its whole row (its host: the Body of a
 native LinearPattern, the Draft array object) unless `detach`, which takes the station out first, as Move does
-inside an entered row (I32). `copy` makes one linked copy first, Move's copy by zero (A22c: a plain board becomes
-a component), and turns the copy.
+inside an entered row (I32), or `each`, which turns every copy in its own place by the same amount. `copy` makes
+one linked copy first, Move's copy by zero (A22c: a plain board becomes a component), and turns the copy.
 
 A live fit follows a turn of its board or its target (G04): refit reaches the target face at its new angle, a
 valid solid (probes/H370-rotate-fit). A mirror turns its
@@ -17,7 +17,7 @@ Refused, saying why, and leaving nothing behind (G10): a turn after which a fit 
 `fit_partner`). A repeated group is one array (assembly.py `repeatable`) and turns as any row."""
 from common import OpError, TOL, V, unit, vec
 import FreeCAD as App
-from board_kinds import is_row, mirror_plane_of, mirror_source_of, row_host
+from board_kinds import is_row, mirror_plane_of, mirror_source_of, row_answers, row_host
 
 CONTRACTS = [{
     "type": "rotate",
@@ -33,6 +33,9 @@ CONTRACTS = [{
         "new_ids": {"required": False, "kind": "[string]"},
         "groups": {"required": False, "kind": "AssemblyCopyIds"},
         "detach": {"required": False, "kind": "bool", "default": False},
+        "each": {"required": False, "kind": "bool",
+                 "description": "Inside a row. True: every copy turns in its own place, as the picked one does. "
+                                "False: the picked copy leaves the row and turns alone, the first one too."},
     },
     "refers_to": ["targets"],
     "creates": ["id", "new_ids", "groups.*"],
@@ -56,6 +59,7 @@ class RotateActions:
 
     def op_rotate(self, op):
         centre, axis, angle = vec(op["centre"]), unit(vec(op["axis"])), float(op["angle"])
+        each = op.get("each")               # a copy made inside a row is on every copy whatever this says
         boards = self.bodies()
         drawings = [t for t in dict.fromkeys(op["targets"]) if t not in boards and t not in self.assemblies()
                     and self.drawing(t) is not None]
@@ -77,7 +81,12 @@ class RotateActions:
             return self.turn_boards([b for b in made if b in boards], centre, axis, angle, detach=False) + made
         sketches = [self.editable_drawing(t) for t in drawings]
         board_targets = [t for t in op["targets"] if t not in drawings]
-        turned = self.turn_boards(board_targets, centre, axis, angle, detach=op.get("detach", False))
+        if each is False:         # one alone, whichever copy it is: it leaves the row, the first one too
+            for t in board_targets:
+                if t in self.bodies() and (self.board(self.body(t)).is_station or self.row_slot(self.body(t)) is not None):
+                    self.op_detach({"targets": [t]}, first=True)
+        turned = (self.turn_every_copy(board_targets, turn_placement(centre, axis, angle)) if each else
+                  self.turn_boards(board_targets, centre, axis, angle, detach=op.get("detach", False)))
         if sketches:
             self.turn_drawings(sketches, turned, turn_placement(centre, axis, angle))
         return list(dict.fromkeys(drawings + turned))
@@ -207,12 +216,75 @@ class RotateActions:
     def turn_boards(self, targets, centre, axis, angle, detach=False):
         return self.apply_board_turn(targets, turn_placement(centre, axis, angle), detach)
 
+    def turn_every_copy(self, targets, turn):
+        """Turn the picked boards of a row in place, and every other copy of them the same way about the same spot on
+        itself: the part the row repeats turns once (`_into_row_part`), and a copy made unique turns beside its slot."""
+        turns, rows, moved, alone = {}, {}, [], []
+        for t in dict.fromkeys(targets):
+            board = self.body(t)
+            slot = board.arr if self.board(board).is_station else self.row_slot(board)
+            into = next(filter(None, (self._into_row_part(m) for m in self.draft_row_members(slot))), None) if slot else None
+            if into is None:
+                raise OpError(f"'{t}' isn't in a row whose copies can turn in place", about=[t])
+            arr = into[0]
+            if "parts" not in self.draft_entries(arr)[0]:       # a row of one board: that board is its one part
+                self._set_draft_entries(arr, [{**e, "parts": [{
+                    "id": e["id"], "body_name": into[2].Name, "label": e.get("label", ""),
+                    "hidden": bool(e.get("hidden", False)), "pulled_from": ""}]} for e in self.draft_entries(arr)])
+            self.doc.recompute()            # a row just converted: the station of a copy made unique stands at 0 till now
+            slots = [(self.row_station(arr, e), e) for e in self.draft_entries(arr) if not e.get("deleted")]
+            station, part = next((at, p["body_name"]) for at, e in slots for p in e["parts"] if p["id"] == t)
+            if part in turns:
+                continue                    # another copy of a board already turned
+            own = rows.setdefault(arr.Name, station.inverse().multiply(turn).multiply(station))
+            body = self.doc.getObject(part)
+            turns[part] = (body, own)
+            original = mirror_source_of(body).Name if self.board(body).is_mirror else ""    # turns the mirrored way
+            for at, e in slots:
+                for p in e["parts"]:
+                    if p.get("deleted") or p["body_name"] not in (part, original):
+                        continue
+                    moved.append(p["id"])
+                    if e.get("external") and p["body_name"] == part:
+                        alone.append((p["id"], at.multiply(own).multiply(at.inverse())))
+        self.apply_turns(*self.turns_with_mirrors(turns.values(), moved))
+        for bid, own in alone:
+            self.apply_turns([(self.body(bid), own)], [bid])
+        return list(dict.fromkeys(moved))
+
+    def row_station(self, arr, entry):
+        """Where a row places what it repeats for `entry`'s copy, in the world (a copy made unique has one too)."""
+        slot = next((i for i, e in self.draft_active_slots(arr) if e["id"] == entry["id"]), int(entry.get("index", 0)))
+        return row_host(arr).Placement.multiply(self.draft_slot_local_placement(arr, slot, entry))
+
+    def copy_station(self, board):
+        """[position, quaternion, part] of the copy of a row `board` is in, so the window can draw a turn on every copy;
+        `part` says which board of a repeated group it is. [] for a board in no row."""
+        ref = self.board(board)
+        if ref.is_station:
+            arr, entry, part = board.arr, board._entry, (board._part or {}).get("body_name", "")
+            at = row_host(arr).Placement.multiply(self.draft_slot_local_placement(arr, board.slot_idx, entry))
+        elif (arr := self.row_slot(board)) is not None and not ref.is_mirror:
+            entry, part = next(((e, p) for e in self.draft_entries(arr) for p in e.get("parts", [e])
+                                if p.get("id") == board.BodyId), (None, None))
+            if entry is None:
+                return []
+            at = board.Placement if row_answers(arr).on_host else self.row_station(arr, entry)
+            part = part.get("body_name", "")
+        else:
+            return []
+        return [[round(c, 6) for c in at.Base], [round(c, 9) for c in at.Rotation.Q], part]
+
     def board_turns(self, targets, turn, detach):
         """(what turns and by which turn, the boards that turn with it). A mirror whose original turns too turns its
         plane. Alone, it stays its original's mirror: the original turns the mirrored way, as Move moves it (A11b)."""
         holders, moved = self.rotation_holders(targets, detach)
-        turns, queue = {}, [(obj, self.turn_in_group(obj, turn)) for obj in holders]
-        names = {obj.Name for obj in holders}
+        return self.turns_with_mirrors([(obj, self.turn_in_group(obj, turn)) for obj in holders], moved)
+
+    def turns_with_mirrors(self, queue, moved):
+        """[(object, its turn)] with the turns that mirrors among them ask of their originals."""
+        turns, queue = {}, list(queue)
+        names = {obj.Name for obj, _ in queue}
         for obj, own in queue:
             if self.board(obj).is_mirror:
                 source = mirror_source_of(obj)
@@ -228,6 +300,9 @@ class RotateActions:
                     back.move(base)
                     plane = back.multiply(flip).multiply(plane)
                     others = {}
+                    if getattr(source, "SSRole", "") == "component-part":      # a pair a row repeats: just its original
+                        queue.append((source, App.Placement(plane.multiply(own.toMatrix()).multiply(plane))))
+                        continue
                     self.rotation_holders_of(source, False, lambda o, bids: (others.update({o.Name: o}) if o else None,
                                                                              moved.extend(b for b in bids if b)))
                     queue += [(o, App.Placement(plane.multiply(own.toMatrix()).multiply(plane))) for o in others.values()]
@@ -260,7 +335,10 @@ class RotateActions:
         """Apply a world turn with Rotate's holder and live-fit rules."""
         if not targets:
             return []
-        turns, moved = self.board_turns(targets, turn, detach)
+        return self.apply_turns(*self.board_turns(targets, turn, detach))
+
+    def apply_turns(self, turns, moved):
+        """Turn each object by its own turn ([(object, turn)]); `moved` are the boards that turn with them."""
         holders = [obj for obj, _ in turns]
         touched = self.fits_touched(moved)
         rebase, followers = {}, []
@@ -371,7 +449,9 @@ def check_turned(op, before, after):
                 if not passed:
                     failures[dest] = detail
         return not failures, failures
-    targets = [bid for t in op["targets"] for bid in before["groups"].get(t, [t])]
+    # `each`: the first picked board turns as asked, another picked copy about its own spot
+    picked = op["targets"][:1] if op.get("each") else op["targets"]
+    targets = [bid for t in picked for bid in before["groups"].get(t, [t])]
     for bid in targets:
         if bid in before["fit_anchors"] and bid in after["fit_anchors"]:
             # A live fit reshapes its fitted end as it turns; the fixed end turns exactly.

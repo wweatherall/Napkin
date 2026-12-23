@@ -528,22 +528,25 @@ class MoveActions:
             obj.SSArrayNudge = 0.0
         self.bind_assembly_member(obj, self.assembly_of(obj))
 
-    def op_detach(self, op):
-        """Detach from array (Q29): the board keeps where it is and stops following the row."""
+    def op_detach(self, op, *, first=False):
+        """Detach from array (Q29): the board keeps where it is and stops following the row. `first` lets the board that
+        stands for the row leave too, and the next copy takes over."""
+        def row_of(obj):
+            return self.row_slot(obj) or (obj.arr if first and self.board(obj).is_station else None)
         anchors = set()
         targets = dict.fromkeys(op["targets"])
         for t in op["targets"]:
             obj = self.body(t)
-            if self.row_slot(obj) is None:
+            if row_of(obj) is None:
                 raise OpError(f"'{t}' isn't a copy in an array", about=[t])
             for piece in self.pulled_pieces(obj):
                 if self.row_slot(piece) is not None:
                     targets.setdefault(piece.BodyId)
         for t in targets:
             obj = self.bodies().get(t)
-            if obj is None or self.row_slot(obj) is None:
+            if obj is None or row_of(obj) is None:
                 continue
-            saved_cutters = self._snapshot_station_cutters(self.row_slot(obj)) if hasattr(self, "_snapshot_station_cutters") else []
+            saved_cutters = self._snapshot_station_cutters(row_of(obj)) if hasattr(self, "_snapshot_station_cutters") else []
             self.detach_array_member(obj)
             if saved_cutters:
                 self._rebind_station_cutters(saved_cutters, {t})

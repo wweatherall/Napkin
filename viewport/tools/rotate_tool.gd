@@ -3,7 +3,8 @@ extends "res://tools/tool.gd"
 ## click or type the angle (`40`, `40deg`, `-15`: a bare number is degrees).
 ## The protractor lies on the face under the cursor, else the ground; Tab cycles its axis red / green / blue before
 ## the first click. Angles snap to 15 degrees; holding Shift frees them. Option makes one linked copy. Esc cancels.
-## What turns: the selection, else the unit under the centre click (a board, its row, its assembly), as Move.
+## Inside a row, Q again switches what turns: the picked copy alone (it leaves the row, I32), every copy in its own
+## place, and back. What turns outside a row: the selection, else the unit under the centre click (a board, its row, its assembly), as Move.
 ## A number typed right after a turn changes its angle (`_amend_last_turn`), as Move's distance does.
 ##
 ## Uses the tool context and pure geometry helpers. Entry point: commit_turn. The op is `rotate` (worker/rotate.py).
@@ -23,6 +24,7 @@ const BOARD_ANGLE_PATHS := ["Placement.Yaw", "Placement.Pitch", "Placement.Roll"
 var stage := Stage.CENTRE
 var axis_lock := -1                   # Tab: -1 = the face under the cursor, 0/1/2 = red/green/blue
 var copy := false
+var each := false                     # inside a row, Q: every copy turns in its own place; off = the picked one alone
 var state := {}
 var last_oid := ""                    # the turn you can still change by typing
 var memo := {}                        # rotate op id -> source triangles, gesture state and copy IDs for amendment
@@ -32,6 +34,7 @@ func reset() -> void:
 	stage = Stage.CENTRE
 	state = {}
 	copy = false
+	each = false
 	last_oid = ""
 	memo.clear()                      # a typed angle amends only the turn just made, in this tool
 	ctx.view.clear_see_through()
@@ -49,11 +52,32 @@ func mode_badge() -> String:
 
 func hint() -> String:
 	var axis: String = "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]
-	return "Rotate: click the centre, click the start, then click or type an angle. Tab/arrows = axis (%s), Option = copy, Shift = no 15° snap" % axis
+	var row := "Q = turn %s, " % ("only this one" if each else "every copy") if _in_row() and not copy else ""
+	return "Rotate: click the centre, click the start, then click or type an angle. %sTab/arrows = axis (%s), Option = copy, Shift = no 15° snap" % [row, axis]
 
 
 func toolbar_hint() -> String:
-	return "Option = %s    Tab/arrows = axis (%s)" % ["[Copy]" if copy else "copy", "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]]
+	var row := "Q = %s    " % ("[every copy]" if each else "every copy") if _in_row() and not copy else ""
+	return row + "Option = %s    Tab/arrows = axis (%s)" % ["[Copy]" if copy else "copy", "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]]
+
+
+func _in_row() -> bool:
+	"""Whether the next turn is of a copy inside an entered row, so Q chooses between it and every copy."""
+	var inside: String = ctx.selection.context()
+	if stage != Stage.CENTRE: return _detaching() and not ctx.selection.copies_in_row(state.unit.boards).is_empty()
+	return inside.begins_with("row:") or inside.begins_with("component:") \
+		and not ctx.selection.copies_in_row([inside.substr(10)]).is_empty()
+
+
+func _detaching() -> bool:
+	return ctx.selection.context().begins_with("row:") or ctx.selection.context().begins_with("component:")
+
+
+func _turning() -> Array:
+	"""[{id, from}] of the boards the turn moves: the picked ones, or with `each` every copy of them, where `from`
+	carries the picked copy (and the protractor) onto that one."""
+	if each and not copy and _in_row(): return ctx.selection.copies_in_row(state.unit.boards)
+	return state.unit.shown.map(func(b): return {"id": b, "from": Transform3D.IDENTITY})
 
 
 func busy() -> bool:
@@ -87,7 +111,7 @@ func tip() -> String:
 	if stage == Stage.CENTRE:
 		if last_oid != "" and memo.get(last_oid, {}).get("copy", false):
 			return "type 5x or /5 for more copies"
-		return ("+ copy\n" if copy else "") + "centre"
+		return ("+ copy\n" if copy else "every copy\n" if each and _in_row() else "") + "centre"
 	if stage == Stage.START: return "start of the angle" + ("\n" + state.get("kind", "") if state.get("kind", "") != "" else "")
 	var prefix := ""
 	if copy:
@@ -96,6 +120,7 @@ func tip() -> String:
 			prefix = ("Divide /%d  " if state.get("divide", false) else "Copy ×%d  ") % cnt
 		else:
 			prefix = "Copy  "
+	elif each and _in_row(): prefix = "every copy  "
 	return "%s%s°%s" % [prefix, str(snappedf(state.get("angle", 0.0), 0.1)),
 		"" if state.get("free", false) else "  (15° steps; Shift frees)"]
 
@@ -106,6 +131,13 @@ static func parse_angle(txt: String) -> Variant:
 
 func key(e: InputEventKey) -> bool:
 	if not e.pressed: return false
+	if e.keycode == KEY_Q and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed and not copy and _in_row():
+		each = not each
+		last_oid = ""                     # a typed angle amends a turn of the same kind only
+		if stage == Stage.TURN: _preview(state.get("angle", 0.0))
+		ctx.ui.refresh_hint()
+		ctx.ui.refresh_tip(ctx.pick.cursor())
+		return true
 	if stage == Stage.CENTRE:
 		var arrow_axis: int = {KEY_RIGHT: 0, KEY_LEFT: 1, KEY_UP: 2}.get(e.keycode, -1)
 		if arrow_axis >= 0:
@@ -226,7 +258,7 @@ func _unit_for(body: String) -> Dictionary:
 	var whole_row := false
 	if ids.is_empty():
 		if body == "" or not ctx.model.has_body(body): return {}
-		var u := ctx.selection.unit_of(body, true)
+		var u := ctx.selection.unit_of(body, not _detaching())     # inside a row its first copy is one copy like any other
 		var kind: String = u.get("kind", "board")
 		ids = [body] if kind in ["board", "row"] else u.get("bodies", [body])
 		whole_row = kind == "row"
@@ -346,6 +378,11 @@ func _draw_protractor(c: Vector3, n: Vector3, start: Vector3, arm: Vector3) -> v
 	ctx.view.see_through(lines, colour)
 
 
+func _turned_copy(points: PackedVector3Array, from: Transform3D, degrees: float) -> PackedVector3Array:
+	"""A board turned about the protractor's place on its own copy."""
+	return _turned(points, from * state["centre"], Basis((from.basis * state["axis"]).normalized(), deg_to_rad(degrees)))
+
+
 static func _turned(points: PackedVector3Array, centre: Vector3, turn: Basis) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	out.resize(points.size())
@@ -396,6 +433,11 @@ static func _rotate_angles(degrees: float, count: int, divide: bool, is_copy: bo
 
 func _preview(degrees: float) -> void:
 	"""The amber draft turns at once (G01); with Option the original stays put and the turned copy/copies are drawn."""
+	if each and not copy and _in_row():
+		var every := PackedVector3Array()
+		for t in _turning(): every.append_array(_turned_copy(ctx.model.triangles(t.id), t.from, degrees))
+		ctx.view.preview(every, "draft", Geo.feature_edges(every))
+		return
 	var angles := _rotate_angles(degrees, state.get("count", 1), state.get("divide", false), copy)
 	var tris := PackedVector3Array()
 	var edges := PackedVector3Array()
@@ -417,8 +459,10 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 	var angles := _rotate_angles(degrees, count, divide, copy)
 	var op := {"type": "rotate", "targets": unit.targets.duplicate(), "centre": Geo.arr3(c), "axis": [n.x, n.y, n.z],
 		"angle": degrees}
-	if ctx.selection.context().begins_with("row:") or ctx.selection.context().begins_with("component:"):
+	if _detaching():
 		op["detach"] = true                       # inside an entered row a station turns alone (I32), as Move
+		if not state.has("in_row"): state["in_row"] = _in_row()
+		if not copy and state.in_row: op["each"] = each      # ... or every copy in its own place
 	var made := []
 	if copy:
 		op["copy"] = true
@@ -436,7 +480,9 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 	if reuse_oid != "": op["id"] = reuse_oid
 	var pieces := []
 	var all := PackedVector3Array()
-	var sources: Array = unit.boards if copy else unit.shown
+	if not state.has("turning"): state["turning"] = _turning()       # kept for a typed angle after the turn
+	var turning: Array = state.turning
+	var sources: Array = unit.boards if copy else turning.map(func(t): return t.id)
 	var bodies: Array = made if copy else sources
 	var kept := {}
 	for i in sources.size():
@@ -444,7 +490,8 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 			else ctx.model.triangles(sources[i])
 		kept[sources[i]] = before
 		for k in angles.size():
-			var turned := _turned(before, c, Basis(n, deg_to_rad(angles[k])))
+			var turned := _turned(before, c, Basis(n, deg_to_rad(angles[k]))) if copy \
+				else _turned_copy(before, turning[i].from, angles[k])
 			all.append_array(turned)
 			var bid: String = bodies[i * angles.size() + k]
 			pieces.append(_turn_piece(turned, bid, not copy))
@@ -461,7 +508,7 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 	ctx.ui.clear_rejection()
 	op = ctx.document.append(op, prediction)
 	if op.is_empty(): return
-	memo[op["id"]] = {"tris": kept, "state": state.duplicate(true), "copy": copy, "count": count, "divide": divide, "made": made_for}
+	memo[op["id"]] = {"tris": kept, "state": state.duplicate(true), "copy": copy, "each": each, "count": count, "divide": divide, "made": made_for}
 	last_oid = op["id"]
 	stage = Stage.CENTRE
 	state = {}
@@ -512,4 +559,5 @@ func _amend_last_turn(txt: String) -> void:
 	state = was.state.duplicate(true)
 	state["made"] = was.made
 	copy = was.copy
+	each = was.each
 	commit_turn(degrees, count, divide, oid)

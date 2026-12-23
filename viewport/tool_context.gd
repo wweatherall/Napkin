@@ -326,6 +326,9 @@ class SelectionCapability extends _Capability:
 	func members_of(assembly: String) -> Array:
 		return _sel.members_of(assembly).duplicate()
 
+	func copies_in_row(picked: Array) -> Array:
+		return _sel.copies_in_row(picked)
+
 	func unit_of(body: String, for_move := false) -> Dictionary:
 		return _sel.unit_of(body, for_move).duplicate(true)
 

@@ -43,6 +43,7 @@ var body_assembly := {}             # board id -> assembly id, "" if none
 var body_row := {}                  # board id -> the original its array row was copied from, "" if none
 var body_family := {}               # board id -> its family (shared definition), "" if it isn't linked
 var body_array := {}                # board id -> the array it's a copy in, "" if none
+var body_station := {}              # board id in a row -> {at: Transform3D, part}: where its row places its copy
 var body_mirror_plane := {}         # mirrored board id -> [point, normal] of its plane (model mm)
 var body_deleted := {}             # board ids removed by delete ops (immediate prediction)
 var body_hidden := {}               # board id -> true while it's hidden (refresh_hidden() works it out from the ops)
@@ -62,6 +63,11 @@ func set_boards(data: Array) -> void:
 		body_family[bid] = b.get("family", ""); body_array[bid] = b.get("array", "")
 		body_assembly[bid] = b.get("assembly", ""); body_row[bid] = b.get("row", "")
 		if b.has("assembly_kind"): assembly_kind[body_assembly[bid]] = b["assembly_kind"]
+		var st: Array = b.get("station", [])
+		if st.size() == 3:
+			var q: Array = st[1]
+			body_station[bid] = {"at": Transform3D(Basis(Quaternion(q[0], q[1], q[2], q[3]).normalized()), Vector3(st[0][0], st[0][1], st[0][2])), "part": st[2]}
+		else: body_station.erase(bid)
 		var mp: Array = b.get("mirror_plane", [])
 		if mp.size() == 2: body_mirror_plane[bid] = [Vector3(mp[0][0], mp[0][1], mp[0][2]), Vector3(mp[1][0], mp[1][1], mp[1][2])]
 		else: body_mirror_plane.erase(bid)
@@ -294,6 +300,21 @@ func attached_descendants(sources: Array) -> Array:
 			if not moving.has(child): moving.append(child)
 		cursor += 1
 	return moving.slice(sources.size())
+
+
+func copies_in_row(picked: Array) -> Array:
+	"""The picked boards of a row and the same boards of its every other copy: [{id, from}], `from` carrying the first
+	picked board's copy onto that one. Empty when a picked board isn't in a row."""
+	if picked.is_empty() or not picked.all(func(b): return body_station.has(b) and body_row.get(b, "") != ""): return []
+	var home: Transform3D = body_station[picked[0]].at.affine_inverse()
+	var out := []
+	var seen := {}
+	for p in picked:
+		for b in [p] + body_station.keys():
+			if seen.has(b) or body_row.get(b, "") != body_row[p] or body_station[b].part != body_station[p].part: continue
+			seen[b] = true
+			out.append({"id": b, "from": body_station[b].at * home})
+	return out
 
 
 func mirror_links(sources: Array) -> Array:
