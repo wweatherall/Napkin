@@ -53,3 +53,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H661-guide-looks | today's guide look and five proposals (`pencil`, `blueprint`, `chalk`, `scribe`, `ink`) on William's 2026-12-19 202607 bundle model and view | H661's Result |
 | builds/drive | drives one test window by simulated mouse and keyboard, a step at a time (H780) | its README |
 | builds/print-part | a wall hook built that way: the log, and what would have shortened it | its README |
+| builds/raised-panel-door | a four-panel door with all its joinery built that way: the log, what would have shortened it, joint and panel-room checkers | its README |
