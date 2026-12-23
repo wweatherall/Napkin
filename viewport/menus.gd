@@ -826,7 +826,10 @@ func update_menu_checks() -> void:
 ## as SketchUp's context menu does. Over a board that isn't selected it first selects what a Select click would
 ## (the board's group, array row or the board itself); its items then act on the whole selection, the same commands
 ## as their keys.
-const VIEW_MENU := [["Hide (H)", "hide"], ["Delete (⌫)", "delete"], ["Make unique (U)", "unique"], [],
+const VIEW_MENU := [["Hide (H)", "hide"], ["Delete (⌫)", "delete"], [],
+	[GROUP_ACTIONS[0][0], GROUP_ACTIONS[0][1]],
+	[GROUP_ACTIONS[1][0], GROUP_ACTIONS[1][1]],
+	[GROUP_ACTIONS[2][0], GROUP_ACTIONS[2][1]], [],
 	["Unhide all (⇧H)", "unhide_all"], ["Leave this level (Esc)", "leave"]]
 const VIEW_HEADER_ID := 100
 const VIEW_UNTIE_ID := 200          # H699: "Untie from <board>" items, one per tie of the board clicked
@@ -905,6 +908,8 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 		view_menu.set_item_disabled(view_menu.item_count - 1, true)
 		view_menu.add_separator()
 	var nothing: bool = _selection.selection.is_empty()
+	var group_specs := {}
+	for spec in GROUP_ACTIONS: group_specs[spec[1]] = spec
 	for i in VIEW_MENU.size():
 		var item: Array = VIEW_MENU[i]
 		if item.is_empty():
@@ -914,14 +919,12 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 		var label: String = item[0]
 		var off := false
 		var tip := ""
-		if item[1] == "unique":
-			var reason: String = _selection.make_unique_block_reason()
+		if group_specs.has(item[1]):
+			var spec: Array = group_specs[item[1]]
+			var reason: String = _selection.call(spec[2])
 			off = not reason.is_empty()
-			if off:
-				label = "%s — %s" % [item[0], reason]
-				tip = label
-			else:
-				tip = "Make this board independent of its copies (U)"
+			label = "%s — %s" % [spec[0], reason] if off else spec[0]
+			tip = label if off else spec[3]
 		elif nothing and item[1] in ["hide", "delete"]:
 			off = true
 		elif item[1] == "unhide_all" and _selection.body_hidden.is_empty():

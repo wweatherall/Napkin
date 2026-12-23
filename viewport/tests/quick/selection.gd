@@ -470,3 +470,76 @@ func _context_clicks_t433(b1: String, b2: String) -> void:
 	if m.doc.ops.back().type == "delete":
 		await harness._key_cmd(KEY_Z)
 		await harness._wait_wave()
+
+	await _context_menu_group_ungroup()
+
+
+func _view_menu_state(tag: String) -> Dictionary:
+	var menu: PopupMenu = m.menus.view_menu
+	if menu == null or not menu.visible: return {"found": false}
+	for i in menu.item_count:
+		var id := menu.get_item_id(i)
+		if id >= 0 and id < m.menus.VIEW_MENU.size() and m.menus.VIEW_MENU[id].size() > 1 and m.menus.VIEW_MENU[id][1] == tag:
+			return {"found": true, "disabled": menu.is_item_disabled(i), "text": menu.get_item_text(i), "tooltip": menu.get_item_tooltip(i), "id": id}
+	return {"found": false}
+
+
+func _context_menu_group_ungroup() -> void:
+	# H779: Group and Ungroup in the view's right-click menu, reusing GROUP_ACTIONS labels and G10 block reasons.
+	await harness._fresh("view_menu_group", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)) + harness._plank(2, Vector3(200, 0, 0), Vector3(100, 50, 18)))
+	var b1 := harness.id("b1")
+	var b2 := harness.id("b2")
+	await harness._view(Vector3(150, 25, 0), 0, -80, 1.4)
+	m.set_tool("select")
+	m.sel.set_selection([])
+
+	# Nothing selected: both disabled with their G10 reasons.
+	await _right_click_at(Vector3(150, 250, 0))
+	var g := _view_menu_state("assemble")
+	var u := _view_menu_state("ungroup")
+	harness._ok("H779 right-click with nothing selected greys Group and Ungroup with reasons",
+		g.get("found", false) and g.get("disabled", false) and g.get("text", "").contains("Select boards to group first")
+		and u.get("found", false) and u.get("disabled", false) and u.get("text", "").contains("Select a group first"),
+		[g, u])
+	m.menus.view_menu.hide()
+
+	# One loose board selected: Group enabled, Ungroup disabled.
+	await _right_click_at(Vector3(50, 25, 18))
+	g = _view_menu_state("assemble")
+	u = _view_menu_state("ungroup")
+	harness._ok("H779 right-click on one loose board enables Group and greys Ungroup",
+		g.get("found", false) and not g.get("disabled", true) and g.get("tooltip", "") == "Group the selected boards (⌘G)"
+		and u.get("found", false) and u.get("disabled", false) and u.get("text", "").contains("Select a group first"),
+		[g, u])
+	m.menus.view_menu.hide()
+
+	# Two loose boards selected: Group enabled, Ungroup disabled; invoking Group runs assemble.
+	m.sel.set_selection([b1, b2])
+	await _right_click_at(Vector3(50, 25, 18))
+	g = _view_menu_state("assemble")
+	u = _view_menu_state("ungroup")
+	harness._ok("H779 right-click with two loose boards selected enables Group and greys Ungroup",
+		g.get("found", false) and not g.get("disabled", true)
+		and u.get("found", false) and u.get("disabled", false),
+		[g, u])
+	var grouped := await _view_menu_pick("assemble")
+	await harness._wait_wave()
+	var a1: String = m.sel.body_assembly.get(b1, "")
+	harness._ok("H779 right-click Group executes assemble",
+		grouped and m.doc.ops.back()["type"] == "make_assembly" and a1 != "" and m.sel.body_assembly.get(b2, "") == a1,
+		[grouped, m.doc.ops.back(), m.sel.body_assembly])
+
+	# Group selected: Group disabled with reason, Ungroup enabled; invoking Ungroup runs ungroup.
+	m.sel.set_selection([])
+	await _right_click_at(Vector3(50, 25, 18))
+	g = _view_menu_state("assemble")
+	u = _view_menu_state("ungroup")
+	harness._ok("H779 right-click on a group greys Group with reason and enables Ungroup",
+		g.get("found", false) and g.get("disabled", false) and g.get("text", "").contains("already in a group")
+		and u.get("found", false) and not u.get("disabled", true) and u.get("tooltip", "") == "Take the selected group apart (⇧⌘G)",
+		[g, u])
+	var ungrouped := await _view_menu_pick("ungroup")
+	await harness._wait_wave()
+	harness._ok("H779 right-click Ungroup executes ungroup",
+		ungrouped and m.doc.ops.back()["type"] == "ungroup" and m.sel.body_assembly.get(b1, "") == "" and m.sel.body_assembly.get(b2, "") == "",
+		[ungrouped, m.doc.ops.back(), m.sel.body_assembly])
