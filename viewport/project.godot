@@ -7,9 +7,14 @@ run/main_scene="res://main.tscn"
 run/low_processor_mode=true
 config/features=PackedStringArray("4.6")
 
+[audio]
+
+driver/driver="Dummy"
+
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=800
+window/energy_saving/keep_screen_on=false
 
 [rendering]
 renderer/rendering_method="gl_compatibility"
