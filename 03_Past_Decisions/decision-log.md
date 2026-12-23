@@ -525,6 +525,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T558 | A length change under a later fillet applies, and what was drawn on the end of a pull f... | Open |
 | T559 | The drawing names each mortise, tenon, haunch and groove with its own size and place | Open |
 | T560 | The Trim panel gets out of the way; 1-3/4 inch is read right; zoom to fit | Open |
+| T561 | Joined pulls and second tenons on a rail's ends | Open |
 
 ## Tunables
 
