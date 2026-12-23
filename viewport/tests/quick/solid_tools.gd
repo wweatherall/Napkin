@@ -9,6 +9,13 @@ var m: Main:
 
 
 func run() -> void:
+	var menus = m.menus
+	var selection = m.sel
+	var presenter = m.pres
+	var document = m.doc
+	var ui = m.ui
+	var hold: float = menus.trim_panel_seconds
+	menus.trim_panel_seconds = 120.0
 	var size := Vector3(100, 100, 100)
 	await harness._fresh("solid tools", harness._plank(1, Vector3.ZERO, size)
 		+ harness._plank(2, Vector3(50, 0, 0), size))
@@ -96,6 +103,26 @@ func run() -> void:
 		and state.targets.is_empty() and state.cutters.size() == 3 and panel.is_open() and not panel.can_cut(), state)
 	panel._cut.pressed.emit()
 	harness._ok("H726 Cut stays disabled while Loses material is empty", m.doc.ops.size() == before)
+	await harness._frames(5)
+	var group: Button = panel._buttons[panels[0]]
+	harness._ok("H789 the row is one entry below the toolbar",
+		group == panel._buttons[panels[1]] and ui.trim_area().encloses(panel.get_rect()), panel.get_rect())
+	await _point(group.get_global_rect().get_center())
+	var view = presenter.selection_view
+	harness._ok("H789 hovering the row lights both members in the model",
+		view.solid_preview.get("hover", []).size() == 2, view.solid_preview.get("hover", []))
+	await harness._press()
+	await harness._frames(3)
+	harness._ok("H789 one click moves both members", panel.targets.size() == 2, panel.targets)
+	await _activate(panel._swap)
+	harness._ok("H789 Swap exchanges both lists", panel.targets == [stile], panel.targets)
+	var line = panel._buttons[panels[0]].get_parent()
+	await _activate(line.get_child(0))
+	harness._ok("H789 opening a group exposes each board", panel._buttons[panels[0]] != panel._buttons[panels[1]])
+	await harness._mouse_to(Vector3(10, 110, 20))
+	harness._ok("H789 pointing at the stile lights its row", panel._buttons[stile].button_pressed)
+	await harness._press()
+	harness._ok("H789 one click on the wood switches that board", panel.targets.is_empty(), panel.targets)
 	panel.move_row(stile, "cutters")        # already there: no change
 	panel.move_row(panels[0], "targets")
 	panel.move_row(panels[1], "targets")
@@ -106,13 +133,18 @@ func run() -> void:
 	harness._ok("H726 dragging the stile under Loses material makes the panels the cutter",
 		state.targets == [stile] and panels.all(func(p): return state.cutters.has(p)) and panel.can_cut()
 		and m.pres.selection_view._cutter_overlay != null and m.pres.selection_view._cutter_overlay.mesh != null, state)
+	var overlap := _volume(view.solid_preview.overlap_tris)
 	await harness._key(KEY_ENTER)
+	var immediate := _volume(presenter.body_tris[stile])
 	op = m.doc.ops.back()
 	harness._ok("H726 Enter cuts: the panels cut the stile and the panel closes",
 		m.doc.ops.size() >= before + 1 and op.get("type") == "solid" and op.get("kind") == "trim"
 		and not m.menus.solid_preview_active() and not panel.is_open() and op.get("targets").back() == stile, op)
 	await harness._wait_wave()
 	bodies = harness._bodies()
+	harness._ok("H789 highlighted material before Enter matches FreeCAD",
+		is_equal_approx(overlap, stile_vol - bodies[stile].volume_mm3), overlap)
+	harness._ok("H789 array draft matches FreeCAD", is_equal_approx(immediate, bodies[stile].volume_mm3), immediate)
 	harness._ok("H726 the stile is cut and the panels are not",
 		bodies[stile]["volume_mm3"] < stile_vol and panels.all(func(p): return is_equal_approx(bodies[p]["volume_mm3"], panel_vol)),
 		{"stile": bodies[stile]["volume_mm3"], "stile_was": stile_vol, "panel_was": panel_vol})
@@ -188,8 +220,11 @@ func run() -> void:
 	before = m.doc.ops.size()
 	m.sel.set_selection([a_board, b_board, c_board])
 	m.menus.run_solid("trim")
+	var several := _volume(presenter.body_tris[c_board])
 	await harness._wait_wave()
-	var p2 = m.menus._trim_panel
+	harness._ok("H789 several cuts appear in the same event and match FreeCAD",
+		is_equal_approx(several, harness._bodies()[c_board].volume_mm3), several)
+	var p2 = menus._trim_panel
 	harness._ok("H726 three clicked boards: the first two are the cutters and the last loses material",
 		p2.is_open() and p2.cutters == [a_board, b_board] and p2.targets == [c_board] and m.doc.ops.size() == before + 2,
 		[p2.cutters, p2.targets, m.doc.ops.size() - before])
@@ -202,3 +237,72 @@ func run() -> void:
 		m.doc.ops.size() == before + 1 and p2.cutters == [a_board] and p2.targets.size() == 2
 		and is_equal_approx(harness._bodies()[c_board]["volume_mm3"], c_was - 40 * 40 * 10), m.doc.ops.size() - before)
 	p2.close()
+
+	m.undo()
+	await harness._wait_wave()
+	m.set_tool("select")
+	await harness._view(Vector3(100, 50, 10), -18, -52, 0.72)
+	for id in [a_board, b_board]:
+		selection.set_selection([id, c_board])
+		await _activate(ui.solid_button)
+		harness._ok("H789 Trim toolbar click cuts immediately", panel.is_open() and panel.cutters == [id], panel.cutters)
+		if id == a_board:
+			await harness._key(KEY_ESCAPE)
+			harness._ok("H789 Escape closes applied Trim and keeps the cut", not panel.is_open() and document.ops.size() == before + 1)
+	await _activate(ui.tool_buttons.move)
+	harness._ok("H789 next toolbar button works on first click", m.tool == "move" and not panel.is_open(), m.tool)
+	m.undo()
+	m.undo()
+	await harness._wait_wave()
+	selection.set_selection([a_board, b_board, c_board])
+	menus.run_solid("trim")
+	m.undo()
+	harness._ok("H789 Undo before the reply closes Trim and removes the whole draft",
+		document.ops.size() == before and not panel.is_open() and is_equal_approx(_volume(presenter.body_tris[c_board]), c_was))
+	await harness._wait_wave()
+	m.set_tool("select")
+	selection.set_selection([a_board, b_board], true)
+	menus.run_solid("trim")
+	panel.move_row(b_board, "targets")
+	await _activate(panel._cut)
+	await harness._wait_wave()
+	harness._ok("H789 refusal names the board and keeps both choices editable",
+		panel.can_cut() and panel.cutters == [a_board] and panel.targets == [b_board]
+		and panel._hint.text.contains("Board") and panel._hint.text.contains("overlap"), panel._hint.text)
+	await _point(Vector2(110, 330))
+	await harness._press()
+	harness._ok("H789 empty ground dismisses and clears selection on the same click",
+		not panel.is_open() and selection.selection.is_empty())
+	selection.set_selection([a_board, c_board], true)
+	menus.run_solid("trim")
+	selection.delete_selected()
+	harness._ok("H789 deletion closes stale choices", not panel.is_open())
+	await harness._wait_wave()
+	m.undo()
+	await harness._wait_wave()
+	selection.set_selection([a_board, c_board], true)
+	menus.run_solid("trim")
+	await harness._fresh("solid trim reset", [], true)
+	harness._ok("H789 a new model has no panel or role colours", not panel.is_open() and view.solid_preview.is_empty())
+	menus.trim_panel_seconds = hold
+
+
+func _point(pos: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = pos
+	motion.global_position = pos
+	await harness._deliver([motion], pos, 2)
+
+
+func _activate(button: Button) -> void:
+	await harness._frames(4)
+	await _point(button.get_global_rect().get_center())
+	await harness._press()
+	await harness._frames(3)
+
+
+static func _volume(tris: PackedVector3Array) -> float:
+	var v := 0.0
+	for i in range(0, tris.size(), 3):
+		v += tris[i].dot(tris[i + 1].cross(tris[i + 2])) / 6.0
+	return absf(v)

@@ -53,6 +53,9 @@ var solid_last := "Union"          # the toolbar Solid button's operation: the l
 
 var _solid_menu := RID()
 var _solid_preview := {}               # the Trim / Subtract panel's lists: {kind, cutters, targets, mode, ops} (H726)
+var _solid_ui
+var _pending_cut := {}
+var _revising := false
 var _trim_panel                        # trim_panel.gd
 var trim_panel_seconds := 8.0          # how long a clicked Trim's panel stays (preferences trim.panel_seconds)
 var _export_menu_rid := RID()
@@ -64,7 +67,8 @@ var _render                            # render_export.gd
 var _status                            # status.gd
 
 
-func bind_solids(selection, presenter) -> void:
+func bind_solids(selection, presenter, ui = null) -> void:
+	_solid_ui = ui
 	_selection = selection
 	_presenter = presenter
 	if _selection != null:
@@ -426,13 +430,13 @@ func _run_solid(kind: String) -> void:
 			else:
 				_status.note("%s needs at least 2 visible boards" % label)
 		return
+	reset_trim()
 	solid_last = label
-	m.ui.sync_solid_face()
+	_solid_ui.sync_solid_face()
 	if kind in ["subtract", "trim"] and _selection.selection_from_box:
 		if not begin_solid_preview(kind, ids) and _status != null:
 			_status.note("%s needs boards from at least 2 separate groups or pieces" % label)
 		return
-	cancel_solid_preview()
 	if kind == "trim":                   # clicked boards (I129): every board but the last cuts the last, at once
 		var groups := _solid_role_groups(ids)      # a clicked row or group is one unit: the last unit loses material
 		var last_targets: Array = groups.back() if groups.size() >= 2 else ids.slice(ids.size() - 1)
@@ -441,8 +445,8 @@ func _run_solid(kind: String) -> void:
 		_open_trim_panel(kind, last_cutters, last_targets, "clicked", made)
 		return
 	if kind == "subtract":               # Subtract keeps I95's order: the first pick carves the rest
-		var op := _commit_solid(kind, ids)
-		if not op.is_empty(): _open_trim_panel(kind, ids.slice(0, 1), ids.slice(1), "clicked", [op.id])
+		var made := _apply_cut(kind, ids.slice(0, 1), ids.slice(1))
+		_open_trim_panel(kind, ids.slice(0, 1), ids.slice(1), "clicked", made)
 		return
 	_commit_solid(kind, ids)
 
@@ -454,7 +458,7 @@ func _commit_solid(kind: String, ids: Array) -> Dictionary:
 		fields["follow"] = bool(Ties.switches.get("trim_follows_cutter", true))
 	var op: Dictionary = _document.add_action("solid", fields)
 	_selection.set_selection([])
-	_preview_solid(op, kind, ids)
+	if kind == "union": _preview_union(op, ids)
 	return op
 
 
@@ -489,20 +493,36 @@ func confirm_solid_preview() -> void:
 	var kind: String = _solid_preview.kind
 	var cutters: Array = _solid_preview.cutters.duplicate()
 	var targets: Array = _solid_preview.targets.duplicate()
+	var prior: Array = _solid_preview.ops
 	cancel_solid_preview()
+	if not prior.is_empty() and _cut_on_top(prior) and _document.undo().is_empty(): return
 	_apply_cut(kind, cutters, targets)
 
 
+func _cut_on_top(ids: Array) -> bool:
+	return not _document.ops.is_empty() and ids.has(_document.ops.back().id)
+
+
+func reset_trim() -> void:
+	if _revising: return
+	_pending_cut = {}
+	cancel_solid_preview()
+
+
 func cancel_solid_preview() -> void:
-	"""Esc, or the selection changing, on a box-selected Trim: closes the panel and changes nothing."""
-	if not solid_preview_active(): return
-	_close_trim_panel()
+	if trim_panel_open(): _trim_panel.close()
+
+
+func trim_point(id: String, click: bool) -> bool:
+	if _trim_panel.point_at(id, click): return true
+	if click: reset_trim()
+	return false
 
 
 func handle_solid_preview_key(e: InputEventKey) -> bool:
-	if not solid_preview_active(): return false
-	if e.keycode == KEY_ESCAPE:
-		cancel_solid_preview()
+	if not trim_panel_open(): return false
+	if e.keycode == KEY_ESCAPE or (e.keycode in [KEY_ENTER, KEY_KP_ENTER] and not solid_preview_active()):
+		reset_trim()
 		return true
 	if e.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		confirm_solid_preview()
@@ -511,45 +531,97 @@ func handle_solid_preview_key(e: InputEventKey) -> bool:
 
 
 func _apply_cut(kind: String, cutters: Array, targets: Array) -> Array:
-	"""One solid op per cutter piece (a row stays one), each cutting every target; returns the IDs added as one history step.
-	The first board of an op cuts the rest (I95), so each op is a cutter piece then the targets."""
+	# Only stations of the same native array can share a cutter op (I122). A group can contain several arrays.
+	var batches := {}
+	var outside: bool = _selection.context.is_empty() or _selection.context.begins_with("row:")
+	for id in cutters:
+		var row: String = _selection.body_row.get(id, "") if kind == "trim" and outside else ""
+		var key: String = id if row.is_empty() else "array:" + row
+		if not batches.has(key): batches[key] = []
+		batches[key].append(id)
 	var made := []
+	var op := {}
 	_document.begin_undo_group()
-	for group in _solid_role_groups(cutters):
-		var op := _commit_solid(kind, group + targets)
+	for batch in batches.values():
+		# The worker reads the leading run of stations as cutters. Separate any same-array targets.
+		var row: String = _selection.body_row.get(batch.front(), "")
+		var ordered := targets.duplicate()
+		if kind == "trim" and outside and row != "":
+			var split := targets.filter(func(id): return _selection.body_row.get(id) != row)
+			if split.is_empty():
+				for id in batch:
+					op = _commit_solid(kind, [id] + targets)
+					if not op.is_empty(): made.append(op.id)
+				continue
+			ordered.erase(split.front())
+			ordered.push_front(split.front())
+		op = _commit_solid(kind, batch + ordered)
 		if not op.is_empty(): made.append(op.id)
 	_document.end_undo_group()
+	if not op.is_empty():
+		_pending_cut = {"ops": made, "kind": kind, "cutters": cutters, "targets": targets}
+		_preview_cut(op, kind, cutters, targets)
 	return made
 
 
+func on_solid_answer(statuses: Array) -> void:
+	if _pending_cut.is_empty(): return
+	var cut := _pending_cut
+	if not statuses.any(func(item): return cut.ops.has(item.id)): return
+	_pending_cut = {}
+	for item in statuses:
+		if not cut.ops.has(item.id) or item.status == "ok": continue
+		_open_trim_panel(cut.kind, cut.cutters, cut.targets, "box", cut.ops)
+		var about: Array = item.get("about", [])
+		var name := _trim_name(about.front() if not about.is_empty() else cut.targets.front())
+		var why := String(item.get("message", "Cut refused"))
+		_trim_panel.show_error(why if why.contains(name) else "%s — %s" % [name, why])
+		return
+
+
+func _trim_name(id: String) -> String:
+	var name := _board_label(id)
+	return Document.board_name(id) if name == "Board" or name.begins_with("Rectangular board") else name
+
+
 func _open_trim_panel(kind: String, cutters: Array, targets: Array, mode: String, ops_made: Array) -> void:
-	_ensure_trim_panel()
-	if _trim_panel == null: return
-	_solid_preview = {"kind": kind, "cutters": cutters.duplicate(), "targets": targets.duplicate(), "mode": mode,
-		"ops": ops_made}
-	_trim_panel.open(kind, cutters, targets, mode, trim_panel_seconds,
-		func(id): return _document.board_name(id),
-		func(id): return _presenter.body_tris.has(id) and not _selection.is_hidden(id))
-	_show_trim_roles("")
-
-
-func _ensure_trim_panel() -> void:
-	if _trim_panel != null or m.ui == null or m.ui.root == null: return
-	_trim_panel = TrimPanel.new()
-	_trim_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_trim_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_trim_panel.offset_top = 12
-	m.ui.root.add_child(_trim_panel)
-	_trim_panel.hovered.connect(_show_trim_roles)
-	_trim_panel.cut_pressed.connect(confirm_solid_preview)
-	_trim_panel.lists_changed.connect(_trim_lists_changed)
-	_trim_panel.closed.connect(_trim_panel_closed)
-	_trim_panel.set_process(true)
-
-
-func _close_trim_panel() -> void:
-	if _trim_panel != null: _trim_panel.close()
-	else: _trim_panel_closed()
+	if _solid_ui == null or _solid_ui.root == null: return
+	if _trim_panel == null:
+		_trim_panel = TrimPanel.new(_solid_ui)
+		_solid_ui.root.add_child(_trim_panel)
+		_trim_panel.hovered.connect(_show_trim_roles)
+		_trim_panel.cut_pressed.connect(confirm_solid_preview)
+		_trim_panel.lists_changed.connect(_trim_lists_changed)
+		_trim_panel.closed.connect(_trim_panel_closed)
+	_solid_preview = {"kind": kind, "cutters": cutters, "targets": targets, "mode": mode, "ops": ops_made}
+	var names := {}
+	var bounds := {}
+	var units := []
+	for group in _solid_role_groups(cutters + targets):
+		var unit: Dictionary = _selection.unit_of(group.front())
+		var label: String = {"row": "Row", "component": "Copies", "assembly": "Group"}.get(unit.kind, "")
+		if _selection.assembly_kind.get(unit.id) == "mirror": label = "Mirror"
+		for level in _selection._level_paths.get(group.front(), []):
+			if level.kind != unit.kind or level.id != unit.id: continue
+			var title: String = level.get("label", "")
+			if not title.is_empty() and not title.begins_with("Array of ") and unit.kind in ["row", "assembly"]:
+				label = title
+		var parts := {}
+		for id in group:
+			names[id] = _trim_name(id)
+			bounds[id] = _mesh_aabb(_presenter.body_tris.get(id, PackedVector3Array()))
+			if unit.kind == "row":
+				var part: String = _selection.body_station.get(id, {}).get("part", "")
+				if not parts.has(part): parts[part] = []
+				parts[part].append(id)
+		var children := []
+		if parts.size() > 1:
+			for members in parts.values():
+				var main_part: bool = members.has(unit.id)
+				children.append({"ids": members, "label": "Boards" if main_part else "Pieces"})
+		units.append({"ids": group, "label": label, "children": children})
+	_trim_panel.open(kind, cutters, targets, mode, trim_panel_seconds, units, names, bounds)
+	_refresh_trim()
 
 
 func _trim_panel_closed() -> void:
@@ -561,45 +633,29 @@ func _trim_lists_changed(cutters: Array, targets: Array) -> void:
 	if _solid_preview.is_empty(): return
 	_solid_preview.cutters = cutters
 	_solid_preview.targets = targets
-	if _solid_preview.mode == "clicked":
-		# Redo the cut with the new lists: take the old cut back, then cut again (I129).
-		if cutters.is_empty() or targets.is_empty():
-			_show_trim_roles("")
+	if _solid_preview.mode == "clicked" and not cutters.is_empty() and not targets.is_empty():
+		if not _cut_on_top(_solid_preview.ops):
+			reset_trim()
 			return
-		var kind: String = _solid_preview.kind
-		# A refusal can remove some or all of the cut. Never undo an unrelated action.
-		if _document.ops.is_empty() or not _solid_preview.ops.has(_document.ops.back().id):
-			_close_trim_panel()
-			return
-		if _document.undo().is_empty(): return
-		var made := _apply_cut(kind, cutters, targets)
-		_open_trim_panel_keep(kind, cutters, targets, made)
-		return
-	_show_trim_roles("")
+		_revising = true
+		if not _document.undo().is_empty():
+			_solid_preview.ops = _apply_cut(_solid_preview.kind, cutters, targets)
+		_revising = false
+	_refresh_trim()
 
 
-func _open_trim_panel_keep(kind: String, cutters: Array, targets: Array, made: Array) -> void:
-	"""After a redone cut: the same panel, the new lists, the new step."""
-	var seconds_left: float = trim_panel_seconds
-	_solid_preview = {"kind": kind, "cutters": cutters.duplicate(), "targets": targets.duplicate(), "mode": "clicked",
-		"ops": made}
-	_trim_panel.seconds_left = seconds_left
-	_show_trim_roles("")
+func _refresh_trim() -> void:
+	if solid_preview_active():
+		_solid_preview.overlap = _solid_overlap_geometry(_solid_preview.cutters, _solid_preview.targets)
+	_show_trim_roles([])
 
 
-func _show_trim_roles(hover_id: String) -> void:
-	"""Colour the lists' boards in the model (violet cutters, blue losers); hovering a row lights only its board."""
-	if _solid_preview.is_empty() or _presenter == null: return
-	var cutters: Array = _solid_preview.cutters
-	var targets: Array = _solid_preview.targets
-	var overlap := {"tris": PackedVector3Array(), "edges": PackedVector3Array()}
-	if hover_id != "":
-		cutters = cutters.filter(func(id): return id == hover_id)
-		targets = targets.filter(func(id): return id == hover_id)
-	elif _solid_preview.mode == "box":
-		overlap = _solid_overlap_geometry(cutters, targets)
-	_presenter.selection_view.set_solid_preview({"kind": _solid_preview.kind, "cutters": cutters, "targets": targets,
-		"overlap_tris": overlap.tris, "overlap_edges": overlap.edges})
+func _show_trim_roles(hover: Array) -> void:
+	if _solid_preview.is_empty(): return
+	var overlap: Dictionary = _solid_preview.get("overlap", {})
+	_presenter.selection_view.set_solid_preview({"kind": _solid_preview.kind, "cutters": _solid_preview.cutters,
+		"targets": _solid_preview.targets, "hover": hover, "overlap_tris": overlap.get("tris", PackedVector3Array()),
+		"overlap_edges": overlap.get("edges", PackedVector3Array())})
 
 
 func _solid_role_groups(ids: Array) -> Array:
@@ -618,19 +674,23 @@ func _solid_role_groups(ids: Array) -> Array:
 func _solid_overlap_geometry(cutters: Array, targets: Array) -> Dictionary:
 	var tris := PackedVector3Array()
 	var edges := PackedVector3Array()
+	var bounds := {}
+	var boxes := {}
+	for id in cutters + targets:
+		var mesh: PackedVector3Array = _presenter.body_tris.get(id, PackedVector3Array())
+		var box := _box_bounds(mesh)
+		boxes[id] = box.has_volume()
+		bounds[id] = box if boxes[id] else _mesh_aabb(mesh)
 	for cid in cutters:
-		if not _presenter.body_tris.has(cid): continue
-		var cb := _box_bounds(_presenter.body_tris[cid])
-		if not cb.has_volume(): cb = _mesh_aabb(_presenter.body_tris[cid])
-		if not cb.has_volume(): continue
 		for tid in targets:
-			if not _presenter.body_tris.has(tid): continue
-			var tb := _box_bounds(_presenter.body_tris[tid])
-			if not tb.has_volume(): tb = _mesh_aabb(_presenter.body_tris[tid])
-			if not tb.has_volume(): continue
-			var overlap := tb.intersection(cb)
-			if overlap.has_volume():
+			var overlap: AABB = bounds[tid].intersection(bounds[cid])
+			if not overlap.has_volume(): continue
+			if boxes[cid] and boxes[tid]:
 				_append_aabb_geometry(overlap, tris, edges)
+			else:
+				var common := _boolean(_presenter.body_tris[tid], [_presenter.body_tris[cid]], CSGShape3D.OPERATION_INTERSECTION)
+				tris.append_array(common)
+				edges.append_array(Geo.feature_edges(common))
 	return {"tris": tris, "edges": edges}
 
 
@@ -658,32 +718,77 @@ static func _append_aabb_geometry(box: AABB, tris: PackedVector3Array, edges: Pa
 		edges.append_array(pair)
 
 
-func _preview_solid(op: Dictionary, kind: String, ids: Array) -> void:
+func _preview_union(op: Dictionary, ids: Array) -> void:
 	var first := _box_bounds(_presenter.body_tris[ids[0]])
 	var second := _box_bounds(_presenter.body_tris[ids[1]])
 	var two_boxes := ids.size() == 2 and first.has_volume() and second.has_volume()
-	if kind == "union":
-		var combined := PackedVector3Array()
-		var outline := PackedVector3Array()
-		if two_boxes:
-			combined = _box_result(first, second, false)
-			outline = Geo.feature_edges(combined)
+	var combined := PackedVector3Array()
+	var outline := PackedVector3Array()
+	if two_boxes:
+		combined = _box_result(first, second, false)
+		outline = Geo.feature_edges(combined)
+	else:
+		for id in ids:
+			combined.append_array(_presenter.body_tris[id])
+			outline.append_array(_presenter.body_edges.get(id, PackedVector3Array()))
+	_presenter.draft_layer.present_draft(op, [{"outline": outline, "line_color": Palette.UNION_OUTLINE}],
+		{"bodies": ids, "origin": combined[0], "tris": combined, "is_new": false, "attach": "confirmed"})
+
+
+func _preview_cut(op: Dictionary, kind: String, cutters: Array, targets: Array) -> void:
+	var pieces := []
+	var changed := []
+	var all_tris := PackedVector3Array()
+	for id in targets:
+		var board: PackedVector3Array = _presenter.body_tris.get(id, PackedVector3Array())
+		var bounds := _mesh_aabb(board)
+		var tools := []
+		for cutter in cutters:
+			var tris: PackedVector3Array = _presenter.body_tris.get(cutter, PackedVector3Array())
+			if bounds.intersection(_mesh_aabb(tris)).has_volume(): tools.append(tris)
+		if tools.is_empty(): continue
+		var carved: PackedVector3Array
+		var piece := {"style": "cut", "line_color": Palette.CUT_CARVED_LINE, "body_id": id, "replace": true}
+		if tools.size() == 1 and _box_bounds(board).has_volume() and _box_bounds(tools[0]).has_volume():
+			var overlap := bounds.intersection(_mesh_aabb(tools[0]))
+			piece.volume_mm3 = bounds.get_volume() - overlap.get_volume()
+			carved = _box_result(bounds, overlap, true)
 		else:
-			for id in ids:
-				combined.append_array(_presenter.body_tris[id])
-				outline.append_array(_presenter.body_edges.get(id, PackedVector3Array()))
-		_presenter.draft_layer.present_draft(op, [{"outline": outline, "line_color": Palette.UNION_OUTLINE}],
-			{"bodies": ids, "origin": combined[0], "tris": combined, "is_new": false, "attach": "confirmed"})
-		return
-	if kind not in ["subtract", "trim"] or not two_boxes: return
-	var overlap := second.intersection(first)
-	if not overlap.has_volume() or overlap == second: return
-	var carved := _box_result(second, overlap, true)
-	var pieces := [{"tris": carved, "style": "cut", "line_color": Palette.CUT_CARVED_LINE,
-		"body_id": ids[1], "replace": true, "volume_mm3": second.get_volume() - overlap.get_volume()}]
-	if kind == "subtract": pieces.append({"body_id": ids[0], "remove": true})
-	_presenter.draft_layer.present_draft(op, pieces, {"bodies": [ids[1]], "origin": overlap.get_center(),
-		"tris": carved, "is_new": false, "attach": "drafts", "oriented": true})
+			carved = _boolean(board, tools, CSGShape3D.OPERATION_SUBTRACTION)
+		if carved.is_empty(): continue
+		changed.append(id)
+		all_tris.append_array(carved)
+		piece.tris = carved
+		pieces.append(piece)
+	if changed.is_empty(): return
+	if kind == "subtract":
+		for id in cutters: pieces.append({"body_id": id, "remove": true})
+	_presenter.draft_layer.present_draft(op, pieces, {"bodies": changed, "origin": all_tris[0],
+		"tris": all_tris, "is_new": false, "attach": "drafts", "oriented": true})
+
+
+# Keep the Boolean in model millimetres. Bake immediately so the draft is pickable in the same input event.
+func _boolean(board: PackedVector3Array, tools: Array, operation: int) -> PackedVector3Array:
+	var root := _csg(board)
+	for tris in tools:
+		var tool := _csg(tris)
+		tool.operation = operation
+		root.add_child(tool)
+	_presenter.add_child(root)
+	var result := root.bake_collision_shape()
+	root.free()
+	return result.get_faces() if result != null else PackedVector3Array()
+
+
+static func _csg(tris: PackedVector3Array) -> CSGMesh3D:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = tris
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var shape := CSGMesh3D.new()
+	shape.mesh = mesh
+	return shape
 
 
 static func _box_bounds(tris: PackedVector3Array) -> AABB:

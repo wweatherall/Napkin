@@ -81,7 +81,7 @@ func _make_presenter() -> void:
 	pres.document = doc
 	pres.grid.current_units = current_units
 	pres.grid.snaps_to_grid = func() -> bool: return grid_snap
-	menus.bind_solids(sel, pres)
+	menus.bind_solids(sel, pres, ui)
 	pres.mismatch_log = mismatch_log
 	if mismatch_log.enabled(test_mode): doc.mismatch_log = mismatch_log   # save checks (H281)
 	add_child(pres)
@@ -265,6 +265,10 @@ func _ready() -> void:
 		ui.properties_panel.submit_tape(tape)
 		_arm_tape()
 	files.model_resetting.connect(properties.invalidate)
+	files.model_resetting.connect(menus.reset_trim)
+	doc.history_selected.connect(func(_redone): menus.reset_trim())
+	doc.op_added.connect(func(_op): menus.reset_trim())
+	doc.reload_started.connect(menus.reset_trim)
 	global_history.row_hovered.connect(properties.outline_history_step)
 	doc.sync_started.connect(_on_sync_started)
 	doc.sync_started.connect(func(): pres.guide_layer.rebuild_guides(doc.ops))
@@ -559,6 +563,7 @@ func end_pull_tape(tape := {}) -> void:
 
 
 func set_tool(t: String, from_shortcut := false) -> void:
+	menus.reset_trim()
 	pull_tape = false
 	measure.length_pending = {}
 	tool = t
@@ -729,6 +734,7 @@ func _cursor_pos() -> Vector2:
 
 # ---------------- history controls ----------------
 func undo() -> void:
+	menus.reset_trim()
 	ui.model_history_panel.close_chooser()
 	var undone := doc.undo()
 	measure.clear_last(); measure.update()
@@ -839,6 +845,7 @@ func _on_answered(resp: Dictionary) -> void:
 		ui.model_history_panel.invalidate()
 	else:
 		var ok_note: String = pres.board_view.apply_sync(result, rejections, status)
+		menus.on_solid_answer(result.ops)
 		var prefs_note: String = live_prefs._startup_prefs_problem
 		if status.sync_answer(doc.last_sync_ms, result.get("how", "") == "rebuilt",
 				rejections.reject_note, ok_note, prefs_note if prefs_note != "" else files.project_note):
@@ -1042,6 +1049,12 @@ func _unhandled_input(e: InputEvent) -> void:
 		if camera_rig.dist != distance_before:
 			feedback.record_zoom(e, distance_before, camera_rig.dist)
 		return
+	if menus.trim_panel_open():
+		var click: bool = e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed
+		if click or e is InputEventMouseMotion:
+			if menus.trim_point(infer.pick_board(e.position).get("body", ""), click):
+				get_viewport().set_input_as_handled()
+				return
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_LEFT and e.pressed and e.double_click:
 			tools[tool].double_click(e.position)

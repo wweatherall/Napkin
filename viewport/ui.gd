@@ -49,7 +49,7 @@ const SOLID_TIPS := {
 	"Union": "Union: join the selected boards into one",
 	"Subtract": "Subtract: cut the other boards out of the first picked (the cutter)",
 	"Intersect": "Intersect: keep only where the selected boards overlap",
-	"Trim": "Trim: cut the other boards with the first picked, which stays (the cutter)"}
+	"Trim": "Trim: earlier picks cut the last board or group. Box-select to choose sides."}
 var _pick_list: PanelContainer      # a tool's list of picks at the top of the view (Fillet's, I94)
 var _pick_rows: VBoxContainer
 var _profile_strip: PanelContainer  # Profile cut / add's presets and custom profiles (H361)
@@ -1072,6 +1072,11 @@ func _place_level_trail() -> void:
 	if _level_trail == null: return
 	var open_left := model_history_panel.visible and not model_history_panel.dock_right
 	_level_trail.position.x = 12 + (model_history_panel.width() if open_left else 0.0)
+
+
+func trim_area() -> Rect2:
+	var top := _bar.position.y + _bar.size.y
+	return Rect2(0, top, root.size.x, _status.position.y - top).grow(-10)
 
 
 func _place_history() -> void:

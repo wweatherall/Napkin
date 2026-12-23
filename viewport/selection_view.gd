@@ -233,7 +233,10 @@ func show_selection() -> void:
 			_mat_overlap.set_shader_parameter("color", Color(Palette.CUT.r, Palette.CUT.g, Palette.CUT.b, 0.72))
 			_mat_overlap.render_priority = 3
 		_sel_overlay.mesh = pres.tri_mesh(target_tris, pres.m.mat_cut_hl) if not target_tris.is_empty() else null
-		_sel_edges.mesh = null
+		var lit := PackedVector3Array()
+		for b in solid_preview.get("hover", []):
+			lit.append_array(pres.body_edges.get(b, PackedVector3Array()))
+		_sel_edges.mesh = pres.line_mesh(lit, Color(Palette.SELECTED, 1), 4.5) if not lit.is_empty() else null
 		_cutter_overlay.mesh = pres.tri_mesh(cutter_tris, pres.m.mat_sibling) if not cutter_tris.is_empty() else null
 		var cut_line_color := Palette.LINKED_LINE   # teal: the cutter; violet is the board that loses material (H726)
 		_cutter_edges.mesh = pres.line_mesh(cutter_segs, cut_line_color, 3.0) if not cutter_segs.is_empty() else null
