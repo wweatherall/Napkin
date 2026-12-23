@@ -520,7 +520,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T552 | Simplification refactors from the survey: unused code, Fillet and Chamfer as one operat... | Parked |
 | T553 | After the door: one way to convert a row | Parked |
 | T555 | Booleans from outside a row or group: a way to reach the shape inside, so every copy ge... | Open |
-| T556 | Agents build three real things through the Napkin window: a 3D print part, a coffee tab... | On the board (H781, H782) |
+| T556 | Agents build three real things through the Napkin window: a 3D print part, a coffee tab... | On the board (H782) |
 | T557 | Keep a board's ties, sizes and links when it's trimmed | On the board (H784) |
 | T558 | A length change under a later fillet applies, and what was drawn on the end of a pull f... | On the board (H785) |
 | T559 | The drawing names each mortise, tenon, haunch and groove with its own size and place | On the board (H786) |
