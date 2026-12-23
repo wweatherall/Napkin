@@ -398,3 +398,34 @@ split once: their `.napkin` journal's ops go to each part's file by the `SSOp` o
 13. **One file saved with both kinds of change** (a translatable Pad length and a Thickness): the probe treats a save
     as all or nothing, so the whole save goes behind the floor. Translating the part before the native-only feature
     is possible, but it's more to get wrong.
+
+## Job 2 of (b): each part file keeps its own history (T410, 2026-12-19)
+
+**What it does.** The hidden `.napkin` model still takes every action first (job 6 removes it). After each save,
+`worker/part_history.py` works out, for each part, the project's actions that built it: the ones that made its
+features (their `SSOp`), the drawings they pushed and the edits naming its board (Properties values, rename before
+it was shared, paint, grain, resize). Each is moved into the part's own frame, the board drawn at zero (A47): where
+the board stood when the action was made is worked out back from where it stands now, through the moves and turns
+after it (its own, its group's while it was in one). Moves, turns, copies, groups and hiding stay with the Assembly.
+A drawing on another part's face becomes that plane, written out; a pull tied to another part's face (T334) its
+plain distance, as the first build kept it (job 5 ties files). A property edit names the part file's own object.
+
+`project_files._history_part` replays that list in the part file's own `Session`, which the worker keeps between
+saves (`project_files._LIVE`, one per part file, closed when the project closes): a project is a set of sessions.
+Undo and redo in the project take the steps back and forward in each part's session. The part is kept only when it
+rebuilds the model's board to within 0.5 mm³ either way (`_same_part`) with the same wood and grain; then the session
+saves it with its own journal (A44), so the file opens in plain Napkin with its history and undo (A65). Otherwise the
+part is copied as before and the `saved` note's `no_history` says why. The Assembly's Meta `NapkinProject` records
+each board's file, object and place, the ties between parts, each file's actions and the placing actions; each
+Link carries its own board's name.
+
+**Not yet** (each falls back safely to the copy, with its reason): groups made one component, rows, mirrors and plain
+solids as parts; region pushes; formulas, tape and face references and positions typed in Properties; a cut moved on
+its own; board steps (`set_board_tip`, Apply just this step); fits; a board whose copy source was deleted or made
+unique; nested groups ungrouped and copies inside a moved group. A lone Link whose copy was deleted keeps the
+definition's file name when renamed (plan()). Edits saved to a part file in FreeCAD or plain Napkin are still set
+aside at the project's next save (job 4 takes them in). Cost: on 20 boards the first write after opening and a deep
+undo about double (about 3.9 s against 1.9 s), an incremental save adds up to 0.2 s.
+
+**Order from here.** Job 3 sends drawing straight to a part's session, and the left panel merges the files' histories
+by the IDs the Assembly record keeps. Job 6 is then mostly done: the split is this module's derivation, run once.
