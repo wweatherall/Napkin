@@ -517,11 +517,15 @@ class SolidActions:
             for row in rows:
                 if any(m.BodyId not in removed for m in self.draft_row_members(row)):
                     self.convert_linear_to_point(row)
+            # Converting a row replaces its members' objects: read the cutters and their stencils again (H791).
+            cutter_boards = {cid: self.body(cid) for cid in row_cutters}
+            stencils.clear()
             pending = []
             for tid, hit_ids in individual:
                 tb = self.body(tid)
                 owner = None
-                base = self._solid_native_link(tb, owner)
+                base = (self._solid_station(tb, owner) if self.board(tb).is_station
+                        else self._solid_native_link(tb, owner))
                 tools = [stencil_for(cid, owner) for cid in hit_ids]
                 compound = self._solid_compound(tools, owner)
                 compound.Visibility = False
