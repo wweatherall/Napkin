@@ -886,16 +886,28 @@ func _move_move(screen: Vector2) -> void:
 	if mode == "axis":
 		var pt := ctx.pick.point(screen, "" if moving_cut else body)
 		var moving: Array = state.get("unit", {}).get("bodies", [body])
-		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"] \
+		var ax_v := Geo.axis_vector(lax)
+		# H790: an 'on edge' point counts only on a board (the world axes are edges with no body).
+		var board_edge: bool = pt.get("kind", "") == "on edge" and pt.get("body", "") != ""
+		if not pt.is_empty() and (pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"] or board_edge) \
 				and (moving_cut or not moving.has(pt.get("body", ""))):
-			var ax_v := Geo.axis_vector(lax)
 			dest = ref + ax_v * (pt["point"] - ref).dot(ax_v)
 			marker_pt = pt["point"]
 			kind = pt["kind"]
 			point_snap = true
 		else:
-			dest = ctx.pick.axis_dest(screen, ref, lax, body)
-			kind = axis_lock_label(state)
+			# H790 (SketchUp): a face of a board that is not moving, lying square to the locked axis, sets the
+			# height too: every point of it is at the same height along the axis.
+			var hit := ctx.pick.hit(screen)
+			if hit.get("hit", false) and hit.get("body", "") != "" and not moving.has(hit["body"]) \
+					and absf((hit["normal"] as Vector3).dot(ax_v)) >= 0.99999:      # truly square: on a tilted face the height differs
+				dest = ref + ax_v * (hit["point"] - ref).dot(ax_v)
+				marker_pt = hit["point"]
+				kind = "on face"
+				point_snap = true
+			else:
+				dest = ctx.pick.axis_dest(screen, ref, lax, body)
+				kind = axis_lock_label(state)
 	elif mode == "perp":
 		var pd: Vector3 = state.get("perp_dir", Vector3.ZERO)
 		var pt := ctx.pick.point(screen, "" if moving_cut else body)

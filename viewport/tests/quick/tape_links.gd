@@ -52,11 +52,18 @@ func _select_cell(alias: String, axis: int, column: int) -> LineEdit:
 	return cell
 
 
+func _press_tape() -> void:
+	"""The tape's toolbar button. A test can press it twice within the 150 ms in which menus.gd takes a second pick of one
+	command for the Mac's menu and key both firing, so the last press is forgotten first."""
+	m.menus.menu_last.erase("guide")
+	m.ui.tool_buttons["guide"].pressed.emit()
+
+
 func _start(alias: String, axis: int, column: int) -> LineEdit:
 	"""Select a board, click one of its grid cells, then pick the tape from the toolbar (it takes no focus)."""
 	var cell := await _select_cell(alias, axis, column)
 	if cell == null: return null
-	m.ui.tool_buttons["guide"].pressed.emit()
+	_press_tape()
 	await harness._frames(1)
 	return cell
 
@@ -101,7 +108,7 @@ func _size_from_the_tape() -> void:
 		and str(m.doc.ops.back().get("value", "")) == "/2", [_size("b3", 0), m.doc.ops.back()])
 	var share = panel.summary.find_child("share", true, false)
 	# The tape now measures as usual: the next measurement is a guide.
-	m.ui.tool_buttons["guide"].pressed.emit()
+	_press_tape()
 	await harness._frames(1)
 	harness._ok("tape: picked again with no cell clicked, it doesn't wait for one", guide.tape_cell == "", guide.tape_cell)
 	await harness._click_at(Vector3(0, 100, 18))
@@ -172,7 +179,7 @@ func _not_armed() -> void:
 	_grid_box(0, 1).grab_focus()
 	await harness._frames(1)
 	await harness._click_at(Vector3(30, 240, 18))         # on b3 itself: it stays selected
-	m.ui.tool_buttons["guide"].pressed.emit()
+	_press_tape()
 	await harness._frames(1)
 	harness._ok("tape: a click in the view first means it doesn't wait for the cell", guide.tape_cell == "", guide.tape_cell)
 
@@ -207,7 +214,7 @@ func _typed_then_tape() -> void:
 	cell.select_all()
 	await harness._type("50")
 	var n: int = m.doc.ops.size()
-	m.ui.tool_buttons["guide"].pressed.emit()
+	_press_tape()
 	await harness._frames(2)
 	harness._ok("tape: picking the tape drops the unsent 50", m.doc.ops.size() == n and m.tools["guide"].tape_cell == "X size",
 		[m.doc.ops.slice(n), m.tools["guide"].tape_cell])
@@ -245,7 +252,7 @@ func _rearm_click() -> void:
 	m.properties_panel.show()
 	m.sel.set_selection([harness.id("b3")])
 	await harness._wait_properties()
-	m.ui.tool_buttons["guide"].pressed.emit()
+	_press_tape()
 	await harness._frames(1)
 	var at := _grid_box(1, 1).get_global_rect().get_center()
 	var ev := InputEventMouseButton.new()
@@ -300,7 +307,7 @@ func _inner_form() -> void:
 	cell = _grid_box(0, 1)
 	cell.grab_focus()
 	await harness._frames(1)
-	m.ui.tool_buttons["guide"].pressed.emit()
+	_press_tape()
 	await harness._frames(1)
 	var n: int = m.doc.ops.size()
 	await harness._click_at(Vector3(100, 120, 18))
@@ -358,7 +365,7 @@ func _face_token() -> void:
 	cell = _grid_box(0, 1)
 	cell.grab_focus()
 	await harness._frames(1)
-	m.ui.tool_buttons["guide"].pressed.emit()
+	_press_tape()
 	await harness._frames(1)
 	await harness._click_at(Vector3(100, 120, 18))
 	await harness._click_at(Vector3(120, 120, 18))
@@ -371,7 +378,7 @@ func _face_token() -> void:
 	cell = _grid_box(0, 1)
 	cell.grab_focus()
 	await harness._frames(1)
-	m.ui.tool_buttons["guide"].pressed.emit()
+	_press_tape()
 	await harness._frames(1)
 	harness._ok("face: a cell holding references offers faces", m.tools["guide"].face_token, m.tools["guide"].tape_cell)
 	var n: int = m.doc.ops.size()

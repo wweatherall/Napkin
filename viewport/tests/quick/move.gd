@@ -178,6 +178,7 @@ func run() -> void:
 	await _check_tilted_face()
 	await _mirror_middle_with_axis_lock()
 	await _check_h720_snap_cues_and_divide()
+	await _axis_lock_still_edges_and_faces()
 	await _test_follower_predictions()
 
 
@@ -802,6 +803,55 @@ func _mirror_middle_with_axis_lock() -> void:
 	var bb: Array = harness._bbox(made) if made != "" else []
 	harness._ok("the tenon's copy lands at b1's other end: x -40..0", bb.size() == 6 and absf(bb[0] + 40.0) < 0.01 and absf(bb[3]) < 0.01,
 		[ids, bb, m.doc.ops.back().get("plane", {})])
+
+
+func _axis_lock_still_edges_and_faces() -> void:
+	# H790 (William's bundle 2026-12-22 220545): with an axis locked, a still board's edge or a face square to the axis
+	# sets the move's height (SketchUp); a moving board's own faces are not targets.
+	# Grab b1's bottom; b2 is still: its top edge at z=18 (x 100..180, y 120) and its top face.
+	await harness._fresh("axis_lock_still_edge",
+		harness._plank(1, Vector3(0, 0, 0), Vector3(40, 40, 18)) + harness._plank(2, Vector3(100, 120, 0), Vector3(200, 120, 18)))
+	await harness._view(Vector3(150, 140, 18), -30, -12, 1.4)  # a low view: the top edge and the bottom edge 18 mm below stay apart
+	await harness.get_tree().physics_frame
+	var tool = m.tools["move"]
+	m.set_tool("move"); tool.reset()
+	await harness._grab(Vector3(0, 20, 0))
+	await harness._key(KEY_UP)
+	await harness._drag_to(Vector3(150, 120, 18), 6)     # on b2's top edge, clear of its endpoints (100, 300) and midpoint (200)
+	var edge_kind: String = m.move_state.get("kind", "")
+	var edge_dest: Vector3 = m.move_state.get("dest", Vector3.ZERO)   # the height the grab point reaches (the grab may sit at any z)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("axis-locked move takes an 'on edge' point of a still board as its height",
+		edge_kind == "on edge" and absf(edge_dest.z - 18.0) < 0.01,
+		[edge_kind, edge_dest])
+
+	await harness._fresh("axis_lock_still_face",
+		harness._plank(1, Vector3(0, 0, 0), Vector3(40, 40, 18)) + harness._plank(2, Vector3(100, 120, 0), Vector3(200, 120, 18)))
+	await harness._view(Vector3(150, 140, 18), -30, -45, 1.4)  # a low view: the top edge and the bottom edge 18 mm below stay apart
+	await harness.get_tree().physics_frame
+	m.set_tool("move"); tool.reset()
+	await harness._grab(Vector3(0, 20, 0))
+	await harness._key(KEY_UP)
+	await harness._drag_to(Vector3(150, 200, 18), 6)     # on b2's top face, 40 mm or more from every edge and midpoint
+	var face_kind: String = m.move_state.get("kind", "")
+	var face_dest: Vector3 = m.move_state.get("dest", Vector3.ZERO)
+	await harness._key(KEY_ESCAPE)
+	harness._ok("axis-locked move takes a still board's face square to the axis as its height",
+		face_kind == "on face" and absf(face_dest.z - 18.0) < 0.01,
+		[face_kind, face_dest])
+
+	await harness._fresh("axis_lock_own_face",
+		harness._plank(1, Vector3(0, 0, 0), Vector3(40, 40, 18)) + harness._plank(2, Vector3(100, 120, 0), Vector3(200, 120, 18)))
+	await harness._view(Vector3(150, 140, 18), -30, -12, 1.4)  # a low view: the top edge and the bottom edge 18 mm below stay apart
+	await harness.get_tree().physics_frame
+	m.set_tool("move"); tool.reset()
+	await harness._grab(Vector3(0, 20, 0))
+	await harness._key(KEY_UP)
+	await harness._drag_to(Vector3(20, 20, 18), 6)       # on the moving board's own top face
+	var own_kind: String = m.move_state.get("kind", "")
+	await harness._key(KEY_ESCAPE)
+	harness._ok("a moving board's own face is not a height target under an axis lock",
+		own_kind != "on face" and own_kind != "on edge", [own_kind])
 
 
 func _check_h720_snap_cues_and_divide() -> void:
