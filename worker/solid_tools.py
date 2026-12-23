@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import FreeCAD as App
 import Part
 
-from board_kinds import in_mirrored_pair, mirror_chain
+from board_kinds import in_mirrored_pair, is_outside_feature, mirror_chain, outside_base
 from common import OpError, V, add_props
 from naming import set_label
 from outside import IN_PLACE, is_outside_edit
@@ -307,7 +307,44 @@ class SolidActions:
         stencil.Visibility = False
         stencil = self._solid_native_link(stencil, owner)
         tip = mref.outside_tip
-        return self._solid_filter(self._solid_native_link(tip, owner), stencil, owner) if tip is not None else stencil
+        return self._solid_edited_copy(member, tip, stencil, owner) if tip is not None else stencil
+
+    def _solid_edited_copy(self, member, tip, stock, owner):
+        """One copy as its row's edits left it: its own stock, the row's cuts made on it with the same tools, and what
+        was pulled onto it. Not picked out of the edited row: the next board may stand right against this one, and a
+        copy that is trimmed leaves its row, so the row no longer has it (T564)."""
+        def made(kind, name, label, **props):
+            obj = self.doc.addObject(kind, name)
+            if owner is not None:
+                owner.addObject(obj)
+            for prop, value in props.items():
+                setattr(obj, prop, value)
+            set_label(obj, label)
+            add_props(obj, SSRole="solid-support")
+            obj.Visibility = False
+            return obj
+
+        def cut(piece, tools):
+            if not tools:
+                return piece
+            tool = self._solid_compound(tools, owner)
+            tool.Visibility = False
+            return made("Part::Cut", "CutPiece", "Board with its row's cuts", Base=piece, Tool=tool, Refine=True)
+
+        steps, step = [], tip
+        while step is not None and is_outside_feature(step):
+            steps.append(step)
+            step = outside_base(step)
+        shape, piece, tools = self.world_shape(member), stock, []
+        for step in reversed(steps):
+            if step.TypeId == "Part::Cut":
+                tools.append(self._solid_native_link(step.Tool, owner))
+            elif step.TypeId == "Part::Fuse" and self._solid_overlap(self._native_world_shape(step.Tool), shape):
+                piece, tools = made("Part::MultiFuse", "PulledPiece", "Board and what was pulled onto it", Refine=True, Shapes=[
+                    cut(piece, tools), self._solid_native_link(step.Tool, owner)]), []
+        piece = cut(piece, tools)
+        add_props(piece, SSRowTip=tip.Name)                # which edits it has: `_trim_source` makes it again after more
+        return piece
 
     def _snapshot_station_cutters(self, row):
         """Record every StationStock stencil following `row` before a member leaves it (make_unique / detach)."""
@@ -367,10 +404,10 @@ class SolidActions:
                         continue
                     seen.add(cur.Name)
                     for parent in cur.InList:
-                        if parent.TypeId == "Part::Cut":
+                        if parent.TypeId == "Part::Cut" and parent.Tool == cur:
                             cuts.append(parent)
                         elif getattr(parent, "SSRole", "") == "solid-support" and parent.TypeId in (
-                                "Part::FeaturePython", "App::Link", "Part::Compound"):
+                                "Part::FeaturePython", "App::Link", "Part::Compound", "Part::Cut", "Part::MultiFuse"):
                             pending.append(parent)
                 for cut in cuts:
                     if cut.Tool is not None and getattr(cut.Tool, "SSRole", "") == "cutter-kept":

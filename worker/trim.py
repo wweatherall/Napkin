@@ -83,7 +83,8 @@ class TrimActions:
         for scope, picked in scopes.values():
             if self._trim_reaches_others(scope, picked, shapes):
                 for bid, by in picked.items():
-                    self.op_make_unique({"targets": [bid]})
+                    with self.row_trims_kept({"type": "make_unique"}):
+                        self.op_make_unique({"targets": [bid]})
                     self.add_status_note(f"{self.body(bid).Label} left its copies: only it was trimmed")
                     self._trim_step(op, self.body(bid), by, [bid])
             else:
@@ -122,8 +123,8 @@ class TrimActions:
         row, tip = ref.obj.arr, ref.outside_tip
         for made in [now] if now is not None else [o.LinkedObject for o in trim_links(self.doc) if o.SSTrimBy == bid]:
             reads = [made, *made.OutListRecursive]
-            if (tip is None or tip in reads) and any(getattr(o, "SSStationBody", "") == bid
-                                                     and getattr(o, "SSStationRow", "") == row.Name for o in reads):
+            edits = tip is None or tip in reads or any(getattr(o, "SSRowTip", "") == tip.Name for o in reads)
+            if edits and any(getattr(o, "SSStationBody", "") == bid and getattr(o, "SSStationRow", "") == row.Name for o in reads):
                 return made
         return self._solid_station(ref.obj, None)
 

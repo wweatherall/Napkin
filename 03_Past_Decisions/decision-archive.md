@@ -638,6 +638,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T559 | The drawing names each mortise, tenon, haunch and groove with its own size and place | Done |
 | T560 | The Trim panel gets out of the way; 1-3/4 inch is read right; zoom to fit | Done |
 | T562 | Redesign the Trim panel: good-looking, quick, and out of the way | Done |
+| T564 | A Trim on one board of a row is refused as splitting it in two, though the extra piece ... | Done |
 
 ## Details
 

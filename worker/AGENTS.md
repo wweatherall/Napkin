@@ -178,7 +178,10 @@ Notes under the table:
   `doc.getObject(name)` before each removal (`remove_drawing_pages`).
 - Draft makes objects in the *active* document: call `App.setActiveDocument(self.doc.Name)` first.
 - Combined merges must be Part::MultiFuse: a Part::Fuse whose tool is a compound of overlapping pieces counts the
-  overlap twice. A Part::Cut with a compound tool is right even when cutters overlap.
+  overlap twice. A Part::Cut with a compound tool is right even when cutters overlap. A Part::Common with a compound whose
+  solids overlap, or meet over part of a face, comes out empty and says it is valid (probes/H796-touching-pieces).
+- To read one copy of a row that has outside edits, use `_solid_station` (solid_tools.py): the copy's stock with the row's
+  cuts made on it. Picking its solid out of the edited row fails when a neighbour touches it, and when it leaves the row.
 - A dress-up whose edge is gone keeps it in Base as `?EdgeN` (1.1's element map): strip the `?` before
   `getElement`, and treat it as lost.
 - `doc.commitTransaction` / `abortTransaction` close App's active transaction only if the document recorded a
