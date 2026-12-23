@@ -522,6 +522,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T555 | Booleans from outside a row or group: a way to reach the shape inside, so every copy ge... | Open |
 | T556 | Agents build three real things through the Napkin window: a 3D print part, a coffee tab... | On the board (H781, H782) |
 | T557 | Keep a board's ties, sizes and links when it's trimmed | Open |
+| T558 | A length change under a later fillet applies, and what was drawn on the end of a pull f... | Open |
 
 ## Tunables
 
