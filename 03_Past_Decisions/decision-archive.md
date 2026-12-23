@@ -631,6 +631,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T549 | A normal FreeCAD save of an open model should update Napkin's model, not become a branc... | Done |
 | T551 | Napkin and FreeCAD both changed: keep both, ask only on a conflict | Done |
 | T554 | A copy taken out of a row and put back by Undo ignored the row's new spacing: its row p... | Done |
+| T555 | Booleans from outside a row or group: a way to reach the shape inside, so every copy ge... | Done |
 | T556 | Agents build three real things through the Napkin window: a 3D print part, a coffee tab... | Done |
 | T557 | Keep a board's ties, sizes and links when it's trimmed | Done |
 | T559 | The drawing names each mortise, tenon, haunch and groove with its own size and place | Done |

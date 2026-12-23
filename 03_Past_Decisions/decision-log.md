@@ -523,7 +523,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T550 | Small likely bugs from the simplification survey: profile cuts on rows, snaps behind th... | Parked |
 | T552 | Simplification refactors from the survey: unused code, Fillet and Chamfer as one operat... | Parked |
 | T553 | After the door: one way to convert a row | Parked |
-| T555 | Booleans from outside a row or group: a way to reach the shape inside, so every copy ge... | Open |
 | T558 | A length change under a later fillet applies, and what was drawn on the end of a pull f... | On the board (H785) |
 | T561 | Joined pulls and second tenons on a rail's ends | On the board (H788) |
 | T563 | Explore with William: link any size of one part to any size of another through a formul... | Open |
