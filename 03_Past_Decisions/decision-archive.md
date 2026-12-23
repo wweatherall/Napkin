@@ -637,9 +637,12 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T558 | A length change under a later fillet applies, and what was drawn on the end of a pull f... | Done |
 | T559 | The drawing names each mortise, tenon, haunch and groove with its own size and place | Done |
 | T560 | The Trim panel gets out of the way; 1-3/4 inch is read right; zoom to fit | Done |
+| T561 | Joined pulls and second tenons on a rail's ends | Done |
 | T562 | Redesign the Trim panel: good-looking, quick, and out of the way | Done |
 | T564 | A Trim on one board of a row is refused as splitting it in two, though the extra piece ... | Done |
 | T565 | The Properties of a row, group or mirrored pair list what was done to it from outside: ... | Done |
+| T566 | A groove or other cut drawn the whole length of a board grows and shrinks with the board | Done |
+| T567 | On a part's drawing sheet the end view is upside down against the front view, and the v... | Done |
 
 ## Details
 

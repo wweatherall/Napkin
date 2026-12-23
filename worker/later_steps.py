@@ -1,8 +1,9 @@
 """What comes after a step whose size changes (H785, G04, G08): a pull made longer, a board made wider, a drawing moved on
 its face. The steps after it stay where they belong:
 - what stands on a face that moves goes with it: a drawing and what was made from it, a hole, and what stands on that.
-  So does one drawn on a side of the pull with an edge on the end that moves (the hook drawn from its arm's top corner);
-  one that runs the pull's whole length stays, since it is at both ends.
+  So does one drawn on a side of the pull with an edge on the end that moves (the hook drawn from its arm's top corner).
+  One that runs the pull's whole length (a groove from end to end) keeps its far end and follows the moved one: its own
+  Length or Width changes by the move (`_stretch_drawing`, H797). A tied length keeps its tie; one stopping short stays.
 - a fillet, a chamfer or an edge profile takes its edges again by where they are now, never by FreeCAD's names for them.
 
 `hold` reads every board with later steps before an action (shape handles only, so it costs next to nothing); `settle`
@@ -334,6 +335,8 @@ def _settle_body(model, body, chain, before):
                 now.outline = old.outline.copy()
                 now.outline.Placement = way.multiply(old.outline.Placement)
                 now.rode = True
+            elif old.kind in PULLS and old.base and not _across_an_edge(feat) and _stretch_drawing(sketch, moved):
+                touched = True              # a groove across the whole board: its own length follows its end
         seen.add(old.sketch)
         if old.kind in PULLS and (went := _moved_faces(old, now)):
             moved += went
@@ -363,6 +366,40 @@ def _free(sketch):
 
 def _across_an_edge(feat):
     return getattr(feat, "SSStopped", False) or getattr(feat, "SSChamferToPoint", False)
+
+
+def _stretch_drawing(sketch, moved):
+    """A drawing with an end on a face of the board that moved goes with that end (I147, H797): the constraint between its
+    two ends changes by the move, so the drawn length or width is still what the file says. The other end stays. A length
+    tied to an expression keeps it. Returns whether the sketch changed."""
+    place = App.Placement(sketch.Placement)
+    back = place.Rotation.inverted()
+    moves = {}
+    for g, geo in enumerate(sketch.Geometry):
+        if not isinstance(geo, Part.LineSegment):
+            continue
+        for pos in (1, 2):
+            spot = Part.Vertex(place.multVec(sketch.getPoint(g, pos)))
+            step = V()
+            for m in moved:
+                if m.turn is None and not m.inside and abs(m.by) > 1e-7 and m.face.distToShape(spot)[0] <= EDGE_TOL:
+                    step = step + m.normal * m.by
+            if step.Length > 1e-7:
+                moves[(g, pos)] = back.multVec(step)
+    if not moves:
+        return False
+    tied = {p.lstrip(".") for p, _ in sketch.ExpressionEngine}
+    changed = False
+    for i, c in enumerate(sketch.Constraints):
+        if c.Type not in ("DistanceX", "DistanceY") or c.First < 0 or c.Second < 0 or f"Constraints.{c.Name}" in tied:
+            continue
+        pick = (lambda d: d.x) if c.Type == "DistanceX" else (lambda d: d.y)
+        delta = pick(moves.get((c.Second, c.SecondPos), V())) - pick(moves.get((c.First, c.FirstPos), V()))
+        if abs(delta) < 1e-7:
+            continue
+        sketch.setDatum(i, App.Units.Quantity(f"{c.Value + delta} mm"))
+        changed = True
+    return changed
 
 
 def _carry_drawings(model, body, moved):
