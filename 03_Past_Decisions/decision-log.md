@@ -529,6 +529,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T552 | Simplification refactors from the survey: unused code, Fillet and Chamfer as one operat... | Parked |
 | T553 | After the door: one way to convert a row | Parked |
 | T563 | Explore with William: link any size of one part to any size of another through a formul... | Open |
+| T568 | Say so when a board lies almost wholly inside another one | Open |
 
 ## Tunables
 
