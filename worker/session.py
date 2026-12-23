@@ -629,7 +629,8 @@ _NUMBER_MM = re.compile(r"(?<![\w.])((?:-?\d+(?:\.\d+)?(?: x | and ))?)(-?\d+(?:
 
 def lengths_in(units, text):
     """What an action tells the window, its lengths in the model's units (H785): the worker writes them in mm ("at 6.35
-    mm", "2 x 3 mm"). One too small to show in those units stays in mm."""
+    mm", "2 x 3 mm"). One too small to show in those units stays in mm, and so do two that would read the same ("can't
+    be 1/16", the largest that fits is 1/16"")."""
     if units is None or units.startswith("mm:"):
         return text
 
@@ -637,9 +638,19 @@ def lengths_in(units, text):
         out = format_length(float(mm), units)
         return f"{mm} mm" if out.lstrip("~-").startswith("0") and "." not in out else out
 
-    def swap(found):
+    def parts(found):
         first = re.match(r"(\S+)( x | and )", found[1])
-        return (shown(first[1]) + first[2] if first else "") + shown(found[2])
+        return ([first[1]] if first else []) + [found[2]], first[2] if first else ""
+
+    values = {}
+    for found in _NUMBER_MM.finditer(text):
+        for mm in parts(found)[0]:
+            values.setdefault(shown(mm), set()).add(float(mm))
+    alike = {mm for same in values.values() if len(same) > 1 for mm in same}
+
+    def swap(found):
+        lengths, between = parts(found)
+        return between.join(f"{mm} mm" if float(mm) in alike else shown(mm) for mm in lengths)
     return _NUMBER_MM.sub(swap, text)
 
 

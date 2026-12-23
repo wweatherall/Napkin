@@ -324,6 +324,10 @@ class ModelNames:
         return ""
 
     def board_name(self, obj):
+        return self.given_name(obj) or self._board_geometry(obj)[0]
+
+    def given_name(self, obj):
+        """The name a person gave this board, or the board it is a copy of; "" for neither."""
         bid = obj.BodyId
         if label := self._given(obj, ("board", bid), board_label(bid), bid):
             return label
@@ -331,7 +335,7 @@ class ModelNames:
         source = getattr(definition, "BodyId", "")
         if definition != obj and (label := self._given(definition, ("component", bid), source, board_label(source))):
             return label
-        return self._board_geometry(obj)[0]
+        return ""
 
     def drawing_name(self, identity, obj):
         return self._given(obj, ("drawing", identity), identity) or _profile(self.ops.get(identity, {}), obj)[0]

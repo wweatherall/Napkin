@@ -468,7 +468,7 @@ class Scenario:
         # deep checks, 2026-12-17. A fresh build depends only on the op list, so it is reused; a save/reload of
         # the same op list with the same live state and accepted ops would write the same file, so it is reused
         # too. The live side is still compared every time.
-        key = json.dumps(ops, sort_keys=True, default=str)
+        key = json.dumps([ops, sess.units], sort_keys=True, default=str)       # a refusal gives its sizes in the model's units
         # A step that only changes numbers in the same kinds of ops a model has already deep-checked (another fit
         # value, another move length) gets the step invariants but not a second save, reopen and fresh build:
         # 161 of 860 distinct deep checks, 2026-12-17 (docs/probes/2026-12-17-test-gate-probe.md).
@@ -491,6 +491,7 @@ class Scenario:
         try:
             if key not in self.fresh_builds:
                 fresh = Session(None)
+                fresh.units = sess.units
                 try:
                     fresh.sync(ops)
                     self.fresh_builds[key] = (snap(fresh), [(e["id"], e["status"], e.get("message")) for e in fresh.status()])

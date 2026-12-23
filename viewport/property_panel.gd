@@ -196,6 +196,7 @@ func _ready() -> void:
 	values_scroll.add_child(values_box)
 	visibility_changed.connect(func():
 		if not visible:
+			_lit = {}
 			cancel_pick()
 			_cancel_rename())
 	native_toggle = Button.new()
@@ -1216,6 +1217,8 @@ func _build_values() -> void:
 	var board: Dictionary = data.get("boards", {}).get(data.get("body", ""), {})
 	var grid: bool = not board.is_empty() and board.get("rectangular", true)   # sizes already shown beside the fits
 	var one_board: bool = not data.get("objects", []).is_empty()
+	if _lit.get("body", "") != str(data.get("body", "")): _lit = {}
+	var group := ""
 	for section in data.get("summary", {}).get("values", []):
 		if grid and section.get("main", false):
 			if section.get("key", "") == "shape":
@@ -1225,7 +1228,14 @@ func _build_values() -> void:
 					_add_section(section.merged({"fields": pos_fields}, true), one_board)
 			continue
 		if section.key == "position" and _inline_position(): continue
-		_add_section(section, one_board)
+		if section.get("group", "") != "" and section.group != group:
+			var heading := Label.new()
+			heading.name = "group"
+			heading.text = section.group
+			heading.add_theme_font_size_override("font_size", 13)
+			values_box.add_child(heading)
+		group = section.get("group", "")
+		_add_section(section, one_board if group == "" else _is_lit(section))
 	values_scroll.visible = values_box.get_child_count() > 0
 	values_scroll.scroll_vertical = 0
 
@@ -1236,9 +1246,36 @@ func _fill(text: String, lengths: Array) -> String:
 	return text
 
 
+var _lit := {}      # the open line of a list: its board, key and title
+
+
+func _is_lit(section: Dictionary) -> bool:
+	return _lit.get("key", "") == section.key and _lit.get("title", "") == section.title
+
+
+func _light(section: Dictionary, on: bool) -> void:
+	"""A line of a list like Unique parts (T565) opened or closed: one is open at a time, and the model shows where it
+	is (`show`, points in pairs)."""
+	if on:
+		_lit = {"body": str(data.get("body", "")), "key": section.key, "title": section.title}
+		for other in values_box.get_children():
+			var toggle = other.get_node_or_null("fold")
+			if toggle != null and other.has_meta("group") and other.name != _section_name(section): toggle.button_pressed = false
+	elif _is_lit(section): _lit = {}
+	else: return                        # closed by the next one opening
+	var lines := PackedVector3Array()
+	if on:
+		for p in section.show: lines.append(_vec(p))
+	preview_changed.emit(lines)
+
+
+static func _section_name(section: Dictionary) -> String:
+	return "section_" + str(section.key).replace(".", "_")
+
+
 func _add_section(section: Dictionary, open: bool) -> void:
 	var box := VBoxContainer.new()
-	box.name = "section_" + str(section.key).replace(".", "_")
+	box.name = _section_name(section)
 	values_box.add_child(box)
 	var body := VBoxContainer.new()
 	var title := str(section.get("title", ""))
@@ -1256,6 +1293,11 @@ func _add_section(section: Dictionary, open: bool) -> void:
 		toggle.toggled.connect(func(on: bool):
 			body.visible = on
 			toggle.text = label_for.call(on))
+		if section.has("group"):
+			box.set_meta("group", section.group)
+			toggle.toggled.connect(func(on: bool): _light(section, on))
+			_preview_shared(toggle, section.affected)
+			if open: _light(section, true)
 		box.add_child(toggle)
 	else:
 		var heading := Label.new()
@@ -1270,7 +1312,7 @@ func _add_section(section: Dictionary, open: bool) -> void:
 		note.add_theme_color_override("font_color", CALCULATED)
 		(body if section.get("fold", false) else box).add_child(note)
 	box.add_child(body)
-	var affected: Array = section.get("affected", []) if section.key == "position" else data.summary.get("affected", [])
+	var affected: Array = section.get("affected", [] if section.key == "position" else data.summary.get("affected", []))
 	for entry in section.get("fields", []): _add_value(entry, body, affected)
 	for action in section.get("buttons", []):
 		var button := Button.new()
@@ -1307,7 +1349,8 @@ func _add_value(entry: Dictionary, parent: VBoxContainer, affected: Array = []) 
 	input.tooltip_text = "Enter to apply" if change != null else _fill(str(entry.get("source", "")), entry.get("source_mm", []))
 	if input.tooltip_text.is_empty(): input.tooltip_text = "FreeCAD calculates this value from its feature."
 	_preview_shared(input, affected)
-	if change != null and not change.has("type") and str(entry.get("unit", "mm")) == "mm":
+	if change != null and not change.has("type") and str(entry.get("unit", "mm")) == "mm" \
+			and not str(change.property).begins_with("unique."):      # one board's own size takes no formula or tape
 		_tape_cell(input, str(change.object), str(change.property), str(entry.label))
 	if entry.key.begins_with("position.") and entry.unit == "deg":
 		var axis: String = {"Yaw": "Z", "Pitch": "Y", "Roll": "X"}[entry.label]

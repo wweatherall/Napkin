@@ -45,7 +45,7 @@ One subject per decision; the Decisions column is generated.
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108, I143 |
-| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, U05, W10, W11, W12, W14 |
+| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09, W15 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, D05, D06, I106, P06 |
@@ -312,6 +312,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I97 | Tool variants are picked from a small down arrow beside the toolbar button, on four too... | Active |
 | I113 | A zoom in keeps the point under the cursor under it, even where the distance stops at i... | Active |
 | I114 | Right-click in the view opens a menu: a right press and release with no motion between ... | Active |
+| I148 | Properties of a row, group or mirrored pair list what was done to one board alone, unde... | Active |
 | U05 | The toolbar shows icons, not words, for density; each tooltip gives the tool's name and... | Active |
 | W10 | Lighting toned down (filmic tone mapping, lower sun and ambient). | Active |
 | W11 | Highlights and drafts that lie on a face are drawn with a small depth bias in their sha... | Active |

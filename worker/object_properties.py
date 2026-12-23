@@ -5,6 +5,7 @@ group. apply() checks dependency chain, writability, and expected snapshot befor
 Entry points: related, describe, inspect, apply."""
 import math
 import FreeCAD as App
+import unique_parts
 from quantity import UnitMismatch, from_freecad
 from board_kinds import BoardRef, is_assembly, is_row, row_answers, row_host, single_board_tip
 from common import OpError, TOL, V, rotation_from, unit
@@ -497,6 +498,9 @@ def _inspect_group(model, body, group, names):
         summary['shared'] = _shared_note(model, members[0])
     if kind in ('row', 'component') and summary.get('shared'):
         summary['affected'] = _shared_shape(model, members[0]).get('affected', [])
+    own = unique_parts.sections(values, names, members)
+    at = 1 if kind == 'row' and arrays else 0               # after the Array's own numbers
+    summary['values'] = summary['values'][:at] + own + summary['values'][at:]
     return dict(body=body, summary=summary, boards={}, objects=[], references=[])
 
 
@@ -663,7 +667,8 @@ class PanelValues:
     def board(self, obj):
         """The shape a board is made from: its 2D shape, its pull, then each shape drawn on it with its cut or pull."""
         definition = self.model.definition(obj)
-        pd_features = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Pad', 'PartDesign::Pocket') and not hasattr(o, 'SSStock')]
+        pd_features = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Pad', 'PartDesign::Pocket') and not hasattr(o, 'SSStock')
+                       and not getattr(o, 'SSOutsideTarget', '')]
         if not pd_features:
             return []
         main = pd_features[0]
@@ -678,30 +683,9 @@ class PanelValues:
                     dict(key='pull', title='Pull', main=True,
                          fields=[self.length('pull.length', 'Length', main)])]
         self.fitted_sizes(obj, definition, sections)
-        for number, feat in enumerate(pd_features[1:], 1):
-            key = f'feature{number}'
-            base = feat.Profile[0] if getattr(feat, 'Profile', None) else None
-            cut = feat.TypeId == 'PartDesign::Pocket'
-            kind, fields, summary, summary_mm = self.shape(base, key)
-            if base is not None:
-                sk_n = unit(base.Placement.Rotation.multVec(V(0, 0, 1)))
-                normal = sk_n * (-1 if feat.Reversed else 1)
-            else:
-                normal = V(0, 0, 1)
-            if base is not None and _is_profile(base):
-                at = base.Placement.Base
-                fields += [self.field(f'{key}.{c}', f'{c.upper()} on face', float(at[i]), base, f'Placement.Base.{c}')
-                           for i, c in enumerate('xyz') if abs(normal[i]) < 0.999]
-            fields += self.turn(base, key, kind)
-            if getattr(feat, 'SSThrough', False) or getattr(feat, 'Type', '') == 'ThroughAll':
-                fields.append(self.field(key + '.depth', 'Depth', float(feat.Length), calculated=True,
-                                         source='through the board'))
-            else:
-                fields.append(self.length(key + '.depth', 'Depth' if cut else 'Length', feat))
-            sections.append(dict(key=key, title=f"{kind} and {'cut' if cut else 'pull'}",
-                                 note=f'on the {_face_word(normal)} face', fold=True, summary=summary,
-                                 summary_mm=summary_mm, fields=fields))
-        dressups = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Fillet', 'PartDesign::Chamfer')]
+        sections += [self.drawn(feat, f'feature{number}') for number, feat in enumerate(pd_features[1:], 1)]
+        dressups = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Fillet', 'PartDesign::Chamfer')
+                    and not getattr(o, 'SSOutsideTarget', '')]          # one copy's own are under Unique parts
         for idx, feat in enumerate(dressups, 1):
             base_edges = feat.Base[1] if getattr(feat, 'Base', None) and len(feat.Base) >= 2 else []
             n_edges = len(base_edges)
@@ -731,6 +715,30 @@ class PanelValues:
                 sections.append(dict(key=key, title='Chamfer', note=note, fold=True, summary=csum, summary_mm=cmm,
                                      fields=cfields))
         return sections
+
+    def drawn(self, feat, key):
+        """A shape drawn on the board, with its cut or pull."""
+        base = feat.Profile[0] if getattr(feat, 'Profile', None) else None
+        cut = feat.TypeId == 'PartDesign::Pocket'
+        kind, fields, summary, summary_mm = self.shape(base, key)
+        if base is not None:
+            sk_n = unit(base.Placement.Rotation.multVec(V(0, 0, 1)))
+            normal = sk_n * (-1 if feat.Reversed else 1)
+        else:
+            normal = V(0, 0, 1)
+        if base is not None and _is_profile(base):
+            at = base.Placement.Base
+            fields += [self.field(f'{key}.{c}', f'{c.upper()} on face', float(at[i]), base, f'Placement.Base.{c}')
+                       for i, c in enumerate('xyz') if abs(normal[i]) < 0.999]
+        fields += self.turn(base, key, kind)
+        if getattr(feat, 'SSThrough', False) or getattr(feat, 'Type', '') == 'ThroughAll':
+            fields.append(self.field(key + '.depth', 'Depth', float(feat.Length), calculated=True,
+                                     source='through the board'))
+        else:
+            fields.append(self.length(key + '.depth', 'Depth' if cut else 'Length', feat))
+        return dict(key=key, title=f"{kind} and {'cut' if cut else 'pull'}",
+                    note=f'on the {_face_word(normal)} face', fold=True, summary=summary,
+                    summary_mm=summary_mm, fields=fields)
 
     def holder_position(self, holder, key='position'):
         return [self.field(f'{key}.{c}', c.upper(), float(holder.Placement.Base[i]), holder, f'Placement.Base.{c}')
@@ -958,7 +966,7 @@ def inspect(model, body, group=None, *, applied=()):
     summary.update(names.board_details(body))
     root = model.body(body)
     values = PanelValues(model)
-    summary['values'] = values.board(root) + values.position(root)
+    summary['values'] = values.board(root) + unique_parts.sections(values, names, [root]) + values.position(root)
     summary['tape_links'] = model.tape_summary(objs)     # cells the panel draws itself (sizes, position)
     summary.update(_shared_shape(model, root))
     return dict(body=body, boards=boards, summary=summary,
@@ -1183,12 +1191,18 @@ def _same_shown(expected, row):
 
 
 def apply(model, op):
+    if op['property'].startswith(unique_parts.PREFIX):
+        return unique_parts.resize(model, op)
     if op['body'] not in model.bodies():
         drawing = model.editable_drawing(op['body'])
         candidates = {drawing.Name: drawing}
     else:
         candidates = {o.Name: o for o in related(model, op['body'])}
     obj = candidates.get(op['object'])
+    one_board = unique_parts.one_board_feature(model, op['object']) if op['body'] in model.bodies() else None
+    if one_board is not None:
+        obj = model.doc.getObject(op['object'])
+        others = unique_parts.others(model, one_board)
     if obj is None:
         raise ValueError('The feature no longer belongs to this piece')
     path = op['property']
@@ -1327,6 +1341,8 @@ def apply(model, op):
                 raise ValueError(_hole_thread_refusal(obj, path))
             if obj.TypeId == 'Part::Plane' and path in ('Length', 'Width') and value < TOL:
                 raise ValueError('Enter a length above zero')
+            if obj.TypeId == 'Part::Extrusion' and path == 'LengthFwd' and value < TOL:
+                raise ValueError('Enter a size above zero')
             if obj.TypeId == 'PartDesign::Fillet' and path == 'Radius' and value < TOL:
                 raise ValueError('Enter a radius above zero')
             if obj.TypeId == 'PartDesign::Chamfer' and path in ('Size', 'Size2') and value < TOL:
@@ -1365,4 +1381,6 @@ def apply(model, op):
         raise ValueError('Choose value or expression')
     if tape is not None:
         model.link_tape(obj, path, op['body'], tape)
+    if one_board is not None:
+        unique_parts.check_others(model, others)
     return list(model.bodies()) + ([op['body']] if op['body'] not in model.bodies() else [])  # references may update other pieces too

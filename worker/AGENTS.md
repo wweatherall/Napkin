@@ -47,6 +47,7 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - `length_input.py`: typed lengths through FreeCAD's expressions (T32, I35). `viewport/units.gd`
   `evaluate_length` ports it: after changing it, run `python3 tools/CHECK_TYPED_LENGTHS_AGAINST_FREECAD.py` and the units test.
 - `object_properties.py`: the Properties panel's native feature snapshot, compound bounds and `property_edit` (T46, I36).
+- `unique_parts.py` (T565): Properties' "Unique parts", what was done to one board alone, and a size typed there (`unique.<size>`), which lifts the edit and puts it back at its new size (`outside_edits_lifted`). A new kind of one-copy edit needs its sizes in `SIZES` and its lines in `_edit_lines`.
 - `save_check.py`: self-checking saves (H281). serve.py writes down each shaped object's volume and box for a
   model's newest save (taken at the pause, while the document is still exactly the saved one: 190 ms on 200
   boards is too long for every autosave) and runs this file in its own freecadcmd at background priority

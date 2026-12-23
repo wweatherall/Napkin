@@ -291,6 +291,7 @@ func run() -> void:
 	await _compound_properties()
 	await _panel_values()
 	await _mirrored_properties()
+	await _unique_parts()
 	await _assembly_position_properties()
 	await _board_history()
 	await _h599_shape_and_loose_drawings()
@@ -560,6 +561,66 @@ func _panel_values() -> void:
 	await harness._wait_confirm()
 	await harness._wait_properties()
 	harness._ok("H292 undo takes the added copies back", harness._bodies().size() == 4, harness._bodies().keys())
+	panel.hide()
+
+
+func _unique_parts() -> void:
+	# T565: what was done to one board of a row, listed under "Unique parts"; one line open at a time, lit in the model.
+	var edge := func(x: float) -> Array: return [{"body": "b%d" % (x / 100 + 1), "a": [x, 0, 18], "b": [x, 60, 18]}]
+	var scene := harness._plank(1, Vector3.ZERO, Vector3(40, 60, 18))
+	scene.append_array([
+		{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [100, 0, 0], "copy": true, "count": 2, "new_ids": ["b2", "b3"]}])
+	await harness._fresh("unique_parts_none", scene)
+	m.set_tool("select")
+	var panel = m.properties_panel
+	panel.show()
+	m.sel.set_selection(["b1", "b2", "b3"])
+	await harness._wait_properties()
+	harness._ok("T565 a row with nothing done to one board has no Unique parts", not panel.data.is_empty()
+		and panel.values_box.get_node_or_null("group") == null, panel.data.get("summary", {}))
+	scene.append_array([
+		{"id": "f1", "type": "fillet", "targets": edge.call(100.0), "radius": 5, "outside": true},
+		{"id": "f2", "type": "chamfer", "targets": edge.call(200.0), "size": 4, "outside": true}])
+	await harness._fresh("unique_parts", scene)
+	await harness._view(Vector3(120, 30, 18), 30, -45, 0.6)
+	m.set_tool("select")
+	panel.show()
+	m.sel.set_selection(["b1", "b2", "b3"])
+	await harness._wait_properties()
+	var lit := [PackedVector3Array()]
+	var hear := func(lines: PackedVector3Array): lit[0] = lines
+	panel.preview_changed.connect(hear)
+	var heading = panel.values_box.get_node_or_null("group")
+	var first = panel.values_box.get_node_or_null("section_unique1/fold")
+	var second = panel.values_box.get_node_or_null("section_unique2/fold")
+	harness._ok("T565 Unique parts lists the fillet and the chamfer, closed, each with its board and size",
+		heading != null and heading.text == "Unique parts" and first != null and second != null
+		and not first.button_pressed and not second.button_pressed and "Fillet on Board 2" in first.text and "Chamfer on Board 3" in second.text
+		and panel._format_mm(5.0) in first.text, [first.text if first else "", second.text if second else ""])
+	if first == null or second == null: return
+	first.button_pressed = true
+	harness._ok("T565 opening a line lights up its edge", lit[0].size() == 2 and lit[0].has(Vector3(100, 0, 18))
+		and lit[0].has(Vector3(100, 60, 18)), lit[0])
+	second.button_pressed = true
+	harness._ok("T565 opening another closes the first and lights up its own", not first.button_pressed
+		and lit[0].size() == 2 and is_equal_approx(lit[0][0].x, 200.0), lit[0])
+	second.button_pressed = false
+	harness._ok("T565 closing it clears the model", lit[0].is_empty())
+	first.button_pressed = true
+	var key := "unique1.radius"
+	harness._ok("T565 its size takes no tape", not _input_of(panel, key).has_meta("tape_key"))
+	await harness._shot("unique_parts")
+	await harness._type_in_field(_input_of(panel, key), "8 mm")
+	await _settle()
+	await harness._wait_properties()
+	harness._ok("T565 a size typed there is one op, and the line stays open and lit", m.doc.ops.back().type == "property_edit"
+		and is_equal_approx(float(_value(panel, "unique1/unique1.radius").get("value", 0)), 8.0)
+		and panel.values_box.get_node("section_unique1/fold").button_pressed and lit[0].size() == 2,
+		[m.doc.ops.back(), lit[0]])
+	m.sel.set_selection([])
+	await harness._frames(3)
+	harness._ok("T565 letting go of the row clears the model", lit[0].is_empty())
+	panel.preview_changed.disconnect(hear)
 	panel.hide()
 
 

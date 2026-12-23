@@ -7,6 +7,7 @@ from feature_stack import board_shape_chain
 from object_properties import inspect
 from scenario.context import on_rect
 from scenario.later_steps import board, pull, fillet, Look, hook_ops, round_all
+from session import lengths_in
 
 requires = ()
 
@@ -60,6 +61,9 @@ def refusals(ctx):
         before = m.facts("t")
         m.refused("too thin for its fillet", m.type("t", 1, "Length", "3/8", unit="in"), before, "t", 'Fillet 1/4"', "Make it smaller")
         m.check("and says no millimetres", " mm" not in m.s.status()[-1]["message"], m.s.status()[-1])
+    told = lengths_in("in-frac:1/16", "can't be 1.7 mm on a 25.4 mm board. The largest that fits is 1.6 mm")
+    ctx.check("two sizes that would both read ~1/16\" are told apart in mm",
+              told == "can't be 1.7 mm on a 1\" board. The largest that fits is 1.6 mm", told)
     # A groove right across the board, its end edge rounded: as wide as the board, the edge is gone.
     ops = board("t", (0, 0, 0), (200, 100), 20.0) + pull("g", "t", (0, 0, 1), (60, 0, 20), (40, 100), -5.0) \
         + [fillet("f", "t", 1.0, ((100, 0, 20), (100, 100, 20)))]

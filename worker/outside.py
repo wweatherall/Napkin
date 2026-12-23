@@ -63,6 +63,7 @@ class OutsideActions:
     """Part of Model (model.py): works through self on the FreeCAD document."""
 
     _putting_back = False
+    lifted_edits = ()               # while an action runs: the edits `outside_edits_lifted` took off, as it will make them
 
     # ---------------- where an edit goes ----------------
 
@@ -578,8 +579,11 @@ class OutsideActions:
         """Around an action: the outside edits of every row and component it can change the make-up of come off, and go
         back on their own copies after it. A copy that is gone takes its edits with it; an edit that no longer fits
         refuses the action (G10)."""
-        lifted = self._lift_outside_edits(op)
-        yield
+        lifted = self.lifted_edits = self._lift_outside_edits(op)
+        try:
+            yield
+        finally:
+            self.lifted_edits = ()
         if not lifted:
             return
         self.doc.recompute()
@@ -603,11 +607,15 @@ class OutsideActions:
             return []
         if op["type"] == "property_edit":
             obj = self.doc.getObject(str(op.get("object", "")))
-            if obj is None or (row_kind(obj) is None and (obj.isDerivedFrom("PartDesign::Feature")
-                                                          or obj.isDerivedFrom("Sketcher::SketchObject")
-                                                          or is_outside_edit(obj))):
+            resized = is_outside_edit(obj) and str(op["property"]).startswith("unique.")     # unique_parts.py
+            if obj is None or not resized and row_kind(obj) is None and (
+                    obj.isDerivedFrom("PartDesign::Feature") or obj.isDerivedFrom("Sketcher::SketchObject")
+                    or is_outside_edit(obj)):
                 return []                               # a board's own step: its row stays as it is
         named = set(_strings(op))
+        if op["type"] == "property_edit" and (resized or obj.TypeId == "Part::Extrusion"):   # it may be another member's
+            named |= {scope.Name for f in (obj, *obj.InList) if (scope := getattr(f, "SSOutsideScope", None)) is not None}
+            named.add(getattr(obj, "SSOutsideTarget", ""))
         named |= {on for o in self.doc.Objects if getattr(o, "RectId", "") in named and (on := getattr(o, "OnBody", ""))}
         boards = self.bodies()
         out = []
@@ -632,7 +640,7 @@ class OutsideActions:
 
     def _read_edit(self, feat, board):
         """The edit as it stands (its size may have been changed in Properties), placed in its copy's own frame."""
-        rec = {**json.loads(getattr(feat, EDIT)), "id": feat.SSOp, "body": board.BodyId,
+        rec = {**json.loads(getattr(feat, EDIT)), "id": feat.SSOp, "body": board.BodyId, "feature": feat.Name,
                "mirrored": self.copy_frame(board).mirrored}
         root = self.board(mirror_chain(board)[1])        # a mirrored side's cutters are on its original's side
         local = root.world_placement.inverse().multiply(self.outside_edit_frame(feat))
@@ -703,7 +711,7 @@ class OutsideActions:
 
     def _edit_in_world(self, rec):
         """The op that makes a lifted edit again where its copy is now."""
-        op = {k: v for k, v in rec.items() if k not in ("body", "edges", "ride", "stopped", "at", "normal", "held", "cut", "mirrored")}
+        op = {k: v for k, v in rec.items() if k not in ("body", "feature", "edges", "ride", "stopped", "at", "normal", "held", "cut", "mirrored")}
         board = self.body(rec["body"])
         if self.board(board).outside_mode:               # none when the board is no longer a copy: its own steps
             op["outside"] = True
