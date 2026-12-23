@@ -416,6 +416,28 @@ def run_traced_script(
     sys.argv = [str(script_abs), *script_args]
     exit_code = 0
     t0 = time.monotonic()
+
+    def _write_trace() -> None:
+        payload = build_trace_payload(test_rel, tracer, time.monotonic() - t0, root=root_abs)
+        if not is_child_invocation:
+            payload = merge_child_traces(payload, child_base, spawned_children)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    # A test that ends with os._exit (to skip FreeCAD's teardown) skips the finally below: write its trace first (H795).
+    orig_exit = os._exit
+    test_pid = os.getpid()
+
+    def _traced_exit(status):
+        if os.getpid() == test_pid:
+            sys.settrace(None)
+            try:
+                _write_trace()
+            except Exception as exc:
+                print(f"line_trace: no trace written: {exc}", file=sys.stderr, flush=True)
+        orig_exit(status)
+
+    os._exit = _traced_exit
     sys.settrace(tracer.trace_call)
     try:
         runpy.run_path(str(script_abs), run_name="__main__")
@@ -429,7 +451,7 @@ def run_traced_script(
             exit_code = 1
     finally:
         sys.settrace(None)
-        elapsed = time.monotonic() - t0
+        os._exit = orig_exit
         sys.argv = old_argv
         if added_sys_path and script_dir in sys.path:
             sys.path.remove(script_dir)
@@ -443,11 +465,7 @@ def run_traced_script(
             else:
                 os.environ[k] = v
 
-        payload = build_trace_payload(test_rel, tracer, elapsed, root=root_abs)
-        if not is_child_invocation:
-            payload = merge_child_traces(payload, child_base, spawned_children)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        _write_trace()
 
     return exit_code
 

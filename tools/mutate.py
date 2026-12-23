@@ -446,6 +446,25 @@ class Budget:
             raise StopRun
 
 
+STOP_GRACE = 4      # seconds: lanes.py kills its test 1.5 s after it is asked to stop
+
+
+def stop_group(proc):
+    """Stop proc and whatever it started; children can outlive the shell even when it exits successfully. Ask first:
+    lanes.py runs each test in a process group of its own (H501), which only lanes.py can stop, and killed outright
+    it left a FreeCAD running that wrote its lane's folder back after the run removed it (H795)."""
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+        end = time.monotonic() + STOP_GRACE
+        while time.monotonic() < end:
+            proc.poll()                     # reap it, so the group can empty
+            os.killpg(proc.pid, 0)
+            time.sleep(0.05)
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass  # nothing left to stop; macOS says EPERM for a group of exited processes
+
+
 def wait_for_process(command, cwd, env, log, budget, timeout=math.inf):
     budget.check()
     with subprocess.Popen(command, cwd=cwd, env=env, stdout=log,
@@ -462,11 +481,7 @@ def wait_for_process(command, cwd, env, log, budget, timeout=math.inf):
                 except subprocess.TimeoutExpired:
                     continue
         finally:
-            # Children can outlive the shell even when it exits successfully.
-            try:
-                os.killpg(proc.pid, signal.SIGKILL)
-            except (ProcessLookupError, PermissionError):
-                pass  # nothing left to stop; macOS says EPERM for a group of exited processes
+            stop_group(proc)
 
 
 def read_traces(root, tests):
@@ -507,7 +522,10 @@ def load_coverage(root, budget):
                 root, env, log, budget)
         traces = read_traces(root, tests)
         if rc or traces is None:
-            raise RuntimeError(f"coverage did not produce a current trace for every test; see {log_path}")
+            missing = [test["file"] for test in tests
+                       if not (scratch / "coverage" / (test["name"] + ".json")).is_file()]
+            raise RuntimeError("coverage did not produce a current trace for every test"
+                               + (f" (none from {', '.join(missing)})" if missing else "") + f"; see {log_path}")
     incomplete = sorted(trace["test"] for trace in traces if trace.get("children_untraced"))
     if incomplete:
         print(f"Coverage reported untraced child processes in {', '.join(incomplete)}", flush=True)
@@ -578,7 +596,8 @@ def run_test(tree, file, seconds, budget, known_checks=()):
 
 def _run_test_once(tree, file, seconds, budget, known_checks=()):
     gd = file.endswith(".gd")
-    timeout = max(30, 3 * seconds) if gd else 3 * seconds
+    # A worker test of a few seconds took over 35 on a busy machine, and was counted as a catch (H795).
+    timeout = max(30 if gd else 60, 3 * seconds)
     return {"file": file, **run_logged(
         tree, ["bash", "-c", RUN_TEST, "_", file], timeout, budget,
         lambda rc, log: classify_test(rc, log, known_checks, script_errors=gd))}
@@ -661,14 +680,25 @@ def ensure_clean(tree):
     return [line[3:].strip('"') for line in status.splitlines()]
 
 
+def remove_lane_tree(root, tree):
+    """Remove a lane's worktree, whatever is left of it. A FreeCAD that outlived its test can write into the folder
+    after git removes it, and a killed run never removes it at all: either stopped every later run (H795). The window's FreeCAD worker is a server in a process
+    group of its own, so it outlives a test cut off by the budget: stop whatever still runs from this folder."""
+    subprocess.run(["pkill", "-KILL", "-f", re.escape(f"{tree}/")], capture_output=True)
+    subprocess.run(["git", "worktree", "remove", "--force", "--force", str(tree)], cwd=root, capture_output=True)
+    shutil.rmtree(tree, ignore_errors=True)
+    git(root, "worktree", "prune")
+
+
 @contextmanager
 def lane_tree(root, tree, revision):
+    remove_lane_tree(root, tree)        # run.lock is held, so a tree already here is an earlier run's
     git(root, "worktree", "add", "--detach", str(tree), revision)
     try:
         (tree / "scratch").mkdir()
         yield tree
     finally:
-        git(root, "worktree", "remove", "--force", str(tree))
+        remove_lane_tree(root, tree)
 
 
 def clear_bytecode(path):
@@ -757,7 +787,9 @@ def run_mutations(root, directory, modules, pending, journal, coverage, inventor
         raise RuntimeError(f"refresh tests/test_inventory.json for covering tests: {', '.join(sorted(unknown))}")
     revision = git(root, "rev-parse", "HEAD").strip()
     inputs = ("worker", "tools/featuretest.sh", "tools/test_*.py", "tests", ":(exclude)tests/kill_matrix.json",
-              ":(exclude)tests/kill_matrix_viewport.json")
+              ":(exclude)tests/kill_matrix_viewport.json",
+              # refresh_missing may just have added a new test to it; the run reads it here, never in a lane (H795)
+              ":(exclude)tests/test_inventory.json")
     if gd_tests is not None:
         inputs += ("viewport", "tools")
     required = git(root, "diff", "--name-only", revision, "--", *inputs)
@@ -801,7 +833,10 @@ def run_mutations(root, directory, modules, pending, journal, coverage, inventor
             trees.append(stack.enter_context(lane_tree(root, directory / f"tree-{i + 1}", revision)))
         if gd_tests is None:
             needed = sorted({t for m in pending for t in coverage.get((m.file, m.line), ())})
-            bad = clean_baseline(directory, revision, trees, needed, inventory, budget)
+            bad, seconds = clean_baseline(directory, revision, trees, needed, inventory, budget)
+            # Time limits come from what each test took here just now: the inventory's seconds go stale as tests grow.
+            inventory = {file: {**test, "seconds": max(test["seconds"], seconds.get(file, 0))}
+                         for file, test in inventory.items()}
             if bad:
                 coverage = {key: [t for t in tests if t not in bad] for key, tests in coverage.items()}
         with ThreadPoolExecutor(max_workers=lane_count) as pool:
@@ -811,9 +846,12 @@ def run_mutations(root, directory, modules, pending, journal, coverage, inventor
     return completed
 
 
+BASELINE_SECONDS = 400      # a clean test may take three times this: its recorded seconds may be long out of date
+
+
 def clean_baseline(directory, revision, trees, files, inventory, budget):
-    """Run each covering test once on the unmutated revision; return the ones that fail there. A test that fails on
-    clean code would mark every mutant it reaches as caught, so it is left out of this run and named (William,
+    """Run each covering test once on the unmutated revision; return the ones that fail there, and each test's
+    seconds. A test that fails on clean code would mark every mutant it reaches as caught, so it is left out of this run and named (William,
     2026-11-30: no false positives). Saved per revision in baseline-<rev>.json and reused on a resumed run."""
     path = directory / f"baseline-{revision[:12]}.json"
     if path.is_file():
@@ -828,7 +866,8 @@ def clean_baseline(directory, revision, trees, files, inventory, budget):
                     file = next(queue, None)
                 if file is None:
                     return
-                result = run_test(tree, file, inventory[file]["seconds"], budget, inventory[file]["checks"])
+                result = run_test(tree, file, max(inventory[file]["seconds"], BASELINE_SECONDS), budget,
+                                  inventory[file]["checks"])
                 ensure_clean(tree)
                 with lock:
                     results[file] = result
@@ -843,7 +882,7 @@ def clean_baseline(directory, revision, trees, files, inventory, budget):
               f"{', '.join(r['checks'][:3])}): left out of this run", flush=True)
     if not bad:
         print(f"Clean baseline: all {len(results)} covering tests pass", flush=True)
-    return set(bad)
+    return set(bad), {file: result["seconds"] for file, result in results.items()}
 
 
 def matrix_row(result, test_indexes, check_indexes):

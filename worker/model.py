@@ -1137,31 +1137,33 @@ class Model(*action_mixins()):
                      if o.Name in later and o.getParentGeoFeatureGroup() is not None}.values():
             body.recompute()
 
-    def _run_op(self, op):
+    def _run_op(self, op, read=None):
+        """Check the op and run its handler: (the op as the handler got it, the boards changed). With `read` (a set),
+        that op notes each field read from it there (field_audit)."""
         import op_contracts
-        audit_path = os.environ.get("SERVE_FIELD_AUDIT")
-        if audit_path:
-            from field_audit import AuditedDict, append_record
-            sent = list(op.keys())
-            audited = AuditedDict(op)
-            failed = True
-            try:
-                problem = op_contracts.validate(op)
-                if problem:
-                    raise OpError(problem, about=[op["id"]] if "id" in op else ())
-                audited = AuditedDict(op_contracts.coerce_integers(op))
-                changed = getattr(self, "op_" + op["type"])(audited)
-                failed = False
-            finally:
-                append_record(audit_path, op["type"], sent, audited.read_keys(), failed=failed)
-        else:
-            problem = op_contracts.validate(op)
-            if problem:
-                raise OpError(problem, about=[op["id"]] if "id" in op else ())
-            changed = getattr(self, "op_" + op["type"])(op_contracts.coerce_integers(op))
-        return changed
+        problem = op_contracts.validate(op)
+        if problem:
+            raise OpError(problem, about=[op["id"]] if "id" in op else ())
+        own = op_contracts.coerce_integers(op)
+        if read is not None:
+            from field_audit import AuditedDict
+            own = AuditedDict(own, _read=read)
+        return own, getattr(self, "op_" + op["type"])(own)
 
     def apply(self, op):
+        audit_path = os.environ.get("SERVE_FIELD_AUDIT")
+        if not audit_path or op["type"] not in self.HANDLERS:
+            return self._apply(op)
+        from field_audit import append_record
+        read, failed = set(), True
+        try:
+            changed = self._apply(op, read)
+            failed = False
+        finally:
+            append_record(audit_path, op["type"], list(op), sorted(read), failed=failed)
+        return changed
+
+    def _apply(self, op, read=None):
         if op["type"] not in self.HANDLERS:
             raise OpError(f"unknown op type '{op['type']}'")
         import later_steps
@@ -1183,9 +1185,9 @@ class Model(*action_mixins()):
             with self.outside_edits_lifted(op) if native else nullcontext(), \
                     self.row_trims_kept(op) if native else nullcontext(), \
                     self.copies_keep_trims(op) if native else nullcontext():
-                changed = self._run_op(op)
-            if op["type"] in ("push_pull", "new_board") and op.get("tape"):
-                self.tape_the_pull(op)
+                own, changed = self._run_op(op, read)
+            if op["type"] in ("push_pull", "new_board") and own.get("tape"):
+                self.tape_the_pull(own)
         except BaseException:
             if lifted:
                 self.settle_tape_links(lifted, restore_all=True)
@@ -1195,7 +1197,7 @@ class Model(*action_mixins()):
         if not native:
             return changed
         self.sync_draft_visibility()
-        if op["type"] == "move" and plane_fit.snap_ties_after_move(self, op):
+        if op["type"] == "move" and plane_fit.snap_ties_after_move(self, own):
             pass        # H699: Move left it face to face with another board (`move_snap_ties`)
         self.doc.recompute()  # Resolve native features and expressions before reading fit frames.
         # What stood on a face that moved goes with it, and later fillets find their edges again (H785).

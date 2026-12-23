@@ -129,7 +129,7 @@ if gate_rc != "0":
             line = line.rstrip("\n")
             if line.startswith(("NEW FAILURE: ", "QUICK FAIL ")):
                 failing.append(line[:240])
-            elif re.match(r"^\[[\w-]+\] (?:FAIL|exited )", line):
+            elif re.match(r"^\[[\w-]+\] (?:FAIL|exited )|^[a-z]+test +(?:DIFFERENT|MISSING)|^  \w+\.\w+ \(\d+ run\(s\)", line):
                 failing.append(line[:240])
     except OSError:
         pass

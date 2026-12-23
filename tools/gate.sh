@@ -351,6 +351,8 @@ if [ -z "$FEAT" ]; then NEW=$((NEW + 1)); echo "NEW FAILURE: the quick test prin
 elif echo "$FEAT" | grep -qE " [1-9][0-9]* failed"; then NEW=$((NEW + 1)); echo "NEW FAILURE: feature tests: $(echo "$FEAT" | grep -oE "[A-Z][A-Z _-]* TESTS: [0-9]+ passed, [1-9][0-9]* failed" | tr '\n' ';')"; fi
 grep -v "first run: " "$OUT/quick.log" | grep -qE "SCRIPT ERROR|did not finish" && { NEW=$((NEW + 1)); echo "NEW FAILURE: the quick test didn't finish cleanly (see $OUT/quick.log)"; }
 [ $QRC -ne 0 ] && [ $NEW -eq 0 ] && [ $KNOWN_SEEN -eq 0 ] && [ $RERUN_PASSED -eq 0 ] && { NEW=1; echo "NEW FAILURE: the quick test failed without a QUICK FAIL line (see $OUT/quick.log)"; }
+# Which suite differs comes well before the last lines, and the night run keeps nothing else (H795).
+[ $FRC -ne 0 ] && grep -E "^[a-z]+test +(DIFFERENT|MISSING)" "$OUT/full.log"
 [ $FRC -ne 0 ] && grep -vE "^(SHOT|JOINTEST|REJECTTEST|SHELLTEST)" "$OUT/full.log" | tail -5
 Q=$(grep -E "\| viewport: QUICK" "$OUT/quick.log" | sed -E 's/.*viewport: (QUICK [^(]*).*/\1/')
 grep -qE "\| viewport: skipped \(no windows" "$OUT/quick.log" && Q="VIEWPORT LANES SKIPPED (no windows): run them on main later"

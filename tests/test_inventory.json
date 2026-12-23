@@ -1365,6 +1365,36 @@
       "parsed": true
     },
     {
+      "file": "worker/test_both_changed.py",
+      "suite": "worker",
+      "runner": "python3",
+      "seconds": 24.911,
+      "checks": [
+        "both 24: Merge gives 24, one Undo gives Napkin's",
+        "both_moved: clash with unit_kind=point, Merge gives [0,70,0], 1 Undo gives [50,0,0], branch kept",
+        "case 1 (diff boards): auto-merged, 1 undo restores exact Napkin state, branch kept",
+        "clash_delete: clash, delete appended in undo group, 1 Undo restores exact Napkin state, branch kept",
+        "clean_delete: auto_merged, delete appended in undo group, 1 Undo restores exact Napkin state, branch kept",
+        "fillet_vs_chamfer: detected as cannot_merge (Switch/Stay only) and branch kept",
+        "fits/ties following merged board: shelf follows right to x=350 and keeps +40 Z move, 1 Undo restores x=300",
+        "mid-merge recovery: retrying merge gives b1=40 and b2, 1 Undo restores b1=24 and b2",
+        "mid-merge worker death: both Napkin's new board and FreeCAD's branch survive on disk",
+        "napkin_deleted: clash, Merge revives board at 36 mm without rewriting del4, 1 Undo restores deleted state",
+        "peg 5, FreeCAD 40: Merge gives 40, one Undo gives Napkin's",
+        "pull 20, FreeCAD only 10: can't merge, and says why",
+        "pull 6, FreeCAD 60: Merge gives 60, one Undo gives Napkin's",
+        "pull 6, FreeCAD shorter, 12: Merge gives 12, one Undo gives Napkin's",
+        "push_length_and_own_cut: auto-merged (40 mm + hole), 1 Undo restores 18 mm + hole, branch kept",
+        "push_vs_length: Merge gives 40 mm, 1 Undo gives 24 mm, branch kept",
+        "push_vs_length: clash detected with numeric fc_mm=40, napkin_mm=24",
+        "same_edge_chamfers: clash detected, Merge applies FreeCAD's 5 mm, 1 Undo restores Napkin, branch kept",
+        "same_edge_fillets: clash detected, Merge applies FreeCAD's 5 mm, 1 Undo restores Napkin, branch kept",
+        "thickness + Napkin change: cannot_merge mentioning Thickness and branch kept",
+        "unknown opened revision: cannot_merge saying why and branch kept"
+      ],
+      "parsed": true
+    },
+    {
       "file": "worker/test_come_back.py",
       "suite": "worker",
       "runner": "freecadcmd",
@@ -3674,6 +3704,86 @@
         "units: the tape into an expression is refused (it gives a length, not a formula)",
         "unknown: a tape end on a board that isn't there is refused",
         "zero: a reading of 0 for a size is refused"
+      ],
+      "parsed": false
+    },
+    {
+      "file": "worker/test_trim_array_member.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 14.293,
+      "checks": [
+        "a rail cuts (as before H784): by itself, not with the stub against it",
+        "a rail cuts (as before H784): done",
+        "a rail cuts (cutters): by itself, not with the stub against it",
+        "a rail off the line: a and c are still copies in one row",
+        "a rail off the line: b loses what k takes, keeps the row's cut, and is one solid",
+        "a rail off the line: redone",
+        "a rail off the line: reopened and all worked out again",
+        "a rail off the line: the other boards are as they were, where they were",
+        "a rail off the line: the row is on points before the Trim",
+        "a rail off the line: then the row moved, every board keeps its shape",
+        "a rail off the line: undone",
+        "a rail pulled on from outside: a and c are still copies in one row",
+        "a rail pulled on from outside: b loses what k takes, keeps the row's cut, and is one solid",
+        "a rail pulled on from outside: reopened and all worked out again",
+        "a rail pulled on from outside: the other boards are as they were, where they were",
+        "a rail pulled on from outside: the row is on points before the Trim",
+        "a rail pulled on from outside: then the row moved, every board keeps its shape",
+        "a rail pulled on from outside: undone",
+        "a straight row, turned to points by the Trim (as before H784), then the row moved: done",
+        "a straight row, turned to points by the Trim (as before H784): a and c are still copies in one row",
+        "a straight row, turned to points by the Trim (as before H784): b loses what k takes, keeps the row's cut, and is one solid",
+        "a straight row, turned to points by the Trim (as before H784): redone",
+        "a straight row, turned to points by the Trim (as before H784): reopened",
+        "a straight row, turned to points by the Trim (as before H784): the other boards are as they were, where they were",
+        "a straight row, turned to points by the Trim (as before H784): the row is straight before the Trim",
+        "a straight row, turned to points by the Trim (as before H784): then the row moved, every board keeps its shape",
+        "a straight row, turned to points by the Trim (as before H784): undone",
+        "a straight row, turned to points by the Trim (cutters): a and c are still copies in one row",
+        "a straight row, turned to points by the Trim (cutters): b loses what k takes, keeps the row's cut, and is one solid",
+        "a straight row, turned to points by the Trim (cutters): reopened",
+        "a straight row, turned to points by the Trim (cutters): the other boards are as they were, where they were",
+        "a straight row, turned to points by the Trim (cutters): the row is straight before the Trim",
+        "a straight row, turned to points by the Trim (cutters): then the row moved, every board keeps its shape",
+        "a straight row, turned to points by the Trim (cutters): undone",
+        "a stub against each rail (as before H784): a and c are still copies in one row",
+        "a stub against each rail (as before H784): b loses what k takes, keeps the row's cut, and is one solid",
+        "a stub against each rail (as before H784): reopened and all worked out again",
+        "a stub against each rail (as before H784): the other boards are as they were, where they were",
+        "a stub against each rail (as before H784): the row is on points before the Trim",
+        "a stub against each rail (as before H784): then the row moved, every board keeps its shape",
+        "a stub against each rail (as before H784): undone",
+        "a stub against each rail (cutters), before: done",
+        "a stub against each rail (cutters): a and c are still copies in one row",
+        "a stub against each rail (cutters): b loses what k takes, keeps the row's cut, and is one solid",
+        "a stub against each rail (cutters): reopened",
+        "a stub against each rail (cutters): the other boards are as they were, where they were",
+        "a stub against each rail (cutters): the row is on points before the Trim",
+        "a stub against each rail (cutters): then the row moved, every board keeps its shape",
+        "a stub against each rail (cutters): undone",
+        "an uneven row with stubs: a and c are still copies in one row",
+        "an uneven row with stubs: b loses what k takes, keeps the row's cut, and is one solid",
+        "an uneven row with stubs: reopened",
+        "an uneven row with stubs: the other boards are as they were, where they were",
+        "an uneven row with stubs: the row is on points before the Trim",
+        "an uneven row with stubs: then the row moved, every board keeps its shape",
+        "an uneven row with stubs: undone",
+        "an uneven straight row, before: done",
+        "an uneven straight row: a and c are still copies in one row",
+        "an uneven straight row: b loses what k takes, keeps the row's cut, and is one solid",
+        "an uneven straight row: reopened",
+        "an uneven straight row: reopened and all worked out again",
+        "an uneven straight row: the other boards are as they were, where they were",
+        "an uneven straight row: the row is straight before the Trim",
+        "an uneven straight row: then the row moved, every board keeps its shape",
+        "an uneven straight row: undone",
+        "the array member (rail2) is cut",
+        "the cut member is one valid solid",
+        "the cutters are untouched",
+        "the rail notched later: done",
+        "the rail notched later: the board it cuts has that back",
+        "trim with an array member among its targets is not refused"
       ],
       "parsed": false
     },
@@ -6603,6 +6713,78 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "a rail cuts (as before H784): by itself, not with the stub against it",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail cuts (as before H784): done",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail cuts (cutters): by itself, not with the stub against it",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail off the line: a and c are still copies in one row",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail off the line: b loses what k takes, keeps the row's cut, and is one solid",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail off the line: redone",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail off the line: reopened and all worked out again",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail off the line: the other boards are as they were, where they were",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail off the line: the row is on points before the Trim",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail off the line: then the row moved, every board keeps its shape",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail off the line: undone",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail pulled on from outside: a and c are still copies in one row",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail pulled on from outside: b loses what k takes, keeps the row's cut, and is one solid",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail pulled on from outside: reopened and all worked out again",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail pulled on from outside: the other boards are as they were, where they were",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail pulled on from outside: the row is on points before the Trim",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail pulled on from outside: then the row moved, every board keeps its shape",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a rail pulled on from outside: undone",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
       "name": "a ratio of lengths is not a length: 1' 6 / 2'",
       "file": "worker/test_quantity.py"
     },
@@ -6817,6 +6999,130 @@
     {
       "name": "a stale error leaves the current panel visible",
       "file": "viewport/test_properties_controller.gd"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (as before H784), then the row moved: done",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (as before H784): a and c are still copies in one row",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (as before H784): b loses what k takes, keeps the row's cut, and is one solid",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (as before H784): redone",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (as before H784): reopened",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (as before H784): the other boards are as they were, where they were",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (as before H784): the row is straight before the Trim",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (as before H784): then the row moved, every board keeps its shape",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (as before H784): undone",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (cutters): a and c are still copies in one row",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (cutters): b loses what k takes, keeps the row's cut, and is one solid",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (cutters): reopened",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (cutters): the other boards are as they were, where they were",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (cutters): the row is straight before the Trim",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (cutters): then the row moved, every board keeps its shape",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a straight row, turned to points by the Trim (cutters): undone",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (as before H784): a and c are still copies in one row",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (as before H784): b loses what k takes, keeps the row's cut, and is one solid",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (as before H784): reopened and all worked out again",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (as before H784): the other boards are as they were, where they were",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (as before H784): the row is on points before the Trim",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (as before H784): then the row moved, every board keeps its shape",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (as before H784): undone",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (cutters), before: done",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (cutters): a and c are still copies in one row",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (cutters): b loses what k takes, keeps the row's cut, and is one solid",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (cutters): reopened",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (cutters): the other boards are as they were, where they were",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (cutters): the row is on points before the Trim",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (cutters): then the row moved, every board keeps its shape",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "a stub against each rail (cutters): undone",
+      "file": "worker/test_trim_array_member.py"
     },
     {
       "name": "a successful reload replaces the accepted board snapshot before the next sync",
@@ -7393,6 +7699,70 @@
     {
       "name": "an overflowing power is refused as not finite",
       "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "an uneven row with stubs: a and c are still copies in one row",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven row with stubs: b loses what k takes, keeps the row's cut, and is one solid",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven row with stubs: reopened",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven row with stubs: the other boards are as they were, where they were",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven row with stubs: the row is on points before the Trim",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven row with stubs: then the row moved, every board keeps its shape",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven row with stubs: undone",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven straight row, before: done",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven straight row: a and c are still copies in one row",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven straight row: b loses what k takes, keeps the row's cut, and is one solid",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven straight row: reopened",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven straight row: reopened and all worked out again",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven straight row: the other boards are as they were, where they were",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven straight row: the row is straight before the Trim",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven straight row: then the row moved, every board keeps its shape",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "an uneven straight row: undone",
+      "file": "worker/test_trim_array_member.py"
     },
     {
       "name": "an unknown count slides the bar, never a made-up percentage",
@@ -8179,6 +8549,10 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "both 24: Merge gives 24, one Undo gives Napkin's",
+      "file": "worker/test_both_changed.py"
+    },
+    {
       "name": "both cell outlines follow every arc facet",
       "file": "viewport/test_regions.gd"
     },
@@ -8189,6 +8563,10 @@
     {
       "name": "both windows reach the same worker, which says who it is",
       "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "both_moved: clash with unit_kind=point, Merge gives [0,70,0], 1 Undo gives [50,0,0], branch kept",
+      "file": "worker/test_both_changed.py"
     },
     {
       "name": "break: a plain number unlinks it",
@@ -8245,6 +8623,10 @@
     {
       "name": "carry feet with ~ when rounded",
       "file": "viewport/test_units.gd"
+    },
+    {
+      "name": "case 1 (diff boards): auto-merged, 1 undo restores exact Napkin state, branch kept",
+      "file": "worker/test_both_changed.py"
     },
     {
       "name": "cell: Properties shows one linked length",
@@ -8445,6 +8827,14 @@
     {
       "name": "circular boundary split: preview stays on plane and has the same area",
       "file": "viewport/test_regions.gd"
+    },
+    {
+      "name": "clash_delete: clash, delete appended in undo group, 1 Undo restores exact Napkin state, branch kept",
+      "file": "worker/test_both_changed.py"
+    },
+    {
+      "name": "clean_delete: auto_merged, delete appended in undo group, 1 Undo restores exact Napkin state, branch kept",
+      "file": "worker/test_both_changed.py"
     },
     {
       "name": "clear_stale removes what exists and skips empty or missing paths",
@@ -9775,6 +10165,10 @@
       "file": "worker/test_come_back.py"
     },
     {
+      "name": "fillet_vs_chamfer: detected as cannot_merge (Switch/Stay only) and branch kept",
+      "file": "worker/test_both_changed.py"
+    },
+    {
       "name": "first Esc from assembly-nested component returns to assembly",
       "file": "viewport/test_selection.gd"
     },
@@ -9873,6 +10267,10 @@
     {
       "name": "fit: unknown axis refused",
       "file": "worker/test_op_contracts.py"
+    },
+    {
+      "name": "fits/ties following merged board: shelf follows right to x=350 and keeps +40 Z move, 1 Undo restores x=300",
+      "file": "worker/test_both_changed.py"
     },
     {
       "name": "fitting a round board with a turned piece on it leaves its diameter reading",
@@ -11367,6 +11765,14 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "mid-merge recovery: retrying merge gives b1=40 and b2, 1 Undo restores b1=24 and b2",
+      "file": "worker/test_both_changed.py"
+    },
+    {
+      "name": "mid-merge worker death: both Napkin's new board and FreeCAD's branch survive on disk",
+      "file": "worker/test_both_changed.py"
+    },
+    {
       "name": "mirror after detach reflects source",
       "file": "worker/test_scenario.py"
     },
@@ -11977,6 +12383,10 @@
     {
       "name": "multiline bad JSON keeps last good values",
       "file": "viewport/test_preferences.gd"
+    },
+    {
+      "name": "napkin_deleted: clash, Merge revives board at 36 mm without rewriting del4, 1 Undo restores deleted state",
+      "file": "worker/test_both_changed.py"
     },
     {
       "name": "narrow distinct parallel lines: area",
@@ -12647,6 +13057,10 @@
       "file": "worker/test_linked_values.py"
     },
     {
+      "name": "peg 5, FreeCAD 40: Merge gives 40, one Undo gives Napkin's",
+      "file": "worker/test_both_changed.py"
+    },
+    {
       "name": "physics hit noise never moves the actual region plane",
       "file": "viewport/test_regions.gd"
     },
@@ -13011,6 +13425,18 @@
       "file": "worker/test_drawing_sheet.py"
     },
     {
+      "name": "pull 20, FreeCAD only 10: can't merge, and says why",
+      "file": "worker/test_both_changed.py"
+    },
+    {
+      "name": "pull 6, FreeCAD 60: Merge gives 60, one Undo gives Napkin's",
+      "file": "worker/test_both_changed.py"
+    },
+    {
+      "name": "pull 6, FreeCAD shorter, 12: Merge gives 12, one Undo gives Napkin's",
+      "file": "worker/test_both_changed.py"
+    },
+    {
       "name": "pull tape: moving B follows the pull to 130",
       "file": "worker/test_tape_links.py"
     },
@@ -13079,6 +13505,10 @@
       "file": "viewport/test_tools.gd"
     },
     {
+      "name": "push_length_and_own_cut: auto-merged (40 mm + hole), 1 Undo restores 18 mm + hole, branch kept",
+      "file": "worker/test_both_changed.py"
+    },
+    {
       "name": "push_pull edge_fit on face left as is with note",
       "file": "worker/test_update_old_files.py"
     },
@@ -13129,6 +13559,14 @@
     {
       "name": "push_tool.gd has no main.gd reference in its code",
       "file": "viewport/test_tool_context.gd"
+    },
+    {
+      "name": "push_vs_length: Merge gives 40 mm, 1 Undo gives 24 mm, branch kept",
+      "file": "worker/test_both_changed.py"
+    },
+    {
+      "name": "push_vs_length: clash detected with numeric fc_mm=40, napkin_mm=24",
+      "file": "worker/test_both_changed.py"
     },
     {
       "name": "pushing a sloped tied end detaches it and adds the push",
@@ -14819,6 +15257,14 @@
       "file": "tools/test_featuretest.py"
     },
     {
+      "name": "same_edge_chamfers: clash detected, Merge applies FreeCAD's 5 mm, 1 Undo restores Napkin, branch kept",
+      "file": "worker/test_both_changed.py"
+    },
+    {
+      "name": "same_edge_fillets: clash detected, Merge applies FreeCAD's 5 mm, 1 Undo restores Napkin, branch kept",
+      "file": "worker/test_both_changed.py"
+    },
+    {
       "name": "save after geometry/material edit rewrites model.glb",
       "file": "worker/test_scenario.py"
     },
@@ -15483,6 +15929,10 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "the array member (rail2) is cut",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
       "name": "the bar follows the samples",
       "file": "viewport/test_render_export.gd"
     },
@@ -15533,6 +15983,14 @@
     {
       "name": "the cut and the fillet took material off (the board is under its plain block)",
       "file": "worker/test_export.py"
+    },
+    {
+      "name": "the cut member is one valid solid",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "the cutters are untouched",
+      "file": "worker/test_trim_array_member.py"
     },
     {
       "name": "the destination files are the scratch ones",
@@ -15667,6 +16125,14 @@
       "file": "worker/test_face_grid.py"
     },
     {
+      "name": "the rail notched later: done",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
+      "name": "the rail notched later: the board it cuts has that back",
+      "file": "worker/test_trim_array_member.py"
+    },
+    {
       "name": "the refused hole leaves nothing behind",
       "file": "worker/test_face_grid.py"
     },
@@ -15785,6 +16251,10 @@
     {
       "name": "they stay in the journal as dropped, with the revision they came after",
       "file": "worker/test_link_composite.py"
+    },
+    {
+      "name": "thickness + Napkin change: cannot_merge mentioning Thickness and branch kept",
+      "file": "worker/test_both_changed.py"
     },
     {
       "name": "thickness: kept whole as FreeCAD's",
@@ -15953,6 +16423,10 @@
     {
       "name": "trig across kinds passes: sin(30 deg) in a number cell",
       "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "trim with an array member among its targets is not refused",
+      "file": "worker/test_trim_array_member.py"
     },
     {
       "name": "turn the bottom's grain: accepted",
@@ -16621,6 +17095,10 @@
     {
       "name": "unknown count is 2",
       "file": "viewport/test_preferences.gd"
+    },
+    {
+      "name": "unknown opened revision: cannot_merge saying why and branch kept",
+      "file": "worker/test_both_changed.py"
     },
     {
       "name": "unknown section not added to values",
