@@ -384,3 +384,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 106 (H787): H787: `set_units` takes and answers `hyphens?` ("join" | "subtract", saved as Meta `NapkinHyphens`), `open` / `reload` answer it (set_units: null until set), and `length` takes `spaced_dashes?` (I143).
 - 107 (booleans-one-side): `solid` from outside a mirrored pair changes only the side picked, for every kind; Union and Intersect make a picked copy unique before joining it.
 - 108 (T565): Properties sections may have `group` ("Unique parts") and `show`; `property_edit` takes `unique.<size>` for an edit on one copy (T565)
+- 109 (H793): `export_progress` also reports a drawing: `what: "drawing"`, `done` / `total` the different parts FreeCAD has drawn, sent before the reply to a `sync` with `drawing`.

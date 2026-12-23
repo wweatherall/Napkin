@@ -145,6 +145,8 @@ func _run() -> void:
 	document.requests.awaiting.erase("sync")
 	_base()
 	_undo_of_an_unanswered_move()
+	_highlight_follows_the_board()
+	_wrong_tie_guesses_go()
 	_rejected_move()
 	_two_queued_moves()
 	_move_there_and_back()
@@ -239,6 +241,51 @@ func _undo_of_an_unanswered_move() -> void:
 		node("b1").visible and ymin("b1") == 0.0 and not m.pres.draft_layer.drafts.has("mv1"))
 	answer()
 	check("...and still after FreeCAD answers", ids(m.doc.ops) == ["r1", "pp1"] and node("b1").visible and ymin("b1") == 0.0)
+
+
+func tint_y() -> Array:
+	"""Where the selection's tint stands, model Y."""
+	var mesh: Mesh = m.pres.selection_view._sel_overlay.mesh
+	if mesh == null: return []
+	var box := mesh.get_aabb()                       # Godot metres, Y-up: model Y is -Z
+	return [snappedf(-box.end.z * 1000.0, 0.1) + 0.0, snappedf(-box.position.z * 1000.0, 0.1) + 0.0]
+
+
+func _highlight_follows_the_board() -> void:
+	"""H793: the blue tint stands where the selected board is: on its draft, on FreeCAD's answer when that differs from
+	the draft, and back again on an undo."""
+	m.sel.set_selection(["b1"])
+	check("the selected board's tint covers it", tint_y() == [0.0, 50.0])
+	move("mv-tint", 250, 0)
+	check("the tint goes with a Move's draft before FreeCAD answers", tint_y() == [250.0, 300.0])
+	_write_mesh("b1-tint.bin", Vector3(0, 200, 0), Vector3(100, 250, 18))
+	var landed := _boards()
+	landed[0].merge({"mesh": "b1-tint.bin", "world_bbox": [0, 200, 0, 100, 250, 18]}, true)
+	answer({}, landed)
+	check("the tint covers the board where FreeCAD put it, not where the draft guessed",
+		ymin("b1") == 200.0 and tint_y() == [200.0, 250.0])
+	m.doc.undo()
+	check("the tint goes back with an undo", tint_y() == [0.0, 50.0])
+	answer()
+	m.sel.set_selection([])
+	play_waves_out()
+
+
+func _wrong_tie_guesses_go() -> void:
+	"""H793: a tie a draft guessed and FreeCAD didn't make leaves when FreeCAD answers; one still unanswered stays."""
+	var ties: Ties = m.pres.ties
+	var guess := {"id": "tie:b1:1:1", "kind": "follow", "board": "b1", "target_board": "b7", "point": [50, 300, 9], "normal": [0, 1, 0]}
+	move("mv-guess", 250, 0)
+	ties.add_draft_tie("mv-guess#b1#0", guess)
+	ties.add_draft_tie("mv-later#b1#0", guess)
+	var before := ties.draft_count()
+	answer()
+	check("a guessed tie FreeCAD didn't make goes with its answer, an unanswered action's stays",
+		before == 2 and ties.draft_count() == 1)
+	ties.forget_draft("mv-later")
+	m.doc.undo()
+	answer()
+	play_waves_out()
 
 
 func _rejected_move() -> void:
@@ -473,11 +520,11 @@ func _answer_order() -> void:
 		_order_of(func(): client.dispatch_reply(reply)),
 		["accept r1", "accept pp1", "reject r4", "accept mv-order", "compare drafts",
 		"materials", "forget siblings", "build b1", "cuts", "context", "selection", "ghosts", "ties",
-		"drop drafts", "remove r4", "context", "guides", "sync", "context"])
+		"drop drafts", "remove r4", "context", "selection", "guides", "sync", "context", "selection"])
 	answer({}, moved)
 	_check_order("a remembered state (undo) is shown in the same order, before the resync",
 		_order_of(func(): document.undo()),
-		["remove mv-order", "materials", "forget siblings", "context", "selection", "ghosts", "ties", "context",
+		["remove mv-order", "materials", "forget siblings", "context", "selection", "ghosts", "ties", "context", "selection",
 		"drawings", "context", "selection", "guides", "sync"])
 	answer()
 	_write_mesh("b1-saved.bin", Vector3(0, 250, 0), Vector3(100, 300, 20))

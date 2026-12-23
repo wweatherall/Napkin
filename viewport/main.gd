@@ -985,10 +985,15 @@ func _run_drawing_script() -> void:
 	if proc.is_empty():
 		status.export_failed("✗ drawing failed: couldn't start %s" % python)
 		return
+	var output := PackedByteArray()
 	while OS.is_process_running(proc.pid):
 		await get_tree().create_timer(0.05).timeout
+		output.append_array(_read_pipe(proc.stdio))
+		var count := drawing_sheet_count(output.get_string_from_utf8())
+		if count.y > 0: status.drawing_sheets(count.x, count.y)
+	output.append_array(_read_pipe(proc.stdio))
 	var code := OS.get_process_exit_code(proc.pid)
-	var said: String = proc.stdio.get_as_text().strip_edges()
+	var said := "\n".join(Array(output.get_string_from_utf8().split("\n")).filter(func(l): return not l.begins_with("SHEET "))).strip_edges()
 	var err: String = proc.stderr.get_as_text().strip_edges()
 	var ms := Time.get_ticks_msec() - t0
 	var pdf_path := outdir.path_join("drawing.pdf") if dest_dir == outdir or dest_dir == "" else dest_dir.path_join(model_path.get_file().get_basename() + "_drawing.pdf")
@@ -1000,6 +1005,26 @@ func _run_drawing_script() -> void:
 		status.export_done("✓ drawing written to %s%s (%d ms)" % [pdf_path, " (opened)" if shown else "", ms])
 	else:
 		status.export_done("✓ %s (%d ms)" % [said.trim_prefix("DRAWING: "), ms])
+
+
+static func _read_pipe(pipe: FileAccess) -> PackedByteArray:
+	"""What the program has written since the last read."""
+	var out := PackedByteArray()
+	while true:
+		var some := pipe.get_buffer(4096)
+		if some.is_empty(): return out
+		out.append_array(some)
+	return out
+
+
+static func drawing_sheet_count(said: String) -> Vector2i:
+	"""(done, total) from drawing.py's last whole `SHEET done/total` line; (0, 0) before the first (H793)."""
+	var lines := said.split("\n")
+	for i in range(lines.size() - 2, -1, -1):        # the last piece has no newline yet
+		if not lines[i].begins_with("SHEET "): continue
+		var parts := lines[i].substr(6).split("/")
+		if parts.size() == 2: return Vector2i(int(parts[0]), int(parts[1]))
+	return Vector2i.ZERO
 
 
 # ---------------- input ----------------

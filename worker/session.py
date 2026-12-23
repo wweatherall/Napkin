@@ -2035,9 +2035,10 @@ class Session:
         self.dirty = True
         return page
 
-    def write_views(self, outdir):
+    def write_views(self, outdir, progress=None):
         """The drawing's views.json (H249): TechDraw on a throwaway copy of the live document, so no TechDraw
-        temporary page reaches model.FCStd and the model's file, revision and dirty state are left alone."""
+        temporary page reaches model.FCStd and the model's file, revision and dirty state are left alone.
+        `progress(done, total)` counts the parts drawn (H793)."""
         import TechDraw
         folder = tempfile.mkdtemp(prefix="napkin-views-")
         tmp = os.path.join(folder, "views.FCStd")
@@ -2048,7 +2049,7 @@ class Session:
             d2 = App.openDocument(tmp)
             objs = drawing_sources(d2)
             page, views = add_drawing_page(d2, objs)
-            part_views = add_part_views(d2, page)
+            part_views = add_part_views(d2, page, progress)
             atomic_json(os.path.join(outdir, "views.json"),
                         {name: TechDraw.viewPartAsSvg(v) for name, v in views.items()})
             atomic_json(os.path.join(outdir, "part_views.json"), part_views)

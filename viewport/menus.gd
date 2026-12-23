@@ -294,8 +294,8 @@ func print_3d() -> void:
 
 
 func on_export_progress(resp: Dictionary) -> void:
-	"""The worker's count while it meshes (H521): boards done of all, for the 3MF and the browser model; the render's own
-	first step (its glb) reports in render_export.gd."""
+	"""The worker's count while it works (H521): boards done of all, for the 3MF and the browser model; parts drawn, for
+	the drawing (H793); the render's own first step (its glb) reports in render_export.gd."""
 	var total := maxi(int(resp.get("total", 0)), 1)
 	var fraction := float(resp.get("done", 0)) / total
 	var what := String(resp.get("what", ""))
@@ -303,6 +303,8 @@ func on_export_progress(resp: Dictionary) -> void:
 		_status.export_working("Making the 3MF: board %d of %d…" % [int(resp.get("done", 0)) + 1, total], fraction)
 	elif what == "web":
 		_status.export_working("Making the browser model: board %d of %d…" % [int(resp.get("done", 0)), total], fraction)
+	elif what == "drawing":
+		_status.drawing_parts(int(resp.get("done", 0)), total)
 	elif _render != null:
 		_render.on_glb_progress(int(resp.get("done", 0)), total)
 

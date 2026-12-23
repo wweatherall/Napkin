@@ -29,6 +29,42 @@ func _box(bid: String) -> Array:
 	return []
 
 
+func _chains() -> void:
+	"""H793: chains only for the board you're on, one for a pair of faces, and the preference that shows all or none."""
+	var ties: Ties = m.pres.ties
+	var b1 := harness.id("b1")
+	var b2 := harness.id("b2")
+	m.sel.set_selection([]); m.sel.hover_body = ""
+	m.pres.step_waves(2.0)
+	harness._ok("no chains while no board is selected or hovered", ties.visible_count() == 0, ties.visible_count())
+	m.sel.set_selection([b1])
+	m.pres.step_waves(0.02)
+	harness._ok("the selected board's chain shows, the other board's doesn't", ties.visible_count() == 1, ties.visible_count())
+	var tie: Dictionary = ties.live_ties().filter(func(t): return t.board == b1 or t.target_board == b1)[0]
+	var twin := tie.duplicate(true)
+	twin.id = "twin"; twin.board = tie.target_board; twin.target_board = tie.board
+	twin.normal = tie.target_face.normal; twin.target_face.normal = tie.normal
+	ties.add_draft_tie("h793", twin)
+	m.pres.step_waves(2.0)
+	harness._ok("two ties on one pair of faces show one chain", ties.draft_count() == 1 and ties.visible_count() == 1,
+		[ties.draft_count(), ties.visible_count()])
+	m.sel.set_selection([])
+	m.pres.step_waves(0.02)
+	harness._ok("a draft's chain hides too once it has clicked shut and its boards are left", ties.visible_count() == 0, ties.visible_count())
+	ties.forget_draft("h793")
+	m._apply_preferences({"ties": {"show_chains": "all"}})
+	m.pres.step_waves(0.02)
+	harness._ok("ties.show_chains all: every tie shows with nothing selected", ties.visible_count() == ties.live_count() and ties.live_count() == 2,
+		[ties.visible_count(), ties.live_count()])
+	m._apply_preferences({"ties": {"show_chains": "none"}})
+	m.sel.set_selection([b1, b2])
+	m.pres.step_waves(0.02)
+	harness._ok("ties.show_chains none: none shows, selected or not", ties.visible_count() == 0, ties.visible_count())
+	harness._ok("ties.show_chains never goes into an op's ties", not Ties.op_switches().has("show_chains"), Ties.op_switches())
+	m._apply_preferences({"ties": {"show_chains": "board"}})
+	m.sel.set_selection([])
+
+
 func run() -> void:
 	# Stile L at x 0..100, stile R at x 600..700, 50 lower so the rail's corner meets only stile L's corner.
 	await harness._fresh("board_ties",
@@ -98,6 +134,8 @@ func run() -> void:
 	harness._ok("Untie takes that one tie off, in one op", m.doc.ops.back().type == "untie"
 		and _pairs(m.pres.ties.live_ties(), rail) == ["fit>%s" % b1, "fit>%s" % b2], _pairs(m.pres.ties.live_ties(), rail))
 
+	_chains()
+
 	# The switches are live preferences; a check puts back only what it changed (P113).
 	m._apply_preferences({"ties": {"between_faces": false, "corner": false}})
 	harness._ok("ties switches apply live", not Ties.switches.between_faces and not Ties.switches.corner, Ties.switches)
@@ -105,11 +143,11 @@ func run() -> void:
 	var prefs := Preferences.new()
 	var path := "user://board_ties_prefs.json"
 	var f := FileAccess.open(path, FileAccess.WRITE)
-	f.store_string('{"ties": {"move_snap_ties": false, "corner": "yes"}}')
+	f.store_string('{"ties": {"move_snap_ties": false, "corner": "yes", "show_chains": "some"}}')
 	f.close()
 	var res := prefs.load_from(path)
 	harness._ok("the preferences file's ties section is read and checked",
-		res.values.ties.move_snap_ties == false and res.values.ties.corner == true and res.problems.size() == 1
+		res.values.ties.move_snap_ties == false and res.values.ties.corner == true and res.values.ties.show_chains == "board" and res.problems.size() == 2
 		and "ties.move_snap_ties" in res.changed, res)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 

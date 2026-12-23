@@ -34,14 +34,14 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 108
+PROTOCOL_BASE = 109
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
 OP_CONTRACTS = contract_paths()
 
 
-def run_sync(session, req):
+def run_sync(session, req, progress=None):
     ops = req["oplog"]["ops"] if "oplog" in req else req["ops"]
     if req.get("oplog", {}).get("units", "mm") != "mm":
         raise OpError("only mm supported")
@@ -54,7 +54,7 @@ def run_sync(session, req):
     boards, export_ms = session.export(outdir, write_boards=drawing or os.environ.get("SERVE_BOARDS_FILE") == "1",
                                        ties=session._live_ties)
     if drawing:                             # drawing.py runs when the reply arrives: views.json first (H249)
-        session.write_views(outdir)
+        session.write_views(outdir, progress)
         try:                                # keep/embed native TechDraw Plans page in model.FCStd (I106, H574)
             session.prepare_plans()
         except OpError:
@@ -155,7 +155,7 @@ class Worker:
         except OSError:
             pass
 
-    def export_progress(self, conn, what, done, total):     # an event: boards meshed so far, while an export runs (H521)
+    def export_progress(self, conn, what, done, total):     # an event: boards meshed (H521) or, for a drawing, parts drawn (H793) so far, while an export runs
         self.send(conn, {"ok": True, "cmd": "export_progress", "what": what, "done": done, "total": total})
 
     def owned(self, path):
@@ -711,7 +711,7 @@ def on_sync(w, conn, req, t0):
     model = os.path.abspath(req.get("model") or os.path.join(req["outdir"], "model.FCStd"))
     w.claim_or_refuse(conn, model)
     s = w.session_for(model)
-    res, outdir = run_sync(s, req)
+    res, outdir = run_sync(s, req, export_progress(w, conn, "drawing"))
     if req.get("drawing") and s.dirty:     # drawing.py reads the ops from the file's journal (H249)
         w.to_save[s.path] = (s, outdir)
         w.unsaved_since.setdefault(s.path, time.monotonic())

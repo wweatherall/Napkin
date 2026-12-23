@@ -81,6 +81,9 @@ try:
           not pre_existing and not os.path.exists(model), (pre_existing, os.path.exists(model)))
     reply = w.ask({"cmd": "sync", "model": model, "outdir": out, "drawing": True,
                    "oplog": {"format": "oplog/0.1", "units": "mm", "ops": ops}}, "sync")
+    counts = [(e["done"], e["total"]) for e in w.extra if e.get("cmd") == "export_progress" and e.get("what") == "drawing"]
+    check("File > Drawing: the window hears each different part drawn, before the reply (H793)",
+          counts == [(0, 2), (1, 2), (2, 2)], counts)
     views_at_reply = json.load(open(views)) if os.path.exists(views) else {}
     part_views_at_reply = json.load(open(part_views_file)) if os.path.exists(part_views_file) else {}
     journal = read_journal(model)
@@ -105,6 +108,10 @@ try:
     r = run_with_timeout([PYTHON, os.path.join(HERE, "drawing.py"), out, model], capture_output=True, text=True, timeout=60)
     drawing_ms = round((time.perf_counter() - t0) * 1000)
     print(f"timing: drawing.py with {os.path.basename(PYTHON)} {drawing_ms} ms", flush=True)
+    sheets = [line for line in r.stdout.splitlines() if line.startswith("SHEET ")]
+    check("File > Drawing: drawing.py counts the sheets it writes, up to all of them (H793)",
+          len(sheets) >= 3 and sheets == [f"SHEET {i}/{len(sheets) - 1}" for i in range(len(sheets))]
+          and f"({len(sheets) - 1} sheets)" in r.stdout, r.stdout)
     svg_file = os.path.join(out, "drawing.svg")
     pdf, png, cut = os.path.join(out, "drawing.pdf"), os.path.join(out, "drawing.png"), os.path.join(out, "cutlist.csv")
     rows = list(csv.DictReader(open(cut))) if os.path.exists(cut) else []

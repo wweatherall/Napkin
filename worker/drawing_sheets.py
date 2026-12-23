@@ -1072,8 +1072,9 @@ def render_part_sheet(row, part_idx, sheet_num, total_sheets, *, paper_name, w, 
     return sheet_svg(w, h, "".join(g) + "\n" + tb)
 
 
-def write_sheets_with_qt(svg_texts, pdf_path, png_path, w, h, sheets_dir=None):
-    """Render one or more sheet SVGs to a single multi-page PDF and PNG(s) via Qt.
+def write_sheets_with_qt(svg_texts, pdf_path, png_path, w, h, sheets_dir=None, progress=None):
+    """Render one or more sheet SVGs to a single multi-page PDF and PNG(s) via Qt. `progress(done, total)` is called
+    before each sheet of the PDF and once after the last (H793).
 
     Returns False if PySide6 is not installed; raises RuntimeError on render/save failures."""
     try:
@@ -1099,12 +1100,16 @@ def write_sheets_with_qt(svg_texts, pdf_path, png_path, w, h, sheets_dir=None):
         raise RuntimeError(f"Qt PDF writer could not open {os.path.basename(pdf_path)}")
     try:
         for i, svg_text in enumerate(svg_texts):
+            if progress:
+                progress(i, len(svg_texts))
             if i > 0:
                 pdf.newPage()
             renderer = make_renderer(svg_text)
             if not renderer.isValid():
                 raise RuntimeError(f"Qt SVG renderer could not load sheet {i + 1}")
             renderer.render(painter)
+        if progress:
+            progress(len(svg_texts), len(svg_texts))
         ended = painter.end()
     except Exception:
         painter.end()

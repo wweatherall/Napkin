@@ -1373,18 +1373,18 @@ def _detect_part_joints(local_shape, L, W, T):
     return joints
 
 
-def add_part_views(doc, page):
+def add_part_views(doc, page, progress=None):
     """Real FreeCAD TechDraw views (Front, Top, End, Iso, with hidden lines) + shape signature + joinery metadata
-    for every visible board (including pattern hosts, row members, links and mirrors), deduplicated by shape."""
+    for every visible board (including pattern hosts, row members, links and mirrors), deduplicated by shape.
+    `progress(done, total)` is called before each shape is drawn and once after the last (H793)."""
     import TechDraw
     from model import Model
 
     model = Model(doc)
     short_re = re.compile(r"^([a-z]+[0-9]+)_[0-9a-f]{32}$")
-    sig_entries = {}
+    shapes = {}                 # shape signature -> the board's shape in its own frame, and its sizes
     board_sigs = {}
     board_labels = {}
-    feat_idx = 0
 
     for bid_full, obj in model.bodies().items():
         bid = short_re.sub(r"\1", bid_full)
@@ -1400,10 +1400,12 @@ def add_part_views(doc, page):
         sig = part_shape_signature(local, L, W, T)
         board_sigs[bid] = sig
         board_labels[bid] = str(getattr(obj, "Label", "") or "").strip()
-        if sig in sig_entries:
-            continue
+        shapes.setdefault(sig, (local, L, W, T))
 
-        feat_idx += 1
+    rendered_by_sig = {}
+    for feat_idx, (sig, (local, L, W, T)) in enumerate(shapes.items(), 1):
+        if progress:
+            progress(feat_idx - 1, len(shapes))
         feat = doc.addObject("Part::Feature", f"PartLocal_{feat_idx}")
         feat.Shape = local
         views = {}
@@ -1423,27 +1425,15 @@ def add_part_views(doc, page):
                 v.HardHidden = True
                 v.SmoothHidden = True
             views[vname] = v
-        sig_entries[sig] = {
-            "views": views,
+        doc.recompute()         # one shape at a time, so the drawing's bar can count them
+        rendered_by_sig[sig] = {
+            **{vname: TechDraw.viewPartAsSvg(v) for vname, v in views.items()},
             "size": [round(T, 3), round(W, 3), round(L, 3)],
             "shape_sig": sig,
             "joints": _detect_part_joints(local, L, W, T),
         }
-
-    if sig_entries:
-        doc.recompute()
-
-    rendered_by_sig = {}
-    for sig, info in sig_entries.items():
-        rendered_by_sig[sig] = {
-            "front": TechDraw.viewPartAsSvg(info["views"]["front"]),
-            "top": TechDraw.viewPartAsSvg(info["views"]["top"]),
-            "end": TechDraw.viewPartAsSvg(info["views"]["end"]),
-            "iso": TechDraw.viewPartAsSvg(info["views"]["iso"]),
-            "size": info["size"],
-            "shape_sig": sig,
-            "joints": info["joints"],
-        }
+    if progress and shapes:
+        progress(len(shapes), len(shapes))
 
     return {
         bid: dict(rendered_by_sig[sig], label=board_labels[bid]) if board_labels[bid] else rendered_by_sig[sig]

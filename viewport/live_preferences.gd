@@ -95,7 +95,7 @@ func _apply_preferences(values: Dictionary) -> void:
 	if typeof(values.get("slicers")) == TYPE_ARRAY: m.menus.slicers = values["slicers"].duplicate()
 	if typeof(values.get("ties")) == TYPE_DICTIONARY:      # H699: what new actions tie (I125)
 		for k in values["ties"]:
-			if Ties.switches.has(k): Ties.switches[k] = bool(values["ties"][k])
+			if Ties.switches.has(k): Ties.switches[k] = values["ties"][k]
 	if typeof(values.get("trim")) == TYPE_DICTIONARY and m.menus != null:
 		m.menus.trim_panel_seconds = float(values["trim"].get("panel_seconds", 8.0))
 	if typeof(values.get("colours")) == TYPE_DICTIONARY:
@@ -126,6 +126,9 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 	for k in changed:
 		if k == "slicers":
 			parts.append("slicers %s" % ", ".join(PackedStringArray(m.menus.slicers)))
+		elif k == "ties.show_chains":
+			parts.append("tie chains show %s" % {"board": "for the board you're on", "all": "for every board",
+				"none": "never"}.get(Ties.switches.show_chains, ""))
 		elif k.begins_with("ties."):
 			parts.append("%s %s" % [k, "on" if Ties.switches.get(k.substr(5), false) else "off"])
 		elif k == "trim.panel_seconds":

@@ -35,6 +35,7 @@ func create_bar() -> ProgressBar:
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.show_percentage = false
 	bar.max_value = 1.0
+	bar.step = 0.001
 	bar.visible = false
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = Palette.STATUS_WAITING
@@ -54,6 +55,18 @@ func export_working(text: String, fraction := -1.0) -> void:
 	bar.indeterminate = fraction < 0.0
 	if fraction >= 0.0: bar.value = clampf(fraction, 0.0, 1.0)
 	if not was: working_changed.emit(true)
+
+
+func drawing_parts(done: int, total: int) -> void:
+	"""A drawing's first half (H793): FreeCAD draws each different part. The plans page and the save after the last one
+	can't be counted, so the bar slides until the sheets start."""
+	if done >= total: export_working("Making the drawing: saving its views…")
+	else: export_working("Making the drawing: part %d of %d…" % [done + 1, total], 0.5 * done / total)
+
+
+func drawing_sheets(done: int, total: int) -> void:
+	"""Its second half: the PDF's sheets, as drawing.py writes them."""
+	export_working("Making the drawing: sheet %d of %d…" % [mini(done + 1, total), total], 0.5 + 0.5 * done / total)
 
 
 func export_done(text: String) -> void:

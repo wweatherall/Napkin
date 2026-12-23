@@ -54,6 +54,7 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H784-trim-steps | what a Trim does to the boards it cuts on the built door and table and on William's own door: sizes, ties, links, loops, time; before (`OLD=1`) and now | its README |
 | H785-lengths-under-later-steps | a size changed under later fillets, holes and pulls: the hook and tabletop of H780 and H781, the refusals, the Dimensions at each step; and what the check adds to every action | its README |
 | H796-touching-pieces | what a Trim reads as one copy of a row with cuts across it, when a neighbour touches it or it leaves the row; native booleans on touching and overlapping solids | its README |
+| H793-highlight-and-ties | William's door replayed live, a step at a time: tie chains left behind and where the blue tint stands (pictures before and after); what the drawing's bar shows; where a drawing's time goes | its README |
 | builds/drive | drives one test window by simulated mouse and keyboard, a step at a time (H780) | its README |
 | builds/print-part | a wall hook built that way: the log, and what would have shortened it | its README |
 | builds/raised-panel-door | a four-panel door with all its joinery built that way: the log, what would have shortened it, joint and panel-room checkers | its README |

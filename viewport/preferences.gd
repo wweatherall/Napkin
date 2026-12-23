@@ -15,6 +15,7 @@ const Palette := preload("res://palette.gd")
 const CHOICES := {
 	"units.hyphens": [["first", "From the first measure typed"], ["join", "Always joins: 1 3/4"], ["subtract", "Always subtracts: 1/4"]],
 	"units.spaced_hyphens": [["subtract", "Subtracts"], ["join", "Joins too"]],
+	"ties.show_chains": [["board", "For the board I'm on"], ["all", "For every board"], ["none", "Never"]],
 }
 
 const DEFAULTS := {
@@ -30,6 +31,7 @@ const DEFAULTS := {
 	# H699 (I125): how boards drawn against other boards tie to them. A switch changes what new actions do; ties
 	# already made stay until untied. The worker keeps the same defaults (plane_fit.TIE_SWITCHES).
 	"ties": {
+		"show_chains": "board",  # tunable [ties.show_chains; Preferences]: Which boards show their ties as teal chains: the ones selected or under the pointer, every board, or none. A tie that breaks still crumbles in red. (I86, H793)
 		"between_faces": true,  # tunable [ties.between_faces; Preferences]: A board drawn from one board's face to a facing board's face is tied to both: it stretches when either moves. (I125)
 		"corner": true,  # tunable [ties.corner; Preferences]: A board whose corner is snapped to another board's corner follows the faces that meet there. (I125)
 		"drawn_on_face": true,  # tunable [ties.drawn_on_face; Preferences]: A separate piece drawn on a face is linked to it and follows it. (I125, A61)
@@ -257,7 +259,14 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 			for k in DEFAULTS["ties"]:
 				if not data["ties"].has(k): continue
 				var v = data["ties"][k]
-				if typeof(v) == TYPE_BOOL:
+				var allowed: Array = CHOICES.get("ties." + k, []).map(func(c): return c[0])
+				if not allowed.is_empty():
+					if typeof(v) == TYPE_STRING and allowed.has(v):
+						next_ties[k] = v
+					else:
+						problems.append("preferences.json: ties %s must be one of %s (got %s)" % [k, ", ".join(allowed), _fmt_value(v)])
+						next_ties[k] = prev_ties[k]
+				elif typeof(v) == TYPE_BOOL:
 					next_ties[k] = v
 				else:
 					problems.append("preferences.json: ties %s must be true or false (got %s)" % [k, _fmt_value(v)])
@@ -311,7 +320,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 		if _tuning_differs(k, prev_trim[k], next_trim[k]):
 			changed.append("trim." + k)
 	for k in DEFAULTS["ties"]:
-		if bool(prev_ties[k]) != bool(next_ties[k]):
+		if prev_ties[k] != next_ties[k]:
 			changed.append("ties." + k)
 	if next_slicers != prev_slicers:
 		changed.append("slicers")

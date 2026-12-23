@@ -54,6 +54,7 @@ func apply_sync(result: Dictionary, rejections: Rejections, status: Status) -> S
 			rejections.on_rejected(op_status, [])
 	check_confirmed_drafts(result.ops, answer.boards)
 	show_answer(answer)
+	pres.ties.drop_answered(result.ops)
 	pres.settle_sync_drafts(pres.document.ops, pres.document.consumed_rects(), result)
 	pres.document.flush_rejections()                         # H264: one resync for every rejection without a wave
 	reconcile()                                                # restore boards hidden by the dropped drafts
@@ -66,6 +67,7 @@ func apply_reload(resp: Dictionary) -> void:
 	_prepare_reload(answer.boards, resp.get("changed", []))
 	check_confirmed_drafts(resp.ops, answer.boards)
 	show_answer(answer)
+	pres.ties.drop_answered(resp.ops)
 	pres.guide_layer.rebuild_guides(pres.document.ops, true)
 	rebuild_history_drawings()
 	pres.apply_context()
@@ -185,7 +187,6 @@ func _show_boards(files: Dictionary) -> void:
 			if bid in pres.waves.op_waves[oid]["bodies"]:
 				pres.waves.attach_wave(oid, node, edges, pres.base_of(node))
 	reconcile()
-	pres.selection_view.show_selection()                  # the selected board may have a new shape
 	var t = pres.m.tools.get(pres.m.tool)
 	if t != null and not t.busy():                   # an idle tool's hover highlight is of the old shape
 		pres.m.overlay.mesh = null; pres.m.overlay_lines.mesh = null
@@ -219,6 +220,7 @@ func reconcile() -> void:
 		node.visible = not replaced.has(String(node.name))
 		node.set_meta("ss_hidden", false)            # apply_context decides Hide and Delete afresh
 	pres.apply_context()
+	pres.selection_view.show_selection()             # the highlight is drawn from the picking data set above (H793)
 
 
 # ---------------- confirmed states (T10) ----------------

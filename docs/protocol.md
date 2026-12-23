@@ -283,7 +283,7 @@ Producer: [worker/serve.py](../worker/serve.py):`on_flush`, `on_bye`, `on_quit`,
 
 All six are unsolicited, worker → window only; there is no matching request or `seq`.
 
-- `export_progress`: `ok: true`, `cmd: "export_progress"`, `what: "3mf" | "web" | "glb"`, `done`, `total` (boards meshed so far, of all), sent to the window that asked while `export_3mf`, `export_web` or `export_glb` runs, before its reply. The window's status bar shows it as an amber bar.
+- `export_progress`: `ok: true`, `cmd: "export_progress"`, `what: "3mf" | "web" | "glb" | "drawing"`, `done`, `total` (boards meshed so far, of all; for `drawing`, different parts drawn so far, of all), sent to the window that asked while `export_3mf`, `export_web`, `export_glb` or a `sync` with `drawing` runs, before its reply. The window's status bar shows it as an amber bar.
 - `saved`: `ok: true`, `cmd: "saved"`, `model: absolute string`, `rev: integer`, sent only to the owner after successful pending save (drives the viewport's quiet 'Saved' indicator, Q22). A model kept as a Napkin Assembly project (its file is `P/.napkin/P.FCStd`) also carries `project`: `{written: string[], removed: string[], set_aside: string[], ms: number}` (paths relative to the project folder `P`: the part files and the Assembly file the worker wrote from the model after that save, part files it removed, and files changed outside Napkin it moved to `P/.napkin/set aside/` before writing), or `{error: string}` when writing them failed; the model itself is saved either way ([worker/project_files.py](../worker/project_files.py):`write_project`).
 
 ```json

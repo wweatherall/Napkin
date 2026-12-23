@@ -5,7 +5,8 @@ Sheet 1 shows the assembly in the model's units (fractional inches when imperial
 dimensioned with its quantity (D05, T462). The views are drawn at the largest standard scale (1:1 ... 1:1000) that
 keeps them and their dimensions on the sheet (T278); the part cards go under them when there is room.
 reads  OUTDIR/views.json, bodies.json, [part_views.json]; the ops, statuses, revision and units from MODEL.FCStd (H249)
-writes OUTDIR/drawing.svg, drawing.pdf (multi-page), drawing.png, cutlist.csv (and <model>_drawing.pdf, <model>_cutlist.csv in DESTDIR when given)"""
+writes OUTDIR/drawing.svg, drawing.pdf (multi-page), drawing.png, cutlist.csv (and <model>_drawing.pdf, <model>_cutlist.csv in DESTDIR when given)
+prints SHEET done/total as the PDF's sheets are written (main.gd fills the bar by it, H793), then one DRAWING: line"""
 import csv
 import json
 import os
@@ -598,7 +599,8 @@ all_sheets = [svg] + cont_sheets + part_sheets
 def write_with_qt(svg_path, pdf_path, png_path):
     """PDF and PNG through Qt's SVG renderer: FreeCAD's own python has it, so the app needs nothing installed
     (H249). Writes all sheets (assembly + unique parts) into a single multi-page PDF."""
-    return write_sheets_with_qt(all_sheets, pdf_path, png_path, W, H, sheets_dir=sheets_dir or None)
+    return write_sheets_with_qt(all_sheets, pdf_path, png_path, W, H, sheets_dir=sheets_dir or None,
+                                progress=lambda done, total: print(f"SHEET {done}/{total}", flush=True))
 
 
 with tempfile.TemporaryDirectory(prefix=".drawing-stage-", dir=out) as stage_dir:

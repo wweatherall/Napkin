@@ -13,7 +13,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `model_files.gd` (H187, H457): settings, last model, output folders, window title, switching models and handling an open refusal, `m.files`; main forwards `SETTINGS` and `_beside_project`.
 - `rejections.gd` (H187, H458): rejection notes and cleanup, `m.rejections`. It marks refused actions and removes
   them with their dependents when a red wave finishes. The forced-rejection test hook belongs to the presenter's draft recorder.
-- `status.gd` (H436): owns the status line text, colours and message priority. An export runs as `export_working(text, fraction)` (amber line, `bar`, the Export button pulses amber through `working_changed`; fraction < 0 slides the bar) until `export_done` (green) or `export_failed` (red); sync lines wait meanwhile (H521). The worker's `export_progress` event (boards meshed) reaches it through `menus.on_export_progress`. Main forwards read access to `ui_sync` for tests.
+- `status.gd` (H436): owns the status line text, colours and message priority. An export runs as `export_working(text, fraction)` (amber line, `bar`, the Export button pulses amber through `working_changed`; fraction < 0 slides the bar) until `export_done` (green) or `export_failed` (red); sync lines wait meanwhile (H521). The worker's `export_progress` event (boards meshed) reaches it through `menus.on_export_progress`. A drawing fills the first half by the parts FreeCAD draws (`drawing_parts`) and the second by the PDF's sheets (`drawing_sheets`, from drawing.py's `SHEET done/total` lines), and slides between them (H793). Main forwards read access to `ui_sync` for tests.
 - `keys.gd` (T75): the keyboard, `m.keys`: shortcuts, tool keys (`m.tool_keys`, from each tool's `TOOL`), Esc, Enter, Delete / Backspace (I48), typed
   characters, Tab / ⌥ for Push/Pull. main's `_input` / `_unhandled_input` stay the entry points (tests call
   `m._unhandled_input`) and hand it key presses.
@@ -47,8 +47,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   `shown_key`, ... The order inside `apply_sync` and `show_answer` is the contract; `test_reconcile.gd` pins it.
   `reconcile()` (H264) squares the screen with the confirmed boards plus the live drafts: a board a live draft
   replaces (Move, Flip) is hidden, every other shown; picking data from the newest live draft of a board, else the
-  board; then `apply_context`. It runs when confirmed boards are shown, after ops are removed (undo, rejection) and in
-  `apply_sync`. An accepted sync first updates the waves, then shows the boards, drops confirmed drafts, removes
+  board; then `apply_context` and the selection's tint, which is drawn from that picking data (H793). It runs when confirmed boards are shown, after ops are removed (undo, rejection) and in
+  `apply_sync`. An accepted sync first updates the waves, then shows the boards, drops the ties its drafts guessed (`ties.drop_answered`) and the confirmed drafts, removes
   rejected ops without waves in one `remove_ops`, and reconciles. Main updates the status and emits `confirmed` afterward.
   `apply_reload` prepares waves, shows the outside save, and redraws guides and profiles.
 - `profiles.gd` (H188): drawn profiles (rectangles, circles, polygons, lines and arcs), `pres.profiles`: owns `rects`

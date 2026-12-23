@@ -2,9 +2,11 @@ extends RefCounted
 ## Tie joint cues (H343, T63, I86): draws a small teal chain at each live tie's joint (I85 LINKED colour)
 ## while the tied board or its target is selected or hovered, plays a short lock-click animation on new ties,
 ## and plays a red crumble when a tie breaks. Drafts first (G01): fits and to-face cuts show a chain at once.
+## At most one chain for a pair of faces; the preference ties.show_chains shows every board's, or none (H793).
+## A draft's ties last until FreeCAD answers its action: a tie the draft guessed and FreeCAD didn't make goes then.
 ##
 ## Owned by presenter.gd (`pres.ties`). Holds live preference tunables `lock_ms` (TIE_LOCK_MS) and
-## `crumble_ms` (TIE_CRUMBLE_MS). Entry points: apply_confirmed, add_draft_tie, forget_draft,
+## `crumble_ms` (TIE_CRUMBLE_MS). Entry points: apply_confirmed, drop_answered, add_draft_tie, forget_draft,
 ## refresh_visibility, step, reset.
 
 const PreferenceDefaults := preload("res://preferences.gd").DEFAULTS["tuning"]
@@ -20,7 +22,7 @@ static var crumble_ms := CRUMBLE_MS
 ## H699 (I125): the preferences' "ties" switches, live; tools send them with each action that can tie (`op.ties`).
 static var switches: Dictionary = preload("res://preferences.gd").DEFAULTS["ties"].duplicate()
 
-const VIEW_ONLY := ["move_preview_chains"]   # switches only the window reads: an op's `ties` never carries them (I126)
+const VIEW_ONLY := ["move_preview_chains", "show_chains"]   # switches only the window reads: an op's `ties` never carries them (I126)
 
 static func op_switches() -> Dictionary:
 	var out := switches.duplicate()
@@ -347,6 +349,7 @@ func add_draft_tie(op_id: String, tie: Dictionary) -> void:
 	entry["board"] = String(tie.get("board", ""))
 	entry["target_board"] = String(tie.get("target_board", ""))
 	_drafts[op_id] = entry
+	refresh_visibility()
 	_orient_node(entry["node"], entry["node"].position, entry["scale_mul"])
 
 
@@ -357,6 +360,13 @@ func forget_draft(op_id: String) -> void:
 		if is_instance_valid(d.get("node")):
 			d["node"].queue_free()
 		_drafts.erase(key)
+
+
+func drop_answered(statuses: Array) -> void:
+	"""FreeCAD answered these actions: its own ties are on screen, so what is left of their drafts was a wrong guess.
+	Kept, they pile up on screen and bend the next Move's draft (H793)."""
+	if _drafts.is_empty(): return
+	for st in statuses: forget_draft(String(st.get("id", "")))
 
 
 func draft_ties() -> Array:
@@ -376,34 +386,59 @@ func _board_active(bid: String) -> bool:
 
 
 func _is_entry_visible(entry: Dictionary) -> bool:
+	if switches.show_chains == "none": return false
 	if entry.get("state", "idle") == "locking":
 		return true
 	var b: String = entry.get("board", "")
 	var tb: String = entry.get("target_board", "")
 	if pres.sel != null and pres.sel.body_deleted.has(b):
 		return false
+	if switches.show_chains == "all":
+		return pres.sel == null or not (pres.sel.is_hidden(b) or pres.sel.is_hidden(tb))
 	return _board_active(b) or _board_active(tb)
 
 
+static func _faces_key(entry: Dictionary) -> String:
+	"""The pair of faces a tie joins: its two boards and the plane they meet in. Two ties on it show one chain."""
+	var pair := [String(entry.get("board", "")), String(entry.get("target_board", ""))]
+	pair.sort()
+	var data: Dictionary = entry.get("data", {})
+	var face = data.get("target_face")
+	var n := _vec3(data.get("normal"))
+	var at: Vector3 = entry.get("point", Vector3.ZERO)
+	if face is Dictionary:
+		if _vec3(face.get("normal")).length_squared() > 1e-12: n = _vec3(face.normal)
+		at = _vec3(face.get("point", at))
+	if n.length_squared() < 1e-12: return "%s|%s" % [pair, at.snapped(Vector3.ONE * 0.1)]
+	n = n.normalized()
+	if n[n.abs().max_axis_index()] < 0.0: n = -n      # the two faces look at each other: one plane, either way round
+	n = n.snapped(Vector3.ONE * 0.001) + Vector3.ZERO
+	return "%s|%s|%.1f" % [pair, n, snappedf(at.dot(n), 0.1) + 0.0]
+
+
 func refresh_visibility() -> void:
-	for tid in _live:
-		var entry: Dictionary = _live[tid]
-		if is_instance_valid(entry.get("node")):
-			entry["node"].visible = _is_entry_visible(entry)
-	for oid in _drafts:
-		var entry: Dictionary = _drafts[oid]
-		if is_instance_valid(entry.get("node")):
-			entry["node"].visible = true
+	var shown := {}
+	for dict in [_live, _drafts]:
+		for k in dict:
+			var entry: Dictionary = dict[k]
+			if not is_instance_valid(entry.get("node")): continue
+			var show := _is_entry_visible(entry)
+			if show:
+				var key := _faces_key(entry)
+				show = not shown.has(key)
+				shown[key] = true
+			entry["node"].visible = show
 
 
 func step(delta: float) -> void:
 	# Check hover / selection changes every frame so hover cues respond immediately.
 	if pres.sel != null:
-		var vis_key := "%s|%s" % [pres.sel.hover_body, ",".join(PackedStringArray(pres.sel.selection))]
+		var vis_key := "%s|%s|%s" % [switches.show_chains, pres.sel.hover_body, ",".join(PackedStringArray(pres.sel.selection))]
 		if vis_key != _last_vis_key:
 			_last_vis_key = vis_key
 			refresh_visibility()
 
+	var settled := false
 	for dict in [_live, _drafts]:
 		for k in dict:
 			var entry: Dictionary = dict[k]
@@ -414,8 +449,8 @@ func step(delta: float) -> void:
 				_apply_lock_pose(entry, t)
 				if t >= 1.0:
 					entry["state"] = "idle"
-					if dict == _live and is_instance_valid(entry.get("node")):
-						entry["node"].visible = _is_entry_visible(entry)
+					settled = true
+	if settled: refresh_visibility()
 
 	var keep: Array = []
 	for c in _crumbles:
