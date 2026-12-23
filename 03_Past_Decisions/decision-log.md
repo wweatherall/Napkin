@@ -528,6 +528,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T560 | The Trim panel gets out of the way; 1-3/4 inch is read right; zoom to fit | On the board (H787) |
 | T561 | Joined pulls and second tenons on a rail's ends | On the board (H788) |
 | T563 | Explore with William: link any size of one part to any size of another through a formul... | Open |
+| T564 | A Trim on one board of a row is refused as splitting it in two, though the extra piece ... | Open |
 
 ## Tunables
 
