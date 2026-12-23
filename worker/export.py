@@ -41,7 +41,7 @@ def _vec_to_world(model, obj, v):
 
 
 def fillets_of(model, obj):
-    """Each live PartDesign::Fillet / PartDesign::Chamfer edge on a board, in world mm (H393).
+    """Each live fillet, chamfer and profile edge on a board, in world mm (H393): what a second pick there resizes.
     Reads each edge from its feature's Base[0] shape so the viewport has the exact pre-fillet edge geometry,
     adjacent face normals/widths, and current radius/size even after moves, property_edit, or FreeCAD edits."""
     dfn = model.definition(obj)
@@ -51,16 +51,23 @@ def fillets_of(model, obj):
     own = [(f, model.outside_edit_frame(f)) for f in model.outside_edits_on(obj)]
     shared = [(f, None) for f in getattr(dfn, "Group", []) if not is_outside_edit(f)]
     for f, frame in shared + own:
-        if not f.TypeId.endswith(("::Fillet", "::Chamfer")) or f.Name in later:
+        if f.Name in later:
+            continue
+        shown = model.edge_cuts_shown(f, obj)
+        if shown is None and not f.TypeId.endswith(("::Fillet", "::Chamfer")):
             continue
         base = getattr(f, "Base", None)
-        if f.TypeId.startswith("Part::"):
+        if shown:
+            base = (f, shown[2])
+        elif f.TypeId.startswith("Part::"):
             base = (base, [f"Edge{e[0]}" for e in f.Edges])
         if not base or not base[0] or Part.getShape(base[0]).isNull():
             continue
-        bshape = base[0].Shape if f.TypeId.startswith("PartDesign::") else Part.getShape(base[0])
+        bshape = shown[1] if shown else base[0].Shape if f.TypeId.startswith("PartDesign::") else Part.getShape(base[0])
         is_fillet = f.TypeId.endswith("::Fillet")
-        if f.TypeId.startswith("Part::"):
+        if shown:
+            meta = {"feature": f.Name, **shown[0]}
+        elif f.TypeId.startswith("Part::"):
             _, d1, d2 = f.Edges[0]
             meta = {"feature": f.Name, "kind": "fillet", "radius": round(d1, 4)} if is_fillet else {
                 "feature": f.Name, "kind": "chamfer", "size": round(d1, 4), "chamfer_kind": "equal", "flip": False}
@@ -88,12 +95,18 @@ def fillets_of(model, obj):
 
         def world_dir(v):
             return _vec_to_world(model, obj, v) if frame is None else frame.Rotation.multVec(v)
+        if "ride" in meta:
+            ride = world_dir(meta["ride"])
+            meta["ride"] = [round(x / ride.Length, 6) for x in ride]
         for en in base[1]:
+            stretch = None
+            if not isinstance(en, str):                 # a stopped cut's stretch of its edge
+                stretch, en = en, next(iter(model._resolve_local_edges(bshape, [en])), "")
             try:
                 edge = bshape.getElement(en)
             except Exception:
                 continue
-            we = world(edge)
+            we = world(edge if stretch is None else Part.makeLine(*stretch))
             if len(we.Vertexes) >= 2:
                 pa, pb = we.Vertexes[0].Point, we.Vertexes[-1].Point
             else:

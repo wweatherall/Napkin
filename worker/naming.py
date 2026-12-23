@@ -102,7 +102,7 @@ def step_of(feat, index):
     if getattr(feat, "SSChamferToPoint", False):
         label = "Chamfer to a point"
     elif getattr(feat, "SSStopped", False):
-        label = "Stopped chamfer" if feat.SSStopKind == "chamfer" else "Stopped fillet"
+        label = f"Stopped {feat.SSStopKind}"
         detail, mm = "length {0}", [_length(feat.Length)]
     elif t == "PartDesign::Pad":
         mm = [_length(feat.Length)]

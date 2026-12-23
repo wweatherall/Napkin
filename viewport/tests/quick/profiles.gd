@@ -6,6 +6,7 @@ extends RefCounted
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
 const Library := preload("res://profile_library.gd")
+const HoleChecks := preload("res://tests/quick/hole_tool.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
@@ -99,8 +100,86 @@ func run() -> void:
 	m.menus.pick_variant("fillet", "fillet")
 	m.set_tool("select")
 
+	await _shared_steps()
 	await _pocket_steps()
 	await _editor_steps()
+
+
+func _shared_steps() -> void:
+	"""T552: a profile stops between boards, is picked again to resize it, and goes on one copy of a row from outside, as a
+	fillet and a chamfer do; a stopped chamfer is picked again too."""
+	await harness._fresh("profiles between", harness._plank(1, Vector3.ZERO, Vector3(80, 20, 400))
+		+ harness._plank(2, Vector3(80, 0, 40), Vector3(200, 20, 60))
+		+ harness._plank(3, Vector3(80, 0, 300), Vector3(200, 20, 60)))
+	await harness._view(Vector3(40, 10, 200), -20, -45, 1.5)
+	var tool = m.tools["fillet"]
+	var stile := harness.id("b1")
+	var whole: float = harness._bodies()[stile]["volume_mm3"]
+	m.menus.pick_variant("fillet", "profile_cut")
+	m.ui._profile_row.get_node("Profile cove").pressed.emit()
+	await harness._frames(2)
+	var strips := [m.ui._profile_strip.get_global_rect(), m.ui._option_strip.get_global_rect()]
+	harness._ok("the profiles and the runs both show, neither over the other", m.ui._option_strip.visible and not strips[0].intersects(strips[1])
+		and m.ui.option_button("run", "tangent") == null, strips)
+	m.ui.option_button("run", "between").pressed.emit()
+	await harness._click_at(Vector3(80, 0, 200))
+	harness._ok("a profile between boards stops at the two rails", tool.stops.size() == 2, tool.stops)
+	m.rejections.last_reject_note = ""
+	m.doc.test_delay_ms = 400
+	await harness._type("6\n")
+	var op: Dictionary = m.doc.ops.back()
+	var drafted := whole - HoleChecks._volume(m.pres.body_tris[stile])
+	harness._ok("typing 6 sends one profile_cut tied to both", op.get("type") == "profile_cut" and op.has("stop_start_face") and op.has("stop_end_face"), op)
+	await harness._frames(1)
+	await harness._shot("profiles_between_draft")
+	await harness._wait_wave()
+	var cut := func(): return whole - float(harness._bodies()[stile]["volume_mm3"])
+	harness._ok("the draft and FreeCAD both cut a 6 mm cove 200 mm long", m.rejections.last_reject_note == "" and absf(cut.call() - PI * 9.0 * 200.0) < 1.0
+		and absf(drafted - cut.call()) < 60.0, [m.rejections.last_reject_note, drafted, cut.call()])
+
+	await harness._click_at(Vector3(80 - 6.0 * sqrt(0.5), 6.0 * sqrt(0.5), 200))
+	harness._ok("the stopped profile is picked again as itself", tool.rows.size() == 1 and String(tool.rows[0].label).begins_with("Cove profile")
+		and tool.rows[0].edges[0].has("existing"), tool.rows)
+	await harness._type("10\n")
+	await harness._wait_wave()
+	harness._ok("it takes the new size between the same stops", m.rejections.last_reject_note == "" and absf(cut.call() - PI * 25.0 * 200.0) < 1.0,
+		[m.rejections.last_reject_note, cut.call()])
+	m.undo(); await harness._wait_wave()
+	m.undo(); await harness._wait_wave()
+
+	m.menus.pick_variant("fillet", "chamfer")
+	await harness._click_at(Vector3(80, 0, 200))
+	await harness._type("6\n")
+	await harness._wait_wave()
+	await harness._click_at(Vector3(77, 3, 200))
+	harness._ok("a stopped chamfer is picked again", tool.rows.size() == 1 and tool.rows[0].edges[0].has("existing"), tool.rows)
+	await harness._type("10\n")
+	await harness._wait_wave()
+	harness._ok("and takes the new size between the same stops", m.rejections.last_reject_note == "" and absf(cut.call() - 50.0 * 200.0) < 1.0,
+		[m.rejections.last_reject_note, cut.call()])
+	tool.reset()
+	tool.set_run("tangent")
+
+	await harness._fresh("profiles on one copy", harness._plank(1, Vector3.ZERO, Vector3(200, 60, 20))
+		+ [{"id": "row", "type": "move", "targets": ["b1"], "vector": [0, 150, 0], "copy": true, "count": 2, "new_ids": ["c2", "c3"]}])
+	await harness._view(Vector3(100, 150, 10), -20, -45, 1.2)
+	m.menus.pick_variant("fillet", "profile_cut")
+	m.rejections.last_reject_note = ""
+	await harness._click_at(Vector3(100, 150, 20))
+	await harness._type("8\n")
+	op = m.doc.ops.back()
+	await harness._wait_wave()
+	var left := ["b1", "c2", "c3"].map(func(b): return roundf(240000.0 - float(harness._bodies()[harness.id(b)]["volume_mm3"])))
+	harness._ok("from outside a row a profile goes on the copy picked alone", op.get("outside", false) and m.rejections.last_reject_note == ""
+		and left == [0.0, roundf(PI * 16.0 * 200.0), 0.0], [m.rejections.last_reject_note, left, op])
+	await harness._click_at(Vector3(100, 150 + 8.0 * sqrt(0.5), 20 - 8.0 * sqrt(0.5)))
+	await harness._type("4\n")
+	await harness._wait_wave()
+	left = ["b1", "c2", "c3"].map(func(b): return roundf(240000.0 - float(harness._bodies()[harness.id(b)]["volume_mm3"])))
+	harness._ok("picked again, it alone takes the new size", m.rejections.last_reject_note == "" and left == [0.0, roundf(PI * 4.0 * 200.0), 0.0],
+		[m.rejections.last_reject_note, left])
+	m.menus.pick_variant("fillet", "fillet")
+	m.set_tool("select")
 
 
 func _pocket_steps() -> void:

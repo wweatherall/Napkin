@@ -1,5 +1,6 @@
 """What an edge tool cuts (T552): the shape of a fillet or a chamfer, apart from the steps every edge tool shares
 (fillet.py: the edges, one copy or all, a resize of the same edges, under the screw holes, the stops between boards).
+A router profile is the third shape (profiles.py `Drawn`): it has a `section` too, and FreeCAD sweeps it.
 
 Each shape answers the same questions, given the model `m` for its geometry helpers:
 - `feature`, `Name`: the FreeCAD dress-up that makes it on whole edges; `what`, `verb`: its words in a refusal.
@@ -10,12 +11,15 @@ Each shape answers the same questions, given the model `m` for its geometry help
 - `put(feature, flip)`: set the dress-up's own sizes and label.
 - `setbacks(m, solid, name)`: how far it reaches across the two faces beside an edge, as Part::Fillet and Part::Chamfer
   take them.
-- `section(faces)`: the corner it cuts away, across an edge between two flat faces: (reach on the first face, reach on
-  the second, the centre of the arc between their ends or None for a straight line), from the edge. A cut that stops
-  along the edge pushes this section (H717)."""
+- `kept`: what the step remembers that its sketch doesn't say: a profile's name and sizes, as JSON.
+- `section(faces, fr)`: the corner it cuts away, across an edge between two flat faces: (a, b, across). `a` and `b` reach
+  from the edge along the first and the second face; `across(pa, pb)` draws the line between their ends in a sketch, the
+  edge at its origin. A cut that stops along the edge pushes this section (H717). `fr` is world -> the board's frame."""
 import math
 
-from common import OpError
+import Sketcher
+
+from common import App, OpError, Part, TOL, V
 
 
 def _mm(x):
@@ -37,8 +41,49 @@ def face_turn(faces):
     return math.acos(max(-1.0, min(1.0, faces[0]["normal"].dot(faces[1]["normal"]))))
 
 
+def straight(pa, pb):
+    return [Part.LineSegment(pa, pb)]
+
+
+def draw_section(sketch, along, a, b, across):
+    """Draw a section (`section` above) in `sketch`, which looks back along the edge; returns the sketch's rotation. The
+    two legs from the edge are its first and last lines: a mitre reads them (fillet.py `_mitre_profile`)."""
+    rotation = App.Rotation(V(0, 0, 1), -along)
+
+    def flat(v):
+        v = rotation.inverted().multVec(v)
+        return V(v.x, v.y, 0)
+
+    corner, pa, pb = V(), flat(a), flat(b)
+    sketch.addGeometry([Part.LineSegment(corner, pa), *across(pa, pb), Part.LineSegment(pb, corner)], False)
+    lines = sketch.Geometry
+    joins = []
+    for i, line in enumerate(lines):
+        n = (i + 1) % len(lines)
+        ends = [(m, k) for m, p in ((1, line.StartPoint), (2, line.EndPoint))
+                for k, q in ((1, lines[n].StartPoint), (2, lines[n].EndPoint)) if (p - q).Length < TOL]
+        if ends:
+            joins.append(Sketcher.Constraint("Coincident", i, ends[-1][0], n, ends[-1][1]))
+    sketch.addConstraint(joins)
+    return rotation
+
+
+def drawn_section(sketch, kind, profile=""):
+    """A section `draw_section` drew, as the window is told it for a resize: its sizes as they are in the sketch now."""
+    lines = sketch.Geometry
+    width, depth = lines[0].EndPoint.Length, lines[-1].StartPoint.Length
+    if kind == "fillet":
+        return {"kind": "fillet", "radius": round(next(g.Radius for g in lines if hasattr(g, "Radius")), 4)}
+    if kind != "chamfer":
+        return {"kind": "profile", "name": profile, "width": round(width, 4), "depth": round(depth, 4), "additive": False}
+    even = abs(width - depth) < 1e-6
+    return {"kind": "chamfer", "size": round(width, 4), "chamfer_kind": "equal" if even else "distances", "flip": False,
+            **({} if even else {"size2": round(depth, 4)})}
+
+
 class Round:
     what, verb, Name, feature = "fillet", "round", "Fillet", "PartDesign::Fillet"
+    kept = ""
 
     def __init__(self, radius):
         self.radius = float(radius)
@@ -69,14 +114,26 @@ class Round:
     def setbacks(self, m, solid, name):
         return self.radius, self.radius
 
-    def section(self, faces):
+    def section(self, faces, fr):
         reach = self.radius * math.tan(face_turn(faces) * 0.5)
-        a = faces[0]["into"] * reach
-        return a, faces[1]["into"] * reach, a - faces[0]["normal"] * self.radius
+        return faces[0]["into"] * reach, faces[1]["into"] * reach, self._arc
+
+    @staticmethod
+    def _arc(pa, pb):
+        """The arc that meets both faces smoothly, drawn anticlockwise: Sketcher twists one drawn the other way."""
+        c = (pa + pb) * (pa.dot(pa) / (pa.dot(pa) + pa.dot(pb)))
+        if (c - pa).Length < TOL or (c - pb).Length < TOL:
+            raise OpError("cannot build a stopped fillet profile on that corner")
+        start, end = (math.atan2(p.y - c.y, p.x - c.x) for p in (pa, pb))
+        sweep = (end - start) % (2 * math.pi)
+        if sweep > math.pi:
+            start, sweep = end, 2 * math.pi - sweep
+        return [Part.ArcOfCircle(Part.Circle(c, V(0, 0, 1), (pa - c).Length), start, start + sweep)]
 
 
 class Bevel:
     what, verb, Name, feature = "chamfer", "chamfer", "Chamfer", "PartDesign::Chamfer"
+    kept = ""
 
     def __init__(self, size, size2=None, angle=None, flip=False):
         self.size, self.size2, self.angle, self.flip = float(size), size2, angle, flip
@@ -130,11 +187,11 @@ class Bevel:
         pair = (self.size, self.size if self.even else self._other(m, solid, [name]))
         return pair[::-1] if True in self.sides(m, solid, [name]) else pair
 
-    def section(self, faces):
+    def section(self, faces, fr):
         first, second = self.size, self._second(faces)
         if self.flip:
             first, second = second, first
-        return faces[0]["into"] * first, faces[1]["into"] * second, None
+        return faces[0]["into"] * first, faces[1]["into"] * second, straight
 
 
 def shape_of_op(op):

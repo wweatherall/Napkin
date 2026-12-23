@@ -63,12 +63,23 @@ func profiling() -> bool:
 	return profile != ""
 
 
+func _stoppable() -> bool:
+	"""Whether this variant can stop between boards: all but Profile add, which fills a corner end to end."""
+	return profile != "add"
+
+
+func _word() -> String:
+	return "profile" if profiling() else ("chamfer" if chamfer else "fillet")
+
+
 func _title() -> String:
 	return {"cut": "Profile cut", "add": "Profile add"}.get(profile, "Chamfer" if chamfer else "Fillet")
 
 
 func hint() -> String:
 	if profiling():
+		if stop_mode:
+			return "Stopped profile: %s" % _stop_hint()
 		return "%s (%s): click edges or faces to list them (double-click: the whole board), type a size (8) or width,depth (12,8) and Return. Rides the %s face; Tab for the %s. Pick the profile at the top right. Esc clears the list" % [
 			_title(), profile_names[profile].capitalize(), "other" if flip else "upper", "upper" if flip else "other"]
 	if chamfer:
@@ -107,7 +118,7 @@ func tip() -> String:
 
 
 func edits_from_outside() -> bool:
-	return not profiling() and _on_one_copy(_unique_edges())
+	return _on_one_copy(_unique_edges())
 
 
 func _on_one_copy(edges: Array) -> bool:
@@ -239,6 +250,8 @@ func _edge_row(e: Dictionary) -> Dictionary:
 	if e.has("existing"):
 		var fe: Dictionary = e.existing
 		edge_ref["existing"] = fe
+		if fe.get("kind") == "profile":
+			return _profile_row(e.body, fe)
 		if fe.get("kind", "fillet") == "fillet":
 			label = "Rounded edge of %s, %s" % [ctx.model.board_name(e.body), ctx.ui.format_length(float(fe.get("radius", 0.0)))]
 		else:
@@ -252,6 +265,20 @@ func _edge_row(e: Dictionary) -> Dictionary:
 				label = "Chamfered edge of %s, %s" % [ctx.model.board_name(e.body), sz]
 	return {"label": label, "kind": "edge",
 		"key": e.body + ":" + str(Geo.edge_key(a, b)), "edges": [edge_ref]}
+
+
+func _profile_row(body: String, fe: Dictionary) -> Dictionary:
+	"""A profile already on the board: every edge it runs along, which the next size resizes together."""
+	var edges := []
+	for other in ctx.model.fillets(body):
+		if other.get("feature") != fe.feature: continue
+		var at := Vector3(other.a[0], other.a[1], other.a[2])
+		edges.append({"body": body, "a": at, "b": Vector3(other.b[0], other.b[1], other.b[2]), "existing": other,
+			"face": {"body": body, "normal": Vector3(other.ride[0], other.ride[1], other.ride[2]), "point": at}})
+	var width := ctx.ui.format_length(float(fe.width))
+	var size := width if is_equal_approx(float(fe.width), float(fe.depth)) else "%s × %s" % [width, ctx.ui.format_length(float(fe.depth))]
+	return {"label": "%s profile of %s, %s" % [String(fe.name).capitalize(), ctx.model.board_name(body), size], "kind": "edge",
+		"key": "%s:%s" % [body, fe.feature], "edges": edges}
 
 
 func _face_row(f: Dictionary) -> Dictionary:
@@ -347,16 +374,17 @@ func _show_strip() -> void:
 		if chamfer and not stop_mode:
 			groups.append({"key": "chamfer", "options": [
 				{"id": "point", "text": "To a point", "tip": "Chamfer one edge across the full width of its narrower face"}]})
-		if not profiling():
-			groups.append({"key": "run", "current": current_run(), "options": [
-				{"id": "edge", "text": "Edge", "tip": "The one edge under the pointer, end to end"},
+		if _stoppable():
+			var runs := [{"id": "edge", "text": "Edge", "tip": "The one edge under the pointer, end to end"},
 				{"id": "tangent", "text": "Tangent run", "tip": "That edge and every edge tangent to it, on through roundings"},
-				{"id": "between", "text": "Between boards", "tip": "From the click out to where another board's face meets the edge, each way"}]})
+				{"id": "between", "text": "Between boards", "tip": "From the click out to where another board's face meets the edge, each way"}]
+			if profiling(): runs.remove_at(1)
+			groups.append({"key": "run", "current": "edge" if profiling() and current_run() == "tangent" else current_run(), "options": runs})
 		if _picking_stops():
 			groups.append({"key": "stop_distance", "current": "on" if typing_stop else "", "options": [
 				{"id": "on", "text": "Stop distance", "tip": "Type the next stop distance measured from the marked start of the edge"}]})
 		var options := [groups] if not groups.is_empty() else []
-		ctx.ui.option_strip("Chamfer" if chamfer else "Fillet", options, _strip_action)
+		ctx.ui.option_strip(_title(), options, _strip_action)
 	if not profiling() or not active:
 		ctx.ui.profile_strip([], "", Callable(), Callable(), false, Callable())
 		return
@@ -434,6 +462,9 @@ func _segments(row: Dictionary) -> PackedVector3Array:
 
 func _old_setbacks(fe: Dictionary, info: Dictionary) -> Array:
 	"""How far along info.faces[0] and info.faces[1] an existing fillet or chamfer reaches."""
+	if fe.get("kind") == "profile":
+		var rides_0 := Vector3(info.faces[0].normal).dot(Vector3(fe.ride[0], fe.ride[1], fe.ride[2])) > 0.99
+		return [float(fe.width), float(fe.depth)] if rides_0 else [float(fe.depth), float(fe.width)]
 	if fe.get("kind", "fillet") == "fillet":
 		var s := _setback(info, float(fe.get("radius", 0.0)))
 		return [s, s]
@@ -449,7 +480,7 @@ func _old_setbacks(fe: Dictionary, info: Dictionary) -> Array:
 	return [sz, other] if first_is_0 else [other, sz]
 
 
-func _existing_info(fe: Dictionary) -> Dictionary:
+func _existing_info(fe: Dictionary, body := "") -> Dictionary:
 	"""Edge info built from FreeCAD's pre-fillet faces exported in bodies.json (H393)."""
 	if not fe.has("faces") or fe.faces.size() != 2: return {}
 	var a := Vector3(fe.a[0], fe.a[1], fe.a[2])
@@ -459,25 +490,35 @@ func _existing_info(fe: Dictionary) -> Dictionary:
 	var faces := []
 	for f in fe.faces:
 		faces.append({"normal": Vector3(f.normal[0], f.normal[1], f.normal[2]).normalized(),
-			"into": Vector3(f.into[0], f.into[1], f.into[2]).normalized(), "width": float(f.width)})
+			"into": Vector3(f.into[0], f.into[1], f.into[2]).normalized(), "width": float(f.width), "curved": false})
 	var ri := 0 if _reference_is_first(faces[0].normal, faces[1].normal) else 1
+	if fe.get("kind") == "profile":              # it goes on riding the face it rides; Tab takes the other
+		for f in faces:
+			f["ref"] = {"body": body, "normal": f.normal, "point": (a + b) * 0.5 + Vector3(f.into) * minf(1.0, f.width * 0.5)}
+		var rides_0 := Vector3(faces[0].normal).dot(Vector3(fe.ride[0], fe.ride[1], fe.ride[2])) > 0.99
+		ri = 0 if rides_0 != flip else 1
 	return {"along": (b - a) / length, "length": length, "faces": faces, "ref": ri}
 
 
 func _existing_edge_at(body: String, hit: Dictionary) -> Dictionary:
 	"""If `hit` lies on an already-rounded or chamfered corner of `body`, return its {body, a, b, existing}."""
-	if profiling(): return {}
 	var p := Vector3(hit.point)
 	var hn := Vector3(hit.normal).normalized()
 	var best := {}
 	var best_d := INF
 	for fe in ctx.model.fillets(body):
+		if (fe.get("kind") == "profile") != profiling() or (profiling() and bool(fe.additive) != (profile == "add")): continue
 		var a := Vector3(fe.a[0], fe.a[1], fe.a[2])
 		var b := Vector3(fe.b[0], fe.b[1], fe.b[2])
 		var q := Geometry3D.get_closest_point_to_segment(p, a, b)
 		var d := p.distance_to(q)
-		var info := _existing_info(fe)
-		if not info.is_empty():
+		if absf((p - q).dot((b - a).normalized())) > 0.35: continue       # past the end of a stopped cut
+		var info := _existing_info(fe, body)
+		if profiling() and not info.is_empty():
+			if _on_profile(fe, info, p - q, hn) and d < best_d:
+				best_d = d
+				best = {"body": body, "a": a, "b": b, "existing": fe}
+		elif not info.is_empty():
 			var n0: Vector3 = info.faces[0].normal
 			var n1: Vector3 = info.faces[1].normal
 			if hn.dot(n0) >= 0.995 or hn.dot(n1) >= 0.995: continue
@@ -490,11 +531,24 @@ func _existing_edge_at(body: String, hit: Dictionary) -> Dictionary:
 				best_d = d
 				best = {"body": body, "a": a, "b": b, "existing": fe}
 		else:
-			var r := float(fe.get("radius", fe.get("size", 0.0)))
+			var r := float(fe.get("radius", fe.get("size", maxf(fe.get("width", 0.0), fe.get("depth", 0.0)))))
 			if d <= r * 1.2 + 0.5 and d < best_d:
 				best_d = d
 				best = {"body": body, "a": a, "b": b, "existing": fe}
 	return best
+
+
+func _on_profile(fe: Dictionary, info: Dictionary, from_edge: Vector3, normal: Vector3) -> bool:
+	"""Whether a point (seen from its edge) is on a profile's own surface: in its width x depth square, and not on what is
+	left of the two faces beside the edge."""
+	var ri := 0 if Vector3(info.faces[0].normal).dot(Vector3(fe.ride[0], fe.ride[1], fe.ride[2])) > 0.99 else 1
+	var across: Vector3 = info.faces[ri].into
+	var down: Vector3 = info.faces[1 - ri].into
+	if not fe.additive and not _convex(info): down = -Vector3(info.faces[ri].normal)
+	var x := from_edge.dot(across)
+	var y := from_edge.dot(down)
+	if x < -0.05 or y < -0.05 or x > float(fe.width) + 0.05 or y > float(fe.depth) + 0.05: return false
+	return not (y < 0.05 and normal.dot(info.faces[ri].normal) > 0.995) and not (x < 0.05 and normal.dot(info.faces[1 - ri].normal) > 0.995)
 
 
 func _pick(screen: Vector2) -> Dictionary:
@@ -607,14 +661,14 @@ func _typed(txt: String) -> void:
 	if not (r > 0.0) or (spec.has("size2") and not (spec.size2 > 0.0)):
 		ctx.ui.show_rejection("%s: the %s must be more than zero" % [name, "size" if profiling() else ("distance" if chamfer else "radius")])
 		return
-	if profiling():
-		_typed_profile(spec)
-		return
 	if spec.has("angle") and not (spec.angle > 0.0 and spec.angle < 90.0):
 		ctx.ui.show_rejection("Chamfer: the angle must be between 0 and 90 degrees")
 		return
 	if stop_mode and not stops.is_empty():
 		_typed_stopped(spec)
+		return
+	if profiling():
+		_typed_profile(spec)
 		return
 	var edges := _unique_edges()
 	var fits := []
@@ -659,7 +713,8 @@ func _typed(txt: String) -> void:
 	else:
 		action = {"type": "fillet", "targets": targets, "radius": r}
 	if _on_one_copy(edges): action["outside"] = true
-	if ctx.document.append(action, {} if verify_only else _edge_prediction(fits, spec)).is_empty(): return
+	var drawn := not verify_only and not fits.any(func(e): return e.get("existing", {}).get("stopped", false))
+	if ctx.document.append(action, _edge_prediction(fits, spec) if drawn else {}).is_empty(): return
 	last_size[_size_key()] = r
 	reset()
 	if not verify_only and not notes.is_empty():
@@ -710,7 +765,7 @@ func set_run(id: String) -> void:
 	stop_mode = false
 	_sync_stop()
 	if ctx == null: return
-	if id == "between" and not stop_mode and not profiling() and not rows.is_empty():
+	if id == "between" and not stop_mode and _stoppable() and not rows.is_empty():
 		ctx.ui.show_rejection("Between boards works on one straight edge: this list keeps its edges whole")
 	ctx.view.clear_preview()
 	ctx.view.clear_see_through()
@@ -720,8 +775,9 @@ func set_run(id: String) -> void:
 
 func _sync_stop() -> void:
 	"""Between boards is the stop picking of H717: on while that run is chosen and the list is empty or one edge."""
-	var want: bool = current_run() == "between" and not profiling() \
-		and (rows.is_empty() or (rows.size() == 1 and rows[0].kind == "edge" and rows[0].edges.size() == 1))
+	var want: bool = current_run() == "between" and _stoppable() \
+		and (rows.is_empty() or (rows.size() == 1 and rows[0].kind == "edge" and rows[0].edges.size() == 1
+			and not rows[0].edges[0].has("existing")))
 	if want == stop_mode: return
 	stop_mode = want
 	typing_stop = false
@@ -880,7 +936,7 @@ func _run_lines(edge: Dictionary, screen: Vector2) -> PackedVector3Array:
 
 
 func _picking_stops() -> bool:
-	return stop_mode and not profiling() and rows.size() == 1 and rows[0].kind == "edge" and rows[0].edges.size() == 1
+	return stop_mode and _stoppable() and rows.size() == 1 and rows[0].kind == "edge" and rows[0].edges.size() == 1
 
 
 func add_stop_at_point(point: Vector3, face: Dictionary = {}) -> bool:
@@ -984,15 +1040,15 @@ func _show_stop_lines() -> void:
 func _typed_stopped(spec: Dictionary) -> void:
 	var name := _title()
 	if not _picking_stops():
-		ctx.ui.show_rejection("Pick one straight edge for a stopped %s" % ("chamfer" if chamfer else "fillet"))
+		ctx.ui.show_rejection("Pick one straight edge for a stopped %s" % _word())
 		return
 	if stops.is_empty():
-		ctx.ui.show_rejection("Stopped %s: click at least one stop point along the edge first" % ("chamfer" if chamfer else "fillet"))
+		ctx.ui.show_rejection("Stopped %s: click at least one stop point along the edge first" % _word())
 		return
 	var edge: Dictionary = rows[0].edges[0]
 	var info := _edge_info(edge)
 	if edge.has("existing") or info.is_empty() or not _convex(info) or info.faces.any(func(f): return f.curved):
-		ctx.ui.show_rejection("A stopped %s needs a straight outside edge between two flat faces" % ("chamfer" if chamfer else "fillet"))
+		ctx.ui.show_rejection("A stopped %s needs a straight outside edge between two flat faces" % _word())
 		return
 	var a: Vector3 = edge.a
 	var b: Vector3 = edge.b
@@ -1010,12 +1066,14 @@ func _typed_stopped(spec: Dictionary) -> void:
 			s0 = only_stop
 			s1 = {"point": b, "t": float(info.length), "face": {}}
 	if float(s1.t) - float(s0.t) <= 0.01:
-		ctx.ui.show_rejection("Stopped %s: the stopped section has no length" % ("chamfer" if chamfer else "fillet"))
+		ctx.ui.show_rejection("Stopped %s: the stopped section has no length" % _word())
 		return
 	var target := {"body": edge.body, "a": Geo.arr3(a), "b": Geo.arr3(b)}
 	var r: float = spec.size
 	var action: Dictionary
-	if chamfer:
+	if profiling():
+		action = _profile_op(info.faces[info.ref].ref, [target], spec)
+	elif chamfer:
 		action = {"type": "chamfer", "targets": [target], "size": r}
 		if spec.has("size2"): action.merge({"kind": "distances", "size2": spec.size2})
 		if spec.has("angle"): action.merge({"kind": "angle", "size2": spec.angle})
@@ -1047,16 +1105,20 @@ func _stopped_prediction(edge: Dictionary, info: Dictionary, spec: Dictionary, p
 	var ss := _setbacks(seg_info, spec)
 	var it := {"a": p0, "info": seg_info, "s": ss[0], "s1": ss[1]}
 	var tris := ctx.model.triangles(edge.body)
+	if profiling():
+		if absf(info.faces[0].normal.dot(info.faces[1].normal)) > 0.01: return {}
+		var stop_ends := [{"kind": "cap" if p0.distance_to(edge.a) < 0.01 else "stop"}, {"kind": "cap" if p1.distance_to(edge.b) < 0.01 else "stop"}]
+		it.merge({"ri": info.ref, "w": ss[info.ref], "d": ss[1 - info.ref], "bearing": false})
+		tris = _cut(tris, it)
+		_append_reversed(tris, _profile_strip(it, stop_ends, Library.points(_entry().segments), false))
+		return _draft([edge.body], tris, (p0 + p1) * 0.5)
 	var dot_n: float = info.faces[0].normal.dot(info.faces[1].normal)
 	if dot_n <= -0.999 or float(ss[0]) <= 0.0 or float(ss[1]) <= 0.0: return {}
 	var actual_ends := [p0.distance_to(edge.a) < 0.01, p1.distance_to(edge.b) < 0.01]
 	var ends := [{"kind": "cap" if actual_ends[0] else "stop"}, {"kind": "cap" if actual_ends[1] else "stop"}]
 	tris = _cut(tris, it) if absf(dot_n) <= 0.01 else _cut_oblique(tris, it)
-	# Confirmed mesh triangles are clockwise from outside. Wind each new surface to match.
 	if chamfer:
-		var bevel := _bevel(it, ends)
-		for i in range(0, bevel.size(), 3):
-			tris.append_array([bevel[i], bevel[i + 2], bevel[i + 1]])
+		_append_reversed(tris, _bevel(it, ends))
 	else:
 		var strip := _strip(it, spec.size, [{"kind": "stop"}, {"kind": "stop"}])
 		var centre_line := p0 + _centre_offset(it, spec.size)
@@ -1078,9 +1140,13 @@ func _stopped_prediction(edge: Dictionary, info: Dictionary, spec: Dictionary, p
 				var a: Vector3 = centre + Vector3(info.faces[0].normal).slerp(info.faces[1].normal, float(k) / ARC_STEPS) * spec.size
 				var b: Vector3 = centre + Vector3(info.faces[0].normal).slerp(info.faces[1].normal, float(k + 1) / ARC_STEPS) * spec.size
 				_facing(tris, fan_origin, a, b, winding)
-	var wave := {"origin": (p0 + p1) * 0.5, "tris": tris,
-		"is_new": false, "bodies": [edge.body], "attach": "drafts"}
-	return {"pieces": [{"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE, "body_id": edge.body, "replace": true}], "wave": wave}
+	return _draft([edge.body], tris, (p0 + p1) * 0.5)
+
+
+static func _append_reversed(tris: PackedVector3Array, added: PackedVector3Array) -> void:
+	"""Adds surfaces wound to face out, turned round: a confirmed mesh's triangles are clockwise from outside."""
+	for i in range(0, added.size(), 3):
+		tris.append_array([added[i], added[i + 2], added[i + 1]])
 
 
 func _to_point(_key: String, _id: String) -> void:
@@ -1143,7 +1209,7 @@ func _edge_info(e: Dictionary) -> Dictionary:
 	the edge), width (how far the face reaches across), curved (a curved face, its normal taken at the edge)}]};
 	{} for a piece of a curve or an odd edge."""
 	if e.has("existing"):
-		return _existing_info(e.existing)
+		return _existing_info(e.existing, e.body)
 	var key := "%s:%s" % [e.body, Geo.edge_key(e.a, e.b)]
 	if _infos != null and _infos.has(key): return _infos[key]
 	var info := _read_edge_info(e)
@@ -1375,6 +1441,7 @@ func _profile_plan(edges: Array, spec: Dictionary) -> Dictionary:
 				continue
 			ref = info.faces[info.ref].ref
 		var gk: String = "%s:%s" % [e.body, str(Geo.arr3(Vector3(ref.normal).snapped(Vector3.ONE * 0.001))) + str(snappedf(Vector3(ref.normal).dot(ref.point), 0.01))]
+		if e.has("existing"): gk += ":" + e.existing.feature        # a profile already there is resized by itself
 		if not groups.has(gk): groups[gk] = {"face": ref, "edges": [], "kinds": {}}
 		groups[gk].edges.append(e)
 		groups[gk].kinds[concave] = true
@@ -1416,6 +1483,15 @@ func _refused_at_pick(new_row_index: int) -> bool:
 	return true
 
 
+func _profile_op(face: Dictionary, targets: Array, spec: Dictionary) -> Dictionary:
+	var entry := _entry()
+	var op := {"type": "profile_" + profile, "face": Geo.face_ref(face.body, face.normal, face.point), "targets": targets,
+		"profile": {"name": entry.name, "segments": entry.segments}}
+	if spec.has("size2"): op.merge({"width": spec.size, "depth": spec.size2})
+	else: op["size"] = spec.size
+	return op
+
+
 func _typed_profile(spec: Dictionary) -> void:
 	var name := _title()
 	var entry := _entry()
@@ -1425,14 +1501,10 @@ func _typed_profile(spec: Dictionary) -> void:
 		return
 	var group_id := ""
 	for g in plan.groups:
-		var body := {"type": "profile_" + ("add" if profile == "add" else "cut"),
-			"face": Geo.face_ref(g.face.body, g.face.normal, g.face.point),
-			"targets": g.edges.map(func(e): return {"body": e.body, "a": Geo.arr3(e.a), "b": Geo.arr3(e.b)}),
-			"profile": {"name": entry.name, "segments": entry.segments}}
-		if spec.has("size2"): body.merge({"width": spec.size, "depth": spec.size2})
-		else: body["size"] = spec.size
+		var body := _profile_op(g.face, g.edges.map(func(e): return {"body": e.body, "a": Geo.arr3(e.a), "b": Geo.arr3(e.b)}), spec)
+		if _on_one_copy(g.edges): body["outside"] = true
 		if group_id != "": body["undo_group"] = group_id
-		var added := ctx.document.append(body, _profile_prediction(g.edges, spec, entry))
+		var added := ctx.document.append(body, {} if g.edges.any(func(e): return e.has("existing")) else _profile_prediction(g.edges, spec, entry))
 		if added.is_empty(): return
 		if group_id == "": group_id = added.id
 	last_size[_size_key()] = spec.size
@@ -1464,11 +1536,14 @@ func _profile_prediction(edges: Array, spec: Dictionary, entry: Dictionary) -> D
 	if profile == "add": curve = Library.reflect(curve)
 	var items := _profile_items(edges, spec)
 	tris = profiled(tris, items, curve, profile == "add")
-	var pieces := [{"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE, "body_id": body, "replace": true}]
 	var first: Dictionary = edges[0]
-	var wave := {"origin": (Vector3(first.a) + Vector3(first.b)) * 0.5, "tris": tris,
-		"is_new": false, "bodies": [body], "attach": "drafts"}
-	return {"pieces": pieces, "wave": wave}
+	return _draft([body], tris, (Vector3(first.a) + Vector3(first.b)) * 0.5)
+
+
+func _draft(bodies: Array, tris: PackedVector3Array, origin: Vector3) -> Dictionary:
+	"""One board's draft: its triangles after the cut, and the wave from where it was cut."""
+	return {"pieces": [{"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE, "body_id": bodies[0], "replace": true}],
+		"wave": {"origin": origin, "tris": tris, "is_new": false, "bodies": bodies, "attach": "drafts"}}
 
 
 static func profiled(tris: PackedVector3Array, items: Array, curve: PackedVector2Array, additive: bool) -> PackedVector3Array:
@@ -1531,15 +1606,16 @@ static func _profile_strip(it: Dictionary, ends: Array, curve: PackedVector2Arra
 		_facing(out, it.a, it.a + down, it.a + down + span, Vector3(f_ride.into))
 		_facing(out, it.a, it.a + down + span, it.a + span, Vector3(f_ride.into))
 	for e in 2:                    # a lone end: what the strip square held that stays (cut) or what the moulding fills (add)
-		if ends[e].kind != "cap": continue
+		if not ends[e].kind in ["cap", "stop"]: continue
 		var at := 0.0 if e == 0 else length
-		var corner_side: bool = additive or it.bearing        # the cap is the moulding, or the cavity's end, not the board left
+		var cavity: bool = it.bearing or ends[e].kind == "stop"
+		var corner_side: bool = additive or cavity            # the cap is the moulding, or the cavity's end, not the board left
 		var poly2 := PackedVector2Array([Vector2(0, 0)]) + curve if corner_side else curve.duplicate()
 		if not corner_side: poly2.append(Vector2(1, 1))
 		var tri := Geometry2D.triangulate_polygon(poly2)
 		for i in range(0, tri.size(), 3):
 			_facing(out, _profile_point(it, poly2[tri[i]], at), _profile_point(it, poly2[tri[i + 1]], at), _profile_point(it, poly2[tri[i + 2]], at),
-				Vector3(it.info.along) * (1.0 if e == 1 else -1.0) * (-1.0 if it.bearing else 1.0))
+				Vector3(it.info.along) * (1.0 if e == 1 else -1.0) * (-1.0 if cavity else 1.0))
 	return out
 
 

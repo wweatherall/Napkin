@@ -1,11 +1,11 @@
 """An edge or a hole worked on one copy, from outside its row or component (I103 (3), A52, A57).
 
-`outside: true` on a `fillet`, `chamfer` or `hole` puts it on the one copy picked, as Push/Pull's `outside` does. Where it
+`outside: true` on a `fillet`, `chamfer`, `hole` or profile puts it on the one copy picked, as Push/Pull's `outside` does. Where it
 goes is the board kind's answer (`BoardRef.outside_mode`):
 - `after_pattern`: a PartDesign feature after the pattern in the row's own Body (A57). `edit_site` is the one place that
   chooses between that and under the pattern, where every copy gets it.
-- `stack`: PartDesign can't reach one copy of a component or of a Draft row, so a Part::Fillet, Part::Chamfer or Part::Cut
-  goes on top of the whole group, in the same stack as an outside cut (`outside_tip`).
+- `stack`: PartDesign can't reach one copy of a component or of a Draft row, so a Part::Fillet, Part::Chamfer, Part::Cut
+  or Part::Fuse goes on top of the whole group, in the same stack as an outside cut (`outside_tip`).
 Each side of a mirrored pair has a stack of its own, on the board it is on. The original's isn't what its mirror reads, so
 the mirror stays plain. On the mirrored side a cutter is made on the original's side, following that board, then reflected
 in the same planes (`reflected_tool`), so it stays with its side when either board or the plane moves.
@@ -24,16 +24,24 @@ from board_kinds import (beside, linear_row_of, mirror_chain, mirror_plane_of, o
                          parent_placement,
                          row_kind)
 from common import Frame, OpError, Part, TOL, V, add_props, board_label, unit, vec
+from edge_shapes import draw_section, drawn_section
 from feature_stack import HOLE
 from naming import set_label
 
 EDIT = "SSOutsideEdit"
 DRESSUPS = ("PartDesign::Fillet", "PartDesign::Chamfer")
+PIPES = ("PartDesign::SubtractivePipe", "PartDesign::AdditivePipe")
+PROFILES = ("profile_cut", "profile_add")
 
 # Actions that leave a row's or component's make-up alone: FreeCAD carries the edges through them itself.
 IN_PLACE = {"push_pull", "resize_stock", "fillet", "chamfer", "hole", "profile_cut", "profile_add", "bake", "loft", "sweep",
             "set_material", "turn_grain", "hide", "rename", "rect", "circle", "polygon", "line", "arc", "curve", "guide",
             "delete_guides", "probe", "set_board_tip", "fit", "unfit", "untie"}
+
+
+def is_edge_pocket(feat):
+    """A stopped cut or a chamfer to a point in a Body: a section pushed along an edge (fillet.py)."""
+    return feat.TypeId == "PartDesign::Pocket" and (getattr(feat, "SSStopped", False) or getattr(feat, "SSChamferToPoint", False))
 
 
 def is_outside_edit(obj):
@@ -76,15 +84,20 @@ class OutsideActions:
             with self.under_row_pattern(c):
                 yield c, fr
             return
-        fr = Frame()
-        fr.into(parent_placement(c).multiply(c.Placement))
+        fr = self.body_frame(c)
         before = {f.Name for f in c.Group}
         yield c, fr
         for feat in c.Group:
             if feat.Name not in before and feat.isDerivedFrom("PartDesign::Feature"):
                 add_props(feat, SSOutsideTarget=board.BodyId)
-                if feat.TypeId in (*DRESSUPS, HOLE):
+                if feat.TypeId in (*DRESSUPS, *PIPES, HOLE) or is_edge_pocket(feat):
                     add_props(feat, **{EDIT: self._edit_settings(op)})
+
+    @staticmethod
+    def body_frame(c):
+        fr = Frame()
+        fr.into(parent_placement(c).multiply(c.Placement))
+        return fr
 
     def note_edited(self, changed, op, bid, c, board):
         """`add_edited` for an edit that may be on one copy only."""
@@ -269,7 +282,8 @@ class OutsideActions:
         """A hole in one copy: round cutters on the drill's axis, taken out of the group in one Part::Cut."""
         bid = board.BodyId
         label = board_label(bid)
-        scope, frame, base, whole, mine, fr = self._stack_top(board)
+        stack = self._stack_top(board)
+        frame = stack[1]
         reach = self.drill_reach(self.world_shape(board), center, n)
         depth = min(spec["depth"], reach) if spec["blind"] else reach
         if depth <= TOL:
@@ -306,10 +320,17 @@ class OutsideActions:
             cutter("Part::Cylinder", Radius=spec["cut_d"] / 2, Height=min(spec["cut_depth"], reach))
         elif spec["cut"] == "countersink":
             cutter("Part::Cone", Radius1=spec["cut_d"] / 2, Radius2=spec["d"] / 2, Height=spec["cut_depth"])
+        return self._stack_boolean(op, board, stack, cutters, "Hole", title, "drill")
+
+    def _stack_boolean(self, op, board, stack, cutters, name, title, verb, add=False):
+        """Cut `cutters`, made on the original's side, out of one copy in the group (or `add` them to it)."""
+        scope, frame, base, whole, mine, _ = stack
+        bid = board.BodyId
+        label = board_label(bid)
         tool = cutters[0]
         owner = frame.getParentGeoFeatureGroup()
         if len(cutters) > 1:
-            tool = self.doc.addObject("Part::MultiFuse", "HoleCutter")
+            tool = self.doc.addObject("Part::MultiFuse", f"{name}Cutter")
             if owner is not None:
                 owner.addObject(tool)
             set_label(tool, f"{title} cutter")
@@ -318,19 +339,161 @@ class OutsideActions:
         self.doc.recompute()
         others = [s for s in whole.Solids if not any(s.isSame(m) for m in mine)]
         if any(s.BoundBox.intersect(tool.Shape.BoundBox) and s.common(tool.Shape).Volume > 1e-3 for s in others):
-            raise OpError(f"{title} in {label} would cut the board beside it too: double-click into the group to drill "
+            raise OpError(f"{title} in {label} would cut the board beside it too: double-click into the group to {verb} "
                           f"{label} alone, on every copy", about=[bid])
-        feat = self.doc.addObject("Part::Cut", "OutsideHole")
+        feat = self.doc.addObject("Part::Fuse" if add else "Part::Cut", f"Outside{name}")
         set_label(feat, title)
         feat.Base, feat.Tool = base, tool
         feat.Refine = True
         self._stack_result(feat, scope, frame, op, bid, [base, tool])
         shape = feat.Shape
         if not feat.isValid() or shape.isNull() or not shape.isValid() or not shape.Solids:
-            raise OpError(f"FreeCAD couldn't drill {title} in {label}", about=[bid])
-        if whole.Volume - shape.Volume < 1e-6:
-            raise OpError(f"{title} misses {label}: it would remove nothing", about=[bid])
+            raise OpError(f"FreeCAD couldn't {verb} {title} in {label}", about=[bid])
+        if (shape.Volume - whole.Volume) * (1 if add else -1) < 1e-6:
+            raise OpError(f"{title} misses {label}: it would " + ("add" if add else "remove") + " nothing", about=[bid])
         return [bid]
+
+    def stack_profile(self, op, board, cut):
+        """A profile along edges of one copy: its section pushed along each edge, taken out of the group in one Part::Cut
+        (or added to it). Two of them that meet at a corner mitre there."""
+        bid = board.BodyId
+        label = board_label(bid)
+        again = self._stack_same_profile(op, board)
+        if again is not None:                           # the same edges once more: resize, as on a board
+            self._remove_edits([again])
+        stack = self._stack_top(board)
+        _, frame, _, _, mine, fr = stack
+        for i, solid in enumerate(mine):
+            try:
+                self.profile_ref_face(solid, op["face"], fr, label)
+                break
+            except OpError:
+                if i == len(mine) - 1:
+                    raise
+        run = self.profile_run(solid, op, cut, fr, label)
+        bars = []
+        for edge, (_, into, _, _) in zip(run.edges, run.facts):
+            if not run.square(edge):
+                raise OpError(f"on one copy a profile runs along straight edges between square faces: double-click into the "
+                              f"group to run this one on every copy of {label}", about=[bid])
+            start, end = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+            bars.append((start, unit(end - start), (end - start).Length, into * cut.width,
+                         run.normal * (cut.depth if cut.additive else -cut.depth), cut.curve))
+        return self._stack_bars(op, board, stack, bars, cut.label, cut.additive)
+
+    def stack_section(self, op, board, title, section):
+        """A cut on one edge of one copy that FreeCAD's own fillet and chamfer can't make: stopped, or to a point.
+        `section(solid, edge name, world -> solid Frame)` gives its bar: (start, along, length, a, b, across)."""
+        again = self.stacked_stop(op, board)
+        if again is not None:
+            self._remove_edits([again])
+        stack = self._stack_top(board)
+        mine, fr = stack[4], stack[5]
+        for i, solid in enumerate(mine):
+            try:
+                name = self.fillet_edges(solid, op["targets"], fr)[0]
+                break
+            except OpError:
+                if i == len(mine) - 1:
+                    raise
+        return self._stack_bars(op, board, stack, [section(solid, name, fr)], title)
+
+    def _stack_bars(self, op, board, stack, bars, title, add=False):
+        """Sections pushed along edges (each bar: start, along, length, a, b, across), cut out of one copy or added to it."""
+        frame, fr = stack[1], stack[5]
+        side, back = self.mirror_frame(board), fr.back()
+        site = self.mirror_site(board) or frame
+        to_side = lambda v: side.dir(back.dir(v))
+        cutters = []
+        for start, along, length, a, b, across in bars:
+            sketch = self.doc.addObject("Sketcher::SketchObject", "EdgeSection")
+            set_label(sketch, f"{title} section")
+            turn = draw_section(sketch, to_side(along), to_side(a), to_side(b), across)
+            self.follow_frame(sketch, site, App.Placement(side.pt(back.pt(start)), turn))
+            tool = self.extrusion(sketch, V(0, 0, 1), length, f"{title} cutter")
+            tool.DirMode, tool.Reversed = "Normal", True    # along the edge, whichever way the group is turned
+            if sketch.getParentGeoFeatureGroup() is not None:
+                sketch.getParentGeoFeatureGroup().addObject(tool)
+            sketch.Visibility = tool.Visibility = False
+            cutters.append(tool)
+        return self._stack_boolean(op, board, stack, cutters, "Edge", title, "run", add)
+
+    def stacked_stop(self, op, board):
+        """The outside stopped cut that covers exactly the stretch the op names (or stops at), or None."""
+        ends = [vec(op.get(stop) or op["targets"][0][end]) for stop, end in (("stop_start", "a"), ("stop_end", "b"))]
+        return next((f for f in self._edits_along(board, [ends]) if self.is_stopped_edit(f)), None)
+
+    def _stack_same_profile(self, op, board):
+        """The outside profile of this kind that already has exactly these edges of this copy, or None."""
+        picks = [(vec(t["a"]), vec(t["b"])) for t in op.get("targets") or []]
+        return next((f for f in self._edits_along(board, picks) if not self.is_stopped_edit(f)
+                     and json.loads(getattr(f, EDIT))["type"] == op["type"]), None)
+
+    def _edits_along(self, board, picks):
+        """This copy's outside edits made with an edge cutter whose stretches are exactly `picks`, in the world."""
+        place = self.copy_frame(board).back()
+        same = lambda p, q: any(max((p[0] - a).Length, (p[1] - b).Length) < 0.01 for a, b in (q, q[::-1]))
+        for feat in self.outside_edits_on(board):
+            if self.is_edge_cutter(feat):
+                edges = [tuple(map(place.pt, e)) for e in self._read_edit(feat, board)["edges"]]
+                if len(picks) == len(edges) and all(any(same(p, e) for e in edges) for p in picks):
+                    yield feat
+
+    @staticmethod
+    def is_edge_cutter(feat):
+        """Whether an outside edit is a section pushed along edges (`_stack_bars`), not a hole or a drawn cut."""
+        return feat.TypeId in ("Part::Cut", "Part::Fuse") and is_outside_edit(feat) \
+            and json.loads(getattr(feat, EDIT))["type"] in (*PROFILES, "fillet", "chamfer")
+
+    @staticmethod
+    def is_stopped_edit(feat):
+        """Whether an outside edge cutter's cut stops partway along its edge."""
+        return any(k.startswith("stop_") for k in json.loads(getattr(feat, EDIT)))
+
+    def edge_cuts_shown(self, feat, board):
+        """An edge cut FreeCAD's own fillet and chamfer didn't make, as the window offers it for a resize: (its sizes, the
+        solid under it, the edges' names or their stretches in that solid's frame); None for anything else."""
+        frame = self.outside_edit_frame(feat) if is_outside_edit(feat) else None
+        if feat.TypeId in PIPES and getattr(feat, "SSProfile", ""):
+            down = feat.Profile[0].Placement.Rotation.multVec(V(0, 1, 0))
+            add = feat.TypeId.endswith("AdditivePipe")
+            return {"kind": "profile", **json.loads(feat.SSProfile), "additive": add, "ride": down * (1 if add else -1)}, \
+                feat.Spine[0].Shape, list(feat.Spine[1])
+        if getattr(feat, "SSStopped", False):
+            under = self._pre_stopped_shape(feat)
+            if under is None:
+                return None
+            profile = json.loads(getattr(feat, "SSProfile", "") or "{}").get("name", "")
+            meta = drawn_section(feat.Profile[0], feat.SSStopKind, profile)
+            if meta["kind"] == "profile":
+                meta["ride"] = feat.Profile[0].Placement.Rotation.multVec(feat.Profile[0].Geometry[-1].StartPoint) * -1
+            return {**meta, "stopped": True}, under, [self.stopped_ends(feat)]
+        if frame is None or not self.is_edge_cutter(feat):
+            return None
+        rec = self._read_edit(feat, board)
+        if rec.get("kind") == "point":
+            return None
+        tool = self.plain_tool(feat.Tool)
+        bar = tool.Shapes[0] if tool.TypeId == "Part::MultiFuse" else tool
+        meta = drawn_section(bar.Base, rec["type"], (rec.get("profile") or {}).get("name", ""))
+        place, own = self.copy_frame(board).back(), frame.inverse()
+        if meta["kind"] == "profile":
+            meta.update(additive=rec["type"] == "profile_add", ride=own.Rotation.multVec(place.dir(rec["ride"])))
+        if rec.get("stopped"):
+            meta["stopped"] = True
+        return meta, Part.getShape(feat.Base), [tuple(own.multVec(place.pt(p)) for p in edge) for edge in rec["edges"]]
+
+    def edge_cutters(self, feat):
+        """[(start, end, the ridden face's normal)] of an outside edge cut's cutters, in their group's
+        coordinates; the normal is a profile's."""
+        tool = self.plain_tool(feat.Tool)
+        out = []
+        for bar in tool.Shapes if tool.TypeId == "Part::MultiFuse" else [tool]:
+            pose, lines = bar.Base.Placement, bar.Base.Geometry
+            down = pose.Rotation.multVec(lines[-1].StartPoint)
+            out.append((pose.Base, pose.multVec(V(0, 0, -bar.LengthFwd.Value)),
+                        unit(down) * (1 if feat.TypeId == "Part::Fuse" else -1)))
+        return out
 
     @staticmethod
     def outside_edit_frame(feat):
@@ -341,7 +504,7 @@ class OutsideActions:
         return parent_placement(body).multiply(body.Placement)
 
     def outside_edits_on(self, board):
-        """The outside fillets, chamfers and holes on this copy."""
+        """The outside fillets, chamfers, profiles and holes on this copy."""
         ref = self.board(board)
         scope = self.outside_scope(board)
         near = outside_features(scope) if scope is not None else []
@@ -352,8 +515,8 @@ class OutsideActions:
     # ---------------- kept on their edges through an edit beneath them ----------------
 
     def hold_outside_edges(self, op):
-        """Before an action beneath them (a face pushed inside the row): each outside fillet's and chamfer's edges by
-        geometry, in its copy's own frame. FreeCAD follows an edge whose faces change size, not one whose face a new
+        """Before an action beneath them (a face pushed inside the row): each outside fillet, chamfer and profile, read with
+        its edges by geometry, in its copy's own frame. FreeCAD follows an edge whose faces change size, not one whose face a new
         step makes again. The others are lifted (`outside_edits_lifted`)."""
         if op["type"] not in IN_PLACE:
             return []
@@ -361,15 +524,16 @@ class OutsideActions:
         held = []
         for feat in (o for o in self.doc.Objects if is_outside_edit(o)):
             board = boards.get(feat.SSOutsideTarget)
-            if board is not None and (feat.TypeId in DRESSUPS or feat.TypeId in ("Part::Fillet", "Part::Chamfer")):
-                held.append((feat.Name, feat.Label, board.BodyId, self._read_edit(feat, board)["edges"]))
+            if board is not None and "edges" in (rec := self._read_edit(feat, board)):
+                held.append((feat.Name, feat.Label, rec))
         return held
 
     def refind_outside_edges(self, op, held):
         """After the action: an edge on a pushed face has moved with it, and a fillet FreeCAD lost takes its edges again
         by where they are. One whose edge is gone refuses the action, naming it (G10)."""
         changed = False
-        for name, label, bid, edges in held:
+        for name, label, rec in held:
+            bid, edges = rec["body"], rec["edges"]
             feat = self.doc.getObject(name)
             if feat is None or bid not in self.bodies():
                 continue
@@ -377,6 +541,12 @@ class OutsideActions:
             shift = None if op.get("outside") else self._dressup_face_shifts.get(self.definition(board).Name)
             pushed = shift is not None and any(abs((p - shift[0]).dot(shift[1])) <= TOL for e in edges for p in e)
             if feat.isValid() and not pushed:
+                continue
+            if rec["type"] in PROFILES or self.is_edge_cutter(feat) or is_edge_pocket(feat):    # its cutter stands where the edge was: made again where it is
+                moved = lambda p: p + shift[2] if pushed and abs((p - shift[0]).dot(shift[1])) <= TOL else p
+                self._remove_edits([feat])
+                self._put_back([dict(rec, edges=[tuple(map(moved, e)) for e in edges])])
+                changed = True
                 continue
             on_body = feat.TypeId in DRESSUPS
             base = feat.Base[0] if on_body else feat.Base
@@ -413,9 +583,12 @@ class OutsideActions:
         if not lifted:
             return
         self.doc.recompute()
+        self._put_back(lifted)
+
+    def _put_back(self, records):
         self._putting_back = True
         try:
-            for rec in lifted:
+            for rec in records:
                 if rec["body"] in self.bodies():
                     back = self._edit_in_world(rec)
                     getattr(self, "op_" + back["type"])(back)
@@ -471,6 +644,25 @@ class OutsideActions:
             rec.update(held=face, normal=local.Rotation.multVec(along) * (-1 if rec["cut"] else 1),
                        distance=tool.LengthFwd.Value * (-1 if rec["cut"] else 1))
             return rec
+        if rec["type"] in PROFILES or self.is_edge_cutter(feat) or is_edge_pocket(feat):
+            if feat.TypeId in PIPES:
+                spine, names = feat.Spine
+                down = feat.Profile[0].Placement.Rotation.multVec(V(0, 1, 0))
+                ride = down * (1 if rec["type"] == "profile_add" else -1)
+                bars = [(*self._edge_points(spine.Shape.getElement(n)), ride) for n in names]
+            elif is_edge_pocket(feat):
+                sketch = feat.Profile[0]
+                bars = [(*self.stopped_ends(feat), sketch.Placement.Rotation.multVec(sketch.Geometry[-1].StartPoint) * -1)]
+            else:
+                bars = self.edge_cutters(feat)
+            rec["edges"] = [(local.multVec(a), local.multVec(b)) for a, b, _ in bars]
+            if self.is_stopped_edit(feat):          # its stops are its ends now
+                rec = {k: v for k, v in rec.items() if not k.startswith("stop_")}
+                rec["stopped"] = True
+            if rec["type"] in PROFILES:
+                rec["ride"] = unit(local.Rotation.multVec(bars[0][2]))
+                rec.pop("flip", None)                   # the face it rides is the one named now
+            return rec
         if feat.TypeId == HOLE:
             pose = local.multiply(feat.Profile[0].Placement)
             rec.update(at=pose.Base, normal=pose.Rotation.multVec(V(0, 0, 1)), diameter=feat.Diameter.Value)
@@ -511,7 +703,7 @@ class OutsideActions:
 
     def _edit_in_world(self, rec):
         """The op that makes a lifted edit again where its copy is now."""
-        op = {k: v for k, v in rec.items() if k not in ("body", "edges", "at", "normal", "held", "cut", "mirrored")}
+        op = {k: v for k, v in rec.items() if k not in ("body", "edges", "ride", "stopped", "at", "normal", "held", "cut", "mirrored")}
         board = self.body(rec["body"])
         if self.board(board).outside_mode:               # none when the board is no longer a copy: its own steps
             op["outside"] = True
@@ -521,6 +713,11 @@ class OutsideActions:
         if "edges" in rec:
             op["targets"] = [{"body": rec["body"], "a": list(place.pt(a)), "b": list(place.pt(b))}
                              for a, b in rec["edges"]]
+            if rec.get("stopped"):
+                op.update(stop_start=op["targets"][0]["a"], stop_end=op["targets"][0]["b"])
+            if "ride" in rec:
+                op["face"] = {"body": rec["body"], "normal": list(unit(place.dir(rec["ride"]))),
+                              "point": list(place.pt((rec["edges"][0][0] + rec["edges"][0][1]) * 0.5))}
             return op
         normal = unit(place.dir(rec["normal"]))
         if "held" in rec:
@@ -546,7 +743,7 @@ class OutsideActions:
 
     def _remove_after_pattern(self, feat):
         body = feat.getParentGeoFeatureGroup()
-        sketch = feat.Profile[0] if feat.TypeId == HOLE and feat.Profile else None
+        sketch = feat.Profile[0] if (feat.TypeId in (HOLE, *PIPES) or is_edge_pocket(feat)) and feat.Profile else None
         base = feat.BaseFeature or feat.Base[0]
         for later in body.Group:
             if later != feat and later.TypeId in DRESSUPS and later.Base and later.Base[0] == feat:

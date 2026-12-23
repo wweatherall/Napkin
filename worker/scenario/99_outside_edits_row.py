@@ -1,6 +1,6 @@
 """A fillet, chamfer or screw hole made from outside a row of boards goes on the one copy picked (I103 (3), A52, A57) and
 stays on that copy through what can happen to the row afterwards (worker/outside.py). A stopped cut and a chamfer to a
-point go on one copy of a row too, and are refused with the way to make them where PartDesign can't reach one copy."""
+point go on one copy of a row or of a row of groups too."""
 from contextlib import closing
 from pathlib import Path
 
@@ -28,11 +28,7 @@ def run(ctx):
                     s.sync(base + [op])
                 done, after = s.status()[-1], volumes(s)
                 lost = {b: round(before[b] - after[b], 3) for b in before}
-                if what == "row":
-                    ctx.check(f"{name}: on the picked copy alone", done["status"] == "ok" and lost["rail2"] > 1
-                              and lost["rail"] == lost["rail3"] == 0, (done, lost))
-                else:
-                    ctx.check(f"{name}: refused, saying how", done["status"] == "failed"
-                              and "double-click into the group" in done["message"] and not any(lost.values()), (done, lost))
+                ctx.check(f"{name}: on the picked copy alone", done["status"] == "ok" and lost["rail2"] > 1
+                          and not any(v for b, v in lost.items() if b != "rail2"), (done, lost))
                 with ctx.affects(*PAIR_IDS):
                     s.sync(base)

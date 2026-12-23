@@ -756,10 +756,15 @@ func _make_option_strip(root: Control) -> void:
 	_option_strip.add_child(_option_rows)
 	root.add_child(_option_strip)
 	_option_strip.hide()
-	var place := func():        # top right, as the profile strip
-		_option_strip.position = Vector2(root.size.x - _option_strip.size.x - 12, _bar.get_global_rect().end.y + 30)
+	var place := func():        # top right, as the profile strip, and under it when both show
+		var top := _bar.get_global_rect().end.y + 30
+		if _profile_strip != null and _profile_strip.visible: top += _profile_strip.size.y + 6
+		_option_strip.position = Vector2(root.size.x - _option_strip.size.x - 12, top)
 	_bar.item_rect_changed.connect(place)
 	_option_strip.resized.connect(place)
+	if _profile_strip != null:
+		_profile_strip.resized.connect(place)
+		_profile_strip.visibility_changed.connect(place)
 	root.resized.connect(place)
 	place.call()
 

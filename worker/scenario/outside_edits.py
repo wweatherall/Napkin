@@ -31,11 +31,15 @@ def edits(bid, at):
     """Each edit on copy `bid`, whose place is `at` (a point of the first board, taken to this copy)."""
     edge = dict(body=bid, a=at(100, 100, 20), b=at(140, 100, 20))      # a bottom edge: nothing touches it
     under = face(bid, [0, 0, -1], at(120, 115, 20))
+    stops = dict(stop_start=at(108, 100, 20), stop_end=at(130, 100, 20))
     return {
         "fillet": dict(type="fillet", radius=2, targets=[edge]),
         "chamfer": dict(type="chamfer", size=2, targets=[edge]),
         "uneven chamfer": dict(type="chamfer", kind="distances", size=2, size2=5, targets=[edge]),
         "angled chamfer": dict(type="chamfer", kind="angle", size=2, size2=30, flip=True, targets=[edge]),
+        "profile": dict(type="profile_cut", profile=dict(name="ogee"), width=5, depth=3, targets=[edge], face=under),
+        "stopped chamfer": dict(type="chamfer", kind="distances", size=2, size2=5, targets=[edge], **stops),
+        "stopped profile": dict(type="profile_cut", profile=dict(name="cove"), size=4, targets=[edge], face=under, **stops),
         "hole": dict(type="hole", face=under, center=at(120, 115, 20), diameter=4),
         "blind countersunk hole": dict(type="hole", face=under, center=at(120, 115, 20), diameter=4, depth_type="blind",
                                        depth=9, cut_type="countersink", cut_diameter=8, cut_angle=82),
@@ -133,18 +137,21 @@ def check_kind(ctx, kind, base, *, pair=False, turned=False, row=True, mirror_x=
             one = s.model.world_shape(s.model.body("rail2"))
             ctx.check(f"{title}: exactly as the same edit from inside", one.cut(shared).Volume + shared.cut(one).Volume < 0.05,
                       (one.cut(shared).Volume, shared.cut(one).Volume))
-            if name in ("fillet", "chamfer"):       # picked again, the same edge takes the new size, on this copy alone
+            if name in ("fillet", "chamfer", "profile", "stopped chamfer", "stopped profile"):       # picked again, the same edge takes the new size, on this copy alone
                 shown = [f for f in fillets_of(s.model, s.model.body("rail2")) if f.get("outside")]
                 ends = sorted([list(map(round, shown[0]["a"])), list(map(round, shown[0]["b"]))]) if len(shown) == 1 else []
-                ctx.check(f"{title}: the window is told where it is", ends == sorted(list(map(round, edit["targets"][0][k])) for k in "ab")
+                ctx.check(f"{title}: the window is told where it is", ends == sorted(list(map(round, edit.get(stop) or edit["targets"][0][k])) for k, stop in (("a", "stop_start"), ("b", "stop_end")))
                           and not any(f.get("outside") for f in fillets_of(s.model, s.model.body("rail"))), shown)
-                size = "radius" if name == "fillet" else "size"
-                bad = sync(s, base + [edit, dict(edit, id="e2", **{size: 4})])
+                larger = {"fillet": dict(radius=4), "chamfer": dict(size=4), "profile": dict(width=10, depth=6),
+                          "stopped chamfer": dict(size=4, size2=10), "stopped profile": dict(size=8)}[name]
+                if name.startswith("stopped"):          # it is picked by the stretch it covers, and keeps its stops
+                    larger.update(targets=[dict(body="rail2", a=edit["stop_start"], b=edit["stop_end"])])
+                bad = sync(s, base + [edit, {k: v for k, v in dict(edit, id="e2", **larger).items() if not k.startswith("stop_")}])
                 again = {b: round(before[b] - v, 3) for b, v in volumes(s).items()}
                 ctx.check(f"{title}: picked again it takes the new size, the others untouched", not bad
                           and abs(again["rail2"] - 4 * inside) < 0.05 and sum(map(abs, again.values())) < again["rail2"] + 0.01,
                           (bad, again))
-            if name in ("angled chamfer", "blind countersunk hole"):        # a fresh build and a reopened file agree
+            if name in ("angled chamfer", "profile", "blind countersunk hole"):        # a fresh build and a reopened file agree
                 bad = sync(s, base + [edit])
                 path = Path(ctx.TESTDIR) / f"{slug}-{name.replace(' ', '-')}.FCStd"
                 s.save(ctx.TESTDIR)

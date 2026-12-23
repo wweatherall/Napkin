@@ -379,3 +379,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 101 (H774): H774, `branch?: bool` on `outside_save` (whether a native FreeCAD save should be recorded as a branch instead of taken in through `reload_outside`: true when only plan pages changed, Napkin changed since the revision FreeCAD opened, or that revision is unknown)
 - 102 (H776): H776: `reload` accepts optional `merge_branch` and replies with optional `branch_id`, `merge_kind`, `clashes`, `clash_reason` (A74, both changed).
 - 103 (turn-in-place): `rotate` takes `each` (every copy in a row turns in its own place) and each board's `station` says where its row places it.
+- 104 (profiles-join): `profile_cut` takes `outside` and the stopped-edge fields, `profile_add` takes `outside`; `fillet`, `chamfer` and `profile_cut` on a stopped cut resize it, and a stopped cut or a chamfer to a point goes on one copy of a group.

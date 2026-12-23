@@ -98,6 +98,15 @@ def _make_board(m, prefix="b", origin_x=0.0, origin_z=0.0):
     return bid
 
 
+def _add_stops(m, op):
+    """Stops the edge from (0, 0, 18) to (100, 0, 18) at two actual faces that meet it, with their snap points (H717)."""
+    lo = _make_board(m, "stop_lo", origin_x=-80.0, origin_z=18.0)
+    hi = _make_board(m, "stop_hi", origin_x=80.0, origin_z=18.0)
+    op.update(stop_start=[20.0, 0.0, 18.0], stop_end=[80.0, 0.0, 18.0],
+              stop_start_face={"body": lo, "normal": [1, 0, 0], "point": [20, 50, 25]},
+              stop_end_face={"body": hi, "normal": [-1, 0, 0], "point": [80, 50, 25]})
+
+
 def _prepare_op(m, op_id, contract, include_optional, shared):
     try:
         return _prepare_op_inner(m, op_id, contract, include_optional, shared)
@@ -266,13 +275,7 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
                 op["kind"] = "distances"
         if include_optional:
             op["outside"] = False         # A board on its own has no outside: 99_outside_edits_*.py covers the rest.
-        if include_optional:
-            # Two actual faces meeting the selected edge, with their original snap points (H717).
-            lo = _make_board(m, "stop_lo", origin_x=-80.0, origin_z=18.0)
-            hi = _make_board(m, "stop_hi", origin_x=80.0, origin_z=18.0)
-            op.update(stop_start=[20.0, 0.0, 18.0], stop_end=[80.0, 0.0, 18.0],
-                      stop_start_face={"body": lo, "normal": [1, 0, 0], "point": [20, 50, 25]},
-                      stop_end_face={"body": hi, "normal": [-1, 0, 0], "point": [80, 50, 25]})
+            _add_stops(m, op)
     elif op_type == "bake":               # T415: a board's fillet becomes an ordinary step
         bid = _make_board(m, "baked")
         fid = _next_tag("fl_bake")
@@ -294,6 +297,10 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op["size"] = 4.0
         op.pop("width", None)
         op.pop("depth", None)
+        if include_optional:
+            op["outside"] = False         # As for a fillet; 99_outside_edits_*.py covers the rest.
+            if op_type == "profile_cut":
+                _add_stops(m, op)
     elif op_type == "hole":
         bid = _make_board(m, "holed")
         op["face"] = {"body": bid, "normal": [0.0, 0.0, 1.0], "point": [50.0, 50.0, 18.0]}

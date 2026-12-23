@@ -28,7 +28,8 @@ import FreeCAD as App
 import Sketcher
 
 from common import OpError, Part, TOL, add_props, board_label, is_line, vec
-from edge_shapes import _mm, shape_of_feature, shape_of_op
+from outside import EDIT, is_outside_edit
+from edge_shapes import _mm, draw_section, shape_of_feature, shape_of_op, straight
 from feature_stack import (BAKED, DRESSUP_TYPES, HOLE, KEPT_LAST, begin_source_edit,
                            finish_source_edit, insertion, board_shape_chain, shape_chain, walk)
 from naming import bake_stacks, rolled_back
@@ -739,6 +740,8 @@ class FilletActions:
         the edges need opposite FlipDirection), edges found by geometry at every rebuild (A03); a size FreeCAD can't
         make rejects the op, saying which and why."""
         cut = shape_of_op(op)
+        if (changed := self._resize_stopped(op, cut)) is not None:
+            return changed
         if self._is_stopped(op):
             return self._cut_stopped(op, cut)
         if not op["targets"]:
@@ -914,13 +917,30 @@ class FilletActions:
                 return width
         return 0.0
 
+    def _point_section(self, shape, edge, bid):
+        """(start, along, length, width, a, b) of a chamfer to a point: `width` is the whole of the narrower face."""
+        faces = self.chamfer_faces(shape, edge)
+        if not faces or faces[0]["into"].dot(faces[1]["normal"]) >= -TOL:
+            raise OpError("A chamfer to a point needs a straight outside edge between two flat faces", about=[bid])
+        start, end = [v.Point for v in edge.Vertexes]
+        length = (end - start).Length
+        along = (end - start) / length
+        width = min(self._chamfer_full_width(f["face"], start, along, length, f["into"]) for f in faces)
+        if width <= EDGE_TOL:
+            raise OpError("A chamfer to a point needs flat faces with straight, parallel borders along the edge", about=[bid])
+        return (start, along, length, width, *(f["into"] * width for f in faces))
+
     def _chamfer_to_point(self, op):
         if len(op["targets"]) != 1:
             raise OpError("Pick one straight edge to chamfer to a point")
         ref = op["targets"][0]
         bid = ref["body"]
         board = self.body(bid)
-        self._refuse_on_stack(op, board, "chamfer to a point")
+        if self.goes_outside(op, board) == "stack":
+            def point(solid, name, fr):
+                start, along, length, _, a, b = self._point_section(solid, solid.getElement(name), bid)
+                return start, along, length, a, b, straight
+            return self.stack_section(op, board, "Chamfer to a point", point)
         with self.edit_site(op, board, board_label(bid)) as (body, frame), self.under_holes(body, bid) as holes:
             base = body.Tip
             shape = base.Shape
@@ -929,17 +949,7 @@ class FilletActions:
             except OpError as e:
                 raise self.hole_edge_refusal(body, holes, [ref], frame) or e
             edge = shape.getElement(name)
-            faces = self.chamfer_faces(shape, edge)
-            if not faces or faces[0]["into"].dot(faces[1]["normal"]) >= -TOL:
-                raise OpError("A chamfer to a point needs a straight outside edge between two flat faces", about=[bid])
-            start, end = [v.Point for v in edge.Vertexes]
-            length = (end - start).Length
-            along = (end - start) / length
-            width = min(self._chamfer_full_width(f["face"], start, along, length, f["into"]) for f in faces)
-            if width <= EDGE_TOL:
-                raise OpError("A chamfer to a point needs flat faces with straight, parallel borders along the edge", about=[bid])
-
-            a, b = [f["into"] * width for f in faces]
+            start, along, length, width, a, b = self._point_section(shape, edge, bid)
             volume = a.cross(b).Length * length * 0.5
 
             def full_cut(cut):
@@ -969,12 +979,6 @@ class FilletActions:
         changed = []
         self.note_edited(changed, op, bid, body, board)
         return changed
-
-    def _refuse_on_stack(self, op, board, what):
-        """These cuts are PartDesign Pockets, which can't reach one copy of a component (A57): say how to make them."""
-        if self.goes_outside(op, board) == "stack":
-            raise OpError(f"A {what} can't go on one copy of a group from outside: double-click into the group to cut "
-                          f"every copy, or Make unique to cut this one", about=[board.BodyId])
 
     @staticmethod
     def edges_by_middle(shape, refs, fr):
@@ -1075,33 +1079,11 @@ class FilletActions:
         return start, along, length, s0, s1
 
     @staticmethod
-    def _section_sketch(body, origin, along, label, a, b, centre=None):
-        """The corner a cut takes away, drawn across the edge at `origin`: from the edge out to `a` and `b` on the two
-        faces, joined by a straight line, or by an arc about `centre` (edge_shapes.py `section`)."""
+    def _section_sketch(body, origin, along, label, a, b, across=straight):
+        """A section (edge_shapes.py) drawn across the edge at `origin`."""
         sketch = body.newObject("Sketcher::SketchObject", "Sketch")
         sketch.Label = label
-        rotation = App.Rotation(App.Vector(0, 0, 1), -along)
-        sketch.Placement = App.Placement(origin, rotation)
-
-        def flat(v):
-            v = rotation.inverted().multVec(v)
-            return App.Vector(v.x, v.y, 0)
-
-        corner, pa, pb = App.Vector(), flat(a), flat(b)
-        across = Part.LineSegment(pa, pb) if centre is None else None
-        if centre is not None:
-            c = flat(centre)
-            if (c - pa).Length < TOL or (c - pb).Length < TOL:
-                raise OpError("cannot build a stopped fillet profile on that corner")
-            # The arc runs CCW around the sketch's +Z so PlaneGCS keeps its ends in order (Part.Arc with CW points gets
-            # twisted by Sketcher's Coincident solver).
-            start, end = (math.atan2(p.y - c.y, p.x - c.x) for p in (pa, pb))
-            sweep = (end - start) % (2 * math.pi)
-            if sweep > math.pi:
-                pa, pb, start, sweep = pb, pa, end, 2 * math.pi - sweep
-            across = Part.ArcOfCircle(Part.Circle(c, App.Vector(0, 0, 1), (pa - c).Length), start, start + sweep)
-        sketch.addGeometry([Part.LineSegment(corner, pa), across, Part.LineSegment(pb, corner)], False)
-        sketch.addConstraint([Sketcher.Constraint("Coincident", i, 2, (i + 1) % 3, 1) for i in range(3)])
+        sketch.Placement = App.Placement(origin, draw_section(sketch, along, a, b, across))
         return sketch
 
     @staticmethod
@@ -1119,6 +1101,83 @@ class FilletActions:
         feature = cls._pre_stopped_feature(base)
         return feature.Shape if feature is not None else None
 
+    @staticmethod
+    def _stopped_sketch_label(cut):
+        return f"Stopped {cut.what.removesuffix(' profile')} profile"
+
+    def _section_on(self, cut, shape, name, fr, label, bid):
+        """The section `cut` takes across an edge of `shape`, once the edge and the faces beside it can take it."""
+        edge = shape.getElement(name)
+        faces = self.chamfer_faces(shape, edge)
+        if not faces or faces[0]["into"].dot(faces[1]["normal"]) >= -TOL:
+            raise OpError(f"A stopped {cut.what} needs a straight outside edge between two flat faces", about=[bid])
+        a, b, across = cut.section(faces, fr)
+        start = edge.Vertexes[0].Point
+        for leg in (a, b):
+            face = max(faces, key=lambda f: f["into"].dot(leg))
+            if leg.Length >= max((v.Point - start).dot(face["into"]) for v in face["face"].Vertexes) - EDGE_TOL:
+                raise OpError(f"the cut is wider than the face beside the edge of {label}", about=[bid])
+        return a, b, across
+
+    def _stopped_section(self, op, cut, shape, name, fr, label, bid):
+        """((start, along, edge length, first stop, last stop), section) of a cut that stops along an edge of `shape`."""
+        section = self._section_on(cut, shape, name, fr, label, bid)
+        return self._resolve_stopped_range(op, shape.getElement(name), fr, label, bid), section
+
+    @staticmethod
+    def stopped_ends(pocket):
+        """Where a stopped cut in a Body starts and ends, in the Body's frame."""
+        pose = pocket.Profile[0].Placement
+        return pose.Base, pose.multVec(App.Vector(0, 0, -pocket.Length.Value))
+
+    def _resize_stopped(self, op, cut):
+        """A stopped cut picked again (the op names the stretch it covers): the same stops and ties, this shape and size.
+        None when the op's edge isn't one. On one copy of a group the cutter is made again (`stack_section`)."""
+        targets = op["targets"] if "targets" in op else []
+        if len(targets) != 1 or self._is_stopped(op):
+            return None
+        bid = targets[0]["body"]
+        board = self.body(bid)
+        label = board_label(bid)
+        if self.goes_outside(op, board) == "stack":
+            again = self.stacked_stop(op, board)
+            return self._cut_stopped({**op, "stop_start": targets[0]["a"], "stop_end": targets[0]["b"]}, cut) if again else None
+        body = self.definition(board)
+        if not any(getattr(o, "SSStopped", False) for o in getattr(body, "Group", [])):
+            return None
+        body, fr = self.edit_solid(board, label)
+        if self.goes_outside(op, board):
+            fr = self.body_frame(body)
+        picked = [fr.pt(vec(targets[0][k])) for k in "ab"]
+        for pocket in self.same_side(body, [o for o in body.Group if getattr(o, "SSStopped", False)]):
+            ends = self.stopped_ends(pocket)
+            if not any(max((p - q).Length for p, q in zip(picked, pair)) <= EDGE_TOL for pair in (ends, ends[::-1])):
+                continue
+            under = self._pre_stopped_shape(pocket)
+            name = self._resolve_local_edges(under, [ends])
+            if not name:
+                raise OpError(f"the edge under that stopped {pocket.SSStopKind} isn't on {label} any more", about=[bid])
+            section = self._section_on(cut, under, name[0], fr, label, bid)
+            sketch = pocket.Profile[0]
+            sketch.deleteAllGeometry()
+            draw_section(sketch, pocket.SSStopDirection, *section)
+            sketch.Label = self._stopped_sketch_label(cut)
+            if is_outside_edit(pocket):
+                setattr(pocket, EDIT, self._edit_settings({**op, "stop_start": None}))      # still a stopped one
+            pocket.Label = f"Stopped {cut.label.lower()}"
+            pocket.SSStopKind = cut.what
+            if hasattr(pocket, "SSProfile"):
+                pocket.SSProfile = cut.kept
+            else:
+                add_props(pocket, SSProfile=cut.kept)
+            self.doc.recompute()
+            if not _solid(pocket) or not _solid(body.Tip):
+                raise OpError(f"FreeCAD couldn't cut the stopped {cut.what} on {label}", about=[bid])
+            changed = []
+            self.note_edited(changed, op, bid, body, board)
+            return changed
+        return None
+
     def _cut_stopped(self, op, cut):
         """Build a stopped chamfer or fillet as an editable native PartDesign::Pocket along a straight edge
         between two flat faces (H717, T497). Changing Sketch.Placement.Base or Pocket.Length in Properties edits
@@ -1130,7 +1189,11 @@ class FilletActions:
         bid = ref["body"]
         board = self.body(bid)
         label = board_label(bid)
-        self._refuse_on_stack(op, board, f"stopped {cut.what}")
+        if self.goes_outside(op, board) == "stack":
+            def stopped(solid, name, fr):
+                (start, along, _, s0, s1), section = self._stopped_section(op, cut, solid, name, fr, label, bid)
+                return start + along * s0, along, s1 - s0, *section
+            return self.stack_section(op, board, f"Stopped {cut.label.lower()}", stopped)
         # On one copy of a row the ends stay where they were put: a live tie follows the shared board's own frame.
         faces_tied = not self.goes_outside(op, board)
         with self.edit_site(op, board, label) as (body, fr), self.under_holes(body, bid) as holes:
@@ -1150,26 +1213,16 @@ class FilletActions:
                 except OpError:
                     raise self.hole_edge_refusal(body, holes, [ref], fr) or e
                 edge_shape = pre_shape
-            edge = edge_shape.getElement(name)
-            faces = self.chamfer_faces(edge_shape, edge)
-            if not faces or faces[0]["into"].dot(faces[1]["normal"]) >= -TOL:
-                raise OpError(f"A stopped {cut.what} needs a straight outside edge between two flat faces", about=[bid])
-
-            start, along, edge_len, s0, s1 = self._resolve_stopped_range(op, edge, fr, label, bid)
+            (start, along, edge_len, s0, s1), (a, b, across) = self._stopped_section(op, cut, edge_shape, name, fr, label, bid)
             cut_len = s1 - s0
             vol_before = shape.Volume
-
-            a, b, centre = cut.section(faces)
-            sketch = self._section_sketch(body, start + along * s0, along, f"Stopped {cut.what} profile", a, b, centre)
-            for offset, face in zip((a, b), faces):
-                width = max((v.Point - start).dot(face["into"]) for v in face["face"].Vertexes)
-                if offset.Length >= width - EDGE_TOL:
-                    raise OpError(f"the cut is wider than the face beside the edge of {label}", about=[bid])
+            sketch = self._section_sketch(body, start + along * s0, along, self._stopped_sketch_label(cut), a, b, across)
             feat = self.pd_pocket(body, sketch, cut_len, f"Stopped {cut.label.lower()}", oid=op["id"], after_pattern=True)
             add_props(
                 feat,
                 SSStopped=True,
                 SSStopKind=cut.what,
+                SSProfile=cut.kept,
                 SSStopStart=float(s0),
                 SSStopEnd=float(s1),
                 SSStopSource=bid,
@@ -1251,7 +1304,7 @@ class FilletActions:
         pose = sketch.Placement
         along = pocket.SSStopDirection
         inward = [along] + [pose.Rotation.multVec(v).normalize() for v in
-                            (sketch.Geometry[0].EndPoint, sketch.Geometry[2].StartPoint)]
+                            (sketch.Geometry[0].EndPoint, sketch.Geometry[-1].StartPoint)]
         origin = frame.pt(point)
         length = None
         for axis, size in zip(axes, sizes):
@@ -1334,14 +1387,14 @@ class FilletActions:
     @staticmethod
     def _mitre_profile(pocket, frame, along, across, destination):
         """Orient a link to the original sketch in the through board's frame.
-        The two straight legs border the slope or arc in _section_sketch."""
+        The two straight legs border the slope, arc or drawn curve (edge_shapes.py `draw_section`)."""
         from plane_fit import _frame_to_world
         sketch = pocket.Profile[0]
 
         def world_axis(v):
             return _frame_to_world(frame, App.Vector(), sketch.Placement.Rotation.multVec(v))[1]
 
-        legs = [world_axis(sketch.Geometry[0].EndPoint), world_axis(sketch.Geometry[2].StartPoint)]
+        legs = [world_axis(sketch.Geometry[0].EndPoint), world_axis(sketch.Geometry[-1].StartPoint)]
         width, depth = sorted(legs, key=lambda v: v.dot(across), reverse=True)
         if width.dot(across) < 1 - 1e-8 or abs(depth.dot(across)) > 1e-6:
             return None
