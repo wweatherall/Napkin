@@ -528,7 +528,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T553 | After the door: one way to convert a row | Parked |
 | T561 | Joined pulls and second tenons on a rail's ends | On the board (H788) |
 | T563 | Explore with William: link any size of one part to any size of another through a formul... | Open |
-| T565 | The Properties of a row, group or mirrored pair list what was done to it from outside: ... | Open |
 | T566 | A groove or other cut drawn the whole length of a board grows and shrinks with the board | On the board (H797) |
 
 ## Tunables
