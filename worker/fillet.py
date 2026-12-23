@@ -28,6 +28,7 @@ import FreeCAD as App
 import Sketcher
 
 from common import OpError, Part, TOL, add_props, board_label, is_line, vec
+from edge_shapes import _mm, shape_of_feature, shape_of_op
 from feature_stack import (BAKED, DRESSUP_TYPES, HOLE, KEPT_LAST, begin_source_edit,
                            finish_source_edit, insertion, board_shape_chain, shape_chain, walk)
 from naming import bake_stacks, rolled_back
@@ -89,6 +90,10 @@ CONTRACTS = [{
     "tool": "viewport/tools/fillet_tool.gd",
 }]
 
+def _solid(feat):
+    return feat.isValid() and not feat.Shape.isNull() and bool(feat.Shape.Solids)
+
+
 EDGE_TOL = 0.01         # mm: an edge reference's points come from the window's float mesh
 
 
@@ -100,20 +105,6 @@ def baked(feat):
 def feature_ops(feat):
     """The op IDs a feature records (`SSOps`, else `SSOp`)."""
     return [i for i in (getattr(feat, "SSOps", "") or getattr(feat, "SSOp", "")).split(",") if i]
-
-
-def _mm(x):
-    return f"{x:.2f}".rstrip("0").rstrip(".")
-
-
-def fillet_label(radius):
-    return f"Fillet {_mm(radius)} mm"
-
-
-def chamfer_label(size, size2=None, angle=None):
-    tail = f"{_mm(size)} mm" if size2 is None and angle is None else (
-        f"{_mm(size)} x {_mm(size2)} mm" if size2 is not None else f"{_mm(size)} mm at {_mm(angle)}°")
-    return f"Chamfer {tail}"
 
 
 _MitreProfile = namedtuple("_MitreProfile", "sketch rotation direction depth")
@@ -472,16 +463,7 @@ class FilletActions:
                 self.doc.recompute()
                 if not feat.isValid() or feat.Shape.isNull() or not feat.Shape.Solids:
                     fc_status = getattr(feat, "getStatusString", lambda: "")()
-                    if feat.TypeId == "PartDesign::Fillet":
-                        reason = self.fillet_refusal(bshape, kept_names, feat.Radius.Value, label)
-                    else:
-                        size = feat.Size.Value
-                        ctype = str(getattr(feat, "ChamferType", "Equal distance"))
-                        size2 = feat.Size2.Value if ctype == "Two distances" else None
-                        angle = feat.Angle.Value if ctype == "Distance and Angle" else None
-                        faces = self.chamfer_faces(bshape, bshape.getElement(kept_names[0]))
-                        other = self.chamfer_second(size, size2, angle, faces) if faces else (size if size2 is None else size2)
-                        reason = self.chamfer_refusal(bshape, kept_names, size, None if size2 is None and angle is None else other, label)
+                    reason = shape_of_feature(feat).refusal(self, bshape, kept_names, label)
                     if fc_status and fc_status != "Valid" and fc_status.lower() not in reason.lower():
                         reason = f"{reason} ({fc_status})"
                     raise OpError(reason, about=[bid])
@@ -745,78 +727,80 @@ class FilletActions:
         return f"can't round {what} of {label} at {_mm(radius)} mm{why}"
 
     def op_fillet(self, op):
-        """Round the target edges at `radius` (T108, I94): one PartDesign::Fillet per board, edges found by
-        geometry at every rebuild (A03); a radius FreeCAD can't make rejects the op, saying which and why."""
+        """Round the target edges at `radius` (T108, I94)."""
+        return self._cut_edges(op)
+
+    def op_chamfer(self, op):
+        """Chamfer the target edges (H356, I98)."""
+        return self._chamfer_to_point(op) if op.get("kind") == "point" else self._cut_edges(op)
+
+    def _cut_edges(self, op):
+        """Fillet and chamfer are one operation with two shapes (T552, edge_shapes.py): one dress-up per board (two when
+        the edges need opposite FlipDirection), edges found by geometry at every rebuild (A03); a size FreeCAD can't
+        make rejects the op, saying which and why."""
+        cut = shape_of_op(op)
         if self._is_stopped(op):
-            return self._apply_stopped(op, is_chamfer=False)
-        radius = float(op["radius"])
-        targets = op["targets"]
-        if not targets:
-            raise OpError("no edges to round")
+            return self._cut_stopped(op, cut)
+        if not op["targets"]:
+            raise OpError(f"no edges to {cut.verb}")
         by_body = {}
-        for ref in targets:
+        for ref in op["targets"]:
             by_body.setdefault(ref["body"], []).append(ref)
         changed = []
         for bid, refs in by_body.items():
             board = self.body(bid)
             label = board_label(bid)
             if self.goes_outside(op, board) == "stack":
-                changed += self.stack_dressup(op, board, refs, lambda solid, name: (radius, radius),
-                                              lambda solid, names: self._fillet_misfit(solid, names, radius, label),
-                                              fillet_label(radius))
+                changed += self.stack_dressup(op, board, refs, cut)
                 continue
             with self.edit_site(op, board, label) as (c, fr):
-                self._fillet_board(op, c, fr, bid, refs, label, radius)
+                self._cut_board_edges(op, c, fr, bid, refs, label, cut)
             self.note_edited(changed, op, bid, c, board)
         return changed
 
-    def _fillet_misfit(self, shape, names, radius, label):
-        """Why these edges can't take this radius, or "" when they can."""
-        try:
-            ok = shape.makeFillet(radius, [shape.getElement(n) for n in names]).isValid()
-        except Exception:       # OCC's StdFail_NotDone: no rounding at this radius
-            ok = False
-        return "" if ok else self.fillet_refusal(shape, names, radius, label)
-
-    def _fillet_board(self, op, c, fr, bid, refs, label, radius):
-        """Round `refs` on Body `c`: resize the fillet that has exactly these edges, else add one."""
-        tip = c.Tip
+    def _cut_board_edges(self, op, c, fr, bid, refs, label, cut):
+        """Cut `refs` on Body `c`: resize the dress-up of this kind that has exactly these edges, else add one."""
         hits, fresh = self._find_existing_dressups(c, refs, fr)
         if not fresh and len(hits) == 1:
             feat, pairs = next(iter(hits.items()))
-            if feat.TypeId == "PartDesign::Fillet" and len({en for en, _ in pairs}) == len(feat.Base[1]):
-                bshape = feat.Base[0].Shape
-                bnames = list(feat.Base[1])
-                if why := self._fillet_misfit(bshape, bnames, radius, label):
-                    raise OpError(why, about=[bid])
-                held = self.hold_blind_holes(c, feat)       # blind holes on this fillet's face follow it (H632)
-                feat.Radius = radius
-                feat.Label = fillet_label(radius)
-                self.doc.recompute()
-                if not feat.isValid() or c.Tip is None or not c.Tip.isValid() or c.Tip.Shape.isNull() or not c.Tip.Shape.Solids:
-                    raise OpError(f"FreeCAD couldn't round {label}'s edges at {_mm(radius)} mm", about=[bid])
-                self.move_blind_holes(held, feat, label, bid)
-                return
+            if feat.TypeId == cut.feature and len({en for en, _ in pairs}) == len(feat.Base[1]):
+                shape, names = feat.Base[0].Shape, list(feat.Base[1])
+                sides = cut.sides(self, shape, names)
+                if len(sides) == 1:
+                    if not cut.fits(self, shape, names):
+                        raise OpError(cut.refusal(self, shape, names, label), about=[bid])
+                    held = self.hold_blind_holes(c, feat)       # blind holes on this one's face follow it (H632)
+                    cut.put(feat, next(iter(sides)))
+                    self.doc.recompute()
+                    if not _solid(feat) or c.Tip is None or not _solid(c.Tip):
+                        raise OpError(cut.unmade(label), about=[bid])
+                    self.move_blind_holes(held, feat, label, bid)
+                    return
         if hits:
             self._release_existing_edges(c, hits, label, bid)
-        with self.under_holes(c, bid) as holes:     # a new fillet goes in under the screw holes (T415)
+        with self.under_holes(c, bid) as holes:     # a new one goes in under the screw holes (T415)
             tip = c.Tip
             shape = tip.Shape
             try:
                 names = self.fillet_edges(shape, refs, fr, allow_middle=bool(hits))
             except OpError as e:
                 raise self.hole_edge_refusal(c, holes, refs, fr, bool(hits)) or e
-            if why := self._fillet_misfit(shape, names, radius, label):
-                raise OpError(why, about=[bid])
-            f = c.newObject("PartDesign::Fillet", "Fillet")
-            f.Label = fillet_label(radius)
-            f.Base = (tip, names)
-            f.Radius = radius
-            add_props(f, SSOp=op["id"], SSOps=op["id"])
-            self.set_tip(c, f)
-            self.doc.recompute()
-            if not f.isValid() or f.Shape.isNull() or not f.Shape.Solids:
-                raise OpError(f"FreeCAD couldn't round {label}'s edges at {_mm(radius)} mm", about=[bid])
+            sides = cut.sides(self, shape, names)
+            if not cut.fits(self, shape, names):
+                raise OpError(cut.refusal(self, shape, names, label), about=[bid])
+            for flip, group in sorted(sides.items()):
+                base = c.Tip
+                if base is not tip:        # the second group: its edges were trimmed by the first, find them by their middles
+                    group = self.edges_by_middle(base.Shape, [r for r in refs if self.fillet_edges(
+                        shape, [r], fr, allow_middle=bool(hits))[0] in group], fr)
+                feat = c.newObject(cut.feature, cut.Name)
+                feat.Base = (base, group)
+                cut.put(feat, flip)
+                add_props(feat, SSOp=op["id"], SSOps=op["id"])
+                self.set_tip(c, feat)
+                self.doc.recompute()
+                if not _solid(feat):
+                    raise OpError(cut.unmade(label), about=[bid])
 
     # ---------------- chamfer (H356, I98) ----------------
 
@@ -848,17 +832,6 @@ class FilletActions:
         out.sort(key=lambda d: tuple(round(x, 6) for x in (d["normal"].z, d["normal"].y, d["normal"].x)), reverse=True)
         return out
 
-    @staticmethod
-    def chamfer_second(size, size2, angle, faces):
-        """The distance on the face that isn't the reference one."""
-        if size2 is not None:
-            return size2
-        if angle is None:
-            return size
-        turn = math.acos(max(-1.0, min(1.0, faces[0]["normal"].dot(faces[1]["normal"]))))
-        alpha = math.pi - turn                  # the angle inside the board between the faces
-        return size * math.sin(math.radians(angle)) / math.sin(alpha + math.radians(angle))
-
     def chamfer_groups(self, shape, names, flip):
         """Edge names split by the FlipDirection each needs for `size` to land on the reference face (flipped
         by `flip`): FreeCAD measures from whichever face its own order puts first, which differs from edge to
@@ -882,7 +855,7 @@ class FilletActions:
         return groups
 
     @staticmethod
-    def _chamfer_shape(shape, edges, size, other):
+    def chamfer_shape(shape, edges, size, other):
         try:
             cut = shape.makeChamfer(size, edges) if other is None else shape.makeChamfer(size, other, edges)
             if not cut.isNull() and cut.isValid() and cut.Solids:
@@ -902,7 +875,7 @@ class FilletActions:
         # up: a curved corner can fail at tiny distances as well as at the requested size.
         def fits(distance):
             second = distance * other / size if other is not None else None
-            return self._chamfer_shape(shape, edges, distance, second) is not None
+            return self.chamfer_shape(shape, edges, distance, second) is not None
 
         high = math.ceil(size * 100)
         low = next((n for n in (high // 2, high // 4, high // 8, high // 16, 1)
@@ -974,7 +947,7 @@ class FilletActions:
                         and math.isclose(shape.Volume - cut.Volume, volume, rel_tol=1e-6, abs_tol=1e-5))
 
             label = "Chamfer to a point"
-            if full_cut(self._chamfer_shape(shape, [edge], width, None)):
+            if full_cut(self.chamfer_shape(shape, [edge], width, None)):
                 feat = body.newObject("PartDesign::Chamfer", "Chamfer")
                 feat.Base = (base, [name])
                 feat.Size = width
@@ -987,17 +960,7 @@ class FilletActions:
                     self.doc.removeObject(feat.Name)
 
             if body.Tip == base:
-                sketch = body.newObject("Sketcher::SketchObject", "Sketch")
-                sketch.Label = "Chamfer triangle"
-                rotation = App.Rotation(App.Vector(0, 0, 1), -along)
-                sketch.Placement = App.Placement(start, rotation)
-                inv = rotation.inverted()
-                points = [App.Vector(0, 0, 0)]
-                for setback in (a, b):
-                    p = inv.multVec(setback)
-                    points.append(App.Vector(p.x, p.y, 0))
-                sketch.addGeometry([Part.LineSegment(points[i], points[(i + 1) % 3]) for i in range(3)], False)
-                sketch.addConstraint([Sketcher.Constraint("Coincident", i, 2, (i + 1) % 3, 1) for i in range(3)])
+                sketch = self._section_sketch(body, start, along, "Chamfer triangle", a, b)
                 feat = self.pd_pocket(body, sketch, length, label, oid=op["id"], after_pattern=True)
                 add_props(feat, SSChamferToPoint=True)
                 self.doc.recompute()
@@ -1014,126 +977,7 @@ class FilletActions:
                           f"every copy, or Make unique to cut this one", about=[board.BodyId])
 
     @staticmethod
-    def _set_chamfer(feat, size, size2, angle, flip):
-        """Set a PartDesign::Chamfer's kind, distances, side and label."""
-        if size2 is not None:
-            feat.ChamferType = "Two distances"
-            feat.Size, feat.Size2 = size, size2
-        elif angle is not None:
-            feat.ChamferType = "Distance and Angle"
-            feat.Size, feat.Angle = size, angle
-        else:
-            feat.ChamferType = "Equal distance"
-            feat.Size = size
-        feat.FlipDirection = flip
-        feat.Label = chamfer_label(size, size2, angle)
-
-    def _chamfer_other(self, shape, names, size, size2, angle):
-        """The chamfer's second distance along the first edge's other face; None for an equal chamfer."""
-        if size2 is None and angle is None:
-            return None
-        faces = self.chamfer_faces(shape, shape.getElement(names[0]))
-        return self.chamfer_second(size, size2, angle, faces) if faces else (size if size2 is None else size2)
-
-    def op_chamfer(self, op):
-        """Chamfer the target edges (H356, I98): one PartDesign::Chamfer per board (two when the edges need
-        opposite FlipDirection), edges found by geometry at every rebuild (A03); distances FreeCAD can't make
-        reject the op, saying which and why."""
-        kind = op.get("kind", "equal")
-        if kind == "point":
-            return self._chamfer_to_point(op)
-        if self._is_stopped(op):
-            return self._apply_stopped(op, is_chamfer=True)
-        if "size" not in op:
-            raise OpError("a chamfer needs a distance")
-        size = float(op["size"])
-        second = op.get("size2")
-        flip = bool(op.get("flip", False))
-        if kind not in ("equal", "distances", "angle"):
-            raise OpError(f"unknown chamfer kind {kind}")
-        if kind != "equal" and second is None:
-            raise OpError(f"a chamfer of kind {kind} needs size2")
-        size2 = float(second) if kind == "distances" else None
-        angle = float(second) if kind == "angle" else None
-        if angle is not None and not 0.0 < angle < 90.0:
-            raise OpError("a chamfer's angle must be between 0 and 90 degrees")
-        targets = op["targets"]
-        if not targets:
-            raise OpError("no edges to chamfer")
-        by_body = {}
-        for ref in targets:
-            by_body.setdefault(ref["body"], []).append(ref)
-        changed = []
-        for bid, refs in by_body.items():
-            board = self.body(bid)
-            label = board_label(bid)
-            if self.goes_outside(op, board) == "stack":
-                def setbacks(solid, name):
-                    other = self._chamfer_other(solid, [name], size, size2, angle)
-                    pair = (size, size if other is None else other)
-                    return pair[::-1] if True in self.chamfer_groups(solid, [name], flip) else pair
-
-                def misfit(solid, names):
-                    other = self._chamfer_other(solid, names, size, size2, angle)
-                    cut = self._chamfer_shape(solid, [solid.getElement(n) for n in names], size, other)
-                    return "" if cut is not None else self.chamfer_refusal(solid, names, size, other, label)
-                changed += self.stack_dressup(op, board, refs, setbacks, misfit, chamfer_label(size, size2, angle))
-                continue
-            with self.edit_site(op, board, label) as (c, fr):
-                self._chamfer_board(op, c, fr, bid, refs, label, size, size2, angle, flip)
-            self.note_edited(changed, op, bid, c, board)
-        return changed
-
-    def _chamfer_board(self, op, c, fr, bid, refs, label, size, size2, angle, flip):
-        """Chamfer `refs` on Body `c`: resize the chamfer that has exactly these edges, else add one."""
-        tip = c.Tip
-        hits, fresh = self._find_existing_dressups(c, refs, fr)
-        if not fresh and len(hits) == 1:
-            feat, pairs = next(iter(hits.items()))
-            if feat.TypeId == "PartDesign::Chamfer" and len({en for en, _ in pairs}) == len(feat.Base[1]):
-                bshape = feat.Base[0].Shape
-                bnames = list(feat.Base[1])
-                groups = self.chamfer_groups(bshape, bnames, flip) if (size2 is not None or angle is not None) else {False: bnames}
-                if len(groups) == 1:
-                    need = next(iter(groups))
-                    other = self._chamfer_other(bshape, bnames, size, size2, angle)
-                    if self._chamfer_shape(bshape, [bshape.getElement(n) for n in bnames], size, other) is None:
-                        raise OpError(self.chamfer_refusal(bshape, bnames, size, other, label), about=[bid])
-                    held = self.hold_blind_holes(c, feat)   # blind holes on this chamfer's face follow it (H632)
-                    self._set_chamfer(feat, size, size2, angle, need)
-                    self.doc.recompute()
-                    if not feat.isValid() or c.Tip is None or not c.Tip.isValid() or c.Tip.Shape.isNull() or not c.Tip.Shape.Solids:
-                        raise OpError(self.chamfer_refusal(bshape, bnames, size, other, label), about=[bid])
-                    self.move_blind_holes(held, feat, label, bid)
-                    return
-        if hits:
-            self._release_existing_edges(c, hits, label, bid)
-        with self.under_holes(c, bid) as holes:     # a new chamfer goes in under the screw holes (T415)
-            tip = c.Tip
-            shape = tip.Shape
-            try:
-                names = self.fillet_edges(shape, refs, fr, allow_middle=bool(hits))
-            except OpError as e:
-                raise self.hole_edge_refusal(c, holes, refs, fr, bool(hits)) or e
-            groups = self.chamfer_groups(shape, names, flip) if (size2 is not None or angle is not None) else {False: names}
-            other = self._chamfer_other(shape, names, size, size2, angle)
-            if self._chamfer_shape(shape, [shape.getElement(n) for n in names], size, other) is None:
-                raise OpError(self.chamfer_refusal(shape, names, size, other, label), about=[bid])
-            for need, group in sorted(groups.items()):
-                base = c.Tip
-                if base is not tip:        # the second group: its edges were trimmed by the first, find them by their middles
-                    group = self.chamfer_by_middle(base.Shape, [r for r in refs if self.fillet_edges(shape, [r], fr, allow_middle=bool(hits))[0] in group], fr)
-                f = c.newObject("PartDesign::Chamfer", "Chamfer")
-                f.Base = (base, group)
-                self._set_chamfer(f, size, size2, angle, need)
-                add_props(f, SSOp=op["id"], SSOps=op["id"])
-                self.set_tip(c, f)
-                self.doc.recompute()
-                if not f.isValid() or f.Shape.isNull() or not f.Shape.Solids:
-                    raise OpError(self.chamfer_refusal(shape, names, size, other, label), about=[bid])
-
-    @staticmethod
-    def chamfer_by_middle(shape, refs, fr):
+    def edges_by_middle(shape, refs, fr):
         """Edge names in `shape` of the straight edges holding the middle of each reference (a chamfer made just
         before shortened their ends, so the references' end points no longer fit)."""
         names = []
@@ -1146,7 +990,7 @@ class FilletActions:
                         names.append(f"Edge{i + 1}")
                     break
             else:
-                raise OpError("an edge to chamfer isn't there any more", about=[ref["body"]])
+                raise OpError("an edge to cut isn't there any more", about=[ref["body"]])
         return names
 
     # ---------------- stopped chamfer and fillet (H717, T497) ----------------
@@ -1231,46 +1075,33 @@ class FilletActions:
         return start, along, length, s0, s1
 
     @staticmethod
-    def _make_stopped_sketch(body, origin, along, label, *, chamfer=True, a=None, b=None,
-                             radius=None, n0=None):
+    def _section_sketch(body, origin, along, label, a, b, centre=None):
+        """The corner a cut takes away, drawn across the edge at `origin`: from the edge out to `a` and `b` on the two
+        faces, joined by a straight line, or by an arc about `centre` (edge_shapes.py `section`)."""
         sketch = body.newObject("Sketcher::SketchObject", "Sketch")
         sketch.Label = label
         rotation = App.Rotation(App.Vector(0, 0, 1), -along)
         sketch.Placement = App.Placement(origin, rotation)
-        inv = rotation.inverted()
-        if chamfer:
-            pa = inv.multVec(a)
-            pb = inv.multVec(b)
-            pts = [App.Vector(0, 0, 0), App.Vector(pa.x, pa.y, 0), App.Vector(pb.x, pb.y, 0)]
-            sketch.addGeometry([Part.LineSegment(pts[i], pts[(i + 1) % 3]) for i in range(3)], False)
-            sketch.addConstraint([Sketcher.Constraint("Coincident", i, 2, (i + 1) % 3, 1) for i in range(3)])
-        else:
-            c = a - n0 * radius
-            vc = inv.multVec(c)
-            vc.z = 0.0
-            vp0 = inv.multVec(a)
-            vp0.z = 0.0
-            vp1 = inv.multVec(b)
-            vp1.z = 0.0
-            if (vc - vp0).Length < TOL or (vc - vp1).Length < TOL:
+
+        def flat(v):
+            v = rotation.inverted().multVec(v)
+            return App.Vector(v.x, v.y, 0)
+
+        corner, pa, pb = App.Vector(), flat(a), flat(b)
+        across = Part.LineSegment(pa, pb) if centre is None else None
+        if centre is not None:
+            c = flat(centre)
+            if (c - pa).Length < TOL or (c - pb).Length < TOL:
                 raise OpError("cannot build a stopped fillet profile on that corner")
-            # Build the arc CCW around the sketch's +Z normal so PlaneGCS keeps StartPoint/EndPoint in order
-            # (Part.Arc with CW points gets twisted by Sketcher's Coincident solver).
-            ang0 = math.atan2(vp0.y - vc.y, vp0.x - vc.x)
-            ang1 = math.atan2(vp1.y - vc.y, vp1.x - vc.x)
-            diff = (ang1 - ang0) % (2 * math.pi)
-            if diff > math.pi:
-                vp0, vp1 = vp1, vp0
-                ang0 = ang1
-                diff = (2 * math.pi) - diff
-            p0 = App.Vector(0, 0, 0)
-            arc = Part.ArcOfCircle(Part.Circle(vc, App.Vector(0, 0, 1), radius), ang0, ang0 + diff)
-            sketch.addGeometry([
-                Part.LineSegment(p0, vp0),
-                arc,
-                Part.LineSegment(vp1, p0),
-            ], False)
-            sketch.addConstraint([Sketcher.Constraint("Coincident", i, 2, (i + 1) % 3, 1) for i in range(3)])
+            # The arc runs CCW around the sketch's +Z so PlaneGCS keeps its ends in order (Part.Arc with CW points gets
+            # twisted by Sketcher's Coincident solver).
+            start, end = (math.atan2(p.y - c.y, p.x - c.x) for p in (pa, pb))
+            sweep = (end - start) % (2 * math.pi)
+            if sweep > math.pi:
+                pa, pb, start, sweep = pb, pa, end, 2 * math.pi - sweep
+            across = Part.ArcOfCircle(Part.Circle(c, App.Vector(0, 0, 1), (pa - c).Length), start, start + sweep)
+        sketch.addGeometry([Part.LineSegment(corner, pa), across, Part.LineSegment(pb, corner)], False)
+        sketch.addConstraint([Sketcher.Constraint("Coincident", i, 2, (i + 1) % 3, 1) for i in range(3)])
         return sketch
 
     @staticmethod
@@ -1288,18 +1119,18 @@ class FilletActions:
         feature = cls._pre_stopped_feature(base)
         return feature.Shape if feature is not None else None
 
-    def _apply_stopped(self, op, is_chamfer):
+    def _cut_stopped(self, op, cut):
         """Build a stopped chamfer or fillet as an editable native PartDesign::Pocket along a straight edge
         between two flat faces (H717, T497). Changing Sketch.Placement.Base or Pocket.Length in Properties edits
         the stop point and length directly."""
         targets = op["targets"]
         if len(targets) != 1:
-            raise OpError(f"Pick one straight edge for a stopped {'chamfer' if is_chamfer else 'fillet'}")
+            raise OpError(f"Pick one straight edge for a stopped {cut.what}")
         ref = targets[0]
         bid = ref["body"]
         board = self.body(bid)
         label = board_label(bid)
-        self._refuse_on_stack(op, board, f"stopped {'chamfer' if is_chamfer else 'fillet'}")
+        self._refuse_on_stack(op, board, f"stopped {cut.what}")
         # On one copy of a row the ends stay where they were put: a live tie follows the shared board's own frame.
         faces_tied = not self.goes_outside(op, board)
         with self.edit_site(op, board, label) as (body, fr), self.under_holes(body, bid) as holes:
@@ -1322,54 +1153,23 @@ class FilletActions:
             edge = edge_shape.getElement(name)
             faces = self.chamfer_faces(edge_shape, edge)
             if not faces or faces[0]["into"].dot(faces[1]["normal"]) >= -TOL:
-                what = "chamfer" if is_chamfer else "fillet"
-                raise OpError(f"A stopped {what} needs a straight outside edge between two flat faces", about=[bid])
+                raise OpError(f"A stopped {cut.what} needs a straight outside edge between two flat faces", about=[bid])
 
             start, along, edge_len, s0, s1 = self._resolve_stopped_range(op, edge, fr, label, bid)
             cut_len = s1 - s0
             vol_before = shape.Volume
 
-            if is_chamfer:
-                kind = op.get("kind", "equal")
-                if "size" not in op:
-                    raise OpError("a chamfer needs a distance", about=[bid])
-                size = float(op["size"])
-                second = op.get("size2")
-                flip = bool(op.get("flip", False))
-                if kind not in ("equal", "distances", "angle"):
-                    raise OpError(f"unknown chamfer kind {kind}", about=[bid])
-                if kind != "equal" and second is None:
-                    raise OpError(f"a chamfer of kind {kind} needs size2", about=[bid])
-                size2 = float(second) if kind == "distances" else None
-                angle = float(second) if kind == "angle" else None
-                if angle is not None and not 0.0 < angle < 90.0:
-                    raise OpError("a chamfer's angle must be between 0 and 90 degrees", about=[bid])
-                other = self.chamfer_second(size, size2, angle, faces)
-                d0, d1 = (other, size) if flip else (size, other)
-                a = faces[0]["into"] * d0
-                b = faces[1]["into"] * d1
-                feat_label = f"Stopped {chamfer_label(size, size2, angle).lower()}"
-                sketch = self._make_stopped_sketch(body, start + along * s0, along, "Stopped chamfer profile",
-                                                   chamfer=True, a=a, b=b)
-            else:
-                radius = float(op["radius"])
-                turn = math.acos(max(-1.0, min(1.0, faces[0]["normal"].dot(faces[1]["normal"]))))
-                setback = radius * math.tan(turn * 0.5)
-                a = faces[0]["into"] * setback
-                b = faces[1]["into"] * setback
-                feat_label = f"Stopped {fillet_label(radius).lower()}"
-                sketch = self._make_stopped_sketch(body, start + along * s0, along, "Stopped fillet profile",
-                                                   chamfer=False, a=a, b=b, radius=radius, n0=faces[0]["normal"])
-
+            a, b, centre = cut.section(faces)
+            sketch = self._section_sketch(body, start + along * s0, along, f"Stopped {cut.what} profile", a, b, centre)
             for offset, face in zip((a, b), faces):
                 width = max((v.Point - start).dot(face["into"]) for v in face["face"].Vertexes)
                 if offset.Length >= width - EDGE_TOL:
                     raise OpError(f"the cut is wider than the face beside the edge of {label}", about=[bid])
-            feat = self.pd_pocket(body, sketch, cut_len, feat_label, oid=op["id"], after_pattern=True)
+            feat = self.pd_pocket(body, sketch, cut_len, f"Stopped {cut.label.lower()}", oid=op["id"], after_pattern=True)
             add_props(
                 feat,
                 SSStopped=True,
-                SSStopKind="chamfer" if is_chamfer else "fillet",
+                SSStopKind=cut.what,
                 SSStopStart=float(s0),
                 SSStopEnd=float(s1),
                 SSStopSource=bid,
@@ -1383,8 +1183,7 @@ class FilletActions:
                 feat.setEditorMode(prop, 1)
             self.doc.recompute()
             if not feat.isValid() or feat.Shape.isNull() or not feat.Shape.isValid() or len(feat.Shape.Solids) != len(shape.Solids) or feat.Shape.Volume >= vol_before - 1e-6:
-                what = "chamfer" if is_chamfer else "fillet"
-                raise OpError(f"FreeCAD couldn't cut the stopped {what} on {label}", about=[bid])
+                raise OpError(f"FreeCAD couldn't cut the stopped {cut.what} on {label}", about=[bid])
         changed = []
         self.note_edited(changed, op, bid, body, board)
         return changed
@@ -1535,7 +1334,7 @@ class FilletActions:
     @staticmethod
     def _mitre_profile(pocket, frame, along, across, destination):
         """Orient a link to the original sketch in the through board's frame.
-        The two straight legs border the slope or arc in _make_stopped_sketch."""
+        The two straight legs border the slope or arc in _section_sketch."""
         from plane_fit import _frame_to_world
         sketch = pocket.Profile[0]
 

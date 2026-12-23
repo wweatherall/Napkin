@@ -8,6 +8,7 @@ import FreeCAD as App
 from quantity import UnitMismatch, from_freecad
 from board_kinds import BoardRef, is_assembly, is_row, row_answers, row_host, single_board_tip
 from common import OpError, TOL, V, rotation_from, unit
+from edge_shapes import shape_of_feature
 from naming import ModelNames, _profile
 from rotate import rotation_about
 
@@ -1342,27 +1343,12 @@ def apply(model, op):
                     label = board_label(op['body'])
                     base_obj = obj.Base[0] if getattr(obj, 'Base', None) else None
                     base_edges = list(obj.Base[1]) if getattr(obj, 'Base', None) and len(obj.Base) >= 2 else []
-                    if obj.TypeId == 'PartDesign::Fillet' and base_obj is not None and base_edges:
-                        raise OpError(model.fillet_refusal(base_obj.Shape, base_edges, float(obj.Radius.Value), label), about=[op['body']])
-                    if obj.TypeId == 'PartDesign::Chamfer' and base_obj is not None and base_edges:
-                        ctype = str(getattr(obj, 'ChamferType', 'Equal distance'))
-                        s1 = float(obj.Size.Value)
-                        s2 = float(obj.Size2.Value) if ctype == 'Two distances' else None
-                        ang = float(obj.Angle.Value) if ctype == 'Distance and Angle' else None
-                        faces = model.chamfer_faces(base_obj.Shape, base_obj.Shape.getElement(base_edges[0]))
-                        other = model.chamfer_second(s1, s2, ang, faces) if faces else (s1 if s2 is None else s2)
-                        raise OpError(model.chamfer_refusal(base_obj.Shape, base_edges, s1, other, label), about=[op['body']])
+                    if base_obj is not None and base_edges:
+                        raise OpError(shape_of_feature(obj).refusal(model, base_obj.Shape, base_edges, label), about=[op['body']])
                     raise OpError(f"FreeCAD couldn't update {obj.Label} on {label}", about=[op['body']])
                 from common import board_label
                 model.move_blind_holes(held, obj, board_label(op['body']), op['body'])
-                from fillet import fillet_label, chamfer_label
-                if obj.TypeId == 'PartDesign::Fillet':
-                    obj.Label = fillet_label(float(obj.Radius.Value))
-                else:
-                    ctype = str(getattr(obj, 'ChamferType', 'Equal distance'))
-                    obj.Label = chamfer_label(float(obj.Size.Value),
-                                              float(obj.Size2.Value) if ctype == 'Two distances' else None,
-                                              float(obj.Angle.Value) if ctype == 'Distance and Angle' else None)
+                obj.Label = shape_of_feature(obj).label
             if (respace := row_answers(obj).typed.get(path)) is not None:
                 getattr(model, respace)(obj, value)
         elif len(parts) == 3:  # placement translation; reassign the native Placement

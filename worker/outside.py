@@ -198,12 +198,11 @@ class OutsideActions:
         feat.Visibility = True
         self.doc.recompute()
 
-    def stack_dressup(self, op, board, refs, sizes, refusal, title):
-        """A Part::Fillet or Part::Chamfer on one copy. `sizes(solid, name)` gives an edge's two distances;
-        `refusal(solid, names)` says why they don't fit, or "" when they do."""
+    def stack_dressup(self, op, board, refs, cut):
+        """A Part::Fillet or Part::Chamfer on one copy, of the shape `cut` (edge_shapes.py)."""
         bid = board.BodyId
         label = board_label(bid)
-        kind = "Part::Fillet" if op["type"] == "fillet" else "Part::Chamfer"
+        kind = f"Part::{cut.Name}"
         again = self._stack_same_edges(kind, board, refs)
         if again is not None:                           # the same edges once more: resize, as on a board
             self._remove_edits([again])
@@ -224,22 +223,21 @@ class OutsideActions:
                 raise missing
         edges = []
         for i, names in by_solid.items():
-            why = refusal(mine[i], names)
-            if why:
-                raise OpError(why, about=[bid])
+            if not cut.fits(self, mine[i], names):
+                raise OpError(cut.refusal(self, mine[i], names, label), about=[bid])
             for name in names:
                 edge = mine[i].getElement(name)
                 number = numbers.get(edge.hashCode()) or next(
                     n + 1 for n, e in enumerate(whole.Edges) if e.isSame(edge))
-                edges.append((number, *sizes(mine[i], name)))
-        feat = self.doc.addObject(kind, "OutsideFillet" if op["type"] == "fillet" else "OutsideChamfer")
-        set_label(feat, title)
+                edges.append((number, *cut.setbacks(self, mine[i], name)))
+        feat = self.doc.addObject(kind, f"Outside{cut.Name}")
+        set_label(feat, cut.label)
         feat.Base = base
         feat.Edges = edges
         self._stack_result(feat, scope, frame, op, bid, [base])
         shape = feat.Shape
         if not feat.isValid() or shape.isNull() or not shape.isValid() or abs(shape.Volume - whole.Volume) < 1e-6:
-            raise OpError(f"FreeCAD couldn't make {title} on {label}", about=[bid])
+            raise OpError(f"FreeCAD couldn't make {cut.label} on {label}", about=[bid])
         return [bid]
 
     def _stack_same_edges(self, kind, board, refs):
