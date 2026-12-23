@@ -518,7 +518,7 @@ class OutsideActions:
         """Before an action beneath them (a face pushed inside the row): each outside fillet, chamfer and profile, read with
         its edges by geometry, in its copy's own frame. FreeCAD follows an edge whose faces change size, not one whose face a new
         step makes again. The others are lifted (`outside_edits_lifted`)."""
-        if op["type"] not in IN_PLACE:
+        if op["type"] not in IN_PLACE and op["type"] != "property_edit":
             return []
         boards = self.bodies()
         held = []

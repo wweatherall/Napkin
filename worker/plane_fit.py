@@ -193,6 +193,8 @@ def stock(board, feature=None):
         return
     tip = feature or getattr(dfn, 'Tip', None)
     ext = getattr(tip, 'SSStock', tip)
+    if feature is None and _is_straight_pad(ext) and ext.BaseFeature is not None:
+        return                  # the last pull on a board isn't the board (H785); ask for it by name to measure it
     if _is_straight_pad(ext):
         sk = ext.Profile[0]
         dims = _sketch_rect_dims(sk)
@@ -1244,7 +1246,7 @@ def apply(model, op):
 def resize_face(model, board, normal, distance):
     """Move a complete end of ordinary stock (or extrusion end of a non-rectangular/cut board), keeping its opposite end fixed."""
     dfn, placement = _def(board)
-    frame = stock(board)
+    frame = stock(board, getattr(dfn, 'Tip', None))      # the last pull's own end too
     is_rect = frame is not None
     if not frame:
         frame = source_frame(board)
@@ -1750,24 +1752,8 @@ def _resolve_tie(model, board, tie, frame):
 
 def _write_axis(board, pad, sk, axes, axis, start, end, new_start, new_end):
     """Move the board's ends along `axis` from (start, end) to (new_start, new_end), world mm along the axis. What was
-    drawn on an end that moves (a tenon pulled off it, a cut into it) moves with it."""
+    drawn on an end that moves (a tenon pulled off it, a cut into it) moves with it (later_steps.py)."""
     inv = board.Placement.Rotation.inverted()
-    for feature in walk(board.Tip):
-        if feature is pad:
-            break
-        for profile in getattr(feature, 'Profile', None) or ():
-            if getattr(profile, 'TypeId', '') != 'Sketcher::SketchObject' or profile is sk:
-                continue
-            pose = board.Placement.multiply(profile.Placement)
-            n = pose.Rotation.multVec(V(0, 0, 1))
-            if abs(n.dot(axes[axis])) < 1 - 1e-6:
-                continue
-            at = pose.Base.dot(axes[axis])
-            shift = new_start - start if abs(at - start) <= TOL else new_end - end if abs(at - end) <= TOL else 0.0
-            if shift:
-                moved = profile.Placement
-                moved.Base = moved.Base + inv.multVec(axes[axis] * shift)
-                profile.Placement = moved
     if abs(new_start - start) > 1e-9:
         pose = sk.Placement
         pose.Base = pose.Base + inv.multVec(axes[axis] * (new_start - start))

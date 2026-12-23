@@ -160,6 +160,46 @@ def main():
               (_board_box(r_pvl_m, "b1"), _all_boxes(u_pvl), _all_boxes(pre_pvl)))
         w.close()
 
+        # 2b. The same, whichever way FreeCAD's length went (H785): its number is the whole board's, pulls included.
+        def pull(face_n, at, by, oid="pp9"):
+            return {"id": oid, "type": "push_pull", "target": {"face": face("b1", face_n, at)}, "distance": by}
+
+        def peg(by):
+            return [{"id": "rp", "type": "rect", "plane": {"on": face("b1", [0, 0, 1], [20, 20, 18])}, "size": [30, 30]},
+                    {"id": "pp9", "type": "push_pull", "target": {"rect": "rp"}, "distance": by}]
+
+        for cname, nk_ops, fc_code, axis, want in [
+            ("pull 6, FreeCAD 60", [pull([0, 0, 1], [100, 50, 18], 6)], pad_py("b1", 60.0), 5, 60.0),
+            ("pull 6, FreeCAD shorter, 12", [pull([0, 0, 1], [100, 50, 18], 6)], pad_py("b1", 12.0), 5, 12.0),
+            ("peg 5, FreeCAD 40", peg(5), pad_py("b1", 40.0), 5, 40.0),
+            ("both 24", [pull([0, 0, 1], [100, 50, 18], 6)], pad_py("b1", 24.0), 5, 24.0),
+            ("pull 20, FreeCAD only 10", [pull([0, 0, 1], [100, 50, 18], 20)], pad_py("b1", 10.0), 5, None),
+        ]:
+            w = Window(worker.port)
+            m2 = fresh_model(tmp, "len_" + "".join(ch if ch.isalnum() else "_" for ch in cname))
+            o2 = m2 + "-out"
+            w.ask({"cmd": "open", "model": m2, "fresh": True}, "open")
+            sync(w, m2, base, outdir=o2)
+            w.ask({"cmd": "flush", "model": m2}, "flush")
+            fc2 = m2 + ".fc.FCStd"
+            shutil.copy2(m2, fc2)
+            pre2 = sync(w, m2, base + nk_ops, outdir=o2)
+            w.ask({"cmd": "flush", "model": m2}, "flush")
+            _fc_run(fc2, fc_code)
+            os.replace(fc2, m2)
+            _wait_outside(w, m2)
+            r2 = w.ask({"cmd": "reload", "model": m2, "outdir": o2, "branch": True}, "reload")
+            if want is None:
+                check(f"{cname}: can't merge, and says why", r2.get("merge_kind") == "cannot_merge"
+                      and "already longer" in str(r2), (r2.get("merge_kind"), str(r2)[:600]))
+            else:
+                r2m = w.ask({"cmd": "reload", "model": m2, "outdir": o2, "merge_branch": r2["branch_id"]}, "reload")
+                _, u2 = _one_undo(w, m2, o2, r2m)
+                check(f"{cname}: Merge gives {want:g}, one Undo gives Napkin's", r2m["ok"]
+                      and _board_box(r2m, "b1")[axis] == want and _all_boxes(u2) == _all_boxes(pre2),
+                      (r2.get("merge_kind"), _board_box(r2m, "b1"), _all_boxes(u2), _all_boxes(pre2)))
+            w.close()
+
         # 3. Same-edge fillets, two chamfers, and fillet vs chamfer (Return Note 2)
         fillet_py = lambda r: ("b = [o for o in doc.Objects if getattr(o, 'BodyId', '') == 'b1'][0]\n"
                                "tip = b.Tip\n"

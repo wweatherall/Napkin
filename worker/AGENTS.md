@@ -20,6 +20,12 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
   to `Model`, and the hash and app bundle take every non-test .py, so no other file changes. A method name two
   mixins both define stops the worker at import. Add its scenario step (`scenario/NN_feature.py`).
 - Face references (`{body, normal, point}`) match within `PICK_TOL` (0.01 mm): the window's point comes from its mesh and sits micrometres off a sloped face's exact plane. `plane_from` takes the face's own normal and puts the origin exactly on it (H350).
+- `later_steps.py` (H785): the steps after one that changes size or place. `Model.apply` reads them before every native
+  action (`hold`) and puts them right after each recompute (`settle`), whatever changed the size: a drawing on a face that
+  moves goes with it, with what was made from it; later fillets, chamfers and edge profiles find their edges again by
+  geometry. No action needs code for this. Only the last `settle` refuses (`refusal`: the step by its number, what to do),
+  because a tie may still move the board again or let go (H714). A new kind of dress-up needs its edge property in
+  `model._edge_link`.
 - `links.py` (`LinkActions`): live links, "this follows that" (docs/proposals/live-links.md). Write a placement
   or length that follows another object through its public methods (`follow_frame`, `follow_row_slot`,
   `follow_through`, `follow_floor`, `tie_to_face`, ...), and break one with `break_length_link` (it becomes a plain

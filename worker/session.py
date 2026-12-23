@@ -49,6 +49,7 @@ from export import (
 from common import _MATERIALS
 from export import _ENTRY_CACHE
 from model import Model
+from drawing_sheets import format_length
 from naming import ModelNames
 from op_contracts import untag
 from quantity import UnitMismatch
@@ -621,6 +622,25 @@ UNIT_SPECS = {
 def parse_units(value):
     """Return the canonical units string if valid, else None (absent or unreadable never stops open, I62)."""
     return value if isinstance(value, str) and value in UNIT_SPECS else None
+
+
+_NUMBER_MM = re.compile(r"(?<![\w.])((?:-?\d+(?:\.\d+)?(?: x | and ))?)(-?\d+(?:\.\d+)?) mm\b")
+
+
+def lengths_in(units, text):
+    """What an action tells the window, its lengths in the model's units (H785): the worker writes them in mm ("at 6.35
+    mm", "2 x 3 mm"). One too small to show in those units stays in mm."""
+    if units is None or units.startswith("mm:"):
+        return text
+
+    def shown(mm):
+        out = format_length(float(mm), units)
+        return f"{mm} mm" if out.lstrip("~-").startswith("0") and "." not in out else out
+
+    def swap(found):
+        first = re.match(r"(\S+)( x | and )", found[1])
+        return (shown(first[1]) + first[2] if first else "") + shown(found[2])
+    return _NUMBER_MM.sub(swap, text)
 
 
 def parse_hyphens(value):
@@ -1436,13 +1456,13 @@ class Session:
                 self._close_transaction(abort=False)
             entry.update(status="ok", changed=changed)
             if self.model.status_notes:
-                entry["message"] = "; ".join(self.model.status_notes)
+                entry["message"] = lengths_in(self.units, "; ".join(self.model.status_notes))
         except Exception as e:
             if native:
                 self._close_transaction(abort=True)
                 self.doc.recompute()
             msg = str(e) if isinstance(e, (OpError, UnitMismatch)) or getattr(e, "plain", False) else f"{type(e).__name__}: {e}"
-            entry.update(status="failed", message=msg)
+            entry.update(status="failed", message=lengths_in(self.units, msg) if isinstance(e, OpError) else msg)
             if isinstance(e, OpError) and e.about:
                 entry["about"] = list(e.about)
             print(f"WORKER op failed: {canon(op)} -> {msg}", flush=True)

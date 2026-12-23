@@ -501,6 +501,27 @@ def _local_extents(body):
     return (round(bb.XLength, 4), round(bb.YLength, 4), round(bb.ZLength, 4))
 
 
+def _length_edit_along(ops, base_doc, bid, change):
+    """The one length edit of FreeCAD's that made this board `change` longer (or shorter), or None."""
+    found = []
+    for op in ops:
+        if op.get("type") != "property_edit" or op.get("body") != bid or op.get("mode") != "value":
+            continue
+        obj, prop = base_doc.getObject(op["object"]), op["property"]
+        if prop == "Length" and hasattr(obj, "Length"):
+            old = float(obj.Length)
+        elif prop.startswith("Constraints."):
+            try:
+                old = float(obj.getDatum(prop.split(".", 1)[1]))
+            except (AttributeError, NameError, ValueError):
+                continue
+        else:
+            continue
+        if abs(float(op["value"].split()[0]) - old - change) < 1e-3:
+            found.append(op)
+    return found[0] if len(found) == 1 else None
+
+
 def _make_length_clash(bid, label, what, fc_mm, nk_mm):
     fc_s, nk_s = f"{fc_mm:g} mm", f"{nk_mm:g} mm"
     return {
@@ -655,6 +676,7 @@ def analyze_both_changed(base_ops, base_tree, live_sess, edited_doc, edited_mode
         fc_deleted_edited = set()
         napkin_deleted_edited = set()
         clashed_length_boards = set()
+        both_sized = []         # (board, axis, how FreeCAD changed it, its length there): FreeCAD's is the merged board's
 
         for bid, (_, label) in sorted(fc_deleted.items()):
             if bid in napkin_deleted:
@@ -708,11 +730,15 @@ def analyze_both_changed(base_ops, base_tree, live_sess, edited_doc, edited_mode
         live_bodies = live_sess.model.bodies()
         edited_bodies = edited_model.bodies()
         for bid in sorted(set(base_bodies) & set(live_bodies) & set(edited_bodies)):
-            if bid in fc_deleted or bid in napkin_deleted or bid in clashed_length_boards:
+            if bid in fc_deleted or bid in napkin_deleted:
                 continue
             b_ext = _local_extents(base_bodies[bid])
             n_ext = _local_extents(live_bodies[bid])
             f_ext = _local_extents(edited_bodies[bid])
+            both_sized += [(bid, ax, f - b, f) for ax, (b, n, f) in enumerate(zip(b_ext, n_ext, f_ext))
+                           if abs(n - b) > 1e-3 and abs(f - b) > 1e-3]
+            if bid in clashed_length_boards:
+                continue
             for ax in range(3):
                 if abs(n_ext[ax] - b_ext[ax]) > 1e-3 and abs(f_ext[ax] - b_ext[ax]) > 1e-3 and abs(f_ext[ax] - n_ext[ax]) > 1e-3:
                     label = _board_label(base_sess.doc, bid)
@@ -819,11 +845,37 @@ def analyze_both_changed(base_ops, base_tree, live_sess, edited_doc, edited_mode
         merged_ops = live_ops + appended
 
         # Dry-run verify the merged ops in a scratch session (G09, requirement 7).
-        verify = Session(None)
-        verify.ids = type(live_sess.ids)()
-        verify.ids.owners = dict(live_sess.ids.owners)
-        verify.ids.reserved = set(reserved) | set(new_id.made)
-        verify.sync(merged_ops)
+        def dry_run():
+            sess = Session(None)
+            sess.ids = type(live_sess.ids)()
+            sess.ids.owners = dict(live_sess.ids.owners)
+            sess.ids.reserved = set(reserved) | set(new_id.made)
+            sess.sync(merged_ops)
+            return sess
+
+        verify = dry_run()
+        # FreeCAD's length is the whole board's: what Napkin pulled off the end that moved rides on it (H785), so the
+        # length FreeCAD gave the step under it is less by that much. Napkin's own actions stay as they were made.
+        fitted = {}
+        if all(e["status"] == "ok" for e in verify.applied):
+            for bid, ax, change, want in both_sized:
+                board = verify.model.bodies().get(bid)
+                op = _length_edit_along(appended, base_sess.doc, bid, change)
+                over = _local_extents(board)[ax] - want if board is not None else 0.0
+                if op is None or abs(over) <= 1e-3:
+                    continue
+                left = round(float(op["value"].split()[0]) - over, 6)
+                if left <= 1e-3:
+                    label = _board_label(base_sess.doc, bid)
+                    return {"kind": "cannot_merge", "verdicts": fc_verdicts,
+                            "reason": f"{label} is {want:g} mm in FreeCAD, and what you added to it here is already longer "
+                                      f"than that. Switch or stay to choose."}
+                fitted[op["id"]] = dict(op, value=f"{left} mm")
+        if fitted:
+            appended = [fitted.get(o["id"], o) for o in appended]
+            merged_ops = live_ops + appended
+            verify.close()
+            verify = dry_run()
         if any(e["status"] != "ok" for e in verify.applied):
             bad_ops = [(e["op"].get("type"), e.get("message")) for e in verify.applied if e["status"] != "ok"]
             return {"kind": "cannot_merge",

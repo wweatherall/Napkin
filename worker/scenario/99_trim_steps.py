@@ -165,7 +165,7 @@ def trimmed_boards_keep_everything(ctx):
         m.check("the muntin deleted: the rail keeps its notch", m.vol("rail") == rail, m.vol("rail"))
         m.sound("and the model is sound")
         m.do(ops)
-        path = os.path.join(tempfile.mkdtemp(), "trimmed.FCStd")
+        path = os.path.join(tempfile.mkdtemp(dir=ctx.TESTDIR), "trimmed.FCStd")
         m.s.path = path
         m.s.save()
         m.s.close()

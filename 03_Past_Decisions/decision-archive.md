@@ -634,6 +634,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T555 | Booleans from outside a row or group: a way to reach the shape inside, so every copy ge... | Done |
 | T556 | Agents build three real things through the Napkin window: a 3D print part, a coffee tab... | Done |
 | T557 | Keep a board's ties, sizes and links when it's trimmed | Done |
+| T558 | A length change under a later fillet applies, and what was drawn on the end of a pull f... | Done |
 | T559 | The drawing names each mortise, tenon, haunch and groove with its own size and place | Done |
 | T560 | The Trim panel gets out of the way; 1-3/4 inch is read right; zoom to fit | Done |
 | T562 | Redesign the Trim panel: good-looking, quick, and out of the way | Done |
