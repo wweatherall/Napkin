@@ -382,3 +382,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 104 (profiles-join): `profile_cut` takes `outside` and the stopped-edge fields, `profile_add` takes `outside`; `fillet`, `chamfer` and `profile_cut` on a stopped cut resize it, and a stopped cut or a chamfer to a point goes on one copy of a group.
 - 105 (H784): `solid` takes `cutters` (Trim: how many of `targets` cut the rest); with it a Trim is a step in the board's own Body, or a cut on top of one linked copy.
 - 106 (H787): H787: `set_units` takes and answers `hyphens?` ("join" | "subtract", saved as Meta `NapkinHyphens`), `open` / `reload` answer it (set_units: null until set), and `length` takes `spaced_dashes?` (I143).
+- 107 (booleans-one-side): `solid` from outside a mirrored pair changes only the side picked, for every kind; Union and Intersect make a picked copy unique before joining it.

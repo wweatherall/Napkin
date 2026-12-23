@@ -4,13 +4,11 @@ A `solid` Trim that says how many of its first boards cut (`cutters`, sent since
 as before (solid_tools.py), so older files rebuild the same. Each board losing material is cut where that suits its kind:
 - a board of its own gets one more step in its own Body, `Trim by <cutter>`, a PartDesign Boolean: its own steps, sizes
   and ties are untouched beneath it (William, 2026-12-23).
-- a linked copy, a row or a mirrored side gets one cut on top of that copy (an outside cut, A52): it stays linked, and
-  has its own mortises. A row is cut once when everything its cutters meet in it was picked.
+- a linked copy, a row or either side of a mirrored pair gets one cut on top of it (an outside cut, A52): it stays
+  linked, has its own mortises, and the other copies or side stay as they were (William, 2026-12-23). A row is cut once
+  when everything its cutters meet in it was picked.
 - a copy that can't have a cut of its own there (one rail of a row whose other rails are in the way too) is made unique
   first, and the board says so.
-- the mirrored side of a pair whose original is trimmed in the same action follows the original (A73), and is cut on its
-  own only where the reflection left something in the way. The two never share a cut: the mirror reads the original, so a
-  shared one would wait for itself (H782's "The graph must be a DAG").
 
 A cutter is read through a link that carries its board's ID (`SSTrimBy`) and the boards it cuts (`SSTrimOf`).
 `refresh_trims` keeps the link where that board is after every action, whatever has become of it (copied, made unique,
@@ -22,7 +20,7 @@ from contextlib import contextmanager
 import FreeCAD as App
 import Part
 
-from board_kinds import mirror_chain, mirror_plane_of, parent_placement
+from board_kinds import in_mirrored_pair, mirror_chain, mirror_plane_of, parent_placement
 from common import NORMAL_TOL, OpError, TOL, add_props
 from feature_stack import walk
 from naming import set_label
@@ -74,25 +72,12 @@ class TrimActions:
         hits = {bid: by for bid, by in hits.items() if by}
         if op.get("inside"):
             return self._trim_shared(op, hits)
-        images = [b for b in hits if self.board(self.body(b)).is_mirror]
-        on_top = set(images)
-        for bid, by in hits.items():
-            board = self.body(bid)
-            if not self.board(board).is_body:
-                on_top.add(bid)
-            elif bid not in images and not self._trim_stands_on_image(op, board, by):
-                self._trim_step(op, board, by, [bid])
-            else:
-                on_top.add(bid)
-        if images:                                       # what the original's trim has already cut in its reflection
-            self.doc.recompute()
-            for bid in images:
-                shape = self.world_shape(self.body(bid))
-                hits[bid] = [c for c in hits[bid] if self._solid_overlap(shapes[c], shape)]
         scopes = {}
         for bid, by in hits.items():
             board = self.body(bid)
-            if by and bid in on_top:
+            if self.board(board).is_body and not in_mirrored_pair(board):
+                self._trim_step(op, board, by, [bid])
+            else:
                 scope = self.outside_scope(board)
                 scopes.setdefault(scope.Name, (scope, {}))[1][bid] = by
         for scope, picked in scopes.values():
@@ -105,17 +90,6 @@ class TrimActions:
                 self._trim_on_top(op, scope, picked)
         self._trim_check(op, list(hits))
         return ids
-
-    def _trim_stands_on_image(self, op, board, by):
-        """Whether a cutter is built on the mirrored copy of `board` (a rail drawn on its face). Reflected, the cut would
-        take away what that cutter stands on, so it is made on this side only and the copy stays whole (H685, H753)."""
-        for image in self.mirror_images(board):
-            cutters = [self.board(self.body(c)) for c in by]
-            if any(_reads(c.obj.arr if c.is_station else c.obj, image) for c in cutters):
-                self.add_status_note(f"{image.Label} stayed whole because the cutter is built on it"
-                                     f"; trim {image.Label} separately to cut it")
-                return True
-        return False
 
     def _trim_reaches_others(self, scope, picked, shapes):
         """Whether a cut on the whole of `scope` would also cut a board of it that wasn't picked, or a cutter in it."""

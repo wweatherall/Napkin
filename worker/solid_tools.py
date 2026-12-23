@@ -4,6 +4,7 @@ from contextlib import contextmanager
 import FreeCAD as App
 import Part
 
+from board_kinds import in_mirrored_pair, mirror_chain
 from common import OpError, V, add_props
 from naming import set_label
 from outside import IN_PLACE, is_outside_edit
@@ -35,11 +36,12 @@ def _same_parent(objects):
 
 
 class SolidActions:
-    def _solid_scope(self, board):
-        """Where a Boolean from outside goes. On a mirrored pair it still changes both sides: nothing else could reach
-        both with a cutter that isn't in the pair."""
+    def _solid_scope(self, board, kind):
+        """Where a Boolean from outside goes: on the one copy, or side of a mirrored pair, that was picked. A Trim made
+        before H784 (the only kind that comes here now) changes both sides of a pair, as the files that have one expect."""
         scope = self.outside_scope(board)
-        return None if scope is not None and scope == board and not self.board(board).is_link else scope
+        both = kind == "trim" and scope is not None and scope == board and not self.board(board).is_link
+        return None if both else scope
 
     def op_solid(self, op):
         ids = op["targets"]
@@ -86,9 +88,11 @@ class SolidActions:
         if cut and not any(self._solid_overlap(shapes[0], other) for other in shapes[1:]):
             names = boards[1].Label if len(boards) == 2 else "any of the other boards"
             raise OpError(f"{boards[0].Label} doesn't overlap {names}, so there is nothing to cut", about=ids)
-        cutter, receivers = (boards[0], boards[1:]) if cut else (None, boards[:1])
         if kind == "union" and self._solid_disjoint(shapes):
             return self._solid_component(op, boards)
+        if not cut and not op.get("inside"):
+            boards = self._solid_leave_copies(boards)
+        cutter, receivers = (boards[0], boards[1:]) if cut else (None, boards[:1])
 
         refs = [self.board(board) for board in boards]
         if op.get("inside"):
@@ -97,13 +101,24 @@ class SolidActions:
             if all(ref.is_link for ref in refs):
                 return self._solid_in_links(op, boards, cut)
 
-        outside = not op.get("inside") and any(self._solid_scope(ref.obj) is not None for ref in refs)
+        outside = not op.get("inside") and any(self._solid_scope(ref.obj, kind) is not None for ref in refs)
         if not outside and kind != "trim" and len(receivers) == 1 and all(
                 ref.is_body and ref.obj.getParentGeoFeatureGroup() is None for ref in refs):
             self._solid_pd(op, receivers[0], [cutter] if cut else boards[1:])
         else:
             self._solid_part(op, boards, cut, outside)
         return ids
+
+    def _solid_leave_copies(self, boards):
+        """A board joined to others from outside is no longer like its copies: it is made unique first, so the result is
+        a step in a board of its own and stays put when what it was copied from, or its row, moves."""
+        ids = [board.BodyId for board in boards]
+        leaving = [bid for bid, board in zip(ids, boards) if not self.board(board).is_body or in_mirrored_pair(board)]
+        if leaving:
+            with self.row_trims_kept({"type": "make_unique"}):
+                self.op_make_unique({"targets": leaving})
+            self.doc.recompute()
+        return [self.body(bid) for bid in ids]
 
     @staticmethod
     def _solid_overlap(a, b):
@@ -442,12 +457,12 @@ class SolidActions:
             names = target_boards[0].Label if len(target_ids) == 1 else "any of the selected targets"
             raise OpError(f"Nothing in {boards[0].Label}'s row overlaps {names}, so there is nothing to cut", about=ids)
 
-        cutter_scope = self._solid_scope(boards[0])
+        cutter_scope = self._solid_scope(boards[0], "trim")
         scope_groups = {}
         individual = []
         for tid, hits in hits_by_target:
             tb = self.body(tid)
-            scope = self._solid_scope(tb)
+            scope = self._solid_scope(tb, "trim")
             if scope is not None and scope != cutter_scope:
                 scope_groups.setdefault(scope.Name, (scope, [], set()))
                 scope_groups[scope.Name][1].append(tid)
@@ -463,7 +478,7 @@ class SolidActions:
             hit_shapes = [sh for cid, sh in cutter_shapes if cid in hit_set]
             is_whole = True
             for other in all_bodies.values():
-                if other.BodyId in selected or self._solid_scope(other) != scope:
+                if other.BodyId in selected or self._solid_scope(other, "trim") != scope:
                     continue
                 oshape = self.world_shape(other)
                 if any(self._solid_overlap(oshape, csh) for csh in hit_shapes):
@@ -533,7 +548,7 @@ class SolidActions:
                 pending.append((tid, tb, owner, hit_ids[0], compound, cut))
             self.doc.recompute()
             consumed = []
-            outside = any(self._solid_scope(b) is not None for b in boards)
+            outside = any(self._solid_scope(b, "trim") is not None for b in boards)
             for tid, tb, owner, first_cid, compound, cut in pending:
                 self._solid_check(dict(op, targets=[first_cid, tid]), cut)
                 result = self._solid_output_body(cut, tb, owner)
@@ -618,20 +633,28 @@ class SolidActions:
         upstream.Visibility = False
         return c
 
+    def _solid_whole_scopes(self, op, boards):
+        """The receivers of a cut from outside by the copy, row, component or side of a pair each is, [(scope, boards)],
+        when one cut on top of each does it: None when one also holds the cutter or a board in its way not picked."""
+        scope_of = lambda board: self._solid_scope(board, op["kind"])
+        scopes = {}
+        for board in boards[1:]:
+            if (scope := scope_of(board)) is None:
+                return None
+            scopes.setdefault(scope.Name, (scope, []))[1].append(board)
+        home = scope_of(boards[0])
+        if home is not None and home.Name in scopes:
+            return None
+        picked, tool = {board.BodyId for board in boards[1:]}, self.world_shape(boards[0])
+        for board in self.bodies().values():
+            scope = None if board.BodyId in picked else scope_of(board)
+            if scope is not None and scope.Name in scopes and self._solid_overlap(self.world_shape(board), tool):
+                return None
+        return [(scope, own) for scope, own in scopes.values()
+                if any(self._solid_overlap(self.world_shape(board), tool) for board in own)]
+
     def _solid_part(self, op, boards, cut, outside):
-        scope = self._solid_scope(boards[1]) if outside and cut else None
-        whole_scope = scope is not None and self._solid_scope(boards[0]) != scope and all(
-            self._solid_scope(board) == scope for board in boards[1:])
-        if whole_scope:
-            selected = {board.BodyId for board in boards[1:]}
-            tool = self.world_shape(boards[0])
-            for board in self.bodies().values():
-                if board.BodyId in selected or self._solid_scope(board) != scope:
-                    continue
-                shape = self.world_shape(board)
-                if shape.BoundBox.intersect(tool.BoundBox) and shape.common(tool).Volume > 1e-6:
-                    whole_scope = False
-                    break
+        whole_scope = self._solid_whole_scopes(op, boards) if outside and cut else None
         consumed = [boards[0]] if whole_scope and op["kind"] == "subtract" else (
             [] if whole_scope else boards if op["kind"] != "trim" else boards[1:])
         # A LinearPattern cannot hide one occurrence independently. Keep the
@@ -645,7 +668,11 @@ class SolidActions:
             boards = [self.body(bid) for bid in op["targets"]]
             consumed = [board for board in boards if board.BodyId in removed]
         if whole_scope:
-            self._solid_outside_cut(op, boards, scope)
+            ids = [[board.BodyId for board in own] for _, own in whole_scope]
+            for (scope, _), own in zip(whole_scope, ids):
+                self._solid_outside_cut(op, [boards[0], *map(self.body, own)], scope)
+            if op["kind"] == "subtract":
+                self._solid_consume(boards[0])
             self._solid_promote_rows(consumed)
             return
         native = [board for board in boards if not self.board(board).is_station]
@@ -660,7 +687,8 @@ class SolidActions:
             if home is not None and home.TypeId == "App::DocumentObjectGroup" and not outside:
                 home.addObject(result)
                 self.bind_assembly_member(result, home)
-            self._solid_mirrors_follow(board, result, inputs[0], kind=op["kind"])
+            if op.get("inside") or op["kind"] == "trim":      # from outside the other side of a pair stays as it was
+                self._solid_mirrors_follow(board, result, inputs[0], kind=op["kind"])
         for board in consumed:
             self._solid_consume(board)
         self._solid_promote_rows(consumed)
@@ -695,6 +723,30 @@ class SolidActions:
         placed.Visibility = False
         return placed
 
+    def _solid_mirrored_tool(self, tool, scope):
+        """A cutter for the mirrored side of a pair (None for anything else): turned over to the original's side, where it
+        follows the original, and reflected live from there, so the cut stays with its side wherever the pair goes."""
+        mirrors, original = mirror_chain(scope) if self.board(scope).is_mirror else ([], None)
+        if not mirrors:
+            return None
+        for mirror in mirrors:
+            over = self.doc.addObject("Part::Mirroring", "CutterTurnedOver")
+            if (owner := mirror.getParentGeoFeatureGroup()) is not None:
+                owner.addObject(over)
+            over.Source, over.Base, over.Normal = tool, mirror.Base, mirror.Normal
+            set_label(over, f"{tool.Label} (turned over)")
+            add_props(over, SSRole="solid-support")
+            tool.Visibility = over.Visibility = False
+            tool = over
+        placed = self.doc.addObject("Part::Compound", "OutsideSolidCutter")    # not a link: a mirror reads a moved link where it was
+        placed.Links = [tool]
+        self.follow_frame(placed, original, App.Placement())
+        set_label(placed, tool.Label)
+        add_props(placed, SSRole="solid-support")
+        image = self.reflected_tool(placed, scope)
+        add_props(image, SSRole="solid-support")
+        return image
+
     def _solid_outside_cut(self, op, boards, scope):
         frame = self._outside_frame(scope)
         owner = frame.getParentGeoFeatureGroup()
@@ -702,7 +754,7 @@ class SolidActions:
         tool = self._solid_station(cutter, owner) if self.board(cutter).is_station else self._solid_native_link(cutter, owner)
         base = self._outside_input(scope, frame)
         self.doc.recompute()
-        placed_tool = self._solid_outside_tool(tool, frame, None)
+        placed_tool = self._solid_mirrored_tool(tool, scope) or self._solid_outside_tool(tool, frame, None)
         result = self._solid_native(op, [placed_tool, base], owner)
         result.SSRole = "outside-feature"
         self._tag_outside_scope(result, scope)
@@ -713,8 +765,6 @@ class SolidActions:
             if pieces != 1:
                 what = f"split {board.Label} in two" if pieces > 1 else f"not leave a valid solid for {board.Label}"
                 raise OpError(f"{op['kind'].title()} would {what}", about=[board.BodyId])
-        if op["kind"] == "subtract":
-            self._solid_consume(cutter)
         result.Visibility = True
 
     @contextmanager
@@ -724,19 +774,28 @@ class SolidActions:
         cuts = [] if op["type"] in IN_PLACE or op["type"] == "solid" else [
             o for o in self.doc.findObjects(Type="Part::Cut")
             if o.SSRole == "outside-feature" and not is_outside_edit(o) and o.Tool is not None]
-        saved = []
+        saved, stood = [], {}
         for cut in cuts:
             placed = cut.Tool.Links if cut.Tool.TypeId == "Part::Compound" else [cut.Tool]
+            if op["type"] in ("make_unique", "delete", "detach"):       # these move nothing
+                stood.update({o.Name: o.Placement for o in placed if hasattr(o, "SSLocalPlacement")})
             inside = [b for b, o in self.bodies().items() if self.outside_scope(o) == cut.SSOutsideScope]
             by = [o.SSTrimBy for o in placed if getattr(o, "SSTrimBy", "")]
             saved.append((cut.Name, cut.Label, cut.SSOp, [(getattr(o, "LinkedObject", None) or o).Name for o in placed], inside,
-                          by if len(by) == len(placed) else []))
+                          by if len(by) == len(placed) else [],
+                          # a mirrored side's cutter is reflected in the mirror, and goes when it does: its shape now
+                          self._native_world_shape(cut.Tool).copy() if cut.Tool.TypeId == "Part::Mirroring" else None))
         yield
         if not saved:
             return
         self._drop_trims_of_nothing([name for name, *_ in saved])
         self.doc.recompute()
-        for name, label, oid, tools, inside, by in saved:
+        for name, was in stood.items():     # a row whose first copy left is measured from the next one: its cutters stay put
+            placed = self.doc.getObject(name)
+            if placed is not None and not placed.Placement.isSame(was, 1e-9):
+                placed.SSLocalPlacement = placed.SSLocalPlacement.multiply(placed.Placement.inverse()).multiply(was)
+        self.doc.recompute()
+        for name, label, oid, tools, inside, by, reflected in saved:
             cut = self.doc.getObject(name)
             tools = [t for t in map(self.doc.getObject, tools) if t is not None]
             for bid in inside:
@@ -746,6 +805,9 @@ class SolidActions:
                 if by and all(b in self.bodies() for b in by):          # a trim of boards still here: made again (H784)
                     if any(self._solid_overlap(self.world_shape(self.body(b)), self.world_shape(board)) for b in by):
                         self.trim_boards({"id": oid, "targets": [*by, bid], "cutters": len(by)})
+                    continue
+                if reflected is not None:
+                    self._trim_keep_shape({"id": oid}, board, reflected, label)
                     continue
                 hits = [t for t in tools if self._solid_overlap(self._native_world_shape(t), self.world_shape(board))]
                 if hits:

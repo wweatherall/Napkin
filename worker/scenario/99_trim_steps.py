@@ -250,8 +250,7 @@ def mirrored_pair(ctx):
                            dict(id="n_w", type="new_board", target=dict(rect="r_w"), distance=460, body="w", support="b", ties=dict(ON))]
         m.do(on_image + [trim("t1", ["w"], ["a"])])
         m.sound("a rail built on the mirrored one cuts the original")
-        m.check("the mirrored one stays whole, and says so", m.vol("b") == 100 * 500 * 40 and m.vol("a") == cut
-                and "stayed whole" in m.notes(), (m.vol("a"), m.vol("b"), m.notes()))
+        m.check("the mirrored one stays whole", m.vol("b") == 100 * 500 * 40 and m.vol("a") == cut, (m.vol("a"), m.vol("b"), m.notes()))
 
 
 def rows(ctx):
