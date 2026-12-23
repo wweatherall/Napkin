@@ -12,7 +12,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 
-from drawing_sheets import format_length, group_parts, is_raw_id, read_units
+from drawing_sheets import drawn_outside, format_length, group_parts, is_raw_id, read_units
 from session import Session
 
 requires = ()
@@ -113,6 +113,15 @@ def _run_jointed_frame_check(ctx):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def _extents():
+    """drawing.py's path-extents function, without running its script body."""
+    with open(os.path.join(HERE, "drawing.py")) as f:
+        src = f.read()
+    ns = {"re": re}
+    exec(src[src.index("def extents(svg):"):src.index("def place(svg")], ns)
+    return ns["extents"]
+
+
 def run(ctx):
     # 1. Imperial & metric length formatting checks (matching viewport/units.gd)
     ctx.check("imperial in-frac:1/16 formats door dimensions cleanly",
@@ -177,28 +186,28 @@ def run(ctx):
                   and all(not is_raw_id(r["part"]) and "_" not in r["part"] for r in rows),
                   rows)
         pdf_path = os.path.join(tmp, "drawing.pdf")
-        ctx.check("door drawing.pdf contains 7 pages (1 assembly + 6 part sheets)",
-                  os.path.isfile(pdf_path) and _pdf_page_count(pdf_path) == 7,
+        ctx.check("door drawing.pdf contains 8 pages (assembly, part cards, 6 part sheets)",
+                  os.path.isfile(pdf_path) and _pdf_page_count(pdf_path) == 8,
                   _pdf_page_count(pdf_path) if os.path.isfile(pdf_path) else "missing")
         sheet_pngs = sorted(n for n in os.listdir(sheets_dir) if n.endswith(".png"))
-        ctx.check("all 7 sheet PNGs were written", len(sheet_pngs) == 7, sheet_pngs)
+        ctx.check("all 8 sheet PNGs were written", len(sheet_pngs) == 8, sheet_pngs)
 
         s1_texts = _svg_texts(os.path.join(sheets_dir, "sheet_01.svg"))
         s1_dims = [t for c, t in s1_texts if c == "dt"]
-        s1_tds = [t for c, t in s1_texts if c == "td"]
+        s1_tds = [t for c, t in s1_texts if c in ("td", "tb")]
         s1_tts = [t for c, t in s1_texts if c == "tt"]
-        ctx.check("sheet 1 uses clean title, fractional inches, SCALE 1:40, and all 6 part cards",
+        ctx.check("sheet 1 uses clean title, fractional inches and a large scale; all 6 part cards are on sheet 2",
                   "Five Panel Door Trial" in s1_tts
                   and '32"' in s1_dims and '80"' in s1_dims and '1 3/4"' in s1_dims
-                  and "UNITS: in" in s1_tds and "SHEET 1 OF 7" in s1_tds
-                  and "SCALE 1:40 (LETTER)" in s1_tds
-                  and open(os.path.join(sheets_dir, "sheet_01.svg")).read().count('class="part-box"') == 6,
+                  and "UNITS: in" in s1_tds and "SHEET 1 OF 8" in s1_tds
+                  and "SCALE 1:15 (LETTER)" in s1_tds
+                  and open(os.path.join(sheets_dir, "sheet_02.svg")).read().count('class="part-box"') == 6,
                   (s1_tts, s1_dims, [t for t in s1_tds if "SCALE" in t or "SHEET" in t]))
 
-        # Sheet 5 is the tenoned mid-rail (b7): verify real TechDraw view + tenon callout
-        s5 = open(os.path.join(sheets_dir, "sheet_05.svg")).read()
-        ctx.check("door sheet 5 (tenoned mid-rail b7) shows real view, 27\" length, and 5\" tenon",
-                  "shape not shown" not in s5 and '27"' in s5 and "Tenon (" in s5 and '5"' in s5)
+        # Sheet 6 is the tenoned mid-rail (b7): verify real TechDraw view + tenon callout
+        s6 = open(os.path.join(sheets_dir, "sheet_06.svg")).read()
+        ctx.check("door sheet 6 (tenoned mid-rail b7) shows real view, 27\" length, and 5\" tenon",
+                  "shape not shown" not in s6 and '27"' in s6 and "Tenon (" in s6 and '5"' in s6)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -243,6 +252,10 @@ def run(ctx):
                 ctx.check("H786 door cutlist.csv is in fractional inches",
                           any(r["length"] == '80"' and r["width"] == '5"' for r in csv_rows),
                           csv_rows)
+                sheets = sorted(glob.glob(os.path.join(sheets_dir, "*.svg")))
+                outside = {os.path.basename(p): drawn_outside(open(p).read(), _extents()) for p in sheets}
+                ctx.check("H792 door: nothing on any of its sheets is drawn outside the border",
+                          len(sheets) > 1 and not any(outside.values()), {k: v[:3] for k, v in outside.items() if v})
                 s1_dims = [t for c, t in _svg_texts(os.path.join(sheets_dir, "sheet_01.svg")) if c == "dt"]
                 ctx.check("H786 door assembly sheet dimensions lock rail (36\"), top rail (75\"), and muntin (14\")",
                           '36"' in s1_dims and '75"' in s1_dims and '14"' in s1_dims, s1_dims)

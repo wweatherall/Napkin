@@ -994,22 +994,22 @@ def _detect_part_joints(local_shape, L, W, T):
             is_moulding = any(_is_non_planar_face(f) for f in g_faces)
             # Determine bevel/moulding run width and depth from outer face.
             run_candidates = [min(b.XLength, b.YLength) for b in bbs if min(b.XLength, b.YLength) > tol]
-            bw = round(min(run_candidates), 2) if run_candidates else round(min(x1 - x0, y1 - y0), 2)
+            bw = round(min(run_candidates), 4) if run_candidates else round(min(x1 - x0, y1 - y0), 4)
             # Depth measured from the nearest Z face if it lies on front/back, else dz.
             if z0 < T - z1:
                 face_name = "back face"
-                bd = round(z1, 2)
+                bd = round(z1, 4)
             else:
                 face_name = "front face"
-                bd = round(T - z0, 2)
+                bd = round(T - z0, 4)
             if (x1 - x0) > L * 0.7 and (y1 - y0) > W * 0.7:
                 has_perimeter_bevel = True
             used_interior.update(g_indices)
             joints.append({
                 "kind": "moulding" if is_moulding else "bevel",
-                "x0": round(x0, 2), "x1": round(x1, 2),
-                "y0": round(y0, 2), "y1": round(y1, 2),
-                "z0": round(z0, 2), "z1": round(z1, 2),
+                "x0": round(x0, 4), "x1": round(x1, 4),
+                "y0": round(y0, 4), "y1": round(y1, 4),
+                "z0": round(z0, 4), "z1": round(z1, 4),
                 "width": bw,
                 "depth": bd,
                 "face": face_name,
@@ -1096,9 +1096,9 @@ def _detect_part_joints(local_shape, L, W, T):
             joints.append({
                 "kind": "tenon",
                 "end": end_name,
-                "x0": round(tx0, 2), "x1": round(tx1, 2),
-                "y0": round(y0, 2), "y1": round(y1, 2),
-                "z0": round(z0, 2), "z1": round(z1, 2),
+                "x0": round(tx0, 4), "x1": round(tx1, 4),
+                "y0": round(y0, 4), "y1": round(y1, 4),
+                "z0": round(z0, 4), "z1": round(z1, 4),
             })
 
         # Haunches: outward-facing X-planes strictly between the tenon end and the main shoulder,
@@ -1116,9 +1116,9 @@ def _detect_part_joints(local_shape, L, W, T):
                     joints.append({
                         "kind": "haunch",
                         "end": end_name,
-                        "x0": round(hx0, 2), "x1": round(hx1, 2),
-                        "y0": round(bb.YMin, 2), "y1": round(bb.YMax, 2),
-                        "z0": round(bb.ZMin, 2), "z1": round(bb.ZMax, 2),
+                        "x0": round(hx0, 4), "x1": round(hx1, 4),
+                        "y0": round(bb.YMin, 4), "y1": round(bb.YMax, 4),
+                        "z0": round(bb.ZMin, 4), "z1": round(bb.ZMax, 4),
                     })
 
     # Mark interior faces strictly inside tenon/shoulder regions as used so they aren't misread as grooves/mortises.
@@ -1213,11 +1213,11 @@ def _detect_part_joints(local_shape, L, W, T):
         used_interior.update(gb["indices"])
         g_entry = {
             "kind": "groove",
-            "x0": round(gx0, 2), "x1": round(gx1, 2),
-            "y0": round(gb["y0"], 2), "y1": round(gb["y1"], 2),
-            "z0": round(gb["z0"], 2), "z1": round(gb["z1"], 2),
-            "depth": round(gb["depth"], 2),
-            "width": round(gb["width"], 2),
+            "x0": round(gx0, 4), "x1": round(gx1, 4),
+            "y0": round(gb["y0"], 4), "y1": round(gb["y1"], 4),
+            "z0": round(gb["z0"], 4), "z1": round(gb["z1"], 4),
+            "depth": round(gb["depth"], 4),
+            "width": round(gb["width"], 4),
             "face": gb["face"],
         }
         grooves.append((gb, g_entry))
@@ -1304,9 +1304,9 @@ def _detect_part_joints(local_shape, L, W, T):
             through_z = abs(mz0) < tol and abs(mz1 - T) < tol
             joints.append({
                 "kind": "mortise",
-                "x0": round(lx, 2), "x1": round(rx, 2),
-                "y0": round(my0, 2), "y1": round(my1, 2),
-                "z0": round(mz0, 2), "z1": round(mz1, 2),
+                "x0": round(lx, 4), "x1": round(rx, 4),
+                "y0": round(my0, 4), "y1": round(my1, 4),
+                "z0": round(mz0, 4), "z1": round(mz1, 4),
                 "through": bool(through_y or through_z),
                 "face": lgb["face"] if not (through_y or through_z) else ("top edge" if through_y else "front face"),
             })
@@ -1361,9 +1361,9 @@ def _detect_part_joints(local_shape, L, W, T):
             through_z = abs(z0) < tol and abs(z1 - T) < tol
             joints.append({
                 "kind": "mortise",
-                "x0": round(x0, 2), "x1": round(x1, 2),
-                "y0": round(y0, 2), "y1": round(y1, 2),
-                "z0": round(z0, 2), "z1": round(z1, 2),
+                "x0": round(x0, 4), "x1": round(x1, 4),
+                "y0": round(y0, 4), "y1": round(y1, 4),
+                "z0": round(z0, 4), "z1": round(z1, 4),
                 "through": bool(through_y or through_z),
                 "face": _opening_face(y0, y1, z0, z1),
             })

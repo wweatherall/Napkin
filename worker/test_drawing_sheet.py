@@ -175,27 +175,9 @@ SVG = "{http://www.w3.org/2000/svg}"
 
 
 def off_sheet(d, svg_text):
-    """What a sheet draws outside its 10 mm border: views (their paths' extents, scaled and moved), part cards and
-    the anchor of every text. [] when everything is on the sheet."""
-    root = ET.fromstring(svg_text)
-    w, h = float(root.get("viewBox").split()[2]), float(root.get("viewBox").split()[3])
-    inside = lambda x0, x1, y0, y1: 10 - 1e-6 <= x0 and x1 <= w - 10 + 1e-6 and 10 - 1e-6 <= y0 and y1 <= h - 10 + 1e-6
-    bad = []
-    for g in root.findall("svg:g", NS):
-        tx, ty = (float(v) for v in g.get("transform").split("translate(")[1].split(")")[0].split(","))
-        sc = float(g.get("transform").split("scale(")[1][:-1])
-        x0, x1, y0, y1 = d["extents"](ET.tostring(g).decode().replace("ns0:", "").replace(":ns0", ""))
-        if not inside(tx + x0 * sc, tx + x1 * sc, ty + y0 * sc, ty + y1 * sc):
-            bad.append(("view", g.get("transform")))
-    for r in root.iter(SVG + "rect"):
-        if r.get("class") in ("part-box", "thin"):
-            x, y = float(r.get("x")), float(r.get("y"))
-            if not inside(x, x + float(r.get("width")), y, y + float(r.get("height"))):
-                bad.append(("rect", r.get("class"), x, y))
-    for t in root.iter(SVG + "text"):
-        if not inside(float(t.get("x")), float(t.get("x")), float(t.get("y")) - 3, float(t.get("y"))):
-            bad.append(("text", t.text, t.get("x"), t.get("y")))
-    return bad
+    """What a sheet draws outside its 10 mm border (drawing_sheets.drawn_outside). [] when everything is on it."""
+    from drawing_sheets import drawn_outside
+    return drawn_outside(svg_text, d["extents"])
 
 
 def sheet_of(L, D, Ht, n=1, comp=None):
@@ -236,10 +218,8 @@ check("cut list groups identical boards, keeps order, names materials, short IDs
           ("Rail", "1", "19", "50", "444", "Hard Maple", "b12"),
           ("Stretcher", "1", "19", "50", "444", "Hard Maple", "b13")], rows)
 cards = [r for r in root.iter("{http://www.w3.org/2000/svg}rect") if r.get("class") == "part-box"]
-check("six part cards at most, three to a row on Letter so their labels fit, at least 30 mm tall, the whole sheet inside its border",
-      len(cards) == 6 and len({r.get("y") for r in cards}) == 2 and all(float(r.get("width")) >= 26 for r in cards)
-      and all(float(r.get("height")) >= 30 for r in cards) and off_sheet(d, svg) == [],
-      ([(r.get("x"), r.get("width"), r.get("y"), r.get("height")) for r in cards], off_sheet(d, svg)))
+check("the chair's views fill sheet 1, so its part cards go to the next sheet; the whole sheet is inside its border",
+      cards == [] and off_sheet(d, svg) == [], (len(cards), off_sheet(d, svg)))
 
 # ---------- 2. the helpers drawing.py defines, called directly ----------
 if d:
@@ -316,8 +296,8 @@ write(os.path.join(out, "part_views.json"), json.dumps(part_views))
 nd, err, _ = run_drawing([out, model, "--paper=a3"])
 a3 = open(os.path.join(out, "drawing.svg")).read() if err is None else ""
 a3_cells = [t.text for t in ET.fromstring(a3).iter(SVG + "text")] if a3 else []
-check("on A3 the chair is 1:10 and its cut list wraps the long ID lists under their rows",
-      'viewBox="0 0 420 297"' in a3 and "SCALE 1:10 (A3)" in a3_cells and "b6 b7 b8 b9 b10 b11" in a3_cells
+check("on A3 the chair is 1:8 and its cut list wraps the long ID lists under their rows",
+      'viewBox="0 0 420 297"' in a3 and "SCALE 1:8 (A3)" in a3_cells and "b6 b7 b8 b9 b10 b11" in a3_cells
       and "b1234" in a3_cells and "imported-board-from-an-old-file" in a3_cells and off_sheet(nd, a3) == [],
       (err, off_sheet(nd, a3) if a3 else None))
 for paper, name, size in (("tabloid", "TABLOID", "431.8 279.4"), ("a4", "A4", "297 210"), ("letter", "LETTER", "279.4 215.9")):
@@ -327,25 +307,27 @@ for paper, name, size in (("tabloid", "TABLOID", "431.8 279.4"), ("a4", "A4", "2
           f'viewBox="0 0 {size}"' in sheet and f"({name})</text>" in sheet and off_sheet(nd, sheet) == [],
           (err, off_sheet(nd, sheet) if sheet else None))
 
-# the scale ramps both ways: the largest standard scale that keeps the views and the part cards on the sheet
+# the scale ramps both ways: the largest standard scale that keeps the views on the sheet; part cards go under them
+# only when the room left is at least 30 mm a row
 write(os.path.join(out, "part_views.json"), json.dumps({f"b{i}": part.format(0, 0, 300, 40) for i in range(1, 7)}))
-for (L, D, Ht, n), paper, want in [((400, 450, 2400, 1), "letter", "1:30"), ((400, 450, 2400, 1), "a3", "1:20"),
-                                   ((40, 30, 25, 1), "letter", "1:2"), ((40, 30, 25, 1), "a3", "1:1"),
-                                   ((300, 200, 150, 1), "letter", "1:10"),
-                                   ((1500, 600, 900, 6), "tabloid", "1:50")]:
+for (L, D, Ht, n), paper, want in [((400, 450, 2400, 1), "letter", "1:20"), ((400, 450, 2400, 1), "a3", "1:15"),
+                                   ((40, 30, 25, 1), "letter", "1:1"), ((40, 30, 25, 1), "a3", "1:1"),
+                                   ((300, 200, 150, 1), "letter", "1:5"),
+                                   ((1500, 600, 900, 6), "tabloid", "1:40")]:
     sheet_of(L, D, Ht, n)
     nd, err, _ = run_drawing([out, model, f"--paper={paper}"])
     sheet = open(os.path.join(out, "drawing.svg")).read() if err is None else ""
     got = [t.text for t in ET.fromstring(sheet).iter(SVG + "text") if (t.text or "").startswith("SCALE")] if sheet else []
     cards_h = [float(r.get("height")) for r in ET.fromstring(sheet).iter(SVG + "rect") if r.get("class") == "part-box"] if sheet else []
-    check(f"{L} x {D} x {Ht} mm (x{n}) on {paper} draws at {want} with its part cards at least 30 mm tall, all on the sheet",
-          got == [f"SCALE {want} ({paper.upper()})"] and cards_h and min(cards_h) >= 30 and off_sheet(nd, sheet) == [],
+    check(f"{L} x {D} x {Ht} mm (x{n}) on {paper} draws at {want}, any part cards at least 30 mm tall, all on the sheet",
+          got == [f"SCALE {want} ({paper.upper()})"] and min(cards_h, default=30) >= 30
+          and (L > 40 or bool(cards_h)) and off_sheet(nd, sheet) == [],
           (err, got, cards_h, off_sheet(nd, sheet) if sheet else None))
 sheet_of(5000, 100, 100, 3)
 nd, err, _ = run_drawing([out, model])
 sheet = open(os.path.join(out, "drawing.svg")).read() if err is None else ""
-check("15 m of boards on Letter draws at 1:500, everything on the sheet",
-      err is None and nd["n_scale"] == 500 and off_sheet(nd, sheet) == [], (err, nd and nd["n_scale"], sheet and off_sheet(nd, sheet)))
+check("15 m of boards on Letter draws at 1:200, everything on the sheet",
+      err is None and nd["n_scale"] == 200 and off_sheet(nd, sheet) == [], (err, nd and nd["n_scale"], sheet and off_sheet(nd, sheet)))
 sheet_of(900000, 600, 900)
 nd, err, _ = run_drawing([out, model])
 check("a model too big for any scale draws at 1:1000 rather than failing", err is None and nd["n_scale"] == 1000, err)
@@ -360,8 +342,8 @@ more = [(t, y) for t, y, _ in long_cells if t.startswith("+ ")]
 ops_y = max([y for t, y, _ in long_cells if t.startswith("FAILED") or "ops ok" in t] or [999])
 shown = [t for t, _, c in long_cells if c == "td" and t.startswith("#") and t[1:].isdigit()]
 check("40 rows on Letter: the rows that fit, '+ N more rows: see sheet 2', the ops above the title block",
-      len(long_rows) == 40 and more == [("+ 34 more rows: see sheet 2", 137.0)] and len(shown) == 6
-      and ops_y == 167.0, (err, len(shown), more, ops_y))
+      len(long_rows) == 40 and more == [("+ 31 more rows: see sheet 2", 133.0)] and len(shown) == 9
+      and ops_y == 163.0, (err, len(shown), more, ops_y))
 
 
 # ---------- 3b. H786: joint notes, model names, and imperial cutlist CSV ----------

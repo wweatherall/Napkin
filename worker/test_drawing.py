@@ -115,7 +115,7 @@ try:
     svg = open(svg_file).read() if r.returncode == 0 else ""
     dims1 = svg_dims(svg_file) if r.returncode == 0 else []
     check("File > Drawing: the drawing shows the model's exact dimensions, ops and revision from the file's journal",
-          dims1 == [400.0, 18.0, 300.0, 300.0, 200.0]
+          dims1 == [400.0, 18.0, 300.0, 18.0, 200.0]
           and f"4/5 ops ok, revision {journal and journal['rev']}" in svg and "FAILED pp9:" in svg
           and f"REVISION {journal and journal['rev']}" in svg
           and ">drawing_chain</text>" in svg and "SOURCE: drawing_chain.FCStd" in svg,
@@ -164,7 +164,7 @@ try:
     pdf2_bytes = open(dest_pdf, "rb").read() if os.path.exists(dest_pdf) else b""
     png2_bytes = open(png, "rb").read() if os.path.exists(png) else b""
     check("File > Drawing: re-export after edit updates dimensions, journal rev, cut list, PDF and PNG",
-          r2.returncode == 0 and dims2 == [600.0, 42.0, 500.0, 500.0, 350.0]
+          r2.returncode == 0 and dims2 == [600.0, 42.0, 500.0, 42.0, 350.0]
           and f"6/7 ops ok, revision {journal2 and journal2['rev']}" in svg2
           and f"REVISION {journal2 and journal2['rev']}" in svg2
           and sorted(x["part"] for x in dest_rows2) == ["Part 1", "Part 2", "Part 3"]

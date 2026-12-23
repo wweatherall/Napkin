@@ -48,7 +48,7 @@ One subject per decision; the Decisions column is generated.
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09, W15 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
-| Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, D05, I106, P06 |
+| Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, D05, D06, I106, P06 |
 | Process | How the agents work, test, merge and record decisions. | P01, P02, P03, P07, P14, P15, P16, P17, P19, P20, P21, P22, P23, P24, P25, P26, P37, P38, P39, P40, P41, P42, P43, P44, P45, P46, P47, P49, P52, P53, P54, P56, P57, P58, P60, P61, P62, P63, P64, P65, P66, P69, P70, P71, P73, P74, P75, P78, P79, P80, P84, P85, P86, P87, P88, P89, P90, P91, P92, P93, P95, P96, P97, P98, P99, P100, P102, P103, P104, P105, P106, P107, P108, P109, P110, P111, P112, P113, P114, P115 |
 
 ## Principles
@@ -356,6 +356,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | D03 | The toolbar's Drawing button becomes Export, with a down arrow like Solid and Group (H3... | Active |
 | D04 | Shop drawing on Letter by default; Tabloid, A4 or A3 picked under Export, remembered. | Active |
 | D05 | Drawings are a set: one sheet of the whole assembly with its overall dimensions, then o... | Active |
+| D06 | Drawing sheets give the three views the main area and the isometric a corner: sheet 1 h... | Active |
 | I106 | Plan pages live in the model's own .FCStd: the worker keeps any TechDraw page it finds ... | Active |
 | P06 | Main output: a buildable design: plans, a render, and possibly a cut list. | Active |
 

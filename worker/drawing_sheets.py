@@ -28,7 +28,102 @@ _RAW_PLAIN_RE = re.compile(r"^[a-z]+[0-9]+$")
 _DEFAULT_BOARD_RE = re.compile(r"^Board \d+$")
 _TITLE_BREAK_RE = re.compile(r"([ _\-/:.\\]+)")
 _EMBEDDED_PATH_RE = re.compile(r"[:/](?:Users|Volumes|home|var|tmp|private)[:/].*$")
-SCALES = (1, 2, 5, 10, 20, 25, 30, 40, 50, 100, 200, 500, 1000)
+SCALES = (1, 2, 4, 5, 8, 10, 12, 15, 16, 20, 25, 30, 40, 50, 100, 200, 500, 1000)
+# Paper layout in mm (I-ruling H792): everything stays EDGE from the paper's edge, so 4 inside the 10 mm border;
+# the right column (sheet 1's iso, cut list and title block) is COL_W wide; ISO_BOX is a part sheet's corner iso.
+EDGE = 14.0
+COL_W = 116.0
+TITLE_H = 35.0
+ISO_BOX = (58.0, 44.0)
+DIM_SIZE = 3.0
+TEXT_SIZE = 3.0
+MARKER = ('<marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">\n'
+          '  <path d="M 0 2 L 5 5 L 0 8" fill="none" stroke="#000" stroke-width="1.2"/></marker>')
+# Text is solid black with nothing over it: Qt's renderer ignores paint-order, so a white halo would eat the glyphs.
+STYLE = f'''<style>
+  .dim {{ stroke:#000; stroke-width:0.22; fill:none }}
+  .ext {{ stroke:#000; stroke-width:0.18; fill:none }}
+  .thin {{ stroke:#000; stroke-width:0.25; fill:none }}
+  .part-box, .iso-box {{ stroke:#999; stroke-width:0.25; fill:none }}
+  text {{ font-family: 'DejaVu Sans', Helvetica, sans-serif; fill:#000 }}
+  .dt {{ font-size:{DIM_SIZE}px; font-weight:500 }}
+  .vl {{ font-size:3.4px; font-weight:bold; letter-spacing:0.3px }}
+  .th {{ font-size:{TEXT_SIZE}px; font-weight:bold }}
+  .td {{ font-size:{TEXT_SIZE}px }}
+  .tb {{ font-size:2.6px }}
+  .tt {{ font-size:5px; font-weight:bold }}
+  .err {{ font-size:2.6px; fill:#b00020 }}
+ </style>'''
+
+
+_TEXT_TAG_RE = re.compile(r'<text\b[^>]*class="([a-z]+)"[^>]*>')
+_CLASS_FONT = {"dt": (DIM_SIZE, "500"), "vl": (3.4, "bold"), "th": (TEXT_SIZE, "bold"), "td": (TEXT_SIZE, None),
+               "tb": (2.6, None), "tt": (5.0, "bold"), "err": (2.6, None)}
+
+
+def _spell_out_fonts(body):
+    """Each text's size and weight as attributes: Qt drops the class's font on centred and right-aligned text."""
+    def fill(m):
+        tag, (size, weight) = m.group(0), _CLASS_FONT[m.group(1)]
+        if "font-size=" not in tag:
+            tag = tag[:-1] + f' font-size="{size}">'
+        if weight and "font-weight=" not in tag:
+            tag = tag[:-1] + f' font-weight="{weight}">'
+        return tag
+    return _TEXT_TAG_RE.sub(fill, body)
+
+
+def drawn_outside(svg_text, extents_fn):
+    """What a sheet draws outside its 10 mm border: views (their paths' extents, turned, scaled and moved), boxes,
+    lines and every text at its estimated width. [] when everything is on the sheet."""
+    ns = "{http://www.w3.org/2000/svg}"
+    root = ET.fromstring(svg_text)
+    w, h = (float(v) for v in root.get("viewBox").split()[2:])
+    bad = []
+
+    def check(what, x0, x1, y0, y1):
+        if x0 < 10 - 1e-6 or x1 > w - 10 + 1e-6 or y0 < 10 - 1e-6 or y1 > h - 10 + 1e-6:
+            bad.append((what, round(x0, 1), round(x1, 1), round(y0, 1), round(y1, 1)))
+
+    for g in root.findall(ns + "g"):
+        tf = g.get("transform")
+        tx, ty = (float(v) for v in tf.split("translate(")[1].split(")")[0].split(","))
+        sc = float(tf.split("scale(")[1].split(")")[0])
+        x0, x1, y0, y1 = extents_fn(ET.tostring(g).decode().replace("ns0:", "").replace(":ns0", ""))
+        if "rotate(-90)" in tf:
+            x0, x1, y0, y1 = y0, y1, -x1, -x0
+        check("view " + tf, tx + x0 * sc, tx + x1 * sc, ty + y0 * sc, ty + y1 * sc)
+    for r in root.findall(ns + "rect"):
+        if r.get("class"):
+            x, y = float(r.get("x")), float(r.get("y"))
+            check("rect " + r.get("class"), x, x + float(r.get("width")), y, y + float(r.get("height")))
+    for ln in root.findall(ns + "line"):
+        xs, ys = [float(ln.get("x1")), float(ln.get("x2"))], [float(ln.get("y1")), float(ln.get("y2"))]
+        check("line " + str(ln.get("class")), min(xs), max(xs), min(ys), max(ys))
+    for t in root.findall(ns + "text"):
+        size = float(t.get("font-size") or _CLASS_FONT.get(t.get("class"), (TEXT_SIZE, None))[0])
+        x, y, wide = float(t.get("x")), float(t.get("y")), text_width_mm(t.text or "", size) * 0.85
+        back = {"middle": 0.5, "end": 1.0}.get(t.get("text-anchor"), 0.0)
+        if "rotate(-90" in (t.get("transform") or ""):
+            check("text " + str(t.text), x - size, x, y - wide / 2, y + wide / 2)
+        else:
+            check("text " + str(t.text), x - wide * back, x + wide * (1 - back), y - size * 0.8, y)
+    return bad
+
+
+def sheet_svg(w, h, body):
+    """One sheet: white paper, the border, the shared style and `body`."""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{_num(w)}mm" height="{_num(h)}mm" viewBox="0 0 {_num(w)} {_num(h)}">\n'
+            f'<defs>\n {MARKER}\n {STYLE}\n</defs>\n'
+            f'<rect width="{_num(w)}" height="{_num(h)}" fill="#fff"/>\n'
+            f'<rect x="10" y="10" width="{_num(w - 20)}" height="{_num(h - 20)}" fill="none" stroke="#000" stroke-width="0.5"/>\n'
+            f'{_spell_out_fonts(body)}\n</svg>')
+
+
+def card_dims(dims, width, size=2.8):
+    """A part card's "TxWxL" and the font size that shows all of it: the length is never cut off."""
+    size = min(size, width / max(text_width_mm(dims, 1.0), 1.0))
+    return fit_label(dims, width, max(size, 2.0)), max(size, 2.0)
 
 
 # ---------- units (matching viewport/units.gd / I57 / I127) ----------
@@ -519,7 +614,7 @@ def _dim_h(x0, x1, y, text, ext_from=None, text_side="above", outside_label="rig
     lo, hi = (x0, x1) if x0 <= x1 else (x1, x0)
     span = hi - lo
     txt = str(text)
-    tw = text_width_mm(txt, 2.6)
+    tw = text_width_mm(txt, DIM_SIZE)
     parts = []
     if ext_from is not None:
         for x in (lo, hi):
@@ -530,7 +625,7 @@ def _dim_h(x0, x1, y, text, ext_from=None, text_side="above", outside_label="rig
                      f'class="dim" marker-start="url(#a)" marker-end="url(#a)"/>')
         ty = y - 1.2 if text_side == "above" else y + 3.0
         parts.append(f'<text x="{_num((lo + hi) / 2)}" y="{_num(ty)}" class="dt" '
-                     f'font-size="2.6" text-anchor="middle">{escape(txt)}</text>')
+                     f'font-size="{DIM_SIZE}" text-anchor="middle">{escape(txt)}</text>')
     else:
         # Narrow span: outside arrows pointing inward, label placed cleanly outside.
         tick = 3.5
@@ -540,22 +635,23 @@ def _dim_h(x0, x1, y, text, ext_from=None, text_side="above", outside_label="rig
                      f'class="dim" marker-end="url(#a)"/>')
         if outside_label == "above":
             parts.append(f'<text x="{_num((lo + hi) / 2)}" y="{_num(y - 1.4)}" class="dt" '
-                         f'font-size="2.6" text-anchor="middle">{escape(txt)}</text>')
+                         f'font-size="{DIM_SIZE}" text-anchor="middle">{escape(txt)}</text>')
         elif outside_label == "left":
             parts.append(f'<text x="{_num(lo - tick - 1.2)}" y="{_num(y + 0.9)}" class="dt" '
-                         f'font-size="2.6" text-anchor="end">{escape(txt)}</text>')
+                         f'font-size="{DIM_SIZE}" text-anchor="end">{escape(txt)}</text>')
         else:
             parts.append(f'<text x="{_num(hi + tick + 1.2)}" y="{_num(y + 0.9)}" class="dt" '
-                         f'font-size="2.6" text-anchor="start">{escape(txt)}</text>')
+                         f'font-size="{DIM_SIZE}" text-anchor="start">{escape(txt)}</text>')
     return "".join(parts)
 
 
-def _dim_v(y0, y1, x, text, ext_from=None):
-    """Vertical dimension; switches to outside arrows + outside label when span is too narrow for text."""
+def _dim_v(y0, y1, x, text, ext_from=None, side_label=False):
+    """Vertical dimension; switches to outside arrows + outside label when span is too narrow for text. With
+    side_label that label sits level, left of the line, so dimensions stacked in one column stay apart."""
     lo, hi = (y0, y1) if y0 <= y1 else (y1, y0)
     span = hi - lo
     txt = str(text)
-    tw = text_width_mm(txt, 2.6)
+    tw = text_width_mm(txt, DIM_SIZE)
     parts = []
     if ext_from is not None:
         for y in (lo, hi):
@@ -565,7 +661,7 @@ def _dim_v(y0, y1, x, text, ext_from=None):
         parts.append(f'<line x1="{_num(x)}" y1="{_num(lo)}" x2="{_num(x)}" y2="{_num(hi)}" '
                      f'class="dim" marker-start="url(#a)" marker-end="url(#a)"/>')
         xm, ym = x - 1.2, (lo + hi) / 2
-        parts.append(f'<text x="{_num(xm)}" y="{_num(ym)}" class="dt" font-size="2.6" text-anchor="middle" '
+        parts.append(f'<text x="{_num(xm)}" y="{_num(ym)}" class="dt" font-size="{DIM_SIZE}" text-anchor="middle" '
                      f'transform="rotate(-90 {_num(xm)} {_num(ym)})">{escape(txt)}</text>')
     else:
         # Narrow span: outside arrows pointing inward, horizontal label cleanly above the upper tick.
@@ -574,8 +670,9 @@ def _dim_v(y0, y1, x, text, ext_from=None):
                      f'class="dim" marker-end="url(#a)"/>')
         parts.append(f'<line x1="{_num(x)}" y1="{_num(hi + tick)}" x2="{_num(x)}" y2="{_num(hi)}" '
                      f'class="dim" marker-end="url(#a)"/>')
-        parts.append(f'<text x="{_num(x)}" y="{_num(lo - tick - 1.2)}" class="dt" '
-                     f'font-size="2.6" text-anchor="middle">{escape(txt)}</text>')
+        tx, ty, anchor = (x - 1.8, (lo + hi) / 2 + 1.1, "end") if side_label else (x, lo - tick - 1.2, "middle")
+        parts.append(f'<text x="{_num(tx)}" y="{_num(ty)}" class="dt" '
+                     f'font-size="{DIM_SIZE}" text-anchor="{anchor}">{escape(txt)}</text>')
     return "".join(parts)
 
 
@@ -583,7 +680,7 @@ def render_title_block(rx, h, width, model_name, scale_label, paper_name, units_
                        sheet_num, total_sheets):
     """Shared title block with automatic title wrapping/shrinking and cell clipping."""
     title_size, tlines = fit_title_lines(model_name, width - 8, max_size=5.0, min_size=2.3, max_lines=2)
-    top_y = h - 45
+    top_y = h - EDGE - TITLE_H
     if len(tlines) == 1:
         title_svg = (f'<text x="{_num(rx + 4)}" y="{_num(top_y + 9.5)}" class="tt" '
                      f'font-size="{_num(title_size)}">{escape(tlines[0])}</text>')
@@ -598,16 +695,16 @@ def render_title_block(rx, h, width, model_name, scale_label, paper_name, units_
     half = width / 2
     src_text = fit_label(f"SOURCE: {source_name}", half - 6, 2.5)
     return (
-        f'<rect x="{_num(rx)}" y="{_num(top_y)}" width="{_num(width)}" height="35" class="thin"/>'
-        f'<line x1="{_num(rx)}" y1="{_num(h - 31)}" x2="{_num(rx + width)}" y2="{_num(h - 31)}" class="thin"/>'
-        f'<line x1="{_num(rx + half)}" y1="{_num(h - 31)}" x2="{_num(rx + half)}" y2="{_num(h - 10)}" class="thin"/>'
+        f'<rect x="{_num(rx)}" y="{_num(top_y)}" width="{_num(width)}" height="{_num(TITLE_H)}" class="thin"/>'
+        f'<line x1="{_num(rx)}" y1="{_num(h - EDGE - 21)}" x2="{_num(rx + width)}" y2="{_num(h - EDGE - 21)}" class="thin"/>'
+        f'<line x1="{_num(rx + half)}" y1="{_num(h - EDGE - 21)}" x2="{_num(rx + half)}" y2="{_num(h - EDGE)}" class="thin"/>'
         f'{title_svg}'
-        f'<text x="{_num(rx + 4)}" y="{_num(h - 24)}" class="td">{escape(scale_label)} ({escape(paper_name)})</text>'
-        f'<text x="{_num(rx + 4)}" y="{_num(h - 18)}" class="td">THIRD-ANGLE PROJECTION</text>'
-        f'<text x="{_num(rx + 4)}" y="{_num(h - 12)}" class="td">UNITS: {escape(units_text)}</text>'
-        f'<text x="{_num(rx + half + 4)}" y="{_num(h - 24)}" class="td">{escape(src_text)}</text>'
-        f'<text x="{_num(rx + half + 4)}" y="{_num(h - 18)}" class="td">REVISION {escape(str(rev))}</text>'
-        f'<text x="{_num(rx + half + 4)}" y="{_num(h - 12)}" class="td">SHEET {sheet_num} OF {total_sheets}</text>'
+        f'<text x="{_num(rx + 4)}" y="{_num(h - EDGE - 14)}" class="tb">{escape(scale_label)} ({escape(paper_name)})</text>'
+        f'<text x="{_num(rx + 4)}" y="{_num(h - EDGE - 8)}" class="tb">THIRD-ANGLE PROJECTION</text>'
+        f'<text x="{_num(rx + 4)}" y="{_num(h - EDGE - 2)}" class="tb">UNITS: {escape(units_text)}</text>'
+        f'<text x="{_num(rx + half + 4)}" y="{_num(h - EDGE - 14)}" class="tb">{escape(src_text)}</text>'
+        f'<text x="{_num(rx + half + 4)}" y="{_num(h - EDGE - 8)}" class="tb">REVISION {escape(str(rev))}</text>'
+        f'<text x="{_num(rx + half + 4)}" y="{_num(h - EDGE - 2)}" class="tb">SHEET {sheet_num} OF {total_sheets}</text>'
     )
 
 
@@ -688,7 +785,7 @@ def render_continuation_sheets(overflow_rows, overflow_cards, start_sheet_num, t
     uses_approx = any("~" in fmt_dim(r[k]) for _, r in row_queue for k in ("thickness", "width", "length"))
 
     # Columns for full-width continuation cut-list table (x=14 to x=w-14).
-    table_w = w - 28.0
+    table_w = w - 2 * EDGE
     cols = [
         ("#", 0.0, 9.0),
         ("PART", 10.0, 42.0),
@@ -700,18 +797,19 @@ def render_continuation_sheets(overflow_rows, overflow_cards, start_sheet_num, t
         ("BOARDS", 196.0, max(30.0, table_w - 196.0)),
     ]
     card_gap = 4.0
-    card_w = 40.0
-    card_h = 34.0
+    card_w = 54.0
+    card_h = 40.0
     max_cols = max(1, int((table_w + card_gap) // (card_w + card_gap)))
     # Keep actual card width neatly balanced across the page.
     card_w = (table_w - card_gap * (max_cols - 1)) / max_cols
 
     while row_queue or card_queue:
         g = []
-        g.append(f'<text x="16" y="21" class="tt" font-size="5.0">CUT LIST &amp; PARTS (CONTINUED)</text>')
+        heading = "CUT LIST &amp; PARTS (CONTINUED)" if overflow_rows else "PARTS"
+        g.append(f'<text x="16" y="21" class="tt" font-size="5.0">{heading}</text>')
         g.append(f'<line x1="14" y1="25" x2="{_num(w - 14)}" y2="25" class="thin"/>')
         y = 33.0
-        bottom_limit = h - 50.0
+        bottom_limit = h - EDGE - TITLE_H - 6.0
 
         # 1. Cut-list rows (if any remain)
         if row_queue:
@@ -735,7 +833,7 @@ def render_continuation_sheets(overflow_rows, overflow_cards, start_sheet_num, t
 
         # 2. Part cards grid (if any remain and there is room for at least one row of cards)
         if card_queue and (y + card_h + 10.0 <= bottom_limit):
-            g.append(f'<text x="14" y="{_num(y)}" class="vl">PARTS (NTS, CONTINUED)</text>')
+            g.append(f'<text x="14" y="{_num(y)}" class="vl">PARTS (NTS)</text>')
             y += 4.0
             while card_queue and (y + card_h <= bottom_limit):
                 row_cards = card_queue[:max_cols]
@@ -760,41 +858,20 @@ def render_continuation_sheets(overflow_rows, overflow_cards, start_sheet_num, t
                     dim_str = f'{fmt_dim(r["thickness"])}x{fmt_dim(r["width"])}x{fmt_dim(r["length"])}'
                     if "~" in dim_str:
                         uses_approx = True
-                    dims = fit_label(dim_str, card_w - 2, 2.4)
+                    dims, dims_size = card_dims(dim_str, card_w - 2)
                     g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 5.2:.2f}" '
-                             f'class="td" font-size="2.6" text-anchor="middle">{escape(fit_label(label, card_w - 2))}</text>')
+                             f'class="td" text-anchor="middle">{escape(fit_label(label, card_w - 2, TEXT_SIZE))}</text>')
                     g.append(f'<text x="{cx0 + card_w / 2:.2f}" y="{cy0 + card_h - 1.8:.2f}" '
-                             f'class="td" font-size="2.4" text-anchor="middle">{escape(dims)}</text>')
+                             f'class="td" font-size="{_num(dims_size)}" text-anchor="middle">{escape(dims)}</text>')
                 y += card_h + card_gap
 
         if uses_approx:
-            g.append(f'<text x="14" y="{_num(h - 15)}" class="td">{escape(rounding_note(units_spec))}</text>')
+            g.append(f'<text x="{_num(EDGE)}" y="{_num(h - EDGE - 2)}" class="td">{escape(rounding_note(units_spec))}</text>')
 
-        rx = w - 158.0
-        tb = render_title_block(rx, h, 148.0, model_name, "NTS", paper_name, ulabel,
+        rx = w - EDGE - COL_W
+        tb = render_title_block(rx, h, COL_W, model_name, "NTS", paper_name, ulabel,
                                 source_name, rev, sheet_num, total_sheets)
-        sheets.append(f'''<svg xmlns="http://www.w3.org/2000/svg" width="{_num(w)}mm" height="{_num(h)}mm" viewBox="0 0 {_num(w)} {_num(h)}">
-<defs>
- <marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-  <path d="M 0 2 L 5 5 L 0 8" fill="none" stroke="#000" stroke-width="1.2"/></marker>
- <style>
-  .dim {{ stroke:#000; stroke-width:0.18; fill:none }}
-  .ext {{ stroke:#000; stroke-width:0.13; fill:none }}
-  .thin {{ stroke:#000; stroke-width:0.25; fill:none }}
-  .part-box {{ stroke:#ccc; stroke-width:0.2; fill:none }}
-  text {{ font-family: 'DejaVu Sans', Helvetica, sans-serif; fill:#000 }}
-  .dt {{ font-size:2.6px; paint-order:stroke fill; stroke:#fff; stroke-width:0.9px; stroke-linejoin:round }}
-  .vl {{ font-size:3.2px; font-weight:bold; letter-spacing:0.3px }}
-  .th {{ font-size:2.6px; font-weight:bold }}
-  .td {{ font-size:2.6px }}
-  .tt {{ font-size:5px; font-weight:bold }}
- </style>
-</defs>
-<rect width="{_num(w)}" height="{_num(h)}" fill="#fff"/>
-<rect x="10" y="10" width="{_num(w - 20)}" height="{_num(h - 20)}" fill="none" stroke="#000" stroke-width="0.5"/>
-{"".join(g)}
-{tb}
-</svg>''')
+        sheets.append(sheet_svg(w, h, "".join(g) + "\n" + tb))
         sheet_num += 1
 
     return sheets
@@ -828,26 +905,56 @@ def render_part_sheet(row, part_idx, sheet_num, total_sheets, *, paper_name, w, 
         return s
 
     ulabel = unit_label(units_spec)
-
-    rx = w - 158.0
-    col_w = 148.0
-    draw_x0, draw_x1 = 14.0, rx - 10.0
-    draw_y0, draw_y1 = 30.0, h - 18.0
-    avail_w = draw_x1 - draw_x0 - 30.0
-    avail_h = draw_y1 - draw_y0 - 34.0
-    gap = 18.0
+    rx = w - EDGE - COL_W
+    iso_w, iso_h = ISO_BOX
 
     g = []
-    # Top header banner
-    header_label = fit_label(f"#{part_idx}  {name}", rx - 60.0, 5.2)
+    header_label = fit_label(f"#{part_idx}  {name}", w - iso_w - 90.0, 5.2)
     g.append(f'<text x="16" y="21" class="tt" font-size="5.2">{escape(header_label)}</text>')
-    g.append(f'<rect x="{_num(rx - 44)}" y="14" width="34" height="9" class="thin"/>')
-    g.append(f'<text x="{_num(rx - 27)}" y="20.2" class="vl" font-size="3.6" text-anchor="middle">QTY: {qty}</text>')
-    g.append(f'<line x1="14" y1="25" x2="{_num(rx - 10)}" y2="25" class="thin"/>')
+    qty_x = 16 + text_width_mm(header_label, 5.2) + 8
+    g.append(f'<rect x="{_num(qty_x)}" y="14" width="34" height="9" class="thin"/>')
+    g.append(f'<text x="{_num(qty_x + 17)}" y="20.2" class="vl" text-anchor="middle">QTY: {qty}</text>')
 
+    # Bottom strip, left of the title block: part details, then one line for each joint.
+    detail_w = rx - 5.0 - EDGE
+    spec_rows = [("PART", name), ("QUANTITY", str(qty)), ("THICKNESS", fmt_dim(t)),
+                 ("WIDTH", fmt_dim(wd)), ("LENGTH", fmt_dim(ln)), ("MATERIAL", material)]
+    step_y = 3.6
+    joint_lines = [_format_joint_summary(j, fmt_dim, ln, wd, t) for j in joints]
+    room_lines = max(1, int((h - 2 * EDGE - 105.0 - 36.0) // step_y))
+    if len(joint_lines) > room_lines:
+        more = len(joint_lines) - room_lines + 1
+        joint_lines = joint_lines[:room_lines - 1] + [f"+{more} more"]
+    details_h = 6.0 + 3 * 4.4 + 4.4 + (7.0 + len(joint_lines) * step_y if joint_lines else 0.0)
+    strip_h = max(TITLE_H, details_h + 4.0)
+    strip_top = h - EDGE - strip_h
+
+    y = strip_top + 3.5
+    g.append(f'<text x="{_num(EDGE)}" y="{_num(y)}" class="vl">PART DETAILS</text>')
+    g.append(f'<line x1="{_num(EDGE)}" y1="{_num(y + 1.8)}" x2="{_num(EDGE + detail_w)}" y2="{_num(y + 1.8)}" class="thin"/>')
+    y += 6.5
+    half = detail_w / 2.0
+    for i, (label, val) in enumerate(spec_rows):
+        x = EDGE + half * (i // 3)
+        ly = y + (i % 3) * 4.4
+        g.append(f'<text x="{_num(x)}" y="{_num(ly)}" class="th">{escape(label)}</text>')
+        g.append(f'<text x="{_num(x + 25)}" y="{_num(ly)}" class="td">{escape(fit_label(val, half - 27, TEXT_SIZE))}</text>')
+    y += 3 * 4.4
+    g.append(f'<text x="{_num(EDGE)}" y="{_num(y)}" class="th">BOARDS</text>')
+    g.append(f'<text x="{_num(EDGE + 25)}" y="{_num(y)}" class="td">{escape(fit_label(ids, detail_w - 27, TEXT_SIZE))}</text>')
+    y += 6.0
+    if joint_lines:
+        g.append(f'<text x="{_num(EDGE)}" y="{_num(y)}" class="vl">JOINERY</text>')
+        g.append(f'<line x1="{_num(EDGE)}" y1="{_num(y + 1.3)}" x2="{_num(EDGE + detail_w)}" y2="{_num(y + 1.3)}" class="thin"/>')
+        y += 5.0
+        for i, desc in enumerate(joint_lines):
+            size = min(2.8, detail_w / max(text_width_mm(desc, 1.0), 1.0))
+            g.append(f'<text x="{_num(EDGE)}" y="{_num(y + i * step_y)}" class="td" font-size="{_num(max(size, 2.0))}">'
+                     f'{escape(fit_label(desc, detail_w, max(size, 2.0)))}</text>')
+
+    # Views: the largest scale that fits, either under the corner iso or beside it.
     has_ortho = bool(front_svg and top_svg and end_svg and extents_fn)
     scale_label = "NTS"
-
     if has_ortho:
         fxa, fxb, fya, fyb = extents_fn(front_svg)
         txa, txb, tya, tyb = extents_fn(top_svg)
@@ -858,22 +965,34 @@ def render_part_sheet(row, part_idx, sheet_num, total_sheets, *, paper_name, w, 
 
         tenons = [j for j in joints if j["kind"] == "tenon"]
         mortises = [j for j in joints if j["kind"] == "mortise"]
-        mortise_headroom = (len(mortises) * 5.0 + 10.0) if mortises else 0.0
+        mortise_headroom = (len(mortises) * 5.0 + 4.0) if mortises else 0.0
+        gap = 18.0
+        narrow = [j for j in tenons if j["y1"] - j["y0"] < wd - 0.5]
+        width_x = 30.0 if narrow else 9.0     # the overall width steps out past the tenons' own widths
+        pad_l, pad_r, pad_t, pad_b = (36.0 if narrow else 24.0), 17.0, 9.0, 19.0
 
         def view_span(s):
             return (max(fw_m, tw_m) + ew_m) * s + gap, (max(fh_m, eh_m) + th_m) * s + gap + mortise_headroom
 
-        n_scale = next((n for n in SCALES if view_span(1.0 / n)[0] <= avail_w and view_span(1.0 / n)[1] <= avail_h),
-                       SCALES[-1])
+        zones = [(EDGE, 14.0 + iso_h + 1.0, w - EDGE, strip_top - 1.0),
+                 (EDGE, 27.0, w - EDGE - iso_w - 3.0, strip_top - 1.0)]
+
+        def scale_in(zone):
+            zw, zh = zone[2] - zone[0] - pad_l - pad_r, zone[3] - zone[1] - pad_t - pad_b
+            return next((n for n in SCALES if view_span(1.0 / n)[0] <= zw and view_span(1.0 / n)[1] <= zh), SCALES[-1])
+
+        zone = min(zones, key=scale_in)
+        n_scale = scale_in(zone)
         s = 1.0 / n_scale
         scale_label = f"SCALE 1:{n_scale}"
         span_w, span_h = view_span(s)
 
-        fx0 = draw_x0 + 16.0 + max(0.0, (avail_w - span_w) / 2.0)
+        zw, zh = zone[2] - zone[0] - pad_l - pad_r, zone[3] - zone[1] - pad_t - pad_b
+        fx0 = zone[0] + pad_l + max(0.0, (zw - span_w) / 2.0)
         fw, fh = fw_m * s, fh_m * s
         th = th_m * s
         ew = ew_m * s
-        ty0 = draw_y0 + 14.0 + mortise_headroom + max(0.0, (avail_h - span_h) / 2.0)
+        ty0 = zone[1] + pad_t + mortise_headroom + max(0.0, (zh - span_h) / 2.0)
         ty1 = ty0 + th
         fy0 = ty1 + gap
         fy1 = fy0 + fh
@@ -882,141 +1001,75 @@ def render_part_sheet(row, part_idx, sheet_num, total_sheets, *, paper_name, w, 
         ex1 = ex0 + ew
 
         # Place real TechDraw views (hidden lines stripped under visible, hidden drawn first)
-        fcx, fcy = fx0 - fxa * s, fy0 - fya * s
-        tcx, tcy = fx0 - txa * s, ty0 - tya * s
-        ecx, ecy = ex0 - exa * s, fy0 - eya * s
-        g.append(place_techdraw_view(front_svg, fcx, fcy, s))
-        g.append(place_techdraw_view(top_svg, tcx, tcy, s))
-        g.append(place_techdraw_view(end_svg, ecx, ecy, s))
+        g.append(place_techdraw_view(front_svg, fx0 - fxa * s, fy0 - fya * s, s))
+        g.append(place_techdraw_view(top_svg, fx0 - txa * s, ty0 - tya * s, s))
+        g.append(place_techdraw_view(end_svg, ex0 - exa * s, fy0 - eya * s, s))
 
         # Overall dimensions (non-overlapping for thin edges)
         t_str = fmt_dim(t)
         g.append(_dim_h(fx0, fx1, fy1 + 9, fmt_dim(ln), ext_from=fy1))
-        g.append(_dim_v(fy0, fy1, fx0 - 9, fmt_dim(wd), ext_from=fx0))
-        g.append(_dim_v(ty0, ty1, fx0 - 9, t_str, ext_from=fx0))
+        g.append(_dim_v(fy0, fy1, fx0 - width_x, fmt_dim(wd), ext_from=fx0))
+        g.append(_dim_v(ty0, ty1, fx0 - 9, t_str, ext_from=fx0, side_label=True))
         g.append(_dim_h(ex0, ex1, fy1 + 9, t_str, ext_from=fy1))
 
         # Joinery dimensions directly on Front/Top views (tenons & mortises)
-        for j in tenons[:2]:
+        ends = {}
+        for j in tenons:
+            ends.setdefault(j.get("end"), j)
+        for j in ends.values():
             jx0 = fx0 + j["x0"] * s
             jx1 = fx0 + j["x1"] * s
             g.append(_dim_h(jx0, jx1, fy0 - 4.5, fmt_dim(j["x1"] - j["x0"]), ext_from=fy0, outside_label="above"))
-            j_w = j["y1"] - j["y0"]
-            if j_w < wd - 0.5:
-                jy0 = fy1 - j["y1"] * s
-                jy1 = fy1 - j["y0"] * s
-                side_x = fx0 - 17 if j.get("end") == "left" else fx1 + 10
-                g.append(_dim_v(jy0, jy1, side_x, fmt_dim(j_w), ext_from=fx0 if j.get("end") == "left" else fx1))
+        drawn_end = "left" if any(j.get("end") == "left" for j in narrow) else "right"
+        for j in [j for j in narrow if j.get("end") == drawn_end]:
+            left = drawn_end == "left"
+            g.append(_dim_v(fy1 - j["y1"] * s, fy1 - j["y0"] * s, fx0 - 8 if left else fx1 + 9,
+                            fmt_dim(j["y1"] - j["y0"]), ext_from=fx0 if left else fx1, side_label=left))
 
         # Mortises: dimension EVERY mortise from the named left end (x=0) to its near edge (j['x0']) above Top view.
         if mortises:
             dim_y = ty0 - 5.5
             for j in mortises:
                 mx0 = fx0 + j["x0"] * s
-                if mx0 - fx0 >= 1.5:
-                    g.append(_dim_h(fx0, mx0, dim_y, fmt_dim(j["x0"]), ext_from=ty0, outside_label="above"))
+                if j["x0"] > 0.05:
+                    g.append(_dim_h(fx0, mx0, dim_y, fmt_dim(j["x0"]), ext_from=ty0, outside_label="left"))
                     dim_y -= 5.0
             # Datum note at the left end
-            g.append(f'<text x="{_num(fx0)}" y="{_num(ty1 + 4.0)}" class="td" font-size="2.0" '
+            g.append(f'<text x="{_num(fx0)}" y="{_num(ty1 + 4.0)}" class="td" font-size="2.4" '
                      f'text-anchor="start">left end (0)</text>')
 
         # View labels
-        top_lbl_y = (ty0 - 5.5 - len(mortises) * 5.0 - 2.0) if mortises else (ty0 - 4.0)
-        g.append(f'<text x="{_num((fx0 + fx1) / 2)}" y="{_num(fy1 + 17)}" class="vl" font-size="3.0" text-anchor="middle">FRONT (FACE)</text>')
-        g.append(f'<text x="{_num((fx0 + fx1) / 2)}" y="{_num(top_lbl_y)}" class="vl" font-size="3.0" text-anchor="middle">TOP (EDGE)</text>')
-        g.append(f'<text x="{_num((ex0 + ex1) / 2)}" y="{_num(fy1 + 17)}" class="vl" font-size="3.0" text-anchor="middle">END</text>')
+        top_lbl_y = (ty0 - 5.5 - len(mortises) * 5.0 - 1.0) if mortises else (ty0 - 4.0)
+        g.append(f'<text x="{_num((fx0 + fx1) / 2)}" y="{_num(fy1 + 17)}" class="vl" text-anchor="middle">FRONT (FACE)</text>')
+        g.append(f'<text x="{_num((fx0 + fx1) / 2)}" y="{_num(top_lbl_y)}" class="vl" text-anchor="middle">TOP (EDGE)</text>')
+        g.append(f'<text x="{_num((ex0 + ex1) / 2)}" y="{_num(fy1 + 17)}" class="vl" text-anchor="middle">END</text>')
     else:
         # Real views unavailable: explicitly state 'shape not shown' instead of drawing a misleading plain box.
-        g.append(f'<rect x="{_num(draw_x0 + 4)}" y="{_num(draw_y0 + 4)}" width="{_num(draw_x1 - draw_x0 - 8)}" '
-                 f'height="{_num(draw_y1 - draw_y0 - 8)}" class="part-box"/>')
-        g.append(f'<text x="{_num((draw_x0 + draw_x1) / 2)}" y="{_num((draw_y0 + draw_y1) / 2)}" '
+        bx0, by0, bx1, by1 = EDGE + 2, 14.0 + iso_h + 4, w - EDGE - 2, strip_top - 3
+        g.append(f'<rect x="{_num(bx0)}" y="{_num(by0)}" width="{_num(bx1 - bx0)}" height="{_num(by1 - by0)}" class="part-box"/>')
+        g.append(f'<text x="{_num((bx0 + bx1) / 2)}" y="{_num((by0 + by1) / 2)}" '
                  f'class="vl" font-size="4.0" text-anchor="middle">shape not shown</text>')
 
-    # Right column: Isometric preview (real TechDraw view only; otherwise 'shape not shown')
-    iso_h = max(44.0, round(0.40 * h) - 22.0)
-    iso_cx = rx + col_w / 2.0
-    iso_cy = 16.0 + iso_h / 2.0
-    g.append(f'<rect x="{_num(rx)}" y="14" width="{_num(col_w)}" height="{_num(iso_h)}" class="part-box"/>')
+    # Corner: isometric preview (real TechDraw view only; otherwise 'shape not shown')
+    iso_x = w - EDGE - iso_w
+    iso_cx, iso_cy = iso_x + iso_w / 2.0, 14.0 + (iso_h - 5.0) / 2.0
+    g.append(f'<rect x="{_num(iso_x)}" y="14" width="{_num(iso_w)}" height="{_num(iso_h)}" class="iso-box"/>')
     if iso_svg and extents_fn:
         px0, px1, py0, py1 = extents_fn(iso_svg)
         pw, ph = max(px1 - px0, 1.0), max(py1 - py0, 1.0)
-        ps = min((col_w - 16.0) / pw, (iso_h - 16.0) / ph, 0.25)
-        vcx = iso_cx - (px0 + px1) / 2.0 * ps
-        vcy = iso_cy - (py0 + py1) / 2.0 * ps
-        g.append(place_techdraw_view(iso_svg, vcx, vcy, ps))
+        ps = min((iso_w - 6.0) / pw, (iso_h - 10.0) / ph, 0.25)
+        g.append(place_techdraw_view(iso_svg, iso_cx - (px0 + px1) / 2.0 * ps, iso_cy - (py0 + py1) / 2.0 * ps, ps))
     else:
-        g.append(f'<text x="{_num(iso_cx)}" y="{_num(iso_cy)}" class="td" font-size="3.0" '
-                 f'text-anchor="middle">shape not shown</text>')
-    g.append(f'<text x="{_num(iso_cx)}" y="{_num(14 + iso_h - 2.5)}" class="vl" font-size="2.8" text-anchor="middle">ISOMETRIC (NTS)</text>')
-
-    # Right column: Part specification table + full-width joinery summary
-    spec_y = 14 + iso_h + 7.0
-    g.append(f'<text x="{_num(rx)}" y="{_num(spec_y)}" class="vl">PART DETAILS</text>')
-    g.append(f'<line x1="{_num(rx)}" y1="{_num(spec_y + 1.8)}" x2="{_num(rx + col_w)}" y2="{_num(spec_y + 1.8)}" class="thin"/>')
-    spec_rows = [
-        ("PART", name),
-        ("QUANTITY", str(qty)),
-        ("THICKNESS", fmt_dim(t)),
-        ("WIDTH", fmt_dim(wd)),
-        ("LENGTH", fmt_dim(ln)),
-        ("MATERIAL", material),
-    ]
-    y = spec_y + 6.5
-    for label, val in spec_rows:
-        g.append(f'<text x="{_num(rx)}" y="{_num(y)}" class="th">{escape(label)}</text>')
-        g.append(f'<text x="{_num(rx + 30)}" y="{_num(y)}" class="td">{escape(fit_label(val, col_w - 32, 2.6))}</text>')
-        y += 4.6
-    id_lines = wrap(ids, width=42, break_long_words=True, break_on_hyphens=False)[:2]
-    g.append(f'<text x="{_num(rx)}" y="{_num(y)}" class="th">BOARDS</text>')
-    for i, iln in enumerate(id_lines):
-        g.append(f'<text x="{_num(rx + 30)}" y="{_num(y + i * 3.6)}" class="td">{escape(fit_label(iln, col_w - 32, 2.5))}</text>')
-    y += max(1, len(id_lines)) * 3.6 + 3.0
-
-    if joints and y < h - 55:
-        g.append(f'<text x="{_num(rx)}" y="{_num(y)}" class="vl" font-size="2.8">JOINERY</text>')
-        g.append(f'<line x1="{_num(rx)}" y1="{_num(y + 1.3)}" x2="{_num(rx + col_w)}" y2="{_num(y + 1.3)}" class="thin"/>')
-        y += 5.0
-        note_reserve = 52.0
-        step_y = 3.2
-        max_j = max(1, int((h - note_reserve - y) // step_y))
-        for i, j in enumerate(joints[:max_j]):
-            desc = _format_joint_summary(j, fmt_dim, ln, wd, t)
-            g.append(f'<text x="{_num(rx)}" y="{_num(y + i * step_y)}" class="td" font-size="2.2">'
-                     f'{escape(fit_label(desc, col_w - 2, 2.2))}</text>')
-        if len(joints) > max_j:
-            g.append(f'<text x="{_num(rx)}" y="{_num(y + max_j * step_y)}" class="td" font-size="2.2">'
-                     f'+{len(joints) - max_j} more</text>')
+        g.append(f'<text x="{_num(iso_cx)}" y="{_num(iso_cy)}" class="td" text-anchor="middle">shape not shown</text>')
+    g.append(f'<text x="{_num(iso_cx)}" y="{_num(14 + iso_h - 2.0)}" class="td" text-anchor="middle">ISOMETRIC (NTS)</text>')
 
     if uses_approx[0]:
-        g.append(f'<text x="{_num(rx)}" y="{_num(h - 47.0)}" class="td" font-size="2.3">'
+        g.append(f'<text x="{_num(rx)}" y="{_num(h - EDGE - TITLE_H - 2.0)}" class="tb">'
                  f'{escape(rounding_note(units_spec))}</text>')
 
-    # Right column: Title block
-    tb = render_title_block(rx, h, col_w, model_name, scale_label, paper_name, ulabel,
+    tb = render_title_block(rx, h, COL_W, model_name, scale_label, paper_name, ulabel,
                             source_name, rev, sheet_num, total_sheets)
-
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{_num(w)}mm" height="{_num(h)}mm" viewBox="0 0 {_num(w)} {_num(h)}">
-<defs>
- <marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-  <path d="M 0 2 L 5 5 L 0 8" fill="none" stroke="#000" stroke-width="1.2"/></marker>
- <style>
-  .dim {{ stroke:#000; stroke-width:0.18; fill:none }}
-  .ext {{ stroke:#000; stroke-width:0.13; fill:none }}
-  .thin {{ stroke:#000; stroke-width:0.25; fill:none }}
-  .part-box {{ stroke:#ccc; stroke-width:0.2; fill:none }}
-  text {{ font-family: 'DejaVu Sans', Helvetica, sans-serif; fill:#000 }}
-  .dt {{ font-size:2.6px; paint-order:stroke fill; stroke:#fff; stroke-width:0.9px; stroke-linejoin:round }}
-  .vl {{ font-size:3.2px; font-weight:bold; letter-spacing:0.3px }}
-  .th {{ font-size:2.6px; font-weight:bold }}
-  .td {{ font-size:2.6px }}
-  .tt {{ font-size:5px; font-weight:bold }}
- </style>
-</defs>
-<rect width="{_num(w)}" height="{_num(h)}" fill="#fff"/>
-<rect x="10" y="10" width="{_num(w - 20)}" height="{_num(h - 20)}" fill="none" stroke="#000" stroke-width="0.5"/>
-{"".join(g)}
-{tb}
-</svg>'''
+    return sheet_svg(w, h, "".join(g) + "\n" + tb)
 
 
 def write_sheets_with_qt(svg_texts, pdf_path, png_path, w, h, sheets_dir=None):
