@@ -242,7 +242,7 @@ def read_project(folder, assembly_rel):
 def restore(session):
     """A project whose .napkin model is gone: replay the journals of its files into this new session. Returns
     False when there is no project to restore (a new one, or a plain Napkin model)."""
-    from session import parse_units
+    from session import parse_hyphens, parse_units
     folder = project_folder(session.path)
     assembly_rel = _assembly_of(folder) if folder else None
     if assembly_rel is None:
@@ -255,6 +255,7 @@ def restore(session):
         raise OpError("this project holds a FreeCAD save only its .napkin folder can rebuild: put that folder back")
     ok = [status["status"] == "ok" for status in journal["status"]]
     session.units = parse_units(journal.get("units"))
+    session.hyphens = parse_hyphens(journal.get("hyphens"))
     session.sync([op for op, good in zip(journal["ops"], ok) if good], journal.get("reserved_ids", []))
     failed = [e for e in session.applied if e["status"] != "ok"]
     if failed:
@@ -722,6 +723,8 @@ def write_project(session):
                     note["set_aside"].append(_set_aside(folder, rel, when))
             files.pop(rel, None)
         record["units"] = session.units
+        if session.hyphens is not None:
+            record["hyphens"] = session.hyphens
         record["parts"] = {rel: [op["id"] for op, _ in shares[key]] for rel, key in sorted(wanted.items())}
         record_text = json.dumps(record, sort_keys=True, separators=(",", ":"))
         asm_sig = (tuple(sorted(wanted)), tuple((bid, label, _pl_key(pl), rel, target, hide)

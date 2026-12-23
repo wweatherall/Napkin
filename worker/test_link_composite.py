@@ -414,6 +414,24 @@ try:
     fl = w.ask({"cmd": "flush", "model": mu1}, "flush")
     check("flush saves the units-only change", fl and fl["ok"] and len(fl["saved"]) == 1 and meta_units(mu1) == "ft-in:1/32",
           (fl, meta_units(mu1)))
+    # I143: the model's hyphen style is saved beside its units, per model, and comes back in the open reply.
+    mh = fresh_model("hyphens_subtract")
+    w.ask({"cmd": "open", "model": mh, "fresh": True}, "open")
+    sh = w.ask({"cmd": "set_units", "model": mu1, "units": "ft-in:1/32", "hyphens": "join"}, "set_units")
+    sh2 = w.ask({"cmd": "set_units", "model": mh, "units": "in-frac:1/16", "hyphens": "subtract"}, "set_units")
+    keep = w.ask({"cmd": "set_units", "model": mu1, "units": "ft-in:1/32"}, "set_units")
+    bad_h = w.ask({"cmd": "set_units", "model": mu1, "units": "ft-in:1/32", "hyphens": "sideways"}, "set_units")
+    check("set_units takes a hyphen style, keeps it when not given and refuses an unknown one",
+          sh and sh["ok"] and sh["hyphens"] == "join" and sh2["hyphens"] == "subtract" and keep["hyphens"] == "join"
+          and bad_h and not bad_h["ok"], (sh, sh2, keep, bad_h))
+    w.ask({"cmd": "flush", "model": mu1}, "flush")
+    w.ask({"cmd": "flush", "model": mh}, "flush")
+    w = cycle_win(w, worker.port)
+    o1 = w.ask({"cmd": "open", "model": mu1}, "open")
+    o2 = w.ask({"cmd": "open", "model": mh}, "open")
+    check("two models keep their own hyphen styles across a reopen",
+          o1 and o1.get("hyphens") == "join" and o1.get("units") == "ft-in:1/32" and o2 and o2.get("hyphens") == "subtract",
+          (o1 and {k: o1.get(k) for k in ("units", "hyphens")}, o2 and {k: o2.get(k) for k in ("units", "hyphens")}))
     w = cycle_win(w, worker.port)
 
     mu2 = fresh_model("units_rebuild")

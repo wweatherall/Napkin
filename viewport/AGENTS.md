@@ -17,8 +17,9 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `keys.gd` (T75): the keyboard, `m.keys`: shortcuts, tool keys (`m.tool_keys`, from each tool's `TOOL`), Esc, Enter, Delete / Backspace (I48), typed
   characters, Tab / ⌥ for Push/Pull. main's `_input` / `_unhandled_input` stay the entry points (tests call
   `m._unhandled_input`) and hand it key presses.
-- `camera_rig.gd` (T113): the camera, `m.camera_rig`: orbit, pan, zoom (mouse and trackpad) and the live trackpad and
-  wheel tunables. main dispatches camera input to it and owns the scene Camera3D (`m.cam`); tests set a view through
+- `camera_rig.gd` (T113): the camera, `m.camera_rig`: orbit, pan, zoom (mouse and trackpad), the live trackpad and
+  wheel tunables, and Zoom to fit (H787: View menu, Shift+Z; the selection, else everything shown; a model opens
+  fitted, except in test mode, where `fit_on_open` is off). main dispatches camera input to it and owns the scene Camera3D (`m.cam`); tests set a view through
   `m.camera_rig` (`target`, `yaw`, `pitch`, `dist`, then `update_camera()`).
 - `measure_box.gd` (T75): the measurements box, `m.measure`: typed text (`vcb`), `typing`, the box itself, typed
   values (`apply`) and `length` requests FreeCAD works out. tests and tools read `m.measure.vcb`, `.typing`, `.length_pending`; main keeps `m.apply_vcb()`,
@@ -98,6 +99,9 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   port of `worker/length_input.py`; what it declines goes to FreeCAD); `format_length` for showing lengths.
   Keeps the formats, typed-length vocabulary, polygon limits and geometry tolerance from the worker's `hello` reply
   in memory. Submitted lengths wait in the measurements box during startup and use the opened model's units.
+  What a hyphen before a fraction means (I143) is `hyphens_join`: the preference rules, else the model's style
+  (`model_hyphens`), which the measurements box sets from the file, the first measure typed that shows one, or the
+  Units menu, and saves with the units (`set_units` `hyphens`).
 - `requests.gd` (T384), `m.doc.requests`: the only place that numbers (`seq`), sends and matches the document's requests
   (sync, open, flush, reload, keep_mine): `want_sync` / `send`, `in_flight` / `dirty` (one sync out; edits meanwhile go
   together once it returns), `awaiting` (cmd -> the seq whose answer counts), `current(cmd, resp)`, `ours(resp)` (the

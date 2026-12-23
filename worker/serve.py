@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 105
+PROTOCOL_BASE = 106
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -100,6 +100,8 @@ def open_reply(s, seq):
             "in_freecad": sorted(s.in_freecad)}
     if s.units is not None:
         resp["units"] = s.units
+    if s.hyphens is not None:
+        resp["hyphens"] = s.hyphens
     folder = project_files.project_folder(s.path)
     if folder is not None:                  # Napkin Assembly (A62): its files changed outside Napkin
         resp["project"] = {"folder": folder, "changed_outside": project_files.changed_outside(folder)}
@@ -608,10 +610,10 @@ def on_set_units(w, conn, req, t0):         # display units saved in the model's
     path = os.path.abspath(req["model"])
     w.claim_or_refuse(conn, path)
     s = w.session_for(path)
-    changed = s.set_units(req.get("units"))
+    changed = s.set_units(req.get("units"), req.get("hyphens"))
     next_rev = s.rev + (1 if s.dirty else 0)
-    resp = {"ok": True, "cmd": "set_units", "model": path, "units": s.units, "rev": next_rev, "seq": reply_seq(req),
-            "request_id": req.get("request_id")}
+    resp = {"ok": True, "cmd": "set_units", "model": path, "units": s.units, "hyphens": s.hyphens, "rev": next_rev,
+            "seq": reply_seq(req), "request_id": req.get("request_id")}
     after = (s, w.to_save.get(path, (s, None))[1]) if changed or s.dirty else None
     return resp, after
 

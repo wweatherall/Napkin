@@ -11,13 +11,20 @@ extends RefCounted
 const Units := preload("res://units.gd")
 const Palette := preload("res://palette.gd")
 
+# A preference with a few named values (I143): label -> [[value, what the window shows], ...].
+const CHOICES := {
+	"units.hyphens": [["first", "From the first measure typed"], ["join", "Always joins: 1 3/4"], ["subtract", "Always subtracts: 1/4"]],
+	"units.spaced_hyphens": [["subtract", "Subtracts"], ["join", "Joins too"]],
+}
+
 const DEFAULTS := {
 	# group: Output
 	"slicers": ["UltiMaker Cura", "PrusaSlicer", "OrcaSlicer", "Bambu Studio", "BambuStudio", "Creality Print"],  # [slicers; Preferences]: App names tried in this order to open a 3MF (D03: Cura first). (H546)
 	# group: Units
 	"units": {
 		"default": null,  # tunable [units.default; Preferences]: Default display units for new models. (I63)
-		"dashed_fractions": false,  # tunable [units.dashed_fractions; Preferences]: Read 56-5/16 as 56 5/16 in imperial input (I127)
+		"hyphens": "first",  # tunable [units.hyphens; Preferences]: What a hyphen before a fraction means (1-3/4"): set by the first measure typed in a model that shows a style (1-3/4 joins, 1 3/4 subtracts), or always the one way. Units has the switch for a model. (I143)
+		"spaced_hyphens": "subtract",  # tunable [units.spaced_hyphens; Preferences]: With spaces round it (24 - 1/2), where hyphens join: it subtracts, or joins too. (I143)
 	},
 	# group: Ties
 	# H699 (I125): how boards drawn against other boards tie to them. A switch changes what new actions do; ties
@@ -160,7 +167,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 		else:
 			var raw_units: Dictionary = data["units"]
 			for k in raw_units:
-				if not DEFAULTS["units"].has(k):
+				if not DEFAULTS["units"].has(k) and k != "dashed_fractions":    # the old switch (I127) still reads
 					problems.append("preferences.json: unknown units setting %s" % str(k))
 			if not raw_units.has("default"):
 				next_units = {"default": null}
@@ -178,11 +185,14 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 				else:
 					problems.append('preferences.json: units default must be a units setting like "in-frac:1/16" (got %s)' % _fmt_value(raw_default))
 					next_units = {"default": prev_units.get("default", null)}
-			var dashed = raw_units.get("dashed_fractions", false)
-			if typeof(dashed) != TYPE_BOOL:
-				problems.append("preferences.json: units dashed_fractions must be true or false (got %s)" % _fmt_value(dashed))
-				dashed = prev_units["dashed_fractions"]
-			next_units["dashed_fractions"] = dashed
+			for key in ["hyphens", "spaced_hyphens"]:
+				var allowed: Array = CHOICES["units." + key].map(func(c): return c[0])
+				var fallback = "join" if key == "hyphens" and raw_units.get("dashed_fractions") == true else DEFAULTS["units"][key]
+				var raw = raw_units.get(key, fallback)     # a saved dashed_fractions: true is "always joins" (H787)
+				if typeof(raw) != TYPE_STRING or not allowed.has(raw):
+					problems.append("preferences.json: units %s must be one of %s (got %s)" % [key, ", ".join(allowed), _fmt_value(raw)])
+					raw = prev_units[key]
+				next_units[key] = raw
 	else:
 		next_units = DEFAULTS["units"].duplicate(true)
 
@@ -307,8 +317,9 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 		changed.append("slicers")
 	if _units_default_differs(prev_units.get("default"), next_units.get("default")):
 		changed.append("units.default")
-	if prev_units["dashed_fractions"] != next_units["dashed_fractions"]:
-		changed.append("units.dashed_fractions")
+	for key in ["hyphens", "spaced_hyphens"]:
+		if prev_units[key] != next_units[key]:
+			changed.append("units." + key)
 	for k in DEFAULTS["tuning"]:
 		if _tuning_differs(k, prev_tuning[k], next_tuning[k]):
 			changed.append(k)
@@ -374,6 +385,8 @@ static func _layout_entry(section: String, key: String, default_value: Variant, 
 	var spec := {}
 	if key == "":
 		kind = "list"
+	elif CHOICES.has(label):
+		kind = "choice"
 	elif typeof(default_value) == TYPE_BOOL:
 		kind = "bool"
 	elif section == "units":
@@ -390,6 +403,7 @@ static func _layout_entry(section: String, key: String, default_value: Variant, 
 		"group": note.get("group", "Other"),
 		"description": note.get("description", ""),
 		"default": default_value,
+		"choices": CHOICES.get(label, []),
 	}
 
 

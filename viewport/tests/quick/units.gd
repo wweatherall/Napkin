@@ -293,10 +293,10 @@ func run() -> void:
 	await harness._wait_confirm()
 	m.set_tool("rect")
 
-	# I127: the very same typed rectangle length changes when the live preference changes.
-	var saved_dashed := Units.dashed_fractions
+	# I143: the very same typed rectangle length changes when the live preference changes.
+	var saved_rule := Units.hyphen_rule
 	for dashed in [true, false]:
-		m._apply_preferences({"units": {"default": saved_pref, "dashed_fractions": dashed}})
+		m._apply_preferences({"units": {"default": saved_pref, "hyphens": "join" if dashed else "subtract"}})
 		await harness._fresh("units_dashed_%s" % dashed, [], true)
 		await harness._view(Vector3(100, 100, 0), -30, -50, 1.2)
 		m.set_tool("rect")
@@ -306,6 +306,27 @@ func run() -> void:
 		await harness._wait_confirm()
 		var rect: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
 		var want := (56.0 + (5.0 / 16.0 if dashed else -5.0 / 16.0)) * 25.4
-		harness._ok("dashed fractions %s: typed rectangle width is %s inches (I127)" % [dashed, want / 25.4],
+		harness._ok("hyphens always %s: typed rectangle width is %s inches (I143)" % ["join" if dashed else "subtract", want / 25.4],
 			rect.get("type", "") == "rect" and is_equal_approx(float(rect["size"][0]), want), rect)
-	m._apply_preferences({"units": {"default": saved_pref, "dashed_fractions": saved_dashed}})
+	# I143, the default rule: the first measure typed that shows a style sets it. Here it's an arrow-locked Move.
+	m._apply_preferences({"units": {"default": saved_pref, "hyphens": "first"}})
+	await harness._fresh("units_hyphen_first", harness._plank(1, Vector3.ZERO, Vector3(100, 60, 20)), true)
+	await harness._view(Vector3(100, 100, 0), -30, -50, 1.2)
+	harness._ok("a new model's hyphens are undecided", not Units.hyphens_decided)
+	m.set_tool("move")
+	await harness._drag_to(Vector3(50, 30, 20), 2); await harness._press()
+	await harness._drag_to(Vector3(80, 34, 20), 2)
+	await harness._key(KEY_RIGHT)
+	await harness._type("1-3/4\"\n")
+	await harness._wait_confirm()
+	var first_b := harness.id("b1")
+	harness._ok("1-3/4\" typed first into an arrow-locked Move moves 1 3/4 inches (I143)",
+		harness._bbox(first_b).size() == 6 and is_equal_approx(harness._bbox(first_b)[0], 44.45)
+		and is_equal_approx(harness._bbox(first_b)[1], 0.0), harness._bbox(first_b))
+	harness._ok("... the status line says hyphens join a fraction in this model",
+		m.status.label.text == "1-3/4\" read as 1 3/4\": hyphens join a fraction in this model", m.status.label.text)
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("undoing that move leaves the model's hyphens joining, as its units stay",
+		Units.hyphens_decided and Units.model_hyphens == "join" and is_equal_approx(harness._bbox(first_b)[0], 0.0))
+	m._apply_preferences({"units": {"default": saved_pref, "hyphens": saved_rule}})

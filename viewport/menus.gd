@@ -63,6 +63,7 @@ var _variant_menus := {}               # tool id -> its Tools submenu (T290)
 var _selection
 var _presenter
 var _open_feedback: Callable
+var _zoom_to_fit: Callable           # camera_rig.zoom_to_fit (View > Zoom to fit, H787)
 var _render                            # render_export.gd
 var _status                            # status.gd
 
@@ -80,6 +81,10 @@ func bind_solids(selection, presenter, ui = null) -> void:
 
 func bind_feedback(fn: Callable) -> void:
 	_open_feedback = fn
+
+
+func bind_zoom(fn: Callable) -> void:
+	_zoom_to_fit = fn
 
 
 func bind_render(render, status) -> void:
@@ -122,7 +127,8 @@ func make_menus() -> void:
 				  ["Hide (H)", "hide", 0], ["Unhide selected", "unhide_selected", 0], ["Unhide last", "unhide_last", 0],
 				  ["Unhide all (Shift+H)", "unhide_all", 0]]],
 		["Tools", m.tool_list.map(func(t): return [load("res://tool_registry.gd").menu_label(t), t["id"], 0])],
-		["View", [["Grid snap (G)", "grid", -1], ["New board on faces (B)", "newboard", -1], ["Hidden geometry", "hiddengeom", -1]]],
+		["View", [["Grid snap (G)", "grid", -1], ["New board on faces (B)", "newboard", -1], ["Hidden geometry", "hiddengeom", -1], [],
+				  ["Zoom to fit (Shift+Z)", "zoom_fit", 0]]],
 		["Help", [["Send feedback…", "feedback", KEY_MASK_META | KEY_MASK_SHIFT | KEY_F]]],
 	]
 	for group in spec:
@@ -912,12 +918,24 @@ func update_units_menu() -> void:
 	for p in Units.FORMATS[fmt]["precisions"]:
 		var i := NativeMenu.add_radio_check_item(units_menu_rid, Units.precision_label(fmt, p), on_units_menu, Callable(), "prec:" + p)
 		NativeMenu.set_item_checked(units_menu_rid, i, p == prec)
+	# I143: what a hyphen before a fraction means in this model; Preferences > Units can make it always the one way.
+	NativeMenu.add_separator(units_menu_rid)
+	var ruled := Units.hyphen_rule != "first"
+	var style := Units.hyphen_rule if ruled else Units.model_hyphens
+	var why := " (Preferences)" if ruled else ("" if Units.hyphens_decided else " (until a measure sets it)")
+	var head := NativeMenu.add_item(units_menu_rid, "1-3/4 in this model" + why)
+	NativeMenu.set_item_disabled(units_menu_rid, head, true)
+	for item in [["join", "Hyphen joins: 1 3/4"], ["subtract", "Hyphen subtracts: 1/4"]]:
+		var i := NativeMenu.add_radio_check_item(units_menu_rid, item[1], on_units_menu, Callable(), "hyphens:" + item[0])
+		NativeMenu.set_item_checked(units_menu_rid, i, style == item[0])
+		NativeMenu.set_item_disabled(units_menu_rid, i, ruled)
 
 
 func on_units_menu(tag) -> void:
 	var s := String(tag)
 	if s.begins_with("format:"): m.measure.set_format(s.substr(7))
 	elif s.begins_with("prec:"): m.measure.set_precision(s.substr(5))
+	elif s.begins_with("hyphens:"): m.measure.set_hyphens(s.substr(8))
 
 
 func update_menu_checks() -> void:
@@ -1140,6 +1158,7 @@ func run(tag) -> void:
 		"grid": m.grid_snap = not m.grid_snap; m.ui.update_toggles()
 		"newboard": m.new_board = not m.new_board; m.ui.update_toggles()
 		"feedback": if _open_feedback.is_valid(): _open_feedback.call()
+		"zoom_fit": if _zoom_to_fit.is_valid(): _zoom_to_fit.call()
 
 
 func build_materials_menu() -> void:

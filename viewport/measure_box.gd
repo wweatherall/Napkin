@@ -43,6 +43,9 @@ var units_dirty := false            # local choice not yet acknowledged by the w
 var units_user_set := false         # user picked units for this model before its open reply arrived
 var units_explicit := false         # true once units came from saved Meta, Units menu, or first typed explicit unit (I67)
 var units_pending_rev := 0          # revision a set_units reply said it will save as (resent if worker restarts unsaved)
+# The model's hyphen style (I143) is Units.model_hyphens / Units.hyphens_decided, so every typed length reads it; this
+# box sets it: from the file, from the first measure typed that shows one, or from the Units menu, and saves it with
+# the units. Undecided, it holds the last style used (settings.cfg), as units do (I67).
 
 var ui_label: Label                 # what the box measures (the tool's vcb_label)
 var ui_box: PanelContainer
@@ -60,6 +63,7 @@ func init_units(cfg_path := "", fallback := Units.DEFAULT_SPEC) -> void:
 	units_user_set = false
 	units_explicit = false
 	units_pending_rev = 0
+	_start_hyphens()
 
 
 func default_units() -> String:
@@ -94,6 +98,46 @@ func _remember_units(spec: String) -> void:
 	cfg.save(settings_path)
 
 
+func _start_hyphens() -> void:
+	"""A model whose file has no hyphen style: undecided, holding the last style used (I143)."""
+	var last := ""
+	if settings_path != "":
+		var cfg := ConfigFile.new()
+		if cfg.load(settings_path) == OK: last = String(cfg.get_value("units", "hyphens", ""))
+	Units.model_hyphens = last if last in ["join", "subtract"] else "subtract"
+	Units.hyphens_decided = false
+
+
+func _decide_hyphens(style: String) -> void:
+	"""Set the model's hyphen style, remember it as the last used and save it with the units (I143)."""
+	Units.model_hyphens = style
+	Units.hyphens_decided = true
+	if settings_path != "":
+		var cfg := ConfigFile.new()
+		cfg.load(settings_path)
+		cfg.set_value("units", "hyphens", style)
+		cfg.save(settings_path)
+	units_dirty = true
+	if m != null: m.menus.update_units_menu()
+	if _is_opened(): _send_units()
+
+
+func set_hyphens(style: String) -> void:
+	"""The Units menu's switch (I143): the model's hyphens join a fraction or subtract. It sets the units too."""
+	units_explicit = true
+	_decide_hyphens(style)
+
+
+func _adopt_typed_hyphens(raw_txt: String) -> void:
+	"""The first measure typed that shows a style sets the model's (I143); a hyphen setting it says so once."""
+	if Units.hyphen_rule != "first" or Units.hyphens_decided: return
+	var shown := Units.style_shown(raw_txt)
+	if shown == "": return
+	_decide_hyphens(shown)
+	if shown == "join" and status != null:
+		status.hold("%s read as %s: hyphens join a fraction in this model" % [raw_txt, Units.normalize_dashed_fractions(raw_txt)])
+
+
 func default_unit() -> String:
 	"""The unit a bare typed number takes (I59)."""
 	return Units.default_unit_of(units)
@@ -115,7 +159,9 @@ func _is_opened() -> bool:
 func _send_units() -> void:
 	if m == null or m.doc == null or m.doc.model_path == "": return
 	if not m.doc.client.connected: return       # units_dirty remembers the choice: on_link_up sends it
-	m.doc.requests.ask("set_units", {"model": m.doc.model_path, "units": units}, _on_units_saved)
+	var fields := {"model": m.doc.model_path, "units": units}
+	if Units.hyphens_decided: fields["hyphens"] = Units.model_hyphens
+	m.doc.requests.ask("set_units", fields, _on_units_saved)
 
 
 func _notify_units_changed() -> void:
@@ -160,6 +206,7 @@ func reset_for_model() -> void:
 	units_dirty = false
 	units_pending_rev = 0
 	units = default_units()
+	_start_hyphens()
 	_notify_units_changed()
 
 
@@ -169,7 +216,15 @@ func _take_units_from(resp: Dictionary) -> void:
 	var saved := Units.parse_spec(String(resp.get("units", "")))
 	units_dirty = false
 	units_explicit = saved.ok
-	if not saved.ok: return
+	var hyphens := String(resp.get("hyphens", ""))
+	if hyphens in ["join", "subtract"]:
+		Units.model_hyphens = hyphens
+		Units.hyphens_decided = true
+	else:
+		_start_hyphens()
+	if not saved.ok:
+		if m != null: m.menus.update_units_menu()
+		return
 	units = saved.spec
 	units_pending_rev = 0
 	_notify_units_changed()
@@ -315,6 +370,14 @@ func stop_typing() -> void:
 
 
 func _adopt_typed_units(raw_txt: String) -> bool:
+	"""The first valid typed length sets what the model hasn't yet: its unit (`_adopt_typed_unit`) and its hyphen
+	style (I143). False: it asked for a unit instead, and nothing is taken."""
+	if not _adopt_typed_unit(raw_txt): return false
+	_adopt_typed_hyphens(raw_txt)
+	return true
+
+
+func _adopt_typed_unit(raw_txt: String) -> bool:
 	"""If this model has no explicit units yet, adopt the explicit unit from the first valid typed length (I67).
 	If the user has never chosen a unit (no preference default or saved last-used unit) and typed a bare number,
 	prompt for a unit without committing (I70). Otherwise a bare first typed length locks the current default units."""
@@ -418,6 +481,12 @@ func apply() -> void:
 			var pair_input: bool = not vector_input and (wants_pair or chamfering or (allow_pair and txt.contains(",")))
 			var texts := vector_parts if vector_input else (txt.split(",") if pair_input else PackedStringArray([txt]))
 			var du := default_unit()
+			# The whole text is read one way (I143): a pair or a vector whose first part shows the style is read by it.
+			var joins := Units.hyphens_join(txt)
+			var spaced := Units.spaced_rule == "join"
+			var style_was := [Units.model_hyphens, Units.hyphens_decided]
+			Units.model_hyphens = "join" if joins else "subtract"
+			Units.hyphens_decided = true
 			# Worked out here, at once, the way FreeCAD would (units.gd evaluate_length: 150, 3/4", 1' 6 1/2",
 			# 5in + 23mm, 1'-6" = 6", I35; bare numbers in the model's units, I59): drafts never wait for FreeCAD.
 			# What it declines goes to FreeCAD (T32).
@@ -434,6 +503,8 @@ func apply() -> void:
 				here = {"ok": all_ok}
 			else:
 				here = Units.evaluate_pair(txt, du) if pair_input else Units.evaluate_length(txt, du)
+			Units.model_hyphens = style_was[0]
+			Units.hyphens_decided = style_was[1]
 			if here.ok:
 				length_pending = {}
 				if _adopt_typed_units(txt):
@@ -447,13 +518,14 @@ func apply() -> void:
 						var action := {"id": null, "kind": tool}
 						if last is Dictionary and not is_same(last, previous):
 							action = {"id": last.id, "kind": last.type}
-						mismatch_log.verify_length.call_deferred(m.doc.requests, m.doc.model_path, action, Array(texts), du, values, Units.dashed_fractions)
+						mismatch_log.verify_length.call_deferred(m.doc.requests, m.doc.model_path, action, Array(texts), du, values, joins, spaced)
 			elif texts.size() != (3 if vector_input else (2 if pair_input else 1)):
 				if status != null:
 					status.quiet("Enter two lengths separated by a comma")
 			else:
 				length_pending = {"tool": tool, "state": active.state.duplicate(true), "suffix": suffix, "raw_txt": txt}
-				length_id = m.doc.requests.ask("length", {"texts": Array(texts), "default_unit": du, "dashed_fractions": Units.dashed_fractions}, _on_length)
+				length_id = m.doc.requests.ask("length", {"texts": Array(texts), "default_unit": du, "dashed_fractions": joins,
+						"spaced_dashes": spaced}, _on_length)
 				if status != null:
 					status.evaluating_length()
 	else:

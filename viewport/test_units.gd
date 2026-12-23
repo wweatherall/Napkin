@@ -201,6 +201,7 @@ func _init() -> void:
 
 	_freecad_agreement()
 	_measure_box_units_lifecycle()
+	_hyphen_style_checks()
 	for n in made: if is_instance_valid(n): n.free()
 	print("UNITS TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
@@ -219,17 +220,19 @@ func _freecad_agreement() -> void:
 	for c in table.cases:
 		var du: String = String(c.get("default_unit", "mm"))
 		if du == "in": inch_cases += 1
-		Units.dashed_fractions = bool(c.get("dashed_fractions", false))
+		Units.hyphen_rule = "join" if c.get("dashed_fractions", false) else "subtract"
+		Units.spaced_rule = "join" if c.get("spaced_dashes", false) else "subtract"
 		var here := Units.evaluate_length(c.text, du)
 		if not here.ok:
 			if c.has("dashed_fractions") and c.mm != null:
-				wrong.append([c.text, du, Units.dashed_fractions, "declined", c.mm])
+				wrong.append([c.text, du, Units.hyphen_rule, Units.spaced_rule, "declined", c.mm])
 			continue
 		answered += 1
 		var want = c.mm
 		if want == null or absf(here.mm - float(want)) > 1e-9 * maxf(1.0, absf(float(want))):
-			wrong.append([c.text, du, Units.dashed_fractions, here.mm, want])
-	Units.dashed_fractions = false
+			wrong.append([c.text, du, Units.hyphen_rule, Units.spaced_rule, here.mm, want])
+	Units.hyphen_rule = "first"
+	Units.spaced_rule = "subtract"
 	check("length table includes bare-number-in-inches cases (P21)", inch_cases >= 5, inch_cases)
 	check("local answers agree with FreeCAD on all %d it gave (of %d cases)" % [answered, table.cases.size()], wrong.is_empty(), wrong.slice(0, 5))
 	for w in wrong.slice(0, 10): print("  DISAGREES ", w)
@@ -411,17 +414,20 @@ func _measure_box_units_lifecycle() -> void:
 	mb.vcb = "sqrt(4) * foo"     # declined locally -> goes to worker with default_unit = "in"
 	mb.apply()
 	var lens := client.by_cmd("length")
-	check("declined length request carries the model's default_unit and dashed fractions off",
+	check("declined length request carries the model's default_unit and its hyphens subtracting",
 		lens.size() == lens_before + 1 and lens.back()["default_unit"] == "in" and lens.back()["dashed_fractions"] == false, lens)
 	# Stale length reply with an older request_id is dropped; only the matching request_id applies (H170).
 	var stale_id: int = lens.back()["request_id"]
-	Units.dashed_fractions = true
+	Units.hyphen_rule = "join"
+	Units.spaced_rule = "join"
 	mb.vcb = "sqrt(9) * foo"
 	mb.apply()
 	var current_request: Dictionary = client.by_cmd("length").back()
 	var current_id: int = current_request["request_id"]
-	check("declined length request carries the live dashed fractions preference", current_request["dashed_fractions"] == true)
-	Units.dashed_fractions = false
+	check("declined length request carries the live hyphen preferences (I143)",
+		current_request["dashed_fractions"] == true and current_request["spaced_dashes"] == true, current_request)
+	Units.hyphen_rule = "first"
+	Units.spaced_rule = "subtract"
 	ft.last_typed = ""
 	doc.requests.on_reply({"cmd": "length", "request_id": stale_id, "ok": true, "values": [999.0]})
 	check("stale length reply with older request_id is dropped",
@@ -431,6 +437,114 @@ func _measure_box_units_lifecycle() -> void:
 	check("matching length request_id reply is applied",
 		absf(float(ft.last_typed) - 76.2) < 1e-6 and mb.length_pending.is_empty(),
 		[ft.last_typed, mb.length_pending])
+	DirAccess.remove_absolute(cfg)
+
+
+## I143: the first measure typed that shows a style sets what a hyphen before a fraction means in that model.
+func _hyphen_style_checks() -> void:
+	var cfg := OS.get_temp_dir().path_join("napkin-hyphens-test-%d.cfg" % OS.get_process_id())
+	DirAccess.remove_absolute(cfg)
+	var doc := Document.new(); made.append(doc)
+	var client := FakeClient.new()
+	doc.client = client; doc.model_path = "/tmp/h1.FCStd"
+	var fm := FakeMain.new()
+	fm.doc = doc; fm.client = client
+	var ft := FakeTool.new()
+	fm.tools = {"push": ft}
+	var mb := MeasureBox.new(); made.append(mb)
+	mb.m = fm
+	mb.init_units(cfg, "in-frac:1/16")
+	mb.status = Status.new()
+	var line := mb.status.create_label()
+	made.append(line)
+	var open := func(resp := {}):        # a model opened: its file's units and hyphens, if it has them
+		mb.reset_for_model()
+		var r := {"ok": true, "rev": 0, "ops": [], "units": "in-frac:1/16"}
+		r.merge(resp, true)
+		doc.on_opened(r, true)
+		mb.on_opened(r, true)
+	var typed := func(text: String) -> float:   # inches the tool gets
+		ft.last_typed = ""
+		mb.vcb = text
+		mb.apply()
+		return float(ft.last_typed) / 25.4 if ft.last_typed != "" else NAN
+
+	open.call()
+	check("a new model's hyphens are undecided", not Units.hyphens_decided)
+	var sent := client.by_cmd("set_units").size()
+	check("24-1/2 typed first is 24 1/2 (I143)", is_equal_approx(typed.call("24-1/2"), 24.5))
+	check("... and sets the model's hyphens to join, saved with its units",
+		Units.hyphens_decided and Units.model_hyphens == "join" and client.by_cmd("set_units").size() > sent
+		and client.by_cmd("set_units").back().get("hyphens") == "join", client.by_cmd("set_units").back())
+	check("... and the status line says so", line.text == "24-1/2 read as 24 1/2: hyphens join a fraction in this model", line.text)
+	check("then 5-3/4 is 5 3/4", is_equal_approx(typed.call("5-3/4\""), 5.75))
+	check("and 24 - 1/2, spaced, still subtracts", is_equal_approx(typed.call("24 - 1/2"), 23.5))
+	line.text = ""
+	check("a later hyphen doesn't say it again", is_equal_approx(typed.call("2-1/4"), 2.25) and line.text == "", line.text)
+
+	open.call()
+	check("24 - 1/2 typed first subtracts and sets nothing", is_equal_approx(typed.call("24 - 1/2"), 23.5) and not Units.hyphens_decided)
+	check("1 3/4 typed first sets the hyphens to subtract", is_equal_approx(typed.call("1 3/4"), 1.75)
+		and Units.hyphens_decided and Units.model_hyphens == "subtract")
+	check("... so 5-3/4 is 5 - 3/4", is_equal_approx(typed.call("5-3/4"), 4.25))
+
+	open.call()
+	check("a new model holds the last style used until a measure sets it", Units.model_hyphens == "subtract" and not Units.hyphens_decided)
+	check("36 typed first sets nothing", is_equal_approx(typed.call("36"), 36.0) and not Units.hyphens_decided)
+	check("then 1-3/4 joins and sets it", is_equal_approx(typed.call("1-3/4"), 1.75) and Units.model_hyphens == "join" and Units.hyphens_decided)
+
+	open.call()
+	check("a typed -1-3/4 is -(1 3/4)", is_equal_approx(typed.call("-1-3/4"), -1.75))
+	open.call()
+	fm.tool = "rect"; fm.tools["rect"] = ft
+	ft.last_typed = ""
+	mb.vcb = "1 1/2, 2-3/4"
+	mb.apply()
+	var pair := Array(ft.last_typed.split(",")).map(func(t): return float(t) / 25.4)
+	check("a pair is read one way, by the first style it shows: 1 1/2, 2-3/4 is 1 1/2 by 1 1/4",
+		pair.size() == 2 and is_equal_approx(pair[0], 1.5) and is_equal_approx(pair[1], 1.25) and Units.model_hyphens == "subtract", pair)
+	fm.tool = "push"
+
+	open.call({"hyphens": "join"})
+	check("reopening a model whose hyphens join reads 5-3/4 as 5 3/4", Units.hyphens_decided and is_equal_approx(typed.call("5-3/4"), 5.75))
+	open.call({"hyphens": "subtract"})
+	check("reopening a model whose hyphens subtract: 1-3/4 typed is 1/4, and stays so",
+		is_equal_approx(typed.call("1-3/4"), 0.25) and Units.model_hyphens == "subtract")
+	open.call()
+	typed.call("3-1/8")
+	open.call()
+	check("a new model after one that joined holds join, undecided", Units.model_hyphens == "join" and not Units.hyphens_decided)
+	check("... so 1 1/2 typed first still sets subtract", is_equal_approx(typed.call("1 1/2"), 1.5) and Units.model_hyphens == "subtract")
+
+	open.call({"hyphens": "join"})
+	Units.spaced_rule = "join"
+	check("spaced hyphens joining too: 24 - 1/2 is 24 1/2", is_equal_approx(typed.call("24 - 1/2"), 24.5))
+	Units.spaced_rule = "subtract"
+	open.call({"hyphens": "join"})
+	Units.hyphen_rule = "subtract"
+	check("always subtracts: 1-3/4 is 1/4 in a model whose hyphens join", is_equal_approx(typed.call("1-3/4"), 0.25)
+		and Units.model_hyphens == "join")
+	open.call()
+	Units.hyphen_rule = "join"
+	check("always joins: 1-3/4 is 1 3/4 and sets nothing", is_equal_approx(typed.call("1-3/4"), 1.75) and not Units.hyphens_decided)
+	Units.hyphen_rule = "first"
+
+	open.call()
+	var asked := client.by_cmd("length").size()
+	typed.call("1-3/4 * foo")
+	var req: Dictionary = client.by_cmd("length").back() if client.by_cmd("length").size() > asked else {}
+	check("a length FreeCAD works out carries the style the text shows", req.get("dashed_fractions") == true and not Units.hyphens_decided, req)
+	doc.requests.on_reply({"cmd": "length", "request_id": req.get("request_id"), "ok": true, "values": [44.45]})
+	check("... and its answer sets the model's hyphens", Units.hyphens_decided and Units.model_hyphens == "join")
+
+	open.call()
+	sent = client.by_cmd("set_units").size()
+	mb.set_hyphens("join")
+	check("the Units menu's switch sets the model's hyphens and saves them", Units.hyphens_decided and Units.model_hyphens == "join"
+		and client.by_cmd("set_units").size() == sent + 1 and client.by_cmd("set_units").back().get("hyphens") == "join")
+	check("... and the Properties panel's lengths read the same way", is_equal_approx(Units.evaluate_length("1-1/2\"").mm, 38.1))
+	mb.reset_for_model()
+	Units.model_hyphens = "subtract"
 	DirAccess.remove_absolute(cfg)
 
 

@@ -53,6 +53,52 @@ func run() -> void:
 	_middle(false)
 	await harness._key_state(KEY_SHIFT, false)
 	await _zoom_toward_the_pointer(rig)
+	await _zoom_to_fit(rig)
+
+
+## H787: View > Zoom to fit on Shift+Z (SketchUp's Zoom Extents): the selection, else everything shown.
+func _zoom_to_fit(rig: CameraRig) -> void:
+	var saved := harness._save_camera()
+	await harness._fresh("zoom_fit", harness._plank(1, Vector3(3000, 3000, 0), Vector3(12, 8, 6))
+		+ harness._plank(2, Vector3.ZERO, Vector3(300, 200, 20)))
+	var b1 := harness.id("b1")
+	var b2 := harness.id("b2")
+	var rect := m.get_viewport().get_visible_rect()
+	var spans := func(bid: String) -> Rect2:      # a board's corners on screen
+		var r := Rect2()
+		var first := true
+		for p in m.pres.body_verts.get(bid, PackedVector3Array()):
+			var s := m.cam.unproject_position(Main.m2g(p))
+			if first: r = Rect2(s, Vector2.ZERO); first = false
+			else: r = r.expand(s)
+		return r
+	var framed := func(bid: String) -> bool:      # on screen, and big: more than a quarter of the view's height
+		var r: Rect2 = spans.call(bid)
+		return rect.encloses(r) and maxf(r.size.x, r.size.y) > rect.size.y * 0.25
+	await harness._view(Vector3(-2, -2, 0), -30, -30, 0.5)
+	m.sel.set_selection([b1])
+	m.menus.menu_last.erase("zoom_fit")     # the menu and its key arriving together act once: these are separate presses
+	await harness._key_shift(KEY_Z)
+	harness._ok("Shift+Z frames the selection: a 12 mm part 3 m away fills the view", framed.call(b1), [spans.call(b1), rect])
+	harness._ok("... and keeps the view's direction", is_equal_approx(rig.yaw, deg_to_rad(-30.0)) and is_equal_approx(rig.pitch, deg_to_rad(-30.0)))
+	m.sel.set_selection([])
+	m.menus.menu_last.erase("zoom_fit")     # the menu and its key arriving together act once: these are separate presses
+	await harness._key_shift(KEY_Z)
+	harness._ok("with nothing selected it frames the whole model", rect.encloses(spans.call(b1)) and rect.encloses(spans.call(b2)),
+		[spans.call(b1), spans.call(b2)])
+	m.sel.set_selection([b2])
+	m.sel.hide_selected()
+	await harness._wait_confirm()
+	m.sel.set_selection([])
+	m.menus.menu_last.erase("zoom_fit")
+	m.menus.run("zoom_fit")
+	harness._ok("View > Zoom to fit leaves hidden boards out", framed.call(b1), spans.call(b1))
+	await harness._fresh("zoom_fit_empty")
+	m.menus.menu_last.erase("zoom_fit")
+	m.menus.run("zoom_fit")
+	harness._ok("an empty model goes back to the starting view",
+		rig.target.is_equal_approx(CameraRig.START_TARGET) and is_equal_approx(rig.dist, CameraRig.START_DIST), [rig.target, rig.dist])
+	harness._restore_camera(saved)
 
 
 ## I113 (H655, bundle 2026-12-19 201008 "scrolling is weird if you get caught under z=0 grid"; 202342's scrolls kept

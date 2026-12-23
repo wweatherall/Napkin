@@ -1,9 +1,9 @@
 extends RefCounted
-## Orbit, pan and zoom for mouse and trackpad (T113).
+## Orbit, pan and zoom for mouse and trackpad (T113), and Zoom to fit (H787).
 ##
 ## Owns orbit target, angles, distance, drag state and live tunables (`trackpad_px`, `zoom_step`); zooms toward cursor
 ## via `m.pick`; `handle_input` returns false for non-camera events (left button, plain motion).
-## Entry points: handle_input, update_camera.
+## Entry points: handle_input, update_camera, zoom_to_fit, fit_opened.
 
 const PreferenceDefaults := preload("res://preferences.gd").DEFAULTS["tuning"]
 const Geo := preload("res://tool_geometry.gd")
@@ -12,10 +12,12 @@ var m
 var camera: Camera3D
 var grid_mat: ShaderMaterial
 var grid
-var target := Vector3(0.25, 0.2, -0.15)
+const START_TARGET := Vector3(0.25, 0.2, -0.15)
+const START_DIST := 2.0
+var target := START_TARGET
 var yaw := deg_to_rad(-38.0)
 var pitch := deg_to_rad(-26.0)
-var dist := 2.0
+var dist := START_DIST
 var orbiting := false
 var panning := false
 
@@ -32,8 +34,69 @@ var _wheel_at := Vector2(-1, -1)     # the position the last scroll event carrie
 var _moved_since_wheel := false
 
 
+var pres             # presenter.gd: the boards' corners (`body_verts`) and drawn profiles, for Zoom to fit
+var sel              # selection.gd: what's selected, and what's hidden (`is_hidden`)
+var fit_on_open := true      # a model opens fitted; main turns it off in test mode, where each test sets its view
+var _fit_pending := false
+const FIT_MARGIN := 1.1      # tunable [Zoom to fit margin]: Zoom to fit leaves this much room round what it frames (1 = touching the edges). (H787)
+
+
 func _init(main) -> void:
 	m = main
+
+
+## H787: View > Zoom to fit (Shift+Z), as SketchUp's Zoom Extents: the selection if there is one, else everything
+## shown (boards and drawings; hidden ones only while Hidden geometry shows them). The view keeps its direction. An
+## empty model goes back to the starting view. Returns what it framed: "selection", "model" or "" (empty).
+func zoom_to_fit(whole := false) -> String:
+	var ids: Array = [] if whole else sel.selection.filter(func(id): return _points_of(id).size() > 0)
+	var framed := "selection" if not ids.is_empty() else "model"
+	if ids.is_empty():
+		ids = pres.body_verts.keys() + pres.profiles.rects.keys() + pres.profiles.loose_lines.keys()
+		ids = ids.filter(func(id): return not sel.is_hidden(id))
+	var box := AABB()
+	var any := false
+	for id in ids:
+		for p in _points_of(id):
+			var g := Geo.m2g(p)
+			if any: box = box.expand(g)
+			else: box = AABB(g, Vector3.ZERO); any = true
+	if not any:
+		target = START_TARGET
+		dist = START_DIST
+		update_camera()
+		return ""
+	var vp: Viewport = camera.get_viewport() if camera != null else null
+	var size := vp.get_visible_rect().size if vp != null else Vector2(1280, 720)
+	var half_v := deg_to_rad(camera.fov if camera != null else 45.0) / 2.0
+	var half_h := atan(tan(half_v) * size.x / maxf(size.y, 1.0))
+	var radius := maxf(box.size.length() / 2.0, 0.001)
+	target = box.get_center()
+	dist = clampf(radius * FIT_MARGIN / sin(minf(half_v, half_h)), DIST_MIN, DIST_MAX)
+	update_camera()
+	return framed
+
+
+func _points_of(id) -> PackedVector3Array:
+	"""A board's corners or a drawing's points, model mm (empty for anything else)."""
+	var id_s := str(id)
+	if pres.body_verts.has(id_s): return pres.body_verts[id_s]
+	if pres.profiles.rects.has(id_s): return pres.profiles.rects[id_s].get("pts", PackedVector3Array())
+	var line: Dictionary = pres.profiles.loose_lines.get(id_s, {})
+	if line.is_empty(): return PackedVector3Array()
+	return line.get("pts", PackedVector3Array([line.a, line.b]))
+
+
+func model_opened(adopt: bool) -> void:
+	"""A model opened: it is fitted once its boards are shown (fit_opened)."""
+	if adopt and fit_on_open: _fit_pending = true
+
+
+func fit_opened() -> void:
+	"""An answer was shown: the first after opening fits the model (H787: a small part opened as a speck)."""
+	if not _fit_pending: return
+	_fit_pending = false
+	zoom_to_fit(true)
 
 
 func handle_input(e: InputEvent) -> bool:

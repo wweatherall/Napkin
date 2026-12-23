@@ -200,6 +200,14 @@ func _editor(id: String, entry: Dictionary) -> Control:
 			_setters[id] = func(v): slider.value = float(v); spin.value = float(v)
 			_controls[id] = spin
 			return box
+		"choice":         # a few named values (Preferences.CHOICES, I143)
+			var pick := OptionButton.new()
+			var values: Array = entry["choices"].map(func(c): return c[0])
+			for c in entry["choices"]: pick.add_item(c[1])
+			pick.item_selected.connect(func(i: int): if not _quiet: _write(path, values[i]))
+			_setters[id] = func(v): pick.select(maxi(0, values.find(v)))
+			_controls[id] = pick
+			return pick
 		"units":
 			var edit := LineEdit.new()
 			edit.placeholder_text = "none, e.g. in-frac:1/16"

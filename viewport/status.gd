@@ -2,7 +2,7 @@ extends RefCounted
 ## Owns the middle status label. The save indicator beside it reports disk state independently.
 ##
 ## The newest event ordinarily replaces the line. A sync answer picks one message, in order:
-## rejection, an action's note, startup preferences, a closing save already on the line, confirmation.
+## rejection, an action's note, a held note, startup preferences, a closing save already on the line, confirmation.
 ## Canceling a close or receiving a length error affects the line only while its own message is showing.
 
 const Document := preload("res://document.gd")
@@ -17,6 +17,7 @@ var bar: ProgressBar                # beside the line while an export runs; inde
 var working := false                # an export is running: quiet and confirmed lines wait, errors still show
 var _activity := Activity.NONE
 var _shown_action_notes := {}       # an action's note appears once per open model (H394)
+var _held := ""                     # a note shown now that the next sync answer shows again in place of its confirmation
 
 
 func create_label() -> Label:
@@ -80,6 +81,12 @@ func note(text: String) -> void:
 	quiet(Document.readable_ids(text))
 
 
+func hold(text: String) -> void:
+	"""Show `text` now and again when the action's sync answers, so FreeCAD's confirmation doesn't hide it (I143)."""
+	_held = text
+	quiet(text)
+
+
 func waiting(text: String) -> void:
 	_show(text, Tone.WAITING)
 
@@ -119,10 +126,14 @@ func new_action_note(id: String, message: String) -> String:
 
 func sync_answer(ms: int, rebuilt: bool, rejected: String, action_note: String, startup_note: String) -> bool:
 	"""Returns whether the startup preferences note was shown."""
+	var held := _held
+	_held = ""
 	if rejected != "":
 		rejection(rejected)
 	elif action_note != "":
 		note(action_note)
+	elif held != "":
+		quiet(held)
 	elif startup_note != "":
 		note(startup_note)
 		return true

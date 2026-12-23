@@ -229,6 +229,7 @@ func _ready() -> void:
 	pres.history_pictures.history_picture_changed.connect(global_history.picture_changed)
 	feedback.bind_ui(ui.root)
 	menus.bind_feedback(feedback.open)
+	menus.bind_zoom(camera_rig.zoom_to_fit)
 	menus.make_menus()
 	files._set_title()
 	if not test_mode: files._remember_model(doc.model_path)
@@ -246,6 +247,7 @@ func _ready() -> void:
 	doc.model_opened.connect(measure.on_opened)
 	doc.model_opened.connect(func(_resp, adopt):
 		if adopt: pres.board_view.rebuild_history_drawings())
+	doc.model_opened.connect(func(_resp, adopt): camera_rig.model_opened(adopt))
 	doc.op_added.connect(global_history.capture_action_name)
 	doc.op_added.connect(pres.history_pictures.capture_history_action)
 	doc.op_added.connect(pres.profiles.region_pushed)
@@ -455,6 +457,9 @@ func _make_world() -> void:
 	grid_mat = pres.grid.build_grid_and_axes(self)
 	camera_rig.grid_mat = grid_mat
 	camera_rig.grid = pres.grid
+	camera_rig.pres = pres
+	camera_rig.sel = sel
+	camera_rig.fit_on_open = not test_mode
 
 
 # ---------------- tools ----------------
@@ -845,6 +850,7 @@ func _on_answered(resp: Dictionary) -> void:
 		ui.model_history_panel.invalidate()
 	else:
 		var ok_note: String = pres.board_view.apply_sync(result, rejections, status)
+		camera_rig.fit_opened()
 		menus.on_solid_answer(result.ops)
 		var prefs_note: String = live_prefs._startup_prefs_problem
 		if status.sync_answer(doc.last_sync_ms, result.get("how", "") == "rebuilt",

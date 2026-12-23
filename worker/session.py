@@ -623,6 +623,12 @@ def parse_units(value):
     return value if isinstance(value, str) and value in UNIT_SPECS else None
 
 
+def parse_hyphens(value):
+    """The model's hyphen style (doc.Meta["NapkinHyphens"], I143): "join" (1-3/4 is 1 3/4) or "subtract"; else None,
+    a model whose first measure hasn't set it yet."""
+    return value if value in ("join", "subtract") else None
+
+
 def validate_project(path):
     """FreeCAD may return an empty document on bad XML instead of raising."""
     with zipfile.ZipFile(path) as archive:
@@ -707,6 +713,7 @@ class Session:
         self.external = False
         self.rev = 0
         self.units = None          # saved display units (doc.Meta["NapkinUnits"], I57); kept across rebuilds
+        self.hyphens = None        # what a hyphen before a fraction means here (doc.Meta["NapkinHyphens"], I143)
         self.dirty = False
         self.glb_dirty = True
         self.session_base = 0
@@ -809,6 +816,7 @@ class Session:
         file_meta_rev = int(self.doc.Meta.get("NapkinRev", "0") or 0)
         self.rev = file_meta_rev
         self.units = parse_units(self.doc.Meta.get("NapkinUnits"))
+        self.hyphens = parse_hyphens(self.doc.Meta.get("NapkinHyphens"))
         self.file_sha = sha256(self.path)
         j = None
         raw_meta_j = self.doc.Meta.get("NapkinJournal")
@@ -1336,6 +1344,7 @@ class Session:
                         staged.tree.setdefault("groups", {})[key] = group
             staged.rev = max(self.rev, file_meta_rev)
             staged.units = back["units"] if back is not None else parse_units(doc.Meta.get("NapkinUnits"))
+            staged.hyphens = parse_hyphens(doc.Meta.get("NapkinHyphens"))
             staged.file_sha = digest
             staged.file_sig = sig
             staged.rev_ops = {file_meta_rev: list(kept)}
@@ -1386,6 +1395,7 @@ class Session:
         if back is not None:
             back["units"] = parse_units(doc.Meta.get("NapkinUnits"))
             back["session"].units = back["units"]
+            back["session"].hyphens = parse_hyphens(doc.Meta.get("NapkinHyphens"))
         if self.doc is not None:
             App.setActiveDocument(self.doc.Name)
         return back
@@ -1797,15 +1807,21 @@ class Session:
             wood.write_library(os.path.join(outdir, "materials.json"))
         return bodies, round((time.perf_counter() - t0) * 1000, 1)
 
-    def set_units(self, units):
-        """Set the model's display units (I57): not an op (undo leaves it), saved in Meta on the next save."""
+    def set_units(self, units, hyphens=None):
+        """Set the model's display units (I57) and, when given, its hyphen style (I143): not ops (undo leaves them),
+        saved in Meta on the next save."""
         parsed = parse_units(units)
         if parsed is None:
             raise OpError(f"unknown units '{units}'")
+        style = self.hyphens if hyphens is None else parse_hyphens(hyphens)
+        if hyphens is not None and style is None:
+            raise OpError(f"unknown hyphen style '{hyphens}'")
         missing_on_disk = bool(self.path) and not os.path.exists(self.path)
-        meta_matches = self.doc is not None and self.doc.Meta.get("NapkinUnits") == parsed
-        changed = parsed != self.units or not meta_matches or missing_on_disk
+        meta = self.doc.Meta if self.doc is not None else {}
+        meta_matches = self.doc is not None and meta.get("NapkinUnits") == parsed and meta.get("NapkinHyphens") == style
+        changed = parsed != self.units or style != self.hyphens or not meta_matches or missing_on_disk
         self.units = parsed
+        self.hyphens = style
         if changed:
             self.dirty = True
         return changed
@@ -1824,6 +1840,8 @@ class Session:
         meta["NapkinRev"] = str(self.rev)
         if self.units is not None:
             meta["NapkinUnits"] = self.units
+        if self.hyphens is not None:
+            meta["NapkinHyphens"] = self.hyphens
         if keep_token:
             meta["NapkinKeepToken"] = str(keep_token)
         else:

@@ -1,6 +1,6 @@
 """Length-only evaluation using FreeCAD; no model-property references.
 
-Normalizes mixed fractions and compound imperial (`1-1/2"` is 1/2" with dashed fractions off, `1 1/2"` is 1.5"; must match `units.gd`),
+Normalizes mixed fractions and compound imperial (`1-1/2"` is 1/2" unless the model's hyphens join (I143), `1 1/2"` is 1.5"; must match `units.gd`),
 calls FreeCAD `evalExpression` in a temporary unsaved document and restores the previous active document, returning
 finite millimetres. Checked against `units.gd` by `tests/length_cases.json`.
 Entry points: evaluate, handle."""
@@ -136,7 +136,7 @@ def _inner(term, unit, is_length):
     return "".join(out)
 
 
-def evaluate(text, default_unit="mm", dashed_fractions=False):
+def evaluate(text, default_unit="mm", dashed_fractions=False, spaced_dashes=False):
     text = text.strip()
     if default_unit not in DEFAULT_UNITS:
         raise ValueError("Unknown default unit")
@@ -144,9 +144,13 @@ def evaluate(text, default_unit="mm", dashed_fractions=False):
         raise ValueError("Enter a length (up to 512 characters)")
     typed = text
     text = text.lstrip("~").lstrip()   # Napkin's own "about" mark (~55 13/16") is ignored
-    if dashed_fractions:
-        text = re.sub(r"(?<![\w./])(\d+)-(\d+\s*/\s*\d+)(?![\d./]|[eE][+-]?\d)",
-                      lambda m: m[0] if text[:m.start()].rstrip().endswith("/") else f"{m[1]} {m[2]}", text)
+    if dashed_fractions:   # I143: a hyphen joins a whole number and a fraction (1-3/4); with spaced_dashes, 24 - 1/2 too
+        def join(m):
+            spaced = m[2] or m[3]
+            if (spaced and not spaced_dashes) or text[:m.start()].rstrip().endswith("/"):
+                return m[0]
+            return f"{m[1]} {m[4]}"
+        text = re.sub(r"(?<![\w./])(\d+)(\s*)-(\s*)(\d+\s*/\s*\d+)(?![\d./]|[eE][+-]?\d)", join, text)
     text = _FEET_TAIL.sub(r'\1\2"', text)
     if _INCH_TAIL.search(text):
         raise ValueError("Give the number after inches its own unit, like 1in + 6mm")
@@ -210,7 +214,8 @@ def evaluate(text, default_unit="mm", dashed_fractions=False):
 
 def handle(req):
     try:
-        values = [evaluate(t, req.get("default_unit", "mm"), req.get("dashed_fractions", False)) for t in req["texts"]]
+        values = [evaluate(t, req.get("default_unit", "mm"), req.get("dashed_fractions", False), req.get("spaced_dashes", False))
+                  for t in req["texts"]]
         return {"cmd": "length", "request_id": req.get("request_id"), "ok": True, "values": values}
     except Exception as exc:
         return {"cmd": "length", "request_id": req.get("request_id"), "ok": False, "error": str(exc)}

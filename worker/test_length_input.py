@@ -44,6 +44,9 @@ for dashed in (False, True):
     expected = [(56 + (5/16 if dashed else -5/16)) * 25.4, (56.5 - 5/16) * 25.4]
     assert reply['ok'] and all(abs(got - want) < 1e-8 for got, want in zip(reply['values'], expected)), reply
     passed += 1
+reply = handle({'cmd': 'length', 'texts': ['24 - 1/2', '24-1/2'], 'default_unit': 'in', 'dashed_fractions': True, 'spaced_dashes': True})
+assert reply['ok'] and all(abs(got - 24.5 * 25.4) < 1e-8 for got in reply['values']), reply   # I143: spaced ones join too
+passed += 1
 err_resp = handle({'cmd': 'length', 'request_id': 8, 'texts': ['1/0']})
 assert err_resp['cmd'] == 'length' and err_resp['request_id'] == 8 and err_resp['ok'] is False and 'error' in err_resp
 assert handle({'cmd': 'length', 'texts': ['10']})['request_id'] is None
@@ -54,11 +57,11 @@ table = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.absp
 changed = []
 for case in table['cases']:
     du = case.get('default_unit', 'mm')
-    try: got = evaluate(case['text'], du, case.get('dashed_fractions', False))
+    try: got = evaluate(case['text'], du, case.get('dashed_fractions', False), case.get('spaced_dashes', False))
     except Exception: got = None
     want = case['mm']
     if (got is None) != (want is None) or (got is not None and abs(got - want) > 1e-9 * max(1.0, abs(want))):
-        changed.append((case['text'], du, case.get('dashed_fractions', False), got, want))
+        changed.append((case['text'], du, case.get('dashed_fractions', False), case.get('spaced_dashes', False), got, want))
 assert not changed, changed[:10]
 passed += 1
 print('LENGTH TESTS: %d passed, 0 failed (FreeCAD matches all %d table cases)' % (passed+1, len(table['cases'])))

@@ -251,12 +251,13 @@ func run() -> void:
 		units_edit.text == "in-frac:1/16" and not FileAccess.get_file_as_string(win_path).contains("nonsense"),
 		units_edit.text)
 
-	var dashed: CheckButton = win.control("units.dashed_fractions")
-	dashed.button_pressed = true
+	var hyphens: OptionButton = win.control("units.hyphens")
+	hyphens.select(1)
+	hyphens.item_selected.emit(1)
 	d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
-	harness._ok("dashed fractions switch applies immediately and saves the preference (I127)",
-		d["units"]["dashed_fractions"] == true and Units.dashed_fractions, d)
-	win.reset_row("units.dashed_fractions")
+	harness._ok("the hyphen choice applies immediately and saves the preference (I143)",
+		d["units"]["hyphens"] == "join" and Units.hyphen_rule == "join", d)
+	win.reset_row("units.hyphens")
 	d = JSON.parse_string(FileAccess.get_file_as_string(win_path))
 	var slicer_box: VBoxContainer = win.control("slicers")
 	var before_rows := slicer_box.get_child(0).get_child_count()

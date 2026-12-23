@@ -103,7 +103,9 @@ func _apply_preferences(values: Dictionary) -> void:
 		if m != null and m.has_method("apply_palette"):
 			m.apply_palette()
 	if typeof(values.get("units")) == TYPE_DICTIONARY:
-		Units.dashed_fractions = bool(values["units"].get("dashed_fractions", false))
+		Units.hyphen_rule = String(values["units"].get("hyphens", "first"))
+		Units.spaced_rule = String(values["units"].get("spaced_hyphens", "subtract"))
+		if m.menus != null: m.menus.update_units_menu()
 		var def_u = values["units"].get("default")
 		m.measure.pref_default_units = String(def_u) if typeof(def_u) == TYPE_STRING else ""
 
@@ -130,8 +132,11 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 			parts.append("trim panel %s s" % Preferences.format_num(m.menus.trim_panel_seconds))
 		elif k.begins_with("colours."):
 			parts.append(k.substr(8))
-		elif k == "units.dashed_fractions":
-			parts.append("dashed fractions %s" % ("on" if Units.dashed_fractions else "off"))
+		elif k == "units.hyphens":
+			parts.append("a hyphen before a fraction %s" % {"first": "follows the first measure typed", "join": "always joins",
+				"subtract": "always subtracts"}.get(Units.hyphen_rule, Units.hyphen_rule))
+		elif k == "units.spaced_hyphens":
+			parts.append("a spaced hyphen %s" % ("joins too" if Units.spaced_rule == "join" else "subtracts"))
 		elif k == "units.default":
 			parts.append("default units %s" % (m.measure.pref_default_units if m.measure.pref_default_units != "" else "none"))
 		else:
@@ -196,6 +201,9 @@ func write_preference(path: Array, value: Variant, remove := false) -> String:
 				holder[k] = {}
 			holder = holder[k]
 		var leaf = path[path.size() - 1]
+		if path[0] == "units" and holder.has("dashed_fractions"):     # the old switch (I127) becomes its new key
+			if holder["dashed_fractions"] == true and not holder.has("hyphens"): holder["hyphens"] = "join"
+			holder.erase("dashed_fractions")
 		if remove:
 			holder.erase(leaf)
 		else:

@@ -72,6 +72,7 @@ func _init() -> void:
 	_test_missing_and_empty()
 	_test_half_written_and_bad_json()
 	_test_deleted_while_running()
+	_test_hyphen_preferences()
 	_test_changed_on_disk()
 	_test_write_defaults()
 	_test_units_validation()
@@ -88,12 +89,13 @@ func _init() -> void:
 
 
 func _test_layout() -> void:
-	var has_dashed_fractions := false
+	var hyphen_choices := []
 	for entry in Preferences.layout():
 		check("preference %s has group and description" % entry.key,
 			entry.group != "Other" and not String(entry.description).is_empty())
-		if entry.path == ["units", "dashed_fractions"]:
-			has_dashed_fractions = true
+		if entry.path in [["units", "hyphens"], ["units", "spaced_hyphens"]] and entry.kind == "choice" and entry.choices.size() >= 2:
+			hyphen_choices.append(entry.key)
+	check("Units has the two hyphen choices (I143)", hyphen_choices == ["hyphens", "spaced_hyphens"])
 	var colour_keys := {}
 	for entry in Preferences.layout():
 		if entry.kind == "color":
@@ -212,6 +214,22 @@ func _test_half_written_and_bad_json() -> void:
 	check("bad JSON on first load has one problem", fresh_bad["problems"].size() == 1)
 
 
+func _test_hyphen_preferences() -> void:
+	var prefs := Preferences.new()
+	var p := tmp_dir.path_join("hyphens.json")
+	write_text(p, "{\"units\": {\"dashed_fractions\": true}}\n")
+	var r := prefs.load_from(p)
+	check("a saved dashed_fractions: true reads as always join, without a problem (H787)",
+		r["values"]["units"]["hyphens"] == "join" and r["problems"].is_empty() and r["changed"].has("units.hyphens"))
+	write_text(p, "{\"units\": {\"hyphens\": \"subtract\", \"spaced_hyphens\": \"join\"}}\n")
+	r = prefs.load_from(p)
+	check("the hyphen choices load", r["values"]["units"]["hyphens"] == "subtract" and r["values"]["units"]["spaced_hyphens"] == "join")
+	write_text(p, "{\"units\": {\"hyphens\": \"sometimes\"}}\n")
+	r = prefs.load_from(p)
+	check("an unknown hyphen choice keeps the last good one and says why",
+		r["values"]["units"]["hyphens"] == "subtract" and r["problems"].size() == 1 and String(r["problems"][0]).contains("hyphens"))
+
+
 func _test_deleted_while_running() -> void:
 	var prefs := Preferences.new()
 	var p := tmp_dir.path_join("deleted.json")
@@ -222,7 +240,7 @@ func _test_deleted_while_running() -> void:
 	check("after delete: changed_on_disk true", prefs.changed_on_disk(p))
 	var r2 := prefs.load_from(p)
 	check("after delete: keeps last good SNAP_PT", is_equal_approx(r2["values"]["tuning"]["SNAP_PT"], 25.0))
-	check("after delete: keeps last good units", r2["values"]["units"] == {"default": "in-frac:1/16", "dashed_fractions": false})
+	check("after delete: keeps last good units", r2["values"]["units"] == {"default": "in-frac:1/16", "hyphens": "first", "spaced_hyphens": "subtract"})
 	check("after loading missing: changed_on_disk false", not prefs.changed_on_disk(p))
 
 	write_text(p, "{\"units\": {\"default\": \"in-frac:1/16\"}, \"tuning\": {\"SNAP_PT\": 30}}\n")
@@ -330,7 +348,7 @@ func _test_units_validation() -> void:
 	for spec in ["in-frac:1/16", "mm:1", "ft-in:1/32", "in-dec:0.01", "cm:0.1", "m:0.001"]:
 		write_text(p, JSON.stringify({"units": {"default": spec}}))
 		var r := prefs.load_from(p)
-		check("units default %s accepted" % spec, r["problems"].is_empty() and r["values"]["units"] == {"default": spec, "dashed_fractions": false})
+		check("units default %s accepted" % spec, r["problems"].is_empty() and r["values"]["units"] == {"default": spec, "hyphens": "first", "spaced_hyphens": "subtract"})
 
 	# Same spec again: unchanged
 	var r_same := prefs.load_from(p)
@@ -338,7 +356,7 @@ func _test_units_validation() -> void:
 	# Explicit null clears default
 	write_text(p, "{\"units\": {\"default\": null}}\n")
 	var r_null := prefs.load_from(p)
-	check("units default null accepted and clears", r_null["problems"].is_empty() and r_null["values"]["units"] == {"default": null, "dashed_fractions": false})
+	check("units default null accepted and clears", r_null["problems"].is_empty() and r_null["values"]["units"] == {"default": null, "hyphens": "first", "spaced_hyphens": "subtract"})
 
 	# Set a good default, then test unknown key and bad values
 	write_text(p, "{\"units\": {\"default\": \"mm:1\"}}\n")
@@ -350,26 +368,13 @@ func _test_units_validation() -> void:
 	for bad_val in ["\"metric\"", "\"\"", "\"mm:0.001\"", "42", "true", "[1]", "{\"a\": 1}"]:
 		write_text(p, "{\"units\": {\"default\": %s}}\n" % bad_val)
 		var r_bad := prefs.load_from(p)
-		check("bad units default %s keeps last good" % bad_val, r_bad["values"]["units"] == {"default": "in-dec:0.01", "dashed_fractions": false})
+		check("bad units default %s keeps last good" % bad_val, r_bad["values"]["units"] == {"default": "in-dec:0.01", "hyphens": "first", "spaced_hyphens": "subtract"})
 
 	# Omitting units section reverts default to null
 	write_text(p, "{\"tuning\": {\"SNAP_PT\": 14}}\n")
 	var r_omit := prefs.load_from(p)
 	check("omitting units section reverts default to null",
-		r_omit["problems"].is_empty() and r_omit["values"]["units"] == {"default": null, "dashed_fractions": false} and r_omit["changed"] == ["units.default"])
-
-	write_text(p, JSON.stringify({"tuning": {"SNAP_PT": 14}, "units": {"dashed_fractions": true}}))
-	var r_dashed := prefs.load_from(p)
-	check("dashed fractions accepts true and reports the changed key", r_dashed["problems"].is_empty()
-		and r_dashed["values"]["units"]["dashed_fractions"] == true and r_dashed["changed"] == ["units.dashed_fractions"])
-	write_text(p, JSON.stringify({"tuning": {"SNAP_PT": 14}, "units": {"dashed_fractions": "false"}}))
-	var r_bad_dashed := prefs.load_from(p)
-	check("invalid dashed fractions preserves the last good value", r_bad_dashed["problems"].size() == 1
-		and r_bad_dashed["values"]["units"]["dashed_fractions"] == true and r_bad_dashed["changed"].is_empty())
-	write_text(p, JSON.stringify({"tuning": {"SNAP_PT": 14}, "units": {}}))
-	var r_default_dashed := prefs.load_from(p)
-	check("omitting dashed fractions restores subtraction", r_default_dashed["problems"].is_empty()
-		and r_default_dashed["values"]["units"]["dashed_fractions"] == false and r_default_dashed["changed"] == ["units.dashed_fractions"])
+		r_omit["problems"].is_empty() and r_omit["values"]["units"] == {"default": null, "hyphens": "first", "spaced_hyphens": "subtract"} and r_omit["changed"] == ["units.default"])
 
 	# Legacy SNAP_PX / EDGE_PX read once as pixels / line_scale; SNAP_PT / EDGE_PT win when both are present.
 	var leg_p := tmp_dir.path_join("legacy_pt.json")

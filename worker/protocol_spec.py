@@ -9,7 +9,7 @@ DELAYED = dict(REQUEST, delay_ms="?number")
 EVENT = {"cmd": "text", "ok": "bool"}
 REPLY = dict(EVENT, seq="number|null")
 OPEN = dict(REPLY, model="text", rev="number", ops="list", undo_floor="number",
-            external="bool", reserved_ids="list", tree="object", units="?text", session_id="?text",
+            external="bool", reserved_ids="list", tree="object", units="?text", hyphens="?text", session_id="?text",
             project="?object", in_freecad="?list")
 SAVES = dict(REPLY, saved="list", failed="list")
 ERROR = dict(REPLY, cmd="text|null", error="text")
@@ -21,13 +21,14 @@ MESSAGES = {
         "open": dict(DELAYED, model="text", fresh="?bool"),
         "sync": dict(DELAYED, model="?text", outdir="?text", ops="?list", oplog="?object",
                      drawing="?bool", name="?text"),
-        "length": dict(REQUEST, texts="list", request_id="?" + REQUEST_ID, default_unit="?text", dashed_fractions="?bool"),
+        "length": dict(REQUEST, texts="list", request_id="?" + REQUEST_ID, default_unit="?text", dashed_fractions="?bool",
+                       spaced_dashes="?bool"),
         "inspect_properties": dict(DELAYED, model="text", body="text", request_id=REQUEST_ID, group="?object"),
         "face_grid": dict(DELAYED, model="text", body="text", normal="list", point="list", request_id=REQUEST_ID),
         "reload": dict(DELAYED, model="text", outdir="?text", previous_boards="?list", branch="?bool",
                        merge_branch="?text"),
         "keep_mine": dict(DELAYED, model="text", outdir="?text", session_id="?text", keep_token="?text", retry="?bool"),
-        "set_units": dict(DELAYED, model="text", units="text", request_id="?" + REQUEST_ID),
+        "set_units": dict(DELAYED, model="text", units="text", hyphens="?text", request_id="?" + REQUEST_ID),
         "export_3mf": dict(DELAYED, model="text", outdir="text", targets="?list"),
         "export_web": dict(DELAYED, model="text", outdir="text"),
         "export_plans": dict(DELAYED, model="text", outdir="text"),
@@ -50,7 +51,7 @@ MESSAGES = {
                        tie_notes="?list", ties_moved="?bool", outdir="text", level_paths="object", changed="list", removed="list",
                        dropped="list", boards="list"),
         "keep_mine": dict(REPLY, model="text", aside="text|null", rev="number", session_id="?text"),
-        "set_units": dict(REPLY, model="text", units="text", rev="number", request_id=REQUEST_ID),
+        "set_units": dict(REPLY, model="text", units="text", hyphens="text|null", rev="number", request_id=REQUEST_ID),
         "export_3mf": dict(REPLY, model="text", path="text", objects="number", boards="list"),
         "export_web": dict(REPLY, model="text", folder="text", page="text", objects="number"),
         "export_plans": dict(REPLY, model="text", macro="text", receipt="text"),

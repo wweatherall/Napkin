@@ -1,14 +1,22 @@
 extends RefCounted
 ## Lengths are millimetres internally. Commas separate pairs, never decimals.
 ## Array syntax (3x, /3) is parsed by parse_array_count and deliberately rejected by length evaluation.
-## With dashed fractions off, a minus between numbers means subtraction (William, 2026-11-21: 1-1/2" is 1/2", 1'-6" is 6"); this
-## parser does no arithmetic, so it rejects those forms. Mixed numbers take a space: 1 1/2", 1' 6 1/2".
+## A hyphen between a whole number and a fraction (1-3/4") is one measure or a subtraction by the model's style (I143,
+## `hyphens_join`); any other minus between numbers subtracts (1'-6" is 6"). The older parser does no arithmetic, so
+## it rejects the subtracting forms. Mixed numbers take a space: 1 1/2", 1' 6 1/2".
 ##
 ## `evaluate_length` / `evaluate_pair` port `worker/length_input.py:evaluate` (checked against FreeCAD by
 ## `tests/length_cases.json`): the two must never disagree. Declines uncertain syntax (unit powers, units after
 ## brackets, `pi mm`) so the worker answers. Older `parse_length` / `parse_pair` remain but are not the input path.
 
-static var dashed_fractions := false
+# I143: what a hyphen before a fraction means. The two rules are the preferences (Preferences > Units); the model's
+# style is the open model's, set by the first measure typed that shows one (measure_box.gd), saved beside its units.
+const HYPHEN_RULES := ["first", "join", "subtract"]    # from the first measure typed / always joins / always subtracts
+const SPACED_RULES := ["subtract", "join"]             # 24 - 1/2, with spaces round the hyphen: subtracts / joins too
+static var hyphen_rule := "first"
+static var spaced_rule := "subtract"
+static var model_hyphens := "subtract"     # "join" or "subtract": the model's style, or the last one used while undecided
+static var hyphens_decided := false        # a typed measure or the Units menu set the model's style
 static var _facts: Dictionary = {}
 static var _default_units: Dictionary = {}
 static var _symbols: Dictionary = {}
@@ -211,16 +219,43 @@ static func _rx(pattern: String) -> RegEx:
 	re.compile(pattern)
 	return re
 
-## I127: normalize a tight hyphen between a whole number and a fraction, retaining the sign and unit.
+## I143: the hyphens in `text` a joining style reads as one measure (1-3/4; 24 - 1/2 too when spaced ones join).
+## Each is [start, end, whole, fraction]. The whole number can't itself be the denominator of a fraction before it.
+static func _hyphen_joins(text: String, spaced: bool) -> Array:
+	var out := []
+	for found in _rx("(?<![\\w./])(\\d+)(\\s*)-(\\s*)(\\d+\\s*/\\s*\\d+)(?![\\d./]|[eE][+-]?\\d)").search_all(text):
+		if not spaced and (found.get_string(2) != "" or found.get_string(3) != ""): continue
+		if text.left(found.get_start()).strip_edges().ends_with("/"): continue
+		out.append([found.get_start(), found.get_end(), found.get_string(1), found.get_string(4)])
+	return out
+
+
+## The style `text` shows (I143): "join" if a hyphen that would join a fraction comes first, "subtract" if a mixed
+## number written with a space (1 3/4) does, "" if it shows neither (36", 24 - 1/2 while spaced hyphens subtract).
+static func style_shown(text: String) -> String:
+	var joins := _hyphen_joins(text, spaced_rule == "join")
+	var spaced := _rx("(?<![\\w./])(\\d+) +(\\d+\\s*/\\s*\\d+)(?!\\d)").search(text)
+	if joins.is_empty(): return "" if spaced == null else "subtract"
+	return "subtract" if spaced != null and spaced.get_start() < int(joins[0][0]) else "join"
+
+
+## Whether a hyphen before a fraction joins it in `text` (I143): the rule, else the model's style once set, else the
+## style the text shows itself (the first measure that shows one sets it: measure_box.gd).
+static func hyphens_join(text: String) -> bool:
+	if hyphen_rule != "first": return hyphen_rule == "join"
+	if hyphens_decided: return model_hyphens == "join"
+	var shown := style_shown(text)
+	return (shown if shown != "" else model_hyphens) == "join"
+
+
+## Normalize each hyphen that joins a fraction (I143) to a space, retaining the sign and unit.
 static func normalize_dashed_fractions(text: String) -> String:
-	if not dashed_fractions: return text
+	if not hyphens_join(text): return text
 	var out := ""
 	var at := 0
-	for found in _rx("(?<![\\w./])(\\d+)-(\\d+\\s*/\\s*\\d+)(?![\\d./]|[eE][+-]?\\d)").search_all(text):
-		# The whole number cannot itself be the denominator of a preceding fraction.
-		if text.left(found.get_start()).strip_edges().ends_with("/"): continue
-		out += text.substr(at, found.get_start() - at) + found.get_string(1) + " " + found.get_string(2)
-		at = found.get_end()
+	for j in _hyphen_joins(text, spaced_rule == "join"):
+		out += text.substr(at, int(j[0]) - at) + String(j[2]) + " " + String(j[3])
+		at = int(j[1])
 	return out + text.substr(at)
 
 

@@ -100,3 +100,4 @@ func press(e: InputEventKey) -> void:
 		KEY_D: m.export_drawing()
 		KEY_U: m.menus.run("unique")
 		KEY_H: m.menus.run("unhide_all" if e.shift_pressed else "hide")
+		KEY_Z: if e.shift_pressed and not e.alt_pressed: _run_menu.call("zoom_fit")    # SketchUp's Zoom Extents (H787)

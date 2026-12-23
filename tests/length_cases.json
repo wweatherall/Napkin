@@ -10465,6 +10465,286 @@
 "default_unit": "mm",
 "dashed_fractions": true,
 "mm": 146.05
+},
+{
+"text": "56-5/16",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1430.3374999999999
+},
+{
+"text": "56-5/16\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1430.3374999999999
+},
+{
+"text": "~55-13/16\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1417.6374999999998
+},
+{
+"text": "56-5/16'",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 17164.049999999996
+},
+{
+"text": "~55-13/16'",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 17011.649999999998
+},
+{
+"text": "1-1/2'",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 457.19999999999993
+},
+{
+"text": "56-5/16 in",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1430.3374999999999
+},
+{
+"text": "56-5/16",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 56.3125
+},
+{
+"text": "56 - 5/16",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1430.3374999999999
+},
+{
+"text": "56- 5/16\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1430.3374999999999
+},
+{
+"text": "56 -5/16\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1430.3374999999999
+},
+{
+"text": "56-5",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1295.3999999999999
+},
+{
+"text": "5/16-1/8",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 4.762499999999999
+},
+{
+"text": "5/ 16-1/8",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 4.762499999999999
+},
+{
+"text": "56-1 5/16",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1389.0625
+},
+{
+"text": "56 1/2-5/16",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1427.1625
+},
+{
+"text": "56 1/2-1 5/16",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1401.7624999999998
+},
+{
+"text": "56'-5/16'",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 16973.549999999996
+},
+{
+"text": "56\"-5/16\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1414.4624999999999
+},
+{
+"text": "1.5-1/2\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 25.4
+},
+{
+"text": "2-1/2.5",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 40.64
+},
+{
+"text": "2-1/2e3",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 50.7873
+},
+{
+"text": "-1-1/2\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": -38.099999999999994
+},
+{
+"text": "2 * 56-5/16\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 2860.6749999999997
+},
+{
+"text": "4' 8-5/16\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1430.3374999999999
+},
+{
+"text": "4' 8-5/16",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1430.3374999999999
+},
+{
+"text": "1'-6\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 152.39999999999998
+},
+{
+"text": "1-1/0\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": null
+},
+{
+"text": "56 5/16\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1430.3374999999999
+},
+{
+"text": "2-1/2\" + 3-1/4\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 146.05
+},
+{
+"text": "24 - 1/2",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 622.3
+},
+{
+"text": "24 -1/2\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 622.3
+},
+{
+"text": "24- 1/2\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 622.3
+},
+{
+"text": "10 - 3 - 1/2",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 165.1
+},
+{
+"text": "-24 - 1/2\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": -622.3
+},
+{
+"text": "1/2 - 1/4",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 6.35
+},
+{
+"text": "3 1/2 - 1/4",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 82.55
+},
+{
+"text": "24 - 1 1/2",
+"default_unit": "in",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 571.5
+},
+{
+"text": "2' - 6 1/2\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 444.4999999999999
+},
+{
+"text": "2 * 24 - 1/2\"",
+"default_unit": "mm",
+"dashed_fractions": true,
+"spaced_dashes": true,
+"mm": 1244.6
 }
 ]
 }

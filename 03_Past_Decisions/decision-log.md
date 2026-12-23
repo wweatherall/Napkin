@@ -525,7 +525,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T555 | Booleans from outside a row or group: a way to reach the shape inside, so every copy ge... | Open |
 | T558 | A length change under a later fillet applies, and what was drawn on the end of a pull f... | On the board (H785) |
 | T559 | The drawing names each mortise, tenon, haunch and groove with its own size and place | On the board (H786) |
-| T560 | The Trim panel gets out of the way; 1-3/4 inch is read right; zoom to fit | On the board (H787) |
+| T560 | The Trim panel gets out of the way; 1-3/4 inch is read right; zoom to fit | Open |
 | T561 | Joined pulls and second tenons on a rail's ends | On the board (H788) |
 | T563 | Explore with William: link any size of one part to any size of another through a formul... | Open |
 | T564 | A Trim on one board of a row is refused as splitting it in two, though the extra piece ... | On the board (H796) |
@@ -599,11 +599,13 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | TOOLBAR_ICON_PT | `30` | Toolbar icon size in points; the icons are redrawn and the bars grow at once when preferences.json changes. | viewport/preferences.gd | I96, H327 | Preferences |
 | TRACKPAD_PX | `33.0` | Trackpad speed during orbit and pan. | viewport/preferences.gd | I22 | Preferences |
 | trim.panel_seconds | `8.0` | After Trim cuts clicked boards, how long its Cutter / Loses material panel stays up for changes (counted while the pointer is off it) before it fades. | viewport/preferences.gd | I128, I129 | Preferences |
-| units.dashed_fractions | `false` | Read 56-5/16 as 56 5/16 in imperial input | viewport/preferences.gd | I127 | Preferences |
 | units.default | `null` | Default display units for new models. | viewport/preferences.gd | I63 | Preferences |
+| units.hyphens | `"first"` | What a hyphen before a fraction means (1-3/4"): set by the first measure typed in a model that shows a style (1-3/4 joins, 1 3/4 subtracts), or always the one way. Units has the switch for a model. | viewport/preferences.gd | I143 | Preferences |
+| units.spaced_hyphens | `"subtract"` | With spaces round it (24 - 1/2), where hyphens join: it subtracts, or joins too. | viewport/preferences.gd | I143 | Preferences |
 | WATCH_S | `0.25` | How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. | worker/serve.py | A36 | `SERVE_WATCH_S` environment variable |
 | Wave duration | `clampf(reach / 0.7, 0.5, 1.0)` | How long the front takes to cross a board. | viewport/waves.gd | W01 | Code |
 | WORKER_MAX_RESTARTS | `5` | Worker restarts allowed in a minute before Napkin gives up and says so. | viewport/worker_process.gd | A27 | Code |
+| Zoom to fit margin | `1.1` | Zoom to fit leaves this much room round what it frames (1 = touching the edges). | viewport/camera_rig.gd | H787 | Code |
 | ZOOM_MAX_STEPS | `3.0` | One scroll event never zooms more than this many notches. | viewport/camera_rig.gd | I30 | Code |
 | ZOOM_STEP | `0.88` | Zoom per notch of a mouse wheel. Smooth-scrolling mice add up to the same per notch. | viewport/preferences.gd | I30 | Preferences |
 

@@ -82,8 +82,9 @@ func compare_boards(model: String, drafts: Dictionary, statuses: Array, boards: 
 				superseded[bid] = true
 
 
-func verify_length(requests, model: String, action: Dictionary, texts: Array, unit: String, predicted: Array, dashed_fractions := false) -> void:
-	var asked := {"texts": texts, "default_unit": unit, "dashed_fractions": dashed_fractions}
+func verify_length(requests, model: String, action: Dictionary, texts: Array, unit: String, predicted: Array, dashed_fractions := false,
+		spaced_dashes := false) -> void:
+	var asked := {"texts": texts, "default_unit": unit, "dashed_fractions": dashed_fractions, "spaced_dashes": spaced_dashes}
 	requests.ask("length", asked, func(resp: Dictionary, _counts: bool):
 		var actual = resp.get("values", [])
 		if resp.get("ok", false):

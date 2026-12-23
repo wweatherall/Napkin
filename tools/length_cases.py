@@ -72,6 +72,12 @@ DASHED = [
     ('1-1/0"', 'mm'), ('56 5/16"', 'mm'), ('2-1/2" + 3-1/4"', 'mm'),
 ]
 
+# I143: spaced hyphens joining too (24 - 1/2 is 24 1/2), and what only looks like one.
+SPACED = [
+    ('24 - 1/2', 'in'), ('24 -1/2"', 'mm'), ('24- 1/2"', 'mm'), ('10 - 3 - 1/2', 'in'), ('-24 - 1/2"', 'mm'),
+    ('1/2 - 1/4', 'in'), ('3 1/2 - 1/4', 'in'), ('24 - 1 1/2', 'in'), ("2' - 6 1/2\"", 'mm'), ('2 * 24 - 1/2"', 'mm'),
+]
+
 
 def pieces(rng):
     """Numbers and lengths the way people type them."""
@@ -140,6 +146,12 @@ def main():
             except Exception:
                 mm = None
             cases.append({"text": t, "default_unit": unit, "dashed_fractions": dashed, "mm": mm})
+    for t, unit in DASHED + SPACED:      # I143: where hyphens join, spaced ones may join too
+        try:
+            mm = evaluate(t, unit, dashed_fractions=True, spaced_dashes=True)
+        except Exception:
+            mm = None
+        cases.append({"text": t, "default_unit": unit, "dashed_fractions": True, "spaced_dashes": True, "mm": mm})
     out = os.path.join(ROOT, "tests", "length_cases.json")
     with open(out, "w") as f:
         json.dump({"made_by": "tools/length_cases.py with FreeCAD's length_input.evaluate", "cases": cases}, f,
