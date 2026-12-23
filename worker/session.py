@@ -507,12 +507,13 @@ OLD_FILE_MSG = "This file was saved by an older Napkin: run tools/UPDATE_OLD_FIL
 
 
 def _has_old_layout_boards(doc):
-    """True when `doc` contains pre-A54 App::Part boards/definitions or old cutters/merge-run runs (A59)."""
+    """True when `doc` contains pre-A54 App::Part boards/definitions, old cutters/merge-run runs (A59) or rows held by
+    an App::Placement (one holder per board of a group; before H317, any row)."""
     for o in doc.Objects:
         role = getattr(o, "SSRole", "")
         if role in ("body", "definition") and o.TypeId == "App::Part":
             return True
-        if role in ("cutters", "merge-run"):
+        if role in ("cutters", "merge-run") or role == "array" and o.TypeId == "App::Placement":
             return True
     return False
 

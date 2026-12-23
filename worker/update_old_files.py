@@ -558,17 +558,6 @@ def _fcstd_has_napkin_objects(path):
         return False
 
 
-def _doc_needs_partdesign(doc, model=None):
-    """True when `doc` has any legacy App::Part board/definition (pre-A54) or legacy App::Placement array (pre-H317)."""
-    for o in doc.Objects:
-        role = getattr(o, "SSRole", "")
-        if role in ("body", "definition") and o.TypeId == "App::Part":
-            return True
-        if role == "array" and o.TypeId == "App::Placement":
-            return True
-    return False
-
-
 def _legacy_world_shapes(doc):
     """Read {BodyId: world_shape} directly from an old-layout FreeCAD document (without Session)."""
     from model import Model
@@ -618,7 +607,7 @@ def convert_to_partdesign(path, warnings, out=None):
     compare solid occupancy and board IDs after save/reopen, and replace atomically only when they match.
     Files with no journal or an outside-edit floor are left as they are, saying so."""
     import FreeCAD as App
-    from session import Session, content_sha256, parse_units
+    from session import Session, _has_old_layout_boards, content_sha256, parse_units
 
     out = sys.stdout if out is None else out
     path = Path(path)
@@ -635,7 +624,7 @@ def convert_to_partdesign(path, warnings, out=None):
     doc = App.openDocument(str(path))
     try:
         doc.recompute()
-        needs_pd = _doc_needs_partdesign(doc)
+        needs_pd = _has_old_layout_boards(doc)
         old_shapes = _legacy_world_shapes(doc) if needs_pd else {}
     finally:
         App.closeDocument(doc.Name)

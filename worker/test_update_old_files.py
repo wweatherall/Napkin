@@ -18,6 +18,7 @@ import update_old_files as uof
 REPO_ROOT = Path(__file__).resolve().parents[1]
 OLD_HOLED_PANEL = REPO_ROOT / "examples" / "old-layout-backup" / "holed_panel.FCStd"
 OLD_ARRAY_EXAMPLE = REPO_ROOT / "04_Napkin_Drawings" / "old-layout-backup" / "Array example.FCStd"
+OLD_GROUP_ROW = REPO_ROOT / "04_Napkin_Drawings" / "old-layout-backup" / "Old group row.FCStd"
 
 R = [0, 0]
 
@@ -107,6 +108,24 @@ def run_partdesign_and_refusal(td_path):
         defs = {s.model.definition(o).TypeId for o in bodies.values()}
         check("converted Array example.FCStd opens cleanly as PartDesign Bodies",
               len(bodies) == 14 and defs == {"PartDesign::Body"}, (len(bodies), defs))
+    finally:
+        s.close()
+
+    # 3b. A row of groups kept in one App::Placement holder per board: refused, then converted with every board in place.
+    row_copy = td_path / "Old group row.FCStd"
+    shutil.copy2(OLD_GROUP_ROW, row_copy)
+    err_row = None
+    try:
+        Session(str(row_copy))
+    except OpError as e:
+        err_row = str(e)
+    check("opening an old group row is refused with OLD_FILE_MSG", err_row == OLD_FILE_MSG, err_row)
+    changed, warnings = uof.update_paths([row_copy], out=io.StringIO(), err=io.StringIO(), partdesign=True)
+    s = Session(str(row_copy))
+    try:
+        corners = {b: round(s.model.world_shape(o).BoundBox.YMin) for b, o in s.model.bodies().items()}
+        check("the updater turns it into today's row, every board in place", row_copy in changed and not warnings
+              and corners == {"a": 60, "a1": 240, "a2": 420, "b": 100, "b1": 280, "b2": 460}, (warnings, corners))
     finally:
         s.close()
 
