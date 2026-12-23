@@ -524,8 +524,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T553 | After the door: one way to convert a row | Parked |
 | T555 | Booleans from outside a row or group: a way to reach the shape inside, so every copy ge... | Open |
 | T558 | A length change under a later fillet applies, and what was drawn on the end of a pull f... | On the board (H785) |
-| T559 | The drawing names each mortise, tenon, haunch and groove with its own size and place | On the board (H786) |
-| T560 | The Trim panel gets out of the way; 1-3/4 inch is read right; zoom to fit | Open |
 | T561 | Joined pulls and second tenons on a rail's ends | On the board (H788) |
 | T563 | Explore with William: link any size of one part to any size of another through a formul... | Open |
 | T564 | A Trim on one board of a row is refused as splitting it in two, though the extra piece ... | On the board (H796) |

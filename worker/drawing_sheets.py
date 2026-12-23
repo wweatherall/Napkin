@@ -25,6 +25,7 @@ _UNIT_FACTORS = {u: float(v) for u, v in FACTS["length_units_mm"].items()}
 _FORMAT_MAP = {entry["id"]: entry for entry in FACTS["display_formats"]}
 _RAW_HEX_RE = re.compile(r"^([a-z]+[0-9]+)_[0-9a-f]{32}$")
 _RAW_PLAIN_RE = re.compile(r"^[a-z]+[0-9]+$")
+_DEFAULT_BOARD_RE = re.compile(r"^Board \d+$")
 _TITLE_BREAK_RE = re.compile(r"([ _\-/:.\\]+)")
 _EMBEDDED_PATH_RE = re.compile(r"[:/](?:Users|Volumes|home|var|tmp|private)[:/].*$")
 SCALES = (1, 2, 5, 10, 20, 25, 30, 40, 50, 100, 200, 500, 1000)
@@ -203,7 +204,14 @@ def group_parts(bodies, material_names, part_views=None):
         pv = part_view_entry(part_views, bid)
         comp = b.get("component") or ""
         comp_clean = comp.strip() if isinstance(comp, str) else ""
-        name_key = comp_clean if (comp_clean and not is_raw_id(comp_clean)) else None
+        label_raw = b.get("label") or pv.get("label") or ""
+        label_clean = label_raw.strip() if isinstance(label_raw, str) else ""
+        if comp_clean and not is_raw_id(comp_clean):
+            name_key = comp_clean
+        elif label_clean and not is_raw_id(label_clean) and not _DEFAULT_BOARD_RE.match(label_clean):
+            name_key = label_clean
+        else:
+            name_key = None
 
         # Prefer the real solid's canonical size from part_views when available (captures tenons/protrusions).
         pv_size = pv.get("size")
@@ -604,29 +612,66 @@ def render_title_block(rx, h, width, model_name, scale_label, paper_name, units_
 
 
 def _format_joint_summary(joint, fmt_dim, L, W, T):
-    """Clear woodworking callout for a detected tenon or mortise.
+    """Clear woodworking callout for a detected tenon, haunch, groove, mortise, bevel, or moulding.
 
-    Positions always name the reference end ('left end') and edge ('near edge'), and through mortises say 'through'."""
+    Positions always name the reference end ('left end') and edge/face, and through mortises say 'through'."""
     tol = 0.25
+    kind = joint["kind"]
     dx = joint["x1"] - joint["x0"]
     dy = joint["y1"] - joint["y0"]
     dz = joint["z1"] - joint["z0"]
-    if joint["kind"] == "tenon":
+    if kind == "tenon":
         end = "left end" if joint.get("end") == "left" else "right end"
-        return f"Tenon ({end}): {fmt_dim(dx)} long × {fmt_dim(dy)} × {fmt_dim(dz)}"
-    # Mortise: name reference end + near edge, length × opening, and through or blind depth.
+        off_edge = joint["y0"]
+        off_face = joint["z0"]
+        return (f"Tenon ({end}): {fmt_dim(dx)} long × {fmt_dim(dy)} × {fmt_dim(dz)}, "
+                f"{fmt_dim(off_edge)} from edge, {fmt_dim(off_face)} from face")
+    if kind == "haunch":
+        end = "left end" if joint.get("end") == "left" else "right end"
+        return (f"Haunch ({end}): {fmt_dim(dx)} long × {fmt_dim(dy)} × {fmt_dim(dz)}, "
+                f"{fmt_dim(joint['y0'])} from edge, {fmt_dim(joint['z0'])} from face")
+    if kind == "groove":
+        face = joint.get("face") or "edge"
+        gw = joint.get("width", dz if face.endswith("edge") else dy)
+        gd = joint.get("depth", dy if face.endswith("edge") else dz)
+        off_face = joint["z0"] if face.endswith("edge") else joint["y0"]
+        where = (f"full length ({fmt_dim(dx)})"
+                 if abs(joint["x0"]) < tol and abs(joint["x1"] - L) < tol
+                 else f"{fmt_dim(joint['x0'])} to {fmt_dim(joint['x1'])} from left end")
+        return (f"Groove ({face}): {where}, {fmt_dim(gw)} × {fmt_dim(gd)} deep, "
+                f"{fmt_dim(off_face)} from face")
+    if kind == "bevel":
+        face = joint.get("face") or ""
+        bw = joint.get("width", min(dx, dy))
+        bd = joint.get("depth", dz)
+        where = f" ({face})" if face else ""
+        return f"Bevel{where}: {fmt_dim(bw)} wide × {fmt_dim(bd)} deep"
+    if kind == "moulding":
+        face = joint.get("face") or ""
+        mw = joint.get("width", min(dx, dy))
+        md = joint.get("depth", dz)
+        where = f" ({face})" if face else ""
+        return f"Moulding{where}: {fmt_dim(mw)} wide × {fmt_dim(md)} deep"
+    # Mortise: name reference end + near edge, length × opening, opening face/edge offset, and through or blind depth.
+    face = joint.get("face") or ""
     pos = f"{fmt_dim(joint['x0'])} from left end to near edge"
     through_y = abs(joint["y0"]) < tol and abs(joint["y1"] - W) < tol
     through_z = abs(joint["z0"]) < tol and abs(joint["z1"] - T) < tol
     is_through = bool(joint.get("through")) or through_y or through_z
     if is_through:
         if through_y and not through_z:
-            return f"Mortise: {pos}, {fmt_dim(dx)} × {fmt_dim(dz)}, through ({fmt_dim(dy)})"
-        return f"Mortise: {pos}, {fmt_dim(dx)} × {fmt_dim(dy)}, through ({fmt_dim(dz)})"
+            return (f"Mortise: {pos}, {fmt_dim(dx)} × {fmt_dim(dz)}, through ({fmt_dim(dy)}), "
+                    f"{fmt_dim(joint['z0'])} from face")
+        return (f"Mortise: {pos}, {fmt_dim(dx)} × {fmt_dim(dy)}, through ({fmt_dim(dz)}), "
+                f"{fmt_dim(joint['y0'])} from edge")
     if abs(joint["z0"]) < tol or abs(joint["z1"] - T) < tol:
-        return f"Mortise: {pos}, {fmt_dim(dx)} × {fmt_dim(dy)}, {fmt_dim(dz)} deep"
+        side = f" ({face})" if face else ""
+        return (f"Mortise{side}: {pos}, {fmt_dim(dx)} × {fmt_dim(dy)}, {fmt_dim(dz)} deep, "
+                f"{fmt_dim(joint['y0'])} from edge")
     if abs(joint["y0"]) < tol or abs(joint["y1"] - W) < tol:
-        return f"Mortise: {pos}, {fmt_dim(dx)} × {fmt_dim(dz)}, {fmt_dim(dy)} deep"
+        side = f" ({face})" if face else ""
+        return (f"Mortise{side}: {pos}, {fmt_dim(dx)} × {fmt_dim(dz)}, {fmt_dim(dy)} deep, "
+                f"{fmt_dim(joint['z0'])} from face")
     return f"Mortise: {pos}, {fmt_dim(dx)} × {fmt_dim(dy)} × {fmt_dim(dz)}"
 
 
@@ -932,13 +977,14 @@ def render_part_sheet(row, part_idx, sheet_num, total_sheets, *, paper_name, w, 
         g.append(f'<line x1="{_num(rx)}" y1="{_num(y + 1.3)}" x2="{_num(rx + col_w)}" y2="{_num(y + 1.3)}" class="thin"/>')
         y += 5.0
         note_reserve = 52.0
-        max_j = max(1, int((h - note_reserve - y) // 3.8))
+        step_y = 3.2
+        max_j = max(1, int((h - note_reserve - y) // step_y))
         for i, j in enumerate(joints[:max_j]):
             desc = _format_joint_summary(j, fmt_dim, ln, wd, t)
-            g.append(f'<text x="{_num(rx)}" y="{_num(y + i * 3.8)}" class="td" font-size="2.4">'
-                     f'{escape(fit_label(desc, col_w - 2, 2.4))}</text>')
+            g.append(f'<text x="{_num(rx)}" y="{_num(y + i * step_y)}" class="td" font-size="2.2">'
+                     f'{escape(fit_label(desc, col_w - 2, 2.2))}</text>')
         if len(joints) > max_j:
-            g.append(f'<text x="{_num(rx)}" y="{_num(y + max_j * 3.8)}" class="td" font-size="2.4">'
+            g.append(f'<text x="{_num(rx)}" y="{_num(y + max_j * step_y)}" class="td" font-size="2.2">'
                      f'+{len(joints) - max_j} more</text>')
 
     if uses_approx[0]:

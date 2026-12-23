@@ -229,7 +229,7 @@ check("cut list groups identical boards, keeps order, names materials, short IDs
       [(r["part"], r["qty"], r["thickness"], r["width"], r["length"], r["material"], r["ids"]) for r in rows] == [
           ("Leg", "2", "38", "38", "430", "White Oak", "b1 b2"),
           ("Top", "1", "19", "400", "600", "Black Walnut", "b3"),
-          ("Part 1", "1", "19", "90.25", "522.5", "mystery", "b4"),
+          ("Part 1", "1", "19", "90.2", "522.5", "mystery", "b4"),
           ("Part 2", "1", "12", "60", "300", "-", "b5"),
           ("Slat", "8", "9.5", "40", "482", "Poplar (Yellow-poplar)",
            "b6 b7 b8 b9 b10 b11 b1234 imported-board-from-an-old-file"),
@@ -363,6 +363,42 @@ check("40 rows on Letter: the rows that fit, '+ N more rows: see sheet 2', the o
       len(long_rows) == 40 and more == [("+ 34 more rows: see sheet 2", 137.0)] and len(shown) == 6
       and ops_y == 167.0, (err, len(shown), more, ops_y))
 
+
+# ---------- 3b. H786: joint notes, model names, and imperial cutlist CSV ----------
+from drawing_sheets import _format_joint_summary, format_length, group_parts  # noqa: E402
+_f_in = lambda v: format_length(v, "in-frac:1/16")
+check("H786: joint callouts name tenon, haunch, groove, mortise, bevel and moulding with edge/face offsets",
+      "from edge" in _format_joint_summary(
+          {"kind": "tenon", "end": "left", "x0": 0.0, "x1": 127.0, "y0": 38.1, "y1": 101.6, "z0": 15.875, "z1": 28.575},
+          _f_in, 812.8, 228.6, 44.45)
+      and _format_joint_summary(
+          {"kind": "haunch", "end": "left", "x0": 114.3, "x1": 127.0, "y0": 0.0, "y1": 38.1, "z0": 15.875, "z1": 28.575},
+          _f_in, 812.8, 228.6, 44.45).startswith("Haunch (left end):")
+      and _format_joint_summary(
+          {"kind": "groove", "x0": 0.0, "x1": 2032.0, "y0": 114.3, "y1": 127.0, "z0": 15.875, "z1": 28.575,
+           "depth": 12.7, "width": 12.7, "face": "top edge"},
+          _f_in, 2032.0, 127.0, 44.45).startswith("Groove (top edge): full length")
+      and _format_joint_summary(
+          {"kind": "bevel", "x0": 12.7, "x1": 692.15, "y0": 12.7, "y1": 234.95, "z0": 1.39, "z1": 11.11,
+           "width": 38.1, "depth": 11.11, "face": "back face"},
+          _f_in, 704.85, 247.65, 34.925).startswith("Bevel (back face): 1 1/2\" wide")
+      and _format_joint_summary(
+          {"kind": "moulding", "x0": 0.0, "x1": 914.4, "y0": 0.0, "y1": 508.0, "z0": 0.0, "z1": 19.05,
+           "width": 6.35, "depth": 19.05, "face": "back face"},
+          _f_in, 914.4, 508.0, 19.05).startswith("Moulding (back face): 1/4\" wide"))
+_named_bodies = [
+    board(f"b1_{R}", None, [44.45, 127.0, 2032.0], "", [0, 0, 0, 127, 2032, 44.45]),
+    board(f"b2_{R}", None, [44.45, 127.0, 2032.0], "", [685.8, 0, 0, 812.8, 2032, 44.45]),
+    board(f"b3_{R}", None, [44.45, 228.6, 812.8], "", [0, 0, 0, 812.8, 228.6, 44.45]),
+]
+_named_pv = {
+    "b1": {"label": "Stile", "shape_sig": "s1"},
+    "b2": {"label": "Stile", "shape_sig": "s1"},
+    "b3": {"label": "Board 3", "shape_sig": "s2"},
+}
+check("H786: group_parts carries model labels from part_views while ignoring default Board N names",
+      [(r["part"], r["qty"]) for r in group_parts(_named_bodies, {}, _named_pv)] == [("Stile", 2), ("Part 1", 1)],
+      group_parts(_named_bodies, {}, _named_pv))
 
 # ---------- 4. the wood library ----------
 cards = "".join(f"=== {k}\n" + materials.card_text(k, f"/tex/{k}.jpg") for k in materials.SPECIES)

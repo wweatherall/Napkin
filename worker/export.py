@@ -906,84 +906,445 @@ def part_shape_signature(local_shape, L, W, T):
     return hashlib.sha256(payload).hexdigest()[:16]
 
 
+def _face_normal_axis(f, tol=1e-2):
+    """Return dominant unit axis normal (nx, ny, nz) if planar and axis-aligned, else None."""
+    try:
+        surf = f.Surface
+        if getattr(surf, "TypeId", "") != "Part::GeomPlane":
+            return None
+        n = f.normalAt(0.5, 0.5)
+        if n.Length < 1e-6:
+            return None
+        ax = (n.x / n.Length, n.y / n.Length, n.z / n.Length)
+        for i in range(3):
+            if abs(ax[i]) > 1.0 - tol:
+                out = [0, 0, 0]
+                out[i] = 1 if ax[i] > 0 else -1
+                return tuple(out)
+    except Exception:
+        pass
+    return None
+
+
+def _is_non_planar_face(f):
+    try:
+        return getattr(f.Surface, "TypeId", "") != "Part::GeomPlane"
+    except Exception:
+        return True
+
+
+def _is_outer_face(f, L, W, T, tol=0.25):
+    bb = f.BoundBox
+    return ((bb.XLength < tol and (abs(bb.XMin) < tol or abs(bb.XMax - L) < tol))
+            or (bb.YLength < tol and (abs(bb.YMin) < tol or abs(bb.YMax - W) < tol))
+            or (bb.ZLength < tol and (abs(bb.ZMin) < tol or abs(bb.ZMax - T) < tol)))
+
+
+def _face_vkeys(f):
+    return {(round(v.Point.x, 1), round(v.Point.y, 1), round(v.Point.z, 1)) for v in f.Vertexes}
+
+
+def _connected_face_groups(faces):
+    if not faces:
+        return []
+    vkeys = [_face_vkeys(f) for f in faces]
+    seen = set()
+    groups = []
+    for i in range(len(faces)):
+        if i in seen:
+            continue
+        comp = [i]
+        seen.add(i)
+        queue = [i]
+        while queue:
+            cur = queue.pop()
+            for j in range(len(faces)):
+                if j not in seen and (vkeys[cur] & vkeys[j]):
+                    seen.add(j)
+                    comp.append(j)
+                    queue.append(j)
+        groups.append(comp)
+    return groups
+
+
 def _detect_part_joints(local_shape, L, W, T):
-    """Detect main woodworking joinery (tenons and mortises) in the part's canonical local frame (0..L, 0..W, 0..T)."""
+    """Detect woodworking joinery in the part's canonical local frame (0..L, 0..W, 0..T).
+
+    Distinguishes individual tenons, haunches, grooves, mortises (including mortises that intersect a groove),
+    and bevels/mouldings (tilted planar or curved faces)."""
     tol = 0.25
     joints = []
-    tenon_spans = []
+    all_faces = list(local_shape.Faces)
+    outer_flags = [_is_outer_face(f, L, W, T, tol=tol) for f in all_faces]
+    interior = [f for f, is_out in zip(all_faces, outer_flags) if not is_out]
+    used_interior = set()
 
-    # 1. Tenons at either end (x=0 or x=L): end face area smaller than W*T with an interior X-shoulder.
+    # 1. Bevels (tilted planar interior faces) and mouldings (curved interior faces).
+    shaped_idx = [i for i, f in enumerate(interior) if _face_normal_axis(f) is None]
+    has_perimeter_bevel = False
+    if shaped_idx:
+        shaped_faces = [interior[i] for i in shaped_idx]
+        for comp in _connected_face_groups(shaped_faces):
+            g_indices = [shaped_idx[k] for k in comp]
+            g_faces = [interior[i] for i in g_indices]
+            bbs = [f.BoundBox for f in g_faces]
+            x0, x1 = min(b.XMin for b in bbs), max(b.XMax for b in bbs)
+            y0, y1 = min(b.YMin for b in bbs), max(b.YMax for b in bbs)
+            z0, z1 = min(b.ZMin for b in bbs), max(b.ZMax for b in bbs)
+            is_moulding = any(_is_non_planar_face(f) for f in g_faces)
+            # Determine bevel/moulding run width and depth from outer face.
+            run_candidates = [min(b.XLength, b.YLength) for b in bbs if min(b.XLength, b.YLength) > tol]
+            bw = round(min(run_candidates), 2) if run_candidates else round(min(x1 - x0, y1 - y0), 2)
+            # Depth measured from the nearest Z face if it lies on front/back, else dz.
+            if z0 < T - z1:
+                face_name = "back face"
+                bd = round(z1, 2)
+            else:
+                face_name = "front face"
+                bd = round(T - z0, 2)
+            if (x1 - x0) > L * 0.7 and (y1 - y0) > W * 0.7:
+                has_perimeter_bevel = True
+            used_interior.update(g_indices)
+            joints.append({
+                "kind": "moulding" if is_moulding else "bevel",
+                "x0": round(x0, 2), "x1": round(x1, 2),
+                "y0": round(y0, 2), "y1": round(y1, 2),
+                "z0": round(z0, 2), "z1": round(z1, 2),
+                "width": bw,
+                "depth": bd,
+                "face": face_name,
+            })
+        # Also ignore step walls and flat tongue faces adjacent to a perimeter bevel/moulding.
+        if has_perimeter_bevel:
+            for i, f in enumerate(interior):
+                if i in used_interior:
+                    continue
+                bb = f.BoundBox
+                if bb.ZLength < tol and (bb.ZMin < T * 0.45 or bb.ZMax > T * 0.55):
+                    used_interior.add(i)
+                elif bb.ZLength < 3.0 and (bb.ZMin < tol or bb.ZMax > T - tol):
+                    used_interior.add(i)
+
+    # 2. Tenons and haunches at either end (x=0 or x=L).
+    body_x0, body_x1 = 0.0, L
+    tenon_spans = []
     x_planes = []
-    for f in local_shape.Faces:
+    for i, f in enumerate(interior):
+        if i in used_interior:
+            continue
         bb = f.BoundBox
         if bb.XLength < tol and tol < bb.XMin < L - tol:
-            x_planes.append((bb.XMin, bb))
+            x_planes.append((i, bb.XMin, bb, _face_normal_axis(f)))
 
-    for end_name, at_end, pick_shoulder in (
-        ("left", lambda bb: bb.XLength < tol and abs(bb.XMin) < tol, lambda xs: min(xs)),
-        ("right", lambda bb: bb.XLength < tol and abs(bb.XMax - L) < tol, lambda xs: max(xs)),
+    for end_name, at_end in (
+        ("left", lambda bb: bb.XLength < tol and abs(bb.XMin) < tol),
+        ("right", lambda bb: bb.XLength < tol and abs(bb.XMax - L) < tol),
     ):
-        end_faces = [f for f in local_shape.Faces if at_end(f.BoundBox)]
+        end_faces = [f for f, is_out in zip(all_faces, outer_flags) if is_out and at_end(f.BoundBox)]
         if not end_faces:
             continue
         end_area = sum(f.Area for f in end_faces)
         if end_area >= 0.96 * W * T:
             continue
-        ey0 = min(f.BoundBox.YMin for f in end_faces)
-        ey1 = max(f.BoundBox.YMax for f in end_faces)
-        ez0 = min(f.BoundBox.ZMin for f in end_faces)
-        ez1 = max(f.BoundBox.ZMax for f in end_faces)
-        if (ey1 - ey0) >= W - tol and (ez1 - ez0) >= T - tol:
+        ey0_all = min(f.BoundBox.YMin for f in end_faces)
+        ey1_all = max(f.BoundBox.YMax for f in end_faces)
+        ez0_all = min(f.BoundBox.ZMin for f in end_faces)
+        ez1_all = max(f.BoundBox.ZMax for f in end_faces)
+        # Skip raised-panel tongues / bevelled edges that span the full width of the board.
+        if has_perimeter_bevel and (ey1_all - ey0_all) >= W - tol:
             continue
-        # Find interior shoulder plane(s) adjacent to this end.
-        cand_xs = [x for x, _ in x_planes if (x < L * 0.48 if end_name == "left" else (L - x) < L * 0.48)]
+        if (ey1_all - ey0_all) >= W - tol and (ez1_all - ez0_all) >= T - tol:
+            continue
+
+        # Find main shoulder plane: prefer an X-plane that reaches an outer Z face (cheek shoulder).
+        in_half = (lambda x: x < L * 0.48) if end_name == "left" else (lambda x: (L - x) < L * 0.48)
+        want_nx = -1 if end_name == "left" else 1
+        outer_shoulders = [
+            x for _, x, bb, n in x_planes
+            if in_half(x) and (n is None or n[0] == want_nx)
+            and (bb.ZMin < tol or bb.ZMax > T - tol or bb.YMin < tol or bb.YMax > W - tol)
+            and bb.YLength * bb.ZLength > 0.1 * W * T
+        ]
+        # Prefer the innermost shoulder touching z=0 or z=T (full rail cheek shoulder vs haunch step).
+        z_shoulders = [
+            x for _, x, bb, n in x_planes
+            if in_half(x) and (n is None or n[0] == want_nx)
+            and (bb.ZMin < tol or bb.ZMax > T - tol)
+            and bb.YLength * bb.ZLength > 0.1 * W * T
+        ]
+        cand_xs = z_shoulders or outer_shoulders or [x for _, x, _, _ in x_planes if in_half(x)]
         if not cand_xs:
             continue
-        x_sh = pick_shoulder(cand_xs)
-        x0, x1 = (0.0, x_sh) if end_name == "left" else (x_sh, L)
-        if x1 - x0 < 0.5:
+        x_sh = max(cand_xs) if end_name == "left" else min(cand_xs)
+        tx0, tx1 = (0.0, x_sh) if end_name == "left" else (x_sh, L)
+        if tx1 - tx0 < 0.5:
             continue
-        tenon_spans.append((x0 - tol, x1 + tol))
-        joints.append({
-            "kind": "tenon",
-            "end": end_name,
-            "x0": round(x0, 2), "x1": round(x1, 2),
-            "y0": round(ey0, 2), "y1": round(ey1, 2),
-            "z0": round(ez0, 2), "z1": round(ez1, 2),
-        })
 
-    # 2. Mortises / pockets: connected components of interior faces not belonging to tenons.
-    def is_outer_face(f):
-        bb = f.BoundBox
-        return ((bb.XLength < tol and (abs(bb.XMin) < tol or abs(bb.XMax - L) < tol))
-                or (bb.YLength < tol and (abs(bb.YMin) < tol or abs(bb.YMax - W) < tol))
-                or (bb.ZLength < tol and (abs(bb.ZMin) < tol or abs(bb.ZMax - T) < tol)))
+        if end_name == "left":
+            body_x0 = max(body_x0, x_sh)
+        else:
+            body_x1 = min(body_x1, x_sh)
+        tenon_spans.append((tx0 - tol, tx1 + tol))
 
-    def in_tenon(f):
-        bb = f.BoundBox
-        return any(bb.XMin >= tx0 and bb.XMax <= tx1 for tx0, tx1 in tenon_spans)
-
-    interior = [f for f in local_shape.Faces if not is_outer_face(f) and not in_tenon(f)]
-    if interior:
-        vkeys = [
-            {(round(v.Point.x, 1), round(v.Point.y, 1), round(v.Point.z, 1)) for v in f.Vertexes}
-            for f in interior
-        ]
-        seen = set()
-        for i in range(len(interior)):
-            if i in seen:
+        # Group touching end faces into separate tenon islands.
+        for comp in _connected_face_groups(end_faces):
+            bbs = [end_faces[k].BoundBox for k in comp]
+            y0, y1 = min(b.YMin for b in bbs), max(b.YMax for b in bbs)
+            z0, z1 = min(b.ZMin for b in bbs), max(b.ZMax for b in bbs)
+            if (y1 - y0) < 0.5 or (z1 - z0) < 0.5:
                 continue
-            comp = [i]
-            seen.add(i)
-            queue = [i]
-            while queue:
-                cur = queue.pop()
-                for j in range(len(interior)):
-                    if j not in seen and (vkeys[cur] & vkeys[j]):
-                        seen.add(j)
-                        comp.append(j)
-                        queue.append(j)
-            bbs = [interior[k].BoundBox for k in comp]
+            joints.append({
+                "kind": "tenon",
+                "end": end_name,
+                "x0": round(tx0, 2), "x1": round(tx1, 2),
+                "y0": round(y0, 2), "y1": round(y1, 2),
+                "z0": round(z0, 2), "z1": round(z1, 2),
+            })
+
+        # Haunches: outward-facing X-planes strictly between the tenon end and the main shoulder,
+        # lying inside the tenon thickness band (0 < z0 and z1 < T).
+        for idx_i, hx, bb, n in x_planes:
+            if n is not None and n[0] != want_nx:
+                continue
+            between = (tol < hx < x_sh - tol) if end_name == "left" else (x_sh + tol < hx < L - tol)
+            if not between:
+                continue
+            if bb.ZMin > tol and bb.ZMax < T - tol and bb.YLength > 0.5 and bb.ZLength > 0.5:
+                hx0, hx1 = (hx, x_sh) if end_name == "left" else (x_sh, hx)
+                if hx1 - hx0 >= 0.5:
+                    used_interior.add(idx_i)
+                    joints.append({
+                        "kind": "haunch",
+                        "end": end_name,
+                        "x0": round(hx0, 2), "x1": round(hx1, 2),
+                        "y0": round(bb.YMin, 2), "y1": round(bb.YMax, 2),
+                        "z0": round(bb.ZMin, 2), "z1": round(bb.ZMax, 2),
+                    })
+
+    # Mark interior faces strictly inside tenon/shoulder regions as used so they aren't misread as grooves/mortises.
+    for i, f in enumerate(interior):
+        if i in used_interior:
+            continue
+        bb = f.BoundBox
+        if any(bb.XMin >= tx0 and bb.XMax <= tx1 for tx0, tx1 in tenon_spans):
+            # Keep longitudinal groove floors that merely extend slightly into a tenon cheek (handled below).
+            n = _face_normal_axis(f)
+            if n is not None and n[0] == 0:
+                continue
+            used_interior.add(i)
+
+    # 3. Grooves: longitudinal slots running along X on a side edge (y=0, y=W, z=0, or z=T).
+    # Group candidate floor faces by (normal, depth-plane, cross-lo, cross-hi).
+    body_len = max(body_x1 - body_x0, 1.0)
+    groove_buckets = {}
+    for i, f in enumerate(interior):
+        if i in used_interior:
+            continue
+        n = _face_normal_axis(f)
+        if n is None or n[0] != 0:
+            continue
+        bb = f.BoundBox
+        if n[1] != 0:
+            plane_c = bb.YMin
+            # Ignore faces that sit on an outer face.
+            if abs(plane_c) < tol or abs(plane_c - W) < tol:
+                continue
+            # Opening edge matches the floor normal direction (+Y opens at y=W, -Y opens at y=0).
+            if n[1] > 0:
+                depth = W - plane_c
+                gy0, gy1 = plane_c, W
+                edge_name = "top edge"
+            else:
+                depth = plane_c
+                gy0, gy1 = 0.0, plane_c
+                edge_name = "bottom edge"
+            if depth <= tol or depth >= W * 0.45:
+                continue
+            gz0, gz1 = bb.ZMin, bb.ZMax
+            width = gz1 - gz0
+            if width <= tol or width >= T - tol:
+                continue
+            key = ("y", n[1], round(plane_c, 1), round(gz0, 1), round(gz1, 1))
+            groove_buckets.setdefault(key, {
+                "indices": [], "xs": [], "y0": gy0, "y1": gy1, "z0": gz0, "z1": gz1,
+                "depth": depth, "width": width, "face": edge_name, "axis": "y", "plane": plane_c,
+            })
+        else:
+            plane_c = bb.ZMin
+            if abs(plane_c) < tol or abs(plane_c - T) < tol:
+                continue
+            if n[2] > 0:
+                depth = T - plane_c
+                gz0, gz1 = plane_c, T
+                edge_name = "front face"
+            else:
+                depth = plane_c
+                gz0, gz1 = 0.0, plane_c
+                edge_name = "back face"
+            if depth <= tol or depth >= T * 0.45:
+                continue
+            gy0, gy1 = bb.YMin, bb.YMax
+            width = gy1 - gy0
+            if width <= tol or width >= W - tol:
+                continue
+            key = ("z", n[2], round(plane_c, 1), round(gy0, 1), round(gy1, 1))
+            groove_buckets.setdefault(key, {
+                "indices": [], "xs": [], "y0": gy0, "y1": gy1, "z0": gz0, "z1": gz1,
+                "depth": depth, "width": width, "face": edge_name, "axis": "z", "plane": plane_c,
+            })
+        groove_buckets[key]["indices"].append(i)
+        groove_buckets[key]["xs"].append((bb.XMin, bb.XMax))
+
+    grooves = []
+    for gb in groove_buckets.values():
+        total_len = sum(max(0.0, min(b, body_x1) - max(a, body_x0)) for a, b in gb["xs"])
+        gx0 = max(body_x0, min(a for a, _ in gb["xs"]))
+        gx1 = min(body_x1, max(b for _, b in gb["xs"]))
+        span_len = gx1 - gx0
+        if span_len <= 0.5:
+            continue
+        # A groove runs along a substantial part of the board (or at least 4x its width and >= 150 mm).
+        if span_len >= 0.45 * body_len and total_len >= 0.30 * body_len:
+            pass
+        elif span_len >= 150.0 and span_len >= 4.0 * gb["width"] and total_len >= 0.50 * span_len:
+            pass
+        else:
+            continue
+        used_interior.update(gb["indices"])
+        g_entry = {
+            "kind": "groove",
+            "x0": round(gx0, 2), "x1": round(gx1, 2),
+            "y0": round(gb["y0"], 2), "y1": round(gb["y1"], 2),
+            "z0": round(gb["z0"], 2), "z1": round(gb["z1"], 2),
+            "depth": round(gb["depth"], 2),
+            "width": round(gb["width"], 2),
+            "face": gb["face"],
+        }
+        grooves.append((gb, g_entry))
+        joints.append(g_entry)
+
+    # 4. Mortises: separate pockets (even when a groove runs straight into them).
+    # First, find mortises that are cut deeper past a groove floor using paired X-end walls.
+    def _overlaps(a0, a1, b0, b1):
+        return min(a1, b1) - max(a0, b0) > 0.5
+
+    def _opening_face(y0, y1, z0, z1):
+        if abs(y0) < tol and abs(y1 - W) < tol:
+            return "through edge"
+        if abs(z0) < tol and abs(z1 - T) < tol:
+            return "through face"
+        if abs(y0) < tol:
+            return "bottom edge"
+        if abs(y1 - W) < tol:
+            return "top edge"
+        if abs(z0) < tol:
+            return "back face"
+        if abs(z1 - T) < tol:
+            return "front face"
+        return ""
+
+    if grooves:
+        # Pair interior +X end walls (left side of pocket) with -X end walls (right side of pocket)
+        # that extend strictly past a groove's floor.
+        left_walls = []
+        right_walls = []
+        for i, f in enumerate(interior):
+            if i in used_interior:
+                continue
+            n = _face_normal_axis(f)
+            if n is None or n[0] == 0:
+                continue
+            bb = f.BoundBox
+            if bb.XMin <= body_x0 + tol or bb.XMax >= body_x1 - tol:
+                continue
+            # Check if this X-wall actually meets and crosses past a groove's floor (belongs to a mortise intersecting that groove).
+            for gb, g_entry in grooves:
+                if gb["axis"] == "y":
+                    same_band = _overlaps(bb.ZMin, bb.ZMax, gb["z0"], gb["z1"])
+                    if gb["y1"] >= W - tol:
+                        meets_floor = bb.YMin < gb["plane"] - tol and bb.YMax >= gb["plane"] - tol
+                    else:
+                        meets_floor = bb.YMax > gb["plane"] + tol and bb.YMin <= gb["plane"] + tol
+                else:
+                    same_band = _overlaps(bb.YMin, bb.YMax, gb["y0"], gb["y1"])
+                    if gb["z1"] >= T - tol:
+                        meets_floor = bb.ZMin < gb["plane"] - tol and bb.ZMax >= gb["plane"] - tol
+                    else:
+                        meets_floor = bb.ZMax > gb["plane"] + tol and bb.ZMin <= gb["plane"] + tol
+                if same_band and meets_floor and bb.XMin >= g_entry["x0"] - tol and bb.XMax <= g_entry["x1"] + tol:
+                    if n[0] > 0:
+                        left_walls.append((i, bb.XMin, bb, gb))
+                    else:
+                        right_walls.append((i, bb.XMin, bb, gb))
+                    break
+
+        left_walls.sort(key=lambda item: item[1])
+        right_walls.sort(key=lambda item: item[1])
+        paired_rights = set()
+        for li, lx, lbb, lgb in left_walls:
+            match = None
+            for r_pos, (ri, rx, rbb, rgb) in enumerate(right_walls):
+                if r_pos in paired_rights or rgb is not lgb or rx <= lx + 0.5:
+                    continue
+                if (_overlaps(lbb.YMin, lbb.YMax, rbb.YMin, rbb.YMax)
+                        and _overlaps(lbb.ZMin, lbb.ZMax, rbb.ZMin, rbb.ZMax)):
+                    match = (r_pos, ri, rx, rbb)
+                    break
+            if match is None:
+                continue
+            r_pos, ri, rx, rbb = match
+            paired_rights.add(r_pos)
+            used_interior.add(li)
+            used_interior.add(ri)
+            my0 = min(lbb.YMin, rbb.YMin, lgb["y0"])
+            my1 = max(lbb.YMax, rbb.YMax, lgb["y1"])
+            mz0 = min(lbb.ZMin, rbb.ZMin, lgb["z0"])
+            mz1 = max(lbb.ZMax, rbb.ZMax, lgb["z1"])
+            through_y = abs(my0) < tol and abs(my1 - W) < tol
+            through_z = abs(mz0) < tol and abs(mz1 - T) < tol
+            joints.append({
+                "kind": "mortise",
+                "x0": round(lx, 2), "x1": round(rx, 2),
+                "y0": round(my0, 2), "y1": round(my1, 2),
+                "z0": round(mz0, 2), "z1": round(mz1, 2),
+                "through": bool(through_y or through_z),
+                "face": lgb["face"] if not (through_y or through_z) else ("top edge" if through_y else "front face"),
+            })
+
+        # Any remaining standalone floor/cheek faces that belonged solely to the groove-merged mortises
+        # (e.g. giant shared cheek faces spanning the entire board) should not emit a bogus combined mortise.
+        rem_no_groove_wall = []
+        for i, f in enumerate(interior):
+            if i in used_interior:
+                continue
+            bb = f.BoundBox
+            n = _face_normal_axis(f)
+            if n is not None and n[0] == 0:
+                spanned_groove = any(
+                    _overlaps(bb.XMin, bb.XMax, g_entry["x0"], g_entry["x1"])
+                    and bb.XLength > 0.7 * (g_entry["x1"] - g_entry["x0"])
+                    for _, g_entry in grooves
+                )
+                if spanned_groove:
+                    used_interior.add(i)
+                    continue
+            rem_no_groove_wall.append(i)
+        remaining_indices = [
+            i for i in rem_no_groove_wall
+            if not any(interior[i].BoundBox.XMin >= tx0 and interior[i].BoundBox.XMax <= tx1 for tx0, tx1 in tenon_spans)
+        ]
+    else:
+        remaining_indices = [
+            i for i in range(len(interior))
+            if i not in used_interior
+            and not any(interior[i].BoundBox.XMin >= tx0 and interior[i].BoundBox.XMax <= tx1 for tx0, tx1 in tenon_spans)
+        ]
+
+    # Second, standalone mortises (connected components of remaining interior faces).
+    if remaining_indices:
+        rem_faces = [interior[i] for i in remaining_indices]
+        for comp in _connected_face_groups(rem_faces):
+            bbs = [rem_faces[k].BoundBox for k in comp]
             x0, x1 = min(b.XMin for b in bbs), max(b.XMax for b in bbs)
             y0, y1 = min(b.YMin for b in bbs), max(b.YMax for b in bbs)
             z0, z1 = min(b.ZMin for b in bbs), max(b.ZMax for b in bbs)
@@ -1004,9 +1365,11 @@ def _detect_part_joints(local_shape, L, W, T):
                 "y0": round(y0, 2), "y1": round(y1, 2),
                 "z0": round(z0, 2), "z1": round(z1, 2),
                 "through": bool(through_y or through_z),
+                "face": _opening_face(y0, y1, z0, z1),
             })
 
-    joints.sort(key=lambda j: (0 if j["kind"] == "tenon" else 1, j["x0"], j["y0"], j["z0"]))
+    order = {"tenon": 0, "haunch": 1, "groove": 2, "mortise": 3, "bevel": 4, "moulding": 5}
+    joints.sort(key=lambda j: (order.get(j["kind"], 9), j["x0"], j["y0"], j["z0"]))
     return joints
 
 
@@ -1020,6 +1383,7 @@ def add_part_views(doc, page):
     short_re = re.compile(r"^([a-z]+[0-9]+)_[0-9a-f]{32}$")
     sig_entries = {}
     board_sigs = {}
+    board_labels = {}
     feat_idx = 0
 
     for bid_full, obj in model.bodies().items():
@@ -1035,6 +1399,7 @@ def add_part_views(doc, page):
         local, L, W, T = _board_local_shape(ws)
         sig = part_shape_signature(local, L, W, T)
         board_sigs[bid] = sig
+        board_labels[bid] = str(getattr(obj, "Label", "") or "").strip()
         if sig in sig_entries:
             continue
 
@@ -1080,7 +1445,10 @@ def add_part_views(doc, page):
             "joints": info["joints"],
         }
 
-    return {bid: rendered_by_sig[sig] for bid, sig in board_sigs.items()}
+    return {
+        bid: dict(rendered_by_sig[sig], label=board_labels[bid]) if board_labels[bid] else rendered_by_sig[sig]
+        for bid, sig in board_sigs.items()
+    }
 
 
 def drawing_content(doc):

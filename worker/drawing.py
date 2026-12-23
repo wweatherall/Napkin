@@ -402,14 +402,52 @@ g.append(dim_h(rx0, rx1, ry1 + 9, fmt(D), ext_from=ry1))
 
 # seat height (top of legs) and leg positions, from the bodies themselves
 legs = [b for b in bodies if b["component"] == "Leg"]
+top_lbl_y = ty0 - 4
 if legs:
     leg_top = max(b["world_bbox"][5] for b in legs)
     y_leg_top = fy1 - (leg_top - Z0) * SCALE
     g.append(dim_v(y_leg_top, fy1, fx1 + 9, fmt(leg_top - Z0), ext_from=fx1))
     lx = sorted(b["world_bbox"][0] for b in legs)
     g.append(dim_h(fx0, fx0 + (lx[0] - X0) * SCALE, fy1 + 17, fmt(lx[0] - X0), ext_from=fy1))
+else:
+    # Assembly positions for interior rails (horizontal spans) and muntins (vertical spans)
+    # when viewed in Front (X-Z) or Top (X-Y for flat door/frame assemblies where D > Ht * 2).
+    if D > Ht * 2.0:
+        # Flat frame/door lying in XY plane (assembly spans X along width, Y along length).
+        interior_rails = sorted({
+            round(b["world_bbox"][1] - Y0, 1)
+            for b in bodies
+            if (b["world_bbox"][3] - b["world_bbox"][0]) >= L * 0.7
+            and Y0 + 1.0 < b["world_bbox"][1] < Y1 - 1.0
+        })
+        for ri, ry_off in enumerate(interior_rails[:4]):
+            y_pos = ty1 - ry_off * SCALE
+            g.append(dim_v(y_pos, ty1, tx1 + 7 + ri * 8, fmt(ry_off), ext_from=tx1))
+        interior_muntins = sorted({
+            round(b["world_bbox"][0] - X0, 1)
+            for b in bodies
+            if (b["world_bbox"][4] - b["world_bbox"][1]) >= D * 0.2
+            and (b["world_bbox"][3] - b["world_bbox"][0]) < L * 0.2
+            and X0 + 1.0 < b["world_bbox"][0]
+            and b["world_bbox"][3] < X1 - 1.0
+        })
+        for mi, mx_off in enumerate(interior_muntins[:4]):
+            x_pos = tx0 + mx_off * SCALE
+            g.append(dim_h(tx0, x_pos, ty0 - 5 - mi * 6, fmt(mx_off), ext_from=ty0))
+        if interior_muntins:
+            top_lbl_y = ty0 - 5 - len(interior_muntins[:4]) * 6 - 2
+    else:
+        interior_rails = sorted({
+            round(b["world_bbox"][2] - Z0, 1)
+            for b in bodies
+            if (b["world_bbox"][3] - b["world_bbox"][0]) >= L * 0.7
+            and Z0 + 1.0 < b["world_bbox"][2] < Z1 - 1.0
+        })
+        for ri, rz_off in enumerate(interior_rails[:4]):
+            y_pos = fy1 - rz_off * SCALE
+            g.append(dim_v(y_pos, fy1, fx1 + 7 + ri * 8, fmt(rz_off), ext_from=fx1))
 
-labels = [("FRONT", front_c, fy1 + 23), ("TOP", top_c, ty0 - 4), ("RIGHT", right_c, ry1 + 17),
+labels = [("FRONT", front_c, fy1 + 23), ("TOP", top_c, top_lbl_y), ("RIGHT", right_c, ry1 + 17),
           ("ISOMETRIC (NTS)", (RX + 74, 0), TY - 16)]
 for name, (cx, _), y in labels:
     g.append(f'<text x="{num(cx)}" y="{num(y)}" class="vl" font-size="3.2" text-anchor="middle">{name}</text>')
@@ -564,9 +602,21 @@ with tempfile.TemporaryDirectory(prefix=".drawing-stage-", dir=out) as stage_dir
     stage_pdf = os.path.join(stage_dir, "drawing.pdf")
     stage_png = os.path.join(stage_dir, "drawing.png")
     with open(stage_csv, "w", newline="") as f:
+        csv_rows = [
+            {
+                "part": r["part"],
+                "qty": r["qty"],
+                "thickness": fmt(r["thickness"]),
+                "width": fmt(r["width"]),
+                "length": fmt(r["length"]),
+                "material": r["material"],
+                "ids": r["ids"],
+            }
+            for r in rows
+        ]
         wtr = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         wtr.writeheader()
-        wtr.writerows(rows)
+        wtr.writerows(csv_rows)
     with open(stage_svg, "w") as f:
         f.write(svg)
     try:

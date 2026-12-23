@@ -201,3 +201,68 @@ def run(ctx):
                   "shape not shown" not in s5 and '27"' in s5 and "Tenon (" in s5 and '5"' in s5)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+    # 6. H786: raised-panel door (grooves + through mortises, dual tenons + haunches, bevels, imperial CSV, assembly dims)
+    door_h782 = os.path.join(REPO, "probes", "builds", "raised-panel-door", "raised-panel-door.FCStd")
+    if os.path.isfile(door_h782):
+        tmp = tempfile.mkdtemp(prefix="drawing-h786-door-")
+        try:
+            door_copy = os.path.join(tmp, os.path.basename(door_h782))
+            shutil.copy2(door_h782, door_copy)
+            sheets_dir = os.path.join(tmp, "sheets")
+            with closing(Session(door_copy)) as s:
+                s.export(tmp)
+                s.write_views(tmp)
+            pv = json.load(open(os.path.join(tmp, "part_views.json")))
+            b1_j = pv["b1"]["joints"]
+            b3_j = pv["b3"]["joints"]
+            b10_j = pv["b10"]["joints"]
+            ctx.check("H786 door stile (b1): 1 full-length groove + 4 separate through mortises",
+                      sum(1 for j in b1_j if j["kind"] == "groove") == 1
+                      and sum(1 for j in b1_j if j["kind"] == "mortise" and j.get("through")) == 4,
+                      b1_j)
+            ctx.check("H786 door bottom rail (b3): 4 tenons, 6 haunches, 1 groove, 1 muntin mortise",
+                      sum(1 for j in b3_j if j["kind"] == "tenon") == 4
+                      and sum(1 for j in b3_j if j["kind"] == "haunch") == 6
+                      and sum(1 for j in b3_j if j["kind"] == "groove") == 1
+                      and sum(1 for j in b3_j if j["kind"] == "mortise") == 1,
+                      b3_j)
+            ctx.check("H786 door panel (b10): 2 bevels and no bogus tenons or mortises",
+                      sum(1 for j in b10_j if j["kind"] == "bevel") == 2
+                      and all(j["kind"] not in ("tenon", "mortise") for j in b10_j),
+                      b10_j)
+            proc = subprocess.run(
+                [_freecad_python(), os.path.join(HERE, "drawing.py"), tmp, door_copy,
+                 "--paper=tabloid", f"--sheets-dir={sheets_dir}"],
+                capture_output=True, text=True, timeout=60,
+            )
+            ctx.check("H786 door drawing.py succeeds", proc.returncode == 0, proc.stderr or proc.stdout)
+            if proc.returncode == 0:
+                with open(os.path.join(tmp, "cutlist.csv"), newline="") as f:
+                    csv_rows = list(csv.DictReader(f))
+                ctx.check("H786 door cutlist.csv is in fractional inches",
+                          any(r["length"] == '80"' and r["width"] == '5"' for r in csv_rows),
+                          csv_rows)
+                s1_dims = [t for c, t in _svg_texts(os.path.join(sheets_dir, "sheet_01.svg")) if c == "dt"]
+                ctx.check("H786 door assembly sheet dimensions lock rail (36\"), top rail (75\"), and muntin (14\")",
+                          '36"' in s1_dims and '75"' in s1_dims and '14"' in s1_dims, s1_dims)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    # 7. H786: coffee table leg (b1) with two blind mortises that nearly meet
+    table_h781 = os.path.join(REPO, "probes", "builds", "coffee-table", "coffee-table.FCStd")
+    if os.path.isfile(table_h781):
+        tmp = tempfile.mkdtemp(prefix="drawing-h786-table-")
+        try:
+            table_copy = os.path.join(tmp, os.path.basename(table_h781))
+            shutil.copy2(table_h781, table_copy)
+            with closing(Session(table_copy)) as s:
+                s.export(tmp)
+                s.write_views(tmp)
+            pv = json.load(open(os.path.join(tmp, "part_views.json")))
+            leg_j = pv["b1"]["joints"]
+            ctx.check("H786 table leg (b1): two separate blind mortises with opening faces",
+                      sum(1 for j in leg_j if j["kind"] == "mortise" and not j.get("through") and j.get("face")) == 2,
+                      leg_j)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
