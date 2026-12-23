@@ -711,7 +711,8 @@ def render_title_block(rx, h, width, model_name, scale_label, paper_name, units_
 def _format_joint_summary(joint, fmt_dim, L, W, T):
     """Clear woodworking callout for a detected tenon, haunch, groove, mortise, bevel, or moulding.
 
-    Positions always name the reference end ('left end') and edge/face, and through mortises say 'through'."""
+    Positions name what they are measured from: x from the left end, y from the bottom edge, z from the back face
+    (the front view's left, bottom and far side), and through mortises say 'through'."""
     tol = 0.25
     kind = joint["kind"]
     dx = joint["x1"] - joint["x0"]
@@ -722,21 +723,20 @@ def _format_joint_summary(joint, fmt_dim, L, W, T):
         off_edge = joint["y0"]
         off_face = joint["z0"]
         return (f"Tenon ({end}): {fmt_dim(dx)} long × {fmt_dim(dy)} × {fmt_dim(dz)}, "
-                f"{fmt_dim(off_edge)} from edge, {fmt_dim(off_face)} from face")
+                f"{fmt_dim(off_edge)} from bottom edge, {fmt_dim(off_face)} from back face")
     if kind == "haunch":
         end = "left end" if joint.get("end") == "left" else "right end"
         return (f"Haunch ({end}): {fmt_dim(dx)} long × {fmt_dim(dy)} × {fmt_dim(dz)}, "
-                f"{fmt_dim(joint['y0'])} from edge, {fmt_dim(joint['z0'])} from face")
+                f"{fmt_dim(joint['y0'])} from bottom edge, {fmt_dim(joint['z0'])} from back face")
     if kind == "groove":
         face = joint.get("face") or "edge"
         gw = joint.get("width", dz if face.endswith("edge") else dy)
         gd = joint.get("depth", dy if face.endswith("edge") else dz)
-        off_face = joint["z0"] if face.endswith("edge") else joint["y0"]
+        off = f"{fmt_dim(joint['z0'])} from back face" if face.endswith("edge") else f"{fmt_dim(joint['y0'])} from bottom edge"
         where = (f"full length ({fmt_dim(dx)})"
                  if abs(joint["x0"]) < tol and abs(joint["x1"] - L) < tol
                  else f"{fmt_dim(joint['x0'])} to {fmt_dim(joint['x1'])} from left end")
-        return (f"Groove ({face}): {where}, {fmt_dim(gw)} × {fmt_dim(gd)} deep, "
-                f"{fmt_dim(off_face)} from face")
+        return (f"Groove ({face}): {where}, {fmt_dim(gw)} × {fmt_dim(gd)} deep, {off}")
     if kind == "bevel":
         face = joint.get("face") or ""
         bw = joint.get("width", min(dx, dy))
@@ -751,24 +751,24 @@ def _format_joint_summary(joint, fmt_dim, L, W, T):
         return f"Moulding{where}: {fmt_dim(mw)} wide × {fmt_dim(md)} deep"
     # Mortise: name reference end + near edge, length × opening, opening face/edge offset, and through or blind depth.
     face = joint.get("face") or ""
-    pos = f"{fmt_dim(joint['x0'])} from left end to near edge"
+    pos = f"{fmt_dim(joint['x0'])} from left end to near side"
     through_y = abs(joint["y0"]) < tol and abs(joint["y1"] - W) < tol
     through_z = abs(joint["z0"]) < tol and abs(joint["z1"] - T) < tol
     is_through = bool(joint.get("through")) or through_y or through_z
     if is_through:
         if through_y and not through_z:
             return (f"Mortise: {pos}, {fmt_dim(dx)} × {fmt_dim(dz)}, through ({fmt_dim(dy)}), "
-                    f"{fmt_dim(joint['z0'])} from face")
+                    f"{fmt_dim(joint['z0'])} from back face")
         return (f"Mortise: {pos}, {fmt_dim(dx)} × {fmt_dim(dy)}, through ({fmt_dim(dz)}), "
-                f"{fmt_dim(joint['y0'])} from edge")
+                f"{fmt_dim(joint['y0'])} from bottom edge")
     if abs(joint["z0"]) < tol or abs(joint["z1"] - T) < tol:
         side = f" ({face})" if face else ""
         return (f"Mortise{side}: {pos}, {fmt_dim(dx)} × {fmt_dim(dy)}, {fmt_dim(dz)} deep, "
-                f"{fmt_dim(joint['y0'])} from edge")
+                f"{fmt_dim(joint['y0'])} from bottom edge")
     if abs(joint["y0"]) < tol or abs(joint["y1"] - W) < tol:
         side = f" ({face})" if face else ""
         return (f"Mortise{side}: {pos}, {fmt_dim(dx)} × {fmt_dim(dz)}, {fmt_dim(dy)} deep, "
-                f"{fmt_dim(joint['z0'])} from face")
+                f"{fmt_dim(joint['z0'])} from back face")
     return f"Mortise: {pos}, {fmt_dim(dx)} × {fmt_dim(dy)} × {fmt_dim(dz)}"
 
 
@@ -1042,7 +1042,7 @@ def render_part_sheet(row, part_idx, sheet_num, total_sheets, *, paper_name, w, 
         top_lbl_y = (ty0 - 5.5 - len(mortises) * 5.0 - 1.0) if mortises else (ty0 - 4.0)
         g.append(f'<text x="{_num((fx0 + fx1) / 2)}" y="{_num(fy1 + 17)}" class="vl" text-anchor="middle">FRONT (FACE)</text>')
         g.append(f'<text x="{_num((fx0 + fx1) / 2)}" y="{_num(top_lbl_y)}" class="vl" text-anchor="middle">TOP (EDGE)</text>')
-        g.append(f'<text x="{_num((ex0 + ex1) / 2)}" y="{_num(fy1 + 17)}" class="vl" text-anchor="middle">END</text>')
+        g.append(f'<text x="{_num((ex0 + ex1) / 2)}" y="{_num(fy1 + 17)}" class="vl" text-anchor="middle">RIGHT END</text>')
     else:
         # Real views unavailable: explicitly state 'shape not shown' instead of drawing a misleading plain box.
         bx0, by0, bx1, by1 = EDGE + 2, 14.0 + iso_h + 4, w - EDGE - 2, strip_top - 3

@@ -530,7 +530,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T561 | Joined pulls and second tenons on a rail's ends | On the board (H788) |
 | T563 | Explore with William: link any size of one part to any size of another through a formul... | Open |
 | T566 | A groove or other cut drawn the whole length of a board grows and shrinks with the board | On the board (H797) |
-| T567 | On a part's drawing sheet the end view is upside down against the front view, and the v... | On the board (H798) |
+| T567 | On a part's drawing sheet the end view is upside down against the front view, and the v... | Open |
 
 ## Tunables
 

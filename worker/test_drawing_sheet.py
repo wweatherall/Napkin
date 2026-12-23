@@ -350,7 +350,7 @@ check("40 rows on Letter: the rows that fit, '+ N more rows: see sheet 2', the o
 from drawing_sheets import _format_joint_summary, format_length, group_parts  # noqa: E402
 _f_in = lambda v: format_length(v, "in-frac:1/16")
 check("H786: joint callouts name tenon, haunch, groove, mortise, bevel and moulding with edge/face offsets",
-      "from edge" in _format_joint_summary(
+      "1 1/2\" from bottom edge, 5/8\" from back face" in _format_joint_summary(
           {"kind": "tenon", "end": "left", "x0": 0.0, "x1": 127.0, "y0": 38.1, "y1": 101.6, "z0": 15.875, "z1": 28.575},
           _f_in, 812.8, 228.6, 44.45)
       and _format_joint_summary(
@@ -381,6 +381,13 @@ _named_pv = {
 check("H786: group_parts carries model labels from part_views while ignoring default Board N names",
       [(r["part"], r["qty"]) for r in group_parts(_named_bodies, {}, _named_pv)] == [("Stile", 2), ("Part 1", 1)],
       group_parts(_named_bodies, {}, _named_pv))
+
+_face_groove = {"kind": "groove", "face": "front face", "x0": 0, "x1": 600, "y0": 20, "y1": 28, "z0": 30, "z1": 40,
+                "width": 8, "depth": 10}
+check("H798: a groove in a face says how far it is from the bottom edge, not from a face",
+      _format_joint_summary(_face_groove, str, 600, 100, 40)
+      == "Groove (front face): full length (600), 8 × 10 deep, 20 from bottom edge",
+      _format_joint_summary(_face_groove, str, 600, 100, 40))
 
 # ---------- 4. the wood library ----------
 cards = "".join(f"=== {k}\n" + materials.card_text(k, f"/tex/{k}.jpg") for k in materials.SPECIES)

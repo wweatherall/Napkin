@@ -1137,6 +1137,14 @@ def _detect_part_joints(local_shape, L, W, T):
     # Group candidate floor faces by (normal, depth-plane, cross-lo, cross-hi).
     body_len = max(body_x1 - body_x0, 1.0)
     groove_buckets = {}
+
+    def _opens(bb, axis, sign):
+        """Whether the board is cut away all the way from this floor out to the side it faces. A groove's own side
+        wall also faces a side, with wood in between."""
+        p = [(bb.XMin + bb.XMax) / 2, (bb.YMin + bb.YMax) / 2, (bb.ZMin + bb.ZMax) / 2]
+        p[axis] = (W, T)[axis - 1] - 0.05 if sign > 0 else 0.05
+        return not local_shape.isInside(V(*p), 1e-3, True)
+
     for i, f in enumerate(interior):
         if i in used_interior:
             continue
@@ -1158,7 +1166,7 @@ def _detect_part_joints(local_shape, L, W, T):
                 depth = plane_c
                 gy0, gy1 = 0.0, plane_c
                 edge_name = "bottom edge"
-            if depth <= tol or depth >= W * 0.45:
+            if depth <= tol or depth >= W * 0.45 or not _opens(bb, 1, n[1]):
                 continue
             gz0, gz1 = bb.ZMin, bb.ZMax
             width = gz1 - gz0
@@ -1181,7 +1189,7 @@ def _detect_part_joints(local_shape, L, W, T):
                 depth = plane_c
                 gz0, gz1 = 0.0, plane_c
                 edge_name = "back face"
-            if depth <= tol or depth >= T * 0.45:
+            if depth <= tol or depth >= T * 0.45 or not _opens(bb, 2, n[2]):
                 continue
             gy0, gy1 = bb.YMin, bb.YMax
             width = gy1 - gy0
@@ -1376,7 +1384,10 @@ def _detect_part_joints(local_shape, L, W, T):
 def add_part_views(doc, page, progress=None):
     """Real FreeCAD TechDraw views (Front, Top, End, Iso, with hidden lines) + shape signature + joinery metadata
     for every visible board (including pattern hosts, row members, links and mirrors), deduplicated by shape.
-    `progress(done, total)` is called before each shape is drawn and once after the last (H793)."""
+    `progress(done, total)` is called before each shape is drawn and once after the last (H793).
+
+    Up on the paper is Direction x XDirection. Front has the part's top edge (+Y) up; third angle puts the top view
+    above it (front face down, next to it) and the right end beside it (front face left, next to it)."""
     import TechDraw
     from model import Model
 
@@ -1411,9 +1422,9 @@ def add_part_views(doc, page, progress=None):
         views = {}
         for vname, direction, xdir, hidden in (
             ("front", V(0, 0, 1), V(1, 0, 0), True),
-            ("top", V(0, -1, 0), V(1, 0, 0), True),
-            ("end", V(1, 0, 0), V(0, 0, 1), True),
-            ("iso", V(1, -1, 1), V(1, 1, 0), False),
+            ("top", V(0, 1, 0), V(1, 0, 0), True),
+            ("end", V(1, 0, 0), V(0, 0, -1), True),
+            ("iso", V(1, 1, 1), V(1, 0, -1), False),     # the same three sides: front face, top edge, right end
         ):
             v = doc.addObject("TechDraw::DrawViewPart", f"Part_{feat_idx}_{vname}")
             page.addView(v)

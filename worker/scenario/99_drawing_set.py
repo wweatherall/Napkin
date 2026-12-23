@@ -108,7 +108,134 @@ def _run_jointed_frame_check(ctx):
                   "shape not shown" not in tenon_svg and "Tenon (" in tenon_svg and '4"' in tenon_svg)
         ctx.check("jointed frame: mortised stile sheet shows dashed hidden lines and two mortises",
                   "shape not shown" not in stile_svg and "stroke-dasharray=" in stile_svg
-                  and stile_svg.count("from left end to near edge") == 2)
+                  and stile_svg.count("from left end to near side") == 2)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _drawn_views(svg_path):
+    """A sheet's views in the order drawn: each a dict of the straight lines on the paper, `solid` and `dashed`, as
+    (x0, y0, x1, y1) with the ends in order, and `box`, the view's extents."""
+    root = ET.parse(svg_path).getroot()
+    out = []
+    for g in root.findall(SVG_NS + "g"):
+        tf = g.get("transform")
+        tx, ty = (float(v) for v in re.search(r"translate\(([^)]*)\)", tf).group(1).split(","))
+        s = float(re.search(r"scale\(([^)]*)\)", tf).group(1))
+        view = {"solid": [], "dashed": [], "s": s}
+        for sub in g.findall(SVG_NS + "g"):
+            for path in sub.findall(SVG_NS + "path"):
+                x0, y0, x1, y1 = (float(v) for v in re.findall(r"-?[\d.]+(?:e-?\d+)?", path.get("d")))
+                if "rotate(-90)" in tf:
+                    x0, y0, x1, y1 = y0, -x0, y1, -x1
+                ends = sorted([(tx + x0 * s, ty + y0 * s), (tx + x1 * s, ty + y1 * s)])
+                view["dashed" if sub.get("stroke-dasharray") else "solid"].append((*ends[0], *ends[1]))
+        every = view["solid"] + view["dashed"]
+        view["box"] = (min(q[0] for q in every), min(q[1] for q in every),
+                       max(q[2] for q in every), max(max(q[1], q[3]) for q in every))
+        out.append(view)
+    return out
+
+
+def _has_line(view, kind, x0, y0, x1, y1):
+    """Whether the view has this line, in the part's mm from the view's top left corner on the paper."""
+    bx, by, s = view["box"][0], view["box"][1], view["s"]
+    want = (bx + x0 * s, by + y0 * s, bx + x1 * s, by + y1 * s)
+    return any(max(abs(a - b) for a, b in zip(got, want)) < 0.03 for got in view[kind])
+
+
+def _dimensions(svg_path):
+    """Every dimension on a sheet: (text, "h" or "v", low, high), low and high where its extension lines stand."""
+    out, ext = [], []
+    for el in ET.parse(svg_path).getroot():
+        if el.get("class") == "ext":
+            ext.append(tuple(float(el.get(k)) for k in ("x1", "y1", "x2", "y2")))
+        elif el.get("class") == "dt" and len(ext) == 2:
+            axis = 0 if abs(ext[0][0] - ext[0][2]) < 1e-6 else 1
+            out.append((el.text, "hv"[axis], *sorted(q[axis] for q in ext)))
+            ext = []
+    return out
+
+
+def _run_lopsided_board_check(ctx):
+    """H798: one board with nothing in the middle, so a view turned over or seen from the far side shows. 650 x 100 x
+    40: a groove in the top edge 6-14 from the back, a mortise in the bottom edge 100-160 from the left and 24-32 from
+    the back, a tenon on the right end 20-50 from the bottom edge and 10-25 from the back."""
+    tmp = tempfile.mkdtemp(prefix="drawing-lopsided-")
+    try:
+        model_path = os.path.join(tmp, "Lopsided.FCStd")
+        on = lambda n, p: {"on": {"body": "lop", "normal": n, "point": p}}
+        ops = [
+            dict(id="lop_r1", type="rect", plane={"origin": [30, 40, 5], "normal": [0, 0, 1]}, size=[600, 100]),
+            dict(id="lop_p1", type="new_board", target={"rect": "lop_r1"}, distance=40, body="lop"),
+            dict(id="lop_r2", type="rect", plane=on([1, 0, 0], [630, 60, 15]), size=[30, 15]),
+            dict(id="lop_p2", type="push_pull", target={"rect": "lop_r2"}, distance=50),
+            dict(id="lop_r3", type="rect", plane=on([0, 1, 0], [630, 140, 11]), size=[600, 8]),
+            dict(id="lop_p3", type="push_pull", target={"rect": "lop_r3"}, distance=-10),
+            dict(id="lop_r4", type="rect", plane=on([0, -1, 0], [130, 40, 29]), size=[60, 8]),
+            dict(id="lop_p4", type="push_pull", target={"rect": "lop_r4"}, distance=-25),
+        ]
+        with closing(Session(model_path, fresh=True)) as s:
+            s.sync(ops)
+            s.save()
+            s.export(tmp)
+            s.write_views(tmp)
+        proc = subprocess.run([_freecad_python(), os.path.join(HERE, "drawing.py"), tmp, model_path,
+                               "--paper=letter", f"--sheets-dir={tmp}"], capture_output=True, text=True, timeout=60)
+        ctx.check("lopsided board: drawing.py succeeds", proc.returncode == 0, proc.stderr or proc.stdout)
+        if proc.returncode != 0:
+            return
+        sheet = os.path.join(tmp, "sheet_02.svg")
+        front, top, end, iso = _drawn_views(sheet)
+        ctx.check("lopsided front view: top edge up; groove and mortise dashed, tenon solid 20-50 above the bottom",
+                  _has_line(front, "dashed", 0, 10, 600, 10) and _has_line(front, "dashed", 100, 75, 160, 75)
+                  and _has_line(front, "solid", 650, 50, 650, 80), front)
+        ctx.check("lopsided top view: seen from above, front face down: the groove solid 6-14 from the back, the mortise dashed",
+                  _has_line(top, "solid", 0, 6, 600, 6) and _has_line(top, "solid", 0, 14, 600, 14)
+                  and _has_line(top, "dashed", 100, 24, 160, 24) and _has_line(top, "dashed", 100, 32, 160, 32)
+                  and not _has_line(top, "solid", 100, 24, 160, 24), top)
+        ctx.check("lopsided end view: top edge up, front face left: the groove at the top 6-14 from the back, the tenon right",
+                  _has_line(end, "solid", 26, 10, 34, 10) and _has_line(end, "dashed", 8, 75, 16, 75)
+                  and _has_line(end, "solid", 15, 50, 30, 50) and _has_line(end, "solid", 15, 80, 30, 80), end)
+        ctx.check("lopsided views line up: top over front, end beside it",
+                  abs(top["box"][0] - front["box"][0]) < 0.03 and abs(end["box"][1] - front["box"][1]) < 0.03
+                  and top["box"][3] < front["box"][1] and end["box"][0] > front["box"][2])
+        # The iso shows the front face, top edge and right end: right along the board runs down the paper to the right,
+        # and the board's width stands upright.
+        k, (ix, iy) = iso["s"], (iso["box"][0], iso["box"][1])
+        up = [q for q in iso["solid"] if abs(q[0] - q[2]) < 0.01 and abs(abs(q[3] - q[1]) - 100 * k * (2 / 3) ** 0.5) < 0.03]
+        ctx.check("lopsided isometric: top edge up, with the groove in it and the bottom mortise out of sight",
+                  len(up) == 2 and len(iso["solid"]) > 12
+                  and not any(abs(abs(q[2] - q[0]) - 60 * k * 0.5 ** 0.5) < 0.01 for q in iso["solid"]), (ix, iy, iso))
+
+        s, dims = front["s"], _dimensions(sheet)
+        fx, fy, _, fy1 = front["box"]
+        want = [("650", "h", fx, fx + 650 * s), ("100", "v", fy, fy1), ("40", "v", top["box"][1], top["box"][3]),
+                ("40", "h", end["box"][0], end["box"][2]),
+                ("50", "h", fx + 600 * s, fx + 650 * s),                 # the tenon's length
+                ("30", "v", fy1 - 50 * s, fy1 - 20 * s),                 # and its width
+                ("100", "h", fx, fx + 100 * s)]                          # left end to the mortise
+        ctx.check("lopsided part sheet: every dimension stands on what it measures",
+                  len(dims) == len(want) and all(any(d[:2] == w[:2] and abs(d[2] - w[2]) < 0.03 and abs(d[3] - w[3]) < 0.03
+                                                     for d in dims) for w in want), (dims, want))
+        said = [t for c, t in _svg_texts(sheet) if c == "td"]
+        ctx.check("lopsided part sheet: the joinery list names each joint once, and what it is measured from",
+                  [t for t in said if t.startswith(("Tenon", "Groove", "Mortise"))] == [
+                      "Tenon (right end): 50 long × 30 × 15, 20 from bottom edge, 10 from back face",
+                      "Groove (top edge): 0 to 600 from left end, 8 × 10 deep, 6 from back face",
+                      "Mortise (bottom edge): 100 from left end to near side, 60 × 8, 25 deep, 24 from back face"], said)
+
+        # Sheet 1 (D06): the board lies flat, so its face is the main view, its bottom edge under it, its right edge beside
+        bottom, face, right = _drawn_views(os.path.join(tmp, "sheet_01.svg"))[:3]
+        ctx.check("lopsided sheet 1: the face has its top edge up and the tenon 20-50 above the bottom",
+                  _has_line(face, "solid", 650, 50, 650, 80), face)
+        ctx.check("lopsided sheet 1: the bottom edge has the face up and shows the mortise 24-32 from the back",
+                  bottom["box"][1] > face["box"][3]
+                  and _has_line(bottom, "solid", 100, 8, 160, 8) and _has_line(bottom, "solid", 100, 16, 160, 16), bottom)
+        ctx.check("lopsided sheet 1: the right edge has the face left, the groove at the top and the tenon 20-50 above the bottom",
+                  right["box"][0] > face["box"][2] and abs(right["box"][1] - face["box"][1]) < 0.03
+                  and _has_line(right, "solid", 26, 10, 34, 10) and _has_line(right, "solid", 15, 50, 30, 50)
+                  and _has_line(right, "solid", 15, 80, 30, 80), right)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -153,6 +280,8 @@ def run(ctx):
               grouped)
     # 4. Jointed frame live scenario: equal-size plain vs tenoned rail + mortised stile
     _run_jointed_frame_check(ctx)
+
+    _run_lopsided_board_check(ctx)
 
     # 5. End-to-end on the real H687 five-panel door bundle
     door_glob = glob.glob(os.path.join(REPO, "probes", "H687-five-panel-door", "door-assembly", ".napkin", "*.FCStd"))
