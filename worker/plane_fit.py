@@ -1999,7 +1999,7 @@ def board_ties(model):
         out.append({'id': f"trim:{board.BodyId}:{cut.Name}", 'kind': 'trim', 'how': 'trim_follows_cutter',
                     'board': board.BodyId, 'label': cutter.Label, 'point': _r3(mid), 'normal': [0.0, 0.0, 1.0],
                     'target_board': cutter.BodyId, 'target_face': {'point': _r3(mid), 'normal': [0.0, 0.0, 1.0]}})
-    return out
+    return out + model.trim_ties()
 
 
 def _trim_cutter(tool, bodies):
@@ -2042,7 +2042,7 @@ def _trim_output(cut, bodies, cutter=None):
 
 def refresh_trim_cutters(model):
     """Keep each framed Trim cutter where its board is, seen from the trimmed board. Returns the trimmed BodyIds."""
-    changed = []
+    changed = model.refresh_trims()
     links = [o for o in model.doc.findObjects(Type='App::Link') if getattr(o, 'SSTrimCutter', False)]
     if not links:
         return changed
@@ -2101,7 +2101,7 @@ def untie(model, board, which=''):
                for o in cut.InListRecursive):
             keep_cutter(model, cut)
             let_go = True
-    return let_go
+    return model.untie_trims(board.BodyId, which) or let_go
 
 
 def snap_ties_after_move(model, op):

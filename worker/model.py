@@ -1172,7 +1172,8 @@ class Model(*action_mixins()):
         lifted = self.lift_tape_links(op) if native and op["type"] != "property_edit" else []
         try:
             with self.outside_edits_lifted(op) if native else nullcontext(), \
-                    self.row_trims_kept(op) if native else nullcontext():
+                    self.row_trims_kept(op) if native else nullcontext(), \
+                    self.copies_keep_trims(op) if native else nullcontext():
                 changed = self._run_op(op)
             if op["type"] in ("push_pull", "new_board") and op.get("tape"):
                 self.tape_the_pull(op)
@@ -1214,6 +1215,12 @@ class Model(*action_mixins()):
                 break
         if fitted or cut_stops or taped:
             changed = list(dict.fromkeys(list(changed or []) + fitted + cut_stops + taped))
+        trims = self.refresh_trims()          # a fit or a tape link has moved a board that cuts others (H784)
+        if trims:
+            self.doc.recompute()
+        trims += self.reseat_riders()
+        if trims:
+            changed = list(dict.fromkeys(list(changed or []) + trims))
         bad = [o for o in self.doc.Objects if "Invalid" in o.State or "Error" in o.State]
         if bad:
             later = self.past_tip()

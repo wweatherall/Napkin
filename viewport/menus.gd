@@ -451,11 +451,12 @@ func _run_solid(kind: String) -> void:
 	_commit_solid(kind, ids)
 
 
-func _commit_solid(kind: String, ids: Array) -> Dictionary:
+func _commit_solid(kind: String, ids: Array, cutters := 1) -> Dictionary:
 	var fields := {"kind": kind, "targets": ids,
 		"inside": not _selection.context.is_empty() and not _selection.context.begins_with("row:")}
 	if kind == "trim":      # H699: the cut follows its cutter, or keeps its shape as it is now (preferences ties)
 		fields["follow"] = bool(Ties.switches.get("trim_follows_cutter", true))
+		fields["cutters"] = cutters    # H784: how many of `ids` cut the rest
 	var op: Dictionary = _document.add_action("solid", fields)
 	_selection.set_selection([])
 	if kind == "union": _preview_union(op, ids)
@@ -555,7 +556,7 @@ func _apply_cut(kind: String, cutters: Array, targets: Array) -> Array:
 				continue
 			ordered.erase(split.front())
 			ordered.push_front(split.front())
-		op = _commit_solid(kind, batch + ordered)
+		op = _commit_solid(kind, batch + ordered, batch.size())
 		if not op.is_empty(): made.append(op.id)
 	_document.end_undo_group()
 	if not op.is_empty():

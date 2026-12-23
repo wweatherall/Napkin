@@ -99,6 +99,9 @@ def snap(sess, *, facts=None, result_op=None):
                     out_board = _trim_output(cut, live, link.LinkedObject)
                     if out_board is not None:
                         result["framed"].add(out_board.BodyId)
+        from trim import trim_links, trimmed_ids
+        for link in trim_links(m.doc):                      # H784: so does a cut made as a step, or on top of a copy
+            result["framed"].update(trimmed_ids(link))
         if result_op.get("detach"):     # and one leaving a row that was trimmed whole: its own trim is made where it lands
             for cut in m.doc.findObjects(Type="Part::Cut"):
                 scope = getattr(cut, "SSOutsideScope", None)

@@ -380,3 +380,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 102 (H776): H776: `reload` accepts optional `merge_branch` and replies with optional `branch_id`, `merge_kind`, `clashes`, `clash_reason` (A74, both changed).
 - 103 (turn-in-place): `rotate` takes `each` (every copy in a row turns in its own place) and each board's `station` says where its row places it.
 - 104 (profiles-join): `profile_cut` takes `outside` and the stopped-edge fields, `profile_add` takes `outside`; `fillet`, `chamfer` and `profile_cut` on a stopped cut resize it, and a stopped cut or a chamfer to a point goes on one copy of a group.
+- 105 (H784): `solid` takes `cutters` (Trim: how many of `targets` cut the rest); with it a Trim is a step in the board's own Body, or a cut on top of one linked copy.

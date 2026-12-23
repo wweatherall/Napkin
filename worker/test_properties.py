@@ -1168,4 +1168,32 @@ check('H689 another unit is stale', not _same_shown({'value': '5 mm', 'expressio
 check('H689 text compares as text', _same_shown({'value': 'Pad', 'expression': ''}, {'value': 'Pad', 'expression': ''})
       and not _same_shown({'value': 'Pad', 'expression': ''}, {'value': 'Pocket', 'expression': ''}))
 
+# H784 (T557): a trimmed board keeps its sizes in Properties, and the trim is its last step, named after what cut it.
+t_s = Session(os.path.join(folder, 'h784_trim.FCStd'), fresh=True)
+t_ops = [
+    {'id':'t_r1','type':'rect','plane':{'normal':[0,0,1],'origin':[0,0,0]},'size':[1000,100]},
+    {'id':'t_n1','type':'new_board','target':{'rect':'t_r1'},'distance':40,'body':'stile'},
+    {'id':'t_r2','type':'rect','plane':{'normal':[0,0,1],'origin':[400,50,10]},'size':[60,300]},
+    {'id':'t_n2','type':'new_board','target':{'rect':'t_r2'},'distance':20,'body':'rail'},
+]
+def sizes(view):
+    return {f['key']: f['value'] for v in view['summary']['values'] for f in v['fields'] if f['edit'] is not None}
+def steps(view):
+    return [step['label'] for step in view['summary']['steps']]
+t_s.sync(t_ops)
+t_before = inspect(t_s.model, 'stile')
+t_ops.append({'id':'t_sb','type':'solid','kind':'trim','targets':['rail','stile'],'cutters':1})
+t_s.sync(t_ops)
+t_after = inspect(t_s.model, 'stile')
+check('H784 a trimmed board keeps every size it had in Properties', sizes(t_before) and sizes(t_after) == sizes(t_before))
+check('H784 its trim is a step after its own, named after the cutter',
+      steps(t_after) == steps(t_before) + ['Trim by ' + t_s.model.body('rail').Label])
+t_ops.append({'id':'t_rs','type':'resize_stock','distance':50.0,
+              'target':{'face':{'body':'stile','normal':[1,0,0],'point':[1000,50,20]}}})
+t_s.sync(t_ops)
+t_shape = t_s.model.world_shape(t_s.model.body('stile'))
+check('H784 a trimmed board is still made longer by its end, the mortise staying put',
+      t_s.status()[-1]['status'] == 'ok' and abs(t_shape.Volume - (1050 * 100 * 40 - 60 * 50 * 20)) < 0.01)
+t_s.close()
+
 print('PROPERTY TESTS: %d passed, 0 failed' % passed)

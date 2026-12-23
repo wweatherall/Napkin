@@ -18,6 +18,7 @@ Kinds moved here so far:
 One break rule (William, 2026-12-17): a link that can't be kept becomes a plain number at its last value
 (`break_length_link`). A face tie that breaks stops appearing in `pocket_ties`, so the session reports it as
 broken and the window plays the crumble (H343). Kinds still written elsewhere are listed in the design note."""
+import json
 import math
 
 from board_kinds import is_component, row_answers, row_host
@@ -275,6 +276,40 @@ class LinkActions:
         name = getattr(owner, "Label", None) or feat.Label
         self.add_status_note(f"{name}'s end let go of {target.Label}")
 
+    @staticmethod
+    def _behind_a_trim(feat, source):
+        """Where a step stands in the world when a Trim from before H784 put a new Body in its board's place: the step
+        stays in the old, hidden Body, and the new one starts at the origin with that Body's shape in it. None when
+        the step is in the board itself."""
+        import plane_fit
+        body = feat.getParentGeoFeatureGroup()
+        if source is None or body is None or body is source or getattr(body, "SSRole", "") != "deleted" \
+                or getattr(source, "TypeId", "") != "PartDesign::Body" or getattr(body, "BodyId", "") != source.BodyId \
+                or getattr(source, "BaseFeature", None) is None:
+            return None
+        return plane_fit._def(source)[1].multiply(body.Placement)
+
+    def ties_read_again(self, bid, was, now):
+        """Board `bid`'s own frame changed though it stands where it stood (a mirrored copy made a board of its own):
+        the faces that others' ends are tied to, kept in that frame, are written in the new one."""
+        def turn(point, normal):
+            return now.pt(was.back().pt(point)), now.dir(was.back().dir(normal))
+
+        for feat in self.doc.Objects:
+            for board, point, normal in (("SSTiedBoard", "SSTiePoint", "SSTieNormal"),
+                                         ("SSTargetId", "SSTargetPoint", "SSTargetNormal")):
+                if getattr(feat, board, "") == bid and hasattr(feat, point) and hasattr(feat, normal):
+                    at, facing = turn(getattr(feat, point), getattr(feat, normal))
+                    setattr(feat, point, at)
+                    setattr(feat, normal, facing)
+            if getattr(feat, "SSTies", ""):
+                data = json.loads(feat.SSTies)
+                for tie in data.get("ties", []):
+                    if tie["target"] == bid:
+                        at, facing = turn(tie["point"], tie["normal"])
+                        tie.update(point=list(at), normal=list(facing))
+                feat.SSTies = json.dumps(data, sort_keys=True)
+
     def refresh_face_ties(self):
         """Keep native length expressions on the same plane after a Napkin edit: tied cuts and, since H600, tied
         pulls (T334). The tie lives on the feature: SSTiedBoard, SSTieNormal and SSTiePoint (target-local)."""
@@ -291,6 +326,9 @@ class LinkActions:
             factor = float(getattr(pocket, "SSTieFactor", 1.0) or 1.0)
             expression = None
             _, source_placement = plane_fit._def(source)
+            behind = self._behind_a_trim(pocket, source)
+            if behind is not None:
+                source_placement = behind
             if target is not None and source_placement is not None:
                 profile, local_dir = self._pd_end_dir(pocket)
                 direction = source_placement.Rotation.multVec(local_dir)
@@ -306,7 +344,8 @@ class LinkActions:
                     if depth <= TOL:
                         self.let_go_of_face(pocket, target)
                         continue
-                    expression = plane_fit.parallel_length_expression(source, target, plane, start, toward)
+                    if behind is None:
+                        expression = plane_fit.parallel_length_expression(source, target, plane, start, toward)
                     if expression is None:
                         # Not plain stock: FreeCAD can't follow the plane itself, so Napkin moves the end (T334).
                         if self._has_expr(pocket, "Length"):

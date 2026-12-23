@@ -430,6 +430,8 @@ class MoveActions:
                 _, row_changed = self._make_draft_ortho_row(obj, vecv, count, divide, op["id"], new_ids)
                 changed += row_changed
                 continue
+            if ref.is_mirror and home not in groups:
+                obj = self.trimmed_image_as_board(op["id"], obj)
             obj = self.as_component(obj)             # a plain board becomes a component first, once (A22c)
             ref = self.board(obj)
             for i in range(1, count + 1):            # a copy of a row or of one of its boards, a mirror, part of a group
@@ -788,7 +790,12 @@ class MoveActions:
         shared = self.definition(mirror)
         if not any(self.definition(o) is shared for b, o in self.bodies().items() if b != t):
             raise OpError(f"'{t}' isn't linked to anything", about=[t])
+        return self._mirrored_board(ref, assembly)
+
+    def _mirrored_board(self, ref, assembly):
+        mirror, t = ref.obj, ref.id
         label, hidden, pulled = mirror.Label, bool(mirror.SSHidden), getattr(mirror, "SSPulledFrom", "")
+        was = ref.definition_frame()[1]
         copy = self._clone_board(mirror)
         if (owner := mirror.getParentGeoFeatureGroup()) is not None:
             owner.addObject(copy)
@@ -809,6 +816,7 @@ class MoveActions:
             mirror_source_of(mirror).SSRole = "deleted"
         mirror.SSRole = "deleted"
         self.bind_assembly_member(copy, assembly)
+        self.ties_read_again(t, was, self.board(copy).definition_frame()[1])
         self.remove_unneeded()
         return [t]
 
@@ -886,7 +894,10 @@ class MoveActions:
         cuts = [o for o in copy.OutListRecursive if o.TypeId == "Part::Cut" and o.Tool is not None and o.Name not in before]
         for cut in cuts:
             keep_cutter(self, cut)
-        if cuts:
+        links = [o for o in copy.OutListRecursive if getattr(o, "SSTrimBy", "") and o.Name not in before]
+        for link in links:
+            self.keep_trim(link)
+        if cuts or links:
             self._drop_orphans(copy, before)
 
     def _drop_orphans(self, copy, before):

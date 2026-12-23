@@ -139,7 +139,8 @@ func run() -> void:
 	op = m.doc.ops.back()
 	harness._ok("H726 Enter cuts: the panels cut the stile and the panel closes",
 		m.doc.ops.size() >= before + 1 and op.get("type") == "solid" and op.get("kind") == "trim"
-		and not m.menus.solid_preview_active() and not panel.is_open() and op.get("targets").back() == stile, op)
+		and not m.menus.solid_preview_active() and not panel.is_open() and op.get("targets").back() == stile
+		and op.get("cutters") == op.get("targets").size() - 1, op)
 	await harness._wait_wave()
 	bodies = harness._bodies()
 	harness._ok("H789 highlighted material before Enter matches FreeCAD",

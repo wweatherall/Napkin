@@ -113,6 +113,8 @@ class BoardStepsActions:
             self.set_tip(body, base)
         profile = getattr(feat, "Profile", None)
         sketch = profile[0] if profile else None
+        tools = list(feat.Group) if feat.TypeId == "PartDesign::Boolean" else []
         if sketch is not None and not any(o is not feat and sketch in getattr(o, "OutList", []) for o in body.Group):
             self.doc.removeObject(sketch.Name)
         self.doc.removeObject(feat.Name)
+        self.drop_cutters(tools)

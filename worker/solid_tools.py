@@ -16,6 +16,8 @@ CONTRACT = {
         "inside": {"kind": "bool", "required": False, "default": False},
         # H699, I125: a Trim's cut follows its cutter (the default, as before); false keeps the cutter's shape as it is
         "follow": {"kind": "bool", "required": False, "default": True},
+        # H784: how many of a Trim's first boards cut the rest. Without it, the Trim is made as it was before (trim.py)
+        "cutters": {"kind": "integer", "required": False},
     },
     "refers_to": ["targets"],
     "creates": ["id"],
@@ -43,9 +45,15 @@ class SolidActions:
         ids = op["targets"]
         if len(ids) < 2 or len(set(ids)) != len(ids):
             raise OpError("select at least two different boards for Solid Tools", about=ids)
-        boards = [self.body(bid) for bid in ids]
         kind = op["kind"]
         follow = op.get("follow", True)
+        cutters = op.get("cutters")
+        if kind == "trim" and cutters is not None:
+            done = self.trim_boards(op)
+            if not follow:
+                self.keep_trims_of(op["id"])
+            return done
+        boards = [self.body(bid) for bid in ids]
         if kind == "trim" and not follow:
             # trim_follows_cutter off: the cut keeps the cutter's shape as it is now, a plain solid (I125)
             import plane_fit
@@ -296,8 +304,8 @@ class SolidActions:
         members = list(self.draft_row_members(row))
         saved = []
         for obj in self.doc.findObjects(Type="App::Link"):
-            if not obj.Name.startswith("StationStock"):
-                continue
+            if not obj.Name.startswith("StationStock") or any(getattr(o, "SSTrimBy", "") for o in obj.InListRecursive):
+                continue                                  # a trim's own link finds its cutter again (`refresh_trims`)
             st_row = getattr(obj, "SSStationRow", "")
             if st_row:
                 if st_row != row.Name:
@@ -716,21 +724,33 @@ class SolidActions:
         for cut in cuts:
             placed = cut.Tool.Links if cut.Tool.TypeId == "Part::Compound" else [cut.Tool]
             inside = [b for b, o in self.bodies().items() if self.outside_scope(o) == cut.SSOutsideScope]
-            saved.append((cut.Name, cut.Label, cut.SSOp, [(getattr(o, "LinkedObject", None) or o).Name for o in placed], inside))
+            by = [o.SSTrimBy for o in placed if getattr(o, "SSTrimBy", "")]
+            saved.append((cut.Name, cut.Label, cut.SSOp, [(getattr(o, "LinkedObject", None) or o).Name for o in placed], inside,
+                          by if len(by) == len(placed) else []))
         yield
         if not saved:
             return
+        self._drop_trims_of_nothing([name for name, *_ in saved])
         self.doc.recompute()
-        for name, label, oid, tools, inside in saved:
+        for name, label, oid, tools, inside, by in saved:
             cut = self.doc.getObject(name)
             tools = [t for t in map(self.doc.getObject, tools) if t is not None]
             for bid in inside:
                 board = self.bodies().get(bid)
                 if board is None or cut is not None and self.outside_scope(board) == cut.SSOutsideScope:
                     continue
+                if by and all(b in self.bodies() for b in by):          # a trim of boards still here: made again (H784)
+                    if any(self._solid_overlap(self.world_shape(self.body(b)), self.world_shape(board)) for b in by):
+                        self.trim_boards({"id": oid, "targets": [*by, bid], "cutters": len(by)})
+                    continue
                 hits = [t for t in tools if self._solid_overlap(self._native_world_shape(t), self.world_shape(board))]
                 if hits:
                     self._solid_trim_again(board, hits, label, oid)
+
+    def _drop_trims_of_nothing(self, names):
+        """The copy these trims were on top of is gone (made unique, deleted): so are they, with what only they read."""
+        cuts = [cut for n in names if (cut := self.doc.getObject(n)) is not None and cut.SSOutsideScope is None]
+        self.drop_unread(cuts)
 
     def _solid_trim_again(self, board, tools, label, oid):
         """A row's trim on a board that left the row: on a linked copy an outside cut that follows the cutter, in a board
