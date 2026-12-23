@@ -526,7 +526,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T558 | A length change under a later fillet applies, and what was drawn on the end of a pull f... | On the board (H785) |
 | T561 | Joined pulls and second tenons on a rail's ends | On the board (H788) |
 | T563 | Explore with William: link any size of one part to any size of another through a formul... | Open |
-| T564 | A Trim on one board of a row is refused as splitting it in two, though the extra piece ... | On the board (H796) |
+| T564 | A Trim on one board of a row is refused as splitting it in two, though the extra piece ... | Open |
 
 ## Tunables
 
