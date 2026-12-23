@@ -379,7 +379,7 @@ def check_turned(op, before, after):
             if error > TOL:
                 failures[bid] = f"fixed end differs by {error:.6g} mm"
             continue
-        if bid not in shapes:
+        if bid not in shapes or bid in before.get("framed", ()):     # a trim stays where its cutter is (move.py)
             continue
         expected = shapes[bid].copy()
         expected.Placement = turn.multiply(expected.Placement)

@@ -99,6 +99,11 @@ def snap(sess, *, facts=None, result_op=None):
                     out_board = _trim_output(cut, live, link.LinkedObject)
                     if out_board is not None:
                         result["framed"].add(out_board.BodyId)
+        if result_op.get("detach"):     # and one leaving a row that was trimmed whole: its own trim is made where it lands
+            for cut in m.doc.findObjects(Type="Part::Cut"):
+                scope = getattr(cut, "SSOutsideScope", None)
+                if scope is not None:
+                    result["framed"].update(b for b, o in live.items() if m.outside_scope(o) == scope)
     groups = {k: sorted(o.BodyId for o in m.assembly_leaf_members(g)) for k, g in m.assemblies().items()}
     state = {"boards": out, "groups": groups}
     if result_op is not None:

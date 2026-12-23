@@ -113,12 +113,12 @@ def run(ctx):
             check_ties_and_sizes(ctx, p)
         with ctx.model("rows and mirrored copies made unique"):
             check_rows(ctx, p)
-        with ctx.model("the door's stiles made unique"):
+        with ctx.model("the door's boards made unique"):
             with open(DOOR) as f:
                 door = [step["op"] for step in json.load(f)["steps"]]
-            for start in ("b5_", "b22_"):
-                stile = next(b for b in p.sync(door)[1] if b.startswith(start))
-                p.unique(f"the door's {start[:-1]} stile", door, [stile], {}, [stile])
+            for start in ("b5_", "b22_", "b10_"):           # both stiles, and a rail in a row a trim cuts whole
+                board = next(b for b in p.sync(door)[1] if b.startswith(start))
+                p.unique(f"the door's {start[:-1]}", door, [board], {}, [board])
 
 
 def check_ties_and_sizes(ctx, p):

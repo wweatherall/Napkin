@@ -1,8 +1,12 @@
 """Solid tools (I95). One native Boolean, with editable source features retained in its dependency tree."""
+from contextlib import contextmanager
+
 import FreeCAD as App
+import Part
 
 from common import OpError, V, add_props
 from naming import set_label
+from outside import IN_PLACE, is_outside_edit
 
 CONTRACT = {
     "type": "solid",
@@ -482,15 +486,7 @@ class SolidActions:
             self.doc.recompute()
             placed = []
             for tool in tools:
-                pt = self.doc.addObject("App::Link", "OutsideSolidCutter")
-                if owner is not None:
-                    owner.addObject(pt)
-                pt.LinkedObject = tool
-                pose = self._parent_placement(tool).multiply(tool.Placement)
-                self.follow_frame(pt, frame, pose)
-                add_props(pt, SSRole="solid-support")
-                pt.Visibility = False
-                placed.append(pt)
+                placed.append(self._solid_outside_tool(tool, frame, owner))
             compound = self._solid_compound(placed, owner)
             compound.Visibility = False
             result = self._solid_native(op, [compound, base], owner, tool=compound)
@@ -676,19 +672,25 @@ class SolidActions:
                     member.BodyId == row.SSSource for member in remaining):
                 row.SSSource = remaining[0].BodyId
 
+    def _solid_outside_tool(self, tool, frame, owner):
+        """A cutter as an outside cut reads it: a link standing where it stands, kept in the row's frame."""
+        placed = self.doc.addObject("App::Link", "OutsideSolidCutter")
+        if owner is not None:
+            owner.addObject(placed)
+        placed.LinkedObject = tool
+        self.follow_frame(placed, frame, self._parent_placement(tool).multiply(tool.Placement))
+        add_props(placed, SSRole="solid-support")
+        placed.Visibility = False
+        return placed
+
     def _solid_outside_cut(self, op, boards, scope):
         frame = self._outside_frame(scope)
         owner = frame.getParentGeoFeatureGroup()
         cutter = boards[0]
         tool = self._solid_station(cutter, owner) if self.board(cutter).is_station else self._solid_native_link(cutter, owner)
         base = self._outside_input(scope, frame)
-        placed_tool = self.doc.addObject("App::Link", "OutsideSolidCutter")
-        placed_tool.LinkedObject = tool
         self.doc.recompute()
-        pose = self._parent_placement(tool).multiply(tool.Placement)
-        self.follow_frame(placed_tool, frame, pose)
-        add_props(placed_tool, SSRole="solid-support")
-        placed_tool.Visibility = False
+        placed_tool = self._solid_outside_tool(tool, frame, None)
         result = self._solid_native(op, [placed_tool, base], owner)
         result.SSRole = "outside-feature"
         self._tag_outside_scope(result, scope)
@@ -702,6 +704,98 @@ class SolidActions:
         if op["kind"] == "subtract":
             self._solid_consume(cutter)
         result.Visibility = True
+
+    @contextmanager
+    def row_trims_kept(self, op):
+        """Around an action: a trim across a whole row is one cut on the row, so a copy that leaves the row (made unique,
+        detached, turned alone) would leave its trim behind. It gets the same trim, made on it where it stands."""
+        cuts = [] if op["type"] in IN_PLACE or op["type"] == "solid" else [
+            o for o in self.doc.findObjects(Type="Part::Cut")
+            if o.SSRole == "outside-feature" and not is_outside_edit(o) and o.Tool is not None]
+        saved = []
+        for cut in cuts:
+            placed = cut.Tool.Links if cut.Tool.TypeId == "Part::Compound" else [cut.Tool]
+            inside = [b for b, o in self.bodies().items() if self.outside_scope(o) == cut.SSOutsideScope]
+            saved.append((cut.Name, cut.Label, cut.SSOp, [(getattr(o, "LinkedObject", None) or o).Name for o in placed], inside))
+        yield
+        if not saved:
+            return
+        self.doc.recompute()
+        for name, label, oid, tools, inside in saved:
+            cut = self.doc.getObject(name)
+            tools = [t for t in map(self.doc.getObject, tools) if t is not None]
+            for bid in inside:
+                board = self.bodies().get(bid)
+                if board is None or cut is not None and self.outside_scope(board) == cut.SSOutsideScope:
+                    continue
+                hits = [t for t in tools if self._solid_overlap(self._native_world_shape(t), self.world_shape(board))]
+                if hits:
+                    self._solid_trim_again(board, hits, label, oid)
+
+    def _solid_trim_again(self, board, tools, label, oid):
+        """A row's trim on a board that left the row: on a linked copy an outside cut that follows the cutter, in a board
+        of its own a step that keeps the cutter's shape."""
+        scope = self.outside_scope(board)
+        op = {"id": oid, "type": "solid", "kind": "trim", "targets": ["", board.BodyId]}
+        if scope is not None:
+            frame = self._outside_frame(scope)
+            owner = frame.getParentGeoFeatureGroup()
+            base = self._outside_input(scope, frame)
+            tool = self._solid_compound([self._solid_outside_tool(t, frame, owner) for t in tools], owner)
+            tool.Visibility = False
+            result = self._solid_native(op, [tool, base], owner, tool=tool)
+            result.SSRole = "outside-feature"
+            self._tag_outside_scope(result, scope)
+            result.Visibility = True
+        else:
+            body, frame = self.edit_frame(board)
+            read_whole = self._solid_cuts_reading(board)
+            kept = self.doc.addObject("Part::Feature", "KeptCutter")
+            kept.Shape = frame.shape(Part.makeCompound([self._native_world_shape(t) for t in tools]))
+            kept.Label, kept.Visibility = f"{label} cutter (kept)", False
+            add_props(kept, SSRole="cutter-kept")
+            grain = self.grain_local(body)
+            result = body.newObject("PartDesign::Boolean", "SolidBoolean")
+            result.setObjects([kept])
+            result.Type = 1
+            result.Refine = True
+            add_props(result, SSOp=oid)
+            self.set_tip(body, result)
+            body.SSGrain = grain
+            self.doc.recompute()
+            self._solid_keep_what_cuts_lost(read_whole)
+        set_label(result, label)
+        self.doc.recompute()
+        pieces = len(self.world_shape(board).Solids)
+        if pieces != 1:
+            raise OpError(f"The trim on {board.Label} would " + ("split it in two" if pieces else "leave nothing of it"),
+                          about=[board.BodyId])
+
+    def _solid_cuts_reading(self, board):
+        """[(cut name, its cutter's shape)] for every cut `board` makes in another board."""
+        return [(o.Name, o.Tool.Shape.copy()) for o in self.doc.findObjects(Type="Part::Cut")
+                if o.Tool is not None and (o.Tool == board or board in o.Tool.OutListRecursive)]
+
+    def _solid_keep_what_cuts_lost(self, cuts):
+        """A board cut others whole, before its row was trimmed (a tenon in its mortise). Now the trim is in the board
+        itself, so what those cuts lost by it is cut as a fixed piece, and the boards they cut stay as they are."""
+        for name, was in cuts:
+            cut = self.doc.getObject(name)
+            lost = was.cut(cut.Tool.Shape)
+            if not lost.Solids or lost.Volume < 1e-6:
+                continue
+            owner = cut.getParentGeoFeatureGroup()
+            kept = self.doc.addObject("Part::Feature", "KeptCutter")
+            if owner is not None:
+                owner.addObject(kept)
+            kept.Shape = lost
+            kept.Label, kept.Visibility = f"{cut.Label} cutter (kept)", False
+            add_props(kept, SSRole="cutter-kept")
+            first = self._solid_native({"id": cut.SSOp, "type": "solid", "kind": "trim"}, [kept, cut.Base], owner)
+            first.SSRole = cut.SSRole
+            if getattr(cut, "SSOutsideScope", None) is not None:
+                self._tag_outside_scope(first, cut.SSOutsideScope)
+            cut.Base = first
 
     def _solid_in_row(self, op, boards, cut):
         station = boards[0]

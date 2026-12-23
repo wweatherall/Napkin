@@ -1171,7 +1171,8 @@ class Model(*action_mixins()):
         # tape links itself (object_properties)
         lifted = self.lift_tape_links(op) if native and op["type"] != "property_edit" else []
         try:
-            with self.outside_edits_lifted(op) if native else nullcontext():
+            with self.outside_edits_lifted(op) if native else nullcontext(), \
+                    self.row_trims_kept(op) if native else nullcontext():
                 changed = self._run_op(op)
             if op["type"] in ("push_pull", "new_board") and op.get("tape"):
                 self.tape_the_pull(op)
