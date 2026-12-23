@@ -945,7 +945,7 @@ class PushActions:
             c.Tip = pre_tip
             self.doc.recompute()
             try:
-                board, _, normal = self.resolve_face(tgt["face"])
+                board, picked, normal = self.resolve_face(tgt["face"])
             except OpError:
                 c.Tip = orig_tip
                 self.doc.recompute()
@@ -957,7 +957,7 @@ class PushActions:
                     raise OpError("can't push that face: a chamfer, edge profile or screw hole makes it, and those go on last. Right-click its step in Properties and Bake in first",
                                   about=[board.BodyId])
                 raise
-            if plane_fit.resize_face(self, board, normal, d):
+            if plane_fit.resize_face(self, board, normal, d, picked):
                 self.doc.recompute()
                 local_pt = fr.pt(vec(tgt["face"]["point"]))
                 local_n = unit(fr.dir(normal))
@@ -966,8 +966,8 @@ class PushActions:
             c.Tip = orig_tip
             self.doc.recompute()
             return self._push_boolean(op)
-        board, _, normal = self.resolve_face(tgt["face"])
-        if plane_fit.resize_face(self, board, normal, d):
+        board, picked, normal = self.resolve_face(tgt["face"])
+        if plane_fit.resize_face(self, board, normal, d, picked):
             return plane_fit.family_bodies(self, board)
         return self._push_boolean(op)
 

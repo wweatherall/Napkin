@@ -16,6 +16,9 @@ func _close(a: Array, b: Array, tol := 0.05) -> bool:
 	return true
 
 
+const TOP_CORNER := Vector3(1, 1, 18)      # just inside the top: three faces tie at the corner itself, and it snaps there (H788)
+
+
 func _start(centre: Vector3, start: Vector3) -> void:
 	m.set_tool("rotate")
 	await harness._frames(1)
@@ -71,7 +74,7 @@ func run() -> void:
 	var b1 := harness.id("b1")
 
 	# A drag turn about the board's corner (the top face's blue axis): the cursor at 43 degrees snaps to 45.
-	await _start(Vector3(0, 0, 18), Vector3(100, 0, 18))
+	await _start(TOP_CORNER, Vector3(100, 0, 18))
 	await harness._drag_to(Vector3(70, 66, 18), 6)
 	var tool = m.tools["rotate"]
 	var snapped: float = tool.state.get("angle", 0.0)
@@ -91,7 +94,7 @@ func run() -> void:
 	await harness._fresh("rotate_typed", plank)
 	await harness._view(Vector3(50, 50, 0), -30, -50, 1.4)
 	b1 = harness.id("b1")
-	await _start(Vector3(0, 0, 18), Vector3(100, 0, 18))
+	await _start(TOP_CORNER, Vector3(100, 0, 18))
 	await harness._type("30\n")
 	await harness._wait_wave()
 	op = _last_rotate()
@@ -114,7 +117,7 @@ func run() -> void:
 	m.set_tool("rotate")
 	await harness._frames(1)
 	await harness._key(KEY_ALT)
-	await harness._click_at(Vector3(0, 0, 18))
+	await harness._click_at(TOP_CORNER)
 	await harness._click_at(Vector3(100, 0, 18))
 	await harness._type("90\n")
 	var copy_draft := _drafts_for(presenter, _last_rotate().get("id", ""))
@@ -134,7 +137,7 @@ func run() -> void:
 	await harness._frames(1)
 	await harness._key(KEY_TAB)
 	var axis_after_tab: int = m.tools["rotate"].axis_lock
-	await harness._click_at(Vector3(0, 0, 18))
+	await harness._click_at(TOP_CORNER)
 	await harness._click_at(Vector3(0, 100, 18))
 	await harness._type("90\n")
 	await harness._wait_wave()
@@ -167,7 +170,7 @@ func run() -> void:
 	var still_in_ctx: bool = m.sel.context != ""
 	m.sel.leave_context()
 	await harness._key(KEY_LEFT)
-	await harness._click_at(Vector3(0, 0, 18))
+	await harness._click_at(TOP_CORNER)
 	await harness._click_at(Vector3(200, 0, 18))
 	await harness._type("90\n")
 	await harness._wait_wave()
@@ -182,7 +185,7 @@ func run() -> void:
 
 	# Esc during the turn leaves nothing behind.
 	var count := m.doc.ops.size()
-	await _start(Vector3(0, 0, 18), Vector3(100, 0, 18))
+	await _start(TOP_CORNER, Vector3(100, 0, 18))
 	await harness._drag_to(Vector3(0, 100, 18), 4)
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Esc cancels the turn: no op, no draft", m.doc.ops.size() == count and not m.tools["rotate"].in_gesture(),

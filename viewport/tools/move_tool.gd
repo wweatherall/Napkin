@@ -6,7 +6,7 @@ extends "res://tools/tool.gd"
 ##
 ## Context-only: uses only `ctx` and `Geo` (never Main or inference). Consumes selection when grab point belongs to it.
 ## Entry points: commit_move, commit_mirror_move.
-## a plain number right after a move changes its distance.
+## a plain number right after a move changes its distance; an arrow first sends the move along that axis (H788).
 
 const TOOL := {"id": "move", "label": "Move", "tip": "Move (M)", "key": KEY_M, "order": 50, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 const Followers := preload("res://followers.gd")
@@ -23,6 +23,7 @@ var copy := false
 var mirror := false
 var _pickup_pending := false
 var last_oid := ""      # the move/copy you can still adjust by typing
+var _amend_ax := -1     # an arrow pressed since that move ended: the axis a typed distance sends it along
 var memo := {}          # move op id -> {"tris": geometry before the move, "ref": pick-up point}
 var _hover_key := []
 var _hover_tris := PackedVector3Array()
@@ -37,6 +38,7 @@ func reset() -> void:
 	press_reset()
 	copy = false
 	mirror = false
+	_amend_ax = -1
 	_pickup_pending = false
 	_hover_key = []
 	_hover_tris = PackedVector3Array()
@@ -50,6 +52,8 @@ func reset() -> void:
 
 
 func hint() -> String:
+	if state.get("active", false) and state.get("from_shortcut", false):      # I84: M took the selection already
+		return "Move: you're holding the selection. Click where it goes or type a distance, %s, Esc puts it back. Tab = cycle snap, Ctrl/Option = copy, M again = mirror" % AXIS_LOCK_HINT
 	return "Move: grab a point on a board, click or type a distance. Tab = cycle snap, Ctrl/Option = copy, M again = mirror, %s. After a copy: 5x or /5" % AXIS_LOCK_HINT
 
 
@@ -189,6 +193,12 @@ func key(e: InputEventKey) -> bool:
 		_move_move(ctx.pick.cursor())
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
+	if not state.get("active", false) and not mirror and last_oid != "" and e.keycode in ARROW_AXES \
+			and not (e.keycode == KEY_UP and ctx.selection.context() != ""):      # there Up leaves the level
+		var ax: int = ARROW_AXES[e.keycode]
+		_amend_ax = -1 if _amend_ax == ax else ax
+		ctx.ui.refresh_tip(ctx.pick.cursor())
+		return true
 	return false
 
 
@@ -295,6 +305,8 @@ func tip() -> String:
 				prefix = "Copy +"
 		var hold_line := ("\nHolding: " + _snap_label(_snap_mode, _snap_ax)) if _snap_mode != "grab" else ""
 		return "%s  %s%s%s" % [prefix, ctx.ui.format_length(state["vec"].length()), ("\n" + k) if k != "" else "", hold_line]
+	if last_oid != "" and _amend_ax >= 0:
+		return "%s axis\ntype a distance to send that %s along it" % [AXIS_LOCK_AXES[_amend_ax], "copy" if ctx.document.op(last_oid).get("copy", false) else "move"]
 	if last_oid != "" and copy:
 		return "type 5x or /5 for more copies"
 	if copy or mirror:
@@ -698,6 +710,8 @@ func _board_piece(tris: PackedVector3Array, id: String, from := "", by := Vector
 
 func _end_commit() -> void:
 	state["active"] = false
+	_amend_ax = -1
+	ctx.ui.refresh_hint()
 	_snap_mode = "grab"
 	_snap_ax = -1
 	_snap_cycle_axes.clear()
@@ -739,6 +753,7 @@ func _pick_up_selection(screen: Vector2) -> void:
 	_pickup_pending = false
 	_begin_move(anchor)
 	state["from_shortcut"] = true
+	ctx.ui.refresh_hint()
 	_move_move(screen)
 	ctx.ui.refresh_tip(screen)
 
@@ -789,6 +804,7 @@ func _move_click(screen: Vector2) -> void:
 
 func _begin_move(p: Dictionary) -> void:
 	last_oid = ""
+	_amend_ax = -1
 	_snap_ax = -1
 	_snap_cycle_axes.clear()
 	var tris := ctx.model.triangles(p["body"])
@@ -1249,6 +1265,16 @@ func _whole_assemblies(targets: Array) -> Array:
 	return out
 
 
+func _amend_way(vec: Vector3) -> Vector3:
+	"""Along the axis an arrow picked after the move ended, to the side the pointer is on now (G06), else the way it went."""
+	var dir := Geo.axis_vector(_amend_ax)
+	var ref: Variant = memo.get(last_oid, {}).get("ref")
+	var at: Variant = ctx.pick.axis_dest(ctx.pick.cursor(), ref, _amend_ax) if ref != null else null
+	var along: float = (at - ref).dot(dir) if at != null else 0.0
+	if absf(along) < GEOMETRY_TOLERANCE_MM: along = vec.dot(dir)
+	return -dir if along < -GEOMETRY_TOLERANCE_MM else dir
+
+
 func _amend_last_move(txt: String) -> bool:
 	"""SketchUp's after-the-fact typing: a distance, an array count or a divide count."""
 	if last_oid == "": return false
@@ -1274,7 +1300,7 @@ func _amend_last_move(txt: String) -> bool:
 		vec = typed_vec
 	elif t.is_valid_float():
 		# a new distance along the same direction (for an array this sets the spacing; for divide, the total)
-		vec = vec.normalized() * absf(float(t))
+		vec = (vec.normalized() if _amend_ax < 0 else _amend_way(vec)) * absf(float(t))
 	else:
 		return false
 	var body: String = op["cut"]["body"] if op.has("cut") else op["targets"][0]

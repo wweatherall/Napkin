@@ -156,7 +156,7 @@ class HoleActions:
                     continue
                 (hits if kind in DRILL_SURFACES else other).append(f)
             if len(hits) > 1:
-                raise OpError(f"{len(hits)} faces of '{ref['body']}' match; reference is ambiguous", about=[ref["body"]])
+                raise OpError(f"{len(hits)} faces of '{ref['body']}' meet where you clicked. Click nearer the middle of one", about=[ref["body"]])
             if hits:
                 return obj, hits[0], n_want
             if other:

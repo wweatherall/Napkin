@@ -124,7 +124,9 @@ func pick(screen: Vector2, with_profiles := true) -> Dictionary:
 
 func _nearest_hit(space: PhysicsDirectSpaceState3D, o: Vector3, d: Vector3, mask: int) -> Dictionary:
 	"""The nearest hit along the ray. With back faces on, a trimesh's ray can answer with a face farther
-	along (the bottom through the top, H344): cast again, ending just short of each answer, until nothing nearer."""
+	along (the bottom through the top, H344): cast again, ending just short of each answer, until nothing nearer.
+	On an outline's corner or edge that can be the back of a hidden face, as near as the ones you see: then one of
+	those is taken, looked for 0.01 mm to each side too, because rounding can miss them (H788)."""
 	var best := {}
 	var reach := 100.0
 	for i in 8:
@@ -135,7 +137,25 @@ func _nearest_hit(space: PhysicsDirectSpaceState3D, o: Vector3, d: Vector3, mask
 		best = r
 		reach = o.distance_to(r["position"]) - 1e-5
 		if reach <= 0.0: break
+	if best.is_empty() or not _is_back(best, d): return best
+	var u := d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized() * 1e-5
+	var v := d.cross(u)
+	var along := d * (o.distance_to(best["position"]) + 5e-5)
+	for shift in [Vector3.ZERO, u, -u, v, -v]:
+		var seen := PhysicsRayQueryParameters3D.create(o + shift, o + shift + along, mask)
+		seen.hit_back_faces = false
+		var front := space.intersect_ray(seen)
+		if not front.is_empty(): return front
 	return best
+
+
+static func _is_back(r: Dictionary, d: Vector3) -> bool:
+	"""Whether a ray along `d` hit a face from inside the board (its corners run clockwise seen from outside)."""
+	var corners: PackedVector3Array = r["collider"].get_meta("faces", PackedVector3Array())
+	var i: int = int(r.get("face_index", -1)) * 3
+	if i < 0 or i + 2 >= corners.size(): return false
+	var out: Vector3 = (corners[i + 2] - corners[i]).cross(corners[i + 1] - corners[i])
+	return (r["collider"].global_transform.basis * out).dot(d) > 0.0
 
 
 func drawing_hit(screen: Vector2, hit: Dictionary) -> Dictionary:

@@ -1243,8 +1243,22 @@ def apply(model, op):
     return _family_bodies(model, board_dfn, bodies)
 
 
-def resize_face(model, board, normal, distance):
-    """Move a complete end of ordinary stock (or extrusion end of a non-rectangular/cut board), keeping its opposite end fixed."""
+def _is_end_of(ext, board, face, normal):
+    """Whether a picked face (world) lies on one of the faces this pull made itself."""
+    own = getattr(ext, 'AddSubShape', None) if ext.TypeId == 'PartDesign::Pad' else ext.Shape
+    if own is None or own.isNull():
+        return False
+    fr = _target_frame(board)
+    face, normal = fr.shape(face), fr.dir(normal)
+    centre = face.CenterOfMass
+    return any(n.dot(normal) > 0.999999 and abs((centre - f.CenterOfMass).dot(normal)) <= 0.01
+               and face.common(f).Area >= face.Area * (1 - 1e-6) for f, n in _planar_world_faces(own))
+
+
+def resize_face(model, board, normal, distance, face=None):
+    """Move a complete end of ordinary stock (or extrusion end of a non-rectangular/cut board), keeping its opposite end
+    fixed. `face`: the one picked. The pull resized is the board's last, so a rail's shoulder isn't its business when that
+    was a tenon: False, and the shoulder is pulled as a face of its own (H788)."""
     dfn, placement = _def(board)
     frame = stock(board, getattr(dfn, 'Tip', None))      # the last pull's own end too
     is_rect = frame is not None
@@ -1253,6 +1267,8 @@ def resize_face(model, board, normal, distance):
     if not frame or hasattr(dfn.Tip, 'SSStock'):
         return False
     ext, _, axes, sizes = frame
+    if face is not None and not _is_end_of(ext, board, face, normal):
+        return False
     axis = next((i for i,v in enumerate(axes) if abs(v.dot(normal)) > 0.999999), None)
     if axis is None or (not is_rect and axis != 2):
         return False

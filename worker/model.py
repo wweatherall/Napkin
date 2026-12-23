@@ -125,6 +125,14 @@ CONTRACTS = [
 ]
 
 
+def face_way(normal):
+    """Which way a face looks, in the window's words (rect_tool.gd `_face_name`): "faces the back"."""
+    axis = max(range(3), key=lambda i: abs(normal[i]))
+    if abs(normal[axis]) < 0.99:
+        return "slopes that way"
+    return ("faces right", "faces the back", "faces up")[axis] if normal[axis] > 0 else ("faces left", "faces the front", "faces down")[axis]
+
+
 def action_mixins():
     """The action mixins: every class named *Actions at the top level of a worker module (push.py: PushActions,
     ...). A new kind of action joins Model by being a new file with such a class: nothing here lists them. Each
@@ -719,9 +727,9 @@ class Model(*action_mixins()):
             if f.distToShape(Part.Vertex(p))[0] <= PICK_TOL + 1e-9:
                 hits.append(f)
         if not hits:
-            raise OpError(f"no face of '{ref['body']}' faces {list(ref['normal'])} through {list(ref['point'])}", about=[ref["body"]])
+            raise OpError(f"no face of '{ref['body']}' {face_way(n_want)} where you clicked. Point at that face again", about=[ref["body"]])
         if len(hits) > 1:
-            raise OpError(f"{len(hits)} faces of '{ref['body']}' match; reference is ambiguous", about=[ref["body"]])
+            raise OpError(f"{len(hits)} faces of '{ref['body']}' meet where you clicked. Click nearer the middle of one", about=[ref["body"]])
         return obj, hits[0], n_want
 
     def plane_from(self, spec):

@@ -269,9 +269,12 @@ const AXIS_LOCK_AXES := ["red", "green", "blue"]
 const AXIS_LOCK_PLANES := ["green/blue", "red/blue", "red/green"]
 
 
+const ARROW_AXES := {KEY_RIGHT: 0, KEY_LEFT: 1, KEY_UP: 2}      # red, green, blue (SketchUp's arrows)
+
+
 static func axis_lock_key(e: InputEventKey, state: Dictionary) -> bool:
 	"""Cycle state['lock'] and state['lock_mode'] on Right/Left/Up; true = handled."""
-	var lock: int = {KEY_RIGHT: 0, KEY_LEFT: 1, KEY_UP: 2}.get(e.keycode, -2)
+	var lock: int = ARROW_AXES.get(e.keycode, -2)
 	if lock <= -2: return false
 	var mode: String = state.get("lock_mode", "free")
 	if state.get("lock", -1) != lock or mode == "free":

@@ -96,7 +96,8 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   lock it square to red / green / blue (the axis plane tint at the pointer, "red plane (locked)" in the tip); Down sticks
   it to the face under the pointer (the face in the hover tint), so the pointer can leave the face; the same key again,
   or Esc, unlocks; a lock lasts one rectangle. After the first click an arrow stands the rectangle up through its first
-  corner (Down: back to its first plane). Inside an entered level Up is the lock, not leaving (keys.gd asks the tool
+  corner (Down: back to its first plane). One locked to an axis plane that lies on a board's face is on that board, as if
+  drawn there (`_locked_face`, said in the tip), so its pull joins (H788). Inside an entered level Up is the lock, not leaving (keys.gd asks the tool
   first). A first click a few pixels off the face you were just on starts on that face at its edge (`_keep_face`).
 - Tilt plane (`../tilt_plane.gd`, T296, H372): shared by `rect_tool.gd`, `circle_tool.gd`, `polygon_tool.gd`, and
   `line_tool.gd`. Before the first click, Tab starts "Tilt plane" (routed in `before_gui`, `keys.gd`): pick a board
@@ -190,7 +191,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   toggles mirror (I12c); arrows cycle axis lock → plane lock → free (mirroring a board: axis lock → free, since the
   lock is the mirror plane's axis and a plane lock would change nothing, T433).
   After a copy: `5x` / `*5` for an array, `/5` to spread copies; a plain number right after a move changes its
-  distance (`_amend_last_move`). Mirroring can use any face's plane (T27).
+  distance (`_amend_last_move`); an arrow first sends it along that axis, to the pointer's side (H788). Mirroring can use any face's plane (T27).
 - `rotate_tool.gd` (Q, T297, H370), SketchUp's protractor: click the centre (Move's snaps; the protractor lies on the
   face under the cursor, else the ground; Tab before the first click cycles the axis face / red / green / blue, the
   ring takes the axis's colour, graphite for a sloped face's), click the start of the angle (a snapped point, or a

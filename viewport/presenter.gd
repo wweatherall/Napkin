@@ -268,14 +268,29 @@ func tri_mesh(tris_m: PackedVector3Array, mat: Material, oriented := false) -> A
 
 
 func add_collision(mi: MeshInstance3D, meta_key: String, meta_val: String) -> void:
-	mi.create_trimesh_collision()
-	for c in mi.get_children():
-		if c is StaticBody3D:
-			c.set_meta(meta_key, meta_val)
-			c.collision_layer = 2 if meta_key == "rect_id" else 1
-			for s in c.get_children():
-				if s is CollisionShape3D and s.shape is ConcavePolygonShape3D:
-					s.shape.backface_collision = true
+	"""What the pointer picks `mi` by. Its corners are the mesh's own: create_trimesh_collision() rounds them to 0.1 mm,
+	so a pick landed off the face of any board not on a tenth, and FreeCAD found no face there (H788)."""
+	var faces := PackedVector3Array()
+	for i in mi.mesh.get_surface_count():
+		if mi.mesh.surface_get_primitive_type(i) != Mesh.PRIMITIVE_TRIANGLES: continue
+		var arrays: Array = mi.mesh.surface_get_arrays(i)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if arrays[Mesh.ARRAY_INDEX] == null:
+			faces.append_array(verts)
+		else:
+			for k in arrays[Mesh.ARRAY_INDEX]: faces.append(verts[k])
+	if faces.is_empty(): return
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
+	shape.backface_collision = true
+	var holder := CollisionShape3D.new()
+	holder.shape = shape
+	var body := StaticBody3D.new()
+	body.set_meta(meta_key, meta_val)
+	body.set_meta("faces", faces)
+	body.collision_layer = 2 if meta_key == "rect_id" else 1
+	body.add_child(holder)
+	mi.add_child(body)
 
 
 var _token_lights: Node3D

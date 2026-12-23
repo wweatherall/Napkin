@@ -785,13 +785,23 @@ class BoardRef:
     def _repeated(self):
         """(what this copy's features are in, the steps from the copy's own place into it). A copy of a repeated group's
         part can be a copy of a mirror image, then a board both in the group's Part, or of a linked board."""
-        part, steps = self.obj.LinkedObject if self.is_instance else self.obj, []
+        part, steps = self.obj, []
+
+        def through(link):
+            linked = link.LinkedObject
+            if link.TypeId == "App::Link" and link.LinkTransform and is_board_container(linked):
+                steps.append(("into", linked.Placement))     # a piece shared by linked copies keeps its own place (H788)
+            return linked
+
+        if self.is_instance:
+            part = through(part)
         if getattr(part, "TypeId", "") == "Part::Mirroring":
             while part.TypeId == "Part::Mirroring":
                 steps.append(("mirror", part.Base, part.Normal))
                 part = mirror_source_of(part)
             steps.append(("into", part.Placement))
-        part = part.LinkedObject if getattr(part, "TypeId", "") == "App::Link" else part
+        if getattr(part, "TypeId", "") == "App::Link":
+            part = through(part)
         if getattr(part, "TypeId", "").startswith("PartDesign::") and not is_board_container(part):
             part = part.getParentGeoFeatureGroup()       # a one-Body row's mirror image reads the feature its pattern repeats
         return part, steps
@@ -808,8 +818,11 @@ class BoardRef:
         dfn, steps = copy._repeated()
         if not is_board_container(dfn):
             return None, None
-        own = next((step[1] for step in steps if step[0] == "into"), App.Placement())
-        return dfn, copy.world_placement.multiply(own)
+        place = copy.world_placement
+        for step in steps:
+            if step[0] == "into":
+                place = place.multiply(step[1])
+        return dfn, place
 
     @property
     def can_fit_native_bound(self):
