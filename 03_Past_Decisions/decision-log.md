@@ -535,6 +535,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
 | T571 | Napkin freezes for about 3 seconds a frame near a board with a curved side and drawings... | Open |
 | T572 | Frame rate on screen (a preference) and in every feedback bundle, with what the slow fr... | Open |
+| T573 | Shift+A and Shift+D turn the view the wrong way round; a drawing made of lines stays be... | Open |
 
 ## Tunables
 
