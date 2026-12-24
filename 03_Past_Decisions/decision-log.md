@@ -552,7 +552,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T592 | Restore points: one idea for the six kinds of earlier version, and one wall (William, 2... | On the board (H822) |
 | T593 | Clear out what nothing uses, after proving it (efficiency review, William 2026-12-24) | On the board (H824) |
 | T594 | The follower, step 0: Untie works on every link it is offered for, every link has a nam... | On the board (H825) |
-| T595 | Fixes to our own tools from the worker feedback digest (H816) and H812's follow-ups | Open |
 | T596 | Set up William's cloud reviews (/code-review ultra) once the simplification jobs are me... | Open |
 
 ## Tunables
