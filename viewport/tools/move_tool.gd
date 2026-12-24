@@ -721,7 +721,6 @@ func commit_mirror(pp: Vector3, n: Vector3) -> void:
 	else:
 		op["replace"] = true
 		made = targets.duplicate()
-	op = ctx.document.append(op)
 	var pieces := []
 	var all := PackedVector3Array()
 	for i in targets.size():
@@ -729,7 +728,8 @@ func commit_mirror(pp: Vector3, n: Vector3) -> void:
 		all.append_array(ghost)
 		pieces.append(_board_piece(ghost, made[i]))
 	var landed := Geo.reflect_point(state.get("mir_hold", state["ref"]), pp, n)
-	ctx.view.present_draft(op, pieces, {"origin": landed, "tris": all, "is_new": copy, "bodies": made, "attach": "drafts"})
+	# The prediction goes with the action, so a redo draws it again before FreeCAD answers (H817).
+	ctx.document.append(op, {"pieces": pieces, "wave": {"origin": landed, "tris": all, "is_new": copy, "bodies": made, "attach": "drafts"}})
 	last_oid = ""
 	_end_commit()
 

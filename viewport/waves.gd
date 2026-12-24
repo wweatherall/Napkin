@@ -143,6 +143,14 @@ func end_wave(oid: String) -> void:
 	op_waves.erase(oid)
 
 
+func running_material(mi: MeshInstance3D) -> Material:
+	"""The running wave's material on this board's faces, or null when no wave runs on it."""
+	for oid in op_waves:
+		for l in op_waves[oid]["links"]:
+			if l[0] == mi: return l[2]
+	return null
+
+
 func has_wave(oid: String) -> bool:
 	return op_waves.has(oid)
 

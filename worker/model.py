@@ -1190,6 +1190,7 @@ class Model(*action_mixins()):
         from guide import JOURNAL_ONLY_OPS
         native = op["type"] not in JOURNAL_ONLY_OPS
         fit_inputs = plane_fit.refit_inputs(self) if native else None
+        tie_refs = self.face_tie_references() if native else None    # which step each tied end's face is (H817)
         # A step inserted or removed before a stepped-back board's later dress-ups renumbers their edges: hold them
         # by geometry around every native op, not in each op that can insert one (H415).
         held = self.hold_rolled_back_dressups() if native else []
@@ -1239,16 +1240,25 @@ class Model(*action_mixins()):
             fitted += later_steps.settle(self, steps)
         cut_stops, taped = [], []
         for _ in range(4):      # a face tie can read a board a tape link moves, and the other way round
-            stops = self.refresh_face_ties() + self.refresh_stopped_edges()
+            stops = self.refresh_face_ties(tie_refs) + self.refresh_stopped_edges()
             if stops:
                 self.doc.recompute()
+            before_tapes = plane_fit.refit_inputs(self) if fit_inputs else None
             tapes = self.refresh_tape_links()  # tape-measure links re-measure (links.py); it recomputes what it moves
+            if tapes and before_tapes:
+                refit = plane_fit.refit_changed(self, before_tapes)   # a tape moved a board a fit follows (H817)
+                if refit:
+                    self.doc.recompute()
+                    tapes = tapes + refit
             if stops or tapes:
                 stops += later_steps.settle(self, steps)
             cut_stops += stops
             taped += tapes
             if not tapes:
                 break
+        else:
+            print(f"WORKER {op.get('id', op['type'])}: face ties and tape links still moving after 4 rounds "
+                  f"({', '.join(sorted(set(map(str, tapes))))})", flush=True)
         if fitted or cut_stops or taped:
             changed = list(dict.fromkeys(list(changed or []) + fitted + cut_stops + taped))
         trims = self.refresh_trims()          # a fit or a tape link has moved a board that cuts others (H784)

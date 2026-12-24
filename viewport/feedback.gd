@@ -217,7 +217,7 @@ func _record_mode(entry: Dictionary, id: String) -> void:
 				entry["mode"] = "separate" if tool._separate_now() else "join"
 				entry["flipped"] = entry.mode != mode
 				if tool.state.has("edge_fit") and not tool.state.get("tie_only", false):
-					entry["fit"] = tool.FIT_MODES[tool.state.get("fit_mode", 0)]
+					entry["fit"] = tool.FIT_MODES[tool.state.edge_fit.get("fit_mode", 0)]
 			else:
 				entry["mode"] = mode
 		"move":

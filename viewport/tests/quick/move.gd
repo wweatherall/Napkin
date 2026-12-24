@@ -803,6 +803,17 @@ func _mirror_middle_with_axis_lock() -> void:
 	var bb: Array = harness._bbox(made) if made != "" else []
 	harness._ok("the tenon's copy lands at b1's other end: x -40..0", bb.size() == 6 and absf(bb[0] + 40.0) < 0.01 and absf(bb[3]) < 0.01,
 		[ids, bb, m.doc.ops.back().get("plane", {})])
+	# H817 2: redoing the mirror draws it at once, as every other move does, when its state isn't remembered.
+	var mirror_op: Dictionary = m.doc.ops.back()
+	m.undo()
+	await harness._wait_wave()
+	m.pres.board_view.clear_states()
+	m.redo()
+	harness._ok("H817: a redone mirror shows its copy before FreeCAD answers (cache miss)",
+		m.doc.ops.back().get("id", "") == mirror_op.get("id", "-") and m.pres.draft_layer.drafts.has(mirror_op.get("id", "-"))
+		and made != "" and m.pres.body_tris.has(made),
+		[mirror_op.get("id", ""), m.pres.draft_layer.drafts.keys(), made])
+	await harness._wait_wave()
 
 
 func _axis_lock_still_edges_and_faces() -> void:

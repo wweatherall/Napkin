@@ -346,6 +346,42 @@ top = lambda b: s.model.world_shape(s.model.body(b)).BoundBox.ZMax
 check('face tie after a tape: the tied end follows in the same op', not bad(s) and near(top('tall'), 100)
       and near(top('src'), 100), (bad(s), top('tall'), top('src')))
 s.close()
+# H817 7: a tape moves a board a fit follows: the fit follows in the same op, not at the next action
+s = Session(os.path.join(tmp, 'tape-fit.FCStd'), fresh=True)
+chain = box('T', (300, 0, 0), (40, 40), 60) + box('S', (500, 0, 0), (200, 40), 18) + box('D', (0, 600, 0), (80, 50), 18) \
+    + [dict(id='f1', type='fit', body='S', axis=0, target_body='T', face=dict(normal=[1, 0, 0], point=[340, 20, 30]),
+            fit_mode=0, reverse=True)]
+s.sync(chain)
+chain += [tape_edit(s, 'T', 'Constraints.Length', 'tt', dict(point=[0, 600, 18], body='D'), dict(point=[80, 600, 18], body='D'),
+                    along=[1, 0, 0])]
+s.sync(chain)
+s_left = lambda: xmin(s, 'S')
+t_right = lambda: s.model.world_shape(s.model.body('T')).BoundBox.XMax
+check('a fit to a tape-linked board: the fit meets it (fixture)', not bad(s) and near(t_right(), 380) and near(s_left(), 380),
+      (bad(s), t_right(), s_left()))
+s.sync(chain + [grow_x('D', 80, 625, 9, 20, 'gT')])
+check('a tape moves the board a fit follows: the fit follows in the same op', not bad(s) and near(t_right(), 400)
+      and near(s_left(), 400), (bad(s), t_right(), s_left()))
+# ... and on a target that isn't plain stock (a hole in it), where Napkin moves the fit's end itself
+holed = chain + [dict(id='th', type='hole', face=dict(body='T', normal=[0, 0, 1], point=[320, 20, 60]), center=[320, 20, 60],
+                      diameter=8)]
+s.sync(holed)
+check('a fit to a holed tape-linked board meets it (fixture)', not bad(s) and near(t_right(), 380) and near(s_left(), 380),
+      (bad(s), t_right(), s_left()))
+s.sync(holed + [grow_x('D', 80, 625, 9, 20, 'gH')])
+check('a tape moves a holed board a fit follows: the fit follows in the same op', not bad(s) and near(t_right(), 400)
+      and near(s_left(), 400), (bad(s), t_right(), s_left()))
+# ... and when the rounds of ties and tapes run out with something still moving, the worker log says so
+import contextlib
+import io
+heard = io.StringIO()
+s.model.refresh_tape_links = lambda: ['T']      # a tape that never settles
+with contextlib.redirect_stdout(heard):
+    s.sync(holed + [grow_x('D', 80, 625, 9, 30, 'gR')])
+del s.model.refresh_tape_links
+check('four rounds still moving are written in the worker log', 'still moving after 4 rounds (T)' in heard.getvalue(),
+      heard.getvalue()[-300:])
+s.close()
 
 # ---------- 9. challenger round 3: units through formulas, copies, groups, round boards ----------
 s = Session(os.path.join(tmp, 'tape-round3.FCStd'), fresh=True)

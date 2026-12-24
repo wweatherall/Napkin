@@ -468,6 +468,21 @@ func _two_axis_edge_inference() -> void:
 		guide.state.get("kind", "") == "on blue axis"
 		and absf(guide.state.get("point", Vector3.ZERO).x - 15.0) < 0.5
 		and absf(guide.state.get("point", Vector3.ZERO).y - 45.0) < 0.5, guide.state)
+	# H817 1: the sloped edge's square directions stick by the live Preferences, not the built-in 8 and 12 degrees.
+	# With both at 2 degrees, 6 degrees off "square to edge" lets go (with the built-in 12 it held).
+	await harness._drag_to(Vector3(75, 105, 40), 3)
+	var held_infer := Inference.infer_deg
+	var held_release := Inference.release_deg
+	Inference.infer_deg = 2.0
+	Inference.release_deg = 2.0
+	var anchor_s := harness._screen_of(Vector3(15.5, 45.5, 40), Vector2.ZERO)
+	var square_s := harness._screen_of(Vector3(75, 105, 40), Vector2.ZERO)
+	await _move_screen(anchor_s + (square_s - anchor_s).rotated(deg_to_rad(6.0)))
+	var kind_at_6: String = guide.state.get("kind", "")
+	Inference.infer_deg = held_infer
+	Inference.release_deg = held_release
+	harness._ok("H817: the sloped edge's square direction lets go past the axis-stick preference (2 degrees), not the built-in 12",
+		kind_at_6 != "square to edge", guide.state)
 	await harness._key(KEY_ESCAPE)
 
 

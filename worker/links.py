@@ -265,16 +265,16 @@ class LinkActions:
             return None
         return min(planes, key=lambda plane: abs((plane[0] - want_pt).dot(plane[1])))
 
-    def let_go_of_face(self, feat, target):
-        """H714 (I77, I125): a tie whose face is behind its end keeps the length it had and says so; the edit goes on.
-        The plain number is the feature's current Length (a stale expression value is not trusted)."""
+    def let_go_of_face(self, feat, target, why=""):
+        """H714 (I77, I125): a tie whose face is behind its end, or gone (H817), keeps the length it had and says so;
+        the edit goes on. The plain number is the feature's current Length (a stale expression value is not trusted)."""
         value = feat.Length.Value
         self.break_length_link(feat, value)
         if hasattr(feat, "SSTieLength"):
             feat.SSTieLength = value
         owner = feat.getParentGeoFeatureGroup()
         name = getattr(owner, "Label", None) or feat.Label
-        self.add_status_note(f"{name}'s end let go of {target.Label}")
+        self.add_status_note(f"{name}'s end let go of {target.Label}" + (f": {why}" if why else ""))
 
     @staticmethod
     def _behind_a_trim(feat, source):
@@ -310,31 +310,112 @@ class LinkActions:
                         tie.update(point=list(at), normal=list(facing))
                 feat.SSTies = json.dumps(data, sort_keys=True)
 
-    def refresh_face_ties(self):
-        """Keep native length expressions on the same plane after a Napkin edit: tied cuts and, since H600, tied
-        pulls (T334). The tie lives on the feature: SSTiedBoard, SSTieNormal and SSTiePoint (target-local)."""
+    def _tied_ends(self):
+        """Each tied Pad or Pocket with where it stands: (feature, target, source, factor, start, toward, behind);
+        start and toward are None when its target or source can't be read."""
         import plane_fit
-        changed = []
         # Only a native Pocket or Pad carries a tie: FreeCAD finds them by type, cheaper than every object (H468).
         tied = [o for kind in ("PartDesign::Pocket", "PartDesign::Pad") for o in self.doc.findObjects(Type=kind)
                 if getattr(o, "SSTiedBoard", "")]
         if not tied:
-            return changed
+            return
         bodies = self.bodies()
         for pocket in tied:
             target, source = bodies.get(pocket.SSTiedBoard), bodies.get(pocket.SSTieSource)
             factor = float(getattr(pocket, "SSTieFactor", 1.0) or 1.0)
-            expression = None
             _, source_placement = plane_fit._def(source)
             behind = self._behind_a_trim(pocket, source)
             if behind is not None:
                 source_placement = behind
+            start = toward = None
             if target is not None and source_placement is not None:
                 profile, local_dir = self._pd_end_dir(pocket)
                 direction = source_placement.Rotation.multVec(local_dir)
                 toward = direction if factor > 0 else -direction   # ÷-2: the end goes away from the face (T345)
                 start = source_placement.multVec(profile.Placement.Base)
-                plane = self.tie_plane(target, pocket, start, toward)
+            yield pocket, target, source, factor, start, toward, behind
+
+    def _feature_planes(self, target):
+        """Where `target`'s own Pads and Pockets of one plain length start and end, in its frame: name ->
+        (start point, end point, unit direction). A face that is one of these is followed by that step (H817)."""
+        import plane_fit
+        dfn, _ = plane_fit._def(target)
+        if dfn is None or getattr(dfn, "TypeId", "") != "PartDesign::Body":
+            return {}
+        out = {}
+        for feat in dfn.Group:
+            if feat.TypeId not in ("PartDesign::Pad", "PartDesign::Pocket") or getattr(feat, "Type", "") != "Length" \
+                    or getattr(feat, "Midplane", False):
+                continue
+            sketch, local_dir = self._pd_end_dir(feat)
+            if sketch is None:
+                continue
+            at = sketch.Placement.Base
+            out[feat.Name] = (at, at + local_dir * feat.Length.Value, local_dir)
+        return out
+
+    def face_tie_references(self):
+        """Before an action (I26b, I40, H817): for each tied end whose face is where one of its target's own steps
+        starts or ends, that step, so the end follows the step and not whichever face looks the same way afterwards:
+        feature name -> (step name or None, the face's plane in the target's frame, the target's steps then)."""
+        import plane_fit
+        refs = {}
+        for pocket, target, _, _, start, toward, _ in self._tied_ends():
+            if start is None:
+                continue
+            plane = self.tie_plane(target, pocket, start, toward)
+            if plane is None:
+                continue
+            frame = plane_fit._target_frame(target)
+            point, normal = frame.pt(plane[0]), frame.dir(plane[1])
+            steps = self._feature_planes(target)
+            refs[pocket.Name] = (next((name for name, (a, b, d) in steps.items() if abs(d.dot(normal)) > 0.9999
+                                       and any(abs((p - point).dot(normal)) <= TOL for p in (a, b))), None),
+                                 (point, normal), set(steps))
+        return refs
+
+    def _followed_plane(self, target, pocket, start, toward, ref):
+        """The face plane a tied end goes to now: (plane or None, gone). With a reference taken before the action
+        whose face was one of the target's steps, that step's plane, or a new step pushed from it (the face pushed
+        out or in); with nothing left there the face was cut away (gone). Otherwise `tie_plane`'s nearest face."""
+        import plane_fit
+        if ref is None or ref[0] is None:
+            return self.tie_plane(target, pocket, start, toward), False
+        name, (point, normal), before = ref
+        steps = self._feature_planes(target)
+        frame = plane_fit._target_frame(target)
+        wanted = []
+        if name in steps:
+            a, b, d = steps[name]
+            old_side = min((a, b), key=lambda p: abs((p - point).dot(normal)))
+            wanted.append(old_side)
+            point = point + normal * (old_side - point).dot(normal)     # the step itself may have grown or shrunk
+        wanted += [b for step, (a, b, d) in steps.items() if step not in before and abs(d.dot(normal)) > 0.9999
+                   and abs((a - point).dot(normal)) <= TOL]                 # pushed from the face this action
+        faces = plane_fit.planar_faces(target)
+        for local in wanted:      # the face where it was first: a pull off part of it leaves the end there
+            at, world_normal = plane_fit._frame_to_world(frame, local, normal)
+            for pt, n in faces:
+                if n.dot(world_normal) >= NORMAL_TOL and abs((pt - at).dot(n)) <= TOL:
+                    return (pt, n), False
+        return None, True
+
+    def refresh_face_ties(self, refs=None):
+        """Keep native length expressions on the same plane after a Napkin edit: tied cuts and, since H600, tied
+        pulls (T334). The tie lives on the feature: SSTiedBoard, SSTieNormal and SSTiePoint (target-local).
+        `refs` (`face_tie_references`, taken before the action) say which step each end's face was; one whose face
+        was cut away keeps its length and says so (I26b, I40)."""
+        import plane_fit
+        changed = []
+        for pocket, target, source, factor, start, toward, behind in self._tied_ends():
+            expression = None
+            if start is not None:
+                plane, gone = self._followed_plane(target, pocket, start, toward, (refs or {}).get(pocket.Name))
+                if gone:
+                    self.let_go_of_face(pocket, target, "its face was cut away")
+                    if source is not None:
+                        changed.extend(plane_fit.family_bodies(self, source))
+                    continue
                 if plane is not None:
                     depth = (plane[0] - start).dot(toward)
                     if depth <= TOL:

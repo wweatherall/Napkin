@@ -225,7 +225,33 @@ func run() -> void:
 
 	await _pull_and_orbit(fb, doc, m.camera_rig)
 	await _frame_rate(fb)
+	await _pull_fit_mode(fb)
 	fb.output_dir = ""
+
+
+func _pull_fit_mode(fb) -> void:
+	"""H817 4: a bug report says how a pull met a board as it was at the click: Tab to Conform says Conform."""
+	await harness._fresh("feedback_fit", harness._plank(1, Vector3.ZERO, Vector3(100, 60, 20)) + [
+		{"id": "r_post", "type": "rect", "plane": {"origin": [200, 0, 0], "normal": [0, 0, 1]}, "size": [40, 60]},
+		{"id": "nb_post", "type": "new_board", "target": {"rect": "r_post"}, "distance": 40, "body": "b2"}])
+	await harness._view(Vector3(150, 30, 15), 25, -15, 0.7)
+	await harness.get_tree().physics_frame
+	await harness._key(KEY_P)
+	await harness._drag_to(Vector3(100, 30, 10), 6)
+	await harness._press()
+	await harness._drag_to(Vector3(200, 30, 20), 6)
+	await harness._key(KEY_TAB)
+	var shown_mode: int = m.tools["push"].state.get("edge_fit", {}).get("fit_mode", -1)
+	await harness._press()
+	await harness._wait_confirm()
+	await harness._menu("feedback")
+	await harness._frames(2)
+	var bundle: String = fb.send()
+	await harness._frames(2)
+	var data = JSON.parse_string(FileAccess.get_file_as_string(bundle.path_join("input.json")))
+	var fits: Array = (data.mouse if data is Dictionary else []).filter(func(e): return e.kind == "press" and e.get("tool", "") == "push" and e.has("fit"))
+	harness._ok("H817: the bundle records a pull conformed to a board as Conform, not Touch",
+		shown_mode == 1 and not fits.is_empty() and fits.back().fit == "Conform", [shown_mode, fits.slice(-2)])
 
 
 func _frame_rate(fb) -> void:

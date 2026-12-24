@@ -73,8 +73,8 @@ func apply_context() -> void:
 			node.visible = true; node.set_meta("ss_hidden", false)
 		var inside: bool = not pres.sel.body_deleted.has(bid) and pres.sel.in_context(bid) and (not hidden or pres.sel.show_hidden)
 		var comp_sib: bool = not pres.sel.body_deleted.has(bid) and pres.sel.is_context_sibling(bid) and (not hidden or pres.sel.show_hidden)
-		if inside:
-			node.material_override = mat_hidden_ghost if hidden else null
+		if inside:	# a running wave stays on the faces, as it does on the edges (H817)
+			node.material_override = mat_hidden_ghost if hidden else pres.waves.running_material(node)
 		elif comp_sib:
 			node.material_override = pres.m.mat_sibling
 		else:

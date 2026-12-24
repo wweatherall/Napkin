@@ -300,7 +300,7 @@ func _infer_direction(screen: Vector2, anchor: Vector3, dirs: Array[Vector3], cu
 		if dir2.length() < 3.0: continue
 		var ang := rad_to_deg(dv.angle_to(dir2))
 		ang = minf(absf(ang), 180.0 - absf(ang))
-		var limit: float = PreferenceDefaults["RELEASE_DEG"] if i == current else PreferenceDefaults["INFER_DEG"]
+		var limit: float = Inference.release_deg if i == current else Inference.infer_deg
 		if ang < limit and ang < best_ang:
 			best_ang = ang
 			best = i
