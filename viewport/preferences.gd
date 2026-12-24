@@ -53,6 +53,10 @@ const DEFAULTS := {
 		"keys": false,  # tunable [left_hand.keys; Preferences]: Left-hand keys: tools under the left hand, WASD to fly the camera. (T569)
 		"overlay": "full",  # tunable [left_hand.overlay; Preferences]: The keys over the view: Full, Faint (a quiet outline in the same places; a key you press, a locked axis and the copy count show at full strength) or Off. (T569, H800)
 	},
+	# group: View
+	"view": {
+		"frame_rate": false,  # tunable [view.frame_rate; Preferences]: Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. (H803)
+	},
 	# group: Colours
 	"colours": {},  # colour overrides (key -> "#RRGGBBAA"), validated against Palette.ENTRIES (H728)
 	# group: Snapping
@@ -166,7 +170,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 	var data: Dictionary = json.data
 	var problems: Array[String] = []
 	for k in data:
-		if k != "units" and k != "tuning" and k != "slicers" and k != "ties" and k != "trim" and k != "left_hand" and k != "colours":
+		if k != "units" and k != "tuning" and k != "slicers" and k != "ties" and k != "trim" and k != "left_hand" and k != "colours" and k != "view":
 			problems.append("preferences.json: unknown section %s" % str(k))
 
 	var prev_units: Dictionary = _values["units"]
@@ -328,6 +332,22 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 					problems.append("preferences.json: left_hand %s must be true or false (got %s)" % [k, _fmt_value(v)])
 					next_left_hand[k] = prev_left_hand[k]
 
+	var prev_view: Dictionary = _values["view"]
+	var next_view: Dictionary = DEFAULTS["view"].duplicate()
+	if data.has("view"):
+		if typeof(data["view"]) != TYPE_DICTIONARY:
+			problems.append("preferences.json: view must be an object (got %s)" % _fmt_value(data["view"]))
+			next_view = prev_view.duplicate()
+		else:
+			for k in data["view"]:
+				if not DEFAULTS["view"].has(k):
+					problems.append("preferences.json: unknown view setting %s" % str(k))
+				elif typeof(data["view"][k]) == TYPE_BOOL:
+					next_view[k] = data["view"][k]
+				else:
+					problems.append("preferences.json: view %s must be true or false (got %s)" % [k, _fmt_value(data["view"][k])])
+					next_view[k] = prev_view[k]
+
 	var prev_colours: Dictionary = _values.get("colours", {})
 	var next_colours := {}
 	if data.has("colours"):
@@ -353,6 +373,9 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 		var ck: String = e["key"]
 		if str(prev_colours.get(ck, "")) != str(next_colours.get(ck, "")):
 			changed.append("colours." + ck)
+	for k in DEFAULTS["view"]:
+		if prev_view[k] != next_view[k]:
+			changed.append("view." + k)
 	for k in DEFAULTS["trim"]:
 		if _tuning_differs(k, prev_trim[k], next_trim[k]):
 			changed.append("trim." + k)
@@ -373,7 +396,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 		if _tuning_differs(k, prev_tuning[k], next_tuning[k]):
 			changed.append(k)
 
-	_values = {"slicers": next_slicers, "units": next_units, "tuning": next_tuning, "ties": next_ties, "trim": next_trim, "left_hand": next_left_hand, "colours": next_colours}
+	_values = {"slicers": next_slicers, "units": next_units, "tuning": next_tuning, "ties": next_ties, "trim": next_trim, "left_hand": next_left_hand, "view": next_view, "colours": next_colours}
 	return {
 		"values": _values.duplicate(true),
 		"problems": problems,
@@ -536,6 +559,7 @@ func write_defaults(path: String) -> Error:
 		"ties": ordered_ties,
 		"trim": _values["trim"].duplicate(),
 		"left_hand": _values["left_hand"].duplicate(),
+		"view": _values["view"].duplicate(),
 		"colours": _values.get("colours", {}).duplicate(),
 	}
 	var text := JSON.stringify(payload, "  ", false)

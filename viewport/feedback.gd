@@ -6,7 +6,7 @@ extends RefCounted
 ## position), the tip when it changed and the camera when it changed (H655), so a replay can start from any entry.
 ## Left clicks capture the tool mode before dispatch. Camera changes are also sampled independently for 10 s (H671).
 ## Opening freezes the buffers, captures the viewport screenshot before showing the dialog, and
-## Send writes note.txt, screenshot.png, input.json, state.json, ops.json, worker.log, godot.log,
+## Send writes note.txt, screenshot.png, frames.json, input.json, state.json, ops.json, worker.log, godot.log,
 ## and session_notes.json to ~/Documents/Napkin/Feedback/<YYYY-MM-DD HHMMSS>/.
 ## Entry points: bind_ui, record_input, record_rejection, open, cancel, send, is_open.
 
@@ -32,6 +32,7 @@ var _ui
 var _rejections
 var _pick_fn: Callable
 var _say_status_fn: Callable
+var _frames          # frame_meter.gd: frame times (H803)
 var _pres            # the presenter: the snap marker's kind (H655)
 var _rig             # the camera rig: target, yaw, pitch, dist (H655)
 var _tools: Dictionary
@@ -87,7 +88,8 @@ func _init(main, doc, sel, measure, worker, ui, rejections, pick_fn: Callable, s
 	_initial_mismatch_lines = _count_mismatch_lines()
 
 
-func bind_ui(root: Control) -> void:
+func bind_ui(root: Control, frames = null) -> void:
+	_frames = frames
 	_ui_root = root
 	_tools = m.tools
 	if _rig != null:
@@ -301,12 +303,15 @@ func open() -> void:
 		return
 	_open = true
 	var open_ms := Time.get_ticks_msec()
+	var frame_times: Dictionary = {} if _frames == null else _frames.snapshot()    # before the screenshot costs anything
+	if _frames != null: _frames.skip()
 	var img: Image = null
 	var vp: Viewport = m.get_viewport()
 	if vp != null and vp.get_texture() != null:
 		img = vp.get_texture().get_image()
 	_snapshot = {
 		"open_ms": open_ms,
+		"frames": frame_times,
 		"camera": _camera_path(open_ms),
 		"keys": _ordered_recent(_keys, _key_head, _key_count, open_ms),
 		"mouse": _changes_only(_ordered_recent(_mouse, _mouse_head, _mouse_count, open_ms)),
@@ -360,6 +365,7 @@ func send() -> String:
 	if not _open: return ""
 	var note := _text.text if _text != null else ""
 	var send_ms := Time.get_ticks_msec()
+	if _frames != null: _frames.skip()      # writing the bundle is not a slow frame
 	var bundle_dir := _next_bundle_dir()
 	if bundle_dir.is_empty():
 		cancel()
@@ -377,6 +383,7 @@ func send() -> String:
 		"mouse": _relative_times(_snapshot.get("mouse", []), send_ms),
 	}
 	_write_text(bundle_dir.path_join("input.json"), JSON.stringify(input_data))
+	_write_text(bundle_dir.path_join("frames.json"), JSON.stringify(_frames_before_send(send_ms)))
 	_write_json(bundle_dir.path_join("state.json"), _snapshot.get("state", {}))
 	_write_json(bundle_dir.path_join("ops.json"), {
 		"total_ops": int(_snapshot.get("total_ops", 0)),
@@ -404,6 +411,15 @@ func send() -> String:
 	if _say_status_fn.is_valid():
 		_say_status_fn.call("Saved feedback to " + shown)
 	return bundle_dir
+
+
+func _frames_before_send(send_ms: int) -> Dictionary:
+	"""The frames taken when the box opened, their times moved to count from Send like input.json's."""
+	var shift := int(_snapshot.get("open_ms", send_ms)) - send_ms
+	var data: Dictionary = _snapshot.get("frames", {})
+	for f in data.get("frames", []): f[0] += shift
+	for s in data.get("slow", []): s["t_ms"] += shift
+	return data
 
 
 func _ensure_dialog() -> void:
@@ -501,7 +517,7 @@ func _ensure_dialog() -> void:
 	_info_label = Label.new()
 	_info_label.theme_type_variation = "Quiet"
 	_info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info_label.text = "Saves locally to ~/Documents/Napkin/Feedback/: your note, screenshot, recent keys and mouse, model state, the journal, logs, and any rejections or mismatches. Nothing leaves this Mac."
+	_info_label.text = "Saves locally to ~/Documents/Napkin/Feedback/: your note, screenshot, recent keys, mouse and frame times, model state, the journal, logs, and any rejections or mismatches. Nothing leaves this Mac."
 	col.add_child(_info_label)
 
 	var actions := HBoxContainer.new()

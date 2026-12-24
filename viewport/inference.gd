@@ -65,6 +65,7 @@ var cam: Camera3D
 var world: World3D                                  # the physics world the boards' collisions are in
 var pres                                            # presenter.gd: body_verts, body_edges, rects (read only)
 var sel                                             # selection.gd: is_hidden
+var frames                                          # frame_meter.gd: what snapping costs a frame (H803)
 var grid_enabled: Callable = func() -> bool: return true    # the window's grid toggle
 var snap_held: Callable = func() -> bool: return Input.is_key_pressed(NO_SNAP_KEY)   # the held "no snapping" key
 var _curved_cache := {}                             # bid -> {"segs": PackedVector3Array, "curved": Dictionary}
@@ -196,6 +197,13 @@ func _surface_step(p: Dictionary) -> float:
 
 
 func snap(p: Dictionary, screen: Vector2) -> Dictionary:
+	if frames != null: frames.start("snap")
+	var out := _snap(p, screen)
+	if frames != null: frames.stop("snap")
+	return out
+
+
+func _snap(p: Dictionary, screen: Vector2) -> Dictionary:
 	"""Snap on the picked face or drawing plane using one screen-space scorer across all visible providers.
 	Visible guides can also be picked against open space."""
 	if snap_held.call(): return p

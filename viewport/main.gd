@@ -45,6 +45,7 @@ var new_board := false       # a shape pulled off a face makes a component (A49)
 # The measurements box (typed values, `typing`, lengths FreeCAD is working out) lives in measure_box.gd (T75);
 # tools and tests write m.measure.vcb; `apply_vcb()` stays.
 var measure = load("res://measure_box.gd").new()
+var frames = load("res://frame_meter.gd").new(func() -> String: return tool)    # frame times, for the status bar and feedback (H803)
 func apply_vcb() -> void: measure.apply()
 
 
@@ -78,6 +79,7 @@ func _make_presenter() -> void:
 	pres.name = "Presenter"
 	pres.m = self
 	pres.sel = sel
+	pres.frames = frames
 	pres.appearance = appearance
 	pres.document = doc
 	pres.grid.current_units = current_units
@@ -223,12 +225,15 @@ func _ready() -> void:
 	ui.make_ui(doc, restore_history, measure, mat_draft.albedo_color,
 		_history_affected, pres.history_pictures.history_picture, status_label, status.create_bar(), pres.lines)
 	status.working_changed.connect(ui.show_export_working)
+	frames.connect_tree(get_tree())
+	frames.attach(ui_saved.get_parent())
+	live_prefs.frames = frames
 	var global_history = ui.model_history_panel
 	files.open_completed.connect(global_history.invalidate)
 	doc.project_written.connect(files.on_project_written)
 	global_history.redo_chosen.connect(_redo_history_choice)
 	pres.history_pictures.history_picture_changed.connect(global_history.picture_changed)
-	feedback.bind_ui(ui.root)
+	feedback.bind_ui(ui.root, frames)
 	menus.bind_feedback(feedback.open)
 	menus.bind_zoom(camera_rig.zoom_to_fit)
 	menus.make_menus()
@@ -477,6 +482,7 @@ var tool_ctx                        # tool_context.gd: what every tool may use (
 func _make_tools() -> void:
 	"""Every tool in tools/ that declares a TOOL (tool_registry.gd): adding a tool needs no edit here."""
 	infer = Inference.new()
+	infer.frames = frames
 	infer.cam = cam
 	infer.world = get_world_3d()
 	infer.pres = pres
@@ -614,15 +620,19 @@ func _arm_tape() -> void:
 
 func tool_move(screen: Vector2) -> void:
 	if not measure.length_pending.is_empty(): return
+	frames.start("hover")
 	tools[tool].mouse_moved(screen)
 	_show_siblings(pick(screen).get("body", ""))
 	_update_tip(screen)
+	frames.stop("hover")
 
 
 func tool_click(screen: Vector2) -> void:
 	if tool != "move": tools["move"].last_oid = ""
 	var before := [sel.context, doc.ops.size(), sel.selection.duplicate()]
+	frames.start("click")
 	tools[tool].click(screen)
+	frames.stop("click")
 	# A click the tool didn't use (nothing started, made or picked), outside the entered level, leaves it as Esc does
 	# (T433). A drawing tool's click on empty space starts drawing, so it stays inside; Select has its own rule.
 	if tool != "select" and sel.context != "" and before == [sel.context, doc.ops.size(), sel.selection] \
@@ -849,6 +859,7 @@ func _on_hello(resp: Dictionary) -> void:
 
 
 func _on_answered(resp: Dictionary) -> void:
+	frames.start("mesh")
 	var is_reload: bool = resp.get("cmd", "") == "reload"
 	var result: Dictionary = resp if is_reload else resp.result
 	if is_reload:
@@ -873,6 +884,7 @@ func _on_answered(resp: Dictionary) -> void:
 		properties.on_sync_applied(result)
 		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note)
 	sel.update_level_paths(result.get("level_paths", {}))
+	frames.stop("mesh")
 
 
 # ---------------- the frame & rejections (rejections.gd) ----------------
@@ -919,7 +931,9 @@ func _process(delta: float) -> void:
 			held_resp = {}
 			r["_released"] = true
 			client.dispatch_reply(r)
+	frames.start("waves")
 	pres.step_waves(delta)
+	frames.stop("waves")
 	if LeftHand.keys_enabled:
 		_layout_poll_t += delta
 		if _layout_poll_t >= 0.5:
@@ -936,7 +950,9 @@ func _process(delta: float) -> void:
 				if not (camera_rig.orbiting or camera_rig.panning or menus.trim_panel_open()) and ui.is_over_view(_cursor_pos()):
 					tool_move(_cursor_pos())
 		if ui != null and ui.key_overlay != null:
+			frames.start("overlay")
 			ui.key_overlay.refresh()
+			frames.stop("overlay")
 	elif camera_rig.is_flying():
 		camera_rig.stop_fly()
 
@@ -1122,6 +1138,7 @@ func _sync_overlay_key(e: InputEventKey) -> void:
 
 
 func _input(e: InputEvent) -> void:
+	frames.begin()                   # a frame's time starts at its first work (H803)
 	if fx_test and e.device != TEST_GESTURE_DEVICE and (e is InputEventPanGesture or e is InputEventMagnifyGesture):
 		get_viewport().set_input_as_handled()
 		return

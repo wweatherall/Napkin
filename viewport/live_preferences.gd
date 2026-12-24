@@ -22,6 +22,7 @@ const PREFERENCES_KEY := KEY_MASK_META | KEY_COMMA
 
 var m                               # main.gd: test_mode, doc, measure, camera_rig, add_child, _say_status
 var preferences_path := PREFERENCES_PATH
+var frames                          # frame_meter.gd: the status bar's frame rate (H803)
 var prefs := Preferences.new()
 var _prefs_timer: Timer
 var _startup_prefs_problem := ""
@@ -108,6 +109,8 @@ func _apply_preferences(values: Dictionary) -> void:
 			m.camera_rig.stop_fly()
 		if m != null and m.has_method("refresh_left_hand"):
 			m.refresh_left_hand()
+	if typeof(values.get("view")) == TYPE_DICTIONARY and frames != null:
+		frames.show_figure(bool(values["view"].get("frame_rate", false)))
 	if typeof(values.get("colours")) == TYPE_DICTIONARY:
 		Palette.apply(values["colours"])
 		if m != null and m.has_method("apply_palette"):
@@ -147,6 +150,8 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 			parts.append("left-hand keys %s" % ("on" if LeftHand.keys_enabled else "off"))
 		elif k == "left_hand.overlay":
 			parts.append("key overlay %s" % LeftHand.overlay_mode)
+		elif k == "view.frame_rate":
+			parts.append("frame rate %s" % ("shown" if prefs.values().view.frame_rate else "hidden"))
 		elif k.begins_with("colours."):
 			parts.append(k.substr(8))
 		elif k == "units.hyphens":

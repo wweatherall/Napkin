@@ -41,6 +41,7 @@ var _guide_steps := PackedFloat32Array()   # H525: the guide dashes' levels (mod
 var _guide_fades := PackedFloat32Array()
 var m                               # main.gd
 var sel                             # selection.gd: what to highlight, ghost and hide
+var frames               # frame_meter.gd: what the surface grid costs a frame (H803)
 var appearance: Appearance
 var document: Document
 var bodies_root: Node3D
@@ -411,6 +412,7 @@ func curved_grid_shown() -> bool:
 
 
 func show_marker(p: Dictionary) -> void:
+	if frames != null: frames.start("grid")
 	marker_snap = p.get("snap", "")
 	m.marker.visible = p.get("hit", false)
 	if m.marker.visible and p.has("frame"):
@@ -422,6 +424,7 @@ func show_marker(p: Dictionary) -> void:
 			grid.show_surface(p["point"], p["normal"], p.get("grid_step", _Inference.grid))   # H526
 		else:
 			grid.hide_surface()
+	if frames != null: frames.stop("grid")
 	if m.marker.visible:
 		m.marker.position = Geo.m2g(p["point"])
 		if marker_snap == "centre":

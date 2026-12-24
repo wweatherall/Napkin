@@ -58,7 +58,7 @@ func run() -> void:
 	await harness._frames(1)
 	harness._ok("Send closes the box and returns a bundle folder", not m.feedback.is_open() and bundle_dir != "" and DirAccess.dir_exists_absolute(bundle_dir), bundle_dir)
 
-	var expected_files := ["note.txt", "screenshot.png", "input.json", "state.json", "ops.json", "worker.log", "godot.log", "session_notes.json"]
+	var expected_files := ["note.txt", "screenshot.png", "frames.json", "input.json", "state.json", "ops.json", "worker.log", "godot.log", "session_notes.json"]
 	var missing := expected_files.filter(func(f): return not FileAccess.file_exists(bundle_dir.path_join(f)))
 	harness._ok("every bundle file is written", missing.is_empty(), missing)
 
@@ -224,7 +224,54 @@ func run() -> void:
 		replay_rc == 0 and bounds_ok, [replay_rc, replayed_boards.size(), live_boards.size()])
 
 	await _pull_and_orbit(fb, doc, m.camera_rig)
+	await _frame_rate(fb)
 	fb.output_dir = ""
+
+
+func _frame_rate(fb) -> void:
+	"""H803: a slow frame made on purpose is in frames.json with its cause; the meter keeps no idle window awake."""
+	var meter = m.frames
+	m.live_prefs._apply_preferences({"view": {"frame_rate": true}})
+	harness._ok("H803: the preference shows the figure in the status bar", meter.label.is_visible_in_tree())
+	# A real frame made slow: 150 ms of "snap" inside one iteration that draws.
+	await harness._frames(2)
+	await harness.get_tree().process_frame
+	meter.start("snap")
+	OS.delay_msec(150)
+	meter.stop("snap")
+	m.ui_hint.queue_redraw()
+	await RenderingServer.frame_post_draw
+	await harness._frames(2)
+	meter.update_figure()
+	var shown: String = meter.label.text
+	await harness._shot("frame_rate_status")
+	var slow_before: int = meter.snapshot().slow.size()
+	await harness._menu("feedback")
+	await harness._frames(2)
+	OS.delay_msec(200)          # typing a note and writing the bundle are the box's own time
+	var bundle: String = fb.send()
+	await harness._frames(3)
+	var data = JSON.parse_string(FileAccess.get_file_as_string(bundle.path_join("frames.json")))
+	var slow: Array = data.slow if data is Dictionary else []
+	var made: Array = slow.filter(func(s): return s.doing.get("snap", 0.0) >= 149.0)
+	harness._ok("H803: the slow frame is in frames.json with its cause, tool and time before Send",
+		made.size() == 1 and made[0].ms >= 149.0 and made[0].t_ms < 0 and made[0].tool != "" and data.frames.size() > 10, slow)
+	harness._ok("H803: the figure names it", shown.contains(" fps · slowest ") and int(shown.get_slice("slowest ", 1)) >= 149, shown)
+	var after: Array = meter.snapshot().slow.slice(slow_before)
+	harness._ok("H803: opening and sending the feedback box is not a slow frame", after.is_empty(), after)
+	# Idle, as the app runs it (test mode otherwise draws every iteration).
+	OS.low_processor_usage_mode = true
+	var drawn := [0]
+	var count := func() -> void: drawn[0] += 1
+	await harness.get_tree().create_timer(1.6, true, false, true).timeout
+	RenderingServer.frame_post_draw.connect(count)
+	await harness.get_tree().create_timer(1.6, true, false, true).timeout
+	RenderingServer.frame_post_draw.disconnect(count)
+	OS.low_processor_usage_mode = false
+	harness._ok("H803: an idle window draws nothing with the meter on, and says idle",
+		drawn[0] == 0 and meter.label.text == "idle", [drawn[0], meter.label.text])
+	m.live_prefs._apply_preferences({"view": {"frame_rate": false}})
+	harness._ok("H803: and off again", not meter.label.visible)
 
 
 func _pull_and_orbit(fb, doc, rig) -> void:

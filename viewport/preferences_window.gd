@@ -117,7 +117,7 @@ func _row(entry: Dictionary) -> Control:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	var label := Label.new()
-	label.text = entry["key"]
+	label.text = "Show frame rate" if id == "view.frame_rate" else entry["key"]
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(label)
 	var editor := _editor(id, entry)
