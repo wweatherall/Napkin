@@ -438,8 +438,7 @@ def _overall_dimensions(bounds):
     ]
 
 
-def _inspect_group(model, body, group, names):
-    from plane_fit import snapshot
+def _inspect_group(model, body, group, names, snapshot):
     members = [model.body(b) for b in group['members']]
     count = len(members)
     kind = group['kind']
@@ -936,10 +935,14 @@ def _shape_reference(obj):
         return False
 
 
-def inspect(model, body, group=None, *, applied=()):
+def inspect(model, body, group=None, *, applied=(), frames=None):
+    """The Properties panel's snapshot of one piece or group. `frames` is the session's `frame_cache`: the board
+    snapshots export already keeps (H811), only read here."""
+    from plane_fit import cached_snapshot, snapshot as fresh
+    snapshot = fresh if frames is None else lambda board: cached_snapshot(board, frames)
     names = ModelNames(model, applied)
     if group is not None:
-        return _inspect_group(model, body, group, names)
+        return _inspect_group(model, body, group, names, snapshot)
     if body not in names.bodies and (drawing := names.drawings.get(body)) is not None:
         values = PanelValues(model)
         if not model.editable_drawing(body):
@@ -959,7 +962,6 @@ def inspect(model, body, group=None, *, applied=()):
         if summary_text and fields:
             drawing_section.update(summary=summary_text, summary_mm=summary_mm)
         return dict(body=body, summary=summary, boards={}, objects=[], references=[])
-    from plane_fit import snapshot
     boards = {key: info for key, obj in names.bodies.items() if (info := snapshot(obj))}
     objs = related(model, body)
     summary = _summary(model, body, boards, objs)

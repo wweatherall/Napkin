@@ -541,7 +541,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T577 | Astra's looks (William, 2026-12-24): carved shading on mouldings, quieter axes, an empt... | Open |
 | T578 | Astra's motion (William, 2026-12-24): hover light spreads from the pointer and selectin... | On the board (H809) |
 | T579 | Snap only to boards near the pointer, and one owner for a board's face regions (efficie... | On the board (H810) |
-| T580 | Saves, projects and Properties stop working the same thing out twice: Plans page, row c... | On the board (H811) |
+| T580 | Saves, projects and Properties stop working the same thing out twice: Plans page, row c... | Open |
 | T581 | Prove a change faster: merges see what changed, test data mapped to its tests, held ans... | Open |
 | T582 | FreeCAD rebuilds only the dress-up being put back, and ties read the board list once a ... | On the board (H813) |
 | T583 | Quicker crossing shapes, typed fillets and Rotate, and three suspected bugs: Guide's ax... | On the board (H814) |

@@ -421,14 +421,15 @@ def checkpoint_from_delta(zin, delta, want_manifest_sha):
         return None
 
 
-def content_sha256(fcstd_path):
-    """Hash of the .FCStd zip's contents excluding Napkin's additions (`napkin_extra`) and NapkinContentSha256."""
+def content_sha256(fcstd_path, doc_xml=None):
+    """Hash of the .FCStd zip's contents excluding Napkin's additions (`napkin_extra`) and NapkinContentSha256.
+    `doc_xml` stands in for the file's Document.xml, for one about to be written."""
     h = hashlib.sha256()
     with zipfile.ZipFile(fcstd_path, "r") as z:
         for name in sorted(z.namelist()):
             if napkin_extra(name):
                 continue
-            data = z.read(name)
+            data = doc_xml if name == "Document.xml" and doc_xml is not None else z.read(name)
             if name == "Document.xml":
                 data = _strip_content_sha_from_xml(data)
             h.update(name.encode("utf-8") + b"\0" + str(len(data)).encode("ascii") + b"\0" + data)
@@ -436,19 +437,23 @@ def content_sha256(fcstd_path):
 
 
 def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkpoints=None, branch_files=None,
-                   kept=None):
+                   kept=None, pages_on=()):
     """Inject NapkinContentSha256, GuiDocument.xml, and optional NapkinFloor.FCStd and checkpoints into a saved .FCStd.
     `checkpoints`: [(ops, FreeCAD's bytes, manifest)], each stored as a delta against this file (`checkpoint_delta`).
     `kept`: {member: bytes} of Napkin's additions to carry over as they are (`write_meta_journal`). Checkpoints are
-    already zips, so they are stored, not compressed again."""
-    csha = content_sha256(fcstd_path)
+    already zips, so they are stored, not compressed again. `pages_on`: drawing pages the file says are kept up to
+    date, so FreeCAD redraws them; the live document never says so, which would redraw them at every save (H811)."""
+    with zipfile.ZipFile(fcstd_path, "r") as z:
+        doc_bytes = z.read("Document.xml")
+    if pages_on:
+        doc_bytes = _keep_updated(doc_bytes, pages_on)
+    csha = content_sha256(fcstd_path, doc_bytes)
     tmp_zip = fcstd_path + ".zip"
     try:
         with zipfile.ZipFile(fcstd_path, "r") as zin, zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as zout:
             names = zin.namelist()
             # Before the copy below: writestr(item) moves each ZipInfo's offsets to the new zip's.
             shared = _shared_members(zin) if checkpoints else None
-            doc_bytes = zin.read("Document.xml")
             root = ET.fromstring(doc_bytes)
             meta_map = root.find("./Properties/Property[@name='Meta']/Map")
             if meta_map is not None:
@@ -490,6 +495,19 @@ def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkp
             except OSError:
                 pass
         raise
+
+
+def _keep_updated(doc_xml_bytes, pages):
+    """Document.xml with each of these drawing pages' KeepUpdated on, and not left waiting for a recompute: what
+    saving with the flag on writes, without the redraw."""
+    root = ET.fromstring(doc_xml_bytes)
+    for obj in root.findall("./Objects/Object"):
+        if obj.get("name") in pages:
+            obj.attrib.pop("Touched", None)
+    for obj in root.findall("./ObjectData/Object"):
+        if obj.get("name") in pages:
+            obj.find("./Properties/Property[@name='KeepUpdated']/Bool").set("value", "true")
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
 def atomic_json(path, data):
@@ -1988,20 +2006,14 @@ class Session:
             expected_sig = self.file_sig if self.file_sig is not None else self.disk_sig()
         box = visible_box(self.model)
         self.doc.Label = self._doc_label()
-        pages = self.doc.findObjects("TechDraw::DrawPage")
-        try:
-            for page in pages:
-                page.KeepUpdated = True
-            with no_backups():
-                self.doc.saveCopy(tmp)
-        finally:
-            for page in pages:
-                page.KeepUpdated = False
+        with no_backups():
+            self.doc.saveCopy(tmp)
         with open(tmp, "rb") as raw:
             data = raw.read() if os.fstat(raw.fileno()).st_size <= AUTOSAVE_BYTES else None
         floor_bytes = self._floor_bytes if self.floor_copy is not None else None
         finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes, box=box, checkpoints=checkpoints,
-                       branch_files=self.branch_files)
+                       branch_files=self.branch_files,
+                       pages_on=[page.Name for page in self.doc.findObjects("TechDraw::DrawPage")])
         # Read after the rename, through the descriptor for the exact file we wrote. FreeCAD can also save here.
         with open(tmp, "rb") as saved:
             if self.disk_sig() != expected_sig:

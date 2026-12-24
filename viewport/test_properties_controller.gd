@@ -39,17 +39,24 @@ func _run() -> void:
 
 	selection.set_selection(["b1"])
 	selection.set_selection(["b2"])
-	selection.set_selection(["b1"])
-	_check("each selection sends a properties request", _sent.size() == 3)
-	if _sent.size() == 3:
-		var earlier := _sent[0]
-		var current := _sent[2]
-		_check("returning to the same board gives it a new request at the same document sequence",
-			earlier.body == current.body and earlier.seq == current.seq and earlier.request_id != current.request_id)
+	selection.set_selection(["b3"])
+	_check("one properties request is out at a time", _sent.size() == 1 and _sent[0].body == "b1")
+	if _sent.size() == 1:
+		document.requests.on_reply(_reply(_sent[0], "Earlier snapshot"))
+		_check("the answer to a selection since left is not shown, and the last one's request goes",
+			not controller.has_current_snapshot() and panel.data.is_empty()
+			and panel.status.text == "Reading properties…" and _sent.size() == 2 and _sent.back().body == "b3")
+		selection.set_selection(["b2"])
+		selection.set_selection(["b3"])
+		_check("asking again for the board already being read sends nothing", _sent.size() == 2)
+		selection.set_selection(["b2"])
+		selection.set_selection(["b1"])
+		var earlier := _sent[1]
 		document.requests.on_reply(_reply(earlier, "Earlier snapshot"))
 		_check("delayed reply for the earlier selection leaves the panel waiting",
 			not controller.has_current_snapshot() and panel.data.is_empty()
-			and panel.status.text == "Reading properties…")
+			and panel.status.text == "Reading properties…" and _sent.size() == 3 and _sent.back().body == "b1")
+		var current: Dictionary = _sent.back()
 		var tree := document.model_history_tree
 		tree.append({"id": "pp1", "type": "push_pull", "target": {"face": {"body": "b1"}}})
 		tree.append({"id": "pp2", "type": "push_pull", "target": {"face": {"body": "b2"}}})
@@ -89,6 +96,12 @@ func _run() -> void:
 	var pos_len = panel.values_box.find_child("value_shape_length", true, false)
 	_check("rectangular board shows read-only shape position without duplicating main dimensions",
 		pos_x != null and not pos_x.editable and pos_x.get_node_or_null("dashed") != null and pos_len == null)
+
+	var closed_rows := panel.fields.get_child_count()
+	panel.native_toggle.button_pressed = true
+	_check("the native properties section builds its rows when it is opened, not before (H811)",
+		closed_rows == 0 and panel.fields.get_child_count() > 0 and panel.object_picker.item_count == 1)
+	panel.native_toggle.button_pressed = false
 
 	selection.set_selection(["loose_rect"])
 	var loose_req: Dictionary = _sent.back()

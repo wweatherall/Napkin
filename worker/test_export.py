@@ -167,6 +167,7 @@ def native_plans():
     s.close()
     native = App.openDocument(str(path))
     assert native.Plans.KeepUpdated and any(v.Label == "Carpenter's dimension" for v in native.Plans.Views)
+    assert len(native.Plans.Views) == 8 and "Touched" not in native.Plans.State, native.Plans.State
     # Emulate the state the native editor opened, including its property normalization.
     edited = Path(tmp, "outside.FCStd")
     native.saveCopy(str(edited))

@@ -174,7 +174,7 @@ Notes under the table:
 - `freecadcmd` ignores `sitecustomize.py` on `PYTHONPATH`. Trace child processes with the `FREECAD` wrapper in `tools/line_trace.py`, which `worker/test_link.py` honours.
 - When a script raises, `freecadcmd` runs it a second time: a crashed test shows every check twice, and the second
   pass trips over the first one's files. Read the first error.
-- Plans in FreeCAD (I106) keeps native pages in the model. KeepUpdated is off in the worker, on around saveCopy without a recompute, and on when the startup macro opens the page. Rebuilds preserve native drawing property streams. A native outside save is stored in the file as a restorable history branch. Page-only edits also update the current drawing graph.
+- Plans in FreeCAD (I106) keeps native pages in the model. KeepUpdated is off in the worker (turning it on redraws the page), written on into the saved Document.xml (H811), and on when the startup macro opens the page. Rebuilds preserve native drawing property streams. A native outside save is stored in the file as a restorable history branch. Page-only edits also update the current drawing graph.
 - Removing a TechDraw page also removes its views and template (1.1.4); removing an already-deleted object then
   crashes FreeCAD with a bus error (the worker just dies). Remove by name, views first, and check
   `doc.getObject(name)` before each removal (`remove_drawing_pages`).

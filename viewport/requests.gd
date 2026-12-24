@@ -20,6 +20,8 @@ var clock: Callable = Time.get_ticks_msec   # msec; a recording runs on its vide
 var sent_at := {}                   # sync seq -> clock msec
 var _last_ask := 0                  # the latest ask's `request_id`
 var asked := {}                     # slot (the cmd, or the number of an ask that stands beside others) -> the ask still wanted
+var _inspecting := {}               # the inspect_properties out on the link, if any: FreeCAD works one out at a time (H811).
+									# Kept apart from `asked`, which drops an ask whose reply is still to come.
 
 ## Whether an ask is about the model as it stands: then it carries the model and `seq`, waits for the resync after a
 ## reconnect, and is answered only while nothing is on its way to FreeCAD. The others don't depend on the model.
@@ -64,9 +66,14 @@ func ask(cmd: String, fields: Dictionary, then: Callable, beside := false) -> in
 	assert(ABOUT_THE_MODEL.has(cmd), "requests.ask: %s is not an ask" % cmd)
 	_last_ask += 1
 	var slot = _last_ask if beside else cmd
-	asked[slot] = {"request_id": _last_ask, "cmd": cmd, "fields": fields, "then": then, "model": _doc.model_path, "sent": false}
-	if _doc.client.connected: _send_ask(asked[slot])
-	return _last_ask
+	var entry := {"request_id": _last_ask, "cmd": cmd, "fields": fields, "then": then, "model": _doc.model_path, "sent": false}
+	asked[slot] = entry
+	if cmd == "inspect_properties" and not _inspecting.is_empty():
+		# The same question as the one out, at the same state: its reply answers this ask. Another waits its turn.
+		if _inspecting.fields == fields and _inspecting.seq == seq and _inspecting.model == entry.model:
+			entry.merge({"request_id": _inspecting.request_id, "seq": seq, "sent": true}, true)
+	elif _doc.client.connected: _send_ask(entry)
+	return entry.request_id
 
 
 func _send_ask(entry: Dictionary) -> void:
@@ -74,6 +81,7 @@ func _send_ask(entry: Dictionary) -> void:
 	entry["seq"] = seq
 	var msg := {"cmd": entry.cmd, "request_id": entry.request_id}
 	if ABOUT_THE_MODEL[entry.cmd]: msg.merge({"model": entry.model, "seq": seq})
+	if entry.cmd == "inspect_properties": _inspecting = entry.duplicate()
 	_doc.client.send(msg.merged(entry.fields))
 
 
@@ -81,12 +89,17 @@ func on_reply(resp: Dictionary) -> void:
 	"""Hand an ask's reply to what waits for it. The reply ends the ask whether or not it counts: no other is coming."""
 	var id = resp.get("request_id")
 	if typeof(id) not in [TYPE_INT, TYPE_FLOAT]: return
+	var freed: bool = not _inspecting.is_empty() and _inspecting.request_id == id
+	if freed: _inspecting = {}
 	for slot in asked:
 		var entry: Dictionary = asked[slot]
 		if entry.request_id != id: continue
 		asked.erase(slot)
 		entry.then.call(resp, _counts(entry, resp))
-		return
+		break
+	# The last selection's ask, if one waited. While FreeCAD is catching up it stays: idle asks again.
+	var next: Dictionary = asked.get("inspect_properties", {})
+	if freed and _inspecting.is_empty() and not next.is_empty() and not next.sent and not _doc.busy(): _send_ask(next)
 
 
 func _counts(entry: Dictionary, resp: Dictionary) -> bool:
@@ -111,6 +124,7 @@ func link_lost() -> void:
 	"""No reply is coming over the dropped link: its asks wait to go again. Units don't: measure_box.gd remembers a
 	choice until it is saved, and knows when it may be sent."""
 	asked.erase("set_units")
+	_inspecting = {}
 	for slot in asked: asked[slot].sent = false
 
 
@@ -130,6 +144,7 @@ func forget() -> void:
 	awaiting.erase("reload")
 	awaiting.erase("keep_mine")
 	asked.clear()
+	_inspecting = {}
 
 
 func current(cmd: String, resp: Dictionary) -> bool:

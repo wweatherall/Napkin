@@ -879,13 +879,20 @@ class BoardRef:
             return "after_pattern"
         return "stack" if self.outside_scope is not None else None
 
+    def _station_base(self):
+        """The shape a station's copy is made of, unplaced, and whether it is a feature's own handle."""
+        obj = self.obj
+        dfn = obj.LinkedObject
+        tip = obj.arr.BaseFeature if row_kind(obj.arr) == "linear" else single_board_tip(dfn)
+        if tip is not None and not tip.Shape.isNull():
+            return tip.Shape, True
+        return Part.getShape(dfn), False
+
     def upstream_shape(self):
         """Evaluated world shape of this single board/station beneath any outside stack."""
         obj = self.obj
         if isinstance(obj, ArrayMember):
-            dfn = obj.LinkedObject
-            tip = obj.arr.BaseFeature if row_kind(obj.arr) == "linear" else single_board_tip(dfn)
-            base = tip.Shape if tip is not None and not tip.Shape.isNull() else Part.getShape(dfn)
+            base = self._station_base()[0]
             if base is None or base.isNull():
                 return Part.Shape()
             shape = base.copy()
@@ -901,18 +908,50 @@ class BoardRef:
             shape = self.upstream_shape()
             outside = outside_tip(obj.arr)
             if outside is not None:
-                return _outside_member_shape(shape, outside, others)
+                return self._kept_overlap(shape, outside, others)
             if self.is_pattern_station:
                 body = self.row_host
                 if (body is not None and body.Tip is not obj.arr and not body.Shape.isNull()
                         and (self.is_linear_station or any(getattr(f, "SSOutsideTarget", "") for f in body.Group))):
-                    return _outside_member_shape(shape, body)
+                    return self._kept_overlap(shape, body, list)
             return shape
         shape = native_world_shape(obj)
         scope = outside_scope_of(obj) if getattr(obj, "SSRole", "") == "body" else None
         if scope is not None and (tip := outside_tip(scope)) is not None:
             return _outside_member_shape(shape, tip, others)
         return shape
+
+    def _overlap_inputs(self, tip):
+        """(shape handles, placements) that are all a station's overlap search reads: its own copy and its
+        neighbours', and the step made from outside. None when one of them can't be told apart by its handle."""
+        obj = self.obj
+        if getattr(tip, "SSRole", "") == "body" and (scope := outside_scope_of(tip)) is not None \
+                and outside_tip(scope) is not None:
+            return None
+        shapes, places = [tip.Shape], [parent_placement(tip)]
+        for other in [obj, *beside(obj)]:
+            base, held = BoardRef(self._model, other)._station_base()
+            if not held:
+                return None
+            shapes.append(base)
+            places.append(other.Placement)
+        return shapes, [(*p.Base, *p.Rotation.Q) for p in places]
+
+    def _kept_overlap(self, shape, tip, others):
+        """`_outside_member_shape` for a copy in a row, kept on the Model until something it reads changes (H811):
+        the search is a FreeCAD boolean per solid, asked by Properties, the part files and every export. The handles
+        are held, so a freed shape's address can't come back as another, and the caller gets a copy to change."""
+        inputs = self._overlap_inputs(tip) if self._model is not None else None
+        if inputs is None:
+            return _outside_member_shape(shape, tip, others)
+        shapes, places = inputs
+        kept = self._model.overlaps.get(self.obj.BodyId)
+        if kept is None or kept[1] != places or len(kept[0]) != len(shapes) \
+                or not all(a.isSame(b) for a, b in zip(kept[0], shapes)):
+            kept = self._model.overlaps[self.obj.BodyId] = (shapes, places,
+                                                            _outside_member_shape(shape, tip, others))
+        answer = kept[2]
+        return answer.copy() if not answer.isNull() else Part.Shape()
 
     def visible_bounds(self):
         """World BoundBox from already-evaluated native .Shape without calling Part.getShape on links."""

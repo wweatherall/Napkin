@@ -44,6 +44,7 @@ var fields: VBoxContainer
 var status: Label
 var help: Label
 var feature_name := ""
+var _native_built := false      # the native section's rows are made when it is opened, not for every snapshot (H811)
 var ready_to_edit := false
 var reference_picker: MenuButton
 var active_input: LineEdit
@@ -210,7 +211,9 @@ func _ready() -> void:
 	native_section.visible = false
 	native_section.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(native_section)
-	native_toggle.toggled.connect(func(on): native_section.visible = on)
+	native_toggle.toggled.connect(func(on):
+		if on and ready_to_edit and not _native_built: _build_native()
+		native_section.visible = on)
 	object_picker = OptionButton.new()
 	object_picker.fit_to_longest_item = false
 	object_picker.clip_text = true
@@ -281,6 +284,7 @@ func message(text: String, nothing := false) -> void:
 	status.visible = true
 	status.text = text
 	for child in fields.get_children(): child.queue_free()
+	_native_built = false
 
 func display(snapshot: Dictionary) -> void:
 	fit(true)
@@ -288,8 +292,6 @@ func display(snapshot: Dictionary) -> void:
 	_cancel_rename()
 	data = snapshot
 	if not tape_target.is_empty() and tape_target.body != str(data.get("body", "")): forget_tape_target()
-	reference_picker.get_popup().clear()
-	for ref in data.get("references", []): reference_picker.get_popup().add_item("%s (%s)" % [ref.label, ref.name])
 	ready_to_edit = not data.objects.is_empty()
 	cancel_pick()
 	var sum: Dictionary = data.get("summary", {})
@@ -320,6 +322,17 @@ func display(snapshot: Dictionary) -> void:
 	_build_values()
 	_finish_token_insert()
 	if tape_armed: _tape_note("Tape: measure for %s · Esc cancels" % tape_target.label)
+	_native_built = false
+	if native_toggle.button_pressed: _build_native()
+	else:
+		for child in fields.get_children(): child.queue_free()
+
+
+func _build_native() -> void:
+	"""The "Native FreeCAD properties" section: its object and reference menus and the chosen object's rows."""
+	_native_built = true
+	reference_picker.get_popup().clear()
+	for ref in data.get("references", []): reference_picker.get_popup().add_item("%s (%s)" % [ref.label, ref.name])
 	object_picker.clear()
 	var selected := 0
 	for i in data.objects.size():

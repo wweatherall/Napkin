@@ -161,11 +161,12 @@ def action_mixins():
 
 
 class Model(*action_mixins()):
-    """Napkin operations on a FreeCAD document. Holds no state of its own."""
+    """Napkin operations on a FreeCAD document. Holds no state of its own, only what it can work out again."""
 
     def __init__(self, doc):
         self.doc = doc
         self.status_notes = []
+        self.overlaps = {}               # BodyId -> a row copy's last overlap answer (H811, BoardRef._kept_overlap)
         self._touched = None             # H806: where the plane just asked for touches a curved face
         self._dressup_face_shifts = {}   # per-op pushed face shifts in each edited Body's frame
 
@@ -672,9 +673,8 @@ class Model(*action_mixins()):
     def outside_scope(cls, obj):
         return outside_scope_of(obj)
 
-    @classmethod
-    def world_shape(cls, obj):
-        return BoardRef(None, obj).world_shape()
+    def world_shape(self, obj):
+        return BoardRef(self, obj).world_shape()
 
     @classmethod
     def _native_world_shape(cls, obj):

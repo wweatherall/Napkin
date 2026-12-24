@@ -125,14 +125,18 @@ func _run() -> void:
 	document.requests.on_reply(_reply(r4, "Before undo"))
 	_check("a reply asked before an undo/redo isn't shown", panel.piece_title.text != "Before undo")
 
-	# Rapid selection changes: replies in reverse order.
+	# Rapid selection changes: FreeCAD reads one at a time, and only the latest's answer shows.
 	document.requests.dirty = false
-	var ids := []
-	for b in ["b1", "b2", "b1", "b2"]:
-		selection.set_selection([b]); ids.append(client.inspects().back())
-	for i in range(ids.size() - 1, -1, -1):
-		document.requests.on_reply(_reply(ids[i], "Reply %d" % i, "/test/third.FCStd"))
-	_check("replies in reverse order: only the latest ask's shows", panel.piece_title.text == "Reply 3", panel.piece_title.text)
+	document.requests.forget()
+	var was := client.inspects().size()
+	for b in ["b1", "b2", "b1", "b2"]: selection.set_selection([b])
+	_check("four quick selections send one ask", client.inspects().size() == was + 1, client.inspects().size() - was)
+	var first: Dictionary = client.inspects().back()
+	document.requests.on_reply(_reply(first, "Reply 0", "/test/third.FCStd"))
+	_check("then the last selection's goes, and the first's answer isn't shown",
+		client.inspects().size() == was + 2 and client.inspects().back().body == "b2" and panel.piece_title.text != "Reply 0")
+	document.requests.on_reply(_reply(client.inspects().back(), "Reply 3", "/test/third.FCStd"))
+	_check("the latest ask's answer shows", panel.piece_title.text == "Reply 3", panel.piece_title.text)
 
 	print("PROPERTIES ASKS TESTS: %d passed, %d failed" % [_passed, _failed])
 	quit(1 if _failed else 0)

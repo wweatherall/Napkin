@@ -626,7 +626,8 @@ def on_inspect_properties(w, conn, req, t0):    # the Properties panel's snapsho
     from object_properties import inspect
     return {"ok": True, "cmd": "inspect_properties", "seq": reply_seq(req), "model": model,
             "request_id": req["request_id"],
-            "properties": inspect(s.model, req["body"], req.get("group"), applied=s.applied)}, None
+            "properties": inspect(s.model, req["body"], req.get("group"), applied=s.applied,
+                                  frames=s.frame_cache)}, None
 
 
 @model_handler
