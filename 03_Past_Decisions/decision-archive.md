@@ -651,6 +651,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T575 | Draw on a curved face: a circle or any flat drawing lies on the plane touching the face... | Done |
 | T576 | Closing a curve is hard: nothing pulls the pointer to its start (William, 2026-12-24); ... | Done |
 | T577 | Astra's looks (William, 2026-12-24): carved shading on mouldings, quieter axes, an empt... | Done |
+| T581 | Prove a change faster: merges see what changed, test data mapped to its tests, held ans... | Done |
 
 ## Details
 
