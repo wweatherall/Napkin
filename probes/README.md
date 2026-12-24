@@ -56,7 +56,6 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H796-touching-pieces | what a Trim reads as one copy of a row with cuts across it, when a neighbour touches it or it leaves the row; native booleans on touching and overlapping solids | its README |
 | H798-part-views | whether a part sheet's front, top, end and iso views, its joinery words and its dimensions agree, on a lopsided board; the door's sheets after | its README, worker/export.py `add_part_views` |
 | H794-corner | the grooves at the five-panel door's top-left corner in William's bundle 2026-12-22 221323, after chosen ops; whether the first panel row trims the stiles | its README |
-| H798-part-views | whether a part sheet's front, top, end and iso views, its joinery words and its dimensions agree, on a lopsided board; the door's sheets after | its README, worker/export.py `add_part_views` |
 | H793-highlight-and-ties | William's door replayed live, a step at a time: tie chains left behind and where the blue tint stands (pictures before and after); what the drawing's bar shows; where a drawing's time goes | its README |
 | builds/drive | drives one test window by simulated mouse and keyboard, a step at a time (H780) | its README |
 | builds/print-part | a wall hook built that way: the log, and what would have shortened it | its README |
