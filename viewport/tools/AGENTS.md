@@ -48,6 +48,10 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   closed outline's); Push/Pull uses `last_id` with its own redo, since a fitted end changes kind.
 - `busy()`: in the middle of an operation, so typed characters go to the measurements box; `accepts(ch)`: which
   characters it takes (digits and arithmetic; letters, spaces and quotes once something is typed, for units).
+- For the left-hand keys (T569): `holding()`, an action is under way from its first click (not a lock or tilt chosen
+  before it, nor a finished action you can still retype), so WASD locks axes instead of flying; `keys_now()`, what the
+  arrows, Tab, Option and the tool's own key do at this moment, which the key overlay draws; `can_count()`, typing x
+  now starts a count (Move, Guide).
 - While typing, Shift stays with the text (for `"` and `'`); other tool keys (arrow-key locks) still reach `key()`.
 - Press and drag, or click and click (I43): a tool that starts on a press calls `press_started(screen)`, then
   `press_moved(screen)` on every move, and in `release` asks `press_released()`: `drag` true = end the action

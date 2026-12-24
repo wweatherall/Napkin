@@ -38,13 +38,13 @@ func track_key_event(e: InputEventKey) -> void:
 	if e.pressed:
 		if not e.echo:
 			_held_phys[phys] = true
+			if phys != _hold_phys: cancel_hold()
 			_wasd_suppressed.erase(phys)           # a fresh press always counts, even if a lost key-up left the key "held"
 		if e.keycode in [KEY_META, KEY_CTRL] or e.meta_pressed:
 			if _camera_rig != null:
 				_camera_rig.stop_fly()
 			if e.keycode in [KEY_META, KEY_CTRL]:  # macOS drops the key-up of a letter released under Command
 				for fk in LeftHand.FLY_KEYS: _held_phys.erase(fk)
-			_cancel_hold()
 	else:
 		_held_phys.erase(phys)
 		_wasd_suppressed.erase(phys)
@@ -59,6 +59,7 @@ func sync_action_boundary() -> void:
 	if now_mid == _was_wasd_mid:
 		return
 	_was_wasd_mid = now_mid
+	cancel_hold()
 	if _camera_rig != null:
 		_camera_rig.stop_fly()
 	for fk in LeftHand.FLY_KEYS:
@@ -67,32 +68,30 @@ func sync_action_boundary() -> void:
 
 
 func is_mid_action() -> bool:
-	"""Holding something: WASD locks an axis and tool places do nothing (idle, WASD flies)."""
-	if not m.tools.has(m.tool):
-		return false
-	var t = m.tools[m.tool]
-	if m.tool in ["rect", "rotate"]:
-		return t.busy()
-	return t.in_gesture()
+	"""Holding something: WASD locks an axis and tool places do nothing (idle, WASD flies). Measuring for a pull is
+	still in the middle of that pull."""
+	return m.pull_tape or m.tools.has(m.tool) and m.tools[m.tool].holding()
 
 
 func can_type_copy_count() -> bool:
-	"""Whether typing x right now starts a copy count (mid-move, mid-guide, or right after a copy)."""
-	if not m.tools.has(m.tool):
-		return false
+	"""Whether typing x right now starts a copy count: mid-move or mid-guide, or just after one."""
+	return m.tools.has(m.tool) and m.tools[m.tool].has_method("can_count") and m.tools[m.tool].can_count()
+
+
+func now() -> Dictionary:
+	"""What the key overlay draws from: the tool, what its keys do at this moment, and its lock."""
 	var t = m.tools[m.tool]
-	if m.tool == "move":
-		if t.state.get("active", false) and not t.mirror:
-			return true
-		if t.last_oid != "" and m.doc != null:
-			var op: Dictionary = m.doc.op_of(t.last_oid)
-			return bool(op.get("copy", false))
-	if m.tool == "guide" and t.busy():
-		return true
-	return false
+	var does: Dictionary = {} if m.pull_tape else t.keys_now()
+	var mid := is_mid_action()
+	var state: Dictionary = t.state if mid and t.get("state") is Dictionary else {}
+	var locked: Array = does.get("locked", [state.get("lock_mode", "free"), state.get("lock", -1)])
+	return {"tool": m.tool, "variant": t.variant(), "mid_action": mid, "does": does, "lock_mode": locked[0], "lock_ax": int(locked[1]),
+		"can_count": can_type_copy_count(), "copy": m.tool in ["move", "rotate"] and t.copy, "tape": m.tool == "push" and t.can_tape(),
+		"solid_label": m.menus.solid_last, "deciding": m.menus.solid_preview_active(), "vcb": m.measure.vcb}
 
 
-func _cancel_hold() -> void:
+func cancel_hold() -> void:
+	"""Anything else pressed while the place is down lets it go: nothing opens, and its release does nothing."""
 	_hold_phys = KEY_NONE
 	_hold_open = false
 
@@ -100,7 +99,7 @@ func _cancel_hold() -> void:
 func _release_hold() -> void:
 	"""The held place came up: a tap runs the last Boolean now (a hold already opened the list and does nothing)."""
 	var was_open := _hold_open
-	_cancel_hold()
+	cancel_hold()
 	if not was_open and LeftHand.keys_enabled:
 		_run_menu.call("solid")
 
@@ -111,11 +110,12 @@ func poll_hold() -> void:
 		return
 	if Time.get_ticks_msec() - _hold_ms >= LeftHand.HOLD_MS:
 		_hold_open = true
-		m.ui.open_solid_menu(Vector2i(m.get_viewport().get_mouse_position()))
+		if m.menus.solid_ready(): m.ui.open_solid_menu(Vector2i(m._cursor_pos()))
+		else: _run_menu.call("solid")                    # too few boards: it says so, as a tap does (G10)
 
 
 func reset_held() -> void:
-	_cancel_hold()
+	cancel_hold()
 	_held_phys.clear()
 	_wasd_suppressed.clear()
 	_was_wasd_mid = false
@@ -222,15 +222,13 @@ func _press_left_hand(e: InputEventKey) -> bool:
 	# Special keys (Esc, Enter, Delete, Backspace, Tab, Space, arrows) stay unchanged.
 	if e.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_DELETE, KEY_BACKSPACE, KEY_TAB, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
 		return false
-	sync_action_boundary()
 	var place := LeftHand.place_of(phys)
-	var wasd_mid := is_mid_action()
-	var tool_mid := wasd_mid
+	var mid := is_mid_action()
 	# W, A, S, D: lock mid-action, fly when idle.
 	if LeftHand.is_fly_key(phys):
 		if _wasd_suppressed.has(phys):
 			return true
-		if wasd_mid:
+		if mid:
 			if place.has("lock_key"):
 				t.key(LeftHand.make_translated_event(e, int(place["lock_key"])))
 			return true
@@ -238,7 +236,7 @@ func _press_left_hand(e: InputEventKey) -> bool:
 			_camera_rig.set_fly_key(phys, true)
 		return true
 	# Mid-action: value starters (digits, ., -, /, *) and x (in Move/Guide) win over tool places.
-	if tool_mid:
+	if mid:
 		if ch != "" and t.busy() and t.accepts(ch):
 			if LeftHand.is_value_starter(ch) or (ch.to_lower() == "x" and can_type_copy_count()):
 				box.type_char(ch)
@@ -254,11 +252,12 @@ func _press_left_hand(e: InputEventKey) -> bool:
 			return true
 		return false
 	# Idle: x just after a copy (while it can be retyped) starts a copy count.
-	if ch.to_lower() == "x" and can_type_copy_count():
+	if ch == "x" and can_type_copy_count():      # Shift+x is that place's own Shift (Unhide all on QWERTY), as the overlay says
 		box.type_char(ch)
 		return true
 	if place.is_empty():
 		return false
+	if m.menus.solid_preview_active(): return true     # a cut waiting for Return: look round it, but a stray place doesn't drop it
 	if e.shift_pressed:
 		match place.get("shift_kind", ""):
 			"turn_grain":

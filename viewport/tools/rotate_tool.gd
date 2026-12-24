@@ -88,6 +88,11 @@ func in_gesture() -> bool:
 	return stage != Stage.CENTRE
 
 
+func keys_now() -> Dictionary:
+	return {"tab": "Next axis" if stage == Stage.CENTRE else "", "option": "Copy", "again": _in_row() and not copy, "again_on": each,
+		"locked": ["axis", axis_lock] if axis_lock >= 0 else ["free", -1]}
+
+
 func typed_raw() -> bool:
 	return true                       # an angle: the measurements box hands it over as typed
 

@@ -176,6 +176,10 @@ func toolbar_hint() -> String:
 	return "F = %s" % ("Fillet" if chamfer or profiling() else "Chamfer")
 
 
+func keys_now() -> Dictionary:
+	return {"tab": "Other face" if chamfer or profiling() else ""}
+
+
 func accepts_pair() -> bool:
 	return (chamfer or profiling()) and not _awaiting_stop()
 

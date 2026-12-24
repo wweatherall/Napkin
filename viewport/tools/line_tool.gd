@@ -66,6 +66,8 @@ func reset() -> void:
 
 func busy() -> bool: return not state.is_empty() or tilt.is_tilting()
 func in_gesture() -> bool: return not state.is_empty() or tilt.is_active()
+func holding() -> bool: return busy()
+func keys_now() -> Dictionary: return {"axes": not state.is_empty() and not curve, "tab": tilt.tab_word(state.is_empty())}
 func typed_raw() -> bool: return tilt.is_tilting()
 func accepts(ch: String) -> bool:
 	return (super.accepts(ch) or ch == "°") if tilt.is_tilting() else super.accepts(ch)

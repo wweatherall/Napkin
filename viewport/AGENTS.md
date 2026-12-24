@@ -17,6 +17,9 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `keys.gd` (T75): the keyboard, `m.keys`: shortcuts, tool keys (`m.tool_keys`, from each tool's `TOOL`), Esc, Enter, Delete / Backspace (I48), typed
   characters, Tab / ⌥ for Push/Pull. main's `_input` / `_unhandled_input` stay the entry points (tests call
   `m._unhandled_input`) and hand it key presses.
+- `left_hand.gd`, `key_overlay.gd` (T569, I151): the left-hand keys (off by default). `left_hand.gd` is the one table of places,
+  the layout's labels, and `rekey(text)`, which any text naming a letter key goes through before it's shown; `keys.gd` routes
+  the places, tracks held keys and answers `now()`; the overlay only draws that. Flying re-picks under the still pointer.
 - `camera_rig.gd` (T113): the camera, `m.camera_rig`: orbit, pan, zoom (mouse and trackpad), the live trackpad and
   wheel tunables, and Zoom to fit (H787: View menu, Shift+Z; the selection, else everything shown; a model opens
   fitted, except in test mode, where `fit_on_open` is off). main dispatches camera input to it and owns the scene Camera3D (`m.cam`); tests set a view through

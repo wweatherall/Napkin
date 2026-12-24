@@ -158,6 +158,19 @@ func in_gesture() -> bool:
 	return busy()
 
 
+## An action is under way, from its first click until it's made or dropped (left-hand keys: WASD locks axes instead of
+## flying). A lock or a tilted plane chosen before that click isn't one, nor is a finished action you can still retype.
+func holding() -> bool:
+	return in_gesture()
+
+
+## What the keys beside the tool's own do at this moment, for the key overlay: "axes" (the arrows lock one), "tab" and
+## "option" (a short word), "again" (false: its own key pressed again does nothing now), "again_on" (that switch is on),
+## "locked" ([mode, axis], for a tool that keeps its lock outside `state`). What's left out does nothing.
+func keys_now() -> Dictionary:
+	return {}
+
+
 func accepts(ch: String) -> bool:
 	return ch in "0123456789.,-+*/()^÷" or (ctx.ui.typed_text() != "" and ch.to_lower() in " \"'abcdefghijklmnopqrstuvwxyz")
 

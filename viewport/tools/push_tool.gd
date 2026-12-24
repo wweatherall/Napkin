@@ -932,6 +932,15 @@ func _finish_push() -> void:
 ## H620 (T391): T pressed mid-pull measures with the tape (main `begin_pull_tape`); a reading lands here. A typed
 ## distance ({mm}) is a plain length; two points ({a, b, along?}) make the pull's length a live tape link. The pull
 ## goes the way the pointer was taking it (out of the face when it hadn't moved).
+func keys_now() -> Dictionary:
+	var plain := not connect_mode and not sweep_mode and not to_point_mode
+	var tab := ""
+	if connect_mode: tab = "Smooth" if connect_ruled else "Ruled"
+	elif state.has("edge_fit") and not state.get("tie_only", false): tab = "Next fit"
+	return {"axes": to_point_mode and state.get("to_point", false), "tab": tab, "again": false,
+		"option": ("Join" if _separate_now() else "Separate") if plain and (_pulling_off_face() or not state.get("active", false)) else ""}
+
+
 func can_tape() -> bool:
 	return state.get("active", false) and not connect_mode and not sweep_mode and not to_point_mode
 

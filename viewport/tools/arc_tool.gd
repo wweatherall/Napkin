@@ -42,6 +42,10 @@ func busy() -> bool:
 	return stage != Stage.FIRST_POINT
 
 
+func keys_now() -> Dictionary:
+	return {"axes": stage == Stage.SECOND_POINT and not centre}
+
+
 func variant() -> String:
 	return "centre" if centre else "two_point"
 

@@ -9,6 +9,7 @@ extends "res://tools/tool.gd"
 ## a plain number right after a move changes its distance; an arrow first sends the move along that axis (H788).
 
 const TOOL := {"id": "move", "label": "Move", "tip": "Move (M)", "key": KEY_M, "order": 50, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
+const LeftHand := preload("res://left_hand.gd")
 const Followers := preload("res://followers.gd")
 const Ties := preload("res://ties.gd")
 
@@ -90,6 +91,16 @@ func busy() -> bool:
 
 func in_gesture() -> bool:
 	return _pickup_pending or state.get("active", false)
+
+
+func keys_now() -> Dictionary:
+	return {"axes": state.get("active", false), "tab": "Next snap" if state.get("active", false) else "", "option": "Copy"}
+
+
+func can_count() -> bool:
+	"""Typing x now starts a count: mid-move, or just after a copy, until something else is done."""
+	if state.get("active", false): return not mirror
+	return last_oid != "" and ctx.document.is_last(last_oid) and ctx.document.op(last_oid).get("copy", false)
 
 
 func accepts(ch: String) -> bool:
@@ -281,7 +292,9 @@ func vcb_value() -> String:
 
 
 func copy_total() -> String:
-	"""H800: what a copy count adds up to, "5 copies · 6 total" (the original isn't a copy); "" when no count is showing."""
+	"""H800: what a copy count adds up to, "5 copies · 6 total" (the original isn't a copy); "" when no count is showing, or
+	with the left-hand keys off, where nothing changes (H799)."""
+	if not LeftHand.keys_enabled: return ""
 	var cnt := 1
 	var divide := false
 	if state.get("active", false) and copy:

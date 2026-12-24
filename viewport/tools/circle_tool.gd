@@ -44,6 +44,14 @@ func in_gesture() -> bool:
 	return state.get("active", false) or tilt.is_active()
 
 
+func holding() -> bool:
+	return busy()
+
+
+func keys_now() -> Dictionary:
+	return {"tab": tilt.tab_word(not state.get("active", false))}
+
+
 func typed_raw() -> bool:
 	return tilt.is_tilting()
 

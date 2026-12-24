@@ -194,7 +194,8 @@ func set_button_face(b: Button, id: String, label: String, tip: String) -> void:
 	the button's meta so tests can read what it stands for."""
 	b.set_meta("label", label)
 	b.set_meta("icon_id", id)
-	b.tooltip_text = tip
+	b.set_meta("tip", tip)
+	b.tooltip_text = LeftHand.rekey(tip)
 	if not _icon_buttons.has(b): _icon_buttons.append(b)
 	var icon := icon_for(id)
 	if icon == null:
@@ -334,6 +335,7 @@ func open_solid_menu(at := Vector2i(-1, -1)) -> void:
 		menu.set_item_tooltip(i, SOLID_TIPS[kind])
 		i += 1
 	menu.reset_size()
+	menu.allow_search = at.x < 0          # opened by holding a key, that key's repeats would search the list
 	var where := Vector2i(int(solid_button.get_global_rect().position.x), int(solid_arrow.get_global_rect().end.y) + 2)
 	menu.popup(Rect2i(where if at.x < 0 else at, Vector2i.ZERO))
 
@@ -461,7 +463,7 @@ func open_export_menu() -> void:
 			menu.add_check_item(item["label"], i)
 		menu.set_item_checked(i, item["tag"] == m.menus.export_last)
 		menu.set_item_disabled(i, item["disabled"])
-		menu.set_item_tooltip(i, item["tooltip"])
+		menu.set_item_tooltip(i, LeftHand.rekey(item["tooltip"]))
 	menu.add_separator()
 	var papers: Array = m.menus.paper_items()
 	for k in papers.size():
@@ -1008,9 +1010,11 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	root.add_child(m.ui_badge)
 	_make_history(document, restore_history, measure.format_length, amber, affected, picture, tip)
 	key_overlay = KeyOverlay.new()
-	key_overlay.bind_main(m)
+	key_overlay.read = m.keys_now
 	root.add_child(key_overlay)
+	root.move_child(key_overlay, 0)              # over the view, under everything else: a tip or a panel is never behind it
 	_status.item_rect_changed.connect(_place_key_overlay)
+	properties_panel.visibility_changed.connect(_place_key_overlay)
 	root.resized.connect(_place_key_overlay)
 	_place_key_overlay()
 	properties_panel.history_steps_changed.connect(model_history_panel.set_related_steps)
@@ -1083,26 +1087,24 @@ func _dock_history() -> void:
 
 
 func _place_key_overlay() -> void:
+	"""Bottom left of the view, clear of the status bar and of the history strip or panel when that's docked left."""
 	if key_overlay == null or _status == null or root == null: return
-	var left_pad := 12.0
-	if model_history_panel != null and model_history_panel.visible and not model_history_panel.dock_right:
-		left_pad += model_history_panel.width()
-	elif model_history_rail != null and model_history_rail.visible and not model_history_panel.dock_right:
-		left_pad += model_history_rail.size.x
+	var right: bool = model_history_panel.dock_right
+	var side := model_history_panel.width() if model_history_panel.visible else (model_history_rail.size.x if model_history_rail.visible else 0.0)
 	var st_top := _status.position.y if _status.position.y > 0.0 else (root.size.y - _status.size.y)
-	key_overlay.position = Vector2(left_pad, maxf(0.0, st_top - key_overlay.TOTAL_H - 10.0))
-	key_overlay.update_visibility_and_redraw()
+	key_overlay.position = Vector2((0.0 if right else side) + 12.0, maxf(0.0, st_top - KeyOverlay.TOTAL_H - 10.0))
+	key_overlay.view_width = root.size.x - side - (properties_panel.size.x if properties_panel.visible else 0.0)
+	key_overlay.refresh()
 
 
 func update_tool_tips() -> void:
-	"""Refresh toolbar tooltips from LeftHand when left-hand mode changes or the keyboard layout changes."""
+	"""The toolbar's tooltips name the keys that work now: again when the left-hand mode or the keyboard layout changes."""
 	if m == null: return
+	for b in _icon_buttons:
+		if is_instance_valid(b): b.tooltip_text = LeftHand.rekey(b.get_meta("tip", ""))
 	for id in tool_buttons:
-		var t: Dictionary = m.tool_info.get(id, {})
-		if not t.is_empty():
-			tool_buttons[id].tooltip_text = LeftHand.tool_tip(t)
-	if solid_button != null and m.menus != null:
-		sync_solid_face()
+		if m.tool_info.has(id): tool_buttons[id].tooltip_text = LeftHand.tool_tip(m.tool_info[id])
+	if solid_button != null and m.menus != null: sync_solid_face()
 
 
 func bind_level_trail(trail: Control) -> void:

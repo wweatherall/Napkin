@@ -160,6 +160,15 @@ func in_gesture() -> bool:
 	return stage != Stage.IDLE or tilt.is_active() or not lock.is_empty()   # (after a rectangle, typing amends it; that isn't a gesture)
 
 
+func holding() -> bool:
+	return busy()
+
+
+func keys_now() -> Dictionary:
+	return {"axes": stage != Stage.IDLE and not (rotated and stage == Stage.WIDTH), "tab": tilt.tab_word(stage == Stage.IDLE),
+		"locked": ["plane", int(lock["axis"])] if lock.has("axis") else (["perp", -1] if lock.has("face") else ["free", -1])}
+
+
 func typed_raw() -> bool:
 	return tilt.is_tilting()
 

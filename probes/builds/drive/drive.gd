@@ -158,6 +158,46 @@ func _key(chord: String, down := true, up := true) -> void:
 		await harness._frames(1)
 
 
+# ---- left-hand keys (H801): the mode and the keyboard's layout are set here, never read from the Mac (P113) ----
+const LeftHand := preload("res://left_hand.gd")
+var _layout := {}
+
+
+func _left_hand(words: Array) -> void:
+	"""`lefthand dvorak faint`: the mode on, that layout, that overlay; `lefthand off`: as the app starts."""
+	LeftHand.keys_enabled = not "off" in words
+	LeftHand.overlay_mode = "faint" if "faint" in words else ("off" if "hidden" in words else "full")
+	_layout = {"dvorak": LeftHand.DVORAK_LABELS, "azerty": LeftHand.AZERTY_LABELS}.get(words[0], LeftHand.QWERTY_LABELS)
+	LeftHand.set_layout_override(_layout)
+	m.refresh_left_hand()
+
+
+func _place(chord: String, down := true, up := true) -> void:
+	"""The key at a QWERTY place, as the layout in use would send it: `place q`, `place shift+z`."""
+	var parts := chord.to_lower().split("+", false)
+	var phys := OS.find_keycode_from_string(parts[parts.size() - 1].to_upper())
+	var printed := str(_layout.get(phys, OS.get_keycode_string(phys)))
+	for pressed in ([true] if down else []) + ([false] if up else []):
+		var ev := InputEventKey.new()
+		ev.physical_keycode = phys; ev.pressed = pressed
+		ev.keycode = printed.unicode_at(0)              # Godot's codes for these keys are their characters
+		_mods(ev, Array(parts.slice(0, parts.size() - 1)))
+		if pressed: ev.unicode = (printed if ev.shift_pressed else printed.to_lower()).unicode_at(0)
+		Input.parse_input_event(ev)
+		Input.flush_buffered_events()
+		await harness._frames(1)
+
+
+func _look() -> void:
+	"""What the picture can't say exactly: the camera, whether an action is under way, its lock, the last action."""
+	var rig = m.camera_rig
+	var t = m.tools[m.tool]
+	var st: Dictionary = t.get("state") if t.get("state") is Dictionary else {}
+	notes.append("camera %.3v yaw %.2f pitch %.2f dist %.3f flying %s | gesture %s busy %s | lock %s %s %s | selected %s | ops %d last %s" % [
+		rig.target, rig.yaw, rig.pitch, rig.dist, rig.is_flying(), t.in_gesture(), t.busy(), st.get("lock_mode", "-"), st.get("lock", "-"),
+		t.get("lock"), m.sel.selection, m.doc.ops.size(), m.doc.ops.back().get("type", "") if not m.doc.ops.is_empty() else "-"])
+
+
 func _type(text: String) -> void:
 	for ch in text:
 		var ev := InputEventKey.new()
@@ -260,6 +300,11 @@ func _do(step: Array) -> void:
 		"key": await _key(a[0])
 		"keydown": await _key(a[0], true, false)
 		"keyup": await _key(a[0], false, true)
+		"lefthand": _left_hand(Array(str(a[0]).split(" ", false)) if not a.is_empty() else ["off"])
+		"place": await _place(a[0])
+		"placedown": await _place(a[0], true, false)
+		"placeup": await _place(a[0], false, true)
+		"look": _look()
 		"type":
 			await _type(a[0])
 			await _settle()

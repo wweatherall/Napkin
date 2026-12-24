@@ -2,6 +2,7 @@ extends "res://tools/tool.gd"
 ## I90: measure from a point, or offset a line parallel to a picked edge along either square axis.
 
 const TOOL := {"id": "guide", "label": "Guide", "tip": "Guide (T)", "key": KEY_T, "order": 45}
+const LeftHand := preload("res://left_hand.gd")
 const ALONG_EDGE_DEG := 15.0    # drag within this angle of the picked edge -> guide point along it
 
 var state := {}
@@ -42,7 +43,7 @@ func hint() -> String:
 
 func tip() -> String:
 	var body := _tip_body()
-	if not last.is_empty() and int(last.count) > 1:
+	if LeftHand.keys_enabled and not last.is_empty() and int(last.count) > 1:
 		return (body + "\n" if body != "" else "") + "%d guides" % int(last.count)
 	return body
 
@@ -59,6 +60,19 @@ func _tip_body() -> String:
 
 func busy() -> bool:
 	return not state.is_empty() or not last.is_empty()
+
+
+func holding() -> bool:
+	return _drawing()
+
+
+func keys_now() -> Dictionary:
+	return {"axes": _drawing()}
+
+
+func can_count() -> bool:
+	"""Typing x now starts a count: mid-guide, or just after one, until something else is done."""
+	return _drawing() or not last.is_empty() and not last.ids.is_empty() and ctx.document.is_last(last.ids[-1])
 
 
 func accepts(ch: String) -> bool:

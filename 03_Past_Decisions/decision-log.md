@@ -531,7 +531,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T553 | After the door: one way to convert a row | Parked |
 | T563 | Explore with William: link any size of one part to any size of another through a formul... | Open |
 | T568 | Say so when a board lies almost wholly inside another one | Open |
-| T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | On the board (H801) |
+| T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | Open |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
 
 ## Tunables

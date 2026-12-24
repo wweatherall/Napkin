@@ -98,7 +98,7 @@ def send(steps):
 def parse(text):
     """One step, as typed: `click 100 200 shift`, `type 60,30\\n`, `menu File > Export`."""
     verb, _, rest = text.strip().partition(" ")
-    if verb in ("type", "menu", "key", "keydown", "keyup"):
+    if verb in ("type", "menu", "key", "keydown", "keyup", "lefthand", "place", "placedown", "placeup"):
         if verb == "type":
             rest = rest.replace("\\n", "\n").replace("\\t", "\t")
         return [verb, rest] if rest else [verb]

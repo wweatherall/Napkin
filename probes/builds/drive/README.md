@@ -19,6 +19,9 @@ are the coordinates.
 | `pan X Y DX DY` / `pinch X Y F` | trackpad gestures |
 | `key r`, `key cmd+a`, `key escape`, `key left` | press and release (`keydown` / `keyup` to hold) |
 | `type 45\n` | type text; `\n` is Enter |
+| `lefthand dvorak faint` | left-hand keys on, with that layout (`qwerty`, `dvorak`, `azerty`) and overlay (`full`, `faint`, `hidden`); `lefthand off` |
+| `place q`, `place shift+z` | the key at that QWERTY place, as the layout sends it (`placedown` / `placeup` to hold) |
+| `look` | the camera, the lock, whether an action is under way, the last action |
 | `menu File > Export > 3D print` | pick the first menu item whose path starts so |
 | `wait 2`, `shot` | wait seconds; just a picture |
 

@@ -124,12 +124,12 @@ func make_menus() -> void:
 				  ["Show in Finder", "reveal", 0]]],
 		["Edit", [["Undo", "undo", KEY_MASK_META | KEY_Z], ["Redo", "redo", KEY_MASK_META | KEY_MASK_SHIFT | KEY_Z], [], ["Group", "assemble", KEY_MASK_META | KEY_G],
 				  ["Ungroup", "ungroup", KEY_MASK_META | KEY_MASK_SHIFT | KEY_G],
-				  ["Delete (⌫)", "delete", 0], ["Delete Guides", "delete_guides", 0], ["Make unique (U)", "unique", 0], ["Detach from array", "detach", 0], [],
-				  ["Hide (H)", "hide", 0], ["Unhide selected", "unhide_selected", 0], ["Unhide last", "unhide_last", 0],
-				  ["Unhide all (Shift+H)", "unhide_all", 0]]],
+				  ["Delete (⌫)", "delete", 0], ["Delete Guides", "delete_guides", 0], [_KEYED_ITEMS["unique"], "unique", 0], ["Detach from array", "detach", 0], [],
+				  [_KEYED_ITEMS["hide"], "hide", 0], ["Unhide selected", "unhide_selected", 0], ["Unhide last", "unhide_last", 0],
+				  [_KEYED_ITEMS["unhide_all"], "unhide_all", 0]]],
 		["Tools", m.tool_list.map(func(t): return [load("res://tool_registry.gd").menu_label(t), t["id"], 0])],
-		["View", [["Grid snap (G)", "grid", -1], ["New board on faces (B)", "newboard", -1], ["Hidden geometry", "hiddengeom", -1], [],
-				  ["Zoom to fit (Shift+Z)", "zoom_fit", 0]]],
+		["View", [[_KEYED_ITEMS["grid"], "grid", -1], [_KEYED_ITEMS["newboard"], "newboard", -1], ["Hidden geometry", "hiddengeom", -1], [],
+				  [_KEYED_ITEMS["zoom_fit"], "zoom_fit", 0]]],
 		["Help", [["Send feedback…", "feedback", KEY_MASK_META | KEY_MASK_SHIFT | KEY_F]]],
 	]
 	for group in spec:
@@ -388,7 +388,7 @@ func _build_variant_menus() -> void:
 		if t["variants"].is_empty(): continue
 		var rid := NativeMenu.create_menu()
 		for v in t["variants"]:
-			NativeMenu.add_check_item(rid, "%s (%s)" % [v["label"], LeftHand.rekey(v["keys"])], run, Callable(), "variant:%s:%s" % [t["id"], v["id"]])
+			NativeMenu.add_check_item(rid, _variant_text(v), run, Callable(), "variant:%s:%s" % [t["id"], v["id"]])
 		NativeMenu.add_submenu_item(menus["Tools"], t["label"] + " Variants", rid)
 		_variant_menus[t["id"]] = rid
 		NativeMenu.set_popup_open_callback(rid, update_variant_checks)
@@ -419,26 +419,26 @@ func _update_solid_menu() -> void:
 	m.ui.update_solid_button(not disabled)
 
 
-const _ACTION_TEXT := {"hide": "Hide (H)", "unhide_all": "Unhide all (Shift+H)", "zoom_fit": "Zoom to fit (Shift+Z)"}
-const _ACTION_ITEMS := {"Edit": ["hide", "unhide_all"], "View": ["zoom_fit"]}    # menu items whose key is a left-hand place
+const _KEYED_ITEMS := {"unique": "Make unique (U)", "hide": "Hide (H)", "unhide_all": "Unhide all (Shift+H)",
+	"grid": "Grid snap (G)", "newboard": "New board on faces (B)", "zoom_fit": "Zoom to fit (Shift+Z)"}    # Edit and View items that name a letter
 
 
 func update_tool_labels() -> void:
-	"""Refresh Tools menu item labels when left-hand mode or keyboard layout changes."""
-	for group in _ACTION_ITEMS:
+	"""The menu bar names the keys that work now: again when the left-hand mode or the keyboard layout changes."""
+	for group in ["Edit", "View", "Tools"]:
 		if not menus.has(group) or not menus[group].is_valid(): continue
-		var arid: RID = menus[group]
-		for i in NativeMenu.get_item_count(arid):
-			var atag := str(NativeMenu.get_item_tag(arid, i))
-			if atag in _ACTION_ITEMS[group]:
-				NativeMenu.set_item_text(arid, i, LeftHand.action_text(atag, _ACTION_TEXT[atag]))
-	if not menus.has("Tools"): return
-	var rid: RID = menus["Tools"]
-	if not rid.is_valid(): return
-	for i in NativeMenu.get_item_count(rid):
-		var tag := str(NativeMenu.get_item_tag(rid, i))
-		if m.tool_info.has(tag):
-			NativeMenu.set_item_text(rid, i, LeftHand.menu_label(m.tool_info[tag]))
+		var rid: RID = menus[group]
+		for i in NativeMenu.get_item_count(rid):
+			var tag := str(NativeMenu.get_item_tag(rid, i))
+			if group == "Tools" and m.tool_info.has(tag): NativeMenu.set_item_text(rid, i, LeftHand.menu_label(m.tool_info[tag]))
+			elif _KEYED_ITEMS.has(tag): NativeMenu.set_item_text(rid, i, LeftHand.rekey(_KEYED_ITEMS[tag]))
+	for id in _variant_menus:
+		for i in m.tool_info[id]["variants"].size():
+			NativeMenu.set_item_text(_variant_menus[id], i, _variant_text(m.tool_info[id]["variants"][i]))
+
+
+static func _variant_text(v: Dictionary) -> String:
+	return "%s (%s)" % [v["label"], LeftHand.rekey(v["keys"])]
 
 
 func solid_ready() -> bool:
@@ -884,10 +884,10 @@ func group_menu_items() -> Array:
 	for spec in GROUP_ACTIONS:
 		var reason: String = sel.call(spec[2])
 		out.append({
-			"label": spec[0],
+			"label": LeftHand.rekey(spec[0]),
 			"tag": spec[1],
 			"disabled": not reason.is_empty(),
-			"tooltip": reason if not reason.is_empty() else spec[3],
+			"tooltip": reason if not reason.is_empty() else LeftHand.rekey(spec[3]),
 		})
 	return out
 
@@ -1065,14 +1065,14 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 			view_menu.add_separator()
 			continue
 		if item[1] == "leave" and _selection.context == "": continue
-		var label: String = LeftHand.action_text(item[1], item[0])
+		var label: String = LeftHand.rekey(item[0])
 		var off := false
 		var tip := ""
 		if group_specs.has(item[1]):
 			var spec: Array = group_specs[item[1]]
 			var reason: String = _selection.call(spec[2])
 			off = not reason.is_empty()
-			label = "%s — %s" % [spec[0], reason] if off else spec[0]
+			label = LeftHand.rekey("%s — %s" % [spec[0], reason] if off else spec[0])
 			tip = label if off else spec[3]
 		elif nothing and item[1] in ["hide", "delete"]:
 			off = true

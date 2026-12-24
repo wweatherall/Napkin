@@ -170,6 +170,11 @@ func tip(base_tip: String) -> String:
 	return base_tip
 
 
+func tab_word(idle: bool) -> String:
+	"""What Tab does now, for the key overlay ("" = nothing)."""
+	return "Drop tilt" if is_active() else ("Tilt plane" if idle else "")
+
+
 func toolbar_hint(base_hint: String) -> String:
 	if is_active(): return "Tab = drop tilt"
 	return "Tab = tilt plane" if base_hint == "" else "%s    Tab = tilt plane" % base_hint

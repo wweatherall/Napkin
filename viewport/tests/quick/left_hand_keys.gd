@@ -27,14 +27,20 @@ func _evt(phys: int, kc: int, pressed := true, shift := false, meta := false, ch
 	return e
 
 
+func _feed(e: InputEventKey) -> void:
+	"""As the window gives a key: `_input` first, then `_unhandled_input`."""
+	m._input(e)
+	m._unhandled_input(e)
+
+
 func _tap_place(phys: int, layout: Dictionary, shift := false, meta := false) -> void:
 	var lbl: String = str(layout.get(phys, ""))
 	var kc := _kc_for_label(lbl, phys)
 	var ch := ""
 	if not meta and lbl.length() == 1:
 		ch = lbl if shift else lbl.to_lower()
-	m._unhandled_input(_evt(phys, kc, true, shift, meta, ch))
-	m._unhandled_input(_evt(phys, kc, false, shift, meta, ""))
+	_feed(_evt(phys, kc, true, shift, meta, ch))
+	_feed(_evt(phys, kc, false, shift, meta, ""))
 
 
 func _kc_for_label(lbl: String, fallback: int) -> int:
@@ -53,8 +59,8 @@ func _type_str(s: String, layout: Dictionary) -> void:
 		var c := s.substr(i, 1)
 		var phys := _phys_for_char(c, layout)
 		var kc := _kc_for_label(c.to_upper(), phys)
-		m._unhandled_input(_evt(phys, kc, true, false, false, c))
-		m._unhandled_input(_evt(phys, kc, false, false, false, ""))
+		_feed(_evt(phys, kc, true, false, false, c))
+		_feed(_evt(phys, kc, false, false, false, ""))
 
 
 func _phys_for_char(c: String, layout: Dictionary) -> int:
@@ -127,11 +133,11 @@ func run() -> void:
 func off_changes_nothing() -> void:
 	_enable_lh(false)
 	m.set_tool("select")
-	m._unhandled_input(_evt(KEY_A, KEY_A, true, false, false, "a"))
+	_feed(_evt(KEY_A, KEY_A, true, false, false, "a"))
 	_ok("off_changes_nothing: A is Arc", m.tool == "arc", m.tool)
-	m._unhandled_input(_evt(KEY_Q, KEY_Q, true, false, false, "q"))
+	_feed(_evt(KEY_Q, KEY_Q, true, false, false, "q"))
 	_ok("off_changes_nothing: Q is Rotate", m.tool == "rotate", m.tool)
-	m._unhandled_input(_evt(KEY_F, KEY_F, true, false, false, "f"))
+	_feed(_evt(KEY_F, KEY_F, true, false, false, "f"))
 	_ok("off_changes_nothing: F is Fillet", m.tool == "fillet", m.tool)
 	_ok("off_changes_nothing: no overlay shows", not m.ui.key_overlay.visible)
 
@@ -211,10 +217,10 @@ func command_goes_by_letter() -> void:
 	var before: int = m.doc.ops.size()
 	_ok("command_goes_by_letter: setup has ops", before >= 2, str(before))
 	# On Dvorak, Guide's place (KEY_Z) prints ';' -> Cmd+Guide place does NOT undo
-	m._unhandled_input(_evt(KEY_Z, KEY_SEMICOLON, true, false, true, ";"))
+	_feed(_evt(KEY_Z, KEY_SEMICOLON, true, false, true, ";"))
 	_ok("command_goes_by_letter: Cmd+Guide place (';' on Dvorak) does not undo", m.doc.ops.size() == before, str(m.doc.ops.size()))
 	# Cmd+Z (by letter) DOES undo
-	m._unhandled_input(_evt(KEY_SLASH, KEY_Z, true, false, true, "z"))
+	_feed(_evt(KEY_SLASH, KEY_Z, true, false, true, "z"))
 	_ok("command_goes_by_letter: Cmd+Z undoes on Dvorak", m.doc.ops.size() < before, str(m.doc.ops.size()))
 
 
@@ -246,6 +252,7 @@ func x_counts_or_acts() -> void:
 		m.set_tool("move")
 		m.tools["move"].state = {"active": true, "body": "b1", "ref": Vector3.ZERO, "dest": Vector3(50, 0, 0), "vec": Vector3(50, 0, 0), "lock": -1, "lock_mode": "free", "tris": PackedVector3Array(), "unit": {"id": "b1", "kind": "board", "bodies": ["b1"]}}
 		m.measure.vcb = ""
+		m.ui.key_overlay.refresh()
 		var info: Dictionary = m.ui.key_overlay.key_info(x_phys)
 		_ok("x_counts_or_acts [%s]: x key says × copies mid-move" % lname, info["sub"] == "× copies", str(info))
 		_type_str("x5", layout)
@@ -314,7 +321,7 @@ func held_key_across_an_action() -> void:
 	_enable_lh(true, LeftHand.QWERTY_LABELS)
 	m.set_tool("move")
 	# Hold W while idle
-	m._unhandled_input(_evt(KEY_W, KEY_W, true, false, false, "w"))
+	_feed(_evt(KEY_W, KEY_W, true, false, false, "w"))
 	_ok("held_key_across_an_action: W starts flying while idle", m.camera_rig.is_flying())
 	# Move enters active state while W is held
 	m.tools["move"].state = {"active": true, "body": "b1", "ref": Vector3.ZERO, "dest": Vector3(10, 0, 0), "vec": Vector3(10, 0, 0), "face_normal": Vector3(0, 0, 1), "lock": -1, "lock_mode": "free", "tris": PackedVector3Array(), "unit": {"id": "b1", "kind": "board", "bodies": ["b1"]}}
@@ -326,22 +333,22 @@ func held_key_across_an_action() -> void:
 	m.keys.sync_action_boundary()
 	_ok("held_key_across_an_action: W still held at end does not fly", not m.camera_rig.is_flying())
 	# Release W
-	m._unhandled_input(_evt(KEY_W, KEY_W, false, false, false, ""))
+	_feed(_evt(KEY_W, KEY_W, false, false, false, ""))
 
 
 func camera_stops() -> void:
 	_enable_lh(true, LeftHand.QWERTY_LABELS)
 	m.set_tool("select")
 	# Focus lost stops flying
-	m._unhandled_input(_evt(KEY_W, KEY_W, true, false, false, "w"))
+	_feed(_evt(KEY_W, KEY_W, true, false, false, "w"))
 	_ok("camera_stops: flying before focus lost", m.camera_rig.is_flying())
 	m._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	var t0: Vector3 = m.camera_rig.target
 	m._process(0.1)
 	_ok("camera_stops: focus lost stops camera", not m.camera_rig.is_flying() and m.camera_rig.target == t0)
 	# Command pressed stops flying
-	m._unhandled_input(_evt(KEY_W, KEY_W, true, false, false, "w"))
-	m._unhandled_input(_evt(KEY_META, KEY_META, true, false, true, ""))
+	_feed(_evt(KEY_W, KEY_W, true, false, false, "w"))
+	_feed(_evt(KEY_META, KEY_META, true, false, true, ""))
 	var t1: Vector3 = m.camera_rig.target
 	m._process(0.1)
 	_ok("camera_stops: Cmd pressed stops camera", not m.camera_rig.is_flying() and m.camera_rig.target == t1)
@@ -369,8 +376,7 @@ func clicks_pass_through() -> void:
 ## A key event as the window gets it: `_input` first, then `_unhandled_input` (main.gd takes both).
 func _send(phys: int, kc: int, pressed: bool, ch := "", shift := false, meta := false) -> void:
 	var e := _evt(phys, kc, pressed, shift, meta, ch if pressed else "")
-	m._input(e)
-	m._unhandled_input(e)
+	_feed(e)
 
 
 func _log_menu() -> Array:
@@ -384,9 +390,19 @@ func _unlog_menu() -> void:
 	m.keys.bind_menu(m.menus.run)
 
 
-func _overlay_state(tool_id: String, mid := false, shift := false, copy := false, lock_mode := "free", lock_ax := -1) -> void:
-	m.ui.key_overlay._state_override = {"tool": tool_id, "mid_action": mid, "can_count": false, "shift": shift, "copy": copy,
-		"lock_mode": lock_mode, "lock_ax": lock_ax, "solid_label": "Trim", "vcb": "", "mode": LeftHand.overlay_mode}
+func _overlay_state(tool_id: String, mid := false, shift := false, copy := false, lock_mode := "free", lock_ax := -1, more := {}) -> void:
+	var ov = m.ui.key_overlay
+	var state: Dictionary = ov.IDLE.merged({"tool": tool_id, "mid_action": mid, "copy": copy, "lock_mode": lock_mode, "lock_ax": lock_ax,
+		"does": {"axes": true, "tab": "Next snap", "option": "Copy"} if mid else ({"option": "Copy"} if copy else {})}, true).merged(more, true)
+	ov.read = func() -> Dictionary: return state
+	ov.set_special_pressed("shift", shift)
+	ov.refresh()
+
+
+func _real_overlay() -> void:
+	m.ui.key_overlay.read = m.keys_now
+	m.ui.key_overlay.set_special_pressed("shift", false)
+	m.ui.key_overlay.refresh()
 
 
 func old_overlay_setting_reads() -> void:
@@ -413,7 +429,7 @@ func faint_shows_what_matters() -> void:
 		m.refresh_left_hand()
 		modes[mode] = ov.visible
 		if mode != "off":
-			_ok("faint_shows_what_matters [%s]: keys keep their place and size" % mode, ov.position == pos0 and ov.size == size0 and ov.TOTAL_W == 385.0)
+			_ok("faint_shows_what_matters [%s]: keys keep their place and size" % mode, ov.position == pos0 and ov.size == size0 and ov.size == Vector2(ov.TOTAL_W, ov.TOTAL_H))
 	_ok("faint_shows_what_matters: Full and Faint show, Off does not", modes["full"] and modes["faint"] and not modes["off"], str(modes))
 	LeftHand.overlay_mode = "faint"
 	m.refresh_left_hand()
@@ -432,12 +448,12 @@ func faint_shows_what_matters() -> void:
 	_ok("faint_shows_what_matters: a locked axis is at full strength", ov.key_fade(KEY_W) == 1.0 and ov.key_fade(KEY_A) < 1.0)
 	_overlay_state("move", false, false, true)
 	_ok("faint_shows_what_matters: Option lit while Copy is on", ov.special_fade("option") == 1.0)
-	ov._state_override = {}
+	_real_overlay()
 	LeftHand.overlay_mode = "full"
 	m.refresh_left_hand()
 	_overlay_state("select")
 	_ok("faint_shows_what_matters: Full draws everything at full strength", ov.key_fade(KEY_E) == 1.0 and ov.key_fade(KEY_W) == 1.0)
-	ov._state_override = {}
+	_real_overlay()
 
 
 func t_tap_and_hold() -> void:
@@ -450,6 +466,7 @@ func t_tap_and_hold() -> void:
 	_send(KEY_T, KEY_T, false)
 	_ok("t_tap_and_hold: a tap runs the last kind once, on release", log == ["solid"], str(log))
 	log.clear()
+	m.sel.set_selection(["b1", "b2"])
 	_send(KEY_T, KEY_T, true, "t")
 	m.keys._hold_ms -= LeftHand.HOLD_MS + 50
 	m.keys.poll_hold()
@@ -485,7 +502,7 @@ func count_total() -> void:
 	m.measure.vcb = ""
 	_type_str("x5", LeftHand.QWERTY_LABELS)
 	_ok("count_total: x5 right after a copy types", m.measure.vcb == "x5", m.measure.vcb)
-	m._unhandled_input(_evt(KEY_ENTER, KEY_ENTER, true))
+	_feed(_evt(KEY_ENTER, KEY_ENTER, true))
 	await harness._wait_confirm()
 	var op: Dictionary = m.doc.op_of(mv.last_oid)
 	_ok("count_total: five copies were made", int(op.get("count", 0)) == 5 and op.get("new_ids", []).size() == 5, str(op.get("count")) + str(op.get("new_ids")))
@@ -516,7 +533,7 @@ func fly_stops_without_an_event() -> void:
 	var t0: Vector3 = m.camera_rig.target
 	m._process(0.2)
 	_ok("fly_stops_without_an_event: and the camera stays put", m.camera_rig.target == t0)
-	m._unhandled_input(_evt(KEY_ESCAPE, KEY_ESCAPE, true))
+	_feed(_evt(KEY_ESCAPE, KEY_ESCAPE, true))
 	m._process(0.016)
 	_send(KEY_W, KEY_W, false)
 	m.set_tool("select")
@@ -551,19 +568,25 @@ func j_gives_way_only_where_it_is_a_place() -> void:
 func locked_axis_is_outlined() -> void:
 	_enable_lh(true, LeftHand.QWERTY_LABELS)
 	var ov = m.ui.key_overlay
-	ov._state_override = {}
+	_real_overlay()
 	m.set_tool("rect")
 	m.tools["rect"].lock = {"axis": 2}
+	ov.refresh()
 	_ok("locked_axis_is_outlined: Rectangle's blue plane lock outlines W", ov.key_info(KEY_W)["active"] and ov.key_info(KEY_W).get("strong", false) and not ov.key_info(KEY_D)["active"])
 	m.tools["rect"].lock = {"axis": 0}
+	ov.refresh()
 	_ok("locked_axis_is_outlined: red outlines D", ov.key_info(KEY_D)["active"] and not ov.key_info(KEY_W)["active"])
 	m.tools["rect"].lock = {"face": {}}
+	ov.refresh()
 	_ok("locked_axis_is_outlined: the face lock outlines S", ov.key_info(KEY_S)["active"])
 	m.tools["rect"].lock = {}
+	ov.refresh()
 	m.set_tool("rotate")
 	m.tools["rotate"].axis_lock = 1
+	ov.refresh()
 	_ok("locked_axis_is_outlined: Rotate's green lock outlines A", ov.key_info(KEY_A)["active"])
 	m.tools["rotate"].axis_lock = -1
+	ov.refresh()
 	m.set_tool("select")
 
 
@@ -576,12 +599,12 @@ func hints_and_tips_name_the_keys() -> void:
 	var paint: Dictionary = m.tool_info["paint"]
 	_ok("hints_and_tips: a tip keeps what it said beyond the name", "pick the wood" in LeftHand.tool_tip(paint), LeftHand.tool_tip(paint))
 	_ok("hints_and_tips: Hole's tip names its key", "(U)" in LeftHand.tool_tip(m.tool_info["hole"]), LeftHand.tool_tip(m.tool_info["hole"]))
-	_ok("hints_and_tips: Hide says Q on Dvorak", LeftHand.action_text("hide", "Hide (H)") == "Hide (Q)", LeftHand.action_text("hide", "Hide (H)"))
-	_ok("hints_and_tips: Unhide all says Shift+Q", LeftHand.action_text("unhide_all", "Unhide all (Shift+H)") == "Unhide all (Shift+Q)")
-	_ok("hints_and_tips: Zoom to fit says Shift+;", LeftHand.action_text("zoom_fit", "Zoom to fit (Shift+Z)") == "Zoom to fit (Shift+;)")
+	_ok("hints_and_tips: Hide says Q on Dvorak", LeftHand.rekey("Hide (H)") == "Hide (Q)", LeftHand.rekey("Hide (H)"))
+	_ok("hints_and_tips: Unhide all says Shift+Q", LeftHand.rekey("Unhide all (Shift+H)") == "Unhide all (Shift+Q)")
+	_ok("hints_and_tips: Zoom to fit says Shift+;", LeftHand.rekey("Zoom to fit (Shift+Z)") == "Zoom to fit (Shift+;)")
 	_ok("hints_and_tips: the Boolean button names Y", "(Y;" in m.ui.solid_button.tooltip_text, m.ui.solid_button.tooltip_text)
 	_enable_lh(false)
-	_ok("hints_and_tips: off, today's text again", LeftHand.action_text("hide", "Hide (H)") == "Hide (H)" and "WASD" not in m._hint_of("move") and "M again" in m._hint_of("move"))
+	_ok("hints_and_tips: off, today's text again", LeftHand.rekey("Hide (H)") == "Hide (H)" and "WASD" not in m._hint_of("move") and "M again" in m._hint_of("move"))
 
 
 func overlay_is_the_mockup() -> void:
@@ -607,7 +630,7 @@ func overlay_is_the_mockup() -> void:
 		ov.key_info(KEY_G)["bg"] == ov.COL_LIGHT and ov.key_info(KEY_C)["bg"] == ov.COL_LIGHT and ov.key_info(KEY_V)["bg"] == ov.COL_LIGHT and ov.key_info(KEY_B)["bg"] == ov.COL_LIGHT)
 	_ok("overlay_is_the_mockup: Q, E and R the darkest", ov.key_info(KEY_Q)["bg"] == ov.COL_PRIORITY and ov.key_info(KEY_F)["bg"] == ov.COL_AVAIL)
 	_ok("overlay_is_the_mockup: letters bold", ov._font.font_weight == 700)
-	ov._state_override = {}
+	_real_overlay()
 
 
 func places_run_their_actions() -> void:
@@ -693,15 +716,15 @@ func overlay_pictures() -> void:
 					"idle": _overlay_state("select")
 					"shift": _overlay_state("select", false, true); ov.set_special_pressed("shift", true)
 					"move": _overlay_state("move", true, false, false, "axis", 2); ov.set_key_pressed(KEY_W, true)
-					"copy": _overlay_state("move", false, false, true); ov._state_override["can_count"] = true; ov._state_override["vcb"] = "x5"
+					"copy": _overlay_state("move", false, false, true, "free", -1, {"can_count": true, "vcb": "x5"})
 				if state == "move": ov.set_key_pressed(KEY_W, false)
-				ov.update_visibility_and_redraw()
+				ov.refresh()
 				await harness._frames(3)
 				var img: Image = harness.get_viewport().get_texture().get_image()
 				var scale := float(img.get_width()) / float(harness.get_viewport().get_visible_rect().size.x)
 				var r := Rect2i(Vector2i((ov.global_position - Vector2(12, 12)) * scale), Vector2i((ov.size + Vector2(24, 24)) * scale))
 				img.get_region(r).save_png(m.shots_dir.path_join("%s_%s_%s.png" % [lname, mode, state]))
-	ov._state_override = {}
+	_real_overlay()
 	ov.clear_pressed()
 	LeftHand.overlay_mode = "full"
 
@@ -741,7 +764,11 @@ func flight_frame_time() -> void:
 			ov.set_special_pressed("shift", false)
 			var total := 0.0
 			for t in times: total += t
-			out["%s#%d" % [mode, pass_no]] = snappedf(total / times.size(), 0.01)
+			out["%s#%d" % [mode, pass_no]] = [snappedf(total / times.size(), 0.01), snappedf(times.max(), 0.1)]
 	LeftHand.overlay_mode = "full"
-	print("H800 frame ms (60 frames orbiting the door, mean): ", JSON.stringify(out))
+	print("H800 frame ms (60 frames orbiting the door, [mean, worst]): ", JSON.stringify(out))
+	ov.refresh()
+	var began := Time.get_ticks_usec()
+	for n in 200: ov.refresh()
+	print("H801 overlay ms a frame with nothing changing: ", snappedf((Time.get_ticks_usec() - began) / 200000.0, 0.001))
 	_ok("flight_frame_time: measured", out.size() == 6, str(out))

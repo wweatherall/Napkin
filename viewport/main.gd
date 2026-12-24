@@ -539,9 +539,7 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 func _hint_of(id: String) -> String:
 	"""The tool's hint, and the key that holds snapping off (T393)."""
 	if LeftHand.keys_enabled:
-		var lbl := LeftHand.key_label_for_tool(id)
 		var base: String = LeftHand.rekey(tools[id].hint())
-		if lbl != "": base += "  ·  [%s]" % lbl
 		var j := "  ·  hold J: no snapping" if LeftHand.place_printing("J") == KEY_NONE else ""
 		return base + "  ·  %s: fly / lock" % LeftHand.fly_keys_label() + j
 	return tools[id].hint() + "  ·  hold J: no snapping"
@@ -602,7 +600,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	if from_shortcut:
 		var screen := _cursor_pos()
 		tools[t].shortcut_started(screen, ui.is_over_view(screen))
-	ui.update_toolbar_hint(tools[t].toolbar_hint())
+	ui.update_toolbar_hint(LeftHand.rekey(tools[t].toolbar_hint()))
 	measure.update()
 
 
@@ -635,7 +633,7 @@ func tool_click(screen: Vector2) -> void:
 
 func _update_tip(screen: Vector2) -> void:
 	if ui_tip == null: return
-	ui.update_toolbar_hint(tools[tool].toolbar_hint())
+	ui.update_toolbar_hint(LeftHand.rekey(tools[tool].toolbar_hint()))
 	if ui_badge != null:
 		var word: String = tools[tool].mode_badge()
 		ui_badge.visible = word != ""
@@ -734,7 +732,7 @@ func _show_siblings(bid: String) -> void:
 
 
 func _say_status(txt: String) -> void:
-	status.note(txt)
+	status.note(LeftHand.rekey(txt))
 
 
 func _say_rejection(txt: String) -> void:
@@ -882,7 +880,8 @@ var rejections := Rejections.new(doc, pres.waves)
 var _layout_poll_t := 0.0
 
 
-func _fly_blocked() -> bool:
+func _keys_elsewhere() -> bool:
+	"""A field, a dialog or the profile editor has the keyboard: the left-hand keys do nothing, and none lights."""
 	if feedback != null and feedback.is_open(): return true
 	if ui != null and ui.profile_editor != null and ui.profile_editor.visible: return true
 	if live_prefs != null and live_prefs._window != null and is_instance_valid(live_prefs._window) and live_prefs._window.visible and live_prefs._window.has_focus(): return true
@@ -893,12 +892,18 @@ func _fly_blocked() -> bool:
 	return false
 
 
+func keys_now() -> Dictionary:
+	"""What the key overlay shows now; {} while something else has the keyboard and covers the view."""
+	if feedback != null and feedback.is_open() or ui.profile_editor != null and ui.profile_editor.visible: return {}
+	return keys.now() if tools.has(tool) and measure != null else {}
+
+
 func refresh_left_hand() -> void:
 	LeftHand.refresh_layout()
 	if ui != null:
 		ui.update_tool_tips()
 		if ui.key_overlay != null:
-			ui.key_overlay.update_visibility_and_redraw()
+			ui.key_overlay.refresh()
 	if menus != null:
 		menus.update_tool_labels()
 	if ui_hint != null and tools.has(tool):
@@ -924,13 +929,14 @@ func _process(delta: float) -> void:
 		keys.sync_action_boundary()       # every frame: a move that starts or ends under a held key stops the flight at once
 		keys.poll_hold()
 		if camera_rig.is_flying():
-			if _fly_blocked():
+			if _keys_elsewhere():
 				camera_rig.stop_fly()
-			else:
-				var shift_down: bool = Input.is_key_pressed(KEY_SHIFT) or (ui.key_overlay != null and ui.key_overlay.pressed_special.has("shift"))
-				camera_rig.step_fly(delta, shift_down)
+			elif camera_rig.step_fly(delta, Input.is_key_pressed(KEY_SHIFT) or ui.key_overlay.pressed_special.has("shift")):
+				# The model moved under a still pointer: what it's over changes as if the mouse had moved
+				if not (camera_rig.orbiting or camera_rig.panning or menus.trim_panel_open()) and ui.is_over_view(_cursor_pos()):
+					tool_move(_cursor_pos())
 		if ui != null and ui.key_overlay != null:
-			ui.key_overlay.update_visibility_and_redraw()
+			ui.key_overlay.refresh()
 	elif camera_rig.is_flying():
 		camera_rig.stop_fly()
 
@@ -1103,7 +1109,8 @@ func _make_keys() -> void:
 func _sync_overlay_key(e: InputEventKey) -> void:
 	if ui == null or ui.key_overlay == null: return
 	var phys := LeftHand.physical_of(e)
-	if LeftHand.place_of(phys).is_empty() == false:
+	if e.pressed and _keys_elsewhere(): return
+	if not LeftHand.place_of(phys).is_empty():
 		ui.key_overlay.set_key_pressed(phys, e.pressed)
 	match e.keycode:
 		KEY_SHIFT: ui.key_overlay.set_special_pressed("shift", e.pressed)
@@ -1123,6 +1130,8 @@ func _input(e: InputEvent) -> void:
 			if e.pressed: keys.sync_action_boundary()
 			keys.track_key_event(e)
 		_sync_overlay_key(e)
+	elif e is InputEventMouseButton and e.pressed and e.button_index <= MOUSE_BUTTON_MIDDLE:
+		keys.cancel_hold()
 	feedback.record_input(e)
 	if feedback.is_open(): return
 	if keys.before_gui(e): get_viewport().set_input_as_handled()     # Tab / Option in Push/Pull (I40)
@@ -1179,13 +1188,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		if keys != null: keys.sync_action_boundary()
 	elif e is InputEventMouseMotion:
 		tool_move(e.position)
-	elif e is InputEventKey:
-		if keys != null:
-			if e.pressed: keys.sync_action_boundary()
-			keys.track_key_event(e)
-		_sync_overlay_key(e)
-		if e.pressed and not e.echo:
-			keys.press(e)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		keys.press(e)
 	tool_ctx.document._send_queued()
 
 

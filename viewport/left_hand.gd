@@ -21,11 +21,11 @@ const PLACES := [
 	{"phys": KEY_Q, "kind": "tool", "id": "move", "label": "Move", "icon": "move", "legacy_key": KEY_M, "priority": true, "again_label": "Mirror", "again_icon": "move_mirror"},
 	{"phys": KEY_E, "kind": "tool", "id": "push", "label": "Push/Pull", "icon": "push", "legacy_key": KEY_P, "priority": true},
 	{"phys": KEY_R, "kind": "tool", "id": "rect", "label": "Rectangle", "icon": "rect", "legacy_key": KEY_R, "priority": true, "again_label": "Rotated", "again_icon": "rect_rotated"},
-	{"phys": KEY_T, "kind": "solid", "id": "solid", "label": "Trim", "icon": "solid_trim", "legacy_key": KEY_NONE, "shift_kind": "turn_grain", "shift_label": "Turn grain", "shift_icon": "turn_grain"},
+	{"phys": KEY_T, "kind": "solid", "id": "solid", "label": "Trim", "icon": "solid_trim", "legacy_key": KEY_NONE, "shift_kind": "turn_grain", "shift_label": "Turn grain", "shift_icon": "turn_grain", "shift_legacy": KEY_T},
 	{"phys": KEY_F, "kind": "tool", "id": "hole", "label": "Hole", "icon": "hole", "legacy_key": KEY_NONE},
 	{"phys": KEY_G, "kind": "tool", "id": "line", "light": true, "label": "Line", "icon": "line", "legacy_key": KEY_L, "again_label": "Curve", "again_icon": "curve"},
-	{"phys": KEY_Z, "kind": "tool", "id": "guide", "label": "Guide", "icon": "guide", "legacy_key": KEY_T, "shift_kind": "zoom_fit", "shift_label": "Zoom to fit", "shift_icon": "zoom_fit"},
-	{"phys": KEY_X, "kind": "hide", "id": "hide", "label": "Hide", "icon": "hide", "legacy_key": KEY_H, "shift_kind": "unhide_all", "shift_label": "Unhide all", "shift_icon": "hide"},
+	{"phys": KEY_Z, "kind": "tool", "id": "guide", "label": "Guide", "icon": "guide", "legacy_key": KEY_T, "shift_kind": "zoom_fit", "shift_label": "Zoom to fit", "shift_icon": "zoom_fit", "shift_legacy": KEY_Z},
+	{"phys": KEY_X, "kind": "hide", "id": "hide", "label": "Hide", "icon": "hide", "legacy_key": KEY_H, "shift_kind": "unhide_all", "shift_label": "Unhide all", "shift_icon": "hide", "shift_legacy": KEY_H},
 	{"phys": KEY_C, "kind": "tool", "id": "circle", "light": true, "label": "Circle", "icon": "circle", "legacy_key": KEY_C},
 	{"phys": KEY_V, "kind": "tool", "id": "fillet", "light": true, "label": "Fillet", "icon": "fillet", "legacy_key": KEY_F, "again_label": "Chamfer", "again_icon": "chamfer"},
 	{"phys": KEY_B, "kind": "tool", "id": "rotate", "light": true, "label": "Rotate", "icon": "rotate", "legacy_key": KEY_Q, "again_label": "Each board", "again_icon": "rotate"},
@@ -168,12 +168,6 @@ static func is_punctuation(lbl: String) -> bool:
 	return not is_letter and not is_digit
 
 
-static func place_printing_x() -> int:
-	return place_printing("x")
-
-
-static func prints_x(phys: int) -> bool:
-	return label_of(phys).to_lower() == "x"
 
 
 static func key_label_for_tool(tool_id: String) -> String:
@@ -192,41 +186,6 @@ static func key_label_for_action(kind: String) -> String:
 	return ""
 
 
-static func menu_label(t: Dictionary) -> String:
-	"""Tools menu label for a tool dictionary, following left-hand mode."""
-	if not keys_enabled:
-		return preload("res://tool_registry.gd").menu_label(t)
-	var lbl := key_label_for_tool(t["id"])
-	if t["id"] == "select":
-		return "%s (Space)" % t["label"]
-	return t["label"] if lbl == "" else "%s (%s)" % [t["label"], lbl]
-
-
-static func tool_tip(t: Dictionary) -> String:
-	"""Toolbar tooltip for a tool dictionary, following left-hand mode: its own tip, with the key swapped."""
-	var tip: String = t.get("tip", t["label"])
-	if not keys_enabled:
-		return tip
-	var legacy: int = t.get("key", KEY_NONE)
-	if legacy != KEY_NONE:
-		tip = tip.trim_suffix(" (%s)" % OS.get_keycode_string(legacy))
-	var lbl := key_label_for_tool(t["id"])
-	if t["id"] == "select":
-		return tip
-	return tip if lbl == "" else "%s (%s)" % [tip, lbl]
-
-
-static func action_text(tag: String, text: String) -> String:
-	"""A menu item or tip for an action (hide, unhide_all, zoom_fit, turn_grain, solid) with its key swapped for the
-	place's, as the keyboard prints it; today's text when the mode is off or the action has no place."""
-	if not keys_enabled:
-		return text
-	var k := key_label_for_action(tag)
-	if k == "":
-		return text
-	var cut := text.rfind(" (")
-	var base := text.substr(0, cut) if cut > 0 and text.ends_with(")") else text
-	return "%s (%s)" % [base, k]
 
 
 static func fly_keys_label() -> String:
@@ -236,19 +195,6 @@ static func fly_keys_label() -> String:
 		out.append(label_of(k))
 	return " ".join(out)
 
-
-static func rekey(text: String) -> String:
-	"""A tool's hint or variant keys with each "<letter> again" (and Rotate's "Q =") naming the place's key instead."""
-	if not keys_enabled:
-		return text
-	for p in PLACES:
-		if p.has("again_label") and p["legacy_key"] != KEY_NONE:
-			var legacy := OS.get_keycode_string(p["legacy_key"])
-			var lbl := label_of(p["phys"])
-			text = text.replace(legacy + " again", lbl + " again").replace("⌥ + " + legacy + " again", "⌥ + " + lbl + " again")
-			if p["id"] == "rotate":
-				text = text.replace(legacy + " = ", lbl + " = ")
-	return text
 
 
 static func place_printing(letter: String) -> int:
@@ -269,7 +215,7 @@ static func is_value_starter(ch: String) -> bool:
 
 
 static func can_tool_take_again(tool_id: String, place: Dictionary) -> bool:
-	"""Whether pressing this place while its tool is active toggles the tool's variant/mode."""
+	"""Whether this is the picked tool's own place, and pressing it again switches the tool's variant or mode."""
 	return place.get("kind", "") == "tool" and place.get("id", "") == tool_id and place.has("again_label")
 
 
@@ -288,5 +234,57 @@ static func make_translated_event(e: InputEventKey, new_keycode: int) -> InputEv
 	return copy
 
 
-static func _has_any_cmd_mod(e: InputEventKey) -> bool:
-	return e.meta_pressed or e.ctrl_pressed or e.alt_pressed
+static func menu_label(t: Dictionary) -> String:
+	"""The Tools menu's item for a tool, with the key that works now."""
+	return _with_key(preload("res://tool_registry.gd").menu_label(t), t["id"])
+
+
+static func tool_tip(t: Dictionary) -> String:
+	"""The toolbar's tooltip for a tool: its own tip, with the key that works now."""
+	return _with_key(t.get("tip", t["label"]), t["id"])
+
+
+static func _with_key(text: String, tool_id: String) -> String:
+	var out := rekey(text)
+	var key := key_label_for_tool(tool_id) if keys_enabled else ""      # Hole has a place here and no key of its own
+	return out if key == "" or out.ends_with("(%s)" % key) else "%s (%s)" % [out, key]
+
+
+static var _rekeyed := {}                  # text -> what rekey made of it, for one layout
+static var _rekeyed_for := -1
+static var _key_names: RegEx
+
+
+static func rekey(text: String) -> String:
+	"""Text that names today's letter keys ("Hide (H)", "M again", "R for Rotated", "F = Chamfer", "R, R", "Shift+H unhides
+	all"), naming the keys that work in this mode as the keyboard prints them. What a letter did is left out where that
+	letter is now one of the places and its command has none (Arc's A: that key flies). Unchanged with the mode off."""
+	if not keys_enabled: return text
+	if _rekeyed_for != _layout_version:
+		_rekeyed.clear()
+		_rekeyed_for = _layout_version
+	if not _rekeyed.has(text): _rekeyed[text] = _rekey(text)
+	return _rekeyed[text]
+
+
+static func _rekey(text: String) -> String:
+	var plain := {}
+	var shifted := {}
+	for p in PLACES:
+		if p.get("legacy_key", KEY_NONE) != KEY_NONE: plain[OS.get_keycode_string(p["legacy_key"])] = label_of(p["phys"])
+		if p.has("shift_legacy"): shifted[OS.get_keycode_string(p["shift_legacy"])] = label_of(p["phys"])
+	for code in range(KEY_A, KEY_Z + 1):
+		var letter := OS.get_keycode_string(code)
+		if plain.has(letter) or place_printing(letter) == KEY_NONE: continue
+		for gone in ["; %s for [^;]*", "^%s = .*?(    |$)", " \\(%s\\)"]:
+			text = RegEx.create_from_string(gone % letter).sub(text, "")
+	if _key_names == null:                       # in one pass: Move's new Q isn't Rotate's old one
+		_key_names = RegEx.create_from_string("(?<![\\w⌘⇧⌥×/+])(?:(Shift\\+|⇧)([A-Z])\\b|([A-Z])(?= again| = | for |\\)|, [A-Z]$)|(?:^|(?<=^[A-Z], ))([A-Z])$)")
+	var out := ""
+	var at := 0
+	for hit in _key_names.search_all(text):
+		var letter: String = hit.get_string(2) + hit.get_string(3) + hit.get_string(4)
+		var names := shifted if hit.get_string(1) != "" else plain
+		out += text.substr(at, hit.get_start() - at) + hit.get_string(1) + str(names.get(letter, letter))
+		at = hit.get_end()
+	return out + text.substr(at)
