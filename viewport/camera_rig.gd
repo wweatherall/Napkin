@@ -26,6 +26,7 @@ var trackpad_px := TRACKPAD_PX
 const FLY_SPEED := PreferenceDefaults["FLY_SPEED"]
 const TURN_SPEED_DEG := 90.0
 const FLY_MIN_SPEED := 0.25
+const FLY_MAX_DELTA := 0.1           # one slow frame never throws the view (T573)
 var fly_speed := FLY_SPEED
 var _held_fly := {}                  # physical keycode (W/A/S/D) -> true
 
@@ -123,6 +124,7 @@ func step_fly(delta: float, shift: bool) -> bool:
 	"""Level camera flight (WASD) or vertical/orbit turn (Shift+WASD). Moves target with camera so tilt & dist hold."""
 	if _held_fly.is_empty() or delta <= 0.0:
 		return false
+	delta = minf(delta, FLY_MAX_DELTA)
 	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 	var speed := maxf(dist * fly_speed, FLY_MIN_SPEED)
@@ -135,8 +137,8 @@ func step_fly(delta: float, shift: bool) -> bool:
 			target.y += up * speed * delta
 			moved = true
 		var turn := 0.0
-		if _held_fly.has(KEY_D): turn -= 1.0      # D turns the same way as dragging right (yaw -= rel.x)
-		if _held_fly.has(KEY_A): turn += 1.0
+		if _held_fly.has(KEY_D): turn += 1.0      # D orbits right round the model (yaw +=); A orbits left (T573)
+		if _held_fly.has(KEY_A): turn -= 1.0
 		if turn != 0.0:
 			yaw += turn * deg_to_rad(TURN_SPEED_DEG) * delta
 			moved = true

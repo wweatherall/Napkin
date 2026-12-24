@@ -105,6 +105,7 @@ func run() -> void:
 	await units_still_type()
 	await x_counts_or_acts()
 	await fly_is_level()
+	await turn_direction_and_delta_cap()
 	await locks_match_arrows()
 	await held_key_across_an_action()
 	await camera_stops()
@@ -287,6 +288,53 @@ func fly_is_level() -> void:
 	_ok("fly_is_level: W moves target forward", m.camera_rig.target.z < z0 - 0.1, "%.3f -> %.3f" % [z0, m.camera_rig.target.z])
 	_ok("fly_is_level: height unchanged looking steeply down", is_equal_approx(m.camera_rig.target.y, y0))
 	_ok("fly_is_level: pitch and dist unchanged", is_equal_approx(m.camera_rig.pitch, p0) and is_equal_approx(m.camera_rig.dist, d0))
+
+
+func turn_direction_and_delta_cap() -> void:
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	m.set_tool("select")
+	var rig = m.camera_rig
+	rig.target = Vector3(0, 0.5, 0)
+	rig.pitch = deg_to_rad(-25.0)
+	rig.dist = 3.0
+	rig.yaw = 0.0
+	rig.update_camera()
+	rig.set_fly_key(KEY_D, true)
+	rig.step_fly(0.05, true)
+	rig.set_fly_key(KEY_D, false)
+	var yaw_d: float = rad_to_deg(rig.yaw)
+	_ok("turn_direction: Shift+D raises yaw (orbits right)", yaw_d > 4.0 and absf(yaw_d - 4.5) < 0.01, "%.3f" % yaw_d)
+	rig.yaw = 0.0
+	rig.set_fly_key(KEY_A, true)
+	rig.step_fly(0.05, true)
+	rig.set_fly_key(KEY_A, false)
+	var yaw_a: float = rad_to_deg(rig.yaw)
+	_ok("turn_direction: Shift+A lowers yaw (orbits left)", yaw_a < -4.0 and absf(yaw_a + 4.5) < 0.01, "%.3f" % yaw_a)
+	# Mouse orbit dragging right stays unchanged (yaw -= rel.x)
+	rig.yaw = 0.0
+	rig.orbiting = true
+	var drag := InputEventMouseMotion.new()
+	drag.relative = Vector2(50.0, 0.0)
+	rig.handle_input(drag)
+	rig.orbiting = false
+	_ok("turn_direction: mouse right-drag still lowers yaw", rig.yaw < -0.1, "%.3f" % rig.yaw)
+	# Slow-frame delta cap (~0.1 s): one 4.3 s stall must not spin 387 deg or fling the camera
+	rig.yaw = 0.0
+	rig.set_fly_key(KEY_D, true)
+	rig.step_fly(4.3, true)
+	rig.set_fly_key(KEY_D, false)
+	var capped_deg: float = rad_to_deg(rig.yaw)
+	var max_deg: float = rig.FLY_MAX_DELTA * rig.TURN_SPEED_DEG
+	_ok("delta_cap: 4.3 s frame turns at most %.1f deg" % max_deg, absf(capped_deg - max_deg) < 0.01, "%.3f" % capped_deg)
+	rig.target = Vector3(0, 0.5, 0)
+	rig.yaw = 0.0
+	rig.dist = 3.0
+	var z0: float = rig.target.z
+	rig.set_fly_key(KEY_W, true)
+	rig.step_fly(4.3, false)
+	rig.set_fly_key(KEY_W, false)
+	var max_move: float = maxf(rig.dist * rig.fly_speed, rig.FLY_MIN_SPEED) * rig.FLY_MAX_DELTA
+	_ok("delta_cap: 4.3 s frame flies at most 0.1 s worth", absf((z0 - rig.target.z) - max_move) < 0.001, "%.4f vs %.4f" % [z0 - rig.target.z, max_move])
 
 
 func locks_match_arrows() -> void:

@@ -503,6 +503,9 @@ class PushActions:
             where, local.Placement = local.Placement, App.Placement()   # a face read off a board carries its place
             local.transformShape(pose.inverse().multiply(where).toMatrix(), True)   # baked in: the face sits at zero
             base = self.pd_profile_sketch(c, local, sk_label, pose=App.Placement())
+            if loose and pl is not None:
+                add_props(base, RectId=tgt["rect"], OnBody=on)
+                self._remove_loose_drawing(pl)
         pad = self.pd_pad(c, base, abs(d), "Push", reversed_dir=(d < 0), oid=oid)
         if to_face is not None:
             # A separate piece tied like a joined pull (H600): its own Pad's end keeps its share of the way (T345)
@@ -573,6 +576,8 @@ class PushActions:
         self.doc.recompute()
         if not self.world_shape(c).Solids:
             raise OpError("the push didn't make a solid")
+        if ("region" in tgt and "rect" not in tgt) or (loose and pl is not None and geom and geom[0] == "poly"):
+            self.retire_pulled_lines(world_face, n, on, tgt, is_cut=False)
         if switches and not (group or outside is not None or every is not None or siblings):
             # I125: drawn between two boards' faces, or from a corner on another board's corner, it follows them
             plane_fit.add_board_ties(self, c, plane_fit.find_board_ties(self, c, switches), switches)
@@ -1221,6 +1226,9 @@ class PushActions:
                 local_face = fr.shape(world_face)
                 sk = self.pd_profile_sketch(c, local_face, sk_label)
                 sz = unit(sk.Placement.Rotation.multVec(V(0, 0, 1)))
+                if loose and pl is not None:
+                    add_props(sk, RectId=tgt["rect"], OnBody=on)
+                    self._remove_loose_drawing(pl)
             if d < 0:
                 rev = cut_dir.dot(sz) > 0
                 feat = self.pd_pocket(c, sk, abs(d), "Cut", through=through and not after_pattern,
@@ -1249,6 +1257,8 @@ class PushActions:
         self.check_result(before, result.Shape, d)
         if after_pattern and self.world_shape(target).isNull():
             raise OpError("operation removed the whole body", about=[on])
+        if ("region" in tgt and "rect" not in tgt) or (loose and pl is not None and geom and geom[0] == "poly"):
+            self.retire_pulled_lines(world_face, n, on, tgt, is_cut=(d < 0))
         return [on]
 
     def _push_outside_scope(self, bid):
@@ -1372,11 +1382,16 @@ class PushActions:
         if scope == target and not self.board(target).is_link:
             self.remember_push(result, op, target, distance < 0)
         if loose and profile is not None:
+            is_line_profile = getattr(profile, "SSRole", "") == "line-profile"
             self._remove_loose_drawing(profile)
+        else:
+            is_line_profile = False
         self.doc.recompute()
         self.check_result(before, self.world_shape(result), distance)
         if self.world_shape(target).isNull():
             raise OpError("operation removed the whole body", about=[target.BodyId])
+        if ("region" in op["target"] and "rect" not in op["target"]) or is_line_profile:
+            self.retire_pulled_lines(world_face, normal, target.BodyId, op["target"], is_cut=(distance < 0))
         return [target.BodyId]
 
     def _stack_outside_tool(self, scope, frame, base, tool, cut, oid):
@@ -1525,6 +1540,8 @@ class PushActions:
                 master = build(*args, label)
         else:
             master = self.pd_profile_sketch(None, world_face, label)
+            if loose and drawing is not None:
+                self._remove_loose_drawing(drawing)
         if loose and not hasattr(master, "RectId"):
             add_props(master, RectId=op["target"]["rect"], OnBody=on)
         master.Visibility = False
@@ -1574,6 +1591,8 @@ class PushActions:
             self.check_result(before, pocket.Shape, -depth)
         for body, bid, captured in replays:
             self.replay_dressup_stack(body, bid, captured, face_shift=None)
+        if ("region" in op["target"] and "rect" not in op["target"]) or (loose and geom and geom[0] == "poly"):
+            self.retire_pulled_lines(world_face, normal, targets[0].BodyId, op["target"], is_cut=True)
         return [target.BodyId for target in targets]
 
     def _target_body_hint(self, tgt):

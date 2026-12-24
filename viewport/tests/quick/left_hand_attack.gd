@@ -85,6 +85,7 @@ func run() -> void:
 	await locks_are_the_arrows_locks()
 	await a_waiting_cut_isnt_dropped()
 	await flight_stops_with_the_mode()
+	await shift_turn_direction()
 	await every_label_fits()
 	await off_is_as_before()
 	_mode(false)
@@ -415,6 +416,28 @@ func flight_stops_with_the_mode() -> void:
 	await harness._frames(3)
 	_ok("flight_stops: the mode off, the camera is still and no keys show", m.camera_rig.target == at and not m.ui.key_overlay.visible)
 	await _up(KEY_W)
+
+
+func shift_turn_direction() -> void:
+	await _start("select")
+	var rig = m.camera_rig
+	var ov = m.ui.key_overlay
+	rig.yaw = 0.0
+	rig.update_camera()
+	ov.set_special_pressed("shift", true)
+	await _down(KEY_D, true)
+	await harness._frames(4)
+	var yaw_after_d: float = rig.yaw
+	await _up(KEY_D)
+	rig.yaw = 0.0
+	rig.update_camera()
+	await _down(KEY_A, true)
+	await harness._frames(4)
+	var yaw_after_a: float = rig.yaw
+	await _up(KEY_A)
+	ov.set_special_pressed("shift", false)
+	_ok("shift_turn_direction: real Shift+D raises yaw and Shift+A lowers yaw",
+		yaw_after_d > 0.01 and yaw_after_a < -0.01, "D=%.4f A=%.4f" % [yaw_after_d, yaw_after_a])
 
 
 ## Every word a key can show, at the one label size, inside its key.

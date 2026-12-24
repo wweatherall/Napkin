@@ -179,3 +179,66 @@ class LineActions:
                 self.group("Rectangles", "Rectangles").addObject(profile)
         self.doc.recompute()
         return []
+
+    @staticmethod
+    def _edge_on_compound(edge, compound, wholly=True):
+        """Whether `edge` lies wholly on `compound` (wholly=True) or overlaps it on its interior (wholly=False)."""
+        if isinstance(edge.Curve, Part.Line):
+            p0, p1 = edge.FirstParameter, edge.LastParameter
+            pts = [edge.valueAt(p0 + (p1 - p0) * k / 4.0) for k in range(5)]
+        else:
+            pts = list(edge.discretize(17))
+        if wholly:
+            return all(compound.distToShape(Part.Vertex(p))[0] <= TOL for p in pts)
+        return any(compound.distToShape(Part.Vertex(p))[0] <= TOL for p in pts[1:-1])
+
+    def retire_pulled_lines(self, world_face, n, on, tgt, is_cut=False):
+        """Remove loose line/arc/curve sketches that bound `world_face` and aren't used by another closed shape (T573)."""
+        if "held" in tgt or ("rect" in tgt and "region" in tgt):
+            return
+        if not world_face.Vertexes or not world_face.Edges:
+            return
+        n = unit(n)
+        anchor = world_face.Vertexes[0].Point
+        plane_objs = []
+        for obj in list(self.doc.Objects):
+            if not getattr(obj, "SSLineId", "") or getattr(obj, "OnBody", "") != on:
+                continue
+            if not self._free(obj, set()):
+                continue
+            sh = self.world_shape(obj)
+            if not sh.Edges or not sh.Vertexes:
+                continue
+            if all(abs((v.Point - anchor).dot(n)) <= TOL for v in sh.Vertexes):
+                plane_objs.append((obj, list(sh.Edges)))
+        if not plane_objs:
+            return
+        face_boundary = Part.Compound(world_face.Edges)
+        candidates = [(obj, edges) for obj, edges in plane_objs
+                      if all(self._edge_on_compound(e, face_boundary, wholly=True) for e in edges)]
+        if not candidates:
+            return
+        if "face" in tgt and "region" in tgt:
+            all_compound = Part.Compound([e for _, edges in plane_objs for e in edges])
+            closed_by_drawings = all(
+                self._edge_on_compound(be, all_compound, wholly=True) for be in world_face.OuterWire.Edges
+            )
+            if not closed_by_drawings:
+                return
+        if len(world_face.Wires) == 1 and len(candidates) == len(plane_objs):
+            other_faces = []
+        else:
+            from BOPTools.SplitAPI import slice
+            all_edges = [e for _, edges in plane_objs for e in edges]
+            sheet = self.ground_region_sheet(world_face, n, all_edges)
+            pieces = slice(sheet, all_edges, "Split", TOL).Faces
+            bounded = [f for f in pieces if all(sheet.OuterWire.distToShape(e)[0] > TOL for e in f.Edges)]
+            other_faces = [f for f in bounded if f.common(world_face).Area <= f.Area * 0.5]
+        if other_faces:
+            other_boundary = Part.Compound([e for f in other_faces for e in f.Edges])
+            to_remove = [obj for obj, edges in candidates
+                         if not any(self._edge_on_compound(e, other_boundary, wholly=False) for e in edges)]
+        else:
+            to_remove = [obj for obj, _ in candidates]
+        for obj in to_remove:
+            self._remove_loose_drawing(obj)

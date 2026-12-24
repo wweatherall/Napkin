@@ -104,6 +104,8 @@ def run(ctx):
     path = ctx.S.path
     ctx.S.close()
     ctx.S = Session(path)
-    ctx.check("curve: reopened, the curve and the solid are as they were", snap(ctx.S) == live
-              and _sketch(ctx, "c1").Geometry[0].TypeId == "Part::GeomBSplineCurve")
+    ctx.check("curve: reopened, the board keeps its native B-spline sketch with no loose curve left behind",
+              snap(ctx.S) == live
+              and not [o for o in ctx.S.doc.Objects if getattr(o, "SSLineId", "")]
+              and any(g.TypeId == "Part::GeomBSplineCurve" for g in ctx.S.model.body("cb").Tip.Profile[0].Geometry))
     ctx.S.sync(ctx.FIX)

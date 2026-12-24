@@ -258,6 +258,7 @@ func run() -> void:
 	await harness._key(KEY_ESCAPE)
 
 	await _arrow_locks()
+	await _pull_and_move_retires_drawings()
 
 	# T326 / H602: line strips stay continuous when one end is behind the camera or near-clipped.
 	await harness._fresh("line_near_axis")
@@ -313,6 +314,151 @@ func _arrow_locks() -> void:
 		tool.state.lock_mode == "free" and tool.state.n.is_equal_approx(tool.state.n0), tool.state)
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Escape clears the plane lock too", tool.state.is_empty())
+
+
+func _pull_and_move_retires_drawings() -> void:
+	# T573 (H804): pulling a board from lines, arcs or a mixed outline takes its drawing with it through
+	# move, hide, undo, redo and reopen/rebuild, while a line shared by another shape stays.
+	var tri := [Vector3(0, 0, 0), Vector3(120, 0, 0), Vector3(60, 100, 0)]
+	await harness._fresh("h804_lines_tri")
+	await harness._view(Vector3(60, 50, 0), -30, -50, 1.0)
+	m.set_tool("select")
+	await harness._key(KEY_L)
+	for pt in [tri[0], tri[1], tri[2], tri[0]]: await harness._click_at(pt)
+	await harness.get_tree().physics_frame
+	var r3 := harness.id("r3")
+	await harness._push(Vector3(60, 30, 0), Vector3(60, 30, 40), "25")
+	await harness._wait_wave()
+	var b1 := harness.id("b1")
+	var profiles = m.pres.profiles
+	var drafts = m.pres.draft_layer.drafts
+	harness._ok("H804 triangle pull retires all three lines and fill",
+		profiles.loose_lines.is_empty() and not drafts.has(r3) and not drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	m.doc.add_op("move", {"targets": [b1], "vector": [200, 0, 0], "copy": false, "selection": false})
+	await harness._wait_confirm()
+	m.pres.board_view.rebuild_history_drawings()
+	harness._ok("H804 triangle move + rebuild leaves no outline or refilled loop",
+		profiles.loose_lines.is_empty() and not drafts.has(r3) and not drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	m.doc.add_op("hide", {"targets": [b1], "hidden": true})
+	await harness._wait_confirm()
+	m.sel.show_hidden = true
+	m.pres.apply_context()
+	harness._ok("H804 hiding moved triangle board reveals no leftover drawing",
+		profiles.loose_lines.is_empty() and not drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	m.sel.show_hidden = false
+	m.undo(); m.undo(); m.undo()                      # undo hide, move, pull
+	await harness._wait_confirm()
+	harness._ok("H804 undoing triangle pull brings all three lines and fill back",
+		profiles.loose_lines.size() == 3 and drafts.has(r3),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	m.redo()                                          # redo pull
+	await harness._wait_confirm()
+	harness._ok("H804 redoing triangle pull retires all three lines again",
+		profiles.loose_lines.is_empty() and not drafts.has(r3) and not drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+
+	# Shared edge between two adjacent triangles: edge stays until the second shape is also pulled.
+	var shared_ops := [
+		{"id": "s1", "type": "line", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "end": [100, 0, 0]},
+		{"id": "s2", "type": "line", "plane": {"origin": [100, 0, 0], "normal": [0, 0, 1]}, "end": [50, 80, 0]},
+		{"id": "s3", "type": "line", "plane": {"origin": [50, 80, 0], "normal": [0, 0, 1]}, "end": [0, 0, 0],
+			"outline": [[0, 0, 0], [100, 0, 0], [50, 80, 0]]},
+		{"id": "s4", "type": "line", "plane": {"origin": [100, 0, 0], "normal": [0, 0, 1]}, "end": [50, -80, 0]},
+		{"id": "s5", "type": "line", "plane": {"origin": [50, -80, 0], "normal": [0, 0, 1]}, "end": [0, 0, 0]},
+	]
+	await harness._fresh("h804_shared_edge", shared_ops)
+	m.pres.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(50, 0, 0), -30, -55, 1.0)
+	await harness.get_tree().physics_frame
+	await harness._push(Vector3(50, 25, 0), Vector3(50, 25, 40), "20")
+	await harness._wait_wave()
+	harness._ok("H804 shared line stays while adjacent shape uses it",
+		profiles.loose_lines.has("s1") and profiles.loose_lines.has("s4") and profiles.loose_lines.has("s5")
+		and not profiles.loose_lines.has("s2") and not profiles.loose_lines.has("s3") and drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	await harness._push(Vector3(50, -25, 0), Vector3(50, -25, 40), "20")
+	await harness._wait_wave()
+	harness._ok("H804 pulling the second shape retires the shared line too",
+		profiles.loose_lines.is_empty() and not drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H804 undo second pull restores shared line and second shape",
+		profiles.loose_lines.has("s1") and profiles.loose_lines.has("s4") and profiles.loose_lines.has("s5") and drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("H804 undo first pull restores all five lines",
+		profiles.loose_lines.size() == 5 and drafts.has("s3"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	m.redo(); m.redo()
+	await harness._wait_confirm()
+	harness._ok("H804 redo both pulls retires all five lines again",
+		profiles.loose_lines.is_empty() and not drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+
+	# 2-Arc lens on ground: pull, move, rebuild, undo, redo.
+	var lens_ops := [
+		{"id": "a1", "type": "arc", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "mid": [50, 30, 0], "end": [100, 0, 0]},
+		{"id": "a2", "type": "arc", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "mid": [50, -30, 0], "end": [100, 0, 0]},
+	]
+	await harness._fresh("h804_arcs_lens", lens_ops)
+	m.pres.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(50, 0, 0), -30, -55, 0.9)
+	await harness.get_tree().physics_frame
+	await harness._push(Vector3(50, 0, 0), Vector3(50, 0, 40), "20")
+	await harness._wait_wave()
+	var lb: String = m.doc.ops.back().get("body", "")
+	m.doc.add_op("move", {"targets": [lb], "vector": [150, 0, 0], "copy": false, "selection": false})
+	await harness._wait_confirm()
+	m.pres.board_view.rebuild_history_drawings()
+	harness._ok("H804 arc lens pull + move + rebuild retires both arcs and loop fill",
+		profiles.loose_lines.is_empty() and not drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	m.undo(); m.undo()
+	await harness._wait_confirm()
+	harness._ok("H804 undoing arc lens pull restores both arcs and loop fill",
+		profiles.loose_lines.has("a1") and profiles.loose_lines.has("a2") and drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	m.redo()
+	await harness._wait_confirm()
+	harness._ok("H804 redoing arc lens pull retires both arcs again",
+		profiles.loose_lines.is_empty() and not drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+
+	# Mixed outline (3 lines + 1 arc) on ground: pull, move, rebuild, undo, redo.
+	var mix_ops := [
+		{"id": "m1", "type": "line", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "end": [100, 0, 0]},
+		{"id": "m2", "type": "line", "plane": {"origin": [100, 0, 0], "normal": [0, 0, 1]}, "end": [100, 60, 0]},
+		{"id": "m3", "type": "line", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "end": [0, 60, 0]},
+		{"id": "m4", "type": "arc", "plane": {"origin": [0, 60, 0], "normal": [0, 0, 1]}, "mid": [50, 110, 0], "end": [100, 60, 0]},
+	]
+	await harness._fresh("h804_mixed_loop", mix_ops)
+	m.pres.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(50, 50, 0), -30, -55, 0.9)
+	await harness.get_tree().physics_frame
+	await harness._push(Vector3(50, 30, 0), Vector3(50, 30, 40), "20")
+	await harness._wait_wave()
+	var mb: String = m.doc.ops.back().get("body", "")
+	m.doc.add_op("move", {"targets": [mb], "vector": [150, 0, 0], "copy": false, "selection": false})
+	await harness._wait_confirm()
+	m.pres.board_view.rebuild_history_drawings()
+	harness._ok("H804 mixed outline pull + move + rebuild retires all four strokes",
+		profiles.loose_lines.is_empty() and not drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	m.undo(); m.undo()
+	await harness._wait_confirm()
+	harness._ok("H804 undoing mixed outline pull restores all four strokes and loop fill",
+		profiles.loose_lines.size() == 4 and drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
+	m.redo()
+	await harness._wait_confirm()
+	harness._ok("H804 redoing mixed outline pull retires all four strokes again",
+		profiles.loose_lines.is_empty() and not drafts.has("line:loops"),
+		[profiles.loose_lines.keys(), drafts.keys()])
 
 
 func _green_axis_hits(img: Image) -> Dictionary:

@@ -288,6 +288,8 @@ class LoftActions:
             loft = self._make_loft(c, section_refs, ruled, oid, cut, "to this apex")
             if cut and base_vol is not None and loft.Shape.Volume >= base_vol - TOL:
                 raise OpError("cut did not remove material from the board", about=[about_id])
+            if resolved[4] and resolved[5] and resolved[5][0] == "poly":
+                self.retire_pulled_lines(wf0, n0, on0, first, is_cut=cut)
             return changed
 
         if cut:
@@ -334,6 +336,9 @@ class LoftActions:
         for i in range(1, len(sections)):
             section_refs.append(self._loft_section_sketch(c, fr, sections[i], resolved[i], f"Section {i + 1}"))
         self._make_loft(c, section_refs, ruled, oid, False, "between these sections")
+        for sec, res in zip(sections, resolved):
+            if res[4] and res[5] and res[5][0] == "poly":
+                self.retire_pulled_lines(res[0], res[1], res[2], sec, is_cut=False)
         return changed
 
     @staticmethod
@@ -471,4 +476,6 @@ class LoftActions:
             raise OpError("sweep did not form a single valid solid", about=[rid, *path_ids])
         if pipe.Shape.Volume < TOL:
             raise OpError("sweep has zero volume", about=[rid, *path_ids])
+        if resolved_prof[4] and resolved_prof[5] and resolved_prof[5][0] == "poly":
+            self.retire_pulled_lines(wf0, n0, on0, profile, is_cut=False)
         return changed

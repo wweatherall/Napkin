@@ -66,6 +66,7 @@ def run(ctx):
             ("arch has exact Part.Circle edges at r=50", len(_circle_edges(shape, 50.0)) >= 2, len(_circle_edges(shape, 50.0))),
             ("arch has cylindrical wall at r=50", len(_cyl_faces(shape, 50.0)) >= 1, ""),
             ("arch volume matches exact area * 20", abs(shape.Volume - arch_area * 20.0) < 0.02, shape.Volume),
+            ("arch pull retires all four loose strokes", not [o for o in ctx.S.doc.Objects if getattr(o, "SSLineId", "")], ""),
         ]
 
     ctx.step("ground 3-line + 1-arc tombstone keeps exact arc", arch_story, check_arch)
@@ -76,7 +77,7 @@ def run(ctx):
     ctx.S.sync(arch_story[:-1])
     ctx.check("arch undo removes board and keeps drawings",
               "arch_board" not in ctx.S.model.bodies()
-              and any(getattr(o, "SSLineId", "") == "arch_top" for o in ctx.S.doc.Objects))
+              and {getattr(o, "SSLineId", "") for o in ctx.S.doc.Objects if getattr(o, "SSLineId", "")} == {"arch_bot", "arch_right", "arch_left", "arch_top"})
     ctx.S.sync(arch_story)
     ctx.check("arch redo restores exact state", snap(ctx.S) == live)
     fresh = Session(None)
@@ -117,6 +118,7 @@ def run(ctx):
             ("lens has exact Part.Circle edges on both sides", len(_circle_edges(shape, r_lens)) >= 4, len(_circle_edges(shape, r_lens))),
             ("lens has two cylindrical walls at r=72.5", len(_cyl_faces(shape, r_lens)) >= 2, len(_cyl_faces(shape, r_lens))),
             ("lens volume matches exact area * 15", abs(shape.Volume - lens_area * 15.0) < 0.02, shape.Volume),
+            ("lens pull retires both loose arcs", not [o for o in ctx.S.doc.Objects if getattr(o, "SSLineId", "")], ""),
         ]
 
     ctx.step("ground 2-arc lens keeps exact arcs on both sides", ctx.FIX + lens_ops, check_lens)
@@ -183,6 +185,9 @@ def run(ctx):
             ("holed board is valid with an inner hole wire", shape.isValid() and len(top) == 1 and len(top[0].Wires) == 2, len(top[0].Wires) if top else 0),
             ("holed board keeps exact Part.Circle edges at r=30", len(_circle_edges(shape, 30.0)) >= 2, len(_circle_edges(shape, 30.0))),
             ("holed board volume matches exact", abs(shape.Volume - holed_area * 20.0) < 0.02, shape.Volume),
+            ("holed pull retires outer lines and keeps inner D-shape strokes",
+             {getattr(o, "SSLineId", "") for o in ctx.S.doc.Objects if getattr(o, "SSLineId", "")} == {"hi_line", "hi_arc"},
+             {getattr(o, "SSLineId", "") for o in ctx.S.doc.Objects if getattr(o, "SSLineId", "")}),
         ]
 
     ctx.step("ground loop with inner mixed-loop hole", ctx.FIX + holed_drawings + [holed_push], check_holed)
