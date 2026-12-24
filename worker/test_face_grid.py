@@ -63,7 +63,29 @@ if fr:
 top = face_grid(s.model, dict(body="b1", normal=[0, 0, 1], point=[150, 150, 40]))
 check("a flat face has no frame", top["frame"] is None and "flat" in top["reason"], top)
 whole = face_grid(s.model, dict(body="b2", normal=[1, 0, 0], point=[1050, 0, 30]))
-check("a whole cylinder's side has no frame and says why", whole["frame"] is None and "closed" in whole["reason"], whole)
+wf = whole["frame"]
+check("a whole cylinder's side has a closed, round frame", wf is not None and wf["closed"] and wf["round"], whole)
+if wf:
+    r = 50
+    check("it goes all the way round", abs(wf["length_s"] - 2 * math.pi * r) < 1e-6 and abs(wf["cum"][-1] - wf["length_s"]) < 1e-9, wf["length_s"])
+    prof = wf["profile"]
+    check("it starts at +X from the axis and ends where it started", math.dist(prof[0], (1050, 0, prof[0][2])) < 1e-9 and math.dist(prof[0], prof[-1]) < 1e-9, (prof[0], prof[-1]))
+    q = len(prof) // 4
+    up = 1 if wf["t_dir"][2] > 0 else -1
+    check("its quarters are on the Y and X axes, right-handed about t", math.dist(prof[q], (1000, up * r, prof[q][2])) < 1e-9
+          and math.dist(prof[2 * q], (950, 0, prof[2 * q][2])) < 1e-9, (prof[q], prof[2 * q]))
+
+# H805: a cylinder lying along X counts from +Y, and one with a hole already in its side keeps its frame.
+lying = [dict(id="c3", type="circle", plane=dict(normal=[1, 0, 0], origin=[2000, 0, 0]), center=[0, 0], radius=12.5),
+         dict(id="p3", type="new_board", target=dict(rect="c3"), distance=90, body="b3")]
+bore = dict(id="h7", type="hole", face=dict(body="b2", normal=[0, 1, 0], point=[1000, 50, 30]), center=[1000, 50, 30],
+            diameter=6, depth_type="blind", depth=5)
+s.sync(ops + lying + [bore])
+side_of = face_grid(s.model, dict(body="b3", normal=[0, 0, 1], point=[2045, 0, 12.5]))["frame"]
+check("a cylinder along X starts at +Y", side_of is not None and abs(side_of["profile"][0][1] - 12.5) < 1e-9 and abs(side_of["profile"][0][2]) < 1e-9, side_of and side_of["profile"][0])
+drilled = face_grid(s.model, dict(body="b2", normal=[1, 0, 0], point=[1050, 0, 30]))["frame"]
+check("a drilled cylinder's side keeps its frame", drilled is not None and drilled["closed"], drilled)
+s.sync(ops)
 
 # H629 (T404): blind holes the grid now places on curved faces. Each is held to the same drill taken from the board
 # as it stood (a 6 mm cylinder from the pick along minus the surface normal), and its flat bottom must lie the depth

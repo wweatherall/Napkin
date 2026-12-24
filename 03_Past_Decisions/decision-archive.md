@@ -492,6 +492,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T398 | Line's chord takes the arrow-key axis/plane locks like the 2-point arc now does (H617 f... | Done |
 | T399 | Linked fields, the window half: rounded coloured tokens per reference, the model lights... | Done |
 | T400 | Build the curved-face grid (T392 proposal, H624): worker face_grid frame, Inference.on_... | Done |
+| T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Done |
 | T402 | Push/Pull: a plain number typed right after a finished pull retypes its distance, as Sk... | Done |
 | T403 | Linked fields: a face link as a token (pick a face into an armed cell, the face lights ... | Done |
 | T404 | Bug: a blind hole into a curved face (60 mm fillet, depth 10 at 40°) removes nothing wh... | Done |

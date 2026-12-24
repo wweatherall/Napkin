@@ -367,31 +367,40 @@ func _on_face_grid(resp: Dictionary, counts: bool, asked: Dictionary) -> void:
 	var profile := PackedVector3Array()
 	for q in raw.profile: profile.append(Vector3(q[0], q[1], q[2]))
 	_face_grids.append({"body": asked.body, "profile": profile, "cum": PackedFloat64Array(raw.cum),
-		"t_dir": Vector3(raw.t_dir[0], raw.t_dir[1], raw.t_dir[2]), "length_s": float(raw.length_s), "length_t": float(raw.length_t)})
+		"t_dir": Vector3(raw.t_dir[0], raw.t_dir[1], raw.t_dir[2]), "length_s": float(raw.length_s), "length_t": float(raw.length_t),
+		"closed": raw.closed, "round": raw.round})
 	if is_instance_valid(m) and m.tool != "": m.tool_move(m._cursor_pos())     # the frame is here: snap by it now, cursor still or not
 
 
 func show_curved_grid(p: Dictionary) -> void:
-	"""The grid on a curved face, drawn on hover in the grid's slate and following the curve (G13, G20): lines at every
-	step of s and of t within CURVED_GRID_STEPS of the snapped point, on the face."""
+	"""The grid on a curved face, drawn on hover in the grid's slate and following the curve (G13, G20): the lines the
+	snap uses (`p.grid_rule`) within CURVED_GRID_STEPS of the snapped point, on the face."""
 	var frame: Dictionary = p["frame"]
 	var st: Vector3 = _Inference.curved_st(frame, p["point"])
-	var step: float = p.get("grid_step", _Inference.grid)
-	var s0: float = _Inference.curved_origin(frame)
-	var s_lo := maxf(0.0, st.x - CURVED_GRID_STEPS * step)
-	var s_hi := minf(frame.length_s, st.x + CURVED_GRID_STEPS * step)
+	var step: float = p["grid_step"]
+	var rule: Dictionary = p["grid_rule"]
+	var around: float = rule.step
+	var s_lo: float = st.x - CURVED_GRID_STEPS * around
+	var s_hi: float = st.x + CURVED_GRID_STEPS * around
+	if not frame.closed:
+		s_lo = maxf(0.0, s_lo)
+		s_hi = minf(frame.length_s, s_hi)
+	elif s_hi - s_lo >= frame.length_s:               # the whole way round
+		s_lo = st.x - frame.length_s * 0.5
+		s_hi = st.x + frame.length_s * 0.5
 	var t_lo := maxf(0.0, st.y - CURVED_GRID_STEPS * step)
 	var t_hi := minf(frame.length_t, st.y + CURVED_GRID_STEPS * step)
 	var segs := PackedVector3Array()
-	var k := ceili((s_lo - s0) / step - 1e-9)
-	while s0 + k * step <= s_hi + 1e-9:                # a line of constant s runs straight along t
-		var s := s0 + k * step
+	var k := ceili((s_lo - rule.origin) / around - 1e-9)
+	while rule.origin + k * around <= s_hi + 1e-9:     # a line of constant s runs straight along t
+		# The snap's own answer for this place, so a line drawn is a line snapped to (a normal step's seam included).
+		var s: float = _Inference.curved_line(frame, rule, rule.origin + k * around).s
 		segs.append_array([_Inference.curved_point(frame, s, t_lo), _Inference.curved_point(frame, s, t_hi)])
 		k += 1
 	k = ceili(t_lo / step - 1e-9)
+	var n := maxi(2, ceili((s_hi - s_lo) / minf(5.0, frame.length_s / 72.0)) + 1)
 	while k * step <= t_hi + 1e-9:                     # a line of constant t follows the curve: a short step at a time
 		var t := k * step
-		var n := maxi(2, ceili((s_hi - s_lo) / 5.0) + 1)
 		for i in n - 1:
 			segs.append_array([_Inference.curved_point(frame, lerpf(s_lo, s_hi, float(i) / (n - 1)), t),
 				_Inference.curved_point(frame, lerpf(s_lo, s_hi, float(i + 1) / (n - 1)), t)])

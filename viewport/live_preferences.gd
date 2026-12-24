@@ -109,8 +109,9 @@ func _apply_preferences(values: Dictionary) -> void:
 			m.camera_rig.stop_fly()
 		if m != null and m.has_method("refresh_left_hand"):
 			m.refresh_left_hand()
-	if typeof(values.get("view")) == TYPE_DICTIONARY and frames != null:
-		frames.show_figure(bool(values["view"].get("frame_rate", false)))
+	if typeof(values.get("view")) == TYPE_DICTIONARY:
+		Inference.cylinder_even = values["view"].get("cylinder_grid", "even") == "even"
+		if frames != null: frames.show_figure(bool(values["view"].get("frame_rate", false)))
 	if typeof(values.get("colours")) == TYPE_DICTIONARY:
 		Palette.apply(values["colours"])
 		if m != null and m.has_method("apply_palette"):
@@ -152,6 +153,8 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 			parts.append("key overlay %s" % LeftHand.overlay_mode)
 		elif k == "view.frame_rate":
 			parts.append("frame rate %s" % ("shown" if prefs.values().view.frame_rate else "hidden"))
+		elif k == "view.cylinder_grid":
+			parts.append("grid round a cylinder: %s" % ("even steps" if Inference.cylinder_even else "normal units"))
 		elif k.begins_with("colours."):
 			parts.append(k.substr(8))
 		elif k == "units.hyphens":

@@ -230,7 +230,7 @@ func run() -> void:
 
 
 ## H627 (T400): the grid on a curved face, measured on the wood. A 400 x 200 x 80 board whose top front edge is rounded
-## at 60 mm: a quarter cylinder (axis along x through y = 60, z = 20; arc 94.25 mm), so s counts from (0, 0, 20).
+## at 60 mm: a quarter cylinder (axis along x through y = 60, z = 20; arc 94.25 mm), so s counts from the arc's middle (T574).
 func _curved_grid() -> void:
 	var Inf = load("res://inference.gd")
 	var ops := harness._plank(1, Vector3.ZERO, Vector3(400, 200, 80))
@@ -258,13 +258,16 @@ func _curved_grid() -> void:
 	var depth := (Main.m2g(pick) - m.cam.global_position).dot(-m.cam.global_transform.basis.z)
 	var step: float = pres.grid.surface_step(depth, Inf.grid)
 	# Hover close to the real grid crossing, keeping the frame obtained by the first hover.
-	var near: Vector3 = Inf.curved_point(frame, snappedf(60.0 * deg_to_rad(40.0), step) + step * 0.05, snappedf(60.0, step) + step * 0.05)
+	var middle: float = frame.length_s * 0.5
+	var near: Vector3 = Inf.curved_point(frame, middle + snappedf(60.0 * deg_to_rad(40.0) - middle, step) + step * 0.05, snappedf(60.0, step) + step * 0.05)
 	await harness._drag_to(near, 3)
 	var h: Dictionary = tool.hover
 	var st: Vector3 = Inf.curved_st(frame, h.get("center", Vector3.ZERO))
-	harness._ok("the hover snapped to the grid, on the face (60 mm radius from the axis), s and t whole steps from the edge",
+	harness._ok("the hover snapped to the grid, on the face (60 mm radius from the axis), s whole steps from the arc's middle, t from the edge",
 		h.get("center") != null and absf(Vector2(h.center.y - 60, h.center.z - 20).length() - 60.0) < 0.02
-		and absf(st.y - snappedf(st.y, step)) < 1e-4 and absf(st.x - snappedf(st.x, step)) < 0.01 and tool.hover.n.dot(Vector3(0, -cos(deg_to_rad(40)), sin(deg_to_rad(40)))) > 0.9, [h, st])
+		and absf(st.y - snappedf(st.y, step)) < 1e-4 and absf(st.x - middle - snappedf(st.x - middle, step)) < 0.01 and tool.hover.n.dot(Vector3(0, -cos(deg_to_rad(40)), sin(deg_to_rad(40)))) > 0.9, [h, st])
+
+	await harness._shot("h805_arc_board")
 
 	# Even on the wood: neighbouring grid points along s are one step of arc apart, not of plan.
 	var worst := 0.0
@@ -277,7 +280,9 @@ func _curved_grid() -> void:
 			var chord := q.distance_to(prev)
 			worst = maxf(worst, absf(2.0 * 60.0 * sin(step / 120.0) - chord))
 		prev = q
-	harness._ok("the first grid point is at the board's edge: s = 0 is (x, 0, 20), t = 0 is x = 0",
+	var rule: Dictionary = Inf.curved_rule(frame, step, Inf.grid)
+	harness._ok("the arc's middle is on a line", absf(Inf.curved_line(frame, rule, middle + step * 0.1).s - middle) < 1e-6, rule)
+	harness._ok("s = 0 is the profile's lower end (x, 0, 20), t = 0 is x = 0",
 		Inf.curved_point(frame, 0.0, 0.0).distance_to(Vector3(0, 0, 20)) < 1e-6 and Inf.curved_point(frame, 0.0, 120.0).distance_to(Vector3(120, 0, 20)) < 1e-6)
 
 	# A click puts the hole where the viewport showed it, FreeCAD confirms it there (P21).

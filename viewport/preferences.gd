@@ -15,6 +15,7 @@ const Palette := preload("res://palette.gd")
 const CHOICES := {
 	"units.hyphens": [["first", "From the first measure typed"], ["join", "Always joins: 1 3/4"], ["subtract", "Always subtracts: 1/4"]],
 	"units.spaced_hyphens": [["subtract", "Subtracts"], ["join", "Joins too"]],
+	"view.cylinder_grid": [["even", "Even steps (pi*r to d)"], ["normal", "Normal units"]],
 	"left_hand.overlay": [["full", "Full: every key and what it does"], ["faint", "Faint: a quiet outline; what you press shows"], ["off", "Off"]],
 	"ties.show_chains": [["board", "For the board I'm on"], ["all", "For every board"], ["none", "Never"]],
 }
@@ -56,6 +57,7 @@ const DEFAULTS := {
 	# group: View
 	"view": {
 		"frame_rate": false,  # tunable [view.frame_rate; Preferences]: Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. (H803)
+		"cylinder_grid": "even",  # tunable [view.cylinder_grid; Preferences]: The grid round a whole cylinder: even steps, as many half way round as its diameter has on the ground grid, or the normal step measured on the wood. (H805)
 	},
 	# group: Colours
 	"colours": {},  # colour overrides (key -> "#RRGGBBAA"), validated against Palette.ENTRIES (H728)
@@ -340,8 +342,15 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 			next_view = prev_view.duplicate()
 		else:
 			for k in data["view"]:
+				var allowed: Array = CHOICES.get("view." + str(k), []).map(func(c): return c[0])
 				if not DEFAULTS["view"].has(k):
 					problems.append("preferences.json: unknown view setting %s" % str(k))
+				elif not allowed.is_empty():
+					if typeof(data["view"][k]) == TYPE_STRING and allowed.has(data["view"][k]):
+						next_view[k] = data["view"][k]
+					else:
+						problems.append("preferences.json: view %s must be one of %s (got %s)" % [k, ", ".join(allowed), _fmt_value(data["view"][k])])
+						next_view[k] = prev_view[k]
 				elif typeof(data["view"][k]) == TYPE_BOOL:
 					next_view[k] = data["view"][k]
 				else:

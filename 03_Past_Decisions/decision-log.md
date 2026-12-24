@@ -43,7 +43,7 @@ One subject per decision; the Decisions column is generated.
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, A73, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105, I118, I119, I122, I128, I129, I131, I132, I137, I144, I145, I146 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111, I117, I123, I125, I126, I147, I150 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142 |
-| Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112 |
+| Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112, I152 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108, I143 |
 | View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09, W15 |
@@ -281,6 +281,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I104 | Middle snapping (William, 2026-12-08: 'snapping to the middles of pieces, middle to mid... | Tentative |
 | I109 | Grid snap catches a coordinate only within a third of the grid step of a grid line (per... | Active |
 | I112 | However coarse the grid step, a grid line catches a point only within EDGE_PX screen pix... | Active |
+| I152 | On a curved face the grid along the curve is measured on the wood: an open curve counts... | Active |
 
 ### Measurements
 
@@ -514,7 +515,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T375 | Preserve the selected Napkin history when a FreeCAD branch recording is retried after a... | Open |
 | T376 | Review the remaining Napkin polish ideas from the hands-on board and pocket exercise | Open |
 | T396 | Component list (William's bundle ~/Documents/Napkin/Feedback/2026-12-17 223530: 'boolea... | Open |
-| T401 | your call: on a curved face, does the screw grid count from the board's edge (built tha... | Open |
 | T408 | your call: William draws a set of kitchen cabinets in plain Napkin and in Napkin Assemb... | Open |
 | T410 | Napkin Assembly: the part files become the real model: each part a native FreeCAD file ... | Open |
 | T411 | Record a merged Duet/GitHub PR in the coder stats as it lands (job_metrics.py record-pr... | Parked |
@@ -535,7 +535,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
 | T572 | Frame rate on screen (a preference) and in every feedback bundle, with what the slow fr... | Open |
 | T573 | Shift+A and Shift+D turn the view the wrong way round; a drawing made of lines stays be... | Open |
-| T574 | The grid on a curved face: round a full cylinder an even number of steps, pi*r to d; on... | On the board (H805) |
+| T574 | The grid on a curved face: round a full cylinder an even number of steps, pi*r to d; on... | Open |
 | T575 | Draw on a curved face: a circle or any flat drawing lies on the plane touching the face... | On the board (H806) |
 
 ## Tunables
@@ -553,7 +553,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | BREATH_W | `2.4` | Breathing speed in radians per second. | viewport/waves.gd | W07 | Code |
 | cell_size | `0.016` | Size of the pigment cells, in metres. | viewport/waves.gd | W03 | Code |
 | CLOSE_WAIT_S | `10.0` | Closing a window waits this long (seconds) for FreeCAD to save the latest revision before asking Retry / Close without saving / Cancel. | viewport/save_prompts.gd | I55 | Code |
-| CURVED_GRID_FROM | `"edge"` | where s is counted from on a curved face: "edge" (the board's edge, the worker's frame start) or "middle" (the middle of the curve). William hasn't chosen | viewport/inference.gd | T401 | Code |
+| CURVED_GRID_FROM | `"middle"` | where s is counted from on an open curved face: "middle" (the middle of the curve, T401) or "edge" | viewport/inference.gd | the worker's frame start | Code |
 | draft_alpha | `0.55` | Opacity of draft (unconfirmed) boards. | viewport/main.gd | W05 | Code |
 | DRAG_PT | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far (points) with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
 | EDGE_PT | `8.0` | Line/grid snap radius on screen, points. | viewport/preferences.gd | I18 | Preferences |
@@ -614,6 +614,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | units.default | `null` | Default display units for new models. | viewport/preferences.gd | I63 | Preferences |
 | units.hyphens | `"first"` | What a hyphen before a fraction means (1-3/4"): set by the first measure typed in a model that shows a style (1-3/4 joins, 1 3/4 subtracts), or always the one way. Units has the switch for a model. | viewport/preferences.gd | I143 | Preferences |
 | units.spaced_hyphens | `"subtract"` | With spaces round it (24 - 1/2), where hyphens join: it subtracts, or joins too. | viewport/preferences.gd | I143 | Preferences |
+| view.cylinder_grid | `"even"` | The grid round a whole cylinder: even steps, as many half way round as its diameter has on the ground grid, or the normal step measured on the wood. | viewport/preferences.gd | H805 | Preferences |
 | view.frame_rate | `false` | Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. | viewport/preferences.gd | H803 | Preferences |
 | WATCH_S | `0.25` | How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. | worker/serve.py | A36 | `SERVE_WATCH_S` environment variable |
 | Wave duration | `clampf(reach / 0.7, 0.5, 1.0)` | How long the front takes to cross a board. | viewport/waves.gd | W01 | Code |

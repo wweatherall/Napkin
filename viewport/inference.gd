@@ -36,7 +36,7 @@ const SNAP_PRIORITY := {
 }
 const CROSSING_TOL := 0.002     # mm: only intersecting geometry, with room for mesh/ray roundoff
 const GRID_CATCH := 1.0 / 3.0   # tunable: How close, as a fraction of the grid step, a point must be to a grid line to snap to it. (T393)
-const CURVED_GRID_FROM := "edge"  # tunable: where s is counted from on a curved face: "edge" (the board's edge, the worker's frame start) or "middle" (the middle of the curve). William hasn't chosen (T401)
+const CURVED_GRID_FROM := "middle"  # tunable: where s is counted from on an open curved face: "middle" (the middle of the curve, T401) or "edge" (the worker's frame start)
 const CURVED_TOL := 0.5         # mm: how far off a curved face's profile a point may sit and still be on that face
 const NO_SNAP_KEY := KEY_J      # held: no inference snapping at all (T393; Napkin's own, SketchUp has no grid)
 const PLANE_TOL := 0.5          # mm: how far off a plane a point may sit and still count as on it
@@ -44,6 +44,7 @@ static var grid := GRID         # mm, the snap step in use: what the grid shows,
 static var grid_shown := GRID   # the grid step visible at the current zoom
 static var grid_pref := GRID    # the GRID preference (I63): other than the built-in 10 mm, it fixes the step
 static var grid_pinned := 0.0   # test hook (P02): a section can pin a step; 0 follows the grid
+static var cylinder_even := true   # view.cylinder_grid (H805): an even number of steps round a whole cylinder
 static var snap_pt := SNAP_PT
 static var edge_pt := EDGE_PT
 static var line_scale := 1.0   # physical pixels per point (main sets it)
@@ -239,16 +240,44 @@ func on_grid(p: Dictionary) -> Dictionary:
 # ---------------- the grid on a curved face (H627, T400, docs/proposals/T392-curved-face-grid.md) ----------------
 # A face ruled by a straight direction (cylinder, extruded curve) has two real lengths: s along its profile, t along the
 # extrusion. The worker's `face_grid` frame is {profile: PackedVector3Array, cum: PackedFloat64Array (arc length at each
-# point), t_dir: Vector3, length_s, length_t}: the point (s, t) is profile(s) + t_dir * t. Grid lines are the multiples
-# of the grid step in s (counted from curved_origin) and in t (from the edge), so spacing is even on the wood.
+# point), t_dir: Vector3, length_s, length_t, closed, round}: the point (s, t) is profile(s) + t_dir * t. Lines in t are
+# the multiples of the grid step from the edge; lines in s follow `curved_rule`, which the snap and the drawing share.
 
 static func curved_origin(frame: Dictionary) -> float:
-	"""Where s = 0 of the grid lies: the board's edge, or the middle of the curve (CURVED_GRID_FROM)."""
-	return float(frame.length_s) * 0.5 if CURVED_GRID_FROM == "middle" else 0.0
+	"""The s the grid counts from: a closed curve's start (on a model axis), else the middle of the curve or the board's
+	edge (CURVED_GRID_FROM)."""
+	if frame.get("closed", false) or CURVED_GRID_FROM != "middle": return 0.0
+	return float(frame.length_s) * 0.5
+
+
+static func curved_rule(frame: Dictionary, step: float, ground: float) -> Dictionary:
+	"""Where the grid lines along s lie: {origin, step, wraps}, lines at origin + k * step. An open curve: the normal
+	`step` from curved_origin. A closed one: a whole even number of equal steps (H805), so nothing is short. Round a
+	circle of diameter d the half way, pi*r, has as many steps as d has on the `ground` grid; another closed curve's half
+	way is cut nearest the ground step. With view.cylinder_grid on Normal units a circle keeps `step`, counted both ways."""
+	var closed: bool = frame.get("closed", false)
+	var is_round: bool = frame.get("round", false)
+	if closed and (cylinder_even or not is_round):
+		var half := float(frame.length_s) * 0.5
+		var across := half * 2.0 / PI if is_round else half      # a circle's diameter; else half way round
+		return {"origin": 0.0, "step": half / maxi(1, roundi(across / ground)), "wraps": true}
+	return {"origin": curved_origin(frame), "step": step, "wraps": false}
+
+
+static func curved_line(frame: Dictionary, rule: Dictionary, s: float) -> Dictionary:
+	"""The grid line nearest arc length s -> {s: where it is, off: how far s is from it}."""
+	var u := s - float(rule.origin)
+	var closed: bool = frame.get("closed", false)
+	if closed: u = wrapf(u, -frame.length_s * 0.5, frame.length_s * 0.5)
+	var k := roundf(u / rule.step)
+	if closed and not rule.wraps and absf(k * rule.step) > frame.length_s * 0.5 + 1e-9: k -= signf(k)
+	var at: float = rule.origin + k * rule.step
+	return {"s": fposmod(at, frame.length_s) if closed else clampf(at, 0.0, frame.length_s), "off": absf(u - k * rule.step)}
 
 
 static func curved_point(frame: Dictionary, s: float, t: float) -> Vector3:
-	"""The model point at arc length s and extrusion distance t."""
+	"""The model point at arc length s and extrusion distance t (s goes round again on a closed curve)."""
+	if frame.get("closed", false): s = fposmod(s, frame.length_s)
 	var cum: PackedFloat64Array = frame.cum
 	var i := clampi(cum.bsearch(s) - 1, 0, cum.size() - 2)
 	var span := cum[i + 1] - cum[i]
@@ -259,6 +288,7 @@ static func curved_point(frame: Dictionary, s: float, t: float) -> Vector3:
 
 static func curved_normal(frame: Dictionary, s: float, toward: Vector3) -> Vector3:
 	"""The face's normal at arc length s (square to the profile's tangent and the extrusion), the side `toward` looks."""
+	if frame.get("closed", false): s = fposmod(s, frame.length_s)
 	var cum: PackedFloat64Array = frame.cum
 	var i := clampi(cum.bsearch(s) - 1, 0, cum.size() - 2)
 	var prof: PackedVector3Array = frame.profile
@@ -293,11 +323,14 @@ func on_curved_grid(p: Dictionary, frame: Dictionary) -> Dictionary:
 	if frame.is_empty() or not _grid_on() or (pres != null and pres.get("grid") != null and not pres.grid.is_grid_visible(false)): return p
 	var st := curved_st(frame, p["point"])
 	if st.z > CURVED_TOL: return p
-	var s0 := curved_origin(frame)
 	var step := _surface_step(p)
-	var s_snap := clampf(s0 + snappedf(st.x - s0, step), 0.0, frame.length_s)
+	p["grid_step"] = step
+	var rule := curved_rule(frame, step, grid)          # the ground grid's step, so a closed curve's count holds still
+	p["grid_rule"] = rule
+	var line := curved_line(frame, rule, st.x)
+	var s_snap: float = line.s
 	var t_snap := clampf(snappedf(st.y, step), 0.0, frame.length_t)
-	var s_ok := absf(st.x - s_snap) <= step * GRID_CATCH; var t_ok := absf(st.y - t_snap) <= step * GRID_CATCH
+	var s_ok: bool = line.off <= rule.step * GRID_CATCH; var t_ok := absf(st.y - t_snap) <= step * GRID_CATCH
 	var cands := []
 	if s_ok and t_ok: cands.append({"point": curved_point(frame, s_snap, t_snap), "kind": "grid", "sub": 0, "normal": curved_normal(frame, s_snap, p["normal"])})
 	if s_ok: cands.append({"point": curved_point(frame, s_snap, st.y), "kind": "grid", "sub": 1, "normal": curved_normal(frame, s_snap, p["normal"])})

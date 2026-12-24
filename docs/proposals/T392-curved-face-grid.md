@@ -60,3 +60,7 @@ tangent-plane grid is what option 4 gives.
 3. Hover grid drawing. Cone/sphere only after William's say.
 Open question for William: count s from the board's edge (proposed), or from the middle of the arc (symmetrical
 about the crown)? The probe uses the edge.
+
+## Answered (T401, T574, H805)
+William: an open curve counts in normal units from its middle; a whole cylinder gets pi*r in as many steps as its
+diameter has on the ground grid (a preference goes back to normal units). Built in `Inference.curved_rule`.
