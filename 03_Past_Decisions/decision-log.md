@@ -535,6 +535,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | Open |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
 | T576 | Closing a curve is hard: nothing pulls the pointer to its start (William, 2026-12-24); ... | On the board (H807) |
+| T577 | Astra's looks (William, 2026-12-24): carved shading on mouldings, quieter axes, an empt... | Open |
 
 ## Tunables
 
