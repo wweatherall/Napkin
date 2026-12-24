@@ -536,6 +536,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T571 | Napkin freezes for about 3 seconds a frame near a board with a curved side and drawings... | Open |
 | T572 | Frame rate on screen (a preference) and in every feedback bundle, with what the slow fr... | Open |
 | T573 | Shift+A and Shift+D turn the view the wrong way round; a drawing made of lines stays be... | Open |
+| T574 | The grid on a curved face: round a full cylinder an even number of steps, pi*r to d; on... | Open |
 
 ## Tunables
 
