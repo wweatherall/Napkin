@@ -645,6 +645,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T566 | A groove or other cut drawn the whole length of a board grows and shrinks with the board | Done |
 | T567 | On a part's drawing sheet the end view is upside down against the front view, and the v... | Done |
 | T571 | Napkin freezes for about 3 seconds a frame near a board with a curved side and drawings... | Done |
+| T572 | Frame rate on screen (a preference) and in every feedback bundle, with what the slow fr... | Done |
 
 ## Details
 
