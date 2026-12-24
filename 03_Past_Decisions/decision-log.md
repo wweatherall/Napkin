@@ -542,6 +542,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T581 | Prove a change faster: merges see what changed, test data mapped to its tests, held ans... | Open |
 | T582 | FreeCAD rebuilds only the dress-up being put back, and ties read the board list once a ... | Open |
 | T583 | Quicker crossing shapes, typed fillets and Rotate, and three suspected bugs: Guide's ax... | Open |
+| T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | Open |
 
 ## Tunables
 
