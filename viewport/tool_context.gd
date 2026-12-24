@@ -43,6 +43,8 @@ func _init(parts := {}) -> void:
 	paint = PaintCapability.new(parts)
 
 
+const Geo := preload("res://tool_geometry.gd")
+const RoundFace := preload("res://round_face.gd")
 const Inference := preload("res://inference.gd")
 const Units := preload("res://units.gd")
 const Document := preload("res://document.gd")
@@ -58,6 +60,7 @@ class _Capability extends RefCounted:
 
 # ---------------------------------------------------------------- picking and snapping (inference.gd)
 class PickCapability extends _Capability:
+	var _round := RoundFace.new()
 	var _infer
 	var _pres
 	var _cursor
@@ -107,6 +110,37 @@ class PickCapability extends _Capability:
 		"""A point snapped by inference on the picked plane. Returns the answer; the
 		dictionary passed in is left as it was."""
 		return _infer.snap(p.duplicate(true), screen)
+
+	func draw_start(screen: Vector2) -> Dictionary:
+		"""Where a flat drawing's first click would go, and on what plane: `snap(hit(screen))`, except on a curved face,
+		where it is the true surface's point and normal (the plane touching it there, H806), put on the face's grid.
+		`curved` and `touch` {point, normal} mark that; a face that can't take a drawing answers {hit: false, refused}."""
+		var raw := hit(screen)
+		var p := snap(raw, screen)
+		var body: String = raw.get("body", "")
+		if not raw.get("hit", false) or raw.get("rect", "") != "" or body == "" or _pres == null: return p
+		var tris := PackedVector3Array(_pres.body_tris.get(body, PackedVector3Array()))
+		var edges := PackedVector3Array(_pres.body_edges.get(body, PackedVector3Array()))
+		var n := Geo.clean_normal(Vector3(raw["normal"]))
+		var runs: PackedInt32Array = _pres.mesh_runs(body)[0]
+		var tri: int = raw.get("tri", -1)
+		if not _round.curved(tris, edges, runs, [raw["point"]], n, tri): return p
+		var frame: Dictionary = _pres.face_grid_for(body, raw["point"], n)
+		var why: String = _pres.draw_refusal(body, raw["point"])
+		if why != "": return {"hit": false, "refused": why}
+		var round_pick := _round.pick(tris, edges, runs, raw["point"], n, tri) if frame.is_empty() else {}
+		var at := {"hit": true, "body": body, "rect": "", "snap": "on face", "curved": true,
+			"point": round_pick.get("point", raw["point"]), "normal": round_pick.get("normal", n)}
+		if not frame.is_empty():
+			# A corner or edge under the cursor keeps its snap; anywhere else goes on the face's grid.
+			var snapped: bool = p.get("body", "") == body and p.get("snap", "") in ["endpoint", "midpoint", "on edge"]
+			var st: Vector3 = _infer.curved_st(frame, p["point"] if snapped else raw["point"])
+			at["point"] = p["point"] if snapped else _infer.curved_point(frame, st.x, st.y)
+			at["normal"] = _infer.curved_normal(frame, st.x, n)
+			if snapped: at["snap"] = p["snap"]
+			else: at = _infer.on_curved_grid(at, frame)
+		at["touch"] = {"point": at["point"], "normal": at["normal"]}
+		return at
 
 	func on_grid(p: Dictionary) -> Dictionary:
 		"""A point on a plane put on the grid along it (unchanged while grid snap is off). p is left as it was."""
@@ -161,6 +195,7 @@ class ModelCapability extends _Capability:
 	var _pres
 	var _profiles
 	var _cuts
+	var _round := RoundFace.new()
 
 	func _init(parts: Dictionary) -> void:
 		_pres = parts.get("pres")
@@ -240,6 +275,27 @@ class ModelCapability extends _Capability:
 			_regions_of = [body, tris, runs,
 				SelectionView.FaceRegions.new(tris, _pres.body_edges.get(body, PackedVector3Array()), runs[0], runs[1])]
 		return _regions_of[3]
+
+	func face_runs(id: String) -> PackedInt32Array:
+		"""How many triangles of `triangles(id)` each FreeCAD face has, in order; empty for a draft."""
+		return _pres.mesh_runs(id)[0]
+
+	func on_curve(id: String) -> bool:
+		"""Whether the drawing `id` lies on the plane touching a curved face of its board (H806): it pulls in or out of
+		that board, never off as a separate piece."""
+		var drawn: Dictionary = _profiles.rects.get(id, {})
+		var points: PackedVector3Array = drawn.get("pts", PackedVector3Array())
+		if points.is_empty(): points = drawn.get("tris", PackedVector3Array())
+		return touches_curve(drawn.get("on", ""), points, drawn.get("n", Vector3.UP))
+
+	func touches_curve(body: String, outline: PackedVector3Array, n: Vector3) -> bool:
+		"""Whether a flat outline touches a curved face of `body`, at a corner or its middle (H806)."""
+		if outline.is_empty() or not _pres.body_tris.has(body): return false
+		var points := outline.duplicate()
+		var middle := Vector3.ZERO
+		for p in outline: middle += p / outline.size()
+		points.append(middle)
+		return _round.curved(triangles(body), edges(body), face_runs(body), points, n)
 
 	func profile(id: String) -> Dictionary:
 		"""A drawn rectangle, circle or polygon: {tris, n, on, pts, kind}; {} if there's none (a missing kind: a rectangle)."""

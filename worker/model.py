@@ -166,6 +166,7 @@ class Model(*action_mixins()):
     def __init__(self, doc):
         self.doc = doc
         self.status_notes = []
+        self._touched = None             # H806: where the plane just asked for touches a curved face
         self._dressup_face_shifts = {}   # per-op pushed face shifts in each edited Body's frame
 
     def add_status_note(self, note):
@@ -733,7 +734,9 @@ class Model(*action_mixins()):
         return obj, hits[0], n_want
 
     def plane_from(self, spec):
-        if "on" in spec:
+        if "on" in spec and (curved := self.curved_plane(spec["on"])) is not None:
+            origin, n, self._touched, on = curved
+        elif "on" in spec:
             _, face, wanted = self.resolve_face(spec["on"])
             u0, u1, v0, v1 = face.ParameterRange
             n = unit(face.normalAt((u0 + u1) / 2, (v0 + v1) / 2))
@@ -755,6 +758,21 @@ class Model(*action_mixins()):
         x = unit(x - n * x.dot(n))
         y = n.cross(x)
         return origin, x, y, n, on
+
+    def curved_plane(self, ref):
+        """`tangent_plane` when `ref` is on a curved face, else None (a flat face, or nothing: `resolve_face` says)."""
+        if "touch" in ref:
+            return self.tangent_plane(ref)
+        try:
+            self.resolve_face(ref)
+            return None
+        except OpError as flat_miss:
+            try:
+                return self.tangent_plane(ref)
+            except OpError as e:
+                if str(e).startswith("no face of"):
+                    raise flat_miss
+                raise
 
     # ---------- building blocks ----------
     def new_board(self, bid, placement=None):
@@ -1181,11 +1199,14 @@ class Model(*action_mixins()):
         # A tool acting on a tape-linked value sets its own number and breaks the link; a Properties edit handles
         # tape links itself (object_properties)
         lifted = self.lift_tape_links(op) if native and op["type"] != "property_edit" else []
+        self._touched, drawn_before = None, {o.Name for o in self.doc.Objects}
         try:
             with self.outside_edits_lifted(op) if native else nullcontext(), \
                     self.row_trims_kept(op) if native else nullcontext(), \
                     self.copies_keep_trims(op) if native else nullcontext():
                 own, changed = self._run_op(op, read)
+            if self._touched is not None:
+                self.mark_touch(drawn_before, self._touched)
             if op["type"] in ("push_pull", "new_board") and own.get("tape"):
                 self.tape_the_pull(own)
         except BaseException:

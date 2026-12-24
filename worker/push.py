@@ -455,6 +455,9 @@ class PushActions:
             raise OpError("to_face on a new board needs the board whose face it is")
         self.tie_factor(to_face)
         world_face, n, on, pl, loose, geom = self._resolve_push_target(tgt)
+        if self.touch_of(pl, tgt) is not None:
+            raise OpError("a drawing on a curved face pulls in or out of that board; a separate piece can't sit on it",
+                          about=[on] if on else [])
         group = op.get("group", "")
         outside = self._push_outside_scope(on) if op.get("outside") else None
         if outside is not None and (group or op.get("assembly") or op.get("share_piece") or fit):
@@ -1199,8 +1202,9 @@ class PushActions:
             raise OpError(SHARE_UNTIED)     # ÷2 means nothing without the face it is half of (T345)
         if factor != 1.0:
             self._share_untied = False
+        touch = self.touch_of(pl, tgt)         # H806: a drawing on the plane touching a curved face
         feat = None
-        if not after_pattern:
+        if not after_pattern and touch is None:
             feat = self._try_join_pd_run(c, world_face, fr, pl, loose, geom, d, oid, through, tied_to, local_n, cut_dir)
         if feat is None:
             sk_label = "Cut sketch" if d < 0 else "Push sketch"
@@ -1229,6 +1233,9 @@ class PushActions:
                 if loose and pl is not None:
                     add_props(sk, RectId=tgt["rect"], OnBody=on)
                     self._remove_loose_drawing(pl)
+            curved = None
+            if touch is not None:
+                curved = self.attach_to_face(c, sk, fr.pt(touch), sk_label)
             if d < 0:
                 rev = cut_dir.dot(sz) > 0
                 feat = self.pd_pocket(c, sk, abs(d), "Cut", through=through and not after_pattern,
@@ -1239,11 +1246,15 @@ class PushActions:
                     self.follow_pocket_floor(feat, sk, floor_feat, cut_dir)
                 elif stop is not None:
                     self.tie_to_face(feat, on, stop, to_face, d)
+                if curved is not None:
+                    self.reach_surface(feat, *curved, fr.shape(world_face), local_n, fr.pt(touch), cut=True, through=through)
             else:
                 rev = cut_dir.dot(sz) < 0
                 feat = self.pd_pad(c, sk, abs(d), "Push", reversed_dir=rev, oid=oid, after_pattern=after_pattern)
                 if stop is not None:
                     self.tie_to_face(feat, on, stop, to_face, d)
+                if curved is not None:
+                    self.reach_surface(feat, *curved, fr.shape(world_face), local_n, fr.pt(touch), cut=False, through=False)
         if after_pattern:
             add_props(feat, SSOutsideTarget=on)
         self.doc.recompute()

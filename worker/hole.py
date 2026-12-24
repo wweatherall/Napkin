@@ -136,8 +136,9 @@ def drill_frame(face, p, wanted):
 
 
 class HoleActions:
-    def resolve_drill_face(self, ref):
-        """The face a hole goes into (T336): a flat face as `resolve_face` finds it, or a round side (DRILL_SURFACES).
+    def resolve_drill_face(self, ref, surfaces=DRILL_SURFACES):
+        """The face a hole goes into (T336): a flat face as `resolve_face` finds it, or a round side (`surfaces`; None:
+        any curved face, for drawing on it, H806).
         The window picks on its mesh, so on a round face its point may sit MESH_SAG inside and its normal be a facet's:
         those match loosely, and `drill_frame` then takes the surface's own point and normal. Another curved surface is
         refused naming it (G10); a pick on two faces (a rim) stays ambiguous. -> (body, face, wanted normal)."""
@@ -154,7 +155,7 @@ class HoleActions:
                     continue
                 if drill_frame(f, p, n_want)[1].dot(n_want) < CURVED_NORMAL_TOL:
                     continue
-                (hits if kind in DRILL_SURFACES else other).append(f)
+                (hits if surfaces is None or kind in surfaces else other).append(f)
             if len(hits) > 1:
                 raise OpError(f"{len(hits)} faces of '{ref['body']}' meet where you clicked. Click nearer the middle of one", about=[ref["body"]])
             if hits:

@@ -298,6 +298,8 @@ var _token_lights: Node3D
 var _face_grids: Array[Dictionary] = []   # H627: the worker's grid frames of curved faces, for the document state `_face_grid_seq`
 var _face_grid_misses: Array[Dictionary] = []   # {body, point}: curved places with no ruled frame (cone, sphere): not asked again nearby
 var _face_grid_seq := -1
+var _touch_plane: MeshInstance3D = null
+var drawing_touch: Callable        # -> the {point, normal} where the drawing being made touches a curved face, or {}
 var _curved_grid: MeshInstance3D
 
 
@@ -358,18 +360,57 @@ func face_grid_for(body: String, point: Vector3, normal: Vector3) -> Dictionary:
 	return {}
 
 
+func draw_refusal(body: String, point: Vector3) -> String:
+	"""Why nothing flat can be drawn on the curved face of `body` at `point` (H806), or "" when it can or the worker
+	hasn't said yet."""
+	if _face_grid_seq != document.seq: return ""
+	for miss in _face_grid_misses:
+		if miss.body == body and miss.point.distance_to(point) < FACE_GRID_MISS_MM: return miss.get("refused", "")
+	for frame in _face_grids:
+		if frame.body == body and _Inference.curved_st(frame, point).z <= _Inference.CURVED_TOL: return frame.refused
+	return ""
+
+
+func show_touch_plane(at: Dictionary, reach: float) -> void:
+	"""The plane touching a curved face where a drawing on it starts (H806): a square round the point `at`
+	{point, normal}, or nothing for {}."""
+	if is_instance_valid(_touch_plane): _touch_plane.queue_free()
+	_touch_plane = null
+	if at.is_empty(): return
+	var b := Geo.plane_basis(at["normal"])
+	var c: Vector3 = at["point"]
+	var corners := [c - b[0] * reach - b[1] * reach, c + b[0] * reach - b[1] * reach,
+		c + b[0] * reach + b[1] * reach, c - b[0] * reach + b[1] * reach]
+	var segs := PackedVector3Array()
+	for i in 4: segs.append_array([corners[i], corners[(i + 1) % 4]])
+	_touch_plane = lines(segs, Palette.SURFACE_GRID, 1.5)
+	_touch_plane.name = "TouchPlane"
+	add_child(_touch_plane)
+
+
+func touch_plane_shown() -> bool:
+	return is_instance_valid(_touch_plane)
+
+
 func _on_face_grid(resp: Dictionary, counts: bool, asked: Dictionary) -> void:
 	if not counts or _face_grid_seq != document.seq: return
 	var raw = resp.get("frame") if resp.get("ok", false) else null
+	var refused: String = str(resp.get("draw_refused", ""))
 	if raw == null:
+		asked["refused"] = refused
 		_face_grid_misses.append(asked)
+		if refused != "": _hover_again()
 		return
 	var profile := PackedVector3Array()
 	for q in raw.profile: profile.append(Vector3(q[0], q[1], q[2]))
 	_face_grids.append({"body": asked.body, "profile": profile, "cum": PackedFloat64Array(raw.cum),
 		"t_dir": Vector3(raw.t_dir[0], raw.t_dir[1], raw.t_dir[2]), "length_s": float(raw.length_s), "length_t": float(raw.length_t),
-		"closed": raw.closed, "round": raw.round})
-	if is_instance_valid(m) and m.tool != "": m.tool_move(m._cursor_pos())     # the frame is here: snap by it now, cursor still or not
+		"closed": raw.closed, "round": raw.round, "refused": refused})
+	_hover_again()                                       # the frame is here: snap by it now, cursor still or not
+
+
+func _hover_again() -> void:
+	if is_instance_valid(m) and m.tool != "": m.tool_move(m._cursor_pos())
 
 
 func show_curved_grid(p: Dictionary) -> void:
@@ -434,6 +475,10 @@ func show_marker(p: Dictionary) -> void:
 		else:
 			grid.hide_surface()
 	if frames != null: frames.stop("grid")
+	var at: Dictionary = p.get("touch", {}) if m.marker.visible else {}
+	if at.is_empty() and drawing_touch.is_valid(): at = drawing_touch.call()
+	var step: float = p.get("grid_step", _Inference.grid)
+	show_touch_plane(at, maxf(step * 5.0, p["point"].distance_to(at["point"]) * 1.3) if not at.is_empty() and m.marker.visible else step * 5.0)
 	if m.marker.visible:
 		m.marker.position = Geo.m2g(p["point"])
 		if marker_snap == "centre":

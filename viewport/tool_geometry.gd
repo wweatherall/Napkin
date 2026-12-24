@@ -47,6 +47,12 @@ static func face_ref(body: String, normal: Vector3, point: Vector3, round_point 
 	return out
 
 
+static func on_touch(plane: Dictionary, touch: Dictionary) -> Dictionary:
+	"""A run of drawings on a curved face's tangent plane names where the plane touches: `plane` with that, or as it was."""
+	if plane.has("on") and not touch.is_empty(): plane["on"]["touch"] = arr3(touch["point"])
+	return plane
+
+
 static func plane_ref(origin: Vector3, normal: Vector3, on := "", xdir := Vector3.ZERO, round_origin := true) -> Dictionary:
 	if on != "":
 		return {"on": face_ref(on, normal, origin, round_origin)}

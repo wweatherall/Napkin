@@ -171,7 +171,8 @@ def _check_kind(val, kind, path):
     if kind == "nonempty string":
         return None if isinstance(val, str) and val else f"{path} must be a nonempty string"
     if kind == "FaceRef":
-        return _check_object(val, path, {"body": "nonempty string", "normal": "UnitDirection", "point": "Point"})
+        return _check_object(val, path, {"body": "nonempty string", "normal": "UnitDirection", "point": "Point"},
+                             {"touch": "Point"})   # H806: a run of drawings on one curved face's tangent plane
     if kind == "Plane":
         # Free planes have always accepted an axis of any length. Saved ops use this for oblique planes.
         fields = {"on": "FaceRef"} if isinstance(val, dict) and "on" in val else {"normal": "Direction", "origin": "Point"}

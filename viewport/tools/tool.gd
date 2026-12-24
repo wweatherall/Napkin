@@ -220,6 +220,13 @@ static var arc_tangent_px: float:
 var _press := {}              # while the button that started a gesture is down: {"at", "t0", "moved"}
 
 
+func draw_start(screen: Vector2) -> Dictionary:
+	"""`ctx.pick.draw_start`, saying why when the face under the cursor can't take a drawing."""
+	var p := ctx.pick.draw_start(screen)
+	if p.has("refused"): ctx.ui.show_status(p["refused"])
+	return p
+
+
 func press_started(screen: Vector2) -> void:
 	"""Call when a press starts a gesture."""
 	_press = {"at": screen, "t0": Time.get_ticks_msec(), "moved": false}

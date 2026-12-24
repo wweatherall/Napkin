@@ -359,8 +359,14 @@ func tip() -> String:
 func _pulling_off_face() -> bool:
 	"""A shape drawn on a board's face, being pulled out of it, with New board (B) off (A61)."""
 	if not state.get("active", false) or state.get("dist", 0.0) <= 0 or ctx.ui.new_board(): return false
-	if state.get("rect", "") != "": return ctx.model.profile(state.rect).get("on", "") != ""
-	return state.has("region") and state.get("body", "") != ""
+	if state.get("rect", "") != "": return ctx.model.profile(state.rect).get("on", "") != "" and not _curved_drawing()
+	return state.has("region") and state.get("body", "") != "" and not _curved_drawing()
+
+
+func _curved_drawing() -> bool:
+	"""The drawing being pulled lies on the plane touching a curved face (H806)."""
+	if state.has("region"): return ctx.model.touches_curve(state.get("body", ""), state.region.outline, state.n)
+	return state.get("rect", "") != "" and ctx.model.on_curve(state.rect)
 
 
 func _depths_behind() -> Array:
@@ -975,6 +981,11 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 	if (state.get("line_profile", false) and profile.is_empty()) or _changed_drawn_region(profile):
 		_reject_open_loop()
 		return
+	if state["rect"] != "" and profile.is_empty():       # FreeCAD refused the drawing meanwhile, and says so itself
+		reset()
+		ctx.view.clear_preview()
+		ctx.view.hide_marker()
+		return
 	ctx.ui.clear_rejection()
 	var op: Dictionary
 	var on := ""
@@ -1024,7 +1035,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 		var profile_pull: bool = state["rect"] != "" or state.has("region")
 		var outside := ctx.selection.outside_push_scope(on)
 		var free_board := profile_pull and d > 0 and ctx.ui.new_board()
-		off_face = profile_pull and on != "" and d > 0 and not free_board
+		off_face = profile_pull and on != "" and d > 0 and not free_board and not _curved_drawing()
 		var as_separate: bool = off_face and _separate_now()
 		if profile_pull and (on == "" or free_board or as_separate):
 			new_id = ctx.document.next_id("b")

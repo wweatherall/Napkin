@@ -114,6 +114,7 @@ func pick(screen: Vector2, with_profiles := true) -> Dictionary:
 		var col: Object = r["collider"]
 		var res := {"hit": true, "point": Geo.g2m(r["position"]), "normal": Geo.clean_normal(Geo.n_g2m(n)),
 					"body": String(col.get_meta("body_id", "")), "rect": String(col.get_meta("rect_id", ""))}
+		if res["body"] != "": res["tri"] = int(r.get("face_index", -1))      # its triangle, in body_tris' order
 		if res["rect"] != "":
 			res["normal"] = pres.profiles.rects[res["rect"]]["n"]
 		return res
@@ -292,7 +293,17 @@ static func curved_normal(frame: Dictionary, s: float, toward: Vector3) -> Vecto
 	var cum: PackedFloat64Array = frame.cum
 	var i := clampi(cum.bsearch(s) - 1, 0, cum.size() - 2)
 	var prof: PackedVector3Array = frame.profile
-	var n := (prof[i + 1] - prof[i]).cross(Vector3(frame.t_dir)).normalized()
+	# The tangent runs smoothly between the chords' middles, so the plane at a point is the surface's, not a chord's.
+	var last := prof.size() - 2
+	var mid := (cum[i] + cum[i + 1]) * 0.5
+	var j := i + (1 if s > mid else -1)
+	if frame.get("closed", false): j = posmod(j, last + 1)
+	j = clampi(j, 0, last)
+	var span := absf((cum[j] + cum[j + 1]) * 0.5 - mid)
+	if span > cum[last + 1] * 0.5: span = cum[last + 1] - span
+	var u := clampf(absf(s - mid) / span, 0.0, 1.0) if span > 0.0 else 0.0
+	var tangent: Vector3 = (prof[i + 1] - prof[i]).normalized().lerp((prof[j + 1] - prof[j]).normalized(), u)
+	var n := tangent.cross(Vector3(frame.t_dir)).normalized()
 	return n if n.dot(toward) >= 0.0 else -n
 
 

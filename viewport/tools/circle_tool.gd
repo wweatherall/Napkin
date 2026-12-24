@@ -75,7 +75,7 @@ func mouse_moved(screen: Vector2) -> void:
 	if state.get("active", false):
 		_radius_drag(screen)
 	elif not tilt.mouse_moved(screen):
-		ctx.view.marker(ctx.pick.snap(ctx.pick.hit(screen), screen))
+		ctx.view.marker(draw_start(screen))
 
 
 func click(screen: Vector2) -> void:
@@ -85,7 +85,7 @@ func click(screen: Vector2) -> void:
 		return
 	if tilt.click(screen): return
 	var tilted := tilt.has_plane()
-	var p := tilt.pick_point(screen) if tilted else ctx.pick.snap(ctx.pick.hit(screen), screen)
+	var p := tilt.pick_point(screen) if tilted else draw_start(screen)
 	if not p.get("hit", false): return
 	if ctx.selection.edit_blocked(p["body"]): return
 	var on: String = p["body"]
@@ -93,7 +93,7 @@ func click(screen: Vector2) -> void:
 	var xdir := tilt.xdir if tilted else Vector3.ZERO
 	if tilted: ctx.view.clear_preview()
 	last_id = ""
-	state = {"active": true, "origin": p["point"], "n": p["normal"], "on": on, "radius": 0.0, "tilted": tilted, "xdir": xdir}
+	state = {"active": true, "origin": p["point"], "n": p["normal"], "on": on, "touch": p.get("touch", {}), "radius": 0.0, "tilted": tilted, "xdir": xdir}
 	press_started(screen)
 
 

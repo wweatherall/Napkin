@@ -34,7 +34,7 @@ from protocol_spec import MESSAGES, MessageCheck
 # (tools/number_protocol.py) changes it. A job that changes a message adds docs/protocol-pending/<job>.md (one line:
 # what changed) and never touches the number; until it merges its version is the base plus one per pending file.
 # Reported in hello; the window refuses a worker older than its MIN_PROTOCOL (worker_process.gd).
-PROTOCOL_BASE = 110
+PROTOCOL_BASE = 111
 PROTOCOL_PENDING_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "protocol-pending")
 PROTOCOL_VERSION = PROTOCOL_BASE + (len([n for n in os.listdir(PROTOCOL_PENDING_DIR) if n.endswith(".md")])
                                     if os.path.isdir(PROTOCOL_PENDING_DIR) else 0)
@@ -637,7 +637,7 @@ def on_face_grid(w, conn, req, t0):    # the frame a screw grid on a curved face
     from face_grid import face_grid
     grid = face_grid(s.model, {"body": req["body"], "normal": req["normal"], "point": req["point"]})
     return {"ok": True, "cmd": "face_grid", "seq": reply_seq(req), "model": model, "request_id": req["request_id"],
-            "frame": grid["frame"], "reason": grid["reason"]}, None
+            "frame": grid["frame"], "reason": grid["reason"], "draw_refused": grid["draw_refused"]}, None
 
 
 def export_progress(w, conn, what):

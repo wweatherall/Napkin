@@ -38,7 +38,7 @@ func run() -> void:
 
 	await harness._view(Vector3(300, 150, 30), -30, -40, 1.6)
 	var doc: Document = m.doc
-	doc.test_delay_ms = 600
+	doc.test_delay_ms = 2500       # the answer comes after the last push below, on a busy machine too (H806)
 	m.rejections.last_reject_note = ""
 	var removals := [0]
 	var on_removed := func(): removals[0] += 1
@@ -71,6 +71,16 @@ func run() -> void:
 		doc.ops.map(func(o): return o["id"]))
 	doc.redo()
 	await harness._wait_confirm()
+
+	# A drawing refused while its pull's distance is being typed: the pull ends, nothing is added.
+	m.set_tool("push")
+	await harness._click(Vector3(50, 350, 30))
+	var push = m.tools["push"]
+	push.state["rect"] = "r_refused"
+	var before: int = doc.ops.size()
+	push.commit_push(20.0)
+	harness._ok("a pull whose drawing was refused meanwhile just ends", doc.ops.size() == before and not push.in_gesture(),
+		[doc.ops.size(), before, push.state])
 
 
 func _check_headless() -> void:

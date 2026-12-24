@@ -9,11 +9,12 @@ right-handed about it, so a grid counted from s = 0 sits on the model's axis dir
 Cones, spheres and anything else are not ruled this way: the reply says so (`frame: null`, `reason`)."""
 import math
 
-from common import V
+from common import V, board_label
 
 DEFLECTION = 0.01      # mm: how far the polyline may sit inside the true curve
 TRANSLATE_TOL = 1e-3   # mm: the far profile is the near one moved by the extrusion, to this
 MAX_POINTS = 2000
+MIN_RADIUS = 3.0       # mm: a curve tighter than this can't take a flat drawing (H806)
 ROUND_DEFLECTION = 0.001   # mm: a whole circle, so steps fitted round it land on the true arc
 
 
@@ -26,6 +27,17 @@ def _start_direction(d):
     axis = V(1, 0, 0) if abs(d.x) < 0.9 else V(0, 1, 0)
     ref = axis - d * axis.dot(d)
     return ref * (1.0 / ref.Length)
+
+
+def _straight(edge):
+    """A side of the face that runs straight, whatever curve type a boolean left it as (a through cut's bore keeps a
+    BSpline seam)."""
+    if edge.Curve.TypeId == "Part::GeomLine":
+        return True
+    if edge.isClosed():
+        return False
+    ends = edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
+    return abs(edge.Length - (ends[1] - ends[0]).Length) < TRANSLATE_TOL
 
 
 def closed_profile(edge, d):
@@ -58,7 +70,7 @@ def ruled_frame(face):
     """-> (frame, None) or (None, why). The frame's s counts from the profile's end that is lower in (x, y, z) order,
     and t from the profile edge that is lower in that order: one fixed rule, so the same board gives the same grid."""
     outer = face.OuterWire.Edges
-    curved = [e for e in outer if e.Curve.TypeId != "Part::GeomLine"]
+    curved = [e for e in outer if not _straight(e)]
     if len(curved) != 2:
         return None, "its outline isn't two profile curves joined by straight sides"
     a, b = sorted(curved, key=lambda e: _key(e.CenterOfMass))
@@ -94,10 +106,29 @@ def _frame(d, length_s, length_t, pts, cum, closed, is_round):
             "profile": [[p.x, p.y, p.z] for p in pts], "cum": cum, "closed": closed, "round": is_round}
 
 
+def why_not(face, u, v, board):
+    """The reason `face` can't take a drawing at surface parameters (u, v), or None."""
+    srf = face.Surface
+    bends = [abs(srf.curvature(u, v, which)) for which in ("Min", "Max")]
+    if min(bends) > 1e-6:
+        return f"that face of {board} curves two ways; draw on a flat face, or one that curves one way"
+    if max(bends) > 1.0 / MIN_RADIUS:
+        return f"that face of {board} curves too tightly to draw on"
+    _, why = ruled_frame(face)
+    if why:
+        return f"that face of {board} can't be drawn on: {why}"
+    return None
+
+
 def face_grid(model, ref):
-    """The reply fields for a hover on a curved face `ref` ({body, normal, point}): `frame` and, without one, `reason`."""
-    _obj, face, _wanted = model.resolve_drill_face(ref)
+    """The reply fields for a hover on a curved face `ref` ({body, normal, point}): `frame` and, without one, `reason`;
+    `draw_refused` says why nothing flat can be drawn there, or is empty."""
+    _obj, face, wanted = model.resolve_drill_face(ref, surfaces=None)
     if face.Surface.__class__.__name__ == "Plane":
-        return {"frame": None, "reason": "a flat face has the flat grid"}
+        return {"frame": None, "reason": "a flat face has the flat grid", "draw_refused": ""}
     frame, why = ruled_frame(face)
-    return {"frame": frame, "reason": why or ""}
+    from common import vec
+    from hole import drill_frame
+    point, _ = drill_frame(face, vec(ref["point"]), wanted)
+    refused = why_not(face, *face.Surface.parameter(point), board_label(ref["body"]))
+    return {"frame": frame, "reason": why or "", "draw_refused": refused or ""}

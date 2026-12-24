@@ -85,7 +85,7 @@ func mouse_moved(screen: Vector2) -> void:
 	press_moved(screen)
 	if curve and not state.is_empty(): _curve_follow(screen)
 	elif not state.is_empty(): _drag(screen)
-	elif not tilt.mouse_moved(screen): ctx.view.marker(ctx.pick.snap(ctx.pick.hit(screen), screen))
+	elif not tilt.mouse_moved(screen): ctx.view.marker(draw_start(screen))
 
 func click(screen: Vector2) -> void:
 	if curve and not state.is_empty():
@@ -97,22 +97,23 @@ func click(screen: Vector2) -> void:
 		return
 	if tilt.click(screen): return
 	var tilted := tilt.has_plane()
-	var p: Dictionary = tilt.pick_point(screen) if tilted else ctx.pick.snap(ctx.pick.hit(screen), screen)
+	var p: Dictionary = tilt.pick_point(screen) if tilted else draw_start(screen)
 	if not p.get("hit", false): return
 	last_id = ""
 	var on: String = p.body
 	if p.rect != "": on = ctx.model.profile(p.rect).on
 	if ctx.selection.edit_blocked(on): return
-	if not tilted:
+	var touch: Dictionary = p.get("touch", {})
+	if not tilted and touch.is_empty():
 		var source: PackedVector3Array = ctx.model.profile(p.rect).tris if p.rect != "" else ctx.model.triangles(on)
 		p.point = snap_to_face_plane(source, p.normal, p.point)
 	var xdir := tilt.xdir if tilted else Vector3.ZERO
 	if tilted: ctx.view.clear_preview()
 	if curve:
-		state = {"curve": true, "poles": [p.point], "cursor": p.point, "n": p.normal, "on": on, "plane_point": p.point,
+		state = {"curve": true, "touch": touch, "poles": [p.point], "cursor": p.point, "n": p.normal, "on": on, "plane_point": p.point,
 			"start_snap": p.get("snap", "") in POINT_SNAPS, "end_snap": false, "tilted": tilted, "xdir": xdir}
 		return
-	state = {"a": p.point, "b": p.point, "n": p.normal, "on": on, "n0": p.normal, "on0": on, "chain": [p.point], "plane_point": p.point,
+	state = {"a": p.point, "touch": touch, "b": p.point, "n": p.normal, "on": on, "n0": p.normal, "on0": on, "chain": [p.point], "plane_point": p.point,
 		"edge_direction": p.get("edge_direction", Vector3.ZERO),
 		"start_snap": p.get("snap", "") in ["endpoint", "midpoint", "on edge"], "tilted": tilted, "xdir": xdir}
 	press_started(screen)
@@ -240,7 +241,7 @@ func _finish(single: bool) -> void:
 func _commit(single: bool) -> void:
 	var a: Vector3 = state.a; var b: Vector3 = state.b
 	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
-	var plane := Geo.plane_ref(a, state.n, state.on, xdir, false)
+	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir, false), state.get("touch", {}))
 	var op := {"type": "line", "plane": plane, "end": [b.x, b.y, b.z], "snap_start": state.get("start_snap", false), "snap_end": state.get("snapped", false)}
 	var chain: Array = state.chain
 	var closed := chain.size() >= 3 and b.distance_to(chain[0]) < GEOMETRY_TOLERANCE_MM
@@ -333,7 +334,7 @@ func _curve_commit() -> void:
 		return
 	var a: Vector3 = poles[0]
 	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
-	var plane := Geo.plane_ref(a, state.n, state.on, xdir, false)
+	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir, false), state.get("touch", {}))
 	var op := {"type": "curve", "plane": plane, "poles": poles.map(func(v): return [v.x, v.y, v.z]),
 		"snap_start": state.get("start_snap", false), "snap_end": state.get("end_snap", false)}
 	ctx.ui.clear_rejection()

@@ -141,14 +141,14 @@ func release(screen: Vector2) -> void:
 
 func _idle_snap(screen: Vector2) -> Dictionary:
 	_idle_same_as_last = false
-	var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
+	var p := draw_start(screen)
 	if not p.get("hit", false): return {"p": p}
 	var profile := ctx.model.profile(p.rect) if p.rect != "" else {}
 	var on: String = profile.get("on", p.body)
 	if ctx.selection.edit_blocked(on): return {"p": p, "blocked": true}
 	var source: PackedVector3Array = profile.tris if not profile.is_empty() else ctx.model.triangles(on)
 	var normal: Vector3 = p.normal
-	p.point = snap_to_face_plane(source, normal, p.point)
+	if not p.has("touch"): p.point = snap_to_face_plane(source, normal, p.point)
 	if not centre and last_corner_radius > 0.0 and _point_snapped(p) and profile.get("kind", "") != "circle":
 		var corners := _corners_at(source, p.point, normal, on, not profile.is_empty())
 		var target := _same_as_last_point(p, corners, screen)
@@ -170,7 +170,7 @@ func _start(screen: Vector2) -> void:
 	var normal: Vector3 = p.normal
 	_idle_same_as_last = false
 	state = {"first": p.point, "second": p.point, "n": normal, "on": on, "first_snap": _point_snapped(p),
-		"n0": normal, "on0": on}
+		"n0": normal, "on0": on, "touch": p.get("touch", {})}
 	if not centre and state.first_snap and profile.get("kind", "") != "circle":
 		state.corners = _corners_at(source, p.point, normal, on, not profile.is_empty())
 	stage = Stage.SECOND_POINT
@@ -496,7 +496,7 @@ func _commit(a: Vector3, mid: Vector3, b: Vector3, snap_start: bool, snap_end: b
 	# Rounding the midpoint to 0.001 mm changes the radius and the tangent directions.
 	var exact := tangent or Geo.dir3(state.n) != Geo.arr3(state.n)
 	var coordinates := func(p: Vector3) -> Array: return [p.x, p.y, p.z] if exact else Geo.arr3(p)
-	var plane := Geo.plane_ref(a, state.n, state.on, Vector3.ZERO, not exact)
+	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, Vector3.ZERO, not exact), state.get("touch", {}))
 	var op := {"type": "arc", "plane": plane, "mid": coordinates.call(mid),
 		"end": coordinates.call(b), "snap_start": snap_start, "snap_end": snap_end}
 	ctx.ui.clear_rejection()

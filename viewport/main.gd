@@ -86,6 +86,9 @@ func _make_presenter() -> void:
 	pres.grid.snaps_to_grid = func() -> bool: return grid_snap
 	menus.bind_solids(sel, pres, ui)
 	pres.mismatch_log = mismatch_log
+	pres.drawing_touch = func() -> Dictionary:
+		var drawing = tools[tool].get("state") if tool != "" else null
+		return drawing.get("touch", {}) if drawing is Dictionary else {}
 	if mismatch_log.enabled(test_mode): doc.mismatch_log = mismatch_log   # save checks (H281)
 	add_child(pres)
 	pres.waves.rejection_finished.connect(rejections.on_wave_finished)

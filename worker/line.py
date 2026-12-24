@@ -11,6 +11,8 @@ import Part
 import Sketcher
 from common import OpError, PICK_TOL, TOL, V, add_props, rotation_from, unit, vec
 
+CURVED_PICK_TOL = 1.0   # mm: how far off a tangent plane a later point of a run may come
+
 
 CONTRACT = {
     "type": "line",
@@ -142,7 +144,8 @@ class LineActions:
         must lie within `TOL` of the drawing plane.
         """
         origin, x, y, n, on = self.plane_from(spec)
-        limit = (PICK_TOL + 1e-9) if on else TOL
+        # On a curved face the window's plane, read from its mesh, tilts a hair from the true one (H806).
+        limit = CURVED_PICK_TOL if self._touched is not None else (PICK_TOL + 1e-9) if on else TOL
         projected = []
         for p in points:
             if any(not math.isfinite(c) for c in p):

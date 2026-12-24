@@ -232,21 +232,22 @@ func click(screen: Vector2) -> void:
 		if p["rect"] != "": on = ctx.model.profile(p["rect"]).get("on", "")
 		if ctx.selection.edit_blocked(on): return
 		var n: Vector3 = p["normal"]
+		var touch: Dictionary = p.get("touch", {})
 		var xdir := tilt.xdir if tilted else Vector3.ZERO
 		if tilted: ctx.view.clear_preview()
 		if rotated:
 			state = {"active": true, "origin": p["point"], "end": p["point"], "n": n, "x": Vector3.ZERO, "y": Vector3.ZERO,
-				"on": on, "du": 0.0, "dv": 0.0, "rotated": true, "point_snap": false, "tilted": tilted, "xdir": xdir}
+				"touch": touch, "on": on, "du": 0.0, "dv": 0.0, "rotated": true, "point_snap": false, "tilted": tilted, "xdir": xdir}
 			state["start"] = {"n": n, "on": on, "x": Vector3.ZERO, "y": Vector3.ZERO, "tilted": tilted}
 			stage = Stage.EDGE
 			ctx.ui.refresh_measurements()
 		else:
 			var b := [xdir, n.cross(xdir).normalized()] if tilted else Geo.plane_basis(n)
-			state = {"active": true, "origin": p["point"], "n": n, "x": b[0], "y": b[1], "on": on,
+			state = {"active": true, "touch": touch, "origin": p["point"], "n": n, "x": b[0], "y": b[1], "on": on,
 				"du": 0.0, "dv": 0.0, "rotated": false, "point_snap": false, "tilted": tilted, "xdir": xdir}
 			state["start"] = {"n": n, "on": on, "x": b[0], "y": b[1], "tilted": tilted}
 			state["clicked"] = p.get("clicked", on)
-			if on != "" and p["rect"] == "" and not tilted:
+			if on != "" and p["rect"] == "" and not tilted and touch.is_empty():
 				state["face"] = {"body": on, "normal": n, "point": p["point"]}
 			stage = Stage.WIDTH
 			press_started(screen)
@@ -590,7 +591,7 @@ func _pick_start(screen: Vector2) -> Dictionary:
 	"""Where a first click would start the rectangle, and on what plane."""
 	if tilt.has_plane(): return tilt.pick_point(screen)
 	if lock.has("face") and not lock["face"].is_empty(): return _pick_on_face(screen, lock["face"])
-	var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
+	var p := draw_start(screen)
 	if lock.has("axis"):
 		if not p.get("hit", false): return p
 		var n := Geo.axis_vector(int(lock["axis"]))
