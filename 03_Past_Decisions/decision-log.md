@@ -539,7 +539,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T568 | Say so when a board lies almost wholly inside another one | Open |
 | T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | Open |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
-| T579 | Snap only to boards near the pointer, and one owner for a board's face regions (efficie... | Open |
 | T582 | FreeCAD rebuilds only the dress-up being put back, and ties read the board list once a ... | On the board (H813) |
 | T583 | Quicker crossing shapes, typed fillets and Rotate, and three suspected bugs: Guide's ax... | On the board (H814) |
 | T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | Open |

@@ -652,6 +652,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T576 | Closing a curve is hard: nothing pulls the pointer to its start (William, 2026-12-24); ... | Done |
 | T577 | Astra's looks (William, 2026-12-24): carved shading on mouldings, quieter axes, an empt... | Done |
 | T578 | Astra's motion (William, 2026-12-24): hover light spreads from the pointer and selectin... | Done |
+| T579 | Snap only to boards near the pointer, and one owner for a board's face regions (efficie... | Done |
 | T580 | Saves, projects and Properties stop working the same thing out twice: Plans page, row c... | Done |
 | T581 | Prove a change faster: merges see what changed, test data mapped to its tests, held ans... | Done |
 | T587 | Suspected faults the efficiency review found by reading: prove or clear each one, and f... | Done |
