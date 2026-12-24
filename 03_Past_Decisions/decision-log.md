@@ -538,6 +538,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T577 | Astra's looks (William, 2026-12-24): carved shading on mouldings, quieter axes, an empt... | On the board (H808) |
 | T578 | Astra's motion (William, 2026-12-24): hover light spreads from the pointer and selectin... | On the board (H809) |
 | T579 | Snap only to boards near the pointer, and one owner for a board's face regions (efficie... | Open |
+| T580 | Saves, projects and Properties stop working the same thing out twice: Plans page, row c... | Open |
 
 ## Tunables
 
