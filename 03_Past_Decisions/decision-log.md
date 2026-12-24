@@ -548,6 +548,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | Open |
 | T586 | Assembly saves write only the parts that changed, after a pause; no model.glb at a save... | On the board (H815) |
 | T587 | Suspected faults the efficiency review found by reading: prove or clear each one, and f... | On the board (H817) |
+| T588 | The follower: design one idea for fits, ties, stops, tapes, trims and riding pieces (Wi... | Open |
 
 ## Tunables
 
