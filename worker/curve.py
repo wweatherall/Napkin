@@ -70,9 +70,10 @@ class CurveActions:
         sketch.Placement = App.Placement(origin, rotation_from(x, y, n))
         sketch.addGeometry(periodic_bspline(local) if closed else bspline(local), False)
         sketch.exposeInternalGeometry(0)
-        # A periodic spline and its exposed poles don't solve with the spline itself blocked (-3, probes/H807): block
-        # the poles' own geometry, which holds the spline in place the same way.
-        for g in range(1 if closed else 0, sketch.GeometryCount if closed else 1):
+        # With the spline itself blocked, a periodic one never solves beside its exposed poles (-3, probes/H807) and an
+        # open one fails about once in 25 (H826), refusing the curve and all built on it: block the poles' own geometry,
+        # which holds the spline in place the same way.
+        for g in range(1, sketch.GeometryCount):
             sketch.addConstraint(Sketcher.Constraint("Block", g))
         add_props(sketch, SSLineId=op["id"], OnBody=on)
         self.group("Lines", "Lines").addObject(sketch)

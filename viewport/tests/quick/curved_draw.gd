@@ -10,6 +10,8 @@ const RoundFace := preload("res://round_face.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
+var pres: Node:
+	get: return harness.m.pres
 
 const R := 200.0
 const ANGLE := -1.2          # radians: the side facing the camera
@@ -155,8 +157,8 @@ func _line_loop() -> void:
 func _check_speed(point: Vector3) -> void:
 	"""Whether a spot is curved is asked on every pointer move, and answered from the one face there: grouping all
 	22,818 triangles of his board took 450 ms. The best of three, each with nothing remembered."""
-	var body := harness.id("b4") if m.pres.body_tris.has(harness.id("b4")) else String(m.pres.body_tris.keys()[0])
-	var tris: PackedVector3Array = m.pres.body_tris[body]
+	var body := harness.id("b4")
+	var tris: PackedVector3Array = pres.body_tris[body]
 	var runs: PackedInt32Array = m.pres.mesh_runs(body)[0]
 	var hit: Dictionary = m.infer.pick(m.cam.unproject_position(Main.m2g(point)))
 	var ring := PackedVector3Array()
@@ -183,6 +185,10 @@ func _his_circles() -> void:
 	await harness._fresh("curved_draw_his", ops)
 	await harness._view(Vector3(-7990, -7400, 260), -5, -12, 1.3)
 	await harness._wait_wave()
+	# Without his board every click below lands on the ground: stop here, with FreeCAD's answers to say why (H826: it had
+	# refused his curve).
+	if not await harness._wait_until(func(): return pres.body_tris.has(harness.id("b4")), 10000, "his board is on screen",
+			m.doc.op_statuses): return
 	await harness.get_tree().physics_frame
 	# His picks, as the worker log has them: where each click landed and the circle's radius.
 	var picks := [[Vector3(-7992.448, -7583.674, 304.8), "104"], [Vector3(-7989.578, -7582.834, 165.0), "95"],

@@ -16,6 +16,7 @@ var at := Vector2(640, 400)          # where the pointer is, in the window's poi
 var buttons := 0                     # mouse buttons held
 var shot_n := 0
 var notes: Array = []
+var _down: InputEventKey             # the key last pressed and still held
 
 
 func run() -> void:
@@ -23,6 +24,7 @@ func run() -> void:
 		if a.begins_with("--drive-dir="): dir = a.substr(12)
 	var model := dir.path_join("model.FCStd")
 	await harness._wait_model()
+	m.live_prefs.preferences_path = dir.path_join("preferences.json")      # never the Mac's own (P113)
 	m.new_board = false              # the app's own default; suites start with it on
 	m.ui.update_toggles()
 	m.doc.start_fresh = false        # open the session's model as the app would; never wipe it
@@ -82,6 +84,11 @@ func _reply(n: int, state: String) -> void:
 
 
 # ---- input ----
+func _send(ev: InputEvent) -> void:
+	if ev is InputEventKey and not ev.echo: _down = ev if ev.pressed else null
+	Input.parse_input_event(ev)
+
+
 func _win(p: Vector2) -> Vector2:
 	return m.get_window().get_final_transform() * p
 
@@ -153,7 +160,7 @@ func _key(chord: String, down := true, up := true) -> void:
 		if code == KEY_ALT: ev.alt_pressed = pressed
 		if code == KEY_META: ev.meta_pressed = pressed
 		if code in [KEY_SHIFT, KEY_ALT, KEY_META, KEY_CTRL] and not (down and up): harness._held_keys[code] = pressed
-		Input.parse_input_event(ev)
+		_send(ev)
 		Input.flush_buffered_events()
 		await harness._frames(1)
 
@@ -183,7 +190,18 @@ func _place(chord: String, down := true, up := true) -> void:
 		ev.keycode = printed.unicode_at(0)              # Godot's codes for these keys are their characters
 		_mods(ev, Array(parts.slice(0, parts.size() - 1)))
 		if pressed: ev.unicode = (printed if ev.shift_pressed else printed.to_lower()).unicode_at(0)
-		Input.parse_input_event(ev)
+		_send(ev)
+		Input.flush_buffered_events()
+		await harness._frames(1)
+
+
+func _repeat(times: int) -> void:
+	"""`repeat 10`: what the Mac sends while the key last pressed (`keydown x`, `placedown q`) stays down."""
+	for i in times:
+		if _down == null: notes.append("no key is down to repeat"); return
+		var ev: InputEventKey = _down.duplicate()
+		ev.echo = true
+		_send(ev)
 		Input.flush_buffered_events()
 		await harness._frames(1)
 
@@ -232,6 +250,8 @@ func _menu_lines(rid: RID, prefix: String, out: Array) -> void:
 func _menu(path: String) -> void:
 	var items: Array = []
 	if NativeMenu.has_feature(NativeMenu.FEATURE_GLOBAL_MENU):
+		if NativeMenu.has_system_menu(NativeMenu.APPLICATION_MENU_ID):      # Preferences… is here (H826)
+			_menu_lines(NativeMenu.get_system_menu(NativeMenu.APPLICATION_MENU_ID), "Napkin > ", items)
 		_menu_lines(NativeMenu.get_system_menu(NativeMenu.MAIN_MENU_ID), "", items)
 	if path == "":
 		for it in items: notes.append(it.path + ("  (greyed)" if it.off else "") + ("  ✓" if it.checked else ""))
@@ -304,6 +324,7 @@ func _do(step: Array) -> void:
 		"place": await _place(a[0])
 		"placedown": await _place(a[0], true, false)
 		"placeup": await _place(a[0], false, true)
+		"repeat": await _repeat(int(a[0]) if not a.is_empty() else 1)
 		"look": _look()
 		"type":
 			await _type(a[0])

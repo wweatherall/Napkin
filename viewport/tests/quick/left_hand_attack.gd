@@ -33,6 +33,33 @@ func _down(phys: int, shift := false) -> void: await harness._deliver([_event(ph
 func _up(phys: int) -> void: await harness._deliver([_event(phys, false)], null, 1)
 
 
+## T goes down and, before its hold can count, something else happens: both arrive together, however slow the frames.
+func _hold_t_then(what: String) -> void:
+	var events := [_event(KEY_T, true)]
+	for pressed in [true, false]:
+		match what:
+			"click":
+				var click := InputEventMouseButton.new()
+				click.button_index = MOUSE_BUTTON_LEFT; click.pressed = pressed
+				click.position = harness._cursor().position; click.global_position = click.position
+				events.append(click)
+			"tool": events.append(_event(KEY_E, pressed))
+			_:
+				var key := InputEventKey.new()
+				key.keycode = KEY_ESCAPE if what == "escape" else KEY_SPACE
+				key.pressed = pressed
+				events.append(key)
+	await harness._deliver(events, null, 1)
+
+
+## Until a place pressed just now has been down for a hold, by the clock keys.gd reads: a scene timer also counts the
+## slow frame before the press, and ended early on a loaded Mac (H826).
+func _held() -> void:
+	var from := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - from < LeftHand.HOLD_MS + 80: await harness._frames(1)
+	await harness._frames(2)
+
+
 func _tap(phys: int, shift := false) -> void:
 	await _down(phys, shift)
 	await _up(phys)
@@ -141,28 +168,19 @@ func the_tape_keeps_the_pull() -> void:
 func a_held_t_lets_go() -> void:
 	for what in ["click", "tool", "escape", "space"]:
 		await _start("rect", 2)
+		await harness._drag_to(A, 6)
 		m.sel.set_selection(["b1", "b2"])
 		var before: int = m.doc.ops.size()
-		await _down(KEY_T)
-		match what:
-			"click": await harness._click_at(A)
-			"tool": await _tap(KEY_E)
-			"escape": await harness._key(KEY_ESCAPE)
-			"space": await harness._key(KEY_SPACE)
-		await harness.get_tree().create_timer((LeftHand.HOLD_MS + 80) / 1000.0, true, false, true).timeout
-		await harness._frames(2)
+		await _hold_t_then(what)
+		await _held()
 		_ok("a_held_t, then %s: no list opens" % what, not m.ui._solid_menu.visible)
 		m.ui._solid_menu.hide()
 		await _up(KEY_T)
 		await _start("rect", 2)
+		await harness._drag_to(A, 6)
 		m.sel.set_selection(["b1", "b2"])
 		before = m.doc.ops.size()
-		await _down(KEY_T)
-		match what:
-			"click": await harness._click_at(A)
-			"tool": await _tap(KEY_E)
-			"escape": await harness._key(KEY_ESCAPE)
-			"space": await harness._key(KEY_SPACE)
+		await _hold_t_then(what)
 		if m.sel.selection.size() < 2: m.sel.set_selection(["b1", "b2"])
 		await _up(KEY_T)
 		_ok("a_held_t, then %s: letting go cuts nothing" % what, m.doc.ops.size() == before, str(m.doc.ops.back()))
@@ -172,8 +190,7 @@ func a_held_t_says_why_not() -> void:
 	await _start("select")
 	m.sel.set_selection(["b1"])
 	await _down(KEY_T)
-	await harness.get_tree().create_timer((LeftHand.HOLD_MS + 80) / 1000.0, true, false, true).timeout
-	await harness._frames(2)
+	await _held()
 	_ok("a_held_t with one board: no list of greyed names", not m.ui._solid_menu.visible)
 	_ok("a_held_t with one board: the status says it needs two", "at least 2" in m.ui_sync.text, m.ui_sync.text)
 	m.ui._solid_menu.hide()
@@ -185,8 +202,7 @@ func the_boolean_list_opens_at_the_pointer() -> void:
 	await harness._drag_to(A, 6)
 	m.sel.set_selection(["b1", "b2"])
 	await _down(KEY_T)
-	await harness.get_tree().create_timer((LeftHand.HOLD_MS + 80) / 1000.0, true, false, true).timeout
-	await harness._frames(2)
+	await _held()
 	var at: Vector2 = Vector2(m.ui._solid_menu.position)
 	_ok("the_boolean_list: opens at the pointer", m.ui._solid_menu.visible and at.distance_to(harness._cursor().position) < 3.0,
 		"%s, pointer %s" % [at, harness._cursor().position])

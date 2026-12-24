@@ -15,7 +15,10 @@
 #   tools/quicktest.sh --shots=<dir>     write viewport screenshots here
 #   tools/quicktest.sh --full     all feature tests and the viewport lanes
 #   tools/quicktest.sh --viewport-only  run the viewport lanes after the caller has checked parsing
-# If anything fails, run tools/fulltest.sh. Exit status 0 = all passed.
+# If anything fails, run tools/fulltest.sh. The last line is PASSED or FAILED, whichever way the run ends; exit status
+# 0 = all passed.
+trap '[ $? -eq 0 ] && echo PASSED || echo FAILED' EXIT
+trap 'exit 130' INT TERM HUP
 cd "$(dirname "$0")/.."
 # The job queue is the organization's (comitatus's engine, T330): with $COMITATUS set and the engine there, guard
 # the checkout and record the result; otherwise skip both silently.
@@ -232,7 +235,8 @@ viewport_tests() {
     fi
   done
   for line in "${STOPPED_LINES[@]}"; do printf '%s\n' "$line"; done
-  grep -hE "QUICK FAIL|SCRIPT ERROR" "$OUT"/vp*.log && VP=1
+  grep -hE "QUICK FAIL" "$OUT"/vp*.log && VP=1
+  script_errors "$OUT"/vp*.log | grep . && VP=1
   # one summary: checks added up over the lanes, the slowest lane's time
   Q=$(cat "$OUT"/vp*.log | awk '/SCRIPT ERROR/ {se++}
     /^QUICK [0-9]+ passed/ {p+=$2; f+=$4; n++; if ($7+0 > t) t=$7+0}

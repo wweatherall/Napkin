@@ -103,6 +103,21 @@ def _save_data(data_path: Path, data: dict) -> None:
     data_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+def _check_trims(steps: list[dict]) -> None:
+    """A Trim only takes wood away. One recorded as making a board bigger is a fault in Napkin: recorded, it would
+    make the door test defend it (H784, H826)."""
+    before: dict = {}
+    for i, step in enumerate(steps, 1):
+        boards, op = step["expected"]["boards"], step["op"]
+        if op.get("type") == "solid" and op.get("kind") == "trim":
+            grown = [f"{bid} {before[bid]['vol']} -> {now['vol']} mm³" for bid, now in boards.items()
+                     if bid in before and now["vol"] > before[bid]["vol"] * (1 + 1e-6)]
+            if grown:
+                raise ValueError(f"step {i} ({op.get('id', '?')}) is a Trim that makes a board bigger, so nothing was "
+                                 f"saved: {'; '.join(grown)}")
+        before = boards
+
+
 def import_door(source: Path, data_path: Path = DEFAULT_DATA, *, expect_work: bool = False,
                 overwrite: bool = False) -> dict:
     source_name, ops, statuses = load_source(source)
@@ -130,7 +145,7 @@ def import_door(source: Path, data_path: Path = DEFAULT_DATA, *, expect_work: bo
     else:
         _check_statuses(ops, statuses, expect_work)
 
-    result = replay_ops(ops, record_steps=True)
+    result = replay_ops(ops)
     replayed = result["steps"]
     if len(replayed) != len(ops):
         raise RuntimeError(f"Expected {len(ops)} replayed steps, got {len(replayed)}")
@@ -154,6 +169,7 @@ def import_door(source: Path, data_path: Path = DEFAULT_DATA, *, expect_work: bo
                 "boards": r["boards"],
             },
         })
+    _check_trims(steps)
 
     data = {
         "format": FORMAT,

@@ -302,6 +302,26 @@ with tempfile.TemporaryDirectory() as tmp:
           sel("viewport/tests/drawn.json") == {"tests": [], "unmapped": [], "deep": False}, sel("viewport/tests/drawn.json"))
     check("select: the generated test records still need no test", sel("tests/scenario_cost.json")["tests"] == [])
     check("select: test data no test names stays unmapped", sel("tests/orphan.json")["unmapped"] == ["tests/orphan.json"])
+    (Path(tmp) / "worker/known.py").write_text("import os\nfrom bend import curve\n")
+    (Path(tmp) / "worker/bend.py").write_text("import arcs, os\n")
+    (Path(tmp) / "worker/arcs.py").write_text("")
+    check("select: a new worker module runs the tests of the modules that import it, not everything (H826)",
+          all("worker/test_known.py" in sel(f)["tests"] and not sel(f)["unmapped"] for f in ("worker/bend.py", "worker/arcs.py")),
+          [sel("worker/bend.py"), sel("worker/arcs.py")])
+    (Path(tmp) / "worker/drill.py").write_text("class DrillActions:\n    pass\n")
+    (Path(tmp) / "worker/model.py").write_text("")
+    record = Path(tmp) / "tests/test_coverage.json"
+    whole = json.loads(record.read_text())
+    record.write_text(json.dumps({"files": whole["files"] + [{"file": "worker/test_fresh.py", "functions": ["worker/arcs.py:g"]}],
+                                  "partial_since_full": ["worker/test_fresh.py"]}))
+    check("select: tracing one new test doesn't hide the older tests of a new module (H826)",
+          {"worker/test_fresh.py", "worker/test_known.py"} <= set(sel("worker/arcs.py")["tests"]), sel("worker/arcs.py"))
+    record.write_text(json.dumps({"files": [{"file": "worker/test_known.py", "functions": ["worker/model.py:f"]}]}))
+    check("select: a new kind of action runs model.py's tests, which load it (H826)",
+          "worker/test_known.py" in sel("worker/drill.py")["tests"] and not sel("worker/drill.py")["unmapped"], sel("worker/drill.py"))
+    record.write_text(json.dumps(whole))
+    check("select: a new shader's .uid maps like the shader (H826)",
+          sel("viewport/line.gdshaderinc.uid")["tests"] == ["viewport/test_a.gd"] and not sel("viewport/line.gdshaderinc.uid")["unmapped"])
     check("select: an unmapped file is listed as unmapped and a tools file is not",
           sel("worker/lone.py", "tools/lanes.py", "docs/x.md")["unmapped"] == ["worker/lone.py"])
 

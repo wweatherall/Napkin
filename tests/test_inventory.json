@@ -1445,6 +1445,14 @@
       "parsed": false
     },
     {
+      "file": "worker/test_curved_draw.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 47.81,
+      "checks": [],
+      "parsed": false
+    },
+    {
       "file": "worker/test_draft_arrays.py",
       "suite": "worker",
       "runner": "freecadcmd",
@@ -1696,6 +1704,20 @@
         "the profile starts at x = 0 and the lower end in (x, y, z) order",
         "the profile's points lie on the true face",
         "the refused hole leaves nothing behind"
+      ],
+      "parsed": false
+    },
+    {
+      "file": "worker/test_kept_shapes.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 173.085,
+      "checks": [
+        "Properties reads the same from export's kept board snapshots",
+        "a change and recompute on the same Model is seen",
+        "after a reload of FreeCAD's save",
+        "changing the shape given out leaves the kept one alone",
+        "the door's row of 8 is kept (so the above compared something)"
       ],
       "parsed": false
     },
@@ -5253,6 +5275,10 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
+      "name": "Properties reads the same from export's kept board snapshots",
+      "file": "worker/test_kept_shapes.py"
+    },
+    {
       "name": "Push/Pull can extrude the attached drawing after reopen",
       "file": "worker/test_scenario.py"
     },
@@ -6163,6 +6189,10 @@
     {
       "name": "a chamfer's size2 is an angle when its kind is angle",
       "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a change and recompute on the same Model is seen",
+      "file": "worker/test_kept_shapes.py"
     },
     {
       "name": "a change made outside Napkin is noticed",
@@ -7367,6 +7397,10 @@
     {
       "name": "after a failed write, what Napkin did write is still known as its own (nothing set aside)",
       "file": "worker/test_project_files.py"
+    },
+    {
+      "name": "after a reload of FreeCAD's save",
+      "file": "worker/test_kept_shapes.py"
     },
     {
       "name": "after a reload, the mesh files of unchanged boards keep their names",
@@ -8715,6 +8749,10 @@
     {
       "name": "chain undo restores B and C",
       "file": "worker/test_properties.py"
+    },
+    {
+      "name": "changing the shape given out leaves the kept one alone",
+      "file": "worker/test_kept_shapes.py"
     },
     {
       "name": "circle on arbitrary plane: accepted",
@@ -16003,6 +16041,10 @@
     {
       "name": "the detached copy still receives the hole cut through another instance",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "the door's row of 8 is kept (so the above compared something)",
+      "file": "worker/test_kept_shapes.py"
     },
     {
       "name": "the file is four Godot vector arrays: triangles, normals, edges (pairs), corners",

@@ -45,12 +45,24 @@ if [ $# -gt 0 ]; then
     EXTRA=("$@")
   fi
 fi
-NAME_NOW="$TEST_NAME" TESTDIR="$OUT/$TEST_NAME" run_test_command $TEST_CMD "${EXTRA[@]}" > "$OUT/$TEST_NAME.log" 2>&1; RC=$?
-grep -E "^FAIL" "$OUT/$TEST_NAME.log" | sed "s/^/[$TEST_NAME] /"
-s=$(grep -E "$TAG" "$OUT/$TEST_NAME.log" | head -1)
+LOG="$OUT/$TEST_NAME.log"
+NAME_NOW="$TEST_NAME" TESTDIR="$OUT/$TEST_NAME" run_test_command $TEST_CMD "${EXTRA[@]}" > "$LOG" 2>&1; RC=$?
+echo "$RC" > "$OUT/$TEST_NAME.rc"
+{
+  grep -E "^FAIL" "$LOG"
+  script_errors "$LOG" | cut -c1-400
+} | sed "s/^/[$TEST_NAME] /"
+s=$(grep -E "$TAG" "$LOG" | head -1)
 if [ -n "$s" ]; then
-  echo "$s (log: $OUT/$TEST_NAME.log)"
+  echo "$s (log: $LOG)"
+  [ "$RC" -eq 0 ] || echo "[$TEST_NAME] exited $RC"
 else
-  echo "[$TEST_NAME] did not finish (log: $OUT/$TEST_NAME.log)"
+  # Where it got to: the last check it printed, and the first error (a whole traceback, else its line).
+  last=$(grep -E "^(PASS|FAIL) " "$LOG" | tail -1 | cut -c1-240)
+  echo "[$TEST_NAME] did not finish, exited $RC (log: $LOG)"
+  echo "[$TEST_NAME] last check: ${last:-none}"
+  awk '/^Traceback/ { tb = 1; print; next }
+    tb { print; if ($0 !~ /^[ \t]/) exit; next }
+    /SCRIPT ERROR|^Exception|^[A-Za-z_.]*(Error|Exception):/ { print; exit }' "$LOG" | cut -c1-400 | sed "s/^/[$TEST_NAME] first error: /"
 fi
-echo "$s" | grep -q " 0 failed" && [ "$RC" -eq 0 ]
+feature_passed "$TEST_NAME"

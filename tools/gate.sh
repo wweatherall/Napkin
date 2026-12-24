@@ -11,8 +11,28 @@
 # in_lane: the machine's shared test lanes (tools/lanes.sh)
 if [ -f "$(dirname "${BASH_SOURCE[0]}")/lanes.sh" ]; then . "$(dirname "${BASH_SOURCE[0]}")/lanes.sh"
 else in_lane() { if [ "$1" = --started ]; then touch "$2"; shift 2; fi; [ "$1" = -- ] && shift; "$@"; }; fi   # a copy without lanes
+# A Mac that dozes off stops a run's clocks and windows: stay awake until this script ends. One holder is enough for
+# the run's children (job.py and the merge hold it the same way, comitatus's engine load_slack.py keep_awake).
+keep_awake() {
+  [ "$(uname)" = Darwin ] || return 0
+  kill -0 "${NAPKIN_AWAKE:-x}" 2>/dev/null && return 0
+  caffeinate -i -w $$ >/dev/null 2>&1 </dev/null &
+  export NAPKIN_AWAKE=$!
+  disown
+}
+
+# script_errors [log...]: each distinct SCRIPT ERROR once, with the place Godot prints on the line after it.
+script_errors() {
+  awk '
+    function keep() { if (err == "") return; if (!(err in n)) order[++k] = err; n[err]++; err = "" }
+    /SCRIPT ERROR/ { keep(); err = $0; next }
+    err != "" { if (sub(/^[ \t]+at: /, "at: ")) err = err "  " $0; keep() }
+    END { keep(); for (i = 1; i <= k; i++) print order[i] (n[order[i]] > 1 ? "  (" n[order[i]] " times)" : "") }' "$@"
+}
+
 set_test_tmpdir() {
   # All test entry points come through here. Children inherit the run's single start sample.
+  keep_awake
   if { [ -z "${TEST_SLACK:-}" ] || [ -z "${TEST_LOAD:-}" ]; } && [ -f tools/load_slack.py ]; then
     read -r TEST_LOAD TEST_SLACK < <(python3 tools/load_slack.py)
     export TEST_LOAD TEST_SLACK
@@ -350,7 +370,8 @@ done < <(grep -hE "^QUICK FAIL" "$OUT/quick.log")
 FEAT=$(grep -E "^features:" "$OUT/quick.log" | tail -1 | sed "s/ | viewport:.*//")
 if [ -z "$FEAT" ]; then NEW=$((NEW + 1)); echo "NEW FAILURE: the quick test printed no feature-test summary (see $OUT/quick.log)"
 elif echo "$FEAT" | grep -qE " [1-9][0-9]* failed"; then NEW=$((NEW + 1)); echo "NEW FAILURE: feature tests: $(echo "$FEAT" | grep -oE "[A-Z][A-Z _-]* TESTS: [0-9]+ passed, [1-9][0-9]* failed" | tr '\n' ';')"; fi
-grep -v "first run: " "$OUT/quick.log" | grep -qE "SCRIPT ERROR|did not finish" && { NEW=$((NEW + 1)); echo "NEW FAILURE: the quick test didn't finish cleanly (see $OUT/quick.log)"; }
+grep -v "first run: " "$OUT/quick.log" | grep -qE "SCRIPT ERROR|did not finish" && { NEW=$((NEW + 1)); echo "NEW FAILURE: the quick test didn't finish cleanly (see $OUT/quick.log)"
+  grep -v "first run: " "$OUT/quick.log" | script_errors; }
 [ $QRC -ne 0 ] && [ $NEW -eq 0 ] && [ $KNOWN_SEEN -eq 0 ] && [ $RERUN_PASSED -eq 0 ] && { NEW=1; echo "NEW FAILURE: the quick test failed without a QUICK FAIL line (see $OUT/quick.log)"; }
 # Which suite differs comes well before the last lines, and the night run keeps nothing else (H795).
 [ $FRC -ne 0 ] && grep -E "^[a-z]+test +(DIFFERENT|MISSING)" "$OUT/full.log"

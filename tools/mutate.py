@@ -7,7 +7,8 @@ Review: python3 tools/mutate.py --list worker/model.py  # also accepts viewport 
 Export: python3 tools/mutate.py --matrix [--gd] [--sample 20]
 
 The run needs permission to create detached Git worktrees and start FreeCAD.
-Results and coverage stay in scratch. --matrix exports the current source's
+Each mutant's tests stop at the first that catches it, the quickest first;
+--every-test runs them all. Results and coverage stay in scratch. --matrix exports the current source's
 recorded results, restricted to the same sample if one is specified.
 """
 from __future__ import annotations
@@ -716,11 +717,13 @@ def mutation_status(tests):
 
 
 def run_mutant(tree, mutant, module, covering_tests, inventory, budget, *,
-               gd=False, with_quick=False, saved=None):
+               gd=False, with_quick=False, saved=None, every_test=False):
+    """Run the covering tests against one mutant, quickest first, up to the first that catches it (H826); every_test
+    runs them all, for a kill matrix. A row stopped early names the tests it left out ("not_run")."""
     results = list(saved["tests"]) if saved else []
     elapsed = saved["seconds"] if saved else 0
     parse_seconds = saved.get("parse_seconds") if saved else None
-    left = []
+    left, not_run = [], []
     if covering_tests or gd:
         started = time.monotonic()
         path = tree / mutant.file
@@ -738,10 +741,16 @@ def run_mutant(tree, mutant, module, covering_tests, inventory, budget, *,
                     parse_seconds = parse["seconds"]
                     if parse["outcome"] == "parse":
                         results.append({"file": PARSE_TEST, **parse})
-                if not results:
-                    results.extend(run_test(tree, file, inventory[file]["seconds"], budget,
-                                            inventory[file]["checks"]) for file in covering_tests)
-                if with_quick and mutation_status(results) != "parse":
+                # a timeout may only be a busy Mac: go on to a test that can say
+                caught = lambda: any(test["outcome"] not in ("survived", "timeout") for test in results)
+                wanted = lambda: mutation_status(results) != "parse" and (every_test or not caught())
+                done = {test["file"] for test in results}
+                not_run = sorted((file for file in covering_tests if file not in done),
+                                 key=lambda file: (inventory[file]["seconds"], file))
+                while not_run and wanted():
+                    file = not_run.pop(0)
+                    results.append(run_test(tree, file, inventory[file]["seconds"], budget, inventory[file]["checks"]))
+                if with_quick and wanted() and QUICK_TEST not in done:
                     results.append({"file": QUICK_TEST, **run_viewport_quick(tree, budget)})
         finally:
             path.write_bytes(module.source)
@@ -753,6 +762,8 @@ def run_mutant(tree, mutant, module, covering_tests, inventory, budget, *,
            "digest": module.digest, "status": mutation_status(results), "tests": results, "seconds": elapsed}
     if parse_seconds is not None:
         row["parse_seconds"] = parse_seconds
+    if not_run and row["status"] == "killed":
+        row["not_run"] = not_run
     if left:
         row["left_changes"] = left      # the lane was reset; a test under this mutant wrote these files
     return row
@@ -780,7 +791,7 @@ def record_result(stream, result):
 
 
 def run_mutations(root, directory, modules, pending, journal, coverage, inventory, lanes, budget, *,
-                  gd_tests=None, with_quick=False, saved=None):
+                  gd_tests=None, with_quick=False, saved=None, every_test=False):
     unknown = {test for mutant in pending for test in coverage.get((mutant.file, mutant.line), ())
                if test not in inventory}
     if unknown:
@@ -813,7 +824,7 @@ def run_mutations(root, directory, modules, pending, journal, coverage, inventor
                 covering = gd_tests if gd_tests is not None else coverage.get((mutant.file, mutant.line), [])
                 result = run_mutant(tree, mutant, modules[mutant.file], covering, inventory, budget,
                                     gd=gd_tests is not None, with_quick=with_quick,
-                                    saved=saved.get(mutant.id) if saved else None)
+                                    saved=saved.get(mutant.id) if saved else None, every_test=every_test)
                 with lock:
                     record_result(journal, result)
                     completed += 1
@@ -883,6 +894,13 @@ def clean_baseline(directory, revision, trees, files, inventory, budget):
     if not bad:
         print(f"Clean baseline: all {len(results)} covering tests pass", flush=True)
     return set(bad), {file: result["seconds"] for file, result in results.items()}
+
+
+def warn_stopped_early(rows):
+    early = sum(bool(row.get("not_run")) for row in rows)
+    if early:
+        print(f"{early} of the saved mutants stopped at the first test that caught them, so what the other tests catch "
+              "is understated: rerun with --every-test first for the whole picture", flush=True)
 
 
 def matrix_row(result, test_indexes, check_indexes):
@@ -1229,6 +1247,9 @@ def main(argv=None):
     parser.add_argument("--gd", nargs="?", const="", metavar="viewport/file.gd",
                         help="mutate viewport scripts, or just the named file")
     parser.add_argument("--with-quick", action="store_true", help="also run the viewport quick test with --gd")
+    parser.add_argument("--every-test", action="store_true",
+                        help="run every covering test against each mutant, not just up to the first that catches it "
+                             "(for --matrix and --targets-from, which ask which tests catch what)")
     parser.add_argument("--sample", type=positive_int, metavar="K", help="select K mutants per file")
     parser.add_argument("--lanes", type=positive_int, default=4, metavar="N")
     parser.add_argument("--budget-minutes", type=positive_minutes, metavar="N")
@@ -1319,6 +1340,7 @@ def run_or_export(args, directory, budget):
             raise ValueError("--targets-from requires at least one test file")
         rows = load_saved_rows(journal)
         targets = build_targets(rows, test_files, modules_filter)
+        warn_stopped_early(rows.values())
         name = sanitize_name(args.name) if args.name else default_targets_name(test_files)
         path = directory / f"targets-{name}.json"
         write_targets(path, test_files, targets, modules_filter)
@@ -1369,6 +1391,7 @@ def run_or_export(args, directory, budget):
         results = [saved[mutant.id] for mutant in selected if mutant.id in saved]
         if not results:
             raise RuntimeError("no saved results for the current selection")
+        warn_stopped_early(results)
         path = ROOT / "tests" / ("kill_matrix_viewport.json" if gd else "kill_matrix.json")
         timings = {file: inventory[file]["seconds"] for file in (gd_tests or inventory)}
         if gd:
@@ -1382,9 +1405,12 @@ def run_or_export(args, directory, budget):
         print(f"Wrote {len(results)}/{len(selected)} mutants to {path.relative_to(ROOT)}")
         return 0
 
-    pending = [mutant for mutant in selected if mutant.id not in saved or (
-        args.with_quick and saved[mutant.id]["status"] != "parse"
-        and not any(test["file"] == QUICK_TEST for test in saved[mutant.id]["tests"]))]
+    def unfinished(row):
+        if args.every_test and row.get("not_run"):
+            return True
+        return (args.with_quick and (row["status"] == "survived" or args.every_test and row["status"] != "parse")
+                and not any(test["file"] == QUICK_TEST for test in row["tests"]))
+    pending = [mutant for mutant in selected if mutant.id not in saved or unfinished(saved[mutant.id])]
     print(f"{len(selected)} selected, {len(selected) - len(pending)} already recorded, "
           f"{len(pending)} pending", flush=True)
     if not pending:
@@ -1397,7 +1423,7 @@ def run_or_export(args, directory, budget):
         with journal.open("a") as stream:
             completed = run_mutations(ROOT, directory, modules, pending, stream, coverage,
                                       inventory, args.lanes, budget, gd_tests=gd_tests,
-                                      with_quick=args.with_quick, saved=saved)
+                                      with_quick=args.with_quick, saved=saved, every_test=args.every_test)
         print(f"Recorded {completed}; {len(pending) - completed} remain.", flush=True)
     finally:
         for sig, handler in previous_handlers.items():

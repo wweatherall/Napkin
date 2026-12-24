@@ -7,7 +7,10 @@ covering tests at merge, the rest at night (P98). Which tests exist and what the
 ## Two kinds of test (P07)
 - Feature tests check Napkin's answers against FreeCAD with no window: `tools/TEST_WITHOUT_THE_APP.sh` runs them all
   side by side; it finds every `worker/test_*.py`, `tools/test_*.py` and `viewport/test_*.gd` itself (T95; `--list`
-  shows them). `tools/RUN_ONE_TEST.sh <file>` runs one the same way.
+  shows them). `tools/RUN_ONE_TEST.sh <file>` runs one the same way; for one that doesn't finish, it prints the last
+  check it reached and the first error.
+- A worker module the coverage record doesn't have yet runs the tests of the modules that import it, not every test
+  (`tools/test_scope.py`).
 - UI tests drive the viewport: the quick test's windows and the recorded suites.
 - A new feature gets a numbered file in `worker/scenario/` first (run the feature tests while building it), then a
   quick-test step once its tool exists.
@@ -19,13 +22,31 @@ covering tests at merge, the rest at night (P98). Which tests exist and what the
 full-suite Godot run waits for a clear lane, and its time limit starts once it has one. A slow run may just be
 queued: `python3 tools/lanes.py status` shows who holds the lanes.
 
+## When the Mac is loaded
+A check that fails while other agents' tests run isn't proven wrong, or right. A failed line ends with the load and the
+slack it ran at (`[load_1m=17.61 test_slack=1.000]`); `uptime` and `python3 tools/lanes.py status` say what is running.
+- Run the lane it failed in, in the same order and one window: `tools/quicktest.sh --lane-of=<section>`. A section can
+  fail only after the ones before it, so `--section <name>` alone may pass.
+- Make the slowness yourself instead of waiting for it: `TEST_FRAME_DELAY_MS=150 tools/quicktest.sh --section <name>`
+  holds every frame that long (`TEST_FRAME_DELAY_EVERY=5`: every fifth). Try 60, 150 and 400: a race shows at one of them
+  and not at the others. Big delays also use up the window's time limit, so give a long section
+  one function: `--section <name>:<func>`.
+- Passing on a rerun isn't an answer. Make the check wait for what it needs (`_wait_until`, with FreeCAD's answers as its
+  detail), not for a time. What the app times by the clock (a held key) the test times by `Time.get_ticks_msec()`
+  too: a scene timer also counts the slow frame before it was made.
+- It may not be the load at all. `curved_draw_his` failed three times on busy Macs because FreeCAD refused one curve in
+  25, at random (H826).
+
+A test run, `job.py run` and a merge keep the Mac awake until they end (`caffeinate -i`; nothing on Linux).
+
 ## After every change: the quick test
 `tools/TEST_YOUR_CODE_FAST.sh` runs the dense worker set (T188, ~6 s on its own) and the tests covering the changed
 files (background priority via `nice -n 10`, at most `FEATURE_JOBS` at once, default cores − 2); a changed file with
 no coverage mapping runs the full feature suite. Six small, no-focus Godot windows in the corner check each viewport
 feature once (`--quicktest --quick-lane=N`, T49; `--one` for a single window), each with its own worker on its own
 port. Its Godot run stops after 120 s. Its log names each lane on its timing and per-section lines (`lane N: QUICK
-section ...`), and warns if any `worker/*.py` file was edited during the run.
+section ...`), and warns if any `worker/*.py` file was edited during the run. Its last line is `PASSED` or `FAILED`,
+however it ends. A script error fails it even with every check passing, and is printed with its place.
 
 ## Harness helpers (`viewport/tests/harness.gd`)
 - `Harness.KEYS` — dictionary of valid Godot `Key` constants commonly sent through `_key` / `_key_state` /

@@ -143,7 +143,7 @@ report_feature_failure() {
       else echo "FAIL (no FAIL line; exit $rc)"; fi
     fi
     if [ "$script_error" = 1 ]; then
-      grep -m3 -A1 "SCRIPT ERROR" "$log" | cut -c1-240
+      script_errors "$log" | cut -c1-400
     elif [ "$has_fail" = 0 ] || grep -q "^FAIL stopped" "$log"; then
       # Skip the duplicate tail lanes.py appends after the idle timeout.
       sed '/^FAIL stopped: no output/q' "$log" | grep -vE "^FAIL|$TAG|^[[:space:]]*$" | tail -3 | cut -c1-240

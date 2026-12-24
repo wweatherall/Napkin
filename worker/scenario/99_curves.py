@@ -50,6 +50,15 @@ def run(ctx):
 
     ctx.step("curve: an open curve is one native B-spline", ctx.FIX + [curve], check_open)
 
+    # H826: FreeCAD's solver refused about one open curve in 25, at random; these are William's poles (bundle 005356).
+    his = [[-8229.6, -7315.2, 0], [-7924.8, -7010.4, 0], [-7620, -7315.2, 0], [-7924.8, -7620, 0], [-8229.6, -7620, 0],
+           [-8229.6, -7315.2, 0]]
+    for go in range(5):          # fifteen at a time: FreeCAD keeps 20 undo steps
+        ctx.step(f"curve: the same curve solves every time ({go + 1} of 5)",
+                 ctx.FIX + [dict(curve, id=f"same{i}", plane=dict(plane, origin=his[0]), poles=his) for i in range(15)],
+                 lambda st, a, b: [("none refused", all(s["status"] == "ok" for s in st),
+                                    [s.get("message") for s in st if s["status"] != "ok"][:3])])
+
     def refuses(name, poles, why):
         ctx.step("curve: " + name, ctx.FIX + [dict(curve, id="bad", poles=poles)],
                  lambda st, a, b: [("rejected: " + why, st[-1]["status"] != "ok" and why in st[-1].get("message", ""), st[-1])])

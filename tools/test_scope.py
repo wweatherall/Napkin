@@ -147,7 +147,7 @@ def _load_json(root, name):
 
 def is_viewport_asset(path):
     """Return True if path is a viewport shader or icon asset (not read by headless worker/scenario tests)."""
-    p = path.replace("\\", "/").removeprefix("./")
+    p = path.replace("\\", "/").removeprefix("./").removesuffix(".uid")
     if p.startswith("viewport/") and (p.endswith(".gdshader") or p.endswith(".gdshaderinc")):
         return True
     if p.startswith("viewport/icons/") and (p.endswith(".svg") or p == "viewport/icons/build_icons.py"):
@@ -179,6 +179,40 @@ def data_readers(root, path, tests):
     return found
 
 
+def new_module_tests(root, path, by_file, tests):
+    """The tests for a worker module the coverage record doesn't hold yet (H826): those covering the modules that
+    import or load it, through other new ones if need be, and every test that names the file (replay.py is started by name).
+    Empty when nothing leads to a test: then it stays unmapped."""
+    texts = {}
+    for name in os.listdir(os.path.join(root, "worker")):
+        if name.endswith(".py"):
+            with open(os.path.join(root, "worker", name), errors="replace") as handle:
+                texts["worker/" + name] = handle.read()
+    found, seen, queue = set(), {path}, [path]
+    while queue:
+        stem = queue.pop().rpartition("/")[2][:-3]
+        imports = re.compile(rf"^\s*(?:from\s+{re.escape(stem)}\s+import|import\s+(?:\w+\s*,\s*)*{re.escape(stem)}\b)", re.M)
+        # model.py loads every module with a class named *Actions, so no import names one (model.action_mixins)
+        is_action = re.search(r"^class \w+Actions\b", texts.get(f"worker/{stem}.py", ""), re.M)
+        for source, text in texts.items():
+            if source in seen or not (imports.search(text) or is_action and source == "worker/model.py"):
+                continue
+            seen.add(source)
+            if source in by_file:
+                found |= by_file[source]
+            else:
+                queue.append(source)
+    named = re.compile(r"(?<![\w-])" + re.escape(path.rpartition("/")[2]) + r"(?!\w)")
+    for test in tests:
+        try:
+            with open(os.path.join(root, test), errors="replace") as handle:
+                if named.search(handle.read()):
+                    found.add(test)
+        except FileNotFoundError:   # the inventory still lists a test this change removes
+            continue
+    return found
+
+
 def untraced_worker_tests(root, coverage):
     """Worker tests newer than the coverage record: nobody knows yet what they cover, so any worker change runs them
     (H812: H785 broke test_both_changed.py, which the record didn't hold). Tracing one (tools/test_inventory.py
@@ -199,7 +233,7 @@ def select_tests(root=".", changed=None):
 
     Returns {"tests": sorted test files, "unmapped": sorted changed files no test covers, "deep": bool}.
     Rules: coverage and the inventory; scenario models; a test data file -> the tests that name it (H812); a tools test that names a viewport or worker
-    file (H499); a worker test with no coverage record -> any worker change (H812); a new worker/<stem>.py -> worker/test_<stem>.py and any scenario model naming the stem; a changed
+    file (H499); a worker test with no coverage record -> any worker change (H812); a new worker/<stem>.py -> worker/test_<stem>.py, any scenario model naming the stem, and the tests of the modules that import it (H826); a changed
     test file itself; any other viewport .gd or .uid -> the viewport tests. Tools and doc files need no mapping.
     Raises OSError/KeyError/ValueError when a source can't be read."""
     root = str(root)
@@ -220,6 +254,16 @@ def select_tests(root=".", changed=None):
         for name in os.listdir(scenario):   # a scenario model is run by the scenario test (William, 2026-12-10)
             if name.endswith(".py"):
                 by_file["worker/scenario/" + name] = {"worker/test_scenario.py"}
+    # Tracing a few tests alone (partial_since_full) finds a new module under those only; the older tests that reach it
+    # were traced before it existed. Until the next full trace it still counts as new (H826).
+    late, full = set(coverage.get("partial_since_full") or ()), set()
+    for entry in coverage["files"]:
+        if entry["file"] not in late:
+            full.update(function.partition(":")[0] for function in entry["functions"])
+    for source in changed:
+        if (source.startswith("worker/") and source.count("/") == 1 and source in by_file and source not in full | tests
+                and os.path.isfile(os.path.join(root, source))):
+            by_file[source] = by_file[source] | new_module_tests(root, source, by_file, tests)
     mapped_before = set(by_file)   # the viewport fallback below still applies to a file only tools tests name
     # A tools test that names a viewport or worker file in its text covers it (H499).
     for name in sorted(os.listdir(os.path.join(root, "tools"))):
@@ -253,6 +297,7 @@ def select_tests(root=".", changed=None):
                     matched.add(f"worker/test_{stem}.py")
                 if os.path.isdir(scenario) and any(n.endswith(".py") and stem in n for n in os.listdir(scenario)):
                     matched.add("worker/test_scenario.py")
+                matched |= new_module_tests(root, source, by_file, tests)
                 if matched:
                     by_file.setdefault(source, set()).update(matched)
         elif parent == "worker/scenario" and base.endswith(".py") and os.path.isfile(os.path.join(root, source)):
