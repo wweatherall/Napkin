@@ -533,6 +533,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T568 | Say so when a board lies almost wholly inside another one | Open |
 | T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | Open |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
+| T571 | Napkin freezes for about 3 seconds a frame near a board with a curved side and drawings... | Open |
 
 ## Tunables
 
