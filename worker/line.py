@@ -93,6 +93,27 @@ class LineActions:
             sheet.reverse()
         return sheet
 
+    @staticmethod
+    def _onto_drawings(face, drawings, tol=1e-3):
+        """The window's outline in single precision sits a few micrometres off the exact curves it was sampled from, and
+        a boolean with the slice of a periodic B-spline then comes out empty (H807). Put each corner of a one-wire
+        outline that is within `tol` of a drawing exactly on it."""
+        if len(face.Wires) != 1:
+            return face
+        moved = False
+        points = []
+        for vertex in face.OuterWire.OrderedVertexes:
+            point = vertex.Point
+            for edge in drawings:
+                dist, found, _ = Part.Vertex(point).distToShape(edge)
+                if 1e-9 < dist < tol:
+                    point, moved = found[0][1], True
+                    break
+            points.append(point)
+        if not moved:
+            return face
+        return Part.Face(Part.makePolygon(points + [points[0]]))
+
     def native_region(self, source, predicted, spec, is_ground=False):
         """Refine the selected tessellated cell against native curved boundaries and drawings."""
         ids = set(spec.get("lines", []))
@@ -108,6 +129,7 @@ class LineActions:
         if 0 < abs(off) <= TOL:
             predicted = predicted.copy()
             predicted.translate(n * -off)
+        predicted = self._onto_drawings(predicted, drawings)
         from BOPTools.SplitAPI import slice
         tools = []
         span = source.BoundBox.DiagonalLength * 2 + 1

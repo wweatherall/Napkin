@@ -387,3 +387,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 109 (H793): `export_progress` also reports a drawing: `what: "drawing"`, `done` / `total` the different parts FreeCAD has drawn, sent before the reply to a `sync` with `drawing`.
 - 110 (H805): face_grid's frame adds closed and round; a whole cylinder (or other closed extruded curve) now has a frame (H805).
 - 111 (H806): H806: `face_grid` replies `draw_refused`; a Plane's `on` may be a curved face and may carry `touch` (drawing on a curved face).
+- 112 (H807): H807: the `curve` op takes `closed?: bool`: a closed curve is one periodic B-spline from at least three poles (none repeated, the last not on the first).

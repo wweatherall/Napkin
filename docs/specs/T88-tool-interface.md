@@ -261,7 +261,7 @@ boundary reachable indirectly. Keep all inference algorithms and tolerances.
 | `ray(screen) -> Dictionary` | `{origin, direction}` in model mm/model axes; replaces circle/rect camera calls and push's Godot-space ray algebra with equivalent units. Preserve rounding in `_push_drag`. |
 | `project(point) -> Dictionary` | `{screen, behind}` from the private camera; replaces Select and push camera access. |
 | `cursor() -> Vector2` | Explicit callable bound to `main.gd:_cursor_pos`; preserves injected test cursor. |
-| `grid_enabled() -> bool`, `grid_step() -> float`, `snap_radius() -> float` | Read options/constants; replaces Move's grid-on-face and push's screen-radius reads. |
+| `grid_enabled() -> bool`, `grid_step() -> float`, `snap_radius() -> float`, `snapping_off() -> bool` (the no-snap key is held) | Read options/constants; replaces Move's grid-on-face and push's screen-radius reads. |
 | `catch_along(t, at) -> float` | A distance travelled, put on a multiple of the grid step only when that is near on screen at `at` (I112, H655); the tools' `dir_dest`. |
 
 The last two geometric conversions need equivalence checks on a tilted camera;

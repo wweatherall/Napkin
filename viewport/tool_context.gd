@@ -189,6 +189,10 @@ class PickCapability extends _Capability:
 	func snap_radius() -> float:
 		return Inference.snap_px
 
+	func snapping_off() -> bool:
+		"""The "no snapping" key is held."""
+		return bool(_infer.snap_held.call())
+
 
 # ---------------------------------------------------------------- model reads (presenter.gd)
 class ModelCapability extends _Capability:

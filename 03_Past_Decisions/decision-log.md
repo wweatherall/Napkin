@@ -534,7 +534,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T568 | Say so when a board lies almost wholly inside another one | Open |
 | T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | Open |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
-| T576 | Closing a curve is hard: nothing pulls the pointer to its start (William, 2026-12-24); ... | On the board (H807) |
+| T576 | Closing a curve is hard: nothing pulls the pointer to its start (William, 2026-12-24); ... | Open |
 | T577 | Astra's looks (William, 2026-12-24): carved shading on mouldings, quieter axes, an empt... | On the board (H808) |
 | T578 | Astra's motion (William, 2026-12-24): hover light spreads from the pointer and selectin... | On the board (H809) |
 | T579 | Snap only to boards near the pointer, and one owner for a board's face regions (efficie... | On the board (H810) |
@@ -621,6 +621,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | units.default | `null` | Default display units for new models. | viewport/preferences.gd | I63 | Preferences |
 | units.hyphens | `"first"` | What a hyphen before a fraction means (1-3/4"): set by the first measure typed in a model that shows a style (1-3/4 joins, 1 3/4 subtracts), or always the one way. Units has the switch for a model. | viewport/preferences.gd | I143 | Preferences |
 | units.spaced_hyphens | `"subtract"` | With spaces round it (24 - 1/2), where hyphens join: it subtracts, or joins too. | viewport/preferences.gd | I143 | Preferences |
+| view.closed_curves | `"smooth"` | A Curve closed on its start: one smooth loop all the way round (it is pulled by its control points, so it doesn't pass through them), or the curve through them with a corner where it began. Curves already drawn don't change. | viewport/preferences.gd | H807 | Preferences |
 | view.cylinder_grid | `"even"` | The grid round a whole cylinder: even steps, as many half way round as its diameter has on the ground grid, or the normal step measured on the wood. | viewport/preferences.gd | H805 | Preferences |
 | view.frame_rate | `false` | Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. | viewport/preferences.gd | H803 | Preferences |
 | WATCH_S | `0.25` | How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. | worker/serve.py | A36 | `SERVE_WATCH_S` environment variable |

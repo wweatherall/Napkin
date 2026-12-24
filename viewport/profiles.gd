@@ -81,6 +81,32 @@ static func bspline_points(poles: PackedVector3Array, per_span := 16) -> PackedV
 	return points
 
 
+static func periodic_bspline_points(poles: PackedVector3Array, per_span := 16) -> PackedVector3Array:
+	"""The closed cubic B-spline pulled by `poles` (uniform knots, periodic), tessellated and ending where it began: the
+	same curve as worker/curve.py `periodic_bspline` (H807, P21 test)."""
+	var n := poles.size()
+	if n < 3: return PackedVector3Array()
+	var points := PackedVector3Array()
+	for i in n:
+		var a := poles[i]
+		var b := poles[(i + 1) % n]
+		var c := poles[(i + 2) % n]
+		var d := poles[(i + 3) % n]
+		for step in per_span:
+			var t := float(step) / per_span
+			var t2 := t * t
+			var t3 := t2 * t
+			points.append((a * ((1.0 - t) * (1.0 - t) * (1.0 - t)) + b * (3.0 * t3 - 6.0 * t2 + 4.0)
+				+ c * (-3.0 * t3 + 3.0 * t2 + 3.0 * t + 1.0) + d * t3) / 6.0)
+	points.append(points[0])
+	return points
+
+
+## The tessellated curve of a curve op or draft: closed ones are periodic and smooth, open ones clamped.
+static func curve_points(poles: PackedVector3Array, closed: bool, per_span := 16) -> PackedVector3Array:
+	return periodic_bspline_points(poles, per_span) if closed else bspline_points(poles, per_span)
+
+
 static func _point(coords: Array) -> Vector3:
 	return Vector3(coords[0], coords[1], coords[2])
 
@@ -113,9 +139,12 @@ static func arc_prediction(op: Dictionary) -> Dictionary:
 static func curve_prediction(op: Dictionary) -> Dictionary:
 	var poles := PackedVector3Array()
 	for p in op.poles: poles.append(_point(p))
-	var stroke := _stroke(op, poles[-1])
+	var closed: bool = op.get("closed", false)
+	var pts := curve_points(poles, closed)
+	var stroke := _stroke(op, pts[-1] if closed else poles[-1])
+	if closed: stroke["a"] = pts[0]
 	stroke["poles"] = poles
-	stroke["pts"] = bspline_points(poles)
+	stroke["pts"] = pts
 	return {"stroke": stroke}
 
 

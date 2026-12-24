@@ -110,6 +110,7 @@ func _apply_preferences(values: Dictionary) -> void:
 		if m != null and m.has_method("refresh_left_hand"):
 			m.refresh_left_hand()
 	if typeof(values.get("view")) == TYPE_DICTIONARY:
+		Tool.closed_curves_smooth = values["view"].get("closed_curves", "smooth") == "smooth"
 		Inference.cylinder_even = values["view"].get("cylinder_grid", "even") == "even"
 		if frames != null: frames.show_figure(bool(values["view"].get("frame_rate", false)))
 	if typeof(values.get("colours")) == TYPE_DICTIONARY:
@@ -153,6 +154,8 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 			parts.append("key overlay %s" % LeftHand.overlay_mode)
 		elif k == "view.frame_rate":
 			parts.append("frame rate %s" % ("shown" if prefs.values().view.frame_rate else "hidden"))
+		elif k == "view.closed_curves":
+			parts.append("closed curves: %s" % ("smooth" if Tool.closed_curves_smooth else "corner at the start"))
 		elif k == "view.cylinder_grid":
 			parts.append("grid round a cylinder: %s" % ("even steps" if Inference.cylinder_even else "normal units"))
 		elif k.begins_with("colours."):

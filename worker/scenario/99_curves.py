@@ -1,11 +1,12 @@
 """H363/P21: a `curve` op saves one native cubic B-spline by control points; a loop of a line and a curve pushes to a
 valid solid; undo and reopen keep it; the window's sample points (viewport/tests/curve_cases.json) are FreeCAD's."""
 import json
+import struct
 from pathlib import Path
 
 import FreeCAD as App
 import Part
-from curve import bspline
+from curve import bspline, periodic_bspline
 from scenario.context import face, ok, only, snap
 from session import Session
 
@@ -23,8 +24,9 @@ def run(ctx):
     cases = json.loads((Path(__file__).resolve().parents[2] / "viewport" / "tests" / "curve_cases.json").read_text())
     worst = 0.0
     for case in cases:
-        c = bspline([App.Vector(*p) for p in case["poles"]])
-        count = (len(case["poles"]) - 3) * case["per_span"]
+        closed = case.get("closed", False)
+        c = (periodic_bspline if closed else bspline)([App.Vector(*p) for p in case["poles"]])
+        count = (len(case["poles"]) if closed else len(case["poles"]) - 3) * case["per_span"]
         for i, want in enumerate(case["points"]):
             t = c.FirstParameter + (c.LastParameter - c.FirstParameter) * i / count
             worst = max(worst, (c.value(t) - App.Vector(*want)).Length)
@@ -108,4 +110,62 @@ def run(ctx):
               snap(ctx.S) == live
               and not [o for o in ctx.S.doc.Objects if getattr(o, "SSLineId", "")]
               and any(g.TypeId == "Part::GeomBSplineCurve" for g in ctx.S.model.body("cb").Tip.Profile[0].Geometry))
+    ctx.S.sync(ctx.FIX)
+
+    # H807: a closed curve is one periodic B-spline, smooth all the way round; it pushes to a valid solid, and undo and
+    # reopen keep it. The poles are the ones a click on the start made in the window's quick test.
+    ring = [[43.3, 27.1, 0], [100.0, 19.0, 0], [90.0, 81.0, 0]]
+    loop = dict(id="c2", type="curve", plane={"origin": ring[0], "normal": [0, 0, 1]}, poles=ring, closed=True)
+
+    def check_closed(st, a, b):
+        obj = _sketch(ctx, "c2")
+        g = obj.Geometry[0]
+        shape = Part.getShape(obj)
+        return [ok(st, 1), only(a, b, set()),
+                ("one periodic B-spline of degree 3 with the three poles", g.TypeId == "Part::GeomBSplineCurve"
+                 and g.isPeriodic() and g.Degree == 3 and len(g.getPoles()) == 3, (g.TypeId, g.Degree)),
+                ("its poles are the clicked points", all((obj.Placement.multVec(p) - App.Vector(*q)).Length < 1e-6
+                                                       for p, q in zip(g.getPoles(), ring)), [tuple(p) for p in g.getPoles()]),
+                ("the sketch solves and is one closed edge", obj.solve() == 0 and shape.isValid() and len(shape.Edges) == 1
+                 and shape.Edges[0].isClosed(), (obj.solve(), len(shape.Edges)))]
+
+    ctx.step("curve: a closed curve is one periodic B-spline", ctx.FIX + [loop], check_closed)
+
+    def refuses_closed(name, poles, why):
+        ctx.step("curve: " + name, ctx.FIX + [dict(loop, id="bad2", poles=poles)],
+                 lambda st, a, b: [("rejected: " + why, st[-1]["status"] != "ok" and why in st[-1].get("message", ""), st[-1])])
+    refuses_closed("two points can't close", ring[:2], "at least three")
+    refuses_closed("a last point on the first is refused", ring + [ring[0]], "must not repeat")
+
+    region_c = periodic_bspline([App.Vector(*p) for p in ring])
+    count = 16 * len(ring)
+    outline2 = [list(region_c.value(region_c.FirstParameter + (region_c.LastParameter - region_c.FirstParameter) * i / count)) for i in range(count)]
+    # The window's outline is in single precision, a few micrometres off the exact curve (H807: that once emptied a boolean).
+    outline2 = [[struct.unpack("f", struct.pack("f", v))[0] for v in pt] for pt in outline2]
+    region2 = dict(outline=outline2, holes=[], normal=[0, 0, 1], lines=["c2"])
+    push2 = dict(id="p2", type="new_board", target={"region": region2}, distance=20, body="cc")
+    story2 = ctx.FIX + [loop, push2]
+    area2 = Part.Face(Part.Wire([region_c.toShape()])).Area
+
+    def check_closed_push(st, a, b):
+        shape = ctx.S.model.world_shape(ctx.S.model.body("cc"))
+        return [ok(st, 2), only(a, b, {"cc"}),
+                ("one valid solid", shape.isValid() and len(shape.Solids) == 1, ""),
+                ("its volume is the exact area times 20", abs(shape.Volume - area2 * 20) < 0.02 * area2, (shape.Volume, area2 * 20))]
+
+    ctx.step("curve: a closed curve pushes to a solid", story2, check_closed_push)
+    ctx.S.sync(story2)
+    live2 = snap(ctx.S)
+    ctx.S.sync(story2[:-1])
+    ctx.check("curve: undo takes the closed curve's board away and keeps the drawing",
+              "cc" not in ctx.S.model.bodies() and _sketch(ctx, "c2") is not None)
+    ctx.S.sync(story2)
+    ctx.check("curve: redo restores the closed curve's exact state", snap(ctx.S) == live2)
+    ctx.S.save()
+    path = ctx.S.path
+    ctx.S.close()
+    ctx.S = Session(path)
+    ctx.check("curve: reopened, the closed curve's board keeps its periodic B-spline sketch",
+              snap(ctx.S) == live2
+              and any(g.TypeId == "Part::GeomBSplineCurve" and g.isPeriodic() for g in ctx.S.model.body("cc").Tip.Profile[0].Geometry))
     ctx.S.sync(ctx.FIX)

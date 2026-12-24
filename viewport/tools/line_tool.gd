@@ -33,7 +33,9 @@ func set_variant(id: String) -> void:
 
 func toolbar_hint() -> String: return tilt.toolbar_hint("L = %s" % ("Line" if curve else "Curve"))
 
-func tip() -> String: return tilt.tip("Curve" if curve else "")
+func tip() -> String:
+	if curve and state.get("closing", false): return "Click to close"
+	return tilt.tip("Curve" if curve else "")
 
 func key(event: InputEventKey) -> bool:
 	if tilt.key(event, state.is_empty()):
@@ -285,35 +287,85 @@ func _curve_point(screen: Vector2) -> Dictionary:
 	p.point -= state.n * (p.point - state.plane_point).dot(state.n)
 	return p
 
+## Whether the pointer is on the curve's start (H807): from the third control point on, the start catches it within the usual
+## snap radius in pixels at any zoom, ahead of the grid and any point near it; the no-snap key lets a click through.
+func _curve_catches_start(screen: Vector2) -> bool:
+	var poles: Array = state.poles
+	if poles.size() < 3 or ctx.pick.snapping_off(): return false
+	var at: Dictionary = ctx.pick.project(poles[0])
+	return not at.get("behind", false) and (at.screen as Vector2).distance_to(screen) < ctx.pick.snap_radius()
+
 func _curve_follow(screen: Vector2) -> void:
 	var p := _curve_point(screen)
 	if p.is_empty(): return
+	var closing := _curve_catches_start(screen)
+	state.closing = closing
+	if closing:
+		p = {"hit": true, "point": state.poles[0], "snap": "endpoint"}
 	state.cursor = p.point
-	state.end_snap = p.get("snap", "") in POINT_SNAPS
+	state.end_snap = closing or p.get("snap", "") in POINT_SNAPS
 	ctx.view.marker(p)
 	_curve_preview()
+	ctx.ui.refresh_tip(screen)
 	ctx.ui.refresh_measurements()
+
+## What a click on the start makes of `poles` (without the closing point): {poles, closed}. Smooth is one periodic spline
+## pulled by every pole; Corner is the clamped curve through them with the start repeated at its end (curves from before).
+func _closed_form(poles: Array) -> Dictionary:
+	if closed_curves_smooth: return {"poles": poles, "closed": true}
+	return {"poles": poles + [poles[0]], "closed": false}
+
+## The curve as it will be made, as points: the closed form while the start holds the pointer.
+func _curve_path(poles: PackedVector3Array) -> PackedVector3Array:
+	if state.get("closing", false):
+		var form := _closed_form(Array(poles))
+		return Profiles.curve_points(PackedVector3Array(form.poles), form.closed)
+	return Profiles.bspline_points(poles) if poles.size() >= 4 else PackedVector3Array()
+
+## A ring round the start, there to aim at for the whole gesture (a bigger one while it holds the pointer): drawn with the
+## control polygon, the size of the snap radius on screen.
+func _start_ring() -> PackedVector3Array:
+	var start: Vector3 = state.poles[0]
+	var at: Dictionary = ctx.pick.project(start)
+	if at.get("behind", false): return PackedVector3Array()
+	var ray: Dictionary = ctx.pick.ray((at.screen as Vector2) + Vector2(ctx.pick.snap_radius() * 0.5, 0))
+	var den: float = ray.direction.dot(state.n)
+	if absf(den) < 1e-8: return PackedVector3Array()
+	var q: Vector3 = ray.origin + ray.direction * ((start - ray.origin).dot(state.n) / den)
+	var radius := q.distance_to(start) * (1.6 if state.get("closing", false) else 1.0)
+	var u: Vector3 = state.n.cross(Vector3.BACK if absf(state.n.dot(Vector3.BACK)) < 0.9 else Vector3.RIGHT).normalized()
+	var v: Vector3 = state.n.cross(u)
+	var ring := PackedVector3Array()
+	var steps := 24
+	for i in steps:
+		var a0 := TAU * i / steps
+		var a1 := TAU * (i + 1) / steps
+		ring.append(start + (u * cos(a0) + v * sin(a0)) * radius)
+		ring.append(start + (u * cos(a1) + v * sin(a1)) * radius)
+	return ring
 
 func _curve_preview() -> void:
 	var poles := PackedVector3Array(state.poles)
-	if state.cursor.distance_to(poles[poles.size() - 1]) >= GEOMETRY_TOLERANCE_MM: poles.append(state.cursor)
-	var dashed := PackedVector3Array()
+	var closing: bool = state.get("closing", false)
+	if not closing and state.cursor.distance_to(poles[poles.size() - 1]) >= GEOMETRY_TOLERANCE_MM: poles.append(state.cursor)
+	var dashed := _start_ring()
 	for i in range(1, poles.size()):
 		dashed.append(poles[i - 1])
 		dashed.append(poles[i])
 	if dashed.is_empty(): ctx.view.clear_dashed()
 	else: ctx.view.dashed(dashed, Palette.ARC_GUIDE)
-	var path := Profiles.bspline_points(poles) if poles.size() >= 4 else PackedVector3Array()
-	ctx.view.preview(PackedVector3Array(), "profile", Profiles.polyline_segments(path), Palette.DRAWING_LINE)
+	ctx.view.preview(PackedVector3Array(), "profile", Profiles.polyline_segments(_curve_path(poles)), Palette.DRAWING_LINE)
 
 func _curve_click(screen: Vector2) -> void:
 	_curve_follow(screen)
 	var poles: Array = state.poles
 	var p: Vector3 = state.cursor
+	if state.get("closing", false):
+		_curve_commit(true)
+		return
 	if p.distance_to(poles[poles.size() - 1]) < GEOMETRY_TOLERANCE_MM: return     # the second press of a double click
-	if poles.size() >= 3 and p.distance_to(poles[0]) < GEOMETRY_TOLERANCE_MM:
-		poles.append(p)
-		_curve_commit()
+	if poles.size() >= 3 and p.distance_to(poles[0]) < GEOMETRY_TOLERANCE_MM:      # the no-snap key held, yet exactly on it
+		_curve_commit(true)
 		return
 	if not pointer_distance_ok(p.distance_to(poles[poles.size() - 1]), state.end_snap): return
 	poles.append(p)
@@ -327,16 +379,26 @@ func enter_pressed() -> void:
 	if tilt.enter_pressed(): return
 	if curve and not state.is_empty(): _curve_commit()
 
-func _curve_commit() -> void:
-	var poles: Array = state.poles
-	if poles.size() < 4:
+func _curve_commit(close := false) -> void:
+	var poles: Array = state.poles.duplicate()
+	if poles.size() >= 4 and poles[-1].distance_to(poles[0]) < GEOMETRY_TOLERANCE_MM:
+		poles.pop_back()      # the last point already lies on the start: finishing closes it
+		close = true
+	if poles.size() < (3 if close else 4):
 		ctx.ui.show_status("A curve needs at least four control points")
 		return
-	var a: Vector3 = poles[0]
+	var closed := false
+	if close:
+		var form := _closed_form(poles)
+		poles = form.poles
+		closed = form.closed
+	var a: Vector3 = state.poles[0]
 	var xdir: Vector3 = state["xdir"] if state.get("tilted", false) else Vector3.ZERO
 	var plane := Geo.on_touch(Geo.plane_ref(a, state.n, state.on, xdir, false), state.get("touch", {}))
 	var op := {"type": "curve", "plane": plane, "poles": poles.map(func(v): return [v.x, v.y, v.z]),
 		"snap_start": state.get("start_snap", false), "snap_end": state.get("end_snap", false)}
+	if closed: op["closed"] = true
 	ctx.ui.clear_rejection()
 	ctx.document.append(op, Profiles.curve_prediction(op))
 	reset()
+	ctx.ui.refresh_tip(ctx.pick.cursor())

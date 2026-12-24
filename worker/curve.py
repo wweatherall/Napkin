@@ -2,7 +2,7 @@
 
 Auto-discovered `CurveActions`: `op_curve` creates one Block-constrained native cubic `Part.BSplineCurve` (clamped,
 uniform knots, FreeCAD Sketcher's B-spline by control points, with its poles exposed) in `Lines` (`SSLineId`,
-`OnBody`), refusing non-finite, off-plane, repeated or too few points.
+`OnBody`; `closed`: one periodic B-spline, smooth all the way round, H807), refusing non-finite, off-plane, repeated or too few points.
 Entry points: op_curve."""
 import math
 
@@ -18,6 +18,7 @@ CONTRACT = {
     "fields": {
         "plane": {"required": True, "kind": "Plane"},
         "poles": {"required": True, "kind": "[[number, number, number]]", "unit": "length", "movement": "[Point]"},
+        "closed": {"required": False, "kind": "bool", "default": False},
         "snap_start": {"required": False, "kind": "bool", "default": False, "viewport_only": True},
         "snap_end": {"required": False, "kind": "bool", "default": False, "viewport_only": True},
     },
@@ -36,12 +37,23 @@ def bspline(poles):
     return curve
 
 
+def periodic_bspline(poles):
+    """The closed cubic B-spline pulled by `poles` (uniform knots, one more knot than poles, periodic): smooth all the
+    way round, with no corner. It doesn't pass through the poles (H807)."""
+    n = len(poles)
+    curve = Part.BSplineCurve()
+    curve.buildFromPolesMultsKnots(poles, [1] * (n + 1), [i / n for i in range(n + 1)], True, 3)
+    return curve
+
+
 class CurveActions:
     def op_curve(self, op):
         spec = op["plane"]
         raw = op["poles"]
-        if len(raw) < 4 or any(len(p) != 3 for p in raw):
-            raise OpError("a curve needs at least four control points")
+        closed = bool(op.get("closed", False))
+        if len(raw) < (3 if closed else 4) or any(len(p) != 3 for p in raw):
+            raise OpError("a closed curve needs at least three control points" if closed
+                          else "a curve needs at least four control points")
         pts = [vec(p) for p in raw]
         if any(not math.isfinite(c) for p in pts for c in p):
             raise OpError("curve needs finite control points")
@@ -49,16 +61,19 @@ class CurveActions:
             spec, pts, "curve points must lie on the drawing plane"
         )
         local = [V((p - origin).dot(x), (p - origin).dot(y), 0) for p in pts]
-        if any((a - b).Length < TOL for a, b in zip(local, local[1:])):
+        if any((a - b).Length < TOL for a, b in zip(local, local[1:] + (local[:1] if closed else []))):
             raise OpError("curve control points must not repeat")
-        if (local[0] - local[-1]).Length < TOL and len(local) < 5:
+        if not closed and (local[0] - local[-1]).Length < TOL and len(local) < 5:
             raise OpError("a closed curve needs at least three distinct control points")
         sketch = self.doc.addObject("Sketcher::SketchObject", "Curve")
         sketch.Label = op["id"]
         sketch.Placement = App.Placement(origin, rotation_from(x, y, n))
-        sketch.addGeometry(bspline(local), False)
+        sketch.addGeometry(periodic_bspline(local) if closed else bspline(local), False)
         sketch.exposeInternalGeometry(0)
-        sketch.addConstraint(Sketcher.Constraint("Block", 0))
+        # A periodic spline and its exposed poles don't solve with the spline itself blocked (-3, probes/H807): block
+        # the poles' own geometry, which holds the spline in place the same way.
+        for g in range(1 if closed else 0, sketch.GeometryCount if closed else 1):
+            sketch.addConstraint(Sketcher.Constraint("Block", g))
         add_props(sketch, SSLineId=op["id"], OnBody=on)
         self.group("Lines", "Lines").addObject(sketch)
         self.doc.recompute()
