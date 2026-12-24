@@ -146,9 +146,9 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 		if wood != null:
 			mesh.surface_set_material(0, wood)
 		else:
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = base
-			mat.roughness = 0.85
+			var mat := ShaderMaterial.new()
+			mat.shader = pres.BOARD
+			mat.set_shader_parameter("base_color", base)
 			mesh.surface_set_material(0, mat)
 		mi.mesh = mesh
 		pres.add_collision(mi, "body_id", bid)

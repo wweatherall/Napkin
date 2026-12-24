@@ -955,8 +955,10 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	properties_panel.offset_left = -360
 	properties_panel.offset_right = -10
 	properties_panel.offset_top = 60
-	properties_panel.offset_bottom = -45
-	properties_panel.add_theme_stylebox_override("panel", box(c(Color(0.96, 0.96, 0.97), Color(0.17, 0.17, 0.18)), 8, c(Color(0.7, 0.7, 0.72), Color(0.3, 0.3, 0.32)), 1, Vector2(12, 10)))
+	properties_panel.fit(false)
+	var panel_box := box(c(Color(0.96, 0.96, 0.97), Color(0.17, 0.17, 0.18)), 8, c(Color(0.7, 0.7, 0.72), Color(0.3, 0.3, 0.32)), 1, Vector2(12, 10))
+	panel_box.shadow_color = Color(0, 0, 0, 0.14); panel_box.shadow_size = 16
+	properties_panel.add_theme_stylebox_override("panel", panel_box)
 	properties_panel.hide()
 	properties_panel.format_length = measure.format_length
 	properties_panel.evaluate_length = func(text: String) -> Dictionary: return Units.evaluate_length(text, measure.default_unit())

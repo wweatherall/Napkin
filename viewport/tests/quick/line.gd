@@ -477,7 +477,7 @@ func _green_axis_hits(img: Image) -> Dictionary:
 			for dx in range(-2, 3):
 				var c := img.get_pixel(int(s.x) + dx, int(s.y) + dy)
 				best = maxf(best, c.g - maxf(c.r, c.b))
-		if best > 0.15:
+		if best > 0.06:      # the quiet axis is about 0.13 on screen (T577), the background below 0
 			hits += 1
 	return {"hits": hits, "checked": checked}
 

@@ -26,6 +26,7 @@ const LINE_PX := 1.5  # tunable: Width of board edges, outlines and previews, in
 # beyond far m. Floor 1 turns it off. Grid and axes don't taper (they don't pass it).
 const EDGE_TAPER := Vector3(0.5, 1.0, 6.0)  # tunable: Board edges' width at far distance, as a fraction of full width; near and far in metres from the camera (T395)
 const WOOD := preload("res://wood.gdshader")
+const BOARD := preload("res://board.gdshader")
 # Rendering constants (T88: moved from main.gd, which keeps the old names)
 const DEFAULT_BASE := Color(0.82, 0.80, 0.76)   # a board's colour before FreeCAD says (tools start waves with it)
 const SNAP_MARKER_PX := 10.0  # tunable: Screen-pixel diameter of the snap marker dot/box at all zoom levels (G03,I85)
@@ -718,7 +719,7 @@ func reset() -> void:
 
 func base_of(mi: MeshInstance3D) -> Color:
 	var mat = mi.mesh.surface_get_material(0)
-	if mat is ShaderMaterial and mat.shader == WOOD: return mat.get_shader_parameter("base_color")
+	if mat is ShaderMaterial and mat.shader in [WOOD, BOARD]: return mat.get_shader_parameter("base_color")
 	return mat.albedo_color if mat is StandardMaterial3D else DEFAULT_BASE
 
 

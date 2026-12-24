@@ -175,6 +175,20 @@ static var BUTTON_DARK_NORMAL := Color(0.36, 0.36, 0.38)
 static var BUTTON_DARK_HOVER := Color(0.4, 0.4, 0.42)
 static var BUTTON_DARK_PRESSED := Color(0.46, 0.46, 0.48)
 
+# The axes through the model, quieter than the guides, locks and snaps that share their hues (T577): those are what
+# you're doing now, so they stay bright. On screen, through the tone mapping, they are about #983630, #62A87C and #4470C4:
+# the red dark and the green light, so that someone who can't tell red from green still sees two different lines.
+const QUIET_AXES: Array[Color] = [Color(0.467, 0.176, 0.158, 0.8), Color(0.303, 0.523, 0.379, 0.8), Color(0.217, 0.344, 0.634, 0.8)]
+static var axes_quiet := true      # Preferences: view.axes
+
+
+static func axis_line(axis: int) -> Color:
+	"""The colour of a drawn axis: quiet unless Axes is Bright or its colour was changed in Preferences."""
+	var key: String = ["axis_x", "axis_y", "axis_z"][axis]
+	var chosen := get_color(key)
+	return QUIET_AXES[axis] if axes_quiet and chosen == default_color(key) else chosen
+
+
 static func defaults_dict() -> Dictionary:
 	"""key -> '#RRGGBBAA' for every entry in ENTRIES (used by Preferences.DEFAULTS)."""
 	var out := {}

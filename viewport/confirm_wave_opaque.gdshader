@@ -4,6 +4,8 @@
 shader_type spatial;
 render_mode cull_back;
 
+#include "res://carved.gdshaderinc"
+
 uniform vec3 base_color : source_color = vec3(0.82, 0.80, 0.76);
 uniform vec3 draft_color : source_color = vec3(0.95, 0.72, 0.30);
 uniform vec3 pigment : source_color = vec3(0.36, 0.20, 0.10);
@@ -23,6 +25,7 @@ uniform float cell_size;
 uniform float pigment_strength;
 
 varying vec3 wpos;
+varying vec3 wnrm;
 
 vec3 hash3(vec3 p) {
 	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
@@ -77,6 +80,7 @@ float soft_spots(vec2 v, float band) {
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wnrm = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 }
 
 void fragment() {
@@ -89,7 +93,7 @@ void fragment() {
 	float band = exp(-pow((d + (v.y - 0.5) * 0.02 - 0.02) / 0.035, 2.0));
 	float spot = soft_spots(v, band);
 
-	vec3 col = mix(base_color, draft_color, band * 0.4);
+	vec3 col = mix(base_color * carved_tone(wnrm), draft_color, band * 0.4);
 	col = mix(col, pigment, spot * pigment_strength);
 
 	if (reject_t >= 0.0) {

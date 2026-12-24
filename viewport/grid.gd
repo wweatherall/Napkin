@@ -14,7 +14,8 @@ const GRID_FADE_RANGE := 2.5    # ratio over which the next finer grid level fad
 const GRID_EXTENT_M := 250.0    # half-size of the ground quad in metres (past max fade_end)
 const MINOR_ALPHA := 0.45
 const MAJOR_ALPHA := 0.95
-const AXIS_LINE_PX := 1.75  # tunable: Width of the red/green/blue axes, in points. (W12)
+const AXIS_LINE_PX := 1.75  # tunable: Width of the red/green/blue axes when Bright, in points. (W12)
+const QUIET_AXIS_PX := 1.0  # tunable: Width of the axes when Quiet, in points. (T577)
 const AXIS_GAP_FRAC := PreferenceDefaults["AXIS_GAP_FRAC"]
 static var axis_gap_frac := AXIS_GAP_FRAC   # the live value: preferences.json AXIS_GAP_FRAC (H450); 0 = solid axes
 static var _gap_mat_refs: Array[WeakRef] = []   # every presenter's negative-axis materials, so a preference edit reaches them
@@ -125,6 +126,7 @@ const SURFACE_GRID_PX := 130.0   # tunable: how far from the cursor the surface 
 signal snap_step_shown(step: float)
 
 var pres   # the presenter: m (line_scale, overlay_bias), lines, set_dash_zoom
+var line_scale := 1.0            # physical pixels per point (main hands it over before the axes are built)
 var current_units: Callable
 var snaps_to_grid: Callable = func() -> bool: return true   # the window's grid toggle (H526)
 var _surface: MeshInstance3D
@@ -143,6 +145,10 @@ var _last_grid_fov := 45.0
 var _last_grid_units := ""
 
 
+func _axis_px() -> float:
+	return QUIET_AXIS_PX if Palette.axes_quiet else AXIS_LINE_PX
+
+
 func _process(_delta: float) -> void:
 	if _grid_mat != null and current_units.is_valid():
 		var vp: Viewport = get_viewport()
@@ -158,7 +164,7 @@ func _axis_gap_mat(color: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = LINE_SHADER
 	material.set_shader_parameter("color", color)
-	material.set_shader_parameter("width_px", AXIS_LINE_PX * pres.m.line_scale)
+	material.set_shader_parameter("width_px", _axis_px() * line_scale)
 	material.set_shader_parameter("bias", pres.m.overlay_bias)
 	material.set_shader_parameter("gap_frac", axis_gap_frac)
 	_axis_gap_mats.append(material)
@@ -198,16 +204,17 @@ func _set_axis_gaps(material: ShaderMaterial) -> void:
 func apply_palette() -> void:
 	if _grid_mat != null:
 		_grid_mat.set_shader_parameter("color", Palette.GRID)
-	var axis_cols := [Palette.AXIS_X, Palette.AXIS_Y, Palette.AXIS_Z]
 	for e in _axis_nodes:
 		var ax: int = e["ax"]
-		var col: Color = axis_cols[ax]
+		var col: Color = Palette.axis_line(ax)
 		var pos_mat: ShaderMaterial = (e["pos"] as MeshInstance3D).mesh.surface_get_material(0)
 		if pos_mat != null:
 			pos_mat.set_shader_parameter("color", col)
+			pos_mat.set_shader_parameter("width_px", _axis_px() * line_scale)
 		var neg_mat: ShaderMaterial = (e["neg"] as MeshInstance3D).mesh.surface_get_material(0)
 		if neg_mat != null:
 			neg_mat.set_shader_parameter("color", col)
+			neg_mat.set_shader_parameter("width_px", _axis_px() * line_scale)
 
 
 ## Build the ground grid (zoom- and unit-aware shader quad) and model axes (solid positive; negative with gaps at round lengths) under `parent`.
@@ -232,14 +239,13 @@ func build_grid_and_axes(parent: Node3D) -> ShaderMaterial:
 	_grid_mat = grid_mat
 	_axis_nodes.clear()
 	var axis_names := ["X", "Y", "Z"]
-	var axis_cols := [Palette.AXIS_X, Palette.AXIS_Y, Palette.AXIS_Z]
 	for ax in 3:
 		var dir := Geo.axis_vector(ax)
-		var color: Color = axis_cols[ax]
-		var pos: MeshInstance3D = pres.lines(PackedVector3Array([Vector3.ZERO, dir * AXIS_EXTENT]), color, AXIS_LINE_PX)
+		var color: Color = Palette.axis_line(ax)
+		var pos: MeshInstance3D = pres.lines(PackedVector3Array([Vector3.ZERO, dir * AXIS_EXTENT]), color, _axis_px())
 		pos.name = "AxisPos" + axis_names[ax]
 		parent.add_child(pos)
-		var neg: MeshInstance3D = pres.lines(PackedVector3Array([Vector3.ZERO, -dir * AXIS_EXTENT]), color, AXIS_LINE_PX)
+		var neg: MeshInstance3D = pres.lines(PackedVector3Array([Vector3.ZERO, -dir * AXIS_EXTENT]), color, _axis_px())
 		neg.name = "AxisNeg" + axis_names[ax]
 		neg.mesh.surface_set_material(0, _axis_gap_mat(color))
 		parent.add_child(neg)

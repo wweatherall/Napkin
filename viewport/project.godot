@@ -20,3 +20,10 @@ window/energy_saving/keep_screen_on=false
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 anti_aliasing/quality/msaa_3d=2
+
+[shader_globals]
+
+carved={
+"type": "float",
+"value": 1.0
+}

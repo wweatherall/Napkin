@@ -78,6 +78,7 @@ var refusal := ""                        # H425: why FreeCAD refused the last cl
 var step_menu: PopupMenu                 # H446: a grey step's right-click menu (Apply just this step)
 var amber := Color(0.95, 0.72, 0.3)      # the waves' amber ("new"): main hands over its draft colour
 const Waves := preload("res://waves.gd")
+const FULL_BOTTOM := -45.0               # the full panel stops above the status bar
 const STEP_WAVE_DUR := 0.5               # seconds for the front to cross a button (begin_wave's shortest wave)
 const STEP_BAND := 0.18                  # the amber front's half-width, as a fraction of the button
 const ERROR_RED := Color(0.75, 0.1, 0.1)
@@ -236,6 +237,12 @@ func _ready() -> void:
 	fields.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	native_scroll.add_child(fields)
 
+func fit(full: bool) -> void:
+	"""Full height, or just as tall as its lines (T577); the top right corner stays where it is."""
+	anchor_bottom = 1.0 if full else anchor_top
+	offset_bottom = FULL_BOTTOM if full else offset_top
+
+
 func _show_affected(bodies: Array) -> void:
 	if affected_boards == bodies: return
 	affected_boards = bodies
@@ -250,7 +257,10 @@ func _preview_shared(control: Control, family: Array) -> void:
 	control.focus_exited.connect(_show_affected.bind([]))
 
 
-func message(text: String) -> void:
+func message(text: String, nothing := false) -> void:
+	"""Show a line in place of the properties. `nothing`: there is nothing to show, so the panel shrinks to it; any
+	other message is on the way to another board's properties, and the panel keeps the size it has."""
+	if nothing: fit(false)
 	_show_affected([])
 	_cancel_rename()
 	ready_to_edit = false
@@ -273,6 +283,7 @@ func message(text: String) -> void:
 	for child in fields.get_children(): child.queue_free()
 
 func display(snapshot: Dictionary) -> void:
+	fit(true)
 	_show_affected([])
 	_cancel_rename()
 	data = snapshot

@@ -5,6 +5,8 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 
+#include "res://carved.gdshaderinc"
+
 uniform sampler2D side_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D end_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 grain = vec3(1.0, 0.0, 0.0);      // world (Godot) direction of the grain
@@ -15,6 +17,8 @@ uniform float end_size = 0.175;                // metres the end band covers acr
 uniform float end_aspect = 0.55;               // the end band's height / width
 uniform vec2 offset = vec2(0.0);               // per board, so copies don't look stamped
 uniform vec4 base_color : source_color = vec4(0.8, 0.65, 0.45, 1.0);
+
+const float WOOD_AWAY = 0.76;                    // grey, not warm: a wood keeps its own colour
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -42,7 +46,7 @@ void fragment() {
 		vec2 p = vec2(dot(wpos, g), dot(wpos, a)) / side_size + offset;
 		col = texture(side_tex, side_grain_v ? p.yx : p).rgb;
 	}
-	ALBEDO = col;
+	ALBEDO = col * mix(1.0, WOOD_AWAY, carved_shade(n));
 	ROUGHNESS = 0.72;
 	SPECULAR = 0.35;
 }

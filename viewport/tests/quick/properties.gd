@@ -12,10 +12,32 @@ const Palette := preload("res://palette.gd")
 const Units := preload("res://units.gd")
 
 
+func _fits() -> void:
+	"""T577: with nothing selected the panel is as tall as its lines; a board makes it full height, and it stays so on
+	the way from one selection to the next."""
+	var panel := m.properties_panel
+	m.sel.set_selection([])
+	m.properties.request()
+	await harness._frames(2)
+	var small: Rect2 = panel.get_global_rect()
+	harness._ok("nothing selected: Properties hugs its lines", small.size.y < 100 and small.size.x >= 350, small)
+	m.sel.set_selection([harness.id("b1")])
+	await harness._wait_properties()
+	await harness._frames(2)
+	var full: Rect2 = panel.get_global_rect()
+	harness._ok("a board: full height, from the same corner", full.size.y > 300 and full.position == small.position
+		and full.size.x == small.size.x, [small, full])
+	m.properties.request()          # asking again, as another selection does: "Reading properties…" until the answer
+	await harness._frames(1)
+	harness._ok("no jump while the next answer comes", panel.get_global_rect() == full, panel.get_global_rect())
+	await harness._wait_properties()
+
+
 func run() -> void:
 	# Native property panel: inspect -> expression edit -> updated geometry -> undo.
 	await harness._fresh("properties", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 20)))
 	m.properties_panel.show()
+	await _fits()
 	m.sel.set_selection([harness.id("b1")])
 	await harness._wait_properties()
 	await harness._shot("properties_board")

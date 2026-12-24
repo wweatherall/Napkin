@@ -45,7 +45,7 @@ One subject per decision; the Decisions column is generated.
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112, I152 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108, I143 |
-| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, U05, W10, W11, W12, W14 |
+| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, U05, W10, W11, W12, W14, W16 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09, W15 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, D05, D06, I106, P06 |
@@ -325,6 +325,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | W11 | Highlights and drafts that lie on a face are drawn with a small depth bias in their sha... | Active |
 | W12 | Lines are anti-aliased strips a fixed width on screen (edges 1.5 pt, grid 1 pt, axes 1.... | Active |
 | W14 | H059 may replace raw IDs with readable board names in main.gd and selection.gd status m... | Active |
+| W16 | Carved light and quiet axes, both switchable in Preferences: a sloping face is toned by... | Active |
 
 ### Feedback
 
@@ -537,7 +538,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T568 | Say so when a board lies almost wholly inside another one | Open |
 | T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | Open |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
-| T577 | Astra's looks (William, 2026-12-24): carved shading on mouldings, quieter axes, an empt... | On the board (H808) |
+| T577 | Astra's looks (William, 2026-12-24): carved shading on mouldings, quieter axes, an empt... | Open |
 | T578 | Astra's motion (William, 2026-12-24): hover light spreads from the pointer and selectin... | On the board (H809) |
 | T579 | Snap only to boards near the pointer, and one owner for a board's face regions (efficie... | On the board (H810) |
 | T580 | Saves, projects and Properties stop working the same thing out twice: Plans page, row c... | On the board (H811) |
@@ -565,7 +566,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | AMP_COMP | `1.11` | Widens the breathing aim so the smoothed front spans BREATH_LO to HOLD. | viewport/waves.gd | W09 | Code |
 | ARC_TANGENT_PT | `28.0` | How far, on screen in points, an arc's tangent end and tangent bulge at a corner (and the same-as-last start) catch the cursor. | viewport/preferences.gd | I88 | Preferences |
 | AXIS_GAP_FRAC | `0.15` | Width of each negative-axis gap as a fraction of its grid step. Zero draws solid axes. | viewport/preferences.gd | T327 | Preferences |
-| AXIS_LINE_PX | `1.75` | Width of the red/green/blue axes, in points. | viewport/grid.gd | W12 | Code |
+| AXIS_LINE_PX | `1.75` | Width of the red/green/blue axes when Bright, in points. | viewport/grid.gd | W12 | Code |
 | BREATH_LO | `0.3` | Bottom of the breathing range. | viewport/waves.gd | W07 | Code |
 | BREATH_W | `2.4` | Breathing speed in radians per second. | viewport/waves.gd | W07 | Code |
 | cell_size | `0.016` | Size of the pigment cells, in metres. | viewport/waves.gd | W03 | Code |
@@ -594,6 +595,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin takes FreeCAD's version and moves its own actions to a branch of the history. | viewport/save_prompts.gd | A36, H640 | Code |
 | OVERLAY_BIAS | `0.001` | How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). | viewport/main.gd | W11, W12 | Code |
 | pigment_strength | `0.4` | Darkness of the pigment cells. | viewport/waves.gd | W03 | Code |
+| QUIET_AXIS_PX | `1.0` | Width of the axes when Quiet, in points. | viewport/grid.gd | T577 | Code |
 | REJECT_DUR | `0.6` | Seconds for the red rejection wave. | viewport/waves.gd | W06 | Code |
 | RELEASE_DEG | `12.0` | Angle at which an inferred axis lets go (bigger than INFER_DEG so it doesn't flicker). | viewport/preferences.gd | I18 | Preferences |
 | REVEAL_ALPHA | `0.22` | how much of a board stays seen while a gesture shows what's behind it | viewport/presenter.gd | T378 | Code |
@@ -631,9 +633,11 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | units.default | `null` | Default display units for new models. | viewport/preferences.gd | I63 | Preferences |
 | units.hyphens | `"first"` | What a hyphen before a fraction means (1-3/4"): set by the first measure typed in a model that shows a style (1-3/4 joins, 1 3/4 subtracts), or always the one way. Units has the switch for a model. | viewport/preferences.gd | I143 | Preferences |
 | units.spaced_hyphens | `"subtract"` | With spaces round it (24 - 1/2), where hyphens join: it subtracts, or joins too. | viewport/preferences.gd | I143 | Preferences |
+| view.axes | `"quiet"` | The red, green and blue axes through the model: Quiet (thin and dusty) or Bright. Locks, guides and snaps along an axis are bright either way. | viewport/preferences.gd | T577 | Preferences |
 | view.closed_curves | `"smooth"` | A Curve closed on its start: one smooth loop all the way round (it is pulled by its control points, so it doesn't pass through them), or the curve through them with a corner where it began. Curves already drawn don't change. | viewport/preferences.gd | H807 | Preferences |
 | view.cylinder_grid | `"even"` | The grid round a whole cylinder: even steps, as many half way round as its diameter has on the ground grid, or the normal step measured on the wood. | viewport/preferences.gd | H805 | Preferences |
 | view.frame_rate | `false` | Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. | viewport/preferences.gd | H803 | Preferences |
+| view.shading | `"carved"` | Carved: bevels, chamfers and mouldings are toned by which way they slope, so they read without their lines. Plain: every face nearly the same white. | viewport/preferences.gd | T577 | Preferences |
 | WATCH_S | `0.25` | How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. | worker/serve.py | A36 | `SERVE_WATCH_S` environment variable |
 | Wave duration | `clampf(reach / 0.7, 0.5, 1.0)` | How long the front takes to cross a board. | viewport/waves.gd | W01 | Code |
 | WORKER_MAX_RESTARTS | `5` | Worker restarts allowed in a minute before Napkin gives up and says so. | viewport/worker_process.gd | A27 | Code |

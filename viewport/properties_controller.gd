@@ -85,7 +85,7 @@ func request() -> void:
 	if body != str(_panel.data.get("body", "")) or unit.is_empty():
 		_panel.release_history()
 	if unit.is_empty():
-		_panel.message("Select a piece or a compound to inspect its properties.")
+		_panel.message("Select a piece or a compound to inspect its properties.", true)
 		return
 	if _document.busy() or not _document.opened:
 		_panel.message("Waiting for FreeCAD…")

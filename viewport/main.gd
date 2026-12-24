@@ -463,6 +463,7 @@ func _make_world() -> void:
 	marker.visible = false
 	add_child(marker)
 	# ground grid + axes (model X red, Y green, Z blue, like SketchUp)
+	pres.grid.line_scale = line_scale
 	grid_mat = pres.grid.build_grid_and_axes(self)
 	camera_rig.grid_mat = grid_mat
 	camera_rig.grid = pres.grid

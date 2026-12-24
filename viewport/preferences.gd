@@ -17,6 +17,8 @@ const CHOICES := {
 	"units.spaced_hyphens": [["subtract", "Subtracts"], ["join", "Joins too"]],
 	"view.closed_curves": [["smooth", "Smooth: no corner at the start"], ["corner", "Corner at the start"]],
 	"view.cylinder_grid": [["even", "Even steps (pi*r to d)"], ["normal", "Normal units"]],
+	"view.shading": [["carved", "Carved: slopes take their own tone"], ["plain", "Plain"]],
+	"view.axes": [["quiet", "Quiet"], ["bright", "Bright"]],
 	"left_hand.overlay": [["full", "Full: every key and what it does"], ["faint", "Faint: a quiet outline; what you press shows"], ["off", "Off"]],
 	"ties.show_chains": [["board", "For the board I'm on"], ["all", "For every board"], ["none", "Never"]],
 }
@@ -58,6 +60,8 @@ const DEFAULTS := {
 	# group: View
 	"view": {
 		"frame_rate": false,  # tunable [view.frame_rate; Preferences]: Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. (H803)
+		"shading": "carved",  # tunable [view.shading; Preferences]: Carved: bevels, chamfers and mouldings are toned by which way they slope, so they read without their lines. Plain: every face nearly the same white. (T577)
+		"axes": "quiet",  # tunable [view.axes; Preferences]: The red, green and blue axes through the model: Quiet (thin and dusty) or Bright. Locks, guides and snaps along an axis are bright either way. (T577)
 		"closed_curves": "smooth",  # tunable [view.closed_curves; Preferences]: A Curve closed on its start: one smooth loop all the way round (it is pulled by its control points, so it doesn't pass through them), or the curve through them with a corner where it began. Curves already drawn don't change. (H807)
 		"cylinder_grid": "even",  # tunable [view.cylinder_grid; Preferences]: The grid round a whole cylinder: even steps, as many half way round as its diameter has on the ground grid, or the normal step measured on the wood. (H805)
 	},

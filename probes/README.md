@@ -59,6 +59,7 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H793-highlight-and-ties | William's door replayed live, a step at a time: tie chains left behind and where the blue tint stands (pictures before and after); what the drawing's bar shows; where a drawing's time goes | its README |
 | H804-triangle-and-turn | Shift+A/D turn direction, slow-frame delta cap, and William's 2026-12-24 005056 triangle left behind after pull and move (before and after pictures, viewport and FreeCAD) | its README, H804's Response |
 | H804-old-model | A model built and saved with main's code before H804 (William's 005056 ops), opened with H804's: what FreeCAD and the window each show, and whether undo and redo of the pull tidy it | its README, H804's Response |
+| H808-looks | before and after pictures and frame time of carved shading, quiet axes and the small Properties panel, from fixed cameras, light and dark; counts changed pixels between two checkouts | its README |
 | builds/drive | drives one test window by simulated mouse and keyboard, a step at a time (H780) | its README |
 | builds/print-part | a wall hook built that way: the log, and what would have shortened it | its README |
 | builds/raised-panel-door | a four-panel door with all its joinery built that way: the log, what would have shortened it, joint and panel-room checkers | its README |

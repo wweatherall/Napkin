@@ -128,7 +128,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   `--<name>test` into `m.suite`; `suite_path` finds its script); `tests/harness.gd`: shared input, timing and assertions;
   `tests/suites/`: one script per UI suite; `tests/quick/`: one script per quick section (T51).
 - Shaders: `confirm_wave*.gdshader` (the wave), `overlay.gdshader` (highlights on faces), `line.gdshader` /
-  `line.gdshaderinc` (lines), `wood.gdshader` (painted boards).
+  `line.gdshaderinc` (lines), `board.gdshader` (plain boards), `wood.gdshader` (painted boards). Every shader that draws a
+  board takes its slope tone from `carved.gdshaderinc` (T577), so a wave ends on the colour the board keeps.
 
 ## How it works
 - The viewport draws each draft and starts its wave before the action's sync goes out (see Making an action in
