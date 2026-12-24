@@ -436,6 +436,22 @@ func _check_vertical_frame_opening() -> void:
 		and absf(_plane_of(op).y) > 0.999 and m.doc.confirmed_ids.has(op.get("id", ""))
 		and m.rejections.reject_note == "",
 		[opening_tip, outside_tip, tool.state, op, m.rejections.reject_note])
+	# H802: the planes are grouped once per model, so a hidden stile, and its undo, must reach the next hover
+	var beside := Vector3(227, 0, 300)          # in the opening, off the rectangle just drawn
+	await harness._mouse_to(beside)
+	var before_tip: String = tool.tip()
+	m.sel.set_selection([harness.id("b1")])
+	await harness._menu("hide")
+	await harness._wait_wave()
+	await harness._mouse_to(beside + Vector3(5, 0, 0))
+	var hidden_tip: String = tool.tip()
+	await harness._key_cmd(KEY_Z)
+	await harness._wait_wave()
+	await harness._mouse_to(beside)
+	var back_tip: String = tool.tip()
+	harness._ok("H802: hiding a stile ends the frame plane at the next hover, and its undo brings it back",
+		"frame plane" in before_tip and not "frame plane" in hidden_tip and "frame plane" in back_tip,
+		[before_tip, hidden_tip, back_tip])
 
 
 func _move_screen(s: Vector2) -> void:

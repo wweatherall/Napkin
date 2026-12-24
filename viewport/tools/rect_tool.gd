@@ -653,49 +653,21 @@ func _infer_frame_plane(screen: Vector2) -> Dictionary:
 	var ro: Vector3 = ray["origin"]
 	var rd: Vector3 = ray["direction"]
 	if rd.length_squared() < 1e-8: return {}
-	var planes: Array = []   # [{"n": Vector3, "d": float, "tris": Array}]
-	for bid in ctx.model.body_ids():
-		if ctx.selection.is_hidden(bid): continue
-		var tris := ctx.model.triangles(bid)
-		for i in range(0, tris.size(), 3):
-			var a := tris[i]; var b := tris[i + 1]; var c := tris[i + 2]
-			var tn := (b - a).cross(c - a)
-			var tlen := tn.length()
-			if tlen < 1e-6: continue
-			tn /= tlen
-			if absf(tn.z) > 0.01: continue       # vertical faces only
-			if tn.dot(rd) >= -0.01: continue      # must face the camera
-			var d := tn.dot(a)
-			var found := -1
-			for j in planes.size():
-				var pl: Dictionary = planes[j]
-				if Vector3(pl["n"]).dot(tn) > 0.9999 and absf(float(pl["d"]) - d) < 0.5:
-					found = j
-					break
-			if found == -1:
-				planes.append({"n": Geo.clean_normal(tn), "d": d, "tris": [[a, b, c]]})
-			else:
-				planes[found]["tris"].append([a, b, c])
 	var best := {}
 	var best_t := INF
-	var v := Vector3(0, 0, 1)   # model space is Z-up
-	for pl in planes:
+	for pl in _vertical_planes():
 		var n: Vector3 = pl["n"]
 		var den := rd.dot(n)
-		if den >= -1e-6: continue
+		if den >= -0.01: continue            # must face the camera
 		var t: float = (float(pl["d"]) - ro.dot(n)) / den
 		if t <= 0.0 or t >= best_t: continue
 		var q: Vector3 = ro + rd * t
-		var u := n.cross(v).normalized()
-		var qu := q.dot(u)
-		var qv := q.dot(v)
+		var qu := q.dot(pl["u"])
+		var qv := q.z
 		var has_l := false; var has_r := false; var has_d := false; var has_u := false
-		for tri in pl["tris"]:
-			var u0: float = tri[0].dot(u); var v0: float = tri[0].dot(v)
-			var u1: float = tri[1].dot(u); var v1: float = tri[1].dot(v)
-			var u2: float = tri[2].dot(u); var v2: float = tri[2].dot(v)
-			var umin := minf(u0, minf(u1, u2)); var umax := maxf(u0, maxf(u1, u2))
-			var vmin := minf(v0, minf(v1, v2)); var vmax := maxf(v0, maxf(v1, v2))
+		var ext: PackedFloat32Array = pl["ext"]
+		for i in range(0, ext.size(), 4):
+			var umin := ext[i]; var umax := ext[i + 1]; var vmin := ext[i + 2]; var vmax := ext[i + 3]
 			if vmin <= qv and qv <= vmax:
 				if umax < qu: has_l = true
 				elif umin > qu: has_r = true
@@ -708,6 +680,74 @@ func _infer_frame_plane(screen: Vector2) -> Dictionary:
 			best_t = t
 			best = {"hit": true, "point": q, "normal": n, "body": "", "rect": "", "frame_plane": true}
 	return best
+
+
+var _planes_from := {}     # the shown boards' triangles _plane_cache was made from
+const BIN_ROW := 1 << 32   # _vertical_planes' bins: offsets in 0.5 mm steps stay well within one row
+var _plane_cache: Array = []
+
+func _vertical_planes() -> Array:
+	"""The shown boards' vertical faces grouped into planes (within 0.5 mm), each with its unit vector u along the
+	plane and its triangles' extents [umin, umax, vmin, vmax] in (u, Z). Grouped again only when a board's triangles
+	or the hidden set change, not each frame: on a curved board nearly every triangle is a plane of its own, and
+	grouping them on every hover took 3.4 s a frame (H802). Only planes of four triangles or more are kept: a
+	triangle can show the gap at most one of its four sides, so fewer can't bound one."""
+	var key := {}
+	for bid in ctx.model.body_ids():
+		if not ctx.selection.is_hidden(bid): key[bid] = ctx.model.triangles(bid)
+	if key == _planes_from: return _plane_cache
+	_planes_from = key
+	var pn := PackedVector3Array()    # each plane's normal, offset and triangles' extents
+	var pd := PackedFloat64Array()
+	var pu := PackedVector3Array()
+	var pcount := PackedInt32Array()
+	var tri_plane := PackedInt32Array()    # each vertical triangle's plane, and its extents in (u, Z)
+	var tri_ext := PackedFloat32Array()
+	var bins := {}            # heading in 2-degree steps * BIN_ROW + offset in 0.5 mm steps -> indices of planes there
+	for bid in key:
+		var tris: PackedVector3Array = key[bid]
+		for i in range(0, tris.size() - 2, 3):
+			var a := tris[i]; var b := tris[i + 1]; var c := tris[i + 2]
+			var tn := (b - a).cross(c - a)
+			var tlen := tn.length()
+			if tlen < 1e-6: continue
+			tn /= tlen
+			if absf(tn.z) > 0.01: continue       # vertical faces only
+			var d := tn.dot(a)
+			# the first plane made that it lies in (normals within 0.81 degrees, offsets within 0.5 mm): only the
+			# bins next to its own can hold one
+			var hb := floori(rad_to_deg(atan2(tn.y, tn.x)) / 2.0)
+			var db := floori(d / 0.5)
+			var j := -1
+			for dh in range(-1, 2):
+				for dd in range(-1, 2):
+					var near: Variant = bins.get(posmod(hb + dh, 180) * BIN_ROW + db + dd)
+					if near == null: continue
+					for q in near:
+						if (j == -1 or q < j) and pn[q].dot(tn) > 0.9999 and absf(pd[q] - d) < 0.5: j = q
+			if j == -1:
+				j = pn.size()
+				var n := Geo.clean_normal(tn)
+				pn.append(n); pd.append(d); pu.append(n.cross(Vector3(0, 0, 1)).normalized()); pcount.append(0)
+				var k := posmod(floori(rad_to_deg(atan2(n.y, n.x)) / 2.0), 180) * BIN_ROW + db
+				if bins.has(k): bins[k].append(j)
+				else: bins[k] = [j]
+			var u := pu[j]
+			var u0 := a.dot(u); var u1 := b.dot(u); var u2 := c.dot(u)
+			tri_plane.append(j); pcount[j] += 1
+			tri_ext.append_array([minf(u0, minf(u1, u2)), maxf(u0, maxf(u1, u2)), minf(a.z, minf(b.z, c.z)), maxf(a.z, maxf(b.z, c.z))])
+	var ext := {}       # plane -> its triangles' extents, for the planes kept
+	for t in tri_plane.size():
+		var j := tri_plane[t]
+		if pcount[j] < 4: continue
+		if not ext.has(j): ext[j] = PackedFloat32Array()
+		var e: PackedFloat32Array = ext[j]
+		e.append_array(tri_ext.slice(t * 4, t * 4 + 4))
+		ext[j] = e
+	_plane_cache = []
+	for j in ext:
+		_plane_cache.append({"n": pn[j], "d": pd[j], "u": pu[j], "ext": ext[j]})
+	return _plane_cache
 
 
 func _on_face(face: Dictionary, pt: Vector3) -> bool:
