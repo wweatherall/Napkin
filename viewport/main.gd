@@ -483,7 +483,7 @@ func _make_tools() -> void:
 	infer.sel = sel
 	infer.grid_enabled = func() -> bool: return grid_snap
 	infer.snap_held = func() -> bool:
-		if LeftHand.keys_enabled and keys != null and not keys.is_wasd_mid_action(): return false
+		if LeftHand.keys_enabled and keys != null and not keys.is_mid_action() and LeftHand.place_printing("J") != KEY_NONE: return false   # idle, J gives way only where it is one of the places
 		return Input.is_key_pressed(Inference.NO_SNAP_KEY)
 	tool_ctx = _make_tool_context()
 	var registry = load("res://tool_registry.gd")
@@ -540,9 +540,10 @@ func _hint_of(id: String) -> String:
 	"""The tool's hint, and the key that holds snapping off (T393)."""
 	if LeftHand.keys_enabled:
 		var lbl := LeftHand.key_label_for_tool(id)
-		var base: String = tools[id].hint()
+		var base: String = LeftHand.rekey(tools[id].hint())
 		if lbl != "": base += "  ·  [%s]" % lbl
-		return base + "  ·  WASD: fly / lock  ·  hold J: no snapping"
+		var j := "  ·  hold J: no snapping" if LeftHand.place_printing("J") == KEY_NONE else ""
+		return base + "  ·  %s: fly / lock" % LeftHand.fly_keys_label() + j
 	return tools[id].hint() + "  ·  hold J: no snapping"
 
 
@@ -920,6 +921,8 @@ func _process(delta: float) -> void:
 			_layout_poll_t = 0.0
 			if LeftHand.refresh_layout():
 				refresh_left_hand()
+		keys.sync_action_boundary()       # every frame: a move that starts or ends under a held key stops the flight at once
+		keys.poll_hold()
 		if camera_rig.is_flying():
 			if _fly_blocked():
 				camera_rig.stop_fly()

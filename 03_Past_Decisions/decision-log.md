@@ -531,7 +531,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T553 | After the door: one way to convert a row | Parked |
 | T563 | Explore with William: link any size of one part to any size of another through a formul... | Open |
 | T568 | Say so when a board lies almost wholly inside another one | Open |
-| T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | On the board (H800, H801) |
+| T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | On the board (H801) |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
 
 ## Tunables
@@ -567,7 +567,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | INFER_DEG | `8.0` | Drag within this many degrees of an axis's on-screen direction to stick to it. | viewport/preferences.gd | I18 | Preferences |
 | LEAD | `0.10` | Seconds of look-ahead; cancels overshoot from the smoothing. | viewport/waves.gd | W09 | Code |
 | left_hand.keys | `false` | Left-hand keys: tools under the left hand, WASD to fly the camera. | viewport/preferences.gd | T569 | Preferences |
-| left_hand.overlay | `true` | Show the keys over the view. | viewport/preferences.gd | T569 | Preferences |
+| left_hand.overlay | `"full"` | The keys over the view: Full, Faint (a quiet outline in the same places; a key you press, a locked axis and the copy count show at full strength) or Off. | viewport/preferences.gd | T569, H800 | Preferences |
 | LINE_PX | `1.5` | Width of board edges, outlines and previews, in points (doubled on a Retina screen). | viewport/presenter.gd | W12 | Code |
 | MISMATCH_TOLERANCE_MM | `0.01` | Maximum difference in each board bounding box coordinate or typed length before the viewport records a mismatch. | viewport/mismatch_log.gd | T227 | Code |
 | OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin takes FreeCAD's version and moves its own actions to a branch of the history. | viewport/save_prompts.gd | A36, H640 | Code |

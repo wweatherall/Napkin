@@ -8,7 +8,8 @@ extends RefCounted
 ## or from `layout_override` / `label_provider` in tests.
 
 static var keys_enabled := false
-static var overlay_enabled := true
+static var overlay_mode := "full"        # "full" | "faint" | "off" (H800; `left_hand.overlay`)
+const HOLD_MS := 350                     # holding a place this long (T: every Boolean) is a hold, not a tap
 static var layout_override := {}          # tests: {physical_keycode: "label"}
 static var label_provider: Callable       # tests: func(phys: int) -> int (keycode) or String
 static var _cached_labels := {}           # phys -> String
@@ -22,12 +23,12 @@ const PLACES := [
 	{"phys": KEY_R, "kind": "tool", "id": "rect", "label": "Rectangle", "icon": "rect", "legacy_key": KEY_R, "priority": true, "again_label": "Rotated", "again_icon": "rect_rotated"},
 	{"phys": KEY_T, "kind": "solid", "id": "solid", "label": "Trim", "icon": "solid_trim", "legacy_key": KEY_NONE, "shift_kind": "turn_grain", "shift_label": "Turn grain", "shift_icon": "turn_grain"},
 	{"phys": KEY_F, "kind": "tool", "id": "hole", "label": "Hole", "icon": "hole", "legacy_key": KEY_NONE},
-	{"phys": KEY_G, "kind": "tool", "id": "line", "label": "Line", "icon": "line", "legacy_key": KEY_L, "again_label": "Curve", "again_icon": "curve"},
+	{"phys": KEY_G, "kind": "tool", "id": "line", "light": true, "label": "Line", "icon": "line", "legacy_key": KEY_L, "again_label": "Curve", "again_icon": "curve"},
 	{"phys": KEY_Z, "kind": "tool", "id": "guide", "label": "Guide", "icon": "guide", "legacy_key": KEY_T, "shift_kind": "zoom_fit", "shift_label": "Zoom to fit", "shift_icon": "zoom_fit"},
 	{"phys": KEY_X, "kind": "hide", "id": "hide", "label": "Hide", "icon": "hide", "legacy_key": KEY_H, "shift_kind": "unhide_all", "shift_label": "Unhide all", "shift_icon": "hide"},
-	{"phys": KEY_C, "kind": "tool", "id": "circle", "label": "Circle", "icon": "circle", "legacy_key": KEY_C},
-	{"phys": KEY_V, "kind": "tool", "id": "fillet", "label": "Fillet", "icon": "fillet", "legacy_key": KEY_F, "again_label": "Chamfer", "again_icon": "chamfer"},
-	{"phys": KEY_B, "kind": "tool", "id": "rotate", "label": "Rotate", "icon": "rotate", "legacy_key": KEY_Q, "again_label": "Each board", "again_icon": "rotate"},
+	{"phys": KEY_C, "kind": "tool", "id": "circle", "light": true, "label": "Circle", "icon": "circle", "legacy_key": KEY_C},
+	{"phys": KEY_V, "kind": "tool", "id": "fillet", "light": true, "label": "Fillet", "icon": "fillet", "legacy_key": KEY_F, "again_label": "Chamfer", "again_icon": "chamfer"},
+	{"phys": KEY_B, "kind": "tool", "id": "rotate", "light": true, "label": "Rotate", "icon": "rotate", "legacy_key": KEY_Q, "again_label": "Each board", "again_icon": "rotate"},
 	{"phys": KEY_W, "kind": "fly", "id": "fwd", "label": "Forward", "lock_key": KEY_UP, "lock_label": "Blue axis", "lock_axis": 2, "shift_kind": "fly_shift", "shift_label": "Up"},
 	{"phys": KEY_A, "kind": "fly", "id": "left", "label": "Left", "lock_key": KEY_LEFT, "lock_label": "Green axis", "lock_axis": 1, "shift_kind": "fly_shift", "shift_label": "Turn left"},
 	{"phys": KEY_S, "kind": "fly", "id": "back", "label": "Back", "lock_key": KEY_DOWN, "lock_label": "Square to", "lock_axis": -1, "shift_kind": "fly_shift", "shift_label": "Down"},
@@ -168,11 +169,7 @@ static func is_punctuation(lbl: String) -> bool:
 
 
 static func place_printing_x() -> int:
-	"""The physical keycode in the left-hand block that currently prints x/X, or KEY_NONE."""
-	for p in PLACES:
-		if label_of(p["phys"]).to_lower() == "x":
-			return p["phys"]
-	return KEY_NONE
+	return place_printing("x")
 
 
 static func prints_x(phys: int) -> bool:
@@ -206,13 +203,64 @@ static func menu_label(t: Dictionary) -> String:
 
 
 static func tool_tip(t: Dictionary) -> String:
-	"""Toolbar tooltip for a tool dictionary, following left-hand mode."""
+	"""Toolbar tooltip for a tool dictionary, following left-hand mode: its own tip, with the key swapped."""
+	var tip: String = t.get("tip", t["label"])
 	if not keys_enabled:
-		return t.get("tip", t["label"])
-	if t["id"] == "select":
-		return t.get("tip", "Select (Space)")
+		return tip
+	var legacy: int = t.get("key", KEY_NONE)
+	if legacy != KEY_NONE:
+		tip = tip.trim_suffix(" (%s)" % OS.get_keycode_string(legacy))
 	var lbl := key_label_for_tool(t["id"])
-	return t["label"] if lbl == "" else "%s (%s)" % [t["label"], lbl]
+	if t["id"] == "select":
+		return tip
+	return tip if lbl == "" else "%s (%s)" % [tip, lbl]
+
+
+static func action_text(tag: String, text: String) -> String:
+	"""A menu item or tip for an action (hide, unhide_all, zoom_fit, turn_grain, solid) with its key swapped for the
+	place's, as the keyboard prints it; today's text when the mode is off or the action has no place."""
+	if not keys_enabled:
+		return text
+	var k := key_label_for_action(tag)
+	if k == "":
+		return text
+	var cut := text.rfind(" (")
+	var base := text.substr(0, cut) if cut > 0 and text.ends_with(")") else text
+	return "%s (%s)" % [base, k]
+
+
+static func fly_keys_label() -> String:
+	"""The four fly places as the keyboard prints them, in W A S D order: ", A O E"."""
+	var out := []
+	for k in FLY_KEYS:
+		out.append(label_of(k))
+	return " ".join(out)
+
+
+static func rekey(text: String) -> String:
+	"""A tool's hint or variant keys with each "<letter> again" (and Rotate's "Q =") naming the place's key instead."""
+	if not keys_enabled:
+		return text
+	for p in PLACES:
+		if p.has("again_label") and p["legacy_key"] != KEY_NONE:
+			var legacy := OS.get_keycode_string(p["legacy_key"])
+			var lbl := label_of(p["phys"])
+			text = text.replace(legacy + " again", lbl + " again").replace("⌥ + " + legacy + " again", "⌥ + " + lbl + " again")
+			if p["id"] == "rotate":
+				text = text.replace(legacy + " = ", lbl + " = ")
+	return text
+
+
+static func place_printing(letter: String) -> int:
+	"""The physical keycode among the places whose key prints this letter, or KEY_NONE."""
+	for p in PLACES:
+		if label_of(p["phys"]).to_lower() == letter.to_lower():
+			return p["phys"]
+	return KEY_NONE
+
+
+static func overlay_shown() -> bool:
+	return keys_enabled and overlay_mode != "off"
 
 
 static func is_value_starter(ch: String) -> bool:

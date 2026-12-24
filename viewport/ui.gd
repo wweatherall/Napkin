@@ -245,7 +245,7 @@ func open_variant_menu(tool_id: String) -> void:
 	var current: String = m.tools[tool_id].variant()
 	var i := 0
 	for v in m.tool_info[tool_id]["variants"]:
-		menu.add_icon_check_item(icon_for(v["icon"]), "%s    %s" % [v["label"], v["keys"]], i)
+		menu.add_icon_check_item(icon_for(v["icon"]), "%s    %s" % [v["label"], LeftHand.rekey(v["keys"])], i)
 		menu.set_item_checked(i, v["id"] == current)
 		menu.set_item_metadata(i, v["id"])
 		i += 1
@@ -308,7 +308,10 @@ func _make_solid_group(row: Control) -> Control:
 
 func sync_solid_face() -> void:
 	var kind: String = m.menus.solid_last
-	set_button_face(solid_button, _solid_id(kind), "Solid: " + kind, SOLID_TIPS[kind])
+	var tip: String = SOLID_TIPS[kind]
+	if LeftHand.keys_enabled:
+		tip += " (%s; hold it for every kind)" % LeftHand.key_label_for_action("solid")
+	set_button_face(solid_button, _solid_id(kind), "Solid: " + kind, tip)
 
 
 func update_solid_button(ready: bool) -> void:
@@ -318,7 +321,8 @@ func update_solid_button(ready: bool) -> void:
 	solid_arrow.disabled = not ready
 
 
-func open_solid_menu() -> void:
+func open_solid_menu(at := Vector2i(-1, -1)) -> void:
+	"""The Solid button's list of kinds under its arrow, or at `at` (the pointer, when the T place is held)."""
 	var menu := _solid_menu
 	menu.clear()
 	var ready: bool = m.menus.solid_ready()
@@ -330,7 +334,8 @@ func open_solid_menu() -> void:
 		menu.set_item_tooltip(i, SOLID_TIPS[kind])
 		i += 1
 	menu.reset_size()
-	menu.popup(Rect2i(Vector2i(int(solid_button.get_global_rect().position.x), int(solid_arrow.get_global_rect().end.y) + 2), Vector2i.ZERO))
+	var where := Vector2i(int(solid_button.get_global_rect().position.x), int(solid_arrow.get_global_rect().end.y) + 2)
+	menu.popup(Rect2i(where if at.x < 0 else at, Vector2i.ZERO))
 
 
 func pick_solid(index: int) -> void:
@@ -1096,6 +1101,8 @@ func update_tool_tips() -> void:
 		var t: Dictionary = m.tool_info.get(id, {})
 		if not t.is_empty():
 			tool_buttons[id].tooltip_text = LeftHand.tool_tip(t)
+	if solid_button != null and m.menus != null:
+		sync_solid_face()
 
 
 func bind_level_trail(trail: Control) -> void:

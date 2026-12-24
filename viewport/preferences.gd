@@ -15,6 +15,7 @@ const Palette := preload("res://palette.gd")
 const CHOICES := {
 	"units.hyphens": [["first", "From the first measure typed"], ["join", "Always joins: 1 3/4"], ["subtract", "Always subtracts: 1/4"]],
 	"units.spaced_hyphens": [["subtract", "Subtracts"], ["join", "Joins too"]],
+	"left_hand.overlay": [["full", "Full: every key and what it does"], ["faint", "Faint: a quiet outline; what you press shows"], ["off", "Off"]],
 	"ties.show_chains": [["board", "For the board I'm on"], ["all", "For every board"], ["none", "Never"]],
 }
 
@@ -50,7 +51,7 @@ const DEFAULTS := {
 	# group: Left hand
 	"left_hand": {
 		"keys": false,  # tunable [left_hand.keys; Preferences]: Left-hand keys: tools under the left hand, WASD to fly the camera. (T569)
-		"overlay": true,  # tunable [left_hand.overlay; Preferences]: Show the keys over the view. (T569)
+		"overlay": "full",  # tunable [left_hand.overlay; Preferences]: The keys over the view: Full, Faint (a quiet outline in the same places; a key you press, a locked axis and the copy count show at full strength) or Off. (T569, H800)
 	},
 	# group: Colours
 	"colours": {},  # colour overrides (key -> "#RRGGBBAA"), validated against Palette.ENTRIES (H728)
@@ -312,7 +313,16 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 			for k in DEFAULTS["left_hand"]:
 				if not data["left_hand"].has(k): continue
 				var v = data["left_hand"][k]
-				if typeof(v) == TYPE_BOOL:
+				if k == "overlay":
+					var allowed: Array = CHOICES["left_hand.overlay"].map(func(c): return c[0])
+					if typeof(v) == TYPE_BOOL:
+						next_left_hand[k] = "full" if v else "off"     # H799 saved true / false
+					elif typeof(v) == TYPE_STRING and allowed.has(v):
+						next_left_hand[k] = v
+					else:
+						problems.append("preferences.json: left_hand overlay must be one of %s (got %s)" % [", ".join(allowed), _fmt_value(v)])
+						next_left_hand[k] = prev_left_hand[k]
+				elif typeof(v) == TYPE_BOOL:
 					next_left_hand[k] = v
 				else:
 					problems.append("preferences.json: left_hand %s must be true or false (got %s)" % [k, _fmt_value(v)])

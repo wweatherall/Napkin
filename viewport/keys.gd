@@ -19,6 +19,9 @@ var _camera_rig
 var _held_phys := {}                # physical keycodes currently down (for held-across-action tracking)
 var _wasd_suppressed := {}          # W/A/S/D held across an action boundary; ignored until key-up
 var _was_wasd_mid := false
+var _hold_phys := KEY_NONE                 # a place pressed idle and not yet released (T: a tap runs the last Boolean, a hold lists them)
+var _hold_ms := 0
+var _hold_open := false                    # its menu is open: releasing the key cuts nothing
 
 
 func bind_menu(fn: Callable) -> void:
@@ -35,19 +38,24 @@ func track_key_event(e: InputEventKey) -> void:
 	if e.pressed:
 		if not e.echo:
 			_held_phys[phys] = true
+			_wasd_suppressed.erase(phys)           # a fresh press always counts, even if a lost key-up left the key "held"
 		if e.keycode in [KEY_META, KEY_CTRL] or e.meta_pressed:
 			if _camera_rig != null:
 				_camera_rig.stop_fly()
+			if e.keycode in [KEY_META, KEY_CTRL]:  # macOS drops the key-up of a letter released under Command
+				for fk in LeftHand.FLY_KEYS: _held_phys.erase(fk)
+			_cancel_hold()
 	else:
 		_held_phys.erase(phys)
 		_wasd_suppressed.erase(phys)
+		if phys == _hold_phys: _release_hold()
 		if _camera_rig != null and LeftHand.is_fly_key(phys):
 			_camera_rig.set_fly_key(phys, false)
 
 
 func sync_action_boundary() -> void:
 	"""Suppress any W/A/S/D key already held when transitioning between idle and mid-action."""
-	var now_mid := is_wasd_mid_action()
+	var now_mid := is_mid_action()
 	if now_mid == _was_wasd_mid:
 		return
 	_was_wasd_mid = now_mid
@@ -58,16 +66,8 @@ func sync_action_boundary() -> void:
 			_wasd_suppressed[fk] = true
 
 
-func is_wasd_mid_action() -> bool:
-	if not m.tools.has(m.tool):
-		return false
-	var t = m.tools[m.tool]
-	if m.tool in ["rect", "rotate"]:
-		return t.busy()
-	return t.in_gesture()
-
-
-func is_tool_mid_action() -> bool:
+func is_mid_action() -> bool:
+	"""Holding something: WASD locks an axis and tool places do nothing (idle, WASD flies)."""
 	if not m.tools.has(m.tool):
 		return false
 	var t = m.tools[m.tool]
@@ -85,14 +85,37 @@ func can_type_copy_count() -> bool:
 		if t.state.get("active", false) and not t.mirror:
 			return true
 		if t.last_oid != "" and m.doc != null:
-			var op: Dictionary = m.doc.op(t.last_oid)
+			var op: Dictionary = m.doc.op_of(t.last_oid)
 			return bool(op.get("copy", false))
 	if m.tool == "guide" and t.busy():
 		return true
 	return false
 
 
+func _cancel_hold() -> void:
+	_hold_phys = KEY_NONE
+	_hold_open = false
+
+
+func _release_hold() -> void:
+	"""The held place came up: a tap runs the last Boolean now (a hold already opened the list and does nothing)."""
+	var was_open := _hold_open
+	_cancel_hold()
+	if not was_open and LeftHand.keys_enabled:
+		_run_menu.call("solid")
+
+
+func poll_hold() -> void:
+	"""Each frame: a place held for HOLD_MS opens its list at the pointer (T: every Boolean)."""
+	if _hold_phys == KEY_NONE or _hold_open:
+		return
+	if Time.get_ticks_msec() - _hold_ms >= LeftHand.HOLD_MS:
+		_hold_open = true
+		m.ui.open_solid_menu(Vector2i(m.get_viewport().get_mouse_position()))
+
+
 func reset_held() -> void:
+	_cancel_hold()
 	_held_phys.clear()
 	_wasd_suppressed.clear()
 	_was_wasd_mid = false
@@ -201,8 +224,8 @@ func _press_left_hand(e: InputEventKey) -> bool:
 		return false
 	sync_action_boundary()
 	var place := LeftHand.place_of(phys)
-	var wasd_mid := is_wasd_mid_action()
-	var tool_mid := is_tool_mid_action()
+	var wasd_mid := is_mid_action()
+	var tool_mid := wasd_mid
 	# W, A, S, D: lock mid-action, fly when idle.
 	if LeftHand.is_fly_key(phys):
 		if _wasd_suppressed.has(phys):
@@ -252,7 +275,9 @@ func _press_left_hand(e: InputEventKey) -> bool:
 			else:
 				m.set_tool(place["id"], true)
 		"solid":
-			_run_menu.call("solid")
+			_hold_phys = phys      # runs on release; held, it lists every kind (poll_hold)
+			_hold_ms = Time.get_ticks_msec()
+			_hold_open = false
 		"hide":
 			_run_menu.call("hide")
 	return true

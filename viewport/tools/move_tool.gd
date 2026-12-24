@@ -280,7 +280,27 @@ func vcb_value() -> String:
 	return ctx.ui.format_length(state["vec"].length())
 
 
+func copy_total() -> String:
+	"""H800: what a copy count adds up to, "5 copies · 6 total" (the original isn't a copy); "" when no count is showing."""
+	var cnt := 1
+	var divide := false
+	if state.get("active", false) and copy:
+		cnt = int(state.get("count", 1)); divide = bool(state.get("divide", false))
+	elif last_oid != "":
+		var op: Dictionary = ctx.document.op(last_oid)
+		if op.get("copy", false):
+			cnt = int(op.get("count", 1)); divide = bool(op.get("divide", false))
+	if cnt <= 1 or divide: return ""
+	return "%d copies · %d total" % [cnt, cnt + 1]
+
+
 func tip() -> String:
+	var body := _tip_body()
+	var total := copy_total()
+	return body if total == "" else (body + "\n" if body != "" else "") + total
+
+
+func _tip_body() -> String:
 	var mirror_hold := ("\nHolding: " + _snap_label(mirror_snap)) if mirror_snap != "mirror_plane" else ""
 	if state.get("active", false) and mirror and state.get("mir_face", "") != "":
 		if state.get("mir_middle", false):

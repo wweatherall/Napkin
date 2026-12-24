@@ -388,7 +388,7 @@ func _build_variant_menus() -> void:
 		if t["variants"].is_empty(): continue
 		var rid := NativeMenu.create_menu()
 		for v in t["variants"]:
-			NativeMenu.add_check_item(rid, "%s (%s)" % [v["label"], v["keys"]], run, Callable(), "variant:%s:%s" % [t["id"], v["id"]])
+			NativeMenu.add_check_item(rid, "%s (%s)" % [v["label"], LeftHand.rekey(v["keys"])], run, Callable(), "variant:%s:%s" % [t["id"], v["id"]])
 		NativeMenu.add_submenu_item(menus["Tools"], t["label"] + " Variants", rid)
 		_variant_menus[t["id"]] = rid
 		NativeMenu.set_popup_open_callback(rid, update_variant_checks)
@@ -419,8 +419,19 @@ func _update_solid_menu() -> void:
 	m.ui.update_solid_button(not disabled)
 
 
+const _ACTION_TEXT := {"hide": "Hide (H)", "unhide_all": "Unhide all (Shift+H)", "zoom_fit": "Zoom to fit (Shift+Z)"}
+const _ACTION_ITEMS := {"Edit": ["hide", "unhide_all"], "View": ["zoom_fit"]}    # menu items whose key is a left-hand place
+
+
 func update_tool_labels() -> void:
 	"""Refresh Tools menu item labels when left-hand mode or keyboard layout changes."""
+	for group in _ACTION_ITEMS:
+		if not menus.has(group) or not menus[group].is_valid(): continue
+		var arid: RID = menus[group]
+		for i in NativeMenu.get_item_count(arid):
+			var atag := str(NativeMenu.get_item_tag(arid, i))
+			if atag in _ACTION_ITEMS[group]:
+				NativeMenu.set_item_text(arid, i, LeftHand.action_text(atag, _ACTION_TEXT[atag]))
 	if not menus.has("Tools"): return
 	var rid: RID = menus["Tools"]
 	if not rid.is_valid(): return
@@ -1054,7 +1065,7 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 			view_menu.add_separator()
 			continue
 		if item[1] == "leave" and _selection.context == "": continue
-		var label: String = item[0]
+		var label: String = LeftHand.action_text(item[1], item[0])
 		var off := false
 		var tip := ""
 		if group_specs.has(item[1]):

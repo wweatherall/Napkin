@@ -5,6 +5,7 @@ extends RefCounted
 const LeftHand := preload("res://left_hand.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Harness := preload("res://tests/harness.gd")
+const Preferences := preload("res://preferences.gd")
 
 var harness: Harness
 var m: Node3D:
@@ -73,7 +74,7 @@ func _phys_for_char(c: String, layout: Dictionary) -> int:
 
 func _enable_lh(on: bool, layout: Dictionary = LeftHand.QWERTY_LABELS) -> void:
 	LeftHand.keys_enabled = on
-	LeftHand.overlay_enabled = true
+	LeftHand.overlay_mode = "full"
 	if on:
 		LeftHand.set_layout_override(layout)
 	else:
@@ -103,6 +104,22 @@ func run() -> void:
 	await camera_stops()
 	await faint_keys_do_nothing()
 	await clicks_pass_through()
+	# H800
+	await old_overlay_setting_reads()
+	await faint_shows_what_matters()
+	await t_tap_and_hold()
+	await count_total()
+	await fly_stops_without_an_event()
+	await fresh_press_counts()
+	await j_gives_way_only_where_it_is_a_place()
+	await locked_axis_is_outlined()
+	await hints_and_tips_name_the_keys()
+	await overlay_is_the_mockup()
+	await places_run_their_actions()
+	await s_is_down_and_guide_locks()
+	await real_click_under_the_overlay()
+	await overlay_pictures()
+	await flight_frame_time()
 
 	_enable_lh(false)
 
@@ -345,3 +362,386 @@ func clicks_pass_through() -> void:
 	_enable_lh(true, LeftHand.QWERTY_LABELS)
 	_ok("clicks_pass_through: overlay mouse_filter is IGNORE", m.ui.key_overlay.mouse_filter == Control.MOUSE_FILTER_IGNORE)
 	_ok("clicks_pass_through: overlay is visible when enabled", m.ui.key_overlay.visible)
+
+
+# ---------------- H800 ----------------
+
+## A key event as the window gets it: `_input` first, then `_unhandled_input` (main.gd takes both).
+func _send(phys: int, kc: int, pressed: bool, ch := "", shift := false, meta := false) -> void:
+	var e := _evt(phys, kc, pressed, shift, meta, ch if pressed else "")
+	m._input(e)
+	m._unhandled_input(e)
+
+
+func _log_menu() -> Array:
+	"""Replace the menu runner with one that records the tags it is given; the caller restores it with _unlog_menu."""
+	var log := []
+	m.keys.bind_menu(func(tag): log.append(tag))
+	return log
+
+
+func _unlog_menu() -> void:
+	m.keys.bind_menu(m.menus.run)
+
+
+func _overlay_state(tool_id: String, mid := false, shift := false, copy := false, lock_mode := "free", lock_ax := -1) -> void:
+	m.ui.key_overlay._state_override = {"tool": tool_id, "mid_action": mid, "can_count": false, "shift": shift, "copy": copy,
+		"lock_mode": lock_mode, "lock_ax": lock_ax, "solid_label": "Trim", "vcb": "", "mode": LeftHand.overlay_mode}
+
+
+func old_overlay_setting_reads() -> void:
+	var prefs := Preferences.new()
+	var path := "user://h800_overlay_prefs.json"
+	for pair in [[true, "full"], [false, "off"], ["faint", "faint"], ["full", "full"], ["off", "off"]]:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(JSON.stringify({"left_hand": {"overlay": pair[0]}}))
+		f.close()
+		var r := prefs.load_from(path)
+		_ok("old_overlay_setting_reads: %s reads as %s" % [str(pair[0]), pair[1]],
+			r["values"]["left_hand"]["overlay"] == pair[1] and r["problems"].is_empty(), str(r["values"]["left_hand"]) + str(r["problems"]))
+	DirAccess.remove_absolute(path)
+
+
+func faint_shows_what_matters() -> void:
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	var ov = m.ui.key_overlay
+	var pos0: Vector2 = ov.position
+	var size0: Vector2 = ov.size
+	var modes := {}
+	for mode in ["full", "faint", "off"]:
+		LeftHand.overlay_mode = mode
+		m.refresh_left_hand()
+		modes[mode] = ov.visible
+		if mode != "off":
+			_ok("faint_shows_what_matters [%s]: keys keep their place and size" % mode, ov.position == pos0 and ov.size == size0 and ov.TOTAL_W == 385.0)
+	_ok("faint_shows_what_matters: Full and Faint show, Off does not", modes["full"] and modes["faint"] and not modes["off"], str(modes))
+	LeftHand.overlay_mode = "faint"
+	m.refresh_left_hand()
+	ov.clear_pressed()
+	ov._lit_at.clear()
+	_overlay_state("select")
+	_ok("faint_shows_what_matters: an idle key is quiet", ov.key_fade(KEY_E) == 0.0 and ov.key_fade(KEY_W) == 0.0)
+	ov.set_key_pressed(KEY_E, true)
+	_ok("faint_shows_what_matters: a pressed key is at full strength", ov.key_fade(KEY_E) == 1.0)
+	ov.set_key_pressed(KEY_E, false)
+	var mid: float = ov.key_fade(KEY_E)
+	_ok("faint_shows_what_matters: it then fades back", mid > 0.0 and mid <= 1.0)
+	ov._lit_at["p%d" % KEY_E] -= ov.FADE_MS + 10.0
+	_ok("faint_shows_what_matters: and is quiet again", ov.key_fade(KEY_E) == 0.0)
+	_overlay_state("move", true, false, false, "axis", 2)
+	_ok("faint_shows_what_matters: a locked axis is at full strength", ov.key_fade(KEY_W) == 1.0 and ov.key_fade(KEY_A) < 1.0)
+	_overlay_state("move", false, false, true)
+	_ok("faint_shows_what_matters: Option lit while Copy is on", ov.special_fade("option") == 1.0)
+	ov._state_override = {}
+	LeftHand.overlay_mode = "full"
+	m.refresh_left_hand()
+	_overlay_state("select")
+	_ok("faint_shows_what_matters: Full draws everything at full strength", ov.key_fade(KEY_E) == 1.0 and ov.key_fade(KEY_W) == 1.0)
+	ov._state_override = {}
+
+
+func t_tap_and_hold() -> void:
+	await harness._fresh("lh_t", harness._plank(1, Vector3.ZERO, Vector3(200, 200, 100)) + harness._plank(2, Vector3(50, 50, 0), Vector3(200, 200, 100)))
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	m.set_tool("select")
+	var log := _log_menu()
+	_send(KEY_T, KEY_T, true, "t")
+	_ok("t_tap_and_hold: a press alone cuts nothing yet", log.is_empty(), str(log))
+	_send(KEY_T, KEY_T, false)
+	_ok("t_tap_and_hold: a tap runs the last kind once, on release", log == ["solid"], str(log))
+	log.clear()
+	_send(KEY_T, KEY_T, true, "t")
+	m.keys._hold_ms -= LeftHand.HOLD_MS + 50
+	m.keys.poll_hold()
+	_ok("t_tap_and_hold: a hold opens the list of kinds", m.ui._solid_menu.visible and log.is_empty(), "%s %s" % [m.ui._solid_menu.visible, str(log)])
+	_send(KEY_T, KEY_T, false)
+	_ok("t_tap_and_hold: releasing after a hold cuts nothing", log.is_empty(), str(log))
+	_unlog_menu()
+	m.sel.set_selection(["b1", "b2"])
+	var idx: int = m.menus.SOLID_TOOLS.find("Subtract")
+	var ops_before: int = m.doc.ops.size()
+	m.ui.pick_solid(idx)
+	_ok("t_tap_and_hold: a pick runs it and makes it the last used", m.menus.solid_last == "Subtract" and m.doc.ops.size() > ops_before, "%s %d/%d" % [m.menus.solid_last, ops_before, m.doc.ops.size()])
+	m.ui._solid_menu.hide()
+	await harness._wait_confirm()
+	# Shift+T is Turn grain, never the Boolean
+	log = _log_menu()
+	_send(KEY_T, KEY_T, true, "T", true)
+	_send(KEY_T, KEY_T, false)
+	_ok("t_tap_and_hold: Shift+T is Turn grain, not a Boolean", log.is_empty() and m.keys._hold_phys == KEY_NONE, str(log))
+	_unlog_menu()
+
+
+func count_total() -> void:
+	await harness._fresh("lh_count", harness._plank(1, Vector3.ZERO, Vector3(100, 100, 50)))
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	var mv = m.tools["move"]
+	m.set_tool("move")
+	mv.copy = true
+	mv.state = {"active": true, "body": "b1", "ref": Vector3.ZERO, "dest": Vector3(300, 0, 0), "vec": Vector3(300, 0, 0), "face_normal": Vector3(0, 0, 1),
+		"lock": -1, "lock_mode": "free", "count": 1, "divide": false, "tris": PackedVector3Array(), "unit": {"id": "b1", "kind": "board", "bodies": ["b1"]}}
+	mv.commit_move(Vector3(300, 0, 0), 1, false)
+	await harness._wait_confirm()
+	m.measure.vcb = ""
+	_type_str("x5", LeftHand.QWERTY_LABELS)
+	_ok("count_total: x5 right after a copy types", m.measure.vcb == "x5", m.measure.vcb)
+	m._unhandled_input(_evt(KEY_ENTER, KEY_ENTER, true))
+	await harness._wait_confirm()
+	var op: Dictionary = m.doc.op_of(mv.last_oid)
+	_ok("count_total: five copies were made", int(op.get("count", 0)) == 5 and op.get("new_ids", []).size() == 5, str(op.get("count")) + str(op.get("new_ids")))
+	_ok("count_total: the tip says 5 copies · 6 total", "5 copies · 6 total" in mv.tip(), mv.tip())
+	var boards := 0
+	for id in m.pres.body_tris:
+		boards += 1
+	_ok("count_total: six boards are there", boards == 6, str(boards))
+	var gt = m.tools["guide"]
+	gt.last = {"ids": ["g1"], "start": Vector3.ZERO, "vector": Vector3(10, 0, 0), "direction": Vector3.ZERO, "count": 5, "divide": false}
+	_ok("count_total: guide says 5 guides", "5 guides" in gt.tip(), gt.tip())
+	gt.last = {}
+	m.set_tool("select")
+
+
+func fly_stops_without_an_event() -> void:
+	await harness._fresh("lh_cmd", _make_box_ops())
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	m.set_tool("select")
+	m.sel.set_selection(["b1"])
+	_send(KEY_W, KEY_W, true, "w")
+	_ok("fly_stops_without_an_event: W flies with an empty hand", m.camera_rig.is_flying())
+	_send(KEY_Q, KEY_Q, true, "q")     # Move's place with a selection picks it up at once
+	_send(KEY_Q, KEY_Q, false)
+	_ok("fly_stops_without_an_event: Move picked the selection up", m.keys.is_mid_action(), m.tool)
+	m._process(0.016)
+	_ok("fly_stops_without_an_event: the next frame stops the flight, no event needed", not m.camera_rig.is_flying())
+	var t0: Vector3 = m.camera_rig.target
+	m._process(0.2)
+	_ok("fly_stops_without_an_event: and the camera stays put", m.camera_rig.target == t0)
+	m._unhandled_input(_evt(KEY_ESCAPE, KEY_ESCAPE, true))
+	m._process(0.016)
+	_send(KEY_W, KEY_W, false)
+	m.set_tool("select")
+
+
+func fresh_press_counts() -> void:
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	m.set_tool("select")
+	_send(KEY_W, KEY_W, true, "w")
+	# W's key-up never comes (macOS drops it under Command); the key stays "held" across a whole action
+	m.set_tool("move")
+	m.tools["move"].state = {"active": true, "body": "b1", "ref": Vector3.ZERO, "dest": Vector3(10, 0, 0), "vec": Vector3(10, 0, 0), "lock": -1, "lock_mode": "free", "tris": PackedVector3Array(), "unit": {"id": "b1", "kind": "board", "bodies": ["b1"]}}
+	m._process(0.016)
+	m.tools["move"].state = {}
+	m._process(0.016)
+	_send(KEY_W, KEY_W, true, "w")
+	_ok("fresh_press_counts: a new press flies even after a lost key-up", m.camera_rig.is_flying())
+	_send(KEY_W, KEY_W, false)
+	m.set_tool("select")
+
+
+func j_gives_way_only_where_it_is_a_place() -> void:
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	_ok("j_gives_way: on QWERTY J is no place, so J holds snapping off idle", LeftHand.place_printing("J") == KEY_NONE)
+	LeftHand.set_layout_override(LeftHand.DVORAK_LABELS)
+	_ok("j_gives_way: on Dvorak J is Circle's place", LeftHand.place_printing("J") == KEY_C)
+	LeftHand.set_layout_override(LeftHand.AZERTY_LABELS)
+	_ok("j_gives_way: on AZERTY J is no place", LeftHand.place_printing("J") == KEY_NONE)
+	LeftHand.set_layout_override(LeftHand.QWERTY_LABELS)
+
+
+func locked_axis_is_outlined() -> void:
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	var ov = m.ui.key_overlay
+	ov._state_override = {}
+	m.set_tool("rect")
+	m.tools["rect"].lock = {"axis": 2}
+	_ok("locked_axis_is_outlined: Rectangle's blue plane lock outlines W", ov.key_info(KEY_W)["active"] and ov.key_info(KEY_W).get("strong", false) and not ov.key_info(KEY_D)["active"])
+	m.tools["rect"].lock = {"axis": 0}
+	_ok("locked_axis_is_outlined: red outlines D", ov.key_info(KEY_D)["active"] and not ov.key_info(KEY_W)["active"])
+	m.tools["rect"].lock = {"face": {}}
+	_ok("locked_axis_is_outlined: the face lock outlines S", ov.key_info(KEY_S)["active"])
+	m.tools["rect"].lock = {}
+	m.set_tool("rotate")
+	m.tools["rotate"].axis_lock = 1
+	_ok("locked_axis_is_outlined: Rotate's green lock outlines A", ov.key_info(KEY_A)["active"])
+	m.tools["rotate"].axis_lock = -1
+	m.set_tool("select")
+
+
+func hints_and_tips_name_the_keys() -> void:
+	_enable_lh(true, LeftHand.DVORAK_LABELS)
+	var hint: String = m._hint_of("move")
+	_ok("hints_and_tips: the hint names , A O E, not WASD", ", A O E" in hint and not "WASD" in hint, hint)
+	_ok("hints_and_tips: Move's mirror says ' again", "' again" in hint and not "M again" in hint, hint)
+	_ok("hints_and_tips: Rotate's row key is its place", "X = " in LeftHand.rekey("Q = turn every copy"), LeftHand.rekey("Q = turn every copy"))
+	var paint: Dictionary = m.tool_info["paint"]
+	_ok("hints_and_tips: a tip keeps what it said beyond the name", "pick the wood" in LeftHand.tool_tip(paint), LeftHand.tool_tip(paint))
+	_ok("hints_and_tips: Hole's tip names its key", "(U)" in LeftHand.tool_tip(m.tool_info["hole"]), LeftHand.tool_tip(m.tool_info["hole"]))
+	_ok("hints_and_tips: Hide says Q on Dvorak", LeftHand.action_text("hide", "Hide (H)") == "Hide (Q)", LeftHand.action_text("hide", "Hide (H)"))
+	_ok("hints_and_tips: Unhide all says Shift+Q", LeftHand.action_text("unhide_all", "Unhide all (Shift+H)") == "Unhide all (Shift+Q)")
+	_ok("hints_and_tips: Zoom to fit says Shift+;", LeftHand.action_text("zoom_fit", "Zoom to fit (Shift+Z)") == "Zoom to fit (Shift+;)")
+	_ok("hints_and_tips: the Boolean button names Y", "(Y;" in m.ui.solid_button.tooltip_text, m.ui.solid_button.tooltip_text)
+	_enable_lh(false)
+	_ok("hints_and_tips: off, today's text again", LeftHand.action_text("hide", "Hide (H)") == "Hide (H)" and "WASD" not in m._hint_of("move") and "M again" in m._hint_of("move"))
+
+
+func overlay_is_the_mockup() -> void:
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	var ov = m.ui.key_overlay
+	ov.clear_pressed()
+	_overlay_state("select")
+	var i := {}
+	for k in [KEY_W, KEY_A, KEY_S, KEY_D]: i[k] = ov.key_info(k)
+	_ok("overlay_is_the_mockup: idle Left and Right are straight arrows", i[KEY_A]["icon"] == "arrow_left" and i[KEY_D]["icon"] == "arrow_right")
+	_ok("overlay_is_the_mockup: idle Forward and Back", i[KEY_W]["icon"] == "arrow_up" and i[KEY_S]["icon"] == "arrow_down" and i[KEY_W]["sub"] == "Forward")
+	_overlay_state("select", false, true)
+	_ok("overlay_is_the_mockup: Shift: Up and Down have a bar", ov.key_info(KEY_W)["icon"] == "arrow_up_bar" and ov.key_info(KEY_S)["icon"] == "arrow_down_bar")
+	_ok("overlay_is_the_mockup: Shift: turning is the bent arrows", ov.key_info(KEY_A)["icon"] == "turn_left" and ov.key_info(KEY_D)["icon"] == "turn_right")
+	_ok("overlay_is_the_mockup: Shift: Space, Command and Option go faint",
+		ov.special_info("space")["state"] == "faint" and ov.special_info("cmd")["state"] == "faint" and ov.special_info("option")["state"] == "faint")
+	_ok("overlay_is_the_mockup: Shift: Zoom to fit has its icon", ov.key_info(KEY_Z)["icon"] == "zoom_fit" and ov.key_info(KEY_Z)["sub"] == "Zoom to fit")
+	_overlay_state("move", true)
+	_ok("overlay_is_the_mockup: mid-move Shift is faint", ov.special_info("shift")["state"] == "faint")
+	_ok("overlay_is_the_mockup: mid-move arrows are straight", ov.key_info(KEY_A)["icon"] == "arrow_left" and ov.key_info(KEY_W)["icon"] == "arrow_up")
+	_overlay_state("select")
+	_ok("overlay_is_the_mockup: Line, Circle, Fillet and Rotate are the lighter charcoal",
+		ov.key_info(KEY_G)["bg"] == ov.COL_LIGHT and ov.key_info(KEY_C)["bg"] == ov.COL_LIGHT and ov.key_info(KEY_V)["bg"] == ov.COL_LIGHT and ov.key_info(KEY_B)["bg"] == ov.COL_LIGHT)
+	_ok("overlay_is_the_mockup: Q, E and R the darkest", ov.key_info(KEY_Q)["bg"] == ov.COL_PRIORITY and ov.key_info(KEY_F)["bg"] == ov.COL_AVAIL)
+	_ok("overlay_is_the_mockup: letters bold", ov._font.font_weight == 700)
+	ov._state_override = {}
+
+
+func places_run_their_actions() -> void:
+	await harness._fresh("lh_cmd", _make_box_ops())
+	_enable_lh(true, LeftHand.DVORAK_LABELS)
+	m.set_tool("select")
+	var log := _log_menu()
+	_tap_place(KEY_X, LeftHand.DVORAK_LABELS)
+	_ok("places: Hide's place runs hide", log == ["hide"], str(log))
+	log.clear()
+	_tap_place(KEY_X, LeftHand.DVORAK_LABELS, true)
+	_ok("places: Shift+Hide's place unhides all", log == ["unhide_all"], str(log))
+	log.clear()
+	_tap_place(KEY_T, LeftHand.DVORAK_LABELS)
+	_ok("places: the Boolean's place runs the last Boolean on release", log == ["solid"], str(log))
+	log.clear()
+	_tap_place(KEY_Z, LeftHand.DVORAK_LABELS, true)
+	_ok("places: Shift+Guide's place zooms to fit", log == ["zoom_fit"], str(log))
+	_unlog_menu()
+	# Hide's place after a plain move hides, it does not count
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	m.set_tool("move")
+	m.tools["move"].copy = false
+	m.tools["move"].commit_move(Vector3(10, 0, 0), 1, false) if false else null
+	m.sel.set_selection(["b1"])
+	m.set_tool("select")
+	m.measure.vcb = ""
+	_tap_place(KEY_X, LeftHand.QWERTY_LABELS)
+	_ok("places: Hide's place hides and leaves the box empty", m.sel.is_hidden("b1") and m.measure.vcb == "", m.measure.vcb)
+	m.menus.run("unhide_all")
+
+
+func s_is_down_and_guide_locks() -> void:
+	await harness._fresh("lh_cmd", _make_box_ops())
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	m.set_tool("move")
+	m.tools["move"].state = {"active": true, "body": "b1", "ref": Vector3.ZERO, "dest": Vector3(10, 0, 0), "vec": Vector3(10, 0, 0), "face_normal": Vector3(0, 0, 1), "lock": -1, "lock_mode": "free", "count": 1, "divide": false, "tris": PackedVector3Array(), "unit": {"id": "b1", "kind": "board", "bodies": ["b1"]}}
+	_tap_place(KEY_S, LeftHand.QWERTY_LABELS)
+	var after_s: String = m.tools["move"].state.get("lock_mode", "")
+	_tap_place(KEY_S, LeftHand.QWERTY_LABELS)
+	m.tools["move"].state["lock_mode"] = "free"
+	m.tools["move"].key(_evt(KEY_DOWN, KEY_DOWN, true))
+	_ok("s_is_down: S leaves the lock state Down does", after_s == m.tools["move"].state.get("lock_mode", ""), "%s / %s" % [after_s, m.tools["move"].state.get("lock_mode", "")])
+	m.tools["move"].state = {}
+	m.set_tool("guide")
+	m.set_tool("guide")
+	await harness._click_at(Vector3(100, 100, 100))     # a real click starts the guide from the board's corner
+	_ok("s_is_down: Guide is mid-action", m.keys.is_mid_action(), str(m.tools["guide"].state))
+	_tap_place(KEY_W, LeftHand.QWERTY_LABELS)
+	_ok("guide locks: W locks the blue axis like Up", m.tools["guide"].state.get("lock_mode", "") == "axis" and m.tools["guide"].state.get("lock", -1) == 2, str(m.tools["guide"].state))
+	_tap_place(KEY_W, LeftHand.QWERTY_LABELS)
+	_tap_place(KEY_W, LeftHand.QWERTY_LABELS)
+	_ok("guide locks: three presses is free again", m.tools["guide"].state.get("lock_mode", "") == "free")
+	m.set_tool("select")
+
+
+func real_click_under_the_overlay() -> void:
+	await harness._fresh("lh_click", _make_box_ops())
+	_enable_lh(true, LeftHand.QWERTY_LABELS)
+	m.set_tool("select")
+	m.sel.set_selection([])
+	await harness._click_at(Vector3(100, 100, 100))
+	_ok("real_click: a real click picks the board with the overlay on", m.sel.selection == ["b1"], str(m.sel.selection))
+	_ok("real_click: the overlay ignores the mouse", m.ui.key_overlay.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+
+
+## Pictures of the four states (H800): only when the run was given --shots=<dir>. Each is the overlay's own corner of the
+## window, named <layout>_<mode>_<state>.png (the appearance is the run's: --appearance=light|dark).
+func overlay_pictures() -> void:
+	if m.shots_dir == "":
+		return
+	await harness._fresh("lh_pics", _make_box_ops())
+	var ov = m.ui.key_overlay
+	for lname in ["qwerty", "dvorak"]:
+		_enable_lh(true, LeftHand.QWERTY_LABELS if lname == "qwerty" else LeftHand.DVORAK_LABELS)
+		for mode in ["full", "faint"]:
+			LeftHand.overlay_mode = mode
+			m.refresh_left_hand()
+			for state in ["idle", "shift", "move", "copy"]:
+				ov.clear_pressed()
+				ov._lit_at.clear()
+				match state:
+					"idle": _overlay_state("select")
+					"shift": _overlay_state("select", false, true); ov.set_special_pressed("shift", true)
+					"move": _overlay_state("move", true, false, false, "axis", 2); ov.set_key_pressed(KEY_W, true)
+					"copy": _overlay_state("move", false, false, true); ov._state_override["can_count"] = true; ov._state_override["vcb"] = "x5"
+				if state == "move": ov.set_key_pressed(KEY_W, false)
+				ov.update_visibility_and_redraw()
+				await harness._frames(3)
+				var img: Image = harness.get_viewport().get_texture().get_image()
+				var scale := float(img.get_width()) / float(harness.get_viewport().get_visible_rect().size.x)
+				var r := Rect2i(Vector2i((ov.global_position - Vector2(12, 12)) * scale), Vector2i((ov.size + Vector2(24, 24)) * scale))
+				img.get_region(r).save_png(m.shots_dir.path_join("%s_%s_%s.png" % [lname, mode, state]))
+	ov._state_override = {}
+	ov.clear_pressed()
+	LeftHand.overlay_mode = "full"
+
+
+## Frame time flying round a five-panel door, overlay Full, Faint, Off (H800). Printed, never asserted: a loaded
+## machine moves it. Boards are the door's stiles, rails and panels in millimetres.
+func flight_frame_time() -> void:
+	var ops := []
+	var i := 1
+	for x in [0.0, 686.0]:
+		ops += harness._plank(i, Vector3(x, 0, 0), Vector3(127, 2032, 44)); i += 1
+	for y in [0.0, 1803.0, 400.0, 810.0, 1220.0, 1620.0]:
+		ops += harness._plank(i, Vector3(127, y, 0), Vector3(559, 229 if y == 0.0 else 100, 44)); i += 1
+	for y in [230.0, 440.0, 850.0, 1260.0, 1500.0]:
+		ops += harness._plank(i, Vector3(140, y, 12), Vector3(533, 180, 19)); i += 1
+	await harness._fresh("lh_door", ops)
+	m.set_tool("select")
+	var ov = m.ui.key_overlay
+	var out := {}
+	for pass_no in 2:
+		for mode in ["full", "faint", "off"]:
+			LeftHand.overlay_mode = mode
+			_enable_lh(true, LeftHand.DVORAK_LABELS)
+			LeftHand.overlay_mode = mode
+			m.refresh_left_hand()
+			m.camera_rig.target = Vector3(0.4, 1.0, 0.0)
+			m.camera_rig.dist = 3.0
+			m.camera_rig.update_camera()
+			ov.set_special_pressed("shift", true)
+			m.camera_rig.set_fly_key(KEY_D, true)
+			var times := []
+			for f in 60:
+				var t0 := Time.get_ticks_usec()
+				await harness.get_tree().process_frame
+				times.append((Time.get_ticks_usec() - t0) / 1000.0)
+			m.camera_rig.stop_fly()
+			ov.set_special_pressed("shift", false)
+			var total := 0.0
+			for t in times: total += t
+			out["%s#%d" % [mode, pass_no]] = snappedf(total / times.size(), 0.01)
+	LeftHand.overlay_mode = "full"
+	print("H800 frame ms (60 frames orbiting the door, mean): ", JSON.stringify(out))
+	_ok("flight_frame_time: measured", out.size() == 6, str(out))

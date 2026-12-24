@@ -103,7 +103,7 @@ func _apply_preferences(values: Dictionary) -> void:
 	if typeof(values.get("left_hand")) == TYPE_DICTIONARY:
 		var lh: Dictionary = values["left_hand"]
 		if lh.has("keys"): LeftHand.keys_enabled = bool(lh["keys"])
-		if lh.has("overlay"): LeftHand.overlay_enabled = bool(lh["overlay"])
+		if lh.has("overlay"): LeftHand.overlay_mode = str(lh["overlay"])
 		if not LeftHand.keys_enabled and m != null and m.camera_rig != null:
 			m.camera_rig.stop_fly()
 		if m != null and m.has_method("refresh_left_hand"):
@@ -146,7 +146,7 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 		elif k == "left_hand.keys":
 			parts.append("left-hand keys %s" % ("on" if LeftHand.keys_enabled else "off"))
 		elif k == "left_hand.overlay":
-			parts.append("key overlay %s" % ("on" if LeftHand.overlay_enabled else "off"))
+			parts.append("key overlay %s" % LeftHand.overlay_mode)
 		elif k.begins_with("colours."):
 			parts.append(k.substr(8))
 		elif k == "units.hyphens":

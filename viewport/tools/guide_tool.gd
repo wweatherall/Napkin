@@ -41,6 +41,13 @@ func hint() -> String:
 
 
 func tip() -> String:
+	var body := _tip_body()
+	if not last.is_empty() and int(last.count) > 1:
+		return (body + "\n" if body != "" else "") + "%d guides" % int(last.count)
+	return body
+
+
+func _tip_body() -> String:
 	if not _drawing():
 		if not _hover.get("hit", false): return ""
 		var edge_dir: Vector3 = _hover.get("edge_direction", Vector3.ZERO).slide(_hover.normal).normalized()
