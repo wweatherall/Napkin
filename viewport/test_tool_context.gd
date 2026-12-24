@@ -160,6 +160,30 @@ func _initialize() -> void:
 		not old_face.is_empty() and not new_face.is_empty() and old_face != new_face
 		and ctx.model.face_at("patch", old_face.normal, old_face.point) == new_face, [old_face, new_face])
 	pres.body_tris.erase("patch")
+	# H810: one owner of a board's faces: a build on the first visit to a mesh file, none on a return to it.
+	var top := PackedVector3Array([a, b, c, a, c, d])
+	var show := func(bid: String, mesh: String, tris: PackedVector3Array):
+		pres.body_tris[bid] = tris; pres.body_edges[bid] = PackedVector3Array()
+		pres.body_runs[bid] = {"mesh": mesh, "tris": tris, "edges": PackedVector3Array(), "faces": PackedInt32Array([2]), "edge_runs": PackedInt32Array()}
+	var builds := func(bid: String) -> int:
+		var was: int = pres.region_builds
+		var found: Dictionary = ctx.model.face_at(bid, Vector3.BACK, Vector3(480, 220, 18))
+		return pres.region_builds - was if not found.is_empty() and not ctx.model.face_triangles(found).is_empty() else -1
+	var moved := Transform3D(Basis(), Vector3(5, 0, 0)) * top
+	show.call("p1", "p1-a.bin", top); show.call("p2", "p2-a.bin", moved)
+	var visits := [builds.call("p1"), builds.call("p2"), builds.call("p1"), builds.call("p2")]
+	pres.body_tris["p1"] = moved                      # a draft: other triangles, no file
+	visits.append_array([builds.call("p1"), builds.call("p1")])
+	var drafted: Dictionary = ctx.model.face_at("p1", Vector3.BACK, Vector3(480, 220, 18))
+	show.call("p1", "p1-a.bin", top)                  # undone: the board is back
+	visits.append(builds.call("p1"))
+	check("H810: faces are built once a mesh, and once a draft", visits == [1, 1, 0, 0, 1, 0, 0], visits)
+	var by_search: Dictionary = ctx.model.face_at("p1", Vector3.BACK, Vector3(480, 220, 18))
+	check("H810: a draft replaced by its board gives the board's face", drafted.point != by_search.point, [drafted, by_search])
+	check("H810: the triangle a hit names gives the same face", by_search == ctx.model.face_at("p1", Vector3.BACK, Vector3(480, 220, 18), 1))
+	pres.free_regions({})
+	check("H810: a freed mesh is built again", builds.call("p1") == 1)
+	for bid in ["p1", "p2"]: pres.body_tris.erase(bid); pres.body_edges.erase(bid); pres.body_runs.erase(bid)
 
 	var client = t["client"]
 	doc.ops = []

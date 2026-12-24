@@ -215,9 +215,10 @@ class ModelCapability extends _Capability:
 	func triangles(id: String) -> PackedVector3Array:
 		return PackedVector3Array(_pres.body_tris.get(id, PackedVector3Array()))
 
-	func face_at(body: String, normal: Vector3, point: Vector3) -> Dictionary:
-		"""Resolve a surface hit to a geometric face reference with an interior anchor."""
-		return _pres.selection_view.face_at(body, normal, point)
+	func face_at(body: String, normal: Vector3, point: Vector3, tri := -1) -> Dictionary:
+		"""Resolve a surface hit to a geometric face reference with an interior anchor. Pass the `tri` of a hit that
+		hasn't been snapped: it finds the face without a search."""
+		return _pres.selection_view.face_at(body, normal, point, tri)
 
 	func adjacent_faces(part: Dictionary) -> Array:
 		"""References to the faces touching an edge or sharing an edge with a face."""
@@ -238,20 +239,20 @@ class ModelCapability extends _Capability:
 	func face_triangles(face: Dictionary) -> PackedVector3Array:
 		"""The triangles of the face a {body, normal, point} reference names (empty if it isn't there); a curved face
 		whole when FreeCAD's faces are known (T282)."""
-		var regions = _regions(face.body)
+		var regions = _pres.face_regions(face.body)
 		var index: int = regions.find(face.normal, face.point)
 		return PackedVector3Array() if index == -1 else PackedVector3Array(regions.faces[index].tris)
 
 	func face_edges(face: Dictionary) -> PackedVector3Array:
 		"""The feature edges bounding a face (pairs of endpoints, holes included)."""
-		var regions = _regions(face.body)
+		var regions = _pres.face_regions(face.body)
 		var index: int = regions.find(face.normal, face.point)
 		var out := PackedVector3Array()
 		if index == -1: return out
 		if regions.exact and not regions.runs.is_empty():
 			for edge in regions.edges_of(index): out.append_array(regions.runs[edge])
 			return out
-		var bounds: Array = regions.faces[index].edges.keys().map(func(key): return regions.segments[key])
+		var bounds: Array = regions.edges_round(index).keys().map(func(key): return regions.segments[key])
 		var segments: PackedVector3Array = _pres.body_edges.get(face.body, PackedVector3Array())
 		for i in range(0, segments.size(), 2):
 			var mid := (segments[i] + segments[i + 1]) * 0.5
@@ -269,16 +270,6 @@ class ModelCapability extends _Capability:
 	func whole_edge(edge: Dictionary) -> Dictionary:
 		"""The same reference wherever on a FreeCAD edge it was picked (T282): its first segment, ends ordered."""
 		return _pres.selection_view.whole_edge(edge)
-
-	var _regions_of := ["", PackedVector3Array(), [], null]      # body, its triangles, its runs, their face regions
-
-	func _regions(body: String):
-		var tris: PackedVector3Array = _pres.body_tris.get(body, PackedVector3Array())
-		var runs: Array = _pres.mesh_runs(body)
-		if _regions_of[0] != body or _regions_of[1] != tris or _regions_of[2] != runs:
-			_regions_of = [body, tris, runs,
-				SelectionView.FaceRegions.new(tris, _pres.body_edges.get(body, PackedVector3Array()), runs[0], runs[1])]
-		return _regions_of[3]
 
 	func face_runs(id: String) -> PackedInt32Array:
 		"""How many triangles of `triangles(id)` each FreeCAD face has, in order; empty for a draft."""

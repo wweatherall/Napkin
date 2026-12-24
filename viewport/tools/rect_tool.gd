@@ -565,7 +565,7 @@ func _face_under(screen: Vector2) -> Dictionary:
 	var body: String = h.get("body", "")
 	if h.get("rect", "") != "": body = ctx.model.profile(h["rect"]).get("on", "")
 	if body == "" or not ctx.model.has_body(body): return {}
-	var face := ctx.model.face_at(body, h["normal"], h["point"])
+	var face := ctx.model.face_at(body, h["normal"], h["point"], h.get("tri", -1))
 	if face.is_empty(): return {"body": body, "normal": h["normal"], "point": h["point"]}
 	return {"body": body, "normal": Vector3(face["normal"]) if face.has("normal") else h["normal"], "point": h["point"]}
 

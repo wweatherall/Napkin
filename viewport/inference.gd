@@ -69,6 +69,7 @@ var sel                                             # selection.gd: is_hidden
 var frames                                          # frame_meter.gd: what snapping costs a frame (H803)
 var grid_enabled: Callable = func() -> bool: return true    # the window's grid toggle
 var snap_held: Callable = func() -> bool: return Input.is_key_pressed(NO_SNAP_KEY)   # the held "no snapping" key
+var _box_cache := {}                                # bid -> {"verts": PackedVector3Array, "edges": PackedVector3Array, "box": AABB}
 var _curved_cache := {}                             # bid -> {"segs": PackedVector3Array, "curved": Dictionary}
 
 
@@ -414,6 +415,7 @@ func point(screen: Vector2, exclude: String, plane := {}, with_rects := false, n
 func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictionary, with_rects: bool, not_on: Dictionary, free_guides: bool, curved_face := false, step := grid, grid_on := false) -> Array:
 	var cands := []
 	var geom: Dictionary = pres.visible_snap_geometry(exclude, with_rects, sel)
+	_drop_far_boards(geom, screen)
 	var edges: Dictionary = geom.edges; var arc_midpoints: Dictionary = geom.arc_midpoints
 	var keep := func(v: Vector3) -> bool: return _on_plane(v, plane) and not _on_other(v, not_on)
 	var guide_plane: Dictionary = {} if free_guides else plane
@@ -486,6 +488,56 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 		if not _on_other(q, not_on) and not _on_other(g, not_on):
 			cands.append({"point": g, "kind": "on edge", "body": "", "edge_point": q, "edge_direction": ax.dir})
 	return cands
+
+
+func _drop_far_boards(geom: Dictionary, screen: Vector2) -> void:
+	"""Take out the boards with nothing the scorer could catch: first those whose ball the pointer's ray misses by more
+	than the snap radius at its far side, then those whose box on screen does. A box with a corner behind the camera
+	has no outline there, so its board stays. Drawings and guides always stay."""
+	if cam == null or not cam.is_inside_tree(): return
+	var reach := maxf(snap_px, edge_px) + 1.0           # a pixel over, for rounding
+	var pointer := ray(screen)
+	var o: Vector3 = pointer.origin; var d: Vector3 = pointer.direction
+	var forward := Geo.n_g2m(-cam.global_transform.basis.z)
+	var eye := Geo.g2m(cam.global_position)
+	for bid in pres.body_edges:
+		if not geom.edges.has(bid) and not geom.verts.has(bid): continue
+		var box := _board_box(bid, geom)
+		var centre := box.get_center(); var r := box.size.length() * 0.5
+		var far := (centre - eye).dot(forward) + r
+		var off := (centre - o).cross(d).length() / d.length()
+		if far < 0.0 or off > r + _px_mm(far, reach) or _box_misses(box, screen, reach):
+			geom.verts.erase(bid); geom.edges.erase(bid)
+
+
+func _px_mm(depth: float, px: float) -> float:
+	"""How many mm `px` pixels cover, square to the view, `depth` mm in front of the camera."""
+	var across: float = cam.size if cam.projection == Camera3D.PROJECTION_ORTHOGONAL else 2.0 * depth * 0.001 * tan(deg_to_rad(cam.fov) * 0.5)
+	return px * across / cam.get_viewport().get_visible_rect().size.y * 1000.0
+
+
+func _box_misses(box: AABB, screen: Vector2, reach: float) -> bool:
+	var lo := Vector2(INF, INF); var hi := -lo
+	for i in 8:
+		var sp: Variant = _screen_pos(box.get_endpoint(i))
+		if sp == null: return false
+		lo = lo.min(sp); hi = hi.max(sp)
+	return not Rect2(lo, hi - lo).grow(reach).has_point(screen)
+
+
+func _board_box(bid: String, geom: Dictionary) -> AABB:
+	"""The box round a board's corners and edges, kept while its arrays are."""
+	var verts: PackedVector3Array = geom.verts.get(bid, PackedVector3Array())
+	var segs: PackedVector3Array = geom.edges.get(bid, PackedVector3Array())
+	var c: Dictionary = _box_cache.get(bid, {})
+	if not c.is_empty() and c["verts"] == verts and c["edges"] == segs: return c["box"]
+	var box := AABB(); var first := true
+	for arr in [verts, segs]:
+		for v in arr:
+			if first: box = AABB(v, Vector3.ZERO); first = false
+			else: box = box.expand(v)
+	_box_cache[bid] = {"verts": verts, "edges": segs, "box": box}
+	return box
 
 
 func _collect_grid_candidates(p: Dictionary, step: float) -> Array:

@@ -97,6 +97,43 @@ func mesh_runs(bid: String) -> Array:
 		return [PackedInt32Array(), PackedInt32Array()]
 	return [runs.faces, runs.edge_runs]
 
+
+var region_builds := 0              # how many FaceRegions were made, for the tests
+var _regions := {}                  # mesh file, whose name is a hash of its contents -> FaceRegions
+var _draft_regions := {}            # body id -> {tris, edges, regions}: what a live draft shows, which has no file
+
+
+func face_regions(bid: String) -> SelectionView.FaceRegions:
+	"""The one place a board's faces are kept (H810). A confirmed board's stay as long as board_view keeps its mesh, so
+	a repaint, an undo or coming back to it builds nothing; a draft's until its triangles change or it goes."""
+	var tris: PackedVector3Array = body_tris.get(bid, PackedVector3Array())
+	var edges: PackedVector3Array = body_edges.get(bid, PackedVector3Array())
+	var board: Dictionary = body_runs.get(bid, {})
+	if board.get("mesh", "") != "" and board.tris == tris and board.edges == edges:
+		if not _regions.has(board.mesh):
+			_regions[board.mesh] = SelectionView.FaceRegions.new(tris, edges, board.faces, board.edge_runs)
+			region_builds += 1
+		return _regions[board.mesh]
+	var kept: Dictionary = _draft_regions.get(bid, {})
+	if kept.is_empty() or kept.tris != tris or kept.edges != edges:
+		kept = {"tris": tris, "edges": edges, "regions": SelectionView.FaceRegions.new(tris, edges)}
+		_draft_regions[bid] = kept
+		region_builds += 1
+	return kept.regions
+
+
+func free_regions(meshes: Dictionary) -> void:
+	"""Keep only the faces of these mesh files."""
+	for mesh in _regions.keys():
+		if not meshes.has(mesh): _regions.erase(mesh)
+
+
+func free_draft_regions(drafted: Dictionary) -> void:
+	"""Keep only the faces of these boards' drafts."""
+	for bid in _draft_regions.keys():
+		if not drafted.has(bid): _draft_regions.erase(bid)
+
+
 static func snap_color(kind: String) -> Color:
 	match kind:
 		"endpoint", "guide crossing": return Palette.SNAP_ENDPOINT

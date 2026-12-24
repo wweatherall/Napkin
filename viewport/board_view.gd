@@ -21,6 +21,7 @@ func _init(p) -> void:
 func reset() -> void:
 	for f in _boards: _boards[f]["node"].queue_free()
 	_boards.clear(); clear_states(); shown_key = ""
+	pres.free_regions({}); pres.free_draft_regions({})
 	_shown_files.clear()
 
 
@@ -155,7 +156,7 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 	var edges: MeshInstance3D = pres.lines(parts[2], Palette.BOARD_EDGE, pres.LINE_PX, -1.0, false, true)
 	mi.add_child(edges)
 	mi.set_meta("body_mesh", true); mi.set_meta("edges", edges)
-	return {"node": mi, "bid": bid, "tris": tris, "verts": parts[3], "edges": parts[2], "face_runs": runs[0], "edge_runs": runs[1]}
+	return {"node": mi, "bid": bid, "mesh": b["mesh"], "tris": tris, "verts": parts[3], "edges": parts[2], "face_runs": runs[0], "edge_runs": runs[1]}
 
 
 func apply_palette() -> void:
@@ -204,9 +205,10 @@ func reconcile() -> void:
 		var e: Dictionary = _boards.get(_shown_files[bid], {})
 		if e.is_empty(): continue
 		pres.body_tris[bid] = e["tris"]; pres.body_verts[bid] = e["verts"]; pres.body_edges[bid] = e["edges"]
-		pres.body_runs[bid] = {"tris": e["tris"], "edges": e["edges"], "faces": e.get("face_runs", PackedInt32Array()),
+		pres.body_runs[bid] = {"mesh": e.get("mesh", ""), "tris": e["tris"], "edges": e["edges"], "faces": e.get("face_runs", PackedInt32Array()),
 			"edge_runs": e.get("edge_runs", PackedInt32Array())}
 	var replaced := {}
+	var drafted := {}
 	for oid in pres.draft_layer.bodies:                        # oldest first: the newest draft of a board wins
 		for bid in pres.draft_layer.bodies[oid]:
 			var piece: Dictionary = pres.draft_layer.bodies[oid][bid]
@@ -214,7 +216,9 @@ func reconcile() -> void:
 			if piece.get("remove", false):
 				pres.body_tris.erase(bid); pres.body_verts.erase(bid); pres.body_edges.erase(bid)
 			else:
+				drafted[bid] = true
 				pres.body_tris[bid] = piece["tris"]; pres.body_verts[bid] = piece["verts"]; pres.body_edges[bid] = piece["edges"]
+	pres.free_draft_regions(drafted)
 	for node in pres.bodies_root.get_children():
 		if not node.has_meta("body_mesh"): continue
 		node.visible = not replaced.has(String(node.name))
@@ -275,6 +279,9 @@ func _free_unused_boards() -> void:
 		if not used.has(f) and _boards[f]["node"].get_parent() != pres.bodies_root:
 			_boards[f]["node"].queue_free()
 			_boards.erase(f)
+	var meshes := {}
+	for f in _boards: meshes[_boards[f].get("mesh", "")] = true
+	pres.free_regions(meshes)
 
 
 func show_state(key: String) -> bool:

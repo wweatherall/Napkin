@@ -77,7 +77,7 @@ func _part_at(screen: Vector2, bid: String) -> Dictionary:
 	if not edge.is_empty(): return ctx.model.whole_edge(edge)     # a curve's piece means its whole edge (T282)
 	if bid == "": return {}
 	var hit := ctx.pick.hit_board(screen)
-	return ctx.model.face_at(body, hit.normal, hit.point) if hit.get("body", "") == body else {}
+	return ctx.model.face_at(body, hit.normal, hit.point, hit.get("tri", -1)) if hit.get("body", "") == body else {}
 
 
 func _same_part(pick: Dictionary, other: Dictionary) -> bool:

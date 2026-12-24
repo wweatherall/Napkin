@@ -565,7 +565,7 @@ func _pick(screen: Vector2) -> Dictionary:
 	if not existing.is_empty(): return {"edge": existing, "body": body}
 	var edge := ctx.pick.board_edge(screen, body)
 	if not edge.is_empty(): return {"edge": ctx.model.whole_edge(edge), "body": body}     # a curve's piece means its whole edge (T282)
-	var face := ctx.model.face_at(body, hit.normal, hit.point)
+	var face := ctx.model.face_at(body, hit.normal, hit.point, hit.get("tri", -1))
 	return {"face": face, "body": body} if not face.is_empty() else {}
 
 
@@ -987,7 +987,7 @@ func _snap_stop(screen: Vector2) -> Dictionary:
 		if absf(denom) > 1e-5:
 			var t := (Vector3(hit.point) - a).dot(n) / denom
 			if t >= -0.01 and t <= length + 0.01:
-				var face := ctx.model.face_at(hit_body, hit.normal, hit.point)
+				var face := ctx.model.face_at(hit_body, hit.normal, hit.point, hit.get("tri", -1))
 				var q := a + along * clampf(t, 0.0, length)
 				var tris := ctx.model.face_triangles(face) if not face.is_empty() else PackedVector3Array()
 				for i in range(0, tris.size() - 2, 3):

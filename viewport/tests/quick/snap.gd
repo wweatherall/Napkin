@@ -3,7 +3,12 @@ extends RefCounted
 
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
+const Inference := preload("res://inference.gd")
 var harness: Harness
+
+class EveryBoard extends Inference:
+	func _drop_far_boards(_geom: Dictionary, _screen: Vector2) -> void: pass
+
 var m: Main:
 	get: return harness.m
 
@@ -30,6 +35,10 @@ func run() -> void:
 	var corner := m.snap(m.pick(corner_screen), corner_screen)
 	harness._ok("hovering near a corner still snaps to endpoint", corner.get("snap", "") == "endpoint" and corner["point"].is_equal_approx(Vector3(300, 200, 18)), corner)
 	await harness._drag_to(Vector3(300, 200, 18), 4)
+	_check_far_boards("")
+	m.cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	_check_far_boards(", orthogonal")
+	m.cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 	m.set_tool("push")
 	var push = m.tools["push"]
 	push.click(harness._screen_of(Vector3(150, 100, 18), Vector2.ZERO))
@@ -107,3 +116,18 @@ func run() -> void:
 		h_edge11_2x.get("snap", "") == "on edge", h_edge11_2x)
 	m.infer.line_scale = orig_scale
 	m.set_tool("rect")
+
+
+func _check_far_boards(view: String) -> void:
+	"""H810: skipping the boards away from the pointer changes no snap (probes/H810-near-the-pointer does the door)."""
+	var every := EveryBoard.new()
+	for k in ["cam", "world", "pres", "sel", "frames", "grid_enabled", "snap_held"]: every.set(k, m.infer.get(k))
+	var differ := []; var found := 0
+	for bid in m.pres.body_verts:
+		for v in m.pres.body_verts[bid]:
+			for r in [0.0, 0.9, 1.1, 4.0]:
+				var s: Vector2 = m.cam.unproject_position(Main.m2g(v)) + Vector2.from_angle(v.x + r) * Inference.snap_px * r
+				var was := every.point(s, "")
+				if not was.is_empty(): found += 1
+				if was != m.infer.point(s, ""): differ.append([s, was])
+	harness._ok("H810: only the boards near the pointer, the same snaps" + view, differ.is_empty() and found > 10, [found, differ.slice(0, 2)])
