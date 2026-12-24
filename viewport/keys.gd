@@ -8,15 +8,96 @@ extends Node
 ## `accepts_idle(ch, typed_so_far)`. Shift+T passes the hovered board to appearance.gd.
 ## Entry points: before_gui, press.
 
+const LeftHand := preload("res://left_hand.gd")
+
 var m                               # main.gd: tools, tool, measure, sel, set_tool, _menu, ...
 
 
 var appearance   # appearance.gd: turn_grain
 var _run_menu: Callable
+var _camera_rig
+var _held_phys := {}                # physical keycodes currently down (for held-across-action tracking)
+var _wasd_suppressed := {}          # W/A/S/D held across an action boundary; ignored until key-up
+var _was_wasd_mid := false
 
 
 func bind_menu(fn: Callable) -> void:
 	_run_menu = fn
+
+
+func bind_camera_rig(rig) -> void:
+	_camera_rig = rig
+
+
+func track_key_event(e: InputEventKey) -> void:
+	"""Track physical key press/release for held-across-action guards and immediate fly stop."""
+	var phys := LeftHand.physical_of(e)
+	if e.pressed:
+		if not e.echo:
+			_held_phys[phys] = true
+		if e.keycode in [KEY_META, KEY_CTRL] or e.meta_pressed:
+			if _camera_rig != null:
+				_camera_rig.stop_fly()
+	else:
+		_held_phys.erase(phys)
+		_wasd_suppressed.erase(phys)
+		if _camera_rig != null and LeftHand.is_fly_key(phys):
+			_camera_rig.set_fly_key(phys, false)
+
+
+func sync_action_boundary() -> void:
+	"""Suppress any W/A/S/D key already held when transitioning between idle and mid-action."""
+	var now_mid := is_wasd_mid_action()
+	if now_mid == _was_wasd_mid:
+		return
+	_was_wasd_mid = now_mid
+	if _camera_rig != null:
+		_camera_rig.stop_fly()
+	for fk in LeftHand.FLY_KEYS:
+		if _held_phys.has(fk):
+			_wasd_suppressed[fk] = true
+
+
+func is_wasd_mid_action() -> bool:
+	if not m.tools.has(m.tool):
+		return false
+	var t = m.tools[m.tool]
+	if m.tool in ["rect", "rotate"]:
+		return t.busy()
+	return t.in_gesture()
+
+
+func is_tool_mid_action() -> bool:
+	if not m.tools.has(m.tool):
+		return false
+	var t = m.tools[m.tool]
+	if m.tool in ["rect", "rotate"]:
+		return t.busy()
+	return t.in_gesture()
+
+
+func can_type_copy_count() -> bool:
+	"""Whether typing x right now starts a copy count (mid-move, mid-guide, or right after a copy)."""
+	if not m.tools.has(m.tool):
+		return false
+	var t = m.tools[m.tool]
+	if m.tool == "move":
+		if t.state.get("active", false) and not t.mirror:
+			return true
+		if t.last_oid != "" and m.doc != null:
+			var op: Dictionary = m.doc.op(t.last_oid)
+			return bool(op.get("copy", false))
+	if m.tool == "guide" and t.busy():
+		return true
+	return false
+
+
+func reset_held() -> void:
+	_held_phys.clear()
+	_wasd_suppressed.clear()
+	_was_wasd_mid = false
+	if _camera_rig != null:
+		_camera_rig.stop_fly()
 
 
 static func is_feedback_shortcut(e: InputEvent) -> bool:
@@ -48,6 +129,9 @@ func press(e: InputEventKey) -> void:
 	if is_feedback_shortcut(e):
 		if _run_menu.is_valid(): _run_menu.call("feedback")
 		return
+	if LeftHand.keys_enabled and not cmd and not e.alt_pressed:
+		if _press_left_hand(e):
+			return
 	var box = m.measure
 	match e.keycode:
 		KEY_ESCAPE:                        # cancel active input first, then go up from the current level
@@ -101,3 +185,74 @@ func press(e: InputEventKey) -> void:
 		KEY_U: m.menus.run("unique")
 		KEY_H: m.menus.run("unhide_all" if e.shift_pressed else "hide")
 		KEY_Z: if e.shift_pressed and not e.alt_pressed: _run_menu.call("zoom_fit")    # SketchUp's Zoom Extents (H787)
+
+
+func _press_left_hand(e: InputEventKey) -> bool:
+	"""Handle a non-modifier key press in left-hand mode. Returns true when consumed."""
+	var box = m.measure
+	var t = m.tools[m.tool]
+	var phys := LeftHand.physical_of(e)
+	var ch := char(e.unicode) if e.unicode > 0 else ""
+	# While the measurements box already has text, every character goes to it as today.
+	if box.vcb != "":
+		return false
+	# Special keys (Esc, Enter, Delete, Backspace, Tab, Space, arrows) stay unchanged.
+	if e.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_DELETE, KEY_BACKSPACE, KEY_TAB, KEY_SPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
+		return false
+	sync_action_boundary()
+	var place := LeftHand.place_of(phys)
+	var wasd_mid := is_wasd_mid_action()
+	var tool_mid := is_tool_mid_action()
+	# W, A, S, D: lock mid-action, fly when idle.
+	if LeftHand.is_fly_key(phys):
+		if _wasd_suppressed.has(phys):
+			return true
+		if wasd_mid:
+			if place.has("lock_key"):
+				t.key(LeftHand.make_translated_event(e, int(place["lock_key"])))
+			return true
+		if _camera_rig != null:
+			_camera_rig.set_fly_key(phys, true)
+		return true
+	# Mid-action: value starters (digits, ., -, /, *) and x (in Move/Guide) win over tool places.
+	if tool_mid:
+		if ch != "" and t.busy() and t.accepts(ch):
+			if LeftHand.is_value_starter(ch) or (ch.to_lower() == "x" and can_type_copy_count()):
+				box.type_char(ch)
+				return true
+		if not place.is_empty():
+			if m.tool == "push" and place.get("id", "") == "guide" and not e.shift_pressed and t.can_tape():
+				m.begin_pull_tape()
+				return true
+			if LeftHand.can_tool_take_again(m.tool, place):
+				t.key(LeftHand.make_translated_event(e, int(place["legacy_key"])))
+				return true
+			# Faint key mid-action: do nothing so we don't accidentally drop the action.
+			return true
+		return false
+	# Idle: x just after a copy (while it can be retyped) starts a copy count.
+	if ch.to_lower() == "x" and can_type_copy_count():
+		box.type_char(ch)
+		return true
+	if place.is_empty():
+		return false
+	if e.shift_pressed:
+		match place.get("shift_kind", ""):
+			"turn_grain":
+				appearance.turn_grain(m.sel.hover_body)
+			"zoom_fit":
+				_run_menu.call("zoom_fit")
+			"unhide_all":
+				_run_menu.call("unhide_all")
+		return true
+	match place.get("kind", ""):
+		"tool":
+			if LeftHand.can_tool_take_again(m.tool, place):
+				t.key(LeftHand.make_translated_event(e, int(place["legacy_key"])))
+			else:
+				m.set_tool(place["id"], true)
+		"solid":
+			_run_menu.call("solid")
+		"hide":
+			_run_menu.call("hide")
+	return true

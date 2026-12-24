@@ -45,7 +45,7 @@ One subject per decision; the Decisions column is generated.
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108, I143 |
-| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, U05, W10, W11, W12, W14 |
+| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, U05, W10, W11, W12, W14 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09, W15 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, D05, D06, I106, P06 |
@@ -315,6 +315,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I114 | Right-click in the view opens a menu: a right press and release with no motion between ... | Active |
 | I148 | Properties of a row, group or mirrored pair list what was done to one board alone, unde... | Active |
 | I149 | Tie chains show only for the board you are on: selected or under the pointer, on either... | Active |
+| I151 | Left-hand keys mode: keys are physical places, not letters, with two labelled exceptions | Active |
 | U05 | The toolbar shows icons, not words, for density; each tooltip gives the tool's name and... | Active |
 | W10 | Lighting toned down (filmic tone mapping, lower sun and ambient). | Active |
 | W11 | Highlights and drafts that lie on a face are drawn with a small depth bias in their sha... | Active |
@@ -530,7 +531,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T553 | After the door: one way to convert a row | Parked |
 | T563 | Explore with William: link any size of one part to any size of another through a formul... | Open |
 | T568 | Say so when a board lies almost wholly inside another one | Open |
-| T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | On the board (H799, H800) |
+| T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | On the board (H800) |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
 
 ## Tunables
@@ -554,6 +555,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | EDGE_PT | `8.0` | Line/grid snap radius on screen, points. | viewport/preferences.gd | I18 | Preferences |
 | EDGE_TAPER | `Vector3(0.5, 1.0, 6.0)` | Board edges' width at far distance, as a fraction of full width; near and far in metres from the camera | viewport/presenter.gd | T395 | Code |
 | FIT_PAUSE_DEG | `2.0` | Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face | worker/plane_fit.py | I76 | Code |
+| FLY_SPEED | `0.8` | Camera flying speed with WASD as a fraction of camera distance per second. | viewport/preferences.gd | T569 | Preferences |
 | GRID | `10.0` | Grid snap step in millimetres. Its built-in value follows the displayed grid. | viewport/preferences.gd | I03, I03b | Preferences |
 | Grid fade | `Vector2(dist * 1.5 + 0.5, dist * 3.5 + 1.5)` | Where the grid starts and finishes fading out. | viewport/camera_rig.gd | W12 | Code |
 | GRID_CATCH | `1.0 / 3.0` | How close, as a fraction of the grid step, a point must be to a grid line to snap to it. | viewport/inference.gd | T393 | Code |
@@ -564,6 +566,8 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | IDLE_SAVE_S | `0.25` | Seconds of quiet before the worker autosaves. | worker/serve.py | A24 | `SERVE_IDLE_SAVE_S` environment variable |
 | INFER_DEG | `8.0` | Drag within this many degrees of an axis's on-screen direction to stick to it. | viewport/preferences.gd | I18 | Preferences |
 | LEAD | `0.10` | Seconds of look-ahead; cancels overshoot from the smoothing. | viewport/waves.gd | W09 | Code |
+| left_hand.keys | `false` | Left-hand keys: tools under the left hand, WASD to fly the camera. | viewport/preferences.gd | T569 | Preferences |
+| left_hand.overlay | `true` | Show the keys over the view. | viewport/preferences.gd | T569 | Preferences |
 | LINE_PX | `1.5` | Width of board edges, outlines and previews, in points (doubled on a Retina screen). | viewport/presenter.gd | W12 | Code |
 | MISMATCH_TOLERANCE_MM | `0.01` | Maximum difference in each board bounding box coordinate or typed length before the viewport records a mismatch. | viewport/mismatch_log.gd | T227 | Code |
 | OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin takes FreeCAD's version and moves its own actions to a branch of the history. | viewport/save_prompts.gd | A36, H640 | Code |

@@ -15,6 +15,7 @@ const Grid := preload("res://grid.gd")
 const Palette := preload("res://palette.gd")
 const ModelFiles := preload("res://model_files.gd")
 const PreferencesWindow := preload("res://preferences_window.gd")
+const LeftHand := preload("res://left_hand.gd")
 
 const PREFERENCES_PATH := "user://preferences.json"
 const PREFERENCES_KEY := KEY_MASK_META | KEY_COMMA
@@ -88,6 +89,7 @@ func _apply_preferences(values: Dictionary) -> void:
 	if t.has("ARC_TANGENT_PT"): Tool.arc_tangent_pt = float(t["ARC_TANGENT_PT"])
 	if t.has("TRACKPAD_PX"): m.camera_rig.trackpad_px = float(t["TRACKPAD_PX"])
 	if t.has("ZOOM_STEP"): m.camera_rig.zoom_step = float(t["ZOOM_STEP"])
+	if t.has("FLY_SPEED"): m.camera_rig.fly_speed = float(t["FLY_SPEED"])
 	if t.has("TOOLBAR_ICON_PT") and m.ui != null: m.ui.set_icon_px(int(t["TOOLBAR_ICON_PT"]))
 	if t.has("TIE_LOCK_MS"): Ties.lock_ms = int(t["TIE_LOCK_MS"])
 	if t.has("TIE_CRUMBLE_MS"): Ties.crumble_ms = int(t["TIE_CRUMBLE_MS"])
@@ -98,6 +100,14 @@ func _apply_preferences(values: Dictionary) -> void:
 			if Ties.switches.has(k): Ties.switches[k] = values["ties"][k]
 	if typeof(values.get("trim")) == TYPE_DICTIONARY and m.menus != null:
 		m.menus.trim_panel_seconds = float(values["trim"].get("panel_seconds", 8.0))
+	if typeof(values.get("left_hand")) == TYPE_DICTIONARY:
+		var lh: Dictionary = values["left_hand"]
+		if lh.has("keys"): LeftHand.keys_enabled = bool(lh["keys"])
+		if lh.has("overlay"): LeftHand.overlay_enabled = bool(lh["overlay"])
+		if not LeftHand.keys_enabled and m != null and m.camera_rig != null:
+			m.camera_rig.stop_fly()
+		if m != null and m.has_method("refresh_left_hand"):
+			m.refresh_left_hand()
 	if typeof(values.get("colours")) == TYPE_DICTIONARY:
 		Palette.apply(values["colours"])
 		if m != null and m.has_method("apply_palette"):
@@ -133,6 +143,10 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 			parts.append("%s %s" % [k, "on" if Ties.switches.get(k.substr(5), false) else "off"])
 		elif k == "trim.panel_seconds":
 			parts.append("trim panel %s s" % Preferences.format_num(m.menus.trim_panel_seconds))
+		elif k == "left_hand.keys":
+			parts.append("left-hand keys %s" % ("on" if LeftHand.keys_enabled else "off"))
+		elif k == "left_hand.overlay":
+			parts.append("key overlay %s" % ("on" if LeftHand.overlay_enabled else "off"))
 		elif k.begins_with("colours."):
 			parts.append(k.substr(8))
 		elif k == "units.hyphens":
@@ -159,6 +173,7 @@ func _live_tuning(key: String) -> float:
 		"ARC_TANGENT_PT": return Tool.arc_tangent_pt
 		"TRACKPAD_PX": return m.camera_rig.trackpad_px
 		"ZOOM_STEP": return m.camera_rig.zoom_step
+		"FLY_SPEED": return m.camera_rig.fly_speed
 		"TOOLBAR_ICON_PT": return float(m.ui.icon_px)
 		"TIE_LOCK_MS": return float(Ties.lock_ms)
 		"TIE_CRUMBLE_MS": return float(Ties.crumble_ms)

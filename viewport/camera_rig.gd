@@ -23,6 +23,11 @@ var panning := false
 
 const TRACKPAD_PX := PreferenceDefaults["TRACKPAD_PX"]
 var trackpad_px := TRACKPAD_PX
+const FLY_SPEED := PreferenceDefaults["FLY_SPEED"]
+const TURN_SPEED_DEG := 90.0
+const FLY_MIN_SPEED := 0.25
+var fly_speed := FLY_SPEED
+var _held_fly := {}                  # physical keycode (W/A/S/D) -> true
 
 const ZOOM_STEP := PreferenceDefaults["ZOOM_STEP"]
 const ZOOM_MAX_STEPS := 3.0  # tunable: One scroll event never zooms more than this many notches. (I30)
@@ -97,6 +102,56 @@ func fit_opened() -> void:
 	if not _fit_pending: return
 	_fit_pending = false
 	zoom_to_fit(true)
+
+
+func set_fly_key(phys: int, down: bool) -> void:
+	if down:
+		_held_fly[phys] = true
+	else:
+		_held_fly.erase(phys)
+
+
+func stop_fly() -> void:
+	_held_fly.clear()
+
+
+func is_flying() -> bool:
+	return not _held_fly.is_empty()
+
+
+func step_fly(delta: float, shift: bool) -> bool:
+	"""Level camera flight (WASD) or vertical/orbit turn (Shift+WASD). Moves target with camera so tilt & dist hold."""
+	if _held_fly.is_empty() or delta <= 0.0:
+		return false
+	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	var speed := maxf(dist * fly_speed, FLY_MIN_SPEED)
+	var moved := false
+	if shift:
+		var up := 0.0
+		if _held_fly.has(KEY_W): up += 1.0
+		if _held_fly.has(KEY_S): up -= 1.0
+		if up != 0.0:
+			target.y += up * speed * delta
+			moved = true
+		var turn := 0.0
+		if _held_fly.has(KEY_D): turn -= 1.0      # D turns the same way as dragging right (yaw -= rel.x)
+		if _held_fly.has(KEY_A): turn += 1.0
+		if turn != 0.0:
+			yaw += turn * deg_to_rad(TURN_SPEED_DEG) * delta
+			moved = true
+	else:
+		var move := Vector3.ZERO
+		if _held_fly.has(KEY_W): move += fwd
+		if _held_fly.has(KEY_S): move -= fwd
+		if _held_fly.has(KEY_D): move += right
+		if _held_fly.has(KEY_A): move -= right
+		if move.length_squared() > 0.0:
+			target += move.normalized() * speed * delta
+			moved = true
+	if moved:
+		update_camera()
+	return moved
 
 
 func handle_input(e: InputEvent) -> bool:

@@ -16,6 +16,8 @@ const ModelHistoryPanel := preload("res://model_history_panel.gd")
 const PropertyPanel := preload("res://property_panel.gd")
 const MeasureBox := preload("res://measure_box.gd")
 const Keys := preload("res://keys.gd")
+const LeftHand := preload("res://left_hand.gd")
+const KeyOverlay := preload("res://key_overlay.gd")
 
 var m                                # main.gd: scene, tool registry and commands
 var _document: Document
@@ -32,6 +34,7 @@ var _toolbar_trailing: Array[Control] = []
 var _status: PanelContainer
 var _toolbar_note: PanelContainer
 var _toolbar_note_text: Label
+var key_overlay
 var variant_arrows := {}      # tool id -> its down-arrow button (T290)
 var _variant_menu: PopupMenu  # the one menu every arrow opens
 var solid_button: Button      # the toolbar's Solid button (H355): runs the last picked solid operation
@@ -999,6 +1002,12 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	m.ui_badge.visible = false
 	root.add_child(m.ui_badge)
 	_make_history(document, restore_history, measure.format_length, amber, affected, picture, tip)
+	key_overlay = KeyOverlay.new()
+	key_overlay.bind_main(m)
+	root.add_child(key_overlay)
+	_status.item_rect_changed.connect(_place_key_overlay)
+	root.resized.connect(_place_key_overlay)
+	_place_key_overlay()
 	properties_panel.history_steps_changed.connect(model_history_panel.set_related_steps)
 	properties_panel.history_step_hovered.connect(model_history_panel.outline_steps)
 	update_toggles()
@@ -1065,6 +1074,28 @@ func _dock_history() -> void:
 	_place_history()
 	_place_level_trail()
 	_place_toolbar_hint()
+	_place_key_overlay()
+
+
+func _place_key_overlay() -> void:
+	if key_overlay == null or _status == null or root == null: return
+	var left_pad := 12.0
+	if model_history_panel != null and model_history_panel.visible and not model_history_panel.dock_right:
+		left_pad += model_history_panel.width()
+	elif model_history_rail != null and model_history_rail.visible and not model_history_panel.dock_right:
+		left_pad += model_history_rail.size.x
+	var st_top := _status.position.y if _status.position.y > 0.0 else (root.size.y - _status.size.y)
+	key_overlay.position = Vector2(left_pad, maxf(0.0, st_top - key_overlay.TOTAL_H - 10.0))
+	key_overlay.update_visibility_and_redraw()
+
+
+func update_tool_tips() -> void:
+	"""Refresh toolbar tooltips from LeftHand when left-hand mode changes or the keyboard layout changes."""
+	if m == null: return
+	for id in tool_buttons:
+		var t: Dictionary = m.tool_info.get(id, {})
+		if not t.is_empty():
+			tool_buttons[id].tooltip_text = LeftHand.tool_tip(t)
 
 
 func bind_level_trail(trail: Control) -> void:

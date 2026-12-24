@@ -73,6 +73,7 @@ func _init() -> void:
 	_test_half_written_and_bad_json()
 	_test_deleted_while_running()
 	_test_hyphen_preferences()
+	_test_left_hand_preferences()
 	_test_changed_on_disk()
 	_test_write_defaults()
 	_test_units_validation()
@@ -212,6 +213,19 @@ func _test_half_written_and_bad_json() -> void:
 	var fresh_bad := fresh.load_from(p)
 	check("bad JSON on first load keeps defaults", fresh_bad["values"] == Preferences.DEFAULTS)
 	check("bad JSON on first load has one problem", fresh_bad["problems"].size() == 1)
+
+
+func _test_left_hand_preferences() -> void:
+	var prefs := Preferences.new()
+	var p := tmp_dir.path_join("left_hand.json")
+	write_text(p, "{\"left_hand\": {\"keys\": true, \"overlay\": false}, \"tuning\": {\"FLY_SPEED\": 1.5}}\n")
+	var r := prefs.load_from(p)
+	check("left_hand prefs load", r["problems"].is_empty() and r["values"]["left_hand"]["keys"] == true
+		and r["values"]["left_hand"]["overlay"] == false and is_equal_approx(r["values"]["tuning"]["FLY_SPEED"], 1.5))
+	check("left_hand changed flags", r["changed"].has("left_hand.keys") and r["changed"].has("left_hand.overlay") and r["changed"].has("FLY_SPEED"))
+	write_text(p, "{\"left_hand\": {\"keys\": \"yes\"}}\n")
+	r = prefs.load_from(p)
+	check("bad left_hand keys keeps last good and says why", r["values"]["left_hand"]["keys"] == true and r["problems"].size() == 1)
 
 
 func _test_hyphen_preferences() -> void:

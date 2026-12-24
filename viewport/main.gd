@@ -24,6 +24,7 @@ const ModelFiles := preload("res://model_files.gd")
 const Units := preload("res://units.gd")
 const ProfileLibrary := preload("res://profile_library.gd")
 const Tool := preload("res://tools/tool.gd")
+const LeftHand := preload("res://left_hand.gd")
 
 # ---------------- state ----------------
 # The model's actions and their sync with FreeCAD live in the document controller (document.gd, A31, T39): callers
@@ -481,6 +482,9 @@ func _make_tools() -> void:
 	infer.pres = pres
 	infer.sel = sel
 	infer.grid_enabled = func() -> bool: return grid_snap
+	infer.snap_held = func() -> bool:
+		if LeftHand.keys_enabled and keys != null and not keys.is_wasd_mid_action(): return false
+		return Input.is_key_pressed(Inference.NO_SNAP_KEY)
 	tool_ctx = _make_tool_context()
 	var registry = load("res://tool_registry.gd")
 	tool_list = registry.found()
@@ -534,6 +538,11 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 
 func _hint_of(id: String) -> String:
 	"""The tool's hint, and the key that holds snapping off (T393)."""
+	if LeftHand.keys_enabled:
+		var lbl := LeftHand.key_label_for_tool(id)
+		var base: String = tools[id].hint()
+		if lbl != "": base += "  ·  [%s]" % lbl
+		return base + "  ·  WASD: fly / lock  ·  hold J: no snapping"
 	return tools[id].hint() + "  ·  hold J: no snapping"
 
 
@@ -869,6 +878,30 @@ func _on_answered(resp: Dictionary) -> void:
 
 # ---------------- the frame & rejections (rejections.gd) ----------------
 var rejections := Rejections.new(doc, pres.waves)
+var _layout_poll_t := 0.0
+
+
+func _fly_blocked() -> bool:
+	if feedback != null and feedback.is_open(): return true
+	if ui != null and ui.profile_editor != null and ui.profile_editor.visible: return true
+	if live_prefs != null and live_prefs._window != null and is_instance_valid(live_prefs._window) and live_prefs._window.visible and live_prefs._window.has_focus(): return true
+	var vp := get_viewport()
+	if vp != null:
+		var fo := vp.gui_get_focus_owner()
+		if fo is LineEdit or fo is TextEdit: return true
+	return false
+
+
+func refresh_left_hand() -> void:
+	LeftHand.refresh_layout()
+	if ui != null:
+		ui.update_tool_tips()
+		if ui.key_overlay != null:
+			ui.key_overlay.update_visibility_and_redraw()
+	if menus != null:
+		menus.update_tool_labels()
+	if ui_hint != null and tools.has(tool):
+		ui_hint.text = _hint_of(tool)
 
 
 func _process(delta: float) -> void:
@@ -881,6 +914,22 @@ func _process(delta: float) -> void:
 			r["_released"] = true
 			client.dispatch_reply(r)
 	pres.step_waves(delta)
+	if LeftHand.keys_enabled:
+		_layout_poll_t += delta
+		if _layout_poll_t >= 0.5:
+			_layout_poll_t = 0.0
+			if LeftHand.refresh_layout():
+				refresh_left_hand()
+		if camera_rig.is_flying():
+			if _fly_blocked():
+				camera_rig.stop_fly()
+			else:
+				var shift_down: bool = Input.is_key_pressed(KEY_SHIFT) or (ui.key_overlay != null and ui.key_overlay.pressed_special.has("shift"))
+				camera_rig.step_fly(delta, shift_down)
+		if ui != null and ui.key_overlay != null:
+			ui.key_overlay.update_visibility_and_redraw()
+	elif camera_rig.is_flying():
+		camera_rig.stop_fly()
 
 
 func _hold_recorded_reply(resp: Dictionary) -> bool:
@@ -917,6 +966,13 @@ func _exit_tree() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		prompts.request_close()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT]:
+		if keys != null: keys.reset_held()
+		if camera_rig != null: camera_rig.stop_fly()
+		if ui != null and ui.key_overlay != null: ui.key_overlay.clear_pressed()
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN]:
+		if LeftHand.keys_enabled and LeftHand.refresh_layout():
+			refresh_left_hand()
 
 
 # ---------------- model files (model_files.gd, T8) ----------------
@@ -1037,13 +1093,33 @@ func _make_keys() -> void:
 	keys.m = self
 	keys.appearance = appearance
 	keys.bind_menu(menus.run)
+	keys.bind_camera_rig(camera_rig)
 	add_child(keys)
+
+
+func _sync_overlay_key(e: InputEventKey) -> void:
+	if ui == null or ui.key_overlay == null: return
+	var phys := LeftHand.physical_of(e)
+	if LeftHand.place_of(phys).is_empty() == false:
+		ui.key_overlay.set_key_pressed(phys, e.pressed)
+	match e.keycode:
+		KEY_SHIFT: ui.key_overlay.set_special_pressed("shift", e.pressed)
+		KEY_ALT: ui.key_overlay.set_special_pressed("option", e.pressed)
+		KEY_CTRL: ui.key_overlay.set_special_pressed("ctrl", e.pressed)
+		KEY_META: ui.key_overlay.set_special_pressed("cmd", e.pressed)
+		KEY_TAB: ui.key_overlay.set_special_pressed("tab", e.pressed)
+		KEY_SPACE: ui.key_overlay.set_special_pressed("space", e.pressed)
 
 
 func _input(e: InputEvent) -> void:
 	if fx_test and e.device != TEST_GESTURE_DEVICE and (e is InputEventPanGesture or e is InputEventMagnifyGesture):
 		get_viewport().set_input_as_handled()
 		return
+	if e is InputEventKey:
+		if keys != null:
+			if e.pressed: keys.sync_action_boundary()
+			keys.track_key_event(e)
+		_sync_overlay_key(e)
 	feedback.record_input(e)
 	if feedback.is_open(): return
 	if keys.before_gui(e): get_viewport().set_input_as_handled()     # Tab / Option in Push/Pull (I40)
@@ -1097,10 +1173,16 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			tools[tool].release(e.position)
 			measure.update()
+		if keys != null: keys.sync_action_boundary()
 	elif e is InputEventMouseMotion:
 		tool_move(e.position)
-	elif e is InputEventKey and e.pressed and not e.echo:
-		keys.press(e)
+	elif e is InputEventKey:
+		if keys != null:
+			if e.pressed: keys.sync_action_boundary()
+			keys.track_key_event(e)
+		_sync_overlay_key(e)
+		if e.pressed and not e.echo:
+			keys.press(e)
 	tool_ctx.document._send_queued()
 
 

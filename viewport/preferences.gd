@@ -47,6 +47,11 @@ const DEFAULTS := {
 	"trim": {
 		"panel_seconds": 8.0,  # tunable [trim.panel_seconds; Preferences]: After Trim cuts clicked boards, how long its Cutter / Loses material panel stays up for changes (counted while the pointer is off it) before it fades. (I128, I129)
 	},
+	# group: Left hand
+	"left_hand": {
+		"keys": false,  # tunable [left_hand.keys; Preferences]: Left-hand keys: tools under the left hand, WASD to fly the camera. (T569)
+		"overlay": true,  # tunable [left_hand.overlay; Preferences]: Show the keys over the view. (T569)
+	},
 	# group: Colours
 	"colours": {},  # colour overrides (key -> "#RRGGBBAA"), validated against Palette.ENTRIES (H728)
 	# group: Snapping
@@ -70,6 +75,8 @@ const DEFAULTS := {
 		"TIE_CRUMBLE_MS": 450,  # tunable [TIE_CRUMBLE_MS; Preferences]: Milliseconds the tie crumbles when removed. (I86)
 		# group: Axes
 		"AXIS_GAP_FRAC": 0.15,  # tunable [AXIS_GAP_FRAC; Preferences]: Width of each negative-axis gap as a fraction of its grid step. Zero draws solid axes. (T327)
+		# group: Left hand
+		"FLY_SPEED": 0.8,  # tunable [FLY_SPEED; Preferences]: Camera flying speed with WASD as a fraction of camera distance per second. (T569)
 	},
 }
 
@@ -89,6 +96,7 @@ const RANGES := {
 	"TIE_LOCK_MS": {"min": 50, "max": 1000, "int": true},
 	"TIE_CRUMBLE_MS": {"min": 50, "max": 2000, "int": true},
 	"AXIS_GAP_FRAC": {"min": 0, "max": 0.5, "int": false},   # H450: 0 = solid axes; 0.5 = half of each step gone
+	"FLY_SPEED": {"min": 0.1, "max": 3.0, "int": false},
 }
 
 # Old pixel keys, read as pixels / line_scale (H668, H682). TOOLBAR_ICON_PX was already points (the interface scales by
@@ -157,7 +165,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 	var data: Dictionary = json.data
 	var problems: Array[String] = []
 	for k in data:
-		if k != "units" and k != "tuning" and k != "slicers" and k != "ties" and k != "trim" and k != "colours":
+		if k != "units" and k != "tuning" and k != "slicers" and k != "ties" and k != "trim" and k != "left_hand" and k != "colours":
 			problems.append("preferences.json: unknown section %s" % str(k))
 
 	var prev_units: Dictionary = _values["units"]
@@ -291,6 +299,25 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 					problems.append(checked["problem"])
 					next_trim[k] = prev_trim[k]
 
+	var prev_left_hand: Dictionary = _values["left_hand"]
+	var next_left_hand: Dictionary = DEFAULTS["left_hand"].duplicate()
+	if data.has("left_hand"):
+		if typeof(data["left_hand"]) != TYPE_DICTIONARY:
+			problems.append("preferences.json: left_hand must be an object (got %s)" % _fmt_value(data["left_hand"]))
+			next_left_hand = prev_left_hand.duplicate()
+		else:
+			for k in data["left_hand"]:
+				if not DEFAULTS["left_hand"].has(k):
+					problems.append("preferences.json: unknown left_hand setting %s" % str(k))
+			for k in DEFAULTS["left_hand"]:
+				if not data["left_hand"].has(k): continue
+				var v = data["left_hand"][k]
+				if typeof(v) == TYPE_BOOL:
+					next_left_hand[k] = v
+				else:
+					problems.append("preferences.json: left_hand %s must be true or false (got %s)" % [k, _fmt_value(v)])
+					next_left_hand[k] = prev_left_hand[k]
+
 	var prev_colours: Dictionary = _values.get("colours", {})
 	var next_colours := {}
 	if data.has("colours"):
@@ -319,6 +346,9 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 	for k in DEFAULTS["trim"]:
 		if _tuning_differs(k, prev_trim[k], next_trim[k]):
 			changed.append("trim." + k)
+	for k in DEFAULTS["left_hand"]:
+		if prev_left_hand[k] != next_left_hand[k]:
+			changed.append("left_hand." + k)
 	for k in DEFAULTS["ties"]:
 		if prev_ties[k] != next_ties[k]:
 			changed.append("ties." + k)
@@ -333,7 +363,7 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 		if _tuning_differs(k, prev_tuning[k], next_tuning[k]):
 			changed.append(k)
 
-	_values = {"slicers": next_slicers, "units": next_units, "tuning": next_tuning, "ties": next_ties, "trim": next_trim, "colours": next_colours}
+	_values = {"slicers": next_slicers, "units": next_units, "tuning": next_tuning, "ties": next_ties, "trim": next_trim, "left_hand": next_left_hand, "colours": next_colours}
 	return {
 		"values": _values.duplicate(true),
 		"problems": problems,
@@ -495,6 +525,7 @@ func write_defaults(path: String) -> Error:
 		"tuning": ordered_tuning,
 		"ties": ordered_ties,
 		"trim": _values["trim"].duplicate(),
+		"left_hand": _values["left_hand"].duplicate(),
 		"colours": _values.get("colours", {}).duplicate(),
 	}
 	var text := JSON.stringify(payload, "  ", false)

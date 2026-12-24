@@ -12,6 +12,7 @@ const Palette := preload("res://palette.gd")
 const Geo := preload("res://tool_geometry.gd")
 const TrimPanel := preload("res://trim_panel.gd")
 const Ties := preload("res://ties.gd")
+const LeftHand := preload("res://left_hand.gd")
 const SOLID_TOOLS := ["Union", "Subtract", "Intersect", "Trim"]   # one list: the menu bar and the toolbar button (H355)
 const GROUP_ACTIONS := [
 	["Group (⌘G)", "assemble", "group_block_reason", "Group the selected boards (⌘G)"],
@@ -416,6 +417,17 @@ func _update_solid_menu() -> void:
 	for i in NativeMenu.get_item_count(_solid_menu):
 		NativeMenu.set_item_disabled(_solid_menu, i, disabled)
 	m.ui.update_solid_button(not disabled)
+
+
+func update_tool_labels() -> void:
+	"""Refresh Tools menu item labels when left-hand mode or keyboard layout changes."""
+	if not menus.has("Tools"): return
+	var rid: RID = menus["Tools"]
+	if not rid.is_valid(): return
+	for i in NativeMenu.get_item_count(rid):
+		var tag := str(NativeMenu.get_item_tag(rid, i))
+		if m.tool_info.has(tag):
+			NativeMenu.set_item_text(rid, i, LeftHand.menu_label(m.tool_info[tag]))
 
 
 func solid_ready() -> bool:
