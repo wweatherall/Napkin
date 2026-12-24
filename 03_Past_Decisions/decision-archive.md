@@ -646,6 +646,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T567 | On a part's drawing sheet the end view is upside down against the front view, and the v... | Done |
 | T571 | Napkin freezes for about 3 seconds a frame near a board with a curved side and drawings... | Done |
 | T572 | Frame rate on screen (a preference) and in every feedback bundle, with what the slow fr... | Done |
+| T573 | Shift+A and Shift+D turn the view the wrong way round; a drawing made of lines stays be... | Done |
 
 ## Details
 
