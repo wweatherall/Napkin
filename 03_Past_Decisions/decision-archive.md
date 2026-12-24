@@ -650,6 +650,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T574 | The grid on a curved face: round a full cylinder an even number of steps, pi*r to d; on... | Done |
 | T575 | Draw on a curved face: a circle or any flat drawing lies on the plane touching the face... | Done |
 | T576 | Closing a curve is hard: nothing pulls the pointer to its start (William, 2026-12-24); ... | Done |
+| T577 | Astra's looks (William, 2026-12-24): carved shading on mouldings, quieter axes, an empt... | Done |
 
 ## Details
 
