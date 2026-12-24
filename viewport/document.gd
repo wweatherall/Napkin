@@ -77,7 +77,7 @@ var answer_seq := 0                 # the desired state number of the sync answe
 var seq: int:                       # the latest desired state's number (requests.gd numbers it)
 	get: return requests.seq
 var last_sync_ms := 0
-var defer_sync_reply: Callable      # recording only: hold a reply until its elapsed time is visible on film (main.gd)
+var defer_sync_reply: Callable      # hold a reply: a recording until its elapsed time is visible on film (main.gd), a check until it has looked (tests/held_answer.gd)
 var undo_floor := 0                 # ops before this came from a file FreeCAD has since edited
 var scrub_run_start := -1           # U06: where this visit's Board history clicks began in `ops` (-1: none since the last leave)
 var confirmed_ids := {}             # op ids FreeCAD has already confirmed

@@ -82,7 +82,7 @@ func run() -> void:
 	m.set_tool("push")
 	await harness._drag_to(Vector3(350, 100, 0), 8); await harness._press()
 	await harness._drag_to(Vector3(350, 120, 0), 10)
-	m.doc.test_delay_ms = int(1000 * harness._test_slack)
+	harness.held.hold()
 	await harness._type("40\n")
 	await harness._frames(2)
 	var op: Dictionary = m.doc.ops.back()
@@ -92,7 +92,7 @@ func run() -> void:
 		and typeof(op.get("ties")) == TYPE_DICTIONARY and op.ties == Ties.op_switches(), op)
 	harness._ok("its ties show on the draft before FreeCAD answers (G01)",
 		drafted == ["fit>%s" % b1, "fit>%s" % b2, "follow>%s" % b1], drafted)
-	m.doc.test_delay_ms = 0
+	harness.held.let_go()
 	await harness._wait_wave()
 	var live := _pairs(m.pres.ties.live_ties(), rail)
 	harness._ok("FreeCAD's ties are the ones the draft showed (P21)", live == drafted and m.pres.ties.draft_count() == 0,

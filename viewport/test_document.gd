@@ -4,6 +4,7 @@ extends SceneTree
 ## from ever reaching the screen: rapid edits, delayed and out-of-date answers, reconnects, model switches, undo.
 ## Run: Godot --headless --path viewport --script res://test_document.gd
 const FakeClient := preload("res://tests/fake_client.gd")
+const HeldAnswer := preload("res://tests/held_answer.gd")
 const WorkerData := preload("res://tests/worker_data.gd")
 const ModelFiles := preload("res://model_files.gd")
 const Document = preload("res://document.gd")
@@ -106,6 +107,28 @@ func _test_saved_during_recording_delay() -> void:
 	d.on_sync_reply(response)
 	check("releasing the recorded reply presents the step once",
 		d.model_history_tree.saved_node() == step.id and seen.answered.size() == 1 and not d.requests.in_flight)
+
+
+func _test_held_answer() -> void:
+	"""H812: a check holds FreeCAD's answer until it has looked; nothing that waits for the sync may hang on it."""
+	for why in ["let go", "closing", "a FreeCAD save", "a lost link"]:
+		var t := make()
+		var d: Document = t[0]
+		var seen: Dictionary = t[2]
+		d.opened = true
+		var held := HeldAnswer.new(d, d.on_sync_reply)
+		held.hold()
+		var step := d.add_op("rect", {})
+		d.on_sync_reply(reply(d, [step.id], d.seq))
+		held.tick()
+		var kept: bool = seen.answered.is_empty() and d.requests.in_flight
+		match why:
+			"let go": held.let_go()
+			"closing": d.begin_close()
+			"a FreeCAD save": d.on_outside_save(outside_save(d))
+			"a lost link": t[1].connected = false
+		held.tick()
+		check("a held answer waits, then is taken once: " + why, kept and seen.answered.size() == 1 and not d.requests.awaiting.has("sync"))
 
 
 func _test_add_op() -> void:
@@ -472,6 +495,7 @@ func _init() -> void:
 	hello_contracts = WorkerData.hello().get("op_contracts", {})
 	_test_add_op()
 	_test_saved_during_recording_delay()
+	_test_held_answer()
 
 	# --- identities survive undo, abandoned futures and a journal round trip ---
 	var ids_doc = make()[0]

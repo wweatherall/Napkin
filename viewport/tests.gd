@@ -15,6 +15,8 @@ var harness: Harness
 func run() -> void:
 	harness = load("res://tests/harness.gd").new()
 	harness.m = m
+	harness.held = Harness.HeldAnswer.new(m.doc, m.client.dispatch_reply)
+	m.files.model_resetting.connect(harness.held.let_go)
 	add_child(harness)
 	if not m.fx_test:
 		await _suite("model")

@@ -21,18 +21,18 @@ func run() -> void:
 	var b1 := harness.id("b1")
 	var b2 := harness.id("b2")
 
-	# 1. Make a fit with Push/Pull (with artificial worker delay to test draft-first G01)
+	# 1. Make a fit with Push/Pull, FreeCAD's answer held until the draft is checked (G01)
 	await harness._key(KEY_P)
 	await harness._drag_to(Vector3(100, 30, 10), 8)
 	await harness._press()
 	await harness._drag_to(Vector3(200, 30, 20), 10)
-	m.doc.test_delay_ms = int(1000 * harness._test_slack)   # under load two frames can outlast a short delay
+	harness.held.hold()
 	await harness._press()
 	await harness._frames(2)
 	harness._ok("drafts first: fitting b1 to b2 shows a draft tie chain before FreeCAD answers (G01)",
 		m.doc.ops.back().type == "fit" and m.pres.ties.draft_count() == 1 and m.pres.ties.visible_count() == 1,
 		[m.doc.ops.back(), m.pres.ties.draft_count(), m.pres.ties.visible_count()])
-	m.doc.test_delay_ms = 0
+	harness.held.let_go()
 	await harness._wait_wave()
 	harness._ok("confirmed fit promotes the draft tie to a live tie",
 		m.pres.ties.live_count() == 1 and m.pres.ties.draft_count() == 0,

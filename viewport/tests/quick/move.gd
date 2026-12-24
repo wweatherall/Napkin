@@ -524,7 +524,7 @@ func _test_fitted_board_moves() -> void:
 	await harness._drag_to(Vector3(107, 20, 40), 8)
 	await harness._press()
 	await harness._drag_to(Vector3(107, 0, 67.325), 10)
-	m.doc.test_delay_ms = int(1000 * harness._test_slack)   # under load two frames can outlast a short delay
+	harness.held.hold()
 	await harness._press()
 	await harness._frames(2)
 	var draft_tie_ready: bool = m.doc.ops.back().type == "fit" and m.pres.ties.draft_count() == 1
@@ -534,7 +534,7 @@ func _test_fitted_board_moves() -> void:
 	await harness._drag_to(Vector3(107, 0, 30), 6)
 	await harness._type("20\n")
 	var mv3_draft := _draft_bbox(b2)
-	m.doc.test_delay_ms = 0
+	harness.held.let_go()
 	await harness._wait_wave()
 	var mv3_actual := harness._bbox(b2)
 	harness._ok("moving a fitted board (draft tie) up 20 mm along its fit axis stretches/shortens its draft to match FreeCAD",

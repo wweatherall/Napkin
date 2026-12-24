@@ -4,6 +4,7 @@ extends Node
 const ModelFiles := preload("res://model_files.gd")
 const Main := preload("res://main.gd")
 const Inference := preload("res://inference.gd")
+const HeldAnswer := preload("res://tests/held_answer.gd")
 
 ## Godot Key constants commonly sent through _key / _key_state / _key_shift / _key_cmd (H617).
 ## Note: Godot uses KEY_ENTER (there is no KEY_RETURN).
@@ -45,9 +46,11 @@ var _frame_delay_every := 1
 var _frame_delay_tick := 0
 var _pending_input := []
 var _cursor_node: Node2D
+var held: HeldAnswer                 # FreeCAD's answer, kept until a check has looked at the draft (H812)
 
 
 func _process(_delta: float) -> void:
+	if held != null: held.tick()
 	if _frame_delay_ms > 0:
 		_frame_delay_tick += 1
 		if _frame_delay_tick % _frame_delay_every == 0:

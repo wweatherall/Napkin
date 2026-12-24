@@ -64,3 +64,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | builds/print-part | a wall hook built that way: the log, and what would have shortened it | its README |
 | builds/raised-panel-door | a four-panel door with all its joinery built that way: the log, what would have shortened it, joint and panel-room checkers | its README |
 | H818-follower | how fits, ties, stops, tapes and trims find a face again, loop and lag, against one proposed finder; whether one followed-first pass is possible on two doors | docs/proposals/follower.md |
+| H812-merge-replay | what the test selection would have chosen for past batch merges, and whether it would have missed a failure | H812's Result |

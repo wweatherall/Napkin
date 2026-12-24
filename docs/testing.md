@@ -76,7 +76,9 @@ batched Godot process, ~5.6 s; `--per-script` runs one process per script).
 ## Before a merge: the gate (P98)
 `tools/TEST_BEFORE_MERGING.sh` by day runs the parse check, the dense worker set plus the feature tests covering what
 the change touches (or the full feature suite when an unmapped file changes) and the quick viewport lanes, with
-`NAPKIN_SCENARIO_DEEP=1` only when `worker/test_scenario.py` covers a changed file. Failures listed in
+`NAPKIN_SCENARIO_DEEP=1` (the deep save checks) only when a changed file is one of the five that save and undo
+(`DEEP_SCENARIO_FILES` in `tools/test_scope.py`, P116) or the gate can't tell what changed. A batch merge names the
+commit it started from in `GATE_BASE`, so its gate can. Failures listed in
 `tests/known_failures.txt` with their Work list item pass; nothing else does. When only tools, hooks, docs or
 top-level guides changed, the quick test and the gate skip viewport, worker and full tests and run parse plus the
 `tools-*` feature tests. `--full` or `GATE_FULL=1` forces every test and the recorded suites; the deep scenario runs there only when a changed

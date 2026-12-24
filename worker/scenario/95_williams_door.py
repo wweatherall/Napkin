@@ -1,6 +1,8 @@
 """H719 (T498): replay William's five-panel door op by op and compare every board's volume and bounding box.
 
 Data lives in tests/door/william-five-panel-door.json (copied out of scratch; updated by tools/ADD_WILLIAMS_DOOR.py).
+Then step back through the door by undo, comparing every board with what was recorded for each step (H812): an undo
+that leaves a mirrored copy or a follower where the later step had put it shows here and in no other model.
 Expected-to-work entries (e.g. sb4 and sb6, waiting on H714) are reported as known failures until their expected
 boards are recorded. Once recorded, both the status and geometry are enforced in every gate run.
 """
@@ -130,6 +132,13 @@ def run(ctx):
 
             for entry in expected_by_step.get(i, ()):
                 _run_expected_entry(ctx, door, ops[:i], entry)
+
+        for i in range(len(steps) - 1, -1, -1):
+            name = f"back from step {i + 1}: {_op_label(ops[i])}"
+            with ctx.not_checking():      # the forward pass checked these states' invariants
+                how, _ = door.sync(ops[:i])
+            diffs = _compare_boards(steps[i - 1]["expected"]["boards"] if i else {}, _snapshot(door))
+            ctx.check(f"{name}: boards as recorded", not diffs, (how, diffs))
     finally:
         ctx.step_name = None
         door.close()

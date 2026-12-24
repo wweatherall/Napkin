@@ -150,6 +150,16 @@ with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTD
     finally:
         os.environ.pop("GATE_BASE", None)
     check("GATE_BASE not in this repo -> HEAD", got == [], got)
+    # The merge gates on a detached worktree (H713), where nothing but GATE_BASE says what changed (H812).
+    gate_wt = base / "gate-wt"
+    git(main, "worktree", "add", "-q", "--detach", str(gate_wt), "HEAD")
+    os.environ["GATE_BASE"] = first
+    try:
+        got = test_scope.changed_files(str(gate_wt))
+    finally:
+        os.environ.pop("GATE_BASE", None)
+    check("batch merge on a detached worktree, GATE_BASE -> its files", got == ["worker/foo.py"], got)
+    git(main, "worktree", "remove", "--force", str(gate_wt))
     git(main, "reset", "-q", "--hard", first)
     if saved_base:
         os.environ["GATE_BASE"] = saved_base
@@ -254,6 +264,11 @@ def build_repo(root):
               "worker/scenario/01_model.py"):
         (root / f).parent.mkdir(parents=True, exist_ok=True)
         (root / f).write_text("")
+    (root / "worker/test_known.py").write_text('CASES = "tests/shared_cases.json"\nGOLDEN = ROOT / "tests" / "golden"\n')
+    (root / "worker/scenario/01_model.py").write_text('read("tests/shared_cases.json", "tests/scenario_cost.json")\n')
+    (root / "worker/test_helper.py").write_text("# runner: none\n")
+    (root / "viewport/tests/quick").mkdir(parents=True)
+    (root / "viewport/tests/quick/draw.gd").write_text('read("res://tests/drawn.json")\n')
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -268,12 +283,25 @@ with tempfile.TemporaryDirectory() as tmp:
           and not sel("viewport/line.gdshader")["unmapped"]
           and not sel("viewport/icons/plans.svg")["unmapped"])
     check("select: a new worker module maps to its test file",
-          sel("worker/fresh.py")["tests"] == ["worker/test_fresh.py"], sel("worker/fresh.py"))
+          "worker/test_fresh.py" in sel("worker/fresh.py")["tests"] and not sel("worker/fresh.py")["unmapped"], sel("worker/fresh.py"))
+    check("select: a worker test nobody has traced runs for any worker change, a helper doesn't (H812)",
+          "worker/test_fresh.py" in sel("worker/known.py")["tests"] and "worker/test_helper.py" not in sel("worker/known.py")["tests"],
+          sel("worker/known.py"))
     check("select: a file named in a tools test maps to it (H499)",
           "tools/test_names.py" in sel("viewport/named.gd")["tests"] and "tools/test_names.py" in sel("viewport/tools/pick.gd")["tests"])
-    check("select: coverage maps a worker module", sel("worker/known.py")["tests"] == ["worker/test_known.py"])
-    check("select: a scenario model brings the deep scenario",
-          sel("worker/scenario/01_model.py") == {"tests": ["worker/test_scenario.py"], "unmapped": [], "deep": True})
+    check("select: coverage maps a worker module", "worker/test_known.py" in sel("worker/known.py")["tests"])
+    check("select: a scenario model brings the scenario, without the deep save checks (P116)",
+          sel("worker/scenario/01_model.py") == {"tests": ["worker/test_scenario.py"], "unmapped": [], "deep": False})
+    check("select: a save file brings the deep save checks (P116)", sel("worker/export.py")["deep"])
+    check("select: test data maps to every test that names it, a scenario model's through the scenario (H812)",
+          sel("tests/shared_cases.json") == {"tests": ["worker/test_known.py", "worker/test_scenario.py"], "unmapped": [], "deep": False},
+          sel("tests/shared_cases.json"))
+    check("select: test data in a folder of its own maps by the folder's name",
+          sel("tests/golden/sheet.svg")["tests"] == ["worker/test_known.py"], sel("tests/golden/sheet.svg"))
+    check("select: test data only the windows read needs no feature test, and isn't unmapped",
+          sel("viewport/tests/drawn.json") == {"tests": [], "unmapped": [], "deep": False}, sel("viewport/tests/drawn.json"))
+    check("select: the generated test records still need no test", sel("tests/scenario_cost.json")["tests"] == [])
+    check("select: test data no test names stays unmapped", sel("tests/orphan.json")["unmapped"] == ["tests/orphan.json"])
     check("select: an unmapped file is listed as unmapped and a tools file is not",
           sel("worker/lone.py", "tools/lanes.py", "docs/x.md")["unmapped"] == ["worker/lone.py"])
 

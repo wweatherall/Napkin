@@ -3,7 +3,7 @@
 """Classify whether a change needs full app tests or only tools tests (T151).
 
 Prints `tools` or `full` on the first line, followed by the files that decided it
-(one per line). Falls back to `full` whenever unsure (no base, detached HEAD,
+(one per line). Falls back to `full` whenever unsure (no base, a detached HEAD without GATE_BASE,
 git failure, or no changed files).
 """
 import fnmatch
@@ -102,11 +102,17 @@ def _is_worktree(root):
 
 
 def changed_files(root):
-    """Return list of changed file paths, or None if git state cannot be determined."""
+    """Return list of changed file paths, or None if git state cannot be determined.
+    A batch merge commits each job before its one gate, on a detached worktree (H713), so nothing there says what
+    changed: it names the commit it started from in GATE_BASE, which wins wherever this repo holds that commit
+    (a test's own temporary repo doesn't)."""
     wt = _is_worktree(root)
     if wt is None:
         return None
-    if wt:
+    named = os.environ.get("GATE_BASE")
+    if named and _git(root, "cat-file", "-e", named + "^{commit}").returncode == 0:
+        ref = named
+    elif wt:
         head_ref = _git(root, "symbolic-ref", "-q", "HEAD")
         if head_ref.returncode != 0:
             return None
@@ -115,12 +121,7 @@ def changed_files(root):
             return None
         ref = base.stdout.strip()
     else:
-        # A batch merge commits each job before its one gate, so HEAD shows nothing changed: it names the
-        # commit it started from in GATE_BASE.
-        # A test's own temporary repo doesn't hold that commit: there GATE_BASE is ignored.
-        ref = os.environ.get("GATE_BASE") or "HEAD"
-        if ref != "HEAD" and _git(root, "cat-file", "-e", ref + "^{commit}").returncode != 0:
-            ref = "HEAD"
+        ref = "HEAD"
     diff = _git(root, "diff", "--name-only", "--no-renames", "-z", ref)
     untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
     if diff.returncode != 0 or untracked.returncode != 0:
@@ -154,12 +155,51 @@ def is_viewport_asset(path):
     return False
 
 
+def data_readers(root, path, tests):
+    """The feature tests that read a test data file (H812), or None when no test names it (then it stays unmapped).
+    A test names the file without its ending or, for one in a folder of its own (tests/door/), that folder. A quick
+    section that reads it adds no feature test: the windows run every section whatever changed."""
+    folder, _, base = path.rpartition("/")
+    if folder in ("tests", "viewport/tests", "viewport/tests/quick"):
+        named = re.compile(r"(?<![\w-])" + re.escape(base.rpartition(".")[0] or base) + r"(?![\w-])")
+    else:
+        named = re.compile(r"[\"'/]" + re.escape(folder.rpartition("/")[2]) + r"[\"'/]")
+    readers = {path: {path} for path in tests}
+    for where, covering in (("worker/scenario", {"worker/test_scenario.py"}), ("viewport/tests/quick", set())):
+        if os.path.isdir(os.path.join(root, where)):
+            readers.update({f"{where}/{n}": covering for n in os.listdir(os.path.join(root, where)) if n.endswith((".py", ".gd"))})
+    found = None
+    for reader, covering in readers.items():
+        try:
+            with open(os.path.join(root, reader), errors="replace") as handle:
+                if named.search(handle.read()):
+                    found = (found or set()) | covering
+        except FileNotFoundError:   # the inventory still lists a test this change removes
+            continue
+    return found
+
+
+def untraced_worker_tests(root, coverage):
+    """Worker tests newer than the coverage record: nobody knows yet what they cover, so any worker change runs them
+    (H812: H785 broke test_both_changed.py, which the record didn't hold). Tracing one (tools/test_inventory.py
+    --coverage <test>) ends that."""
+    traced = {entry["file"] for entry in coverage["files"] if entry["functions"]}
+    found = set()
+    for name in os.listdir(os.path.join(root, "worker")) if os.path.isdir(os.path.join(root, "worker")) else ():
+        path = "worker/" + name
+        if name.startswith("test_") and name.endswith(".py") and path not in traced:
+            with open(os.path.join(root, path), errors="replace") as handle:
+                if "runner: none" not in "".join(handle.readlines()[:5]):   # a helper, not a test (featuretest.sh)
+                    found.add(path)
+    return found
+
+
 def select_tests(root=".", changed=None):
     """The one changed-files -> tests mapping for gate.sh and featuretest.sh (H512).
 
     Returns {"tests": sorted test files, "unmapped": sorted changed files no test covers, "deep": bool}.
-    Rules: coverage and the inventory; the scenario fixture and models; a tools test that names a viewport or worker
-    file (H499); a new worker/<stem>.py -> worker/test_<stem>.py and any scenario model naming the stem; a changed
+    Rules: coverage and the inventory; scenario models; a test data file -> the tests that name it (H812); a tools test that names a viewport or worker
+    file (H499); a worker test with no coverage record -> any worker change (H812); a new worker/<stem>.py -> worker/test_<stem>.py and any scenario model naming the stem; a changed
     test file itself; any other viewport .gd or .uid -> the viewport tests. Tools and doc files need no mapping.
     Raises OSError/KeyError/ValueError when a source can't be read."""
     root = str(root)
@@ -175,11 +215,6 @@ def select_tests(root=".", changed=None):
     for entry in coverage["files"]:
         for function in entry["functions"]:
             by_file.setdefault(function.partition(":")[0], set()).add(entry["file"])
-    by_file["tests/scenario_fixture.json"] = {"worker/test_scenario.py"}
-    by_file["tests/door/william-five-panel-door.json"] = {"worker/test_scenario.py"}
-    for golden in ("tests/golden/drawing_sheet.svg", "tests/golden/wood_cards.txt"):
-        if os.path.isfile(os.path.join(root, "worker", "test_drawing_sheet.py")):
-            by_file[golden] = {"worker/test_drawing_sheet.py"}
     scenario = os.path.join(root, "worker", "scenario")
     if os.path.isdir(scenario):
         for name in os.listdir(scenario):   # a scenario model is run by the scenario test (William, 2026-12-10)
@@ -224,12 +259,18 @@ def select_tests(root=".", changed=None):
             by_file[source] = {"worker/test_scenario.py"}
         elif (is_viewport_gd(source) or is_viewport_asset(source)) and viewport_tests:
             by_file.setdefault(source, set()).update(viewport_tests)
+        elif source.startswith(("tests/", "viewport/tests/")) and not is_tools_file(source):
+            readers = data_readers(root, source, tests)
+            if readers is not None:
+                by_file[source] = readers
     covering = set()
     for source in changed:
         covering.update(by_file.get(source, ()))
+    if any(p.startswith("worker/") and p.endswith(".py") and not p.startswith(("worker/test_", "worker/scenario/")) for p in changed):
+        covering |= untraced_worker_tests(root, coverage)
     unmapped = sorted(p for p in changed if p not in by_file and not is_tools_file(p))
-    deep = "worker/test_scenario.py" in covering or needs_deep_scenario(changed)
-    return {"tests": sorted(covering), "unmapped": unmapped, "deep": bool(deep)}
+    # P116: by day the deep save checks run only for a save or undo file; the night runs them always.
+    return {"tests": sorted(covering), "unmapped": unmapped, "deep": needs_deep_scenario(changed)}
 
 
 def main(argv=None):

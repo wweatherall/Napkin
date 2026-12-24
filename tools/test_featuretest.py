@@ -176,6 +176,7 @@ with tempfile.TemporaryDirectory(prefix="dense-featuretest-", dir=os.environ.get
     ]}))
     (base / "tests/test_coverage.json").write_text(json.dumps({"files": [
         {"file": "worker/test_drawing_ids.py", "functions": ["worker/drawing.py:dim_v"]},
+        {"file": "worker/test_scenario.py", "functions": ["worker/session.py:sync"]},   # traced, so not run whole for any change (H812)
     ]}))
     (base / "worker/scenario/10_sample.py").touch()
     cost_path = base / "tests/scenario_cost.json"

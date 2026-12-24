@@ -101,7 +101,7 @@ resolve_gate_plan() {
   GATE_WHAT=""
   if [ "${GATE_FULL:-0}" = "1" ]; then
     # Deep save checks belong to the night run (GATE_DEEP_ALL=1, William 2026-12-17); a full gate runs them only when
-    # a changed file is on the save/undo path, as the day gate does (tools/test_scope.py select).
+    # a changed file is on the save/undo path, as the day gate does (P116, tools/test_scope.py select).
     if [ "${GATE_DEEP_ALL:-0}" = "1" ]; then
       GATE_DEEP=1
     else
@@ -131,7 +131,7 @@ try:
 except ValueError:
     sel = {"error": "selection unavailable"}
 if "error" in sel:
-    print(f"0\tall feature tests (no selection: {sel['error']})")
+    print(f"1\tall feature tests (no selection: {sel['error']})")   # unsure: the deep save checks too
 else:
     unmapped = sel["unmapped"]
     if unmapped:
@@ -146,6 +146,7 @@ PY
     GATE_DEEP=${plan%%$'\t'*}
     GATE_WHAT=${plan#*$'\t'}
   else
+    GATE_DEEP=1
     GATE_WHAT="all feature tests (plan unavailable)"
   fi
 }
