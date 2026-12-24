@@ -552,6 +552,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T589 | One table of commands that menus, toolbar, right-click and keys read (William, 2026-12-24) | Open |
 | T590 | Each tool says what it is doing: the values it takes now, and its last action (William,... | Open |
 | T591 | One place decides how a board looks and whether it can be clicked (William, 2026-12-24) | Open |
+| T592 | Restore points: one idea for the six kinds of earlier version, and one wall (William, 2... | Open |
 
 ## Tunables
 
