@@ -540,6 +540,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T579 | Snap only to boards near the pointer, and one owner for a board's face regions (efficie... | Open |
 | T580 | Saves, projects and Properties stop working the same thing out twice: Plans page, row c... | Open |
 | T581 | Prove a change faster: merges see what changed, test data mapped to its tests, held ans... | Open |
+| T582 | FreeCAD rebuilds only the dress-up being put back, and ties read the board list once a ... | Open |
 
 ## Tunables
 
