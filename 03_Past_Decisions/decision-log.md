@@ -45,7 +45,7 @@ One subject per decision; the Decisions column is generated.
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112, I152 |
 | Measurements | Typed values, units and the measurements box. | I35, I48, I57, I59, I62, I67, I70, I108, I143 |
-| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, U05, W10, W11, W12, W14, W16 |
+| View and look | Camera and input devices, panels, the Mac look, lines, lighting, hiding. | I22, I30, I31, I36, I37, I63, I85, I86, I87, I96, I97, I113, I114, I148, I149, I151, I154, U05, W10, W11, W12, W14, W16 |
 | Feedback | The confirmation wave and what colours mean. | I06, I79, W01, W02, W03, W04, W05, W06, W07, W08, W09, W15 |
 | Materials | Wood cards, grain and painting. | A05, I91, M01, M02, M03, M04 |
 | Output | Drawings, cut lists and renders. | A07, D01, D02, D03, D04, D05, D06, I106, P06 |
@@ -320,6 +320,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I148 | Properties of a row, group or mirrored pair list what was done to one board alone, unde... | Active |
 | I149 | Tie chains show only for the board you are on: selected or under the pointer, on either... | Active |
 | I151 | Left-hand keys mode: keys are physical places, not letters, with two labelled exceptions | Active |
+| I154 | Light on highlights: under the pointer a board is faint blue (16%), selected it is the ... | Active |
 | U05 | The toolbar shows icons, not words, for density; each tooltip gives the tool's name and... | Active |
 | W10 | Lighting toned down (filmic tone mapping, lower sun and ambient). | Active |
 | W11 | Highlights and drafts that lie on a face are drawn with a small depth bias in their sha... | Active |
@@ -538,7 +539,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T568 | Say so when a board lies almost wholly inside another one | Open |
 | T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | Open |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
-| T578 | Astra's motion (William, 2026-12-24): hover light spreads from the pointer and selectin... | On the board (H809) |
+| T578 | Astra's motion (William, 2026-12-24): hover light spreads from the pointer and selectin... | Open |
 | T579 | Snap only to boards near the pointer, and one owner for a board's face regions (efficie... | On the board (H810) |
 | T582 | FreeCAD rebuilds only the dress-up being put back, and ties read the board list once a ... | On the board (H813) |
 | T583 | Quicker crossing shapes, typed fillets and Rotate, and three suspected bugs: Guide's ax... | On the board (H814) |
@@ -575,6 +576,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | DRAG_PT | `6.0` | Rectangle, Push/Pull, Move: the cursor moving this far (points) with the button down makes it a drag (ends on release). | viewport/preferences.gd | I43 | Preferences |
 | EDGE_PT | `8.0` | Line/grid snap radius on screen, points. | viewport/preferences.gd | I18 | Preferences |
 | EDGE_TAPER | `Vector3(0.5, 1.0, 6.0)` | Board edges' width at far distance, as a fraction of full width; near and far in metres from the camera | viewport/presenter.gd | T395 | Code |
+| FADE_S | `0.08` | Seconds a hover takes to fade once the pointer has left. | viewport/light.gd | T578 | Code |
 | FIT_PAUSE_DEG | `2.0` | Degrees within 90 where a fit to a rotating rectangular target pauses instead of jumping to the opposite face | worker/plane_fit.py | I76 | Code |
 | FLY_SPEED | `0.8` | Camera flying speed with WASD as a fraction of camera distance per second. | viewport/preferences.gd | T569 | Preferences |
 | GRID | `10.0` | Grid snap step in millimetres. Its built-in value follows the displayed grid. | viewport/preferences.gd | I03, I03b | Preferences |
@@ -584,8 +586,10 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | GUIDE_POINT_PX | `6.0` | A guide point's cross reaches this many screen pixels each way at any zoom. | viewport/guides.gd | H655 | Code |
 | HOLD | `0.6` | Top of the breathing range (fraction of the wave's travel). | viewport/waves.gd | W07 | Code |
 | HOLD_MS | `300` | Rectangle, Push/Pull, Move: a press held this long also counts as a drag. | viewport/preferences.gd | I43 | Preferences |
+| HOVER_S | `0.14` | Seconds the hover light takes to spread across what's under the pointer. | viewport/light.gd | T578 | Code |
 | IDLE_SAVE_S | `0.25` | Seconds of quiet before the worker autosaves. | worker/serve.py | A24 | `SERVE_IDLE_SAVE_S` environment variable |
 | INFER_DEG | `8.0` | Drag within this many degrees of an axis's on-screen direction to stick to it. | viewport/preferences.gd | I18 | Preferences |
+| KINDLE_S | `0.05` | Seconds a hover takes to reach its strength; a pointer passing over leaves hardly a trace. | viewport/light.gd | T578 | Code |
 | LEAD | `0.10` | Seconds of look-ahead; cancels overshoot from the smoothing. | viewport/waves.gd | W09 | Code |
 | left_hand.keys | `false` | Left-hand keys: tools under the left hand, WASD to fly the camera. | viewport/preferences.gd | T569 | Preferences |
 | left_hand.overlay | `"full"` | The keys over the view: Full, Faint (a quiet outline in the same places; a key you press, a locked axis and the copy count show at full strength) or Off. | viewport/preferences.gd | T569, H800 | Preferences |
@@ -594,13 +598,16 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | OUTSIDE_SAVE_WAIT | `10.0` | Seconds pending actions have to land after a save in FreeCAD before Napkin takes FreeCAD's version and moves its own actions to a branch of the history. | viewport/save_prompts.gd | A36, H640 | Code |
 | OVERLAY_BIAS | `0.001` | How far highlights, drafts and lines are pulled toward the camera, as a fraction of their distance (invisible; beats flicker). | viewport/main.gd | W11, W12 | Code |
 | pigment_strength | `0.4` | Darkness of the pigment cells. | viewport/waves.gd | W03 | Code |
+| PULL_S | `0.18` | Seconds amber takes to rise from the footprint to the pulled face. | viewport/light.gd | T578 | Code |
 | QUIET_AXIS_PX | `1.0` | Width of the axes when Quiet, in points. | viewport/grid.gd | T577 | Code |
 | REJECT_DUR | `0.6` | Seconds for the red rejection wave. | viewport/waves.gd | W06 | Code |
 | RELEASE_DEG | `12.0` | Angle at which an inferred axis lets go (bigger than INFER_DEG so it doesn't flicker). | viewport/preferences.gd | I18 | Preferences |
 | REVEAL_ALPHA | `0.22` | how much of a board stays seen while a gesture shows what's behind it | viewport/presenter.gd | T378 | Code |
+| RIM_PT | `2.0` | Width of the lit outline round the face a pull moves, in points. | viewport/tool_context.gd | T578 | Code |
 | save_check.BOX_TOLERANCE_MM | `1e-3` | a reopened object's bounding-box corner moving further than this counts as a change | worker/save_check.py | G09, T228 | Code |
 | save_check.VOLUME_TOLERANCE | `1e-6` | a reopened object's volume differing by more than this counts as a change | worker/save_check.py | G09, T228 | Code |
 | SAVE_CHECK_MAX_S | `600.0` | Maximum seconds a background save check can run. | worker/serve.py | T228, H281 | Code |
+| SELECT_S | `0.10` | Seconds a selection takes to deepen from the click. | viewport/light.gd | T578 | Code |
 | SERVE_IDLE_EXIT | `0` | Seconds to stay alive after the last client leaves. Zero disables the timer. | worker/serve.py | W13 | `SERVE_IDLE_EXIT` environment variable |
 | SERVE_MAX_UNSAVED_S | `5` | longest a model's unsaved work waits for a quiet moment across all windows before the worker saves it anyway | worker/serve.py | G09, H513 | `SERVE_MAX_UNSAVED_S` environment variable |
 | SERVE_SAVE_CHECK_IDLE_S | `20` | how long nobody has sent anything before the newest save is reopened and checked | worker/serve.py | G09, T228 | `SERVE_SAVE_CHECK_IDLE_S` environment variable |
@@ -636,6 +643,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | view.closed_curves | `"smooth"` | A Curve closed on its start: one smooth loop all the way round (it is pulled by its control points, so it doesn't pass through them), or the curve through them with a corner where it began. Curves already drawn don't change. | viewport/preferences.gd | H807 | Preferences |
 | view.cylinder_grid | `"even"` | The grid round a whole cylinder: even steps, as many half way round as its diameter has on the ground grid, or the normal step measured on the wood. | viewport/preferences.gd | H805 | Preferences |
 | view.frame_rate | `false` | Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. | viewport/preferences.gd | H803 | Preferences |
+| view.highlights | `"animated"` | Animated: the light of a hover spreads from the pointer, a selection deepens from the click, and a pull's amber rises with it. Instant: the same colours at once, as also when the Mac's Reduce motion is on. | viewport/preferences.gd | T578 | Preferences |
 | view.shading | `"carved"` | Carved: bevels, chamfers and mouldings are toned by which way they slope, so they read without their lines. Plain: every face nearly the same white. | viewport/preferences.gd | T577 | Preferences |
 | WATCH_S | `0.25` | How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. | worker/serve.py | A36 | `SERVE_WATCH_S` environment variable |
 | Wave duration | `clampf(reach / 0.7, 0.5, 1.0)` | How long the front takes to cross a board. | viewport/waves.gd | W01 | Code |

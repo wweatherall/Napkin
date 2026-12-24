@@ -752,6 +752,12 @@ func key(e: InputEventKey) -> bool:
 
 
 func _push_shape(d: float) -> PackedVector3Array:
+	var pr := _push_prism(d)
+	pr.append_array(_push_extras(d))
+	return pr
+
+
+func _push_prism(d: float) -> PackedVector3Array:
 	"""What the push makes: a prism of d, or, conformed to a flat/curved surface (I117), each point run to it."""
 	if state.get("edge_fit", {}).get("fit_mode", 0) == 1:
 		var push: Vector3 = -state.n if d < 0.0 else state.n
@@ -764,13 +770,14 @@ func _push_shape(d: float) -> PackedVector3Array:
 		var pp: Vector3 = state.edge_plane_point; var pn: Vector3 = state.edge_normal
 		var denom := pn.dot(push)
 		return Geo.prism_by(state["tris"], func(p: Vector3) -> Vector3: return push * (pn.dot(pp - p) / denom))
-	var pr := Geo.prism(state["tris"], state["n"], d)
+	return Geo.prism(state["tris"], state["n"], d)
+
+
+func _push_extras(d: float) -> PackedVector3Array:
 	if d > 0.0 and state.get("rect", "") == "" and not state.has("region") \
 			and state.get("edge_fit", {}).is_empty():
-		var extra := _fillet_follow_tris(d)
-		if not extra.is_empty():
-			pr.append_array(extra)
-	return pr
+		return _fillet_follow_tris(d)
+	return PackedVector3Array()
 
 
 func _fillet_follow_tris(d: float) -> PackedVector3Array:
@@ -909,13 +916,20 @@ func _preview_push(d: float) -> void:
 	if absf(d) < GEOMETRY_TOLERANCE_MM:
 		ctx.view.preview(state.tris, "hover")
 		return
-	var pr := _push_shape(d)
-	var base_pr := pr
+	var pr := _push_prism(d)
+	var face: int = state.tris.size()
+	var marks := Geo.prism_marks(pr.size(), face, 2.0 if d < 0.0 else 1.0)      # of a cut the footprint is all you see
+	var rim := Geo.prism_rim(pr, face)
+	pr.append_array(_push_extras(d))
+	_mark_rest(marks, pr.size(), 1.0)
+	var base_pr := pr.duplicate()
+	var base_marks := marks.duplicate()
 	var lines := Geo.feature_edges(pr)
 	var on := linked_edit_body()
 	if ef.is_empty() and on != "":
 		for sibling in ctx.view.linked_push_geometry(on, base_pr):
 			pr.append_array(sibling)
+			marks.append_array(base_marks)
 			lines.append_array(Geo.feature_edges(sibling))
 	var plan := _push_followers(d)
 	for bid in plan.get("order", []):
@@ -925,7 +939,12 @@ func _preview_push(d: float) -> void:
 		if not act.fits.is_empty(): lines.append_array(Geo.feature_edges(ft))
 		else:
 			for q in ctx.model.edges(bid): lines.append(q + act.vector)
-	ctx.view.preview(pr, _push_style(d), lines)
+	_mark_rest(marks, pr.size(), 2.0)                 # boards that move along: whole faces, all of them moving
+	ctx.view.pull(pr, marks, _push_style(d), absf(d), lines, rim)
+
+
+static func _mark_rest(marks: PackedVector2Array, size: int, strength: float) -> void:
+	while marks.size() < size: marks.append(Vector2(0, strength))
 
 
 func _finish_push() -> void:

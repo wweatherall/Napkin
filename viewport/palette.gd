@@ -26,8 +26,9 @@ const SUBGROUPS := [
 # Keys are stored under "colours" in preferences.json as "#RRGGBBAA" (alpha always kept).
 const ENTRIES := [
 	# Selection
-	{"key": "selected", "subgroup": "Selection", "label": "Selected (fill & outline)", "default": Color(0.1, 0.45, 1.0, 0.35)},
-	{"key": "hover", "subgroup": "Selection", "label": "Hover (about to be picked)", "default": Color(0.2, 0.45, 1.0, 0.45)},
+	{"key": "selected", "subgroup": "Selection", "label": "Selected (fill)", "default": Color("#6D99D761")},
+	{"key": "selected_line", "subgroup": "Selection", "label": "Selected edges & outlines", "default": Color(0.1, 0.45, 1.0)},
+	{"key": "hover", "subgroup": "Selection", "label": "Hover (about to be picked)", "default": Color("#6D99D729")},
 	{"key": "selection_box", "subgroup": "Selection", "label": "Selection box (left to right)", "default": Color(0.2, 0.45, 0.95)},
 	{"key": "selection_box_crossing", "subgroup": "Selection", "label": "Selection box (right to left, crossing)", "default": Color(0.1, 0.65, 0.4)},
 	{"key": "ghost", "subgroup": "Selection", "label": "Outside-context ghost", "default": Color(0.75, 0.75, 0.78, 0.35)},
@@ -48,6 +49,8 @@ const ENTRIES := [
 
 	# Drafts & Previews
 	{"key": "draft_fill", "subgroup": "Drafts & Previews", "label": "Draft fill (new or moving)", "default": Color(0.95, 0.72, 0.3, 0.45)},
+	{"key": "pull", "subgroup": "Drafts & Previews", "label": "Live pull: its walls (the moving face is twice as strong)", "default": Color("#E6AE512E")},
+	{"key": "pull_rim", "subgroup": "Drafts & Previews", "label": "Live pull: the moving face's lit outline", "default": Color(1.0, 0.72, 0.2)},
 	{"key": "draft_edge", "subgroup": "Drafts & Previews", "label": "Draft / preview outline edge", "default": Color(0.6, 0.35, 0.0)},
 	{"key": "union_outline", "subgroup": "Drafts & Previews", "label": "Union preview outline", "default": Color(0.92, 0.63, 0.24)},
 	{"key": "fit_outline", "subgroup": "Drafts & Previews", "label": "Plane-fit preview outline", "default": Color(0.9, 0.4, 0.05)},
@@ -105,9 +108,11 @@ const ENTRIES := [
 	{"key": "button_dark_pressed", "subgroup": "Controls", "label": "Button / toggle pressed (dark)", "default": Color(0.46, 0.46, 0.48)},
 ]
 
+# On screen, through the tone mapping, #6D99D7 is Astra's #8CBCEB. PULL is left to it as DRAFT_FILL is, so a pull let go keeps its hue (T578).
 # Live colour values (default values until `apply()` updates them from preferences.json).
-static var SELECTED := Color(0.1, 0.45, 1.0, 0.35)
-static var HOVER := Color(0.2, 0.45, 1.0, 0.45)
+static var SELECTED := Color("#6D99D761")
+static var SELECTED_LINE := Color(0.1, 0.45, 1.0)
+static var HOVER := Color("#6D99D729")
 static var SELECTION_BOX := Color(0.2, 0.45, 0.95)
 static var SELECTION_BOX_CROSSING := Color(0.1, 0.65, 0.4)
 static var GHOST := Color(0.75, 0.75, 0.78, 0.35)
@@ -125,6 +130,8 @@ static var TILT_HINGE := Color(0.95, 0.6, 0.1)
 static var ARC_GUIDE := Color(0.95, 0.72, 0.30)
 
 static var DRAFT_FILL := Color(0.95, 0.72, 0.3, 0.45)
+static var PULL := Color("#E6AE512E")
+static var PULL_RIM := Color(1.0, 0.72, 0.2)
 static var DRAFT_EDGE := Color(0.6, 0.35, 0.0)
 static var UNION_OUTLINE := Color(0.92, 0.63, 0.24)
 static var FIT_OUTLINE := Color(0.9, 0.4, 0.05)

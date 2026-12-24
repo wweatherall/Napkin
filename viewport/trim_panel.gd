@@ -325,7 +325,7 @@ func _row(side: RoleList, ids: Array, dest: String, caption: String, key := "") 
 	row.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	row.add_theme_font_size_override("font_size", 14)
 	for state in ["normal", "hover", "pressed", "hover_pressed"]:
-		var fill := Color.TRANSPARENT if state == "normal" else Color(Palette.SELECTED, 0.24)
+		var fill := Color.TRANSPARENT if state == "normal" else Color(Palette.SELECTED_LINE, 0.24)
 		var style: StyleBoxFlat = _ui.box(fill, 5, Color.TRANSPARENT, 0, Vector2(5, 2))
 		style.content_margin_left = 31
 		row.add_theme_stylebox_override(state, style)

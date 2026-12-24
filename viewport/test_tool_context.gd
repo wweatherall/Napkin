@@ -38,6 +38,7 @@ class DraftScene:
 		pres.draft_layer.materials = {"draft": mat_draft, "cut": mat_cut, "cut_highlight": mat_cut_hl}
 		pres.drafts_root = drafts_root
 		pres.profile_material = mat_rect
+		pres.face_material = mat_hover
 
 
 class FakeAppearance:
@@ -242,9 +243,11 @@ func _initialize() -> void:
 	select.setup_context(ToolContext.new(paint_parts))
 	paint_infer.hit = {"hit": true, "body": "b1"}
 	select.mouse_moved(Vector2.ZERO)
+	var hovered: bool = overlay.mesh != null
 	select.click(Vector2.ZERO)
 	select.release(Vector2.ZERO)
-	check("context-only Select previews and selects the assembly", overlay.mesh != null and sel.selection == ["b1", "b2"])
+	check("context-only Select previews and selects the assembly, and the hover gives way (T578)",
+		hovered and overlay.mesh == null and sel.selection == ["b1", "b2"])
 	select.double_click(Vector2.ZERO)
 	check("Select double-click enters the assembly through the context", sel.context == "assembly:a1")
 	sel.context = ""

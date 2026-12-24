@@ -135,6 +135,9 @@ var mat_hover: ShaderMaterial
 var mat_cut_hl: ShaderMaterial    # cuts lying on a face
 var mat_sibling: ShaderMaterial   # linked copies of the board you're editing
 var mat_selected: ShaderMaterial  # selected boards
+var mat_face: ShaderMaterial      # a face offered or locked to: the hover's colour, standing still
+var mat_pull: ShaderMaterial      # a live pull, and a live cut (T578)
+var mat_pull_cut: ShaderMaterial
 var mat_plane: StandardMaterial3D  # mirror-plane visuals
 var mat_edge: StandardMaterial3D
 var mat_draft_edge: StandardMaterial3D
@@ -343,7 +346,7 @@ func _warm_up_previews() -> void:
 	var holder := Node3D.new()
 	holder.position = Vector3(0, 0, -0.5)          # in front of the camera, a speck far below a pixel
 	cam.add_child(holder)
-	var mats: Array = [mat_draft, mat_cut, mat_plane, mat_rect, mat_hover, mat_cut_hl, mat_sibling, mat_selected]
+	var mats: Array = [mat_draft, mat_cut, mat_plane, mat_rect, mat_hover, mat_cut_hl, mat_sibling, mat_selected, mat_pull]
 	for mat in mats:
 		var mi := MeshInstance3D.new()
 		var am := ArrayMesh.new()
@@ -397,6 +400,12 @@ func _make_materials() -> void:
 	mat_sibling = _overlay_mat(Palette.LINKED)      # linked copies, while you edit one
 	mat_selected = _overlay_mat(Palette.SELECTED)      # what the Select tool picked
 	mat_cut_hl.render_priority = 2
+	mat_face = mat_hover.duplicate()
+	mat_pull = _overlay_mat(Palette.PULL)
+	mat_pull_cut = _overlay_mat(Color(Palette.CUT, Palette.PULL.a))
+	for mat in [mat_pull, mat_pull_cut]:
+		mat.set_shader_parameter("rising", true)
+		mat.render_priority = 2
 	mat_edge = StandardMaterial3D.new()
 	mat_edge.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat_edge.albedo_color = Palette.BOARD_EDGE
@@ -411,7 +420,10 @@ func apply_palette() -> void:
 	if mat_cut != null: mat_cut.albedo_color = Palette.CUT
 	if mat_plane != null: mat_plane.albedo_color = Palette.MIRROR_PLANE
 	if mat_rect != null: mat_rect.set_shader_parameter("color", Palette.DRAWING_FILL)
-	if mat_hover != null: mat_hover.set_shader_parameter("color", Palette.HOVER)
+	for mat in [mat_hover, mat_face]:
+		if mat != null: mat.set_shader_parameter("color", Palette.HOVER)
+	if mat_pull != null: mat_pull.set_shader_parameter("color", Palette.PULL)
+	if mat_pull_cut != null: mat_pull_cut.set_shader_parameter("color", Color(Palette.CUT, Palette.PULL.a))
 	if mat_cut_hl != null: mat_cut_hl.set_shader_parameter("color", Palette.CUT_HIGHLIGHT)
 	if mat_sibling != null: mat_sibling.set_shader_parameter("color", Palette.LINKED)
 	if mat_selected != null: mat_selected.set_shader_parameter("color", Palette.SELECTED)
@@ -510,9 +522,16 @@ func _make_tool_context():
 	"""Wire the capability owners and window callbacks shared by every tool."""
 	var materials := {"hover": mat_hover, "profile": mat_rect, "draft": mat_draft, "cut": mat_cut, "cut_highlight": mat_cut_hl}
 	pres.draft_layer.materials = materials
+	pres.face_material = mat_face
+	pres.selection_view.mat_selected = mat_selected
+	pres.light.overlay = overlay
+	pres.light.hover_material = mat_hover
+	pres.light.selected_material = mat_selected
+	pres.light.pull_materials = {"draft": mat_pull, "cut": mat_pull_cut}
+	pres.light.pointer = func() -> Dictionary: return infer.pick(_cursor_pos())
 	return load("res://tool_context.gd").new({
 		"infer": infer, "pres": pres, "profiles": pres.profiles, "cuts": pres.cuts,
-		"guides": pres.guide_layer, "drafts": pres.draft_layer, "sel": sel, "doc": doc, "measure": measure,
+		"guides": pres.guide_layer, "drafts": pres.draft_layer, "light": pres.light, "sel": sel, "doc": doc, "measure": measure,
 		"cursor": _cursor_pos,
 		"tri_mesh": pres.tri_mesh, "line_mesh": pres.line_mesh, "overlay": overlay, "overlay_lines": overlay_lines,
 		"materials": materials,
@@ -938,6 +957,7 @@ func _process(delta: float) -> void:
 	frames.start("waves")
 	pres.step_waves(delta)
 	frames.stop("waves")
+	pres.light.step(delta)
 	if LeftHand.keys_enabled:
 		_layout_poll_t += delta
 		if _layout_poll_t >= 0.5:

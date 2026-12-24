@@ -165,6 +165,25 @@ static func prism_by(tris: PackedVector3Array, offset: Callable) -> PackedVector
 	return out
 
 
+static func prism_marks(size: int, face: int, foot: float) -> PackedVector2Array:
+	"""For each corner of a `prism` of `size` corners over a face of `face` corners: how far up it is (0 the footprint, 1
+	the moving face) and its strength in walls: `foot` for the footprint, 1 the walls, 2 the moving face (T578)."""
+	var out := PackedVector2Array()
+	for i in range(0, face, 3):
+		for k in 3: out.append(Vector2(0, foot))
+		for k in 3: out.append(Vector2(1, 2))
+	for i in range(face * 2, size, 6):                    # a wall: foot, foot, top, foot, top, top
+		for up in [0, 0, 1, 0, 1, 1]: out.append(Vector2(up, 1))
+	return out
+
+
+static func prism_rim(prism_tris: PackedVector3Array, face: int) -> PackedVector3Array:
+	"""The moving face's outline, as segments: the top edge of each wall."""
+	var out := PackedVector3Array()
+	for i in range(face * 2, prism_tris.size(), 6): out.append_array([prism_tris[i + 2], prism_tris[i + 5]])
+	return out
+
+
 static func axis_vector(ax: int) -> Vector3:
 	return [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)][ax]
 

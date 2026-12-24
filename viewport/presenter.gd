@@ -18,6 +18,7 @@ const Cuts := preload("res://cuts.gd")
 const Ghosts := preload("res://ghosts.gd")
 const Drafts := preload("res://drafts.gd")
 const BoardView := preload("res://board_view.gd")
+const Light := preload("res://light.gd")
 # Keep the runtime load so Godot releases the drawing scripts after standalone parse checks.
 static var _Inference = load("res://inference.gd")
 const LINE_SHADER := preload("res://line.gdshader")
@@ -48,6 +49,7 @@ var document: Document
 var bodies_root: Node3D
 var drafts_root: Node3D
 var profile_material: Material
+var face_material: Material          # the face a gesture offers or is locked to (face_highlight)
 var mismatch_log: MismatchLog       # supplied by Main for a live document
 
 var cuts := Cuts.new()
@@ -56,6 +58,7 @@ var draft_layer := Drafts.new(self)
 var board_view := BoardView.new(self)
 var profiles: Profiles = Profiles.new(self)
 var waves: Waves = Waves.new(self)
+var light := Light.new()
 var ties: Ties = Ties.new(self)
 var selection_view: SelectionView = SelectionView.new(self)
 var guide_layer := Guides.new()
@@ -160,7 +163,7 @@ func face_highlight(tris: PackedVector3Array) -> void:
 	if not is_instance_valid(_face):
 		_face = MeshInstance3D.new()
 		add_child(_face)
-	_face.mesh = null if tris.is_empty() else tri_mesh(tris, m.mat_hover)
+	_face.mesh = null if tris.is_empty() else tri_mesh(tris, face_material)
 
 
 func clear_face_highlight() -> void:
@@ -232,7 +235,9 @@ func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bi
 	return mesh
 
 
-func tri_mesh(tris_m: PackedVector3Array, mat: Material, oriented := false) -> ArrayMesh:
+func tri_mesh(tris_m: PackedVector3Array, mat: Material, oriented := false, lit := 0, marks := PackedVector2Array()) -> ArrayMesh:
+	"""Triangles as a mesh. For overlay.gdshader's light (T578): the first `lit` corners are lit already (black), and
+	`marks` gives each corner of a pull its height and strength (Geo.prism_marks)."""
 	var n_verts := tris_m.size()
 	var n_tris := n_verts / 3
 	if n_tris == 0:
@@ -246,6 +251,8 @@ func tri_mesh(tris_m: PackedVector3Array, mat: Material, oriented := false) -> A
 		gc = Vector3(c.x, c.z, -c.y) * 0.001
 	var verts := PackedVector3Array(); verts.resize(n_tris * 3)
 	var norms := PackedVector3Array(); norms.resize(n_tris * 3)
+	var marked := not marks.is_empty()
+	if marked: marks = marks.duplicate()
 	for i in n_tris:
 		var k := i * 3
 		var pa := tris_m[k]; var pb := tris_m[k + 1]; var pd := tris_m[k + 2]
@@ -257,12 +264,20 @@ func tri_mesh(tris_m: PackedVector3Array, mat: Material, oriented := false) -> A
 		if oriented or n.dot((a + b + d) * (1.0 / 3.0) - gc) < 0.0: n = -n
 		if cross.dot(n) > 0.0:   # Godot front faces are clockwise
 			var t := b; b = d; d = t
+			if marked:
+				var u := marks[k + 1]; marks[k + 1] = marks[k + 2]; marks[k + 2] = u
 		verts[k] = a; verts[k + 1] = b; verts[k + 2] = d
 		norms[k] = n; norms[k + 1] = n; norms[k + 2] = n
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = norms
+	if marked: arr[Mesh.ARRAY_TEX_UV] = marks
+	if lit > 0:
+		var cols := PackedColorArray(); cols.resize(lit); cols.fill(Color.BLACK)
+		var rest := PackedColorArray(); rest.resize(n_tris * 3 - lit); rest.fill(Color.WHITE)
+		cols.append_array(rest)
+		arr[Mesh.ARRAY_COLOR] = cols
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	mesh.surface_set_material(0, mat)

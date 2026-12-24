@@ -16,6 +16,7 @@ const Palette := preload("res://palette.gd")
 const ModelFiles := preload("res://model_files.gd")
 const PreferencesWindow := preload("res://preferences_window.gd")
 const LeftHand := preload("res://left_hand.gd")
+const Light := preload("res://light.gd")
 
 const PREFERENCES_PATH := "user://preferences.json"
 const PREFERENCES_KEY := KEY_MASK_META | KEY_COMMA
@@ -114,6 +115,7 @@ func _apply_preferences(values: Dictionary) -> void:
 		Inference.cylinder_even = values["view"].get("cylinder_grid", "even") == "even"
 		RenderingServer.global_shader_parameter_set("carved", 1.0 if values["view"].get("shading", "carved") == "carved" else 0.0)
 		Palette.axes_quiet = values["view"].get("axes", "quiet") == "quiet"      # drawn by apply_palette, with the colours below
+		Light.animated = values["view"].get("highlights", "animated") == "animated"
 		if frames != null: frames.show_figure(bool(values["view"].get("frame_rate", false)))
 	if typeof(values.get("colours")) == TYPE_DICTIONARY:
 		Palette.apply(values["colours"])
@@ -158,6 +160,8 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 			parts.append("frame rate %s" % ("shown" if prefs.values().view.frame_rate else "hidden"))
 		elif k == "view.shading":
 			parts.append("shading %s" % prefs.values().view.shading)
+		elif k == "view.highlights":
+			parts.append("highlights %s" % prefs.values().view.highlights)
 		elif k == "view.axes":
 			parts.append("axes %s" % prefs.values().view.axes)
 		elif k == "view.closed_curves":

@@ -485,6 +485,7 @@ class DocumentCapability extends _Capability:
 # ---------------------------------------------------------------- what's drawn (presenter / main.gd)
 class ViewCapability extends _Capability:
 	const STYLES := ["hover", "profile", "draft", "cut", "cut_highlight"]
+	const RIM_PT := 2.0  # tunable: Width of the lit outline round the face a pull moves, in points. (T578)
 	var _tri_mesh
 	var _line_mesh
 	var _overlay
@@ -495,6 +496,7 @@ class ViewCapability extends _Capability:
 	var _pres
 	var _guides
 	var _drafts
+	var _light
 
 	func _init(parts: Dictionary) -> void:
 		_tri_mesh = parts.get("tri_mesh"); _line_mesh = parts.get("line_mesh")
@@ -504,19 +506,40 @@ class ViewCapability extends _Capability:
 		_pres = parts.get("pres")
 		_guides = parts.get("guides")
 		_drafts = parts.get("drafts")
+		_light = parts.get("light")
 
 	func preview(tris: PackedVector3Array, style: String, lines := PackedVector3Array(), line_color := Color(-1, 0, 0)) -> void:
 		"""Show the shared preview: tris in a style (hover, profile, draft, cut, cut_highlight) and outline lines.
 		Each replaces what was there; an empty array clears it."""
 		if line_color.r < 0.0: line_color = load("res://palette.gd").DRAFT_EDGE
 		if not style in STYLES: push_error("ToolContext.view.preview: no style \"%s\"" % style)
-		if is_instance_valid(_overlay):
+		if is_instance_valid(_overlay) and not (style == "hover" and _light != null and _light.hovering(tris)):
+			if _light != null: _light.leave()
 			_overlay.mesh = null if tris.is_empty() else _call(_tri_mesh, [tris, _materials.get(style)])
+			if _light != null and style == "hover" and not tris.is_empty(): _light.hover(tris)
 		if is_instance_valid(_overlay_lines):
 			_overlay_lines.mesh = null if lines.size() < 2 else _call(_line_mesh, [lines, line_color])
 
+	func pull(tris: PackedVector3Array, marks: PackedVector2Array, style: String, length_mm: float, lines: PackedVector3Array,
+			rim: PackedVector3Array) -> void:
+		"""A live pull (style draft) or cut (cut, cut_highlight), T578: whole at once, its colour rising from the
+		footprint to the moving face the first time it shows, `rim` the lit outline of that face. marks: Geo.prism_marks."""
+		if _light == null: preview(tris, style, lines); return
+		var kind := "draft" if style == "draft" else "cut"
+		var before: Mesh = _overlay.mesh
+		_light.leave()
+		_overlay.mesh = _call(_tri_mesh, [tris, _light.pull_materials[kind], false, 0, marks])
+		_light.pull(kind, length_mm * 0.001, before)
+		var palette = load("res://palette.gd")
+		var mesh: ArrayMesh = _call(_line_mesh, [lines, palette.DRAFT_EDGE])
+		var lit: ArrayMesh = _call(_line_mesh, [rim, palette.PULL_RIM if kind == "draft" else palette.CUT_CARVED_LINE, RIM_PT])
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, lit.surface_get_arrays(0), [], {}, lit.surface_get_format(0))
+		mesh.surface_set_material(1, lit.surface_get_material(0))
+		_overlay_lines.mesh = mesh
+
 	func clear_preview() -> void:
 		"""Clear the preview and its outline (not the marker, guides or face highlight)."""
+		if _light != null and is_instance_valid(_overlay): _light.leave()
 		if is_instance_valid(_overlay): _overlay.mesh = null
 		if is_instance_valid(_overlay_lines): _overlay_lines.mesh = null
 

@@ -31,7 +31,7 @@ func mouse_moved(screen: Vector2) -> void:
 		_show_box(screen)
 		return
 	var bid := _picked_id(screen)
-	if bid == "" or bid == ctx.selection.entered_board():
+	if bid == "" or bid == ctx.selection.entered_board() or _selected(bid):
 		ctx.view.clear_preview()
 		_hover_key = []
 		_hover_tris = PackedVector3Array()
@@ -52,7 +52,13 @@ func mouse_moved(screen: Vector2) -> void:
 		_hover_key = key
 		_hover_tris = drawing.tris
 		ctx.view.clear_preview()
-		ctx.view.preview(drawing.tris, "hover", drawing.segments, Color(Palette.SELECTED, 1.0))
+		ctx.view.preview(drawing.tris, "hover", drawing.segments, Palette.SELECTED_LINE)
+
+
+func _selected(bid: String) -> bool:
+	"""All that a click on this would pick is selected: it is lit already, and a hover over that would blur the two (T578)."""
+	var ids: Array = ctx.selection.ids()
+	return ids.has(bid) and ctx.selection.unit_of(bid).get("bodies", [bid]).all(func(b): return ids.has(b))
 
 
 func _picked_id(screen: Vector2) -> String:
@@ -112,6 +118,7 @@ func _select_part(part: Dictionary, cmd: bool, native_double: bool) -> void:
 
 func click(screen: Vector2) -> void:
 	_click(screen, false)
+	mouse_moved(screen)          # the hover gives way to the selection, or comes back on a board let go
 
 
 func _click(screen: Vector2, native_double: bool) -> void:

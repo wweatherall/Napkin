@@ -21,6 +21,9 @@ var _source_outline: MeshInstance3D
 var empty_slots_node: MeshInstance3D
 var _sibling_overlay: MeshInstance3D
 var _sibling_key := ""              # the siblings now tinted ("-": out of date, draw again)
+var mat_selected: ShaderMaterial
+var _lit := {}                      # what the selection's tint covers now, and what of it was just picked (T578)
+var _picked := {}
 var mat_ghost: StandardMaterial3D
 var mat_hidden_ghost: StandardMaterial3D
 var _face_body := ""
@@ -236,28 +239,34 @@ func show_selection() -> void:
 		var lit := PackedVector3Array()
 		for b in solid_preview.get("hover", []):
 			lit.append_array(pres.body_edges.get(b, PackedVector3Array()))
-		_sel_edges.mesh = pres.line_mesh(lit, Color(Palette.SELECTED, 1), 4.5) if not lit.is_empty() else null
+		_sel_edges.mesh = pres.line_mesh(lit, Palette.SELECTED_LINE, 4.5) if not lit.is_empty() else null
 		_cutter_overlay.mesh = pres.tri_mesh(cutter_tris, pres.m.mat_sibling) if not cutter_tris.is_empty() else null
 		var cut_line_color := Palette.LINKED_LINE   # teal: the cutter; violet is the board that loses material (H726)
 		_cutter_edges.mesh = pres.line_mesh(cutter_segs, cut_line_color, 3.0) if not cutter_segs.is_empty() else null
 		_overlap_overlay.mesh = pres.tri_mesh(overlap_tris, _mat_overlap) if not overlap_tris.is_empty() else null
 		_overlap_edges.mesh = pres.line_mesh(overlap_segs, Color(Palette.CUT.r, Palette.CUT.g, Palette.CUT.b, 1.0), 3.5) if not overlap_segs.is_empty() else null
 		var p_group_segments := _selected_group_outline_segments()
-		var p_group_color := Color(Palette.SELECTED.r, Palette.SELECTED.g, Palette.SELECTED.b, 0.95)
+		var p_group_color := Color(Palette.SELECTED_LINE, 0.95)
 		_group_outline.mesh = pres.line_mesh(p_group_segments, p_group_color, 2.5) if not p_group_segments.is_empty() else null
 		return
 	_cutter_overlay.mesh = null
 	_cutter_edges.mesh = null
 	_overlap_overlay.mesh = null
 	_overlap_edges.mesh = null
-	var t := PackedVector3Array()
+	var lit := {}
+	var picked := {}
+	var t := PackedVector3Array()            # lit already, then what was just picked, which the light spreads over
+	var fresh := PackedVector3Array()
 	var segments := PackedVector3Array()
 	for b in pres.sel.selection:
-		t.append_array(pres.body_tris.get(b, PackedVector3Array()))
+		var tris: PackedVector3Array = pres.body_tris.get(b, PackedVector3Array()).duplicate()
 		var drawing: Dictionary = pres.profiles.drawing(b)
 		if not drawing.is_empty():
-			t.append_array(drawing.tris)
+			tris.append_array(drawing.tris)
 			segments.append_array(drawing.segments)
+		if _is_fresh(b): fresh.append_array(tris); picked[b] = b
+		else: t.append_array(tris)
+		lit[b] = true
 	for edge in pres.sel.edges:
 		if not pres.sel.is_hidden(edge.body) and _has_edge(edge):
 			segments.append_array(edge_segments(edge))
@@ -265,14 +274,33 @@ func show_selection() -> void:
 		if pres.sel.is_hidden(face.body): continue
 		var regions := _regions(face.body)
 		var index := regions.find(face.normal, face.point)
-		if index >= 0: t.append_array(regions.faces[index].tris)
-	_sel_overlay.mesh = pres.tri_mesh(t, pres.m.mat_selected) if not t.is_empty() else null
-	var line_color: Color = pres.m.mat_selected.get_shader_parameter("color")
-	line_color.a = 0.95
+		if index < 0: continue
+		if _is_fresh(face): fresh.append_array(regions.faces[index].tris); picked[face] = face.body
+		else: t.append_array(regions.faces[index].tris)
+		lit[face] = true
+	var kept := t.size()
+	t.append_array(fresh)
+	_sel_overlay.mesh = pres.tri_mesh(t, mat_selected, false, kept) if not t.is_empty() else null
+	if not fresh.is_empty() and picked != _picked:
+		pres.light.select(picked.values(), _sel_overlay.mesh.get_aabb() if kept == 0 else _box(fresh))
+	_lit = lit
+	_picked = picked
+	var line_color := Color(Palette.SELECTED_LINE, 0.95)
 	_sel_edges.mesh = pres.line_mesh(segments, line_color, 3.0) if not segments.is_empty() else null
 	var group_segments := _selected_group_outline_segments()
-	var group_color := Color(Palette.SELECTED.r, Palette.SELECTED.g, Palette.SELECTED.b, 0.95)
+	var group_color := Color(Palette.SELECTED_LINE, 0.95)
 	_group_outline.mesh = pres.line_mesh(group_segments, group_color, 2.5) if not group_segments.is_empty() else null
+
+
+func _is_fresh(key: Variant) -> bool:
+	"""Just picked: not in the tint before, or still being spread over (the tint is drawn again for other reasons)."""
+	return not _lit.has(key) or (_picked.has(key) and pres.light.selecting())
+
+
+static func _box(tris: PackedVector3Array) -> AABB:
+	var box := AABB(Geo.m2g(tris[0]), Vector3.ZERO)
+	for q in tris: box = box.expand(Geo.m2g(q))
+	return box
 
 
 static func _append_dashed_edge(segments: PackedVector3Array, start: Vector3, finish: Vector3) -> void:

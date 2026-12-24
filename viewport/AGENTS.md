@@ -61,6 +61,11 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `waves.gd` (H181, H458): the confirmation and rejection waves (W01-W09), `pres.waves`. It accepts or rejects each
   wave and signals `rejection_finished` to Rejections after the red wave plays. The presenter forwards `op_waves`,
   `trace_wave`, `trace_rows`, `begin_wave`, `step_waves`.
+- `light.gd` (T578), `pres.light`: how highlights light up: a hover from the pointer, a selection from the click, a live pull's
+  colour from its footprint. Only `overlay.gdshader`'s parameters move; `overlay.mesh`, outlines and `_sel_overlay` are whole
+  (or null) at once, so tools and tests read them as ever. `ctx.view.preview(…, "hover")`, `clear_preview` and `ctx.view.pull` drive
+  it. It steps nothing once settled. `Highlights: Instant` or the Mac's Reduce motion gives the end colours at once. A check
+  that needs it still sets `Engine.time_scale` 0, waits out that frame and calls `light.step`.
 - `selection_view.gd` (H181, A33b): selection, context ghosting/hiding, the mirror plane and linked-sibling overlays,
   `pres.selection_view`; the presenter forwards `apply_context`, `show_selection`, `show_siblings`, `forget_siblings`, `plane_node`, `_sel_overlay`, `mat_ghost`, `mat_hidden_ghost`.
   Its `FaceRegions` are a board's faces and edges for picking: FreeCAD's own faces and edges when the mesh file carries
@@ -127,7 +132,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `tests.gd`: small test-mode dispatcher (main.gd's `_read_args` turns
   `--<name>test` into `m.suite`; `suite_path` finds its script); `tests/harness.gd`: shared input, timing and assertions;
   `tests/suites/`: one script per UI suite; `tests/quick/`: one script per quick section (T51).
-- Shaders: `confirm_wave*.gdshader` (the wave), `overlay.gdshader` (highlights on faces), `line.gdshader` /
+- Shaders: `confirm_wave*.gdshader` (the wave), `overlay.gdshader` (highlights on faces, and the light
+  over them), `wave_edge.gdshaderinc` (the soft edge the waves and that light share), `line.gdshader` /
   `line.gdshaderinc` (lines), `board.gdshader` (plain boards), `wood.gdshader` (painted boards). Every shader that draws a
   board takes its slope tone from `carved.gdshaderinc` (T577), so a wave ends on the colour the board keeps.
 
@@ -194,7 +200,7 @@ Inference gives guide points endpoint priority and checks guide crossings after 
 An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model journal for Napkin to draw.
 
 ## Rules
-- Colours come from `palette.gd` (one meaning each, G07): blue selected/hover/box, teal linked, graphite drawings, violet cuts, green the step a board's Board history shows.
+- Colours come from `palette.gd` (one meaning each, G07): blue selected/hover/box (strong when selected, faint when hovered; edges and outlines `SELECTED_LINE`), teal linked, graphite drawings, violet cuts, green the step a board's Board history shows.
 - Overlays lying on faces use `overlay.gdshader` (depth bias in the shader). Never offset node transforms: that
   broke rectangle picking. Lines get the same bias in `line.gdshaderinc`; the grid has none and draws first.
   A tool preview lying on a face uses `cut_highlight`, not `cut` (`mat_cut` has no bias and z-fights).
