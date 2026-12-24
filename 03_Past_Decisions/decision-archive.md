@@ -643,6 +643,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T565 | The Properties of a row, group or mirrored pair list what was done to it from outside: ... | Done |
 | T566 | A groove or other cut drawn the whole length of a board grows and shrinks with the board | Done |
 | T567 | On a part's drawing sheet the end view is upside down against the front view, and the v... | Done |
+| T571 | Napkin freezes for about 3 seconds a frame near a board with a curved side and drawings... | Done |
 
 ## Details
 
