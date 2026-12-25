@@ -1254,7 +1254,16 @@ func consumed_rects() -> Dictionary:
 			var prof = op.get("profile", {})
 			if prof is Dictionary and prof.has("rect"):
 				c[prof["rect"]] = true
+		elif op["type"] == "revolve":
+			for id in spun_drawings(op): c[id] = true
 	return c
+
+
+static func spun_drawings(op: Dictionary) -> Array:
+	"""The drawings a revolve used up: whole ones, or one rectangle, circle or polygon."""
+	var prof = op.get("profile", {})
+	if not prof is Dictionary: return []
+	return prof.get("drawing", []) + ([prof["rect"]] if prof.has("rect") else [])
 
 
 # ---------------- rejections take what built on them (T16, Q7) ----------------
@@ -1332,6 +1341,8 @@ func _op_touches(op: Dictionary) -> Array:
 		"sweep":
 			var prof = op.get("profile", {})
 			if prof is Dictionary and prof.has("rect"): return _rect_body(prof["rect"])
+		"revolve":
+			if op.has("into"): return [op["into"]]
 		"hole": return [op["face"]["body"]]
 		"solid": return op.get("targets", [])
 		"move", "rotate": return op.get("targets", []) + ([op["cut"]["body"]] if op.has("cut") else [])

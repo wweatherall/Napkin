@@ -155,6 +155,17 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   `/`, `_amend_share` redoes the pull in its history step, as Move retypes a move), goes that share of the way, linked;
   a whole board's end at a share is a tied `push_pull`, not a fit. A fitted board's other faces tie the same way. An
   end on a curved face can't link: the tip says so, and /2 there says why.
+- `revolve_tool.gd` (no key yet; T607, H847): a drawing spun round a centre line. A drawing is every stroke that touches (`../revolve_shape.gd`),
+  picked by a click, or selected before; or draw the line first and it's guessed: the one the line starts in, else the first it crosses,
+  else the nearest in its plane, and the guess stays while it's as good. The line: click a straight edge, guide, axis or round board to use its
+  line whole, or two points (or drag, I43), snapped as Line's and to the drawing's middle; the arrows lock an axis; it counts right
+  across the drawing. It splits the drawing into areas: one side closed is used, two are asked about (hover shows, click picks), none says
+  "Enclose the area next to the dotted line to complete the revolve", rings the open ends and dashes the lines that would close it: Return
+  takes them (`profile.close`), or draw your own, here or with another drawing tool (`_parked` carries on when you come back). All a side's areas
+  spin; a click takes one in or out; areas that share no edge become boards of their own (`new_ids`). Return, a click, or a typed angle
+  makes it; an angle typed right after changes it; minus turns the other way. ⌥ goes New, Join, Cut where the solid reaches a board (the
+  one under the pointer; `into`, `cut`, `outside`); on a board's face it starts as Push/Pull's last pick (`PushTool.separate`). The whole drawing
+  is used up. One `revolve` op (`kind: "profile"`, worker/revolve.py).
 - `fillet_tool.gd` (F, T108, I94, H310): started with edges, faces or boards selected it takes them all into its list
   (and clears the selection); otherwise a click adds an edge or the face under the cursor, a double-click the whole
   board, and a second click on a listed pick takes it out. The list sits at the top of the view (`ctx.ui.pick_list`:

@@ -8,6 +8,7 @@ import os
 import tempfile
 
 import FreeCAD as App
+import Part
 
 from common import OpError
 from export import _mesh_bytes
@@ -260,3 +261,262 @@ def run(ctx):
     check("Subtract: a ball centred on the top leaves a half-ball hollow",
           s4.applied[-1].get("status") == "ok" and abs(left - (200 * 100 * 40 - 2 / 3 * math.pi * 20 ** 3)) < 1, left)
     s4.sync(board)
+
+    # 9. H847: whole drawings split along the centre line. Each: (name, ops, volumes of the boards it makes).
+    def rect(oid, origin, size, normal=(0, 0, 1)):
+        return {"id": oid, "type": "rect", "plane": {"origin": list(origin), "normal": list(normal)}, "size": list(size)}
+
+    def circle(oid, centre, radius, normal=(0, 0, 1)):
+        return {"id": oid, "type": "circle", "plane": {"origin": list(centre), "normal": list(normal)}, "radius": radius}
+
+    def line(oid, a, b, normal=(0, 0, 1)):
+        return {"id": oid, "type": "line", "plane": {"origin": list(a), "normal": list(normal)}, "end": list(b)}
+
+    def spin(drawing, areas, at, along, normal=(0, 0, 1), close=None, **fields):
+        profile = {"drawing": drawing, "normal": list(normal), "areas": [list(a) for a in areas]}
+        if close:
+            profile["close"] = close
+        return dict({"id": "rv", "type": "revolve", "kind": "profile", "profile": profile,
+                     "axis": {"point": list(at), "direction": list(along)}}, **fields)
+
+    def volumes(sess):
+        return {bid: sess.model.world_shape(o).Volume for bid, o in sess.model.bodies().items()}
+
+    X, Y, Z, F = (1, 0, 0), (0, 1, 0), (0, 0, 1), (0, -1, 0)
+    pi = math.pi
+    s5 = Session(os.path.join(tmp, "split.FCStd"), fresh=True)
+    drawn = [
+        ("a rectangle split down its middle, one side picked",
+         [rect("r", (0, 0, 0), (50, 40)), spin(["r"], [(20, 30, 0)], (0, 20, 0), X, body="n1")], {"n1": pi * 20 ** 2 * 50}),
+        ("a centre line along an edge sent in single precision (304.79998779)",
+         [rect("r", (304.8, 0, 0), (50, 40)), spin(["r"], [(320, 30, 0)], (304.79998779, 0, 0), Y, body="n1")],
+         {"n1": pi * 50 ** 2 * 40}),
+        ("three lines the centre line closes",
+         [line("a", (0, 0, 0), (0, 30, 0)), line("b", (0, 30, 0), (50, 30, 0)), line("c", (50, 30, 0), (50, 0, 0)),
+          spin(["a", "b", "c"], [(20, 10, 0)], (10, 0, 0), X, body="n1")], {"n1": pi * 30 ** 2 * 50}),
+        ("one sloped line, closed square to the centre line at both ends",
+         [line("b", (0, 30, 0), (50, 40, 0)),
+          spin(["b"], [(20, 10, 0)], (10, 0, 0), X, body="n1", close=[[[0, 30, 0], [0, 0, 0]], [[50, 40, 0], [50, 0, 0]]])],
+         {"n1": pi * 50 * (30 ** 2 + 30 * 40 + 40 ** 2) / 3}),
+        ("a circle split through its centre (a ball)",
+         [circle("c", (0, 0, 0), 20), spin(["c"], [(0, 10, 0)], (0, 0, 0), X, body="n1")], {"n1": 4 / 3 * pi * 20 ** 3}),
+        ("a half ring", [circle("c", (0, 0, 0), 10), spin(["c"], [(0, 0, 0)], (0, 40, 0), X, body="n1", angle=180)],
+         {"n1": pi ** 2 * 40 * 10 ** 2}),
+        ("two areas apart: a board each", [rect("r", (0, 0, 0), (20, 10)), rect("q", (30, 0, 0), (20, 10)),
+         spin(["r", "q"], [(10, 5, 0), (40, 5, 0)], (10, 0, 0), X, body="n1", new_ids=["n2"])],
+         {"n1": pi * 100 * 20, "n2": pi * 100 * 20}),
+        ("a line that ends inside the area bounds nothing", [rect("r", (0, 0, 0), (50, 40)), line("t", (20, 40, 0), (20, 25, 0)),
+         spin(["r", "t"], [(40, 35, 0)], (0, 0, 0), X, body="n1")], {"n1": pi * 40 ** 2 * 50}),
+        ("an area inside another taken out leaves a hollow", [rect("r", (0, 0, 0), (50, 40)), circle("c", (25, 20, 0), 5),
+         spin(["r", "c"], [(5, 35, 0)], (0, 0, 0), X, body="n1")], {"n1": pi * 40 ** 2 * 50 - 2 * pi ** 2 * 20 * 25}),
+        ("an area inside another, both picked, is one board", [rect("r", (0, 0, 0), (50, 40)), circle("c", (25, 20, 0), 5),
+         spin(["r", "c"], [(5, 35, 0), (25, 20, 0)], (0, 0, 0), X, body="n1")], {"n1": pi * 40 ** 2 * 50}),
+        ("a drawing on a sloped plane", [rect("r", (0, 0, 0), (50, 40), (0, -0.6, 0.8)),
+         spin(["r"], [(25, 16, 12)], (0, 0, 0), X, (0, -0.6, 0.8), body="n1")], {"n1": pi * 40 ** 2 * 50}),
+    ]
+    for name, steps, want in drawn:
+        s5.sync(steps)
+        got = volumes(s5)
+        gone = not [o for o in s5.model.doc.Objects if getattr(o, "SSLineId", "")
+                    or getattr(o, "RectId", "") and o.getParentGeoFeatureGroup() is None]
+        check(f"revolve a drawing: {name}", s5.applied[-1].get("status") == "ok" and got.keys() == want.keys()
+              and all(abs(got[b] - v) < 1e-5 * v for b, v in want.items()), (s5.applied[-1], got, want))
+        check(f"revolve a drawing: used up ({name})", gone)
+    for name, steps, word in (
+            ("both sides of the centre line", [rect("r", (0, 0, 0), (50, 40)),
+             spin(["r"], [(20, 30, 0), (20, 10, 0)], (0, 20, 0), X, body="n1")], "side"),
+            ("an area that isn't closed", [line("a", (0, 0, 0), (0, 30, 0)), spin(["a"], [(20, 10, 0)], (0, 0, 0), X, body="n1")],
+             "closed"),
+            ("a drawing deleted first", [rect("r", (0, 0, 0), (50, 40)), {"id": "d", "type": "delete", "targets": ["r"]},
+             spin(["r"], [(20, 30, 0)], (0, 0, 0), X, body="n1")], "gone")):
+        s5.sync(steps)
+        check(f"revolve a drawing refused, saying why: {name}",
+              s5.applied[-1].get("status") != "ok" and word in s5.applied[-1].get("message", ""), s5.applied[-1])
+
+    # 10. H847, item 7: the outline lives on in the board: its angle in Properties, its sketch in FreeCAD.
+    s5.sync([])
+    whole = [rect("r", (0, 0, 0), (50, 40)), spin(["r"], [(20, 30, 0)], (0, 0, 0), X, body="n1")]
+    s5.sync(whole)
+    field = next(f for f in object_properties.inspect(s5.model, "n1")["summary"]["values"][0]["fields"]
+                 if f["label"] == "Angle")
+    s5.sync(whole + [{"id": "pe", "type": "property_edit", "body": "n1", "object": field["edit"]["object"],
+                       "property": field["edit"]["property"], "value": "90", "mode": "value"}])
+    check("revolve: a typed angle in Properties turns it a quarter",
+          s5.applied[-1].get("status") == "ok" and abs(volumes(s5)["n1"] - pi * 1600 * 50 / 4) < 1, (field, volumes(s5)))
+    body = s5.model.body("n1")
+    sketch = body.Tip.Profile[0]
+    sketch.setDatum("Width", App.Units.Quantity("30 mm"))       # the far side of the drawing was 40 mm out
+    s5.model.doc.recompute()
+    check("revolve: the drawing edited in FreeCAD changes the solid", abs(volumes(s5)["n1"] - pi * 900 * 50 / 4) < 1,
+          volumes(s5))
+
+    # 11. H847, item 6: joined to a board or cut out of it: any board, under its roundings, on every copy or one alone.
+    s6 = Session(os.path.join(tmp, "into.FCStd"), fresh=True)
+    block = [rect("r_a", (0, 0, 0), (100, 100)),
+             {"id": "n_a", "type": "new_board", "target": {"rect": "r_a"}, "distance": 40, "body": "a"}]
+    bowl = [circle("c", (50, 50, 40), 30, F), spin(["c"], [(60, 50, 30)], (50, 50, 0), Z, F, into="a", cut=True)]
+    solid = 100 * 100 * 40.0
+    s6.sync(block + bowl)
+    check("revolve cut: a bowl hollowed from a square block by a drawing that isn't on its face",
+          s6.applied[-1].get("status") == "ok" and abs(volumes(s6)["a"] - (solid - 2 / 3 * pi * 30 ** 3)) < 1, volumes(s6))
+    fields = [(sec["title"], f["key"], f["value"]) for sec in object_properties.inspect(s6.model, "a")["summary"]["values"]
+              for f in sec["fields"]]
+    check("revolve cut: Properties shows its angle, the board still its own sizes",
+          ("Revolve cut", "feature1.angle", 360.0) in fields and any(k == "pull.length" for _, k, _ in fields), fields)
+    s6.sync(block + [{"id": "f", "type": "fillet", "targets": [{"body": "a", "a": [0, 0, 40], "b": [100, 0, 40]}], "radius": 5},
+                     circle("c", (50, 0, 40), 8, F), spin(["c"], [(53, 0, 40)], (50, 0, 0), Z, F, into="a", cut=True)])
+    kinds = [f.TypeId.split("::")[1] for f in s6.model.body("a").Group if f.isDerivedFrom("PartDesign::Feature")]
+    check("revolve cut: goes in under the board's rounding (I110)",
+          s6.applied[-1].get("status") == "ok" and s6.model.body("a").Tip.TypeId == "PartDesign::Fillet"
+          and "Groove" in kinds and s6.model.body("a").Tip.BaseFeature.TypeId == "PartDesign::Groove", (kinds, s6.applied[-1]))
+    for name, extra, word in (
+            ("a cut that misses", [rect("r", (300, 0, 0), (50, 40)), spin(["r"], [(320, 30, 0)], (300, 0, 0), X, into="a", cut=True)],
+             "remove nothing"),
+            ("a cut that takes everything", [rect("r", (-500, 50, 0), (1000, 500)),
+             spin(["r"], [(0, 200, 0)], (0, 50, 0), X, into="a", cut=True)], "all of"),
+            ("a cut right across", [rect("r", (45, -200, 20), (10, 500)),
+             spin(["r"], [(50, 200, 20)], (45, 50, 20), X, into="a", cut=True)], "2 pieces"),
+            ("a join that doesn't touch", [rect("r", (110, 50, 20), (30, 15)),
+             spin(["r"], [(120, 60, 20)], (110, 50, 20), X, into="a")], "touch")):
+        s6.sync(block + extra)
+        check(f"revolve into a board refused, saying why: {name}",
+              s6.applied[-1].get("status") != "ok" and word in s6.applied[-1].get("message", ""), s6.applied[-1])
+
+    copy = {"id": "cp", "type": "move", "targets": ["a"], "vector": [150, 0, 0], "copy": True}
+    pair = [rect("r_p", (0, 110, 0), (100, 30)),
+            {"id": "n_p", "type": "new_board", "target": {"rect": "r_p"}, "distance": 40, "body": "p"},
+            {"id": "ga", "type": "make_assembly", "targets": ["a", "p"], "new_id": "g1"},
+            {"id": "cp", "type": "move", "targets": ["a", "p"], "vector": [150, 0, 0], "copy": True, "count": 2,
+             "new_ids": ["b", "pb", "c", "pc"], "groups": {"g1": ["g2", "g3"]}}]
+    families = {
+        "a row": ([dict(copy, count=2, new_ids=["b", "c"])], ("a", "b", "c")),
+        "a mirrored pair": ([{"id": "cp", "type": "mirror", "targets": ["a"], "new_ids": ["b"], "group": "g",
+                              "plane": {"point": [125, 0, 0], "normal": [1, 0, 0]}}], ("a", "b")),
+        "a row of groups": (pair, None),
+        "linked copies": ([dict(copy, new_ids=["b"])], ("a", "b")),
+    }
+    # A quarter turn, so a mirrored copy that turned the wrong way shows: `z` is the same quarter as a board.
+    quarter = [rect("q", (200, 50, 30), (10, 10), F), spin(["q"], [(204, 50, 35)], (200, 50, 0), Z, F, angle=90)]
+    ghost = Session(os.path.join(tmp, "quarter.FCStd"), fresh=True)
+    ghost.sync([quarter[0], dict(quarter[1], body="z")])
+    wedge = ghost.model.world_shape(ghost.model.body("z")).copy()
+    check("revolve: a quarter turns counter-clockwise looking down the axis", wedge.isInside(App.Vector(203, 53, 35), 1e-3, True)
+          and abs(wedge.Volume - pi * 1000 / 4) < 1e-3, wedge.Volume)
+    for family, (steps, every) in families.items():
+        for cut in (True, False):
+            for alone in (False, True) if family != "linked copies" else (False,):
+                into = [quarter[0], dict(quarter[1], into="b", cut=cut, **({"outside": True} if alone else {}))]
+                if not cut:                           # joined: the same quarter, standing on the top
+                    into[0] = rect("q", (200, 50, 40), (10, 10), F)
+                    into[1]["profile"] = dict(into[1]["profile"], areas=[[204, 50, 45]])
+                with ctx.affects("a", "b", "c", "p", "pb", "pc"):
+                    s6.sync(block + steps + into)
+                    after = volumes(s6)
+                    wide = {bid for bid, v in after.items() if abs(v - (solid + (-1 if cut else 1) * wedge.Volume)) < 1e-2}
+                    # in a row of groups the copies' IDs are dealt by group, so count them: one, or one in each of 3
+                    right = wide == {"b"} if alone else wide == set(every) if every else len(wide) == 3 and "b" in wide
+                    there = wedge.copy()
+                    there.translate(App.Vector(0, 0, 0 if cut else 10))
+                    shared = s6.model.world_shape(s6.model.body("b")).common(there).Volume
+                    check(f"revolve {'cut' if cut else 'joined'} in {family}, {'one copy alone' if alone else 'every copy'}, "
+                          "turned the way it was drawn", s6.applied[-1].get("status") == "ok" and right
+                          and abs(shared - (0 if cut else wedge.Volume)) < 1e-2, (s6.applied[-1], after, shared))
+                    if alone:                       # the copy leaves: its own spin goes with it
+                        s6.sync(block + steps + into + [{"id": "u", "type": "make_unique", "targets": ["b"]}])
+                        shared = s6.model.world_shape(s6.model.body("b")).common(there).Volume
+                        check(f"revolve {'cut' if cut else 'joined'} on one copy in {family} stays on it when it's made unique",
+                              s6.applied[-1].get("status") == "ok" and abs(shared - (0 if cut else wedge.Volume)) < 1e-2,
+                              (s6.applied[-1], volumes(s6), shared))
+    s6.sync(block)
+
+    # 12. A cove or a bead round a leg with a curved outline: two solids turned about one axis, where FreeCAD's boolean
+    # now and then does nothing and says it's valid (probes/H847-turned-seams). Right sizes come from the flat outlines.
+    x_axis = {"point": [0, 0, 0], "direction": [1, 0, 0]}
+    leg = [{"id": "lc", "type": "curve", "plane": {"origin": [-70, 20, 0], "normal": [0, 0, 1]},
+            "poles": [[-70, 20, 0], [-20, 45, 0], [40, 36, 0], [150, 22, 0]]},
+           {"id": "lv", "type": "revolve", "kind": "profile", "axis": x_axis, "body": "leg", "profile": {
+               "drawing": ["lc"], "normal": [0, 0, 1], "areas": [[0, 5, 0]],
+               "close": [[[-70, 20, 0], [-70, 0, 0]], [[150, 22, 0], [150, 0, 0]]]}}]
+    spline = Part.BSplineCurve()
+    spline.buildFromPoles([App.Vector(*p) for p in leg[0]["poles"]], False, 3)
+    corners = [App.Vector(*p) for p in ((150, 22, 0), (150, 0, 0), (-70, 0, 0), (-70, 20, 0))]
+    outline = Part.Face(Part.Wire([spline.toShape(), *(Part.makeLine(a, b) for a, b in zip(corners, corners[1:]))]))
+
+    def turned(face):
+        return sum(f.Area * 2 * math.pi * f.CenterOfMass.y for f in face.Faces)
+
+    s7 = Session(os.path.join(tmp, "coves.FCStd"), fresh=True)
+    for y, r in ((38, 13), (40, 12), (36, 8), (30, 5), (42, 15)):
+        bead = Part.Face(Part.Wire(Part.makeCircle(r, App.Vector(70, y, 0), App.Vector(0, 0, 1))))
+        inside = turned(outline.common(bead))
+        for cut in (True, False):
+            ops = leg + [{"id": "cc", "type": "circle", "plane": {"origin": [70, y, 0], "normal": [0, 0, 1]}, "radius": r},
+                         {"id": "cv", "type": "revolve", "kind": "profile", "axis": x_axis, "into": "leg", "cut": cut,
+                          "profile": {"drawing": ["cc"], "normal": [0, 0, 1], "areas": [[70, y, 0]]}}]
+            with ctx.affects("leg"):
+                s7.sync(ops[:2])
+            whole = s7.model.world_shape(s7.model.body("leg")).Volume
+            with ctx.affects("leg"):
+                s7.sync(ops)
+            change = s7.model.world_shape(s7.model.body("leg")).Volume - whole
+            wanted = -inside if cut else turned(bead) - inside
+            check(f"a {'cove cut' if cut else 'bead'} round a curved leg, {r} mm at {y}",
+                  s7.applied[-1].get("status") == "ok" and abs(change / wanted - 1) < 4e-3, (s7.applied[-1], change, wanted))
+    groove = next(f for f in s7.model.body("leg").Group if f.isDerivedFrom("PartDesign::Feature") and f.BaseFeature)
+    for angle in (120, 360):                        # through Properties, there and back
+        ops.append({"id": f"an{angle}", "type": "property_edit", "body": "leg", "object": groove.Name, "property": "Angle",
+                    "value": str(angle), "mode": "value"})
+        s7.sync(ops)
+        change = s7.model.world_shape(s7.model.body("leg")).Volume - whole
+        check(f"its angle edited to {angle} is right too", s7.applied[-1].get("status") == "ok"
+              and abs(change / (wanted * angle / 360) - 1) < 4e-3, (s7.applied[-1], change, wanted * angle / 360))
+    # the leg and the cove's own size change, and FreeCAD's seams come together: it's still cut right
+    ops = leg + [{"id": "cc", "type": "circle", "plane": {"origin": [70, 36, 0], "normal": [0, 0, 1]}, "radius": 9},
+                 {"id": "cv", "type": "revolve", "kind": "profile", "axis": x_axis, "into": "leg", "cut": True,
+                  "profile": {"drawing": ["cc"], "normal": [0, 0, 1], "areas": [[70, 36, 0]]}}]
+    s7.sync([])
+    s7.sync(ops)
+    groove = next(f for f in s7.model.body("leg").Group if f.TypeId == "PartDesign::Groove")
+    check("a spun circle keeps its radius in Properties", "Constraints.Radius" in str(
+        object_properties.inspect(s7.model, "leg")["summary"]["values"]))
+    for r in (13, 12, 8, 6, 9):
+        ops.append({"id": f"rr{r}", "type": "property_edit", "body": "leg", "object": groove.Profile[0].Name,
+                    "property": "Constraints.Radius", "value": str(r), "mode": "value"})
+        s7.sync(ops)
+        cove = whole - s7.model.world_shape(s7.model.body("leg")).Volume
+        bead = Part.Face(Part.Wire(Part.makeCircle(r, App.Vector(70, 36, 0), App.Vector(0, 0, 1))))
+        check(f"a cove's radius typed as {r} is cut right", s7.applied[-1].get("status") == "ok"
+              and abs(cove / turned(outline.common(bead)) - 1) < 4e-3, (s7.applied[-1], cove))
+    ring = [{"id": "rr", "type": "rect", "plane": {"origin": [0, 30, 0], "normal": [0, 0, 1]}, "size": [40, 20]},
+            {"id": "rv", "type": "revolve", "kind": "profile", "axis": x_axis, "body": "leg",
+             "profile": {"drawing": ["rr"], "normal": [0, 0, 1], "areas": [[10, 40, 0]]}}]
+    s7.sync([])
+    s7.sync(ring)
+    sketch = s7.model.body("leg").Tip.Profile[0]
+    for name, value, size in (("Length", 60, (60, 20)), ("Width", 30, (60, 30))):
+        ring.append({"id": f"rs{name}", "type": "property_edit", "body": "leg", "object": sketch.Name,
+                     "property": f"Constraints.{name}", "value": str(value), "mode": "value"})
+        s7.sync(ring)
+        volume, right = s7.model.world_shape(s7.model.body("leg")).Volume, math.pi * ((30 + size[1]) ** 2 - 900) * size[0]
+        check(f"a spun rectangle's {name.lower()} typed in Properties", s7.applied[-1].get("status") == "ok"
+              and abs(volume - right) < 1e-2, (s7.applied[-1], volume, right))
+    # the same on one copy in a row of groups, where the cut is a Part::Cut on the row
+    s7.sync([])
+    row = leg + [{"id": "sr", "type": "rect", "plane": {"origin": [-70, -100, 0], "normal": [0, 0, 1]}, "size": [220, 20]},
+                 {"id": "sn", "type": "new_board", "target": {"rect": "sr"}, "distance": 10, "body": "rail"},
+                 {"id": "sg", "type": "make_assembly", "targets": ["leg", "rail"], "new_id": "gl"},
+                 {"id": "sm", "type": "move", "targets": ["leg", "rail"], "vector": [0, 300, 0], "copy": True, "count": 2,
+                  "new_ids": ["leg2", "rail2", "leg3", "rail3"], "groups": {"gl": ["gl2", "gl3"]}}]
+    s7.sync(row)
+    ok = all(a.get("status") == "ok" for a in s7.applied)
+    whole = s7.model.world_shape(s7.model.body("leg")).Volume
+    for y, r in ((38, 13), (30, 5)):
+        bead = Part.Face(Part.Wire(Part.makeCircle(r, App.Vector(70, y, 0), App.Vector(0, 0, 1))))
+        with ctx.affects("leg", "leg2", "leg3"):
+            s7.sync(row + [{"id": "cc", "type": "circle", "plane": {"origin": [70, y, 0], "normal": [0, 0, 1]}, "radius": r},
+                           {"id": "cv", "type": "revolve", "kind": "profile", "axis": x_axis, "into": "leg", "cut": True, "outside": True,
+                            "profile": {"drawing": ["cc"], "normal": [0, 0, 1], "areas": [[70, y, 0]]}}])
+        cove = whole - s7.model.world_shape(s7.model.body("leg")).Volume
+        other = whole - s7.model.world_shape(s7.model.body("leg2")).Volume
+        check(f"a cove round one copy's leg, {r} mm at {y}", ok and s7.applied[-1].get("status") == "ok" and abs(other) < 1e-2
+              and abs(cove / turned(outline.common(bead)) - 1) < 4e-3, (s7.applied[-4:], cove, other))

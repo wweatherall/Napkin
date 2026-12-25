@@ -58,6 +58,9 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   and `loose_lines`, their drafts, closed ground-loop fills, and their prediction from Move and Delete ops. The presenter forwards `rects`,
   `loose_lines`, `CIRCLE_SEGMENTS`, `arc_points`, `polyline_segments`, `lines_on`, `drawn_region`,
   `register_rect`, `circle_geometry`, `polygon_geometry`, `rebuild_rect_drafts`, `forget_op`, `drop_confirmed_drafts`.
+- `revolve_shape.gd` (H847): what Revolve works out from drawings, pure functions: the strokes that make one drawing (touching, one
+  plane, one board), the closed areas a centre line splits it into, the lines that would close an open one, and the spun solid
+  and its volume. worker/revolve.py splits the same way with FreeCAD's edges (P21, `tests/quick/revolve_tool.gd`).
 - `waves.gd` (H181, H458): the confirmation and rejection waves (W01-W09), `pres.waves`. It accepts or rejects each
   wave and signals `rejection_finished` to Rejections after the red wave plays. The presenter forwards `op_waves`,
   `trace_wave`, `trace_rows`, `begin_wave`, `step_waves`.

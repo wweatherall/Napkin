@@ -654,38 +654,28 @@ class PanelValues:
     def board(self, obj):
         """The shape a board is made from: its 2D shape, its pull, then each shape drawn on it with its cut or pull."""
         definition = self.model.definition(obj)
-        pd_features = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Pad', 'PartDesign::Pocket') and not hasattr(o, 'SSStock')
-                       and not getattr(o, 'SSOutsideTarget', '')]
-        if not pd_features:
-            revs = [o for o in getattr(definition, 'Group', []) if o.TypeId == 'PartDesign::Revolution'
-                    and not getattr(o, 'SSOutsideTarget', '')]
-            if not revs:
-                return []
-            rev = revs[0]
-            base = rev.Profile[0] if getattr(rev, 'Profile', None) else None
-            di = _named_constraint(base, 'Diameter') if base is not None else None
-            angle = float(rev.Angle.Value) if hasattr(rev.Angle, 'Value') else float(rev.Angle)
-            if getattr(rev, 'SSRevolveKind', '') == 'sphere' and di is not None:
-                diam = float(base.Constraints[di].Value)
-                fields = [self.field('shape.diameter', 'Diameter', diam, base, 'Constraints.Diameter')]
-                if abs(angle - 360.0) > 1e-3:
-                    fields.append(self.field('revolve.angle', 'Angle', angle, rev, 'Angle', unit='deg'))
-                return [dict(key='shape', title='Sphere', main=True, fields=fields)]
-            fields = [self.field('revolve.angle', 'Angle', angle, rev, 'Angle', unit='deg')]
-            return [dict(key='revolve', title='Revolve', main=True, fields=fields)]
-        main = pd_features[0]
-        base = main.Profile[0] if getattr(main, 'Profile', None) else None
-        kind, fields, _, _ = self.shape(base, 'shape')
-        if base is not None:
-            at = base.Placement.Base
-            fields += [self.field(f'shape.position.{c}', c.upper(), float(at[i]), calculated=True,
-                                  source='Position on the board (local coordinates).')
-                       for i, c in enumerate('xyz')]
-        sections = [dict(key='shape', title=kind, main=True, fields=fields),
-                    dict(key='pull', title='Pull', main=True,
-                         fields=[self.length('pull.length', 'Length', main)])]
-        self.fitted_sizes(obj, definition, sections)
-        sections += [self.drawn(feat, f'feature{number}') for number, feat in enumerate(pd_features[1:], 1)]
+        steps = [o for o in getattr(definition, 'Group', []) if o.TypeId in (
+                     'PartDesign::Pad', 'PartDesign::Pocket', 'PartDesign::Revolution', 'PartDesign::Groove')
+                 and not hasattr(o, 'SSStock') and not getattr(o, 'SSOutsideTarget', '')]
+        if not steps:
+            return []
+        main, spun = steps[0], lambda feat: feat.TypeId in ('PartDesign::Revolution', 'PartDesign::Groove')
+        if spun(main):
+            sections = [self.spun(main)]
+        else:
+            base = main.Profile[0] if getattr(main, 'Profile', None) else None
+            kind, fields, _, _ = self.shape(base, 'shape')
+            if base is not None:
+                at = base.Placement.Base
+                fields += [self.field(f'shape.position.{c}', c.upper(), float(at[i]), calculated=True,
+                                      source='Position on the board (local coordinates).')
+                           for i, c in enumerate('xyz')]
+            sections = [dict(key='shape', title=kind, main=True, fields=fields),
+                        dict(key='pull', title='Pull', main=True,
+                             fields=[self.length('pull.length', 'Length', main)])]
+            self.fitted_sizes(obj, definition, sections)
+        sections += [self.spun(feat, f'feature{number}') if spun(feat) else self.drawn(feat, f'feature{number}')
+                     for number, feat in enumerate(steps[1:], 1)]
         dressups = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Fillet', 'PartDesign::Chamfer')
                     and not getattr(o, 'SSOutsideTarget', '')]          # one copy's own are under Unique parts
         for idx, feat in enumerate(dressups, 1):
@@ -717,6 +707,22 @@ class PanelValues:
                 sections.append(dict(key=key, title='Chamfer', note=note, fold=True, summary=csum, summary_mm=cmm,
                                      fields=cfields))
         return sections
+
+    def spun(self, rev, key=''):
+        """A revolved shape: the board's own (no `key`), or one joined to it or cut out of it."""
+        base = rev.Profile[0] if getattr(rev, 'Profile', None) else None
+        di = _named_constraint(base, 'Diameter') if base is not None else None
+        angle = float(getattr(rev.Angle, 'Value', rev.Angle))
+        turn = self.field((key or 'revolve') + '.angle', 'Angle', angle, rev, 'Angle', unit='deg')
+        sizes = self.shape(base, key or 'revolve')[1] if di is None else []
+        if key:
+            return dict(key=key, title='Revolve cut' if rev.TypeId == 'PartDesign::Groove' else 'Revolve', note='',
+                        fold=True, summary=f'{angle:g}°', summary_mm=[], fields=sizes + [turn])
+        if getattr(rev, 'SSRevolveKind', '') == 'sphere' and di is not None:
+            diam = float(base.Constraints[di].Value)
+            fields = [self.field('shape.diameter', 'Diameter', diam, base, 'Constraints.Diameter')]
+            return dict(key='shape', title='Sphere', main=True, fields=fields + [turn] * (abs(angle - 360.0) > 1e-3))
+        return dict(key='revolve', title='Revolve', main=True, fields=sizes + [turn])
 
     def drawn(self, feat, key):
         """A shape drawn on the board, with its cut or pull."""
@@ -1363,6 +1369,8 @@ def apply(model, op):
             dressup = obj.TypeId in ('PartDesign::Fillet', 'PartDesign::Chamfer')
             held = model.hold_blind_holes(obj.getParentGeoFeatureGroup(), obj) if dressup else []   # H632
             setattr(obj, path, value)
+            if path == 'Angle' and obj.TypeId in ('PartDesign::Revolution', 'PartDesign::Groove') and not model.settle_spin(obj):
+                raise OpError("FreeCAD couldn't spin it by that angle", about=[op['body']])
             if dressup:
                 model.doc.recompute()
                 if not obj.isValid() or obj.Shape.isNull() or not obj.Shape.Solids:

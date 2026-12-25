@@ -217,7 +217,7 @@ func _point_in_ground_line_draft(pt: Vector3, normal: Vector3) -> bool:
 
 func region_pushed(op: Dictionary) -> void:
 	"""A push/pull took a shape (or its undo gave it back): retire any lines only it used and refresh fills (H510, T573)."""
-	if op.get("type", "") in ["push_pull", "new_board", "loft", "sweep"]:
+	if op.get("type", "") in ["push_pull", "new_board", "loft", "sweep", "revolve"]:
 		apply_drawing_edits(pres.document.ops, pres.document.consumed_rects())
 		if op.get("target", {}).has("region"): _refresh_loop_drafts()
 
@@ -665,6 +665,10 @@ func apply_drawing_edits(ops: Array, used: Dictionary, rebuilding := false, nati
 				var prof = op.get("profile", {})
 				if prof is Dictionary and prof.has("rect"):
 					_retire_line_profile(sources, edits, pulled_shapes, prof.rect)
+			"revolve":
+				for id in pres.document.spun_drawings(op):      # the whole drawing is used up, its loose ends too
+					if sources.get(id, {}).get("type", "") in ["line", "arc", "curve"] and edits.get(id, {}) != null:
+						edits[id] = edits.get(id, {}).merged({"rim": true})
 			"rotate":
 				if op.get("copy", false): continue
 				for id in op.targets:
@@ -994,9 +998,10 @@ func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
 	elif op["type"] in ["mirror", "move"]:
 		for nid in op.get("new_ids", []):
 			pres.body_tris.erase(nid); pres.body_verts.erase(nid); pres.body_edges.erase(nid)
-	elif op["type"] in ["push_pull", "new_board", "loft", "sweep"]:
-		if op["type"] in ["new_board", "loft", "sweep"] and op.has("body"):
-			pres.body_tris.erase(op["body"]); pres.body_verts.erase(op["body"]); pres.body_edges.erase(op["body"])
+	elif op["type"] in ["push_pull", "new_board", "loft", "sweep", "revolve"]:
+		if op["type"] in ["new_board", "loft", "sweep", "revolve"] and op.has("body"):
+			for bid in [op["body"]] + op.get("new_ids", []):
+				pres.body_tris.erase(bid); pres.body_verts.erase(bid); pres.body_edges.erase(bid)
 		var tg: Dictionary = op.get("target", {})
 		if tg.has("region"): _refresh_loop_drafts()
 		var rids := []
@@ -1008,6 +1013,8 @@ func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
 		elif op["type"] == "sweep":
 			var prof = op.get("profile", {})
 			if prof is Dictionary and prof.has("rect"): rids.append(String(prof.rect))
+		elif op["type"] == "revolve":
+			rids = pres.document.spun_drawings(op).filter(func(id): return rects.get(id, {}).get("kind", "") in ["rect", "circle", "polygon"])
 		for id in rids:
 			for r in ops:
 				if r["id"] == id and not used.has(id):

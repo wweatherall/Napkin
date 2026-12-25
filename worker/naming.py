@@ -133,6 +133,10 @@ def step_of(feat, index):
         label = "Sweep"
     elif "Loft" in t:
         label = "Loft"
+    elif t in ("PartDesign::Revolution", "PartDesign::Groove"):
+        label = feat.Label
+        if _length(feat.Angle) < 360 - 1e-6:
+            detail = f"{_length(feat.Angle):g}°"
     else:
         label = feat.Label
     return dict(feature=feat.Name, label=label, detail=detail, detail_mm=mm)

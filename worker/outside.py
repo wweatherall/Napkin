@@ -35,10 +35,11 @@ from naming import set_label
 EDIT = "SSOutsideEdit"
 DRESSUPS = ("PartDesign::Fillet", "PartDesign::Chamfer")
 PIPES = ("PartDesign::SubtractivePipe", "PartDesign::AdditivePipe")
+SPINS = ("PartDesign::Revolution", "PartDesign::Groove")
 PROFILES = ("profile_cut", "profile_add")
 
 # Actions that leave a row's or component's make-up alone: FreeCAD carries the edges through them itself.
-IN_PLACE = {"push_pull", "resize_stock", "fillet", "chamfer", "hole", "profile_cut", "profile_add", "bake", "loft", "sweep",
+IN_PLACE = {"push_pull", "resize_stock", "revolve", "fillet", "chamfer", "hole", "profile_cut", "profile_add", "bake", "loft", "sweep",
             "set_material", "turn_grain", "hide", "rename", "rect", "circle", "polygon", "line", "arc", "curve", "guide",
             "delete_guides", "probe", "set_board_tip", "fit", "unfit", "untie"}
 
@@ -95,7 +96,7 @@ class OutsideActions:
         for feat in c.Group:
             if feat.Name not in before and feat.isDerivedFrom("PartDesign::Feature"):
                 add_props(feat, SSOutsideTarget=board.BodyId)
-                if feat.TypeId in (*DRESSUPS, *PIPES, HOLE) or is_edge_pocket(feat):
+                if feat.TypeId in (*DRESSUPS, *PIPES, *SPINS, HOLE) or is_edge_pocket(feat):
                     add_props(feat, **{EDIT: self._edit_settings(op)})
 
     @staticmethod
@@ -113,7 +114,7 @@ class OutsideActions:
 
     @staticmethod
     def _edit_settings(op):
-        return json.dumps({k: v for k, v in op.items() if k not in ("id", "targets", "face", "center", "outside")})
+        return json.dumps({k: v for k, v in op.items() if k not in ("id", "targets", "face", "center", "outside", "profile", "axis", "body", "into")})
 
     @staticmethod
     def same_side(c, features):
@@ -648,6 +649,8 @@ class OutsideActions:
                "mirrored": self.copy_frame(board).mirrored}
         root = self.board(mirror_chain(board)[1])        # a mirrored side's cutters are on its original's side
         local = root.world_placement.inverse().multiply(self.outside_edit_frame(feat))
+        if rec["type"] == "revolve":
+            return self.read_spin(feat, rec, local)
         if rec["type"] == "push_pull":
             tool = self.plain_tool(feat.Tool)
             face = Part.makeFace(tool.Base.Shape.Wires, "Part::FaceMakerBullseye")
@@ -722,6 +725,8 @@ class OutsideActions:
         place = self.copy_frame(board).back()
         if rec["mirrored"] != place.mirrored:           # a mirror image made unique: its own frame has x the other way
             place.steps.insert(0, ("mirror", V(), V(1, 0, 0)))
+        if rec["type"] == "revolve":
+            return self.spin_in_world(op, rec, place)
         if "edges" in rec:
             op["targets"] = [{"body": rec["body"], "a": list(place.pt(a)), "b": list(place.pt(b))}
                              for a, b in rec["edges"]]
@@ -755,7 +760,7 @@ class OutsideActions:
 
     def _remove_after_pattern(self, feat):
         body = feat.getParentGeoFeatureGroup()
-        sketch = feat.Profile[0] if (feat.TypeId in (HOLE, *PIPES) or is_edge_pocket(feat)) and feat.Profile else None
+        sketch = feat.Profile[0] if (feat.TypeId in (HOLE, *PIPES, *SPINS) or is_edge_pocket(feat)) and feat.Profile else None
         base = feat.BaseFeature or feat.Base[0]
         for later in body.Group:
             if later != feat and later.TypeId in DRESSUPS and later.Base and later.Base[0] == feat:
@@ -787,6 +792,7 @@ class OutsideActions:
                 tool = tool.Source
             cutters = tool.Shapes if tool.TypeId == "Part::MultiFuse" else []
             doomed = [p.Base for p in (tool, *cutters) if p.TypeId == "Part::Extrusion"]
+            doomed += [p.Source for p in (tool, *cutters) if p.TypeId == "Part::Revolution"]
             doomed += [*cutters, tool, *images, feat]
         if getattr(base, "SSRole", "") == "outside-input" and base.InList == [feat]:
             doomed.insert(0, base)

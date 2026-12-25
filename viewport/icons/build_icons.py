@@ -59,6 +59,10 @@ def icons(p):
                      f'<ellipse cx="12" cy="12" rx="8.1" ry="3" fill="none" stroke="{i2}" stroke-width="1.2" stroke-dasharray="2.4 2"/>'
                      f'<path d="M7.8 8.4A5.8 5.8 0 0 1 13.6 6.2" fill="none" stroke="{pa}" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>'
                      f'<ellipse cx="12" cy="12" rx="3.4" ry="8.1" fill="none" stroke="{i2}" stroke-width="1.0" opacity="0.45"/>')
+    # Revolve (H847, T607): a half outline beside its dotted centre line, and the turn it makes round it.
+    out["revolve"] = (f'<path d="M12 5.2H16.2C18.6 8.4 14.4 11 15.4 13.4C16.2 15.2 18.6 15.6 18.6 18H12Z" fill="{WOOD1}" {st}/>'
+                      f'<path d="M12 2V22" fill="none" stroke="{i}" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="1 3"/>'
+                      f'<path d="M8.5 8.2C4 9.4 4 14.6 8.5 15.8M6.2 16.9L8.7 15.8L7.5 13.3" fill="none" {st}/>')
     out["polygon"] = (f'<polygon points="12,3.5 19.4,7.75 19.4,16.25 12,20.5 4.6,16.25 4.6,7.75" fill="{pa}" {st}/>'
                       f'<circle cx="12" cy="12" r="1.6" fill="{i}"/>' + dot(12, 3.8, 2.2, WOOD1) + dot(19.2, 16.2, 2.2, WOOD1))
     # Hole (H414, William 2026-12-10 224528 'icon should be a screw'): a countersunk wood screw, head up.

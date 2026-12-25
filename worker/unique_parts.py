@@ -14,7 +14,8 @@ from outside import PIPES, PROFILES, is_outside_edit
 
 PREFIX = "unique."
 SIZES = {"radius": "Radius", "size": "Size", "size2": "Size 2", "width": "Width", "depth": "Depth", "diameter": "Diameter",
-         "cut_diameter": "Head diameter", "cut_angle": "Head angle", "cut_depth": "Head depth", "distance": "Depth"}
+         "cut_diameter": "Head diameter", "cut_angle": "Head angle", "cut_depth": "Head depth", "distance": "Depth",
+         "angle": "Angle"}
 KEEPS_SPINE = ("PartDesign::Fillet", "PartDesign::Chamfer", "Part::Fillet", "Part::Chamfer")
 
 
@@ -34,7 +35,7 @@ def sizes(rec):
     for name, label in SIZES.items():
         if name in skip or not isinstance(rec.get(name), (int, float)):
             continue
-        degrees = name == "cut_angle" or name == "size2" and rec.get("kind") == "angle"
+        degrees = name in ("cut_angle", "angle") or name == "size2" and rec.get("kind") == "angle"
         if name == "distance" and not rec["cut"]:
             label = "Length"
         out.append((name, "Angle" if name == "size2" and degrees else label, abs(float(rec[name])), "deg" if degrees else "mm"))
@@ -49,6 +50,8 @@ def title(rec):
         return {"countersink": "Countersunk hole", "counterbore": "Counterbored hole"}.get(rec.get("cut_type"), "Hole")
     if kind == "push_pull":
         return "Cut" if rec["cut"] else "Pull"
+    if kind == "revolve":
+        return "Revolve cut" if rec.get("cut") else "Revolve"
     return kind.capitalize()
 
 
@@ -85,7 +88,9 @@ def _edit_lines(model, feat, rec, board):
             shape, names = Part.getShape(feat.Base), [f"Edge{e[0]}" for e in feat.Edges]
         return _placed(_segments(shape.getElement(n) for n in names), model.outside_edit_frame(feat))
     place = model.copy_frame(board).back()
-    if "edges" in rec:
+    if "spun" in rec:
+        lines = _segments(e for f in rec["spun"] for e in f.Edges)
+    elif "edges" in rec:
         lines = [p for edge in rec["edges"] for p in edge]
     elif "held" in rec:
         rim = _segments(rec["held"].Edges)
@@ -163,7 +168,9 @@ def _edited(values, feats, board, name, number):
                                        expected=dict(value=_shown(value, unit_), expression=""))
         fields.append(values.field(f"unique{number}.{size}", label, value, unit=unit_, calculated=bool(fixed),
                                    source=fixed, edit=edit))
-    if "edges" in rec:
+    if "spun" in rec:
+        note = "round its centre line"
+    elif "edges" in rec:
         count = sum(len(r["edges"]) for r in recs)
         note = "part of an edge" if rec.get("stopped") else f"{count} edge" + ("" if count == 1 else "s")
     else:
@@ -254,7 +261,7 @@ def resize(model, op):
             new = float(text.replace("°", "").removesuffix("deg"))
         except ValueError:
             raise OpError("Enter an angle in degrees", about=[op["body"]]) from None
-        if not (math.isfinite(new) and 0.0 < new < 180.0):
+        if not (math.isfinite(new) and 0.0 < new < 180.0 or name == "angle" and 0.0 < new <= 360.0):
             raise OpError("Enter an angle above zero", about=[op["body"]])
     else:
         try:

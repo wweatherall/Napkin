@@ -29,7 +29,7 @@ const VARIANTS := [
 	{"id": "sweep", "label": "Sweep along a path", "keys": "", "icon": "sweep"},
 	{"id": "to_point", "label": "To a point", "keys": "", "icon": "to_point"},
 ]   # T290, H373, H374, H375: the toolbar arrow and the Tools submenu; the pick stays until changed
-var separate := true    # how the next pull off a face starts (A61, T290, I123): the menu's pick, then the way the last pull was made
+static var separate := true    # how the next pull off a face starts (A61, T290, I123): the menu's pick, then the way the last pull was made
 var flip := false       # ⌥ pressed before or during a pull flips it (H665: William pressed it, then clicked); Esc clears it
 var connect_mode := false   # Connect (Loft) variant (H373, T295): multi-section loft between drawings or faces
 var connect_ruled := false  # Tab toggles Smooth / Ruled in Connect mode

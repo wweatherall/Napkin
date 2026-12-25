@@ -136,9 +136,20 @@ def sphere_model():
     return [dict(id="rv_a", type="revolve", kind="sphere", center=[0, 0, 25], diameter=50.0, body="a")] + FAR, "a", {"a"}
 
 
+def turned_leg():
+    """H847: half an outline spun round its centre line, and a cove cut round it."""
+    front = [0, -1, 0]
+    return ([dict(id="r_l", type="rect", plane=dict(normal=front, origin=[0, 0, 0]), size=[25, 120]),
+             dict(id="rv_l", type="revolve", kind="profile", body="a", axis=dict(point=[0, 0, 0], direction=Z),
+                  profile=dict(drawing=["r_l"], normal=front, areas=[[10, 0, 50]])),
+             dict(id="c_l", type="circle", plane=dict(normal=front, origin=[25, 0, 60]), radius=6),
+             dict(id="rv_c", type="revolve", kind="profile", cut=True, into="a", axis=dict(point=[0, 0, 0], direction=Z),
+                  profile=dict(drawing=["c_l"], normal=front, areas=[[25, 0, 60]]))] + FAR, "a", {"a"})
+
+
 MODELS = {"plain": plain, "made in FreeCAD": made_in_freecad, "mirrored side": mirrored_pair,
           "second copy of a row": row, "trimmed across a row": trimmed_row, "moved and turned drawing": turned_drawing,
-          "group in a group": group_in_group, "sphere": sphere_model}
+          "group in a group": group_in_group, "sphere": sphere_model, "turned leg": turned_leg}
 
 
 # ---------------- where an action goes: read from the board's own solid ----------------
@@ -152,7 +163,8 @@ class Site:
         shape = m.world_shape(m.body(bid))
         self.box = shape.BoundBox
         tops = [f for f in shape.Faces if f.Surface.__class__.__name__ == "Plane"
-                and f.normalAt(0, 0).getAngle(App.Vector(*Z)) < 1e-6]
+                and f.normalAt(0, 0).getAngle(App.Vector(*Z)) < 1e-6
+                and any(e.Curve.__class__.__name__ == "Line" for e in f.Edges)]      # not a turned leg's round end
         if not tops:
             bb = self.box
             self.z = bb.ZMax
@@ -242,6 +254,14 @@ def _region_push(site, dist, outside=False):
                                      region=dict(normal=Z, outline=pts, lines=ids)))]
 
 
+def _dimple(site, **more):
+    """A round hollow in the top: a circle standing on it, spun round the upright through its centre."""
+    c, n = App.Vector(*site.at(0.5, site.depth / 2)), site.v
+    return [dict(id="x_c", type="circle", plane=dict(origin=list(c), normal=_r9(n)), radius=4),
+            dict(dict(id="x", type="revolve", kind="profile", cut=True, into=site.bid, axis=dict(point=list(c), direction=Z),
+                      profile=dict(drawing=["x_c"], normal=_r9(n), areas=[list(c + site.u * 2)])), **more)]
+
+
 def _row_of_site(site):
     return dict(id="x_row", type="move", targets=[site.bid], vector=[0, 0, 300], copy=True, count=2,
                 new_ids=["x_c1", "x_c2"])
@@ -274,6 +294,12 @@ RECIPES = [
                                        poles=[s.at(0.3, 10), s.at(0.4, 20), s.at(0.5, 20), s.at(0.6, 10)])]),
     ("revolve", "revolve sphere", lambda s: [dict(id="x", type="revolve", kind="sphere", center=[300, 300, 25],
                                                   diameter=50.0, body="x_sph")]),
+    ("revolve", "revolve a drawing", lambda s: [
+        dict(id="x_r", type="rect", plane=dict(origin=[300, 300, 0], normal=Z), size=[20, 30]),
+        dict(id="x", type="revolve", kind="profile", body="x_rv", axis=dict(point=[300, 300, 0], direction=[0, 1, 0]),
+             profile=dict(drawing=["x_r"], normal=Z, areas=[[310, 310, 0]]))]),
+    ("revolve", "revolve cut into the top", lambda s: _dimple(s)),
+    ("revolve", "revolve cut into the top from outside", lambda s: _dimple(s, outside=True)),
     ("guide", "guide", lambda s: [dict(id="x", type="guide", point=s.at(0, 0), direction=Z)]),
     ("delete_guides", "delete_guides", lambda s: [dict(id="x_g", type="guide", point=s.at(0, 0)),
                                                   dict(id="x", type="delete_guides")]),

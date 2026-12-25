@@ -512,7 +512,7 @@ const ACTIONS := {
 	"rect": "Made rectangle", "circle": "Made circle", "polygon": "Made polygon", "line": "Made line",
 	"arc": "Made arc", "curve": "Made curve", "guide": "Made guide", "delete_guides": "Deleted guides",
 	"new_board": "Pulled prism", "push_pull": "Pulled", "resize_stock": "Resized", "move": "Moved", "rotate": "Rotated",
-	"mirror": "Mirrored", "loft": "Made loft", "sweep": "Made sweep", "fillet": "Rounded", "chamfer": "Chamfered",
+	"mirror": "Mirrored", "loft": "Made loft", "sweep": "Made sweep", "revolve": "Revolved", "fillet": "Rounded", "chamfer": "Chamfered",
 	"hole": "Drilled hole in", "profile_cut": "Cut profile on", "profile_add": "Added profile to",
 	"make_unique": "Made unique", "detach": "Detached", "make_component": "Made component",
 	"make_assembly": "Grouped", "ungroup": "Ungrouped", "array_number": "Resized array of", "array_spacing": "Changed spacing of",
@@ -547,6 +547,13 @@ func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
 			elif op.has("size"): value = _length(op.size)
 		"hole":
 			if op.has("diameter"): value = "⌀ " + _length(op.diameter)
+		"revolve":
+			if op.get("kind", "") == "sphere":
+				verb = "Made sphere"
+				value = "⌀ " + _length(op.get("diameter", 0.0))
+			else:
+				if op.has("into"): verb = "Turned a cut in" if op.get("cut", false) else "Revolved onto"
+				if absf(float(op.get("angle", 360.0))) < 360.0: value = "%s°" % str(snappedf(float(op.angle), 0.1))
 		"new_board", "push_pull", "resize_stock":
 			if type == "new_board":
 				var profile_id: String = op.get("target", {}).get("rect", "")
@@ -609,6 +616,7 @@ func _object_id(op: Dictionary) -> String:
 		var first = targets[0]
 		body = first.get("body", "") if first is Dictionary else str(first)
 	if op.get("cut") is Dictionary: body = op.cut.get("body", body)
+	if body.is_empty(): body = op.get("into", "")
 	return body
 
 
@@ -844,6 +852,8 @@ func _icon(op: Dictionary) -> Texture2D:
 			if op.get("copy", false): id = "move_copy"
 		"rect":
 			if op.has("x"): id = "rect_rotated"
+		"revolve":
+			if op.get("kind", "") == "sphere": id = "sphere"
 		"solid": id = "solid_" + op.get("kind", "union")
 	var on_bench := view_size == ViewSize.SMALL
 	var key := id + ":bench" if on_bench else id

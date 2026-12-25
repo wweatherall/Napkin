@@ -280,6 +280,8 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 	if op.type == "solid": pres.board_view.reconcile()
 	else: pres.selection_view.show_selection()       # the highlight goes with the draft at once (G01, H793)
 	if op.type in ["push_pull", "new_board"] and not op.target.has("region"): pres.profiles.drop_draft(op.target.get("rect", ""))
+	if op.type == "revolve":
+		for id in pres.document.spun_drawings(op): pres.profiles.drop_draft(id)
 	var wave_bodies: Array = wave.bodies
 	pres.waves.begin_wave(op.id, wave.origin, wave.tris, wave.is_new, wave_bodies[0] if op.type in ["push_pull", "new_board", "resize_stock"] or op.has("cut") else wave_bodies)
 	if wave.attach == "shaft":

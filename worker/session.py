@@ -90,7 +90,7 @@ from journal_file import (
 )  # noqa: F401 (read_journal, OLD_FILE_MSG, NEW_FILE_MSG: tests import them from here)
 
 
-_OP_ID_SCALARS = ("id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id")
+_OP_ID_SCALARS = ("id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id", "into")
 _OP_ID_LISTS = ("targets", "new_ids")
 
 
@@ -137,6 +137,11 @@ def _op_id_strings(op, out):
                 for item in lines:
                     if isinstance(item, str) and item:
                         out.add(item)
+    profile = op.get("profile")
+    if isinstance(profile, dict):               # a sweep's or a revolve's drawings
+        drawing = profile.get("drawing")
+        out.update(item for item in [profile.get("rect"), *(drawing if isinstance(drawing, list) else [])]
+                   if isinstance(item, str) and item)
     plane = op.get("plane")
     if isinstance(plane, dict):
         on = plane.get("on")

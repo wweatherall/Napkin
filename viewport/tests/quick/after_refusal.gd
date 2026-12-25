@@ -95,7 +95,8 @@ func _samples() -> Dictionary:
 		"loft": {"sections": [{"rect": id.call("dr")}, {"rect": id.call("dc")}], "body": m.doc.next_id("b")},
 		"sweep": {"profile": {"rect": id.call("dc")}, "path": [id.call("dr")], "body": m.doc.next_id("b")},
 		"scale": {"targets": [b1], "anchor": [0, 0, 0], "factors": [1.5, 1, 1]},
-		"revolve": {"kind": "sphere", "center": [600, 300, 25], "diameter": 50, "body": m.doc.next_id("b")},
+		"revolve": {"kind": "profile", "profile": {"drawing": [id.call("dc")], "normal": [0, 0, 1], "areas": [[110, 100, 0]]},
+			"axis": {"point": [0, 200, 0], "direction": [1, 0, 0]}, "body": m.doc.next_id("b")},
 	}
 
 

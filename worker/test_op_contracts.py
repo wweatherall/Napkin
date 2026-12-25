@@ -350,6 +350,9 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
             op["profile"] = None
             op["axis"] = None
             op["cut"] = False
+            op["into"] = ""
+            op["outside"] = False
+            op["new_ids"] = []
     return op
 
 
