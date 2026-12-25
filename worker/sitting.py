@@ -25,7 +25,8 @@ AXES = (V(1, 0, 0), V(0, 0, 1))
 
 
 def add_place(obj):
-    """A board that can sit on another: where the tie lives. Made with the object, never later (worker/AGENTS.md)."""
+    """A board that can sit on another: where the tie lives. Made with the object (worker/AGENTS.md); an older ball gets it
+    when it is first tied, and an undo then leaves it empty or takes it away: either is no tie."""
     if "SSSits" not in obj.PropertiesList:
         add_props(obj, SSSits="")
         obj.addProperty("App::PropertyLength", "Sunk", "Napkin", "How far it is sunk into what it sits on")
@@ -84,6 +85,13 @@ def _nearest(hits):
     return min(hits, key=lambda h: (abs(h[0]) > TOL, not h[4], abs(h[0])), default=None)
 
 
+def foot_below(board):
+    """How far below its origin a ball touches what it is on: its origin is that place itself, or its centre (a ball drawn
+    with "sit on the surface" off, or before H848)."""
+    size, at_foot = ball_size(board) or (0.0, True)
+    return 0.0 if at_foot else size / 2
+
+
 def ball_size(board):
     """(diameter, or an egg's height; whether its origin is its bottom rather than its centre) of a ball, or None."""
     from revolve import sphere_feature
@@ -113,9 +121,13 @@ class SittingActions:
         back = BoardRef(None, board).definition_frame()[1].back()
         return back.pt(V()), unit(back.dir(AXES[1])), unit(back.dir(AXES[0]))
 
+    def _foot(self, board):
+        """(where it touches what it is on, the way it stands) in the world."""
+        at, up, _ = self._ball_stands(board)
+        return at - up * foot_below(board), up
+
     def _can_sit(self, board):
-        ref = self.board(board)
-        return not ref.is_mirror and hasattr(holder(board), "SSSits")
+        return not self.board(board).is_mirror and holder(board) is not None
 
     # ---------- made ----------
     def seat(self, bid, on, up, switches):
@@ -125,7 +137,7 @@ class SittingActions:
         ball, target = bodies[bid], bodies.get(on)
         if target is None or not self._can_sit(ball) or self._holds_up(bid, on, bodies):
             return False
-        at = self._ball_stands(ball)[0]
+        at = self._foot(ball)[0]
         shape = self.world_shape(target)
         hit = _nearest([h for h in surface_hits(shape, at, up) if h[4]])
         reach = max([mesh_sag(f) for f in shape.Faces], default=0.0) + TOUCH
@@ -133,6 +145,7 @@ class SittingActions:
             return False
         if abs(hit[0]) > TOL:
             self._bring(ball, App.Placement(hit[1] - at, App.Rotation()))
+        add_place(holder(ball))                    # a ball from before H861 has none yet
         holder(ball).Sunk = 0.0
         self._keep(ball, target, hit[1], up, hit[2], hit[3], {
             "move_unties": switches.get("move_unties", True), "copies_tie": switches.get("copies_tie", True)})
@@ -220,7 +233,7 @@ class SittingActions:
         if spot is not None:
             back = BoardRef(None, target).definition_frame()[1].back()
             up, x = unit(back.dir(V(*data["up"]))), unit(back.dir(V(*data["x"])))
-            want = spot[0] - up * sunk(ball), up, x
+            want = spot[0] + up * (foot_below(ball) - sunk(ball)), up, x
             if self._same_stand(stands, want):
                 self._keep(ball, target, spot[0], up, spot[1], spot[2], data)
                 return False
@@ -236,7 +249,7 @@ class SittingActions:
             self.add_status_note(f"{ball.Label} let go of {target.Label}: the surface it sat on was cut away")
             return False
         # It was moved itself. Still touching along the way it stands: it sits where it is now.
-        hit = _nearest([h for h in surface_hits(self.world_shape(target), *stands[:2]) if h[4]])
+        hit = _nearest([h for h in surface_hits(self.world_shape(target), *self._foot(ball)) if h[4]])
         size = ball_size(ball)
         if hit is not None and size is not None and -TOUCH <= hit[0] < size[0]:
             holder(ball).Sunk = hit[0] if hit[0] > TOL else 0.0
@@ -267,9 +280,9 @@ class SittingActions:
         moving = set(op.get("targets", []))
         for bid in moving & set(bodies):
             ball = bodies[bid]
-            if not self._can_sit(ball) or tie_text(ball) or not (ball_size(ball) or (0, False))[1]:
+            if not self._can_sit(ball) or tie_text(ball) or not ball_size(ball):
                 continue
-            at, up, _ = self._ball_stands(ball)
+            at, up = self._foot(ball)
             near = App.BoundBox(at.x, at.y, at.z, at.x, at.y, at.z)
             near.enlarge(TOUCH)
             for other, target in bodies.items():
@@ -361,7 +374,7 @@ class SittingActions:
         text = tie_text(ball)
         target = self.bodies().get(json.loads(text)["on"]) if text else None
         size = ball_size(ball) if target is not None else None
-        return target.Label if size is not None and size[1] else ""
+        return target.Label if size is not None else ""
 
 
 def check_sunk(model, bid, value):

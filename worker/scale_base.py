@@ -1,10 +1,11 @@
 """What Scale does to the shape a board is made from (T611, H858), by the first of these that works (G02, G14):
 
 - `numbers`: its drawing and its pull take the new sizes. Even scaling only multiplies lengths, so every kind of board
-  takes it; a stretched outline does as well, and a stretched polygon becomes an ordinary outline.
+  takes it; a stretched outline does as well, and a stretched polygon becomes an ordinary outline. So does a loft between
+  straight-sided drawings, where that makes the same shape (`loft_stretches`).
 - `egg`, `oval`: a FreeCAD shape that has the sizes: a stretched ball is a PartDesign::AdditiveEllipsoid (three radii), a
   round pad stretched across is an ellipse pulled (two widths).
-- `step`: FreeCAD's own Part::Scale for the rest (a loft, a sweep, a turned shape or a rounded outline stretched one
+- `step`: FreeCAD's own Part::Scale for the rest (a loft with a round or a curve in it, a sweep, a turned shape or a rounded outline stretched one
   way), one step in the board's history whose three factors can be typed. The board's first step and its drawings move
   into a Body of their own ("Board 1 before scaling"), the Scale reads that, and the board's Body starts from the Scale
   (`BaseFeature`): a Scale of a step in its own Body loses its place and is "out of the allowed scope"
@@ -129,10 +130,9 @@ def way_of(base, k):
                 and alike([f for i, f in enumerate(k) if i != spin]) and not any(g.TypeId in ROUND for g in sk.Geometry):
             return NUMBERS                          # longer along its own axis: still turned
         return STEP
-    if alike(k) and (kind == "PartDesign::AdditivePipe" and sk is not None
-                     or kind == "PartDesign::AdditiveLoft" and all(loft_drawings(base))):
-        return NUMBERS
-    return STEP
+    if kind == "PartDesign::AdditiveLoft":
+        return NUMBERS if all(loft_drawings(base)) and (alike(k) or loft_stretches(base, k)) else STEP
+    return NUMBERS if alike(k) and kind == "PartDesign::AdditivePipe" and sk is not None else STEP
 
 
 def built_on(feat):
@@ -151,6 +151,30 @@ def loft_drawings(loft):
                     for s in (x[0] if isinstance(x, (tuple, list)) else x for x in loft.Sections)]
 
 
+def loft_stretches(loft, k):
+    """Whether the loft through its stretched drawings is the stretched loft (probes/H868-small-leftovers): straight-sided
+    drawings that can each be stretched; not a smooth one through three or more, which bends otherwise once they are
+    further apart; and the corners paired up as before, so as many on each (a point aside), or none moved across."""
+    drawings = loft_drawings(loft)
+    if len(drawings) > 2 and not loft.Ruled or not all(_drawing_stretches(sk, k) for sk in drawings):
+        return False
+    corners = {len([g for i, g in enumerate(sk.Geometry) if g.TypeId == "Part::GeomLineSegment" and not sk.getConstruction(i)])
+               for sk in drawings} - {0}
+    facing = {aligned(sk.Placement.Rotation.multVec(V(0, 0, 1))) for sk in drawings}
+    return len(corners) == 1 or len(facing) == 1 and None not in facing and alike([f for i, f in enumerate(k) if i not in facing])
+
+
+def _drawing_stretches(sk, k):
+    """Whether a drawing of straight lines, stretched by `k`, keeps its plane's direction and, unless its lines are only
+    joined end to end, its own two axes: a rectangle standing askew would lean."""
+    stays = lambda d: alike([f for f, c in zip(k, sk.Placement.Rotation.multVec(d)) if abs(c) > AXIS_TOL])
+    if sk.ExpressionEngine or not stays(V(0, 0, 1)) or any(
+            g.TypeId not in ("Part::GeomLineSegment", "Part::GeomPoint") and not sk.getConstruction(i) for i, g in enumerate(sk.Geometry)):
+        return False
+    free = getattr(sk, "SSRole", "") == "polygon-profile" or all(c.Type == "Coincident" for c in sk.Constraints)
+    return free or stays(V(1, 0, 0)) and stays(V(0, 1, 0))
+
+
 def step_axes(base):
     """The stretches that take FreeCAD's Scale, for the tip to say so beforehand: "x", "xy", "xyz"... in the board's
     own frame."""
@@ -163,10 +187,10 @@ def window_facts(model, obj):
     None for a plain rectangular board, whose corners say it all. World mm along the board's own `axes` (world
     directions): `box` the shape it is made from, `steps` the stretches that take the Scale (`step_axes`), `keeps` the
     drawings of its later steps, which keep their size: the part of the board each reaches (`lo`, `hi`), the axis it
-    faces (`n`, -1 for none), where its plane is on that axis (`at`), and `touch` for one lying on a curved face. `foot`: where a ball or an egg made on a surface touches it (world)."""
+    faces (`n`, -1 for none), where its plane is on that axis (`at`), and `touch` for one lying on a curved face. `foot`: where a ball or an egg touches what it stands on (world)."""
     from scale import _bounds, _clusters, _local_box, _touches
     from feature_stack import HOLE
-    from sitting import ball_size
+    from sitting import ball_size, foot_below
     dfn, frame = model.board(obj).definition_frame()
     if getattr(dfn, "TypeId", "") != "PartDesign::Body":
         return None
@@ -201,7 +225,7 @@ def window_facts(model, obj):
     lo, hi = _bounds(base.Shape)
     return dict(axes=[[round(turned[j][i], 9) + 0.0 for j in range(3)] for i in range(3)], box=[to(lo), to(hi)],
                 steps=[] if scale_step(base) else step_axes(base), keeps=keeps,
-                **({"foot": [round(v, 6) + 0.0 for v in frame.back().pt(V())]} if (ball_size(obj) or (0, False))[1] else {}))
+                **({"foot": [round(v, 6) + 0.0 for v in frame.back().pt(V(0, 0, -foot_below(obj)))]} if ball_size(obj) else {}))
 
 
 def sized_axis(obj, path):
@@ -243,20 +267,22 @@ class ScaleBaseActions:
         elif base.TypeId == ELLIPSOID:
             self._size_egg(base, [getattr(base, p).Value * f for p, f in zip(RADII, k)], whole(base.Placement.Base), label)
         elif base.TypeId in PULLS:
-            sk = sketch_of(base)
-            if getattr(sk, "SSRole", "") == "polygon-profile" and not whole.round_in(sk.Placement.Rotation.multVec(V(0, 0, 1))):
-                self._polygon_to_outline(sk, label)
-            self._remap(sk, whole, label, "its outline")
+            self._stretch_drawing_of(sketch_of(base), whole, label, "its outline")
             self._scale_pull(base, k, whole, label)
         elif base.TypeId == "PartDesign::AdditiveLoft":
             for i, sk in enumerate(dict.fromkeys(loft_drawings(base)), 1):
-                self._remap(sk, whole, label, f"its section {i}")
+                self._stretch_drawing_of(sk, whole, label, f"its section {i}")
         elif base.TypeId == "PartDesign::AdditivePipe":
             self._remap(sketch_of(base), whole, label, "its outline")
             self._own_path(body, base, lambda sk: self._remap(sk, whole, label, "its path"))
         else:
             self._remap(sketch_of(base), whole, label, "its outline")
         return base
+
+    def _stretch_drawing_of(self, sk, whole, label, what):
+        if getattr(sk, "SSRole", "") == "polygon-profile" and not whole.round_in(sk.Placement.Rotation.multVec(V(0, 0, 1))):
+            self._polygon_to_outline(sk, label)
+        self._remap(sk, whole, label, what)
 
     @staticmethod
     def _remap(sk, whole, label, what):

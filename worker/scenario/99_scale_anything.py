@@ -40,6 +40,9 @@ def shapes():
         "a loft": ([rect("r1", (-20, -20, 0), (40, 40)), circle("r2", (0, 0, 60), 12),
                     dict(id="n", type="loft", sections=[dict(rect="r1"), dict(rect="r2")], body="a")],
                    ("step", "step", "numbers"), (0, 0, 60), None),      # (FreeCAD rounds no edge of a loft, scaled or not)
+        "a square loft": ([rect("r1", (-20, -20, 0), (40, 40)), rect("r2", (-5, -12, 60), (20, 24)),
+                           dict(id="n", type="loft", sections=[dict(rect="r1"), dict(rect="r2")], body="a")],
+                          ("numbers", "numbers", "numbers"), (0, 0, 60), None),
         "a sweep": ([rect("r", (-10, -5, 0), (20, 10)),
                      dict(id="l1", type="line", plane=dict(origin=[0, 0, 0], normal=[0, 1, 0]), end=[0, 0, 40]),
                      dict(id="l2", type="arc", plane=dict(origin=[0, 0, 40], normal=[0, 1, 0]), mid=[17.573593, 0, 82.426407], end=[60, 0, 100]),
@@ -400,7 +403,7 @@ def refusals(ctx):
 
 def tells_the_window(ctx):
     """bodies.json says beforehand which stretches FreeCAD's Scale will do, and nothing for a rectangular board."""
-    made, want = shapes(), {"a ball": [], "a column": [], "a hexagon": [], "a loft": ["x", "y", "z", "xy", "xz", "yz"],
+    made, want = shapes(), {"a ball": [], "a column": [], "a hexagon": [], "a loft": ["x", "y", "z", "xy", "xz", "yz"], "a square loft": [],
                             "a turned ring": ["x", "y", "xz", "yz"], "a joined board": ["x", "y", "z", "xy", "xz", "yz", "xyz"]}
     for name, steps in want.items():
         with closing(Any(ctx, f"{name} in bodies.json", made[name][0])) as m:

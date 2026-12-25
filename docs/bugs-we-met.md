@@ -101,6 +101,9 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H653 | Assembly's New passed no filter so the Mac save sheet could close without calling done | `assembly_new_dialog_has_filter` (window) |
 | `e1bb849d` (listed with H366) | Return in the Properties X size box did nothing on PartDesign boards | `return_in_size_box_sets_size` (window) |
 | H865 | Move caught a corner hidden behind a ball, and a 6 mm ball couldn't be clicked | `a_corner_behind_a_ball_isnt_caught` (window) |
+| H868 | A 0 typed right after drawing, to change the shape, did nothing and said nothing | `a_zero_typed_after_drawing_says_why` (window) |
+| H868 | A ball drawn centred on its click, or before balls had ties, wasn't tied where Move left it | `any_ball_ties_where_move_leaves_it` |
+| H868 | A loft between rectangles, stretched, lost its sizes to a Scale step | `stretched_loft_keeps_its_sizes` |
 
 ## In, not checked yet
 

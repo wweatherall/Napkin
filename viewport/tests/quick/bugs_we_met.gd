@@ -28,7 +28,7 @@ const CHECKS := ["failed_merge_lets_work_go_on", "hide_says_so_while_freecad_wor
 	"move_copy_preview_includes_row_pieces", "move_draft_shows_snap_ties", "properties_edit_not_sent_twice",
 	"refusal_clears_on_next_confirmed_action", "rect_typed_minus_flips_side", "grid_ignores_point_behind_camera",
 	"typed_pull_follows_direction", "assembly_new_dialog_has_filter", "return_in_size_box_sets_size",
-	"a_balls_centre_can_be_caught", "a_corner_behind_a_ball_isnt_caught",
+	"a_zero_typed_after_drawing_says_why", "a_balls_centre_can_be_caught", "a_corner_behind_a_ball_isnt_caught",
 ]
 
 
@@ -647,6 +647,29 @@ func return_in_size_box_sets_size() -> void:
 	var bbox: Array = harness._bbox(harness.id("b1"))
 	m.properties_panel.hide()
 	harness._ok("Return in the X size box sets the board's width to 150", found and is_equal_approx(bbox[3] - bbox[0], 150.0), bbox)
+
+
+func a_zero_typed_after_drawing_says_why() -> void:
+	"""H868: a 0 typed right after drawing, to change the shape just made, did nothing and said nothing."""
+	for shape in [["circle", "0", "50"], ["polygon", "0", "50"], ["line", "0", "50"], ["sphere", "0", "50"], ["rect", "0,50", "50,60"], ["rect", "50,0", "50,60"]]:
+		await _start()
+		await harness._view(Vector3(0, 0, 0), -30, -45, 0.8)
+		await harness._tool(shape[0])
+		await harness._drag_to(Vector3.ZERO, 4); await harness._button(true)
+		await harness._drag_to(Vector3(60, 40, 0), 6); await harness._button(false)      # press, drag, let go: one shape
+		await harness._wait_confirm()
+		var made := JSON.stringify(m.doc.ops)
+		m.rejections.reset()
+		await harness._type(shape[1] + "\n")
+		harness._ok("H868: %s: %s typed after drawing says why and changes nothing" % [shape[0], shape[1]],
+			m.ui_sync.text.contains("of more than 0: type another") and not m.ui_sync.text.contains("Esc") and JSON.stringify(m.doc.ops) == made,
+			[m.ui_sync.text, m.doc.ops])
+		await harness._type(shape[2] + "\n")
+		harness._ok("H868: %s: another size typed then is taken" % shape[0], m.doc.ops.size() == 1 and JSON.stringify(m.doc.ops) != made, m.doc.ops)
+		await harness._wait_confirm()
+	await harness._tool("select")
+
+
 func a_balls_centre_can_be_caught() -> void:
 	"""H861: a ball's centre was a snap point (H845), but no first click caught it: it's off the plane touching the ball there."""
 	await _start([{"id": "s1", "type": "revolve", "kind": "sphere", "center": [0, 0, 50], "diameter": 100, "body": "b1"}])

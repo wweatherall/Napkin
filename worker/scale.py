@@ -400,7 +400,7 @@ class ScaleActions:
                         raise OpError(f"{board_label(bid)} sits at an angle to the stretch: it would be skewed. Scale it on "
                                       "its own, along its own length, or evenly", about=[bid])
                     s[i] = factors[k]
-            # a ball that sits on something grows from its seat (its origin), and its tie puts it where that went
+            # a ball that sits on something keeps its origin, and its tie puts its foot back on its seat
             a = V() if tie_text(obj) else frame.pt(anchor)
             chain = scaled_chain(dfn)
             if not chain or chain[0].Shape.isNull() or chain[-1].Shape.isNull():

@@ -6,6 +6,7 @@ const TiltPlane := preload("res://tilt_plane.gd")
 ## Context-only: faceted preview through `ctx.model` and exact `circle` op through `ctx.document`.
 ## Entry points: TOOL, commit_circle.
 
+const NEEDS := "A circle needs a radius"
 const TOOL := {"id": "circle", "label": "Circle", "key": KEY_C, "order": 35, "show_links": true}
 
 var state := {}
@@ -107,12 +108,12 @@ func typed(txt: String) -> void:
 	if tilt.typed(txt): return
 	var radius := absf(float(txt))
 	if not state.get("active", false): amend_last(txt)
-	elif size_ok(radius, "A circle needs a radius"): commit_circle(radius)
+	elif size_ok(radius, NEEDS): commit_circle(radius)
 
 
 func retype_op(txt: String, op: Dictionary) -> Dictionary:
 	var radius := absf(float(txt))
-	if not is_finite(radius) or radius < GEOMETRY_TOLERANCE_MM: return {}
+	if not size_ok(radius, NEEDS): return {}
 	op.radius = radius
 	return {"profile": Profiles.circle_profile(op)}
 

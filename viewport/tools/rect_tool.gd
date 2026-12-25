@@ -17,6 +17,7 @@ const TiltPlane := preload("res://tilt_plane.gd")
 ## (Down: back on the plane it started on). A first click that slips just off the face you were on (a narrow face's
 ## edge) still starts on that face when its edge or corner is within snap reach (`_keep_face`).
 
+const NEEDS := "A rectangle needs a width and a height"
 const TOOL := {"id": "rect", "label": "Rectangle", "key": KEY_R, "order": 30, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 const VARIANTS := [
 	{"id": "rect", "label": "Rectangle", "keys": "{key}", "icon": "rect"},
@@ -290,7 +291,7 @@ func typed(txt: String) -> void:
 	# A minus flips that side's direction from where the pointer is (22,-5 goes the other way up from 22,5; H695).
 	var fw := float(parts[0]); var fh := float(parts[1])
 	var w := absf(fw); var h := absf(fh)
-	if not size_ok(minf(w, h), "A rectangle needs a width and a height"): return
+	if not size_ok(minf(w, h), NEEDS): return
 	var su := 1.0 if rotated else (-1.0 if state["du"] < 0 else 1.0)
 	var sv := -1.0 if state["dv"] < 0 else 1.0
 	if fw < 0 and not rotated: su = -su
@@ -301,12 +302,11 @@ func typed(txt: String) -> void:
 func retype_op(txt: String, op: Dictionary) -> Dictionary:
 	"""SketchUp's after-the-fact typing (I65): width, height, each going the way that side already goes."""
 	var parts := txt.split(",")
-	if parts.size() != 2: return {}
+	if parts.size() != 2 or not (parts[0].strip_edges().is_valid_float() and parts[1].strip_edges().is_valid_float()): return {}
+	if not size_ok(minf(float(parts[0]), float(parts[1])), NEEDS): return {}
 	for i in 2:
-		var part := parts[i].strip_edges()
-		if not part.is_valid_float() or float(part) < GEOMETRY_TOLERANCE_MM: return {}
-		op.size[i] = float(part)
-		if op.corner[i] < 0.0: op.corner[i] = -float(part)
+		op.size[i] = float(parts[i])
+		if op.corner[i] < 0.0: op.corner[i] = -float(parts[i])
 	return {"profile": Profiles.rect_profile(op)}
 
 

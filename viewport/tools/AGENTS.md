@@ -47,7 +47,7 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   action finishes and `forget_last()` in `reset()` and when the next gesture starts; `retypable()` says the action is
   still the latest. `typed()` with no gesture calls `amend_last(txt)`, which redoes it in its history step, so one Undo
   takes it back: by default the tool says in `retype_op(txt, op)` how a value changes the op (return its new prediction,
-  or `{}`), as Rectangle, Circle, Polygon and a dragged Line segment do (not a chain's or a closed outline's). Move,
+  or `{}`; a size goes through `size_ok` first, which says why a 0 can't be), as Rectangle, Circle, Polygon and a dragged Line segment do (not a chain's or a closed outline's). Move,
   Rotate and Push/Pull override `amend_last` and redo through their own commit from `before` (a fitted end changes kind,
   so a pull redone from a fit gets a new ID); Guide removes its guides and places them again. Move keeps its last action
   through `reset()` (main forgets every other tool's on a click, and switching models forgets them all).

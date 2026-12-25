@@ -10,6 +10,7 @@ extends "res://tools/tool.gd"
 
 const Ties := preload("res://ties.gd")
 
+const NEEDS := "A sphere needs a diameter"
 const TOOL := {"id": "sphere", "label": "Sphere", "key": KEY_NONE, "order": 36, "show_links": true}
 const LON_SEGMENTS := 28
 const LAT_SEGMENTS := 16
@@ -160,13 +161,13 @@ func typed(txt: String) -> void:
 	var diam := typed_diameter(txt)
 	if not state.get("active", false):
 		amend_last(txt)
-	elif size_ok(diam, "A sphere needs a diameter"):
+	elif size_ok(diam, NEEDS):
 		commit_sphere(diam)
 
 
 func retype_op(txt: String, op: Dictionary) -> Dictionary:
 	var diam := typed_diameter(txt)
-	if not is_finite(diam) or diam < GEOMETRY_TOLERANCE_MM: return {}
+	if not size_ok(diam, NEEDS): return {}
 	var old_diam := float(op.get("diameter", diam))
 	var c: Array = op.get("center", [0.0, 0.0, 0.0])
 	var center := Vector3(float(c[0]), float(c[1]), float(c[2]))

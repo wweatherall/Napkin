@@ -72,7 +72,10 @@ BACK = {
     "edited_outline_scales": ("worker/scale.py", "    if changes:                         # each", "    if False:                           # each"),
     "typed_size_names_only_what_changed": ("worker/model.py", """if op["type"] == "property_edit":     # the edit""", "if False:     # the edit"),
     "typed_size_brought_back_finds_its_board": ("worker/object_properties.py", "obj = _same_part(model, op) or obj", "pass"),
+    "any_ball_ties_where_move_leaves_it": ("worker/sitting.py", "or not ball_size(ball):", "or not (ball_size(ball) or (0, False))[1]:"),
+    "stretched_loft_keeps_its_sizes": ("worker/scale_base.py", "(alike(k) or loft_stretches(base, k))", "alike(k)"),
     # the window
+    "a_zero_typed_after_drawing_says_why": ("viewport/tools/tool.gd", "	ctx.ui.show_rejection(\"%s of more", "	if in_gesture(): ctx.ui.show_rejection(\"%s of more"),
     "failed_merge_lets_work_go_on": "18bcaab5",
     "hide_says_so_while_freecad_works": "c46e6a24",
     "hide_says_so_after_freecad_answers": "96c0349f",

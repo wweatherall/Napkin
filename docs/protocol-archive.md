@@ -399,3 +399,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 121 (H861): `revolve`: a sphere takes `support` (the board it sits on, which it then follows) and `ties`; a new tie `sit:<board>`, `how` `"sits"`.
 - 122 (H864): `edit_drawing` puts a changed outline back into the step it made; `drawing_at` asks which drawing made a face; a board's `centre_line` in bodies.json (H864).
 - 123 (H858): bodies.json `scale` (H858): how a board that isn't a plain rectangle scales, for the Scale tool's draft and tip.
+- 124 (H868): `bodies.json` `scale.foot` is sent for every ball and egg, not only one made on a surface (H868).

@@ -886,6 +886,33 @@ def divided_point_row_keeps_span(folder):
         (refused(s), box(s, "e") if "e" in boards(s) else None))
 
 
+@bug("H868", "a ball drawn centred on its click, or before balls had ties, wasn't tied where Move left it")
+def any_ball_ties_where_move_leaves_it(folder):
+    ties = dict(move_snap_ties=True, move_unties=True)
+    ops = [dict(id="s_" + b, type="revolve", kind="sphere", center=[x, 0, 30], diameter=60, body=b) for b, x in (("low", 0), ("top", 200))]
+    s = Session(os.path.join(folder, "Model.FCStd"), fresh=True)
+    s.sync(ops)
+    s.model.body("top").removeProperty("SSSits")
+    s.model.body("top").removeProperty("Sunk")
+    ops = ops + [move("m", "top", -200, 0, 60, ties=ties)]
+    s.sync(ops)
+    see("Move leaves it where it was put", not refused(s) and abs(box(s, "top")[2] - 60) < 0.01, (refused(s), box(s, "top")))
+    s.sync(ops + [move("m2", "low", 0, 0, 7, ties=ties)])
+    see("it follows the one under it", abs(box(s, "top")[2] - 67) < 0.01, box(s, "top"))
+
+
+@bug("H868", "a loft between rectangles, stretched, lost its sizes to a Scale step")
+def stretched_loft_keeps_its_sizes(folder):
+    s = Session(None)
+    s.sync([rect("r1", 0, 0, 40, 40), rect("r2", 10, 10, 20, 20, 60),
+            dict(id="n", type="loft", sections=[dict(rect="r1"), dict(rect="r2")], body="a"),
+            dict(id="sc", type="scale", targets=["a"], anchor=[0, 0, 0], factors=[2, 1, 1])])
+    loft = next(o for o in s.doc.Objects if o.TypeId == "PartDesign::AdditiveLoft")
+    long = loft.Profile[0].getDatum("Length").Value
+    see("the stretch is in its drawing, with no Scale step", not refused(s) and abs(long - 80) < 1e-6
+        and not any(o.TypeId == "Part::Scale" for o in s.doc.Objects), (refused(s), long))
+
+
 # ---------------- running them ----------------
 def run_in_freecad():
     """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which

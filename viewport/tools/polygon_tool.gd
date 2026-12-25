@@ -8,6 +8,7 @@ const TiltPlane := preload("res://tilt_plane.gd")
 ## `Ns` sets the sides (kept while the window is open); draft through `ctx.model.polygon_geometry`.
 ## Entry points: TOOL, commit_polygon, set_sides, accepts_idle.
 
+const NEEDS := "A polygon needs a radius"
 const TOOL := {"id": "polygon", "label": "Polygon", "key": KEY_NONE, "order": 37, "show_links": true}
 const DEFAULT_SIDES := 6
 static var MIN_SIDES: int:
@@ -131,7 +132,7 @@ func typed(txt: String) -> void:
 	if t.ends_with("s"):
 		set_sides(t.left(-1).strip_edges())
 	elif state.get("active", false):
-		if size_ok(absf(float(t)), "A polygon needs a radius"): commit_polygon(absf(float(t)))
+		if size_ok(absf(float(t)), NEEDS): commit_polygon(absf(float(t)))
 	elif retypable():
 		amend_last(t)
 	else:
@@ -140,7 +141,7 @@ func typed(txt: String) -> void:
 
 func retype_op(txt: String, op: Dictionary) -> Dictionary:
 	var radius := absf(float(txt))
-	if not is_finite(radius) or radius < GEOMETRY_TOLERANCE_MM: return {}
+	if not size_ok(radius, NEEDS): return {}
 	op.radius = radius
 	return {"profile": Profiles.polygon_profile(op)}
 

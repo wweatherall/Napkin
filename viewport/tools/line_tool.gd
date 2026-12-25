@@ -5,6 +5,7 @@ extends "res://tools/tool.gd"
 ## Entry points: TOOL, commit.
 const Profiles := preload("res://profiles.gd")
 const TiltPlane := preload("res://tilt_plane.gd")
+const NEEDS := "A line needs a length"
 const TOOL := {"id": "line", "label": "Line", "key": KEY_L, "order": 38, "show_links": true}
 const VARIANTS := [
 	{"id": "line", "label": "Line", "keys": "{key}", "icon": "line"},
@@ -224,7 +225,7 @@ func typed(txt: String) -> void:
 		return
 	var delta: Vector3 = state.b - state.a
 	var length := float(txt)
-	if not size_ok(length, "A line needs a length"): return
+	if not size_ok(length, NEEDS): return
 	var axis := lock_dir(state, state.n)
 	var dir: Vector3
 	if axis != Vector3.ZERO:
@@ -270,7 +271,7 @@ func retype_op(txt: String, op: Dictionary) -> Dictionary:
 	var from: Array = src["point" if op.plane.has("on") else "origin"]
 	var a := Vector3(from[0], from[1], from[2])
 	var length := float(txt)
-	if not is_finite(length) or length < GEOMETRY_TOLERANCE_MM: return {}
+	if not size_ok(length, NEEDS): return {}
 	var b := a + (Vector3(op.end[0], op.end[1], op.end[2]) - a).normalized() * length
 	op.end = [b.x, b.y, b.z]
 	op.snap_end = false

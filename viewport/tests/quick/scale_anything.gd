@@ -1,6 +1,6 @@
 extends RefCounted
 ## H858 (T611): Scale on boards that aren't plain rectangles. An egg, an oval column with a hole and a cut in its side, a
-## stretched hexagon, two boards joined, and a loft and an L-shaped sweep made with FreeCAD's Scale: the draft's ends, volume and corners
+## stretched hexagon, a square loft, two boards joined, and a round loft and an L-shaped sweep made with FreeCAD's Scale: the draft's ends, volume and corners
 ## against FreeCAD's (P21), for a side, an edge and a corner. The tip says beforehand which stretch is FreeCAD's Scale.
 
 const Main := preload("res://main.gd")
@@ -52,8 +52,11 @@ func _shapes() -> Dictionary:
 			{"id": "p2", "type": "push_pull", "target": {"rect": "r2"}, "distance": -12}], []],
 		"hexagon": [[{"id": "r1", "type": "polygon", "plane": ground, "radius": 50, "sides": 6},
 			{"id": "p1", "type": "new_board", "target": {"rect": "r1"}, "distance": 40, "body": "b1"}], []],
-		"loft": [[{"id": "r1", "type": "rect", "plane": {"origin": [-50, -50, 0], "normal": UP}, "size": [100, 100]},
+		"square loft": [[{"id": "r1", "type": "rect", "plane": {"origin": [-50, -50, 0], "normal": UP}, "size": [100, 100]},
 			{"id": "r2", "type": "rect", "plane": {"origin": [-20, -20, 120], "normal": UP}, "size": [40, 40]},
+			{"id": "p1", "type": "loft", "sections": [{"rect": "r1"}, {"rect": "r2"}], "body": "b1"}], []],
+		"loft": [[{"id": "r1", "type": "rect", "plane": {"origin": [-50, -50, 0], "normal": UP}, "size": [100, 100]},
+			{"id": "r2", "type": "circle", "plane": {"origin": [0, 0, 120], "normal": UP}, "radius": 20},
 			{"id": "p1", "type": "loft", "sections": [{"rect": "r1"}, {"rect": "r2"}], "body": "b1"}],
 			[Vector3i(1, 0, 0), Vector3i(1, 1, 0)]],
 		"sweep": [[{"id": "r1", "type": "rect", "plane": {"origin": [-10, -5, 0], "normal": UP}, "size": [20, 10]},
