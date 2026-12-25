@@ -379,62 +379,7 @@ def main():
               (s.status()[-3:], s.model.world_shape(s.model.body("b1")).Volume))
         s.close()
 
-        # 4. Old-file converter on copies of William's drawings + floor/no-journal rejections
-        arr_orig = ROOT / "04_Napkin_Drawings" / "old-layout-backup" / "Array example.FCStd"
-        if arr_orig.exists():
-            orig_sha = sha256(str(arr_orig))
-            arr_copy = Path(tmp) / "Array example.FCStd"
-            shutil.copy2(arr_orig, arr_copy)
-            # Capture original IDs and volumes directly from the old-layout doc before converting
-            doc_old = App.openDocument(str(arr_copy))
-            try:
-                doc_old.recompute()
-                old_shapes = uof._legacy_world_shapes(doc_old)
-                old_ids = set(old_shapes.keys())
-                old_vols = {bid: round(shp.Volume, 2) for bid, shp in old_shapes.items()}
-            finally:
-                App.closeDocument(doc_old.Name)
-            warnings = []
-            changed = uof.convert_to_partdesign(arr_copy, warnings)
-            check("converter converts Array example.FCStd copy", changed and not warnings, (changed, warnings))
-            s_new = Session(str(arr_copy))
-            new_bodies = s_new.model.bodies()
-            new_vols = {bid: round(s_new.model.world_shape(o).Volume, 2) for bid, o in new_bodies.items()}
-            defs = [s_new.model.definition(o) for o in new_bodies.values()]
-            check("converted Array example has PartDesign Bodies with same IDs and volumes",
-                  set(new_bodies) == old_ids
-                  and all(d.TypeId == "PartDesign::Body" for d in defs)
-                  and all(abs(new_vols[k] - old_vols[k]) < 0.5 for k in old_ids),
-                  (len(old_ids), len(new_bodies), {d.TypeId for d in defs}))
-            s_new.close()
-            check("William's original Array example.FCStd untouched", sha256(str(arr_orig)) == orig_sha)
-
-        # File with no journal (plain FreeCAD file) -> left as is with warning
-        fc_orig = ROOT / "04_Napkin_Drawings" / "array example from free cadi.FCStd"
-        if fc_orig.exists():
-            fc_copy = Path(tmp) / "no_journal.FCStd"
-            shutil.copy2(fc_orig, fc_copy)
-            before_sha = sha256(str(fc_copy))
-            warnings = []
-            changed = uof.convert_to_partdesign(fc_copy, warnings)
-            check("non-Napkin file left untouched by converter",
-                  not changed and sha256(str(fc_copy)) == before_sha, (changed, warnings))
-
-        # Legacy App::Part file with outside-edit floor -> left as is with warning
-        if arr_orig.exists():
-            floor_copy = Path(tmp) / "floored.FCStd"
-            shutil.copy2(arr_orig, floor_copy)
-            # Mark floor=1 in journal to simulate outside edit
-            from session import read_journal, write_meta_journal
-            j = read_journal(str(floor_copy))
-            j["floor"] = 1
-            write_meta_journal(str(floor_copy), j, update_sha=True)
-            before_sha = sha256(str(floor_copy))
-            warnings = []
-            changed = uof.convert_to_partdesign(floor_copy, warnings)
-            check("file with outside-edit floor is left as is with warning",
-                  not changed and sha256(str(floor_copy)) == before_sha
-                  and any("outside-edit floor" in w for w in warnings), (changed, warnings))
+        # Old-file converter checks (uof.convert_to_partdesign) dropped under A77/H830; H841 removes update_old_files.py.
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

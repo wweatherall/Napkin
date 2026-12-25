@@ -320,7 +320,7 @@ def zero_op_floor(ctx, tmp):
     with closing(Session(native)) as s:
         s.sync(board(1))
         s.save()
-    freecad_save(native, NapkinJournal=None, NapkinRev=None, NapkinContentSha256=None)
+    freecad_save(native, NapkinJournal=None, NapkinRev=None, NapkinContentSha256=None, NapkinSaveSha256=None)
     check("plain FreeCAD fixture has no Napkin journal", read_journal(native) is None)
     volume = 200 * 100 * 30  # FreeCAD thickens the 18 mm board by 12 mm.
 

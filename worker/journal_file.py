@@ -15,15 +15,240 @@ where undo stops.
 The worker is the tree's only writer (U01 spec; architecture review 2026-12-11 item 1): `record_sync` builds it from
 the syncs it is sent. The window mirrors it (viewport/model_history_tree.gd mirrors `record_sync`'s rules locally between
 replies and takes the worker's tree on open and reload); `replay` lets viewport/test_document.gd compare the two."""
+import base64
+from contextlib import contextmanager
 import hashlib
-from copy import deepcopy
+import io
 import json
+import re
 import xml.etree.ElementTree as ET
 import zipfile
 
 JOURNAL_FORMAT = "napkin-journal/0.2"
 JOURNAL_FORMATS = ("napkin-journal/0.1", JOURNAL_FORMAT)
 ROOT = ""
+FLOOR_MEMBER = "NapkinFloor.FCStd"
+CHECKPOINT_MEMBER = "NapkinCheckpoint.FCStd"
+SAVE_SHA_KEY = "NapkinSaveSha256"
+_BLANK_HEX = b"0" * 64
+_HASH_KEYS = rb"(?:NapkinSaveSha256|NapkinModelSha256|NapkinContentSha256)"
+_HASH_ITEM_KV = re.compile(rb'(<Item\b[^>]*\bkey="' + _HASH_KEYS + rb'"[^>]*\bvalue=")([0-9a-fA-F]{64})(")')
+_HASH_ITEM_VK = re.compile(rb'(<Item\b[^>]*\bvalue=")([0-9a-fA-F]{64})("[^>]*\bkey="' + _HASH_KEYS + rb'")')
+_SAVE_ITEM_KV = re.compile(rb'(<Item\b[^>]*\bkey="NapkinSaveSha256"[^>]*\bvalue=")([0-9a-fA-F]{64})(")')
+_SAVE_ITEM_VK = re.compile(rb'(<Item\b[^>]*\bvalue=")([0-9a-fA-F]{64})("[^>]*\bkey="NapkinSaveSha256")')
+
+
+def napkin_extra(name):
+    """Members Napkin adds around FreeCAD's own save; none is part of the model's content."""
+    return (name in ("GuiDocument.xml", FLOOR_MEMBER, CHECKPOINT_MEMBER)
+            or name.startswith("NapkinBranches/"))
+
+
+@contextmanager
+def _open_zip(source):
+    """Yield an open ZipFile from a ZipFile, path, or bytes/file-like."""
+    if isinstance(source, zipfile.ZipFile):
+        yield source
+        return
+    if isinstance(source, (bytes, bytearray, memoryview)):
+        source = io.BytesIO(source)
+    with zipfile.ZipFile(source, "r") as z:
+        yield z
+
+
+def read_meta(source, root=None):
+    """Read Meta items from a parsed Document.xml root or a .FCStd archive."""
+    if root is None:
+        with _open_zip(source) as z:
+            root = ET.fromstring(z.read("Document.xml"))
+    return {item.get("key"): item.get("value")
+            for item in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
+
+
+def _blank_save_hashes(doc_xml_bytes):
+    out = _HASH_ITEM_KV.sub(rb"\g<1>" + _BLANK_HEX + rb"\g<3>", doc_xml_bytes)
+    return _HASH_ITEM_VK.sub(rb"\g<1>" + _BLANK_HEX + rb"\g<3>", out)
+
+
+def save_sha256(source, doc_xml=None):
+    """Hash Document.xml's stored bytes (with hash values blanked) plus each non-extra member's size and CRC32."""
+    h = hashlib.sha256()
+    with _open_zip(source) as z:
+        infos = sorted((i for i in z.infolist() if not napkin_extra(i.filename)), key=lambda i: i.filename)
+        for info in infos:
+            if info.filename == "Document.xml":
+                raw = doc_xml if doc_xml is not None else z.read("Document.xml")
+                blanked = _blank_save_hashes(raw)
+                h.update(b"Document.xml\0" + str(len(blanked)).encode("ascii") + b"\0" + blanked)
+            else:
+                h.update(f"{info.filename}\0{info.file_size}\0{info.CRC:08x}\0".encode("utf-8"))
+    return h.hexdigest()
+
+
+def stamp_document_xml(archive, root):
+    """Write `NapkinSaveSha256` into `root`, serialize once, hash stored bytes + CRCs, and splice the digest in place."""
+    meta_map = root.find("./Properties/Property[@name='Meta']/Map")
+    if meta_map is None:
+        return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    drop = {"NapkinContentSha256", "NapkinModelSha256", SAVE_SHA_KEY}
+    for item in list(meta_map.findall("Item")):
+        if item.get("key") in drop:
+            meta_map.remove(item)
+    ET.SubElement(meta_map, "Item", key=SAVE_SHA_KEY, value="0" * 64)
+    meta_map.set("count", str(len(meta_map.findall("Item"))))
+    doc_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    digest = save_sha256(archive, doc_xml=doc_bytes).encode("ascii")
+    return _SAVE_ITEM_KV.sub(rb"\g<1>" + digest + rb"\g<3>", doc_bytes, count=1)
+
+
+def has_save_stamp(meta):
+    """Whether `meta` carries Napkin's save fingerprint key."""
+    return bool(meta and meta.get(SAVE_SHA_KEY))
+
+
+def is_napkin_save(source, meta=None):
+    """Is this .FCStd file exactly as Napkin saved it?"""
+    try:
+        with _open_zip(source) as z:
+            doc_xml = z.read("Document.xml")
+            if meta is not None:
+                stamp = meta.get(SAVE_SHA_KEY)
+            else:
+                found = _SAVE_ITEM_KV.search(doc_xml) or _SAVE_ITEM_VK.search(doc_xml)
+                stamp = found.group(2).decode("ascii") if found else None
+            return bool(stamp and stamp == save_sha256(z, doc_xml=doc_xml))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+        return False
+
+
+_BRP_NEG_ZERO = re.compile(rb"-0(\.0+)?(?![0-9])")
+_BRP_FLAG = re.compile(rb"(?m)^[01]{3}([01]{4})$")
+_FLOAT_RE = re.compile(rb"-?(?:\d+\.\d+|\d+(?:\.\d+)?[eE][+-]?\d+)")
+_BRP_AFTER_LOC = (b"\nCurve2ds ", b"\nCurves ", b"\nPolygon3D ", b"\nSurfaces ", b"\nTriangulations ", b"\nTShapes ")
+
+
+def _round_6(val):
+    num = round(float(val), 6)
+    return "0.000000" if num == 0 else f"{num:.6f}"
+
+
+def _normalize_brp(data):
+    """Ignore FreeCAD re-save noise in OCCT .brp shapes: -0, transient Free/Modified/Checked flags, and 1e-13
+    location-matrix roundtrip drift."""
+    loc = data.find(b"\nLocations ")
+    if loc != -1:
+        end = min((idx for m in _BRP_AFTER_LOC if (idx := data.find(m, loc + 1)) != -1), default=len(data))
+        data = data[:loc] + _FLOAT_RE.sub(lambda m: _round_6(m.group(0)).encode("ascii"), data[loc:end]) + data[end:]
+    return _BRP_NEG_ZERO.sub(rb"0\1", _BRP_FLAG.sub(rb"000\1", data))
+
+
+def _norm_python_val(val):
+    try:
+        parsed = json.loads(base64.b64decode(val))
+        if isinstance(parsed, dict):
+            parsed.pop("props_changed", None)
+            return json.dumps(parsed, sort_keys=True, separators=(",", ":"))
+    except Exception:
+        pass
+    return val
+
+
+def content_digests(archive, root=None, *, ignore_rebuild_ids=False):
+    """Single plain-walk fingerprint returning `(model_hex, drawing_hex)` for non-TechDraw objects and TechDraw
+    pages/views respectively. Ignores FreeCAD re-save noise (element maps, -0 and OCCT transient flags in .brp,
+    Property status bit 0, AttacherEngine, 1e-16 placement drift, Draft Proxy props_changed; on TechDraw objects,
+    all `status` attributes, which FreeCAD rewrites on any save)."""
+    with _open_zip(archive) as z:
+        if root is None:
+            root = ET.fromstring(z.read("Document.xml"))
+        kinds = {obj.get("name"): obj.get("type") for obj in root.findall("./Objects/Object")}
+        names_in_zip = z.NameToInfo
+        model_h = hashlib.sha256()
+        drawing_h = hashlib.sha256()
+
+        def walk_model(el, upd):
+            tag = el.tag
+            if tag in ("ElementMap", "ElementMap2"):
+                return
+            upd(f"({tag}\0".encode("utf-8"))
+            is_place = tag == "PropertyPlacement"
+            is_py = tag == "Python" and el.get("encoded") == "yes"
+            for k, v in sorted(el.attrib.items()):
+                if ignore_rebuild_ids and k == "shadow":
+                    continue
+                if is_place:
+                    try:
+                        v = _round_6(v)
+                    except ValueError:
+                        pass
+                elif is_py and k == "value" and v:
+                    v = _norm_python_val(v)
+                elif k == "file" and v in names_in_zip:
+                    if v.endswith(".Map.txt"):
+                        continue
+                    raw = z.read(v)
+                    v = hashlib.sha256(_normalize_brp(raw) if v.endswith(".brp") else raw).hexdigest()
+                upd(f"{k}={v}\0".encode("utf-8"))
+            if el.text and (txt := el.text.strip()):
+                upd(txt.encode("utf-8"))
+            for child in el:
+                walk_model(child, upd)
+            upd(b")\0")
+
+        def walk_drawing(el, upd):
+            if el.tag == "Property" and el.get("name") == "KeepUpdated":
+                return
+            upd(f"({el.tag}\0".encode("utf-8"))
+            for k, v in sorted(el.attrib.items()):
+                if k == "status":
+                    continue
+                if k == "file" and v in names_in_zip:
+                    v = hashlib.sha256(z.read(v)).hexdigest()
+                upd(f"{k}={v}\0".encode("utf-8"))
+            if el.text and (txt := el.text.strip()):
+                upd(txt.encode("utf-8"))
+            for child in el:
+                walk_drawing(child, upd)
+            upd(b")\0")
+
+        for obj in sorted(root.findall("./ObjectData/Object"), key=lambda o: o.get("name", "")):
+            oname = obj.get("name", "")
+            kind = kinds.get(oname, "")
+            if kind.startswith("TechDraw::"):
+                drawing_h.update(f"O\0{oname}\0{kind}\0".encode("utf-8"))
+                walk_drawing(obj, drawing_h.update)
+                continue
+            model_h.update(f"O\0{oname}\0{kind}\0".encode("utf-8"))
+            for prop in obj.find("Properties") or ():
+                pname = prop.get("name", "")
+                if pname == "AttacherEngine" or (ignore_rebuild_ids and pname == "Uid"):
+                    continue
+                model_h.update(b"P\0")
+                for k, v in sorted(prop.attrib.items()):
+                    if k == "status" and v.isdigit():
+                        v = str(int(v) & ~1)
+                    model_h.update(f"{k}={v}\0".encode("utf-8"))
+                for child in prop:
+                    walk_model(child, model_h.update)
+        return model_h.hexdigest(), drawing_h.hexdigest()
+
+
+def model_digest(archive, root=None, *, ignore_rebuild_ids=False):
+    """Fingerprint of non-TechDraw objects in `archive`."""
+    return content_digests(archive, root=root, ignore_rebuild_ids=ignore_rebuild_ids)[0]
+
+
+def drawing_digest(archive, root=None):
+    """Fingerprint of TechDraw objects in `archive`."""
+    return content_digests(archive, root=root)[1]
+
+
+def freecad_changes(archive, baseline, *, root=None, ignore_rebuild_ids=False):
+    """Did FreeCAD change the model, the drawings (TechDraw pages/views), or both relative to `baseline`?
+    Returns `(model_changed, drawings_changed)`."""
+    m_now, d_now = content_digests(archive, root=root, ignore_rebuild_ids=ignore_rebuild_ids)
+    m_base, d_base = content_digests(baseline, ignore_rebuild_ids=ignore_rebuild_ids)
+    return (m_now != m_base, d_now != d_base)
 
 
 def validate_journal(j, require_sha=False):
@@ -55,48 +280,6 @@ def read_journal(path):
     except (OSError, ValueError):
         return None
     return validate_journal(j, require_sha=True)
-
-
-def model_digest(archive, root):
-    """Compare native model objects across saves, excluding the TechDraw graph and document bookkeeping."""
-    return _objects_digest(archive, root, drawings=False)
-
-
-def drawing_digest(archive, root):
-    """The TechDraw graph alone, as `model_digest` leaves it out (H842): FreeCAD saving a board edit rewrites only
-    the page's touched bits (`status`), which don't count."""
-    return _objects_digest(archive, root, drawings=True)
-
-
-def drawings_changed(archive, root):
-    """Whether the TechDraw graph in this file isn't the one Napkin's save recorded (NapkinDrawingSha256), so FreeCAD
-    changed the page; a file saved before H842 doesn't say, so any page in it counts as changed."""
-    meta = {item.get("key"): item.get("value") for item in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
-    recorded = meta.get("NapkinDrawingSha256")
-    if recorded is None:
-        return any(o.get("type", "").startswith("TechDraw::") for o in root.findall("./Objects/Object"))
-    return recorded != drawing_digest(archive, root)
-
-
-def _objects_digest(archive, root, drawings):
-    kinds = {obj.get("name"): obj.get("type") for obj in root.findall("./Objects/Object")}
-    digest = hashlib.sha256()
-    for obj in sorted(root.findall("./ObjectData/Object"), key=lambda o: o.get("name")):
-        kind = kinds[obj.get("name")]
-        if kind.startswith("TechDraw::") != drawings:
-            continue
-        digest.update(kind.encode())
-        if drawings:
-            obj = deepcopy(obj)     # the page is small; the model's objects are hashed in place, as before
-        for item in obj.iter():
-            # References to native binary properties are local to this archive.
-            member = item.get("file")
-            if member and member in archive.NameToInfo:
-                item.set("file", hashlib.sha256(archive.read(member)).hexdigest())
-            if drawings:
-                item.attrib.pop("status", None)
-        digest.update(ET.canonicalize(ET.tostring(obj, encoding="unicode"), strip_text=True).encode())
-    return digest.hexdigest()
 
 
 # ----- the history tree (H431) -----

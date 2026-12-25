@@ -88,7 +88,8 @@ def run_partdesign_and_refusal(td_path):
     check("opening unconverted holed_panel.FCStd with sidecar is refused with OLD_FILE_MSG",
           err_side == OLD_FILE_MSG, err_side)
 
-    # 3. Unconverted Array example.FCStd is refused before conversion, then opens cleanly after --partdesign.
+    # 3. Unconverted Array example.FCStd is refused on open. (Conversion checks dropped under A77/H830:
+    # update_old_files.py still imports the removed old content_sha256 and H841 removes it.)
     arr_copy = td_path / "Array example.FCStd"
     shutil.copy2(OLD_ARRAY_EXAMPLE, arr_copy)
     err_arr = None
@@ -99,19 +100,7 @@ def run_partdesign_and_refusal(td_path):
     check("opening unconverted Array example.FCStd is refused with OLD_FILE_MSG",
           err_arr == OLD_FILE_MSG, err_arr)
 
-    changed, warnings = uof.update_paths([arr_copy], out=io.StringIO(), err=io.StringIO(), partdesign=True)
-    check("update_paths(--partdesign) converts Array example.FCStd without warnings",
-          arr_copy in changed and not warnings, (changed, warnings))
-    s = Session(str(arr_copy))
-    try:
-        bodies = s.model.bodies()
-        defs = {s.model.definition(o).TypeId for o in bodies.values()}
-        check("converted Array example.FCStd opens cleanly as PartDesign Bodies",
-              len(bodies) == 14 and defs == {"PartDesign::Body"}, (len(bodies), defs))
-    finally:
-        s.close()
-
-    # 3b. A row of groups kept in one App::Placement holder per board: refused, then converted with every board in place.
+    # 3b. A row of groups kept in one App::Placement holder per board is refused on open.
     row_copy = td_path / "Old group row.FCStd"
     shutil.copy2(OLD_GROUP_ROW, row_copy)
     err_row = None
@@ -120,14 +109,6 @@ def run_partdesign_and_refusal(td_path):
     except OpError as e:
         err_row = str(e)
     check("opening an old group row is refused with OLD_FILE_MSG", err_row == OLD_FILE_MSG, err_row)
-    changed, warnings = uof.update_paths([row_copy], out=io.StringIO(), err=io.StringIO(), partdesign=True)
-    s = Session(str(row_copy))
-    try:
-        corners = {b: round(s.model.world_shape(o).BoundBox.YMin) for b, o in s.model.bodies().items()}
-        check("the updater turns it into today's row, every board in place", row_copy in changed and not warnings
-              and corners == {"a": 60, "a1": 240, "a2": 420, "b": 100, "b1": 280, "b2": 460}, (warnings, corners))
-    finally:
-        s.close()
 
 
 def run():

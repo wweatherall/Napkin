@@ -335,8 +335,8 @@ def _meta(path):
 
 def _unchanged(path, meta):
     """The file is as Napkin saved it (FreeCAD's save keeps Meta but not the content's hash)."""
-    from session import content_sha256
-    return meta.get("NapkinContentSha256") == content_sha256(path)
+    from journal_file import is_napkin_save
+    return is_napkin_save(path, meta=meta)
 
 
 def _assembly_of(folder):

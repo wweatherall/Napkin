@@ -97,15 +97,6 @@ for line in sys.stdin:
             th.Value = float(req["thickness"])
             th.Reversed = True
         if req.get("plans_only"):
-            import zipfile, xml.etree.ElementTree as ET
-            from journal_file import model_digest
-            norm_path = req["model"] + ".norm.FCStd"
-            doc.saveCopy(norm_path)
-            with zipfile.ZipFile(norm_path) as archive:
-                meta = doc.Meta
-                meta["NapkinModelSha256"] = model_digest(archive, ET.fromstring(archive.read("Document.xml")))
-                doc.Meta = meta
-            os.remove(norm_path)
             doc.Front.X = float(req["plans_only"])
         doc.recompute()
         doc.save()

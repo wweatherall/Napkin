@@ -14,7 +14,8 @@ import FreeCAD as App
 import session as S
 from common import OpError, board_label
 from scenario.context import face, snap
-from session import IdRegistry, Session, content_sha256, creations, read_journal, saving_path
+from journal_file import is_napkin_save
+from session import IdRegistry, Session, creations, read_journal, saving_path
 
 requires = ()
 
@@ -120,13 +121,7 @@ def _persisted(ctx, name, path, ops):
 
 
 def _whole_fcstd(p):
-    jj = read_journal(p)
-    if not (os.path.exists(p) and jj is not None):
-        return False
-    with zipfile.ZipFile(p) as z:
-        root = ET.fromstring(z.read("Document.xml"))
-    meta = {i.get("key"): i.get("value") for i in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
-    return meta.get("NapkinContentSha256") == content_sha256(p)
+    return os.path.exists(p) and read_journal(p) is not None and is_napkin_save(p)
 
 
 def _doc_label(p):

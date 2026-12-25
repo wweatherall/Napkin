@@ -1506,11 +1506,7 @@ def plans_macro(folder, model_path, page_name):
     macro.write_text(f"""import FreeCAD as App
 import FreeCADGui as Gui
 from pathlib import Path
-import sys, tempfile, zipfile
-import xml.etree.ElementTree as ET
 from PySide import QtCore, QtWidgets
-sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})
-from journal_file import drawing_digest, model_digest
 receipt = Path({str(receipt)!r})
 try:
     doc = App.openDocument({model_path!r})
@@ -1530,16 +1526,6 @@ try:
         canvas.fitInView(canvas.scene().itemsBoundingRect(), QtCore.Qt.KeepAspectRatio)
     fit_page()
     QtCore.QTimer.singleShot(250, fit_page)
-    # The GUI normalizes some native properties on first open (e.g. sketch attachment engines).
-    # Compare later page edits with the exact native state this editor opened.
-    with tempfile.TemporaryDirectory() as folder:
-        baseline = str(Path(folder) / "opened.FCStd")
-        doc.saveCopy(baseline)
-        with zipfile.ZipFile(baseline) as archive:
-            meta = doc.Meta
-            meta["NapkinModelSha256"] = model_digest(archive, ET.fromstring(archive.read("Document.xml")))
-            meta["NapkinDrawingSha256"] = drawing_digest(archive, ET.fromstring(archive.read("Document.xml")))
-            doc.Meta = meta
     receipt.write_text("ok")
 except Exception as exc:
     receipt.write_text(str(exc))

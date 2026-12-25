@@ -1,0 +1,150 @@
+{
+  "door": {
+    "label": "door",
+    "boards": 17,
+    "objects": 164,
+    "members": 232,
+    "doc_xml_kb": 813.0,
+    "save_median_cpu_ms": 358.6,
+    "save_median_wall_ms": 359.6,
+    "save_runs_cpu_ms": [
+      389.4,
+      352.3,
+      358.6
+    ],
+    "parts": {
+      "_build_gui_document": {
+        "cpu_ms": 28.2,
+        "wall_ms": 28.3
+      },
+      "content_sha256": {
+        "cpu_ms": 101.6,
+        "wall_ms": 101.7
+      },
+      "finalize_fcstd": {
+        "cpu_ms": 311.3,
+        "wall_ms": 311.9
+      },
+      "model_digest": {
+        "cpu_ms": 76.7,
+        "wall_ms": 77.6
+      }
+    },
+    "open_cpu_ms": 537.1,
+    "open_wall_ms": 541.0,
+    "opened_external": false,
+    "resave": {
+      "nothing": {
+        "info": {
+          "rev": 4,
+          "drawings_only": false,
+          "unchanged": true
+        },
+        "cpu_ms": 178.7,
+        "wall_ms": 179.1,
+        "diff_count": 205
+      },
+      "move_view": {
+        "info": {
+          "rev": 4,
+          "drawings_only": false,
+          "unchanged": true
+        },
+        "cpu_ms": 191.9,
+        "wall_ms": 192.4
+      },
+      "change_pad": {
+        "info": {
+          "rev": 4,
+          "drawings_only": false,
+          "unchanged": true
+        },
+        "cpu_ms": 174.8,
+        "wall_ms": 174.9
+      },
+      "rename_board": {
+        "info": {
+          "rev": 4,
+          "drawings_only": false,
+          "unchanged": true
+        },
+        "cpu_ms": 184.2,
+        "wall_ms": 184.2
+      }
+    }
+  },
+  "big200": {
+    "label": "big200",
+    "boards": 200,
+    "objects": 1731,
+    "members": 2288,
+    "doc_xml_kb": 8186.6,
+    "save_median_cpu_ms": 3845.2,
+    "save_median_wall_ms": 3863.0,
+    "save_runs_cpu_ms": [
+      3845.2,
+      3802.0,
+      3865.1
+    ],
+    "parts": {
+      "_build_gui_document": {
+        "cpu_ms": 262.9,
+        "wall_ms": 263.8
+      },
+      "content_sha256": {
+        "cpu_ms": 1061.8,
+        "wall_ms": 1064.7
+      },
+      "finalize_fcstd": {
+        "cpu_ms": 3421.6,
+        "wall_ms": 3433.1
+      },
+      "model_digest": {
+        "cpu_ms": 821.6,
+        "wall_ms": 823.7
+      }
+    },
+    "open_cpu_ms": 7893.2,
+    "open_wall_ms": 7922.2,
+    "opened_external": false,
+    "resave": {
+      "nothing": {
+        "info": {
+          "rev": 4,
+          "drawings_only": false,
+          "unchanged": true
+        },
+        "cpu_ms": 2153.9,
+        "wall_ms": 2162.4,
+        "diff_count": 1950
+      },
+      "move_view": {
+        "info": {
+          "rev": 4,
+          "drawings_only": false,
+          "unchanged": true
+        },
+        "cpu_ms": 2023.2,
+        "wall_ms": 2024.5
+      },
+      "change_pad": {
+        "info": {
+          "rev": 4,
+          "drawings_only": false,
+          "unchanged": true
+        },
+        "cpu_ms": 2049.5,
+        "wall_ms": 2051.2
+      },
+      "rename_board": {
+        "info": {
+          "rev": 4,
+          "drawings_only": false,
+          "unchanged": true
+        },
+        "cpu_ms": 2184.0,
+        "wall_ms": 2195.9
+      }
+    }
+  }
+}

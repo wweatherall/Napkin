@@ -378,21 +378,7 @@ def main():
               host_c.Tip is lp_c and all(abs(v - full_vol) < 1.0 for v in vols_out_u),
               (host_c.Tip.Name, vols_out_u))
         sn.close()
-
-        # 6. Old-file converter replays a journal with an array into Draft Ortho Link Array
-        src_old = ROOT / "04_Napkin_Drawings" / "old-layout-backup" / "morror array holes.FCStd"
-        if src_old.exists():
-            dst_old = os.path.join(tmp, "morror_copy.FCStd")
-            shutil.copy2(src_old, dst_old)
-            warnings = []
-            converted = uof.convert_to_partdesign(dst_old, warnings)
-            s_conv = Session(dst_old)
-            conv_arrs = [o for o in s_conv.doc.Objects if getattr(o, "SSRole", "") == "array"]
-            check("converter replays old array journal into Draft Ortho Link Array",
-                  converted and not warnings and len(conv_arrs) >= 1
-                  and any(s_conv.model.is_ortho_row(a) for a in conv_arrs),
-                  (converted, warnings, [(a.Name, getattr(a, "SSArrayKind", "")) for a in conv_arrs]))
-            s_conv.close()
+        # Old-file converter check (uof.convert_to_partdesign) dropped under A77/H830; H841 removes update_old_files.py.
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

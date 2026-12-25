@@ -796,42 +796,14 @@ j_old['ops'] = upg_base + [legacy_fit]
 j_old['dropped'] = [legacy_dropped]
 write_meta_journal(upg_path, j_old, update_sha=True)
 
-# Un-updated file is rejected on open; after UPDATE_OLD_FILES.py, ops and dropped are upgraded.
+# Un-updated file is rejected on open. (uof.update_paths check dropped under A77/H830; H841 removes update_old_files.py.)
 from session import OLD_FILE_MSG
-import update_old_files as uof
 old_open_err = ''
 try:
     Session(upg_path).close()
 except OpError as e:
     old_open_err = str(e)
 check('H199 un-updated file is rejected on open with OLD_FILE_MSG', old_open_err == OLD_FILE_MSG)
-uof.update_paths([upg_path])
-
-reopened = Session(upg_path)
-check('T162 updated file keeps upgraded journal ops and dropped entries without changing IDs',
-      reopened.applied[-1]['op'] == upg_fit and 'mode' not in reopened.applied[-1]['op']
-      and reopened.dropped == [] and reopened.tree['branches'][0]['op'] == {'id': 'ufit_drop', 'type': 'unfit', 'body': 'b1', 'axis': 2, 'value': '40 mm'}
-      and abs(reopened.model.world_shape(reopened.model.body('b1')).Volume - fitted_vol) < 0.01)
-how_same, _ = reopened.sync([e['op'] for e in reopened.applied])
-check('T162 sync with upgraded ops after open does nothing (no undo or rebuild)',
-      how_same == 'nothing')
-reopened.rev_ops.clear()
-file_ops = reopened._file_ops(upg_path, reopened.rev)
-check('T162 _file_ops reads the upgraded journal',
-      [entry['op'] for entry in file_ops] == upg_base + [upg_fit])
-# Undo across the fit and redo.
-reopened.sync(upg_base)
-check('T162 undo across upgraded fit restores plain stock',
-      abs(reopened.model.world_shape(reopened.model.body('b1')).Volume - 100 * 100 * 20) < 0.01)
-reopened.sync(upg_base + [upg_fit])
-check('T162 redo upgraded fit restores fitted board',
-      abs(reopened.model.world_shape(reopened.model.body('b1')).Volume - fitted_vol) < 0.01)
-reopened.save()
-reopened.close()
-
-saved_j = read_journal(upg_path)
-check('T162 first save after open writes upgraded ops to the journal',
-      saved_j['ops'][-1] == upg_fit and saved_j['tree']['branches'][0]['op']['type'] == 'unfit')
 
 # H441: a board's Rotation (under Position) turns the whole board with all its edits: the Body's Placement, about the
 # board's normal through its middle, never its first sketch alone (William: "should not the whole board with all its

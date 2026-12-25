@@ -542,8 +542,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T568 | Say so when a board lies almost wholly inside another one | Open |
 | T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | Open |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
-| T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | On the board (H830, H831) |
-| T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | On the board (H830) |
+| T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | On the board (H831) |
+| T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | Open |
 | T599 | What the cloud review of the shapes code found (24 Dec): a Cut made in FreeCAD stops mo... | On the board (H835) |
 | T600 | Tests where features meet: every action on every awkward model, with rules that always ... | On the board (H836) |
 | T601 | What the cloud review of saving, undo and links found (25 Dec): FreeCAD's changes merge... | On the board (H839) |

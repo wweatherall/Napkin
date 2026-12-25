@@ -61,8 +61,26 @@ PATH_NEUTRAL = frozenset({"set_material", "turn_grain", "hide"})
 PATH_LOCAL = frozenset({"push_pull", "rect", "rename"})
 TIE_NEUTRAL_OPS = frozenset({"set_material", "turn_grain", "hide", "rename"})
 from plane_fit import cached_snapshot
-from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
-from journal_file import drawing_digest, drawings_changed, model_digest, add_branch, archive_tree, clean_tree, empty_tree, opened_tree, record_sync, tree_ops
+from journal_file import (
+    CHECKPOINT_MEMBER,
+    FLOOR_MEMBER,
+    JOURNAL_FORMAT,
+    SAVE_SHA_KEY,
+    add_branch,
+    archive_tree,
+    clean_tree,
+    empty_tree,
+    freecad_changes,
+    has_save_stamp,
+    is_napkin_save,
+    napkin_extra,
+    opened_tree,
+    read_journal,
+    record_sync,
+    stamp_document_xml,
+    tree_ops,
+    validate_journal as _validate_journal_dict,
+)  # noqa: F401 (read_journal: tests import it from here)
 
 
 _OP_ID_SCALARS = ("id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id")
@@ -246,9 +264,9 @@ def visible_box(model):
         return (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
 
 
-def _build_gui_document(doc_xml_bytes, previous=None, box=None):
+def _build_gui_document(doc_xml_or_root, previous=None, box=None):
     """Build GuiDocument.xml bytes so FreeCAD's window shows each object as the model says (T29)."""
-    doc = ET.fromstring(doc_xml_bytes)
+    doc = doc_xml_or_root if isinstance(doc_xml_or_root, ET.Element) else ET.fromstring(doc_xml_or_root)
     kinds = {o.get("name"): o.get("type") for o in doc.find("Objects").findall("Object")}
     shown = {}
     for o in doc.find("ObjectData").findall("Object"):
@@ -308,18 +326,6 @@ def sha256(path):
         return sha256_stream(f)
 
 
-def _strip_content_sha_from_xml(doc_xml_bytes):
-    root = ET.fromstring(doc_xml_bytes)
-    meta_map = root.find("./Properties/Property[@name='Meta']/Map")
-    if meta_map is not None:
-        for item in list(meta_map.findall("Item")):
-            if item.get("key") in ("NapkinContentSha256", "NapkinModelSha256", "NapkinDrawingSha256"):
-                meta_map.remove(item)
-        meta_map.set("count", str(len(meta_map.findall("Item"))))
-    return ET.canonicalize(ET.tostring(root, encoding="unicode")).encode("utf-8")
-
-
-FLOOR_MEMBER = "NapkinFloor.FCStd"
 # Copies of earlier points in the model's own history, so an undo after opening rebuilds from one (H468). A zip of
 # deltas, `<ops>.zip` each, named in the journal's "checkpoints": a delta holds `manifest.json` (every member of FreeCAD's
 # save, in order, with its hash) and only the members whose bytes the file itself doesn't hold. A checkpoint one action
@@ -327,18 +333,11 @@ FLOOR_MEMBER = "NapkinFloor.FCStd"
 # deltas hold one whole copy here, named in the journal's "checkpoint" by its sha256; they still open. Builds from
 # before deltas leave this member out of the content hash too, and find no "checkpoint" to use, so they open new files
 # as Napkin's own.
-CHECKPOINT_MEMBER = "NapkinCheckpoint.FCStd"
 # The second, older checkpoint (the anchor) moves up once it is more than this many ops behind the newest, to a point
 # kept from about halfway, so it stays from ANCHOR_GAP / 2 to ANCHOR_GAP ops back: an undo after reopening to any point
 # from it on replays at most ANCHOR_GAP ops, where it replayed every op from the start of the file (H468).
 ANCHOR_GAP = 30
 SHAPE_RE = re.compile(r"\.(brp|brep)$", re.I)
-
-
-def napkin_extra(name):
-    """Members Napkin adds around FreeCAD's own save; none is part of the model's content."""
-    return (name in ("GuiDocument.xml", FLOOR_MEMBER, CHECKPOINT_MEMBER)
-            or name.startswith("NapkinBranches/"))
 
 
 def _member_hash(data):
@@ -421,51 +420,24 @@ def checkpoint_from_delta(zin, delta, want_manifest_sha):
         return None
 
 
-def content_sha256(fcstd_path, doc_xml=None):
-    """Hash of the .FCStd zip's contents excluding Napkin's additions (`napkin_extra`) and NapkinContentSha256.
-    `doc_xml` stands in for the file's Document.xml, for one about to be written."""
-    h = hashlib.sha256()
-    with zipfile.ZipFile(fcstd_path, "r") as z:
-        for name in sorted(z.namelist()):
-            if napkin_extra(name):
-                continue
-            data = doc_xml if name == "Document.xml" and doc_xml is not None else z.read(name)
-            if name == "Document.xml":
-                data = _strip_content_sha_from_xml(data)
-            h.update(name.encode("utf-8") + b"\0" + str(len(data)).encode("ascii") + b"\0" + data)
-    return h.hexdigest()
-
-
 def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkpoints=None, branch_files=None,
                    kept=None, pages_on=()):
-    """Inject NapkinContentSha256, GuiDocument.xml, and optional NapkinFloor.FCStd and checkpoints into a saved .FCStd.
+    """Inject NapkinSaveSha256, GuiDocument.xml, and optional NapkinFloor.FCStd and checkpoints into a saved .FCStd.
     `checkpoints`: [(ops, FreeCAD's bytes, manifest)], each stored as a delta against this file (`checkpoint_delta`).
     `kept`: {member: bytes} of Napkin's additions to carry over as they are (`write_meta_journal`). Checkpoints are
     already zips, so they are stored, not compressed again. `pages_on`: drawing pages the file says are kept up to
     date, so FreeCAD redraws them; the live document never says so, which would redraw them at every save (H811)."""
-    with zipfile.ZipFile(fcstd_path, "r") as z:
-        doc_bytes = z.read("Document.xml")
-    if pages_on:
-        doc_bytes = _keep_updated(doc_bytes, pages_on)
-    csha = content_sha256(fcstd_path, doc_bytes)
     tmp_zip = fcstd_path + ".zip"
     try:
         with zipfile.ZipFile(fcstd_path, "r") as zin, zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as zout:
             names = zin.namelist()
             # Before the copy below: writestr(item) moves each ZipInfo's offsets to the new zip's.
             shared = _shared_members(zin) if checkpoints else None
+            doc_bytes = zin.read("Document.xml")
             root = ET.fromstring(doc_bytes)
-            meta_map = root.find("./Properties/Property[@name='Meta']/Map")
-            if meta_map is not None:
-                for item in list(meta_map.findall("Item")):
-                    if item.get("key") in ("NapkinContentSha256", "NapkinModelSha256", "NapkinDrawingSha256"):
-                        meta_map.remove(item)
-                ET.SubElement(meta_map, "Item", key="NapkinContentSha256", value=csha)
-                signature = model_digest(zin, ET.fromstring(doc_bytes))
-                ET.SubElement(meta_map, "Item", key="NapkinModelSha256", value=signature)
-                ET.SubElement(meta_map, "Item", key="NapkinDrawingSha256", value=drawing_digest(zin, ET.fromstring(doc_bytes)))
-                meta_map.set("count", str(len(meta_map.findall("Item"))))
-            new_doc_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+            if pages_on:
+                _keep_updated(root, pages_on)
+            new_doc_bytes = stamp_document_xml(zin, root)
             zout.writestr("Document.xml", new_doc_bytes)
             for item in zin.infolist():
                 if branch_files is not None and item.filename.startswith("NapkinBranches/"):
@@ -474,7 +446,7 @@ def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkp
                     continue
                 zout.writestr(item, zin.read(item.filename))
             if "GuiDocument.xml" not in names:
-                zout.writestr("GuiDocument.xml", _build_gui_document(new_doc_bytes, previous, box))
+                zout.writestr("GuiDocument.xml", _build_gui_document(root, previous, box))
             for name, data in (branch_files or {}).items():
                 zout.writestr("NapkinBranches/" + name, data, compress_type=zipfile.ZIP_STORED)
             if floor_bytes is not None:
@@ -498,17 +470,15 @@ def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkp
         raise
 
 
-def _keep_updated(doc_xml_bytes, pages):
-    """Document.xml with each of these drawing pages' KeepUpdated on, and not left waiting for a recompute: what
+def _keep_updated(root, pages):
+    """Mark each of these drawing pages' KeepUpdated on in `root`, and not left waiting for a recompute: what
     saving with the flag on writes, without the redraw."""
-    root = ET.fromstring(doc_xml_bytes)
     for obj in root.findall("./Objects/Object"):
         if obj.get("name") in pages:
             obj.attrib.pop("Touched", None)
     for obj in root.findall("./ObjectData/Object"):
         if obj.get("name") in pages:
             obj.find("./Properties/Property[@name='KeepUpdated']/Bool").set("value", "true")
-    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
 def atomic_json(path, data):
@@ -623,8 +593,7 @@ def inspect_disk_state(path):
             j = _validate_journal_dict(json.loads(raw_j), require_sha=False)
         except ValueError:
             j = None
-    csha = meta.get("NapkinContentSha256")
-    content_ok = bool(csha and csha == content_sha256(path))
+    content_ok = is_napkin_save(path, meta=meta)
     external = not (j and content_ok and int(j.get("rev", -1)) == rev)
     return {"rev": rev, "external": external, "keep_token": meta.get("NapkinKeepToken") or None}
 
@@ -805,6 +774,7 @@ class Session:
         self._broken_ties = {}     # BodyId -> [tie dict, ...]: ties broken by the latest sync (H343)
         self._paths_memo = None    # (doc, ops facts, level paths): level_paths() (H464, H478)
         self._names_cache = None   # incremental ModelNames index tied to self.doc / self.model (H738)
+        self._freecad_changes_cache = None  # (file_sha, (model_changed, drawings_changed)): avoids walking twice
         self.tree = empty_tree()   # the history tree past the floor (H431, U01): journal_file's format, saved with the ops
         if self.path and not fresh and os.path.exists(self.path):
             from update_old_files import OLD_SIDECAR_SUFFIX, legacy_sidecars
@@ -937,8 +907,7 @@ class Session:
                 j = _validate_journal_dict(json.loads(raw_meta_j), require_sha=False)
             except ValueError:
                 j = None
-        csha = self.doc.Meta.get("NapkinContentSha256")
-        content_ok = bool(csha and csha == content_sha256(self.path))
+        content_ok = is_napkin_save(self.path, meta=self.doc.Meta)
         # ours when the content hash and revision match; otherwise FreeCAD (or something else) wrote it
         self.external = not (j and content_ok and int(j.get("rev", -1)) == file_meta_rev)
         try:
@@ -1142,39 +1111,96 @@ class Session:
             return list(self.rev_ops[frev])
         return []
 
+    @staticmethod
+    def _journal_from_meta(meta):
+        """Parse (journal, frev) from a saved file's Meta; frev is None when missing/invalid."""
+        try:
+            frev = int(meta.get("NapkinRev") or 0) or None
+        except ValueError:
+            frev = None
+        raw_j = meta.get("NapkinJournal")
+        try:
+            j = _validate_journal_dict(json.loads(raw_j), require_sha=False) if raw_j else None
+        except ValueError:
+            j = None
+        return j, frev
+
+    @staticmethod
+    def _doc_changes(doc, archive, root, ignore_rebuild_ids=False):
+        with tempfile.TemporaryDirectory(prefix="napkin-base-") as td:
+            base_path = os.path.join(td, "base.FCStd")
+            with no_backups():
+                doc.saveCopy(base_path)
+            return freecad_changes(archive, base_path, root=root, ignore_rebuild_ids=ignore_rebuild_ids)
+
+    def _freecad_changes(self, archive, root, meta, file_sha):
+        """Worked out only when a FreeCAD save arrives: did FreeCAD change the model, the Plans page, or both
+        relative to the version FreeCAD opened (from an in-memory restore point, the live doc, or a scratch replay)?
+        Returns `(model_changed, drawings_changed)`."""
+        if self._freecad_changes_cache and self._freecad_changes_cache[0] == file_sha:
+            return self._freecad_changes_cache[1]
+        has_page = any(o.get("type", "").startswith("TechDraw::") for o in root.findall("./Objects/Object"))
+        result = (True, has_page)
+        j, frev = self._journal_from_meta(meta)
+        if frev is not None and j is not None and int(j.get("rev", -1)) == frev:
+            base_ops = [op for op, st in zip(j.get("ops", []), j.get("status", []))
+                        if isinstance(op, dict) and st.get("status") == "ok"]
+            base_floor = min(int(j.get("floor", 0) or 0), len(base_ops))
+            base_keys = [canon(op) for op in base_ops]
+            rp = next((c for c in reversed(self.restore_points)
+                       if self.undo_floor == base_floor and c.reason != "freecad_save"
+                       and [e["key"] for e in c.entries if e["status"] == "ok"] == base_keys), None)
+            if rp is not None:
+                result = freecad_changes(archive, rp.data, root=root)
+            elif (self.undo_floor == base_floor
+                  and [e["key"] for e in self.applied if e["status"] == "ok"] == base_keys):
+                result = self._doc_changes(self.doc, archive, root)
+            elif base_floor == 0 or (base_floor == self.undo_floor and self.restore_point("wall") is not None):
+                scratch = Session(None, fresh=True)
+                try:
+                    scratch.restore_points = [p for p in self.restore_points if p.reason == "freecad_save"]
+                    if base_floor > 0:
+                        wall = self.restore_point("wall")
+                        scratch._load_snapshot(wall.data)
+                        scratch.applied = list(wall.entries)
+                        scratch.undo_floor = scratch.session_base = base_floor
+                        scratch._set_wall(self._wall_sha, wall.data)
+                    scratch.sync(base_ops)
+                    if all(e["status"] == "ok" for e in scratch.applied):
+                        result = self._doc_changes(scratch.doc, archive, root, ignore_rebuild_ids=True)
+                except Exception:
+                    result = (True, has_page)
+                finally:
+                    scratch.close()
+                    if self.doc is not None:
+                        App.setActiveDocument(self.doc.Name)
+        self._freecad_changes_cache = (file_sha, result)
+        return result
+
     def freecad_save_info(self):
         """Inspect a native FreeCAD save on disk. Returns None when the file isn't a FreeCAD save of a Napkin model;
         otherwise {"rev", "drawings_only", "unchanged"}, where `unchanged` is True only when the file names the exact
         revision FreeCAD opened and Napkin hasn't changed since (no newer save, no unsaved edits, same ok ops)."""
         try:
-            with zipfile.ZipFile(self.path) as archive:
+            with open(self.path, "rb") as f:
+                data = f.read()
+            file_sha = sha256_bytes(data)
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 root = ET.fromstring(archive.read("Document.xml"))
                 meta = self._file_meta(root)
-                raw_j = meta.get("NapkinJournal")
-                csha = meta.get("NapkinContentSha256")
-                if not (raw_j and csha and csha != content_sha256(self.path)):
+                if not (meta.get("NapkinJournal") and has_save_stamp(meta) and not is_napkin_save(archive, meta=meta)):
                     return None
-                msha = meta.get("NapkinModelSha256")
-                drawings_only = bool(msha and msha == model_digest(archive, root))
+                model_changed, _ = self._freecad_changes(archive, root, meta, file_sha)
+                drawings_only = not model_changed
         except (OSError, ValueError, KeyError, ET.ParseError, zipfile.BadZipFile):
             return None
-        try:
-            frev = int(meta.get("NapkinRev") or 0)
-        except ValueError:
-            frev = 0
-        if frev <= 0:
-            frev = None
-        try:
-            j = _validate_journal_dict(json.loads(raw_j), require_sha=False)
-        except ValueError:
-            j = None
+        j, frev = self._journal_from_meta(meta)
         unchanged = False
         if frev is not None and j is not None and int(j.get("rev", -1)) == frev:
             if not self.external and not self.dirty and self.rev == frev:
                 file_keys = [canon(op) for op, st in zip(j.get("ops", []), j.get("status", []))
                              if st.get("status") == "ok"]
-                live_keys = [e["key"] for e in self.applied if e["status"] == "ok"]
-                unchanged = (live_keys == file_keys)
+                unchanged = ([e["key"] for e in self.applied if e["status"] == "ok"] == file_keys)
         return {"rev": frev, "drawings_only": drawings_only, "unchanged": unchanged}
 
     def is_freecad_save(self):
@@ -1194,12 +1220,8 @@ class Session:
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 root = ET.fromstring(archive.read("Document.xml"))
                 meta = self._file_meta(root)
-                raw_j = meta.get("NapkinJournal")
-                if not raw_j:
-                    return None, None, unknown
-                frev = int(meta.get("NapkinRev") or 0) or None
-                j = _validate_journal_dict(json.loads(raw_j), require_sha=False)
-                if frev is None or int(j.get("rev", -1)) != frev:
+                j, frev = self._journal_from_meta(meta)
+                if frev is None or j is None or int(j.get("rev", -1)) != frev:
                     return None, None, unknown
                 if int(j.get("floor", 0) or 0):
                     return None, None, ("The version FreeCAD opened holds an earlier FreeCAD save that Napkin's actions "
@@ -1239,7 +1261,9 @@ class Session:
         if base_ops is None:
             return {"kind": "cannot_merge", "reason": why}
         with zipfile.ZipFile(io.BytesIO(data)) as archive:       # the page is Napkin's, unless FreeCAD changed it (H842)
-            if drawings_changed(archive, ET.fromstring(archive.read("Document.xml"))):
+            root = ET.fromstring(archive.read("Document.xml"))
+            _, page_changed = self._freecad_changes(archive, root, self._file_meta(root), sha256_bytes(data))
+            if page_changed:
                 return {"kind": "cannot_merge", "reason": "The Plans page changed in FreeCAD too, and Napkin can't merge a page."}
         with self._open_bytes(data) as (doc, model):
             return analyze_both_changed(base_ops, base_tree, self, doc, model)
@@ -1269,7 +1293,7 @@ class Session:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             root = ET.fromstring(archive.read("Document.xml"))
             meta = self._file_meta(root)
-            if not meta.get("NapkinContentSha256") or meta["NapkinContentSha256"] == content_sha256(io.BytesIO(data)):
+            if not has_save_stamp(meta) or is_napkin_save(archive, meta=meta):
                 raise OpError("The outside file changed before its FreeCAD save could be recorded")
             try:
                 journal = json.loads(meta["NapkinJournal"])
@@ -1277,7 +1301,8 @@ class Session:
                 journal = {}
             if not isinstance(journal, dict):
                 journal = {}
-            drawings_only = meta.get("NapkinModelSha256") == model_digest(archive, root)
+            model_changed, _ = self._freecad_changes(archive, root, meta, digest)
+            drawings_only = not model_changed
         known = {*self.tree["path"], *(n["id"] for n in self.tree["branches"])}
         parent = next((key for key in reversed(journal.get("tree", {}).get("path", [])) if key in known), "")
         key = "freecad-" + digest
@@ -1967,7 +1992,8 @@ class Session:
             meta.pop("NapkinKeepToken", None)
         checkpoints, next_points = self._pick_checkpoints()
         meta["NapkinJournal"] = json.dumps(self._journal(self.rev, checkpoints), separators=(",", ":"))
-        meta.pop("NapkinContentSha256", None)
+        for key in ("NapkinContentSha256", "NapkinModelSha256", SAVE_SHA_KEY):
+            meta.pop(key, None)
         self.doc.Meta = meta
         tmp = saving_path(self.path)
         try:

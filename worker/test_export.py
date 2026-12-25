@@ -140,7 +140,7 @@ def native_plans():
     import FreeCAD as App
     import builtins
     builtins.App = App
-    from journal_file import model_digest
+    from journal_file import SAVE_SHA_KEY, is_napkin_save
     from session import Session
 
     path = Path(tmp, "plans.FCStd")
@@ -163,27 +163,42 @@ def native_plans():
     assert all(len(v.Source) == 1 for v in page.NapkinViews)
     assert len(s.doc.findObjects("TechDraw::DrawPage")) == 1 and len(page.Views) == 8
     s.save()
-    assert not page.KeepUpdated
+    assert not page.KeepUpdated and is_napkin_save(path)
     s.close()
+    # Real command-line FreeCAD re-saves without stamping any fresh digest (H830):
+    # nothing changed, drawing view moved, Pad changed, and board renamed.
     native = App.openDocument(str(path))
     assert native.Plans.KeepUpdated and any(v.Label == "Carpenter's dimension" for v in native.Plans.Views)
     assert len(native.Plans.Views) == 8 and "Touched" not in native.Plans.State, native.Plans.State
-    # Emulate the state the native editor opened, including its property normalization.
+    untouched = Path(tmp, "untouched.FCStd")
+    native.recompute()
+    native.saveCopy(str(untouched))
     edited = Path(tmp, "outside.FCStd")
-    native.saveCopy(str(edited))
-    with zipfile.ZipFile(edited) as archive:
-        meta = native.Meta
-        meta["NapkinModelSha256"] = model_digest(archive, ET.fromstring(archive.read("Document.xml")))
-        native.Meta = meta
     native.Front.X = 111
+    native.recompute()
     native.saveCopy(str(edited))
+    renamed = Path(tmp, "renamed.FCStd")
+    old_label = native.Board.Label
+    native.Board.Label = old_label + " renamed"
+    native.recompute()
+    native.saveCopy(str(renamed))
+    native.Board.Label = old_label
     native.Pad.Length = 27
     native.recompute()
     mixed = Path(tmp, "mixed.FCStd")
     native.saveCopy(str(mixed))
     App.closeDocument(native.Name)
     s = Session(str(path))
-    assert not s.doc.Plans.KeepUpdated
+    assert not s.doc.Plans.KeepUpdated and not s.external
+    # On the same revision: plain re-save and moved view are drawings-only; Pad edit and rename are not.
+    orig_bytes = path.read_bytes()
+    for probe_file, want_drawings in [(untouched, True), (edited, True), (renamed, False), (mixed, False)]:
+        path.write_bytes(probe_file.read_bytes())
+        assert not is_napkin_save(path)
+        info = s.freecad_save_info()
+        assert info is not None and info["drawings_only"] == want_drawings, (probe_file.name, info)
+    path.write_bytes(orig_bytes)
+    s.file_sig = s.disk_sig()
     s.sync(both)
     s.save()
     for file, page_only in [(edited, True), (mixed, False)]:
@@ -206,6 +221,68 @@ def native_plans():
         assert s.doc.Front.X.Value == 111 and len(s.doc.Plans.Views) == 8
         s.save()
     s.close()
+
+    # H830 / A77: restamp_models.py brings an old NapkinContentSha256 file to NapkinSaveSha256 on a copy,
+    # keeps the untouched original beside it, and refuses a file changed outside Napkin.
+    import shutil
+    sys.path.insert(0, str(Path(HERE).parent / "tools"))
+    import restamp_models
+    old_path = Path(tmp, "legacy_stamp.FCStd")
+    shutil.copy2(path, old_path)
+    with zipfile.ZipFile(old_path, "r") as zin:
+        root = ET.fromstring(zin.read("Document.xml"))
+        mmap = root.find("./Properties/Property[@name='Meta']/Map")
+        for item in list(mmap.findall("Item")):
+            if item.get("key") in (SAVE_SHA_KEY, "NapkinContentSha256", "NapkinModelSha256"):
+                mmap.remove(item)
+        mmap.set("count", str(len(mmap.findall("Item"))))
+        stripped = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        h = hashlib.sha256()
+        for name in sorted(zin.namelist()):
+            if restamp_models.napkin_extra(name):
+                continue
+            raw_m = stripped if name == "Document.xml" else zin.read(name)
+            if name == "Document.xml":
+                raw_m = restamp_models._legacy_strip_xml(raw_m)
+            h.update(name.encode("utf-8") + b"\0" + str(len(raw_m)).encode("ascii") + b"\0" + raw_m)
+        ET.SubElement(mmap, "Item", key="NapkinContentSha256", value=h.hexdigest())
+        mmap.set("count", str(len(mmap.findall("Item"))))
+        legacy_xml = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        members = [(i, zin.read(i.filename)) for i in zin.infolist() if i.filename != "Document.xml"]
+    with zipfile.ZipFile(old_path, "w", zipfile.ZIP_DEFLATED) as zout:
+        zout.writestr("Document.xml", legacy_xml)
+        for info, raw_m in members:
+            zout.writestr(info, raw_m)
+    old_bytes = old_path.read_bytes()
+    assert not is_napkin_save(old_path)
+    tampered = Path(tmp, "legacy_tampered.FCStd")
+    with zipfile.ZipFile(old_path, "r") as zin, zipfile.ZipFile(tampered, "w", zipfile.ZIP_DEFLATED) as zout:
+        for info in zin.infolist():
+            raw_m = zin.read(info.filename)
+            if info.filename == "Document.xml":
+                raw_m = raw_m.replace(b'value="Board"', b'value="Tampered"', 1)
+            zout.writestr(info, raw_m)
+    tampered_before = tampered.read_bytes()
+    st_bad, _ = restamp_models.restamp_file(tampered)
+    assert st_bad == "refused" and tampered.read_bytes() == tampered_before
+    st_ok, _ = restamp_models.restamp_file(old_path)
+    backup = Path(str(old_path) + ".before-restamp")
+    assert st_ok == "restamped" and backup.read_bytes() == old_bytes and is_napkin_save(old_path)
+    assert restamp_models.restamp_file(old_path)[0] == "current"
+    # New byte+CRC fingerprint catches even a 1-byte XML edit or member change.
+    byte_bad = Path(tmp, "new_tampered.FCStd")
+    with zipfile.ZipFile(old_path, "r") as zin, zipfile.ZipFile(byte_bad, "w", zipfile.ZIP_DEFLATED) as zout:
+        for info in zin.infolist():
+            raw_m = zin.read(info.filename)
+            if info.filename == "Document.xml":
+                raw_m = raw_m + b" "
+            zout.writestr(info, raw_m)
+    assert not is_napkin_save(byte_bad) and restamp_models.restamp_file(byte_bad)[0] == "refused"
+    s_old = Session(str(old_path))
+    assert not s_old.external and s_old.undo_floor == 0 and len(s_old.model.bodies()) == 2
+    s_old.sync(first)
+    assert len(s_old.model.bodies()) == 1
+    s_old.close()
     print("Plans and both history lines restored")
 
 
