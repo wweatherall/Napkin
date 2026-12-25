@@ -810,7 +810,7 @@ class SolidActions:
         detached, turned alone) would leave its trim behind. It gets the same trim, made on it where it stands."""
         cuts = [] if op["type"] in IN_PLACE or op["type"] == "solid" else [
             o for o in self.doc.findObjects(Type="Part::Cut")
-            if o.SSRole == "outside-feature" and not is_outside_edit(o) and o.Tool is not None]
+            if getattr(o, "SSRole", "") == "outside-feature" and not is_outside_edit(o) and o.Tool is not None]
         saved, stood = [], {}
         for cut in cuts:
             placed = cut.Tool.Links if cut.Tool.TypeId == "Part::Compound" else [cut.Tool]
@@ -897,7 +897,8 @@ class SolidActions:
     def _solid_cuts_reading(self, board):
         """[(cut name, its cutter's shape)] for every cut `board` makes in another board."""
         return [(o.Name, o.Tool.Shape.copy()) for o in self.doc.findObjects(Type="Part::Cut")
-                if o.Tool is not None and (o.Tool == board or board in o.Tool.OutListRecursive)]
+                if getattr(o, "SSRole", "") and getattr(o, "SSOp", "")
+                and o.Tool is not None and (o.Tool == board or board in o.Tool.OutListRecursive)]
 
     def _solid_keep_what_cuts_lost(self, cuts):
         """A board cut others whole, before its row was trimmed (a tenon in its mortise). Now the trim is in the board

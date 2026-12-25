@@ -58,8 +58,26 @@ def run(ctx):
 
     member = {"id": "rc_m", "type": "move", "targets": [RAILS[1]], "vector": [200, 0, 0], "copy": True,
               "detach": True, "new_ids": ["rc_c"]}
+    def one_more_no_empty(st, a, b):
+        return [*one_more(RAILS[1], "rc_c", [200, 0, 0], RAILS, ["rc_c"])(st, a, b),
+                ("extra copy inside row leaves no false empty slot",
+                 ctx.S.model.empty_row_slots().get(RAILS[0], []) == [], ctx.S.model.empty_row_slots())]
     ctx.step("copying a board inside a row adds one board (I136)", row + [member],
-             one_more(RAILS[1], "rc_c", [200, 0, 0], RAILS, ["rc_c"]), affects=set(RAILS) | {"rc_c"})
+             one_more_no_empty, affects=set(RAILS) | {"rc_c"})
+    moved_off = {"id": "rc_off", "type": "move", "targets": [RAILS[1]], "vector": [-120, 0, 0], "detach": True}
+    ctx.step("... moving the real copy off-axis still leaves one dashed empty slot",
+             row + [member, moved_off],
+             lambda st, a, b: [ok(st, 2), ("one empty slot at slot 1",
+                                           ctx.S.model.empty_row_slots().get(RAILS[0]) == [[0.0, 150.0, 0.0]],
+                                           ctx.S.model.empty_row_slots())],
+             affects=set(RAILS) | {"rc_c"})
+    deleted_slot = {"id": "rc_del", "type": "delete", "targets": [RAILS[2]]}
+    ctx.step("... deleting a real copy still leaves its dashed empty slot",
+             row + [deleted_slot],
+             lambda st, a, b: [ok(st, 1), ("one empty slot at slot 2",
+                                           ctx.S.model.empty_row_slots().get(RAILS[0]) == [[0.0, 300.0, 0.0]],
+                                           ctx.S.model.empty_row_slots())],
+             affects=set(RAILS))
     five = {"id": "rc_five", "type": "array_number", "body": RAILS[0], "row": "rc_row", "number": 6,
             "new_ids": ["rc_b5"]}
     def respread(st, a, b):
@@ -140,3 +158,22 @@ def run(ctx):
     ctx.step("copying a member inside a turned row adds one board and piece, standing alone", ringed + [around],
              one_more(spokes[1], "rc_kp", [0, 0, 100], TURNED + spokes, ["rc_k", "rc_kp"]),
              affects=set(TURNED + spokes) | {"rc_k", "rc_kp"})
+
+    # H834: damaged/hand-edited group ids on a copy inside a row get the same refusal as an ordinary copy.
+    def refused_groups(was_ids):
+        def check(st, a, b):
+            last = st[-1]
+            return [("refused with ordinary copy message",
+                     last["status"] == "failed" and last.get("message") == "each copied assembly needs its own assembly id",
+                     last),
+                    ("boards unchanged", sorted(b["boards"]) == sorted(was_ids), sorted(b["boards"]))]
+        return check
+
+    bad_member = {"id": "rc_bg1", "type": "move", "targets": [RAILS[1]], "vector": [200, 0, 0], "copy": True,
+                  "count": 2, "detach": True, "new_ids": ["rc_x1", "rc_x2"], "groups": {"g": ["g1"]}}
+    ctx.step("copying a row member with wrong group id count is refused", row + [bad_member],
+             refused_groups(RAILS), affects=set(RAILS))
+    bad_piece = {"id": "rc_bg2", "type": "move", "targets": [TENONS[1]], "vector": [20, 0, 0], "copy": True,
+                 "count": 2, "detach": True, "new_ids": ["rc_px1", "rc_px2"], "groups": {"g": ["g1", "g1"]}}
+    ctx.step("copying a piece inside a row with duplicate group ids is refused", piece + [bad_piece],
+             refused_groups(RAILS + TENONS), affects=set(RAILS + TENONS))

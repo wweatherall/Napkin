@@ -30,6 +30,8 @@ def run(ctx):
             check_mirrored_sides(ctx, s, "a row of groups with a mirrored pair", inside, "i")
         with ctx.model("copies of a mirrored pair, detached or measured to"):
             check_copies(ctx, s)
+        with ctx.model("lines drawn on a mirrored board retire when pushed from outside"):
+            check_mirrored_lines_retired(ctx, s)
 
 
 def check_copies(ctx, s):
@@ -62,6 +64,58 @@ def check_copies(ctx, s):
     bad = sync(row + [dict(id="u", type="make_unique", targets=["a1", "b1"])])
     kinds = [s.model.board(b).kind for b in ("a1", "b1")]
     ctx.check("both sides of one copy can be made unique together", not bad and kinds == ["body", "body"], (bad, kinds))
+
+
+def check_mirrored_lines_retired(ctx, s):
+    """H834: pushing a region or line-profile on a mirrored board from outside retires the drawn lines on that side."""
+    base = [*box("a", 0, 50), dict(id="m", type="mirror", targets=["a"], new_ids=["b"], group="g",
+                                   plane=dict(point=[0, 100, 0], normal=[0, 1, 0]))]
+    row = base + [dict(id="row", type="move", selection=True, targets=["a", "b"], vector=[150, 0, 0], copy=True, count=2,
+                       groups={"g": ["g1", "g2"]}, new_ids=["a1", "a2", "b1", "b2"])]
+
+    def line_ids():
+        return sorted(o.SSLineId for o in s.doc.Objects if getattr(o, "SSLineId", ""))
+
+    def square_lines(board, x0, with_outline=False):
+        pts = [[x0, 160, 20], [x0 + 20, 160, 20], [x0 + 20, 180, 20], [x0, 180, 20]]
+        ops = []
+        for i in range(4):
+            op = dict(id=f"ml{i + 1}", type="line", plane=dict(on=dict(body=board, normal=Z, point=pts[i])),
+                      end=pts[(i + 1) % 4])
+            if with_outline and i == 3:
+                op["outline"] = pts
+            ops.append(op)
+        return pts, ops
+
+    for label, setup, board, x0, affected in (
+        ("mirrored board", base, "b", 20, ("a", "b")),
+        ("repeated mirrored board", row, "b2", 320, ("a", "b", "a1", "b1", "a2", "b2")),
+    ):
+        pts, lines = square_lines(board, x0)
+        for kind, dist in (("cut", -5), ("pull", 5)):
+            push = dict(id="mpp", type="push_pull", distance=dist, outside=True,
+                        target=dict(face=dict(body=board, normal=Z, point=[x0 + 10, 170, 20]),
+                                    region=dict(normal=Z, outline=pts, lines=["ml1", "ml2", "ml3", "ml4"])))
+            with ctx.affects(*affected):
+                s.sync(setup + lines)
+            ctx.check(f"{label} ({kind}): lines exist before push", line_ids() == ["ml1", "ml2", "ml3", "ml4"], line_ids())
+            with ctx.affects(*affected):
+                s.sync(setup + lines + [push])
+            bad = [r.get("message") for r in s.status() if r["status"] != "ok"]
+            ctx.check(f"{label} ({kind}): outside region push retires drawn lines", not bad and line_ids() == [], (bad, line_ids()))
+            with ctx.affects(*affected):
+                s.sync(setup + lines)
+            ctx.check(f"{label} ({kind}): undo restores drawn lines", line_ids() == ["ml1", "ml2", "ml3", "ml4"], line_ids())
+
+        _, profile_lines = square_lines(board, x0, with_outline=True)
+        push_prof = dict(id="mpp_p", type="push_pull", target=dict(rect="ml4"), distance=-5, outside=True)
+        with ctx.affects(*affected):
+            s.sync(setup + profile_lines + [push_prof])
+        bad = [r.get("message") for r in s.status() if r["status"] != "ok"]
+        ctx.check(f"{label} (line-profile): outside push retires drawn lines", not bad and line_ids() == [], (bad, line_ids()))
+        with ctx.affects(*affected):
+            s.sync(setup + profile_lines)
+        ctx.check(f"{label} (line-profile): undo restores drawn lines", line_ids() == ["ml1", "ml2", "ml3", "ml4"], line_ids())
 
 
 def check_mirrored_sides(ctx, s, name, base, aid):

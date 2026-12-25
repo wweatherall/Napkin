@@ -1396,13 +1396,12 @@ class PushActions:
         side = self.mirror_frame(target)             # a mirrored side's tool is made on the original's side
         site = self.mirror_site(target) or frame
         along = side.dir(direction)
-        if side.steps:
-            world_face = side.shape(world_face)
-        pose = self._board_pose(world_face, along, None, None, {})
+        tool_face = side.shape(world_face) if side.steps else world_face
+        pose = self._board_pose(tool_face, along, None, None, {})
         sketch = self.doc.addObject("Sketcher::SketchObject", "OutsideProfile")
         set_label(sketch, "Row cut sketch" if distance < 0 else "Row pull sketch")
         sketch.Placement = pose
-        self._add_face_wires_to_sketch(sketch, world_face)
+        self._add_face_wires_to_sketch(sketch, tool_face)
         self.follow_frame(sketch, site, pose)
         tool = self.extrusion(sketch, along, distance, "Row cut tool" if distance < 0 else "Row pull tool")
         tool.DirMode = "Normal"

@@ -1658,6 +1658,7 @@ class RowActions:
                 slots = [i for i in range(1, int(getattr(arr, answers.count_property))) if i not in occupied.get(arr.Name, ())]
             else:                             # A55: a copy moved off the row's axis leaves a dashed empty slot where it was
                 slots = [i for e in self.draft_entries(arr) if (i := int(e.get("index", 0))) > 0
+                         and not e.get("extra")
                          and (e.get("deleted") or answers.empty_marks == "moved_or_deleted" and e.get("off_axis"))]
             step = self.row_step(arr)
             for slot in slots:

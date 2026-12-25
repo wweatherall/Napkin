@@ -374,15 +374,6 @@ class MoveActions:
         count = int(op.get("count", 1))
         divide = op.get("divide", False)
         step = vecv * (1.0 / count) if divide else vecv
-        if copy and op.get("detach"):
-            member = self.copy_row_members(op, [step * k for k in range(1, count + 1)])     # I136
-            if member is not None:
-                return member
-        inside = copy and self.copy_in_row(op, [App.Placement(step * k, App.Rotation()) for k in range(1, count + 1)])
-        if inside:                                   # A73: inside a row, a piece's copy is on every copy (H675)
-            return inside
-        changed = []
-        new_ids = list(op.get("new_ids", []))
         groups, made_groups = op.get("groups", {}), {}   # copying whole assemblies: old AssemblyId -> new one (I47)
         # A group id per copy, in the same order as each board's generated ids. Keep the
         # original string form readable for journals containing a single assembly copy.
@@ -393,6 +384,15 @@ class MoveActions:
             if len(ids) != count or len(set(ids)) != count or destinations.intersection(ids):
                 raise OpError("each copied assembly needs its own assembly id")
             destinations.update(ids)
+        if copy and op.get("detach"):
+            member = self.copy_row_members(op, [step * k for k in range(1, count + 1)])     # I136
+            if member is not None:
+                return member
+        inside = copy and self.copy_in_row(op, [App.Placement(step * k, App.Rotation()) for k in range(1, count + 1)])
+        if inside:                                   # A73: inside a row, a piece's copy is on every copy (H675)
+            return inside
+        changed = []
+        new_ids = list(op.get("new_ids", []))
         # Check for whole App::Part component Move-copy row (H317)
         handled_targets = set()
         if copy and (count > 1 or divide) and groups:
