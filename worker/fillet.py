@@ -108,6 +108,11 @@ def feature_ops(feat):
 _MitreProfile = namedtuple("_MitreProfile", "sketch rotation direction depth")
 
 
+def _has_edges(shape):
+    """False for a ball: its seam, where the round surface meets itself, and its two poles aren't edges of the wood."""
+    return any(not e.Degenerated and not e.isSeam(f) for f in shape.Faces for e in f.Edges)
+
+
 class FilletActions:
     """Part of Model (model.py): works through self on the FreeCAD document."""
 
@@ -148,7 +153,10 @@ class FilletActions:
                         best = i
                         break
             if best is None:
-                raise OpError(f"an edge to round isn't on {board_label(ref['body'])} any more", about=[ref["body"]])
+                label = board_label(ref["body"])
+                if not _has_edges(shape):
+                    raise OpError(f"{label} has no edges to round or chamfer", about=[ref["body"]])
+                raise OpError(f"an edge to round isn't on {label} any more", about=[ref["body"]])
             name = f"Edge{best + 1}"
             if name not in names:
                 names.append(name)

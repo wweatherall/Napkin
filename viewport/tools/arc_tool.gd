@@ -429,7 +429,7 @@ func typed(txt: String) -> void:
 	if stage == Stage.SECOND_POINT:
 		var delta: Vector3 = state.second - state.first
 		var length := float(txt)
-		if not is_finite(length) or length < GEOMETRY_TOLERANCE_MM or delta.length() < GEOMETRY_TOLERANCE_MM: return
+		if not size_ok(length, "An arc needs a width") or delta.length() < GEOMETRY_TOLERANCE_MM: return
 		state.second = state.first + delta.normalized() * length
 		state.second_snap = false
 		state.corner = {}

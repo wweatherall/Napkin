@@ -3,7 +3,8 @@
 // get no anti-aliasing and thin out to nothing at a distance or a shallow angle.
 //
 // Each segment is 4 vertices: VERTEX = this end, CUSTOM0.xyz = the other end,
-// UV.x = which end (0 = A, 1 = B), UV.y = which side of the strip (-1 / +1).
+// UV.x = which end (0 = A, 1 = B), UV.y = which side of the strip (-1 / +1). CUSTOM1.xyz, CUSTOM2.xyz: for an edge
+// between two facets of a round face, their normals (line_rim_position); nothing for an ordinary line.
 // Like overlay.gdshader, the strip is pulled toward the camera along the line of sight (bias, a fraction
 // of its distance), so edges lying on a face, and the axes lying on the grid, always win the depth test.
 
@@ -41,6 +42,29 @@ vec4 line_position(vec3 here, vec3 there, vec2 uv, mat4 modelview, mat4 projecti
 	vec2 off = perp * uv.y * half_px + dir * (uv.x < 0.5 ? -half_px : half_px) * 0.5;
 	c.xy += off / half_vp * c.w;
 	return c;
+}
+
+// An edge inside a round face is drawn only while one of its two facets faces the camera and the other doesn't: there
+// it is the board's outline (H855, outline.gd). An ordinary line (no normals) passes through as `position` has it. Both
+// facets hold the edge, so any point on it answers for all of it; end A does, so its four corners agree.
+// Just inside the outline the surface comes steeply toward you and hides that half of the strip, so the strip moves out
+// by half the line's width (half_px less the soft edge) and shows as wide as the edges it meets.
+vec4 line_rim_position(vec4 position, vec3 here, vec3 there, vec2 uv, vec3 normal_a, vec3 normal_b, mat4 modelview,
+		mat4 projection, vec2 viewport, float half_px) {
+	if (dot(normal_a, normal_a) < 0.25) return position;
+	mat3 turn = mat3(modelview);
+	bool parallel = projection[3][3] > 0.5;                                // orthographic: every sight line is parallel
+	vec3 a = (modelview * vec4(uv.x < 0.5 ? here : there, 1.0)).xyz;
+	vec3 sight = parallel ? vec3(0.0, 0.0, -1.0) : a;
+	vec3 na = turn * normal_a;
+	vec3 nb = turn * normal_b;
+	if ((dot(na, sight) < 0.0) == (dot(nb, sight) < 0.0)) return vec4(2.0, 2.0, 2.0, 1.0);     // off the screen: no pixels
+	vec3 at = (modelview * vec4(here, 1.0)).xyz;
+	vec3 n = na + nb;
+	vec2 out_px = parallel ? n.xy : at.xy * n.z - n.xy * at.z;             // the way the surface faces, as seen on screen
+	out_px.y *= sign(projection[1][1]);                                    // the renderer may draw upside down
+	if (length(out_px) > 1e-9) position.xy += normalize(out_px) * (half_px - LINE_AA_PX) * 2.0 / viewport * position.w;
+	return position;
 }
 
 // Pixels along the line on screen from end A to this vertex (its strip's end cap included), for dashes measured

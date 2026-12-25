@@ -25,7 +25,7 @@ from board_kinds import (
     parent_placement as _bk_parent_placement, row_answers, row_host, row_kind,
 )
 from common import (
-    Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, rotation_from, unit, vec,
+    Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, mesh_sag, rotation_from, unit, vec,
 )
 from naming import board_shape_chain, rolled_back, set_label, step_of
 
@@ -729,8 +729,8 @@ class Model(*action_mixins()):
                 continue
             if f.distToShape(Part.Vertex(p))[0] <= PICK_TOL + 1e-9:
                 hits.append(f)
-        def facing(f):      # the point on a curved face (the mesh sags 0.1 mm), which faces the way the click did
-            if f.distToShape(Part.Vertex(p))[0] > 0.1 + PICK_TOL:
+        def facing(f):      # the point on a curved face (inside it, by the mesh's sag), which faces the way the click did
+            if f.distToShape(Part.Vertex(p))[0] > mesh_sag(f) + PICK_TOL:
                 return False
             return f.normalAt(*f.Surface.parameter(p)).dot(n_want) > 0.9
         if not hits and any(facing(f) for f in curved):

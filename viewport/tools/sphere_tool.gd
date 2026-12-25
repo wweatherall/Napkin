@@ -113,9 +113,7 @@ func typed(txt: String) -> void:
 	var diam := typed_diameter(txt)
 	if not state.get("active", false):
 		amend_last(txt)
-	elif not is_finite(diam) or diam < GEOMETRY_TOLERANCE_MM:
-		ctx.ui.show_rejection("A sphere needs a diameter of more than 0: type another, or Esc")
-	else:
+	elif size_ok(diam, "A sphere needs a diameter"):
 		commit_sphere(diam)
 
 

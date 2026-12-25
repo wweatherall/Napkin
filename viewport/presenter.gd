@@ -22,6 +22,7 @@ const Light := preload("res://light.gd")
 # Keep the runtime load so Godot releases the drawing scripts after standalone parse checks.
 static var _Inference = load("res://inference.gd")
 const LINE_SHADER := preload("res://line.gdshader")
+const Outline := preload("res://outline.gd")
 const LINE_PX := 1.5  # tunable: Width of board edges, outlines and previews, in points (doubled on a Retina screen). (W12)
 # Board edges thin with distance (H623): (floor, near m, far m). Full width within near m of the camera, floor times it
 # beyond far m. Floor 1 turns it off. Grid and axes don't taper (they don't pass it).
@@ -235,39 +236,86 @@ func _line_mat(color: Color, width_pt: float, bias: float, dashed := false, mode
 ## Line segments (pairs of model-space points) as anti-aliased strips a fixed width on screen (line.gdshader).
 func lines(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0, dashed := false, taper := false) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	if segs_m.size() < 2:
-		return mi
-	mi.mesh = line_mesh(segs_m, color, width_pt, bias, dashed, false, taper)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 0.05      # the strip is a little wider than its segment on screen
+	if segs_m.size() >= 2: mi.mesh = line_mesh(segs_m, color, width_pt, bias, dashed, false, taper)
 	return mi
 
+
+const OUTLINE_NOW := 500         # triangles: a mesh this small has its rim edges found at once (2 ms)
+
+func board_lines(segs_m: PackedVector3Array, color: Color, taper: bool, surface: Array, face_runs := PackedInt32Array()) -> MeshInstance3D:
+	"""A board's edges, and its outline where it is round (outline.gd). `surface`: its mesh arrays. A ball's 8,000
+	triangles take 30 ms to look through, so a big mesh's outline is found off the main thread and joins its edges a
+	moment later (G01); a board gone by then is left alone."""
+	var mi := lines(segs_m, color, LINE_PX, -1.0, false, taper)
+	if surface.is_empty(): return mi
+	var verts: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = surface[Mesh.ARRAY_NORMAL]
+	if verts.size() / 3 <= OUTLINE_NOW:
+		_join_outline(mi, segs_m, color, taper, Outline.rims(verts, normals, face_runs, segs_m))
+		return mi
+	var found := []                 # the task leaves its answer here
+	var task := WorkerThreadPool.add_task(func() -> void: found.append(Outline.rims(verts, normals, face_runs, segs_m)))
+	_outline_tasks.append({"task": task, "found": found, "node": mi.get_instance_id(), "segs": segs_m, "color": color, "taper": taper})
+	return mi
+
+var _outline_tasks: Array[Dictionary] = []
+
+func _join_outline(edges: MeshInstance3D, segs_m: PackedVector3Array, color: Color, taper: bool, rims: Dictionary) -> void:
+	if not rims.is_empty(): edges.mesh = line_mesh(segs_m, color, LINE_PX, -1.0, false, false, taper, rims)
+
+func _join_outlines() -> void:
+	for t in _outline_tasks.duplicate():
+		if not WorkerThreadPool.is_task_completed(t.task): continue
+		WorkerThreadPool.wait_for_task_completion(t.task)
+		_outline_tasks.erase(t)
+		var edges := instance_from_id(t.node) as MeshInstance3D
+		if edges != null: _join_outline(edges, t.segs, t.color, t.taper, t.found[0])
+
+func _exit_tree() -> void:
+	# The pool keeps a task until it's collected, and one left when the scripts are gone crashes the app as it quits.
+	for t in _outline_tasks: WorkerThreadPool.wait_for_task_completion(t.task)
+	_outline_tasks.clear()
+
+
+## `rims`: a round board's edges that show only where its surface turns away from you.
 func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bias := -1.0, dashed := false,
-		model_dashed := false, taper := false) -> ArrayMesh:
-	var n := segs_m.size() / 2
-	var verts := PackedVector3Array(); verts.resize(n * 4)
-	var other := PackedFloat32Array(); other.resize(n * 16)
-	var uvs := PackedVector2Array(); uvs.resize(n * 4)
+		model_dashed := false, taper := false, rims := {}) -> ArrayMesh:
+	var a := PackedVector3Array(); var b := PackedVector3Array()
+	var drawn := segs_m.size() / 2
+	a.resize(drawn); b.resize(drawn)
+	for i in drawn:
+		a[i] = Geo.m2g(segs_m[2 * i]); b[i] = Geo.m2g(segs_m[2 * i + 1])
+	if not rims.is_empty(): a.append_array(rims.a); b.append_array(rims.b)
+	# Each segment's four corners sit n apart (end A's two sides, then end B's), so whole arrays are joined at once.
+	var n := a.size()
 	var idx := PackedInt32Array(); idx.resize(n * 6)
 	for i in n:
-		var a := Geo.m2g(segs_m[2 * i]); var b := Geo.m2g(segs_m[2 * i + 1])
-		var v := 4 * i
-		verts[v] = a; verts[v + 1] = a; verts[v + 2] = b; verts[v + 3] = b
-		for k in 4:
-			var o: Vector3 = b if k < 2 else a
-			other[(v + k) * 4] = o.x; other[(v + k) * 4 + 1] = o.y; other[(v + k) * 4 + 2] = o.z; other[(v + k) * 4 + 3] = 0.0
-		uvs[v] = Vector2(0, -1); uvs[v + 1] = Vector2(0, 1); uvs[v + 2] = Vector2(1, -1); uvs[v + 3] = Vector2(1, 1)
 		var t := 6 * i
-		idx[t] = v; idx[t + 1] = v + 1; idx[t + 2] = v + 2; idx[t + 3] = v + 1; idx[t + 4] = v + 3; idx[t + 5] = v + 2
+		idx[t] = i; idx[t + 1] = i + n; idx[t + 2] = i + 2 * n; idx[t + 3] = i + n; idx[t + 4] = i + 3 * n; idx[t + 5] = i + 2 * n
+	var uvs := PackedVector2Array()
+	for corner in [Vector2(0, -1), Vector2(0, 1), Vector2(1, -1), Vector2(1, 1)]:
+		var side := PackedVector2Array(); side.resize(n); side.fill(corner)
+		uvs.append_array(side)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_CUSTOM0] = other
+	arr[Mesh.ARRAY_VERTEX] = a + a + b + b
+	arr[Mesh.ARRAY_CUSTOM0] = (b + b + a + a).to_byte_array().to_float32_array()
 	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_INDEX] = idx
+	var format := Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	if not rims.is_empty():
+		var always := PackedVector3Array(); always.resize(drawn)       # no facets: an edge of its own, always drawn
+		var na: PackedVector3Array = always + rims.na; var nb: PackedVector3Array = always + rims.nb
+		arr[Mesh.ARRAY_CUSTOM1] = (na + na + na + na).to_byte_array().to_float32_array()
+		arr[Mesh.ARRAY_CUSTOM2] = (nb + nb + nb + nb).to_byte_array().to_float32_array()
+		format |= Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT | Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT
+	# From afar the engine draws this shorter list instead, without the rims of faces too small to see (outline.gd).
+	var lods := {}
+	if not rims.is_empty() and drawn + int(rims.far) < n: lods[float(rims.small)] = idx.slice(0, maxi(1, drawn + int(rims.far)) * 6)
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {},
-		Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods, format)
 	mesh.surface_set_material(0, _line_mat(color, width_pt, m.overlay_bias if bias < 0.0 else bias, dashed, model_dashed, taper))
 	return mesh
 
@@ -582,6 +630,7 @@ func _set_guide_gaps(material: ShaderMaterial) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not _outline_tasks.is_empty(): _join_outlines()
 	if not _reveal_args.is_empty():
 		var cam := _camera()
 		if cam != null and not cam.global_transform.is_equal_approx(_reveal_camera):

@@ -290,14 +290,14 @@ func _profile_row(body: String, fe: Dictionary) -> Dictionary:
 
 func _face_row(f: Dictionary) -> Dictionary:
 	var segs := ctx.model.face_edges(f)
-	return {"label": "%s of %s" % [_face_name(f.normal), ctx.model.board_name(f.body)], "kind": "face",
+	return {"label": "%s of %s" % [_face_name(f.normal), ctx.model.board_name(f.body)], "kind": "face", "body": f.body,
 		"key": "%s:%s" % [f.body, _face_key(f)], "edges": _refs(f.body, segs, f)}
 
 
 func _board_row(id: String) -> Dictionary:
 	var segs := ctx.model.edges(id)
 	var n := _chains(segs).size()
-	return {"label": "%s (%d edge%s)" % [ctx.model.board_name(id), n, "" if n == 1 else "s"], "kind": "board",
+	return {"label": "%s (%d edge%s)" % [ctx.model.board_name(id), n, "" if n == 1 else "s"], "kind": "board", "body": id,
 		"key": id, "edges": _refs(id, segs)}
 
 
@@ -343,13 +343,19 @@ static func _refs(body: String, segs: PackedVector3Array, face := {}) -> Array:
 	return out
 
 
+func _verb() -> String:
+	return "run the profile along" if profiling() else ("chamfer" if chamfer else "round")
+
+
 func _add(row: Dictionary) -> int:
 	"""Add a row; a pick already listed is taken out instead (clicking it again). The new row's index, or -1."""
 	for i in rows.size():
 		if rows[i].key == row.key:
 			rows.remove_at(i)
 			return -1
-	if row.edges.is_empty(): return -1
+	if row.edges.is_empty():      # a ball: nothing on it is an edge
+		ctx.ui.show_rejection("%s: %s has no edges to %s" % [_title(), ctx.model.board_name(row.body), _verb()])
+		return -1
 	rows.append(row)
 	return rows.size() - 1
 
@@ -603,13 +609,13 @@ func click(screen: Vector2) -> void:
 		return
 	var p := _pick(screen)
 	_last_added = -1
+	if not p.is_empty(): ctx.ui.clear_rejection()
 	if p.has("edge"):
 		_last_added = _add(_run_row(p.edge))
 		_sync_stop()
 		if _last_added >= 0 and _picking_stops(): _set_between_stops(p.edge, screen)
 	elif p.has("face"): _last_added = _add(_face_row(p.face))
 	else: return
-	ctx.ui.clear_rejection()
 	if _refused_at_pick(_last_added): _last_added = -1
 	_show_rows()
 
@@ -665,7 +671,7 @@ func _typed(txt: String) -> void:
 	var spec := _parse(txt)
 	var r: float = spec.size
 	if rows.is_empty():
-		ctx.ui.show_rejection("%s: pick edges, faces or boards to %s first" % [name, "run the profile along" if profiling() else ("chamfer" if chamfer else "round")])
+		ctx.ui.show_rejection("%s: pick edges, faces or boards to %s first" % [name, _verb()])
 		return
 	if not (r > 0.0) or (spec.has("size2") and not (spec.size2 > 0.0)):
 		ctx.ui.show_rejection("%s: the %s must be more than zero" % [name, "size" if profiling() else ("distance" if chamfer else "radius")])

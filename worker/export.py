@@ -17,7 +17,7 @@ import weakref
 import materials as wood
 from outside import is_outside_edit
 from board_kinds import BoardRef, is_board, is_outside_feature, is_row_host, row_answers
-from common import HERE, V, is_line
+from common import HERE, MESH_SAG, V, is_line, mesh_sag
 from naming import rolled_back
 
 
@@ -283,6 +283,23 @@ def export_key(model, signature):
 _ENTRY_CACHE = {}
 
 
+def tessellated(ws):
+    """(shape, its points, its triangles), its big curved faces coarser, as `mesh_sag` allows (H855).
+
+    Two passes. The faces that stay at MESH_SAG go first, together; then the whole shape at the finest sag of the rest:
+    FreeCAD keeps the first ones' mesh, and the others take their shared edges from it. (Face by face, each at its own
+    sag, two curved neighbours cut their shared edge differently and leave gaps.) With a coarse face it is a copy that
+    is meshed, since FreeCAD measures a shape's BoundBox by the mesh it holds (H325)."""
+    sags = [mesh_sag(f) for f in ws.Faces]
+    coarse = min((sag for sag in sags if sag > MESH_SAG), default=MESH_SAG)
+    if coarse > MESH_SAG:
+        ws = ws.copy()
+        fine = [face for sag, face in zip(sags, ws.Faces) if sag == MESH_SAG]
+        if fine:
+            Part.Compound(fine).tessellate(MESH_SAG)
+    return (ws, *ws.tessellate(coarse))
+
+
 def mesh_of(bid, obj, model):
     """Tessellate a board only when its world shape changed since the last export."""
     sig = export_key(model, shape_key(obj))
@@ -294,7 +311,7 @@ def mesh_of(bid, obj, model):
     if hit and len(hit) == 3 and fp is not None and hit[2] == fp:
         _MESH_CACHE[bid] = (sig, hit[1], fp)
         return hit[1]
-    verts, tris = ws.tessellate(0.1)
+    _, verts, tris = tessellated(ws)
     pos, nor = [], []
     for a, b, c in tris:
         pa, pb, pc = verts[a], verts[b], verts[c]
@@ -440,7 +457,7 @@ def _mesh_bytes(ws, *, corners=True):
     by that call) counts its triangles without meshing again. Where FreeCAD dropped a degenerate triangle at a pole
     the faces' own tessellations count them instead; if that still doesn't add up, the face runs are left empty
     and the viewport groups that board's triangles itself (as before T282)."""
-    verts, tris = ws.tessellate(0.1)
+    ws, verts, tris = tessellated(ws)
     pos, nor = [], []
     for a, b, c in tris:
         pa, pb, pc = verts[a], verts[b], verts[c]
@@ -461,7 +478,7 @@ def _mesh_bytes(ws, *, corners=True):
         elif is_line(e) and len(e.Vertexes) == 2:
             pts = [e.Vertexes[0].Point, e.Vertexes[1].Point]
         else:
-            pts = e.discretize(Deflection=0.1)
+            pts = e.discretize(Deflection=MESH_SAG)
         for i in range(len(pts) - 1):
             edges += (pts[i], pts[i + 1])
         edge_runs.append(max(len(pts) - 1, 0))
@@ -471,7 +488,7 @@ def _mesh_bytes(ws, *, corners=True):
     faces = ws.Faces
     face_runs = [f.countTriangles() for f in faces]
     if sum(face_runs) != len(tris):         # degenerate triangles dropped at a pole (spheres, revolved ends)
-        face_runs = [len(f.tessellate(0.1)[1]) for f in faces]
+        face_runs = [len(f.tessellate(mesh_sag(f))[1]) for f in faces]
         if sum(face_runs) != len(tris):
             face_runs = []
     return data + _pi32(face_runs) + _pi32(edge_runs)

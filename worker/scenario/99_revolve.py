@@ -141,6 +141,20 @@ def run(ctx):
     ops.pop()
     s.sync(ops)
 
+    # H855: a ball's seam and poles aren't edges. A big ball's mesh lies further inside it, so a pick does too.
+    seam = [[c_sph.x + bb_sph.XLength / 2, c_sph.y, c_sph.z], [c_sph.x, c_sph.y, bb_sph.ZMax]]
+    for kind, size in (("fillet", {"radius": 5}), ("chamfer", {"size": 5})):
+        res = sync([{"id": "f_bad", "type": kind, "targets": [{"body": "sph1", "a": seam[0], "b": seam[1]}], **size}])
+        check(f"sphere: {kind} says it has no edges", res is not None and "has no edges" in str(res.get("message", "")), res)
+        ops.pop()
+        s.sync(ops)
+    res = sync([_sphere_op("rv_big", "big", (5000, 0, 1500), 3000.0),
+                {"id": "hl_big", "type": "hole", "face": {"body": "big", "normal": [0, 0, 1], "point": [5000, 0, 2999.55]},
+                 "center": [5000, 0, 2999.55], "diameter": 5.0}])
+    check("3 m sphere: a pick on its coarser mesh still finds its curved face", res is not None and "curved" in str(res.get("message", "")), res)
+    del ops[-2:]
+    s.sync(ops)
+
     draw_res = sync([{"id": "r_bad", "type": "rect",
                       "plane": {"on": {"body": "sph1", "normal": [0, 0, 1], "point": sph_pt}},
                       "size": [20, 20]}])

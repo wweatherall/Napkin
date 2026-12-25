@@ -27,7 +27,7 @@ import math
 import FreeCAD as App
 import Part
 
-from common import OpError, PICK_TOL, TOL, V, add_props, board_label, rotation_from, unit, vec
+from common import OpError, PICK_TOL, TOL, V, add_props, board_label, mesh_sag, rotation_from, unit, vec
 from naming import set_label
 from feature_stack import walk
 
@@ -54,8 +54,6 @@ HOLE_PRESETS = {
 CUT_TYPES = {"plain": "None", "countersink": "Countersink", "counterbore": "Counterbore"}
 
 DRILL_SURFACES = ("Cylinder",)    # round faces a hole goes into, besides flat ones (T336)
-MESH_SAG = 0.1                    # mm: the window's mesh is tessellated to 0.1 mm (export.py), so a pick on a round
-                                  # face can sit that far inside the surface
 CURVED_NORMAL_TOL = 0.866         # cosine (30 degrees): a facet's normal against the surface's, a small dowel's
                                   # coarse facets too; a rim's flat face is 90 degrees away
 
@@ -139,7 +137,7 @@ class HoleActions:
     def resolve_drill_face(self, ref, surfaces=DRILL_SURFACES):
         """The face a hole goes into (T336): a flat face as `resolve_face` finds it, or a round side (`surfaces`; None:
         any curved face, for drawing on it, H806).
-        The window picks on its mesh, so on a round face its point may sit MESH_SAG inside and its normal be a facet's:
+        The window picks on its mesh, so on a round face its point may sit `mesh_sag` inside and its normal be a facet's:
         those match loosely, and `drill_frame` then takes the surface's own point and normal. Another curved surface is
         refused naming it (G10); a pick on two faces (a rim) stays ambiguous. -> (body, face, wanted normal)."""
         try:
@@ -151,7 +149,7 @@ class HoleActions:
             hits, other = [], []
             for f in self.world_shape(obj).Faces:
                 kind = f.Surface.__class__.__name__
-                if kind == "Plane" or f.distToShape(Part.Vertex(p))[0] > MESH_SAG + PICK_TOL:
+                if kind == "Plane" or f.distToShape(Part.Vertex(p))[0] > mesh_sag(f) + PICK_TOL:
                     continue
                 if drill_frame(f, p, n_want)[1].dot(n_want) < CURVED_NORMAL_TOL:
                     continue
@@ -178,7 +176,7 @@ class HoleActions:
         _, face, wanted = self.resolve_drill_face(ref)
         center = vec(op["center"])
         flat = face.Surface.__class__.__name__ == "Plane"
-        if face.distToShape(Part.Vertex(center))[0] > PICK_TOL + (0 if flat else MESH_SAG):
+        if face.distToShape(Part.Vertex(center))[0] > PICK_TOL + (0 if flat else mesh_sag(face)):
             raise OpError(f"the hole's centre isn't on that face of {label}", about=[bid])
         center, n = drill_frame(face, center, wanted)
         if not flat and n.dot(wanted) < CURVED_NORMAL_TOL:

@@ -100,3 +100,17 @@ func run() -> void:
 		ml._board_differs({"bounds_mm": box, "volume_mm3": 100.1}, {"bounds_mm": box, "volume_mm3": 100.0}))
 	harness._ok("tiny board within 0.05 mm3 is ignored",
 		not ml._board_differs({"bounds_mm": box, "volume_mm3": 100.04}, {"bounds_mm": box, "volume_mm3": 100.0}))
+
+	# H855: a 0 typed while drawing is refused, saying why, and the gesture goes on.
+	await harness._fresh("typed_zero")
+	await harness._view(Vector3(0, 0, 0), -30, -45, 0.8)
+	for shape in [["circle", "0"], ["polygon", "0"], ["line", "0"], ["arc", "0"], ["rect", "0,50"]]:
+		m.set_tool(shape[0])
+		await harness._click_at(Vector3.ZERO)
+		await harness._drag_to(Vector3(60, 40, 0), 4)
+		m.rejections.reset()
+		await harness._type(shape[1] + "\n")
+		harness._ok("%s: a typed %s is refused, saying why" % [shape[0], shape[1]],
+			m.tools[m.tool].busy() and m.doc.ops.is_empty() and m.ui_sync.text.contains("more than 0"), [m.tool, m.ui_sync.text, m.doc.ops])
+		await harness._key(KEY_ESCAPE); await harness._key(KEY_ESCAPE)
+	m.set_tool("select")

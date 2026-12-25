@@ -307,6 +307,14 @@ func retype_op(_txt: String, _op: Dictionary) -> Dictionary:
 	return {}
 
 
+func size_ok(size: float, needs: String) -> bool:
+	"""Whether a size typed during a gesture can be drawn. A 0 is refused, saying so, and the gesture goes on (G10);
+	`needs`: what the shape needs more than 0 of ("A circle needs a radius")."""
+	if is_finite(size) and size >= GEOMETRY_TOLERANCE_MM: return true
+	ctx.ui.show_rejection("%s of more than 0: type another, or Esc" % needs)
+	return false
+
+
 func amend_last(txt: String) -> void:
 	if not retypable(): return
 	var op := ctx.document.op(last_action.id)

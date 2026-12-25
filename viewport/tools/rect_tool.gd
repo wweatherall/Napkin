@@ -276,13 +276,13 @@ func typed(txt: String) -> void:
 	if rotated and stage == Stage.EDGE:
 		var length := float(txt)
 		var v := _plane_vec(state["end"] - state["origin"])
-		if not is_finite(length) or length < GEOMETRY_TOLERANCE_MM or v.length() < GEOMETRY_TOLERANCE_MM: return
+		if not size_ok(length, "A rectangle needs a width") or v.length() < GEOMETRY_TOLERANCE_MM: return
 		_lock_edge(v.normalized(), length)
 		return
 	var parts := txt.split(",")
 	if rotated and stage == Stage.WIDTH and parts.size() == 1:
 		var width := absf(float(parts[0]))
-		if not is_finite(width) or width < GEOMETRY_TOLERANCE_MM: return
+		if not size_ok(width, "A rectangle needs a height"): return
 		var sv := -1.0 if state["dv"] < 0 else 1.0
 		commit_rect(state["du"], width * sv)
 		return
@@ -290,6 +290,7 @@ func typed(txt: String) -> void:
 	# A minus flips that side's direction from where the pointer is (22,-5 goes the other way up from 22,5; H695).
 	var fw := float(parts[0]); var fh := float(parts[1])
 	var w := absf(fw); var h := absf(fh)
+	if not size_ok(minf(w, h), "A rectangle needs a width and a height"): return
 	var su := 1.0 if rotated else (-1.0 if state["du"] < 0 else 1.0)
 	var sv := -1.0 if state["dv"] < 0 else 1.0
 	if fw < 0 and not rotated: su = -su

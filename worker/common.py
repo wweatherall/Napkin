@@ -46,6 +46,22 @@ TOL = shared_fact("geometry_tolerance_mm")
 NORMAL_TOL = 0.999  # cosine
 PICK_TOL = 0.01  # mm: how far a window's picked point may sit from its face's exact plane (H350)
 
+MESH_SAG = 0.1             # tunable [common.MESH_SAG]: mm the window's mesh may lie inside a curved face, at the finest (H855)
+MESH_SAG_MAX = 0.5         # tunable [common.MESH_SAG_MAX]: mm the same, at the coarsest: a ball over 0.75 m (H855; selection_view.gd COARSE_TOL)
+MESH_SAG_SHARE = 1 / 3000  # tunable [common.MESH_SAG_SHARE]: the sag as a share of the face's width between the two (H855)
+RULED = ("Plane", "Cylinder", "Cone", "SurfaceOfExtrusion")
+
+
+def mesh_sag(face):
+    """How far the window's mesh of this face may lie inside it, mm; so also how far off the face a pick on it can be.
+
+    A face that is straight one way is one row of strips, cheap at any size, and stays at MESH_SAG. A ball, a turned or
+    a lofted face needs triangles both ways, so its sag follows its width (twice its area over the length of its edges,
+    which doesn't change as the board turns, and is a fillet's own width however long it runs)."""
+    if face.Surface.__class__.__name__ in RULED or face.Length <= 0:
+        return MESH_SAG
+    return round(min(max(2 * face.Area / face.Length * MESH_SAG_SHARE, MESH_SAG), MESH_SAG_MAX), 2)
+
 # FreeCAD keeps 20 undo steps per document. Only its GUI applies the MaxUndoSize preference, and there is no
 # Python call to change it, so in freecadcmd it stays 20 (checked on 1.1.3 and 1.1.4). Undoing further back
 # rebuilds the document from the journal (Session.sync: "rebuilt"); the viewport shows the remembered state

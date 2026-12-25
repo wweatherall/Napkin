@@ -665,7 +665,22 @@ static func _sphere_centre_of(tris: PackedVector3Array) -> Variant:
 		if absf(tris[i].distance_to(c) - r) > 0.04 * r:
 			return null
 		i += check_step
-	return c
+	return _centre_through(tris, c)
+
+
+static func _centre_through(tris: PackedVector3Array, near: Vector3) -> Vector3:
+	"""The centre of the sphere the mesh's corners lie on, from four of them far apart: a big ball's facets stop short
+	of its sides, so the middle of the mesh's box can be some tenths off (H855). `near` when they lie in one plane."""
+	var far: Array[Vector3] = []
+	for way in [Vector3(1, 1, 1), Vector3(1, -1, -1), Vector3(-1, 1, -1), Vector3(-1, -1, 1)]:
+		var best := tris[0]
+		for p in tris:
+			if (p - near).dot(way) > (best - near).dot(way): best = p
+		far.append(best - near)
+	var rows := Basis(far[1] - far[0], far[2] - far[0], far[3] - far[0]).transposed()
+	if absf(rows.determinant()) < 1e-6: return near
+	var a := far[0].length_squared()
+	return near + rows.inverse() * (0.5 * Vector3(far[1].length_squared() - a, far[2].length_squared() - a, far[3].length_squared() - a))
 
 
 func _face_centre(screen: Vector2, exclude: String, keep: Callable) -> Array:

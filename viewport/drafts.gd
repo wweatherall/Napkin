@@ -249,8 +249,10 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		var surface := MeshInstance3D.new()
 		surface.mesh = pres.tri_mesh(tris, materials[piece.style], wave.get("oriented", false))
 		surface.set_meta("draft_style", String(piece.style))
-		var segments: PackedVector3Array = piece.edges if piece.has("edges") and not (piece.edges as PackedVector3Array).is_empty() else Geo.feature_edges(tris)
-		var edge_node: MeshInstance3D = pres.lines(segments, piece.line_color)
+		# A ball's edges are none, so none are drawn (its facets were, H855); a piece that doesn't say has them found.
+		var segments: PackedVector3Array = piece.edges if piece.has("edges") else Geo.feature_edges(tris)
+		var edge_node: MeshInstance3D = pres.board_lines(segments, piece.line_color, false,
+			surface.mesh.surface_get_arrays(0) if surface.mesh.get_surface_count() > 0 else [])
 		edge_node.set_meta("palette_key", _line_palette_key(piece))
 		surface.add_child(edge_node)
 		surface.set_meta("edges", edge_node)

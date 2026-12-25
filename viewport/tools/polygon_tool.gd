@@ -131,7 +131,7 @@ func typed(txt: String) -> void:
 	if t.ends_with("s"):
 		set_sides(t.left(-1).strip_edges())
 	elif state.get("active", false):
-		commit_polygon(absf(float(t)))
+		if size_ok(absf(float(t)), "A polygon needs a radius"): commit_polygon(absf(float(t)))
 	elif retypable():
 		amend_last(t)
 	else:

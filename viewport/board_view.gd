@@ -135,8 +135,8 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 	var tris: PackedVector3Array = parts[0]
 	var mi := MeshInstance3D.new()
 	mi.name = bid
+	var arr := []
 	if not tris.is_empty():
-		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = Transform3D(M2G_BASIS * 0.001, Vector3.ZERO) * tris
 		arr[Mesh.ARRAY_NORMAL] = Transform3D(M2G_BASIS, Vector3.ZERO) * (parts[1] as PackedVector3Array)
@@ -153,7 +153,7 @@ func _build_board(dir: String, b: Dictionary) -> Dictionary:
 			mesh.surface_set_material(0, mat)
 		mi.mesh = mesh
 		pres.add_collision(mi, "body_id", bid)
-	var edges: MeshInstance3D = pres.lines(parts[2], Palette.BOARD_EDGE, pres.LINE_PX, -1.0, false, true)
+	var edges: MeshInstance3D = pres.board_lines(parts[2], Palette.BOARD_EDGE, true, arr, runs[0])
 	mi.add_child(edges)
 	mi.set_meta("body_mesh", true); mi.set_meta("edges", edges)
 	return {"node": mi, "bid": bid, "mesh": b["mesh"], "tris": tris, "verts": parts[3], "edges": parts[2], "face_runs": runs[0], "edge_runs": runs[1]}

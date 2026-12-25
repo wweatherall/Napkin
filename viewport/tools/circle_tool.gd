@@ -105,8 +105,9 @@ func release(screen: Vector2) -> void:
 
 func typed(txt: String) -> void:
 	if tilt.typed(txt): return
-	if state.get("active", false): commit_circle(absf(float(txt)))
-	else: amend_last(txt)
+	var radius := absf(float(txt))
+	if not state.get("active", false): amend_last(txt)
+	elif size_ok(radius, "A circle needs a radius"): commit_circle(radius)
 
 
 func retype_op(txt: String, op: Dictionary) -> Dictionary:

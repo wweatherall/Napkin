@@ -146,6 +146,10 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   over them), `wave_edge.gdshaderinc` (the soft edge the waves and that light share), `line.gdshader` /
   `line.gdshaderinc` (lines), `board.gdshader` (plain boards), `wood.gdshader` (painted boards). Every shader that draws a
   board takes its slope tone from `carved.gdshaderinc` (T577), so a wave ends on the colour the board keeps.
+- `outline.gd` (H855): a round board's outline. It lists the edges between a curved face's facets; `presenter.board_lines`
+  puts them in the same mesh as the board's edges, and `line_rim_position` in `line.gdshaderinc` shows those that turn
+  away from the camera. A shader that draws board edges calls it. A big mesh's are found on a background thread, which
+  `presenter._join_outlines` collects: a pool task left uncollected crashes the app as it quits.
 
 ## How it works
 - The viewport draws each draft and starts its wave before the action's sync goes out (see Making an action in

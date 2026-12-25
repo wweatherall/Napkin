@@ -34,6 +34,8 @@ void vertex() {
 	float hp;
 	POSITION = line_position(VERTEX, CUSTOM0.xyz, UV, MODELVIEW_MATRIX, PROJECTION_MATRIX, VIEWPORT_SIZE,
 			width_px, taper, bias, hp);
+	POSITION = line_rim_position(POSITION, VERTEX, CUSTOM0.xyz, UV, CUSTOM1.xyz, CUSTOM2.xyz, MODELVIEW_MATRIX,
+			PROJECTION_MATRIX, VIEWPORT_SIZE, hp);
 	half_w = hp * POSITION.w;
 	side_w = UV.y * POSITION.w;
 	view_dist = -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z;

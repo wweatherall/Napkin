@@ -224,7 +224,7 @@ func typed(txt: String) -> void:
 		return
 	var delta: Vector3 = state.b - state.a
 	var length := float(txt)
-	if not is_finite(length) or length < GEOMETRY_TOLERANCE_MM: return
+	if not size_ok(length, "A line needs a length"): return
 	var axis := lock_dir(state, state.n)
 	var dir: Vector3
 	if axis != Vector3.ZERO:

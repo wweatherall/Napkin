@@ -438,7 +438,8 @@ class FaceRegions:
 	const COPLANAR_ANGLE_SQ := 1e-8
 	const GRID_MM := 1.0               # the cell size for finding boundary pieces near an edge
 	const CURVE_TOL := 0.11            # mm: a curved edge's segments and its faces' mesh both lie within FreeCAD's 0.1 mm deflection of it
-	const CURVED_HIT_MM := 0.25        # how far a curved face's interior anchor may sit from its triangles after a new mesh
+	const COARSE_TOL := 0.51           # mm: the same along an edge between two big curved faces, meshed coarser (worker common.py MESH_SAG_MAX)
+	const CURVED_HIT_MM := 0.51        # how far a curved face's interior anchor may sit from its triangles after a new mesh (the nearest wins)
 	var faces: Array[Dictionary] = []
 	var segments := {}:                # undirected mesh edge key -> endpoints
 		get:
@@ -645,31 +646,36 @@ class FaceRegions:
 		var run := runs[edge]
 		var near := {}
 		if _run_length(run) > TOL:
-			for key in _pieces_near(run):
-				var piece: Array = segments[key]
-				if _along_run(run, piece[0], piece[1]):
-					for f in by_edge[key]: near[f] = true
-			if near.is_empty():
-				# A seam (a hole wall's own join) is inside its face, not a boundary: of the faces at its ends (all of
-				# them on a closed surface like a sphere), the one whose mesh it runs through.
-				var mid := (run[0] + run[1]) / 2.0
-				var at_end := {}
-				for n in [_node(run[0]), _node(run[run.size() - 1])]:
-					for key in _at_node.get(n, []):
-						for f in by_edge[key]: at_end[f] = true
-				if at_end.is_empty():
-					for f in faces.size(): at_end[f] = true
-				var order: Array = at_end.keys()
-				order.sort_custom(func(f, g): return face(f).tris.size() < face(g).tris.size())    # one face holds a seam: try the small ones first
-				for f in order:
-					var tris: PackedVector3Array = face(f).tris
-					for j in range(0, tris.size(), 3):
-						if _gap_to_triangle(mid, tris[j], tris[j + 1], tris[j + 2]) <= CURVE_TOL:
-							near[f] = true
-							break
-					if not near.is_empty(): break
+			for tol in [CURVE_TOL, COARSE_TOL]:       # the looser one only for an edge nothing else fits
+				near = _near_run(run, tol)
+				if not near.is_empty(): break
 		_run_faces[edge] = near.keys()
 		return _run_faces[edge]
+
+	func _near_run(run: PackedVector3Array, tol: float) -> Dictionary:
+		"""The faces whose boundary runs along this edge within `tol`, or the one it runs through."""
+		var near := {}
+		for key in _pieces_near(run):
+			var piece: Array = segments[key]
+			if _along_run(run, piece[0], piece[1], tol):
+				for f in by_edge[key]: near[f] = true
+		if not near.is_empty(): return near
+		# A seam (a hole wall's own join) is inside its face, not a boundary: of the faces at its ends (all of
+		# them on a closed surface like a sphere), the one whose mesh it runs through.
+		var mid := (run[0] + run[1]) / 2.0
+		var at_end := {}
+		for n in [_node(run[0]), _node(run[run.size() - 1])]:
+			for key in _at_node.get(n, []):
+				for f in by_edge[key]: at_end[f] = true
+		if at_end.is_empty():
+			for f in faces.size(): at_end[f] = true
+		var order: Array = at_end.keys()
+		order.sort_custom(func(f, g): return face(f).tris.size() < face(g).tris.size())    # one face holds a seam: try the small ones first
+		for f in order:
+			var tris: PackedVector3Array = face(f).tris
+			for j in range(0, tris.size(), 3):
+				if _gap_to_triangle(mid, tris[j], tris[j + 1], tris[j + 2]) <= tol: return {f: true}
+		return near
 
 	func _pieces_near(run: PackedVector3Array) -> Array:
 		"""Boundary pieces whose middles lie within a grid cell of the edge (the grid is made on the first ask)."""
@@ -734,10 +740,9 @@ class FaceRegions:
 				found = candidates[0]
 			else:
 				var mid: Array = segments[chain[chain.size() / 2]]
-				for i in candidates:
-					if _along_run(runs[i], mid[0], mid[1]):
-						found = i
-						break
+				for tol in [CURVE_TOL, COARSE_TOL]:
+					for i in candidates:
+						if found < 0 and _along_run(runs[i], mid[0], mid[1], tol): found = i
 			if found < 0: continue
 			var near := {}
 			for f in _run_faces.get(found, []): near[f] = true
@@ -779,10 +784,10 @@ class FaceRegions:
 		for i in range(0, run.size(), 2): length += run[i].distance_to(run[i + 1])
 		return length
 
-	static func _along_run(run: PackedVector3Array, p: Vector3, q: Vector3) -> bool:
+	static func _along_run(run: PackedVector3Array, p: Vector3, q: Vector3, tol := CURVE_TOL) -> bool:
 		"""A mesh piece p-q is a chord of this edge: both ends within the mesh deflection of it, and running along
 		it, not across it (a tiny piece of a hole's rim beside its seam is near the seam but crosses it)."""
-		if p.distance_to(q) <= TOL or not _on_run(run, p) or not _on_run(run, q): return false
+		if p.distance_to(q) <= TOL or not _on_run(run, p, tol) or not _on_run(run, q, tol): return false
 		var mid := (p + q) / 2.0
 		var best := INF
 		var along := Vector3.ZERO
@@ -793,9 +798,9 @@ class FaceRegions:
 				along = (run[i + 1] - run[i]).normalized()
 		return absf(along.dot((q - p).normalized())) > 0.9
 
-	static func _on_run(run: PackedVector3Array, p: Vector3) -> bool:
+	static func _on_run(run: PackedVector3Array, p: Vector3, tol: float) -> bool:
 		for i in range(0, run.size(), 2):
-			if p.distance_to(Geometry3D.get_closest_point_to_segment(p, run[i], run[i + 1])) <= CURVE_TOL: return true
+			if p.distance_to(Geometry3D.get_closest_point_to_segment(p, run[i], run[i + 1])) <= tol: return true
 		return false
 
 
