@@ -1,10 +1,17 @@
 {
   "files": [
-    "worker/test_link_composite.py",
+    "tools/test_test_scope.py",
+    "viewport/test_document.gd",
+    "worker/test_actions_on_awkward_models.py",
+    "worker/test_both_changed.py",
+    "worker/test_come_back.py",
+    "worker/test_drawing_sheet.py",
+    "worker/test_followers.py",
+    "worker/test_mesh_edges.py",
     "worker/test_op_contracts.py",
+    "worker/test_project_files.py",
     "worker/test_properties.py",
-    "worker/test_undo_untouched.py",
-    "worker/test_update_old_files.py"
+    "worker/test_restore_points.py"
   ],
   "models": [
     "10_selection.py",
@@ -12,30 +19,37 @@
     "30_linked_edits.py",
     "40_mirror_move.py",
     "50_pin_rows.py",
-    "60_material_grain.py",
     "70_assembly.py",
     "80_new_boards.py",
-    "90_mirrored_hole.py",
+    "87_chamfer.py",
+    "87_fillet.py",
+    "89_solid_tools.py",
     "91_undo.py",
-    "92_visibility.py",
-    "94_legacy_visibility.py",
     "95_source_promotion.py",
-    "95_williams_door.py",
-    "96_native_deletion.py",
     "97_plane_fit_refit.py",
-    "98_plane_fit_identity.py",
-    "98_small_distances.py",
-    "99_assembly_rows.py",
     "99_bookcase.py",
-    "99_cut_ties.py",
-    "99_edit_composite.py",
-    "99_fit_composite.py",
-    "99_fit_floor.py",
-    "99_fit_native.py",
-    "99_mixed_loops.py",
-    "99_moved.py",
-    "99_plane_fit_flush.py",
-    "99_tangent_corner.py"
+    "99_grouped_undo.py",
+    "99_reload_save_checks.py",
+    "99_reopen_checks.py",
+    "99_reopen_float_ints.py",
+    "99_rows_and_copies.py",
+    "99_save_checks.py"
   ],
-  "lanes": 4
+  "lanes": 4,
+  "budget_minutes": 4.0,
+  "covering_max_seconds": 30,
+  "covering_keep": [
+    "worker/test_actions_on_awkward_models.py",
+    "worker/test_link_composite.py",
+    "worker/test_save_check.py",
+    "worker/test_undo_untouched.py"
+  ],
+  "covering_defer": [
+    "viewport/test_properties_controller.gd",
+    "worker/test_curved_draw.py",
+    "worker/test_draft_arrays.py",
+    "worker/test_kept_shapes.py",
+    "worker/test_partdesign_bodies.py"
+  ],
+  "scenario_on_worker_change": "dense_plus_changed"
 }
