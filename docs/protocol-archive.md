@@ -393,3 +393,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 115 (H827): H827: board `ties` entries carry `does` (`"end" | "carry" | "cut" | "paused"`), `held_by` (`"freecad" | "napkin"`), and optional `share` (when != 1) and `targets` (when a link follows more than one board, such as a tape).
 - 116 (h845): H845 (T605): add `revolve` op (`kind`: `sphere` / `profile`, `center`, `diameter`, `profile`, `axis`, `angle`, `body`) for native `PartDesign::Revolution` spheres and general revolves.
 - 117 (H841): H841: `NapkinFormat` integer in `.FCStd` Meta (`FILE_FORMAT = 1`) replaces old-file checks; `dropped` removed from `NapkinJournal` (A77).
+- 118 (H848): H848: `revolve` takes `normal` (a sphere sits on that surface and stays on it when resized), any push target as `profile`, `cut` (a Groove); `body` is optional for a cut.

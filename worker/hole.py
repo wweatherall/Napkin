@@ -162,8 +162,8 @@ class HoleActions:
                 return obj, hits[0], n_want
             if other:
                 sname = other[0].Surface.__class__.__name__
-                hint = (" — to make a hole in a sphere, draw a circle and Subtract it with Solid Tools"
-                        if sname == "Sphere" else "")
+                hint = (": for a hole in a ball, pull a circle into a rod where the hole goes, then Subtract it with "
+                        "Solid Tools" if sname == "Sphere" else "")
                 raise OpError(f"a hole goes into a flat face or a round side; that face of {board_label(ref['body'])} "
                               f"is curved another way ({sname}){hint}", about=[ref["body"]])
             raise flat_miss

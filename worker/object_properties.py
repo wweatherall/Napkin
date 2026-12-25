@@ -11,6 +11,7 @@ from board_kinds import BoardRef, is_assembly, is_row, row_answers, row_host, si
 from common import OpError, TOL, V, rotation_from, unit
 from edge_shapes import shape_of_feature
 from naming import ModelNames, _profile
+from revolve import sphere_feature
 from rotate import rotation_about
 
 SCALARS = {'App::PropertyLength', 'App::PropertyDistance', 'App::PropertyAngle',
@@ -360,7 +361,7 @@ def _summary(model, body, boards, objs):
     n_instances = sum(1 for o in all_bodies.values() if model.definition(o).Name == defn.Name)
     if n_instances >= 2:
         parts.append('Linked component (%d instances)' % n_instances)
-    context = ' · '.join(parts) if parts else 'Board'
+    context = ' · '.join(parts) if parts else ('Sphere' if sphere_feature(defn) else 'Board')
 
     board = boards.get(body)
     is_fitted = bool(board and board.get('fitted', False))

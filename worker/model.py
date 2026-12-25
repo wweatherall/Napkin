@@ -715,10 +715,11 @@ class Model(*action_mixins()):
         obj = self.body(ref["body"])
         n_want = unit(vec(ref["normal"]))
         p = vec(ref["point"])
-        hits = []
+        hits, curved = [], []
         for f in (self.world_shape(obj) if shape is None else shape).Faces:
             srf = f.Surface
             if srf.__class__.__name__ != "Plane":
+                curved.append(f)
                 continue
             if abs((p - srf.Position).dot(srf.Axis)) > PICK_TOL + 1e-9:     # cheap: the point isn't on this face's plane
                 continue
@@ -728,6 +729,12 @@ class Model(*action_mixins()):
                 continue
             if f.distToShape(Part.Vertex(p))[0] <= PICK_TOL + 1e-9:
                 hits.append(f)
+        def facing(f):      # the point on a curved face (the mesh sags 0.1 mm), which faces the way the click did
+            if f.distToShape(Part.Vertex(p))[0] > 0.1 + PICK_TOL:
+                return False
+            return f.normalAt(*f.Surface.parameter(p)).dot(n_want) > 0.9
+        if not hits and any(facing(f) for f in curved):
+            raise OpError(f"that face of {board_label(ref['body'])} is curved: this needs a flat face", about=[ref["body"]])
         if not hits:
             raise OpError(f"no face of '{ref['body']}' {face_way(n_want)} where you clicked. Point at that face again", about=[ref["body"]])
         if len(hits) > 1:

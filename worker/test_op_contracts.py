@@ -342,8 +342,10 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op["body"] = _next_tag("rv_b")
         if include_optional:
             op["angle"] = 270.0
+            op["normal"] = [0.0, 0.0, 1.0]
             op["profile"] = None
             op["axis"] = None
+            op["cut"] = False
     return op
 
 

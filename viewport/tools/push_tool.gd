@@ -112,6 +112,12 @@ func click(screen: Vector2) -> void:
 			_reject_open_loop()
 			return
 		if hover.is_empty(): return
+		if _curved_face():
+			var board := ctx.model.board_name(hover.body)
+			reset()
+			ctx.view.clear_preview()
+			ctx.ui.show_rejection("Push/Pull moves a flat face or a drawing: that face of %s is curved" % board)
+			return
 		var profile := ctx.model.profile(hover["rect"])
 		if ctx.selection.edit_blocked(hover["body"] if profile.is_empty() else profile.on): return
 		forget_last()
@@ -379,6 +385,20 @@ func _pulling_off_face() -> bool:
 	if not state.get("active", false) or state.get("dist", 0.0) <= 0 or ctx.ui.new_board(): return false
 	if state.get("rect", "") != "": return ctx.model.profile(state.rect).get("on", "") != "" and not _curved_drawing()
 	return state.has("region") and state.get("body", "") != "" and not _curved_drawing()
+
+
+func _curved_face() -> bool:
+	"""The hovered face of a board (no drawing on it) is one of FreeCAD's curved faces (H848): its facets don't all face
+	one way. A draft's faces are its flat facets, so FreeCAD says so for those."""
+	if hover.get("rect", "") != "" or hover.has("region") or hover.get("body", "") == "": return false
+	var tris := ctx.model.face_triangles({"body": hover.body, "normal": hover.n, "point": hover.anchor})
+	var n := Vector3.ZERO
+	for i in range(0, tris.size(), 3):
+		var t := (tris[i + 1] - tris[i]).cross(tris[i + 2] - tris[i])
+		if t.length() < 1e-9: continue
+		if n == Vector3.ZERO: n = t.normalized()
+		elif t.normalized().dot(n) < 0.9999: return true
+	return false
 
 
 func _curved_drawing() -> bool:

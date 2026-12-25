@@ -449,11 +449,14 @@ def _mesh_bytes(ws, *, corners=True):
         pos += (pa, pc, pb)
         nor += (n, n, n)
     edges, edge_runs = [], []
+    # A seam (where a round face's surface meets itself: down a dowel, a hole's wall, round a ball) is FreeCAD's
+    # bookkeeping, not an edge of the wood: it isn't drawn (H848). It keeps its place in the runs with no segments.
+    seams = {e.hashCode() for f in ws.Faces if f.Surface.__class__.__name__ != "Plane"
+             for e in f.Edges if e.isSeam(f)}
     for e in ws.Edges:
-        if e.Degenerated:
+        if e.Degenerated or e.hashCode() in seams:
             # A fillet's corner where it closes to a point (three rounded edges meeting) has an edge with no 3D curve:
             # discretize() makes up points for it, far from the board, which the window drew as stray dots (H647).
-            # It keeps its place in the runs with no segments.
             pts = []
         elif is_line(e) and len(e.Vertexes) == 2:
             pts = [e.Vertexes[0].Point, e.Vertexes[1].Point]
@@ -935,25 +938,23 @@ def _board_local_shape(shape):
     if len(basis) < 3:
         basis = [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)]
 
-    # Project vertices onto the 3 basis axes to find extents and sort L >= W >= T.
-    pts = [v.Point for v in shape.Vertexes]
-    if not pts:
-        bb = shape.BoundBox
-        return shape.copy(), max(bb.XLength, 1.0), max(bb.YLength, 1.0), max(bb.ZLength, 1.0)
-    extents = []
-    for ax in basis:
-        projs = [p.dot(ax) for p in pts]
-        lo, hi = min(projs), max(projs)
-        extents.append((hi - lo, lo, hi, ax))
+    # The shape's own extent along each basis axis, sorted L >= W >= T. Read from the shape turned square to the axes,
+    # not from its corners: a ball has only its two poles and a dowel two points on its seam (H848).
+    turned = shape.copy()
+    turned.transformShape(App.Matrix(*basis[0], 0.0, *basis[1], 0.0, *basis[2], 0.0, 0.0, 0.0, 0.0, 1.0))
+    bb = turned.optimalBoundingBox() if hasattr(turned, "optimalBoundingBox") else turned.BoundBox
+    if not bb.isValid():
+        return shape.copy(), 1.0, 1.0, 1.0
+    extents = [(bb.XLength, bb.XMin, bb.XMax, basis[0]), (bb.YLength, bb.YMin, bb.YMax, basis[1]),
+               (bb.ZLength, bb.ZMin, bb.ZMax, basis[2])]
     extents.sort(key=lambda item: -item[0])
     L, u0, _, u = extents[0]
     W, v0, _, v = extents[1]
-    T, w0, _, w = extents[2]
+    T, w0, w1, w = extents[2]
     # Enforce right-handed frame (u x v == w).
     if u.cross(v).dot(w) < 0:
         w = w * -1.0
-        projs_w = [p.dot(w) for p in pts]
-        w0 = min(projs_w)
+        w0 = -w1
     # Transform world point p -> (dot(p, u) - u0, dot(p, v) - v0, dot(p, w) - w0).
     m = App.Matrix(
         u.x, u.y, u.z, -u0,

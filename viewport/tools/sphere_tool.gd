@@ -1,9 +1,10 @@
 extends "res://tools/tool.gd"
-## Sphere (T605, H845): click the centre, move out, click again; or type the diameter.
+## Sphere (T605, H845, H848): click where it goes, move out, click again; or type the diameter (30r: a radius).
 ##
 ## Context-only: instant UV-sphere draft through `ctx.view.present_draft` and native `revolve` op
 ## (`kind: "sphere"`) through `ctx.document`. The preference `view.sphere_on_surface` (on by default)
-## lifts the sphere onto the clicked surface by its radius instead of centring it on the click.
+## sits the sphere on the clicked surface (the op's `normal`: FreeCAD keeps it touching there when its diameter
+## changes) instead of centring it on the click. Circle's gesture (I43) and distance policies.
 ## Entry points: TOOL, sphere_tris, sphere_center, commit_sphere.
 
 const TOOL := {"id": "sphere", "label": "Sphere", "key": KEY_NONE, "order": 36, "show_links": true}
@@ -21,14 +22,24 @@ func reset() -> void:
 	press_reset()
 
 
+func _end_gesture() -> void:
+	"""Back to waiting for a click, the preview and the tip gone and the hint saying so."""
+	state = {}
+	_tip = ""
+	ctx.view.clear_preview()
+	ctx.ui.refresh_hint()
+	ctx.ui.refresh_tip(ctx.pick.cursor())
+
+
 func tip() -> String:
 	return _tip
 
 
 func hint() -> String:
 	if state.get("active", false):
-		var where := "sitting on the surface" if sphere_on_surface else "centred on the click"
-		return "Sphere (%s): move out and click, or type the diameter + Enter" % where
+		return "Sphere: move out and click, or type the diameter (30r for a radius) + Enter · Esc cancels"
+	if sphere_on_surface:
+		return "Sphere: click a face or the ground where it sits, then click or type a diameter + Enter"
 	return "Sphere: click a face or the ground for the centre, then click or type a diameter + Enter"
 
 
@@ -45,7 +56,7 @@ func holding() -> bool:
 
 
 func takes() -> Array:
-	return [{"kind": "length"}]
+	return [{"kind": "length", "r": true}]
 
 
 func vcb_label() -> String:
@@ -84,6 +95,7 @@ func click(screen: Vector2) -> void:
 		"snapped": false,
 	}
 	press_started(screen)
+	ctx.ui.refresh_hint()
 
 
 func release(screen: Vector2) -> void:
@@ -92,23 +104,30 @@ func release(screen: Vector2) -> void:
 	_finish_sphere()
 
 
+static func typed_diameter(txt: String) -> float:
+	"""A typed size as a diameter: `30r` is a radius."""
+	return absf(float(txt.trim_suffix("r"))) * (2.0 if txt.ends_with("r") else 1.0)
+
+
 func typed(txt: String) -> void:
-	var diam := absf(float(txt))
-	if state.get("active", false):
-		commit_sphere(diam, true)
-	else:
+	var diam := typed_diameter(txt)
+	if not state.get("active", false):
 		amend_last(txt)
+	elif not is_finite(diam) or diam < GEOMETRY_TOLERANCE_MM:
+		ctx.ui.show_rejection("A sphere needs a diameter of more than 0: type another, or Esc")
+	else:
+		commit_sphere(diam)
 
 
 func retype_op(txt: String, op: Dictionary) -> Dictionary:
-	var diam := absf(float(txt))
+	var diam := typed_diameter(txt)
 	if not is_finite(diam) or diam < GEOMETRY_TOLERANCE_MM: return {}
 	var old_diam := float(op.get("diameter", diam))
-	var old_center: Array = op.get("center", [0.0, 0.0, 0.0])
-	var center := Vector3(float(old_center[0]), float(old_center[1]), float(old_center[2]))
-	var normal := Vector3(0, 0, 1)
-	if sphere_on_surface:
-		center += normal * ((diam - old_diam) * 0.5)
+	var c: Array = op.get("center", [0.0, 0.0, 0.0])
+	var center := Vector3(float(c[0]), float(c[1]), float(c[2]))
+	if op.has("normal"):         # sitting on a surface: it stays touching it, as FreeCAD keeps it
+		var n: Array = op["normal"]
+		center += Vector3(float(n[0]), float(n[1]), float(n[2])) * ((diam - old_diam) * 0.5)
 	op["diameter"] = diam
 	op["center"] = [center.x, center.y, center.z]
 	return _prediction(String(op.get("body", "")), center, diam / 2.0)
@@ -134,23 +153,13 @@ func _radius_drag(screen: Vector2) -> void:
 
 
 func _finish_sphere() -> void:
-	var r := float(state.get("radius", 0.0))
-	var snapped := bool(state.get("snapped", false))
-	if r < GEOMETRY_TOLERANCE_MM or (not snapped and r < ACCIDENTAL_DRAG_MM):
-		ctx.view.clear_preview()
-		_tip = ""
-		state = {}
-		return
-	commit_sphere(2.0 * r, snapped)
+	# A click on the spot it started from, as Circle's: the gesture goes on (I43).
+	if pointer_distance_ok(float(state.get("radius", 0.0)), bool(state.get("snapped", false))):
+		commit_sphere(2.0 * float(state["radius"]))
 
 
-func commit_sphere(diameter: float, exact := false) -> void:
-	if not state.get("active", false): return
-	if not is_finite(diameter) or diameter < GEOMETRY_TOLERANCE_MM or (not exact and diameter * 0.5 < ACCIDENTAL_DRAG_MM):
-		ctx.view.clear_preview()
-		_tip = ""
-		state = {}
-		return
+func commit_sphere(diameter: float) -> void:
+	if not state.get("active", false) or not is_finite(diameter) or diameter < GEOMETRY_TOLERANCE_MM: return
 	var r := diameter * 0.5
 	var click_pt: Vector3 = state["click_pt"]
 	var n: Vector3 = state["n"]
@@ -158,17 +167,13 @@ func commit_sphere(diameter: float, exact := false) -> void:
 	var before := state.duplicate(true)
 	var bid := ctx.document.next_id("b")
 	var pred := _prediction(bid, c, r)
-	var op := ctx.document.append({
-		"type": "revolve",
-		"kind": "sphere",
-		"center": [c.x, c.y, c.z],
-		"diameter": diameter,
-		"body": bid,
-	}, pred)
+	var fields := {"type": "revolve", "kind": "sphere", "center": [c.x, c.y, c.z], "diameter": diameter, "body": bid}
+	if sphere_on_surface:
+		var up := n.normalized() if n.length() > 1e-9 else Vector3(0, 0, 1)
+		fields["normal"] = [up.x, up.y, up.z]
+	var op := ctx.document.append(fields, pred)
 	ctx.view.present_draft(op, pred["pieces"], pred["wave"])
-	ctx.view.clear_preview()
-	_tip = ""
-	state = {}
+	_end_gesture()
 	remember_last(String(op.get("id", "")), before)
 
 
@@ -225,18 +230,11 @@ static func sphere_preview_edges(center: Vector3, radius: float, segs := 32) -> 
 
 func _prediction(bid: String, center: Vector3, radius: float) -> Dictionary:
 	var tris := sphere_tris(center, radius)
-	var seam := PackedVector3Array()
-	var segs := LON_SEGMENTS
-	for i in range(segs):
-		var a0 := -PI * 0.5 + PI * float(i) / float(segs)
-		var a1 := -PI * 0.5 + PI * float(i + 1) / float(segs)
-		seam.append(center + Vector3(cos(a0) * radius, 0, sin(a0) * radius))
-		seam.append(center + Vector3(cos(a1) * radius, 0, sin(a1) * radius))
 	var vol := (4.0 / 3.0) * PI * radius * radius * radius
 	var piece := {
 		"body_id": bid,
 		"tris": tris,
-		"edges": seam,
+		"edges": PackedVector3Array(),     # a ball has no edges: FreeCAD's seam isn't drawn (export.py)
 		"style": "draft",
 		"line_color": Palette.DRAFT_EDGE,
 		"replace": false,

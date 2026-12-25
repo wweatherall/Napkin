@@ -137,6 +137,12 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   press-and-drag, I43). Uses Rectangle's snapping and distance policies; the measurements box accepts the same
   length syntax. Makes a `circle` op with an exact radius. Loose profiles share the existing `rects` presentation,
   `r` IDs and `target.rect` Push/Pull path; FreeCAD stores an exact fully constrained sketch circle.
+- `sphere_tool.gd` (no key yet; T605, H845, H848): Circle's gesture (I43, its snaps and distance policies): click where it
+  goes, move out, click, or type the diameter (`30r` a radius; a 0 is refused saying why and the gesture goes on). With
+  `view.sphere_on_surface` (on by default) it sits on the face or ground clicked and the op carries `normal`, so FreeCAD
+  keeps it touching there when its diameter changes (Properties, or a size retyped after); off, the click is its centre.
+  One `revolve` op (`kind: "sphere"`, worker/revolve.py); the draft is a UV sphere with no lines (FreeCAD's seam isn't
+  drawn). Push/Pull refuses a curved face at the click (`_curved_face`).
 - `polygon_tool.gd` (no key yet, Q33; T84, I64): Circle's gesture; a corner follows the cursor (op `x`). `8s` +
   Return sets 3-64 sides (default 6, kept while the window is open), before or during a gesture: the one tool with
   `accepts_idle(ch, typed)` (keys.gd). One `polygon` op; FreeCAD keeps a constrained regular-polygon sketch.

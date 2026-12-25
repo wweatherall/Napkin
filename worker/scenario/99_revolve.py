@@ -7,6 +7,8 @@ import math
 import os
 import tempfile
 
+import FreeCAD as App
+
 from common import OpError
 from export import _mesh_bytes
 import object_properties
@@ -147,3 +149,100 @@ def run(ctx):
           draw_res)
     ops.pop()
     s.sync(ops)
+
+    # 5. H848: a sphere put on a surface (`normal`) sits on it: a new diameter keeps it touching that surface,
+    # on the ground and on a sloped face alike, and the FreeCAD file's Body sits where it touches.
+    s3 = Session(os.path.join(tmp, "sitting.FCStd"), fresh=True)
+    tilt = [0.0, -math.sqrt(0.5), math.sqrt(0.5)]
+    sit = [_sphere_op("rv_s", "sit1", (0, 0, 50), 100.0, normal=[0, 0, 1]),
+           _sphere_op("rv_t", "sit2", (300 + 40 * tilt[0], 40 * tilt[1], 40 * tilt[2]), 80.0, normal=tilt)]
+    s3.sync(sit)
+    check("sitting sphere: builds", all(a.get("status") == "ok" for a in s3.applied), s3.applied)
+    ws = s3.model.world_shape(s3.model.body("sit1"))
+    check("sitting sphere: same ball as before", abs(ws.BoundBox.ZMin) < 1e-6 and abs(ws.BoundBox.ZMax - 100) < 1e-6,
+          str(ws.BoundBox))
+    check("sitting sphere: its Body sits where it touches the ground",
+          s3.model.body("sit1").Placement.Base.distanceToPoint(App.Vector(0, 0, 0)) < 1e-9,
+          s3.model.body("sit1").Placement)
+    for bid, low, n in (("sit1", App.Vector(0, 0, 0), App.Vector(0, 0, 1)), ("sit2", App.Vector(300, 0, 0), App.Vector(*tilt))):
+        info = object_properties.inspect(s3.model, bid)
+        ed = next(f["edit"] for sec in info["summary"]["values"] for f in sec["fields"] if f.get("key") == "shape.diameter")
+        sit.append({"id": "pe_" + bid, "type": "property_edit", "body": bid, "object": ed["object"],
+                    "property": ed["property"], "value": "40mm", "mode": "value"})
+        s3.sync(sit)
+        ws = s3.model.world_shape(s3.model.body(bid))
+        centre = ws.Solids[0].CenterOfMass
+        check(f"sitting sphere {bid}: a smaller diameter keeps it on its surface (H848)",
+              abs(ws.Volume - 4 / 3 * math.pi * 20 ** 3) < 1e-2 and (centre - (low + n * 20)).Length < 1e-6,
+              (centre, low + n * 20))
+    check("sitting sphere: Properties calls it a Sphere",
+          object_properties.inspect(s3.model, "sit1")["summary"]["context"] == "Sphere")
+
+    # 6. H848: the spin under Revolve (H847): any closed outline, an axis in its plane, any angle, and its cut.
+    s4 = Session(os.path.join(tmp, "profile.FCStd"), fresh=True)
+    board = [{"id": "r_b", "type": "rect", "plane": {"origin": [0, 0, 0], "normal": [0, 0, 1]}, "size": [200, 100]},
+             {"id": "n_b", "type": "new_board", "target": {"rect": "r_b"}, "distance": 40, "body": "brd"}]
+    side = {"body": "brd", "normal": [0, -1, 0], "point": [100, 0, 20]}
+    tries = [
+        ("a rectangle spun a quarter turn round its own edge",
+         [{"id": "r_p", "type": "rect", "plane": {"origin": [300, 0, 0], "normal": [0, 0, 1]}, "size": [50, 20]},
+          {"id": "rv_p", "type": "revolve", "kind": "profile", "profile": {"rect": "r_p"}, "angle": 90, "body": "rev1",
+           "axis": {"point": [300, 0, 0], "direction": [1, 0, 0]}}], math.pi * 20 ** 2 * 50 / 4),
+        ("a circle spun whole round an axis beside it (a ring)",
+         [{"id": "c_p", "type": "circle", "plane": {"origin": [300, 300, 0], "normal": [0, 0, 1]}, "radius": 10},
+          {"id": "rv_c", "type": "revolve", "kind": "profile", "profile": {"rect": "c_p"}, "body": "rev2",
+           "axis": {"point": [300, 330, 0], "direction": [1, 0, 0]}}], 2 * math.pi ** 2 * 30 * 10 ** 2),
+        ("a board's flat face spun round a tilted axis in its plane",
+         [{"id": "rv_f", "type": "revolve", "kind": "profile", "profile": {"face": side}, "angle": 30, "body": "rev3",
+           "axis": {"point": [200, 0, 0], "direction": [0.6, 0, 0.8]}}], None),
+        ("a drawing on the board's top cut into it, spun a quarter turn down round its edge",
+         [{"id": "r_g", "type": "rect", "plane": {"on": {"body": "brd", "normal": [0, 0, 1], "point": [80, 40, 40]}},
+           "size": [40, 20]},
+          {"id": "rv_g", "type": "revolve", "kind": "profile", "profile": {"rect": "r_g"}, "cut": True, "angle": 90,
+           "axis": {"point": [0, 60, 40], "direction": [1, 0, 0]}}], None),
+    ]
+    for name, extra, volume in tries:
+        s4.sync(board + extra)
+        last = s4.applied[-1]
+        ok = last.get("status") == "ok"
+        made = s4.model.world_shape(s4.model.body(extra[-1].get("body", "brd"))) if ok else None
+        right = made is not None and made.isValid() and (volume is None or abs(made.Volume - volume) < 1e-2 * volume)
+        check(f"revolve: {name}", ok and right, (last, made and made.Volume, volume))
+    left = s4.model.world_shape(s4.model.body("brd")).Volume
+    check("revolve cut: the board lost a quarter round 20 mm by 40 mm", abs(left - (200 * 100 * 40 - math.pi * 20 ** 2 * 40 / 4)) < 1,
+          left)
+    refusals = [
+        ("an axis across the outline", {"profile": {"rect": "r_p2"}, "body": "rev9",
+                                       "axis": {"point": [325, 0, 0], "direction": [0, 1, 0]}}, "crosses"),
+        ("an axis out of the outline's plane", {"profile": {"rect": "r_p2"}, "body": "rev9",
+                                               "axis": {"point": [300, 0, 0], "direction": [0, 0, 1]}}, "plane"),
+        ("a cut with a loose drawing", {"profile": {"rect": "r_p2"}, "cut": True,
+                                       "axis": {"point": [300, 0, 0], "direction": [1, 0, 0]}}, "board"),
+    ]
+    for name, fields, word in refusals:
+        s4.sync(board + [{"id": "r_p2", "type": "rect", "plane": {"origin": [300, 0, 0], "normal": [0, 0, 1]},
+                          "size": [50, 20]}, dict({"id": "rv_x", "type": "revolve", "kind": "profile"}, **fields)])
+        last = s4.applied[-1]
+        check(f"revolve refused, saying why: {name}", last.get("status") != "ok" and word in last.get("message", ""), last)
+    s4.sync(board)
+
+    # 7. H848: Push/Pull on a ball says it's curved, not that no face faces that way.
+    s3.sync(sit[:1])
+    s3.sync(sit[:1] + [{"id": "pp_ball", "type": "push_pull", "distance": 10,
+                        "target": {"face": {"body": "sit1", "normal": [0.6, 0, 0.8], "point": [29.97, 0, 89.96]}}}])
+    check("push/pull on a ball: refused because it's curved",
+          s3.applied[-1].get("status") != "ok" and "curved" in s3.applied[-1].get("message", ""), s3.applied[-1])
+    s3.sync(sit[:1])
+
+    # 8. H848: the plans' part frame sizes a ball by its shape (it was 0 x 0 x 50: a ball has only its two poles as
+    # corners), and Solid Tools take a ball as a cutter.
+    from export import _board_local_shape
+    _, L, W, T = _board_local_shape(s3.model.world_shape(s3.model.body("sit1")))
+    check("cut list: a 100 mm ball is 100 x 100 x 100", max(abs(L - 100), abs(W - 100), abs(T - 100)) < 1e-3, (L, W, T))
+    s4.sync(board + [_sphere_op("rv_cut", "ball", (100, 50, 40), 40.0),
+                     {"id": "sb_cut", "type": "solid", "kind": "subtract", "targets": ["ball", "brd"]}])
+    kept = [b for b in ("brd", "ball") if b in s4.model.bodies()]
+    left = s4.model.world_shape(s4.model.body(kept[0])).Volume if kept else 0.0
+    check("Subtract: a ball centred on the top leaves a half-ball hollow",
+          s4.applied[-1].get("status") == "ok" and abs(left - (200 * 100 * 40 - 2 / 3 * math.pi * 20 ** 3)) < 1, left)
+    s4.sync(board)
