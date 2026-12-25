@@ -397,6 +397,46 @@ def merge_over_floor():
     s.close()
 
 
+def plans(merge):
+    """H842: a Plans page is Napkin's, not FreeCAD's edit. FreeCAD lengthens a board and moves one of the page's
+    views: read back, the board is an action and the page comes as FreeCAD saved it, view moved, there after a
+    reopen. With Napkin's own change beside it (`merge`), the page FreeCAD changed refuses the merge, saying so."""
+    name = "plans-merge" if merge else "plans"
+    path = os.path.join(tmp, name, "Cabinet.FCStd")
+    s = Session(path, fresh=True)
+    s.sync(cabinet())
+    page = s.prepare_plans().Name
+    s.save()
+    copy = path + ".base.FCStd"
+    shutil.copyfile(path, copy)
+    if merge:
+        s.sync(cabinet() + [dict(id="mv9_" + "0" * 32, type="move", targets=["right"], vector=[50, 0, 0])])
+        s.save()
+
+    def edit(doc):
+        pad_length(doc)
+        doc.getObject(page).NapkinViews[0].X = 77
+    edit_in_freecad(copy, edit)
+    os.replace(copy, path)
+    if merge:
+        info = s.record_freecad_save(None, analyze=True)
+        check("plans merge: FreeCAD changed the page too: can't merge, and says so",
+              info.get("merge_kind") == "cannot_merge" and "Plans page" in info.get("clash_reason", ""),
+              (info.get("merge_kind"), info.get("clash_reason")))
+        s.close()
+        return
+    info = s.reload_outside()
+    moved = lambda ss: [round(v.X.Value, 3) for v in ss.plans_page().NapkinViews] if ss.plans_page() else None
+    check("plans: the board edit is read back as an action", bool(info.get("in_freecad")), info.get("in_freecad"))
+    check("plans: the page comes as FreeCAD saved it", (moved(s) or [0])[0] == 77, moved(s))
+    s.save()
+    s.close()
+    again = Session(path)
+    check("plans: closed and reopened, the page is still there, as FreeCAD left it", (moved(again) or [0])[0] == 77,
+          moved(again))
+    again.close()
+
+
 import traceback
 only = set(filter(None, os.environ.get("COME_BACK_ONLY", "").split(",")))
 for name, fn, board in EDITS:
@@ -424,7 +464,8 @@ for name, fn, kw in MERGES:
         except Exception:
             traceback.print_exc()
             check(f"merge {name}: ran", False, "raised")
-for name, fn in (("tie_kept_whole", followed_tie_kept_whole), ("merge_over_floor", merge_over_floor)):
+for name, fn in (("tie_kept_whole", followed_tie_kept_whole), ("merge_over_floor", merge_over_floor),
+                 ("plans", lambda: plans(False)), ("plans_merge", lambda: plans(True))):
     if not only or name in only:
         try:
             fn()

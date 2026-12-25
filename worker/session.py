@@ -62,7 +62,7 @@ PATH_LOCAL = frozenset({"push_pull", "rect", "rename"})
 TIE_NEUTRAL_OPS = frozenset({"set_material", "turn_grain", "hide", "rename"})
 from plane_fit import cached_snapshot
 from journal_file import JOURNAL_FORMAT, read_journal, validate_journal as _validate_journal_dict  # noqa: F401 (read_journal: tests import it from here)
-from journal_file import model_digest, add_branch, archive_tree, clean_tree, empty_tree, opened_tree, record_sync, tree_ops
+from journal_file import drawing_digest, drawings_changed, model_digest, add_branch, archive_tree, clean_tree, empty_tree, opened_tree, record_sync, tree_ops
 
 
 _OP_ID_SCALARS = ("id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id")
@@ -313,7 +313,7 @@ def _strip_content_sha_from_xml(doc_xml_bytes):
     meta_map = root.find("./Properties/Property[@name='Meta']/Map")
     if meta_map is not None:
         for item in list(meta_map.findall("Item")):
-            if item.get("key") in ("NapkinContentSha256", "NapkinModelSha256"):
+            if item.get("key") in ("NapkinContentSha256", "NapkinModelSha256", "NapkinDrawingSha256"):
                 meta_map.remove(item)
         meta_map.set("count", str(len(meta_map.findall("Item"))))
     return ET.canonicalize(ET.tostring(root, encoding="unicode")).encode("utf-8")
@@ -458,11 +458,12 @@ def finalize_fcstd(fcstd_path, previous=None, floor_bytes=None, box=None, checkp
             meta_map = root.find("./Properties/Property[@name='Meta']/Map")
             if meta_map is not None:
                 for item in list(meta_map.findall("Item")):
-                    if item.get("key") in ("NapkinContentSha256", "NapkinModelSha256"):
+                    if item.get("key") in ("NapkinContentSha256", "NapkinModelSha256", "NapkinDrawingSha256"):
                         meta_map.remove(item)
                 ET.SubElement(meta_map, "Item", key="NapkinContentSha256", value=csha)
                 signature = model_digest(zin, ET.fromstring(doc_bytes))
                 ET.SubElement(meta_map, "Item", key="NapkinModelSha256", value=signature)
+                ET.SubElement(meta_map, "Item", key="NapkinDrawingSha256", value=drawing_digest(zin, ET.fromstring(doc_bytes)))
                 meta_map.set("count", str(len(meta_map.findall("Item"))))
             new_doc_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
             zout.writestr("Document.xml", new_doc_bytes)
@@ -1237,6 +1238,9 @@ class Session:
         base_ops, base_tree, why = self._base_ops_from_bytes(data)
         if base_ops is None:
             return {"kind": "cannot_merge", "reason": why}
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:       # the page is Napkin's, unless FreeCAD changed it (H842)
+            if drawings_changed(archive, ET.fromstring(archive.read("Document.xml"))):
+                return {"kind": "cannot_merge", "reason": "The Plans page changed in FreeCAD too, and Napkin can't merge a page."}
         with self._open_bytes(data) as (doc, model):
             return analyze_both_changed(base_ops, base_tree, self, doc, model)
 

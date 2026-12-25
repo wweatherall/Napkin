@@ -16,6 +16,7 @@ The worker is the tree's only writer (U01 spec; architecture review 2026-12-11 i
 the syncs it is sent. The window mirrors it (viewport/model_history_tree.gd mirrors `record_sync`'s rules locally between
 replies and takes the worker's tree on open and reload); `replay` lets viewport/test_document.gd compare the two."""
 import hashlib
+from copy import deepcopy
 import json
 import xml.etree.ElementTree as ET
 import zipfile
@@ -58,18 +59,42 @@ def read_journal(path):
 
 def model_digest(archive, root):
     """Compare native model objects across saves, excluding the TechDraw graph and document bookkeeping."""
+    return _objects_digest(archive, root, drawings=False)
+
+
+def drawing_digest(archive, root):
+    """The TechDraw graph alone, as `model_digest` leaves it out (H842): FreeCAD saving a board edit rewrites only
+    the page's touched bits (`status`), which don't count."""
+    return _objects_digest(archive, root, drawings=True)
+
+
+def drawings_changed(archive, root):
+    """Whether the TechDraw graph in this file isn't the one Napkin's save recorded (NapkinDrawingSha256), so FreeCAD
+    changed the page; a file saved before H842 doesn't say, so any page in it counts as changed."""
+    meta = {item.get("key"): item.get("value") for item in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
+    recorded = meta.get("NapkinDrawingSha256")
+    if recorded is None:
+        return any(o.get("type", "").startswith("TechDraw::") for o in root.findall("./Objects/Object"))
+    return recorded != drawing_digest(archive, root)
+
+
+def _objects_digest(archive, root, drawings):
     kinds = {obj.get("name"): obj.get("type") for obj in root.findall("./Objects/Object")}
     digest = hashlib.sha256()
     for obj in sorted(root.findall("./ObjectData/Object"), key=lambda o: o.get("name")):
         kind = kinds[obj.get("name")]
-        if kind.startswith("TechDraw::"):
+        if kind.startswith("TechDraw::") != drawings:
             continue
         digest.update(kind.encode())
+        if drawings:
+            obj = deepcopy(obj)     # the page is small; the model's objects are hashed in place, as before
         for item in obj.iter():
             # References to native binary properties are local to this archive.
             member = item.get("file")
             if member and member in archive.NameToInfo:
                 item.set("file", hashlib.sha256(archive.read(member)).hexdigest())
+            if drawings:
+                item.attrib.pop("status", None)
         digest.update(ET.canonicalize(ET.tostring(obj, encoding="unicode"), strip_text=True).encode())
     return digest.hexdigest()
 

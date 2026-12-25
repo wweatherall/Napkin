@@ -863,18 +863,45 @@ class FilletActions:
         return groups
 
     @staticmethod
-    def chamfer_shape(shape, edges, size, other):
+    def chamfer_shape(shape, edges, size, other, flipped=()):
+        """The solid a chamfer of `size` (and `other` on the second face) on `edges` leaves, or None. `flipped`: those
+        of the edges whose own face order FreeCAD measures the other way round (`chamfer_groups`); like the feature,
+        they are cut after the rest, found again by their middles (H842)."""
+        flipped = flipped if other is not None else ()       # an even chamfer is the same either way round
+        rest = [e for e in edges if not any(e.isSame(f) for f in flipped)]
         try:
-            cut = shape.makeChamfer(size, edges) if other is None else shape.makeChamfer(size, other, edges)
+            cut = shape
+            for group, first, second in ((rest, size, other), (list(flipped), other, size)):
+                if not group:
+                    continue
+                if cut is not shape:
+                    group = [FilletActions._line_through_middle(cut, e) for e in group]
+                    if None in group:
+                        return None
+                cut = cut.makeChamfer(first, group) if second is None else cut.makeChamfer(first, second, group)
             if not cut.isNull() and cut.isValid() and cut.Solids:
                 return cut
         except Exception:
             pass
         return None
 
-    def chamfer_refusal(self, shape, names, size, other, label):
-        """Find a smaller cut FreeCAD will make, keeping the two distances in proportion."""
+    @staticmethod
+    def _line_through_middle(shape, edge):
+        """The straight edge of `shape` along `edge` through its middle (a neighbour's cut trims only its ends)."""
+        mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2)
+        along = (edge.Vertexes[-1].Point - edge.Vertexes[0].Point).normalize()
+        for e in shape.Edges:
+            if is_line(e) and e.distToShape(Part.Vertex(mid))[0] < 1e-6:
+                d = e.Vertexes[-1].Point - e.Vertexes[0].Point
+                if d.Length > TOL and abs(d.normalize().dot(along)) > 1 - 1e-9:
+                    return e
+        return None
+
+    def chamfer_refusal(self, shape, names, size, other, label, flipped=()):
+        """Find a smaller cut FreeCAD will make, keeping the two distances in proportion. `flipped`: names, as in
+        `chamfer_shape`."""
         edges = [shape.getElement(name) for name in names]
+        flipped = [shape.getElement(name) for name in flipped]
         text = f"{_mm(size)} mm" if other is None or abs(size - other) < 1e-9 else f"{_mm(size)} and {_mm(other)} mm"
         curved = len(edges) == 1 and not is_line(edges[0])
         what = ("this curved edge" if curved else "this edge") if len(edges) == 1 else f"these {len(edges)} edges together"
@@ -883,7 +910,7 @@ class FilletActions:
         # up: a curved corner can fail at tiny distances as well as at the requested size.
         def fits(distance):
             second = distance * other / size if other is not None else None
-            return self.chamfer_shape(shape, edges, distance, second) is not None
+            return self.chamfer_shape(shape, edges, distance, second, flipped) is not None
 
         high = math.ceil(size * 100)
         low = next((n for n in (high // 2, high // 4, high // 8, high // 16, 1)

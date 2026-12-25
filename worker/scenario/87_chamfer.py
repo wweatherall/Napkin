@@ -92,6 +92,44 @@ def run(ctx):
     ctx.step("chamfer: the four top edges, 5 on the top and 10 down the sides", FIX + PLANK + [
         chamfer("chm_c", [edge(a, b) for a, b in TOP], 5, size2=10)], four)
 
+    # H842: beside a notch only one way round fits, whichever order FreeCAD's own faces fall in on that edge (the
+    # front and back top edges differ): 3 on the top fits, 10 on the top runs into the notch and is refused.
+    back = ((X, Y + 400, 18), (X + 600, Y + 400, 18))
+    for where, (e0, e1), at, y0, inward in (("front", FRONT, Y + 6, Y, 1), ("back", back, Y + 374, Y + 400, -1)):
+        notch = [{"id": "chm_nr", "type": "rect", "size": [40, 20],
+                  "plane": {"on": {"body": "chm", "normal": [0, 0, 1], "point": [X + 280, at, 18]}}},
+                 {"id": "chm_np", "type": "push_pull", "target": {"rect": "chm_nr"}, "distance": -6}]
+        bevel = lambda flip: chamfer("chm_c", [edge(e0, e1)], 3, size2=10, flip=flip)
+        ctx.step(f"chamfer: 3 x 10 on the {where} top edge beside a notch, 3 on the top, fits", FIX + PLANK + notch + [
+            bevel(False)], lambda st, a, b, y0=y0, inward=inward: [
+            ok(st, 3), ("3 on the top, 10 down the side", has_vertex(ctx.S.model, (X, y0 + 3 * inward, 18))
+                        and has_vertex(ctx.S.model, (X, y0, 8)), len(_chamfers(ctx.S.model)))])
+        ctx.step(f"chamfer: 3 x 10 on the {where} top edge beside a notch, 10 on the top, is refused", FIX + PLANK + notch + [
+            bevel(True)], lambda st, a, b: [
+            ("refused, saying why", st[-1]["status"] == "failed" and "Can't chamfer this edge" in st[-1].get("message", ""),
+             st[-1]), ("nothing left behind", not _chamfers(ctx.S.model), _chamfers(ctx.S.model))])
+        # a size typed in Properties that doesn't fit: the largest that does is worked out the way round FreeCAD
+        # measures this edge (the feature's own FlipDirection), so 10 -> 20 down the 18 mm side suggests 2.69 x 17.93
+        ctx.S.sync(FIX + PLANK + notch + [bevel(False)])
+        typed = {"id": "chm_t", "type": "property_edit", "body": "chm", "object": _chamfers(ctx.S.model)[0].Name,
+                 "property": "Size2", "value": "20mm", "mode": "value"}
+        ctx.step(f"chamfer: 3 x 20 typed on the {where} edge is refused with the largest that fits", FIX + PLANK + notch + [
+            bevel(False), typed], lambda st, a, b: [
+            ("refused, with the size that fits", st[-1]["status"] == "failed"
+             and "fits is 2.69 mm and 17.93 mm" in st[-1].get("message", ""), st[-1].get("message"))])
+        ctx.S.sync(FIX)
+    # made flipped (10 on the top, 3 down the front), then 3 -> 20 typed: the 20 runs down the 18 mm front, so the
+    # largest that fits keeps it under 18; read as if unflipped it would land on the top and seem to fit
+    flipped = chamfer("chm_c", [edge(*FRONT)], 3, size2=10, flip=True)
+    ctx.S.sync(FIX + PLANK + [flipped])
+    typed = {"id": "chm_t", "type": "property_edit", "body": "chm", "object": _chamfers(ctx.S.model)[0].Name,
+             "property": "Size", "value": "20mm", "mode": "value"}
+    ctx.step("chamfer: 20 typed down the side of a flipped chamfer is refused with the largest that fits",
+             FIX + PLANK + [flipped, typed], lambda st, a, b: [
+                 ("refused, with the size that fits", st[-1]["status"] == "failed"
+                  and "fits is 17.99 mm and 8.995 mm" in st[-1].get("message", ""), st[-1].get("message"))])
+    ctx.S.sync(FIX)
+
     def refused(st, a, b):
         e = st[-1]
         return [("refused", e["status"] == "failed", e),

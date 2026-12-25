@@ -177,3 +177,7 @@ def run(ctx):
                  "count": 2, "detach": True, "new_ids": ["rc_px1", "rc_px2"], "groups": {"g": ["g1", "g1"]}}
     ctx.step("copying a piece inside a row with duplicate group ids is refused", piece + [bad_piece],
              refused_groups(RAILS + TENONS), affects=set(RAILS + TENONS))
+    bad_turn = {"id": "rc_bg3", "type": "rotate", "targets": [TENONS[1]], "centre": [0, 0, 0], "axis": [0, 0, 1],
+                "angle": 90, "copy": True, "count": 1, "detach": True, "new_ids": ["rc_tx1"], "groups": {"g": ["g1", "g2"]}}
+    ctx.step("turning a copy of a piece inside a row with wrong group ids is refused (H842)", piece + [bad_turn],
+             refused_groups(RAILS + TENONS), affects=set(RAILS + TENONS))

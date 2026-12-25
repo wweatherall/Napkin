@@ -1510,7 +1510,7 @@ import sys, tempfile, zipfile
 import xml.etree.ElementTree as ET
 from PySide import QtCore, QtWidgets
 sys.path.insert(0, {str(Path(__file__).resolve().parent)!r})
-from journal_file import model_digest
+from journal_file import drawing_digest, model_digest
 receipt = Path({str(receipt)!r})
 try:
     doc = App.openDocument({model_path!r})
@@ -1538,6 +1538,7 @@ try:
         with zipfile.ZipFile(baseline) as archive:
             meta = doc.Meta
             meta["NapkinModelSha256"] = model_digest(archive, ET.fromstring(archive.read("Document.xml")))
+            meta["NapkinDrawingSha256"] = drawing_digest(archive, ET.fromstring(archive.read("Document.xml")))
             doc.Meta = meta
     receipt.write_text("ok")
 except Exception as exc:

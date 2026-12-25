@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_link import Checks, Window, board_ops, fresh_model, start_worker, sync
@@ -474,6 +475,39 @@ def main():
               r8["ok"] and r8.get("merge_kind") == "cannot_merge"
               and "doesn't know which version" in r8.get("clash_reason", "") and _has_fc_branch(r8),
               (r8.get("merge_kind"), r8.get("clash_reason")))
+        w.close()
+
+        # H842: a Plans page is Napkin's own: with one in the model, Napkin moves b1 and FreeCAD lengthens b2, and
+        # the two merge; saved, closed and reopened, the page is still there.
+        w = Window(worker.port)
+        m10 = fresh_model(tmp, "plans_merge")
+        o10 = m10 + "-out"
+        w.ask({"cmd": "open", "model": m10, "fresh": True}, "open")
+        sync(w, m10, base, outdir=o10)
+        w.ask({"cmd": "export_plans", "model": m10, "outdir": o10}, "export_plans")
+        w.ask({"cmd": "flush", "model": m10}, "flush")
+        fc10 = m10 + ".fc10.FCStd"
+        shutil.copy2(m10, fc10)
+        sync(w, m10, base + [mv("b1", [50, 0, 0])], outdir=o10)
+        w.ask({"cmd": "flush", "model": m10}, "flush")
+        _fc_run(fc10, pad_py("b2", 35.0))
+        os.replace(fc10, m10)
+        _wait_outside(w, m10)
+        r10 = w.ask({"cmd": "reload", "model": m10, "outdir": o10, "branch": True}, "reload")
+        check("plans_merge: with a Plans page, both sides' changes merge",
+              r10["ok"] and r10.get("merge_kind") == "auto_merged"
+              and (_board_box(r10, "b1") or [0])[0] == 50.0 and (_board_box(r10, "b2") or [0] * 6)[5] == 35.0,
+              (r10.get("merge_kind"), r10.get("clash_reason"), _all_boxes(r10)))
+        w.ask({"cmd": "flush", "model": m10}, "flush")
+        w.close()
+        w = Window(worker.port)
+        w.ask({"cmd": "open", "model": m10}, "open")
+        p10 = sync(w, m10, list(r10.get("ops", [])) + [mv("b1", [0, 10, 0], "mv2")], outdir=o10)
+        w.ask({"cmd": "flush", "model": m10}, "flush")
+        with zipfile.ZipFile(m10) as z:
+            pages10 = z.read("Document.xml").decode().count('type="TechDraw::DrawPage"')
+        check("plans_merge: saved, closed, reopened and changed again, the model keeps its one Plans page",
+              (_board_box(p10, "b1") or [0, 0])[1] == 10.0 and pages10 == 1, (_all_boxes(p10), pages10))
         w.close()
 
         # H838: with a Plans page, a save asked for before the reload records FreeCAD's file; the reload then still

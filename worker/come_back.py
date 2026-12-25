@@ -48,6 +48,8 @@ def norm(v):
 def snapshot(doc):
     out = {}
     for o in doc.Objects:
+        if o.TypeId.startswith("TechDraw::"):       # the Plans page isn't the model: it's carried whole (H842)
+            continue
         props = {}
         for p in o.PropertiesList:
             if p in SKIP:
@@ -387,6 +389,7 @@ def come_back(sess, kept, edited, edited_model, tree=None):
     """Read FreeCAD's save (`edited`, an open document) as actions. `kept`: the entries of the journal the file
     holds. Returns None when it can't be read as Napkin's actions (or the rebuilt boards differ from FreeCAD's);
     else {"session": the scratch Session holding the rebuilt model, "ids": the new ops' IDs, "verdicts": [...]}."""
+    from export import drawing_content, restore_drawings
     from session import OpError
     if any(e["type"] == "freecad_save" for e in kept):
         return None
@@ -406,6 +409,9 @@ def come_back(sess, kept, edited, edited_model, tree=None):
         differs = _rebuilt_differs(scratch, [op for op in ops if op["id"] not in removed] + untied + new_ops, edited_model)
         if differs:
             raise OpError(differs[1])
+        pages = drawing_content(edited)
+        if pages:                       # the page comes as FreeCAD saved it, with whatever was done to it there (H842)
+            restore_drawings(scratch.doc, pages)
         return {"session": scratch, "ids": list(new_id.made), "verdicts": verdicts, "removed": sorted(removed),
                 "tie_notes": [o["note"] for o in overrides]}
     except Exception as e:

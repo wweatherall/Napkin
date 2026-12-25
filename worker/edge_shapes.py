@@ -135,8 +135,11 @@ class Bevel:
     what, verb, Name, feature = "chamfer", "chamfer", "Chamfer", "PartDesign::Chamfer"
     kept = ""
 
-    def __init__(self, size, size2=None, angle=None, flip=False):
+    def __init__(self, size, size2=None, angle=None, flip=False, freecad_flip=None):
+        """`flip`: the first distance on the other face than the reference one (the op's); `freecad_flip`: a made
+        feature's own FlipDirection, the way round FreeCAD measures its edges (`shape_of_feature`)."""
         self.size, self.size2, self.angle, self.flip = float(size), size2, angle, flip
+        self.freecad_flip = freecad_flip
 
     @property
     def even(self):
@@ -162,16 +165,23 @@ class Bevel:
         return self.size * math.sin(angle) / math.sin(inside + angle)
 
     def fits(self, m, solid, names):
-        return m.chamfer_shape(solid, [solid.getElement(n) for n in names], self.size, self._other(m, solid, names)) is not None
+        flipped = [solid.getElement(n) for n in self.sides(m, solid, names).get(True, [])]
+        return m.chamfer_shape(solid, [solid.getElement(n) for n in names], self.size, self._other(m, solid, names),
+                               flipped) is not None
 
     def refusal(self, m, solid, names, label):
-        return m.chamfer_refusal(solid, names, self.size, self._other(m, solid, names), label)
+        return m.chamfer_refusal(solid, names, self.size, self._other(m, solid, names), label,
+                                 self.sides(m, solid, names).get(True, []))
 
     def unmade(self, label):
         return f"FreeCAD couldn't chamfer {label}'s edges at {self.label.removeprefix('Chamfer ')}"
 
     def sides(self, m, solid, names):
-        return {False: names} if self.even else m.chamfer_groups(solid, names, self.flip)
+        if self.even:
+            return {False: names}
+        if self.freecad_flip is not None:
+            return {self.freecad_flip: names}
+        return m.chamfer_groups(solid, names, self.flip)
 
     def put(self, feat, flip=False):
         feat.ChamferType = "Equal distance" if self.even else "Two distances" if self.size2 is not None else "Distance and Angle"
@@ -217,4 +227,4 @@ def shape_of_feature(feat):
         return Round(feat.Radius.Value)
     kind = str(getattr(feat, "ChamferType", "Equal distance"))
     return Bevel(feat.Size.Value, feat.Size2.Value if kind == "Two distances" else None,
-                 feat.Angle.Value if kind == "Distance and Angle" else None)
+                 feat.Angle.Value if kind == "Distance and Angle" else None, freecad_flip=bool(feat.FlipDirection))

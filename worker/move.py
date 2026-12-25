@@ -337,6 +337,18 @@ class MoveActions:
             raise OpError("distance is zero")
         return self._move_pd_cut(op, ref, c, b, lv)
 
+    @staticmethod
+    def copy_group_ids(op, count):
+        """The op's `groups`, checked before anything is copied (H834, H842): a group id per copy, in the same order
+        as each board's generated ids, none used twice. A single id may stay a string, as older journals have it."""
+        groups, destinations = op.get("groups", {}), set()
+        for ids in groups.values():
+            ids = ids if isinstance(ids, list) else [ids]
+            if len(ids) != count or len(set(ids)) != count or destinations.intersection(ids):
+                raise OpError("each copied assembly needs its own assembly id")
+            destinations.update(ids)
+        return groups
+
     def op_move(self, op):
         if op.get("cut"):
             return self.move_cut(op)
@@ -374,16 +386,7 @@ class MoveActions:
         count = int(op.get("count", 1))
         divide = op.get("divide", False)
         step = vecv * (1.0 / count) if divide else vecv
-        groups, made_groups = op.get("groups", {}), {}   # copying whole assemblies: old AssemblyId -> new one (I47)
-        # A group id per copy, in the same order as each board's generated ids. Keep the
-        # original string form readable for journals containing a single assembly copy.
-        destinations = set()
-        for home, ids in groups.items():
-            if not isinstance(ids, list):
-                ids = [ids]
-            if len(ids) != count or len(set(ids)) != count or destinations.intersection(ids):
-                raise OpError("each copied assembly needs its own assembly id")
-            destinations.update(ids)
+        groups, made_groups = self.copy_group_ids(op, count), {}   # copying whole assemblies: old AssemblyId -> new one (I47)
         if copy and op.get("detach"):
             member = self.copy_row_members(op, [step * k for k in range(1, count + 1)])     # I136
             if member is not None:

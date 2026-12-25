@@ -312,7 +312,8 @@ def _strip_content_sha_from_xml(doc_xml_bytes):
     meta_map = root.find("./Properties/Property[@name='Meta']/Map")
     if meta_map is not None:
         for item in list(meta_map.findall("Item")):
-            if item.get("key") in ("ShopSketchContentSha256", "NapkinContentSha256", "NapkinModelSha256"):
+            if item.get("key") in ("ShopSketchContentSha256", "NapkinContentSha256", "NapkinModelSha256",
+                                    "NapkinDrawingSha256"):
                 meta_map.remove(item)
         meta_map.set("count", str(len(meta_map.findall("Item"))))
     return ET.canonicalize(ET.tostring(root, encoding="unicode")).encode("utf-8")

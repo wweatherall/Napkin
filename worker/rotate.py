@@ -70,6 +70,7 @@ class RotateActions:
             divide = bool(op.get("divide", False))
             if count > 1 or divide:
                 return self._rotate_polar_copies(op, centre, axis, angle, count, divide)
+            self.copy_group_ids(op, 1)               # before anything is copied, as Move checks them (H834)
             inside = self.copy_in_row(op, [turn_placement(centre, axis, angle)])
             if inside:                               # A73: inside a row, a copy is on every copy (H675)
                 return inside
@@ -96,13 +97,7 @@ class RotateActions:
         n_total, _, _ = self._polar_counts(angle, count, divide)
         n_copies = max(n_total - 1, 1)
         new_ids = list(op.get("new_ids", []))
-        groups = op.get("groups", {})
-        destinations = set()
-        for home, ids in groups.items():
-            ids_list = ids if isinstance(ids, list) else [ids]
-            if len(ids_list) != n_copies or len(set(ids_list)) != n_copies or destinations.intersection(ids_list):
-                raise OpError("each copied assembly needs its own assembly id")
-            destinations.update(ids_list)
+        groups = self.copy_group_ids(op, n_copies)
         angles = ([angle * i / count for i in range(1, count)]
                   if (divide and abs(abs(angle) - 360.0) < 1e-6 and count > 1)
                   else [angle * i / count if divide else angle * i for i in range(1, count + 1)])
