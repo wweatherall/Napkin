@@ -13,15 +13,14 @@ var m: Main:
 # any lane order works.
 # A section file in tests/quick/ that isn't listed joins the lane with the fewest sections, so a new section
 # needs no edit here; list it only to pin its lane or order. A listed name with no file is a failure.
-# Balanced by measured median runtime (H758: lane 2 was 72.3 s mapped / 92.8 s actual vs lane 6 at 34.1 s / 45.4 s).
-# Rebalanced across 6 lanes to 53.9-55.4 s mapped (1.5 s spread).
+# Balanced by measured median runtime (H758; rebalanced in H840 after H836 added after_refusal ~20 s to lane 1).
 const QUICK_LANES := [
-	["properties", "ties", "outside_save", "small", "previews_match", "hole_curved", "hole", "axes", "line_taper"],
+	["properties", "ties", "outside_save", "small", "previews_match", "axes", "line_taper"],
 	["move", "feedback", "arc", "frame_push", "groups", "circle", "faces", "hide", "press", "models"],
-	["push", "level_trail", "status_line", "polygon", "worker", "profiles", "mirrorgroup", "leave_model", "small_fixes_754", "click_finish", "trackpad", "protocol"],
-	["linked", "model_history_panel", "connect", "line", "registry", "surface_grid", "formula_tokens", "assembly", "assembly_app", "hash", "follow_up_bugs_1", "locks_and_retype"],
+	["push", "level_trail", "status_line", "polygon", "worker", "profiles", "mirrorgroup", "leave_model", "small_fixes_754", "click_finish", "trackpad", "protocol", "hole_curved"],
+	["linked", "model_history_panel", "connect", "line", "registry", "surface_grid", "formula_tokens", "assembly", "assembly_app", "hash", "follow_up_bugs_1", "locks_and_retype", "hole"],
 	["fillet", "grouped_undo", "rotate", "undo", "board_ties", "faceplane", "assembly_row", "curve", "preferences", "save_failure", "snap_grid", "guide_undo", "picking"],
-	["tape_links", "selection", "model_history_rail", "units", "hole_tool", "rect", "variants", "reject", "wood", "tilt", "solid_tools", "guides", "snap"],
+	["tape_links", "selection", "model_history_rail", "units", "hole_tool", "rect", "variants", "reject", "wood", "tilt", "solid_tools", "guides", "snap", "after_refusal"],
 ]
 
 

@@ -75,8 +75,8 @@ def is_tools_file(path):
         return True
     if any(p.startswith(d) for d in TOOLS_DIRS):
         return True
-    if p in ("tests/test_inventory.json", "tests/test_coverage.json", "tests/scenario_cost.json"):
-        return True   # generated test metadata / lane-cost cache (G15, H758)
+    if p in ("tests/test_inventory.json", "tests/test_coverage.json", "tests/scenario_cost.json", "tests/merge_test_corpus.json"):
+        return True   # generated test metadata / lane-cost / bug-corpus cache (G15, H758, H840)
     if p.endswith(".md") or ("/" not in p and p == "README.txt"):   # any guide or doc: no app test reads one
         return True
     return False
@@ -346,13 +346,16 @@ def same_code(root, ref, changed):
     return same
 
 
-def select_tests(root=".", changed=None, base=None):
-    """The one changed-files -> tests mapping for gate.sh and featuretest.sh (H512).
+def select_tests(root=".", changed=None, base=None, *, apply_budget=True):
+    """The one changed-files -> tests mapping for gate.sh and featuretest.sh (H512, H840).
 
-    Returns {"tests": sorted test files, "unmapped": sorted changed files no test covers, "deep": bool}.
-    Rules: coverage and the inventory; scenario models; a test data file -> the tests that name it (H812); a tools test that names a viewport or worker
-    file (H499); a worker test with no coverage record -> any worker change (H812); a new worker/<stem>.py -> worker/test_<stem>.py, any scenario model naming the stem, and the tests of the modules that import it (H826); a changed
-    test file itself; any other viewport .gd or .uid -> the viewport tests. Tools and doc files need no mapping.
+    Returns {"tests": sorted test files, "unmapped": sorted changed files no test covers, "deep": bool,
+             "why": ..., "same_code": ..., "deferred": ..., "scenario_models": ...}.
+    When apply_budget=True and tests/dense_set.json carries H840 budget rules:
+      - slow covering tests in covering_defer are deferred to the night run unless changed directly or in dense files;
+      - when scenario_on_worker_change == "dense_plus_changed", ordinary worker edits run dense scenario models
+        plus any changed worker/scenario/NN_*.py models instead of all 119 models (changes to worker/test_scenario.py,
+        worker/scenario/context.py, or test data read by scenarios still run all models).
     Raises OSError/KeyError/ValueError when a source can't be read."""
     root = str(root)
     inventory = _load_json(root, "test_inventory")
@@ -439,9 +442,37 @@ def select_tests(root=".", changed=None, base=None):
         for test in untraced_worker_tests(root, coverage):
             why.setdefault(test, []).append(f"{worker_changed[0]} (untraced: any worker change)")
     unmapped = sorted(p for p in changed if p not in by_file and not is_tools_file(p))
+    deferred = []
+    scenario_models = []
+    if apply_budget and not unmapped:
+        try:
+            dense = _load_json(root, "dense_set")
+        except (OSError, ValueError):
+            dense = {}
+        dense_files = set(dense.get("files") or ())
+        defer_set = set(dense.get("covering_defer") or ())
+        changed_set = set(changed)
+        if defer_set:
+            for test in list(why):
+                if test in defer_set and test not in dense_files and test not in changed_set:
+                    deferred.append(test)
+                    del why[test]
+        if dense.get("scenario_on_worker_change") == "dense_plus_changed" and "worker/test_scenario.py" in why:
+            reasons = why["worker/test_scenario.py"]
+            needs_all_sc = any(
+                r in ("worker/test_scenario.py", "worker/scenario/context.py")
+                or r.startswith(("tests/", "viewport/tests/"))
+                for r in reasons
+            )
+            if not needs_all_sc:
+                for p in changed:
+                    if p.startswith("worker/scenario/") and re.match(r"^\d\d_.*\.py$", os.path.basename(p)):
+                        scenario_models.append(os.path.basename(p))
+                del why["worker/test_scenario.py"]
     # P116: by day the deep save checks run only for a save or undo file; the night runs them always.
     return {"tests": sorted(why), "unmapped": unmapped, "deep": needs_deep_scenario(changed),
-            "why": {test: sorted(files) for test, files in sorted(why.items())}, "same_code": sorted(unchanged)}
+            "why": {test: sorted(files) for test, files in sorted(why.items())}, "same_code": sorted(unchanged),
+            "deferred": sorted(deferred), "scenario_models": sorted(set(scenario_models))}
 
 
 def main(argv=None):

@@ -106,7 +106,15 @@ try:
     files.update(sel["tests"])
     if any(not Path(path).is_file() for path in files):
         raise ValueError("a selected feature test is missing")
-    print(f"dense {lanes}")
+    extra_models = [m for m in sel.get("scenario_models", ()) if Path("worker/scenario", m).is_file()]
+    deferred = sel.get("deferred", ())
+    meta = f"dense {lanes}"
+    if extra_models:
+        all_models = sorted(set(dense["models"]) | set(extra_models))
+        meta += f" models={','.join(all_models)}"
+    if deferred:
+        meta += f" deferred={len(deferred)}"
+    print(meta)
     print("\n".join(sorted(files)))
 except (OSError, KeyError, TypeError, ValueError) as error:
     print(f"full ({error})")
@@ -182,13 +190,21 @@ FULL_LANES=${SCENARIO_FULL_LANES:-$((FEATURE_JOBS * 2))}
 [ "$FULL_LANES" -ge 1 ] 2>/dev/null || FULL_LANES=1
 
 SCENARIO_LANES=0
+SCENARIO_MODELS_ARG=""
 if [ "$DENSE" -eq 1 ] && [ "$TOOLS_ONLY" -eq 0 ]; then
   PLAN=$(dense_plan) || PLAN="full (could not read the dense test plan)"
   PLAN_MODE=${PLAN%%$'\n'*}
   if [[ "$PLAN_MODE" == dense\ * ]]; then
-    SCENARIO_LANES=${PLAN_MODE#dense }
+    read -r _ SCENARIO_LANES PLAN_REST <<< "$PLAN_MODE"
+    DEFERRED_NOTE=""
+    for tok in $PLAN_REST; do
+      case "$tok" in
+        models=*) SCENARIO_MODELS_ARG=" --models ${tok#models=}" ;;
+        deferred=*) DEFERRED_NOTE=", ${tok#deferred=} slow deferred to night" ;;
+      esac
+    done
     SELECTED=$'\n'$PLAN$'\n'
-    echo "features mode: dense ($SCENARIO_LANES scenario lanes plus affected tests)"
+    echo "features mode: dense ($SCENARIO_LANES scenario lanes plus affected tests$DEFERRED_NOTE)"
   else
     echo "features mode: $PLAN_MODE"
   fi
@@ -205,7 +221,7 @@ for f in worker/test_*.py tools/test_*.py viewport/test_*.gd; do
   test_runner_for "$f"
   [ -z "$TEST_CMD" ] && continue
   if [ "$f" = worker/test_scenario.py ]; then
-    count=$SCENARIO_LANES; SCENARIO_ARGS=" --dense"
+    count=$SCENARIO_LANES; SCENARIO_ARGS="${SCENARIO_MODELS_ARG:- --dense}"
     if [ "$SCENARIO_LANES" -eq 0 ] || [[ "$SELECTED" == *$'\n'"$f"$'\n'* ]]; then
       count=$FULL_LANES; SCENARIO_ARGS=""
       [ "$SCENARIO_LANES" -gt 0 ] && echo "features mode: running all scenario models (affected)"

@@ -151,8 +151,6 @@ if [ -n "$SECTION" ] && [ "$VIEWPORT_ONLY" -eq 0 ]; then
 elif [ "$VIEWPORT_ONLY" -eq 0 ]; then
   run_stage "quick: parse" tools/parsecheck.sh || { echo "quick test not run: a viewport script doesn't parse"; exit 1; }
   echo "TIMING parse: $((SECONDS - START)) s"
-  run_stage "quick: feature tests" run_features "$OUT" "${FEATURE_ARGS[@]}" &
-  FEATURES=$!
 fi
 start_viewport_lane() {
   # Launch lanes.py (or Godot directly when lanes are off) without an extra bash subshell,
@@ -190,6 +188,21 @@ viewport_tests() {
     start_viewport_lane "$D" "${RUNS[$i]}" "$S_DIR" "$D.log"
     PIDS+=("$LAST_LANE_PID"); WATCHED+=("$LAST_LANE_PID=$D/lane.started")
   done
+  # H840: start viewport lanes FIRST so they claim the shared TEST_LANES slots without starving beside heavy
+  # FreeCAD feature tests (the 08:23 6-lane timeout). Once each viewport lane has started (or after a short
+  # 5 s grace), launch feature tests in the background so they fill lanes immediately as viewport lanes finish.
+  if [ "$VIEWPORT_ONLY" -eq 0 ] && [ -z "$SECTION" ]; then
+    (
+      for _wait_i in $(seq 1 25); do
+        all_started=1
+        for D in "${DIRS[@]}"; do [ -e "$D/lane.started" ] || { all_started=0; break; }; done
+        [ "$all_started" -eq 1 ] && break
+        sleep 0.2
+      done
+      run_stage "quick: feature tests" run_features "$OUT" "${FEATURE_ARGS[@]}"
+    ) &
+    FEATURES=$!
+  fi
   # A single watchdog process, with no output pipes to keep a captured quick run open (T86).
   python3 tools/load_slack.py watch-viewport "$OUT/stopped.log" "${WATCHED[@]}" > "$OUT/watchdog.log" 2>&1 &
   WATCH=$!
@@ -198,30 +211,54 @@ viewport_tests() {
     RCS[$i]=$?
   done
   wait "$WATCH" 2>/dev/null
-  # A stopped lane has only its own processes killed, then runs once more alone (H678).
+  # H678 + H840: a stopped lane has only its own processes killed, then reruns once. When multiple lanes timed
+  # out (e.g. a load spike), rerun them in parallel batches (default QUICKTEST_RERUN_JOBS=3) instead of one by one.
   STOPPED_LINES=()
+  TIMED_OUT=()
   for i in "${!PIDS[@]}"; do
     D="${DIRS[$i]}"
     [ -f "$D/lane.stopped" ] || continue
     python3 tools/load_slack.py kill-lane "$D" >> "$OUT/watchdog.log" 2>&1
-    lane_label="lane $((LANE > 0 ? LANE : i + 1))"
-    echo "quick: $lane_label timed out; rerunning alone (first run log: $D/first.log)"
-    mv "$D.log" "$D/first.log" 2>/dev/null || true
-    RD="$D/rerun"
-    start_viewport_lane "$RD" "${RUNS[$i]}" "${SHOTS_DIRS[$i]}" "$D.log"
-    RPID=$LAST_LANE_PID
-    python3 tools/load_slack.py watch-viewport "$RD/stopped.log" "$RPID=$RD/lane.started" >> "$OUT/watchdog.log" 2>&1 &
-    RWATCH=$!
-    wait "$RPID"
-    RCS[$i]=$?
-    wait "$RWATCH" 2>/dev/null
-    if [ -f "$RD/lane.stopped" ]; then
-      python3 tools/load_slack.py kill-lane "$RD" >> "$OUT/watchdog.log" 2>&1
-      STOPPED_LINES+=("$(cat "$RD/lane.stopped")")
-    elif [ "${RCS[$i]}" -eq 0 ] && grep -qE "^QUICK [0-9]+ passed, 0 failed" "$D.log" && ! grep -qE "QUICK FAIL|SCRIPT ERROR" "$D.log"; then
-      echo "RERUN PASS: quick $lane_label"
-    fi
+    TIMED_OUT+=("$i")
   done
+  if [ "${#TIMED_OUT[@]}" -gt 0 ]; then
+    RERUN_BATCH=${QUICKTEST_RERUN_JOBS:-3}
+    [ "$RERUN_BATCH" -ge 1 ] 2>/dev/null || RERUN_BATCH=1
+    idx=0
+    while [ "$idx" -lt "${#TIMED_OUT[@]}" ]; do
+      BATCH=("${TIMED_OUT[@]:$idx:$RERUN_BATCH}")
+      idx=$((idx + RERUN_BATCH))
+      BPIDS=(); BWATCHED=(); BDIRS=()
+      for i in "${BATCH[@]}"; do
+        D="${DIRS[$i]}"
+        lane_label="lane $((LANE > 0 ? LANE : i + 1))"
+        echo "quick: $lane_label timed out; rerunning (first run log: $D/first.log)"
+        mv "$D.log" "$D/first.log" 2>/dev/null || true
+        RD="$D/rerun"
+        start_viewport_lane "$RD" "${RUNS[$i]}" "${SHOTS_DIRS[$i]}" "$D.log"
+        BPIDS+=("$LAST_LANE_PID"); BWATCHED+=("$LAST_LANE_PID=$RD/lane.started"); BDIRS+=("$RD")
+      done
+      python3 tools/load_slack.py watch-viewport "$OUT/rerun-stopped.log" "${BWATCHED[@]}" >> "$OUT/watchdog.log" 2>&1 &
+      RWATCH=$!
+      for b_idx in "${!BATCH[@]}"; do
+        i="${BATCH[$b_idx]}"
+        wait "${BPIDS[$b_idx]}"
+        RCS[$i]=$?
+      done
+      wait "$RWATCH" 2>/dev/null
+      for b_idx in "${!BATCH[@]}"; do
+        i="${BATCH[$b_idx]}"
+        D="${DIRS[$i]}"; RD="${BDIRS[$b_idx]}"
+        lane_label="lane $((LANE > 0 ? LANE : i + 1))"
+        if [ -f "$RD/lane.stopped" ]; then
+          python3 tools/load_slack.py kill-lane "$RD" >> "$OUT/watchdog.log" 2>&1
+          STOPPED_LINES+=("$(cat "$RD/lane.stopped")")
+        elif [ "${RCS[$i]}" -eq 0 ] && grep -qE "^QUICK [0-9]+ passed, 0 failed" "$D.log" && ! grep -qE "QUICK FAIL|SCRIPT ERROR" "$D.log"; then
+          echo "RERUN PASS: quick $lane_label"
+        fi
+      done
+    done
+  fi
   VP=0
   for rc in "${RCS[@]}"; do [ "$rc" -eq 0 ] || VP=1; done
   for i in "${!PIDS[@]}"; do

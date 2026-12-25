@@ -729,6 +729,33 @@ def changed_files():
 FREECAD_FILES = {"worker/come_back.py", "worker/session.py", "worker/serve.py", "worker/plane_fit.py"}
 
 
+def changed_table_rows(changed):
+    """H840 (H845): any MODELS/CABINETS/RECIPES/FREECAD_EDITS names added or changed in this branch's diff of the
+    crossing table files must run in this merge regardless of CROSSING_BUDGET_S."""
+    watched = [p for p in ("worker/test_actions_on_awkward_models.py", "worker/test_freecad_edits.py") if p in changed]
+    if not watched:
+        return set(), set()
+    root = os.path.dirname(HERE)
+    sys.path.insert(0, os.path.join(root, "tools"))
+    try:
+        import subprocess
+        import test_scope
+        ref = test_scope.base_ref(root)
+        if not ref:
+            return set(), set()
+        diff_out = subprocess.run(
+            ["git", "diff", "-U0", ref, "--", *watched], cwd=root, capture_output=True, text=True
+        ).stdout
+    except Exception:
+        return set(), set()
+    added_lines = [l[1:] for l in diff_out.splitlines() if l.startswith("+") and not l.startswith("+++")]
+    added_text = "\n".join(added_lines)
+    new_models = {m for m in (*MODELS, *CABINETS) if re.search(rf"""["']{re.escape(m)}["']""", added_text)}
+    new_recipes = {r[1] for r in RECIPES if re.search(rf"""["']{re.escape(r[1])}["']""", added_text)}
+    new_edits = {e[0] for e in FREECAD_EDITS if re.search(rf"""["']{re.escape(e[0])}["']""", added_text)}
+    return new_models, new_recipes | new_edits
+
+
 def plan():
     every = os.environ.get("CROSSING_ALL") == "1" or os.environ.get("GATE_FULL") == "1"
     only = {tuple(x.split(":", 1)) for x in os.environ.get("CROSSING_ONLY", "").split(",") if ":" in x}
@@ -736,17 +763,24 @@ def plan():
         (c, ("freecad", f"{e[0]} ({route})", (e, route))) for e in FREECAD_EDITS
         for route in ("reload", "merge", "through the worker") for c in CABINETS]
     if only:
-        return [(m, r) for m, r in pairs if any(fnmatch(m, a) and fnmatch(r[1], b) for a, b in only)], None, "CROSSING_ONLY"
+        return [(m, r) for m, r in pairs if any(fnmatch(m, a) and fnmatch(r[1], b) for a, b in only)], None, "CROSSING_ONLY", 0
     if every:
-        return pairs, None, "every crossing"
+        return pairs, None, "every crossing", 0
     files = handler_files()
     changed = set(changed_files() or ())
     files["freecad"] = next(iter(FREECAD_FILES & changed), None)
-    first = [(m, r) for m, r in pairs if files.get(r[0]) in changed]
-    rest = [(m, r) for m, r in pairs if (m, r) not in first]
+    new_models, new_recipes = changed_table_rows(changed)
+    must = [
+        (m, r) for m, r in pairs
+        if m in new_models or r[1] in new_recipes or any(r[1].startswith(nr + " (") for nr in new_recipes)
+    ]
+    must_set = set(must)
+    first = [(m, r) for m, r in pairs if (m, r) not in must_set and files.get(r[0]) in changed]
+    rest = [(m, r) for m, r in pairs if (m, r) not in must_set and (m, r) not in first]
+    note = f"{len(must)} new/changed table rows (always run), " if must else ""
     # round the rest by recipe so a short budget still sees every model
-    return first + rest, float(os.environ.get("CROSSING_BUDGET_S", "60")), (
-        f"{len(first)} crossings of actions whose code changed, then the rest within the budget")
+    return must + first + rest, float(os.environ.get("CROSSING_BUDGET_S", "60")), (
+        f"{note}{len(first)} crossings of actions whose code changed, then the rest within the budget"), len(must)
 
 
 # ---------------- run ----------------
@@ -756,14 +790,14 @@ for op_type in sorted(contracts):
     check(f"{op_type} has a recipe here", op_type in covered,
           f"add a ({op_type!r}, '<name>', lambda site: [ops]) line to RECIPES in worker/test_actions_on_awkward_models.py")
 
-pairs, budget, how = plan()
+pairs, budget, how, must_count = plan()
 print(f"crossing: {len(pairs)} crossings ({how}){'' if budget is None else f', budget {budget:.0f} s'}", flush=True)
 crossings, outcome, skipped = {}, {}, []
 t_start = time.perf_counter()
 for n, (model_name, (op_type, recipe, make)) in enumerate(pairs):
     if n and n % 25 == 0:                       # featuretest.sh stops a test silent for FEATURE_IDLE_LIMIT
         print(f"crossing: {n} of {len(pairs)} in {time.perf_counter() - t_start:.0f} s", flush=True)
-    if budget is not None and time.perf_counter() - t_start > budget:
+    if budget is not None and n >= must_count and time.perf_counter() - t_start > budget:
         skipped.append((model_name, recipe))
         continue
     try:

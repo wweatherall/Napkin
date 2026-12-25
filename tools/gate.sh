@@ -159,6 +159,8 @@ else:
         what = f"{len(unmapped)} unmapped file(s) ({shown}): all feature tests ran, not the full test"
     else:
         what = f"dense + {len(sel['tests'])} covering"
+        if sel.get("deferred"):
+            what += f", {len(sel['deferred'])} slow deferred to night"
     print(f"{'1' if sel['deep'] else '0'}\t{what}")
 PY
 )
