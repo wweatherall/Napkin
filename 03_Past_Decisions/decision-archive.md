@@ -680,6 +680,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T609 | Round things: an outline for balls and dowels, quicker meshes for big ones, two refusal... | Done |
 | T612 | Put a ball on a ball: snap to it, sink it, and have it follow (the stacking toy, 25 Dec) | Done |
 | T613 | A step brought back from a side branch, and its menu (the stacking toy, 25 Dec) | Done |
+| T615 | Edit the outline again: a spun piece's centre line stays as the way back into its drawi... | Done |
 | T616 | A snap point hidden behind a ball can be caught as if it showed | Done |
 | T617 | Tool fixes from the workers' notes: keep a failed gate's logs, limits that follow the l... | Done |
 
