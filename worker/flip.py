@@ -129,6 +129,8 @@ def let_go(board):
     _free_placement(board)
     if getattr(board, "SSTies", ""):
         board.SSTies = ""
+    if getattr(board, "SSSits", ""):
+        board.SSSits, board.Sunk = "", 0.0
     own = {o.Name for o in board.Group}
     for feat in board.Group:
         for path, text in list(feat.ExpressionEngine):

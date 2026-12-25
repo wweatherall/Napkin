@@ -94,7 +94,7 @@ func mouse_moved(screen: Vector2) -> void:
 	if _drawing():
 		_drag(screen)
 	else:
-		_hover = ctx.pick.snap(ctx.pick.hit(screen), screen)
+		_hover = ctx.pick.snap_point(screen)
 		ctx.view.marker(_hover)
 		ctx.ui.refresh_tip(screen)
 
@@ -105,7 +105,7 @@ func click(screen: Vector2) -> void:
 		_drag(screen)
 		_finish()
 		return
-	var hit := ctx.pick.snap(ctx.pick.hit(screen), screen)
+	var hit := ctx.pick.snap_point(screen)
 	if not hit.get("hit", false): return
 	if tape_cell != "" and face_token and hit.get("snap", "") in ["", "grid"] and _body_of(hit, screen) != "":
 		var at: Vector3 = hit.point
@@ -184,7 +184,7 @@ func _drag(screen: Vector2) -> void:
 	if mode in ["axis", "perp"]:
 		var dir_v: Vector3 = Geo.axis_vector(lax) if mode == "axis" else state.get("perp_dir", Vector3.ZERO)
 		var pt := ctx.pick.point(screen, "")
-		var point_snap: bool = not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"]
+		var point_snap: bool = not pt.is_empty() and pt.get("kind", "") in Geo.POINT_SNAPS
 		var dest = (start + dir_v * (pt["point"] - start).dot(dir_v)) if point_snap \
 			else (ctx.pick.axis_dest(screen, start, lax, "") if mode == "axis" else dir_dest(screen, start, dir_v, ""))
 		if dest == null: return

@@ -111,6 +111,10 @@ class PickCapability extends _Capability:
 		dictionary passed in is left as it was."""
 		return _infer.snap(p.duplicate(true), screen)
 
+	func snap_point(screen: Vector2) -> Dictionary:
+		"""A tool's first click that takes hold of a point: `snap(hit(screen))`, a ball's top, bottom and centre too (H861)."""
+		return _infer.snap_point(screen)
+
 	func draw_start(screen: Vector2) -> Dictionary:
 		"""Where a flat drawing's first click would go, and on what plane: `snap(hit(screen))`, except on a curved face,
 		where it is the true surface's point and normal (the plane touching it there, H806), put on the face's grid.
@@ -141,6 +145,16 @@ class PickCapability extends _Capability:
 			else: at = _infer.on_curved_grid(at, frame)
 		at["touch"] = {"point": at["point"], "normal": at["normal"]}
 		return at
+
+	func seat_start(screen: Vector2) -> Dictionary:
+		"""Where a ball put down here sits (H861): `draw_start`, but on another ball its top is caught first, and a curved face
+		that can't take a flat drawing still takes a ball. `curved` says the surface curves there."""
+		var on_ball: Dictionary = _infer.seat_on_ball(screen)
+		if not on_ball.is_empty(): return on_ball.merged({"curved": true})
+		var p := draw_start(screen)
+		if not p.has("refused"): return p
+		var raw := hit(screen)
+		return {"hit": true, "point": raw["point"], "normal": raw["normal"], "body": raw["body"], "rect": "", "snap": "on face", "curved": true}
 
 	func on_grid(p: Dictionary) -> Dictionary:
 		"""A point on a plane put on the grid along it (unchanged while grid snap is off). p is left as it was."""

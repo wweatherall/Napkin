@@ -42,6 +42,7 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H806 | A drawing refused while its pull was typed: a script error, and the tool stuck | `pull_of_a_refused_drawing_ends` (window) |
 | H801 | A stray tool key dropped the cut waiting for Return | `stray_key_doesnt_drop_a_waiting_cut` (window) |
 | H741 | A quick click ended a shape where the pointer last moved | `a_click_finishes_where_it_is` (window) |
+| H861 | The tape's first click never caught a ball's centre, though it was a snap point | `a_balls_centre_can_be_caught` (window) |
 | H732 | Undo took back one of five guide copies at a time | `guide_copies_undo_as_one` (window) |
 | H094 | A FreeCAD save of an older version didn't keep its saved actions | `older_freecad_rev_keeps_ops` |
 | H093 | A FreeCAD save that can't be read damaged the open model | `unreadable_freecad_save_leaves_model` |

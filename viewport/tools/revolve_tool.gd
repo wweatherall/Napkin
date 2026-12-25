@@ -12,7 +12,7 @@ const Profiles := preload("res://profiles.gd")
 
 const TOOL := {"id": "revolve", "label": "Revolve", "key": KEY_NONE, "order": 41, "show_links": true}
 const ENCLOSE := "Enclose the area next to the dotted line to complete the revolve"      # William's words
-const POINT_SNAPS := ["endpoint", "midpoint", "centre", "guide crossing"]
+const POINT_SNAPS := Geo.POINT_SNAPS
 const MODES := ["new", "join", "cut"]
 const MODE_WORDS := {"new": "New board", "join": "Join", "cut": "Cut"}
 const LIVE_STEPS := 24         # facets in a whole turn while the centre line follows the pointer

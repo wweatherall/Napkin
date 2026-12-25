@@ -24,6 +24,7 @@ const CHECKS := ["failed_merge_lets_work_go_on", "hide_says_so_while_freecad_wor
 	"a_side_branch_ball_comes_back", "a_side_branchs_later_steps_follow_the_new_board", "a_refused_step_leaves_nothing", "a_steps_menu_opens_at_the_pointer",
 	"a_board_lists_only_its_own_steps", "a_balls_step_is_a_sphere",
 	"a_holes_floor_pulls_as_the_chip_says",
+	"a_balls_centre_can_be_caught",
 ]
 
 
@@ -506,3 +507,14 @@ func a_holes_floor_pulls_as_the_chip_says() -> void:
 			harness._ok("H863: the peg stands on the hole's floor and follows the board", harness._bbox(peg) == [52.0, 52.0, 10.0, 68.0, 68.0, 124.0]
 				and got[peg].get("support") == id, got[peg])
 	m.tools["push"].set_variant("separate")
+
+
+func a_balls_centre_can_be_caught() -> void:
+	"""H861: a ball's centre was a snap point (H845), but no first click caught it: it's off the plane touching the ball there."""
+	await _start([{"id": "s1", "type": "revolve", "kind": "sphere", "center": [0, 0, 50], "diameter": 100, "body": "b1"}])
+	await harness._view(Vector3(0, 0, 50), -30, -20, 0.8)
+	await harness._tool("guide")
+	await harness.get_tree().physics_frame              # the ball is picked by a physics ray (H344)
+	await harness._mouse_to(Vector3(0, 0, 50))
+	harness._ok("H861: the tape catches a ball's centre", m.pres.marker_snap == "centre", m.pres.marker_snap)
+	await harness._tool("select")

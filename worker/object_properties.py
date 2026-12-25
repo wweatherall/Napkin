@@ -12,6 +12,7 @@ from common import OpError, TOL, V, rotation_from, unit
 from edge_shapes import shape_of_feature
 from naming import ModelNames, _profile
 from revolve import sphere_feature
+from sitting import check_sunk, holder, sunk
 from rotate import rotation_about
 
 SCALARS = {'App::PropertyLength', 'App::PropertyDistance', 'App::PropertyAngle',
@@ -662,6 +663,8 @@ class PanelValues:
         main, spun = steps[0], lambda feat: feat.TypeId in ('PartDesign::Revolution', 'PartDesign::Groove')
         if spun(main):
             sections = [self.spun(main)]
+            if under := self.model.sunk_into(obj):       # a ball on something (sitting.py, H861)
+                sections[0]['fields'].append(self.field('shape.sunk', f'Sunk into {under}', sunk(obj), holder(obj), 'Sunk'))
         else:
             base = main.Profile[0] if getattr(main, 'Profile', None) else None
             kind, fields, _, _ = self.shape(base, 'shape')
@@ -1381,6 +1384,8 @@ def apply(model, op):
                 raise OpError('Enter a distance above zero', about=[op['body']])
             if obj.TypeId == 'PartDesign::Chamfer' and path == 'Angle' and not 0.0 < value < 90.0:
                 raise OpError('Enter an angle between 0 and 90 degrees', about=[op['body']])
+            if path == 'Sunk':
+                check_sunk(model, op['body'], value)
             dressup = obj.TypeId in ('PartDesign::Fillet', 'PartDesign::Chamfer')
             held = model.hold_blind_holes(obj.getParentGeoFeatureGroup(), obj) if dressup else []   # H632
             setattr(obj, path, value)

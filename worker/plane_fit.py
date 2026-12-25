@@ -1892,4 +1892,5 @@ def settle_outside_ties(model, before_model=None):
     model.doc.recompute()
     changed += model.refresh_face_ties(before=before)
     model.doc.recompute()
+    changed += model.carry_sitting(before=before)
     return overrides, bool(overrides or changed)

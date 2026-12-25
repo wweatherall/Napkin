@@ -28,7 +28,9 @@ const RELEASE_DEG := PreferenceDefaults["RELEASE_DEG"]
 const SNAP_PRIORITY := {
 	"endpoint": 0,
 	"midpoint": 1,
+	"top": 1,                     # a ball's (H861): before its centre, which can lie right behind it
 	"centre": 2,
+	"bottom": 2,
 	"guide crossing": 3,
 	"on edge": 4,
 	"on guide": 6,
@@ -70,6 +72,7 @@ var frames                                          # frame_meter.gd: what snapp
 var grid_enabled: Callable = func() -> bool: return true    # the window's grid toggle
 var snap_held: Callable = func() -> bool: return Input.is_key_pressed(NO_SNAP_KEY)   # the held "no snapping" key
 var _box_cache := {}                                # bid -> {"verts": PackedVector3Array, "edges": PackedVector3Array, "box": AABB}
+var _ball_cache := {}           # bid -> {tris, ball}: `ball_of` is asked on every pointer move
 var _curved_cache := {}                             # bid -> {"segs": PackedVector3Array, "curved": Dictionary}
 
 
@@ -423,14 +426,14 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 	var pointer := ray(screen); var o: Vector3 = pointer.origin; var d: Vector3 = pointer.direction
 
 	for bid in geom.verts:
+		if not ball_of(bid).is_empty(): continue        # its poles or facets' corners: `_ball_points` has its real ones
 		for v in geom.verts[bid]:
 			if keep.call(v): cands.append({"point": v, "kind": "endpoint", "body": bid})
 	for bid in arc_midpoints:
 		if keep.call(arc_midpoints[bid]): cands.append({"point": arc_midpoints[bid], "kind": "midpoint", "body": bid, "edge_point": arc_midpoints[bid]})
 	var centre := _face_centre(screen, exclude, keep)
 	if not centre.is_empty(): cands.append({"point": centre[0], "kind": "centre", "body": centre[1]})
-	for sc in _sphere_centres(geom.verts, exclude, keep):
-		cands.append(sc)
+	cands.append_array(_ball_points(geom.verts, exclude, keep))
 
 	var guides: Array[Dictionary] = pres.guide_layer.visible_guides() if pres.get("guide_layer") != null else []
 	var guide_lines: Array[Dictionary] = []
@@ -634,16 +637,79 @@ func _flat_face_normal_near(edge_pt: Vector3, edge_dir: Vector3) -> Variant:
 	return null
 
 
-func _sphere_centres(verts_map: Dictionary, exclude: String, keep: Callable) -> Array:
-	"""A sphere's centre is a snap point (H845): works on drafts and confirmed spheres alike, moved or copied."""
+func ball_of(bid: String) -> Dictionary:
+	"""{centre, radius} of a board that is a whole ball (H845, H861), else {}: a draft or a confirmed one, moved or copied."""
+	var tris: PackedVector3Array = pres.body_tris.get(bid, PackedVector3Array())
+	var kept: Dictionary = _ball_cache.get(bid, {})
+	if kept.is_empty() or kept["tris"] != tris:
+		kept = {"tris": tris, "ball": ball_in(tris)}
+		_ball_cache[bid] = kept
+	return kept["ball"]
+
+
+static func ball_in(tris: PackedVector3Array) -> Dictionary:
+	var c: Variant = _sphere_centre_of(tris)
+	return {} if c == null else {"centre": c, "radius": tris[0].distance_to(c)}
+
+
+func _ball_points(bids, exclude: String, keep: Callable) -> Array:
+	"""A ball's top, bottom and centre (H845, H861); the last two are caught through its own front."""
 	var out := []
-	for bid in verts_map:
+	for bid in bids:
 		if bid == exclude or sel.is_hidden(bid): continue
-		var tris: PackedVector3Array = pres.body_tris.get(bid, PackedVector3Array())
-		var c: Variant = _sphere_centre_of(tris)
-		if c != null and keep.call(c):
-			out.append({"point": c, "kind": "centre", "body": bid})
+		var ball := ball_of(bid)
+		if ball.is_empty(): continue
+		for part in [["top", Vector3(0, 0, 1)], ["bottom", Vector3(0, 0, -1)], ["centre", Vector3.ZERO]]:
+			var at: Vector3 = ball["centre"] + part[1] * float(ball["radius"])
+			if not keep.call(at): continue
+			var cand := {"point": at, "kind": part[0], "body": bid}
+			if part[1] != Vector3.ZERO: cand["normal"] = part[1]
+			if part[0] != "top": cand["through"] = bid
+			out.append(cand)
 	return out
+
+
+func _caught_ball_point(screen: Vector2, seen_only: bool) -> Dictionary:
+	"""The ball's point at the pointer, as `pick` answers, or {}. It counts just outside the ball's outline too, where the
+	pointer is really over what's behind: from low down its top is on that outline. `seen_only`: no centre, and nothing
+	hidden by the ball itself."""
+	if snap_held.call(): return {}
+	var cands := _ball_points(pres.body_tris.keys().filter(func(bid): return sel.in_context(bid)), "", func(_v): return true)
+	if seen_only:
+		# Which side of the ball the camera is on says it: a ray that ends just inside a ball can miss its front (H861).
+		var eye := Geo.g2m(cam.global_position)
+		cands = cands.filter(func(c): return c["kind"] != "centre" and (eye - c["point"]).dot(c["normal"]) > 0.0)
+	var won := _score_candidates(cands, screen, true)
+	if won.is_empty(): return {}
+	return {"hit": true, "point": won["point"], "normal": won.get("normal", Vector3(0, 0, 1)), "body": won["body"], "rect": "", "snap": won["kind"]}
+
+
+func snap_point(screen: Vector2) -> Dictionary:
+	"""What a tool that takes hold of a point catches with nothing begun: `snap` on what's under the pointer, and a ball's top,
+	bottom or centre, which lie off the plane touching the ball there (H861). A corner or middle there comes first."""
+	var p := snap(pick(screen), screen)
+	if p.get("snap", "") in ["endpoint", "midpoint"]: return p
+	var on_ball := _caught_ball_point(screen, false)
+	return p if on_ball.is_empty() else on_ball
+
+
+static func _on_ball(ball: Dictionary, p: Vector3) -> bool:
+	"""Whether `p`, picked on the mesh, is on the ball: its facets lie a little inside it."""
+	return absf(p.distance_to(ball["centre"]) - float(ball["radius"])) <= 0.04 * float(ball["radius"])
+
+
+func seat_on_ball(screen: Vector2) -> Dictionary:
+	"""Where something put down on a ball sits (H861), as `pick` answers, on the true surface: its top first (its bottom
+	from below), else the point clicked. {} when the pointer isn't at a ball."""
+	var caught := _caught_ball_point(screen, true)
+	if not caught.is_empty(): return caught
+	var raw := pick(screen)
+	if not raw.get("hit", false) or raw.get("body", "") == "" or raw.get("rect", "") != "": return {}
+	var ball := ball_of(raw["body"])
+	if ball.is_empty() or not _on_ball(ball, raw["point"]): return {}
+	var out: Vector3 = (raw["point"] - ball["centre"]).normalized()
+	return {"hit": true, "point": ball["centre"] + out * float(ball["radius"]), "normal": out, "body": raw["body"], "rect": "",
+		"snap": "on face"}
 
 
 static func _sphere_centre_of(tris: PackedVector3Array) -> Variant:
@@ -870,18 +936,22 @@ func _score_candidates(cands: Array, screen: Vector2, check_occlusion: bool) -> 
 		if dd < (snap_px if is_point else edge_px): scored.append([pri, int(c.get("sub", 0)), dd, c, vis_pt])
 	scored.sort_custom(func(x, y): return x[0] < y[0] if x[0] != y[0] else (x[1] < y[1] if x[1] != y[1] else x[2] < y[2]))
 	for item in scored:
-		if not check_occlusion or _visible(item[4]): return item[3]
+		if not check_occlusion or _visible(item[4], item[3].get("through", "")): return item[3]
 	return {}
 
 
-func _visible(v: Vector3) -> bool:
-	"""Nothing solid between the camera and this point (a point on a board's surface sees itself)."""
+func _visible(v: Vector3, through := "") -> bool:
+	"""Nothing solid between the camera and this point (a point on a board's surface sees itself), looking through the board
+	`through`: a ball's centre and bottom are behind its own front."""
 	var o := cam.global_position
 	var g := Geo.m2g(v)
 	var dist := o.distance_to(g)
 	var q := PhysicsRayQueryParameters3D.create(o, g, 1)       # boards only, not rectangles
 	q.hit_back_faces = true
 	var r := world.direct_space_state.intersect_ray(q)
+	while through != "" and not r.is_empty() and String(r["collider"].get_meta("body_id", "")) == through:
+		q.exclude = q.exclude + [r["rid"]]
+		r = world.direct_space_state.intersect_ray(q)
 	return r.is_empty() or o.distance_to(r["position"]) >= dist - (0.001 + dist * 0.003)
 
 

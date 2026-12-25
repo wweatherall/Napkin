@@ -4,19 +4,26 @@ extends "res://tools/tool.gd"
 ## Context-only: instant UV-sphere draft through `ctx.view.present_draft` and native `revolve` op
 ## (`kind: "sphere"`) through `ctx.document`. The preference `view.sphere_on_surface` (on by default)
 ## sits the sphere on the clicked surface (the op's `normal`: FreeCAD keeps it touching there when its diameter
-## changes) instead of centring it on the click. Circle's gesture (I43) and distance policies.
+## changes) instead of centring it on the click. On a curved face, another ball above all, it stands straight up (H861)
+## unless an arrow picks another axis, and it is tied to what it sits on (the op's `support`). Circle's gesture (I43) and distance policies.
 ## Entry points: TOOL, sphere_tris, sphere_center, commit_sphere.
+
+const Ties := preload("res://ties.gd")
 
 const TOOL := {"id": "sphere", "label": "Sphere", "key": KEY_NONE, "order": 36, "show_links": true}
 const LON_SEGMENTS := 28
 const LAT_SEGMENTS := 16
 
 var state := {}
+const UPRIGHT := 0.1           # on a curved face it stands up (or hangs) unless the face is this near to upright
+const SEAT_FACING := 0.05      # an axis that runs more along the face than this isn't a way to stand (sitting.py FACING)
+var _lock := -1                # the axis an arrow picked for the next ball (G05): the same arrow again lets go
 var _tip := ""
 
 
 func reset() -> void:
 	state = {}
+	_lock = -1
 	_tip = ""
 	forget_last()
 	press_reset()
@@ -25,6 +32,7 @@ func reset() -> void:
 func _end_gesture() -> void:
 	"""Back to waiting for a click, the preview and the tip gone and the hint saying so."""
 	state = {}
+	_lock = -1
 	_tip = ""
 	ctx.view.clear_preview()
 	ctx.ui.refresh_hint()
@@ -37,9 +45,10 @@ func tip() -> String:
 
 func hint() -> String:
 	if state.get("active", false):
-		return "Sphere: move out and click, or type the diameter (30r for a radius) + Enter · Esc cancels"
+		return "Sphere: move out and click, or type the diameter (30r for a radius) + Enter" \
+			+ (" · arrows: stand along red, green or blue" if sphere_on_surface else "") + " · Esc cancels"
 	if sphere_on_surface:
-		return "Sphere: click a face or the ground where it sits, then click or type a diameter + Enter"
+		return "Sphere: click a face, another ball or the ground where it sits, then click or type a diameter + Enter"
 	return "Sphere: click a face or the ground for the centre, then click or type a diameter + Enter"
 
 
@@ -74,7 +83,9 @@ func mouse_moved(screen: Vector2) -> void:
 	if state.get("active", false):
 		_radius_drag(screen)
 	else:
-		ctx.view.marker(draw_start(screen))
+		var p := _start(screen)
+		ctx.view.marker(p)
+		_tip = _stand_tip(p.get("normal", Vector3.BACK)) if p.get("hit", false) else ""
 
 
 func click(screen: Vector2) -> void:
@@ -82,20 +93,56 @@ func click(screen: Vector2) -> void:
 		_radius_drag(screen)
 		_finish_sphere()
 		return
-	var p := draw_start(screen)
+	var p := _start(screen)
 	if not p.get("hit", false): return
 	if ctx.selection.edit_blocked(p["body"]): return
 	forget_last()
 	state = {
 		"active": true,
 		"click_pt": p["point"],
-		"n": p["normal"],
+		"n": _stands(p["normal"], p.get("curved", false)),
+		"face_n": p["normal"],
+		"curved": p.get("curved", false),
 		"on": p["body"],
 		"radius": 0.0,
 		"snapped": false,
 	}
 	press_started(screen)
 	ctx.ui.refresh_hint()
+
+
+func _start(screen: Vector2) -> Dictionary:
+	return ctx.pick.seat_start(screen) if sphere_on_surface else ctx.pick.snap_point(screen)
+
+
+func _stands(face_n: Vector3, curved: bool) -> Vector3:
+	"""Which way the ball stands: the arrow's axis, straight up on a curved face (hanging under one), else square to the face."""
+	if not sphere_on_surface: return face_n
+	if _lock >= 0:
+		var ax := Geo.axis_vector(_lock)
+		if absf(ax.dot(face_n)) > SEAT_FACING: return ax * signf(ax.dot(face_n))
+	if curved and absf(face_n.z) > UPRIGHT: return Vector3(0, 0, signf(face_n.z))
+	return face_n
+
+
+func _stand_tip(face_n: Vector3) -> String:
+	if _lock < 0 or not sphere_on_surface: return ""
+	var word: String = AXIS_LOCK_AXES[_lock]
+	return "stands along " + word if absf(Geo.axis_vector(_lock).dot(face_n)) > SEAT_FACING else "can't stand along %s here" % word
+
+
+func key(e: InputEventKey) -> bool:
+	if not sphere_on_surface or not ARROW_AXES.has(e.keycode): return false
+	forget_last()
+	_lock = -1 if _lock == ARROW_AXES[e.keycode] else int(ARROW_AXES[e.keycode])
+	if state.get("active", false): state["n"] = _stands(state["face_n"], state["curved"])
+	mouse_moved(ctx.pick.cursor())
+	ctx.ui.refresh_tip(ctx.pick.cursor())
+	return true
+
+
+func keys_now() -> Dictionary:
+	return {"axes": sphere_on_surface}
 
 
 func release(screen: Vector2) -> void:
@@ -144,6 +191,7 @@ func _radius_drag(screen: Vector2) -> void:
 		var tris := sphere_tris(c, r, 20, 12)
 		ctx.view.preview(tris, "draft", sphere_preview_edges(c, r), Palette.DRAWING_LINE)
 		_tip = "⌀ " + ctx.ui.format_length(2.0 * r)
+		if _lock >= 0: _tip += "\n" + _stand_tip(state["face_n"])
 	else:
 		ctx.view.clear_preview()
 		_tip = ""
@@ -169,6 +217,9 @@ func commit_sphere(diameter: float) -> void:
 	if sphere_on_surface:
 		var up := n.normalized() if n.length() > 1e-9 else Vector3(0, 0, 1)
 		fields["normal"] = [up.x, up.y, up.z]
+		if ctx.model.has_body(state["on"]):          # tied to the board it sits on (worker/sitting.py)
+			fields["support"] = state["on"]
+			fields["ties"] = Ties.op_switches()
 	var op := ctx.document.append(fields, pred)
 	ctx.view.present_draft(op, pred["pieces"], pred["wave"])
 	_end_gesture()

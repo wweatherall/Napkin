@@ -346,6 +346,7 @@ class LinkActions:
                         at, facing = turn(tie["point"], tie["normal"])
                         tie.update(point=list(at), normal=list(facing))
                 feat.SSTies = json.dumps(data, sort_keys=True)
+        self.sits_read_again(bid, turn)
 
     def _tied_ends(self):
         """Each tied Pad or Pocket with where it stands: (feature, target, source, factor, start, toward, behind);
@@ -1414,7 +1415,7 @@ class LinkActions:
         """Every live follower in the model as one uniform list of `Follower` records (H827)."""
         bodies = self.bodies() if bodies is None else bodies
         out = []
-        for reader in (self._read_fits, self._read_board_ties, self._read_attachments,
+        for reader in (self._read_fits, self._read_board_ties, self._read_attachments, self._read_sitting,
                        self._read_trims, self._read_pull_ties, self._read_stop_ties, self._read_tape_ties):
             out.extend(reader(bodies))
         return out
@@ -1429,6 +1430,8 @@ class LinkActions:
             data = plane_fit._tie_data(board)
             data["ties"] = [x for x in data["ties"] if (x["axis"], x["side"]) != (t["axis"], t["side"])]
             board.SSTies = json.dumps(data, sort_keys=True) if data["ties"] else ""
+        elif record.id.startswith("sit:"):
+            self.unseat(ref)
         elif kind in ("fit", "pad"):
             plane_fit.freeze_native_fit(ref)
             ref.SSTargetId, ref.SSFitResult = "", "" if why else "Detached · shape kept"

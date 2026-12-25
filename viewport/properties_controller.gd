@@ -127,7 +127,7 @@ func _on_reply(resp: Dictionary, counts: bool, group: String) -> void:
 	if _shown_unit == "":
 		var children := []
 		for board in _selection.shown_boards:
-			var support: String = board.get("support", "")
+			var support: String = board.get("support", _selection.sits_on(board))
 			if board.id == body and support != "":
 				snapshot["support_label"] = _document.board_labels.get(support, Document.board_name(support))
 			if support == body:

@@ -80,6 +80,8 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   `pres.face_regions(bid)` is the one place they are kept (H810): a confirmed board's by its mesh file's name (freed with the
   mesh by `board_view`), a draft's by its arrays. A hit's `tri` names its face at once, but not after a snap, which moves the point.
 - `inference.gd`: the one snapping engine (pick; endpoint > midpoint > on edge; axis inference). Every tool uses it.
+  A ball has a top, a bottom and a centre (`_ball_points`, H861), the last two caught through its own front. The snaps that are one
+  exact point are listed once, `Geo.POINT_SNAPS`.
   Point snaps are gathered only from boards near the pointer (`_drop_far_boards`, H810), which must never change a snap.
 - `tools/`: one object per tool (see its guide); `tool_registry.gd` finds them (each declares a `TOOL`), and the
   toolbar, Tools menu and tool keys come from that.

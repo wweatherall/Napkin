@@ -5,7 +5,8 @@ Auto-discovered `RevolveActions`:
 - `op_revolve` with `kind == "sphere"` (default): a half circle closed on its axis, spun 360 degrees (or `angle`)
   in a new `PartDesign::Body`. With `normal` (the surface it was put on), the Body's origin is the point where it
   touches that surface and its Z axis is that normal, so a new diameter keeps it sitting there; without, the origin
-  is its centre (spheres made before H848, and the `view.sphere_on_surface` preference off).
+  is its centre (spheres made before H848, and the `view.sphere_on_surface` preference off). With `support` (the board
+  it was put on) it is tied there (sitting.py).
 - `kind == "profile"` (Revolve, H847): closed areas spun round `axis` (a line in their plane) by `angle`. `profile` is
   Push/Pull's target (`{rect}`, `{region}`, `{face}`), or `{drawing, normal, areas, close}`: whole drawings split by the
   axis itself, `close` closing their open ends, `areas` a point in each closed area to spin (`_areas_of_drawing`).
@@ -23,6 +24,8 @@ import Sketcher
 from common import PICK_TOL, Frame, OpError, TOL, V, add_props, board_label, rotation_from, unit, vec
 from feature_stack import active_pattern, insertion
 from naming import set_label
+from plane_fit import tie_switches
+from sitting import add_place
 
 
 CONTRACTS = [{
@@ -46,6 +49,15 @@ CONTRACTS = [{
             "description": "Sphere only: the outward normal of the surface it sits on. It touches that surface at "
                            "center - normal * diameter / 2 and keeps touching it when its diameter changes (H848). "
                            "Left out: it is centred on `center` and grows round it.",
+        },
+        "support": {
+            "required": False, "kind": "string",
+            "description": "Sphere with `normal` only: the board it was put on. It is tied to it there (sitting.py, H861): "
+                           "it goes along when that board moves or grows, unless `ties.drawn_on_face` is off.",
+        },
+        "ties": {
+            "required": False, "kind": "TieSwitches",
+            "description": "The preferences' ties switches it was made under (H699, I125).",
         },
         "profile": {
             "required": False, "kind": "any",
@@ -88,7 +100,7 @@ CONTRACTS = [{
             "description": "New BodyId for the revolved object (every revolve that isn't into a board).",
         },
     },
-    "refers_to": ["profile.rect", "profile.face.body", "profile.drawing[]", "into"],
+    "refers_to": ["profile.rect", "profile.face.body", "profile.drawing[]", "into", "support"],
     "creates": ["id", "body", "new_ids[]"],
     "tool": "viewport/tools/revolve_tool.gd",
 }]
@@ -160,6 +172,7 @@ class RevolveActions:
         else:
             pose = App.Placement(center, App.Rotation())
         body = self.new_board(bid, placement=pose)
+        add_place(body)                             # where its tie to what it sits on lives (made now, for undo)
         sk = _sphere_sketch(body, r, diameter, op.get("normal") is not None)
         rev = body.newObject("PartDesign::Revolution", "Revolution")
         set_label(rev, "Sphere")
@@ -171,6 +184,9 @@ class RevolveActions:
         self.doc.recompute()
         if rev.Shape.isNull() or not rev.Shape.isValid() or rev.Shape.Volume <= 0:
             raise OpError("FreeCAD couldn't make that sphere", about=[bid])
+        switches = tie_switches(op)
+        if op.get("support") and op.get("normal") is not None and switches.get("drawn_on_face"):
+            self.seat(bid, op["support"], n, switches)
         return [bid]
 
     def _revolve_profile(self, op, angle):

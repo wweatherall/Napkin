@@ -4,6 +4,7 @@ extends RefCounted
 
 const Followers := preload("res://followers.gd")
 const Geo := preload("res://tool_geometry.gd")
+const Inference := preload("res://inference.gd")
 const MismatchLog := preload("res://mismatch_log.gd")
 const Palette := preload("res://palette.gd")
 
@@ -343,6 +344,10 @@ func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
 		_present_board_ties(op, oid)
 	elif otype == "move" and typeof(op.get("ties")) == TYPE_DICTIONARY:
 		_present_move_ties(op, oid)
+	elif otype == "revolve" and op.has("support") and op.get("ties", {}).get("drawn_on_face", true):
+		var up := Vector3(op["normal"][0], op["normal"][1], op["normal"][2])
+		var c := Vector3(op["center"][0], op["center"][1], op["center"][2])
+		_present_seat(oid, String(op["body"]), String(op["support"]), c - up * (float(op["diameter"]) * 0.5), up)
 	if otype == "fit":
 		var board := String(op.get("body", ""))
 		var target_board := String(op.get("target_body", ""))
@@ -394,6 +399,12 @@ func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
 		}
 		if linked: draft["target_face"] = {"point": to_face.get("point"), "normal": to_face.get("normal")}
 		pres.ties.add_draft_tie(oid, draft)
+
+
+func _present_seat(key: String, ball: String, under: String, at: Vector3, up: Vector3) -> void:
+	"""A ball's tie to what it sits on (H861), as worker/sitting.py will send it."""
+	pres.ties.add_draft_tie(key, {"id": "sit:" + ball, "kind": "attach", "does": "carry", "how": "sits", "part": "seat",
+		"board": ball, "target_board": under, "point": Geo.arr3(at), "normal": Geo.arr3(-up)})
 
 
 func _present_board_ties(op: Dictionary, oid: String) -> void:
@@ -459,6 +470,14 @@ func _present_move_ties(op: Dictionary, oid: String) -> void:
 	for bid in moving:
 		var tris: PackedVector3Array = pres.body_tris.get(bid, PackedVector3Array())
 		if tris.is_empty(): continue
+		var ball := Inference.ball_in(tris)
+		if not ball.is_empty():                 # put on another ball, it sits there (H861)
+			var foot: Vector3 = ball["centre"] - Vector3(0, 0, ball["radius"])
+			for o in others:
+				var under := Inference.ball_in(pres.body_tris.get(o["id"], PackedVector3Array()))
+				if not under.is_empty() and foot.z > under["centre"].z and absf(foot.distance_to(under["centre"]) - under["radius"]) <= 0.05:
+					_present_seat("%s#sit:%s" % [oid, bid], bid, o["id"], foot, Vector3(0, 0, 1))
+					break
 		var lo := Vector3(INF, INF, INF)
 		var hi := -lo
 		for q in tris:

@@ -1042,7 +1042,7 @@ static func _tie_part(t: Dictionary) -> String:
 	var end := _end_name(t.get("normal", [0, 0, 0]))
 	if t.has("part") and String(t.part) != "":
 		return "%s, %s" % [t.part, end] if t.get("kind", "") == "stop" else String(t.part)
-	return {"corner": "corner", "drawn_on_face": "face", "trim_follows_cutter": "cut"}.get(String(t.get("how", "")), end)
+	return {"corner": "corner", "drawn_on_face": "face", "sits": "seat", "trim_follows_cutter": "cut"}.get(String(t.get("how", "")), end)
 
 
 static func _end_name(n: Array) -> String:

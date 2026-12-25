@@ -229,7 +229,7 @@ func _axis_at(p: Dictionary) -> Vector3:
 
 
 func _hover(screen: Vector2) -> void:
-	var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
+	var p := ctx.pick.snap_point(screen)
 	if not p.get("hit", false):
 		ctx.view.clear_see_through()
 		ctx.view.hide_marker()
@@ -253,7 +253,7 @@ func _source_edges() -> PackedVector3Array:
 
 
 func _begin(screen: Vector2) -> void:
-	var p := ctx.pick.snap(ctx.pick.hit(screen), screen)
+	var p := ctx.pick.snap_point(screen)
 	if not p.get("hit", false): return
 	var unit := _unit_for(p.get("body", ""))
 	if unit.is_empty():

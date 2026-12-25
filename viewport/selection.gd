@@ -278,18 +278,27 @@ func _support_of(bid: String) -> String:
 	return ""
 
 
+static func sits_on(board: Dictionary) -> String:
+	"""The board under a ball that sits on it (H861, worker/sitting.py), or ""."""
+	for tie in board.get("ties", []):
+		if tie.get("how", "") == "sits": return String(tie.get("target_board", ""))
+	return ""
+
+
 func attached_descendants(sources: Array) -> Array:
 	var children := {}
 	for board in shown_boards:
-		if board.has("support"):
-			if not children.has(board.support): children[board.support] = []
-			children[board.support].append(board.id)
+		for under in [String(board.get("support", "")), sits_on(board)]:
+			if under == "": continue
+			if not children.has(under): children[under] = []
+			children[under].append(board.id)
 	# A newly pulled piece can still be waiting for its first worker answer.
 	if doc != null:
 		for i in range(doc.ops.size() - 1, -1, -1):
 			var op: Dictionary = doc.ops[i]
 			if doc.confirmed_ids.has(op.id): break
-			if op.type == "new_board" and op.has("support"):
+			if op.has("support") and (op.type == "new_board"
+					or (op.type == "revolve" and op.get("ties", {}).get("drawn_on_face", true))):
 				# A Draft array station owns the placement of pieces added inside its component.
 				var assembly: String = op.get("assembly", "")
 				if assembly_kind.get(assembly) == "component" and members_of(assembly).any(

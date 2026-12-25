@@ -185,7 +185,7 @@ func _drag(screen: Vector2) -> void:
 		var dest = null
 		var snap := ""
 		var snapped := false
-		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"]:
+		if not pt.is_empty() and pt.get("kind", "") in Geo.POINT_SNAPS:
 			dest = state.a + pd * (pt["point"] - state.a).dot(pd)
 			snap = pt["kind"]
 			snapped = true

@@ -1693,7 +1693,7 @@ func _to_point_hover(screen: Vector2) -> void:
 	elif mode == "perp":
 		var pd: Vector3 = state.get("perp_dir", n)
 		var pt := ctx.pick.point(screen, "", {}, true)
-		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"]:
+		if not pt.is_empty() and pt.get("kind", "") in Geo.POINT_SNAPS:
 			dest = center + pd * (pt["point"] - center).dot(pd)
 			kind = pt["kind"]
 		else:

@@ -26,7 +26,7 @@ OP_PREFIXES = {"property_edit": "pr", "rename": "rn", "move": "mv", "rect": "r",
 LENGTH_PROPS = ("Length", "Radius", "Size", "Depth", "Diameter")
 PROP_WORDS = {"Length": "length", "Radius": "radius", "Size": "size", "Depth": "depth",
               "Diameter": "diameter", "Label": "name", "Placement": "position"}
-META_PROPS = {"SSOp", "SSOps", "SSRole", "BodyId", "RectId", "SSHidden", "SSMaterial", "SSGrain", "SSTies"}
+META_PROPS = {"SSOp", "SSOps", "SSRole", "BodyId", "RectId", "SSHidden", "SSMaterial", "SSGrain", "SSTies", "SSSits"}
 
 
 def norm(v):

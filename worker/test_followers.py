@@ -158,6 +158,7 @@ FLOOR = cut("c1", "A", 10, 10, 40, 30, 30, -10) + [
     dict(id="c2", type="push_pull", target=dict(rect="rc2"), distance=-10, to_face=dict(normal=Z, point=[20, 20, 30]))]
 RIDER = [dict(id="rq", type="rect", plane=dict(on=face("A", Z, [10, 10, 40])), size=[50, 60]),
          dict(id="nq", type="new_board", target=dict(rect="rq"), distance=15, body="Q", support="A", ties=dict(TIES))]
+BALL = [dict(id="bs", type="revolve", kind="sphere", center=[50, 100, 55], diameter=30, normal=Z, body="S", support="A", ties=dict(TIES))]
 CUTTER = board("K", 80, -50, -10, 60, 700, 60)
 # a stile and a rail with moulding along both inside edges, mitred at the corner (H730)
 FRAME = board("st", 0, 0, 0, 80, 20, 400) + board("ra", 80, 0, 340, 200, 20, 60) + [
@@ -182,6 +183,7 @@ UNTIE = {
     "a tape": (A + B + M + [tape("M", ("A", [100, 300, 0]), ("B", [500, 300, 0]))], "M", AWAY, ["the tape, A to B"]),
     "a trim": (A + CUTTER + [trim("K", "A")], "A", move("mv", "K", [-10, 0, 0]), ["K"]),
     "a piece drawn on a face": (A + RIDER, "Q", AWAY, ["A"]),
+    "a ball on a board": (A + BALL, "S", AWAY, ["A"]),
 }
 for kind, (ops, bid, then, names) in UNTIE.items():
     s, ops = start(ops, "untie")

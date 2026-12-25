@@ -462,7 +462,7 @@ func _move_snap_order(dest_pt: Vector3) -> Array[Dictionary]:
 
 
 static func _hold_marker_snap(mode: String, target_kind: String) -> String:
-	if target_kind in ["endpoint", "midpoint", "centre", "guide crossing", "on edge", "on guide"]:
+	if target_kind in Geo.POINT_SNAPS or target_kind in ["on edge", "on guide"]:
 		return target_kind
 	if mode == "middle": return "midpoint"
 	if mode in ["inside", "outside"]: return "on face"
@@ -825,7 +825,7 @@ func _move_click(screen: Vector2) -> void:
 	if not state.get("active", false):
 		var hit := ctx.pick.hit(screen)
 		var drawing_hit := ctx.pick.drawing_hit(screen, hit)
-		var p := ctx.pick.snap(hit, screen) if drawing_hit.is_empty() else drawing_hit
+		var p := ctx.pick.snap_point(screen) if drawing_hit.is_empty() else drawing_hit
 		if not p.get("hit", false) or p["body"] == "": return
 		if ctx.model.drawing(p["body"]).is_empty() and not ctx.model.has_body(p["body"]): return
 		_begin_move(p)
@@ -938,7 +938,7 @@ func _move_move(screen: Vector2) -> void:
 		var ax_v := Geo.axis_vector(lax)
 		# H790: an 'on edge' point counts only on a board (the world axes are edges with no body).
 		var board_edge: bool = pt.get("kind", "") == "on edge" and pt.get("body", "") != ""
-		if not pt.is_empty() and (pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"] or board_edge) \
+		if not pt.is_empty() and (pt.get("kind", "") in Geo.POINT_SNAPS or board_edge) \
 				and (moving_cut or not moving.has(pt.get("body", ""))):
 			dest = ref + ax_v * (pt["point"] - ref).dot(ax_v)
 			marker_pt = pt["point"]
@@ -961,7 +961,7 @@ func _move_move(screen: Vector2) -> void:
 		var pd: Vector3 = state.get("perp_dir", Vector3.ZERO)
 		var pt := ctx.pick.point(screen, "" if moving_cut else body)
 		var moving: Array = state.get("unit", {}).get("bodies", [body])
-		if not pt.is_empty() and pt.get("kind", "") in ["endpoint", "midpoint", "centre", "guide crossing"] \
+		if not pt.is_empty() and pt.get("kind", "") in Geo.POINT_SNAPS \
 				and (moving_cut or not moving.has(pt.get("body", ""))):
 			dest = ref + pd * (pt["point"] - ref).dot(pd)
 			marker_pt = pt["point"]

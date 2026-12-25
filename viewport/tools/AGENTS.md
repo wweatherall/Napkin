@@ -142,6 +142,9 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   goes, move out, click, or type the diameter (`30r` a radius; a 0 is refused saying why and the gesture goes on). With
   `view.sphere_on_surface` (on by default) it sits on the face or ground clicked and the op carries `normal`, so FreeCAD
   keeps it touching there when its diameter changes (Properties, or a size retyped after); off, the click is its centre.
+  On another ball its top is caught first (`ctx.pick.seat_start`, H861); on any curved face it stands straight up from the
+  click (hangs from an underside), and an arrow stands it along red, green or blue for one ball. The op's `support` ties it to
+  that board (worker/sitting.py), and Properties shows how far it is Sunk.
   One `revolve` op (`kind: "sphere"`, worker/revolve.py); the draft is a UV sphere with no lines (FreeCAD's seam isn't
   drawn). Push/Pull refuses a curved face at the click (`_curved_face`).
 - `polygon_tool.gd` (no key yet, Q33; T84, I64): Circle's gesture; a corner follows the cursor (op `x`). `8s` +

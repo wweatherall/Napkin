@@ -138,7 +138,7 @@ func free_draft_regions(drafted: Dictionary) -> void:
 static func snap_color(kind: String) -> Color:
 	match kind:
 		"endpoint", "guide crossing": return Palette.SNAP_ENDPOINT
-		"midpoint", "centre": return Palette.SNAP_MIDPOINT
+		"midpoint", "centre", "top", "bottom": return Palette.SNAP_MIDPOINT
 		"on edge": return Palette.SNAP_EDGE
 		"on guide": return Palette.GUIDE
 		"on face", "back face", "face behind": return Palette.SNAP_FACE
