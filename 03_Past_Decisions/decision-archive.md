@@ -670,6 +670,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T596 | Set up William's cloud reviews (/code-review ultra) once the simplification jobs are me... | Done |
 | T597 | One failed check in a merge reruns itself, not the whole run; the idle check copes with... | Done |
 | T598 | What the cloud review of the drawing tools found (24 Dec): a refused pull loses a drawi... | Done |
+| T603 | A model with a Plans page can never merge with a FreeCAD save; a chamfer refused though... | Done |
 
 ## Details
 
