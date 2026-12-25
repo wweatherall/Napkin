@@ -1599,6 +1599,16 @@ class Session:
             self.doc.undo()
         return True
 
+    def _recompute_taken_back(self):
+        """Recompute after FreeCAD's undo, but not the sketches and PartDesign features: the undo has put their shapes
+        back, and building a board's chain again took up to a second (H828). Everything else is recomputed, because the
+        undo alone left a mirrored board where the undone Move had it, and a row with its Body's later shape. So is a
+        step with an error: undo and abort put its shape back but not the error (why a refused op recomputes it all)."""
+        for o in self.doc.Objects:
+            if o.isValid() and (o.isDerivedFrom("PartDesign::Feature") or o.TypeId == "Sketcher::SketchObject"):
+                o.purgeTouched()
+        self.doc.recompute()
+
     def _collect_ties(self):
         """All live ties keyed by tied board BodyId (H343, T63)."""
         import plane_fit
@@ -1653,7 +1663,7 @@ class Session:
             how = "rebuilt"
         else:
             if n_undo:
-                self.doc.recompute()
+                self._recompute_taken_back()
             del self.applied[k:]
             # A journal-only suffix can be removed even if it is already in the saved file.
             self.session_base = min(k, self.session_base)

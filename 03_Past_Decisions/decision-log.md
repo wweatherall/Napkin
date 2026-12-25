@@ -541,7 +541,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T568 | Say so when a board lies almost wholly inside another one | Open |
 | T569 | Left-hand keys: tools under the left hand, WASD to fly the camera, and the keys shown o... | Open |
 | T570 | Panels fitted to their frame: a panel resizes with the door it belongs to | Parked |
-| T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | On the board (H828, H829, H830, H831) |
+| T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | On the board (H829, H830, H831) |
 | T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | On the board (H830) |
 | T588 | The follower: design one idea for fits, ties, stops, tapes, trims and riding pieces (Wi... | On the board (H827) |
 | T593 | Clear out what nothing uses, after proving it (efficiency review, William 2026-12-24) | On the board (H824) |

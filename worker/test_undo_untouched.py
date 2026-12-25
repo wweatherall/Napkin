@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import FreeCAD as App
 import object_properties
 from session import Session, _build_gui_document
 from test_link import Checks
@@ -142,6 +143,90 @@ try:
                 check("undo face pull restores the source drawing", s.model.rect_obj("r_cut") is not None)
         finally:
             reference.close()
+finally:
+    s.close()
+
+# H828: undo puts a board's steps back without building them again, and nothing is left where the undone action had it.
+class Built:
+    def __init__(self):
+        self.steps = []
+
+    def slotRecomputedObject(self, obj):
+        if obj.isDerivedFrom("PartDesign::Feature") or obj.TypeId == "Sketcher::SketchObject":
+            self.steps.append(obj.Name)
+
+
+def object_facts(doc):
+    out = {}
+    for o in doc.Objects:
+        shape, place = getattr(o, "Shape", None), getattr(o, "Placement", None)
+        facts = [o.isValid()]
+        if shape is not None and not shape.isNull():
+            bb = shape.BoundBox
+            facts += [len(shape.Faces), len(shape.Edges)] + [round(v, 3) + 0.0 for v in (
+                shape.Volume, shape.Area, bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)]
+        if place is not None:
+            facts += [round(v, 6) + 0.0 for v in place.toMatrix().A]
+        out[o.Name] = facts
+    return out
+
+
+def edge(a, b):
+    return [{"body": "b1", "a": a, "b": b}]
+
+
+def on_top(x, y):
+    return {"body": "b1", "normal": [0, 0, 1], "point": [x, y, 20]}
+
+
+STACK = OPS[:4] + [
+    {"id": "round", "type": "fillet", "radius": 3, "targets": edge([0, 0, 20], [200, 0, 20])},
+    {"id": "bevel", "type": "chamfer", "size": 2, "targets": edge([0, 100, 20], [200, 100, 20])},
+    {"id": "facing", "type": "mirror", "targets": ["b1"], "new_ids": ["b1m"],
+     "plane": {"point": [400, 0, 0], "normal": [1, 0, 0]}},
+    {"id": "r_late", "type": "rect", "plane": {"on": on_top(20, 20)}, "size": [30, 30]},
+    {"id": "late", "type": "push_pull", "target": {"rect": "r_late"}, "distance": -6},
+    {"id": "thick", "type": "resize_stock", "distance": 5, "target": {"face": on_top(180, 80)}},
+    {"id": "shift", "type": "move", "targets": ["b1"], "vector": [30, 10, 5]},
+]
+s = Session(None)
+try:
+    states = []
+    for i in range(len(STACK) + 1):
+        s.sync(STACK[:i])
+        states.append(object_facts(s.doc))
+    check("every step of the stack is accepted", all(e["status"] == "ok" for e in s.applied), s.status())
+    for back in (1, 3):
+        for i in range(len(STACK), back - 1, -1):
+            s.sync(STACK[:i])
+            built = Built()
+            App.addDocumentObserver(built)
+            try:
+                how, _ = s.sync(STACK[:i - back])
+            finally:
+                App.removeDocumentObserver(built)
+            name = f"undo {back} back from {STACK[i - 1]['id']}"
+            check(f"{name}: every object as it was", object_facts(s.doc) == states[i - back], how)
+            check(f"{name}: no step built again", how.startswith("undid") and not built.steps, (how, built.steps))
+            s.sync(STACK[:i])
+            check(f"{name}, and forward again: every object as it was", object_facts(s.doc) == states[i])
+
+    # A step the undone action left with an error is built again: undo puts its shape back, not its error.
+    s.sync(STACK[:6])
+    fillet = next(o for o in s.doc.Objects if o.TypeId == "PartDesign::Fillet")
+    apply = s.model.apply
+
+    def breaking(op):
+        changed = apply(op)
+        fillet.Radius = 500
+        s.doc.recompute()
+        return changed
+    s.model.apply = breaking
+    s.sync(STACK[:6] + STACK[7:8])
+    s.model.apply = apply
+    check("the planted error is there", not fillet.isValid())
+    how, _ = s.sync(STACK[:6])
+    check("undo clears a step's error", how == "undid 1, applied 0" and object_facts(s.doc) == states[6], how)
 finally:
     s.close()
 
