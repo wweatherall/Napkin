@@ -405,7 +405,8 @@ def _find_edge(model, edge, name_now, moved, shape):
                                 unit(along) if line and along.Length > TOL else None)
 
 
-def _made(feat):
+def made(feat):
+    """Whether FreeCAD made a step, and it left a solid."""
     return feat.isValid() and not feat.Shape.isNull() and bool(feat.Shape.Solids)
 
 
@@ -435,7 +436,7 @@ def settle(model, held, last=False):
             continue
         if touched:
             changed += _family(model, body)
-        if all(map(_made, chain)):
+        if all(map(made, chain)):
             held[name] = read(model, body)
     return changed
 
@@ -601,7 +602,7 @@ def _refind_edges(model, body, chain, before, moved, edited):
     for feat, old in zip(chain, before):
         if old.edges and old.base in was:
             prop, base, names = model._edge_link(feat)
-            if not _made(base):
+            if not made(base):
                 if feat.Name in waiting or base.isValid():
                     return touched
                 raise refusal(model, body, base, edited=base.Name == edited)
@@ -617,12 +618,12 @@ def _refind_edges(model, body, chain, before, moved, edited):
                 if feat.Name in waiting:
                     continue
                 raise refusal(model, body, feat, lost=len(lost))
-            if found != now or not _made(feat):
+            if found != now or not made(feat):
                 setattr(feat, prop, (base, found))
                 model.doc.recompute()
                 touched = True
         # FreeCAD can call a rounding made whose own surfaces cross. A fit that let go can leave a pull with nothing in it (H714).
-        if not feat.isValid() or old.edges and not (_made(feat) and feat.Shape.isValid()):
+        if not feat.isValid() or old.edges and not (made(feat) and feat.Shape.isValid()):
             if feat.Name in waiting:
                 return touched
             raise refusal(model, body, feat, edited=feat.Name == edited)

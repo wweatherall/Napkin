@@ -812,11 +812,12 @@ class SolidActions:
             o for o in self.doc.findObjects(Type="Part::Cut")
             if getattr(o, "SSRole", "") == "outside-feature" and not is_outside_edit(o) and o.Tool is not None]
         saved, stood = [], {}
+        bodies = self.bodies() if cuts else {}
         for cut in cuts:
             placed = cut.Tool.Links if cut.Tool.TypeId == "Part::Compound" else [cut.Tool]
             if op["type"] in ("make_unique", "delete", "detach"):       # these move nothing
                 stood.update({o.Name: o.Placement for o in placed if hasattr(o, "SSLocalPlacement")})
-            inside = [b for b, o in self.bodies().items() if self.outside_scope(o) == cut.SSOutsideScope]
+            inside = [b for b, o in bodies.items() if self.outside_scope(o) == cut.SSOutsideScope]
             by = [o.SSTrimBy for o in placed if getattr(o, "SSTrimBy", "")]
             saved.append((cut.Name, cut.Label, cut.SSOp, [(getattr(o, "LinkedObject", None) or o).Name for o in placed], inside,
                           by if len(by) == len(placed) else [],
@@ -832,23 +833,22 @@ class SolidActions:
             if placed is not None and not placed.Placement.isSame(was, 1e-9):
                 placed.SSLocalPlacement = placed.SSLocalPlacement.multiply(placed.Placement.inverse()).multiply(was)
         self.doc.recompute()
+        bodies = self.bodies()
         for name, label, oid, tools, inside, by, reflected in saved:
             cut = self.doc.getObject(name)
             tools = [t for t in map(self.doc.getObject, tools) if t is not None]
             for bid in inside:
-                board = self.bodies().get(bid)
+                board = bodies.get(bid)
                 if board is None or cut is not None and self.outside_scope(board) == cut.SSOutsideScope:
                     continue
-                if by and all(b in self.bodies() for b in by):          # a trim of boards still here: made again (H784)
-                    if any(self._solid_overlap(self.world_shape(self.body(b)), self.world_shape(board)) for b in by):
+                if by and all(b in bodies for b in by):          # a trim of boards still here: made again (H784)
+                    if any(self._solid_overlap(self.world_shape(bodies[b]), self.world_shape(board)) for b in by):
                         self.trim_boards({"id": oid, "targets": [*by, bid], "cutters": len(by)})
-                    continue
-                if reflected is not None:
+                elif reflected is not None:
                     self._trim_keep_shape({"id": oid}, board, reflected, label)
-                    continue
-                hits = [t for t in tools if self._solid_overlap(self._native_world_shape(t), self.world_shape(board))]
-                if hits:
+                elif hits := [t for t in tools if self._solid_overlap(self._native_world_shape(t), self.world_shape(board))]:
                     self._solid_trim_again(board, hits, label, oid)
+                bodies = self.bodies()      # a trim made again may have changed the boards
 
     def _drop_trims_of_nothing(self, names):
         """The copy these trims were on top of is gone (made unique, deleted): so are they, with what only they read."""

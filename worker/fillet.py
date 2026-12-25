@@ -32,6 +32,7 @@ from outside import EDIT, is_outside_edit
 from edge_shapes import _mm, draw_section, shape_of_feature, shape_of_op, straight
 from feature_stack import (BAKED, DRESSUP_TYPES, HOLE, KEPT_LAST, begin_source_edit,
                            finish_source_edit, insertion, board_shape_chain, shape_chain, walk)
+from later_steps import find_face, made
 from naming import bake_stacks, rolled_back
 
 CONTRACTS = [{
@@ -90,10 +91,6 @@ CONTRACTS = [{
     "creates": ["id"],
     "tool": "viewport/tools/fillet_tool.gd",
 }]
-
-def _solid(feat):
-    return feat.isValid() and not feat.Shape.isNull() and bool(feat.Shape.Solids)
-
 
 EDGE_TOL = 0.01         # mm: an edge reference's points come from the window's float mesh
 
@@ -779,7 +776,7 @@ class FilletActions:
                     held = self.hold_blind_holes(c, feat)       # blind holes on this one's face follow it (H632)
                     cut.put(feat, next(iter(sides)))
                     self.doc.recompute()
-                    if not _solid(feat) or c.Tip is None or not _solid(c.Tip):
+                    if not made(feat) or c.Tip is None or not made(c.Tip):
                         raise OpError(cut.unmade(label), about=[bid])
                     self.move_blind_holes(held, feat, label, bid)
                     return
@@ -806,7 +803,7 @@ class FilletActions:
                 add_props(feat, SSOp=op["id"], SSOps=op["id"])
                 self.set_tip(c, feat)
                 self.doc.recompute()
-                if not _solid(feat):
+                if not made(feat):
                     raise OpError(cut.unmade(label), about=[bid])
 
     # ---------------- chamfer (H356, I98) ----------------
@@ -1202,7 +1199,7 @@ class FilletActions:
             pocket.SSStopKind = cut.what
             pocket.SSProfile = cut.kept
             self.doc.recompute()
-            if not _solid(pocket) or not _solid(body.Tip):
+            if not made(pocket) or not made(body.Tip):
                 raise OpError(f"FreeCAD couldn't cut the stopped {cut.what} on {label}", about=[bid])
             changed = []
             self.note_edited(changed, op, bid, body, board)
@@ -1282,11 +1279,10 @@ class FilletActions:
         return json.dumps({"body": ref["body"], "point": list(point), "normal": list(normal)})
 
     def _live_stop(self, saved, boards, fr, origin, along, length, before=None):
-        import later_steps
         import plane_fit
         ref = json.loads(saved)
         target = boards.get(ref["body"])
-        found = later_steps.find_face(self, target, vec(ref["point"]), vec(ref["normal"]), before=before)
+        found = find_face(self, target, vec(ref["point"]), vec(ref["normal"]), before=before)
         if found.status == "gone":
             return None, None, target
         p, n = found.point, found.normal

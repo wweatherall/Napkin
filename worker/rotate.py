@@ -18,6 +18,7 @@ Refused, saying why, and leaving nothing behind (G10): a turn after which a fit 
 from common import OpError, TOL, V, unit, vec
 import FreeCAD as App
 from board_kinds import is_row, mirror_plane_of, mirror_source_of, row_answers, row_host
+from flip import reflection
 
 CONTRACTS = [{
     "type": "rotate",
@@ -286,14 +287,7 @@ class RotateActions:
                 if self.row_slot(obj) is None and source.Name not in names and getattr(source, "SSMirrorOf", None) not in moved:
                     if getattr(source, "SSMirrorOf", ""):
                         raise OpError(f"'{obj.BodyId}' mirrors a board in a row: turn the two together", about=[obj.BodyId])
-                    plane = App.Matrix()
-                    base, normal = mirror_plane_of(obj)
-                    plane.move(base * -1)
-                    flip = App.Matrix(*[(1.0 if i == j else 0.0) - 2 * normal[i] * normal[j] if i < 3 and j < 3
-                                        else float(i == j) for i in range(4) for j in range(4)])
-                    back = App.Matrix()
-                    back.move(base)
-                    plane = back.multiply(flip).multiply(plane)
+                    plane = reflection(*mirror_plane_of(obj))
                     others = {}
                     if getattr(source, "SSRole", "") == "component-part":      # a pair a row repeats: just its original
                         queue.append((source, App.Placement(plane.multiply(own.toMatrix()).multiply(plane))))
