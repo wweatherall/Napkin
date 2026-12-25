@@ -268,17 +268,11 @@ func typed(txt: String) -> void:
 
 
 static func _parse_vector_mm(txt: String) -> Variant:
-	var s := txt.strip_edges()
-	if s.begins_with("[") and s.ends_with("]"):
-		s = s.substr(1, s.length() - 2)
-	var parts := s.split(",")
+	var parts := Units.split_vector(txt)
 	if parts.size() != 3: return null
-	var vals := []
-	for part in parts:
-		var p := part.strip_edges()
+	for p in parts:
 		if not p.is_valid_float(): return null
-		vals.append(float(p))
-	return Vector3(vals[0], vals[1], vals[2])
+	return Vector3(float(parts[0]), float(parts[1]), float(parts[2]))
 
 
 func vcb_label() -> String:

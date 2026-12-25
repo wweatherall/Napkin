@@ -102,15 +102,21 @@ func _init() -> void:
 
 	# --- hide and unhide ---
 	r = make(); s = r[0]; d = r[1]; seen = r[2]
+	var order: Array = []
+	d.sync_started.connect(func(): order.append("sync"))
+	s.say.connect(func(_t): order.append("say"))
 	s.hide_selected()
 	check("hiding nothing says so and adds no op", d.ops.is_empty() and seen["say"].size() == 1)
+	order.clear()
 	s.hover_body = "b2"
 	s.hide_selected()
-	check("an action whose sync is still queued keeps the document busy", d.busy() and d.seq == 0)
-	d.flush_sync()
-	check("H with nothing selected hides the assembly under the cursor",
+	check("H with nothing selected hides the assembly under the cursor and flushes sync before speaking",
 		d.ops.size() == 1 and d.ops[0]["type"] == "hide" and sorted(d.ops[0]["targets"]) == ["b1", "b2"]
-		and d.ops[0]["id"].begins_with("hd1_") and d.seq == 1 and seen["hidden"] == [true])
+		and d.ops[0]["id"].begins_with("hd1_") and d.seq == 1 and seen["hidden"] == [true]
+		and order == ["sync", "say"])
+	var q := make(); var qd = q[1]
+	qd.add_action("hide", {"targets": ["b6"], "hidden": true})
+	check("an action whose sync is still queued keeps the document busy", qd.busy() and qd.seq == 0)
 	check("the hidden set doesn't change until refreshed (main does it as it draws)", s.body_hidden.is_empty())
 	s.refresh_hidden()
 	check("the hidden set follows the ops", s.body_hidden.has("b1") and s.body_hidden.has("b2") and s.is_hidden("b1"))

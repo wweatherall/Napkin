@@ -204,9 +204,28 @@ func _init() -> void:
 	_freecad_agreement()
 	_measure_box_units_lifecycle()
 	_hyphen_style_checks()
+	_vector_input_checks()
 	for n in made: if is_instance_valid(n): n.free()
 	print("UNITS TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
+
+
+func _vector_input_checks() -> void:
+	var MoveTool = load("res://tools/move_tool.gd")
+	check("split_vector reads bracketed and bare 3-vectors with whitespace",
+		Array(Units.split_vector("[10, 20, -30]")) == ["10", "20", "-30"]
+		and Array(Units.split_vector(" 4\" , 2\", 0 ")) == ["4\"", "2\"", "0"])
+	check("split_vector rejects pairs, 4-tuples, and empty entries",
+		Units.split_vector("10, 20").is_empty() and Units.split_vector("[1, 2, 3, 4]").is_empty()
+		and Units.split_vector("[1, , 3]").is_empty())
+	var r := MeasureBox.read("[100, 50, 0]", [{"kind": "length", "vector": true}])
+	check("MeasureBox.read uses split_vector for vector forms",
+		r.as == "lengths" and r.vector and Array(r.texts) == ["100", "50", "0"], r)
+	check("MoveTool._parse_vector_mm parses numeric vectors and rejects non-numeric ones",
+		MoveTool._parse_vector_mm("[10.5, -20, 0]") == Vector3(10.5, -20, 0)
+		and MoveTool._parse_vector_mm("1, 2, 3") == Vector3(1, 2, 3)
+		and MoveTool._parse_vector_mm("[1, two, 3]") == null
+		and MoveTool._parse_vector_mm("1, 2") == null)
 
 
 ## evaluate_length must give FreeCAD's answer whenever it answers (tests/length_cases.json, made by FreeCAD with

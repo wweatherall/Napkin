@@ -396,22 +396,6 @@ func _adopt_typed_unit(raw_txt: String) -> bool:
 	return true
 
 
-static func _split_vector(txt: String) -> PackedStringArray:
-	var s := txt.strip_edges()
-	if s.begins_with("[") and s.ends_with("]"):
-		s = s.substr(1, s.length() - 2)
-	var parts := s.split(",")
-	if parts.size() != 3:
-		return PackedStringArray()
-	var out := PackedStringArray()
-	for part in parts:
-		var p := part.strip_edges()
-		if p.is_empty():
-			return PackedStringArray()
-		out.append(p)
-	return out
-
-
 func _finish_lengths(active, values: Array, suffix: String) -> void:
 	"""Give the tool the lengths typed for it (mm; two make a pair), whoever worked them out, Napkin or FreeCAD. If
 	that finished its action the box keeps them, tidied, for retyping."""
@@ -460,7 +444,7 @@ static func read(txt: String, forms: Array) -> Dictionary:
 			suffix = ",%sd" % angle.get_string(1)
 			txt = bits[0].strip_edges()
 			pair_input = false
-	var vector_parts := _split_vector(txt) if length.get("vector", false) else PackedStringArray()
+	var vector_parts := Units.split_vector(txt) if length.get("vector", false) else PackedStringArray()
 	var vector_input := vector_parts.size() == 3
 	pair_input = pair_input and not vector_input
 	var texts := vector_parts if vector_input else (txt.split(",") if pair_input else PackedStringArray([txt]))

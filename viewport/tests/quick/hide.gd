@@ -43,13 +43,24 @@ func run() -> void:
 	await harness._wait_wave()
 	harness._ok("Edit > Unhide selected", not m.sel.is_hidden(harness.id("b1")) and hidden_json.call().is_empty(), hidden_json.call())
 	await harness._menu("hiddengeom")
-	m.sel.set_selection([harness.id("b1"), harness.id("b2")])
+	var doc = m.doc
+	var sel = m.sel
+	var status = m.status
+	sel.set_selection([harness.id("b1"), harness.id("b2")])
+	doc.test_delay_ms = 500
 	await harness._menu("hide")
+	await harness._frames(2)
+	harness._ok("Hide's status message stays past the end of the frame (not overwritten by catching up)",
+		status.label.text == "Hid 2 boards. Shift+H unhides all", status.label.text)
 	await harness._wait_wave()
-	m.sel.set_selection([])
+	sel.set_selection([])
+	doc.test_delay_ms = 500
 	await harness._key_shift(KEY_H)
+	await harness._frames(2)
+	harness._ok("Shift+H Unhide all's status message stays past the end of the frame",
+		status.label.text == "Unhid 2 boards", status.label.text)
 	await harness._wait_wave()
-	harness._ok("Shift+H unhides all", m.sel.body_hidden.is_empty() and hidden_json.call().is_empty() and node.call(harness.id("b2")).visible, hidden_json.call())
+	harness._ok("Shift+H unhides all", sel.body_hidden.is_empty() and hidden_json.call().is_empty() and node.call(harness.id("b2")).visible, hidden_json.call())
 	m.sel.set_selection([harness.id("b1")]); m.sel.hide_selected()        # (straight calls: _menu drops a repeat within 150 ms)
 	m.sel.set_selection([harness.id("b2")]); m.sel.hide_selected()
 	m.sel.unhide("last")

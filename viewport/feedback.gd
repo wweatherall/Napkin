@@ -10,8 +10,6 @@ extends RefCounted
 ## and session_notes.json to ~/Documents/Napkin/Feedback/<YYYY-MM-DD HHMMSS>/.
 ## Entry points: bind_ui, record_input, record_rejection, open, cancel, send, is_open.
 
-const Tool := preload("res://tools/tool.gd")
-
 const MAX_KEYS := 300
 const MAX_MOUSE := 2048
 const MAX_AGE_MS := 60000
@@ -679,17 +677,7 @@ func _capture_state() -> Dictionary:
 	var tool_id: String = m.tool
 	var active_tool = _tools.get(tool_id)
 	var variant := "" if active_tool == null else str(active_tool.variant())
-	var lock := "free"
-	if active_tool != null:
-		match tool_id:
-			"move", "push", "guide", "line", "arc":
-				lock = Tool.axis_lock_label(active_tool.state)
-			"rect":
-				var label: String = active_tool.lock_label()
-				if label != "": lock = label
-			"rotate":
-				if active_tool.axis_lock >= 0:
-					lock = Tool.AXIS_LOCK_AXES[active_tool.axis_lock] + " axis (locked)"
+	var lock: String = "free" if active_tool == null else active_tool.lock_now()
 	var open_panel := ""
 	if m.properties_panel != null and m.properties_panel.visible:
 		open_panel = "properties"

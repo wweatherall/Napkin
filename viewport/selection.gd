@@ -574,6 +574,7 @@ func _hide_op(targets: Array, hidden: bool) -> void:
 	doc.add_action("hide", {"targets": targets, "hidden": hidden})
 	set_selection(selection.filter(func(b): return not hidden or not targets.has(b)))
 	hidden_changed.emit(true)
+	doc.flush_sync()
 
 
 static func _boards_word(n: int) -> String:

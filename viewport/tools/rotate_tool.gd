@@ -94,6 +94,10 @@ func mode_now() -> Dictionary:
 	return {"mode": "copy" if copy else "rotate"}
 
 
+func lock_now() -> String:
+	return AXIS_LOCK_AXES[axis_lock] + " axis (locked)" if axis_lock >= 0 else "free"
+
+
 func takes() -> Array:
 	return [{"kind": "degrees"}]      # an angle or a copy count, handed over as typed
 

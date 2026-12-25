@@ -1007,16 +1007,25 @@ func forget_op(op: Dictionary, ops: Array, used: Dictionary) -> void:
 			pres.body_tris.erase(op["body"]); pres.body_verts.erase(op["body"]); pres.body_edges.erase(op["body"])
 		var tg: Dictionary = op.get("target", {})
 		if tg.has("region"): _refresh_loop_drafts()
+		var rids := []
 		var rid: String = tg.get("rect", "")
-		if rid != "" and not tg.has("region"):
+		if rid != "" and not tg.has("region"): rids.append(rid)
+		if op["type"] == "loft":
+			for sec in op.get("sections", []):
+				if sec is Dictionary and sec.has("rect"): rids.append(String(sec.rect))
+		elif op["type"] == "sweep":
+			var prof = op.get("profile", {})
+			if prof is Dictionary and prof.has("rect"): rids.append(String(prof.rect))
+		for id in rids:
 			for r in ops:
-				if r["id"] == rid and not used.has(rid):
-					rects.erase(rid)
+				if r["id"] == id and not used.has(id):
+					rects.erase(id)
+					_drawing_edits.erase(id)
 					if r.type == "line": _refresh_saved_outlines(ops, used)
 					else: register_rect(r)
 					break
 		apply_drawing_edits(ops, used)
-		if tg.has("region") or rid != "": _refresh_loop_drafts()
+		if tg.has("region") or not rids.is_empty(): _refresh_loop_drafts()
 
 
 func drop_confirmed_drafts(used: Dictionary) -> void:

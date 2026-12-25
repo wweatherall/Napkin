@@ -124,6 +124,11 @@ func lock_label() -> String:
 	return ""
 
 
+func lock_now() -> String:
+	var label := lock_label()
+	return label if label != "" else "free"
+
+
 func _face_name(face: Dictionary) -> String:
 	var n: Vector3 = face["normal"]
 	var k := n.abs().max_axis_index()

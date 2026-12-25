@@ -202,6 +202,21 @@ static func parse_array_count(txt: String) -> Dictionary:
 	return {"count": maxi(1, int(digits)), "divide": divide}
 
 
+static func split_vector(txt: String) -> PackedStringArray:
+	"""A typed 3D vector (`[x, y, z]` or `x, y, z`) split into its three non-empty trimmed components."""
+	var s := txt.strip_edges()
+	if s.begins_with("[") and s.ends_with("]"):
+		s = s.substr(1, s.length() - 2)
+	var parts := s.split(",")
+	if parts.size() != 3: return PackedStringArray()
+	var out := PackedStringArray()
+	for part in parts:
+		var p := part.strip_edges()
+		if p.is_empty(): return PackedStringArray()
+		out.append(p)
+	return out
+
+
 # ---------- the same answer FreeCAD gives, worked out here ----------
 ## evaluate_length() answers what worker/length_input.py evaluate() would (FreeCAD's expressions: arithmetic,
 ## mixed units, I35's minus), so a typed value never waits for the worker. It ports that file's rewriting step by

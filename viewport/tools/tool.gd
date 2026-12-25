@@ -126,6 +126,12 @@ func mode_now() -> Dictionary:
 	return {}
 
 
+## For bug reports (feedback.gd): the active lock label ("red axis (locked)", "green plane (locked)", ..., or "free").
+func lock_now() -> String:
+	var s = get("state")
+	return axis_lock_label(s) if s is Dictionary else "free"
+
+
 ## A short modifier hint shown beneath this tool's button while active.
 func toolbar_hint() -> String:
 	return ""

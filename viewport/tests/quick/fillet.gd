@@ -119,6 +119,24 @@ func run() -> void:
 	m.menus.pick_variant("fillet", "fillet")
 	await harness._key(KEY_ESCAPE)
 
+	# H833: partial fit (front top+bottom share 18 mm -> 9 mm max, back top has 18 mm): 10 mm rounds back and keeps its status note past the frame
+	var sel = m.sel
+	var doc = m.doc
+	var status = m.status
+	m.set_tool("select")
+	sel.set_parts([
+		{"body": b1, "a": Vector3(0, 0, 18), "b": Vector3(600, 0, 18)},
+		{"body": b1, "a": Vector3(0, 0, 0), "b": Vector3(600, 0, 0)},
+		{"body": b1, "a": Vector3(0, 400, 18), "b": Vector3(600, 400, 18)},
+	], [])
+	await harness._key(KEY_F)
+	doc.test_delay_ms = 500
+	await harness._type("10\n")
+	await harness._frames(2)
+	harness._ok("Fillet's partial-fit status note is not overwritten by FreeCAD catching up",
+		status.label.text.begins_with("Fillet: left out what won't fit."), status.label.text)
+	await harness._wait_wave(); m.undo(); await harness._wait_wave()
+
 	# H356: Chamfer, the tool's second variant
 	await harness._fresh("chamfer", plank)
 	await harness._view(Vector3(300, 200, 0), -20, -45, 1.65)

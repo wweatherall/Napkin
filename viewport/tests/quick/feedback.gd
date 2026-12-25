@@ -361,6 +361,48 @@ func _pull_and_orbit(fb, doc, rig) -> void:
 		and pulls[-2].mode == "separate" and not pulls[-2].flipped
 		and pulls[-1].mode == "join" and pulls[-1].flipped and pulls[-1].mods.has("alt"), pulls.slice(-2))
 	print("H671 bundle ", bundle)
+	_check_tool_locks(fb)
+
+
+func _check_tool_locks(fb) -> void:
+	"""H833: each tool reports its own lock for bug reports, matching the old per-tool names across every tool."""
+	var tools: Dictionary = m.tools
+	var bad := []
+	for tid in tools:
+		m.set_tool(tid)
+		var free_lock: String = str(fb._capture_state().get("lock", ""))
+		if free_lock != "free":
+			bad.append([tid, "free", free_lock])
+		var active = tools[tid]
+		if tid in ["move", "push", "guide", "line", "arc"]:
+			active.state["lock"] = 0
+			active.state["lock_mode"] = "axis"
+			var ax: String = str(fb._capture_state().get("lock", ""))
+			active.state["lock_mode"] = "plane"
+			var pl: String = str(fb._capture_state().get("lock", ""))
+			active.state["lock_mode"] = "perp"
+			var pp: String = str(fb._capture_state().get("lock", ""))
+			if ax != "red axis (locked)" or pl != "green/blue plane (locked)" or pp != "perpendicular (locked)":
+				bad.append([tid, ax, pl, pp])
+			active.reset()
+		elif tid == "rect":
+			active.lock = {"axis": 0}
+			var rx: String = str(fb._capture_state().get("lock", ""))
+			active.lock = {"face": {}}
+			var rf: String = str(fb._capture_state().get("lock", ""))
+			if rx != "red plane (locked)" or rf != "starting plane (locked)":
+				bad.append([tid, rx, rf])
+			active.reset()
+		elif tid == "rotate":
+			active.axis_lock = 2
+			var rz: String = str(fb._capture_state().get("lock", ""))
+			if rz != "blue axis (locked)":
+				bad.append([tid, rz])
+			active.axis_lock = -1
+			active.reset()
+	m.set_tool("select")
+	harness._ok("H833: feedback captures every tool's lock label via tool.lock_now()",
+		tools.size() == 13 and bad.is_empty(), [tools.size(), bad])
 
 
 func _drag_preview(canvas: Control, local_pts: Array) -> void:

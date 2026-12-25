@@ -766,6 +766,7 @@ func _show_siblings(bid: String) -> void:
 
 
 func _say_status(txt: String) -> void:
+	if doc != null: doc.flush_sync()
 	status.note(txt)
 
 

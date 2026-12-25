@@ -82,6 +82,118 @@ func run() -> void:
 	harness._ok("a pull whose drawing was refused meanwhile just ends", doc.ops.size() == before and not push.in_gesture(),
 		[doc.ops.size(), before, push.state])
 
+	await _check_moved_drawings()
+
+
+func _draft_min_x(node: Node3D) -> float:
+	if node == null or not (node is MeshInstance3D): return NAN
+	var mesh: Mesh = (node as MeshInstance3D).mesh
+	if mesh == null: return NAN
+	var box := mesh.get_aabb()
+	return box.position.x * 1000.0
+
+
+func _check_moved_drawings() -> void:
+	"""H833: a moved or turned drawing keeps its place after a refused or undone pull (ground, face, twice, board moved too)."""
+	var doc: Document = m.doc
+	var pres = m.pres
+	var profiles = pres.profiles
+	var draft_layer = pres.draft_layer
+
+	# 1. Ground rect moved once, ground circle moved twice, ground polygon turned — each pulled and refused (and undone).
+	await harness._fresh("reject_moved_ground", [
+		{"id": "r1", "type": "rect", "plane": {"normal": [0, 0, 1], "origin": [0, 0, 0]}, "size": [40, 30]},
+		{"id": "mv1", "type": "move", "targets": ["r1"], "vector": [100, 0, 0]},
+		{"id": "c1", "type": "circle", "plane": {"normal": [0, 0, 1], "origin": [0, 100, 0]}, "radius": 20},
+		{"id": "mv2", "type": "move", "targets": ["c1"], "vector": [60, 0, 0]},
+		{"id": "mv3", "type": "move", "targets": ["c1"], "vector": [50, 0, 0]},
+		{"id": "p1", "type": "polygon", "plane": {"normal": [0, 0, 1], "origin": [0, 200, 0]}, "radius": 25, "sides": 6, "x": [1, 0, 0]},
+		{"id": "rt1", "type": "rotate", "targets": ["p1"], "centre": [50, 200, 0], "axis": [0, 0, 1], "angle": 90},
+	])
+	pres.board_view.rebuild_history_drawings()
+	await harness._view(Vector3(100, 100, 0), 0, -80, 1.2)
+	var r1 := harness.id("r1")
+	var c1 := harness.id("c1")
+	var p1 := harness.id("p1")
+	var p1_pts_before: PackedVector3Array = profiles.rects[p1].pts.duplicate()
+
+	# Refused pull (waveless and animated wave) on moved ground rect
+	var bad_r := doc.add_op("new_board", {"target": {"rect": r1}, "distance": 0, "body": doc.next_id("b")})
+	await harness._wait_confirm()
+	harness._ok("refused pull on moved ground rect keeps its moved draft and pts",
+		doc.op_of(bad_r.id).is_empty() and draft_layer.drafts.has(r1)
+		and profiles.rects[r1].pts[0].is_equal_approx(Vector3(100, 0, 0))
+		and absf(_draft_min_x(draft_layer.drafts[r1]) - 100.0) < 0.1,
+		[profiles.rects.get(r1), _draft_min_x(draft_layer.drafts.get(r1))])
+
+	var wave_bid := doc.next_id("b")
+	var wave_tris: PackedVector3Array = profiles.rects[r1].tris
+	var bad_rw := doc.add_op("new_board", {"target": {"rect": r1}, "distance": 0, "body": wave_bid}, true, {
+		"pieces": [{"tris": wave_tris, "style": "draft", "line_color": Color(0.6, 0.35, 0), "body_id": wave_bid, "replace": false}],
+		"wave": {"origin": Vector3(120, 15, 0), "tris": wave_tris, "is_new": true, "bodies": [wave_bid], "attach": "drafts"}})
+	await harness._wait_wave()
+	harness._ok("animated refused pull on moved ground rect keeps its moved draft and pts",
+		doc.op_of(bad_rw.id).is_empty() and draft_layer.drafts.has(r1)
+		and profiles.rects[r1].pts[0].is_equal_approx(Vector3(100, 0, 0))
+		and absf(_draft_min_x(draft_layer.drafts[r1]) - 100.0) < 0.1,
+		[profiles.rects.get(r1), _draft_min_x(draft_layer.drafts.get(r1))])
+
+	# Refused pull on circle moved twice (60 + 50 = 110, radius 20 -> min x = 90)
+	var bad_c := doc.add_op("new_board", {"target": {"rect": c1}, "distance": 0, "body": doc.next_id("b")})
+	await harness._wait_confirm()
+	harness._ok("refused pull on twice-moved circle keeps both moves",
+		doc.op_of(bad_c.id).is_empty() and draft_layer.drafts.has(c1)
+		and absf(_draft_min_x(draft_layer.drafts[c1]) - 90.0) < 0.1,
+		[_draft_min_x(draft_layer.drafts.get(c1)), profiles.rects.get(c1, {}).get("pts", PackedVector3Array()).slice(0, 2)])
+
+	# Refused pull on turned polygon (rotated 90 deg about (50, 200, 0): centre moves to (50, 150, 0), first corner to (50, 175, 0))
+	var bad_p := doc.add_op("new_board", {"target": {"rect": p1}, "distance": 0, "body": doc.next_id("b")})
+	await harness._wait_confirm()
+	harness._ok("refused pull on turned polygon keeps its rotation",
+		doc.op_of(bad_p.id).is_empty() and draft_layer.drafts.has(p1)
+		and profiles.rects[p1].pts[0].is_equal_approx(p1_pts_before[0])
+		and profiles.rects[p1].pts[0].is_equal_approx(Vector3(50, 175, 0)),
+		[profiles.rects.get(p1, {}).get("pts", PackedVector3Array()).slice(0, 2), p1_pts_before.slice(0, 2)])
+
+	# Undone pull on moved ground rect
+	var ok_r := doc.add_op("new_board", {"target": {"rect": r1}, "distance": 18, "body": doc.next_id("b")})
+	await harness._wait_wave()
+	m.undo()
+	harness._ok("undone pull on moved ground rect restores it at its moved place",
+		doc.op_of(ok_r.id).is_empty() and draft_layer.drafts.has(r1)
+		and profiles.rects[r1].pts[0].is_equal_approx(Vector3(100, 0, 0))
+		and absf(_draft_min_x(draft_layer.drafts[r1]) - 100.0) < 0.1,
+		[profiles.rects.get(r1), _draft_min_x(draft_layer.drafts.get(r1))])
+	await harness._wait_wave()
+
+	# 2. Drawing on a board's face: moved along the face, and moved together with its board.
+	var face_ops := harness._plank(1, Vector3.ZERO, Vector3(200, 120, 18))
+	face_ops.append({"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "point": [20, 20, 18], "normal": [0, 0, 1]}}, "size": [30, 20]})
+	face_ops.append({"id": "mv_face", "type": "move", "targets": ["r2"], "vector": [40, 15, 0]})
+	face_ops.append({"id": "mv_both", "type": "move", "targets": ["b1", "r2"], "vector": [150, 0, 0]})
+	await harness._fresh("reject_moved_face", face_ops)
+	pres.board_view.rebuild_history_drawings()
+	var b1 := harness.id("b1")
+	var r2 := harness.id("r2")
+	var expected_pos := Vector3(210, 35, 18)   # 20 + 40 + 150, 20 + 15, 18
+	var bad_f := doc.add_op("push_pull", {"target": {"rect": r2}, "distance": 0})
+	await harness._wait_confirm()
+	harness._ok("refused pull on face drawing whose board also moved keeps its place and owner",
+		doc.op_of(bad_f.id).is_empty() and draft_layer.drafts.has(r2)
+		and profiles.rects[r2].on == b1 and profiles.rects[r2].pts[0].is_equal_approx(expected_pos)
+		and absf(_draft_min_x(draft_layer.drafts[r2]) - 210.0) < 0.1,
+		[profiles.rects.get(r2), _draft_min_x(draft_layer.drafts.get(r2))])
+
+	var ok_f := doc.add_op("push_pull", {"target": {"rect": r2}, "distance": -6})
+	await harness._wait_wave()
+	m.undo()
+	harness._ok("undone pull on face drawing whose board also moved keeps its place and owner",
+		doc.op_of(ok_f.id).is_empty() and draft_layer.drafts.has(r2)
+		and profiles.rects[r2].on == b1 and profiles.rects[r2].pts[0].is_equal_approx(expected_pos)
+		and absf(_draft_min_x(draft_layer.drafts[r2]) - 210.0) < 0.1,
+		[profiles.rects.get(r2), _draft_min_x(draft_layer.drafts.get(r2))])
+	await harness._wait_wave()
+
 
 func _check_headless() -> void:
 	var hdoc := Document.new()
