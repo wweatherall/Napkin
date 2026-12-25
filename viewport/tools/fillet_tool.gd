@@ -23,11 +23,11 @@ extends "res://tools/tool.gd"
 ## Context-only (A40). Entry points: Tool event methods, rows (tests), remove_row, hover_row.
 
 const Library := preload("res://profile_library.gd")
-const TOOL := {"id": "fillet", "label": "Fillet", "tip": "Fillet (F)", "key": KEY_F, "order": 42}   # the toolbar, the Tools menu and the key (tool_registry.gd)
+const TOOL := {"id": "fillet", "label": "Fillet", "key": KEY_F, "order": 42}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 
 const VARIANTS := [
-	{"id": "fillet", "label": "Fillet", "keys": "F", "icon": "fillet"},
-	{"id": "chamfer", "label": "Chamfer", "keys": "F, F", "icon": "chamfer"},
+	{"id": "fillet", "label": "Fillet", "keys": "{key}", "icon": "fillet"},
+	{"id": "chamfer", "label": "Chamfer", "keys": "{key}, {key}", "icon": "chamfer"},
 	{"id": "profile_cut", "label": "Profile cut", "keys": "menu", "icon": "profile_cut"},
 	{"id": "profile_add", "label": "Profile add", "keys": "menu", "icon": "profile_add"},
 ]   # T290, H356, H361: the toolbar arrow and the Tools submenu
@@ -174,7 +174,7 @@ func set_variant(id: String) -> void:
 
 
 func toolbar_hint() -> String:
-	return "F = %s" % ("Fillet" if chamfer or profiling() else "Chamfer")
+	return "%s = %s" % [LeftHand.key_of(TOOL), "Fillet" if chamfer or profiling() else "Chamfer"]
 
 
 func keys_now() -> Dictionary:

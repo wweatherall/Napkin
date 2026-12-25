@@ -9,7 +9,7 @@ extends "res://tools/tool.gd"
 ##
 ## Uses the tool context and pure geometry helpers. Entry point: commit_turn. The op is `rotate` (worker/rotate.py).
 
-const TOOL := {"id": "rotate", "label": "Rotate", "tip": "Rotate (Q)", "key": KEY_Q, "order": 52, "show_links": true}   # tool_registry.gd
+const TOOL := {"id": "rotate", "label": "Rotate", "key": KEY_Q, "order": 52, "show_links": true}   # tool_registry.gd
 
 const Profiles := preload("res://profiles.gd")
 
@@ -52,12 +52,12 @@ func mode_badge() -> String:
 
 func hint() -> String:
 	var axis: String = "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]
-	var row := "Q = turn %s, " % ("only this one" if each else "every copy") if _in_row() and not copy else ""
+	var row := "%s = turn %s, " % [LeftHand.key_of(TOOL), "only this one" if each else "every copy"] if _in_row() and not copy else ""
 	return "Rotate: click the centre, click the start, then click or type an angle. %sTab/arrows = axis (%s), Option = copy, Shift = no 15° snap" % [row, axis]
 
 
 func toolbar_hint() -> String:
-	var row := "Q = %s    " % ("[every copy]" if each else "every copy") if _in_row() and not copy else ""
+	var row := "%s = %s    " % [LeftHand.key_of(TOOL), "[every copy]" if each else "every copy"] if _in_row() and not copy else ""
 	return row + "Option = %s    Tab/arrows = axis (%s)" % ["[Copy]" if copy else "copy", "face" if axis_lock < 0 else AXIS_NAMES[axis_lock]]
 
 

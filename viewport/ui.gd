@@ -17,6 +17,7 @@ const PropertyPanel := preload("res://property_panel.gd")
 const MeasureBox := preload("res://measure_box.gd")
 const Keys := preload("res://keys.gd")
 const LeftHand := preload("res://left_hand.gd")
+const Commands := preload("res://commands.gd")
 const KeyOverlay := preload("res://key_overlay.gd")
 
 var m                                # main.gd: scene, tool registry and commands
@@ -48,11 +49,6 @@ const PAPER_ID := 100               # the export menu's paper items' ids: PAPER_
 var _export_pulse: Tween
 var export_button: Button        # Export (H507): the last pick is its face; D still makes the drawing
 var export_arrow: Button
-const SOLID_TIPS := {
-	"Union": "Union: join the selected boards into one",
-	"Subtract": "Subtract: cut the other boards out of the first picked (the cutter)",
-	"Intersect": "Intersect: keep only where the selected boards overlap",
-	"Trim": "Trim: earlier picks cut the last board or group. Box-select to choose sides."}
 var _pick_list: PanelContainer      # a tool's list of picks at the top of the view (Fillet's, I94)
 var _pick_rows: VBoxContainer
 var _profile_strip: PanelContainer  # Profile cut / add's presets and custom profiles (H361)
@@ -190,12 +186,11 @@ func icon_for(id: String, on_bench := false) -> Texture2D:
 
 
 func set_button_face(b: Button, id: String, label: String, tip: String) -> void:
-	"""An icon button (text label if the icon is missing); the tooltip keeps the name and key. The label stays in
-	the button's meta so tests can read what it stands for."""
+	"""An icon button (text label if the icon is missing). The label stays in the button's meta so tests can read what
+	it stands for."""
 	b.set_meta("label", label)
 	b.set_meta("icon_id", id)
-	b.set_meta("tip", tip)
-	b.tooltip_text = LeftHand.rekey(tip)
+	b.tooltip_text = tip
 	if not _icon_buttons.has(b): _icon_buttons.append(b)
 	var icon := icon_for(id)
 	if icon == null:
@@ -205,6 +200,13 @@ func set_button_face(b: Button, id: String, label: String, tip: String) -> void:
 	b.icon = icon
 	b.add_theme_constant_override("icon_max_width", _icon_width(b))
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func wear(b: Button, entry: Dictionary, label := "") -> void:
+	"""Make b the button of a tool or a command (commands.gd): its icon, and a tooltip that names the key that works now
+	(update_tool_tips)."""
+	b.set_meta("entry", entry)
+	set_button_face(b, entry.get("icon", entry["id"]), label if label != "" else Commands.named(entry), Commands.tip(entry))
 
 
 func _icon_width(b: Button) -> int:
@@ -246,7 +248,7 @@ func open_variant_menu(tool_id: String) -> void:
 	var current: String = m.tools[tool_id].variant()
 	var i := 0
 	for v in m.tool_info[tool_id]["variants"]:
-		menu.add_icon_check_item(icon_for(v["icon"]), "%s    %s" % [v["label"], LeftHand.rekey(v["keys"])], i)
+		menu.add_icon_check_item(icon_for(v["icon"]), Commands.variant_named(m.tool_info[tool_id], v, "%s    %s"), i)
 		menu.set_item_checked(i, v["id"] == current)
 		menu.set_item_metadata(i, v["id"])
 		i += 1
@@ -280,13 +282,9 @@ func sync_variant_faces() -> void:
 			b.add_theme_constant_override("icon_max_width", _icon_width(b))
 
 
-func _solid_id(kind: String) -> String:
-	return "solid_" + kind.to_lower()
-
-
 func _make_solid_group(row: Control) -> Control:
 	"""The Solid button and its arrow (H355), after the tool segments: the button repeats the last operation on the
-	selection, the arrow's menu (the menu bar's SOLID_TOOLS list) runs one at once and becomes the button's face."""
+	selection, the arrow's menu (the menu bar's Solid Tools) runs one at once and becomes the button's face."""
 	var group := HBoxContainer.new()
 	group.add_theme_constant_override("separation", 0)
 	solid_button = Button.new()
@@ -309,10 +307,9 @@ func _make_solid_group(row: Control) -> Control:
 
 func sync_solid_face() -> void:
 	var kind: String = m.menus.solid_last
-	var tip: String = SOLID_TIPS[kind]
+	wear(solid_button, Commands.find("solid:" + kind.to_lower()), "Solid: " + kind)
 	if LeftHand.keys_enabled:
-		tip += " (%s; hold it for every kind)" % LeftHand.key_label_for_action("solid")
-	set_button_face(solid_button, _solid_id(kind), "Solid: " + kind, tip)
+		solid_button.tooltip_text += " (%s; hold it for every kind)" % LeftHand.key_of({"id": "solid"})
 
 
 func update_solid_button(ready: bool) -> void:
@@ -328,11 +325,11 @@ func open_solid_menu(at := Vector2i(-1, -1)) -> void:
 	menu.clear()
 	var ready: bool = m.menus.solid_ready()
 	var i := 0
-	for kind in m.menus.SOLID_TOOLS:
-		menu.add_icon_check_item(icon_for(_solid_id(kind)), kind, i)
-		menu.set_item_checked(i, kind == m.menus.solid_last)
+	for kind in Commands.listed("Solid Tools"):
+		menu.add_icon_check_item(icon_for(kind["icon"]), kind["label"], i)
+		menu.set_item_checked(i, kind["label"] == m.menus.solid_last)
 		menu.set_item_disabled(i, not ready)
-		menu.set_item_tooltip(i, SOLID_TIPS[kind])
+		menu.set_item_tooltip(i, kind["tip"])
 		i += 1
 	menu.reset_size()
 	menu.allow_search = at.x < 0          # opened by holding a key, that key's repeats would search the list
@@ -341,7 +338,7 @@ func open_solid_menu(at := Vector2i(-1, -1)) -> void:
 
 
 func pick_solid(index: int) -> void:
-	m.menus.run_solid(m.menus.SOLID_TOOLS[index])
+	m.menus.run_solid(Commands.listed("Solid Tools")[index]["label"])
 
 
 func _make_group_button(row: Control) -> Control:
@@ -352,7 +349,7 @@ func _make_group_button(row: Control) -> Control:
 	group_button = Button.new()
 	group_button.theme_type_variation = "ToolbarButton"
 	group_button.focus_mode = Control.FOCUS_NONE
-	set_button_face(group_button, "group", "Group (⌘G)", "Group selected boards (⌘G)")
+	wear(group_button, Commands.find("assemble"))
 	group_button.pressed.connect(run_menu.bind("assemble"))
 	group.add_child(group_button)
 	group_arrow = Button.new()
@@ -369,8 +366,8 @@ func _make_group_button(row: Control) -> Control:
 
 func update_group_button(state: Dictionary) -> void:
 	if group_button == null: return
-	group_button.disabled = state.get("disabled", false)
-	group_button.tooltip_text = state.get("tooltip", "Group selected boards (⌘G)")
+	group_button.disabled = state["disabled"]
+	group_button.tooltip_text = state["tooltip"]
 
 
 func open_group_menu() -> void:
@@ -415,8 +412,8 @@ func _make_export_button(row: Control) -> Control:
 
 
 func sync_export_face() -> void:
-	var item: Dictionary = m.menus.export_item(m.menus.export_last)
-	set_button_face(export_button, item["icon"], "Export: " + item["name"], item["tip"])
+	var item := Commands.find(m.menus.export_last)
+	wear(export_button, item, "Export: " + item["label"])
 
 
 func show_export_working(on: bool) -> void:
@@ -457,13 +454,13 @@ func open_export_menu() -> void:
 	var items: Array = m.menus.export_menu_items()
 	for i in items.size():
 		var item: Dictionary = items[i]
-		if item["icon"] != "" and not item["disabled"]:
+		if not item["disabled"]:
 			menu.add_icon_check_item(icon_for(item["icon"]), item["label"], i)
 		else:
 			menu.add_check_item(item["label"], i)
 		menu.set_item_checked(i, item["tag"] == m.menus.export_last)
 		menu.set_item_disabled(i, item["disabled"])
-		menu.set_item_tooltip(i, LeftHand.rekey(item["tooltip"]))
+		menu.set_item_tooltip(i, item["tooltip"])
 	menu.add_separator()
 	var papers: Array = m.menus.paper_items()
 	for k in papers.size():
@@ -492,17 +489,18 @@ func _segments(items: Array, toggles: bool) -> PanelContainer:
 	row.add_theme_constant_override("separation", 2)
 	track.add_child(row)
 	var group := ButtonGroup.new()
-	for it in items:
+	for entry in items:
+		var id: String = entry["id"]
 		var b := Button.new()
-		set_button_face(b, it[1], it[0], it[2])
+		wear(b, entry)
 		b.theme_type_variation = "Segment"
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		if not toggles: b.button_group = group
-		b.pressed.connect(m.menus.run.bind(it[1]))
+		b.pressed.connect(m.menus.run.bind(id))
 		row.add_child(b)
-		(_toggle_buttons if toggles else tool_buttons)[it[1]] = b
-		if not toggles and not m.tool_info[it[1]]["variants"].is_empty(): row.add_child(_variant_arrow(it[1]))
+		(_toggle_buttons if toggles else tool_buttons)[id] = b
+		if not toggles and not m.tool_info[id]["variants"].is_empty(): row.add_child(_variant_arrow(id))
 	return track
 
 
@@ -880,29 +878,24 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	_toolbar_overflow.visible = false
 	_toolbar_stack.add_child(_toolbar_overflow)
 	var row := _toolbar_row
-	var registry := preload("res://tool_registry.gd")
-	_tools_track = _segments(m.tool_list.map(func(t): return [registry.menu_label(t), t["id"], t["tip"]]), false)
+	_tools_track = _segments(m.tool_list, false)
 	row.add_child(_tools_track)
 	_toolbar_trailing.clear()
 	_toolbar_trailing.append(_make_solid_group(row))
 	_toolbar_trailing.append(_make_group_button(row))
-	var command := func(label: String, tag: String, key: String, tip := "") -> Array:
-		var suffix := " (%s)" % key
-		return [label + suffix, tag, (label if tip.is_empty() else tip) + suffix]
-	for spec in [command.call("Undo", "undo", "⌘Z"), command.call("Redo", "redo", "⇧⌘Z")]:
+	for id in ["undo", "redo"]:
 		var b := Button.new()
 		b.theme_type_variation = "ToolbarButton"
-		set_button_face(b, spec[1], spec[0], spec[2])
+		wear(b, Commands.find(id))
 		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(run_menu.bind(spec[1]))
+		b.pressed.connect(run_menu.bind(id))
 		row.add_child(b)
 		_toolbar_trailing.append(b)
 	_toolbar_trailing.append(_make_export_button(row))
 	var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(gap)
 	_toolbar_trailing.append(gap)
-	var toggles_track := _segments([command.call("Grid snap", "grid", "G", "Snap to the grid lines you can see"),
-			command.call("New board", "newboard", "B", "Pushing a profile drawn on a face makes a separate board")], true)
+	var toggles_track := _segments([Commands.find("grid"), Commands.find("newboard")], true)
 	row.add_child(toggles_track)
 	_toolbar_trailing.append(toggles_track)
 	var properties_button := Button.new()
@@ -916,7 +909,7 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 	_toolbar_trailing.append(properties_button)
 	var feedback_button := Button.new()
 	feedback_button.theme_type_variation = "ToolbarButton"
-	set_button_face(feedback_button, "feedback", "Feedback", "Send feedback (⌘⇧F)")
+	wear(feedback_button, Commands.find("feedback"), "Feedback")
 	feedback_button.focus_mode = Control.FOCUS_NONE
 	feedback_button.pressed.connect(func():
 		close_popups()
@@ -1103,10 +1096,10 @@ func update_tool_tips() -> void:
 	"""The toolbar's tooltips name the keys that work now: again when the left-hand mode or the keyboard layout changes."""
 	if m == null: return
 	for b in _icon_buttons:
-		if is_instance_valid(b): b.tooltip_text = LeftHand.rekey(b.get_meta("tip", ""))
-	for id in tool_buttons:
-		if m.tool_info.has(id): tool_buttons[id].tooltip_text = LeftHand.tool_tip(m.tool_info[id])
-	if solid_button != null and m.menus != null: sync_solid_face()
+		if is_instance_valid(b) and b.has_meta("entry"): b.tooltip_text = Commands.tip(b.get_meta("entry"))
+	if solid_button != null and m.menus != null:         # these two say more than their name and key
+		sync_solid_face()
+		update_group_button(m.menus.group_button_state())
 
 
 func bind_level_trail(trail: Control) -> void:

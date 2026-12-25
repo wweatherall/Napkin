@@ -395,7 +395,7 @@ func _view_menu_pick(tag: String) -> bool:
 	if menu == null or not menu.visible: return false
 	for i in menu.item_count:
 		var id := menu.get_item_id(i)
-		if id >= 0 and id < m.menus.VIEW_MENU.size() and m.menus.VIEW_MENU[id].size() > 1 and m.menus.VIEW_MENU[id][1] == tag and not menu.is_item_disabled(i):
+		if str(menu.get_item_metadata(i)) == tag and not menu.is_item_disabled(i):
 			menu.hide()
 			await harness._menu_settle()
 			menu.id_pressed.emit(id)
@@ -479,13 +479,13 @@ func _view_menu_state(tag: String) -> Dictionary:
 	if menu == null or not menu.visible: return {"found": false}
 	for i in menu.item_count:
 		var id := menu.get_item_id(i)
-		if id >= 0 and id < m.menus.VIEW_MENU.size() and m.menus.VIEW_MENU[id].size() > 1 and m.menus.VIEW_MENU[id][1] == tag:
+		if str(menu.get_item_metadata(i)) == tag:
 			return {"found": true, "disabled": menu.is_item_disabled(i), "text": menu.get_item_text(i), "tooltip": menu.get_item_tooltip(i), "id": id}
 	return {"found": false}
 
 
 func _context_menu_group_ungroup() -> void:
-	# H779: Group and Ungroup in the view's right-click menu, reusing GROUP_ACTIONS labels and G10 block reasons.
+	# H779: Group and Ungroup in the view's right-click menu, with their names and G10 reasons from commands.gd.
 	await harness._fresh("view_menu_group", harness._plank(1, Vector3.ZERO, Vector3(100, 50, 18)) + harness._plank(2, Vector3(200, 0, 0), Vector3(100, 50, 18)))
 	var b1 := harness.id("b1")
 	var b2 := harness.id("b2")

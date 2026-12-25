@@ -3,6 +3,7 @@ extends RefCounted
 ## Every test sets LeftHand mode and layout explicitly (never reads user preferences or host layout, P113).
 
 const LeftHand := preload("res://left_hand.gd")
+const Commands := preload("res://commands.gd")
 const Geo := preload("res://tool_geometry.gd")
 const Harness := preload("res://tests/harness.gd")
 const Preferences := preload("res://preferences.gd")
@@ -523,7 +524,7 @@ func t_tap_and_hold() -> void:
 	_ok("t_tap_and_hold: releasing after a hold cuts nothing", log.is_empty(), str(log))
 	_unlog_menu()
 	m.sel.set_selection(["b1", "b2"])
-	var idx: int = m.menus.SOLID_TOOLS.find("Subtract")
+	var idx: int = Commands.listed("Solid Tools").find(Commands.find("solid:subtract"))
 	var ops_before: int = m.doc.ops.size()
 	m.ui.pick_solid(idx)
 	_ok("t_tap_and_hold: a pick runs it and makes it the last used", m.menus.solid_last == "Subtract" and m.doc.ops.size() > ops_before, "%s %d/%d" % [m.menus.solid_last, ops_before, m.doc.ops.size()])
@@ -533,7 +534,7 @@ func t_tap_and_hold() -> void:
 	log = _log_menu()
 	_send(KEY_T, KEY_T, true, "T", true)
 	_send(KEY_T, KEY_T, false)
-	_ok("t_tap_and_hold: Shift+T is Turn grain, not a Boolean", log.is_empty() and m.keys._hold_phys == KEY_NONE, str(log))
+	_ok("t_tap_and_hold: Shift+T is Turn grain, not a Boolean", log == ["turn_grain"] and m.keys._hold_phys == KEY_NONE, str(log))
 	_unlog_menu()
 
 
@@ -638,21 +639,30 @@ func locked_axis_is_outlined() -> void:
 	m.set_tool("select")
 
 
+func _name(id: String) -> String:
+	return Commands.named(Commands.find(id))
+
+
 func hints_and_tips_name_the_keys() -> void:
 	_enable_lh(true, LeftHand.DVORAK_LABELS)
 	var hint: String = m._hint_of("move")
 	_ok("hints_and_tips: the hint names , A O E, not WASD", ", A O E" in hint and not "WASD" in hint, hint)
 	_ok("hints_and_tips: Move's mirror says ' again", "' again" in hint and not "M again" in hint, hint)
-	_ok("hints_and_tips: Rotate's row key is its place", "X = " in LeftHand.rekey("Q = turn every copy"), LeftHand.rekey("Q = turn every copy"))
-	var paint: Dictionary = m.tool_info["paint"]
-	_ok("hints_and_tips: a tip keeps what it said beyond the name", "pick the wood" in LeftHand.tool_tip(paint), LeftHand.tool_tip(paint))
-	_ok("hints_and_tips: Hole's tip names its key", "(U)" in LeftHand.tool_tip(m.tool_info["hole"]), LeftHand.tool_tip(m.tool_info["hole"]))
-	_ok("hints_and_tips: Hide says Q on Dvorak", LeftHand.rekey("Hide (H)") == "Hide (Q)", LeftHand.rekey("Hide (H)"))
-	_ok("hints_and_tips: Unhide all says Shift+Q", LeftHand.rekey("Unhide all (Shift+H)") == "Unhide all (Shift+Q)")
-	_ok("hints_and_tips: Zoom to fit says Shift+;", LeftHand.rekey("Zoom to fit (Shift+Z)") == "Zoom to fit (Shift+;)")
+	var rotate: Dictionary = m.tool_info["rotate"]
+	_ok("hints_and_tips: Rotate's row key is its place", LeftHand.key_of(rotate) == "X", LeftHand.key_of(rotate))
+	_ok("hints_and_tips: a tip keeps what it said beyond the name", "pick the wood" in m.ui.tool_buttons["paint"].tooltip_text, m.ui.tool_buttons["paint"].tooltip_text)
+	_ok("hints_and_tips: Hole's tip names its key", "(U)" in m.ui.tool_buttons["hole"].tooltip_text, m.ui.tool_buttons["hole"].tooltip_text)
+	_ok("hints_and_tips: Hide says Q on Dvorak", _name("hide") == "Hide (Q)", _name("hide"))
+	_ok("hints_and_tips: Unhide all says Shift+Q", _name("unhide_all") == "Unhide all (Shift+Q)", _name("unhide_all"))
+	_ok("hints_and_tips: Zoom to fit says Shift+;", _name("zoom_fit") == "Zoom to fit (Shift+;)", _name("zoom_fit"))
+	_ok("hints_and_tips: a letter that is now another place's names nothing (U is Hole)", _name("unique") == "Make unique", _name("unique"))
+	_ok("hints_and_tips: ⌘ goes by letter", _name("undo") == "Undo (⌘Z)" and _name("ungroup") == "Ungroup (⇧⌘G)", _name("ungroup"))
+	LeftHand.set_layout_override(LeftHand.QWERTY_LABELS)
+	_ok("hints_and_tips: Arc's menu item promises no A, which flies", Commands.named(m.tool_info["arc"]) == "Arc"
+		and Commands.variant_named(m.tool_info["arc"], m.tool_info["arc"]["variants"][1]) == "Centre Arc", Commands.named(m.tool_info["arc"]))
 	_ok("hints_and_tips: the Boolean button names Y", "(Y;" in m.ui.solid_button.tooltip_text, m.ui.solid_button.tooltip_text)
 	_enable_lh(false)
-	_ok("hints_and_tips: off, today's text again", LeftHand.rekey("Hide (H)") == "Hide (H)" and "WASD" not in m._hint_of("move") and "M again" in m._hint_of("move"))
+	_ok("hints_and_tips: off, today's text again", _name("hide") == "Hide (H)" and "WASD" not in m._hint_of("move") and "M again" in m._hint_of("move"))
 
 
 func overlay_is_the_mockup() -> void:

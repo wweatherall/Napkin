@@ -5,10 +5,10 @@ extends "res://tools/tool.gd"
 ## Entry points: TOOL, commit.
 const Profiles := preload("res://profiles.gd")
 const TiltPlane := preload("res://tilt_plane.gd")
-const TOOL := {"id": "line", "label": "Line", "tip": "Line (L)", "key": KEY_L, "order": 37, "show_links": true}
+const TOOL := {"id": "line", "label": "Line", "key": KEY_L, "order": 37, "show_links": true}
 const VARIANTS := [
-	{"id": "line", "label": "Line", "keys": "L", "icon": "line"},
-	{"id": "curve", "label": "Curve", "keys": "L, L", "icon": "curve"},
+	{"id": "line", "label": "Line", "keys": "{key}", "icon": "line"},
+	{"id": "curve", "label": "Curve", "keys": "{key}, {key}", "icon": "curve"},
 ]   # H363: Curve is FreeCAD Sketcher's cubic B-spline by control points
 
 const POINT_SNAPS := ["endpoint", "midpoint", "on edge"]
@@ -31,7 +31,7 @@ func set_variant(id: String) -> void:
 	ctx.ui.refresh_measurements()
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 
-func toolbar_hint() -> String: return tilt.toolbar_hint("L = %s" % ("Line" if curve else "Curve"))
+func toolbar_hint() -> String: return tilt.toolbar_hint("%s = %s" % [LeftHand.key_of(TOOL), "Line" if curve else "Curve"])
 
 func tip() -> String:
 	if curve and state.get("closing", false): return "Click to close"
@@ -74,7 +74,7 @@ func typed_raw() -> bool: return tilt.is_tilting()
 func accepts(ch: String) -> bool:
 	return (super.accepts(ch) or ch == "°") if tilt.is_tilting() else super.accepts(ch)
 func hint() -> String:
-	var base := "Curve: click control points; Return or double-click finishes, click the start to close, Esc cancels; L for Line" if curve \
+	var base := "Curve: click control points; Return or double-click finishes, click the start to close, Esc cancels; %s for Line" % LeftHand.key_of(TOOL) if curve \
 		else "Line: click points to chain lines, click the start to close; Esc ends; drag for one line; %s" % AXIS_LOCK_HINT
 	return tilt.hint(base)
 func vcb_label() -> String: return tilt.vcb_label("Length")

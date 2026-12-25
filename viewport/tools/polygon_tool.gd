@@ -8,7 +8,7 @@ const TiltPlane := preload("res://tilt_plane.gd")
 ## `Ns` sets the sides (kept while the window is open); draft through `ctx.model.polygon_geometry`.
 ## Entry points: TOOL, commit_polygon, set_sides, accepts_idle.
 
-const TOOL := {"id": "polygon", "label": "Polygon", "tip": "Polygon", "key": KEY_NONE, "order": 36, "show_links": true}
+const TOOL := {"id": "polygon", "label": "Polygon", "key": KEY_NONE, "order": 36, "show_links": true}
 const DEFAULT_SIDES := 6
 static var MIN_SIDES: int:
 	get: return Units.shared_facts().get("polygon_sides", {}).get("min", 0)

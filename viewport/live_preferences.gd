@@ -1,6 +1,6 @@
 extends RefCounted
 ## Live preferences (I63, T111): loads, watches and applies user://preferences.json to live tunables and default units.
-## `m.live_prefs`; main forwards `PREFERENCES_PATH`, `PREFERENCES_KEY`; tests use `m.live_prefs.preferences_path`, `.prefs`, `._prefs_timer`,
+## `m.live_prefs`; main forwards `PREFERENCES_PATH`; tests use `m.live_prefs.preferences_path`, `.prefs`, `._prefs_timer`,
 ## `_init_preferences`, `_start_preferences`, `_apply_preferences`, and `_open_preferences` so menus and tests don't change.
 ## The Preferences window (H700, preferences_window.gd) opens from _open_preferences; it writes through write_preference,
 ## which edits one key of preferences.json and applies the file at once. open_file opens the raw file (its button).
@@ -19,7 +19,6 @@ const LeftHand := preload("res://left_hand.gd")
 const Light := preload("res://light.gd")
 
 const PREFERENCES_PATH := "user://preferences.json"
-const PREFERENCES_KEY := KEY_MASK_META | KEY_COMMA
 
 var m                               # main.gd: test_mode, doc, measure, camera_rig, add_child, _say_status
 var preferences_path := PREFERENCES_PATH

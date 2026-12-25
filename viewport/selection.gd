@@ -22,6 +22,9 @@ signal hidden_changed(by_op: bool)  # the hidden set or View > Hidden geometry c
 signal links_changed                # a board left its family or array (the sibling highlight is out of date)
 signal say(txt: String)             # a status-bar message
 
+const Commands := preload("res://commands.gd")
+const LeftHand := preload("res://left_hand.gd")
+
 var doc                             # document.gd: ops, counters, sync()
 var drawing_owner: Callable = func(_id): return null
 var has_board: Callable = func(_b): return true   # is this board in the model (confirmed or drafted)
@@ -585,7 +588,7 @@ func hide_selected() -> void:
 	if ids.is_empty():
 		say.emit("Select the boards to hide first (Select tool)"); return
 	_hide_op(ids, true)
-	say.emit("Hid %s. Shift+H unhides all" % _boards_word(ids.size()))
+	say.emit("Hid %s. %s unhides all" % [_boards_word(ids.size()), LeftHand.key_of(Commands.find("unhide_all"))])
 
 
 func unhide(which: String) -> void:

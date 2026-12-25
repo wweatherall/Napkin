@@ -1,0 +1,52 @@
+[AZERTY, Dvorak, QWERTY, off] menu bar
+   was Sweep along a path () | key  |  | 
+   now Sweep along a path | key  |  | 
+[AZERTY, Dvorak, QWERTY, off] menu bar
+   was To a point () | key  |  | 
+   now To a point | key  |  | 
+[Dvorak, off] toolbar
+   was newboard | New board (B) | Pushing a profile drawn on a face makes a separate board (B)
+   now newboard | New board on faces (B) | Pushing a profile drawn on a face makes a separate board (B)
+[AZERTY, Dvorak, QWERTY, off] toolbar
+   was feedback | Feedback | Send feedback (⌘⇧F)
+   now feedback | Feedback | Send feedback (⇧⌘F)
+[AZERTY, Dvorak, QWERTY, off] variants push
+   was Sweep along a path     |  | 
+   now Sweep along a path |  | 
+[AZERTY, Dvorak, QWERTY, off] variants push
+   was To a point     |  | 
+   now To a point |  | 
+[AZERTY, Dvorak, QWERTY, off] toolbar
+   was group | Group (⌘G) | Group selected boards (⌘G)
+   now group | Group (⌘G) | Group the selected boards (⌘G)
+[AZERTY, Dvorak, QWERTY, off] presses alt shift T
+   was tool guide
+   now turn_grain
+[AZERTY, Dvorak, QWERTY, off] presses alt shift Z
+   was None
+   now zoom_fit
+[AZERTY, Dvorak, QWERTY, off] presses cmd shift T
+   was tool guide
+   now turn_grain
+[AZERTY, QWERTY] export list
+   was Drawing and cut list    D | ticked | Drawing and cut list
+   now Drawing and cut list | ticked | Drawing and cut list
+[AZERTY, Dvorak, QWERTY] menu bar
+   was 2-Point Arc (A) | key  | ticked | 
+   now 2-Point Arc | key  | ticked | 
+[AZERTY, Dvorak, QWERTY] menu bar
+   was Centre Arc (A, A) | key  |  | 
+   now Centre Arc | key  |  | 
+[AZERTY, QWERTY] toolbar
+   was newboard | New board (B) | Pushing a profile drawn on a face makes a separate board
+   now newboard | New board on faces (B) | Pushing a profile drawn on a face makes a separate board
+[AZERTY, Dvorak, QWERTY] variants arc
+   was 2-Point Arc    A | ticked | 
+   now 2-Point Arc | ticked | 
+[AZERTY, Dvorak, QWERTY] variants arc
+   was Centre Arc    A, A |  | 
+   now Centre Arc |  | 
+[Dvorak] menu bar
+   was Turn grain 90° (⇧T) | key  |  | 
+   now Turn grain 90° (⇧Y) | key  |  | 
+3890 lines compared; 17 different

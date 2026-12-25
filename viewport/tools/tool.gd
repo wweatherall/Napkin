@@ -13,6 +13,7 @@ const Geo := preload("res://tool_geometry.gd")
 const Units := preload("res://units.gd")
 const Inference := preload("res://inference.gd")
 const Palette := preload("res://palette.gd")
+const LeftHand := preload("res://left_hand.gd")     # key_of(TOOL): this tool's key as it is now, for its hints
 # Independent policies (T33): pointer intent, native model resolution, and text only.
 const ACCIDENTAL_DRAG_MM := 0.5
 static var GEOMETRY_TOLERANCE_MM: float:

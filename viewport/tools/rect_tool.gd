@@ -17,10 +17,10 @@ const TiltPlane := preload("res://tilt_plane.gd")
 ## (Down: back on the plane it started on). A first click that slips just off the face you were on (a narrow face's
 ## edge) still starts on that face when its edge or corner is within snap reach (`_keep_face`).
 
-const TOOL := {"id": "rect", "label": "Rectangle", "tip": "Rectangle (R)", "key": KEY_R, "order": 30, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
+const TOOL := {"id": "rect", "label": "Rectangle", "key": KEY_R, "order": 30, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 const VARIANTS := [
-	{"id": "rect", "label": "Rectangle", "keys": "R", "icon": "rect"},
-	{"id": "rotated", "label": "Rotated Rectangle", "keys": "R, R", "icon": "rect_rotated"},
+	{"id": "rect", "label": "Rectangle", "keys": "{key}", "icon": "rect"},
+	{"id": "rotated", "label": "Rotated Rectangle", "keys": "{key}, {key}", "icon": "rect_rotated"},
 ]   # T290: the toolbar arrow and the Tools submenu
 
 
@@ -79,7 +79,7 @@ func set_variant(id: String) -> void:
 
 
 func toolbar_hint() -> String:
-	return tilt.toolbar_hint("R = %s" % ("Rectangle" if rotated else "Rotated Rectangle"))
+	return tilt.toolbar_hint("%s = %s" % [LeftHand.key_of(TOOL), "Rectangle" if rotated else "Rotated Rectangle"])
 
 
 func tip() -> String:
@@ -133,9 +133,9 @@ func _face_name(face: Dictionary) -> String:
 
 
 func hint() -> String:
-	var base := "Rotated Rectangle: click start, click end of first edge, then click width; R for Rectangle" if rotated \
-		else "Rectangle: click a face or the ground, then click or type  width, height  + Enter; R for Rotated Rectangle"
-	return tilt.hint("%s; %s" % [base, LOCK_HINT])
+	var base := "Rotated Rectangle: click start, click end of first edge, then click width" if rotated \
+		else "Rectangle: click a face or the ground, then click or type  width, height  + Enter"
+	return tilt.hint("%s; %s for %s; %s" % [base, LeftHand.key_of(TOOL), "Rectangle" if rotated else "Rotated Rectangle", LOCK_HINT])
 
 
 func key(event: InputEventKey) -> bool:

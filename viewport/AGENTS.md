@@ -18,7 +18,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   characters, Tab / ⌥ for Push/Pull. main's `_input` / `_unhandled_input` stay the entry points (tests call
   `m._unhandled_input`) and hand it key presses.
 - `left_hand.gd`, `key_overlay.gd` (T569, I151): the left-hand keys (off by default). `left_hand.gd` is the one table of places,
-  the layout's labels, and `rekey(text)`, which any text naming a letter key goes through before it's shown; `keys.gd` routes
+  the layout's labels, and `key_of(entry)`, the one answer to "which key runs this tool or command now?" (whatever names a key asks it); `keys.gd` routes
   the places, tracks held keys and answers `now()`; the overlay only draws that. Flying re-picks under the still pointer.
 - `camera_rig.gd` (T113): the camera, `m.camera_rig`: orbit, pan, zoom (mouse and trackpad), the live trackpad and
   wheel tunables, and Zoom to fit (H787: View menu, Shift+Z; the selection, else everything shown; a model opens
@@ -91,6 +91,9 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `ui.gd` (T113): the interface, `m.ui`: the theme and palette (`c`, `box`), toolbar, Properties panel, status bar,
   tooltip, toggle buttons and the save indicator. Toolbar buttons show icons from `icons/` (H323: `<id>.svg`, `<id>_dark.svg`; `ui.icon_for`, `set_button_face`; the name and key stay in the tooltip, the text label only where an icon is missing). Main keeps the label nodes (`ui_hint`, `ui_tip`,
   `ui_saved`); MeasureBox styles its box through `m.ui`.
+- `commands.gd` (T589): every command that isn't a tool, one entry each: name, key, icon, tooltip, why it's greyed, which menus list it
+  and where, and what to call. The menu bar, toolbar, right-click menu and `keys.gd` read it; nothing else lists commands, so a new one is one
+  entry (its key also goes in `test_tools.gd`'s typed list). `named` and `tip` take a tool's `TOOL` too. What a command does stays code.
 - `menus.gd` (T113): the native menus, `m.menus`: builds them (the Tools menu from the registry, Units, Wood, Help), keeps
   their check marks and shows New / Open's dialogs. Toolbar buttons, menu items and keys.gd's shortcuts all call
   `m.menus.run(tag)`; model switching and new windows stay in main.
@@ -189,7 +192,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - Tools and tests `preload("res://main.gd")` for typing; main.gd `load()`s them at runtime (no preload cycle).
   No `class_name`: Godot run from the command line doesn't register new global class names.
 
-The toolbar's Solid button (H355; after the tool segments, before Group) runs `menus.solid_last` (Union at first) on the selection; its down arrow lists the same `SOLID_TOOLS` as Tools > Solid Tools, runs the pick at once and the pick becomes the button's face (`solid_<kind>` icons). Both grey under two boards (`ui.update_solid_button`, on every selection change).
+The toolbar's Solid button (H355; after the tool segments, before Group) runs `menus.solid_last` (Union at first) on the selection; its down arrow lists the same commands as Tools > Solid Tools, runs the pick at once and the pick becomes the button's face (`solid_<kind>` icons). Both grey under two boards (`ui.update_solid_button`, on every selection change).
 
 The toolbar's Group button (H378; after Solid, before Undo) groups the selection (`⌘G`); its down arrow lists Group (`⌘G`), Ungroup (`⇧⌘G`) and Make unique (`U`), each greyed with its G10 reason in the tooltip when it can't apply (`menus.group_menu_items`). A selected group shows a dashed blue outline round its members (`selection_view.gd`), and the breadcrumb (`level_trail.gd`) shows each group's name with a small group icon.
 

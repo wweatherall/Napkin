@@ -463,8 +463,7 @@ func _view_menu_index(tag: String) -> int:
 	var menu: PopupMenu = m.menus.view_menu
 	if menu == null or not menu.visible: return -1
 	for i in menu.item_count:
-		var id := menu.get_item_id(i)
-		if id >= 0 and id < m.menus.VIEW_MENU.size() and m.menus.VIEW_MENU[id].size() > 1 and m.menus.VIEW_MENU[id][1] == tag:
+		if str(menu.get_item_metadata(i)) == tag:
 			return i
 	return -1
 

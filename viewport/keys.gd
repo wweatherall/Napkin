@@ -5,15 +5,14 @@ extends Node
 ## out; Esc while Properties picks a face cancels the pick). The mouse stays in main.gd.
 ##
 ## Holds no state. Typed characters before a gesture go to the measurements box only for a tool with
-## `accepts_idle(ch, typed_so_far)`. Shift+T passes the hovered board to appearance.gd.
+## `accepts_idle(ch, typed_so_far)`. A shortcut runs the command whose key it is (commands.gd).
 ## Entry points: before_gui, press.
 
 const LeftHand := preload("res://left_hand.gd")
+const Commands := preload("res://commands.gd")
 
 var m                               # main.gd: tools, tool, measure, sel, set_tool, _menu, ...
 
-
-var appearance   # appearance.gd: turn_grain
 var _run_menu: Callable
 var _camera_rig
 var _held_phys := {}                # physical keycodes currently down (for held-across-action tracking)
@@ -124,7 +123,7 @@ func reset_held() -> void:
 
 
 static func is_feedback_shortcut(e: InputEvent) -> bool:
-	return e is InputEventKey and e.pressed and not e.echo and (e.ctrl_pressed or e.meta_pressed) and e.shift_pressed and e.keycode == KEY_F
+	return e is InputEventKey and e.pressed and not e.echo and Commands.for_key(e, true) == "feedback"
 
 
 func before_gui(e: InputEvent) -> bool:
@@ -141,17 +140,8 @@ func before_gui(e: InputEvent) -> bool:
 func press(e: InputEventKey) -> void:
 	"""A key press the GUI didn't take (not an echo)."""
 	var cmd: bool = e.ctrl_pressed or e.meta_pressed
-	if cmd and e.shift_pressed and e.keycode == KEY_Z: _run_menu.call("redo"); return    # Shift+Cmd+Z
-	if cmd and e.keycode == KEY_Z: _run_menu.call("undo"); return    # Cmd+Z on a Mac
-	if cmd and e.shift_pressed and e.keycode == KEY_N: m.menus.run("newwindow"); return
-	if cmd and e.keycode == KEY_N: m.menus.run("new"); return
-	if cmd and e.shift_pressed and e.keycode == KEY_G: m.menus.run("ungroup"); return    # Shift+Cmd+G
-	if cmd and e.keycode == KEY_G: m.menus.run("assemble"); return
-	if cmd and e.keycode == KEY_O: m.menus.run("open"); return
-	if cmd and e.keycode == KEY_COMMA: m.menus.run("preferences"); return    # Godot's Mac menu doesn't answer this key (T284)
-	if is_feedback_shortcut(e):
-		if _run_menu.is_valid(): _run_menu.call("feedback")
-		return
+	var command := Commands.for_key(e, true)      # here too: Godot's Mac menu doesn't answer every one (⌘, T284)
+	if command != "": _run_menu.call(command); return
 	if LeftHand.keys_enabled and not cmd and not e.alt_pressed:
 		if _press_left_hand(e):
 			return
@@ -197,17 +187,9 @@ func press(e: InputEventKey) -> void:
 	# Only a tool with accepts_idle takes characters before a gesture (e.g. Polygon's `8s`).
 	if not t.busy() and not cmd and ch != "" and t.has_method("accepts_idle") and t.accepts_idle(ch, box.vcb):
 		box.type_char(ch); return
-	if e.keycode == KEY_T and e.shift_pressed and not cmd and not e.alt_pressed:
-		appearance.turn_grain(m.sel.hover_body)
-		return
+	command = Commands.for_key(e, false)          # before the tools: ⇧T turns grain, T is Guide
+	if command != "": _run_menu.call(command); return
 	if m.tool_keys.has(e.keycode): m.set_tool(m.tool_keys[e.keycode], true); return   # each tool's own key (its TOOL)
-	match e.keycode:
-		KEY_G: m.menus.run("grid")
-		KEY_B: m.menus.run("newboard")
-		KEY_D: m.export_drawing()
-		KEY_U: m.menus.run("unique")
-		KEY_H: m.menus.run("unhide_all" if e.shift_pressed else "hide")
-		KEY_Z: if e.shift_pressed and not e.alt_pressed: _run_menu.call("zoom_fit")    # SketchUp's Zoom Extents (H787)
 
 
 func _press_left_hand(e: InputEventKey) -> bool:
@@ -246,7 +228,7 @@ func _press_left_hand(e: InputEventKey) -> bool:
 				m.begin_pull_tape()
 				return true
 			if LeftHand.can_tool_take_again(m.tool, place):
-				t.key(LeftHand.make_translated_event(e, int(place["legacy_key"])))
+				t.key(LeftHand.make_translated_event(e, m.tool_info[m.tool]["key"]))
 				return true
 			# Faint key mid-action: do nothing so we don't accidentally drop the action.
 			return true
@@ -259,18 +241,12 @@ func _press_left_hand(e: InputEventKey) -> bool:
 		return false
 	if m.menus.solid_preview_active(): return true     # a cut waiting for Return: look round it, but a stray place doesn't drop it
 	if e.shift_pressed:
-		match place.get("shift_kind", ""):
-			"turn_grain":
-				appearance.turn_grain(m.sel.hover_body)
-			"zoom_fit":
-				_run_menu.call("zoom_fit")
-			"unhide_all":
-				_run_menu.call("unhide_all")
+		if place.has("shift_kind"): _run_menu.call(place["shift_kind"])
 		return true
 	match place.get("kind", ""):
 		"tool":
 			if LeftHand.can_tool_take_again(m.tool, place):
-				t.key(LeftHand.make_translated_event(e, int(place["legacy_key"])))
+				t.key(LeftHand.make_translated_event(e, m.tool_info[m.tool]["key"]))
 			else:
 				m.set_tool(place["id"], true)
 		"solid":

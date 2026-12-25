@@ -568,9 +568,8 @@ func snap(p: Dictionary, screen: Vector2) -> Dictionary:
 func _hint_of(id: String) -> String:
 	"""The tool's hint, and the key that holds snapping off (T393)."""
 	if LeftHand.keys_enabled:
-		var base: String = LeftHand.rekey(tools[id].hint())
 		var j := "  ·  hold J: no snapping" if LeftHand.place_printing("J") == KEY_NONE else ""
-		return base + "  ·  %s: fly / lock" % LeftHand.fly_keys_label() + j
+		return tools[id].hint() + "  ·  %s: fly / lock" % LeftHand.fly_keys_label() + j
 	return tools[id].hint() + "  ·  hold J: no snapping"
 
 
@@ -629,7 +628,7 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	if from_shortcut:
 		var screen := _cursor_pos()
 		tools[t].shortcut_started(screen, ui.is_over_view(screen))
-	ui.update_toolbar_hint(LeftHand.rekey(tools[t].toolbar_hint()))
+	ui.update_toolbar_hint(tools[t].toolbar_hint())
 	measure.update()
 
 
@@ -666,7 +665,7 @@ func tool_click(screen: Vector2) -> void:
 
 func _update_tip(screen: Vector2) -> void:
 	if ui_tip == null: return
-	ui.update_toolbar_hint(LeftHand.rekey(tools[tool].toolbar_hint()))
+	ui.update_toolbar_hint(tools[tool].toolbar_hint())
 	if ui_badge != null:
 		var word: String = tools[tool].mode_badge()
 		ui_badge.visible = word != ""
@@ -765,7 +764,7 @@ func _show_siblings(bid: String) -> void:
 
 
 func _say_status(txt: String) -> void:
-	status.note(LeftHand.rekey(txt))
+	status.note(txt)
 
 
 func _say_rejection(txt: String) -> void:
@@ -1030,7 +1029,6 @@ func _beside_project(rel: String) -> String: return ModelFiles._beside_project(r
 
 # ---------------- preferences (live_preferences.gd, I63, T111) ----------------
 const PREFERENCES_PATH := LivePreferences.PREFERENCES_PATH
-const PREFERENCES_KEY := LivePreferences.PREFERENCES_KEY
 var live_prefs := LivePreferences.new(self)
 func _init_preferences() -> void: live_prefs._init_preferences()
 func _start_preferences() -> void: live_prefs._start_preferences()
@@ -1140,7 +1138,6 @@ var keys = load("res://keys.gd").new()
 func _make_keys() -> void:
 	keys.name = "Keys"
 	keys.m = self
-	keys.appearance = appearance
 	keys.bind_menu(menus.run)
 	keys.bind_camera_rig(camera_rig)
 	add_child(keys)

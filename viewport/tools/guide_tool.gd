@@ -1,8 +1,7 @@
 extends "res://tools/tool.gd"
 ## I90: measure from a point, or offset a line parallel to a picked edge along either square axis.
 
-const TOOL := {"id": "guide", "label": "Guide", "tip": "Guide (T)", "key": KEY_T, "order": 45}
-const LeftHand := preload("res://left_hand.gd")
+const TOOL := {"id": "guide", "label": "Guide", "key": KEY_T, "order": 45}
 const ALONG_EDGE_DEG := 15.0    # drag within this angle of the picked edge -> guide point along it
 
 var state := {}

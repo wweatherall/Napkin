@@ -6,7 +6,7 @@ extends "res://tools/tool.gd"
 ## Context-only: left-to-right box requires all projected triangles contained; right-to-left tests intersection.
 ## Entry points: Tool event methods, box_ids.
 
-const TOOL := {"id": "select", "label": "Select", "tip": "Select (Space)", "key": KEY_SPACE, "order": 10}   # the toolbar, the Tools menu and the key (tool_registry.gd)
+const TOOL := {"id": "select", "label": "Select", "key": KEY_SPACE, "order": 10}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 
 
 const GROWTH := ["part", "neighbors", "board"]

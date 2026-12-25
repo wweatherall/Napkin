@@ -5,16 +5,17 @@ extends RefCounted
 ##
 ## Uses `ResourceLoader.list_directory` so the exported pack (`.gd.remap`/`.gdc`) lists the same tools; checks for
 ## repeated ids and keys.
-## Entry points: found, menu_label, problems.
+## Entry points: found, variant_of, problems. Its name and tooltip with the key: commands.gd `named`, `tip`.
 ##
-## A tool's TOOL: {"id": "rect", "label": "Rectangle", "tip": "Rectangle (R)", "key": KEY_R, "order": 30}
+## A tool's TOOL: {"id": "rect", "label": "Rectangle", "key": KEY_R, "order": 30}
 ##   id      what set_tool() and the menus call it          label  the toolbar segment's text
-##   tip     the segment's tooltip                          key    the key that picks it (KEY_NONE: none)
+##   key     the key that picks it (KEY_NONE: none)
+##   tip     optional: what the segment's tooltip says before the key (the label when left out)
 ##   order   left-to-right place in the toolbar and the Tools menu (lowest first)
 ##   show_links  optional, true: over a linked board, its copies get the soft tint (I28)
-## A tool's VARIANTS (T290, optional): [{"id": "rotated", "label": "Rotated Rectangle", "keys": "R, R", "icon": "rect_rotated"}];
-##   the first is the default. found() adds them as t["variants"]; the toolbar arrow, the Tools submenu and the
-##   button's icon follow them (ui.gd, menus.gd).
+## A tool's VARIANTS (T290, optional): [{"id": "rotated", "label": "Rotated Rectangle", "keys": "{key}, {key}", "icon": "rect_rotated"}];
+##   {key} in "keys" stands for the tool's own key as it is now; the first variant is the default. found() adds them as
+##   t["variants"]; the toolbar arrow, the Tools submenu and the button's icon follow them (ui.gd, menus.gd).
 ##
 ## Listing: ResourceLoader.list_directory (Godot 4.4+) gives the scripts' own names both from source and in an
 ## exported pack, where the folder itself holds `.gd.remap` / `.gdc` files (tools/build_app.sh, A30).
@@ -46,19 +47,13 @@ static func variant_of(t: Dictionary, id: String) -> Dictionary:
 	return {}
 
 
-static func menu_label(t: Dictionary) -> String:
-	"""The Tools menu's item: the label, with the key in brackets when there is one ("Select (Space)")."""
-	var key: int = t.get("key", KEY_NONE)
-	return t["label"] if key == KEY_NONE else "%s (%s)" % [t["label"], OS.get_keycode_string(key)]
-
-
 static func problems(tools: Array) -> Array:
 	"""What's wrong with the declared tools: a missing field, a repeated id or key."""
 	var out: Array = []
 	var ids := {}
 	var keys := {}
 	for t in tools:
-		for k in ["id", "label", "tip", "key", "order"]:
+		for k in ["id", "label", "key", "order"]:
 			if not t.has(k): out.append("%s: TOOL has no \"%s\"" % [t.get("script").resource_path, k])
 		var variant_ids := {}
 		for v in t.get("variants", []):

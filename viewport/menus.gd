@@ -1,5 +1,6 @@
 extends RefCounted
-## The native menu bar and menu command dispatch (T113). Main and its controllers own the actions.
+## The native menu bar and menu command dispatch (T113). commands.gd describes the commands; Main and its controllers
+## own the actions.
 ##
 ## Builds application, File, Edit, Tools (from tool_registry), View, Units and Wood menus; keeps RIDs and check marks;
 ## drops duplicate commands arriving via both menu shortcut and window key; shows New/Open dialogs.
@@ -12,26 +13,8 @@ const Palette := preload("res://palette.gd")
 const Geo := preload("res://tool_geometry.gd")
 const TrimPanel := preload("res://trim_panel.gd")
 const Ties := preload("res://ties.gd")
+const Commands := preload("res://commands.gd")
 const LeftHand := preload("res://left_hand.gd")
-const SOLID_TOOLS := ["Union", "Subtract", "Intersect", "Trim"]   # one list: the menu bar and the toolbar button (H355)
-const GROUP_ACTIONS := [
-	["Group (⌘G)", "assemble", "group_block_reason", "Group the selected boards (⌘G)"],
-	["Ungroup (⇧⌘G)", "ungroup", "ungroup_block_reason", "Take the selected group apart (⇧⌘G)"],
-	["Make unique (U)", "unique", "make_unique_block_reason", "Make this board independent of its copies (U)"],
-]
-## The Export button's items (H507, D03): the last pick is its face. A greyed one says why (G10).
-const EXPORT_ITEMS := [
-	{"tag": "drawing", "name": "Drawing and cut list", "key": "D", "icon": "drawing",
-		"tip": "Drawing and cut list (D)", "reason": ""},
-	{"tag": "plans", "name": "Plans in FreeCAD", "key": "", "icon": "plans",
-		"tip": "Plans in FreeCAD: the model's plan page, opened in FreeCAD", "reason": ""},
-	{"tag": "print3d", "name": "3D print", "key": "", "icon": "print3d",
-		"tip": "3D print: a 3MF of the selected boards (the whole model if none), opened in your slicer", "reason": ""},
-	{"tag": "render", "name": "Render", "key": "", "icon": "render",
-		"tip": "Render: a picture of the model as you see it now, its wood and soft light, made by Blender", "reason": ""},
-	{"tag": "webmodel", "name": "3D model for a browser", "key": "", "icon": "webmodel",
-		"tip": "3D model for a browser: a folder with the model and a page that shows it (orbit, zoom), opened in your browser", "reason": ""},
-]
 ## Paper for the drawing (T278): drawing.py's --paper names, Letter first. The choice sits under Export's items and is
 ## remembered in user://settings.cfg [drawing] paper.
 const DRAWING_PAPERS := [
@@ -115,40 +98,39 @@ func make_menus() -> void:
 	if not NativeMenu.has_feature(NativeMenu.FEATURE_GLOBAL_MENU): return
 	if NativeMenu.has_system_menu(NativeMenu.APPLICATION_MENU_ID):
 		var app_menu := NativeMenu.get_system_menu(NativeMenu.APPLICATION_MENU_ID)
-		if app_menu.is_valid():
-			NativeMenu.add_item(app_menu, "Preferences…", run, Callable(), "preferences", m.PREFERENCES_KEY)
+		if app_menu.is_valid(): _add_commands(app_menu, "Napkin")
 	var main_menu := NativeMenu.get_system_menu(NativeMenu.MAIN_MENU_ID)
-	var spec := [
-		["File", [["New Window", "newwindow", KEY_MASK_META | KEY_MASK_SHIFT | KEY_N], ["New…", "new", KEY_MASK_META | KEY_N],
-				  ["Open…", "open", KEY_MASK_META | KEY_O], [],
-				  ["Show in Finder", "reveal", 0]]],
-		["Edit", [["Undo", "undo", KEY_MASK_META | KEY_Z], ["Redo", "redo", KEY_MASK_META | KEY_MASK_SHIFT | KEY_Z], [], ["Group", "assemble", KEY_MASK_META | KEY_G],
-				  ["Ungroup", "ungroup", KEY_MASK_META | KEY_MASK_SHIFT | KEY_G],
-				  ["Delete (⌫)", "delete", 0], ["Delete Guides", "delete_guides", 0], [_KEYED_ITEMS["unique"], "unique", 0], ["Detach from array", "detach", 0], [],
-				  [_KEYED_ITEMS["hide"], "hide", 0], ["Unhide selected", "unhide_selected", 0], ["Unhide last", "unhide_last", 0],
-				  [_KEYED_ITEMS["unhide_all"], "unhide_all", 0]]],
-		["Tools", m.tool_list.map(func(t): return [load("res://tool_registry.gd").menu_label(t), t["id"], 0])],
-		["View", [[_KEYED_ITEMS["grid"], "grid", -1], [_KEYED_ITEMS["newboard"], "newboard", -1], ["Hidden geometry", "hiddengeom", -1], [],
-				  [_KEYED_ITEMS["zoom_fit"], "zoom_fit", 0]]],
-		["Help", [["Send feedback…", "feedback", KEY_MASK_META | KEY_MASK_SHIFT | KEY_F]]],
-	]
-	for group in spec:
+	for title in ["File", "Edit", "Tools", "View", "Help"]:
 		var rid := NativeMenu.create_menu()
-		menus[group[0]] = rid
-		for it in group[1]:
-			if it.is_empty():
-				NativeMenu.add_separator(rid)
-			elif it[2] == -1:
-				NativeMenu.add_check_item(rid, it[0], run, Callable(), it[1])
-			else:
-				NativeMenu.add_item(rid, it[0], run, Callable(), it[1], it[2])
-		NativeMenu.add_submenu_item(main_menu, group[0], rid)
+		menus[title] = rid
+		if title == "Tools":
+			for t in m.tool_list: NativeMenu.add_item(rid, Commands.named(t), run, Callable(), t["id"])
+		else: _add_commands(rid, title)
+		NativeMenu.add_submenu_item(main_menu, title, rid)
 	_build_export_menu(menus["File"])
 	_build_solid_menu()
 	update_menu_checks()
 	_build_units_menu()
 	NativeMenu.set_popup_open_callback(menus["Edit"], update_ungroup_item)   # the board list changes without a signal
 	update_ungroup_item()
+
+
+func _add_commands(rid: RID, menu: String) -> void:
+	for entry in Commands.listed(menu):
+		if entry.is_empty(): NativeMenu.add_separator(rid)
+		elif entry.has("ticked"): NativeMenu.add_check_item(rid, _bar_text(entry), run, Callable(), entry["id"])
+		else: NativeMenu.add_item(rid, _bar_text(entry), run, Callable(), entry["id"], _shortcut(entry))
+
+
+static func _shortcut(entry: Dictionary) -> int:
+	"""A ⌘ key is the menu bar's own shortcut. A plain one isn't: it would fire while typing (I48)."""
+	var key: int = entry.get("key", KEY_NONE)
+	return key if key & KEY_MASK_META else KEY_NONE
+
+
+static func _bar_text(entry: Dictionary) -> String:
+	"""In the menu bar the Mac shows a shortcut itself; any other key is named in the text."""
+	return entry["label"] if _shortcut(entry) != KEY_NONE else Commands.named(entry)
 
 
 func _build_export_menu(file_menu: RID) -> void:
@@ -159,6 +141,7 @@ func _build_export_menu(file_menu: RID) -> void:
 	var update := func() -> void:                  # Blender may come or go while Napkin runs
 		var items := export_menu_items()
 		for i in items.size():
+			NativeMenu.set_item_text(rid, i, items[i]["label"])
 			NativeMenu.set_item_disabled(rid, i, items[i]["disabled"])
 			NativeMenu.set_item_tooltip(rid, i, items[i]["tooltip"])
 		_sync_paper_checks()
@@ -213,35 +196,30 @@ func _sync_paper_checks() -> void:
 			NativeMenu.set_item_checked(_export_menu_rid, i, t == "paper:" + drawing_paper)
 
 
-func export_item(tag: String) -> Dictionary:
-	for spec in EXPORT_ITEMS:
-		if spec["tag"] == tag:
-			return spec
-	return EXPORT_ITEMS[0]
+func has_app(names: Array) -> bool:
+	return not find_app(names, app_folders).is_empty()
+
+
+func block_reason(entry: Dictionary) -> String:
+	"""Why a command is greyed now, or "" when it can run (G10)."""
+	return entry["why_not"].call(self) if entry.has("why_not") else ""
+
+
+func _items(menu: String, form := "%s (%s)") -> Array:
+	"""What a toolbar arrow lists: {tag, label, icon, disabled, tooltip}, a greyed one's tooltip saying why (G10)."""
+	return Commands.listed(menu).map(func(entry):
+		var reason := block_reason(entry)
+		return {"tag": entry["id"], "label": Commands.with_key(entry["label"], LeftHand.key_of(entry), form), "icon": entry.get("icon", entry["id"]),
+			"disabled": reason != "", "tooltip": reason if reason != "" else Commands.tip(entry)})
 
 
 func export_menu_items() -> Array:
-	var out := []
-	for spec in EXPORT_ITEMS:
-		var reason := export_block_reason(spec["tag"])
-		var label: String = spec["name"] + ("    " + spec["key"] if spec["key"] != "" else "")
-		out.append({"tag": spec["tag"], "label": label, "icon": spec["icon"], "disabled": not reason.is_empty(),
-			"tooltip": reason if not reason.is_empty() else spec["tip"]})
-	return out
-
-
-func export_block_reason(tag: String) -> String:
-	"""Why an Export item is greyed, or "" when it can run (G10)."""
-	if tag == "plans" and find_app(["FreeCAD"], app_folders).is_empty():
-		return "Plans needs FreeCAD in your Applications folder"
-	if tag == "render" and find_app(BLENDER, app_folders).is_empty():
-		return "Render needs Blender in your Applications folder (free, from blender.org)"
-	return export_item(tag)["reason"]
+	return _items("Export", "%s    %s")
 
 
 func run_export(tag: String) -> void:
 	"""Run an Export item; it becomes the button's face. A blocked one (the button's face can be) says why."""
-	var reason := export_block_reason(tag)
+	var reason := block_reason(Commands.find(tag))
 	if reason != "":
 		if _status != null: _status.drawing(reason)
 		return
@@ -368,8 +346,7 @@ static func _open_with(app: String, file: String) -> int:
 
 func _build_solid_menu() -> void:
 	_solid_menu = NativeMenu.create_menu()
-	for label in SOLID_TOOLS:
-		NativeMenu.add_item(_solid_menu, label, run, Callable(), "solid:" + label.to_lower())
+	_add_commands(_solid_menu, "Solid Tools")
 	_build_variant_menus()
 	NativeMenu.add_submenu_item(menus["Tools"], "Solid Tools", _solid_menu)
 	NativeMenu.set_popup_open_callback(menus["Tools"], _update_solid_menu)
@@ -388,7 +365,7 @@ func _build_variant_menus() -> void:
 		if t["variants"].is_empty(): continue
 		var rid := NativeMenu.create_menu()
 		for v in t["variants"]:
-			NativeMenu.add_check_item(rid, _variant_text(v), run, Callable(), "variant:%s:%s" % [t["id"], v["id"]])
+			NativeMenu.add_check_item(rid, Commands.variant_named(t, v), run, Callable(), "variant:%s:%s" % [t["id"], v["id"]])
 		NativeMenu.add_submenu_item(menus["Tools"], t["label"] + " Variants", rid)
 		_variant_menus[t["id"]] = rid
 		NativeMenu.set_popup_open_callback(rid, update_variant_checks)
@@ -419,26 +396,18 @@ func _update_solid_menu() -> void:
 	m.ui.update_solid_button(not disabled)
 
 
-const _KEYED_ITEMS := {"unique": "Make unique (U)", "hide": "Hide (H)", "unhide_all": "Unhide all (Shift+H)",
-	"grid": "Grid snap (G)", "newboard": "New board on faces (B)", "zoom_fit": "Zoom to fit (Shift+Z)"}    # Edit and View items that name a letter
-
-
 func update_tool_labels() -> void:
 	"""The menu bar names the keys that work now: again when the left-hand mode or the keyboard layout changes."""
-	for group in ["Edit", "View", "Tools"]:
-		if not menus.has(group) or not menus[group].is_valid(): continue
-		var rid: RID = menus[group]
-		for i in NativeMenu.get_item_count(rid):
-			var tag := str(NativeMenu.get_item_tag(rid, i))
-			if group == "Tools" and m.tool_info.has(tag): NativeMenu.set_item_text(rid, i, LeftHand.menu_label(m.tool_info[tag]))
-			elif _KEYED_ITEMS.has(tag): NativeMenu.set_item_text(rid, i, LeftHand.rekey(_KEYED_ITEMS[tag]))
+	for title in menus:
+		for i in NativeMenu.get_item_count(menus[title]):
+			var tag := str(NativeMenu.get_item_tag(menus[title], i))
+			if title == "Tools" and m.tool_info.has(tag): NativeMenu.set_item_text(menus[title], i, Commands.named(m.tool_info[tag]))
+			elif not Commands.find(tag).is_empty(): NativeMenu.set_item_text(menus[title], i, _bar_text(Commands.find(tag)))
+	if _wood_menu_rid.is_valid():
+		NativeMenu.set_item_text(_wood_menu_rid, NativeMenu.get_item_count(_wood_menu_rid) - 1, _turn_grain_text())
 	for id in _variant_menus:
 		for i in m.tool_info[id]["variants"].size():
-			NativeMenu.set_item_text(_variant_menus[id], i, _variant_text(m.tool_info[id]["variants"][i]))
-
-
-static func _variant_text(v: Dictionary) -> String:
-	return "%s (%s)" % [v["label"], LeftHand.rekey(v["keys"])]
+			NativeMenu.set_item_text(_variant_menus[id], i, Commands.variant_named(m.tool_info[id], m.tool_info[id]["variants"][i]))
 
 
 func solid_ready() -> bool:
@@ -446,10 +415,6 @@ func solid_ready() -> bool:
 
 
 func run_solid(kind: String) -> void:
-	_run_solid(kind)
-
-
-func _run_solid(kind: String) -> void:
 	var ids := _solid_targets()
 	kind = kind.to_lower()                 # the menu bar's tags are lowercase, the toolbar's list is capitalised
 	var label := kind.capitalize()
@@ -879,26 +844,13 @@ static func _box_result(first: AABB, second: AABB, cut: bool) -> PackedVector3Ar
 
 
 func group_menu_items() -> Array:
-	var sel = _selection if _selection != null else m.sel
-	var out := []
-	for spec in GROUP_ACTIONS:
-		var reason: String = sel.call(spec[2])
-		out.append({
-			"label": LeftHand.rekey(spec[0]),
-			"tag": spec[1],
-			"disabled": not reason.is_empty(),
-			"tooltip": reason if not reason.is_empty() else LeftHand.rekey(spec[3]),
-		})
-	return out
+	return _items("Group")
 
 
 func group_button_state() -> Dictionary:
-	var sel = _selection if _selection != null else m.sel
-	var reason: String = sel.group_block_reason()
-	return {
-		"disabled": not reason.is_empty(),
-		"tooltip": "Group (⌘G) — " + reason if not reason.is_empty() else "Group selected boards (⌘G)",
-	}
+	var group := Commands.find("assemble")
+	var reason := block_reason(group)
+	return {"disabled": reason != "", "tooltip": Commands.tip(group) if reason == "" else "%s — %s" % [Commands.named(group), reason]}
 
 
 func _sync_group_button() -> void:
@@ -908,10 +860,9 @@ func _sync_group_button() -> void:
 func update_ungroup_item() -> void:
 	"""Edit > Group / Ungroup / Make unique disabled state (T238, H378)."""
 	if not menus.has("Edit"): return
-	var sel = _selection if _selection != null else m.sel
-	for spec in GROUP_ACTIONS:
-		var i := NativeMenu.find_item_index_with_tag(menus["Edit"], spec[1])
-		if i >= 0: NativeMenu.set_item_disabled(menus["Edit"], i, not String(sel.call(spec[2])).is_empty())
+	for entry in Commands.listed("Edit"):
+		if not entry.has("why_not"): continue
+		NativeMenu.set_item_disabled(menus["Edit"], NativeMenu.find_item_index_with_tag(menus["Edit"], entry["id"]), block_reason(entry) != "")
 
 
 var units_menu_rid := RID()
@@ -965,9 +916,9 @@ func on_units_menu(tag) -> void:
 
 func update_menu_checks() -> void:
 	if not menus.has("View"): return
-	NativeMenu.set_item_checked(menus["View"], 0, m.grid_snap)
-	NativeMenu.set_item_checked(menus["View"], 1, m.new_board)
-	NativeMenu.set_item_checked(menus["View"], 2, _selection.show_hidden)
+	for entry in Commands.listed("View"):
+		if entry.has("ticked"):
+			NativeMenu.set_item_checked(menus["View"], NativeMenu.find_item_index_with_tag(menus["View"], entry["id"]), entry["ticked"].call(self))
 
 
 # ---------------- the view's right-click menu (T433) ----------------
@@ -975,11 +926,6 @@ func update_menu_checks() -> void:
 ## as SketchUp's context menu does. Over a board that isn't selected it first selects what a Select click would
 ## (the board's group, array row or the board itself); its items then act on the whole selection, the same commands
 ## as their keys.
-const VIEW_MENU := [["Hide (H)", "hide"], ["Delete (⌫)", "delete"], [],
-	[GROUP_ACTIONS[0][0], GROUP_ACTIONS[0][1]],
-	[GROUP_ACTIONS[1][0], GROUP_ACTIONS[1][1]],
-	[GROUP_ACTIONS[2][0], GROUP_ACTIONS[2][1]], [],
-	["Unhide all (⇧H)", "unhide_all"], ["Leave this level (Esc)", "leave"]]
 const VIEW_HEADER_ID := 100
 const VIEW_UNTIE_ID := 200          # H699: "Untie from <board>" items, one per tie of the board clicked
 var view_unties: Array = []         # the open menu's untie items: [{label, body, tie}] (tests read it)
@@ -1048,7 +994,7 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 		view_menu.name = "ViewMenu"
 		view_menu.id_pressed.connect(func(i: int):
 			if i >= VIEW_UNTIE_ID and i - VIEW_UNTIE_ID < view_unties.size(): untie(view_unties[i - VIEW_UNTIE_ID])
-			elif i >= 0 and i < VIEW_MENU.size(): run(VIEW_MENU[i][1]))
+			else: run(view_menu.get_item_metadata(view_menu.get_item_index(i))))
 		m.add_child(view_menu)
 	view_menu.clear()
 	var header := _row_header(picked_body)
@@ -1057,32 +1003,21 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 		view_menu.set_item_disabled(view_menu.item_count - 1, true)
 		view_menu.add_separator()
 	var nothing: bool = _selection.selection.is_empty()
-	var group_specs := {}
-	for spec in GROUP_ACTIONS: group_specs[spec[1]] = spec
-	for i in VIEW_MENU.size():
-		var item: Array = VIEW_MENU[i]
-		if item.is_empty():
+	for entry in Commands.listed("right click"):
+		if entry.is_empty():
 			view_menu.add_separator()
 			continue
-		if item[1] == "leave" and _selection.context == "": continue
-		var label: String = LeftHand.rekey(item[0])
-		var off := false
-		var tip := ""
-		if group_specs.has(item[1]):
-			var spec: Array = group_specs[item[1]]
-			var reason: String = _selection.call(spec[2])
-			off = not reason.is_empty()
-			label = LeftHand.rekey("%s — %s" % [spec[0], reason] if off else spec[0])
-			tip = label if off else spec[3]
-		elif nothing and item[1] in ["hide", "delete"]:
-			off = true
-		elif item[1] == "unhide_all" and _selection.body_hidden.is_empty():
-			off = true
-		view_menu.add_item(label, i)
-		view_menu.set_item_disabled(view_menu.item_count - 1, off)
-		if tip != "":
-			view_menu.set_item_tooltip(view_menu.item_count - 1, tip)
-		if item[1] == "unique":
+		var id: String = entry["id"]
+		if id == "leave" and _selection.context == "": continue
+		var label := Commands.named(entry, "⇧")
+		var reason := block_reason(entry)
+		if reason != "": label = "%s — %s" % [label, reason]
+		view_menu.add_item(label, entry["at"]["right click"])
+		var at := view_menu.item_count - 1
+		view_menu.set_item_metadata(at, id)
+		view_menu.set_item_disabled(at, reason != "" or nothing and id in ["hide", "delete"] or id == "unhide_all" and _selection.body_hidden.is_empty())
+		if entry.has("why_not"): view_menu.set_item_tooltip(at, label if reason != "" else Commands.tip(entry))
+		if id == "unique":
 			_add_untie_items(picked_body if picked_body != "" else (_selection.selection[0] if _selection.selection.size() == 1 else ""))
 	view_menu.reset_size()
 	view_menu.popup(Rect2i(Vector2i(screen), Vector2i.ZERO))
@@ -1141,9 +1076,6 @@ func run(tag) -> void:
 	var now := Time.get_ticks_msec()
 	if now - int(menu_last.get(tag, -1000)) < 150: return        # the menu and the key both fired
 	menu_last[tag] = now
-	if String(tag).begins_with("solid:"):
-		_run_solid(String(tag).substr(6))
-		return
 	if String(tag).begins_with("export:"):
 		run_export(String(tag).substr(7))
 		return
@@ -1154,42 +1086,51 @@ func run(tag) -> void:
 		run_export(export_last)
 		return
 	if tag == "solid":        # the toolbar button: the last one picked
-		_run_solid(solid_last)
+		run_solid(solid_last)
 		return
 	if String(tag).begins_with("variant:"):
 		var parts := String(tag).split(":")
 		pick_variant(parts[1], parts[2])
 		return
 	if m.tools.has(tag): m.set_tool(tag); return      # a tool's id (tool_registry.gd)
-	match tag:
-		"preferences": m._open_preferences()
-		"newwindow": m.new_window()
-		"new": _file_dialog(true)
-		"open": _file_dialog(false)
-		"reveal": OS.shell_show_in_file_manager(_document.model_path)
-		"drawing": m.export_drawing()
-		"plans": open_plans()
-		"print3d": print_3d()
-		"render": _render.start(find_app(BLENDER, app_folders)["path"])
-		"webmodel": web_model()
-		"undo": m.undo()
-		"redo": m.redo()
-		"assemble": m.sel.make_assembly()
-		"ungroup": m.sel.ungroup()
-		"unique": m.sel.linked_op("make_unique")
-		"detach": m.sel.linked_op("detach")
-		"delete": m.tools[m.tool].reset(); m.sel.delete_selected()
-		"delete_guides": _document.add_op("delete_guides", {})
-		"hide": m.sel.hide_selected()
-		"unhide_selected": m.sel.unhide("selected")
-		"unhide_last": m.sel.unhide("last")
-		"unhide_all": m.sel.unhide("all")
-		"leave": _selection.leave_context()
-		"hiddengeom": m.sel.toggle_hidden_geometry()
-		"grid": m.grid_snap = not m.grid_snap; m.ui.update_toggles()
-		"newboard": m.new_board = not m.new_board; m.ui.update_toggles()
-		"feedback": if _open_feedback.is_valid(): _open_feedback.call()
-		"zoom_fit": if _zoom_to_fit.is_valid(): _zoom_to_fit.call()
+	var command := Commands.find(str(tag))
+	if not command.is_empty(): command["run"].call(self)
+
+
+# ---------------- what commands.gd calls that no other module does ----------------
+func show_in_finder() -> void:
+	OS.shell_show_in_file_manager(_document.model_path)
+
+
+func render_picture() -> void:
+	_render.start(find_app(BLENDER, app_folders)["path"])
+
+
+func delete_selection() -> void:
+	m.tools[m.tool].reset()
+	m.sel.delete_selected()
+
+
+func delete_guides() -> void:
+	_document.add_op("delete_guides", {})
+
+
+func toggle(switch: String) -> void:
+	"""Grid snap or New board on faces: main.gd's `grid_snap` or `new_board`."""
+	m.set(switch, not m.get(switch))
+	m.ui.update_toggles()
+
+
+func turn_grain() -> void:
+	m.appearance.turn_grain(m.sel.hover_body)
+
+
+func open_feedback() -> void:
+	if _open_feedback.is_valid(): _open_feedback.call()
+
+
+func zoom_to_fit() -> void:
+	if _zoom_to_fit.is_valid(): _zoom_to_fit.call()
 
 
 func build_materials_menu() -> void:
@@ -1201,7 +1142,7 @@ func build_materials_menu() -> void:
 		var i := NativeMenu.add_radio_check_item(_wood_menu_rid, m.appearance.wood_library[k]["name"], _on_wood_menu, Callable(), k)
 		NativeMenu.set_item_checked(_wood_menu_rid, i, k == m.appearance.paint_material)
 	NativeMenu.add_separator(_wood_menu_rid)
-	NativeMenu.add_item(_wood_menu_rid, "Turn grain 90° (⇧T)", _on_wood_menu, Callable(), "turn")
+	NativeMenu.add_item(_wood_menu_rid, _turn_grain_text(), run, Callable(), "turn_grain")
 	var help_idx := NativeMenu.get_item_count(bar) - 1 if menus.has("Help") else -1
 	NativeMenu.add_submenu_item(bar, "Wood", _wood_menu_rid, null, help_idx)
 
@@ -1209,9 +1150,11 @@ func build_materials_menu() -> void:
 var _wood_menu_rid := RID()
 
 
+func _turn_grain_text() -> String:
+	return Commands.named(Commands.find("turn_grain"), "⇧")
+
+
 func _on_wood_menu(tag) -> void:
-	if tag == "turn":
-		m.appearance.turn_grain(m.sel.hover_body); return
 	m.appearance.set_paint_material(String(tag))
 
 

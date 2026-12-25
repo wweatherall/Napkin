@@ -10,7 +10,7 @@ extends "res://tools/tool.gd"
 ## Context-only (A40). Entry points: TOOL, set_presets, pick (the strip), spec, hole_profile, hole_solid.
 
 const RoundFace := preload("res://round_face.gd")
-const TOOL := {"id": "hole", "label": "Hole", "tip": "Hole", "key": KEY_NONE, "order": 43, "show_links": true}
+const TOOL := {"id": "hole", "label": "Hole", "key": KEY_NONE, "order": 43, "show_links": true}
 
 const SEGMENTS := 32            # facets round the draft's hole: FreeCAD's mesh replaces it
 

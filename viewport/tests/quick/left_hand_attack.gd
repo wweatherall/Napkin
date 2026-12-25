@@ -322,7 +322,7 @@ func words_name_the_keys() -> void:
 	await harness._tool("select")
 	m.sel.set_selection(["b1"])
 	await harness._wait_confirm()
-	m.sel.say.emit("Hid 1 board. Shift+H unhides all")           # what Hide says (FreeCAD's answer soon takes the line)
+	m.sel.hide_selected()           # FreeCAD's answer soon takes the line
 	_ok("words: hiding says which key brings it back", "Shift+Q unhides all" in m.ui_sync.text, m.ui_sync.text)
 	LeftHand.set_layout_override(LeftHand.QWERTY_LABELS)
 	m.refresh_left_hand()
@@ -463,7 +463,7 @@ func every_label_fits() -> void:
 	for p in LeftHand.PLACES:
 		for field in ["label", "again_label", "shift_label", "lock_label"]:
 			if p.has(field): words.append(p[field])
-	words.append_array(m.menus.SOLID_TOOLS)
+	for kind in preload("res://commands.gd").listed("Solid Tools"): words.append(kind["label"])
 	for w in words: _ok("every_label_fits: %s" % w, ov.label_width(w) <= ov.KEY_SIZE, "%.1f" % ov.label_width(w))
 	for pair in [["tab", ["Next snap", "Tilt plane", "Drop tilt", "Next axis", "Other face", "Next fit", "Smooth"]], ["option", ["Separate", "Copy"]], ["cmd", ["Add/remove"]]]:
 		for row in ov.ROWS:

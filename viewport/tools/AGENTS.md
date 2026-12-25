@@ -4,8 +4,8 @@ One object per tool (T4). Each owns its state; `main.gd` hands it the cursor, cl
 
 ## Adding a tool: one new file
 `tools/<name>_tool.gd`, extending `res://tools/tool.gd`, with a `TOOL` constant:
-`const TOOL := {"id": "circle", "label": "Circle", "tip": "Circle (C)", "key": KEY_C, "order": 60}`
-(`key`: `KEY_NONE` for none; `order`: its place left to right; `"show_links": true` to
+`const TOOL := {"id": "circle", "label": "Circle", "key": KEY_C, "order": 60}`
+(`key`: `KEY_NONE` for none; `tip`: only when the tooltip says more than the label; `order`: its place left to right; `"show_links": true` to
 tint a linked board's copies while over it). `tool_registry.gd` finds it (from source and in the built app) and
 main.gd makes the tool, its toolbar segment, its Tools menu item (`label (key)`) and its key; nothing shared
 lists tools. A repeated id or key is reported (`push_error`, and `test_tools.gd`). Then extend the expected lists
@@ -13,16 +13,17 @@ in `test_tools.gd` and `tests/quick/registry.gd` (they pin what William sees), a
 Its toolbar icon is `viewport/icons/<id>.svg` (and `<id>_dark.svg` for the dark bar): a new tool needs only that SVG
 (H323; a tool with none shows its text label). `viewport/icons/build_icons.py` writes the set and
 `python3 tools/check_icon_contrast.py` checks every outline against the toolbar's backgrounds (3:1).
-A key the tool handles only while active stays in its `key(e)`; other shortcuts stay in keys.gd.
+A key the tool handles only while active stays in its `key(e)`; any other shortcut is a command's `key` in
+`../commands.gd`. A hint that names the tool's own key asks `LeftHand.key_of(TOOL)` (T589): never type the letter, it changes with the left-hand keys.
 Variants (T290, H354): a tool whose modes you pick before using it declares `const VARIANTS := [{"id", "label", "keys", "icon"}, ...]`
-beside `TOOL` (first = default) and answers `variant()` and `set_variant(id)`. `tool_registry.gd` adds them to the TOOL dictionary
+beside `TOOL` (first = default; `{key}` in `keys` stands for the tool's key) and answers `variant()` and `set_variant(id)`. `tool_registry.gd` adds them to the TOOL dictionary
 (`t["variants"]`); `ui.gd` puts a down arrow after the tool's button (menu, current one ticked), `menus.gd` a "<Tool> Variants" Tools
 submenu (tags `variant:<tool>:<id>`), and the button wears the current variant's `icon` (`ui.sync_variant_faces`, run with the toolbar hint). Keys
 that toggle a mode call `set_variant` so the icon follows. Gesture keys (axis lock, Tab, the fit end) are not variants. Rectangle, Arc, Fillet and
 Push/Pull keep the last pick between tools; Move's Copy and Mirror last only while Move is active, as before. Variant icons are made by
 `icons/build_icons.py` like the rest.
 The viewport guide (`../AGENTS.md`) covers drafts, waves and the rules for drawing.
-The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gesture) but have the same arrow, built by `ui._make_solid_group` from `menus.SOLID_TOOLS` (H355).
+The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gesture) but have the same arrow, built by `ui._make_solid_group` from the commands listed under "Solid Tools" (H355).
 
 ## The interface (`tool.gd`, the base every tool extends)
 - `setup_context(ctx)` gives every tool `ctx` (`../tool_context.gd`, T88; the spec is

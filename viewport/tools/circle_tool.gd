@@ -6,7 +6,7 @@ const TiltPlane := preload("res://tilt_plane.gd")
 ## Context-only: faceted preview through `ctx.model` and exact `circle` op through `ctx.document`.
 ## Entry points: TOOL, commit_circle.
 
-const TOOL := {"id": "circle", "label": "Circle", "tip": "Circle (C)", "key": KEY_C, "order": 35, "show_links": true}
+const TOOL := {"id": "circle", "label": "Circle", "key": KEY_C, "order": 35, "show_links": true}
 
 var state := {}
 var tilt := TiltPlane.new()

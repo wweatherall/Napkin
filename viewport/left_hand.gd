@@ -1,7 +1,7 @@
 extends RefCounted
 ## Left-hand keys (T569): single table mapping physical keyboard places (named by QWERTY) to tools,
-## Boolean/Hide actions, and WASD flying / axis locks. Overlay, tooltips, menus, and key dispatch all
-## read this one table so they can never disagree (C06).
+## Boolean/Hide actions, and WASD flying / axis locks. `key_of` is the one answer to "which key runs this now?",
+## for a tool or a command (commands.gd), with the mode on or off: whatever names a key asks it (C06).
 ##
 ## Off by default (`keys_enabled = false`). When off, nothing changes.
 ## Layout labels come from `DisplayServer.keyboard_get_label_from_physical` (cross-platform in Godot 4.6),
@@ -16,19 +16,19 @@ static var _cached_labels := {}           # phys -> String
 static var _layout_version := 0
 
 # Single source of truth for every mapped left-hand place.
-# Swapping two tools is a one-line change of `phys` (or `id`/`label`/`icon`/`legacy_key`).
+# Swapping two tools is a one-line change of `phys` (or `id`/`label`/`icon`).
 const PLACES := [
-	{"phys": KEY_Q, "kind": "tool", "id": "move", "label": "Move", "icon": "move", "legacy_key": KEY_M, "priority": true, "again_label": "Mirror", "again_icon": "move_mirror"},
-	{"phys": KEY_E, "kind": "tool", "id": "push", "label": "Push/Pull", "icon": "push", "legacy_key": KEY_P, "priority": true},
-	{"phys": KEY_R, "kind": "tool", "id": "rect", "label": "Rectangle", "icon": "rect", "legacy_key": KEY_R, "priority": true, "again_label": "Rotated", "again_icon": "rect_rotated"},
-	{"phys": KEY_T, "kind": "solid", "id": "solid", "label": "Trim", "icon": "solid_trim", "legacy_key": KEY_NONE, "shift_kind": "turn_grain", "shift_label": "Turn grain", "shift_icon": "turn_grain", "shift_legacy": KEY_T},
-	{"phys": KEY_F, "kind": "tool", "id": "hole", "label": "Hole", "icon": "hole", "legacy_key": KEY_NONE},
-	{"phys": KEY_G, "kind": "tool", "id": "line", "light": true, "label": "Line", "icon": "line", "legacy_key": KEY_L, "again_label": "Curve", "again_icon": "curve"},
-	{"phys": KEY_Z, "kind": "tool", "id": "guide", "label": "Guide", "icon": "guide", "legacy_key": KEY_T, "shift_kind": "zoom_fit", "shift_label": "Zoom to fit", "shift_icon": "zoom_fit", "shift_legacy": KEY_Z},
-	{"phys": KEY_X, "kind": "hide", "id": "hide", "label": "Hide", "icon": "hide", "legacy_key": KEY_H, "shift_kind": "unhide_all", "shift_label": "Unhide all", "shift_icon": "hide", "shift_legacy": KEY_H},
-	{"phys": KEY_C, "kind": "tool", "id": "circle", "light": true, "label": "Circle", "icon": "circle", "legacy_key": KEY_C},
-	{"phys": KEY_V, "kind": "tool", "id": "fillet", "light": true, "label": "Fillet", "icon": "fillet", "legacy_key": KEY_F, "again_label": "Chamfer", "again_icon": "chamfer"},
-	{"phys": KEY_B, "kind": "tool", "id": "rotate", "light": true, "label": "Rotate", "icon": "rotate", "legacy_key": KEY_Q, "again_label": "Each board", "again_icon": "rotate"},
+	{"phys": KEY_Q, "kind": "tool", "id": "move", "label": "Move", "icon": "move", "priority": true, "again_label": "Mirror", "again_icon": "move_mirror"},
+	{"phys": KEY_E, "kind": "tool", "id": "push", "label": "Push/Pull", "icon": "push", "priority": true},
+	{"phys": KEY_R, "kind": "tool", "id": "rect", "label": "Rectangle", "icon": "rect", "priority": true, "again_label": "Rotated", "again_icon": "rect_rotated"},
+	{"phys": KEY_T, "kind": "solid", "id": "solid", "label": "Trim", "icon": "solid_trim", "shift_kind": "turn_grain", "shift_label": "Turn grain", "shift_icon": "turn_grain"},
+	{"phys": KEY_F, "kind": "tool", "id": "hole", "label": "Hole", "icon": "hole"},
+	{"phys": KEY_G, "kind": "tool", "id": "line", "light": true, "label": "Line", "icon": "line", "again_label": "Curve", "again_icon": "curve"},
+	{"phys": KEY_Z, "kind": "tool", "id": "guide", "label": "Guide", "icon": "guide", "shift_kind": "zoom_fit", "shift_label": "Zoom to fit", "shift_icon": "zoom_fit"},
+	{"phys": KEY_X, "kind": "hide", "id": "hide", "label": "Hide", "icon": "hide", "shift_kind": "unhide_all", "shift_label": "Unhide all", "shift_icon": "hide"},
+	{"phys": KEY_C, "kind": "tool", "id": "circle", "light": true, "label": "Circle", "icon": "circle"},
+	{"phys": KEY_V, "kind": "tool", "id": "fillet", "light": true, "label": "Fillet", "icon": "fillet", "again_label": "Chamfer", "again_icon": "chamfer"},
+	{"phys": KEY_B, "kind": "tool", "id": "rotate", "light": true, "label": "Rotate", "icon": "rotate", "again_label": "Each board", "again_icon": "rotate"},
 	{"phys": KEY_W, "kind": "fly", "id": "fwd", "label": "Forward", "lock_key": KEY_UP, "lock_label": "Blue axis", "lock_axis": 2, "shift_kind": "fly_shift", "shift_label": "Up"},
 	{"phys": KEY_A, "kind": "fly", "id": "left", "label": "Left", "lock_key": KEY_LEFT, "lock_label": "Green axis", "lock_axis": 1, "shift_kind": "fly_shift", "shift_label": "Turn left"},
 	{"phys": KEY_S, "kind": "fly", "id": "back", "label": "Back", "lock_key": KEY_DOWN, "lock_label": "Square to", "lock_axis": -1, "shift_kind": "fly_shift", "shift_label": "Down"},
@@ -71,13 +71,6 @@ static func place_of(phys: int) -> Dictionary:
 	return {}
 
 
-static func place_for_tool(tool_id: String) -> Dictionary:
-	for p in PLACES:
-		if p["kind"] == "tool" and p["id"] == tool_id:
-			return p
-	return {}
-
-
 static func _raw_label_for_phys(phys: int) -> String:
 	if not layout_override.is_empty():
 		return str(layout_override.get(phys, OS.get_keycode_string(phys)))
@@ -106,6 +99,8 @@ static func _keycode_label(kc: int) -> String:
 		KEY_BRACKETLEFT: return "["
 		KEY_BRACKETRIGHT: return "]"
 		KEY_BACKSLASH: return "\\"
+		KEY_BACKSPACE: return "⌫"
+		KEY_ESCAPE: return "Esc"
 	var s := OS.get_keycode_string(kc)
 	if s.length() == 1:
 		return s.to_upper()
@@ -170,22 +165,21 @@ static func is_punctuation(lbl: String) -> bool:
 
 
 
-static func key_label_for_tool(tool_id: String) -> String:
-	var p := place_for_tool(tool_id)
-	if p.is_empty():
-		return ""
-	return label_of(p["phys"])
-
-
-static func key_label_for_action(kind: String) -> String:
-	for p in PLACES:
-		if p["kind"] == kind:
-			return label_of(p["phys"])
-		if p.get("shift_kind", "") == kind:
-			return "Shift+" + label_of(p["phys"])
-	return ""
-
-
+static func key_of(entry: Dictionary, shift := "Shift+") -> String:
+	"""The key that runs this tool or command now, as the keyboard prints it: "H", "Shift+H", "⇧⌘G"; "" when none does.
+	`entry` has an "id" and maybe a "key". In the left-hand mode that is its place's key ("Q" for Hide on Dvorak); a
+	letter that now belongs to a place no longer runs what it did (Arc's A flies), so then there's none. ⌘ goes by letter."""
+	var key: int = entry.get("key", KEY_NONE)
+	var code := key & KEY_CODE_MASK
+	var letter: String = _keycode_label(code)
+	if key & KEY_MASK_META: return ("⇧⌘" if key & KEY_MASK_SHIFT else "⌘") + letter
+	if keys_enabled:
+		for p in PLACES:
+			if p["id"] == entry["id"]: return label_of(p["phys"])
+			if p.get("shift_kind", "") == entry["id"]: return shift + label_of(p["phys"])
+		if place_printing(letter) != KEY_NONE: return ""
+	if code == KEY_NONE: return ""
+	return (shift if key & KEY_MASK_SHIFT else "") + letter
 
 
 static func fly_keys_label() -> String:
@@ -232,59 +226,3 @@ static func make_translated_event(e: InputEventKey, new_keycode: int) -> InputEv
 	copy.alt_pressed = e.alt_pressed
 	copy.unicode = e.unicode
 	return copy
-
-
-static func menu_label(t: Dictionary) -> String:
-	"""The Tools menu's item for a tool, with the key that works now."""
-	return _with_key(preload("res://tool_registry.gd").menu_label(t), t["id"])
-
-
-static func tool_tip(t: Dictionary) -> String:
-	"""The toolbar's tooltip for a tool: its own tip, with the key that works now."""
-	return _with_key(t.get("tip", t["label"]), t["id"])
-
-
-static func _with_key(text: String, tool_id: String) -> String:
-	var out := rekey(text)
-	var key := key_label_for_tool(tool_id) if keys_enabled else ""      # Hole has a place here and no key of its own
-	return out if key == "" or out.ends_with("(%s)" % key) else "%s (%s)" % [out, key]
-
-
-static var _rekeyed := {}                  # text -> what rekey made of it, for one layout
-static var _rekeyed_for := -1
-static var _key_names: RegEx
-
-
-static func rekey(text: String) -> String:
-	"""Text that names today's letter keys ("Hide (H)", "M again", "R for Rotated", "F = Chamfer", "R, R", "Shift+H unhides
-	all"), naming the keys that work in this mode as the keyboard prints them. What a letter did is left out where that
-	letter is now one of the places and its command has none (Arc's A: that key flies). Unchanged with the mode off."""
-	if not keys_enabled: return text
-	if _rekeyed_for != _layout_version:
-		_rekeyed.clear()
-		_rekeyed_for = _layout_version
-	if not _rekeyed.has(text): _rekeyed[text] = _rekey(text)
-	return _rekeyed[text]
-
-
-static func _rekey(text: String) -> String:
-	var plain := {}
-	var shifted := {}
-	for p in PLACES:
-		if p.get("legacy_key", KEY_NONE) != KEY_NONE: plain[OS.get_keycode_string(p["legacy_key"])] = label_of(p["phys"])
-		if p.has("shift_legacy"): shifted[OS.get_keycode_string(p["shift_legacy"])] = label_of(p["phys"])
-	for code in range(KEY_A, KEY_Z + 1):
-		var letter := OS.get_keycode_string(code)
-		if plain.has(letter) or place_printing(letter) == KEY_NONE: continue
-		for gone in ["; %s for [^;]*", "^%s = .*?(    |$)", " \\(%s\\)"]:
-			text = RegEx.create_from_string(gone % letter).sub(text, "")
-	if _key_names == null:                       # in one pass: Move's new Q isn't Rotate's old one
-		_key_names = RegEx.create_from_string("(?<![\\w⌘⇧⌥×/+])(?:(Shift\\+|⇧)([A-Z])\\b|([A-Z])(?= again| = | for |\\)|, [A-Z]$)|(?:^|(?<=^[A-Z], ))([A-Z])$)")
-	var out := ""
-	var at := 0
-	for hit in _key_names.search_all(text):
-		var letter: String = hit.get_string(2) + hit.get_string(3) + hit.get_string(4)
-		var names := shifted if hit.get_string(1) != "" else plain
-		out += text.substr(at, hit.get_start() - at) + hit.get_string(1) + str(names.get(letter, letter))
-		at = hit.get_end()
-	return out + text.substr(at)

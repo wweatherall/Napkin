@@ -12,7 +12,7 @@ extends "res://tools/tool.gd"
 ## that share of the way and stays linked; a whole board's end then becomes a tied pull, not a fit.
 ## Entry points: commit_push.
 
-const TOOL := {"id": "push", "label": "Push/Pull", "tip": "Push/Pull (P)", "key": KEY_P, "order": 40, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
+const TOOL := {"id": "push", "label": "Push/Pull", "key": KEY_P, "order": 40, "show_links": true}   # the toolbar, the Tools menu and the key (tool_registry.gd)
 
 const Followers := preload("res://followers.gd")
 const Ties := preload("res://ties.gd")
@@ -23,7 +23,7 @@ var state := {}
 const FIT_MODES := ["Touch", "Conform", "Keep shape"]   # I117; read by feedback.gd
 const PULL_MODES := ["Join into one solid", "Separate piece"]
 const VARIANTS := [
-	{"id": "separate", "label": "Separate piece", "keys": "P", "icon": "push"},
+	{"id": "separate", "label": "Separate piece", "keys": "{key}", "icon": "push"},
 	{"id": "join", "label": "Join into one solid", "keys": "⌥ on a pull off a face", "icon": "push_join"},
 	{"id": "connect", "label": "Connect", "keys": "Tab smooth / ruled", "icon": "connect"},
 	{"id": "sweep", "label": "Sweep along a path", "keys": "", "icon": "sweep"},

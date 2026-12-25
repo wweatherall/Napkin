@@ -6,10 +6,10 @@ extends "res://tools/tool.gd"
 ## Entry points: TOOL, commit.
 
 const Profiles := preload("res://profiles.gd")
-const TOOL := {"id": "arc", "label": "Arc", "tip": "Arc (A)", "key": KEY_A, "order": 38, "show_links": true}
+const TOOL := {"id": "arc", "label": "Arc", "key": KEY_A, "order": 38, "show_links": true}
 const VARIANTS := [
-	{"id": "two_point", "label": "2-Point Arc", "keys": "A", "icon": "arc"},
-	{"id": "centre", "label": "Centre Arc", "keys": "A, A", "icon": "arc_centre"},
+	{"id": "two_point", "label": "2-Point Arc", "keys": "{key}", "icon": "arc"},
+	{"id": "centre", "label": "Centre Arc", "keys": "{key}, {key}", "icon": "arc_centre"},
 ]   # T290: the toolbar arrow and the Tools submenu
 
 const POINT_SNAPS := ["endpoint", "midpoint", "on edge"]
@@ -59,8 +59,14 @@ func set_variant(id: String) -> void:
 	ctx.ui.refresh_tip(ctx.pick.cursor())
 
 
+func _key_for(form: String) -> String:
+	"""Arc's key and the arc it changes to, or nothing where no key does (left-hand keys: A flies)."""
+	var key := LeftHand.key_of(TOOL)
+	return "" if key == "" else form % [key, "2-Point Arc" if centre else "Centre Arc"]
+
+
 func toolbar_hint() -> String:
-	return "A = %s" % ("2-Point Arc" if centre else "Centre Arc")
+	return _key_for("%s = %s")
 
 
 func tip() -> String:
@@ -71,8 +77,8 @@ func tip() -> String:
 
 
 func hint() -> String:
-	if centre: return "Centre Arc: click the centre, then the start, then sweep to the end; A for 2-Point Arc"
-	return "2-Point Arc: click the start, then the end, then the bulge; %s; A for Centre Arc" % AXIS_LOCK_HINT
+	if centre: return "Centre Arc: click the centre, then the start, then sweep to the end" + _key_for("; %s for %s")
+	return "2-Point Arc: click the start, then the end, then the bulge; %s" % AXIS_LOCK_HINT + _key_for("; %s for %s")
 
 
 func key(event: InputEventKey) -> bool:

@@ -4,6 +4,7 @@ extends SceneTree
 ## --check), where tools/ holds .gd.remap / .gdc files, to prove discovery works there too.
 const Registry = preload("res://tool_registry.gd")
 const ToolContext = preload("res://tool_context.gd")
+const Commands = preload("res://commands.gd")
 var passed := 0
 var failed := 0
 
@@ -23,7 +24,7 @@ func _init() -> void:
 
 func _go() -> void:
 	var found := Registry.found()
-	var got: Array = found.map(func(t): return [t["id"], t["label"], t["tip"], t["key"], Registry.menu_label(t), t.get("show_links", false)])
+	var got: Array = found.map(func(t): return [t["id"], t["label"], Commands.tip(t), t["key"], Commands.named(t), t.get("show_links", false)])
 	var want := [
 		["select", "Select", "Select (Space)", KEY_SPACE, "Select (Space)", false],
 		["paint", "Paint", "Paint (pick the wood in the Wood menu)", KEY_NONE, "Paint", true],
@@ -52,6 +53,7 @@ func _go() -> void:
 	fb.pressed = true; fb.meta_pressed = true; fb.shift_pressed = true; fb.keycode = KEY_F
 	check("Cmd+Shift+F is taken by before_gui so it works over open popup menus",
 		keys.before_gui(fb) and menu_hit["name"] == "feedback", menu_hit)
+	_check_commands(found)
 	_check_export()
 	_check_rect_plane_locks()
 	_check_face_and_plane_refs()
@@ -61,6 +63,36 @@ func _go() -> void:
 			func(f): return not f.ends_with(".uid")), Array(ResourceLoader.list_directory(Registry.DIR))])
 	print("TOOL TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
+
+
+func _check_commands(tools: Array) -> void:
+	"""Each command is found by its id and its key; the keys are typed out here so the table can't be wrong unseen."""
+	var keys := {"preferences": "⌘,", "newwindow": "⇧⌘N", "new": "⌘N", "open": "⌘O", "undo": "⌘Z", "redo": "⇧⌘Z", "assemble": "⌘G",
+		"ungroup": "⇧⌘G", "unique": "U", "hide": "H", "unhide_all": "Shift+H", "grid": "G", "newboard": "B", "zoom_fit": "Shift+Z",
+		"turn_grain": "Shift+T", "drawing": "D", "feedback": "⇧⌘F", "delete": "⌫", "leave": "Esc"}
+	var got := {}
+	var ids := {}
+	var used := {}
+	var twice := []
+	for entry in Commands.LIST + tools:
+		if ids.has(entry["id"]): twice.append(entry["id"])
+		ids[entry["id"]] = true
+		var key: int = entry.get("key", KEY_NONE)
+		if key == KEY_NONE: continue
+		if used.has(key): twice.append(entry["id"])
+		used[key] = true
+		if entry.has("run"): got[entry["id"]] = Commands.LeftHand.key_of(entry)
+	check("each command has its key", got == keys, got)
+	check("no two commands or tools share an id or a key", twice.is_empty(), twice)
+	var press := func(code: Key, cmd: bool, shift: bool) -> String:
+		var e := InputEventKey.new()
+		e.keycode = code; e.meta_pressed = cmd; e.shift_pressed = shift
+		return Commands.for_key(e, cmd)
+	check("a key press finds its command; a Shift nobody asks for changes nothing; T alone is no command",
+		[press.call(KEY_Z, true, false), press.call(KEY_Z, true, true), press.call(KEY_Z, false, true), press.call(KEY_Z, false, false),
+		press.call(KEY_H, false, false), press.call(KEY_H, false, true), press.call(KEY_G, false, true), press.call(KEY_O, true, true),
+		press.call(KEY_T, false, false), press.call(KEY_T, false, true), press.call(KEY_F, true, false)]
+		== ["undo", "redo", "zoom_fit", "", "hide", "unhide_all", "grid", "open", "", "turn_grain", ""])
 
 
 func _check_export() -> void:
@@ -88,7 +120,7 @@ func _check_export() -> void:
 	var none_open := func(_app: String, _file: String) -> int: return 1
 	said = Menus.open_3mf("/x/m.3mf", [], [a, b], none_open, func(p): revealed.append(p))
 	check("no slicer and no app for .3mf: shown in Finder, with the reason", revealed == ["/x/m.3mf"] and said.contains("shown in Finder"), [said, revealed])
-	var tags: Array = Menus.EXPORT_ITEMS.map(func(i): return i["tag"])
+	var tags: Array = Commands.listed("Export").map(func(i): return i["id"])
 	check("Export lists Drawing and cut list, 3D print, Render and the browser model, Drawing first", tags == ["drawing", "plans", "print3d", "render", "webmodel"], tags)
 	var menus = Menus.new(null, null, Callable())
 	var greyed := func() -> Array: return menus.export_menu_items().map(func(i): return i["disabled"])
@@ -191,10 +223,10 @@ func _check_move_variants() -> void:
 	move.setup_context(ctx)
 	var ids: Array = move.VARIANTS.map(func(v): return v["id"])
 	var keys_by_id := {}
-	for v in move.VARIANTS: keys_by_id[v["id"]] = v["keys"]
+	for v in move.VARIANTS: keys_by_id[v["id"]] = Commands.variant_named(MoveTool.TOOL, v)
 	check("Move VARIANTS lists all four modes with M again for mirror",
 		ids == ["move", "copy", "mirror", "mirror_copy"]
-		and keys_by_id["mirror"] == "M again" and keys_by_id["mirror_copy"] == "⌥ + M again"
+		and keys_by_id["mirror"] == "Mirror (M again)" and keys_by_id["mirror_copy"] == "Mirror copy (⌥ + M again)"
 		and not move.has_method("observe_shift")
 		and "M again" in move.hint() and not "Shift" in move.hint()
 		and not "Shift" in move.toolbar_hint(), [ids, keys_by_id, move.hint(), move.toolbar_hint()])
