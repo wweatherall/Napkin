@@ -9,6 +9,7 @@
 #   tools/quicktest.sh --one      every section in one window, one after another (as before T49)
 #   tools/quicktest.sh --lane N   run only viewport lane N (1..6)
 #   tools/quicktest.sh --lane-of=<name>  run the lane containing a named section
+#                                (here and below, a function's or a failed check's [name] finds its section)
 #   tools/quicktest.sh --section <name>  parse, then that one quick section in one window: no feature tests and no
 #                                        recorded quick pass (the plant-the-fault loop, H448)
 #                                        --section <name>:<func> runs just that argument-free function of the section
@@ -35,6 +36,7 @@ fi
 START=$SECONDS
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
+usage() { sed -n '/^#   tools\/quicktest.sh/,/^# If anything/p' tools/quicktest.sh | sed '$d; s/^#  \{0,1\}//'; }
 GD=${NAPKIN_GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}
 # After --, Cocoa reads -ApplePersistenceIgnoreState for this launch only.
 # Skip the hidden restore-windows prompt after a killed test (T277).
@@ -62,6 +64,8 @@ while [ $# -gt 0 ]; do
     --viewport-only) VIEWPORT_ONLY=1; DAY=0 ;;
     --day) DAY=1 ;;
     --full|--full-features) FEATURE_ARGS=(); DAY=0 ;;
+    -h|--help) usage; trap - EXIT; exit 0 ;;
+    *) echo "quicktest: unknown option $1"; usage; exit 2 ;;
   esac
   shift
 done
@@ -69,23 +73,11 @@ if [ -n "$APPEARANCE" ] && [ "$APPEARANCE" != "light" ] && [ "$APPEARANCE" != "d
   echo "quicktest: --appearance must be light or dark (got $APPEARANCE)"; exit 1
 fi
 if [ -n "$SECTION" ]; then
-  CHECK_SEC="${SECTION#@lane/}"
-  CHECK_SEC="${CHECK_SEC%%:*}"
-  if [ -z "$CHECK_SEC" ] || [ ! -f "viewport/tests/quick/${CHECK_SEC}.gd" ]; then
-    python3 - "$CHECK_SEC" <<'PY'
-import difflib, glob, os, sys
-want = sys.argv[1]
-names = sorted(os.path.splitext(os.path.basename(p))[0] for p in glob.glob("viewport/tests/quick/*.gd"))
-close = difflib.get_close_matches(want, names, n=5, cutoff=0.4)
-msg = f"quicktest: no such section '{want}'"
-if close:
-    msg += f"; close names: {', '.join(close)}"
-else:
-    msg += f"; sections: {', '.join(names)}"
-print(msg, file=sys.stderr)
-PY
-    exit 1
-  fi
+  # a check's or function's name works too: it becomes the section it is in (tools/quick_section.py)
+  case "$SECTION" in
+    @lane/*) NAMED=$(PYTHONDONTWRITEBYTECODE=1 python3 tools/quick_section.py --lane "${SECTION#@lane/}") && SECTION="@lane/$NAMED" ;;
+    *) NAMED=$(PYTHONDONTWRITEBYTECODE=1 python3 tools/quick_section.py "$SECTION") && SECTION="$NAMED" ;;
+  esac || exit 1
   LANES=0; LANE=0
 fi
 if [ "$LANE" -gt 0 ] 2>/dev/null; then
@@ -259,7 +251,7 @@ viewport_tests() {
     fi
   done
   for line in "${STOPPED_LINES[@]}"; do printf '%s\n' "$line"; done
-  grep -hE "QUICK FAIL" "$OUT"/vp*.log && VP=1
+  grep -hE "QUICK FAIL|^run only this again: " "$OUT"/vp*.log | awk '!/^run only/ || !seen[$0]++' | grep . && VP=1
   script_errors "$OUT"/vp*.log | grep . && VP=1
   # one summary: checks added up over the lanes, the slowest lane's time
   Q=$(cat "$OUT"/vp*.log | awk '/SCRIPT ERROR/ {se++}

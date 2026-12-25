@@ -46,7 +46,11 @@ GD
     /ERROR|Parse Error|Compile Error/ && file != "" && errors < 3 {
       if (errors++ == 0) printf "PARSE viewport/%s:\n", file
       print
+      place = 1
+      next
     }
+    place && /^[ \t]+at: / { print }      # the line number
+    { place = 0 }
   ' "$dir/log" > "$OUT/$i" || return 2
   if [ ! -s "$OUT/$i" ]; then rm "$OUT/$i"; fi
 }

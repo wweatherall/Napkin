@@ -373,6 +373,23 @@ func _ok(name: String, cond: bool, detail = "", slack := 0.0) -> void:
 		print("QUICK FAIL [%s] %s  %s  [load_1m=%.2f test_slack=%.3f]%s" % [
 			_q_section, name, str(detail), load_now, slack if slack > 0.0 else _test_slack,
 			"  shot=" + _q_shot if _q_shot != "" else ""])
+		var again := _run_again(get_stack())
+		if again != "": print("run only this again: tools/quicktest.sh --section " + again)
+
+func _run_again(stack: Array) -> String:
+	"""The --section argument that runs only the failed check again: its function when that takes no arguments and
+	starts its own model, else its whole section (H866)."""
+	var section := ""
+	for frame in stack:
+		var path := str(frame["source"])
+		if not path.begins_with("res://tests/quick/"): continue
+		section = path.get_file().get_basename()
+		var script: GDScript = load(path)
+		var code := script.source_code.get_slice("\nfunc %s() " % frame["function"], 1).get_slice("\nfunc ", 0)
+		if frame["function"] != "run" and "\nfunc %s() " % frame["function"] in script.source_code \
+				and ("_fresh(" in code or "_start(" in code):
+			return "%s:%s" % [section, frame["function"]]
+	return section
 
 func _load_sample() -> Vector2:
 	var output := []

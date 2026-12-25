@@ -170,7 +170,7 @@ def main(argv):
             check_planted_break(ctx)
         timings = {}
         for name in names:
-            t = time.perf_counter()
+            t, failed_before = time.perf_counter(), ctx.R[1]
             try:
                 with ctx.model(name):
                     modules[name].run(ctx)
@@ -183,6 +183,8 @@ def main(argv):
                     ctx.check(f"{name}: back to the fixture after its error", False, traceback.format_exc(limit=3))
                     raise
             timings[name] = time.perf_counter() - t
+            if ctx.R[1] > failed_before:
+                print(f"\nrun only this again: tools/RUN_ONE_TEST.sh worker/scenario/{name}", flush=True)
         total = time.perf_counter() - ctx.T0
         slow = sorted(ctx.STEP_MS, key=lambda x: -x[1])[:3]
         print(f"timing: fixture {ctx.T_FIX:.1f} s, {len(ctx.STEP_MS)} steps {sum(ms for _, ms in ctx.STEP_MS) / 1000:.1f} s, total {total:.1f} s; slowest {slow}")

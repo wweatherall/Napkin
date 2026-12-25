@@ -43,6 +43,9 @@ queued: `python3 tools/lanes.py status` shows who holds the lanes.
 ## When the Mac is loaded
 A check that fails while other agents' tests run isn't proven wrong, or right. A failed line ends with the load and the
 slack it ran at (`[load_1m=17.61 test_slack=1.000]`); `uptime` and `python3 tools/lanes.py status` say what is running.
+- Was it failing before your job? `tools/ALREADY_THERE_OR_YOURS.sh <the failed check's [name], or a test file>` runs it on
+  your base commit and on your checkout and says "already there" or "yours" (`--times 5` for one that comes and goes).
+- A failed check prints `run only this again: <command>`.
 - Run the lane it failed in, in the same order and one window: `tools/quicktest.sh --lane-of=<section>`. A section can
   fail only after the ones before it, so `--section <name>` alone may pass.
 - Make the slowness yourself instead of waiting for it: `TEST_FRAME_DELAY_MS=150 tools/quicktest.sh --section <name>`

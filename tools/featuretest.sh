@@ -121,6 +121,17 @@ report_feature_failure() {
   } | sed "s/^/[$name] $phase/"
 }
 
+# rerun_command <name> <command>: the command that runs only what failed again: the test's own word for it (it knows
+# the check), else its whole file (H866).
+rerun_command() {
+  grep -E "^run only this again: " "$OUT/$1.log" | sort -u | grep . && return
+  local f args=""
+  f=$(grep -oE '(worker|tools)/test_[a-zA-Z0-9_]+\.py|res://test_[a-zA-Z0-9_]+\.gd' <<< "$2" | head -1)
+  [ -n "$f" ] || return
+  [[ "$2" == *" -- "* ]] && args=" ${2#* -- }"
+  echo "run only this again: tools/RUN_ONE_TEST.sh ${f/#res:\/\//viewport/}$args"
+}
+
 if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return 0; fi
 
 cd "$(dirname "$0")/.."
@@ -251,13 +262,14 @@ if [ "$RERUN" = 1 ]; then
 fi
 OK=1; LINE=""
 for t in "${TESTS[@]}"; do
-  IFS='|' read -r name _ <<< "$t"
+  IFS='|' read -r name cmd <<< "$t"
   cat "$OUT/$name.time"
   s=$(grep -E "$TAG" "$OUT/$name.log" | head -1)
   LINE="$LINE${s:-$name did not finish} | "
   if ! feature_passed "$name"; then
     OK=0
     report_feature_failure "$name" ""
+    rerun_command "$name" "$cmd"
   fi
 done
 echo "features: ${LINE% | }  (logs: $OUT)"

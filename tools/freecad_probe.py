@@ -84,7 +84,23 @@ def _exit_with_parent():
     threading.Thread(target=watch, daemon=True).start()
 
 
+def _answer_at_once():
+    # FreeCAD's output waits in a buffer when it goes to a pipe, and a stopped or crashed probe loses it: line by line
+    # instead, so its last answers are there to read (H866).
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(line_buffering=True)
+    try:
+        import ctypes
+        libc = ctypes.CDLL(None)
+        for name in ("__stdoutp", "__stderrp"):
+            libc.setvbuf(ctypes.c_void_p.in_dll(libc, name), None, 1, 0)     # 1: _IOLBF
+    except (AttributeError, OSError, ValueError):
+        pass
+
+
 def _run_probe():
+    _answer_at_once()
     _exit_with_parent()
     sys.argv = [_SCRIPT, *_ARGS]
     script_dir = os.path.dirname(_SCRIPT)
@@ -182,9 +198,11 @@ def run_probe(script, script_args=(), gui_image=None, width=1280, height=800, ti
                 x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "")
                 for x in (exc.stdout, exc.stderr)
             )
-            if out:
-                print(out, end="" if out.endswith("\n") else "\n")
-            print(f"freecad_probe: timed out after {timeout} s", file=sys.stderr)
+            if quiet:
+                out = _drop_recompute_progress(out)
+            print(out, end="" if out.endswith("\n") or not out else "\n", flush=True)
+            print(f"freecad_probe: timed out after {timeout} s" + ("; above, what FreeCAD had said" if out.strip()
+                  else "; FreeCAD had said nothing"), file=sys.stderr)
             return 124
 
         combined = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")

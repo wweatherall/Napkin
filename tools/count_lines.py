@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Count meaningful lines (no blanks, comments, docstrings) in .py and .gd files: main vs branch (H706)."""
+"""Count meaningful lines (no blanks, comments, docstrings) in .py, .gd and shader files: main vs branch (H706)."""
 import argparse
 import ast
 import io
+import re
 import subprocess
 import sys
 import tokenize
 
-EXTENSIONS = (".py", ".gd")
+EXTENSIONS = (".py", ".gd", ".gdshader", ".gdshaderinc")
 IGNORED_TOKENS = {
     tokenize.NL,
     tokenize.NEWLINE,
@@ -81,11 +82,18 @@ def count_gd_lines(text: str) -> int:
     return count
 
 
+def count_shader_lines(text: str) -> int:
+    text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m[0].count("\n"), text, flags=re.S)
+    return sum(1 for line in text.splitlines() if line.split("//", 1)[0].strip())
+
+
 def count_lines(path: str, text: str) -> int:
     if path.endswith(".py"):
         return count_py_lines(text)
     if path.endswith(".gd"):
         return count_gd_lines(text)
+    if path.endswith((".gdshader", ".gdshaderinc")):
+        return count_shader_lines(text)
     return 0
 
 
@@ -118,7 +126,7 @@ def compare_branch(branch: str, paths: list[str], base: str = "main") -> tuple[s
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Count meaningful .py/.gd lines on a branch vs main.")
+    ap = argparse.ArgumentParser(description="Count meaningful .py, .gd and shader lines on a branch vs main.")
     ap.add_argument("branch", help="Branch or commit to compare against --base")
     ap.add_argument("paths", nargs="*", help="Optional path filters")
     ap.add_argument("--base", default="main", help="Base ref (default: main)")
@@ -131,7 +139,7 @@ def main() -> int:
         return 1
 
     if not rows:
-        print(f"No .py or .gd changes between {base_ref[:8]} and {args.branch}.")
+        print(f"No .py, .gd or shader changes between {base_ref[:8]} and {args.branch}.")
         return 0
 
     width = max(len("TOTAL"), max(len(r[0]) for r in rows))

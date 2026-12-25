@@ -16,6 +16,8 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 - `TEST_YOUR_CODE_THOROUGHLY.sh` — run the full test (`fulltest.sh`; recorded suites + feature tests, run at night or when quick fails).
 - `TEST_WITHOUT_THE_APP.sh` — run the headless feature tests (`featuretest.sh`; background priority via `nice -n 10`, up to `FEATURE_JOBS` at once).
 - `RUN_ONE_TEST.sh` — run one feature test file the way `featuretest.sh` runs it and print its summary line.
+- `ALREADY_THERE_OR_YOURS.sh` — run a failing lane, section or test file on your branch's base commit and on your checkout, side by side, and say of each failing check "already there" or "yours". (`--help`)
+- `quick_section.py` — the quick section a function or a failed check's `[name]` is in, for `quicktest.sh --section` / `--lane-of`. (`--help`)
 - `TEST_BEFORE_MERGING.sh` — the merge gate (`gate.sh`, whose header says more): by day the quick test: parse check, the bugs we've met, the tests the change added or changed; `GATE_FULL=1` runs everything.
 - `RUN_THE_NIGHT_TESTS.sh` — night batch on a fresh `origin/main`: `GATE_FULL=1 GATE_DEEP_ALL=1` gate (the only place every deep save check runs), then `mutate.py` (and `--gd`) for `NIGHT_BUDGET_MINUTES` (240); logs to `.git/napkin-night.jsonl`.
 - `night_tests.plist` — `launchd` agent running the night tests at 01:30. Install: `cp tools/night_tests.plist ~/Library/LaunchAgents/com.napkin.night-tests.plist && launchctl load ~/Library/LaunchAgents/com.napkin.night-tests.plist`.

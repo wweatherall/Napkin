@@ -872,6 +872,8 @@ def run_in_freecad():
             App.closeDocument(doc)
         for line in FAILS:
             print(f"\nFAIL {job} {fn.__name__} ({what}): {line}".replace("\r", " "), flush=True)
+        if FAILS:
+            print(f"\nrun only this again: BUGS={fn.__name__} tools/RUN_ONE_TEST.sh worker/test_bugs_we_met.py", flush=True)
         print(f"\nDONE {fn.__name__} {'fail' if FAILS else 'pass'} {ms:.0f}", flush=True)
     os._exit(0)
 
@@ -905,7 +907,7 @@ def start_freecad(names, folder, slack):
             now = word[1]
         elif line.startswith("DONE "):
             done[word[1]] = (word[2] == "pass", float(word[3]))
-        elif line.startswith("FAIL "):
+        elif line.startswith(("FAIL ", "run only this again: ")):
             print(line.rstrip(), flush=True)
     p.wait()
     if now is None:                       # FreeCAD never got to a check: every one of them would say the same
