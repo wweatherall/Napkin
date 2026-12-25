@@ -2,12 +2,11 @@ extends RefCounted
 ## Lengths are millimetres internally. Commas separate pairs, never decimals.
 ## Array syntax (3x, /3) is parsed by parse_array_count and deliberately rejected by length evaluation.
 ## A hyphen between a whole number and a fraction (1-3/4") is one measure or a subtraction by the model's style (I143,
-## `hyphens_join`); any other minus between numbers subtracts (1'-6" is 6"). The older parser does no arithmetic, so
-## it rejects the subtracting forms. Mixed numbers take a space: 1 1/2", 1' 6 1/2".
+## `hyphens_join`); any other minus between numbers subtracts (1'-6" is 6"). Mixed numbers take a space: 1 1/2", 1' 6 1/2".
 ##
 ## `evaluate_length` / `evaluate_pair` port `worker/length_input.py:evaluate` (checked against FreeCAD by
 ## `tests/length_cases.json`): the two must never disagree. Declines uncertain syntax (unit powers, units after
-## brackets, `pi mm`) so the worker answers. Older `parse_length` / `parse_pair` remain but are not the input path.
+## brackets, `pi mm`) so the worker answers.
 
 # I143: what a hyphen before a fraction means. The two rules are the preferences (Preferences > Units); the model's
 # style is the open model's, set by the first measure typed that shows one (measure_box.gd), saved beside its units.
@@ -91,76 +90,9 @@ static func _display_formats() -> Dictionary:
 	return formats
 
 
-static func _error(text: String) -> Dictionary:
-	return {"ok": false, "mm": 0.0, "error": "can't read '%s'" % text}
-
 static func _factor(unit: String) -> float:
 	return _UNITS.get(unit, 0.0)
 
-
-static func _number(text: String) -> Dictionary:
-	var re := RegEx.new()
-	re.compile("^(?:(\\d+) +)?(\\d+)\\s*/\\s*(\\d+)$")
-	var fraction := re.search(text)
-	if fraction:
-		var denominator := float(fraction.get_string(3))
-		if denominator == 0.0:
-			return _error(text)
-		var value := float(fraction.get_string(2)) / denominator
-		if not fraction.get_string(1).is_empty():
-			value += float(fraction.get_string(1))
-		return {"ok": is_finite(value), "value": value}
-	re.compile("^(?:\\d+(?:\\.\\d*)?|\\.\\d+)$")
-	if not re.search(text):
-		return _error(text)
-	var value := float(text)
-	return {"ok": is_finite(value), "value": value}
-
-static func parse_length(text: String, default_unit := "mm") -> Dictionary:
-	var original := text
-	var remaining := normalize_dashed_fractions(text).strip_edges().lstrip("~").strip_edges().to_lower()
-	var default_factor := _factor(default_unit.strip_edges().to_lower())
-	if remaining.is_empty() or default_factor == 0.0:
-		return _error(original)
-	var sign_value := 1.0
-	if remaining.begins_with("-") or remaining.begins_with("+"):
-		if remaining.begins_with("-"): sign_value = -1.0
-		remaining = remaining.substr(1).strip_edges()
-	var re := RegEx.new()
-	# Greedy mixed fractions before plain decimals; every character must be consumed.
-	re.compile("^((?:\\d+ +)?\\d+\\s*/\\s*\\d+|(?:\\d+(?:\\.\\d*)?|\\.\\d+))\\s*(%s)?" % _unit_pattern)
-	var total := 0.0
-	var units: Array[String] = []
-	while not remaining.is_empty():
-		var found := re.search(remaining)
-		if not found:
-			return _error(original)
-		var numeric := _number(found.get_string(1))
-		if not numeric.ok:
-			return _error(original)
-		var unit := found.get_string(2)
-		var factor := default_factor if unit.is_empty() else _factor(unit)
-		units.append(unit)
-		total += float(numeric.value) * factor
-		remaining = remaining.substr(found.get_end()).strip_edges()
-		# Only compound feet + explicit inches is accepted; no ambiguous bare tails.
-		if units.size() > 2 or (not remaining.is_empty() and unit not in ["ft", "'"]):
-			return _error(original)
-	if units.is_empty() or (units.size() == 2 and (units[0] not in ["ft", "'"] or units[1] not in ["in", "\""])):
-		return _error(original)
-	if not is_finite(total):
-		return _error(original)
-	return {"ok": true, "mm": sign_value * total, "error": ""}
-
-static func parse_pair(text: String, default_unit := "mm") -> Dictionary:
-	var parts := text.split(",", true)
-	if parts.size() != 2:
-		return {"ok": false, "a_mm": 0.0, "b_mm": 0.0, "error": "enter two lengths separated by a comma"}
-	var a := parse_length(parts[0], default_unit)
-	var b := parse_length(parts[1], default_unit)
-	if not a.ok or not b.ok:
-		return {"ok": false, "a_mm": 0.0, "b_mm": 0.0, "error": a.error if not a.ok else b.error}
-	return {"ok": true, "a_mm": a.mm, "b_mm": b.mm, "error": ""}
 
 static func parse_angle(text: String) -> Variant:
 	"""Read a finite angle, in degrees by default. Radian input is converted to degrees."""

@@ -132,7 +132,6 @@
         "tools file: tools/UPDATE_OLD_FILES.py",
         "tools file: tools/lanes.py",
         "tools file: tools/test_lanes.py",
-        "tools file: viewport/demos/fit_detach_demo.gd",
         "worktree committed tools + uncommitted docs -> tools",
         "worktree detached HEAD -> full",
         "worktree missing main base -> full",
@@ -1204,7 +1203,7 @@
         "3/4\"",
         "FreeCAD's length table loads",
         "accepted FreeCAD length adopts ft-in:1/16 and locks units",
-        "all 20 format/rounding specs round-trip cleanly through parse_length & evaluate_length",
+        "all 20 format/rounding specs round-trip cleanly through evaluate_length",
         "bad default unit",
         "bare first typed length with saved settings.cfg commits immediately and locks default units (I70)",
         "bare number in inches evaluates at once (I59)",
@@ -7467,7 +7466,7 @@
       "file": "worker/test_save_check.py"
     },
     {
-      "name": "all 20 format/rounding specs round-trip cleanly through parse_length & evaluate_length",
+      "name": "all 20 format/rounding specs round-trip cleanly through evaluate_length",
       "file": "viewport/test_units.gd"
     },
     {
@@ -16432,10 +16431,6 @@
     },
     {
       "name": "tools file: tools/test_lanes.py",
-      "file": "tools/test_test_scope.py"
-    },
-    {
-      "name": "tools file: viewport/demos/fit_detach_demo.gd",
       "file": "tools/test_test_scope.py"
     },
     {

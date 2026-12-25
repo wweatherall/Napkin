@@ -524,7 +524,7 @@ class LinkActions:
         while getattr(root, "BaseFeature", None) is not None:
             root = root.BaseFeature
         if root is None:
-            return plane_fit.stock(board)    # a board that isn't a PartDesign body (a plane extruded)
+            return None
         frame = plane_fit.stock(board, feature=root)
         # a fit keeps the first solid as its stock; a piece pulled off a round board or a loft, fitted or not, is no
         # frame for the board (its sketch's axes would turn the stored ends: challenger rounds 9, 10)

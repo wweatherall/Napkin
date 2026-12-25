@@ -2,7 +2,7 @@
 # Loads every viewport script once, headless, and prints any parse error. Exit 1 if there is one.
 # The test scripts run this first: a script that doesn't parse leaves Godot sitting with no test running.
 # Batched by default: one Godot loads every script (H758: 23.6 -> 5.6 s wall, 123 -> 4.7 s CPU across 177 scripts).
-# --per-script runs one Godot per script in parallel. Demo scene smoke tests still get their own processes.
+# --per-script runs one Godot per script in parallel.
 cd "$(dirname "$0")/.."
 . tools/gate.sh || exit 1
 set_test_tmpdir || exit 1
@@ -17,7 +17,7 @@ case "${1:-}" in
 esac
 i=0
 shopt -s nullglob
-SCRIPTS=(viewport/*.gd viewport/tools/*.gd viewport/tests/*.gd viewport/tests/quick/*.gd viewport/tests/suites/*.gd viewport/demos/*.gd)
+SCRIPTS=(viewport/*.gd viewport/tools/*.gd viewport/tests/*.gd viewport/tests/quick/*.gd viewport/tests/suites/*.gd)
 check_batched() {
   local dir="$OUT/batch" f
   local paths=()
@@ -64,12 +64,6 @@ else
     i=$((i + 1))
   done
 fi
-# stand-alone demo scenes (H202) also open headless for a few frames
-for f in viewport/demos/*.tscn; do
-  ( ERR=$("$GD" --headless --path viewport --log-file "$OUT/engine/$i.log" "res://${f#viewport/}" --quit-after 3 2>&1 | grep -E "SCRIPT ERROR|Parse Error|ERROR" | head -3)
-    [ -n "$ERR" ] && printf 'SCENE %s:\n%s\n' "$f" "$ERR" > "$OUT/$i" ) &
-  i=$((i + 1))
-done
 wait
 BAD=0
 for e in "$OUT"/*; do [ -f "$e" ] && { cat "$e"; BAD=1; }; done

@@ -13,7 +13,7 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LEFT_OUT = ("worker/scenario/", "viewport/tests/", "viewport/demos/")
+LEFT_OUT = ("worker/scenario/", "viewport/tests/")
 KEYWORDS = set(
     "and as assert async await break class class_name const continue def del elif else enum except "
     "extends false False finally for from func global if import in is lambda match None nonlocal not "

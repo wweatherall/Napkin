@@ -143,11 +143,9 @@ def _is_straight_pad(pad):
             and pad.Profile[0] is not None)
 
 
-def _underlying_extrusion(obj):
-    """Walk down Base/Shapes/BaseFeature from a tip or boolean feature to its underlying Part::Extrusion or straight PartDesign::Pad, or None."""
+def _underlying_pad(obj):
+    """Walk down from a tip to the Pad its board starts from (or its last straight one), or None."""
     for cur in walk(obj):
-        if cur.TypeId == 'Part::Extrusion':
-            return cur
         if cur.TypeId == 'PartDesign::Pad':
             if hasattr(cur, 'SSStock'):
                 return cur.SSStock
@@ -159,13 +157,6 @@ def _underlying_extrusion(obj):
 def _underlying_plane_fit(obj):
     """Find the fit driving this solid, through mirrors as well as later features."""
     return next((cur for cur in walk(obj, mirrors=True) if hasattr(cur, 'SSStock')), None)
-
-
-def _is_straight_extrusion(ext):
-    return (getattr(ext, 'TypeId', '') == 'Part::Extrusion'
-            and getattr(ext, 'Base', None) is not None
-            and not ext.LengthRev.Value and ext.Solid and not ext.Symmetric
-            and not ext.TaperAngle.Value and not ext.TaperAngleRev.Value)
 
 
 def _ortho_axes(direction):
@@ -185,29 +176,19 @@ def stock(board, feature=None):
         return
     tip = feature or getattr(dfn, 'Tip', None)
     ext = getattr(tip, 'SSStock', tip)
-    if feature is None and _is_straight_pad(ext) and ext.BaseFeature is not None:
+    if not _is_straight_pad(ext):
+        return
+    if feature is None and ext.BaseFeature is not None:
         return                  # the last pull on a board isn't the board (H785); ask for it by name to measure it
-    if _is_straight_pad(ext):
-        sk = ext.Profile[0]
-        dims = _sketch_rect_dims(sk)
-        if dims is None:
-            return
-        pose = placement.multiply(sk.Placement)
-        axes = [pose.Rotation.multVec(v) for v in (V(1, 0, 0), V(0, 1, 0), V(0, 0, 1))]
-        if ext.Reversed:
-            axes[2] = axes[2] * -1
-        return ext, pose.Base, axes, [dims[0], dims[1], ext.Length.Value]
-    if not _is_straight_extrusion(ext) or ext.Base.TypeId != 'Part::Plane':
+    sk = ext.Profile[0]
+    dims = _sketch_rect_dims(sk)
+    if dims is None:
         return
-    base = ext.Base
-    pose = placement.multiply(ext.Placement).multiply(base.Placement)
-    axes = [pose.Rotation.multVec(v) for v in (V(1,0,0), V(0,1,0), V(0,0,1))]
-    direction = placement.Rotation.multVec(ext.Placement.Rotation.multVec(ext.Dir))
-    direction.normalize()
-    if abs(direction.dot(axes[2])) < 0.999999:
-        return
-    axes[2] = direction
-    return ext, pose.Base, axes, [base.Length.Value, base.Width.Value, ext.LengthFwd.Value]
+    pose = placement.multiply(sk.Placement)
+    axes = [pose.Rotation.multVec(v) for v in (V(1, 0, 0), V(0, 1, 0), V(0, 0, 1))]
+    if ext.Reversed:
+        axes[2] = axes[2] * -1
+    return ext, pose.Base, axes, [dims[0], dims[1], ext.Length.Value]
 
 
 def fit_stock(board, feature=None):
@@ -221,7 +202,7 @@ def fit_stock(board, feature=None):
 
 
 def _source_frame_and_profile(board, feature=None):
-    """Return ((ext, origin, axes, sizes), profile) for plain rectangular stock OR any board with a reachable Part::Extrusion or PartDesign::Pad."""
+    """Return ((ext, origin, axes, sizes), profile) for plain rectangular stock OR any board with a reachable straight Pad."""
     rect = fit_stock(board, feature)
     if rect is not None:
         return rect, None
@@ -230,82 +211,40 @@ def _source_frame_and_profile(board, feature=None):
         return None, None
     tip = feature or getattr(dfn, 'Tip', None)
     base_tip = getattr(tip, 'SSStock', tip)
-    ext = _underlying_extrusion(base_tip)
-    if _is_straight_pad(ext):
-        base = ext.Profile[0]
-        pose = placement.multiply(base.Placement)
-        u_ax = pose.Rotation.multVec(V(1, 0, 0))
-        v_ax = pose.Rotation.multVec(V(0, 1, 0))
-        direction = pose.Rotation.multVec(V(0, 0, 1)) * (-1 if ext.Reversed else 1)
-        dims = _sketch_rect_dims(base)
-        if dims is not None:
-            return (ext, pose.Base, [u_ax, v_ax, direction], [dims[0], dims[1], ext.Length.Value]), None
-        if len(getattr(base, 'Geometry', [])) == 1 and base.Geometry[0].TypeId == 'Part::GeomCircle':
-            g = base.Geometry[0]
-            r = g.Radius
-            center = pose.multVec(g.Center)
-            origin = center - u_ax * r - v_ax * r
-            frame = (ext, origin, [u_ax, v_ax, direction], [2 * r, 2 * r, ext.Length.Value])
-            return frame, ('circle', center, u_ax, v_ax, r)
-        shape = getattr(base, 'Shape', None)
-        if shape is None or shape.isNull() or not shape.Edges:
-            return None, None
-        pts = [placement.multVec(p) for edge in shape.Edges for p in edge.discretize(Deflection=0.25)]
-        if not pts:
-            return None, None
-        us = [p.dot(u_ax) for p in pts]
-        vs = [p.dot(v_ax) for p in pts]
-        ws = [p.dot(direction) for p in pts]
-        origin = u_ax * min(us) + v_ax * min(vs) + direction * min(ws)
-        sizes = [max(max(us) - min(us), 1e-3), max(max(vs) - min(vs), 1e-3), ext.Length.Value]
-        return (ext, origin, [u_ax, v_ax, direction], sizes), ('points', pts)
-    if not _is_straight_extrusion(ext):
+    ext = _underlying_pad(base_tip)
+    if not _is_straight_pad(ext):
         return None, None
-    ext_pose = placement.multiply(ext.Placement)
-    direction = ext_pose.Rotation.multVec(ext.Dir)
-    direction.normalize()
-    base = ext.Base
-    if base.TypeId == 'Part::Plane':
-        pose = ext_pose.multiply(base.Placement)
-        axes = [pose.Rotation.multVec(v) for v in (V(1, 0, 0), V(0, 1, 0))] + [direction]
-        if abs(direction.dot(axes[0].cross(axes[1]))) < 0.999999:
-            return None, None
-        return (ext, pose.Base, axes, [base.Length.Value, base.Width.Value, ext.LengthFwd.Value]), None
-    if base.TypeId == 'Sketcher::SketchObject':
-        pose = ext_pose.multiply(base.Placement)
-        u_ax = pose.Rotation.multVec(V(1, 0, 0))
-        v_ax = pose.Rotation.multVec(V(0, 1, 0))
-        u_sketch, v_sketch = u_ax, v_ax
-        if abs(direction.dot(u_ax.cross(v_ax))) < 0.999:
-            u_ax, v_ax = _ortho_axes(direction)
-        if len(getattr(base, 'Geometry', [])) == 1 and base.Geometry[0].TypeId == 'Part::GeomCircle':
-            g = base.Geometry[0]
-            r = g.Radius
-            center = pose.multVec(g.Center)
-            origin = center - u_ax * r - v_ax * r
-            frame = (ext, origin, [u_ax, v_ax, direction], [2 * r, 2 * r, ext.LengthFwd.Value])
-            return frame, ('circle', center, u_sketch, v_sketch, r)
-    else:
-        u_ax, v_ax = _ortho_axes(direction)
+    base = ext.Profile[0]
+    pose = placement.multiply(base.Placement)
+    u_ax = pose.Rotation.multVec(V(1, 0, 0))
+    v_ax = pose.Rotation.multVec(V(0, 1, 0))
+    direction = pose.Rotation.multVec(V(0, 0, 1)) * (-1 if ext.Reversed else 1)
+    dims = _sketch_rect_dims(base)
+    if dims is not None:
+        return (ext, pose.Base, [u_ax, v_ax, direction], [dims[0], dims[1], ext.Length.Value]), None
+    if len(getattr(base, 'Geometry', [])) == 1 and base.Geometry[0].TypeId == 'Part::GeomCircle':
+        g = base.Geometry[0]
+        r = g.Radius
+        center = pose.multVec(g.Center)
+        origin = center - u_ax * r - v_ax * r
+        frame = (ext, origin, [u_ax, v_ax, direction], [2 * r, 2 * r, ext.Length.Value])
+        return frame, ('circle', center, u_ax, v_ax, r)
     shape = getattr(base, 'Shape', None)
     if shape is None or shape.isNull() or not shape.Edges:
         return None, None
-    pts = []
-    for edge in shape.Edges:
-        for p in edge.discretize(Deflection=0.25):
-            pts.append(ext_pose.multVec(p))
+    pts = [placement.multVec(p) for edge in shape.Edges for p in edge.discretize(Deflection=0.25)]
     if not pts:
         return None, None
     us = [p.dot(u_ax) for p in pts]
     vs = [p.dot(v_ax) for p in pts]
     ws = [p.dot(direction) for p in pts]
     origin = u_ax * min(us) + v_ax * min(vs) + direction * min(ws)
-    sizes = [max(max(us) - min(us), 1e-3), max(max(vs) - min(vs), 1e-3), ext.LengthFwd.Value]
+    sizes = [max(max(us) - min(us), 1e-3), max(max(vs) - min(vs), 1e-3), ext.Length.Value]
     return (ext, origin, [u_ax, v_ax, direction], sizes), ('points', pts)
 
 
 def source_frame(board, feature=None):
-    """Return (ext, origin, axes, sizes) for plain rectangular stock OR any board with a reachable Part::Extrusion."""
+    """Return (ext, origin, axes, sizes) for plain rectangular stock OR any board with a reachable straight Pad."""
     return _source_frame_and_profile(board, feature)[0]
 
 
@@ -1016,8 +955,8 @@ def update(model, board, tip, reference=None):
     reverse = getattr(tip, "SSReverse", False)
     is_rect = fit_stock(board, tip) is not None
     if reverse and not is_rect:
-        ext = _underlying_extrusion(tip.SSStock)
-        if ext is not None and ext.TypeId == 'PartDesign::Pad' and getattr(ext, 'BaseFeature', None) is not None:
+        ext = _underlying_pad(tip.SSStock)
+        if ext is not None and ext.BaseFeature is not None:
             # A chained Pad (BaseFeature != None) is anchored at its sketch end; refit from
             # the sketch so trimming and extending past the free end both stay attached.
             reverse = False
@@ -1053,24 +992,16 @@ def update(model, board, tip, reference=None):
                 shape = Part.makeLoft([wire(local[:4]), wire(local[4:])], True, True)
         else:
             base_tip = tip.SSStock
-            ext = _underlying_extrusion(base_tip)
+            ext = _underlying_pad(base_tip)
             if corners_changed:
                 target_len = min(depths) if tip.SSMode == 0 else max(depths)
-                if ext.TypeId == 'PartDesign::Pad':
-                    if getattr(tip, 'SSReverse', False):
-                        shift_world = src[2][2] * (src[3][2] - target_len)
-                        sk = ext.Profile[0]
-                        pose = sk.Placement
-                        pose.Base = pose.Base + board.Placement.Rotation.inverted().multVec(shift_world)
-                        sk.Placement = pose
-                    ext.Length = target_len
-                else:
-                    if getattr(tip, 'SSReverse', False):
-                        shift_world = src[2][2] * (src[3][2] - target_len)
-                        pose = ext.Placement
-                        pose.Base = pose.Base + board.Placement.Rotation.inverted().multVec(shift_world)
-                        ext.Placement = pose
-                    ext.LengthFwd = target_len
+                if getattr(tip, 'SSReverse', False):
+                    shift_world = src[2][2] * (src[3][2] - target_len)
+                    sk = ext.Profile[0]
+                    pose = sk.Placement
+                    pose.Base = pose.Base + board.Placement.Rotation.inverted().multVec(shift_world)
+                    sk.Placement = pose
+                ext.Length = target_len
                 if ext != base_tip and 'Touched' in ext.State:
                     ext.recompute()
             if _recompute_base_chain(base_tip) or corners_changed:
@@ -1175,10 +1106,8 @@ def apply(model, op):
             tip.Reversed = old_tip.Reversed
             tip.addProperty('App::PropertyLink', 'SSFitProfile', 'Napkin')
             tip.addProperty('App::PropertyLink', 'SSFitDatum', 'Napkin')
-        elif BoardRef(None, board_dfn).is_body:
-            tip = board_dfn.newObject('PartDesign::FeaturePython', 'PlaneFit')
         else:
-            tip = model.doc.addObject('Part::Feature','PlaneFit')
+            tip = board_dfn.newObject('PartDesign::FeaturePython', 'PlaneFit')
         tip.Label = 'Fit to plane'
         tip.addProperty('App::PropertyLink','SSStock')
         tip.SSStock = old_tip
@@ -1212,7 +1141,7 @@ def apply(model, op):
 
 def _is_end_of(ext, board, face, normal):
     """Whether a picked face (world) lies on one of the faces this pull made itself."""
-    own = getattr(ext, 'AddSubShape', None) if ext.TypeId == 'PartDesign::Pad' else ext.Shape
+    own = getattr(ext, 'AddSubShape', None)
     if own is None or own.isNull():
         return False
     fr = _target_frame(board)
@@ -1242,35 +1171,24 @@ def resize_face(model, board, normal, distance, face=None):
     length = sizes[axis] + distance
     if length <= 1e-6:
         raise ValueError('The board dimension must stay positive')
-    if ext.TypeId == 'PartDesign::Pad':
-        sk = ext.Profile[0]
-        if axis == 2:
-            if any(path.lstrip('.') == 'Length' for path, _ in ext.ExpressionEngine):
-                return False
-            if axes[axis].dot(normal) < 0:
-                pose = sk.Placement
-                pose.Base = pose.Base + placement.Rotation.inverted().multVec(normal * distance)
-                sk.Placement = pose
-            ext.Length = length
-            return True
-        cname = 'Length' if axis == 0 else 'Width'
-        if any(path.lstrip('.') in (f'Constraints.{cname}', cname) for path, _ in sk.ExpressionEngine):
+    sk = ext.Profile[0]
+    if axis == 2:
+        if any(path.lstrip('.') == 'Length' for path, _ in ext.ExpressionEngine):
             return False
         if axes[axis].dot(normal) < 0:
             pose = sk.Placement
             pose.Base = pose.Base + placement.Rotation.inverted().multVec(normal * distance)
             sk.Placement = pose
-        sk.setDatum(cname, App.Units.Quantity(f'{length} mm'))
+        ext.Length = length
         return True
-    obj, prop = [(ext.Base,'Length'), (ext.Base,'Width'), (ext,'LengthFwd')][axis]
-    # Keep an existing expression in the feature tree when adding material to driven stock.
-    if any(path.lstrip('.') == prop for path,_ in obj.ExpressionEngine):
+    cname = 'Length' if axis == 0 else 'Width'
+    if any(path.lstrip('.') in (f'Constraints.{cname}', cname) for path, _ in sk.ExpressionEngine):
         return False
     if axes[axis].dot(normal) < 0:
-        pose = ext.Placement
+        pose = sk.Placement
         pose.Base = pose.Base + placement.Rotation.inverted().multVec(normal * distance)
-        ext.Placement = pose
-    setattr(obj, prop, length)
+        sk.Placement = pose
+    sk.setDatum(cname, App.Units.Quantity(f'{length} mm'))
     return True
 
 
@@ -1384,47 +1302,33 @@ def push_fitted_end(model, board, normal, point, distance):
 
 
 def _restore(model, board, length):
-    """Put the board's plain extrusion (or cut tip) back as its tip with this length along the fitted axis, keeping the
+    """Put the board's plain Pad (or cut tip) back as its tip with this length along the fitted axis, keeping the
     unfitted end where it is."""
     dfn, placement = _def(board)
     tip = dfn.Tip
     axis = tip.SSAxis
     base_tip = tip.SSStock
-    ext = _underlying_extrusion(base_tip)
-    if ext.TypeId == 'PartDesign::Pad':
-        sk = ext.Profile[0]
-        if getattr(tip, 'SSReverse', False):
-            _, _, axes, sizes = source_frame(board)
-            shift_world = axes[axis] * (sizes[axis] - length)
-            pose = sk.Placement
-            pose.Base = pose.Base + placement.Rotation.inverted().multVec(shift_world)
-            sk.Placement = pose
-        dfn.Tip = base_tip
-        base_tip.Visibility = True
-        for feature in (getattr(tip, 'SSFitDatum', None), getattr(tip, 'SSFitProfile', None)):
-            if feature is not None:
-                model.doc.removeObject(feature.Name)
-        model.doc.removeObject(tip.Name)
-        if axis == 2:
-            ext.setExpression('Length', None)
-            ext.Length = length
-        else:
-            cname = 'Length' if axis == 0 else 'Width'
-            sk.setExpression(f'Constraints.{cname}', None)
-            sk.setDatum(cname, App.Units.Quantity(f'{length} mm'))
-        return
-    obj, prop = [(ext.Base,'Length'), (ext.Base,'Width'), (ext,'LengthFwd')][axis]
+    ext = _underlying_pad(base_tip)
+    sk = ext.Profile[0]
     if getattr(tip, 'SSReverse', False):
         _, _, axes, sizes = source_frame(board)
         shift_world = axes[axis] * (sizes[axis] - length)
-        pose = ext.Placement
+        pose = sk.Placement
         pose.Base = pose.Base + placement.Rotation.inverted().multVec(shift_world)
-        ext.Placement = pose
+        sk.Placement = pose
     dfn.Tip = base_tip
     base_tip.Visibility = True
+    for feature in (getattr(tip, 'SSFitDatum', None), getattr(tip, 'SSFitProfile', None)):
+        if feature is not None:
+            model.doc.removeObject(feature.Name)
     model.doc.removeObject(tip.Name)
-    obj.setExpression(prop, None)
-    setattr(obj, prop, length)
+    if axis == 2:
+        ext.setExpression('Length', None)
+        ext.Length = length
+    else:
+        cname = 'Length' if axis == 0 else 'Width'
+        sk.setExpression(f'Constraints.{cname}', None)
+        sk.setDatum(cname, App.Units.Quantity(f'{length} mm'))
 
 
 def _planar_shape_faces(shape):

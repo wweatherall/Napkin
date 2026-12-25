@@ -10,9 +10,6 @@ uniform float bias;
 
 uniform vec3 origin;
 uniform float t = 0.0;
-uniform float tn = 0.0;
-uniform float held = 0.0;
-uniform float bphase = 0.0;            // breathing phase, starts at 0 when the hold begins
 uniform float duration = 0.8;
 uniform float reach = 0.5;
 uniform float from_draft = 1.0;

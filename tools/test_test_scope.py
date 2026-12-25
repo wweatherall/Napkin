@@ -97,7 +97,6 @@ TOOLS_FILES = [
     "viewport/tools/AGENTS.md",
     "viewport/tools/CLAUDE.md",
     "docs/testing.md",
-    "viewport/demos/fit_detach_demo.gd",
     "probes/H262-sync-probe/client.py",
 ]
 

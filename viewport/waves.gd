@@ -45,7 +45,7 @@ func begin_wave(oid: String, origin_m: Vector3, tris: PackedVector3Array, is_new
 	var dur := clampf(reach / 0.7, 0.5, 1.0)  # tunable [Wave duration]: How long the front takes to cross a board. (W01)
 	op_waves[oid] = {"og": og, "reach": reach, "dur": dur, "tn": 0.0,
 					 "p": 0.0, "v": 1.0 / dur, "v1": 1.0 / dur,   # progress (0..1), velocity, and the first smoothing stage
-					 "hraw": 0.0, "held": 0.0, "t0": 0.0, "bphase": 0.0,
+					 "bphase": 0.0,                                # breathing phase: starts when the front has settled
 					 "rt": -1.0, "state": "pending", "new": is_new, "body": body if body is String else "",
 					 "bodies": [body] if body is String else body, "links": []}
 
@@ -80,11 +80,11 @@ func attach_wave(oid: String, mi: MeshInstance3D, edges: MeshInstance3D, base: C
 	var sm := board_material(w["new"])
 	sm.set_shader_parameter("base_color", Color(base.r, base.g, base.b))
 	var lm := line_material()
+	lm.set_shader_parameter("from_draft", 1.0 if w["new"] else 0.0)
 	for mat in [sm, lm]:
 		mat.set_shader_parameter("origin", w["og"])
 		mat.set_shader_parameter("reach", w["reach"])
 		mat.set_shader_parameter("duration", w["dur"])
-		mat.set_shader_parameter("from_draft", 1.0 if w["new"] else 0.0)
 	w["links"] = w["links"].filter(func(l): return l[0] != mi)   # attached again (FreeCAD's answer): one link a board
 	w["links"].append([mi, edges, sm, lm])
 	_push_params(w)
@@ -125,12 +125,10 @@ func _push_params(w: Dictionary) -> void:
 	for l in w["links"]:
 		if not is_instance_valid(l[0]): continue
 		keep.append(l)
+		l[2].set_shader_parameter("tn", w["tn"])
 		for mat in [l[2], l[3]]:
 			mat.set_shader_parameter("t", w["p"] * w["dur"])
-			mat.set_shader_parameter("tn", w["tn"])
 			mat.set_shader_parameter("reject_t", -1.0 if w["rt"] < 0.0 else smoothstep(0.0, 1.0, w["rt"] / REJECT_DUR) * REJECT_DUR)
-			mat.set_shader_parameter("held", w["held"])
-			mat.set_shader_parameter("bphase", w["bphase"])
 	w["links"] = keep
 
 

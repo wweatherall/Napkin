@@ -6,7 +6,7 @@ I77 keeps the fitted board at its last length when a cut or deletion removes the
 
 ## Watch the two drafts
 
-Open `viewport/project.godot` in Godot 4.6, open [the comparison scene](../../viewport/demos/fit_detach_demo.tscn), and press **F6** to run the current scene. From the repository root you can also run:
+The comparison scene is gone from the code (H824): `git checkout 710f5ed7 -- viewport/demos` brings it back. Then, from the repository root, run:
 
 ```sh
 /Applications/Godot.app/Contents/MacOS/Godot --path viewport res://demos/fit_detach_demo.tscn

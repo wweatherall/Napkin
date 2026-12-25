@@ -2,7 +2,7 @@
 
 For William, 2026-12-13.
 
-Generated from the codebase by `python3 tools/key_audit.py` (**115** bindings across `keys.gd`, `menus.gd`, `live_preferences.gd`, `main.gd`, `model_history_panel.gd`, `camera_rig.gd`, `property_panel.gd`, `properties_controller.gd`, `profile_editor.gd`, `tilt_plane.gd`, `measure_box.gd`, and `viewport/tools/*_tool.gd`).
+As it was on 2026-12-13; keys have changed since, and the keys in use are read from `viewport/commands.gd` and `viewport/keys.gd`. The script that made it is gone (H824; `git show 710f5ed7:tools/key_audit.py`). Generated from the codebase by `tools/key_audit.py` (**115** bindings across `keys.gd`, `menus.gd`, `live_preferences.gd`, `main.gd`, `model_history_panel.gd`, `camera_rig.gd`, `property_panel.gd`, `properties_controller.gd`, `profile_editor.gd`, `tilt_plane.gd`, `measure_box.gd`, and `viewport/tools/*_tool.gd`).
 
 **Recommendation for H534 snap cycling:** **`Tab`** (with `Shift+Tab` to reverse). It is completely free in Move, Copy, and Mirror mid-gesture, never collides with Measurements box typing, matches SolidWorks SmartMates and AutoCAD, and follows **G05** (*"One key per idea, meaning the same thing in every tool"*), since `Tab` is already Napkin's cycle/flip key in Push/Pull, Chamfer/Profile, Rotate, and Tilt plane.
 

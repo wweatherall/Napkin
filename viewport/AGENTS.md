@@ -142,7 +142,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `tests.gd`: small test-mode dispatcher (main.gd's `_read_args` turns
   `--<name>test` into `m.suite`; `suite_path` finds its script); `tests/harness.gd`: shared input, timing and assertions;
   `tests/suites/`: one script per UI suite; `tests/quick/`: one script per quick section (T51).
-- Shaders: `confirm_wave*.gdshader` (the wave), `overlay.gdshader` (highlights on faces, and the light
+- Shaders: `confirm_wave*.gdshader` (the wave; `wave_board.gdshaderinc` is what its two board versions share), `overlay.gdshader` (highlights on faces, and the light
   over them), `wave_edge.gdshaderinc` (the soft edge the waves and that light share), `line.gdshader` /
   `line.gdshaderinc` (lines), `board.gdshader` (plain boards), `wood.gdshader` (painted boards). Every shader that draws a
   board takes its slope tone from `carved.gdshaderinc` (T577), so a wave ends on the colour the board keeps.

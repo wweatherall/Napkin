@@ -111,10 +111,10 @@ func _init() -> void:
 		and Units._WORDS == facts.length_units_mm.keys() + facts.length_functions + facts.length_constants
 		and Polygon.MIN_SIDES == int(facts.polygon_sides.min) and Polygon.MAX_SIDES == int(facts.polygon_sides.max)
 		and Tool.GEOMETRY_TOLERANCE_MM == facts.geometry_tolerance_mm)
-	var pair := Units.parse_pair("1' 6\", 3/4\"")
+	var pair := Units.evaluate_pair("1' 6\", 3/4\"")
 	check("pair", pair.ok and is_equal_approx(pair.a_mm, 457.2) and is_equal_approx(pair.b_mm, 19.05))
 	for input in ["1", "1,2,3", ",2", "1,", "bad,2"]:
-		check("reject pair " + input, not Units.parse_pair(input).ok)
+		check("reject pair " + input, not Units.evaluate_pair(input).ok)
 
 
 	# --- detect_typed_spec (T124, I67) ---
@@ -162,10 +162,9 @@ func _init() -> void:
 			var mm := i * 25.4 / 16.0 + (i % 7) * 25.4 * 12.0
 			var shown := Units.format_length(mm, spec)
 			var typed := Units.evaluate_length(shown, "mm")
-			var parsed := Units.parse_length(shown, "mm")
-			if not typed.ok or absf(typed.mm - mm) > 0.5 * 25.4 / 16.0 or not parsed.ok or absf(parsed.mm - typed.mm) > 0.0001:
+			if not typed.ok or absf(typed.mm - mm) > 0.5 * 25.4 / 16.0:
 				round_trip_bad += 1
-				print("round trip: ", shown, " ", typed, " ", parsed)
+				print("round trip: ", shown, " ", typed)
 	check("every length Napkin shows can be typed back (H715)", round_trip_bad == 0, round_trip_bad)
 	check("rounding down: 0.125\" at 0.01 shows ~0.12\" (a limit you can type)", Units.format_length(25.4 / 8.0, "in-dec:0.01", 0, true) == "~0.12\"", Units.format_length(25.4 / 8.0, "in-dec:0.01", 0, true))
 	check("rounding down: 3/16\" at 1/8 shows ~1/8\"", Units.format_length(25.4 * 3.0 / 16.0, "ft-in:1/8", 0, true) == "~1/8\"", Units.format_length(25.4 * 3.0 / 16.0, "ft-in:1/8", 0, true))
@@ -175,7 +174,7 @@ func _init() -> void:
 	check("invalid spec or non-finite returns empty",
 		Units.format_length(10.0, "furlongs") == "" and Units.format_length(NAN, "mm:0.1") == "" and Units.format_length(INF, "in-frac:1/16") == "")
 
-	# --- round trip: every format and rounding parses back via both parse_length and evaluate_length ---
+	# --- round trip: every format and rounding reads back through evaluate_length ---
 	var all_specs := []
 	for fmt in Units.FORMAT_ORDER:
 		for prec in Units.FORMATS[fmt]["precisions"]:
@@ -188,18 +187,17 @@ func _init() -> void:
 			var shown := Units.format_length(mm, spec)
 			var approx := shown.begins_with("~")
 			var clean := shown.substr(1) if approx else shown
-			var p1 := Units.parse_length(clean, du)
-			var p2 := Units.evaluate_length(clean, du)
-			if not p1.ok or not p2.ok or absf(p1.mm - p2.mm) > 1e-6:
-				rt_bad.append([spec, mm, shown, p1, p2])
+			var typed := Units.evaluate_length(clean, du)
+			if not typed.ok:
+				rt_bad.append([spec, mm, shown, typed])
 				continue
-			if absf(p1.mm - mm) > step * 0.5 + 0.00001:
-				rt_bad.append(["range", spec, mm, shown, p1.mm, step])
-			if (not approx) and absf(p1.mm - mm) > Units.ROUND_TOL_MM + 1e-6:
-				rt_bad.append(["missing ~", spec, mm, shown, p1.mm])
-			if approx and absf(p1.mm - mm) <= Units.ROUND_TOL_MM - 1e-6:
-				rt_bad.append(["spurious ~", spec, mm, shown, p1.mm])
-	check("all %d format/rounding specs round-trip cleanly through parse_length & evaluate_length" % all_specs.size(), rt_bad.is_empty(), rt_bad.slice(0, 5))
+			if absf(typed.mm - mm) > step * 0.5 + 0.00001:
+				rt_bad.append(["range", spec, mm, shown, typed.mm, step])
+			if (not approx) and absf(typed.mm - mm) > Units.ROUND_TOL_MM + 1e-6:
+				rt_bad.append(["missing ~", spec, mm, shown, typed.mm])
+			if approx and absf(typed.mm - mm) <= Units.ROUND_TOL_MM - 1e-6:
+				rt_bad.append(["spurious ~", spec, mm, shown, typed.mm])
+	check("all %d format/rounding specs round-trip cleanly through evaluate_length" % all_specs.size(), rt_bad.is_empty(), rt_bad.slice(0, 5))
 
 	_freecad_agreement()
 	_measure_box_units_lifecycle()
