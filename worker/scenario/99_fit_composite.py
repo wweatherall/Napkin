@@ -509,8 +509,62 @@ def _fit_after_pull(check, folder):
         s.close()
 
 
+def _fit_mirror_and_row_unfit(check, folder):
+    """H843: Fit on a mirrored side refuses in plain words (no ValueError); unfit on a mirrored side or a row's
+    second copy works when the shared stock is fitted, and undo brings the fit back."""
+    s = Session(os.path.join(folder, "h843.FCStd"), fresh=True)
+    try:
+        pair = _board("a", [0, 0, 0], [100, 50, 20]) + _board("tgt", [220, 0, 0], [40, 250, 40]) + [
+            {"id": "m", "type": "mirror", "targets": ["a"], "new_ids": ["b"], "group": "g",
+             "plane": {"point": [0, 100, 0], "normal": [0, 1, 0]}}
+        ]
+        fit_mirror = {"id": "fm", "type": "fit", "body": "b", "target_body": "tgt", "axis": 0, "fit_mode": 0,
+                      "face": {"normal": [-1, 0, 0], "point": [220, 175, 10]}}
+        s.sync(pair + [fit_mirror])
+        st = s.status()[-1]
+        check("H843 fit on mirrored side refuses in plain words",
+              st["status"] == "failed" and not st["message"].startswith("ValueError:")
+              and "original" in st["message"].lower(), st)
+
+        fit_orig = {"id": "fa", "type": "fit", "body": "a", "target_body": "tgt", "axis": 0, "fit_mode": 0,
+                    "face": {"normal": [-1, 0, 0], "point": [220, 25, 10]}}
+        unfit_mirror = {"id": "ufb", "type": "unfit", "body": "b", "axis": 0, "value": "150mm"}
+        s.sync(pair + [fit_orig, unfit_mirror])
+        check("H843 unfit on mirrored side works and resizes both sides",
+              all(e["status"] == "ok" for e in s.status())
+              and abs(s.model.world_shape(s.model.body("a")).BoundBox.XLength - 150.0) < 0.01
+              and abs(s.model.world_shape(s.model.body("b")).BoundBox.XLength - 150.0) < 0.01, s.status()[-2:])
+
+        # A fitted board copied into a LinearPattern row: unfit on the second copy unfits the row, undo restores it.
+        row = _board("r0", [0, 0, 0], [100, 50, 20]) + _board("wall", [220, 0, 0], [40, 500, 40]) + [
+            {"id": "fr0", "type": "fit", "body": "r0", "target_body": "wall", "axis": 0, "fit_mode": 0,
+             "face": {"normal": [-1, 0, 0], "point": [220, 25, 10]}},
+            {"id": "row", "type": "move", "targets": ["r0"], "vector": [0, 120, 0], "copy": True, "count": 2,
+             "new_ids": ["r1", "r2"]},
+        ]
+        s.sync(row)
+        r1_vals = inspect(s.model, "r1")["summary"]["values"]
+        len_field = next(f for sec in r1_vals for f in sec["fields"] if f["key"] == "shape.length")
+        check("H843 fitted LinearPattern row's second copy exposes editable unfit in Properties",
+              len_field.get("edit") == {"type": "unfit", "body": "r1", "axis": 0}
+              and not len_field.get("link", {}).get("covered", True), len_field)
+        unfit_r1 = {"id": "ufr1", "type": "unfit", "body": "r1", "axis": 0, "value": "150mm"}
+        s.sync(row + [unfit_r1])
+        check("H843 unfit on a row's second copy works and updates every copy",
+              s.status()[-1]["status"] == "ok"
+              and all(abs(s.model.world_shape(s.model.body(b)).BoundBox.XLength - 150.0) < 0.01
+                      for b in ("r0", "r1", "r2")), s.status()[-1])
+        s.sync(row)
+        check("H843 undoing unfit on a row's second copy restores the fit",
+              all(abs(s.model.world_shape(s.model.body(b)).BoundBox.XLength - 220.0) < 0.01
+                  for b in ("r0", "r1", "r2")))
+    finally:
+        s.close()
+
+
 def run(ctx):
     with ctx.not_checking():
         _fit_after_pull(ctx.check, tempfile.mkdtemp(prefix="fit-pull-", dir=ctx.TESTDIR))
+        _fit_mirror_and_row_unfit(ctx.check, tempfile.mkdtemp(prefix="fit-h843-", dir=ctx.TESTDIR))
         _plane_fits(ctx.check, tempfile.mkdtemp(prefix="fit-planes-", dir=ctx.TESTDIR))
         _drawing_moves(ctx, ctx.check)

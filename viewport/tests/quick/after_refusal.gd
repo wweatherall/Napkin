@@ -17,12 +17,6 @@ var m: Main:
 	get: return harness.m
 
 const REFUSE := "refused_by_this_test"
-# Found by this section and written down for the integrator, not fixed here: each must still fail.
-const LEAK := "follow-up: undoing a pull, loft or sweep of a moved ground drawing leaves a second fill, a node nobody frees"
-const SAID := "follow-up: FreeCAD's confirmation writes over what an action said, when it answers within two frames"
-const KNOWN := {"new_board undone": LEAK, "loft undone": LEAK, "sweep undone": LEAK,
-	"new_board undone, before FreeCAD answers": LEAK, "loft undone, before FreeCAD answers": LEAK,
-	"sweep undone, before FreeCAD answers": LEAK}
 const ACTING_MENUS := ["Edit", "Group", "right click", "Solid Tools", "Wood"]   # the others open windows or files
 
 
@@ -152,19 +146,6 @@ func _opened() -> void:
 	await harness._wait_wave()
 
 
-func _free_orphans() -> int:
-	"""Free the drawing fills nothing keeps (LEAK: profiles.gd draw_profile puts a new fill in draft_layer.drafts[id]
-	over the old one), so a later section's pick doesn't find a drawing that isn't there."""
-	var freed := 0
-	for mi in m.pres.drafts_root.get_children():
-		for body in mi.get_children():
-			if body is StaticBody3D and body.has_meta("rect_id") and m.pres.draft_layer.drafts.get(body.get_meta("rect_id")) != mi:
-				mi.queue_free()
-				freed += 1
-				break
-	return freed
-
-
 func _again() -> Dictionary:
 	"""After a difference: open the model again and take what it shows now as the next checks' start, so one
 	difference isn't counted against every action after it (a node nobody frees outlives the open)."""
@@ -182,16 +163,11 @@ func _while_held() -> Dictionary:
 
 
 func _same(what: String, cond: bool, detail) -> void:
-	if KNOWN.has(what):
-		print("QUICK after_refusal: known (%s): %s %s" % [KNOWN[what], what, detail])
-		harness._ok("%s: still a known failure (%s); fixed? take it off KNOWN" % [what, KNOWN[what]], not cond)
-	else:
-		harness._ok("%s: the screen is the window built afresh" % what, cond, detail)
+	harness._ok("%s: the screen is the window built afresh" % what, cond, detail)
 
 
 func run() -> void:
 	await _opened()
-	_free_orphans()
 	await harness._view(Vector3(300, 200, 0), -30, -60, 1.6)
 	var fresh := _screen()
 	await _opened()
@@ -237,7 +213,6 @@ func run() -> void:
 	print("QUICK after_refusal: %d kinds refused, %d also made and undone" % [refused_count, undone_count])
 	harness._ok("a third of the samples are taken by FreeCAD, so undo is tested", undone_count * 3 > refused_count,
 		[undone_count, refused_count])
-	print("QUICK after_refusal: freed %d fills nobody kept" % _free_orphans())
 	await _check_said_stays_said()
 
 
@@ -271,12 +246,10 @@ func _check_said_stays_said() -> void:
 	m.doc.test_delay_ms = 0
 	# ... and once FreeCAD has answered: a fast answer comes inside two frames (18 ms under load, H836)
 	await harness._fresh("said_after_answer", plank)
+	var status := m.status
 	m.sel.set_selection([harness.id("b1")])
 	m.menus.run("hide")
-	var hid: String = m.status.label.text
+	var hid: String = status.label.text
 	await harness._wait_confirm()
 	await harness._frames(2)
-	var kept: bool = m.status.label.text == hid
-	print("QUICK after_refusal: known (%s): %s" % [SAID, [hid, m.status.label.text]])
-	harness._ok("hide's words outlast FreeCAD's answer: still a known failure (%s); fixed? turn this check round" % SAID,
-		not kept)
+	harness._ok("hide's words outlast FreeCAD's answer", status.label.text == hid, [hid, status.label.text])

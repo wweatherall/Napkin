@@ -235,31 +235,34 @@ def resize(model, op):
     from length_input import evaluate
     lifted = [r for r in model.lifted_edits if r["feature"] == op["object"]]
     if not lifted:
-        raise ValueError("The feature no longer belongs to this piece")
+        raise OpError("The feature no longer belongs to this piece", about=[op["body"]])
     first = lifted[0]
     name = op["property"][len(PREFIX):]
     now = next((s for s in sizes(first) if s[0] == name), None)
     if now is None or first.get("through") or first.get("to_face"):
-        raise ValueError("This property is read-only")
+        raise OpError("This property is read-only", about=[op["body"]])
     if op.get("mode") != "value" or op.get("tape") is not None:
-        raise ValueError("A unique part takes a plain size, not a formula or a tape measurement")
+        raise OpError("A unique part takes a plain size, not a formula or a tape measurement", about=[op["body"]])
     _, _, value, unit_ = now
     from object_properties import _same_shown
     expected = op.get("expected")
     if expected is not None and not _same_shown(expected, dict(value=_shown(value, unit_), expression="")):
-        raise ValueError("This changed in FreeCAD; the panel now shows its value")
+        raise OpError("This changed in FreeCAD; the panel now shows its value", about=[op["body"]])
     text = str(op["value"]).strip()
     if unit_ == "deg":
         try:
             new = float(text.replace("°", "").removesuffix("deg"))
         except ValueError:
-            raise ValueError("Enter an angle in degrees")
+            raise OpError("Enter an angle in degrees", about=[op["body"]]) from None
         if not (math.isfinite(new) and 0.0 < new < 180.0):
-            raise ValueError("Enter an angle above zero")
+            raise OpError("Enter an angle above zero", about=[op["body"]])
     else:
-        new = evaluate(text, op.get("default_unit") or "mm")
+        try:
+            new = evaluate(text, op.get("default_unit") or "mm")
+        except ValueError as exc:
+            raise OpError(str(exc), about=[op["body"]]) from None
         if new < TOL:
-            raise ValueError("Enter a size above zero")
+            raise OpError("Enter a size above zero", about=[op["body"]])
     for rec in model.lifted_edits:
         if (rec["id"], rec["body"]) == (first["id"], first["body"]):
             rec[name] = math.copysign(new, rec[name])

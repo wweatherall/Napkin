@@ -164,10 +164,8 @@ func draw_stroke(op: Dictionary, prediction: Dictionary, refresh := true) -> voi
 	var stroke: Dictionary = prediction.stroke
 	loose_lines[id] = stroke
 	var key := "line:" + id
-	drop_draft(key)
 	var node: MeshInstance3D = pres.lines(_stroke_segments(stroke), Palette.DRAWING_LINE)
-	pres.drafts_root.add_child(node)
-	pres.draft_layer.drafts[key] = node
+	pres.draft_layer.set_draft(key, node)
 	if refresh:
 		var profile: Dictionary = prediction.get("profile", {})
 		if not profile.is_empty(): draw_profile(op, profile)
@@ -254,8 +252,7 @@ func _refresh_loop_drafts() -> void:
 	if all_tris.is_empty(): return
 	var mi := MeshInstance3D.new()
 	mi.mesh = pres.tri_mesh(all_tris, pres.profile_material)
-	pres.drafts_root.add_child(mi)
-	pres.draft_layer.drafts["line:loops"] = mi
+	pres.draft_layer.set_draft("line:loops", mi)
 
 
 static func _ring_points(raw) -> PackedVector3Array:
@@ -383,9 +380,8 @@ func draw_profile(op: Dictionary, profile: Dictionary) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = pres.tri_mesh(profile.tris, pres.profile_material)
 	mi.add_child(pres.lines(profile.lines, Palette.DRAWING_LINE))
-	pres.drafts_root.add_child(mi)
+	pres.draft_layer.set_draft(id, mi)
 	pres.add_collision(mi, "rect_id", id)
-	pres.draft_layer.drafts[id] = mi
 
 
 static func _profile_plane(op: Dictionary) -> Dictionary:
@@ -474,11 +470,7 @@ static func polygon_geometry(center: Vector3, normal: Vector3, radius: float, si
 
 
 func drop_draft(oid: String) -> void:
-	if pres.draft_layer.drafts.has(oid):
-		var node: Node3D = pres.draft_layer.drafts[oid]
-		node.get_parent().remove_child(node)
-		node.queue_free()
-		pres.draft_layer.drafts.erase(oid)
+	pres.draft_layer.drop_draft(oid)
 
 
 func rebuild_rect_drafts(ops: Array, used: Dictionary) -> void:
@@ -1035,4 +1027,4 @@ func drop_confirmed_drafts(used: Dictionary) -> void:
 		if w != null and w["state"] == "rejected": continue
 		if k.begins_with("line:"): continue
 		if not rects.has(k) or used.has(k):
-			pres.draft_layer.drafts[k].queue_free(); pres.draft_layer.drafts.erase(k)
+			pres.draft_layer.drop_draft(k)

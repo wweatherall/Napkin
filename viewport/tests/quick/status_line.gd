@@ -41,6 +41,7 @@ func run() -> void:
 	_drawing_bar()
 	await _restart()
 	await _refusal_clears()
+	_action_note_stays()
 	var writers := _status_writers("res://", RegEx.create_from_string(
 		"\\b(?:ui_sync|status\\s*\\.\\s*label)\\s*\\.\\s*"
 		+ "(?:text\\s*\\+?=(?!=)|(?:set_text|add_theme_color_override|remove_theme_color_override)\\s*\\()"))
@@ -169,6 +170,23 @@ func _refusal_clears() -> void:
 	if await harness._wait_confirm():
 		_line("the next successful action clears the refusal", _confirmed(), CONFIRMED)
 	m.rejections.last_reject_note = ""
+
+
+func _action_note_stays() -> void:
+	# H843: an action or tool's note stays past FreeCAD's confirmation until the next action starts (or a refusal lands).
+	var status := m.status
+	status.waiting("● draft - FreeCAD catching up (1 ops)")
+	status.note("Hid 1 board. Shift+H unhides all")
+	status.sync_answer(3, false, "", "", "")
+	_line("an action's note outlasts FreeCAD's confirmation", "Hid 1 board. Shift+H unhides all")
+	status.waiting("● draft - FreeCAD catching up (2 ops)")
+	status.sync_answer(4, false, "", "", "")
+	_line("the next action's confirmation replaces the earlier note", "✓ FreeCAD confirmed  (round trip 4 ms)", CONFIRMED)
+	status.waiting("● draft - FreeCAD catching up (3 ops)")
+	status.note("Hid 1 board. Shift+H unhides all")
+	status.sync_answer(4, false, "Hide failed", "", "")
+	_line("a rejection still overrides an action's note", "✗ rejected Hide failed", ERROR)
+	status.quiet("")
 
 
 func _restart() -> void:

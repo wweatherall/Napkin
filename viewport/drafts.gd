@@ -17,6 +17,28 @@ func _init(p) -> void:
 	pres = p
 
 
+func set_draft(key: String, node: Node3D) -> void:
+	"""Attach `node` under `drafts_root` as `drafts[key]`, freeing any draft already stored there."""
+	drop_draft(key)
+	pres.drafts_root.add_child(node)
+	drafts[key] = node
+
+
+func drop_draft(key: String) -> void:
+	"""Remove and free `drafts[key]`, if any."""
+	if not drafts.has(key): return
+	var node: Node3D = drafts[key]
+	drafts.erase(key)
+	if is_instance_valid(node):
+		if node.get_parent() != null:
+			node.get_parent().remove_child(node)
+		node.queue_free()
+
+
+func clear_drafts() -> void:
+	for key in drafts.keys(): drop_draft(key)
+
+
 static func _line_palette_key(piece: Dictionary) -> String:
 	var c: Color = piece.get("line_color", Palette.DRAFT_EDGE)
 	if piece.has("outline") and c.is_equal_approx(Palette.UNION_OUTLINE): return "union_outline"
@@ -210,8 +232,7 @@ func _draw_predicted_transforms(transforms: Dictionary) -> void:
 
 func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 	var root := Node3D.new()
-	pres.drafts_root.add_child(root)
-	drafts[op.id] = root
+	set_draft(op.id, root)
 	for piece in pieces:
 		if piece.has("outline"):
 			var outline_node: MeshInstance3D = pres.lines(piece.outline, piece.line_color)

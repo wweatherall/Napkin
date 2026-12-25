@@ -618,7 +618,7 @@ class PanelValues:
                 length = float(section['fields'][i]['value'])
             _, normal = plane_fit._frame_to_world(plane_fit._target_frame(target), V(), fit.SSTargetNormal)
             face = _face_word(normal) + ' face'
-            last = getattr(definition, 'Tip', None) == fit     # `unfit` takes off a fit that is the last step
+            last = single_board_tip(definition) == fit     # `unfit` takes off a fit that is the last step
             field = self.field(section['fields'][i]['key'], section['fields'][i]['label'], length, calculated=True,
                                source=f'= {target.Label} {face}', source_mm=[length],
                                edit=dict(type='unfit', body=getattr(obj, 'BodyId', ''), axis=axis) if last else None)
@@ -1039,11 +1039,11 @@ def typed_share(text):
     if m is None:
         if re.match(r'\s*[÷/]', text):
             # ÷2 mm would make a length into a ratio: a share divides by a plain number (William, PR #10)
-            raise ValueError('Divide by a plain number, like /2: dividing a length by a length leaves no length')
+            raise OpError('Divide by a plain number, like /2: dividing a length by a length leaves no length')
         return None
     divisor = float(m.group(1))
     if not math.isfinite(divisor) or divisor == 0.0:
-        raise ValueError("Can't divide by 0")
+        raise OpError("Can't divide by 0")
     return divisor
 
 
@@ -1061,7 +1061,7 @@ def _check_expression_units(obj, text, kind, model=None, path=None):
             if re.search(rf'(?<![A-Za-z0-9_]){re.escape(link.Name)}(?![A-Za-z0-9_])', text) \
                     or f'<<{link.Label}>>' in text:
                 if link.SSTarget != obj.Name or link.SSPath != path:
-                    raise ValueError('A tape link fills only the cell it was measured into: use the tape for this cell')
+                    raise OpError('A tape link fills only the cell it was measured into: use the tape for this cell')
 
 
 def _check_units(obj, text, kind):
@@ -1072,14 +1072,14 @@ def _check_units(obj, text, kind):
             try:
                 obj.evalExpression(branch)
             except Exception:
-                raise ValueError("One answer of that condition can't be worked out, so its units can't be checked")
+                raise OpError("One answer of that condition can't be worked out, so its units can't be checked")
             _check_units(obj, branch, kind)
         return
     masked = _mask(text)
     if '?' in masked:
-        raise ValueError("Put the condition (?:) around the whole formula, so both of its answers can be checked")
+        raise OpError("Put the condition (?:) around the whole formula, so both of its answers can be checked")
     if kind in ('length', 'angle') and _variable_power(masked):
-        raise ValueError("A power whose exponent can change can't be checked for units: write it out (x * x)")
+        raise OpError("A power whose exponent can change can't be checked for units: write it out (x * x)")
     try:
         q = obj.evalExpression(text)
     except Exception:
@@ -1098,15 +1098,15 @@ def _check_units(obj, text, kind):
     if unit == plain:
         if kind == 'number' or _bare_number(text):
             return
-        raise ValueError(f"That works out to a plain number, not {what}: give it a unit (mm)"
-                         if kind == 'length' else f"That works out to a plain number, not {what}: give it a unit (°)")
+        raise OpError(f"That works out to a plain number, not {what}: give it a unit (mm)"
+                      if kind == 'length' else f"That works out to a plain number, not {what}: give it a unit (°)")
     if unit == App.Units.Quantity('1 mm^2').Unit:
-        raise ValueError(f"That works out to an area (mm²), not {what}")
+        raise OpError(f"That works out to an area (mm²), not {what}")
     if unit == App.Units.Quantity('1 mm^3').Unit:
-        raise ValueError(f"That works out to a volume (mm³), not {what}")
+        raise OpError(f"That works out to a volume (mm³), not {what}")
     if kind == 'length' and unit == (App.Units.Quantity('1') / App.Units.Quantity('1 mm')).Unit:
-        raise ValueError('That works out to one over a length: for a fraction of an inch write (3/4) in or 0.75 in')
-    raise ValueError(f"That works out to the wrong units for {what}")
+        raise OpError('That works out to one over a length: for a fraction of an inch write (3/4) in or 0.75 in')
+    raise OpError(f"That works out to the wrong units for {what}")
 
 
 def _bare_number(text):
@@ -1206,7 +1206,7 @@ def apply(model, op):
         obj = model.doc.getObject(op['object'])
         others = unique_parts.others(model, one_board)
     if obj is None:
-        raise ValueError('The feature no longer belongs to this piece')
+        raise OpError('The feature no longer belongs to this piece', about=[op['body']])
     path = op['property']
     face = op.get('face')           # H628: a picked face as the reference (mode "token"), measured along its normal
     token_name = op.get('token')     # H625: the reference a mode "token" edit adds (read here, so every field is)
@@ -1214,15 +1214,15 @@ def apply(model, op):
     row = turn_rotation_row(obj, path) if turn else next((f for f in describe(obj)['fields'] if f['path'] == path), None)
     if row is None or not row['editable']:
         why = _hole_thread_refusal(obj, path) if row is not None else ''
-        raise ValueError(why or 'This property is read-only')
+        raise OpError(why or 'This property is read-only', about=[op['body']])
     # A stale form must not overwrite a changed value or silently remove a new expression.
     expected = op.get('expected')
     if expected is not None and not _same_shown(expected, row):
-        raise ValueError('This changed in FreeCAD; the panel now shows its value')
+        raise OpError('This changed in FreeCAD; the panel now shows its value', about=[op['body']])
     text = str(op['value']).strip()
     if op.get('mode') == 'expression':
         if turn or row['kind'] not in ('number', 'length', 'angle') or not text:
-            raise ValueError('Enter a numeric FreeCAD expression')
+            raise OpError('Enter a numeric FreeCAD expression', about=[op['body']])
         # Check both branches and give specific formula advice before the general dimension check.
         _check_expression_units(obj, text, row['kind'], model, path)
         check_expression_kind(obj, row, text)
@@ -1231,7 +1231,7 @@ def apply(model, op):
     if op.get('mode') == 'token':
         # H625: a tape measurement becomes a reference in this cell's formula (the formula names it in the next edit)
         if (tape is None) == (face is None) or turn or row['kind'] != 'length':
-            raise ValueError("A reference is a tape measurement or a face in a length cell")
+            raise OpError("A reference is a tape measurement or a face in a length cell", about=[op['body']])
         if face is not None:
             tape = model.face_tape(obj, path, op['body'], face)
         model.link_tape(obj, path, op['body'], tape, name=token_name, expression=False)
@@ -1248,22 +1248,22 @@ def apply(model, op):
         # The tape measure's first reading after a click in this cell (William, 2026-12-17): written as a typed
         # value, then tied live (links.py `link_tape`).
         if op.get('mode') != 'value' or turn or row['kind'] != 'length':
-            raise ValueError("The tape measure gives a length, and this value isn't one")
+            raise OpError("The tape measure gives a length, and this value isn't one", about=[op['body']])
         text = f"{model.tape_value(tape)!r} mm"
     elif taped is not None and op.get('mode') == 'expression':
         pass                              # H625: the formula names this cell's references; they stay live
     elif taped is not None:
         share = model.tape_share(text) if op.get('mode') == 'value' else None
         if share is not None and len(own) > 1:
-            raise ValueError('A share goes after one reference in the formula: type ÷N there')
+            raise OpError('A share goes after one reference in the formula: type ÷N there', about=[op['body']])
         if share is not None:             # ÷3 in a tape-linked cell: the same link, another share
             model.set_tape_share(taped, share)
             return list(model.bodies())
         if op.get('mode') == 'value' and text[:1] in ('÷', '/'):
             import re
             if re.search(r'[A-Za-z\'"]', text):
-                raise ValueError('A share is a plain number: ÷2, with no unit')
-            raise ValueError('Type the share as one plain number, like ÷2 or ÷0.5')
+                raise OpError('A share is a plain number: ÷2, with no unit', about=[op['body']])
+            raise OpError('Type the share as one plain number, like ÷2 or ÷0.5', about=[op['body']])
         for link in own:                  # a number of its own: the links break, as William's rule says (H625: each)
             model.unlink_tape(link)
         row = dict(row, expression='')
@@ -1271,11 +1271,11 @@ def apply(model, op):
         divisor = typed_share(text) if op.get('mode') == 'value' else None
         if divisor is not None:            # ÷3 in a linked cell: the same link, another share of the way (T345)
             if not hasattr(obj, 'SSTieFactor'):
-                raise ValueError('Pull this end to the face again to give it a share')
+                raise OpError('Pull this end to the face again to give it a share', about=[op['body']])
             factor = float(obj.SSTieFactor or 1.0)
             way = obj.SSTieLength.Value / abs(factor)
             if way / abs(divisor) <= TOL:
-                raise ValueError('That share is too small to make: the end would barely move')
+                raise OpError('That share is too small to make: the end would barely move', about=[op['body']])
             if (divisor > 0) != (factor > 0):
                 # ÷2 to ÷-2: the end goes the other way from the face, still linked (William, 2026-12-18)
                 model.turn_tie_round(obj, 1.0 / divisor)
@@ -1293,14 +1293,17 @@ def apply(model, op):
         if row['kind'] == 'text':
             value = str(op['value'])
         elif row['kind'] == 'bool':
-            if text.lower() not in ('true', 'false'): raise ValueError('Use true or false')
+            if text.lower() not in ('true', 'false'): raise OpError('Use true or false', about=[op['body']])
             value = text.lower() == 'true'
         elif row['kind'] == 'enum':
-            if text not in row['choices']: raise ValueError('Choose a listed value')
+            if text not in row['choices']: raise OpError('Choose a listed value', about=[op['body']])
             value = text
         elif row['kind'] == 'length':
             from length_input import evaluate
-            value = evaluate(text, unit)
+            try:
+                value = evaluate(text, unit)
+            except ValueError as exc:
+                raise OpError(str(exc), about=[op['body']]) from None
         else:
             answer = obj.evalExpression(text)
             try:
@@ -1310,10 +1313,10 @@ def apply(model, op):
             except UnitMismatch:
                 raise
             except (ValueError, TypeError, OverflowError):
-                raise ValueError('Enter a finite value')
+                raise OpError('Enter a finite value', about=[op['body']])
             typ = obj.getTypeIdOfProperty(path.split('.')[0])
             if 'Integer' in typ:
-                if value != int(value): raise ValueError('Enter a whole number')
+                if value != int(value): raise OpError('Enter a whole number', about=[op['body']])
                 value = int(value)
         if row['expression']:
             if path in ('Constraints.Length', 'Constraints.Width', 'Constraints.Radius'):
@@ -1328,10 +1331,10 @@ def apply(model, op):
                 obj.setExpression(path, None)
         parts = path.split('.')
         if path == 'Constraints.Radius':
-            if value < TOL: raise ValueError('Enter a radius above zero')
+            if value < TOL: raise OpError('Enter a radius above zero', about=[op['body']])
             obj.setDatum(_radius_constraint(obj), App.Units.Quantity(f'{value} mm'))
         elif path in ('Constraints.Length', 'Constraints.Width'):
-            if value < TOL: raise ValueError('Enter a length above zero')
+            if value < TOL: raise OpError('Enter a length above zero', about=[op['body']])
             cname = path.split('.', 1)[1]
             obj.setDatum(_named_constraint(obj, cname), App.Units.Quantity(f'{value} mm'))
         elif path == 'Placement.Spin':
@@ -1340,24 +1343,24 @@ def apply(model, op):
             turn_board(model, op['body'], obj, path, value)
         elif len(parts) == 1:
             if obj.TypeId == 'PartDesign::Hole' and path == 'ModelThread' and value and not bool(getattr(obj, 'Threaded', False)):
-                raise ValueError(_hole_thread_refusal(obj, path))
+                raise OpError(_hole_thread_refusal(obj, path), about=[op['body']])
             if obj.TypeId == 'Part::Plane' and path in ('Length', 'Width') and value < TOL:
-                raise ValueError('Enter a length above zero')
+                raise OpError('Enter a length above zero', about=[op['body']])
             if obj.TypeId == 'Part::Extrusion' and path == 'LengthFwd' and value < TOL:
-                raise ValueError('Enter a size above zero')
+                raise OpError('Enter a size above zero', about=[op['body']])
             if obj.TypeId == 'PartDesign::Fillet' and path == 'Radius' and value < TOL:
-                raise ValueError('Enter a radius above zero')
+                raise OpError('Enter a radius above zero', about=[op['body']])
             if obj.TypeId == 'PartDesign::Chamfer' and path in ('Size', 'Size2') and value < TOL:
-                raise ValueError('Enter a distance above zero')
+                raise OpError('Enter a distance above zero', about=[op['body']])
             if obj.TypeId == 'PartDesign::Chamfer' and path == 'Angle' and not 0.0 < value < 90.0:
-                raise ValueError('Enter an angle between 0 and 90 degrees')
+                raise OpError('Enter an angle between 0 and 90 degrees', about=[op['body']])
             dressup = obj.TypeId in ('PartDesign::Fillet', 'PartDesign::Chamfer')
             held = model.hold_blind_holes(obj.getParentGeoFeatureGroup(), obj) if dressup else []   # H632
             setattr(obj, path, value)
             if dressup:
                 model.doc.recompute()
                 if not obj.isValid() or obj.Shape.isNull() or not obj.Shape.Solids:
-                    from common import OpError, board_label
+                    from common import board_label
                     label = board_label(op['body'])
                     base_obj = obj.Base[0] if getattr(obj, 'Base', None) else None
                     base_edges = list(obj.Base[1]) if getattr(obj, 'Base', None) and len(obj.Base) >= 2 else []
@@ -1380,7 +1383,7 @@ def apply(model, op):
             setattr(vector, parts[1], value)
             setattr(obj, parts[0], vector)
     else:
-        raise ValueError('Choose value or expression')
+        raise OpError('Choose value or expression', about=[op['body']])
     if tape is not None:
         model.link_tape(obj, path, op['body'], tape)
     if one_board is not None:

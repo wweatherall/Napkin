@@ -42,6 +42,11 @@ def run(ctx):
         return [ok(st, 1), only(a, b, set()),
                 ("one B-spline of degree 3 with its four poles", g.TypeId == "Part::GeomBSplineCurve" and g.Degree == 3
                  and len(g.getPoles()) == 4, (g.TypeId, g.Degree)),
+                ("its poles stay exposed at DoF 0 with no unstable knot points",
+                 sum(geo.TypeId == "Part::GeomCircle" for geo in obj.Geometry[1:]) == 4
+                 and not any(geo.TypeId == "Part::GeomPoint" for geo in obj.Geometry[1:])
+                 and obj.solve() == 0 and obj.DoF == 0,
+                 ([geo.TypeId for geo in obj.Geometry], obj.solve(), obj.DoF)),
                 ("its poles are the clicked points", all((obj.Placement.multVec(p) - App.Vector(*q)).Length < 1e-6
                                                        for p, q in zip(g.getPoles(), POLES)), [tuple(p) for p in g.getPoles()]),
                 ("it is a valid single edge from first to last pole", shape.isValid() and len(shape.Edges) == 1

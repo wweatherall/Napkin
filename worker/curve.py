@@ -70,11 +70,16 @@ class CurveActions:
         sketch.Placement = App.Placement(origin, rotation_from(x, y, n))
         sketch.addGeometry(periodic_bspline(local) if closed else bspline(local), False)
         sketch.exposeInternalGeometry(0)
-        # With the spline itself blocked, a periodic one never solves beside its exposed poles (-3, probes/H807) and an
-        # open one fails about once in 25 (H826), refusing the curve and all built on it: block the poles' own geometry,
-        # which holds the spline in place the same way.
-        for g in range(1, sketch.GeometryCount):
-            sketch.addConstraint(Sketcher.Constraint("Block", g))
+        # On clamped open curves with interior knots (6+ poles), FreeCAD 1.1.4's PlaneGCS solver fails randomly on the
+        # exposed BSplineKnotPoint constraints (17% unblocked, 15% batch-blocked, ~1/450 blocked one-by-one, H843).
+        # Deleting the exposed knot points keeps the exact B-spline and every exposed pole circle intact at DoF 0.
+        if not closed:
+            for g in range(sketch.GeometryCount - 1, 0, -1):
+                if sketch.Geometry[g].TypeId == "Part::GeomPoint":
+                    sketch.delGeometry(g)
+        # With the spline itself blocked, a periodic one never solves beside its exposed poles (-3, probes/H807): block
+        # the exposed pole geometry in one batch, which holds the spline in place the same way.
+        sketch.addConstraint([Sketcher.Constraint("Block", g) for g in range(1, sketch.GeometryCount)])
         add_props(sketch, SSLineId=op["id"], OnBody=on)
         self.group("Lines", "Lines").addObject(sketch)
         self.doc.recompute()

@@ -347,11 +347,7 @@ RECIPES = [
 # What William would read as a Python error: an exception's name in front of the sentence.
 PYTHON_ERROR = re.compile(r"^[A-Z][A-Za-z]*(Error|Exception): ")
 # Found by this test and written down for the integrator, not fixed here (H836): a crossing listed here must still fail.
-VALUE_ERROR = "follow-up: fit, unfit and property_edit refuse through ValueError, so William reads 'ValueError: ...'"
-KNOWN = {("mirrored side", "fit"): VALUE_ERROR, ("moved and turned drawing", "fit"): VALUE_ERROR,
-         ("mirrored side", "unfit"): VALUE_ERROR, ("second copy of a row", "unfit"): VALUE_ERROR,
-         ("trimmed across a row", "unfit"): VALUE_ERROR, ("moved and turned drawing", "unfit"): VALUE_ERROR,
-         ("second copy of a row", "property_edit"): VALUE_ERROR, ("trimmed across a row", "property_edit"): VALUE_ERROR}
+KNOWN = {}
 # Refused everywhere, on purpose: a damaged or hand-edited journal (H834 item 4). Must say why on every model.
 MUST_REFUSE = {"copy with a group id missing"}
 

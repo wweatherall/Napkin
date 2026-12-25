@@ -9,7 +9,7 @@ import json
 import math
 import FreeCAD as App
 import Part
-from board_kinds import BoardRef, is_board, is_folder, is_kept_source, parent_placement as _parent_placement
+from board_kinds import BoardRef, is_board, is_folder, is_kept_source, linear_row_of, parent_placement as _parent_placement, single_board_tip
 from common import OpError, TOL, add_props
 from feature_stack import walk
 
@@ -511,26 +511,26 @@ def _curved_geometry(target, src, axis, mode, reverse=False, profile=None, far=F
         face = Part.Face(Part.makePolygon(corners + corners[:1]))
     target_shape = _world_shape(target)
     if target_shape.isNull():
-        raise ValueError('Target has no solid shape')
+        raise OpError('Target has no solid shape')
     bb = target_shape.BoundBox
     bb_pts = [V(x, y, z) for x in (bb.XMin, bb.XMax) for y in (bb.YMin, bb.YMax) for z in (bb.ZMin, bb.ZMax)]
     span = max((p - origin).dot(along) for p in bb_pts) + 10.0
     if span <= 1e-6:
-        raise ValueError('The entire target surface must be ahead of the starting end')
+        raise OpError('The entire target surface must be ahead of the starting end')
     sweep = face.extrude(along * span)
     common = sweep.common(target_shape)
     if common.isNull() or common.Volume <= 1e-6:
-        raise ValueError('Target does not intersect the pulled shape')
+        raise OpError('Target does not intersect the pulled shape')
     bounds = _projected_bounds(common, origin, along)
     d_min, d_max = bounds.ZMin, bounds.ZMax
     if d_min <= 1e-6:
-        raise ValueError('The entire target surface must be ahead of the starting end')
+        raise OpError('The entire target surface must be ahead of the starting end')
     if mode != 1:
         d = d_min if mode == 0 else d_max
         return corners, [c + along * d for c in corners], [d] * 4, None
     rest = sweep.cut(target_shape)
     if not rest.Solids:
-        raise ValueError('Could not conform to the curved surface')
+        raise OpError('Could not conform to the curved surface')
     before = min(rest.Solids, key=lambda s: _projected_bounds(s, origin, along).ZMin)
     shape = before.fuse(common) if far else before
     return corners, [c + along * (d_max if far else d_min) for c in corners], [d_min, d_max], shape
@@ -553,7 +553,7 @@ def geometry(source, target, axis, face, mode, reverse=False, target_plane=None,
         along = -along
     denom = along.dot(normal)
     if abs(denom) < 1e-8:
-        raise ValueError('Target plane is parallel to this dimension')
+        raise OpError('Target plane is parallel to this dimension')
     u, v = (axis + 1) % 3, (axis + 2) % 3
     dx, dy = axes[u]*sizes[u], axes[v]*sizes[v]
     corners = [origin, origin+dx, origin+dx+dy, origin+dy]
@@ -568,7 +568,7 @@ def geometry(source, target, axis, face, mode, reverse=False, target_plane=None,
     else:
         depths = [(point-c).dot(normal)/denom for c in corners]
     if min(depths) <= 1e-6:
-        raise ValueError('The entire target plane must be ahead of the starting end')
+        raise OpError('The entire target plane must be ahead of the starting end')
     if mode != 1:
         depths = [min(depths) if mode == 0 else max(depths)] * 4
     ends = [c + along*d for c,d in zip(corners,depths)]
@@ -717,7 +717,7 @@ def refit_changed(model, before):
                 target = bodies.get(tip.SSTargetId)
                 try:
                     update(model, src, tip, reference)
-                except ValueError as exc:
+                except (OpError, ValueError) as exc:
                     # H714 (I77, I125): a fit that can't reach its face lets go, keeps its shape, and the edit goes on
                     from links import Follower
                     model.let_go(Follower(fit_id(src.BodyId, tip), 'fit', (src.BodyId, 1, None), 'end', [],
@@ -997,7 +997,7 @@ def update(model, board, tip, reference=None):
                 shape = base_tip.Shape if tip.SSMode != 1 else _sliced_shape(board, base_tip.Shape, plane[0], plane[1], local[0])
         if shape is not None:
             if not shape.isValid() or len(shape.Solids) != 1:
-                raise ValueError('Could not make a solid for this fit')
+                raise OpError('Could not make a solid for this fit')
             tip.Shape = shape
             tip.SSFitCorners = local
     dimension = mm(min(depths)) if max(depths)-min(depths)<1e-6 else '%s–%s' % (mm(min(depths)), mm(max(depths)))
@@ -1024,7 +1024,7 @@ def update(model, board, tip, reference=None):
 def _resolve_face_spec(target, face_spec):
     """Resolve a {normal, point} face dict against `target`'s planar_faces."""
     if not isinstance(face_spec, dict) or 'normal' not in face_spec or 'point' not in face_spec:
-        raise ValueError('fit face must be {normal, point}')
+        raise OpError('fit face must be {normal, point}')
     want_n = V(face_spec['normal'])
     if want_n.Length <= 1e-9:
         return None, None
@@ -1052,10 +1052,15 @@ def apply(model, op):
     src, profile = _source_frame_and_profile(board)
     face_idx, t_plane = _resolve_face_spec(target, face)
     if board == target or board_dfn is None or target_dfn is None or board_dfn == target_dfn or not src or t_plane is None:
-        raise ValueError('Pick a planar face on a different board')
+        raise OpError('Pick a planar face on a different board', about=[board.BodyId])
     is_rect = fit_stock(board) is not None
-    if (axis not in range(3) if is_rect else axis != 2) or mode not in range(3):
-        raise ValueError('Unknown plane fit')
+    if not is_rect and axis in (0, 1):
+        if model.board(board).is_mirror_image:
+            raise OpError("Fit the original board along this side, or make this mirrored copy unique first",
+                          about=[board.BodyId])
+        raise OpError("Only the pull axis can be fitted on a non-rectangular board", about=[board.BodyId])
+    if axis not in range(3) or mode not in range(3):
+        raise OpError('Unknown plane fit', about=[board.BodyId])
     bodies = model.bodies()
     side = axis if mode != 1 and face_idx != -1 else None
     model.check_loop((board.BodyId, 1, side), [(target.BodyId, t_plane[0], t_plane[1])], bodies=bodies)
@@ -1142,7 +1147,7 @@ def resize_face(model, board, normal, distance, face=None):
         return False
     length = sizes[axis] + distance
     if length <= 1e-6:
-        raise ValueError('The board dimension must stay positive')
+        raise OpError('The board dimension must stay positive', about=[board.BodyId])
     sk = ext.Profile[0]
     if axis == 2:
         if any(path.lstrip('.') == 'Length' for path, _ in ext.ExpressionEngine):
@@ -1169,13 +1174,19 @@ def replace(model, op):
     from length_input import evaluate
     board = model.body(op['body'])
     dfn, _ = _def(board)
-    tip = getattr(dfn, 'Tip', None)
+    tip = single_board_tip(dfn) if dfn is not None else None
     if not hasattr(tip, 'SSStock') or op['axis'] != tip.SSAxis:
-        raise ValueError('Fit changed. Refresh the properties.')
-    length = evaluate(str(op['value']), op.get('default_unit') or 'mm')   # the model's units
+        covered = any(hasattr(f, 'SSStock') and f.SSAxis == op['axis'] for f in getattr(dfn, 'Group', ()))
+        msg = ('Untie the fit in Properties, or remove the steps after it first' if covered
+               else 'Fit changed. Refresh the properties.')
+        raise OpError(msg, about=[board.BodyId])
+    try:
+        length = evaluate(str(op['value']), op.get('default_unit') or 'mm')   # the model's units
+    except ValueError as exc:
+        raise OpError(str(exc), about=[board.BodyId]) from None
     if length <= 1e-6:
-        raise ValueError('Enter a positive dimension')
-    _restore(model, board, length)
+        raise OpError('Enter a positive dimension', about=[board.BodyId])
+    _restore(model, board, length, tip=tip)
     return _family_bodies(model, dfn)
 
 
@@ -1250,27 +1261,35 @@ def push_fitted_end(model, board, normal, point, distance):
     local = tip.SSFitCorners
     _restore(model, board, (local[4] - local[0]).Length)
     if not resize_face(model, board, normal, distance):
-        raise ValueError('Could not push the detached end')
+        raise OpError('Could not push the detached end', about=[board.BodyId])
     return True
 
 
-def _restore(model, board, length):
+def _restore(model, board, length, tip=None):
     """Put the board's plain Pad (or cut tip) back as its tip with this length along the fitted axis, keeping the
     unfitted end where it is."""
     dfn, placement = _def(board)
-    tip = dfn.Tip
+    tip = tip if tip is not None else dfn.Tip
     axis = tip.SSAxis
     base_tip = tip.SSStock
     ext = _underlying_pad(base_tip)
     sk = ext.Profile[0]
     if getattr(tip, 'SSReverse', False):
-        _, _, axes, sizes = source_frame(board)
+        _, _, axes, sizes = source_frame(board, tip)
         shift_world = axes[axis] * (sizes[axis] - length)
         pose = sk.Placement
         pose.Base = pose.Base + placement.Rotation.inverted().multVec(shift_world)
         sk.Placement = pose
-    dfn.Tip = base_tip
-    base_tip.Visibility = True
+    pattern = linear_row_of(dfn)
+    if pattern is not None and dfn.Tip != tip:
+        if pattern.BaseFeature == tip:
+            pattern.BaseFeature = base_tip
+        if tip in getattr(pattern, 'Originals', ()):
+            pattern.Originals = [base_tip if o == tip else o for o in pattern.Originals]
+        base_tip.Visibility = False
+    else:
+        dfn.Tip = base_tip
+        base_tip.Visibility = True
     for feature in (getattr(tip, 'SSFitDatum', None), getattr(tip, 'SSFitProfile', None)):
         if feature is not None:
             model.doc.removeObject(feature.Name)

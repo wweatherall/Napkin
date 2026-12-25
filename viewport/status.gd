@@ -2,8 +2,9 @@ extends RefCounted
 ## Owns the middle status label. The save indicator beside it reports disk state independently.
 ##
 ## The newest event ordinarily replaces the line. A sync answer picks one message, in order:
-## rejection, an action's note, a held note, startup preferences, a closing save already on the line, confirmation.
-## Canceling a close or receiving a length error affects the line only while its own message is showing.
+## rejection, an action's note, a held note, the current action or tool's note, startup preferences, a closing save
+## already on the line, confirmation. Canceling a close or receiving a length error affects the line only while its own
+## message is showing.
 
 const Document := preload("res://document.gd")
 const Palette := preload("res://palette.gd")
@@ -18,6 +19,7 @@ var working := false                # an export is running: quiet and confirmed 
 var _activity := Activity.NONE
 var _shown_action_notes := {}       # an action's note appears once per open model (H394)
 var _held := ""                     # a note shown now that the next sync answer shows again in place of its confirmation
+var _note := ""                     # an action or tool's note: stays past this sync's confirmation until the next action
 
 
 func create_label() -> Label:
@@ -49,6 +51,7 @@ func export_working(text: String, fraction := -1.0) -> void:
 	var was := working
 	working = true
 	_activity = Activity.NONE
+	_note = ""
 	label.text = text
 	label.add_theme_color_override("font_color", Palette.STATUS_WAITING)
 	bar.visible = true
@@ -91,7 +94,11 @@ func quiet(text: String) -> void:
 
 
 func note(text: String) -> void:
-	quiet(Document.readable_ids(text))
+	"""Show an action or tool's note; FreeCAD's confirmation of this sync won't replace it until the next action."""
+	var shown := Document.readable_ids(text)
+	quiet(shown)
+	if not working:
+		_note = shown
 
 
 func hold(text: String) -> void:
@@ -140,15 +147,19 @@ func new_action_note(id: String, message: String) -> String:
 func sync_answer(ms: int, rebuilt: bool, rejected: String, action_note: String, startup_note: String) -> bool:
 	"""Returns whether the startup preferences note was shown."""
 	var held := _held
+	var kept_note := _note
 	_held = ""
+	_note = ""
 	if rejected != "":
 		rejection(rejected)
 	elif action_note != "":
-		note(action_note)
+		quiet(Document.readable_ids(action_note))
 	elif held != "":
 		quiet(held)
+	elif kept_note != "":
+		quiet(kept_note)
 	elif startup_note != "":
-		note(startup_note)
+		quiet(Document.readable_ids(startup_note))
 		return true
 	elif _activity == Activity.CLOSING_SAVE:
 		return false
@@ -191,6 +202,7 @@ func drawing(text: String) -> void:
 func _show(text: String, tone: Tone, activity := Activity.NONE) -> void:
 	if working and tone != Tone.ERROR and tone != Tone.INHERIT: return     # the export's line stays amber until it ends
 	_activity = activity
+	_note = ""
 	label.text = text
 	match tone:
 		Tone.QUIET: label.remove_theme_color_override("font_color")
