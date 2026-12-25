@@ -32,7 +32,23 @@ func _scales() -> Array:
 	return m.doc.ops.filter(func(o): return o.get("type") == "scale")
 
 
+func _handles_and_factors() -> void:
+	"""H857: the handles and what each one scales, without a window: 8 corners, 12 edges, 6 sides."""
+	var hs := ScaleTool.handles()
+	var edges := hs.filter(func(h): return ScaleTool._is_edge(h))
+	harness._ok("26 handles: 8 corners, 12 edges, 6 sides", hs.size() == 26 and edges.size() == 12, [hs.size(), edges.size()])
+	harness._ok("an edge scales the two axes square to it, by one factor", ScaleTool._factors(Vector3i(1, 1, 0), 2.0) == [2.0, 2.0, 1.0]
+		and ScaleTool._factors(Vector3i(0, -1, 1), 0.5) == [1.0, 0.5, 0.5], [ScaleTool._factors(Vector3i(1, 1, 0), 2.0)])
+	harness._ok("a side stretches one axis, a corner all three", ScaleTool._factors(Vector3i(0, 0, -1), 3.0) == [1.0, 1.0, 3.0]
+		and ScaleTool._factors(Vector3i(-1, 1, 1), 2.0) == [2.0, 2.0, 2.0])
+	var box := {"lo": [0.0, 0.0, 0.0], "hi": [400.0, 100.0, 18.0]}
+	harness._ok("a typed size across an edge is for its longer side", absf(ScaleTool.factor_of("300", box, Vector3i(1, 1, 0)) - 0.75) < 1e-9
+		and absf(ScaleTool.factor_of("50", box, Vector3i(0, 1, 1)) - 0.5) < 1e-9,
+		[ScaleTool.factor_of("300", box, Vector3i(1, 1, 0)), ScaleTool.factor_of("50", box, Vector3i(0, 1, 1))])
+
+
 func run() -> void:
+	_handles_and_factors()
 	var ops := harness._plank(1, Vector3.ZERO, Vector3(400, 100, 18)) + [
 		{"id": "r2", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [40, 30, 18]}}, "size": [40, 40]},
 		{"id": "p2", "type": "push_pull", "target": {"rect": "r2"}, "distance": -10}]

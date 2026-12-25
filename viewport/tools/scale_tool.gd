@@ -4,7 +4,8 @@ extends "res://tools/tool.gd"
 ## type 2x, 50% or the finished size (along the side, or the longest side from a corner), during the gesture or
 ## right after it (`retype_op`). With nothing selected, a click on a board picks it (the unit a click stands for).
 ## One board's box is its own (its stock frame), so a board at an angle stretches along its own length; several share
-## the red, green and blue box unless they all turn the same way.
+## the red, green and blue box unless they all turn the same way. The middle of an edge of the box scales the two axes
+## square to it, by one factor (H857): a cylinder gets thicker, a sphere is refused as an egg.
 ## The draft shows the new sizes at once (G01): each vertex keeps its distance from the end of its board nearest it, so
 ## holes and cuts keep their size, as FreeCAD's answer will (worker/scale.py changes the real sizes, no scale step).
 ## With the preference "Scale holes and roundings as well" (`scale_features`) everything scales evenly instead.
@@ -58,7 +59,7 @@ func accepts(ch: String) -> bool:
 func hint() -> String:
 	if not state.is_empty():
 		return "Scale: move and click, or type 2x, 50% or the size + Enter. Esc cancels"
-	return "Scale: drag a corner to scale evenly, or a side to stretch; the opposite one stays put. Type 2x, 50% or the size"
+	return "Scale: drag a corner to scale evenly, an edge across two sides, or a side to stretch; the opposite one stays put. Type 2x, 50% or the size"
 
 
 func vcb_label() -> String:
@@ -75,8 +76,15 @@ func tip() -> String:
 		return "%s×  %s%s" % [str(snappedf(float(state.factor), 0.01)), _sizes(state.box, _factors(state.handle, state.factor)),
 			_follow_note(state.box.unit)]
 	if _hover == Vector3i.ZERO or _box.is_empty(): return ""
-	return ("corner: scale evenly" if _is_corner(_hover) else "side: stretch along %s" % _axis_word(_box, _side_axis(_hover))) \
-		+ _follow_note(_box.unit)
+	return _handle_word(_box, _hover) + _follow_note(_box.unit)
+
+
+func _handle_word(box: Dictionary, h: Vector3i) -> String:
+	if _is_corner(h): return "corner: scale evenly"
+	if _is_edge(h):
+		var two := _nonzero(h)
+		return "edge: scale across %s and %s" % [_axis_word(box, two[0]), _axis_word(box, two[1])]
+	return "side: stretch along %s" % _axis_word(box, _side_axis(h))
 
 
 func _follow_note(unit: Dictionary) -> String:
@@ -158,6 +166,18 @@ static func _is_corner(h: Vector3i) -> bool:
 	return h.x != 0 and h.y != 0 and h.z != 0
 
 
+static func _is_edge(h: Vector3i) -> bool:
+	return _nonzero(h).size() == 2
+
+
+static func _nonzero(h: Vector3i) -> Array:
+	"""The axes a handle sits off the middle of: one for a side, two for an edge, three for a corner."""
+	var out := []
+	for i in 3:
+		if h[i] != 0: out.append(i)
+	return out
+
+
 static func _side_axis(h: Vector3i) -> int:
 	for i in 3:
 		if h[i] != 0: return i
@@ -181,11 +201,19 @@ static func point_of(box: Dictionary, h: Vector3i) -> Vector3:
 
 
 static func handles() -> Array:
-	"""The eight corners and the six sides."""
+	"""The eight corners, the twelve edges' middles and the six sides' middles."""
 	var out := []
 	for x in [-1, 1]:
 		for y in [-1, 1]:
 			for z in [-1, 1]: out.append(Vector3i(x, y, z))
+	for i in 3:
+		for j in range(i + 1, 3):
+			for s in [-1, 1]:
+				for t in [-1, 1]:
+					var h := Vector3i.ZERO
+					h[i] = s
+					h[j] = t
+					out.append(h)
 	for i in 3:
 		for s in [-1, 1]:
 			var h := Vector3i.ZERO
@@ -195,9 +223,10 @@ static func handles() -> Array:
 
 
 static func _factors(h: Vector3i, f: float) -> Array:
-	if _is_corner(h): return [f, f, f]
+	"""The factor on each axis the handle is off the middle of: all three at a corner, two at an edge, one at a side."""
 	var out := [1.0, 1.0, 1.0]
-	out[_side_axis(h)] = f
+	for i in 3:
+		if h[i] != 0: out[i] = f
 	return out
 
 
@@ -327,8 +356,14 @@ func _draw(box: Dictionary, hover: Vector3i, factors := [1.0, 1.0, 1.0], anchor 
 		u = basis[0]
 		v = basis[1]
 		var corners := [p + (u + v) * r, p + (u - v) * r, p + (-u - v) * r, p + (-u + v) * r]
+		if _is_edge(h): corners = [p + u * r, p + v * r, p - u * r, p - v * r]     # an edge's handle is a diamond
 		for k in 4: lines.append_array([corners[k], corners[(k + 1) % 4]])
 	ctx.view.see_through(lines, Palette.SELECTED_LINE)
+
+
+static func _rank(h: Vector3i) -> int:
+	"""Where two handles meet on screen, the one that wins: a corner, then an edge, then a side."""
+	return _nonzero(h).size()
 
 
 func _handle_at(box: Dictionary, screen: Vector2) -> Vector3i:
@@ -338,7 +373,7 @@ func _handle_at(box: Dictionary, screen: Vector2) -> Vector3i:
 		var s := ctx.pick.project(point_of(box, h))
 		if s.behind: continue
 		var d: float = s.screen.distance_to(screen)
-		if d < best_d or (absf(d - best_d) < 1e-6 and _is_corner(h)):
+		if d < best_d or (absf(d - best_d) < 1e-6 and _rank(h) > _rank(best)):
 			best_d = d
 			best = h
 	return best
@@ -453,7 +488,8 @@ func typed(txt: String) -> void:
 
 
 static func factor_of(txt: String, box: Dictionary, handle: Vector3i) -> float:
-	"""2x, x2, 50%, or a finished size in mm (along the side, or from a corner the longest side): the factor, else 0."""
+	"""2x, x2, 50%, or a finished size in mm (along the side, or from a corner or an edge the longest of its sides): the
+	factor, else 0."""
 	var t := txt.strip_edges().to_lower().replace(" ", "")
 	if t.ends_with("%") and t.left(-1).is_valid_float(): return float(t.left(-1)) / 100.0
 	if t.ends_with("x") and t.left(-1).is_valid_float(): return float(t.left(-1))
@@ -464,6 +500,9 @@ static func factor_of(txt: String, box: Dictionary, handle: Vector3i) -> float:
 	if _is_corner(handle):
 		for k in 3:
 			if box.hi[k] - box.lo[k] > box.hi[i] - box.lo[i]: i = k
+	elif _is_edge(handle):
+		var other: int = _nonzero(handle)[1]
+		if box.hi[other] - box.lo[other] > box.hi[i] - box.lo[i]: i = other
 	var size: float = box.hi[i] - box.lo[i]
 	return float(t) / size if size > 1e-9 else 0.0
 

@@ -1,7 +1,7 @@
 """Scale (H846, T606): each rule of the brief against the same boards drawn at the new size from the start (P21's FreeCAD
 half). A rail stretched keeps its tenon, lap, groove, hole, fillet and chamfer where they belong (rules 2, 3); scaled
 evenly it is thicker too (4); a board at an angle stretches along its own length (5); a group scales with its gaps (6); a
-sphere and a cylinder (7); ties and linked copies (8); what it refuses says why and leaves nothing behind (G10)."""
+sphere and a cylinder, also across two axes (7); ties and linked copies (8); what it refuses says why and leaves nothing behind (G10)."""
 from contextlib import closing
 
 from scenario.context import face, on_rect
@@ -160,6 +160,12 @@ def sphere_and_cylinder(ctx):
     with closing(Scaled(ctx, "a cylinder squashed", cylinder(20.0, 50.0))) as m:
         before = m.facts("c")
         m.refused("an oval", m.scale("c", targets=["c"], anchor=(0, 0, 0), factors=(2, 1, 1)), before, "c", "oval")
+    with closing(Scaled(ctx, "a cylinder across two axes", cylinder(20.0, 50.0))) as m:
+        m.scale("c", targets=["c"], anchor=(0, 0, 0), factors=(2, 2, 1))
+        m.same_as("a thicker cylinder, not an oval (an edge of the box)", cylinder(40.0, 50.0), "c")
+    with closing(Scaled(ctx, "a sphere across two axes", sphere(50.0, (0, 0, 25)))) as m:
+        before = m.facts("s")
+        m.refused("an egg", m.scale("s", targets=["s"], anchor=(0, 0, 0), factors=(2, 2, 1)), before, "s", "egg")
 
 
 def linked_copies(ctx):
