@@ -109,7 +109,10 @@ def _frame(d, length_s, length_t, pts, cum, closed, is_round):
 def why_not(face, u, v, board):
     """The reason `face` can't take a drawing at surface parameters (u, v), or None."""
     srf = face.Surface
-    bends = [abs(srf.curvature(u, v, which)) for which in ("Min", "Max")]
+    try:
+        bends = [abs(srf.curvature(u, v, which)) for which in ("Min", "Max")]
+    except RuntimeError:        # FreeCAD has no curvature at a sphere's pole or a cone's tip
+        bends = [1.0, 1.0]
     if min(bends) > 1e-6:
         return f"that face of {board} curves two ways; draw on a flat face, or one that curves one way"
     if max(bends) > 1.0 / MIN_RADIUS:
