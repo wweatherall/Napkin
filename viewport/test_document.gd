@@ -490,9 +490,51 @@ func _test_client_isolation() -> void:
 		first.drain().size() == 1 and second.drain() == [request] and first.drain().is_empty())
 
 
+func _test_refused_requests_let_actions_go() -> void:
+	"""H836: after the worker refuses any request the document sends, the next action still reaches FreeCAD (a
+	failed Merge held every action, H838), unless a FreeCAD save really is waiting, which must stay held (A36). Each
+	request the document takes a reply for (reply_handlers) needs a way to send it here; the worker's own events don't."""
+	var events := ["saved", "project_written", "save_failed", "save_check", "outside_save"]   # come unasked
+	var waiting := func(d): d.on_outside_save(outside_save(d))
+	var senders := {    # cmd -> [how to send it, whether a FreeCAD save is waiting when it goes]
+		"sync": [func(d): d.ops.append(op("r_s")); d.sync(), false],
+		"reload": [func(d): d.merge_outside("freecad-abc"), false],
+		"keep_mine": [func(d): waiting.call(d); d.send_keep_mine(), true],
+		"flush": [null, false],     # sent only while the window closes: no action follows it
+		"inspect_properties": [func(d): d.requests.ask("inspect_properties", {}, func(_r, _c): pass), false],
+		"face_grid": [func(d): d.requests.ask("face_grid", {}, func(_r, _c): pass), false],
+		"length": [func(d): d.requests.ask("length", {}, func(_r, _c): pass), false],
+		"set_units": [func(d): d.requests.ask("set_units", {}, func(_r, _c): pass), false],
+	}
+	var cmds: Array = make()[0].reply_handlers().keys().filter(func(k): return not events.has(k))
+	var missing := cmds.filter(func(k): return not senders.has(k))
+	check("H836: every request the document sends has a sender here (add %s to _test_refused_requests_let_actions_go)" % [missing],
+		missing.is_empty())
+	for cmd in cmds:
+		if not senders.has(cmd) or senders[cmd][0] == null: continue
+		var t := make(); var d = t[0]; var c = t[1]
+		d.ops.append(op("r1")); d.sync()
+		d.on_sync_reply(reply(d, ["r1"], d.seq))
+		senders[cmd][0].call(d)
+		var req: Dictionary = c.last_of(cmd)
+		if cmd == "sync": d.on_sync_reply(error_reply(req, "OpError: boom"))
+		else: d.reply_handlers()[cmd].call(error_reply(req, "OpError: boom"))
+		if d.requests.in_flight and c.last()["cmd"] == "sync":
+			d.on_sync_reply(reply(d, d.ops.map(func(o): return o["id"]), d.seq))
+		c.drain()
+		d.ops.append(op("r_after")); d.sync()
+		var sent: Array = c.drain().filter(func(x): return x["cmd"] == "sync")
+		var went: bool = not sent.is_empty() and sent[-1]["oplog"]["ops"].any(func(o): return o["id"] == "r_after")
+		if senders[cmd][1]:
+			check("H836: %s refused while FreeCAD's save waits: the next action stays held" % cmd, not went)
+		else:
+			check("H836: %s refused: the next action reaches FreeCAD" % cmd, went)
+
+
 func _init() -> void:
 	_test_client_isolation()
 	hello_contracts = WorkerData.hello().get("op_contracts", {})
+	_test_refused_requests_let_actions_go()
 	_test_add_op()
 	_test_saved_during_recording_delay()
 	_test_held_answer()

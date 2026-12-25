@@ -545,7 +545,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | On the board (H831) |
 | T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | Open |
 | T599 | What the cloud review of the shapes code found (24 Dec): a Cut made in FreeCAD stops mo... | On the board (H835) |
-| T600 | Tests where features meet: every action on every awkward model, with rules that always ... | On the board (H836) |
+| T600 | Tests where features meet: every action on every awkward model, with rules that always ... | Open |
 | T601 | What the cloud review of saving, undo and links found (25 Dec): FreeCAD's changes merge... | On the board (H839) |
 | T602 | The merge test worth its minutes: the smallest set of tests that catches 80 to 90% of t... | On the board (H840) |
 | T604 | Three faults the crossing test found (25 Dec): Python's words in the status line, a lef... | On the board (H843) |

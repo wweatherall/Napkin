@@ -253,5 +253,9 @@ Notes under the table:
   fit followers) says which: `step(..., affects={"right"})` or `with ctx.affects("right"): s.sync(ops)`.
   A model that counts calls ignores the checker's own rebuilds (`ctx.unchecked`).
   `Session.save(outdir)` writes to the session's own path; a save-and-reopen test uses `Session(tmp, fresh=True)`.
+- `test_actions_on_awkward_models.py` (H836): every action (`RECIPES`, made from the board's own solid) on every awkward
+  model (`MODELS`), and each FreeCAD edit (`test_freecad_edits.EDITS`) through a reload, a merge and a real worker, against rules that
+  always hold; a new op type fails there until it has a recipe line. By day the actions whose `op_` file changed go first,
+  within `CROSSING_BUDGET_S`; `GATE_FULL=1` runs them all.
 - Tests import names explicitly from their owning modules after putting this folder on `sys.path`;
   `import test_load` configures the FreeCAD test runtime without re-exporting worker names.

@@ -1364,6 +1364,14 @@
       "parsed": true
     },
     {
+      "file": "worker/test_actions_on_awkward_models.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 61.808,
+      "checks": [],
+      "parsed": false
+    },
+    {
       "file": "worker/test_both_changed.py",
       "suite": "worker",
       "runner": "python3",
@@ -1703,6 +1711,159 @@
         "the profile starts at x = 0 and the lower end in (x, y, z) order",
         "the profile's points lie on the true face",
         "the refused hole leaves nothing behind"
+      ],
+      "parsed": false
+    },
+    {
+      "file": "worker/test_face_tie_gone.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 1.831,
+      "checks": [
+        "a longer tenon carries the tied end to 90",
+        "a pull off part of the tied face leaves the end on it at 90",
+        "the cut-away case says the end let go",
+        "the tenon is cut away (fixture)",
+        "the tied end keeps its length when its face is cut away (I26b, I40): still 80, not the board top at 60"
+      ],
+      "parsed": false
+    },
+    {
+      "file": "worker/test_followers.py",
+      "suite": "worker",
+      "runner": "freecadcmd",
+      "seconds": 11.495,
+      "checks": [
+        "12. an action that is refused changes nothing",
+        "13. the same with a fitted board: the turn is refused, and says what to do (G10, probes/H370-rotate-fit)",
+        "T deleted: a fit lets go",
+        "T deleted: a pull lets go",
+        "T deleted: a stop lets go",
+        "T deleted: a tie lets go",
+        "T deleted: the edit is made",
+        "T moved 30: a fit ends at 130",
+        "T moved 30: a pull ends at 130",
+        "T moved 30: a stop ends at 130",
+        "T moved 30: a tie ends at 130",
+        "T turned a quarter: a fit lets go",
+        "T turned a quarter: a pull lets go",
+        "T turned a quarter: a stop lets go",
+        "T turned a quarter: a tie lets go",
+        "Untie on a board that follows nothing is refused, by its name",
+        "a board nobody named still has a name in the menu, not its ID",
+        "a board tie at each end: Untie lets go and nothing moves",
+        "a board tie at each end: it followed, and once untied it doesn't",
+        "a board tie at each end: it is tied, by name",
+        "a board tie at each end: the window is told which let go",
+        "a board tie at each end: undo ties it again",
+        "a cut to another cut's floor: Untie lets go and nothing moves",
+        "a cut to another cut's floor: it followed, and once untied it doesn't",
+        "a cut to another cut's floor: still untied, and in place, when reopened",
+        "a cut to another cut's floor: the window is told which let go",
+        "a cut to another cut's floor: undo ties it again",
+        "a fit under a later cut: Untie lets go and nothing moves",
+        "a fit under a later cut: it followed, and once untied it doesn't",
+        "a fit under a later cut: the window is told which let go",
+        "a fit under a later cut: undo ties it again",
+        "a fit: Untie lets go and nothing moves",
+        "a fit: it is tied, by name",
+        "a fit: still untied, and in place, when reopened",
+        "a fit: the window is told which let go",
+        "a fit: undo ties it again",
+        "a groove behind it: a fit ends at 100",
+        "a groove behind it: a pull ends at 100",
+        "a groove behind it: a stop ends at 100",
+        "a groove behind it: a tie ends at 100",
+        "a groove there, the face pushed 0.5: a fit ends at 100.5",
+        "a groove there, the face pushed 0.5: a pull ends at 100.5",
+        "a groove there, the face pushed 0.5: a stop ends at 100.5",
+        "a groove there, the face pushed 0.5: a tie ends at 100.5",
+        "a groove there, the face's strip cut away: a fit lets go",
+        "a groove there, the face's strip cut away: a pull lets go",
+        "a groove there, the face's strip cut away: a stop lets go",
+        "a groove there, the face's strip cut away: a tie lets go",
+        "a housing where they end: a fit ends at 100",
+        "a housing where they end: a pull ends at 100",
+        "a housing where they end: a stop ends at 100",
+        "a housing where they end: a tie ends at 100",
+        "a mortise cut in it: a fit ends at 100",
+        "a mortise cut in it: a pull ends at 100",
+        "a mortise cut in it: a stop ends at 100",
+        "a mortise cut in it: a tie ends at 100",
+        "a moulding's stop, the mitred corner in the other board: it followed, and once untied it doesn't",
+        "a moulding's stop, the mitred corner in the other board: still untied, and in place, when reopened",
+        "a moulding's stop, the mitred corner in the other board: the window is told which let go",
+        "a moulding's stop, the mitred corner in the other board: undo ties it again",
+        "a moulding's stop: it followed, and once untied it doesn't",
+        "a moulding's stop: still untied, and in place, when reopened",
+        "a moulding's stop: the window is told which let go",
+        "a moulding's stop: undo ties it again",
+        "a notched T, the face pushed 20: a fit ends at 120",
+        "a notched T, the face pushed 20: a pull ends at 120",
+        "a notched T, the face pushed 20: a stop ends at 120",
+        "a notched T, the face pushed 20: a tie ends at 120",
+        "a notched T, the face pushed in 15: a fit ends at 85",
+        "a notched T, the face pushed in 15: a pull ends at 85",
+        "a notched T, the face pushed in 15: a stop ends at 85",
+        "a notched T, the face pushed in 15: a tie ends at 85",
+        "a piece drawn on a face: Untie lets go and nothing moves",
+        "a piece drawn on a face: it is tied, by name",
+        "a piece drawn on a face: still untied, and in place, when reopened",
+        "a piece drawn on a face: the window is told which let go",
+        "a piece drawn on a face: undo ties it again",
+        "a pull half way to a face: it followed, and once untied it doesn't",
+        "a pull half way to a face: it is tied, by name",
+        "a pull half way to a face: still untied, and in place, when reopened",
+        "a pull half way to a face: the window is told which let go",
+        "a pull half way to a face: undo ties it again",
+        "a pull to a face: Untie lets go and nothing moves",
+        "a pull to a face: it followed, and once untied it doesn't",
+        "a pull to a face: the window is told which let go",
+        "a pull to a face: undo ties it again",
+        "a rebate there, T moved 30: a fit ends at 130",
+        "a rebate there, T moved 30: a pull ends at 130",
+        "a rebate there, T moved 30: a stop ends at 130",
+        "a rebate there, T moved 30: a tie ends at 130",
+        "a rebate, half the thickness and 30 back: a fit ends at 100",
+        "a rebate, half the thickness and 30 back: a pull ends at 100",
+        "a rebate, half the thickness and 30 back: a stop ends at 100",
+        "a rebate, half the thickness and 30 back: a tie ends at 100",
+        "a tape: it followed, and once untied it doesn't",
+        "a tape: still untied, and in place, when reopened",
+        "a tape: the window is told which let go",
+        "a tape: undo ties it again",
+        "a trim takes 20 off that side: a fit lets go",
+        "a trim takes 20 off that side: a pull lets go",
+        "a trim takes 20 off that side: a stop lets go",
+        "a trim takes 20 off that side: a tie lets go",
+        "a trim: Untie lets go and nothing moves",
+        "a trim: it followed, and once untied it doesn't",
+        "a trim: still untied, and in place, when reopened",
+        "a trim: the window is told which let go",
+        "a trim: undo ties it again",
+        "known wrong: 10. a row of two copies of a tied rail: the rail itself lets go of both stiles",
+        "known wrong: 10. the stile pushed out after that: neither rail follows",
+        "known wrong: 2. a pinwheel by four fits: the fourth is refused as a loop",
+        "known wrong: 8. no room left for a tied rail: the move is refused",
+        "rider (notched T pushed in 15)",
+        "rider (notched T pushed out 20)",
+        "rider (ripped 30 narrower)",
+        "ripped 30 narrower with a cut: a fit lets go",
+        "ripped 30 narrower with a cut: a pull lets go",
+        "ripped 30 narrower with a cut: a stop lets go",
+        "ripped 30 narrower with a cut: a tie lets go",
+        "ripped, and half of it cut off, at once: a fit lets go",
+        "ripped, and half of it cut off, at once: a pull lets go",
+        "ripped, and half of it cut off, at once: a stop lets go",
+        "ripped, and half of it cut off, at once: a tie lets go",
+        "the far face pushed 20: a fit ends at 100",
+        "the far face pushed 20: a pull ends at 100",
+        "the far face pushed 20: a stop ends at 100",
+        "the far face pushed 20: a tie ends at 100",
+        "the followed face pushed 20: a fit ends at 120",
+        "the followed face pushed 20: a pull ends at 120",
+        "the followed face pushed 20: a stop ends at 120",
+        "the followed face pushed 20: a tie ends at 120"
       ],
       "parsed": false
     },
@@ -2589,6 +2750,36 @@
         "untag leaves a wrong tag for validate",
         "untag of an op with no tags is the same op",
         "whole powers: length^2 is an area, ^-1 is 1/mm"
+      ],
+      "parsed": true
+    },
+    {
+      "file": "worker/test_restore_points.py",
+      "suite": "worker",
+      "runner": "python3",
+      "seconds": 15.147,
+      "checks": [
+        "ending 1 (read back): undo returns to 18 mm stock and redo returns to 30 mm",
+        "ending 1 (read back): undo_floor is 0, no wall point, action marked in_freecad",
+        "ending 2 (another path): FreeCAD's save is a RestorePoint with reason=freecad_save, until=file",
+        "ending 2 (another path): reopening restores the freecad_save RestorePoint from the file",
+        "ending 2 (another path): switching to FreeCAD's path and back restores both models",
+        "ending 3 (wall): drop_session_restore_points keeps wall point, drops recent/anchor",
+        "ending 3 (wall): wall sits at len(base) with RestorePoint(reason=wall, until=replaced)",
+        "ending 3 (wall): wall still stands and refuses rebuild when no copy survives",
+        "kill at after_swap: clean worker reopens intact rev 2, removes .saving.FCStd",
+        "kill at after_swap: new revision landed atomically with no .saving.FCStd left",
+        "kill at after_swap: undo rebuilds from rev 2's checkpoint and redo returns cleanly",
+        "kill at after_swap: worker died by SIGKILL at the exact save stage",
+        "kill at before_swap: clean worker reopens intact rev 1, removes .saving.FCStd",
+        "kill at before_swap: existing model file is byte-for-byte untouched",
+        "kill at before_swap: worker died by SIGKILL at the exact save stage",
+        "kill at finalize: clean worker reopens intact rev 1, removes .saving.FCStd",
+        "kill at finalize: existing model file is byte-for-byte untouched",
+        "kill at finalize: worker died by SIGKILL at the exact save stage",
+        "kill at saveCopy: clean worker reopens intact rev 1, removes .saving.FCStd",
+        "kill at saveCopy: existing model file is byte-for-byte untouched",
+        "kill at saveCopy: worker died by SIGKILL at the exact save stage"
       ],
       "parsed": true
     },
@@ -4186,6 +4377,14 @@
       "file": "viewport/test_units.gd"
     },
     {
+      "name": "12. an action that is refused changes nothing",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "13. the same with a fitted board: the turn is refused, and says what to do (G10, probes/H370-rotate-fit)",
+      "file": "worker/test_followers.py"
+    },
+    {
       "name": "15 m of boards on Letter draws at 1:500, everything on the sheet",
       "file": "worker/test_drawing_sheet.py"
     },
@@ -5446,12 +5645,64 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
+      "name": "T deleted: a fit lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "T deleted: a pull lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "T deleted: a stop lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "T deleted: a tie lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "T deleted: the edit is made",
+      "file": "worker/test_followers.py"
+    },
+    {
       "name": "T junction: area",
       "file": "viewport/test_regions.gd"
     },
     {
       "name": "T junction: preview stays on plane and has the same area",
       "file": "viewport/test_regions.gd"
+    },
+    {
+      "name": "T moved 30: a fit ends at 130",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "T moved 30: a pull ends at 130",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "T moved 30: a stop ends at 130",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "T moved 30: a tie ends at 130",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "T turned a quarter: a fit lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "T turned a quarter: a pull lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "T turned a quarter: a stop lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "T turned a quarter: a tie lets go",
+      "file": "worker/test_followers.py"
     },
     {
       "name": "T162 _file_ops reads the upgraded journal",
@@ -5628,6 +5879,10 @@
     {
       "name": "Unhide selected with no hidden board selected says so",
       "file": "viewport/test_selection.gd"
+    },
+    {
+      "name": "Untie on a board that follows nothing is refused, by its name",
+      "file": "worker/test_followers.py"
     },
     {
       "name": "View > Hidden geometry: hidden boards seen and pickable",
@@ -6146,8 +6401,32 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "a board nobody named still has a name in the menu, not its ID",
+      "file": "worker/test_followers.py"
+    },
+    {
       "name": "a board step's ops are untagged before the journal sees them",
       "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a board tie at each end: Untie lets go and nothing moves",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a board tie at each end: it followed, and once untied it doesn't",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a board tie at each end: it is tied, by name",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a board tie at each end: the window is told which let go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a board tie at each end: undo ties it again",
+      "file": "worker/test_followers.py"
     },
     {
       "name": "a board tied to another (T334) keeps the tie's value in its own file and recomputes cleanly",
@@ -6274,6 +6553,26 @@
       "file": "worker/test_partdesign_bodies.py"
     },
     {
+      "name": "a cut to another cut's floor: Untie lets go and nothing moves",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a cut to another cut's floor: it followed, and once untied it doesn't",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a cut to another cut's floor: still untied, and in place, when reopened",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a cut to another cut's floor: the window is told which let go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a cut to another cut's floor: undo ties it again",
+      "file": "worker/test_followers.py"
+    },
+    {
       "name": "a dangling drawing does not borrow the surrounding stock fill",
       "file": "viewport/test_regions.gd"
     },
@@ -6378,6 +6677,42 @@
       "file": "worker/test_scenario.py"
     },
     {
+      "name": "a fit under a later cut: Untie lets go and nothing moves",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a fit under a later cut: it followed, and once untied it doesn't",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a fit under a later cut: the window is told which let go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a fit under a later cut: undo ties it again",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a fit: Untie lets go and nothing moves",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a fit: it is tied, by name",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a fit: still untied, and in place, when reopened",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a fit: the window is told which let go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a fit: undo ties it again",
+      "file": "worker/test_followers.py"
+    },
+    {
       "name": "a flat face has no frame",
       "file": "worker/test_face_grid.py"
     },
@@ -6434,6 +6769,54 @@
       "file": "viewport/test_regions.gd"
     },
     {
+      "name": "a groove behind it: a fit ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a groove behind it: a pull ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a groove behind it: a stop ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a groove behind it: a tie ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a groove there, the face pushed 0.5: a fit ends at 100.5",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a groove there, the face pushed 0.5: a pull ends at 100.5",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a groove there, the face pushed 0.5: a stop ends at 100.5",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a groove there, the face pushed 0.5: a tie ends at 100.5",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a groove there, the face's strip cut away: a fit lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a groove there, the face's strip cut away: a pull lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a groove there, the face's strip cut away: a stop lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a groove there, the face's strip cut away: a tie lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
       "name": "a ground loop within endpoint tolerance keeps its fill and boundary",
       "file": "viewport/test_regions.gd"
     },
@@ -6472,6 +6855,22 @@
     {
       "name": "a hole's countersink angle is an angle",
       "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a housing where they end: a fit ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a housing where they end: a pull ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a housing where they end: a stop ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a housing where they end: a tie ends at 100",
+      "file": "worker/test_followers.py"
     },
     {
       "name": "a journal whose revision isn't the file's falls back to no ops",
@@ -6550,6 +6949,10 @@
       "file": "worker/test_drawing_sheet.py"
     },
     {
+      "name": "a longer tenon carries the tied end to 90",
+      "file": "worker/test_face_tie_gone.py"
+    },
+    {
       "name": "a loose board has nothing to enter",
       "file": "viewport/test_selection.gd"
     },
@@ -6592,6 +6995,54 @@
     {
       "name": "a model with no journal asks for a save",
       "file": "worker/test_drawing_sheet.py"
+    },
+    {
+      "name": "a mortise cut in it: a fit ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a mortise cut in it: a pull ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a mortise cut in it: a stop ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a mortise cut in it: a tie ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a moulding's stop, the mitred corner in the other board: it followed, and once untied it doesn't",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a moulding's stop, the mitred corner in the other board: still untied, and in place, when reopened",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a moulding's stop, the mitred corner in the other board: the window is told which let go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a moulding's stop, the mitred corner in the other board: undo ties it again",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a moulding's stop: it followed, and once untied it doesn't",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a moulding's stop: still untied, and in place, when reopened",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a moulding's stop: the window is told which let go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a moulding's stop: undo ties it again",
+      "file": "worker/test_followers.py"
     },
     {
       "name": "a move's vector takes tagged lengths",
@@ -6650,6 +7101,38 @@
       "file": "viewport/test_quantity.gd"
     },
     {
+      "name": "a notched T, the face pushed 20: a fit ends at 120",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a notched T, the face pushed 20: a pull ends at 120",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a notched T, the face pushed 20: a stop ends at 120",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a notched T, the face pushed 20: a tie ends at 120",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a notched T, the face pushed in 15: a fit ends at 85",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a notched T, the face pushed in 15: a pull ends at 85",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a notched T, the face pushed in 15: a stop ends at 85",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a notched T, the face pushed in 15: a tie ends at 85",
+      "file": "worker/test_followers.py"
+    },
+    {
       "name": "a number FreeCAD would wrap round is refused",
       "file": "worker/test_quantity.py"
     },
@@ -6672,6 +7155,26 @@
     {
       "name": "a pending new board keeps its picking data through a reload",
       "file": "viewport/test_reconcile.gd"
+    },
+    {
+      "name": "a piece drawn on a face: Untie lets go and nothing moves",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a piece drawn on a face: it is tied, by name",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a piece drawn on a face: still untied, and in place, when reopened",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a piece drawn on a face: the window is told which let go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a piece drawn on a face: undo ties it again",
+      "file": "worker/test_followers.py"
     },
     {
       "name": "a plain Napkin model isn't a project",
@@ -6714,8 +7217,48 @@
       "file": "worker/test_project_files.py"
     },
     {
+      "name": "a pull half way to a face: it followed, and once untied it doesn't",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a pull half way to a face: it is tied, by name",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a pull half way to a face: still untied, and in place, when reopened",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a pull half way to a face: the window is told which let go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a pull half way to a face: undo ties it again",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a pull off part of the tied face leaves the end on it at 90",
+      "file": "worker/test_face_tie_gone.py"
+    },
+    {
       "name": "a pull on a linked copy resizes both and breaks the link (no piece added)",
       "file": "worker/test_tape_links.py"
+    },
+    {
+      "name": "a pull to a face: Untie lets go and nothing moves",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a pull to a face: it followed, and once untied it doesn't",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a pull to a face: the window is told which let go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a pull to a face: undo ties it again",
+      "file": "worker/test_followers.py"
     },
     {
       "name": "a push_pull inside a rejected make_assembly joins its rejection",
@@ -6824,6 +7367,38 @@
     {
       "name": "a ratio of lengths plus a bare number is refused, not read as a length (challenger round 7)",
       "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a rebate there, T moved 30: a fit ends at 130",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a rebate there, T moved 30: a pull ends at 130",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a rebate there, T moved 30: a stop ends at 130",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a rebate there, T moved 30: a tie ends at 130",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a rebate, half the thickness and 30 back: a fit ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a rebate, half the thickness and 30 back: a pull ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a rebate, half the thickness and 30 back: a stop ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a rebate, half the thickness and 30 back: a tie ends at 100",
+      "file": "worker/test_followers.py"
     },
     {
       "name": "a rect's tagged x is checked as numbers",
@@ -7210,12 +7785,64 @@
       "file": "worker/test_tape_links.py"
     },
     {
+      "name": "a tape: it followed, and once untied it doesn't",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a tape: still untied, and in place, when reopened",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a tape: the window is told which let go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a tape: undo ties it again",
+      "file": "worker/test_followers.py"
+    },
+    {
       "name": "a test's first open doesn't adopt the history",
       "file": "viewport/test_document.gd"
     },
     {
       "name": "a tight fraction after feet is inches; with spaces it divides",
       "file": "worker/test_quantity.py"
+    },
+    {
+      "name": "a trim takes 20 off that side: a fit lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a trim takes 20 off that side: a pull lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a trim takes 20 off that side: a stop lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a trim takes 20 off that side: a tie lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a trim: Untie lets go and nothing moves",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a trim: it followed, and once untied it doesn't",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a trim: still untied, and in place, when reopened",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a trim: the window is told which let go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "a trim: undo ties it again",
+      "file": "worker/test_followers.py"
     },
     {
       "name": "a typed angle is refused by name in a length entry",
@@ -9946,6 +10573,38 @@
       "file": "viewport/test_tool_context.gd"
     },
     {
+      "name": "ending 1 (read back): undo returns to 18 mm stock and redo returns to 30 mm",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "ending 1 (read back): undo_floor is 0, no wall point, action marked in_freecad",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "ending 2 (another path): FreeCAD's save is a RestorePoint with reason=freecad_save, until=file",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "ending 2 (another path): reopening restores the freecad_save RestorePoint from the file",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "ending 2 (another path): switching to FreeCAD's path and back restores both models",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "ending 3 (wall): drop_session_restore_points keeps wall point, drops recent/anchor",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "ending 3 (wall): wall sits at len(base) with RestorePoint(reason=wall, until=replaced)",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "ending 3 (wall): wall still stands and refuses rebuild when no copy survives",
+      "file": "worker/test_restore_points.py"
+    },
+    {
       "name": "endpoint outside tolerance stays dangling: area",
       "file": "viewport/test_regions.gd"
     },
@@ -11388,6 +12047,74 @@
     {
       "name": "its ops count as confirmed",
       "file": "viewport/test_document.gd"
+    },
+    {
+      "name": "kill at after_swap: clean worker reopens intact rev 2, removes .saving.FCStd",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "kill at after_swap: new revision landed atomically with no .saving.FCStd left",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "kill at after_swap: undo rebuilds from rev 2's checkpoint and redo returns cleanly",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "kill at after_swap: worker died by SIGKILL at the exact save stage",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "kill at before_swap: clean worker reopens intact rev 1, removes .saving.FCStd",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "kill at before_swap: existing model file is byte-for-byte untouched",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "kill at before_swap: worker died by SIGKILL at the exact save stage",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "kill at finalize: clean worker reopens intact rev 1, removes .saving.FCStd",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "kill at finalize: existing model file is byte-for-byte untouched",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "kill at finalize: worker died by SIGKILL at the exact save stage",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "kill at saveCopy: clean worker reopens intact rev 1, removes .saving.FCStd",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "kill at saveCopy: existing model file is byte-for-byte untouched",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "kill at saveCopy: worker died by SIGKILL at the exact save stage",
+      "file": "worker/test_restore_points.py"
+    },
+    {
+      "name": "known wrong: 10. a row of two copies of a tied rail: the rail itself lets go of both stiles",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "known wrong: 10. the stile pushed out after that: neither rail follows",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "known wrong: 2. a pinwheel by four fits: the fourth is refused as a loop",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "known wrong: 8. no room left for a tied rail: the move is refused",
+      "file": "worker/test_followers.py"
     },
     {
       "name": "label edit succeeds",
@@ -15174,6 +15901,50 @@
       "file": "viewport/test_regions.gd"
     },
     {
+      "name": "rider (notched T pushed in 15)",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "rider (notched T pushed out 20)",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "rider (ripped 30 narrower)",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "ripped 30 narrower with a cut: a fit lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "ripped 30 narrower with a cut: a pull lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "ripped 30 narrower with a cut: a stop lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "ripped 30 narrower with a cut: a tie lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "ripped, and half of it cut off, at once: a fit lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "ripped, and half of it cut off, at once: a pull lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "ripped, and half of it cut off, at once: a stop lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "ripped, and half of it cut off, at once: a tie lets go",
+      "file": "worker/test_followers.py"
+    },
+    {
       "name": "rollback removes the op, wave, draft root and all three prediction caches",
       "file": "viewport/test_tool_context.gd"
     },
@@ -16026,6 +16797,10 @@
       "file": "worker/test_trim_array_member.py"
     },
     {
+      "name": "the cut-away case says the end let go",
+      "file": "worker/test_face_tie_gone.py"
+    },
+    {
       "name": "the cutters are untouched",
       "file": "worker/test_trim_array_member.py"
     },
@@ -16046,6 +16821,22 @@
       "file": "worker/test_kept_shapes.py"
     },
     {
+      "name": "the far face pushed 20: a fit ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "the far face pushed 20: a pull ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "the far face pushed 20: a stop ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "the far face pushed 20: a tie ends at 100",
+      "file": "worker/test_followers.py"
+    },
+    {
       "name": "the file is four Godot vector arrays: triangles, normals, edges (pairs), corners",
       "file": "worker/test_scenario.py"
     },
@@ -16064,6 +16855,22 @@
     {
       "name": "the fixture file has a FreeCAD TechDraw page",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "the followed face pushed 20: a fit ends at 120",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "the followed face pushed 20: a pull ends at 120",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "the followed face pushed 20: a stop ends at 120",
+      "file": "worker/test_followers.py"
+    },
+    {
+      "name": "the followed face pushed 20: a tie ends at 120",
+      "file": "worker/test_followers.py"
     },
     {
       "name": "the glb step shows a bar that counts boards",
@@ -16246,12 +17053,20 @@
       "file": "viewport/test_document.gd"
     },
     {
+      "name": "the tenon is cut away (fixture)",
+      "file": "worker/test_face_tie_gone.py"
+    },
+    {
       "name": "the test changes the saved file without changing its size or time",
       "file": "worker/test_save_check.py"
     },
     {
       "name": "the through-hole's outline stays inside the board",
       "file": "worker/test_scenario.py"
+    },
+    {
+      "name": "the tied end keeps its length when its face is cut away (I26b, I40): still 80, not the board top at 60",
+      "file": "worker/test_face_tie_gone.py"
     },
     {
       "name": "the timer doesn't retry a failed save; flush does, and answers not ok with what failed",

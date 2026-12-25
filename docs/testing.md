@@ -19,6 +19,17 @@ covering tests at merge, the rest at night (P98). Which tests exist and what the
 - Our own workflow tools (queue, hopper, briefs, logs, metrics) get no tests: use finds their bugs (G15). Still
   tested: the merge, the integrator lock, ID numbering, and what decides which app tests run.
 
+## Where features meet (H836)
+Each action worked and each model worked; the two together didn't. So the actions are crossed with awkward models and
+checked against rules that always hold, not answers written by hand: `worker/test_actions_on_awkward_models.py` (it
+works or says why, nothing else moves, undo and redo, save and fresh build, used drawings gone, no false empty slot;
+FreeCAD's edits through a reload and a merge) and the quick section `after_refusal` (the screen after a refusal or an
+undo is the model opened afresh; what a command says stays said). Something either finds that isn't fixed yet goes in
+its `KNOWN` list with its follow-up, and must still fail there. All of it takes about 4 minutes and runs with
+`GATE_FULL=1` (the night run); by day the worker crossing runs the actions whose code changed first, for at most
+`CROSSING_BUDGET_S` (60 s), and `after_refusal` takes about 12 s in its quick lane. `probes/H836-bugs-back/run.sh
+<commit>` puts one fixed bug back in a copy and shows which check catches it.
+
 ## Lanes (P99)
 `TEST_LANES` sets the shared limit for simultaneous tests. Each viewport window, feature test and
 full-suite Godot run waits for a clear lane, and its time limit starts once it has one. A slow run may just be

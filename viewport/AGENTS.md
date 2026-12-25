@@ -229,6 +229,9 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
   `--fast` gives any suite that pace but keeps the physics tick (picking a draft drawn a moment ago needs one: the
   face test's draw-on-a-draft step misses without it). A quick section that picks by physics ray (trimesh hits) must
   `await` a `physics_frame` first, or it passes without the bug (H344). Not for recordings (P03).
+- Quick section `after_refusal` (H836): each op type in hello's `op_contracts`, refused by FreeCAD and then undone on an
+  awkward model, must leave the screen as the model opened afresh, and each acting command's words must stay two frames;
+  a new op type fails there until `_samples()` has it.
 - A keyboard step sends the physical modifier events too (`_key_state(KEY_SHIFT, true)` around Shift+8, not just the
   `*` character), and checks both while a gesture runs and right after it ends: they take different paths (H210).
 - Recorded suites (`--facetest --movetest --mirrortest --infertest --holetest --zfighttest`) are compared with
