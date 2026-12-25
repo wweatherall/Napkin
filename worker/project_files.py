@@ -100,7 +100,7 @@ def _check_folders(folder):
 
 
 def _worker_version():
-    """The worker's hash (serve.worker_identity): a saved record from another worker build is ignored."""
+    """The running worker's startup hash (serve.worker_identity): a saved record from another worker build is ignored."""
     try:
         from serve import worker_identity
         return worker_identity()
@@ -853,6 +853,7 @@ def write_project(session):
 
     staging = None
     done = False
+    frames = {}
     try:
         placements = {}
         for rel, key in sorted(wanted.items()):            # first, which part files have to be written
@@ -971,12 +972,12 @@ def write_project(session):
             staging = None
             files[assembly_rel] = _sha(asm_path)
             note["written"].append(assembly_rel)
+        frames = {key: _unit_frame(model, unit) for key, unit in units.items()
+                  if unit["group"] is not None or unit.get("row") or not unit["bodies"] or unit.get("plain")}
         done = True
     finally:
         try:                                     # what was written is Napkin's, even when a later step failed
             if done and model_sha and worker_ver:
-                frames = {key: _unit_frame(model, unit) for key, unit in units.items()
-                          if unit["group"] is not None or unit.get("row") or not unit["bodies"] or unit.get("plain")}
                 new_state = _cache_to_state(model_sha, worker_ver, sig, wanted, placements, frames, asm_sig, record_text)
                 if manifest.get("state") != new_state:
                     manifest["state"] = new_state
@@ -999,8 +1000,6 @@ def write_project(session):
         if staging and os.path.exists(staging):
             os.remove(staging)
     if done:
-        frames = {key: _unit_frame(model, unit) for key, unit in units.items()
-                  if unit["group"] is not None or unit.get("row") or not unit["bodies"] or unit.get("plain")}
         cache = dict(sig, assembly=asm_sig, record=record_text)
         cache.update({"stem:" + key: rel for rel, key in wanted.items()})
         cache.update({"placed:" + key: placed for key, placed in placements.items()})

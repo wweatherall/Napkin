@@ -52,6 +52,12 @@ from journal_file import read_journal
 from materials import library
 
 try:
+    from PySide6 import QtCore as _QtCore, QtGui as _QtGui, QtSvg as _QtSvg  # noqa: F401
+    has_qt = True
+except ImportError:
+    has_qt = False
+
+try:
     import cairosvg
 except (ImportError, OSError):
     cairosvg = None
@@ -515,7 +521,8 @@ for idx, r in enumerate(rows[:shown_rows], 1):
     y += 5
 if shown_rows < len(rows):
     more = len(rows) - shown_rows
-    g.append(f'<text x="{num(tx)}" y="{num(y)}" class="td">+ {more} more row{"s" if more > 1 else ""}: see sheet 2</text>')
+    more_where = "see sheet 2" if has_qt else "see the cut list CSV"
+    g.append(f'<text x="{num(tx)}" y="{num(y)}" class="td">+ {more} more row{"s" if more > 1 else ""}: {more_where}</text>')
     y += 5
 
 overflow_rows = list(enumerate(rows[shown_rows:], shown_rows + 1))
@@ -523,8 +530,11 @@ overflow_rows = list(enumerate(rows[shown_rows:], shown_rows + 1))
 if part_cards:
     py0 = cards_y + 4
     card_w = min(44.0, (MAIN_W - 2 - CARD_GAP * (card_cols - 1)) / card_cols)
-    cards_title = (f"PARTS (NTS, 1–{len(part_cards)} of {len(part_cards_all)}; rest on sheet 2)"
-                   if overflow_cards else "PARTS (NTS)")
+    if overflow_cards:
+        cards_title = (f"PARTS (NTS, 1–{len(part_cards)} of {len(part_cards_all)}; rest on sheet 2)"
+                       if has_qt else f"PARTS (NTS, 1–{len(part_cards)} of {len(part_cards_all)})")
+    else:
+        cards_title = "PARTS (NTS)"
     g.append(f'<text x="16" y="{num(py0)}" class="vl">{escape(cards_title)}</text>')
     for ci, (idx, r, psvg) in enumerate(part_cards):
         cx0 = 16 + (ci % card_cols) * (card_w + CARD_GAP)
@@ -551,8 +561,11 @@ for i, o in enumerate(failed):
     g.append(f'<text x="{num(tx)}" y="{num(sy + 10 + i * 4.5)}" class="err">FAILED {short_id(o["id"])}: {msg}</text>')
 
 # Continuation sheet(s) for overflow cut-list rows and overflow part cards (every row & card is on paper).
+# Without PySide6, the fallback PDF (and drawing.svg) carries only sheet 1.
 cont_sheets = []
-if overflow_rows or overflow_cards:
+if not has_qt:
+    total_sheets = 1
+elif overflow_rows or overflow_cards:
     # First pass to count continuation sheets so total_sheets is exact on every sheet's title block.
     probe_cont = render_continuation_sheets(
         overflow_rows, overflow_cards, 2, 1,
@@ -582,17 +595,18 @@ svg = sheet_svg(W, H, "".join(g) + "\n" + tb)
 
 # Dimensioned sheet per unique part with its quantity (D05, T462)
 part_sheets = []
-part_start = 2 + len(cont_sheets)
-for idx, r in enumerate(rows, 1):
-    vis_id = next((bid for bid in r["ids"].split() if part_view_entry(part_views, bid)), "")
-    part_sheets.append(render_part_sheet(
-        r, idx, part_start + idx - 1, total_sheets,
-        paper_name=PAPER_NAME, w=W, h=H,
-        model_name=display_title, source_name=os.path.basename(model_path),
-        rev=journal.get("rev", "?"), units_spec=units_spec,
-        part_entry=part_view_entry(part_views, vis_id) if vis_id else None,
-        extents_fn=extents, place_fn=place,
-    ))
+if has_qt:
+    part_start = 2 + len(cont_sheets)
+    for idx, r in enumerate(rows, 1):
+        vis_id = next((bid for bid in r["ids"].split() if part_view_entry(part_views, bid)), "")
+        part_sheets.append(render_part_sheet(
+            r, idx, part_start + idx - 1, total_sheets,
+            paper_name=PAPER_NAME, w=W, h=H,
+            model_name=display_title, source_name=os.path.basename(model_path),
+            rev=journal.get("rev", "?"), units_spec=units_spec,
+            part_entry=part_view_entry(part_views, vis_id) if vis_id else None,
+            extents_fn=extents, place_fn=place,
+        ))
 all_sheets = [svg] + cont_sheets + part_sheets
 
 
@@ -667,4 +681,5 @@ else:
             sys.exit(f"drawing export failed: {exc}")
         print(f"DRAWING: wrote {dest_pdf} and {dest_csv}")
     else:
-        print(f"DRAWING: wrote drawing.pdf ({total_sheets} sheets), drawing.png, drawing.svg and cutlist.csv")
+        sheet_word = "sheet" if total_sheets == 1 else "sheets"
+        print(f"DRAWING: wrote drawing.pdf ({total_sheets} {sheet_word}), drawing.png, drawing.svg and cutlist.csv")

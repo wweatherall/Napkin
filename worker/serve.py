@@ -74,14 +74,22 @@ def worker_files(folder=HERE):
     return sorted(n for n in os.listdir(folder) if n.endswith(".py") and not n.startswith("test_"))
 
 
-def worker_identity():
-    """What a window compares before sharing this worker: the scripts it runs (same contents = same worker).
-    MD5 of the worker_files() one after another."""
+def _compute_worker_identity():
+    """MD5 of the worker_files() one after another."""
     h = hashlib.md5()
     for name in worker_files():
         with open(os.path.join(HERE, name), "rb") as f:
             h.update(f.read())
     return h.hexdigest()
+
+
+_WORKER_IDENTITY = _compute_worker_identity()
+
+
+def worker_identity():
+    """What a window compares before sharing this worker: the scripts it runs (same contents = same worker).
+    Worked out once when the worker starts, so later edits on disk don't make a running worker claim a new hash."""
+    return _WORKER_IDENTITY
 
 
 def saved_fields(sess, project=None):

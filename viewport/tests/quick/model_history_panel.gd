@@ -120,6 +120,7 @@ func run() -> void:
 	await _check_save(c.id)
 	await _check_properties()
 	await _check_refusal()
+	await _check_scroll_settings()
 	await _scroll_benchmark()
 	panel.set_dock(false)
 	if panel.view_size == ModelHistoryPanel.ViewSize.LARGE: panel.cycle_size()
@@ -238,6 +239,51 @@ func _check_refusal() -> void:
 	if panel._indices.has(refused.id):
 		await _click(_row_point(panel.rows[panel._indices[refused.id]]))
 	harness._ok("a click on a refused row leaves the current path alone", m.doc.model_history_tree.current == before)
+
+
+func _check_scroll_settings() -> void:
+	var saved_ops := m.doc.ops.duplicate(true)
+	var old_cfg: String = panel.settings_path
+	var tmp_cfg := m.doc.out_dir.path_join("history_scroll_settings.cfg")
+	if FileAccess.file_exists(tmp_cfg): DirAccess.remove_absolute(tmp_cfg)
+	var many := saved_ops.duplicate(true)
+	for i in 40:
+		many.append({"id": "sc%d" % i, "type": "rename", "kind": "board", "object_id": "b1", "label": "Step %d" % i})
+	m.doc.replace_ops(many)
+	await harness._frames(3)
+	panel.settings_path = tmp_cfg
+	panel._state_model = m.doc.model_path
+	var writes := 0
+	for step in 10:
+		if FileAccess.file_exists(tmp_cfg): DirAccess.remove_absolute(tmp_cfg)
+		panel._scroll.value = float(step + 1) * 15.0
+		if FileAccess.file_exists(tmp_cfg): writes += 1
+	harness._ok("scrolling Model history does not write settings at every step",
+		writes == 0 and not FileAccess.file_exists(tmp_cfg), writes)
+	var settled := await harness.until(func(): return FileAccess.file_exists(tmp_cfg), 2000)
+	var after_stop: Dictionary = panel._load_state(m.doc.model_path)
+	harness._ok("settings write once scrolling stops, recording the final scroll position",
+		settled and is_equal_approx(float(after_stop.get("scroll", -1.0)), 150.0), [settled, after_stop])
+	if FileAccess.file_exists(tmp_cfg): DirAccess.remove_absolute(tmp_cfg)
+	panel._scroll.value = 320.0
+	var wrote_mid_scroll := FileAccess.file_exists(tmp_cfg)
+	m.prompts.request_close()
+	var after_close: Dictionary = panel._load_state(m.doc.model_path)
+	m.prompts.close_done = false
+	harness._ok("closing immediately flushes a pending scroll position to settings",
+		not wrote_mid_scroll and is_equal_approx(float(after_close.get("scroll", -1.0)), 320.0), [wrote_mid_scroll, after_close])
+	panel._scroll.value = 0.0
+	panel._scroll_save_dirty = false
+	panel._scroll_save_timer.stop()
+	panel._on_model_opened()
+	await harness._frames(3)
+	harness._ok("reopening restores the panel where it was left",
+		is_equal_approx(panel._scroll.value, 320.0) and panel.view_size == ModelHistoryPanel.ViewSize.LARGE,
+		[panel._scroll.value, panel.view_size])
+	panel.settings_path = old_cfg
+	if FileAccess.file_exists(tmp_cfg): DirAccess.remove_absolute(tmp_cfg)
+	m.doc.replace_ops(saved_ops)
+	await harness._frames(2)
 
 
 func _scroll_benchmark() -> void:

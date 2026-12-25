@@ -46,6 +46,8 @@ func request_leave(then: Callable, after := "closing") -> void:
 	_leave_then = then
 	_leave_after = after
 	m.measure.flush_units_if_dirty()
+	if m.get("ui") != null and m.ui.model_history_panel != null:
+		m.ui.model_history_panel.flush_state()
 	if m.doc.begin_close():
 		_leave_now()
 		return

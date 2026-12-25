@@ -139,6 +139,54 @@ class FakeCairo(types.ModuleType):
         write(write_to, self.png)
 
 
+def make_fake_qt(pdf=PDF, png=None):
+    """Minimal PySide6 stand-in for write_sheets_with_qt: counts pages and writes valid PDF/PNG bytes."""
+    png_data = png_bytes() if png is None else png
+    qt = types.ModuleType("PySide6")
+    qt.pages = []
+
+    class QPdfWriter:
+        def __init__(self, path):
+            self.path, self.pages = path, 1
+        def setPageSize(self, _s): pass
+        def setPageMargins(self, _m): pass
+        def setResolution(self, _r): pass
+        def newPage(self): self.pages += 1
+
+    class QPainter:
+        def __init__(self): self.target = None
+        def begin(self, target): self.target = target; return True
+        def end(self):
+            if isinstance(self.target, QPdfWriter):
+                qt.pages.append(self.target.pages)
+                write(self.target.path, pdf)
+            return True
+
+    class QImage:
+        Format_RGB32 = 0
+        def __init__(self, _w, _h, _fmt): pass
+        def fill(self, _c): pass
+        def save(self, path): write(path, png_data); return True
+
+    class QSvgRenderer:
+        def __init__(self, _src): pass
+        def isValid(self): return True
+        def render(self, _painter): pass
+
+    qt.QtCore = types.SimpleNamespace(QSizeF=lambda w, h: (w, h), QMarginsF=lambda *a: a, QByteArray=lambda b: b)
+    qt.QtGui = types.SimpleNamespace(
+        QGuiApplication=types.SimpleNamespace(instance=lambda: object()),
+        QPdfWriter=QPdfWriter,
+        QPageSize=types.SimpleNamespace(Millimeter=0, __call__=lambda *a: a),
+        QPainter=QPainter,
+        QImage=QImage,
+        QColor=lambda c: c,
+    )
+    qt.QtGui.QPageSize = type("QPageSize", (), {"Millimeter": 0, "__init__": lambda self, *a: None})
+    qt.QtSvg = types.SimpleNamespace(QSvgRenderer=QSvgRenderer)
+    return qt
+
+
 def run_drawing(argv, cairo=None, qt=None):
     """Run drawing.py as main.gd does, in this process. Returns (globals or None, exit message, stdout)."""
     saved = {k: sys.modules.get(k) for k in ("cairosvg", "PySide6", "PySide6.QtCore", "PySide6.QtGui", "PySide6.QtSvg")}
@@ -332,18 +380,36 @@ sheet_of(900000, 600, 900)
 nd, err, _ = run_drawing([out, model])
 check("a model too big for any scale draws at 1:1000 rather than failing", err is None and nd["n_scale"] == 1000, err)
 
-# a cut list longer than the sheet: the rows that fit, then a line pointing at the CSV, and the ops stay above the title
+# a cut list longer than the sheet: without PySide6 the fallback PDF has only sheet 1, so it points at the CSV;
+# with PySide6 all sheets are rendered and sheet 1 points at sheet 2.
+write(os.path.join(out, "part_views.json"), json.dumps({f"b{i}": part.format(0, 0, 300, 40) for i in range(1, 10)}))
 sheet_of(20, 20, 20, 40)
-nd, err, _ = run_drawing([out, model], cairo=FakeCairo())
+nd, err, said = run_drawing([out, model], cairo=FakeCairo())
 long_rows = list(csv.DictReader(open(os.path.join(out, "cutlist.csv"), newline=""))) if err is None else []
 long_svg = ET.fromstring(open(os.path.join(out, "drawing.svg")).read()) if err is None else ET.Element("x")
 long_cells = [(t.text, float(t.get("y")), t.get("class")) for t in long_svg.iter(SVG + "text")]
 more = [(t, y) for t, y, _ in long_cells if t.startswith("+ ")]
+parts_hdr = [t for t, _, c in long_cells if c == "vl" and t.startswith("PARTS")]
+sheet_num = [t for t, _, c in long_cells if c == "tb" and t.startswith("SHEET ")]
 ops_y = max([y for t, y, _ in long_cells if t.startswith("FAILED") or "ops ok" in t] or [999])
 shown = [t for t, _, c in long_cells if c == "td" and t.startswith("#") and t[1:].isdigit()]
-check("40 rows on Letter: the rows that fit, '+ N more rows: see sheet 2', the ops above the title block",
-      len(long_rows) == 40 and more == [("+ 31 more rows: see sheet 2", 133.0)] and len(shown) == 9
-      and ops_y == 163.0, (err, len(shown), more, ops_y))
+check("40 rows on Letter without PySide6: fallback PDF is 1 sheet, points at CSV, never claims sheet 2",
+      len(long_rows) == 40 and more == [("+ 31 more rows: see the cut list CSV", 133.0)] and len(shown) == 9
+      and ops_y == 163.0 and parts_hdr == ["PARTS (NTS, 1–6 of 9)"] and sheet_num == ["SHEET 1 OF 1"]
+      and "(1 sheet)" in said, (err, len(shown), more, parts_hdr, sheet_num, ops_y, said))
+qt = make_fake_qt()
+nd_qt, err_qt, said_qt = run_drawing([out, model], qt=qt)
+qt_svg = ET.fromstring(open(os.path.join(out, "drawing.svg")).read()) if err_qt is None else ET.Element("x")
+qt_cells = [(t.text, float(t.get("y")), t.get("class")) for t in qt_svg.iter(SVG + "text")]
+qt_more = [(t, y) for t, y, _ in qt_cells if t.startswith("+ ")]
+qt_parts_hdr = [t for t, _, c in qt_cells if c == "vl" and t.startswith("PARTS")]
+qt_sheet_num = [t for t, _, c in qt_cells if c == "tb" and t.startswith("SHEET ")]
+check("40 rows on Letter with PySide6: multi-sheet PDF points at sheet 2 and counts every sheet",
+      err_qt is None and qt_more == [("+ 31 more rows: see sheet 2", 133.0)]
+      and qt_parts_hdr == ["PARTS (NTS, 1–6 of 9; rest on sheet 2)"]
+      and qt.pages == [nd_qt["total_sheets"]] and qt_sheet_num == [f"SHEET 1 OF {nd_qt['total_sheets']}"]
+      and f"({nd_qt['total_sheets']} sheets)" in said_qt,
+      (err_qt, qt_more, qt_parts_hdr, qt_sheet_num, qt.pages, said_qt))
 
 
 # ---------- 3b. H786: joint notes, model names, and imperial cutlist CSV ----------

@@ -339,6 +339,29 @@ s = Session(model_path)
 note = pf.write_project(s)
 check("a saved record from another worker version is ignored (rewrites all)",
       len(note["written"]) == 6 and not note["set_aside"], note)
+import serve as _serve
+_ver_before = pf._worker_version()
+_wf_calls = []
+_real_wf = _serve.worker_files
+_serve.worker_files = lambda *a, **k: (_wf_calls.append(1), _real_wf(*a, **k)[:1])[1]
+try:
+    _ver_after = pf._worker_version()
+    _needs_after = pf.needs_write(s)
+    pf.write_project(s)
+finally:
+    _serve.worker_files = _real_wf
+check("worker identity is computed once at startup, not re-hashed on project writes",
+      _ver_after == _ver_before and not _wf_calls and not _needs_after,
+      (_ver_before, _ver_after, _wf_calls, _needs_after))
+_uf_calls = []
+_real_uf = pf._unit_frame
+pf._unit_frame = lambda m, u: (_uf_calls.append(u["label"]), _real_uf(m, u))[1]
+try:
+    pf.write_project(s)
+finally:
+    pf._unit_frame = _real_uf
+check("write_project works out each unit's frame once, not twice",
+      bool(_uf_calls) and len(_uf_calls) == len(set(_uf_calls)), _uf_calls)
 s.close()
 pf.forget(model_path)
 manifest = pf._read_manifest(folder)

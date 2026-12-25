@@ -21,11 +21,14 @@ const ICONS := {
 
 const SETTINGS_PATH := "user://settings.cfg"
 const SETTINGS_SECTION := "history_panel"
+const SCROLL_SAVE_DELAY := 0.35
 var settings_path := ""  # user://settings.cfg outside tests; "" in tests unless a test supplies a temp path
 var _state_model := ""
 var _loading_state := false
 var _applying_layout := false
 var _pending_scroll: Variant = null
+var _scroll_save_timer: Timer
+var _scroll_save_dirty := false
 var _opening: Tween
 var _depth_step := 25.0
 var _returns: Array = []
@@ -117,6 +120,11 @@ func configure(document: Document, restore: Callable, format_length: Callable, i
 	_scroll.mouse_force_pass_scroll_events = false
 	add_child(_scroll)
 	_scroll.value_changed.connect(_scrolled)
+	_scroll_save_timer = Timer.new()
+	_scroll_save_timer.one_shot = true
+	_scroll_save_timer.wait_time = SCROLL_SAVE_DELAY
+	_scroll_save_timer.timeout.connect(flush_state)
+	add_child(_scroll_save_timer)
 	_head = HBoxContainer.new()
 	_head.add_theme_constant_override("separation", 3)
 	add_child(_head)
@@ -235,7 +243,18 @@ static func _model_key(path: String) -> String:
 	return path.simplify_path().md5_text()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		flush_state()
+
+
+func _exit_tree() -> void:
+	flush_state()
+
+
 func _save_state() -> void:
+	_scroll_save_dirty = false
+	if _scroll_save_timer != null: _scroll_save_timer.stop()
 	if settings_path == "" or _state_model == "" or _loading_state or not _document.opened or _document.model_path != _state_model: return
 	var cfg := ConfigFile.new()
 	cfg.load(settings_path)
@@ -248,6 +267,20 @@ func _save_state() -> void:
 	cfg.save(settings_path)
 
 
+func _schedule_scroll_save() -> void:
+	if settings_path == "" or _state_model == "" or _loading_state or not _document.opened or _document.model_path != _state_model:
+		return
+	_scroll_save_dirty = true
+	if _scroll_save_timer != null and _scroll_save_timer.is_inside_tree():
+		_scroll_save_timer.start(SCROLL_SAVE_DELAY)
+
+
+func flush_state() -> void:
+	if _scroll_save_timer != null: _scroll_save_timer.stop()
+	if not _scroll_save_dirty: return
+	_save_state()
+
+
 func _load_state(path: String) -> Dictionary:
 	if settings_path == "" or path == "": return {}
 	var cfg := ConfigFile.new()
@@ -257,6 +290,8 @@ func _load_state(path: String) -> Dictionary:
 
 
 func _on_model_opened(_resp: Dictionary = {}, _adopt := true) -> void:
+	flush_state()
+	_scroll_save_dirty = false
 	_epoch = _document.model_history_tree.epoch
 	_last_current = _document.model_history_tree.current
 	_state_model = _document.model_path
@@ -314,6 +349,7 @@ func _toggle_pictures() -> void:
 
 func invalidate() -> void:
 	if _document.model_history_tree.epoch != _epoch:
+		flush_state()
 		_epoch = _document.model_history_tree.epoch
 		_expanded.clear()
 		_last_current = null
@@ -425,7 +461,7 @@ func _scrolled(_value: float) -> void:
 	_update_hover()
 	_draw_rows()
 	if not _loading_state and not _applying_layout and _pending_scroll == null and visible:
-		_save_state()
+		_schedule_scroll_save()
 
 
 func _index_at(y: float) -> int:
