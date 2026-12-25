@@ -560,6 +560,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T611 | Scale anything: real numbers where there are any, FreeCAD's own Scale where there aren'... | On the board (H858) |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
 | T615 | Edit the outline again: a spun piece's centre line stays as the way back into its drawi... | On the board (H864) |
+| T616 | A snap point hidden behind a ball can be caught as if it showed | On the board (H865) |
 
 ## Tunables
 
