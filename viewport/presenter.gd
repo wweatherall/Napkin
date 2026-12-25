@@ -15,6 +15,7 @@ const Guides := preload("res://guides.gd")
 const Ties := preload("res://ties.gd")
 const Grid := preload("res://grid.gd")
 const Cuts := preload("res://cuts.gd")
+const CentreLines := preload("res://centre_lines.gd")
 const Ghosts := preload("res://ghosts.gd")
 const Drafts := preload("res://drafts.gd")
 const BoardView := preload("res://board_view.gd")
@@ -54,6 +55,7 @@ var face_material: Material          # the face a gesture offers or is locked to
 var mismatch_log: MismatchLog       # supplied by Main for a live document
 
 var cuts := Cuts.new()
+var centre_lines := CentreLines.new()
 var ghost_layer := Ghosts.new(self)
 var draft_layer := Drafts.new(self)
 var board_view := BoardView.new(self)
@@ -84,6 +86,8 @@ const REVEAL_ALPHA := 0.22  # tunable: how much of a board stays seen while a ge
 const FADED_LAYER := 8      # a faded board's physics layer: picks (layers 1 and 2) pass through it, reveal still finds it
 const REVEAL_HITS := 8      # at most this many surfaces along one line or in front of one point
 var _revealed := {}         # mesh instance id -> {"node", "faded" (its material), "bodies": {a drawing's StaticBody3D: layer}}
+var _faint_body := ""        # the board whose drawing is open, shown faintly (set_faint)
+var _faint: StandardMaterial3D
 var _reveal_args := []      # [points, lines, keep, facing] of the live reveal, run again when the camera moves
 var _reveal_camera := Transform3D()
 
@@ -317,6 +321,23 @@ func line_mesh(segs_m: PackedVector3Array, color: Color, width_pt := LINE_PX, bi
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods, format)
 	mesh.surface_set_material(0, _line_mat(color, width_pt, m.overlay_bias if bias < 0.0 else bias, dashed, model_dashed, taper))
+	return mesh
+
+
+static var _xray: Shader
+
+
+static func through(mesh: ArrayMesh) -> ArrayMesh:
+	"""A line mesh drawn over whatever is in front of it: the line shader with its depth test off."""
+	var drawn: ShaderMaterial = mesh.surface_get_material(0)
+	if _xray == null:
+		_xray = Shader.new()
+		_xray.code = drawn.shader.code.replace("depth_draw_never,", "depth_draw_never, depth_test_disabled,")
+	var xray := ShaderMaterial.new()
+	xray.shader = _xray
+	for name in ["color", "width_px", "bias"]: xray.set_shader_parameter(name, drawn.get_shader_parameter(name))
+	xray.render_priority = Material.RENDER_PRIORITY_MAX
+	mesh.surface_set_material(0, xray)
 	return mesh
 
 
@@ -767,7 +788,24 @@ func fade_board(node: MeshInstance3D) -> void:
 func faded_material(node: MeshInstance3D) -> Material:
 	"""The see-through material of a board a gesture has faded, or null."""
 	var record = _revealed.get(node.get_instance_id())
-	return record.faded if record != null else null
+	if record != null: return record.faded
+	return _faint if _faint_body != "" and node.has_meta("body_mesh") and String(node.name) == _faint_body else null
+
+
+func set_faint(body: String) -> void:
+	"""One board faint until another is named, whatever mesh it gets meanwhile: show_board asks `faded_material`."""
+	if body == _faint_body: return
+	var was := _faint_body
+	_faint_body = body
+	_faint = null
+	for node in m.bodies_root.get_children():
+		if String(node.name) == body and node.has_meta("body_mesh") and node.mesh != null:
+			var base := base_of(node)
+			_faint = StandardMaterial3D.new()
+			_faint.albedo_color = Color(base.r, base.g, base.b, REVEAL_ALPHA)
+			_faint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for node in m.bodies_root.get_children():
+		if String(node.name) in [was, body] and node.has_meta("body_mesh"): selection_view.show_board(node)
 
 
 func _restore(record: Dictionary) -> void:
@@ -818,7 +856,7 @@ func reset() -> void:
 	board_view.reset()
 	draft_layer.bodies.clear()
 	body_tris = {}; body_verts = {}; body_edges = {}; body_runs = {}
-	cuts.body_cuts = {}; cuts.body_fillets = {}; stock_frames = {}
+	cuts.body_cuts = {}; cuts.body_fillets = {}; cuts.body_centre_lines = {}; stock_frames = {}
 	for name in ghost_layer.ghosts: ghost_layer.ghosts[name].queue_free()
 	ghost_layer.ghosts.clear()
 
@@ -900,3 +938,7 @@ func _init() -> void:
 	guide_layer.name = "Guides"
 	guide_layer.pres = self
 	add_child(guide_layer)
+	centre_lines.name = "CentreLines"
+	centre_lines.pres = self
+	centre_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(centre_lines)

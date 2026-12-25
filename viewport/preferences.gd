@@ -15,6 +15,7 @@ const Palette := preload("res://palette.gd")
 const CHOICES := {
 	"units.hyphens": [["first", "From the first measure typed"], ["join", "Always joins: 1 3/4"], ["subtract", "Always subtracts: 1/4"]],
 	"units.spaced_hyphens": [["subtract", "Subtracts"], ["join", "Joins too"]],
+	"view.double_click_face": [["drawing", "Opens the drawing it was made from"], ["grow", "Picks its neighbours, then the board"]],
 	"view.closed_curves": [["smooth", "Smooth: no corner at the start"], ["corner", "Corner at the start"]],
 	"view.cylinder_grid": [["even", "Even steps (pi*r to d)"], ["normal", "Normal units"]],
 	"view.shading": [["carved", "Carved: slopes take their own tone"], ["plain", "Plain"]],
@@ -64,6 +65,8 @@ const DEFAULTS := {
 		"shading": "carved",  # tunable [view.shading; Preferences]: Carved: bevels, chamfers and mouldings are toned by which way they slope, so they read without their lines. Plain: every face nearly the same white. (T577)
 		"axes": "quiet",  # tunable [view.axes; Preferences]: The red, green and blue axes through the model: Quiet (thin and dusty) or Bright. Locks, guides and snaps along an axis are bright either way. (T577)
 		"highlights": "animated",  # tunable [view.highlights; Preferences]: Animated: the light of a hover spreads from the pointer, a selection deepens from the click, and a pull's amber rises with it. Instant: the same colours at once, as also when the Mac's Reduce motion is on. (T578)
+		"double_click_face": "drawing",  # tunable [view.double_click_face; Preferences]: A double-click on a face inside a board: opens the drawing that face was made from (a hole or a rounding shows its size, ready to type), or picks the faces round it and then the whole board. (H864)
+		"face_the_drawing": false,  # tunable [view.face_the_drawing; Preferences]: Opening a step's drawing turns the view to look straight at it; off, the view stays where it is. (H864)
 		"closed_curves": "smooth",  # tunable [view.closed_curves; Preferences]: A Curve closed on its start: one smooth loop all the way round (it is pulled by its control points, so it doesn't pass through them), or the curve through them with a corner where it began. Curves already drawn don't change. (H807)
 		"cylinder_grid": "even",  # tunable [view.cylinder_grid; Preferences]: The grid round a whole cylinder: even steps, as many half way round as its diameter has on the ground grid, or the normal step measured on the wood. (H805)
 		"scale_features": false,  # tunable [view.scale_features; Preferences]: Scale holes and roundings as well: off, a hole, a cut, a fillet and what sticks out (a tenon) keep their size and their distance from the nearer end; on, everything scales with the board. (H846)

@@ -397,3 +397,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 119 (H846): `scale` op (H846, T606): `targets`, `anchor`, `factors`, optional `axes`, `features`; worker/scale.py changes the real sizes.
 - 120 (H847): `revolve`: `profile` also takes `{drawing, normal, areas, close?}` (whole drawings split along the axis); new `into`, `outside` and `new_ids` (join or cut any board, one copy alone, several new boards).
 - 121 (H861): `revolve`: a sphere takes `support` (the board it sits on, which it then follows) and `ties`; a new tie `sit:<board>`, `how` `"sits"`.
+- 122 (H864): `edit_drawing` puts a changed outline back into the step it made; `drawing_at` asks which drawing made a face; a board's `centre_line` in bodies.json (H864).

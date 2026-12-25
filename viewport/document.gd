@@ -53,7 +53,7 @@ const OP_PREFIXES := {
 	"property_edit": "pr", "rename": "rn", "fit": "ft", "unfit": "uf",
 	"rect": "r", "circle": "r", "polygon": "r", "line": "r", "arc": "r", "curve": "r",
 	"new_board": "nb", "untie": "ut", "push_pull": "pp", "resize_stock": "rs", "loft": "lf", "sweep": "sw", "revolve": "rv",
-	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "array_spacing": "av", "fillet": "fl", "chamfer": "ch", "profile_cut": "pc", "profile_add": "pa", "solid": "sb", "rotate": "rt", "hole": "hl", "scale": "sc",
+	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "array_spacing": "av", "fillet": "fl", "chamfer": "ch", "profile_cut": "pc", "profile_add": "pa", "solid": "sb", "rotate": "rt", "hole": "hl", "scale": "sc", "edit_drawing": "ed",
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del", "set_board_tip": "st",
 	"board_apply_step": "ap", "bake": "bk",
 }
@@ -132,7 +132,7 @@ func reply_handlers() -> Dictionary:
 	"""The worker's replies and events this document takes; main.gd adds them to worker_client.gd's routing by cmd."""
 	return {"sync": on_sync_reply, "saved": on_saved, "project_written": on_project_written, "save_failed": on_save_failed, "save_check": on_save_check,
 		"flush": on_flush_reply, "outside_save": on_outside_save, "reload": on_reload_reply, "keep_mine": on_keep_mine_reply,
-		"inspect_properties": requests.on_reply, "face_grid": requests.on_reply, "length": requests.on_reply, "set_units": requests.on_reply}
+		"inspect_properties": requests.on_reply, "face_grid": requests.on_reply, "drawing_at": requests.on_reply, "length": requests.on_reply, "set_units": requests.on_reply}
 
 
 func sync() -> void:

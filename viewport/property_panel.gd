@@ -33,6 +33,7 @@ var branch_label: Callable
 var _branch_steps := HFlowContainer.new()
 signal refresh_requested
 signal edit_requested(change: Dictionary)
+signal outline_requested(body: String, object: String)      # Edit outline on a step (H864): its FreeCAD name
 signal select_requested(action: String, body: String)
 signal history_steps_changed(board: String, keys: Array)
 signal history_step_hovered(keys: Array)
@@ -651,6 +652,7 @@ func _step_button_input(event: InputEvent, step: int, button: Button) -> void:
 	var st: Dictionary = _steps()[step - 1]
 	if step > shown_step and not st.get("ops", []).is_empty():
 		step_menu.add_item("Apply just this step", 0)
+	if step <= shown_step and st.get("drawn", false): step_menu.add_item("Edit outline", 4)
 	if step <= shown_step and st.has("bake"):
 		step_menu.add_item("Bake in · Later pulls and edges go on top of it", 2)
 	elif step <= shown_step and st.get("baked", false):
@@ -667,6 +669,7 @@ func _step_menu_pressed(id: int) -> void:
 	var step := int(step_menu.get_meta("step"))
 	if id == 0: apply_step(step)
 	elif id == 2: bake_step(step)
+	elif id == 4: outline_requested.emit(str(data.get("body", "")), str(_steps()[step - 1].feature))
 
 
 func bake_step(step: int) -> void:
@@ -1465,6 +1468,37 @@ func _build_values() -> void:
 		_add_section(section, one_board if group == "" else _is_lit(section))
 	values_scroll.visible = values_box.get_child_count() > 0
 	values_scroll.scroll_vertical = 0
+	_focus_size()
+
+
+var _type_size := ""        # the step whose first size takes the keyboard once its values are on show
+
+
+func type_size_of(object: String) -> void:
+	"""Open Properties at a step's size, ready to type (H864: a double-click on a hole's or a rounding's face)."""
+	_type_size = object
+	show()
+
+
+func _focus_size() -> void:
+	if _type_size == "": return
+	for section in data.get("summary", {}).get("values", []):
+		for entry in section.get("fields", []):
+			var change = entry.get("edit")
+			if not change is Dictionary or change.get("object", "") != _type_size: continue
+			var box := values_box.get_node_or_null(_section_name(section))
+			if box == null: continue
+			var toggle = box.get_node_or_null("fold")
+			if toggle != null: toggle.button_pressed = true
+			var row = box.find_child("value_" + str(entry.key).replace(".", "_"), true, false)
+			_type_size = ""
+			if row != null:
+				var input: LineEdit = row.get_node("input")
+				input.grab_focus()
+				input.select_all()
+				values_scroll.ensure_control_visible.call_deferred(input)
+			return
+	_type_size = ""
 
 
 func _fill(text: String, lengths: Array) -> String:

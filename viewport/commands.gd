@@ -49,6 +49,8 @@ static var LIST: Array = [
 	{"id": "ungroup", "label": "Ungroup", "key": CMD | SHIFT | KEY_G, "tip": "Take the selected group apart",
 		"at": {"Edit": 21, "Group": 11, "right click": 21},
 		"run": func(menus): menus.m.sel.ungroup(), "why_not": func(menus): return menus.m.sel.ungroup_block_reason()},
+	{"id": "edit_outline", "label": "Edit outline", "tip": "Open the drawing this board or face was made from", "at": {"right click": 12},
+		"run": func(menus): menus.m.open_drawing.open_picked(), "why_not": func(menus): return menus.m.open_drawing.why_not()},
 	{"id": "delete", "label": "Delete", "key": KEY_BACKSPACE, "at": {"Edit": 22, "right click": 11}, "run": func(menus): menus.delete_selection()},
 	{"id": "delete_guides", "label": "Delete Guides", "at": {"Edit": 23}, "run": func(menus): menus.delete_guides()},
 	{"id": "unique", "label": "Make unique", "key": KEY_U, "tip": "Make this board independent of its copies",

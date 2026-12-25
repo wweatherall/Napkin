@@ -254,6 +254,27 @@ def _region_push(site, dist, outside=False):
                                      region=dict(normal=Z, outline=pts, lines=ids)))]
 
 
+def _redrawn(site):
+    """The drawing the board starts from, changed (H864): a spun one's centre line 5 mm further from it, a pulled one's
+    far side 5 mm out. A ball has none: a made-up one, which is refused."""
+    from edit_drawing import drawing_at
+    d = drawing_at(site.sess.model, site.bid)["drawing"]
+    if d is None:
+        step = drawing_at(site.sess.model, site.bid)["step"]
+        d = dict(object=step["object"] if step else "None", plane=dict(origin=[0, 0, 0], x=[1, 0, 0], y=[0, 1, 0]),
+                 geometry=[dict(kind="circle", centre=[0, 30], radius=5)])
+    lines, op = [dict(g) for g in d["geometry"]], dict(id="x", type="edit_drawing", body=site.bid, object=d["object"], plane=d["plane"])
+    points = [(g, k) for g in lines for k in ("a", "mid", "b", "centre") if k in g]
+    if "spin" in d:
+        op["axis"] = -5.0 if sum(g[k][1] for g, k in points) > 0 else 5.0
+    else:
+        far = max(g[k][0] for g, k in points)
+        for g, k in points:
+            if g[k][0] > far - 1e-4:
+                g[k] = [g[k][0] + 5, g[k][1]]
+    return [dict(op, geometry=lines)]
+
+
 def _dimple(site, **more):
     """A round hollow in the top: a circle standing on it, spun round the upright through its centre."""
     c, n = App.Vector(*site.at(0.5, site.depth / 2)), site.v
@@ -298,6 +319,7 @@ RECIPES = [
         dict(id="x_r", type="rect", plane=dict(origin=[300, 300, 0], normal=Z), size=[20, 30]),
         dict(id="x", type="revolve", kind="profile", body="x_rv", axis=dict(point=[300, 300, 0], direction=[0, 1, 0]),
              profile=dict(drawing=["x_r"], normal=Z, areas=[[310, 310, 0]]))]),
+    ("edit_drawing", "edit the outline", _redrawn),
     ("revolve", "revolve cut into the top", lambda s: _dimple(s)),
     ("revolve", "revolve cut into the top from outside", lambda s: _dimple(s, outside=True)),
     ("guide", "guide", lambda s: [dict(id="x", type="guide", point=s.at(0, 0), direction=Z)]),

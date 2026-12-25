@@ -339,6 +339,15 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op["profile"] = {"rect": r1}
         op["path"] = [l1]
         op["body"] = _next_tag("sw_b")
+    elif op_type == "edit_drawing":       # H864: a board's rectangle 10 mm longer
+        from edit_drawing import drawing_at
+        bid = _make_board(m, "redrawn")
+        step = m.board(m.body(bid)).definition.Tip.Name
+        drawing = drawing_at(m, bid, name=step)["drawing"]
+        far = max(p[0] for g in drawing["geometry"] for p in (g["a"], g["b"]))
+        stretch = lambda p: [p[0] + 10.0, p[1]] if abs(p[0] - far) < 1e-6 else p
+        op.update(body=bid, object=step, plane=drawing["plane"],
+                  geometry=[dict(g, a=stretch(g["a"]), b=stretch(g["b"])) for g in drawing["geometry"]])
     elif op_type == "revolve":
         op["kind"] = "sphere"
         op["center"] = [0.0, 0.0, 50.0]

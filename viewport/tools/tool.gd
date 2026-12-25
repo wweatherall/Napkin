@@ -84,6 +84,40 @@ func reset() -> void:
 	pass
 
 
+# ---------------- a level of its own (H864) ----------------
+# A tool that opens something inside a board (a step's drawing) is a level below it. The breadcrumb shows `level()`,
+# the window comes back to the board when Esc has nothing left to stop, and these keys go to the tool first.
+
+## The level this tool has open, as a breadcrumb row {kind, id, label}; {} = none.
+func level() -> Dictionary:
+	return {}
+
+
+## Esc with a level open: stop what is unfinished, else leave it.
+func escape() -> void:
+	pass
+
+
+## Delete with a level open.
+func delete_picked() -> void:
+	pass
+
+
+## Undo: take back something only this tool knows of yet. False: the model's last action goes back.
+func take_back() -> bool:
+	return false
+
+
+## The history changed (an action, an undo, a refusal), or, `idle`, FreeCAD has caught up with it.
+func document_changed(_idle: bool) -> void:
+	pass
+
+
+## Another tool is chosen (`reset` also runs when the same one is chosen again).
+func left() -> void:
+	pass
+
+
 ## the hint shown in the status bar
 func hint() -> String:
 	return ""
@@ -233,6 +267,8 @@ static var hold_ms := HOLD_MS
 static var arc_tangent_pt := ARC_TANGENT_PT
 static var closed_curves_smooth := true   # view.closed_curves (H807): a Curve closed on its start is one periodic spline
 static var sphere_on_surface := true      # view.sphere_on_surface (H845): Sphere sits on the surface instead of centred on it
+static var double_click_opens := true     # view.double_click_face (H864): a double-click on a face opens the drawing that made it
+static var face_the_drawing := false      # view.face_the_drawing (H864): opening a drawing turns the view to it
 static var scale_features := false        # view.scale_features (H846): Scale scales holes and roundings with the board
 static var drag_px: float:
 	get: return Inference.px(drag_pt)

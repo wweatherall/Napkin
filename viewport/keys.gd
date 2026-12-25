@@ -153,6 +153,7 @@ func press(e: InputEventKey) -> void:
 			elif m.tool == "guide" and m.tools["guide"].tape_cell != "" and m.tools["guide"].state.is_empty():
 				m.ui.properties_panel.forget_tape_target()       # the tape stops waiting for a Properties cell
 				m.set_tool(m.tool)
+			elif not m.tools[m.tool].level().is_empty(): m.tools[m.tool].escape()     # the drawing open in a board (H864)
 			elif m.tools[m.tool].in_gesture() or box.vcb != "" or box.last_value != "": m.set_tool(m.tool)
 			elif not m.sel.edges.is_empty() or not m.sel.faces.is_empty(): m.sel.set_selection([])
 			elif m.sel.context != "": m.sel.leave_context()
@@ -172,6 +173,7 @@ func press(e: InputEventKey) -> void:
 				if grabbed.get("cut", {}).is_empty():                 # (a hole being moved: deleting holes isn't built)
 					var ids: Array = grabbed.get("unit", {}).get("bodies", [grabbed.get("body", "")])
 					m.set_tool("move"); m.sel.set_selection(ids); m.sel.delete_selected()
+			elif not m.tools[m.tool].level().is_empty(): m.tools[m.tool].delete_picked()
 			else: m.menus.run("delete")
 			return
 	var ch := char(e.unicode) if e.unicode > 0 else ""

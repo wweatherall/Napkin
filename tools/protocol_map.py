@@ -662,7 +662,7 @@ def _check_worker_fields(observed: list[ObservedMessage], generic: set[str], spe
             declared.update(spec["failures"].get(sp.name, {}))
             for fields in spec["failure_codes"].get(sp.name, {}).values():
                 declared.update(fields)
-            if sp.name in ("inspect_properties", "face_grid", "set_units"):
+            if sp.name in ("inspect_properties", "face_grid", "drawing_at", "set_units"):
                 declared.discard("error")
         else:
             declared = set(spec["events"].get(sp.name, {}))

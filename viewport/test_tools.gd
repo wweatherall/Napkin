@@ -42,8 +42,10 @@ func _go() -> void:
 		["move", "Move", "Move (M)", KEY_M, "Move (M)", true],
 		["rotate", "Rotate", "Rotate (Q)", KEY_Q, "Rotate (Q)", true],
 		["scale", "Scale", "Scale (S)", KEY_S, "Scale (S)", true],
+		["edit_drawing", "Edit outline", "Edit outline", KEY_NONE, "Edit outline", true],
 	]
-	check("tools/ declares Select, Paint, Rectangle, Circle, Sphere, Polygon, Line, Arc, Push/Pull, Revolve, Fillet, Hole, Guide, Move, Rotate, Scale in that order", got.map(func(g): return g[0]) == want.map(func(w): return w[0]), got)
+	check("tools/ declares Select, Paint, Rectangle, Circle, Sphere, Polygon, Line, Arc, Push/Pull, Revolve, Fillet, Hole, Guide, Move, Rotate, Scale, Edit outline in that order", got.map(func(g): return g[0]) == want.map(func(w): return w[0]), got)
+	check("only Edit outline has no button: a double-click opens it (H864)", found.filter(func(t): return t.get("hidden", false)).map(func(t): return t["id"]) == ["edit_drawing"])
 	check("no problems (fields, repeated ids or keys)", Registry.problems(found).is_empty(), Registry.problems(found))
 	var dup := [{"id": "a", "label": "A", "tip": "", "key": KEY_R, "order": 1, "script": found[0]["script"]},
 		{"id": "a", "label": "B", "tip": "", "key": KEY_R, "order": 2, "script": found[0]["script"]}]

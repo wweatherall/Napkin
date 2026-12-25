@@ -20,7 +20,7 @@ var _hover_tris := PackedVector3Array()
 
 
 func hint() -> String:
-	return "Select: click or drag a box (right = enclosed, left = crossing), Shift adds. Double-click a group, array or linked copy to edit inside it; click outside to leave. Cmd+G groups"
+	return "Select: click or drag a box (right = enclosed, left = crossing), Shift adds. Double-click goes one level in: a group, a board, then the drawing that made the face; click outside to leave. Cmd+G groups"
 
 
 func mouse_moved(screen: Vector2) -> void:
@@ -103,7 +103,12 @@ func _select_part(part: Dictionary, cmd: bool, native_double: bool) -> void:
 	var now := Time.get_ticks_msec()
 	var within_time := now - _last_press <= GROW_MS or (native_double and _growth_step == 0)
 	var has_selection := not (ctx.selection.edges().is_empty() and ctx.selection.faces().is_empty() and ctx.selection.ids().is_empty())
-	_growth_step = mini(_growth_step + 1, GROWTH.size() - 1) if within_time and has_selection and _same_part(part, _last_part) else 0
+	var again := within_time and has_selection and _same_part(part, _last_part)
+	if again and double_click_opens and not part.has("a"):          # one level in: the drawing that made this face (H864)
+		_last_part = {}
+		ctx.ui.open_drawing(part.body, {"normal": part.normal, "point": part.point})
+		return
+	_growth_step = mini(_growth_step + 1, GROWTH.size() - 1) if again else 0
 	_last_part = part
 	_last_press = now
 	match GROWTH[_growth_step]:
@@ -129,7 +134,15 @@ func _click(screen: Vector2, native_double: bool) -> void:
 	var cmd := Input.is_key_pressed(KEY_META)
 	additive = Input.is_key_pressed(KEY_SHIFT) or cmd
 	var bid := _picked_id(screen)
-	var part := _part_at(screen, bid)
+	var line := ctx.pick.centre_line(screen)          # a spun board's dotted centre line: the way back to its outline (H864)
+	if not line.is_empty() and ctx.selection.in_context(line.body) and (bid == "" or bid == line.body) \
+			and (bid == "" or ctx.selection.entered_board() != bid):
+		if native_double:
+			reset()
+			ctx.ui.open_drawing(line.body, {"object": line.object})
+			return
+		bid = line.body
+	var part := {} if bid == line.get("body", "-") and ctx.selection.entered_board() == bid else _part_at(screen, bid)
 	if not part.is_empty():
 		_select_part(part, cmd, native_double)
 		return

@@ -1206,6 +1206,7 @@ class Model(*action_mixins()):
         held = self.hold_rolled_back_dressups() if native else []
         outside_held = self.hold_outside_edges(op) if native else []
         self._dressup_face_shifts.clear()
+        self._redrawn, self._redrawn_now = {}, {}       # outlines drawn again (edit_drawing.py): used up by later_steps
         shapes = self._shown_shapes() if op["type"] == "property_edit" else {}
         # A tool acting on a tape-linked value sets its own number and breaks the link; a Properties edit and Untie
         # handle tape links themselves (object_properties, links.untie)

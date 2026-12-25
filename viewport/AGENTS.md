@@ -61,6 +61,11 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
 - `revolve_shape.gd` (H847): what Revolve works out from drawings, pure functions: the strokes that make one drawing (touching, one
   plane, one board), the closed areas a centre line splits it into, the lines that would close an open one, and the spun solid
   and its volume. worker/revolve.py splits the same way with FreeCAD's edges (P21, `tests/quick/revolve_tool.gd`).
+- `open_drawing.gd` (H864), `m.open_drawing`: the one way into the drawing a step was made from (a double-clicked face, the
+  dotted centre line, "Edit outline"): it asks the worker (`drawing_at`), then hands the answer to `tools/edit_drawing_tool.gd`.
+- `outline_edit.gd` (H864): an outline while it is edited, pure functions on the worker's `[u, v]` lines, kept as 64-bit numbers.
+  It makes the checks worker/edit_drawing.py makes (P21, `tests/quick/edit_drawing.gd`).
+- `centre_lines.gd` (H864), `pres.centre_lines`: a spun board's dotted centre line, while the board is selected or hovered.
 - `waves.gd` (H181, H458): the confirmation and rejection waves (W01-W09), `pres.waves`. It accepts or rejects each
   wave and signals `rejection_finished` to Rejections after the red wave plays. The presenter forwards `op_waves`,
   `trace_wave`, `trace_rows`, `begin_wave`, `step_waves`.

@@ -1236,7 +1236,8 @@ try:
         asks = {"open": {"fresh": True}, "sync": {"outdir": out, "oplog": {"units": "mm", "ops": board_ops(999)}},
                 "reload": {"outdir": out}, "keep_mine": {}, "set_units": {"units": "in"},
                 "inspect_properties": {"request_id": "q7", "body": "b1"},
-                "face_grid": {"request_id": "q9", "body": "b1", "normal": [0, 0, 1], "point": [0, 0, 18]}}
+                "face_grid": {"request_id": "q9", "body": "b1", "normal": [0, 0, 1], "point": [0, 0, 18]},
+                "drawing_at": {"request_id": "q10", "body": "b1", "normal": [0, 0, 1], "point": [0, 0, 18]}}
         replies = {c: b.ask(dict(extra, cmd=c, model=m), c) for c, extra in asks.items()}
         focus = a.wait("focus", timeout=2, model=m)
         a.ask({"cmd": "flush"}, "flush")

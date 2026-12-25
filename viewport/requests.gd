@@ -3,7 +3,7 @@ extends RefCounted
 ## (`current`, `ours`). Document builds the fields, takes the answers and decides what follows; it never sends. One sync
 ## or reload in flight; edits meanwhile mark `dirty` and go together after its answer. A sync's answer confirms geometry,
 ## never durability (`saved` and `flush` do). The rules: docs/protocol.md, "Types, units and correlation".
-## Asks (inspect_properties, length, face_grid, set_units) are questions, not states: `ask` numbers each and keeps what
+## Asks (inspect_properties, length, face_grid, drawing_at, set_units) are questions, not states: `ask` numbers each and keeps what
 ## takes its reply, and `on_reply`, the one place that matches them, says whether the answer still counts. An ask waits
 ## for the link: made while it is down, or lost when it drops, it goes when `send_waiting` is called (H746).
 ## Entry points: want_sync, send, ask, on_reply, waiting, drop, link_lost, send_waiting, current, ours, forget, waited_ms.
@@ -25,7 +25,7 @@ var _inspecting := {}               # the inspect_properties out on the link, if
 
 ## Whether an ask is about the model as it stands: then it carries the model and `seq`, waits for the resync after a
 ## reconnect, and is answered only while nothing is on its way to FreeCAD. The others don't depend on the model.
-const ABOUT_THE_MODEL := {"inspect_properties": true, "face_grid": true, "length": false, "set_units": false}
+const ABOUT_THE_MODEL := {"inspect_properties": true, "face_grid": true, "drawing_at": true, "length": false, "set_units": false}
 
 
 func _init(doc) -> void:

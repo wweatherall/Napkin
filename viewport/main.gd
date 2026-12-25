@@ -260,6 +260,10 @@ func _ready() -> void:
 	doc.model_opened.connect(func(_resp, adopt):
 		if adopt: pres.board_view.rebuild_history_drawings())
 	doc.model_opened.connect(func(_resp, adopt): camera_rig.model_opened(adopt))
+	open_drawing = load("res://open_drawing.gd").new(self)
+	doc.history_changed.connect(func(): tools[tool].document_changed(false))
+	doc.idle.connect(func(): tools[tool].document_changed(true))
+	ui.properties_panel.outline_requested.connect(func(body: String, object: String): open_drawing.open(body, {"object": object}))
 	doc.op_added.connect(global_history.capture_action_name)
 	doc.op_added.connect(pres.history_pictures.capture_history_action)
 	doc.op_added.connect(pres.profiles.region_pushed)
@@ -321,7 +325,9 @@ func _ready() -> void:
 	level_trail = preload("res://level_trail.gd").new()
 	ui.root.add_child(level_trail)
 	ui.bind_level_trail(level_trail)
-	level_trail.level_pressed.connect(sel.go_to_level)
+	level_trail.level_pressed.connect(func(index: int):
+		open_drawing.close()
+		sel.go_to_level(index))
 	_bind_worker_replies()
 	client.link_up.connect(_on_link_up)
 	client.link_down.connect(_on_link_down)
@@ -496,6 +502,7 @@ var tool_list: Array = []           # each tool's TOOL dictionary, in toolbar or
 var tool_info := {}                 # tool id -> its TOOL dictionary
 var tool_keys := {}                 # keycode -> tool id (keys.gd)
 var infer                           # inference.gd: the one snapping engine
+var open_drawing                    # open_drawing.gd: opens the drawing a step was made from (H864)
 var tool_ctx                        # tool_context.gd: what every tool may use (T88)
 
 
@@ -520,6 +527,7 @@ func _make_tools() -> void:
 		tools[t["id"]].setup_context(tool_ctx)
 		tool_info[t["id"]] = t
 		if t["key"] != KEY_NONE: tool_keys[t["key"]] = t["id"]
+	tool_list = tool_list.filter(func(t): return not t.get("hidden", false))
 
 
 func _make_tool_context():
@@ -549,6 +557,7 @@ func _make_tool_context():
 		"option_strip": func(title, rows, pick): ui.show_option_strip(title, rows, pick),
 		"profile_editor": func(variant, entry, done): ui.open_profile_editor(variant, entry, done, measure.default_unit()),
 		"appearance": appearance,
+		"open_drawing": func(body, of): open_drawing.open(body, of), "leave_drawing": func(): open_drawing.close(),
 	})
 
 
@@ -611,7 +620,9 @@ func set_tool(t: String, from_shortcut := false) -> void:
 	menus.reset_trim()
 	pull_tape = false
 	measure.length_pending = {}
+	if tool != t and tools.has(tool): tools[tool].left()
 	tool = t
+	show_levels()
 	for k in tools: tools[k].reset()
 	measure.vcb = ""
 	measure.clear_last()
@@ -698,7 +709,7 @@ func _update_tip(screen: Vector2) -> void:
 				"add to" if tool == "push" else "change", "both sides" if paired else "every copy"]
 		body = ""
 	var n := sel.siblings_of(body).size()
-	if n > 0:
+	if n > 0 and tools[tool].level().is_empty():      # in an open drawing the copies' colour alone says it (H864)
 		txt += ("\n" if txt != "" else "") + action + "%d linked boards" % (n + 1)
 	ui_tip.visible = txt != ""
 	ui_tip.text = doc.readable_ids(txt)
@@ -729,10 +740,17 @@ func _make_selection() -> void:
 
 func _on_context_changed() -> void:
 	if menus != null and menus.solid_preview_active(): menus.cancel_solid_preview()
+	if tools.has(tool) and not tools[tool].level().is_empty() and sel.entered_board() != tools[tool].body: set_tool("select")
 	_apply_context()
-	level_trail.display(sel.context_path())
+	show_levels()
 	if sel.context == "": ui_hint.text = _hint_of(tool)
 	else: ui_hint.text = "Up or Esc goes up one level; a click on empty space outside leaves it"
+
+
+func show_levels() -> void:
+	"""The breadcrumb: the levels entered, and the drawing open below them (H864)."""
+	var own: Dictionary = tools[tool].level() if tools.has(tool) else {}
+	level_trail.display(sel.context_path() + ([] if own.is_empty() else [own]))
 
 
 func _on_hidden_changed(by_op: bool) -> void:
@@ -750,6 +768,7 @@ func _apply_context() -> void: pres.apply_context()
 func _on_selection_changed() -> void:
 	if menus != null and menus.solid_preview_active(): menus.cancel_solid_preview()
 	pres.show_selection()
+	show_centre_lines()
 	ui.update_solid_button(menus.solid_ready())
 	if not sel.selection.is_empty(): measure.stop_typing()   # selecting boards again gives Delete back to them (I48)
 
@@ -761,11 +780,19 @@ func _on_selection_changed() -> void:
 
 
 func _show_siblings(bid: String) -> void:
+	if tools.has(tool) and not tools[tool].level().is_empty(): bid = sel.entered_board()      # what changes, wherever the pointer is
 	sel.hover_body = bid
+	if tools.has(tool) and not tools[tool].in_gesture(): show_centre_lines()
 	if not ui.properties_panel.affected_boards.is_empty():
 		pres.show_siblings(ui.properties_panel.affected_boards)
 		return
 	pres.show_siblings(sel.siblings_of(bid) if tool_info.get(tool, {}).get("show_links", false) else [])
+
+
+func show_centre_lines() -> void:
+	"""The dotted centre lines of the spun boards selected or under the pointer (H864); an open drawing has its own."""
+	if tools[tool].level().is_empty(): pres.centre_lines.show_for(sel.selection + [sel.hover_body], _cursor_pos())
+	else: pres.centre_lines.clear()
 
 
 func _say_status(txt: String) -> void:
@@ -785,6 +812,7 @@ func _cursor_pos() -> Vector2:
 
 # ---------------- history controls ----------------
 func undo() -> void:
+	if tools[tool].take_back(): return
 	menus.reset_trim()
 	ui.model_history_panel.close_chooser()
 	var undone := doc.undo()
@@ -837,7 +865,7 @@ func _history_affected(op: Dictionary) -> Array:
 			for member in sel.members_of(id):
 				if not made.has(member): made.append(member)
 		if kind in ["push_pull", "resize_stock", "fillet", "chamfer", "profile_cut", "profile_add",
-				"hole", "property_edit", "set_material", "turn_grain"] and not op.get("outside", false):
+				"hole", "property_edit", "edit_drawing", "set_material", "turn_grain"] and not op.get("outside", false):
 			for sibling in sel.siblings_of(id):
 				if not made.has(sibling): made.append(sibling)
 	return made
@@ -912,6 +940,7 @@ func _on_answered(resp: Dictionary) -> void:
 		properties.on_sync_applied(result)
 		if rejections.reject_note != "": feedback.record_rejection(rejections.reject_note)
 	sel.update_level_paths(result.get("level_paths", {}))
+	show_centre_lines()
 	frames.stop("mesh")
 
 

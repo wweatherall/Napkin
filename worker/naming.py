@@ -690,6 +690,7 @@ class ModelNames:
         tip = single_board_tip(definition)
         names = [f.Name for f in chain]
         at = names.index(tip.Name) + 1 if tip is not None and tip.Name in names else len(chain)
+        from edit_drawing import sketch_of
         steps = []
         native_row = linear_row_of(definition) is not None
         bakeable = {f.Name for _, _, stack in bake_stacks(definition) for f in stack}
@@ -699,6 +700,8 @@ class ModelNames:
             step.update(active=i < at, tip=i + 1 == at, valid=valid, ops=[] if native_row else self.step_ops(feat),
                         error="" if valid else (feat.getStatusString() or "FreeCAD couldn't build this step"),
                         **bake_of(feat, bakeable))
+            if sketch_of(feat) is not None and getattr(feat, "SSRevolveKind", "") != "sphere":
+                step["drawn"] = True            # "Edit outline" on its menu (H864)
             steps.append(step)
         return dict(steps=steps, step=at)
 

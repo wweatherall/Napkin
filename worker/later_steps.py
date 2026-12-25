@@ -5,6 +5,8 @@ its face. The steps after it stay where they belong:
   One that runs the pull's whole length (a groove from end to end) keeps its far end and follows the moved one: its own
   Length or Width changes by the move (`_stretch_drawing`, H797). A tied length keeps its tie; one stopping short stays.
 - a fillet, a chamfer or an edge profile takes its edges again by where they are now, never by FreeCAD's names for them.
+- under an outline drawn again (H864) all of these go with the side they stand on, by its map from the old outline to the
+  new one (`model._redrawn`, edit_drawing.py `Redrawn`); a cove round a turned leg goes with the leg's side and centre line.
 
 `hold` reads every board with later steps before an action (shape handles only, so it costs next to nothing); `settle`
 works out afterwards which steps changed size or place, whatever changed them (a typed value, a tie, a tape), and puts the
@@ -24,6 +26,7 @@ from naming import rolled_back
 
 SKETCH = "Sketcher::SketchObject"
 PULLS = ("PartDesign::Pad", "PartDesign::Pocket")
+SPINS = ("PartDesign::Revolution", "PartDesign::Groove")
 EDGE_CUTS = ("PartDesign::Fillet", "PartDesign::Chamfer")
 EDGE_TOL = 0.01         # mm, as fillet.py's: the edge references come from the window's float mesh
 
@@ -168,6 +171,10 @@ def find_face(model, target, local_point, local_normal, *, before=None, world_be
             for feat in chain:
                 s_old = old.get(feat.Name)
                 if s_old is None or feat.Shape.hashCode() == s_old.key:
+                    continue
+                if (drawn := getattr(model, "_redrawn_now", {}).get(feat.Name)) is not None:
+                    if went := drawn.ride(p, n):
+                        p, n = went.multVec(p), unit(went.Rotation.multVec(n))
                     continue
                 if s_old.fit_end is not None and (new_end := _fit_end_local(feat)) is not None:
                     p0, n0 = s_old.fit_end
@@ -318,6 +325,15 @@ def _ride(outline, place, moved, solid, hole=False):
     """Where a drawing goes (a Placement to apply), or None when nothing under it moved. `solid`: what it was drawn on."""
     n = unit(place.Rotation.multVec(V(0, 0, 1)))
     at = place.Base
+    drawn, moved = _split(moved)
+    if drawn and (hole or outline.Vertexes):
+        spots = [at] if hole else [outline.BoundBox.Center] + [v.Point for v in outline.Vertexes]
+        for m in drawn:
+            way = next((w for w in (m.ride(p, n) for p in spots) if w is not None), None)
+            if way is False:
+                raise LostSide()
+            if way is not None:
+                return None if way.isIdentity(1e-7) else way
     if hole:
         spot = Part.Vertex(at)
         return next((m.motion() for m in moved if not m.inside and _flat_on(m.face, n, at)
@@ -350,8 +366,20 @@ def _ride(outline, place, moved, solid, hole=False):
     return None
 
 
+class LostSide(Exception):
+    """What a later step stood on was taken out of the outline (H864)."""
+
+
+def _split(moved):
+    """(outlines drawn again, faces that moved)."""
+    return [m for m in moved if hasattr(m, "ride")], [m for m in moved if not hasattr(m, "ride")]
+
+
 def _shift(point, moved):
     """How far a point of the old solid went: with a pull that went somewhere whole, else with each moved face it is on."""
+    drawn, moved = _split(moved)
+    if went := next((w for m in drawn if (w := m.shift(point)) is not None), None):
+        return went
     spot = Part.Vertex(point)
     on = [m for m in moved if m.face.distToShape(spot)[0] <= EDGE_TOL]
     whole = next((m for m in on if m.turn is not None), None)
@@ -394,7 +422,7 @@ def _find_edge(model, edge, name_now, moved, shape):
         return [name_now]
     # An end trimmed by an earlier dress-up isn't on the face that moved, but it went as far.
     ways = [V()]
-    for way in (m.motion().multVec(p) - p for m in moved for p in (a, b)):
+    for way in (m.motion().multVec(p) - p for m in _split(moved)[1] for p in (a, b)):
         if all((way - w).Length > TOL for w in ways):
             ways.append(way)
     for u, v in product(ways, ways):
@@ -437,8 +465,30 @@ def settle(model, held, last=False):
         if touched:
             changed += _family(model, body)
         if all(map(made, chain)):
+            _still_meet(model, body, chain, before)
             held[name] = read(model, body)
+            for feat in chain:                  # read again: the old outline is no longer what the steps stand on
+                getattr(model, "_redrawn", {}).pop(feat.Name, None)
     return changed
+
+
+def _still_meet(model, body, chain, before):
+    """Under an outline drawn again, a cut that now takes nothing away, a pull that adds nothing, or a cut shut up inside the
+    wood, is refused by its name (H864): FreeCAD calls them made."""
+    drawn = getattr(model, "_redrawn", {})
+    if not any(f.Name in drawn for f in chain):
+        return
+    was = {s.name: s for s in before}
+    under = None
+    for feat in chain:
+        old, base = was[feat.Name], was.get(was[feat.Name].base)
+        if under is not None and base is not None and feat.Name not in drawn:
+            if abs(old.shape.Volume - base.shape.Volume) > 1e-3 >= abs(feat.Shape.Volume - under.Shape.Volume):
+                raise refusal(model, body, feat)
+            inside = lambda s: sum(len(solid.Shells) for solid in s.Solids)
+            if inside(feat.Shape) > max(inside(old.shape), inside(under.Shape)):
+                raise refusal(model, body, feat, buried=True)
+        under = feat
 
 
 def ride_ahead(model, body):
@@ -451,14 +501,15 @@ def ride_ahead(model, body):
         return
     chain = board_shape_chain(body)
     if [f.Name for f in chain] == [s.name for s in before]:
-        _ride_along(model, chain, before, ahead=True)
+        _ride_along(model, body, chain, before, ahead=True)
 
 
-def _ride_along(model, chain, before, ahead=False):
+def _ride_along(model, body, chain, before, ahead=False):
     """Move each step's drawing with the face it stands on. Returns (the faces that moved, the step whose change moved them,
     whether a drawing changed), or None when a step has another drawing now. One already moved isn't moved again: its place,
     or its end, isn't where `before` had it."""
     doc, moved, touched, edited = model.doc, [], False, ""
+    redrawn = getattr(model, "_redrawn", {})
     was = {s.name: s for s in before}
     seen = set()
     for feat, old in zip(chain, before):
@@ -475,10 +526,14 @@ def _ride_along(model, chain, before, ahead=False):
             return None
         if old.sketch not in seen and old.base and _same_place(old.place, now.place) and _free(sketch):
             solid = was[old.base].shape if old.base in was else old.shape
-            if old.kind in PULLS and not _across_an_edge(feat):
-                way = _ride(old.outline, old.place, moved, solid)
-            elif old.kind == HOLE:
-                way = _ride(old.outline, old.place, moved, solid, hole=True)
+            carried = old.kind in SPINS and any(_carry_spin(model, body, m, feat, sketch, old) for m in _split(moved)[0])
+            if carried:
+                way, touched = None, True
+            elif old.kind == HOLE or old.kind in PULLS and not _across_an_edge(feat):
+                try:
+                    way = _ride(old.outline, old.place, moved, solid, hole=old.kind == HOLE)
+                except LostSide:
+                    raise refusal(model, body, feat, gone=True) from None
             else:                           # drawn across an edge: a stopped cut, an edge profile
                 gone = _shift(old.place.Base, moved)
                 way = App.Placement(gone, App.Rotation()) if gone.Length > 1e-7 else None
@@ -493,19 +548,35 @@ def _ride_along(model, chain, before, ahead=False):
             elif old.kind in PULLS and old.base and not _across_an_edge(feat) and _stretch_drawing(sketch, moved):
                 touched = True              # a groove across the whole board: its own length follows its end
         seen.add(old.sketch)
-        if old.kind in PULLS and (went := _moved_faces(old, now)):
+        if old.name in redrawn:
+            edited = edited if moved else old.name
+            moved.append(redrawn[old.name])
+        elif old.kind in PULLS and (went := _moved_faces(old, now)):
             edited = edited if moved else old.name
             moved += went
     return moved, edited, touched
 
 
+def _carry_spin(model, body, drawn, feat, sketch, old):
+    """A later spin goes with the outline under it, once: `ride_ahead` may have done it already."""
+    if old.sketch in drawn.rode:
+        return True
+    bid = getattr(body, "BodyId", "") or next(iter(_family(model, body)), "")
+    went = drawn.carry_spin(model, sketch, old.place, feat.Label, bid)
+    if went is None:
+        return False
+    model._redrawn[feat.Name] = went        # what stands on it goes with it in turn
+    drawn.rode.add(old.sketch)
+    return True
+
+
 def _settle_body(model, body, chain, before):
-    rode = _ride_along(model, chain, before)
+    rode = _ride_along(model, body, chain, before)
     if rode is None:
         return False
     moved, edited, touched = rode
     if moved:
-        ends = [m for m in moved if m.turn is None and not m.inside]
+        ends = [m for m in _split(moved)[1] if m.turn is None and not m.inside]
         m = ends[0] if ends else None       # what was put on one copy, from outside its row, is told (outside.py)
         if m and all((o.normal * o.by - m.normal * m.by).Length <= TOL and _flat_on(o.face, m.normal, m.face.Vertexes[0].Point)
                      for o in ends[1:]):
@@ -543,7 +614,7 @@ def _stretch_drawing(sketch, moved):
         for pos in (1, 2):
             spot = Part.Vertex(place.multVec(sketch.getPoint(g, pos)))
             step = V()
-            for m in moved:
+            for m in _split(moved)[1]:
                 if m.turn is None and not m.inside and abs(m.by) > 1e-7 and m.face.distToShape(spot)[0] <= EDGE_TOL:
                     step = step + m.normal * m.by
             if step.Length > 1e-7:
@@ -631,7 +702,7 @@ def _refind_edges(model, body, chain, before, moved, edited):
 
 
 # ---------- a step that can't be made any more ----------
-def refusal(model, body, feat, *, lost=0, edited=False):
+def refusal(model, body, feat, *, lost=0, edited=False, gone=False, buried=False):
     """Why a change is refused when a step can't follow it, and what to do: the step by its number in the board's history,
     sizes in mm (Session puts them in the window's units), nothing of FreeCAD's. `edited`: the step typed into."""
     names = [f.Name for f in board_shape_chain(body)]
@@ -639,6 +710,8 @@ def refusal(model, body, feat, *, lost=0, edited=False):
     board = board_label(bid) if bid else body.Label
     number = names.index(feat.Name) + 1 if feat.Name in names else 0
     why, do = "wouldn't meet the board any more", ""
+    if gone or buried:
+        why = "would lose the side it is on" if gone else "would be shut up inside the wood"
     if feat.TypeId in DRESSUP_TYPES:
         link = model._edge_link(feat)
         why = "wouldn't fit any more"

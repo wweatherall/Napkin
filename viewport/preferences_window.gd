@@ -117,7 +117,8 @@ func _row(entry: Dictionary) -> Control:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
 	var label := Label.new()
-	label.text = {"view.frame_rate": "Show frame rate", "view.cylinder_grid": "Grid round a cylinder", "view.closed_curves": "Closed curves"}.get(id, entry["key"])
+	label.text = {"view.frame_rate": "Show frame rate", "view.cylinder_grid": "Grid round a cylinder", "view.closed_curves": "Closed curves",
+		"view.double_click_face": "Double-click a face", "view.face_the_drawing": "Turn the view to face an open drawing"}.get(id, entry["key"])
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(label)
 	var editor := _editor(id, entry)

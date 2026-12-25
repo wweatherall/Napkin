@@ -94,6 +94,8 @@ func _samples() -> Dictionary:
 		"property_edit": {"body": b1, "object": "Body", "property": "Label", "value": "Edited", "mode": "value"},
 		"loft": {"sections": [{"rect": id.call("dr")}, {"rect": id.call("dc")}], "body": m.doc.next_id("b")},
 		"sweep": {"profile": {"rect": id.call("dc")}, "path": [id.call("dr")], "body": m.doc.next_id("b")},
+		"edit_drawing": {"body": b1, "object": "Pad", "plane": {"origin": [0, 0, 0], "x": [1, 0, 0], "y": [0, 1, 0]},
+			"geometry": [{"kind": "circle", "centre": [30, 30], "radius": 10}]},
 		"scale": {"targets": [b1], "anchor": [0, 0, 0], "factors": [1.5, 1, 1]},
 		"revolve": {"kind": "profile", "profile": {"drawing": [id.call("dc")], "normal": [0, 0, 1], "areas": [[110, 100, 0]]},
 			"axis": {"point": [0, 200, 0], "direction": [1, 0, 0]}, "body": m.doc.next_id("b")},

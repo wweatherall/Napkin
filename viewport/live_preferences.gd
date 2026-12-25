@@ -111,6 +111,8 @@ func _apply_preferences(values: Dictionary) -> void:
 			m.refresh_left_hand()
 	if typeof(values.get("view")) == TYPE_DICTIONARY:
 		Tool.closed_curves_smooth = values["view"].get("closed_curves", "smooth") == "smooth"
+		Tool.double_click_opens = values["view"].get("double_click_face", "drawing") == "drawing"
+		Tool.face_the_drawing = bool(values["view"].get("face_the_drawing", false))
 		Tool.sphere_on_surface = bool(values["view"].get("sphere_on_surface", true))
 		Tool.scale_features = bool(values["view"].get("scale_features", false))
 		Inference.cylinder_even = values["view"].get("cylinder_grid", "even") == "even"
@@ -167,6 +169,10 @@ func _preferences_status(res: Dictionary, at_start: bool) -> String:
 			parts.append("axes %s" % prefs.values().view.axes)
 		elif k == "view.closed_curves":
 			parts.append("closed curves: %s" % ("smooth" if Tool.closed_curves_smooth else "corner at the start"))
+		elif k == "view.double_click_face":
+			parts.append("a double-click on a face %s" % ("opens its drawing" if Tool.double_click_opens else "grows the pick"))
+		elif k == "view.face_the_drawing":
+			parts.append("an open drawing %s" % ("turns the view to it" if Tool.face_the_drawing else "leaves the view alone"))
 		elif k == "view.cylinder_grid":
 			parts.append("grid round a cylinder: %s" % ("even steps" if Inference.cylinder_even else "normal units"))
 		elif k == "view.scale_features":

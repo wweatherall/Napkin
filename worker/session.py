@@ -37,6 +37,7 @@ from export import (
     cuts_of,
     drawing_sources,
     fillets_of,
+    centre_line_of,
     material_color,
     material_of,
     drawing_content,
@@ -1873,7 +1874,7 @@ class Session:
                                      "world_bbox": [round(v, 6) + 0.0 for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
                                      "size": sorted([round(lb.XLength, 2), round(lb.YLength, 2), round(lb.ZLength, 2)]),
                                      "volume_mm3": round(ws.Volume, 1), "cuts": cuts_of(m, obj),
-                                     "fillets": fillets_of(m, obj)},
+                                     "fillets": fillets_of(m, obj), "centre_line": centre_line_of(m, obj)},
                                sec_key)
                         _ENTRY_CACHE[bid] = hit
                 mat = hit[1]["material"]

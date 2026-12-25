@@ -3,6 +3,7 @@ extends RefCounted
 
 const Main := preload("res://main.gd")
 const Harness := preload("res://tests/harness.gd")
+const Tool := preload("res://tools/tool.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
@@ -141,8 +142,10 @@ func run() -> void:
 	m.sel.leave_context(); m.sel.set_selection([])
 
 	await _select_drawings()
+	Tool.double_click_opens = false        # the preference's other way: repeated clicks on a face grow the pick (H864)
 	await _select_board_geometry()
 	await _select_curved_geometry()
+	Tool.double_click_opens = true
 	await _click_outside_leaves_group()
 
 

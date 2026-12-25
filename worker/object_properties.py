@@ -709,7 +709,22 @@ class PanelValues:
                     csum, cmm = '{0}', [sz]
                 sections.append(dict(key=key, title='Chamfer', note=note, fold=True, summary=csum, summary_mm=cmm,
                                      fields=cfields))
+        holes = [o for o in getattr(definition, 'Group', []) if o.TypeId == 'PartDesign::Hole' and not getattr(o, 'SSOutsideTarget', '')]
+        for idx, feat in enumerate(holes, 1):
+            sections.append(self.drilled(feat, f'hole{idx}'))
         return sections
+
+    def drilled(self, feat, key):
+        """A screw hole's sizes (H864: a double-click on its wall puts you in the first one)."""
+        across = float(feat.Diameter.Value)
+        fields, summary, mm = [self.field(f'{key}.diameter', 'Diameter', across, feat, 'Diameter')], '{0}', [across]
+        if str(feat.DepthType) == 'Dimension':
+            deep = float(feat.Depth.Value)
+            fields.append(self.field(f'{key}.depth', 'Depth', deep, feat, 'Depth'))
+            summary, mm = '{0} × {1}', [across, deep]
+        if str(feat.HoleCutType) != 'None':
+            fields.append(self.field(f'{key}.head', 'Head', float(feat.HoleCutDiameter.Value), feat, 'HoleCutDiameter'))
+        return dict(key=key, title=feat.Label, fold=True, summary=summary, summary_mm=mm, fields=fields)
 
     def spun(self, rev, key=''):
         """A revolved shape: the board's own (no `key`), or one joined to it or cut out of it."""

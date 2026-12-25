@@ -242,6 +242,17 @@ func _zoom_point(screen: Vector2) -> Dictionary:
 	return p
 
 
+func face(at: Vector3, normal: Vector3) -> void:
+	"""Look straight at a plane (model mm), from the side of it the camera is on; as far away as now."""
+	var n := Geo.m2g(normal).normalized()
+	var middle := Geo.m2g(at)
+	if n.dot(camera.position - middle) < 0.0: n = -n
+	target = middle
+	pitch = clampf(-asin(clampf(n.y, -1.0, 1.0)), -PI * 0.499, PI * 0.499)
+	if Vector2(n.x, n.z).length() > 1e-3: yaw = atan2(n.x, n.z)      # over or under a flat drawing the turn stays as it was
+	update_camera()
+
+
 func update_camera() -> void:
 	var off := Vector3(0, 0, dist).rotated(Vector3.RIGHT, pitch).rotated(Vector3.UP, yaw)
 	camera.position = target + off

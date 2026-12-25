@@ -40,7 +40,7 @@ One subject per decision; the Decisions column is generated.
 | Product | What Shop Sketch is for and the feel it aims at. | I01, I134, P04, P51 |
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, A78, W13 |
 | Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, A60, A62, A63, A64, A65, A66, A67, A68, A69, A70, A71, A74, A75, A76, A77, I38, I42, I54, I55, I78, U01, U02, U03, U04, U06, U07, U08, U09, U10 |
-| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, A73, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105, I118, I119, I122, I128, I129, I131, I132, I137, I144, I145, I146, I159, I160 |
+| Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, A73, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105, I118, I119, I122, I128, I129, I131, I132, I137, I144, I145, I146, I159, I160, I161, I162 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111, I117, I123, I125, I126, I147, I150, I153, I155, I157 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142 |
 | Snapping | Points, edges, axes and the grid, shared by every tool. | I03b, I18, I19, I104, I109, I112, I152 |
@@ -201,6 +201,8 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | I146 | From outside a row, group or mirrored pair, Union, Subtract, Intersect and Trim change ... | Active |
 | I159 | Revolve spins a whole drawing, every stroke that touches, split by its centre line. | Active |
 | I160 | Esc only stops an action that isn't finished (a drag, a length being typed, a shape hal... | Active |
+| I161 | A double-click always goes one level in: a group, a board, then the drawing that made t... | Active |
+| I162 | In an open drawing every finished change counts at once: letting go of a point, or Retu... | Active |
 
 ### Push/Pull
 
@@ -558,7 +560,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T610 | Scale a whole door: rows, mirrored pairs and tied boards scale together (H846's follow-up) | On the board (H856) |
 | T611 | Scale anything: real numbers where there are any, FreeCAD's own Scale where there aren'... | On the board (H858) |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
-| T615 | Edit the outline again: a spun piece's centre line stays as the way back into its drawi... | On the board (H864) |
+| T615 | Edit the outline again: a spun piece's centre line stays as the way back into its drawi... | Open |
 
 ## Tunables
 
@@ -650,6 +652,8 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | view.axes | `"quiet"` | The red, green and blue axes through the model: Quiet (thin and dusty) or Bright. Locks, guides and snaps along an axis are bright either way. | viewport/preferences.gd | T577 | Preferences |
 | view.closed_curves | `"smooth"` | A Curve closed on its start: one smooth loop all the way round (it is pulled by its control points, so it doesn't pass through them), or the curve through them with a corner where it began. Curves already drawn don't change. | viewport/preferences.gd | H807 | Preferences |
 | view.cylinder_grid | `"even"` | The grid round a whole cylinder: even steps, as many half way round as its diameter has on the ground grid, or the normal step measured on the wood. | viewport/preferences.gd | H805 | Preferences |
+| view.double_click_face | `"drawing"` | A double-click on a face inside a board: opens the drawing that face was made from (a hole or a rounding shows its size, ready to type), or picks the faces round it and then the whole board. | viewport/preferences.gd | H864 | Preferences |
+| view.face_the_drawing | `false` | Opening a step's drawing turns the view to look straight at it; off, the view stays where it is. | viewport/preferences.gd | H864 | Preferences |
 | view.frame_rate | `false` | Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. | viewport/preferences.gd | H803 | Preferences |
 | view.highlights | `"animated"` | Animated: the light of a hover spreads from the pointer, a selection deepens from the click, and a pull's amber rises with it. Instant: the same colours at once, as also when the Mac's Reduce motion is on. | viewport/preferences.gd | T578 | Preferences |
 | view.scale_features | `false` | Scale holes and roundings as well: off, a hole, a cut, a fillet and what sticks out (a tenon) keep their size and their distance from the nearer end; on, everything scales with the board. | viewport/preferences.gd | H846 | Preferences |

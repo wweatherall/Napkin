@@ -3,7 +3,7 @@
 `board_mesh_file` writes `meshes/<board>-<key>.bin`, the key a hash of the contents (packed pos, normal, edges,
 corners, face runs, edge runs; change with `board_view.gd:_build_board`). `write_glb` skips hidden boards and writes
 PBR base-colour materials plus custom material/node extras (`grain_zup`, `across_zup`) for Blender (tools/render.py, H509).
-Entry points: write_web_model (H508), mesh_of, board_mesh_file, ghost_mesh_file (T312), write_glb, write_step, cuts_of, fillets_of, add_drawing_page, drawing_sources."""
+Entry points: write_web_model (H508), mesh_of, board_mesh_file, ghost_mesh_file (T312), write_glb, write_step, cuts_of, fillets_of, centre_line_of, add_drawing_page, drawing_sources."""
 import FreeCAD as App
 import Part
 import hashlib
@@ -39,6 +39,23 @@ def _vec_to_world(model, obj, v):
         _, n = ref.mirror_plane
         return w - n * (2.0 * w.dot(n))
     return obj.Placement.Rotation.multVec(v)
+
+
+def centre_line_of(model, obj):
+    """A spun board's centre line, right through it: {object: its step, a, b} in world mm, or None (H864)."""
+    body, frame = model.board(obj).definition_frame()
+    spin = next((f for f in getattr(body, "Group", ()) if f.TypeId == "PartDesign::Revolution"), None)
+    if spin is None or spin.BaseFeature is not None or getattr(spin, "SSRevolveKind", "") != "profile":
+        return None
+    place, box = spin.Profile[0].Placement, spin.Shape.BoundBox
+    if not box.isValid():
+        return None
+    along = place.Rotation.multVec(V(1, 0, 0))
+    ends = [(box.getPoint(i) - place.Base).dot(along) for i in range(8)]
+    over = 0.06 * (max(ends) - min(ends)) + 2.0
+    back = frame.back()
+    a, b = (back.pt(place.Base + along * t) for t in (min(ends) - over, max(ends) + over))
+    return {"object": spin.Name, "a": [round(c, 4) for c in a], "b": [round(c, 4) for c in b]}
 
 
 def fillets_of(model, obj):
@@ -334,7 +351,7 @@ _MESH_FILES = {}    # (outdir, board id) -> (export_key, the shape it was read f
 
 OPEN_INDEX = "open_index.json"
 OPEN_INDEX_FORMAT = "napkin-open-index/1"
-ENTRY_CORE_KEYS = ("id", "material", "component", "grain", "across", "world_bbox", "size", "volume_mm3", "cuts", "fillets")
+ENTRY_CORE_KEYS = ("id", "material", "component", "grain", "across", "world_bbox", "size", "volume_mm3", "cuts", "fillets", "centre_line")
 _INDEX_BOARD_KEYS = ENTRY_CORE_KEYS + ("stock_frame", "mesh", "ghost", "color", "family", "array", "assembly",
                                        "assembly_kind", "row", "station", "empty_slots", "hidden", "mirror_plane", "ties")
 

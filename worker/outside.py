@@ -39,7 +39,7 @@ SPINS = ("PartDesign::Revolution", "PartDesign::Groove")
 PROFILES = ("profile_cut", "profile_add")
 
 # Actions that leave a row's or component's make-up alone: FreeCAD carries the edges through them itself.
-IN_PLACE = {"push_pull", "resize_stock", "revolve", "fillet", "chamfer", "hole", "profile_cut", "profile_add", "bake", "loft", "sweep",
+IN_PLACE = {"edit_drawing", "push_pull", "resize_stock", "revolve", "fillet", "chamfer", "hole", "profile_cut", "profile_add", "bake", "loft", "sweep",
             "set_material", "turn_grain", "hide", "rename", "rect", "circle", "polygon", "line", "arc", "curve", "guide",
             "delete_guides", "probe", "set_board_tip", "fit", "unfit", "untie"}
 

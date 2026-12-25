@@ -61,6 +61,9 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   before it, nor a finished action you can still retype), so WASD locks axes instead of flying; `keys_now()`, what the
   arrows, Tab, Option and the tool's own key do at this moment, which the key overlay draws; `can_count()`, typing x
   now starts a count (Move, Guide).
+- A level of its own (H864): a tool that opens something inside a board answers `level()`, and while it does the breadcrumb
+  shows it and Esc, Delete and Undo go to its `escape`, `delete_picked` and `take_back` first. `document_changed` says the
+  history moved under it; `left` that another tool was picked. `"hidden": true` in `TOOL` keeps it off the toolbar and menus.
 - While typing, Shift stays with the text (for `"` and `'`); other tool keys (arrow-key locks) still reach `key()`.
 - Press and drag, or click and click (I43): a tool that starts on a press calls `press_started(screen)`, then
   `press_moved(screen)` on every move, and in `release` asks `press_released()`: `drag` true = end the action
@@ -100,8 +103,9 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
 - `select_tool.gd` (Space; context-only, H071): click selects boards or drawings (from outside, an assembly or array row whole), Shift-click adds or
   removes, empty space clears; drag right selects enclosed units, left selects crossing units, Shift adds.
   Double-click enters an edit level or isolates the clicked linked instance (I69). Inside a board (I93), a click
-  picks an edge within the edge snap radius or the face under the cursor. Fast repeats pick the incident or
-  adjacent faces, then the whole board. Cmd-click toggles a pick. Esc cancels a box or clears geometry before
+  picks an edge within the edge snap radius or the face under the cursor. A second quick click on a face opens the drawing that
+  made it (H864; `../open_drawing.gd`), as a double-click on a spun board's dotted centre line does from outside. Quick repeats on an edge pick
+  its two faces, then the whole board; with the preference "Double-click a face" on the old way a face grows too. Cmd-click toggles a pick. Esc cancels a box or clears geometry before
   leaving, and a plain click on empty space outside the entered level's screen rectangle clears and leaves: every level it falls outside of at once (T433, `levels_outside`; `leave_outside` does the same for another tool's unused click). Delete acts on the reusable board and drawing selection (T34).
 - `paint_tool.gd` (no key yet, Q14; context-only, H065): paints the Wood menu's wood; a linked board paints its family. T turns grain.
 - `rect_tool.gd` (R): click a face or the ground, then click or type `width, height` (or press-and-drag, I43). Its
@@ -170,6 +174,11 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   makes it; an angle typed right after changes it; minus turns the other way. ⌥ goes New, Join, Cut where the solid reaches a board (the
   one under the pointer; `into`, `cut`, `outside`); on a board's face it starts as Push/Pull's last pick (`PushTool.separate`). The whole drawing
   is used up. One `revolve` op (`kind: "profile"`, worker/revolve.py).
+- `edit_drawing_tool.gd` (no button; H864): the drawing a step was made from, open in place with the solid faint round it, the
+  level below a board. Drag a point, a side, an arc's middle or the centre line; click a side and type its length; double-click a side
+  for a new point; Delete takes one out. Each finished change is one `edit_drawing` op; one that would cross the outline over
+  itself or the centre line goes back, saying why. With a side out only the window has the outline (`_open_steps`; Undo takes those back
+  first) and the solid stays, with Revolve's hint and closing lines; Return closes it. Esc stops what is unfinished, else leaves.
 - `fillet_tool.gd` (F, T108, I94, H310): started with edges, faces or boards selected it takes them all into its list
   (and clears the selection); otherwise a click adds an edge or the face under the cursor, a double-click the whole
   board, and a second click on a listed pick takes it out. The list sits at the top of the view (`ctx.ui.pick_list`:

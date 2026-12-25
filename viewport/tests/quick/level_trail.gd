@@ -34,9 +34,7 @@ func run() -> void:
 	await harness._key(KEY_ESCAPE)
 	harness._ok("Escape goes from drawing to prism", _labels() == array_path + ["Hexagonal prism"], _labels())
 
-	await harness._click_at(top)
-	await harness._double_click_at(top)
-	await harness._press()
+	m.sel.set_selection([m.sel.entered_board()])
 	var panel := m.properties_panel
 	panel.show()
 	panel.refresh_requested.emit()

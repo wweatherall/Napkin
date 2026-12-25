@@ -5,11 +5,13 @@ extends RefCounted
 
 var body_cuts := {}                 # body id -> [{op, kind, lo, hi}] from FreeCAD: holes and added pieces
 var body_fillets := {}              # body id -> [{feature, kind, radius|size, a, b, faces?}] from FreeCAD (H393)
+var body_centre_lines := {}         # body id -> {object, a, b} for a spun board: its step and centre line (H864)
 
 
 func load_cuts(data: Array) -> void:
 	body_cuts = {}
 	body_fillets = {}
+	body_centre_lines = {}
 	for b in data:
 		var lst := []
 		for c in b.get("cuts", []):
@@ -17,6 +19,10 @@ func load_cuts(data: Array) -> void:
 				"lo": Vector3(c["lo"][0], c["lo"][1], c["lo"][2]), "hi": Vector3(c["hi"][0], c["hi"][1], c["hi"][2])})
 		body_cuts[b["id"]] = lst
 		body_fillets[b["id"]] = b.get("fillets", [])
+		var line = b.get("centre_line")
+		if line is Dictionary:
+			body_centre_lines[b["id"]] = {"object": line.object, "a": Vector3(line.a[0], line.a[1], line.a[2]),
+				"b": Vector3(line.b[0], line.b[1], line.b[2])}
 
 
 func cut_at(bid: String, pt: Vector3) -> Dictionary:

@@ -16,7 +16,7 @@ const ICONS := {
 	"new_board": "push_separate", "push_pull": "push", "resize_stock": "push",
 	"set_material": "paint", "turn_grain": "paint", "delete_guides": "guide",
 	"make_assembly": "group", "ungroup": "group", "make_component": "group",
-	"mirror": "move_mirror", "fit": "connect", "unfit": "connect", "untie": "connect", "loft": "sweep",
+	"mirror": "move_mirror", "fit": "connect", "unfit": "connect", "untie": "connect", "loft": "sweep", "edit_drawing": "curve",
 }
 
 const SETTINGS_PATH := "user://settings.cfg"
@@ -512,7 +512,7 @@ const ACTIONS := {
 	"rect": "Made rectangle", "circle": "Made circle", "polygon": "Made polygon", "line": "Made line",
 	"arc": "Made arc", "curve": "Made curve", "guide": "Made guide", "delete_guides": "Deleted guides",
 	"new_board": "Pulled prism", "push_pull": "Pulled", "resize_stock": "Resized", "move": "Moved", "rotate": "Rotated",
-	"mirror": "Mirrored", "loft": "Made loft", "sweep": "Made sweep", "revolve": "Revolved", "fillet": "Rounded", "chamfer": "Chamfered",
+	"mirror": "Mirrored", "loft": "Made loft", "sweep": "Made sweep", "revolve": "Revolved", "edit_drawing": "Edited outline of", "fillet": "Rounded", "chamfer": "Chamfered",
 	"hole": "Drilled hole in", "profile_cut": "Cut profile on", "profile_add": "Added profile to",
 	"make_unique": "Made unique", "detach": "Detached", "make_component": "Made component",
 	"make_assembly": "Grouped", "ungroup": "Ungrouped", "array_number": "Resized array of", "array_spacing": "Changed spacing of",

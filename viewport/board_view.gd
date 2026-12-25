@@ -252,7 +252,7 @@ func rebuild_history_drawings() -> void:
 
 
 func _remember_state(key: String, files: Dictionary, data: Array, dir: String) -> void:
-	_states[key] = {"files": files, "cuts": pres.cuts.body_cuts.duplicate(), "fillets": pres.cuts.body_fillets.duplicate(), "stock_frames": pres.stock_frames.duplicate(), "boards": data.duplicate(true), "dir": dir}
+	_states[key] = {"files": files, "cuts": pres.cuts.body_cuts.duplicate(), "fillets": pres.cuts.body_fillets.duplicate(), "centre_lines": pres.cuts.body_centre_lines.duplicate(), "stock_frames": pres.stock_frames.duplicate(), "boards": data.duplicate(true), "dir": dir}
 	_state_lru.erase(key); _state_lru.append(key)
 	shown_key = key
 	var evicted := false
@@ -283,6 +283,7 @@ func show_state(key: String) -> bool:
 	_prepare_boards(st["boards"], st["dir"])
 	pres.cuts.body_cuts = st["cuts"].duplicate()
 	pres.cuts.body_fillets = st.get("fillets", {}).duplicate()
+	pres.cuts.body_centre_lines = st.get("centre_lines", {}).duplicate()
 	pres.stock_frames = st["stock_frames"].duplicate()
 	_show_boards(st["files"])
 	pres.ghost_layer.show_ghosts(st["dir"], st["boards"])

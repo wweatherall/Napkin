@@ -200,6 +200,10 @@ class PickCapability extends _Capability:
 		"""A distance travelled put on a multiple of the grid step when it's near one on screen (I112)."""
 		return _infer.catch_along(t, at)
 
+	func centre_line(screen: Vector2) -> Dictionary:
+		"""The dotted centre line shown under the pointer (H864): {body, object}, or {}."""
+		return _pres.centre_lines.at(screen).duplicate() if _pres != null and _pres.get("centre_lines") != null else {}
+
 	func snap_radius() -> float:
 		return Inference.snap_px
 
@@ -479,6 +483,16 @@ class DocumentCapability extends _Capability:
 		"""Redraw the latest action with the same ID and history node."""
 		return _doc.begin_amend(id)
 
+	func last_drawing_edit(object: String) -> String:
+		"""The ID of the latest change to the drawing of the step with this FreeCAD name, "" when there is none."""
+		for i in range(_doc.ops.size() - 1, -1, -1):
+			if _doc.ops[i].type == "edit_drawing" and _doc.ops[i].object == object: return _doc.ops[i].id
+		return ""
+
+	func ask_drawing(body: String, object: String, then: Callable) -> void:
+		"""Ask FreeCAD for a step's drawing as it is now; `then(reply, whether it still counts)`."""
+		_doc.requests.ask("drawing_at", {"body": body, "object": object}, then)
+
 	func remove(ids: Array) -> void:
 		"""Take ops out together (document.gd remove_ops): op_removed for each, then removed and one sync."""
 		_doc.remove_ops(ids)
@@ -612,38 +626,36 @@ class ViewCapability extends _Capability:
 	func clear_reveal() -> void:
 		if _pres != null: _pres.clear_reveal()
 
+	func faint(body: String) -> void:
+		"""This board shows faintly, and stays so when FreeCAD's new shape arrives, until another is named ("": none)."""
+		if _pres != null: _pres.set_faint(body)
+
 	var _see_through: MeshInstance3D
 
 	func see_through(segments: PackedVector3Array, color: Color) -> void:
 		"""Lines drawn over everything, seen through whatever is in front (Fillet's hovered row, I94): the line
 		shader with its depth test off. Each call replaces the last; empty clears."""
+		see_through_layers([[segments, color]])
+
+	func see_through_layers(layers: Array) -> void:
+		"""`see_through` in several colours: [[segments, color], ...]."""
 		if _pres == null: return
+		layers = layers.filter(func(l): return l[0].size() >= 2)
 		if _see_through == null or not is_instance_valid(_see_through):
 			_see_through = MeshInstance3D.new()
 			_see_through.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_pres.add_child(_see_through)
-		if segments.size() < 2:
-			_see_through.mesh = null
-			return
-		var mesh: ArrayMesh = _call(_line_mesh, [segments, color, 3.0])
-		var drawn: ShaderMaterial = mesh.surface_get_material(0)
-		var xray := ShaderMaterial.new()
-		xray.shader = _xray_shader(drawn.shader)
-		for name in ["color", "width_px", "bias"]: xray.set_shader_parameter(name, drawn.get_shader_parameter(name))
-		xray.render_priority = Material.RENDER_PRIORITY_MAX
-		mesh.surface_set_material(0, xray)
-		_see_through.mesh = mesh
+		var all: ArrayMesh = null
+		for layer in layers:
+			var mesh: ArrayMesh = _pres.through(_call(_line_mesh, [layer[0], layer[1], 3.0]))
+			if all == null: all = mesh
+			else:
+				all.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(0), [], {}, mesh.surface_get_format(0))
+				all.surface_set_material(all.get_surface_count() - 1, mesh.surface_get_material(0))
+		_see_through.mesh = all
 
 	func clear_see_through() -> void:
 		see_through(PackedVector3Array(), Color.BLACK)
-
-	static var _xray: Shader
-
-	static func _xray_shader(line: Shader) -> Shader:
-		if _xray == null:
-			_xray = Shader.new()
-			_xray.code = line.code.replace("depth_draw_never,", "depth_draw_never, depth_test_disabled,")
-		return _xray
 
 
 # ---------------------------------------------------------------- measurements, tooltip, options
@@ -660,8 +672,11 @@ class UiCapability extends _Capability:
 	var _profile_strip
 	var _option_strip
 	var _profile_editor
+	var _open_drawing
+	var _leave_drawing
 
 	func _init(parts: Dictionary) -> void:
+		_open_drawing = parts.get("open_drawing"); _leave_drawing = parts.get("leave_drawing")
 		_pick_list = parts.get("pick_list")
 		_profile_strip = parts.get("profile_strip")
 		_option_strip = parts.get("option_strip")
@@ -730,6 +745,15 @@ class UiCapability extends _Capability:
 		"""The list at the top of the view (Fillet's picks, I94): one labelled row each, with a remove button.
 		on_hover(index) as the pointer enters a row (-1 as it leaves); on_remove(index). Empty rows hide it."""
 		_call(_pick_list, [rows.duplicate(), on_hover, on_remove])
+
+	func open_drawing(body: String, of: Dictionary) -> void:
+		"""Open the drawing a face ({normal, point}) or a step ({object}) of this board was made from (H864); one with none
+		(a hole, a rounding) shows its size, ready to type, or says why."""
+		_call(_open_drawing, [body, of.duplicate()])
+
+	func leave_drawing() -> void:
+		"""Close the drawing that is open: back to its board, with Select."""
+		_call(_leave_drawing)
 
 	func profile_strip(items: Array, current: String, on_pick: Callable, on_new: Callable, add := false, on_manage := Callable()) -> void:
 		"""The strip of edge profiles at the top right (Profile cut / add, H361): items {name, points, custom}, the current
