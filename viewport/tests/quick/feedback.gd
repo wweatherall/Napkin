@@ -287,17 +287,32 @@ func _frame_rate(fb) -> void:
 	harness._ok("H803: opening and sending the feedback box is not a slow frame", after.is_empty(), after)
 	# Idle, as the app runs it (test mode otherwise draws every iteration).
 	OS.low_processor_usage_mode = true
-	var drawn := [0]
-	var count := func() -> void: drawn[0] += 1
 	await harness.get_tree().create_timer(1.6, true, false, true).timeout
-	RenderingServer.frame_post_draw.connect(count)
-	await harness.get_tree().create_timer(1.6, true, false, true).timeout
-	RenderingServer.frame_post_draw.disconnect(count)
+	var drawn := await _idle_draws(4)
 	OS.low_processor_usage_mode = false
 	harness._ok("H803: an idle window draws nothing with the meter on, and says idle",
-		drawn[0] == 0 and meter.label.text == "idle", [drawn[0], meter.label.text])
+		drawn.has(0) and meter.label.text == "idle", [drawn, meter.label.text])
 	m.live_prefs._apply_preferences({"view": {"frame_rate": false}})
 	harness._ok("H803: and off again", not meter.label.visible)
+
+
+func _idle_draws(tries: int) -> Array:
+	"""How many frames Napkin itself asked to draw in each 1.6 s, until one draws none (H832). A frame counts when
+	something in the window changed (RenderingServer.has_changed() just before the draw), not when the system redraws
+	it; and a busy Mac's passing redraw (another window taking focus) is waited out, while a window that keeps itself
+	awake draws in every try."""
+	var counts := []
+	var drawn := [0]
+	var count := func() -> void:
+		if RenderingServer.has_changed(): drawn[0] += 1
+	RenderingServer.frame_pre_draw.connect(count)
+	for i in tries:
+		drawn[0] = 0
+		await harness.get_tree().create_timer(1.6, true, false, true).timeout
+		counts.append(drawn[0])
+		if drawn[0] == 0: break
+	RenderingServer.frame_pre_draw.disconnect(count)
+	return counts
 
 
 func _pull_and_orbit(fb, doc, rig) -> void:

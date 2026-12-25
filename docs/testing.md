@@ -11,6 +11,8 @@ covering tests at merge, the rest at night (P98). Which tests exist and what the
   check it reached and the first error.
 - A worker module the coverage record doesn't have yet runs the tests of the modules that import it, not every test
   (`tools/test_scope.py`).
+- A changed Python file whose code is the same but for comments, docstrings and names renamed together (none that
+  another file or a string still holds; no function or class) brings in no test (`test_scope.same_code`, H832).
 - UI tests drive the viewport: the quick test's windows and the recorded suites.
 - A new feature gets a numbered file in `worker/scenario/` first (run the feature tests while building it), then a
   quick-test step once its tool exists.
@@ -100,7 +102,12 @@ the change touches (or the full feature suite when an unmapped file changes) and
 `NAPKIN_SCENARIO_DEEP=1` (the deep save checks) only when a changed file is one of the five that save and undo
 (`DEEP_SCENARIO_FILES` in `tools/test_scope.py`, P116) or the gate can't tell what changed. A batch merge names the
 commit it started from in `GATE_BASE`, so its gate can. Failures listed in
-`tests/known_failures.txt` with their Work list item pass; nothing else does. When only tools, hooks, docs or
+`tests/known_failures.txt` with their Work list item pass; nothing else does. When only window checks failed, and at most `GATE_RERUN_CHECKS`
+(default 3), the gate runs each one's section again alone, whatever the load: a check that passes then is named in
+the verdict as passed on rerun; one that fails again fails the gate with "failed again alone", and the merge doesn't
+run the whole gate again (H832). A failed feature test runs once more by itself the same way (T218). A check that has
+needed a rerun in three merge gates goes to follow-ups. The gate's last lines before the verdict name each slow group it ran
+(over `GATE_SLOW_S`, default 30 s), how long it took and which changed files brought it in. When only tools, hooks, docs or
 top-level guides changed, the quick test and the gate skip viewport, worker and full tests and run parse plus the
 `tools-*` feature tests. `--full` or `GATE_FULL=1` forces every test and the recorded suites; the deep scenario runs there only when a changed
 file calls for it, as by day, and every night (`GATE_DEEP_ALL=1`, William 2026-12-17). Whenever every scenario

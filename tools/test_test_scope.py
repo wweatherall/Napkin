@@ -273,7 +273,7 @@ def build_repo(root):
 
 with tempfile.TemporaryDirectory() as tmp:
     build_repo(tmp)
-    sel = lambda *changed: test_scope.select_tests(tmp, list(changed))
+    sel = lambda *changed: {k: v for k, v in test_scope.select_tests(tmp, list(changed)).items() if k in ("tests", "unmapped", "deep")}
     check("select: a viewport .gd maps to the viewport tests",
           sel("viewport/other.gd")["tests"] == ["viewport/test_a.gd"] and not sel("viewport/other.gd")["unmapped"])
     check("select: a .uid maps like its .gd", sel("viewport/other.gd.uid")["tests"] == ["viewport/test_a.gd"])
@@ -324,6 +324,94 @@ with tempfile.TemporaryDirectory() as tmp:
           sel("viewport/line.gdshaderinc.uid")["tests"] == ["viewport/test_a.gd"] and not sel("viewport/line.gdshaderinc.uid")["unmapped"])
     check("select: an unmapped file is listed as unmapped and a tools file is not",
           sel("worker/lone.py", "tools/lanes.py", "docs/x.md")["unmapped"] == ["worker/lone.py"])
+
+
+# 5. A Python file whose code didn't change brings in no test (H832): comments, docstrings, names renamed together.
+BOARD = '''"""Boards."""
+GHOSTS = ("deleted", "empty")
+
+
+class Answers:
+    """What a row answers."""
+    __slots__ = ("ghosts", "step")
+
+    def __init__(self, *, ghosts, step):
+        self.ghosts = ghosts   # which slots leave a mark
+        self.step = step
+
+
+def marks(answers):
+    found = [g for g in GHOSTS if g == answers.ghosts]
+    return found
+'''
+ROWS = '''from board import Answers
+
+
+def make():
+    return Answers(ghosts="deleted", step=1)
+'''
+
+
+def same_code_case(changes, other="", board=BOARD):
+    """Commit board.py and rows.py (and other.py), apply changes {path: (old, new) or [(old, new), ...]}; whether
+    same_code keeps every changed file."""
+    with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTDIR")) as tmp:
+        for path, text in (("worker/board.py", board), ("worker/rows.py", ROWS), ("worker/other.py", other)):
+            (Path(tmp) / path).parent.mkdir(parents=True, exist_ok=True)
+            (Path(tmp) / path).write_text(text)
+        git(tmp, "init", "-q", "-b", "main")
+        git(tmp, "add", "-A")
+        git(tmp, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+        for path, pairs in changes.items():
+            target = Path(tmp) / path
+            for old, new in (pairs if isinstance(pairs, list) else [pairs]):
+                assert old in target.read_text(), old
+                target.write_text(target.read_text().replace(old, new))
+        changed = sorted(changes)
+        return test_scope.same_code(tmp, "HEAD", changed) == set(changed)
+
+
+check("same code: comments and docstrings only",
+      same_code_case({"worker/board.py": ("leave a mark", "leave an empty slot")})
+      and same_code_case({"worker/board.py": ('"""What a row answers."""', '"""What a row says."""')}))
+check("same code: a local name renamed", same_code_case({"worker/board.py": ("found", "kept")}))
+check("same code: an attribute, its slot and keyword renamed in both files that use it (H821)",
+      same_code_case({"worker/board.py": ("ghosts", "empty_marks"), "worker/rows.py": ("ghosts=", "empty_marks=")})
+      and same_code_case({"worker/board.py": ("GHOSTS", "EMPTY_MARKS")}))
+check("not same code: renamed in one file while another still reads it",
+      not same_code_case({"worker/board.py": ("ghosts", "empty_marks")}))
+check("not same code: another file reads the old name",
+      not same_code_case({"worker/board.py": ("GHOSTS", "EMPTY_MARKS")}, other="from board import GHOSTS\n"))
+LOCAL = {"worker/board.py": [("found = [", "kept = ["), ("return found\n", "return kept\n")]}
+check("not same code: a string holds the old name (getattr)",
+      not same_code_case(LOCAL, board=BOARD + '\n\ndef probe(a):\n    return getattr(a, "found", None)\n'))
+check("not same code: the new name was already in the file (a string)",
+      not same_code_case(LOCAL, board=BOARD + '\n\ndef probe(a):\n    return getattr(a, "kept", None)\n'))
+check("not same code: a function or class renamed", not same_code_case({"worker/board.py": ("def marks", "def slots")})
+      and not same_code_case({"worker/board.py": ("class Answers", "class Answer"), "worker/rows.py": ("Answers", "Answer")}))
+check("not same code: a name not defined here (FreeCAD's, or a builtin)",
+      not same_code_case({"worker/board.py": ("obj.Length", "obj.Size")}, board=BOARD + "\n\ndef width(obj):\n    return obj.Length\n"))
+check("not same code: renamed onto a name already there",
+      not same_code_case({"worker/board.py": ("found = [g for g in GHOSTS if g == answers.ghosts]\n    return found",
+                                              "found = [g for g in GHOSTS if g == answers.ghosts]\n    return answers")}))
+check("not same code: a value or a string changed", not same_code_case({"worker/board.py": ('"empty")', '"vacant")')})
+      and not same_code_case({"worker/rows.py": ("step=1", "step=2")}))
+check("not same code: a file that hands its names out keeps them",
+      not same_code_case(LOCAL, board=BOARD + "\n\ndef dump(a):\n    return vars(a)\n"))
+with tempfile.TemporaryDirectory(prefix="test-scope-", dir=os.environ.get("TESTDIR")) as tmp:
+    build_repo(tmp)
+    (Path(tmp) / "worker/known.py").write_text("def f(x):\n    width = x  # one\n    return width\n")
+    git(tmp, "init", "-q", "-b", "main")
+    git(tmp, "add", "-A")
+    git(tmp, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+    (Path(tmp) / "worker/known.py").write_text('def f(x):\n    """Says x."""\n    breadth = x  # two\n    return breadth\n')
+    sel = test_scope.select_tests(tmp, ["worker/known.py"], base="HEAD")
+    check("select: a worker file with the same code brings in no test, and says so",
+          sel["tests"] == [] and sel["same_code"] == ["worker/known.py"] and not sel["unmapped"], sel)
+    (Path(tmp) / "worker/known.py").write_text("def f(x):\n    return x + 1\n")
+    sel = test_scope.select_tests(tmp, ["worker/known.py"], base="HEAD")
+    check("select: a changed worker file names what it brought in",
+          sel["why"].get("worker/test_known.py") == ["worker/known.py"] and sel["same_code"] == [], sel)
 
 
 print(f"TEST SCOPE TESTS: {sum(RESULTS)} passed, {len(RESULTS) - sum(RESULTS)} failed")

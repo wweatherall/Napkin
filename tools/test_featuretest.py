@@ -217,7 +217,7 @@ with tempfile.TemporaryDirectory(prefix="dense-featuretest-", dir=os.environ.get
     check("quick test: an unrelated change runs the dense set only", rc == 0
           and "worker-plain " in out and "worker-scenario-1 " in out and "worker-scenario-2 " in out
           and "--lane 2/2 --dense" in out and "worker-drawing_ids " not in out, out)
-    (base / "worker/drawing.py").write_text("# edited\n")
+    (base / "worker/drawing.py").write_text("DIM = 1  # edited: a comment alone is the same code (H832)\n")
     rc, out = run(script, "--dense", "--list")
     check("quick test: a change to worker/drawing.py runs test_drawing_* too",
           rc == 0 and "worker-drawing_ids " in out, out)

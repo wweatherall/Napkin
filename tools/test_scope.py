@@ -6,6 +6,7 @@ Prints `tools` or `full` on the first line, followed by the files that decided i
 (one per line). Falls back to `full` whenever unsure (no base, a detached HEAD without GATE_BASE,
 git failure, or no changed files).
 """
+import ast
 import fnmatch
 import json
 import os
@@ -101,8 +102,8 @@ def _is_worktree(root):
     return d != c
 
 
-def changed_files(root):
-    """Return list of changed file paths, or None if git state cannot be determined.
+def base_ref(root):
+    """The commit a change is measured from, or None if git state cannot be determined.
     A batch merge commits each job before its one gate, on a detached worktree (H713), so nothing there says what
     changed: it names the commit it started from in GATE_BASE, which wins wherever this repo holds that commit
     (a test's own temporary repo doesn't)."""
@@ -111,17 +112,23 @@ def changed_files(root):
         return None
     named = os.environ.get("GATE_BASE")
     if named and _git(root, "cat-file", "-e", named + "^{commit}").returncode == 0:
-        ref = named
-    elif wt:
+        return named
+    if wt:
         head_ref = _git(root, "symbolic-ref", "-q", "HEAD")
         if head_ref.returncode != 0:
             return None
         base = _git(root, "merge-base", "HEAD", "main")
         if base.returncode != 0 or not base.stdout.strip():
             return None
-        ref = base.stdout.strip()
-    else:
-        ref = "HEAD"
+        return base.stdout.strip()
+    return "HEAD"
+
+
+def changed_files(root, ref=None):
+    """Return list of changed file paths since ref (default base_ref), or None if git state cannot be determined."""
+    ref = ref or base_ref(root)
+    if ref is None:
+        return None
     diff = _git(root, "diff", "--name-only", "--no-renames", "-z", ref)
     untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
     if diff.returncode != 0 or untracked.returncode != 0:
@@ -228,7 +235,119 @@ def untraced_worker_tests(root, coverage):
     return found
 
 
-def select_tests(root=".", changed=None):
+# ---------------- a Python file whose code didn't change (H832) ----------------
+# Its comments, docstrings or names changed, nothing else, so it brings in no test. A name counts as renamed only when
+# every use of it in the changed files moved together, the changed files define it (an assignment, a parameter,
+# `self.<name> =`, a `__slots__` entry), and no other Python file, and no string in the changed files, holds the old
+# or the new name (probes and docs aside). A function or class keeps its name: something may find it by a pattern (model.py loads every
+# *Actions class). A file that hands its names to the outside (a dataclass, `__dict__`, `vars()`) keeps them too.
+NAMES_LEAVE = re.compile(r"\b(?:dataclass|asdict|_asdict|namedtuple|NamedTuple|__dict__|vars|locals|globals|pickle)\b")
+WORD = r"(?<![\w]){}(?![\w])"
+
+
+def _strip_docstrings(tree):
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                node.body = node.body[1:] or [ast.Pass()]
+
+
+def code_shape(text):
+    """(the tree with every renamable name blanked, as text; the names in order; the names it defines; its strings),
+    or None when it doesn't parse. Docstrings are left out unless the file reads `__doc__`."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    if "__doc__" not in text:
+        _strip_docstrings(tree)
+    slots = set()
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__slots__" for t in node.targets)
+                and isinstance(node.value, (ast.Tuple, ast.List))):
+            slots |= {id(e) for e in node.value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+    names, defined, strings = [], set(), set()
+
+    def take(node, field, defines=False):
+        value = getattr(node, field)
+        if isinstance(value, str):
+            names.append(value)
+            if defines:
+                defined.add(value)
+            setattr(node, field, "_")
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            take(node, "id", isinstance(node.ctx, (ast.Store, ast.Del)))
+        elif isinstance(node, ast.Attribute):
+            on_self = isinstance(node.value, ast.Name) and node.value.id in ("self", "cls")
+            take(node, "attr", on_self and isinstance(node.ctx, ast.Store))
+        elif isinstance(node, ast.arg):
+            take(node, "arg", True)
+        elif isinstance(node, ast.keyword):
+            take(node, "arg")
+        elif isinstance(node, ast.alias):
+            take(node, "asname", True)
+        elif isinstance(node, ast.ExceptHandler):
+            take(node, "name", True)
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if id(node) in slots:
+                take(node, "value", True)
+            else:
+                strings.add(node.value)
+    return ast.dump(tree, include_attributes=False), names, defined, strings
+
+
+def same_code(root, ref, changed):
+    """The changed Python files whose code is the same as at ref but for comments, docstrings and names renamed
+    together (see above). Empty when unsure."""
+    old, new = {}, {}
+    for path in changed:
+        if not path.endswith(".py") or not os.path.isfile(os.path.join(root, path)):
+            continue
+        before = _git(root, "show", f"{ref}:{path}")
+        if before.returncode != 0:
+            continue
+        with open(os.path.join(root, path), errors="replace") as handle:
+            after = handle.read()
+        a, b = code_shape(before.stdout), code_shape(after)
+        if a and b and a[0] == b[0]:
+            old[path], new[path] = (before.stdout, a), (after, b)
+    renamed, back = {}, {}
+    for path in old:
+        for o, n in zip(old[path][1][1], new[path][1][1]):
+            if renamed.setdefault(o, n) != n or back.setdefault(n, o) != o:
+                return set()   # one name became two, or two became one: not a rename
+    renamed = {o: n for o, n in renamed.items() if o != n}
+    if not renamed:
+        return set(old)
+    same = set(old)
+    if any(NAMES_LEAVE.search(old[p][0]) for p in same):
+        return set()
+    defined = set().union(*(old[p][1][2] for p in same))
+    strings = " ".join(set().union(*(new[p][1][3] for p in same)))
+    old_text = "\n".join(old[p][0] for p in same)
+    others = []
+    listed = _git(root, "ls-files", "-co", "--exclude-standard", "-z", "--", "*.py")
+    for path in sorted(set(listed.stdout.split("\0")) - {""} - same):
+        if path.startswith(TOOLS_DIRS):   # probes and docs: nothing runs them with the app
+            continue
+        try:
+            with open(os.path.join(root, path), errors="replace") as handle:
+                others.append(handle.read())
+        except OSError:
+            continue
+    others = "\n".join(others)
+    for o, n in renamed.items():
+        if (o not in defined or re.search(WORD.format(re.escape(o)), strings)
+                or re.search(WORD.format(re.escape(n)), old_text)
+                or re.search(WORD.format(re.escape(o)), others) or re.search(WORD.format(re.escape(n)), others)):
+            return set()
+    return same
+
+
+def select_tests(root=".", changed=None, base=None):
     """The one changed-files -> tests mapping for gate.sh and featuretest.sh (H512).
 
     Returns {"tests": sorted test files, "unmapped": sorted changed files no test covers, "deep": bool}.
@@ -240,10 +359,13 @@ def select_tests(root=".", changed=None):
     inventory = _load_json(root, "test_inventory")
     coverage = _load_json(root, "test_coverage")
     if changed is None:
-        changed = changed_files(root)
+        base = base or base_ref(root)
+        changed = changed_files(root, base) if base else None
     if changed is None:
         raise ValueError("changed files could not be determined")
     changed = [c.replace("\\", "/").removeprefix("./") for c in changed]
+    unchanged = same_code(root, base, changed) if base else set()
+    changed = [c for c in changed if c not in unchanged]
     tests = {e["file"] for e in inventory["files"] if e["suite"] != "viewport-quick"}
     by_file = {path: {path} for path in tests}
     for entry in coverage["files"]:
@@ -308,14 +430,19 @@ def select_tests(root=".", changed=None):
             readers = data_readers(root, source, tests)
             if readers is not None:
                 by_file[source] = readers
-    covering = set()
+    why = {}   # test -> the changed files that brought it in (the gate's last lines, H832)
     for source in changed:
-        covering.update(by_file.get(source, ()))
-    if any(p.startswith("worker/") and p.endswith(".py") and not p.startswith(("worker/test_", "worker/scenario/")) for p in changed):
-        covering |= untraced_worker_tests(root, coverage)
+        for test in by_file.get(source, ()):
+            why.setdefault(test, []).append(source)
+    worker_changed = [p for p in changed if p.startswith("worker/") and p.endswith(".py")
+                      and not p.startswith(("worker/test_", "worker/scenario/"))]
+    if worker_changed:
+        for test in untraced_worker_tests(root, coverage):
+            why.setdefault(test, []).append(f"{worker_changed[0]} (untraced: any worker change)")
     unmapped = sorted(p for p in changed if p not in by_file and not is_tools_file(p))
     # P116: by day the deep save checks run only for a save or undo file; the night runs them always.
-    return {"tests": sorted(covering), "unmapped": unmapped, "deep": needs_deep_scenario(changed)}
+    return {"tests": sorted(why), "unmapped": unmapped, "deep": needs_deep_scenario(changed),
+            "why": {test: sorted(files) for test, files in sorted(why.items())}, "same_code": sorted(unchanged)}
 
 
 def main(argv=None):

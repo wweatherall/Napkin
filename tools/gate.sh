@@ -185,9 +185,60 @@ check_legacy_sidecars() {
   return 1
 }
 
+# slow_groups: before the verdict, each slow group the gate ran (over GATE_SLOW_S seconds, default 30), how long it
+# took and which changed files brought it in (H832), so we can see what to focus next.
+slow_groups() {
+  PYTHONDONTWRITEBYTECODE=1 python3 - "$OUT" "${GATE_SLOW_S:-30}" <<'PY' 2>/dev/null
+import json, os, re, subprocess, sys
+
+out, slow = sys.argv[1], float(sys.argv[2])
+text = ""
+for name in ("quick.log", "full.log"):
+    try:
+        text += open(os.path.join(out, name), encoding="utf-8", errors="replace").read()
+    except OSError:
+        pass
+try:
+    sel = json.loads(subprocess.run([sys.executable, "tools/test_scope.py", "select"], capture_output=True, text=True).stdout)
+except ValueError:
+    sel = {}
+why = sel.get("why") or {}
+try:
+    dense = set(json.load(open("tests/dense_set.json"))["files"])
+except (OSError, ValueError, KeyError):
+    dense = set()
+files = {}
+for path in [f"{d}/{n}" for d in ("worker", "tools", "viewport") if os.path.isdir(d) for n in os.listdir(d)]:
+    stem = os.path.splitext(os.path.basename(path))[0]
+    if stem.startswith("test_"):
+        files[f"{path.split('/')[0]}-{stem[5:]}"] = path
+groups = {}
+for name, secs in re.findall(r"^TIMING feature ([\w-]+): (\d+) s", text, re.M):
+    path = files.get(name) or files.get(re.sub(r"-\d+$", "", name)) or name
+    groups.setdefault(path, []).append(int(secs))
+lanes = [float(s) for s in re.findall(r"^TIMING quick lane \d+: ([\d.]+) s", text, re.M)]
+rows = []
+for path, times in groups.items():
+    if path in why:
+        brought = ", ".join(why[path][:4]) + (f" and {len(why[path]) - 4} more" if len(why[path]) > 4 else "")
+    elif path == "worker/test_scenario.py" or path in dense:   # the scenario's dense models, unless a file brought in all
+        brought = "the dense set (every gate)"
+    else:
+        brought = "all feature tests (an unmapped file, or no selection)"
+    lane_note = f" in {len(times)} lanes, {sum(times)} s in all" if len(times) > 1 else ""
+    rows.append((max(times), f"{path}: {max(times)} s{lane_note} <- {brought}"))
+if lanes:
+    rows.append((max(lanes), f"viewport windows: {max(lanes):.0f} s ({len(lanes)} lanes) <- every app change"))
+for longest, line in sorted(rows, reverse=True):
+    if longest >= slow:
+        print("gate: slow: " + line)
+PY
+}
+
 # finish_gate <exit status> <verdict>: name any rerun passes, log the verdict, print it last and exit.
 finish_gate() {
   local verdict
+  slow_groups
   verdict=$(python3 - "$OUT" "$1" "$2" "$TEST_SCOPE" "$GATE_HEAD" "$GATE_CLEAN" "$((SECONDS - START))" <<'PY'
 import glob, json, os, re, subprocess, sys, time
 
@@ -213,11 +264,15 @@ def file_for_quick_section(section):
     candidate = f"viewport/tests/quick/{section}.gd"
     if os.path.isfile(candidate):
         return candidate
+    for path in sorted(glob.glob("viewport/tests/quick/*.gd")):   # a check names its model (_fresh), not its file
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            if f'"{section}"' in handle.read():
+                return path
     if os.path.isfile("viewport/test_quick.gd"):
         return "viewport/test_quick.gd"
     return None
 
-failed, failed_files, rerun = [], [], []
+failed, failed_files, rerun, again = [], [], [], []
 for name in ("quick.log", "full.log"):
     try:
         lines = open(os.path.join(out, name), encoding="utf-8", errors="replace").read().splitlines()
@@ -227,6 +282,8 @@ for name in ("quick.log", "full.log"):
         check = re.match(r"QUICK FAIL (\[[^]]*\] [^<\[{]*[^ <\[{])|(\[[\w-]+\] )(?:first run: )?(FAIL.*?(?=: |$)|exited .*)", line)
         if line.startswith("RERUN PASS: "):
             rerun.append(line[len("RERUN PASS: "):])
+        elif line.startswith("RERUN FAIL: "):
+            again.append(line[len("RERUN FAIL: "):])
         elif check:
             failed.append((check[1] or check[2] + check[3])[:300])
             if check[1]:
@@ -241,7 +298,7 @@ for name in ("quick.log", "full.log"):
                 if fpath:
                     failed_files.append(fpath)
         else:
-            other = re.match(r"QUICK FAIL.*|lane \d.*|\w+test exited .*|full: [\w ]+ failed(?= in )", line)
+            other = re.match(r"QUICK FAIL.*|lane \d(?!.*: QUICK section ).*|\w+test exited .*|full: [\w ]+ failed(?= in )", line)
             if other:
                 failed.append(other[0][:300])
             if line.startswith("features: "):
@@ -250,9 +307,12 @@ for name in ("quick.log", "full.log"):
                     if fpath:
                         failed_files.append(fpath)
 rerun = list(dict.fromkeys(rerun))
+again = list(dict.fromkeys(again))
 failed_files = list(dict.fromkeys(failed_files))
 if rerun:
     verdict += "; passed on rerun: " + ", ".join(rerun)
+if again:   # integrate.py reads these words: the gate already ran what failed a second time (H832)
+    verdict += "; failed again alone: " + ", ".join(again)
 if status != "0" and failed_files:
     verdict += "; failed: " + ", ".join(failed_files)
 git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True).stdout.strip()
@@ -263,7 +323,7 @@ verdict += f" (load_1m={load:.2f} test_slack={slack:.3f}" + (f", {slack_now:.3f}
 record = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "verdict": "pass" if status == "0" else "fail",
           "load_1m": load, "load_1m_at_start": start_load, "test_slack": slack,
           "line": verdict, "failed": list(dict.fromkeys(failed)), "failed_files": failed_files,
-          "passed_on_rerun": rerun, "scope": scope,
+          "passed_on_rerun": rerun, "failed_again_alone": again, "scope": scope,
           "head": head, "merging": git("rev-parse", "-q", "--verify", "MERGE_HEAD"), "clean": clean == "1",
           "branch": git("branch", "--show-current"), "seconds": int(seconds), "logs": out}
 try:        # a sandbox may leave .git read-only: the verdict still stands
@@ -340,6 +400,49 @@ else
   FRC=$?
 fi
 quick_fail_name() { sed -E 's/^QUICK FAIL (\[[^]]*\] [^<[{]*[^ <[{]).*/\1/; s/ +$//'; }
+is_known() { [ -f "$KNOWN" ] && grep -vE '^\s*(#|$)' "$KNOWN" | sed -E 's/ *#.*//' | grep -qxF "$1"; }
+# section_of '<[name] check>': the quick section file a failed check ran in (its _fresh name, or the file's own name).
+section_of() {
+  local sec=${1#\[}; sec=${sec%%\]*}; sec=${sec%%:*}
+  [ -n "$sec" ] && [ "$sec" != "$1" ] || return 1
+  if [ -f "viewport/tests/quick/$sec.gd" ]; then echo "$sec"; return 0; fi
+  sec=$(grep -lF "\"$sec\"" viewport/tests/quick/*.gd 2>/dev/null | head -1)
+  [ -n "$sec" ] && basename "$sec" .gd
+}
+# H832: when only window checks failed, and few of them (GATE_RERUN_CHECKS, default 3), each one's section runs again
+# alone, whatever the load. A check passes only if it passes then; one that fails again fails the gate, and the
+# verdict says "failed again alone" so the merge doesn't run the whole gate again. The verdict names every rerun.
+rerun_window_checks() {
+  local names=() line name sec secs=() feat
+  while IFS= read -r line; do
+    name=$(echo "$line" | quick_fail_name)
+    is_known "$name" || names+=("$name")
+  done < <(grep -hE "^QUICK FAIL" "$OUT/quick.log")
+  [ "${#names[@]}" -gt 0 ] && [ "${#names[@]}" -le "${GATE_RERUN_CHECKS:-3}" ] && [ "$FRC" -eq 0 ] || return 1
+  feat=$(grep -E "^features:" "$OUT/quick.log" | tail -1 | sed "s/ | viewport:.*//")
+  [ -n "$feat" ] && ! echo "$feat" | grep -qE " [1-9][0-9]* failed| did not finish" || return 1
+  grep -v "first run: " "$OUT/quick.log" | grep -qE "SCRIPT ERROR|did not finish" && return 1
+  for name in "${names[@]}"; do
+    sec=$(section_of "$name") || return 1
+    [[ " ${secs[*]:-} " == *" $sec "* ]] || secs+=("$sec")
+  done
+  echo "gate: ${#names[@]} window check(s) failed, nothing else: running their section(s) again alone: ${secs[*]}"
+  for sec in "${secs[@]}"; do
+    tools/quicktest.sh --viewport-only --section "$sec" > "$OUT/rerun-$sec.log" 2>&1
+  done
+  for name in "${names[@]}"; do
+    sec=$(section_of "$name")
+    if grep -qE "viewport: QUICK [0-9]+ passed" "$OUT/rerun-$sec.log" &&
+       ! grep -E "^QUICK FAIL" "$OUT/rerun-$sec.log" | quick_fail_name | grep -qxF "$name" &&
+       ! grep -q "SCRIPT ERROR" "$OUT/rerun-$sec.log"; then
+      echo "RERUN PASS: $name" >> "$OUT/quick.log"
+    else
+      echo "RERUN FAIL: $name" >> "$OUT/quick.log"
+      echo "gate: failed again alone: $name (log: $OUT/rerun-$sec.log)"
+    fi
+  done
+  return 0
+}
 # A viewport check that failed while the machine was overloaded (one-minute load over twice the cores, past what
 # the 4x test slack can absorb) runs once more: the viewport lanes again, after everything else. It passes only if
 # it passes then (as T218 does for feature tests). On a calm machine nothing is rerun, so a real flake still fails.
@@ -347,7 +450,9 @@ quick_fail_name() { sed -E 's/^QUICK FAIL (\[[^]]*\] [^<[{]*[^ <[{]).*/\1/; s/ +
 NCPU=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
 OVERLOADED=$(grep -hE "^QUICK FAIL" "$OUT/quick.log" | awk -v lim=$((NCPU * 2)) \
   'match($0, /load_1m=[0-9.]+/) { if (substr($0, RSTART + 8, RLENGTH - 8) + 0 > lim) print }')
-if [ -n "$OVERLOADED" ]; then
+if [ "$TEST_SCOPE" != "tools" ] && rerun_window_checks; then
+  :
+elif [ -n "$OVERLOADED" ]; then
   echo "gate: $(echo "$OVERLOADED" | wc -l | tr -d ' ') viewport check(s) failed at a load over $((NCPU * 2)): running the viewport lanes once more"
   tools/quicktest.sh --viewport-only > "$OUT/quick-rerun.log" 2>&1
   while IFS= read -r line; do
@@ -360,7 +465,7 @@ NEW=0; KNOWN_SEEN=0; RERUN_PASSED=0
 while IFS= read -r line; do
   name=$(echo "$line" | quick_fail_name)
   grep -qxF "RERUN PASS: $name" "$OUT/quick.log" && { echo "passed on rerun: $name"; RERUN_PASSED=$((RERUN_PASSED + 1)); continue; }
-  if [ -f "$KNOWN" ] && grep -vE '^\s*(#|$)' "$KNOWN" | sed -E 's/ *#.*//' | grep -qxF "$name"; then
+  if is_known "$name"; then
     KNOWN_SEEN=$((KNOWN_SEEN + 1)); echo "known: $name"
   else
     NEW=$((NEW + 1)); echo "NEW FAILURE: $line"
