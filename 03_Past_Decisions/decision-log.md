@@ -560,6 +560,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T612 | Put a ball on a ball: snap to it, sink it, and have it follow (the stacking toy, 25 Dec) | On the board (H861) |
 | T613 | A step brought back from a side branch, and its menu (the stacking toy, 25 Dec) | On the board (H862) |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
+| T615 | Edit the outline again: a spun piece's centre line stays as the way back into its drawi... | On the board (H864) |
 
 ## Tunables
 
