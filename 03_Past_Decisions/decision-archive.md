@@ -661,6 +661,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T587 | Suspected faults the efficiency review found by reading: prove or clear each one, and f... | Done |
 | T589 | One table of commands that menus, toolbar, right-click and keys read (William, 2026-12-24) | Done |
 | T590 | Each tool says what it is doing: the values it takes now, and its last action (William,... | Done |
+| T591 | One place decides how a board looks and whether it can be clicked (William, 2026-12-24) | Done |
 | T594 | The follower, step 0: Untie works on every link it is offered for, every link has a nam... | Done |
 | T595 | Fixes to our own tools from the worker feedback digest (H816) and H812's follow-ups | Done |
 
