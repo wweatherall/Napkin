@@ -39,7 +39,7 @@ One subject per decision; the Decisions column is generated.
 |---|---|---|
 | Product | What Shop Sketch is for and the feel it aims at. | I01, I134, P04, P51 |
 | Architecture | The processes, the worker link, the app and the code's main boundaries. | A02, A03, A06, A08, A09, A27, A29, A30, A31, A33b, A34, A35, A40, A54, A59, W13 |
-| Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, A60, A62, A63, A64, A65, A66, A67, A68, A69, A70, A71, A74, A75, A76, I38, I42, I54, I55, I78, U01, U02, U03, U04, U06, U07, U08, U09, U10 |
+| Files, saving and undo | The .FCStd model and its journal, saving, opening, undo and redo. | A21, A23, A25, A28, A36, A39, A41, A43, A44, A45, A47, A48, A60, A62, A63, A64, A65, A66, A67, A68, A69, A70, A71, A74, A75, A76, A77, I38, I42, I54, I55, I78, U01, U02, U03, U04, U06, U07, U08, U09, U10 |
 | Drawing tools | Rectangle, Circle, Line: how a drawing gesture starts, follows and ends. | A51, A58, A61, A73, I02, I09, I11, I43, I44, I49, I50, I51, I58, I60, I61, I64, I65, I71, I73, I81, I88, I89, I90, I92, I93, I94, I95, I98, I105, I118, I119, I122, I128, I129, I131, I132, I137, I144, I145, I146 |
 | Push/Pull | Extruding, cutting, and fitting a board's end to another board. | I05, I08, I23, I24, I34, I40, I41, I45, I56, I74, I75, I76, I77, I110, I111, I117, I123, I125, I126, I147, I150, I153, I155 |
 | Move, copies and arrays | Move, linked copies, arrays, mirrors, components and assemblies. | A10, A11b, A26, A52, A55, A56, A57, I10, I13b, I14, I15, I16, I17, I20, I21, I25, I28, I32, I46, I52, I53, I66, I69, I80, I82, I83, I84, I100, I101, I102, I103, I107, I115, I116, I121, I124, I133, I135, I136, I138, I139, I140, I141, I142 |
@@ -138,6 +138,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | A74 | When Napkin and FreeCAD have both changed a model since FreeCAD opened it, Napkin keeps... | Active |
 | A75 | An Assembly's part files are written a few seconds after you pause, after the model its... | Active |
 | A76 | model.glb is no longer written when a model saves; it is made when something asks for i... | Active |
+| A77 | Napkin doesn't carry code for files an older Napkin saved: a change of format may break... | Active |
 | I38 | Redo: Edit > Redo, ⇧⌘Z or the toolbar button; linear until U01 (a new action ends it). | Active |
 | I42 | A board's name in FreeCAD's tree is 'Board 3' for b3 (copies, mirrors and made-unique b... | Active |
 | I54 | When a save fails, the save indicator says "Couldn't save: <reason>" (in Saved's place,... | Active |
