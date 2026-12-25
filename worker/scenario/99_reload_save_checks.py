@@ -51,7 +51,7 @@ def edited_older_save(ctx):
         ctx.check("reload closes the superseded live document", old_doc not in App.listDocuments())
         ctx.check("reload keeps the revision counter when FreeCAD saved an older revision", s.rev == 2, s.rev)
         ctx.check("reload takes its display units from FreeCAD's save", s.units == "in-frac:1/16", s.units)
-        ctx.check("reload forgets the autosave rebuild points for the previous document", not s._autosaves)
+        ctx.check("reload forgets the session restore points for the previous document", not s.session_restore_points())
         ctx.check("reload uses the file's revision as the only fallback history",
                   set(s.rev_ops) == {1} and [e["op"] for e in s.rev_ops[1]] == kept)
         board = snap(s)["boards"]["b1"]
@@ -76,8 +76,8 @@ def edited_older_save(ctx):
         with zipfile.ZipFile(path) as model_file:
             floor_bytes = (model_file.read("NapkinFloor.FCStd")
                            if "NapkinFloor.FCStd" in model_file.namelist() else None)
-        ctx.check("the next save embeds the floor snapshot of FreeCAD's edit",
-                  floor_bytes is not None and s.floor_copy == {"sha256": sha256_bytes(floor_bytes), "ops": len(kept)})
+        ctx.check("the next save embeds the wall restore point of FreeCAD's edit",
+                  floor_bytes is not None and s._wall_record() == {"sha256": sha256_bytes(floor_bytes), "ops": len(kept)})
         saved = read_journal(path)
         dropped = saved["dropped"]
         ctx.check("actions missing from FreeCAD's save are a branch of the history, off the floor (H640), not a dropped list",

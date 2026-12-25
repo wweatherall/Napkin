@@ -1,8 +1,8 @@
 """The connection loop: one worker serving every window (W13), and the one-off replay (main).
 
 Select-based multi-client loop executing geometry serially; single-window ownership by absolute path; `WATCH_S`
-(0.25 s, override `SERVE_WATCH_S`) outside-save stat watch; `save_pending` (0.25 s quiet, override
-`SERVE_IDLE_SAVE_S`, skips held or failed models); `SERVE_PORT=0` / `SERVE_PORT_FILE`; `SERVE_IDLE_EXIT`;
+(0.25 s, override `SERVE_WATCH_S`) FreeCAD-save stat watch; `save_pending` (0.25 s quiet, override
+`SERVE_IDLE_SAVE_S`, skips models waiting on FreeCAD's save or failed saves); `SERVE_PORT=0` / `SERVE_PORT_FILE`; `SERVE_IDLE_EXIT`;
 `SERVE_STATUS_FILE=1` and `SERVE_BOARDS_FILE=1` (suite comparison). Self-checking saves (H281): the newest save of
 each model is reopened by save_check.py in its own background process once the person has paused
 `SERVE_SAVE_CHECK_IDLE_S` (20 s) and the 1-minute load is below `SERVE_SAVE_CHECK_LOAD` (0.5) of the cores; any
@@ -139,8 +139,8 @@ class Worker:
         self.PROJECT_SAVE_S = float(os.environ.get("SERVE_PROJECT_SAVE_S") or "5")  # tunable [PROJECT_SAVE_S]: Seconds of quiet before an Assembly project writes its part files and Assembly after saving its model. (A64, H815)
         self.MAX_UNSAVED_S = float(os.environ.get("SERVE_MAX_UNSAVED_S") or "5")  # tunable: longest a model's unsaved work waits for a quiet moment across all windows before the worker saves it anyway (G09, H513)
         self.WATCH_S = float(os.environ.get("SERVE_WATCH_S") or "0.25")  # tunable [WATCH_S]: How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. (A36)
-        self.held = {}            # model path -> the outside save it waits on: {"rev", "since"} (nothing saves over it)
-        self.settling = {}        # model path -> the changed file's (mtime, size) last look: it must hold still one look
+        self.freecad_saves = {}   # model path -> FreeCAD's save waiting for the window's choice (nothing saves over it)
+        self.settling = {}        # model path -> changed file's (mtime, size) last look: must hold still one look
         self.idle_exit = float(os.environ.get("SERVE_IDLE_EXIT") or "0")  # tunable: Seconds to stay alive after the last client leaves. Zero disables the timer. (W13)
         self.me = worker_identity()
         self.clock = {"active": time.monotonic(), "alone": None}
@@ -166,24 +166,24 @@ class Worker:
         conn = self.owners.get(path)
         return conn if conn in self.clients else None
 
-    def hold(self, path, sess):
+    def note_freecad_save(self, path, sess):
         """FreeCAD saved this model: nothing saves over it until its window says what to do (A36)."""
         info = sess.freecad_save_info()
         is_fc = info is not None
         branch = bool(info and (info["drawings_only"] or not info["unchanged"] or path in self.to_save))
-        self.held[path] = {"rev": file_rev(path), "since": time.monotonic(), "freecad": is_fc, "branch": branch}
+        self.freecad_saves[path] = {"rev": file_rev(path), "since": time.monotonic(), "freecad": is_fc, "branch": branch}
         self.settling.pop(path, None)
-        print(f"WORKER outside save of {os.path.basename(path)} (rev {self.held[path]['rev']}): held, "
+        print(f"WORKER FreeCAD save of {os.path.basename(path)} (rev {self.freecad_saves[path]['rev']}): waiting, "
               f"{'with' if path in self.to_save else 'no'} unsaved actions", flush=True)
         if self.owned(path):
             self.send(self.owners[path], {"ok": True, "cmd": "outside_save", "model": path,
-                                          "rev": self.held[path]["rev"], "unsaved": path in self.to_save,
+                                          "rev": self.freecad_saves[path]["rev"], "unsaved": path in self.to_save,
                                           "freecad": is_fc, "branch": branch})
 
-    def outside(self, path, sess, settle=True):
+    def check_freecad_save(self, path, sess, settle=True):
         """Has FreeCAD saved this model? settle: only once the file has held still for one look (the timer);
         without, at once (just before a save of ours)."""
-        if path in self.held:
+        if path in self.freecad_saves:
             return True
         sig = sess.outside_sig()
         if sig is None:
@@ -195,14 +195,14 @@ class Worker:
         if sess.same_bytes(sig):
             self.settling.pop(path, None)
             return False
-        self.hold(path, sess)
+        self.note_freecad_save(path, sess)
         return True
 
     def watch(self):
         for path in list(self.owners):
             if path in self.sessions and self.owned(path):
                 try:                                # one unreadable file mustn't stop the worker for every window
-                    self.outside(path, self.sessions[path])
+                    self.check_freecad_save(path, self.sessions[path])
                 except Exception as e:
                     print(f"WORKER couldn't look at {os.path.basename(path)}: {type(e).__name__}: {e}", flush=True)
 
@@ -212,8 +212,8 @@ class Worker:
         aside = sess.copy_outside_aside() if sig is not None else None
         if sess.disk_sig() != sig:
             raise OpError("FreeCAD's file changed while it was being copied")
-        sess.clear_autosaves()
-        self.held.pop(path, None)
+        sess.drop_session_restore_points()
+        self.freecad_saves.pop(path, None)
         sess.file_sig = sig                         # seen: the save that follows writes over it, once
         if aside is not None:
             print(f"WORKER kept both: FreeCAD's save of {os.path.basename(path)} copied aside as "
@@ -237,12 +237,12 @@ class Worker:
                 continue
             aside = None
             started = time.perf_counter()
-            try:                                    # the outside check reads the file too: its failure is a save's
+            try:                                    # the FreeCAD-save check reads the file too: its failure is a save's
                 recorded_native = False
-                if self.outside(path, sess, settle=False):
+                if self.check_freecad_save(path, sess, settle=False):
                     if not retry:
                         continue
-                    notice = self.held[path]
+                    notice = self.freecad_saves[path]
                     if notice.get("freecad") and sess.plans_page() is not None:
                         if not notice.get("recorded") or sess.outside_sig():
                             notice["recorded"] = sess.record_freecad_save(od)
@@ -253,7 +253,7 @@ class Worker:
                     sess.save(od, keep_token=tokens.get(path))
                 save_ms = round((time.perf_counter() - started) * 1000, 1)
                 if path not in self.owners:
-                    sess.clear_autosaves()
+                    sess.drop_session_restore_points()
             except Exception as e:
                 err = f"{type(e).__name__}: {e}"
                 print(f"WORKER save failed: {err}", flush=True)
@@ -287,7 +287,7 @@ class Worker:
                 continue
             if not force and (now < due or path in self.project_failed):
                 continue
-            if path in self.to_save or path in self.held:
+            if path in self.to_save or path in self.freecad_saves:
                 continue
             sess = self.sessions.get(path)
             if sess is None or sess.doc is None or project_files.project_folder(path) is None:
@@ -333,7 +333,7 @@ class Worker:
             return
         path, saved = next(iter(self.unchecked.items()))
         sess = self.sessions.get(path)
-        if (sess is None or sess.doc is None or sess.dirty or path in self.held or sess.rev != saved["rev"]
+        if (sess is None or sess.doc is None or sess.dirty or path in self.freecad_saves or sess.rev != saved["rev"]
                 or sess.file_sha != saved["sha256"]):
             self.unchecked.pop(path)        # the document isn't the saved one any more: a newer save, or a reload
             return
@@ -376,7 +376,7 @@ class Worker:
         self.stop_check()
         if self.unchecked.get(path, {}).get("rev") == rev:
             self.unchecked.pop(path)
-        if path in self.held:               # FreeCAD saved it meanwhile: that's the outside save's business (A36)
+        if path in self.freecad_saves:      # FreeCAD saved it meanwhile: handled as FreeCAD's save (A36)
             return
         diffs = res.get("differences", [])
         print(f"WORKER save check of {os.path.basename(path)} rev {rev}: "
@@ -399,7 +399,7 @@ class Worker:
             project_files.forget(path)
             self.project_pending.pop(path, None)
             self.project_failed.discard(path)
-            self.held.pop(path, None)               # opened afresh from the file on disk: nothing left to wait on
+            self.freecad_saves.pop(path, None)      # opened afresh from the file on disk: nothing left to wait on
             self.settling.pop(path, None)
         if path not in self.sessions:
             self.sessions[path] = Session(path, fresh=fresh, outside_reload=outside_reload)
@@ -414,15 +414,15 @@ class Worker:
     def let_go(self, conn, paths):
         for path in paths:
             sess = self.sessions.get(path)
-            if (sess and sess.plans_page() is not None and self.outside(path, sess, settle=False)
-                    and self.held[path].get("freecad")):
+            if (sess and sess.plans_page() is not None and self.check_freecad_save(path, sess, settle=False)
+                    and self.freecad_saves[path].get("freecad")):
                 self.to_save.setdefault(path, (sess, None))
         saves = self.save_pending(set(paths))       # whatever it changed is saved before anyone else can open it
         self.write_projects(set(paths), force=True)
         for p in paths:
             if p in self.sessions:
-                self.sessions[p].clear_autosaves()
-            self.held.pop(p, None)                  # nothing of ours unsaved: FreeCAD's file stays, opened as external
+                self.sessions[p].drop_session_restore_points()
+            self.freecad_saves.pop(p, None)         # nothing of ours unsaved: FreeCAD's file stays for the next open
             self.clients[conn]["models"].discard(p)
             if self.owners.get(p) is conn:
                 self.owners.pop(p)
@@ -565,7 +565,7 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
         if resumed:
             raise ValueError("The worker restarted before it could record the two open versions")
         s = w.session_for(path, outside_reload=True)
-        recorded = w.held.get(path, {}).get("recorded")
+        recorded = w.freecad_saves.get(path, {}).get("recorded")
         if recorded and s.outside_sig() is None and (recorded.get("plans_merged") or "merge_kind" in recorded):
             info = dict(recorded)
             info["boards"], _ = s.export(outdir, write_boards=write_boards)
@@ -575,7 +575,7 @@ def on_reload(w, conn, req, t0):            # take FreeCAD's save as the model (
         s = w.session_for(path, outside_reload=True)
         info = s.reload_outside(outdir, previous_boards=req.get("previous_boards") if resumed else None,
                                 write_boards=write_boards)
-    w.held.pop(path, None)
+    w.freecad_saves.pop(path, None)
     w.settling.pop(path, None)
     w.to_save.pop(path, None)               # what wasn't saved is in the journal's dropped list now
     w.failed.discard(path)
@@ -614,7 +614,7 @@ def on_keep_mine(w, conn, req, t0):         # keep Napkin's version over FreeCAD
         if req_sid is not None:
             live_session = s.session_id == req_sid
         else:
-            live_session = path in w.held or w.outside(path, s, settle=False)
+            live_session = path in w.freecad_saves or w.check_freecad_save(path, s, settle=False)
     if not live_session:
         disk = inspect_disk_state(path)
         if keep_token and not disk["external"] and disk.get("keep_token") == keep_token:
@@ -626,20 +626,20 @@ def on_keep_mine(w, conn, req, t0):         # keep Napkin's version over FreeCAD
                     "recoverable": False, "uncertain": True, "seq": reply_seq(req)}, None
         return {"ok": False, "cmd": "keep_mine", "error": UNRECOVERABLE_KEEP_MSG,
                 "recoverable": False, "uncertain": False, "seq": reply_seq(req)}, None
-    if is_retry and keep_token and path not in w.held and not w.outside(path, s, settle=False):
+    if is_retry and keep_token and path not in w.freecad_saves and not w.check_freecad_save(path, s, settle=False):
         disk = inspect_disk_state(path)
         if not disk["external"] and disk.get("keep_token") == keep_token:
             return {"ok": True, "cmd": "keep_mine", "model": path, "aside": None,
                     "rev": s.rev, "session_id": s.session_id, "seq": reply_seq(req)}, None
-    w.outside(path, s, settle=False)
-    notice = w.held.get(path)
+    w.check_freecad_save(path, s, settle=False)
+    notice = w.freecad_saves.get(path)
     aside = w.keep_both(path, s)
     od = w.to_save.get(path, (s, req.get("outdir")))[1]
     w.to_save[path] = (s, od)               # ours goes over it now, even with nothing new to save
     saves = w.save_pending({path}, keep_tokens={path: keep_token} if keep_token else None)
     if saves["failed"]:
         if notice is not None:
-            w.held[path] = notice
+            w.freecad_saves[path] = notice
         raise OpError(saves["failed"][0]["error"])
     return {"ok": True, "cmd": "keep_mine", "model": path, "aside": aside,
             "rev": s.rev, "session_id": s.session_id, "seq": reply_seq(req)}, None
@@ -691,7 +691,7 @@ def on_export_plans(w, conn, req, t0):
     path = os.path.abspath(req["model"])
     w.claim_or_refuse(conn, path)
     s = w.session_for(path)
-    if w.outside(path, s, settle=False):
+    if w.check_freecad_save(path, s, settle=False):
         raise ValueError("FreeCAD's last save is still being recorded")
     page = s.prepare_plans()
     folder = req["outdir"]

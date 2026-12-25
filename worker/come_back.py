@@ -257,31 +257,27 @@ def translate(changes, written, edited, ops, new_id):
     return new_ops, removed, verdicts
 
 
-def come_back(sess, kept, edited, edited_model, tree=None):
-    """Read FreeCAD's save (`edited`, an open document) as actions. `kept`: the entries of the journal the file
-    holds. Returns None when it can't be read as Napkin's actions (or the rebuilt boards differ from FreeCAD's);
-    else {"session": the scratch Session holding the rebuilt model, "ids": the new ops' IDs, "verdicts": [...]}."""
-    from project_files import _same_solid
-    from session import OpError, Session
-    if any(e["type"] == "freecad_save" for e in kept):
-        return None
-    scratch = Session(None)
-    keep_active = sess.doc.Name if sess.doc is not None else None
+def _read_freecad_actions(base_ops, base_tree, ids, edited_doc, edited_model):
+    """Replay `base_ops` in a scratch Session, diff FreeCAD's save against it, translate the changes into Napkin
+    actions, and settle ties (I133). Returns None if `base_ops` won't replay; else a tuple with the open scratch
+    Session (caller owns closing it)."""
+    from plane_fit import settle_outside_ties
+    from session import Session
+    base_sess = Session(None)
     try:
-        scratch.ids = type(sess.ids)()
-        scratch.ids.owners = dict(sess.ids.owners)
-        scratch.ids.reserved = set(sess.ids.reserved)
-        ops = [e["op"] for e in kept]
-        scratch.sync(ops)
-        if [e["status"] for e in scratch.applied] != ["ok"] * len(ops):
-            raise OpError("the file's own actions don't replay")
-        if tree and tree.get("path") == [o["id"] for o in ops]:
-            scratch.tree = deepcopy(tree)       # the branches the person already had stay
-        new_id = Ids(scratch.ids.reserved)
-        changes = diff(scratch.doc, edited)
-        new_ops, removed, verdicts = translate(changes, scratch.doc, edited, ops, new_id)
-        from plane_fit import settle_outside_ties      # after the diff: what the ties move isn't FreeCAD's edit (I133)
-        overrides, _ = settle_outside_ties(edited_model)
+        base_sess.ids = type(ids)()
+        base_sess.ids.owners = dict(ids.owners)
+        base_sess.ids.reserved = set(ids.reserved)
+        base_sess.sync(base_ops)
+        if [e["status"] for e in base_sess.applied] != ["ok"] * len(base_ops):
+            base_sess.close()
+            return None
+        if base_tree and base_tree.get("path") == [o["id"] for o in base_ops]:
+            base_sess.tree = deepcopy(base_tree)       # the other paths the person already had stay
+        changes = diff(base_sess.doc, edited_doc)
+        new_id = Ids(set(ids.reserved) | set(base_sess.ids.reserved))
+        new_ops, removed, verdicts = translate(changes, base_sess.doc, edited_doc, base_ops, new_id)
+        overrides, _ = settle_outside_ties(edited_model)  # after the diff: what ties move isn't FreeCAD's edit (I133)
         untied = []
         for o in overrides:
             if o["tie"]:
@@ -289,6 +285,28 @@ def come_back(sess, kept, edited, edited_model, tree=None):
             for op in new_ops:       # a typed tied length breaks its own link; the history says why
                 if not o["tie"] and op.get("object") == o["feature"]:
                     op["note"] = o["note"]
+        return base_sess, changes, new_ops, removed, verdicts, untied, overrides, new_id
+    except Exception:
+        base_sess.close()
+        raise
+
+
+def come_back(sess, kept, edited, edited_model, tree=None):
+    """Read FreeCAD's save (`edited`, an open document) as actions. `kept`: the entries of the journal the file
+    holds. Returns None when it can't be read as Napkin's actions (or the rebuilt boards differ from FreeCAD's);
+    else {"session": the scratch Session holding the rebuilt model, "ids": the new ops' IDs, "verdicts": [...]}."""
+    from project_files import _same_solid
+    from session import OpError
+    if any(e["type"] == "freecad_save" for e in kept):
+        return None
+    keep_active = sess.doc.Name if sess.doc is not None else None
+    scratch = None
+    try:
+        ops = [e["op"] for e in kept]
+        read = _read_freecad_actions(ops, tree, sess.ids, edited, edited_model)
+        if read is None:
+            raise OpError("the file's own actions don't replay")
+        scratch, _, new_ops, removed, verdicts, untied, overrides, new_id = read
         if not new_ops and not removed:
             raise OpError("nothing Napkin can read")
         if any(v in ("native only", "flag") for _, v, _ in verdicts):
@@ -308,7 +326,8 @@ def come_back(sess, kept, edited, edited_model, tree=None):
                 "tie_notes": [o["note"] for o in overrides]}
     except Exception as e:
         print(f"WORKER come_back: kept as FreeCAD's: {type(e).__name__}: {e}", flush=True)
-        scratch.close()
+        if scratch is not None:
+            scratch.close()
         if keep_active:
             App.setActiveDocument(keep_active)
         return None
@@ -611,35 +630,18 @@ def analyze_both_changed(base_ops, base_tree, live_sess, edited_doc, edited_mode
         lists each clash (FreeCAD's value first, with numeric mm fields for viewport unit formatting) and
         `merged_ops` has FreeCAD winning every clash.
     """
-    from plane_fit import settle_outside_ties
     from session import Session
 
     keep_active = live_sess.doc.Name if live_sess.doc is not None else None
-    base_sess = Session(None)
+    base_sess = None
     verify = None
     try:
-        base_sess.ids = type(live_sess.ids)()
-        base_sess.ids.owners = dict(live_sess.ids.owners)
-        base_sess.ids.reserved = set(live_sess.ids.reserved)
-        base_sess.sync(base_ops)
-        if [e["status"] for e in base_sess.applied] != ["ok"] * len(base_ops):
+        read = _read_freecad_actions(base_ops, base_tree, live_sess.ids, edited_doc, edited_model)
+        if read is None:
             return {"kind": "cannot_merge",
                     "reason": "Napkin couldn't replay the version FreeCAD opened, so it can't compare the two sets of changes."}
-        if base_tree and base_tree.get("path") == [o["id"] for o in base_ops]:
-            base_sess.tree = deepcopy(base_tree)
-
-        fc_changes = diff(base_sess.doc, edited_doc)
+        base_sess, fc_changes, fc_ops, fc_removed, fc_verdicts, untied, overrides, new_id = read
         reserved = set(live_sess.ids.reserved) | set(base_sess.ids.reserved)
-        new_id = Ids(reserved)
-        fc_ops, fc_removed, fc_verdicts = translate(fc_changes, base_sess.doc, edited_doc, base_ops, new_id)
-        overrides, _ = settle_outside_ties(edited_model)
-        untied = []
-        for o in overrides:
-            if o["tie"]:
-                untied.append(dict(id=new_id("untie"), type="untie", body=o["body"], tie=o["tie"], note=o["note"]))
-            for op in fc_ops:
-                if not o["tie"] and op.get("object") == o["feature"]:
-                    op["note"] = o["note"]
         bad = [(c, why) for c, v, why in fc_verdicts if v in ("native only", "flag")]
         if bad:
             return {"kind": "cannot_merge", "reason": _cannot_merge_reason(bad, base_sess.doc, edited_doc),
@@ -900,6 +902,7 @@ def analyze_both_changed(base_ops, base_tree, live_sess, edited_doc, edited_mode
     finally:
         if verify is not None:
             verify.close()
-        base_sess.close()
+        if base_sess is not None:
+            base_sess.close()
         if keep_active:
             App.setActiveDocument(keep_active)

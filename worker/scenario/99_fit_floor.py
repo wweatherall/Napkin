@@ -4,6 +4,7 @@ H468: a save keeps a checkpoint of an earlier point in its history (NapkinCheckp
 reopening rebuilds from it only when it is a prefix of the target and at or above the floor. That part runs with the
 checker on (no FreeCAD objects), so --deep compares each of its syncs with a fresh build and a reopened save."""
 from contextlib import closing
+from dataclasses import replace
 import io
 import json
 import os
@@ -64,7 +65,7 @@ def saved_checkpoint(ctx, tmp):
         for n in (6, 7, 8):                 # one autosave per action, as the window's idle saves make them
             s.sync(ops[:n])
             s.save()
-        first = [data for entries, data in s._rebuild_points() if len(entries) == 6]
+        first = [rp.data for rp in s.session_restore_points() if rp.ops == 6]
     j = read_journal(p)
     deltas = checkpoint_entry(p)
     check("a save keeps the previous save's copy and the anchor before it as checkpoints, named in the journal",
@@ -88,8 +89,8 @@ def saved_checkpoint(ctx, tmp):
 
     with closing(Session(p)) as s:
         check("reopening offers both checkpoints as rebuild starting points",
-              [len(e) for e, _ in s._rebuild_points()] == [6, 7] and s.session_base == 8,
-              [len(e) for e, _ in s._rebuild_points()])
+              [rp.ops for rp in s.session_restore_points()] == [6, 7] and s.session_base == 8,
+              [rp.ops for rp in s.session_restore_points()])
         how, _ = s.sync(ops[:7])
         check("the first undo into the history from before opening rebuilds from the newest checkpoint, replaying nothing",
               how == "rebuilt" and s.session_base == 7, (how, s.session_base))
@@ -132,7 +133,7 @@ def saved_checkpoint(ctx, tmp):
     write_meta_journal(p2, j)
     with closing(Session(p2)) as s:
         check("a checkpoint whose manifest doesn't match the journal isn't offered",
-              not s.external and not s._rebuild_points(), (s.external, len(s._rebuild_points())))
+              not s.external and not s.session_restore_points(), (s.external, len(s.session_restore_points())))
     p3 = model(tmp, "checkpoint-member-gone")
     with closing(Session(p3)) as s:
         for n in (6, 7, 8):
@@ -169,7 +170,7 @@ def saved_checkpoint(ctx, tmp):
             z.writestr(name, data, compress_type=zipfile.ZIP_STORED if name == CHECKPOINT_MEMBER else None)
     try:
         with closing(Session(p4)) as s:
-            opened = [len(e) for e, _ in s._rebuild_points()]
+            opened = [rp.ops for rp in s.session_restore_points()]
     except Exception as e:
         opened = f"{type(e).__name__}: {e}"
     check("a damaged delta isn't offered, the other still is, and the file opens", opened == [7], opened)
@@ -180,7 +181,7 @@ def saved_checkpoint(ctx, tmp):
         for n in (7, 8):
             s.sync(ops[:n])
             s.save()
-        data = s._rebuild_points()[0][1]
+        data = s.session_restore_points()[0].data
     with zipfile.ZipFile(p4) as z:
         members = {i.filename: z.read(i.filename) for i in z.infolist() if i.filename != CHECKPOINT_MEMBER}
     with zipfile.ZipFile(p4, "w", zipfile.ZIP_DEFLATED) as z:
@@ -241,8 +242,8 @@ def checkpoint_and_floor(ctx, tmp):
     add_freecad_cube(p, "CheckpointCube")
     with closing(Session(p)) as s:
         check("a model edited in FreeCAD keeps its floor and offers no checkpoint",
-              s.external and s.undo_floor == 7 and not s._rebuild_points(),
-              (s.external, s.undo_floor, len(s._rebuild_points())))
+              s.external and s.undo_floor == 7 and not s.session_restore_points(),
+              (s.external, s.undo_floor, len(s.session_restore_points())))
         err = None
         try:
             s.sync(ops[:6])
@@ -333,7 +334,7 @@ def zero_op_floor(ctx, tmp):
                   sorted(s.model.bodies()) == ["b1", "b2"], sorted(s.model.bodies()))
             s.save()
             if not reopen:
-                s.clear_autosaves()
+                s.drop_session_restore_points()
                 s.doc.clearUndos()
                 how, _ = s.sync([])
                 marks = s.board_marks()
@@ -373,7 +374,7 @@ def zero_op_floor(ctx, tmp):
         s.save()
         s.sync(board(2))
         s.doc.clearUndos()
-        s._floor_bytes = None
+        s.restore_points = [rp for rp in s.restore_points if rp.reason != "wall"]
         how, _ = s.sync([])
         check("zero-op floor rebuild prefers a fitting autosave even when the floor copy is missing",
               how == "rebuilt" and s.board_marks() == reloaded, (how, s.board_marks()))
@@ -395,13 +396,14 @@ def run(ctx):
 
         add_freecad_cube(p, "WorkshopCube")
         s = Session(p)
-        check("reopen after FreeCAD edit: external, undo_floor=6, floor copy captured in memory",
-              s.external and s.undo_floor == 6 and s._floor_bytes is not None
+        wp = s.restore_point("wall")
+        check("reopen after FreeCAD edit: external, undo_floor=6, wall restore point captured in memory",
+              s.external and s.undo_floor == 6 and wp is not None and wp.ops == 6 and wp.until == "replaced"
               and os.listdir(os.path.dirname(p)) == ["m.FCStd"],
-              (s.external, s.undo_floor, s._floor_bytes is not None, os.listdir(os.path.dirname(p))))
-        floor_sha = sha256_bytes(s._floor_bytes)
-        check("... floor_copy matches the floor bytes' sha and undo_floor",
-              s.floor_copy == {"sha256": floor_sha, "ops": 6}, s.floor_copy)
+              (s.external, s.undo_floor, wp is not None, os.listdir(os.path.dirname(p))))
+        floor_sha = sha256_bytes(wp.data)
+        check("... wall record matches the wall restore point's sha and undo_floor",
+              s._wall_record() == {"sha256": floor_sha, "ops": 6}, s._wall_record())
         s.save()
         j = read_journal(p)
         check("... saved NapkinJournal records floor_copy matching embedded NapkinFloor.FCStd",
@@ -431,13 +433,13 @@ def run(ctx):
               and read_journal(p).get("floor_copy") == {"sha256": floor_sha, "ops": 6})
         s.close()
 
-        # Reopen after save: floor_copy comes from NapkinJournal and still supports rebuild across restarts.
+        # Reopen after save: wall restore point comes from NapkinJournal and still supports rebuild across restarts.
         s = Session(p)
         check("reopen after save: not external, keeps cube, b1..b4, undo_floor=6, floor_copy from .FCStd",
               not s.external and has_label(s.doc, "WorkshopCube")
               and sorted(s.model.bodies()) == ["b1", "b2", "b3", "b4"]
-              and s.undo_floor == 6 and s.floor_copy == {"sha256": floor_sha, "ops": 6},
-              (s.external, s.undo_floor, s.floor_copy))
+              and s.undo_floor == 6 and s._wall_record() == {"sha256": floor_sha, "ops": 6},
+              (s.external, s.undo_floor, s._wall_record()))
         how, _ = s.sync(base_ops)
         check("rebuild across a restart (below session_base) keeps FreeCAD's cube and b1..b3",
               how == "rebuilt" and has_label(s.doc, "WorkshopCube")
@@ -450,8 +452,8 @@ def run(ctx):
         s = Session(p)
         check("FreeCAD save on top of floor-carrying .FCStd opens external with newer floor",
               s.external and s.undo_floor == 8 and has_label(s.doc, "NewerFreeCADCube")
-              and s.floor_copy is not None and s.floor_copy["sha256"] != floor_sha,
-              (s.external, s.undo_floor, s.floor_copy))
+              and s._wall_record() is not None and s._wall_record()["sha256"] != floor_sha,
+              (s.external, s.undo_floor, s._wall_record()))
         s.sync(base_ops + more)
         how, _ = s.sync(base_ops + more[:2])
         check("... rebuild past 20 steps keeps NewerFreeCADCube",
@@ -464,12 +466,13 @@ def run(ctx):
 
         add_freecad_cube(p, "ReloadCube")
         s.reload_outside()
-        check("reload_outside captures the floor copy in memory without writing sidecars",
-              s._floor_bytes is not None and s.undo_floor == 6
-              and s.floor_copy == {"sha256": sha256_bytes(s._floor_bytes), "ops": 6}
+        wp = s.restore_point("wall")
+        check("reload_outside captures the wall restore point in memory without writing sidecars",
+              wp is not None and s.undo_floor == 6
+              and s._wall_record() == {"sha256": sha256_bytes(wp.data), "ops": 6}
               and os.listdir(os.path.dirname(p)) == ["m.FCStd"],
-              (s._floor_bytes is not None, s.undo_floor, s.floor_copy, os.listdir(os.path.dirname(p))))
-        floor_sha = sha256_bytes(s._floor_bytes)
+              (wp is not None, s.undo_floor, s._wall_record(), os.listdir(os.path.dirname(p))))
+        floor_sha = sha256_bytes(wp.data)
 
         more = extra_25_ops(4)
         s.sync(base_ops + more)
@@ -497,9 +500,10 @@ def run(ctx):
             before_bodies = sorted(s.model.bodies())
             before_applied = [e["id"] for e in s.applied]
             if mode == "deleted":
-                s._floor_bytes = None
+                s.restore_points = [rp for rp in s.restore_points if rp.reason != "wall"]
             else:
-                s._floor_bytes = s._floor_bytes + b"x"
+                s.restore_points = [replace(rp, data=rp.data + b"x") if rp.reason == "wall" else rp
+                                    for rp in s.restore_points]
             err = None
             try:
                 s.sync(base_ops + more[:2])
@@ -529,8 +533,8 @@ def run(ctx):
         write_meta_journal(p, j)
         s = Session(p)
         check("a journal without floor_copy reads as no copy",
-              not s.external and s.undo_floor == 6 and s.floor_copy is None,
-              (s.external, s.undo_floor, s.floor_copy))
+              not s.external and s.undo_floor == 6 and s._wall_record() is None and s.restore_point("wall") is None,
+              (s.external, s.undo_floor, s._wall_record()))
         before_bodies = sorted(s.model.bodies())
         err = None
         try:
@@ -548,10 +552,10 @@ def run(ctx):
         s.close()
         s = Session(p)
         check("model never edited outside: no floor copy entry, no floor_copy in journal",
-              not s.external and s.undo_floor == 0 and s.floor_copy is None
+              not s.external and s.undo_floor == 0 and s._wall_record() is None and s.restore_point("wall") is None
               and floor_entry(p) is None
               and "floor_copy" not in read_journal(p),
-              (s.external, s.undo_floor, s.floor_copy, floor_entry(p) is not None))
+              (s.external, s.undo_floor, s._wall_record(), floor_entry(p) is not None))
         more = extra_25_ops(4)
         s.sync(base_ops + more)
         how, _ = s.sync(base_ops + more[:2])

@@ -5,12 +5,12 @@ is read too (tools/UPDATE_OLD_FILES.py folds it in, A44). Entry points: read_jou
 and the history tree (H431, U01): record_sync, clean_tree, opened_tree, archive_tree, tree_ops, normalized, replay.
 
 Format 0.2 adds `tree` beside the op list, which stays the current path (A45), so a reader that wants the model's
-ops needs nothing new. The tree holds what the op list can't: the paths you left (`branches`, each node's op and its
+ops needs nothing new. The tree holds what the op list can't: the other paths you left (`branches`, each node's op and its
 parent's node ID, parents first), the node ID of each op on the current path (`path`, aligned with `ops[floor:]`), the
 redo choice at each node (`preferred`), sibling order at forks (`order`), undo group membership (`groups`),
-the boards each step named and what they
-were called then (`labels`: `{node: {board ID: label}}`), and `archived`: whole trees from before a FreeCAD edit
-(A36), kept and shown but not restorable (the U01 spec's "External edits"). Node ID "" is the root: the undo floor.
+the boards each action named and what they were called then (`labels`: `{node: {board ID: label}}`), and `archived`:
+whole paths from before FreeCAD's save (A36), kept and shown but not restorable. Node ID "" is the root: the wall
+where undo stops.
 
 The worker is the tree's only writer (U01 spec; architecture review 2026-12-11 item 1): `record_sync` builds it from
 the syncs it is sent. The window mirrors it (viewport/model_history_tree.gd mirrors `record_sync`'s rules locally between
@@ -118,7 +118,7 @@ def _clean_groups(raw, known):
 
 def clean_tree(raw, path_len):
     """A journal's tree, checked: unknown fields go, a node whose parent is missing goes to the root rather than
-    away. `path` must have one node ID per op past the floor (`path_len`); otherwise each op's ID stands in."""
+    away. `path` must have one node ID per op past the wall (`path_len`); otherwise each op's ID stands in."""
     t = empty_tree()
     if not isinstance(raw, dict):
         return t
@@ -156,7 +156,7 @@ def clean_tree(raw, path_len):
 
 
 def path_keys(tree, ops):
-    """The node ID of each op past the floor: the tree's, or each op's own ID when the tree has none for them."""
+    """The node ID of each op past the wall: the tree's, or each op's own ID when the tree has none for them."""
     if len(tree.get("path", [])) == len(ops):
         return list(tree["path"])
     taken = set()
@@ -233,13 +233,13 @@ def _erase(nodes, preferred, key, keep_child=None):
 
 
 def record_sync(tree, old_ops, old_ok, keep, new_ops, removed=(), groups=None):
-    """The tree after a sync (the worker is its only writer). `old_ops` / `old_ok`: the path past the floor before the
-    sync and which ops succeeded; `keep`: how many of them the sync kept; `new_ops`: the path past the floor after it.
-    - The tail the sync takes back is the path the user left: it stays, a branch under the last kept step, and
+    """The tree after a sync (the worker is its only writer). `old_ops` / `old_ok`: the path past the wall before the
+    sync and which ops succeeded; `keep`: how many of them the sync kept; `new_ops`: the path past the wall after it.
+    - The tail the sync takes back is another path you left: it stays under the last kept action, and
       redo points down it (the window's undo remembers the way back).
     - Except for `removed` (node IDs the window took out for another reason: a rejection, U06's merged History
       clicks, a tidy-up) and failed ops: those go, and the step after one takes its place.
-    - A new op whose ID is already a child of its parent is that node again: restoring a path left, or (same ID,
+    - A new op whose ID is already a child of its parent is that node again: restoring another path, or (same ID,
       new payload) a typed correction, whose op is replaced in place (U08). Otherwise it is a new node.
     Group membership is supplied by the window; the worker keeps it on the nodes it records.
     Returns (tree, keys of the nodes made)."""
@@ -287,8 +287,8 @@ def record_sync(tree, old_ops, old_ok, keep, new_ops, removed=(), groups=None):
 
 
 def opened_tree(tree, ops, ok):
-    """The tree as a reopened model holds it: failed ops past the floor aren't reopened (only successful ops are
-    adopted), so their nodes go, and the step after one takes its place."""
+    """The tree as a reopened model holds it: failed ops past the wall aren't reopened (only successful ops are
+    adopted), so their nodes go, and the action after one takes its place."""
     keys, nodes = _nodes(tree, ops)
     preferred = dict(tree.get("preferred", {}))
     path = []
@@ -302,7 +302,7 @@ def opened_tree(tree, ops, ok):
 
 
 def archive_tree(tree, ops, ok, rev, at):
-    """A FreeCAD edit (A36): every node of the tree so far, the current path's ops included, goes into `archived`,
+    """FreeCAD's save (A36): every node of the tree so far, the current path's ops included, goes into `archived`,
     to be shown but not restored (they can't be replayed on FreeCAD's geometry). Returns a tree with an empty path."""
     t = opened_tree(tree, ops, ok)
     nodes = []
@@ -321,8 +321,8 @@ def archive_tree(tree, ops, ok, rev, at):
 
 
 def add_branch(tree, parent, ops):
-    """Napkin's own actions FreeCAD's save didn't have (H640, A72): a chain of branch nodes under `parent` (a node of the
-    current path, or the root: the undo floor), each node's op one of `ops`. Nothing is lost and going to the last node
+    """Napkin's own actions FreeCAD's save didn't have (H640, A72): another path of nodes under `parent` (a node of the
+    current path, or the root: the wall), each node's op one of `ops`. Nothing is lost and going to the last node
     replays them. Returns the node IDs made, in order."""
     taken = {ROOT, *tree.get("path", []), *(b["id"] for b in tree.get("branches", []))}
     keys = []

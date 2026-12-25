@@ -59,15 +59,15 @@ def autosave_limits(ctx):
         for width in (200, 210, 220, 230):
             s.sync(board_ops(width))
             s.save()
-        cache = s._autosaves
+        cache = [rp for rp in s.restore_points if rp.reason == "recent"]
         with zipfile.ZipFile(path) as z:
             kept = z.read(CHECKPOINT_MEMBER) if CHECKPOINT_MEMBER in z.namelist() else None
-        with zipfile.ZipFile(io.BytesIO(cache[-1][1])) as z:
+        with zipfile.ZipFile(io.BytesIO(cache[-1].data)) as z:
             inner = z.namelist()
-        # The cache holds FreeCAD's own save, before Napkin's additions, so a save's checkpoint (H468) holds none of
-        # its own. Each width replaces the same op, so no earlier save is a prefix of this one and none is kept.
+        # Recent restore points hold FreeCAD's own save, before Napkin's additions, so a save's checkpoint (H468) holds
+        # none of its own. Each width replaces the same op, so no earlier save is a prefix of this one and none is kept.
         ctx.check("autosave keeps exactly the three newest rebuild points in order",
-                  [entries[0]["op"]["size"][0] for entries, _ in cache] == [210, 220, 230]
+                  [rp.entries[0]["op"]["size"][0] for rp in cache] == [210, 220, 230]
                   and "Document.xml" in inner and CHECKPOINT_MEMBER not in inner and kept is None)
 
     path = fresh_model(ctx.TESTDIR, "save-copy-bytes")
@@ -78,10 +78,11 @@ def autosave_limits(ctx):
         with patch.object(s, "_write", side_effect=(older, newer, b"x")):
             s.save()
             s.save()
-            at_limit = [data for _, data in s._autosaves]
+            at_limit = [rp.data for rp in s.restore_points if rp.reason == "recent"]
             s.save()
         ctx.check("autosave evicts the oldest copy only when totals exceed 16 MiB",
-                  at_limit == [older, newer] and [data for _, data in s._autosaves] == [newer, b"x"])
+                  at_limit == [older, newer]
+                  and [rp.data for rp in s.restore_points if rp.reason == "recent"] == [newer, b"x"])
 
 
 def revision_window(ctx):

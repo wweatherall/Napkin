@@ -321,7 +321,7 @@ All seven are unsolicited, worker → window only; there is no matching request 
 {"ok":true,"cmd":"focus","model":"/tmp/chair.FCStd"}
 ```
 
-Producer/consumer: [worker/serve.py](../worker/serve.py):`save_pending`, `Worker.hold`, `Worker.handle`; [viewport/worker_client.gd](../viewport/worker_client.gd):`dispatch_reply`; [viewport/model_files.gd](../viewport/model_files.gd):`on_open_reply`; [viewport/document.gd](../viewport/document.gd):`on_saved` (matches normalized model path; monotonically advances saved revision; clears `save_error`), `on_save_failed` (sets `save_error`, the message without the exception's name), `on_save_check` (a difference sets `save_error` and goes to the mismatch log), `on_outside_save`.
+Producer/consumer: [worker/serve.py](../worker/serve.py):`save_pending`, `Worker.note_freecad_save`, `Worker.handle`; [viewport/worker_client.gd](../viewport/worker_client.gd):`dispatch_reply`; [viewport/model_files.gd](../viewport/model_files.gd):`on_open_reply`; [viewport/document.gd](../viewport/document.gd):`on_saved` (matches normalized model path; monotonically advances saved revision; clears `save_error`), `on_save_failed` (sets `save_error`, the message without the exception's name), `on_save_check` (a difference sets `save_error` and goes to the mismatch log), `on_outside_save`.
 
 ### Generic request errors
 

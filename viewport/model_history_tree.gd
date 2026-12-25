@@ -1,12 +1,12 @@
 extends RefCounted
-## Model history's action tree (U01, H438). The root represents Document's whole undo floor.
+## Model history's action tree (U01, H438). The root is the wall where undo stops (Document's undo_floor; 0 when none).
 ## New ops use their op ID as the node ID. Older journals can contain repeated op IDs, so their
 ## nodes receive distinct keys while their worker payloads retain the original IDs.
 ## The worker records the tree and saves it with the model (H431, worker/journal_file.py `record_sync`): this one
-## mirrors it. It predicts locally between replies by the same rules (undo keeps a branch and remembers the way back,
+## mirrors it. It predicts locally between replies by the same rules (undo keeps another path and remembers the way back,
 ## a new edit after undo forks, a typed correction replaces its node's op), `erased` collects what it took out for
 ## another reason so the next sync can tell the worker, and `reset(ops, floor, saved)` takes the worker's tree as is
-## on open and reload. Trees from before a FreeCAD edit come back `archived`: shown, never restorable.
+## on open and reload. Paths from before FreeCAD's save come back `archived`: shown, never restorable.
 ## `export()` gives the tree in the journal's form, for the test that compares the two sides (P21).
 
 const ROOT := ""

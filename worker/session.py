@@ -10,6 +10,7 @@ import FreeCAD as App
 import Part
 from contextlib import contextmanager
 from copy import copy, deepcopy
+from dataclasses import dataclass, field, replace
 import base64
 import hashlib
 import io
@@ -736,28 +737,55 @@ AUTOSAVE_COPIES = 3
 AUTOSAVE_BYTES = 16 * 1024 * 1024
 
 
+@dataclass
+class RestorePoint:
+    """One whole copy of the model kept for rebuild or path restore.
+
+    ops: how many actions it holds (`len(entries)`, 0 for a FreeCAD save branch).
+    reason: why it is kept — "wall", "recent", "anchor", "next_anchor", or "freecad_save".
+    until: when it may go — derived from `reason` via `UNTIL`.
+    """
+    UNTIL = {"wall": "replaced", "recent": "evicted", "anchor": "passed", "next_anchor": "passed", "freecad_save": "file"}
+    data: bytes
+    reason: str
+    entries: tuple = ()
+    key: str = ""
+    _manifest: list = field(default=None, repr=False, compare=False)
+
+    @property
+    def ops(self):
+        return len(self.entries)
+
+    @property
+    def until(self):
+        return self.UNTIL[self.reason]
+
+    def manifest(self):
+        if self._manifest is None:
+            try:
+                self._manifest = checkpoint_manifest(self.data)
+            except (zipfile.BadZipFile, ValueError):
+                return None
+        return self._manifest
+
+
 class Session:
     """One live document bound to one .FCStd file.
 
     applied: one entry per op the document has seen, in order: {op, key, status, message, changed, ms}.
     Each ok op is exactly one FreeCAD undo transaction; failed ops were aborted and left none.
-    undo_floor: ops before this index can't be taken back with FreeCAD's undo (they came from the
-    file); taking them back means rebuilding from the journal, which is only safe when nobody
-    else has edited the file (external == False)."""
+    undo_floor: the wall where undo stops (ops before this index came from a file FreeCAD changed);
+    it stays separate from `restore_points` because a wall can stand where no copy survives."""
 
     def __init__(self, model_path, fresh=False, outside_reload=False):
         self.path = os.path.abspath(model_path) if model_path else None
         self.session_id = secrets.token_hex(16)
         self.applied = []
         self.ids = IdRegistry()
-        self.undo_floor = 0
-        self.floor_copy = None     # {"sha256", "ops"} of NapkinFloor.FCStd when the floor came from FreeCAD (A38)
-        self._floor_bytes = None   # bytes of the floor snapshot, embedded in .FCStd on save (A42)
-        self._autosaves = []       # (applied entries, FCStd bytes as FreeCAD saved them), oldest first
-        self._anchor = None        # an older rebuild point kept past the autosave copies, saved as a checkpoint (H468)
-        self._next_anchor = None   # the point the anchor moves up to, about halfway between it and the newest
-        self._manifests = {}       # id(bytes) -> (bytes, checkpoint_manifest): a point's manifest is worked out once
-        self.branch_files = {}
+        self.undo_floor = 0        # the wall: undo stops before this action index (a rule, not a copy)
+        self._wall_sha = None      # expected sha256 of the wall's restore point when FreeCAD set a wall (even at 0 ops)
+        self.restore_points = []   # [RestorePoint]: wall, recent, anchor, next_anchor, freecad_save
+        self._saved_drawings = {}  # drawing line -> json bytes carried across a rebuild or path switch
         self.external = False
         self.rev = 0
         self.units = None          # saved display units (doc.Meta["NapkinUnits"], I57); kept across rebuilds
@@ -838,23 +866,58 @@ class Session:
             raise
         return doc, model, drawing
 
-    def _capture_floor_bytes(self):
-        """Capture a floor snapshot in memory from the live document at the floor (A38, A42)."""
+    def restore_point(self, reason, key=None):
+        """Find a restore point by its reason (and optional key)."""
+        return next((rp for rp in self.restore_points if rp.reason == reason and (key is None or rp.key == key)), None)
+
+    def _wall_record(self):
+        return {"sha256": self._wall_sha, "ops": self.undo_floor} if self._wall_sha is not None else None
+
+    def _set_wall(self, sha, data=None):
+        """Set the wall's expected sha and optional restore point, replacing any earlier wall point."""
+        kept = [rp for rp in self.restore_points if rp.reason != "wall"]
+        self._wall_sha = sha
+        if data is not None:
+            kept.append(RestorePoint(data=data, reason="wall", entries=tuple(self.applied[:self.undo_floor]), key=sha))
+        self.restore_points = kept
+
+    def _capture_wall(self):
+        """Capture a wall restore point in memory from the live document at the wall (A38, A42)."""
         with tempfile.TemporaryDirectory(prefix="napkin-floor-") as td:
             tmp = os.path.join(td, "floor.FCStd")
             with no_backups():
                 self.doc.saveCopy(tmp)
             with open(tmp, "rb") as f:
                 data = f.read()
-        self._floor_bytes = data
-        self.floor_copy = {"sha256": sha256_bytes(data), "ops": self.undo_floor}
+        self._set_wall(sha256_bytes(data), data)
+
+    def _freecad_save_bytes(self, digest):
+        point = self.restore_point("freecad_save", digest)
+        if point is None or sha256_bytes(point.data) != digest:
+            raise OpError("The saved FreeCAD branch is missing or damaged")
+        return point.data
+
+    def _add_freecad_save(self, digest, data):
+        if self.restore_point("freecad_save", digest) is None:
+            self.restore_points = [*self.restore_points, RestorePoint(data=data, reason="freecad_save", key=digest)]
+
+    @contextmanager
+    def _open_bytes(self, data):
+        """Open `.FCStd` bytes in a temporary FreeCAD document, closing it and restoring the live active document."""
+        with tempfile.NamedTemporaryFile(suffix=".FCStd") as tmp:
+            tmp.write(data)
+            tmp.flush()
+            doc, model, _ = self._open_document(tmp.name)
+            try:
+                yield doc, model
+            finally:
+                App.closeDocument(doc.Name)
+                if self.doc is not None:
+                    App.setActiveDocument(self.doc.Name)
 
     def _open_existing(self, outside_reload=False):
         if outside_reload:
             validate_project(self.path)
-        with zipfile.ZipFile(self.path) as archive:
-            self.branch_files = {name.removeprefix("NapkinBranches/"): archive.read(name)
-                                 for name in archive.namelist() if name.startswith("NapkinBranches/")}
         self._load_file()
         from update_old_files import META_KEY_RENAMES
         if any(k in self.doc.Meta for k in META_KEY_RENAMES) or _has_old_layout_boards(self.doc):
@@ -912,44 +975,49 @@ class Session:
         self.session_base = len(self.applied)
         self.rev_ops[file_meta_rev] = list(self.applied)
         self.doc.clearUndos()
-        if self.external and not outside_reload:
-            self._capture_floor_bytes()
-        else:
-            fc = (j or {}).get("floor_copy")
-            self.floor_copy = dict(fc) if isinstance(fc, dict) else None
-            self._floor_bytes = None
-            if isinstance(self.floor_copy, dict) and not self.external:
-                want_sha = self.floor_copy.get("sha256")
-                try:
-                    with zipfile.ZipFile(self.path, "r") as z:
-                        if FLOOR_MEMBER in z.namelist():
-                            data = z.read(FLOOR_MEMBER)
-                            if sha256_bytes(data) == want_sha:
-                                self._floor_bytes = data
-                except (OSError, zipfile.BadZipFile):
-                    pass
-        if j and not self.external and not outside_reload:
-            self._load_checkpoint(j)
+        self._load_restore_points(j, outside_reload)
         self.file_sig = self.disk_sig()
 
-    def _load_checkpoint(self, j):
-        """The saved copies of earlier points in this history (H468), as the oldest rebuild starting points: an undo
-        into the history from before opening starts from the newest one at or before its target, not from an empty
-        document. Used only when the journal names them, they match it, and they sit at or above the undo floor;
-        `_rebuild` still checks that one is a prefix of the target. Their op counts are the journal's; reopening keeps
-        only ok ops, so they are counted in the entries opening made from them. The older one stays as the anchor."""
-        ops, statuses = list(j.get("ops", [])), list(j.get("status", []))
+    def _load_restore_points(self, j, outside_reload):
+        """Load every restore point the file carries (FreeCAD save branches, wall copy, and delta/legacy checkpoints),
+        plus saved drawings, in one zip read. Damaged checkpoints or wall copies offer no starting point and never
+        stop the file opening; a missing or tampered wall copy leaves the wall standing without a copy."""
+        with zipfile.ZipFile(self.path, "r") as z:
+            names = set(z.namelist())
+            for name in names:
+                if not name.startswith("NapkinBranches/"):
+                    continue
+                key = name.removeprefix("NapkinBranches/")
+                if key.startswith("drawings-"):
+                    self._saved_drawings[key.removeprefix("drawings-")] = z.read(name)
+                else:
+                    self._add_freecad_save(key, z.read(name))
+            if self.external and not outside_reload:
+                self._capture_wall()
+                return
+            fc = (j or {}).get("floor_copy")
+            want_sha = fc.get("sha256") if isinstance(fc, dict) else None
+            wall_data = None
+            if isinstance(fc, dict) and not self.external and want_sha and fc.get("ops") == self.undo_floor and FLOOR_MEMBER in names:
+                try:
+                    raw = z.read(FLOOR_MEMBER)
+                    if sha256_bytes(raw) == want_sha:
+                        wall_data = raw
+                except (OSError, zipfile.BadZipFile):
+                    pass
+            self._set_wall(want_sha, wall_data)
+            if not j or self.external or outside_reload:
+                return
+            ops, statuses = list(j.get("ops", [])), list(j.get("status", []))
 
-        def entries(n):
-            if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= min(len(ops), len(statuses)):
-                return None
-            m = sum(1 for op, st in zip(ops[:n], statuses[:n]) if st.get("status") == "ok" or is_legacy_op(op))
-            return m if self.undo_floor <= m < len(self.applied) else None
+            def entries(n):
+                if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= min(len(ops), len(statuses)):
+                    return None
+                m = sum(1 for op, st in zip(ops[:n], statuses[:n]) if st.get("status") == "ok" or is_legacy_op(op))
+                return m if self.undo_floor <= m < len(self.applied) else None
 
-        found = []
-        try:
-            with zipfile.ZipFile(self.path, "r") as z:
-                names = set(z.namelist())
+            found = []
+            try:
                 cps = j.get("checkpoints")
                 if (isinstance(cps, list) and cps and CHECKPOINT_MEMBER in names
                         and z.getinfo(CHECKPOINT_MEMBER).file_size <= 2 * AUTOSAVE_BYTES):
@@ -972,13 +1040,16 @@ class Session:
                     data = z.read(CHECKPOINT_MEMBER)
                     if sha256_bytes(data) == cp.get("sha256"):
                         found.append((m, data))
-        except Exception:       # a damaged checkpoint is no starting point, never a reason the file won't open
-            return
+            except Exception:       # a damaged checkpoint is no starting point, never a reason the file won't open
+                return
         found.sort(key=lambda pair: pair[0])
-        points = [(self.applied[:m], data) for m, data in found]
-        if len(points) > 1:
-            self._anchor = points[0]
-        self._autosaves = points[-1:]
+        added = []
+        if len(found) > 1:
+            added.append(RestorePoint(data=found[0][1], reason="anchor", entries=tuple(self.applied[:found[0][0]])))
+        if found:
+            added.append(RestorePoint(data=found[-1][1], reason="recent", entries=tuple(self.applied[:found[-1][0]])))
+        if added:
+            self.restore_points = [*self.restore_points, *added]
 
     def _opened_tree(self, j, opened):
         """The history tree a journal holds (H431). A journal before 0.2 has none: its ops are one path. A file
@@ -1154,33 +1225,24 @@ class Session:
                 "branched": False, "in_freecad": sorted(self.in_freecad),
                 "tie_notes": analysis.get("tie_notes", [])}
 
-    def merge_freecad_branch(self, branch_id, outdir, write_boards=False):
-        """Merge a previously recorded `freecad-<digest>` branch onto the current live model (FreeCAD wins clashes)."""
+    def _analyze_freecad_save(self, data):
+        """Compare a saved FreeCAD copy against the live session from their common base version (A74)."""
         from come_back import analyze_both_changed
-        digest = str(branch_id).removeprefix("freecad-")
-        data = self.branch_files.get(digest)
-        if data is None or sha256_bytes(data) != digest:
-            raise OpError("The saved FreeCAD branch is missing or damaged")
         base_ops, base_tree, _ = self._base_ops_from_bytes(data)
         if base_ops is None:
-            boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
-            return {"changed": [], "removed": [], "dropped": [], "boards": boards,
-                    "branched": True, "branch_id": f"freecad-{digest}", "merge_kind": "cannot_merge",
-                    "clashes": [], "clash_reason": "Napkin doesn't know which version FreeCAD opened, so it can't compare the two sets of changes."}
-        with tempfile.NamedTemporaryFile(suffix=".FCStd") as tmp:
-            tmp.write(data)
-            tmp.flush()
-            doc, model, _ = self._open_document(tmp.name)
-            try:
-                analysis = analyze_both_changed(base_ops, base_tree, self, doc, model)
-            finally:
-                App.closeDocument(doc.Name)
-                App.setActiveDocument(self.doc.Name)
+            return {"kind": "cannot_merge",
+                    "reason": "Napkin doesn't know which version FreeCAD opened, so it can't compare the two sets of changes."}
+        with self._open_bytes(data) as (doc, model):
+            return analyze_both_changed(base_ops, base_tree, self, doc, model)
+
+    def merge_freecad_branch(self, branch_id, outdir, write_boards=False):
+        """Merge a previously recorded `freecad-<digest>` branch onto the current live model (FreeCAD wins clashes)."""
+        digest = str(branch_id).removeprefix("freecad-")
+        data = self._freecad_save_bytes(digest)
+        analysis = self._analyze_freecad_save(data)
         if analysis["kind"] in ("clean_merge", "clash"):
             info = self._apply_merged_ops(digest, analysis, outdir, write_boards=write_boards)
-            info["branch_id"] = f"freecad-{digest}"
-            info["merge_kind"] = "merged"
-            info["clashes"] = analysis.get("clashes", [])
+            info.update(branch_id=f"freecad-{digest}", merge_kind="merged", clashes=analysis.get("clashes", []))
             return info
         boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
         return {"changed": [], "removed": [], "dropped": [], "boards": boards,
@@ -1211,15 +1273,8 @@ class Session:
         parent = next((key for key in reversed(journal.get("tree", {}).get("path", [])) if key in known), "")
         key = "freecad-" + digest
         if drawings_only and key not in known:
-            with tempfile.NamedTemporaryFile(suffix=".FCStd") as tmp:
-                tmp.write(data)
-                tmp.flush()
-                doc, _, _ = self._open_document(tmp.name)
-                try:
-                    pages = drawing_content(doc)
-                finally:
-                    App.closeDocument(doc.Name)
-                    App.setActiveDocument(self.doc.Name)
+            with self._open_bytes(data) as (doc, _):
+                pages = drawing_content(doc)
             self.doc.openTransaction("Take FreeCAD drawings")
             try:
                 restore_drawings(self.doc, pages)
@@ -1228,34 +1283,17 @@ class Session:
                 self._close_transaction(True)
                 raise
         if key not in known:
-            self.branch_files[digest] = data
+            self._add_freecad_save(digest, data)
             op = {"type": "freecad_save", "id": key, "snapshot": digest}
             self.tree["branches"].append({"id": key, "parent": parent, "op": op})
         # Always persist Napkin's live model + FreeCAD's branch first (G09).
         self.dirty = True
         self.save(outdir, expected_sig=(stat.st_mtime_ns, stat.st_size))
         if analyze and not drawings_only:
-            from come_back import analyze_both_changed
-            base_ops, base_tree, _ = self._base_ops_from_bytes(data)
-            if base_ops is None:
-                boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
-                return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
-                        "branched": True, "branch_id": key, "merge_kind": "cannot_merge", "clashes": [],
-                        "clash_reason": "Napkin doesn't know which version FreeCAD opened, so it can't compare the two sets of changes."}
-            with tempfile.NamedTemporaryFile(suffix=".FCStd") as tmp:
-                tmp.write(data)
-                tmp.flush()
-                doc, model, _ = self._open_document(tmp.name)
-                try:
-                    analysis = analyze_both_changed(base_ops, base_tree, self, doc, model)
-                finally:
-                    App.closeDocument(doc.Name)
-                    App.setActiveDocument(self.doc.Name)
+            analysis = self._analyze_freecad_save(data)
             if analysis["kind"] == "clean_merge":
                 info = self._apply_merged_ops(digest, analysis, outdir, write_boards=write_boards)
-                info["branch_id"] = key
-                info["merge_kind"] = "auto_merged"
-                info["clashes"] = []
+                info.update(branch_id=key, merge_kind="auto_merged", clashes=[])
                 return info
             boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
             if analysis["kind"] == "clash":
@@ -1277,7 +1315,7 @@ class Session:
     def _remember_drawings(self):
         line = self._drawing_line([e["op"] for e in self.applied])
         content = [[kind, name, base64.b64encode(data).decode()] for kind, name, data in drawing_content(self.doc)]
-        self.branch_files["drawings-" + line] = json.dumps(content).encode()
+        self._saved_drawings[line] = json.dumps(content).encode()
 
     def _load_snapshot(self, data):
         with tempfile.NamedTemporaryFile(suffix=".FCStd") as tmp:
@@ -1339,6 +1377,7 @@ class Session:
             tie_notes = [o["note"] for o in overrides]
         try:
             staged = copy(self)
+            staged._saved_drawings = dict(self._saved_drawings)
             staged.doc, staged.model = doc, model
             staged.frame_cache = {}
             doc.FileName = self.path
@@ -1361,7 +1400,6 @@ class Session:
             staged.in_freecad = set(self.in_freecad) if back is not None else set()
             if back is not None:
                 staged.undo_floor = staged.session_base = 0
-                staged.floor_copy = None
                 staged.tree = back["session"].tree
                 staged.in_freecad |= set(back["ids"])
                 staged.dirty = True         # the file FreeCAD wrote is not yet Napkin's rebuild of it
@@ -1394,16 +1432,16 @@ class Session:
             staged.file_sha = digest
             staged.file_sig = sig
             staged.rev_ops = {file_meta_rev: list(kept)}
-            staged.clear_autosaves()
+            staged.drop_session_restore_points()
             doc.clearUndos()
             staged.model.show_as_hidden()
             staged._live_ties = staged._collect_ties()
             staged._broken_ties = {}
             after = staged.board_marks() if need_marks else None
             if back is None:
-                staged._capture_floor_bytes()
+                staged._capture_wall()
             else:
-                staged._floor_bytes = None
+                staged._set_wall(None, None)
             boards = []
             if outdir:
                 boards, _ = staged.export(outdir, write_boards=write_boards)
@@ -1452,8 +1490,9 @@ class Session:
              "status": [{k: e[k] for k in ("status", "changed", "message", "ms") if k in e} for e in self.applied],
              "floor": self.undo_floor, "dropped": self.dropped, "in_freecad": sorted(self.in_freecad),
              "reserved_ids": sorted(self.ids.reserved), "id_owners": self.ids.owners}
-        if self.floor_copy is not None:
-            j["floor_copy"] = dict(self.floor_copy)
+        wall_record = self._wall_record()
+        if wall_record is not None:
+            j["floor_copy"] = wall_record
         if checkpoints:
             j["checkpoints"] = [{"ops": n, "manifest": manifest_sha256(manifest)} for n, _, manifest in checkpoints]
         j["tree"] = self.tree
@@ -1464,7 +1503,7 @@ class Session:
         t0 = time.perf_counter()
         entry = {"op": op, "key": canon(op), "id": op.get("id"), "type": op.get("type")}
         if entry["type"] == "freecad_save":
-            self._load_snapshot(self.branch_files[op["snapshot"]])
+            self._load_snapshot(self._freecad_save_bytes(op["snapshot"]))
             self.session_base = len(self.applied) + 1
             entry.update(status="ok", changed=list(self.model.bodies()), ms=round((time.perf_counter()-t0)*1000, 1))
             self.applied.append(entry)
@@ -1507,20 +1546,29 @@ class Session:
         if App.getActiveTransaction() is not None:
             App.closeActiveTransaction(abort)
 
+    def _best_restore_point(self, keys):
+        """Newest restore point on `keys`'s path at or above the wall; prefers a session copy over the wall at equal ops."""
+        candidates = [
+            rp for rp in self.restore_points
+            if rp.reason != "freecad_save" and self.undo_floor <= rp.ops <= len(keys)
+        ]
+        candidates.sort(key=lambda rp: (rp.ops, rp.reason != "wall"), reverse=True)
+        for rp in candidates:
+            if rp.reason == "wall":
+                if rp.ops == self.undo_floor and rp.key == self._wall_sha and sha256_bytes(rp.data) == self._wall_sha:
+                    return rp
+            elif [e["key"] for e in rp.entries] == keys[:rp.ops]:
+                return rp
+        return None
+
     def _rebuild(self, ops, keys):
-        for entries, data in reversed(self._rebuild_points()):
-            if len(entries) >= self.undo_floor and [e["key"] for e in entries] == keys[:len(entries)]:
-                break
+        point = self._best_restore_point(keys)
+        if point is not None:
+            entries, data = point.entries, point.data
+        elif self.undo_floor or self._wall_sha is not None:
+            raise OpError("can't undo past the FreeCAD edit: its copy is missing")
         else:
-            entries = self.applied[:self.undo_floor]
-            data = None
-            # Older journals can record a floor without its snapshot.
-            if self.floor_copy is not None or self.undo_floor:
-                fc = self.floor_copy
-                data = self._floor_bytes
-                if not (isinstance(fc, dict) and data is not None and fc.get("ops") == self.undo_floor
-                        and sha256_bytes(data) == fc.get("sha256")):
-                    raise OpError("can't undo past the FreeCAD edit: its copy is missing")
+            entries, data = (), None
         leaving = self._drawing_line([e["op"] for e in self.applied])
         entering = self._drawing_line(ops)
         drawings = drawing_content(self.doc) if leaving == entering else None
@@ -1585,9 +1633,7 @@ class Session:
                           f"after they were made (watch & merge is stage 2)")
         for op in ops[k:]:
             if op.get("type") == "freecad_save":
-                data = self.branch_files.get(op.get("snapshot"))
-                if data is None or sha256_bytes(data) != op.get("snapshot"):
-                    raise OpError("The saved FreeCAD branch is missing or damaged")
+                self._freecad_save_bytes(op.get("snapshot"))
         leaving = self._drawing_line([e["op"] for e in self.applied])
         entering = self._drawing_line(ops)
         if leaving != entering:
@@ -1616,7 +1662,7 @@ class Session:
             if tail or len(ops) > k:
                 how = f"undid {n_undo}, applied {len(ops) - k}"
         if leaving != entering:
-            saved = self.branch_files.get("drawings-" + entering)
+            saved = self._saved_drawings.get(entering)
             if saved is not None:
                 restore_drawings(self.doc, [(kind, name, base64.b64decode(raw)) for kind, name, raw in json.loads(saved)])
         if how == "nothing" and len(self.ids.reserved) != old_reserved:
@@ -1893,7 +1939,7 @@ class Session:
             meta["NapkinKeepToken"] = str(keep_token)
         else:
             meta.pop("NapkinKeepToken", None)
-        checkpoints = self._pick_checkpoints()
+        checkpoints, next_points = self._pick_checkpoints()
         meta["NapkinJournal"] = json.dumps(self._journal(self.rev, checkpoints), separators=(",", ":"))
         meta.pop("NapkinContentSha256", None)
         self.doc.Meta = meta
@@ -1909,27 +1955,23 @@ class Session:
             except OSError:
                 pass
             raise
-        if data is not None:
-            # Assign a new list so staging a save or reload with copy(self) leaves the live cache alone.
-            copies = (self._autosaves + [(list(self.applied), data)])[-AUTOSAVE_COPIES:]
-            while sum(len(saved) for _, saved in copies) > AUTOSAVE_BYTES:
-                copies.pop(0)
-            self._autosaves = copies
+        self.restore_points = self._record_autosave(next_points, self.applied, data)
         self.dirty = False
         self.rev_ops[self.rev] = saved_ops
         for old in sorted(self.rev_ops)[:-50]:        # the last 50 revisions are plenty for FreeCAD's open copy
             del self.rev_ops[old]
-        self.external = False   # the file is exactly our journal again; the undo floor stays (the journal keeps it)
+        self.external = False   # the file is exactly our journal again; the wall stays (the journal keeps it)
         return round((time.perf_counter() - t0) * 1000, 1)
 
     def save_to(self, path, outdir=None):
         """Save a copy of the session's document to a new path without mutating this session or tripping the
-        outside-save guard on the old path's file_sig / file_sha."""
+        FreeCAD-save guard on the old path's file_sig / file_sha."""
         saving = copy(self)
         saving.path = path
         saving.file_sig = None
         saving.file_sha = None
         saving.rev_ops = {}
+        saving._saved_drawings = dict(self._saved_drawings)
         meta, label = self.doc.Meta, self.doc.Label
         try:
             saving.save(outdir)
@@ -1937,56 +1979,62 @@ class Session:
             self.doc.Meta, self.doc.Label = meta, label
         return saving
 
-    def _rebuild_points(self):
-        """Every kept rebuild starting point, oldest first: the anchors and the autosave copies."""
-        points = list(self._autosaves)
-        for extra in (self._anchor, self._next_anchor):
-            if extra is not None and all(extra[1] is not data for _, data in points):
-                points.append(extra)
-        return sorted(points, key=lambda point: len(point[0]))
+    def session_restore_points(self):
+        """Session-scoped restore points (recent, anchor, next_anchor), oldest first."""
+        return sorted((rp for rp in self.restore_points if rp.until in ("evicted", "passed")), key=lambda rp: rp.ops)
+
+    def _relabel_anchors(self, anchor, later):
+        """Return a new restore_points list with `anchor` / `later` promoted and passed anchors demoted to recent."""
+        def role(rp):
+            if rp is anchor:
+                return replace(rp, reason="anchor") if rp.reason != "anchor" else rp
+            if rp is later:
+                return replace(rp, reason="next_anchor") if rp.reason != "next_anchor" else rp
+            return replace(rp, reason="recent") if rp.until == "passed" else rp
+        return [role(rp) for rp in self.restore_points]
+
+    @staticmethod
+    def _record_autosave(points, applied, data):
+        """Append a recent restore point (when `data` fits) and enforce the count and byte caps on recent points."""
+        kept = [rp for rp in points if rp.reason != "recent"]
+        recent = [rp for rp in points if rp.reason == "recent"]
+        if data is not None:
+            recent.append(RestorePoint(data=data, reason="recent", entries=tuple(applied)))
+        recent = recent[-AUTOSAVE_COPIES:]
+        while sum(len(rp.data) for rp in recent) > AUTOSAVE_BYTES:
+            recent.pop(0)
+        return kept + recent
 
     def _pick_checkpoints(self):
-        """[(ops, bytes, manifest)] to keep inside the file (H468), oldest first: the newest rebuild starting point of an
-        earlier point in this history, at or above the undo floor, and the anchor, an older one kept until it is more
-        than ANCHOR_GAP ops behind the newest, when the newest becomes the anchor. Statuses must match too: a copy
-        where an op failed isn't one where it worked. Sets the anchor the next save starts from."""
+        """[(ops, bytes, manifest)] to store as delta checkpoints inside the file (H468), oldest first: the newest
+        earlier restore point on this path at or above the wall, and an anchor kept at most ANCHOR_GAP actions behind
+        it (advancing through a halfway next_anchor so a large redo jump never collapses the anchor onto the newest).
+        Statuses must match too: a copy where an action failed isn't one where it worked.
+        Returns (checkpoints, updated restore_points)."""
         here = [(e["key"], e["status"]) for e in self.applied]
 
-        def fits(point):
-            n = len(point[0])
-            return self.undo_floor <= n < len(here) and [(e["key"], e["status"]) for e in point[0]] == here[:n]
+        def fits(rp):
+            return (self.undo_floor <= rp.ops < len(here)
+                    and [(e["key"], e["status"]) for e in rp.entries] == here[:rp.ops])
 
-        valid = [point for point in self._rebuild_points() if fits(point)]
+        valid = [rp for rp in self.session_restore_points() if fits(rp)]
         if not valid:
-            self._anchor = self._next_anchor = None
-            return []
+            return [], self._relabel_anchors(None, None)
         newest = valid[-1]
-        anchor = self._anchor if self._anchor is not None and fits(self._anchor) else valid[0]
-        later = self._next_anchor if self._next_anchor is not None and fits(self._next_anchor) else None
-        if later is None and len(newest[0]) - len(anchor[0]) >= ANCHOR_GAP // 2:
+        anchor = next((rp for rp in valid if rp.reason == "anchor"), valid[0])
+        later = next((rp for rp in valid if rp.reason == "next_anchor"), None)
+        if later is None and newest.ops - anchor.ops >= ANCHOR_GAP // 2:
             later = newest
-        # The anchor moves up only to a point kept earlier, never to the newest: after a jump (a redo of many ops) it
-        # stays one more save, and the newest becomes the point it moves up to.
-        if len(newest[0]) - len(anchor[0]) > ANCHOR_GAP and later is not None and len(anchor[0]) < len(later[0]) < len(
-                newest[0]):
+        # The anchor moves up only to a stepping stone kept earlier, never onto newest itself.
+        if newest.ops - anchor.ops > ANCHOR_GAP and later is not None and anchor.ops < later.ops < newest.ops:
             anchor, later = later, None
-        self._anchor, self._next_anchor = anchor, later
-        kept = [newest] if len(anchor[0]) >= len(newest[0]) else [anchor, newest]     # one copy per point
-        manifests = {}
-        for _, data in kept:
-            cached = self._manifests.get(id(data))
-            if cached is None or cached[0] is not data:
-                try:
-                    cached = (data, checkpoint_manifest(data))
-                except (zipfile.BadZipFile, ValueError):     # not a zip: no starting point, and no reason to fail a save
-                    continue
-            manifests[id(data)] = cached
-        self._manifests = manifests
-        return [(len(entries), data, manifests[id(data)][1]) for entries, data in kept if id(data) in manifests]
+        updated = self._relabel_anchors(anchor, later)
+        kept = [newest] if anchor.ops >= newest.ops else [anchor, newest]     # one copy per point
+        return [(rp.ops, rp.data, m) for rp in kept if (m := rp.manifest()) is not None], updated
 
     def _write(self, tmp, outdir, checkpoints=(), expected_sig=None):
         """Write atomically, then return the bytes FreeCAD saved, before Napkin's additions, if they fit in the
-        autosave cache: a rebuild opens them, and one kept as the next save's checkpoint holds no checkpoint itself."""
+        recent restore-point cap: a rebuild opens them, and one kept as a checkpoint holds no checkpoint itself."""
         folder = os.path.dirname(self.path)
         os.makedirs(folder, exist_ok=True)
         if not os.access(folder, os.W_OK):          # FreeCAD would only say "Failed to open file" (T79)
@@ -1999,9 +2047,12 @@ class Session:
             self.doc.saveCopy(tmp)
         with open(tmp, "rb") as raw:
             data = raw.read() if os.fstat(raw.fileno()).st_size <= AUTOSAVE_BYTES else None
-        floor_bytes = self._floor_bytes if self.floor_copy is not None else None
+        wall = self.restore_point("wall")
+        floor_bytes = wall.data if wall is not None else None
+        branch_files = {rp.key: rp.data for rp in self.restore_points if rp.reason == "freecad_save"}
+        branch_files.update({f"drawings-{line}": raw for line, raw in self._saved_drawings.items()})
         finalize_fcstd(tmp, previous=self.path, floor_bytes=floor_bytes, box=box, checkpoints=checkpoints,
-                       branch_files=self.branch_files,
+                       branch_files=branch_files,
                        pages_on=[page.Name for page in self.doc.findObjects("TechDraw::DrawPage")])
         # Read after the rename, through the descriptor for the exact file we wrote. FreeCAD can also save here.
         with open(tmp, "rb") as saved:
@@ -2061,14 +2112,13 @@ class Session:
                 App.setActiveDocument(self.doc.Name)
             shutil.rmtree(folder, ignore_errors=True)
 
-    def clear_autosaves(self):
-        """Discard saved rebuild starting points when a model is replaced or released."""
-        self._autosaves = []
-        self._anchor = self._next_anchor = None
-        self._manifests = {}
+    def drop_session_restore_points(self):
+        """Discard session-scoped restore points (recent, anchor, next_anchor) when a model is replaced or released."""
+        self.restore_points = [rp for rp in self.restore_points if rp.until not in ("evicted", "passed")]
 
     def close(self):
-        self.clear_autosaves()
+        self.restore_points = []
+        self._saved_drawings = {}
         if self.doc is not None:
             App.closeDocument(self.doc.Name)
             self.doc = None

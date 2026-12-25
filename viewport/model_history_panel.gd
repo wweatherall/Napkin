@@ -491,9 +491,9 @@ const DRAWINGS := ["rect", "circle", "polygon", "line", "arc", "curve"]
 func action_label(op: Dictionary, node: Dictionary) -> Dictionary:
 	"""The action and its optional value, styled separately by the history view."""
 	if op.is_empty():
-		return {"text": "FreeCAD baseline" if _document.undo_floor > 0 else "Start of history", "value": ""}
+		return {"text": "FreeCAD's save", "value": "undo stops here"} if _document.undo_floor > 0 else {"text": "Start of history", "value": ""}
 	var type: String = op.get("type", "action")
-	if type == "freecad_save": return {"text": "Saved in FreeCAD", "value": ""}
+	if type == "freecad_save": return {"text": "FreeCAD's save", "value": ""}
 	var source: Dictionary = _document.model_history_tree.nodes.get(node.get("from", ""), {})
 	if node.has("from") and source.has("op"): node = source
 	var readable := type.replace("_", " ")
@@ -613,12 +613,12 @@ func _refusal_reason(node: Dictionary) -> String:
 
 func _branch_label(row: Dictionary) -> String:
 	if _document.model_history_tree.display_step(row.id).get("op", {}).get("type") == "freecad_save":
-		return "Saved in FreeCAD"
+		return "FreeCAD's save"
 	if _document.model_history_tree.display_step(row.id).get("failed", false):
-		return "Refused action" if row.count == 1 else "Refused path · %d steps" % row.count
+		return "Refused action" if row.count == 1 else "Refused path · %d actions" % row.count
 	if _document.model_history_tree.display_step(row.id).get("archived", false):
-		return "Before the FreeCAD edit · %d %s (can't be restored)" % [row.count, "step" if row.count == 1 else "steps"]
-	return "Path you left · %d %s" % [row.count, "step" if row.count == 1 else "steps"]
+		return "Before FreeCAD's save · %d %s (can't be restored)" % [row.count, "action" if row.count == 1 else "actions"]
+	return "Other path · %d %s" % [row.count, "action" if row.count == 1 else "actions"]
 
 
 func _lane(depth: int) -> float:
@@ -704,8 +704,8 @@ func _paint_row(row: Dictionary) -> void:
 	var line := Color(ink, 0.62)
 	if row.branch:
 		var open := _expanded.has(id)
-		var label := _branch_label(row).replace("Path you left", "Other path")
-		if not large and label.begins_with("Other path"): label = "%d step%s" % [row.count, "" if row.count == 1 else "s"]
+		var label := _branch_label(row)
+		if not large and label.begins_with("Other path"): label = "Other path · %d" % row.count
 		if not open and not _fold_returns.has(id):
 			_canvas.draw_circle(Vector2(lane, row_center), 3.5, _surface, true, -1, true)
 			_canvas.draw_circle(Vector2(lane, row_center), 3.5, line, false, 1.3, true)

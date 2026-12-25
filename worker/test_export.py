@@ -197,7 +197,7 @@ def native_plans():
         assert node["parent"] == first[-1]["id"] and s.doc.Front.X.Value == 111
         s.close()
         s = Session(str(path))
-        assert s.branch_files[node["op"]["snapshot"]] == raw and len(s.model.bodies()) == 2
+        assert s.restore_point("freecad_save", node["op"]["snapshot"]).data == raw and len(s.model.bodies()) == 2
         s.sync(first + [node["op"]])
         assert len(s.model.bodies()) == 1 and s.doc.Front.X.Value == 111
         assert abs(s.doc.Pad.Length.Value - (18 if page_only else 27)) < 0.001

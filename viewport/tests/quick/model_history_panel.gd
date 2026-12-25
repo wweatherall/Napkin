@@ -44,6 +44,16 @@ func run() -> void:
 	await _shot("small-left")
 	await _click(panel._mode.get_global_rect().get_center())
 	var folded := _branch(b.id)
+	var old_floor := m.doc.undo_floor
+	m.doc.undo_floor = 1
+	var wall_label: String = panel._label("")
+	m.doc.undo_floor = old_floor
+	var fc_label := panel.action_label({"type": "freecad_save"}, {})
+	harness._ok("Model history uses one wording for the wall, FreeCAD's save and another path",
+		wall_label == "FreeCAD's save · undo stops here"
+		and fc_label.text == "FreeCAD's save" and fc_label.value == ""
+		and (folded.is_empty() or panel._branch_label(folded) == "Other path · 2 actions"),
+		[wall_label, fc_label, "" if folded.is_empty() else panel._branch_label(folded)])
 	if not folded.is_empty(): await _click(_row_point(folded))
 	harness._ok("branch disclosure shows both steps without restoring",
 		panel._indices.has(b.id) and panel._indices.has(c.id) and m.doc.model_history_tree.current == d.id and harness._bbox("b1") == d_bounds)

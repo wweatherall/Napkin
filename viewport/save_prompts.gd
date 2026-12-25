@@ -503,7 +503,7 @@ func on_reloaded(resp: Dictionary) -> void:
 	"""Report the outside save after its geometry is on screen."""
 	var mk := String(resp.get("merge_kind", ""))
 	if mk == "clash" or mk == "cannot_merge":
-		status.confirmed("Saved in FreeCAD · choose in the bar above")
+		status.confirmed("FreeCAD's save · choose in the bar above")
 		return
 	if mk == "auto_merged" or mk == "merged":
 		dismiss_conflict_bar()
@@ -517,7 +517,7 @@ func on_reloaded(resp: Dictionary) -> void:
 		return
 	if resp.get("branched", false):
 		dismiss_conflict_bar()
-		status.confirmed("Saved in FreeCAD · plans updated" if resp.get("plans_merged", false) else "Saved in FreeCAD · available in Model history")
+		status.confirmed("FreeCAD's save · plans updated" if resp.get("plans_merged", false) else "FreeCAD's save · available in Model history")
 		return
 	var n: int = resp.get("changed", []).size()
 	var dropped: int = resp.get("dropped", []).size()

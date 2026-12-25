@@ -1,17 +1,21 @@
-"""An edge or a hole worked on one copy, from outside its row or component (I103 (3), A52, A57).
+"""One-copy edits: an edge, hole, or push worked on a single copy of a row, component, or mirrored pair (I103 (3), A52, A57).
+
+Called "one-copy edit" in code and comments so it never collides with FreeCAD's save ("outside" in older code).
+The op flag (`outside: true`) and persisted FreeCAD properties (`SSOutsideEdit`, `SSOutsideTarget`, `SSOutsideScope`,
+`SSRole="outside-feature"`) keep their saved names.
 
 `outside: true` on a `fillet`, `chamfer`, `hole` or profile puts it on the one copy picked, as Push/Pull's `outside` does. Where it
 goes is the board kind's answer (`BoardRef.outside_mode`):
 - `after_pattern`: a PartDesign feature after the pattern in the row's own Body (A57). `edit_site` is the one place that
   chooses between that and under the pattern, where every copy gets it.
 - `stack`: PartDesign can't reach one copy of a component or of a Draft row, so a Part::Fillet, Part::Chamfer, Part::Cut
-  or Part::Fuse goes on top of the whole group, in the same stack as an outside cut (`outside_tip`).
+  or Part::Fuse goes on top of the whole group, in the same stack as a one-copy cut (`outside_tip`).
 Each side of a mirrored pair has a stack of its own, on the board it is on. The original's isn't what its mirror reads, so
 the mirror stays plain. On the mirrored side a cutter is made on the original's side, following that board, then reflected
 in the same planes (`reflected_tool`), so it stays with its side when either board or the plane moves.
-A loose linked copy has no outside (I103): the edit goes where it always did.
+A loose linked copy has no one-copy side (I103): the edit goes where it always did.
 
-Each of these features remembers its copy (`SSOutsideTarget`) and its settings (`SSOutsideEdit`). An action that can
+Each one-copy feature remembers its copy (`SSOutsideTarget`) and its settings (`SSOutsideEdit`). An action that can
 change what the row is made of (moving a copy off the line, Make unique, a new count) would leave them on the wrong copy
 or on none, so `outside_edits_lifted` takes them off first and puts each back on its own copy afterwards, wherever that
 copy is by then. No conversion has to know about them."""
@@ -79,7 +83,7 @@ class OutsideActions:
     @contextmanager
     def edit_site(self, op, board, label):
         """Yields (Body, world -> Body Frame) for an edge or hole edit, its Tip where the new feature belongs: under a
-        row's pattern (every copy gets it), or after it for an outside edit (one copy)."""
+        row's pattern (every copy gets it), or after it for a one-copy edit."""
         c, fr = self.edit_solid(board, label)
         if not self.goes_outside(op, board):
             with self.under_row_pattern(c):
@@ -113,7 +117,7 @@ class OutsideActions:
 
     @staticmethod
     def same_side(c, features):
-        """Of `features`, those on the side of the row's pattern that Body `c`'s Tip is on: an outside pick never
+        """Of `features`, those on the side of the row's pattern that Body `c`'s Tip is on: a one-copy pick never
         resizes the fillet every copy has, nor the other way round."""
         row = linear_row_of(c)
         if row is None:
@@ -184,7 +188,7 @@ class OutsideActions:
     # ---------------- on top of a component or a Draft row ----------------
 
     def _stack_top(self, board):
-        """What an outside edit builds on: (scope, frame, base object, its shape, the picked copy's own solids in it,
+        """What a one-copy edit builds on: (scope, frame, base object, its shape, the picked copy's own solids in it,
         world -> shape Frame)."""
         scope = self._push_outside_scope(board.BodyId)
         frame = self._outside_frame(scope)
@@ -255,7 +259,7 @@ class OutsideActions:
         return [bid]
 
     def _stack_same_edges(self, kind, board, refs):
-        """The outside fillet or chamfer that already has exactly these edges of this copy, or None."""
+        """The one-copy fillet or chamfer that already has exactly these edges of this copy, or None."""
         for feat in self.outside_edits_on(board):
             if feat.TypeId != kind:
                 continue
@@ -305,7 +309,7 @@ class OutsideActions:
 
         if spec["blind"]:
             cutter("Part::Cylinder", Radius=spec["d"] / 2, Height=depth)
-        else:                       # an extruded circle, as an outside through cut: it stays through a thicker board (I24)
+        else:                       # an extruded circle, as a one-copy through cut: it stays through a thicker board (I24)
             circle = self.doc.addObject("Sketcher::SketchObject", "HoleCircle")
             set_label(circle, f"{title} circle")
             circle.addGeometry(Part.Circle(V(), V(0, 0, 1), spec["d"] / 2), False)
@@ -420,18 +424,18 @@ class OutsideActions:
         return self._stack_boolean(op, board, stack, cutters, "Edge", title, "run", add)
 
     def stacked_stop(self, op, board):
-        """The outside stopped cut that covers exactly the stretch the op names (or stops at), or None."""
+        """The one-copy stopped cut that covers exactly the stretch the op names (or stops at), or None."""
         ends = [vec(op.get(stop) or op["targets"][0][end]) for stop, end in (("stop_start", "a"), ("stop_end", "b"))]
         return next((f for f in self._edits_along(board, [ends]) if self.is_stopped_edit(f)), None)
 
     def _stack_same_profile(self, op, board):
-        """The outside profile of this kind that already has exactly these edges of this copy, or None."""
+        """The one-copy profile of this kind that already has exactly these edges of this copy, or None."""
         picks = [(vec(t["a"]), vec(t["b"])) for t in op.get("targets") or []]
         return next((f for f in self._edits_along(board, picks) if not self.is_stopped_edit(f)
                      and json.loads(getattr(f, EDIT))["type"] == op["type"]), None)
 
     def _edits_along(self, board, picks):
-        """This copy's outside edits made with an edge cutter whose stretches are exactly `picks`, in the world."""
+        """This copy's one-copy edits made with an edge cutter whose stretches are exactly `picks`, in the world."""
         place = self.copy_frame(board).back()
         same = lambda p, q: any(max((p[0] - a).Length, (p[1] - b).Length) < 0.01 for a, b in (q, q[::-1]))
         for feat in self.outside_edits_on(board):
@@ -442,13 +446,13 @@ class OutsideActions:
 
     @staticmethod
     def is_edge_cutter(feat):
-        """Whether an outside edit is a section pushed along edges (`_stack_bars`), not a hole or a drawn cut."""
+        """Whether a one-copy edit is a section pushed along edges (`_stack_bars`), not a hole or a drawn cut."""
         return feat.TypeId in ("Part::Cut", "Part::Fuse") and is_outside_edit(feat) \
             and json.loads(getattr(feat, EDIT))["type"] in (*PROFILES, "fillet", "chamfer")
 
     @staticmethod
     def is_stopped_edit(feat):
-        """Whether an outside edge cutter's cut stops partway along its edge."""
+        """Whether a one-copy edge cutter's cut stops partway along its edge."""
         return any(k.startswith("stop_") for k in json.loads(getattr(feat, EDIT)))
 
     def edge_cuts_shown(self, feat, board):
@@ -485,7 +489,7 @@ class OutsideActions:
         return meta, Part.getShape(feat.Base), [tuple(own.multVec(place.pt(p)) for p in edge) for edge in rec["edges"]]
 
     def edge_cutters(self, feat):
-        """[(start, end, the ridden face's normal)] of an outside edge cut's cutters, in their group's
+        """[(start, end, the ridden face's normal)] of a one-copy edge cut's cutters, in their group's
         coordinates; the normal is a profile's."""
         tool = self.plain_tool(feat.Tool)
         out = []
@@ -498,14 +502,14 @@ class OutsideActions:
 
     @staticmethod
     def outside_edit_frame(feat):
-        """The world placement of the coordinates an outside edit is written in: its Body's, or its group's."""
+        """The world placement of the coordinates a one-copy edit is written in: its Body's, or its group's."""
         if not feat.TypeId.startswith("PartDesign::"):
             return parent_placement(feat)
         body = feat.getParentGeoFeatureGroup()
         return parent_placement(body).multiply(body.Placement)
 
     def outside_edits_on(self, board):
-        """The outside fillets, chamfers, profiles and holes on this copy."""
+        """The one-copy fillets, chamfers, profiles and holes on this copy."""
         ref = self.board(board)
         scope = self.outside_scope(board)
         near = outside_features(scope) if scope is not None else []
@@ -516,7 +520,7 @@ class OutsideActions:
     # ---------------- kept on their edges through an edit beneath them ----------------
 
     def hold_outside_edges(self, op):
-        """Before an action beneath them (a face pushed inside the row): each outside fillet, chamfer and profile, read with
+        """Before an action beneath them (a face pushed inside the row): each one-copy fillet, chamfer and profile, read with
         its edges by geometry, in its copy's own frame. FreeCAD follows an edge whose faces change size, not one whose face a new
         step makes again. The others are lifted (`outside_edits_lifted`)."""
         if op["type"] not in IN_PLACE and op["type"] != "property_edit":
@@ -576,10 +580,10 @@ class OutsideActions:
 
     @contextmanager
     def outside_edits_lifted(self, op):
-        """Around an action: the outside edits of every row and component it can change the make-up of come off, and go
+        """Around an action: the one-copy edits of every row and component it can change the make-up of come off, and go
         back on their own copies after it. A copy that is gone takes its edits with it; an edit that no longer fits
         refuses the action (G10)."""
-        lifted = self.lifted_edits = self._lift_outside_edits(op)
+        lifted = self.lifted_edits = self._lift_one_copy_edits(op)
         try:
             yield
         finally:
@@ -599,7 +603,7 @@ class OutsideActions:
         finally:
             self._putting_back = False
 
-    def _lift_outside_edits(self, op):
+    def _lift_one_copy_edits(self, op):
         if op["type"] in IN_PLACE:
             return []
         edits = [o for o in self.doc.Objects if is_outside_edit(o)]
@@ -740,7 +744,7 @@ class OutsideActions:
         return op
 
     def _remove_edits(self, feats):
-        """Take outside edits out, closing the stack or the Body's history over each gap."""
+        """Take one-copy edits out, closing the stack or the Body's history over each gap."""
         for feat in reversed(feats):
             if feat.TypeId.startswith("PartDesign::"):
                 self._remove_after_pattern(feat)

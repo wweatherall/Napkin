@@ -84,7 +84,7 @@ def run(ctx):
             how, _ = s.sync(target)
             ctx.check("after FreeCAD's save is reloaded, a long undo doesn't start from a copy taken before it",
                       how == "rebuilt" and s.session_base == s.undo_floor == len(target)
-                      and s.doc.getObject("FloorEdit") is not None and not s._autosaves,
+                      and s.doc.getObject("FloorEdit") is not None and not s.session_restore_points(),
                       (how, s.session_base, s.undo_floor))
         finally:
             s.close()
