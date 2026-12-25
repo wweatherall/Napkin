@@ -551,6 +551,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T606 | Scale: make things bigger or smaller, evenly or along one axis; holes and roundings kee... | On the board (H846, H852, H853) |
 | T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | On the board (H847, H850, H851) |
 | T608 | The merge test in 30 seconds: one small check for every bug we've met (William, 25 Dec) | On the board (H854) |
+| T609 | Round things: an outline for balls and dowels, quicker meshes for big ones, two refusal... | On the board (H855) |
 
 ## Tunables
 
