@@ -547,6 +547,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T602 | The merge test worth its minutes: the smallest set of tests that catches 80 to 90% of t... | On the board (H840) |
 | T605 | Sphere: its own button beside Circle, built as a spun half circle so Revolve can follow... | On the board (H845) |
 | T606 | Scale: make things bigger or smaller, evenly or along one axis; holes and roundings kee... | On the board (H846) |
+| T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | On the board (H847) |
 
 ## Tunables
 
