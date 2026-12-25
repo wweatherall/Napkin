@@ -657,6 +657,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T581 | Prove a change faster: merges see what changed, test data mapped to its tests, held ans... | Done |
 | T582 | FreeCAD rebuilds only the dress-up being put back, and ties read the board list once a ... | Done |
 | T583 | Quicker crossing shapes, typed fillets and Rotate, and three suspected bugs: Guide's ax... | Done |
+| T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | Done |
 | T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | Done |
 | T586 | Assembly saves write only the parts that changed, after a pause; no model.glb at a save... | Done |
 | T587 | Suspected faults the efficiency review found by reading: prove or clear each one, and f... | Done |
