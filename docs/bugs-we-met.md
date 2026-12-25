@@ -76,42 +76,31 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H862 | Properties listed other boards' typed sizes as this board's steps | `a_board_lists_only_its_own_steps` (window), `typed_size_names_only_what_changed` |
 | H862 | A ball's step was called "Revolve" | `a_balls_step_is_a_sphere` (window) |
 | H863 | A peg pulled up from a hole's floor joined the board while the chip said Separate piece | `a_holes_floor_pulls_as_the_chip_says` |
+| H762 | A copy of a member inside a row was copied onto every copy instead of standing alone | `copy_member_inside_row_is_independent` |
+| H754 | A curve drawn on a face wasn't projected onto the face plane | `curve_on_face_projects_to_plane` |
+| H751 | Making a row of a fitted board lost the row's frame on off-axis conversion | `row_on_fitted_board_keeps_frame` |
+| H749 | A face link on a board growing toward negative measured from the wrong end | `face_link_grows_from_fixed_end` |
+| H731 | A pull inserted before a fillet didn't move the held fillet edge with the face | `stepped_back_pull_moves_later_fillet` |
+| H725 | Stopped chamfers meeting at a corner failed to find the clipped edge | `stopped_chamfers_meet_at_corner` |
+| H715 | 56 5/16 typed with a space was read wrong | `mixed_fraction_with_space_reads_right` |
+| H714, H709 | A tie that couldn't hold refused the action instead of letting go (H709's Mirror-only `gentle` flag was folded into H714) | `broken_tie_lets_go_instead_of_refusing` |
+| H701, H685 | Trim couldn't cut a board that a mirror copies | `trim_a_mirrors_source` |
+| H676 | An arc on a tilted face wasn't projected onto the face plane | `arc_on_tilted_face_projects_to_plane` |
+| H675 | A separate piece pulled inside a row didn't land on every copy | `piece_in_row_copy_lands_on_every_copy` |
+| H665 | A divided point row changed its span when its count changed | `divided_point_row_keeps_span` |
+| H770 | Move's copy preview left out the pieces of a row's board | `move_copy_preview_includes_row_pieces` (window) |
+| H752 | A board Move left face to face with another didn't show its snap tie in the draft | `move_draft_shows_snap_ties` (window) |
+| H711 | A Properties edit could fire twice during the applying message | `properties_edit_not_sent_twice` (window) |
+| H702 | A refusal's words stayed after the next action worked | `refusal_clears_on_next_confirmed_action` (window) |
+| H695 | A typed minus on a rectangle didn't flip its side | `rect_typed_minus_flips_side` (window) |
+| H655 | The grid caught a point behind the camera | `grid_ignores_point_behind_camera` (window) |
+| H654 | A bare typed distance went the other way from the pull | `typed_pull_follows_direction` (window) |
+| H653 | Assembly's New passed no filter so the Mac save sheet could close without calling done | `assembly_new_dialog_has_filter` (window) |
+| `e1bb849d` (listed with H366) | Return in the Properties X size box did nothing on PartDesign boards | `return_in_size_box_sets_size` (window) |
 
 ## In, not checked yet
 
-Written from each fix's own title: read the fix before writing its check. * = the fix can't simply be reversed any more;
-break the line that fixes it by hand.
-
-| Job | What went wrong |
-|---|---|
-| H770 | Move's preview left out the pieces of a row's board |
-| H762 | A copy of a member inside a row |
-| H754 | Curves on a face weren't projected |
-| H752 | Previews that didn't match what FreeCAD made |
-| H751 | Editing a row's source lost the row's frame |
-| H749 | A face link grew from the wrong end |
-| H736* | A sweep's bridge over a gap |
-| H731 | A move along a slope, held fillets, and arc snaps on thin faces |
-| H726 | Trim by clicking: which board cuts which |
-| H725 | Stopped fillets and chamfers didn't meet at a corner |
-| H715 | 56 5/16 typed with a space was read wrong |
-| H714 | An action was refused because a tie couldn't hold |
-| H711 | A Properties edit was made twice; Trim refused without a word |
-| H709 | Mirror was refused because of a fit |
-| H702 | A refusal's words stayed after the next action worked |
-| H701, H685 | Trim with a row, or a board that a mirror copies |
-| H695 | A typed minus on a rectangle didn't flip its side |
-| H676 | Arc and line points left a tilted face's plane |
-| H675 | Pieces on rows, loose copies and mirrors landed in the wrong place |
-| H667 | A hole was checked on the board before its row's later steps |
-| H665 | A divided row changed its span on a new count; a piece in a turned row was refused |
-| H660 | Tenons mirrored across another board's middle |
-| H655 | The grid caught a point behind the camera |
-| H654 | A typed distance went the other way from the pull |
-| H653 | Assembly's New never came back from the Mac's sheet |
-| H601* | Round picks slid off a dowel |
-| H566* | Trim's error on a vector's name |
-| H366 | Return in the size box did nothing |
+None.
 
 ## Out
 
@@ -120,6 +109,12 @@ break the line that fixes it by hand.
 | H841, H767 (older trees), H438, H059, H066, H173 | Old files or separate-file generation recovery, which Napkin replaced with one file per model (A42, A77) |
 | H108 | Refactor moving close and outside-save prompts out of `main.gd`, not a bug fix |
 | H302 | New feature (journal-only construction guides), not a bug fix |
+| H726 | New feature (Trim panel: Cutter and Loses material, T504), not a bug fix |
+| H736 | New feature (native FreeCAD sweep gap bridge, T515), not a bug fix |
+| H667 | Refactor unifying board feature-stack walks into `feature_stack.py` (T442), not a bug fix |
+| H660 | New feature (middle-plane snapping under axis lock for mirroring tenons, T437), not a bug fix |
+| H601 | New feature (holes drilled square into round Cylinder sides, T336), not a bug fix |
+| H566 | `_underlying_extrusion` no longer exists in `worker/plane_fit.py`; today's code can't hit it |
 | H839 (settings, frames, worker identity), H813, H814, H810, H806 (hover), H802 | Speed: a check that times things is flaky on a busy Mac |
 | H839 (PDF without PySide6) | Words about a missing library |
 | H812, H795, H769, H734, H671, H184, H183 | Tests, logs and tools, not the app |

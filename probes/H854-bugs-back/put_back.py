@@ -85,9 +85,9 @@ BACK = {
     "unreadable_freecad_save_leaves_model": ("worker/session.py",
                                              "def validate_project(path):\n    \"\"\"FreeCAD may return an empty document on bad XML instead of raising.\"\"\"\n    with zipfile.ZipFile(path) as archive:\n",
                                              "def validate_project(path):\n    return\n    with zipfile.ZipFile(path) as archive:\n"),
-    "both_changed_keeps_both_sides": ("worker/session.py",
-                                      "        group_id = f\"fcmerge-{digest[:8]}\"\n",
-                                      "        return None, None, 'disabled'\n        group_id = f\"fcmerge-{digest[:8]}\"\n"),
+    "both_changed_keeps_both_sides": ("worker/come_back.py",
+                                      '            "merged_ops": merged_ops,\n',
+                                      '            "merged_ops": live_ops,\n'),
     "merge_groups_into_one_undo": ("worker/session.py",
                                    "            groups[op_id] = group_id\n",
                                    "            groups[op_id] = op_id\n"),
@@ -117,8 +117,8 @@ BACK = {
                               "        links = trim_links(self.doc)\n",
                               "        links = []\n"),
     "trimmed_board_keeps_ties_and_sizes": ("worker/trim.py",
-                                           "            if self.board(board).is_body and not in_mirrored_pair(board):\n",
-                                           "            if False:\n"),
+                                           "                self._trim_step(op, board, by, [bid])\n",
+                                           "                self._trim_on_top(op, board, {bid: by})\n"),
     # H859: the window
     "reload_line_counts_only_new_freecad_changes": ("viewport/save_prompts.gd",
                                                     "\tvar came: int = m.doc.last_reload_in_freecad\n",
@@ -146,7 +146,7 @@ BACK = {
                                       "\treturn false\n"),
     "pick_exact_corners_no_rounding": ("viewport/presenter.gd",
                                        "\tbody.set_meta(\"faces\", faces)\n",
-                                       "\tbody.set_meta(\"faces\", PackedVector3Array())\n"),
+                                       "\tvar _rf := PackedVector3Array()\n\tfor _v in faces: _rf.append(Vector3(snappedf(_v.x, 0.0001), snappedf(_v.y, 0.0001), snappedf(_v.z, 0.0001)))\n\tbody.set_meta(\"faces\", _rf)\n"),
     "hyphenated_inch_reads_per_style": ("viewport/units.gd",
                                         "\tif hyphen_rule != \"first\": return hyphen_rule == \"join\"\n",
                                         "\treturn false\n"),
@@ -160,6 +160,71 @@ BACK = {
     "a_board_lists_only_its_own_steps": ("worker/model.py", """if op["type"] == "property_edit":     # the edit""", "if False:     # the edit"),
     "a_balls_step_is_a_sphere": ("viewport/model_history_panel.gd", 'verb = "Made sphere"', 'verb = "Revolved"'),
     "a_holes_floor_pulls_as_the_chip_says": ("viewport/tools/push_tool.gd", """state["hole"] = _hole_depth()""", """state["hole"] = 0.0"""),
+    # H860: FreeCAD
+    "copy_member_inside_row_is_independent": ("worker/move.py",
+                                              '        if copy and op.get("detach"):\n',
+                                              '        if False:\n'),
+    "curve_on_face_projects_to_plane": ("worker/curve.py",
+                                        '        origin, x, y, n, on, pts = self.project_to_plane(\n            spec, pts, "curve points must lie on the drawing plane"\n        )\n',
+                                        '        origin, x, y, n, on = self.plane_from(spec)\n        if any(abs((p - origin).dot(n)) > TOL for p in pts):\n            raise OpError("curve points must lie on the drawing plane")\n'),
+    "row_on_fitted_board_keeps_frame": ("worker/rows.py",
+                                        '        if attached or fitted:\n',
+                                        '        if attached:\n'),
+    "face_link_grows_from_fixed_end": ("worker/links.py",
+                                       '        share[axis] = self._fixed_end(obj, path, owner, axis)\n',
+                                       '        share[axis] = 0.0\n'),
+    "stepped_back_pull_moves_later_fillet": ("worker/model.py",
+                                             '        if held and self.refind_rolled_back_dressups(held, self._dressup_face_shifts):\n',
+                                             '        if held and self.refind_rolled_back_dressups(held, {}):\n'),
+    "stopped_chamfers_meet_at_corner": ("worker/fillet.py",
+                                        '                pre_shape = self._pre_stopped_shape(base)\n',
+                                        '                pre_shape = None\n'),
+    "mixed_fraction_with_space_reads_right": ("worker/length_input.py",
+                                              '    text = re.sub(r"(?<![\\w./])(\\d+) +(\\d+\\s*/\\s*\\d+)(?!\\d)", r"((\\1 + \\2))", text)   # 56 5/16: a mixed number with no unit\n',
+                                              '    pass\n'),
+    "broken_tie_lets_go_instead_of_refusing": ("worker/plane_fit.py",
+                                               "                    # H714 (I77, I125): a fit that can't reach its face lets go, keeps its shape, and the edit goes on\n                    from links import Follower\n                    model.let_go(Follower(fit_id(src.BodyId, tip), 'fit', (src.BodyId, 1, None), 'end', [],\n                                          target.Label if target is not None else 'its face', part='end', ref=tip),\n                                 why=True)\n",
+                                               "                    raise _fit_refusal(model, src, tip, exc) from exc\n"),
+    "trim_a_mirrors_source": ("worker/trim.py",
+                              "            if self.board(board).is_body and not in_mirrored_pair(board):\n",
+                              "            if self.board(board).is_body:\n"),
+    "arc_on_tilted_face_projects_to_plane": ("worker/arc.py",
+                                             '        origin, x, y, n, on, (mid, end) = self.project_to_plane(\n            spec, (mid, end), "arc points must lie on the drawing plane"\n        )\n',
+                                             '        origin, x, y, n, on = self.plane_from(spec)\n        if abs((mid - origin).dot(n)) > TOL or abs((end - origin).dot(n)) > TOL:\n            raise OpError("arc points must lie on the drawing plane")\n'),
+    "piece_in_row_copy_lands_on_every_copy": ("worker/push.py",
+                                              '                 if support and copies is not None else None)\n',
+                                              '                 if False else None)\n'),
+    "divided_point_row_keeps_span": ("worker/rows.py",
+                                     '        spacing.IntervalX = V(arr.Span) * (1.0 / (number - 1))\n',
+                                     '        pass\n'),
+    # H860: the window
+    "move_copy_preview_includes_row_pieces": ("viewport/tools/move_tool.gd",
+                                              '\t\tif aid != "":\n\t\t\tvar members: Array = ctx.selection.members_of(aid)\n',
+                                              '\t\tif false:\n\t\t\tvar members: Array = ctx.selection.members_of(aid)\n'),
+    "move_draft_shows_snap_ties": ("viewport/drafts.gd",
+                                   '\telif otype == "move" and typeof(op.get("ties")) == TYPE_DICTIONARY:\n',
+                                   '\telif false:\n'),
+    "properties_edit_not_sent_twice": ("viewport/properties_controller.gd",
+                                       '\tif _applying: return\n',
+                                       '\tpass\n'),
+    "refusal_clears_on_next_confirmed_action": ("viewport/rejections.gd",
+                                                '\t\tif later: reject_note = ""\n',
+                                                '\t\tpass\n'),
+    "rect_typed_minus_flips_side": ("viewport/tools/rect_tool.gd",
+                                    '\tif fh < 0: sv = -sv\n',
+                                    '\tpass\n'),
+    "grid_ignores_point_behind_camera": ("viewport/inference.gd",
+                                         '\t\tif depth <= 0.0: return 0.0           # behind the camera: nothing on screen to be near\n',
+                                         '\t\tif false: return 0.0\n'),
+    "typed_pull_follows_direction": ("viewport/tools/push_tool.gd",
+                                     '\treturn typed if typed < 0.0 or went >= 0.0 else -typed\n',
+                                     '\treturn typed\n'),
+    "assembly_new_dialog_has_filter": ("viewport/menus.gd",
+                                       '\tvar filters := PackedStringArray(["*.FCStd ; FreeCAD model"])\n',
+                                       '\tvar filters := PackedStringArray()\n'),
+    "return_in_size_box_sets_size": ("viewport/property_panel.gd",
+                                     '\t\t\t\t\tif entry.path not in props: continue\n',
+                                     '\t\t\t\t\tif entry.path != ["Length", "Width", "LengthFwd"][i]: continue\n'),
     "a_balls_centre_can_be_caught": ("viewport/inference.gd", "return p if on_ball.is_empty() else on_ball", "return p"),
 }
 
@@ -191,17 +256,26 @@ def put_back(how):
     return r.stdout.decode()[:300] if r.returncode else ""
 
 
+# Bugs that were themselves a crash/error (docs/bugs-we-met.md says so): a crash counts as caught for these only.
+CRASH_BUGS = {
+    "trim_a_board_of_a_row",          # H791: "refused with a Python error"
+    "pull_of_a_refused_drawing_ends", # H806: "a script error, and the tool stuck"
+}
+
+
 def run(check):
     if f"def {check}(" in (ROOT / "worker/test_bugs_we_met.py").read_text():
         env = dict(os.environ, BUGS=check, TESTDIR=str(WORK / "scratch"))
         r = subprocess.run([sys.executable, "worker/test_bugs_we_met.py"], cwd=WORK, env=env, capture_output=True, text=True)
         said = [line for line in r.stdout.splitlines() if line.startswith("FAIL")]
+        crashed = [line for line in said if ": it raised " in line or "FreeCAD stopped in it" in line or "FreeCAD ran no check" in line]
         ran = "BUGS WE MET TESTS" in r.stdout
     else:
         r = subprocess.run(["tools/quicktest.sh", "--viewport-only", "--section", f"bugs_we_met:{check}"], cwd=WORK, capture_output=True, text=True)
         said = [line for line in r.stdout.splitlines() if re.match(r"QUICK FAIL|.*SCRIPT ERROR", line)]
+        crashed = [line for line in said if "SCRIPT ERROR" in line]
         ran = "| viewport: QUICK" in r.stdout
-    return ran, said, (r.stdout + r.stderr)[-600:]
+    return ran, said, crashed, (r.stdout + r.stderr)[-600:]
 
 
 missed = 0
@@ -213,13 +287,17 @@ for check in sys.argv[1:] or BACK:
         print(f"CAN'T {check}: {problem}", flush=True)
         missed += 1
         continue
-    ran, said, tail = run(check)
+    ran, said, crashed, tail = run(check)
     if not ran:
         print(f"DIDN'T RUN {check}: {tail}", flush=True)
+        missed += 1
+    elif crashed and check not in CRASH_BUGS:
+        print(f"crashed: not proved {check}: {crashed[0][:330]}", flush=True)
+        missed += 1
     elif said:
         print(f"caught {check}: {said[0][:330]}", flush=True)
     else:
         print(f"MISSED {check}", flush=True)
-    missed += not (ran and said)
+        missed += 1
 shutil.rmtree(WORK, ignore_errors=True)
 sys.exit(1 if missed else 0)

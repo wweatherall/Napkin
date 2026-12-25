@@ -175,8 +175,12 @@ def redo_of_an_action_freecad_never_saw(folder):
     ops[1].update(target=dict(rect=ops[0]["id"]), body="b1" + LONG)
     s = Session(None)
     s.sync(ops[:1], [ops[1]["id"], ops[1]["body"]])     # undone at once: the window only says its ids are taken
-    s.sync(ops)
-    see("the board is there", not refused(s) and boards(s) == ["b1" + LONG], (refused(s), boards(s)))
+    try:
+        s.sync(ops)
+        err = ""
+    except Exception as e:
+        err = str(e)
+    see("the board is there", not err and not refused(s) and boards(s) == ["b1" + LONG], (err, refused(s), boards(s)))
 
 
 @bug("H767", "after reopening, Undo took back one cut of a group instead of the whole group")
@@ -296,8 +300,12 @@ def freecads_save_found_by_our_own(folder):
     s.sync([e["op"] for e in s.applied] + [move("mv" + LONG, "a", 50, 0, 0)])
     w.to_save[path] = (s, None)
     w.save_pending()
-    reply, _ = serve.on_reload(w, window, dict(cmd="reload", model=path, branch=True, outdir=folder, seq=1), 0)
-    see("the two sides are compared", reply.get("merge_kind"), reply.get("merge_kind"))
+    try:
+        reply, _ = serve.on_reload(w, window, dict(cmd="reload", model=path, branch=True, outdir=folder, seq=1), 0)
+        err = ""
+    except Exception as e:
+        reply, err = {}, str(e)
+    see("the two sides are compared", not err and reply.get("merge_kind"), (err, reply.get("merge_kind")))
 
 
 @bug("H842", "a model with a Plans page could never merge with a FreeCAD save")
@@ -489,8 +497,10 @@ def unreadable_freecad_save_leaves_model(folder):
         raised = False
     except Exception:
         raised = True
-    see("reload refuses the unreadable file and keeps board a", raised and boards(s) == ["a"] and box(s, "a")[0] == 0,
-        (raised, boards(s), box(s, "a")))
+    got_boards = boards(s)
+    kept = got_boards == ["a"] and box(s, "a")[0] == 0
+    see("reload refuses the unreadable file and keeps board a", raised and kept,
+        (raised, got_boards, box(s, "a") if "a" in got_boards else None))
 
 
 @bug("H776", "Napkin and FreeCAD both changed: one side was lost")
@@ -641,8 +651,12 @@ def trimmed_board_keeps_ties_and_sizes(folder):
            + [dict(id="t", type="solid", kind="trim", targets=["s", "r"], cutters=1, follow=True)])
     s = Session(None)
     s.sync(ops)
-    see("the trimmed board stays a Body", s.model.body("r").TypeId == "PartDesign::Body" and not refused(s),
-        (refused(s), s.model.body("r").TypeId))
+    body = s.model.body("r")
+    in_body = any(o.TypeId == "PartDesign::Boolean" for o in body.Group)
+    outside = [o.Name for o in s.doc.Objects if getattr(o, "SSRole", "") == "outside-feature"]
+    see("the trimmed board stays a Body with the cut inside it",
+        body.TypeId == "PartDesign::Body" and in_body and not outside and not refused(s),
+        (refused(s), body.TypeId, in_body, outside))
 
 
 def pad_of(s, bid):
@@ -670,6 +684,169 @@ def typed_size_brought_back_finds_its_board(folder):
     see("the new board has the size, the other keeps its own", box(s, "a2")[5] == 30 and box(s, "c")[5] == 20, refused(s))
     s.sync(ops + [dict(edit, id="e2")])
     see("an ordinary edit of a feature that isn't the board's is still refused", len(refused(s)) == 1, s.status()[-1])
+
+
+# ---------------- more bugs we've met (H860) ----------------
+@bug("H762", "a copy of a member inside a row was copied onto every copy instead of standing alone")
+def copy_member_inside_row_is_independent(folder):
+    s = Session(None)
+    ops = board("a") + [row("a", ["b", "c"], 0, 100, 0),
+                        move("cp", "b", 200, 0, 0, copy=True, detach=True, new_ids=["d"])]
+    s.sync(ops)
+    see("the detached copy stands as its own board with no extra copies",
+        not refused(s) and boards(s) == ["a", "b", "c", "d"] and abs(box(s, "d")[0] - 200) < 0.1,
+        (refused(s), boards(s), box(s, "d") if "d" in boards(s) else None))
+
+
+@bug("H754", "a curve drawn on a face wasn't projected onto the face plane")
+def curve_on_face_projects_to_plane(folder):
+    s = Session(None)
+    ops = board("a") + [dict(id="c1", type="curve",
+                             plane=dict(on=dict(body="a", normal=Z, point=[50, 25, 20])),
+                             poles=[[10, 10, 20.005], [35, 40, 20.005], [65, 40, 20.005], [90, 10, 20.005]])]
+    s.sync(ops)
+    see("the curve within PICK_TOL is projected and accepted", not refused(s), refused(s))
+
+
+@bug("H751", "making a row of a fitted board lost the row's frame")
+def row_on_fitted_board_keeps_frame(folder):
+    s = Session(None)
+    ops = (board("T", 250, 0, 40, 60, 20) + board("S", 0, 0, 100, 40, 20)
+           + [dict(id="f1", type="fit", body="S", axis=0, target_body="T",
+                   face=dict(normal=[-1, 0, 0], point=[250, 30, 10]), fit_mode=0, reverse=False),
+              row("S", ["S2", "S3"], 0, 100, 0)])
+    s.sync(ops)
+    lp = next(o for o in s.doc.Objects if o.TypeId == "PartDesign::LinearPattern")
+    pa = s.model.convert_linear_to_point(lp)
+    base_type = getattr(getattr(pa, "Base", None), "TypeId", "") if pa is not None else ""
+    see("converting the fitted row keeps its frame inside an App::Part",
+        not refused(s) and base_type == "App::Part",
+        (refused(s), getattr(pa, "Name", None), base_type))
+
+
+@bug("H749", "a face link on a board growing toward negative measured from the wrong end")
+def face_link_grows_from_fixed_end(folder):
+    from object_properties import inspect
+    ops = board("T", 0, 0, 100, 40, 20) + board("D", 300, 0, 200, 40, 20)
+    s = Session(None)
+    s.sync(ops)
+    sk = next(o["name"] for o in inspect(s.model, "D", applied=s.applied)["objects"] if o["name"].startswith("Sketch"))
+    root = s.model.bodies()["D"].Name
+    ops.append(dict(id="b1", type="property_edit", body="D", object=root, property="Placement.Base.x",
+                    value=f"500 mm - {sk}.Constraints.Length", mode="expression"))
+    ops.append(dict(id="b2", type="property_edit", body="D", object=sk, property="Constraints.Length",
+                    value="", mode="token", token="FaceBack",
+                    face=dict(body="T", normal=[1, 0, 0], point=[100, 20, 10])))
+    ops.append(dict(id="b3", type="property_edit", body="D", object=sk, property="Constraints.Length",
+                    value="FaceBack.Distance / 2", mode="expression"))
+    s.sync(ops)
+    b = box(s, "D")
+    see("the board keeps XMax at 500 and measures (500 - 100) / 2 = 200",
+        not refused(s) and abs(b[3] - 500) < 0.1 and abs((b[3] - b[0]) - 200) < 0.1, (refused(s), b))
+
+
+@bug("H731", "a pull inserted before a fillet didn't move the held fillet edge with the face")
+def stepped_back_pull_moves_later_fillet(folder):
+    import math
+    ops = (board("a", 0, 0, 100, 60, 20)
+           + [dict(id="fl", type="fillet", radius=2, targets=[
+                  dict(body="a", a=[0, 0, 20], b=[100, 0, 20]),
+                  dict(body="a", a=[0, 60, 0], b=[100, 60, 0])]),
+              dict(id="bk", type="set_board_tip", body="a", step=1),
+              dict(id="pp", type="push_pull", target=dict(face=dict(body="a", normal=Z, point=[50, 30, 20])), distance=10),
+              dict(id="fw", type="set_board_tip", body="a", step=3)])
+    s = Session(None)
+    s.sync(ops)
+    want = 100 * 60 * 30 - 200 * (4 - math.pi)
+    see("the fillet stays on the moved top face with exact rounded volume",
+        not refused(s) and abs(volume(s, "a") - want) < 0.5, (refused(s), volume(s, "a"), round(want, 2)))
+
+
+@bug("H725", "stopped chamfers meeting at a corner failed to find the clipped edge")
+def stopped_chamfers_meet_at_corner(folder):
+    ops = (board("top", 0, 0, 200, 100, 20)
+           + [dict(id="c1", type="chamfer", size=10,
+                   targets=[dict(body="top", a=[0, 0, 20], b=[200, 0, 20])],
+                   stop_start=[50, 0, 20], stop_end=[200, 0, 20]),
+              dict(id="c2", type="chamfer", size=10,
+                   targets=[dict(body="top", a=[200, 0, 20], b=[200, 100, 20])],
+                   stop_start=[200, 0, 20], stop_end=[200, 50, 20])])
+    s = Session(None)
+    s.sync(ops)
+    see("both stopped chamfers cut cleanly without refusal",
+        not refused(s) and volume(s, "top") < 200 * 100 * 20 - 5000, (refused(s), volume(s, "top")))
+
+
+@bug("H715", "a mixed fraction typed with a space (56 5/16) was read wrong")
+def mixed_fraction_with_space_reads_right(folder):
+    from length_input import evaluate
+    try:
+        got = evaluate("56 5/16", "in")
+    except Exception as e:
+        got = str(e)
+    see("56 5/16 in evaluates to 56.3125 inches", isinstance(got, (int, float)) and abs(got - 56.3125 * 25.4) < 0.01, got)
+
+
+@bug("H714", "a tie that couldn't hold refused the action instead of letting go")
+def broken_tie_lets_go_instead_of_refusing(folder):
+    ops = (board("T", 200, 0, 40, 100, 20) + board("S", 0, 0, 100, 40, 20)
+           + [dict(id="f1", type="fit", body="S", axis=0, target_body="T",
+                   face=dict(normal=[-1, 0, 0], point=[200, 50, 10]), fit_mode=0, reverse=False)])
+    s = Session(None)
+    s.sync(ops)
+    s.sync(ops + [move("m", "T", -400, 0, 0)])
+    see("moving the target past the board lets the fit go instead of refusing",
+        not refused(s) and box(s, "T")[0] == -200, (refused(s), box(s, "T")))
+
+
+@bug("H701", "Trim couldn't cut a board that a mirror copies")
+def trim_a_mirrors_source(folder):
+    ops = (board("a", 0, 0, 40, 200, 20) + board("cut", 20, 80, 100, 40, 20)
+           + [dict(id="mir", type="mirror", targets=["a"], plane=dict(normal=[1, 0, 0], point=[200, 0, 0]),
+                   new_ids=["a_m"]),
+              dict(id="t", type="solid", kind="trim", targets=["cut", "a"], cutters=1, follow=True)])
+    s = Session(None)
+    s.sync(ops)
+    see("the source is trimmed and its mirror stays whole",
+        not refused(s) and volume(s, "a") < 160000 and volume(s, "a_m") == 160000,
+        (refused(s), volume(s, "a"), volume(s, "a_m") if "a_m" in boards(s) else None))
+
+
+@bug("H676", "an arc on a tilted face wasn't projected onto the face plane")
+def arc_on_tilted_face_projects_to_plane(folder):
+    s = Session(None)
+    ops = board("a") + [dict(id="arc1", type="arc",
+                             plane=dict(on=dict(body="a", normal=Z, point=[50, 25, 20])),
+                             mid=[50, 40, 20.005], end=[90, 10, 20.005])]
+    s.sync(ops)
+    see("the arc within PICK_TOL is projected and accepted", not refused(s), refused(s))
+
+
+@bug("H675", "a separate piece pulled inside a row didn't land on every copy")
+def piece_in_row_copy_lands_on_every_copy(folder):
+    s = Session(None)
+    ops = (board("a", 0, 0, 100, 50, 20) + [row("a", ["b", "c"], 0, 150, 0)]
+           + [dict(id="r1", type="rect", plane=dict(on=dict(body="b", normal=Z, point=[50, 175, 20])), size=[20, 20]),
+              dict(id="p1", type="new_board", target=dict(rect="r1"), distance=15, body="pa", support="b",
+                   copies=dict(a="pa_a", b="pa", c="pa_c"))])
+    s.sync(ops)
+    see("every copy of the row gets its separate piece",
+        not refused(s) and all(k in boards(s) for k in ("pa_a", "pa", "pa_c")), (refused(s), boards(s)))
+
+
+@bug("H665", "a divided point row changed its span when its count changed")
+def divided_point_row_keeps_span(folder):
+    s = Session(None)
+    ops = board("a", 0, 0, 20, 20, 20) + [move("row", "a", 300, 0, 0, copy=True, count=3, divide=True,
+                                               new_ids=["b", "c", "d"])]
+    s.sync(ops)
+    s.sync(ops + [dict(id="r1", type="rect", plane=dict(on=dict(body="b", normal=Z, point=[110, 10, 20])), size=[10, 10]),
+                  dict(id="p1", type="new_board", target=dict(rect="r1"), distance=10, body="pa", support="b",
+                       copies=dict(a="pa_a", b="pa", c="pa_c", d="pa_d")),
+                  dict(id="cnt", type="array_number", body="a", row="row", number=5, new_ids=["e"])])
+    see("the divided point row keeps its 300 mm span at count 5",
+        not refused(s) and abs(box(s, "e")[0] - 300) < 0.1,
+        (refused(s), box(s, "e") if "e" in boards(s) else None))
 
 
 # ---------------- running them ----------------

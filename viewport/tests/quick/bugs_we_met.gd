@@ -10,6 +10,7 @@ const Harness := preload("res://tests/harness.gd")
 const LeftHand := preload("res://left_hand.gd")
 const Units := preload("res://units.gd")
 const Inference := preload("res://inference.gd")
+const Geo := preload("res://tool_geometry.gd")
 var harness: Harness
 var m: Main:
 	get: return harness.m
@@ -24,6 +25,9 @@ const CHECKS := ["failed_merge_lets_work_go_on", "hide_says_so_while_freecad_wor
 	"a_side_branch_ball_comes_back", "a_side_branchs_later_steps_follow_the_new_board", "a_refused_step_leaves_nothing", "a_steps_menu_opens_at_the_pointer",
 	"a_board_lists_only_its_own_steps", "a_balls_step_is_a_sphere",
 	"a_holes_floor_pulls_as_the_chip_says",
+	"move_copy_preview_includes_row_pieces", "move_draft_shows_snap_ties", "properties_edit_not_sent_twice",
+	"refusal_clears_on_next_confirmed_action", "rect_typed_minus_flips_side", "grid_ignores_point_behind_camera",
+	"typed_pull_follows_direction", "assembly_new_dialog_has_filter", "return_in_size_box_sets_size",
 	"a_balls_centre_can_be_caught",
 ]
 
@@ -198,12 +202,14 @@ func reload_line_counts_only_new_freecad_changes() -> void:
 func late_reply_doesnt_replace_newer_state() -> void:
 	"""H042: a late worker reply replaced a newer state."""
 	await _start(_plank())
-	var before: int = m.doc.ops.size()
+	var before: int = m.doc.answer_seq
+	var before_boards: int = m.doc.confirmed_boards.size()
 	m.doc.requests.awaiting["sync"] = 999
-	m.doc.on_sync_reply({"ok": true, "seq": 1, "ops": [], "boards": []})
-	var ignored: bool = m.doc.requests.in_flight and m.doc.ops.size() == before
+	m.doc.on_sync_reply({"ok": true, "cmd": "sync", "model": m.doc.model_path, "seq": 1,
+		"result": {"ops": [], "boards": [], "how": "replay", "rev": 1}})
+	var ignored: bool = m.doc.requests.in_flight and m.doc.answer_seq == before and m.doc.confirmed_boards.size() == before_boards
 	m.doc.requests.awaiting.erase("sync")
-	harness._ok("H042: the late reply is ignored", ignored, [m.doc.ops.size(), before])
+	harness._ok("H042: the late reply is ignored", ignored, [m.doc.requests.in_flight, m.doc.answer_seq, before, m.doc.confirmed_boards.size(), before_boards])
 
 
 func drawing_during_sync_is_not_dropped() -> void:
@@ -509,6 +515,138 @@ func a_holes_floor_pulls_as_the_chip_says() -> void:
 	m.tools["push"].set_variant("separate")
 
 
+# ---------------- more bugs we've met (H860) ----------------
+func move_copy_preview_includes_row_pieces() -> void:
+	"""H770: inside a row board that has a piece, Move's copy preview left out the piece."""
+	await _start(_plank() + [
+		{"id": "mv1", "type": "move", "targets": ["b1"], "vector": [250, 0, 0], "copy": true, "count": 2, "new_ids": ["b2", "b3"]}])
+	var b2 := harness.id("b2")
+	var r_id: String = m.doc.add_op("rect", {"plane": {"on": {"body": b2, "normal": [0, 0, 1], "point": [350, 50, 18]}}, "size": [20, 20]}).id
+	m.doc.add_op("new_board", {"target": {"rect": r_id}, "distance": 12, "body": m.doc.next_id("b"), "support": b2,
+		"copies": {harness.id("b1"): m.doc.next_id("b"), b2: m.doc.next_id("b"), harness.id("b3"): m.doc.next_id("b")}})
+	await harness._wait_confirm()
+	await harness._tool("select")
+	var aid: String = m.sel.body_assembly.get(b2, "")
+	var old_ctx: String = m.sel.context
+	m.sel.context = "component:" + aid
+	var mv = m.tools["move"]
+	var preview_bodies: Array = mv._copy_preview_bodies({"kind": "board", "bodies": [b2]}, b2)
+	m.sel.context = old_ctx
+	harness._ok("H770: copy preview includes the row board's piece", preview_bodies.size() == 2, [aid, preview_bodies])
+
+
+func move_draft_shows_snap_ties() -> void:
+	"""H752: a board Move left face to face with another didn't show its snap tie in the draft."""
+	await _start(_plank() + harness._plank(2, Vector3(300, 0, 0), Vector3(100, 100, 18)))
+	var b2 := harness.id("b2")
+	var tris: PackedVector3Array = m.pres.body_tris.get(b2, PackedVector3Array())
+	var moved := PackedVector3Array()
+	moved.resize(tris.size())
+	for i in tris.size(): moved[i] = tris[i] + Vector3(-100, 0, 0)
+	var op: Dictionary = m.doc.add_op("move", {"targets": [b2], "vector": [-100, 0, 0], "ties": {"move_snap_ties": true}})
+	var piece := {"body_id": b2, "tris": moved, "style": "draft", "line_color": Color.BLACK, "replace": true}
+	m.pres.draft_layer.present_draft(op, [piece], {"origin": Vector3(200, 50, 9), "tris": moved, "is_new": false, "bodies": [b2], "attach": "drafts"})
+	var shown_ties: Array = m.pres.ties.draft_ties()
+	var keys: Array = m.pres.ties._drafts.keys().filter(func(k): return String(k).begins_with(op.id + "#"))
+	harness._ok("H752: the move draft shows the snap tie", not keys.is_empty() and not shown_ties.is_empty(), [keys, shown_ties])
+	await harness._wait_confirm()
+
+
+func properties_edit_not_sent_twice() -> void:
+	"""H711: _panel.message() during a Properties edit triggered a second edit_requested."""
+	await _start(_plank())
+	m.properties_panel.show()
+	m.sel.set_selection([harness.id("b1")])
+	await harness._wait_properties()
+	var before: int = m.doc.ops.size()
+	var pad: String = m.properties_panel.data.objects.filter(func(o): return o.name.begins_with("Pad"))[0].name
+	var ctrl = m.properties
+	var guarded: bool = ctrl != null and ctrl._applying == false
+	ctrl._applying = true
+	ctrl._edit({"body": harness.id("b1"), "object": pad, "property": "Length", "value": "40", "mode": "value"})
+	ctrl._applying = false
+	var added: int = m.doc.ops.size() - before
+	await harness._wait_confirm()
+	m.properties_panel.hide()
+	harness._ok("H711: the re-entrant Properties edit is ignored", guarded and added == 0, [guarded, added])
+
+
+func refusal_clears_on_next_confirmed_action() -> void:
+	"""H702: a refusal note stayed on the status line after the next action succeeded."""
+	await _start(_plank())
+	m.rejections.note_refusal("Trim: Board 1 doesn't overlap Board 2")
+	var seq_at: int = m.doc.seq
+	m.rejections.on_answer_ops([{"id": "new_ok_op", "status": "ok"}], seq_at + 1)
+	harness._ok("H702: a later confirmed action clears the refusal note", m.rejections.reject_note == "", m.rejections.reject_note)
+
+
+func rect_typed_minus_flips_side() -> void:
+	"""H695: typing a negative dimension on Rectangle didn't flip its side."""
+	await _start()
+	await harness._view(Vector3(0, 0, 0), 0, -85, 0.8)
+	await harness._tool("rect")
+	var rect = m.tools["rect"]
+	rect.stage = rect.Stage.WIDTH
+	rect.state = {"active": true, "origin": Vector3.ZERO, "x": Vector3(1, 0, 0), "y": Vector3(0, 1, 0),
+		"n": Vector3(0, 0, 1), "du": 100.0, "dv": 50.0, "on": ""}
+	rect.typed("40,-30")
+	var op: Dictionary = m.doc.ops.back() if not m.doc.ops.is_empty() else {}
+	var corner_y: float = float(op.get("corner", [0, 0])[1])
+	await harness._wait_confirm()
+	harness._ok("H695: 40,-30 flips the rectangle below its start corner", op.get("type", "") == "rect" and corner_y < -20.0, [op.get("corner", []), op.get("size", [])])
+
+
+func grid_ignores_point_behind_camera() -> void:
+	"""H655: the grid caught a point behind the camera."""
+	var old_proj := m.cam.projection
+	m.cam.projection = Camera3D.PROJECTION_PERSPECTIVE
+	var behind: Vector3 = Geo.g2m(m.cam.global_position + m.cam.global_transform.basis.z * 2.0)
+	var cap: float = m.infer._catch_mm(behind)
+	m.cam.projection = old_proj
+	harness._ok("H655: _catch_mm returns 0 for a point behind the camera", cap == 0.0, cap)
+
+
+func typed_pull_follows_direction() -> void:
+	"""H654: a bare typed distance went the other way from the pull."""
+	var push = m.tools["push"]
+	var down: float = push._typed_way(10.0, -5.0)
+	var cut: float = push._typed_way(-10.0, 5.0)
+	harness._ok("H654: bare distance follows the pull direction and minus always cuts",
+		is_equal_approx(down, -10.0) and is_equal_approx(cut, -10.0), [down, cut])
+
+
+func assembly_new_dialog_has_filter() -> void:
+	"""H653: Assembly's New passed no filter so the Mac save sheet could close without calling done."""
+	var old_asm: bool = m.files.assembly
+	var old_cb: Callable = m.menus.show_file_dialog
+	var got := []
+	m.files.assembly = true
+	m.menus.show_file_dialog = func(_title, _dir, _name, _native, _mode, filters, _done):
+		got.append(filters)
+	m.menus._file_dialog(true)
+	m.files.assembly = old_asm
+	m.menus.show_file_dialog = old_cb
+	harness._ok("H653: Assembly's New dialog passes a non-empty filter", not got.is_empty() and not got[0].is_empty(), got)
+
+
+func return_in_size_box_sets_size() -> void:
+	"""e1bb849d (listed with H366): Return in the Properties X size box did nothing on PartDesign boards."""
+	await _start(_plank())
+	m.properties_panel.show()
+	m.sel.set_selection([harness.id("b1")])
+	await harness._wait_properties()
+	var size_box: LineEdit = null
+	for row in m.properties_panel.summary.get_children():
+		if row is HBoxContainer and row.get_child_count() >= 2 and row.get_child(0) is Label and row.get_child(0).text == "X":
+			size_box = row.get_child(1)
+	var found := size_box != null
+	if found:
+		size_box.text = "150"
+		size_box.text_submitted.emit("150")
+	await harness._wait_confirm()
+	var bbox: Array = harness._bbox(harness.id("b1"))
+	m.properties_panel.hide()
+	harness._ok("Return in the X size box sets the board's width to 150", found and is_equal_approx(bbox[3] - bbox[0], 150.0), bbox)
 func a_balls_centre_can_be_caught() -> void:
 	"""H861: a ball's centre was a snap point (H845), but no first click caught it: it's off the plane touching the ball there."""
 	await _start([{"id": "s1", "type": "revolve", "kind": "sphere", "center": [0, 0, 50], "diameter": 100, "body": "b1"}])
