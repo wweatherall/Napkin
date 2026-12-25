@@ -543,7 +543,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T583 | Quicker crossing shapes, typed fillets and Rotate, and three suspected bugs: Guide's ax... | Open |
 | T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | Open |
 | T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | Open |
-| T586 | Assembly saves write only the parts that changed, after a pause; no model.glb at a save... | Open |
 | T588 | The follower: design one idea for fits, ties, stops, tapes, trims and riding pieces (Wi... | Open |
 | T589 | One table of commands that menus, toolbar, right-click and keys read (William, 2026-12-24) | Open |
 | T590 | Each tool says what it is doing: the values it takes now, and its last action (William,... | On the board (H820) |
