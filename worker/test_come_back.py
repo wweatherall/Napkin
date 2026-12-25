@@ -125,16 +125,51 @@ def hole(doc):                         # 5 mm, 12 deep, in the left side's inner
     feat.Threaded, feat.DrillPoint = False, "Flat"
 
 
+def pointed_hole(doc):                 # FreeCAD's own default bottom: Napkin's blind holes are flat (H837)
+    hole(doc)
+    feature(doc, "left", "PartDesign::Hole").DrillPoint = "Angled"
+
+
+def countersunk_hole(doc):             # read with its countersink (H837)
+    hole(doc)
+    h = feature(doc, "left", "PartDesign::Hole")
+    h.DepthType, h.HoleCutType, h.HoleCutCustomValues = "ThroughAll", "Countersink", True
+    h.HoleCutDiameter, h.HoleCutCountersinkAngle = 10, 90
+
+
+def front_top_edge(tip, back=False):
+    bb = tip.Shape.BoundBox
+    y = bb.YMax if back else bb.YMin
+    want = {tuple(round(c, 4) for c in (bb.XMin, y, bb.ZMax)), tuple(round(c, 4) for c in (bb.XMax, y, bb.ZMax))}
+    return next(f"Edge{i}" for i, e in enumerate(tip.Shape.Edges, 1)
+                if {tuple(round(c, 4) for c in v.Point) for v in e.Vertexes} == want)
+
+
 def fillet(doc):                       # the top's front upper edge, 3 mm
     b = body_of(doc, "top")
     tip = b.Tip
-    bb = tip.Shape.BoundBox
-    want = {tuple(round(c, 4) for c in (bb.XMin, bb.YMin, bb.ZMax)), tuple(round(c, 4) for c in (bb.XMax, bb.YMin, bb.ZMax))}
-    edge = next(f"Edge{i}" for i, e in enumerate(tip.Shape.Edges, 1)
-                if {tuple(round(c, 4) for c in v.Point) for v in e.Vertexes} == want)
+    edge = front_top_edge(tip)
     fil = b.newObject("PartDesign::Fillet", "Fillet")
     fil.Base = (tip, [edge])
     fil.Radius = 3
+
+
+def chamfer(kind, size2=None, flip=False):
+    """The top's back upper edge (away from its notch) chamfered as FreeCAD's panel makes it: 3 mm, and a second size
+    or an angle (H837)."""
+    def edit(doc):
+        b = body_of(doc, "top")
+        tip = b.Tip
+        ch = b.newObject("PartDesign::Chamfer", "Chamfer")
+        ch.Base = (tip, [front_top_edge(tip, back=True)])
+        ch.ChamferType = kind
+        ch.Size = 3
+        if kind == "Two distances":
+            ch.Size2 = size2
+        elif kind == "Distance and Angle":
+            ch.Angle = size2
+        ch.FlipDirection = flip
+    return edit
 
 
 def move(doc):                         # the right side 100 mm outward
@@ -179,7 +214,12 @@ def mixed(doc):
 
 EDITS = [("pad_length", pad_length, "left"), ("sketch_datum", sketch_datum, "bottom"), ("pocket", pocket, "left"),
          ("hole", hole, "left"), ("fillet", fillet, "top"), ("move", move, "right"), ("rename", rename, "shelf"),
-         ("delete", delete_notch, "top"), ("tied_length", tied_length, "shelf")]
+         ("delete", delete_notch, "top"), ("tied_length", tied_length, "shelf"),
+         ("countersunk_hole", countersunk_hole, "left"), ("chamfer_equal", chamfer("Equal distance"), "top"),
+         ("chamfer_3x10", chamfer("Two distances", 10), "top"),
+         ("chamfer_3x10_flipped", chamfer("Two distances", 10, True), "top"),
+         ("chamfer_3_at_30", chamfer("Distance and Angle", 30), "top"),
+         ("chamfer_3_at_30_flipped", chamfer("Distance and Angle", 30, True), "top")]
 
 
 def volumes(s):
@@ -250,6 +290,113 @@ def run(name, fn, board, mark_floor):
     again.close()
 
 
+def merged(name, fn, napkin_op, expect="merged", lossy=False):
+    """Both changed (A74, H837): Napkin's own action since the copy FreeCAD opened, FreeCAD's edit on that copy. A
+    merge must give every board FreeCAD changed FreeCAD's solid, or say it can't (never guess). `lossy` reads
+    FreeCAD's chamfers as 3 x 3 again, as before H837: the merge's own comparison must refuse it."""
+    import come_back
+    path = os.path.join(tmp, "merge-" + name, "Cabinet.FCStd")
+    s = Session(path, fresh=True)
+    s.sync(cabinet())
+    s.save()
+    copy = path + ".base.FCStd"
+    shutil.copyfile(path, copy)
+    s.sync(cabinet() + [napkin_op])
+    s.save()
+    shapes = edit_in_freecad(copy, fn)
+    os.replace(copy, path)
+    real = come_back.translate
+    if lossy:
+        def translate(*a, **k):
+            out = real(*a, **k)
+            for op in out[0]:
+                if op["type"] == "chamfer":
+                    op.pop("size2", None)
+                    op["kind"] = "equal"
+            return out
+        come_back.translate = translate
+    try:
+        info = s.record_freecad_save(None, analyze=True)
+    finally:
+        come_back.translate = real
+    kind = info.get("merge_kind")
+    if expect == "merged":
+        mine = {bid: s.model.board(o).world_shape() for bid, o in s.model.bodies().items()}
+        check(f"merge {name}: merged, FreeCAD's board is FreeCAD's solid", kind == "auto_merged"
+              and _same_solid(mine["top"], shapes["top"]), (kind, info.get("clash_reason")))
+    else:
+        check(f"merge {name}: can't merge, and says why", kind == "cannot_merge" and expect in info.get("clash_reason", ""),
+              (kind, info.get("clash_reason")))
+    s.close()
+
+
+def followed_tie_kept_whole():
+    """H837 item 2: FreeCAD moves a board another is tied to, beside a change Napkin has no action for. The save is
+    kept whole; the tied board follows, and that is saved: closed and reopened, it is still where it followed to."""
+    on = dict(between_faces=True, corner=True, drawn_on_face=True, trim_follows_cutter=True, copies_tie=True,
+              move_unties=True, property_edit_unties=True, move_snap_ties=True)
+    def board(bid, x, w):
+        return [dict(id=f"r_{bid}", type="rect", plane=dict(origin=[x, 0, 0], normal=[0, 0, 1]), size=[w, 100]),
+                dict(id=f"n_{bid}", type="new_board", target=dict(rect=f"r_{bid}"), distance=40, body=bid, ties=dict(on))]
+    ops = board("tg", 0, 100) + board("mv", 400, 200) + board("o", 700, 100)
+    ops.append(dict(id="m1", type="move", targets=["mv"], vector=[-300, 0, 0], ties=dict(on)))
+    path = os.path.join(tmp, "tie-kept-whole", "Model.FCStd")
+    s = Session(path, fresh=True)
+    s.sync(ops)
+    s.save()
+
+    def edit(doc):
+        tg = body_of(doc, "tg")
+        tg.Placement = App.Placement(tg.Placement.Base + V(50, 0, 0), tg.Placement.Rotation)
+        b = body_of(doc, "o")
+        name, _ = face_named(b.Tip, (0, 0, 1))
+        th = b.newObject("PartDesign::Thickness", "Thickness")
+        th.Base = (b.Tip, [name])
+        th.Value = 4
+    edit_in_freecad(path, edit)
+    info = s.reload_outside()
+    left = lambda ss: round(ss.model.world_shape(ss.model.body("mv")).BoundBox.XMin, 3)
+    check("tie, kept whole: the tied board followed", info.get("in_freecad") is None and left(s) == 150, left(s))
+    check("tie, kept whole: it says the ties moved, and the model needs saving", info.get("ties_moved") is True
+          and s.dirty, (info.get("ties_moved"), s.dirty))
+    if info.get("ties_moved"):                # serve saves a reload that says so (on_reload)
+        s.save()
+    s.close()
+    again = Session(path)
+    check("tie, kept whole: closed and reopened, still where it followed to", left(again) == 150, left(again))
+    again.close()
+
+
+def merge_over_floor():
+    """H837 item 3: an earlier FreeCAD save was kept whole (the journal's floor); then both changed. The version the
+    merge starts from isn't Napkin's actions alone, so the earlier FreeCAD change mustn't look new."""
+    path = os.path.join(tmp, "merge-over-floor", "Cabinet.FCStd")
+    s = Session(path, fresh=True)
+    s.sync(cabinet())
+    s.save()
+    edit_in_freecad(path, thickness)               # kept whole: a floor
+    s.reload_outside()
+    check("floor: the first FreeCAD save made a floor", s.undo_floor == len(s.applied) > 0, s.undo_floor)
+    ops = [e["op"] for e in s.applied]
+    s.sync(ops + [dict(id="mv1_" + "0" * 32, type="move", targets=["shelf"], vector=[0, 0, 10])])
+    s.save()
+    copy = path + ".base.FCStd"
+    shutil.copyfile(path, copy)
+    s.sync([e["op"] for e in s.applied] + [dict(id="mv2_" + "0" * 32, type="move", targets=["right"], vector=[50, 0, 0])])
+    s.save()
+    edit_in_freecad(copy, pad_length)
+    os.replace(copy, path)
+    info = s.record_freecad_save(None, analyze=True)
+    reason = info.get("clash_reason", "")
+    thick = sum(1 for o in s.doc.Objects if o.TypeId == "PartDesign::Thickness")
+    check("floor: the earlier FreeCAD change isn't taken for a new one", "Thickness" not in reason and thick == 1,
+          (info.get("merge_kind"), reason, thick))
+    check("floor: it says why it can't compare, or merges right",
+          info.get("merge_kind") == "cannot_merge" and "earlier FreeCAD save" in reason
+          or info.get("merge_kind") == "auto_merged", (info.get("merge_kind"), reason))
+    s.close()
+
+
 import traceback
 only = set(filter(None, os.environ.get("COME_BACK_ONLY", "").split(",")))
 for name, fn, board in EDITS:
@@ -259,9 +406,31 @@ for name, fn, board in EDITS:
         except Exception:
             traceback.print_exc()
             check(f"{name}: ran", False, "raised")
-for name, fn, board in (("thickness", thickness, "bottom"), ("mixed", mixed, "left")):
+for name, fn, board in (("thickness", thickness, "bottom"), ("mixed", mixed, "left"), ("pointed_hole", pointed_hole, "left")):
     if not only or name in only:
         run(name, fn, board, True)
+
+MERGES = [("chamfer_3x10", chamfer("Two distances", 10), {}),
+          ("chamfer_3x10_flipped", chamfer("Two distances", 10, True), {}),
+          ("chamfer_3_at_30", chamfer("Distance and Angle", 30), {}),
+          ("chamfer_3_at_30_flipped", chamfer("Distance and Angle", 30, True), {}),
+          ("chamfer_equal", chamfer("Equal distance"), {}),
+          ("pointed_hole", pointed_hole, dict(expect="pointed bottom")),
+          ("lossy_read_refused", chamfer("Two distances", 10), dict(expect="differs from FreeCAD", lossy=True))]
+for name, fn, kw in MERGES:
+    if not only or "merge_" + name in only:
+        try:
+            merged(name, fn, dict(id="mv9_" + "0" * 32, type="move", targets=["right"], vector=[50, 0, 0]), **kw)
+        except Exception:
+            traceback.print_exc()
+            check(f"merge {name}: ran", False, "raised")
+for name, fn in (("tie_kept_whole", followed_tie_kept_whole), ("merge_over_floor", merge_over_floor)):
+    if not only or name in only:
+        try:
+            fn()
+        except Exception:
+            traceback.print_exc()
+            check(f"{name}: ran", False, "raised")
 
 print(f"COME BACK TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 os._exit(1 if R[1] else 0)

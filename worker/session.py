@@ -1185,25 +1185,31 @@ class Session:
         return {i.get("key"): i.get("value") for i in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
 
     def _base_ops_from_bytes(self, data):
-        """Extract (base_ops, base_tree, frev) from a saved FreeCAD file's embedded NapkinJournal, or (None, None, None)
-        when the version FreeCAD opened isn't known."""
+        """(base_ops, base_tree, "") from a saved FreeCAD file's embedded NapkinJournal: the actions that rebuild the
+        version FreeCAD opened. (None, None, why) when they don't: that version isn't known, or it holds an earlier
+        FreeCAD save kept whole (the journal's floor), which no action makes, so it would look new (H837)."""
+        unknown = "Napkin doesn't know which version FreeCAD opened, so it can't compare the two sets of changes."
         try:
             with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 root = ET.fromstring(archive.read("Document.xml"))
                 meta = self._file_meta(root)
                 raw_j = meta.get("NapkinJournal")
                 if not raw_j:
-                    return None, None, None
+                    return None, None, unknown
                 frev = int(meta.get("NapkinRev") or 0) or None
                 j = _validate_journal_dict(json.loads(raw_j), require_sha=False)
                 if frev is None or int(j.get("rev", -1)) != frev:
-                    return None, None, frev
+                    return None, None, unknown
+                if int(j.get("floor", 0) or 0):
+                    return None, None, ("The version FreeCAD opened holds an earlier FreeCAD save that Napkin's actions "
+                                        "don't make, so Napkin can't tell FreeCAD's new changes from it. Switch or stay "
+                                        "to choose.")
                 ops = [op for op, st in zip(j.get("ops", []), j.get("status", []))
                        if isinstance(op, dict) and st.get("status") == "ok"]
                 tree = j.get("tree") if isinstance(j.get("tree"), dict) else None
-                return ops, tree, frev
+                return ops, tree, ""
         except (OSError, ValueError, KeyError, TypeError, ET.ParseError, zipfile.BadZipFile):
-            return None, None, None
+            return None, None, unknown
 
     def _apply_merged_ops(self, digest, analysis, outdir, write_boards=False):
         """Apply analyzed FreeCAD edits on top of Napkin's live model as one undo group, keeping the branch."""
@@ -1228,10 +1234,9 @@ class Session:
     def _analyze_freecad_save(self, data):
         """Compare a saved FreeCAD copy against the live session from their common base version (A74)."""
         from come_back import analyze_both_changed
-        base_ops, base_tree, _ = self._base_ops_from_bytes(data)
+        base_ops, base_tree, why = self._base_ops_from_bytes(data)
         if base_ops is None:
-            return {"kind": "cannot_merge",
-                    "reason": "Napkin doesn't know which version FreeCAD opened, so it can't compare the two sets of changes."}
+            return {"kind": "cannot_merge", "reason": why}
         with self._open_bytes(data) as (doc, model):
             return analyze_both_changed(base_ops, base_tree, self, doc, model)
 
@@ -1364,6 +1369,11 @@ class Session:
             kept = self._file_ops(snapshot.name, frev)
             doc, model, _ = self._open_document(snapshot.name)
             back = self._read_back(kept, doc, model, snapshot.name, frev)
+            if back is None:
+                # trying to read it back may have settled its ties already (come_back), and then what moved would
+                # look like nothing: start again from FreeCAD's own file (H837)
+                App.closeDocument(doc.Name)
+                doc, model, _ = self._open_document(snapshot.name)
         file_kept = list(kept)
         tie_notes, ties_moved = [], False
         if back is not None:

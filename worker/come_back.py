@@ -189,6 +189,8 @@ def translate(changes, written, edited, ops, new_id):
                 continue          # read with the feature that uses it
             if not bid and not t.startswith(("App::", "Part::")):
                 verdicts.append((ch, "flag", "a feature outside any board"))
+            elif why := _unread(obj):
+                verdicts.append((ch, "flag", why))
             elif t == "PartDesign::Hole":
                 sk = obj.Profile[0]
                 c = sk.Geometry[0]
@@ -198,6 +200,11 @@ def translate(changes, written, edited, ops, new_id):
                           center=list(centre), diameter=obj.Diameter.Value)
                 if obj.DepthType == "Dimension":
                     op.update(depth_type="blind", depth=obj.Depth.Value)
+                if obj.HoleCutType == "Countersink":
+                    op.update(cut_type="countersink", cut_diameter=obj.HoleCutDiameter.Value,
+                              cut_angle=obj.HoleCutCountersinkAngle.Value)
+                elif obj.HoleCutType == "Counterbore":
+                    op.update(cut_type="counterbore", cut_diameter=obj.HoleCutDiameter.Value, cut_depth=obj.HoleCutDepth.Value)
                 new_ops.append(op)
                 done.add(sk.Name)
                 verdicts.append((ch, "op", "hole"))
@@ -236,14 +243,11 @@ def translate(changes, written, edited, ops, new_id):
                 new_ops.append(dict(id=new_id("fillet"), type="fillet", targets=targets, radius=obj.Radius.Value))
                 verdicts.append((ch, "op", "fillet on edges found by their ends"))
             elif t == "PartDesign::Chamfer":
-                base, subs = obj.Base
-                targets = []
-                for s in subs:
-                    e = base.Shape.getElement(s)
-                    place = obj.getParentGeoFeatureGroup().Placement
-                    targets.append(dict(body=bid, a=list(place.multVec(e.Vertexes[0].Point)),
-                                        b=list(place.multVec(e.Vertexes[-1].Point))))
-                new_ops.append(dict(id=new_id("chamfer"), type="chamfer", targets=targets, size=obj.Size.Value))
+                op, why = _chamfer_op(obj, bid)
+                if op is None:
+                    verdicts.append((ch, "flag", why))
+                    continue
+                new_ops.append(dict(op, id=new_id("chamfer")))
                 verdicts.append((ch, "op", "chamfer on edges found by their ends"))
             elif t.startswith(("App::", "Part::")):
                 verdicts.append((ch, "ignored", "an origin or helper object"))
@@ -255,6 +259,76 @@ def translate(changes, written, edited, ops, new_id):
             if _feature_of(edited, edited.getObject(name)) is None:
                 verdicts.append(((kind, name, detail), "native only", "a sketch no feature uses"))
     return new_ops, removed, verdicts
+
+
+# What `translate` reads of each added feature it turns into an action; a setting here away from its default is one
+# Napkin's action wouldn't make, so the feature is said (flagged), not read without it (H837).
+UNREAD = {
+    "PartDesign::Pad": dict(Reversed=False, Midplane=False, SideType="One side", TaperAngle=0.0, Offset=0.0,
+                            UseCustomVector=False),
+    "PartDesign::Hole": dict(Threaded=False, Tapered=False, Reversed=False, Midplane=False,
+                             DepthType=("Dimension", "ThroughAll"), HoleCutType=("None", "Countersink", "Counterbore")),
+    "PartDesign::Fillet": dict(UseAllEdges=False),
+    "PartDesign::Chamfer": dict(UseAllEdges=False),
+}
+UNREAD["PartDesign::Pocket"] = UNREAD["PartDesign::Pad"]
+UNREAD_WORDS = {"Reversed": "reversed", "Midplane": "symmetric to its sketch", "SideType": "two-sided",
+                "TaperAngle": "tapered", "Offset": "offset", "UseCustomVector": "pulled along its own direction",
+                "Threaded": "threaded", "Tapered": "tapered", "DepthType": "made to a face or a shape, not a depth",
+                "HoleCutType": "a cut Napkin's hole has no shape for", "UseAllEdges": "on every edge"}
+
+
+def _unread(obj):
+    """Why an added feature can't be read as Napkin's action without losing something; "" when it can (UNREAD)."""
+    t = obj.TypeId
+    for prop, want in UNREAD.get(t, {}).items():
+        have = getattr(obj, prop, None)
+        if have is None:
+            continue
+        have = getattr(have, "Value", have)
+        ok = have in want if isinstance(want, tuple) else (abs(float(have) - want) < 1e-9 if isinstance(want, float)
+                                                           else have == want)
+        if not ok:
+            return UNREAD_WORDS[prop]
+    if t == "PartDesign::Hole":
+        if obj.DepthType == "Dimension" and obj.DrillPoint != "Flat":
+            return "a pointed bottom (Napkin's blind holes are flat)"
+        sk = obj.Profile[0] if obj.Profile else None
+        if sk is None or len([g for g in sk.Geometry if g.__class__.__name__ in ("Circle", "Point")]) != 1:
+            return "not one hole at one point"
+    return ""
+
+
+CHAMFER_KINDS = {"Equal distance": "equal", "Two distances": "distances", "Distance and Angle": "angle"}
+
+
+def _chamfer_op(obj, bid):
+    """A PartDesign::Chamfer as Napkin's `chamfer` op, without its id (H837): its type, sizes or angle, and which face
+    its Size is on. FreeCAD measures Size from the face its own order puts first, which differs by edge (fillet.py
+    `chamfer_groups`); Napkin's `flip` says the Size is on the other face than its reference one. Returns
+    (None, why) when Napkin's chamfer can't say it."""
+    from fillet import FilletActions
+    kind = CHAMFER_KINDS.get(obj.ChamferType)
+    if kind is None:
+        return None, f"a {obj.ChamferType} chamfer: Napkin's chamfer has no such kind"
+    base, subs = obj.Base
+    shape = base.Shape
+    place = obj.getParentGeoFeatureGroup().Placement      # the feature's shape is in its board's frame
+    targets = []
+    for s in subs:
+        e = shape.getElement(s)
+        targets.append(dict(body=bid, a=list(place.multVec(e.Vertexes[0].Point)), b=list(place.multVec(e.Vertexes[-1].Point))))
+    op = dict(type="chamfer", targets=targets, size=obj.Size.Value)
+    if kind == "equal":
+        return op, ""
+    groups = FilletActions.chamfer_groups(shape, list(subs), False)     # the FlipDirection each edge needs for no flip
+    flips = {bool(obj.FlipDirection) != need for need, names in groups.items() for _ in names}
+    if len(flips) != 1:
+        return None, "a chamfer whose Size lands on the top or front face of some edges and not others"
+    op.update(kind=kind, size2=obj.Size2.Value if kind == "distances" else obj.Angle.Value)
+    if flips.pop():
+        op["flip"] = True
+    return op, ""
 
 
 def _read_freecad_actions(base_ops, base_tree, ids, edited_doc, edited_model):
@@ -291,11 +365,28 @@ def _read_freecad_actions(base_ops, base_tree, ids, edited_doc, edited_model):
         raise
 
 
+def _rebuilt_differs(scratch, ops, edited_model):
+    """Rebuild `scratch` (Napkin's version FreeCAD opened) with `ops` (it, less what FreeCAD took out, plus what was
+    read from FreeCAD) and compare every board with FreeCAD's own solid. None when they are the same; else (the board
+    or None, why): what Napkin read isn't what FreeCAD saved, and nothing may be guessed (H837)."""
+    from project_files import _same_solid
+    scratch.sync(ops)
+    if any(e["status"] != "ok" for e in scratch.applied):
+        bad = [(e["op"], e.get("message")) for e in scratch.applied if e["status"] != "ok"]
+        return None, f"an action read from FreeCAD was refused: {str(bad)[:300]}"
+    mine, theirs = scratch.model.bodies(), edited_model.bodies()
+    if set(mine) != set(theirs):
+        return None, "the boards differ"
+    for bid, obj in theirs.items():
+        if not _same_solid(edited_model.board(obj).world_shape(), scratch.model.board(mine[bid]).world_shape()):
+            return bid, f"board {bid} differs from FreeCAD's"
+    return None
+
+
 def come_back(sess, kept, edited, edited_model, tree=None):
     """Read FreeCAD's save (`edited`, an open document) as actions. `kept`: the entries of the journal the file
     holds. Returns None when it can't be read as Napkin's actions (or the rebuilt boards differ from FreeCAD's);
     else {"session": the scratch Session holding the rebuilt model, "ids": the new ops' IDs, "verdicts": [...]}."""
-    from project_files import _same_solid
     from session import OpError
     if any(e["type"] == "freecad_save" for e in kept):
         return None
@@ -312,16 +403,9 @@ def come_back(sess, kept, edited, edited_model, tree=None):
         if any(v in ("native only", "flag") for _, v, _ in verdicts):
             bad = [(c, why) for c, v, why in verdicts if v in ("native only", "flag")]
             raise OpError(f"a change with no Napkin action: {str(bad)[:300]}")
-        scratch.sync([op for op in ops if op["id"] not in removed] + untied + new_ops)
-        if any(e["status"] != "ok" for e in scratch.applied):
-            bad = [(e["op"], e.get("message")) for e in scratch.applied if e["status"] != "ok"]
-            raise OpError(f"an action read from FreeCAD was refused: {str(bad)[:300]}")
-        mine, theirs = scratch.model.bodies(), edited_model.bodies()
-        if set(mine) != set(theirs):
-            raise OpError("the boards differ")
-        for bid, obj in theirs.items():
-            if not _same_solid(edited_model.board(obj).world_shape(), scratch.model.board(mine[bid]).world_shape()):
-                raise OpError(f"board {bid} differs from FreeCAD's")
+        differs = _rebuilt_differs(scratch, [op for op in ops if op["id"] not in removed] + untied + new_ops, edited_model)
+        if differs:
+            raise OpError(differs[1])
         return {"session": scratch, "ids": list(new_id.made), "verdicts": verdicts, "removed": sorted(removed),
                 "tie_notes": [o["note"] for o in overrides]}
     except Exception as e:
@@ -607,12 +691,14 @@ def _revive_deleted_board_ops(bid, base_ops, edited_doc, fc_ops, new_id):
 
 def _cannot_merge_reason(bad, base_doc, edited_doc):
     """Short sentence for Picture 3 (matches probes/T551-both-changed/3-cannot-merge-switch-or-stay.png)."""
-    (kind, name, detail), why = bad[0]
+    (kind, name, detail), verdict, why = bad[0]
     obj = edited_doc.getObject(name) or base_doc.getObject(name)
     bid = _bid(obj) if obj is not None else ""
     label = _board_label(edited_doc if edited_doc.getObject(name) else base_doc, bid) if bid else "Model"
     if kind == "added" and isinstance(detail, str) and "::" in detail:
         short = detail.split("::")[-1]
+        if verdict == "flag":           # an action Napkin has, but not made this way (H837)
+            return f"{label}: {short}, added in FreeCAD: {why}."
         return f"{label}: {short}, added in FreeCAD. Napkin has no action like it."
     return f"{label}: {why}."
 
@@ -642,7 +728,7 @@ def analyze_both_changed(base_ops, base_tree, live_sess, edited_doc, edited_mode
                     "reason": "Napkin couldn't replay the version FreeCAD opened, so it can't compare the two sets of changes."}
         base_sess, fc_changes, fc_ops, fc_removed, fc_verdicts, untied, overrides, new_id = read
         reserved = set(live_sess.ids.reserved) | set(base_sess.ids.reserved)
-        bad = [(c, why) for c, v, why in fc_verdicts if v in ("native only", "flag")]
+        bad = [(c, v, why) for c, v, why in fc_verdicts if v in ("native only", "flag")]
         if bad:
             return {"kind": "cannot_merge", "reason": _cannot_merge_reason(bad, base_sess.doc, edited_doc),
                     "verdicts": fc_verdicts}
@@ -883,6 +969,16 @@ def analyze_both_changed(base_ops, base_tree, live_sess, edited_doc, edited_mode
             return {"kind": "cannot_merge",
                     "reason": f"FreeCAD's changes couldn't be replayed on top of yours: {str(bad_ops[0][1] or bad_ops[0][0])}",
                     "verdicts": fc_verdicts}
+
+        # What was read from FreeCAD must rebuild FreeCAD's boards from the version it opened, as a reload checks.
+        differs = _rebuilt_differs(base_sess, [op for op in base_ops if op["id"] not in fc_removed] + untied + fc_ops,
+                                   edited_model)
+        if differs:
+            bid, why = differs
+            what = (f"{_board_label(edited_doc, bid)} differs from FreeCAD's when Napkin rebuilds FreeCAD's changes"
+                    if bid else f"Napkin can't rebuild FreeCAD's changes exactly ({why})")
+            return {"kind": "cannot_merge", "verdicts": fc_verdicts,
+                    "reason": f"{what}, so it won't guess. Switch or stay to choose."}
 
         changed_boards = sorted({c["bid"] for c in fc_keys.values() if c.get("bid")} | set(fc_deleted))
         return {

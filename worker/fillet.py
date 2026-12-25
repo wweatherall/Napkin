@@ -839,7 +839,8 @@ class FilletActions:
         out.sort(key=lambda d: tuple(round(x, 6) for x in (d["normal"].z, d["normal"].y, d["normal"].x)), reverse=True)
         return out
 
-    def chamfer_groups(self, shape, names, flip):
+    @classmethod
+    def chamfer_groups(cls, shape, names, flip):
         """Edge names split by the FlipDirection each needs for `size` to land on the reference face (flipped
         by `flip`): FreeCAD measures from whichever face its own order puts first, which differs from edge to
         edge, so each edge is tried with a tiny two-distance chamfer and the side its first distance lands on is
@@ -847,7 +848,7 @@ class FilletActions:
         groups = {}
         for name in names:
             edge = shape.getElement(name)
-            faces = self.chamfer_faces(shape, edge)
+            faces = cls.chamfer_faces(shape, edge)
             need = False
             if faces:
                 mid = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2)
