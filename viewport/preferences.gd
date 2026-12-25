@@ -66,6 +66,7 @@ const DEFAULTS := {
 		"highlights": "animated",  # tunable [view.highlights; Preferences]: Animated: the light of a hover spreads from the pointer, a selection deepens from the click, and a pull's amber rises with it. Instant: the same colours at once, as also when the Mac's Reduce motion is on. (T578)
 		"closed_curves": "smooth",  # tunable [view.closed_curves; Preferences]: A Curve closed on its start: one smooth loop all the way round (it is pulled by its control points, so it doesn't pass through them), or the curve through them with a corner where it began. Curves already drawn don't change. (H807)
 		"cylinder_grid": "even",  # tunable [view.cylinder_grid; Preferences]: The grid round a whole cylinder: even steps, as many half way round as its diameter has on the ground grid, or the normal step measured on the wood. (H805)
+		"sphere_on_surface": true,  # tunable [view.sphere_on_surface; Preferences]: Sphere sits on the surface (the click is the bottom, lifted by its radius); off, the click is its centre so it sits half below. (H845)
 	},
 	# group: Colours
 	"colours": {},  # colour overrides (key -> "#RRGGBBAA"), validated against Palette.ENTRIES (H728)

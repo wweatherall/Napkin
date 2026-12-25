@@ -55,6 +55,10 @@ def icons(p):
     out["circle"] = (f'<circle cx="12" cy="12" r="8.2" fill="{pa}" {st}/>'
                      f'<path d="M12 12L18.2 7" fill="none" stroke="{i2}" stroke-width="1.4" stroke-linecap="round"/>'
                      f'<circle cx="12" cy="12" r="1.8" fill="{i}"/>' + dot(18.4, 6.8, 2.3, WOOD1))
+    out["sphere"] = (f'<circle cx="12" cy="12" r="8.2" fill="{WOOD1}" {st}/>'
+                     f'<ellipse cx="12" cy="12" rx="8.1" ry="3" fill="none" stroke="{i2}" stroke-width="1.2" stroke-dasharray="2.4 2"/>'
+                     f'<path d="M7.8 8.4A5.8 5.8 0 0 1 13.6 6.2" fill="none" stroke="{pa}" stroke-width="1.6" stroke-linecap="round" opacity="0.85"/>'
+                     f'<ellipse cx="12" cy="12" rx="3.4" ry="8.1" fill="none" stroke="{i2}" stroke-width="1.0" opacity="0.45"/>')
     out["polygon"] = (f'<polygon points="12,3.5 19.4,7.75 19.4,16.25 12,20.5 4.6,16.25 4.6,7.75" fill="{pa}" {st}/>'
                       f'<circle cx="12" cy="12" r="1.6" fill="{i}"/>' + dot(12, 3.8, 2.2, WOOD1) + dot(19.2, 16.2, 2.2, WOOD1))
     # Hole (H414, William 2026-12-10 224528 'icon should be a screw'): a countersunk wood screw, head up.

@@ -30,6 +30,7 @@ func _go() -> void:
 		["paint", "Paint", "Paint (pick the wood in the Wood menu)", KEY_NONE, "Paint", true],
 		["rect", "Rectangle", "Rectangle (R)", KEY_R, "Rectangle (R)", true],
 		["circle", "Circle", "Circle (C)", KEY_C, "Circle (C)", true],
+		["sphere", "Sphere", "Sphere", KEY_NONE, "Sphere", true],
 		["polygon", "Polygon", "Polygon", KEY_NONE, "Polygon", true],
 		["line", "Line", "Line (L)", KEY_L, "Line (L)", true],
 		["arc", "Arc", "Arc (A)", KEY_A, "Arc (A)", true],
@@ -40,7 +41,7 @@ func _go() -> void:
 		["move", "Move", "Move (M)", KEY_M, "Move (M)", true],
 		["rotate", "Rotate", "Rotate (Q)", KEY_Q, "Rotate (Q)", true],
 	]
-	check("tools/ declares Select, Paint, Rectangle, Circle, Polygon, Line, Arc, Push/Pull, Fillet, Hole, Guide, Move, Rotate in that order", got.map(func(g): return g[0]) == want.map(func(w): return w[0]), got)
+	check("tools/ declares Select, Paint, Rectangle, Circle, Sphere, Polygon, Line, Arc, Push/Pull, Fillet, Hole, Guide, Move, Rotate in that order", got.map(func(g): return g[0]) == want.map(func(w): return w[0]), got)
 	check("no problems (fields, repeated ids or keys)", Registry.problems(found).is_empty(), Registry.problems(found))
 	var dup := [{"id": "a", "label": "A", "tip": "", "key": KEY_R, "order": 1, "script": found[0]["script"]},
 		{"id": "a", "label": "B", "tip": "", "key": KEY_R, "order": 2, "script": found[0]["script"]}]

@@ -94,6 +94,7 @@ func _samples() -> Dictionary:
 		"property_edit": {"body": b1, "object": "Body", "property": "Label", "value": "Edited", "mode": "value"},
 		"loft": {"sections": [{"rect": id.call("dr")}, {"rect": id.call("dc")}], "body": m.doc.next_id("b")},
 		"sweep": {"profile": {"rect": id.call("dc")}, "path": [id.call("dr")], "body": m.doc.next_id("b")},
+		"revolve": {"kind": "sphere", "center": [600, 300, 25], "diameter": 50, "body": m.doc.next_id("b")},
 	}
 
 

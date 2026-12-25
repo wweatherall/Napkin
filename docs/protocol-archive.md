@@ -391,3 +391,4 @@ One line per version, written by tools/number_protocol.py at merge (H643).
 - 113 (H825): `ties` lists the stops of fillets, chamfers and edge profiles (`kind: "stop"`), every tie has a `label` and pulls, cuts, stops and tapes a `part`; `untie` takes any tie's `id`.
 - 114 (H815): H815: added `project_written` event (`{ok, cmd, model, project}`) sent after an Assembly project's part files and Assembly are written following a pause (`SERVE_PROJECT_SAVE_S`, default 5 s).
 - 115 (H827): H827: board `ties` entries carry `does` (`"end" | "carry" | "cut" | "paused"`), `held_by` (`"freecad" | "napkin"`), and optional `share` (when != 1) and `targets` (when a link follows more than one board, such as a tape).
+- 116 (h845): H845 (T605): add `revolve` op (`kind`: `sphere` / `profile`, `center`, `diameter`, `profile`, `axis`, `angle`, `body`) for native `PartDesign::Revolution` spheres and general revolves.

@@ -5,7 +5,7 @@ extends "res://tools/tool.gd"
 ## Entry points: TOOL, commit.
 const Profiles := preload("res://profiles.gd")
 const TiltPlane := preload("res://tilt_plane.gd")
-const TOOL := {"id": "line", "label": "Line", "key": KEY_L, "order": 37, "show_links": true}
+const TOOL := {"id": "line", "label": "Line", "key": KEY_L, "order": 38, "show_links": true}
 const VARIANTS := [
 	{"id": "line", "label": "Line", "keys": "{key}", "icon": "line"},
 	{"id": "curve", "label": "Curve", "keys": "{key}, {key}", "icon": "curve"},

@@ -266,6 +266,9 @@ def napkin_fields(obj, exprs=None):
     if (index := _radius_constraint(obj)) is not None:
         e_rad = {'Constraints.Radius': _constraint_expr(exprs, index, obj.Constraints[index].Name)}
         rows.append(field('Radius', 'Constraints.Radius', '%.12g mm' % obj.Constraints[index].Value, 'length', True, e_rad))
+    if (di := _named_constraint(obj, 'Diameter')) is not None:
+        e_dia = {'Constraints.Diameter': _constraint_expr(exprs, di, 'Diameter')}
+        rows.append(field('Diameter', 'Constraints.Diameter', '%.12g mm' % obj.Constraints[di].Value, 'length', True, e_dia))
     if _is_profile(obj):
         rows.append(field('Rotation on its face', 'Placement.Spin', '%.12g °' % spin_of(obj), 'angle', True, {}))
     return rows
@@ -669,7 +672,22 @@ class PanelValues:
         pd_features = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Pad', 'PartDesign::Pocket') and not hasattr(o, 'SSStock')
                        and not getattr(o, 'SSOutsideTarget', '')]
         if not pd_features:
-            return []
+            revs = [o for o in getattr(definition, 'Group', []) if o.TypeId == 'PartDesign::Revolution'
+                    and not getattr(o, 'SSOutsideTarget', '')]
+            if not revs:
+                return []
+            rev = revs[0]
+            base = rev.Profile[0] if getattr(rev, 'Profile', None) else None
+            di = _named_constraint(base, 'Diameter') if base is not None else None
+            angle = float(rev.Angle.Value) if hasattr(rev.Angle, 'Value') else float(rev.Angle)
+            if getattr(rev, 'SSRevolveKind', '') == 'sphere' and di is not None:
+                diam = float(base.Constraints[di].Value)
+                fields = [self.field('shape.diameter', 'Diameter', diam, base, 'Constraints.Diameter')]
+                if abs(angle - 360.0) > 1e-3:
+                    fields.append(self.field('revolve.angle', 'Angle', angle, rev, 'Angle', unit='deg'))
+                return [dict(key='shape', title='Sphere', main=True, fields=fields)]
+            fields = [self.field('revolve.angle', 'Angle', angle, rev, 'Angle', unit='deg')]
+            return [dict(key='revolve', title='Revolve', main=True, fields=fields)]
         main = pd_features[0]
         base = main.Profile[0] if getattr(main, 'Profile', None) else None
         kind, fields, _, _ = self.shape(base, 'shape')
@@ -1319,7 +1337,7 @@ def apply(model, op):
                 if value != int(value): raise OpError('Enter a whole number', about=[op['body']])
                 value = int(value)
         if row['expression']:
-            if path in ('Constraints.Length', 'Constraints.Width', 'Constraints.Radius'):
+            if path in ('Constraints.Length', 'Constraints.Width', 'Constraints.Radius', 'Constraints.Diameter'):
                 idx = (_radius_constraint(obj) if path == 'Constraints.Radius'
                        else _named_constraint(obj, path.split('.', 1)[1]))
                 from links import _expr_path
@@ -1333,6 +1351,9 @@ def apply(model, op):
         if path == 'Constraints.Radius':
             if value < TOL: raise OpError('Enter a radius above zero', about=[op['body']])
             obj.setDatum(_radius_constraint(obj), App.Units.Quantity(f'{value} mm'))
+        elif path == 'Constraints.Diameter':
+            if value < TOL: raise OpError('Enter a diameter above zero', about=[op['body']])
+            obj.setDatum(_named_constraint(obj, 'Diameter'), App.Units.Quantity(f'{value} mm'))
         elif path in ('Constraints.Length', 'Constraints.Width'):
             if value < TOL: raise OpError('Enter a length above zero', about=[op['body']])
             cname = path.split('.', 1)[1]

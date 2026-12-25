@@ -132,9 +132,13 @@ def group_in_group():
             "g1", {"g1", "g2", "g3"})
 
 
+def sphere_model():
+    return [dict(id="rv_a", type="revolve", kind="sphere", center=[0, 0, 25], diameter=50.0, body="a")] + FAR, "a", {"a"}
+
+
 MODELS = {"plain": plain, "made in FreeCAD": made_in_freecad, "mirrored side": mirrored_pair,
           "second copy of a row": row, "trimmed across a row": trimmed_row, "moved and turned drawing": turned_drawing,
-          "group in a group": group_in_group}
+          "group in a group": group_in_group, "sphere": sphere_model}
 
 
 # ---------------- where an action goes: read from the board's own solid ----------------
@@ -149,6 +153,16 @@ class Site:
         self.box = shape.BoundBox
         tops = [f for f in shape.Faces if f.Surface.__class__.__name__ == "Plane"
                 and f.normalAt(0, 0).getAngle(App.Vector(*Z)) < 1e-6]
+        if not tops:
+            bb = self.box
+            self.z = bb.ZMax
+            self.a = App.Vector(bb.XMin, bb.YMin, bb.ZMax)
+            self.b = App.Vector(bb.XMax, bb.YMin, bb.ZMax)
+            self.u, self.v, self.n = App.Vector(1, 0, 0), App.Vector(0, 1, 0), App.Vector(*Z)
+            self.length = max(bb.XLength, 1.0)
+            self.depth = max(bb.YLength, 1.0)
+            self.top = shape.Faces[0] if shape.Faces else None
+            return
         top = max(tops, key=lambda f: (round(f.BoundBox.ZMax, 3), f.Area))
         self.z = top.BoundBox.ZMax
         lines = [e for e in top.Edges if e.Curve.__class__.__name__ == "Line"]
@@ -254,6 +268,8 @@ RECIPES = [
                                    end=s.at(0.6, s.depth / 2))]),
     ("curve", "curve", lambda s: [dict(id="x", type="curve", plane=s.plane_on(0.3),
                                        poles=[s.at(0.3, 10), s.at(0.4, 20), s.at(0.5, 20), s.at(0.6, 10)])]),
+    ("revolve", "revolve sphere", lambda s: [dict(id="x", type="revolve", kind="sphere", center=[300, 300, 25],
+                                                  diameter=50.0, body="x_sph")]),
     ("guide", "guide", lambda s: [dict(id="x", type="guide", point=s.at(0, 0), direction=Z)]),
     ("delete_guides", "delete_guides", lambda s: [dict(id="x_g", type="guide", point=s.at(0, 0)),
                                                   dict(id="x", type="delete_guides")]),

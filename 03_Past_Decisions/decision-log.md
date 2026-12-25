@@ -546,7 +546,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T599 | What the cloud review of the shapes code found (24 Dec): a Cut made in FreeCAD stops mo... | On the board (H835) |
 | T601 | What the cloud review of saving, undo and links found (25 Dec): FreeCAD's changes merge... | On the board (H839) |
 | T602 | The merge test worth its minutes: the smallest set of tests that catches 80 to 90% of t... | On the board (H840) |
-| T605 | Sphere: its own button beside Circle, built as a spun half circle so Revolve can follow... | On the board (H845, H848, H849) |
+| T605 | Sphere: its own button beside Circle, built as a spun half circle so Revolve can follow... | On the board (H848, H849) |
 | T606 | Scale: make things bigger or smaller, evenly or along one axis; holes and roundings kee... | On the board (H846, H852, H853) |
 | T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | On the board (H847, H850, H851) |
 
@@ -640,6 +640,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | view.frame_rate | `false` | Frames a second and the slowest frame of the last second, in the status bar; "idle" when nothing is being drawn. | viewport/preferences.gd | H803 | Preferences |
 | view.highlights | `"animated"` | Animated: the light of a hover spreads from the pointer, a selection deepens from the click, and a pull's amber rises with it. Instant: the same colours at once, as also when the Mac's Reduce motion is on. | viewport/preferences.gd | T578 | Preferences |
 | view.shading | `"carved"` | Carved: bevels, chamfers and mouldings are toned by which way they slope, so they read without their lines. Plain: every face nearly the same white. | viewport/preferences.gd | T577 | Preferences |
+| view.sphere_on_surface | `true` | Sphere sits on the surface (the click is the bottom, lifted by its radius); off, the click is its centre so it sits half below. | viewport/preferences.gd | H845 | Preferences |
 | WATCH_S | `0.25` | How often the worker looks at each open model's file for a FreeCAD save (one stat per model); a change must hold still for one look. | worker/serve.py | A36 | `SERVE_WATCH_S` environment variable |
 | Wave duration | `clampf(reach / 0.7, 0.5, 1.0)` | How long the front takes to cross a board. | viewport/waves.gd | W01 | Code |
 | WORKER_MAX_RESTARTS | `5` | Worker restarts allowed in a minute before Napkin gives up and says so. | viewport/worker_process.gd | A27 | Code |

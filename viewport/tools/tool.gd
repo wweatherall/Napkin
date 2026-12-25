@@ -232,6 +232,7 @@ static var drag_pt := DRAG_PT # live values (I63, preferences.gd); constants abo
 static var hold_ms := HOLD_MS
 static var arc_tangent_pt := ARC_TANGENT_PT
 static var closed_curves_smooth := true   # view.closed_curves (H807): a Curve closed on its start is one periodic spline
+static var sphere_on_surface := true      # view.sphere_on_surface (H845): Sphere sits on the surface instead of centred on it
 static var drag_px: float:
 	get: return Inference.px(drag_pt)
 static var arc_tangent_px: float:

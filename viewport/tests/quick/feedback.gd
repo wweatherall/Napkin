@@ -402,7 +402,7 @@ func _check_tool_locks(fb) -> void:
 			active.reset()
 	m.set_tool("select")
 	harness._ok("H833: feedback captures every tool's lock label via tool.lock_now()",
-		tools.size() == 13 and bad.is_empty(), [tools.size(), bad])
+		tools.size() == 14 and bad.is_empty(), [tools.size(), bad])
 
 
 func _drag_preview(canvas: Control, local_pts: Array) -> void:

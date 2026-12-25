@@ -51,7 +51,7 @@ const OP_PREFIXES := {
 	"guide": "g", "delete_guides": "dg",
 	"property_edit": "pr", "rename": "rn", "fit": "ft", "unfit": "uf",
 	"rect": "r", "circle": "r", "polygon": "r", "line": "r", "arc": "r", "curve": "r",
-	"new_board": "nb", "untie": "ut", "push_pull": "pp", "resize_stock": "rs", "loft": "lf", "sweep": "sw",
+	"new_board": "nb", "untie": "ut", "push_pull": "pp", "resize_stock": "rs", "loft": "lf", "sweep": "sw", "revolve": "rv",
 	"mirror": "m", "move": "mv", "make_unique": "mu", "detach": "dt", "make_assembly": "as", "ungroup": "ug", "array_number": "an", "array_spacing": "av", "fillet": "fl", "chamfer": "ch", "profile_cut": "pc", "profile_add": "pa", "solid": "sb", "rotate": "rt", "hole": "hl",
 	"set_material": "sm", "turn_grain": "tg", "hide": "hd", "delete": "del", "set_board_tip": "st",
 	"board_apply_step": "ap", "bake": "bk",

@@ -429,6 +429,8 @@ func _collect_point_candidates(screen: Vector2, exclude: String, plane: Dictiona
 		if keep.call(arc_midpoints[bid]): cands.append({"point": arc_midpoints[bid], "kind": "midpoint", "body": bid, "edge_point": arc_midpoints[bid]})
 	var centre := _face_centre(screen, exclude, keep)
 	if not centre.is_empty(): cands.append({"point": centre[0], "kind": "centre", "body": centre[1]})
+	for sc in _sphere_centres(geom.verts, exclude, keep):
+		cands.append(sc)
 
 	var guides: Array[Dictionary] = pres.guide_layer.visible_guides() if pres.get("guide_layer") != null else []
 	var guide_lines: Array[Dictionary] = []
@@ -630,6 +632,40 @@ func _flat_face_normal_near(edge_pt: Vector3, edge_dir: Vector3) -> Variant:
 		if absf(n1.dot(edge_dir)) < 0.05 and n1.dot(n2) > 0.999:
 			return n1
 	return null
+
+
+func _sphere_centres(verts_map: Dictionary, exclude: String, keep: Callable) -> Array:
+	"""A sphere's centre is a snap point (H845): works on drafts and confirmed spheres alike, moved or copied."""
+	var out := []
+	for bid in verts_map:
+		if bid == exclude or sel.is_hidden(bid): continue
+		var tris: PackedVector3Array = pres.body_tris.get(bid, PackedVector3Array())
+		var c: Variant = _sphere_centre_of(tris)
+		if c != null and keep.call(c):
+			out.append({"point": c, "kind": "centre", "body": bid})
+	return out
+
+
+static func _sphere_centre_of(tris: PackedVector3Array) -> Variant:
+	if tris.size() < 60: return null
+	var lo := tris[0]
+	var hi := tris[0]
+	for p in tris:
+		lo.x = minf(lo.x, p.x); lo.y = minf(lo.y, p.y); lo.z = minf(lo.z, p.z)
+		hi.x = maxf(hi.x, p.x); hi.y = maxf(hi.y, p.y); hi.z = maxf(hi.z, p.z)
+	var sz := hi - lo
+	var r := (sz.x + sz.y + sz.z) / 6.0
+	if r < 0.0005: return null
+	if absf(sz.x - 2.0 * r) > 0.04 * r or absf(sz.y - 2.0 * r) > 0.04 * r or absf(sz.z - 2.0 * r) > 0.04 * r:
+		return null
+	var c := (lo + hi) * 0.5
+	var check_step := maxi(1, tris.size() / 24)
+	var i := 0
+	while i < tris.size():
+		if absf(tris[i].distance_to(c) - r) > 0.04 * r:
+			return null
+		i += check_step
+	return c
 
 
 func _face_centre(screen: Vector2, exclude: String, keep: Callable) -> Array:

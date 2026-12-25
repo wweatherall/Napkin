@@ -335,6 +335,15 @@ def _prepare_op_inner(m, op_id, contract, include_optional, shared):
         op["profile"] = {"rect": r1}
         op["path"] = [l1]
         op["body"] = _next_tag("sw_b")
+    elif op_type == "revolve":
+        op["kind"] = "sphere"
+        op["center"] = [0.0, 0.0, 50.0]
+        op["diameter"] = 100.0
+        op["body"] = _next_tag("rv_b")
+        if include_optional:
+            op["angle"] = 270.0
+            op["profile"] = None
+            op["axis"] = None
     return op
 
 

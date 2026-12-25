@@ -6,7 +6,7 @@ extends "res://tools/tool.gd"
 ## Entry points: TOOL, commit.
 
 const Profiles := preload("res://profiles.gd")
-const TOOL := {"id": "arc", "label": "Arc", "key": KEY_A, "order": 38, "show_links": true}
+const TOOL := {"id": "arc", "label": "Arc", "key": KEY_A, "order": 39, "show_links": true}
 const VARIANTS := [
 	{"id": "two_point", "label": "2-Point Arc", "keys": "{key}", "icon": "arc"},
 	{"id": "centre", "label": "Centre Arc", "keys": "{key}, {key}", "icon": "arc_centre"},
