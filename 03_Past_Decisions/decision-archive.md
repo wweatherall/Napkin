@@ -676,6 +676,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T600 | Tests where features meet: every action on every awkward model, with rules that always ... | Done |
 | T603 | A model with a Plans page can never merge with a FreeCAD save; a chamfer refused though... | Done |
 | T604 | Three faults the crossing test found (25 Dec): Python's words in the status line, a lef... | Done |
+| T608 | The merge test in 30 seconds: one small check for every bug we've met (William, 25 Dec) | Done |
 | T609 | Round things: an outline for balls and dowels, quicker meshes for big ones, two refusal... | Done |
 | T612 | Put a ball on a ball: snap to it, sink it, and have it follow (the stacking toy, 25 Dec) | Done |
 | T613 | A step brought back from a side branch, and its menu (the stacking toy, 25 Dec) | Done |
