@@ -1,7 +1,7 @@
-"""Scale (T606, H846): bigger or smaller, evenly or along one axis, by changing the real sizes (G02, G14).
+"""Scale (T606, H846): bigger or smaller, evenly or along one axis, by changing the real sizes where it can (G02, G14).
 
-No scale step goes in: a board's drawing and pull take the new numbers, so it stays an ordinary board. What stood on it
-is put back by one rule (`Stretch`), written once here for every kind of step:
+A board's drawing and pull take the new numbers, so it stays an ordinary board; a shape without such numbers becomes an
+ellipsoid, an oval or FreeCAD's own Scale of it (scale_base.py, H858). What stood on it is put back by one rule (`Stretch`), written once here for every kind of step:
 - the board itself grows from the anchor: every size times its factor, the anchor (a corner or a side of its box) put;
 - a later drawing (a mortise, a notch, a hole, a tenon) keeps its size and stays as far from the end it is nearest; one in
   the exact middle stays in the middle; one that runs the board's whole length grows with it;
@@ -12,8 +12,8 @@ size even then.
 
 A drawing is changed by mapping its geometry and then giving every dimension the value the mapped geometry has
 (`_remap_sketch`), so rectangles, circles, polygons and outlines drawn with lines or curves all take the same path; a
-circle or an arc is mapped only where the map keeps it round. Scale refuses in plain words what it can't do (G10): an
-oval, a skew, a loft, a value set by a formula, a tie it would break. Linked copies share one shape: scaling one scales
+later circle or arc is mapped only where the map keeps it round. Scale refuses in plain words what it can't do (G10): a
+skew, a value set by a formula, a tie it would break. Linked copies share one shape: scaling one scales
 its family, as Push/Pull does.
 
 All geometry is in the board's own frame (its definition's), where the scale is per axis.
@@ -24,8 +24,10 @@ import FreeCAD as App
 import Part
 
 from board_kinds import BoardRef
-from common import OpError, TOL, V, board_label, unit, vec
-from feature_stack import DRESSUP_TYPES, HOLE, board_shape_chain
+from common import OpError, TOL, V, board_label, exact_box, is_flat, is_line, unit, vec
+from feature_stack import DRESSUP_TYPES, HOLE
+from sitting import holder, tie_text
+from scale_base import AXIS_TOL, PULLS, aligned, built_on, first_later, is_joined, scaled_chain, sketch_of
 
 CONTRACTS = [{
     "type": "scale",
@@ -44,15 +46,11 @@ CONTRACTS = [{
     "tool": "viewport/tools/scale_tool.gd",
 }]
 
-AXIS_TOL = 1e-6
-PULLS = ("PartDesign::Pad", "PartDesign::Pocket")
+EDGE_TOL = 0.01         # mm: how far off an edge or a face a point that belongs on it may be
+SAMPLES = 33            # points along a curve, to know it again
+PIPES = ("PartDesign::AdditivePipe", "PartDesign::SubtractivePipe")
 SIZES = ("Distance", "DistanceX", "DistanceY", "Radius", "Diameter")
 SIDE_WORDS = {0: ("left end", "right end"), 1: ("front", "back"), 2: ("bottom", "top")}
-
-
-def aligned(d):
-    """The axis `d` lies along (0, 1, 2), or None."""
-    return next((i for i in range(3) if abs(abs(d[i]) - 1.0) <= AXIS_TOL), None)
 
 
 def _box(bb):
@@ -60,11 +58,7 @@ def _box(bb):
 
 
 def _bounds(shape):
-    """A solid's exact box: `BoundBox` is loose round a curve (a B-spline's control polygon)."""
-    try:
-        return _box(shape.optimalBoundingBox(False, False))
-    except Exception:
-        return _box(shape.BoundBox)
+    return _box(exact_box(shape))
 
 
 class Stretch:
@@ -126,6 +120,23 @@ class Stretch:
                 m = (lo[i] + hi[i]) * 0.5
                 axes.append((1.0, self.kept(i, m) - m))
         return PointMap(axes)
+
+
+class ScaledShape:
+    """A shape Scale sent through one map as a whole (not a pull, whose faces later_steps follows by its numbers): what
+    stood on one of its faces asks where that face is now (later_steps.find_face, sitting.py)."""
+
+    def __init__(self, st, shape):
+        self.st, self.flat = st, [f for f in shape.Faces if is_flat(f)]
+
+    def face_went(self, p, n):
+        """(point, normal) now, for a point in the plane of one of its flat faces before (FreeCAD's seat for a piece may lie
+        beside the face): moved only as far as the face itself did."""
+        from later_steps import face_on_plane
+        if not any(face_on_plane(f, p, n, EDGE_TOL) for f in self.flat):
+            return None
+        turned = unit(V(*(n[i] / self.st.k[i] for i in range(3))))
+        return p + turned * (self.st.whole(p) - p).dot(turned), turned
 
 
 class PointMap:
@@ -288,12 +299,17 @@ def _remap_sketch(sk, maps, label, what):
     if any(p.lstrip(".").startswith("Placement") for p, _ in sk.ExpressionEngine) and not (origin - place.Base).Length <= 1e-9:
         raise OpError(f"{label} can't be scaled: where {what} sits comes from a formula. Clear it first", about=[])
     construction = [sk.getConstruction(k) for k in range(len(geos))]
-    sk.Geometry = geos
-    for k, flag in enumerate(construction):
-        if sk.getConstruction(k) != flag:
-            sk.setConstruction(k, flag)
+
+    def draw():
+        sk.Geometry = geos
+        for k, flag in enumerate(construction):
+            if sk.getConstruction(k) != flag:
+                sk.setConstruction(k, flag)
+    draw()
     for i, value in changes:
         sk.setDatum(i, App.Units.Quantity(f"{value!r} mm"))
+    if changes:                         # each size solved with the next ones still old, which moves what nothing holds (an
+        draw()                          # outline edited since, H864): with every size in, the lines go where they belong
     sk.Placement = App.Placement(origin, rot)
 
 
@@ -304,6 +320,53 @@ def _live_fit(model, feat):
         return ""
     target = getattr(feat, "SSTargetId", "") or ""
     return target if target in model.bodies() else ""
+
+
+# ---------- edges and faces, found again by where they went (G08) ----------
+def _spine_is_a_path(feat):
+    """Whether a pipe is a Sweep along drawings, not an edge profile along the board's own edges."""
+    spine = getattr(feat, "Spine", None)
+    return feat.TypeId in PIPES and bool(spine) and spine[0] is not None and spine[0].TypeId == "PartDesign::SubShapeBinder"
+
+
+def _touches(sk):
+    """Whether a drawing lies on a curved face the way curved_face.py puts it there."""
+    held = getattr(sk, "AttachmentSupport", None) or []
+    return str(getattr(sk, "MapMode", "")) == "TangentPlane" and len(held) == 2 and held[1][0].TypeId == "PartDesign::Point"
+
+
+def _points_on(face):
+    return [v.Point for v in face.Vertexes] + [p for e in face.Edges if not e.Degenerated for p in e.discretize(Number=5)]
+
+
+def _face_through(shape, points, maps):
+    """(map, name) of the face of `shape` that `points` went onto."""
+    for m in maps:
+        there = [Part.Vertex(m(p)) for p in points]
+        for i, face in enumerate(shape.Faces, 1):
+            if all(face.distToShape(v)[0] <= EDGE_TOL for v in there):
+                return m, f"Face{i}"
+    return None, None
+
+
+def _edge_through(shape, edge, maps):
+    """The name in `shape` of the edge that was `edge` (its ends, its middle, whether it is straight, points along it)."""
+    import later_steps
+    a, b, mid, line, points = edge
+    for ma, mb in product(maps, maps) if line else ((m, m) for m in maps):
+        middle = ma(mid) if ma.same(mb) else (ma(a) + mb(b)) * 0.5
+        hit = later_steps._edge_at(shape, ma(a), mb(b), middle, line)
+        if hit:
+            return hit
+    # A curve FreeCAD draws from another point now (a circle that became an oval): it runs through the same points.
+    for m in maps if points else ():
+        there = [m(p) for p in points]
+        length = sum((q - p).Length for p, q in zip(there, there[1:]))
+        for i, e in enumerate(shape.Edges, 1):
+            if not e.Degenerated and abs(e.Length - length) <= 0.01 * length \
+                    and all(e.distToShape(Part.Vertex(p))[0] <= EDGE_TOL for p in there[::4]):
+                return f"Edge{i}"
+    return None
 
 
 # ---------- the action ----------
@@ -337,8 +400,9 @@ class ScaleActions:
                         raise OpError(f"{board_label(bid)} sits at an angle to the stretch: it would be skewed. Scale it on "
                                       "its own, along its own length, or evenly", about=[bid])
                     s[i] = factors[k]
-            a = frame.pt(anchor)
-            chain = board_shape_chain(dfn)
+            # a ball that sits on something grows from its seat (its origin), and its tie puts it where that went
+            a = V() if tie_text(obj) else frame.pt(anchor)
+            chain = scaled_chain(dfn)
             if not chain or chain[0].Shape.isNull() or chain[-1].Shape.isNull():
                 raise OpError(f"{board_label(bid)} has no shape to scale", about=[bid])
             try:
@@ -361,7 +425,50 @@ class ScaleActions:
                 if e.about:
                     raise
                 raise OpError(str(e), about=[bid]) from None
+        for bid, (ball, data) in self.sitting(boards).items():
+            if data["on"] in boards:            # scaled with what it sits on: its seat goes along the surface too
+                dfn = BoardRef(self, boards[data["on"]]).definition_frame()[0]
+                own = BoardRef(self, ball).definition_frame()[0]
+                self._scaled_balls[bid] = scaled[dfn.Name][0]
+                holder(ball).Sunk = holder(ball).Sunk.Value * scaled[own.Name][0].s[2]
         return list(dict.fromkeys(changed))
+
+    def resize_shape(self, bid, obj, path, value):
+        """A size typed in Properties for an egg, an oval or a Scale step (`sized_axis`): that axis only, by the same
+        rules as Scale. The board's low side stays put; an oval, or a ball centred on where it was put, its middle."""
+        from scale_base import OVAL, factors_of, oval_sizes, sized_axis, way_of
+        i = sized_axis(obj, path)
+        board, dfn = self.body(bid), self.definition(self.body(bid))
+        chain = scaled_chain(dfn)
+        base, label = chain[0], board_label(bid)
+        if obj.TypeId == "Part::Scale":
+            now = factors_of(obj)[i]
+        elif oval_sizes(obj):
+            now = obj.Constraints[oval_sizes(obj)[path.split(".")[-1]]].Value
+            base = next((f for f in chain if sketch_of(f) == obj), base)
+        else:
+            now = getattr(obj, path).Value
+        if value <= TOL:
+            raise OpError("Enter a size above zero", about=[bid])
+        if base != chain[0]:
+            raise OpError(f"{label}'s size comes from another step", about=[bid])
+        f = value / now
+        if abs(f - 1.0) <= 1e-12:
+            return self._scale_family(dfn)
+        lo, hi = _bounds(base.Shape)
+        a = V(*lo)
+        if tie_text(board):
+            a = V()                             # it sits there
+        elif way_of(base, [2.0 if j == i else 1.0 for j in range(3)]) == OVAL or getattr(base, "SSOnSurface", None) is False:
+            a = (V(*lo) + V(*hi)) * 0.5
+        s = [f if j == i else 1.0 for j in range(3)]
+        st = Stretch(s, a, lo, hi, lo, hi, False, label)
+        _, frame = BoardRef(self, board).definition_frame()
+        along = V(*(frame.dir(V(*(float(j == k) for k in range(3))))[i] for j in range(3)))
+        off = frame.pt(V())[i]
+        world = lambda p: p + along * ((f - 1.0) * (p.dot(along) + off - a[i]))
+        self._check_ties({bid: board}, {dfn.Name: (st, bid)}, world)
+        return self._scale_body(dfn, st, bid)
 
     def _scale_boards(self, targets):
         """{BodyId: board} for the targets: boards, and every board in a group."""
@@ -393,15 +500,20 @@ class ScaleActions:
         moving = set(boards)
         for bid, obj in boards.items():
             dfn = BoardRef(self, obj).definition_frame()[0]
-            for feat in board_shape_chain(dfn):
+            for feat in scaled_chain(dfn):
                 target = _live_fit(self, feat)
                 if target:
                     raise OpError(f"{board_label(bid)} is fitted to {board_label(target)}: it follows that board. Type "
                                   f"its length in Properties to untie it, or scale {board_label(target)} and it follows",
                                   about=[bid])
-            base = board_shape_chain(dfn)[0]
+            base = scaled_chain(dfn)[0]
+            for number, feat in enumerate(built_on(base) if is_joined(base) else (), 1):
+                tied = getattr(feat, "SSTiedBoard", "") or ""
+                if tied:                    # its end would come from two places at once: the tie and the scale
+                    raise OpError(f"{board_label(bid)}'s step {number}, {feat.Label}, is tied to {board_label(tied)}'s face: "
+                                  "scaling would pull it off. Type its length in Properties to untie it", about=[bid])
             tied = getattr(base, "SSTiedBoard", "") or ""
-            if tied and tied not in moving:
+            if tied and tied not in moving and base.TypeId in PULLS:
                 st = scaled[dfn.Name][0]
                 n = aligned(base.Profile[0].Placement.Rotation.multVec(V(0, 0, 1)))
                 if abs(st.k[2 if n is None else n] - 1.0) > 1e-12:
@@ -409,7 +521,7 @@ class ScaleActions:
                                   f"Type its length in Properties to untie it, or scale {board_label(tied)} with it",
                                   about=[bid])
             st = scaled[dfn.Name][0]
-            for number, feat in enumerate(board_shape_chain(dfn)[1:], 2):
+            for number, feat in enumerate(scaled_chain(dfn)[1:], first_later(dfn)):
                 tied = getattr(feat, "SSTiedBoard", "") or ""
                 sk = self._later_sketch(feat)
                 if not tied or tied in moving or sk is None:
@@ -438,28 +550,41 @@ class ScaleActions:
     def _scale_body(self, body, st, bid):
         """One board's shape (its family's) at its new sizes, what stood on it put back by `Stretch`."""
         label = board_label(bid)
-        chain = board_shape_chain(body)
+        chain = scaled_chain(body)
         base = chain[0]
+        size = base.Shape.Volume
         held = self._held_steps
         if held is not None:
             held.pop(body.Name, None)       # later_steps' own settle leaves it alone: this puts back every step
-        edges = self._scale_edges_before(chain)
+        edges, faces = self._scale_edges_before(chain), self._scale_faces_before(chain)
         maps = []                           # [(map, the step's old shape)]: where things went, for the edges
         whole = PointMap.of(st)
-        self._scale_base(base, st, whole, label)
+        if base.TypeId not in PULLS:
+            self._scaled[body.Name] = ScaledShape(st, base.Shape.copy())
+        was, base = base, self.scale_shape(body, base, st.k, st.c, label)
+        if base != was:
+            edges.pop(was.Name, None)
+            chain = [base] + chain[1:]
         maps.append(whole)
         seen = set()
-        for n, feat in enumerate(chain[1:], 2):
-            if feat.TypeId in DRESSUP_TYPES:
+        for n, feat in enumerate(chain[1:], first_later(body)):
+            if feat.TypeId in DRESSUP_TYPES and not _spine_is_a_path(feat):
                 if st.features and st.even:
                     for prop in ("Radius", "Size", "Size2"):
                         if hasattr(feat, prop) and not self._formula(feat, prop):
                             setattr(feat, prop, getattr(feat, prop).Value * st.s[0])
                 continue
+            if "Loft" in feat.TypeId or feat.TypeId in PIPES and _spine_is_a_path(feat):
+                shift = self._shift_drawings(feat, st, label, f"step {n}, {feat.Label},")
+                if shift is not None:
+                    maps.append(shift)
+                continue
             sk = self._later_sketch(feat)
             if sk is None or sk.Name in seen:
                 continue
             seen.add(sk.Name)
+            if _touches(sk):
+                continue                    # on a curved face: `_seat_on_face`, once that face is there
             if getattr(sk, "MapMode", "Deactivated") != "Deactivated":
                 raise OpError(f"{label} can't be scaled: step {n}, {feat.Label}, is attached to a face in FreeCAD", about=[bid])
             normal = aligned(sk.Placement.Rotation.multVec(V(0, 0, 1)))
@@ -474,61 +599,36 @@ class ScaleActions:
             if st.features and st.even:
                 self._scale_depths(feat, st.s[0])
         self.doc.recompute()
-        self._refind_scaled_edges(body, chain, edges, maps, label, bid)
-        self._scale_check(base, st, label, bid)
+        self._refind_scaled_edges(body, chain, edges, faces, maps, bid)
+        self._scale_check(base, st, size, label, bid)
         return self._scale_family(body)
 
     def _formula(self, obj, prop):
         return any(p.lstrip(".") == prop for p, _ in getattr(obj, "ExpressionEngine", ()))
+
+    def _shift_drawings(self, feat, st, label, what):
+        """A later loft's or sweep's drawings keep their size and go together by the one rule (a sweep's path needn't
+        move: only its shape counts). Returns their map."""
+        from scale_base import loft_drawings
+        found = loft_drawings(feat) if "Loft" in feat.TypeId else [sketch_of(feat)]
+        found = [sk for sk in dict.fromkeys(found) if sk is not None]
+        if not found:
+            return None
+        boxes = [_local_box(sk, 0, len(sk.Geometry)) for sk in found]
+        m = st.later([min(b[0][i] for b in boxes) for i in range(3)], [max(b[1][i] for b in boxes) for i in range(3)], -1)
+        m = PointMap([(f if st.features and st.even else 1.0, o if st.features and st.even else st.kept(i, mid) - mid)
+                      for i, (f, o) in enumerate(m.axes)
+                      for mid in [(min(b[0][i] for b in boxes) + max(b[1][i] for b in boxes)) * 0.5]])
+        for sk in found:
+            _remap_sketch(sk, [((0, len(sk.Geometry)), m)], label, what)
+        return m
 
     def _later_sketch(self, feat):
         """The drawing a later pull, cut or hole is made from, when Scale places it (not one drawn across an edge: that
         goes with the edge, as later_steps does)."""
         if feat.TypeId not in PULLS + (HOLE,) or getattr(feat, "SSStopped", False) or getattr(feat, "SSChamferToPoint", False):
             return None
-        prof = getattr(feat, "Profile", None)
-        sk = prof[0] if isinstance(prof, (tuple, list)) and prof else prof
-        return sk if getattr(sk, "TypeId", "") == "Sketcher::SketchObject" else None
-
-    def _scale_base(self, base, st, whole, label):
-        """The board's own drawing and pull, every size times its factor about the anchor."""
-        prof = getattr(base, "Profile", None)
-        sk = prof[0] if isinstance(prof, (tuple, list)) and prof else prof
-        if base.TypeId not in PULLS + ("PartDesign::Revolution",) or getattr(sk, "TypeId", "") != "Sketcher::SketchObject":
-            kind = "a loft" if "Loft" in base.TypeId else "a sweep" if "Pipe" in base.TypeId else base.Label
-            raise OpError(f"{label} can't be scaled yet: it is made as {kind}. Boards drawn as a rectangle, circle, "
-                          "polygon or outline and pulled, and spheres, can", about=[])
-        rot = sk.Placement.Rotation
-        if base.TypeId == "PartDesign::Revolution":
-            if not st.even:
-                raise OpError(f"{label} can't be stretched across yet: it would become an egg or an oval. Scale it "
-                              "evenly (a corner)", about=[])
-            _remap_sketch(sk, [((0, len(sk.Geometry)), whole)], label, "its outline")
-            return
-        n = aligned(rot.multVec(V(0, 0, 1)))
-        if n is None and not st.even:
-            raise OpError(f"{label}'s drawing sits at an angle in it: it would be skewed. Scale it evenly", about=[])
-        if any(g.TypeId in ("Part::GeomCircle", "Part::GeomArcOfCircle") and not sk.getConstruction(k)
-               for k, g in enumerate(sk.Geometry)) \
-                and not whole.round_in(rot.multVec(V(0, 0, 1))):
-            raise OpError(f"{label} can't be stretched across yet: its round side would become an oval. Stretch it "
-                          "along its length, or scale it evenly", about=[])
-        if getattr(sk, "SSRole", "") == "polygon-profile" and not whole.round_in(rot.multVec(V(0, 0, 1))):
-            raise OpError(f"{label} can't be stretched across: a polygon stretched wouldn't be regular any more. Scale "
-                          "it evenly, or along its thickness", about=[])
-        _remap_sketch(sk, [((0, len(sk.Geometry)), whole)], label, "its outline")
-        if len(getattr(base, "SSFitCorners", ()) or ()) == 8:      # a fit let go of keeps where its ends are
-            base.SSFitCorners = [whole(V(p)) for p in base.SSFitCorners]
-        sn = st.k[n] if n is not None else st.k[0]
-        if abs(sn - 1.0) > 1e-12:
-            if str(getattr(base, "Type", "Length")) not in ("Length", "TwoLengths"):
-                raise OpError(f"{label}'s thickness comes from another face: untie it first", about=[])
-            for prop in ("Length",) + (("Length2",) if str(base.Type) == "TwoLengths" else ()):
-                if self._formula(base, prop):
-                    expr = next(e for p, e in base.ExpressionEngine if p.lstrip(".") == prop)
-                    raise OpError(f"{label} can't be scaled: its thickness comes from a formula ({expr}). Change it "
-                                  "there, or clear the formula first", about=[])
-                setattr(base, prop, getattr(base, prop).Value * sn)
+        return sketch_of(feat)
 
     def _scale_depths(self, feat, f):
         """With `features`, in even scaling: a cut's depth and a hole's sizes too."""
@@ -559,51 +659,98 @@ class ScaleActions:
                 except Exception:
                     return {}
                 a, b = e.valueAt(e.FirstParameter), e.valueAt(e.LastParameter)
-                held.append((a, b, e.valueAt((e.FirstParameter + e.LastParameter) * 0.5),
-                             isinstance(e.Curve, Part.Line) and not e.Degenerated))
+                straight = not e.Degenerated and is_line(e)
+                held.append((a, b, e.valueAt((e.FirstParameter + e.LastParameter) * 0.5), straight,
+                             [] if straight or e.Degenerated else e.discretize(Number=SAMPLES)))
             out[feat.Name] = (prop, held)
         return out
 
-    def _refind_scaled_edges(self, body, chain, held, maps, label, bid):
-        """Each dress-up takes its edges again where they went: with the board, or with the step they belong to."""
+    @staticmethod
+    def _scale_faces_before(chain):
+        """The faces later steps start from or reach to, by points on them: {step: [(property, [points of each face])]};
+        and the drawings lying on a curved face: {drawing: (touching point, its placement)}."""
+        out = {}
+        for feat in chain[1:]:
+            for prop in ("Profile", "UpToFace", "UpToFace2"):
+                link = getattr(feat, prop, None)
+                if not (isinstance(link, tuple) and len(link) == 2 and link[0] is not None and any(link[1])) \
+                        or not all(n.startswith("Face") for n in link[1]) or link[0].Shape.isNull():
+                    continue
+                out.setdefault(feat.Name, []).append((prop, [_points_on(link[0].Shape.getElement(n)) for n in link[1]]))
+            sk = sketch_of(feat)
+            if sk is not None and _touches(sk):
+                out[sk.Name] = (V(sk.AttachmentSupport[1][0].Placement.Base), App.Placement(sk.Placement))
+        return out
+
+    def _seat_on_face(self, feat, sk, touch, was, maps):
+        """A drawing on a curved face goes where the point it touches went, on the plane touching the face there."""
+        (base, _), (at, _) = sk.AttachmentSupport[:2]
+        here, name = _face_through(base.Shape, [touch], maps)
+        if name is None:
+            return False
+        here = here(touch)
+        at.Placement = App.Placement(here, App.Rotation())
+        sk.AttachmentSupport = [(base, name), (at, "")]
+        self.doc.recompute([at, sk])
+        face = base.Shape.getElement(name)
+        turn = App.Rotation(was.Rotation.multVec(V(0, 0, 1)), unit(face.normalAt(*face.Surface.parameter(here))))
+        wanted = App.Placement(here + turn.multVec(was.Base - touch), turn.multiply(was.Rotation))
+        sk.AttachmentOffset = sk.AttachmentOffset.multiply(sk.Placement.inverse()).multiply(wanted)
+        return True
+
+    def _refind_scaled_edges(self, body, chain, held, faces, maps, bid):
+        """Each later step takes its edges and faces again where they went: with the board, or with the step they
+        belong to."""
         import later_steps
         maps = [m for i, m in enumerate(maps) if not any(m.same(o) for o in maps[:i])] + [IDENTITY]
         for feat in chain:
-            if feat.Name not in held:
-                continue
-            prop, edges = held[feat.Name]
-            base = getattr(feat, prop)[0]
-            if base.Shape.isNull():
+            sk, redo = sketch_of(feat), False
+            if sk is not None and sk.Name in faces:
+                if not self._seat_on_face(feat, sk, *faces[sk.Name], maps):
+                    raise later_steps.refusal(self, body, feat)
+                redo = True
+            for prop, wanted in faces.get(feat.Name, ()):
+                base = getattr(feat, prop)[0]
+                names = [_face_through(base.Shape, points, maps)[1] for points in wanted]
+                if None in names:
+                    raise later_steps.refusal(self, body, feat)
+                setattr(feat, prop, (base, names))
+                redo = True
+            if feat.Name in held:
+                prop, edges = held[feat.Name]
+                base = getattr(feat, prop)[0]
+                if base.Shape.isNull():
+                    self.doc.recompute()
+                found, lost = [], 0
+                for edge in edges:
+                    hit = _edge_through(base.Shape, edge, maps)
+                    if hit is None:
+                        lost += 1
+                    elif hit not in found:
+                        found.append(hit)
+                if lost:
+                    raise later_steps.refusal(self, body, feat, lost=lost)
+                setattr(feat, prop, (base, found))     # even under the same names: FreeCAD's own (topological) ones are stale
+                redo = True
+            if redo:
                 self.doc.recompute()
-            shape = base.Shape
-            found, lost = [], 0
-            for a, b, mid, line in edges:
-                hit = None
-                pairs = product(maps, maps) if line else ((m, m) for m in maps)
-                for ma, mb in pairs:
-                    mm = ma if ma.same(mb) else None
-                    middle = mm(mid) if mm is not None else (ma(a) + mb(b)) * 0.5
-                    hit = later_steps._edge_at(shape, ma(a), mb(b), middle, line)
-                    if hit:
-                        break
-                if hit is None:
-                    lost += 1
-                elif hit not in found:
-                    found.append(hit)
-            if lost:
-                raise later_steps.refusal(self, body, feat, lost=lost)
-            setattr(feat, prop, (base, found))     # even under the same names: FreeCAD's own (topological) ones are stale
-            self.doc.recompute()
-            if not feat.isValid() or feat.Shape.isNull():
-                raise later_steps.refusal(self, body, feat)
+                if not feat.isValid() or feat.Shape.isNull():
+                    raise later_steps.refusal(self, body, feat)
 
-    def _scale_check(self, base, st, label, bid):
+    def _scale_check(self, base, st, size, label, bid):
         """The board came out the size asked (P21's other half: FreeCAD's answer against the plan)."""
+        wrong = OpError(f"{label} can't be made that size: FreeCAD's drawing wouldn't follow", about=[bid])
+        if not base.isValid() or base.Shape.isNull() or not base.Shape.Solids:
+            raise wrong
         lo, hi = _bounds(base.Shape)
         want_lo = [min(st.L(i, st.lo[i]), st.L(i, st.hi[i])) for i in range(3)]
         want_hi = [max(st.L(i, st.lo[i]), st.L(i, st.hi[i])) for i in range(3)]
-        if any(abs(p - q) > 10 * TOL for p, q in zip(lo + hi, want_lo + want_hi)):
-            raise OpError(f"{label} can't be made that size: FreeCAD's drawing wouldn't follow", about=[bid])
+        slack = max(10 * TOL, 1e-5 * max(b - a for a, b in zip(want_lo, want_hi)))
+        if any(abs(p - q) > slack for p, q in zip(lo + hi, want_lo + want_hi)):
+            raise wrong
+        size *= st.k[0] * st.k[1] * st.k[2]
+        if abs(base.Shape.Volume - size) > 0.02 * size:     # FreeCAD adds up a B-spline solid to within 1%
+            raise wrong
 
     def _scale_family(self, body):
         return [b for b, board in self.bodies().items() if self.definition(board) == body]

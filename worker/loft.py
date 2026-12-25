@@ -11,7 +11,7 @@ import FreeCAD as App
 import Part
 
 from board_kinds import row_kind
-from common import Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, rotation_from, unit, vec
+from common import Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, is_flat, rotation_from, unit, vec
 from naming import set_label
 
 
@@ -94,7 +94,7 @@ class LoftActions:
         vtx = Part.Vertex(local_pt)
         matches = []
         for idx, face in enumerate(shape.Faces, 1):
-            if not isinstance(face.Surface, Part.Plane):
+            if not is_flat(face):
                 continue
             if face.normalAt(0, 0).dot(local_n) < NORMAL_TOL:
                 continue

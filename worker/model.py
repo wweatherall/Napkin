@@ -25,7 +25,8 @@ from board_kinds import (
     parent_placement as _bk_parent_placement, row_answers, row_host, row_kind,
 )
 from common import (
-    Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, mesh_sag, rotation_from, unit, vec,
+    Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, add_props, board_label, is_line, mesh_sag, plane_of,
+    rotation_from, unit, vec,
 )
 from naming import board_shape_chain, rolled_back, set_label, step_of
 
@@ -591,8 +592,8 @@ class Model(*action_mixins()):
             return None
         point = shape.Vertexes[0].Point
         for face in board_shape.Faces:
-            surface = face.Surface
-            if not isinstance(surface, Part.Plane):
+            surface = plane_of(face)
+            if surface is None:
                 continue
             distance = (point - surface.Position).dot(surface.Axis)
             if abs(distance) > TOL or face.normalAt(0, 0).dot(normal) < NORMAL_TOL:
@@ -616,7 +617,7 @@ class Model(*action_mixins()):
     def forget_drawing_outlines(self, drawings):
         """An edited line can invalidate a generated face. Keep faces still driving a native feature."""
         def segment(edge):
-            if isinstance(edge.Curve, Part.Line) and len(edge.Vertexes) == 2:
+            if is_line(edge) and len(edge.Vertexes) == 2:
                 return tuple(v.Point for v in edge.Vertexes)
             return None
 
@@ -717,8 +718,8 @@ class Model(*action_mixins()):
         p = vec(ref["point"])
         hits, curved = [], []
         for f in (self.world_shape(obj) if shape is None else shape).Faces:
-            srf = f.Surface
-            if srf.__class__.__name__ != "Plane":
+            srf = plane_of(f)
+            if srf is None:
                 curved.append(f)
                 continue
             if abs((p - srf.Position).dot(srf.Axis)) > PICK_TOL + 1e-9:     # cheap: the point isn't on this face's plane
@@ -751,7 +752,7 @@ class Model(*action_mixins()):
             if n.dot(wanted) < 0:
                 n = n * -1
             point = vec(spec["on"]["point"])
-            origin = point - n * (point - face.Surface.Position).dot(n)     # exactly on the face, not on the pick
+            origin = point - n * (point - plane_of(face).Position).dot(n)     # exactly on the face, not on the pick
             on = spec["on"]["body"]
         else:
             n = unit(vec(spec["normal"]))
@@ -862,7 +863,7 @@ class Model(*action_mixins()):
             # them within tolerance, the sketch wouldn't close. Straight sides snap onto the arcs' ends.
             ends = [V(p.x, p.y, 0.0) for e in wire.Edges if isinstance(e.Curve, Part.Circle) and not e.isClosed()
                     for p in (e.valueAt(e.FirstParameter), e.valueAt(e.LastParameter))]
-            if not ends and all(isinstance(e.Curve, Part.Line) for e in wire.Edges):
+            if not ends and all(is_line(e) for e in wire.Edges):
                 # Snap near-equal x/y across polygonal vertices so float32 ULP noise (~1e-5 mm) doesn't tilt faces
                 # past FreeCAD's Refine tolerance and leave seam lines on later face pulls.
                 xs, ys = [], []
@@ -882,7 +883,7 @@ class Model(*action_mixins()):
                 return near if near is not None and (near - p).Length <= TOL else p
             for edge in wire.Edges:
                 curve = edge.Curve
-                if isinstance(curve, Part.Line):
+                if is_line(edge):
                     p0, p1 = edge.valueAt(edge.FirstParameter), edge.valueAt(edge.LastParameter)
                     p0, p1 = snapped(V(p0.x, p0.y, 0.0)), snapped(V(p1.x, p1.y, 0.0))
                     if (p1 - p0).Length > 1e-7:
@@ -912,6 +913,11 @@ class Model(*action_mixins()):
                     spline = curve.copy()
                     if abs(edge.FirstParameter - spline.FirstParameter) > 1e-9 or abs(edge.LastParameter - spline.LastParameter) > 1e-9:
                         spline.segment(edge.FirstParameter, edge.LastParameter)
+                    for i, p in enumerate(spline.getPoles(), 1):
+                        spline.setPole(i, V(p.x, p.y, 0.0))
+                    sk.addGeometry(spline, False)
+                elif isinstance(curve, Part.Ellipse):       # an oval board's end (scale_base.py), exactly
+                    spline = curve.toBSpline(edge.FirstParameter, edge.LastParameter)
                     for i, p in enumerate(spline.getPoles(), 1):
                         spline.setPole(i, V(p.x, p.y, 0.0))
                     sk.addGeometry(spline, False)
@@ -1206,6 +1212,7 @@ class Model(*action_mixins()):
         held = self.hold_rolled_back_dressups() if native else []
         outside_held = self.hold_outside_edges(op) if native else []
         self._dressup_face_shifts.clear()
+        self._scaled, self._scaled_balls = {}, {}       # what Scale made anew, for what stands on it (scale.py)
         self._redrawn, self._redrawn_now = {}, {}       # outlines drawn again (edit_drawing.py): used up by later_steps
         shapes = self._shown_shapes() if op["type"] == "property_edit" else {}
         # A tool acting on a tape-linked value sets its own number and breaks the link; a Properties edit and Untie

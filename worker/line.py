@@ -9,7 +9,7 @@ import math
 import FreeCAD as App
 import Part
 import Sketcher
-from common import OpError, PICK_TOL, TOL, V, add_props, rotation_from, unit, vec
+from common import OpError, PICK_TOL, TOL, V, add_props, is_line, rotation_from, unit, vec
 
 CURVED_PICK_TOL = 1.0   # mm: how far off a tangent plane a later point of a run may come
 
@@ -120,7 +120,7 @@ class LineActions:
         drawings = [edge for obj in self.doc.Objects
                     if getattr(obj, "SSLineId", "") in ids or getattr(obj, "RectId", "") in ids
                     for edge in Part.getShape(obj).Edges]
-        if not drawings or all(isinstance(e.Curve, Part.Line) for e in [*source.Edges, *drawings]):
+        if not drawings or all(is_line(e) for e in [*source.Edges, *drawings]):
             return predicted
         # The window's outline comes in single precision (304.79998779 for 304.8): a hair off the face, its
         # common with every slice is empty. Within the geometry tolerance, put it on the face.
@@ -134,7 +134,7 @@ class LineActions:
         tools = []
         span = source.BoundBox.DiagonalLength * 2 + 1
         for edge in drawings:
-            if not isinstance(edge.Curve, Part.Line):
+            if not is_line(edge):
                 tools.append(edge)
                 continue
             a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
@@ -208,7 +208,7 @@ class LineActions:
     @staticmethod
     def _edge_on_compound(edge, compound, wholly=True):
         """Whether `edge` lies wholly on `compound` (wholly=True) or overlaps it on its interior (wholly=False)."""
-        if isinstance(edge.Curve, Part.Line):
+        if is_line(edge):
             p0, p1 = edge.FirstParameter, edge.LastParameter
             pts = [edge.valueAt(p0 + (p1 - p0) * k / 4.0) for k in range(5)]
         else:

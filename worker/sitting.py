@@ -85,11 +85,13 @@ def _nearest(hits):
 
 
 def ball_size(board):
-    """(diameter, whether its origin is its bottom rather than its centre) of a ball, or None."""
+    """(diameter, or an egg's height; whether its origin is its bottom rather than its centre) of a ball, or None."""
     from revolve import sphere_feature
-    rev = sphere_feature(BoardRef(None, board).definition_frame()[0])
+    dfn = BoardRef(None, board).definition_frame()[0]
+    rev = sphere_feature(dfn)
     if rev is None:
-        return None
+        egg = next((o for o in getattr(dfn, "Group", ()) if o.TypeId == "PartDesign::AdditiveEllipsoid"), None)
+        return None if egg is None else (2.0 * egg.Radius1.Value, bool(getattr(egg, "SSOnSurface", False)))
     arc = rev.Profile[0].Geometry[0]
     return 2.0 * arc.Radius, arc.Center.Length > TOL
 
@@ -178,19 +180,23 @@ class SittingActions:
         return False
 
     # ---------- followed ----------
-    def _seat_now(self, target, data, before):
-        """(the place, the surface's normal there) in the world now, or None when that surface is gone."""
+    def _seat_now(self, ball, target, data, before):
+        """(the place, the surface's normal there, its kind) in the world now, or None when that surface is gone."""
         back = BoardRef(None, target).definition_frame()[1].back()
-        at, up = back.pt(V(*data["at"])), unit(back.dir(V(*data["up"])))
+        grown = self._scaled_balls.pop(ball.BodyId, None)      # scaled together: further along the surface (scale.py)
+        at, up = back.pt(grown.whole(V(*data["at"])) if grown else V(*data["at"])), unit(back.dir(V(*data["up"])))
         if data["surface"] == "Plane":
             import later_steps
             found = later_steps.find_face(self, target, data["at"], data["n"], before=before, world_before=data["world"],
                                           rebuilt=before is None and data["obj"] != target.Name)
             if found.status == "gone" or found.normal.dot(up) <= FACING:
                 return None
-            return at + up * ((found.point - at).dot(found.normal) / up.dot(found.normal)), found.normal
-        hit = _nearest(surface_hits(self.world_shape(target), at, up, data["surface"]))
-        return hit and (hit[1], hit[2])
+            return at + up * ((found.point - at).dot(found.normal) / up.dot(found.normal)), found.normal, "Plane"
+        shape = self.world_shape(target)
+        hit = _nearest(surface_hits(shape, at, up, data["surface"]))
+        if hit is None and BoardRef(None, target).definition_frame()[0].Name in self._scaled:
+            hit = _nearest([h for h in surface_hits(shape, at, up) if h[4]])       # a ball stretched into an egg
+        return hit and (hit[1], hit[2], hit[3])
 
     def carry_sitting(self, before=None):
         """Every ball back on what it sits on, the lowest first. Returns the BodyIds that may have changed."""
@@ -210,20 +216,20 @@ class SittingActions:
             self.add_status_note(f"{ball.Label} stays where it is: {data['label']} under it is gone")
             return False
         stands, stood = self._ball_stands(ball), [V(*v) for v in data["stood"]]
-        spot = self._seat_now(target, data, before)
+        spot = self._seat_now(ball, target, data, before)
         if spot is not None:
             back = BoardRef(None, target).definition_frame()[1].back()
             up, x = unit(back.dir(V(*data["up"]))), unit(back.dir(V(*data["x"])))
             want = spot[0] - up * sunk(ball), up, x
             if self._same_stand(stands, want):
-                self._keep(ball, target, spot[0], up, spot[1], data["surface"], data)
+                self._keep(ball, target, spot[0], up, spot[1], spot[2], data)
                 return False
             if self._same_stand(stands, stood):         # what it sits on changed, or how far it is sunk
                 pose = lambda s: App.Placement(s[0], rotation_from(s[2], s[1].cross(s[2]), s[1]))
                 straight = (up - stands[1]).Length <= 1e-9 and (x - stands[2]).Length <= 1e-9
                 self._bring(ball, App.Placement(want[0] - stands[0], App.Rotation()) if straight
                             else pose(want).multiply(pose(stands).inverse()))
-                self._keep(ball, target, spot[0], up, spot[1], data["surface"], data)
+                self._keep(ball, target, spot[0], up, spot[1], spot[2], data)
                 return True
         elif self._same_stand(stands, stood):
             self.unseat(ball)

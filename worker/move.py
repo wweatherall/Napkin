@@ -8,7 +8,7 @@ import FreeCAD as App
 import Part
 from board_kinds import (is_array_assembly, linear_row_of, mirror_plane_of, mirror_source_of, outside_member_shape,
                          parent_placement, row_answers, row_host, row_kind)
-from common import OpError, TOL, V, add_props, board_label, unit, vec
+from common import OpError, TOL, V, add_props, board_label, exact_box, unit, vec
 from flip import FLIP, flip_board, let_go, reflection
 from naming import set_label
 
@@ -1133,18 +1133,30 @@ def _same_world_solid(expected, actual):
         return False, "missing solid"
     if expected.isSame(actual):
         return True, ""
-    a, b = expected.BoundBox, actual.BoundBox
+    a, b = exact_box(expected), exact_box(actual)
     extent_error = max(abs(getattr(a, key) - getattr(b, key))
                        for key in ("XMin", "YMin", "ZMin", "XMax", "YMax", "ZMax"))
     if extent_error > TOL:
         return False, f"bounds differ by {extent_error:.6g} mm"
     va, vb = expected.Volume, actual.Volume
     tolerance = max(0.001, 1e-8 * max(va, vb))
-    if abs(va - vb) > tolerance:
-        return False, f"volume differs by {abs(va - vb):.6g} mm³"
-    common = expected.common(actual).Volume
-    difference = max(va, vb) - common
-    return difference <= tolerance, f"{difference:.6g} mm³ outside the shared solid"
+    volume = abs(va - vb)
+    difference = max(va, vb) - expected.common(actual).Volume if volume <= tolerance else volume
+    if difference <= tolerance:
+        return True, ""
+    if volume <= 0.01 * max(va, vb) and any(isinstance(f.Surface, Part.BSplineSurface) for f in expected.Faces):
+        # FreeCAD adds these up only to within 1%, by where each surface starts (scale_base.py): ask the surfaces
+        off = max(_off_surface(expected, actual), _off_surface(actual, expected))
+        return off < 0.01, f"a point {off:.6g} mm off its surface"
+    return False, f"volume differs by {volume:.6g} mm³" if volume > tolerance else f"{difference:.6g} mm³ outside the shared solid"
+
+
+def _off_surface(shape, other):
+    """How far the farthest corner of `shape`, or of 60 more points on it, lies from `other`'s surface."""
+    points = shape.tessellate(1.0)[0]
+    skin = Part.Compound(other.Faces)
+    return max(skin.distToShape(Part.Vertex(p))[0]
+               for p in [v.Point for v in shape.Vertexes] + points[::max(1, len(points) // 60)])
 
 
 def _check_translated_solid(source, actual, offset):

@@ -26,7 +26,7 @@ import math
 
 from edge_shapes import _mm
 from outside import EDIT, is_outside_edit
-from common import App, OpError, Part, PICK_TOL, NORMAL_TOL, TOL, V, add_props, board_label, is_line, unit, vec
+from common import App, OpError, Part, PICK_TOL, NORMAL_TOL, TOL, V, add_props, board_label, is_flat, is_line, unit, vec
 
 
 
@@ -262,7 +262,7 @@ class ProfileRun:
     def square(self, edge):
         """Whether `edge` is straight, with a flat face square to the ridden one beside it."""
         other = next(o for e, o in zip(self.edges, self.others) if e is edge)
-        return is_line(edge) and other.Surface.TypeId == "Part::GeomPlane" \
+        return is_line(edge) and is_flat(other) \
             and abs(other.normalAt(0, 0).dot(self.normal)) < 1e-6
 
 
@@ -278,7 +278,7 @@ class ProfileActions:
         p = fr.pt(vec(ref["point"]))
         hits = []
         for f in shape.Faces:
-            if f.Surface.TypeId != "Part::GeomPlane":
+            if not is_flat(f):
                 continue
             if f.normalAt(0, 0).dot(want) < NORMAL_TOL:
                 continue
@@ -340,7 +340,7 @@ class ProfileActions:
             others = [self.profile_other_face(shape, e, ref_face) for e in edges]
             if any(o is None for o in others) or any(not o.isSame(others[0]) for o in others):
                 raise OpError(f"the edges of {label} don't all meet one other face, so there is no other face to ride")
-            if others[0].Surface.TypeId != "Part::GeomPlane":
+            if not is_flat(others[0]):
                 raise OpError(f"the other face beside the edge of {label} isn't flat, so it can't be ridden")
             ref_face = others[0]
         return names, edges, ref_face

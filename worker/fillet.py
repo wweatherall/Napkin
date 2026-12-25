@@ -27,7 +27,7 @@ import math
 import FreeCAD as App
 import Sketcher
 
-from common import OpError, Part, TOL, add_props, board_label, is_line, vec
+from common import OpError, Part, TOL, add_props, board_label, is_flat, is_line, plane_of, vec
 from outside import EDIT, is_outside_edit
 from edge_shapes import _mm, draw_section, shape_of_feature, shape_of_op, straight
 from feature_stack import (BAKED, DRESSUP_TYPES, HOLE, KEPT_LAST, begin_source_edit,
@@ -706,7 +706,7 @@ class FilletActions:
             return None
         along.normalize()
         for f in shape.ancestorsOfType(edge, Part.Face):
-            if f.Surface.TypeId != "Part::GeomPlane":
+            if not is_flat(f):
                 continue
             across = f.normalAt(0, 0).cross(along)
             if across.Length < TOL:
@@ -833,7 +833,7 @@ class FilletActions:
         along.normalize()
         out = []
         for f in faces:
-            if f.Surface.TypeId != "Part::GeomPlane":
+            if not is_flat(f):
                 return None
             n = f.normalAt(0, 0)            # Part's normalAt already points out of the solid
             into = n.cross(along)
@@ -1064,7 +1064,7 @@ class FilletActions:
             return False
         fr = plane_fit._target_frame(target)
         vertex = Part.Vertex(fr.pt(hit))
-        return any(f.Surface.TypeId == "Part::GeomPlane" and f.normalAt(0, 0).dot(fr.dir(normal)) > 0.999
+        return any(is_flat(f) and f.normalAt(0, 0).dot(fr.dir(normal)) > 0.999
                    and f.distToShape(vertex)[0] <= EDGE_TOL for f in shape.Faces)
 
     def _stop_offset_from_face(self, face_ref, fr, start, along, length, label, bid):
@@ -1075,7 +1075,7 @@ class FilletActions:
         n_world = face.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
         if n_world.dot(wanted) < 0:
             n_world = n_world * -1
-        fp = fr.pt(face.Surface.Position)
+        fp = fr.pt(plane_of(face).Position)
         fn = fr.dir(n_world)
         denom = along.dot(fn)
         if abs(denom) < 1e-6:

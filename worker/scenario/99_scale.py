@@ -139,14 +139,12 @@ def group(ctx):
 
 
 def sphere_and_cylinder(ctx):
-    """Rule 7: a sphere scales evenly by its diameter; a cylinder also stretches along its length; across, refused."""
+    """Rule 7: a sphere scales evenly by its diameter; a cylinder also stretches along its length, and across two axes stays
+    round. (An egg and an oval: 99_scale_anything.py.)"""
     sphere = lambda d, at: [dict(id="sp", type="revolve", kind="sphere", center=list(at), diameter=d, body="s")]
     with closing(Scaled(ctx, "a sphere", sphere(50.0, (0, 0, 25)))) as m:
         m.scale("s", targets=["s"], anchor=(0, 0, 0), factors=(2, 2, 2))
         m.same_as("twice as big, standing where it stood", sphere(100.0, (0, 0, 50)), "s")
-    with closing(Scaled(ctx, "a sphere stretched", sphere(50.0, (0, 0, 25)))) as m:
-        before = m.facts("s")
-        m.refused("an egg", m.scale("s", targets=["s"], anchor=(0, 0, 0), factors=(1, 1, 2)), before, "s", "egg")
 
     def cylinder(r, h):
         return [dict(id="c1", type="circle", plane=dict(origin=[0, 0, 0], normal=[0, 0, 1]), center=[0, 0], radius=r),
@@ -157,15 +155,9 @@ def sphere_and_cylinder(ctx):
     with closing(Scaled(ctx, "a cylinder evenly", cylinder(20.0, 50.0))) as m:
         m.scale("c", targets=["c"], anchor=(0, 0, 0), factors=(0.5, 0.5, 0.5))
         m.same_as("half the size", cylinder(10.0, 25.0), "c")
-    with closing(Scaled(ctx, "a cylinder squashed", cylinder(20.0, 50.0))) as m:
-        before = m.facts("c")
-        m.refused("an oval", m.scale("c", targets=["c"], anchor=(0, 0, 0), factors=(2, 1, 1)), before, "c", "oval")
     with closing(Scaled(ctx, "a cylinder across two axes", cylinder(20.0, 50.0))) as m:
         m.scale("c", targets=["c"], anchor=(0, 0, 0), factors=(2, 2, 1))
         m.same_as("a thicker cylinder, not an oval (an edge of the box)", cylinder(40.0, 50.0), "c")
-    with closing(Scaled(ctx, "a sphere across two axes", sphere(50.0, (0, 0, 25)))) as m:
-        before = m.facts("s")
-        m.refused("an egg", m.scale("s", targets=["s"], anchor=(0, 0, 0), factors=(2, 2, 1)), before, "s", "egg")
 
 
 def linked_copies(ctx):
@@ -205,16 +197,13 @@ def row(ctx):
 
 
 def polygon(ctx):
-    """A polygon scales evenly; stretched it wouldn't be regular, which is refused in plain words."""
+    """A polygon scales evenly. (Stretched, it is an outline: 99_scale_anything.py.)"""
     def made(r):
         return [dict(id="pg", type="polygon", plane=dict(origin=[0, 0, 0], normal=[0, 0, 1]), radius=r, sides=6),
                 dict(id="n_p", type="new_board", target=dict(rect="pg"), distance=r, body="p")]
     with closing(Scaled(ctx, "a hexagon", made(20.0))) as m:
         m.scale("p", targets=["p"], anchor=(0, 0, 0), factors=(1.5, 1.5, 1.5))
         m.same_as("half as big again", made(30.0), "p")
-    with closing(Scaled(ctx, "a hexagon stretched", made(20.0))) as m:
-        before = m.facts("p")
-        m.refused("stretched", m.scale("p", targets=["p"], anchor=(0, 0, 0), factors=(2, 1, 1)), before, "p", "regular")
 
 
 def curve(ctx):
@@ -297,8 +286,3 @@ def refusals(ctx):
         before = m.facts("a")
         m.refused("the same size", m.scale("a", targets=["a"], anchor=(0, 0, 0), factors=(1, 1, 1)), before, "a", "same size")
         m.refused("to nothing", m.scale("a", targets=["a"], anchor=(0, 0, 0), factors=(0, 1, 1)), before, "a", "above zero")
-    loft = [rect("r1", (0, 0, 0), (40, 40)), rect("r2", (0, 0, 60), (20, 20)),
-            dict(id="lf", type="loft", sections=[dict(rect="r1"), dict(rect="r2")], body="l")]
-    with closing(Scaled(ctx, "a loft", loft)) as m:
-        before = m.facts("l")
-        m.refused("a loft", m.scale("l", targets=["l"], anchor=(0, 0, 0), factors=(2, 2, 2)), before, "l", "loft", "can")

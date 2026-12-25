@@ -10,7 +10,7 @@ import math
 import FreeCAD as App
 import Part
 from board_kinds import BoardRef, is_board, is_folder, is_kept_source, linear_row_of, parent_placement as _parent_placement, single_board_tip
-from common import OpError, TOL, add_props
+from common import OpError, TOL, add_props, is_flat
 from feature_stack import walk
 
 V = App.Vector
@@ -235,6 +235,13 @@ def _source_frame_and_profile(board, feature=None):
         return None, None
     us = [p.dot(u_ax) for p in pts]
     vs = [p.dot(v_ax) for p in pts]
+    drawn = [g for i, g in enumerate(base.Geometry) if not base.getConstruction(i)] if hasattr(base, 'getConstruction') else []
+    if len(drawn) == 1 and drawn[0].TypeId == 'Part::GeomEllipse':      # an oval (scale_base.py): its own widths, not its points'
+        g, mid = drawn[0], pose.multVec(drawn[0].Center)
+        turn = math.cos(g.AngleXU), math.sin(g.AngleXU)
+        for found, ax, along, across in ((us, u_ax, *turn), (vs, v_ax, turn[1], turn[0])):
+            half = math.hypot(g.MajorRadius * along, g.MinorRadius * across)
+            found[:] = [mid.dot(ax) - half, mid.dot(ax) + half]
     ws = [p.dot(direction) for p in pts]
     origin = u_ax * min(us) + v_ax * min(vs) + direction * min(ws)
     sizes = [max(max(us) - min(us), 1e-3), max(max(vs) - min(vs), 1e-3), ext.Length.Value]
@@ -290,7 +297,7 @@ def planar_faces(target):
         return []
     entries = []
     for f in shape.Faces:
-        if getattr(f.Surface, 'TypeId', '') != 'Part::GeomPlane':
+        if not is_flat(f):
             continue
         u0, u1, v0, v1 = f.ParameterRange
         um, vm = 0.5 * (u0 + u1), 0.5 * (v0 + v1)
@@ -356,7 +363,7 @@ def _resolve_face(model, target, tip, along=None, reference=None):
     found = later_steps.find_face(model, target, pt_local, n_local, before=before)
     if found.status == 'gone':
         if int(getattr(tip, 'SSFace', 0)) == -1 and any(
-                getattr(f.Surface, 'TypeId', '') != 'Part::GeomPlane' for f in _world_shape(target).Faces):
+                not is_flat(f) for f in _world_shape(target).Faces):
             want_pt, want_n = _frame_to_world(_target_frame(target), pt_local, n_local)
             return -1, (want_pt, want_n), 'live'
         return None, None, 'detached'
@@ -1014,7 +1021,7 @@ def _resolve_face_spec(target, face_spec):
     faces = planar_faces(target)
     matches = [(i, p) for i, p in enumerate(faces) if p[1].dot(want_n) > 0.9999]
     if not matches:
-        if any(getattr(f.Surface, 'TypeId', '') != 'Part::GeomPlane' for f in _world_shape(target).Faces):
+        if any(not is_flat(f) for f in _world_shape(target).Faces):
             return -1, (want_pt, want_n)
         return None, None
     idx, pl = min(matches, key=lambda item: abs((item[1][0] - want_pt).dot(want_n)))
@@ -1275,7 +1282,7 @@ def _restore(model, board, length, tip=None):
 def _planar_shape_faces(shape):
     """Read oriented planes from the world solid rather than from the fit properties."""
     for face in shape.Faces:
-        if getattr(face.Surface, "TypeId", "") == "Part::GeomPlane":
+        if is_flat(face):
             u0, u1, v0, v1 = face.ParameterRange
             yield face, face.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
 
@@ -1298,7 +1305,7 @@ def check_fitted_end(op, before, after):
     target_shape = before["shapes"][target]
     planes = [(face, n) for face, n in _planar_shape_faces(target_shape) if n.dot(requested_normal) > 0.9999]
     if not planes:
-        if any(getattr(f.Surface, 'TypeId', '') != 'Part::GeomPlane' for f in target_shape.Faces):
+        if any(not is_flat(f) for f in target_shape.Faces):
             fitted = after["shapes"][bid]
             common = fitted.common(target_shape)
             direction = before["fit_axis"] if op["type"] == "fit" else after["fit_axis"]

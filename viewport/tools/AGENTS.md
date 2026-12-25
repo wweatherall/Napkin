@@ -252,6 +252,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   put. Press and drag, or click and click; the tip shows the factor and the new sizes, and says when linked copies scale too.
   Typed (`takes`: factor, then length): `2x`, `x2`, `50%`, or the finished size (along the side, or the longest side from a
   corner); a value typed right after redoes it (`retype_op`). The draft (`scaled_points`) keeps each vertex's distance from the
-  nearer end of its board, as worker/scale.py does (P21, `tests/quick/scale_tool.gd`); the preference `view.scale_features`
+  nearer end of its board, as worker/scale.py does (P21, `tests/quick/scale_tool.gd`); a board that isn't a plain rectangle goes whole, only its later cuts and pulls keeping their size
+  (`ctx.model.scale_facts`, `_scaled_shape`, H858, `tests/quick/scale_anything.gd`), and the tip says beforehand when the stretch will be FreeCAD's own Scale; a ball tied to what it sits on (H861) grows from its seat; the preference `view.scale_features`
   ("Scale holes and roundings as well", off) scales everything and goes in the op as `features`. One `scale` op. The box and
   handles are drawn with `ctx.view.see_through`.

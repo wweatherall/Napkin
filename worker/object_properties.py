@@ -8,12 +8,13 @@ import FreeCAD as App
 import unique_parts
 from quantity import UnitMismatch, from_freecad
 from board_kinds import BoardRef, is_assembly, is_row, row_answers, row_host, single_board_tip
-from common import OpError, TOL, V, rotation_from, unit
+from common import OpError, TOL, V, exact_box, rotation_from, unit
 from edge_shapes import shape_of_feature
 from naming import ModelNames, _profile
 from revolve import sphere_feature
 from sitting import check_sunk, holder, sunk
 from rotate import rotation_about
+from scale_base import ACROSS, ELLIPSOID, FACTORS, RADII, factors_of, oval_sizes, scale_step, sized_axis
 
 SCALARS = {'App::PropertyLength', 'App::PropertyDistance', 'App::PropertyAngle',
            'App::PropertyQuantityConstraint',
@@ -255,6 +256,9 @@ def napkin_fields(obj, exprs=None):
     if (di := _named_constraint(obj, 'Diameter')) is not None:
         e_dia = {'Constraints.Diameter': _constraint_expr(exprs, di, 'Diameter')}
         rows.append(field('Diameter', 'Constraints.Diameter', '%.12g mm' % obj.Constraints[di].Value, 'length', True, e_dia))
+    if (named := oval_sizes(obj)) is not None:
+        rows += [field(name, f'Constraints.{name}', '%.12g mm' % obj.Constraints[i].Value, 'length', True,
+                       {f'Constraints.{name}': _constraint_expr(exprs, i, name)}) for name, i in named.items()]
     if _is_profile(obj):
         rows.append(field('Rotation on its face', 'Placement.Spin', '%.12g °' % spin_of(obj), 'angle', True, {}))
     return rows
@@ -362,7 +366,8 @@ def _summary(model, body, boards, objs):
     n_instances = sum(1 for o in all_bodies.values() if model.definition(o).Name == defn.Name)
     if n_instances >= 2:
         parts.append('Linked component (%d instances)' % n_instances)
-    context = ' · '.join(parts) if parts else ('Sphere' if sphere_feature(defn) else 'Board')
+    context = ' · '.join(parts) if parts else (
+        'Sphere' if sphere_feature(defn) else 'Egg' if any(o.TypeId == ELLIPSOID for o in getattr(defn, 'Group', ())) else 'Board')
 
     board = boards.get(body)
     is_fitted = bool(board and board.get('fitted', False))
@@ -397,7 +402,7 @@ def _summary(model, body, boards, objs):
                 'offset_mm': offset_mm if linked else 0.0,
             })
     else:
-        bb = root.Shape.BoundBox
+        bb = exact_box(root.Shape)
         for i, extent in enumerate([bb.XLength, bb.YLength, bb.ZLength]):
             dimensions.append({
                 'axis': i,
@@ -445,9 +450,9 @@ def _inspect_group(model, body, group, names, snapshot):
         context = f'Linked component ({count} instances)'
     else:
         raise ValueError('Unknown compound selection')
-    bounds = model.world_shape(members[0]).BoundBox
+    bounds = exact_box(model.world_shape(members[0]))
     for member in members[1:]:
-        bounds.add(model.world_shape(member).BoundBox)
+        bounds.add(exact_box(model.world_shape(member)))
     parametric = any((snapshot(member) or {}).get('fitted', False) for member in members)
     summary = dict(context=context, parametric=parametric, dimensions=_overall_dimensions(bounds),
                    **names.group_details(body, group))
@@ -637,6 +642,11 @@ class PanelValues:
             fields += [self.field(key + '.length', 'Length', length, base, 'Constraints.Length'),
                        self.field(key + '.width', 'Width', width, base, 'Constraints.Width')]
             summary, summary_mm = '{0} × {1}', [length, width]
+        elif (named := oval_sizes(base)) is not None:
+            across = [float(base.Constraints[named[name]].Value) for name in ACROSS]
+            fields += [self.field(f'{key}.{name.lower()}', word, size, base, f'Constraints.{name}')
+                       for name, word, size in zip(ACROSS, ('Length', 'Width'), across)]
+            summary, summary_mm = '{0} × {1}', across
         elif (index := _radius_constraint(base)) is not None:
             radius = float(base.Constraints[index].Value)
             fields.append(self.field(key + '.radius', 'Radius', radius, base, 'Constraints.Radius'))
@@ -658,10 +668,14 @@ class PanelValues:
         steps = [o for o in getattr(definition, 'Group', []) if o.TypeId in (
                      'PartDesign::Pad', 'PartDesign::Pocket', 'PartDesign::Revolution', 'PartDesign::Groove')
                  and not hasattr(o, 'SSStock') and not getattr(o, 'SSOutsideTarget', '')]
-        if not steps:
+        spun = lambda feat: feat.TypeId in ('PartDesign::Revolution', 'PartDesign::Groove')
+        made = self.scaled_shape(next((o for o in getattr(definition, 'Group', []) if o.isDerivedFrom('PartDesign::Feature')), None))
+        if not steps and not made:
             return []
-        main, spun = steps[0], lambda feat: feat.TypeId in ('PartDesign::Revolution', 'PartDesign::Groove')
-        if spun(main):
+        main = steps.pop(0) if not made else None
+        if made:
+            sections = made
+        elif spun(main):
             sections = [self.spun(main)]
             if under := self.model.sunk_into(obj):       # a ball on something (sitting.py, H861)
                 sections[0]['fields'].append(self.field('shape.sunk', f'Sunk into {under}', sunk(obj), holder(obj), 'Sunk'))
@@ -678,7 +692,7 @@ class PanelValues:
                              fields=[self.length('pull.length', 'Length', main)])]
             self.fitted_sizes(obj, definition, sections)
         sections += [self.spun(feat, f'feature{number}') if spun(feat) else self.drawn(feat, f'feature{number}')
-                     for number, feat in enumerate(steps[1:], 1)]
+                     for number, feat in enumerate(steps, 1)]
         dressups = [o for o in getattr(definition, 'Group', []) if o.TypeId in ('PartDesign::Fillet', 'PartDesign::Chamfer')
                     and not getattr(o, 'SSOutsideTarget', '')]          # one copy's own are under Unique parts
         for idx, feat in enumerate(dressups, 1):
@@ -713,6 +727,20 @@ class PanelValues:
         for idx, feat in enumerate(holes, 1):
             sections.append(self.drilled(feat, f'hole{idx}'))
         return sections
+
+    def scaled_shape(self, base):
+        """The sizes of an egg, or of a shape FreeCAD's Scale made bigger: how many times as big it is each way."""
+        if getattr(base, 'TypeId', '') == ELLIPSOID:
+            fields = [self.field(f'shape.{name.lower()}', name, 2 * float(getattr(base, prop).Value), base, prop,
+                                 edit=self.edit(base, prop, '({})/2')) for name, prop in zip(('Length', 'Width', 'Height'), RADII)]
+            return [dict(key='shape', title='Egg', main=True, fields=fields)]
+        step = scale_step(base)
+        if step is None:
+            return []
+        fields = [self.field(f'scale.{axis}', f'Times as big, {axis.upper()}', float(f), step, prop, unit='')
+                  for axis, prop, f in zip('xyz', FACTORS, factors_of(step))]
+        return [dict(key='shape', title='Scale', main=True, fields=fields,
+                     note='Its own sizes stay as it was made; type how many times as big.')]
 
     def drilled(self, feat, key):
         """A screw hole's sizes (H864: a double-click on its wall puts you in the first one)."""
@@ -1270,6 +1298,9 @@ def apply(model, op):
         check_expression_kind(obj, row, text)
     step_back_to_edit(model, op['body'], obj)
     tape = op.get('tape')
+    sizing = op['body'] in model.bodies() and sized_axis(obj, path) is not None
+    if sizing and (tape is not None or face is not None or op.get('mode') != 'value'):
+        raise OpError('Type a plain size here: this one can\'t follow another', about=[op['body']])
     if op.get('mode') == 'token':
         # H625: a tape measurement becomes a reference in this cell's formula (the formula names it in the next edit)
         if (tape is None) == (face is None) or turn or row['kind'] != 'length':
@@ -1372,6 +1403,8 @@ def apply(model, op):
             else:
                 obj.setExpression(path, None)
         parts = path.split('.')
+        if sizing:
+            return model.resize_shape(op['body'], obj, path, value)
         if path == 'Constraints.Radius':
             if value < TOL: raise OpError('Enter a radius above zero', about=[op['body']])
             obj.setDatum(_radius_constraint(obj), App.Units.Quantity(f'{value} mm'))

@@ -27,7 +27,7 @@ import math
 import FreeCAD as App
 import Part
 
-from common import OpError, PICK_TOL, TOL, V, add_props, board_label, mesh_sag, rotation_from, unit, vec
+from common import OpError, PICK_TOL, TOL, V, add_props, board_label, is_flat, is_line, mesh_sag, plane_of, rotation_from, unit, vec
 from naming import set_label
 from feature_stack import walk
 
@@ -121,8 +121,8 @@ def drill_frame(face, p, wanted):
     `p` put exactly on its plane (H350). A round one: `p` put on the surface, and the surface's normal at that point,
     so a facet's pick drills square to the real surface. The normal is the face's outward one (FreeCAD orients it by
     the face). A reversed curved pick must not drill into the opposite wall."""
-    srf = face.Surface
-    if srf.__class__.__name__ == "Plane":
+    srf = plane_of(face) or face.Surface
+    if isinstance(srf, Part.Plane):
         u0, u1, v0, v1 = face.ParameterRange
         n = unit(face.normalAt((u0 + u1) / 2, (v0 + v1) / 2))
         if n.dot(wanted) < 0:
@@ -149,7 +149,7 @@ class HoleActions:
             hits, other = [], []
             for f in self.world_shape(obj).Faces:
                 kind = f.Surface.__class__.__name__
-                if kind == "Plane" or f.distToShape(Part.Vertex(p))[0] > mesh_sag(f) + PICK_TOL:
+                if is_flat(f) or f.distToShape(Part.Vertex(p))[0] > mesh_sag(f) + PICK_TOL:
                     continue
                 if drill_frame(f, p, n_want)[1].dot(n_want) < CURVED_NORMAL_TOL:
                     continue
@@ -175,7 +175,7 @@ class HoleActions:
         label = board_label(bid)
         _, face, wanted = self.resolve_drill_face(ref)
         center = vec(op["center"])
-        flat = face.Surface.__class__.__name__ == "Plane"
+        flat = is_flat(face)
         if face.distToShape(Part.Vertex(center))[0] > PICK_TOL + (0 if flat else mesh_sag(face)):
             raise OpError(f"the hole's centre isn't on that face of {label}", about=[bid])
         center, n = drill_frame(face, center, wanted)
@@ -257,7 +257,7 @@ class HoleActions:
             if _near(old, p) > tol or _near(base, p) <= tol:
                 continue
             face = min(old.Faces, key=lambda f: f.distToShape(Part.Vertex(p))[0])
-            kind = face.Surface.__class__.__name__
+            kind = "Plane" if is_flat(face) else face.Surface.__class__.__name__
             if kind == "Cylinder":
                 cyl = face.Surface
                 d = unit(cyl.Axis)
@@ -315,7 +315,7 @@ class HoleActions:
             else:
                 cands = []
                 for f in new.Faces:
-                    if f.Surface.__class__.__name__ != "Plane" or _near(base, f.CenterOfMass) <= PICK_TOL:
+                    if not is_flat(f) or _near(base, f.CenterOfMass) <= PICK_TOL:
                         continue
                     lines = _long_lines(f)
                     if len(lines) >= 2 and abs(unit(lines[0][1]).dot(d)) > 1 - 1e-6:
@@ -412,14 +412,14 @@ def _near(shape, p):
 
 def _outward(face, shape):
     """A flat face's normal pointing out of `shape` (the side with no material)."""
-    n = unit(face.Surface.Axis)
+    n = unit(plane_of(face).Axis)
     return n * -1 if shape.isInside(face.CenterOfMass + n * 0.01, TOL, False) else n
 
 
 def _long_lines(face):
     """A flat face's two longest straight borders that run the same way -> [(point, direction)], longest first."""
     lines = [(e.Length, e.Vertexes[0].Point, e.Vertexes[-1].Point - e.Vertexes[0].Point) for e in face.Edges
-             if e.Curve.__class__.__name__ == "Line"]
+             if is_line(e)]
     lines.sort(key=lambda x: -x[0])
     if not lines:
         return []

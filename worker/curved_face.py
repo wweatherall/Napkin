@@ -13,7 +13,7 @@ hollow one gets a second side reaching the highest point of the surface above th
 standing."""
 import Part
 
-from common import App, OpError, PICK_TOL, TOL, V, add_props, board_label, mesh_sag, unit
+from common import App, OpError, PICK_TOL, TOL, V, add_props, board_label, is_flat, mesh_sag, unit
 from face_grid import why_not
 from naming import set_label
 
@@ -65,7 +65,7 @@ class CurvedActions:
         normal = sk.Placement.Rotation.multVec(V(0, 0, 1))
         best = None
         for i, face in enumerate(base.Shape.Faces, 1):
-            if face.Surface.__class__.__name__ == "Plane" or face.distToShape(here)[0] > PICK_TOL + mesh_sag(face) + 0.01:
+            if is_flat(face) or face.distToShape(here)[0] > PICK_TOL + mesh_sag(face) + 0.01:
                 continue
             u, v = face.Surface.parameter(touch)
             if unit(face.normalAt(u, v)).dot(normal) > 0.99:

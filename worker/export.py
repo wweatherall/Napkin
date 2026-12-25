@@ -17,8 +17,9 @@ import weakref
 import materials as wood
 from outside import is_outside_edit
 from board_kinds import BoardRef, is_board, is_outside_feature, is_row_host, row_answers
-from common import HERE, MESH_SAG, V, is_line, mesh_sag
+from common import HERE, MESH_SAG, V, exact_box, is_flat, is_line, mesh_sag, unit
 from naming import rolled_back
+from scale_base import factors_of, scale_step
 
 
 def to_world(model, obj, shape):
@@ -44,18 +45,26 @@ def _vec_to_world(model, obj, v):
 def centre_line_of(model, obj):
     """A spun board's centre line, right through it: {object: its step, a, b} in world mm, or None (H864)."""
     body, frame = model.board(obj).definition_frame()
-    spin = next((f for f in getattr(body, "Group", ()) if f.TypeId == "PartDesign::Revolution"), None)
+    group = getattr(body, "Group", ())
+    scaled = next((f for f in group if scale_step(f) is not None), None)     # stretched by FreeCAD's Scale: the spin is under it
+    if scaled is not None:
+        group = getattr(scale_step(scaled).Base, "Group", ())
+    spin = next((f for f in group if f.TypeId == "PartDesign::Revolution"), None)
     if spin is None or spin.BaseFeature is not None or getattr(spin, "SSRevolveKind", "") != "profile":
         return None
-    place, box = spin.Profile[0].Placement, spin.Shape.BoundBox
+    place, box = spin.Profile[0].Placement, exact_box(spin.Shape)
     if not box.isValid():
         return None
     along = place.Rotation.multVec(V(1, 0, 0))
     ends = [(box.getPoint(i) - place.Base).dot(along) for i in range(8)]
-    over = 0.06 * (max(ends) - min(ends)) + 2.0
+    a, b = (place.Base + along * t for t in (min(ends), max(ends)))
+    if scaled is not None:
+        k, at = factors_of(scale_step(scaled)), scaled.Placement.Base
+        a, b = (V(*(k[i] * p[i] + at[i] for i in range(3))) for p in (a, b))
+    past = unit(b - a) * (0.06 * (b - a).Length + 2.0)
     back = frame.back()
-    a, b = (back.pt(place.Base + along * t) for t in (min(ends) - over, max(ends) + over))
-    return {"object": spin.Name, "a": [round(c, 4) for c in a], "b": [round(c, 4) for c in b]}
+    a, b = back.pt(a - past), back.pt(b + past)
+    return {"object": (scaled or spin).Name, "a": [round(c, 4) for c in a], "b": [round(c, 4) for c in b]}
 
 
 def fillets_of(model, obj):
@@ -139,7 +148,7 @@ def fillets_of(model, obj):
                     along.normalize()
                     finfo = []
                     for fc in bshape.ancestorsOfType(edge, Part.Face):
-                        if fc.Surface.TypeId != "Part::GeomPlane":
+                        if not is_flat(fc):
                             finfo = []
                             break
                         n = fc.normalAt(0, 0)
@@ -351,7 +360,7 @@ _MESH_FILES = {}    # (outdir, board id) -> (export_key, the shape it was read f
 
 OPEN_INDEX = "open_index.json"
 OPEN_INDEX_FORMAT = "napkin-open-index/1"
-ENTRY_CORE_KEYS = ("id", "material", "component", "grain", "across", "world_bbox", "size", "volume_mm3", "cuts", "fillets", "centre_line")
+ENTRY_CORE_KEYS = ("id", "material", "component", "grain", "across", "world_bbox", "size", "volume_mm3", "cuts", "fillets", "scale", "centre_line")
 _INDEX_BOARD_KEYS = ENTRY_CORE_KEYS + ("stock_frame", "mesh", "ghost", "color", "family", "array", "assembly",
                                        "assembly_kind", "row", "station", "empty_slots", "hidden", "mirror_plane", "ties")
 
@@ -485,7 +494,7 @@ def _mesh_bytes(ws, *, corners=True):
     edges, edge_runs = [], []
     # A seam (where a round face's surface meets itself: down a dowel, a hole's wall, round a ball) is FreeCAD's
     # bookkeeping, not an edge of the wood: it isn't drawn (H848). It keeps its place in the runs with no segments.
-    seams = {e.hashCode() for f in ws.Faces if f.Surface.__class__.__name__ != "Plane"
+    seams = {e.hashCode() for f in ws.Faces if not is_flat(f)
              for e in f.Edges if e.isSeam(f)}
     for e in ws.Edges:
         if e.Degenerated or e.hashCode() in seams:
@@ -930,8 +939,7 @@ def _board_local_shape(shape):
     normal_weights = []
     for f in getattr(shape, "Faces", ()):
         try:
-            surf = f.Surface
-            if getattr(surf, "TypeId", "") != "Part::GeomPlane":
+            if not is_flat(f):
                 continue
             n = f.normalAt(0.5, 0.5)
             if n.Length < 1e-6:
@@ -976,7 +984,7 @@ def _board_local_shape(shape):
     # not from its corners: a ball has only its two poles and a dowel two points on its seam (H848).
     turned = shape.copy()
     turned.transformShape(App.Matrix(*basis[0], 0.0, *basis[1], 0.0, *basis[2], 0.0, 0.0, 0.0, 0.0, 1.0))
-    bb = turned.optimalBoundingBox() if hasattr(turned, "optimalBoundingBox") else turned.BoundBox
+    bb = exact_box(turned)
     if not bb.isValid():
         return shape.copy(), 1.0, 1.0, 1.0
     extents = [(bb.XLength, bb.XMin, bb.XMax, basis[0]), (bb.YLength, bb.YMin, bb.YMax, basis[1]),
@@ -1047,8 +1055,7 @@ def part_shape_signature(local_shape, L, W, T):
 def _face_normal_axis(f, tol=1e-2):
     """Return dominant unit axis normal (nx, ny, nz) if planar and axis-aligned, else None."""
     try:
-        surf = f.Surface
-        if getattr(surf, "TypeId", "") != "Part::GeomPlane":
+        if not is_flat(f):
             return None
         n = f.normalAt(0.5, 0.5)
         if n.Length < 1e-6:
@@ -1066,7 +1073,7 @@ def _face_normal_axis(f, tol=1e-2):
 
 def _is_non_planar_face(f):
     try:
-        return getattr(f.Surface, "TypeId", "") != "Part::GeomPlane"
+        return not is_flat(f)
     except Exception:
         return True
 

@@ -34,6 +34,9 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H834 | A copy inside a row was made with wrong group ids | `move_checks_its_group_ids` |
 | H842 | A turned copy inside a row was made with wrong group ids | `rotate_checks_its_group_ids` |
 | H842 | A chamfer that fits was refused, and one that doesn't was let through | `chamfer_tried_the_right_way_round` |
+| H858 | An edge profile on one copy was lost when its row changed (from H847) | `one_copys_profile_stays_with_its_row` |
+| H858 | A board joined to another scaled to the wrong size without a word | `joined_board_scales_whole` |
+| H858 | A board whose outline was edited (H864) couldn't be scaled: "FreeCAD's drawing wouldn't follow" | `edited_outline_scales` |
 | H838 | After a failed Merge nothing drawn reached FreeCAD or was saved | `failed_merge_lets_work_go_on` (window) |
 | H833 | Hide's words were written over by "FreeCAD catching up" | `hide_says_so_while_freecad_works` (window) |
 | H843 | Hide's words were written over by "confirmed" | `hide_says_so_after_freecad_answers` (window) |

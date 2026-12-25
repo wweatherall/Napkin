@@ -9,7 +9,7 @@ right-handed about it, so a grid counted from s = 0 sits on the model's axis dir
 Cones, spheres and anything else are not ruled this way: the reply says so (`frame: null`, `reason`)."""
 import math
 
-from common import V, board_label
+from common import V, board_label, is_flat
 
 DEFLECTION = 0.01      # mm: how far the polyline may sit inside the true curve
 TRANSLATE_TOL = 1e-3   # mm: the far profile is the near one moved by the extrusion, to this
@@ -127,7 +127,7 @@ def face_grid(model, ref):
     """The reply fields for a hover on a curved face `ref` ({body, normal, point}): `frame` and, without one, `reason`;
     `draw_refused` says why nothing flat can be drawn there, or is empty."""
     _obj, face, wanted = model.resolve_drill_face(ref, surfaces=None)
-    if face.Surface.__class__.__name__ == "Plane":
+    if is_flat(face):
         return {"frame": None, "reason": "a flat face has the flat grid", "draw_refused": ""}
     frame, why = ruled_frame(face)
     from common import vec

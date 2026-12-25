@@ -72,6 +72,7 @@ var body_tris := {}                 # body id -> PackedVector3Array (model mm, 3
 var body_verts := {}                # body id -> PackedVector3Array (unique corners)
 var body_edges := {}                # body id -> feature edge segments (model mm)
 var body_runs := {}                 # body id -> {tris, edges, faces, edge_runs}: FreeCAD's faces and edges (T282)
+var scale_facts := {}               # body id -> how a board that isn't a plain rectangle scales (H858)
 var stock_frames := {}              # body id -> confirmed rectangular stock frame (plane fits, I40)
 
 
@@ -856,7 +857,7 @@ func reset() -> void:
 	board_view.reset()
 	draft_layer.bodies.clear()
 	body_tris = {}; body_verts = {}; body_edges = {}; body_runs = {}
-	cuts.body_cuts = {}; cuts.body_fillets = {}; cuts.body_centre_lines = {}; stock_frames = {}
+	cuts.body_cuts = {}; cuts.body_fillets = {}; cuts.body_centre_lines = {}; stock_frames = {}; scale_facts = {}
 	for name in ghost_layer.ghosts: ghost_layer.ghosts[name].queue_free()
 	ghost_layer.ghosts.clear()
 

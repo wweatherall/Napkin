@@ -19,7 +19,7 @@ from collections import namedtuple
 from itertools import product
 
 from board_kinds import BoardRef
-from common import App, NORMAL_TOL, OpError, PICK_TOL, Part, TOL, V, board_label, unit
+from common import App, NORMAL_TOL, OpError, PICK_TOL, Part, TOL, V, board_label, is_line, plane_of, unit
 from edge_shapes import shape_of_feature
 from feature_stack import DRESSUP_TYPES, HOLE, board_shape_chain, predecessor
 from naming import rolled_back
@@ -126,9 +126,10 @@ def hold_faces(model):
 
 def face_on_plane(face, point, normal, tol=TOL):
     """Whether `face` is planar, faces `normal`, and lies on the plane through `point`."""
-    return (isinstance(face.Surface, Part.Plane)
-            and abs(face.Surface.Axis.dot(normal)) >= NORMAL_TOL
-            and abs((face.Surface.Position - point).dot(normal)) <= tol
+    plane = plane_of(face)
+    return (plane is not None
+            and abs(plane.Axis.dot(normal)) >= NORMAL_TOL
+            and abs((plane.Position - point).dot(normal)) <= tol
             and face.normalAt(0, 0).dot(normal) >= NORMAL_TOL)
 
 
@@ -167,7 +168,11 @@ def find_face(model, target, local_point, local_normal, *, before=None, world_be
     chain = board_shape_chain(body) if old is not None else ()
     if same_body:
         p, n = V(local_point), unit(V(local_normal))
-        if old is not None:
+        scaled = model.__dict__.get("_scaled", {}).get(body.Name)
+        went = scaled.face_went(p, n) if scaled is not None else None
+        if went is not None:                    # a loft, a turned piece...: Scale knows where its faces went
+            p, n = went
+        elif old is not None:
             for feat in chain:
                 s_old = old.get(feat.Name)
                 if s_old is None or feat.Shape.hashCode() == s_old.key:
@@ -214,7 +219,7 @@ def find_face(model, target, local_point, local_normal, *, before=None, world_be
         return FoundFace("gone")
     f = hits[0]
     fn = unit(f.normalAt(0, 0))
-    fp = wp + fn * (f.Surface.Position - wp).dot(fn)
+    fp = wp + fn * (plane_of(f).Position - wp).dot(fn)
     lp, ln = frame.pt(fp), unit(frame.dir(fn))
     turned = was_wn is not None and fn.dot(was_wn) < NORMAL_TOL
     moved = (fp - was_wp) if was_wp is not None else None
@@ -252,7 +257,7 @@ def _ends(edge):
 
 
 def _is_line(edge):
-    return not edge.Degenerated and isinstance(edge.Curve, Part.Line)
+    return not edge.Degenerated and is_line(edge)
 
 
 def _moved_faces(old, new):
@@ -310,8 +315,9 @@ def _moved_faces(old, new):
 # ---------- what goes with them ----------
 def _flat_on(face, normal, point):
     """Whether a planar face lies in the plane through `point` across `normal`."""
-    return isinstance(face.Surface, Part.Plane) and abs(abs(face.Surface.Axis.dot(normal)) - 1.0) < 1e-6 \
-        and abs((face.Surface.Position - point).dot(normal)) <= PICK_TOL
+    plane = plane_of(face)
+    return plane is not None and abs(abs(plane.Axis.dot(normal)) - 1.0) < 1e-6 \
+        and abs((plane.Position - point).dot(normal)) <= PICK_TOL
 
 
 def _overlap(face, profile):

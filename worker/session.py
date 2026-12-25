@@ -26,7 +26,7 @@ import xml.etree.ElementTree as ET
 import time
 import materials as wood
 from board_kinds import single_board_tip
-from common import OpError, unit
+from common import OpError, exact_box, unit
 from shared_facts import shared_fact
 from export import (
     add_drawing_page,
@@ -51,6 +51,7 @@ from export import (
 )
 from common import _MATERIALS
 from export import _ENTRY_CACHE
+from scale_base import window_facts as scale_facts
 from model import Model
 from drawing_sheets import format_length
 from naming import ModelNames
@@ -201,14 +202,6 @@ def creations(op):
     for source, groups in op.get("groups", {}).items():
         for i, aid in enumerate(groups if isinstance(groups, list) else [groups]):
             yield aid, f"group:{oid}:{source}:{i}"
-
-
-def _tight_bbox(shape):
-    """Exact bounding box without OCCT's untessellated control-polygon bloat on curved fillet faces (H331)."""
-    try:
-        return shape.optimalBoundingBox()
-    except RuntimeError:
-        return shape.BoundBox
 
 
 class IdRegistry:
@@ -1033,7 +1026,7 @@ class Session:
         out = {}
         for bid, obj in m.bodies().items():
             ws = m.world_shape(obj)
-            bb = _tight_bbox(ws)
+            bb = exact_box(ws)
             out[bid] = (tuple(round(v, 3) for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)),
                         round(ws.Volume, 1), round(ws.Area, 1), material_of(m, obj),
                         bool(getattr(obj, "SSHidden", False)))
@@ -1858,7 +1851,7 @@ class Session:
                         (f.Name, getattr(f, "SSOp", ""), getattr(f, "SSOutsideTarget", ""))
                         for f in getattr(dfn, "Group", [])
                         if f.TypeId == "PartDesign::Pocket"
-                    )
+                    ) + (getattr(getattr(dfn, "BaseFeature", None), "TypeId", ""),)
                     sec_key = (fp, key[1], key[2], grain,
                                tuple(round(c, 6) for c in m.grain_world(obj, "across")),
                                pl_key, cuts_sig)
@@ -1866,15 +1859,15 @@ class Session:
                         hit = (key, hit[1], sec_key)
                         _ENTRY_CACHE[bid] = hit
                     else:
-                        bb = _tight_bbox(ws)
+                        bb = exact_box(ws)
                         tip = single_board_tip(dfn)
-                        lb = _tight_bbox(tip.Shape) if tip is not None else bb
+                        lb = exact_box(tip.Shape) if tip is not None else bb
                         hit = (key, {"id": bid, "material": key[1], "component": key[2], "grain": list(grain),
                                      "across": [round(c, 6) for c in m.grain_world(obj, "across")],
                                      "world_bbox": [round(v, 6) + 0.0 for v in (bb.XMin, bb.YMin, bb.ZMin, bb.XMax, bb.YMax, bb.ZMax)],
                                      "size": sorted([round(lb.XLength, 2), round(lb.YLength, 2), round(lb.ZLength, 2)]),
                                      "volume_mm3": round(ws.Volume, 1), "cuts": cuts_of(m, obj),
-                                     "fillets": fillets_of(m, obj), "centre_line": centre_line_of(m, obj)},
+                                     "fillets": fillets_of(m, obj), "scale": scale_facts(m, obj), "centre_line": centre_line_of(m, obj)},
                                sec_key)
                         _ENTRY_CACHE[bid] = hit
                 mat = hit[1]["material"]

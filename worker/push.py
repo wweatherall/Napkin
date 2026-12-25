@@ -12,7 +12,7 @@ import Part
 import later_steps
 from board_kinds import (is_array_assembly, is_board, is_component, is_folder, is_row, linear_host_body, linear_row_of,
                          outside_dependents, outside_pieces, outside_tip, row_answers, row_host)
-from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, board_label, rotation_from, unit, vec
+from common import NORMAL_TOL, Frame, OpError, TOL, V, add_props, board_label, is_flat, is_line, rotation_from, unit, vec
 from naming import set_label
 from outside import is_outside_edit
 from feature_stack import insertion, insertion_for
@@ -203,9 +203,10 @@ class PushActions:
             polygonal = getattr(pl, "SSRole", "") == "line-profile"
             ngon = getattr(pl, "SSRole", "") == "polygon-profile"
             rect_sketch = getattr(pl, "SSRole", "") == "rect-profile"
-            circular = pl.TypeId == "Sketcher::SketchObject" and not ngon and not rect_sketch
-            if polygonal:
-                world_face = pl.Shape.Faces[0]
+            plain = pl.TypeId == "Sketcher::SketchObject" and not ngon and not rect_sketch and not polygonal
+            circular = plain and [g.TypeId for i, g in enumerate(pl.Geometry) if not pl.getConstruction(i)] == ["Part::GeomCircle"]
+            if polygonal or plain and not circular:         # (a circle or a polygon Scale stretched is an outline)
+                world_face = pl.Shape.Faces[0] if pl.Shape.Faces else Part.Face(self.world_shape(pl).Wires)
                 n = world_face.normalAt(0, 0)
                 geom = ("poly", None)
             elif ngon:
@@ -252,7 +253,7 @@ class PushActions:
                 drawings = [edge for obj in self.doc.Objects
                             if getattr(obj, "SSLineId", "") in ids or getattr(obj, "RectId", "") in ids
                             for edge in Part.getShape(obj).Edges]
-                if any(not isinstance(e.Curve, Part.Line) for e in drawings):
+                if any(not is_line(e) for e in drawings):
                     sheet = self.ground_region_sheet(world_face, n, drawings)
                     world_face = self.native_region(sheet, world_face, tgt["region"], is_ground=True)
             pl = None  # materialize this region, never extrude the whole source profile
@@ -346,7 +347,7 @@ class PushActions:
         """Pick by overlap in the drawing plane. FreeCAD maintains the resulting subelement link."""
         candidates = []
         for index, face in enumerate(self.world_shape(source).Faces, 1):
-            if not isinstance(face.Surface, Part.Plane) or face.normalAt(0, 0).dot(normal) < NORMAL_TOL:
+            if not is_flat(face) or face.normalAt(0, 0).dot(normal) < NORMAL_TOL:
                 continue
             if abs((face.CenterOfMass - profile.CenterOfMass).dot(normal)) <= TOL:
                 overlap = face.common(profile).Area
@@ -1264,7 +1265,7 @@ class PushActions:
                 continue
             shape = self._native_world_shape(previous)
             for face in shape.Faces:
-                if face.Surface.__class__.__name__ != "Plane" or face.normalAt(0, 0).dot(direction) < NORMAL_TOL:
+                if not is_flat(face) or face.normalAt(0, 0).dot(direction) < NORMAL_TOL:
                     continue
                 if face.distToShape(Part.Vertex(point))[0] <= TOL:
                     self.follow_floor(tool, previous, depth)

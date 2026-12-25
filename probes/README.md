@@ -70,6 +70,7 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H819-commands | every menu item, key, tooltip, greyed reason, hint and keycap, with the left-hand keys off and on QWERTY, Dvorak and AZERTY, and what differs between two checkouts | its README |
 | H810-near-the-pointer | snaps gathered from the near boards against every board, faces made on demand against the whole-board build (both exact), builds counted, and a Push/Pull and a Move drag timed on the door | its README |
 | H814-crossing-fillets-rotate | side-by-side main vs branch in the real window for 10 & 20 circles (`regions.gd`), 165-edge door board + curved board (`fillet_tool.gd`), and door/curved Rotate previews and commits (`rotate_tool.gd` + `drafts.gd`) | its README, H814's Result |
+| H858-scale-step | how FreeCAD's Part::Scale sits in a board (layout, undo, reopen), and what an even and an uneven one do to faces and edges | FREECAD_FEATURE_MAP.md S10, H858's Response |
 | H829-thickness-once | what a thickness change costs (CPU, steps built) and whether two workers leave the same model, on 20 pockets with dress-ups, a board cut on both faces and William's door; H823's reading of every board on 160 boards | its README, H829's Response |
 | H824-wave-pictures | both board waves stopped at four moments, compared pixel for pixel between two checkouts | its README |
 | H847-turned-seams | cuts and joins between two solids turned about one axis, against exact sizes, by where the turn starts; pictures of Revolve | its README |

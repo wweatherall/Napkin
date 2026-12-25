@@ -271,7 +271,7 @@ they must not introduce new grid or distance rounding.
 
 Presenter implements `body_ids() -> Array`, `has_body(id) -> bool`,
 `triangles(id) -> PackedVector3Array`, `profile(id) -> Dictionary`,
-`stock_frame(id) -> Dictionary`, `unit_triangles(unit) -> PackedVector3Array`,
+`stock_frame(id) -> Dictionary`, `scale_facts(id) -> Dictionary`, `unit_triangles(unit) -> PackedVector3Array`,
 `cut_at(body, point) -> Dictionary`, `cut_triangles(body, op) -> PackedVector3Array`,
 and `circle_geometry(center, normal, radius) -> Dictionary`.
 Missing bodies return empty arrays; missing profile/stock frame returns `{}`.

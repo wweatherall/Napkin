@@ -5,9 +5,10 @@ extends "res://tools/tool.gd"
 ## right after it (`retype_op`). With nothing selected, a click on a board picks it (the unit a click stands for).
 ## One board's box is its own (its stock frame), so a board at an angle stretches along its own length; several share
 ## the red, green and blue box unless they all turn the same way. The middle of an edge of the box scales the two axes
-## square to it, by one factor (H857): a cylinder gets thicker, a sphere is refused as an egg.
+## square to it, by one factor (H857): a cylinder gets thicker, a sphere becomes an egg.
 ## The draft shows the new sizes at once (G01): each vertex keeps its distance from the end of its board nearest it, so
-## holes and cuts keep their size, as FreeCAD's answer will (worker/scale.py changes the real sizes, no scale step).
+## holes and cuts keep their size, as FreeCAD's answer will (worker/scale.py). A board that isn't a plain rectangle goes
+## whole (`_scaled_shape`, H858), and the tip says when the stretch will be FreeCAD's own Scale (`_step_note`).
 ## With the preference "Scale holes and roundings as well" (`scale_features`) everything scales evenly instead.
 ##
 ## Uses the tool context and pure geometry helpers. Entry points: TOOL, box_of, scaled_points, commit_scale. The op
@@ -19,6 +20,9 @@ const HANDLE_PX := 10.0               # a handle picks within this many pixels o
 const MARK_PX := 5.0                  # a handle's half-size on screen
 const MIN_FACTOR := 0.01
 const AXIS_NAMES := ["red", "green", "blue"]
+const IN_KEEP_MM := 0.05              # a mesh's point this near a later cut or pull belongs to it
+const STICKS_OUT_MM := 0.6            # nearer than this, a mesh's end is the shape's own (a mesh lies up to 0.5 inside, H855)
+const STEP_NOTE := "keeps its shape; afterwards you type how many times as big, not its sizes"
 
 var state := {}                       # the gesture: unit, box, handle, anchor, factor
 var _box := {}                        # the box shown while idle, for the unit under the pointer or the selection
@@ -74,9 +78,9 @@ func vcb_value() -> String:
 func tip() -> String:
 	if not state.is_empty():
 		return "%s×  %s%s" % [str(snappedf(float(state.factor), 0.01)), _sizes(state.box, _factors(state.handle, state.factor)),
-			_follow_note(state.box.unit)]
+			_step_note(state.box, state.handle) + _follow_note(state.box.unit)]
 	if _hover == Vector3i.ZERO or _box.is_empty(): return ""
-	return _handle_word(_box, _hover) + _follow_note(_box.unit)
+	return _handle_word(_box, _hover) + _step_note(_box, _hover) + _follow_note(_box.unit)
 
 
 func _handle_word(box: Dictionary, h: Vector3i) -> String:
@@ -85,6 +89,19 @@ func _handle_word(box: Dictionary, h: Vector3i) -> String:
 		var two := _nonzero(h)
 		return "edge: scale across %s and %s" % [_axis_word(box, two[0]), _axis_word(box, two[1])]
 	return "side: stretch along %s" % _axis_word(box, _side_axis(h))
+
+
+func _step_note(box: Dictionary, h: Vector3i) -> String:
+	"""Said beforehand: this stretch is FreeCAD's Scale (worker/scale_base.py), so the shape's own sizes go out of reach."""
+	for b in box.unit.get("boards", []):
+		var facts := ctx.model.scale_facts(b)
+		if facts.is_empty(): continue
+		var letters := ""
+		for i in 3:
+			var j := _box_axis(facts, box.axes, i)
+			if _is_corner(h) or j >= 0 and h[j] != 0: letters += "xyz"[i]
+		if facts.steps.has(letters): return "\n" + STEP_NOTE
+	return ""
 
 
 func _follow_note(unit: Dictionary) -> String:
@@ -126,7 +143,7 @@ func _axes_of(boards: Array) -> Array:
 	for b in boards:
 		var frame := ctx.model.stock_frame(b)
 		var axes: Array = []
-		for a in frame.get("axes", []): axes.append(Vector3(float(a[0]), float(a[1]), float(a[2])).normalized())
+		for a in frame.get("axes", []): axes.append(_v3(a).normalized())
 		if axes.size() != 3: return world
 		if first.is_empty(): first = axes
 		elif not axes.all(func(v): return first.any(func(w): return absf(absf(v.dot(w)) - 1.0) < 1e-6)): return world
@@ -153,6 +170,14 @@ func box_of(unit: Dictionary) -> Dictionary:
 				blo[i] = minf(blo[i], x)
 				bhi[i] = maxf(bhi[i], x)
 		if blo[0] == INF: continue
+		var facts := _facts(b, ctx.model.triangles(b))
+		if not facts.is_empty():        # a mesh lies a little inside a curve; its ends are where the shape's are
+			for i in 3:
+				var j := _box_axis(facts, axes, i)
+				if j < 0: continue
+				var same: bool = _v3(facts.axes[i]).dot(axes[j]) > 0.0
+				blo[j] = facts.whole[0][i] if same else -facts.whole[1][i]
+				bhi[j] = facts.whole[1][i] if same else -facts.whole[0][i]
 		each[b] = [blo, bhi]
 		if not unit.boards.has(b): continue
 		for i in 3:
@@ -240,10 +265,17 @@ func _sizes(box: Dictionary, factors: Array) -> String:
 # ---------------------------------------------------------------- the draft
 
 static func scaled_points(points: PackedVector3Array, axes: Array, anchor: Vector3, factors: Array, own: Array,
-		features: bool) -> PackedVector3Array:
+		features: bool, facts := {}) -> PackedVector3Array:
 	"""Points of one board scaled about `anchor`: its ends (its own box, `own` = [lo, hi]) go as the box asks; every
 	other point keeps its distance from the end nearest it (one in the middle stays in the middle), so a hole or a cut
-	keeps its size; with `features` every point goes as the box asks (P21: worker/scale.py's Stretch)."""
+	keeps its size; with `features` every point goes as the box asks (P21: worker/scale.py's Stretch). With `facts`
+	(any board but a plain rectangular one) the shape goes whole instead: `_scaled_shape`."""
+	if not facts.is_empty():
+		var each := []
+		for i in 3:
+			var j := _box_axis(facts, axes, i)
+			each.append(factors[0] if factors[0] == factors[1] and factors[1] == factors[2] else factors[j] if j >= 0 else 0.0)
+		if not each.has(0.0): return _scaled_shape(points, anchor, each, facts, features)     # (at an angle: refused)
 	var out := PackedVector3Array()
 	out.resize(points.size())
 	for k in points.size():
@@ -269,6 +301,94 @@ static func scaled_points(points: PackedVector3Array, axes: Array, anchor: Vecto
 	return out
 
 
+static func _v3(a: Array) -> Vector3:
+	return Vector3(float(a[0]), float(a[1]), float(a[2]))
+
+
+static func _box_axis(facts: Dictionary, axes: Array, i: int) -> int:
+	"""Which of the box's axes a board's own axis `i` lies along, or -1."""
+	for j in 3:
+		if absf(absf(_v3(facts.axes[i]).dot(axes[j])) - 1.0) < 1e-6: return j
+	return -1
+
+
+static func _scaled_shape(points: PackedVector3Array, anchor: Vector3, factors: Array, facts: Dictionary,
+		features: bool) -> PackedVector3Array:
+	"""A ball, a column, a loft: every point of it goes x -> k x + c along the board's own axes, and what its later steps
+	drew (`keeps`) keeps its size, as worker/scale.py's Stretch has it (its `later` and `kept`)."""
+	var axes := []
+	var k := []
+	var c := []
+	var lo: Array = facts.box[0]
+	var hi: Array = facts.box[1]
+	for i in 3:
+		axes.append(_v3(facts.axes[i]))
+		var a: float = anchor.dot(axes[i])
+		var f: float = factors[i]
+		if features or hi[i] - lo[i] <= GEOMETRY_TOLERANCE_MM:
+			k.append(f)
+			c.append(a * (1.0 - f))
+			continue
+		# what sticks out past the shape keeps its size, so the shape takes up the rest
+		var whole: Array = facts.get("whole", facts.box)
+		var lo2: float = a + f * (whole[0][i] - a) + lo[i] - whole[0][i]
+		var hi2: float = a + f * (whole[1][i] - a) - (whole[1][i] - hi[i])
+		k.append((hi2 - lo2) / (hi[i] - lo[i]))
+		c.append(lo2 - k[i] * lo[i])
+	var even: bool = factors[0] == factors[1] and factors[1] == factors[2]
+	var kept := func(i: int, x: float) -> float:
+		if features or factors[i] == 1.0: return k[i] * x + c[i]
+		var d0: float = x - lo[i]
+		var d1: float = hi[i] - x
+		if absf(d0 - d1) <= GEOMETRY_TOLERANCE_MM:
+			return (k[i] * (lo[i] + hi[i])) * 0.5 + c[i] + x - (lo[i] + hi[i]) * 0.5
+		return k[i] * lo[i] + c[i] + d0 if d0 < d1 else k[i] * hi[i] + c[i] - d1
+	var maps := []                      # per later drawing, per axis: [factor, offset]
+	for keep in facts.keeps:
+		var map := []
+		for i in 3:
+			var spans: bool = keep.lo[i] <= lo[i] + GEOMETRY_TOLERANCE_MM and keep.hi[i] >= hi[i] - GEOMETRY_TOLERANCE_MM
+			var mid: float = keep.at if i == int(keep.n) else (keep.lo[i] + keep.hi[i]) * 0.5
+			if factors[i] == 1.0: map.append([1.0, 0.0])
+			elif keep.has("touch"): map.append([1.0, k[i] * keep.touch[i] + c[i] - keep.touch[i]])
+			elif features and even or not features and spans or features and i == int(keep.n): map.append([k[i], c[i]])
+			else: map.append([1.0, kept.call(i, mid) - mid])
+		maps.append(map)
+	var out := PackedVector3Array()
+	out.resize(points.size())
+	for n in points.size():
+		var p := points[n]
+		var x := [p.dot(axes[0]), p.dot(axes[1]), p.dot(axes[2])]
+		var map := [[k[0], c[0]], [k[1], c[1]], [k[2], c[2]]]
+		for q in maps.size():
+			var keep: Dictionary = facts.keeps[q]
+			var inside := true
+			for i in 3: inside = inside and x[i] >= keep.lo[i] - IN_KEEP_MM and x[i] <= keep.hi[i] + IN_KEEP_MM
+			if inside:
+				map = maps[q]
+				break
+		for i in 3: p += axes[i] * (map[i][0] * x[i] + map[i][1] - x[i])
+		out[n] = p
+	return out
+
+
+func _facts(b: String, tris: PackedVector3Array) -> Dictionary:
+	"""What the worker says of a board that isn't a plain rectangle, and how far it all reaches along its own axes."""
+	var facts := ctx.model.scale_facts(b)
+	if facts.is_empty(): return {}
+	var whole := [[INF, INF, INF], [-INF, -INF, -INF]]
+	for i in 3:
+		var a := _v3(facts.axes[i])
+		for p in tris:
+			whole[0][i] = minf(whole[0][i], p.dot(a))
+			whole[1][i] = maxf(whole[1][i], p.dot(a))
+		# the mesh lies a little inside a curve: where nothing sticks out, the shape's exact box
+		for s in 2:
+			if absf(whole[s][i] - facts.box[s][i]) < STICKS_OUT_MM: whole[s][i] = facts.box[s][i]
+	facts["whole"] = whole
+	return facts
+
+
 func _board_edges(id: String, tris: PackedVector3Array) -> PackedVector3Array:
 	var segs := ctx.model.edges(id)
 	return segs if not segs.is_empty() or tris.is_empty() else Geo.feature_edges(tris)
@@ -281,8 +401,10 @@ func _prediction(box: Dictionary, anchor: Vector3, factors: Array, sources: Dict
 	for b in sources:
 		var own: Array = box.each.get(b, [box.lo, box.hi])
 		var ref := _copy_anchor(box, b, anchor)
-		var tris := scaled_points(sources[b].tris, box.axes, ref, factors, own, scale_features)
-		var edges := scaled_points(sources[b].edges, box.axes, ref, factors, own, scale_features)
+		var under: String = sources[b].facts.get("sits_on", "")
+		if under != "" and not box.unit.boards.has(under): ref = _v3(sources[b].facts.foot)     # it grows from its seat
+		var tris := scaled_points(sources[b].tris, box.axes, ref, factors, own, scale_features, sources[b].facts)
+		var edges := scaled_points(sources[b].edges, box.axes, ref, factors, own, scale_features, sources[b].facts)
 		all.append_array(tris)
 		pieces.append({"tris": tris, "style": "draft", "line_color": Palette.DRAFT_EDGE, "body_id": b, "replace": true,
 			"edges": edges})
@@ -309,7 +431,7 @@ func _sources(box: Dictionary) -> Dictionary:
 	for b in box.unit.shown:
 		if not box.each.has(b): continue
 		var tris := ctx.model.triangles(b)
-		out[b] = {"tris": tris, "edges": _board_edges(b, tris)}
+		out[b] = {"tris": tris, "edges": _board_edges(b, tris), "facts": _facts(b, tris)}
 	return out
 
 

@@ -52,13 +52,35 @@ MESH_SAG_SHARE = 1 / 3000  # tunable [common.MESH_SAG_SHARE]: the sag as a share
 RULED = ("Plane", "Cylinder", "Cone", "SurfaceOfExtrusion")
 
 
+def exact_box(shape):
+    """A solid's exact box. `BoundBox` is loose round a curve (a B-spline's control points); `optimalBoundingBox` is right,
+    except that on an egg FreeCAD now and then stops short, by up to 0.5 mm: there, ask how far a plane beyond each side is."""
+    try:
+        box = shape.optimalBoundingBox(False, False)
+    except (RuntimeError, Part.OCCError):
+        return shape.BoundBox
+    if not any(type(f.Surface).__name__ == "BSplineSurface" and any(e.Degenerated for e in f.Edges) and not is_flat(f)
+               for f in shape.Faces):
+        return box
+    reach, mid = box.DiagonalLength + 10, box.Center
+    ends = []
+    for side in (-1, 1):
+        for n in (V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)):
+            u, w = V(n.y, n.z, n.x), V(n.z, n.x, n.y)
+            at = mid + n * (side * reach)
+            plane = Part.Face(Part.makePolygon([at + u * (a * reach) + w * (b * reach)
+                                                for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]))
+            ends.append(at.dot(n) - side * shape.distToShape(plane)[0])
+    return App.BoundBox(*ends)
+
+
 def mesh_sag(face):
     """How far the window's mesh of this face may lie inside it, mm; so also how far off the face a pick on it can be.
 
     A face that is straight one way is one row of strips, cheap at any size, and stays at MESH_SAG. A ball, a turned or
     a lofted face needs triangles both ways, so its sag follows its width (twice its area over the length of its edges,
     which doesn't change as the board turns, and is a fillet's own width however long it runs)."""
-    if face.Surface.__class__.__name__ in RULED or face.Length <= 0:
+    if face.Surface.__class__.__name__ in RULED or face.Length <= 0 or is_flat(face):
         return MESH_SAG
     return round(min(max(2 * face.Area / face.Length * MESH_SAG_SHARE, MESH_SAG), MESH_SAG_MAX), 2)
 
@@ -78,9 +100,26 @@ def is_line(edge):
     """Whether an edge is straight. Where three fillets meet at a corner FreeCAD makes a curve Python can't name:
     reading its .Curve raises TypeError ("undefined curve type"); such an edge is curved."""
     try:
-        return isinstance(edge.Curve, Part.Line)
+        curve = edge.Curve
     except TypeError:
         return False
+    # FreeCAD's Scale rewrites a straight line as a B-spline between two points (H858); it is still straight.
+    return isinstance(curve, Part.Line) or isinstance(curve, Part.BSplineCurve) and curve.Degree == 1 and curve.NbPoles == 2
+
+
+def plane_of(face):
+    """The Part.Plane a flat face lies in, or None for a curved face. FreeCAD's Scale (and a loft between straight
+    sides) keeps a flat face as a B-spline patch: ask here whether a face is flat, never the type of its Surface."""
+    surface = face.Surface
+    if isinstance(surface, Part.Plane):
+        return surface
+    if isinstance(surface, Part.BSplineSurface) and surface.UDegree == surface.VDegree == 1:
+        return face.findPlane()
+    return None
+
+
+def is_flat(face):
+    return plane_of(face) is not None
 
 
 def vec(a):

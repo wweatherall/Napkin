@@ -330,6 +330,15 @@ class ModelCapability extends _Capability:
 	func stock_frame(id: String) -> Dictionary:
 		return _pres.stock_frames.get(id, {}).duplicate(true)
 
+	func scale_facts(id: String) -> Dictionary:
+		"""What Scale needs of a board that isn't a plain rectangle (bodies.json `scale`), else {}. A ball that sits on
+		another board (H861) names it in `sits_on`."""
+		var facts: Dictionary = _pres.scale_facts.get(id, {}).duplicate(true)
+		if facts.has("foot"):
+			for board in _pres.sel.shown_boards:
+				if board.id == id: facts["sits_on"] = _pres.sel.sits_on(board)
+		return facts
+
 	func unit_triangles(unit: Dictionary) -> PackedVector3Array:
 		"""Every triangle of what a click stands for (selection.unit_of's bodies)."""
 		return _pres.unit_tris(unit)

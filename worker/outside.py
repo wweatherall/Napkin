@@ -114,7 +114,10 @@ class OutsideActions:
 
     @staticmethod
     def _edit_settings(op):
-        return json.dumps({k: v for k, v in op.items() if k not in ("id", "targets", "face", "center", "outside", "profile", "axis", "body", "into")})
+        placed = ("id", "targets", "face", "center", "outside")
+        if op["type"] == "revolve":             # its drawing is read from the step itself; an edge profile's is a setting
+            placed += ("profile", "axis", "body", "into")
+        return json.dumps({k: v for k, v in op.items() if k not in placed})
 
     @staticmethod
     def same_side(c, features):

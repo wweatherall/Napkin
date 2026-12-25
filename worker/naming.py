@@ -27,7 +27,7 @@ POLYGONS = {
     11: ("Hendecagon", "hendecagonal"), 12: ("Dodecagon", "dodecagonal"),
 }
 PROFILES = {"rect": ("Rectangle", "rectangular"), "circle": ("Circle", "circular"),
-            "line": ("Line", "linear"), "arc": ("Arc", "curved"), "curve": ("Curve", "curved")}
+            "line": ("Line", "linear"), "arc": ("Arc", "curved"), "oval": ("Oval", "oval"), "curve": ("Curve", "curved")}
 STEPS = {"resize_stock": "Pull", "fit": "Fit", "unfit": "Unfit", "untie": "Untie", "mirror": "Mirror",
          "make_assembly": "Group", "make_component": "Make Component", "make_unique": "Make Unique",
          "detach": "Detach", "set_material": "Paint", "turn_grain": "Turn Grain"}
@@ -43,7 +43,7 @@ def _profile(op, obj=None):
         elif getattr(obj, "SSRole", "") == "polygon-profile":
             kind = "polygon"
         elif getattr(obj, "Geometry", []):
-            kind = {"Part::GeomLineSegment": "line", "Part::GeomArcOfCircle": "arc", "Part::GeomBSplineCurve": "curve",
+            kind = {"Part::GeomEllipse": "oval", "Part::GeomLineSegment": "line", "Part::GeomArcOfCircle": "arc", "Part::GeomBSplineCurve": "curve",
                     "Part::GeomCircle": "circle"}.get(obj.Geometry[0].TypeId)
     if kind == "polygon":
         sides = int(op["sides"]) if "sides" in op else len(obj.Geometry) - 1
@@ -133,6 +133,14 @@ def step_of(feat, index):
         label = "Sweep"
     elif "Loft" in t:
         label = "Loft"
+    elif t == "PartDesign::AdditiveEllipsoid":
+        label = "Egg"
+    elif t == "PartDesign::FeatureBase" and getattr(feat.BaseFeature, "TypeId", "") == "Part::Scale":
+        step = feat.BaseFeature                         # what it was made as, and FreeCAD's Scale (scale_base.py)
+        first = getattr(step.Base, "Tip", None) if step.Base is not None else None
+        label = f"{step_of(first, 0)['label']} & Scale" if first is not None else "Scale"
+        each = [step.UniformScale] * 3 if step.Uniform else [step.XScale, step.YScale, step.ZScale]
+        detail = " × ".join(f"{f:.4g}" for f in ([each[0]] if step.Uniform else each)) + " times"
     elif t in ("PartDesign::Revolution", "PartDesign::Groove"):
         label = feat.Label
         if _length(feat.Angle) < 360 - 1e-6:
@@ -313,7 +321,7 @@ class ModelNames:
         for i, feat in enumerate(shape_chain(definition)):
             oid = getattr(feat, "SSOp", "")
             label = step_of(feat, i)["label"] if oid and oid not in steps else ""
-            if label in ("Round edges", "Chamfer edges", "Chamfer to a point", "Stopped chamfer", "Stopped fillet", "Edge profile", "Loft", "Sweep"):
+            if label in ("Round edges", "Chamfer edges", "Chamfer to a point", "Stopped chamfer", "Stopped fillet", "Edge profile", "Loft", "Sweep") or label.endswith(" & Scale"):
                 steps[oid] = label
         description = base_name
         if features:

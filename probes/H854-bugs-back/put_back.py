@@ -66,6 +66,10 @@ BACK = {
     "move_checks_its_group_ids": ("worker/move.py", "groups, made_groups = self.copy_group_ids(op, count), {}", 'groups, made_groups = op.get("groups", {}), {}'),
     "rotate_checks_its_group_ids": "6837dd57",
     "chamfer_tried_the_right_way_round": "6a53cbb8",
+    "one_copys_profile_stays_with_its_row": ("worker/outside.py", """if op["type"] == "revolve":             # its""", "if True:             # its"),
+    "joined_board_scales_whole": ("worker/scale_base.py", "    return chain[max([i for i, f in enumerate(chain) if is_joined(f)], default=0):]\n",
+                                  "    return chain\n"),
+    "edited_outline_scales": ("worker/scale.py", "    if changes:                         # each", "    if False:                           # each"),
     "typed_size_names_only_what_changed": ("worker/model.py", """if op["type"] == "property_edit":     # the edit""", "if False:     # the edit"),
     "typed_size_brought_back_finds_its_board": ("worker/object_properties.py", "obj = _same_part(model, op) or obj", "pass"),
     # the window

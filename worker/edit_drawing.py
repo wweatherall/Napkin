@@ -17,9 +17,10 @@ import Part
 import Sketcher
 
 from board_kinds import BoardRef
-from common import Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, board_label, mesh_sag, rotation_from, unit, vec
+from common import Frame, NORMAL_TOL, OpError, PICK_TOL, TOL, V, board_label, exact_box, mesh_sag, rotation_from, unit, vec
 from feature_stack import DRESSUP_TYPES, HOLE, board_shape_chain, walk
 from later_steps import _family, ride_ahead
+from scale_base import ELLIPSOID, oval_sizes, scale_step
 
 CONTRACT = {
     "type": "edit_drawing",
@@ -175,8 +176,11 @@ def drawing_at(model, bid, ref=None, name=""):
     step = dict(object=feat.Name, label=feat.Label, number=chain.index(feat) + 1 if feat in chain else 0, kind="step")
     sk = sketch_of(feat)
     step["sketch"] = sk.Name if sk is not None else ""
-    if feat.TypeId in DRESSUP_TYPES or feat.TypeId == HOLE or getattr(feat, "SSRevolveKind", "") == "sphere":
+    if feat.TypeId in DRESSUP_TYPES or feat.TypeId in (HOLE, ELLIPSOID) or getattr(feat, "SSRevolveKind", "") == "sphere":
         step["kind"] = "sized"
+        return dict(drawing=None, step=step, reason="")
+    if oval_sizes(sk):                                  # its two widths are typed, and they are the drawing's
+        step.update(kind="sized", object=sk.Name)
         return dict(drawing=None, step=step, reason="")
     if feat.TypeId == "PartDesign::Boolean":
         by = [o.SSTrimBy for o in feat.OutListRecursive if getattr(o, "SSTrimBy", "")]
@@ -184,6 +188,9 @@ def drawing_at(model, bid, ref=None, name=""):
         whose = f"{board_label(by[0])}'s cut" if by else feat.Label
         return dict(drawing=None, step=step, reason=f"That face is {whose}: change it on that board" if by else
                     f"That face was made by {whose}: it has no drawing of its own")
+    if scale_step(feat) is not None:
+        return dict(drawing=None, step=step, reason=f"{board_label(bid)} was stretched by Scale, so the drawing under it can't be "
+                    "opened: undo the Scale to change it, or type how many times as big it is in Properties")
     if sk is None:
         shared = getattr((feat.Profile or [None])[0], "TypeId", "") if hasattr(feat, "Profile") else ""
         why = "one cut across several boards" if shared == "PartDesign::SubShapeBinder" else \
@@ -209,7 +216,7 @@ def drawing_at(model, bid, ref=None, name=""):
         tool = feat.AddSubShape
         span = [(v.Point - place.Base).dot(n) for v in tool.Vertexes] or [0.0, 0.0]
         if feat.TypeId == "PartDesign::Pocket":         # a cut through the board reaches far past it
-            box = feat.BaseFeature.Shape.BoundBox
+            box = exact_box(feat.BaseFeature.Shape)
             across = [(box.getPoint(i) - place.Base).dot(n) for i in range(8)]
             span = [min(max(s, min(across)), max(across)) for s in span]
         drawing["pull"] = [min(span), max(span)]

@@ -472,6 +472,43 @@ def chamfer_tried_the_right_way_round(folder):
         ("back", False): [], ("back", True): ["c"]}, said)
 
 
+@bug("H858", "an edge profile on one copy was lost when its row changed")
+def one_copys_profile_stays_with_its_row(folder):
+    s = Session(None)
+    ops = board("a") + [row("a", ["b", "c"], 0, 150, 0), dict(id="p", type="profile_cut", outside=True, size=4, profile=dict(name="cove"),
+        face=dict(body="b", normal=Z, point=[50, 175, 20]), targets=[dict(body="b", a=[0, 150, 20], b=[100, 150, 20])])]
+    s.sync(ops)
+    cut = volume(s, "b")
+    s.sync(ops + [move("m", "c", 0, 0, 40, detach=True)])
+    see("the profile is still on that copy", not refused(s) and cut < 99999 and volume(s, "b") == cut, (refused(s), cut, volume(s, "b")))
+
+
+@bug("H858", "a board joined to another scaled to the wrong size without a word")
+def joined_board_scales_whole(folder):
+    s = Session(None)
+    s.sync(board("a", 0, 0, 60, 40, 20) + board("b", 40, 10, 60, 20, 30, 10) + [
+        dict(id="un", type="solid", kind="union", targets=["a", "b"]),
+        dict(id="sc", type="scale", targets=["a"], anchor=[0, 0, 0], factors=[1, 1, 2])])
+    see("40 tall is 80 at twice", box(s, "a") == [0, 0, 0, 100, 40, 80], (refused(s), box(s, "a")))
+
+
+@bug("H858", "a board whose outline was edited couldn't be scaled: its free corners slipped")
+def edited_outline_scales(folder):
+    from edit_drawing import drawing_at
+    s = Session(None)
+    ops = board("a", 0, 0, 60, 40, 20)
+    s.sync(ops)
+    d = drawing_at(s.model, "a")["drawing"]
+    out = lambda p: [p[0] + 12, p[1] + 5] if p[0] > 59 and p[1] > 39 else p
+    lines = [dict(g, a=out(g["a"]), b=out(g["b"])) for g in d["geometry"]]
+    first = lines[0]
+    lines.append(dict(kind="line", a=[33, -4], b=first["b"], of=first["was"]))
+    first["b"] = [33, -4]
+    s.sync(ops + [dict(id="ed", type="edit_drawing", body="a", object=d["object"], plane=d["plane"], geometry=lines),
+                  dict(id="sc", type="scale", targets=["a"], anchor=[0, 0, 0], factors=[1.5, 1.5, 1.5])])
+    see("every corner is half as far again", box(s, "a") == [0, -6, 0, 108, 67.5, 30], (refused(s), box(s, "a")))
+
+
 # ---------------- more bugs we've met (H859) ----------------
 @bug("H094", "a FreeCAD save of an older version didn't keep its saved actions")
 def older_freecad_rev_keeps_ops(folder):

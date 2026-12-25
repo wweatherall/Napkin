@@ -16,6 +16,8 @@ from copy import deepcopy
 
 import FreeCAD as App
 
+from common import is_flat
+
 V = App.Vector
 SKIP = {"Shape", "ExpressionEngine", "Label2", "Visibility", "_ElementMapVersion", "AddSubShape", "PreviewShape",
         "SuppressedShape", "InternalShape", "ShapeMaterial", "_GroupTouched", "_ExternalGeoVersion", "ExternalGeo",
@@ -924,7 +926,7 @@ def analyze_both_changed(base_ops, base_tree, live_sess, edited_doc, edited_mode
                     nv = V(*f["normal"]).normalize()
                     pt = V(*f["point"])
                     live_hits = [fc for fc in lb.Shape.Faces
-                                 if fc.Surface.__class__.__name__ == "Plane"
+                                 if is_flat(fc)
                                  and fc.normalAt(0, 0).dot(nv) > 0.999]
                     if live_hits:
                         best = max(live_hits, key=lambda fc: fc.CenterOfMass.dot(nv))

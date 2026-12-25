@@ -9,7 +9,7 @@ import re
 import FreeCAD as App
 import Part
 from board_kinds import is_board_container
-from common import OpError, TOL
+from common import OpError, TOL, exact_box
 from links import LinkActions
 
 FLIP = App.Matrix(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)     # the board's frame: x negated
@@ -33,10 +33,13 @@ def _alike(want, got):
     """Whether two solids stand in the same place (their size, middle and box: a check after every feature)."""
     if got is None or got.isNull() or not got.Solids or not want.Solids:
         return False
-    boxes = max(abs(getattr(want.BoundBox, k) - getattr(got.BoundBox, k))
+    box, other = exact_box(want), exact_box(got)
+    boxes = max(abs(getattr(box, k) - getattr(other, k))
                 for k in ("XMin", "YMin", "ZMin", "XMax", "YMax", "ZMax"))
+    # FreeCAD adds up a B-spline solid (an egg, a scaled loft) only roughly, from where each surface starts
+    rough = 1e-3 * box.DiagonalLength if any(isinstance(f.Surface, Part.BSplineSurface) for f in want.Faces) else 0.0
     return (boxes < TOL and abs(want.Volume - got.Volume) <= max(0.001, 1e-7 * want.Volume)
-            and (want.CenterOfGravity - got.CenterOfGravity).Length < TOL)
+            and (want.CenterOfGravity - got.CenterOfGravity).Length < max(TOL, rough))
 
 
 def _refind(old, new, names):
@@ -82,6 +85,10 @@ def _turn_over(old, new):
         # a line's own direction is its z, which must be the mirror image, not turned round
         keeps_z = kind == "Line" or kind == "SketchObject" and _drills(old)
         new.Placement = App.Placement(FLIP * old.Placement.toMatrix() * (FLIP if keeps_z else TURN))
+    elif kind == "AdditiveEllipsoid":                    # an egg is its own mirror image: only its middle moves
+        new.Placement = App.Placement(FLIP.multVec(old.Placement.Base), old.Placement.Rotation)
+    elif kind == "SubShapeBinder" and all(o in old.getParentGeoFeatureGroup().Group for o, _ in old.Support):
+        pass                                             # a scaled sweep's path: its own drawings are turned over
     elif kind == "SubShapeBinder":
         plane = old.Shape.findPlane()
         if plane is None:
@@ -204,6 +211,14 @@ def _flip_input(old, new, user, prop):
         flip_board(old, new)
         _free_placement(new)
         new.Placement = App.Placement(FLIP * old.Placement.toMatrix() * FLIP)
+        return
+    if old.TypeId == "Part::Scale":                      # the shape before scaling, turned over; the factors stay
+        if old.Base.TypeId == "PartDesign::Body":
+            flip_board(old.Base, new.Base)
+        else:
+            _flip_input(old.Base, new.Base, new, "Base")
+        at = user.Group[0].Placement                     # where the scaled shape stands in its board (scale_base.py)
+        user.Group[0].Placement = App.Placement(FLIP.multVec(at.Base), at.Rotation)
         return
     if old.TypeId in ("Part::Cut", "Part::Fuse"):
         _flip_input(old.Base, new.Base, new, "Base")
