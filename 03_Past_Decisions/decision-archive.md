@@ -657,6 +657,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T581 | Prove a change faster: merges see what changed, test data mapped to its tests, held ans... | Done |
 | T582 | FreeCAD rebuilds only the dress-up being put back, and ties read the board list once a ... | Done |
 | T583 | Quicker crossing shapes, typed fillets and Rotate, and three suspected bugs: Guide's ax... | Done |
+| T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | Done |
 | T586 | Assembly saves write only the parts that changed, after a pause; no model.glb at a save... | Done |
 | T587 | Suspected faults the efficiency review found by reading: prove or clear each one, and f... | Done |
 | T588 | The follower: design one idea for fits, ties, stops, tapes, trims and riding pieces (Wi... | Done |
@@ -670,6 +671,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T596 | Set up William's cloud reviews (/code-review ultra) once the simplification jobs are me... | Done |
 | T597 | One failed check in a merge reruns itself, not the whole run; the idle check copes with... | Done |
 | T598 | What the cloud review of the drawing tools found (24 Dec): a refused pull loses a drawi... | Done |
+| T600 | Tests where features meet: every action on every awkward model, with rules that always ... | Done |
 | T603 | A model with a Plans page can never merge with a FreeCAD save; a chamfer refused though... | Done |
 
 ## Details
