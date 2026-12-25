@@ -557,6 +557,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T609 | Round things: an outline for balls and dowels, quicker meshes for big ones, two refusal... | Open |
 | T610 | Scale a whole door: rows, mirrored pairs and tied boards scale together (H846's follow-up) | On the board (H856) |
 | T611 | Scale anything: real numbers where there are any, FreeCAD's own Scale where there aren'... | On the board (H858) |
+| T612 | Put a ball on a ball: snap to it, sink it, and have it follow (the stacking toy, 25 Dec) | On the board (H861) |
 
 ## Tunables
 
