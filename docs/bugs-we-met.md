@@ -43,6 +43,7 @@ fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the win
 | H801 | A stray tool key dropped the cut waiting for Return | `stray_key_doesnt_drop_a_waiting_cut` (window) |
 | H741 | A quick click ended a shape where the pointer last moved | `a_click_finishes_where_it_is` (window) |
 | H732 | Undo took back one of five guide copies at a time | `guide_copies_undo_as_one` (window) |
+| H863 | A peg pulled up from a hole's floor joined the board while the chip said Separate piece | `a_holes_floor_pulls_as_the_chip_says` |
 
 ## In, not checked yet
 

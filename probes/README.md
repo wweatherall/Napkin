@@ -74,3 +74,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H824-wave-pictures | both board waves stopped at four moments, compared pixel for pixel between two checkouts | its README |
 | H847-turned-seams | cuts and joins between two solids turned about one axis, against exact sizes, by where the turn starts; pictures of Revolve | its README |
 | H854-bugs-back | puts each bug in docs/bugs-we-met.md back in a scratch copy, one at a time, and shows its small check catch it; add a line per new check | its docstring |
+| H863-hole-floor | a separate piece pulled off a hole's floor with no drawing (`new_board` on a plain `{face}`): moved, reopened, in and out of a row, mirrored, off a drilled hole, up to another board | its docstring; every case is one exact solid |

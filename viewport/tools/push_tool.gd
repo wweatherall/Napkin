@@ -6,7 +6,8 @@ extends "res://tools/tool.gd"
 ## curved target (Tab toggles Touch/Conform or Keep shape/Conform far, I117). `_finish_push` sends `to_face` only on a pointer cut whose snap is
 ## "face behind" (never on a typed distance, nor with `through`, `new_board`, `fit`, or `resize_stock`).
 ## A61: a profile pulled off a face makes a separate piece or joins. Option flips it; the way a pull is made becomes
-## the next pull's start (I123).
+## the next pull's start (I123). A hole's floor counts too (H863): up to the hole's face it puts the wood back, past it
+## the choice holds, and a separate piece stands on the floor (`state.hole`, `_makes_piece`).
 ## B (New board) makes a free board. A52: from outside a row or component, cuts and pulls stack once.
 ## /2 (T345) while pointing at another board's face, or right after a pull ended on one (H619, `_amend_share`), goes
 ## that share of the way and stays linked; a whole board's end then becomes a tied pull, not a fit.
@@ -130,6 +131,7 @@ func click(screen: Vector2) -> void:
 		state["active"] = true
 		state["dist"] = 0.0
 		state["depths"] = _depths_behind()
+		state["hole"] = _hole_depth()
 		_hover_cache = {}
 		press_started(screen)
 	else:
@@ -240,17 +242,17 @@ func _amend_share(share: Dictionary) -> void:
 		return
 	state = last_action.before.duplicate(true)
 	var problem := _share_problem(share)
-	var was_fit: bool = str(ctx.document.op(id).get("type", "")) == "fit"
+	var new_kind: bool = problem == "" and _changes_kind(ctx.document.op(id), float(state.edge_dist) / float(share.divisor))
 	if problem == "" and not ctx.document.is_last(id):
 		problem = "Only the last action can take a share: point at the face and type /2 as you pull"
-	if problem == "" and not was_fit and not ctx.document.begin_amend(id):
+	if problem == "" and not new_kind and not ctx.document.begin_amend(id):
 		problem = "Only the last action can take a share: point at the face and type /2 as you pull"
 	if problem != "":
 		state = {}
 		ctx.ui.show_rejection(problem)
 		return
-	if was_fit: ctx.document.remove([id])
-	_typed_share(share, "" if was_fit else id)
+	if new_kind: ctx.document.remove([id])
+	_typed_share(share, "" if new_kind else id)
 
 
 func _amend_pull(d: float) -> void:
@@ -268,15 +270,21 @@ func _amend_pull(d: float) -> void:
 		return
 	state = last_action.before.duplicate(true)
 	var last_op := ctx.document.op(id)
-	var was_fit: bool = str(last_op.get("type", "")) == "fit"
 	# the way the finished pull went (H654): its own distance, or for a fitted end the way the pointer went
 	var went := float(last_op.get("distance", state.get("dist", 0.0)))
-	if not was_fit and not ctx.document.begin_amend(id):
+	var new_kind := _changes_kind(last_op, _typed_way(d, went))
+	if not new_kind and not ctx.document.begin_amend(id):
 		state = {}
 		ctx.ui.show_rejection("Only the last action takes a new distance: pull again to set one")
 		return
-	if was_fit: ctx.document.remove([id])
-	commit_push(_typed_way(d, went), {}, false, 1.0, "" if was_fit else id)
+	if new_kind: ctx.document.remove([id])
+	commit_push(_typed_way(d, went), {}, false, 1.0, "" if new_kind else id)
+
+
+func _changes_kind(op: Dictionary, d: float) -> bool:
+	"""Redoing `op` as a pull of `d` makes another kind of action (a fit, or a separate piece where there was a join or a
+	cut): an ID keeps its kind (the worker's IdRegistry), so the old action goes and a new one takes its place."""
+	return op.type == "fit" or (op.type == "new_board") != _makes_piece(d)
 
 
 func vcb_value() -> String:
@@ -287,6 +295,66 @@ func vcb_value() -> String:
 
 func _separate_now() -> bool:
 	return separate != flip
+
+
+func _on_board() -> String:
+	"""The board whose face, or a drawing on it, is being pulled."""
+	return ctx.model.profile(state.rect).get("on", "") if state.get("rect", "") != "" else state.get("body", "")
+
+
+func _pulls_shape(d: float) -> bool:
+	"""A pull of `d` is a shape's (a drawing, or a hole's floor on its way out past the hole's face), not a whole face's."""
+	return state.get("rect", "") != "" or state.has("region") \
+		or (state.get("hole", 0.0) > 0.0 and d > state.hole + GEOMETRY_TOLERANCE_MM)
+
+
+func _makes_piece(d: float) -> bool:
+	"""A pull of `d` makes a board of its own: off no board, with New board (B) on, or as a separate piece (A61)."""
+	if not _pulls_shape(d): return false
+	if _on_board() == "": return true
+	return d > 0.0 and (ctx.ui.new_board() or (_separate_now() and not _curved_drawing()))
+
+
+func _hole_depth() -> float:
+	"""How far the face just clicked lies down a hole, or 0.0: every edge round it has a wall going up. The hole's face is
+	the top of those walls, with any rounding or chamfer at the mouth. A groove open at an end isn't a hole."""
+	if state.get("rect", "") != "" or state.has("region") or state.get("body", "") == "": return 0.0
+	var n: Vector3 = state.n
+	var at: float = n.dot(state.tris[0])
+	var loop := _boundary_loop(state.tris)
+	var middle := _loop_center(loop)
+	var rim := {}
+	for i in loop.size(): rim[Geo.edge_key(loop[i], loop[(i + 1) % loop.size()])] = true
+	var all := ctx.model.triangles(state.body)
+	var walls := []
+	var walled := {}
+	for i in range(0, all.size(), 3):
+		var up := [n.dot(all[i]) - at, n.dot(all[i + 1]) - at, n.dot(all[i + 2]) - at]
+		if up.max() < GEOMETRY_TOLERANCE_MM or absf(up.min()) > GEOMETRY_TOLERANCE_MM: continue
+		for k in 3:
+			var key := Geo.edge_key(all[i + k], all[i + (k + 1) % 3])
+			if rim.has(key):
+				walled[key] = true
+				walls.append(i)
+	if rim.is_empty() or walled.size() < rim.size(): return 0.0
+	# climb from the walls over what faces the hole, until a face square to the pull
+	var by_edge := {}
+	var turn := signf((state.tris[1] - state.tris[0]).cross(state.tris[2] - state.tris[0]).dot(n))   # the mesh's winding
+	for i in range(0, all.size(), 3):
+		var out := (all[i + 1] - all[i]).cross(all[i + 2] - all[i]).normalized() * turn
+		var level := n * out.dot(n)
+		if level.length() > 0.999 or (out - level).dot(middle - all[i]) <= 0.0: continue
+		for k in 3: by_edge.get_or_add(Geo.edge_key(all[i + k], all[i + (k + 1) % 3]), []).append(i)
+	var seen := {}
+	var top := 0.0
+	while not walls.is_empty():
+		var i: int = walls.pop_back()
+		if seen.has(i): continue
+		seen[i] = true
+		for k in 3:
+			top = maxf(top, n.dot(all[i + k]) - at)
+			walls.append_array(by_edge.get(Geo.edge_key(all[i + k], all[i + (k + 1) % 3]), []))
+	return clean_pointer_distance(top)
 
 
 func _plain_pull() -> bool:
@@ -364,7 +432,7 @@ func tip() -> String:
 	if state.has("edge_fit"):
 		var lbl: String = state.edge_label
 		var conform := bool(state.get("conform", false))
-		var pull: String = (" · " + PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()) if _pulling_off_face() else ""
+		var pull: String = " · " + _pull_words() if _pulling_off_face() else ""
 		if state.get("far_face", false):
 			return "%s · Tab %s%s" % [("Conform to %s far face" if conform else "Keep shape (%s)") % lbl, "Keep shape" if conform else "Conform", pull]
 		var share := "" if state.get("curved", false) else " · /2 halfway"
@@ -373,17 +441,22 @@ func tip() -> String:
 	var snap: String = "to " + state["snap"] if state.get("active", false) and state.get("snap", "") != "" else ""
 	if state.get("active", false) and state.get("unlinked_end", false):
 		snap = (snap + " · " if snap != "" else "") + "not linked: " + state.unlinked
-	if flip and not state.get("active", false):
-		return "Next pull: " + PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
+	if flip and not state.get("active", false): return "Next pull: " + _pull_words()
 	if not _pulling_off_face(): return snap
-	var mode: String = PULL_MODES[1 if _separate_now() else 0] + " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
-	return mode if snap == "" else snap + " · " + mode
+	return _pull_words() if snap == "" else snap + " · " + _pull_words()
+
+
+func _pull_words() -> String:
+	var filling: bool = state.get("active", false) and not _pulls_shape(state.dist)
+	return ("Fills the hole, past it: " if filling else "") + PULL_MODES[1 if _separate_now() else 0] \
+		+ " · ⌥ " + PULL_MODES[0 if _separate_now() else 1].to_lower()
 
 
 func _pulling_off_face() -> bool:
-	"""A shape drawn on a board's face, being pulled out of it, with New board (B) off (A61)."""
+	"""A shape drawn on a board's face, or a hole's floor, being pulled out of it, with New board (B) off (A61)."""
 	if not state.get("active", false) or state.get("dist", 0.0) <= 0 or ctx.ui.new_board(): return false
 	if state.get("rect", "") != "": return ctx.model.profile(state.rect).get("on", "") != "" and not _curved_drawing()
+	if state.get("hole", 0.0) > 0.0: return true
 	return state.has("region") and state.get("body", "") != "" and not _curved_drawing()
 
 
@@ -673,7 +746,7 @@ func _edge_inference(pt: Dictionary, screen: Vector2) -> void:
 	if body == state.body or target.is_empty(): return
 	var source_size := 0.0
 	var on_board := ""
-	if state.has("region"):
+	if state.has("region") or state.get("hole", 0.0) > 0.0:
 		on_board = state.get("body", "")
 		if on_board == "": return
 	elif state.rect != "":
@@ -812,7 +885,7 @@ func _push_prism(d: float) -> PackedVector3Array:
 
 
 func _push_extras(d: float) -> PackedVector3Array:
-	if d > 0.0 and state.get("rect", "") == "" and not state.has("region") \
+	if d > 0.0 and state.get("rect", "") == "" and not state.has("region") and not _makes_piece(d) \
 			and state.get("edge_fit", {}).is_empty():
 		return _fillet_follow_tris(d)
 	return PackedVector3Array()
@@ -912,18 +985,15 @@ func linked_edit_body() -> String:
 	"""Use the pulled board for both the prism and the tip. Inside its row a separate piece is made on every copy too
 	(A73); a free board (B) is one board."""
 	if not state.get("active", false) or absf(state.dist) < GEOMETRY_TOLERANCE_MM: return ""
-	var rect: String = state.get("rect", "")
-	if (rect != "" or state.has("region")) and state.dist > 0 and ctx.ui.new_board():
-		return ""
-	var on: String = ctx.model.profile(rect).get("on", "") if rect != "" else state.get("body", "")
+	if _pulls_shape(state.dist) and state.dist > 0 and ctx.ui.new_board(): return ""
+	var on := _on_board()
 	return "" if ctx.selection.outside_push_scope(on) else on
 
 
 func pulled_body() -> String:
 	"""The board a running pull is on, even from outside its row (H690: the tip says it adds to this board only)."""
 	if not state.get("active", false) or absf(state.dist) < GEOMETRY_TOLERANCE_MM: return ""
-	var rect: String = state.get("rect", "")
-	return ctx.model.profile(rect).get("on", "") if rect != "" else state.get("body", "")
+	return _on_board()
 
 
 func _followers_env() -> Dictionary:
@@ -938,7 +1008,7 @@ func _followers_env() -> Dictionary:
 
 func _push_followers(d: float) -> Dictionary:
 	var bid := String(state.get("body", ""))
-	if bid == "" or state.get("rect", "") != "" or state.has("region"): return {}
+	if bid == "" or state.get("rect", "") != "" or state.has("region") or _makes_piece(d): return {}
 	var env := _followers_env()
 	if ctx.selection.outside_push_scope(bid): env.erase("mirror_links")    # this side of the pair alone
 	return Followers.evaluate_push(bid, state.anchor, state.n, d, env)
@@ -1048,7 +1118,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 	var on := ""
 	var new_id := ""
 	var off_face := false   # a pull off a face: the way it's made starts the next one (I123)
-	if not edge_fit.is_empty() and state["rect"] == "" and not state.has("region") and factor == 1.0 \
+	if not edge_fit.is_empty() and state["rect"] == "" and not state.has("region") and factor == 1.0 and state.get("hole", 0.0) == 0.0 \
 			and not state.get("tie_only", false):
 		on = state["body"]
 		var src := ctx.model.stock_frame(on)
@@ -1089,12 +1159,12 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 				"holes": r.holes.map(func(h): return Array(h).map(array3)), "lines": r.lines,
 				"normal": array3.call(state.n)}
 			if on == "": target.erase("face")
-		var profile_pull: bool = state["rect"] != "" or state.has("region")
+		var profile_pull := _pulls_shape(d)
 		var outside := ctx.selection.outside_push_scope(on)
 		var free_board := profile_pull and d > 0 and ctx.ui.new_board()
 		off_face = profile_pull and on != "" and d > 0 and not free_board and not _curved_drawing()
 		var as_separate: bool = off_face and _separate_now()
-		if profile_pull and (on == "" or free_board or as_separate):
+		if _makes_piece(d):
 			new_id = ctx.document.next_id("b")
 			op = {"type": "new_board", "target": target, "distance": d, "body": new_id}
 			op["ties"] = Ties.op_switches()    # H699 (I125): what it ties to, as the preferences say now

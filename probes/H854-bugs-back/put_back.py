@@ -76,6 +76,7 @@ BACK = {
     "stray_key_doesnt_drop_a_waiting_cut": "fb53319a",
     "a_click_finishes_where_it_is": "8b66c836",
     "guide_copies_undo_as_one": ("viewport/model_history_tree.gd", """(group != "" and group_of(parent) == group)""", "false"),
+    "a_holes_floor_pulls_as_the_chip_says": ("viewport/tools/push_tool.gd", """state["hole"] = _hole_depth()""", """state["hole"] = 0.0"""),
 }
 
 

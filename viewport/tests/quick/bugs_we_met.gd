@@ -14,7 +14,8 @@ var m: Main:
 
 const CHECKS := ["failed_merge_lets_work_go_on", "hide_says_so_while_freecad_works", "hide_says_so_after_freecad_answers",
 	"refused_pull_leaves_a_moved_drawing_in_place", "undone_pull_leaves_one_fill", "pull_of_a_refused_drawing_ends",
-	"stray_key_doesnt_drop_a_waiting_cut", "a_click_finishes_where_it_is", "guide_copies_undo_as_one"]
+	"stray_key_doesnt_drop_a_waiting_cut", "a_click_finishes_where_it_is", "guide_copies_undo_as_one",
+	"a_holes_floor_pulls_as_the_chip_says"]
 
 
 func run() -> void:
@@ -170,3 +171,29 @@ func guide_copies_undo_as_one() -> void:
 	m.undo()
 	harness._ok("H732: one Undo takes back all five", made == 5 and guides.call() == 0, [made, guides.call()])
 	await harness._wait_confirm()
+
+
+func a_holes_floor_pulls_as_the_chip_says() -> void:
+	"""H863: a peg pulled up from a hole's floor joined the board while the chip said "Separate piece"."""
+	var id := harness.id("b1")
+	var whole := 120.0 * 120 * 24
+	var hole := PI * 64 * 14
+	for c in [["separate", 114, 2, whole - hole], ["join", 114, 1, whole + PI * 64 * 100], ["separate", 14, 1, whole], ["join", 14, 1, whole]]:
+		await _start(harness._plank(1, Vector3.ZERO, Vector3(120, 120, 24)) + [
+			{"id": "c1", "type": "circle", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [60, 60, 24]}}, "radius": 8},
+			{"id": "cut1", "type": "push_pull", "target": {"rect": "c1"}, "distance": -14}])
+		await harness._view(Vector3(60, 60, 24), 0, -80, 0.5)
+		await harness._tool("push")
+		m.tools["push"].set_variant(c[0])
+		await m.get_tree().physics_frame
+		await harness._click_at(Vector3(60, 60, 10))
+		await harness._type("%d\n" % c[1])
+		await harness._wait_confirm()
+		var got := harness._bodies()
+		harness._ok("H863: a hole's floor pulled %d, chip on %s" % [c[1], c[0]], got.size() == c[2]
+			and absf(got[id].volume_mm3 - c[3]) < 1.0, [m.doc.ops.back(), got.values().map(func(b): return [b.id, b.world_bbox, b.volume_mm3])])
+		if c[2] == 2 and got.size() == 2:
+			var peg: String = m.doc.ops.back().body
+			harness._ok("H863: the peg stands on the hole's floor and follows the board", harness._bbox(peg) == [52.0, 52.0, 10.0, 68.0, 68.0, 124.0]
+				and got[peg].get("support") == id, got[peg])
+	m.tools["push"].set_variant("separate")

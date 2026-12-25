@@ -110,6 +110,7 @@ func run() -> void:
 	m.doc.test_delay_ms = 0
 
 	await _pocket_floor_tie()
+	await _hole_floor()
 	await _linked_pull()
 	await _tape_in_a_pull()
 	await _linked_share()
@@ -162,6 +163,60 @@ func _draft_vertices(id: String) -> PackedVector3Array:
 	if root == null or root.get_child_count() == 0: return PackedVector3Array()
 	var surface := root.get_child(0) as MeshInstance3D
 	return surface.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+
+
+func _hole_floor() -> void:
+	"""H863 (A61): a hole's floor pulled out fills the hole up to its face, chamfered mouth and all; past it the choice on
+	the chip holds, ⌥ flips it, and a length retyped across the face changes one into the other. A groove open at its ends
+	is no hole."""
+	var id := harness.id("b1")
+	var push = m.tools["push"]
+	var edge := func(a: Array, b: Array) -> Dictionary: return {"body": "b1", "a": a, "b": b}
+	await harness._fresh("hole_floor", harness._plank(1, Vector3.ZERO, Vector3(200, 120, 24)) + [
+		{"id": "h1", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [40, 40, 24]}}, "size": [40, 40]},
+		{"id": "cut1", "type": "push_pull", "target": {"rect": "h1"}, "distance": -14},
+		{"id": "ch1", "type": "chamfer", "kind": "equal", "size": 3, "targets": [edge.call([40, 40, 24], [80, 40, 24]),
+			edge.call([80, 40, 24], [80, 80, 24]), edge.call([80, 80, 24], [40, 80, 24]), edge.call([40, 80, 24], [40, 40, 24])]},
+		{"id": "g1", "type": "rect", "plane": {"on": {"body": "b1", "normal": [0, 0, 1], "point": [120, 0, 24]}}, "size": [30, 120]},
+		{"id": "cut2", "type": "push_pull", "target": {"rect": "g1"}, "distance": -8}])
+	await harness._view(Vector3(90, 60, 24), 0, -75, 0.7)
+	await harness._tool("push")
+	await m.get_tree().physics_frame
+	await harness._click_at(Vector3(135, 60, 16))
+	harness._ok("a groove's floor isn't a hole's", push.state.get("hole", -1.0) == 0.0, push.state.get("hole"))
+	await harness._key(KEY_ESCAPE)
+	await harness._click_at(Vector3(60, 60, 10))
+	harness._ok("a chamfered hole is as deep as its face", is_equal_approx(push.state.get("hole", 0.0), 14.0), push.state.get("hole"))
+	push.state.dist = 6.0
+	var filling: String = push.tip()
+	push.state.dist = 30.0
+	var past: String = push.tip()
+	harness._ok("the tip says what the pull does", filling == "Fills the hole, past it: Separate piece · ⌥ join into one solid"
+		and past == "Separate piece · ⌥ join into one solid", [filling, past])
+	var before: float = harness._bodies()[id].volume_mm3
+	await harness._type("50\n")
+	await harness._wait_confirm()
+	var piece: Dictionary = m.doc.ops.back()
+	harness._ok("past the face it is a separate piece on the floor", piece.type == "new_board" and is_equal_approx(harness._bodies()[id].volume_mm3, before)
+		and harness._bbox(piece.body) == [40.0, 40.0, 10.0, 80.0, 80.0, 60.0], [piece, harness._bbox(piece.get("body", ""))])
+	await harness._type("10\n")
+	await harness._wait_confirm()
+	var fill: Dictionary = m.doc.ops.back()
+	harness._ok("retyped short of the face it fills the hole instead", fill.type != "new_board" and fill.id != piece.id and m.status.label.text.find("refused") < 0
+		and harness._bodies().size() == 1 and absf(harness._bodies()[id].volume_mm3 - before - 1600 * 10) < 1.0, [fill, harness._bodies()[id].volume_mm3, before])
+	await harness._type("50\n")
+	await harness._wait_confirm()
+	harness._ok("and past it again it is a separate piece again", m.doc.ops.back().type == "new_board" and harness._bodies().size() == 2, m.doc.ops.back())
+	m.undo()
+	await harness._wait_confirm()
+	harness._ok("one Undo takes it away", harness._bodies().size() == 1 and is_equal_approx(harness._bodies()[id].volume_mm3, before), harness._bodies()[id].volume_mm3)
+	await harness._click_at(Vector3(60, 60, 10))
+	await harness._drag_to(Vector3(60, 60, 60), 3)
+	await harness._key(KEY_ALT)
+	await harness._type("50\n")
+	await harness._wait_confirm()
+	harness._ok("⌥ joins it", m.doc.ops.back().type != "new_board" and harness._bodies().size() == 1 and harness._bbox(id)[5] == 60.0, [m.doc.ops.back(), harness._bbox(id)])
+	push.set_variant("separate")
 
 
 func _pocket_floor_tie() -> void:
