@@ -545,6 +545,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T599 | What the cloud review of the shapes code found (24 Dec): a Cut made in FreeCAD stops mo... | On the board (H835) |
 | T601 | What the cloud review of saving, undo and links found (25 Dec): FreeCAD's changes merge... | On the board (H839) |
 | T602 | The merge test worth its minutes: the smallest set of tests that catches 80 to 90% of t... | On the board (H840) |
+| T605 | Sphere: its own button beside Circle, built as a spun half circle so Revolve can follow... | On the board (H845) |
 
 ## Tunables
 
