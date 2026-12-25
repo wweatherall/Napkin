@@ -1,6 +1,7 @@
 # The follower: one idea for "this follows that"
 
-H818 (T588), 2026-12-24, Claude (Opus). A design: no app code is changed.
+H818 (T588), 2026-12-24, Claude (Opus). A design: no app code is changed. Step 0 is built (H825); "today" below is
+the app before it, and what H825 found is marked.
 The first part is for William. The rest is for the builders.
 
 ---
@@ -21,7 +22,7 @@ Napkin already does this seven ways: ends fitted or tied to a face, pulls and cu
 
 - **On the board:** the teal chains, as now, only on the board you pick or hover. Moulding stops get one too; today they have none.
 - **In Properties:** a new list, **Follows**. One line for each thing: which part, what it follows, and Untie. Under it, **Followed by**: what will move if you change this board. Today the panel shows some links as a blue chip, some in teal, and this rail's not at all.
-- **Untie** stops the following. Nothing moves; the board keeps the size and place it has. It works the same on every line. Today the right-click menu offers it for fits, pulls and tapes, and then refuses: "isn't tied to anything".
+- **Untie** stops the following. Nothing moves; the board keeps the size and place it has. It works the same on every line. (Since H825 it does, from the right-click menu. Before, the menu offered it for fits, pulls and tapes, and then refused: "isn't tied to anything".)
 
 ## What happens when the stile changes
 
@@ -80,7 +81,7 @@ After motions say where to look, the end is set exactly on the face found there,
 ```
 id        the id today's lists use ("fit:P:0:1", "tie:R:0:-1", "pocket:...", "tape:...", "trim:...", "attach:...")
 who       board, step (0 = its placement), and which side of that step
-does      carry (the whole thing moves) | end (one end or size moves) | cut (cut again)
+does      carry (the whole thing moves) | end (one end or size moves) | cut (cut again) | paused (nothing, for now)
 follows   one target, or two for a tape: board + face {normal, point}, or board + point, or the whole board
 rule      mode (butt, slice, full reach), share (÷2), offset
 made      the switches it was made under (I125), and how
@@ -163,11 +164,23 @@ Send the record: today's fields, plus `does`, `part` ("Left end"), `share`, `hel
 - the window drafts every `carry` and `end` itself; for a `cut` it keeps the old cut until FreeCAD answers;
 - Properties, the chains and the Untie menu all read this one list.
 
-**Room for H817's table** (why moved drafts disagree with FreeCAD). My own reading of the log's 31 moves: 12 are one board on 22 December, a guessed tie FreeCAD never made, fixed by H793; 6 are a loose box round a curve; 4 are from before drafts stretched fitted ends; 4 are 0.05 mm on curves; **5 are unexplained** (rows 14, 17, 19, 21, 23). None is shown to be a kind the window didn't know. So don't expect this list to fix the log's moves until H817 says which it would.
+**What H817 found** (why moved drafts disagreed with FreeCAD; its full table is in its Response). Of the log's 31 moves,
+29 are right on main now and 2 are still wrong. Neither is a link the window can't see. In both the window sees it and
+applies a rule of its own that isn't FreeCAD's.
 
 | Mismatch | Cause (H817) | Does the one list fix it? |
 |---|---|---|
-| | | |
+| Row 14: b14, fitted to b4, out 344.75 when b4 moves | the fit is square to its face, so FreeCAD pauses it; the window stretches it | yes, if the list says the fit is paused |
+| Row 23: b16 out 540.6 when b1 moves | b16 is a copy of a piece pulled on every copy of a row; FreeCAD carries it whole, the window stretches it | yes, if the list says `carry` for it |
+| Rows 9-12, 15-21, 26-37 (23 moves) | a fit, a ride with a fit, board ties and copies the window has since learned; a curved top read from triangles | already fixed (H369, H638, H790, H793) |
+| Rows 2-8 | FreeCAD's loose box round a fillet | already fixed (H331); not about following |
+| Rows 13, 39 (not moves) | the draft's box is read from triangles, not the exact curve | no: arithmetic |
+| Rows 24, 25 (a resize), 38 (a push) | not replayed; 24 and 25 are likely board ties | perhaps |
+
+**Does it change the plan?** Not the steps or their order. It adds one thing to step 2: `does` has to be what FreeCAD will
+do *now*, not what the kind usually does. So the record gets a fourth value, `paused`, and a copy that rides whole says
+`carry` even when the piece it copies is fitted. The window then drafts from `does` and keeps no rule of its own; step 2
+ships with rows 14 and 23 as checks. It also makes the case for the list stronger than the review's reason did.
 
 ## The followed one first
 
@@ -205,9 +218,10 @@ The count matters less than this: **a new kind today needs its own finder, loop 
 
 Each ships alone.
 
-**0. Fix and pin.** Small.
+**0. Fix and pin.** Small. Done (H825): `worker/test_followers.py` has every case below, the wrong ones as `known_wrong`,
+which fails when the answer changes.
 - Untie works on every kind the menu offers; every entry has a label; stops are in the list.
-- The four rounds say so when they run out.
+- The four rounds say so when they run out (H817 did it).
 - Turn `awkward.py` and `finders.py` into worker tests of today's answers, with the wrong ones marked as known wrong.
 
 **1. One finder.** Needs William's choice 1. Move one kind at a time: board ties, then face ties, stops, riders, fits last (they have the most tests to satisfy).
@@ -244,13 +258,18 @@ I recommend 0, 1 and 2 now, and deciding on 3 when 2 has shipped.
 | 10 | Tied rail copied twice up the stile | copying makes the *original* let go of both stiles (they crumble), against I26b: `tie_frame` can't read a board that has become a link | copies share one definition, so one record serves all while every copy's end is on the same plane; when they stop agreeing, let go |
 | 11 | Undo after a rip | right | the same. Records live on FreeCAD's objects, so its undo brings them back; "before" is read afresh each action |
 | 12 | A refused action | right: nothing changes | the same. Letting go happens inside the transaction, so a refusal takes that back too |
-| 13 | Stile turned a quarter on its own | rail lets go | the same; the finder says "turned", the square end lets go |
+| 13 | Stile turned a quarter on its own | tied rail lets go. A fitted one: the turn is refused (H370, on purpose). A pull tied to it keeps its tie to a face that no longer meets it (H825) | the same; the finder says "turned", the square end lets go |
 | 14 | Stile and rail turned together | right | the same: both carried by one motion |
 | 15 | Stile and its neighbour moved in one pick | right | the same: the rail gets one motion from each end |
 | 16 | A trim takes the edge the rail stands on | rail follows | follows, if it went back evenly (choice 1); else lets go |
 | 17 | A groove right across the stile, through the face the rail ends on | right: stays | the same: rule 2 asks for *a* face on that plane, and I40 ties to the whole plane |
-| 18 | The stile is made unique, or rebuilt as another object | not run | no step to compare, so the old plane in the world is what's expected; the prototype does this |
-| 19 | The followed edge is rounded over completely | not run | the flat is gone, so let go. A small round leaves the flat, so stay |
+| 18 | The stile is made unique, or rebuilt as another object | made unique: right, the rail still follows (H825). Rebuilt: not run, only Trims from before H784 do it | no step to compare, so the old plane in the world is what's expected; the prototype does this |
+| 19 | The followed edge is rounded over completely | a round that takes the whole face is refused; a chamfer that does (kind `point`) leaves the rail tied to a face that is gone (H825, below). A small round: right, stays | the flat is gone, so let go. A small round leaves the flat, so stay |
+
+**Case 19's fault (H825).** `refresh_board_ties` skips a board when nothing its ties read has changed, and `_tie_key`
+judges the target by its place, its box and its *number* of faces. That chamfer takes one face and adds one inside the
+same box, so the tie isn't looked at until something else changes, or until the file is reopened and edited. Step 1
+should key on the faces themselves, or drop the skip if the one finder is quick enough.
 
 **Where I'm least sure:** case 10 (rows need their own look before step 2), step 3's recompute count, and FreeCAD's answer to a pinwheel of expressions.
 
@@ -275,5 +294,5 @@ I recommend 0, 1 and 2 now, and deciding on 3 when 2 has shipped.
 | Three loop checks | Four, counting trims' own; none sees every kind |
 | A fit may lag behind a tape | Not in the case I ran. A *board tie* does |
 | The window works out relations from boxes | Only for ties about to be made. It drops most kinds FreeCAD sends |
-| Unknown kinds explain the drafts that disagree | Not shown by the log; H817 decides |
+| Unknown kinds explain the drafts that disagree | No (H817): the two still wrong are links the window sees and applies its own rule to |
 | A fit can't take ÷2 | True (`can_share=False`). The record has room for it; add it when William asks |

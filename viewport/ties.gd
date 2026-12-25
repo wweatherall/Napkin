@@ -554,6 +554,7 @@ func no_move_tie(board: String) -> Dictionary:
 	while not pending.is_empty():
 		var at: String = pending.pop_back()
 		for t in all:
+			if String(t.get("kind", "")) == "stop": continue      # moulding that ends at a board doesn't hold its own board
 			var b := String(t.get("board", ""))
 			if String(t.get("target_board", "")) == at and b != board and not out.has(b):
 				out[b] = true

@@ -166,8 +166,25 @@ class PushActions:
             base = sk.Placement.Base
         return base + sd * depth
 
+    @staticmethod
+    def _pull_tie_id(bid, feat):
+        return f"pocket:{bid}:{getattr(feat, 'SSOp', '') or feat.Name}"
+
+    def untie_pulls(self, bid, which=""):
+        """Untie on a pull or cut that ends on a face or another cut's floor: its Length stays as it is, a plain
+        number. Whether any did."""
+        ids = {t["id"] for t in self.pocket_ties() if t["board"] == bid and which in ("", t["id"])}
+        if not ids:
+            return False
+        import plane_fit
+        for feat in plane_fit._def(self.body(bid))[0].Group:
+            if (getattr(feat, "SSTiedBoard", "") or getattr(feat, "SSTiedTo", "")) and self._pull_tie_id(bid, feat) in ids:
+                self.break_length_link(feat, feat.Length.Value)
+        return True
+
     def pocket_ties(self):
-        """All live pocket-floor and face-following blind-pocket ties in world coordinates (H343, T63)."""
+        """All live pocket-floor and face-following blind-pocket ties in world coordinates (H343, T63). `part` is the
+        pull or cut that follows, by its name in FreeCAD."""
         import plane_fit
         bodies = self.bodies()
         out = []
@@ -190,7 +207,6 @@ class PushActions:
                 floor_local = self._pd_pocket_floor_center(sk, sd, pock.Length.Value)
                 world_pt = placement.multVec(floor_local)
                 world_n = unit(placement.Rotation.multVec(sd if is_pad else -sd))
-                tie_key = getattr(pock, "SSOp", "") or pock.Name
                 if tied_board:
                     source_id = getattr(pock, "SSTieSource", "") or ""
                     if source_id and source_id != bid:
@@ -205,9 +221,11 @@ class PushActions:
                     t_pt, t_n = t_plane
                     t_pt = world_pt - t_n * (world_pt - t_pt).dot(t_n)
                     out.append({
-                        "id": f"pocket:{bid}:{tie_key}",
+                        "id": self._pull_tie_id(bid, pock),
                         "kind": "pad_face" if is_pad else "pocket_face",
                         "board": bid,
+                        "label": target.Label,
+                        "part": pock.Label,
                         "point": r3(world_pt),
                         "normal": r3(world_n),
                         "target_board": tied_board,
@@ -229,9 +247,11 @@ class PushActions:
                     t_pt = placement.multVec(t_local)
                     t_n = unit(placement.Rotation.multVec(-fsd))
                     out.append({
-                        "id": f"pocket:{bid}:{tie_key}",
+                        "id": self._pull_tie_id(bid, pock),
                         "kind": "pocket_floor",
                         "board": bid,
+                        "label": f"the floor of {floor.Label}",
+                        "part": pock.Label,
                         "point": r3(world_pt),
                         "normal": r3(world_n),
                         "target_board": bid,
@@ -430,7 +450,7 @@ class PushActions:
         piece.AttachmentOffset = piece.getGlobalPlacement().inverse().multiply(pose)
 
     def op_untie(self, op):
-        """Untie (H699): the board keeps its size and place, and stops following the board it was tied to."""
+        """Untie (H699): the board keeps its size and place, and stops following what it was tied to, of any kind."""
         import plane_fit
         board = self.body(op["body"])
         if not plane_fit.untie(self, board, op.get("tie", "")):

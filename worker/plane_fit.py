@@ -820,11 +820,7 @@ def refit_changed(model, before):
                     update(model, src, tip, reference)
                 except ValueError as exc:
                     # H714 (I77, I125): a fit that can't reach its face lets go, keeps its shape, and the edit goes on
-                    freeze_native_fit(tip)
-                    tip.SSTargetId = ''
-                    tip.SSFitResult = 'Detached · shape kept'
-                    if hasattr(tip, 'SSSourceBodyId'):
-                        tip.SSSourceBodyId = ''
+                    let_go_of_fit(tip)
                     model.add_status_note(f"{src.Label}'s end let go of {target.Label if target is not None else 'its face'}")
                 affected.update(fam)
                 changed.extend(fam)
@@ -902,6 +898,15 @@ def freeze_native_fit(tip):
     if datum is not None:
         for axis in 'xyz':
             datum.setExpression(f'Placement.Base.{axis}', None)
+
+
+def let_go_of_fit(tip):
+    """A fit stops following its face and keeps the shape it has (I77, H714, Untie)."""
+    freeze_native_fit(tip)
+    tip.SSTargetId = ''
+    tip.SSFitResult = 'Detached · shape kept'
+    if hasattr(tip, 'SSSourceBodyId'):
+        tip.SSSourceBodyId = ''
 
 
 def _plane_motion(board, target, plane):
@@ -1344,6 +1349,10 @@ def _r3(v):
     return [round(float(v.x), 6) + 0.0, round(float(v.y), 6) + 0.0, round(float(v.z), 6) + 0.0]
 
 
+def fit_id(bid, tip):
+    return f"fit:{bid}:{int(getattr(tip, 'SSAxis', -1))}:{1 if getattr(tip, 'SSReverse', False) else 0}"
+
+
 def live_ties(model):
     """All live plane-fit and face-following Pad ties in world coordinates (H343, T63)."""
     bodies = model.bodies()
@@ -1385,15 +1394,14 @@ def live_ties(model):
             t_n = V(t_n)
             t_n.normalize()
         joint_on_target = center - t_n * (center - t_pt).dot(t_n)
-        axis = int(getattr(tip, 'SSAxis', -1))
-        rev = 1 if getattr(tip, 'SSReverse', False) else 0
         has_len_expr = tip.TypeId == 'PartDesign::Pad' and any(
             p.lstrip('.') == 'Length' for p, _ in getattr(tip, 'ExpressionEngine', ())
         )
         out.append({
-            'id': f'fit:{bid}:{axis}:{rev}',
+            'id': fit_id(bid, tip),
             'kind': 'pad' if has_len_expr else 'fit',
             'board': bid,
+            'label': target.Label,
             'point': _r3(center),
             'normal': _r3(n),
             'target_board': target_id,
@@ -1412,11 +1420,7 @@ def push_fitted_end(model, board, normal, point, distance):
     dfn, _ = _def(board)
     tip = dfn.Tip
     if tip.SSMode == 1:
-        freeze_native_fit(tip)
-        tip.SSTargetId = ''
-        tip.SSFitResult = 'Detached · shape kept'
-        if hasattr(tip, 'SSSourceBodyId'):
-            tip.SSSourceBodyId = ''
+        let_go_of_fit(tip)
         return False
     local = tip.SSFitCorners
     _restore(model, board, (local[4] - local[0]).Length)
@@ -2077,7 +2081,20 @@ def keep_cutter(model, cut):
 
 
 def untie(model, board, which=''):
-    """Take one tie (or every tie) off `board`, keeping its size and place; returns whether anything let go."""
+    """Take one link (by its live tie id), or every one, off `board`, whatever its kind: the board keeps its size and
+    place and stops following. Returns whether anything let go."""
+    bodies = model.bodies()
+    fits = [tip for tip, _, src, _ in _active_tips(model, bodies)
+            if getattr(src, 'BodyId', '') == board.BodyId and which in ('', fit_id(board.BodyId, tip))]
+    for tip in fits:
+        let_go_of_fit(tip)
+    kinds = [untie_board(model, board, which)] + [
+        let_go(board.BodyId, which) for let_go in (model.untie_pulls, model.untie_stops, model.untie_tapes)]
+    return bool(fits) or any(kinds)
+
+
+def untie_board(model, board, which=''):
+    """`untie` for what `board_ties` lists: the board's own ties, the face it was drawn on, and Trims."""
     let_go = False
     data = _tie_data(board)
     keep = [t for t in data['ties'] if which and tie_id(board, t) != which]
@@ -2184,7 +2201,7 @@ def settle_outside_ties(model):
             try:
                 changed += [board.BodyId] if _refresh_one(model, board)[0] else []
             except FitRefusal:
-                untie(model, board)
+                untie_board(model, board)
     model.doc.recompute()
     changed += model.refresh_face_ties()
     model.doc.recompute()

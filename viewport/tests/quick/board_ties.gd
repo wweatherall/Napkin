@@ -65,6 +65,34 @@ func _chains() -> void:
 	m.sel.set_selection([])
 
 
+func _any_kind(stile: String, rail: String) -> void:
+	"""H825: a moulding's stop is in the list, by the board's name, and Untie takes it off and moves nothing."""
+	m.doc.add_op("chamfer", {"targets": [{"body": stile, "a": [50.0, 0.0, 40.0], "b": [50.0, 1000.0, 40.0]}], "size": 5.0,
+		"stop_start_face": {"body": rail, "normal": [0.0, 1.0, 0.0], "point": [300.0, 200.0, 20.0]}})
+	await harness._wait_wave()
+	var items: Array = m.menus.untie_items(stile)
+	harness._ok("a moulding's stop is in the right-click menu, by the name of the board it stops at", items.size() == 1
+		and items[0].label == "Untie from %s" % m.menus.Document.board_name(rail) and not String(items[0].label).contains(rail), items)
+	harness._ok("a stop doesn't count as its board following the other (Move's tie guess, as FreeCAD's)",
+		not m.pres.ties.no_move_tie(rail).has(stile), m.pres.ties.no_move_tie(rail))
+	if items.is_empty(): return
+	var before := _solid(stile)
+	m.menus.untie(items[0])
+	await harness._wait_wave()
+	harness._ok("Untie takes the stop off and the moulding stays as it is", m.doc.ops.back().type == "untie"
+		and m.menus.untie_items(stile).is_empty() and before > 0.0 and _solid(stile) == before, [before, _solid(stile)])
+	var two := [{"kind": "tape", "part": "Width"}, {"kind": "stop", "part": "Stopped fillet 5 mm", "normal": [0, 1, 0]},
+		{"kind": "fit", "normal": [1, 0, 0]}]
+	harness._ok("two links to one thing say which part each holds", two.map(m.menus._tie_part)
+		== ["Width", "Stopped fillet 5 mm, back end", "right end"], two.map(m.menus._tie_part))
+
+
+func _solid(bid: String) -> float:
+	for b in m.sel.shown_boards:
+		if b.get("id", "") == bid: return float(b.get("volume_mm3", 0.0))
+	return 0.0
+
+
 func run() -> void:
 	# Stile L at x 0..100, stile R at x 600..700, 50 lower so the rail's corner meets only stile L's corner.
 	await harness._fresh("board_ties",
@@ -135,6 +163,7 @@ func run() -> void:
 		and _pairs(m.pres.ties.live_ties(), rail) == ["fit>%s" % b1, "fit>%s" % b2], _pairs(m.pres.ties.live_ties(), rail))
 
 	_chains()
+	await _any_kind(b1, rail)
 
 	# The switches are live preferences; a check puts back only what it changed (P113).
 	m._apply_preferences({"ties": {"between_faces": false, "corner": false}})

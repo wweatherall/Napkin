@@ -1089,21 +1089,27 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 
 
 func untie_items(body: String) -> Array:
-	"""H699: one "Untie from <board>" per tie of `body` (the end named when one board holds it by two ties)."""
+	"""H699: one "Untie from <what>" per tie of `body`, whatever its kind (which one, when two follow the same thing)."""
 	var ties: Array = []
 	if body != "" and _presenter != null:
 		for t in _presenter.ties.live_ties():
 			if String(t.get("board", "")) == body: ties.append(t)
+	var named := func(t: Dictionary) -> String: return String(t.get("label", Document.board_name(String(t.get("target_board", "")))))
 	var count := {}
-	for t in ties: count[t.get("label", "")] = int(count.get(t.get("label", ""), 0)) + 1
+	for t in ties: count[named.call(t)] = int(count.get(named.call(t), 0)) + 1
 	var out: Array = []
 	for t in ties:
-		var label := "Untie from %s" % String(t.get("label", t.get("target_board", "")))
-		if int(count[t.get("label", "")]) > 1:
-			label += " (%s)" % {"corner": "corner", "drawn_on_face": "face", "trim_follows_cutter": "cut"}.get(
-				String(t.get("how", "")), _end_name(t.get("normal", [0, 0, 0])))
+		var label := "Untie from %s" % named.call(t)
+		if int(count[named.call(t)]) > 1: label += " (%s)" % _tie_part(t)
 		out.append({"label": label, "body": body, "tie": String(t.get("id", ""))})
 	return out
+
+
+static func _tie_part(t: Dictionary) -> String:
+	"""Which part of the board a tie holds."""
+	var end := _end_name(t.get("normal", [0, 0, 0]))
+	if t.has("part"): return "%s, %s" % [t.part, end] if t.get("kind", "") == "stop" else String(t.part)
+	return {"corner": "corner", "drawn_on_face": "face", "trim_follows_cutter": "cut"}.get(String(t.get("how", "")), end)
 
 
 static func _end_name(n: Array) -> String:
@@ -1123,7 +1129,7 @@ func _add_untie_items(body: String) -> void:
 		return
 	for i in view_unties.size():
 		view_menu.add_item(view_unties[i].label, VIEW_UNTIE_ID + i)
-		view_menu.set_item_tooltip(view_menu.item_count - 1, "Keep its size and place, and stop following that board")
+		view_menu.set_item_tooltip(view_menu.item_count - 1, "Keep its size and place, and stop following")
 
 
 func untie(item: Dictionary) -> void:

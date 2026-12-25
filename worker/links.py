@@ -1118,11 +1118,35 @@ class LinkActions:
                 continue
             span = b - a
             normal = unit(span) if span.Length > 1e-9 else V(0, 0, 1)
-            out.append({"id": f"tape:{link.SSOwner}:{link.Name}", "kind": "tape", "board": link.SSOwner,
+            out.append({"id": self._tape_tie_id(link), "kind": "tape", "board": link.SSOwner,
+                        "label": f"the tape, {self._tape_label(link)}", "part": self._tape_part(link),
                         "point": r3((a + b) * 0.5), "normal": r3(normal),
                         "target_board": b_end.get("body", "") or a_end.get("body", ""),
                         "target_face": {"point": r3(b), "normal": r3(normal)}})
         return out
+
+    def untie_tapes(self, bid, which=""):
+        """Untie on a value a tape sets: it keeps the number it reads now. Whether any did."""
+        links = [link for link in self.tape_links() if link.SSOwner == bid and which in ("", self._tape_tie_id(link))]
+        for link in links:
+            self.unlink_tape(link)
+        return bool(links)
+
+    @staticmethod
+    def _tape_tie_id(link):
+        return f"tape:{link.SSOwner}:{link.Name}"
+
+    def _tape_label(self, link):
+        """The boards a tape runs between, by name."""
+        bodies = self.bodies()
+        ends = [bodies.get(end.get("body", "")) for end in self._tape_ends(link)]
+        return " to ".join(board.Label if board is not None else "a point" for board in ends)
+
+    @staticmethod
+    def _tape_part(link):
+        """The value a tape sets, in words: `Width`, `X position`."""
+        name = link.SSPath.split(".")[-1]
+        return f"{name.upper()} position" if name in ("x", "y", "z") else name
 
     def tape_summary(self, objects):
         """What Properties shows for each tape-linked value of `objects` (the cells it draws itself, like a
@@ -1131,11 +1155,6 @@ class LinkActions:
         return [self.tape_cell(link) for link in self.tape_links() if link.SSTarget in names]
 
     def tape_cell(self, link):
-        bodies = self.bodies()
-        labels = []
-        for end in self._tape_ends(link):
-            board = bodies.get(end.get("body", ""))
-            labels.append(board.Label if board is not None else "a point")
         factor = float(link.Share)
         points = [self.tape_point(end) for end in self._tape_ends(link)]
         ends = [[round(float(pt.x), 6) + 0.0, round(float(pt.y), 6) + 0.0, round(float(pt.z), 6) + 0.0] for pt in points] if all(pt is not None for pt in points) else []
@@ -1145,7 +1164,7 @@ class LinkActions:
             if along is not None:
                 n = unit(V(along))
                 face = dict(point=ends[1], normal=[round(float(n.x), 6) + 0.0, round(float(n.y), 6) + 0.0, round(float(n.z), 6) + 0.0])
-        return dict(kind="tape", ends=ends, face_lit=face, object=link.SSTarget, property=link.SSPath, label=" to ".join(labels), face="tape",
+        return dict(kind="tape", ends=ends, face_lit=face, object=link.SSTarget, property=link.SSPath, label=self._tape_label(link), face="tape",
                     factor=factor, divisor=round(1.0 / factor, 9), distance_mm=float(link.Distance.Value),
                     can_share=True, reference=link.Name)
 

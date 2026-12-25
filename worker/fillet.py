@@ -1327,13 +1327,86 @@ class FilletActions:
         pocket.SSStopEdgeLength = length
         self.add_edited(changed, pocket.SSStopSource, body, source)
 
+    STOP_FACES = ("SSStopStartFace", "SSStopEndFace")
+    MITRE_KEPT = "kept"      # SSMitre of a corner whose stop was untied: a plain shape that follows nothing
+
+    def _tied_stops(self):
+        return [p for p in self.doc.findObjects(Type="PartDesign::Pocket")
+                if getattr(p, "SSStopped", False) and (p.SSStopStartFace or p.SSStopEndFace)]
+
+    def _live_mitres(self):
+        return {m.SSMitre: m for m in self.doc.findObjects(Type="PartDesign::Boolean")
+                if getattr(m, "SSMitre", "") not in ("", self.MITRE_KEPT)}
+
+    def stop_ties(self):
+        """Each end of a stopped cut that stops at a board's face, in the window's tie shape (`plane_fit.live_ties`)."""
+        pockets = self._tied_stops()
+        if not pockets:
+            return []
+        import plane_fit
+        boards, out = self.bodies(), []
+        r3 = plane_fit._r3
+        for pocket in pockets:
+            source = boards.get(pocket.SSStopSource)
+            if source is None:
+                continue
+            frame = self.edit_frame(source)[1]
+            for side, prop in enumerate(self.STOP_FACES):
+                ref = json.loads(getattr(pocket, prop) or "{}")
+                target = boards.get(ref.get("body"))
+                if target is None:
+                    continue
+                distance = pocket.SSStopEnd if side else pocket.SSStopStart
+                point, normal = plane_fit._frame_to_world(
+                    frame, pocket.SSStopOrigin + pocket.SSStopDirection * distance, pocket.SSStopDirection * (1 if side else -1))
+                _, facing = plane_fit._frame_to_world(plane_fit._target_frame(target), vec(ref["point"]), vec(ref["normal"]))
+                out.append({"id": self._stop_tie_id(pocket, side), "kind": "stop", "board": pocket.SSStopSource,
+                            "label": target.Label, "part": pocket.Label, "point": r3(point), "normal": r3(normal),
+                            "target_board": target.BodyId, "target_face": {"point": r3(point), "normal": r3(facing)}})
+        return out
+
+    @staticmethod
+    def _stop_tie_id(pocket, side):
+        return f"stop:{pocket.SSStopSource}:{pocket.Name}:{'end' if side else 'start'}"
+
+    def untie_stops(self, bid, which=""):
+        """Untie on a cut's stop: it ends where it ends now. A corner it was mitred at keeps its shape too, on whichever
+        board has it. Whether any did."""
+        let_go = [(pocket, prop) for pocket in self._tied_stops() if pocket.SSStopSource == bid
+                  for side, prop in enumerate(self.STOP_FACES)
+                  if getattr(pocket, prop) and which in ("", self._stop_tie_id(pocket, side))]
+        if not let_go:
+            return False
+        for pocket, prop in let_go:
+            setattr(pocket, prop, "")
+        mitres = self._live_mitres()
+        if mitres:
+            still = {corner[0] for corner in self._mitred_corners(self._tied_stops(), self.bodies())}
+            for key, cut in mitres.items():
+                if key not in still:
+                    self._keep_mitre(cut)
+        return True
+
+    def _keep_mitre(self, cut):
+        """A mitred corner stops following its two cuts: what it takes off now, as a plain solid."""
+        link = cut.Group[0]
+        common = link.LinkedObject
+        tools = [common.Base, common.Tool]
+        kept = self.doc.addObject("Part::Feature", "KeptMitre")
+        kept.Shape = common.Shape.copy()
+        kept.Label = f"{cut.Label} (kept)"
+        add_props(kept, SSRole="cutter-kept")
+        kept.Visibility = False
+        link.LinkedObject = kept
+        cut.SSMitre = self.MITRE_KEPT
+        for name in [common.Name, *(t.Name for t in tools), *(t.Base.Name for t in tools)]:
+            self.doc.removeObject(name)
+
     def refresh_stopped_edges(self):
         """Update tied stops and their joint cutters after linked boards change. A broken tie freezes at its last usable length."""
         changed = []
-        pockets = [p for p in self.doc.findObjects(Type="PartDesign::Pocket")
-                   if getattr(p, "SSStopped", False) and (p.SSStopStartFace or p.SSStopEndFace)]
-        mitres = {m.SSMitre: m for m in self.doc.findObjects(Type="PartDesign::Boolean")
-                  if getattr(m, "SSMitre", "")}
+        pockets = self._tied_stops()
+        mitres = self._live_mitres()
         if not pockets and not mitres:
             return changed
         boards = self.bodies()
@@ -1355,7 +1428,7 @@ class FilletActions:
             old_start = (pose.Base - origin).dot(along)
             old_end = old_start + pocket.Length.Value
             offsets = [old_start, old_end]
-            for i, prop in enumerate(("SSStopStartFace", "SSStopEndFace")):
+            for i, prop in enumerate(self.STOP_FACES):
                 saved = getattr(pocket, prop)
                 if not saved:
                     continue
@@ -1402,9 +1475,9 @@ class FilletActions:
         y = destination.dir(world_axis(App.Vector(0, 1, 0)))
         return _MitreProfile(sketch, App.Rotation(x, y, x.cross(y), "XYZ"), destination.dir(along), depth)
 
-    def _refresh_mitres(self, pockets, boards, existing, changed):
-        """Intersect the two cutters beyond their stops. Only the through
-        board contains that intersection. Link sketches, never the other Body's Tip."""
+    def _mitred_corners(self, pockets, boards):
+        """Every corner where one stopped cut runs into another's butt end: (key, through board, other board, the
+        corner in the through board's frame, both profiles, what the other cut is)."""
         from plane_fit import _frame_to_world, family_bodies
         ends = {}
         for p in pockets:
@@ -1444,18 +1517,25 @@ class FilletActions:
                         continue
                     key = p.Name + ":" + q.Name
                     origin = fr.pt(point)
-                    cut = existing.pop(key, None)
-                    if cut is None:
-                        self._make_mitre(body, origin, (a, b), key, bid, other, q.SSStopKind)
-                    else:
-                        common = cut.Group[0].LinkedObject
-                        delta = origin - common.Base.Base.Placement.Base
-                        if delta.Length < TOL:
-                            continue
-                        for tool in (common.Base, common.Tool):
-                            pose = tool.Base.Placement
-                            tool.Base.Placement = App.Placement(origin, pose.Rotation)
-                    self.add_edited(changed, bid, body, boards[bid])
+                    yield key, bid, other, origin, (a, b), q.SSStopKind
+
+    def _refresh_mitres(self, pockets, boards, existing, changed):
+        """Intersect the two cutters beyond their stops. Only the through
+        board contains that intersection. Link sketches, never the other Body's Tip."""
+        for key, bid, other, origin, profiles, kind in self._mitred_corners(pockets, boards):
+            body = self.edit_frame(boards[bid])[0]
+            cut = existing.pop(key, None)
+            if cut is None:
+                self._make_mitre(body, origin, profiles, key, bid, other, kind)
+            else:
+                common = cut.Group[0].LinkedObject
+                delta = origin - common.Base.Base.Placement.Base
+                if delta.Length < TOL:
+                    continue
+                for tool in (common.Base, common.Tool):
+                    pose = tool.Base.Placement
+                    tool.Base.Placement = App.Placement(origin, pose.Rotation)
+            self.add_edited(changed, bid, body, boards[bid])
 
         for cut in existing.values():
             self._remove_mitre(cut, boards, changed)
