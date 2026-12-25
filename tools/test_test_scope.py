@@ -324,6 +324,18 @@ with tempfile.TemporaryDirectory() as tmp:
           sel("worker/lone.py", "tools/lanes.py", "docs/x.md")["unmapped"] == ["worker/lone.py"])
 
 
+    # 4b. What a merge by day runs (P118): the bugs we've met and the change's own tests, nothing the code change maps to.
+    day = lambda *changed: test_scope.day_plan(tmp, list(changed))
+    check("day: changed code brings in nothing but the bugs we've met",
+          day("worker/known.py", "viewport/other.gd", "worker/test_gone.py", "worker/test_helper.py")
+          == {"tests": ["worker/test_bugs_we_met.py"], "models": [], "sections": ["bugs_we_met"], "unsure": False})
+    own = day("worker/test_known.py", "viewport/test_a.gd", "worker/scenario/01_model.py", "viewport/tests/quick/draw.gd")
+    check("day: the tests a change added or changed run too",
+          own["tests"] == ["viewport/test_a.gd", "worker/test_bugs_we_met.py", "worker/test_known.py"]
+          and own["models"] == ["01_model.py"] and own["sections"] == ["bugs_we_met", "draw"], own)
+    check("day: a changed scenario runner runs one model", day("worker/test_scenario.py")["models"] == ["01_model.py"])
+
+
 # 5. A Python file whose code didn't change brings in no test (H832): comments, docstrings, names renamed together.
 BOARD = '''"""Boards."""
 GHOSTS = ("deleted", "empty")

@@ -1,9 +1,11 @@
 #!/bin/bash
-# Quick check, after every change (~32 s for a clean app run): the dense worker set (two scenario lanes),
-# plus tests covering changed files, beside the UI test. The UI test checks every viewport feature once and runs in
-# LANES windows side by side (T49), each with its own worker and a share of the sections (viewport/tests/quick_runner.gd QUICK_LANES),
-# so it never touches a running Napkin. Each step checks its own answer.
-#   tools/quicktest.sh            the lanes side by side
+# Quick check, after every change (~30 s on a quiet Mac): every script parses, one small check for every bug we've met
+# (worker/test_bugs_we_met.py and the quick section bugs_we_met), and the tests this change itself added or changed
+# (P118, tools/test_scope.py day). A merge by day runs the same; the night runs everything. It ends with the slowest
+# five of the bug checks. Each window has its own worker, so it never touches a running Napkin.
+# The whole UI test checks every viewport feature once, in LANES windows side by side (T49), each with a share of the
+# sections (viewport/tests/quick_runner.gd QUICK_LANES).
+#   tools/quicktest.sh            the day's tests
 #   tools/quicktest.sh --one      every section in one window, one after another (as before T49)
 #   tools/quicktest.sh --lane N   run only viewport lane N (1..6)
 #   tools/quicktest.sh --lane-of=<name>  run the lane containing a named section
@@ -15,6 +17,7 @@
 #   tools/quicktest.sh --shots=<dir>     write viewport screenshots here
 #   tools/quicktest.sh --full     all feature tests and the viewport lanes
 #   tools/quicktest.sh --viewport-only  run the viewport lanes after the caller has checked parsing
+#                                       (with --day: the day's sections)
 # If anything fails, run tools/fulltest.sh. The last line is PASSED or FAILED, whichever way the run ends; exit status
 # 0 = all passed.
 trap '[ $? -eq 0 ] && echo PASSED || echo FAILED' EXIT
@@ -41,12 +44,13 @@ SECTION=""
 APPEARANCE=""
 SHOTS_DIR=""
 VIEWPORT_ONLY=0
-FEATURE_ARGS=(--dense)
+DAY=1                      # the day's tests (P118); a choice of lanes, or --full, turns it off
+FEATURE_ARGS=(--day)
 while [ $# -gt 0 ]; do
   case "$1" in
-    --one) LANES=0 ;;
-    --lane=*) LANE="${1#--lane=}" ;;
-    --lane) shift; LANE="${1:-0}" ;;
+    --one) LANES=0; DAY=0 ;;
+    --lane=*) LANE="${1#--lane=}"; DAY=0 ;;
+    --lane) shift; LANE="${1:-0}"; DAY=0 ;;
     --lane-of=?*) SECTION="@lane/${1#--lane-of=}" ;;
     --lane-of*) echo "quicktest: use --lane-of=<section>"; exit 1 ;;
     --section=*) SECTION="${1#--section=}" ;;
@@ -55,8 +59,9 @@ while [ $# -gt 0 ]; do
     --appearance) shift; APPEARANCE="${1:-}" ;;
     --shots=*) SHOTS_DIR="${1#--shots=}" ;;
     --shots) shift; SHOTS_DIR="${1:-}" ;;
-    --viewport-only) VIEWPORT_ONLY=1 ;;
-    --full|--full-features) FEATURE_ARGS=() ;;
+    --viewport-only) VIEWPORT_ONLY=1; DAY=0 ;;
+    --day) DAY=1 ;;
+    --full|--full-features) FEATURE_ARGS=(); DAY=0 ;;
   esac
   shift
 done
@@ -88,7 +93,13 @@ if [ "$LANE" -gt 0 ] 2>/dev/null; then
 elif [ "$LANE" != "0" ]; then
   echo "quicktest: --lane must be 1..$LANES (got $LANE)"; exit 1
 fi
-[ "${GATE_FULL:-0}" = 1 ] && FEATURE_ARGS=()
+[ "${GATE_FULL:-0}" = 1 ] && { FEATURE_ARGS=(); DAY=0; }
+DAY_SECTIONS=()
+if [ "$DAY" -eq 1 ] && [ -z "$SECTION" ]; then
+  while IFS= read -r name; do DAY_SECTIONS+=("$name"); done \
+    < <(PYTHONDONTWRITEBYTECODE=1 python3 tools/test_scope.py day | sed -n 's/^section //p')
+  [ "${#DAY_SECTIONS[@]}" -gt 0 ] || { echo "quicktest: tools/test_scope.py named no section to run"; exit 1; }
+fi
 if [ "$VIEWPORT_ONLY" -eq 1 ] || [ -n "$SECTION" ]; then
   resolve_test_scope --full
 else
@@ -176,7 +187,9 @@ start_viewport_lane() {
 
 viewport_tests() {
   PIDS=(); WATCHED=(); RCS=(); DIRS=(); SHOTS_DIRS=()
-  if [ -n "$SECTION" ]; then RUNS=("--section=$SECTION"); elif [ "$LANE" -gt 0 ]; then RUNS=("--quick-lane=$LANE"); elif [ $LANES -eq 0 ]; then RUNS=(""); else RUNS=(); for i in $(seq 1 $LANES); do RUNS+=("--quick-lane=$i"); done; fi
+  if [ -n "$SECTION" ]; then RUNS=("--section=$SECTION")
+  elif [ "${#DAY_SECTIONS[@]}" -gt 0 ]; then RUNS=("${DAY_SECTIONS[@]/#/--section=}")
+  elif [ "$LANE" -gt 0 ]; then RUNS=("--quick-lane=$LANE"); elif [ $LANES -eq 0 ]; then RUNS=(""); else RUNS=(); for i in $(seq 1 $LANES); do RUNS+=("--quick-lane=$i"); done; fi
   EXTRA_GD_ARGS=()
   [ -n "$APPEARANCE" ] && EXTRA_GD_ARGS+=("--appearance=$APPEARANCE")
   for i in "${!RUNS[@]}"; do
@@ -198,28 +211,39 @@ viewport_tests() {
     RCS[$i]=$?
   done
   wait "$WATCH" 2>/dev/null
-  # A stopped lane has only its own processes killed, then runs once more alone (H678).
+  # A stopped lane has only its own processes killed, then runs once more (H678): after the others, and all that stopped
+  # side by side, so a busy Mac that stopped several doesn't add their times up (H854).
   STOPPED_LINES=()
+  local stopped=() again=() watched=()
   for i in "${!PIDS[@]}"; do
     D="${DIRS[$i]}"
     [ -f "$D/lane.stopped" ] || continue
     python3 tools/load_slack.py kill-lane "$D" >> "$OUT/watchdog.log" 2>&1
-    lane_label="lane $((LANE > 0 ? LANE : i + 1))"
-    echo "quick: $lane_label timed out; rerunning alone (first run log: $D/first.log)"
+    stopped+=("$i")
+  done
+  for i in "${stopped[@]}"; do
+    D="${DIRS[$i]}"
+    echo "quick: lane $((LANE > 0 ? LANE : i + 1)) timed out; running it once more (first run log: $D/first.log)"
     mv "$D.log" "$D/first.log" 2>/dev/null || true
-    RD="$D/rerun"
-    start_viewport_lane "$RD" "${RUNS[$i]}" "${SHOTS_DIRS[$i]}" "$D.log"
-    RPID=$LAST_LANE_PID
-    python3 tools/load_slack.py watch-viewport "$RD/stopped.log" "$RPID=$RD/lane.started" >> "$OUT/watchdog.log" 2>&1 &
-    RWATCH=$!
-    wait "$RPID"
-    RCS[$i]=$?
-    wait "$RWATCH" 2>/dev/null
-    if [ -f "$RD/lane.stopped" ]; then
-      python3 tools/load_slack.py kill-lane "$RD" >> "$OUT/watchdog.log" 2>&1
-      STOPPED_LINES+=("$(cat "$RD/lane.stopped")")
+    start_viewport_lane "$D/rerun" "${RUNS[$i]}" "${SHOTS_DIRS[$i]}" "$D.log"
+    again+=("$LAST_LANE_PID"); watched+=("$LAST_LANE_PID=$D/rerun/lane.started")
+  done
+  if [ "${#stopped[@]}" -gt 0 ]; then
+    python3 tools/load_slack.py watch-viewport "$OUT/rerun-stopped.log" "${watched[@]}" >> "$OUT/watchdog.log" 2>&1 &
+    WATCH=$!
+    for n in "${!stopped[@]}"; do
+      wait "${again[$n]}"
+      RCS[${stopped[$n]}]=$?
+    done
+    wait "$WATCH" 2>/dev/null
+  fi
+  for i in "${stopped[@]}"; do
+    D="${DIRS[$i]}"
+    if [ -f "$D/rerun/lane.stopped" ]; then
+      python3 tools/load_slack.py kill-lane "$D/rerun" >> "$OUT/watchdog.log" 2>&1
+      STOPPED_LINES+=("$(cat "$D/rerun/lane.stopped")")
     elif [ "${RCS[$i]}" -eq 0 ] && grep -qE "^QUICK [0-9]+ passed, 0 failed" "$D.log" && ! grep -qE "QUICK FAIL|SCRIPT ERROR" "$D.log"; then
-      echo "RERUN PASS: quick $lane_label"
+      echo "RERUN PASS: quick lane $((LANE > 0 ? LANE : i + 1))"
     fi
   done
   VP=0
@@ -260,6 +284,7 @@ fi
 wait "$FEATURES"; FT=$?
 note_worker_edits
 grep -vE "^features:" "$OUT/feature.log"
+cat "$OUT"/feature/*.log "$OUT"/vp*.log 2>/dev/null | grep "^SLOWEST " | sort -t: -k2 -nr | head -5 | sed 's/^SLOWEST/quick: slowest check:/'
 echo "$(grep -E "^features:" "$OUT/feature.log" | sed 's/  (logs:.*//') | viewport: $Q  (logs: $OUT)"
 if [ $VP -eq 0 ] && [ $FT -eq 0 ] && [ "$LANE" -eq 0 ] && [ -n "$QUICK_HEAD" ]; then
   [ -z "$ORG_JOB" ] || python3 "$ORG_JOB" record-test --commit "$QUICK_HEAD" --clean "$QUICK_CLEAN" --scope "$TEST_SCOPE" >/dev/null 2>&1 || true

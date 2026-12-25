@@ -553,7 +553,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T605 | Sphere: its own button beside Circle, built as a spun half circle so Revolve can follow... | On the board (H849) |
 | T606 | Scale: make things bigger or smaller, evenly or along one axis; holes and roundings kee... | On the board (H852, H853) |
 | T607 | Revolve: pick a drawing, put a dotted centre line across it and spin one side, joining ... | On the board (H847, H850, H851) |
-| T608 | The merge test in 30 seconds: one small check for every bug we've met (William, 25 Dec) | On the board (H854) |
+| T608 | The merge test in 30 seconds: one small check for every bug we've met (William, 25 Dec) | Open |
 | T609 | Round things: an outline for balls and dowels, quicker meshes for big ones, two refusal... | Open |
 | T610 | Scale a whole door: rows, mirrored pairs and tied boards scale together (H846's follow-up) | On the board (H856) |
 | T611 | Scale anything: real numbers where there are any, FreeCAD's own Scale where there aren'... | On the board (H858) |

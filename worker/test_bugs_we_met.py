@@ -1,0 +1,561 @@
+# runner: python3
+"""One small check for every bug we've met (H854, T608, P118): the FreeCAD ones. Each is the fewest actions on the
+smallest model that show the bug, then what William would have seen. The merge test runs all of them; the window's
+are in viewport/tests/quick/bugs_we_met.gd, and docs/bugs-we-met.md lists every bug, in or out, with why.
+
+Add one: write a function under `@bug("H123", "what went wrong, in plain words")`. It gets a folder of its own and
+returns nothing; `see(what, true or false, detail)` is what must hold. Put the bug back and see it fail
+(probes/H854-bugs-back/put_back.py), then add its line to docs/bugs-we-met.md.
+
+All run in one FreeCAD, each with its own Session. If one crashes FreeCAD, that one fails and the rest go on in
+another. BUGS=<function name>,... runs only those (wildcards work).
+
+  python3 worker/test_bugs_we_met.py        (TESTDIR=<folder> for its files)"""
+import os
+import queue
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+from fnmatch import fnmatch
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+try:
+    import FreeCAD as App
+except ImportError:
+    App = None                 # plain python3: the part that starts FreeCAD, at the bottom
+
+QUIET_S = 60                   # a check that prints nothing for this long (times the load slack) is stuck
+BUGS = []                      # (function, job, what went wrong)
+FAILS = []
+
+
+def bug(job, what):
+    def add(fn):
+        BUGS.append((fn, job, what))
+        return fn
+    return add
+
+
+def see(what, cond, detail=""):
+    if not cond:
+        FAILS.append(f"{what}  {str(detail)[:600]}")
+
+
+if App is not None:
+    import test_load  # noqa: F401  (FreeCAD's settings for a test)
+    import project_files
+    import serve
+    from session import Session
+    from test_freecad_edits import body_of, cabinet, chamfer, edit_in_freecad, face_named, pad_length, thickness
+
+Z = [0, 0, 1]
+LONG = "_" + "0" * 32          # an id as the app makes them; short ones are let through more easily
+
+
+# ---------------- small models ----------------
+def rect(rid, x, y, w, d, z=0, on=None):
+    plane = dict(on=dict(body=on, normal=Z, point=[x, y, z])) if on else dict(normal=Z, origin=[x, y, z])
+    return dict(id=rid, type="rect", plane=plane, size=[w, d])
+
+
+def board(bid, x=0, y=0, w=100, d=50, h=20, z=0):
+    return [rect("r_" + bid, x, y, w, d, z), dict(id="n_" + bid, type="new_board", target=dict(rect="r_" + bid), distance=h, body=bid)]
+
+
+def move(oid, bid, *vector, **more):
+    return dict(id=oid, type="move", targets=[bid], vector=list(vector), **more)
+
+
+def row(bid, copies, *vector):
+    return move("row", bid, *vector, copy=True, count=len(copies), new_ids=copies)
+
+
+def refused(s):
+    return [(st["id"], st.get("message")) for st in s.status() if st["status"] != "ok"]
+
+
+def box(s, bid):
+    b = s.model.world_shape(s.model.body(bid)).BoundBox
+    return [round(v, 3) for v in (b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax)]
+
+
+def volume(s, bid):
+    return round(s.model.world_shape(s.model.body(bid)).Volume, 2)
+
+
+def boards(s):
+    return sorted(s.model.bodies())
+
+
+def drawn_lines(s):
+    return sorted(o.SSLineId for o in s.doc.Objects if getattr(o, "SSLineId", ""))
+
+
+def saved(folder, ops, name="Model"):
+    s = Session(os.path.join(folder, name + ".FCStd"), fresh=True)
+    s.sync(ops)
+    s.save()
+    return s
+
+
+def both_change(s, napkin_ops, freecad_edit):
+    """FreeCAD opened the model as it's saved now; Napkin goes on and saves; then FreeCAD saves its copy over it."""
+    copy = s.path + ".opened.FCStd"
+    shutil.copyfile(s.path, copy)
+    s.sync([e["op"] for e in s.applied] + napkin_ops)
+    s.save()
+    edit_in_freecad(copy, freecad_edit)
+    os.replace(copy, s.path)
+
+
+def pad(bid, length):
+    def edit(doc):
+        next(o for o in body_of(doc, bid).Group if o.TypeId == "PartDesign::Pad").Length = length
+    return edit
+
+
+class Heard(list):
+    """A window that only listens."""
+    def sendall(self, data):
+        self.append(data)
+
+    def close(self):
+        pass
+
+    __hash__ = object.__hash__
+
+
+# ---------------- saving, reopening, FreeCAD's saves ----------------
+@bug("H048", "a save that failed was forgotten, so the work was never saved")
+def failed_save_is_tried_again(folder):
+    w = serve.Worker()
+    path = os.path.join(folder, "Model.FCStd")
+    s = w.session_for(path, fresh=True)
+    s.sync(board("a"))
+    w.to_save[path] = (s, None)
+    os.chmod(folder, 0o500)
+    try:
+        first = w.save_pending()
+    finally:
+        os.chmod(folder, 0o700)
+    see("the save fails and says why", first["failed"] and not os.path.exists(path), first)
+    w.save_pending()
+    s.close()
+    see("the next save has the board", os.path.exists(path) and boards(Session(path)) == ["a"])
+
+
+@bug("H092", "an action FreeCAD refused came back after a FreeCAD save")
+def refused_action_stays_gone(folder):
+    s = saved(folder, board("a") + [move("bad", "nobody", 5, 0, 0)])
+    edit_in_freecad(s.path, thickness_on("a"))
+    s.reload_outside()
+    see("only the board's two actions are there", [e["id"] for e in s.applied] == ["r_a", "n_a"], [e["id"] for e in s.applied])
+
+
+def thickness_on(bid):
+    """A change Napkin has no action for, so FreeCAD's save is kept whole."""
+    def edit(doc):
+        b = body_of(doc, bid)
+        tip = b.Tip
+        t = b.newObject("PartDesign::Thickness", "Thickness")
+        t.Base = (tip, [face_named(tip, (0, 0, 1))[0]])
+        t.Value = 4
+    return edit
+
+
+@bug("H095", "Redo of an action undone before FreeCAD had it was refused: ID already reserved")
+def redo_of_an_action_freecad_never_saw(folder):
+    ops = [dict(op, id=f"r{i}{LONG}") for i, op in enumerate(board("a"), 1)]
+    ops[1].update(target=dict(rect=ops[0]["id"]), body="b1" + LONG)
+    s = Session(None)
+    s.sync(ops[:1], [ops[1]["id"], ops[1]["body"]])     # undone at once: the window only says its ids are taken
+    s.sync(ops)
+    see("the board is there", not refused(s) and boards(s) == ["b1" + LONG], (refused(s), boards(s)))
+
+
+@bug("H767", "after reopening, Undo took back one cut of a group instead of the whole group")
+def undo_group_survives_reopening(folder):
+    s = Session(os.path.join(folder, "Model.FCStd"), fresh=True)
+    ops = board("a") + [move("m1", "a", 5, 0, 0), move("m2", "a", 5, 0, 0)]
+    s.sync(ops, groups=dict(m1="m1", m2="m1"))
+    s.save()
+    s.close()
+    told = serve.open_reply(Session(s.path), 1)["tree"].get("groups")
+    see("the window is told the two moves are one step", told == dict(m1="m1", m2="m1"), told)
+
+
+@bug("H774", "a change made in FreeCAD, with nothing new in Napkin, was put aside as a branch instead of coming in")
+def freecads_change_comes_in_at_once(folder):
+    w = serve.Worker()
+    path = os.path.join(folder, "Model.FCStd")
+    s = w.session_for(path, fresh=True)
+    s.sync(board("a"))
+    s.save()
+    edit_in_freecad(path, pad("a", 35))
+    w.check_freecad_save(path, s, settle=False)
+    see("the window is told to take it, not to branch", w.freecad_saves[path]["freecad"] and not w.freecad_saves[path]["branch"],
+        w.freecad_saves)
+
+
+@bug("H785", "Merge made a board FreeCAD's length plus Napkin's pull, not FreeCAD's length")
+def merge_gives_freecads_length(folder):
+    s = saved(folder, board("a"))
+    both_change(s, [dict(id="up", type="push_pull", distance=6, target=dict(face=dict(body="a", normal=Z, point=[50, 25, 20])))],
+                pad("a", 60))
+    kept = s.record_freecad_save(None, analyze=True)
+    s.merge_freecad_branch(kept["branch_id"], None)
+    see("the board is 60 high", box(s, "a")[5] == 60, (kept.get("merge_kind"), box(s, "a")))
+
+
+@bug("H815", "an Assembly project whose part files weren't written before a crash never got them")
+def project_catches_up_after_a_crash(folder):
+    path = os.path.join(folder, "Desk", ".napkin", "Desk.FCStd")
+    os.makedirs(os.path.dirname(path))
+    s = Session(path, fresh=True)
+    s.sync(board("a"))
+    s.save()
+    s.close()                             # crashed before the part files
+    w, window = serve.Worker(), Heard()
+    w.connect(window)
+    serve.on_open(w, window, dict(cmd="open", model=path, seq=1), 0)
+    w.write_projects(force=True)
+    parts = os.path.join(folder, "Desk", "parts")
+    see("opening it writes the board's file", os.path.isdir(parts) and len(os.listdir(parts)) == 1)
+
+
+@bug("H815", "reopening an Assembly project wrote every part file again")
+def reopened_project_writes_nothing(folder):
+    path = os.path.join(folder, "Desk", ".napkin", "Desk.FCStd")
+    os.makedirs(os.path.dirname(path))
+    s = Session(path, fresh=True)
+    s.sync(board("a"))
+    s.save()
+    project_files.write_project(s)
+    s.close()
+    project_files.forget(path)
+    note = project_files.write_project(Session(path))
+    see("nothing is written", note["written"] == [], note)
+
+
+@bug("H837", "a 3 x 10 chamfer made in FreeCAD was merged in as 3 x 3")
+def freecads_chamfer_keeps_its_sizes(folder):
+    s = saved(folder, cabinet())
+    before = volume(s, "top")
+    both_change(s, [move("mv" + LONG, "right", 50, 0, 0)], chamfer("Two distances", 10))
+    s.record_freecad_save(None, analyze=True)
+    lost = round(before - volume(s, "top"), 1)
+    length = box(s, "top")[3] - box(s, "top")[0]
+    see("the top loses a 3 x 10 corner", abs(lost - 15 * length) < 1, (lost, 15 * length))
+
+
+@bug("H837", "a board that followed a move made in FreeCAD was back in its old place after reopening")
+def what_followed_freecad_is_saved(folder):
+    ties = dict(between_faces=True, corner=True, drawn_on_face=True, move_snap_ties=True)
+    ops = board("goes", 0, 0, 100, 100, 40) + board("follows", 400, 0, 200, 100, 40) + board("other", 700, 0, 100, 100, 40)
+    for op in ops[1::2]:
+        op["ties"] = ties
+    s = saved(folder, ops + [move("m", "follows", -300, 0, 0, ties=ties)])
+
+    def edit(doc):
+        b = body_of(doc, "goes")
+        b.Placement = App.Placement(b.Placement.Base + App.Vector(50, 0, 0), b.Placement.Rotation)
+        thickness_on("other")(doc)
+    edit_in_freecad(s.path, edit)
+    info = s.reload_outside()
+    see("it follows", box(s, "follows")[0] == 150, box(s, "follows"))
+    see("the worker knows there is something to save", info.get("ties_moved") and s.dirty, info.get("ties_moved"))
+
+
+@bug("H837", "a second FreeCAD save was refused for the first one's change, already in the model")
+def merge_after_a_save_kept_whole(folder):
+    s = saved(folder, cabinet())
+    edit_in_freecad(s.path, thickness)
+    s.reload_outside()
+    s.save()
+    both_change(s, [move("mv" + LONG, "right", 50, 0, 0)], pad_length)
+    said = s.record_freecad_save(None, analyze=True).get("clash_reason", "")
+    see("the first save's Thickness isn't called new", "Thickness" not in said and "earlier FreeCAD save" in said, said)
+
+
+@bug("H838", "with a Plans page, FreeCAD's change was dropped when Napkin saved first")
+def freecads_save_found_by_our_own(folder):
+    w, window = serve.Worker(), Heard()
+    w.connect(window)
+    path = os.path.join(folder, "Model.FCStd")
+    s = w.session_for(path, fresh=True)
+    s.sync(board("a") + board("b", 300))
+    s.prepare_plans()
+    s.save()
+    edit_in_freecad(path, pad("b", 35))
+    s.sync([e["op"] for e in s.applied] + [move("mv" + LONG, "a", 50, 0, 0)])
+    w.to_save[path] = (s, None)
+    w.save_pending()
+    reply, _ = serve.on_reload(w, window, dict(cmd="reload", model=path, branch=True, outdir=folder, seq=1), 0)
+    see("the two sides are compared", reply.get("merge_kind"), reply.get("merge_kind"))
+
+
+@bug("H842", "a model with a Plans page could never merge with a FreeCAD save")
+def plans_page_doesnt_stop_a_merge(folder):
+    s = Session(os.path.join(folder, "Model.FCStd"), fresh=True)
+    s.sync(board("a") + board("b", 300))
+    s.prepare_plans()
+    s.save()
+    both_change(s, [move("mv" + LONG, "a", 50, 0, 0)], pad("b", 35))
+    said = s.record_freecad_save(None, analyze=True)
+    see("both changes are in", box(s, "a")[0] == 50 and box(s, "b")[5] == 35, (said.get("merge_kind"), said.get("clash_reason")))
+
+
+# ---------------- what William met lately ----------------
+@bug("H647", "stray dots beside a board with rounded corners")
+def no_dots_beside_a_rounded_corner(folder):
+    from export import _mesh_bytes
+    import struct
+    ends = [(x, y, z) for x in (0, 100) for y in (0, 50) for z in (0, 20)]
+    edges = [(a, b) for a in ends for b in ends if a < b and sum(p != q for p, q in zip(a, b)) == 1]
+    s = Session(None)
+    s.sync(board("a") + [dict(id="f", type="fillet", radius=5, targets=[dict(body="a", a=a, b=b) for a, b in edges])])
+    see("the corners are rounded", not refused(s), refused(s))
+    data, at, lists = _mesh_bytes(s.model.world_shape(s.model.body("a"))), 0, []
+    for _ in range(3):                    # triangles, normals, then the lines the window draws
+        n = struct.unpack_from("<I", data, at + 4)[0]
+        lists.append(struct.unpack_from(f"<{n * 3}f", data, at + 8))
+        at += 8 + n * 12
+    flat = lists[2]
+    dots = [flat[i:i + 3] for i in range(0, len(flat), 6) if flat[i:i + 3] == flat[i + 3:i + 6]]
+    see("no line is a dot", not dots, dots[:3])
+
+
+@bug("H791", "Trim with one board of a row among those picked was refused with a Python error")
+def trim_a_board_of_a_row(folder):
+    ops = board("a", 40, 340, 240, 50) + [row("a", ["b", "c"], 0, 40, 0)] + board("p", 40, 330, 240, 20)
+    s = Session(None)
+    s.sync(ops)
+    before = volume(s, "c")
+    s.sync(ops + [dict(id="t", type="solid", kind="trim", targets=["a", "b", "p", "c"], follow=True)])
+    see("the row's third board is cut", not refused(s) and volume(s, "c") < before, (refused(s), before, volume(s, "c")))
+
+
+@bug("H796", "trimming a board of a row was refused because the next one touches it")
+def trim_a_board_beside_its_neighbour(folder):
+    ops = (board("a", 100, 0, 300, 50) + [row("a", ["b", "c"], 0, 80, 0)] + board("e", 380, -10, 60, 300, 15, -5)
+           + [dict(id="ends", type="solid", kind="trim", targets=["e", "a", "b", "c"], follow=True)]
+           + board("k", 200, 90, 20, 100, 30, 10))
+    s = Session(None)
+    s.sync(ops + [dict(id="t", type="solid", kind="trim", targets=["k", "b"], follow=True)])
+    want = 300 * 50 * 20 - 20 * 50 * 10 - 20 * 40 * 10
+    see("it loses its end and what crosses it, no more", not refused(s) and volume(s, "b") == want, (refused(s), volume(s, "b"), want))
+
+
+@bug("H804", "the lines of a pulled drawing stayed behind")
+def pulled_lines_go(folder):
+    pts = [[0, 0, 0], [100, 0, 0], [0, 60, 0]]
+    lines = [dict(id=f"l{i}", type="line", plane=dict(origin=pts[i], normal=Z), end=pts[(i + 1) % 3]) for i in range(3)]
+    lines[2]["outline"] = pts
+    s = Session(None)
+    s.sync(lines + [dict(id="n", type="new_board", target=dict(rect="l2"), distance=20, body="a")])
+    see("the board is there and its lines aren't", boards(s) == ["a"] and drawn_lines(s) == [], (refused(s), drawn_lines(s)))
+    s.sync(lines)
+    see("Undo brings the lines back", drawn_lines(s) == ["l0", "l1", "l2"], drawn_lines(s))
+
+
+@bug("H817", "a pull that ended on a tenon jumped to another face when the tenon was cut off")
+def cut_off_face_leaves_the_length(folder):
+    ops = (board("a", 0, 0, 200, 100, 18) + board("tall", 300, 0, 40, 40, 60)
+           + [rect("tr", 310, 10, 20, 20, 60, on="tall"), dict(id="tp", type="push_pull", target=dict(rect="tr"), distance=20),
+              rect("pr", 50, 50, 40, 40, 18, on="a"),
+              dict(id="pp", type="push_pull", target=dict(rect="pr"), distance=62,
+                   to_face=dict(normal=Z, point=[320, 20, 80], body="tall")),
+              dict(id="cr", type="rect", plane=dict(on=dict(body="tall", normal=[1, 0, 0], point=[330, 10, 60])), size=[20, 20]),
+              dict(id="cc", type="push_pull", target=dict(rect="cr"), distance=-20, through=True)])
+    s = Session(None)
+    s.sync(ops)
+    see("the tenon is gone", box(s, "tall")[5] == 60, (refused(s), box(s, "tall")))
+    see("the pull is still 80 up", box(s, "a")[5] == 80, box(s, "a"))
+
+
+@bug("H826, H843", "FreeCAD refused a curve now and then, and everything made from it")
+def the_same_curve_every_time(folder):
+    his = [[-8229.6, -7315.2, 0], [-7924.8, -7010.4, 0], [-7620, -7315.2, 0], [-7924.8, -7620, 0], [-8229.6, -7620, 0],
+           [-8229.6, -7315.2, 0]]
+    said = []
+    for _ in range(10):                   # one curve in sixteen was refused, so a hundred miss it once in 600 runs
+        s = Session(None)
+        s.sync([dict(id=f"c{i}", type="curve", plane=dict(normal=Z, origin=his[0]), poles=his) for i in range(10)])
+        said += refused(s)
+        s.close()
+    see("none is refused", not said, said[:2])
+
+
+@bug("H834", "one hand-made Cut in the file stopped nearly every action")
+def a_cut_made_in_freecad(folder):
+    s = saved(folder, board("a"))
+    s.close()
+
+    def edit(doc):
+        cut = doc.addObject("Part::Cut", "HandCut")
+        cut.Base, cut.Tool = doc.addObject("Part::Box", "One"), doc.addObject("Part::Box", "Two")
+        cut.Tool.Placement.Base = App.Vector(5, 5, 5)
+    edit_in_freecad(s.path, edit)
+    s = Session(s.path)
+    s.sync([e["op"] for e in s.applied] + [move("m", "a", 30, 0, 0)])
+    see("the board moves", not refused(s) and box(s, "a")[0] == 30, (refused(s), box(s, "a")))
+
+
+@bug("H834", "a dashed empty slot showed where a copy of a row's board stood")
+def no_empty_slot_under_a_copy(folder):
+    s = Session(None)
+    s.sync(board("a") + [row("a", ["b", "c"], 0, 150, 0), move("m", "b", 200, 0, 0, copy=True, detach=True, new_ids=["d"])])
+    see("the copy is there and no slot is empty", boards(s) == ["a", "b", "c", "d"] and not any(s.model.empty_row_slots().values()),
+        (refused(s), s.model.empty_row_slots()))
+
+
+@bug("H834", "lines drawn on a mirrored board stayed after the pull from them")
+def pulled_lines_go_on_a_mirrored_board(folder):
+    pts = [[20, 160, 20], [40, 160, 20], [40, 180, 20], [20, 180, 20]]
+    ops = board("a", 0, 50) + [dict(id="m", type="mirror", targets=["a"], new_ids=["b"], group="g", plane=dict(point=[0, 125, 0], normal=[0, 1, 0]))]
+    ops += [dict(id=f"l{i}", type="line", plane=dict(on=dict(body="b", normal=Z, point=pts[i])), end=pts[(i + 1) % 4]) for i in range(4)]
+    s = Session(None)
+    s.sync(ops + [dict(id="p", type="push_pull", distance=-5, outside=True,
+                       target=dict(face=dict(body="b", normal=Z, point=[30, 170, 20]),
+                                   region=dict(normal=Z, outline=pts, lines=["l0", "l1", "l2", "l3"])))])
+    see("the lines are gone", not refused(s) and drawn_lines(s) == [], (refused(s), drawn_lines(s)))
+
+
+def piece_in_a_row():
+    return board("a") + [row("a", ["b", "c"], 0, 150, 0), rect("tr", 10, 10, 20, 20, 20, on="a"),
+                         dict(id="tn", type="new_board", target=dict(rect="tr"), distance=12, body="t", support="a",
+                              copies=dict(b="tb", c="tc"))]
+
+
+@bug("H834", "a copy inside a row with wrong group ids was made anyway, so its groups were wrong")
+def move_checks_its_group_ids(folder):
+    s = Session(None)
+    s.sync(piece_in_a_row() + [move("m", "tb", 40, 0, 0, copy=True, count=2, detach=True, new_ids=["x", "y"], groups=dict(g=["g1", "g1"]))])
+    see("it is refused and nothing is made", [i for i, _ in refused(s)] == ["m"] and "x" not in boards(s), (refused(s), boards(s)))
+
+
+@bug("H842", "a turned copy inside a row with wrong group ids was made anyway")
+def rotate_checks_its_group_ids(folder):
+    s = Session(None)
+    s.sync(piece_in_a_row() + [dict(id="t1", type="rotate", targets=["tb"], centre=[0, 0, 0], axis=Z, angle=90, copy=True,
+                                    count=1, detach=True, new_ids=["x"], groups=dict(g=["g1", "g2"]))])
+    see("it is refused and nothing is made", [i for i, _ in refused(s)] == ["t1"] and "x" not in boards(s), (refused(s), boards(s)))
+
+
+@bug("H842", "a chamfer that fits was refused, and one that doesn't was let through")
+def chamfer_tried_the_right_way_round(folder):
+    said = {}
+    for side, y, notch_y in (("front", 0, 6), ("back", 400, 374)):
+        for flip in (False, True):
+            s = Session(None)
+            s.sync(board("a", 0, 0, 600, 400, 18) + [rect("nr", 280, notch_y, 40, 20, 18, on="a"),
+                   dict(id="np", type="push_pull", target=dict(rect="nr"), distance=-6),
+                   dict(id="c", type="chamfer", targets=[dict(body="a", a=[0, y, 18], b=[600, y, 18])], size=3, kind="distances",
+                        size2=10, flip=flip)])
+            said[side, flip] = [i for i, _ in refused(s)]
+            s.close()
+    see("3 on the top fits beside the notch, 10 runs into it", said == {("front", False): [], ("front", True): ["c"],
+        ("back", False): [], ("back", True): ["c"]}, said)
+
+
+# ---------------- running them ----------------
+def run_in_freecad():
+    """Run the checks named in BUGS_TO_RUN, one after another. Each says when it starts, so the other side knows which
+    one FreeCAD stopped in."""
+    folder = os.environ["TESTDIR"]
+    names = os.environ["BUGS_TO_RUN"].split(",")
+    for fn, job, what in BUGS:
+        if fn.__name__ not in names:
+            continue
+        print(f"\nSTART {fn.__name__}", flush=True)
+        FAILS.clear()
+        own = tempfile.mkdtemp(prefix=fn.__name__ + "-", dir=folder)
+        t0 = time.perf_counter()
+        try:
+            fn(own)
+        except Exception as e:
+            FAILS.append(f"it raised {type(e).__name__}: {e}  " + " < ".join(
+                f"{os.path.basename(f.filename)}:{f.lineno}" for f in reversed(traceback.extract_tb(e.__traceback__))))
+        ms = (time.perf_counter() - t0) * 1000
+        for doc in list(App.listDocuments()):          # nothing left for the next one
+            App.closeDocument(doc)
+        for line in FAILS:
+            print(f"\nFAIL {job} {fn.__name__} ({what}): {line}".replace("\r", " "), flush=True)
+        print(f"\nDONE {fn.__name__} {'fail' if FAILS else 'pass'} {ms:.0f}", flush=True)
+    os._exit(0)
+
+
+def start_freecad(names, folder, slack):
+    """Run `names` in one FreeCAD. Returns {name: (passed, ms)}; a name it never finished isn't there."""
+    from test_link import freecad_command
+    env = dict(os.environ, TESTDIR=folder, BUGS_TO_RUN=",".join(names))
+    p = subprocess.Popen(freecad_command(folder, os.path.abspath(__file__)), env=env, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, errors="replace")
+    lines = queue.Queue()
+
+    def read():
+        for line in p.stdout:
+            lines.put(line)
+        lines.put(None)
+    threading.Thread(target=read, daemon=True).start()
+    done, now, said = {}, None, []
+    while True:
+        try:
+            line = lines.get(timeout=QUIET_S * slack)
+        except queue.Empty:
+            p.kill()
+            said.append(f"nothing for {QUIET_S * slack:.0f} s")
+            break
+        if line is None:
+            break
+        said = (said + [line.strip()])[-5:] if line.strip() else said
+        word = line.split()
+        if line.startswith("START "):
+            now = word[1]
+        elif line.startswith("DONE "):
+            done[word[1]] = (word[2] == "pass", float(word[3]))
+        elif line.startswith("FAIL "):
+            print(line.rstrip(), flush=True)
+    p.wait()
+    if now is None:                       # FreeCAD never got to a check: every one of them would say the same
+        print(f"FAIL FreeCAD ran no check: {' | '.join(said)}", flush=True)
+        return dict.fromkeys(names, (False, 0.0))
+    if now not in done:
+        print(f"FAIL {now}: FreeCAD stopped in it (exit {p.returncode}): {' | '.join(said)}", flush=True)
+        done[now] = (False, 0.0)
+    return done
+
+
+def main():
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
+    from load_slack import run_load
+    slack = max(1.0, run_load()[1])
+    t0 = time.perf_counter()
+    folder = os.environ.get("TESTDIR") or tempfile.mkdtemp(prefix="napkin-bugs-we-met-")
+    folder = os.path.abspath(folder)
+    wanted = [w for w in os.environ.get("BUGS", "").split(",") if w]
+    names = [fn.__name__ for fn, _, _ in BUGS if not wanted or any(fnmatch(fn.__name__, w) for w in wanted)]
+    done, left = {}, names
+    while left:
+        done.update(start_freecad(left, folder, slack))
+        left = [n for n in names if n not in done]
+    for name, (ok, ms) in sorted(done.items(), key=lambda d: -d[1][1])[:5 if not wanted else None]:
+        print(f"SLOWEST {name}: {ms:.0f} ms")
+    failed = sum(not ok for ok, _ in done.values())
+    if not names:
+        print(f"FAIL no check is called {os.environ.get('BUGS')}")
+        failed = 1
+    print(f"BUGS WE MET TESTS: {len(names) - failed if names else 0} passed, {failed} failed in {time.perf_counter() - t0:.1f} s", flush=True)
+    sys.exit(1 if failed else 0)
+
+
+if App is not None:
+    run_in_freecad()
+elif __name__ == "__main__":
+    main()

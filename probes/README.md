@@ -72,3 +72,4 @@ Using one? Copy it into your worktree's scratch/ and run it there (pass `python3
 | H814-crossing-fillets-rotate | side-by-side main vs branch in the real window for 10 & 20 circles (`regions.gd`), 165-edge door board + curved board (`fillet_tool.gd`), and door/curved Rotate previews and commits (`rotate_tool.gd` + `drafts.gd`) | its README, H814's Result |
 | H829-thickness-once | what a thickness change costs (CPU, steps built) and whether two workers leave the same model, on 20 pockets with dress-ups, a board cut on both faces and William's door; H823's reading of every board on 160 boards | its README, H829's Response |
 | H824-wave-pictures | both board waves stopped at four moments, compared pixel for pixel between two checkouts | its README |
+| H854-bugs-back | puts each bug in docs/bugs-we-met.md back in a scratch copy, one at a time, and shows its small check catch it; add a line per new check | its docstring |

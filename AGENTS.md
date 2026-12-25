@@ -49,8 +49,9 @@ confirmed meshes, the worker link, typed values, drawing rules, viewport tests) 
 - Godot: `/Applications/Godot.app/Contents/MacOS/Godot`
 
 ## Tests
-Run `tools/TEST_YOUR_CODE_FAST.sh` after every change. A merge runs the tests covering what the job changed; the rest
-run at night (P98). Everything else (the kinds of test, lanes, the gate, the night run, what to do when the quick
+Run `tools/TEST_YOUR_CODE_FAST.sh` after every change. It and a merge by day run one small check
+for every bug we've met (`docs/bugs-we-met.md`) and the tests the job itself added or changed; everything runs at night
+(P118). A bug fix adds its small check. Everything else (the kinds of test, lanes, the gate, the night run, what to do when the quick
 test fails) is in [docs/testing.md](docs/testing.md).
 
 ## Known problems / open work

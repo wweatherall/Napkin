@@ -209,13 +209,12 @@ Notes under the table:
   `runner: none` (helpers: `test_load.py`, `test_native_common.py`, `test_link.py`). Each prints `<NAME> TESTS: N passed, M failed`;
   one that prints none fails. A new test file needs no other edit; its docstring says what it covers.
   `tools/TEST_WITHOUT_THE_APP.sh --list` shows what's found. Use `TESTDIR=<dir>` to choose where outputs go.
-- Level 1 (`tools/TEST_YOUR_CODE_FAST.sh`, ~32 s with the hopper idle) runs the dense worker files and two scenario
-  lanes from `tests/dense_set.json` beside the viewport lanes (including `test_undo_untouched.py`, which checks that
-  save, export, `_build_gui_document`, `write_views`, and `object_properties.inspect` leave FreeCAD's undo history and
-  object state untouched). The dense worker set takes ~6 s on its own.
-  Changed files add covering tests from `tests/test_inventory.json` and `tests/test_coverage.json` (`mutate.py` calls
-  `test_inventory.refresh_missing()` so new `worker/test_*.py` files are picked up automatically). The full feature
-  suite runs before merging, with `--full`, or when a changed file has no coverage mapping.
+- `test_bugs_we_met.py` (H854, P118): one small check for every bug we've met, all in one FreeCAD, each in its own
+  Session. The fast test and every merge by day run it, with the `worker/test_*.py` and scenario models the change itself
+  added or changed; the rest runs at night or with `--full`. A bug fix adds its check there (its docstring says how).
+- `test_undo_untouched.py` checks that save, export, `_build_gui_document`, `write_views`, and
+  `object_properties.inspect` leave FreeCAD's undo history and object state untouched.
+- `mutate.py` calls `test_inventory.refresh_missing()`, so new `worker/test_*.py` files are picked up automatically.
 - Composites distill older files' checks under the same names (T194-T196). All eleven older files (`test_serve.py`,
   `test_outside_save.py`, `test_length_protocol.py` in H277, and `test_model_units.py`, `test_arrays.py`,
   `test_cut_ties.py`, `test_generations.py`, `test_branch_ids.py`, `test_plane_fit.py`, `test_drawing_moves.py`,
@@ -239,14 +238,14 @@ Notes under the table:
   in lexical order. `scenario/context.py` owns the fixture/session and checks; shared story ops go in `ctx.actions`.
   Declare `requires = ("NN_earlier.py",)` when consuming earlier ops; missing or out-of-order prerequisites fail
   before the fixture opens. The full scenario run discovers new files automatically. In FreeCAD, pass script
-  flags after `--`: `--lane K/N` to run one lane, `--dense` to select the level-1 models and their requirements,
+  flags after `--`: `--lane K/N` to run one lane,
   `--models LIST` to run comma-separated scenario model filenames, `--deep` to also save, reopen and rebuild after each step, and `--update-cost` on a full single run to
   refresh `tests/scenario_cost.json` (level 1 records `seconds`, `--deep` records `deep_seconds`; lanes are planned from
   each unchanged model's timing). Whenever every model runs, `tools/featuretest.sh` splits the scenario into
   `SCENARIO_FULL_LANES` lanes (default twice `FEATURE_JOBS`) and starts them first. A model deep-checks each kind of step
   once (`op_shape`: op types, fields, flags and behaviour words; a step that only changes values gets the step
-  invariants only) and reuses its earlier fresh build and reload of an identical op list and state. The night run enables deep checks (`NAPKIN_SCENARIO_DEEP=1`) for every model; the merge gate, full
-  or not, enables them only when a save/undo path file (`DEEP_SCENARIO_FILES` in `tools/test_scope.py`) changes (P116).
+  invariants only) and reuses its earlier fresh build and reload of an identical op list and state. The night run enables deep checks (`NAPKIN_SCENARIO_DEEP=1`) for every model; the full gate
+  enables them only when a save/undo path file (`DEEP_SCENARIO_FILES` in `tools/test_scope.py`) changes (P116).
   Every `Session.sync` a model makes (in `step()` or directly, in any session) is a step, checked by
   `Scenario.model` in `scenario/context.py`: valid solids, positive finite volume, materials, unit grain, op status,
   group members, and unnamed boards keeping their IDs and snapshots. Passes are summarized by model; failures name
@@ -256,7 +255,7 @@ Notes under the table:
   `Session.save(outdir)` writes to the session's own path; a save-and-reopen test uses `Session(tmp, fresh=True)`.
 - `test_actions_on_awkward_models.py` (H836): every action (`RECIPES`, made from the board's own solid) on every awkward
   model (`MODELS`), and each FreeCAD edit (`test_freecad_edits.EDITS`) through a reload, a merge and a real worker, against rules that
-  always hold; a new op type fails there until it has a recipe line. By day the actions whose `op_` file changed go first,
+  always hold; a new op type fails there until it has a recipe line. By day it runs only when it changed itself: the actions whose `op_` file changed go first,
   within `CROSSING_BUDGET_S`; `GATE_FULL=1` runs them all.
 - Tests import names explicitly from their owning modules after putting this folder on `sys.path`;
   `import test_load` configures the FreeCAD test runtime without re-exporting worker names.

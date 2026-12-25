@@ -1,5 +1,6 @@
 #!/bin/bash
-# The merge gate (P98): day gate runs dense + covering tests (GATE_FULL=1 runs everything); successful quick checks are reused (T90). A failure passes only
+# The merge gate (P118): by day it runs the quick test: parse, one small check for every bug we've met, and the tests the
+# change itself added or changed. GATE_FULL=1 (the night) runs everything, reusing successful quick checks (T90). A failure passes only
 # when tests/known_failures.txt lists it (each line: the check's name as the quick test prints it, then "# T<n>"
 # naming the Work list item that fixes it). The full test must pass outright.
 # A failed feature test runs once more by itself (tools/featuretest.sh): it passes only if it passes alone, and the
@@ -121,7 +122,7 @@ resolve_gate_plan() {
   GATE_WHAT=""
   if [ "${GATE_FULL:-0}" = "1" ]; then
     # Deep save checks belong to the night run (GATE_DEEP_ALL=1, William 2026-12-17); a full gate runs them only when
-    # a changed file is on the save/undo path, as the day gate does (P116, tools/test_scope.py select).
+    # a changed file is on the save/undo path (P116, tools/test_scope.py select).
     if [ "${GATE_DEEP_ALL:-0}" = "1" ]; then
       GATE_DEEP=1
     else
@@ -138,37 +139,11 @@ print(0 if sel.get("deep") is False else 1)' 2>/dev/null)
     return 0
   fi
   [ "$TEST_SCOPE" = "tools" ] && return 0
+  # the same plan quicktest.sh and featuretest.sh run (tools/test_scope.py day)
   local plan
-  plan=$(PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY' 2>/dev/null
-import json
-import subprocess
-import sys
-
-# the same selection featuretest.sh uses (tools/test_scope.py select, H512)
-out = subprocess.run([sys.executable, "tools/test_scope.py", "select"], capture_output=True, text=True).stdout
-try:
-    sel = json.loads(out)
-except ValueError:
-    sel = {"error": "selection unavailable"}
-if "error" in sel:
-    print(f"1\tall feature tests (no selection: {sel['error']})")   # unsure: the deep save checks too
-else:
-    unmapped = sel["unmapped"]
-    if unmapped:
-        shown = ", ".join(unmapped[:3]) + (", ..." if len(unmapped) > 3 else "")
-        what = f"{len(unmapped)} unmapped file(s) ({shown}): all feature tests ran, not the full test"
-    else:
-        what = f"dense + {len(sel['tests'])} covering"
-    print(f"{'1' if sel['deep'] else '0'}\t{what}")
-PY
-)
-  if [ -n "$plan" ]; then
-    GATE_DEEP=${plan%%$'\t'*}
-    GATE_WHAT=${plan#*$'\t'}
-  else
-    GATE_DEEP=1
-    GATE_WHAT="all feature tests (plan unavailable)"
-  fi
+  plan=$(PYTHONDONTWRITEBYTECODE=1 python3 tools/test_scope.py day)
+  GATE_WHAT="the bugs we've met + $(($(grep -cE "^(test|model|section) " <<< "$plan") - 2)) test(s) this change added or changed"
+  grep -qx unsure <<< "$plan" && GATE_WHAT="the bugs we've met; git can't say what changed"
 }
 
 # A44: only migration, the compatibility reader and fixtures know the old sidecar suffix.
@@ -203,10 +178,7 @@ try:
 except ValueError:
     sel = {}
 why = sel.get("why") or {}
-try:
-    dense = set(json.load(open("tests/dense_set.json"))["files"])
-except (OSError, ValueError, KeyError):
-    dense = set()
+day = os.environ.get("GATE_FULL") != "1"
 files = {}
 for path in [f"{d}/{n}" for d in ("worker", "tools", "viewport") if os.path.isdir(d) for n in os.listdir(d)]:
     stem = os.path.splitext(os.path.basename(path))[0]
@@ -219,12 +191,12 @@ for name, secs in re.findall(r"^TIMING feature ([\w-]+): (\d+) s", text, re.M):
 lanes = [float(s) for s in re.findall(r"^TIMING quick lane \d+: ([\d.]+) s", text, re.M)]
 rows = []
 for path, times in groups.items():
-    if path in why:
+    if day:
+        brought = "every merge" if path == "worker/test_bugs_we_met.py" else "this change added or changed it"
+    elif path in why:
         brought = ", ".join(why[path][:4]) + (f" and {len(why[path]) - 4} more" if len(why[path]) > 4 else "")
-    elif path == "worker/test_scenario.py" or path in dense:   # the scenario's dense models, unless a file brought in all
-        brought = "the dense set (every gate)"
     else:
-        brought = "all feature tests (an unmapped file, or no selection)"
+        brought = "the full gate"
     lane_note = f" in {len(times)} lanes, {sum(times)} s in all" if len(times) > 1 else ""
     rows.append((max(times), f"{path}: {max(times)} s{lane_note} <- {brought}"))
 if lanes:
@@ -454,7 +426,9 @@ if [ "$TEST_SCOPE" != "tools" ] && rerun_window_checks; then
   :
 elif [ -n "$OVERLOADED" ]; then
   echo "gate: $(echo "$OVERLOADED" | wc -l | tr -d ' ') viewport check(s) failed at a load over $((NCPU * 2)): running the viewport lanes once more"
-  tools/quicktest.sh --viewport-only > "$OUT/quick-rerun.log" 2>&1
+  RERUN_ARGS=(--viewport-only)
+  [ "${GATE_FULL:-0}" = "1" ] || RERUN_ARGS+=(--day)
+  tools/quicktest.sh "${RERUN_ARGS[@]}" > "$OUT/quick-rerun.log" 2>&1
   while IFS= read -r line; do
     name=$(echo "$line" | quick_fail_name)
     grep -hE "^QUICK FAIL" "$OUT/quick-rerun.log" | quick_fail_name | grep -qxF "$name" ||

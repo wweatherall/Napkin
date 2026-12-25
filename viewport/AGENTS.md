@@ -223,7 +223,9 @@ An ordinary on-edge snap wins over an on-guide snap. Guides stay in the model jo
 - Test hooks (`delay_ms`, forced rejection, `--*test`) are for testing only (P02).
 
 ## Tests
-- The quick test is `tests/quick_runner.gd` (`--quicktest`, run by `tools/TEST_YOUR_CODE_FAST.sh`): every feature once,
+- The fast test and a merge by day run the section `bugs_we_met` (one small check for every window bug we've met, P118)
+  and the sections the change itself added or changed. A bug fix adds its check there.
+- The whole quick test is `tests/quick_runner.gd` (`--quicktest`, `tools/quicktest.sh --full`, and at night): every feature once,
   each step checking its own answer. Each section is `tests/quick/<name>.gd` with a `run()` method;
   `QUICK_LANES` in quick_runner.gd deals them into the six windows the script runs side by side
   (`--quick-lane=N`, T49; keep the lanes about equal in time). A new feature: a step in a

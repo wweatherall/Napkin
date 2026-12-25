@@ -4,11 +4,12 @@
 # says (worker: freecadcmd; tools: python3; viewport: Godot headless) unless one of the file's first five lines says
 # `runner: freecadcmd|python3|godot|none` (none: a helper, or a test run elsewhere). Each prints one summary line,
 # "<NAME> TESTS: N passed, M failed"; a file that prints none fails, by name. Run them while building a feature,
-# before its tool exists. The quick test asks for the dense set and affected tests.
+# before its tool exists. The quick test and the day merge ask for the day's tests (--day).
 #   tools/featuretest.sh [--tools-only] [outdir]  exit status 0 = all passed; prints one summary line
 #   tools/featuretest.sh [--tools-only] --list    what it found and how it runs each, without running them
-#   tools/featuretest.sh --dense [--list] [outdir]    dense set plus tests covering changed files
-# Every scenario model runs (full mode, or dense with test_scenario.py affected): the scenario is split into
+#   tools/featuretest.sh --day [--list] [outdir]    the bugs we've met, and the tests this change added or changed
+#                                                   (tools/test_scope.py day, P118)
+# When every scenario model runs, the scenario is split into
 # SCENARIO_FULL_LANES processes (default twice FEATURE_JOBS) and they start first, the longest work (T-gate probe,
 # 2026-12-17: one deep scenario process was 707 s of a 736 s feature run; in lanes the run is about 290 s on 4 cores).
 FC=/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd
@@ -81,38 +82,6 @@ run_test_command() {
   fi
 }
 
-dense_plan() {
-  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY'
-import json
-from pathlib import Path
-from test_scope import day_selection
-
-
-def load(name):
-    return json.loads(Path("tests", name + ".json").read_text())
-
-
-try:
-    dense = load("dense_set")
-    files = set(dense["files"])
-    lanes = dense["lanes"]
-    if type(lanes) is not int or lanes < 1:
-        raise ValueError("invalid scenario lane count")
-    if not all(Path("worker/scenario", model).is_file() for model in dense["models"]):
-        raise ValueError("a dense scenario model is missing")
-    sel = day_selection(".")   # the same selection gate.sh records (tools/test_scope.py, H512)
-    if sel["unmapped"]:
-        raise ValueError("no coverage mapping for " + ", ".join(sel["unmapped"]))
-    files.update(sel["tests"])
-    if any(not Path(path).is_file() for path in files):
-        raise ValueError("a selected feature test is missing")
-    print(f"dense {lanes}")
-    print("\n".join(sorted(files)))
-except (OSError, KeyError, TypeError, ValueError) as error:
-    print(f"full ({error})")
-PY
-}
-
 # run_feature_test <name> <testdir> <command...>: one test, its log, exit status and time under $OUT
 run_feature_test() {
   local name=$1 dir=$2 start=$SECONDS rc
@@ -159,13 +128,13 @@ cd "$(dirname "$0")/.."
 RERUN=${GATE_RERUN:-0}; unset GATE_RERUN
 
 TOOLS_ONLY=0
-DENSE=0
+DAY=0
 LIST=0
 OUT=""
 for arg in "$@"; do
   case "$arg" in
     --tools-only) TOOLS_ONLY=1 ;;
-    --dense) DENSE=1 ;;
+    --day) DAY=1 ;;
     --list) LIST=1 ;;
     *) [ -z "$OUT" ] && OUT=$arg ;;
   esac
@@ -181,19 +150,13 @@ fi
 FULL_LANES=${SCENARIO_FULL_LANES:-$((FEATURE_JOBS * 2))}
 [ "$FULL_LANES" -ge 1 ] 2>/dev/null || FULL_LANES=1
 
-SCENARIO_LANES=0
-if [ "$DENSE" -eq 1 ] && [ "$TOOLS_ONLY" -eq 0 ]; then
-  PLAN=$(dense_plan) || PLAN="full (could not read the dense test plan)"
-  PLAN_MODE=${PLAN%%$'\n'*}
-  if [[ "$PLAN_MODE" == dense\ * ]]; then
-    SCENARIO_LANES=${PLAN_MODE#dense }
-    SELECTED=$'\n'$PLAN$'\n'
-    NAPKIN_SCENARIO_ALSO=$(python3 tools/test_scope.py select | python3 -c 'import json,sys; print(",".join(json.load(sys.stdin).get("models", [])))')
-    export NAPKIN_SCENARIO_ALSO
-    echo "features mode: dense ($SCENARIO_LANES scenario lanes plus affected tests)"
-  else
-    echo "features mode: $PLAN_MODE"
-  fi
+MODELS=""
+if [ "$DAY" -eq 1 ] && [ "$TOOLS_ONLY" -eq 0 ]; then
+  SELECTED=$'\n'$(PYTHONDONTWRITEBYTECODE=1 python3 tools/test_scope.py day)$'\n'
+  MODELS=$(sed -n 's/^model //p' <<< "$SELECTED" | paste -sd, -)
+  echo "features mode: day (the bugs we've met, and the tests this change added or changed)"
+else
+  DAY=0
 fi
 
 # name | command, one per selected test file or scenario lane; the scenario's lanes go first (SCENARIO_TESTS)
@@ -202,19 +165,18 @@ SCENARIO_TESTS=()
 for f in worker/test_*.py tools/test_*.py viewport/test_*.gd; do
   [ -f "$f" ] || continue
   [ "$TOOLS_ONLY" -eq 1 ] && [[ "$f" != tools/* ]] && continue
-  if [ "$SCENARIO_LANES" -gt 0 ] && [ "$f" != worker/test_scenario.py ] &&
-     [[ "$SELECTED" != *$'\n'"$f"$'\n'* ]]; then continue; fi
+  if [ "$DAY" -eq 1 ] && [ "$f" != worker/test_scenario.py ] &&
+     [[ "$SELECTED" != *$'\n'"test $f"$'\n'* ]]; then continue; fi
   test_runner_for "$f"
   [ -z "$TEST_CMD" ] && continue
   if [ "$f" = worker/test_scenario.py ]; then
-    count=$SCENARIO_LANES; SCENARIO_ARGS=" --dense"
-    if [ "$SCENARIO_LANES" -eq 0 ] || [[ "$SELECTED" == *$'\n'"$f"$'\n'* ]]; then
-      count=$FULL_LANES; SCENARIO_ARGS=""
-      [ "$SCENARIO_LANES" -gt 0 ] && echo "features mode: running all scenario models (affected)"
+    if [ "$DAY" -eq 1 ]; then              # the changed models, each with what it requires
+      [ -z "$MODELS" ] || SCENARIO_TESTS+=("$TEST_NAME|$TEST_CMD -- --models $MODELS")
+      continue
     fi
-    if [ "$count" -eq 1 ] && [ -z "$SCENARIO_ARGS" ]; then SCENARIO_TESTS+=("$TEST_NAME|$TEST_CMD"); continue; fi
-    for ((lane=1; lane<=count; lane++)); do
-      SCENARIO_TESTS+=("$TEST_NAME-$lane|$TEST_CMD -- --lane $lane/$count$SCENARIO_ARGS")
+    if [ "$FULL_LANES" -eq 1 ]; then SCENARIO_TESTS+=("$TEST_NAME|$TEST_CMD"); continue; fi
+    for ((lane=1; lane<=FULL_LANES; lane++)); do
+      SCENARIO_TESTS+=("$TEST_NAME-$lane|$TEST_CMD -- --lane $lane/$FULL_LANES")
     done
     continue
   fi

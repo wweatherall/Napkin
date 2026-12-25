@@ -347,7 +347,8 @@ def same_code(root, ref, changed):
 
 
 def select_tests(root=".", changed=None, base=None):
-    """The one changed-files -> tests mapping for gate.sh and featuretest.sh (H512).
+    """The changed-files -> tests mapping (H512): the full gate's deep checks and slow groups, and which job of a batch
+    broke a test (comitatus's integrate.py). By day nothing is run from it: see `day_plan` (P118).
 
     Returns {"tests": sorted test files, "unmapped": sorted changed files no test covers, "deep": bool}.
     Rules: coverage and the inventory; scenario models; a test data file -> the tests that name it (H812); a tools test that names a viewport or worker
@@ -444,26 +445,50 @@ def select_tests(root=".", changed=None, base=None):
             "why": {test: sorted(files) for test, files in sorted(why.items())}, "same_code": sorted(unchanged)}
 
 
-def day_selection(root="."):
-    """What a merge and the fast test run on top of the dense set: with "covering": "changed" in tests/dense_set.json,
-    only the tests the change itself touches (P118, a stopgap until H854's check per bug). No deep save checks and no
-    unmapped files by day either: the night runs everything."""
-    sel = select_tests(root)
-    if _load_json(root, "dense_set").get("covering") != "changed":
-        return sel
-    changed = set(changed_files(root, base_ref(root)) or ())
-    models = sorted(os.path.basename(c) for c in changed if re.fullmatch(r"worker/scenario/\d\d_\w+\.py", c)
-                    and os.path.isfile(os.path.join(root, c)))
-    keep = [t for t in sel["tests"] if t in changed and t != "worker/test_scenario.py"]
-    return {**sel, "tests": keep, "unmapped": [], "deep": False, "models": models,
-            "why": {t: sel["why"][t] for t in keep}}
+BUG_TEST = "worker/test_bugs_we_met.py"     # one small check for every bug we've met (P118): FreeCAD's ...
+BUG_SECTION = "bugs_we_met"                 # ... and the window's (viewport/tests/quick/)
+
+
+def day_plan(root=".", changed=None):
+    """What a merge by day and the fast test run (P118): the bugs we've met, and the tests the change itself added or
+    changed. Nothing else: the night runs everything. Returns {"tests": test files, "models": scenario models,
+    "sections": quick sections}; when git can't say what changed, the bugs alone, with "unsure": True."""
+    root = str(root)
+    if changed is None:
+        changed = changed_files(root)
+    plan = {"tests": {BUG_TEST}, "models": set(), "sections": {BUG_SECTION}, "unsure": changed is None}
+    for path in changed or ():
+        folder, _, name = path.rpartition("/")
+        full = os.path.join(root, path)
+        if not os.path.isfile(full):                 # the change removed it
+            continue
+        if folder == "viewport/tests/quick" and name.endswith(".gd"):
+            plan["sections"].add(name[:-3])
+        elif path == "worker/test_scenario.py":      # it only runs the models, minutes of them: one shows it still does
+            plan["models"].add(min(n for n in os.listdir(os.path.join(root, "worker/scenario")) if re.match(r"\d\d_.*\.py$", n)))
+        elif folder == "worker/scenario" and re.match(r"\d\d_.*\.py$", name):
+            plan["models"].add(name)
+        elif name.startswith("test_") and (folder in ("worker", "tools") and name.endswith(".py")
+                                           or folder == "viewport" and name.endswith(".gd")):
+            with open(full, errors="replace") as handle:
+                if "runner: none" not in "".join(handle.readlines()[:5]):   # a helper, not a test (featuretest.sh)
+                    plan["tests"].add(path)
+    return {key: value if key == "unsure" else sorted(value) for key, value in plan.items()}
 
 
 def main(argv=None):
     args = argv if argv is not None else sys.argv[1:]
-    if args and args[0] == "select":   # the selection both scripts use, as JSON (H512)
+    if args and args[0] == "day":      # one line each: "test <file>", "model <file>", "section <name>", "unsure"
+        plan = day_plan(args[1] if len(args) > 1 else ".")
+        for kind, key in (("test", "tests"), ("model", "models"), ("section", "sections")):
+            for name in plan[key]:
+                print(kind, name)
+        if plan["unsure"]:
+            print("unsure")
+        return 0
+    if args and args[0] == "select":   # what covers the change, as JSON (H512)
         try:
-            print(json.dumps(day_selection(args[1] if len(args) > 1 else ".")))
+            print(json.dumps(select_tests(args[1] if len(args) > 1 else ".")))
         except (OSError, KeyError, TypeError, ValueError) as error:
             print(json.dumps({"error": str(error)}))
         return 0

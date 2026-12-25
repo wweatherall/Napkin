@@ -1,0 +1,121 @@
+# Bugs we've met
+
+Each bug William found, or that touched saving and undo, and the one small check that shows it (P118). A merge and the
+fast test run all the checks: FreeCAD's in `worker/test_bugs_we_met.py`, the window's in
+`viewport/tests/quick/bugs_we_met.gd`. How to add one is at the top of each file.
+`probes/H854-bugs-back/put_back.py <check>` puts a bug back in a scratch copy and shows its check catch it.
+
+## Checked
+
+| Job | What went wrong | Check |
+|---|---|---|
+| H048 | A save that failed was forgotten, so the work was never saved | `failed_save_is_tried_again` |
+| H092 | An action FreeCAD refused came back after a FreeCAD save | `refused_action_stays_gone` |
+| H095 | Redo of an action undone before FreeCAD had it was refused | `redo_of_an_action_freecad_never_saw` |
+| H767 | After reopening, Undo took back one cut of a group, not the group | `undo_group_survives_reopening` |
+| H774 | A change made in FreeCAD, with nothing new in Napkin, was put aside as a branch | `freecads_change_comes_in_at_once` |
+| H785 | Merge added Napkin's pull to FreeCAD's length | `merge_gives_freecads_length` |
+| H815 | A project whose part files weren't written before a crash never got them | `project_catches_up_after_a_crash` |
+| H815 | Reopening a project wrote every part file again | `reopened_project_writes_nothing` |
+| H837 | A 3 x 10 chamfer made in FreeCAD was merged in as 3 x 3 | `freecads_chamfer_keeps_its_sizes` |
+| H837 | A board that followed a FreeCAD move was back in its old place after reopening | `what_followed_freecad_is_saved` |
+| H837 | A second FreeCAD save was refused for the first one's change | `merge_after_a_save_kept_whole` |
+| H838 | With a Plans page, FreeCAD's change was dropped when Napkin saved first | `freecads_save_found_by_our_own` |
+| H842 | A model with a Plans page could never merge with a FreeCAD save | `plans_page_doesnt_stop_a_merge` |
+| H647 | Stray dots beside a board with rounded corners | `no_dots_beside_a_rounded_corner` |
+| H791 | Trim with one board of a row among those picked was refused with a Python error | `trim_a_board_of_a_row` |
+| H796 | Trimming a board of a row was refused because the next one touches it | `trim_a_board_beside_its_neighbour` |
+| H804 | The lines of a pulled drawing stayed behind | `pulled_lines_go` |
+| H817 | A pull that ended on a tenon jumped to another face when the tenon was cut off | `cut_off_face_leaves_the_length` |
+| H826, H843 | FreeCAD refused a curve now and then | `the_same_curve_every_time` |
+| H834 | One hand-made Cut in the file stopped nearly every action | `a_cut_made_in_freecad` |
+| H834 | A dashed empty slot showed under a copy of a row's board | `no_empty_slot_under_a_copy` |
+| H834 | Lines drawn on a mirrored board stayed after the pull from them | `pulled_lines_go_on_a_mirrored_board` |
+| H834 | A copy inside a row was made with wrong group ids | `move_checks_its_group_ids` |
+| H842 | A turned copy inside a row was made with wrong group ids | `rotate_checks_its_group_ids` |
+| H842 | A chamfer that fits was refused, and one that doesn't was let through | `chamfer_tried_the_right_way_round` |
+| H838 | After a failed Merge nothing drawn reached FreeCAD or was saved | `failed_merge_lets_work_go_on` (window) |
+| H833 | Hide's words were written over by "FreeCAD catching up" | `hide_says_so_while_freecad_works` (window) |
+| H843 | Hide's words were written over by "confirmed" | `hide_says_so_after_freecad_answers` (window) |
+| H833 | A refused pull put a moved drawing back where it was drawn | `refused_pull_leaves_a_moved_drawing_in_place` (window) |
+| H843 | Undoing a pull at once left a second fill nothing could take away | `undone_pull_leaves_one_fill` (window) |
+| H806 | A drawing refused while its pull was typed: a script error, and the tool stuck | `pull_of_a_refused_drawing_ends` (window) |
+| H801 | A stray tool key dropped the cut waiting for Return | `stray_key_doesnt_drop_a_waiting_cut` (window) |
+| H741 | A quick click ended a shape where the pointer last moved | `a_click_finishes_where_it_is` (window) |
+| H732 | Undo took back one of five guide copies at a time | `guide_copies_undo_as_one` (window) |
+
+## In, not checked yet
+
+Written from each fix's own title: read the fix before writing its check. * = the fix can't simply be reversed any more;
+break the line that fixes it by hand.
+
+| Job | What went wrong |
+|---|---|
+| H173* | The journal and the model were separate files and could disagree |
+| H108* | Closing or switching with unsaved work |
+| H094* | A FreeCAD save of a version Napkin doesn't know |
+| H093* | A FreeCAD save that can't be read |
+| H066* | After a crash, the older of two versions was recovered |
+| H776* | Napkin and FreeCAD both changed: one side was lost |
+| H776 | A merge took several Undos, and wrote the file again |
+| H302 | Construction guides weren't saved |
+| H815 | Quitting didn't wait for the project's files; a failed write was tried for ever |
+| H815 | Moving a row or a mirror rewrote part files that hadn't changed |
+| H774 | The reload line counted old FreeCAD changes as new |
+| H042* | A late answer replaced a newer state |
+| H042* | A drawing asked for during a sync was dropped |
+| H689* | A Properties edit came back with the old value |
+| H817 | A tape that moved a board didn't move the fit that ends on it |
+| H817 | The confirmation wave left a board when FreeCAD answered |
+| H817 | A redone mirror didn't draw at once |
+| H801 | A finished turn or guide kept the tool; a held T stayed held |
+| H798 | The part sheets' end and top views were the wrong way round |
+| H793 | The highlight stayed behind after a move |
+| H788 | A pick named the hidden face behind the one clicked |
+| H788* | The same on a corner or an edge |
+| H788* | A joined pull didn't join; a shoulder pull took the tenons |
+| H787* | 1-3/4" was read wrong |
+| H785* | A size change was refused before everything had moved |
+| H784* | A cut made a loop when boards cut each other in a ring |
+| H784* | A trimmed board lost its sizes, ties and links |
+| H777 | The red wave of a refusal ended before those that depend on it |
+| H770 | Move's preview left out the pieces of a row's board |
+| H762 | A copy of a member inside a row |
+| H754 | Curves on a face weren't projected |
+| H752 | Previews that didn't match what FreeCAD made |
+| H751 | Editing a row's source lost the row's frame |
+| H749 | A face link grew from the wrong end |
+| H736* | A sweep's bridge over a gap |
+| H731 | A move along a slope, held fillets, and arc snaps on thin faces |
+| H726 | Trim by clicking: which board cuts which |
+| H725 | Stopped fillets and chamfers didn't meet at a corner |
+| H715 | 56 5/16 typed with a space was read wrong |
+| H714 | An action was refused because a tie couldn't hold |
+| H711 | A Properties edit was made twice; Trim refused without a word |
+| H709 | Mirror was refused because of a fit |
+| H702 | A refusal's words stayed after the next action worked |
+| H701, H685 | Trim with a row, or a board that a mirror copies |
+| H695 | A typed minus on a rectangle didn't flip its side |
+| H676 | Arc and line points left a tilted face's plane |
+| H675 | Pieces on rows, loose copies and mirrors landed in the wrong place |
+| H667 | A hole was checked on the board before its row's later steps |
+| H665 | A divided row changed its span on a new count; a piece in a turned row was refused |
+| H660 | Tenons mirrored across another board's middle |
+| H655 | The grid caught a point behind the camera |
+| H654 | A typed distance went the other way from the pull |
+| H653 | Assembly's New never came back from the Mac's sheet |
+| H601* | Round picks slid off a dowel |
+| H566* | Trim's error on a vector's name |
+| H366 | Return in the size box did nothing |
+
+## Out
+
+| Job | Why |
+|---|---|
+| H841, H767 (older trees), H438, H059 | Old files, which Napkin now refuses to open (A77), or the ids they had |
+| H839 (settings, frames, worker identity), H813, H814, H810, H806 (hover), H802 | Speed: a check that times things is flaky on a busy Mac |
+| H839 (PDF without PySide6) | Words about a missing library |
+| H812, H795, H769, H734, H671, H184, H183 | Tests, logs and tools, not the app |
+| H669, H668, H666, H655 (wiring), H167 | Rewrites with no change to see |
+| H786, H768, H735, H720, H697, H694, H690, H658, H656, H063 | Things William asked for, not bugs |
+| H842 to H271, "gate" entries of H840's list | Runs the merge rejected before they reached main, or flaky tests |

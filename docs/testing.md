@@ -1,7 +1,7 @@
 # Testing
 
 How Napkin's tests run. The project guide (`AGENTS.md`) keeps the short version: quick test after every change,
-covering tests at merge, the rest at night (P98). Which tests exist and what they cover: the folder guides
+the same at a merge, everything at night (P118). Which tests exist and what they cover: the folder guides
 (`worker/AGENTS.md`, `viewport/AGENTS.md`, `viewport/tools/AGENTS.md`). Each script is listed in `tools/README.md`.
 
 ## Two kinds of test (P07)
@@ -9,15 +9,20 @@ covering tests at merge, the rest at night (P98). Which tests exist and what the
   side by side; it finds every `worker/test_*.py`, `tools/test_*.py` and `viewport/test_*.gd` itself (T95; `--list`
   shows them). `tools/RUN_ONE_TEST.sh <file>` runs one the same way; for one that doesn't finish, it prints the last
   check it reached and the first error.
-- A worker module the coverage record doesn't have yet runs the tests of the modules that import it, not every test
-  (`tools/test_scope.py`).
-- A changed Python file whose code is the same but for comments, docstrings and names renamed together (none that
-  another file or a string still holds; no function or class) brings in no test (`test_scope.same_code`, H832).
+- Which tests cover a changed file (`tools/test_scope.py select`) no longer decides what a merge runs; it says which job
+  of a batch broke a test, and what the full gate's deep save checks and slow groups are for.
 - UI tests drive the viewport: the quick test's windows and the recorded suites.
 - A new feature gets a numbered file in `worker/scenario/` first (run the feature tests while building it), then a
   quick-test step once its tool exists.
 - Our own workflow tools (queue, hopper, briefs, logs, metrics) get no tests: use finds their bugs (G15). Still
   tested: the merge, the integrator lock, ID numbering, and what decides which app tests run.
+
+## One small check for every bug we've met (P118)
+Every bug fix adds its small check to `worker/test_bugs_we_met.py` (FreeCAD) or
+`viewport/tests/quick/bugs_we_met.gd` (the window), and so does anything the night catches that a merge let through:
+the fewest actions on the smallest model that show the bug, then what William would have seen. Put the bug back and see
+the check fail (`probes/H854-bugs-back/put_back.py`), then add its line to [bugs-we-met.md](bugs-we-met.md). Keep each
+well under a second: every merge and every fast test runs them all, and prints the slowest five.
 
 ## Where features meet (H836)
 Each action worked and each model worked; the two together didn't. So the actions are crossed with awkward models and
@@ -26,8 +31,8 @@ works or says why, nothing else moves, undo and redo, save and fresh build, used
 FreeCAD's edits through a reload and a merge) and the quick section `after_refusal` (the screen after a refusal or an
 undo is the model opened afresh; what a command says stays said). Something either finds that isn't fixed yet goes in
 its `KNOWN` list with its follow-up, and must still fail there. All of it takes about 4 minutes and runs with
-`GATE_FULL=1` (the night run); by day the worker crossing runs the actions whose code changed first, for at most
-`CROSSING_BUDGET_S` (60 s), and `after_refusal` takes about 12 s in its quick lane. `probes/H836-bugs-back/run.sh
+`GATE_FULL=1` (the night run); by day only a change to one of the two files runs it (the worker crossing for at most
+`CROSSING_BUDGET_S`, 60 s, the actions whose code changed first). `probes/H836-bugs-back/run.sh
 <commit>` puts one fixed bug back in a copy and shows which check catches it.
 
 ## Lanes (P99)
@@ -53,13 +58,15 @@ slack it ran at (`[load_1m=17.61 test_slack=1.000]`); `uptime` and `python3 tool
 A test run, `job.py run` and a merge keep the Mac awake until they end (`caffeinate -i`; nothing on Linux).
 
 ## After every change: the quick test
-`tools/TEST_YOUR_CODE_FAST.sh` runs the dense worker set (T188, ~6 s on its own) and the tests covering the changed
-files (background priority via `nice -n 10`, at most `FEATURE_JOBS` at once, default cores − 2); a changed file with
-no coverage mapping runs the full feature suite. Six small, no-focus Godot windows in the corner check each viewport
-feature once (`--quicktest --quick-lane=N`, T49; `--one` for a single window), each with its own worker on its own
-port. Its Godot run stops after 120 s. Its log names each lane on its timing and per-section lines (`lane N: QUICK
-section ...`), and warns if any `worker/*.py` file was edited during the run. Its last line is `PASSED` or `FAILED`,
-however it ends. A script error fails it even with every check passing, and is printed with its place.
+`tools/TEST_YOUR_CODE_FAST.sh` checks that every viewport script parses, runs the bugs we've met (above) and the tests
+your change itself added or changed: a `test_*` file, a scenario model (with what it requires) or a quick section, each
+section in its own no-focus window with its own worker (`tools/test_scope.py day` lists them). Nothing else: about 30 s
+on a quiet Mac. For more, name it: `tools/RUN_ONE_TEST.sh <file>`, `tools/quicktest.sh --section <name>`,
+`--lane-of=<name>`, or `--full` for every feature test and the six lanes of windows (`--quicktest --quick-lane=N`, T49;
+`--one` for a single window). A window stops after 120 s and runs once more; several that stopped run again side by
+side. The log names each lane on its timing and per-section lines (`lane N: QUICK section ...`), and warns if any
+`worker/*.py` file was edited during the run. Its last line is `PASSED` or `FAILED`, however it ends. A script error
+fails it even with every check passing, and is printed with its place.
 
 ## Harness helpers (`viewport/tests/harness.gd`)
 - `Harness.KEYS` — dictionary of valid Godot `Key` constants commonly sent through `_key` / `_key_state` /
@@ -107,12 +114,9 @@ difference or missing suite output. On a `DIFFERENT` line, `op statuses same: Fa
 Both the quick and the thorough test first run `tools/CHECK_THE_SCRIPTS_PARSE.sh` (every viewport script in one
 batched Godot process, ~5.6 s; `--per-script` runs one process per script).
 
-## Before a merge: the gate (P98)
-`tools/TEST_BEFORE_MERGING.sh` by day runs the parse check, the dense worker set plus the feature tests covering what
-the change touches (or the full feature suite when an unmapped file changes) and the quick viewport lanes, with
-`NAPKIN_SCENARIO_DEEP=1` (the deep save checks) only when a changed file is one of the five that save and undo
-(`DEEP_SCENARIO_FILES` in `tools/test_scope.py`, P116) or the gate can't tell what changed. A batch merge names the
-commit it started from in `GATE_BASE`, so its gate can. Failures listed in
+## Before a merge: the gate (P118)
+`tools/TEST_BEFORE_MERGING.sh` by day runs the quick test above and nothing else. A batch merge names the commit it
+started from in `GATE_BASE`, so the gate knows which tests the batch changed. Failures listed in
 `tests/known_failures.txt` with their Work list item pass; nothing else does. When only window checks failed, and at most `GATE_RERUN_CHECKS`
 (default 3), the gate runs each one's section again alone, whatever the load: a check that passes then is named in
 the verdict as passed on rerun; one that fails again fails the gate with "failed again alone", and the merge doesn't
@@ -120,8 +124,8 @@ run the whole gate again (H832). A failed feature test runs once more by itself 
 needed a rerun in three merge gates goes to follow-ups. The gate's last lines before the verdict name each slow group it ran
 (over `GATE_SLOW_S`, default 30 s), how long it took and which changed files brought it in. When only tools, hooks, docs or
 top-level guides changed, the quick test and the gate skip viewport, worker and full tests and run parse plus the
-`tools-*` feature tests. `--full` or `GATE_FULL=1` forces every test and the recorded suites; the deep scenario runs there only when a changed
-file calls for it, as by day, and every night (`GATE_DEEP_ALL=1`, William 2026-12-17). Whenever every scenario
+`tools-*` feature tests. `--full` or `GATE_FULL=1` forces every test and the recorded suites; the deep scenario runs there only when a save or
+undo file changed (`DEEP_SCENARIO_FILES` in `tools/test_scope.py`, P116), and every night (`GATE_DEEP_ALL=1`, William 2026-12-17). Whenever every scenario
 model runs, the scenario runs in `SCENARIO_FULL_LANES` processes (default twice `FEATURE_JOBS`), started before the
 other feature tests: one deep scenario process was 707 s of a 736 s feature run on 4 cores, and in 8 lanes the whole
 run took 257 s (2026-12-17, docs/probes/2026-12-17-test-gate-probe.md).

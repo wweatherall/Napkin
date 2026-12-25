@@ -12,11 +12,11 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 
 ## Tests
 - `front_sim.py` — protocol and latency simulator for replay diagnostics (P03, P05).
-- `TEST_YOUR_CODE_FAST.sh` — run the quick test (`quicktest.sh`; no-focus windows in the corner).
+- `TEST_YOUR_CODE_FAST.sh` — run the quick test (`quicktest.sh`): the bugs we've met and the tests your change added or changed; `--full` runs every section and feature test.
 - `TEST_YOUR_CODE_THOROUGHLY.sh` — run the full test (`fulltest.sh`; recorded suites + feature tests, run at night or when quick fails).
 - `TEST_WITHOUT_THE_APP.sh` — run the headless feature tests (`featuretest.sh`; background priority via `nice -n 10`, up to `FEATURE_JOBS` at once).
 - `RUN_ONE_TEST.sh` — run one feature test file the way `featuretest.sh` runs it and print its summary line.
-- `TEST_BEFORE_MERGING.sh` — the merge gate (`gate.sh`, whose header says more): by day parse check, dense set, covering tests, quick lanes; `GATE_FULL=1` runs everything.
+- `TEST_BEFORE_MERGING.sh` — the merge gate (`gate.sh`, whose header says more): by day the quick test: parse check, the bugs we've met, the tests the change added or changed; `GATE_FULL=1` runs everything.
 - `RUN_THE_NIGHT_TESTS.sh` — night batch on a fresh `origin/main`: `GATE_FULL=1 GATE_DEEP_ALL=1` gate (the only place every deep save check runs), then `mutate.py` (and `--gd`) for `NIGHT_BUDGET_MINUTES` (240); logs to `.git/napkin-night.jsonl`.
 - `night_tests.plist` — `launchd` agent running the night tests at 01:30. Install: `cp tools/night_tests.plist ~/Library/LaunchAgents/com.napkin.night-tests.plist && launchctl load ~/Library/LaunchAgents/com.napkin.night-tests.plist`.
 - `CHECK_THE_SCRIPTS_PARSE.sh` — check all viewport GDScript files parse (`parsecheck.sh`).

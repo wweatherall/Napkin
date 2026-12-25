@@ -133,42 +133,35 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
-# H238: validate the committed selection and exercise the scenario planner without starting FreeCAD.
+# H238: exercise the scenario planner without starting FreeCAD.
 sys.path.insert(0, os.path.join(ROOT, "worker"))
 from test_scenario import load_costs, plan_lanes, select_models, source_hash
 
-dense = json.loads((Path(ROOT) / "tests/dense_set.json").read_text())
 models = {}
 for model in sorted((Path(ROOT) / "worker/scenario").glob("[0-9][0-9]_*.py")):
     assignments = [node for node in ast.parse(model.read_text()).body if isinstance(node, ast.Assign)]
     requires = next((ast.literal_eval(node.value) for node in assignments
                      if any(isinstance(target, ast.Name) and target.id == "requires" for target in node.targets)), ())
     models[model.name] = SimpleNamespace(requires=requires, __file__=str(model))
-check("dense set: every named file and model exists",
-      set(dense["files"]).issubset(found) and set(dense["models"]).issubset(models))
-selected = select_models(models, dense["models"])
-check("dense set: a model's requires are in level 1 or pulled in",
-      all(set(model.requires).issubset(selected) for model in selected.values())
-      and {"99_mixed_loops.py", "99_arcs.py"}.issubset(selected))
+selected = select_models(models, ["99_mixed_loops.py"])
+check("scenario models: a model brings in what it requires",
+      set(models["99_mixed_loops.py"].requires) and set(models["99_mixed_loops.py"].requires).issubset(selected))
 
 example_costs = {name: i + 1 for i, name in enumerate(models)}
 for label, weights in (("recorded costs", example_costs), ("no costs", {})):
-    planned = plan_lanes(models, dense["lanes"], weights)
+    planned = plan_lanes(models, 4, weights)
     assignments = [name for lane in planned for name in lane]
     check(f"scenario lanes: every model runs in exactly one lane, requires kept ({label})",
           sorted(assignments) == list(models)
           and all(set(models[name].requires).issubset(lane) for lane in planned for name in lane), planned)
 
-with tempfile.TemporaryDirectory(prefix="dense-featuretest-", dir=os.environ.get("TESTDIR")) as folder:
+with tempfile.TemporaryDirectory(prefix="day-featuretest-", dir=os.environ.get("TESTDIR")) as folder:
     base = Path(folder)
     for subdir in ("tools", "tests", "worker/scenario"):
         (base / subdir).mkdir(parents=True)
     for script in ("featuretest.sh", "gate.sh", "test_scope.py"):
         shutil.copy(Path(ROOT) / "tools" / script, base / "tools")
     (base / ".gitignore").write_text("out/\n__pycache__/\n")
-    (base / "tests/dense_set.json").write_text(json.dumps({
-        "files": ["worker/test_plain.py"], "models": ["10_sample.py"], "lanes": 2,
-    }))
     (base / "tests/test_inventory.json").write_text(json.dumps({"files": [
         {"file": "worker/test_drawing_ids.py", "suite": "worker"},
         {"file": "worker/test_plain.py", "suite": "worker"},
@@ -201,7 +194,7 @@ with tempfile.TemporaryDirectory(prefix="dense-featuretest-", dir=os.environ.get
     check("scenario lanes: stale or missing timing uses counts",
           not load_costs(sample_models, cost_path) and not load_costs(sample_models, base / "missing.json"))
     (base / "worker/drawing.py").touch()
-    for test in ("plain", "drawing_ids"):
+    for test in ("plain", "drawing_ids", "bugs_we_met"):
         (base / f"worker/test_{test}.py").write_text('# runner: python3\nprint("SAMPLE TESTS: 1 passed, 0 failed")\n')
     (base / "worker/test_scenario.py").write_text(
         '# runner: python3\nimport sys\n'
@@ -212,47 +205,27 @@ with tempfile.TemporaryDirectory(prefix="dense-featuretest-", dir=os.environ.get
                      "user.email=test@example.invalid", "commit", "-qm", "fixture")):
         subprocess.run(["git", *command], cwd=base, check=True, capture_output=True)
     script = str(base / "tools/featuretest.sh")
-    (base / "worker/test_plain.py").write_text('# runner: python3\nprint("PLAIN TESTS: 1 passed, 0 failed")\n')
-    rc, out = run(script, "--dense", "--list")
-    check("quick test: an unrelated change runs the dense set only", rc == 0
-          and "worker-plain " in out and "worker-scenario-1 " in out and "worker-scenario-2 " in out
-          and "--lane 2/2 --dense" in out and "worker-drawing_ids " not in out, out)
-    (base / "worker/drawing.py").write_text("DIM = 1  # edited: a comment alone is the same code (H832)\n")
-    rc, out = run(script, "--dense", "--list")
-    check("quick test: a change to worker/drawing.py runs test_drawing_* too",
-          rc == 0 and "worker-drawing_ids " in out, out)
-    rc, out = run(script, "--dense", str(base / "out"))
-    check("scenario lanes: a process without a summary fails by lane name",
-          rc != 0 and "worker-scenario-2 did not finish" in out and "[worker-scenario-2] exited 7" in out, out)
-    (base / "tools/job.py").write_text("# a workflow tool\n")
-    rc, out = run(script, "--dense", "--list")
-    check("quick test: a workflow file changed beside app code needs no mapping and adds no test (G15)",
-          rc == 0 and "features mode: dense" in out and "worker-drawing_ids " in out, out)
+    listed = lambda text: [line.split()[0] for line in text.splitlines() if line.startswith("worker-")]
+    (base / "worker/drawing.py").write_text("DIM = 1\n")
     (base / "worker/unknown.py").touch()
-    rc, out = run(script, "--dense", "--list", env_extra={"FEATURE_JOBS": "2"})
-    check("quick test: an unmapped new file reports and runs the full feature suite",
-          rc == 0 and "features mode: full (no coverage mapping for worker/unknown.py)" in out
-          and "worker-drawing_ids " in out and "worker-scenario-1 " in out and "--dense" not in out, out)
-    listed = [line.split()[0] for line in out.splitlines() if line.startswith("worker-")]
+    rc, out = run(script, "--day", "--list")
+    check("by day a changed worker file, known or not, runs the bugs we've met and nothing else (P118)",
+          rc == 0 and listed(out) == ["worker-bugs_we_met"], out)
+    (base / "worker/test_plain.py").write_text('# runner: python3\nprint("PLAIN TESTS: 1 passed, 0 failed")\n')
+    (base / "worker/scenario/99_new.py").touch()
+    rc, out = run(script, "--day", "--list")
+    check("by day a changed test and a new scenario model run too, the model alone",
+          rc == 0 and listed(out) == ["worker-scenario", "worker-bugs_we_met", "worker-plain"] and "--models 99_new.py" in out, out)
+    rc, out = run(script, "--list", env_extra={"FEATURE_JOBS": "2"})
     check("full feature suite: the whole scenario runs in twice FEATURE_JOBS lanes, started first",
-          listed[:4] == [f"worker-scenario-{n}" for n in range(1, 5)] and "--lane 4/4" in out
-          and "worker-scenario-5 " not in out, out)
-    rc, out = run(script, "--dense", "--list", env_extra={"SCENARIO_FULL_LANES": "1"})
+          rc == 0 and listed(out)[:4] == [f"worker-scenario-{n}" for n in range(1, 5)] and "--lane 4/4" in out
+          and "worker-scenario-5 " not in out and "worker-drawing_ids" in listed(out), out)
+    rc, out = run(script, "--list", env_extra={"SCENARIO_FULL_LANES": "1"})
     check("full feature suite: SCENARIO_FULL_LANES=1 keeps one scenario process",
           rc == 0 and "worker-scenario " in out and "--lane" not in out, out)
-    (base / "worker/unknown.py").unlink()
-    (base / "worker/fresh.py").touch()
-    (base / "worker/test_fresh.py").write_text('# runner: python3\nprint("FRESH TESTS: 1 passed, 0 failed")\n')
-    rc, out = run(script, "--dense", "--list")
-    check("quick test: a new worker/<stem>.py with test_<stem>.py stays dense and runs its test",
-          rc == 0 and "features mode: dense" in out and "worker-fresh " in out, out)
-    (base / "worker/fresh.py").unlink()
-    (base / "worker/test_fresh.py").unlink()
-    (base / "worker/fresh_scen.py").touch()
-    (base / "worker/scenario/99_fresh_scen.py").touch()
-    rc, out = run(script, "--dense", "--list")
-    check("quick test: a new worker/<stem>.py with scenario/*<stem>*.py stays dense and runs all scenarios",
-          rc == 0 and "features mode: dense" in out and "worker-scenario-1 " in out and "--dense" not in out, out)
+    rc, out = run(script, str(base / "out"), env_extra={"SCENARIO_FULL_LANES": "2"})
+    check("scenario lanes: a process without a summary fails by lane name",
+          rc != 0 and "worker-scenario-2 did not finish" in out and "[worker-scenario-2] exited 7" in out, out)
 
 # H678: underscore suite names in featuretest.sh, gate.sh, and test_inventory.py.
 import test_inventory
@@ -289,7 +262,7 @@ with tempfile.TemporaryDirectory(prefix="h678-tags-", dir=os.environ.get("TESTDI
           and "did not finish" not in gate_out, gate_out)
 
 # H678: a stopped quicktest lane kills only its own processes (lanes.py, Godot, detached-PGID worker)
-# while sibling lanes and other jobs' tests keep running, then reruns the stopped lane alone once.
+# while sibling lanes and other jobs' tests keep running, then runs the stopped lane once more.
 from load_slack import _running as pid_running
 
 with tempfile.TemporaryDirectory(prefix="h678-stopped-lane-", dir=os.environ.get("TESTDIR")) as folder:
@@ -376,7 +349,7 @@ if lane == "1" and is_rerun:
               f"alive={still_alive} status={lane_status!r} out={ok_out}")
         check("stopped lane keeps sibling lane and unrelated process running, then passes on single-lane rerun",
               p_ok.returncode == 0 and pid_running(unrelated.pid)
-              and "quick: lane 1 timed out; rerunning alone" in ok_out
+              and "quick: lane 1 timed out; running it once more" in ok_out
               and "RERUN PASS: quick lane 1" in ok_out
               and "QUICK 7 passed, 0 failed" in ok_out and "(2 windows side by side)" in ok_out,
               ok_out)

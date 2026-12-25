@@ -3,7 +3,7 @@
 Add worker/scenario/NN_feature.py with run(ctx). Declare requires = ("NN_other.py",)
 when reading ctx.actions from an earlier feature; discovery validates every dependency
 before opening the fixture. Bare runs include every feature. FreeCAD script flags
-follow `--`: `-- --lane 1/3`, `-- --lane 1/2 --dense`, `-- --deep`, or `-- --update-cost` (with `--deep` it records deep_seconds).
+follow `--`: `-- --lane 1/3`, `-- --models 20_push.py`, `-- --deep`, or `-- --update-cost` (with `--deep` it records deep_seconds).
 """
 import argparse
 import hashlib
@@ -44,7 +44,7 @@ def discover(folder):
 def select_models(modules, names):
     selected = set(names)
     if missing := selected.difference(modules):
-        raise ValueError(f"unknown dense scenario models: {sorted(missing)}")
+        raise ValueError(f"unknown scenario models: {sorted(missing)}")
     for name in reversed(modules):
         if name in selected:
             selected.update(getattr(modules[name], "requires", ()))
@@ -117,7 +117,6 @@ def plan_lanes(modules, count, costs):
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lane", metavar="K/N", default="1/1")
-    parser.add_argument("--dense", action="store_true")
     parser.add_argument("--deep", action="store_true", default=os.environ.get("NAPKIN_SCENARIO_DEEP") == "1")
     parser.add_argument("--models", metavar="LIST", help="comma-separated scenario model filenames")
     parser.add_argument("--update-cost", action="store_true")
@@ -128,9 +127,7 @@ def parse_args(argv):
         lane, count = 0, 0
     if not 1 <= lane <= count:
         raise ValueError("--lane must be K/N with 1 <= K <= N")
-    if args.dense and args.models:
-        raise ValueError("--dense and --models cannot be used together")
-    if args.update_cost and (args.dense or args.models or count != 1):
+    if args.update_cost and (args.models or count != 1):
         raise ValueError("--update-cost needs an unsharded run of all the models (level 1, or --deep)")
     return args, lane, count
 
@@ -164,10 +161,7 @@ def main(argv):
         args, lane, count = parse_args(argv)
         modules = discover(HERE / "scenario")
         costs = load_costs(modules, deep=args.deep) if count > 1 else {}
-        if args.dense:
-            also = [name for name in os.environ.get("NAPKIN_SCENARIO_ALSO", "").split(",") if name]   # the change's own models
-            modules = select_models(modules, json.loads((TESTS / "dense_set.json").read_text())["models"] + also)
-        elif args.models:
+        if args.models:
             modules = select_models(modules, [name.strip() for name in args.models.split(",") if name.strip()])
         names = plan_lanes(modules, count, costs)[lane - 1] if count > 1 else tuple(modules)
         print(f"scenario lane {lane}/{count}: {' '.join(names)}", flush=True)
