@@ -547,6 +547,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T593 | Clear out what nothing uses, after proving it (efficiency review, William 2026-12-24) | On the board (H824) |
 | T596 | Set up William's cloud reviews (/code-review ultra) once the simplification jobs are me... | Open |
 | T597 | One failed check in a merge reruns itself, not the whole run; the idle check copes with... | Open |
+| T598 | What the cloud review of the drawing tools found (24 Dec): a refused pull loses a drawi... | Open |
 
 ## Tunables
 
