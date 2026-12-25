@@ -684,6 +684,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T615 | Edit the outline again: a spun piece's centre line stays as the way back into its drawi... | Done |
 | T616 | A snap point hidden behind a ball can be caught as if it showed | Done |
 | T617 | Tool fixes from the workers' notes: keep a failed gate's logs, limits that follow the l... | Done |
+| T619 | Four small leftovers: a typed 0, Fillet with no edges, older balls tie when moved, a st... | Done |
 
 ## Details
 

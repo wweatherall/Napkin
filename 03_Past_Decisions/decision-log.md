@@ -560,7 +560,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T610 | Scale a whole door: rows, mirrored pairs and tied boards scale together (H846's follow-up) | On the board (H856) |
 | T614 | Pulling a hole's floor up joins it while the chip says Separate piece (the stacking toy... | Open |
 | T618 | Delete a step from Board history, keeping the steps after it | On the board (H867) |
-| T619 | Four small leftovers: a typed 0, Fillet with no edges, older balls tie when moved, a st... | Open |
 
 ## Tunables
 
