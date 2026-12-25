@@ -1,7 +1,8 @@
 extends RefCounted
-## Selection, context and sibling highlights (A33b), `pres.selection_view`: draws selection, ghosting, hidden boards, mirror plane and siblings from selection.gd.
+## Selection, context and sibling highlights (A33b), `pres.selection_view`: how each board looks now (show_board), the
+## selection, the mirror plane and siblings, from selection.gd.
 ##
-## Entry points: apply_context, show_selection, show_siblings, forget_siblings.
+## Entry points: show_board, apply_context, show_selection, show_siblings, forget_siblings.
 
 const Palette := preload("res://palette.gd")
 const Geo := preload("res://tool_geometry.gd")
@@ -24,12 +25,63 @@ var _sibling_key := ""              # the siblings now tinted ("-": out of date,
 var mat_selected: ShaderMaterial
 var _lit := {}                      # what the selection's tint covers now, and what of it was just picked (T578)
 var _picked := {}
-var mat_ghost: StandardMaterial3D
-var mat_hidden_ghost: StandardMaterial3D
+var mat_outside := _see_through(Palette.OUTSIDE)            # boards outside the group you're in
+var mat_hidden_shown := _see_through(Palette.HIDDEN_SHOWN)   # hidden boards, with View > Hidden geometry on
+var mat_sibling: ShaderMaterial                               # linked copies of the board you're in (main's)
 
 
 func _init(p) -> void:
 	pres = p
+
+
+static func _see_through(colour: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = colour
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return mat
+
+
+func show_board(node: MeshInstance3D) -> void:
+	"""How this board looks now and whether it can be clicked: the one place that writes a board's material, its
+	edges' and its picking (H821). A confirmed board or a draft of one; the first reason that applies wins:
+	  gone (deleted, hidden, or a live draft stands in for it): not shown, not clicked
+	  outside the group you're in: grey, no edges, not clicked
+	  a linked sibling of the board you're in: teal, not clicked
+	  hidden, with View > Hidden geometry on: pale, clicked (to unhide it)
+	  otherwise: wood, clicked
+	On top of the last two, for a while: a wave (wood only: a running wave, the board's or its edges', W01) and a
+	fade that lets clicks through to what's behind (T378). A draft is never outside, a sibling or hidden; a hole's
+	draft its shaft covers stays clickable while unseen. Call it again whenever one of those reasons changes."""
+	var draft := not node.has_meta("body_mesh")
+	var bid := board_of(node)
+	var sel = pres.sel
+	var hidden: bool = not draft and sel.body_hidden.has(bid)
+	var gone: bool = sel.body_deleted.has(bid) or (hidden and not sel.show_hidden) or (not draft and pres.draft_layer.stands_in(bid))
+	var outside: bool = not draft and not sel.in_context(bid)
+	var sibling: bool = outside and sel.is_context_sibling(bid)
+	var wave: Array = pres.waves.running(node)                     # [faces, edges] materials, or []
+	var faded: Material = pres.faded_material(node)
+	var mat: Material = null
+	if outside: mat = mat_sibling if sibling else mat_outside
+	elif hidden: mat = mat_hidden_shown
+	elif not wave.is_empty(): mat = wave[0]
+	else: mat = faded
+	node.material_override = mat
+	node.visible = not gone and not node.get_meta("covered", false)
+	var edges: MeshInstance3D = node.get_meta("edges", null)
+	if edges != null:
+		edges.material_override = null if wave.is_empty() else wave[1]
+		edges.visible = not outside or sibling
+	var layer: int = 0 if gone or outside else (pres.FADED_LAYER if faded != null else 1)
+	for c in node.get_children():
+		if c is StaticBody3D and c.has_meta("body_id"): c.collision_layer = layer
+
+
+static func board_of(node: MeshInstance3D) -> String:
+	if node.has_meta("body_mesh"): return String(node.name)
+	for c in node.get_children():
+		if c is StaticBody3D: return String(c.get_meta("body_id", ""))
+	return ""
 
 
 func _overlay_node() -> MeshInstance3D:
@@ -38,8 +90,8 @@ func _overlay_node() -> MeshInstance3D:
 
 
 func apply_palette() -> void:
-	if mat_ghost != null: mat_ghost.albedo_color = Palette.GHOST
-	if mat_hidden_ghost != null: mat_hidden_ghost.albedo_color = Palette.HIDDEN_GHOST
+	mat_outside.albedo_color = Palette.OUTSIDE
+	mat_hidden_shown.albedo_color = Palette.HIDDEN_SHOWN
 	if _mat_overlap != null: _mat_overlap.set_shader_parameter("color", Color(Palette.CUT.r, Palette.CUT.g, Palette.CUT.b, 0.72))
 	show_selection()
 	show_source()
@@ -47,54 +99,20 @@ func apply_palette() -> void:
 
 
 func apply_context() -> void:
-	"""Grey out, and make unpickable, every board outside the one you're in. Hidden boards (T28) are left out
-	altogether, or shown ghosted (and pickable, to unhide them) with View > Hidden geometry."""
-	if mat_ghost == null:
-		mat_ghost = StandardMaterial3D.new()
-		mat_ghost.albedo_color = Palette.GHOST
-		mat_ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if mat_hidden_ghost == null:
-		mat_hidden_ghost = StandardMaterial3D.new()
-		mat_hidden_ghost.albedo_color = Palette.HIDDEN_GHOST
-		mat_hidden_ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	"""Every board's look and picking afresh (show_board), then drawn profiles and lines outside the group you're in
+	greyed and unpickable."""
 	pres.sel.refresh_hidden()
-	for node in pres.m.bodies_root.get_children():
-		if not node.has_meta("body_mesh"): continue
-		var bid := String(node.name)
-		var hidden: bool = pres.sel.body_hidden.has(bid)
-		if pres.sel.body_deleted.has(bid) or (hidden and not pres.sel.show_hidden):
-			node.visible = false; node.set_meta("ss_hidden", true)
-		elif node.get_meta("ss_hidden", false):
-			node.visible = true; node.set_meta("ss_hidden", false)
-		var inside: bool = not pres.sel.body_deleted.has(bid) and pres.sel.in_context(bid) and (not hidden or pres.sel.show_hidden)
-		var comp_sib: bool = not pres.sel.body_deleted.has(bid) and pres.sel.is_context_sibling(bid) and (not hidden or pres.sel.show_hidden)
-		if inside:	# a running wave stays on the faces, as it does on the edges (H817)
-			node.material_override = mat_hidden_ghost if hidden else pres.waves.running_material(node)
-		elif comp_sib:
-			node.material_override = pres.m.mat_sibling
-		else:
-			node.material_override = mat_ghost
-		var edges: MeshInstance3D = node.get_meta("edges")
-		edges.visible = inside or comp_sib
-		for c in node.get_children():
-			if c is StaticBody3D: c.collision_layer = 1 if inside else 0
-	for collider in pres.m.drafts_root.find_children("*", "StaticBody3D", true, false):
-		var bid := String(collider.get_meta("body_id", ""))
-		if pres.sel.body_deleted.has(bid):
-			collider.set_meta("ss_deleted", true)
-			collider.collision_layer = 0
-			collider.get_parent().visible = false
-		elif collider.get_meta("ss_deleted", false):
-			collider.remove_meta("ss_deleted")
-			collider.collision_layer = 1
-			collider.get_parent().visible = true
+	for node in pres.bodies_root.get_children():
+		if node.has_meta("body_mesh"): show_board(node)
+	for collider in pres.drafts_root.find_children("*", "StaticBody3D", true, false):
+		if collider.has_meta("body_id"): show_board(collider.get_parent())
 	for id in pres.profiles.rects:
 		var shape: MeshInstance3D = pres.draft_layer.drafts.get(id)
 		if shape == null: continue
 		var visible: bool = not pres.sel.is_hidden(id)
 		var inside: bool = visible and pres.sel.in_context(id)
 		shape.visible = visible
-		shape.material_override = null if inside else mat_ghost
+		shape.material_override = null if inside else mat_outside
 		for child in shape.get_children():
 			if child is StaticBody3D: child.collision_layer = 2 if inside else 0
 	for id in pres.profiles.loose_lines:

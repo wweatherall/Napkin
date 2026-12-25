@@ -545,7 +545,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | Open |
 | T588 | The follower: design one idea for fits, ties, stops, tapes, trims and riding pieces (Wi... | On the board (H823, H827) |
 | T590 | Each tool says what it is doing: the values it takes now, and its last action (William,... | Open |
-| T591 | One place decides how a board looks and whether it can be clicked (William, 2026-12-24) | On the board (H821) |
+| T591 | One place decides how a board looks and whether it can be clicked (William, 2026-12-24) | Open |
 | T592 | Restore points: one idea for the six kinds of earlier version, and one wall (William, 2... | On the board (H822) |
 | T593 | Clear out what nothing uses, after proving it (efficiency review, William 2026-12-24) | On the board (H824) |
 | T596 | Set up William's cloud reviews (/code-review ultra) once the simplification jobs are me... | Open |
@@ -622,7 +622,7 @@ Generated from the definitions. Change the setting in the place named in **Chang
 | ties.copies_tie | `true` | A copy made unique from a tied board keeps its ties. | viewport/preferences.gd | I125 | Preferences |
 | ties.corner | `true` | A board whose corner is snapped to another board's corner follows the faces that meet there. | viewport/preferences.gd | I125 | Preferences |
 | ties.drawn_on_face | `true` | A separate piece drawn on a face is linked to it and follows it. | viewport/preferences.gd | I125, A61 | Preferences |
-| ties.move_preview_chains | `false` | Move's preview of a board others are tied to: off, the tied boards ride along (as FreeCAD then moves them); on, only the moved board moves, the tied ones stay with teal chains to it and a faint ghost of where they'll end up. The result is the same. | viewport/preferences.gd | I126 | Preferences |
+| ties.move_preview_chains | `false` | Move's preview of a board others are tied to: off, the tied boards ride along (as FreeCAD then moves them); on, only the moved board moves, the tied ones stay with teal chains to it and a faint outline of where they'll end up. The result is the same. | viewport/preferences.gd | I126 | Preferences |
 | ties.move_snap_ties | `true` | Moves stay tied to the face they snap to: a board moved flat onto another's face (or corner to corner) follows it; Untie on the right-click menu. | viewport/preferences.gd | I125, T523 | Preferences |
 | ties.move_unties | `true` | Moving a tied board off its face unties that end; off, such a move is refused. | viewport/preferences.gd | I125 | Preferences |
 | ties.property_edit_unties | `true` | Editing a tied size (Properties, Push/Pull) unties that end; off, the end goes back to its face. | viewport/preferences.gd | I125 | Preferences |

@@ -704,7 +704,7 @@ class RowActions:
 
     def move_draft_station(self, obj, delta):
         """A56: along-axis bump on LinearPattern updates Spacings directly; off-axis move converts to
-        Draft Point Link Array (leaving a dashed ghost at its old slot, A55)."""
+        Draft Point Link Array (leaving a dashed empty slot where it was, A55)."""
         oref = self.board(obj)
         arr = oref.row
         bid = obj.BodyId
@@ -1653,12 +1653,12 @@ class RowActions:
         for arr in self.doc.Objects:
             answers = row_answers(arr)
             if not is_row(arr) or answers.step == "turn":
-                continue                      # a turn has no linear step: an offset would draw the ghost over the first board
-            if answers.ghosts == "empty_slots":
+                continue                      # a turn has no linear step: an offset would draw the empty slot over the first board
+            if answers.empty_marks == "empty_slots":
                 slots = [i for i in range(1, int(getattr(arr, answers.count_property))) if i not in occupied.get(arr.Name, ())]
-            else:                             # A55: a copy moved off the row's axis leaves a dashed ghost at its old slot
+            else:                             # A55: a copy moved off the row's axis leaves a dashed empty slot where it was
                 slots = [i for e in self.draft_entries(arr) if (i := int(e.get("index", 0))) > 0
-                         and (e.get("deleted") or answers.ghosts == "moved_or_deleted" and e.get("off_axis"))]
+                         and (e.get("deleted") or answers.empty_marks == "moved_or_deleted" and e.get("off_axis"))]
             step = self.row_step(arr)
             for slot in slots:
                 offsets.setdefault(arr.SSSource, []).append(list(step * slot))

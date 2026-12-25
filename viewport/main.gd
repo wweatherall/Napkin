@@ -398,6 +398,7 @@ func _make_materials() -> void:
 	mat_hover.render_priority = 2
 	mat_cut_hl = _overlay_mat(Palette.CUT_HIGHLIGHT)
 	mat_sibling = _overlay_mat(Palette.LINKED)      # linked copies, while you edit one
+	pres.selection_view.mat_sibling = mat_sibling
 	mat_selected = _overlay_mat(Palette.SELECTED)      # what the Select tool picked
 	mat_cut_hl.render_priority = 2
 	mat_face = mat_hover.duplicate()

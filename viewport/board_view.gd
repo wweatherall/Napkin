@@ -181,12 +181,9 @@ func _show_boards(files: Dictionary) -> void:
 		var bid: String = _boards[want[node]]["bid"]
 		if node.get_parent() == pres.bodies_root: continue
 		pres.bodies_root.add_child(node)
-		node.material_override = null                # a wave that ran on it earlier is over
-		var edges: MeshInstance3D = node.get_meta("edges")
-		edges.material_override = null
 		for oid in pres.waves.op_waves:                    # a wave running for this board carries onto it
 			if bid in pres.waves.op_waves[oid]["bodies"]:
-				pres.waves.attach_wave(oid, node, edges, pres.base_of(node))
+				pres.waves.attach_wave(oid, node, node.get_meta("edges"), pres.base_of(node))
 	reconcile()
 	var t = pres.m.tools.get(pres.m.tool)
 	if t != null and not t.busy():                   # an idle tool's hover highlight is of the old shape
@@ -207,23 +204,17 @@ func reconcile() -> void:
 		pres.body_tris[bid] = e["tris"]; pres.body_verts[bid] = e["verts"]; pres.body_edges[bid] = e["edges"]
 		pres.body_runs[bid] = {"mesh": e.get("mesh", ""), "tris": e["tris"], "edges": e["edges"], "faces": e.get("face_runs", PackedInt32Array()),
 			"edge_runs": e.get("edge_runs", PackedInt32Array())}
-	var replaced := {}
 	var drafted := {}
 	for oid in pres.draft_layer.bodies:                        # oldest first: the newest draft of a board wins
 		for bid in pres.draft_layer.bodies[oid]:
 			var piece: Dictionary = pres.draft_layer.bodies[oid][bid]
-			if piece["replace"]: replaced[bid] = true
 			if piece.get("remove", false):
 				pres.body_tris.erase(bid); pres.body_verts.erase(bid); pres.body_edges.erase(bid)
 			else:
 				drafted[bid] = true
 				pres.body_tris[bid] = piece["tris"]; pres.body_verts[bid] = piece["verts"]; pres.body_edges[bid] = piece["edges"]
 	pres.free_draft_regions(drafted)
-	for node in pres.bodies_root.get_children():
-		if not node.has_meta("body_mesh"): continue
-		node.visible = not replaced.has(String(node.name))
-		node.set_meta("ss_hidden", false)            # apply_context decides Hide and Delete afresh
-	pres.apply_context()
+	pres.apply_context()                             # each board's look, a board a live draft replaces not shown
 	pres.selection_view.show_selection()             # the highlight is drawn from the picking data set above (H793)
 
 

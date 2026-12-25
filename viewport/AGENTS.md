@@ -66,8 +66,12 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   (or null) at once, so tools and tests read them as ever. `ctx.view.preview(…, "hover")`, `clear_preview` and `ctx.view.pull` drive
   it. It steps nothing once settled. `Highlights: Instant` or the Mac's Reduce motion gives the end colours at once. A check
   that needs it still sets `Engine.time_scale` 0, waits out that frame and calls `light.step`.
-- `selection_view.gd` (H181, A33b): selection, context ghosting/hiding, the mirror plane and linked-sibling overlays,
-  `pres.selection_view`; the presenter forwards `apply_context`, `show_selection`, `show_siblings`, `forget_siblings`, `plane_node`, `_sel_overlay`, `mat_ghost`, `mat_hidden_ghost`.
+- `selection_view.gd` (H181, A33b): selection, how each board looks (context, hiding), the mirror plane and linked-sibling overlays,
+  `pres.selection_view`; the presenter forwards `apply_context`, `show_selection`, `show_siblings`, `forget_siblings`, `plane_node`, `_sel_overlay`.
+  `show_board(node)` is the one place a board's look and picking are decided (H821): gone, outside (grey), a linked
+  sibling (teal), hidden but shown (pale), else wood, with a running wave or a gesture's fade on top; anything that
+  changes one of those reasons calls it (waves, the fade, drafts that stand in for a board, `apply_context`).
+  "Ghost" means one thing: a stepped-back board's later shape (`ghosts.gd`, T312).
   Its `FaceRegions` are a board's faces and edges for picking: FreeCAD's own faces and edges when the mesh file carries
   their runs (T282, `pres.mesh_runs`: a hole's wall or a circle picks whole), else coplanar triangles grouped (drafts).
   `pres.face_regions(bid)` is the one place they are kept (H810): a confirmed board's by its mesh file's name (freed with the

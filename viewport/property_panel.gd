@@ -1747,10 +1747,10 @@ func crumble_chip(reference: String) -> bool:
 	var seen: Dictionary = _chip_memory.get(reference, {})
 	if seen.is_empty(): return false
 	_chip_memory.erase(reference)
-	var ghost := PanelContainer.new()
-	ghost.name = "crumbling_" + reference
-	ghost.top_level = true
-	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var crumb := PanelContainer.new()
+	crumb.name = "crumbling_" + reference
+	crumb.top_level = true
+	crumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var colour := Color(0.85, 0.15, 0.15)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(colour, 0.3)
@@ -1759,22 +1759,22 @@ func crumble_chip(reference: String) -> bool:
 	style.set_corner_radius_all(8)
 	style.content_margin_left = 6
 	style.content_margin_right = 6
-	ghost.add_theme_stylebox_override("panel", style)
+	crumb.add_theme_stylebox_override("panel", style)
 	var label := Label.new()
 	label.text = str(seen.text)
 	label.add_theme_font_size_override("font_size", 11)
-	ghost.add_child(label)
-	add_child(ghost)
-	ghost.global_position = (seen.rect as Rect2).position
-	ghost.size = (seen.rect as Rect2).size
-	ghost.pivot_offset = ghost.size / 2.0
-	var tween := ghost.create_tween().set_parallel(true)
+	crumb.add_child(label)
+	add_child(crumb)
+	crumb.global_position = (seen.rect as Rect2).position
+	crumb.size = (seen.rect as Rect2).size
+	crumb.pivot_offset = crumb.size / 2.0
+	var tween := crumb.create_tween().set_parallel(true)
 	var seconds := 0.45
-	tween.tween_property(ghost, "modulate:a", 0.0, seconds)
-	tween.tween_property(ghost, "scale", Vector2(0.6, 0.6), seconds)
-	tween.tween_property(ghost, "rotation", 0.35, seconds)
-	tween.tween_property(ghost, "global_position:y", (seen.rect as Rect2).position.y + 14.0, seconds)
-	tween.chain().tween_callback(ghost.queue_free)
+	tween.tween_property(crumb, "modulate:a", 0.0, seconds)
+	tween.tween_property(crumb, "scale", Vector2(0.6, 0.6), seconds)
+	tween.tween_property(crumb, "rotation", 0.35, seconds)
+	tween.tween_property(crumb, "global_position:y", (seen.rect as Rect2).position.y + 14.0, seconds)
+	tween.chain().tween_callback(crumb.queue_free)
 	return true
 
 

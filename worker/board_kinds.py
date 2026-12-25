@@ -188,7 +188,7 @@ class RowAnswers:
     count_property: the property holding the number of regular slots (None: counted from the station points).
     step: how one slot follows the next: "pattern" (LinearPattern axis x gaps), "interval" (Draft IntervalX),
       "spacing" (the SSSpacing VarSet's IntervalX), "turn" (an angle about an axis: no linear step).
-    ghosts: which slots leave a dashed ghost (A55): "deleted", "empty_slots" (unoccupied numbered slots) or
+    empty_marks: which slots leave a dashed empty slot (A55): "deleted", "empty_slots" (unoccupied numbered slots) or
       "moved_or_deleted".
     off_axis: the Model method that turns the row into a Draft Point row before a copy moves off its axis (None: it
       stays as it is).
@@ -206,10 +206,10 @@ class RowAnswers:
     typed: {property: Model method called with (row, value) once a person has typed that property in the panel}.
     unlocked: properties the panel edits even while FreeCAD marks them read-only."""
     __slots__ = ("point_stations", "station", "on_host", "position_on_host", "count_property", "step",
-                 "ghosts", "off_axis", "piece_stacks", "nudges_along", "recount", "drop", "vacate", "named_after",
+                 "empty_marks", "off_axis", "piece_stacks", "nudges_along", "recount", "drop", "vacate", "named_after",
                  "label_suffix", "panel", "typed", "unlocked")
 
-    def __init__(self, *, point_stations, station, on_host, position_on_host, count_property, step, ghosts,
+    def __init__(self, *, point_stations, station, on_host, position_on_host, count_property, step, empty_marks,
                  off_axis, piece_stacks, nudges_along, recount, drop, vacate, named_after, label_suffix, panel, typed,
                  unlocked):
         self.point_stations = point_stations
@@ -218,7 +218,7 @@ class RowAnswers:
         self.position_on_host = position_on_host
         self.count_property = count_property
         self.step = step
-        self.ghosts = ghosts
+        self.empty_marks = empty_marks
         self.off_axis = off_axis
         self.piece_stacks = piece_stacks
         self.nudges_along = nudges_along
@@ -241,42 +241,42 @@ class RowAnswers:
 
 
 STEPS = ("pattern", "interval", "spacing", "turn")
-GHOSTS = ("deleted", "empty_slots", "moved_or_deleted")
+EMPTY_MARKS = ("deleted", "empty_slots", "moved_or_deleted")
 NAMED_AFTER = ("host", "base", None)
 LABEL_SUFFIXES = ("row", "polar row", None)
 
 ROW_ANSWERS = {
     "linear": RowAnswers(point_stations=False, station="linear_station", on_host=True,
-                         position_on_host=True, count_property="Occurrences", step="pattern", ghosts="deleted",
+                         position_on_host=True, count_property="Occurrences", step="pattern", empty_marks="deleted",
                          off_axis="convert_linear_to_point", piece_stacks=False, nudges_along=True,
                          recount="_recount_linear", drop="_drop_linear_member", vacate="_remove_linear_slot",
                          named_after="host", label_suffix="row", panel="linear_array",
                          typed={"Offset": "respace_linear_row", "Length": "respace_linear_row"}, unlocked=()),
     "ortho": RowAnswers(point_stations=False, station="ortho_station", on_host=False,
-                        position_on_host=False, count_property="NumberX", step="interval", ghosts="empty_slots",
+                        position_on_host=False, count_property="NumberX", step="interval", empty_marks="empty_slots",
                         off_axis="convert_ortho_to_point", piece_stacks=True, nudges_along=False,
                         recount="_recount_ortho", drop="_drop_draft_member", vacate=None, named_after="base",
                         label_suffix="row", panel="draft_array", typed={}, unlocked=()),
     "point": RowAnswers(point_stations=True, station="point_station", on_host=False,
-                        position_on_host=False, count_property=None, step="spacing", ghosts="moved_or_deleted",
+                        position_on_host=False, count_property=None, step="spacing", empty_marks="moved_or_deleted",
                         off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_point",
                         drop="_drop_draft_member", vacate=None, named_after="base", label_suffix="row",
                         panel="draft_array", typed={}, unlocked=()),
     "polar": RowAnswers(point_stations=False, station="polar_station", on_host=True,
-                        position_on_host=False, count_property="Occurrences", step="turn", ghosts="moved_or_deleted",
+                        position_on_host=False, count_property="Occurrences", step="turn", empty_marks="moved_or_deleted",
                         off_axis=None, piece_stacks=True, nudges_along=False, recount="_recount_polar",
                         drop="_drop_polar_member", vacate="_remove_polar_slot", named_after="host",
                         label_suffix="polar row", panel="polar_array", typed={"Angle": "spread_polar_row"},
                         unlocked=("Angle",)),   # FreeCAD locks it in Spacing mode (a slot missing)
     "polar_link": RowAnswers(point_stations=False, station="polar_link_station", on_host=False,
                              position_on_host=False, count_property="NumberPolar", step="turn",
-                             ghosts="moved_or_deleted", off_axis=None, piece_stacks=True, nudges_along=False,
+                             empty_marks="moved_or_deleted", off_axis=None, piece_stacks=True, nudges_along=False,
                              recount="_recount_polar_link", drop="_drop_polar_member", vacate=None, named_after="base",
                              label_suffix="polar row", panel="polar_array", typed={"Angle": "spread_polar_row"},
                              unlocked=()),
 }
 NOT_A_ROW = RowAnswers(point_stations=False, station=None, on_host=False, position_on_host=False,
-                       count_property=None, step=None, ghosts=None, off_axis=None, piece_stacks=True, nudges_along=False,
+                       count_property=None, step=None, empty_marks=None, off_axis=None, piece_stacks=True, nudges_along=False,
                        recount=None, drop=None, vacate=None, named_after=None, label_suffix=None, panel=None, typed={},
                        unlocked=())
 

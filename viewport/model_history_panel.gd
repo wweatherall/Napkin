@@ -747,13 +747,13 @@ func _paint_row(row: Dictionary) -> void:
 		var label := _label(id)
 		if not str(node.get("from", "")).is_empty(): label = "Reapply · " + label
 		if _copies.has(id): label += "  ·  source"
-		var ghost: Texture2D = null
+		var thumb: Texture2D = null
 		if not failed and not pictures_collapsed and row.h <= 32 and id != "":
-			ghost = _picture.call(id, false)
-			if ghost == null: ghost = _icon(op)
+			thumb = _picture.call(id, false)
+			if thumb == null: thumb = _icon(op)
 		var margin := 48 if badge != "" else 10
-		if ghost != null:
-			_image(ghost, Rect2(card.end.x - margin - 17, y + 8, 16, 16), 0.50)
+		if thumb != null:
+			_image(thumb, Rect2(card.end.x - margin - 17, y + 8, 16, 16), 0.50)
 			margin += 20
 		_text(mark + label, x, y + 20, 12, fore, card.size.x - margin)
 		if failed:

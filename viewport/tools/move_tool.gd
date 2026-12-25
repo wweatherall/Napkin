@@ -663,16 +663,16 @@ func _preview_mirror_move() -> void:
 	var r := _mirror_axis_and_plane()
 	var ax: int = r[0]; var c: float = r[1]
 	state["mir_ax"] = ax; state["mir_c"] = c
-	var ghost := Geo.mirror_triangles(state["mirror_tris"], ax, c)
+	var mirrored := Geo.mirror_triangles(state["mirror_tris"], ax, c)
 	var lo: Vector3 = state["lo"]; var hi: Vector3 = state["hi"]
-	for q in ghost: lo = lo.min(q); hi = hi.max(q)
+	for q in mirrored: lo = lo.min(q); hi = hi.max(q)
 	var u := (ax + 1) % 3; var v := (ax + 2) % 3
 	var corners := PackedVector3Array()
 	for uv in [[lo[u] - 60, lo[v] - 60], [hi[u] + 60, lo[v] - 60], [hi[u] + 60, hi[v] + 60], [lo[u] - 60, hi[v] + 60]]:
 		var pt := Vector3.ZERO
 		pt[ax] = c; pt[u] = uv[0]; pt[v] = uv[1]
 		corners.append(pt)
-	ctx.view.mirror_preview(ghost, corners, ax)
+	ctx.view.mirror_preview(mirrored, corners, ax)
 	var landed: Vector3 = state.get("mir_hold", state["ref"])
 	landed[ax] = 2.0 * c - landed[ax]
 	ctx.view.marker({"hit": true, "point": landed, "snap": _hold_marker_snap(mirror_snap, "")})
@@ -680,27 +680,27 @@ func _preview_mirror_move() -> void:
 
 
 func _preview_mirror_plane(pp: Vector3, n: Vector3, middle := {}, hold_pt = null, marker_snap := "") -> void:
-	"""The ghost and plane for a plane at any angle (a snapped face), or a dashed outline across the object's bounds (middle)."""
+	"""The mirror image and plane for a plane at any angle (a snapped face), or a dashed outline across the object's bounds (middle)."""
 	state["mir_p"] = pp; state["mir_n"] = n
-	var ghost := Geo.reflect_tris(state["mirror_tris"], pp, n)
+	var mirrored := Geo.reflect_tris(state["mirror_tris"], pp, n)
 	var dot_pt: Vector3 = hold_pt if hold_pt is Vector3 else state["ref"]
 	if not middle.is_empty():
 		var ax: int = middle["ax"]
-		ctx.view.mirror_preview(ghost, PackedVector3Array(), ax)
+		ctx.view.mirror_preview(mirrored, PackedVector3Array(), ax)
 		ctx.view.dashed(_middle_outline(ax, middle["lo"], middle["hi"]), [Palette.SNAP_EDGE, Palette.AXIS_PLANE_Y, Palette.SNAP_FACE][ax] if ax != 1 else Color(Palette.AXIS_PLANE_Y, 1.0))
 		ctx.view.marker({"hit": true, "point": Geo.reflect_point(dot_pt, pp, n), "snap": marker_snap if marker_snap != "" else "midpoint"})
 		ctx.ui.refresh_measurements()
 		return
 	ctx.view.clear_dashed()
 	var lo: Vector3 = state["lo"]; var hi: Vector3 = state["hi"]
-	for q in ghost: lo = lo.min(q); hi = hi.max(q)
+	for q in mirrored: lo = lo.min(q); hi = hi.max(q)
 	var bs := Geo.plane_basis(n)
 	var c := (lo + hi) * 0.5
 	c -= n * (c - pp).dot(n)
 	var r := (hi - lo).length() * 0.5 + 60.0
 	var u: Vector3 = bs[0] * r; var v: Vector3 = bs[1] * r
 	var corners := PackedVector3Array([c - u - v, c + u - v, c + u + v, c - u + v])
-	ctx.view.mirror_preview(ghost, corners)
+	ctx.view.mirror_preview(mirrored, corners)
 	ctx.view.marker({"hit": true, "point": Geo.reflect_point(dot_pt, pp, n), "snap": marker_snap})
 	ctx.ui.refresh_measurements()
 
@@ -730,9 +730,9 @@ func commit_mirror(pp: Vector3, n: Vector3) -> void:
 	var pieces := []
 	var all := PackedVector3Array()
 	for i in targets.size():
-		var ghost := Geo.reflect_tris(ctx.model.triangles(targets[i]), pp, n)
-		all.append_array(ghost)
-		pieces.append(_board_piece(ghost, made[i]))
+		var mirrored := Geo.reflect_tris(ctx.model.triangles(targets[i]), pp, n)
+		all.append_array(mirrored)
+		pieces.append(_board_piece(mirrored, made[i]))
 	var landed := Geo.reflect_point(state.get("mir_hold", state["ref"]), pp, n)
 	# The prediction goes with the action, so a redo draws it again before FreeCAD answers (H817).
 	ctx.document.append(op, {"pieces": pieces, "wave": {"origin": landed, "tris": all, "is_new": copy, "bodies": made, "attach": "drafts"}})
@@ -1112,9 +1112,9 @@ func _preview_move() -> void:
 	if has_followers:
 		var any_fits := false
 		# H709 (I126): "chains" shows only the moved boards moving; a board tied to them stays put, with a teal chain to
-		# the board it follows and a faint ghost of where it will be (it follows on release; the result is the same).
+		# the board it follows and a faint outline of where it will end up (it follows on release; the result is the same).
 		var chains: bool = Ties.switches.get("move_preview_chains", false)
-		var ghost := PackedVector3Array()
+		var end_outline := PackedVector3Array()
 		var chain := PackedVector3Array()
 		var moved_c := Vector3.ZERO
 		for sid in sources:
@@ -1125,7 +1125,7 @@ func _preview_move() -> void:
 			var act: Dictionary = plan.actions[bid]
 			if chains and act.get("tied", false) and not sources.has(bid):
 				var then := Followers.deform_tris(_board_tris(bid, unit, body, src), act.vector, act.fits)
-				ghost.append_array(Geo.feature_edges(then))
+				end_outline.append_array(Geo.feature_edges(then))
 				chain.append(_tris_center(ctx.model.triangles(bid)))
 				chain.append(moved_c)
 				all.append_array(ctx.model.triangles(bid))
@@ -1140,8 +1140,8 @@ func _preview_move() -> void:
 				all.append(q + state["vec"])
 		if any_fits: edges = Geo.feature_edges(all)
 		if chains and not chain.is_empty():
-			ghost.append_array(chain)       # one dashed layer: the ghost's edges and the chains, both teal (palette: linked)
-			ctx.view.dashed(ghost, Color(Palette.LINKED, 1.0))
+			end_outline.append_array(chain)       # one dashed layer: the end outline's edges and the chains, both teal (palette: linked)
+			ctx.view.dashed(end_outline, Color(Palette.LINKED, 1.0))
 	else:
 		if not state.has("src_edges") or state.get("src_edges_tris") != src:
 			state["src_edges_tris"] = src

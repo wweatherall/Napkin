@@ -50,7 +50,7 @@ var body_station := {}              # board id in a row -> {at: Transform3D, par
 var body_mirror_plane := {}         # mirrored board id -> [point, normal] of its plane (model mm)
 var body_deleted := {}             # board ids removed by delete ops (immediate prediction)
 var body_hidden := {}               # board id -> true while it's hidden (refresh_hidden() works it out from the ops)
-var show_hidden := false            # View > Hidden geometry: hidden boards ghosted and pickable
+var show_hidden := false            # View > Hidden geometry: hidden boards shown pale and pickable
 var hover_body := ""                # the board under the cursor (Make unique / Detach / Hide act on it)
 
 

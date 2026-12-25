@@ -32,6 +32,13 @@ func apply_palette() -> void:
 		_refresh_draft_node(node)
 
 
+func stands_in(bid: String) -> bool:
+	"""A live draft replaces this confirmed board (a Move, a Flip, a removal), so the board isn't shown (H264)."""
+	for oid in bodies:
+		if drafts.has(oid) and bodies[oid].has(bid) and bodies[oid][bid]["replace"]: return true
+	return false
+
+
 func _refresh_draft_node(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
@@ -214,8 +221,8 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		if piece.get("remove", false):
 			if not bodies.has(op.id): bodies[op.id] = {}
 			bodies[op.id][piece.body_id] = {"remove": true, "replace": true}
-			for old in pres.m.bodies_root.find_children(piece.body_id, "MeshInstance3D", true, false):
-				old.visible = false      # gone at once, as a replaced board is (T280: a row's last copies)
+			for old in pres.bodies_root.find_children(piece.body_id, "MeshInstance3D", true, false):
+				pres.selection_view.show_board(old)      # gone at once, as a replaced board is (T280: a row's last copies)
 			continue
 		var tris: PackedVector3Array = piece.tris
 		var surface := MeshInstance3D.new()
@@ -225,6 +232,7 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		var edge_node: MeshInstance3D = pres.lines(segments, piece.line_color)
 		edge_node.set_meta("palette_key", _line_palette_key(piece))
 		surface.add_child(edge_node)
+		surface.set_meta("edges", edge_node)
 		root.add_child(surface)
 		var id: String = piece.body_id
 		if id.is_empty(): continue
@@ -243,8 +251,8 @@ func present_draft(op: Dictionary, pieces: Array, wave: Dictionary) -> void:
 		bodies[op.id][id] = draft
 		if pres.m.test_mode: draft_tests.record(id, tris)
 		if piece.replace:
-			for old in pres.m.bodies_root.find_children(id, "MeshInstance3D", true, false):
-				old.visible = false
+			for old in pres.bodies_root.find_children(id, "MeshInstance3D", true, false):
+				pres.selection_view.show_board(old)
 
 	if op.type == "solid": pres.board_view.reconcile()
 	else: pres.selection_view.show_selection()       # the highlight goes with the draft at once (G01, H793)

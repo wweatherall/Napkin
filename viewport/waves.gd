@@ -85,10 +85,10 @@ func attach_wave(oid: String, mi: MeshInstance3D, edges: MeshInstance3D, base: C
 		mat.set_shader_parameter("reach", w["reach"])
 		mat.set_shader_parameter("duration", w["dur"])
 		mat.set_shader_parameter("from_draft", 1.0 if w["new"] else 0.0)
-	mi.material_override = sm
-	if edges != null: edges.material_override = lm
+	w["links"] = w["links"].filter(func(l): return l[0] != mi)   # attached again (FreeCAD's answer): one link a board
 	w["links"].append([mi, edges, sm, lm])
 	_push_params(w)
+	pres.selection_view.show_board(mi)
 
 
 func attach_shaft(oid: String, draft: MeshInstance3D, tris: PackedVector3Array) -> void:
@@ -109,7 +109,8 @@ func attach_shaft(oid: String, draft: MeshInstance3D, tris: PackedVector3Array) 
 	overlay.material_override = mat
 	overlay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pres.drafts_root.add_child(overlay)
-	draft.hide()
+	draft.set_meta("covered", true)
+	pres.selection_view.show_board(draft)
 	var w: Dictionary = op_waves[oid]
 	if not w.has("shafts"): w.shafts = []
 	w.shafts.append(overlay)
@@ -137,18 +138,19 @@ func end_wave(oid: String) -> void:
 	if not op_waves.has(oid): return
 	for overlay in op_waves[oid].get("shafts", []):
 		if is_instance_valid(overlay): overlay.queue_free()
-	for l in op_waves[oid]["links"]:
-		if is_instance_valid(l[0]): l[0].material_override = null
-		if is_instance_valid(l[1]): l[1].material_override = null
+	var links: Array = op_waves[oid]["links"]
 	op_waves.erase(oid)
+	for l in links:
+		if is_instance_valid(l[0]): pres.selection_view.show_board(l[0])
 
 
-func running_material(mi: MeshInstance3D) -> Material:
-	"""The running wave's material on this board's faces, or null when no wave runs on it."""
+func running(mi: MeshInstance3D) -> Array:
+	"""The newest running wave's materials on this board, [faces, edges], or [] when no wave runs on it."""
+	var found := []
 	for oid in op_waves:
 		for l in op_waves[oid]["links"]:
-			if l[0] == mi: return l[2]
-	return null
+			if l[0] == mi: found = [l[2], l[3]]
+	return found
 
 
 func has_wave(oid: String) -> bool:

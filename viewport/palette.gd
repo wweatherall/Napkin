@@ -31,8 +31,8 @@ const ENTRIES := [
 	{"key": "hover", "subgroup": "Selection", "label": "Hover (about to be picked)", "default": Color("#6D99D729")},
 	{"key": "selection_box", "subgroup": "Selection", "label": "Selection box (left to right)", "default": Color(0.2, 0.45, 0.95)},
 	{"key": "selection_box_crossing", "subgroup": "Selection", "label": "Selection box (right to left, crossing)", "default": Color(0.1, 0.65, 0.4)},
-	{"key": "ghost", "subgroup": "Selection", "label": "Outside-context ghost", "default": Color(0.75, 0.75, 0.78, 0.35)},
-	{"key": "hidden_ghost", "subgroup": "Selection", "label": "Hidden geometry ghost", "default": Color(0.55, 0.6, 0.7, 0.25)},
+	{"key": "outside", "subgroup": "Selection", "label": "Outside the group you're in", "default": Color(0.75, 0.75, 0.78, 0.35)},
+	{"key": "hidden_shown", "subgroup": "Selection", "label": "Hidden geometry, shown", "default": Color(0.55, 0.6, 0.7, 0.25)},
 	{"key": "empty_slot", "subgroup": "Selection", "label": "Empty array slot outline", "default": Color(0.42, 0.44, 0.48)},
 
 	# Linked & Ties
@@ -54,8 +54,8 @@ const ENTRIES := [
 	{"key": "draft_edge", "subgroup": "Drafts & Previews", "label": "Draft / preview outline edge", "default": Color(0.6, 0.35, 0.0)},
 	{"key": "union_outline", "subgroup": "Drafts & Previews", "label": "Union preview outline", "default": Color(0.92, 0.63, 0.24)},
 	{"key": "fit_outline", "subgroup": "Drafts & Previews", "label": "Plane-fit preview outline", "default": Color(0.9, 0.4, 0.05)},
-	{"key": "ghost_fill", "subgroup": "Drafts & Previews", "label": "Move / tie ghost fill", "default": Color(0.93, 0.93, 0.95, 0.16)},
-	{"key": "ghost_line", "subgroup": "Drafts & Previews", "label": "Move / tie ghost outline", "default": Color(0.6, 0.6, 0.64, 0.7)},
+	{"key": "ghost_fill", "subgroup": "Drafts & Previews", "label": "Ghost of a later step (fill)", "default": Color(0.93, 0.93, 0.95, 0.16)},
+	{"key": "ghost_line", "subgroup": "Drafts & Previews", "label": "Ghost of a later step (outline)", "default": Color(0.6, 0.6, 0.64, 0.7)},
 	{"key": "fillet_amber", "subgroup": "Drafts & Previews", "label": "Fillet / Chamfer hovered pick", "default": Color(0.95, 0.6, 0.05)},
 	{"key": "fillet_blue", "subgroup": "Drafts & Previews", "label": "Fillet / Chamfer listed edge", "default": Color(0.1, 0.45, 1.0)},
 	{"key": "mode_badge", "subgroup": "Drafts & Previews", "label": "Cursor mode badge background", "default": Color(1.0, 0.78, 0.25)},
@@ -115,8 +115,8 @@ static var SELECTED_LINE := Color(0.1, 0.45, 1.0)
 static var HOVER := Color("#6D99D729")
 static var SELECTION_BOX := Color(0.2, 0.45, 0.95)
 static var SELECTION_BOX_CROSSING := Color(0.1, 0.65, 0.4)
-static var GHOST := Color(0.75, 0.75, 0.78, 0.35)
-static var HIDDEN_GHOST := Color(0.55, 0.6, 0.7, 0.25)
+static var OUTSIDE := Color(0.75, 0.75, 0.78, 0.35)
+static var HIDDEN_SHOWN := Color(0.55, 0.6, 0.7, 0.25)
 static var EMPTY_SLOT := Color(0.42, 0.44, 0.48)
 
 static var LINKED := Color(0.1, 0.65, 0.6, 0.28)
