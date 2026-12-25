@@ -444,11 +444,26 @@ def select_tests(root=".", changed=None, base=None):
             "why": {test: sorted(files) for test, files in sorted(why.items())}, "same_code": sorted(unchanged)}
 
 
+def day_selection(root="."):
+    """What a merge and the fast test run on top of the dense set: with "covering": "changed" in tests/dense_set.json,
+    only the tests the change itself touches (P118, a stopgap until H854's check per bug). No deep save checks and no
+    unmapped files by day either: the night runs everything."""
+    sel = select_tests(root)
+    if _load_json(root, "dense_set").get("covering") != "changed":
+        return sel
+    changed = set(changed_files(root, base_ref(root)) or ())
+    models = sorted(os.path.basename(c) for c in changed if re.fullmatch(r"worker/scenario/\d\d_\w+\.py", c)
+                    and os.path.isfile(os.path.join(root, c)))
+    keep = [t for t in sel["tests"] if t in changed and t != "worker/test_scenario.py"]
+    return {**sel, "tests": keep, "unmapped": [], "deep": False, "models": models,
+            "why": {t: sel["why"][t] for t in keep}}
+
+
 def main(argv=None):
     args = argv if argv is not None else sys.argv[1:]
     if args and args[0] == "select":   # the selection both scripts use, as JSON (H512)
         try:
-            print(json.dumps(select_tests(args[1] if len(args) > 1 else ".")))
+            print(json.dumps(day_selection(args[1] if len(args) > 1 else ".")))
         except (OSError, KeyError, TypeError, ValueError) as error:
             print(json.dumps({"error": str(error)}))
         return 0

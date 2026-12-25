@@ -165,7 +165,8 @@ def main(argv):
         modules = discover(HERE / "scenario")
         costs = load_costs(modules, deep=args.deep) if count > 1 else {}
         if args.dense:
-            modules = select_models(modules, json.loads((TESTS / "dense_set.json").read_text())["models"])
+            also = [name for name in os.environ.get("NAPKIN_SCENARIO_ALSO", "").split(",") if name]   # the change's own models
+            modules = select_models(modules, json.loads((TESTS / "dense_set.json").read_text())["models"] + also)
         elif args.models:
             modules = select_models(modules, [name.strip() for name in args.models.split(",") if name.strip()])
         names = plan_lanes(modules, count, costs)[lane - 1] if count > 1 else tuple(modules)

@@ -85,7 +85,7 @@ dense_plan() {
   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=tools python3 - <<'PY'
 import json
 from pathlib import Path
-from test_scope import select_tests
+from test_scope import day_selection
 
 
 def load(name):
@@ -100,7 +100,7 @@ try:
         raise ValueError("invalid scenario lane count")
     if not all(Path("worker/scenario", model).is_file() for model in dense["models"]):
         raise ValueError("a dense scenario model is missing")
-    sel = select_tests(".")   # the same selection gate.sh records (tools/test_scope.py, H512)
+    sel = day_selection(".")   # the same selection gate.sh records (tools/test_scope.py, H512)
     if sel["unmapped"]:
         raise ValueError("no coverage mapping for " + ", ".join(sel["unmapped"]))
     files.update(sel["tests"])
@@ -188,6 +188,8 @@ if [ "$DENSE" -eq 1 ] && [ "$TOOLS_ONLY" -eq 0 ]; then
   if [[ "$PLAN_MODE" == dense\ * ]]; then
     SCENARIO_LANES=${PLAN_MODE#dense }
     SELECTED=$'\n'$PLAN$'\n'
+    NAPKIN_SCENARIO_ALSO=$(python3 tools/test_scope.py select | python3 -c 'import json,sys; print(",".join(json.load(sys.stdin).get("models", [])))')
+    export NAPKIN_SCENARIO_ALSO
     echo "features mode: dense ($SCENARIO_LANES scenario lanes plus affected tests)"
   else
     echo "features mode: $PLAN_MODE"

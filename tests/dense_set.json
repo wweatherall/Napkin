@@ -1,4 +1,5 @@
 {
+  "covering": "changed",
   "files": [
     "worker/test_file_format.py",
     "worker/test_link_composite.py",
