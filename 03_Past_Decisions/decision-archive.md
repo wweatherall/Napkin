@@ -678,6 +678,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T604 | Three faults the crossing test found (25 Dec): Python's words in the status line, a lef... | Done |
 | T608 | The merge test in 30 seconds: one small check for every bug we've met (William, 25 Dec) | Done |
 | T609 | Round things: an outline for balls and dowels, quicker meshes for big ones, two refusal... | Done |
+| T611 | Scale anything: real numbers where there are any, FreeCAD's own Scale where there aren'... | Done |
 | T612 | Put a ball on a ball: snap to it, sink it, and have it follow (the stacking toy, 25 Dec) | Done |
 | T613 | A step brought back from a side branch, and its menu (the stacking toy, 25 Dec) | Done |
 | T615 | Edit the outline again: a spun piece's centre line stays as the way back into its drawi... | Done |
