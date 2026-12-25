@@ -74,6 +74,7 @@ func _init() -> void:
 	_test_deleted_while_running()
 	_test_hyphen_preferences()
 	_test_left_hand_preferences()
+	_test_one_link_colour()
 	_test_changed_on_disk()
 	_test_write_defaults()
 	_test_units_validation()
@@ -226,6 +227,32 @@ func _test_left_hand_preferences() -> void:
 	write_text(p, "{\"left_hand\": {\"keys\": \"yes\"}}\n")
 	r = prefs.load_from(p)
 	check("bad left_hand keys keeps last good and says why", r["values"]["left_hand"]["keys"] == true and r["problems"].size() == 1)
+
+
+func _test_one_link_colour() -> void:
+	check("one linked colour entry in Palette (W17)", Palette.has_key("linked") and not Palette.has_key("linked_line"))
+	var prefs := Preferences.new()
+	var p := tmp_dir.path_join("link_colour.json")
+	write_text(p, "{\"colours\": {\"linked\": \"#d93870ff\"}}\n")
+	var r := prefs.load_from(p)
+	Palette.apply(r["values"]["colours"])
+	check("colours.linked sets LINKED, LINKED_FILL and LINKED_LINE together",
+		r["problems"].is_empty() and is_equal_approx(Palette.LINKED.r, 0xd9 / 255.0)
+		and is_equal_approx(Palette.LINKED_FILL.r, Palette.LINKED.r) and is_equal_approx(Palette.LINKED_FILL.a, 0.28)
+		and is_equal_approx(Palette.LINKED_LINE.r, Palette.LINKED.r) and is_equal_approx(Palette.LINKED_LINE.a, 0.7))
+	write_text(p, "{\"colours\": {\"linked_line\": \"#3388ccbb\"}}\n")
+	var r_leg := Preferences.new().load_from(p)
+	check("legacy linked_line migrates to linked without a problem",
+		r_leg["problems"].is_empty() and r_leg["values"]["colours"].get("linked", "") == "#3388ccbb")
+	write_text(p, "{\"colours\": {\"linked\": \"#1aa69947\", \"linked_line\": \"#aa2266bb\"}}\n")
+	var r_both := Preferences.new().load_from(p)
+	check("custom linked_line wins over old default linked",
+		r_both["problems"].is_empty() and r_both["values"]["colours"].get("linked", "") == "#aa2266bb")
+	write_text(p, "{\"colours\": {\"linked\": \"#22aa4447\"}}\n")
+	var r_custom := Preferences.new().load_from(p)
+	check("custom linked colour is preserved",
+		r_custom["problems"].is_empty() and r_custom["values"]["colours"].get("linked", "") == "#22aa4447")
+	Palette.apply({})
 
 
 func _test_hyphen_preferences() -> void:

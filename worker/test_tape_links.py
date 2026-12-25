@@ -109,7 +109,7 @@ s.sync(ops)
 check('tape: the shelf takes the 100 mm gap', not bad(s) and near(size(s, 'C', 0), 100), (bad(s), size(s, 'C', 0)))
 check('tape: one link, an expression on the cell', len(links(s)) == 1
       and 'TapeLink' in native(s, 'C', 'Constraints.Length')[1]['expression'], native(s, 'C', 'Constraints.Length'))
-ties = s.model.tape_ties()
+ties = [t for t in s.model.wire_ties() if t['kind'] == 'tape']
 check('tape: reported as a live tie on the shelf', [(t['kind'], t['board']) for t in ties] == [('tape', 'C')], ties)
 ops_moved = ops + [move('B', (30, 0, 0), 'm1')]
 s.sync(ops_moved)
@@ -190,7 +190,7 @@ first = base + [tape_edit(s, 'C', 'Constraints.Length', 'l2', *gap)]
 s.sync(first)
 back = dict(point=[0, 200, 0], body='C'), dict(point=[60, 200, 0], body='C')
 s.sync(first + [tape_edit(s, 'A', 'Constraints.Width', 'l3', *back)])
-check('loop: a link that reads a board which follows it is refused', bad(s) and 'loop' in str(bad(s)), bad(s))
+check('loop: a link that reads a board which follows it is refused', bad(s) and 'already follows' in str(bad(s)), bad(s))
 s.sync(base)
 pos = base + [tape_edit(s, 'C', 'Placement.Base.x', 'x1', dict(point=[0, 0, 0]), *gap[1:], along=[1, 0, 0])]
 s.sync(pos)

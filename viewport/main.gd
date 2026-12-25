@@ -263,7 +263,7 @@ func _ready() -> void:
 	doc.op_added.connect(global_history.capture_action_name)
 	doc.op_added.connect(pres.history_pictures.capture_history_action)
 	doc.op_added.connect(pres.profiles.region_pushed)
-	properties = PropertiesController.new(doc, sel, ui.properties_panel)
+	properties = PropertiesController.new(doc, sel, ui.properties_panel, pres.ties)
 	properties.rotation_prediction = tools["rotate"].property_prediction
 	properties.triangles = func(id: String) -> PackedVector3Array: return pres.body_tris.get(id, PackedVector3Array())
 	properties.light_tokens = pres.light_tokens
@@ -397,7 +397,7 @@ func _make_materials() -> void:
 	mat_hover = _overlay_mat(Palette.HOVER)
 	mat_hover.render_priority = 2
 	mat_cut_hl = _overlay_mat(Palette.CUT_HIGHLIGHT)
-	mat_sibling = _overlay_mat(Palette.LINKED)      # linked copies, while you edit one
+	mat_sibling = _overlay_mat(Palette.LINKED_FILL)      # linked copies, while you edit one
 	pres.selection_view.mat_sibling = mat_sibling
 	mat_selected = _overlay_mat(Palette.SELECTED)      # what the Select tool picked
 	mat_cut_hl.render_priority = 2
@@ -426,7 +426,7 @@ func apply_palette() -> void:
 	if mat_pull != null: mat_pull.set_shader_parameter("color", Palette.PULL)
 	if mat_pull_cut != null: mat_pull_cut.set_shader_parameter("color", Color(Palette.CUT, Palette.PULL.a))
 	if mat_cut_hl != null: mat_cut_hl.set_shader_parameter("color", Palette.CUT_HIGHLIGHT)
-	if mat_sibling != null: mat_sibling.set_shader_parameter("color", Palette.LINKED)
+	if mat_sibling != null: mat_sibling.set_shader_parameter("color", Palette.LINKED_FILL)
 	if mat_selected != null: mat_selected.set_shader_parameter("color", Palette.SELECTED)
 	if mat_edge != null: mat_edge.albedo_color = Palette.BOARD_EDGE
 	if mat_draft_edge != null: mat_draft_edge.albedo_color = Palette.DRAFT_EDGE

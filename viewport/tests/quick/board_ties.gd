@@ -93,6 +93,60 @@ func _solid(bid: String) -> float:
 	return 0.0
 
 
+func _follows_panel(stile_l: String, stile_r: String, rail: String) -> void:
+	"""H827 (W17): Properties shows Follows and Followed by with Untie; Followed by starts folded above 3 lines and builds lazily."""
+	var panel = m.properties_panel
+	panel.show()
+	m.sel.set_selection([rail])
+	await harness._wait_properties()
+	harness._ok("Properties shows Follows on a tied rail",
+		panel.follows_box.visible and panel.follows_box.find_child("follows_heading", true, false) != null
+		and panel.data.get("follows", []).size() == 2, panel.data.get("follows", []))
+	m.sel.set_selection([stile_l])
+	await harness._wait_properties()
+	var by_rows: VBoxContainer = panel.follows_box.find_child("followed_by_rows", true, false)
+	harness._ok("Followed by opens directly when 3 or fewer",
+		by_rows != null and by_rows.visible and by_rows.get_child_count() == 1,
+		by_rows.get_child_count() if by_rows != null else -1)
+	# Synthesize 4 followers on stile_r to verify folded + lazy build above 3 lines.
+	var snap: Dictionary = panel.data.duplicate(true)
+	snap["follows"] = []
+	snap["followed_by"] = [
+		{"id": "tie:r1:0:-1", "kind": "fit", "board": "r1", "board_label": "Rail 1", "part": "left end", "label": "Stile"},
+		{"id": "tie:r2:0:-1", "kind": "fit", "board": "r2", "board_label": "Rail 2", "part": "left end", "label": "Stile"},
+		{"id": "tie:r3:0:-1", "kind": "fit", "board": "r3", "board_label": "Rail 3", "part": "left end", "label": "Stile"},
+		{"id": "tie:r4:0:-1", "kind": "fit", "board": "r4", "board_label": "Rail 4", "part": "left end", "label": "Stile"},
+	]
+	panel.display(snap)
+	var toggle: Button = panel.follows_box.find_child("followed_by_toggle", true, false)
+	var lazy_rows: VBoxContainer = panel.follows_box.find_child("followed_by_rows", true, false)
+	harness._ok("Followed by above 3 starts folded and builds zero rows until opened",
+		toggle != null and toggle.text == "▸ Followed by (4)" and lazy_rows != null
+		and not lazy_rows.visible and lazy_rows.get_child_count() == 0,
+		[toggle.text if toggle else "", lazy_rows.get_child_count() if lazy_rows else -1])
+	if toggle != null:
+		toggle.pressed.emit()
+		harness._ok("opening Followed by builds its rows lazily",
+			lazy_rows.visible and lazy_rows.get_child_count() == 4 and toggle.text == "▾ Followed by (4)",
+			[lazy_rows.visible, lazy_rows.get_child_count(), toggle.text])
+	# Click Untie from Followed by on stile_l: unties rail from stile_l in one op.
+	m.sel.set_selection([stile_l])
+	await harness._wait_properties()
+	var f_rows: VBoxContainer = panel.follows_box.find_child("followed_by_rows", true, false)
+	var untie_btn: Button = f_rows.get_child(0).find_child("untie", true, false) if f_rows != null and f_rows.get_child_count() > 0 else null
+	harness._ok("Followed by row has an Untie button", untie_btn != null)
+	if untie_btn != null:
+		untie_btn.pressed.emit()
+		await harness._wait_wave()
+		harness._ok("Untie in Followed by unties the follower board",
+			m.doc.ops.back().type == "untie" and m.pres.ties.followed_by(stile_l).is_empty(),
+			m.pres.ties.followed_by(stile_l))
+		m.undo()
+		await harness._wait_confirm()
+	panel.hide()
+	m.sel.set_selection([])
+
+
 func run() -> void:
 	# Stile L at x 0..100, stile R at x 600..700, 50 lower so the rail's corner meets only stile L's corner.
 	await harness._fresh("board_ties",
@@ -164,6 +218,7 @@ func run() -> void:
 
 	_chains()
 	await _any_kind(b1, rail)
+	await _follows_panel(b1, b2, rail)
 
 	# The switches are live preferences; a check puts back only what it changed (P113).
 	m._apply_preferences({"ties": {"between_faces": false, "corner": false}})

@@ -229,9 +229,11 @@ which fails when the answer changes.
 face itself still carries followers even when it adds a step. All 17 edits × 4 kinds and case 19 pass in
 `worker/test_followers.py`.
 
-**2. One list, one loop check, one letting go.** (H827; choices 2 and 3 are W17.) Properties' Follows list ships here.
-- *First:* for the scenario models, the new list has every tie the old lists had. Pinwheel, two-board loop, and a loop made of two kinds.
-- *Stop if* the reader needs more than about 15 lines a kind. Then the record has the wrong fields.
+**2. One list, one loop check, one letting go.** Done (H827; choices 2 and 3 are W17). Every kind is read into one
+`Follower` record in `worker/links.py`, checked by one `(board, step, side)` loop check (the 4-fit pinwheel works with
+native FreeCAD `href(...)` expressions and zero DAG loops), and released by one `let_go` / `untie`; the window reads
+the one list for chains, Untie, drafts (fixing H817 rows 14 and 23), and Properties' **Follows** / **Followed by**,
+with one `linked` colour in Preferences.
 
 **3. One pass.** The risky one. Run it beside today's order first, in tests only, and compare every board after every scenario step.
 - *First:* that comparison is clean except for the known-wrong cases; a pinwheel with FreeCAD expressions; the count of recomputes on William's door is no higher than today's.

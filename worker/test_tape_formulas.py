@@ -112,8 +112,8 @@ check('formula: the inner board is 100 - 20/2 = 90 mm', not bad(s) and near(size
       (bad(s), size(s, 'C', 0)))
 check('formula: the cell is one native expression over both references', 'TapeGap.Distance' in cell(s)
       and 'TapeOffset.Distance' in cell(s) and len(refs(s)) == 2, (cell(s), refs(s)))
-check('formula: each reference is reported as a live tie', sorted(t['id'].split(':')[-1] for t in s.model.tape_ties())
-      == refs(s), s.model.tape_ties())
+check('formula: each reference is reported as a live tie', sorted(t['id'].split(':')[-1] for t in s.model.wire_ties() if t['kind'] == 'tape')
+      == refs(s), s.model.wire_ties())
 summary = [c for c in s.model.tape_summary(list(s.model.doc.Objects)) if c['property'] == 'Constraints.Length']
 check('formula: each reference reports its two ends for the window to light (H626)', len(summary) == 2
       and all(len(c['ends']) == 2 and len(c['ends'][0]) == 3 for c in summary), summary)

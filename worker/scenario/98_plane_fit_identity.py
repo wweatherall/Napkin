@@ -168,7 +168,8 @@ def run(ctx):
         s.sync(ops_chain + [_fit('f_cycle', 'A', 'B', axis=2, face=_face(top_n, top_pt))])
         last = s.status()[-1]
         ctx.check('a circular fit through a cut board is refused',
-                  last['status'] == 'failed' and 'This fit would create a cycle' in last.get('message', '')
+                  last['status'] == 'failed' and "can't follow" in last.get('message', '')
+                  and 'already follows' in last.get('message', '')
                   and abs(s.model.world_shape(s.model.body('A')).Volume - a_vol_before) < 0.01,
                   last)
     finally:

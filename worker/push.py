@@ -171,95 +171,6 @@ class PushActions:
     def _pull_tie_id(bid, feat):
         return f"pocket:{bid}:{getattr(feat, 'SSOp', '') or feat.Name}"
 
-    def untie_pulls(self, bid, which=""):
-        """Untie on a pull or cut that ends on a face or another cut's floor: its Length stays as it is, a plain
-        number. Whether any did."""
-        ids = {t["id"] for t in self.pocket_ties() if t["board"] == bid and which in ("", t["id"])}
-        if not ids:
-            return False
-        import plane_fit
-        for feat in plane_fit._def(self.body(bid))[0].Group:
-            if (getattr(feat, "SSTiedBoard", "") or getattr(feat, "SSTiedTo", "")) and self._pull_tie_id(bid, feat) in ids:
-                self.break_length_link(feat, feat.Length.Value)
-        return True
-
-    def pocket_ties(self, bodies=None):
-        """All live pocket-floor and face-following blind-pocket ties in world coordinates (H343, T63). `part` is the
-        pull or cut that follows, by its name in FreeCAD."""
-        import plane_fit
-        bodies = self.bodies() if bodies is None else bodies
-        out = []
-        r3 = lambda v: [round(float(v.x), 6) + 0.0, round(float(v.y), 6) + 0.0, round(float(v.z), 6) + 0.0]
-        for bid, obj in bodies.items():
-            dfn, placement = plane_fit._def(obj)
-            if dfn is None:
-                continue
-            for pock in dfn.Group:
-                tied_board = getattr(pock, "SSTiedBoard", "") or ""
-                tied_to = getattr(pock, "SSTiedTo", "") or ""
-                is_pad = pock.TypeId == "PartDesign::Pad"
-                if is_pad and not tied_board or pock.TypeId not in ("PartDesign::Pocket", "PartDesign::Pad"):
-                    continue
-                if not tied_board and not (tied_to and self._has_expr(pock, "Length")):
-                    continue
-                sk, sd = self._pd_end_dir(pock)
-                if sk is None:
-                    continue
-                floor_local = self._pd_pocket_floor_center(sk, sd, pock.Length.Value)
-                world_pt = placement.multVec(floor_local)
-                world_n = unit(placement.Rotation.multVec(sd if is_pad else -sd))
-                if tied_board:
-                    source_id = getattr(pock, "SSTieSource", "") or ""
-                    if source_id and source_id != bid:
-                        continue
-                    target = bodies.get(tied_board)
-                    if target is None:
-                        continue
-                    found = self._find_face_tie(target, pock, placement.multVec(sk.Placement.Base),
-                                                unit(placement.Rotation.multVec(sd)))
-                    if found.status == "gone":
-                        continue
-                    t_pt, t_n = found.point, found.normal
-                    t_pt = world_pt - t_n * (world_pt - t_pt).dot(t_n)
-                    out.append({
-                        "id": self._pull_tie_id(bid, pock),
-                        "kind": "pad_face" if is_pad else "pocket_face",
-                        "board": bid,
-                        "label": target.Label,
-                        "part": pock.Label,
-                        "point": r3(world_pt),
-                        "normal": r3(world_n),
-                        "target_board": tied_board,
-                        "target_face": {"point": r3(t_pt), "normal": r3(t_n)},
-                    })
-                else:
-                    floor = next(
-                        (o for o in dfn.Group
-                         if o.TypeId == "PartDesign::Pocket"
-                         and (getattr(o, "SSOp", "") == tied_to or o.Name == tied_to)),
-                        None,
-                    )
-                    if floor is None:
-                        continue
-                    fsk, fsd = self._pd_pocket_dir(floor)
-                    if fsk is None:
-                        continue
-                    t_local = self._pd_pocket_floor_center(fsk, fsd, floor.Length.Value)
-                    t_pt = placement.multVec(t_local)
-                    t_n = unit(placement.Rotation.multVec(-fsd))
-                    out.append({
-                        "id": self._pull_tie_id(bid, pock),
-                        "kind": "pocket_floor",
-                        "board": bid,
-                        "label": f"the floor of {floor.Label}",
-                        "part": pock.Label,
-                        "point": r3(world_pt),
-                        "normal": r3(world_n),
-                        "target_board": bid,
-                        "target_face": {"point": r3(t_pt), "normal": r3(t_n)},
-                    })
-        return out
-
     def op_rect(self, op):
         rid = op["id"]
         if self.rect_obj(rid) is not None:
@@ -451,10 +362,10 @@ class PushActions:
         piece.AttachmentOffset = piece.getGlobalPlacement().inverse().multiply(pose)
 
     def op_untie(self, op):
-        """Untie (H699): the board keeps its size and place, and stops following what it was tied to, of any kind."""
+        """Untie (H699, H827): the board keeps its size and place, and stops following what it was tied to, of any kind."""
         import plane_fit
         board = self.body(op["body"])
-        if not plane_fit.untie(self, board, op.get("tie", "")):
+        if not self.untie(board.BodyId, op.get("tie", "")):
             raise OpError(f"{board.Label} isn't tied to anything", about=[op["body"]])
         return plane_fit.family_bodies(self, board) or [op["body"]]
 
@@ -1180,8 +1091,9 @@ class PushActions:
         if len(candidates) != 1:
             return None
         board, expression = candidates[0]
-        if plane_fit.dependency_reaches(board, self.definition(target), bodies):
-            raise OpError("This tie would create a cycle", about=[target.BodyId, board.BodyId])
+        from feature_stack import board_shape_chain
+        step = len(board_shape_chain(target)) + 1
+        self.check_loop((target.BodyId, step, None), [(board.BodyId, point, normal)], bodies=bodies)
         return board, expression
 
     @staticmethod

@@ -332,7 +332,7 @@ func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
 			normal = [float(ax[0]) * s, float(ax[1]) * s, float(ax[2]) * s]
 		pres.ties.add_draft_tie(oid, {
 			"id": "fit:%s:%d:%d" % [board, axis, rev],
-			"kind": "fit",
+			"kind": "fit", "does": "end",
 			"board": board,
 			"target_board": target_board,
 			"point": Geo.arr3(wave.get("origin", Vector3.ZERO)),
@@ -346,7 +346,7 @@ func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
 		var face: Dictionary = fit_dict.get("face", {}) if typeof(fit_dict.get("face")) == TYPE_DICTIONARY else {}
 		pres.ties.add_draft_tie(oid, {
 			"id": "draft:" + oid,
-			"kind": "fit",
+			"kind": "fit", "does": "end",
 			"board": board,
 			"target_board": target_board,
 			"point": Geo.arr3(wave.get("origin", Vector3.ZERO)),
@@ -362,6 +362,7 @@ func _present_draft_tie(op: Dictionary, wave: Dictionary) -> void:
 		var draft := {
 			"id": "pocket:%s:%s" % [board, oid],
 			"kind": ("pad_face" if float(op.get("distance", 0.0)) > 0.0 else "pocket_face") if linked else "pocket_floor",
+			"does": "end",
 			"board": board,
 			"target_board": other if linked else board,
 			"point": to_face.get("point", Geo.arr3(wave.get("origin", Vector3.ZERO))),
@@ -400,7 +401,7 @@ func _present_board_ties(op: Dictionary, oid: String) -> void:
 		var c := Vector3.ZERO
 		for q in tris: c += q
 		c /= float(tris.size())
-		found.append({"id": "attach:" + board, "kind": "attach", "how": "drawn_on_face", "board": board,
+		found.append({"id": "attach:" + board, "kind": "attach", "does": "carry", "how": "drawn_on_face", "board": board,
 			"target_board": support, "point": [c.x, c.y, c.z], "normal": [0.0, 0.0, 1.0]})
 	for i in found.size():
 		pres.ties.add_draft_tie("%s#%d" % [oid, i], found[i])

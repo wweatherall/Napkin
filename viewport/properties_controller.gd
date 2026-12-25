@@ -16,6 +16,7 @@ var light_tokens: Callable      # H626: the presenter's `light_tokens(lights)`, 
 var _document: Document
 var _selection: Selection
 var _panel: PropertyPanel
+var _ties
 var _snapshot_seq := -1
 var _scrub_op := {}     # the latest Board history click's op, whose answer ends the wave on its button (H425)
 var _finish_reference_click := false
@@ -23,10 +24,11 @@ var _shown_unit := ""     # the group whose Properties is on show
 var _applying := false    # true while _panel.message() tears down the focused field before sync() starts
 
 
-func _init(document: Document, selection: Selection, panel: PropertyPanel) -> void:
+func _init(document: Document, selection: Selection, panel: PropertyPanel, ties = null) -> void:
 	_document = document
 	_selection = selection
 	_panel = panel
+	_ties = ties
 	_panel.refresh_requested.connect(request)
 	_panel.edit_requested.connect(_edit)
 	_panel.tokens_lit.connect(func(lights: Array): if light_tokens.is_valid(): light_tokens.call(lights))
@@ -121,7 +123,7 @@ func _on_reply(resp: Dictionary, counts: bool, group: String) -> void:
 	_shown_unit = group
 	var snapshot: Dictionary = resp.properties.duplicate()
 	if not branches.is_empty(): snapshot["branch_steps"] = branches
-	# The export on screen already knows the support of each separate piece (A61).
+	# The export on screen already knows the support of each separate piece (A61), and ties.gd holds the one follower list (H827).
 	if _shown_unit == "":
 		var children := []
 		for board in _selection.shown_boards:
@@ -131,6 +133,14 @@ func _on_reply(resp: Dictionary, counts: bool, group: String) -> void:
 			if support == body:
 				children.append(_document.board_labels.get(board.id, Document.board_name(board.id)))
 		if not children.is_empty(): snapshot["attached_labels"] = children
+		if _ties != null:
+			var flw: Array = _ties.follows(body)
+			if not flw.is_empty(): snapshot["follows"] = flw
+			var by: Array = []
+			for t in _ties.followed_by(body):
+				var bid := String(t.get("board", ""))
+				by.append(t.merged({"board_label": _document.board_labels.get(bid, Document.board_name(bid))}))
+			if not by.is_empty(): snapshot["followed_by"] = by
 	_panel.display(snapshot)
 
 
@@ -161,6 +171,9 @@ func _edit(change: Dictionary) -> void:
 		if respace is bool: prediction = _array_number_prediction(change, was, respace)
 	elif kind == "array_spacing":                 # a row's world spacing vector (T468)
 		if not _selection.selection.has(change.body): return
+		change.erase("type")
+	elif kind == "untie":                         # Properties Follows / Followed by Untie (H827)
+		if String(change.get("body", "")).is_empty() or String(change.get("tie", "")).is_empty(): return
 		change.erase("type")
 	elif _selection.inspection_unit().is_empty() or change.body != _selection.selection[0]: return
 	if (kind == "property_edit" and change.get("mode") == "value") or kind == "unfit":

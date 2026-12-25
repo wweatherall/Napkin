@@ -372,14 +372,22 @@ func load_from(path: String, line_scale := 1.0) -> Dictionary:
 			problems.append("preferences.json: colours must be an object (got %s)" % _fmt_value(data["colours"]))
 			next_colours = prev_colours.duplicate(true)
 		else:
-			for k in data["colours"]:
+			var raw_colours: Dictionary = data["colours"]
+			var norm_colours := raw_colours.duplicate()
+			# H827 (W17): linked and linked_line merged into one colour (`linked`). Preserve a custom linked_line.
+			if raw_colours.has("linked_line"):
+				var old_linked := str(raw_colours.get("linked", "")).to_lower()
+				if not raw_colours.has("linked") or old_linked == "#1aa69947":
+					norm_colours["linked"] = raw_colours["linked_line"]
+				norm_colours.erase("linked_line")
+			for k in norm_colours:
 				var ks := String(k)
 				if not Palette.has_key(ks):
 					problems.append("preferences.json: unknown colour %s" % ks)
 					continue
-				var parsed = Palette.parse_color(data["colours"][k])
+				var parsed = Palette.parse_color(norm_colours[k])
 				if parsed == null:
-					problems.append("preferences.json: colours %s must be a hex colour like \"#1a73e859\" (got %s)" % [ks, _fmt_value(data["colours"][k])])
+					problems.append("preferences.json: colours %s must be a hex colour like \"#1a73e859\" (got %s)" % [ks, _fmt_value(norm_colours[k])])
 					if prev_colours.has(ks):
 						next_colours[ks] = prev_colours[ks]
 				else:

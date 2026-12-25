@@ -1024,11 +1024,8 @@ func open_view_menu(screen: Vector2, body: String) -> void:
 
 
 func untie_items(body: String) -> Array:
-	"""H699: one "Untie from <what>" per tie of `body`, whatever its kind (which one, when two follow the same thing)."""
-	var ties: Array = []
-	if body != "" and _presenter != null:
-		for t in _presenter.ties.live_ties():
-			if String(t.get("board", "")) == body: ties.append(t)
+	"""H699, H827: one "Untie from <what>" per link of `body`, from ties.gd's one list."""
+	var ties: Array = _presenter.ties.follows(body) if body != "" and _presenter != null else []
 	var named := func(t: Dictionary) -> String: return String(t.get("label", Document.board_name(String(t.get("target_board", "")))))
 	var count := {}
 	for t in ties: count[named.call(t)] = int(count.get(named.call(t), 0)) + 1
@@ -1043,7 +1040,8 @@ func untie_items(body: String) -> Array:
 static func _tie_part(t: Dictionary) -> String:
 	"""Which part of the board a tie holds."""
 	var end := _end_name(t.get("normal", [0, 0, 0]))
-	if t.has("part"): return "%s, %s" % [t.part, end] if t.get("kind", "") == "stop" else String(t.part)
+	if t.has("part") and String(t.part) != "":
+		return "%s, %s" % [t.part, end] if t.get("kind", "") == "stop" else String(t.part)
 	return {"corner": "corner", "drawn_on_face": "face", "trim_follows_cutter": "cut"}.get(String(t.get("how", "")), end)
 
 

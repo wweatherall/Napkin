@@ -114,7 +114,7 @@ s = Session(os.path.join(tmp, 'linked-values.FCStd'), fresh=True)
 linked = base + shape + [pull('pp', 'pr', 21, half_tall)]
 s.sync(linked)
 check('share: ÷2 pull ends halfway to the face', not bad(s) and near(zmax(s, 'src'), 39), (bad(s), zmax(s, 'src')))
-ties = s.model.pocket_ties()
+ties = [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]
 check('share: reported as a live tie', [(t['kind'], t['board'], t['target_board']) for t in ties]
       == [('pad_face', 'src', 'tall')], ties)
 grown = linked + [grow('tall', (320, 20, 60), 20, 'g1')]
@@ -177,7 +177,7 @@ past = linked + [dict(id='e5', type='property_edit', body='src', object=edit.get
                      value='÷0.5', mode='value')]
 s.sync(past)
 check('cell: ÷0.5 goes twice the way, past the face (William, PR #10)', not bad(s) and near(zmax(s, 'src'), 102)
-      and s.model.pocket_ties(), (bad(s), zmax(s, 'src')))
+      and [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')], (bad(s), zmax(s, 'src')))
 s.sync(past + [grow('tall', (320, 20, 60), 10, 'g5')])
 check('cell: past the face still follows it', not bad(s) and near(zmax(s, 'src'), 122), (bad(s), zmax(s, 'src')))
 for name, value in (('÷0', '÷0'),):
@@ -193,7 +193,7 @@ s.sync(linked)
 s.sync(linked + [dict(id='e7', type='property_edit', body='src', object=edit.get('object'), property='Length',
                       value='10 mm + 5 mm', mode='expression')])
 check('cell: an expression of its own unlinks too', not bad(s) and near(zmax(s, 'src'), 33)
-      and not s.model.pocket_ties(), (bad(s), zmax(s, 'src'), s.model.pocket_ties()))
+      and not [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')], (bad(s), zmax(s, 'src'), [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]))
 s.sync(linked + [dict(id='e7', type='property_edit', body='src', object=edit.get('object'), property='Length',
                       value='10 mm + 5 mm', mode='expression'), grow('tall', (320, 20, 60), 18, 'g3')])
 check('cell: and stays at its own length when the face moves', not bad(s) and near(zmax(s, 'src'), 33),
@@ -216,8 +216,8 @@ flip = linked + [cell_edit('f1', s, 'src', '÷-4')]
 s.sync(flip)
 check('flip: ÷2 to ÷-4 turns the pull into a cut a quarter of the way down, linked',
       not bad(s) and near(ztop_at(s, 'src', 70, 70), 7.5) and near(zmax(s, 'src'), 18)
-      and [t['kind'] for t in s.model.pocket_ties()] == ['pocket_face'], (bad(s), ztop_at(s, 'src', 70, 70),
-                                                                          s.model.pocket_ties()))
+      and [t['kind'] for t in [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]] == ['pocket_face'], (bad(s), ztop_at(s, 'src', 70, 70),
+                                                                          [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]))
 boards, _ = s.export(os.path.join(tmp, 'lv-flip'), write_boards=True)
 check('flip: the link is not reported broken (no crumble)',
       not next(b for b in boards if b['id'] == 'src').get('broken_ties'), boards)
@@ -231,7 +231,7 @@ check('flip: follows the face (20 farther, the cut 5 deeper)', not bad(s) and ne
 back = flip_grown + [cell_edit('f2', s, 'src', '÷2')]
 s.sync(back)
 check('flip: ÷2 again in the same cell is a pull halfway up, linked', not bad(s) and near(zmax(s, 'src'), 49)
-      and [t['kind'] for t in s.model.pocket_ties()] == ['pad_face'], (bad(s), zmax(s, 'src'), s.model.pocket_ties()))
+      and [t['kind'] for t in [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]] == ['pad_face'], (bad(s), zmax(s, 'src'), [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]))
 back_moved = back + [move('tall', (0, 0, 10), 'fm')]
 s.sync(back_moved)
 check('flip: and follows the face again', not bad(s) and near(zmax(s, 'src'), 54), (bad(s), zmax(s, 'src')))
@@ -243,10 +243,10 @@ check('flip: incremental result equals a fresh build', not bad(f) and got == exp
 f.close()
 how, _ = s.sync(flip)
 check('flip: undo brings back the linked cut', how.startswith('undid') and near(ztop_at(s, 'src', 70, 70), 7.5)
-      and [t['kind'] for t in s.model.pocket_ties()] == ['pocket_face'], (how, ztop_at(s, 'src', 70, 70)))
+      and [t['kind'] for t in [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]] == ['pocket_face'], (how, ztop_at(s, 'src', 70, 70)))
 how, _ = s.sync(linked)
 check('flip: undo again brings back the linked pull', near(zmax(s, 'src'), 39)
-      and [t['kind'] for t in s.model.pocket_ties()] == ['pad_face'], (how, zmax(s, 'src')))
+      and [t['kind'] for t in [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]] == ['pad_face'], (how, zmax(s, 'src')))
 s.sync(back_moved)
 check('flip: redo of both', not bad(s) and near(zmax(s, 'src'), 54), (bad(s), zmax(s, 'src')))
 s.sync(flip)
@@ -274,8 +274,8 @@ for kind, pre in (('plain', base), ('cut-sided', side_cut)):
                   target=dict(face=dict(body='src', normal=[0, 0, 1], point=[70, 70, 7.5])))]
     s.sync(flipped + floor + [grow('tall', (320, 20, 60), 20, 'g9')])
     check(f'flip ({kind} target): pushing the flipped cut\'s floor unlinks it, as on a cut made that way (I26b)',
-          not bad(s) and near(ztop_at(s, 'src', 70, 70), 9.5) and not s.model.pocket_ties(),
-          (bad(s), ztop_at(s, 'src', 70, 70), s.model.pocket_ties()))
+          not bad(s) and near(ztop_at(s, 'src', 70, 70), 9.5) and not [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')],
+          (bad(s), ztop_at(s, 'src', 70, 70), [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]))
 low = box('low', (300, 200, 0), (40, 40), 10)
 floored = base + low + [on_top('cr', 'src', (150, 50, 18), (30, 30)),
                         pull('cp', 'cr', -4, dict(normal=[0, 0, 1], point=[320, 220, 10], body='low', factor=0.5)),
@@ -338,7 +338,7 @@ for name, value, mode in (('÷ a length (/2 mm)', '÷2 mm', 'value'), ('/ a leng
                           value=value, mode=mode)])
     last = s.status()[-1]
     check(f'units: refused, {name}', last['status'] == 'failed' and near(zmax(s, 'src'), 39)
-          and s.model.pocket_ties(), (last, zmax(s, 'src')))
+          and [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')], (last, zmax(s, 'src')))
 s.sync(linked + [dict(id='u2', type='property_edit', body='src', object=edit.get('object'), property='Length',
                       value='10 * 2', mode='expression')])
 check('units: plain arithmetic is millimetres, like a typed 25 (it unlinks)', not bad(s) and near(zmax(s, 'src'), 38),
@@ -387,14 +387,14 @@ check('separate: deleting the target breaks the link and keeps the length',
 twice = base + shape + [pull('pp', 'pr', 84, dict(half_tall, factor=2.0))]
 s.sync(twice)
 check('past: ÷0.5 pull ends twice the way, past the face', not bad(s) and near(zmax(s, 'src'), 102)
-      and s.model.pocket_ties(), (bad(s), zmax(s, 'src')))
+      and [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')], (bad(s), zmax(s, 'src')))
 s.sync(twice + [grow('tall', (320, 20, 60), 10, 'g6')])
 check('past: follows the face', not bad(s) and near(zmax(s, 'src'), 122), (bad(s), zmax(s, 'src')))
 away = base + shape + [pull('pp', 'pr', -10.5, dict(half_tall, factor=-0.25))]
 s.sync(away)
 check('other way: ÷-4 toward the face is a cut a quarter of the way down, linked',
-      not bad(s) and near(ztop_at(s, 'src', 70, 70), 7.5) and near(zmax(s, 'src'), 18) and s.model.pocket_ties(),
-      (bad(s), ztop_at(s, 'src', 70, 70), s.model.pocket_ties()))
+      not bad(s) and near(ztop_at(s, 'src', 70, 70), 7.5) and near(zmax(s, 'src'), 18) and [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')],
+      (bad(s), ztop_at(s, 'src', 70, 70), [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]))
 s.sync(away + [grow('tall', (320, 20, 60), -10, 'g7')])
 check('other way: follows the face (the face comes 10 nearer, the cut 2.5 shallower)',
       not bad(s) and near(ztop_at(s, 'src', 70, 70), 10), (bad(s), ztop_at(s, 'src', 70, 70)))
@@ -406,12 +406,12 @@ s.sync(away)
 s.sync(away + [cell_edit('f3', s, 'src', '÷4')])
 check('flip: a ÷-4 cut typed ÷4 becomes a pull a quarter of the way up, linked',
       not bad(s) and near(zmax(s, 'src'), 28.5) and near(ztop_at(s, 'src', 70, 70), 28.5)
-      and [t['kind'] for t in s.model.pocket_ties()] == ['pad_face'], (bad(s), zmax(s, 'src'), s.model.pocket_ties()))
+      and [t['kind'] for t in [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]] == ['pad_face'], (bad(s), zmax(s, 'src'), [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]))
 s.sync(sep)
 s.sync(sep + [cell_edit('f4', s, 'sep', '÷-2')])
 check('flip: a separate piece ÷-2 grows half the way down from its drawing, linked',
       not bad(s) and near(zmax(s, 'sep'), 18) and near(s.model.world_shape(s.model.body('sep')).BoundBox.ZMin, -3)
-      and s.model.pocket_ties(), (bad(s), zmax(s, 'sep'), s.model.world_shape(s.model.body('sep')).BoundBox))
+      and [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')], (bad(s), zmax(s, 'sep'), s.model.world_shape(s.model.body('sep')).BoundBox))
 s.sync(sep + [cell_edit('f4', s, 'sep', '÷-2'), grow('tall', (320, 20, 60), 20, 'g8')])
 check('flip: the piece follows the face', not bad(s)
       and near(s.model.world_shape(s.model.body('sep')).BoundBox.ZMin, -13), (bad(s), s.model.world_shape(s.model.body('sep')).BoundBox))

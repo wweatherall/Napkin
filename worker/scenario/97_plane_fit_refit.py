@@ -318,7 +318,7 @@ def linked_pull(ctx):
         ctx.check('linked pull: pushing the tied end again detaches it',
                   not oks(s) and abs(zmax(s, 'src') - 65) < 0.01, (oks(s), zmax(s, 'src')))
         s.sync(linked)
-        ties = s.model.pocket_ties()
+        ties = [t for t in s.model.wire_ties() if t['kind'] in ('pad_face', 'pocket_face', 'pocket_floor')]
         ctx.check('linked pull: reported as a live pad_face tie on the tall board\'s top',
                   [(t['kind'], t['board'], t['target_board'], round(t['target_face']['point'][2], 3)) for t in ties]
                   == [('pad_face', 'src', 'tall', 60.0)], ties)
@@ -331,14 +331,16 @@ def linked_pull(ctx):
         ctx.check('linked pull: deleting the target keeps the last length and later edits',
                   not oks(s) and abs(zmax(s, 'src') - 60) < 0.01, (oks(s), zmax(s, 'src')))
 
-        # 7. A cycle is refused and the model before it survives: the tall board's cut may not end on the source.
+        # 7. A real loop involving the linked pull is refused and the model before it survives:
+        #    the tall board's top may not fit to the pull that already follows it.
         s.sync(linked)
         before = zmax(s, 'tall')
-        loop = linked + [on_top('lr', 'tall', (320, 20, 60), (10, 10)),
-                         pull('lp', 'lr', -42, dict(normal=[0, 0, 1], point=[10, 10, 18], body='src'))]
+        loop = linked + [dict(id='lp', type='fit', body='tall', target_body='src', axis=2,
+                              face=dict(normal=[0, 0, 1], point=[50, 50, 60]), fit_mode=0)]
         s.sync(loop)
         last = s.status()[-1]
-        ctx.check('linked pull: a cycle is refused', last['status'] == 'failed' and 'cycle' in last.get('message', ''),
+        ctx.check('linked pull: a cycle is refused',
+                  last['status'] == 'failed' and 'already follows' in last.get('message', ''),
                   last)
         ctx.check('linked pull: the model before the cycle survives',
                   abs(zmax(s, 'tall') - before) < 0.01 and abs(zmax(s, 'src') - 60) < 0.01, (zmax(s, 'tall'), zmax(s, 'src')))

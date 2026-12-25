@@ -360,12 +360,9 @@ class TrimActions:
                 here = piece.getGlobalPlacement()
                 piece.AttachmentOffset = piece.AttachmentOffset.multiply(here.inverse()).multiply(want)
             else:
-                parent = pose.multiply(piece.Placement.inverse())
-                piece.MapMode, piece.AttachmentSupport = "Deactivated", []
-                if getattr(piece, "SSAttachTie", ""):
-                    piece.SSAttachTie = ""
-                piece.Placement = parent.inverse().multiply(pose)
-                self.add_status_note(f"{piece.Label} let go of {board.Label}: the face it stood on was cut away")
+                from links import Follower
+                self.let_go(Follower(f"attach:{bid}", "attach", (bid, 0, None), "carry", [], board.Label,
+                                     ref=piece), why="the face it stood on was cut away")
             moved.append(bid)
         if moved:
             self.doc.recompute()
@@ -523,34 +520,3 @@ class TrimActions:
         for link in trim_links(self.doc):
             if any(getattr(o, "SSOp", "") == oid for o in link.InListRecursive if o.TypeId in ("PartDesign::Boolean", "Part::Cut")):
                 self.keep_trim(link)
-
-    # ---------- the ties the window shows ----------
-    def trim_ties(self, bodies=None):
-        """Each cut that follows its cutter, in the window's tie shape (`live_ties`, I125)."""
-        bodies, out, boxes = self.bodies() if bodies is None else bodies, [], {}
-
-        def box_of(board):
-            if board.BodyId not in boxes:
-                boxes[board.BodyId] = self.world_shape(board).BoundBox
-            return boxes[board.BodyId]
-
-        for link in trim_links(self.doc):
-            cutter = bodies.get(link.SSTrimBy) if not hasattr(link, "SSTrimShared") else None
-            for bid in trimmed_ids(link) if cutter is not None else []:
-                if bid not in bodies:
-                    continue
-                a, b = box_of(cutter), box_of(bodies[bid])
-                box = a.intersected(b) if a.intersect(b) else b
-                at = [round(c, 3) for c in box.Center]
-                face = {"point": at, "normal": [0.0, 0.0, 1.0]}
-                out.append({"id": f"trim:{bid}:{link.Name}", "kind": "trim", "how": "trim_follows_cutter", "board": bid,
-                            "label": cutter.Label, **face, "target_board": cutter.BodyId, "target_face": face})
-        return out
-
-    def untie_trims(self, bid, which=""):
-        """Untie on a trimmed board: its cuts (or the one named) keep the shape they have. Whether any did."""
-        links = [link for link in trim_links(self.doc)
-                 if bid in trimmed_ids(link) and which in ("", f"trim:{bid}:{link.Name}")]
-        for link in links:
-            self.keep_trim(link)
-        return bool(links)

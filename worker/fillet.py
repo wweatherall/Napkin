@@ -1055,6 +1055,8 @@ class FilletActions:
         hit, _ = _frame_to_world(fr, start + along * t, fn)
         if face.distToShape(Part.Vertex(hit))[0] > EDGE_TOL and not self._on_original_stop(target, hit, n_world):
             raise OpError(f"that stop face doesn't meet the edge of {label}", about=[bid])
+        self.check_loop((bid, len(board_shape_chain(self.body(bid))) + 1, None),
+                        [(target.BodyId, hit, n_world)])
         return max(0.0, min(length, t))
 
     def _resolve_stopped_range(self, op, edge, fr, label, bid):
@@ -1346,54 +1348,9 @@ class FilletActions:
         return {m.SSMitre: m for m in self.doc.findObjects(Type="PartDesign::Boolean")
                 if getattr(m, "SSMitre", "") not in ("", self.MITRE_KEPT)}
 
-    def stop_ties(self, bodies=None):
-        """Each end of a stopped cut that stops at a board's face, in the window's tie shape (`plane_fit.live_ties`)."""
-        pockets = self._tied_stops()
-        if not pockets:
-            return []
-        import plane_fit
-        boards, out = self.bodies() if bodies is None else bodies, []
-        r3 = plane_fit._r3
-        for pocket in pockets:
-            source = boards.get(pocket.SSStopSource)
-            if source is None:
-                continue
-            frame = self.edit_frame(source)[1]
-            for side, prop in enumerate(self.STOP_FACES):
-                ref = json.loads(getattr(pocket, prop) or "{}")
-                target = boards.get(ref.get("body"))
-                if target is None:
-                    continue
-                distance = pocket.SSStopEnd if side else pocket.SSStopStart
-                point, normal = plane_fit._frame_to_world(
-                    frame, pocket.SSStopOrigin + pocket.SSStopDirection * distance, pocket.SSStopDirection * (1 if side else -1))
-                _, facing = plane_fit._frame_to_world(plane_fit._target_frame(target), vec(ref["point"]), vec(ref["normal"]))
-                out.append({"id": self._stop_tie_id(pocket, side), "kind": "stop", "board": pocket.SSStopSource,
-                            "label": target.Label, "part": pocket.Label, "point": r3(point), "normal": r3(normal),
-                            "target_board": target.BodyId, "target_face": {"point": r3(point), "normal": r3(facing)}})
-        return out
-
     @staticmethod
     def _stop_tie_id(pocket, side):
         return f"stop:{pocket.SSStopSource}:{pocket.Name}:{'end' if side else 'start'}"
-
-    def untie_stops(self, bid, which=""):
-        """Untie on a cut's stop: it ends where it ends now. A corner it was mitred at keeps its shape too, on whichever
-        board has it. Whether any did."""
-        let_go = [(pocket, prop) for pocket in self._tied_stops() if pocket.SSStopSource == bid
-                  for side, prop in enumerate(self.STOP_FACES)
-                  if getattr(pocket, prop) and which in ("", self._stop_tie_id(pocket, side))]
-        if not let_go:
-            return False
-        for pocket, prop in let_go:
-            setattr(pocket, prop, "")
-        mitres = self._live_mitres()
-        if mitres:
-            still = {corner[0] for corner in self._mitred_corners(self._tied_stops(), self.bodies())}
-            for key, cut in mitres.items():
-                if key not in still:
-                    self._keep_mitre(cut)
-        return True
 
     def _keep_mitre(self, cut):
         """A mitred corner stops following its two cuts: what it takes off now, as a plain solid."""
@@ -1442,9 +1399,10 @@ class FilletActions:
                     continue
                 distance, updated, target = self._live_stop(saved, boards, fr, origin, along, pocket.SSStopEdgeLength, before=before)
                 if distance is None:
-                    setattr(pocket, prop, "")
-                    label = target.Label if target is not None else "its face"
-                    self.add_status_note(f"{source.Label}'s {pocket.SSStopKind} stop let go of {label}")
+                    from links import Follower
+                    self.let_go(Follower(self._stop_tie_id(pocket, i), "stop", (pocket.SSStopSource, 1, None), "end", [],
+                                         target.Label if target is not None else "its face",
+                                         part=f"{pocket.SSStopKind} stop", ref=(pocket, prop)), why=True)
                 else:
                     offsets[i] = distance
                     if updated != saved:

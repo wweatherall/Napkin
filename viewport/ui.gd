@@ -1054,6 +1054,7 @@ func apply_palette() -> void:
 		m.ui_badge.add_theme_stylebox_override("normal", box(Palette.MODE_BADGE, 8, Palette.MODE_BADGE_TEXT, 1, Vector2(7, 1)))
 	if properties_panel != null:
 		properties_panel.amber = Color(Palette.DRAFT_FILL, 1.0)
+		properties_panel.apply_palette()
 	if model_history_panel != null:
 		model_history_panel._amber = Color(Palette.DRAFT_FILL, 1.0)
 		model_history_panel.queue_redraw()

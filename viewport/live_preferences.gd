@@ -242,6 +242,8 @@ func write_preference(path: Array, value: Variant, remove := false) -> String:
 		if path[0] == "units" and holder.has("dashed_fractions"):     # the old switch (I127) becomes its new key
 			if holder["dashed_fractions"] == true and not holder.has("hyphens"): holder["hyphens"] = "join"
 			holder.erase("dashed_fractions")
+		if path[0] == "colours" and leaf == "linked":                 # H827 (W17): retired linked_line key
+			holder.erase("linked_line")
 		if remove:
 			holder.erase(leaf)
 		else:

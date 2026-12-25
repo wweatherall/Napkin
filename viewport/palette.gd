@@ -3,11 +3,6 @@ extends RefCounted
 ## and the dark-panel toggle/button states from H414 follow-up). Defaults are today's colours; overrides from
 ## user://preferences.json `colours` apply live through `apply()` (H728, T506).
 
-# H626: the colours of a formula's reference tokens, in the order a cell's references are named. Told apart by
-# lightness as well as hue (about 0.19, 0.43, 0.60, 0.75 relative luminance), so they still read in greyscale (G20).
-const TOKEN_COLOURS: Array[Color] = [Color(0.15, 0.30, 0.75), Color(0.15, 0.60, 0.25), Color(0.95, 0.55, 0.75),
-	Color(0.45, 0.85, 0.90)]
-
 # Sub-group order in the Preferences window's Colours tab.
 const SUBGROUPS := [
 	"Selection",
@@ -35,9 +30,8 @@ const ENTRIES := [
 	{"key": "hidden_shown", "subgroup": "Selection", "label": "Hidden geometry, shown", "default": Color(0.55, 0.6, 0.7, 0.25)},
 	{"key": "empty_slot", "subgroup": "Selection", "label": "Empty array slot outline", "default": Color(0.42, 0.44, 0.48)},
 
-	# Linked & Ties
-	{"key": "linked", "subgroup": "Linked & Ties", "label": "Linked / Trim cutter fill", "default": Color(0.1, 0.65, 0.6, 0.28)},
-	{"key": "linked_line", "subgroup": "Linked & Ties", "label": "Linked / Trim cutter outline", "default": Color(0.1, 0.65, 0.6, 0.7)},
+	# Linked & Ties (W17: one colour for every link — chains, chips, ties, stops, tapes, trims, linked siblings)
+	{"key": "linked", "subgroup": "Linked & Ties", "label": "Links & ties (chains, chips, outlines)", "default": Color(0.1, 0.65, 0.6, 1.0)},
 	{"key": "tie_crumble", "subgroup": "Linked & Ties", "label": "Tie breaking / crumble", "default": Color(0.85, 0.15, 0.15, 1.0)},
 
 	# Drawing
@@ -119,7 +113,8 @@ static var OUTSIDE := Color(0.75, 0.75, 0.78, 0.35)
 static var HIDDEN_SHOWN := Color(0.55, 0.6, 0.7, 0.25)
 static var EMPTY_SLOT := Color(0.42, 0.44, 0.48)
 
-static var LINKED := Color(0.1, 0.65, 0.6, 0.28)
+static var LINKED := Color(0.1, 0.65, 0.6, 1.0)
+static var LINKED_FILL := Color(0.1, 0.65, 0.6, 0.28)
 static var LINKED_LINE := Color(0.1, 0.65, 0.6, 0.7)
 static var TIE_CRUMBLE := Color(0.85, 0.15, 0.15, 1.0)
 
@@ -255,7 +250,11 @@ static func get_color(key: String) -> Color:
 
 static func set_color(key: String, col: Color) -> void:
 	if has_key(key):
-		load("res://palette.gd").set(key.to_upper(), col)
+		var s := load("res://palette.gd")
+		s.set(key.to_upper(), col)
+		if key == "linked":
+			s.set("LINKED_FILL", Color(col.r, col.g, col.b, 0.28))
+			s.set("LINKED_LINE", Color(col.r, col.g, col.b, 0.7))
 
 
 static func apply(overrides: Dictionary) -> void:

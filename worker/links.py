@@ -18,11 +18,73 @@ Kinds moved here so far:
 One break rule (William, 2026-12-17): a link that can't be kept becomes a plain number at its last value
 (`break_length_link`). A face tie that breaks stops appearing in `pocket_ties`, so the session reports it as
 broken and the window plays the crumble (H343). Kinds still written elsewhere are listed in the design note."""
+from dataclasses import dataclass, field
 import json
 import math
 
-from board_kinds import is_component, row_answers, row_host
+from board_kinds import BoardRef, is_component, row_answers, row_host
 from common import NORMAL_TOL, OpError, TOL, V, add_props, unit, vec
+from feature_stack import board_shape_chain
+
+
+@dataclass
+class Target:
+    """One thing a follower reads: a board's face (point, normal), a point on it, or the whole board."""
+    board: str
+    point: object = None
+    normal: object = None
+    step: int | None = None
+    side: object = None
+
+
+@dataclass
+class Follower:
+    """One record for every link in the model (H827, docs/proposals/follower.md): read from what each kind stores."""
+    id: str
+    kind: str
+    who: tuple                  # (board_id, step, side)
+    does: str                   # "end" | "carry" | "cut" | "paused"
+    follows: list               # [Target, ...]
+    label: str
+    point: object = None        # world V (chain position)
+    normal: object = None       # world V (end outward normal)
+    part: str = ""
+    rule: dict = field(default_factory=dict)
+    made: dict = field(default_factory=dict)
+    held_by: str = "napkin"
+    ref: object = None          # live FreeCAD object/info for let_go
+
+    def to_wire(self):
+        t0 = self.follows[0] if self.follows else Target("")
+        t_pt = t0.point if t0.point is not None else self.point
+        t_n = t0.normal if t0.normal is not None else self.normal
+        out = {
+            "id": self.id, "kind": self.kind, "does": self.does, "held_by": self.held_by,
+            "board": self.who[0], "label": self.label,
+            "point": _r3(self.point), "normal": _r3(self.normal),
+            "target_board": t0.board,
+            "target_face": {"point": _r3(t_pt), "normal": _r3(t_n)},
+        }
+        if self.part:
+            out["part"] = self.part
+        if self.made.get("how"):
+            out["how"] = self.made["how"]
+        share = self.rule.get("share", 1.0)
+        if share != 1.0:
+            out["share"] = share
+        extra = list(dict.fromkeys(t.board for t in self.follows if t.board))
+        if len(extra) > 1:
+            out["targets"] = extra
+        return out
+
+
+def _r3(v):
+    return [round(float(v.x), 6) + 0.0, round(float(v.y), 6) + 0.0, round(float(v.z), 6) + 0.0]
+
+
+def _end_name(normal):
+    k = max(range(3), key=lambda i: abs(normal[i]))
+    return ("left end", "right end", "front end", "back end", "bottom", "top")[2 * k + (1 if normal[k] > 0 else 0)]
 
 
 class LinkActions:
@@ -256,18 +318,6 @@ class LinkActions:
             local_point = frame.pt(start + direction * feat.SSTieLength.Value)
         return later_steps.find_face(self, target, local_point, feat.SSTieNormal, before=before)
 
-    def let_go_of_face(self, feat, target, why=""):
-        """H714 (I77, I125): a tie whose face is behind its end, turned, or gone (I155), keeps the length it had and
-        says so; the edit goes on. The plain number is the feature's current Length (a stale expression value is not trusted)."""
-        value = feat.Length.Value
-        self.break_length_link(feat, value)
-        if hasattr(feat, "SSTieLength"):
-            feat.SSTieLength = value
-        owner = feat.getParentGeoFeatureGroup()
-        name = getattr(owner, "Label", None) or feat.Label
-        label = target.Label if target is not None else "its face"
-        self.add_status_note(f"{name}'s end let go of {label}" + (f": {why}" if why else ""))
-
     @staticmethod
     def _behind_a_trim(feat, source):
         """Where a step stands in the world when a Trim from before H784 put a new Body in its board's place: the step
@@ -335,16 +385,22 @@ class LinkActions:
         import plane_fit
         changed = []
         for pocket, target, source, factor, start, toward, behind in self._tied_ends():
+            def drop(why=True):
+                owner = pocket.getParentGeoFeatureGroup()
+                bid = getattr(source, "BodyId", None) or getattr(owner, "BodyId", "") or getattr(owner, "Label", pocket.Label)
+                self.let_go(Follower(self._pull_tie_id(bid, pocket), "pad_face", (bid, 1, None), "end", [],
+                                     target.Label if target is not None else "its face", part="end", ref=pocket), why)
+
             expression = None
             if start is not None:
                 found = self._find_face_tie(target, pocket, start, toward, before=before)
                 if found.status == "gone":
-                    self.let_go_of_face(pocket, target, "its face was cut away")
+                    drop("its face was cut away")
                     if source is not None:
                         changed.extend(plane_fit.family_bodies(self, source))
                     continue
                 if abs(found.normal.dot(toward)) < NORMAL_TOL:
-                    self.let_go_of_face(pocket, target, "its face turned")
+                    drop("its face turned")
                     if source is not None:
                         changed.extend(plane_fit.family_bodies(self, source))
                     continue
@@ -354,13 +410,10 @@ class LinkActions:
                     pocket.SSTieNormal = found.local_normal
                 plane = (found.point, found.normal)
                 depth = (found.point - start).dot(toward)
-                if depth <= TOL:
-                    self.let_go_of_face(pocket, target)     # H714: a tie that can't hold lets go, never refuses
+                if depth <= TOL or depth * abs(factor) <= TOL:
+                    drop()     # H714: a tie that can't hold lets go, never refuses
                     continue
                 depth *= abs(factor)      # T345: a share of the way (÷2 halfway); 1 for an end on the face
-                if depth <= TOL:
-                    self.let_go_of_face(pocket, target)
-                    continue
                 if behind is None:
                     expression = plane_fit.parallel_length_expression(source, target, plane, start, toward)
                 if expression is None:
@@ -375,10 +428,7 @@ class LinkActions:
                         changed.extend(plane_fit.family_bodies(self, source))
                     continue
             if expression is None:
-                self.break_length_link(pocket, pocket.SSTieLength)
-                owner = pocket.getParentGeoFeatureGroup()
-                name = getattr(owner, "Label", None) or pocket.Label
-                self.add_status_note(f"{name}'s end let go of its face")
+                drop()
             else:
                 previous = pocket.ExpressionEngine
                 pocket.setExpression("Length", self.share_expression(expression, factor))
@@ -628,35 +678,20 @@ class LinkActions:
         import json
         return json.loads(link.SSEndA), json.loads(link.SSEndB)
 
-    def _tape_reads(self):
-        """BodyId -> the boards its tape links and face ties read: what a new link must not loop back through."""
-        reads = {}
-        for link in self.tape_links():
-            for end in self._tape_ends(link):
-                if end.get("body"):
-                    reads.setdefault(link.SSOwner, set()).add(end["body"])
-        for kind in ("PartDesign::Pocket", "PartDesign::Pad"):
-            for feat in self.doc.findObjects(Type=kind):
-                if getattr(feat, "SSTiedBoard", "") and getattr(feat, "SSTieSource", ""):
-                    reads.setdefault(feat.SSTieSource, set()).add(feat.SSTiedBoard)
-        return reads
+    def _tape_who_for(self, owner, obj, path, bodies=None):
+        if path.startswith("Placement."):
+            return (owner, 0, None)
+        axis = {"Constraints.Length": 0, "Constraints.Width": 1}.get(path)
+        if axis is not None or (path == "Length" and obj is not None and getattr(obj, "BaseFeature", None) is None):
+            return (owner, 1, 2 if axis is None else axis)
+        board = (self.bodies() if bodies is None else bodies).get(owner)
+        return (owner, self._step_of(board, obj) if board is not None else 1, None)
 
-    def _tape_loops(self, owner, ends):
-        """True when an end reads the board whose value it would set, directly or through other links."""
-        import plane_fit
-        board = self.bodies().get(owner)
-        family = set(plane_fit.family_bodies(self, board)) if board is not None else {owner}
-        family.add(owner)
-        reads = self._tape_reads()
-        seen, todo = set(), [e["body"] for e in ends if e.get("body")]
-        while todo:
-            bid = todo.pop()
-            if bid in family:
-                return True
-            if bid in seen:
-                continue
-            seen.add(bid)
-            todo.extend(reads.get(bid, ()))
+    def _tape_loops_check(self, owner, obj, path, ends):
+        """a face reference starts on the owner's own face the size it sets never moves: only its far end can loop."""
+        bodies = self.bodies()
+        who = self._tape_who_for(owner, obj, path, bodies=bodies)
+        self.check_loop(who, [(e["body"], None, None) for e in ends if e.get("body")], bodies=bodies)
         return False
 
     def tape_value(self, tape):
@@ -731,9 +766,8 @@ class LinkActions:
         ends = [self.tape_anchor(tape[k]["point"], tape[k].get("body", "")) for k in ("a", "b")]
         if path.startswith("Placement.") and _follows_placement(obj):
             raise OpError("This board's position follows its group: move the group, or measure into another value")
-        # a face reference starts on the owner's own face the size it sets never moves: only its far end can loop
-        if self._tape_loops(owner, ends[1:] if tape.get("face") else ends):
-            raise OpError("This tape link would loop back: it measures the board it sets, or one that follows it")
+        if self._tape_loops_check(owner, obj, path, ends[1:] if tape.get("face") else ends):
+            pass
         if expression:
             for old in self.tape_links_of(obj, path):
                 self.doc.removeObject(old.Name)
@@ -1043,11 +1077,328 @@ class LinkActions:
             raise OpError("These tape links keep changing each other: one of them measures what another sets")
         return list(dict.fromkeys(changed))
 
-    def tape_ties(self, bodies=None):
-        """Live tape links as ties (H343): the window draws the chain where the tape was and crumbles it on a break."""
-        out = []
-        r3 = lambda v: [round(float(v.x), 6) + 0.0, round(float(v.y), 6) + 0.0, round(float(v.z), 6) + 0.0]
+    # ---------- the one follower record, reader, loop check and letting go (H827) ----------
+    def _step_of(self, board, feat, outside=False):
+        chain = board_shape_chain(board)
+        if feat is not None:
+            for i, step in enumerate(chain, 1):
+                if step.Name == feat.Name:
+                    return i
+        return len(chain) + 1 if outside else max(len(chain), 1)
+
+    def _rides_on(self, board, target_id, bodies):
+        """True when a copy's shared definition rides (through FlatFace attachments) on `target_id` (H817 row 23)."""
+        import plane_fit
+        dfn, _ = plane_fit._def(board)
+        if dfn is None or dfn is board or target_id not in bodies:
+            return False
+        target_dfn, _ = plane_fit._def(bodies[target_id])
+        cur, seen = dfn, set()
+        while cur is not None and cur.Name not in seen:
+            seen.add(cur.Name)
+            support = getattr(cur, "AttachmentSupport", None)
+            if getattr(cur, "MapMode", "") != "FlatFace" or not support:
+                return False
+            sup = support[0][0]
+            if getattr(sup, "BodyId", "") == target_id or (target_dfn is not None and plane_fit._def(sup)[0] is target_dfn):
+                return True
+            cur = plane_fit._def(sup)[0] or sup
+        return False
+
+    def _tape_who(self, link, bodies=None):
+        return self._tape_who_for(link.SSOwner, self.doc.getObject(link.SSTarget), link.SSPath, bodies=bodies)
+
+    def _face_node(self, bid, point, normal, bodies):
+        """(board_id, step, side) of the face at world (point, normal) on `bid`, or the whole board when point is None."""
+        import later_steps, plane_fit
+        board = bodies.get(bid)
+        if board is None:
+            return (bid, 1, None)
+        chain = board_shape_chain(board)
+        if point is None or normal is None:
+            return (bid, max(len(chain), 1), None)
+        pt, n = vec(point), unit(vec(normal))
+        frame = plane_fit.stock(board)
+        if frame is not None:
+            _, origin, axes, sizes = frame
+            fe_idx = plane_fit.fitted_face(board)
+            fe = plane_fit.fitted_end(board) if fe_idx is not None else None
+            for i, axis in enumerate(axes):
+                if abs(n.dot(axis)) > 1 - 1e-6:
+                    if (abs((pt - origin).dot(axis)) <= TOL or abs((pt - origin).dot(axis) - sizes[i]) <= TOL
+                            or (fe is not None and fe_idx // 2 == i and abs((pt - fe[1]).dot(axis)) <= TOL)):
+                        return (bid, 1, i)
+        dfn, _ = plane_fit._def(board)
+        if dfn is not None and chain:
+            fr = plane_fit._target_frame(board)
+            p_loc, n_loc = fr.pt(pt), unit(fr.dir(n))
+            for idx, feat in enumerate(chain, 1):
+                if any(later_steps.face_on_plane(f, p_loc, n_loc) for f in getattr(feat.Shape, "Faces", ())):
+                    if idx == 1 and (src := plane_fit.source_frame(board)) is not None:
+                        axis = next((i for i, a in enumerate(src[2]) if abs(n.dot(a)) > 1 - 1e-6), None)
+                        if axis is not None:
+                            return (bid, 1, axis)
+                    return (bid, idx, None)
+        return (bid, max(len(chain), 1), None)
+
+    def would_loop(self, who, targets, bodies=None):
+        """Return the target board ID that would close a loop if `who` followed `targets`, else '' (H827).
+        Nodes are `(owner, step, side)`: placement (`step=0`) per board; shape steps (`step>=1`) per shared definition.
+        A side of step 1 only depends on placement and whole-step-1 followers, never on another axis, so a frame where
+        each board butts the next (a pinwheel) is allowed while real loops of any kind are refused."""
+        import plane_fit
         bodies = self.bodies() if bodies is None else bodies
+        def_of = {bid: (d.Name if (d := plane_fit._def(b)[0]) is not None else "") for bid, b in bodies.items()}
+        by_def = {}
+        for bid, dname in def_of.items():
+            if dname:
+                by_def.setdefault(dname, []).append(bid)
+        mirrors = {}
+        for bid, b in bodies.items():
+            src = self.mirror_source(b) if self.board(b).is_mirror else None
+            if src is not None and getattr(src, "BodyId", "") in bodies:
+                sbid = src.BodyId
+                mirrors.setdefault(bid, set()).add(sbid)
+                mirrors.setdefault(sbid, set()).add(bid)
+
+        def canon(node):
+            bid, step, side = node
+            if step == 0:
+                return (("p", bid), 0, side)
+            dname = def_of.get(bid, "")
+            return (("d", dname) if dname else ("b", bid), step, side)
+
+        deps = {}
+        for rec in self.followers(bodies=bodies):
+            sn = canon(rec.who)
+            for tgt in rec.follows:
+                if not tgt.board or tgt.board not in bodies:
+                    continue
+                if rec.kind in ("trim", "tape"):
+                    tn = (tgt.board, max(len(board_shape_chain(bodies[tgt.board])), 1), None)
+                elif tgt.step is not None:
+                    tn = (tgt.board, tgt.step, tgt.side)
+                else:
+                    tn = self._face_node(tgt.board, tgt.point, tgt.normal, bodies)
+                deps.setdefault(sn, set()).add(canon(tn))
+
+        want = canon(who)
+        for tbid, tpt, tnrm in targets:
+            if not tbid or tbid not in bodies:
+                continue
+            start = canon(self._face_node(tbid, tpt, tnrm, bodies))
+            seen, stack = set(), [start]
+            while stack:
+                cur = stack.pop()
+                if cur == want:
+                    return tbid
+                if cur in seen:
+                    continue
+                seen.add(cur)
+                owner, step, side = cur
+                nexts = set(deps.get(cur, ()))
+                if step == 0:
+                    bid = owner[1]
+                    if side is None:
+                        nexts.update((owner, 0, a) for a in (0, 1, 2))
+                    else:
+                        nexts.update(deps.get((owner, 0, None), ()))
+                    nexts.update((("p", m), 0, side) for m in mirrors.get(bid, ()))
+                elif step == 1:
+                    holders = by_def.get(owner[1], ()) if owner[0] == "d" else (owner[1],)
+                    for h in holders:
+                        nexts.add((("p", h), 0, None))
+                        if side is not None:
+                            nexts.add((("p", h), 0, side))
+                    if side is None:
+                        nexts.update((owner, 1, a) for a in (0, 1, 2))
+                    else:
+                        nexts.update(deps.get((owner, 1, None), ()))
+                else:
+                    nexts.add((owner, step - 1, None))
+                    if side is not None:
+                        nexts.add((owner, step, None))
+                stack.extend(nexts - seen)
+        return ""
+
+    def check_loop(self, who, targets, bodies=None):
+        """Refuse a new follower that would close a loop, naming both boards (H827)."""
+        bodies = self.bodies() if bodies is None else bodies
+        hit = self.would_loop(who, targets, bodies=bodies)
+        if not hit:
+            return
+        a_id, b_id = who[0], hit
+        a = bodies[a_id].Label if a_id in bodies else a_id
+        b = bodies[b_id].Label if b_id in bodies else b_id
+        if a_id == b_id:
+            raise OpError(f"{a} can't follow itself: that would loop", about=[a_id])
+        raise OpError(f"{a} can't follow {b}: {b} already follows {a}", about=[a_id, b_id])
+
+    def _read_fits(self, bodies):
+        import plane_fit
+        out = []
+        for tip, dfn, src, _ in plane_fit._active_tips(self, bodies, promote=False):
+            bid, target_id = getattr(src, "BodyId", ""), getattr(tip, "SSTargetId", "")
+            target = bodies.get(target_id)
+            if not bid or bid not in bodies or target is None:
+                continue
+            geom = plane_fit.fit_wire_geometry(self, src, target, tip)
+            if geom is None:
+                continue
+            center, n, joint, t_n, state, has_expr = geom
+            paused = bool(getattr(tip, "SSFitPaused", False)) or state == "paused"
+            does = "paused" if paused else ("carry" if self._rides_on(src, target_id, bodies) else "end")
+            side = int(tip.SSAxis) if int(getattr(tip, "SSMode", 0)) != 1 and int(getattr(tip, "SSFace", 0)) != -1 else None
+            held = "freecad" if has_expr or (tip.TypeId == "PartDesign::Pad" and tip.Type == "UpToFace") else "napkin"
+            out.append(Follower(
+                plane_fit.fit_id(bid, tip), "pad" if has_expr else "fit", (bid, self._step_of(dfn, tip), side),
+                does, [Target(target_id, joint, t_n)], target.Label, center, n, _end_name(n),
+                {"mode": int(getattr(tip, "SSMode", 0)), "share": 1.0}, {}, held, tip))
+        return out
+
+    def _read_board_ties(self, bodies):
+        import plane_fit
+        out = []
+        for board in plane_fit.tied_boards(self):
+            frame = plane_fit.tie_frame(board)
+            if frame is None:
+                continue
+            _, _, _, origin, axes, sizes = frame
+            for t in plane_fit._tie_data(board)["ties"]:
+                target = bodies.get(t["target"])
+                if target is None:
+                    continue
+                axis, side = t["axis"], t["side"]
+                center = plane_fit._end_face(origin, axes, sizes, axis, side).CenterOfMass
+                t_pt, t_n = plane_fit._frame_to_world(plane_fit._target_frame(target), V(*t["point"]), V(*t["normal"]))
+                carry = t["kind"] != "stretch"
+                part = "corner" if t["how"] == "corner" else _end_name(axes[axis] * side)
+                out.append(Follower(
+                    plane_fit.tie_id(board, t), "follow" if carry else "fit", (board.BodyId, 0 if carry else 1, axis),
+                    "carry" if carry else "end", [Target(t["target"], center - t_n * (center - t_pt).dot(t_n), t_n)],
+                    target.Label, center, axes[axis] * side, part, {}, t, "napkin", (board, t)))
+        return out
+
+    def _read_attachments(self, bodies):
+        out = []
+        for bid, board in bodies.items():
+            support = getattr(board, "AttachmentSupport", None)
+            if getattr(board, "TypeId", "") != "PartDesign::Body" or getattr(board, "MapMode", "") != "FlatFace" \
+                    or not support or getattr(support[0][0], "BodyId", "") not in bodies:
+                continue
+            target = support[0][0]
+            pose = board.getGlobalPlacement()
+            n = pose.Rotation.multVec(V(0, 0, 1))
+            center = self.world_shape(board).BoundBox.Center
+            point = center - n * (center - pose.Base).dot(n)
+            out.append(Follower(
+                f"attach:{bid}", "attach", (bid, 0, None), "carry", [Target(target.BodyId, point, n)],
+                target.Label, point, -n, "face", {}, {"how": "drawn_on_face"}, "freecad", board))
+        return out
+
+    def _read_trims(self, bodies):
+        import plane_fit, trim
+        out, boxes = [], {}
+        box_of = lambda b: boxes.setdefault(b.BodyId, self.world_shape(b).BoundBox)
+
+        def add(board, cutter, step, ref):
+            a, b = box_of(cutter), box_of(board)
+            at = (a.intersected(b) if a.intersect(b) else b).Center
+            out.append(Follower(
+                f"trim:{board.BodyId}:{ref.Name}", "trim", (board.BodyId, self._step_of(board, step, outside=True), None),
+                "cut", [Target(cutter.BodyId, at, V(0, 0, 1))], cutter.Label, at, V(0, 0, 1),
+                "cut", {}, {"how": "trim_follows_cutter"}, "napkin", ref))
+
+        for link in trim.trim_links(self.doc):
+            cutter = bodies.get(link.SSTrimBy) if not hasattr(link, "SSTrimShared") else None
+            step = next((o for o in link.InList if o.TypeId == "PartDesign::Boolean"), None)
+            for bid in trim.trimmed_ids(link) if cutter is not None else ():
+                if bid in bodies:
+                    add(bodies[bid], cutter, step, link)
+        for cut in self.doc.findObjects(Type="Part::Cut"):
+            tool = cut.Tool
+            if getattr(cut, "SSRole", "") != "solid-support" or tool is None or getattr(tool, "SSRole", "") == "cutter-kept":
+                continue
+            cutter = plane_fit._trim_cutter(tool, bodies)
+            board = plane_fit._trim_output(cut, bodies, cutter)
+            if cutter is not None and board is not None:
+                add(board, cutter, cut, cut)
+        return out
+
+    def _read_pull_ties(self, bodies):
+        import plane_fit
+        out = []
+        for bid, obj in bodies.items():
+            dfn, placement = plane_fit._def(obj)
+            for pock in getattr(dfn, "Group", ()):
+                tied_board, tied_to = getattr(pock, "SSTiedBoard", "") or "", getattr(pock, "SSTiedTo", "") or ""
+                is_pad = pock.TypeId == "PartDesign::Pad"
+                if pock.TypeId not in ("PartDesign::Pocket", "PartDesign::Pad") or (is_pad and not tied_board):
+                    continue
+                if not tied_board and not (tied_to and self._has_expr(pock, "Length")):
+                    continue
+                sk, sd = self._pd_end_dir(pock)
+                if sk is None:
+                    continue
+                pt = placement.multVec(self._pd_pocket_floor_center(sk, sd, pock.Length.Value))
+                n = unit(placement.Rotation.multVec(sd if is_pad else -sd))
+                rec = self._pull_face_record(bid, dfn, placement, pock, sk, sd, pt, n, tied_board, is_pad, bodies) if tied_board \
+                    else self._pull_floor_record(bid, dfn, placement, pock, pt, n, tied_to)
+                if rec is not None:
+                    out.append(rec)
+        return out
+
+    def _pull_face_record(self, bid, dfn, placement, pock, sk, sd, pt, n, tied_board, is_pad, bodies):
+        source_id, target = getattr(pock, "SSTieSource", "") or "", bodies.get(tied_board)
+        if (source_id and source_id != bid) or target is None:
+            return None
+        found = self._find_face_tie(target, pock, placement.multVec(sk.Placement.Base), unit(placement.Rotation.multVec(sd)))
+        if found.status == "gone":
+            return None
+        t_pt = pt - found.normal * (pt - found.point).dot(found.normal)
+        factor = float(getattr(pock, "SSTieFactor", 1.0) or 1.0)
+        held = "freecad" if self._has_expr(pock, "Length") else "napkin"
+        return Follower(self._pull_tie_id(bid, pock), "pad_face" if is_pad else "pocket_face",
+                        (bid, self._step_of(dfn, pock), None), "end", [Target(tied_board, t_pt, found.normal)],
+                        target.Label, pt, n, pock.Label, {"share": factor}, {}, held, pock)
+
+    def _pull_floor_record(self, bid, dfn, placement, pock, pt, n, tied_to):
+        floor = next((o for o in dfn.Group if o.TypeId == "PartDesign::Pocket"
+                      and (getattr(o, "SSOp", "") == tied_to or o.Name == tied_to)), None)
+        fsk, fsd = self._pd_pocket_dir(floor) if floor is not None else (None, None)
+        if fsk is None:
+            return None
+        t_pt = placement.multVec(self._pd_pocket_floor_center(fsk, fsd, floor.Length.Value))
+        t_n = unit(placement.Rotation.multVec(-fsd))
+        return Follower(self._pull_tie_id(bid, pock), "pocket_floor", (bid, self._step_of(dfn, pock), None), "end",
+                        [Target(bid, t_pt, t_n, step=self._step_of(dfn, floor))], f"the floor of {floor.Label}",
+                        pt, n, pock.Label, {}, {}, "freecad", pock)
+
+    def _read_stop_ties(self, bodies):
+        import plane_fit
+        out = []
+        for pocket in self._tied_stops():
+            source = bodies.get(pocket.SSStopSource)
+            if source is None:
+                continue
+            dfn, frame = self.edit_frame(source)
+            step = self._step_of(dfn, pocket)
+            for side, prop in enumerate(self.STOP_FACES):
+                ref = json.loads(getattr(pocket, prop) or "{}")
+                target = bodies.get(ref.get("body"))
+                if target is None:
+                    continue
+                dist = pocket.SSStopEnd if side else pocket.SSStopStart
+                pt, n = plane_fit._frame_to_world(frame, pocket.SSStopOrigin + pocket.SSStopDirection * dist,
+                                                  pocket.SSStopDirection * (1 if side else -1))
+                _, facing = plane_fit._frame_to_world(plane_fit._target_frame(target), vec(ref["point"]), vec(ref["normal"]))
+                out.append(Follower(
+                    self._stop_tie_id(pocket, side), "stop", (pocket.SSStopSource, step, None), "end",
+                    [Target(target.BodyId, pt, facing)], target.Label, pt, n, pocket.Label, {}, {}, "napkin", (pocket, prop)))
+        return out
+
+    def _read_tape_ties(self, bodies):
+        out = []
         for link in self.tape_links():
             if link.SSOwner not in bodies:
                 continue
@@ -1055,21 +1406,82 @@ class LinkActions:
             a, b = self.tape_point(a_end), self.tape_point(b_end)
             if a is None or b is None:
                 continue
-            span = b - a
-            normal = unit(span) if span.Length > 1e-9 else V(0, 0, 1)
-            out.append({"id": self._tape_tie_id(link), "kind": "tape", "board": link.SSOwner,
-                        "label": f"the tape, {self._tape_label(link)}", "part": self._tape_part(link),
-                        "point": r3((a + b) * 0.5), "normal": r3(normal),
-                        "target_board": b_end.get("body", "") or a_end.get("body", ""),
-                        "target_face": {"point": r3(b), "normal": r3(normal)}})
+            normal = unit(b - a) if (b - a).Length > 1e-9 else V(0, 0, 1)
+            ends = ((b_end, b),) if getattr(link, "SSFace", False) else ((b_end, b), (a_end, a))
+            targets = [Target(end.get("body", ""), pt, normal) for end, pt in ends if end.get("body", "")] or [Target("", b, normal)]
+            out.append(Follower(
+                self._tape_tie_id(link), "tape", self._tape_who(link), "end", targets,
+                f"the tape, {self._tape_label(link)}", (a + b) * 0.5, normal, self._tape_part(link),
+                {"share": float(link.Share)}, {"face": bool(getattr(link, "SSFace", False))}, "napkin", link))
         return out
 
-    def untie_tapes(self, bid, which=""):
-        """Untie on a value a tape sets: it keeps the number it reads now. Whether any did."""
-        links = [link for link in self.tape_links() if link.SSOwner == bid and which in ("", self._tape_tie_id(link))]
-        for link in links:
-            self.unlink_tape(link)
-        return bool(links)
+    def followers(self, bodies=None):
+        """Every live follower in the model as one uniform list of `Follower` records (H827)."""
+        bodies = self.bodies() if bodies is None else bodies
+        out = []
+        for reader in (self._read_fits, self._read_board_ties, self._read_attachments,
+                       self._read_trims, self._read_pull_ties, self._read_stop_ties, self._read_tape_ties):
+            out.extend(reader(bodies))
+        return out
+
+    def let_go(self, record, why=""):
+        """One letting go for every kind of follower (H827): keep the last good value, clear its stored target,
+        and note why when automatic. Never refuses (H714)."""
+        import plane_fit
+        kind, ref = record.kind, record.ref
+        if record.id.startswith("tie:"):
+            board, t = ref
+            data = plane_fit._tie_data(board)
+            data["ties"] = [x for x in data["ties"] if (x["axis"], x["side"]) != (t["axis"], t["side"])]
+            board.SSTies = json.dumps(data, sort_keys=True) if data["ties"] else ""
+        elif kind in ("fit", "pad"):
+            plane_fit.freeze_native_fit(ref)
+            ref.SSTargetId, ref.SSFitResult = "", "" if why else "Detached · shape kept"
+            if hasattr(ref, "SSSourceBodyId"):
+                ref.SSSourceBodyId = ""
+            if "SSFitPaused" in ref.PropertiesList:
+                ref.SSFitPaused = False
+        elif kind == "attach":
+            pose = ref.getGlobalPlacement()
+            parent = pose.multiply(ref.Placement.inverse())
+            ref.MapMode, ref.AttachmentSupport = "Deactivated", []
+            ref.Placement = parent.inverse().multiply(pose)
+            if getattr(ref, "SSAttachTie", ""):
+                ref.SSAttachTie = ""
+        elif kind in ("pad_face", "pocket_face", "pocket_floor"):
+            val = ref.Length.Value
+            self.break_length_link(ref, val)
+            if hasattr(ref, "SSTieLength"):
+                ref.SSTieLength = val
+        elif kind == "stop":
+            pocket, prop = ref
+            setattr(pocket, prop, "")
+            if not why and (mitres := self._live_mitres()):
+                still = {c[0] for c in self._mitred_corners(self._tied_stops(), self.bodies())}
+                for key, cut in mitres.items():
+                    if key not in still:
+                        self._keep_mitre(cut)
+        elif kind == "tape":
+            self.unlink_tape(ref)
+        elif kind == "trim":
+            plane_fit.keep_cutter(self, ref) if ref.TypeId == "Part::Cut" else self.keep_trim(ref)
+        if why:
+            owner = self.bodies().get(record.who[0])
+            name = owner.Label if owner is not None else record.who[0]
+            suffix = f": {why}" if isinstance(why, str) else ""
+            what = f"{name} let go of" if kind == "attach" else f"{name}'s {record.part or 'end'} let go of"
+            self.add_status_note(f"{what} {record.label or 'its face'}{suffix}")
+
+    def untie(self, bid, which=""):
+        """Take one link (by its live tie id), or every one, off `bid`, whatever its kind (H827)."""
+        recs = [r for r in self.followers() if r.who[0] == bid and which in ("", r.id)]
+        for rec in recs:
+            self.let_go(rec)
+        return bool(recs)
+
+    def wire_ties(self, bodies=None):
+        """Every live follower in the wire format sent to the window (`Session._collect_ties`, H827)."""
+        return [rec.to_wire() for rec in self.followers(bodies=bodies)]
 
     @staticmethod
     def _tape_tie_id(link):

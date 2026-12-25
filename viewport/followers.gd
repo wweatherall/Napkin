@@ -139,14 +139,24 @@ static func evaluate(change: Dictionary, env: Dictionary) -> Dictionary:
 				continue
 			progressed = true
 			if not has_body.call(bid): continue
-			if f.get("follow", false):
-				# H699: a corner tie moves the whole board with the face, by how far the face moved along its normal
-				var fv: Vector3 = moved_vecs.get(f.target_board, Vector3.ZERO) - moved_vecs.get(bid, Vector3.ZERO)
-				var shift: Vector3 = f.target_face.normal * fv.dot(f.target_face.normal)
-				if shift.length_squared() > 1e-12 and not actions.has(bid):
-					add_action.call(bid, "move", shift, true)
-					actions[bid]["tied"] = true
-				continue
+			var does: String = String(f.get("does", "carry" if f.get("follow", false) else "end"))
+			if does in ["paused", "cut"]: continue
+			if does == "carry":
+				if f.get("follow", false):
+					# H699: a corner tie moves the whole board with the face, by how far the face moved along its normal
+					var fv: Vector3 = moved_vecs.get(tid, Vector3.ZERO) - moved_vecs.get(bid, Vector3.ZERO)
+					var shift: Vector3 = f.target_face.normal * fv.dot(f.target_face.normal)
+					if shift.length_squared() > 1e-12 and not actions.has(bid):
+						add_action.call(bid, "move", shift, true)
+						actions[bid]["tied"] = true
+					continue
+				elif moved_vecs.has(tid):
+					# H827 (H817 row 23): a copy in a row whose source rides the target carries whole when the target moves
+					var rv: Vector3 = moved_vecs[tid] - moved_vecs.get(bid, Vector3.ZERO)
+					if rv.length_squared() > 1e-12 and not actions.has(bid):
+						add_action.call(bid, "move", rv, true)
+						actions[bid]["tied"] = true
+					continue
 			var info := fit_end_info(triangles.call(bid), f.point, f.normal, f.get("is_draft", false))
 			if info.is_empty():
 				# H709: a tie whose end the board no longer shows (FreeCAD moves such a board with its target, as a row's
@@ -267,8 +277,9 @@ static func predict_board_ties(board: String, tris: PackedVector3Array, pull: Ve
 			var t: Dictionary = found[key]
 			var center := (lo + hi) * 0.5
 			center[a] = t.end
-			out.append({"id": "tie:%s:%s" % [board, key], "kind": "fit" if both else t.kind, "how": t.how,
-				"board": board, "target_board": t.target, "point": [center.x, center.y, center.z],
+			var kind: String = "fit" if both else t.kind
+			out.append({"id": "tie:%s:%s" % [board, key], "kind": kind, "does": "end" if kind == "fit" else "carry",
+				"how": t.how, "board": board, "target_board": t.target, "point": [center.x, center.y, center.z],
 				"normal": [t.n.x, t.n.y, t.n.z],
 				"target_face": {"point": [center.x, center.y, center.z], "normal": [-t.n.x, -t.n.y, -t.n.z]}})
 	return out

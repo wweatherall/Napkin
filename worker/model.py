@@ -1199,7 +1199,7 @@ class Model(*action_mixins()):
         outside_held = self.hold_outside_edges(op) if native else []
         self._dressup_face_shifts.clear()
         # A tool acting on a tape-linked value sets its own number and breaks the link; a Properties edit and Untie
-        # handle tape links themselves (object_properties, links.untie_tapes)
+        # handle tape links themselves (object_properties, links.untie)
         lifted = self.lift_tape_links(op) if native and op["type"] not in ("property_edit", "untie") else []
         self._touched, drawn_before = None, {o.Name for o in self.doc.Objects}
         try:

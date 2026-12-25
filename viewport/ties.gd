@@ -540,6 +540,29 @@ func live_ties() -> Array:
 	return out
 
 
+func follows(bid: String) -> Array:
+	"""Every live link on `bid` (what `bid` follows), from the worker's one list (H827)."""
+	var out: Array = []
+	if bid.is_empty(): return out
+	for tid in _live:
+		var d: Dictionary = _live[tid].get("data", {})
+		if String(d.get("board", "")) == bid: out.append(d)
+	return out
+
+
+func followed_by(bid: String) -> Array:
+	"""Every live link on another board that follows `bid` (H827)."""
+	var out: Array = []
+	if bid.is_empty(): return out
+	for tid in _live:
+		var d: Dictionary = _live[tid].get("data", {})
+		if String(d.get("board", "")) == bid: continue
+		var tgts = d.get("targets", [])
+		if String(d.get("target_board", "")) == bid or (tgts is Array and tgts.has(bid)):
+			out.append(d)
+	return out
+
+
 func no_move_tie(board: String) -> Dictionary:
 	"""{BodyId: true} of the boards a Move of `board` never ties it to, as FreeCAD does (H743): those that already
 	follow it, directly or through others (a loop), and those a fit or a tied pull already holds it to."""
@@ -554,7 +577,7 @@ func no_move_tie(board: String) -> Dictionary:
 	while not pending.is_empty():
 		var at: String = pending.pop_back()
 		for t in all:
-			if String(t.get("kind", "")) == "stop": continue      # moulding that ends at a board doesn't hold its own board
+			if String(t.get("kind", "")) == "stop" or String(t.get("does", "")) == "paused": continue      # moulding stops and paused fits don't hold their board
 			var b := String(t.get("board", ""))
 			if String(t.get("target_board", "")) == at and b != board and not out.has(b):
 				out[b] = true
@@ -582,6 +605,8 @@ func active_fits() -> Array:
 static func _parse_fit_tie(data: Dictionary, is_draft := false) -> Dictionary:
 	var kind := String(data.get("kind", ""))
 	if kind not in ["fit", "pad", "follow"]: return {}      # follow: a board tied at a corner moves with it (H699)
+	var does := String(data.get("does", "carry" if kind == "follow" else "end"))
+	if does in ["paused", "cut"]: return {}                 # H827 (H817 row 14): a paused fit does nothing until resumed
 	var board := String(data.get("board", ""))
 	var target_board := String(data.get("target_board", ""))
 	if board.is_empty() or target_board.is_empty(): return {}
@@ -591,11 +616,13 @@ static func _parse_fit_tie(data: Dictionary, is_draft := false) -> Dictionary:
 	var t_pt := _vec3(tf.get("point", data.get("point", [0.0, 0.0, 0.0])))
 	var t_n := _vec3(tf.get("normal", data.get("normal", [0.0, 0.0, 0.0])))
 	if n.length_squared() < 1e-12: n = t_n
-	if n.length_squared() < 1e-12: return {}
+	if does != "carry" and n.length_squared() < 1e-12: return {}
 	if t_n.length_squared() < 1e-12: t_n = n
 	return {"id": String(data.get("id", "")), "board": board, "target_board": target_board,
-		"point": pt, "normal": n.normalized(),
-		"target_face": {"point": t_pt, "normal": t_n.normalized()}, "is_draft": is_draft, "follow": kind == "follow"}
+		"does": does, "how": String(data.get("how", "")),
+		"point": pt, "normal": n.normalized() if n.length_squared() >= 1e-12 else Vector3.ZERO,
+		"target_face": {"point": t_pt, "normal": t_n.normalized() if t_n.length_squared() >= 1e-12 else Vector3.ZERO},
+		"is_draft": is_draft, "follow": kind == "follow"}
 
 
 func is_tie_visible(tie_id: String) -> bool:

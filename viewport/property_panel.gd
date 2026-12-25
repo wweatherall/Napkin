@@ -60,6 +60,7 @@ const TAPE_CELL := Color(0.95, 0.72, 0.3)      # the cell the tape will fill: th
 var direct_link := false
 var picking_axis := -1
 var pending := {}
+var follows_box: VBoxContainer
 var summary: VBoxContainer
 var piece_header: VBoxContainer
 var piece_title: Label
@@ -100,7 +101,6 @@ var shared_note: Label
 const Palette := preload("res://palette.gd")
 const Units := preload("res://units.gd")
 const CALCULATED := Color(0.55, 0.55, 0.6)
-const LINK_CHIP := Color(0.18, 0.5, 0.85)      # a cell's link to another board's face (T345): Numbers-style reference chip
 var result: Label
 var mode_picker: OptionButton
 var apply_fit: Button
@@ -185,6 +185,11 @@ func _ready() -> void:
 	piece_history.add_theme_font_size_override("font_size", 11)
 	history_scroll.add_child(piece_history)
 	_make_history()
+	follows_box = VBoxContainer.new()
+	follows_box.name = "follows_box"
+	follows_box.add_theme_constant_override("separation", 4)
+	follows_box.visible = false
+	column.add_child(follows_box)
 	summary = VBoxContainer.new()
 	column.add_child(summary)
 	values_scroll = ScrollContainer.new()          # a copy's panel is taller than a small window (H285)
@@ -269,6 +274,7 @@ func message(text: String, nothing := false) -> void:
 	ready_to_edit = false
 	cancel_pick()
 	if _held_body != "" and _held_body == str(data.get("body", "")):   # mid-scrub: the Board history stays under the pointer
+		follows_box.hide()
 		summary.hide()
 		values_scroll.hide()
 		native_toggle.hide()
@@ -277,6 +283,7 @@ func message(text: String, nothing := false) -> void:
 		status.text = text
 		return
 	piece_header.hide()
+	follows_box.hide()
 	summary.hide()
 	values_scroll.hide()
 	native_toggle.hide()
@@ -318,6 +325,7 @@ func display(snapshot: Dictionary) -> void:
 	status.text = piece_title.text
 	native_toggle.visible = ready_to_edit
 	native_section.visible = ready_to_edit and native_toggle.button_pressed
+	_build_follows()
 	_build_summary()
 	_build_values()
 	_finish_token_insert()
@@ -1042,6 +1050,201 @@ func _show_location(location: Dictionary, with_position := true) -> void:
 		_location_row("Nudge", _format_mm(float(location.nudge)))
 
 
+const FOLLOWED_BY_FOLD := 3
+
+
+static func _link_accent() -> Color:
+	return Color(Palette.LINKED.r, Palette.LINKED.g, Palette.LINKED.b, 1.0)
+
+
+static func _dominant_side(n: Array) -> int:
+	if n.size() < 3: return -1
+	var k := 0
+	for i in 3:
+		if absf(float(n[i])) > absf(float(n[k])): k = i
+	return -1 if absf(float(n[k])) < 1e-6 else 2 * k + (1 if float(n[k]) > 0 else 0)
+
+
+static func _face_name_from_normal(n: Array) -> String:
+	var s := _dominant_side(n)
+	return "" if s < 0 else ["left face", "right face", "front face", "back face", "bottom face", "top face"][s]
+
+
+static func _follow_part(t: Dictionary) -> String:
+	var kind := String(t.get("kind", ""))
+	if kind == "attach": return "Position"
+	if kind == "trim": return "Trim"
+	var p := String(t.get("part", ""))
+	if p.is_empty():
+		var s := _dominant_side(t.get("normal", []))
+		if s >= 0: p = ["left end", "right end", "front end", "back end", "bottom", "top"][s]
+	return p.substr(0, 1).to_upper() + p.substr(1) if not p.is_empty() else "End"
+
+
+static func _chain_label(accent: Color) -> Label:
+	var chain := Label.new()
+	chain.text = "⛓"
+	chain.set_meta("link_accent", true)
+	chain.add_theme_color_override("font_color", accent)
+	return chain
+
+
+func _untie_button(bid: String, tid: String) -> Button:
+	var btn := Button.new()
+	btn.name = "untie"
+	btn.text = "Untie"
+	btn.add_theme_font_size_override("font_size", 11)
+	btn.pressed.connect(func(): edit_requested.emit({"type": "untie", "body": bid, "tie": tid}))
+	return btn
+
+
+static func _follow_target(t: Dictionary) -> String:
+	var kind := String(t.get("kind", ""))
+	var lbl := String(t.get("label", ""))
+	var out := lbl
+	if kind == "trim":
+		out = "%s · its whole shape" % lbl
+	elif kind == "tape":
+		if out.begins_with("the "): out = out.substr(4)
+		out = out.substr(0, 1).to_upper() + out.substr(1)
+	elif kind == "pocket_floor":
+		out = out.substr(0, 1).to_upper() + out.substr(1)
+	else:
+		var tf = t.get("target_face")
+		var fn := _face_name_from_normal(tf.get("normal", [])) if tf is Dictionary else ""
+		if not fn.is_empty(): out = "%s · %s" % [lbl, fn]
+	var share := float(t.get("share", 1.0))
+	if absf(share - 1.0) > 1e-6 and absf(share) > 1e-9:
+		var div := 1.0 / share
+		out += " ÷ %s" % (str(int(roundf(div))) if is_equal_approx(div, roundf(div)) else String.num(div, 4))
+	if String(t.get("does", "")) == "paused":
+		out += " · paused"
+	return out
+
+
+func _build_follows() -> void:
+	"""H827 (W17): Follows (what this board follows) and under it Followed by (what follows this board)."""
+	for child in follows_box.get_children():
+		follows_box.remove_child(child)
+		child.queue_free()
+	var follows: Array = data.get("follows", [])
+	var followed_by: Array = data.get("followed_by", [])
+	if follows.is_empty() and followed_by.is_empty():
+		follows_box.visible = false
+		return
+	follows_box.visible = true
+	if not follows.is_empty():
+		var head := Label.new()
+		head.name = "follows_heading"
+		head.text = "Follows"
+		head.add_theme_font_size_override("font_size", 12)
+		follows_box.add_child(head)
+		for t in follows:
+			follows_box.add_child(_follow_row(t))
+	var by_section := _build_followed_by(followed_by)
+	if by_section != null:
+		follows_box.add_child(by_section)
+	follows_box.add_child(HSeparator.new())
+
+
+func _follow_row(t: Dictionary) -> Control:
+	var accent := _link_accent()
+	var row := HBoxContainer.new()
+	row.name = "follow_" + String(t.get("id", "")).replace(":", "_")
+	row.add_theme_constant_override("separation", 5)
+	row.add_child(_chain_label(accent))
+	var part := Label.new()
+	part.text = _follow_part(t)
+	part.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	part.clip_text = true
+	part.add_theme_font_size_override("font_size", 12)
+	row.add_child(part)
+	var chip := PanelContainer.new()
+	chip.name = "chip"
+	chip.set_meta("link_chip", true)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(accent, 0.16)
+	style.border_color = accent
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 5
+	style.content_margin_right = 5
+	style.content_margin_top = 1
+	style.content_margin_bottom = 1
+	chip.add_theme_stylebox_override("panel", style)
+	var tgt := Label.new()
+	tgt.name = "target"
+	tgt.text = _follow_target(t)
+	tgt.set_meta("link_accent", true)
+	tgt.add_theme_font_size_override("font_size", 11)
+	tgt.add_theme_color_override("font_color", accent)
+	chip.add_child(tgt)
+	if String(t.get("does", "")) == "paused":
+		chip.tooltip_text = "Paused while the target face is turned"
+	row.add_child(chip)
+	row.add_child(_untie_button(String(t.get("board", data.get("body", ""))), String(t.get("id", ""))))
+	return row
+
+
+func _build_followed_by(followed_by: Array) -> Control:
+	"""W17: Followed by — kept self-contained so it is easy to remove if William dislikes it.
+	Starts folded above FOLLOWED_BY_FOLD lines and builds folded rows lazily on first open."""
+	if followed_by.is_empty():
+		return null
+	var box := VBoxContainer.new()
+	box.name = "followed_by_box"
+	box.add_theme_constant_override("separation", 3)
+	var rows := VBoxContainer.new()
+	rows.name = "followed_by_rows"
+	rows.add_theme_constant_override("separation", 3)
+	var populate := func() -> void:
+		var accent := _link_accent()
+		for t in followed_by:
+			var row := HBoxContainer.new()
+			row.name = "follower_" + String(t.get("id", "")).replace(":", "_")
+			row.add_theme_constant_override("separation", 5)
+			row.add_child(_chain_label(accent))
+			var who := Label.new()
+			who.text = String(t.get("board_label", t.get("board", "")))
+			who.add_theme_font_size_override("font_size", 12)
+			row.add_child(who)
+			var part := Label.new()
+			part.text = _follow_part(t).to_lower()
+			part.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			part.clip_text = true
+			part.add_theme_font_size_override("font_size", 11)
+			part.add_theme_color_override("font_color", CALCULATED)
+			row.add_child(part)
+			row.add_child(_untie_button(String(t.get("board", "")), String(t.get("id", ""))))
+			rows.add_child(row)
+	if followed_by.size() <= FOLLOWED_BY_FOLD:
+		var head := Label.new()
+		head.name = "followed_by_heading"
+		head.text = "Followed by"
+		head.add_theme_font_size_override("font_size", 12)
+		box.add_child(head)
+		populate.call()
+		box.add_child(rows)
+	else:
+		var toggle := Button.new()
+		toggle.name = "followed_by_toggle"
+		toggle.flat = true
+		toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		toggle.text = "▸ Followed by (%d)" % followed_by.size()
+		toggle.add_theme_font_size_override("font_size", 12)
+		var built := [false]
+		rows.visible = false
+		toggle.pressed.connect(func():
+			if not built[0]:
+				built[0] = true
+				populate.call()
+			rows.visible = not rows.visible
+			toggle.text = ("%s Followed by (%d)" % ["▾" if rows.visible else "▸", followed_by.size()]))
+		box.add_child(toggle)
+		box.add_child(rows)
+	return box
+
+
 func _build_summary() -> void:
 	for child in summary.get_children():
 		summary.remove_child(child)
@@ -1425,11 +1628,34 @@ func _add_value(entry: Dictionary, parent: VBoxContainer, affected: Array = []) 
 		input.text_submitted.connect(func(text: String): submit_value(entry, text))
 
 
+func apply_palette() -> void:
+	"""Recolour every live link accent and chip in Properties when Palette.LINKED changes (H827, W17)."""
+	var accent := _link_accent()
+	for root in [follows_box, summary, values_box]:
+		if root != null: _recolour_links(root, accent)
+
+
+static func _recolour_links(node: Node, accent: Color) -> void:
+	if node is Control:
+		if node.get_meta("link_accent", false):
+			node.add_theme_color_override("font_color", accent)
+		if node.get_meta("link_chip", false):
+			var sb := node.get_theme_stylebox("panel") as StyleBoxFlat
+			if sb != null:
+				sb.bg_color = Color(accent, sb.bg_color.a)
+				sb.border_color = accent
+			if node.has_meta("colour"): node.set_meta("colour", accent)
+	for child in node.get_children():
+		_recolour_links(child, accent)
+
+
 func _support_look(input: LineEdit, support: String, key: String) -> Control:
-	"""H709 (I125): a position that moves with the board this one is drawn on, shown the spreadsheet way: teal (linked),
+	"""H709 (I125): a position that moves with the board this one is drawn on, shown the spreadsheet way: linked colour,
 	with what it refers to under the grid (`= Board 1 · moves with it`) and a chain on its row. Typing a number over it
 	still moves the board, which unties it (ties.property_edit_unties)."""
-	input.add_theme_color_override("font_color", Color(Palette.LINKED, 1.0))
+	var accent := _link_accent()
+	input.set_meta("link_accent", true)
+	input.add_theme_color_override("font_color", accent)
 	input.tooltip_text = "Moves with %s · type a number to move it off (that unties it)" % support
 	var row := HBoxContainer.new()
 	row.name = "support_" + key
@@ -1437,20 +1663,23 @@ func _support_look(input: LineEdit, support: String, key: String) -> Control:
 	var chain := Label.new()
 	chain.name = "chain"
 	chain.text = "⛓"
-	chain.add_theme_color_override("font_color", Color(Palette.LINKED, 1.0))
+	chain.set_meta("link_accent", true)
+	chain.add_theme_color_override("font_color", accent)
 	row.add_child(chain)
 	var ref := Label.new()
 	ref.name = "reference"
 	ref.text = "= %s · moves with it" % support
+	ref.set_meta("link_accent", true)
 	ref.add_theme_font_size_override("font_size", 11)
-	ref.add_theme_color_override("font_color", Color(Palette.LINKED, 1.0))
+	ref.add_theme_color_override("font_color", accent)
 	row.add_child(ref)
 	return row
 
 
 func _link_row(entry: Dictionary, source: Label) -> Control:
-	"""T345: a linked cell's formula, `= [Board 2 · top face] ÷ 2`, with the reference as a coloured chip, the way
-	Numbers shows a cell reference; the plain `source` text stays under it for a reader without colour."""
+	"""T345, W17: a linked cell's formula, `= [Board 2 · top face] ÷ 2`, with the reference as a coloured chip in
+	Palette.LINKED; the plain `source` text stays under it for a reader without colour."""
+	var accent := _link_accent()
 	var link: Dictionary = entry.link
 	var box := VBoxContainer.new()
 	box.name = "link_" + str(entry.key).replace(".", "_")
@@ -1462,9 +1691,10 @@ func _link_row(entry: Dictionary, source: Label) -> Control:
 	row.add_child(eq)
 	var chip := PanelContainer.new()
 	chip.name = "chip"
+	chip.set_meta("link_chip", true)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(LINK_CHIP, 0.22)
-	style.border_color = LINK_CHIP
+	style.bg_color = Color(accent, 0.22)
+	style.border_color = accent
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(4)
 	style.content_margin_left = 5
@@ -1473,8 +1703,9 @@ func _link_row(entry: Dictionary, source: Label) -> Control:
 	var ref := Label.new()
 	ref.name = "reference"
 	ref.text = "%s · %s" % [link.label, link.face]
+	ref.set_meta("link_accent", true)
 	ref.add_theme_font_size_override("font_size", 11)
-	ref.add_theme_color_override("font_color", LINK_CHIP)
+	ref.add_theme_color_override("font_color", accent)
 	chip.add_child(ref)
 	chip.tooltip_text = "%s to that face now" % _format_mm(float(link.get("distance_mm", 0.0)))
 	if str(link.get("kind", "")) == "tape":
@@ -1486,7 +1717,8 @@ func _link_row(entry: Dictionary, source: Label) -> Control:
 		share.name = "share"
 		var divisor := float(link.divisor)
 		share.text = "÷ %s" % (str(int(divisor)) if divisor == roundf(divisor) else String.num(divisor, 9))
-		share.add_theme_color_override("font_color", LINK_CHIP)
+		share.set_meta("link_accent", true)
+		share.add_theme_color_override("font_color", accent)
 		row.add_child(share)
 	box.add_child(row)
 	source.visible = false      # kept for tests and readers of the snapshot text; the chip says the same
@@ -1700,10 +1932,11 @@ func _redraw_formula(box: Control, input: LineEdit, links: Array) -> void:
 		child.queue_free()
 	for piece in formula_pieces(input.text, links):
 		if piece.has("ref"):
-			var colour: Color = Palette.TOKEN_COLOURS[int(piece.ref) % Palette.TOKEN_COLOURS.size()]
+			var colour: Color = _link_accent()
 			var chip := PanelContainer.new()
 			chip.name = "token_%d" % int(piece.ref)
 			chip.set_meta("colour", colour)
+			chip.set_meta("link_chip", true)
 			var style := StyleBoxFlat.new()
 			style.bg_color = Color(colour, 0.25)
 			style.border_color = colour
@@ -1751,7 +1984,7 @@ func crumble_chip(reference: String) -> bool:
 	crumb.name = "crumbling_" + reference
 	crumb.top_level = true
 	crumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var colour := Color(0.85, 0.15, 0.15)
+	var colour := Palette.TIE_CRUMBLE
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(colour, 0.3)
 	style.border_color = colour
@@ -1784,7 +2017,7 @@ func _light_tokens(input: LineEdit, links: Array) -> void:
 	var lights := []
 	for piece in formula_pieces(input.text, links):
 		if not piece.has("ref"): continue
-		var colour: Color = Palette.TOKEN_COLOURS[int(piece.ref) % Palette.TOKEN_COLOURS.size()]
+		var colour: Color = _link_accent()
 		var face = links[int(piece.ref)].get("face_lit")
 		if face is Dictionary:      # H628: a face reference lights the picked face, not an end
 			lights.append({"point": face.point, "normal": face.normal, "colour": colour})

@@ -377,7 +377,7 @@ cyc2 = dict(type='fit', id='cyc2', body='b1', target_body='b2', axis=2, face={'n
 chain_session.sync(chain_ops + [cyc2])
 check('direct 2-board cycle rejected and leaves prior fits intact',
       chain_session.status()[-1]['status'] == 'failed'
-      and 'cycle' in chain_session.status()[-1].get('message', '').lower()
+      and "already follows" in chain_session.status()[-1].get('message', '')
       and chain_session.model.body('b2').Tip.SSTargetId == 'b1'
       and chain_session.model.body('b3').Tip.SSTargetId == 'b2'
       and abs(cvol('b2') - 100 * 40 * 200) < 0.01 and abs(cvol('b3') - 40 * 20 * 300) < 0.01)
@@ -385,7 +385,7 @@ cyc3 = dict(type='fit', id='cyc3', body='b1', target_body='b3', axis=2, face={'n
 chain_session.sync(chain_ops + [cyc3])
 check('3-board cycle rejected and leaves prior fits intact',
       chain_session.status()[-1]['status'] == 'failed'
-      and 'cycle' in chain_session.status()[-1].get('message', '').lower()
+      and "already follows" in chain_session.status()[-1].get('message', '')
       and chain_session.model.body('b2').Tip.SSTargetId == 'b1'
       and chain_session.model.body('b3').Tip.SSTargetId == 'b2')
 chain_session.sync(chain_ops)
@@ -534,7 +534,7 @@ lc_cross_cyc = dict(type='fit', id='lc_cross_cyc', body='b1', target_body='c1', 
 lc_session.sync(lc_chain_ops + [lc_cross_cyc])
 check('T61 cross-sibling cycle b1 -> c1 -> b2 rejected without mutating',
       lc_session.status()[-1]['status'] == 'failed'
-      and 'cycle' in lc_session.status()[-1].get('message', '').lower()
+      and "already follows" in lc_session.status()[-1].get('message', '')
       and lc_session.model.body('b1').LinkedObject.Tip.SSTargetId == 't1'
       and lc_session.model.body('c1').Tip.SSTargetId == 'b2'
       and abs(lvol('b1') - 40 * 20 * 200) < 0.01)

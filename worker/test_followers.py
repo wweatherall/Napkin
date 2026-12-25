@@ -240,16 +240,23 @@ ends = lambda got, bid, axis=0: got.now[bid][2 * axis:2 * axis + 2]
 clean = lambda got: not got.setup and not got.refused
 
 got = play(A + B + RAIL, [fit("f", "A", "R", 0, NX, [100, 250, 20])])
-known_wrong("1. a rail tied to the stile, then the stile fitted to that rail: a loop of two kinds is accepted",
-            bool(got.refused), False, True)
+check("1. a rail tied to the stile, then the stile fitted to that rail: refused, naming both",
+      got.refused == ["fit: A can't follow R: R already follows A"], got.refused)
+
+got = play(A + P + FIT, [fit("f2", "A", "P", 0, NX, [100, 250, 20])])
+check("1b. a two-board fit loop is refused, naming both",
+      got.refused == ["fit: A can't follow P: P already follows A"], got.refused)
 
 PIN = [("P1", 0, 0, 400, 100), ("P2", 400, 0, 100, 400), ("P3", 100, 400, 400, 100), ("P4", 0, 100, 100, 400)]
 pinwheel = lambda ties: [o for b, x, y, w, h in PIN for o in board(b, x, y, 0, w, h, 40, ties=ties)]
-got = play(pinwheel(False) + [
+PIN_FITS = [
     fit("f1", "P1", "P2", 0, NX, [400, 50, 20]), fit("f2", "P2", "P3", 1, NY, [450, 400, 20]),
-    fit("f3", "P3", "P4", 0, X, [100, 450, 20], reverse=True)], fit("f4", "P4", "P1", 1, Y, [50, 100, 20], reverse=True))
-known_wrong("2. a pinwheel by four fits: the fourth is refused as a loop", (got.setup, got.refused),
-            ([], ["fit: ValueError: This fit would create a cycle"]), ([], []))
+    fit("f3", "P3", "P4", 0, X, [100, 450, 20], reverse=True), fit("f4", "P4", "P1", 1, Y, [50, 100, 20], reverse=True)]
+got = play(pinwheel(False) + PIN_FITS[:-1], PIN_FITS[-1])
+check("2. a pinwheel by four fits: the fourth is allowed, by side", clean(got) and len(got.ties) == 4, vars(got))
+got = play(pinwheel(False) + PIN_FITS, move("m", "P1", [0, -30, 0]))
+check("2b. moving a board in the four-fit pinwheel carries its neighbour cleanly",
+      clean(got) and ends(got, "P4", 1) == [70, 500] and not got.late, vars(got))
 got = play(pinwheel(True), move("m", "P2", [50, 0, 0]))
 check("3. a pinwheel drawn with ties: the board moved lets go of the one it left, the others stay",
       clean(got) and got.broke == ["tie:P2:0:-1"] and got.ties == ["tie:P3:1:-1", "tie:P4:0:1", "tie:P4:1:-1"]
@@ -279,10 +286,11 @@ got = play(A + B + RAIL + board("S", 100, 400, 0, 400, 100, 40, ties=True) + M +
 check("7. a tape between two tied rails sets a third board at once", clean(got) and not got.late and ends(got, "R") == [60, 500]
       and ends(got, "S") == [60, 500] and ends(got, "M") == [0, 440], vars(got))
 got = play(A + B + RAIL, move("m", "B", [-450, 0, 0]))
-known_wrong("8. no room left for a tied rail: the move is refused", got.refused,
-            ["move: R can't stay tied to A, B: it would have no length"], [])
-check("12. an action that is refused changes nothing", got.now == got.before and len(got.ties) == 2 and not got.broke
-      and not got.late, vars(got))
+check("8. no room left for a tied rail: it lets go and the move goes ahead (H714, H827)",
+      clean(got) and ends(got, "R") == [100, 500] and sorted(got.broke) == ["tie:R:0:-1", "tie:R:0:1"], vars(got))
+got = play(A + B + RAIL, [fit("f", "A", "R", 0, NX, [100, 250, 20])])
+check("12. an action that is refused changes nothing", bool(got.refused) and got.now == got.before
+      and len(got.ties) == 2 and not got.broke and not got.late, vars(got))
 got = play(A + P + FIT, move("m", "A", [350, 0, 0]))
 check("8. no room left for a fitted board: it lets go", clean(got) and ends(got, "P") == [100, 400]
       and got.broke == ["fit:P:0:1"], vars(got))
