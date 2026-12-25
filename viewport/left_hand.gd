@@ -80,7 +80,7 @@ static func _raw_label_for_phys(phys: int) -> String:
 			return v
 		if v is int and v > 0:
 			return _keycode_label(v)
-	var mapped: int = DisplayServer.keyboard_get_label_from_physical(phys)
+	var mapped: int = 0 if OS.has_feature("web") else DisplayServer.keyboard_get_label_from_physical(phys)      # a page can't ask
 	if mapped > 0:
 		return _keycode_label(mapped)
 	return _keycode_label(phys)

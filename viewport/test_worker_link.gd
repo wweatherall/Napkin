@@ -1,8 +1,9 @@
 extends SceneTree
 ## The worker's link (links/): the client sends and routes the same lines whatever carries them, and the socket link joins
-## lines cut anywhere, waits while it is down and drops half a line when it goes.
+## lines cut anywhere, waits while it is down and drops half a line when it goes. And play-only, which a page runs in.
 
 const WorkerClient := preload("res://worker_client.gd")
+const Commands := preload("res://commands.gd")
 const Link := preload("res://links/link.gd")
 const TcpLink := preload("res://links/tcp_link.gd")
 
@@ -29,6 +30,7 @@ func check(name: String, ok: bool, got = "") -> void:
 func _init() -> void:
 	_same_lines_either_way()
 	_socket_joins_lines()
+	_play_only_has_no_files()
 	print("WORKER LINK TESTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
 
@@ -104,3 +106,15 @@ func _receive(link: TcpLink, until: int) -> void:
 		link.receive()
 		if link.buf.size() >= until or (before > 0 and link.buf.size() > before and i > 5): return
 		OS.delay_msec(5)
+
+
+func _play_only_has_no_files() -> void:
+	var save := InputEventKey.new()
+	save.keycode = KEY_D
+	check("D makes the drawing", Commands.for_key(save, false) == "drawing")
+	var before := Commands.LIST.size()
+	Commands.start_play_only()
+	var left := Commands.LIST.map(func(entry): return entry["id"])
+	check("play-only takes out what opens, saves or exports", before - left.size() == 10 and Commands.listed("File").is_empty()
+		and Commands.listed("Export").is_empty() and Commands.for_key(save, false) == "" and Commands.find("feedback").is_empty(), left)
+	check("and leaves the rest", left.has("undo") and left.has("solid:union") and left.has("preferences"), left)

@@ -17,10 +17,13 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const pic=async n=>{const r=await Promise.race([cdp('Page.captureScreenshot'),sleep(10000)]);if(r?.data)fs.writeFileSync(`${out}-${n}.png`,Buffer.from(r.data,'base64'));else say('no picture '+n)};
 const mouse=(type,x,y,b='none')=>cdp('Input.dispatchMouseEvent',{type,x,y,button:b,buttons:b=='left'?1:0,clickCount:type=='mouseMoved'?0:1});
 await cdp('Runtime.enable');await cdp('Log.enable');await cdp('Page.enable');
-await cdp('Page.navigate',{url});await sleep(15000);await pic(1);
-say('--- drawing');
-for(const [x,y] of [[600,560],[850,640]]){await mouse('mouseMoved',x-20,y-5);await sleep(200);await mouse('mouseMoved',x,y);await sleep(200);await mouse('mousePressed',x,y,'left');await sleep(80);await mouse('mouseReleased',x,y,'left');await sleep(400)}
-await sleep(2500);await pic(2);say('--- push');for(const type of ['keyDown','keyUp'])await cdp('Input.dispatchKeyEvent',{type,key:'p',code:'KeyP',text:type=='keyDown'?'p':undefined,windowsVirtualKeyCode:80});await sleep(500);for(const [x,y] of [[720,610],[720,480]]){await mouse('mouseMoved',x-6,y+4);await sleep(200);await mouse('mouseMoved',x,y);await sleep(300);await mouse('mousePressed',x,y,'left');await sleep(80);await mouse('mouseReleased',x,y,'left');await sleep(500)}await sleep(4000);await pic(3);
+const key=async(k,code,vk,modifiers=0)=>{for(const type of ['keyDown','keyUp'])await cdp('Input.dispatchKeyEvent',{type,key:k,code,modifiers,text:type=='keyDown'&&!modifiers?k:undefined,windowsVirtualKeyCode:vk});await sleep(500)};
+const click=async(x,y)=>{await mouse('mouseMoved',x-6,y+4);await sleep(200);await mouse('mouseMoved',x,y);await sleep(300);await mouse('mousePressed',x,y,'left');await sleep(80);await mouse('mouseReleased',x,y,'left');await sleep(500)};
+await cdp('Page.navigate',{url});await sleep(900);await pic('loading');await sleep(12000);await pic('started');
+say('--- rectangle');await click(600,560);await click(850,640);await sleep(1500);
+say('--- push/pull');await key('p','KeyP',80);await click(720,610);await click(720,480);await sleep(2000);await pic('box');
+say('--- paint');await click(67,24);await click(720,520);await sleep(2500);await pic('painted');
+say('--- D and send feedback: nothing in play-only');await key('d','KeyD',68);await key('f','KeyF',70,12);await sleep(1500);await pic('nothing');
 const seen={};for(const l of log){const k=l.replace(/^\S+ /,'');seen[k]=(seen[k]||0)+1;if(seen[k]<=2)console.log(l)}
 for(const k in seen)if(seen[k]>2)console.log('x'+seen[k],k.slice(0,150));
 ws.close();ch.kill();await sleep(800);fs.rmSync(prof,{recursive:true,force:true});process.exit(0);

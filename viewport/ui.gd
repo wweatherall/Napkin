@@ -70,7 +70,7 @@ func _init(main) -> void:
 
 
 func update_saved() -> void:
-	if m.ui_saved == null: return
+	if m.ui_saved == null or Commands.play_only: return
 	if _document.save_error != "":            # stays until a save lands (I54); the worker retries on the next change
 		m.ui_saved.text = "Couldn't save: %s" % _document.save_error
 		m.ui_saved.add_theme_color_override("font_color", Color(0.75, 0.1, 0.1))
@@ -409,6 +409,18 @@ func _make_export_button(row: Control) -> Control:
 	row.add_child(group)
 	sync_export_face()
 	return group
+
+
+func _make_feedback_button(row: Control) -> Button:
+	var feedback_button := Button.new()
+	feedback_button.theme_type_variation = "ToolbarButton"
+	wear(feedback_button, Commands.find("feedback"), "Feedback")
+	feedback_button.focus_mode = Control.FOCUS_NONE
+	feedback_button.pressed.connect(func():
+		close_popups()
+		if run_menu.is_valid(): run_menu.call("feedback"))
+	row.add_child(feedback_button)
+	return feedback_button
 
 
 func sync_export_face() -> void:
@@ -891,7 +903,7 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 		b.pressed.connect(run_menu.bind(id))
 		row.add_child(b)
 		_toolbar_trailing.append(b)
-	_toolbar_trailing.append(_make_export_button(row))
+	if not Commands.play_only: _toolbar_trailing.append(_make_export_button(row))
 	var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(gap)
 	_toolbar_trailing.append(gap)
@@ -907,15 +919,7 @@ func make_ui(document: Document, restore_history: Callable, measure: MeasureBox,
 		if properties_panel.visible: properties_panel.refresh_requested.emit())
 	row.add_child(properties_button)
 	_toolbar_trailing.append(properties_button)
-	var feedback_button := Button.new()
-	feedback_button.theme_type_variation = "ToolbarButton"
-	wear(feedback_button, Commands.find("feedback"), "Feedback")
-	feedback_button.focus_mode = Control.FOCUS_NONE
-	feedback_button.pressed.connect(func():
-		close_popups()
-		if run_menu.is_valid(): run_menu.call("feedback"))
-	row.add_child(feedback_button)
-	_toolbar_trailing.append(feedback_button)
+	if not Commands.play_only: _toolbar_trailing.append(_make_feedback_button(row))
 	root.resized.connect(_layout_toolbar)
 	_layout_toolbar()
 	_variant_menu = PopupMenu.new()

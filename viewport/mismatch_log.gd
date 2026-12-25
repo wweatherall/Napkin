@@ -125,6 +125,7 @@ func record_message(model: String, issue: String) -> void:
 
 
 func _record(model: String, op_id: Variant, kind: String, predicted, actual, details: Dictionary) -> void:
+	if OS.has_feature("web"): return      # no file to keep them in, no child to write it
 	if _rows.is_empty(): _append.call_deferred()
 	var row := {"time": Time.get_unix_time_from_system(), "model": model,
 		"action": {"id": op_id, "kind": kind}, "predicted": predicted, "freecad": actual}

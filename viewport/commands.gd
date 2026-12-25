@@ -14,7 +14,10 @@ extends RefCounted
 ##            toolbar's arrows
 ##   run      func(menus): what to call                 ticked   optional func(menus) -> bool: its check mark
 ##   why_not  optional func(menus) -> String: why it's greyed now, "" when it can run (G10)
-## Entry points: LIST, find, listed, for_key, named, tip, variant_named.
+##   files    optional: true when it opens, saves or writes a file: play-only leaves it out
+## Entry points: LIST, play_only, start_play_only, find, listed, for_key, named, tip, variant_named.
+
+static var play_only := false      # --play: draw and try things, with nothing to open, save or export (docs/web-preview.md)
 
 const LeftHand := preload("res://left_hand.gd")
 const CMD := KEY_MASK_META
@@ -23,22 +26,22 @@ const SHIFT := KEY_MASK_SHIFT
 static var LIST: Array = [
 	{"id": "preferences", "label": "Preferences…", "key": CMD | KEY_COMMA, "at": {"Napkin": 10}, "run": func(menus): menus.m._open_preferences()},
 
-	{"id": "newwindow", "label": "New Window", "key": CMD | SHIFT | KEY_N, "at": {"File": 10}, "run": func(menus): menus.m.new_window()},
-	{"id": "new", "label": "New…", "key": CMD | KEY_N, "at": {"File": 11}, "run": func(menus): menus._file_dialog(true)},
-	{"id": "open", "label": "Open…", "key": CMD | KEY_O, "at": {"File": 12}, "run": func(menus): menus._file_dialog(false)},
-	{"id": "reveal", "label": "Show in Finder", "at": {"File": 20}, "run": func(menus): menus.show_in_finder()},
+	{"id": "newwindow", "files": true, "label": "New Window", "key": CMD | SHIFT | KEY_N, "at": {"File": 10}, "run": func(menus): menus.m.new_window()},
+	{"id": "new", "files": true, "label": "New…", "key": CMD | KEY_N, "at": {"File": 11}, "run": func(menus): menus._file_dialog(true)},
+	{"id": "open", "files": true, "label": "Open…", "key": CMD | KEY_O, "at": {"File": 12}, "run": func(menus): menus._file_dialog(false)},
+	{"id": "reveal", "files": true, "label": "Show in Finder", "at": {"File": 20}, "run": func(menus): menus.show_in_finder()},
 
 	# File > Export and the toolbar's Export button (H507, D03): the last pick is the button's face
-	{"id": "drawing", "label": "Drawing and cut list", "key": KEY_D, "at": {"Export": 10}, "run": func(menus): menus.m.export_drawing()},
-	{"id": "plans", "label": "Plans in FreeCAD", "at": {"Export": 11}, "run": func(menus): menus.open_plans(),
+	{"id": "drawing", "files": true, "label": "Drawing and cut list", "key": KEY_D, "at": {"Export": 10}, "run": func(menus): menus.m.export_drawing()},
+	{"id": "plans", "files": true, "label": "Plans in FreeCAD", "at": {"Export": 11}, "run": func(menus): menus.open_plans(),
 		"tip": "Plans in FreeCAD: the model's plan page, opened in FreeCAD",
 		"why_not": func(menus): return "" if menus.has_app(["FreeCAD"]) else "Plans needs FreeCAD in your Applications folder"},
-	{"id": "print3d", "label": "3D print", "at": {"Export": 12}, "run": func(menus): menus.print_3d(),
+	{"id": "print3d", "files": true, "label": "3D print", "at": {"Export": 12}, "run": func(menus): menus.print_3d(),
 		"tip": "3D print: a 3MF of the selected boards (the whole model if none), opened in your slicer"},
-	{"id": "render", "label": "Render", "at": {"Export": 13}, "run": func(menus): menus.render_picture(),
+	{"id": "render", "files": true, "label": "Render", "at": {"Export": 13}, "run": func(menus): menus.render_picture(),
 		"tip": "Render: a picture of the model as you see it now, its wood and soft light, made by Blender",
 		"why_not": func(menus): return "" if menus.has_app(menus.BLENDER) else "Render needs Blender in your Applications folder (free, from blender.org)"},
-	{"id": "webmodel", "label": "3D model for a browser", "at": {"Export": 14}, "run": func(menus): menus.web_model(),
+	{"id": "webmodel", "files": true, "label": "3D model for a browser", "at": {"Export": 14}, "run": func(menus): menus.web_model(),
 		"tip": "3D model for a browser: a folder with the model and a page that shows it (orbit, zoom), opened in your browser"},
 
 	{"id": "undo", "label": "Undo", "key": CMD | KEY_Z, "at": {"Edit": 10}, "run": func(menus): menus.m.undo()},
@@ -82,8 +85,14 @@ static var LIST: Array = [
 	{"id": "zoom_fit", "label": "Zoom to fit", "key": SHIFT | KEY_Z, "at": {"View": 20}, "run": func(menus): menus.zoom_to_fit()},      # SketchUp's Zoom Extents (H787)
 
 	{"id": "turn_grain", "label": "Turn grain 90°", "key": SHIFT | KEY_T, "at": {"Wood": 10}, "run": func(menus): menus.turn_grain()},
-	{"id": "feedback", "label": "Send feedback…", "key": CMD | SHIFT | KEY_F, "tip": "Send feedback", "at": {"Help": 10}, "run": func(menus): menus.open_feedback()},
+	{"id": "feedback", "files": true, "label": "Send feedback…", "key": CMD | SHIFT | KEY_F, "tip": "Send feedback", "at": {"Help": 10}, "run": func(menus): menus.open_feedback()},
 ]
+
+
+static func start_play_only() -> void:
+	"""Take the commands that need files out of the list, before the menus, toolbar and keys read it."""
+	play_only = true
+	LIST = LIST.filter(func(entry): return not entry.get("files", false))
 
 
 static func find(id: String) -> Dictionary:

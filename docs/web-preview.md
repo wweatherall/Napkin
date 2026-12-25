@@ -1,6 +1,6 @@
-# Napkin in a browser: preparation
+# Napkin in a browser
 
-A proposal on the branch `web-preview` (25 Dec 2026). Nothing here is on main, and the desktop app behaves as before.
+On the branch `web-preview` (25 Dec 2026). Nothing here is on main, and the desktop app behaves as before.
 
 ## 1. The export
 
@@ -16,37 +16,18 @@ no worker there, and the toolbar, grid and tools all work; a rectangle draws and
 | `index.pck` (Napkin) | 1,494,928 bytes | 1,424,442 bytes |
 | `index.js` | 315,759 bytes | 78,373 bytes |
 
-The wood textures (2.5 MB) are not in it yet, and FreeCAD's own wasm comes on top. To export: put the template in Godot's
-export templates folder, or name it as the preset's custom release template.
+With the wood textures the page is 42.1 MB, 13.5 gzipped. FreeCAD's own wasm comes on top.
 
-### Desktop-only calls
+### Desktop-only calls, and what became of them
 
-Must change before a preview works:
-
-- `worker_process.gd` `pick_worker`: looks for a free port, asks port 7878, then starts `freecadcmd` through `/bin/sh`.
-  In a page that only fails: about 100 console errors and, in red, "couldn't find FreeCAD's command-line program". Skip it
-  on the web. Starting the page with `--port=1` already skips it (`bridge.mjs` does).
-- `model_files.gd` `_beside_project`, `main.gd` `_ready`: find files beside the program. A page has none: the wood textures
-  and `preferences.gd`'s descriptions must go in the package or be fetched.
-- `model_files.gd` `_last_model` uses the Documents folder. The page should pass a fixed `--model=` and `--out=`. Put them
-  under `/tmp`: what is under `user://` is kept in the browser's storage between visits.
-
-Seen in the browser, small:
-
-- Signs such as ✓, ✗, ●, ⌥ show as a box with a code: the Mac lends them from its own fonts. The package needs a font that has them.
-- `left_hand.gd` `keyboard_get_label_from_physical` isn't supported on the web: console errors, and it can't learn the
-  keyboard's layout. It needs a guard.
-
-Missing, but harmless:
-
-- `menus.gd`: the menu bar is the Mac's own and is skipped where there is none. So what only it lists has no way in:
-  Units, New, Open, Show in Finder, Delete Guides, Detach from array, Unhide selected / last. The toolbar, right-click menu and keys work.
-- The browser may keep some ⌘ keys for itself (⌘N, ⌘W, ⌘⇧N).
-
-Never reached once section 3's list is hidden: `OS.create_process`, `execute_with_pipe`, `shell_open`, `shell_show_in_file_manager`
-and `file_dialog_show` in `menus.gd`, `render_export.gd`, `feedback.gd`, `main.gd` (`new_window`, `_run_drawing_script`)
-and `live_preferences.gd` ("Open the file").
-Two need their own guard: `mismatch_log.gd` starts `lockf` and waits for it; `save_prompts.gd` asks on closing.
+| On the desktop | In a page |
+|---|---|
+| Finds or starts a FreeCAD worker (`worker_process.gd` `pick_worker`) | skipped; the page starts a Web Worker |
+| Wood textures and `preferences.gd` beside the program (`_beside_project`) | the page loads them into `/Resources` before Napkin starts |
+| Signs (✓ ⌥ ●) from the system's fonts | `viewport/fonts/symbols.ttf`, a 10 KB cut of DejaVu Sans (`tools/make_symbols_font.py`) |
+| The keyboard's own labels (`left_hand.gd`), the mismatch log's `lockf` child | skipped |
+| Files, other programs, Finder | play-only takes out every command that uses them |
+| The Mac's menu bar | none. **Units, the Wood menu, Preferences, Delete Guides, Detach from array, Unhide selected / last have no way in** (Paint uses its first wood). Preferences has ⌘, but a browser may take it |
 
 ## 2. The link to the worker
 
@@ -70,7 +51,7 @@ Checked: `test_worker_link.gd` (11 checks: both kinds of link through the same c
 socket), the fast test with the real FreeCAD on the desktop link, and the web link in Chrome: `probes/web-preview/bridge.mjs`
 serves the page with a Web Worker that passes its lines to the real desktop FreeCAD worker. hello, open, a rectangle and a
 Push/Pull went through; `materials.json` and the board's mesh crossed as bytes, and the box was confirmed and drawn from FreeCAD's
-mesh. Not tried: FreeCAD itself in the browser, painted wood, other browsers, a phone or tablet.
+mesh. A painted board shows its wood. Not tried: FreeCAD itself in the browser, other browsers, a phone or tablet.
 
 Still to do on the worker's side (not in this branch):
 
@@ -81,19 +62,24 @@ Still to do on the worker's side (not in this branch):
 - Check that the FreeCAD build has every module the worker imports. The planned list (Part, PartDesign, Sketcher,
   Materials, Draft) has no TechDraw or Mesh; that should only matter to exports, which are hidden.
 
-## 3. What a play-only flag must hide
+## 3. Play-only: `--play`
 
-There is no Save command: the worker saves by itself after each change. So the flag hides these, and the worker is not
-asked to keep anything.
+There is no Save command: the worker saves by itself after each change. `commands.gd` marks the ten commands that touch files
+`"files": true`, and `Commands.start_play_only()` takes them out of the one list the menus, toolbar and keys read:
+New Window, New, Open, Show in Finder, the five exports, Send feedback. With them go the Export and Feedback buttons, the
+"Saved" label and "Open the file" in Preferences. It works on the desktop too (`-- --play`). The worker in the page may
+still save into its own memory; nothing shows it.
 
-| What | Ways in |
-|---|---|
-| Saving | "Saved" / "Saving…" / "Couldn't save" in the status bar (`ui.gd` `update_saved`); the questions on closing and about FreeCAD's saves (`save_prompts.gd`); the worker's own autosave and save check |
-| Opening | New… ⌘N, Open… ⌘O, New Window ⌘⇧N, Show in Finder |
-| Every export | The toolbar's Export button and its arrow (with the paper sizes), File > Export, and D: Drawing and cut list, Plans in FreeCAD, 3D print, Render, 3D model for a browser |
-| Other files | Send feedback ⌘⇧F, its toolbar button, and the same key over an open menu (`ui.gd` `_wire_popup_feedback`) |
-| Kept settings | "Open the file" in Preferences. Preferences and your own edge profiles still work, but last only as long as the browser keeps them |
+## 4. The page
 
-One place does most of it: every command is an entry in `commands.gd`, read by the menus, the keys and the toolbar. Mark
-those entries `"files": true` and have `listed`, `for_key` and `menus.run` leave them out when the flag is on. The Export
-and Feedback buttons and the "Saved" label are made in `ui.gd` and need their own line each.
+`tools/BUILD_THE_WEB_PAGE.sh [FreeCAD folder] [link to its source]` makes `dist/web`, a folder to copy to a website.
+`viewport/page.html` is the page: a loading bar, then Napkin, with a small box saying how FreeCAD's own loading goes, so one can
+draw before FreeCAD is there. `web/about.html` has the licences.
+
+The FreeCAD folder must hold `worker.js`, started as `freecad/worker.js`. What it posts and receives is written at the top of
+`web/napkin_worker.js`. The page's model is `/tmp/napkin/Untitled.FCStd` and its outdir is under `/tmp/napkin/out`.
+
+For GitHub Pages: no file over 100 MB, and no threads (it can't send the headers they need).
+
+To try it with the desktop FreeCAD in the page's place: start `worker/replay.py` in `freecadcmd` with `SERVE_PORT` set, then
+`node probes/web-preview/bridge.mjs dist/web <port>`; `probes/web-preview/look.mjs` drives it in a hidden Chrome and takes pictures.
