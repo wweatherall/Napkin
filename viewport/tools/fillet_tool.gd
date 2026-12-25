@@ -181,8 +181,10 @@ func keys_now() -> Dictionary:
 	return {"tab": "Other face" if chamfer or profiling() else ""}
 
 
-func accepts_pair() -> bool:
-	return (chamfer or profiling()) and not _awaiting_stop()
+func takes() -> Array:
+	"""A radius or size; Chamfer's and a profile's may be two (6,10), and Chamfer's a distance and an angle (6,30°)."""
+	if (chamfer or profiling()) and not _awaiting_stop(): return [{"kind": "length", "pair": "may", "angle": true}]
+	return [{"kind": "length"}]
 
 
 func accepts(ch: String) -> bool:

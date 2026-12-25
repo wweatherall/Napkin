@@ -80,12 +80,13 @@ func can_type_copy_count() -> bool:
 func now() -> Dictionary:
 	"""What the key overlay draws from: the tool, what its keys do at this moment, and its lock."""
 	var t = m.tools[m.tool]
-	var does: Dictionary = {} if m.pull_tape else t.keys_now()
+	var own: Dictionary = t.keys_now()
+	var does: Dictionary = {} if m.pull_tape else own
 	var mid := is_mid_action()
 	var state: Dictionary = t.state if mid and t.get("state") is Dictionary else {}
 	var locked: Array = does.get("locked", [state.get("lock_mode", "free"), state.get("lock", -1)])
 	return {"tool": m.tool, "variant": t.variant(), "mid_action": mid, "does": does, "lock_mode": locked[0], "lock_ax": int(locked[1]),
-		"can_count": can_type_copy_count(), "copy": m.tool in ["move", "rotate"] and t.copy, "tape": m.tool == "push" and t.can_tape(),
+		"can_count": can_type_copy_count(), "copy": own.get("option_on", false), "tape": own.get("tape", false),
 		"solid_label": m.menus.solid_last, "deciding": m.menus.solid_preview_active(), "vcb": m.measure.vcb}
 
 
@@ -127,13 +128,12 @@ static func is_feedback_shortcut(e: InputEvent) -> bool:
 
 
 func before_gui(e: InputEvent) -> bool:
-	"""Let Push/Pull take Tab or Option before the GUI, and Cmd+Shift+F open feedback even over an open menu."""
+	"""Let the tool take Tab or Option before the GUI (a tool that does nothing with them now says no), and Cmd+Shift+F
+	open feedback even over an open menu."""
 	if is_feedback_shortcut(e):
 		if _run_menu.is_valid(): _run_menu.call("feedback")
 		return true
-	return e is InputEventKey and e.pressed and not e.echo and m.tools.has(m.tool) \
-			and ((e.keycode in [KEY_TAB, KEY_ALT] and m.tool in ["push", "fillet", "rotate"]) \
-			or (e.keycode == KEY_TAB and m.tool in ["rect", "circle", "polygon", "line", "move"])) \
+	return e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_TAB, KEY_ALT] and m.tools.has(m.tool) \
 			and m.tools[m.tool].key(e)
 
 

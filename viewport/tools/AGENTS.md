@@ -42,13 +42,21 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
   axis locks (`axis_lock_key`, `axis_lock_label`, `axis_lock_axes`, `axis_lock_plane_normal`, `axis_lock_guides`,
   `AXIS_LOCK_HINT`) live in `tool.gd` and are used by Move, Push/Pull (To a point), Guide, Line and the 2-Point Arc's chord (G05, T314, H617, H630);
   `lock_dir(state, normal)` is the locked axis' direction in a drawing's plane.
-- Retype after finishing (T525), as SketchUp: a tool sets `last_id` when its action finishes, clears it in `reset()`
-  and when the next gesture starts, and says in `retype_op(txt, op)` how a typed value changes that action (return
-  the op's new prediction, or `{}`); `typed()` with no gesture calls `amend_last(txt)`, which redoes it in its history
-  step, so one Undo takes it back. Used by Rectangle, Circle, Polygon and a dragged Line segment (not a chain's or a
-  closed outline's); Push/Pull uses `last_id` with its own redo, since a fitted end changes kind.
+- The last action, retyped after finishing (T525, I14, I65), as SketchUp: one record, `last_action` = {id, before},
+  the action just made and what the tool held before making it. A tool calls `remember_last(id, before)` when its
+  action finishes and `forget_last()` in `reset()` and when the next gesture starts; `retypable()` says the action is
+  still the latest. `typed()` with no gesture calls `amend_last(txt)`, which redoes it in its history step, so one Undo
+  takes it back: by default the tool says in `retype_op(txt, op)` how a value changes the op (return its new prediction,
+  or `{}`), as Rectangle, Circle, Polygon and a dragged Line segment do (not a chain's or a closed outline's). Move,
+  Rotate and Push/Pull override `amend_last` and redo through their own commit from `before` (a fitted end changes kind,
+  so a pull redone from a fit gets a new ID); Guide removes its guides and places them again. Move keeps its last action
+  through `reset()` (main forgets every other tool's on a click, and switching models forgets them all).
 - `busy()`: in the middle of an operation, so typed characters go to the measurements box; `accepts(ch)`: which
   characters it takes (digits and arithmetic; letters, spaces and quotes once something is typed, for units).
+- `takes()` (H820): what typed text means right now, as a list of forms (degrees, sides, count, share, length with
+  pair / `r` / angle / vector; tool.gd lists them). `measure_box.gd` `read` takes the first form that fits; no list of
+  tool names anywhere says which tool takes what. Asked afresh each time: Polygon's plain number is sides before a
+  gesture and a radius during one.
 - For the left-hand keys (T569): `holding()`, an action is under way from its first click (not a lock or tilt chosen
   before it, nor a finished action you can still retype), so WASD locks axes instead of flying; `keys_now()`, what the
   arrows, Tab, Option and the tool's own key do at this moment, which the key overlay draws; `can_count()`, typing x
@@ -78,7 +86,7 @@ The solid operations (Union, Subtract, Intersect, Trim) are not tools (no gestur
    `ctx.view.present_draft(op, pieces, wave)`. Clear the tool's state and overlays; don't sync. Every op appended
    while handling one input goes to FreeCAD in one sync once the handler returns (T383). FreeCAD confirms it later.
 3. The worker needs a matching `op_<type>` (worker/AGENTS.md); the window needs the op's ID prefix in
-   `../document.gd` `OP_PREFIXES`, and a tool taking typed lengths its id in `../measure_box.gd` `apply`'s list. Add a quick-test step in `tests/quick/<section>.gd` (a new section file is picked up by itself; list it in `tests/quick_runner.gd` QUICK_LANES only to pin its lane).
+   `../document.gd` `OP_PREFIXES`, and a tool taking typed values says which in `takes()`. Add a quick-test step in `tests/quick/<section>.gd` (a new section file is picked up by itself; list it in `tests/quick_runner.gd` QUICK_LANES only to pin its lane).
 Tools talk to the worker only through `ctx.document` (`append`, `remove`).
 
 ## Tests of the interface
@@ -116,7 +124,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
 - `line_tool.gd` (L, T82): context-only click-click chains and single press-drag-release segments; typed lengths follow the cursor, or the locked axis (arrows: axis, plane, free; a chain keeps its first plane, H630). Esc ends a chain, clicking its start closes a polygon profile. Each segment is a saved `line` op, with world-mm endpoint and plane; explicit snap flags distinguish edge snaps from free endpoints; the closing op also holds the ordered outline. The closing prediction carries the filled outline; polygon profiles share `target.rect` Push/Pull. `regions.gd` finds the cell under Push/Pull from the source face and coplanar saved lines, including holes; the op carries `target.region` with its outline and holes. Unsplit profiles retain their exact native path. Curved boundary cells are refined against native arcs by FreeCAD.
 - Curve (H363, `line_tool.gd` variant, L again or the toolbar arrow): click control points on the plane (Line's snapping), amber dashed control polygon and the cubic B-spline drawn live (`profiles.gd bspline_points`, P21-checked against FreeCAD by `tests/curve_cases.json`); Return (`enter_pressed`, called by measure_box with nothing typed) or a double-click finishes (a last point on the start closes it), Esc cancels, fewer than four points is refused. From the third point on the start is a snap of its own (H807: within `ctx.pick.snap_radius()` pixels at any zoom, ahead of the grid and any point near it; the no-snap key, `ctx.pick.snapping_off()`, lets a click through): a ring marks it for the whole gesture (larger while it holds the pointer), the tip says "Click to close" and the preview is the closed curve as made. A closed curve is `closed: true` with the poles clicked, one periodic B-spline, smooth all the way round (`profiles.gd periodic_bspline_points`); the preference `view.closed_curves` set to Corner makes the old clamped curve with its start repeated. One `curve` op (`poles`, plane origin = first pole), with a tessellated stroke prediction; worker/curve.py keeps one Sketcher B-spline. L on the active Line tool flips the variant, so a test starts from `m.set_tool("select")`.
 - `arc_tool.gd` (A, T83, I60): A toggles 2-Point (start, end, then the bulge) and Centre (centre, start, then the
-  sweep). Typed: chord, then bulge; a radius with `r`; Centre's sweep in degrees (`typed_raw`). One `arc` op (start
+  sweep). Typed: chord, then bulge; a radius with `r`; Centre's sweep in degrees (`takes`: degrees). One `arc` op (start
   as the plane's point, `mid`, `end`, snap flags), with a tessellated stroke prediction, so it splits
   faces for Push/Pull; FreeCAD keeps an exact Block-constrained sketch arc (worker/arc.py).
   On a corner (I61, H086, I88, H300, H301): a 2-Point arc from one outline edge to the adjoining one, snaps its equal-setback
@@ -159,7 +167,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   face meets it each way, the stops tied to those faces; this is H717's stop picking, `stop_mode` follows it). Option-click steps
   Edge, Tangent run, Between boards; `current_run()` is kept in settings.cfg (`settings_path`, set by live_preferences outside tests).
   Chamfer (H356, I98) is Fillet's second variant (arrow, or F again; the button wears `chamfer`): the same picks; typed `6` (equal),
-  `6,10` (two distances: `measure_box.gd` lets `accepts_pair()` through) or `6,30°` (`30d`, `30deg`: the box sends the angle
+  `6,10` (two distances: its `takes` says a pair may come) or `6,30°` (`30d`, `30deg`: the box sends the angle
   as `,30d` after the worked-out distance, `accepts` takes the `°`). The first distance goes on the edge's reference face, the larger
   outward normal by z, then y, then x (the worker uses the same rule and sets FreeCAD's FlipDirection per edge, protocol.md); Tab
   (before_gui, like Push/Pull's) flips it, said in the hint. One `chamfer` op (`kind` equal/distances/angle, `size`, `size2`,
@@ -179,7 +187,7 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   under the cursor, centred where Circle would snap. The strip at the top right (`ctx.ui.option_strip`, `ui.show_option_strip`: rows of
   toggles) picks the screw (#6, #8, #10, #12 from `hello`'s `holes`, never copied here, or Custom), the head angle (82°, 90°), the cut
   (Countersink, Counterbore, Plain) and the depth (Through, Blind); picks stay between uses. Typed `6` (Custom, plain) or `6,15` (and blind
-  15) apply to the next click (`accepts_idle`, `accepts_pair`). Hovering draws the hole's mouth in the overlay cut violet and its rings and
+  15) apply to the next click (`accepts_idle`; `takes`: a pair may come). Hovering draws the hole's mouth in the overlay cut violet and its rings and
   sides through the board (`ctx.view.see_through`); the committed draft is the drilled solid (`hole_solid`, style cut).
   `hole_volume` is the P21 prediction, compared with FreeCAD's mesh in `tests/quick/hole_tool.gd`.
 - `guide_tool.gd` (T, I90): drag from a face edge, model axis or saved straight line for a parallel construction line,
@@ -196,12 +204,12 @@ geometry and Main's wrappers agreeing, and no main.gd reference in the context, 
   toggles mirror (I12c); arrows cycle axis lock → plane lock → free (mirroring a board: axis lock → free, since the
   lock is the mirror plane's axis and a plane lock would change nothing, T433).
   After a copy: `5x` / `*5` for an array, `/5` to spread copies; a plain number right after a move changes its
-  distance (`_amend_last_move`); an arrow first sends it along that axis, to the pointer's side (H788). Mirroring can use any face's plane (T27).
+  distance (its `amend_last`); an arrow first sends it along that axis, to the pointer's side (H788). Mirroring can use any face's plane (T27).
 - `rotate_tool.gd` (Q, T297, H370), SketchUp's protractor: click the centre (Move's snaps; the protractor lies on the
   face under the cursor, else the ground; Tab before the first click cycles the axis face / red / green / blue, the
   ring takes the axis's colour, graphite for a sloped face's), click the start of the angle (a snapped point, or a
   red/green/blue axis in the protractor's plane within 12 px), move to turn: the amber draft turns at once and the
-  measurements box shows the angle; click, or type `40`, `40deg`, `-15` (`typed_raw`: a bare number is degrees,
+  measurements box shows the angle; click, or type `40`, `40deg`, `-15` (`takes`: degrees, so a bare number is degrees,
   counter-clockwise when the axis points at you). Angles snap to 15° (`SNAP_DEG`); holding Shift frees them. Option
   makes one linked copy (`new_ids`, `groups` for whole assemblies, as Move). What turns: the selection, else the unit
   under the centre click (a row member turns its row; inside an entered row the op carries `detach`). A number typed

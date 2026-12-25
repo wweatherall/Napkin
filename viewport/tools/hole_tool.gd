@@ -88,8 +88,8 @@ func vcb_value() -> String:
 	return ctx.ui.format_length(diameter()) if ctx != null else ""
 
 
-func accepts_pair() -> bool:
-	return true
+func takes() -> Array:
+	return [{"kind": "length", "pair": "may"}]       # a diameter, or diameter,depth
 
 
 func accepts_idle(ch: String, _typed: String) -> bool:

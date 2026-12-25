@@ -20,7 +20,7 @@ const Regions := preload("res://regions.gd")
 const OPEN_LOOP := "region drawings do not form a closed loop"
 
 var state := {}
-const FIT_MODES := ["Touch", "Conform", "Keep shape"]   # I117; read by feedback.gd
+const FIT_MODES := ["Touch", "Conform", "Keep shape"]   # I117
 const PULL_MODES := ["Join into one solid", "Separate piece"]
 const VARIANTS := [
 	{"id": "separate", "label": "Separate piece", "keys": "{key}", "icon": "push"},
@@ -39,13 +39,12 @@ var hover := {}          # the face, rectangle or circle under the cursor
 var _hover_cache := {}   # cached hover region for the current face/plane/model snapshot
 var _hover_recomputes := 0
 var _preview_rebuilds := 0
-var _last_state := {}    # H619: the state of the pull `last_id` finished, so /2 typed next redoes it at that share
 
 
 func reset() -> void:
 	state = {}
 	flip = false
-	last_id = ""
+	forget_last()
 	hover = {}
 	_hover_cache = {}
 	press_reset()
@@ -63,6 +62,20 @@ func hint() -> String:
 	if to_point_mode:
 		return "To a point: click a drawing, move the apex (%s) or type height + Return" % AXIS_LOCK_HINT
 	return "Push/Pull: click a face, rectangle or circle, move, then click or type a distance + Enter (it goes the way you pull; minus = cut)"
+
+
+func mode_now() -> Dictionary:
+	"""Join or Separate as the click lands (and whether Option flipped the pick), how a pull meeting a board ends."""
+	var mode := variant()
+	if not mode in ["separate", "join"]: return {"mode": mode}
+	var now := {"mode": "separate" if _separate_now() else "join"}
+	now["flipped"] = now.mode != mode
+	if state.has("edge_fit") and not state.get("tie_only", false): now["fit"] = FIT_MODES[state.edge_fit.get("fit_mode", 0)]
+	return now
+
+
+func takes() -> Array:
+	return [{"kind": "share"}, {"kind": "length"}]
 
 
 func busy() -> bool:
@@ -101,7 +114,7 @@ func click(screen: Vector2) -> void:
 		if hover.is_empty(): return
 		var profile := ctx.model.profile(hover["rect"])
 		if ctx.selection.edit_blocked(hover["body"] if profile.is_empty() else profile.on): return
-		last_id = ""
+		forget_last()
 		state = hover.duplicate()
 		state["line_profile"] = profile.get("kind") == "line"
 		if state.has("region"):
@@ -151,15 +164,20 @@ func typed(txt: String) -> void:
 			state["kind"] = "normal"
 			commit_to_point()
 		return
-	var share := Units.parse_share(txt)
-	if not share.is_empty():
-		if state.get("active", false): _typed_share(share)
-		else: _amend_share(share)
+	if not state.get("active", false):
+		amend_last(txt)
 		return
-	if state.get("active", false):
-		commit_push(_typed_way(float(txt), float(state.get("dist", 0.0))))
-	elif txt.is_valid_float():
-		_amend_pull(float(txt))
+	var share := Units.parse_share(txt)
+	if not share.is_empty(): _typed_share(share)
+	else: commit_push(_typed_way(float(txt), float(state.get("dist", 0.0))))
+
+
+func amend_last(txt: String) -> void:
+	"""A value typed right after a pull: ÷N (`_amend_share`) or a distance (`_amend_pull`), each redoing the pull from
+	the state it was made in (`last_action.before`)."""
+	var share := Units.parse_share(txt)
+	if not share.is_empty(): _amend_share(share)
+	elif txt.is_valid_float(): _amend_pull(float(txt))
 
 
 static func _typed_way(typed: float, went: float) -> float:
@@ -207,14 +225,14 @@ func _typed_share(share: Dictionary, reuse_oid := "") -> void:
 
 func _amend_share(share: Dictionary) -> void:
 	"""H619: ÷N right after a pull finished on another board's face redoes that pull at that share, still linked, in
-	its history step (Move's `_amend_last_move`). A whole board's end fitted there becomes a tied pull: an action keeps
+	its history step (Move's `amend_last`). A whole board's end fitted there becomes a tied pull: an action keeps
 	its kind under its ID (the worker's IdRegistry), so the fit is taken out and the pull added in its place. Whatever
 	stops it is said on screen, never nothing (G10)."""
-	if last_id == "" or ctx.document.op(last_id).is_empty():
+	var id: String = last_action.get("id", "")
+	if id == "" or ctx.document.op(id).is_empty():
 		ctx.ui.show_rejection("Type /2 while pointing at another board's face, or right after a pull to one")
 		return
-	var id := last_id
-	state = _last_state.duplicate(true)
+	state = last_action.before.duplicate(true)
 	var problem := _share_problem(share)
 	var was_fit: bool = str(ctx.document.op(id).get("type", "")) == "fit"
 	if problem == "" and not ctx.document.is_last(id):
@@ -234,15 +252,15 @@ func _amend_pull(d: float) -> void:
 	as ÷N does (`_amend_share`), and the way that pull went (H654: a pull down retyped as 2 stays down; minus is a cut
 	either way). The typed number is the tool's own, so a tape-linked pull becomes a plain one, and a fitted end becomes
 	a pull. Nothing to retype (after Undo, say) changes nothing."""
-	if last_id == "" or ctx.document.op(last_id).is_empty(): return
-	if not ctx.document.is_last(last_id):
+	var id: String = last_action.get("id", "")
+	if id == "" or ctx.document.op(id).is_empty(): return
+	if not ctx.document.is_last(id):
 		ctx.ui.show_rejection("Only the last action takes a new distance: pull again to set one")
 		return
 	if absf(d) < GEOMETRY_TOLERANCE_MM:
 		ctx.ui.show_rejection("A pull needs a distance other than zero")
 		return
-	var id := last_id
-	state = _last_state.duplicate(true)
+	state = last_action.before.duplicate(true)
 	var last_op := ctx.document.op(id)
 	var was_fit: bool = str(last_op.get("type", "")) == "fit"
 	# the way the finished pull went (H654): its own distance, or for a fitted end the way the pointer went
@@ -962,7 +980,7 @@ func keys_now() -> Dictionary:
 	var tab := ""
 	if connect_mode: tab = "Smooth" if connect_ruled else "Ruled"
 	elif state.has("edge_fit") and not state.get("tie_only", false): tab = "Next fit"
-	return {"axes": to_point_mode and state.get("to_point", false), "tab": tab, "again": false,
+	return {"axes": to_point_mode and state.get("to_point", false), "tab": tab, "again": false, "tape": can_tape(),
 		"option": ("Join" if _separate_now() else "Separate") if plain and (_pulling_off_face() or not state.get("active", false)) else ""}
 
 
@@ -1125,8 +1143,7 @@ func commit_push(d: float, edge_fit := {}, snapped_to_floor := false, factor := 
 	if added.is_empty(): return
 	if off_face: separate = _separate_now()
 	reset()
-	last_id = added.id
-	_last_state = pulled
+	remember_last(added.id, pulled)
 	ctx.view.clear_preview()
 	ctx.view.hide_marker()
 	ctx.ui.refresh_tip(ctx.pick.cursor())

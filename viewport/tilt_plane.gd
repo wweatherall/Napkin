@@ -180,6 +180,11 @@ func toolbar_hint(base_hint: String) -> String:
 	return "Tab = tilt plane" if base_hint == "" else "%s    Tab = tilt plane" % base_hint
 
 
+func takes(forms: Array) -> Array:
+	"""While tilting, the box takes the angle (tool.gd `takes`); else the tool's own forms."""
+	return [{"kind": "degrees"}] if is_tilting() else forms
+
+
 func vcb_label(base_label: String) -> String:
 	return "Angle" if stage == Stage.ANGLE else base_label
 

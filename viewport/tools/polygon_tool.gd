@@ -28,7 +28,7 @@ func setup_context(context: ToolContext) -> void:
 
 func reset() -> void:
 	state = {}
-	last_id = ""
+	forget_last()
 	press_reset()
 	tilt.reset()
 
@@ -61,8 +61,10 @@ func keys_now() -> Dictionary:
 	return {"tab": tilt.tab_word(not state.get("active", false))}
 
 
-func typed_raw() -> bool:
-	return tilt.is_tilting()
+func takes() -> Array:
+	"""Before a gesture a plain whole number is the side count (I73); during one, or just after, it's the radius."""
+	if not busy() and not retypable(): return [{"kind": "sides", "bare": true}]
+	return tilt.takes([{"kind": "sides"}, {"kind": "length"}])
 
 
 func accepts(ch: String) -> bool:
@@ -71,7 +73,7 @@ func accepts(ch: String) -> bool:
 
 func key(e: InputEventKey) -> bool:
 	if not tilt.key(e, not state.get("active", false)): return false
-	last_id = ""      # tilting is the next gesture
+	forget_last()      # tilting is the next gesture
 	return true
 
 
@@ -110,7 +112,7 @@ func click(screen: Vector2) -> void:
 	if pending.is_valid_int(): set_sides(pending)
 	var xdir := tilt.xdir if tilted else Vector3.ZERO
 	if tilted: ctx.view.clear_preview()
-	last_id = ""
+	forget_last()
 	state = {"active": true, "origin": p["point"], "n": p["normal"], "on": on, "touch": p.get("touch", {}), "radius": 0.0, "x": Vector3.ZERO,
 		"tilted": tilted, "xdir": xdir}
 	ctx.ui.clear_typed()   # the radius starts from an empty box (I72's purpose, kept by I73)
@@ -203,5 +205,5 @@ func commit_polygon(radius: float) -> void:
 	if x != Vector3.ZERO: op["x"] = [x.x, x.y, x.z]
 	var made := ctx.document.append(op, {"profile": Profiles.polygon_profile(op)})
 	reset()
-	last_id = made.get("id", "")
+	remember_last(made.get("id", ""))
 	ctx.view.clear_preview()

@@ -5,8 +5,8 @@ extends Node
 ## while the model and its state are unchanged (requests.gd `answer`), and the tool and tool state it was asked for
 ## still hold: a keypress, click or tool change cancels the pending input.
 ##
-## Routes count syntax and anything a tool's `typed_raw()` claims (Centre Arc degrees) to tools; strips/restores
-## Arc's `r` radius suffix around length evaluation; evaluates lengths locally (`units.gd`), sends what it declines
+## Reads the text by the forms the tool takes now (`read`, tool.gd `takes`): counts, side counts and degrees go to the tool
+## as typed; strips/restores Arc's `r` radius suffix around length evaluation; evaluates lengths locally (`units.gd`), sends what it declines
 ## as `length` (with `default_unit`, through the document's requests), and drops stale replies. Owns display units (`default_units`: preferences ->
 ## `user://settings.cfg` `[units] last` outside test mode -> `fallback_spec`; preference changes never alter the open
 ## model's units) and resends `set_units` after open/reconnect if unanswered.
@@ -430,56 +430,65 @@ func _keep_last(shown: String) -> void:
 	_last_seq = _doc_seq()
 
 
+## What the text is, read by the forms the tool takes now (tool.gd `takes`), the first that fits: {"as": "degrees",
+## "sides" or "count" (handed to the tool as typed), "lengths" (with "texts" to work out, "pair", "vector", and the
+## "suffix" handed on after them) or "" (nothing here takes it).
+static func read(txt: String, forms: Array) -> Dictionary:
+	var by_kind := {}
+	for form in forms: by_kind[form.kind] = form
+	if by_kind.has("degrees"): return {"as": "degrees"}
+	if by_kind.has("sides") and ((txt.to_lower().ends_with("s") and txt.left(-1).strip_edges().is_valid_int())
+			or (by_kind.sides.get("bare", false) and txt.is_valid_int())):
+		return {"as": "sides"}
+	if (by_kind.has("count") and not Units.parse_array_count(txt).is_empty()) \
+			or (by_kind.has("share") and not Units.parse_share(txt).is_empty()):
+		return {"as": "count"}
+	if not by_kind.has("length"): return {"as": ""}
+	var length: Dictionary = by_kind.length
+	var suffix := ""
+	if length.get("r", false) and txt.to_lower().ends_with("r"):        # Arc's bulge as a radius: 50r
+		suffix = "r"
+		txt = txt.left(-1).strip_edges()
+	var pair: String = length.get("pair", "")
+	var pair_input: bool = pair == "must" or (pair == "may" and txt.contains(","))
+	# Chamfer's "6,30°" is a distance and an angle: the angle stays degrees (`d` after it), handed on after the length
+	if pair_input and length.get("angle", false):
+		var bits := txt.split(",")
+		var tail := bits[1].strip_edges().to_lower() if bits.size() == 2 else ""
+		var angle := RegEx.create_from_string("^([0-9]*\\.?[0-9]+)\\s*(°|deg|d)$").search(tail)
+		if angle != null:
+			suffix = ",%sd" % angle.get_string(1)
+			txt = bits[0].strip_edges()
+			pair_input = false
+	var vector_parts := _split_vector(txt) if length.get("vector", false) else PackedStringArray()
+	var vector_input := vector_parts.size() == 3
+	pair_input = pair_input and not vector_input
+	var texts := vector_parts if vector_input else (txt.split(",") if pair_input else PackedStringArray([txt]))
+	return {"as": "lengths", "text": txt, "texts": texts, "pair": pair_input, "vector": vector_input, "suffix": suffix}
+
+
 func apply() -> void:
 	var tool: String = m.tool
 	var active = m.tools[tool]
 	var txt := vcb.strip_edges()
 	if txt != "":
-		var raw: bool = active.has_method("typed_raw") and active.typed_raw()
-		# Polygon's side count: 8s at any time, or a plain whole number before a gesture, where the box says Sides (I73)
-		var sides_idle: bool = tool == "polygon" and not active.busy() and not active.retypable()
-		var side_count: bool = tool == "polygon" and ((txt.to_lower().ends_with("s") and txt.left(-1).strip_edges().is_valid_int())
-			or (sides_idle and txt.is_valid_int()))
-		var count: bool = tool in ["move", "guide"] and not Units.parse_array_count(txt).is_empty()
-		# ÷2 (or /2) while pulling to another board's face: halfway there, kept linked (T345); Push/Pull reads it
-		count = count or (tool == "push" and not Units.parse_share(txt).is_empty())
-		var takes_length: bool = tool in ["rect", "circle", "line", "arc", "push", "move", "guide", "fillet", "hole"] or (tool == "polygon" and not sides_idle)
-		var uses_facts: bool = not raw and not count and (side_count or takes_length)
+		var reading := read(txt, active.takes())
+		var how: String = reading.as
 		# A startup entry stays in the box until the worker provides the facts and the model's units.
-		if uses_facts and (waiting_for_startup_units or not Units.has_facts()):
+		if how in ["sides", "lengths"] and (waiting_for_startup_units or not Units.has_facts()):
 			length_pending = {"waiting_for_facts": true, "tool": tool, "model": m.doc.model_path,
 				"state": active.state.duplicate(true), "text": vcb}
 			return
 		vcb = ""
-		if raw or side_count or count:
+		if how in ["degrees", "sides", "count"]:
 			length_pending = {}
 			var seq_before := _doc_seq()
 			_submit_typed(active, txt)
-			if (raw or count) and _doc_seq() != seq_before and not _tool_in_gesture(active):
-				_keep_last("%s°" % txt if raw and not txt.ends_with("°") else txt)
-		elif sides_idle:
-			pass      # before a gesture only a whole side count means anything: a length here mustn't set the units
-		elif takes_length:
-			var suffix := ""
-			if tool == "arc" and active.radius_input() and txt.to_lower().ends_with("r"):
-				suffix = "r"
-				txt = txt.left(-1).strip_edges()
-			var wants_pair: bool = tool == "rect" and (not active.has_method("expects_pair") or active.expects_pair())
-			var allow_pair: bool = wants_pair or (tool in ["rect", "hole"] and active.has_method("accepts_pair") and active.accepts_pair())
-			# Chamfer's "6,10" is two distances and "6,30°" a distance and an angle (the angle stays degrees: `d` after it)
-			var chamfering: bool = tool == "fillet" and active.has_method("accepts_pair") and active.accepts_pair() and txt.contains(",")
-			if chamfering:
-				var bits := txt.split(",")
-				var tail := bits[1].strip_edges().to_lower() if bits.size() == 2 else ""
-				var angle := RegEx.create_from_string("^([0-9]*\\.?[0-9]+)\\s*(°|deg|d)$").search(tail)
-				if angle != null:
-					suffix = ",%sd" % angle.get_string(1)
-					txt = bits[0].strip_edges()
-					chamfering = false
-			var vector_parts := _split_vector(txt) if tool == "move" else PackedStringArray()
-			var vector_input := vector_parts.size() == 3
-			var pair_input: bool = not vector_input and (wants_pair or chamfering or (allow_pair and txt.contains(",")))
-			var texts := vector_parts if vector_input else (txt.split(",") if pair_input else PackedStringArray([txt]))
+			if how != "sides" and _doc_seq() != seq_before and not _tool_in_gesture(active):
+				_keep_last("%s°" % txt if how == "degrees" and not txt.ends_with("°") else txt)
+		elif how == "lengths":
+			txt = reading.text
+			var texts: PackedStringArray = reading.texts
 			var du := default_unit()
 			# The whole text is read one way (I143): a pair or a vector whose first part shows the style is read by it.
 			var joins := Units.hyphens_join(txt)
@@ -492,9 +501,9 @@ func apply() -> void:
 			# What it declines goes to FreeCAD (T32).
 			var here := {"ok": false}
 			var vec_values := []
-			if vector_input:
+			if reading.vector:
 				var all_ok := true
-				for part in vector_parts:
+				for part in texts:
 					var r := Units.evaluate_length(part, du)
 					if not r.ok:
 						all_ok = false
@@ -502,7 +511,7 @@ func apply() -> void:
 					vec_values.append(r.mm)
 				here = {"ok": all_ok}
 			else:
-				here = Units.evaluate_pair(txt, du) if pair_input else Units.evaluate_length(txt, du)
+				here = Units.evaluate_pair(txt, du) if reading.pair else Units.evaluate_length(txt, du)
 			Units.model_hyphens = style_was[0]
 			Units.hyphens_decided = style_was[1]
 			if here.ok:
@@ -510,8 +519,8 @@ func apply() -> void:
 				if _adopt_typed_units(txt):
 					var checking: bool = mismatch_log != null and mismatch_log.enabled(m.test_mode)
 					var previous = m.doc.ops.back() if checking and not m.doc.ops.is_empty() else null
-					var values := vec_values if vector_input else ([here.a_mm, here.b_mm] if pair_input else [here.mm])
-					_finish_lengths(active, values, suffix)
+					var values := vec_values if reading.vector else ([here.a_mm, here.b_mm] if reading.pair else [here.mm])
+					_finish_lengths(active, values, reading.suffix)
 					if checking:
 						var last = m.doc.ops.back() if not m.doc.ops.is_empty() else null
 						# A staged length (e.g. a rotated rectangle's first edge) has no op yet.
@@ -519,11 +528,11 @@ func apply() -> void:
 						if last is Dictionary and not is_same(last, previous):
 							action = {"id": last.id, "kind": last.type}
 						mismatch_log.verify_length.call_deferred(m.doc.requests, m.doc.model_path, action, Array(texts), du, values, joins, spaced)
-			elif texts.size() != (3 if vector_input else (2 if pair_input else 1)):
+			elif texts.size() != (3 if reading.vector else (2 if reading.pair else 1)):
 				if status != null:
 					status.quiet("Enter two lengths separated by a comma")
 			else:
-				length_pending = {"tool": tool, "state": active.state.duplicate(true), "suffix": suffix, "raw_txt": txt}
+				length_pending = {"tool": tool, "state": active.state.duplicate(true), "suffix": reading.suffix, "raw_txt": txt}
 				length_id = m.doc.requests.ask("length", {"texts": Array(texts), "default_unit": du, "dashed_fractions": joins,
 						"spaced_dashes": spaced}, _on_length)
 				if status != null:

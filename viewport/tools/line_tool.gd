@@ -39,7 +39,7 @@ func tip() -> String:
 
 func key(event: InputEventKey) -> bool:
 	if tilt.key(event, state.is_empty()):
-		last_id = ""      # tilting is the next gesture
+		forget_last()      # tilting is the next gesture
 		return true
 	if not state.is_empty() and not curve and axis_lock_key(event, state):
 		_apply_lock()
@@ -58,7 +58,7 @@ func key(event: InputEventKey) -> bool:
 
 func reset() -> void:
 	state = {}
-	last_id = ""
+	forget_last()
 	press_reset()
 	tilt.reset()
 	if ctx != null:
@@ -70,7 +70,7 @@ func busy() -> bool: return not state.is_empty() or tilt.is_tilting()
 func in_gesture() -> bool: return not state.is_empty() or tilt.is_active()
 func holding() -> bool: return busy()
 func keys_now() -> Dictionary: return {"axes": not state.is_empty() and not curve, "tab": tilt.tab_word(state.is_empty())}
-func typed_raw() -> bool: return tilt.is_tilting()
+func takes() -> Array: return tilt.takes([{"kind": "length"}])
 func accepts(ch: String) -> bool:
 	return (super.accepts(ch) or ch == "°") if tilt.is_tilting() else super.accepts(ch)
 func hint() -> String:
@@ -101,7 +101,7 @@ func click(screen: Vector2) -> void:
 	var tilted := tilt.has_plane()
 	var p: Dictionary = tilt.pick_point(screen) if tilted else draw_start(screen)
 	if not p.get("hit", false): return
-	last_id = ""
+	forget_last()
 	var on: String = p.body
 	if p.rect != "": on = ctx.model.profile(p.rect).on
 	if ctx.selection.edit_blocked(on): return
@@ -252,7 +252,7 @@ func _commit(single: bool) -> void:
 	var made := ctx.document.append(op, Profiles.line_prediction(op))
 	if single or closed:
 		reset()
-		if not closed: last_id = made.get("id", "")     # a closed outline's last side can't change alone
+		if not closed: remember_last(made.get("id", ""))     # a closed outline's last side can't change alone
 	else:
 		chain.append(b)
 		state.a = b

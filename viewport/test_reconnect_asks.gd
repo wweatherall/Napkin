@@ -18,8 +18,10 @@ class FakeTool:
 	var state := {"active": true}
 	var last_typed := ""
 	func vcb_label() -> String: return "Distance"
+	var forms := [{"kind": "share"}, {"kind": "length"}]      # what Push/Pull takes (tool.gd `takes`)
 	func vcb_value() -> String: return ""
 	func typed(txt: String) -> void: last_typed = txt
+	func takes() -> Array: return forms
 
 
 class FakeMenus:

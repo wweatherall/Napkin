@@ -5,7 +5,7 @@ extends "res://tools/tool.gd"
 ## the first click. Angles snap to 15 degrees; holding Shift frees them. Option makes one linked copy. Esc cancels.
 ## Inside a row, Q again switches what turns: the picked copy alone (it leaves the row, I32), every copy in its own
 ## place, and back. What turns outside a row: the selection, else the unit under the centre click (a board, its row, its assembly), as Move.
-## A number typed right after a turn changes its angle (`_amend_last_turn`), as Move's distance does.
+## A number typed right after a turn changes its angle (`amend_last`), as Move's distance does.
 ##
 ## Uses the tool context and pure geometry helpers. Entry point: commit_turn. The op is `rotate` (worker/rotate.py).
 
@@ -26,8 +26,6 @@ var axis_lock := -1                   # Tab: -1 = the face under the cursor, 0/1
 var copy := false
 var each := false                     # inside a row, Q: every copy turns in its own place; off = the picked one alone
 var state := {}
-var last_oid := ""                    # the turn you can still change by typing
-var memo := {}                        # rotate op id -> source triangles, gesture state and copy IDs for amendment
 
 
 func reset() -> void:
@@ -35,8 +33,7 @@ func reset() -> void:
 	state = {}
 	copy = false
 	each = false
-	last_oid = ""
-	memo.clear()                      # a typed angle amends only the turn just made, in this tool
+	forget_last()                     # a typed angle amends only the turn just made, in this tool
 	ctx.view.clear_see_through()
 	ctx.view.clear_guides()
 	ctx.view.clear_preview()
@@ -81,7 +78,7 @@ func _turning() -> Array:
 
 
 func busy() -> bool:
-	return stage != Stage.CENTRE or last_oid != ""
+	return stage != Stage.CENTRE or not last_action.is_empty()
 
 
 func in_gesture() -> bool:
@@ -89,12 +86,16 @@ func in_gesture() -> bool:
 
 
 func keys_now() -> Dictionary:
-	return {"tab": "Next axis" if stage == Stage.CENTRE else "", "option": "Copy", "again": _in_row() and not copy, "again_on": each,
+	return {"tab": "Next axis" if stage == Stage.CENTRE else "", "option": "Copy", "option_on": copy, "again": _in_row() and not copy, "again_on": each,
 		"locked": ["axis", axis_lock] if axis_lock >= 0 else ["free", -1]}
 
 
-func typed_raw() -> bool:
-	return true                       # an angle: the measurements box hands it over as typed
+func mode_now() -> Dictionary:
+	return {"mode": "copy" if copy else "rotate"}
+
+
+func takes() -> Array:
+	return [{"kind": "degrees"}]      # an angle or a copy count, handed over as typed
 
 
 func accepts(ch: String) -> bool:
@@ -114,7 +115,7 @@ func vcb_value() -> String:
 
 func tip() -> String:
 	if stage == Stage.CENTRE:
-		if last_oid != "" and memo.get(last_oid, {}).get("copy", false):
+		if last_action.get("before", {}).get("copy", false):
 			return "type 5x or /5 for more copies"
 		return ("+ copy\n" if copy else "every copy\n" if each and _in_row() else "") + "centre"
 	if stage == Stage.START: return "start of the angle" + ("\n" + state.get("kind", "") if state.get("kind", "") != "" else "")
@@ -138,7 +139,7 @@ func key(e: InputEventKey) -> bool:
 	if not e.pressed: return false
 	if e.keycode == KEY_Q and not e.ctrl_pressed and not e.meta_pressed and not e.alt_pressed and not copy and _in_row():
 		each = not each
-		last_oid = ""                     # a typed angle amends a turn of the same kind only
+		forget_last()                     # a typed angle amends a turn of the same kind only
 		if stage == Stage.TURN: _preview(state.get("angle", 0.0))
 		ctx.ui.refresh_hint()
 		ctx.ui.refresh_tip(ctx.pick.cursor())
@@ -192,7 +193,7 @@ func click(screen: Vector2) -> void:
 
 func typed(txt: String) -> void:
 	if stage == Stage.CENTRE:
-		_amend_last_turn(txt)
+		amend_last(txt)
 		return
 	var parsed := Units.parse_array_count(txt)
 	if not parsed.is_empty():
@@ -255,7 +256,7 @@ func _begin(screen: Vector2) -> void:
 		ctx.ui.show_status("Select what to turn first, or click the centre on a board.")
 		return
 	ctx.ui.clear_rejection()
-	last_oid = ""
+	forget_last()
 	var tris := PackedVector3Array()
 	var edges := PackedVector3Array()
 	var segments := PackedVector3Array()
@@ -526,10 +527,11 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 	var bodies: Array = made if copy else sources
 	var kept := {}
 	var kept_edges := {}
+	var was: Dictionary = last_action.before if reuse_oid != "" and last_action.get("id", "") == reuse_oid else {}
 	for i in sources.size():
-		var before: PackedVector3Array = memo[reuse_oid].tris.get(sources[i], PackedVector3Array()) if memo.has(reuse_oid) \
+		var before: PackedVector3Array = was.tris.get(sources[i], PackedVector3Array()) if not was.is_empty() \
 			else ctx.model.triangles(sources[i])
-		var before_edges: PackedVector3Array = memo[reuse_oid].get("edges", {}).get(sources[i], PackedVector3Array()) if memo.has(reuse_oid) \
+		var before_edges: PackedVector3Array = was.get("edges", {}).get(sources[i], PackedVector3Array()) if not was.is_empty() \
 			else _board_edges(sources[i], before)
 		kept[sources[i]] = before
 		kept_edges[sources[i]] = before_edges
@@ -555,8 +557,9 @@ func commit_turn(degrees: float, count := 1, divide := false, reuse_oid := "") -
 	ctx.ui.clear_rejection()
 	op = ctx.document.append(op, prediction)
 	if op.is_empty(): return
-	memo[op["id"]] = {"tris": kept, "edges": kept_edges, "state": state.duplicate(true), "copy": copy, "each": each, "count": count, "divide": divide, "made": made_for}
-	last_oid = op["id"]
+	# what the turn started from (source triangles, gesture state, copy IDs), for a typed angle after it
+	remember_last(op["id"], {"tris": kept, "edges": kept_edges, "state": state.duplicate(true), "copy": copy, "each": each,
+		"count": count, "divide": divide, "made": made_for})
 	stage = Stage.CENTRE
 	state = {}
 	ctx.view.clear_see_through()
@@ -581,12 +584,12 @@ func _whole_assemblies(boards: Array, n_copies := 1) -> Dictionary:
 	return groups
 
 
-func _amend_last_turn(txt: String) -> void:
+func amend_last(txt: String) -> void:
 	"""SketchUp's after-the-fact typing: a new angle or a polar copy count (5x / /5) for the turn just made."""
-	if last_oid == "" or not memo.has(last_oid): return
-	var op := ctx.document.op(last_oid)
-	if op.is_empty() or not ctx.document.is_last(last_oid): return
-	var was: Dictionary = memo[last_oid]
+	if not retypable(): return
+	var oid: String = last_action.id
+	var op := ctx.document.op(oid)
+	var was: Dictionary = last_action.before
 	var degrees: float = float(op.get("angle", 0.0))
 	var count: int = int(op.get("count", 1))
 	var divide: bool = bool(op.get("divide", false))
@@ -601,7 +604,6 @@ func _amend_last_turn(txt: String) -> void:
 			ctx.ui.show_status("Type an angle in degrees (40, 40deg, -15) or a copy count (5x, /5)")
 			return
 		degrees = new_deg
-	var oid := last_oid
 	if not ctx.document.begin_amend(oid): return
 	state = was.state.duplicate(true)
 	state["made"] = was.made

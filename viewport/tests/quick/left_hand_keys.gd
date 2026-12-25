@@ -553,7 +553,7 @@ func count_total() -> void:
 	_ok("count_total: x5 right after a copy types", m.measure.vcb == "x5", m.measure.vcb)
 	_feed(_evt(KEY_ENTER, KEY_ENTER, true))
 	await harness._wait_confirm()
-	var op: Dictionary = m.doc.op_of(mv.last_oid)
+	var op: Dictionary = m.doc.op_of(mv.last_action.get("id", ""))
 	_ok("count_total: five copies were made", int(op.get("count", 0)) == 5 and op.get("new_ids", []).size() == 5, str(op.get("count")) + str(op.get("new_ids")))
 	_ok("count_total: the tip says 5 copies · 6 total", "5 copies · 6 total" in mv.tip(), mv.tip())
 	var boards := 0
@@ -561,9 +561,9 @@ func count_total() -> void:
 		boards += 1
 	_ok("count_total: six boards are there", boards == 6, str(boards))
 	var gt = m.tools["guide"]
-	gt.last = {"ids": ["g1"], "start": Vector3.ZERO, "vector": Vector3(10, 0, 0), "direction": Vector3.ZERO, "count": 5, "divide": false}
+	gt.remember_last("g1", {"ids": ["g1"], "start": Vector3.ZERO, "vector": Vector3(10, 0, 0), "direction": Vector3.ZERO, "count": 5, "divide": false})
 	_ok("count_total: guide says 5 guides", "5 guides" in gt.tip(), gt.tip())
-	gt.last = {}
+	gt.forget_last()
 	m.set_tool("select")
 
 

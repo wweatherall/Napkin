@@ -650,7 +650,8 @@ func tool_move(screen: Vector2) -> void:
 
 
 func tool_click(screen: Vector2) -> void:
-	if tool != "move": tools["move"].last_oid = ""
+	for k in tools:          # a click elsewhere ends retyping any other tool's last action
+		if k != tool: tools[k].forget_last()
 	var before := [sel.context, doc.ops.size(), sel.selection.duplicate()]
 	frames.start("click")
 	tools[tool].click(screen)
@@ -1172,7 +1173,7 @@ func _input(e: InputEvent) -> void:
 		keys.cancel_hold()
 	feedback.record_input(e)
 	if feedback.is_open(): return
-	if keys.before_gui(e): get_viewport().set_input_as_handled()     # Tab / Option in Push/Pull (I40)
+	if keys.before_gui(e): get_viewport().set_input_as_handled()     # Tab / Option to the tool first (I40)
 
 
 func _unhandled_input(e: InputEvent) -> void:

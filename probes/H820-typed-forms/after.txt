@@ -1,0 +1,1568 @@
+Godot Engine v4.6.1.stable.official.14d19694e - https://godotengine.org
+
+circle / idle | label Radius | busy false | gesture false | holding false
+circle / idle | keys_now tab=Tilt plane | copy - | tape -
+circle / idle | after "" takes 
+circle / idle | after "5" takes 
+circle / idle | 5 -> lengths ["5"] (waits for facts)
+circle / idle | -5 -> lengths ["-5"] (waits for facts)
+circle / idle | 5s -> lengths ["5s"] (waits for facts)
+circle / idle | 8 -> lengths ["8"] (waits for facts)
+circle / idle | 3x -> lengths ["3x"] (waits for facts)
+circle / idle | x3 -> lengths ["x3"] (waits for facts)
+circle / idle | *3 -> lengths ["*3"] (waits for facts)
+circle / idle | /3 -> lengths ["/3"] (waits for facts)
+circle / idle | /2 -> lengths ["/2"] (waits for facts)
+circle / idle | ÷2 -> lengths ["÷2"] (waits for facts)
+circle / idle | 5,10 -> lengths ["5,10"] (waits for facts)
+circle / idle | 5, 10 -> lengths ["5, 10"] (waits for facts)
+circle / idle | 6,30° -> lengths ["6,30°"] (waits for facts)
+circle / idle | 6,30d -> lengths ["6,30d"] (waits for facts)
+circle / idle | 50r -> lengths ["50r"] (waits for facts)
+circle / idle | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+circle / idle | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+circle / idle | 30deg -> lengths ["30deg"] (waits for facts)
+circle / idle | 30° -> lengths ["30°"] (waits for facts)
+circle / idle | 1'6" -> lengths ["1'6\""] (waits for facts)
+circle / idle | 5 mm -> lengths ["5 mm"] (waits for facts)
+circle / idle | abc -> lengths ["abc"] (waits for facts)
+circle / idle | 2.5 -> lengths ["2.5"] (waits for facts)
+circle / just made | label Radius | busy false | gesture false | holding false
+circle / just made | keys_now tab=Tilt plane | copy - | tape -
+circle / just made | after "" takes 0123456789.-
+circle / just made | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+circle / just made | 5 -> lengths ["5"] (waits for facts)
+circle / just made | -5 -> lengths ["-5"] (waits for facts)
+circle / just made | 5s -> lengths ["5s"] (waits for facts)
+circle / just made | 8 -> lengths ["8"] (waits for facts)
+circle / just made | 3x -> lengths ["3x"] (waits for facts)
+circle / just made | x3 -> lengths ["x3"] (waits for facts)
+circle / just made | *3 -> lengths ["*3"] (waits for facts)
+circle / just made | /3 -> lengths ["/3"] (waits for facts)
+circle / just made | /2 -> lengths ["/2"] (waits for facts)
+circle / just made | ÷2 -> lengths ["÷2"] (waits for facts)
+circle / just made | 5,10 -> lengths ["5,10"] (waits for facts)
+circle / just made | 5, 10 -> lengths ["5, 10"] (waits for facts)
+circle / just made | 6,30° -> lengths ["6,30°"] (waits for facts)
+circle / just made | 6,30d -> lengths ["6,30d"] (waits for facts)
+circle / just made | 50r -> lengths ["50r"] (waits for facts)
+circle / just made | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+circle / just made | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+circle / just made | 30deg -> lengths ["30deg"] (waits for facts)
+circle / just made | 30° -> lengths ["30°"] (waits for facts)
+circle / just made | 1'6" -> lengths ["1'6\""] (waits for facts)
+circle / just made | 5 mm -> lengths ["5 mm"] (waits for facts)
+circle / just made | abc -> lengths ["abc"] (waits for facts)
+circle / just made | 2.5 -> lengths ["2.5"] (waits for facts)
+circle / radius | label Radius | busy true | gesture true | holding true
+circle / radius | keys_now tab= | copy - | tape -
+circle / radius | after "" takes 0123456789.,-+*/()^÷
+circle / radius | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+circle / radius | 5 -> lengths ["5"] (waits for facts)
+circle / radius | -5 -> lengths ["-5"] (waits for facts)
+circle / radius | 5s -> lengths ["5s"] (waits for facts)
+circle / radius | 8 -> lengths ["8"] (waits for facts)
+circle / radius | 3x -> lengths ["3x"] (waits for facts)
+circle / radius | x3 -> lengths ["x3"] (waits for facts)
+circle / radius | *3 -> lengths ["*3"] (waits for facts)
+circle / radius | /3 -> lengths ["/3"] (waits for facts)
+circle / radius | /2 -> lengths ["/2"] (waits for facts)
+circle / radius | ÷2 -> lengths ["÷2"] (waits for facts)
+circle / radius | 5,10 -> lengths ["5,10"] (waits for facts)
+circle / radius | 5, 10 -> lengths ["5, 10"] (waits for facts)
+circle / radius | 6,30° -> lengths ["6,30°"] (waits for facts)
+circle / radius | 6,30d -> lengths ["6,30d"] (waits for facts)
+circle / radius | 50r -> lengths ["50r"] (waits for facts)
+circle / radius | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+circle / radius | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+circle / radius | 30deg -> lengths ["30deg"] (waits for facts)
+circle / radius | 30° -> lengths ["30°"] (waits for facts)
+circle / radius | 1'6" -> lengths ["1'6\""] (waits for facts)
+circle / radius | 5 mm -> lengths ["5 mm"] (waits for facts)
+circle / radius | abc -> lengths ["abc"] (waits for facts)
+circle / radius | 2.5 -> lengths ["2.5"] (waits for facts)
+circle / tilt: hinge | label Radius | busy true | gesture true | holding true
+circle / tilt: hinge | keys_now tab=Drop tilt | copy - | tape -
+circle / tilt: hinge | after "" takes 0123456789.,-+*/()^÷°
+circle / tilt: hinge | after "5" takes 0123456789.,-+*/()^÷ x°srdm'"a
+circle / tilt: hinge | 5 -> raw 5 keep
+circle / tilt: hinge | -5 -> raw -5 keep
+circle / tilt: hinge | 5s -> raw 5s keep
+circle / tilt: hinge | 8 -> raw 8 keep
+circle / tilt: hinge | 3x -> raw 3x keep
+circle / tilt: hinge | x3 -> raw x3 keep
+circle / tilt: hinge | *3 -> raw *3 keep
+circle / tilt: hinge | /3 -> raw /3 keep
+circle / tilt: hinge | /2 -> raw /2 keep
+circle / tilt: hinge | ÷2 -> raw ÷2 keep
+circle / tilt: hinge | 5,10 -> raw 5,10 keep
+circle / tilt: hinge | 5, 10 -> raw 5, 10 keep
+circle / tilt: hinge | 6,30° -> raw 6,30° keep
+circle / tilt: hinge | 6,30d -> raw 6,30d keep
+circle / tilt: hinge | 50r -> raw 50r keep
+circle / tilt: hinge | 1,2,3 -> raw 1,2,3 keep
+circle / tilt: hinge | [1,2,3] -> raw [1,2,3] keep
+circle / tilt: hinge | 30deg -> raw 30deg keep
+circle / tilt: hinge | 30° -> raw 30° keep
+circle / tilt: hinge | 1'6" -> raw 1'6" keep
+circle / tilt: hinge | 5 mm -> raw 5 mm keep
+circle / tilt: hinge | abc -> raw abc keep
+circle / tilt: hinge | 2.5 -> raw 2.5 keep
+circle / tilt: angle | label Angle | busy true | gesture true | holding true
+circle / tilt: angle | keys_now tab=Drop tilt | copy - | tape -
+circle / tilt: angle | after "" takes 0123456789.,-+*/()^÷°
+circle / tilt: angle | after "5" takes 0123456789.,-+*/()^÷ x°srdm'"a
+circle / tilt: angle | 5 -> raw 5 keep
+circle / tilt: angle | -5 -> raw -5 keep
+circle / tilt: angle | 5s -> raw 5s keep
+circle / tilt: angle | 8 -> raw 8 keep
+circle / tilt: angle | 3x -> raw 3x keep
+circle / tilt: angle | x3 -> raw x3 keep
+circle / tilt: angle | *3 -> raw *3 keep
+circle / tilt: angle | /3 -> raw /3 keep
+circle / tilt: angle | /2 -> raw /2 keep
+circle / tilt: angle | ÷2 -> raw ÷2 keep
+circle / tilt: angle | 5,10 -> raw 5,10 keep
+circle / tilt: angle | 5, 10 -> raw 5, 10 keep
+circle / tilt: angle | 6,30° -> raw 6,30° keep
+circle / tilt: angle | 6,30d -> raw 6,30d keep
+circle / tilt: angle | 50r -> raw 50r keep
+circle / tilt: angle | 1,2,3 -> raw 1,2,3 keep
+circle / tilt: angle | [1,2,3] -> raw [1,2,3] keep
+circle / tilt: angle | 30deg -> raw 30deg keep
+circle / tilt: angle | 30° -> raw 30° keep
+circle / tilt: angle | 1'6" -> raw 1'6" keep
+circle / tilt: angle | 5 mm -> raw 5 mm keep
+circle / tilt: angle | abc -> raw abc keep
+circle / tilt: angle | 2.5 -> raw 2.5 keep
+circle / tilt: set | label Radius | busy false | gesture true | holding false
+circle / tilt: set | keys_now tab=Drop tilt | copy - | tape -
+circle / tilt: set | after "" takes 
+circle / tilt: set | after "5" takes 
+circle / tilt: set | 5 -> lengths ["5"] (waits for facts)
+circle / tilt: set | -5 -> lengths ["-5"] (waits for facts)
+circle / tilt: set | 5s -> lengths ["5s"] (waits for facts)
+circle / tilt: set | 8 -> lengths ["8"] (waits for facts)
+circle / tilt: set | 3x -> lengths ["3x"] (waits for facts)
+circle / tilt: set | x3 -> lengths ["x3"] (waits for facts)
+circle / tilt: set | *3 -> lengths ["*3"] (waits for facts)
+circle / tilt: set | /3 -> lengths ["/3"] (waits for facts)
+circle / tilt: set | /2 -> lengths ["/2"] (waits for facts)
+circle / tilt: set | ÷2 -> lengths ["÷2"] (waits for facts)
+circle / tilt: set | 5,10 -> lengths ["5,10"] (waits for facts)
+circle / tilt: set | 5, 10 -> lengths ["5, 10"] (waits for facts)
+circle / tilt: set | 6,30° -> lengths ["6,30°"] (waits for facts)
+circle / tilt: set | 6,30d -> lengths ["6,30d"] (waits for facts)
+circle / tilt: set | 50r -> lengths ["50r"] (waits for facts)
+circle / tilt: set | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+circle / tilt: set | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+circle / tilt: set | 30deg -> lengths ["30deg"] (waits for facts)
+circle / tilt: set | 30° -> lengths ["30°"] (waits for facts)
+circle / tilt: set | 1'6" -> lengths ["1'6\""] (waits for facts)
+circle / tilt: set | 5 mm -> lengths ["5 mm"] (waits for facts)
+circle / tilt: set | abc -> lengths ["abc"] (waits for facts)
+circle / tilt: set | 2.5 -> lengths ["2.5"] (waits for facts)
+polygon / idle | label Sides | busy false | gesture false | holding false
+polygon / idle | keys_now tab=Tilt plane | copy - | tape -
+polygon / idle | after "" takes 0123456789
+polygon / idle | after "5" takes 0123456789s
+polygon / idle | 5 -> sides 5 (waits for facts)
+polygon / idle | -5 -> sides -5 (waits for facts)
+polygon / idle | 5s -> sides 5s (waits for facts)
+polygon / idle | 8 -> sides 8 (waits for facts)
+polygon / idle | 3x -> nothing
+polygon / idle | x3 -> nothing
+polygon / idle | *3 -> nothing
+polygon / idle | /3 -> nothing
+polygon / idle | /2 -> nothing
+polygon / idle | ÷2 -> nothing
+polygon / idle | 5,10 -> nothing
+polygon / idle | 5, 10 -> nothing
+polygon / idle | 6,30° -> nothing
+polygon / idle | 6,30d -> nothing
+polygon / idle | 50r -> nothing
+polygon / idle | 1,2,3 -> nothing
+polygon / idle | [1,2,3] -> nothing
+polygon / idle | 30deg -> nothing
+polygon / idle | 30° -> nothing
+polygon / idle | 1'6" -> nothing
+polygon / idle | 5 mm -> nothing
+polygon / idle | abc -> nothing
+polygon / idle | 2.5 -> nothing
+polygon / just made | label Radius | busy false | gesture false | holding false
+polygon / just made | keys_now tab=Tilt plane | copy - | tape -
+polygon / just made | after "" takes 0123456789.-
+polygon / just made | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+polygon / just made | 5 -> lengths ["5"] (waits for facts)
+polygon / just made | -5 -> lengths ["-5"] (waits for facts)
+polygon / just made | 5s -> sides 5s (waits for facts)
+polygon / just made | 8 -> lengths ["8"] (waits for facts)
+polygon / just made | 3x -> lengths ["3x"] (waits for facts)
+polygon / just made | x3 -> lengths ["x3"] (waits for facts)
+polygon / just made | *3 -> lengths ["*3"] (waits for facts)
+polygon / just made | /3 -> lengths ["/3"] (waits for facts)
+polygon / just made | /2 -> lengths ["/2"] (waits for facts)
+polygon / just made | ÷2 -> lengths ["÷2"] (waits for facts)
+polygon / just made | 5,10 -> lengths ["5,10"] (waits for facts)
+polygon / just made | 5, 10 -> lengths ["5, 10"] (waits for facts)
+polygon / just made | 6,30° -> lengths ["6,30°"] (waits for facts)
+polygon / just made | 6,30d -> lengths ["6,30d"] (waits for facts)
+polygon / just made | 50r -> lengths ["50r"] (waits for facts)
+polygon / just made | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+polygon / just made | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+polygon / just made | 30deg -> lengths ["30deg"] (waits for facts)
+polygon / just made | 30° -> lengths ["30°"] (waits for facts)
+polygon / just made | 1'6" -> lengths ["1'6\""] (waits for facts)
+polygon / just made | 5 mm -> lengths ["5 mm"] (waits for facts)
+polygon / just made | abc -> lengths ["abc"] (waits for facts)
+polygon / just made | 2.5 -> lengths ["2.5"] (waits for facts)
+polygon / radius | label Radius | busy true | gesture true | holding true
+polygon / radius | keys_now tab= | copy - | tape -
+polygon / radius | after "" takes 0123456789.,-+*/()^÷
+polygon / radius | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+polygon / radius | 5 -> lengths ["5"] (waits for facts)
+polygon / radius | -5 -> lengths ["-5"] (waits for facts)
+polygon / radius | 5s -> sides 5s (waits for facts)
+polygon / radius | 8 -> lengths ["8"] (waits for facts)
+polygon / radius | 3x -> lengths ["3x"] (waits for facts)
+polygon / radius | x3 -> lengths ["x3"] (waits for facts)
+polygon / radius | *3 -> lengths ["*3"] (waits for facts)
+polygon / radius | /3 -> lengths ["/3"] (waits for facts)
+polygon / radius | /2 -> lengths ["/2"] (waits for facts)
+polygon / radius | ÷2 -> lengths ["÷2"] (waits for facts)
+polygon / radius | 5,10 -> lengths ["5,10"] (waits for facts)
+polygon / radius | 5, 10 -> lengths ["5, 10"] (waits for facts)
+polygon / radius | 6,30° -> lengths ["6,30°"] (waits for facts)
+polygon / radius | 6,30d -> lengths ["6,30d"] (waits for facts)
+polygon / radius | 50r -> lengths ["50r"] (waits for facts)
+polygon / radius | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+polygon / radius | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+polygon / radius | 30deg -> lengths ["30deg"] (waits for facts)
+polygon / radius | 30° -> lengths ["30°"] (waits for facts)
+polygon / radius | 1'6" -> lengths ["1'6\""] (waits for facts)
+polygon / radius | 5 mm -> lengths ["5 mm"] (waits for facts)
+polygon / radius | abc -> lengths ["abc"] (waits for facts)
+polygon / radius | 2.5 -> lengths ["2.5"] (waits for facts)
+polygon / tilt: hinge | label Sides | busy true | gesture true | holding true
+polygon / tilt: hinge | keys_now tab=Drop tilt | copy - | tape -
+polygon / tilt: hinge | after "" takes 0123456789.,-+*/()^÷°
+polygon / tilt: hinge | after "5" takes 0123456789.,-+*/()^÷ x°srdm'"a
+polygon / tilt: hinge | 5 -> raw 5 keep
+polygon / tilt: hinge | -5 -> raw -5 keep
+polygon / tilt: hinge | 5s -> raw 5s keep
+polygon / tilt: hinge | 8 -> raw 8 keep
+polygon / tilt: hinge | 3x -> raw 3x keep
+polygon / tilt: hinge | x3 -> raw x3 keep
+polygon / tilt: hinge | *3 -> raw *3 keep
+polygon / tilt: hinge | /3 -> raw /3 keep
+polygon / tilt: hinge | /2 -> raw /2 keep
+polygon / tilt: hinge | ÷2 -> raw ÷2 keep
+polygon / tilt: hinge | 5,10 -> raw 5,10 keep
+polygon / tilt: hinge | 5, 10 -> raw 5, 10 keep
+polygon / tilt: hinge | 6,30° -> raw 6,30° keep
+polygon / tilt: hinge | 6,30d -> raw 6,30d keep
+polygon / tilt: hinge | 50r -> raw 50r keep
+polygon / tilt: hinge | 1,2,3 -> raw 1,2,3 keep
+polygon / tilt: hinge | [1,2,3] -> raw [1,2,3] keep
+polygon / tilt: hinge | 30deg -> raw 30deg keep
+polygon / tilt: hinge | 30° -> raw 30° keep
+polygon / tilt: hinge | 1'6" -> raw 1'6" keep
+polygon / tilt: hinge | 5 mm -> raw 5 mm keep
+polygon / tilt: hinge | abc -> raw abc keep
+polygon / tilt: hinge | 2.5 -> raw 2.5 keep
+polygon / tilt: angle | label Angle | busy true | gesture true | holding true
+polygon / tilt: angle | keys_now tab=Drop tilt | copy - | tape -
+polygon / tilt: angle | after "" takes 0123456789.,-+*/()^÷°
+polygon / tilt: angle | after "5" takes 0123456789.,-+*/()^÷ x°srdm'"a
+polygon / tilt: angle | 5 -> raw 5 keep
+polygon / tilt: angle | -5 -> raw -5 keep
+polygon / tilt: angle | 5s -> raw 5s keep
+polygon / tilt: angle | 8 -> raw 8 keep
+polygon / tilt: angle | 3x -> raw 3x keep
+polygon / tilt: angle | x3 -> raw x3 keep
+polygon / tilt: angle | *3 -> raw *3 keep
+polygon / tilt: angle | /3 -> raw /3 keep
+polygon / tilt: angle | /2 -> raw /2 keep
+polygon / tilt: angle | ÷2 -> raw ÷2 keep
+polygon / tilt: angle | 5,10 -> raw 5,10 keep
+polygon / tilt: angle | 5, 10 -> raw 5, 10 keep
+polygon / tilt: angle | 6,30° -> raw 6,30° keep
+polygon / tilt: angle | 6,30d -> raw 6,30d keep
+polygon / tilt: angle | 50r -> raw 50r keep
+polygon / tilt: angle | 1,2,3 -> raw 1,2,3 keep
+polygon / tilt: angle | [1,2,3] -> raw [1,2,3] keep
+polygon / tilt: angle | 30deg -> raw 30deg keep
+polygon / tilt: angle | 30° -> raw 30° keep
+polygon / tilt: angle | 1'6" -> raw 1'6" keep
+polygon / tilt: angle | 5 mm -> raw 5 mm keep
+polygon / tilt: angle | abc -> raw abc keep
+polygon / tilt: angle | 2.5 -> raw 2.5 keep
+polygon / tilt: set | label Sides | busy false | gesture true | holding false
+polygon / tilt: set | keys_now tab=Drop tilt | copy - | tape -
+polygon / tilt: set | after "" takes 0123456789
+polygon / tilt: set | after "5" takes 0123456789s
+polygon / tilt: set | 5 -> sides 5 (waits for facts)
+polygon / tilt: set | -5 -> sides -5 (waits for facts)
+polygon / tilt: set | 5s -> sides 5s (waits for facts)
+polygon / tilt: set | 8 -> sides 8 (waits for facts)
+polygon / tilt: set | 3x -> nothing
+polygon / tilt: set | x3 -> nothing
+polygon / tilt: set | *3 -> nothing
+polygon / tilt: set | /3 -> nothing
+polygon / tilt: set | /2 -> nothing
+polygon / tilt: set | ÷2 -> nothing
+polygon / tilt: set | 5,10 -> nothing
+polygon / tilt: set | 5, 10 -> nothing
+polygon / tilt: set | 6,30° -> nothing
+polygon / tilt: set | 6,30d -> nothing
+polygon / tilt: set | 50r -> nothing
+polygon / tilt: set | 1,2,3 -> nothing
+polygon / tilt: set | [1,2,3] -> nothing
+polygon / tilt: set | 30deg -> nothing
+polygon / tilt: set | 30° -> nothing
+polygon / tilt: set | 1'6" -> nothing
+polygon / tilt: set | 5 mm -> nothing
+polygon / tilt: set | abc -> nothing
+polygon / tilt: set | 2.5 -> nothing
+rect / idle | label Dimensions | busy false | gesture false | holding false
+rect / idle | keys_now axes=false, locked=["free", -1], tab=Tilt plane | copy - | tape -
+rect / idle | after "" takes 
+rect / idle | after "5" takes 
+rect / idle | 5 -> lengths ["5"] pair (waits for facts)
+rect / idle | -5 -> lengths ["-5"] pair (waits for facts)
+rect / idle | 5s -> lengths ["5s"] pair (waits for facts)
+rect / idle | 8 -> lengths ["8"] pair (waits for facts)
+rect / idle | 3x -> lengths ["3x"] pair (waits for facts)
+rect / idle | x3 -> lengths ["x3"] pair (waits for facts)
+rect / idle | *3 -> lengths ["*3"] pair (waits for facts)
+rect / idle | /3 -> lengths ["/3"] pair (waits for facts)
+rect / idle | /2 -> lengths ["/2"] pair (waits for facts)
+rect / idle | ÷2 -> lengths ["÷2"] pair (waits for facts)
+rect / idle | 5,10 -> lengths ["5","10"] pair (waits for facts)
+rect / idle | 5, 10 -> lengths ["5"," 10"] pair (waits for facts)
+rect / idle | 6,30° -> lengths ["6","30°"] pair (waits for facts)
+rect / idle | 6,30d -> lengths ["6","30d"] pair (waits for facts)
+rect / idle | 50r -> lengths ["50r"] pair (waits for facts)
+rect / idle | 1,2,3 -> lengths ["1","2","3"] pair (waits for facts)
+rect / idle | [1,2,3] -> lengths ["[1","2","3]"] pair (waits for facts)
+rect / idle | 30deg -> lengths ["30deg"] pair (waits for facts)
+rect / idle | 30° -> lengths ["30°"] pair (waits for facts)
+rect / idle | 1'6" -> lengths ["1'6\""] pair (waits for facts)
+rect / idle | 5 mm -> lengths ["5 mm"] pair (waits for facts)
+rect / idle | abc -> lengths ["abc"] pair (waits for facts)
+rect / idle | 2.5 -> lengths ["2.5"] pair (waits for facts)
+rect / just made | label Dimensions | busy false | gesture false | holding false
+rect / just made | keys_now axes=false, locked=["free", -1], tab=Tilt plane | copy - | tape -
+rect / just made | after "" takes 0123456789.-
+rect / just made | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+rect / just made | 5 -> lengths ["5"] pair (waits for facts)
+rect / just made | -5 -> lengths ["-5"] pair (waits for facts)
+rect / just made | 5s -> lengths ["5s"] pair (waits for facts)
+rect / just made | 8 -> lengths ["8"] pair (waits for facts)
+rect / just made | 3x -> lengths ["3x"] pair (waits for facts)
+rect / just made | x3 -> lengths ["x3"] pair (waits for facts)
+rect / just made | *3 -> lengths ["*3"] pair (waits for facts)
+rect / just made | /3 -> lengths ["/3"] pair (waits for facts)
+rect / just made | /2 -> lengths ["/2"] pair (waits for facts)
+rect / just made | ÷2 -> lengths ["÷2"] pair (waits for facts)
+rect / just made | 5,10 -> lengths ["5","10"] pair (waits for facts)
+rect / just made | 5, 10 -> lengths ["5"," 10"] pair (waits for facts)
+rect / just made | 6,30° -> lengths ["6","30°"] pair (waits for facts)
+rect / just made | 6,30d -> lengths ["6","30d"] pair (waits for facts)
+rect / just made | 50r -> lengths ["50r"] pair (waits for facts)
+rect / just made | 1,2,3 -> lengths ["1","2","3"] pair (waits for facts)
+rect / just made | [1,2,3] -> lengths ["[1","2","3]"] pair (waits for facts)
+rect / just made | 30deg -> lengths ["30deg"] pair (waits for facts)
+rect / just made | 30° -> lengths ["30°"] pair (waits for facts)
+rect / just made | 1'6" -> lengths ["1'6\""] pair (waits for facts)
+rect / just made | 5 mm -> lengths ["5 mm"] pair (waits for facts)
+rect / just made | abc -> lengths ["abc"] pair (waits for facts)
+rect / just made | 2.5 -> lengths ["2.5"] pair (waits for facts)
+rect / width | label Dimensions | busy true | gesture true | holding true
+rect / width | keys_now axes=true, locked=["free", -1], tab= | copy - | tape -
+rect / width | after "" takes 0123456789.,-+*/()^÷
+rect / width | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+rect / width | 5 -> lengths ["5"] pair (waits for facts)
+rect / width | -5 -> lengths ["-5"] pair (waits for facts)
+rect / width | 5s -> lengths ["5s"] pair (waits for facts)
+rect / width | 8 -> lengths ["8"] pair (waits for facts)
+rect / width | 3x -> lengths ["3x"] pair (waits for facts)
+rect / width | x3 -> lengths ["x3"] pair (waits for facts)
+rect / width | *3 -> lengths ["*3"] pair (waits for facts)
+rect / width | /3 -> lengths ["/3"] pair (waits for facts)
+rect / width | /2 -> lengths ["/2"] pair (waits for facts)
+rect / width | ÷2 -> lengths ["÷2"] pair (waits for facts)
+rect / width | 5,10 -> lengths ["5","10"] pair (waits for facts)
+rect / width | 5, 10 -> lengths ["5"," 10"] pair (waits for facts)
+rect / width | 6,30° -> lengths ["6","30°"] pair (waits for facts)
+rect / width | 6,30d -> lengths ["6","30d"] pair (waits for facts)
+rect / width | 50r -> lengths ["50r"] pair (waits for facts)
+rect / width | 1,2,3 -> lengths ["1","2","3"] pair (waits for facts)
+rect / width | [1,2,3] -> lengths ["[1","2","3]"] pair (waits for facts)
+rect / width | 30deg -> lengths ["30deg"] pair (waits for facts)
+rect / width | 30° -> lengths ["30°"] pair (waits for facts)
+rect / width | 1'6" -> lengths ["1'6\""] pair (waits for facts)
+rect / width | 5 mm -> lengths ["5 mm"] pair (waits for facts)
+rect / width | abc -> lengths ["abc"] pair (waits for facts)
+rect / width | 2.5 -> lengths ["2.5"] pair (waits for facts)
+rect / rotated: edge | label Length | busy true | gesture true | holding true
+rect / rotated: edge | keys_now axes=true, locked=["free", -1], tab= | copy - | tape -
+rect / rotated: edge | after "" takes 0123456789.,-+*/()^÷
+rect / rotated: edge | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+rect / rotated: edge | 5 -> lengths ["5"] (waits for facts)
+rect / rotated: edge | -5 -> lengths ["-5"] (waits for facts)
+rect / rotated: edge | 5s -> lengths ["5s"] (waits for facts)
+rect / rotated: edge | 8 -> lengths ["8"] (waits for facts)
+rect / rotated: edge | 3x -> lengths ["3x"] (waits for facts)
+rect / rotated: edge | x3 -> lengths ["x3"] (waits for facts)
+rect / rotated: edge | *3 -> lengths ["*3"] (waits for facts)
+rect / rotated: edge | /3 -> lengths ["/3"] (waits for facts)
+rect / rotated: edge | /2 -> lengths ["/2"] (waits for facts)
+rect / rotated: edge | ÷2 -> lengths ["÷2"] (waits for facts)
+rect / rotated: edge | 5,10 -> lengths ["5,10"] (waits for facts)
+rect / rotated: edge | 5, 10 -> lengths ["5, 10"] (waits for facts)
+rect / rotated: edge | 6,30° -> lengths ["6,30°"] (waits for facts)
+rect / rotated: edge | 6,30d -> lengths ["6,30d"] (waits for facts)
+rect / rotated: edge | 50r -> lengths ["50r"] (waits for facts)
+rect / rotated: edge | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+rect / rotated: edge | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+rect / rotated: edge | 30deg -> lengths ["30deg"] (waits for facts)
+rect / rotated: edge | 30° -> lengths ["30°"] (waits for facts)
+rect / rotated: edge | 1'6" -> lengths ["1'6\""] (waits for facts)
+rect / rotated: edge | 5 mm -> lengths ["5 mm"] (waits for facts)
+rect / rotated: edge | abc -> lengths ["abc"] (waits for facts)
+rect / rotated: edge | 2.5 -> lengths ["2.5"] (waits for facts)
+rect / rotated: width | label Width | busy true | gesture true | holding true
+rect / rotated: width | keys_now axes=false, locked=["free", -1], tab= | copy - | tape -
+rect / rotated: width | after "" takes 0123456789.,-+*/()^÷
+rect / rotated: width | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+rect / rotated: width | 5 -> lengths ["5"] (waits for facts)
+rect / rotated: width | -5 -> lengths ["-5"] (waits for facts)
+rect / rotated: width | 5s -> lengths ["5s"] (waits for facts)
+rect / rotated: width | 8 -> lengths ["8"] (waits for facts)
+rect / rotated: width | 3x -> lengths ["3x"] (waits for facts)
+rect / rotated: width | x3 -> lengths ["x3"] (waits for facts)
+rect / rotated: width | *3 -> lengths ["*3"] (waits for facts)
+rect / rotated: width | /3 -> lengths ["/3"] (waits for facts)
+rect / rotated: width | /2 -> lengths ["/2"] (waits for facts)
+rect / rotated: width | ÷2 -> lengths ["÷2"] (waits for facts)
+rect / rotated: width | 5,10 -> lengths ["5","10"] pair (waits for facts)
+rect / rotated: width | 5, 10 -> lengths ["5"," 10"] pair (waits for facts)
+rect / rotated: width | 6,30° -> lengths ["6","30°"] pair (waits for facts)
+rect / rotated: width | 6,30d -> lengths ["6","30d"] pair (waits for facts)
+rect / rotated: width | 50r -> lengths ["50r"] (waits for facts)
+rect / rotated: width | 1,2,3 -> lengths ["1","2","3"] pair (waits for facts)
+rect / rotated: width | [1,2,3] -> lengths ["[1","2","3]"] pair (waits for facts)
+rect / rotated: width | 30deg -> lengths ["30deg"] (waits for facts)
+rect / rotated: width | 30° -> lengths ["30°"] (waits for facts)
+rect / rotated: width | 1'6" -> lengths ["1'6\""] (waits for facts)
+rect / rotated: width | 5 mm -> lengths ["5 mm"] (waits for facts)
+rect / rotated: width | abc -> lengths ["abc"] (waits for facts)
+rect / rotated: width | 2.5 -> lengths ["2.5"] (waits for facts)
+rect / rotated: idle | label Dimensions | busy false | gesture false | holding false
+rect / rotated: idle | keys_now axes=false, locked=["free", -1], tab=Tilt plane | copy - | tape -
+rect / rotated: idle | after "" takes 
+rect / rotated: idle | after "5" takes 
+rect / rotated: idle | 5 -> lengths ["5"] pair (waits for facts)
+rect / rotated: idle | -5 -> lengths ["-5"] pair (waits for facts)
+rect / rotated: idle | 5s -> lengths ["5s"] pair (waits for facts)
+rect / rotated: idle | 8 -> lengths ["8"] pair (waits for facts)
+rect / rotated: idle | 3x -> lengths ["3x"] pair (waits for facts)
+rect / rotated: idle | x3 -> lengths ["x3"] pair (waits for facts)
+rect / rotated: idle | *3 -> lengths ["*3"] pair (waits for facts)
+rect / rotated: idle | /3 -> lengths ["/3"] pair (waits for facts)
+rect / rotated: idle | /2 -> lengths ["/2"] pair (waits for facts)
+rect / rotated: idle | ÷2 -> lengths ["÷2"] pair (waits for facts)
+rect / rotated: idle | 5,10 -> lengths ["5","10"] pair (waits for facts)
+rect / rotated: idle | 5, 10 -> lengths ["5"," 10"] pair (waits for facts)
+rect / rotated: idle | 6,30° -> lengths ["6","30°"] pair (waits for facts)
+rect / rotated: idle | 6,30d -> lengths ["6","30d"] pair (waits for facts)
+rect / rotated: idle | 50r -> lengths ["50r"] pair (waits for facts)
+rect / rotated: idle | 1,2,3 -> lengths ["1","2","3"] pair (waits for facts)
+rect / rotated: idle | [1,2,3] -> lengths ["[1","2","3]"] pair (waits for facts)
+rect / rotated: idle | 30deg -> lengths ["30deg"] pair (waits for facts)
+rect / rotated: idle | 30° -> lengths ["30°"] pair (waits for facts)
+rect / rotated: idle | 1'6" -> lengths ["1'6\""] pair (waits for facts)
+rect / rotated: idle | 5 mm -> lengths ["5 mm"] pair (waits for facts)
+rect / rotated: idle | abc -> lengths ["abc"] pair (waits for facts)
+rect / rotated: idle | 2.5 -> lengths ["2.5"] pair (waits for facts)
+rect / tilt: angle | label Angle | busy true | gesture true | holding true
+rect / tilt: angle | keys_now axes=false, locked=["free", -1], tab=Drop tilt | copy - | tape -
+rect / tilt: angle | after "" takes 0123456789.,-+*/()^÷°
+rect / tilt: angle | after "5" takes 0123456789.,-+*/()^÷ x°srdm'"a
+rect / tilt: angle | 5 -> raw 5 keep
+rect / tilt: angle | -5 -> raw -5 keep
+rect / tilt: angle | 5s -> raw 5s keep
+rect / tilt: angle | 8 -> raw 8 keep
+rect / tilt: angle | 3x -> raw 3x keep
+rect / tilt: angle | x3 -> raw x3 keep
+rect / tilt: angle | *3 -> raw *3 keep
+rect / tilt: angle | /3 -> raw /3 keep
+rect / tilt: angle | /2 -> raw /2 keep
+rect / tilt: angle | ÷2 -> raw ÷2 keep
+rect / tilt: angle | 5,10 -> raw 5,10 keep
+rect / tilt: angle | 5, 10 -> raw 5, 10 keep
+rect / tilt: angle | 6,30° -> raw 6,30° keep
+rect / tilt: angle | 6,30d -> raw 6,30d keep
+rect / tilt: angle | 50r -> raw 50r keep
+rect / tilt: angle | 1,2,3 -> raw 1,2,3 keep
+rect / tilt: angle | [1,2,3] -> raw [1,2,3] keep
+rect / tilt: angle | 30deg -> raw 30deg keep
+rect / tilt: angle | 30° -> raw 30° keep
+rect / tilt: angle | 1'6" -> raw 1'6" keep
+rect / tilt: angle | 5 mm -> raw 5 mm keep
+rect / tilt: angle | abc -> raw abc keep
+rect / tilt: angle | 2.5 -> raw 2.5 keep
+rect / plane locked | label Dimensions | busy false | gesture true | holding false
+rect / plane locked | keys_now axes=false, locked=["plane", 2], tab=Tilt plane | copy - | tape -
+rect / plane locked | after "" takes 
+rect / plane locked | after "5" takes 
+rect / plane locked | 5 -> lengths ["5"] pair (waits for facts)
+rect / plane locked | -5 -> lengths ["-5"] pair (waits for facts)
+rect / plane locked | 5s -> lengths ["5s"] pair (waits for facts)
+rect / plane locked | 8 -> lengths ["8"] pair (waits for facts)
+rect / plane locked | 3x -> lengths ["3x"] pair (waits for facts)
+rect / plane locked | x3 -> lengths ["x3"] pair (waits for facts)
+rect / plane locked | *3 -> lengths ["*3"] pair (waits for facts)
+rect / plane locked | /3 -> lengths ["/3"] pair (waits for facts)
+rect / plane locked | /2 -> lengths ["/2"] pair (waits for facts)
+rect / plane locked | ÷2 -> lengths ["÷2"] pair (waits for facts)
+rect / plane locked | 5,10 -> lengths ["5","10"] pair (waits for facts)
+rect / plane locked | 5, 10 -> lengths ["5"," 10"] pair (waits for facts)
+rect / plane locked | 6,30° -> lengths ["6","30°"] pair (waits for facts)
+rect / plane locked | 6,30d -> lengths ["6","30d"] pair (waits for facts)
+rect / plane locked | 50r -> lengths ["50r"] pair (waits for facts)
+rect / plane locked | 1,2,3 -> lengths ["1","2","3"] pair (waits for facts)
+rect / plane locked | [1,2,3] -> lengths ["[1","2","3]"] pair (waits for facts)
+rect / plane locked | 30deg -> lengths ["30deg"] pair (waits for facts)
+rect / plane locked | 30° -> lengths ["30°"] pair (waits for facts)
+rect / plane locked | 1'6" -> lengths ["1'6\""] pair (waits for facts)
+rect / plane locked | 5 mm -> lengths ["5 mm"] pair (waits for facts)
+rect / plane locked | abc -> lengths ["abc"] pair (waits for facts)
+rect / plane locked | 2.5 -> lengths ["2.5"] pair (waits for facts)
+line / idle | label Length | busy false | gesture false | holding false
+line / idle | keys_now axes=false, tab=Tilt plane | copy - | tape -
+line / idle | after "" takes 
+line / idle | after "5" takes 
+line / idle | 5 -> lengths ["5"] (waits for facts)
+line / idle | -5 -> lengths ["-5"] (waits for facts)
+line / idle | 5s -> lengths ["5s"] (waits for facts)
+line / idle | 8 -> lengths ["8"] (waits for facts)
+line / idle | 3x -> lengths ["3x"] (waits for facts)
+line / idle | x3 -> lengths ["x3"] (waits for facts)
+line / idle | *3 -> lengths ["*3"] (waits for facts)
+line / idle | /3 -> lengths ["/3"] (waits for facts)
+line / idle | /2 -> lengths ["/2"] (waits for facts)
+line / idle | ÷2 -> lengths ["÷2"] (waits for facts)
+line / idle | 5,10 -> lengths ["5,10"] (waits for facts)
+line / idle | 5, 10 -> lengths ["5, 10"] (waits for facts)
+line / idle | 6,30° -> lengths ["6,30°"] (waits for facts)
+line / idle | 6,30d -> lengths ["6,30d"] (waits for facts)
+line / idle | 50r -> lengths ["50r"] (waits for facts)
+line / idle | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+line / idle | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+line / idle | 30deg -> lengths ["30deg"] (waits for facts)
+line / idle | 30° -> lengths ["30°"] (waits for facts)
+line / idle | 1'6" -> lengths ["1'6\""] (waits for facts)
+line / idle | 5 mm -> lengths ["5 mm"] (waits for facts)
+line / idle | abc -> lengths ["abc"] (waits for facts)
+line / idle | 2.5 -> lengths ["2.5"] (waits for facts)
+line / just made | label Length | busy false | gesture false | holding false
+line / just made | keys_now axes=false, tab=Tilt plane | copy - | tape -
+line / just made | after "" takes 0123456789.-
+line / just made | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+line / just made | 5 -> lengths ["5"] (waits for facts)
+line / just made | -5 -> lengths ["-5"] (waits for facts)
+line / just made | 5s -> lengths ["5s"] (waits for facts)
+line / just made | 8 -> lengths ["8"] (waits for facts)
+line / just made | 3x -> lengths ["3x"] (waits for facts)
+line / just made | x3 -> lengths ["x3"] (waits for facts)
+line / just made | *3 -> lengths ["*3"] (waits for facts)
+line / just made | /3 -> lengths ["/3"] (waits for facts)
+line / just made | /2 -> lengths ["/2"] (waits for facts)
+line / just made | ÷2 -> lengths ["÷2"] (waits for facts)
+line / just made | 5,10 -> lengths ["5,10"] (waits for facts)
+line / just made | 5, 10 -> lengths ["5, 10"] (waits for facts)
+line / just made | 6,30° -> lengths ["6,30°"] (waits for facts)
+line / just made | 6,30d -> lengths ["6,30d"] (waits for facts)
+line / just made | 50r -> lengths ["50r"] (waits for facts)
+line / just made | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+line / just made | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+line / just made | 30deg -> lengths ["30deg"] (waits for facts)
+line / just made | 30° -> lengths ["30°"] (waits for facts)
+line / just made | 1'6" -> lengths ["1'6\""] (waits for facts)
+line / just made | 5 mm -> lengths ["5 mm"] (waits for facts)
+line / just made | abc -> lengths ["abc"] (waits for facts)
+line / just made | 2.5 -> lengths ["2.5"] (waits for facts)
+line / drawing | label Length | busy true | gesture true | holding true
+line / drawing | keys_now axes=true, tab= | copy - | tape -
+line / drawing | after "" takes 0123456789.,-+*/()^÷
+line / drawing | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+line / drawing | 5 -> lengths ["5"] (waits for facts)
+line / drawing | -5 -> lengths ["-5"] (waits for facts)
+line / drawing | 5s -> lengths ["5s"] (waits for facts)
+line / drawing | 8 -> lengths ["8"] (waits for facts)
+line / drawing | 3x -> lengths ["3x"] (waits for facts)
+line / drawing | x3 -> lengths ["x3"] (waits for facts)
+line / drawing | *3 -> lengths ["*3"] (waits for facts)
+line / drawing | /3 -> lengths ["/3"] (waits for facts)
+line / drawing | /2 -> lengths ["/2"] (waits for facts)
+line / drawing | ÷2 -> lengths ["÷2"] (waits for facts)
+line / drawing | 5,10 -> lengths ["5,10"] (waits for facts)
+line / drawing | 5, 10 -> lengths ["5, 10"] (waits for facts)
+line / drawing | 6,30° -> lengths ["6,30°"] (waits for facts)
+line / drawing | 6,30d -> lengths ["6,30d"] (waits for facts)
+line / drawing | 50r -> lengths ["50r"] (waits for facts)
+line / drawing | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+line / drawing | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+line / drawing | 30deg -> lengths ["30deg"] (waits for facts)
+line / drawing | 30° -> lengths ["30°"] (waits for facts)
+line / drawing | 1'6" -> lengths ["1'6\""] (waits for facts)
+line / drawing | 5 mm -> lengths ["5 mm"] (waits for facts)
+line / drawing | abc -> lengths ["abc"] (waits for facts)
+line / drawing | 2.5 -> lengths ["2.5"] (waits for facts)
+line / tilt: angle | label Angle | busy true | gesture true | holding true
+line / tilt: angle | keys_now axes=false, tab=Drop tilt | copy - | tape -
+line / tilt: angle | after "" takes 0123456789.,-+*/()^÷°
+line / tilt: angle | after "5" takes 0123456789.,-+*/()^÷ x°srdm'"a
+line / tilt: angle | 5 -> raw 5 keep
+line / tilt: angle | -5 -> raw -5 keep
+line / tilt: angle | 5s -> raw 5s keep
+line / tilt: angle | 8 -> raw 8 keep
+line / tilt: angle | 3x -> raw 3x keep
+line / tilt: angle | x3 -> raw x3 keep
+line / tilt: angle | *3 -> raw *3 keep
+line / tilt: angle | /3 -> raw /3 keep
+line / tilt: angle | /2 -> raw /2 keep
+line / tilt: angle | ÷2 -> raw ÷2 keep
+line / tilt: angle | 5,10 -> raw 5,10 keep
+line / tilt: angle | 5, 10 -> raw 5, 10 keep
+line / tilt: angle | 6,30° -> raw 6,30° keep
+line / tilt: angle | 6,30d -> raw 6,30d keep
+line / tilt: angle | 50r -> raw 50r keep
+line / tilt: angle | 1,2,3 -> raw 1,2,3 keep
+line / tilt: angle | [1,2,3] -> raw [1,2,3] keep
+line / tilt: angle | 30deg -> raw 30deg keep
+line / tilt: angle | 30° -> raw 30° keep
+line / tilt: angle | 1'6" -> raw 1'6" keep
+line / tilt: angle | 5 mm -> raw 5 mm keep
+line / tilt: angle | abc -> raw abc keep
+line / tilt: angle | 2.5 -> raw 2.5 keep
+line / curve | label Length | busy true | gesture true | holding true
+line / curve | keys_now axes=false, tab= | copy - | tape -
+line / curve | after "" takes 0123456789.,-+*/()^÷
+line / curve | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+line / curve | 5 -> lengths ["5"] (waits for facts)
+line / curve | -5 -> lengths ["-5"] (waits for facts)
+line / curve | 5s -> lengths ["5s"] (waits for facts)
+line / curve | 8 -> lengths ["8"] (waits for facts)
+line / curve | 3x -> lengths ["3x"] (waits for facts)
+line / curve | x3 -> lengths ["x3"] (waits for facts)
+line / curve | *3 -> lengths ["*3"] (waits for facts)
+line / curve | /3 -> lengths ["/3"] (waits for facts)
+line / curve | /2 -> lengths ["/2"] (waits for facts)
+line / curve | ÷2 -> lengths ["÷2"] (waits for facts)
+line / curve | 5,10 -> lengths ["5,10"] (waits for facts)
+line / curve | 5, 10 -> lengths ["5, 10"] (waits for facts)
+line / curve | 6,30° -> lengths ["6,30°"] (waits for facts)
+line / curve | 6,30d -> lengths ["6,30d"] (waits for facts)
+line / curve | 50r -> lengths ["50r"] (waits for facts)
+line / curve | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+line / curve | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+line / curve | 30deg -> lengths ["30deg"] (waits for facts)
+line / curve | 30° -> lengths ["30°"] (waits for facts)
+line / curve | 1'6" -> lengths ["1'6\""] (waits for facts)
+line / curve | 5 mm -> lengths ["5 mm"] (waits for facts)
+line / curve | abc -> lengths ["abc"] (waits for facts)
+line / curve | 2.5 -> lengths ["2.5"] (waits for facts)
+arc / idle | label Length | busy false | gesture false | holding false
+arc / idle | keys_now axes=false | copy - | tape -
+arc / idle | after "" takes 
+arc / idle | after "5" takes 
+arc / idle | 5 -> lengths ["5"] (waits for facts)
+arc / idle | -5 -> lengths ["-5"] (waits for facts)
+arc / idle | 5s -> lengths ["5s"] (waits for facts)
+arc / idle | 8 -> lengths ["8"] (waits for facts)
+arc / idle | 3x -> lengths ["3x"] (waits for facts)
+arc / idle | x3 -> lengths ["x3"] (waits for facts)
+arc / idle | *3 -> lengths ["*3"] (waits for facts)
+arc / idle | /3 -> lengths ["/3"] (waits for facts)
+arc / idle | /2 -> lengths ["/2"] (waits for facts)
+arc / idle | ÷2 -> lengths ["÷2"] (waits for facts)
+arc / idle | 5,10 -> lengths ["5,10"] (waits for facts)
+arc / idle | 5, 10 -> lengths ["5, 10"] (waits for facts)
+arc / idle | 6,30° -> lengths ["6,30°"] (waits for facts)
+arc / idle | 6,30d -> lengths ["6,30d"] (waits for facts)
+arc / idle | 50r -> lengths ["50r"] (waits for facts)
+arc / idle | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+arc / idle | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+arc / idle | 30deg -> lengths ["30deg"] (waits for facts)
+arc / idle | 30° -> lengths ["30°"] (waits for facts)
+arc / idle | 1'6" -> lengths ["1'6\""] (waits for facts)
+arc / idle | 5 mm -> lengths ["5 mm"] (waits for facts)
+arc / idle | abc -> lengths ["abc"] (waits for facts)
+arc / idle | 2.5 -> lengths ["2.5"] (waits for facts)
+arc / chord | label Length | busy true | gesture true | holding true
+arc / chord | keys_now axes=true | copy - | tape -
+arc / chord | after "" takes 0123456789.,-+*/()^÷
+arc / chord | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+arc / chord | 5 -> lengths ["5"] (waits for facts)
+arc / chord | -5 -> lengths ["-5"] (waits for facts)
+arc / chord | 5s -> lengths ["5s"] (waits for facts)
+arc / chord | 8 -> lengths ["8"] (waits for facts)
+arc / chord | 3x -> lengths ["3x"] (waits for facts)
+arc / chord | x3 -> lengths ["x3"] (waits for facts)
+arc / chord | *3 -> lengths ["*3"] (waits for facts)
+arc / chord | /3 -> lengths ["/3"] (waits for facts)
+arc / chord | /2 -> lengths ["/2"] (waits for facts)
+arc / chord | ÷2 -> lengths ["÷2"] (waits for facts)
+arc / chord | 5,10 -> lengths ["5,10"] (waits for facts)
+arc / chord | 5, 10 -> lengths ["5, 10"] (waits for facts)
+arc / chord | 6,30° -> lengths ["6,30°"] (waits for facts)
+arc / chord | 6,30d -> lengths ["6,30d"] (waits for facts)
+arc / chord | 50r -> lengths ["50r"] (waits for facts)
+arc / chord | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+arc / chord | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+arc / chord | 30deg -> lengths ["30deg"] (waits for facts)
+arc / chord | 30° -> lengths ["30°"] (waits for facts)
+arc / chord | 1'6" -> lengths ["1'6\""] (waits for facts)
+arc / chord | 5 mm -> lengths ["5 mm"] (waits for facts)
+arc / chord | abc -> lengths ["abc"] (waits for facts)
+arc / chord | 2.5 -> lengths ["2.5"] (waits for facts)
+arc / bulge | label Bulge | busy true | gesture true | holding true
+arc / bulge | keys_now axes=false | copy - | tape -
+arc / bulge | after "" takes 0123456789.,-+*/()^÷
+arc / bulge | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+arc / bulge | 5 -> lengths ["5"] (waits for facts)
+arc / bulge | -5 -> lengths ["-5"] (waits for facts)
+arc / bulge | 5s -> lengths ["5s"] (waits for facts)
+arc / bulge | 8 -> lengths ["8"] (waits for facts)
+arc / bulge | 3x -> lengths ["3x"] (waits for facts)
+arc / bulge | x3 -> lengths ["x3"] (waits for facts)
+arc / bulge | *3 -> lengths ["*3"] (waits for facts)
+arc / bulge | /3 -> lengths ["/3"] (waits for facts)
+arc / bulge | /2 -> lengths ["/2"] (waits for facts)
+arc / bulge | ÷2 -> lengths ["÷2"] (waits for facts)
+arc / bulge | 5,10 -> lengths ["5,10"] (waits for facts)
+arc / bulge | 5, 10 -> lengths ["5, 10"] (waits for facts)
+arc / bulge | 6,30° -> lengths ["6,30°"] (waits for facts)
+arc / bulge | 6,30d -> lengths ["6,30d"] (waits for facts)
+arc / bulge | 50r -> lengths ["50"] suffix r (waits for facts)
+arc / bulge | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+arc / bulge | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+arc / bulge | 30deg -> lengths ["30deg"] (waits for facts)
+arc / bulge | 30° -> lengths ["30°"] (waits for facts)
+arc / bulge | 1'6" -> lengths ["1'6\""] (waits for facts)
+arc / bulge | 5 mm -> lengths ["5 mm"] (waits for facts)
+arc / bulge | abc -> lengths ["abc"] (waits for facts)
+arc / bulge | 2.5 -> lengths ["2.5"] (waits for facts)
+arc / centre: start | label Radius | busy true | gesture true | holding true
+arc / centre: start | keys_now axes=false | copy - | tape -
+arc / centre: start | after "" takes 0123456789.,-+*/()^÷
+arc / centre: start | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+arc / centre: start | 5 -> lengths ["5"] (waits for facts)
+arc / centre: start | -5 -> lengths ["-5"] (waits for facts)
+arc / centre: start | 5s -> lengths ["5s"] (waits for facts)
+arc / centre: start | 8 -> lengths ["8"] (waits for facts)
+arc / centre: start | 3x -> lengths ["3x"] (waits for facts)
+arc / centre: start | x3 -> lengths ["x3"] (waits for facts)
+arc / centre: start | *3 -> lengths ["*3"] (waits for facts)
+arc / centre: start | /3 -> lengths ["/3"] (waits for facts)
+arc / centre: start | /2 -> lengths ["/2"] (waits for facts)
+arc / centre: start | ÷2 -> lengths ["÷2"] (waits for facts)
+arc / centre: start | 5,10 -> lengths ["5,10"] (waits for facts)
+arc / centre: start | 5, 10 -> lengths ["5, 10"] (waits for facts)
+arc / centre: start | 6,30° -> lengths ["6,30°"] (waits for facts)
+arc / centre: start | 6,30d -> lengths ["6,30d"] (waits for facts)
+arc / centre: start | 50r -> lengths ["50r"] (waits for facts)
+arc / centre: start | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+arc / centre: start | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+arc / centre: start | 30deg -> lengths ["30deg"] (waits for facts)
+arc / centre: start | 30° -> lengths ["30°"] (waits for facts)
+arc / centre: start | 1'6" -> lengths ["1'6\""] (waits for facts)
+arc / centre: start | 5 mm -> lengths ["5 mm"] (waits for facts)
+arc / centre: start | abc -> lengths ["abc"] (waits for facts)
+arc / centre: start | 2.5 -> lengths ["2.5"] (waits for facts)
+arc / centre: sweep | label Angle | busy true | gesture true | holding true
+arc / centre: sweep | keys_now axes=false | copy - | tape -
+arc / centre: sweep | after "" takes 0123456789.,-+*/()^÷
+arc / centre: sweep | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+arc / centre: sweep | 5 -> raw 5 keep
+arc / centre: sweep | -5 -> raw -5 keep
+arc / centre: sweep | 5s -> raw 5s keep
+arc / centre: sweep | 8 -> raw 8 keep
+arc / centre: sweep | 3x -> raw 3x keep
+arc / centre: sweep | x3 -> raw x3 keep
+arc / centre: sweep | *3 -> raw *3 keep
+arc / centre: sweep | /3 -> raw /3 keep
+arc / centre: sweep | /2 -> raw /2 keep
+arc / centre: sweep | ÷2 -> raw ÷2 keep
+arc / centre: sweep | 5,10 -> raw 5,10 keep
+arc / centre: sweep | 5, 10 -> raw 5, 10 keep
+arc / centre: sweep | 6,30° -> raw 6,30° keep
+arc / centre: sweep | 6,30d -> raw 6,30d keep
+arc / centre: sweep | 50r -> raw 50r keep
+arc / centre: sweep | 1,2,3 -> raw 1,2,3 keep
+arc / centre: sweep | [1,2,3] -> raw [1,2,3] keep
+arc / centre: sweep | 30deg -> raw 30deg keep
+arc / centre: sweep | 30° -> raw 30° keep
+arc / centre: sweep | 1'6" -> raw 1'6" keep
+arc / centre: sweep | 5 mm -> raw 5 mm keep
+arc / centre: sweep | abc -> raw abc keep
+arc / centre: sweep | 2.5 -> raw 2.5 keep
+push / idle | label Distance | busy false | gesture false | holding false
+push / idle | keys_now again=false, axes=false, option=Join, tab=, tape=false | copy - | tape false
+push / idle | after "" takes /÷
+push / idle | after "5" takes 
+push / idle | 5 -> lengths ["5"] (waits for facts)
+push / idle | -5 -> lengths ["-5"] (waits for facts)
+push / idle | 5s -> lengths ["5s"] (waits for facts)
+push / idle | 8 -> lengths ["8"] (waits for facts)
+push / idle | 3x -> lengths ["3x"] (waits for facts)
+push / idle | x3 -> lengths ["x3"] (waits for facts)
+push / idle | *3 -> lengths ["*3"] (waits for facts)
+push / idle | /3 -> count /3 keep
+push / idle | /2 -> count /2 keep
+push / idle | ÷2 -> count ÷2 keep
+push / idle | 5,10 -> lengths ["5,10"] (waits for facts)
+push / idle | 5, 10 -> lengths ["5, 10"] (waits for facts)
+push / idle | 6,30° -> lengths ["6,30°"] (waits for facts)
+push / idle | 6,30d -> lengths ["6,30d"] (waits for facts)
+push / idle | 50r -> lengths ["50r"] (waits for facts)
+push / idle | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+push / idle | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+push / idle | 30deg -> lengths ["30deg"] (waits for facts)
+push / idle | 30° -> lengths ["30°"] (waits for facts)
+push / idle | 1'6" -> lengths ["1'6\""] (waits for facts)
+push / idle | 5 mm -> lengths ["5 mm"] (waits for facts)
+push / idle | abc -> lengths ["abc"] (waits for facts)
+push / idle | 2.5 -> lengths ["2.5"] (waits for facts)
+push / pulling | label Distance | busy true | gesture true | holding true
+push / pulling | keys_now again=false, axes=false, option=, tab=, tape=true | copy - | tape true
+push / pulling | after "" takes 0123456789.,-+*/()^÷
+push / pulling | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+push / pulling | 5 -> lengths ["5"] (waits for facts)
+push / pulling | -5 -> lengths ["-5"] (waits for facts)
+push / pulling | 5s -> lengths ["5s"] (waits for facts)
+push / pulling | 8 -> lengths ["8"] (waits for facts)
+push / pulling | 3x -> lengths ["3x"] (waits for facts)
+push / pulling | x3 -> lengths ["x3"] (waits for facts)
+push / pulling | *3 -> lengths ["*3"] (waits for facts)
+push / pulling | /3 -> count /3 keep
+push / pulling | /2 -> count /2 keep
+push / pulling | ÷2 -> count ÷2 keep
+push / pulling | 5,10 -> lengths ["5,10"] (waits for facts)
+push / pulling | 5, 10 -> lengths ["5, 10"] (waits for facts)
+push / pulling | 6,30° -> lengths ["6,30°"] (waits for facts)
+push / pulling | 6,30d -> lengths ["6,30d"] (waits for facts)
+push / pulling | 50r -> lengths ["50r"] (waits for facts)
+push / pulling | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+push / pulling | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+push / pulling | 30deg -> lengths ["30deg"] (waits for facts)
+push / pulling | 30° -> lengths ["30°"] (waits for facts)
+push / pulling | 1'6" -> lengths ["1'6\""] (waits for facts)
+push / pulling | 5 mm -> lengths ["5 mm"] (waits for facts)
+push / pulling | abc -> lengths ["abc"] (waits for facts)
+push / pulling | 2.5 -> lengths ["2.5"] (waits for facts)
+push / just pulled | label Distance | busy false | gesture false | holding false
+push / just pulled | keys_now again=false, axes=false, option=Join, tab=, tape=false | copy - | tape false
+push / just pulled | after "" takes 0123456789.-/÷
+push / just pulled | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+push / just pulled | 5 -> lengths ["5"] (waits for facts)
+push / just pulled | -5 -> lengths ["-5"] (waits for facts)
+push / just pulled | 5s -> lengths ["5s"] (waits for facts)
+push / just pulled | 8 -> lengths ["8"] (waits for facts)
+push / just pulled | 3x -> lengths ["3x"] (waits for facts)
+push / just pulled | x3 -> lengths ["x3"] (waits for facts)
+push / just pulled | *3 -> lengths ["*3"] (waits for facts)
+push / just pulled | /3 -> count /3 keep
+push / just pulled | /2 -> count /2 keep
+push / just pulled | ÷2 -> count ÷2 keep
+push / just pulled | 5,10 -> lengths ["5,10"] (waits for facts)
+push / just pulled | 5, 10 -> lengths ["5, 10"] (waits for facts)
+push / just pulled | 6,30° -> lengths ["6,30°"] (waits for facts)
+push / just pulled | 6,30d -> lengths ["6,30d"] (waits for facts)
+push / just pulled | 50r -> lengths ["50r"] (waits for facts)
+push / just pulled | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+push / just pulled | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+push / just pulled | 30deg -> lengths ["30deg"] (waits for facts)
+push / just pulled | 30° -> lengths ["30°"] (waits for facts)
+push / just pulled | 1'6" -> lengths ["1'6\""] (waits for facts)
+push / just pulled | 5 mm -> lengths ["5 mm"] (waits for facts)
+push / just pulled | abc -> lengths ["abc"] (waits for facts)
+push / just pulled | 2.5 -> lengths ["2.5"] (waits for facts)
+push / connect | label Distance | busy false | gesture false | holding false
+push / connect | keys_now again=false, axes=false, option=, tab=Ruled, tape=false | copy - | tape false
+push / connect | after "" takes 
+push / connect | after "5" takes 
+push / connect | 5 -> lengths ["5"] (waits for facts)
+push / connect | -5 -> lengths ["-5"] (waits for facts)
+push / connect | 5s -> lengths ["5s"] (waits for facts)
+push / connect | 8 -> lengths ["8"] (waits for facts)
+push / connect | 3x -> lengths ["3x"] (waits for facts)
+push / connect | x3 -> lengths ["x3"] (waits for facts)
+push / connect | *3 -> lengths ["*3"] (waits for facts)
+push / connect | /3 -> count /3 keep
+push / connect | /2 -> count /2 keep
+push / connect | ÷2 -> count ÷2 keep
+push / connect | 5,10 -> lengths ["5,10"] (waits for facts)
+push / connect | 5, 10 -> lengths ["5, 10"] (waits for facts)
+push / connect | 6,30° -> lengths ["6,30°"] (waits for facts)
+push / connect | 6,30d -> lengths ["6,30d"] (waits for facts)
+push / connect | 50r -> lengths ["50r"] (waits for facts)
+push / connect | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+push / connect | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+push / connect | 30deg -> lengths ["30deg"] (waits for facts)
+push / connect | 30° -> lengths ["30°"] (waits for facts)
+push / connect | 1'6" -> lengths ["1'6\""] (waits for facts)
+push / connect | 5 mm -> lengths ["5 mm"] (waits for facts)
+push / connect | abc -> lengths ["abc"] (waits for facts)
+push / connect | 2.5 -> lengths ["2.5"] (waits for facts)
+push / connect: picking | label Distance | busy true | gesture true | holding true
+push / connect: picking | keys_now again=false, axes=false, option=, tab=Ruled, tape=false | copy - | tape false
+push / connect: picking | after "" takes 0123456789.,-+*/()^÷
+push / connect: picking | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+push / connect: picking | 5 -> lengths ["5"] (waits for facts)
+push / connect: picking | -5 -> lengths ["-5"] (waits for facts)
+push / connect: picking | 5s -> lengths ["5s"] (waits for facts)
+push / connect: picking | 8 -> lengths ["8"] (waits for facts)
+push / connect: picking | 3x -> lengths ["3x"] (waits for facts)
+push / connect: picking | x3 -> lengths ["x3"] (waits for facts)
+push / connect: picking | *3 -> lengths ["*3"] (waits for facts)
+push / connect: picking | /3 -> count /3 keep
+push / connect: picking | /2 -> count /2 keep
+push / connect: picking | ÷2 -> count ÷2 keep
+push / connect: picking | 5,10 -> lengths ["5,10"] (waits for facts)
+push / connect: picking | 5, 10 -> lengths ["5, 10"] (waits for facts)
+push / connect: picking | 6,30° -> lengths ["6,30°"] (waits for facts)
+push / connect: picking | 6,30d -> lengths ["6,30d"] (waits for facts)
+push / connect: picking | 50r -> lengths ["50r"] (waits for facts)
+push / connect: picking | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+push / connect: picking | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+push / connect: picking | 30deg -> lengths ["30deg"] (waits for facts)
+push / connect: picking | 30° -> lengths ["30°"] (waits for facts)
+push / connect: picking | 1'6" -> lengths ["1'6\""] (waits for facts)
+push / connect: picking | 5 mm -> lengths ["5 mm"] (waits for facts)
+push / connect: picking | abc -> lengths ["abc"] (waits for facts)
+push / connect: picking | 2.5 -> lengths ["2.5"] (waits for facts)
+push / sweep: picking | label Distance | busy true | gesture true | holding true
+push / sweep: picking | keys_now again=false, axes=false, option=, tab=, tape=false | copy - | tape false
+push / sweep: picking | after "" takes 0123456789.,-+*/()^÷
+push / sweep: picking | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+push / sweep: picking | 5 -> lengths ["5"] (waits for facts)
+push / sweep: picking | -5 -> lengths ["-5"] (waits for facts)
+push / sweep: picking | 5s -> lengths ["5s"] (waits for facts)
+push / sweep: picking | 8 -> lengths ["8"] (waits for facts)
+push / sweep: picking | 3x -> lengths ["3x"] (waits for facts)
+push / sweep: picking | x3 -> lengths ["x3"] (waits for facts)
+push / sweep: picking | *3 -> lengths ["*3"] (waits for facts)
+push / sweep: picking | /3 -> count /3 keep
+push / sweep: picking | /2 -> count /2 keep
+push / sweep: picking | ÷2 -> count ÷2 keep
+push / sweep: picking | 5,10 -> lengths ["5,10"] (waits for facts)
+push / sweep: picking | 5, 10 -> lengths ["5, 10"] (waits for facts)
+push / sweep: picking | 6,30° -> lengths ["6,30°"] (waits for facts)
+push / sweep: picking | 6,30d -> lengths ["6,30d"] (waits for facts)
+push / sweep: picking | 50r -> lengths ["50r"] (waits for facts)
+push / sweep: picking | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+push / sweep: picking | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+push / sweep: picking | 30deg -> lengths ["30deg"] (waits for facts)
+push / sweep: picking | 30° -> lengths ["30°"] (waits for facts)
+push / sweep: picking | 1'6" -> lengths ["1'6\""] (waits for facts)
+push / sweep: picking | 5 mm -> lengths ["5 mm"] (waits for facts)
+push / sweep: picking | abc -> lengths ["abc"] (waits for facts)
+push / sweep: picking | 2.5 -> lengths ["2.5"] (waits for facts)
+push / to a point: apex | label Distance | busy true | gesture true | holding true
+push / to a point: apex | keys_now again=false, axes=true, option=, tab=, tape=false | copy - | tape false
+push / to a point: apex | after "" takes 0123456789.,-+*/()^÷
+push / to a point: apex | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+push / to a point: apex | 5 -> lengths ["5"] (waits for facts)
+push / to a point: apex | -5 -> lengths ["-5"] (waits for facts)
+push / to a point: apex | 5s -> lengths ["5s"] (waits for facts)
+push / to a point: apex | 8 -> lengths ["8"] (waits for facts)
+push / to a point: apex | 3x -> lengths ["3x"] (waits for facts)
+push / to a point: apex | x3 -> lengths ["x3"] (waits for facts)
+push / to a point: apex | *3 -> lengths ["*3"] (waits for facts)
+push / to a point: apex | /3 -> count /3 keep
+push / to a point: apex | /2 -> count /2 keep
+push / to a point: apex | ÷2 -> count ÷2 keep
+push / to a point: apex | 5,10 -> lengths ["5,10"] (waits for facts)
+push / to a point: apex | 5, 10 -> lengths ["5, 10"] (waits for facts)
+push / to a point: apex | 6,30° -> lengths ["6,30°"] (waits for facts)
+push / to a point: apex | 6,30d -> lengths ["6,30d"] (waits for facts)
+push / to a point: apex | 50r -> lengths ["50r"] (waits for facts)
+push / to a point: apex | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+push / to a point: apex | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+push / to a point: apex | 30deg -> lengths ["30deg"] (waits for facts)
+push / to a point: apex | 30° -> lengths ["30°"] (waits for facts)
+push / to a point: apex | 1'6" -> lengths ["1'6\""] (waits for facts)
+push / to a point: apex | 5 mm -> lengths ["5 mm"] (waits for facts)
+push / to a point: apex | abc -> lengths ["abc"] (waits for facts)
+push / to a point: apex | 2.5 -> lengths ["2.5"] (waits for facts)
+move / idle | label Distance | busy false | gesture false | holding false
+move / idle | keys_now axes=false, option=Copy, option_on=false, tab= | copy false | tape -
+move / idle | after "" takes 
+move / idle | after "5" takes 
+move / idle | 5 -> lengths ["5"] (waits for facts)
+move / idle | -5 -> lengths ["-5"] (waits for facts)
+move / idle | 5s -> lengths ["5s"] (waits for facts)
+move / idle | 8 -> lengths ["8"] (waits for facts)
+move / idle | 3x -> count 3x keep
+move / idle | x3 -> count x3 keep
+move / idle | *3 -> count *3 keep
+move / idle | /3 -> count /3 keep
+move / idle | /2 -> count /2 keep
+move / idle | ÷2 -> lengths ["÷2"] (waits for facts)
+move / idle | 5,10 -> lengths ["5,10"] (waits for facts)
+move / idle | 5, 10 -> lengths ["5, 10"] (waits for facts)
+move / idle | 6,30° -> lengths ["6,30°"] (waits for facts)
+move / idle | 6,30d -> lengths ["6,30d"] (waits for facts)
+move / idle | 50r -> lengths ["50r"] (waits for facts)
+move / idle | 1,2,3 -> lengths ["1","2","3"] vector (waits for facts)
+move / idle | [1,2,3] -> lengths ["1","2","3"] vector (waits for facts)
+move / idle | 30deg -> lengths ["30deg"] (waits for facts)
+move / idle | 30° -> lengths ["30°"] (waits for facts)
+move / idle | 1'6" -> lengths ["1'6\""] (waits for facts)
+move / idle | 5 mm -> lengths ["5 mm"] (waits for facts)
+move / idle | abc -> lengths ["abc"] (waits for facts)
+move / idle | 2.5 -> lengths ["2.5"] (waits for facts)
+move / moving | label Distance | busy true | gesture true | holding true
+move / moving | keys_now axes=true, option=Copy, option_on=false, tab=Next snap | copy false | tape -
+move / moving | after "" takes 0123456789.,-+*/()^÷x[]
+move / moving | after "5" takes 0123456789.,-+*/()^÷ x[]srdm'"a
+move / moving | 5 -> lengths ["5"] (waits for facts)
+move / moving | -5 -> lengths ["-5"] (waits for facts)
+move / moving | 5s -> lengths ["5s"] (waits for facts)
+move / moving | 8 -> lengths ["8"] (waits for facts)
+move / moving | 3x -> count 3x keep
+move / moving | x3 -> count x3 keep
+move / moving | *3 -> count *3 keep
+move / moving | /3 -> count /3 keep
+move / moving | /2 -> count /2 keep
+move / moving | ÷2 -> lengths ["÷2"] (waits for facts)
+move / moving | 5,10 -> lengths ["5,10"] (waits for facts)
+move / moving | 5, 10 -> lengths ["5, 10"] (waits for facts)
+move / moving | 6,30° -> lengths ["6,30°"] (waits for facts)
+move / moving | 6,30d -> lengths ["6,30d"] (waits for facts)
+move / moving | 50r -> lengths ["50r"] (waits for facts)
+move / moving | 1,2,3 -> lengths ["1","2","3"] vector (waits for facts)
+move / moving | [1,2,3] -> lengths ["1","2","3"] vector (waits for facts)
+move / moving | 30deg -> lengths ["30deg"] (waits for facts)
+move / moving | 30° -> lengths ["30°"] (waits for facts)
+move / moving | 1'6" -> lengths ["1'6\""] (waits for facts)
+move / moving | 5 mm -> lengths ["5 mm"] (waits for facts)
+move / moving | abc -> lengths ["abc"] (waits for facts)
+move / moving | 2.5 -> lengths ["2.5"] (waits for facts)
+move / copying | label Copy distance | busy true | gesture true | holding true
+move / copying | keys_now axes=true, option=Copy, option_on=true, tab=Next snap | copy true | tape -
+move / copying | after "" takes 0123456789.,-+*/()^÷x[]
+move / copying | after "5" takes 0123456789.,-+*/()^÷ x[]srdm'"a
+move / copying | 5 -> lengths ["5"] (waits for facts)
+move / copying | -5 -> lengths ["-5"] (waits for facts)
+move / copying | 5s -> lengths ["5s"] (waits for facts)
+move / copying | 8 -> lengths ["8"] (waits for facts)
+move / copying | 3x -> count 3x keep
+move / copying | x3 -> count x3 keep
+move / copying | *3 -> count *3 keep
+move / copying | /3 -> count /3 keep
+move / copying | /2 -> count /2 keep
+move / copying | ÷2 -> lengths ["÷2"] (waits for facts)
+move / copying | 5,10 -> lengths ["5,10"] (waits for facts)
+move / copying | 5, 10 -> lengths ["5, 10"] (waits for facts)
+move / copying | 6,30° -> lengths ["6,30°"] (waits for facts)
+move / copying | 6,30d -> lengths ["6,30d"] (waits for facts)
+move / copying | 50r -> lengths ["50r"] (waits for facts)
+move / copying | 1,2,3 -> lengths ["1","2","3"] vector (waits for facts)
+move / copying | [1,2,3] -> lengths ["1","2","3"] vector (waits for facts)
+move / copying | 30deg -> lengths ["30deg"] (waits for facts)
+move / copying | 30° -> lengths ["30°"] (waits for facts)
+move / copying | 1'6" -> lengths ["1'6\""] (waits for facts)
+move / copying | 5 mm -> lengths ["5 mm"] (waits for facts)
+move / copying | abc -> lengths ["abc"] (waits for facts)
+move / copying | 2.5 -> lengths ["2.5"] (waits for facts)
+move / mirroring | label Face to plane | busy true | gesture true | holding true
+move / mirroring | keys_now axes=true, option=Copy, option_on=false, tab=Next snap | copy false | tape -
+move / mirroring | after "" takes 0123456789.,-+*/()^÷x[]
+move / mirroring | after "5" takes 0123456789.,-+*/()^÷ x[]srdm'"a
+move / mirroring | 5 -> lengths ["5"] (waits for facts)
+move / mirroring | -5 -> lengths ["-5"] (waits for facts)
+move / mirroring | 5s -> lengths ["5s"] (waits for facts)
+move / mirroring | 8 -> lengths ["8"] (waits for facts)
+move / mirroring | 3x -> count 3x keep
+move / mirroring | x3 -> count x3 keep
+move / mirroring | *3 -> count *3 keep
+move / mirroring | /3 -> count /3 keep
+move / mirroring | /2 -> count /2 keep
+move / mirroring | ÷2 -> lengths ["÷2"] (waits for facts)
+move / mirroring | 5,10 -> lengths ["5,10"] (waits for facts)
+move / mirroring | 5, 10 -> lengths ["5, 10"] (waits for facts)
+move / mirroring | 6,30° -> lengths ["6,30°"] (waits for facts)
+move / mirroring | 6,30d -> lengths ["6,30d"] (waits for facts)
+move / mirroring | 50r -> lengths ["50r"] (waits for facts)
+move / mirroring | 1,2,3 -> lengths ["1","2","3"] vector (waits for facts)
+move / mirroring | [1,2,3] -> lengths ["1","2","3"] vector (waits for facts)
+move / mirroring | 30deg -> lengths ["30deg"] (waits for facts)
+move / mirroring | 30° -> lengths ["30°"] (waits for facts)
+move / mirroring | 1'6" -> lengths ["1'6\""] (waits for facts)
+move / mirroring | 5 mm -> lengths ["5 mm"] (waits for facts)
+move / mirroring | abc -> lengths ["abc"] (waits for facts)
+move / mirroring | 2.5 -> lengths ["2.5"] (waits for facts)
+move / just moved | label Distance | busy true | gesture false | holding false
+move / just moved | keys_now axes=false, option=Copy, option_on=false, tab= | copy false | tape -
+move / just moved | after "" takes 0123456789.,-+*/()^÷x[]
+move / just moved | after "5" takes 0123456789.,-+*/()^÷ x[]srdm'"a
+move / just moved | 5 -> lengths ["5"] (waits for facts)
+move / just moved | -5 -> lengths ["-5"] (waits for facts)
+move / just moved | 5s -> lengths ["5s"] (waits for facts)
+move / just moved | 8 -> lengths ["8"] (waits for facts)
+move / just moved | 3x -> count 3x keep
+move / just moved | x3 -> count x3 keep
+move / just moved | *3 -> count *3 keep
+move / just moved | /3 -> count /3 keep
+move / just moved | /2 -> count /2 keep
+move / just moved | ÷2 -> lengths ["÷2"] (waits for facts)
+move / just moved | 5,10 -> lengths ["5,10"] (waits for facts)
+move / just moved | 5, 10 -> lengths ["5, 10"] (waits for facts)
+move / just moved | 6,30° -> lengths ["6,30°"] (waits for facts)
+move / just moved | 6,30d -> lengths ["6,30d"] (waits for facts)
+move / just moved | 50r -> lengths ["50r"] (waits for facts)
+move / just moved | 1,2,3 -> lengths ["1","2","3"] vector (waits for facts)
+move / just moved | [1,2,3] -> lengths ["1","2","3"] vector (waits for facts)
+move / just moved | 30deg -> lengths ["30deg"] (waits for facts)
+move / just moved | 30° -> lengths ["30°"] (waits for facts)
+move / just moved | 1'6" -> lengths ["1'6\""] (waits for facts)
+move / just moved | 5 mm -> lengths ["5 mm"] (waits for facts)
+move / just moved | abc -> lengths ["abc"] (waits for facts)
+move / just moved | 2.5 -> lengths ["2.5"] (waits for facts)
+move / just copied | label Distance | busy true | gesture false | holding false
+move / just copied | keys_now axes=false, option=Copy, option_on=false, tab= | copy false | tape -
+move / just copied | after "" takes 0123456789.,-+*/()^÷x[]
+move / just copied | after "5" takes 0123456789.,-+*/()^÷ x[]srdm'"a
+move / just copied | 5 -> lengths ["5"] (waits for facts)
+move / just copied | -5 -> lengths ["-5"] (waits for facts)
+move / just copied | 5s -> lengths ["5s"] (waits for facts)
+move / just copied | 8 -> lengths ["8"] (waits for facts)
+move / just copied | 3x -> count 3x keep
+move / just copied | x3 -> count x3 keep
+move / just copied | *3 -> count *3 keep
+move / just copied | /3 -> count /3 keep
+move / just copied | /2 -> count /2 keep
+move / just copied | ÷2 -> lengths ["÷2"] (waits for facts)
+move / just copied | 5,10 -> lengths ["5,10"] (waits for facts)
+move / just copied | 5, 10 -> lengths ["5, 10"] (waits for facts)
+move / just copied | 6,30° -> lengths ["6,30°"] (waits for facts)
+move / just copied | 6,30d -> lengths ["6,30d"] (waits for facts)
+move / just copied | 50r -> lengths ["50r"] (waits for facts)
+move / just copied | 1,2,3 -> lengths ["1","2","3"] vector (waits for facts)
+move / just copied | [1,2,3] -> lengths ["1","2","3"] vector (waits for facts)
+move / just copied | 30deg -> lengths ["30deg"] (waits for facts)
+move / just copied | 30° -> lengths ["30°"] (waits for facts)
+move / just copied | 1'6" -> lengths ["1'6\""] (waits for facts)
+move / just copied | 5 mm -> lengths ["5 mm"] (waits for facts)
+move / just copied | abc -> lengths ["abc"] (waits for facts)
+move / just copied | 2.5 -> lengths ["2.5"] (waits for facts)
+guide / idle | label Distance | busy false | gesture false | holding false
+guide / idle | keys_now axes=false | copy - | tape -
+guide / idle | after "" takes 
+guide / idle | after "5" takes 
+guide / idle | 5 -> lengths ["5"] (waits for facts)
+guide / idle | -5 -> lengths ["-5"] (waits for facts)
+guide / idle | 5s -> lengths ["5s"] (waits for facts)
+guide / idle | 8 -> lengths ["8"] (waits for facts)
+guide / idle | 3x -> count 3x keep
+guide / idle | x3 -> count x3 keep
+guide / idle | *3 -> count *3 keep
+guide / idle | /3 -> count /3 keep
+guide / idle | /2 -> count /2 keep
+guide / idle | ÷2 -> lengths ["÷2"] (waits for facts)
+guide / idle | 5,10 -> lengths ["5,10"] (waits for facts)
+guide / idle | 5, 10 -> lengths ["5, 10"] (waits for facts)
+guide / idle | 6,30° -> lengths ["6,30°"] (waits for facts)
+guide / idle | 6,30d -> lengths ["6,30d"] (waits for facts)
+guide / idle | 50r -> lengths ["50r"] (waits for facts)
+guide / idle | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+guide / idle | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+guide / idle | 30deg -> lengths ["30deg"] (waits for facts)
+guide / idle | 30° -> lengths ["30°"] (waits for facts)
+guide / idle | 1'6" -> lengths ["1'6\""] (waits for facts)
+guide / idle | 5 mm -> lengths ["5 mm"] (waits for facts)
+guide / idle | abc -> lengths ["abc"] (waits for facts)
+guide / idle | 2.5 -> lengths ["2.5"] (waits for facts)
+guide / drawing | label Distance | busy true | gesture true | holding true
+guide / drawing | keys_now axes=true | copy - | tape -
+guide / drawing | after "" takes 0123456789.,-+*/()^÷x
+guide / drawing | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+guide / drawing | 5 -> lengths ["5"] (waits for facts)
+guide / drawing | -5 -> lengths ["-5"] (waits for facts)
+guide / drawing | 5s -> lengths ["5s"] (waits for facts)
+guide / drawing | 8 -> lengths ["8"] (waits for facts)
+guide / drawing | 3x -> count 3x keep
+guide / drawing | x3 -> count x3 keep
+guide / drawing | *3 -> count *3 keep
+guide / drawing | /3 -> count /3 keep
+guide / drawing | /2 -> count /2 keep
+guide / drawing | ÷2 -> lengths ["÷2"] (waits for facts)
+guide / drawing | 5,10 -> lengths ["5,10"] (waits for facts)
+guide / drawing | 5, 10 -> lengths ["5, 10"] (waits for facts)
+guide / drawing | 6,30° -> lengths ["6,30°"] (waits for facts)
+guide / drawing | 6,30d -> lengths ["6,30d"] (waits for facts)
+guide / drawing | 50r -> lengths ["50r"] (waits for facts)
+guide / drawing | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+guide / drawing | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+guide / drawing | 30deg -> lengths ["30deg"] (waits for facts)
+guide / drawing | 30° -> lengths ["30°"] (waits for facts)
+guide / drawing | 1'6" -> lengths ["1'6\""] (waits for facts)
+guide / drawing | 5 mm -> lengths ["5 mm"] (waits for facts)
+guide / drawing | abc -> lengths ["abc"] (waits for facts)
+guide / drawing | 2.5 -> lengths ["2.5"] (waits for facts)
+guide / just placed | label Distance | busy true | gesture true | holding false
+guide / just placed | keys_now axes=false | copy - | tape -
+guide / just placed | after "" takes 0123456789.,-+*/()^÷x
+guide / just placed | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+guide / just placed | 5 -> lengths ["5"] (waits for facts)
+guide / just placed | -5 -> lengths ["-5"] (waits for facts)
+guide / just placed | 5s -> lengths ["5s"] (waits for facts)
+guide / just placed | 8 -> lengths ["8"] (waits for facts)
+guide / just placed | 3x -> count 3x keep
+guide / just placed | x3 -> count x3 keep
+guide / just placed | *3 -> count *3 keep
+guide / just placed | /3 -> count /3 keep
+guide / just placed | /2 -> count /2 keep
+guide / just placed | ÷2 -> lengths ["÷2"] (waits for facts)
+guide / just placed | 5,10 -> lengths ["5,10"] (waits for facts)
+guide / just placed | 5, 10 -> lengths ["5, 10"] (waits for facts)
+guide / just placed | 6,30° -> lengths ["6,30°"] (waits for facts)
+guide / just placed | 6,30d -> lengths ["6,30d"] (waits for facts)
+guide / just placed | 50r -> lengths ["50r"] (waits for facts)
+guide / just placed | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+guide / just placed | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+guide / just placed | 30deg -> lengths ["30deg"] (waits for facts)
+guide / just placed | 30° -> lengths ["30°"] (waits for facts)
+guide / just placed | 1'6" -> lengths ["1'6\""] (waits for facts)
+guide / just placed | 5 mm -> lengths ["5 mm"] (waits for facts)
+guide / just placed | abc -> lengths ["abc"] (waits for facts)
+guide / just placed | 2.5 -> lengths ["2.5"] (waits for facts)
+fillet / nothing listed | label Radius | busy false | gesture false | holding false
+fillet / nothing listed | keys_now tab= | copy - | tape -
+fillet / nothing listed | after "" takes 
+fillet / nothing listed | after "5" takes 
+fillet / nothing listed | 5 -> lengths ["5"] (waits for facts)
+fillet / nothing listed | -5 -> lengths ["-5"] (waits for facts)
+fillet / nothing listed | 5s -> lengths ["5s"] (waits for facts)
+fillet / nothing listed | 8 -> lengths ["8"] (waits for facts)
+fillet / nothing listed | 3x -> lengths ["3x"] (waits for facts)
+fillet / nothing listed | x3 -> lengths ["x3"] (waits for facts)
+fillet / nothing listed | *3 -> lengths ["*3"] (waits for facts)
+fillet / nothing listed | /3 -> lengths ["/3"] (waits for facts)
+fillet / nothing listed | /2 -> lengths ["/2"] (waits for facts)
+fillet / nothing listed | ÷2 -> lengths ["÷2"] (waits for facts)
+fillet / nothing listed | 5,10 -> lengths ["5,10"] (waits for facts)
+fillet / nothing listed | 5, 10 -> lengths ["5, 10"] (waits for facts)
+fillet / nothing listed | 6,30° -> lengths ["6,30°"] (waits for facts)
+fillet / nothing listed | 6,30d -> lengths ["6,30d"] (waits for facts)
+fillet / nothing listed | 50r -> lengths ["50r"] (waits for facts)
+fillet / nothing listed | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+fillet / nothing listed | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+fillet / nothing listed | 30deg -> lengths ["30deg"] (waits for facts)
+fillet / nothing listed | 30° -> lengths ["30°"] (waits for facts)
+fillet / nothing listed | 1'6" -> lengths ["1'6\""] (waits for facts)
+fillet / nothing listed | 5 mm -> lengths ["5 mm"] (waits for facts)
+fillet / nothing listed | abc -> lengths ["abc"] (waits for facts)
+fillet / nothing listed | 2.5 -> lengths ["2.5"] (waits for facts)
+fillet / fillet: listed | label Radius | busy true | gesture true | holding true
+fillet / fillet: listed | keys_now tab= | copy - | tape -
+fillet / fillet: listed | after "" takes 0123456789.,-+*/()^÷
+fillet / fillet: listed | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+fillet / fillet: listed | 5 -> lengths ["5"] (waits for facts)
+fillet / fillet: listed | -5 -> lengths ["-5"] (waits for facts)
+fillet / fillet: listed | 5s -> lengths ["5s"] (waits for facts)
+fillet / fillet: listed | 8 -> lengths ["8"] (waits for facts)
+fillet / fillet: listed | 3x -> lengths ["3x"] (waits for facts)
+fillet / fillet: listed | x3 -> lengths ["x3"] (waits for facts)
+fillet / fillet: listed | *3 -> lengths ["*3"] (waits for facts)
+fillet / fillet: listed | /3 -> lengths ["/3"] (waits for facts)
+fillet / fillet: listed | /2 -> lengths ["/2"] (waits for facts)
+fillet / fillet: listed | ÷2 -> lengths ["÷2"] (waits for facts)
+fillet / fillet: listed | 5,10 -> lengths ["5,10"] (waits for facts)
+fillet / fillet: listed | 5, 10 -> lengths ["5, 10"] (waits for facts)
+fillet / fillet: listed | 6,30° -> lengths ["6,30°"] (waits for facts)
+fillet / fillet: listed | 6,30d -> lengths ["6,30d"] (waits for facts)
+fillet / fillet: listed | 50r -> lengths ["50r"] (waits for facts)
+fillet / fillet: listed | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+fillet / fillet: listed | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+fillet / fillet: listed | 30deg -> lengths ["30deg"] (waits for facts)
+fillet / fillet: listed | 30° -> lengths ["30°"] (waits for facts)
+fillet / fillet: listed | 1'6" -> lengths ["1'6\""] (waits for facts)
+fillet / fillet: listed | 5 mm -> lengths ["5 mm"] (waits for facts)
+fillet / fillet: listed | abc -> lengths ["abc"] (waits for facts)
+fillet / fillet: listed | 2.5 -> lengths ["2.5"] (waits for facts)
+fillet / chamfer: listed | label Distance | busy true | gesture true | holding true
+fillet / chamfer: listed | keys_now tab=Other face | copy - | tape -
+fillet / chamfer: listed | after "" takes 0123456789.,-+*/()^÷
+fillet / chamfer: listed | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+fillet / chamfer: listed | 5 -> lengths ["5"] (waits for facts)
+fillet / chamfer: listed | -5 -> lengths ["-5"] (waits for facts)
+fillet / chamfer: listed | 5s -> lengths ["5s"] (waits for facts)
+fillet / chamfer: listed | 8 -> lengths ["8"] (waits for facts)
+fillet / chamfer: listed | 3x -> lengths ["3x"] (waits for facts)
+fillet / chamfer: listed | x3 -> lengths ["x3"] (waits for facts)
+fillet / chamfer: listed | *3 -> lengths ["*3"] (waits for facts)
+fillet / chamfer: listed | /3 -> lengths ["/3"] (waits for facts)
+fillet / chamfer: listed | /2 -> lengths ["/2"] (waits for facts)
+fillet / chamfer: listed | ÷2 -> lengths ["÷2"] (waits for facts)
+fillet / chamfer: listed | 5,10 -> lengths ["5","10"] pair (waits for facts)
+fillet / chamfer: listed | 5, 10 -> lengths ["5"," 10"] pair (waits for facts)
+fillet / chamfer: listed | 6,30° -> lengths ["6"] suffix ,30d (waits for facts)
+fillet / chamfer: listed | 6,30d -> lengths ["6"] suffix ,30d (waits for facts)
+fillet / chamfer: listed | 50r -> lengths ["50r"] (waits for facts)
+fillet / chamfer: listed | 1,2,3 -> lengths ["1","2","3"] pair (waits for facts)
+fillet / chamfer: listed | [1,2,3] -> lengths ["[1","2","3]"] pair (waits for facts)
+fillet / chamfer: listed | 30deg -> lengths ["30deg"] (waits for facts)
+fillet / chamfer: listed | 30° -> lengths ["30°"] (waits for facts)
+fillet / chamfer: listed | 1'6" -> lengths ["1'6\""] (waits for facts)
+fillet / chamfer: listed | 5 mm -> lengths ["5 mm"] (waits for facts)
+fillet / chamfer: listed | abc -> lengths ["abc"] (waits for facts)
+fillet / chamfer: listed | 2.5 -> lengths ["2.5"] (waits for facts)
+fillet / profile: listed | label Size | busy true | gesture true | holding true
+fillet / profile: listed | keys_now tab=Other face | copy - | tape -
+fillet / profile: listed | after "" takes 0123456789.,-+*/()^÷
+fillet / profile: listed | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+fillet / profile: listed | 5 -> lengths ["5"] (waits for facts)
+fillet / profile: listed | -5 -> lengths ["-5"] (waits for facts)
+fillet / profile: listed | 5s -> lengths ["5s"] (waits for facts)
+fillet / profile: listed | 8 -> lengths ["8"] (waits for facts)
+fillet / profile: listed | 3x -> lengths ["3x"] (waits for facts)
+fillet / profile: listed | x3 -> lengths ["x3"] (waits for facts)
+fillet / profile: listed | *3 -> lengths ["*3"] (waits for facts)
+fillet / profile: listed | /3 -> lengths ["/3"] (waits for facts)
+fillet / profile: listed | /2 -> lengths ["/2"] (waits for facts)
+fillet / profile: listed | ÷2 -> lengths ["÷2"] (waits for facts)
+fillet / profile: listed | 5,10 -> lengths ["5","10"] pair (waits for facts)
+fillet / profile: listed | 5, 10 -> lengths ["5"," 10"] pair (waits for facts)
+fillet / profile: listed | 6,30° -> lengths ["6"] suffix ,30d (waits for facts)
+fillet / profile: listed | 6,30d -> lengths ["6"] suffix ,30d (waits for facts)
+fillet / profile: listed | 50r -> lengths ["50r"] (waits for facts)
+fillet / profile: listed | 1,2,3 -> lengths ["1","2","3"] pair (waits for facts)
+fillet / profile: listed | [1,2,3] -> lengths ["[1","2","3]"] pair (waits for facts)
+fillet / profile: listed | 30deg -> lengths ["30deg"] (waits for facts)
+fillet / profile: listed | 30° -> lengths ["30°"] (waits for facts)
+fillet / profile: listed | 1'6" -> lengths ["1'6\""] (waits for facts)
+fillet / profile: listed | 5 mm -> lengths ["5 mm"] (waits for facts)
+fillet / profile: listed | abc -> lengths ["abc"] (waits for facts)
+fillet / profile: listed | 2.5 -> lengths ["2.5"] (waits for facts)
+fillet / chamfer: stop distance | label Stop distance | busy true | gesture true | holding true
+fillet / chamfer: stop distance | keys_now tab=Other face | copy - | tape -
+fillet / chamfer: stop distance | after "" takes 0123456789.,-+*/()^÷
+fillet / chamfer: stop distance | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+fillet / chamfer: stop distance | 5 -> lengths ["5"] (waits for facts)
+fillet / chamfer: stop distance | -5 -> lengths ["-5"] (waits for facts)
+fillet / chamfer: stop distance | 5s -> lengths ["5s"] (waits for facts)
+fillet / chamfer: stop distance | 8 -> lengths ["8"] (waits for facts)
+fillet / chamfer: stop distance | 3x -> lengths ["3x"] (waits for facts)
+fillet / chamfer: stop distance | x3 -> lengths ["x3"] (waits for facts)
+fillet / chamfer: stop distance | *3 -> lengths ["*3"] (waits for facts)
+fillet / chamfer: stop distance | /3 -> lengths ["/3"] (waits for facts)
+fillet / chamfer: stop distance | /2 -> lengths ["/2"] (waits for facts)
+fillet / chamfer: stop distance | ÷2 -> lengths ["÷2"] (waits for facts)
+fillet / chamfer: stop distance | 5,10 -> lengths ["5,10"] (waits for facts)
+fillet / chamfer: stop distance | 5, 10 -> lengths ["5, 10"] (waits for facts)
+fillet / chamfer: stop distance | 6,30° -> lengths ["6,30°"] (waits for facts)
+fillet / chamfer: stop distance | 6,30d -> lengths ["6,30d"] (waits for facts)
+fillet / chamfer: stop distance | 50r -> lengths ["50r"] (waits for facts)
+fillet / chamfer: stop distance | 1,2,3 -> lengths ["1,2,3"] (waits for facts)
+fillet / chamfer: stop distance | [1,2,3] -> lengths ["[1,2,3]"] (waits for facts)
+fillet / chamfer: stop distance | 30deg -> lengths ["30deg"] (waits for facts)
+fillet / chamfer: stop distance | 30° -> lengths ["30°"] (waits for facts)
+fillet / chamfer: stop distance | 1'6" -> lengths ["1'6\""] (waits for facts)
+fillet / chamfer: stop distance | 5 mm -> lengths ["5 mm"] (waits for facts)
+fillet / chamfer: stop distance | abc -> lengths ["abc"] (waits for facts)
+fillet / chamfer: stop distance | 2.5 -> lengths ["2.5"] (waits for facts)
+hole / idle | label Diameter | busy false | gesture false | holding false
+hole / idle | keys_now  | copy - | tape -
+hole / idle | after "" takes 0123456789.,-+*/()^÷
+hole / idle | after "5" takes 0123456789.,-+*/()^÷ xsrdm'"a
+hole / idle | 5 -> lengths ["5"] (waits for facts)
+hole / idle | -5 -> lengths ["-5"] (waits for facts)
+hole / idle | 5s -> lengths ["5s"] (waits for facts)
+hole / idle | 8 -> lengths ["8"] (waits for facts)
+hole / idle | 3x -> lengths ["3x"] (waits for facts)
+hole / idle | x3 -> lengths ["x3"] (waits for facts)
+hole / idle | *3 -> lengths ["*3"] (waits for facts)
+hole / idle | /3 -> lengths ["/3"] (waits for facts)
+hole / idle | /2 -> lengths ["/2"] (waits for facts)
+hole / idle | ÷2 -> lengths ["÷2"] (waits for facts)
+hole / idle | 5,10 -> lengths ["5","10"] pair (waits for facts)
+hole / idle | 5, 10 -> lengths ["5"," 10"] pair (waits for facts)
+hole / idle | 6,30° -> lengths ["6","30°"] pair (waits for facts)
+hole / idle | 6,30d -> lengths ["6","30d"] pair (waits for facts)
+hole / idle | 50r -> lengths ["50r"] (waits for facts)
+hole / idle | 1,2,3 -> lengths ["1","2","3"] pair (waits for facts)
+hole / idle | [1,2,3] -> lengths ["[1","2","3]"] pair (waits for facts)
+hole / idle | 30deg -> lengths ["30deg"] (waits for facts)
+hole / idle | 30° -> lengths ["30°"] (waits for facts)
+hole / idle | 1'6" -> lengths ["1'6\""] (waits for facts)
+hole / idle | 5 mm -> lengths ["5 mm"] (waits for facts)
+hole / idle | abc -> lengths ["abc"] (waits for facts)
+hole / idle | 2.5 -> lengths ["2.5"] (waits for facts)
+rotate / centre | label Angle | busy false | gesture false | holding false
+rotate / centre | keys_now again=false, again_on=false, locked=["free", -1], option=Copy, option_on=false, tab=Next axis | copy false | tape -
+rotate / centre | after "" takes 
+rotate / centre | after "5" takes 
+rotate / centre | 5 -> raw 5 keep
+rotate / centre | -5 -> raw -5 keep
+rotate / centre | 5s -> raw 5s keep
+rotate / centre | 8 -> raw 8 keep
+rotate / centre | 3x -> raw 3x keep
+rotate / centre | x3 -> raw x3 keep
+rotate / centre | *3 -> raw *3 keep
+rotate / centre | /3 -> raw /3 keep
+rotate / centre | /2 -> raw /2 keep
+rotate / centre | ÷2 -> raw ÷2 keep
+rotate / centre | 5,10 -> raw 5,10 keep
+rotate / centre | 5, 10 -> raw 5, 10 keep
+rotate / centre | 6,30° -> raw 6,30° keep
+rotate / centre | 6,30d -> raw 6,30d keep
+rotate / centre | 50r -> raw 50r keep
+rotate / centre | 1,2,3 -> raw 1,2,3 keep
+rotate / centre | [1,2,3] -> raw [1,2,3] keep
+rotate / centre | 30deg -> raw 30deg keep
+rotate / centre | 30° -> raw 30° keep
+rotate / centre | 1'6" -> raw 1'6" keep
+rotate / centre | 5 mm -> raw 5 mm keep
+rotate / centre | abc -> raw abc keep
+rotate / centre | 2.5 -> raw 2.5 keep
+rotate / turning | label Angle | busy true | gesture true | holding true
+rotate / turning | keys_now again=false, again_on=false, locked=["free", -1], option=Copy, option_on=false, tab= | copy false | tape -
+rotate / turning | after "" takes 0123456789.,-+*/()^÷°
+rotate / turning | after "5" takes 0123456789.,-+*/()^÷ x°srdm'"a
+rotate / turning | 5 -> raw 5 keep
+rotate / turning | -5 -> raw -5 keep
+rotate / turning | 5s -> raw 5s keep
+rotate / turning | 8 -> raw 8 keep
+rotate / turning | 3x -> raw 3x keep
+rotate / turning | x3 -> raw x3 keep
+rotate / turning | *3 -> raw *3 keep
+rotate / turning | /3 -> raw /3 keep
+rotate / turning | /2 -> raw /2 keep
+rotate / turning | ÷2 -> raw ÷2 keep
+rotate / turning | 5,10 -> raw 5,10 keep
+rotate / turning | 5, 10 -> raw 5, 10 keep
+rotate / turning | 6,30° -> raw 6,30° keep
+rotate / turning | 6,30d -> raw 6,30d keep
+rotate / turning | 50r -> raw 50r keep
+rotate / turning | 1,2,3 -> raw 1,2,3 keep
+rotate / turning | [1,2,3] -> raw [1,2,3] keep
+rotate / turning | 30deg -> raw 30deg keep
+rotate / turning | 30° -> raw 30° keep
+rotate / turning | 1'6" -> raw 1'6" keep
+rotate / turning | 5 mm -> raw 5 mm keep
+rotate / turning | abc -> raw abc keep
+rotate / turning | 2.5 -> raw 2.5 keep
+rotate / copying | label Copy angle | busy true | gesture true | holding true
+rotate / copying | keys_now again=false, again_on=false, locked=["free", -1], option=Copy, option_on=true, tab= | copy true | tape -
+rotate / copying | after "" takes 0123456789.,-+*/()^÷°
+rotate / copying | after "5" takes 0123456789.,-+*/()^÷ x°srdm'"a
+rotate / copying | 5 -> raw 5 keep
+rotate / copying | -5 -> raw -5 keep
+rotate / copying | 5s -> raw 5s keep
+rotate / copying | 8 -> raw 8 keep
+rotate / copying | 3x -> raw 3x keep
+rotate / copying | x3 -> raw x3 keep
+rotate / copying | *3 -> raw *3 keep
+rotate / copying | /3 -> raw /3 keep
+rotate / copying | /2 -> raw /2 keep
+rotate / copying | ÷2 -> raw ÷2 keep
+rotate / copying | 5,10 -> raw 5,10 keep
+rotate / copying | 5, 10 -> raw 5, 10 keep
+rotate / copying | 6,30° -> raw 6,30° keep
+rotate / copying | 6,30d -> raw 6,30d keep
+rotate / copying | 50r -> raw 50r keep
+rotate / copying | 1,2,3 -> raw 1,2,3 keep
+rotate / copying | [1,2,3] -> raw [1,2,3] keep
+rotate / copying | 30deg -> raw 30deg keep
+rotate / copying | 30° -> raw 30° keep
+rotate / copying | 1'6" -> raw 1'6" keep
+rotate / copying | 5 mm -> raw 5 mm keep
+rotate / copying | abc -> raw abc keep
+rotate / copying | 2.5 -> raw 2.5 keep
+rotate / just turned | label Angle | busy true | gesture false | holding false
+rotate / just turned | keys_now again=false, again_on=false, locked=["free", -1], option=Copy, option_on=false, tab=Next axis | copy false | tape -
+rotate / just turned | after "" takes 0123456789.,-+*/()^÷°
+rotate / just turned | after "5" takes 0123456789.,-+*/()^÷ x°srdm'"a
+rotate / just turned | 5 -> raw 5 keep
+rotate / just turned | -5 -> raw -5 keep
+rotate / just turned | 5s -> raw 5s keep
+rotate / just turned | 8 -> raw 8 keep
+rotate / just turned | 3x -> raw 3x keep
+rotate / just turned | x3 -> raw x3 keep
+rotate / just turned | *3 -> raw *3 keep
+rotate / just turned | /3 -> raw /3 keep
+rotate / just turned | /2 -> raw /2 keep
+rotate / just turned | ÷2 -> raw ÷2 keep
+rotate / just turned | 5,10 -> raw 5,10 keep
+rotate / just turned | 5, 10 -> raw 5, 10 keep
+rotate / just turned | 6,30° -> raw 6,30° keep
+rotate / just turned | 6,30d -> raw 6,30d keep
+rotate / just turned | 50r -> raw 50r keep
+rotate / just turned | 1,2,3 -> raw 1,2,3 keep
+rotate / just turned | [1,2,3] -> raw [1,2,3] keep
+rotate / just turned | 30deg -> raw 30deg keep
+rotate / just turned | 30° -> raw 30° keep
+rotate / just turned | 1'6" -> raw 1'6" keep
+rotate / just turned | 5 mm -> raw 5 mm keep
+rotate / just turned | abc -> raw abc keep
+rotate / just turned | 2.5 -> raw 2.5 keep
+select / idle | label Distance | busy false | gesture false | holding false
+select / idle | keys_now  | copy - | tape -
+select / idle | after "" takes 
+select / idle | after "5" takes 
+select / idle | 5 -> nothing
+select / idle | -5 -> nothing
+select / idle | 5s -> nothing
+select / idle | 8 -> nothing
+select / idle | 3x -> nothing
+select / idle | x3 -> nothing
+select / idle | *3 -> nothing
+select / idle | /3 -> nothing
+select / idle | /2 -> nothing
+select / idle | ÷2 -> nothing
+select / idle | 5,10 -> nothing
+select / idle | 5, 10 -> nothing
+select / idle | 6,30° -> nothing
+select / idle | 6,30d -> nothing
+select / idle | 50r -> nothing
+select / idle | 1,2,3 -> nothing
+select / idle | [1,2,3] -> nothing
+select / idle | 30deg -> nothing
+select / idle | 30° -> nothing
+select / idle | 1'6" -> nothing
+select / idle | 5 mm -> nothing
+select / idle | abc -> nothing
+select / idle | 2.5 -> nothing
+paint / idle | label Distance | busy false | gesture false | holding false
+paint / idle | keys_now  | copy - | tape -
+paint / idle | after "" takes 
+paint / idle | after "5" takes 
+paint / idle | 5 -> nothing
+paint / idle | -5 -> nothing
+paint / idle | 5s -> nothing
+paint / idle | 8 -> nothing
+paint / idle | 3x -> nothing
+paint / idle | x3 -> nothing
+paint / idle | *3 -> nothing
+paint / idle | /3 -> nothing
+paint / idle | /2 -> nothing
+paint / idle | ÷2 -> nothing
+paint / idle | 5,10 -> nothing
+paint / idle | 5, 10 -> nothing
+paint / idle | 6,30° -> nothing
+paint / idle | 6,30d -> nothing
+paint / idle | 50r -> nothing
+paint / idle | 1,2,3 -> nothing
+paint / idle | [1,2,3] -> nothing
+paint / idle | 30deg -> nothing
+paint / idle | 30° -> nothing
+paint / idle | 1'6" -> nothing
+paint / idle | 5 mm -> nothing
+paint / idle | abc -> nothing
+paint / idle | 2.5 -> nothing

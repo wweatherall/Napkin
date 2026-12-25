@@ -6,9 +6,9 @@ const TiltPlane := preload("res://tilt_plane.gd")
 ## Started with a click, it ends with a click; started with a press-and-drag (or a press held down), it ends
 ## when you let go (tool.gd, I43).
 ##
-## Context-only: `expects_pair`/`accepts_pair` read by `measure_box.gd:apply()`; optional `"x"` unit first-edge vector
+## Context-only: `takes` says whether the box wants a pair now; optional `"x"` unit first-edge vector
 ## for rotated rects; `retype_op` is the after-the-fact dimension typing.
-## Entry points: commit_rect, expects_pair, accepts_pair.
+## Entry points: commit_rect, takes.
 ##
 ## The plane (H657, T434), as SketchUp's Rectangle: Right / Left / Up lock it square to the red / green / blue axis
 ## (the same keys as Line's and Move's axis locks, G05); Down sticks it to the face under the pointer, so the pointer
@@ -54,7 +54,7 @@ func _clear_gesture() -> void:
 	state = {}
 	stage = Stage.IDLE
 	press_reset()
-	last_id = ""
+	forget_last()
 	tilt.reset()
 	_set_lock({})
 	_last_face = {}
@@ -140,7 +140,7 @@ func hint() -> String:
 
 func key(event: InputEventKey) -> bool:
 	if tilt.key(event, stage == Stage.IDLE):
-		last_id = ""
+		forget_last()
 		if tilt.is_active(): _set_lock({})
 		return true
 	if _plane_key(event): return true
@@ -169,8 +169,10 @@ func keys_now() -> Dictionary:
 		"locked": ["plane", int(lock["axis"])] if lock.has("axis") else (["perp", -1] if lock.has("face") else ["free", -1])}
 
 
-func typed_raw() -> bool:
-	return tilt.is_tilting()
+func takes() -> Array:
+	"""Width, height; a rotated one's first edge alone, then its width alone or both."""
+	var pair := "must" if not rotated or stage == Stage.IDLE else ("may" if stage != Stage.EDGE else "")
+	return tilt.takes([{"kind": "length", "pair": pair}])
 
 
 func accepts(ch: String) -> bool:
@@ -179,14 +181,6 @@ func accepts(ch: String) -> bool:
 
 func enter_pressed() -> void:
 	tilt.enter_pressed()
-
-
-func expects_pair() -> bool:
-	return not rotated or stage == Stage.IDLE
-
-
-func accepts_pair() -> bool:
-	return stage != Stage.EDGE
 
 
 func mouse_moved(screen: Vector2) -> void:
@@ -224,7 +218,7 @@ func _show_support(p: Dictionary) -> void:
 func click(screen: Vector2) -> void:
 	if stage == Stage.IDLE:
 		if tilt.click(screen): return
-		last_id = ""
+		forget_last()
 		var tilted := tilt.has_plane()
 		var p := _pick_start(screen)
 		if not p.get("hit", false): return
@@ -326,7 +320,7 @@ func vcb_value() -> String:
 		if rotated: return ctx.ui.format_length(absf(state["dv"]))
 		return "%s, %s" % [ctx.ui.format_length(absf(state["du"])), ctx.ui.format_length(absf(state["dv"]))]
 	if retypable():
-		var size: Array = ctx.document.op(last_id).size
+		var size: Array = ctx.document.op(last_action.id).size
 		return "%s, %s" % [ctx.ui.format_length(size[0]), ctx.ui.format_length(size[1])]
 	return ""
 
@@ -490,7 +484,7 @@ func commit_rect(du: float, dv: float, reuse_oid := "") -> void:
 		op["x"] = [x.x, x.y, x.z]  # unrounded: a 0.001 step turns a snapped corner up to ~0.7 mm off over 1 m
 	if reuse_oid != "": op["id"] = reuse_oid
 	op = ctx.document.append(op, {"profile": Profiles.rect_profile(op)})
-	last_id = op["id"]
+	remember_last(op["id"])
 	state = {}
 	stage = Stage.IDLE
 	_off_face = false

@@ -120,6 +120,12 @@ func mode_badge() -> String:
 	return ""
 
 
+## For bug reports (feedback.gd): the mode a click lands in, {"mode", and what else the tool says ("flipped", "fit")};
+## {} = nothing to say.
+func mode_now() -> Dictionary:
+	return {}
+
+
 ## A short modifier hint shown beneath this tool's button while active.
 func toolbar_hint() -> String:
 	return ""
@@ -166,7 +172,8 @@ func holding() -> bool:
 
 
 ## What the keys beside the tool's own do at this moment, for the key overlay: "axes" (the arrows lock one), "tab" and
-## "option" (a short word), "again" (false: its own key pressed again does nothing now), "again_on" (that switch is on),
+## "option" (a short word), "again" (false: its own key pressed again does nothing now), "again_on" (that switch is on), "option_on" (Option's
+## switch is on), "tape" (T measures for this action now),
 ## "locked" ([mode, axis], for a tool that keeps its lock outside `state`). What's left out does nothing.
 func keys_now() -> Dictionary:
 	return {}
@@ -186,9 +193,13 @@ func typed(_txt: String) -> void:
 	pass
 
 
-## Whether the current measurement is raw text rather than a length.
-func typed_raw() -> bool:
-	return false
+## What typed text means now (I14, I65, G06), the forms the measurements box reads it by (measure_box.gd `read`), the
+## first that fits winning: {"kind": "degrees"} (an angle, handed over as typed), {"kind": "sides", "bare"} (8s; with
+## bare, 8 too), {"kind": "count"} (3x, /3), {"kind": "share"} (/2), {"kind": "length", "pair", "r", "angle",
+## "vector"} (a length in mm; pair "must" or "may" be two, "r" a radius after it, "angle" 6,30° after a distance,
+## "vector" three). Asked afresh each time: what a plain number means changes with the moment. [] = none.
+func takes() -> Array:
+	return []
 
 
 func vcb_label() -> String:
@@ -253,15 +264,27 @@ func press_reset() -> void:
 	_press = {}
 
 
-# ---------------- retype after finishing (T525) ----------------
-# As SketchUp: a value typed right after an action finished changes that action, in its history step. A tool sets
-# `last_id` when it finishes, clears it when the next gesture starts and in reset(), and says in `retype_op` how a
-# value applies.
-var last_id := ""
+# ---------------- the last action: retype after finishing (T525, I14, I65) ----------------
+# As SketchUp: a value typed right after an action finished changes that action, in its history step. The one record
+# of it is `last_action`: the action's id and what the tool held before making it ("before": whatever it needs to make
+# it again). A tool keeps it with `remember_last` as it finishes and drops it with `forget_last` when the next gesture
+# starts and in reset(). A value typed with no gesture under way goes to `amend_last(txt)`: by default `retype_op` says
+# how the value changes the op, and the base redoes it; a tool whose redo goes back through its own commit overrides
+# `amend_last` instead.
+var last_action := {}
+
+
+func remember_last(id: String, before := {}) -> void:
+	last_action = {"id": id, "before": before} if id != "" else {}
+
+
+func forget_last() -> void:
+	last_action = {}
 
 
 func retypable() -> bool:
-	return last_id != "" and ctx.document.is_last(last_id) and not ctx.document.op(last_id).is_empty()
+	var id: String = last_action.get("id", "")
+	return id != "" and ctx.document.is_last(id) and not ctx.document.op(id).is_empty()
 
 
 ## Characters taken with no gesture under way (keys.gd): a value for the action just finished.
@@ -278,9 +301,9 @@ func retype_op(_txt: String, _op: Dictionary) -> Dictionary:
 
 func amend_last(txt: String) -> void:
 	if not retypable(): return
-	var op := ctx.document.op(last_id)
+	var op := ctx.document.op(last_action.id)
 	var prediction := retype_op(txt, op)
-	if not prediction.is_empty() and ctx.document.begin_amend(last_id): ctx.document.append(op, prediction)
+	if not prediction.is_empty() and ctx.document.begin_amend(last_action.id): ctx.document.append(op, prediction)
 
 
 # ---------------- arrow-key axis locks (G05, T314) ----------------

@@ -210,21 +210,9 @@ func _record_mode(entry: Dictionary, id: String) -> void:
 	# Before dispatch: a finishing press (or a drag release) can reset the tool in this same frame.
 	var tool = _tools.get(id)
 	if tool == null: return
-	match id:
-		"push":
-			var mode: String = tool.variant()
-			if mode in ["separate", "join"]:
-				entry["mode"] = "separate" if tool._separate_now() else "join"
-				entry["flipped"] = entry.mode != mode
-				if tool.state.has("edge_fit") and not tool.state.get("tie_only", false):
-					entry["fit"] = tool.FIT_MODES[tool.state.edge_fit.get("fit_mode", 0)]
-			else:
-				entry["mode"] = mode
-		"move":
-			entry["mode"] = tool.variant()
-		"rotate":
-			entry["mode"] = "copy" if tool.copy else "rotate"
-		_: return
+	var mode: Dictionary = tool.mode_now()
+	if mode.is_empty(): return
+	entry.merge(mode, true)
 	entry["tool"] = id
 	entry["active"] = tool.in_gesture()
 

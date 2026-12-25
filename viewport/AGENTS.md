@@ -15,7 +15,7 @@ evaluator; this side predicts. The top-level AGENTS.md has the overview; docs/pr
   them with their dependents when a red wave finishes. The forced-rejection test hook belongs to the presenter's draft recorder.
 - `status.gd` (H436): owns the status line text, colours and message priority. An export runs as `export_working(text, fraction)` (amber line, `bar`, the Export button pulses amber through `working_changed`; fraction < 0 slides the bar) until `export_done` (green) or `export_failed` (red); sync lines wait meanwhile (H521). The worker's `export_progress` event (boards meshed) reaches it through `menus.on_export_progress`. A drawing fills the first half by the parts FreeCAD draws (`drawing_parts`) and the second by the PDF's sheets (`drawing_sheets`, from drawing.py's `SHEET done/total` lines), and slides between them (H793). Main forwards read access to `ui_sync` for tests.
 - `keys.gd` (T75): the keyboard, `m.keys`: shortcuts, tool keys (`m.tool_keys`, from each tool's `TOOL`), Esc, Enter, Delete / Backspace (I48), typed
-  characters, Tab / ⌥ for Push/Pull. main's `_input` / `_unhandled_input` stay the entry points (tests call
+  characters, Tab / ⌥ (to the tool before the GUI). main's `_input` / `_unhandled_input` stay the entry points (tests call
   `m._unhandled_input`) and hand it key presses.
 - `left_hand.gd`, `key_overlay.gd` (T569, I151): the left-hand keys (off by default). `left_hand.gd` is the one table of places,
   the layout's labels, and `key_of(entry)`, the one answer to "which key runs this tool or command now?" (whatever names a key asks it); `keys.gd` routes

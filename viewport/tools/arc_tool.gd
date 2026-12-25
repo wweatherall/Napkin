@@ -1,7 +1,7 @@
 extends "res://tools/tool.gd"
 ## I60: both gestures save the start, halfway point and end of one circular arc.
 ##
-## A toggles 2-Point and Centre modes; `typed_raw` handles sweep degrees; corner tangency (`<n>r` fillet) leaves
+## A toggles 2-Point and Centre modes; `takes` hands the sweep over in degrees; corner tangency (`<n>r` fillet) leaves
 ## points unrounded in the `arc` op because rounding to 0.001 mm would bend it off tangent.
 ## Entry points: TOOL, commit.
 
@@ -94,8 +94,8 @@ func key(event: InputEventKey) -> bool:
 
 
 func vcb_label() -> String:
-	if centre: return "Angle" if typed_raw() else "Radius"
-	return "Bulge" if radius_input() else "Length"
+	if centre: return "Angle" if _sweeping() else "Radius"
+	return "Bulge" if _bulging() else "Length"
 
 
 func vcb_value() -> String:
@@ -105,11 +105,16 @@ func vcb_value() -> String:
 	return ctx.ui.format_length(absf(state.height))
 
 
-func typed_raw() -> bool:
+func takes() -> Array:
+	"""A chord, a bulge (or its radius, 50r), or a Centre Arc's sweep in degrees."""
+	return [{"kind": "degrees"}] if _sweeping() else [{"kind": "length", "r": _bulging()}]
+
+
+func _sweeping() -> bool:
 	return centre and stage == Stage.SHAPE
 
 
-func radius_input() -> bool:
+func _bulging() -> bool:
 	return not centre and stage == Stage.SHAPE
 
 
@@ -418,7 +423,7 @@ func _follow_sweep(q: Vector3, screen: Vector2) -> void:
 
 func typed(txt: String) -> void:
 	if not busy(): return
-	if typed_raw():
+	if _sweeping():
 		if txt.is_valid_float(): _commit_sweep(deg_to_rad(float(txt)))
 		return
 	if stage == Stage.SECOND_POINT:

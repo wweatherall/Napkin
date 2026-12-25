@@ -22,9 +22,7 @@ var state := {}
 var copy := false
 var mirror := false
 var _pickup_pending := false
-var last_oid := ""      # the move/copy you can still adjust by typing
 var _amend_ax := -1     # an arrow pressed since that move ended: the axis a typed distance sends it along
-var memo := {}          # move op id -> {"tris": geometry before the move, "ref": pick-up point}
 var _hover_key := []
 var _hover_tris := PackedVector3Array()
 var _snap_mode := "grab"        # "grab" | "inside" | "middle" | "outside"
@@ -79,13 +77,13 @@ func toolbar_hint() -> String:
 
 func shortcut_started(screen: Vector2, over_view: bool) -> void:
 	if ctx.selection.ids().is_empty(): return
-	last_oid = ""
+	forget_last()
 	_pickup_pending = true
 	if over_view: _pick_up_selection(screen)
 
 
 func busy() -> bool:
-	return state.get("active", false) or last_oid != ""
+	return state.get("active", false) or not last_action.is_empty()
 
 
 func in_gesture() -> bool:
@@ -93,13 +91,22 @@ func in_gesture() -> bool:
 
 
 func keys_now() -> Dictionary:
-	return {"axes": state.get("active", false), "tab": "Next snap" if state.get("active", false) else "", "option": "Copy"}
+	return {"axes": state.get("active", false), "tab": "Next snap" if state.get("active", false) else "", "option": "Copy",
+		"option_on": copy}
 
 
 func can_count() -> bool:
 	"""Typing x now starts a count: mid-move, or just after a copy, until something else is done."""
 	if state.get("active", false): return not mirror
-	return last_oid != "" and ctx.document.is_last(last_oid) and ctx.document.op(last_oid).get("copy", false)
+	return not last_action.is_empty() and ctx.document.is_last(last_action.id) and ctx.document.op(last_action.id).get("copy", false)
+
+
+func mode_now() -> Dictionary:
+	return {"mode": variant()}
+
+
+func takes() -> Array:
+	return [{"kind": "count"}, {"kind": "length", "vector": true}]
 
 
 func accepts(ch: String) -> bool:
@@ -203,7 +210,7 @@ func key(e: InputEventKey) -> bool:
 		_move_move(ctx.pick.cursor())
 		ctx.ui.refresh_tip(ctx.pick.cursor())
 		return true
-	if not state.get("active", false) and not mirror and last_oid != "" and e.keycode in ARROW_AXES \
+	if not state.get("active", false) and not mirror and not last_action.is_empty() and e.keycode in ARROW_AXES \
 			and not (e.keycode == KEY_UP and ctx.selection.context() != ""):      # there Up leaves the level
 		var ax: int = ARROW_AXES[e.keycode]
 		_amend_ax = -1 if _amend_ax == ax else ax
@@ -214,7 +221,7 @@ func key(e: InputEventKey) -> bool:
 
 func typed(txt: String) -> void:
 	if not state.get("active", false):
-		_amend_last_move(txt)
+		amend_last(txt)
 		return
 	if mirror:
 		if txt.is_valid_float() and state.get("mir_face", "") != "":
@@ -298,8 +305,8 @@ func copy_total() -> String:
 	var divide := false
 	if state.get("active", false) and copy:
 		cnt = int(state.get("count", 1)); divide = bool(state.get("divide", false))
-	elif last_oid != "":
-		var op: Dictionary = ctx.document.op(last_oid)
+	elif not last_action.is_empty():
+		var op: Dictionary = ctx.document.op(last_action.id)
 		if op.get("copy", false):
 			cnt = int(op.get("count", 1)); divide = bool(op.get("divide", false))
 	if cnt <= 1 or divide: return ""
@@ -337,9 +344,9 @@ func _tip_body() -> String:
 				prefix = "Copy +"
 		var hold_line := ("\nHolding: " + _snap_label(_snap_mode, _snap_ax)) if _snap_mode != "grab" else ""
 		return "%s  %s%s%s" % [prefix, ctx.ui.format_length(state["vec"].length()), ("\n" + k) if k != "" else "", hold_line]
-	if last_oid != "" and _amend_ax >= 0:
-		return "%s axis\ntype a distance to send that %s along it" % [AXIS_LOCK_AXES[_amend_ax], "copy" if ctx.document.op(last_oid).get("copy", false) else "move"]
-	if last_oid != "" and copy:
+	if not last_action.is_empty() and _amend_ax >= 0:
+		return "%s axis\ntype a distance to send that %s along it" % [AXIS_LOCK_AXES[_amend_ax], "copy" if ctx.document.op(last_action.id).get("copy", false) else "move"]
+	if not last_action.is_empty() and copy:
 		return "type 5x or /5 for more copies"
 	if copy or mirror:
 		return ("+ copy " if copy else "") + ("+ mirror" if mirror else "")
@@ -729,7 +736,7 @@ func commit_mirror(pp: Vector3, n: Vector3) -> void:
 	var landed := Geo.reflect_point(state.get("mir_hold", state["ref"]), pp, n)
 	# The prediction goes with the action, so a redo draws it again before FreeCAD answers (H817).
 	ctx.document.append(op, {"pieces": pieces, "wave": {"origin": landed, "tris": all, "is_new": copy, "bodies": made, "attach": "drafts"}})
-	last_oid = ""
+	forget_last()
 	_end_commit()
 
 
@@ -835,7 +842,7 @@ func _move_click(screen: Vector2) -> void:
 
 
 func _begin_move(p: Dictionary) -> void:
-	last_oid = ""
+	forget_last()
 	_amend_ax = -1
 	_snap_ax = -1
 	_snap_cycle_axes.clear()
@@ -1252,8 +1259,7 @@ func commit_move(vec: Vector3, count := 1, divide := false, reuse_oid := "") -> 
 			"bodies": wave_bodies, "attach": "drafts"}}
 	var added := ctx.document.append(op, prediction)
 	if added.is_empty(): return
-	last_oid = added.id
-	memo[last_oid] = {"tris": src, "ref": state["ref"], "unit": unit.duplicate(true)}
+	remember_last(added.id, {"tris": src, "ref": state["ref"], "unit": unit.duplicate(true)})   # geometry before the move, pick-up point
 	_end_commit()
 
 
@@ -1280,8 +1286,7 @@ func _commit_cut_move(vec: Vector3, count: int, divide: bool, reuse_oid: String)
 	var wave := {"origin": dest, "tris": wave_tris, "is_new": false, "bodies": [body], "attach": "confirmed"}
 	var added := ctx.document.append(op, {"pieces": pieces, "wave": wave})
 	if added.is_empty(): return
-	last_oid = added.id
-	memo[last_oid] = {"tris": src, "ref": state["ref"], "cut": cut}
+	remember_last(added.id, {"tris": src, "ref": state["ref"], "cut": cut})
 	_end_commit()
 
 
@@ -1300,18 +1305,19 @@ func _whole_assemblies(targets: Array) -> Array:
 func _amend_way(vec: Vector3) -> Vector3:
 	"""Along the axis an arrow picked after the move ended, to the side the pointer is on now (G06), else the way it went."""
 	var dir := Geo.axis_vector(_amend_ax)
-	var ref: Variant = memo.get(last_oid, {}).get("ref")
+	var ref: Variant = last_action.before.get("ref")
 	var at: Variant = ctx.pick.axis_dest(ctx.pick.cursor(), ref, _amend_ax) if ref != null else null
 	var along: float = (at - ref).dot(dir) if at != null else 0.0
 	if absf(along) < GEOMETRY_TOLERANCE_MM: along = vec.dot(dir)
 	return -dir if along < -GEOMETRY_TOLERANCE_MM else dir
 
 
-func _amend_last_move(txt: String) -> bool:
-	"""SketchUp's after-the-fact typing: a distance, an array count or a divide count."""
-	if last_oid == "": return false
-	var op := ctx.document.op(last_oid)
-	if op.is_empty(): return false
+func amend_last(txt: String) -> void:
+	"""SketchUp's after-the-fact typing: a distance, an array count or a divide count, redone from the geometry before
+	the move (`last_action.before`)."""
+	if last_action.is_empty(): return
+	var op := ctx.document.op(last_action.id)
+	if op.is_empty(): return
 	var vec := Vector3(op["vector"][0], op["vector"][1], op["vector"][2])
 	var count: int = op.get("count", 1)
 	var divide: bool = op.get("divide", false)
@@ -1325,7 +1331,7 @@ func _amend_last_move(txt: String) -> bool:
 				count = 1
 				divide = false
 			else:
-				return false
+				return
 		else:
 			count = parsed["count"]; divide = parsed["divide"]
 	elif typed_vec is Vector3:
@@ -1334,13 +1340,12 @@ func _amend_last_move(txt: String) -> bool:
 		# a new distance along the same direction (for an array this sets the spacing; for divide, the total)
 		vec = (vec.normalized() if _amend_ax < 0 else _amend_way(vec)) * absf(float(t))
 	else:
-		return false
+		return
 	var body: String = op["cut"]["body"] if op.has("cut") else op["targets"][0]
-	var was: Dictionary = memo.get(op["id"], {})
-	if was.is_empty(): return false     # nothing to redo the move from: leave it as it is
+	var was: Dictionary = last_action.before
+	if was.is_empty(): return     # nothing to redo the move from: leave it as it is
 	var was_copy: bool = op["copy"]
-	if vec.length() < GEOMETRY_TOLERANCE_MM or not ctx.document.begin_amend(last_oid): return false
+	if vec.length() < GEOMETRY_TOLERANCE_MM or not ctx.document.begin_amend(op.id): return
 	copy = was_copy
 	state = {"active": false, "body": body, "tris": was["tris"], "ref": was["ref"], "cut": was.get("cut", {}), "unit": was.get("unit", {"id": body, "kind": "board", "bodies": [body]})}
 	commit_move(vec, count, divide, op["id"])
-	return true

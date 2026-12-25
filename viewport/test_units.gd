@@ -19,8 +19,10 @@ class FakeTool:
 	var state := {"active": true}
 	var last_typed := ""
 	func vcb_label() -> String: return "Distance"
+	var forms := [{"kind": "share"}, {"kind": "length"}]      # what Push/Pull takes (tool.gd `takes`)
 	func vcb_value() -> String: return ""
 	func typed(txt: String) -> void: last_typed = txt
+	func takes() -> Array: return forms
 
 
 class FakeMenus:
@@ -497,6 +499,7 @@ func _hyphen_style_checks() -> void:
 	check("a typed -1-3/4 is -(1 3/4)", is_equal_approx(typed.call("-1-3/4"), -1.75))
 	open.call()
 	fm.tool = "rect"; fm.tools["rect"] = ft
+	ft.forms = [{"kind": "length", "pair": "must"}]          # Rectangle's width, height
 	ft.last_typed = ""
 	mb.vcb = "1 1/2, 2-3/4"
 	mb.apply()
@@ -504,6 +507,7 @@ func _hyphen_style_checks() -> void:
 	check("a pair is read one way, by the first style it shows: 1 1/2, 2-3/4 is 1 1/2 by 1 1/4",
 		pair.size() == 2 and is_equal_approx(pair[0], 1.5) and is_equal_approx(pair[1], 1.25) and Units.model_hyphens == "subtract", pair)
 	fm.tool = "push"
+	ft.forms = [{"kind": "share"}, {"kind": "length"}]
 
 	open.call({"hyphens": "join"})
 	check("reopening a model whose hyphens join reads 5-3/4 as 5 3/4", Units.hyphens_decided and is_equal_approx(typed.call("5-3/4"), 5.75))

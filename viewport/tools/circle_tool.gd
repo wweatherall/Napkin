@@ -19,7 +19,7 @@ func setup_context(context: ToolContext) -> void:
 
 func reset() -> void:
 	state = {}
-	last_id = ""
+	forget_last()
 	press_reset()
 	tilt.reset()
 
@@ -52,8 +52,8 @@ func keys_now() -> Dictionary:
 	return {"tab": tilt.tab_word(not state.get("active", false))}
 
 
-func typed_raw() -> bool:
-	return tilt.is_tilting()
+func takes() -> Array:
+	return tilt.takes([{"kind": "length"}])
 
 
 func accepts(ch: String) -> bool:
@@ -62,7 +62,7 @@ func accepts(ch: String) -> bool:
 
 func key(e: InputEventKey) -> bool:
 	if not tilt.key(e, not state.get("active", false)): return false
-	last_id = ""      # tilting is the next gesture
+	forget_last()      # tilting is the next gesture
 	return true
 
 
@@ -92,7 +92,7 @@ func click(screen: Vector2) -> void:
 	if p["rect"] != "": on = ctx.model.profile(p["rect"]).get("on", "")
 	var xdir := tilt.xdir if tilted else Vector3.ZERO
 	if tilted: ctx.view.clear_preview()
-	last_id = ""
+	forget_last()
 	state = {"active": true, "origin": p["point"], "n": p["normal"], "on": on, "touch": p.get("touch", {}), "radius": 0.0, "tilted": tilted, "xdir": xdir}
 	press_started(screen)
 
@@ -149,5 +149,5 @@ func commit_circle(radius: float) -> void:
 	var op := {"type": "circle", "plane": plane, "radius": radius}
 	var made := ctx.document.append(op, {"profile": Profiles.circle_profile(op)})
 	reset()
-	last_id = made.get("id", "")
+	remember_last(made.get("id", ""))
 	ctx.view.clear_preview()

@@ -73,7 +73,7 @@ func _test_bundle_201422_followers() -> void:
 		tool.state = {"body": b2, "unit": {"id": b2, "kind": "board", "bodies": [b2]}, "tris": m.pres.body_tris[b2], "ref": Vector3(457, 25, 1950)}
 		m.doc.test_delay_ms = 250
 		tool.commit_move(vec)
-		var oid: String = tool.last_oid
+		var oid: String = tool.last_action.get("id", "")
 		var draft: Dictionary = m.pres.draft_layer.bodies.get(oid, {})
 		var has_all: bool = draft.has(b2) and draft.has(b3) and draft.has(b4)
 		var draft_boxes := {}
