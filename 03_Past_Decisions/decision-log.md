@@ -544,7 +544,7 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T582 | FreeCAD rebuilds only the dress-up being put back, and ties read the board list once a ... | On the board (H813) |
 | T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | Open |
 | T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | Open |
-| T588 | The follower: design one idea for fits, ties, stops, tapes, trims and riding pieces (Wi... | Open |
+| T588 | The follower: design one idea for fits, ties, stops, tapes, trims and riding pieces (Wi... | On the board (H823, H827) |
 | T590 | Each tool says what it is doing: the values it takes now, and its last action (William,... | On the board (H820) |
 | T591 | One place decides how a board looks and whether it can be clicked (William, 2026-12-24) | On the board (H821) |
 | T592 | Restore points: one idea for the six kinds of earlier version, and one wall (William, 2... | On the board (H822) |
