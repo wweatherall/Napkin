@@ -64,28 +64,6 @@ CONTRACTS = [
 ]
 
 
-class JoinedPathProxy:
-    """The `SweepPath` object of files saved before H736: kept so they still follow their drawings in Napkin.
-    Nothing new makes one."""
-
-    def execute(self, obj):
-        edges = []
-        for link in obj.Sources:
-            for e in link.Shape.Edges:
-                ec = e.copy()
-                for v in ec.Vertexes:
-                    v.Tolerance = max(v.Tolerance, TOL * 2.0)
-                edges.append(ec)
-        if edges:
-            obj.Shape = Part.Wire(edges)
-
-    def dumps(self):
-        return None
-
-    def loads(self, _state):
-        return None
-
-
 def _validate_section(sec, index):
     if not isinstance(sec, dict):
         raise OpError(f"loft section {index + 1} must be an object")

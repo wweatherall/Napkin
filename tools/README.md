@@ -36,5 +36,4 @@ when to use a tool. Each script is a thin wrapper around a library module in thi
 - `BUILD_THE_APP.sh` — build `dist/Napkin.app` (`build_app.sh`).
 - `BUILD_THE_LAUNCHER.sh` — make `Napkin.app` and `Napkin Assembly.app`: click one to build both when main has moved, then open it.
 - `make_sheets.py` — draw a saved model's drawing sheets as PNGs: `python3 tools/make_sheets.py <model.FCStd> <folder> [--paper letter]`.
-- `UPDATE_OLD_FILES.py` — one-time updater rewriting pre-H199 ops in `.FCStd` and `.json` files (`worker/update_old_files.py`).
 - `front_sim.py` — simulate the wave-front controller to try W09's values without Godot.

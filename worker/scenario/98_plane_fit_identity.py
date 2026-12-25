@@ -175,17 +175,14 @@ def run(ctx):
     finally:
         s.close()
 
-    # 8: Old file migration (no stored SSTargetNormal / SSTargetPoint) -> reopen -> refit -> undo.
-    mig_path = os.path.join(ctx.TESTDIR, 'plane-fit-migrate.FCStd')
+    # 8: Saved fit keeps stored SSTargetNormal / SSTargetPoint across reopen, refit, and undo.
+    mig_path = os.path.join(ctx.TESTDIR, 'plane-fit-reopen.FCStd')
     s = Session(mig_path, fresh=True)
     try:
         ops = (_board('target', [0, 0, 200], [100, 60, 20])
                + _board('leg', [10, 10, 0], [30, 30, 20])
                + [_fit('f_leg', 'leg', 'target', face=_face([0, 0, -1], [0, 0, 200]))])
         s.sync(ops)
-        tip = s.model.body('leg').Tip
-        tip.removeProperty('SSTargetNormal')
-        tip.removeProperty('SSTargetPoint')
         s.save()
     finally:
         s.close()
@@ -193,21 +190,17 @@ def run(ctx):
     s = Session(mig_path)
     try:
         tip = s.model.body('leg').Tip
-        ctx.check('fit identity: reopened legacy file lacks SSTargetNormal',
-                  not hasattr(tip, 'SSTargetNormal'))
+        ctx.check('fit identity: reopened fit keeps SSTargetNormal and SSTargetPoint',
+                  hasattr(tip, 'SSTargetNormal') and tip.SSTargetNormal.Length > 0.99 and hasattr(tip, 'SSTargetPoint'))
         ops_mv = ops + [_move('mv_mig', ['target'], [0, 0, 30])]
         with ctx.affects('leg'): s.sync(ops_mv)
-        tip = s.model.body('leg').Tip
-        ctx.check('an old file\'s fit migrates to its face once',
-                  hasattr(tip, 'SSTargetNormal') and tip.SSTargetNormal.Length > 0.99
-                  and abs(s.model.world_shape(s.model.body('leg')).BoundBox.ZMax - 230.0) < 0.01,
-                  getattr(tip, 'SSTargetNormal', None))
-        # Undo past the migration op and refit again: must still land on z=200, then z=240.
+        ctx.check('fit identity: reopened fit follows target move',
+                  abs(s.model.world_shape(s.model.body('leg')).BoundBox.ZMax - 230.0) < 0.01)
         with ctx.affects('leg'): s.sync(ops)
-        ctx.check('fit identity: undo past migration restores z=200',
+        ctx.check('fit identity: undo restores z=200',
                   abs(s.model.world_shape(s.model.body('leg')).BoundBox.ZMax - 200.0) < 0.01)
         with ctx.affects('leg'): s.sync(ops + [_move('mv_mig2', ['target'], [0, 0, 40])])
-        ctx.check('fit identity: refit after undo past migration still follows',
+        ctx.check('fit identity: refit after undo still follows',
                   abs(s.model.world_shape(s.model.body('leg')).BoundBox.ZMax - 240.0) < 0.01)
     finally:
         s.close()

@@ -73,9 +73,8 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 - The .FCStd file is the model (A21). Each action becomes native features in one undo transaction (A22, A23, A54, A59):
   each board is a `PartDesign::Body` (`AllowCompound = False`) with a placed `Sketcher::SketchObject` (no
   generated-face attachment, A03) and a `PartDesign::Pad`, then `PartDesign::Pad` / `PartDesign::Pocket` features
-  with readable labels (`Board N`, `Board N sketch`, `Push`, `Cut`, `Hole run`, T178/I42). Pre-A54 `App::Part` +
-  `Part::Extrusion` boards are retired (A59) and refused on open with a message naming
-  `tools/UPDATE_OLD_FILES.py --partdesign`.
+  with readable labels (`Board N`, `Board N sketch`, `Push`, `Cut`, `Hole run`, T178/I42). Older Napkin formats are
+  refused on open by `journal_file.file_format_problem` (`NapkinFormat` in Meta, A77) and left untouched.
 - Back-to-back coplanar same-depth non-overlapping cuts on a `PartDesign::Body` share one `PartDesign::Pocket` and
   sketch (`Hole run`, A22b/Q18). A61 (replaces A53): a pull off a face makes a
   separate `PartDesign::Body` by default, attached to the face it came off (FlatFace `AttachmentSupport`, H506) and
@@ -106,13 +105,12 @@ docs/protocol.md the protocol (update it in the same commit when you change it).
 | Polar rows | A board: `PartDesign::PolarPattern` in its Body (`polar`); a component or overlapping copies: a Draft polar Link array (`polar_link`) | `SSArrayKind`, `SSMembers`, `SSStepAngle` | `polar_slot_angle` from FreeCAD's own properties | As the table's LinearPattern and Draft rows. An outside cut or pull on a PolarPattern copy goes after the pattern and affects the picked solid | H371, H503, H516. Deleting or making unique a PolarPattern copy can switch it from `Extent` to `Spacing` and merge the two angles in `Spacings` (`_lay_out_polar_row`); a Draft array keeps the slot empty. When the first board goes, the row turns to stand at the next copy (`_hand_on_polar_row`) |
 | Mirror | A whole placed Body is the input to Part Mirroring; component instances and Bodies mirrored across a placed App Part boundary use a Part Compound wrapper with the world-placed link (A26) | A mirrored copy and its original form a mirror group: an assembly with `SSKind = "mirror"`, op `"group"` (T26, A11b); `mirror_plane` goes out in bodies.json | `mirror_source()` is the original board, `mirror_plane()` the world plane | `move_assembly` moves each real board once and shifts each mirror's Base to keep it with the rest; Rotate turns each mirror's plane with it (`turn_mirror_plane`). An edit from outside stacks on the side picked (`outside.py`; on the mirrored side its cutter is made on the original and reflected live, `reflected_tool`), one from inside goes on the original, so on both. Make unique replaces the mirror with a Body whose features are mirrored (`flip.py`, `_clone_mirror_image`); its ties, fits and trims become plain sizes | A11b, A26, T26, I28 |
 | Outside stack | PartDesign features added after a LinearPattern (A57) or a feature stack beside the row (A52) | | | An outside cut on a repeated component happens once and stays in the row frame; one that extends along a row stops at the picked station; if a single cutter would also remove material from an overlapping station within that depth, the op is rejected | A52, A57, A58 |
-| Loose copies | A row, one of its boards, a mirrored copy, part of a group or a group holding a row, copied ×N: `App::Link`s with no array over them, one group per copy (`finish_assembly_copies`) | `SSArray` empty | As a single copy | As a single copy | There is no array of arrays; the number and spacing can't be typed. A file with the old `App::Placement` rows is updated by replaying its journal (`UPDATE_OLD_FILES.py --partdesign`) |
+| Loose copies | A row, one of its boards, a mirrored copy, part of a group or a group holding a row, copied ×N: `App::Link`s with no array over them, one group per copy (`finish_assembly_copies`) | `SSArray` empty | As a single copy | As a single copy | There is no array of arrays; the number and spacing can't be typed |
 
 Notes under the table:
 - A58 / I103: `push_pull` takes `reach?: string[]` (protocol 52); every group cuts as one, reaching every board in `reach`
   that the finite push intersects (nested groups and cross-group selections included), with one whole-profile
-  SubShapeBinder from a shared sketch and one Pocket per affected PartDesign Body in one undo transaction. Old ops with no
-  `reach` keep legacy component-vs-assembly scope so old files replay identically. Outside edits still use A52's feature
+  SubShapeBinder from a shared sketch and one Pocket per affected PartDesign Body in one undo transaction. Outside edits still use A52's feature
   stack, so a cut from outside a copied group or row happens once and stays on that instance; loose linked copies have no
   outside (edits change their shared definition).
 - `ArrayMember` / `ArrayAssembly` adapters (`model.py`) expose stable `BodyId`s from `SSMembers` through pick, move,
@@ -146,24 +144,24 @@ Notes under the table:
   `checkpoints` names each by ops and manifest hash. Reopening rebuilds them and offers them as the oldest copies, so
   an undo after opening needn't replay from empty (H468). A delta that would hold most of the shapes again (FreeCAD rewrites
   a shape it reloaded with other bytes) isn't written. A missing, damaged or changed member offers none; a file FreeCAD
-  changed offers none. Older files with a whole checkpoint and the journal's `checkpoint` still open.
+  changed offers none.
 - After each action: `bodies.json` plus `meshes/<board>-<key>.bin` for boards whose shape changed (A29).
 - Autosave is atomic, after `IDLE_SAVE_S` seconds idle, one file per model (A44: `<model>.saving.FCStd` renamed atomically over
   `<model>.FCStd`; nothing is written beside the model; a leftover `.saving.FCStd` is removed on open). `doc.Meta["NapkinJournal"]` holds the one op list and its results (A45), and (format 0.2, H431) the model history tree beside it (the window's `viewport/model_history_tree.gd` mirrors it), which the worker alone records from the syncs (`journal_file.record_sync`, `Session.tree`): what a sync takes back stays a branch, `oplog.removed` and failed ops go, a same-ID op with a new payload replaces its node's op (U08); a FreeCAD edit moves the whole tree to `archived`. The other Meta keys are
-  `NapkinRev`, `NapkinUnits`, and `NapkinSaveSha256` (hash of `Document.xml`'s stored bytes with hash values blanked
+  `NapkinFormat` (integer `FILE_FORMAT`, raised on a breaking file change, A77), `NapkinRev`, `NapkinUnits`, and `NapkinSaveSha256` (hash of `Document.xml`'s stored bytes with hash values blanked
   plus every non-extra zip member's size and CRC32, excluding `GuiDocument.xml`, `NapkinFloor.FCStd`,
-  `NapkinCheckpoint.FCStd`, and `NapkinBranches/`). A save drops any old `NapkinOps` key. Each save adds FreeCAD's view part
+  `NapkinCheckpoint.FCStd`, and `NapkinBranches/`). Each save adds FreeCAD's view part
   (`GuiDocument.xml`, `_build_gui_document`): without it FreeCAD
   opens the model with everything hidden. A model with no camera of its own gets an isometric orthographic one framing
   the shown boards (`fit_all_camera`, `visible_box`, H306). The fit reads evaluated feature shapes and instance
   placements. Asking `Part.getShape` to resolve a link on the save path can change FreeCAD's undo history.
   A camera FreeCAD saved is kept (ours carries `napkin="1"` and is refitted on every save). A landed save sends
   `{"cmd": "saved", "rev"}` (Q22).
-- Opening a file adopts its embedded journal (A44). A model with an older layout (`App::Part` boards/definitions,
-  old `cutters`/`merge-run` runs, `<model>.napkin.json` or any `legacy_sidecars`, or `.shopsketch.json`) is refused
-  before anything is edited, saying to run `tools/UPDATE_OLD_FILES.py --partdesign`. The
+- Opening a file checks `NapkinFormat` in Meta first (`journal_file.file_format_problem`, A77): another Napkin format
+  (or Napkin/ShopSketch Meta without `NapkinFormat`, or a legacy sidecar) is refused in one sentence before anything is
+  read or removed; a plain FreeCAD file with no Napkin Meta opens normally. Otherwise opening adopts the embedded journal (A44). The
   worker watches the open model's file; FreeCAD's save is reloaded with the wave, or kept beside ours (A36, T64); the
-  journal keeps the undo floor, and Napkin's unsaved actions FreeCAD's save lacked become a branch of the history tree off where FreeCAD's version began (H640, A72; no question; an old journal's `dropped` list opens as a branch). Setting the floor from FreeCAD's change also captures the floor
+  journal keeps the undo floor, and Napkin's unsaved actions FreeCAD's save lacked become a branch of the history tree off where FreeCAD's version began (H640, A72; no question). Setting the floor from FreeCAD's change also captures the floor
   snapshot in memory and embeds it as `NapkinFloor.FCStd` inside the `.FCStd` zip on save (A38). When no autosave
   fits, a rebuild starts from the floor copy if there is an undo floor, or from an empty document otherwise.
 

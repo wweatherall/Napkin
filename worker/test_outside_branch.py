@@ -65,8 +65,8 @@ longer_left(path)
 info = s.reload_outside()
 branch = [b for b in s.tree["branches"] if b["id"] in ("extrar", "extrap")]
 check("the unsaved actions are a branch, not a dropped list",
-      [b["id"] for b in branch] == ["extrar", "extrap"] and s.dropped == [] and
-      [d["id"] for d in info["dropped"]] == ["extrar", "extrap"], (branch, s.dropped))
+      [b["id"] for b in branch] == ["extrar", "extrap"] and
+      [d["id"] for d in info["dropped"]] == ["extrar", "extrap"], branch)
 check("the line is FreeCAD's: its longer side, no extra board",
       "extra" not in volumes(s) and volumes(s)["left"] > plain["left"], volumes(s))
 parent = branch[0]["parent"]
@@ -79,7 +79,7 @@ again = Session(path)
 j = read_journal(path)
 check("reopening keeps the line and the branch",
       [b["id"] for b in again.tree["branches"] if b["id"].startswith("extra")] == ["extrar", "extrap"]
-      and j["dropped"] == [] and "extra" not in volumes(again), j.get("tree"))
+      and "dropped" not in j and "extra" not in volumes(again), j.get("tree"))
 # going back to the branch: its path is the line up to the parent, then the branch's actions
 keys = list(again.tree["path"])
 upto = keys.index(parent) + 1 if parent else 0
@@ -89,21 +89,6 @@ if again.undo_floor == 0:
     check("going to the branch gives Napkin's board back", "extra" in volumes(again) and
           volumes(again)["extra"] == napkins["extra"], volumes(again))
 again.close()
-
-# an old journal's dropped list opens as a branch
-old = os.path.join(tmp, "old", "Old.FCStd")
-o = Session(old, fresh=True)
-o.sync(BASE)
-o.save()
-o.close()
-raw = read_journal(old)
-raw["dropped"] = [{"op": op, "after_rev": 1, "at": "2026-12-01T10:00:00"} for op in UNSAVED]
-freecad_save(old, NapkinJournal=json.dumps(raw))
-opened = Session(old)
-check("an old journal's dropped list becomes a branch", opened.dropped == [] and
-      [b["op"] for b in opened.tree["branches"]] == UNSAVED and opened.tree["branches"][0]["parent"] == "",
-      opened.tree["branches"])
-opened.close()
 
 print(f"OUTSIDE BRANCH TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 os._exit(1 if R[1] else 0)

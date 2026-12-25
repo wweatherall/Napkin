@@ -79,9 +79,8 @@ def edited_older_save(ctx):
         ctx.check("the next save embeds the wall restore point of FreeCAD's edit",
                   floor_bytes is not None and s._wall_record() == {"sha256": sha256_bytes(floor_bytes), "ops": len(kept)})
         saved = read_journal(path)
-        dropped = saved["dropped"]
         ctx.check("actions missing from FreeCAD's save are a branch of the history, off the floor (H640), not a dropped list",
-                  result["dropped"] == displaced and dropped == []
+                  result["dropped"] == displaced and "dropped" not in saved
                   and [b["op"] for b in saved["tree"]["branches"]] == displaced
                   and saved["tree"]["branches"][0]["parent"] == "", saved["tree"])
 
@@ -91,7 +90,7 @@ def edited_older_save(ctx):
         s.save()
     with closing(Session(path)) as s:
         ctx.check("reopening keeps the same action ID in the applied and displaced histories when it was reapplied",
-                  [e["op"] for e in s.applied] == kept + displaced and s.dropped == dropped)
+                  [e["op"] for e in s.applied] == kept + displaced)
 
 
 def reload_new_native_ids(ctx):

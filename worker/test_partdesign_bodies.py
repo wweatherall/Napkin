@@ -15,7 +15,6 @@ import Part
 from model import Model
 from object_properties import inspect
 from session import Session, sha256
-import update_old_files as uof
 
 ROOT = Path(__file__).resolve().parent.parent
 passed = 0
@@ -141,7 +140,8 @@ def native_component_cut(folder):
              target=dict(rect="upper_outline"), assembly="component"),
         dict(id="bore", type="circle", plane=dict(on=dict(body="upper", normal=[0, 0, 1], point=[40, 30, 36])), radius=5),
     ]
-    cut = dict(id="shared", type="push_pull", target=dict(rect="bore"), distance=-45)
+    cut_single = dict(id="shared", type="push_pull", target=dict(rect="bore"), distance=-45)
+    cut = dict(cut_single, reach=["upper", "middle", "lower"])
     order = ("upper", "middle", "lower", "outsider")
 
     def volumes(radius, through_depths):
@@ -188,7 +188,7 @@ def native_component_cut(folder):
     try:
         plain = stock_ops("upper", (10, 6, 24), (80, 60, 12)) + stock_ops("lower", (10, 6, 0), (80, 60, 12))
         plain += [dict(id="group", type="make_assembly", targets=["upper", "lower"], new_id="ordinary"), ops[-1]]
-        s.sync(plain + [cut])
+        s.sync(plain + [cut_single])
         check("a cut stays on its original board in an ordinary assembly",
               s.status()[-1]["status"] == "ok" and s.status()[-1]["changed"] == ["upper"]
               and abs(s.model.body("lower").Shape.Volume - stock_volume) < 1e-6, s.status()[-1])
@@ -203,7 +203,7 @@ def native_component_cut(folder):
         s.sync(base)
         shapes = [s.model.body(bid).Shape.Volume for bid in order]
         tree = [obj.Name for obj in s.doc.Objects]
-        s.sync(base + [cut])
+        s.sync(base + [dict(cut_single, reach=["upper", "middle", "lower", "tiny"])])
         check("a rejected Pocket rolls back the entire component cut",
               s.status()[-1]["status"] == "failed" and [s.model.body(bid).Shape.Volume for bid in order] == shapes
               and [obj.Name for obj in s.doc.Objects] == tree, s.status()[-1])

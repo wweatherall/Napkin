@@ -1,10 +1,10 @@
 {
   "files": [
+    "worker/test_file_format.py",
     "worker/test_link_composite.py",
     "worker/test_op_contracts.py",
     "worker/test_properties.py",
-    "worker/test_undo_untouched.py",
-    "worker/test_update_old_files.py"
+    "worker/test_undo_untouched.py"
   ],
   "models": [
     "10_selection.py",
@@ -18,7 +18,6 @@
     "90_mirrored_hole.py",
     "91_undo.py",
     "92_visibility.py",
-    "94_legacy_visibility.py",
     "95_source_promotion.py",
     "95_williams_door.py",
     "96_native_deletion.py",

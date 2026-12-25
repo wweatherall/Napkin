@@ -1442,18 +1442,15 @@ class PushActions:
                     seen.add(bid)
                     out.append(boards[bid])
             return out
-        component = self.assembly_of(target)
-        if component is not None and (is_component(component) or self.is_pulled_component(component)):
-            return [target, *(board for board in self.assembly_leaf_members(component) if board.BodyId != target.BodyId)]
         return [target]
 
     def _component_cut_members(self, target, face, direction, *, upstream=True, reach=None):
-        """A58 / I103: a finite sweep reaches only the boards in `reach` (or legacy component) that it intersects."""
+        """A58 / I103: a finite sweep reaches only the boards in `reach` that it intersects."""
         members = self._cut_component_boards(target, reach=reach)
         if len(members) == 1:
             return members
         if not all(not (mref := self.board(member)).is_mirror and self.board(mref.definition).is_body for member in members):
-            return []  # The legacy reader and mirrored components retain their existing feature path.
+            return []  # Mirrored components retain their existing feature path.
         participants = [target]
         sweep = face.extrude(direction)
         bounds = sweep.BoundBox

@@ -2,6 +2,7 @@
 from contextlib import closing
 from pathlib import Path
 from shutil import copyfile
+import sys
 
 from scenario.context import on_rect, snap
 from session import Session, read_journal
@@ -199,7 +200,8 @@ def _component_row(ctx):
                   and all(outside[b]["vol"] == 2000 for b in ("other", "other2", "other3")), outside)
         through_component = [
             on_rect("stacked_profile", "other2", [0, 0, 1], [175, 25, 23], [10, 10]),
-            dict(id="stacked_cut", type="push_pull", target={"rect": "stacked_profile"}, distance=-12),
+            dict(id="stacked_cut", type="push_pull", target={"rect": "stacked_profile"}, distance=-12,
+                 reach=["other2", "b2"]),
         ]
         with ctx.affects("b1", "b2", "b3", "other", "other2", "other3"):
             once = apply(s, row_ops + [through_component[0], dict(through_component[1], outside=True)])
@@ -217,7 +219,8 @@ def _component_row(ctx):
         vertical = dict(row_ops[len(base)], vector=[0, 0, 60])
         long_bore = [
             on_rect("long_profile", "other2", [0, 0, 1], [25, 25, 83], [10, 10]),
-            dict(id="long_cut", type="push_pull", target={"rect": "long_profile"}, distance=-95, outside=True),
+            dict(id="long_cut", type="push_pull", target={"rect": "long_profile"}, distance=-95,
+                 outside=True, reach=["other2", "b2"]),
         ]
         for count in (1, 2):
             if count == 1:
@@ -261,6 +264,12 @@ def _historical(ctx):
     original = Path(__file__).resolve().parents[2] / "04_Napkin_Drawings" / "morror array holes.FCStd"
     saved = Path(ctx.TESTDIR) / "morror-array-holes-legacy.FCStd"
     copyfile(original, saved)
+    tools_dir = str(Path(__file__).resolve().parents[2] / "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    import stamp_format
+    st, detail = stamp_format.stamp_file(saved, keep_backup=False)
+    ctx.check("historical copy stamps to current format (or already is)", st in ("stamped", "current"), detail)
     journal = read_journal(str(saved))
     pull = next(op for op in journal["ops"] if op.get("share_piece"))
 

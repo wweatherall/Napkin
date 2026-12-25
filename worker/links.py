@@ -311,12 +311,7 @@ class LinkActions:
     def _find_face_tie(self, target, feat, start, direction, before=None):
         """Ask the one face finder (later_steps.find_face) where a tied Pad's or Pocket's face went."""
         import later_steps
-        import plane_fit
-        local_point = getattr(feat, "SSTiePoint", None)
-        if local_point is None:         # files from before H600 have no stored target-local point
-            frame = plane_fit._target_frame(target)
-            local_point = frame.pt(start + direction * feat.SSTieLength.Value)
-        return later_steps.find_face(self, target, local_point, feat.SSTieNormal, before=before)
+        return later_steps.find_face(self, target, feat.SSTiePoint, feat.SSTieNormal, before=before)
 
     @staticmethod
     def _behind_a_trim(feat, source):
@@ -404,9 +399,9 @@ class LinkActions:
                     if source is not None:
                         changed.extend(plane_fit.family_bodies(self, source))
                     continue
-                if hasattr(pocket, "SSTiePoint") and (pocket.SSTiePoint - found.local_point).Length > 1e-8:
+                if (pocket.SSTiePoint - found.local_point).Length > 1e-8:
                     pocket.SSTiePoint = found.local_point
-                if hasattr(pocket, "SSTieNormal") and (pocket.SSTieNormal - found.local_normal).Length > 1e-8:
+                if (pocket.SSTieNormal - found.local_normal).Length > 1e-8:
                     pocket.SSTieNormal = found.local_normal
                 plane = (found.point, found.normal)
                 depth = (found.point - start).dot(toward)

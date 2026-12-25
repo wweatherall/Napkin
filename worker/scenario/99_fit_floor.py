@@ -14,7 +14,6 @@ import zipfile
 
 import FreeCAD as App
 
-import update_old_files as uof
 from common import OpError
 from session import (ANCHOR_GAP, CHECKPOINT_MEMBER, OLD_FILE_MSG, Session, checkpoint_from_delta,
                      finalize_fcstd, no_backups, read_journal, sha256_bytes, write_meta_journal)
@@ -174,29 +173,6 @@ def saved_checkpoint(ctx, tmp):
     except Exception as e:
         opened = f"{type(e).__name__}: {e}"
     check("a damaged delta isn't offered, the other still is, and the file opens", opened == [7], opened)
-
-    # A file saved before deltas: one whole copy in NapkinCheckpoint.FCStd, named in the journal by its hash.
-    p4 = model(tmp, "checkpoint-whole")
-    with closing(Session(p4)) as s:
-        for n in (7, 8):
-            s.sync(ops[:n])
-            s.save()
-        data = s.session_restore_points()[0].data
-    with zipfile.ZipFile(p4) as z:
-        members = {i.filename: z.read(i.filename) for i in z.infolist() if i.filename != CHECKPOINT_MEMBER}
-    with zipfile.ZipFile(p4, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, raw in members.items():
-            z.writestr(name, raw)
-        z.writestr(CHECKPOINT_MEMBER, data, compress_type=zipfile.ZIP_STORED)
-    j = read_journal(p4)
-    del j["checkpoints"]
-    j["checkpoint"] = {"sha256": sha256_bytes(data), "ops": 7}
-    write_meta_journal(p4, j)
-    with closing(Session(p4)) as s:
-        how, _ = s.sync(ops[:7])
-        check("a whole checkpoint from before deltas still opens as a starting point",
-              how == "rebuilt" and s.session_base == 7 and s.board_marks() == empty_replay(ops[:7]),
-              (how, s.session_base))
 
 
 def anchor_moves(ctx, tmp):
@@ -572,8 +548,8 @@ def run(ctx):
             check("undo to zero after reopening a Napkin-only model rebuilds an empty document",
                   how == "rebuilt" and not s.model.bodies(), (how, sorted(s.model.bodies())))
 
-        # ---------- 5. Legacy fit op in floor entries + floor_copy rebuild ----------
-        p = model(tmp, "legacy-fit-floor")
+        # ---------- 5. Fit op in floor entries + floor_copy rebuild, and wrong format refused ----------
+        p = model(tmp, "fit-floor")
         s = Session(p)
         fit_base = board(1) + board(2)
         fit_base[2]["plane"]["origin"] = [0, 0, 100]  # b2 above b1
@@ -584,29 +560,26 @@ def run(ctx):
         s.close()
 
         add_freecad_cube(p, "FitFloorCube")
-        # Rewrite NapkinJournal before reopen so the floor entry is a legacy property_edit plane_fit.
-        j_raw = read_journal(p)
-        j_raw["ops"][-1] = {"id": "fit1", "type": "property_edit", "mode": "plane_fit",
-                            "body": "b1", "target_body": "b2", "axis": 2, "face": 4, "fit_mode": 0}
-        write_meta_journal(p, j_raw, update_sha=False)
-
+        old_copy = model(tmp, "old-format-floor")
+        shutil.copy2(p, old_copy)
+        freecad_save(old_copy, NapkinFormat=None)
+        old_bytes = open(old_copy, "rb").read()
         old_err = ""
         try:
-            Session(p).close()
+            Session(old_copy).close()
         except OpError as e:
             old_err = str(e)
-        check("legacy fit in floor entries is rejected on open until updated",
-              old_err == OLD_FILE_MSG, old_err)
-        uof.update_paths([p])
+        check("old-format file (no NapkinFormat) is refused on open and left untouched",
+              old_err == OLD_FILE_MSG and open(old_copy, "rb").read() == old_bytes, old_err)
 
         s = Session(p)
-        check("updated fit in floor entries opens cleanly",
+        check("current-format fit in floor entries opens cleanly as external after FreeCAD edit",
               s.external and s.undo_floor == 5 and s.applied[-1]["op"] == fit_op,
               (s.external, s.undo_floor, s.applied[-1]["op"]))
         more = extra_25_ops(4)
         s.sync(fit_base + [fit_op] + more)
         how, _ = s.sync(fit_base + [fit_op] + more[:2])
-        check("rebuild from floor copy keeps upgraded fit floor entry and FreeCAD cube",
+        check("rebuild from floor copy keeps fit floor entry and FreeCAD cube",
               how == "rebuilt" and has_label(s.doc, "FitFloorCube") and s.applied[4]["op"] == fit_op,
               (how, has_label(s.doc, "FitFloorCube"), s.applied[4]["op"]))
         s.close()

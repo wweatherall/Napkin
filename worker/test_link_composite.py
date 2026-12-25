@@ -116,18 +116,11 @@ for line in sys.stdin:
         session.close()
         doc = App.openDocument(req["model"])
         fresh_without_old_key = "NapkinOps" not in doc.Meta
-        # Older files can carry a stale list alongside a valid journal.
-        old_ops = [ops[0], {**ops[1], "type": "push_pull"}]
-        doc.Meta = {**doc.Meta, "NapkinOps": json.dumps(old_ops)}
-        with no_backups():
-            doc.save()
         App.closeDocument(doc.Name)
-        finalize_fcstd(req["model"])
 
         session = Session(req["model"])
         old_meta = dict(session.doc.Meta)
-        legacy_opens = ("NapkinOps" in old_meta and not session.external
-                        and [e["op"] for e in session.applied] == ops[:2])
+        opens_cleanly = (not session.external and [e["op"] for e in session.applied] == ops[:2])
         mismatch = session._file_ops(session.path, session.rev + 1) == []
         session.sync(ops)
         write = session._write
@@ -154,7 +147,7 @@ for line in sys.stdin:
         session.close()
         print("HELPER_RESP:" + json.dumps({
             "ok": True, "mismatch": mismatch, "rollback": restored and retried,
-            "one_op_list": fresh_without_old_key and legacy_opens and saved_without_old_key,
+            "one_op_list": fresh_without_old_key and opens_cleanly and saved_without_old_key,
         }), flush=True)
 ''')
 
@@ -453,7 +446,7 @@ try:
 
     mu6 = fresh_model("units_corrupt")
     _fc_call({"cmd": "plain", "model": mu6})
-    _fc_call({"cmd": "set_meta", "model": mu6, "meta": {"NapkinUnits": "furlongs"}})
+    _fc_call({"cmd": "set_meta", "model": mu6, "meta": {"NapkinFormat": "1", "NapkinUnits": "furlongs"}})
     check("fixture genuinely has NapkinUnits='furlongs'", meta_units(mu6) == "furlongs", meta_units(mu6))
     o6 = w.ask({"cmd": "open", "model": mu6}, "open")
     check("unreadable NapkinUnits ('furlongs') never stops open and reads as unset", o6 and o6["ok"] and "units" not in o6, o6)
@@ -683,7 +676,7 @@ try:
     w.ask({"cmd": "flush", "model": mo2}, "flush")
     j = journal(mo2)
     check("they stay in the journal's history, a branch off where FreeCAD's version began (H640), not a dropped list",
-          j["dropped"] == [] and [b["id"] for b in j["tree"]["archived"][0]["nodes"]] == ["r1", "pp1", "r2", "pp2"], j.get("dropped"))
+          "dropped" not in j and [b["id"] for b in j["tree"]["archived"][0]["nodes"]] == ["r1", "pp1", "r2", "pp2"], j.get("dropped"))
     w = cycle_win(w, worker.port)
 
     mo3 = fresh_model("mine")
@@ -702,7 +695,7 @@ try:
     check("the copy is FreeCAD's save, byte for byte", os.path.exists(aside) and sha(aside) == fc_sha)
     j = journal(mo3)
     check("then Napkin's version is the model, with every action",
-          sha(mo3) != fc_sha and len(j["ops"]) == 4 and j.get("dropped") == [], len(j["ops"]))
+          sha(mo3) != fc_sha and len(j["ops"]) == 4 and "dropped" not in j, len(j["ops"]))
     sync(w, mo3, board_ops(300) + second(220))
     w.ask({"cmd": "flush", "model": mo3}, "flush")
     check("autosave carries on after the choice", journal(mo3)["ops"][2]["size"] == [220, 100])
@@ -1100,7 +1093,7 @@ try:
     saved = journal(ahead)
     check("journal ahead of the file: the next save records each of them once, as a branch (H640)",
           saved["rev"] == newer["rev"] + 1 and saved["ops"] == []
-          and saved["dropped"] == [] and [b["op"] for b in saved["tree"]["branches"]] == newer["ops"], saved)
+          and "dropped" not in saved and [b["op"] for b in saved["tree"]["branches"]] == newer["ops"], saved)
     w = cycle_win(w, worker.port)
 
     out_cold = m_cold + "-out"
@@ -1146,7 +1139,7 @@ try:
                    "ops": board_ops(300) + second(200)})
     check("a journal whose revision isn't the file's falls back to no ops", sm["mismatch"], sm)
     check("a failed save restores Meta and a retry saves the new revision and journal", sm["rollback"], sm)
-    check("a save writes no NapkinOps, and a file that had one opens with the same ops", sm["one_op_list"], sm)
+    check("a save writes only NapkinJournal (no NapkinOps) and reopens with the same ops", sm["one_op_list"], sm)
 
     # T200: who may write a model, and when (fast timers so only the path under test saves).
     from journal_file import read_journal

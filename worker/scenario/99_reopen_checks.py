@@ -105,8 +105,8 @@ def resume_with_newer_journal(ctx):
         saved = read_journal(path)
     with closing(Session(path)) as s:
         ctx.check("reopening keeps the actions displaced by FreeCAD as a branch of the history (H640)",
-                  saved["dropped"] == [] and [b["op"] for b in saved["tree"]["branches"]] == latest
-                  and [b["op"] for b in s.tree["branches"]] == latest and s.dropped == [])
+                  "dropped" not in saved and [b["op"] for b in saved["tree"]["branches"]] == latest
+                  and [b["op"] for b in s.tree["branches"]] == latest)
 
 
 def open_then_reload(ctx):

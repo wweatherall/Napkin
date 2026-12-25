@@ -397,7 +397,6 @@ def restore(session):
         raise OpError(f"the project couldn't be rebuilt from its files: {failed[0].get('message')}")
     session.ids.owners.update(journal.get("id_owners", {}))
     session.tree = session._opened_tree(journal, ok)
-    session.dropped = list(journal.get("dropped", []))
     session.in_freecad = set(journal.get("in_freecad", []))
     session.rev = int(journal["rev"])
     session.dirty = True
@@ -769,13 +768,15 @@ def _save(doc, path):
 def _save_part(doc, path, share, session):
     """Save a part file as a Napkin model that opens in plain Napkin (A65): its journal, with the undo floor at its
     end and the file itself as the floor's copy, since its actions replay only as part of the project."""
+    from journal_file import FILE_FORMAT, FORMAT_KEY
     from session import JOURNAL_FORMAT, finalize_fcstd, sha256_bytes, write_meta_journal
-    doc.Meta = {"NapkinRev": str(session.rev), **({"NapkinUnits": session.units} if session.units else {})}
+    doc.Meta = {FORMAT_KEY: str(FILE_FORMAT), "NapkinRev": str(session.rev),
+                **({"NapkinUnits": session.units} if session.units else {})}
     _save(doc, path)
     with open(path, "rb") as f:
         floor = f.read()
     journal = {"format": JOURNAL_FORMAT, "rev": session.rev, "ops": [op for op, _ in share],
-               "status": [status for _, status in share], "floor": len(share), "dropped": [], "in_freecad": [],
+               "status": [status for _, status in share], "floor": len(share), "in_freecad": [],
                "reserved_ids": sorted(session.ids.reserved), "id_owners": {},
                "floor_copy": {"sha256": sha256_bytes(floor), "ops": len(share)}}
     write_meta_journal(path, journal, update_sha=False)
@@ -959,8 +960,9 @@ def write_project(session):
                 JointObject.GroundedJoint(ground, link)
                 ground.Label = f"{link.Label} stays put"
             doc.recompute()
+            from journal_file import FILE_FORMAT, FORMAT_KEY
             from session import finalize_fcstd, no_backups
-            doc.Meta = {PROJECT_META: json.dumps(meta, separators=(",", ":"))}
+            doc.Meta = {FORMAT_KEY: str(FILE_FORMAT), PROJECT_META: json.dumps(meta, separators=(",", ":"))}
             with no_backups():
                 doc.save()
             finalize_fcstd(staging)

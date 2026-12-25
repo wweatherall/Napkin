@@ -74,8 +74,6 @@ def _driving_body(model, dfn, tip, bodies, promote=False):
         return bodies[src_id]
     src = bodies[non_mirror[0]]
     if promote:
-        if 'SSSourceBodyId' not in tip.PropertiesList:
-            tip.addProperty('App::PropertyString', 'SSSourceBodyId')
         tip.SSSourceBodyId = src.BodyId
     return src
 
@@ -351,15 +349,10 @@ def _resolve_face(model, target, tip, along=None, reference=None):
     if target is None:
         return None, None, 'detached'
     rectangular = _is_rect_target(target)
-    n_local = getattr(tip, 'SSTargetNormal', None)
-    pt_local = getattr(tip, 'SSTargetPoint', None)
+    n_local, pt_local = tip.SSTargetNormal, tip.SSTargetPoint
     live_local, before = reference if reference is not None else (None, None)
     if not rectangular and live_local is not None:
         pt_local, n_local = live_local
-    if n_local is None or n_local.Length <= 1e-6:
-        faces = planar_faces(target)
-        face = int(getattr(tip, 'SSFace', -1))
-        return (face, faces[face], 'live') if 0 <= face < len(faces) else (None, None, 'detached')
     found = later_steps.find_face(model, target, pt_local, n_local, before=before)
     if found.status == 'gone':
         if int(getattr(tip, 'SSFace', 0)) == -1 and any(
@@ -582,10 +575,7 @@ def mm(x):
 
 
 def _target_key(tip):
-    normal = getattr(tip, 'SSTargetNormal', V())
-    if normal.Length <= 1e-6:
-        return tip.SSTargetId, tip.SSFace  # Legacy fits can still have only an index.
-    return tip.SSTargetId, tuple(normal), tuple(tip.SSTargetPoint)
+    return tip.SSTargetId, tuple(tip.SSTargetNormal), tuple(tip.SSTargetPoint)
 
 
 def _inputs(model, board, tip, bodies):
@@ -909,8 +899,6 @@ def update(model, board, tip, reference=None):
     face_idx, plane, state = _resolve_face(model, target, tip, along=along, reference=reference)
     if state == 'paused':
         freeze_native_fit(tip)
-        if 'SSFitPaused' not in tip.PropertiesList:
-            tip.addProperty('App::PropertyBool', 'SSFitPaused')
         tip.SSFitPaused = True
         tip.SSFitResult = '%s → paused' % target.Label
         return
@@ -919,24 +907,17 @@ def update(model, board, tip, reference=None):
         model.let_go(Follower(fit_id(board.BodyId, tip), 'fit', (board.BodyId, 1, None), 'end', [],
                               target.Label if target is not None else 'its face', part='end', ref=tip), why=True)
         return
-    if 'SSFitPaused' in tip.PropertiesList:
-        tip.SSFitPaused = False
-    n_local = getattr(tip, 'SSTargetNormal', None)
+    tip.SSFitPaused = False
+    n_local = tip.SSTargetNormal
     pt_l, n_l = _target_local_plane(target, *plane)
     # A cut target keeps the face that was live just before the cut. For rectangular targets,
     # retain the original normal and sign so future rotations can still switch between opposite faces.
     rectangular = _is_rect_target(target)
-    if not rectangular or n_local is None or n_local.Length <= 1e-6:
-        if 'SSTargetNormal' not in tip.PropertiesList:
-            tip.addProperty('App::PropertyVector', 'SSTargetNormal')
-        if 'SSTargetPoint' not in tip.PropertiesList:
-            tip.addProperty('App::PropertyVector', 'SSTargetPoint')
+    if not rectangular:
         tip.SSTargetNormal = n_l
         tip.SSTargetPoint = pt_l
     elif n_l.dot(n_local) > 0.9999:
         tip.SSTargetPoint = pt_l
-    if 'SSTargetSign' not in tip.PropertiesList:
-        tip.addProperty('App::PropertyInteger', 'SSTargetSign')
     if along is not None and (not rectangular or tip.SSTargetSign == 0):
         tip.SSTargetSign = 1 if along.dot(plane[1]) > 0 else -1
     tip.SSFace = face_idx
@@ -1088,22 +1069,10 @@ def apply(model, op):
         tip.Label = 'Fit to plane'
         tip.addProperty('App::PropertyLink','SSStock')
         tip.SSStock = old_tip
-        for name,typ in [('SSTargetId','String'),('SSAxis','Integer'),('SSFace','Integer'),('SSMode','Integer'),('SSFitResult','String'),('SSFitCorners','VectorList'),('SSSourceBodyId','String'),('SSTargetNormal','Vector'),('SSTargetPoint','Vector')]:
+        for name,typ in [('SSTargetId','String'),('SSAxis','Integer'),('SSFace','Integer'),('SSMode','Integer'),('SSFitResult','String'),('SSFitCorners','VectorList'),('SSSourceBodyId','String'),('SSTargetNormal','Vector'),('SSTargetPoint','Vector'),('SSTargetSign','Integer'),('SSReverse','Bool'),('SSFitPaused','Bool')]:
             tip.addProperty('App::Property'+typ,name)
         board_dfn.Tip = old_tip
         model.set_tip(board_dfn, tip)
-    if "SSReverse" not in tip.PropertiesList:
-        tip.addProperty("App::PropertyBool","SSReverse")
-    if "SSSourceBodyId" not in tip.PropertiesList:
-        tip.addProperty("App::PropertyString","SSSourceBodyId")
-    if "SSTargetNormal" not in tip.PropertiesList:
-        tip.addProperty("App::PropertyVector","SSTargetNormal")
-    if "SSTargetPoint" not in tip.PropertiesList:
-        tip.addProperty("App::PropertyVector","SSTargetPoint")
-    if "SSTargetSign" not in tip.PropertiesList:
-        tip.addProperty("App::PropertyInteger","SSTargetSign")
-    if "SSFitPaused" not in tip.PropertiesList:
-        tip.addProperty("App::PropertyBool","SSFitPaused")
     pt_l, n_l = _target_local_plane(target, t_plane[0], t_plane[1])
     tip.SSTargetPoint = pt_l
     tip.SSTargetNormal = n_l

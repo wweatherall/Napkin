@@ -1,8 +1,11 @@
-"""Reading a model's journal without FreeCAD (A44, H249): plain python3 can import this (drawing.py does).
+"""Reading a model's journal and file format without FreeCAD (A44, A77): plain python3 can import this (drawing.py does).
 
-The journal lives in the .FCStd's Document.xml Meta as `NapkinJournal`; a legacy `<model>.napkin.json` beside it
-is read too (tools/UPDATE_OLD_FILES.py folds it in, A44). Entry points: read_journal, validate_journal, JOURNAL_FORMAT,
-and the history tree (H431, U01): record_sync, clean_tree, opened_tree, archive_tree, tree_ops, normalized, replay.
+The journal lives in the .FCStd's Document.xml Meta as `NapkinJournal`, and the file's format version in Meta as
+`NapkinFormat` (`FILE_FORMAT`). `file_format_problem` is the one place that checks whether this version's format
+wrote a file; anything saved by another Napkin format is refused in one sentence without touching disk. Entry points:
+read_journal, validate_journal, file_format_problem, FILE_FORMAT, FORMAT_KEY, OLD_FILE_MSG, NEW_FILE_MSG,
+JOURNAL_FORMAT, and the history tree (H431, U01): record_sync, clean_tree, opened_tree, archive_tree, tree_ops,
+normalized, replay.
 
 Format 0.2 adds `tree` beside the op list, which stays the current path (A45), so a reader that wants the model's
 ops needs nothing new. The tree holds what the op list can't: the other paths you left (`branches`, each node's op and its
@@ -20,12 +23,17 @@ from contextlib import contextmanager
 import hashlib
 import io
 import json
+import os
 import re
 import xml.etree.ElementTree as ET
 import zipfile
 
+FORMAT_KEY = "NapkinFormat"
+FILE_FORMAT = 1
+OLD_FILE_MSG = "This file was saved by an older Napkin and can't be opened here."
+NEW_FILE_MSG = "This file was saved by a newer Napkin and can't be opened here."
+LEGACY_SIDECAR_SUFFIXES = (".napkin.json", ".napkin.saving.json", ".napkin.prev.json", ".shopsketch.json")
 JOURNAL_FORMAT = "napkin-journal/0.2"
-JOURNAL_FORMATS = ("napkin-journal/0.1", JOURNAL_FORMAT)
 ROOT = ""
 FLOOR_MEMBER = "NapkinFloor.FCStd"
 CHECKPOINT_MEMBER = "NapkinCheckpoint.FCStd"
@@ -251,35 +259,50 @@ def freecad_changes(archive, baseline, *, root=None, ignore_rebuild_ids=False):
     return (m_now != m_base, d_now != d_base)
 
 
-def validate_journal(j, require_sha=False):
-    """The journal dict if it is one Napkin wrote (its format, and a file_sha256 when require_sha), else None."""
-    if not isinstance(j, dict) or j.get("format") not in JOURNAL_FORMATS:
-        return None
-    if require_sha and not j.get("file_sha256"):
+def file_format_problem(path=None, meta=None):
+    """Did this version's format write `path`? Returns None if the file may open (current Napkin format, a plain
+    FreeCAD file with no Napkin Meta, or a damaged file left for the project validator), else one plain sentence."""
+    if path:
+        base, _ = os.path.splitext(str(path))
+        if any(os.path.exists(base + suf) for suf in LEGACY_SIDECAR_SUFFIXES):
+            return OLD_FILE_MSG
+    if meta is None:
+        if not path:
+            return None
+        try:
+            meta = read_meta(path)
+        except (OSError, KeyError, ValueError, zipfile.BadZipFile, ET.ParseError):
+            return None
+    if FORMAT_KEY in meta:
+        try:
+            ver = int(meta[FORMAT_KEY])
+        except (TypeError, ValueError):
+            return OLD_FILE_MSG
+        if ver == FILE_FORMAT:
+            return None
+        return NEW_FILE_MSG if ver > FILE_FORMAT else OLD_FILE_MSG
+    if any(k.startswith(("Napkin", "ShopSketch")) for k in meta):
+        return OLD_FILE_MSG
+    return None
+
+
+def validate_journal(j):
+    """The journal dict if it carries Napkin's op list, else None."""
+    if not isinstance(j, dict) or not isinstance(j.get("ops"), list):
         return None
     return j
 
 
 def read_journal(path):
-    """Read the journal from a .FCStd's NapkinJournal Meta, or from a legacy .napkin.json file."""
-    if path.lower().endswith(".fcstd"):
-        try:
-            with zipfile.ZipFile(path) as z:
-                root = ET.fromstring(z.read("Document.xml"))
-            meta = {item.get("key"): item.get("value")
-                    for item in root.findall("./Properties/Property[@name='Meta']/Map/Item")}
-            raw = meta.get("NapkinJournal")
-            if not raw:
-                return None
-            return validate_journal(json.loads(raw), require_sha=False)
-        except (OSError, KeyError, ValueError, zipfile.BadZipFile, ET.ParseError):
-            return None
+    """Read the journal from a .FCStd's NapkinJournal Meta."""
     try:
-        with open(path) as f:
-            j = json.load(f)
-    except (OSError, ValueError):
+        meta = read_meta(path)
+        raw = meta.get("NapkinJournal")
+        if not raw:
+            return None
+        return validate_journal(json.loads(raw))
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile, ET.ParseError):
         return None
-    return validate_journal(j, require_sha=True)
 
 
 # ----- the history tree (H431) -----

@@ -785,25 +785,30 @@ fitted_vol = upg_s.model.world_shape(upg_s.model.body('b1')).Volume
 upg_s.save()
 upg_s.close()
 
-# Rewrite NapkinJournal to pre-17 format (with a dropped legacy fit too).
-legacy_fit = {'id': 'ufit1', 'type': 'property_edit', 'mode': 'plane_fit', 'body': 'b1',
-              'target_body': 'b2', 'axis': 2, 'face': 4, 'fit_mode': 0}
-legacy_dropped = {'op': {'id': 'ufit_drop', 'type': 'property_edit', 'mode': 'replace_fit',
-                         'body': 'b1', 'axis': 2, 'value': '40 mm'},
-                  'after_rev': 1, 'at': '2026-11-27T00:00:00'}
-j_old = read_journal(upg_path)
-j_old['ops'] = upg_base + [legacy_fit]
-j_old['dropped'] = [legacy_dropped]
-write_meta_journal(upg_path, j_old, update_sha=True)
-
-# Un-updated file is rejected on open. (uof.update_paths check dropped under A77/H830; H841 removes update_old_files.py.)
-from session import OLD_FILE_MSG
+# A file without NapkinFormat (saved by an older Napkin) is refused on open and left untouched (A77, H841).
+import xml.etree.ElementTree as ET, zipfile
+from journal_file import FORMAT_KEY, OLD_FILE_MSG
+with zipfile.ZipFile(upg_path, 'r') as zin:
+    root = ET.fromstring(zin.read('Document.xml'))
+    mmap = root.find("./Properties/Property[@name='Meta']/Map")
+    for it in list(mmap.findall('Item')):
+        if it.get('key') == FORMAT_KEY:
+            mmap.remove(it)
+    mmap.set('count', str(len(mmap.findall('Item'))))
+    old_xml = ET.tostring(root, encoding='utf-8', xml_declaration=True)
+    others = [(i, zin.read(i.filename)) for i in zin.infolist() if i.filename != 'Document.xml']
+with zipfile.ZipFile(upg_path, 'w', zipfile.ZIP_DEFLATED) as zout:
+    zout.writestr('Document.xml', old_xml)
+    for i, d in others:
+        zout.writestr(i, d)
+upg_before = open(upg_path, 'rb').read()
 old_open_err = ''
 try:
     Session(upg_path).close()
 except OpError as e:
     old_open_err = str(e)
-check('H199 un-updated file is rejected on open with OLD_FILE_MSG', old_open_err == OLD_FILE_MSG)
+check('H841 old-format file without NapkinFormat is rejected on open with OLD_FILE_MSG',
+      old_open_err == OLD_FILE_MSG and open(upg_path, 'rb').read() == upg_before)
 
 # H441: a board's Rotation (under Position) turns the whole board with all its edits: the Body's Placement, about the
 # board's normal through its middle, never its first sketch alone (William: "should not the whole board with all its
@@ -887,21 +892,9 @@ for pole, combined_roll in ((90, 15), (-90, 75)):
     turn_s.sync(turn_ops)
 turn_s.sync(turn_ops[:-1])
 check_pose('H449 undo restores roll without taking away yaw or pitch', (30, 20, 0))
-
-# Read an on-disk H441 journal and replay its old angle, including its stale form guard.
-legacy_ops = turn_ops[:-3] + [dict(id='t_turn', type='property_edit', body='tb', object=tb.Name,
-    property='Placement.Turn', value='45', mode='value', expected=dict(value='0 °', expression=''))]
-turn_s.sync(legacy_ops)
-check_pose('H449 the H441 property edit still applies on replay', (45, 0, 0))
-turn_s.save()
-turn_path = turn_s.path
-turn_s.close()
-turn_s = Session(turn_path)
-yaw, pitch, roll = turn_values()['position']['rotation']['angles']
-check('H449 an old file reads its board Rotation as Yaw', abs(yaw - 45) < 1e-8 and abs(pitch) < 1e-8 and abs(roll) < 1e-8)
-turn_s.sync(legacy_ops[:-1])
+turn_s.sync(turn_ops[:-3])
 undone = turn_s.model.world_shape(turn_s.model.body('tb'))
-check('H441 one undo takes the old rotation back', abs(undone.common(before).Volume - before.Volume) < 1e-2
+check('H449 undoing Euler turns restores the board cleanly', abs(undone.common(before).Volume - before.Volume) < 1e-2
       and (undone.BoundBox.Center - before.BoundBox.Center).Length < 1e-6)
 turn_s.close()
 

@@ -13,7 +13,6 @@ import Part
 
 from export import write_step
 from session import Session
-import update_old_files as uof
 
 ROOT = Path(__file__).resolve().parent.parent
 passed = 0

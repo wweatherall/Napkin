@@ -65,13 +65,18 @@ TIE_NEUTRAL_OPS = frozenset({"set_material", "turn_grain", "hide", "rename"})
 from plane_fit import cached_snapshot
 from journal_file import (
     CHECKPOINT_MEMBER,
+    FILE_FORMAT,
     FLOOR_MEMBER,
+    FORMAT_KEY,
     JOURNAL_FORMAT,
+    NEW_FILE_MSG,
+    OLD_FILE_MSG,
     SAVE_SHA_KEY,
     add_branch,
     archive_tree,
     clean_tree,
     empty_tree,
+    file_format_problem,
     freecad_changes,
     has_save_stamp,
     is_napkin_save,
@@ -82,7 +87,7 @@ from journal_file import (
     stamp_document_xml,
     tree_ops,
     validate_journal as _validate_journal_dict,
-)  # noqa: F401 (read_journal: tests import it from here)
+)  # noqa: F401 (read_journal, OLD_FILE_MSG, NEW_FILE_MSG: tests import them from here)
 
 
 _OP_ID_SCALARS = ("id", "body", "target_body", "new_id", "group", "assembly", "row", "object_id")
@@ -206,17 +211,17 @@ class IdRegistry:
         self.reserved = set()
         self.owners = {}
 
-    def accept(self, ops, reserved=(), legacy=False):
+    def accept(self, ops, reserved=()):
         owners = dict(self.owners)
         seen = set()
         for op in ops:
             for identity, owner in creations(op):
                 if not identity:
                     continue
-                # Historic fixtures/clients used serial IDs as mutable slots. Preserve their semantics;
-                # all new allocations have 128 random bits and are checked strictly.
+                # Test fixtures use short serial IDs as mutable slots;
+                # all app allocations have 128 random bits and are checked strictly.
                 modern = bool(re.fullmatch(r"[a-z]+[0-9]+_[0-9a-f]{32}", identity))
-                if modern and not legacy:
+                if modern:
                     if identity in seen or (identity in owners and owners[identity] != owner):
                         raise OpError(f"ID collision: {identity}")
                 seen.add(identity)
@@ -331,10 +336,7 @@ def sha256(path):
 # Copies of earlier points in the model's own history, so an undo after opening rebuilds from one (H468). A zip of
 # deltas, `<ops>.zip` each, named in the journal's "checkpoints": a delta holds `manifest.json` (every member of FreeCAD's
 # save, in order, with its hash) and only the members whose bytes the file itself doesn't hold. A checkpoint one action
-# back shares nearly every shape file with the file around it, so a whole copy doubled the file. Files saved before
-# deltas hold one whole copy here, named in the journal's "checkpoint" by its sha256; they still open. Builds from
-# before deltas leave this member out of the content hash too, and find no "checkpoint" to use, so they open new files
-# as Napkin's own.
+# back shares nearly every shape file with the file around it, so a whole copy doubled the file.
 # The second, older checkpoint (the anchor) moves up once it is more than this many ops behind the newest, to a point
 # kept from about halfway, so it stays from ANCHOR_GAP / 2 to ANCHOR_GAP ops back: an undo after reopening to any point
 # from it on replays at most ANCHOR_GAP ops, where it replayed every op from the start of the file (H468).
@@ -495,53 +497,6 @@ def saving_path(model_path):
     return base + ".saving" + ext
 
 
-OLD_FILE_MSG = "This file was saved by an older Napkin: run tools/UPDATE_OLD_FILES.py --partdesign on it"
-
-
-def _has_old_layout_boards(doc):
-    """True when `doc` contains pre-A54 App::Part boards/definitions, old cutters/merge-run runs (A59) or rows held by
-    an App::Placement (one holder per board of a group; before H317, any row)."""
-    for o in doc.Objects:
-        role = getattr(o, "SSRole", "")
-        if role in ("body", "definition") and o.TypeId == "App::Part":
-            return True
-        if role in ("cutters", "merge-run") or role == "array" and o.TypeId == "App::Placement":
-            return True
-    return False
-
-
-def is_legacy_op(op):
-    """True when op uses a pre-split shape that must be rewritten by tools/UPDATE_OLD_FILES.py."""
-    if not isinstance(op, dict):
-        return False
-    t = op.get("type")
-    if t == "property_edit" and op.get("mode") in ("plane_fit", "replace_fit"):
-        return True
-    if t == "push_pull" and (op.get("body") or op.get("edge_fit") or op.get("resize_stock")):
-        return True
-    if t == "fit" and isinstance(op.get("face"), int):
-        return True
-    if t == "new_board" and isinstance(op.get("fit"), dict) and isinstance(op["fit"].get("face"), int):
-        return True
-    return False
-
-
-def _dropped_op(entry):
-    return entry["op"] if isinstance(entry, dict) and isinstance(entry.get("op"), dict) else entry
-
-
-def _check_no_legacy_ops(ops, dropped=(), statuses=None):
-    if statuses is None:
-        bad = any(is_legacy_op(op) for op in ops)
-    else:
-        bad = any(
-            is_legacy_op(op) and (i >= len(statuses) or statuses[i].get("status") == "ok")
-            for i, op in enumerate(ops)
-        )
-    if bad or any(is_legacy_op(_dropped_op(d)) for d in dropped):
-        raise OpError(OLD_FILE_MSG)
-
-
 def write_meta_journal(fcstd_path, j, update_sha=True, key="NapkinJournal"):
     """Update NapkinJournal, or the Meta entry `key`, (and optionally NapkinContentSha256) in a .FCStd's Document.xml Meta."""
     floor_bytes = None
@@ -550,7 +505,7 @@ def write_meta_journal(fcstd_path, j, update_sha=True, key="NapkinJournal"):
     with zipfile.ZipFile(fcstd_path, "r") as zin, zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as zout:
         if FLOOR_MEMBER in zin.namelist():
             floor_bytes = zin.read(FLOOR_MEMBER)
-        if CHECKPOINT_MEMBER in zin.namelist():    # whole (old files) or deltas, whose shared members stay as they are
+        if CHECKPOINT_MEMBER in zin.namelist():    # delta checkpoints, whose shared members stay as they are
             kept[CHECKPOINT_MEMBER] = zin.read(CHECKPOINT_MEMBER)
         root = ET.fromstring(zin.read("Document.xml"))
         meta_map = root.find("./Properties/Property[@name='Meta']/Map")
@@ -592,7 +547,7 @@ def inspect_disk_state(path):
     raw_j = meta.get("NapkinJournal")
     if raw_j:
         try:
-            j = _validate_journal_dict(json.loads(raw_j), require_sha=False)
+            j = _validate_journal_dict(json.loads(raw_j))
         except ValueError:
             j = None
     content_ok = is_napkin_save(path, meta=meta)
@@ -771,7 +726,6 @@ class Session:
         self.rev_ops = {}          # rev -> the applied entries that revision of the file holds (what a reload keeps)
         self.frame_cache = {}      # board Name -> (key, shapes, stock_frame): plane_fit.cached_snapshot (H265)
         self.in_freecad = set()    # IDs of actions read back from a FreeCAD save (H639): the history says "in FreeCAD"
-        self.dropped = []          # actions an outside save didn't have, taken out by a reload (A36; T65 offers them)
         self._live_ties = None     # BodyId -> [tie dict, ...]: live ties from the last sync/open (H343)
         self._broken_ties = {}     # BodyId -> [tie dict, ...]: ties broken by the latest sync (H343)
         self._paths_memo = None    # (doc, ops facts, level paths): level_paths() (H464, H478)
@@ -782,10 +736,8 @@ class Session:
         self._index_written = None          # (abs_outdir, file_sha) already written to open_index.json
         self.tree = empty_tree()   # the history tree past the floor (H431, U01): journal_file's format, saved with the ops
         if self.path and not fresh and os.path.exists(self.path):
-            from update_old_files import OLD_SIDECAR_SUFFIX, legacy_sidecars
-            old = [*legacy_sidecars(self.path).values(), os.path.splitext(self.path)[0] + OLD_SIDECAR_SUFFIX]
-            if any(os.path.exists(p) for p in old):
-                raise OpError(OLD_FILE_MSG)     # an older layout, refused before anything is read or removed (A44)
+            if (why := file_format_problem(self.path)) is not None:
+                raise OpError(why)     # wrong Napkin format: refused before anything is read or removed (A77)
         if self.path and not fresh and not outside_reload:
             sp = saving_path(self.path)
             if os.path.exists(sp):
@@ -837,7 +789,6 @@ class Session:
                 page.KeepUpdated = False
             doc.recompute()
             model = Model(doc)
-            model.add_hidden_props()           # boards saved before hiding existed (T28)
         except Exception:
             App.closeDocument(doc.Name)
             raise
@@ -896,10 +847,9 @@ class Session:
         if outside_reload:
             validate_project(self.path)
         self._load_file()
-        from update_old_files import META_KEY_RENAMES
-        if any(k in self.doc.Meta for k in META_KEY_RENAMES) or _has_old_layout_boards(self.doc):
+        if (why := file_format_problem(meta=self.doc.Meta)) is not None:
             self.close()
-            raise OpError(OLD_FILE_MSG)
+            raise OpError(why)
         file_meta_rev = int(self.doc.Meta.get("NapkinRev", "0") or 0)
         self.rev = file_meta_rev
         self.units = parse_units(self.doc.Meta.get("NapkinUnits"))
@@ -910,44 +860,31 @@ class Session:
         raw_meta_j = self.doc.Meta.get("NapkinJournal")
         if raw_meta_j:
             try:
-                j = _validate_journal_dict(json.loads(raw_meta_j), require_sha=False)
+                j = _validate_journal_dict(json.loads(raw_meta_j))
             except ValueError:
                 j = None
         content_ok = is_napkin_save(self.path, meta=self.doc.Meta)
         # ours when the content hash and revision match; otherwise FreeCAD (or something else) wrote it
         self.external = not (j and content_ok and int(j.get("rev", -1)) == file_meta_rev)
-        try:
-            if j:
-                upgraded_ops = list(j.get("ops", []))
-                _check_no_legacy_ops(upgraded_ops, j.get("dropped", []), statuses=j.get("status", []))
-        except OpError:
-            self.close()
-            raise
         opened = []
         if j:
+            upgraded_ops = list(j.get("ops", []))
             for op, st in zip(upgraded_ops, j.get("status", [])):
                 opened.append(st.get("status") == "ok")
                 if st.get("status") == "ok":           # failed ops left nothing in the file
                     self.applied.append({"op": op, "key": canon(op), "id": op.get("id"), "type": op.get("type"), **st})
-                elif is_legacy_op(op):
-                    self.applied.append({
-                        "op": op, "key": canon(op), "id": op.get("id"), "type": op.get("type"),
-                        **st, "status": "failed", "message": OLD_FILE_MSG,
-                    })
             if outside_reload and int(j.get("rev", -1)) > file_meta_rev:
                 self.rev = int(j["rev"])
                 self.rev_ops[self.rev] = self.applied
                 self.applied = self._file_ops(self.path, file_meta_rev)
-            self.dropped = list(j.get("dropped", []))
             self.in_freecad = set(j.get("in_freecad", []))
             self.ids.owners.update(j.get("id_owners", {}))
-            self.ids.accept(upgraded_ops + self.dropped, j.get("reserved_ids", []), legacy=True)
+            self.ids.accept(upgraded_ops, j.get("reserved_ids", []))
         self.ids.seed_native(self.doc)
         # undo stops at a FreeCAD change: one since the journal, or one a reload took in earlier (the journal's floor)
         floor = min(int((j or {}).get("floor", 0) or 0), len(self.applied))
         self.undo_floor = len(self.applied) if self.external else floor
         self.tree = self._opened_tree(j, opened)
-        self._dropped_to_branches()
         self.session_base = len(self.applied)
         self.rev_ops[file_meta_rev] = list(self.applied)
         self.doc.clearUndos()
@@ -956,7 +893,7 @@ class Session:
         self.file_sig = self.disk_sig()
 
     def _load_restore_points(self, j, outside_reload):
-        """Load every restore point the file carries (FreeCAD save branches, wall copy, and delta/legacy checkpoints),
+        """Load every restore point the file carries (FreeCAD save branches, wall copy, and delta checkpoints),
         plus saved drawings, in one zip read. Damaged checkpoints or wall copies offer no starting point and never
         stop the file opening; a missing or tampered wall copy leaves the wall standing without a copy."""
         with zipfile.ZipFile(self.path, "r") as z:
@@ -990,7 +927,7 @@ class Session:
             def entries(n):
                 if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= min(len(ops), len(statuses)):
                     return None
-                m = sum(1 for op, st in zip(ops[:n], statuses[:n]) if st.get("status") == "ok" or is_legacy_op(op))
+                m = sum(1 for st in statuses[:n] if st.get("status") == "ok")
                 return m if self.undo_floor <= m < len(self.applied) else None
 
             found = []
@@ -1010,13 +947,6 @@ class Session:
                                 data = None
                             if data is not None and len(data) <= AUTOSAVE_BYTES:
                                 found.append((m, data))
-                cp = j.get("checkpoint")         # a file saved before deltas: one whole copy
-                if (not cps and isinstance(cp, dict) and CHECKPOINT_MEMBER in names
-                        and (m := entries(cp.get("ops"))) is not None
-                        and z.getinfo(CHECKPOINT_MEMBER).file_size <= AUTOSAVE_BYTES):
-                    data = z.read(CHECKPOINT_MEMBER)
-                    if sha256_bytes(data) == cp.get("sha256"):
-                        found.append((m, data))
             except Exception:       # a damaged checkpoint is no starting point, never a reason the file won't open
                 return
         found.sort(key=lambda pair: pair[0])
@@ -1109,7 +1039,6 @@ class Session:
             try:
                 j = read_journal(os.fspath(path))
                 if j and int(j.get("rev", -1)) == frev:
-                    _check_no_legacy_ops(j["ops"], j.get("dropped", []), statuses=j.get("status", []))
                     return [{"op": op, "key": canon(op), "id": op.get("id"), "type": op.get("type"), **st}
                             for op, st in zip(j["ops"], j["status"]) if st.get("status") == "ok"]
             except (AttributeError, KeyError, TypeError, ValueError, OverflowError, RecursionError):
@@ -1127,7 +1056,7 @@ class Session:
             frev = None
         raw_j = meta.get("NapkinJournal")
         try:
-            j = _validate_journal_dict(json.loads(raw_j), require_sha=False) if raw_j else None
+            j = _validate_journal_dict(json.loads(raw_j)) if raw_j else None
         except ValueError:
             j = None
         return j, frev
@@ -1333,7 +1262,7 @@ class Session:
         if analyze and not drawings_only:
             return self.compare_freecad_branch(key, outdir, write_boards)
         boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
-        return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
+        return {"changed": [], "removed": [], "dropped": [], "boards": boards,
                 "branched": True, "plans_merged": drawings_only, "branch_id": key}
 
     def compare_freecad_branch(self, branch_id, outdir, write_boards=False):
@@ -1347,10 +1276,10 @@ class Session:
             return info
         boards = self.export(outdir, write_boards=write_boards)[0] if outdir else []
         if analysis["kind"] == "clash":
-            return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
+            return {"changed": [], "removed": [], "dropped": [], "boards": boards,
                     "branched": True, "branch_id": branch_id, "merge_kind": "clash",
                     "clashes": analysis["clashes"], "tie_notes": analysis.get("tie_notes", [])}
-        return {"changed": [], "removed": [], "dropped": self.dropped, "boards": boards,
+        return {"changed": [], "removed": [], "dropped": [], "boards": boards,
                 "branched": True, "branch_id": branch_id, "merge_kind": "cannot_merge", "clashes": [],
                 "clash_reason": analysis.get("reason", "FreeCAD saved a change Napkin can't merge.")}
 
@@ -1380,19 +1309,6 @@ class Session:
         self._names_cache = None
         self._unmodified_sha = self._last_export = None
         self.ids.seed_native(doc)
-
-    def _dropped_to_branches(self):
-        """An old journal's dropped list (A36, T65) is a branch of the history now (H640, A72): each reload's actions a
-        chain off the floor, where FreeCAD's version began. The list is emptied; the IDs stay reserved by the tree."""
-        groups = {}
-        for entry in self.dropped:
-            op = entry.get("op") if isinstance(entry, dict) and isinstance(entry.get("op"), dict) else entry
-            if isinstance(op, dict) and op.get("type"):
-                groups.setdefault((entry.get("after_rev"), entry.get("at")) if isinstance(entry, dict) else None, []).append(op)
-        for ops in groups.values():
-            add_branch(self.tree, "", ops)
-        if self.dropped:
-            self.dropped = []
 
     def reload_outside(self, outdir=None, *, previous_boards=None, write_boards=False):
         """FreeCAD saved the file (A36): it becomes the live document. Actions the file doesn't hold (made since
@@ -1456,7 +1372,6 @@ class Session:
                 staged.tree = back["session"].tree
                 staged.in_freecad |= set(back["ids"])
                 staged.dirty = True         # the file FreeCAD wrote is not yet Napkin's rebuild of it
-            staged.dropped = list(self.dropped)
             if gone:                        # Napkin's own unsaved actions: a branch off where FreeCAD's version began (A72)
                 common = 0
                 for mine, theirs in zip(prior_ops, file_kept):
@@ -1541,7 +1456,7 @@ class Session:
         j = {"format": JOURNAL_FORMAT, "rev": rev,
              "ops": [e["op"] for e in self.applied],
              "status": [{k: e[k] for k in ("status", "changed", "message", "ms") if k in e} for e in self.applied],
-             "floor": self.undo_floor, "dropped": self.dropped, "in_freecad": sorted(self.in_freecad),
+             "floor": self.undo_floor, "in_freecad": sorted(self.in_freecad),
              "reserved_ids": sorted(self.ids.reserved), "id_owners": self.ids.owners}
         wall_record = self._wall_record()
         if wall_record is not None:
@@ -2017,7 +1932,7 @@ class Session:
         saved_ops = [e for e in self.applied if e["status"] == "ok"]
         meta = self.doc.Meta
         prev_meta = dict(meta)
-        meta.pop("NapkinOps", None)
+        meta[FORMAT_KEY] = str(FILE_FORMAT)
         self.rev += 1
         meta["NapkinRev"] = str(self.rev)
         if self.units is not None:

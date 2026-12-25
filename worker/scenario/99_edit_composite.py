@@ -215,7 +215,7 @@ def _run_generations(ctx, root_dir):
     ctx.check("... and the retry saves it", s.rev == 4 and _whole_fcstd(cp_path) and int(read_journal(cp_path)["rev"]) == 4)
     s.close()
 
-    # 2. An old layout (A44): a .napkin.json beside the model is refused and nothing changes (the updater folds it)
+    # 2. An old layout (A44, A77): a .napkin.json beside the model is refused in plain words and nothing changes
     old_dir = os.path.join(root_dir, "gen-legacy")
     shutil.copytree(LEGACY_FIXTURE, old_dir)
     before_old = {n: Path(old_dir, n).read_bytes() for n in sorted(os.listdir(old_dir))}
@@ -224,7 +224,7 @@ def _run_generations(ctx, root_dir):
         Session(os.path.join(old_dir, "model.FCStd")).close()
     except OpError as e:
         refused = str(e)
-    ctx.check("opening a model with a .napkin.json beside it says to run the updater and changes nothing",
+    ctx.check("opening a model with an old format or sidecar is refused in plain words and changes nothing",
               refused == S.OLD_FILE_MSG
               and {n: Path(old_dir, n).read_bytes() for n in sorted(os.listdir(old_dir))} == before_old)
 

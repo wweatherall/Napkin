@@ -175,7 +175,7 @@ PY
 check_legacy_sidecars() {
   git grep --untracked --exclude-standard -nI -e '[.]napkin[.]json' -- \
     'worker/*.py' 'viewport/*.gd' 'tools/*.py' 'tools/*.sh' \
-    ':!worker/update_old_files.py' ':!worker/journal_file.py' ':!worker/scenario/*' \
+    ':!worker/journal_file.py' ':!worker/scenario/*' \
     ':!viewport/tests/*' ':!*/test_*.py' ':!viewport/test_*.gd'
   case $? in
     1) return 0 ;;

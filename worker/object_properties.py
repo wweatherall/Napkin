@@ -185,21 +185,13 @@ def _turns(obj):
     return hasattr(obj, 'BodyId') and BoardRef(None, obj).shown.turns
 
 
-def legacy_board_turn(obj):
-    """The H441 spin in degrees, read from the board Placement and its first sketch together."""
-    return _spin_degrees(obj.Placement.multiply(board_profile(obj).Placement).Rotation)
-
-
 BOARD_ANGLES = ('Yaw', 'Pitch', 'Roll')
 ANGLE_PATHS = tuple(f'Placement.{angle}' for angle in BOARD_ANGLES)
-LEGACY_TURN = 'Placement.Turn'
 ROW_ROTATION_NOTE = 'Use Rotate to turn the row.'
 
 
 def turn_rotation_row(obj, path, angle=None):
-    """Properties edits target Euler components. Old journals keep their original spin and stale-value guard."""
-    if path == LEGACY_TURN and _turns(obj) and board_profile(obj) is not None:
-        return field('Board rotation', path, '%.12g °' % legacy_board_turn(obj), 'angle', True, {})
+    """Properties edits target Euler components."""
     if path in ANGLE_PATHS and _turns(obj):
         index = ANGLE_PATHS.index(path)
         if angle is None:
@@ -224,18 +216,10 @@ def board_turn_centre(model, obj):
 
 
 def turn_board(model, bid, obj, path, degrees):
-    if path == LEGACY_TURN:
-        blocked = model.board(obj).is_mirror or model.row_slot(obj) is not None or model.arrays_of(obj)
-    else:
-        blocked = obj.Name != model.body(bid).Name or not can_turn_board(model, obj)
-    if blocked:
+    if obj.Name != model.body(bid).Name or not can_turn_board(model, obj):
         raise OpError('Turn a mirror or a row with the Rotate tool', about=[bid])
     centre = board_turn_centre(model, obj)
     before = obj.Placement.Rotation
-    if path == LEGACY_TURN:
-        normal = before.multiply(board_profile(obj).Placement.Rotation).multVec(V(0, 0, 1))
-        model.turn_boards([bid], centre, normal, degrees - legacy_board_turn(obj))
-        return
     angles = list(before.toEuler())
     angles[ANGLE_PATHS.index(path)] = math.fmod(degrees, 360.0)
     after = App.Rotation()
@@ -1228,7 +1212,7 @@ def apply(model, op):
     path = op['property']
     face = op.get('face')           # H628: a picked face as the reference (mode "token"), measured along its normal
     token_name = op.get('token')     # H625: the reference a mode "token" edit adds (read here, so every field is)
-    turn = path in ANGLE_PATHS or path == LEGACY_TURN
+    turn = path in ANGLE_PATHS
     row = turn_rotation_row(obj, path) if turn else next((f for f in describe(obj)['fields'] if f['path'] == path), None)
     if row is None or not row['editable']:
         why = _hole_thread_refusal(obj, path) if row is not None else ''

@@ -83,7 +83,6 @@ TOOLS_FILES = [
     "tests/scenario_cost.json",
     "tools/lanes.py",
     "tools/test_lanes.py",
-    "tools/UPDATE_OLD_FILES.py",
     "01_Principles/P01.md",
     "03_Past_Decisions/work/T151.md",
     "docs/integrator.md",

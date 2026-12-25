@@ -1200,10 +1200,7 @@ class FilletActions:
                 setattr(pocket, EDIT, self._edit_settings({**op, "stop_start": None}))      # still a stopped one
             pocket.Label = f"Stopped {cut.label.lower()}"
             pocket.SSStopKind = cut.what
-            if hasattr(pocket, "SSProfile"):
-                pocket.SSProfile = cut.kept
-            else:
-                add_props(pocket, SSProfile=cut.kept)
+            pocket.SSProfile = cut.kept
             self.doc.recompute()
             if not _solid(pocket) or not _solid(body.Tip):
                 raise OpError(f"FreeCAD couldn't cut the stopped {cut.what} on {label}", about=[bid])

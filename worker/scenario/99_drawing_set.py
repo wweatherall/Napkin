@@ -21,6 +21,15 @@ REPO = os.path.dirname(HERE)
 SVG_NS = "{http://www.w3.org/2000/svg}"
 
 
+def _stamp_copy(path):
+    """Stamp a temporary copy of a pre-H841 probe fixture so the gate passes before fixtures are stamped."""
+    tools_dir = os.path.join(REPO, "tools")
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
+    import stamp_format
+    stamp_format.stamp_file(path, keep_backup=False)
+
+
 def _freecad_python():
     exe_dir = os.path.dirname(sys.executable)
     cand = os.path.join(exe_dir, "python")
@@ -293,6 +302,7 @@ def run(ctx):
         door_src = door_glob[0]
         door_copy = os.path.join(tmp, os.path.basename(door_src))
         shutil.copy2(door_src, door_copy)
+        _stamp_copy(door_copy)
         sheets_dir = os.path.join(tmp, "sheets")
         ctx.check("read_units reads NapkinUnits in-frac:1/16 from door FCStd",
                   read_units(door_copy) == "in-frac:1/16", read_units(door_copy))
@@ -347,6 +357,7 @@ def run(ctx):
         try:
             door_copy = os.path.join(tmp, os.path.basename(door_h782))
             shutil.copy2(door_h782, door_copy)
+            _stamp_copy(door_copy)
             sheets_dir = os.path.join(tmp, "sheets")
             with closing(Session(door_copy)) as s:
                 s.export(tmp)
@@ -398,6 +409,7 @@ def run(ctx):
         try:
             table_copy = os.path.join(tmp, os.path.basename(table_h781))
             shutil.copy2(table_h781, table_copy)
+            _stamp_copy(table_copy)
             with closing(Session(table_copy)) as s:
                 s.export(tmp)
                 s.write_views(tmp)
