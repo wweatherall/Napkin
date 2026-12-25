@@ -659,6 +659,7 @@ Work list items that are finished (and Split ones whose parts are all done).
 | T583 | Quicker crossing shapes, typed fillets and Rotate, and three suspected bugs: Guide's ax... | Done |
 | T586 | Assembly saves write only the parts that changed, after a pause; no model.glb at a save... | Done |
 | T587 | Suspected faults the efficiency review found by reading: prove or clear each one, and f... | Done |
+| T588 | The follower: design one idea for fits, ties, stops, tapes, trims and riding pieces (Wi... | Done |
 | T589 | One table of commands that menus, toolbar, right-click and keys read (William, 2026-12-24) | Done |
 | T590 | Each tool says what it is doing: the values it takes now, and its last action (William,... | Done |
 | T591 | One place decides how a board looks and whether it can be clicked (William, 2026-12-24) | Done |
