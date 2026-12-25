@@ -544,7 +544,6 @@ Active and Tentative decisions, grouped by subject. A long one has its full text
 | T584 | Efficiency review, the later steps: finish a save in a separate process, open from a sa... | On the board (H828, H829, H830, H831) |
 | T585 | Napkin doesn't see that a FreeCAD save changed only a drawing (I106's digest differs af... | On the board (H830) |
 | T588 | The follower: design one idea for fits, ties, stops, tapes, trims and riding pieces (Wi... | On the board (H823, H827) |
-| T592 | Restore points: one idea for the six kinds of earlier version, and one wall (William, 2... | Open |
 | T593 | Clear out what nothing uses, after proving it (efficiency review, William 2026-12-24) | On the board (H824) |
 | T596 | Set up William's cloud reviews (/code-review ultra) once the simplification jobs are me... | Open |
 | T597 | One failed check in a merge reruns itself, not the whole run; the idle check copes with... | On the board (H832) |
