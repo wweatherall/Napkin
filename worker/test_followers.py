@@ -1,8 +1,8 @@
 """What follows what, as it is today (H825, docs/proposals/follower.md step 0): Untie on every kind of link, the name each
 link goes by, and the answers of the design's cases ("Trying to break it") and of its table of edits to a followed face.
 Where today's answer is wrong the check is a `known_wrong`: it passes while the app still gives the wrong answer, and
-fails once it changes, so the step that puts it right changes it here on purpose. "Right" is the design's answer; where
-that waits for William's choice 1 (a whole edge ripped back: follow it?) the check says so and is only today's answer.
+fails once it changes, so the step that puts it right changes it here on purpose. "Right" is the design's answer,
+including I155 (a rip or trim that cuts the followed face away lets every follower go).
 
   python3 tools/freecad_probe.py worker/test_followers.py        (TESTDIR=<folder> for its files)"""
 import os
@@ -258,19 +258,19 @@ check("3. a pinwheel drawn with ties: the board moved lets go of the one it left
 WIDTH = [tape("A", ("M", [0, 800, 0]), ("M", [100, 800, 0]))]
 WIDER = resize("g", "M", X, [100, 825, 20], 35)
 got = play(A + B + RAIL + M + WIDTH, WIDER)
-known_wrong("4. a tape widens the stile: the rail tied to it follows one action late", (ends(got, "R"), got.late.get("R")),
-            ([100, 500], [135, 500, 200, 300, 0, 40]), ([135, 500], None))
+check("4. a tape widens the stile: the rail tied to it follows at once", clean(got) and ends(got, "R") == [135, 500]
+      and not got.late, vars(got))
 got = play(A + P + FIT + M + WIDTH, WIDER)
 check("4. a tape widens the stile: a board fitted to it follows at once", clean(got) and ends(got, "P") == [135, 400]
       and not got.late, vars(got))
 ARM = board("T", 0, 0, 0, 100, 250, 40) + cut("tc", "T", 0, 0, 40, 40, 60, -40) + P + NOTCH + [
     push("pp", "P", NX, [300, 250, 20], 200, to_face=face("T", X, [100, 225, 20]))]
 got = play(ARM + board("Q", -200, 250, 0, 300, 50, 40, ties=True), move("m", "T", [-30, 0, 0]))
-known_wrong("5. a rail tied to the end of a pull that is tied to a stile follows one action late",
-            (ends(got, "P"), ends(got, "Q"), got.late.get("Q")),
-            ([70, 400], [-200, 100], [-200, 70, 250, 300, 0, 40]), ([70, 400], [-200, 70], None))
+check("5. a rail tied to the end of a pull that is tied to a stile follows at once",
+      clean(got) and ends(got, "P") == [70, 400] and ends(got, "Q") == [-200, 70] and not got.late, vars(got))
 got = play(A + B + RAIL, HOUSING)
-known_wrong("6. a housing cut where a tied rail ends: the rail jumps to the bottom of it", ends(got, "R"), [70, 500], [100, 500])
+check("6. a housing cut where a tied rail ends: it stays", clean(got) and ends(got, "R") == [100, 500]
+      and len(got.ties) == 2, vars(got))
 got = play(A + P + FIT, HOUSING)
 check("6. a housing cut where a fitted board ends: it stays", clean(got) and ends(got, "P") == [100, 400]
       and got.ties == ["fit:P:0:1"], vars(got))
@@ -302,8 +302,10 @@ known_wrong("10. the stile pushed out after that: neither rail follows", (ends(g
 s, ops = start(A + B + RAIL)
 was = (solids(s), [t["id"] for t in ties_of(s, "R")])
 s.sync(ops + RIP)
+rip_let_go = [t["id"] for t in ties_of(s, "R")] == ["tie:R:0:1"] and boxes(s)["R"][:2] == [100, 500]
 s.sync(ops)
-check("11. undo after a rip puts the rail and its ties back", (solids(s), [t["id"] for t in ties_of(s, "R")]) == was, was)
+check("11. undo after a rip puts the rail and its ties back",
+      rip_let_go and (solids(s), [t["id"] for t in ties_of(s, "R")]) == was, (rip_let_go, was))
 s.close()
 got = play(A + B + RAIL, turn("t", ["A"], [0, 0, 0]))
 check("13. a stile turned a quarter on its own: the rail lets go of it, and keeps the other", clean(got)
@@ -318,8 +320,8 @@ got = play(A + B + RAIL, move("m", ["A", "B"], [10, 0, 0]))
 check("15. both stiles moved in one pick carry the rail", clean(got) and ends(got, "R") == [110, 510] and len(got.ties) == 2,
       vars(got))
 got = play(A + B + RAIL + CUTTER, trim("K", "A"))
-check("16. a trim takes 20 off the edge a rail stands on: the rail follows (William's choice 1)", clean(got)
-      and ends(got, "R") == [80, 500], vars(got))
+check("16. a trim takes 20 off the edge a rail stands on: the rail keeps its length and lets go (I155)",
+      clean(got) and ends(got, "R") == [100, 500] and got.broke == ["tie:R:0:-1"], vars(got))
 got = play(A + B + RAIL, cut("c", "A", 0, 240, 40, 100, 20, -20))
 check("17. a groove right across the stile, through the face the rail ends on: it stays", clean(got)
       and ends(got, "R") == [100, 500] and len(got.ties) == 2, vars(got))
@@ -332,9 +334,8 @@ got = play(A + B + RAIL, dict(id="fl", type="fillet", radius=5, targets=[edge(40
 check("19. a small round on the followed edge: the rail stays", clean(got) and ends(got, "R") == [100, 500]
       and len(got.ties) == 2, vars(got))
 got = play(A + B + RAIL, dict(id="ch", type="chamfer", kind="point", targets=[edge(40)]))
-# `_tie_key` skips a target whose box and number of faces are what they were, and this chamfer changes neither
-known_wrong("19. a chamfer that takes the followed face off whole: the rail stays tied to a face that is gone",
-            (got.refused, ends(got, "R"), got.broke), ([], [100, 500], []), ([], [100, 500], ["tie:R:0:-1"]))
+check("19. a chamfer that takes the followed face off whole: the rail lets go and keeps its length",
+      clean(got) and ends(got, "R") == [100, 500] and got.broke == ["tie:R:0:-1"], vars(got))
 
 # ---------- one edit to a stile, four followers of its right face ----------
 # T stands at x 0..100, and four boards end on its right face (x = 100, looking +x): a drawn tie, a fit, a pull and a
@@ -377,22 +378,22 @@ EDITS = {
     "the followed face pushed 20": ([], [resize("p", "T", X, SIDE, 20)], 120, [120] * 4),
     "the far face pushed 20": ([], [resize("p", "T", NX, [0, 300, 20], 20)], 100, [100] * 4),
     "a mortise cut in it": ([], on_t("c", 90, 220, 10, 40, -10), 100, [100] * 4),
-    "ripped 30 narrower with a cut": ([], on_t("c", 70, 0, 30, 600, -40), 70, [70, None, 70, 70]),
+    "ripped 30 narrower with a cut": ([], on_t("c", 70, 0, 30, 600, -40), None, [None] * 4),
     "a rebate, half the thickness and 30 back": ([], on_t("c", 70, 0, 30, 600, -20), 100, [100] * 4),
-    "a housing where they end": ([], on_t("c", 70, 150, 30, 200, -40), 100, [70, 100, 100, None]),
+    "a housing where they end": ([], on_t("c", 70, 150, 30, 200, -40), 100, [100] * 4),
     "a rebate there, T moved 30": (on_t("c", 70, 0, 30, 600, -20), [move("m", "T", [30, 0, 0])], 130, [130] * 4),
     "a groove behind it": ([], on_t("c", 40, 0, 20, 600, -20), 100, [100] * 4),
     "a groove there, the face pushed 0.5": (
         on_t("c", 40, 0, 20, 600, -20), [push("p", "T", X, SIDE, 0.5)], 100.5, [100.5] * 4),
     "a groove there, the face's strip cut away": (
-        on_t("c", 40, 0, 20, 600, -20), on_t("d", 60, 0, 40, 600, -40), None, [60, None, 60, 60]),
+        on_t("c", 40, 0, 20, 600, -20), on_t("d", 60, 0, 40, 600, -40), None, [None] * 4),
     "a notched T, the face pushed 20": (
         on_t("c", 0, 0, 50, 100, -40), [push("p", "T", X, SIDE, 20)], 120, [120] * 4),
     "a notched T, the face pushed in 15": (
-        on_t("c", 0, 0, 50, 100, -40), [push("p", "T", X, SIDE, -15)], 85, [85, None, 85, 85]),
-    "T turned a quarter": ([], [turn("t", ["T"], [100, 0, 0])], None, [None, None, 100, None]),
-    "a trim takes 20 off that side": (CUTTER, [trim("K", "T")], 80, [80, None, 80, 80]),
-    "ripped, and half of it cut off, at once": ([], L_CUT, None, [70, None, 70, 70]),
+        on_t("c", 0, 0, 50, 100, -40), [push("p", "T", X, SIDE, -15)], 85, [85] * 4),
+    "T turned a quarter": ([], [turn("t", ["T"], [100, 0, 0])], None, [None] * 4),
+    "a trim takes 20 off that side": (CUTTER, [trim("K", "T")], None, [None] * 4),
+    "ripped, and half of it cut off, at once": ([], L_CUT, None, [None] * 4),
     "T deleted": ([], [dict(id="x", type="delete", targets=["T"])], None, [None] * 4),
 }
 for name, (first, then, right, today) in EDITS.items():
@@ -403,6 +404,21 @@ for name, (first, then, right, today) in EDITS.items():
             check(f"{name}: {kind} " + ("lets go" if right is None else f"ends at {right}"), now == right, now)
         else:
             known_wrong(f"{name}: {kind}", now, was, right)
+
+# A piece drawn on T's right face (a rider) uses the same finder when its face is renamed, pushed or cut away.
+SIDE_RIDER = (board("T", 0, 0, 0, 100, 600, 40)
+              + [dict(id="rq", type="rect", plane=dict(on=face("T", X, SIDE)), size=[50, 20]),
+                 dict(id="nq", type="new_board", target=dict(rect="rq"), distance=30, body="Q", support="T",
+                      ties=dict(TIES))])
+for label, first, then, want_x, tied in (
+    ("ripped 30 narrower", [], on_t("c", 70, 0, 30, 600, -40), [100, 130], False),
+    ("chamfer takes face off", [], [dict(id="ch", type="chamfer", kind="point",
+                                         targets=[dict(body="T", a=[100, 0, 40], b=[100, 600, 40])])], [100, 130], False),
+    ("notched T pushed out 20", on_t("n", 0, 0, 50, 100, -40), [push("p", "T", X, SIDE, 20)], [120, 150], True),
+    ("notched T pushed in 15", on_t("n", 0, 0, 50, 100, -40), [push("p", "T", X, SIDE, -15)], [85, 115], True),
+):
+    got = play(SIDE_RIDER + first, then)
+    check(f"rider ({label})", clean(got) and ends(got, "Q") == want_x and (("attach:Q" in got.ties) == tied), vars(got))
 
 print(f"FOLLOWERS TESTS: {R[0]} passed, {R[1]} failed", flush=True)
 sys.stdout.flush()

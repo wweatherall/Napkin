@@ -34,7 +34,7 @@ CASES = {
     "followed face pushed 20": ([], [push("p", "T", X, FACE, 20)], 120),
     "far face pushed 20": ([], [push("p", "T", NX, [0, 300, 20], 20)], 100),
     "a mortise cut in it": ([], on_top("c", 90, 220, 10, 40, -10), 100),
-    "ripped 30 narrower with a cut": ([], on_top("c", 70, 0, 30, 600, -40), 70),
+    "ripped 30 narrower with a cut": ([], on_top("c", 70, 0, 30, 600, -40), None),
     "a rebate: half its thickness cut 30 back": ([], on_top("c", 70, 0, 30, 600, -20), 100),
     "a housing cut in it, taller than the rail's end": ([], on_top("c", 70, 150, 30, 200, -40), 100),
     "the rebate there; T moved 30": (on_top("c", 70, 0, 30, 600, -20),
@@ -46,7 +46,7 @@ CASES = {
     "notched T, its face pushed in 15": (on_top("c", 0, 0, 50, 100, -40), [push("p", "T", X, FACE, -15, "push_pull")], 85),
     "T turned a quarter": ([], [dict(id="t", type="rotate", targets=["T"], centre=[100, 0, 0], axis=[0, 0, 1], angle=90)], "turned"),
     "a trim takes that side off, 20 back": (board("K", 80, -50, -10, 60, 700, 60),
-                                       [dict(id="s", type="solid", kind="trim", targets=["K", "T"], cutters=1, follow=True)], 80),
+                                       [dict(id="s", type="solid", kind="trim", targets=["K", "T"], cutters=1, follow=True)], None),
     "ripped 30 and shortened to half in one go": ([], on_top("c", 70, 0, 30, 600, -40) + on_top("d", 0, 300, 100, 300, -40), None),
     "T deleted": ([], [dict(id="x", type="delete", targets=["T"])], None),
 }

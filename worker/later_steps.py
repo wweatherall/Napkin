@@ -13,9 +13,11 @@ somewhere itself stays there. A later step that can't be made any more refuses t
 stepped back before it: then it waits, grey, as it always did.
 
 All geometry here is in the Body's own frame."""
+from collections import namedtuple
 from itertools import product
 
-from common import App, OpError, PICK_TOL, Part, TOL, V, board_label, unit
+from board_kinds import BoardRef
+from common import App, NORMAL_TOL, OpError, PICK_TOL, Part, TOL, V, board_label, unit
 from edge_shapes import shape_of_feature
 from feature_stack import DRESSUP_TYPES, HOLE, board_shape_chain, predecessor
 from naming import rolled_back
@@ -43,6 +45,7 @@ class Step:
         self.sketch = sketch.Name if getattr(sketch, "TypeId", "") == SKETCH else ""
         if self.sketch:
             self.place, self.outline = App.Placement(sketch.Placement), sketch.Shape
+        self.fit_end = _fit_end_local(feat)
         self.length = self.reach = None
         if self.sketch and feat.TypeId in PULLS:
             way = -1 if bool(feat.Reversed) != (feat.TypeId == "PartDesign::Pocket") else 1
@@ -63,22 +66,152 @@ def _as_read(body, steps):
         return False
 
 
+def steps_of(model, body):
+    """Cached `[Step, ...]` for `body` (by Group length and shape handles)."""
+    known = model.__dict__.setdefault("_later_steps", {})
+    size = len(body.Group)
+    last = known.get(body.Name)
+    if last is None or last[0] != size or not _as_read(body, last[1]):
+        last = known[body.Name] = size, read(model, body)
+    return last[1]
+
+
 def hold(model):
     """{Body name: its steps}, for every Body with something that could follow: more than a drawing and its pull, or a
     drawing on it not yet pulled."""
     drawn = any(getattr(o, "OnBody", "") and o.getParentGeoFeatureGroup() is None for o in model.doc.Objects
                 if o.TypeId in (SKETCH, "Part::Plane"))
     held = {}
-    known = model.__dict__.setdefault("_later_steps", {})     # {Body name: (its Group's length, steps)}; only saves reading
     for body in model.doc.findObjects(Type="PartDesign::Body"):
-        size = len(body.Group)
-        if not drawn and size <= 2:
+        if not drawn and len(body.Group) <= 2:
             continue
-        last = known.get(body.Name)
-        if last is None or last[0] != size or not _as_read(body, last[1]):
-            last = known[body.Name] = size, read(model, body)
-        held[body.Name] = last[1]
+        held[body.Name] = steps_of(model, body)
     return held
+
+
+FaceSnapshot = namedtuple("FaceSnapshot", "steps frames")
+FoundFace = namedtuple("FoundFace", "status point normal local_point local_normal faces moved",
+                       defaults=(None, None, None, None, (), None))
+
+
+def _fit_end_local(feat):
+    """(point, outward normal) of a fitted feature's end in its Body's frame, or None."""
+    if not hasattr(feat, "SSStock"):
+        return None
+    pts = getattr(feat, "SSFitCorners", ())
+    if len(pts) != 8:
+        return None
+    start, end = pts[:4], pts[4:]
+    n = (end[1] - end[0]).cross(end[3] - end[0])
+    if n.Length < 1e-9:
+        return None
+    n = unit(n)
+    if n.dot((sum(end, V()) - sum(start, V())) * 0.25) < 0:
+        n = n * -1
+    return V(end[0]), n
+
+
+def hold_faces(model):
+    """Capture every Body's steps (cached by shape handle) and every board's frame before an action."""
+    steps = {body.Name: steps_of(model, body) for body in model.doc.findObjects(Type="PartDesign::Body")}
+    frames = {}
+    for bid, obj in model.bodies().items():
+        dfn, frame = BoardRef(model, obj).definition_frame()
+        frames[bid] = (dfn.Name if dfn is not None else "", frame)
+    return FaceSnapshot(steps, frames)
+
+
+def face_on_plane(face, point, normal, tol=TOL):
+    """Whether `face` is planar, faces `normal`, and lies on the plane through `point`."""
+    return (isinstance(face.Surface, Part.Plane)
+            and abs(face.Surface.Axis.dot(normal)) >= NORMAL_TOL
+            and abs((face.Surface.Position - point).dot(normal)) <= tol
+            and face.normalAt(0, 0).dot(normal) >= NORMAL_TOL)
+
+
+def _planar_faces_on(shape, point, normal, tol=TOL):
+    """Planar faces of `shape` facing `normal` and lying on the plane through `point`."""
+    return [f for f in shape.Faces if face_on_plane(f, point, normal, tol)]
+
+
+def find_face(model, target, local_point, local_normal, *, before=None, world_before=None, rebuilt=False):
+    """One finder for every kind of follower (docs/proposals/follower.md, I155): ask where `target`'s face went since
+    `before`, never which face is nearest now.
+    1. A face made by a step that changed goes where that step's face went (`_moved_faces`, or a fit's end).
+    2. If a planar face of `target` is there, that's it (snapped to the face plane so nothing drifts).
+    3. Else if a new Pad/Pocket was pushed straight from that face (H817), look at its end.
+    4. Otherwise it is gone (a rip, trim or chamfer that removes the face lets every follower go)."""
+    if target is None or getattr(target, "SSRole", "") == "deleted":
+        return FoundFace("gone")
+    shape = model.world_shape(target)
+    if shape is None or shape.isNull():
+        return FoundFace("gone")
+    body, frame = BoardRef(model, target).definition_frame()
+    bid = getattr(target, "BodyId", "")
+    prev = before.frames.get(bid) if before is not None and bid else None
+    if prev is not None:
+        prev_body, prev_frame = prev
+        prev_back = prev_frame.back()
+        was_wp, was_wn = prev_back.pt(V(local_point)), unit(prev_back.dir(V(local_normal)))
+        was_steps = before.steps.get(prev_body)
+    else:
+        prev_body = "" if rebuilt else (body.Name if body is not None else "")
+        was_steps = None
+        was_wp, was_wn = (V(world_before[0]), unit(V(world_before[1]))) if world_before is not None else (None, None)
+
+    same_body = body is not None and getattr(body, "TypeId", "") == "PartDesign::Body" and body.Name == prev_body
+    old = {s.name: s for s in was_steps} if same_body and was_steps is not None else None
+    chain = board_shape_chain(body) if old is not None else ()
+    if same_body:
+        p, n = V(local_point), unit(V(local_normal))
+        if old is not None:
+            for feat in chain:
+                s_old = old.get(feat.Name)
+                if s_old is None or feat.Shape.hashCode() == s_old.key:
+                    continue
+                if s_old.fit_end is not None and (new_end := _fit_end_local(feat)) is not None:
+                    p0, n0 = s_old.fit_end
+                    if n0.dot(n) >= NORMAL_TOL and abs((p - p0).dot(n0)) <= TOL:
+                        p, n = new_end
+                        continue
+                for m in _moved_faces(s_old, Step(model, feat)):
+                    if m.inside and not (s_old.kind == "PartDesign::Pad" and not s_old.base):
+                        continue
+                    solid_n = m.normal * -1 if s_old.kind == "PartDesign::Pocket" else m.normal
+                    if solid_n.dot(n) >= NORMAL_TOL and _flat_on(m.face, n, p):
+                        went = m.motion()
+                        p, n = went.multVec(p), unit(went.Rotation.multVec(n))
+                        break
+    elif was_wp is not None:                    # rebuilt as another object (make_unique, old Trim): where it stood
+        p, n = frame.pt(was_wp), unit(frame.dir(was_wn))
+    else:
+        p, n = V(local_point), unit(V(local_normal))
+
+    back = frame.back()
+    wp, wn = back.pt(p), unit(back.dir(n))
+    hits = _planar_faces_on(shape, wp, wn)
+    if not hits and old is not None:            # H817: pushed straight from the face (adds a Pad or Pocket on it)
+        for feat in chain:
+            if feat.Name in old or feat.TypeId not in PULLS:
+                continue
+            s_new = Step(model, feat)
+            want = 1 if feat.TypeId == "PartDesign::Pad" else -1
+            if s_new.sketch and s_new.reach is not None and s_new.length is not None \
+                    and s_new.reach.dot(n) * want >= NORMAL_TOL and abs((s_new.place.Base - p).dot(n)) <= TOL:
+                cand_p = p + s_new.reach * s_new.length
+                cand_wp = back.pt(cand_p)
+                if cand_hits := _planar_faces_on(shape, cand_wp, wn):
+                    p, wp, hits = cand_p, cand_wp, cand_hits
+                    break
+    if not hits:
+        return FoundFace("gone")
+    f = hits[0]
+    fn = unit(f.normalAt(0, 0))
+    fp = wp + fn * (f.Surface.Position - wp).dot(fn)
+    lp, ln = frame.pt(fp), unit(frame.dir(fn))
+    turned = was_wn is not None and fn.dot(was_wn) < NORMAL_TOL
+    moved = (fp - was_wp) if was_wp is not None else None
+    return FoundFace("turned" if turned else "live", fp, fn, lp, ln, hits, moved)
 
 
 # ---------- how a pull's faces moved ----------

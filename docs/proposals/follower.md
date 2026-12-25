@@ -224,9 +224,10 @@ which fails when the answer changes.
 - The four rounds say so when they run out (H817 did it).
 - Turn `awkward.py` and `finders.py` into worker tests of today's answers, with the wrong ones marked as known wrong.
 
-**1. One finder.** (H823; choice 1 is I155.) Move one kind at a time: board ties, then face ties, stops, riders, fits last (they have the most tests to satisfy).
-- *First:* the finder table as a test; the door's time per action, before and after.
-- *Stop if* a kind needs its own exception to pass. The rule is then wrong, not the kind.
+**1. One finder.** Done (H823; choice 1 is I155). Every kind (board ties, face ties, stops, riders, fits) asks
+`later_steps.find_face` where its face went since before the action; "went back evenly" is dropped, and a push on the
+face itself still carries followers even when it adds a step. All 17 edits × 4 kinds and case 19 pass in
+`worker/test_followers.py`.
 
 **2. One list, one loop check, one letting go.** (H827; choices 2 and 3 are W17.) Properties' Follows list ships here.
 - *First:* for the scenario models, the new list has every tie the old lists had. Pinwheel, two-board loop, and a loop made of two kinds.

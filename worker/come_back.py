@@ -277,7 +277,7 @@ def _read_freecad_actions(base_ops, base_tree, ids, edited_doc, edited_model):
         changes = diff(base_sess.doc, edited_doc)
         new_id = Ids(set(ids.reserved) | set(base_sess.ids.reserved))
         new_ops, removed, verdicts = translate(changes, base_sess.doc, edited_doc, base_ops, new_id)
-        overrides, _ = settle_outside_ties(edited_model)  # after the diff: what ties move isn't FreeCAD's edit (I133)
+        overrides, _ = settle_outside_ties(edited_model, before_model=base_sess.model)  # after the diff: what ties move isn't FreeCAD's edit (I133)
         untied = []
         for o in overrides:
             if o["tie"]:

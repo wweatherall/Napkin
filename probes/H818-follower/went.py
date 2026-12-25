@@ -1,10 +1,9 @@
 """The proposed way to find a followed face again: not "which face is nearest now?" but "where did this one go?".
-Before an action: the target's steps (later_steps.read, already read before every action) and the face's outline.
+Before an action: the target's steps (later_steps.read, already read before every action).
 After it:
 1. a face made by a step that changed goes as far as that step's face went (later_steps._moved_faces);
-2. if a face is there, that's it. If not, but one face stands evenly behind or in front of all of it, the whole face was
-   cut back or built out, whatever tool did it: it went there (`evenly`; William's choice 1);
-3. otherwise it is gone."""
+2. if a face is there, that's it; else if a new step was pushed straight from that face (H817), look at its end;
+3. otherwise it is gone (I155: a rip or trim that cuts the face away lets followers go, however evenly it cuts)."""
 import Part
 from common import TOL, V
 import later_steps as ls, plane_fit as pf
@@ -25,11 +24,6 @@ def off(face, p, n):
     return (face.Vertexes[0].Point - p).dot(n)
 
 
-def whole(face):
-    """The face without its holes (a mortise in it doesn't make it another face)."""
-    return Part.Face(face.OuterWire)
-
-
 class Before:
     def __init__(self, model, board, point, normal):
         self.body, _ = pf._def(board)
@@ -37,22 +31,25 @@ class Before:
         self.world = V(point), V(normal)
         self.p, self.n = self.frame.pt(self.world[0]), self.frame.dir(self.world[1])
         self.steps = ls.read(model, self.body)
-        self.faces = [whole(f) for f in looking(self.body.Tip.Shape, self.n) if abs(off(f, self.p, self.n)) <= TOL]
 
 
-def where_went(model, was, board, evenly=True):
+def where_went(model, was, board):
     """The world (point, normal) of the face now, or None when it is gone."""
     if board is None:
         return None
     body, _ = pf._def(board)
     frame = pf._target_frame(board)
+    old, chain = {s.name: s for s in was.steps}, board_shape_chain(body) if body is not None else []
     if body == was.body:
-        p, n, old = V(was.p), V(was.n), {s.name: s for s in was.steps}
-        for feat in board_shape_chain(body):
+        p, n = V(was.p), V(was.n)
+        for feat in chain:
             if feat.Name not in old:
                 continue
-            m = next((m for m in ls._moved_faces(old[feat.Name], ls.Step(model, feat))
-                      if not m.inside and m.normal.dot(n) > 0.99999 and ls._flat_on(m.face, n, p)), None)
+            s_old = old[feat.Name]
+            m = next((m for m in ls._moved_faces(s_old, ls.Step(model, feat))
+                      if (not m.inside or (s_old.kind == "PartDesign::Pad" and not s_old.base))
+                      and (m.normal * (-1 if s_old.kind == "PartDesign::Pocket" else 1)).dot(n) > 0.99999
+                      and ls._flat_on(m.face, n, p)), None)
             if m is not None:
                 went = m.motion()
                 p, n = went.multVec(p), went.Rotation.multVec(n)
@@ -60,13 +57,19 @@ def where_went(model, was, board, evenly=True):
         p, n = frame.pt(was.world[0]), frame.dir(was.world[1])
     faces = looking(body.Tip.Shape, n)
     here = next((f for f in faces if abs(off(f, p, n)) <= TOL), None)
-    if here is None and evenly and was.faces:
-        def covers(f):
-            back = [g.copy() for g in was.faces]
-            for g in back:
-                g.translate(n * off(f, g.Vertexes[0].Point, n))
-            return all(whole(f).common(g).Area >= g.Area * (1 - 1e-6) for g in back)
-        here = min((f for f in faces if covers(f)), key=lambda f: abs(off(f, p, n)), default=None)
+    if here is None and body == was.body:
+        for feat in chain:
+            if feat.Name in old or feat.TypeId not in ls.PULLS:
+                continue
+            s_new = ls.Step(model, feat)
+            want = 1 if feat.TypeId == "PartDesign::Pad" else -1
+            if s_new.sketch and s_new.reach is not None and s_new.length is not None \
+                    and s_new.reach.dot(n) * want > 0.9999 and abs((s_new.place.Base - p).dot(n)) <= TOL:
+                cand = p + s_new.reach * s_new.length
+                hit = next((f for f in faces if abs(off(f, cand, n)) <= TOL), None)
+                if hit is not None:
+                    p, here = cand, hit
+                    break
     if here is None:
         return None
     back = frame.back()

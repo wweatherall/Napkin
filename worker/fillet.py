@@ -1254,32 +1254,35 @@ class FilletActions:
         point, normal = plane_fit._target_local_plane(target, vec(ref["point"]), vec(ref["normal"]))
         return json.dumps({"body": ref["body"], "point": list(point), "normal": list(normal)})
 
-    def _live_stop(self, saved, boards, fr, origin, along, length):
+    def _live_stop(self, saved, boards, fr, origin, along, length, before=None):
+        import later_steps
         import plane_fit
         ref = json.loads(saved)
         target = boards.get(ref["body"])
-        if target is None:
-            return None
-        point, normal = plane_fit._frame_to_world(
-            plane_fit._target_frame(target), vec(ref["point"]), vec(ref["normal"]))
-        faces = [(p, n) for p, n in plane_fit.planar_faces(target) if n.dot(normal) > 0.999]
-        if not faces:
-            return None
-        p, n = min(faces, key=lambda item: abs((item[0] - point).dot(item[1])))
+        found = later_steps.find_face(self, target, vec(ref["point"]), vec(ref["normal"]), before=before)
+        if found.status == "gone":
+            return None, None, target
+        p, n = found.point, found.normal
         local_normal = fr.dir(n)
         denom = along.dot(local_normal)
         if abs(denom) < 1e-6:
-            return None
+            return None, None, target
         distance = (fr.pt(p) - origin).dot(local_normal) / denom
         if not -EDGE_TOL <= distance <= length + EDGE_TOL:
-            return None
-        # A face that has moved sideways off the edge is no longer a stop.
+            return None, None, target
+        # A face that moved sideways off the edge is no longer a stop: check the target-local span of the faces on
+        # that plane, so a housing cut inside the face keeps the stop while moving the mating board off drops it.
         world_hit, _ = plane_fit._frame_to_world(fr, origin + along * distance, local_normal)
-        if not any(f.Surface.TypeId == "Part::GeomPlane" and f.normalAt(0, 0).dot(n) > 0.999 and
-                   f.distToShape(Part.Vertex(world_hit))[0] <= EDGE_TOL
-                   for f in self.world_shape(target).Faces) and not self._on_original_stop(target, world_hit, n):
-            return None
-        return max(0.0, min(length, distance))
+        tframe = plane_fit._target_frame(target)
+        box = App.BoundBox()
+        for f in found.faces:
+            for vx in f.Vertexes:
+                box.add(tframe.pt(vx.Point))
+        box.enlarge(EDGE_TOL)
+        if not box.isInside(tframe.pt(world_hit)) and not self._on_original_stop(target, world_hit, n):
+            return None, None, target
+        updated = json.dumps({"body": ref["body"], "point": list(found.local_point), "normal": list(found.local_normal)})
+        return max(0.0, min(length, distance)), updated, target
 
     def _resize_stopped_edge(self, pocket, source, changed):
         """On rectangular stock the two inward legs and the edge direction
@@ -1406,7 +1409,7 @@ class FilletActions:
         for name in [common.Name, *(t.Name for t in tools), *(t.Base.Name for t in tools)]:
             self.doc.removeObject(name)
 
-    def refresh_stopped_edges(self):
+    def refresh_stopped_edges(self, before=None):
         """Update tied stops and their joint cutters after linked boards change. A broken tie freezes at its last usable length."""
         changed = []
         pockets = self._tied_stops()
@@ -1436,11 +1439,15 @@ class FilletActions:
                 saved = getattr(pocket, prop)
                 if not saved:
                     continue
-                distance = self._live_stop(saved, boards, fr, origin, along, pocket.SSStopEdgeLength)
+                distance, updated, target = self._live_stop(saved, boards, fr, origin, along, pocket.SSStopEdgeLength, before=before)
                 if distance is None:
                     setattr(pocket, prop, "")
+                    label = target.Label if target is not None else "its face"
+                    self.add_status_note(f"{source.Label}'s {pocket.SSStopKind} stop let go of {label}")
                 else:
                     offsets[i] = distance
+                    if updated != saved:
+                        setattr(pocket, prop, updated)
             start, end = offsets
             if end - start <= EDGE_TOL:
                 pocket.SSStopStartFace = pocket.SSStopEndFace = ""

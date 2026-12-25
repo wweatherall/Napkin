@@ -1189,12 +1189,12 @@ class Model(*action_mixins()):
         import plane_fit
         from guide import JOURNAL_ONLY_OPS
         native = op["type"] not in JOURNAL_ONLY_OPS
-        fit_inputs = plane_fit.refit_inputs(self) if native else None
-        tie_refs = self.face_tie_references() if native else None    # which step each tied end's face is (H817)
+        steps = later_steps.hold(self) if native else {}
+        face_before = later_steps.hold_faces(self) if native else None
+        fit_inputs = plane_fit.refit_inputs(self, faces=face_before) if native else None
         # A step inserted or removed before a stepped-back board's later dress-ups renumbers their edges: hold them
         # by geometry around every native op, not in each op that can insert one (H415).
         held = self.hold_rolled_back_dressups() if native else []
-        steps = later_steps.hold(self) if native else {}
         outside_held = self.hold_outside_edges(op) if native else []
         self._dressup_face_shifts.clear()
         # A tool acting on a tape-linked value sets its own number and breaks the link; a Properties edit and Untie
@@ -1219,13 +1219,13 @@ class Model(*action_mixins()):
         if not native:
             return changed
         self.sync_draft_visibility()
-        if op["type"] == "move" and plane_fit.snap_ties_after_move(self, own):
+        if op["type"] == "move" and plane_fit.snap_ties_after_move(self, own, before=face_before):
             pass        # H699: Move left it face to face with another board (`move_snap_ties`)
         self.doc.recompute()  # Resolve native features and expressions before reading fit frames.
         # What stood on a face that moved goes with it, and later fillets find their edges again (H785).
         changed = list(dict.fromkeys(list(changed or []) + later_steps.settle(self, steps) + self.refresh_row_mirrors()))
         self.refind_outside_edges(op, outside_held)
-        tied = plane_fit.refresh_board_ties(self)   # boards drawn against others back on their faces (I125, H699)
+        tied = plane_fit.refresh_board_ties(self, before=face_before)   # boards drawn against others back on their faces (I125, H699)
         if tied:
             self.doc.recompute()
             changed = list(dict.fromkeys(list(changed or []) + tied + later_steps.settle(self, steps)))
@@ -1238,24 +1238,32 @@ class Model(*action_mixins()):
         if fitted:
             self.doc.recompute()  # One recompute for the entire affected fit batch.
             fitted += later_steps.settle(self, steps)
-        cut_stops, taped = [], []
-        for _ in range(4):      # a face tie can read a board a tape link moves, and the other way round
-            stops = self.refresh_face_ties(tie_refs) + self.refresh_stopped_edges()
+        cut_stops, taped, round_before = [], [], face_before
+        has_tapes = bool(self.tape_links())
+        for round_idx in range(4):      # a face tie can read a board a tape link moves, and the other way round
+            before_round = later_steps.hold_faces(self) if (round_idx or tied or fitted) else face_before
+            stops = self.refresh_face_ties(before=round_before) + self.refresh_stopped_edges(before=round_before)
             if stops:
                 self.doc.recompute()
-            before_tapes = plane_fit.refit_inputs(self) if fit_inputs else None
-            tapes = self.refresh_tape_links()  # tape-measure links re-measure (links.py); it recomputes what it moves
+            tapes_faces = later_steps.hold_faces(self) if has_tapes else None
+            before_tapes = plane_fit.refit_inputs(self, faces=tapes_faces) if (has_tapes and fit_inputs) else None
+            tapes = self.refresh_tape_links() if has_tapes else []
             if tapes and before_tapes:
                 refit = plane_fit.refit_changed(self, before_tapes)   # a tape moved a board a fit follows (H817)
                 if refit:
                     self.doc.recompute()
                     tapes = tapes + refit
             if stops or tapes:
+                retied = plane_fit.refresh_board_ties(self, before=before_round)
+                if retied:
+                    self.doc.recompute()
+                    stops = stops + retied
                 stops += later_steps.settle(self, steps)
             cut_stops += stops
             taped += tapes
             if not tapes:
                 break
+            round_before = tapes_faces
         else:
             print(f"WORKER {op.get('id', op['type'])}: face ties and tape links still moving after 4 rounds "
                   f"({', '.join(sorted(set(map(str, tapes))))})", flush=True)
@@ -1265,7 +1273,7 @@ class Model(*action_mixins()):
         if trims:
             self.doc.recompute()
         trims += later_steps.settle(self, steps, last=True)      # everything has moved: refuse now if a step can't follow
-        trims += self.reseat_riders()
+        trims += self.reseat_riders(before=face_before)
         if trims:
             changed = list(dict.fromkeys(list(changed or []) + trims))
         bad = [o for o in self.doc.Objects if "Invalid" in o.State or "Error" in o.State]

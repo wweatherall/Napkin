@@ -323,30 +323,42 @@ class TrimActions:
                     and getattr(o, "SSOutsideScope", None) is not None), None)
         return self._outside_frame(cut.SSOutsideScope) if cut is not None else None
 
-    def reseat_riders(self):
-        """A piece drawn on a face of a trimmed board rides that face by FreeCAD's name for it, and a new cut can rename
-        it. The piece goes back on the face in the same plane, or, if that was cut away, lets go and says so."""
+    def reseat_riders(self, before=None):
+        """A piece drawn on a face rides it by FreeCAD's name for it, and an edit can rename or remove that face.
+        Ask `later_steps.find_face` where the face went: put the piece back on it, or let go and say so (I155)."""
+        import later_steps
         moved = []
         for bid, piece in self.bodies().items():
             support = getattr(piece, "AttachmentSupport", None)
             if not support or getattr(piece, "MapMode", "") != "FlatFace" or not support[0][1][0].startswith("?"):
                 continue
             board = support[0][0]
-            shared = self.definition(board) if getattr(board, "BodyId", "") else None
-            if not any(o.TypeId == "PartDesign::Boolean" for o in getattr(shared, "Group", ())):
-                continue
+            target = self.face_support(piece) or board
             pose = piece.getGlobalPlacement()
             seat = pose.multiply(piece.AttachmentOffset.inverse())
-            up, shape, found = seat.Rotation.multVec(App.Vector(0, 0, 1)), self.world_shape(piece), []
-            for i, face in enumerate(self._native_world_shape(board).Faces, 1):
-                if isinstance(face.Surface, Part.Plane) and face.normalAt(0, 0).dot(up) > NORMAL_TOL \
-                        and abs((face.CenterOfMass - seat.Base).dot(up)) < TOL:
-                    found.append((face.distToShape(shape)[0], i))
-            if found:
-                piece.AttachmentSupport = [(board, f"Face{min(found)[1]}")]
+            up = seat.Rotation.multVec(App.Vector(0, 0, 1))
+            tbid = getattr(target, "BodyId", "")
+            prev = before.frames.get(tbid) if before is not None and tbid else None
+            frame = prev[1] if prev is not None else self.board(target).definition_frame()[1]
+            found = later_steps.find_face(self, target, frame.pt(seat.Base), frame.dir(up),
+                                          before=before, world_before=(seat.Base, up))
+            index = None
+            if found.status != "gone":
+                shift = found.moved if found.moved is not None else App.Vector()
+                shape = self.world_shape(piece).copy()
+                if shift.Length > 1e-9:
+                    shape.translate(shift)
+                hits = [(face.distToShape(shape)[0], i)
+                        for i, face in enumerate(self._native_world_shape(board).Faces, 1)
+                        if later_steps.face_on_plane(face, found.point, found.normal)]
+                if hits:
+                    index = min(hits)[1]
+            if index is not None:
+                want = App.Placement(pose.Base + (found.moved or App.Vector()), pose.Rotation)
+                piece.AttachmentSupport = [(board, f"Face{index}")]
                 self.doc.recompute()
                 here = piece.getGlobalPlacement()
-                piece.AttachmentOffset = piece.AttachmentOffset.multiply(here.inverse()).multiply(pose)
+                piece.AttachmentOffset = piece.AttachmentOffset.multiply(here.inverse()).multiply(want)
             else:
                 parent = pose.multiply(piece.Placement.inverse())
                 piece.MapMode, piece.AttachmentSupport = "Deactivated", []

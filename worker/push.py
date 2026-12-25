@@ -214,11 +214,11 @@ class PushActions:
                     target = bodies.get(tied_board)
                     if target is None:
                         continue
-                    t_plane = self.tie_plane(target, pock, placement.multVec(sk.Placement.Base),
-                                             unit(placement.Rotation.multVec(sd)))
-                    if t_plane is None:
+                    found = self._find_face_tie(target, pock, placement.multVec(sk.Placement.Base),
+                                                unit(placement.Rotation.multVec(sd)))
+                    if found.status == "gone":
                         continue
-                    t_pt, t_n = t_plane
+                    t_pt, t_n = found.point, found.normal
                     t_pt = world_pt - t_n * (world_pt - t_pt).dot(t_n)
                     out.append({
                         "id": self._pull_tie_id(bid, pock),

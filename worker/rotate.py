@@ -404,7 +404,7 @@ class RotateActions:
         bodies, moved = self.bodies(), set(moved)
         for tip, src, reference in touched:
             target = bodies.get(tip.SSTargetId)
-            _, plane, state = plane_fit._resolve_face(target, tip, along=plane_fit._along_dir(src, tip),
+            _, plane, state = plane_fit._resolve_face(self, target, tip, along=plane_fit._along_dir(src, tip),
                                                       reference=reference)
             if state != "live" or plane is None:
                 fitted = src.BodyId
